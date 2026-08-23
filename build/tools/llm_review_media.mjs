@@ -109,6 +109,7 @@ function s15MediaRouteExpectation({nativeMedia = false, freeFirstOnly = false} =
   const capability = nativeMedia || freeFirstOnly ? "temporal-video-review" : "image-semantic";
   const row = summary.routing?.[capability];
   if (!row) return null;
+  if (row.routeUnavailableReason) return null;
   const selected = String(row.selected || "");
   const direct = row.directQualifiedAdapter || null;
   const omni = row.omniRoute || null;
@@ -1627,6 +1628,16 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
     // the exact Flash-Lite frame-verdict fallback is allowed only for a typed Live absence/transport
     // defer. Neither lane may be replaced by a single-frame/ordinary Qwen verdict.
     const temporalRoute = s15MediaRouteExpectation({nativeMedia: true, freeFirstOnly: true});
+    if (EP && !temporalRoute) {
+      return {
+        ok: false,
+        candidate,
+        fallback: true,
+        retryable: false,
+        errorClass: "resolved-provider-mismatch",
+        error: "exact S15 temporal route is unavailable or contract-circuited; refusing Flash-Lite/Live replay",
+      };
+    }
     const liveLane = geminiLiveLaneState(ROOT, {episode: EP, purpose: "candidate-review"});
     temporalPacket = buildTemporalFramePacket({videoPath: resolvedArtifact});
     if (!temporalPacket.ok) {

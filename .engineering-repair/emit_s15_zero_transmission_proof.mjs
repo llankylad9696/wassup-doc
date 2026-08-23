@@ -9,6 +9,8 @@ import {activeS15VerifierExclusionKeys, s15VerifierEdgeKey} from "../build/tools
 const root = process.cwd();
 const summaryPath = path.join(root, "build", "runtime", "maintenance", "s15_exact_dispatch_summary.json");
 const summary = JSON.parse(fs.readFileSync(summaryPath, "utf8"));
+const priorityPath = path.join(root, "build", "runtime", "maintenance", "s15_counterfactual_priority.json");
+const priority = fs.existsSync(priorityPath) ? JSON.parse(fs.readFileSync(priorityPath, "utf8")) : null;
 const selections = JSON.parse(fs.readFileSync(path.join(root, "assets", "history", "_review", "selections.json"), "utf8"));
 const repairPlanPath = path.join(root, "assets", "history", "_review", "s15_verifier_repair_work_order.json");
 const repairPlan = fs.existsSync(repairPlanPath) ? JSON.parse(fs.readFileSync(repairPlanPath, "utf8")) : null;
@@ -54,6 +56,8 @@ const proof = {
   summaryFile: "build/runtime/maintenance/s15_exact_dispatch_summary.json",
   summarySha256: crypto.createHash("sha256").update(fs.readFileSync(summaryPath)).digest("hex"),
   transmissionOpened: false,
+  transmissionPermitted: false,
+  dispatchNoMoreThanExactMissingFrontier: true,
   missingUnits: missing.length,
   uniqueDispatchUnits: missing.length,
   imageUnits: missing.filter(unit => unit.capability === "image-semantic").length,
@@ -65,12 +69,21 @@ const proof = {
   allRejectedEdgesAbsent,
   sealedInputUnits: units.length,
   missingUnitDigest: digest(missing),
+  counterfactualPriority: priority ? {
+    file: "build/runtime/maintenance/s15_counterfactual_priority.json",
+    sha256: crypto.createHash("sha256").update(fs.readFileSync(priorityPath)).digest("hex"),
+    status: priority.status,
+    adaptiveWideningDisabled: priority.adaptiveWideningDisabled,
+    p0ImageUnits: priority.priority?.p0?.image?.length || 0,
+    p0TemporalUnits: priority.priority?.p0?.temporal?.length || 0,
+  } : null,
   resolvedQualifiedRoutePerCapability: Object.fromEntries(Object.entries(summary.routing || {}).map(([capability, route]) => [capability, {
     selected: route.selected,
     requestedCapability: route.requestedCapability,
     requestedProvider: route.requestedProvider,
     requestedModel: route.requestedModel,
     qualificationFingerprint: route.qualificationFingerprint,
+    routeUnavailableReason: route.routeUnavailableReason || null,
     bypassReason: route.bypassReason,
   }])),
   invariant: "sealed exact recovery frontier -> dedupe -> subtract hash-bound admissible evidence -> dispatch only resulting missing units",
