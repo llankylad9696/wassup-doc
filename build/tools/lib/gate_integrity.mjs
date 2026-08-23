@@ -512,6 +512,15 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/gemini_live_temporal.mjs",
   "build/tools/lib/gemini_live_client.mjs",
   "build/tools/lib/gemini_flash_temporal.mjs",
+  // Free-first multimodal analysis envelope. These adapters are protected because they bind
+  // exact input identity, cache reuse, transmission authority, and the non-evidence boundary
+  // between local/embedding analysis and authoritative media review.
+  "build/tools/lib/analysis_envelope.mjs",
+  "build/tools/lib/local_candidate_analysis.mjs",
+  "build/tools/lib/gemini_embedding.mjs",
+  "build/tools/test_analysis_envelope.mjs",
+  "build/tools/test_local_candidate_analysis.mjs",
+  "build/tools/test_gemini_embedding.mjs",
   "build/tools/lib/temporal_frame_verdict.mjs",
   "build/tools/lib/temporal_frame_packet.mjs",
   "build/tools/test_free_first_routing.mjs",

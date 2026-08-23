@@ -25,6 +25,8 @@ import { MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { ensureFreshRelevance, candidateRelevanceForRecord } from "./lib/relevance_derivation.mjs";
 import { computeBatchHash } from "./lib/batch_hash.mjs";
+import { createLocalCandidateAnalyzer } from "./lib/local_candidate_analysis.mjs";
+import { GEMINI_EMBEDDING_MODEL, rankCandidates } from "./lib/gemini_embedding.mjs";
 
 requireStageContext("media-shortlist");
 
@@ -63,6 +65,13 @@ const expansionNames = (() => {
 
 const rel = (p) => path.relative(ROOT, p).replace(/\\/g, "/");
 
+// LOCAL DETERMINISTIC ANALYSIS (2026-08-23). When a candidate already has a local preview or
+// materialized library byte, bind its exact content hash before the global reuse solver runs. Two
+// provider IDs carrying the same local bytes must not masquerade as independent assets and make
+// the whole-video reuse constraints look feasible when they are not. Remote/unmaterialized rows
+// remain on their candidate ID and are never downloaded by S13 merely to compute a hint.
+const {analysisFor: localAnalysisFor, assetKey: candidateAssetKey} = createLocalCandidateAnalyzer({root: ROOT});
+
 // The deterministic disqualification rule now lives in lib/candidate_eligibility.mjs, shared with
 // the adaptive review frontier -- both stages must refuse exactly the same candidates.
 
@@ -73,12 +82,77 @@ function eligibility(sheet) {
     for (const candidate of record.candidates || []) {
       const reason = disqualify(record, candidate);
       if (reason) rejected.push({ id: candidate.id, reason });
-      else eligible.push(candidate);
+      else {
+        const localAnalysis = localAnalysisFor(candidate);
+        if (localAnalysis) candidate.localAnalysis = localAnalysis;
+        eligible.push(candidate);
+      }
     }
-    eligible.sort((a, b) => candidateRelevanceForRecord(record, b) - candidateRelevanceForRecord(record, a) || String(a.id).localeCompare(String(b.id)));
+    eligible.sort((a, b) => candidateRelevanceForRecord(record, b) - candidateRelevanceForRecord(record, a)
+      || (Number(a.embeddingRank || Number.MAX_SAFE_INTEGER) - Number(b.embeddingRank || Number.MAX_SAFE_INTEGER))
+      || String(a.id).localeCompare(String(b.id)));
     beats.push({ name, record, eligible, rejected, order: beats.length });
   }
   return beats;
+}
+
+function embeddingText(record, candidate) {
+  return [
+    candidate?.title,
+    candidate?.description,
+    candidate?.query,
+    candidate?.provider,
+    record?.visualIntent,
+    record?.intendedUse,
+  ].filter(Boolean).join(" ");
+}
+
+/**
+ * Embedding 2 is an advisory ranking lane, never a review lane. With no exact transmission
+ * authorization this is a deterministic no-network fallback; when authorized for this exact
+ * episode and candidate-ranking purpose it only supplies a tie-break order to S13.
+ */
+async function applyEmbeddingHints(sheet) {
+  const byBeat = new Map();
+  let embeddingRuns = 0;
+  let fallbackRuns = 0;
+  for (const [name, record] of Object.entries(sheet.items || {})) {
+    const candidates = (record.candidates || []).filter(candidate => candidate?.id != null);
+    if (candidates.length < 2) {
+      byBeat.set(name, {status: "skipped", method: "insufficient-candidates", cacheHit: false});
+      continue;
+    }
+    const result = await rankCandidates({
+      root: ROOT,
+      episode: EPISODE,
+      query: [record.visualIntent, record.intendedUse, ...(record.queries || [])].filter(Boolean).join(" "),
+      candidates: candidates.map(candidate => ({id: candidate.id, text: embeddingText(record, candidate)})),
+      maxCandidates: 8,
+    });
+    const method = result.value?.method || "unavailable";
+    const active = method === GEMINI_EMBEDDING_MODEL;
+    if (active) embeddingRuns += 1;
+    else fallbackRuns += 1;
+    if (active) {
+      const ranks = new Map((result.value.ranking || []).map(row => [String(row.id), row]));
+      for (const candidate of candidates) {
+        const row = ranks.get(String(candidate.id));
+        if (row) {
+          candidate.embeddingRank = Number(row.rank);
+          candidate.embeddingScore = Number(row.score);
+          candidate.embeddingMethod = method;
+        }
+      }
+    }
+    byBeat.set(name, {
+      status: result.status,
+      method,
+      cacheHit: result.cache?.hit === true,
+      authoritative: false,
+      evidenceAdmission: false,
+    });
+  }
+  return {byBeat, embeddingRuns, fallbackRuns};
 }
 
 // FEASIBILITY, NOT A GUESS. "More allocations than assets" does not imply the corpus is too small,
@@ -87,11 +161,12 @@ function eligibility(sheet) {
 // deterministic backtracking search settles it exactly and needs no solver dependency.
 function findAssignment(beats) {
   const assigned = new Map();          // beat index -> candidate
-  const uses = new Map();              // asset id -> [beat indices]
+  const uses = new Map();              // exact local content identity (or candidate id) -> [beat indices]
   const ordered = [...beats].sort((a, b) => a.eligible.length - b.eligible.length || a.order - b.order);
 
   const conflictsFor = (candidate, beat) => {
-    const prior = uses.get(candidate.id) || [];
+    const assetKey = candidateAssetKey(candidate);
+    const prior = uses.get(assetKey) || [];
     if (prior.length >= MAX_ASSET_REUSE) return `already used ${prior.length}x (MAX_ASSET_REUSE ${MAX_ASSET_REUSE})`;
     for (const other of prior) if (Math.abs(other - beat.order) < MIN_REUSE_GAP) return `within MIN_REUSE_GAP ${MIN_REUSE_GAP} of beat ${other}`;
     return null;
@@ -106,9 +181,10 @@ function findAssignment(beats) {
       const conflict = conflictsFor(candidate, beat);
       if (conflict) { why.push(`${candidate.id}: ${conflict}`); continue; }
       assigned.set(beat.order, candidate);
-      uses.set(candidate.id, [...(uses.get(candidate.id) || []), beat.order]);
+      const assetKey = candidateAssetKey(candidate);
+      uses.set(assetKey, [...(uses.get(assetKey) || []), beat.order]);
       if (place(depth + 1)) return true;
-      uses.set(candidate.id, (uses.get(candidate.id) || []).filter((b) => b !== beat.order));
+      uses.set(assetKey, (uses.get(assetKey) || []).filter((b) => b !== beat.order));
       assigned.delete(beat.order);
     }
     if (!beat.eligible.length) why.push("no eligible candidate at all");
@@ -120,7 +196,7 @@ function findAssignment(beats) {
   return { feasible: ok, assignment: assigned, blockers };
 }
 
-function shortlistFor(beats, backbone) {
+function shortlistFor(beats, backbone, embeddingByBeat = new Map()) {
   const exposure = new Map();
   const out = {};
   const detail = {};
@@ -144,7 +220,7 @@ function shortlistFor(beats, backbone) {
     const ranked = [...shortlistEligible].map((candidate) => ({
       candidate,
       relevance: candidateRelevanceForRecord(beat.record, candidate),
-      priorExposure: exposure.get(candidate.id) || 0,
+        priorExposure: exposure.get(candidateAssetKey(candidate)) || 0,
     })).sort((a, b) => b.relevance - a.relevance
       || a.priorExposure - b.priorExposure
       || String(a.candidate.id).localeCompare(String(b.candidate.id)));
@@ -193,12 +269,17 @@ function shortlistFor(beats, backbone) {
     out[beat.name] = chosen.map((c) => c.candidate.id);
     detail[beat.name] = {
       mediaType: beat.record.mediaType,
+      embeddingRanking: embeddingByBeat.get(beat.name) || {status: "not-run", method: "none", cacheHit: false},
       expandedForGap,
       localOnlyExpansion: expandedForGap && localExpansion.length > 0,
       backboneCandidateId: backboneCandidate?.id || null,
       candidates: chosen.map((c) => ({
         assetId: c.candidate.id,
+        localContentHash: c.candidate.localAnalysis?.contentHash || null,
+        localAnalysis: c.candidate.localAnalysis ? "byte-identity" : "not-materialized",
         relevance: c.relevance,
+        embeddingRank: c.candidate.embeddingRank || null,
+        embeddingScore: Number.isFinite(c.candidate.embeddingScore) ? c.candidate.embeddingScore : null,
         priorExposure: c.priorExposure,
         role: c.role,
         reason: c.role === "feasible-backbone"
@@ -209,12 +290,15 @@ function shortlistFor(beats, backbone) {
       })),
       disqualified: beat.rejected,
     };
-    for (const c of chosen) exposure.set(c.candidate.id, (exposure.get(c.candidate.id) || 0) + 1);
+    for (const c of chosen) {
+      const assetKey = candidateAssetKey(c.candidate);
+      exposure.set(assetKey, (exposure.get(assetKey) || 0) + 1);
+    }
   }
   return { shortlist: out, detail, exposure };
 }
 
-function main() {
+async function main() {
   if (!fs.existsSync(CANDIDATES)) throw new Error(`no candidate sheet at ${rel(CANDIDATES)} -- run the candidates stage first.`);
   const sheet = JSON.parse(fs.readFileSync(CANDIDATES, "utf8"));
   if (sheet.batchHash !== computeBatchHash(sheet)) throw new Error("candidates.json immutable batchHash is stale or tampered; rerun the canonical S12 producer");
@@ -231,6 +315,9 @@ function main() {
   // candidate batch, while S13 remains a pure downstream consumer.
   const freshness = ensureFreshRelevance(sheet);
   if (freshness.refreshed) console.log(`relevance derivation ${freshness.version}: refreshed ${freshness.changed} in-memory score(s) before ranking (S12 candidates.json left unchanged)`);
+  const embedding = process.argv.includes("--feasibility")
+    ? {byBeat: new Map(), embeddingRuns: 0, fallbackRuns: 0}
+    : await applyEmbeddingHints(sheet);
   const beats = eligibility(sheet);
   const { feasible, assignment, blockers } = findAssignment(beats);
 
@@ -256,7 +343,7 @@ function main() {
     return;
   }
 
-  const { shortlist, detail, exposure } = shortlistFor(beats, assignment);
+  const { shortlist, detail, exposure } = shortlistFor(beats, assignment, embedding.byBeat);
   const perBeat = Object.values(shortlist).map((v) => v.length);
   const repeated = [...exposure.entries()].sort((a, b) => b[1] - a[1])[0];
   fs.writeFileSync(SHORTLIST, `${JSON.stringify({
@@ -268,7 +355,11 @@ function main() {
     items: shortlist,
     reasoning: detail,
   }, null, 2)}\n`);
+  console.log(`Embedding 2 advisory ranking: ${embedding.embeddingRuns} active beat(s), ${embedding.fallbackRuns} deterministic fallback/skipped beat(s); never authoritative`);
   console.log(`wrote ${rel(SHORTLIST)}: ${Object.keys(shortlist).length} beats, ${Math.min(...perBeat)}-${Math.max(...perBeat)} candidates each, ${exposure.size} distinct assets, max exposure ${repeated?.[1]}x (${repeated?.[0]})`);
 }
 
-main();
+main().catch((error) => {
+  console.error(error?.message || error);
+  process.exitCode = 1;
+});
