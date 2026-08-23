@@ -78,14 +78,18 @@ const reviewWindowValid = (record, mediaType, selection, duration) => {
 const ROOT = process.cwd();
 const ROUTING = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
 const S15_DISPATCH_SUMMARY_FILE = path.join(ROOT, "build", "runtime", "maintenance", "s15_exact_dispatch_summary.json");
+function readS15DispatchSummary() {
+  let summary;
+  try { summary = JSON.parse(fs.readFileSync(S15_DISPATCH_SUMMARY_FILE, "utf8")); } catch { return null; }
+  if (summary?.episode !== EP || summary?.stage !== "S15" || summary?.status !== "read-only-plan") return null;
+  return summary;
+}
 function s15MediaRouteExpectation({nativeMedia = false, freeFirstOnly = false} = {}) {
   // The durable read-only summary is the single source of the exact S15 route.  It deliberately
   // records the OmniRoute candidate even when a direct qualified adapter is selected, so a stale
   // Gemma-first fallback cannot silently replace the summary's direct Flash-Lite decision.
-  if (EP !== "EP002") return null;
-  let summary;
-  try { summary = JSON.parse(fs.readFileSync(S15_DISPATCH_SUMMARY_FILE, "utf8")); } catch { return null; }
-  if (summary?.episode !== EP || summary?.stage !== "S15" || summary?.status !== "read-only-plan") return null;
+  const summary = readS15DispatchSummary();
+  if (!summary) return null;
   const capability = nativeMedia || freeFirstOnly ? "temporal-video-review" : "image-semantic";
   const row = summary.routing?.[capability];
   if (!row) return null;
@@ -710,10 +714,10 @@ async function runMediaReviewTask(input) {
   const visualOnly = media.length > 0 && media.every((item) => /^image\//i.test(String(item?.mimeType || "")));
   const nativeMedia = media.some((item) => /^(audio|video)\//i.test(String(item?.mimeType || "")));
   const routeExpectation = s15MediaRouteExpectation({nativeMedia, freeFirstOnly});
-  // EP002/S15 has a persisted exact dispatch plan.  If it cannot be read, do not fall back to the
-  // historical Gemma-first model expansion: that is precisely how the summary/runtime identity
-  // mismatch arose.  No provider call is attempted in this state.
-  if (EP === "EP002" && !routeExpectation) {
+  // Every media review is bound to the current episode's persisted exact S15 dispatch plan.  If it
+  // cannot be read, do not fall back to the historical Gemma-first model expansion: that is
+  // precisely how the summary/runtime identity mismatch arose. No provider call is attempted.
+  if (EP && (visualOnly || nativeMedia) && !routeExpectation) {
     return {fallback: true, retryable: false, errorClass: "resolved-provider-mismatch", error: "S15 exact dispatch summary is missing or malformed; refusing media dispatch"};
   }
   const routeProvenance = routeExpectation
