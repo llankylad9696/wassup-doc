@@ -2596,7 +2596,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
           frontier: {status: FRONTIER_STATUS.BOUNDS_EXHAUSTED, reason: "transport-only retry: semantic frontier is frozen"},
         };
       })()
-    : (TARGETED_SOURCE_REPLENISHMENT_ONLY || LEDGER_MISS_ONLY || ASSIGNMENT_ACTION_ONLY || ACTION_ONLY || MATERIALIZATION_FOLLOWUP_ONLY || RECONCILIATION_ONLY)
+    : (FRONTIER_ONLY || TARGETED_SOURCE_REPLENISHMENT_ONLY || LEDGER_MISS_ONLY || ASSIGNMENT_ACTION_ONLY || ACTION_ONLY || MATERIALIZATION_FOLLOWUP_ONLY || RECONCILIATION_ONLY)
       ? (() => {
           const current = solve();
           return {
@@ -2604,7 +2604,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
             rounds: 0,
             judgments: 0,
             beatsExpanded: new Set(),
-            frontier: {status: FRONTIER_STATUS.BOUNDS_EXHAUSTED, reason: TARGETED_SOURCE_REPLENISHMENT_ONLY ? "targeted source replenishment: review only newly acquired candidate IDs" : MATERIALIZATION_FOLLOWUP_ONLY ? "materialization follow-up: review only the exact newly materialized pairs" : RECONCILIATION_ONLY ? "interrupted current-batch reconciliation: semantic widening is frozen" : ACTION_ONLY ? "action-only retry: semantic widening is frozen" : ASSIGNMENT_ACTION_ONLY ? "assignment-action-only retry: semantic widening is frozen" : "ledger-miss-only retry: semantic widening is frozen"},
+            frontier: {status: FRONTIER_STATUS.BOUNDS_EXHAUSTED, reason: FRONTIER_ONLY ? "exact S15 continuation: adaptive widening is disabled" : TARGETED_SOURCE_REPLENISHMENT_ONLY ? "targeted source replenishment: review only newly acquired candidate IDs" : MATERIALIZATION_FOLLOWUP_ONLY ? "materialization follow-up: review only the exact newly materialized pairs" : RECONCILIATION_ONLY ? "interrupted current-batch reconciliation: semantic widening is frozen" : ACTION_ONLY ? "action-only retry: semantic widening is frozen" : ASSIGNMENT_ACTION_ONLY ? "assignment-action-only retry: semantic widening is frozen" : "ledger-miss-only retry: semantic widening is frozen"},
           };
         })()
     : await resolveByExpansion({

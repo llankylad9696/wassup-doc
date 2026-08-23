@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import {
   dispatchUnitMatchesSummary,
   sealS15MissingReviewScope,
@@ -89,5 +91,12 @@ assert.equal(s15ReviewUnitKey(active), active.unitKey);
 // Exact restart produces the same sealed keys and order.
 const replay = sealS15MissingReviewScope({...seal, summary, pairs});
 assert.deepEqual(replay.pairs.map(row => row.unitKey), scope.pairs.map(row => row.unitKey));
+
+// Exact continuations are sealed recovery work, not a semantic-frontier seed.  Keep a source-level
+// regression at the consumer boundary so a future refactor cannot accidentally send FRONTIER_ONLY
+// back through resolveByExpansion() and rediscover the full candidate reservoir.
+const reviewerSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "llm_review_media.mjs"), "utf8");
+assert.match(reviewerSource, /FRONTIER_ONLY\s*\|\|\s*TARGETED_SOURCE_REPLENISHMENT_ONLY/, "exact recovery must take the bounded no-expansion branch");
+assert.match(reviewerSource, /FRONTIER_ONLY\s*\?\s*"exact S15 continuation: adaptive widening is disabled"/, "exact recovery must record adaptive widening as disabled");
 
 console.log("test_s15_exact_review_scope: PASS");
