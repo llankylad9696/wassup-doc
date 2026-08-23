@@ -250,7 +250,31 @@ export async function runGeminiFlashTemporalReview({
     };
   }
   const actionWindow = reduced.actionWindow;
-  if (!actionWindow) return {ok: false, reduced, observation: judgments, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL, reducerVersion: TEMPORAL_FRAME_VERDICT_REDUCER_VERSION, frameBindingDigest: frameBindingDigest(frames), authoredBy: result.authoredBy, transmissionAuthority: lane.transmissionAuthority};
+  if (!actionWindow) {
+    // A parsed response that cannot produce the required action window is still an
+    // inadmissible temporal-contract result.  Treat it like the schema-invalid path:
+    // circuit this exact model+contract lane and return non-retryable evidence so the
+    // S15 worker cannot replay the same transport-successful/no-window response.
+    const circuit = circuitTemporalContract(root, {
+      reason: `temporal reducer produced no admissible action window (semanticFrames=${reduced.semanticCount}; actionFrames=${reduced.actionCount}; positiveFrames=${reduced.positiveCount})`,
+    });
+    return {
+      fallback: true,
+      retryable: false,
+      errorClass: "temporal-contract-circuited",
+      error: "temporal contract produced no admissible action window",
+      nextEligibleAt: circuit.modelEligibleAt,
+      ok: false,
+      reduced,
+      observation: judgments,
+      contract: GEMINI_FLASH_TEMPORAL_CONTRACT,
+      model: GEMINI_FLASH_TEMPORAL_MODEL,
+      reducerVersion: TEMPORAL_FRAME_VERDICT_REDUCER_VERSION,
+      frameBindingDigest: frameBindingDigest(frames),
+      authoredBy: result.authoredBy,
+      transmissionAuthority: lane.transmissionAuthority,
+    };
+  }
   return {
     ok: true,
     reduced: {

@@ -55,6 +55,64 @@ const validTemporalText = JSON.stringify({frames: temporalFrames.map(frame => ({
   action: true,
   confidence: 0.95,
 }))});
+
+// PARSED-BUT-INADMISSIBLE REGRESSION. A transport-successful response can satisfy the
+// frame schema yet fail the required action-window reducer. That result must circuit only
+// this temporal model+contract and be non-retryable; it must not become another provider
+// attempt while image lanes remain independent.
+const noWindowRoot = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-flash-temporal-no-window-"));
+const noWindowEpisode = `EP${"8".repeat(3)}`;
+fs.mkdirSync(path.join(noWindowRoot, "build", "runtime", "maintenance"), {recursive: true});
+fs.writeFileSync(path.join(noWindowRoot, GEMINI_FLASH_TEMPORAL_CAPABILITY_FILE), JSON.stringify({models: {[GEMINI_FLASH_TEMPORAL_MODEL]: {
+  status: "qualified",
+  model: GEMINI_FLASH_TEMPORAL_MODEL,
+  contract: GEMINI_FLASH_TEMPORAL_CONTRACT,
+  reducerVersion: "temporal-frame-verdict-reducer-v1",
+  checkedAt: new Date().toISOString(),
+}}}));
+activateBuildDelegation({root: noWindowRoot, actor: "agent", reason: "test-only parsed temporal inadmissibility circuit", episode: noWindowEpisode, expiresAt: new Date(Date.now() + 60_000).toISOString(), capabilities: ["production-recovery"]});
+authorizeMediaReviewTransmission({root: noWindowRoot, actor: "agent", reason: "test-only parsed temporal review transmission", episodes: [noWindowEpisode], purposes: ["candidate-review"], providers: ["gemini"]});
+const noWindowText = JSON.stringify({frames: temporalFrames.map(frame => ({
+  frameIndex: frame.frameIndex,
+  semantic: true,
+  action: false,
+  confidence: 0.95,
+}))});
+let noWindowProviderCalls = 0;
+const noWindowResult = await runGeminiFlashTemporalReview({
+  root: noWindowRoot,
+  episode: noWindowEpisode,
+  purpose: "candidate-review",
+  frames: temporalFrames,
+  llmTask: async () => { noWindowProviderCalls += 1; return {text: noWindowText, authoredBy: {provider: "gemini", model: GEMINI_FLASH_TEMPORAL_MODEL}}; },
+});
+assert.equal(noWindowProviderCalls, 1, "parsed no-window fixture should make exactly one initial provider call");
+assert.equal(noWindowResult.fallback, true, "parsed no-window temporal output must fail closed");
+assert.equal(noWindowResult.retryable, false, "parsed no-window temporal output must not earn a replacement retry");
+assert.equal(noWindowResult.errorClass, "temporal-contract-circuited", "parsed no-window output must circuit the exact temporal contract");
+assert.equal(noWindowResult.ok, false, "parsed no-window temporal output must never be admitted");
+assert.equal(providerBackoffSnapshot(noWindowRoot, {
+  provider: "gemini",
+  model: GEMINI_FLASH_TEMPORAL_MODEL,
+  endpoint: GEMINI_FLASH_TEMPORAL_ENDPOINT,
+}).modelCooling, true, "parsed no-window output must persist the exact temporal circuit");
+let noWindowReplacementCalls = 0;
+const noWindowReplacement = await runGeminiFlashTemporalReview({
+  root: noWindowRoot,
+  episode: noWindowEpisode,
+  purpose: "candidate-review",
+  frames: temporalFrames,
+  llmTask: async () => { noWindowReplacementCalls += 1; return {text: validTemporalText}; },
+});
+assert.equal(noWindowReplacementCalls, 0, "a parsed no-window circuit must block replacement provider dispatch");
+assert.equal(noWindowReplacement.errorClass, "temporal-contract-circuited", "replacement after parsed no-window circuit must be typed");
+assert.equal(providerBackoffSnapshot(noWindowRoot, {
+  provider: "gemini",
+  model: GEMINI_FLASH_TEMPORAL_MODEL,
+  endpoint: "s15-image-semantic-contract",
+}).modelCooling, false, "parsed temporal inadmissibility must not cool the image endpoint");
+fs.rmSync(noWindowRoot, {recursive: true, force: true});
+
 let concurrentCalls = 0;
 let releaseConcurrentCalls;
 const concurrentGate = new Promise(resolve => { releaseConcurrentCalls = resolve; });
