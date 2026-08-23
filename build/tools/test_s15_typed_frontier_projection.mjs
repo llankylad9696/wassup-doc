@@ -45,6 +45,7 @@ const gaps = {
     {name: "image_allocation", classification: "review_not_completed"},
     {name: "action_allocation", classification: "video_action_window_missing", reason: "ACTION_WINDOW_MISSING"},
     {name: "assignment_gap", classification: "global_assignment_conflict"},
+    {name: "assignment_window_collision", classification: "global_assignment_conflict", reason: "model's usable window (4.500s) does not cover the full 4.900s timeline allocation"},
     {name: "semantic_gap", classification: "semantic-gap"},
   ],
 };
@@ -87,7 +88,7 @@ assert.equal(projected.manifest.queues.actionWindow.some(row => row.name === "se
 // accepted as projection metadata but never become provider-bound units.
 const fullProjection = {
   ...inferenceProjection,
-  assignmentConflict: [{name: "assignment_gap"}],
+  assignmentConflict: [{name: "assignment_gap"}, {name: "assignment_window_collision"}],
   semantic: [{name: "semantic_gap"}],
 };
 const full = createS15RecoveryContinuation({...common, tokenFactory: () => "s15-full-projection-token", typedQueues: fullProjection});

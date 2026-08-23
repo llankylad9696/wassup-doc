@@ -134,14 +134,25 @@ function inferenceQueueForGap(gap = {}) {
   const classification = typeof gap?.classification === "object"
     ? gap.classification?.kind
     : gap?.classification;
-  const kind = String(classification || gap?.kind || "").trim().toUpperCase();
+  const rawKind = String(classification || gap?.kind || "").trim().toLowerCase().replaceAll("_", "-");
+  const kind = rawKind.toUpperCase();
   const reason = String(gap?.reason || "").trim().toUpperCase();
-  const text = `${kind} ${reason} ${String(gap?.kind || "").trim().toUpperCase()}`;
-  if (kind === "ACTION_WINDOW_MISSING" || kind === "VIDEO_ACTION_WINDOW_MISSING" ||
-      reason === "ACTION_WINDOW_MISSING" || /ACTION[_ -]?WINDOW|ACTIONVISIBLE|VISIBLE ACTION|USABLE WINDOW/.test(text)) {
+  // An explicit durable classification outranks prose in the reason.  An
+  // assignment conflict can mention a short usable window while still being
+  // solver-only; it must never become a temporal provider unit.
+  if (rawKind === "global-assignment-conflict" || rawKind === "assignment-conflict" ||
+      rawKind === "assignment-or-reuse" || rawKind === "reuse-conflict" ||
+      rawKind === "semantic-exhausted" || rawKind === "semantic-gap" ||
+      rawKind === "semantic-floor-failure" || rawKind === "review-failed") {
+    if (rawKind === "review-failed" && reason === "GEMINI LIVE DID NOT PRODUCE A VALID ACTION WINDOW") return "actionWindow";
+    return null;
+  }
+  if (rawKind === "action-window-missing" || rawKind === "video-action-window-missing" || reason === "ACTION_WINDOW_MISSING") {
     return "actionWindow";
   }
-  if (kind === "REVIEW_NOT_COMPLETED" || reason === "REVIEW_NOT_COMPLETED") return "ambiguousReview";
+  if (rawKind === "review-not-completed" || reason === "REVIEW_NOT_COMPLETED") return "ambiguousReview";
+  // No explicit classification means there is no authoritative inference
+  // frontier.  Do not infer one from free-form prose.
   return null;
 }
 
