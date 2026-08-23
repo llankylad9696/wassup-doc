@@ -51,6 +51,7 @@ import { GEMINI_LIVE_TEMPORAL_CONTRACT } from "./lib/gemini_live_temporal.mjs";
 import { runGeminiFlashTemporalReview, geminiFlashTemporalLaneState, GEMINI_FLASH_TEMPORAL_CONTRACT, normalizeTemporalReviewResult, temporalReviewRequired, temporalFlashFallbackRequired } from "./lib/gemini_flash_temporal.mjs";
 import { decodeFrontierMarkerScope, ledgerHydrationCandidateIds } from "./lib/review_frontier_scope.mjs";
 import { sealS15MissingReviewScope } from "./lib/s15_exact_review_scope.mjs";
+import { hydrateStoredSelectionEvidence } from "./lib/terminal_assignment.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
 // action intent, or one hand-edited to drop it, must not quietly lose the requirement.
@@ -2714,17 +2715,19 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
       // the normal assembler below.
       if (!scored) {
         const prior = selectionDoc.assignmentState?.provisionalSelections?.[chosen.name];
-        if (prior && prior.pick === chosen.assetId)
-          return [chosen.name, {...prior, selectionState: "PROVISIONALLY_SELECTED"}];
-        // A transport-only retry can change the global assignment even for untouched beats.  Such
-        // a beat may have an exact current-batch verdict row but no prior provisional pick (it was
-        // unresolved in the previous partial solve). Reuse that hash-bound assembled payload rather
-        // than treating the sparse retry as a fresh semantic review or crashing the reducer.
-        const verdict = (selectionDoc.candidateVerdicts?.[chosen.name] || [])
-          .find((row) => row?.id === chosen.assetId && row.selection && typeof row.selection === "object");
-        if (verdict?.selection)
-          return [chosen.name, {...verdict.selection, pick: chosen.assetId, selectionState: "PROVISIONALLY_SELECTED"}];
-        throw new Error(`partial assignment selected ${chosen.name} without a scored review result or exact current-batch verdict evidence`);
+        // A sparse retry may preserve an old provisional row, or may select an exact current-batch
+        // verdict for a beat that was unresolved in the previous checkpoint. In either case,
+        // reassemble only from the stored hash-bound winner/loser verdicts; never infer rejected[]
+        // or reviewTier from the provisional summary and never reopen media here.
+        const storedVerdicts = selectionDoc.candidateVerdicts?.[chosen.name] || [];
+        const hydrated = hydrateStoredSelectionEvidence({
+          name: chosen.name,
+          pick: chosen.assetId,
+          provisionalSelection: prior && prior.pick === chosen.assetId ? prior : null,
+          verdictRows: storedVerdicts,
+        });
+        if (!hydrated.ok) throw new Error(`partial assignment selected ${chosen.name} without admissible stored verdict evidence: ${hydrated.reason}`);
+        return [chosen.name, {...hydrated.selection, selectionState: "PROVISIONALLY_SELECTED"}];
       }
       const assembled = assembleSelection(scored, chosen.assetId, chosen.reviewTier);
       return [chosen.name, {...assembled.selection, selectionState: "PROVISIONALLY_SELECTED"}];

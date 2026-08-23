@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {reconcileTerminalAssignment} from "./lib/terminal_assignment.mjs";
+import {hydrateStoredSelectionEvidence, reconcileTerminalAssignment} from "./lib/terminal_assignment.mjs";
 
 const verdict = (id, hash, score, selection = {}) => ({
   id,
@@ -13,8 +13,8 @@ const verdict = (id, hash, score, selection = {}) => ({
   const result = reconcileTerminalAssignment({
     orderedNames: ["beat-a", "beat-b"],
     candidateVerdicts: {
-      "beat-a": [verdict("asset-a", "hash-a", 90)],
-      "beat-b": [verdict("asset-b", "hash-b", 89)],
+      "beat-a": [verdict("asset-a", "hash-a", 90), verdict("asset-a-loser", "hash-a-loser", 60)],
+      "beat-b": [verdict("asset-b", "hash-b", 89), verdict("asset-b-loser", "hash-b-loser", 59)],
     },
     provisionalSelections: {
       "beat-a": {pick: "asset-a", candidateId: "asset-a", selectionState: "PROVISIONALLY_SELECTED"},
@@ -24,6 +24,63 @@ const verdict = (id, hash, score, selection = {}) => ({
   assert.equal(result.promoted, true, "a feasible surviving graph is promoted");
   assert.equal(result.finalSelections, 2);
   assert.equal(result.items["beat-a"].selectionState, undefined, "final rows do not retain provisional state");
+  assert.equal(Array.isArray(result.items["beat-a"].rejected), true, "re-solved rows carry comparative rejected evidence");
+  assert.equal(result.items["beat-a"].reviewTier, "strict", "re-solved rows carry the selected verdict tier");
+}
+
+{
+  const candidateVerdicts = {
+    "beat-a": [
+      verdict("winner", "winner-hash", 91, {reason: "winner has the strongest reviewed fit"}),
+      verdict("loser-a", "loser-a-hash", 70, {reason: "weaker semantic fit"}),
+      verdict("loser-b", "loser-b-hash", 65, {reason: "weaker editability"}),
+    ],
+  };
+  const provisional = {
+    pick: "winner",
+    scorecard: {semantic: 9, tone: 9, audienceFit: 9, editability: 9, quality: 9},
+    selectionState: "PROVISIONALLY_SELECTED",
+  };
+  const before = JSON.stringify(provisional);
+  const hydrated = hydrateStoredSelectionEvidence({
+    name: "beat-a",
+    pick: "winner",
+    provisionalSelection: provisional,
+    candidateVerdicts,
+  });
+  assert.equal(hydrated.ok, true, "stored winner/loser rows hydrate without provider work");
+  assert.deepEqual(provisional, JSON.parse(before), "hydration does not mutate the provisional checkpoint");
+  assert.equal(hydrated.selection.reviewTier, "strict");
+  assert.deepEqual(hydrated.selection.rejected.map(row => row.id), ["loser-a", "loser-b"]);
+}
+
+{
+  const hydrated = hydrateStoredSelectionEvidence({
+    name: "tolerant-beat",
+    pick: "adjacent",
+    provisionalSelection: {pick: "adjacent"},
+    candidateVerdicts: {
+      "tolerant-beat": [
+        {...verdict("adjacent", "adjacent-hash", 61, {scorecard: {semantic: 6, tone: 7, audienceFit: 7, editability: 7, quality: 7}, reason: "adjacent but truthful category evidence"}), passesFloor: false, passesTolerance: true},
+        {...verdict("weak", "weak-hash", 54, {scorecard: {semantic: 5, tone: 5, audienceFit: 5, editability: 6, quality: 6}, reason: "weaker category evidence"}), passesFloor: false, passesTolerance: false},
+      ],
+    },
+  });
+  assert.equal(hydrated.ok, true);
+  assert.equal(hydrated.selection.reviewTier, "tolerant", "a non-strict selected verdict is explicitly tolerant");
+  assert.match(hydrated.selection.honestMissNote, /No candidate among the 2 reviewed/);
+  assert.equal(hydrated.selection.rejected.length, 1);
+}
+
+{
+  const result = hydrateStoredSelectionEvidence({
+    name: "missing-beat",
+    pick: "missing",
+    provisionalSelection: {pick: "missing"},
+    candidateVerdicts: {"missing-beat": []},
+  });
+  assert.equal(result.ok, false, "a stale or foreign provisional pick fails closed");
+  assert.match(result.reason, /missing hash-bound stored winner verdict/);
 }
 
 {
@@ -49,7 +106,7 @@ const verdict = (id, hash, score, selection = {}) => ({
     provisionalSelections: {"beat-a": {pick: "different", candidateId: "different"}},
   });
   assert.equal(result.promoted, false, "a solver result without a matching evidence payload is not promoted");
-  assert.match(result.reason, /missing evidence payload/);
+  assert.match(result.reason, /missing (?:evidence payload|hash-bound stored winner verdict)/);
 }
 
 console.log("terminal assignment regressions: PASS");
