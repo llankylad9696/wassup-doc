@@ -2143,6 +2143,34 @@ export function targetedSourceReviewContinuationEligibility({root, job, failure 
   } catch { return null; }
 }
 
+// An exact S15 continuation can finish its targeted source acquisition and publish the fresh
+// candidate frontier immediately before the reviewer boundary records exhaustion. In that case
+// the terminal receipt still names the consumed exact-recovery contract, while the durable source
+// recovery record and marker already prove the next bounded review operation. Migrate only that
+// exact current-batch frontier; never reopen the consumed work-order token or fall through to --all.
+export function exactTargetedSourceReviewContinuationEligibility({root, job, failure = job?.state?.failure} = {}) {
+  const state = job?.state || {};
+  if (!root || !job?.episode || state.lastProgressStage !== "S14" ||
+      state.terminalRecovery?.reason !== S15_EXACT_CONTINUATION_REASON ||
+      failure?.stage !== "S15" || failure?.classification !== "review-resourcing-exhausted" ||
+      failure?.message !== "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" ||
+      !/^[a-f0-9]{64}$/i.test(String(failure.batchHash || "")) ||
+      state.qualityGapRecovery?.typedRecovery?.status !== "exhausted" ||
+      state.deferredWorker || state.qualityGapRecovery?.transportDeferred ||
+      Number(failure.gapTaxonomy?.providerCoverageIncomplete || 0) !== 0 ||
+      Number(failure.gapTaxonomy?.providerDeferred || 0) !== 0) return null;
+  const operation = resolveActiveTargetedSourceReviewOperation({root, episode: job.episode, currentBatchHash: failure.batchHash});
+  if (!operation || operation.relation !== "exact-current-batch") return null;
+  return {
+    recoveryId: operation.recoveryId,
+    batchHash: operation.batchHash,
+    names: operation.names,
+    pairs: operation.pairs,
+    relation: operation.relation,
+    recoveryFile: operation.recoveryFile,
+  };
+}
+
 // A recovery workflow can fail at the claim boundary after the exact S15 frontier has already
 // been materialized.  Reconstruct only the current, tokenized workflow order at its attempt
 // ceiling and only when the preserved typed frontier proves the same batch.  This compatibility
@@ -2991,6 +3019,25 @@ export function terminalRepairEligibility(job, authority, context = {}) {
       failureFingerprint,
       recoveryContract: S15_EXACT_CONTINUATION_CONTRACT,
       exactContinuation,
+    };
+  }
+  const exactTargetedSourceReviewContinuation = exactTargetedSourceReviewContinuationEligibility({root: context.root, job, failure});
+  if (exactTargetedSourceReviewContinuation && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "exact targeted-source review continuation requires a newer engine commit"};
+    if (!state.terminalRecovery?.authorityCommit || state.terminalRecovery.authorityCommit === authority.commit)
+      return {eligible: false, reason: "exact targeted-source review continuation requires a distinct recovery authority"};
+    const priorAttempt = [...(state.terminalRecoveryHistory || []), ...(state.terminalRecovery ? [state.terminalRecovery] : [])]
+      .find(entry => entry?.reason === "bounded S15 targeted source review continuation" &&
+        entry?.authorityCommit === authority.commit);
+    if (priorAttempt) return {eligible: false, reason: "exact targeted-source review continuation already attempted under this authority"};
+    return {
+      eligible: true,
+      reason: "bounded S15 targeted source review continuation",
+      failureFingerprint,
+      targetedSourceReviewContinuation: exactTargetedSourceReviewContinuation,
+      recoveryContract: S15_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT,
     };
   }
   // A completed source continuation publishes an exact fresh-candidate review frontier. Check it
