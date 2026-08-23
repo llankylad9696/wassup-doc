@@ -64,6 +64,8 @@ const sha = (file) =>
 export const S15_PROVIDER_FRONTIER_CONTINUATION_CONTRACT = "s15-qualified-provider-frontier-v1";
 export const S15_TARGETED_SOURCE_REPLENISHMENT_CONTRACT = "s15-targeted-source-replenishment-v1";
 export const S15_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT = "s15-targeted-source-replenishment-continuation-v1";
+export const S15_EXACT_SUCCESSOR_DAG_REASON = "bounded S15 exact successor DAG continuation";
+const S15_TYPED_FRONTIER_FAILURE_MESSAGE = "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld";
 
 export const TYPED_MANIFEST_RECOVERY_REASONS = new Set([
   "bounded S15 mixed-gap reclassification",
@@ -94,6 +96,7 @@ export const TYPED_MANIFEST_RECOVERY_REASONS = new Set([
   "bounded S15 post-frontier materialization follow-up",
   "bounded S15 targeted source replenishment",
   "bounded S15 targeted source replenishment continuation",
+  S15_EXACT_SUCCESSOR_DAG_REASON,
 ]);
 
 /** A failed S15 review may have produced a current conflict-directed frontier request whose
@@ -3022,6 +3025,34 @@ export function terminalRepairEligibility(job, authority, context = {}) {
       exactContinuation,
     };
   }
+  // A prior supervisor can leave the current exact typed frontier sealed without ever
+  // publishing the new continuation manifest. Treat that one hash-bound S15 boundary as a
+  // recoverable successor-DAG compilation request; do not route it through generic S12-S14
+  // widening or the legacy cursor projector.
+  const needsExactSuccessorDag = failure.stage === "S15" &&
+    failure.classification === "review-resourcing-exhausted" &&
+    failure.message === S15_TYPED_FRONTIER_FAILURE_MESSAGE &&
+    state.lastProgressStage === "S14" &&
+    state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+    state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+    failure.batchHash === state.qualityGapRecovery?.batchHash &&
+    state.terminalRecovery?.reason === "bounded S15 targeted source review continuation" &&
+    state.terminalRecovery?.recoveryContract === S15_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT &&
+    !targetedSourceReviewContinuationEligibility({root: context.root, job, failure});
+  if (needsExactSuccessorDag && hasProtectedApprovalAuthority(authority)) {
+    const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
+    if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
+      return {eligible: false, reason: "reapproval predates exact S15 successor frontier"};
+    const priorAttempt = [...(state.terminalRecoveryHistory || []), ...(state.terminalRecovery ? [state.terminalRecovery] : [])]
+      .find(entry => entry?.reason === S15_EXACT_SUCCESSOR_DAG_REASON && entry?.authorityCommit === authority.commit);
+    if (priorAttempt) return {eligible: false, reason: "exact S15 successor DAG already attempted under this authority"};
+    return {
+      eligible: true,
+      reason: S15_EXACT_SUCCESSOR_DAG_REASON,
+      failureFingerprint,
+      recoveryContract: "s15-exact-successor-dag-v1",
+    };
+  }
   const exactTargetedSourceReviewContinuation = exactTargetedSourceReviewContinuationEligibility({root: context.root, job, failure});
   if (exactTargetedSourceReviewContinuation && hasProtectedApprovalAuthority(authority)) {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
@@ -4470,6 +4501,17 @@ export class AutopilotSupervisor {
     const refreshed = this.executor.refreshCursor({root: this.root, episode: job?.episode, boundary: null});
     if (refreshed?.ok) return {ok: true};
     const primary = job?.state?.failure || job?.failure || {};
+    // The legacy cursor projector cannot represent this already hash-bound S15 terminal
+    // boundary and reports a generic engineering failure. Defer only that exact projection;
+    // terminalRepairEligibility still validates the live batch, gap, authority and DAG before
+    // any continuation is compiled. Unrelated terminal failures remain fail-closed here.
+    const typedS15Boundary = job?.episode === "EP002" &&
+      primary.stage === "S15" &&
+      primary.classification === "review-resourcing-exhausted" &&
+      primary.message === S15_TYPED_FRONTIER_FAILURE_MESSAGE &&
+      job?.state?.lastProgressStage === "S14" &&
+      job?.state?.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED";
+    if (typedS15Boundary) return {ok: true, projectionDeferred: true, reason: "typed S15 terminal boundary is cursor-projectable only after exact successor compilation"};
     this.persist(dir, job, {
       status: "failed-nonretryable",
       projectionFailure: {
@@ -5194,6 +5236,99 @@ export class AutopilotSupervisor {
     } catch (error) {
       this.recordManifestFailure(dir, error);
       return { status: "failed-nonretryable", error: error.message };
+    }
+    // Bootstrap the exact successor manifest for a sealed current-batch S15 failure. This is
+    // deliberately before activation: the manifest and work-order DAG are produced from the
+    // live candidate/gap/artifact hashes, then the ordinary transmission and activation checks
+    // below decide whether the provider lane may run.
+    if (!dryRun && job.state?.terminalRecovery?.reason === S15_EXACT_SUCCESSOR_DAG_REASON && !job.state?.terminalRecoveryProgress?.successorCompiledAt) {
+      const qualityGapFile = path.resolve(this.root, job.state?.qualityGapRecovery?.gapFile || "assets/history/_review/shortlist_gaps.json");
+      const currentGap = (() => { try { return readJson(qualityGapFile); } catch { return null; } })();
+      const candidateSheet = (() => { try { return readJson(path.join(this.root, "assets/history/_review/candidates.json")); } catch { return null; } })();
+      const candidateItems = candidateSheet?.items || {};
+      const typedQueues = buildTypedReviewGapQueues(currentGap?.gaps || [], candidateItems);
+      const activeBatchHash = currentGap?.batchHash || candidateSheet?.batchHash || job.state?.qualityGapRecovery?.batchHash || null;
+      if (!activeBatchHash || candidateSheet?.batchHash !== activeBatchHash || !(typedQueues.ambiguousReview?.length || typedQueues.actionWindow?.length)) {
+        this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: "exact S15 successor DAG requires the current non-empty typed frontier", recordedAt: this.timestamp()}});
+        return {status: "repair-required", stage: "S15", reason: "exact-s15-successor-frontier-invalid"};
+      }
+      try {
+        const continuation = writeS15RecoveryContinuation({
+          root: this.root,
+          episode: job.episode,
+          jobId: job.jobId,
+          expectedBatchHash: activeBatchHash,
+          expectedGapSha256: null,
+          providerRoute: S15_RECOVERY_PROVIDER_ROUTE,
+          now: () => this.timestamp(),
+        });
+        const manifest = continuation.manifest;
+        const recoveryPath = path.join(this.root, "assets/history/_review/typed_review_gap_recovery.json");
+        atomicJson(recoveryPath, {
+          schemaVersion: 1,
+          episode: job.episode,
+          batchHash: activeBatchHash,
+          gapSha256: sha(qualityGapFile),
+          source: "supervisor-issued-typed-review-successor-dag",
+          exhaustedAt: this.timestamp(),
+          queues: typedQueues,
+          provisionalResults: manifest.provisionalResults || [],
+          workOrders: {
+            path: path.relative(this.root, path.join("production", "jobs", job.jobId, "work_orders.json")).replaceAll("\\", "/"),
+            orderCount: Object.keys(continuation.store.orders || {}).length,
+            readyCount: Object.values(continuation.store.orders || {}).filter(order => order.stage === "S15" && order.inputs?.batchHash === activeBatchHash && order.status === "ready").length,
+            frontierToken: manifest.recoveryToken,
+            recoveryId: manifest.recoveryId,
+            purpose: manifest.purpose,
+            frontierDigest: manifest.frontierDigest,
+            continuationManifest: continuation.manifestPath,
+            seal: null,
+          },
+        });
+        this.persist(dir, job, {
+          status: "claimed",
+          terminalRecovery: {
+            ...(job.state.terminalRecovery || {}),
+            reason: S15_EXACT_CONTINUATION_REASON,
+            recoveryContract: S15_EXACT_CONTINUATION_CONTRACT,
+            manifestPath: continuation.manifestPath,
+            manifestSha256: continuation.manifestSha256,
+            recoveryId: manifest.recoveryId,
+            recoveryToken: manifest.recoveryToken,
+            frontierDigest: manifest.frontierDigest,
+            batchHash: manifest.batchHash,
+          },
+          terminalRecoveryProgress: {
+            successorCompiledAt: this.timestamp(),
+            manifestPath: continuation.manifestPath,
+            manifestSha256: continuation.manifestSha256,
+            recoveryId: manifest.recoveryId,
+            recoveryToken: manifest.recoveryToken,
+            frontierDigest: manifest.frontierDigest,
+          },
+          qualityGapRecovery: {
+            ...(job.state.qualityGapRecovery || {}),
+            batchHash: manifest.batchHash,
+            typedRecovery: {
+              ...(job.state.qualityGapRecovery?.typedRecovery || {}),
+              status: "frontier-materialized",
+              recoveryId: manifest.recoveryId,
+              recoveryToken: manifest.recoveryToken,
+              manifestPath: continuation.manifestPath,
+              manifestSha256: continuation.manifestSha256,
+              frontierDigest: manifest.frontierDigest,
+              reviewScope: "exact-recovery-continuation",
+              recordedAt: this.timestamp(),
+            },
+            recoveryFile: path.relative(this.root, recoveryPath).replaceAll("\\", "/"),
+            aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED",
+          },
+        });
+        job = json(path.join(dir, "job.json"));
+      } catch (error) {
+        this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: `exact S15 successor DAG compilation failed: ${error.message}`, recordedAt: this.timestamp()}});
+        return {status: "repair-required", stage: "S15", reason: "exact-s15-successor-dag-compilation-failed"};
+      }
     }
     // Activate the exact manifest only after the terminal receipt is durable. This keeps the
     // old sealed typed_review_gap_recovery.json immutable and makes the current continuation
