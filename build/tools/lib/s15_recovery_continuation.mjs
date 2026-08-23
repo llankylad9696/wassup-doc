@@ -63,12 +63,28 @@ function normalizeQueue(root, queueName, rows, candidates, batchHash) {
     if (!["image", "video"].includes(mediaType) || mediaType !== String(item.mediaType || "").toLowerCase()) throw new Error(`S15 continuation media type mismatch: ${allocationId}`);
     if (queueName === "actionWindow" && mediaType !== "video") throw new Error(`S15 continuation action-window allocation must be video: ${allocationId}`);
     if (row?.batchHash && String(row.batchHash) !== batchHash) throw new Error(`S15 continuation allocation belongs to a different batch: ${allocationId}`);
-    const byId = new Map((Array.isArray(item.candidates) ? item.candidates : []).filter(candidate => candidate?.id).map(candidate => [String(candidate.id), candidate]));
+    // A shortlist can contain the same provider identity more than once when distinct query
+    // variants were retained. Prefer the first occurrence whose current artifact is actually
+    // hash-valid; the last lexical duplicate is not necessarily the materialized one.
+    const byId = new Map();
+    for (const candidate of (Array.isArray(item.candidates) ? item.candidates : []).filter(candidate => candidate?.id)) {
+      const key = String(candidate.id);
+      const existing = byId.get(key);
+      if (!existing) { byId.set(key, [candidate]); continue; }
+      existing.push(candidate);
+    }
     const candidateIds = normalizeCandidateIds(row?.candidateIds ?? row?.shortlistCandidateIds);
     if (!candidateIds.length) throw new Error(`S15 continuation ${queueName} row ${allocationId} requires exact candidate ids`);
     const artifacts = candidateIds.map(candidateId => {
-      const candidate = byId.get(candidateId);
-      if (!candidate) throw new Error(`S15 continuation candidate ${candidateId} is not in current allocation ${allocationId}`);
+      const options = byId.get(candidateId) || [];
+      if (!options.length) throw new Error(`S15 continuation candidate ${candidateId} is not in current allocation ${allocationId}`);
+      const candidate = options.find(option => {
+        if (String(option.mediaType || "").toLowerCase() !== mediaType) return false;
+        try {
+          artifactForCandidate(root, {...option, __continuationBatchHash: batchHash});
+          return true;
+        } catch { return false; }
+      }) || options[0];
       if (String(candidate.mediaType || "").toLowerCase() !== mediaType) throw new Error(`S15 continuation candidate media type mismatch: ${candidateId}`);
       const bound = {...candidate, __continuationBatchHash: batchHash};
       return {candidateId, ...artifactForCandidate(root, bound)};

@@ -16,7 +16,7 @@ const fixture = {
     episode,
     batchHash,
     items: {
-      image_allocation: {mediaType: "image", candidates: [{id: "img:one", mediaType: "image", reviewEvidence: {}, localPreview: "assets/history/_review/previews/image.jpg"}]},
+      image_allocation: {mediaType: "image", candidates: [{id: "img:one", mediaType: "image", reviewEvidence: {}, localPreview: "assets/history/_review/previews/image.jpg"}, {id: "img:one", mediaType: "image", reviewEvidence: {}, localPreview: "assets/history/_review/previews/missing-duplicate.jpg"}]},
       action_allocation: {mediaType: "video", candidates: [{id: "vid:one", mediaType: "video", reviewEvidence: {}, localStrip: "assets/history/_review/strips/action.jpg"}]},
     },
   },
