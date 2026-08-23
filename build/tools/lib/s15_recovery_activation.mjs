@@ -32,10 +32,13 @@ const inside = (root, value) => {
 };
 
 function failureMatches(job) {
-  const failure = job?.state?.failure || job?.failure || [...(job?.state?.failureHistory || [])].reverse().find(entry => entry?.stage === "S15") || {};
+  const currentFailure = job?.state?.failure || job?.failure || {};
+  const failure = currentFailure?.message === FAILURE_MESSAGE
+    ? currentFailure
+    : [...(job?.state?.failureHistory || [])].reverse().find(entry => entry?.stage === "S15" && entry?.message === FAILURE_MESSAGE) || currentFailure;
   const terminalContinuation = job?.state?.terminalRecovery?.reason === S15_EXACT_CONTINUATION_REASON;
   return job?.episode === "EP002" &&
-    (job?.state?.status === "failed-nonretryable" || (job?.state?.status === "claimed" && terminalContinuation)) &&
+    (job?.state?.status === "failed-nonretryable" || (terminalContinuation && ["claimed", "repair-required"].includes(job?.state?.status))) &&
     job?.state?.lastProgressStage === "S14" &&
     failure.stage === "S15" &&
     failure.classification === "review-resourcing-exhausted" &&

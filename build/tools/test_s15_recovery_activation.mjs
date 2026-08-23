@@ -37,6 +37,23 @@ result = validateExactS15Continuation({root, job, authority: {ok: false}});
 assert.equal(result.eligible, false, "missing active gate/delegation authority is rejected");
 assert.match(result.reason, /protected production-recovery authority/i, "authority rejection is fail-closed");
 
+// A transmission defer can leave the exact continuation in repair-required after a
+// one-shot retry. The original typed S15 failure remains the lineage anchor, so an
+// active exact continuation may resume without manufacturing a new terminal failure.
+const deferredJob = {
+  ...job,
+  state: {
+    ...job.state,
+    status: "repair-required",
+    failure: {stage: "S15", classification: "engine-not-ready", message: "exact S15 continuation requires the current failed-nonretryable EP002 S15 boundary"},
+    terminalRecovery: {reason: S15_EXACT_CONTINUATION_REASON},
+    failureHistory: [failure],
+  },
+};
+result = validateExactS15Continuation({root, job: deferredJob, authority});
+assert.equal(result.eligible, false, "deferred continuation still rejects a foreign/incomplete manifest");
+assert.match(result.reason, /identity|Sol-authorized/i, "deferred continuation reaches manifest validation");
+
 // A valid marker activation is deterministic and remains scoped to the manifest frontier.
 const manifest = {episode: "EP002", batchHash: S15_RECOVERY_CONTINUATION_BATCH, recoveryId: S15_RECOVERY_CONTINUATION_ID, recoveryToken: "s15-recovery-test-token", frontierDigest: S15_RECOVERY_CONTINUATION_FRONTIER};
 const evidence = {
