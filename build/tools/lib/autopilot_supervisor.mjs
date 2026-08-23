@@ -17,6 +17,7 @@ import { effectiveActionRequirement } from "./action_intent.mjs";
 import { claimWorkOrder, completeWorkOrder, deferWorkOrder, failWorkOrder, readyWorkOrders, sealS15Frontier, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore, WorkOrderState } from "./work_orders.mjs";
 import { mediaReviewTransmissionAuthority, PRODUCTION_RECOVERY_CAPABILITY } from "./build_delegation.mjs";
 import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, resolveActiveTargetedSourceReviewOperation, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
+import { S15_EXACT_CONTINUATION_CONTRACT, S15_EXACT_CONTINUATION_REASON, activateExactS15ContinuationMarkers, validateExactS15Continuation } from "./s15_recovery_activation.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
 
@@ -2975,6 +2976,23 @@ export function terminalRepairEligibility(job, authority, context = {}) {
   if (isCursorProjectionOnlyAuthority(authority))
     return {eligible: false, reason: "cursor projection repair does not authorize terminal recovery"};
   const failureFingerprint = crypto.createHash("sha256").update(JSON.stringify(failure)).digest("hex");
+  // A current, exact continuation manifest is a distinct recovery contract. Validate it
+  // before any legacy S15 branch so a sealed frontier cannot fall through to generic replay.
+  // Transmission is deliberately checked later, immediately before the reviewer package;
+  // this boundary only proves the delegated recovery authority and immutable local DAG.
+  const exactContinuation = validateExactS15Continuation({root: context.root, job: {...job, state: {...state, failure}}, authority, transmissionEligible: false});
+  if (exactContinuation.eligible) {
+    const priorAttempt = [...(state.terminalRecoveryHistory || []), ...(state.terminalRecovery ? [state.terminalRecovery] : [])]
+      .find(entry => entry?.reason === S15_EXACT_CONTINUATION_REASON && entry?.authorityCommit === authority.commit && entry?.manifestSha256 === exactContinuation.manifestSha256);
+    if (priorAttempt) return {eligible: false, reason: "exact S15 continuation already attempted for this manifest/authority pair"};
+    return {
+      eligible: true,
+      reason: S15_EXACT_CONTINUATION_REASON,
+      failureFingerprint,
+      recoveryContract: S15_EXACT_CONTINUATION_CONTRACT,
+      exactContinuation,
+    };
+  }
   // A completed source continuation publishes an exact fresh-candidate review frontier. Check it
   // before any source-replenishment projection so the same terminal failure cannot reopen S12-S14.
   const targetedSourceReviewContinuation = targetedSourceReviewContinuationEligibility({root: context.root, job, failure});
@@ -4773,6 +4791,7 @@ export class AutopilotSupervisor {
       }
       if (step.packageScript) {
         if (step.packageScript === "media:review:llm") {
+          const exactContinuation = job.state?.terminalRecovery?.reason === S15_EXACT_CONTINUATION_REASON;
           const continuationRecovery = ["bounded S15 targeted source replenishment", "bounded S15 targeted source replenishment continuation", "bounded S15 targeted source review continuation"].includes(job.state?.terminalRecovery?.reason) ||
             job.state?.qualityGapRecovery?.targetedSourceReplenishmentContinuation?.status === "completed"
             ? readTargetedSourceReplenishmentRecovery(this.root, TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE)
@@ -4786,6 +4805,10 @@ export class AutopilotSupervisor {
             // The execution map's normal --all route is safe only when no exact targeted
             // replenishment frontier is active. Force the canonical reviewer onto the
             // re-bound marker; the reviewer separately enforces the candidate IDs.
+            args = args.filter(value => value !== "--all");
+            if (!args.includes("--frontier")) args.push("--frontier");
+          }
+          if (exactContinuation) {
             args = args.filter(value => value !== "--all");
             if (!args.includes("--frontier")) args.push("--frontier");
           }
@@ -5071,6 +5094,14 @@ export class AutopilotSupervisor {
             // forward so the next supervisor pass can reconcile work orders without trying
             // to infer the scope again from a changed terminal record.
             recoveryContract: eligibility.recoveryContract || null,
+            ...(eligibility.exactContinuation ? {
+              manifestPath: eligibility.exactContinuation.manifestPath,
+              manifestSha256: eligibility.exactContinuation.manifestSha256,
+              recoveryId: eligibility.exactContinuation.manifest.recoveryId,
+              recoveryToken: eligibility.exactContinuation.manifest.recoveryToken,
+              frontierDigest: eligibility.exactContinuation.manifest.frontierDigest,
+              batchHash: eligibility.exactContinuation.manifest.batchHash,
+            } : {}),
             postFrontierMaterialization: eligibility.postFrontierMaterialization || null,
             workflowClaimFailureCompatibility: workflowClaimFailureSeal,
           },
@@ -5115,6 +5146,68 @@ export class AutopilotSupervisor {
     } catch (error) {
       this.recordManifestFailure(dir, error);
       return { status: "failed-nonretryable", error: error.message };
+    }
+    // Activate the exact manifest only after the terminal receipt is durable. This keeps the
+    // old sealed typed_review_gap_recovery.json immutable and makes the current continuation
+    // visible through supervisor-owned markers/progress. Missing transmission authority parks
+    // the typed continuation without invoking a provider or falling back to --all.
+    if (!dryRun && job.state?.terminalRecovery?.reason === S15_EXACT_CONTINUATION_REASON && !job.state?.terminalRecoveryProgress?.activatedAt) {
+      const authority = readTerminalRepairAuthority(this.root, {gitHead: this.gitHead});
+      const transmission = s15CandidateReviewTransmissionEligibility({root: this.root, episode: job.episode});
+      const checked = validateExactS15Continuation({
+        root: this.root,
+        job,
+        authority,
+        manifestPath: job.state.terminalRecovery.manifestPath,
+        transmissionEligible: transmission.eligible,
+      });
+      if (!checked.eligible) {
+        this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: checked.reason, recordedAt: this.timestamp()}});
+        return {status: "repair-required", stage: "S15", reason: "exact-s15-continuation-invalid"};
+      }
+      if (!transmission.eligible) {
+        const nextEligibleAt = new Date(this.now() + 5 * 60_000).toISOString();
+        this.persist(dir, job, {
+          status: "claimed",
+          failure: null,
+          deferredWorker: {
+            status: "deferred-transmission-authorization",
+            nextEligibleAt,
+            provider: null,
+            reason: "exact EP002/S15 candidate-review transmission authorization is required before consuming the continuation",
+            authorizedProviders: transmission.authorizedProviders,
+            recordedAt: this.timestamp(),
+          },
+          terminalRecoveryProgress: {failedStage: "S15", failedReason: "transmission-authorization-required", manifestSha256: checked.manifestSha256, recordedAt: this.timestamp()},
+        });
+        return {status: "deferred-transmission-authorization", stage: "S15", reason: "transmission-authorization-required", workerCalls: 0, authorizedProviders: transmission.authorizedProviders};
+      }
+      const markers = activateExactS15ContinuationMarkers({root: this.root, manifest: checked.manifest, evidence: checked.evidence, now: () => this.timestamp()});
+      this.persist(dir, job, {
+        status: "claimed",
+        failure: null,
+        deferredWorker: null,
+        terminalRecoveryProgress: {stage: "S15", activatedAt: this.timestamp(), manifestSha256: checked.manifestSha256, recoveryId: checked.manifest.recoveryId, recoveryToken: checked.manifest.recoveryToken, frontierDigest: checked.manifest.frontierDigest, markers},
+        qualityGapRecovery: {
+          ...(job.state?.qualityGapRecovery || {}),
+          batchHash: checked.manifest.batchHash,
+          typedRecovery: {
+            ...(job.state?.qualityGapRecovery?.typedRecovery || {}),
+            status: "frontier-materialized",
+            recoveryId: checked.manifest.recoveryId,
+            recoveryToken: checked.manifest.recoveryToken,
+            manifestPath: checked.manifestPath,
+            manifestSha256: checked.manifestSha256,
+            frontierDigest: checked.manifest.frontierDigest,
+            reviewScope: "exact-recovery-continuation",
+            frontierFile: markers.frontierFile,
+            actionFile: markers.actionFile,
+            sparseReviewFile: markers.sparseReviewFile,
+            recordedAt: this.timestamp(),
+          },
+        },
+      });
+      job = json(path.join(dir, "job.json"));
     }
     if (staleUnknownProviderDefer(this.root, job.state, this.now())) {
       const previous = job.state.deferredWorker;

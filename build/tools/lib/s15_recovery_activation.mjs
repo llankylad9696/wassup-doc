@@ -1,0 +1,158 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {
+  S15_RECOVERY_CONTINUATION_BATCH,
+  S15_RECOVERY_CONTINUATION_FRONTIER,
+  S15_RECOVERY_CONTINUATION_GAP_SHA256,
+  S15_RECOVERY_CONTINUATION_ID,
+  S15_RECOVERY_CONTINUATION_PATH,
+  S15_RECOVERY_CONTINUATION_PURPOSE,
+} from "./s15_recovery_continuation.mjs";
+import {loadWorkOrderStore, WorkOrderState} from "./work_orders.mjs";
+
+export const S15_EXACT_CONTINUATION_REASON = "bounded S15 exact recovery continuation";
+export const S15_EXACT_CONTINUATION_CONTRACT = "s15-exact-recovery-continuation-v1";
+const FAILURE_MESSAGE = "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld";
+
+const canonical = value => {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]));
+  return value;
+};
+const digest = value => crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
+const fileSha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const readJson = file => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+const relative = (root, file) => path.relative(root, file).replaceAll("\\", "/");
+const inside = (root, value) => {
+  const base = path.resolve(root);
+  const target = path.resolve(root, String(value || ""));
+  if (target !== base && !target.startsWith(`${base}${path.sep}`)) throw new Error(`S15 continuation path escapes repository: ${value}`);
+  return target;
+};
+
+function failureMatches(job) {
+  const failure = job?.state?.failure || job?.failure || [...(job?.state?.failureHistory || [])].reverse().find(entry => entry?.stage === "S15") || {};
+  const terminalContinuation = job?.state?.terminalRecovery?.reason === S15_EXACT_CONTINUATION_REASON;
+  return job?.episode === "EP002" &&
+    (job?.state?.status === "failed-nonretryable" || (job?.state?.status === "claimed" && terminalContinuation)) &&
+    job?.state?.lastProgressStage === "S14" &&
+    failure.stage === "S15" &&
+    failure.classification === "review-resourcing-exhausted" &&
+    failure.message === FAILURE_MESSAGE;
+}
+
+function authorityValid(authority) {
+  if (!authority?.ok || !authority.commit) return false;
+  if (authority.pinnedBy === "user") return true;
+  if (authority.pinnedBy !== "agent" || authority.authority !== "delegated-by-user" || !authority.delegationId) return false;
+  const capabilities = Array.isArray(authority.recoveryCapabilities) ? authority.recoveryCapabilities : [];
+  return capabilities.includes("production-recovery");
+}
+
+function manifestPathFor(root, value = S15_RECOVERY_CONTINUATION_PATH) {
+  const file = inside(root, value);
+  if (!fs.existsSync(file) || !fs.statSync(file).isFile()) throw new Error("exact S15 continuation manifest is missing");
+  return file;
+}
+
+function validateManifestShape(manifest, job) {
+  if (!manifest || manifest.schemaVersion !== 1 || manifest.kind !== "s15-exact-recovery-continuation") throw new Error("exact S15 continuation manifest schema is invalid");
+  if (manifest.status !== "prepared" && manifest.status !== "activated") throw new Error("exact S15 continuation manifest is not activatable");
+  if (manifest.episode !== "EP002" || manifest.stage !== "S15" || manifest.purpose !== S15_RECOVERY_CONTINUATION_PURPOSE) throw new Error("exact S15 continuation manifest is foreign to EP002/S15 candidate review");
+  if (manifest.recoveryId !== S15_RECOVERY_CONTINUATION_ID || manifest.frontierDigest !== S15_RECOVERY_CONTINUATION_FRONTIER) throw new Error("exact S15 continuation identity is not Sol-authorized");
+  if (!/^[A-Za-z0-9._:-]{8,200}$/.test(String(manifest.recoveryToken || ""))) throw new Error("exact S15 continuation token is malformed");
+  const currentBatch = (job?.state?.failure || job?.failure)?.batchHash || job?.state?.terminalRecovery?.batchHash;
+  if (manifest.batchHash !== S15_RECOVERY_CONTINUATION_BATCH || manifest.batchHash !== currentBatch) throw new Error("exact S15 continuation batch is not the current failed batch");
+  if (!/^[a-f0-9]{64}$/i.test(String(manifest.gapSha256 || "")) || manifest.gapSha256 !== S15_RECOVERY_CONTINUATION_GAP_SHA256) throw new Error("exact S15 continuation gap hash is not current");
+  if (!/^[a-f0-9]{64}$/i.test(String(manifest.workOrders?.orderDigest || "")) || !Array.isArray(manifest.workOrders?.ids) || !manifest.workOrders.ids.length) throw new Error("exact S15 continuation work-order binding is incomplete");
+  return manifest;
+}
+
+function validateCurrentEvidence(root, manifest) {
+  const candidatesFile = inside(root, manifest.source?.candidates || "assets/history/_review/candidates.json");
+  const gapsFile = inside(root, manifest.source?.gaps || "assets/history/_review/shortlist_gaps.json");
+  const candidates = readJson(candidatesFile);
+  if (candidates.episode !== manifest.episode || candidates.batchHash !== manifest.batchHash) throw new Error("exact S15 continuation candidates are foreign or stale");
+  if (fileSha(gapsFile) !== manifest.gapSha256) throw new Error("exact S15 continuation gap frontier hash changed");
+  const allocationRows = [...(manifest.queues?.ambiguousReview || []), ...(manifest.queues?.actionWindow || [])];
+  if (!allocationRows.length) throw new Error("exact S15 continuation has an empty typed frontier");
+  const seenNames = new Set();
+  for (const row of allocationRows) {
+    const name = String(row?.allocationId || row?.name || "");
+    if (!name || seenNames.has(name)) throw new Error(`exact S15 continuation has a duplicate/missing allocation: ${name || "unknown"}`);
+    seenNames.add(name);
+    const item = candidates.items?.[name];
+    if (!item || !Array.isArray(row.candidateIds) || !row.candidateIds.length) throw new Error(`exact S15 continuation allocation is not current: ${name}`);
+    const ids = new Set((item.candidates || []).map(candidate => String(candidate?.id || "")));
+    if (row.candidateIds.some(candidateId => !ids.has(String(candidateId)))) throw new Error(`exact S15 continuation candidate frontier is foreign: ${name}`);
+    if (row.batchHash && row.batchHash !== manifest.batchHash) throw new Error(`exact S15 continuation allocation batch drift: ${name}`);
+    if (row.actionRequired && String(item.mediaType || "").toLowerCase() !== "video") throw new Error(`exact S15 action-window row is not video: ${name}`);
+  }
+  return {candidatesFile, gapsFile, candidates, allocationRows, names: [...seenNames].sort()};
+}
+
+function validateDag(root, job, manifest) {
+  const store = loadWorkOrderStore({root, episode: manifest.episode, jobId: job.jobId});
+  const ids = [...manifest.workOrders.ids].map(String).sort();
+  if (digest(ids) !== manifest.workOrders.orderDigest) throw new Error("exact S15 continuation work-order digest changed");
+  const orders = ids.map(id => store.orders[id]);
+  if (orders.some(order => !order)) throw new Error("exact S15 continuation work-order is missing");
+  const token = String(manifest.recoveryToken);
+  for (const order of orders) {
+    if (!order.inputs || order.inputs.recoveryId !== manifest.recoveryId || order.inputs.recoveryToken !== token || order.inputs.purpose !== manifest.purpose || order.inputs.frontierDigest !== manifest.frontierDigest || order.inputs.batchHash !== manifest.batchHash)
+      throw new Error(`exact S15 continuation work-order identity drift: ${order.id}`);
+    if (!["S15", "S16"].includes(order.stage)) throw new Error(`exact S15 continuation work-order stage drift: ${order.id}`);
+    if ([WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(order.status)) throw new Error(`exact S15 continuation work-order is terminally blocked: ${order.id}`);
+    for (const dependency of order.dependencies || []) if (!store.orders[dependency]) throw new Error(`exact S15 continuation dependency is missing: ${order.id}`);
+  }
+  const reconcile = orders.find(order => order.type === "RECONCILE_S15_RECOVERY");
+  if (!reconcile || ![WorkOrderState.READY, WorkOrderState.CLAIMED, WorkOrderState.COMPLETED].includes(reconcile.status)) throw new Error("exact S15 continuation reconciler is not runnable");
+  return {store, orders};
+}
+
+export function validateExactS15Continuation({root = process.cwd(), job, authority, manifestPath = S15_RECOVERY_CONTINUATION_PATH, transmissionEligible = false} = {}) {
+  try {
+    if (!failureMatches(job)) return {eligible: false, reason: "exact S15 continuation requires the current failed-nonretryable EP002 S15 boundary"};
+    if (!authorityValid(authority)) return {eligible: false, reason: "exact S15 continuation requires active protected production-recovery authority"};
+    const file = manifestPathFor(root, manifestPath);
+    const manifest = validateManifestShape(readJson(file), job);
+    const evidence = validateCurrentEvidence(root, manifest);
+    const dag = validateDag(root, job, manifest);
+    return {
+      eligible: true,
+      transmissionEligible: Boolean(transmissionEligible),
+      reason: S15_EXACT_CONTINUATION_REASON,
+      recoveryContract: S15_EXACT_CONTINUATION_CONTRACT,
+      manifestPath: relative(root, file),
+      manifestSha256: fileSha(file),
+      manifest,
+      evidence,
+      dag,
+      requiresTransmissionAuthorization: !transmissionEligible,
+    };
+  } catch (error) {
+    return {eligible: false, reason: error.message};
+  }
+}
+
+function writeAtomic(file, value) {
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
+  fs.renameSync(temp, file);
+}
+
+export function activateExactS15ContinuationMarkers({root = process.cwd(), manifest, evidence, now = () => new Date().toISOString()} = {}) {
+  if (!manifest || !evidence?.candidates || !Array.isArray(evidence.allocationRows)) throw new Error("exact S15 continuation activation requires validated evidence");
+  const rows = evidence.allocationRows;
+  const frontierPairs = rows.filter(row => !row.actionRequired).flatMap(row => row.candidateIds.map(candidateId => ({name: String(row.allocationId || row.name), candidateId: String(candidateId), reason: row.normalizedReason || row.reason || "REVIEW_NOT_COMPLETED"})));
+  const actionRows = rows.filter(row => row.actionRequired).map(row => ({name: String(row.allocationId || row.name), candidateIds: row.candidateIds.map(String), reason: row.normalizedReason || row.reason || "ACTION_WINDOW_MISSING", batchHash: manifest.batchHash}));
+  const markerPath = inside(root, "assets/history/_review/typed_frontier_review.json");
+  const frontierPath = inside(root, "assets/history/_review/frontier_expansion.json");
+  const actionPath = inside(root, "assets/history/_review/action_window_recovery.json");
+  writeAtomic(frontierPath, {schemaVersion: 1, episode: manifest.episode, batchHash: manifest.batchHash, requestedBy: "supervisor exact S15 recovery continuation", requestedAt: now(), pairs: frontierPairs, assignmentPairs: [], semanticPairs: frontierPairs});
+  writeAtomic(actionPath, {schemaVersion: 1, episode: manifest.episode, batchHash: manifest.batchHash, requestedBy: "supervisor exact S15 recovery continuation", requestedAt: now(), rows: actionRows});
+  writeAtomic(markerPath, {schemaVersion: 1, mode: "frontier", episode: manifest.episode, batchHash: manifest.batchHash, names: evidence.names, requestedAt: now(), reviewScope: "exact-recovery-continuation", hydrateLedger: false, recoveryId: manifest.recoveryId, frontierDigest: manifest.frontierDigest});
+  return {frontierFile: relative(root, frontierPath), actionFile: relative(root, actionPath), sparseReviewFile: relative(root, markerPath), names: evidence.names, pairCount: frontierPairs.length, actionCount: actionRows.length};
+}
