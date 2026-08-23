@@ -61,12 +61,13 @@ try {
     videoPath: fixture,
     aiFactory: async () => ({
       live: {
-        connect: async ({callbacks}) => {
+        connect: async ({callbacks, config}) => {
           callbacks.onmessage({setupComplete: {}});
+          assert.equal(config.toolConfig.functionCallingConfig.mode, "ANY");
           return {
           sendRealtimeInput: (input) => {
             realtimeSequence.push(input);
-            if (input.activityEnd) callbacks.onmessage({toolCall: {functionCalls: [{id: "probe", name: "submitTemporalObservation", args: {
+            if (input.video && realtimeSequence.filter(entry => entry.video).length === 1) callbacks.onmessage({toolCall: {functionCalls: [{id: "probe", name: "submitTemporalObservation", args: {
             semanticMatch: true, actionPresent: true, positiveFrameIndices: [0, 1, 2], confidence: 0.95, rejectReason: null,
           }}]}});
           },
@@ -81,8 +82,6 @@ try {
   assert.equal(probe.ok, true, probe.error || "mock qualification probe failed");
   assert.equal(loadGeminiLiveQualification(qualificationRoot).model, GEMINI_LIVE_MODEL);
   assert.equal(loadGeminiLiveQualification(qualificationRoot).sdkVersion, "test-sdk");
-  assert.equal(realtimeSequence[0].activityStart !== undefined, true);
-  assert.equal(realtimeSequence.at(-1).activityEnd !== undefined, true);
   assert.equal(realtimeSequence.find(input => input.text)?.text.includes("Synthetic qualification fixture"), true);
   assert.equal(realtimeSequence.filter(input => input.video?.mimeType === "image/jpeg").length, probe.capability.models[GEMINI_LIVE_MODEL].probe.frameCount);
 
@@ -96,7 +95,7 @@ try {
         connect: async ({callbacks}) => {
           callbacks.onmessage({setupComplete: {}});
           return {
-          sendRealtimeInput: (input) => { if (input.activityEnd) callbacks.onmessage({error: {message: "permission denied"}}); },
+          sendRealtimeInput: (input) => { if (input.video) callbacks.onmessage({error: {message: "permission denied"}}); },
           sendToolResponse: () => {},
           close: () => {},
           };
@@ -117,7 +116,7 @@ try {
         connect: async ({callbacks}) => {
           callbacks.onmessage({setupComplete: {}});
           return {
-          sendRealtimeInput: (input) => { if (input.activityEnd) callbacks.onclose({code: 1008, reason: "policy violation"}); },
+          sendRealtimeInput: (input) => { if (input.video) callbacks.onclose({code: 1008, reason: "policy violation"}); },
           sendToolResponse: () => {},
           close: () => {},
           };
@@ -159,7 +158,7 @@ try {
         connect: async ({callbacks}) => {
           callbacks.onmessage({setupComplete: {}});
           return {
-            sendRealtimeInput: (input) => { if (input.activityEnd) callbacks.onclose({code: 1011, reason: "You exceeded your current quota, please check your plan and billing details."}); },
+            sendRealtimeInput: (input) => { if (input.video) callbacks.onclose({code: 1011, reason: "You exceeded your current quota, please check your plan and billing details."}); },
             sendToolResponse: () => {},
             close: () => {},
           };

@@ -179,6 +179,7 @@ async function runGeminiLiveTemporalReviewWithKey({
         thinkingConfig: {thinkingLevel: "minimal"},
         systemInstruction: {parts: [{text: request.systemText}]},
         tools: request.tools,
+        toolConfig: request.toolConfig,
         realtimeInputConfig: {automaticActivityDetection: {disabled: true}},
       },
       callbacks: {
@@ -203,13 +204,12 @@ async function runGeminiLiveTemporalReviewWithKey({
       },
     });
     await setupPromise;
-    // Gemini 3.1 Live reserves sendClientContent for initial history seeding.  Live text and
-    // video must use sendRealtimeInput; with automatic VAD disabled, explicit activity markers
-    // provide the one turn boundary around this ordered video packet.
+    // Gemini 3.1 Live uses sendRealtimeInput for text/video updates. This lane is video-only:
+    // activityStart/activityEnd are VAD turn markers and sending them without audio causes the
+    // server to close the socket with code 1007. The ordered packet itself is the bounded turn.
     if (typeof session.sendRealtimeInput !== "function") {
       throw new Error("Gemini Live session lacks sendRealtimeInput for the temporal contract");
     }
-    await Promise.resolve(session.sendRealtimeInput({activityStart: {}}));
     if (request.userText) await Promise.resolve(session.sendRealtimeInput({text: request.userText}));
     const orderedFrames = [...frames].sort((a, b) => Number(a.frameIndex) - Number(b.frameIndex));
     for (let index = 0; index < orderedFrames.length; index += 1) {
@@ -226,7 +226,6 @@ async function runGeminiLiveTemporalReviewWithKey({
         mimeType: orderedFrames[index].mimeType,
       }}));
     }
-    await Promise.resolve(session.sendRealtimeInput({activityEnd: {}}));
     const found = await messagePromise;
     const unknown = found.calls.filter(item => item?.name !== TEMPORAL_TOOL_NAME);
     if (unknown.length) throw new Error("Gemini Live returned an unknown tool call");
