@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {GEMINI_LIVE_MODEL, GEMINI_LIVE_CAPABILITY_FILE, geminiLiveLaneState, loadGeminiLiveQualification, runGeminiLiveTemporalReview} from "./lib/gemini_live_client.mjs";
+import {GEMINI_LIVE_MODEL, GEMINI_LIVE_CAPABILITY_FILE, GEMINI_LIVE_TEMPORAL_ENDPOINT, geminiLiveLaneState, loadGeminiLiveQualification, runGeminiLiveTemporalReview} from "./lib/gemini_live_client.mjs";
 import {GEMINI_LIVE_TEMPORAL_CONTRACT} from "./lib/gemini_live_temporal.mjs";
 import {qualifyGeminiLive} from "./qualify_gemini_live.mjs";
+import {recordProviderBackoff} from "./lib/provider_rate_limits.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-live-client-"));
 fs.mkdirSync(path.join(root, path.dirname(GEMINI_LIVE_CAPABILITY_FILE)), {recursive: true});
@@ -84,6 +85,19 @@ try {
   assert.equal(loadGeminiLiveQualification(qualificationRoot).sdkVersion, "test-sdk");
   assert.equal(realtimeSequence.find(input => input.text)?.text.includes("Synthetic qualification fixture"), true);
   assert.equal(realtimeSequence.filter(input => input.video?.mimeType === "image/jpeg").length, probe.capability.models[GEMINI_LIVE_MODEL].probe.frameCount);
+
+  recordProviderBackoff(qualificationRoot, {
+    provider: "gemini",
+    model: GEMINI_LIVE_MODEL,
+    endpoint: GEMINI_LIVE_TEMPORAL_ENDPOINT,
+    classification: "rate-limited",
+    retryAfterMs: 15 * 60 * 1000,
+    source: "test-temporal-contract-circuit",
+  });
+  const contractCircuit = geminiLiveLaneState(qualificationRoot, {episode: "fixture-episode"});
+  assert.equal(contractCircuit.qualified, false, "inadmissible Live temporal output must circuit the exact model/contract lane");
+  assert.equal(contractCircuit.reason, "temporal-contract-circuited");
+  assert.ok(contractCircuit.nextEligibleAt);
 
   const serverError = await runGeminiLiveTemporalReview({
     root: qualificationRoot,

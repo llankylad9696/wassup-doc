@@ -4,7 +4,7 @@ import {GoogleGenAI, Modality} from "@google/genai";
 import {loadEnv, credential} from "./env.mjs";
 import {quotaBucketId} from "./llm_rate_tracker.mjs";
 import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
-import {recordProviderBackoff} from "./provider_rate_limits.mjs";
+import {providerBackoffSnapshot, recordProviderBackoff} from "./provider_rate_limits.mjs";
 import {
   buildGeminiLiveTemporalRequest,
   validateTemporalObservation,
@@ -16,6 +16,10 @@ import {
 export const GEMINI_LIVE_MODEL = "gemini-3.1-flash-live-preview";
 export const GEMINI_LIVE_CAPABILITY_FILE = path.join("build", "runtime", "maintenance", "gemini_live_capabilities.json");
 export const GEMINI_LIVE_ENDPOINT = "live";
+// Keep semantic/schema inadmissibility separate from ordinary websocket quota cooldowns. A
+// transport-successful Live response that cannot satisfy this exact temporal contract must not
+// replay the same malformed/no-window cycle across the entire recovery frontier.
+export const GEMINI_LIVE_TEMPORAL_ENDPOINT = "s15-live-temporal-contract";
 export const GEMINI_LIVE_UNKNOWN_QUOTA_COOLDOWN_MS = 15 * 60 * 1000;
 
 function readJson(file) {
@@ -37,17 +41,39 @@ export function loadGeminiLiveQualification(root = process.cwd()) {
 export function geminiLiveLaneState(root = process.cwd(), {episode, purpose = "candidate-review", now = Date.now()} = {}) {
   const authority = mediaReviewTransmissionAuthority(root, {episode, purpose, provider: "gemini"});
   const qualification = loadGeminiLiveQualification(root);
+  const contractCircuit = providerBackoffSnapshot(root, {
+    provider: "gemini",
+    model: GEMINI_LIVE_MODEL,
+    endpoint: GEMINI_LIVE_TEMPORAL_ENDPOINT,
+    nowMs: now,
+  });
   const checkedAt = qualification?.checkedAt ? Date.parse(qualification.checkedAt) : NaN;
   const fresh = Number.isFinite(checkedAt) && checkedAt <= now && now - checkedAt <= 30 * 24 * 60 * 60 * 1000;
   return {
     model: GEMINI_LIVE_MODEL,
     contract: GEMINI_LIVE_TEMPORAL_CONTRACT,
-    qualified: Boolean(authority && qualification && fresh),
+    qualified: Boolean(authority && qualification && fresh && !contractCircuit.modelCooling),
     qualification,
     transmissionAuthorized: Boolean(authority),
     transmissionAuthority: authority,
-    reason: !authority ? "transmission-authorization-required" : !qualification ? "live-qualification-required" : !fresh ? "live-qualification-stale" : null,
+    nextEligibleAt: contractCircuit.nextEligibleAt,
+    reason: !authority ? "transmission-authorization-required" : !qualification ? "live-qualification-required" : !fresh ? "live-qualification-stale" : contractCircuit.modelCooling ? "temporal-contract-circuited" : null,
   };
+}
+
+function circuitLiveTemporalContract(root, {reason = "temporal contract output was inadmissible", now = Date.now()} = {}) {
+  return recordProviderBackoff(root, {
+    provider: "gemini",
+    model: GEMINI_LIVE_MODEL,
+    endpoint: GEMINI_LIVE_TEMPORAL_ENDPOINT,
+    scope: "project-model-endpoint",
+    classification: "rate-limited",
+    retryAfterMs: GEMINI_LIVE_UNKNOWN_QUOTA_COOLDOWN_MS,
+    source: "temporal-contract-admissibility-circuit",
+    confidence: "observed",
+    observedAt: new Date(now).toISOString(),
+    reason,
+  });
 }
 
 function geminiLiveCredentials(root) {
@@ -250,10 +276,34 @@ async function runGeminiLiveTemporalReviewWithKey({
     const observation = validateTemporalObservation(found.call.args || {}, frames.length);
     session.sendToolResponse({functionResponses: found.calls.map(call => ({id: call.id, name: call.name, response: {output: {accepted: true}}}))});
     const reduced = reduceTemporalObservation({frames, observation});
-    return {ok: reduced.ok, observation, reduced, contract: GEMINI_LIVE_TEMPORAL_CONTRACT, model: GEMINI_LIVE_MODEL, transmissionAuthority: lane.transmissionAuthority};
+    if (!reduced.ok) {
+      const circuit = circuitLiveTemporalContract(root, {reason: reduced.reasonCode || "temporal reducer rejected the Live observation"});
+      return {
+        fallback: true,
+        retryable: true,
+        errorClass: "temporal-contract-circuited",
+        error: `Gemini Live temporal contract rejected the observation (${reduced.reasonCode || "inadmissible"})`,
+        nextEligibleAt: circuit.modelEligibleAt,
+        reduced,
+        observation,
+        contract: GEMINI_LIVE_TEMPORAL_CONTRACT,
+        model: GEMINI_LIVE_MODEL,
+        transmissionAuthority: lane.transmissionAuthority,
+      };
+    }
+    return {ok: true, observation, reduced, contract: GEMINI_LIVE_TEMPORAL_CONTRACT, model: GEMINI_LIVE_MODEL, transmissionAuthority: lane.transmissionAuthority};
   } catch (error) {
     const classified = classifyGeminiLiveError(error);
     let nextEligibleAt = null;
+    const contractInvalid = /typed tool call|temporal response|unknown tool call|positiveFrameIndices|confidence|rejectReason/i.test(classified.message);
+    if (contractInvalid) {
+      try {
+        const observed = circuitLiveTemporalContract(root, {reason: classified.message});
+        nextEligibleAt = observed?.modelEligibleAt || null;
+      } catch {
+        // Preserve the typed contract failure even if the shared backoff ledger is temporarily busy.
+      }
+    }
     if (classified.quota) {
       try {
         const observed = recordProviderBackoff(root, {
@@ -276,7 +326,7 @@ async function runGeminiLiveTemporalReviewWithKey({
     return {
       fallback: true,
       retryable: classified.retryable,
-      errorClass: classified.errorClass,
+      errorClass: contractInvalid ? "temporal-contract-circuited" : classified.errorClass,
       error: classified.message,
       provider: "gemini",
       model: GEMINI_LIVE_MODEL,
