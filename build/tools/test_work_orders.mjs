@@ -150,6 +150,38 @@ assert.equal(workflowOrders[0].type,"RUN_STAGE_WORKFLOW","workflow order uses th
 assert.deepEqual(workflowOrders[1].dependencies,[workflowOrders[0].id],"workflow order dependencies preserve declared sequence");
 const recoveryWorkflow=syncWorkflowWorkOrders({root:workflowRoot,episode,jobId:"workflow-job",stage:"S19",recoveryToken:"s15-recovery-new-token",workflow:[{id:"music",kind:"audio-worker",packageScript:"run:music"},{id:"sfx",kind:"audio-worker",packageScript:"run:sfx"}]});
 assert.notEqual(Object.values(recoveryWorkflow.orders).find(order=>order.inputs?.stepId==="music"&&order.inputs?.recoveryToken==="s15-recovery-new-token")?.id,workflowOrders[0].id,"a new explicit recovery token creates a distinct workflow identity");
+
+// A sealed S15 frontier must heal stale pre-seal S12-S14 workflow rows atomically. This
+// mirrors the live store's nine ready plus two pending rows and preserves only an explicit
+// post-seal workflow carrying a genuinely new recovery token.
+const lifecycleRoot=fs.mkdtempSync(path.join(os.tmpdir(),"work-orders-frontier-lifecycle-"));
+const lifecycleJob="lifecycle-job", lifecycleBatch="c".repeat(64);
+const staleStages=["S12","S13","S14","S14-targeted-source-refresh-artifacts-follow-up","S14-targeted-source-replenishment-artifacts","S14-targeted-source-replenishment-preflight","S14-targeted-source-replenishment-continuation-preflight","S14-targeted-source-replenishment-continuation-artifacts"];
+for (const [index,stage] of staleStages.entries()) syncWorkflowWorkOrders({root:lifecycleRoot,episode,jobId:lifecycleJob,stage,workflow:[{id:`stale-${index}`,kind:"stage-worker",packageScript:`run:stale-${index}`}]});
+syncWorkflowWorkOrders({root:lifecycleRoot,episode,jobId:lifecycleJob,stage:"S14-targeted-source-refresh-artifacts-follow-up",workflow:[{id:"chain-a",kind:"stage-worker",packageScript:"run:chain-a"},{id:"chain-b",kind:"stage-worker",packageScript:"run:chain-b"},{id:"chain-c",kind:"stage-worker",packageScript:"run:chain-c"}]});
+syncS15WorkOrders({root:lifecycleRoot,episode,jobId:lifecycleJob,batchHash:lifecycleBatch,queues:{semantic:[{name:"frontier-sealed"}]}});
+const preSealReady=readyWorkOrders({root:lifecycleRoot,episode,jobId:lifecycleJob});
+assert.equal(preSealReady.filter(order=>order.type==="RUN_STAGE_WORKFLOW").length,9,"fixture reproduces nine ready stale workflow rows before the seal");
+assert.equal(loadWorkOrderStore({root:lifecycleRoot,episode,jobId:lifecycleJob}).orders[Object.values(loadWorkOrderStore({root:lifecycleRoot,episode,jobId:lifecycleJob}).orders).find(order=>order.inputs?.stepId==="chain-b")?.id].status,WorkOrderState.PENDING,"fixture retains two pending stale workflow rows before the seal");
+const lifecycleToken="s15-frontier-lifecycle-token";
+let lifecycleSealed=sealS15Frontier({root:lifecycleRoot,episode,jobId:lifecycleJob,batchHash:lifecycleBatch,frontierToken:lifecycleToken,reason:"typed-review-frontier-exhausted-v1"});
+let lifecycleStore=loadWorkOrderStore({root:lifecycleRoot,episode,jobId:lifecycleJob});
+const staleRows=Object.values(lifecycleStore.orders).filter(order=>order.type==="RUN_STAGE_WORKFLOW" && /^(?:S12|S13|S14)(?:-|$)/.test(order.stage));
+assert.equal(staleRows.length,11,"fixture contains the full eleven-row stale workflow frontier");
+assert(staleRows.every(order=>order.status===WorkOrderState.BLOCKED && order.failure?.classification==="superseded-by-s15-frontier-seal"),"the S15 seal supersedes all pre-seal S12-S14 workflow rows with a typed failure");
+assert.equal(lifecycleSealed.frontierSeals.at(-1).readyCount,0,"sealed frontier readyCount excludes stale non-S15 workflow rows");
+assert.equal(readyWorkOrders({root:lifecycleRoot,episode,jobId:lifecycleJob}).filter(order=>order.type==="RUN_STAGE_WORKFLOW").length,0,"stale workflow rows never re-enter the generic ready queue");
+// Same-token sealing is idempotent but still reconciles a store written by the older revision.
+const legacyStore=loadWorkOrderStore({root:lifecycleRoot,episode,jobId:lifecycleJob});
+const legacyId=staleRows[0].id;
+legacyStore.orders[legacyId].status=WorkOrderState.READY;
+legacyStore.orders[legacyId].failure=null;
+fs.writeFileSync(workOrderPath(lifecycleRoot,lifecycleJob),JSON.stringify(legacyStore));
+lifecycleSealed=sealS15Frontier({root:lifecycleRoot,episode,jobId:lifecycleJob,batchHash:lifecycleBatch,frontierToken:lifecycleToken,reason:"typed-review-frontier-exhausted-v1"});
+assert.equal(loadWorkOrderStore({root:lifecycleRoot,episode,jobId:lifecycleJob}).orders[legacyId].status,WorkOrderState.BLOCKED,"same-token reconciliation self-heals a stale pre-seal workflow");
+const postSeal=syncWorkflowWorkOrders({root:lifecycleRoot,episode,jobId:lifecycleJob,stage:"S14-targeted-source-refresh-artifacts-follow-up",recoveryToken:"s15-frontier-new-recovery-token",workflow:[{id:"post-seal",kind:"stage-worker",packageScript:"run:post-seal"}]});
+assert.equal(postSeal.orders[Object.values(postSeal.orders).find(order=>order.inputs?.stepId==="post-seal")?.id].status,WorkOrderState.READY,"post-seal workflow with a new recovery token remains admissible");
+fs.rmSync(lifecycleRoot,{recursive:true,force:true});
 const newerPlan=syncS15WorkOrders({root:workflowRoot,episode,jobId:"workflow-job",batchHash:"a".repeat(64),queues:{semantic:[{name:"old"}]}});
 const oldId=Object.values(newerPlan.orders).find(order=>order.inputs?.beat==="old").id;
 syncS15WorkOrders({root:workflowRoot,episode,jobId:"workflow-job",batchHash:"b".repeat(64),queues:{semantic:[{name:"new"}]}});

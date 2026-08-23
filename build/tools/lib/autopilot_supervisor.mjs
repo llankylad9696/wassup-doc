@@ -7077,7 +7077,11 @@ export class AutopilotSupervisor {
           workOrders: {
             path: path.relative(this.root, path.join("production", "jobs", job.jobId, "work_orders.json")).replaceAll("\\", "/"),
             orderCount: Object.keys(sealedWorkOrderStore.orders || {}).length,
-            readyCount: Object.values(sealedWorkOrderStore.orders || {}).filter(order => order.status === "ready").length,
+            // Only current-batch S15 frontier work is admissible here. Stale S12-S14
+            // workflow rows are lifecycle evidence, not runnable review work.
+            readyCount: Object.values(sealedWorkOrderStore.orders || {}).filter(order =>
+              order.stage === "S15" && order.inputs?.batchHash === activeBatchHash && order.status === "ready"
+            ).length,
             frontierToken,
             seal: sealedWorkOrderStore.frontierSeals?.at(-1) || null,
           },

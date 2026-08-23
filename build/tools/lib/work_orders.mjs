@@ -188,6 +188,50 @@ function assertDag(orders) {
   const visit = id => { if (visiting.has(id)) throw new Error(`work-order dependency cycle at ${id}`); if (visited.has(id)) return; visiting.add(id); for (const dependency of orders[id].dependencies || []) visit(dependency); visiting.delete(id); visited.add(id); };
   for (const id of ids) visit(id);
 }
+const terminalWorkOrderStates = new Set([WorkOrderState.COMPLETED, WorkOrderState.FAILED, WorkOrderState.BLOCKED]);
+const preSealWorkflowStage = /^(?:S12|S13|S14)(?:-|$)/i;
+
+function supersedePreSealWorkflows(store) {
+  const seals = Array.isArray(store.frontierSeals) ? store.frontierSeals : [];
+  if (!seals.length) return;
+  for (const order of Object.values(store.orders)) {
+    if (order.type !== "RUN_STAGE_WORKFLOW" || !preSealWorkflowStage.test(String(order.stage || "")) || terminalWorkOrderStates.has(order.status)) continue;
+    const createdAt = Date.parse(order.createdAt || "");
+    if (!Number.isFinite(createdAt)) continue;
+    const seal = seals
+      .filter(row => row?.episode === store.episode && Number.isFinite(Date.parse(row.sealedAt || "")) && createdAt <= Date.parse(row.sealedAt))
+      .sort((a, b) => Date.parse(b.sealedAt) - Date.parse(a.sealedAt))[0];
+    if (!seal) continue;
+    // A fresh live claim is allowed to finish or release; the next reconciliation then
+    // terminalizes it. This avoids stealing a valid lease while still preventing any
+    // released/dead-owner work from re-entering the generic ready queue.
+    if (order.status === WorkOrderState.CLAIMED && ownerLiveness(order) !== false) continue;
+    const priorStatus = order.status;
+    order.status = WorkOrderState.BLOCKED;
+    order.claimedBy = null;
+    order.claimedAt = null;
+    order.claimedPid = null;
+    order.nextEligibleAt = null;
+    order.failure = {
+      classification: "superseded-by-s15-frontier-seal",
+      message: `pre-seal ${order.stage} workflow superseded by sealed S15 frontier`,
+      frontierToken: seal.token,
+      batchHash: seal.batchHash,
+      sealedAt: seal.sealedAt,
+    };
+    order.updatedAt = now();
+    store.history.push({
+      at: order.updatedAt,
+      event: "s15-frontier-superseded-workflow",
+      orderId: order.id,
+      priorStatus,
+      stage: order.stage,
+      batchHash: seal.batchHash,
+      frontierToken: seal.token,
+    });
+  }
+}
+
 function reconcileRows(root, store, at = Date.now(), {activeBatchHash = null, claimTtlMs = WORK_ORDER_CLAIM_TTL_MS} = {}) {
   assertDag(store.orders);
   for (const order of Object.values(store.orders)) {
@@ -270,6 +314,20 @@ function reconcileRows(root, store, at = Date.now(), {activeBatchHash = null, cl
       else order.status = WorkOrderState.PENDING;
     }
     order.updatedAt = now();
+  }
+  // A seal may have been written by an older supervisor revision. Reconcile it on every
+  // store boundary so a same-token retry heals stale pre-seal S12-S14 workflows atomically.
+  supersedePreSealWorkflows(store);
+  // Superseding a parent can newly invalidate a dependent that was visited earlier in the
+  // pass. Re-run only the dependency projection; this is deterministic and idempotent.
+  for (const order of Object.values(store.orders)) {
+    if (![WorkOrderState.PENDING, WorkOrderState.READY].includes(order.status)) continue;
+    const parents = (order.dependencies || []).map(id => store.orders[id]);
+    if (parents.some(parent => [WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(parent.status))) {
+      order.status = WorkOrderState.BLOCKED;
+      order.failure = {classification: "dependency-blocked", message: "a required work order failed or was blocked"};
+      order.updatedAt = now();
+    }
   }
   return store;
 }
@@ -423,7 +481,16 @@ export function sealS15Frontier({root = process.cwd(), episode, jobId, batchHash
   return withStoreLock(root, normalizedEpisode, jobId, store => {
     store.frontierSeals = Array.isArray(store.frontierSeals) ? store.frontierSeals : [];
     const existing = store.frontierSeals.find(row => row?.episode === normalizedEpisode && row?.batchHash === normalizedBatch && row?.token === token);
-    if (existing) return store;
+    if (existing) {
+      // Same-token callers are idempotent, but they must still reconcile stores created by
+      // older revisions that sealed S15 without terminalizing stale S12-S14 workflows.
+      reconcileRows(root, store, at, {activeBatchHash: normalizedBatch});
+      existing.readyCount = Object.values(store.orders).filter(order =>
+        order.stage === "S15" && order.inputs?.batchHash === normalizedBatch && order.status === WorkOrderState.READY
+      ).length;
+      existing.admissibleReadyCount = existing.readyCount;
+      return store;
+    }
     reconcileRows(root, store, at, {activeBatchHash: normalizedBatch});
     const active = Object.values(store.orders).filter(order => order.stage === "S15" && order.inputs?.batchHash === normalizedBatch);
     const before = {
@@ -451,9 +518,14 @@ export function sealS15Frontier({root = process.cwd(), episode, jobId, batchHash
       blocked += 1;
     }
     const sealedAt = new Date(at).toISOString();
-    store.frontierSeals.push({schemaVersion: 1, episode: normalizedEpisode, batchHash: normalizedBatch, token, reason: String(reason), sealedAt, blockedCount: blocked, readyCountBefore: before.ready});
+    const sealRecord = {schemaVersion: 1, episode: normalizedEpisode, batchHash: normalizedBatch, token, reason: String(reason), sealedAt, blockedCount: blocked, readyCountBefore: before.ready, readyCount: 0, admissibleReadyCount: 0};
+    store.frontierSeals.push(sealRecord);
     store.history.push({at: sealedAt, event: "s15-frontier-seal", episode: normalizedEpisode, batchHash: normalizedBatch, frontierToken: token, blockedCount: blocked, readyCountBefore: before.ready});
     reconcileRows(root, store, at);
+    sealRecord.readyCount = Object.values(store.orders).filter(order =>
+      order.stage === "S15" && order.inputs?.batchHash === normalizedBatch && order.status === WorkOrderState.READY
+    ).length;
+    sealRecord.admissibleReadyCount = sealRecord.readyCount;
     return store;
   });
 }
