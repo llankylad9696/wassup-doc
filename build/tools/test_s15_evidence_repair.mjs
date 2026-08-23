@@ -62,4 +62,7 @@ assert.match(reviewerSource, /!VERIFIER_REPAIR_ONLY_ARG && FRONTIER_ONLY && fs\.
 assert.match(reviewerSource, /exactFrontierMarker = verifierRepairPlan/);
 assert.match(reviewerSource, /S15_VERIFIER_REPAIR_SUMMARY_FILE/);
 assert.match(reviewerSource, /VERIFIER_REPAIR_ONLY_ARG \? S15_VERIFIER_REPAIR_SUMMARY_FILE/);
+assert.match(reviewerSource, /const exactMediaRoute = Boolean\(input\?\.routeProvenance\?\.dispatchSeal\)/);
+assert.match(reviewerSource, /!exactMediaRoute && !freeFirstOnly && QWEN_MEDIA_ENABLED/);
+assert.match(reviewerSource, /exact S15 route has no eligible adapter lane; refusing optional-provider substitution/);
 console.log("test_s15_evidence_repair: PASS");

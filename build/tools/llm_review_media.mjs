@@ -805,6 +805,12 @@ async function runMediaReviewTask(input) {
   const routeProvenance = routeExpectation
     ? {...routeExpectation, ...(input.routeProvenance || {}), requestedProvider: routeExpectation.requestedProvider, requestedModel: routeExpectation.requestedModel}
     : input.routeProvenance || null;
+  // An exact S15 continuation names one qualified capability route.  Its provider pool is
+  // therefore route-exclusive: optional Qwen/Gateway siblings must not receive a unit whose seal
+  // requests direct Gemini (or an explicitly qualified OmniRoute adapter).  Letting those lanes
+  // enter the pool only creates deterministic resolved-provider-mismatch failures before the
+  // selected route gets a chance, and obscures a real quota/defer result.
+  const exactMediaRoute = Boolean(input?.routeProvenance?.dispatchSeal);
   const baseTaskNames = !QWEN_MEDIA_ENABLED
     ? ["media-review"]
     // Visual strips are the high-volume lane. Start with the fastest free VL model, then
@@ -841,7 +847,7 @@ async function runMediaReviewTask(input) {
   // cooldown, which made the free-first planner advisory and silently kept Qwen primary.
   const poolTaskNames = [
     ...(visualOnly && FREE_GEMINI_MEDIA_FALLBACK ? ["media-review"] : []),
-    ...(!freeFirstOnly && QWEN_MEDIA_ENABLED ? qwenRunnableTaskNames : []),
+    ...(!exactMediaRoute && !freeFirstOnly && QWEN_MEDIA_ENABLED ? qwenRunnableTaskNames : []),
   ];
   const poolLanes = [
     ...gatewayLanes,
@@ -925,6 +931,14 @@ async function runMediaReviewTask(input) {
     }
     if (last) return last;
   }
+  if (exactMediaRoute) {
+    return {
+      fallback: true,
+      retryable: false,
+      errorClass: "resolved-provider-mismatch",
+      error: "exact S15 route has no eligible adapter lane; refusing optional-provider substitution",
+    };
+  }
   if (freeFirstOnly) {
     return {
       fallback: true,
@@ -967,9 +981,11 @@ async function runMediaReviewTask(input) {
     error: "all authorized Qwen media lanes are cooling down; no duplicate probe issued",
     nextEligibleAt: qwenNextEligibleAt,
   } : null;
-  const dispatchTaskNames = !freeFirstOnly && QWEN_MEDIA_ENABLED
+  const dispatchTaskNames = exactMediaRoute
+    ? (routeExpectation?.requestedProvider === "gemini" ? ["media-review"] : [])
+    : (!freeFirstOnly && QWEN_MEDIA_ENABLED
     ? (visualOnly ? rotateQwenTasksForInput(qwenRunnableTaskNames, input) : qwenRunnableTaskNames)
-    : taskNames;
+    : taskNames);
   for (let index = 0; index < dispatchTaskNames.length; index += 1) {
     const taskName = dispatchTaskNames[index];
     reviewMetrics.reviewTaskCalls += 1;
