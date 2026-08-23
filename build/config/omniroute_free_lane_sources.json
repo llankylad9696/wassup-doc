@@ -1,9 +1,13 @@
 {
-  "schemaVersion": 1,
-  "retrievedAt": "2026-08-23T00:00:00.000Z",
+  "schemaVersion": 2,
+  "retrievedAt": "2026-08-24T00:00:00.000Z",
+  "staleAfterSeconds": 604800,
   "authority": "official-provider-documentation",
+  "opaqueAutoRouting": "forbidden",
   "sources": {
     "gemini": {
+      "verifiedAt": "2026-08-24",
+      "staleAfterSeconds": 604800,
       "urls": [
         "https://ai.google.dev/gemini-api/docs/rate-limits",
         "https://ai.google.dev/gemini-api/docs/pricing",
@@ -17,9 +21,13 @@
         "rpd": "dashboard/project-specific",
         "dailyReset": "midnight America/Los_Angeles"
       },
+      "resetSemantics": "RPD resets at midnight America/Los_Angeles; RPM/TPM are dashboard/project/model-specific windows",
+      "freeStatus": "conditional",
       "longTermFree": "conditional"
     },
     "openrouter": {
+      "verifiedAt": "2026-08-24",
+      "staleAfterSeconds": 604800,
       "urls": [
         "https://openrouter.ai/docs/faq",
         "https://openrouter.ai/docs/guides/routing/model-variants/free",
@@ -33,9 +41,13 @@
         "rpm": "not-published",
         "tpm": "not-published"
       },
+      "resetSemantics": "Free-plan 50 requests/day bucket; reset timing and higher account/credit limits are not published",
+      "freeStatus": "conditional",
       "longTermFree": "conditional"
     },
     "nvidia": {
+      "verifiedAt": "2026-08-24",
+      "staleAfterSeconds": 604800,
       "urls": [
         "https://build.nvidia.com/models",
         "https://docs.api.nvidia.com/nim/docs/run-anywhere",
@@ -48,9 +60,13 @@
         "tpm": "not-published",
         "rpd": "not-published"
       },
+      "resetSemantics": "No public RPM/TPM/RPD reset; Free Endpoint eligibility and quotas are model/account dashboard-specific",
+      "freeStatus": "conditional",
       "longTermFree": "conditional"
     },
     "groq": {
+      "verifiedAt": "2026-08-24",
+      "staleAfterSeconds": 604800,
       "urls": ["https://console.groq.com/docs/rate-limits", "https://console.groq.com/docs/vision"],
       "freeTier": "Free Plan publishes model-specific RPM/RPD/TPM/TPD; limits are organization-scoped and remaining values are exposed in response headers.",
       "limits": {
@@ -59,9 +75,13 @@
         "tpm": "model-specific",
         "rpd": "model-specific"
       },
+      "resetSemantics": "Provider documents rolling rate-limit windows and response headers; exact organization/model values must be read from the account Limits page",
+      "freeStatus": "conditional",
       "longTermFree": "conditional"
     },
     "cerebras": {
+      "verifiedAt": "2026-08-24",
+      "staleAfterSeconds": 604800,
       "urls": ["https://inference-docs.cerebras.ai/support/rate-limits"],
       "freeTier": "Free Trial has published limits but is backed by temporary credits and expires; it is not a durable zero-cost production lane.",
       "limits": {
@@ -70,9 +90,13 @@
         "tpm": "model-specific",
         "rpd": "model-specific-or-credit-bound"
       },
+      "resetSemantics": "Continuous token-bucket replenishment; Free Trial credits expire after 30 days and do not renew",
+      "freeStatus": "trial-only",
       "longTermFree": false
     },
     "pollinations": {
+      "verifiedAt": "2026-08-24",
+      "staleAfterSeconds": 604800,
       "urls": ["https://gen.pollinations.ai/docs", "https://gen.pollinations.ai/"],
       "freeTier": "No durable project-owned free quota is documented; usage consumes Pollen or user-funded/BYOP allowances.",
       "limits": {
@@ -81,9 +105,13 @@
         "tpm": "not-published",
         "rpd": "balance-bound"
       },
+      "resetSemantics": "No documented free reset; availability follows Pollen balance or BYOP account/IP policy",
+      "freeStatus": "not-durable",
       "longTermFree": false
     },
     "antigravity": {
+      "verifiedAt": "2026-08-24",
+      "staleAfterSeconds": 604800,
       "urls": ["https://antigravity.google/docs/plans"],
       "freeTier": "Quota is workload/capacity based with weekly or rolling refreshes; no fixed public RPM/TPM/RPD table.",
       "limits": {
@@ -92,6 +120,8 @@
         "tpm": "not-published",
         "rpd": "not-published"
       },
+      "resetSemantics": "Baseline quota refreshes weekly for free accounts; Pro/Ultra quotas refresh every five hours until weekly limits; workload/capacity based",
+      "freeStatus": "conditional",
       "longTermFree": "conditional"
     }
   }

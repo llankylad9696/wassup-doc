@@ -67,6 +67,12 @@ function modelClassification(id, docs) {
 
 export async function buildInventory({fetchImpl = globalThis.fetch, now = new Date()} = {}) {
   const docs = JSON.parse(fs.readFileSync(SOURCES, "utf8"));
+  if (docs.opaqueAutoRouting !== "forbidden") {
+    throw new Error("free-lane inventory refuses sources without opaqueAutoRouting=forbidden");
+  }
+  const docsRetrievedAt = Date.parse(docs.retrievedAt || "");
+  const docsStaleAfterSeconds = Number(docs.staleAfterSeconds || 0);
+  const docsStale = !Number.isFinite(docsRetrievedAt) || !Number.isFinite(docsStaleAfterSeconds) || docsStaleAfterSeconds <= 0 || docsRetrievedAt + docsStaleAfterSeconds * 1000 < now.getTime();
   const [providers, keys, combos, health, models] = await Promise.all([
     getJson("/api/providers", fetchImpl),
     getJson("/api/keys", fetchImpl),
@@ -81,9 +87,16 @@ export async function buildInventory({fetchImpl = globalThis.fetch, now = new Da
   const keyRows = Array.isArray(keys.payload) ? keys.payload : Array.isArray(keys.payload?.keys) ? keys.payload.keys : [];
   const comboRows = Array.isArray(combos.payload) ? combos.payload : Array.isArray(combos.payload?.combos) ? combos.payload.combos : [];
   const connectionSummary = providerRows.map(redactConnection).filter(row => row.id);
-  const sourceSnapshot = {schemaVersion: docs.schemaVersion, retrievedAt: docs.retrievedAt, sources: docs.sources};
+  const sourceSnapshot = {
+    schemaVersion: docs.schemaVersion,
+    retrievedAt: docs.retrievedAt,
+    staleAfterSeconds: docsStaleAfterSeconds,
+    stale: docsStale,
+    opaqueAutoRouting: docs.opaqueAutoRouting,
+    sources: docs.sources,
+  };
   const body = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     kind: "omniroute-free-lane-inventory",
     generatedAt: now.toISOString(),
     endpoint: BASE,
@@ -96,6 +109,7 @@ export async function buildInventory({fetchImpl = globalThis.fetch, now = new Da
     catalog: {count: modelIds.length, freeCandidateCount: candidates.length, models: modelIds},
     freeCandidates: candidates,
     providerDocumentation: sourceSnapshot,
+    opaqueAutoRouting: "forbidden",
     quotaPolicy: "Documented limits are advisory until live provider/project telemetry confirms the exact bucket. Never infer quota from a key, catalog row, or free suffix.",
     defaultRouteState: "DISABLED_UNQUALIFIED",
   };
