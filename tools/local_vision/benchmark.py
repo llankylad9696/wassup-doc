@@ -93,14 +93,24 @@ def run_florence(model_id: str, cache_dir: Path) -> dict[str, Any]:
 
     started = time.perf_counter()
     processor = AutoProcessor.from_pretrained(model_id, trust_remote_code=True, cache_dir=str(cache_dir))
-    model = AutoModelForCausalLM.from_pretrained(model_id, trust_remote_code=True, cache_dir=str(cache_dir))
+    # Transformers 4.57 probes `_supports_sdpa` while auto-selecting attention. Florence-2's
+    # modeling class does not expose that compatibility attribute, so the otherwise equivalent
+    # eager implementation must be selected explicitly. This keeps the benchmark reproducible
+    # across the pinned CPU stack instead of reporting a false model failure before inference.
+    model = AutoModelForCausalLM.from_pretrained(model_id, trust_remote_code=True,
+                                                  cache_dir=str(cache_dir),
+                                                  attn_implementation="eager")
     model.eval()
     load_seconds = time.perf_counter() - started
     image = frame_image()
     inputs = processor(text="<CAPTION>", images=image, return_tensors="pt")
     infer_started = time.perf_counter()
     with __import__("torch").inference_mode():
-        generated = model.generate(**inputs, max_new_tokens=32, num_beams=1)
+        # Florence-2's remote `prepare_inputs_for_generation` expects legacy tuple caches. The
+        # current Transformers generation path can pass an initialized cache containing None
+        # entries, so disable KV caching for this bounded CPU qualification probe; correctness is
+        # unchanged and the probe remains explicit about the compatibility cost.
+        generated = model.generate(**inputs, max_new_tokens=32, num_beams=1, use_cache=False)
     infer_seconds = time.perf_counter() - infer_started
     return {"loadSeconds": load_seconds, "inferenceSeconds": infer_seconds,
             "outputTokens": int(generated.shape[-1]), "backend": "cpu-pytorch"}
