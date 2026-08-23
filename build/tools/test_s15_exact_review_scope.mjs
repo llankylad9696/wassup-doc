@@ -98,5 +98,8 @@ assert.deepEqual(replay.pairs.map(row => row.unitKey), scope.pairs.map(row => ro
 const reviewerSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "llm_review_media.mjs"), "utf8");
 assert.match(reviewerSource, /FRONTIER_ONLY\s*\|\|\s*TARGETED_SOURCE_REPLENISHMENT_ONLY/, "exact recovery must take the bounded no-expansion branch");
 assert.match(reviewerSource, /FRONTIER_ONLY\s*\?\s*"exact S15 continuation: adaptive widening is disabled"/, "exact recovery must record adaptive widening as disabled");
+assert.match(reviewerSource, /const exactActionRequired\s*=\s*exactReviewScope[\s\S]*temporal-video-review/, "sealed capability must own temporal eligibility");
+assert.match(reviewerSource, /temporalReviewRequired\(\{isVideo, actionRequired: exactReviewScope \? exactActionRequired/, "image-semantic video units must not enter the temporal lane");
+assert.match(reviewerSource, /buildReview\(record, candidate, \{actionRequiredOverride: exactReviewScope/, "image-semantic video units must use strip semantics at the artifact boundary");
 
 console.log("test_s15_exact_review_scope: PASS");

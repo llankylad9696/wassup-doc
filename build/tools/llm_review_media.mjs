@@ -75,6 +75,18 @@ const reviewWindowValid = (record, mediaType, selection, duration) => {
   if (Number.isFinite(requiredSeconds) && requiredSeconds > 0 && (until - from) + 0.25 < requiredSeconds) return false;
   return true;
 };
+const reviewWindowValidForCapability = (record, mediaType, selection, duration, actionRequiredOverride = null) => {
+  if (actionRequiredOverride == null) return reviewWindowValid(record, mediaType, selection, duration);
+  if (mediaType !== "video") return true;
+  const from = Number(selection?.actionVisibleFrom), until = Number(selection?.actionVisibleUntil);
+  const usable = Number.isFinite(from) && Number.isFinite(until) && until > from;
+  if (!usable) return !Boolean(actionRequiredOverride);
+  const clipDuration = Number(duration);
+  if (Number.isFinite(clipDuration) && clipDuration > 0 && (from < -0.25 || until > clipDuration + 0.25)) return false;
+  const requiredSeconds = Number(record.timelineEndSec) - Number(record.timelineStartSec);
+  if (Number.isFinite(requiredSeconds) && requiredSeconds > 0 && (until - from) + 0.25 < requiredSeconds) return false;
+  return true;
+};
 
 const ROOT = process.cwd();
 const ROUTING = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
@@ -1224,7 +1236,7 @@ function reviewableCandidates(name, onlyIds = null) {
 }
 
 // Build the prompt+media payload for reviewing ONE specific candidate against a beat's requirements.
-function buildReview(record, candidate) {
+function buildReview(record, candidate, {actionRequiredOverride = null} = {}) {
   // localStrip/localWaveform/localPreview are ALWAYS review-artifact IMAGES (a filmstrip contact
   // sheet .jpg for video, a waveform .png for audio, a thumbnail .jpg otherwise) -- never the raw
   // media itself, regardless of candidate.mediaType. Declaring "video/mp4" or "audio/mpeg" while
@@ -1236,11 +1248,12 @@ function buildReview(record, candidate) {
   // or over the inline cap so review coverage never depends on file size.
   const isVideo = candidate.mediaType === "video";
   const isAudio = candidate.mediaType === "audio";
+  const actionRequired = actionRequiredOverride == null ? actionRequiredFor(record) : Boolean(actionRequiredOverride);
   // Only a beat that asserts a temporal action needs native video. Context/category beats are
   // judged from the already hash-bound six-frame strip: it contains the visual evidence this
   // rubric asks for, avoids resending the same multi-megabyte source for every allocation alias,
   // and remains eligible for the high-quota image-review route. Native audio still needs audio.
-  const needsNativeMedia = isAudio || (isVideo && actionRequiredFor(record));
+  const needsNativeMedia = isAudio || (isVideo && actionRequired);
   let resolvedArtifact = null, mimeType = null;
   const realMediaPath = candidate.localReviewMedia && path.resolve(ROOT, candidate.localReviewMedia);
   if (needsNativeMedia && realMediaPath && fs.existsSync(realMediaPath) && fs.statSync(realMediaPath).size <= GEMINI_MAX_INLINE_MEDIA_BYTES) {
@@ -1271,7 +1284,7 @@ Candidate title/description: "${candidate.title || candidate.description || ""}"
 Requirements this candidate MUST show (list each with concrete visual/audible evidence, or say it is absent):
 ${mustShow.map((r, i) => `${i + 1}. ${r}`).join("\n") || "(none specified)"}
 
-${isVideo && !actionRequiredFor(record) ? `\nThis beat needs truthful subject or category coverage, NOT a discrete visible action: ${record.actionRequirement?.reason || "no action is asserted by the narration"}. If the clip genuinely shows no specific action, report actionVisibleFrom and actionVisibleUntil as null. Do NOT invent an interval.\n` : ""}${isVideo && actionRequiredFor(record) ? `\nThis beat's narration asserts a visible action: ${record.actionRequirement?.description || "the narrated action must be genuinely visible"} Report the exact seconds in which that action is visible; if you cannot see it, score this candidate low rather than reporting a window for an action that is not there.\n` : ""}
+${isVideo && !actionRequired ? `\nThis beat needs truthful subject or category coverage, NOT a discrete visible action: ${record.actionRequirement?.reason || "no action is asserted by the narration"}. If the clip genuinely shows no specific action, report actionVisibleFrom and actionVisibleUntil as null. Do NOT invent an interval.\n` : ""}${isVideo && actionRequired ? `\nThis beat's narration asserts a visible action: ${record.actionRequirement?.description || "the narrated action must be genuinely visible"} Report the exact seconds in which that action is visible; if you cannot see it, score this candidate low rather than reporting a window for an action that is not there.\n` : ""}
 Requirements this candidate MUST NOT show (verify each is genuinely absent):
 ${mustAvoid.map((r, i) => `${i + 1}. ${r}`).join("\n") || "(none specified)"}
 
@@ -1315,7 +1328,7 @@ Actually look at the attached ${candidate.mediaType}. Reply with ONLY a JSON obj
   "scorecard": {"semantic": 0-10, ${isVideo ? '"action": 0-10, ' : ""}"tone": 0-10, "audienceFit": 0-10, "editability": 0-10, "quality": 0-10},
   "reason": "<why this fits or fails the beat, min 30 chars, reference the actual content>",
   "mustShowEvidence": [${mustShow.map((r) => `{"requirement": ${JSON.stringify(r)}, "evidence": "<what you actually observed, min 12 chars>"}`).join(", ")}],
-  "mustAvoidEvidence": [${mustAvoid.map((r) => `{"exclusion": ${JSON.stringify(r)}, "verifiedAbsent": true|false, "evidence": "<min 12 chars>"}`).join(", ")}]${isVideo ? (actionRequiredFor(record) ? ',\n  "actionVisibleFrom": <seconds>, "actionVisibleUntil": <seconds>, "hasCameraMotion": true|false' : ',\n  "actionVisibleFrom": <seconds, or null if this clip shows no discrete action>, "actionVisibleUntil": <seconds, or null>, "hasCameraMotion": true|false') : ""}${isAudio ? ',\n  "auditioned": true, "audibleFrom": <seconds>, "audibleUntil": <seconds>' : ""}${candidate.provider === "youtube" ? ',\n  "transformativeUseNote": "<min 40 chars: how the narration comments on, analyzes, or contextualizes this specific clip rather than merely decorating over it>"' : ""}${candidate.relevanceWarning ? ',\n  "relevanceOverride": "<REQUIRED, min 40 chars: this candidate\'s title/query keyword match was weak (a flagged low-relevance result) -- you must explicitly state the concrete visible content that proves it genuinely shows the requested subject anyway, or you should score it too low to win>"' : ""}
+  "mustAvoidEvidence": [${mustAvoid.map((r) => `{"exclusion": ${JSON.stringify(r)}, "verifiedAbsent": true|false, "evidence": "<min 12 chars>"}`).join(", ")}]${isVideo ? (actionRequired ? ',\n  "actionVisibleFrom": <seconds>, "actionVisibleUntil": <seconds>, "hasCameraMotion": true|false' : ',\n  "actionVisibleFrom": <seconds, or null if this clip shows no discrete action>, "actionVisibleUntil": <seconds, or null>, "hasCameraMotion": true|false') : ""}${isAudio ? ',\n  "auditioned": true, "audibleFrom": <seconds>, "audibleUntil": <seconds>' : ""}${candidate.provider === "youtube" ? ',\n  "transformativeUseNote": "<min 40 chars: how the narration comments on, analyzes, or contextualizes this specific clip rather than merely decorating over it>"' : ""}${candidate.relevanceWarning ? ',\n  "relevanceOverride": "<REQUIRED, min 40 chars: this candidate\'s title/query keyword match was weak (a flagged low-relevance result) -- you must explicitly state the concrete visible content that proves it genuinely shows the requested subject anyway, or you should score it too low to win>"' : ""}
 }${candidate.provider === "youtube" ? `\n\nIMPORTANT for actionVisibleFrom/actionVisibleUntil on this YouTube source: the window you report IS the exact segment that gets trimmed and used, and it is capped at 9 seconds (youtube_transformative_policy.json maximumClipSeconds). If the relevant action/evidence spans longer than 9s in the source, do NOT report the full span -- pick the single strongest, most self-contained 9-second-or-shorter sub-window within it that best proves the beat's point. This source video may contain several distinct usable moments; you are only choosing the one window for THIS beat, so pick tightly rather than broadly.` : ""}`;
 
   return { candidate, resolvedArtifact, mimeType, isVideo, isAudio, prompt };
@@ -1373,7 +1386,18 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
 
 // Review exactly ONE candidate and return its scored result -- never picks, just reports.
 async function reviewCandidate(name, record, candidate, precomputed = null, options = {}) {
-  const built = buildReview(record, candidate);
+  const exactDispatchUnit = exactDispatchUnitFor(name, candidate);
+  if (exactReviewScope && !exactDispatchUnit) {
+    return {ok: false, candidate, fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", error: `candidate ${candidate.id} is not an active hash-bound unit in the sealed S15 continuation`};
+  }
+  // The sealed S15 capability, not the candidate file extension or a stale beat-level action flag,
+  // owns whether this exact unit enters the temporal lane. Contextual video candidates in the
+  // image-semantic frontier must be reviewed from their hash-bound strip; only the eight
+  // temporal-video-review units may open the native frame/action contract.
+  const exactActionRequired = exactReviewScope
+    ? exactDispatchUnit.capability === "temporal-video-review"
+    : null;
+  const built = buildReview(record, candidate, {actionRequiredOverride: exactReviewScope ? exactActionRequired : null});
   if (built.error) return { ok: false, candidate, error: built.error };
   const { resolvedArtifact, mimeType, isVideo, isAudio, prompt } = built;
   // Ledger trust is the exact question actually asked: real attached bytes (raw video/audio when
@@ -1382,10 +1406,6 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
   // reviewed payload. This is what makes exact reuse portable across projects without replaying one
   // channel's tone/audience judgement into another.
   const contentSha256=sha256File(resolvedArtifact);
-  const exactDispatchUnit = exactDispatchUnitFor(name, candidate);
-  if (exactReviewScope && !exactDispatchUnit) {
-    return {ok: false, candidate, fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", error: `candidate ${candidate.id} is not an active hash-bound unit in the sealed S15 continuation`};
-  }
   const reviewContractSha256 = options.reviewContractSha256 || REVIEW_CONTRACT_SHA256;
   const reviewInputSha256=crypto.createHash("sha256").update(JSON.stringify({schemaVersion:1,task:"media-review",contentSha256,mimeType,prompt,reviewContractSha256})).digest("hex");
   let ledgerHit = lookupLedgerVerdict(ROOT, { provider: candidate.provider, providerId: candidate.providerId, contentSha256, reviewInputSha256 });
@@ -1427,7 +1447,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
   // verdict has a null window, so this judged every correct cache entry invalid and forced a paid
   // re-review of the same candidate forever: the cache could never hit for contextual video. The
   // planner's actionRequirement.mode decides; this only re-checks the invariant that mode implies.
-  const ledgerWindowValid = (mediaType) => reviewWindowValid(record, mediaType, ledgerHit?.verdict?.selection, candidate.duration);
+  const ledgerWindowValid = (mediaType) => reviewWindowValidForCapability(record, mediaType, ledgerHit?.verdict?.selection, candidate.duration, exactReviewScope ? exactActionRequired : null);
   // Same re-check for relevanceOverride (2026-07-31, same class of fix): a ledger entry recorded
   // before this field existed would otherwise keep being served as ok:true forever, reaching
   // selections.json and only failing later at history:apply -- confirmed live, this exact gap.
@@ -1445,7 +1465,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
 
   let temporalPacket = null;
   let temporalReview = null;
-  if (temporalReviewRequired({isVideo, actionRequired: actionRequiredFor(record)})) {
+  if (temporalReviewRequired({isVideo, actionRequired: exactReviewScope ? exactActionRequired : actionRequiredFor(record)})) {
     // Action-required video has a distinct temporal contract. Live is the first qualified lane;
     // the exact Flash-Lite frame-verdict fallback is allowed only for a typed Live absence/transport
     // defer. Neither lane may be replaced by a single-frame/ordinary Qwen verdict.
@@ -1564,7 +1584,10 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
     ? temporalPacket.frames.map(frame => ({mimeType: frame.mimeType, base64: frame.base64}))
     : [{mimeType, base64: b64}];
   const attempted = precomputed || await parseVerdictWithRetry(async (retryNote) => {
-    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: temporalPrompt + retryNote, media: reviewMedia, jsonMode: true, responseJsonSchema, episode: EP, disableCache: candidate.mediaType === "video" && actionRequiredFor(record), freeFirstOnly: Boolean(temporalPacket), routeProvenance: {candidateId: candidate.id, artifactHash: contentSha256, reviewContractSha256, dispatchSeal: exactDispatchSeal, reviewUnits: exactDispatchUnit ? [exactDispatchUnit] : []} }));
+    const cachePolicy = exactReviewScope
+      ? {disableCache: candidate.mediaType === "video" && exactActionRequired}
+      : {disableCache: candidate.mediaType === "video" && actionRequiredFor(record)};
+    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: temporalPrompt + retryNote, media: reviewMedia, jsonMode: true, responseJsonSchema, episode: EP, ...cachePolicy, freeFirstOnly: Boolean(temporalPacket), routeProvenance: {candidateId: candidate.id, artifactHash: contentSha256, reviewContractSha256, dispatchSeal: exactDispatchSeal, reviewUnits: exactDispatchUnit ? [exactDispatchUnit] : []} }));
     if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
     return result;
   });
@@ -1658,7 +1681,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
     const usableWindow = Number.isFinite(from) && Number.isFinite(until) && until > from;
     const requiredSeconds = Number(record.timelineEndSec) - Number(record.timelineStartSec);
 
-    if (!usableWindow && actionRequiredFor(record)) {
+    if (!usableWindow && (exactReviewScope ? exactActionRequired : actionRequiredFor(record))) {
       return markGatewayAdmissibility({ ok: false, candidate, error: `model reported an unusable actionVisibleFrom/actionVisibleUntil window (from=${parsed.actionVisibleFrom}, until=${parsed.actionVisibleUntil}, duration=${candidate.duration}) for a beat whose narration asserts a visible action` }, false, "action-window-invalid");
     }
 
@@ -1716,7 +1739,8 @@ async function comparativeAttempts(name, record, candidates) {
   if (exactReviewScope && exactUnits.some(unit => !unit)) return null;
   const prepared = [];
   for (const candidate of candidates) {
-    const built = buildReview(record, candidate);
+    const exactUnit = exactDispatchUnitFor(name, candidate);
+    const built = buildReview(record, candidate, {actionRequiredOverride: exactReviewScope ? exactUnit?.capability === "temporal-video-review" : null});
     if (built.error || !/^image\//i.test(String(built.mimeType || ""))) return null;
     const contentSha256 = sha256File(built.resolvedArtifact);
     const reviewInputSha256 = crypto.createHash("sha256").update(JSON.stringify({
@@ -1810,11 +1834,16 @@ async function scoreBeatInternal(name, onlyIds = null) {
       const authoredPrompt = storedSelection?.authoredBy?.promptSha256 || stored?.authoredBy?.promptSha256;
       if (!/^[a-f0-9]{64}$/i.test(String(authoredPrompt || ""))) return false;
       try {
-        const built = buildReview(record, candidate);
+        const checkpointUnit = exactDispatchUnitFor(name, candidate);
+        const built = buildReview(record, candidate, {actionRequiredOverride: exactReviewScope ? checkpointUnit?.capability === "temporal-video-review" : null});
         return !built.error && crypto.createHash("sha256").update(built.prompt).digest("hex") === String(authoredPrompt).toLowerCase();
       } catch { return false; }
     })();
-    const checkpointWindowValid = reviewWindowValid(record, candidate.mediaType, storedSelection || stored, candidate.duration);
+    const checkpointUnit = exactDispatchUnitFor(name, candidate);
+    const checkpointWindowValidBase = reviewWindowValid(record, candidate.mediaType, storedSelection || stored, candidate.duration);
+    const checkpointWindowValid = exactReviewScope
+      ? reviewWindowValidForCapability(record, candidate.mediaType, storedSelection || stored, candidate.duration, checkpointUnit?.capability === "temporal-video-review")
+      : checkpointWindowValidBase;
     const checkpoint = stored && /^[a-f0-9]{64}$/i.test(artifactHash) && stored.contentHash === artifactHash &&
       Number.isFinite(Number(stored.weighted)) && stored.scorecard && typeof stored.scorecard === "object" &&
       typeof stored.passesFloor === "boolean" && typeof stored.passesTolerance === "boolean" &&
