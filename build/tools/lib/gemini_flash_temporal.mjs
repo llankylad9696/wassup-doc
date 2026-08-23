@@ -22,6 +22,30 @@ export const GEMINI_FLASH_TEMPORAL_TASK = "temporal-frame-verdict-review";
 export const GEMINI_FLASH_TEMPORAL_ENDPOINT = "s15-temporal-frame-contract";
 export const GEMINI_FLASH_TEMPORAL_CAPABILITY_FILE = path.join("build", "runtime", "maintenance", "gemini_flash_temporal_capabilities.json");
 
+// Temporal adapters are a capability boundary. A missing/empty adapter result is an unavailable
+// temporal lane, never a JavaScript exception and never a semantic verdict. Keep this normalizer
+// shared with the caller so a direct Live adapter and the Flash frame adapter cannot leak null into
+// the S15 worker, which would otherwise abort unrelated image work in the same batch.
+export function normalizeTemporalReviewResult(result, {
+  contract = GEMINI_FLASH_TEMPORAL_CONTRACT,
+  model = GEMINI_FLASH_TEMPORAL_MODEL,
+  errorClass = "temporal-review-unavailable",
+  error = "temporal review adapter returned no result",
+} = {}) {
+  if (result && typeof result === "object" && !Array.isArray(result) && Object.keys(result).length > 0) return result;
+  return {fallback: true, retryable: true, errorClass, error, contract, model};
+}
+
+export function temporalReviewRequired({isVideo = false, actionRequired = false} = {}) {
+  return Boolean(isVideo && actionRequired);
+}
+
+export function temporalFlashFallbackRequired({liveMatchesPlan = false, liveQualified = false, liveTransportDeferred = false} = {}) {
+  // A healthy Live lane is irrelevant when the exact S15 dispatch summary selected direct
+  // Flash-Lite (or another non-Live route). The worker must still enter the selected Flash lane.
+  return Boolean(!liveMatchesPlan || !liveQualified || liveTransportDeferred);
+}
+
 function readJson(file) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
 }
@@ -106,6 +130,7 @@ export async function runGeminiFlashTemporalReview({
   systemText = "",
   qualificationProbe = false,
   routeProvenance = null,
+  llmTask = runLlmTask,
 } = {}) {
   // Qualification is a tightly-scoped transport/contract probe. It may bypass the
   // *qualification record* because it is the operation that creates that record, but it
@@ -125,7 +150,7 @@ export async function runGeminiFlashTemporalReview({
 
   const prompt = buildPrompt({frames, semanticRequirement, systemText});
   const media = frames.map(frame => ({mimeType: String(frame.mimeType || "image/jpeg"), base64: String(frame.base64 || "")}));
-  const result = await runLlmTask(root, GEMINI_FLASH_TEMPORAL_TASK, {
+  const result = normalizeTemporalReviewResult(await llmTask(root, GEMINI_FLASH_TEMPORAL_TASK, {
     systemText: prompt.systemText,
     userText: prompt.userText,
     media,
@@ -141,6 +166,9 @@ export async function runGeminiFlashTemporalReview({
       requestedModel: GEMINI_FLASH_TEMPORAL_MODEL,
       adapterContractVersion: GEMINI_FLASH_TEMPORAL_CONTRACT,
     },
+  }), {
+    contract: GEMINI_FLASH_TEMPORAL_CONTRACT,
+    model: GEMINI_FLASH_TEMPORAL_MODEL,
   });
   if (result?.fallback) return {...result, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL};
 
@@ -149,13 +177,13 @@ export async function runGeminiFlashTemporalReview({
     judgments = parseTemporalFrameVerdict(result.text, {frameCount: frames.length});
   } catch (error) {
     const circuit = circuitTemporalContract(root, {reason: error.message});
-    return {fallback: true, retryable: true, errorClass: error.code || "temporal-frame-verdict-invalid", error: error.message, nextEligibleAt: circuit.modelEligibleAt, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL, authoredBy: result.authoredBy};
+    return {fallback: true, retryable: true, errorClass: error.code || "temporal-frame-verdict-invalid", error: error.message, nextEligibleAt: circuit.modelEligibleAt, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL, authoredBy: result?.authoredBy};
   }
   let reduced;
   try {
     reduced = reduceTemporalFrameVerdicts({frames, judgments, contract: TEMPORAL_FRAME_VERDICT_REDUCER_CONTRACT});
   } catch (error) {
-    return {fallback: true, retryable: false, errorClass: "temporal-reducer-invalid", error: error.message, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL, authoredBy: result.authoredBy};
+    return {fallback: true, retryable: false, errorClass: "temporal-reducer-invalid", error: error.message, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL, authoredBy: result?.authoredBy};
   }
   const actionWindow = reduced.actionWindow;
   if (!actionWindow) return {ok: false, reduced, observation: judgments, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL, reducerVersion: TEMPORAL_FRAME_VERDICT_REDUCER_VERSION, frameBindingDigest: frameBindingDigest(frames), authoredBy: result.authoredBy, transmissionAuthority: lane.transmissionAuthority};

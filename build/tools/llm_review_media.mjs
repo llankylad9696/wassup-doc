@@ -46,9 +46,9 @@ import { mediaReviewTransmissionAuthority } from "./lib/build_delegation.mjs";
 import { eligibleReviewGatewayLanes, dispatchReviewGatewayLane, workConservingLaneOrder, recordReviewGatewayAdmissibility, REVIEW_GATEWAY_IDS } from "./lib/review_provider_pool.mjs";
 import { selectFreeFirstRoute } from "./lib/free_first_router.mjs";
 import { buildTemporalFramePacket } from "./lib/temporal_frame_packet.mjs";
-import { runGeminiLiveTemporalReview, geminiLiveLaneState } from "./lib/gemini_live_client.mjs";
+import { runGeminiLiveTemporalReview, geminiLiveLaneState, GEMINI_LIVE_MODEL } from "./lib/gemini_live_client.mjs";
 import { GEMINI_LIVE_TEMPORAL_CONTRACT } from "./lib/gemini_live_temporal.mjs";
-import { runGeminiFlashTemporalReview, geminiFlashTemporalLaneState, GEMINI_FLASH_TEMPORAL_CONTRACT } from "./lib/gemini_flash_temporal.mjs";
+import { runGeminiFlashTemporalReview, geminiFlashTemporalLaneState, GEMINI_FLASH_TEMPORAL_CONTRACT, normalizeTemporalReviewResult, temporalReviewRequired, temporalFlashFallbackRequired } from "./lib/gemini_flash_temporal.mjs";
 import { decodeFrontierMarkerScope, ledgerHydrationCandidateIds } from "./lib/review_frontier_scope.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
@@ -1383,7 +1383,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
 
   let temporalPacket = null;
   let temporalReview = null;
-  if (isVideo && actionRequiredFor(record)) {
+  if (temporalReviewRequired({isVideo, actionRequired: actionRequiredFor(record)})) {
     // Action-required video has a distinct temporal contract. Live is the first qualified lane;
     // the exact Flash-Lite frame-verdict fallback is allowed only for a typed Live absence/transport
     // defer. Neither lane may be replaced by a single-frame/ordinary Qwen verdict.
@@ -1407,13 +1407,16 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
     // silently using the direct Live socket would be a resolved-provider mismatch.
     const liveMatchesPlan = temporalRouteAllowsLive(temporalRoute);
     if (liveLane.qualified && liveMatchesPlan) {
-      temporalReview = await runGeminiLiveTemporalReview({...temporalInput, systemText: `${temporalInput.systemText} Return only the required typed tool call.`});
+      temporalReview = normalizeTemporalReviewResult(
+        await runGeminiLiveTemporalReview({...temporalInput, systemText: `${temporalInput.systemText} Return only the required typed tool call.`}),
+        {contract: GEMINI_LIVE_TEMPORAL_CONTRACT, model: GEMINI_LIVE_MODEL},
+      );
       if (temporalReview?.authoredBy?.model) reviewerModels.add(`${temporalReview.authoredBy.provider}/${temporalReview.authoredBy.model}`);
     }
     // Flash-Lite is a separate, exact frame-verdict contract. It may cover a missing/unqualified
     // Live lane or a typed Live transport defer, but never a Live semantic/schema rejection.
     const liveTransportDeferred = temporalReview?.fallback === true && temporalReview?.retryable !== false;
-    if (!liveLane.qualified || liveTransportDeferred) {
+    if (temporalFlashFallbackRequired({liveMatchesPlan, liveQualified: liveLane.qualified, liveTransportDeferred})) {
       const flashLane = geminiFlashTemporalLaneState(ROOT, {episode: EP, purpose: "candidate-review"});
       if (!flashLane.qualified) {
         const liveReason = temporalReview?.errorClass || liveLane.reason || "live-transport-deferred";
@@ -1432,7 +1435,10 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
       if (temporalRoute && temporalRoute.requestedProvider !== "gemini") {
         return {ok: false, candidate, fallback: true, retryable: false, errorClass: "resolved-provider-mismatch", error: `exact temporal route ${temporalRoute.requestedProvider}/${temporalRoute.requestedModel} has no faithful native adapter`};
       }
-      temporalReview = await runGeminiFlashTemporalReview({...temporalInput, routeProvenance: {...temporalRoute, candidateId: candidate.id, artifactHash: contentSha256}});
+      temporalReview = normalizeTemporalReviewResult(
+        await runGeminiFlashTemporalReview({...temporalInput, routeProvenance: {...temporalRoute, candidateId: candidate.id, artifactHash: contentSha256}}),
+        {contract: GEMINI_FLASH_TEMPORAL_CONTRACT},
+      );
       if (temporalReview?.authoredBy?.model) reviewerModels.add(`${temporalReview.authoredBy.provider}/${temporalReview.authoredBy.model}`);
     }
     // A qualified temporal lane can complete transport/schema successfully and still reject the
