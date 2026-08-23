@@ -101,6 +101,12 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/recovery_resolver.mjs",
   "build/tools/resume_episode.mjs",
   "build/tools/test_recovery_resume.mjs",
+  // Exact S15 continuation is a protected recovery authority: its manifest identity,
+  // deferred-resume lineage and activation markers must move only with a commit-bound proof.
+  "build/tools/lib/s15_recovery_continuation.mjs",
+  "build/tools/lib/s15_recovery_activation.mjs",
+  "build/tools/test_s15_recovery_continuation.mjs",
+  "build/tools/test_s15_recovery_activation.mjs",
   // Phase 3.4 persistent job plane: this is executable authority over intake, leasing,
   // episode reservation, and outer-agent dispatch. It must fail closed on any change.
   "build/tools/autopilot.mjs",
