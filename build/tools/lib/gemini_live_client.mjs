@@ -123,6 +123,34 @@ function liveCloseMessage(event) {
   return `Gemini Live socket closed before typed observation${code}${reason}`;
 }
 
+// Direct Gemini Live does not pass through the OpenAI-compatible gateway, so the SDK response
+// cannot supply the route telemetry that OmniRoute returns in response headers.  Build the same
+// explicit provenance shape here from the immutable direct adapter identity, the configured key
+// bucket, the exact dispatch route and the current qualification record.  The bucket is a hash
+// (never the secret key itself) and is therefore safe to persist in authoritative evidence.
+function directLiveRouteProvenance({routeProvenance = null, qualification = null, keyRecord = null} = {}) {
+  const requestedCapability = String(routeProvenance?.requestedCapability || "temporal-video-review").trim();
+  const requestedProvider = String(routeProvenance?.requestedProvider || "gemini").trim().toLowerCase();
+  const requestedModel = String(routeProvenance?.requestedModel || GEMINI_LIVE_MODEL).trim();
+  const qualificationFingerprint = String(routeProvenance?.qualificationFingerprint || qualification?.qualificationFingerprint || qualification?.probeSha256 || "").trim() || null;
+  return {
+    schemaVersion: 1,
+    requestedCapability,
+    routeId: String(routeProvenance?.routeId || routeProvenance?.route || "direct-qualified-gemini-live-adapter").trim(),
+    requestedProvider,
+    requestedModel,
+    actualResolvedProvider: "gemini",
+    actualResolvedModel: GEMINI_LIVE_MODEL,
+    providerProjectKeyBucket: keyRecord?.bucketId || null,
+    adapterContractVersion: String(routeProvenance?.adapterContractVersion || routeProvenance?.contract || GEMINI_LIVE_TEMPORAL_CONTRACT).trim(),
+    qualificationFingerprint,
+    qualificationProbeSha256: qualification?.probeSha256 || null,
+    candidateId: routeProvenance?.candidateId == null ? null : String(routeProvenance.candidateId),
+    artifactHash: routeProvenance?.artifactHash == null ? null : String(routeProvenance.artifactHash),
+    directBypassReason: routeProvenance?.directBypassReason || routeProvenance?.bypassReason || null,
+  };
+}
+
 export function classifyGeminiLiveError(error) {
   const message = [
     error?.message,
@@ -190,6 +218,34 @@ async function runGeminiLiveTemporalReviewWithKey({
       })()
     : geminiLiveLaneState(root, {episode, purpose});
   if (!lane.qualified) return {fallback: true, retryable: true, errorClass: lane.reason || "temporal-live-unavailable", contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
+  const expectedProvider = String(routeProvenance?.requestedProvider || routeProvenance?.provider || "gemini").trim().toLowerCase();
+  const expectedModel = String(routeProvenance?.requestedModel || routeProvenance?.model || GEMINI_LIVE_MODEL).trim();
+  if (routeProvenance && (expectedProvider !== "gemini" || expectedModel !== GEMINI_LIVE_MODEL)) {
+    return {
+      fallback: true,
+      retryable: false,
+      errorClass: "resolved-provider-mismatch",
+      error: `direct Gemini Live adapter cannot satisfy ${expectedProvider}/${expectedModel}`,
+      contract: GEMINI_LIVE_TEMPORAL_CONTRACT,
+      routeProvenance: {...directLiveRouteProvenance({routeProvenance, qualification: lane.qualification, keyRecord}), actualResolvedProvider: "gemini", actualResolvedModel: GEMINI_LIVE_MODEL},
+    };
+  }
+  const liveProvenance = directLiveRouteProvenance({routeProvenance, qualification: lane.qualification, keyRecord});
+  // An exact S15 route must carry a real configured key bucket and a current qualification
+  // fingerprint before any successful observation can become authoritative evidence. Fixture
+  // qualification probes intentionally omit these values because they never author S15 evidence.
+  if (routeProvenance?.dispatchSeal && (!liveProvenance.providerProjectKeyBucket || !liveProvenance.qualificationFingerprint)) {
+    return {
+      fallback: true,
+      retryable: false,
+      errorClass: !liveProvenance.providerProjectKeyBucket ? "resolved-provider-project-key-bucket-missing" : "qualification-fingerprint-missing",
+      error: !liveProvenance.providerProjectKeyBucket
+        ? "direct Gemini Live exact dispatch has no configured provider project/key bucket"
+        : "direct Gemini Live exact dispatch has no qualification fingerprint",
+      contract: GEMINI_LIVE_TEMPORAL_CONTRACT,
+      routeProvenance: liveProvenance,
+    };
+  }
   const request = buildGeminiLiveTemporalRequest({frames, semanticRequirement, systemText});
   if (!apiKey && !aiFactory) return {fallback: true, retryable: true, errorClass: "provider-unavailable", error: "Gemini API key is unavailable for the qualified Live lane", contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
   let ai;
@@ -305,9 +361,21 @@ async function runGeminiLiveTemporalReviewWithKey({
         contract: GEMINI_LIVE_TEMPORAL_CONTRACT,
         model: GEMINI_LIVE_MODEL,
         transmissionAuthority: lane.transmissionAuthority,
+        routeProvenance: liveProvenance,
       };
     }
-    return {ok: true, observation, reduced, contract: GEMINI_LIVE_TEMPORAL_CONTRACT, model: GEMINI_LIVE_MODEL, transmissionAuthority: lane.transmissionAuthority};
+    return {
+      ok: true,
+      observation,
+      reduced,
+      contract: GEMINI_LIVE_TEMPORAL_CONTRACT,
+      model: GEMINI_LIVE_MODEL,
+      transmissionAuthority: lane.transmissionAuthority,
+      routeProvenance: liveProvenance,
+      // Keep the direct adapter's identity in the same field used by the gateway/llm client so
+      // S15 attestation and reviewer accounting cannot lose the temporal adjudicator.
+      authoredBy: {...liveProvenance, transmissionAuthority: lane.transmissionAuthority},
+    };
   } catch (error) {
     const classified = classifyGeminiLiveError(error);
     let nextEligibleAt = null;

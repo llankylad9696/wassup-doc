@@ -86,6 +86,69 @@ try {
   assert.equal(realtimeSequence.find(input => input.text)?.text.includes("Synthetic qualification fixture"), true);
   assert.equal(realtimeSequence.filter(input => input.video?.mimeType === "image/jpeg").length, probe.capability.models[GEMINI_LIVE_MODEL].probe.frameCount);
 
+  // A successful direct Live observation must carry the same route/evidence identity shape as an
+  // OmniRoute result. Qualification probes use fixture authority and intentionally have no real
+  // key bucket; an exact S15 dispatch with that omission is rejected before media egress.
+  const provenanceFrames = [0, 1, 2].map((frameIndex) => ({frameIndex, timestampSec: frameIndex * 0.5, frameHash: String(frameIndex + 1).repeat(64), mimeType: "image/jpeg", base64: "aGVsbG8="}));
+  const provenanceResult = await runGeminiLiveTemporalReview({
+    root: qualificationRoot,
+    episode: "fixture-episode",
+    frames: provenanceFrames,
+    qualificationProbe: true,
+    routeProvenance: {
+      requestedCapability: "temporal-video-review",
+      routeId: "direct-qualified-gemini-live-adapter",
+      requestedProvider: "gemini",
+      requestedModel: GEMINI_LIVE_MODEL,
+      adapterContractVersion: GEMINI_LIVE_TEMPORAL_CONTRACT,
+      qualificationFingerprint: "fixture-qualification-fingerprint",
+      candidateId: "candidate:fixture-live",
+      artifactHash: "f".repeat(64),
+    },
+    aiFactory: async () => ({
+      live: {
+        connect: async ({callbacks}) => {
+          callbacks.onmessage({setupComplete: {}});
+          return {
+            sendRealtimeInput: (input) => { if (input.video) callbacks.onmessage({toolCall: {functionCalls: [{id: "provenance", name: "submitTemporalObservation", args: {semanticMatch: true, actionPresent: true, positiveFrameIndices: [0, 1, 2], confidence: 0.95, rejectReason: null}}]}}); },
+            sendToolResponse: () => {},
+            close: () => {},
+          };
+        },
+      },
+    }),
+  });
+  assert.equal(provenanceResult.ok, true, "fixture Live result should reduce successfully");
+  assert.deepEqual(provenanceResult.authoredBy, {
+    schemaVersion: 1,
+    requestedCapability: "temporal-video-review",
+    routeId: "direct-qualified-gemini-live-adapter",
+    requestedProvider: "gemini",
+    requestedModel: GEMINI_LIVE_MODEL,
+    actualResolvedProvider: "gemini",
+    actualResolvedModel: GEMINI_LIVE_MODEL,
+    providerProjectKeyBucket: null,
+    adapterContractVersion: GEMINI_LIVE_TEMPORAL_CONTRACT,
+    qualificationFingerprint: "fixture-qualification-fingerprint",
+    qualificationProbeSha256: loadGeminiLiveQualification(qualificationRoot).probeSha256,
+    candidateId: "candidate:fixture-live",
+    artifactHash: "f".repeat(64),
+    directBypassReason: null,
+    transmissionAuthority: provenanceResult.transmissionAuthority,
+  });
+  assert.equal(provenanceResult.routeProvenance.actualResolvedProvider, "gemini");
+  assert.equal(provenanceResult.routeProvenance.actualResolvedModel, GEMINI_LIVE_MODEL);
+
+  const mismatch = await runGeminiLiveTemporalReview({
+    root: qualificationRoot,
+    episode: "fixture-episode",
+    frames: provenanceFrames,
+    qualificationProbe: true,
+    routeProvenance: {requestedProvider: "gemini", requestedModel: "gemini-3.5-flash-lite"},
+    aiFactory: async () => { throw new Error("provider must not be called after route mismatch"); },
+  });
+  assert.equal(mismatch.errorClass, "resolved-provider-mismatch", "Live must fail closed on a mismatched requested model");
+
   recordProviderBackoff(qualificationRoot, {
     provider: "gemini",
     model: GEMINI_LIVE_MODEL,
