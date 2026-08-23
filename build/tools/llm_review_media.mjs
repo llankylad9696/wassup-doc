@@ -50,7 +50,7 @@ import { runGeminiLiveTemporalReview, geminiLiveLaneState, GEMINI_LIVE_MODEL } f
 import { GEMINI_LIVE_TEMPORAL_CONTRACT } from "./lib/gemini_live_temporal.mjs";
 import { runGeminiFlashTemporalReview, geminiFlashTemporalLaneState, GEMINI_FLASH_TEMPORAL_CONTRACT, normalizeTemporalReviewResult, temporalReviewRequired, temporalFlashFallbackRequired } from "./lib/gemini_flash_temporal.mjs";
 import { decodeFrontierMarkerScope, ledgerHydrationCandidateIds } from "./lib/review_frontier_scope.mjs";
-import { sealS15MissingReviewScope } from "./lib/s15_exact_review_scope.mjs";
+import { assessS15StoredVerdict, sealS15MissingReviewScope } from "./lib/s15_exact_review_scope.mjs";
 import { hydrateStoredSelectionEvidence, partialSelectionNeedsStoredHydration } from "./lib/terminal_assignment.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
@@ -1850,6 +1850,19 @@ async function scoreBeatInternal(name, onlyIds = null) {
       } catch { return false; }
     })();
     const checkpointUnit = exactDispatchUnitFor(name, candidate);
+    const priorSelected = selectionDoc.assignmentState?.provisionalSelections?.[name] || selectionDoc.items?.[name] || null;
+    const storedWinner = Boolean(priorSelected?.pick && String(priorSelected.pick) === String(candidate.id));
+    const storedAdmissibility = stored
+      ? assessS15StoredVerdict({
+          verdict: stored,
+          candidate,
+          item: record,
+          artifactHash,
+          selected: storedWinner,
+          selectionOverride: storedWinner ? priorSelected : null,
+          reviewedCount: Array.isArray(selectionDoc.candidateVerdicts?.[name]) ? selectionDoc.candidateVerdicts[name].length : 0,
+        })
+      : {admissible: false};
     const checkpointWindowValidBase = reviewWindowValid(record, candidate.mediaType, storedSelection || stored, candidate.duration);
     const checkpointWindowValid = exactReviewScope
       ? reviewWindowValidForCapability(record, candidate.mediaType, storedSelection || stored, candidate.duration, checkpointUnit?.capability === "temporal-video-review")
@@ -1859,6 +1872,7 @@ async function scoreBeatInternal(name, onlyIds = null) {
       typeof stored.passesFloor === "boolean" && typeof stored.passesTolerance === "boolean" &&
       checkpointPromptMatches &&
       checkpointWindowValid &&
+      storedAdmissibility.admissible === true &&
       (storedSelection ? storedSelection.scorecard && typeof storedSelection.scorecard === "object" : true)
       ? {
           ok: true,
