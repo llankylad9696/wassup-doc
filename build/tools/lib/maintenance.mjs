@@ -8,6 +8,7 @@ import { refreshModelCatalog, loadModelCatalog } from "./model_worker_pool.mjs";
 import { refreshProviderLimits, providerLimitsStatus } from "../refresh_provider_limits.mjs";
 import { run as refreshProviderDocs } from "../refresh_provider_docs.mjs";
 import { run as refreshLlmCapabilities } from "../refresh_capabilities.mjs";
+import { sweepExpiredProviderSearchCache } from "./provider_clients.mjs";
 
 const readJson=(file,fallback=null)=>{try{return JSON.parse(fs.readFileSync(file,"utf8"));}catch{return fallback;}};
 const atomic=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(value,null,2)}\n`);fs.renameSync(temp,file);};
@@ -52,6 +53,7 @@ function firstEmbeddedJson(raw){
 }
 
 const boundedDiagnostic=value=>String(value||"").trim().slice(0,2000);
+const boundedInteger=(value,fallback)=>Number.isInteger(Number(value))&&Number(value)>=0?Number(value):fallback;
 function resultDiagnostic(result){
   const status=result?.status===null||result?.status===undefined?"null":String(result.status), signal=result?.signal||"none", stderr=boundedDiagnostic(result?.stderr)||"<empty>";
   return `status=${status} signal=${signal} stderr=${stderr}`;
@@ -113,7 +115,7 @@ export function inspectMaintenance({root=process.cwd(),now=new Date(),policy=loa
   return{skills,providerDocs:docs,llmCapabilities:llm,openCodeGo:openCode,providerLimits};
 }
 
-export async function ensureMaintenance({root=process.cwd(),now=new Date(),policy=loadMaintenancePolicy(root),runHyperframes=hyperframes,probeProviders=refreshProviderDocs,refreshLlm=refreshLlmCapabilities,refreshWorkers=refreshModelCatalog,refreshLimits=refreshProviderLimits,inspectGate=inspectGateIntegrity}={}){
+export async function ensureMaintenance({root=process.cwd(),now=new Date(),policy=loadMaintenancePolicy(root),runHyperframes=hyperframes,probeProviders=refreshProviderDocs,refreshLlm=refreshLlmCapabilities,refreshWorkers=refreshModelCatalog,refreshLimits=refreshProviderLimits,sweepProviderSearchCache=sweepExpiredProviderSearchCache,inspectGate=inspectGateIntegrity}={}){
   if(process.env.PRODUCTION_AGENT==="user")throw new Error("maintenance refuses inherited PRODUCTION_AGENT=user authority");
   const gateBefore=inspectGate(root);if(!gateBefore.ok)throw new Error(`maintenance requires a clean gate baseline: ${gateBefore.reason||"gate not ready"}`);
   const initial=inspectMaintenance({root,now,policy,runHyperframes}), actions=[], d=policy.domains;
@@ -135,6 +137,15 @@ export async function ensureMaintenance({root=process.cwd(),now=new Date(),polic
   }
   if(!initial.openCodeGo.fresh){const catalog=await refreshWorkers({root});if(catalog.authoritative!==true||catalog.stale===true)throw new Error(`OpenCode Go catalog refresh failed: ${catalog.refreshError||"not authoritative"}`);actions.push({domain:"openCodeGo",action:"refreshed",models:(catalog.models||[]).length});}
   if(!initial.providerLimits.fresh){const catalog=await refreshLimits({root,now});if(catalog.stale===true)throw new Error(`provider-limit catalog refresh failed: ${catalog.refreshError||"stale"}`);actions.push({domain:"providerLimits",action:"refreshed"});}
+  const cachePolicy=d.providerSearchCache||{};
+  const cacheSweep=sweepProviderSearchCache({
+    root,
+    now,
+    ttlMs: Math.max(0, Number(cachePolicy.ttlSeconds ?? 86400) * 1000),
+    maxDeletes: boundedInteger(cachePolicy.maxDeletesPerStartup, 100),
+    maxScans: boundedInteger(cachePolicy.maxScansPerStartup, 1000),
+  });
+  actions.push({domain:"providerSearchCache",action:"swept",scanned:cacheSweep.scanned,expired:cacheSweep.expired,deleted:cacheSweep.deleted,bounded:cacheSweep.bounded});
   const gateAfter=inspectGate(root);if(!gateAfter.ok)throw new Error(`maintenance changed protected control-plane bytes: ${gateAfter.reason||"gate drift"}`);
   const final=inspectMaintenance({root,now,policy,runHyperframes}), failed=Object.entries(final).filter(([key,value])=>key==="skills"?value.stale:value.fresh===false);
   if(failed.length)throw new Error(`maintenance validation failed: ${failed.map(([key])=>key).join(", ")}`);

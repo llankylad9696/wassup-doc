@@ -24,6 +24,11 @@
     "providerLimits": {
       "maxAgeSeconds": 86400,
       "catalogFile": "build/runtime/provider_limits_catalog.json"
+    },
+    "providerSearchCache": {
+      "ttlSeconds": 86400,
+      "maxDeletesPerStartup": 100,
+      "maxScansPerStartup": 1000
     }
   }
 }
