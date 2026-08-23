@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "omniroute-free-lane-inventory",
-  "generatedAt": "2026-08-23T21:21:08.519Z",
+  "generatedAt": "2026-08-23T21:27:59.052Z",
   "endpoint": "http://localhost:20128",
   "transmissionOpened": false,
   "routingMutation": false,
@@ -12,8 +12,8 @@
       "open": 0,
       "halfOpen": 0,
       "degraded": 0,
-      "closed": 1,
-      "total": 1
+      "closed": 0,
+      "total": 0
     }
   },
   "connections": {
@@ -21,8 +21,8 @@
     "active": 30,
     "rows": [
       {
-        "id": "3913f379-ae49-4797-a8e9-6e06d2f3df1d",
-        "provider": "antigravity",
+        "id": "8957b203-4dcd-4bd2-adaf-cb0fc3c417e1",
+        "provider": "agy",
         "name": "munyad123@gmail.com",
         "status": "active",
         "testStatus": "active",
@@ -32,9 +32,64 @@
         "capabilities": []
       },
       {
-        "id": "7718db65-eeb0-4ffc-944c-8fdf4c62640e",
-        "provider": "cerebras",
+        "id": "8b01645e-8198-4e9b-b38e-da21ff096158",
+        "provider": "openrouter",
         "name": "main",
+        "status": "active",
+        "testStatus": "active",
+        "enabled": true,
+        "quotaVisible": true,
+        "importFreeModelsOnly": false,
+        "capabilities": []
+      },
+      {
+        "id": "a10b6ded-1fbb-477c-a050-a5eb76d5f110",
+        "provider": "agentrouter",
+        "name": "main",
+        "status": "active",
+        "testStatus": "active",
+        "enabled": true,
+        "quotaVisible": true,
+        "importFreeModelsOnly": false,
+        "capabilities": []
+      },
+      {
+        "id": "bbb333f3-91a3-4d24-a733-0f9c0cdde0a0",
+        "provider": "pollinations",
+        "name": "main",
+        "status": "active",
+        "testStatus": "active",
+        "enabled": true,
+        "quotaVisible": true,
+        "importFreeModelsOnly": false,
+        "capabilities": []
+      },
+      {
+        "id": "9572c4d1-47c4-40df-b88c-3ccbf0956721",
+        "provider": "groq",
+        "name": "main",
+        "status": "active",
+        "testStatus": "active",
+        "enabled": true,
+        "quotaVisible": true,
+        "importFreeModelsOnly": false,
+        "capabilities": []
+      },
+      {
+        "id": "e8457ced-5ec1-499f-9f5c-cdcb57b2a3b7",
+        "provider": "bluesminds",
+        "name": "main",
+        "status": "active",
+        "testStatus": "active",
+        "enabled": true,
+        "quotaVisible": true,
+        "importFreeModelsOnly": false,
+        "capabilities": []
+      },
+      {
+        "id": "7efabf13-b1e1-4e3f-9d5f-e03b879ccf11",
+        "provider": "gemini",
+        "name": "main-19",
         "status": "active",
         "testStatus": "active",
         "enabled": true,
@@ -76,63 +131,8 @@
         "capabilities": []
       },
       {
-        "id": "7efabf13-b1e1-4e3f-9d5f-e03b879ccf11",
-        "provider": "gemini",
-        "name": "main-19",
-        "status": "active",
-        "testStatus": "active",
-        "enabled": true,
-        "quotaVisible": true,
-        "importFreeModelsOnly": false,
-        "capabilities": []
-      },
-      {
-        "id": "9572c4d1-47c4-40df-b88c-3ccbf0956721",
-        "provider": "groq",
-        "name": "main",
-        "status": "active",
-        "testStatus": "active",
-        "enabled": true,
-        "quotaVisible": true,
-        "importFreeModelsOnly": false,
-        "capabilities": []
-      },
-      {
-        "id": "a10b6ded-1fbb-477c-a050-a5eb76d5f110",
-        "provider": "agentrouter",
-        "name": "main",
-        "status": "active",
-        "testStatus": "active",
-        "enabled": true,
-        "quotaVisible": true,
-        "importFreeModelsOnly": false,
-        "capabilities": []
-      },
-      {
-        "id": "bbb333f3-91a3-4d24-a733-0f9c0cdde0a0",
-        "provider": "pollinations",
-        "name": "main",
-        "status": "active",
-        "testStatus": "active",
-        "enabled": true,
-        "quotaVisible": true,
-        "importFreeModelsOnly": false,
-        "capabilities": []
-      },
-      {
-        "id": "e8457ced-5ec1-499f-9f5c-cdcb57b2a3b7",
-        "provider": "bluesminds",
-        "name": "main",
-        "status": "active",
-        "testStatus": "active",
-        "enabled": true,
-        "quotaVisible": true,
-        "importFreeModelsOnly": false,
-        "capabilities": []
-      },
-      {
-        "id": "8957b203-4dcd-4bd2-adaf-cb0fc3c417e1",
-        "provider": "agy",
+        "id": "3913f379-ae49-4797-a8e9-6e06d2f3df1d",
+        "provider": "antigravity",
         "name": "munyad123@gmail.com",
         "status": "active",
         "testStatus": "active",
@@ -142,8 +142,8 @@
         "capabilities": []
       },
       {
-        "id": "8b01645e-8198-4e9b-b38e-da21ff096158",
-        "provider": "openrouter",
+        "id": "7718db65-eeb0-4ffc-944c-8fdf4c62640e",
+        "provider": "cerebras",
         "name": "main",
         "status": "active",
         "testStatus": "active",
@@ -1879,5 +1879,5 @@
   },
   "quotaPolicy": "Documented limits are advisory until live provider/project telemetry confirms the exact bucket. Never infer quota from a key, catalog row, or free suffix.",
   "defaultRouteState": "DISABLED_UNQUALIFIED",
-  "evidenceHash": "ac0d4530d2c25fe554cfc0d1f246b357e7af82cf01b03572a9d9d845b3379c4b"
+  "evidenceHash": "2fad331f8a155b7a106663579918285c172fcfbe73db07e9a2e287c02c18c935"
 }
