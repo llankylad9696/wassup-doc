@@ -232,6 +232,52 @@ function supersedePreSealWorkflows(store) {
   }
 }
 
+// Once an exact S15 frontier has been sealed, the generic stage workflow is no longer a
+// valid continuation.  Older supervisors could leave a RUN_STAGE_WORKFLOW row at S15 with
+// no batch/frontier identity (or with a token from a different recovery generation); letting
+// reconciliation promote that row back to READY reopens broad review replay beside the
+// immutable typed DAG.  Preserve the row and its history, but terminalize it as a typed
+// supersession.  A definitively live claim is left alone so the owner is never stolen; its
+// next store boundary applies the same terminalization after release/death.
+function supersedeStaleS15Workflows(store) {
+  const seals = (Array.isArray(store.frontierSeals) ? store.frontierSeals : [])
+    .filter(row => row?.episode === store.episode && String(row.batchHash || "").trim() && String(row.token || "").trim())
+    .sort((a, b) => Date.parse(b.sealedAt || "") - Date.parse(a.sealedAt || ""));
+  const seal = seals[0];
+  if (!seal) return;
+  for (const order of Object.values(store.orders)) {
+    if (order.type !== "RUN_STAGE_WORKFLOW" || !/^S15(?:-|$)/i.test(String(order.stage || "")) || terminalWorkOrderStates.has(order.status)) continue;
+    if (order.status === WorkOrderState.CLAIMED && ownerLiveness(order) !== false) continue;
+    const priorStatus = order.status;
+    const inputs = order.inputs || {};
+    order.status = WorkOrderState.BLOCKED;
+    order.claimedBy = null;
+    order.claimedAt = null;
+    order.claimedPid = null;
+    order.nextEligibleAt = null;
+    order.failure = {
+      classification: "superseded-by-exact-frontier",
+      message: "generic S15 workflow superseded by the sealed exact frontier",
+      batchHash: seal.batchHash,
+      frontierToken: seal.token,
+      staleBatchHash: inputs.batchHash || null,
+      staleRecoveryToken: inputs.recoveryToken || null,
+      reason: "generic RUN_STAGE_WORKFLOW lacks the current immutable exact recovery identity",
+    };
+    order.updatedAt = now();
+    store.history.push({
+      at: order.updatedAt,
+      event: "s15-exact-frontier-superseded-generic-workflow",
+      orderId: order.id,
+      priorStatus,
+      batchHash: seal.batchHash,
+      frontierToken: seal.token,
+      staleBatchHash: inputs.batchHash || null,
+      staleRecoveryToken: inputs.recoveryToken || null,
+    });
+  }
+}
+
 // An exact S15 continuation is immutable by batch/frontier identity, but its recovery token is
 // intentionally single-use. When a fresh token is synchronized after a bounded attempt, the
 // old token's pending/ready/deferred orders must not remain claimable beside the replacement DAG.
@@ -376,6 +422,9 @@ function reconcileRows(root, store, at = Date.now(), {activeBatchHash = null, cl
   // A seal may have been written by an older supervisor revision. Reconcile it on every
   // store boundary so a same-token retry heals stale pre-seal S12-S14 workflows atomically.
   supersedePreSealWorkflows(store);
+  // A sealed exact S15 frontier also supersedes legacy/generic S15 workflow rows.  The exact
+  // continuation DAG uses typed RECONCILE_S15_RECOVERY orders and remains eligible below.
+  supersedeStaleS15Workflows(store);
   // Superseding a parent can newly invalidate a dependent that was visited earlier in the
   // pass. Re-run only the dependency projection; this is deterministic and idempotent.
   for (const order of Object.values(store.orders)) {
