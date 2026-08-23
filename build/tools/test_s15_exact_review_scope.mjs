@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {
+  assessS15StoredVerdict,
   dispatchUnitMatchesSummary,
   sealS15MissingReviewScope,
   s15ReviewUnitKey,
@@ -22,6 +23,7 @@ const unit = ({allocationId, candidateId, capability = "image-semantic", evidenc
   capability,
   allocationIds: [allocationId],
   evidenceSources,
+  evidenceValidation: {admissible: evidenceSources.length > 0, role: evidenceSources.length ? "loser" : null, errors: []},
 });
 
 // 192 allocation rows collapse to the exact missing units. Repeated frontier rows and
@@ -84,13 +86,65 @@ for (const field of ["episode", "batchHash", "recoveryId", "frontierDigest"]) {
 // present, even if an old caller still holds the prior active route object.
 const active = scope.pairs.find(row => row.capability === "image-semantic");
 assert.equal(dispatchUnitMatchesSummary({summary, seal, unit: active}).ok, true);
-const evidenceSummary = {...summary, units: summary.units.map(row => row.allocationIds[0] === active.allocationId ? {...row, evidenceSources: ["shared-ledger"]} : row)};
+const evidenceSummary = {...summary, units: summary.units.map(row => row.allocationIds[0] === active.allocationId ? {...row, evidenceSources: ["shared-ledger"], evidenceValidation: {admissible: true, role: "winner", errors: []}} : row)};
 assert.equal(dispatchUnitMatchesSummary({summary: evidenceSummary, seal, unit: active}).ok, false, "dispatch recheck subtracts newly admissible evidence");
 assert.equal(s15ReviewUnitKey(active), active.unitKey);
 
 // Exact restart produces the same sealed keys and order.
 const replay = sealS15MissingReviewScope({...seal, summary, pairs});
 assert.deepEqual(replay.pairs.map(row => row.unitKey), scope.pairs.map(row => row.unitKey));
+
+// Stored hash-bound rows must pass the same structural/action/mustAvoid checks as the verifier
+// before they can suppress exact provider work. A structurally valid loser remains reusable even
+// though its score is below the floor; an invalid selected winner becomes active missing work.
+const fixtureCandidate = {id: "fixture:stored", mediaType: "image", provider: "pexels", license: "pexels-license"};
+const fixtureItem = {
+  mediaType: "image",
+  mustShow: ["bread category context"],
+  mustAvoid: ["competing brand"],
+  candidates: [fixtureCandidate],
+  actionRequirement: {mode: "none"},
+};
+const fixtureSelection = (over = {}) => ({
+  pick: "fixture:stored",
+  scorecard: {semantic: 5, tone: 8, audienceFit: 8, editability: 8, quality: 8},
+  reason: "A real, reviewed category image supports the beat context.",
+  verifiedContent: "A clearly visible bread category image in a grocery context.",
+  mustShowEvidence: [{requirement: "bread category context", evidence: "Visible bread category context."}],
+  mustAvoidEvidence: [{exclusion: "competing brand", verifiedAbsent: true, evidence: "No competing brand is visible."}],
+  rightsVerdict: "pexels-license",
+  rightsEvidence: "Pexels license recorded on the candidate source.",
+  ...over,
+});
+const loserVerdict = {id: "fixture:stored", contentHash: hash("e"), weighted: 55, passesFloor: false, passesTolerance: false, selection: fixtureSelection()};
+const validLoser = assessS15StoredVerdict({verdict: loserVerdict, candidate: fixtureCandidate, item: fixtureItem, artifactHash: hash("e"), reviewedCount: 2});
+assert.equal(validLoser.admissible, true, "a structurally valid loser remains admissible without a floor bypass");
+const invalidWinner = assessS15StoredVerdict({
+  verdict: {...loserVerdict, passesTolerance: true},
+  candidate: fixtureCandidate,
+  item: fixtureItem,
+  artifactHash: hash("e"),
+  selected: true,
+  selectionOverride: {...fixtureSelection({reviewTier: "tolerant", honestMissNote: "No reviewed candidate cleared the strict floor for this beat."}), mustAvoidEvidence: [{exclusion: "competing brand", verifiedAbsent: false, evidence: "Not verified."}]},
+  reviewedCount: 1,
+});
+assert.equal(invalidWinner.admissible, false, "a selected winner with invalid mustAvoid evidence is not admissible");
+const admissibilitySummary = {
+  ...summary,
+  units: [
+    {...units[0], allocationIds: ["valid-loser"], evidenceSources: ["selection-candidate-verdict"], evidenceValidation: {admissible: true, role: "loser", errors: []}},
+    {...units[0], allocationIds: ["invalid-winner"], evidenceSources: ["selection-candidate-verdict"], evidenceValidation: {admissible: false, role: "winner", errors: invalidWinner.errors}},
+    {...units[0], allocationIds: ["valid-winner"], evidenceSources: ["selection-candidate-verdict"], evidenceValidation: {admissible: true, role: "winner", errors: []}},
+  ],
+};
+const admissibilityPairs = admissibilitySummary.units.map(row => ({name: row.allocationIds[0], allocationId: row.allocationIds[0], candidateId: row.candidateId}));
+const admissibilityScope = sealS15MissingReviewScope({...seal, summary: admissibilitySummary, pairs: admissibilityPairs});
+assert.equal(admissibilityScope.ok, true);
+assert.equal(admissibilityScope.counts.activeMissingUnits, 1, "only the invalid hash-bound winner reopens exact provider work");
+assert.equal(admissibilityScope.counts.evidenceBearingUnits, 2, "valid winner and loser evidence remain provider-free");
+assert.equal(admissibilityScope.pairs[0].allocationId, "invalid-winner");
+assert.equal(dispatchUnitMatchesSummary({summary: admissibilitySummary, seal, unit: admissibilityScope.pairs[0]}).ok, true, "invalid unit remains sealed to exact provider membership");
+assert.equal(dispatchUnitMatchesSummary({summary: admissibilitySummary, seal, unit: {...admissibilityPairs[0], reviewContract: units[0].reviewContract, artifactHash: units[0].artifactHash}}).ok, false, "valid loser cannot be dispatched as new work");
 
 // Exact continuations are sealed recovery work, not a semantic-frontier seed.  Keep a source-level
 // regression at the consumer boundary so a future refactor cannot accidentally send FRONTIER_ONLY

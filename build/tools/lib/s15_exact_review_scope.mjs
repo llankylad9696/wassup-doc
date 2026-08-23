@@ -2,10 +2,42 @@
 // read-only dispatch summary and the durable frontier rows, and the result is only a sealed set of
 // hash-bound review units.  It never discovers candidates, widens a frontier, or contacts a
 // provider.  Keeping this boundary side-effect free makes the provider-dispatch guard testable.
+import { validateSelection } from "./review.mjs";
 
 const SHA256 = /^[a-f0-9]{64}$/i;
 
 const text = (value) => String(value ?? "").trim();
+
+/**
+ * Validate one hash-bound stored verdict before it is allowed to satisfy an exact dispatch unit.
+ * A loser is still real review evidence, so its failed semantic floor/comparison count is not an
+ * admissibility error; all structural, mustShow/mustAvoid, rights and typed action requirements
+ * remain hard. A selected winner is checked with the full selection contract, including its exact
+ * assembled tier/evidence payload when supplied by the current selection checkpoint.
+ */
+export function assessS15StoredVerdict({verdict, candidate, item, artifactHash, selectionOverride = null, selected = false, reviewedCount = 0} = {}) {
+  const row = verdict && typeof verdict === "object" ? verdict : null;
+  const chosen = selectionOverride && typeof selectionOverride === "object" ? selectionOverride : row?.selection;
+  const expectedHash = text(artifactHash).toLowerCase();
+  const errors = [];
+  if (!row || !chosen || typeof chosen !== "object") errors.push("stored verdict selection payload is missing");
+  if (!candidate || typeof candidate !== "object") errors.push("stored verdict candidate is missing from the current batch");
+  if (!text(row?.id) || !expectedHash || !SHA256.test(expectedHash) || text(row?.contentHash).toLowerCase() !== expectedHash) errors.push("stored verdict is not bound to the exact artifact hash");
+  if (chosen && text(chosen.pick) !== text(row?.id)) errors.push("stored verdict selection pick does not match candidate id");
+  if (errors.length) return {admissible: false, role: selected || row?.passesFloor === true || row?.passesTolerance === true ? "winner" : "loser", errors};
+
+  // A rejected/loser verdict is still admissible hash-bound comparative evidence.  Do not
+  // reinterpret its below-floor score or its compact loser payload as a missing provider unit;
+  // only the allocation's currently selected winner must satisfy the full apply/attestation
+  // contract.  This keeps exact recovery bounded to proven invalid winners instead of reopening
+  // the whole historical comparison reservoir.
+  const winner = Boolean(selected);
+  if (!winner) return {admissible: true, role: "loser", errors: []};
+  const pool = Array.isArray(item?.candidates) && item.candidates.length ? item.candidates : [candidate];
+  const requirements = {...(item && typeof item === "object" ? item : {}), semanticallyReviewedCount: winner ? Number(reviewedCount) : 1};
+  const validationErrors = validateSelection(chosen, candidate, pool, requirements);
+  return {admissible: validationErrors.length === 0, role: winner ? "winner" : "loser", errors: validationErrors};
+}
 
 export function s15ReviewUnitKey({allocationId, candidateId, reviewContract, artifactHash} = {}) {
   const allocation = text(allocationId);
@@ -40,6 +72,9 @@ function normalizeUnit(unit) {
     evidenceSources: [...new Set((Array.isArray(unit?.evidenceSources) ? unit.evidenceSources : []).map(text).filter(Boolean))],
     capability: text(unit?.capability),
     modality: text(unit?.modality),
+    evidenceValidation: unit?.evidenceValidation && typeof unit.evidenceValidation === "object"
+      ? {admissible: unit.evidenceValidation.admissible === true, errors: Array.isArray(unit.evidenceValidation.errors) ? unit.evidenceValidation.errors.map(text).filter(Boolean) : []}
+      : null,
   };
   normalized.key = s15ReviewUnitKey({allocationId: allocationIds[0], ...normalized});
   return normalized;
@@ -102,7 +137,10 @@ export function sealS15MissingReviewScope({summary, episode, stage = "S15", batc
     const sealed = {...pair, reviewContract: unit.reviewContract, artifactHash: unit.artifactHash, capability: unit.capability, modality: unit.modality, evidenceSources: unit.evidenceSources, unitKey: s15ReviewUnitKey({allocationId: pair.allocationId, candidateId: pair.candidateId, reviewContract: unit.reviewContract, artifactHash: unit.artifactHash})};
     if (!sealed.unitKey || seen.has(sealed.unitKey)) continue;
     seen.add(sealed.unitKey);
-    if (unit.evidenceSources.length > 0) {
+    // Evidence sources are only skip-authoritative when the producer recorded a fresh structural
+    // admissibility check. Older summaries without that proof are treated as missing work rather
+    // than trusted, so an invalid stored winner cannot hide behind a hash alone.
+    if (unit.evidenceSources.length > 0 && unit.evidenceValidation?.admissible === true) {
       evidencePairs.push(sealed);
       const hydration = unit.evidenceSources.includes("shared-ledger");
       if (hydration) {
@@ -162,6 +200,6 @@ export function dispatchUnitMatchesSummary({summary, seal, unit} = {}) {
   const candidates = (Array.isArray(summary.units) ? summary.units : []).filter(row =>
     text(row?.candidateId) === text(unit?.candidateId) && Array.isArray(row?.allocationIds) && row.allocationIds.map(text).includes(allocationId) && text(row?.reviewContract) === text(unit?.reviewContract) && text(row?.artifactHash).toLowerCase() === text(unit?.artifactHash).toLowerCase());
   if (candidates.length !== 1) return invalidScope(candidates.length ? "provider dispatch unit is ambiguous in the current summary" : "provider dispatch unit is absent from the current summary", {unit, matches: candidates.length});
-  if (Array.isArray(candidates[0].evidenceSources) && candidates[0].evidenceSources.length > 0) return invalidScope("provider dispatch unit already has admissible hash-bound evidence", {unit, evidenceSources: candidates[0].evidenceSources});
+  if (Array.isArray(candidates[0].evidenceSources) && candidates[0].evidenceSources.length > 0 && candidates[0].evidenceValidation?.admissible === true) return invalidScope("provider dispatch unit already has admissible hash-bound evidence", {unit, evidenceSources: candidates[0].evidenceSources});
   return {ok: true, key: s15ReviewUnitKey({allocationId, candidateId: unit.candidateId, reviewContract: unit.reviewContract, artifactHash: unit.artifactHash})};
 }
