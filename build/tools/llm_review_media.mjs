@@ -92,9 +92,10 @@ const reviewWindowValidForCapability = (record, mediaType, selection, duration, 
 const ROOT = process.cwd();
 const ROUTING = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
 const S15_DISPATCH_SUMMARY_FILE = path.join(ROOT, "build", "runtime", "maintenance", "s15_exact_dispatch_summary.json");
+const S15_VERIFIER_REPAIR_SUMMARY_FILE = path.join(ROOT, "build", "runtime", "maintenance", "s15_verifier_repair_dispatch_summary.json");
 function readS15DispatchSummary() {
   let summary;
-  try { summary = JSON.parse(fs.readFileSync(S15_DISPATCH_SUMMARY_FILE, "utf8")); } catch { return null; }
+  try { summary = JSON.parse(fs.readFileSync(VERIFIER_REPAIR_ONLY_ARG ? S15_VERIFIER_REPAIR_SUMMARY_FILE : S15_DISPATCH_SUMMARY_FILE, "utf8")); } catch { return null; }
   if (summary?.episode !== EP || summary?.stage !== "S15" || summary?.status !== "read-only-plan") return null;
   return summary;
 }
@@ -159,6 +160,8 @@ const NAME = arg("--name");
 const ALL = argv.includes("--all");
 const SPARSE_FRONTIER_MARKER = path.join(ROOT, "assets", "history", "_review", "typed_frontier_review.json");
 const FRONTIER_ONLY_ARG = argv.includes("--frontier");
+const VERIFIER_REPAIR_ONLY_ARG = argv.includes("--verifier-repair");
+const VERIFIER_REPAIR_FILE = path.join(ROOT, "assets", "history", "_review", "s15_verifier_repair_work_order.json");
 const TRANSPORT_FRONTIER_MARKER = path.join(ROOT, "assets", "history", "_review", "transport_review_frontier.json");
 const TRANSPORT_ONLY_ARG = argv.includes("--transport-retry");
 let FRONTIER_ONLY = FRONTIER_ONLY_ARG;
@@ -187,7 +190,7 @@ const transportRetryClasses = new Map();
 // reuse by episode.
 const EP = episodeFrom(ROOT, arg("--episode") || process.env.EPISODE_ID || "");
 if (!EP) { console.error("llm_review_media: cannot resolve the episode identity -- pass --episode EPxxx, set EPISODE_ID, or declare the episode in build/production_mode.json. Refusing to write review artifacts that name no episode."); process.exit(2); }
-if (!NAME && !ALL && !FRONTIER_ONLY) { console.error("usage: llm_review_media.mjs (--name <candidateName> | --all | --frontier) [--episode EPxxx]"); process.exit(2); }
+if (!NAME && !ALL && !FRONTIER_ONLY && !VERIFIER_REPAIR_ONLY_ARG) { console.error("usage: llm_review_media.mjs (--name <candidateName> | --all | --frontier | --verifier-repair) [--episode EPxxx]"); process.exit(2); }
 
 // Media egress is authorized only by the scoped transmission record for this exact episode,
 // purpose and provider. Legacy feature flags and persisted provider-specific switches are not
@@ -316,6 +319,23 @@ for (const record of Object.values(sheet.items || {})) {
   const effective = effectiveActionRequirement(record);
   if (effective) record.actionRequirement = effective;
 }
+let verifierRepairPlan = null;
+if (VERIFIER_REPAIR_ONLY_ARG) {
+  try { verifierRepairPlan = read(VERIFIER_REPAIR_FILE); } catch (error) {
+    console.error(`llm_review_media: --verifier-repair requires ${path.relative(ROOT, VERIFIER_REPAIR_FILE)} (${error.message})`);
+    process.exit(3);
+  }
+  if (verifierRepairPlan?.schemaVersion !== 1 || verifierRepairPlan.kind !== "s15-verifier-selected-winner-repair" || verifierRepairPlan.scope !== "selected-winners-only" || verifierRepairPlan.adaptiveWidening !== false || verifierRepairPlan.episode !== EP || verifierRepairPlan.batchHash !== sheet.batchHash || !verifierRepairPlan.recoveryId || !verifierRepairPlan.frontierDigest || !verifierRepairPlan.dispatchSummaryPath || !Array.isArray(verifierRepairPlan.units) || !verifierRepairPlan.units.length) {
+    console.error("llm_review_media: verifier-repair work order is foreign, empty, malformed, or permits widening; refusing provider dispatch");
+    process.exit(3);
+  }
+  for (const row of verifierRepairPlan.units) {
+    if (!row?.allocationId || !row?.candidateId || !row?.artifactHash || !row?.reviewContract || !row?.capability || row.canonicalEvidenceComplete === true || !["image-semantic", "temporal-video-review"].includes(row.capability)) {
+      console.error("llm_review_media: verifier-repair work order contains an unbound or already-admissible unit; refusing provider dispatch");
+      process.exit(3);
+    }
+  }
+}
 // A provider outage is not a semantic frontier.  The marker is written only by this reviewer
 // after a current-batch row returned a typed transport/rate-limit result, and is consumed once
 // the same exact batch is retried.  Stale/foreign markers are inert; they never widen a new batch.
@@ -379,6 +399,21 @@ if (fs.existsSync(SPARSE_FRONTIER_MARKER)) {
     process.exit(3);
   }
 }
+// Selected-winner verifier repair has its own generated work order and exact continuation
+// identity. It must not inherit a broader semantic/action/transport marker or read any historical
+// frontier rows; the plan's units are the only candidate pairs eligible for this run.
+if (VERIFIER_REPAIR_ONLY_ARG) {
+  FRONTIER_ONLY = true;
+  TRANSPORT_ONLY = false;
+  LEDGER_RECOVERY_ONLY = false;
+  LEDGER_MISS_ONLY = false;
+  ASSIGNMENT_ACTION_ONLY = false;
+  ACTION_ONLY = false;
+  MATERIALIZATION_FOLLOWUP_ONLY = false;
+  RECONCILIATION_ONLY = false;
+  TARGETED_SOURCE_REPLENISHMENT_ONLY = false;
+  sparseMarkerNamesForPrecedence = null;
+}
 // A transport retry has strict precedence over any older semantic-frontier marker. The prior
 // marker remains on disk for audit/recovery history, but it must not activate ledger hydration or
 // widen candidate work while provider evidence is the only missing input.
@@ -417,7 +452,29 @@ let exactFrontierMarker = null;
 // inputs so the sealed dispatch scope can account for all 1,068 units (not only the 1,060 image
 // pairs) before any candidate reaches a provider adapter.
 const exactFrontierPairs = [];
-if (FRONTIER_ONLY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
+if (VERIFIER_REPAIR_ONLY_ARG) {
+  // The generated repair order is a self-contained exact frontier. Do not consult
+  // frontier_expansion.json or action_window_recovery.json in this mode: those files describe
+  // the broader 44/1,060 recovery universe and are intentionally outside this repair checkpoint.
+  exactFrontierMarker = verifierRepairPlan;
+  for (const row of verifierRepairPlan.units) {
+    const name = String(row.allocationId), candidateId = String(row.candidateId);
+    const record = sheet.items?.[name];
+    const candidate = record?.candidates?.find(item => String(item?.id) === candidateId);
+    if (!record || record.outcome !== "selected" || !candidate || String(candidate.reviewEvidence?.artifactSha256 || "").toLowerCase() !== String(row.artifactHash).toLowerCase()) {
+      console.error(`llm_review_media: verifier-repair unit is stale or foreign for ${name}/${candidateId}; refusing dispatch`);
+      process.exit(3);
+    }
+    exactFrontierPairs.push({name, allocationId: name, candidateId, reviewContract: String(row.reviewContract), artifactHash: String(row.artifactHash).toLowerCase(), source: "verifier-repair-work-order"});
+    sparseFrontierNames.add(name);
+    const ids = sparseFrontierIdsByName.get(name) || [];
+    if (!ids.includes(candidateId)) ids.push(candidateId);
+    sparseFrontierIdsByName.set(name, ids);
+    const current = Array.isArray(shortlistByName[name]) ? shortlistByName[name] : [];
+    if (!current.includes(candidateId)) shortlistByName[name] = [...current, candidateId];
+  }
+}
+if (!VERIFIER_REPAIR_ONLY_ARG && FRONTIER_ONLY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
   try {
     const marker = read(SPARSE_FRONTIER_MARKER);
     exactFrontierMarker = marker;
@@ -443,7 +500,7 @@ if (TARGETED_SOURCE_REPLENISHMENT_ONLY && targetedSourceMarker) {
     process.exit(3);
   }
 }
-if (!TARGETED_SOURCE_REPLENISHMENT_ONLY && fs.existsSync(FRONTIER_REQUEST)) {
+if (!VERIFIER_REPAIR_ONLY_ARG && !TARGETED_SOURCE_REPLENISHMENT_ONLY && fs.existsSync(FRONTIER_REQUEST)) {
   try {
     const frontier = read(FRONTIER_REQUEST);
     if (frontier.schemaVersion === 1 && frontier.batchHash === sheet.batchHash && (!frontier.episode || frontier.episode === EP) && Array.isArray(frontier.pairs)) {
@@ -464,7 +521,7 @@ if (!TARGETED_SOURCE_REPLENISHMENT_ONLY && fs.existsSync(FRONTIER_REQUEST)) {
     }
   } catch { /* malformed/stale requests remain inert; the normal review frontier will regenerate them */ }
 }
-if (FRONTIER_ONLY && fs.existsSync(path.join(REVIEW_DIR, "action_window_recovery.json"))) {
+if (!VERIFIER_REPAIR_ONLY_ARG && FRONTIER_ONLY && fs.existsSync(path.join(REVIEW_DIR, "action_window_recovery.json"))) {
   try {
     const action = read(path.join(REVIEW_DIR, "action_window_recovery.json"));
     if (action.schemaVersion === 1 && action.batchHash === sheet.batchHash && (!action.episode || action.episode === EP) && Array.isArray(action.rows)) {
@@ -1016,7 +1073,6 @@ if (ALL && !resumableFrontier) {
   selectionDoc.items = {};
   selectionDoc.assignmentState = {status: "UNKNOWN", candidateBatchHash: sheet.batchHash, finalSelections: 0, provisionalSelections: {}, unresolved: [], unresolvedDetails: {}};
 }
-
 // EXACT S15 DISPATCH SEAL (2026-08-23).  A typed continuation's pair request is only an
 // activation hint; the read-only dispatch summary is the authority on the deduplicated
 // (allocation, candidate, contract, artifact) units that actually remain missing.  Subtract
@@ -2689,6 +2745,11 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
     if (beat.name in selectionDoc.items) delete selectionDoc.items[beat.name];
   }
   if (materializationRequests.length) {
+    if (VERIFIER_REPAIR_ONLY_ARG) {
+      console.error(`llm_review_media: verifier-repair encountered ${materializationRequests.length} missing artifact pair(s); refusing to emit a broader frontier`);
+      process.exitCode = 75;
+      return;
+    }
     // An unmaterialized pair cannot produce a verdict, so a later round facing the same unrelieved
     // beat legitimately re-selects it. The request is a set of pairs to fetch, not a log of asks.
     const seen = new Set();
