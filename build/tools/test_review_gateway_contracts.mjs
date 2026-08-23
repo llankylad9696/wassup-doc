@@ -127,12 +127,27 @@ const parsedOmni = (await import("./lib/openai_review_gateway.mjs")).parseOmniRo
 assert.equal(parsedOmni.model, "aug/gpt5.6-sol");
 assert.equal(parsedOmni.choices[0].message.content, '{"ok":true}');
 assert.equal(parsedOmni.usage.total_tokens, 5);
+const telemetrySse = `${omniSse}: x-omniroute-model=gpt5.6-sol\n: x-omniroute-provider=aug\n: x-omniroute-response-cost=0.0000000000\n: x-omniroute-tokens-in=2\n: x-omniroute-tokens-out=3\n: x-omniroute-version=3.8.49\n: x-omniroute-decision=provider=aug; latency_ms=12\n`;
+const parsedTelemetry = (await import("./lib/openai_review_gateway.mjs")).parseOmniRouteSse(telemetrySse);
+assert.equal(parsedTelemetry.routeProvenance.provider, "aug", "OmniRoute SSE provider comment must survive parsing");
+assert.equal(parsedTelemetry.routeProvenance.model, "gpt5.6-sol", "OmniRoute SSE resolved model comment must survive parsing");
+assert.equal(parsedTelemetry.routeProvenance.responseCostUsd, 0, "OmniRoute SSE response cost must survive parsing");
+assert.equal(parsedTelemetry.routeProvenance.inputTokens, 2);
+assert.equal(parsedTelemetry.routeProvenance.outputTokens, 3);
 let omniBody = null;
-const omni = await callReviewGateway({root,gatewayId:"omniroute",model:"aug/gpt5.6-sol",userText:"strict JSON",env:{OMNIROUTE_KEY:"test-omni-secret"},requestJsonImpl:async(url, options) => { omniBody = JSON.parse(options.body); assert(url.endsWith("/chat/completions")); return {id:"omni-req",model:"aug/gpt5.6-sol",choices:[{message:{content:'{"ok":true}'}}],usage:{prompt_tokens:1,completion_tokens:1,total_tokens:2}}; }});
+const omni = await callReviewGateway({root,gatewayId:"omniroute",model:"aug/gpt5.6-sol",userText:"strict JSON",env:{OMNIROUTE_KEY:"test-omni-secret"},requestJsonImpl:async(url, options) => { omniBody = JSON.parse(options.body); assert(url.endsWith("/chat/completions")); return {id:"omni-req",model:"gemini-default",routeProvenance:{gateway:"omniroute",provider:"aug",model:"gpt5.6-sol",responseCostUsd:0,requestId:"omni-req"},choices:[{message:{content:'{"ok":true}'}}],usage:{prompt_tokens:1,completion_tokens:1,total_tokens:2}}; }});
 assert.equal(omni.ok, true);
 assert.equal(omniBody.model, "aug/gpt5.6-sol");
-assert.equal(omni.actualModel, "aug/gpt5.6-sol");
+assert.equal(omni.actualModel, "gpt5.6-sol");
+assert.equal(omni.actualProvider, "aug");
+assert.equal(omni.resolvedModel, "aug/gpt5.6-sol");
 assert.equal(JSON.stringify(omni).includes("test-omni-secret"), false);
+const mismatch = await callReviewGateway({root,gatewayId:"omniroute",model:"aug/gpt5.6-sol",userText:"strict JSON",env:{OMNIROUTE_KEY:"test-omni-secret"},requestJsonImpl:async() => ({id:"omni-mismatch",routeProvenance:{gateway:"omniroute",provider:"gemini",model:"gemini-default"},choices:[{message:{content:'{"ok":true}'}}]})});
+assert.equal(mismatch.ok, false, "an OmniRoute provider/model mismatch must fail closed");
+assert.equal(mismatch.errorClass, "resolved-provider-mismatch");
+const missingProvenance = await callReviewGateway({root,gatewayId:"omniroute",model:"aug/gpt5.6-sol",userText:"strict JSON",env:{OMNIROUTE_KEY:"test-omni-secret"},requestJsonImpl:async() => ({id:"omni-no-provenance",model:"aug/gpt5.6-sol",choices:[{message:{content:'{"ok":true}'}}]})});
+assert.equal(missingProvenance.ok, false, "an OmniRoute response without resolved provider/model telemetry must fail closed");
+assert.equal(missingProvenance.errorClass, "resolved-provider-metadata-missing");
 
 for (const [status, expected] of [[401,"AUTH_FAILED"],[403,"AUTH_FAILED"],[402,"CREDIT_EXHAUSTED"],[429,"COOLDOWN"],[503,"PROVIDER_UNAVAILABLE"]]) {
   const error = new Error(`status ${status}`); error.status = status;

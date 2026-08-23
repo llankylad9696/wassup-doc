@@ -178,22 +178,51 @@ function extractText(doc) {
 
 // OmniRoute currently emits Server-Sent Events even when a client omits stream=true.  Normalize
 // that wire form at this boundary so callers retain the same OpenAI response contract as direct
-// gateways.  Ping/comments and [DONE] are ignored; the final usage/model fields, when supplied,
-// remain authoritative metadata rather than being inferred from the requested route.
+// gateways.  The proxy also emits the resolved provider/model and cost as SSE comments.  Those
+// comments are authoritative route provenance; dropping them makes a response look like
+// `gemini-default`/`omniroute` and would allow an unverified fallback to masquerade as the
+// requested lane.
 export function parseOmniRouteSse(raw) {
   const text = String(raw || "").trim();
   if (!text) return null;
   try { return JSON.parse(text); } catch { /* SSE form below */ }
   const chunks = [];
+  const telemetry = {};
+  const parseNumber = value => {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  };
+  const parseTelemetry = line => {
+    const comment = line.replace(/^:\s?/, "").trim();
+    const separator = comment.indexOf("=");
+    if (separator <= 0) return;
+    const key = comment.slice(0, separator).trim().toLowerCase();
+    const value = comment.slice(separator + 1).trim();
+    if (!key.startsWith("x-omniroute-") || !value) return;
+    switch (key) {
+      case "x-omniroute-provider": telemetry.provider = value; break;
+      case "x-omniroute-model": telemetry.model = value; break;
+      case "x-omniroute-response-cost": telemetry.responseCostUsd = parseNumber(value); break;
+      case "x-omniroute-tokens-in": telemetry.inputTokens = parseNumber(value); break;
+      case "x-omniroute-tokens-out": telemetry.outputTokens = parseNumber(value); break;
+      case "x-omniroute-latency-ms": telemetry.latencyMs = parseNumber(value); break;
+      case "x-omniroute-cache-hit": telemetry.cacheHit = /^(?:1|true|yes)$/i.test(value); break;
+      case "x-omniroute-version": telemetry.version = value; break;
+      case "x-omniroute-decision": telemetry.decision = value; break;
+      default: break;
+    }
+  };
   for (const line of text.split(/\r?\n/)) {
+    if (line.trim().startsWith(":")) { parseTelemetry(line.trim()); continue; }
     const value = line.replace(/^data:\s?/, "").trim();
-    if (!value || value === "[DONE]" || value.startsWith(":")) continue;
+    if (!value || value === "[DONE]") continue;
     try { chunks.push(JSON.parse(value)); } catch { /* bounded malformed SSE is rejected below */ }
   }
   if (!chunks.length) return null;
-  let content = "", id = null, model = null, finishReason = null, usage = null;
+  let content = "", id = null, keepaliveId = null, model = null, finishReason = null, usage = null;
   for (const chunk of chunks) {
-    id ||= chunk?.id || null;
+    if (chunk?.id === "omniroute-keepalive") keepaliveId ||= chunk.id;
+    else id = chunk?.id || id;
     model ||= chunk?.model || null;
     const delta = chunk?.choices?.[0]?.delta?.content;
     if (typeof delta === "string") content += delta;
@@ -202,7 +231,29 @@ export function parseOmniRouteSse(raw) {
     finishReason ||= chunk?.choices?.[0]?.finish_reason || null;
     if (chunk?.usage && typeof chunk.usage === "object") usage = chunk.usage;
   }
-  return {id, model, choices:[{index:0, message:{role:"assistant", content}, finish_reason:finishReason || "stop"}], ...(usage ? {usage} : {})};
+  if (!usage && (telemetry.inputTokens != null || telemetry.outputTokens != null)) {
+    usage = {
+      ...(telemetry.inputTokens != null ? {prompt_tokens: telemetry.inputTokens} : {}),
+      ...(telemetry.outputTokens != null ? {completion_tokens: telemetry.outputTokens} : {}),
+      ...(telemetry.inputTokens != null && telemetry.outputTokens != null ? {total_tokens: telemetry.inputTokens + telemetry.outputTokens} : {}),
+    };
+  }
+  const routeProvenance = Object.keys(telemetry).length
+    ? {
+      gateway: "omniroute",
+      provider: telemetry.provider || null,
+      model: telemetry.model || null,
+      responseCostUsd: telemetry.responseCostUsd,
+      inputTokens: telemetry.inputTokens,
+      outputTokens: telemetry.outputTokens,
+      latencyMs: telemetry.latencyMs,
+      cacheHit: telemetry.cacheHit,
+      version: telemetry.version || null,
+      decision: telemetry.decision || null,
+      keepaliveId,
+    }
+    : null;
+  return {id, model, choices:[{index:0, message:{role:"assistant", content}, finish_reason:finishReason || "stop"}], ...(usage ? {usage} : {}), ...(routeProvenance ? {routeProvenance} : {})};
 }
 
 async function requestOmniRoute({url, options, timeoutMs, requestJsonImpl}) {
@@ -218,6 +269,13 @@ async function requestOmniRoute({url, options, timeoutMs, requestJsonImpl}) {
   }, timeoutMs);
   const parsed = parseOmniRouteSse(await response.text());
   if (!parsed) throw new Error("OmniRoute returned an empty or malformed SSE response");
+  const header = name => response.headers.get(name) || null;
+  parsed.routeProvenance = {
+    ...(parsed.routeProvenance || {gateway: "omniroute", provider: null, model: null}),
+    requestId: header("x-request-id"),
+    correlationId: header("x-correlation-id"),
+    routeClass: header("x-omniroute-route-class"),
+  };
   return parsed;
 }
 
@@ -236,11 +294,24 @@ function usageOf(doc) {
 }
 
 function costOf(doc) {
-  for (const candidate of [doc?.cost, doc?.cost_usd, doc?.usage?.cost, doc?.usage?.cost_usd, doc?.meta?.cost, doc?.meta?.cost_usd]) {
+  for (const candidate of [doc?.routeProvenance?.responseCostUsd, doc?.cost, doc?.cost_usd, doc?.usage?.cost, doc?.usage?.cost_usd, doc?.meta?.cost, doc?.meta?.cost_usd]) {
     const value = Number(candidate);
     if (Number.isFinite(value) && value >= 0) return value;
   }
   return null;
+}
+
+function requestedOmniIdentity(model) {
+  const value = String(model || "").trim();
+  const slash = value.indexOf("/");
+  if (slash <= 0 || slash === value.length - 1) return {provider: null, model: value};
+  return {provider: value.slice(0, slash), model: value.slice(slash + 1)};
+}
+
+function normalizeOmniResolvedModel(provider, model) {
+  const value = String(model || "").trim();
+  const prefix = `${String(provider || "").trim()}/`;
+  return value.startsWith(prefix) ? value.slice(prefix.length) : value;
 }
 
 export async function callReviewGateway({
@@ -280,14 +351,33 @@ export async function callReviewGateway({
       ? await requestOmniRoute({url: `${gateway.baseUrl}/chat/completions`, options: requestOptions, timeoutMs: Number(policy.requestTimeoutMs || 60000), requestJsonImpl})
       : await requestJsonImpl(`${gateway.baseUrl}/chat/completions`, requestOptions, Number(policy.requestTimeoutMs || 60000), 1);
     const text = extractText(doc);
-    if (!text) return {ok: false, fallback: true, gatewayId, requestedModel: String(model), actualModel: String(doc?.model || model), requestId: doc?.id || null, errorClass: "EMPTY_RESPONSE", error: "gateway returned no assistant text", latencyMs: Date.now() - started};
+    const requestedModel = String(model);
+    const route = gatewayId === "omniroute" ? (doc?.routeProvenance || null) : null;
+    const actualProvider = route?.provider ? String(route.provider) : null;
+    const routeModel = route?.model ? normalizeOmniResolvedModel(actualProvider, route.model) : null;
+    const actualModel = routeModel || String(doc?.model || model);
+    const resolvedModel = actualProvider && actualModel ? `${actualProvider}/${actualModel}` : null;
+    const requestId = route?.requestId || route?.correlationId || doc?.id || null;
+    if (gatewayId === "omniroute") {
+      const expected = requestedOmniIdentity(requestedModel);
+      if (!actualProvider || !routeModel) {
+        return {ok: false, fallback: true, gatewayId, requestedModel, actualProvider, actualModel: routeModel, resolvedModel, requestId, routeProvenance: route, errorClass: "resolved-provider-metadata-missing", error: "OmniRoute response omitted authoritative provider/model telemetry", latencyMs: Date.now() - started};
+      }
+      if (!expected.provider || actualProvider !== expected.provider || routeModel !== expected.model) {
+        return {ok: false, fallback: true, gatewayId, requestedModel, actualProvider, actualModel: routeModel, resolvedModel, requestId, routeProvenance: route, errorClass: "resolved-provider-mismatch", error: `OmniRoute resolved ${resolvedModel} for requested ${requestedModel}`, latencyMs: Date.now() - started};
+      }
+    }
+    if (!text) return {ok: false, fallback: true, gatewayId, requestedModel, actualProvider, actualModel, resolvedModel, requestId, routeProvenance: route, errorClass: "EMPTY_RESPONSE", error: "gateway returned no assistant text", latencyMs: Date.now() - started};
     return {
       ok: true,
       fallback: false,
       gatewayId,
-      requestedModel: String(model),
-      actualModel: String(doc?.model || model),
-      requestId: doc?.id || null,
+      requestedModel,
+      actualProvider,
+      actualModel,
+      resolvedModel,
+      requestId,
+      routeProvenance: route,
       text,
       usage: usageOf(doc),
       actualCostUsd: costOf(doc),
