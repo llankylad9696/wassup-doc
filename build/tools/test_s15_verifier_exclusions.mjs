@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {filterS15VerifierInadmissibleVerdicts, normalizeS15VerifierExclusionState, recordS15VerifierRejection, supersedeS15VerifierRejection, activeS15VerifierExclusionKeys} from "./lib/s15_verifier_exclusions.mjs";
+import {filterS15VerifierInadmissibleVerdicts, normalizeS15VerifierExclusionState, recordS15VerifierRejection, reconcileS15VerifierSummary, supersedeS15VerifierRejection, activeS15VerifierExclusionKeys} from "./lib/s15_verifier_exclusions.mjs";
 import {semanticPassGraph, assignGlobally, assignPartial} from "./lib/selection_graph.mjs";
 import {reconcileTerminalAssignment} from "./lib/terminal_assignment.mjs";
 
@@ -80,5 +80,13 @@ assert.equal(semanticPassGraph({thomas: candidates.thomas}, ["thomas"], {verifie
 const duplicate = recordS15VerifierRejection(state, {identity: edge(), reason: "same-rejection", errors: ["duplicate"]});
 assert.equal(duplicate.entries.length, state.entries.length);
 assert.deepEqual(activeS15VerifierExclusionKeys(duplicate), activeS15VerifierExclusionKeys(state));
+
+// A deterministic exact-summary reconciliation persists the typed winner rejection without
+// deleting or mutating the summary's raw evidence projection.
+const summaryUnit = {allocationIds: ["summary-allocation"], candidateId: "summary-candidate", artifactHash: hash("d"), reviewContract: contract, evidenceSources: [], evidenceValidation: {admissible: false, role: "winner", errors: ["mustAvoidEvidence missing verified absence"]}};
+const reconciledSummaryState = reconcileS15VerifierSummary(null, {episode: fixtureEpisode, batchHash: hash("b"), units: [summaryUnit], summaryHash: hash("h"), recordedAt: "fixture"});
+assert.equal(activeS15VerifierExclusionKeys(reconciledSummaryState).length, 1);
+assert.equal(reconciledSummaryState.entries[0].reason, "verifier-contract-failure");
+assert.equal(reconciledSummaryState.entries[0].evidence.evidenceHash, hash("h"));
 
 console.log("s15 verifier exclusion regressions A-J: PASS");

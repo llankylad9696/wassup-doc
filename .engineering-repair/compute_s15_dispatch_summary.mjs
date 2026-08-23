@@ -4,6 +4,7 @@ import path from "node:path";
 import {DatabaseSync} from "node:sqlite";
 import {intentSignature, ledgerPath} from "../build/tools/lib/media_review_ledger.mjs";
 import {assessS15StoredVerdict} from "../build/tools/lib/s15_exact_review_scope.mjs";
+import {isS15VerifierEdgeExcluded} from "../build/tools/lib/s15_verifier_exclusions.mjs";
 
 const root = process.cwd();
 const read = relative => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
@@ -44,8 +45,9 @@ const ledgerStmt = db ? db.prepare("SELECT 1 AS hit FROM reviews WHERE content_s
 
 const unitMap = new Map();
 const candidateIds = new Set();
-const evidenceForUnit = (row, item, candidate, artifactHash) => {
+const evidenceForUnit = (row, item, candidate, artifactHash, reviewContract) => {
   const allocationId = String(row.allocationId || row.name);
+  const verifierExcluded = isS15VerifierEdgeExcluded(selections.verifierExclusions, {allocationId, candidateId: candidate?.id, artifactHash, reviewContract});
   const selectionVerdict = verdictByAllocationCandidate.get(`${allocationId}|${String(candidate?.id || "")}|${String(candidate?.reviewEvidence?.artifactSha256 || "")}`)
     || [...verdictByAllocationCandidate.entries()].find(([key, value]) => key.startsWith(`${allocationId}|${String(candidate?.id || "")}|`) && String(value?.contentHash || "") === artifactHash)?.[1];
   const sources = [];
@@ -67,7 +69,7 @@ const evidenceForUnit = (row, item, candidate, artifactHash) => {
     const signature = intentSignature(item);
     if (ledgerStmt.get(artifactHash, signature)?.hit === 1) sources.push("shared-ledger");
   }
-  return {sources, validation};
+  return {sources, validation, verifierExcluded};
 };
 
 for (const row of rows) {
@@ -100,16 +102,19 @@ for (const row of rows) {
       allocationIds: [],
       evidenceSources: [],
       artifactPaths: [],
+      verifierExcludedAllocationIds: [],
     };
     if (!prior.allocationIds.includes(allocationId)) prior.allocationIds.push(allocationId);
     if (artifact?.path && !prior.artifactPaths.includes(rel(artifact.path))) prior.artifactPaths.push(rel(artifact.path));
-    const evidence = evidenceForUnit(row, item, candidate, artifactHash);
+    const evidence = evidenceForUnit(row, item, candidate, artifactHash, reviewContract);
     for (const source of evidence.sources) if (!prior.evidenceSources.includes(source)) prior.evidenceSources.push(source);
     if (evidence.validation.admissible) {
       prior.evidenceValidation = {admissible: true, role: evidence.validation.role, errors: []};
     } else if (!prior.evidenceValidation?.admissible) {
       prior.evidenceValidation = {admissible: false, role: evidence.validation.role, errors: evidence.validation.errors};
     }
+    if (evidence.verifierExcluded && !prior.verifierExcludedAllocationIds.includes(allocationId)) prior.verifierExcludedAllocationIds.push(allocationId);
+    prior.verifierExcluded = prior.allocationIds.length > 0 && prior.allocationIds.every(id => prior.verifierExcludedAllocationIds.includes(id));
     unitMap.set(key, prior);
   }
 }
@@ -117,7 +122,8 @@ if (db) db.close();
 
 const units = [...unitMap.values()].sort((a, b) => `${a.capability}|${a.candidateId}|${a.artifactHash}`.localeCompare(`${b.capability}|${b.candidateId}|${b.artifactHash}`));
 const withEvidence = units.filter(unit => unit.evidenceSources.length > 0);
-const missing = units.filter(unit => unit.evidenceSources.length === 0);
+const excluded = units.filter(unit => unit.verifierExcluded === true);
+const missing = units.filter(unit => unit.evidenceSources.length === 0 && unit.verifierExcluded !== true);
 const selectedRoutes = {
   "image-semantic": {
     capability: "image-semantic",
@@ -161,7 +167,8 @@ const output = {
     uniqueReviewUnits: units.length,
     unitsAlreadyPossessingAdmissibleHashBoundEvidence: withEvidence.length,
     unitsActuallyRequiringNewExternalInference: missing.length,
-    unitsByCapability: Object.fromEntries([...new Set(units.map(unit => unit.capability))].map(capability => [capability, {total: units.filter(unit => unit.capability === capability).length, withEvidence: units.filter(unit => unit.capability === capability && unit.evidenceSources.length).length, requiringNewExternalInference: units.filter(unit => unit.capability === capability && !unit.evidenceSources.length).length}])),
+    unitsExcludedByCanonicalVerifier: excluded.length,
+    unitsByCapability: Object.fromEntries([...new Set(units.map(unit => unit.capability))].map(capability => [capability, {total: units.filter(unit => unit.capability === capability).length, withEvidence: units.filter(unit => unit.capability === capability && unit.evidenceSources.length).length, requiringNewExternalInference: units.filter(unit => unit.capability === capability && !unit.evidenceSources.length && unit.verifierExcluded !== true).length, excludedByCanonicalVerifier: units.filter(unit => unit.capability === capability && unit.verifierExcluded === true).length}])),
   },
   routing: selectedRoutes,
   priorTransportAdmissibility: {model: "gemini-3.5-flash-lite", contract: temporalContract, observedSuccessfulTransportButInadmissibleCycles: 2, priorProviderRequestRows: 46, action: "circuit the unchanged exact lane after one bounded deduplicated continuation if inadmissible output recurs; do not repeat a 46-call cycle"},

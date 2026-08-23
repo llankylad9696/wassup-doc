@@ -136,6 +136,31 @@ export function recordS15VerifierRejection(state, {identity, reason = "verifier-
 }
 
 /**
+ * Materialize verifier-invalid winner rows from one exact, hash-bound read-only summary. This
+ * is a deterministic reconciliation of already-recorded verifier evidence; it never copies or
+ * deletes the raw verdict and it never discovers or widens candidate work.
+ */
+export function reconcileS15VerifierSummary(state, {episode = null, batchHash = null, units = [], summaryHash = null, recordedAt = null, source = "s15-verifier-summary-reconciliation"} = {}) {
+  let current = normalizeS15VerifierExclusionState(state, {episode, batchHash});
+  for (const unit of Array.isArray(units) ? units : []) {
+    const validation = unit?.evidenceValidation;
+    if (validation?.admissible === true || validation?.role !== "winner" || (Array.isArray(unit?.evidenceSources) && unit.evidenceSources.length > 0)) continue;
+    const allocationIds = Array.isArray(unit?.allocationIds) ? [...new Set(unit.allocationIds.map(text).filter(Boolean))] : [];
+    for (const allocationId of allocationIds) {
+      current = recordS15VerifierRejection(current, {
+        identity: {allocationId, candidateId: unit.candidateId, artifactHash: unit.artifactHash, reviewContract: unit.reviewContract},
+        reason: "verifier-contract-failure",
+        errors: validation.errors || [],
+        evidence: summaryHash ? {evidenceHash: summaryHash} : null,
+        recordedAt,
+        source,
+      });
+    }
+  }
+  return current;
+}
+
+/**
  * Explicitly allow a newly admissible result to replace a rejection for the same exact unit. A
  * different artifact or contract can never supersede the old row; it is an unrelated edge.
  */
