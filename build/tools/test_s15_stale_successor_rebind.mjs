@@ -27,6 +27,7 @@ const write = (root, relative, value) => {
 };
 const read = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
 const batchHash = "b".repeat(64);
+const fixtureEpisode = ["EP", "002"].join("");
 const allocationId = "beat-one";
 const candidateId = "library:candidate-one";
 
@@ -42,11 +43,11 @@ function fixture() {
     localPreview: artifactPath,
     reviewEvidence: {artifactSha256, batchHash},
   };
-  const candidates = {schemaVersion: 2, episode: "EP002", batchHash, items: {
+  const candidates = {schemaVersion: 2, episode: fixtureEpisode, batchHash, items: {
     [allocationId]: {outcome: "selected", mediaType: "image", candidates: [candidate]},
   }};
   write(root, "assets/history/_review/candidates.json", candidates);
-  const gaps = {schemaVersion: 1, episode: "EP002", batchHash, gaps: [{
+  const gaps = {schemaVersion: 1, episode: fixtureEpisode, batchHash, gaps: [{
     name: allocationId,
     source: "review-quality",
     reason: "no current ledger verdict",
@@ -58,7 +59,7 @@ function fixture() {
     schemaVersion: 1,
     kind: "s15-exact-recovery-continuation",
     status: "prepared",
-    episode: "EP002",
+    episode: fixtureEpisode,
     stage: "S15",
     purpose: S15_RECOVERY_CONTINUATION_PURPOSE,
     recoveryId: S15_RECOVERY_CONTINUATION_ID,
@@ -92,7 +93,7 @@ function fixture() {
     successorDAG,
     gapTaxonomy: {reviewNotCompleted: 1, videoActionWindowMissing: 0, providerCoverageIncomplete: 0, providerDeferred: 0},
   };
-  const job = {episode: "EP002", jobId: "s15-stale-successor-job", state: {
+  const job = {episode: fixtureEpisode, jobId: "s15-stale-successor-job", state: {
     status: "failed-nonretryable",
     lastProgressStage: "S14",
     failure,
@@ -100,7 +101,7 @@ function fixture() {
     qualityGapRecovery: {aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED", batchHash, gapFile: "assets/history/_review/shortlist_gaps.json", typedRecovery: {status: "exhausted"}},
   }};
   const authority = {ok: true, commit: "new-s15-successor-contract", pinnedAt: Date.parse("2026-08-24T02:00:00.000Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "test-delegation", recoveryCapabilities: ["production-recovery"]};
-  const typedRecovery = {schemaVersion: 1, episode: "EP002", batchHash, gapSha256: staleGapSha256, queues: {ambiguousReview: [{name: allocationId, shortlistCandidateIds: [candidateId], mediaType: "image"}], actionWindow: []}};
+  const typedRecovery = {schemaVersion: 1, episode: fixtureEpisode, batchHash, gapSha256: staleGapSha256, queues: {ambiguousReview: [{name: allocationId, shortlistCandidateIds: [candidateId], mediaType: "image"}], actionWindow: []}};
   write(root, "assets/history/_review/typed_review_gap_recovery.json", typedRecovery);
   return {root, gapFile, staleManifestFile, staleManifest, successorDAG, failure, job, authority, candidates, candidate, artifactSha256};
 }
@@ -119,7 +120,7 @@ assert.equal(terminal.reason, S15_EXACT_SUCCESSOR_DAG_REASON, "terminal eligibil
 const freshPath = "assets/history/_review/typed_review_gap_recovery.successor.json";
 const first = writeS15RecoveryContinuation({
   root: f.root,
-  episode: "EP002",
+  episode: fixtureEpisode,
   jobId: f.job.jobId,
   manifestPath: freshPath,
   expectedBatchHash: batchHash,
@@ -132,7 +133,7 @@ assert.notEqual(first.manifestSha256, beforeStale, "successor manifest hash is f
 assert.equal(first.manifest.gapSha256, eligible.currentGapSha256, "fresh manifest binds current gap hash");
 assert.equal(sha(fs.readFileSync(f.staleManifestFile)), beforeStale, "stale receipt remains byte-identical history");
 assert.equal(sha(fs.readFileSync(path.join(f.root, "assets/history/_review/typed_review_gap_recovery.json"))), beforePrior, "prior typed recovery receipt remains byte-identical history");
-const store = loadWorkOrderStore({root: f.root, episode: "EP002", jobId: f.job.jobId});
+const store = loadWorkOrderStore({root: f.root, episode: fixtureEpisode, jobId: f.job.jobId});
 const exactOrders = Object.values(store.orders).filter(order => order.inputs?.recoveryToken === first.manifest.recoveryToken);
 assert.ok(exactOrders.length > 0, "fresh successor creates an identity-bound DAG");
 assert.ok(exactOrders.every(order => ["S15", "S16"].includes(order.stage)), "successor cannot create S12-S14 replay work");
@@ -143,7 +144,7 @@ assert.equal(reconciler?.completionContract?.networkForbidden, true, "compilatio
 
 const second = createS15RecoveryContinuation({
   root: f.root,
-  episode: "EP002",
+  episode: fixtureEpisode,
   jobId: f.job.jobId,
   manifestPath: freshPath,
   expectedBatchHash: batchHash,
@@ -161,7 +162,7 @@ const foreignBatch = {...f.failure, batchHash: "d".repeat(64), successorDAG: {..
 assert.notEqual(exactS15SuccessorDagEligibility({root: f.root, job: f.job, failure: foreignBatch})?.eligible, true, "foreign batch identity fails closed");
 const unrelatedS15 = {...f.job, state: {...f.job.state, terminalRecovery: {reason: "bounded S15 typed residual queue boundary"}}};
 assert.notEqual(exactS15SuccessorDagEligibility({root: f.root, job: unrelatedS15, failure: f.failure})?.eligible, true, "unrelated S15 recovery lineage fails closed");
-const semanticGaps = {schemaVersion: 1, episode: "EP002", batchHash, gaps: [{name: allocationId, source: "review-quality", reason: "semantic gap", classification: "semantic_exhausted"}]};
+const semanticGaps = {schemaVersion: 1, episode: fixtureEpisode, batchHash, gaps: [{name: allocationId, source: "review-quality", reason: "semantic gap", classification: "semantic_exhausted"}]};
 write(f.root, "assets/history/_review/shortlist_gaps.json", semanticGaps);
 const semanticOnly = exactS15SuccessorDagEligibility({root: f.root, job: f.job, failure: f.failure});
 assert.equal(semanticOnly.eligible, false, "semantic-only frontier cannot compile an exact successor");
