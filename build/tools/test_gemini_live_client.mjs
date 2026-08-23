@@ -171,6 +171,26 @@ try {
   assert.equal(quotaClose.provider, "gemini");
   assert.equal(quotaClose.retryable, true);
   assert.equal(typeof quotaClose.nextEligibleAt, "string");
+
+  const connectQuota = await runGeminiLiveTemporalReview({
+    root: qualificationRoot,
+    episode: "fixture-episode",
+    frames: testFrames,
+    qualificationProbe: true,
+    aiFactory: async () => {
+      const error = new Error("You exceeded your current quota, please check your plan and billing details.");
+      error.code = 1011;
+      throw error;
+    },
+    sleep: async () => {},
+  });
+  assert.equal(connectQuota.fallback, true, "a quota rejection during Live setup must remain a typed fallback");
+  assert.equal(connectQuota.errorClass, "quota-window-exhausted");
+  assert.equal(connectQuota.status, 1011);
+  assert.equal(connectQuota.retryable, true);
+  assert.equal(typeof connectQuota.nextEligibleAt, "string");
+  const liveCooldown = JSON.parse(fs.readFileSync(path.join(qualificationRoot, "build", "runtime", "provider_rate_limit_state.json"), "utf8"));
+  assert(Object.values(liveCooldown.observations || {}).some(row => row.provider === "gemini" && row.model === GEMINI_LIVE_MODEL && row.classification === "quota-window-exhausted" && row.status === 1011), "Live quota setup failures must persist a typed model cooldown");
 } finally {
   fs.rmSync(qualificationRoot, {recursive: true, force: true});
 }

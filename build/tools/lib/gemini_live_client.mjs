@@ -86,6 +86,7 @@ function liveErrorMessage(value) {
   if (error instanceof Error) return error.message;
   if (typeof error === "string") return error;
   if (error?.message) return String(error.message);
+  if (error?.reason) return `code=${error?.code || error?.status || "unknown"} reason=${String(error.reason)}`;
   try { return JSON.stringify(error); } catch { return String(error); }
 }
 
@@ -96,9 +97,16 @@ function liveCloseMessage(event) {
 }
 
 export function classifyGeminiLiveError(error) {
-  const message = String(error?.message || error || "");
-  const status = Number(error?.status || error?.statusCode || error?.liveCloseCode || 0) || null;
-  const quota = /\b429\b|quota|resource exhausted|rate[ -]?limit|too many requests|exceeded your current/i.test(message);
+  const message = [
+    error?.message,
+    error?.reason,
+    error?.error?.message,
+    error?.error?.reason,
+    error?.details,
+    error,
+  ].filter(value => value != null).map(value => typeof value === "string" ? value : liveErrorMessage(value)).join(" ");
+  const status = Number(error?.status || error?.statusCode || error?.liveCloseCode || error?.code || error?.error?.status || error?.error?.code || 0) || null;
+  const quota = status === 429 || /\b429\b|quota|resource exhausted|rate[ -]?limit|too many requests|exceeded your current/i.test(message);
   return {
     errorClass: quota ? "quota-window-exhausted" : "provider-error",
     retryable: true,
@@ -142,7 +150,7 @@ async function runGeminiLiveTemporalReviewWithKey({
   if (!lane.qualified) return {fallback: true, retryable: true, errorClass: lane.reason || "temporal-live-unavailable", contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
   const request = buildGeminiLiveTemporalRequest({frames, semanticRequirement, systemText});
   if (!apiKey && !aiFactory) return {fallback: true, retryable: true, errorClass: "provider-unavailable", error: "Gemini API key is unavailable for the qualified Live lane", contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
-  const ai = aiFactory ? await aiFactory({root, model: GEMINI_LIVE_MODEL, keyIndex: keyRecord?.index ?? null, keyName: keyRecord?.name ?? null}) : new GoogleGenAI({apiKey});
+  let ai;
   let session;
   let settled = false;
   let resolveMessage;
@@ -170,6 +178,10 @@ async function runGeminiLiveTemporalReviewWithKey({
     if (!settled) { settled = true; rejectMessage(value); }
   };
   try {
+    // Keep SDK construction and custom test/fallback factories inside the same typed boundary as
+    // the socket. An auth/quota failure here must reach the exact Flash-Lite fallback, not escape
+    // as an uncaught rejection before the Live result reducer can classify it.
+    ai = aiFactory ? await aiFactory({root, model: GEMINI_LIVE_MODEL, keyIndex: keyRecord?.index ?? null, keyName: keyRecord?.name ?? null}) : new GoogleGenAI({apiKey});
     session = await ai.live.connect({
       model: GEMINI_LIVE_MODEL,
       config: {
@@ -288,7 +300,44 @@ export async function runGeminiLiveTemporalReview(options = {}) {
   let last = null;
   for (const keyRecord of candidates) {
     if (!aiFactory && liveCredentialCooling(root, keyRecord)) continue;
-    const result = await runGeminiLiveTemporalReviewWithKey({...options, root, aiFactory, apiKey: keyRecord.key, keyRecord});
+    let result;
+    try {
+      result = await runGeminiLiveTemporalReviewWithKey({...options, root, aiFactory, apiKey: keyRecord.key, keyRecord});
+    } catch (error) {
+      const classified = classifyGeminiLiveError(error);
+      let nextEligibleAt = null;
+      if (classified.quota) {
+        try {
+          const observed = recordProviderBackoff(root, {
+            provider: "gemini",
+            model: GEMINI_LIVE_MODEL,
+            endpoint: GEMINI_LIVE_ENDPOINT,
+            scope: "project-model-endpoint",
+            scopeIdHash: keyRecord?.bucketId || null,
+            classification: "quota-window-exhausted",
+            retryAfterMs: GEMINI_LIVE_UNKNOWN_QUOTA_COOLDOWN_MS,
+            status: classified.status,
+            source: "gemini-live-websocket",
+          });
+          nextEligibleAt = observed?.modelEligibleAt || null;
+        } catch {
+          // Preserve the typed defer even if the shared backoff ledger is temporarily busy.
+        }
+      }
+      result = {
+        fallback: true,
+        retryable: classified.retryable,
+        errorClass: classified.errorClass,
+        error: classified.message,
+        provider: "gemini",
+        model: GEMINI_LIVE_MODEL,
+        keyIndex: keyRecord?.index ?? null,
+        keyName: keyRecord?.name ?? null,
+        status: classified.status,
+        nextEligibleAt,
+        contract: GEMINI_LIVE_TEMPORAL_CONTRACT,
+      };
+    }
     last = result;
     if (!result?.fallback || result.errorClass !== "quota-window-exhausted") return result;
   }
