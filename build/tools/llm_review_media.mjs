@@ -1119,6 +1119,17 @@ if (FRONTIER_ONLY) {
   }
   console.error(`llm_review_media: sealed exact S15 scope ${exactReviewScope.counts.activeMissingUnits} missing unit(s) (${exactReviewScope.counts.imageMissingUnits} image, ${exactReviewScope.counts.temporalMissingUnits} temporal); skipped ${exactReviewScope.counts.evidenceBearingUnits} evidence-bearing unit(s) provider-free`);
 }
+// A verifier-repair continuation may target a hash-bound row that is already present in the
+// resumable checkpoint but failed the independent winner contract. Remove only those exact
+// candidate/hash rows before solving so the stale invalid winner cannot be selected again after a
+// typed verifier rejection. Untargeted loser evidence remains reusable and provider-free.
+if (VERIFIER_REPAIR_ONLY_ARG && exactReviewScope) {
+  for (const unit of exactReviewScope.activePairs) {
+    const name = String(unit.name || ""), candidateId = String(unit.candidateId || ""), artifactHash = String(unit.artifactHash || "").toLowerCase();
+    const prior = Array.isArray(selectionDoc.candidateVerdicts?.[name]) ? selectionDoc.candidateVerdicts[name] : [];
+    selectionDoc.candidateVerdicts[name] = prior.filter(row => !(String(row?.id || "") === candidateId && String(row?.contentHash || "").toLowerCase() === artifactHash));
+  }
+}
 const exactDispatchSeal = exactReviewScope ? {
   episode: exactReviewScope.episode,
   stage: exactReviewScope.stage,
@@ -1549,6 +1560,18 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
     // ledger named no reviewer at all and could not be attested.
     reviewerModels.add(`${ledgerHit.authoredBy.provider}/${ledgerHit.authoredBy.model}`);
     const v = ledgerHit.verdict;
+    if (VERIFIER_REPAIR_ONLY_ARG) {
+      const verifier = assessS15StoredVerdict({
+        verdict: v,
+        candidate,
+        item: record,
+        artifactHash: contentSha256,
+        selected: true,
+        selectionOverride: v.selection,
+        reviewedCount: (selectionDoc.candidateVerdicts?.[name] || []).length + 1,
+      });
+      if (!verifier.admissible) return {ok: false, candidate, errorClass: "s15-verifier-rejected", retryable: false, error: `selected-winner verifier rejected stored verdict: ${verifier.errors.join("; ")}`};
+    }
     return { ok: true, candidate, selection: { ...v.selection, pick: candidate.id }, weighted: v.weighted, passesFloor: v.passesFloor, passesTolerance: v.passesTolerance ?? scoreCandidate(v.selection?.scorecard, candidate.mediaType).passesTolerance, costUsd: 0, cacheHit: transportContextRecovery ? "ledger-transport-context" : (promptRecovery ? "ledger-prompt-recovery" : "ledger") };
   }
 
@@ -1814,6 +1837,18 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
   // from the model.
   if (candidate.provider === "youtube") { selection.transformativeUseNote = parsed.transformativeUseNote; selection.faceCheckEvidence = candidate.faceCheckEvidence; }
 
+  if (VERIFIER_REPAIR_ONLY_ARG) {
+    const verifier = assessS15StoredVerdict({
+      verdict: {selection, weighted: scoreCandidate(parsed.scorecard, candidate.mediaType).weighted, passesFloor: scoreCandidate(parsed.scorecard, candidate.mediaType).passesFloor, passesTolerance: scoreCandidate(parsed.scorecard, candidate.mediaType).passesTolerance},
+      candidate,
+      item: record,
+      artifactHash: contentSha256,
+      selected: true,
+      selectionOverride: selection,
+      reviewedCount: (selectionDoc.candidateVerdicts?.[name] || []).length + 1,
+    });
+    if (!verifier.admissible) return markGatewayAdmissibility({ok: false, candidate, errorClass: "s15-verifier-rejected", retryable: false, error: `selected-winner verifier rejected fresh verdict: ${verifier.errors.join("; ")}`}, false, "s15-verifier-rejected");
+  }
   const { weighted, passesFloor, passesTolerance } = scoreCandidate(parsed.scorecard, candidate.mediaType);
   // Persist the verdict for reuse by a future beat with the SAME requirements against this SAME
   // candidate (intentSignature binds provider+id/content-hash to mediaType+mustShow+mustAvoid) --
