@@ -502,6 +502,10 @@ assert.match(supervisorSource,/targetedSourceRefreshFollowupFailure\(\{job\}\)/,
   assert.equal(terminalRepairEligibility(artifactFailureJob, {...artifactAuthority, commit: "prior-source-engine"}, {root: fixtureRoot}).eligible, false, "replenishment artifact retry cannot repeat under its original authority");
   const consumed = {...job, state: {...job.state, qualityGapRecovery: {...job.state.qualityGapRecovery, typedRecovery: {...job.state.qualityGapRecovery.typedRecovery, sourceReplenishmentAttempts: 1}}}};
   assert.equal(targetedSourceReplenishmentEligibility({root: fixtureRoot, job: consumed, failure}), null, "replenishment is one-shot");
+  const completed = {...job, state: {...job.state, qualityGapRecovery: {...job.state.qualityGapRecovery,
+    targetedSourceReplenishment: {status: "completed", requestBatchHash: batchHash, resultingBatchHash: batchHash, names: ["assignment-one", "semantic-two"], freshCandidateCount: 2},
+  }}};
+  assert.equal(targetedSourceReplenishmentEligibility({root: fixtureRoot, job: completed, failure}), null, "completed replenishment lineage cannot reopen the consumed base route");
   const reboundBatch = "c".repeat(64);
   writeFixture("assets/history/_review/candidates.json", {schemaVersion: 2, episode: "EP002", batchHash: reboundBatch, generatedAt: "2026-08-22T03:19:00.000Z", items});
   writeFixture("assets/history/_review/shortlist_gaps.json", {schemaVersion: 1, episode: "EP002", batchHash: reboundBatch, gaps: [

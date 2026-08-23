@@ -2274,6 +2274,7 @@ export function targetedSourceReplenishmentEligibility({root, job, failure = job
     } catch { /* retain the fail-closed legacy path below */ }
   }
   const priorRefresh = quality.targetedSourceRefresh || {};
+  const priorReplenishment = quality.targetedSourceReplenishment || {};
   const artifactRetryReceipt = [...(state.terminalRecoveryHistory || []), ...(state.terminalRecovery ? [state.terminalRecovery] : [])]
     .reverse()
     .find(receipt => receipt?.reason === "bounded S15 targeted source replenishment artifact retry" &&
@@ -2291,10 +2292,11 @@ export function targetedSourceReplenishmentEligibility({root, job, failure = job
       failure?.classification !== "review-resourcing-exhausted" ||
       failure?.message !== "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld" ||
       !/^[a-f0-9]{64}$/i.test(String(failure.batchHash || "")) ||
-      quality.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" || quality.coverageIncomplete !== true ||
-      quality.coverageRecovery?.attempts < quality.coverageRecovery?.maxAttempts ||
-      typed.status !== "exhausted" || priorRefresh.status !== "completed-no-new-candidates" ||
-      Number(typed.sourceReplenishmentAttempts || 0) >= 1 || state.deferredWorker || quality.transportDeferred ||
+       quality.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" || quality.coverageIncomplete !== true ||
+       quality.coverageRecovery?.attempts < quality.coverageRecovery?.maxAttempts ||
+       typed.status !== "exhausted" || priorRefresh.status !== "completed-no-new-candidates" ||
+       priorReplenishment.status === "completed" ||
+       Number(typed.sourceReplenishmentAttempts || 0) >= 1 || state.deferredWorker || quality.transportDeferred ||
       quality.terminalMissRecovery?.status === "completed" ||
       Number(failure.gapTaxonomy?.providerDeferred || 0) !== 0) return null;
   try {
