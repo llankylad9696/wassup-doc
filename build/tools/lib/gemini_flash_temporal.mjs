@@ -105,6 +105,7 @@ export async function runGeminiFlashTemporalReview({
   semanticRequirement = "",
   systemText = "",
   qualificationProbe = false,
+  routeProvenance = null,
 } = {}) {
   // Qualification is a tightly-scoped transport/contract probe. It may bypass the
   // *qualification record* because it is the operation that creates that record, but it
@@ -133,6 +134,13 @@ export async function runGeminiFlashTemporalReview({
     episode,
     transmissionPurpose: purpose,
     disableCache: true,
+    routeProvenance: routeProvenance || {
+      requestedCapability: "temporal-video-review",
+      routeId: "direct-qualified-flash-temporal-adapter",
+      requestedProvider: "gemini",
+      requestedModel: GEMINI_FLASH_TEMPORAL_MODEL,
+      adapterContractVersion: GEMINI_FLASH_TEMPORAL_CONTRACT,
+    },
   });
   if (result?.fallback) return {...result, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL};
 

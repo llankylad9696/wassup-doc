@@ -1,0 +1,152 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {DatabaseSync} from "node:sqlite";
+import {intentSignature, ledgerPath} from "../build/tools/lib/media_review_ledger.mjs";
+
+const root = process.cwd();
+const read = relative => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
+const sha256File = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const isSha = value => /^[a-f0-9]{64}$/i.test(String(value || ""));
+const rel = value => String(value || "").replaceAll("\\", "/");
+const manifestRel = "assets/history/_review/typed_review_gap_recovery.continuation.json";
+const candidatesRel = "assets/history/_review/candidates.json";
+const selectionsRel = "assets/history/_review/selections.json";
+const manifest = read(manifestRel);
+const candidates = read(candidatesRel);
+const selections = read(selectionsRel);
+const catalog = read("build/runtime/maintenance/omniroute_catalog.json");
+const temporalQualification = read("build/runtime/maintenance/gemini_flash_temporal_capabilities.json");
+const imageContractSha256 = String(selections.reviewContractSha256 || "");
+const temporalContract = String(temporalQualification.models?.["gemini-3.5-flash-lite"]?.contract || "s15-temporal-fallback-v1");
+const routeFingerprint = ({capability, provider, model, contract, qualification = ""}) => crypto.createHash("sha256").update(JSON.stringify({schemaVersion: 1, capability, provider, model, contract, qualification})).digest("hex");
+const catalogIds = new Set((catalog.models || []).map(row => typeof row === "string" ? row : row?.id).filter(Boolean));
+const queues = ["ambiguousReview", "actionWindow"];
+const rows = queues.flatMap(queue => (manifest.queues?.[queue] || []).map(row => ({...row, queue})));
+const unresolvedAllocationIds = [...new Set(rows.map(row => String(row.allocationId || row.name)))].sort();
+const verdicts = selections.candidateVerdicts || {};
+const verdictByAllocationCandidate = new Map();
+for (const [allocationId, list] of Object.entries(verdicts)) {
+  for (const verdict of Array.isArray(list) ? list : []) {
+    const key = `${allocationId}|${String(verdict?.id || "")}|${String(verdict?.contentHash || "")}`;
+    verdictByAllocationCandidate.set(key, verdict);
+  }
+}
+
+let db = null;
+const ledgerFile = ledgerPath(root);
+try { db = new DatabaseSync(ledgerFile, {readOnly: true}); } catch { db = null; }
+const ledgerStmt = db ? db.prepare("SELECT 1 AS hit FROM reviews WHERE content_sha256 = ? AND signature = ? AND review_eligible = 1 LIMIT 1") : null;
+
+const unitMap = new Map();
+const candidateIds = new Set();
+const evidenceForUnit = (row, item, candidate, artifactHash) => {
+  const allocationId = String(row.allocationId || row.name);
+  const selectionVerdict = verdictByAllocationCandidate.get(`${allocationId}|${String(candidate?.id || "")}|${String(candidate?.reviewEvidence?.artifactSha256 || "")}`)
+    || [...verdictByAllocationCandidate.entries()].find(([key, value]) => key.startsWith(`${allocationId}|${String(candidate?.id || "")}|`) && String(value?.contentHash || "") === artifactHash)?.[1];
+  const sources = [];
+  if (selectionVerdict && String(selectionVerdict.contentHash || "") === artifactHash) sources.push("selection-candidate-verdict");
+  if (ledgerStmt && isSha(artifactHash)) {
+    const signature = intentSignature(item);
+    if (ledgerStmt.get(artifactHash, signature)?.hit === 1) sources.push("shared-ledger");
+  }
+  return sources;
+};
+
+for (const row of rows) {
+  const allocationId = String(row.allocationId || row.name);
+  const item = candidates.items?.[allocationId] || {};
+  const artifacts = new Map((row.artifacts || []).map(artifact => [String(artifact.candidateId), artifact]));
+  for (const candidateId of row.candidateIds || []) {
+    const id = String(candidateId);
+    const candidate = (item.candidates || []).find(value => String(value?.id || "") === id) || null;
+    const artifact = artifacts.get(id) || null;
+    const artifactHash = String(artifact?.sha256 || candidate?.reviewEvidence?.artifactSha256 || "");
+    // The schema hash alone is not the review contract: the same candidate can be offered to
+    // multiple beats with different mustShow/mustAvoid requirements.  Bind image units to the
+    // exact ledger intent signature so a verdict is only reused when the candidate, artifact and
+    // beat-level semantic contract are identical.  Temporal rows already carry their dedicated
+    // action-window contract.
+    const intent = row.actionRequired ? null : intentSignature(item);
+    const contractId = row.actionRequired ? temporalContract : "s15-image-semantic-v1";
+    const reviewContract = row.actionRequired ? temporalContract : `${contractId}:${intent}`;
+    const key = [id, reviewContract, artifactHash].join("|");
+    candidateIds.add(id);
+    const prior = unitMap.get(key) || {
+      candidateId: id,
+      reviewContract,
+      reviewContractSha256: row.actionRequired ? null : crypto.createHash("sha256").update(reviewContract).digest("hex"),
+      artifactHash: isSha(artifactHash) ? artifactHash : null,
+      mediaType: String(row.mediaType || item.mediaType || "unknown"),
+      capability: row.actionRequired ? "temporal-video-review" : "image-semantic",
+      modality: row.actionRequired ? "video" : "image",
+      allocationIds: [],
+      evidenceSources: [],
+      artifactPaths: [],
+    };
+    if (!prior.allocationIds.includes(allocationId)) prior.allocationIds.push(allocationId);
+    if (artifact?.path && !prior.artifactPaths.includes(rel(artifact.path))) prior.artifactPaths.push(rel(artifact.path));
+    for (const source of evidenceForUnit(row, item, candidate, artifactHash)) if (!prior.evidenceSources.includes(source)) prior.evidenceSources.push(source);
+    unitMap.set(key, prior);
+  }
+}
+if (db) db.close();
+
+const units = [...unitMap.values()].sort((a, b) => `${a.capability}|${a.candidateId}|${a.artifactHash}`.localeCompare(`${b.capability}|${b.candidateId}|${b.artifactHash}`));
+const withEvidence = units.filter(unit => unit.evidenceSources.length > 0);
+const missing = units.filter(unit => unit.evidenceSources.length === 0);
+const selectedRoutes = {
+  "image-semantic": {
+    capability: "image-semantic",
+    omniRoute: {endpoint: "http://localhost:20128/v1", combo: "gemini/gemma-4-31b-it", requestedProvider: "omniroute", requestedModel: "gemini/gemma-4-31b-it", catalogued: catalogIds.has("gemini/gemma-4-31b-it"), qualification: "not-proven-for-authoritative-S15-contract"},
+    directQualifiedAdapter: {provider: "gemini", model: "gemini-3.5-flash-lite", route: "direct-qualified-gemini-adapter", adapterContractVersion: "s15-image-semantic-v1", qualificationFingerprint: routeFingerprint({capability: "image-semantic", provider: "gemini", model: "gemini-3.5-flash-lite", contract: "s15-image-semantic-v1", qualification: "direct-qualified"})},
+    selected: "direct-qualified-gemini-adapter",
+    requestedCapability: "image-semantic",
+    requestedProvider: "gemini",
+    requestedModel: "gemini-3.5-flash-lite",
+    qualificationFingerprint: routeFingerprint({capability: "image-semantic", provider: "gemini", model: "gemini-3.5-flash-lite", contract: "s15-image-semantic-v1", qualification: "direct-qualified"}),
+    bypassReason: "OmniRoute catalog contains the compatible Gemma model, but no exact OmniRoute S15 image-contract qualification/identity evidence exists; use the existing qualified direct Gemini adapter instead of forcing an unqualified router lane.",
+  },
+  "temporal-video-review": {
+    capability: "temporal-video-review",
+    omniRoute: {endpoint: "http://localhost:20128/v1", combo: "gemini/gemini-3.1-flash-live-preview", requestedProvider: "omniroute", requestedModel: "gemini/gemini-3.1-flash-live-preview", catalogued: catalogIds.has("gemini/gemini-3.1-flash-live-preview"), qualification: "not-proven-through-OmniRoute"},
+    directQualifiedAdapter: {provider: "gemini", model: "gemini-3.5-flash-lite", route: "direct-qualified-flash-temporal-adapter", adapterContractVersion: temporalContract, qualificationFile: "build/runtime/maintenance/gemini_flash_temporal_capabilities.json", qualificationFingerprint: sha256File(path.join(root, "build/runtime/maintenance/gemini_flash_temporal_capabilities.json"))},
+    selected: "direct-qualified-flash-temporal-adapter",
+    requestedCapability: "temporal-video-review",
+    requestedProvider: "gemini",
+    requestedModel: "gemini-3.5-flash-lite",
+    qualificationFingerprint: sha256File(path.join(root, "build/runtime/maintenance/gemini_flash_temporal_capabilities.json")),
+    bypassReason: "The exact qualified temporal evidence is bound to the direct Flash-Lite adapter; OmniRoute Live is catalogued but not independently qualified for this S15 contract, so direct use is the allowed faithful bypass.",
+  },
+};
+const output = {
+  schemaVersion: 1,
+  kind: "s15-exact-dispatch-summary",
+  status: "read-only-plan",
+  generatedAt: new Date().toISOString(),
+  episode: manifest.episode,
+  stage: manifest.stage,
+  batchHash: manifest.batchHash,
+  recoveryId: manifest.recoveryId,
+  recoveryToken: manifest.recoveryToken,
+  frontierDigest: manifest.frontierDigest,
+  sourceFiles: {manifest: manifestRel, candidates: candidatesRel, selections: selectionsRel, ledger: ledgerFile, omnirouteCatalog: "build/runtime/maintenance/omniroute_catalog.json", temporalQualification: "build/runtime/maintenance/gemini_flash_temporal_capabilities.json"},
+  counts: {
+    unresolvedAllocationRows: rows.length,
+    unresolvedAllocationIds,
+    uniqueCandidateIds: candidateIds.size,
+    uniqueReviewUnits: units.length,
+    unitsAlreadyPossessingAdmissibleHashBoundEvidence: withEvidence.length,
+    unitsActuallyRequiringNewExternalInference: missing.length,
+    unitsByCapability: Object.fromEntries([...new Set(units.map(unit => unit.capability))].map(capability => [capability, {total: units.filter(unit => unit.capability === capability).length, withEvidence: units.filter(unit => unit.capability === capability && unit.evidenceSources.length).length, requiringNewExternalInference: units.filter(unit => unit.capability === capability && !unit.evidenceSources.length).length}])),
+  },
+  routing: selectedRoutes,
+  priorTransportAdmissibility: {model: "gemini-3.5-flash-lite", contract: temporalContract, observedSuccessfulTransportButInadmissibleCycles: 2, priorProviderRequestRows: 46, action: "circuit the unchanged exact lane after one bounded deduplicated continuation if inadmissible output recurs; do not repeat a 46-call cycle"},
+  units,
+};
+const outputFile = path.join(root, "build", "runtime", "maintenance", "s15_exact_dispatch_summary.json");
+const tempFile = `${outputFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
+fs.mkdirSync(path.dirname(outputFile), {recursive: true});
+fs.writeFileSync(tempFile, `${JSON.stringify(output, null, 2)}\n`);
+fs.renameSync(tempFile, outputFile);
+console.log(JSON.stringify({outputFile: rel(path.relative(root, outputFile)), counts: output.counts, routing: output.routing}, null, 2));

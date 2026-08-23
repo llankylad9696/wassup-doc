@@ -39,6 +39,79 @@ function resolveTask(root, taskName) {
   return { routing, spec };
 }
 
+// A task name is only a capability request.  For an authoritative media call the concrete
+// provider/model/contract selected by the dispatch summary must travel with the request and the
+// response.  Historically runLlmTask() silently expanded a Gemini task into Gemma + Flash
+// fallbacks, so the summary could say "direct gemini-3.5-flash-lite" while telemetry showed a
+// Gemma response.  Keep route identity explicit and comparable before any media bytes cross a
+// provider boundary.
+export function resolveDispatchRoute({taskName = "", spec = {}, routing = {}, input = {}} = {}) {
+  const supplied = input?.routeProvenance || input?.expectedRoute || null;
+  const explicit = Boolean(supplied && typeof supplied === "object");
+  const provider = String(supplied?.requestedProvider || supplied?.provider || spec.provider || "").trim().toLowerCase();
+  const model = String(supplied?.requestedModel || supplied?.model || spec.model || "").trim();
+  const requestedCapability = String(supplied?.requestedCapability || supplied?.capability || "").trim() || null;
+  const adapterContractVersion = String(supplied?.adapterContractVersion || supplied?.contract || spec.adapterContractVersion || "llm-client-v1").trim();
+  const qualificationFingerprint = String(supplied?.qualificationFingerprint || "").trim() || null;
+  const route = {
+    schemaVersion: 1,
+    taskName: String(taskName || ""),
+    requestedCapability,
+    omniRoute: supplied?.omniRoute || supplied?.omniRouteCombo || null,
+    routeId: String(supplied?.routeId || supplied?.route || `${provider}/${model}`).trim(),
+    requestedProvider: provider,
+    requestedModel: model,
+    adapterContractVersion,
+    qualificationFingerprint,
+    candidateId: supplied?.candidateId == null ? null : String(supplied.candidateId),
+    artifactHash: supplied?.artifactHash == null ? null : String(supplied.artifactHash),
+    directBypassReason: supplied?.directBypassReason || supplied?.bypassReason || null,
+  };
+  if (!provider || !model) {
+    return {ok: false, errorClass: "resolved-provider-mismatch", reason: "concrete provider/model is missing", explicit, route};
+  }
+  // A route hint may narrow a task to an exact model, but it may not switch the adapter family.
+  // This catches stale dispatch summaries that accidentally select an OmniRoute/Qwen provider
+  // while the caller is still invoking the direct Gemini adapter, before media is sent anywhere.
+  if (explicit && provider !== String(spec.provider || "").trim().toLowerCase()) {
+    return {ok: false, errorClass: "resolved-provider-mismatch", reason: `requested provider ${provider} does not match task adapter ${spec.provider}`, explicit, route};
+  }
+  if (Array.isArray(input?.media) && input.media.length && provider === "gemini") {
+    const allowed = new Set(Array.isArray(routing.multimodalModels) ? routing.multimodalModels : []);
+    if (!allowed.has(model)) {
+      return {ok: false, errorClass: "resolved-provider-mismatch", reason: `requested Gemini model ${model} is not in the multimodal allowlist`, explicit, route};
+    }
+  }
+  return {ok: true, explicit, route};
+}
+
+export function resolvedProviderMismatch({expected = {}, actual = {}, reason = "resolved provider/model differs from the exact dispatch route"} = {}) {
+  return {
+    fallback: true,
+    retryable: false,
+    errorClass: "resolved-provider-mismatch",
+    reason,
+    text: "",
+    usage: {},
+    costUsd: 0,
+    routeProvenance: {
+      ...expected,
+      actualResolvedProvider: actual.provider || null,
+      actualResolvedModel: actual.model || null,
+      providerProjectKeyBucket: actual.providerProjectKeyBucket || null,
+    },
+  };
+}
+
+// Native Gemini Live is only an admissible temporal lane when the exact plan names its Live
+// model.  A direct Flash-Lite plan (or an OmniRoute plan without a faithful Live adapter) must not
+// be silently served by the websocket client.
+export function temporalRouteAllowsLive(route = null) {
+  if (!route) return true;
+  return String(route.requestedProvider || route.provider || "").trim().toLowerCase() === "gemini"
+    && String(route.requestedModel || route.model || "").trim() === "gemini-3.1-flash-live-preview";
+}
+
 // maxTokens is part of the cache key (2026-07-29 fix): a truncated response from an old, lower
 // maxTokens ceiling was being served forever from cache even after bumping the ceiling in
 // llm_routing.json to fix exactly that truncation -- confirmed live, media-review's maxTokens
@@ -766,6 +839,7 @@ async function callAlibaba({ root, env, model, systemText, userText, media = [],
   return {
     text,
     modelUsed: model,
+    providerProjectKeyBucket: bucket,
     finishReason: choice?.finish_reason || "",
     usage: {
       promptTokens: usage.prompt_tokens || usage.input_tokens || 0,
@@ -979,7 +1053,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   // overstate how hard this call worked. Surfaced on the return value and recorded in the spend
   // ledger: "succeeded on the 5th key" and "succeeded immediately" cost the same USD but mean very
   // different things about quota health, and the ledger could not tell them apart.
-  let json, lastError, modelUsed, attempts = 0, inputTokenSource = "unknown";
+  let json, lastError, modelUsed, providerProjectKeyBucket = null, attempts = 0, inputTokenSource = "unknown";
   for (let n = 0; n < attemptOrder.length && attempts < physicalAttemptLimit; n++) {
     const { model, keyIndex } = attemptOrder[n];
     const comboKey = `${model}::${keyIndex}`;
@@ -1019,6 +1093,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       if (reserved) releaseReservation(reserved);
       lastError = null;
       modelUsed = model;
+      providerProjectKeyBucket = buckets[keyIndex] || null;
       inputTokenSource = tokenCount.source;
       exhaustedGeminiCombos.delete(comboKey);
       break;
@@ -1169,6 +1244,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   return {
     text,
     modelUsed,
+    providerProjectKeyBucket,
     finishReason: candidate?.finishReason || "",
     usage: {
       promptTokens: usage.promptTokenCount || 0,
@@ -1283,6 +1359,9 @@ export function mediaTransmissionDecision({
 export async function runLlmTask(root, taskName, input = {}) {
   const env = loadEnv(root);
   const { routing, spec } = resolveTask(root, taskName);
+  const dispatch = resolveDispatchRoute({taskName, spec, routing, input});
+  if (!dispatch.ok) return resolvedProviderMismatch({expected: dispatch.route, actual: {provider: spec.provider, model: spec.model}, reason: dispatch.reason});
+  const resolvedRoute = dispatch.route;
   // Keep transport latency in the append-only spend receipt. This is diagnostic only: it does
   // not participate in routing, budgets, or acceptance. Recording it beside attempts/usage lets
   // the review postmortem separate provider time from local queue/cooldown time without retaining
@@ -1320,19 +1399,27 @@ export async function runLlmTask(root, taskName, input = {}) {
 
   const promptText = `${input.systemText || ""}\n---\n${input.userText || ""}`;
   const mediaFingerprint = mediaFingerprintOf(input.media);
-  const file = cacheFile(root, taskName, spec.model, promptText, spec.schemaVersion || 1, spec.maxTokens || 2000, input.jsonMode, mediaFingerprint);
+  // Route identity participates in the cache key.  A cached Gemma answer must never satisfy a
+  // summary that explicitly selected direct Flash-Lite (or vice versa).
+  const file = cacheFile(root, taskName, resolvedRoute.requestedModel, promptText, spec.schemaVersion || 1, spec.maxTokens || 2000, input.jsonMode, mediaFingerprint);
   // A caller may disable the response cache when the cached answer cannot safely carry a
   // typed evidence contract (notably action-required video windows).  This is deliberately
   // per-call: the shared cache remains useful for ordinary contextual/image work, while a
   // stale 0/0 temporal answer can never suppress the provider request that must replace it.
   const cached = input.disableCache ? null : readCache(file);
-  if (cached) return { ...cached, cacheHit: true };
+  if (cached) {
+    const cachedAuthored = cached.authoredBy || {};
+    if (dispatch.explicit && (String(cachedAuthored.provider || "").toLowerCase() !== resolvedRoute.requestedProvider || String(cachedAuthored.model || "") !== resolvedRoute.requestedModel)) {
+      return resolvedProviderMismatch({expected: resolvedRoute, actual: {provider: cachedAuthored.provider, model: cachedAuthored.model, providerProjectKeyBucket: cachedAuthored.providerProjectKeyBucket}, reason: "cached response identity differs from the exact dispatch route"});
+    }
+    return { ...cached, cacheHit: true };
+  }
 
   const transmission = mediaTransmissionDecision({
     root,
     episode,
     purpose: input.transmissionPurpose,
-    provider: spec.provider,
+    provider: resolvedRoute.requestedProvider,
     media: input.media,
   });
   if (!transmission.allowed) {
@@ -1341,12 +1428,13 @@ export async function runLlmTask(root, taskName, input = {}) {
       authorizationRequired: true,
       errorClass: "authorization-required",
       retryable: false,
-      provider: spec.provider,
-      model: spec.model,
+      provider: resolvedRoute.requestedProvider,
+      model: resolvedRoute.requestedModel,
       reason: `${spec.provider} media dispatch denied: ${transmission.reason}`,
       text: "",
       usage: {},
       costUsd: 0,
+      routeProvenance: {...resolvedRoute, actualResolvedProvider: null, actualResolvedModel: null, providerProjectKeyBucket: null},
     };
   }
 
@@ -1354,13 +1442,13 @@ export async function runLlmTask(root, taskName, input = {}) {
   try {
     if (spec.provider === "deepseek") {
       result = await callDeepseek({
-        env, model: spec.model,
+        env, model: resolvedRoute.requestedModel,
         systemText: input.systemText, userText: input.userText,
         jsonMode: input.jsonMode, maxTokens: spec.maxTokens, thinking: spec.thinking,
       });
     } else if (spec.provider === "alibaba") {
       result = await callAlibaba({
-        root, env, model: spec.model, limits: routing.alibabaModelLimits?.[spec.model],
+        root, env, model: resolvedRoute.requestedModel, limits: routing.alibabaModelLimits?.[resolvedRoute.requestedModel],
         systemText: input.systemText, userText: input.userText,
         media: input.media, jsonMode: input.jsonMode, responseJsonSchema: input.responseJsonSchema,
         maxTokens: spec.maxTokens, thinking: spec.thinking,
@@ -1398,9 +1486,11 @@ export async function runLlmTask(root, taskName, input = {}) {
       const callHasAudio = Array.isArray(input.media) && input.media.some((m) => /^(audio|video)\//.test(String(m?.mimeType || "")));
       const fallbackList = Array.isArray(routing.geminiModelFallback) ? routing.geminiModelFallback : [];
       const gemmaOrder = Array.isArray(routing.gemmaModelFallback) ? routing.gemmaModelFallback : [];
-      const flashChain = [spec.model, ...fallbackList.filter((m) => m !== spec.model)];
-      const models = spec.allowModelFallback === false
-        ? [spec.model]
+      const flashChain = [resolvedRoute.requestedModel, ...fallbackList.filter((m) => m !== resolvedRoute.requestedModel)];
+      const models = dispatch.explicit
+        ? [resolvedRoute.requestedModel]
+        : spec.allowModelFallback === false
+        ? [resolvedRoute.requestedModel]
         : callHasAudio
           ? flashChain // Gemma can't do audio at all -- only Flash can carry this call
           : [...gemmaOrder, ...flashChain.filter((m) => !gemmaOrder.includes(m))]; // Gemma first, Flash as the safety net once Gemma is genuinely exhausted
@@ -1432,7 +1522,10 @@ export async function runLlmTask(root, taskName, input = {}) {
     // failed request returns no usage figures: that is genuinely unknown, not genuinely free.
     appendSpendLedger(root, {
       at: new Date().toISOString(), task: taskName, episode: episode || null,
-      provider: spec.provider, model: spec.model,
+        provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel,
+      requestedCapability: resolvedRoute.requestedCapability, routeId: resolvedRoute.routeId,
+      requestedModel: resolvedRoute.requestedModel, adapterContractVersion: resolvedRoute.adapterContractVersion,
+      qualificationFingerprint: resolvedRoute.qualificationFingerprint,
       promptTokens: 0, completionTokens: 0, cachedTokens: 0, costUsd: 0,
       finishReason: null, thoughtsTokens: 0,
       priced: false, rateSource: "none",
@@ -1442,17 +1535,32 @@ export async function runLlmTask(root, taskName, input = {}) {
       outcome: "error", errorClass: classifyLlmError(error),
     });
     const errorClass = classifyLlmError(error);
-    const out = { fallback: true, reason: `${spec.provider} call failed: ${error.message}`, errorClass, retryable: Boolean(error?.retryable || ["network", "provider-unavailable", "provider-error"].includes(errorClass) || [429, 403, 502, 503, 504].includes(Number(error?.status || 0))), text: "", usage: {}, costUsd: 0 };
+    const out = { fallback: true, reason: `${spec.provider} call failed: ${error.message}`, errorClass, retryable: Boolean(error?.retryable || ["network", "provider-unavailable", "provider-error"].includes(errorClass) || [429, 403, 502, 503, 504].includes(Number(error?.status || 0))), text: "", usage: {}, costUsd: 0, routeProvenance: {...resolvedRoute, actualResolvedProvider: null, actualResolvedModel: null, providerProjectKeyBucket: null} };
     if (error.retryAfterMs !== undefined) { out.retryAfterMs = error.retryAfterMs; out.retryAfterAt = error.retryAfterAt; }
     return out;
   }
 
-  const modelUsed = result.modelUsed || spec.model;
-  const { costUsd, priced, rateSource } = estimateCost(root, spec.provider, modelUsed, result.usage);
+  const modelUsed = result.modelUsed || resolvedRoute.requestedModel;
+  const actualProvider = String(spec.provider || "").trim().toLowerCase();
+  if (dispatch.explicit && (actualProvider !== resolvedRoute.requestedProvider || modelUsed !== resolvedRoute.requestedModel)) {
+    return resolvedProviderMismatch({expected: resolvedRoute, actual: {provider: actualProvider, model: modelUsed, providerProjectKeyBucket: result.providerProjectKeyBucket}, reason: "provider adapter resolved a different identity than the exact dispatch route"});
+  }
+  const { costUsd, priced, rateSource } = estimateCost(root, actualProvider, modelUsed, result.usage);
   const promptSha256 = crypto.createHash("sha256").update(promptText).digest("hex");
   const authoredBy = {
-    provider: spec.provider,
+    provider: actualProvider,
     model: modelUsed,
+    requestedCapability: resolvedRoute.requestedCapability,
+    omniRoute: resolvedRoute.omniRoute,
+    requestedModel: resolvedRoute.requestedModel,
+    actualResolvedProvider: actualProvider,
+    actualResolvedModel: modelUsed,
+    providerProjectKeyBucket: result.providerProjectKeyBucket || null,
+    adapterContractVersion: resolvedRoute.adapterContractVersion,
+    qualificationFingerprint: resolvedRoute.qualificationFingerprint,
+    candidateId: resolvedRoute.candidateId,
+    artifactHash: resolvedRoute.artifactHash,
+    directBypassReason: resolvedRoute.directBypassReason,
     thinking: !!spec.thinking,
     inputTokenSource: result.usage?.inputTokenSource || null,
     promptSha256,
@@ -1461,11 +1569,23 @@ export async function runLlmTask(root, taskName, input = {}) {
     priced,
   };
   const outText = input.jsonMode ? stripJsonFence(result.text) : result.text;
-  const out = { text: outText, finishReason: result.finishReason, usage: result.usage, costUsd, authoredBy, cacheHit: false };
+  const routeProvenance = {
+    ...resolvedRoute,
+    actualResolvedProvider: actualProvider,
+    actualResolvedModel: modelUsed,
+    providerProjectKeyBucket: result.providerProjectKeyBucket || null,
+  };
+  const out = { text: outText, finishReason: result.finishReason, usage: result.usage, costUsd, authoredBy, routeProvenance, cacheHit: false };
 
   appendSpendLedger(root, {
     at: new Date().toISOString(), task: taskName, episode: episode || null,
-    provider: spec.provider, model: modelUsed,
+    provider: actualProvider, model: modelUsed,
+    requestedCapability: resolvedRoute.requestedCapability, routeId: resolvedRoute.routeId,
+    requestedModel: resolvedRoute.requestedModel, actualResolvedProvider: actualProvider,
+    actualResolvedModel: modelUsed, providerProjectKeyBucket: result.providerProjectKeyBucket || null,
+    adapterContractVersion: resolvedRoute.adapterContractVersion,
+    qualificationFingerprint: resolvedRoute.qualificationFingerprint,
+    candidateId: resolvedRoute.candidateId, artifactHash: resolvedRoute.artifactHash,
     promptTokens: result.usage.promptTokens || 0, completionTokens: result.usage.completionTokens || 0,
     cachedTokens: result.usage.cachedTokens || 0, costUsd,
     finishReason: result.finishReason || null,

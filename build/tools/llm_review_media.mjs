@@ -22,7 +22,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_review_media.mjs");
-import { ALIBABA_MAX_INLINE_MEDIA_BYTES, runLlmTask } from "./lib/llm_client.mjs";
+import { ALIBABA_MAX_INLINE_MEDIA_BYTES, runLlmTask, temporalRouteAllowsLive } from "./lib/llm_client.mjs";
 import { loadEnv } from "./lib/env.mjs";
 import { configuredGeminiKeyCount, GEMINI_MAX_INLINE_MEDIA_BYTES, mediaReviewConcurrency, recentGeminiSharedScopeSignal, runWithConcurrency } from "./lib/llm_limits.mjs";
 import { providerBackoffSnapshot } from "./lib/provider_rate_limits.mjs";
@@ -77,6 +77,36 @@ const reviewWindowValid = (record, mediaType, selection, duration) => {
 
 const ROOT = process.cwd();
 const ROUTING = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
+const S15_DISPATCH_SUMMARY_FILE = path.join(ROOT, "build", "runtime", "maintenance", "s15_exact_dispatch_summary.json");
+function s15MediaRouteExpectation({nativeMedia = false, freeFirstOnly = false} = {}) {
+  // The durable read-only summary is the single source of the exact S15 route.  It deliberately
+  // records the OmniRoute candidate even when a direct qualified adapter is selected, so a stale
+  // Gemma-first fallback cannot silently replace the summary's direct Flash-Lite decision.
+  if (EP !== "EP002") return null;
+  let summary;
+  try { summary = JSON.parse(fs.readFileSync(S15_DISPATCH_SUMMARY_FILE, "utf8")); } catch { return null; }
+  if (summary?.episode !== EP || summary?.stage !== "S15" || summary?.status !== "read-only-plan") return null;
+  const capability = nativeMedia || freeFirstOnly ? "temporal-video-review" : "image-semantic";
+  const row = summary.routing?.[capability];
+  if (!row) return null;
+  const selected = String(row.selected || "");
+  const direct = row.directQualifiedAdapter || null;
+  const omni = row.omniRoute || null;
+  const selectedAdapter = selected.includes("direct") ? direct : omni;
+  const provider = String(selectedAdapter?.provider || (selectedAdapter === omni ? "omniroute" : "")).trim().toLowerCase();
+  const model = String(selectedAdapter?.model || "").trim();
+  if (!provider || !model) return null;
+  return {
+    requestedCapability: capability,
+    routeId: String(selectedAdapter?.route || selected || `${provider}/${model}`),
+    requestedProvider: provider,
+    requestedModel: model,
+    omniRoute: omni,
+    adapterContractVersion: String(direct?.adapterContractVersion || direct?.contract || row.contract || capability),
+    qualificationFingerprint: String(row.qualificationFingerprint || direct?.qualificationFingerprint || "").trim() || null,
+    directBypassReason: String(row.bypassReason || "").trim() || null,
+  };
+}
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 // A source can be assigned to many beats (and a strip can be revisited after a resumable
 // checkpoint).  Re-reading and hashing the same immutable artifact for every allocation made
@@ -679,6 +709,16 @@ async function runMediaReviewTask(input) {
   const freeFirstOnly = input.freeFirstOnly === true;
   const visualOnly = media.length > 0 && media.every((item) => /^image\//i.test(String(item?.mimeType || "")));
   const nativeMedia = media.some((item) => /^(audio|video)\//i.test(String(item?.mimeType || "")));
+  const routeExpectation = s15MediaRouteExpectation({nativeMedia, freeFirstOnly});
+  // EP002/S15 has a persisted exact dispatch plan.  If it cannot be read, do not fall back to the
+  // historical Gemma-first model expansion: that is precisely how the summary/runtime identity
+  // mismatch arose.  No provider call is attempted in this state.
+  if (EP === "EP002" && !routeExpectation) {
+    return {fallback: true, retryable: false, errorClass: "resolved-provider-mismatch", error: "S15 exact dispatch summary is missing or malformed; refusing media dispatch"};
+  }
+  const routeProvenance = routeExpectation
+    ? {...routeExpectation, ...(input.routeProvenance || {}), requestedProvider: routeExpectation.requestedProvider, requestedModel: routeExpectation.requestedModel}
+    : input.routeProvenance || null;
   const baseTaskNames = !QWEN_MEDIA_ENABLED
     ? ["media-review"]
     // Visual strips are the high-volume lane. Start with the fastest free VL model, then
@@ -709,7 +749,7 @@ async function runMediaReviewTask(input) {
     episode: EP,
     purpose: "candidate-review",
     media,
-  }) : [];
+  }).filter((lane) => !routeExpectation || (routeExpectation.requestedProvider === lane.gatewayId && routeExpectation.requestedModel === (lane.actualModel || lane.model))) : [];
   // For image/frame evidence, put the free Gemini/Gemma lane in the same bounded pool even when
   // Alibaba authorization is present. The old code only added `media-review` after a Qwen
   // cooldown, which made the free-first planner advisory and silently kept Qwen primary.
@@ -746,14 +786,17 @@ async function runMediaReviewTask(input) {
       ? ROUTING.gemmaModelFallback[0]
       : spec.model;
     const visualGeminiLane = isGemini && visualOnly && !nativeMedia;
+    const routeMatches = !routeExpectation || (isGemini && routeExpectation.requestedProvider === "gemini");
     return {
       laneId: lane.laneId,
       routeId: lane.laneId,
       tierId: visualGeminiLane ? "gemma-4-31b" : (isGemini ? "gemini-flash-lite" : "optional-external"),
       provider: spec.provider,
-      model: visualGeminiLane ? gemmaVisualModel : spec.model,
+      // The exact S15 summary wins over the old Gemma-first advisory expansion.  Gemma remains
+      // available only when a freshly qualified summary explicitly selects it.
+      model: routeMatches && routeExpectation ? routeExpectation.requestedModel : (visualGeminiLane ? gemmaVisualModel : spec.model),
       capabilities: nativeMedia ? [] : ["image-semantic"],
-      qualificationStatus: isGemini ? "qualified" : "unqualified",
+      qualificationStatus: routeMatches && isGemini ? "qualified" : "unqualified",
       healthy: true,
       transmissionAuthorized: isGemini ? Boolean(standingGeminiTransmissionAuthority) : Boolean(standingQwenTransmissionAuthority),
       admissiblePerMinute: isGemini ? 10 : 0,
@@ -786,7 +829,7 @@ async function runMediaReviewTask(input) {
       if (lane.kind === "review-gateway") reviewMetrics.gatewayPoolDispatches += 1;
       const result = lane.kind === "review-gateway"
         ? await dispatchReviewGatewayLane({root: ROOT, lane, episode: EP, purpose: "candidate-review", transmissionAuthority: mediaReviewTransmissionAuthority, userText: input.userText, media, jsonMode: input.jsonMode, responseJsonSchema: input.responseJsonSchema, maxTokens: 4000})
-        : await runLlmTask(ROOT, lane.taskName, input);
+      : await runLlmTask(ROOT, lane.taskName, {...input, routeProvenance});
       last = result;
       if (result?.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
       if (!result?.fallback) return attachTransmissionAuthority(result);
@@ -847,7 +890,7 @@ async function runMediaReviewTask(input) {
     reviewMetrics.providerDispatches += 1;
     primary = (taskName === "media-review" && input.jsonMode && input.responseJsonSchema)
       ? await runGeminiMediaReviewWithShapeEscalation(input)
-      : await runLlmTask(ROOT, taskName, input);
+      : await runLlmTask(ROOT, taskName, {...input, routeProvenance});
     const model = ROUTING.tasks?.[taskName]?.model || "";
     if (QWEN_MEDIA_ENABLED && nativeMedia) {
       if (primary?.fallback && String(primary.errorClass || "").toLowerCase() === "unknown") noteQwenNativeFailure(taskName, model, primary);
@@ -1340,6 +1383,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
     // Action-required video has a distinct temporal contract. Live is the first qualified lane;
     // the exact Flash-Lite frame-verdict fallback is allowed only for a typed Live absence/transport
     // defer. Neither lane may be replaced by a single-frame/ordinary Qwen verdict.
+    const temporalRoute = s15MediaRouteExpectation({nativeMedia: true, freeFirstOnly: true});
     const liveLane = geminiLiveLaneState(ROOT, {episode: EP, purpose: "candidate-review"});
     temporalPacket = buildTemporalFramePacket({videoPath: resolvedArtifact});
     if (!temporalPacket.ok) {
@@ -1353,7 +1397,12 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
       semanticRequirement: `Beat context: ${record.intendedUse || record.narrativeContext || "(no context recorded)"}\nMust show: ${(record.mustShow || []).join("; ") || "the declared subject"}\nThe narration requires this visible action: ${record.actionRequirement?.description || "the typed action requirement"}`,
       systemText: "Judge the declared subject and required action across the ordered frames.",
     };
-    if (liveLane.qualified) {
+    // Live is a separate direct adapter.  If the exact read-only plan selected direct Flash-Lite,
+    // never let a stale/independently qualified Live lane dispatch first.  An OmniRoute Live plan
+    // is also held closed here until a native OmniRoute temporal adapter can carry its identity;
+    // silently using the direct Live socket would be a resolved-provider mismatch.
+    const liveMatchesPlan = temporalRouteAllowsLive(temporalRoute);
+    if (liveLane.qualified && liveMatchesPlan) {
       temporalReview = await runGeminiLiveTemporalReview({...temporalInput, systemText: `${temporalInput.systemText} Return only the required typed tool call.`});
       if (temporalReview?.authoredBy?.model) reviewerModels.add(`${temporalReview.authoredBy.provider}/${temporalReview.authoredBy.model}`);
     }
@@ -1376,7 +1425,10 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
           model: temporalReview?.model || null,
         };
       }
-      temporalReview = await runGeminiFlashTemporalReview(temporalInput);
+      if (temporalRoute && temporalRoute.requestedProvider !== "gemini") {
+        return {ok: false, candidate, fallback: true, retryable: false, errorClass: "resolved-provider-mismatch", error: `exact temporal route ${temporalRoute.requestedProvider}/${temporalRoute.requestedModel} has no faithful native adapter`};
+      }
+      temporalReview = await runGeminiFlashTemporalReview({...temporalInput, routeProvenance: {...temporalRoute, candidateId: candidate.id, artifactHash: contentSha256}});
       if (temporalReview?.authoredBy?.model) reviewerModels.add(`${temporalReview.authoredBy.provider}/${temporalReview.authoredBy.model}`);
     }
     // A qualified temporal lane can complete transport/schema successfully and still reject the
@@ -1428,7 +1480,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
     ? temporalPacket.frames.map(frame => ({mimeType: frame.mimeType, base64: frame.base64}))
     : [{mimeType, base64: b64}];
   const attempted = precomputed || await parseVerdictWithRetry(async (retryNote) => {
-    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: temporalPrompt + retryNote, media: reviewMedia, jsonMode: true, responseJsonSchema, episode: EP, disableCache: candidate.mediaType === "video" && actionRequiredFor(record), freeFirstOnly: Boolean(temporalPacket) }));
+    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: temporalPrompt + retryNote, media: reviewMedia, jsonMode: true, responseJsonSchema, episode: EP, disableCache: candidate.mediaType === "video" && actionRequiredFor(record), freeFirstOnly: Boolean(temporalPacket), routeProvenance: {candidateId: candidate.id, artifactHash: contentSha256, reviewContractSha256} }));
     if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
     return result;
   });
@@ -1594,7 +1646,7 @@ async function comparativeAttempts(name, record, candidates) {
   if (!batch) return null;
   reviewMetrics.comparativeBatches += 1;
   const attempted = await parseVerdictWithRetry(async (retryNote) => {
-    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: batch.userText + retryNote, media: batch.media, jsonMode: true, episode: EP }));
+    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: batch.userText + retryNote, media: batch.media, jsonMode: true, episode: EP, routeProvenance: {reviewContractSha256: REVIEW_CONTRACT_SHA256} }));
     if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
     return result;
   });
