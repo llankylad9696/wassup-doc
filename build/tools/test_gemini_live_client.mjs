@@ -76,6 +76,7 @@ try {
         },
       },
     }),
+    sleep: async () => {},
   });
   assert.equal(probe.ok, true, probe.error || "mock qualification probe failed");
   assert.equal(loadGeminiLiveQualification(qualificationRoot).model, GEMINI_LIVE_MODEL);

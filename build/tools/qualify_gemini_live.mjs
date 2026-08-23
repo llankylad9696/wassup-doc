@@ -25,7 +25,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
  * cannot mint transmission authority; it refuses before media egress when the exact scoped record
  * is absent. The normal S15 caller still requires this record to be fresh before dispatch.
  */
-export async function qualifyGeminiLive({root = ROOT, episode, videoPath, purpose = "candidate-review", aiFactory = null, now = new Date()} = {}) {
+export async function qualifyGeminiLive({root = ROOT, episode, videoPath, purpose = "candidate-review", aiFactory = null, now = new Date(), sleep = undefined} = {}) {
   if (!episode) return {ok: false, errorClass: "episode-required", error: "--episode is required"};
   if (!videoPath || !fs.existsSync(videoPath)) return {ok: false, errorClass: "fixture-required", error: "--video must name an existing local fixture"};
   const authority = mediaReviewTransmissionAuthority(root, {episode, purpose, provider: "gemini"});
@@ -41,6 +41,7 @@ export async function qualifyGeminiLive({root = ROOT, episode, videoPath, purpos
     systemText: "This is a bounded capability probe. Return only the required typed temporal observation tool call.",
     aiFactory,
     qualificationProbe: true,
+    ...(sleep ? {sleep} : {}),
   });
   if (result.fallback || !result.reduced?.ok) {
     return {ok: false, errorClass: result.errorClass || result.reduced?.reasonCode || "qualification-contract-failed", error: result.error || "Gemini Live qualification probe did not pass the reducer", packet, result};

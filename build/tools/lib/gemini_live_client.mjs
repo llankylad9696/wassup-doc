@@ -104,6 +104,7 @@ export async function runGeminiLiveTemporalReview({
   timeoutMs = 45_000,
   aiFactory = null,
   qualificationProbe = false,
+  sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms)),
 } = {}) {
   const lane = qualificationProbe
     ? (() => {
@@ -179,7 +180,14 @@ export async function runGeminiLiveTemporalReview({
     await setupPromise;
     session.sendRealtimeInput({activityStart: {}});
     session.sendRealtimeInput({text: request.userText});
-    for (const part of request.parts) session.sendRealtimeInput({video: part.inlineData});
+    for (let index = 0; index < request.parts.length; index++) {
+      if (index > 0) {
+        const previous = request.frameManifest[index - 1]?.timestampSec || 0;
+        const current = request.frameManifest[index]?.timestampSec || previous;
+        await sleep(Math.max(0, (current - previous) * 1000));
+      }
+      session.sendRealtimeInput({video: request.parts[index].inlineData});
+    }
     session.sendRealtimeInput({activityEnd: {}});
     const found = await messagePromise;
     const unknown = found.calls.filter(item => item?.name !== TEMPORAL_TOOL_NAME);
