@@ -19,6 +19,26 @@
 // (OR-Tools) slots into without anything upstream changing.
 import { MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./review.mjs";
 
+// Cross-batch reuse is part of the same authoritative cap as current-episode assignment. The
+// verifier seeds these owner lists from history_manifest.json while replacing current rows; keep the
+// reducer on the same deterministic owner identity (candidate id and byte hash) so it cannot select
+// a verdict that history:review will reject immediately afterward. Owner positions are optional:
+// legacy manifest rows have none and therefore participate in the cap but not adjacency spacing.
+export function buildReservedReuseOwners(manifestRows = [], replacedNames = []) {
+  const replaced = new Set((Array.isArray(replacedNames) ? replacedNames : []).map(String));
+  const candidateIds = new Map();
+  const contentHashes = new Map();
+  for (const row of Array.isArray(manifestRows) ? manifestRows : []) {
+    const owner = String(row?.name || "");
+    if (!owner || replaced.has(owner)) continue;
+    const candidateId = String(row?.candidateId || "");
+    const contentHash = String(row?.fileSha256 || "");
+    if (candidateId) candidateIds.set(candidateId, [...(candidateIds.get(candidateId) || []), owner]);
+    if (contentHash) contentHashes.set(contentHash, [...(contentHashes.get(contentHash) || []), owner]);
+  }
+  return {candidateIds, contentHashes};
+}
+
 // A candidate is eligible for the FINAL edit only if a reviewer genuinely passed it. The tolerant
 // tier counts -- it is a real, recorded review outcome with its own evidence requirements -- but
 // nothing below it does. This is the one place the semantic bar is read, never re-derived.
@@ -46,15 +66,29 @@ export function semanticPassGraph(candidateVerdicts, beatOrder) {
 // provider id it arrived under, so repetition is a property of the bytes. Proven live: this corpus
 // holds one video under two ids, and an id-keyed cap represented six uses as two lawful groups of
 // three. The independent verifier already counted by hash and refused the batch, correctly.
-const violates = (assignment, order, contentHash) => {
-  let uses = 0;
+const ownerLabel = (owner) => typeof owner === "string" ? owner : owner?.name;
+const ownerPosition = (owner) => typeof owner === "object" && Number.isFinite(owner?.position) ? owner.position : null;
+const violatesResource = (assignment, order, field, value, reservedOwners = []) => {
+  let uses = reservedOwners.length;
+  for (const owner of reservedOwners) {
+    const position = ownerPosition(owner);
+    if (position != null && Math.abs(position - order) < MIN_REUSE_GAP) return `used ${Math.abs(position - order)} beats away, min gap ${MIN_REUSE_GAP}`;
+  }
   for (const [otherOrder, other] of assignment) {
-    if (other.contentHash !== contentHash) continue;
+    if (other[field] !== value) continue;
     uses += 1;
-    if (uses >= MAX_ASSET_REUSE) return `already used ${MAX_ASSET_REUSE}x`;
     if (Math.abs(otherOrder - order) < MIN_REUSE_GAP) return `used ${Math.abs(otherOrder - order)} beats away, min gap ${MIN_REUSE_GAP}`;
   }
+  if (uses >= MAX_ASSET_REUSE) return `already used ${MAX_ASSET_REUSE}x${reservedOwners.length ? ` (${ownerLabel(reservedOwners[0]) || "reserved owner"})` : ""}`;
   return null;
+};
+
+const violates = (assignment, order, candidate, reservedReuseOwners = {}) => {
+  const reservedIds = reservedReuseOwners.candidateIds?.get(candidate.id) || [];
+  const idConflict = violatesResource(assignment, order, "id", candidate.id, reservedIds);
+  if (idConflict) return idConflict;
+  const reservedHashes = reservedReuseOwners.contentHashes?.get(candidate.contentHash) || [];
+  return violatesResource(assignment, order, "contentHash", candidate.contentHash, reservedHashes);
 };
 
 // Exhaustive with a bound: an infeasible graph must be PROVEN infeasible, not assumed after a
@@ -62,7 +96,7 @@ const violates = (assignment, order, contentHash) => {
 // it reports UNPROVEN -- never a quiet "infeasible", which would blame the corpus for a search limit.
 const MAX_SEARCH_STEPS = 2_000_000;
 
-export function assignGlobally(graph) {
+export function assignGlobally(graph, {reservedReuseOwners = {}} = {}) {
   // Hardest beats first: a beat with one eligible candidate dictates the solution, so deciding it
   // last means rediscovering the same contradiction down thousands of branches.
   const order = [...graph].sort((a, b) => a.eligible.length - b.eligible.length || a.order - b.order);
@@ -83,7 +117,7 @@ export function assignGlobally(graph) {
     const beat = order[depth];
     let placedAny = false;
     for (const candidate of beat.eligible) {
-      if (violates(assignment, beat.order, candidate.contentHash)) {
+      if (violates(assignment, beat.order, candidate, reservedReuseOwners)) {
         const hashes = blockedBy.get(beat.name) || new Map();
         hashes.set(candidate.contentHash, (hashes.get(candidate.contentHash) || 0) + 1);
         blockedBy.set(beat.name, hashes);
@@ -156,13 +190,13 @@ export function assignGlobally(graph) {
 // choices to move.  Keep this reducer deterministic and use the same content-identity spacing rule
 // as the final solver; callers must persist the result outside the final `items` map and mark it
 // PROVISIONALLY_SELECTED so apply/attestation cannot mistake it for a complete assignment.
-export function assignPartial(graph) {
+export function assignPartial(graph, {reservedReuseOwners = {}} = {}) {
   const ordered = [...graph].sort((a, b) => a.order - b.order || String(a.name).localeCompare(String(b.name)));
   const assignment = new Map();
   const selections = [];
   const unresolved = [];
   for (const beat of ordered) {
-    const chosen = beat.eligible.find(candidate => !violates(assignment, beat.order, candidate.contentHash));
+    const chosen = beat.eligible.find(candidate => !violates(assignment, beat.order, candidate, reservedReuseOwners));
     if (!chosen) {
       unresolved.push(beat.name);
       continue;

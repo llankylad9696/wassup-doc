@@ -29,7 +29,7 @@ import { providerBackoffSnapshot } from "./lib/provider_rate_limits.mjs";
 import { checkAvailability, quotaBucketId } from "./lib/llm_rate_tracker.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 import { parseVerdictWithRetry, runJsonShapeEscalation } from "./lib/review_schema.mjs";
-import { semanticPassGraph, assignGlobally, assignPartial } from "./lib/selection_graph.mjs";
+import { semanticPassGraph, assignGlobally, assignPartial, buildReservedReuseOwners } from "./lib/selection_graph.mjs";
 import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, INITIAL_REVIEW_BUDGET_PER_BEAT, activatedVerdicts, sparseReviewScopeContains } from "./lib/review_frontier.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { scoreCandidate, normalizeLicense, reuseAllowed, spacingAllowed, dedupeRejectedEvidence, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
@@ -1081,6 +1081,7 @@ const HISTORY_MANIFEST = path.join(ROOT, "assets", "history", "history_manifest.
 // generic b-roll, not a defect.
 const claimedCandidateIds = new Map();
 const claimedContentShas = new Map();
+let historyManifestRows = [];
 // Review-frontier diversification needs a conservative bridge from already-opened bytes to
 // unactivated candidate rows.  Candidate ids are provenance, not a substitute for content hash;
 // this map is only used to avoid a known collision and is discarded on any conflicting observation.
@@ -1112,6 +1113,7 @@ if (fs.existsSync(HISTORY_MANIFEST)) {
   try {
     const manifestDoc = read(HISTORY_MANIFEST);
     const rows = Array.isArray(manifestDoc) ? manifestDoc : Array.isArray(manifestDoc.assets) ? manifestDoc.assets : [];
+    historyManifestRows = rows;
     for (const row of rows) {
       const owner = String(row?.name || "");
       if (!owner) continue;
@@ -1120,6 +1122,13 @@ if (fs.existsSync(HISTORY_MANIFEST)) {
     }
   } catch { /* fail open here -- verify_media_review.mjs is the hard-failing authoritative check */ }
 }
+// The verifier seeds cross-batch owners while replacing only the rows represented by the current
+// review checkpoint. Feed the same immutable owner set into the global reducer so a candidate at
+// MAX_ASSET_REUSE is rejected before it can become a provisional pick and fail history:review.
+const reviewedItemsForReuse = selectionDoc.assignmentState?.status === "INCOMPLETE"
+  ? (selectionDoc.assignmentState?.provisionalSelections || {})
+  : (selectionDoc.items || {});
+const reservedReuseOwners = buildReservedReuseOwners(historyManifestRows, Object.keys(reviewedItemsForReuse));
 for (const [name, selection] of Object.entries(selectionDoc.items)) {
   if (!selection?.pick) continue;
   const owners = claimedCandidateIds.get(selection.pick) || [];
@@ -2481,7 +2490,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
       : names.filter((n) => scoredBeats.has(n) || beatState.has(n));
     const g = semanticPassGraph(selectionDoc.candidateVerdicts || {}, orderedNames);
     const schedulable = g.filter((b) => b.eligible.length);
-    const assignment = assignGlobally(schedulable);
+    const assignment = assignGlobally(schedulable, { reservedReuseOwners });
     // A BEAT WITH NOTHING ELIGIBLE IS ONLY A MEDIA GAP ONCE ITS RESERVOIR IS ACTUALLY SPENT
     // (2026-08-08). When every candidate was reviewed, "all of them failed" did mean the pool was
     // wrong. Under a budgeted frontier it no longer does: the K activated candidates can all fail
@@ -2706,7 +2715,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
     // usable, but never put it in selectionDoc.items: that map is reserved for FINAL_SELECTED rows
     // and is the input consumed by history:apply. An unresolved beat can still displace a
     // provisional pick when the next candidate-widening pass completes the graph.
-    const partial = assignPartial(schedulable);
+    const partial = assignPartial(schedulable, { reservedReuseOwners });
     const selectedNames = new Set(names);
     const provisional = Object.fromEntries(partial.selections.map(chosen => {
       const scored = scoredBeats.get(chosen.name);

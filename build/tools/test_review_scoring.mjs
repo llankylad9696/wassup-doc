@@ -26,7 +26,7 @@ import {
 } from "./lib/review.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { computeItemHash } from "./lib/batch_hash.mjs";
-import { semanticPassGraph, assignGlobally } from "./lib/selection_graph.mjs";
+import { semanticPassGraph, assignGlobally, assignPartial, buildReservedReuseOwners } from "./lib/selection_graph.mjs";
 import { INITIAL_REVIEW_BUDGET_PER_BEAT, MAX_REVIEWED_PER_BEAT, activatedVerdicts } from "./lib/review_frontier.mjs";
 import { actionRequirementFor, effectiveActionRequirement } from "./lib/action_intent.mjs";
 import { parseVerdictWithRetry, REVIEW_SCHEMA_MAX_RETRIES } from "./lib/review_schema.mjs";
@@ -960,6 +960,32 @@ check("a candidate with no content hash fails closed instead of falling back to 
   const bad = { id: "no_hash", weighted: 95, passesFloor: true, passesTolerance: true, scorecard: { semantic: 9 } };
   assert.throws(() => semanticPassGraph({ b: [bad] }, ["b"]), /no reviewed content hash/,
     "falling back to the id here would silently restore the reuse-cap bypass");
+});
+
+check("cross-batch reuse cap is enforced before global assignment, with current rows replaceable", () => {
+  const names = ["beat_00"];
+  const graph = semanticPassGraph({ beat_00: [alias("shared", 95, "sha256:reserved")] }, names);
+  const prior = [
+    { name: "old_a", candidateId: "old_a", fileSha256: "sha256:reserved" },
+    { name: "old_b", candidateId: "old_b", fileSha256: "sha256:reserved" },
+    { name: "old_c", candidateId: "old_c", fileSha256: "sha256:reserved" },
+  ];
+  const full = buildReservedReuseOwners(prior, []);
+  assert.equal(assignGlobally(graph, { reservedReuseOwners: full }).status, "SEMANTIC_PASS_GRAPH_INFEASIBLE",
+    "three prior owners consume the authoritative MAX_ASSET_REUSE capacity");
+  assert.deepEqual(assignPartial(graph, { reservedReuseOwners: full }).unresolved, names,
+    "partial assignment must leave a cap-blocked beat unresolved, not widen the frontier");
+
+  const two = buildReservedReuseOwners(prior.slice(0, 2), []);
+  const first = assignGlobally(graph, { reservedReuseOwners: two });
+  const second = assignGlobally(graph, { reservedReuseOwners: two });
+  assert.equal(first.status, "SEMANTIC_PASS_GRAPH_FEASIBLE", "two prior owners leave one lawful reuse");
+  assert.deepEqual(first, second, "reserved-owner assignment remains deterministic across restarts");
+  assert.equal(assignPartial(graph, { reservedReuseOwners: two }).selections[0].assetId, "shared");
+
+  const replaced = buildReservedReuseOwners(prior, ["old_a", "old_b"]);
+  assert.equal(assignGlobally(graph, { reservedReuseOwners: replaced }).status, "SEMANTIC_PASS_GRAPH_FEASIBLE",
+    "owners represented by the current review checkpoint are excluded exactly as the verifier does");
 });
 
 check("the selected candidate's own tier is reported, not the beat pool's best", () => {
