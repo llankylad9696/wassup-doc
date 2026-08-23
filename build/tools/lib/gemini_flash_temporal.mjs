@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {runLlmTask} from "./llm_client.mjs";
 import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
-import {providerBackoffSnapshot, recordProviderBackoff} from "./provider_rate_limits.mjs";
+import {providerBackoffSnapshot, recordProviderBackoff, reserveProviderDispatch, releaseProviderDispatch} from "./provider_rate_limits.mjs";
 import {
   buildTemporalFrameVerdictSchema,
   parseTemporalFrameVerdict,
@@ -148,42 +148,106 @@ export async function runGeminiFlashTemporalReview({
   if (!lane.qualified) return {fallback: true, retryable: true, errorClass: lane.reason || "temporal-flash-unavailable", contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL};
   if (!Array.isArray(frames) || frames.length === 0) return {fallback: true, retryable: false, errorClass: "temporal-frame-packet-invalid", error: "Flash temporal review requires an ordered frame packet", contract: GEMINI_FLASH_TEMPORAL_CONTRACT};
 
+  // Recheck and claim the exact model+contract at the provider-dispatch boundary. The lane state
+  // above is intentionally read-only and can race with a sibling worker that is still in flight.
+  // This durable lease closes that TOCTOU window: a sibling already holding a lease may finish,
+  // but any NEW caller after the first inadmissible response records the circuit is rejected before
+  // llmTask is entered. The endpoint/contract key keeps this circuit local to temporal work so image
+  // lanes remain schedulable.
+  const dispatch = reserveProviderDispatch(root, {
+    provider: "gemini",
+    model: GEMINI_FLASH_TEMPORAL_MODEL,
+    endpoint: GEMINI_FLASH_TEMPORAL_ENDPOINT,
+    contract: GEMINI_FLASH_TEMPORAL_CONTRACT,
+  });
+  if (!dispatch.acquired) {
+    return {
+      fallback: true,
+      retryable: false,
+      errorClass: "temporal-contract-circuited",
+      error: "temporal model+contract lane is circuited; no new dispatch permitted",
+      nextEligibleAt: dispatch.nextEligibleAt || null,
+      contract: GEMINI_FLASH_TEMPORAL_CONTRACT,
+      model: GEMINI_FLASH_TEMPORAL_MODEL,
+    };
+  }
+
   const prompt = buildPrompt({frames, semanticRequirement, systemText});
   const media = frames.map(frame => ({mimeType: String(frame.mimeType || "image/jpeg"), base64: String(frame.base64 || "")}));
-  const result = normalizeTemporalReviewResult(await llmTask(root, GEMINI_FLASH_TEMPORAL_TASK, {
-    systemText: prompt.systemText,
-    userText: prompt.userText,
-    media,
-    jsonMode: true,
-    responseJsonSchema: buildTemporalFrameVerdictSchema({frameCount: frames.length}),
-    episode,
-    transmissionPurpose: purpose,
-    disableCache: true,
-    routeProvenance: routeProvenance || {
-      requestedCapability: "temporal-video-review",
-      routeId: "direct-qualified-flash-temporal-adapter",
-      requestedProvider: "gemini",
-      requestedModel: GEMINI_FLASH_TEMPORAL_MODEL,
-      adapterContractVersion: GEMINI_FLASH_TEMPORAL_CONTRACT,
-    },
-  }), {
-    contract: GEMINI_FLASH_TEMPORAL_CONTRACT,
-    model: GEMINI_FLASH_TEMPORAL_MODEL,
-  });
+  let result;
+  try {
+    result = normalizeTemporalReviewResult(await llmTask(root, GEMINI_FLASH_TEMPORAL_TASK, {
+      systemText: prompt.systemText,
+      userText: prompt.userText,
+      media,
+      jsonMode: true,
+      responseJsonSchema: buildTemporalFrameVerdictSchema({frameCount: frames.length}),
+      episode,
+      transmissionPurpose: purpose,
+      disableCache: true,
+      routeProvenance: routeProvenance || {
+        requestedCapability: "temporal-video-review",
+        routeId: "direct-qualified-flash-temporal-adapter",
+        requestedProvider: "gemini",
+        requestedModel: GEMINI_FLASH_TEMPORAL_MODEL,
+        adapterContractVersion: GEMINI_FLASH_TEMPORAL_CONTRACT,
+      },
+    }), {
+      contract: GEMINI_FLASH_TEMPORAL_CONTRACT,
+      model: GEMINI_FLASH_TEMPORAL_MODEL,
+    });
+  } finally {
+    // A killed worker leaves only the bounded TTL lease; normal completion releases immediately.
+    releaseProviderDispatch(root, dispatch.dispatchId);
+  }
   if (result?.fallback) return {...result, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL};
+
+  // A sibling may have crossed the inadmissibility threshold while this request was in flight.
+  // Do not admit a now-untrusted response or turn it into a replacement/retry request; surface a
+  // typed lane-local circuit result instead. This is deliberately after the lease release so the
+  // state cannot retain a completed call as active work.
+  const postDispatchLane = geminiFlashTemporalLaneState(root, {episode, purpose});
+  if (postDispatchLane.reason === "temporal-contract-circuited") {
+    return {
+      fallback: true,
+      retryable: false,
+      errorClass: "temporal-contract-circuited-in-flight",
+      error: "temporal model+contract lane was circuited while this dispatch was in flight",
+      nextEligibleAt: postDispatchLane.nextEligibleAt || null,
+      contract: GEMINI_FLASH_TEMPORAL_CONTRACT,
+      model: GEMINI_FLASH_TEMPORAL_MODEL,
+      authoredBy: result?.authoredBy,
+    };
+  }
 
   let judgments;
   try {
     judgments = parseTemporalFrameVerdict(result.text, {frameCount: frames.length});
   } catch (error) {
     const circuit = circuitTemporalContract(root, {reason: error.message});
-    return {fallback: true, retryable: true, errorClass: error.code || "temporal-frame-verdict-invalid", error: error.message, nextEligibleAt: circuit.modelEligibleAt, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL, authoredBy: result?.authoredBy};
+    return {fallback: true, retryable: false, errorClass: error.code || "temporal-frame-verdict-invalid", error: error.message, nextEligibleAt: circuit.modelEligibleAt, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL, authoredBy: result?.authoredBy};
   }
   let reduced;
   try {
     reduced = reduceTemporalFrameVerdicts({frames, judgments, contract: TEMPORAL_FRAME_VERDICT_REDUCER_CONTRACT});
   } catch (error) {
     return {fallback: true, retryable: false, errorClass: "temporal-reducer-invalid", error: error.message, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL, authoredBy: result?.authoredBy};
+  }
+  // Recheck after parsing/reduction as well as before parsing. Another in-flight worker can
+  // circuit the lane between those awaits; admitting a response that completes after that point
+  // would turn the circuit into a soft advisory and allow retry amplification on the same lane.
+  const finalDispatchLane = geminiFlashTemporalLaneState(root, {episode, purpose});
+  if (finalDispatchLane.reason === "temporal-contract-circuited") {
+    return {
+      fallback: true,
+      retryable: false,
+      errorClass: "temporal-contract-circuited-in-flight",
+      error: "temporal model+contract lane was circuited while this dispatch was in flight",
+      nextEligibleAt: finalDispatchLane.nextEligibleAt || null,
+      contract: GEMINI_FLASH_TEMPORAL_CONTRACT,
+      model: GEMINI_FLASH_TEMPORAL_MODEL,
+      authoredBy: result?.authoredBy,
+    };
   }
   const actionWindow = reduced.actionWindow;
   if (!actionWindow) return {ok: false, reduced, observation: judgments, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL, reducerVersion: TEMPORAL_FRAME_VERDICT_REDUCER_VERSION, frameBindingDigest: frameBindingDigest(frames), authoredBy: result.authoredBy, transmissionAuthority: lane.transmissionAuthority};

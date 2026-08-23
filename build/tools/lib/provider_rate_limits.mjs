@@ -263,6 +263,83 @@ function withStateLock(target, fn) {
   }
   try { return fn(); } finally { try { fs.rmSync(lock, {recursive:true,force:true}); } catch {} }
 }
+
+// A provider observation is written after a response arrives.  That is sufficient for ordinary
+// quota backoff, but it leaves a small TOCTOU window for capability lanes: several temporal
+// workers can all pass the pre-dispatch snapshot before the first malformed response circuits the
+// exact model+contract.  Keep a short-lived, durable dispatch lease beside the same state file so
+// every NEW dispatch rechecks the circuit under the state lock.  In-flight calls retain their lease
+// until completion; once one of them records a circuit, later callers fail closed without probing
+// a replacement model or amplifying retries.  The lease is lane-specific and expires defensively
+// if a worker is killed, so it cannot stall unrelated image/provider work forever.
+export function reserveProviderDispatch(root, {
+  provider,
+  model,
+  endpoint = "*",
+  scope = "project-model-endpoint",
+  scopeIdHash = null,
+  contract = null,
+  nowMs = Date.now(),
+  ttlMs = 120_000,
+  file = "build/runtime/provider_rate_limit_state.json",
+} = {}) {
+  const target = path.join(root, file);
+  return withStateLock(target, () => {
+    const state = loadLimitState(root, file);
+    state.dispatches ||= {};
+    for (const [id, row] of Object.entries(state.dispatches)) {
+      if (!row?.expiresAt || Date.parse(row.expiresAt) <= nowMs) delete state.dispatches[id];
+    }
+    const snapshot = providerBackoffSnapshot(root, {
+      state,
+      provider,
+      model,
+      endpoint,
+      scopeIdHash,
+      nowMs,
+    });
+    if (snapshot.modelCooling || snapshot.providerCooling) {
+      // Persist cleanup even when this caller is rejected; this keeps the state deterministic
+      // across a restart and avoids treating an expired peer as an active in-flight call.
+      saveLimitState(root, state, file);
+      return {
+        acquired: false,
+        reason: "provider-circuit-active",
+        nextEligibleAt: snapshot.nextEligibleAt,
+        modelEligibleAt: snapshot.modelEligibleAt,
+        providerEligibleAt: snapshot.providerEligibleAt,
+      };
+    }
+    const dispatchId = crypto.randomUUID();
+    const lease = {
+      dispatchId,
+      provider: String(provider || "generic").toLowerCase(),
+      model: String(model || ""),
+      endpoint: String(endpoint || "*"),
+      scope,
+      scopeIdHash: scopeIdHash || null,
+      contract: contract || null,
+      startedAt: new Date(nowMs).toISOString(),
+      expiresAt: new Date(nowMs + Math.max(1_000, Number(ttlMs) || 120_000)).toISOString(),
+    };
+    state.dispatches[dispatchId] = lease;
+    saveLimitState(root, state, file);
+    return {acquired: true, ...lease};
+  });
+}
+
+export function releaseProviderDispatch(root, dispatchId, {file = "build/runtime/provider_rate_limit_state.json"} = {}) {
+  if (!dispatchId) return false;
+  const target = path.join(root, file);
+  return withStateLock(target, () => {
+    const state = loadLimitState(root, file);
+    const existed = Boolean(state.dispatches?.[dispatchId]);
+    if (state.dispatches) delete state.dispatches[dispatchId];
+    saveLimitState(root, state, file);
+    return existed;
+  });
+}
+
 export function recordLimitObservation(root, observation, options={}) {
   const file = options.file || "build/runtime/provider_rate_limit_state.json";
   const target = path.join(root, file);

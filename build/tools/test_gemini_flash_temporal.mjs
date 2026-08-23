@@ -6,7 +6,7 @@ import path from "node:path";
 import {geminiFlashTemporalLaneState, runGeminiFlashTemporalReview, normalizeTemporalReviewResult, temporalReviewRequired, temporalFlashFallbackRequired, GEMINI_FLASH_TEMPORAL_CAPABILITY_FILE, GEMINI_FLASH_TEMPORAL_CONTRACT, GEMINI_FLASH_TEMPORAL_ENDPOINT, GEMINI_FLASH_TEMPORAL_MODEL} from "./lib/gemini_flash_temporal.mjs";
 import {buildTemporalFrameVerdictSchema} from "./lib/temporal_frame_verdict.mjs";
 import {activateBuildDelegation, authorizeMediaReviewTransmission} from "./lib/build_delegation.mjs";
-import {recordProviderBackoff} from "./lib/provider_rate_limits.mjs";
+import {recordProviderBackoff, providerBackoffSnapshot} from "./lib/provider_rate_limits.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-flash-temporal-"));
 const testEpisode = `EP${"9".repeat(3)}`;
@@ -39,6 +39,63 @@ assert.equal(temporalReviewRequired({isVideo: false, actionRequired: true}), fal
 assert.equal(temporalReviewRequired({isVideo: true, actionRequired: true}), true, "action-required video must enter the temporal lane");
 assert.equal(temporalFlashFallbackRequired({liveMatchesPlan: false, liveQualified: true, liveTransportDeferred: false}), true, "healthy Live must not suppress the exact direct Flash plan");
 assert.equal(temporalFlashFallbackRequired({liveMatchesPlan: true, liveQualified: true, liveTransportDeferred: false}), false, "matching healthy Live plan may remain on Live");
+
+// CONCURRENT CIRCUIT REGRESSION. Two requests can already hold a dispatch lease when the first
+// malformed response trips the exact model+contract circuit. Both in-flight calls are allowed to
+// finish, but the second response is typed/rejected and a NEW caller is refused before its injected
+// provider function is entered. No replacement/retry amplification is permitted.
+const temporalFrames = [
+  {frameIndex: 0, timestampSec: 0, frameHash: "frame-0", mimeType: "image/jpeg", base64: "AA=="},
+  {frameIndex: 1, timestampSec: 1, frameHash: "frame-1", mimeType: "image/jpeg", base64: "AA=="},
+  {frameIndex: 2, timestampSec: 2, frameHash: "frame-2", mimeType: "image/jpeg", base64: "AA=="},
+];
+const validTemporalText = JSON.stringify({frames: temporalFrames.map(frame => ({
+  frameIndex: frame.frameIndex,
+  semantic: true,
+  action: true,
+  confidence: 0.95,
+}))});
+let concurrentCalls = 0;
+let releaseConcurrentCalls;
+const concurrentGate = new Promise(resolve => { releaseConcurrentCalls = resolve; });
+const concurrentTask = async () => {
+  const call = concurrentCalls++;
+  await concurrentGate;
+  return {
+    text: call === 0 ? "{ malformed temporal output" : validTemporalText,
+    authoredBy: {provider: "gemini", model: GEMINI_FLASH_TEMPORAL_MODEL},
+  };
+};
+const firstInFlight = runGeminiFlashTemporalReview({root, episode: testEpisode, purpose: "candidate-review", frames: temporalFrames, llmTask: concurrentTask});
+const secondInFlight = runGeminiFlashTemporalReview({root, episode: testEpisode, purpose: "candidate-review", frames: temporalFrames, llmTask: concurrentTask});
+// Both calls must have claimed their leases before either provider result is released.
+await new Promise(resolve => setTimeout(resolve, 25));
+assert.equal(concurrentCalls, 2, "concurrent temporal workers should be in flight before circuit transition");
+releaseConcurrentCalls();
+const [firstInFlightResult, secondInFlightResult] = await Promise.all([firstInFlight, secondInFlight]);
+assert.equal(firstInFlightResult.fallback, true, "malformed in-flight temporal output must fail closed");
+assert.equal(firstInFlightResult.retryable, false, "circuit-triggering malformed output must not earn a replacement retry");
+assert.match(String(firstInFlightResult.errorClass), /TEMPORAL_FRAME_VERDICT|temporal-frame-verdict/i);
+assert.equal(secondInFlightResult.fallback, true, "a sibling finishing after the circuit must not admit evidence");
+assert.equal(secondInFlightResult.errorClass, "temporal-contract-circuited-in-flight", "in-flight sibling must be typed as circuit-rejected");
+let postCircuitProviderCalls = 0;
+const postCircuitResult = await runGeminiFlashTemporalReview({
+  root,
+  episode: testEpisode,
+  purpose: "candidate-review",
+  frames: temporalFrames,
+  llmTask: async () => { postCircuitProviderCalls += 1; return {text: validTemporalText}; },
+});
+assert.equal(postCircuitProviderCalls, 0, "no provider function may run after the temporal circuit is active");
+assert.equal(postCircuitResult.errorClass, "temporal-contract-circuited", "new temporal dispatch must return the typed lane circuit");
+const imageLaneAfterTemporalCircuit = providerBackoffSnapshot(root, {
+  provider: "gemini",
+  model: GEMINI_FLASH_TEMPORAL_MODEL,
+  endpoint: "s15-image-semantic-contract",
+});
+assert.equal(imageLaneAfterTemporalCircuit.modelCooling, false, "temporal circuit must not cool an independent image endpoint");
+const providerStateAfterConcurrency = JSON.parse(fs.readFileSync(path.join(root, "build", "runtime", "provider_rate_limit_state.json"), "utf8"));
+assert.equal(Object.keys(providerStateAfterConcurrency.dispatches || {}).length, 0, "completed/in-flight temporal leases must be released");
 recordProviderBackoff(root, {provider: "gemini", model: GEMINI_FLASH_TEMPORAL_MODEL, endpoint: GEMINI_FLASH_TEMPORAL_ENDPOINT, classification: "rate-limited", retryAfterMs: 15 * 60 * 1000, source: "test-temporal-contract-circuit"});
 const circuited = geminiFlashTemporalLaneState(root, {episode: testEpisode});
 assert.equal(circuited.qualified, false, "inadmissible temporal output must circuit the exact model/contract lane");
