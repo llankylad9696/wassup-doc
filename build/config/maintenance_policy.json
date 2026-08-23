@@ -29,6 +29,13 @@
       "ttlSeconds": 86400,
       "maxDeletesPerStartup": 100,
       "maxScansPerStartup": 1000
+    },
+    "mediaReviewCache": {
+      "ttlSeconds": 86400,
+      "maxDirsPerStartup": 1,
+      "maxBytesPerStartup": 2147483648,
+      "maxScansPerStartup": 64,
+      "maxFilesPerDir": 20000
     }
   }
 }

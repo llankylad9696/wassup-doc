@@ -54,9 +54,96 @@ function firstEmbeddedJson(raw){
 
 const boundedDiagnostic=value=>String(value||"").trim().slice(0,2000);
 const boundedInteger=(value,fallback)=>Number.isInteger(Number(value))&&Number(value)>=0?Number(value):fallback;
+const validBatchHash=value=>/^[a-f0-9]{64}$/i.test(String(value||""));
+const mediaBatchToken=value=>crypto.createHash("sha256").update(String(value||"")).digest("hex").slice(0,24);
 function resultDiagnostic(result){
   const status=result?.status===null||result?.status===undefined?"null":String(result.status), signal=result?.signal||"none", stderr=boundedDiagnostic(result?.stderr)||"<empty>";
   return `status=${status} signal=${signal} stderr=${stderr}`;
+}
+
+function activeBatchHashes(root){
+  const hashes=[];
+  const add=value=>{if(validBatchHash(value))hashes.push(String(value).toLowerCase());};
+  add(readJson(path.join(root,"assets","history","_review","candidates.json"))?.batchHash);
+  const jobsRoot=path.join(root,"production","jobs");
+  if(!fs.existsSync(jobsRoot))return hashes;
+  let jobEntries=[];
+  try{jobEntries=fs.readdirSync(jobsRoot,{withFileTypes:true}).filter(entry=>entry.isDirectory()).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,64);}catch{return hashes;}
+  for(const entry of jobEntries){
+    const job=readJson(path.join(jobsRoot,entry.name,"job.json"));
+    const status=String(job?.state?.status||"").toLowerCase();
+    if(!["running","claimed","active","in-progress","in_progress"].includes(status))continue;
+    const orders=readJson(path.join(jobsRoot,entry.name,"work_orders.json"));
+    for(const order of Object.values(orders?.orders||{})){
+      if(order?.claimedBy||["running","claimed","active","in-progress","in_progress"].includes(String(order?.status||"").toLowerCase()))add(order.batchHash);
+    }
+  }
+  return hashes;
+}
+
+// REVIEW CACHE MAINTENANCE (2026-08-23): materialized source/review objects are disposable
+// derivatives, not S15 evidence. Keep cleanup at the batch-directory boundary so a stale
+// partial object cannot be mistaken for a current candidate artifact. The caller supplies the
+// current/active full batch hashes; without a trusted hash this deliberately does nothing.
+export function sweepExpiredMediaReviewCache({
+  root=process.cwd(),
+  now=Date.now(),
+  ttlMs=86_400_000,
+  maxDirs=1,
+  maxBytes=2*1024*1024*1024,
+  maxScans=64,
+  maxFilesPerDir=20_000,
+  preserveBatchHashes=activeBatchHashes(root),
+}={}){
+  const projectRoot=path.resolve(root), cacheDir=path.resolve(projectRoot,"build","runtime","media-cache","review");
+  const expectedParent=path.join(projectRoot,"build","runtime","media-cache");
+  if(path.dirname(cacheDir)!==expectedParent)throw new Error("media-review cache path escaped project root");
+  const currentMs=now instanceof Date?now.getTime():Number(now);
+  if(!Number.isFinite(currentMs)||!Number.isFinite(ttlMs)||ttlMs<0)throw new Error("media-review cache sweep requires finite now and non-negative ttlMs");
+  if(!Number.isInteger(maxDirs)||maxDirs<0||!Number.isInteger(maxScans)||maxScans<0||!Number.isInteger(maxFilesPerDir)||maxFilesPerDir<0||!Number.isFinite(maxBytes)||maxBytes<0)throw new Error("media-review cache sweep bounds are invalid");
+  const preserve=new Set((Array.isArray(preserveBatchHashes)?preserveBatchHashes:[]).filter(validBatchHash).map(mediaBatchToken));
+  const result={directory:cacheDir,scanned:0,expired:0,deleted:0,deletedBytes:0,skipped:0,preserved:preserve.size,bounded:false,reason:null};
+  if(preserve.size===0){result.reason="no-trusted-batch";return result;}
+  if(!fs.existsSync(cacheDir))return result;
+  const cacheStat=fs.lstatSync(cacheDir);
+  if(!cacheStat.isDirectory()||cacheStat.isSymbolicLink())throw new Error("media-review cache path is not a real directory");
+  const entries=fs.readdirSync(cacheDir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name));
+  const inspectDirectory=(directory,byteLimit)=>{
+    let bytes=0,files=0,temporary=false,unsafe=false;
+    const stack=[directory];
+    while(stack.length){
+      const current=stack.pop();
+      for(const entry of fs.readdirSync(current,{withFileTypes:true})){
+        const file=path.join(current,entry.name);
+        if(entry.isSymbolicLink()){unsafe=true;continue;}
+        if(entry.isDirectory()){stack.push(file);continue;}
+        if(!entry.isFile())continue;
+        files+=1;if(files>maxFilesPerDir)return{ok:false,bytes,fileCount:files,temporary,unsafe,reason:"file-bound"};
+        if(entry.name.includes(".tmp"))temporary=true;
+        try{bytes+=fs.statSync(file).size;}catch{unsafe=true;continue;}
+        if(bytes>byteLimit)return{ok:false,bytes,fileCount:files,temporary,unsafe,reason:"byte-bound"};
+      }
+    }
+    return{ok:!temporary&&!unsafe,bytes,fileCount:files,temporary,unsafe,reason:temporary?"temporary-object":unsafe?"unsafe-entry":null};
+  };
+  for(const entry of entries){
+    if(result.scanned>=maxScans){result.bounded=true;break;}
+    result.scanned+=1;
+    if(!entry.isDirectory()||entry.isSymbolicLink()||!/^[a-f0-9]{24}$/.test(entry.name)){result.skipped+=1;continue;}
+    if(preserve.has(entry.name)){result.skipped+=1;continue;}
+    const directory=path.resolve(cacheDir,entry.name), relative=path.relative(cacheDir,directory);
+    if(!relative||relative.startsWith(".."+path.sep)||path.isAbsolute(relative)||path.dirname(directory)!==cacheDir){result.skipped+=1;continue;}
+    let stat;try{stat=fs.lstatSync(directory);}catch{result.skipped+=1;continue;}
+    if(!stat.isDirectory()||stat.isSymbolicLink()||currentMs-stat.mtimeMs<=ttlMs){result.skipped+=1;continue;}
+    result.expired+=1;
+    if(result.deleted>=maxDirs){result.bounded=true;continue;}
+    const remainingBytes=Math.max(0,maxBytes-result.deletedBytes), inspected=inspectDirectory(directory,remainingBytes);
+    if(!inspected.ok){result.skipped+=1;if(inspected.reason==="byte-bound"||inspected.reason==="file-bound")result.bounded=true;continue;}
+    try{fs.rmSync(directory,{recursive:true,force:true});result.deleted+=1;result.deletedBytes+=inspected.bytes;}catch(error){if(error?.code!=="ENOENT")result.skipped+=1;}
+  }
+  if(result.scanned<entries.length&&result.scanned>=maxScans)result.bounded=true;
+  if(result.deleted>=maxDirs&&entries.some(entry=>entry.isDirectory()&&!entry.isSymbolicLink()))result.bounded=true;
+  return result;
 }
 
 function parseJsonStdout(result,label){
@@ -115,7 +202,7 @@ export function inspectMaintenance({root=process.cwd(),now=new Date(),policy=loa
   return{skills,providerDocs:docs,llmCapabilities:llm,openCodeGo:openCode,providerLimits};
 }
 
-export async function ensureMaintenance({root=process.cwd(),now=new Date(),policy=loadMaintenancePolicy(root),runHyperframes=hyperframes,probeProviders=refreshProviderDocs,refreshLlm=refreshLlmCapabilities,refreshWorkers=refreshModelCatalog,refreshLimits=refreshProviderLimits,sweepProviderSearchCache=sweepExpiredProviderSearchCache,inspectGate=inspectGateIntegrity}={}){
+export async function ensureMaintenance({root=process.cwd(),now=new Date(),policy=loadMaintenancePolicy(root),runHyperframes=hyperframes,probeProviders=refreshProviderDocs,refreshLlm=refreshLlmCapabilities,refreshWorkers=refreshModelCatalog,refreshLimits=refreshProviderLimits,sweepProviderSearchCache=sweepExpiredProviderSearchCache,sweepMediaReviewCache=sweepExpiredMediaReviewCache,inspectGate=inspectGateIntegrity}={}){
   if(process.env.PRODUCTION_AGENT==="user")throw new Error("maintenance refuses inherited PRODUCTION_AGENT=user authority");
   const gateBefore=inspectGate(root);if(!gateBefore.ok)throw new Error(`maintenance requires a clean gate baseline: ${gateBefore.reason||"gate not ready"}`);
   const initial=inspectMaintenance({root,now,policy,runHyperframes}), actions=[], d=policy.domains;
@@ -146,6 +233,18 @@ export async function ensureMaintenance({root=process.cwd(),now=new Date(),polic
     maxScans: boundedInteger(cachePolicy.maxScansPerStartup, 1000),
   });
   actions.push({domain:"providerSearchCache",action:"swept",scanned:cacheSweep.scanned,expired:cacheSweep.expired,deleted:cacheSweep.deleted,bounded:cacheSweep.bounded});
+  const mediaCachePolicy=d.mediaReviewCache||{};
+  const mediaCacheSweep=sweepMediaReviewCache({
+    root,
+    now,
+    ttlMs:Math.max(0,Number(mediaCachePolicy.ttlSeconds??86400)*1000),
+    maxDirs:boundedInteger(mediaCachePolicy.maxDirsPerStartup,1),
+    maxBytes:Math.max(0,Number(mediaCachePolicy.maxBytesPerStartup??(2*1024*1024*1024))),
+    maxScans:boundedInteger(mediaCachePolicy.maxScansPerStartup,64),
+    maxFilesPerDir:boundedInteger(mediaCachePolicy.maxFilesPerDir,20_000),
+    preserveBatchHashes:activeBatchHashes(root),
+  });
+  actions.push({domain:"mediaReviewCache",action:"swept",scanned:mediaCacheSweep.scanned,expired:mediaCacheSweep.expired,deleted:mediaCacheSweep.deleted,deletedBytes:mediaCacheSweep.deletedBytes,preserved:mediaCacheSweep.preserved,bounded:mediaCacheSweep.bounded,reason:mediaCacheSweep.reason||null});
   const gateAfter=inspectGate(root);if(!gateAfter.ok)throw new Error(`maintenance changed protected control-plane bytes: ${gateAfter.reason||"gate drift"}`);
   const final=inspectMaintenance({root,now,policy,runHyperframes}), failed=Object.entries(final).filter(([key,value])=>key==="skills"?value.stale:value.fresh===false);
   if(failed.length)throw new Error(`maintenance validation failed: ${failed.map(([key])=>key).join(", ")}`);
