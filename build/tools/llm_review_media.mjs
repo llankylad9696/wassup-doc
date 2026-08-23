@@ -51,7 +51,7 @@ import { GEMINI_LIVE_TEMPORAL_CONTRACT } from "./lib/gemini_live_temporal.mjs";
 import { runGeminiFlashTemporalReview, geminiFlashTemporalLaneState, GEMINI_FLASH_TEMPORAL_CONTRACT, normalizeTemporalReviewResult, temporalReviewRequired, temporalFlashFallbackRequired } from "./lib/gemini_flash_temporal.mjs";
 import { decodeFrontierMarkerScope, ledgerHydrationCandidateIds } from "./lib/review_frontier_scope.mjs";
 import { assessS15StoredVerdict, sealS15MissingReviewScope } from "./lib/s15_exact_review_scope.mjs";
-import { normalizeS15VerifierExclusionState, recordS15VerifierRejection, supersedeS15VerifierRejection } from "./lib/s15_verifier_exclusions.mjs";
+import { isS15VerifierEdgeExcluded, normalizeS15VerifierExclusionState, recordS15VerifierRejection, supersedeS15VerifierRejection } from "./lib/s15_verifier_exclusions.mjs";
 import { hydrateStoredSelectionEvidence, partialSelectionNeedsStoredHydration } from "./lib/terminal_assignment.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
@@ -1117,6 +1117,7 @@ if (FRONTIER_ONLY) {
     recoveryId: marker?.recoveryId,
     frontierDigest: marker?.frontierDigest,
     pairs: exactFrontierPairs,
+    verifierExclusions: selectionDoc.verifierExclusions,
   });
   if (!exactReviewScope.ok) {
     console.error(`llm_review_media: refusing unsealed exact S15 frontier (${exactReviewScope.reason || exactReviewScope.errorClass})`);
@@ -1127,7 +1128,7 @@ if (FRONTIER_ONLY) {
     console.error(`llm_review_media: sealed S15 frontier has no pair rows for ${missingSummaryUnits} missing review unit(s); refusing broad fallback`);
     process.exit(3);
   }
-  console.error(`llm_review_media: sealed exact S15 scope ${exactReviewScope.counts.activeMissingUnits} missing unit(s) (${exactReviewScope.counts.imageMissingUnits} image, ${exactReviewScope.counts.temporalMissingUnits} temporal); skipped ${exactReviewScope.counts.evidenceBearingUnits} evidence-bearing unit(s) provider-free`);
+  console.error(`llm_review_media: sealed exact S15 scope ${exactReviewScope.counts.activeMissingUnits} missing unit(s) (${exactReviewScope.counts.imageMissingUnits} image, ${exactReviewScope.counts.temporalMissingUnits} temporal); skipped ${exactReviewScope.counts.evidenceBearingUnits} evidence-bearing and ${exactReviewScope.counts.excludedUnits || 0} canonically rejected unit(s) provider-free`);
 }
 // A verifier-repair continuation may target a hash-bound row that is already present in the
 // resumable checkpoint but failed the independent winner contract. Do not delete that historical
@@ -1515,11 +1516,21 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
 }
 
 // Review exactly ONE candidate and return its scored result -- never picks, just reports.
-async function reviewCandidate(name, record, candidate, precomputed = null, options = {}) {
-  const exactDispatchUnit = exactDispatchUnitFor(name, candidate);
-  if (exactReviewScope && !exactDispatchUnit) {
-    return {ok: false, candidate, fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", error: `candidate ${candidate.id} is not an active hash-bound unit in the sealed S15 continuation`};
-  }
+  async function reviewCandidate(name, record, candidate, precomputed = null, options = {}) {
+    const exactDispatchUnit = exactDispatchUnitFor(name, candidate);
+    if (exactReviewScope && !exactDispatchUnit) {
+      return {ok: false, candidate, fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", error: `candidate ${candidate.id} is not an active hash-bound unit in the sealed S15 continuation`};
+    }
+    const priorVerdict = (selectionDoc.candidateVerdicts?.[name] || []).find(row => String(row?.id || "") === String(candidate?.id || "") && String(row?.contentHash || "").toLowerCase() === String(candidate?.reviewEvidence?.artifactSha256 || "").toLowerCase());
+    const verifierIdentity = {
+      allocationId: name,
+      candidateId: candidate?.id,
+      artifactHash: candidate?.reviewEvidence?.artifactSha256,
+      reviewContract: exactDispatchUnit?.reviewContract || priorVerdict?.reviewContract || selectionDoc.reviewContractSha256 || REVIEW_CONTRACT_SHA256,
+    };
+    if (isS15VerifierEdgeExcluded(selectionDoc.verifierExclusions, verifierIdentity)) {
+      return {ok: false, candidate, retryable: false, errorClass: "s15-verifier-rejected", error: "hash-bound candidate edge is canonically verifier-rejected; checkpoint/cache/provider reuse is forbidden"};
+    }
   // The sealed S15 capability, not the candidate file extension or a stale beat-level action flag,
   // owns whether this exact unit enters the temporal lane. Contextual video candidates in the
   // image-semantic frontier must be reviewed from their hash-bound strip; only the eight
@@ -1641,6 +1652,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
           candidateId: candidate.id,
           artifactHash: contentSha256,
           dispatchSeal: exactDispatchSeal,
+          verifierExclusions: selectionDoc.verifierExclusions,
           reviewUnits: exactDispatchUnit ? [exactDispatchUnit] : [],
         }}),
         {contract: GEMINI_LIVE_TEMPORAL_CONTRACT, model: GEMINI_LIVE_MODEL},
@@ -1675,6 +1687,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
           candidateId: candidate.id,
           artifactHash: contentSha256,
           dispatchSeal: exactDispatchSeal,
+          verifierExclusions: selectionDoc.verifierExclusions,
           reviewUnits: exactDispatchUnit ? [exactDispatchUnit] : [],
         }}),
         {contract: GEMINI_FLASH_TEMPORAL_CONTRACT},
@@ -1733,7 +1746,7 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
     const cachePolicy = exactReviewScope
       ? {disableCache: candidate.mediaType === "video" && exactActionRequired}
       : {disableCache: candidate.mediaType === "video" && actionRequiredFor(record)};
-    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: temporalPrompt + retryNote, media: reviewMedia, jsonMode: true, responseJsonSchema, episode: EP, ...cachePolicy, freeFirstOnly: Boolean(temporalPacket), routeProvenance: {candidateId: candidate.id, artifactHash: contentSha256, reviewContractSha256, dispatchSeal: exactDispatchSeal, reviewUnits: exactDispatchUnit ? [exactDispatchUnit] : []} }));
+    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: temporalPrompt + retryNote, media: reviewMedia, jsonMode: true, responseJsonSchema, episode: EP, ...cachePolicy, freeFirstOnly: Boolean(temporalPacket), routeProvenance: {candidateId: candidate.id, artifactHash: contentSha256, reviewContractSha256, dispatchSeal: exactDispatchSeal, verifierExclusions: selectionDoc.verifierExclusions, reviewUnits: exactDispatchUnit ? [exactDispatchUnit] : []} }));
     if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
     return result;
   });
@@ -1928,7 +1941,7 @@ async function comparativeAttempts(name, record, candidates) {
   if (!batch) return null;
   reviewMetrics.comparativeBatches += 1;
   const attempted = await parseVerdictWithRetry(async (retryNote) => {
-    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: batch.userText + retryNote, media: batch.media, jsonMode: true, episode: EP, routeProvenance: {reviewContractSha256: REVIEW_CONTRACT_SHA256, dispatchSeal: exactDispatchSeal, reviewUnits: exactUnits} }));
+    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: batch.userText + retryNote, media: batch.media, jsonMode: true, episode: EP, routeProvenance: {reviewContractSha256: REVIEW_CONTRACT_SHA256, dispatchSeal: exactDispatchSeal, verifierExclusions: selectionDoc.verifierExclusions, reviewUnits: exactUnits} }));
     if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
     return result;
   });

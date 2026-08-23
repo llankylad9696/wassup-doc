@@ -3,6 +3,7 @@
 // hash-bound review units.  It never discovers candidates, widens a frontier, or contacts a
 // provider.  Keeping this boundary side-effect free makes the provider-dispatch guard testable.
 import { validateSelection } from "./review.mjs";
+import { isS15VerifierEdgeExcluded } from "./s15_verifier_exclusions.mjs";
 
 const SHA256 = /^[a-f0-9]{64}$/i;
 
@@ -90,7 +91,7 @@ function normalizeUnit(unit) {
  * never enter active provider work.  An empty active set is valid and remains empty: callers must
  * not turn it into a broad candidate selection.
  */
-export function sealS15MissingReviewScope({summary, episode, stage = "S15", batchHash, recoveryId, frontierDigest, pairs = []} = {}) {
+export function sealS15MissingReviewScope({summary, episode, stage = "S15", batchHash, recoveryId, frontierDigest, pairs = [], verifierExclusions = null} = {}) {
   if (!summary || summary.status !== "read-only-plan" || text(summary.episode) !== text(episode) || text(summary.stage) !== text(stage)) {
     return invalidScope("dispatch summary is absent, foreign, or not a read-only plan");
   }
@@ -120,6 +121,7 @@ export function sealS15MissingReviewScope({summary, episode, stage = "S15", batc
 
   const activePairs = [];
   const evidencePairs = [];
+  const excludedPairs = [];
   const skippedPairs = [];
   const seen = new Set();
   const idsByName = new Map();
@@ -151,6 +153,15 @@ export function sealS15MissingReviewScope({summary, episode, stage = "S15", batc
       skippedPairs.push(sealed);
       continue;
     }
+    if (isS15VerifierEdgeExcluded(verifierExclusions, {
+      allocationId: pair.allocationId,
+      candidateId: pair.candidateId,
+      reviewContract: unit.reviewContract,
+      artifactHash: unit.artifactHash,
+    })) {
+      excludedPairs.push(sealed);
+      continue;
+    }
     activePairs.push(sealed);
     const ids = idsByName.get(pair.name) || [];
     if (!ids.includes(pair.candidateId)) ids.push(pair.candidateId);
@@ -167,6 +178,7 @@ export function sealS15MissingReviewScope({summary, episode, stage = "S15", batc
     pairs: [...activePairs],
     activePairs,
     evidencePairs,
+    excludedPairs,
     skippedPairs,
     idsByName,
     hydrationIdsByName,
@@ -177,6 +189,7 @@ export function sealS15MissingReviewScope({summary, episode, stage = "S15", batc
       evidenceBearingUnits: evidencePairs.length,
       imageMissingUnits: activePairs.filter(pair => pair.capability === "image-semantic").length,
       temporalMissingUnits: activePairs.filter(pair => pair.capability === "temporal-video-review").length,
+      excludedUnits: excludedPairs.length,
     },
   };
 }
@@ -192,7 +205,7 @@ export function dispatchUnitIsSealedMissing({scope, unit} = {}) {
  * Provider-boundary check against a freshly read summary.  The caller must provide the exact
  * continuation seal and the full unit identity; a candidate id alone is intentionally insufficient.
  */
-export function dispatchUnitMatchesSummary({summary, seal, unit} = {}) {
+export function dispatchUnitMatchesSummary({summary, seal, unit, verifierExclusions = null} = {}) {
   if (!summary || summary.status !== "read-only-plan" || !seal || text(summary.episode) !== text(seal.episode) || text(summary.stage) !== text(seal.stage || "S15") || text(summary.batchHash) !== text(seal.batchHash) || text(summary.recoveryId) !== text(seal.recoveryId) || text(summary.frontierDigest) !== text(seal.frontierDigest)) {
     return invalidScope("provider dispatch seal does not match the current read-only summary", {unit});
   }
@@ -200,6 +213,12 @@ export function dispatchUnitMatchesSummary({summary, seal, unit} = {}) {
   const candidates = (Array.isArray(summary.units) ? summary.units : []).filter(row =>
     text(row?.candidateId) === text(unit?.candidateId) && Array.isArray(row?.allocationIds) && row.allocationIds.map(text).includes(allocationId) && text(row?.reviewContract) === text(unit?.reviewContract) && text(row?.artifactHash).toLowerCase() === text(unit?.artifactHash).toLowerCase());
   if (candidates.length !== 1) return invalidScope(candidates.length ? "provider dispatch unit is ambiguous in the current summary" : "provider dispatch unit is absent from the current summary", {unit, matches: candidates.length});
+  if (isS15VerifierEdgeExcluded(verifierExclusions, {
+    allocationId,
+    candidateId: unit.candidateId,
+    reviewContract: unit.reviewContract,
+    artifactHash: unit.artifactHash,
+  })) return invalidScope("provider dispatch unit is canonically verifier-rejected", {unit});
   if (Array.isArray(candidates[0].evidenceSources) && candidates[0].evidenceSources.length > 0 && candidates[0].evidenceValidation?.admissible === true) return invalidScope("provider dispatch unit already has admissible hash-bound evidence", {unit, evidenceSources: candidates[0].evidenceSources});
   return {ok: true, key: s15ReviewUnitKey({allocationId, candidateId: unit.candidateId, reviewContract: unit.reviewContract, artifactHash: unit.artifactHash})};
 }

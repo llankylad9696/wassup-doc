@@ -68,6 +68,7 @@ export function resolveDispatchRoute({taskName = "", spec = {}, routing = {}, in
     artifactHash: supplied?.artifactHash == null ? null : String(supplied.artifactHash),
     directBypassReason: supplied?.directBypassReason || supplied?.bypassReason || null,
     dispatchSeal: supplied?.dispatchSeal || null,
+    verifierExclusions: supplied?.verifierExclusions || null,
     reviewUnits: Array.isArray(supplied?.reviewUnits)
       ? supplied.reviewUnits.map(unit => ({...unit}))
       : (supplied?.reviewUnit ? [{...supplied.reviewUnit}] : []),
@@ -1385,7 +1386,7 @@ export async function runLlmTask(root, taskName, input = {}) {
       return {fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", reason: "exact S15 dispatch seal carries no review units", text: "", usage: {}, costUsd: 0, routeProvenance: resolvedRoute};
     }
     for (const unit of units) {
-      const check = dispatchUnitMatchesSummary({summary, seal: resolvedRoute.dispatchSeal, unit});
+      const check = dispatchUnitMatchesSummary({summary, seal: resolvedRoute.dispatchSeal, unit, verifierExclusions: resolvedRoute.verifierExclusions || null});
       if (!check.ok) {
         return {fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", reason: check.reason, text: "", usage: {}, costUsd: 0, routeProvenance: {...resolvedRoute, scopeError: check.reason}};
       }

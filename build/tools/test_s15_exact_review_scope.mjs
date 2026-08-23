@@ -7,6 +7,7 @@ import {
   sealS15MissingReviewScope,
   s15ReviewUnitKey,
 } from "./lib/s15_exact_review_scope.mjs";
+import {recordS15VerifierRejection} from "./lib/s15_verifier_exclusions.mjs";
 
 const hash = (char) => char.repeat(64);
 const episode = "fixture-episode";
@@ -52,6 +53,7 @@ assert.deepEqual(scope.counts, {
   evidenceBearingUnits: 82,
   imageMissingUnits: 102,
   temporalMissingUnits: 8,
+  excludedUnits: 0,
 });
 assert.equal(scope.idsByName.size, 110);
 assert.equal(scope.idsByName.get("allocation-000").length, 1);
@@ -89,6 +91,12 @@ assert.equal(dispatchUnitMatchesSummary({summary, seal, unit: active}).ok, true)
 const evidenceSummary = {...summary, units: summary.units.map(row => row.allocationIds[0] === active.allocationId ? {...row, evidenceSources: ["shared-ledger"], evidenceValidation: {admissible: true, role: "winner", errors: []}} : row)};
 assert.equal(dispatchUnitMatchesSummary({summary: evidenceSummary, seal, unit: active}).ok, false, "dispatch recheck subtracts newly admissible evidence");
 assert.equal(s15ReviewUnitKey(active), active.unitKey);
+const canonicalExclusion = recordS15VerifierRejection(null, {identity: active, reason: "fixture-verifier-rejection", errors: ["invalid selected winner"]});
+const excludedScope = sealS15MissingReviewScope({...seal, summary, pairs: [{name: active.name, allocationId: active.allocationId, candidateId: active.candidateId}], verifierExclusions: canonicalExclusion});
+assert.equal(excludedScope.ok, true);
+assert.equal(excludedScope.counts.activeMissingUnits, 0, "canonical exact-edge rejection removes provider work from the sealed scope");
+assert.equal(excludedScope.counts.excludedUnits, 1);
+assert.equal(dispatchUnitMatchesSummary({summary, seal, unit: active, verifierExclusions: canonicalExclusion}).ok, false, "provider boundary independently rejects canonically verifier-rejected edge");
 
 // Exact restart produces the same sealed keys and order.
 const replay = sealS15MissingReviewScope({...seal, summary, pairs});
@@ -150,10 +158,16 @@ assert.equal(dispatchUnitMatchesSummary({summary: admissibilitySummary, seal, un
 // regression at the consumer boundary so a future refactor cannot accidentally send FRONTIER_ONLY
 // back through resolveByExpansion() and rediscover the full candidate reservoir.
 const reviewerSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "llm_review_media.mjs"), "utf8");
+const clientSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "llm_client.mjs"), "utf8");
+const liveSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "gemini_live_client.mjs"), "utf8");
 assert.match(reviewerSource, /FRONTIER_ONLY\s*\|\|\s*TARGETED_SOURCE_REPLENISHMENT_ONLY/, "exact recovery must take the bounded no-expansion branch");
 assert.match(reviewerSource, /FRONTIER_ONLY\s*\?\s*"exact S15 continuation: adaptive widening is disabled"/, "exact recovery must record adaptive widening as disabled");
 assert.match(reviewerSource, /const exactActionRequired\s*=\s*exactReviewScope[\s\S]*temporal-video-review/, "sealed capability must own temporal eligibility");
 assert.match(reviewerSource, /temporalReviewRequired\(\{isVideo, actionRequired: exactReviewScope \? exactActionRequired/, "image-semantic video units must not enter the temporal lane");
 assert.match(reviewerSource, /buildReview\(record, candidate, \{actionRequiredOverride: exactReviewScope/, "image-semantic video units must use strip semantics at the artifact boundary");
+assert.match(reviewerSource, /isS15VerifierEdgeExcluded\(selectionDoc\.verifierExclusions/, "checkpoint/cache reuse must reject canonical verifier exclusions before ledger/provider work");
+assert.match(reviewerSource, /verifierExclusions: selectionDoc\.verifierExclusions/, "all authoritative media adapters receive the canonical exclusion projection");
+assert.match(clientSource, /dispatchUnitMatchesSummary\(\{summary, seal: resolvedRoute\.dispatchSeal, unit, verifierExclusions: resolvedRoute\.verifierExclusions/, "Gemini/OmniRoute provider boundary rechecks canonical exclusions");
+assert.match(liveSource, /dispatchUnitMatchesSummary\(\{summary, seal: routeProvenance\.dispatchSeal, unit, verifierExclusions: routeProvenance\.verifierExclusions/, "Gemini Live provider boundary rechecks canonical exclusions");
 
 console.log("test_s15_exact_review_scope: PASS");

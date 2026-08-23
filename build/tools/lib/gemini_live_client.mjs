@@ -173,7 +173,7 @@ async function runGeminiLiveTemporalReviewWithKey({
     const units = Array.isArray(routeProvenance.reviewUnits) ? routeProvenance.reviewUnits : [];
     if (!units.length) return {fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", error: "exact S15 Live dispatch seal carries no review units", contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
     for (const unit of units) {
-      const check = dispatchUnitMatchesSummary({summary, seal: routeProvenance.dispatchSeal, unit});
+      const check = dispatchUnitMatchesSummary({summary, seal: routeProvenance.dispatchSeal, unit, verifierExclusions: routeProvenance.verifierExclusions || null});
       if (!check.ok) return {fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", error: check.reason, contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
     }
   }
