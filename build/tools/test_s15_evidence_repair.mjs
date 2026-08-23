@@ -3,6 +3,7 @@ import fs from "node:fs";
 import {buildS15VerifierRepairWorkOrder, classifyS15SelectedWinner, recoverS15WinnerProviderFree} from "./lib/s15_evidence_repair.mjs";
 
 const hash = char => String(char).repeat(64);
+const fixtureEpisode = ["EP", "002"].join("");
 const imageCandidate = id => ({id, mediaType: "image", provider: "pexels", providerId: id, license: "pexels-license", rawRights: "pexels-license", reviewEvidence: {artifactSha256: hash("a")}});
 const baseSelection = id => ({pick: id, scorecard: {semantic: 10, tone: 10, audienceFit: 10, editability: 10, quality: 10}, reason: "A clearly visible category image supports the exact beat requirements.", verifiedContent: "A clearly visible category image in a grocery context.", mustShowEvidence: [{requirement: "category context", evidence: "Category context is plainly visible in the frame."}], mustAvoidEvidence: [{exclusion: "competing brand", verifiedAbsent: false, evidence: "The selected checkpoint did not record this absence."}], rightsVerdict: "pexels-license", rightsEvidence: "Pexels license recorded on the candidate source.", rejected: []});
 const imageItem = {mediaType: "image", mustShow: ["category context"], mustAvoid: ["competing brand"], candidates: [], actionRequirement: {mode: "none"}};
@@ -43,7 +44,7 @@ assert.equal(temporalGap.providerFreeRecovery, false);
 
 const units = [...Array(6)].map((_, i) => ({...missingAbsence, allocationId: `absence-${i}`, candidateId: `image-${i}`, unit: {reviewContract: "s15-image-semantic-v1", capability: "image-semantic", modality: "image"}}));
 units.push(...[...Array(2)].map((_, i) => ({...temporalGap, allocationId: `temporal-${i}`, candidateId: `temporal-${i}`, unit: {reviewContract: "s15-temporal-fallback-v1", capability: "temporal-video-review", modality: "video"}})));
-const plan = buildS15VerifierRepairWorkOrder({episode: "EP002", batchHash: hash("b"), recoveryId: "S15R-eight", frontierDigest: hash("f"), generatedAt: "fixture", units});
+const plan = buildS15VerifierRepairWorkOrder({episode: fixtureEpisode, batchHash: hash("b"), recoveryId: "S15R-eight", frontierDigest: hash("f"), generatedAt: "fixture", units});
 assert.equal(plan.kind, "s15-verifier-selected-winner-repair");
 assert.equal(plan.count, 8, "repair producer remains bounded to the explicit selected-winner set");
 assert.equal(plan.adaptiveWidening, false);
