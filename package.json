@@ -169,6 +169,7 @@
     "adm-zip": "0.6.0"
   },
   "dependencies": {
+    "@google/genai": "2.18.0",
     "@remotion/three": "4.0.513",
     "@remotion/transitions": "4.0.513",
     "@types/d3": "^7.4.3",

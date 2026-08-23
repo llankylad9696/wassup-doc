@@ -75,6 +75,20 @@ function toolCallObservation(message) {
   return {call, calls};
 }
 
+function liveErrorMessage(value) {
+  const error = value?.error || value;
+  if (error instanceof Error) return error.message;
+  if (typeof error === "string") return error;
+  if (error?.message) return String(error.message);
+  try { return JSON.stringify(error); } catch { return String(error); }
+}
+
+function liveCloseMessage(event) {
+  const code = Number.isFinite(event?.code) ? ` code=${event.code}` : "";
+  const reason = event?.reason ? ` reason=${String(event.reason)}` : "";
+  return `Gemini Live socket closed before typed observation${code}${reason}`;
+}
+
 /**
  * Submit an ordered, repository-bound frame set to Gemini Live. The model can only return the
  * typed tool payload; timestamps, hashes and the final action window stay repository-owned.
@@ -113,7 +127,27 @@ export async function runGeminiLiveTemporalReview({
   let resolveMessage;
   let rejectMessage;
   const messagePromise = new Promise((resolve, reject) => { resolveMessage = resolve; rejectMessage = reject; });
+  // Setup failures can return before the typed-message await is reached; attach a handler now so
+  // the deliberately shared rejection remains observable without becoming an unhandled rejection.
+  void messagePromise.catch(() => {});
+  let resolveSetup;
+  let rejectSetup;
+  let setupSettled = false;
+  const setupPromise = new Promise((resolve, reject) => { resolveSetup = resolve; rejectSetup = reject; });
   const timer = setTimeout(() => rejectMessage(new Error("Gemini Live temporal review timed out")), timeoutMs);
+  const setupTimer = setTimeout(() => {
+    if (!setupSettled) {
+      setupSettled = true;
+      const error = new Error("Gemini Live setup did not complete before timeout");
+      rejectSetup(error);
+      if (!settled) { settled = true; rejectMessage(error); }
+    }
+  }, timeoutMs);
+  const fail = (error) => {
+    const value = error instanceof Error ? error : new Error(liveErrorMessage(error));
+    if (!setupSettled) { setupSettled = true; rejectSetup(value); }
+    if (!settled) { settled = true; rejectMessage(value); }
+  };
   try {
     session = await ai.live.connect({
       model: GEMINI_LIVE_MODEL,
@@ -121,17 +155,30 @@ export async function runGeminiLiveTemporalReview({
         responseModalities: [Modality.TEXT],
         systemInstruction: {parts: [{text: request.systemText}]},
         tools: request.tools,
+        realtimeInputConfig: {automaticActivityDetection: {disabled: true}},
       },
       callbacks: {
         onmessage: (message) => {
+          if (message?.setupComplete && !setupSettled) {
+            setupSettled = true;
+            resolveSetup(message.setupComplete);
+          }
+          if (message?.error && !settled) {
+            fail(new Error(`Gemini Live server error: ${liveErrorMessage(message)}`));
+            return;
+          }
           const found = toolCallObservation(message);
           if (found && !settled) { settled = true; resolveMessage(found); }
         },
-        onerror: (error) => { if (!settled) { settled = true; rejectMessage(error?.error || error || new Error("Gemini Live socket error")); } },
-        onclose: () => { if (!settled) { settled = true; rejectMessage(new Error("Gemini Live socket closed before typed observation")); } },
+        onerror: (error) => fail(new Error(`Gemini Live socket error: ${liveErrorMessage(error)}`)),
+        onclose: (event) => fail(new Error(liveCloseMessage(event))),
       },
     });
-    session.sendClientContent({turns: [liveContent(request)], turnComplete: true});
+    await setupPromise;
+    session.sendRealtimeInput({activityStart: {}});
+    session.sendRealtimeInput({text: request.userText});
+    for (const part of request.parts) session.sendRealtimeInput({video: part.inlineData});
+    session.sendRealtimeInput({activityEnd: {}});
     const found = await messagePromise;
     const unknown = found.calls.filter(item => item?.name !== TEMPORAL_TOOL_NAME);
     if (unknown.length) throw new Error("Gemini Live returned an unknown tool call");
@@ -143,6 +190,7 @@ export async function runGeminiLiveTemporalReview({
     return {fallback: true, retryable: true, errorClass: "provider-error", error: String(error?.message || error), contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
   } finally {
     clearTimeout(timer);
+    clearTimeout(setupTimer);
     try { session?.close?.(); } catch { /* best effort */ }
   }
 }

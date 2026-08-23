@@ -52,26 +52,101 @@ try {
       authorizedAt: new Date().toISOString(),
     },
   }));
+  const testFrames = [{frameIndex: 0, timestampSec: 0, frameHash: "a".repeat(64), mimeType: "image/jpeg", base64: "aGVsbG8="}];
   const fixture = path.join(process.cwd(), "assets", "fixtures", "corpus", "a-glass-filling-with.mp4");
+  const inputSequence = [];
   const probe = await qualifyGeminiLive({
     root: qualificationRoot,
     episode: "fixture-episode",
     videoPath: fixture,
     aiFactory: async () => ({
       live: {
-        connect: async ({callbacks}) => ({
-          sendClientContent: () => callbacks.onmessage({toolCall: {functionCalls: [{id: "probe", name: "submitTemporalObservation", args: {
+        connect: async ({callbacks}) => {
+          callbacks.onmessage({setupComplete: {}});
+          return {
+          sendRealtimeInput: (input) => {
+            inputSequence.push(input);
+            if (input.activityEnd) callbacks.onmessage({toolCall: {functionCalls: [{id: "probe", name: "submitTemporalObservation", args: {
             semanticMatch: true, actionPresent: true, positiveFrameIndices: [0, 1, 2], confidence: 0.95, rejectReason: null,
-          }}]}}),
+          }}]}});
+          },
           sendToolResponse: () => {},
           close: () => {},
-        }),
+          };
+        },
       },
     }),
   });
   assert.equal(probe.ok, true, probe.error || "mock qualification probe failed");
   assert.equal(loadGeminiLiveQualification(qualificationRoot).model, GEMINI_LIVE_MODEL);
   assert.equal(loadGeminiLiveQualification(qualificationRoot).sdkVersion, "test-sdk");
+  assert.equal(inputSequence[0].activityStart !== undefined, true);
+  assert.equal(inputSequence[1].text !== undefined, true);
+  assert.equal(inputSequence.at(-1).activityEnd !== undefined, true);
+  assert.equal(inputSequence.slice(2, -1).every(input => input.video), true);
+
+  const serverError = await runGeminiLiveTemporalReview({
+    root: qualificationRoot,
+    episode: "fixture-episode",
+    frames: testFrames,
+    qualificationProbe: true,
+    aiFactory: async () => ({
+      live: {
+        connect: async ({callbacks}) => {
+          callbacks.onmessage({setupComplete: {}});
+          return {
+          sendRealtimeInput: (input) => { if (input.activityEnd) callbacks.onmessage({error: {message: "permission denied"}}); },
+          sendToolResponse: () => {},
+          close: () => {},
+          };
+        },
+      },
+    }),
+  });
+  assert.equal(serverError.errorClass, "provider-error");
+  assert.match(serverError.error, /Gemini Live server error: permission denied/);
+
+  const closeError = await runGeminiLiveTemporalReview({
+    root: qualificationRoot,
+    episode: "fixture-episode",
+    frames: testFrames,
+    qualificationProbe: true,
+    aiFactory: async () => ({
+      live: {
+        connect: async ({callbacks}) => {
+          callbacks.onmessage({setupComplete: {}});
+          return {
+          sendRealtimeInput: (input) => { if (input.activityEnd) callbacks.onclose({code: 1008, reason: "policy violation"}); },
+          sendToolResponse: () => {},
+          close: () => {},
+          };
+        },
+      },
+    }),
+  });
+  assert.equal(closeError.errorClass, "provider-error");
+  assert.match(closeError.error, /code=1008 reason=policy violation/);
+
+  const preSetupInputs = [];
+  const setupTimeout = await runGeminiLiveTemporalReview({
+    root: qualificationRoot,
+    episode: "fixture-episode",
+    frames: testFrames,
+    timeoutMs: 20,
+    qualificationProbe: true,
+    aiFactory: async () => ({
+      live: {
+        connect: async () => ({
+          sendRealtimeInput: (input) => preSetupInputs.push(input),
+          sendToolResponse: () => {},
+          close: () => {},
+        }),
+      },
+    }),
+  });
+  assert.equal(setupTimeout.errorClass, "provider-error");
+  assert.match(setupTimeout.error, /setup did not complete before timeout/);
+  assert.deepEqual(preSetupInputs, []);
 } finally {
   fs.rmSync(qualificationRoot, {recursive: true, force: true});
 }
