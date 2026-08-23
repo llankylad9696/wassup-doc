@@ -1680,7 +1680,17 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
     if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
     return result;
   });
-  if (attempted.fallback) return { ok: false, candidate, fallback: attempted.fallback, errorClass: attempted.errorClass, retryable: attempted.retryable };
+  if (attempted.fallback) return {
+    ok: false,
+    candidate,
+    fallback: attempted.fallback,
+    errorClass: attempted.errorClass,
+    retryable: attempted.retryable,
+    // Preserve the adapter's typed reason through beat aggregation.  Without this field a
+    // scope/route/quota failure became an opaque provider-deferred row, making a bounded repair
+    // impossible to diagnose and inviting an unnecessary replay.
+    error: attempted.lastResult?.error || attempted.lastResult?.reason || attempted.fallback,
+  };
   const gatewayLane = attempted.result?.reviewLane || attempted.lastResult?.reviewLane || null;
   const markGatewayAdmissibility = (value, admissible, reason) => {
     if (gatewayLane) {
