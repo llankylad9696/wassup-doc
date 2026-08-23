@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "retrievedAt": "2026-08-23T00:00:00.000Z",
+  "authority": "official-provider-documentation",
+  "sources": {
+    "gemini": {
+      "urls": [
+        "https://ai.google.dev/gemini-api/docs/rate-limits",
+        "https://ai.google.dev/gemini-api/docs/pricing",
+        "https://ai.google.dev/gemini-api/docs/live-api/best-practices"
+      ],
+      "freeTier": "Free tier is project-scoped; RPM, input TPM and RPD are model/project-specific and visible in AI Studio. RPD resets at midnight Pacific. Gemma and Gemini Embedding 2/001 have free standard-tier access where listed; free does not mean unlimited.",
+      "limits": {
+        "scope": "project-model-endpoint",
+        "rpm": "dashboard/project-specific",
+        "inputTpm": "dashboard/project-specific",
+        "rpd": "dashboard/project-specific",
+        "dailyReset": "midnight America/Los_Angeles"
+      },
+      "longTermFree": "conditional"
+    },
+    "openrouter": {
+      "urls": [
+        "https://openrouter.ai/docs/faq",
+        "https://openrouter.ai/docs/guides/routing/model-variants/free",
+        "https://openrouter.ai/docs/guides/routing/provider-selection",
+        "https://openrouter.ai/docs/guides/routing/model-fallbacks"
+      ],
+      "freeTier": "Free variants are zero-cost but availability and limits vary. The free plan documents 50 requests/day; accounts with at least 10 USD of purchased credits may receive 1,000 free-model requests/day. No universal free RPM/TPM is published.",
+      "limits": {
+        "scope": "account-and-model-variant",
+        "rpd": "50 default; 1000 after documented credit threshold",
+        "rpm": "not-published",
+        "tpm": "not-published"
+      },
+      "longTermFree": "conditional"
+    },
+    "nvidia": {
+      "urls": [
+        "https://build.nvidia.com/models",
+        "https://docs.api.nvidia.com/nim/docs/run-anywhere",
+        "https://forums.developer.nvidia.com/t/nvidia-nim-faq/300317"
+      ],
+      "freeTier": "Developer hosted NIM endpoints are available for research/development while eligible; the catalog has a Free Endpoint filter. Exact request limits vary by model and account and are shown in the account dashboard.",
+      "limits": {
+        "scope": "account-model-concurrency",
+        "rpm": "dashboard/model-specific",
+        "tpm": "not-published",
+        "rpd": "not-published"
+      },
+      "longTermFree": "conditional"
+    },
+    "groq": {
+      "urls": ["https://console.groq.com/docs/rate-limits", "https://console.groq.com/docs/vision"],
+      "freeTier": "Free Plan publishes model-specific RPM/RPD/TPM/TPD; limits are organization-scoped and remaining values are exposed in response headers.",
+      "limits": {
+        "scope": "organization-model",
+        "rpm": "model-specific",
+        "tpm": "model-specific",
+        "rpd": "model-specific"
+      },
+      "longTermFree": "conditional"
+    },
+    "cerebras": {
+      "urls": ["https://inference-docs.cerebras.ai/support/rate-limits"],
+      "freeTier": "Free Trial has published limits but is backed by temporary credits and expires; it is not a durable zero-cost production lane.",
+      "limits": {
+        "scope": "account-model",
+        "rpm": "model-specific",
+        "tpm": "model-specific",
+        "rpd": "model-specific-or-credit-bound"
+      },
+      "longTermFree": false
+    },
+    "pollinations": {
+      "urls": ["https://gen.pollinations.ai/docs", "https://gen.pollinations.ai/"],
+      "freeTier": "No durable project-owned free quota is documented; usage consumes Pollen or user-funded/BYOP allowances.",
+      "limits": {
+        "scope": "key-or-ip-and-balance",
+        "rpm": "not-published",
+        "tpm": "not-published",
+        "rpd": "balance-bound"
+      },
+      "longTermFree": false
+    },
+    "antigravity": {
+      "urls": ["https://antigravity.google/docs/plans"],
+      "freeTier": "Quota is workload/capacity based with weekly or rolling refreshes; no fixed public RPM/TPM/RPD table.",
+      "limits": {
+        "scope": "account-plan-workload",
+        "rpm": "not-published",
+        "tpm": "not-published",
+        "rpd": "not-published"
+      },
+      "longTermFree": "conditional"
+    }
+  }
+}

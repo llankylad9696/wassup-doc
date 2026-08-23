@@ -69,6 +69,9 @@ export const GATE_FILES_HARDCODED = [
   // Phase 3.5 worker routing, cache identity, isolated review packets, and DAG reduction are
   // trust-bearing control-plane rules. Runtime catalogs and metrics remain outside this tier.
   "build/config/worker_orchestration.json",
+  // Provider free-tier documentation is executable routing policy: it records the source and
+  // quota scope used to keep discovered OmniRoute lanes disabled until individually qualified.
+  "build/config/omniroute_free_lane_sources.json",
   "build/tools/lib/model_worker_pool.mjs",
   "build/tools/lib/worker_scheduler.mjs",
   "build/tools/test_worker_orchestration.mjs",
@@ -453,6 +456,7 @@ export const GATE_FILES_AUTO = [
   // OmniRoute catalog/health discovery writes an untrusted availability snapshot; its trusted
   // loopback destination, explicit-model policy and qualification reducer remain protected.
   "build/tools/refresh_omniroute_models.mjs",
+  "build/tools/refresh_omniroute_free_inventory.mjs",
   // The fixture generator. AUTO, not HARDCODED, and the distinction is the standing one for this
   // tier: it is a PRODUCER whose output is independently judged by HARDCODED validators. Every
   // safety property it has is enforced elsewhere -- lib/fixture_episode.mjs (HARDCODED) owns the
