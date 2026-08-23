@@ -39,8 +39,10 @@ const latestFlashLiteMetric = (() => {
 const temporalCircuitState = (() => {
   try {
     const state = read("build/runtime/provider_rate_limit_state.json");
-    return state.dispatches?.["gemini/project-model-endpoint/*/gemini-3.5-flash-lite/s15-temporal-frame-contract"]
-      || state.reservations?.["gemini/project-model-endpoint/*/gemini-3.5-flash-lite/s15-temporal-frame-contract"]
+    const key = "gemini/project-model-endpoint/*/gemini-3.5-flash-lite/s15-temporal-frame-contract";
+    return state.dispatches?.[key]
+      || state.reservations?.[key]
+      || [...(state.observations || [])].reverse().find(row => row?.provider === "gemini" && row?.model === "gemini-3.5-flash-lite" && row?.endpoint === "s15-temporal-frame-contract")
       || null;
   } catch { return null; }
 })();
