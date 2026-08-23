@@ -25,6 +25,8 @@ route = selectFreeFirstRoute({root, task: {modality: "video", temporalRequired: 
 assert.equal(route.ok, false); assert.equal(route.reasonCode, "NO_QUALIFIED_CAPABLE_AVAILABLE_LANE");
 route = selectFreeFirstRoute({root, task: {modality: "image", authoritativeRequired: true}, availableLanes: [lane("optional-external", {transmissionAuthorized: false})]});
 assert.equal(route.ok, false, "paid/external lanes require explicit transmission authority");
+route = selectFreeFirstRoute({root, task: {modality: "image", authoritativeRequired: true}, availableLanes: [lane("omniroute-image", {model: "antigravity/gemini-3.5-flash-low", costUsd: 0, fundingState: "ROUTER_MANAGED"})]});
+assert.equal(route.tierId, "omniroute-image", "an explicitly qualified OmniRoute image lane may be used after the free-first direct lanes");
 route = selectFreeFirstRoute({root, task: {modality: "image", authoritativeRequired: true}, availableLanes: [lane("gemma-4-26b", {coolingUntil: Date.now() + 60_000}), lane("gemma-4-31b")]});
 assert.equal(route.tierId, "gemma-4-31b", "cooldown is lane-local");
 route = freeFirstRouteForTask(root, {modality: "image", authoritativeRequired: true}, [lane("gemma-4-26b")]);

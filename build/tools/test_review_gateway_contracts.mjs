@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {buildGatewayMessages, callReviewGateway, classifyGatewayError, discoverGatewayModels, gatewayConfig, loadReviewGatewayPolicy, parseGatewayModels} from "./lib/openai_review_gateway.mjs";
+import {buildGatewayMessages, callReviewGateway, classifyGatewayError, discoverGatewayModels, gatewayConfig, loadReviewGatewayPolicy, parseGatewayCatalog, parseGatewayModels} from "./lib/openai_review_gateway.mjs";
 
 const sourceRoot = process.cwd();
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "review-gateway-contract-"));
@@ -17,12 +17,15 @@ assert.equal(policy.authoritativeAutoRouting, false);
 assert.equal(policy.routing.neverTreatCredentialAsFundingProof, true);
 assert.equal(policy.routing.neverTreatCatalogPresenceAsQualification, true);
 assert.equal(policy.routing.neverUseOpaqueAutoModelForAuthoritativeReview, true);
-assert.deepEqual(Object.keys(policy.gateways).sort(), ["agentrouter", "bluesminds", "orcarouter"]);
+assert.deepEqual(Object.keys(policy.gateways).sort(), ["agentrouter", "bluesminds", "omniroute", "orcarouter"]);
 assert.equal(policy.gateways.bluesminds.confirmedOpeningCreditUsd, 100);
 assert.equal(policy.gateways.agentrouter.confirmedOpeningCreditUsd, 175);
 assert.equal(policy.gateways.agentrouter.baseUrl, "https://agentrouter.org/v1");
 assert.equal(policy.gateways.orcarouter.confirmedOpeningCreditUsd, null);
 assert.equal(policy.gateways.orcarouter.fundingState, "UNKNOWN");
+assert.equal(policy.gateways.omniroute.baseUrl, "http://localhost:20128/v1");
+assert.equal(policy.gateways.omniroute.credentialEnv, "OMNIROUTE_KEY");
+assert.equal(policy.gateways.omniroute.opaqueAutoRouting, false);
 
 // The policy may evolve, but neither credential names nor destinations may. A compromised or
 // accidentally edited maintenance policy must never redirect a real API key to an arbitrary HTTPS
@@ -42,6 +45,7 @@ assert.equal(policy.gateways.orcarouter.fundingState, "UNKNOWN");
 
 assert.deepEqual(parseGatewayModels({data:[{id:"vision-b"},{id:"vision-a"},{id:"vision-a"}]}), ["vision-a", "vision-b"]);
 assert.deepEqual(parseGatewayModels({models:[{name:"x"},{model:"y"}]}), ["x", "y"]);
+assert.deepEqual(parseGatewayCatalog({data:[{id:"m",owned_by:"proxy",capabilities:{vision:true},context_length:123}]}), [{id:"m",ownedBy:"proxy",contextLength:123,maxInputTokens:null,maxOutputTokens:null,capabilities:{vision:true},pricing:null,apiStyle:null}]);
 
 const calls = [];
 const env = {BLUESMINDS_API_KEY:"test-secret-that-must-not-leak"};
@@ -57,6 +61,7 @@ const discovery = await discoverGatewayModels({
 assert.equal(discovery.ok, true);
 assert.equal(discovery.state, "UNQUALIFIED", "catalog presence must never promote a gateway into production");
 assert.deepEqual(discovery.models, ["vision-qualified-candidate"]);
+assert.equal(discovery.modelCatalog[0].id, "vision-qualified-candidate");
 assert.equal(calls[0].options.headers.authorization, "Bearer test-secret-that-must-not-leak");
 assert.equal(JSON.stringify(discovery).includes("test-secret-that-must-not-leak"), false, "credential must not escape adapter result");
 
@@ -111,6 +116,23 @@ assert.equal(JSON.stringify(response).includes("test-secret-that-must-not-leak")
 const auto = await callReviewGateway({root,gatewayId:"bluesminds",model:"auto",userText:"x",env,requestJsonImpl:async()=>{throw new Error("must not dispatch");}});
 assert.equal(auto.errorClass, "UNQUALIFIED");
 assert.equal(auto.fallback, true);
+for (const alias of ["auto/best-coding", "best-coding", "router/fast"]) {
+  const blocked = await callReviewGateway({root,gatewayId:"bluesminds",model:alias,userText:"x",env,requestJsonImpl:async()=>{throw new Error("opaque alias must not dispatch");}});
+  assert.equal(blocked.errorClass, "UNQUALIFIED");
+  assert.equal(blocked.fallback, true);
+}
+
+const omniSse = `data: ${JSON.stringify({id:"omni-1",model:"aug/gpt5.6-sol",choices:[{delta:{role:"assistant"},finish_reason:null}]})}\n\ndata: ${JSON.stringify({id:"omni-1",model:"aug/gpt5.6-sol",choices:[{delta:{content:'{"ok":true}'},finish_reason:null}]})}\n\ndata: ${JSON.stringify({id:"omni-1",model:"aug/gpt5.6-sol",choices:[{delta:{},finish_reason:"stop"}],usage:{prompt_tokens:2,completion_tokens:3,total_tokens:5}})}\n\ndata: [DONE]\n`;
+const parsedOmni = (await import("./lib/openai_review_gateway.mjs")).parseOmniRouteSse(omniSse);
+assert.equal(parsedOmni.model, "aug/gpt5.6-sol");
+assert.equal(parsedOmni.choices[0].message.content, '{"ok":true}');
+assert.equal(parsedOmni.usage.total_tokens, 5);
+let omniBody = null;
+const omni = await callReviewGateway({root,gatewayId:"omniroute",model:"aug/gpt5.6-sol",userText:"strict JSON",env:{OMNIROUTE_KEY:"test-omni-secret"},requestJsonImpl:async(url, options) => { omniBody = JSON.parse(options.body); assert(url.endsWith("/chat/completions")); return {id:"omni-req",model:"aug/gpt5.6-sol",choices:[{message:{content:'{"ok":true}'}}],usage:{prompt_tokens:1,completion_tokens:1,total_tokens:2}}; }});
+assert.equal(omni.ok, true);
+assert.equal(omniBody.model, "aug/gpt5.6-sol");
+assert.equal(omni.actualModel, "aug/gpt5.6-sol");
+assert.equal(JSON.stringify(omni).includes("test-omni-secret"), false);
 
 for (const [status, expected] of [[401,"AUTH_FAILED"],[403,"AUTH_FAILED"],[402,"CREDIT_EXHAUSTED"],[429,"COOLDOWN"],[503,"PROVIDER_UNAVAILABLE"]]) {
   const error = new Error(`status ${status}`); error.status = status;

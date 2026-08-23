@@ -18,6 +18,7 @@ import { claimWorkOrder, completeWorkOrder, deferWorkOrder, failWorkOrder, ready
 import { mediaReviewTransmissionAuthority, PRODUCTION_RECOVERY_CAPABILITY } from "./build_delegation.mjs";
 import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, resolveActiveTargetedSourceReviewOperation, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
 import { S15_EXACT_CONTINUATION_CONTRACT, S15_EXACT_CONTINUATION_REASON, activateExactS15ContinuationMarkers, validateExactS15Continuation } from "./s15_recovery_activation.mjs";
+import { S15_RECOVERY_PROVIDER_ROUTE, writeS15RecoveryContinuation } from "./s15_recovery_continuation.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
 
@@ -7194,38 +7195,69 @@ export class AutopilotSupervisor {
           } catch { return []; }
         })();
         const activeBatchHash = currentGap?.batchHash || job.state?.qualityGapRecovery?.batchHash || null;
-        syncS15WorkOrders({
-          root: this.root,
-          episode: job.episode,
-          jobId: job.jobId,
-          batchHash: activeBatchHash,
-          frontierPairs,
-          queues: typedQueues,
-        });
         if (!activeBatchHash) {
           this.persist(dir, job, {status: "repair-required", deferredWorker: null, failure: {classification: "engine-not-ready", stage: "S15", message: "typed review-gap frontier exhaustion has no current batch hash", recordedAt: this.timestamp()}});
           return {status: "repair-required", stage: "S15", reason: "typed-review-frontier-missing-batch"};
         }
-        const frontierToken = `s15-frontier-${crypto.createHash("sha256").update(JSON.stringify({episode: job.episode, batchHash: activeBatchHash, gapSha256: (() => { try { return sha(qualityGapFile); } catch { return null; } })(), pairs: frontierPairs, reason: "typed-review-frontier-exhausted-v1"})).digest("hex").slice(0, 48)}`;
-        const sealedWorkOrderStore = sealS15Frontier({root: this.root, episode: job.episode, jobId: job.jobId, batchHash: activeBatchHash, frontierToken, reason: "typed-review-frontier-exhausted-v1", at: this.now()});
+        // If the typed reducer has no exact review successor (for example a fixture with only a
+        // semantic queue, or a genuinely unavailable artifact), retain the historical bounded
+        // seal.  The successor compiler below is mandatory whenever eligible exact queues exist.
+        if (!(typedQueues.ambiguousReview?.length || typedQueues.actionWindow?.length)) {
+          const fallbackStore = syncS15WorkOrders({root: this.root, episode: job.episode, jobId: job.jobId, batchHash: activeBatchHash, frontierPairs, queues: typedQueues});
+          const fallbackToken = `s15-frontier-${crypto.createHash("sha256").update(JSON.stringify({episode: job.episode, batchHash: activeBatchHash, gapSha256: (() => { try { return sha(qualityGapFile); } catch { return null; } })(), pairs: frontierPairs, reason: "typed-review-frontier-exhausted-v1"})).digest("hex").slice(0, 48)}`;
+          const fallbackSealed = sealS15Frontier({root: this.root, episode: job.episode, jobId: job.jobId, batchHash: activeBatchHash, frontierToken: fallbackToken, reason: "typed-review-frontier-exhausted-v1", at: this.now()});
+          atomicJson(recoveryPath, {schemaVersion: 1, episode: job.episode, batchHash: activeBatchHash, gapSha256: (() => { try { return sha(qualityGapFile); } catch { return null; } })(), source: "supervisor-issued-typed-review-boundary", exhaustedAt: this.timestamp(), queues: typedQueues, workOrders: {path: path.relative(this.root, path.join("production", "jobs", job.jobId, "work_orders.json")).replaceAll("\\", "/"), orderCount: Object.keys(fallbackSealed.orders || fallbackStore.orders || {}).length, readyCount: 0, frontierToken: fallbackToken, seal: fallbackSealed.frontierSeals?.at(-1) || null}});
+          this.persist(dir, job, {status: "failed-nonretryable", deferredWorker: null, failure: {classification: "review-resourcing-exhausted", stage: "S15", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash: activeBatchHash, gapFile: path.relative(this.root, qualityGapFile).replaceAll("\\", "/"), recoveryFile: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), workOrderFile: path.relative(this.root, path.join("production", "jobs", job.jobId, "work_orders.json")).replaceAll("\\", "/"), gapTaxonomy: taxonomy, recordedAt: this.timestamp(), engineContract: typedFailureAuthority?.manifest?.commit ? {commit: typedFailureAuthority.manifest.commit, gatePinnedAt: typedFailureAuthority.manifest.pinnedAt || null} : null}, qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), gapTaxonomy: taxonomy, typedQueues, typedRecovery: {status: "exhausted", manifest: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), recordedAt: this.timestamp()}, recoveryFile: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED", terminalMissRecovery: null}});
+          const fallbackCursor = this.refreshCursorAfterTerminalFailure({dir, job, boundary: before, reason: "typed S15 frontier exhaustion"});
+          if (!fallbackCursor.ok) return {status: "failed-nonretryable", stage: before.id, reason: fallbackCursor.reason, primaryReason: "typed-review-frontier-exhausted"};
+          return {status: "failed-nonretryable", stage: "S15", reason: "typed-review-frontier-exhausted", gapTaxonomy: taxonomy};
+        }
+        // The frontier compiler is the successor handoff for a still-incomplete S15.  The old
+        // path synchronized generic rows and then sealed every current-batch order, leaving the
+        // desired state with no executable work.  Compile only the current typed queues into a
+        // fresh identity-bound DAG; no source discovery or generic replay is reopened here.
+        let continuation;
+        try {
+          continuation = writeS15RecoveryContinuation({
+            root: this.root,
+            episode: job.episode,
+            jobId: job.jobId,
+            expectedBatchHash: activeBatchHash,
+            expectedGapSha256: null,
+            providerRoute: S15_RECOVERY_PROVIDER_ROUTE,
+            now: () => this.timestamp(),
+          });
+        } catch (error) {
+          this.persist(dir, job, {
+            status: "repair-required",
+            deferredWorker: null,
+            failure: {classification: "engine-not-ready", stage: "S15", message: `typed S15 successor DAG compilation failed: ${error.message}`, recordedAt: this.timestamp()},
+          });
+          return {status: "repair-required", stage: "S15", reason: "typed-review-successor-dag-compilation-failed"};
+        }
+        const continuationStore = continuation.store;
+        const continuationManifest = continuation.manifest;
         atomicJson(recoveryPath, {
           schemaVersion: 1,
           episode: job.episode,
           batchHash: activeBatchHash,
           gapSha256: (() => { try { return sha(qualityGapFile); } catch { return null; } })(),
-          source: "supervisor-issued-typed-review-boundary",
+          source: "supervisor-issued-typed-review-successor-dag",
           exhaustedAt: this.timestamp(),
           queues: typedQueues,
+          provisionalResults: continuationManifest.provisionalResults || [],
           workOrders: {
             path: path.relative(this.root, path.join("production", "jobs", job.jobId, "work_orders.json")).replaceAll("\\", "/"),
-            orderCount: Object.keys(sealedWorkOrderStore.orders || {}).length,
-            // Only current-batch S15 frontier work is admissible here. Stale S12-S14
-            // workflow rows are lifecycle evidence, not runnable review work.
-            readyCount: Object.values(sealedWorkOrderStore.orders || {}).filter(order =>
+            orderCount: Object.keys(continuationStore.orders || {}).length,
+            readyCount: Object.values(continuationStore.orders || {}).filter(order =>
               order.stage === "S15" && order.inputs?.batchHash === activeBatchHash && order.status === "ready"
             ).length,
-            frontierToken,
-            seal: sealedWorkOrderStore.frontierSeals?.at(-1) || null,
+            frontierToken: continuationManifest.recoveryToken,
+            recoveryId: continuationManifest.recoveryId,
+            purpose: continuationManifest.purpose,
+            frontierDigest: continuationManifest.frontierDigest,
+            continuationManifest: continuation.manifestPath,
+            seal: null,
           },
         });
         this.persist(dir, job, {
@@ -7241,6 +7273,16 @@ export class AutopilotSupervisor {
             workOrderFile: path.relative(this.root, path.join("production", "jobs", job.jobId, "work_orders.json")).replaceAll("\\", "/"),
             gapTaxonomy: taxonomy,
             recordedAt: this.timestamp(),
+            successorDAG: {
+              manifest: continuation.manifestPath,
+              manifestSha256: continuation.manifestSha256,
+              recoveryId: continuationManifest.recoveryId,
+              recoveryToken: continuationManifest.recoveryToken,
+              purpose: continuationManifest.purpose,
+              frontierDigest: continuationManifest.frontierDigest,
+              providerRoute: S15_RECOVERY_PROVIDER_ROUTE,
+              readyCount: continuationManifest.workOrders.readyCount,
+            },
             // Typed terminal failures are contemporary supervisor evidence and must carry the
             // current protected engine contract.  This is new provenance for future failures;
             // it never backfills or mutates the preserved failure object already on disk.

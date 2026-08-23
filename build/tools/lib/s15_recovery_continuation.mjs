@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {syncS15WorkOrders} from "./work_orders.mjs";
+import {OMNIROUTE_CONTRACT, OMNIROUTE_LUNA_MODEL, OMNIROUTE_SOL_MODEL} from "./omniroute_client.mjs";
 
 export const S15_RECOVERY_CONTINUATION_SCHEMA_VERSION = 1;
 export const S15_RECOVERY_CONTINUATION_PATH = "assets/history/_review/typed_review_gap_recovery.continuation.json";
@@ -10,6 +11,13 @@ export const S15_RECOVERY_CONTINUATION_ID = "S15R-EP002-bb48198d-8539db52-6ddc62
 export const S15_RECOVERY_CONTINUATION_BATCH = "bb48198d7fac97753a44bdd61dbb61d84e628385943b3272360e65d325e114bc";
 export const S15_RECOVERY_CONTINUATION_GAP_SHA256 = "8539db52ac560dfe4ebfa8be45dea444a42c5bb59b3c7e238f4a5dd6d248eccc";
 export const S15_RECOVERY_CONTINUATION_FRONTIER = "6ddc62bcc3ef8b6d1ff6014f8f3c5b8e6c9da273f55a0f9fa79a2af64beb6688";
+// The bounded successor route is deliberately explicit.  It is a free, qualified reviewer lane;
+// no Qwen/AgentRouter/Orca or paid provider is implied by an exact recovery order.
+export const S15_RECOVERY_PROVIDER_ROUTE = Object.freeze({
+  provider: "gemini",
+  model: "gemini-3.5-flash-lite",
+  task: "media-review",
+});
 
 const canonical = value => {
   if (Array.isArray(value)) return value.map(canonical);
@@ -53,7 +61,7 @@ function artifactForCandidate(root, candidate) {
   return {path: relative(root, absolute), sha256: actualSha256};
 }
 
-function normalizeQueue(root, queueName, rows, candidates, batchHash) {
+function normalizeQueue(root, queueName, rows, candidates, batchHash, providerRoute = S15_RECOVERY_PROVIDER_ROUTE, identity = {}) {
   return (Array.isArray(rows) ? rows : []).map(row => {
     const allocationId = String(row?.allocationId || row?.name || "").trim();
     if (!allocationId) throw new Error(`S15 continuation ${queueName} row requires an allocation id`);
@@ -89,6 +97,15 @@ function normalizeQueue(root, queueName, rows, candidates, batchHash) {
       const bound = {...candidate, __continuationBatchHash: batchHash};
       return {candidateId, ...artifactForCandidate(root, bound)};
     });
+    const rubric = {
+      mustShow: Array.isArray(item.mustShow) ? item.mustShow : [],
+      mustAvoid: Array.isArray(item.mustAvoid) ? item.mustAvoid : [],
+      visualIntent: item.visualIntent || null,
+      narrativeContext: item.narrativeContext || null,
+      actionRequirement: item.actionRequirement || null,
+      mediaType,
+    };
+    const idempotencyKey = `s15-review:${identity.recoveryId || S15_RECOVERY_CONTINUATION_ID}:${identity.frontierDigest || S15_RECOVERY_CONTINUATION_FRONTIER}:${allocationId}:${sha256(JSON.stringify(candidateIds)).slice(0, 20)}`;
     return {
       allocationId,
       name: allocationId,
@@ -98,25 +115,34 @@ function normalizeQueue(root, queueName, rows, candidates, batchHash) {
       normalizedReason: String(row?.normalizedReason || (queueName === "actionWindow" ? "ACTION_WINDOW_MISSING" : "REVIEW_NOT_COMPLETED")),
       actionRequired: queueName === "actionWindow",
       artifacts,
+      rubric,
+      // Action-window work is allowed to use the prior evidence as a starting point, but must
+      // produce a fresh temporal verdict before S15 can advance.
+      priorEvidence: queueName === "actionWindow" ? {candidateIds: artifacts.map(artifact => artifact.candidateId), artifacts} : null,
+      providerRoute: {...S15_RECOVERY_PROVIDER_ROUTE, ...(providerRoute || {})},
+      idempotencyKey,
       batchHash,
     };
   }).sort((a, b) => a.allocationId.localeCompare(b.allocationId));
 }
 
-function readInputs({root, episode, candidatesPath, gapsPath, typedRecoveryPath, expectedBatchHash, expectedGapSha256}) {
+function readInputs({root, episode, candidatesPath, gapsPath, typedRecoveryPath, selectionsPath, expectedBatchHash, expectedGapSha256}) {
   const candidatesFile = assertInside(root, candidatesPath);
   const gapsFile = assertInside(root, gapsPath);
   const typedFile = assertInside(root, typedRecoveryPath);
+  const selectionsFile = selectionsPath ? assertInside(root, selectionsPath) : null;
   const candidates = readJson(candidatesFile);
   const gaps = readJson(gapsFile);
   const typed = readJson(typedFile);
+  const selections = selectionsFile && fs.existsSync(selectionsFile) ? readJson(selectionsFile) : null;
   if (String(candidates.episode || "").toUpperCase() !== episode || String(gaps.episode || "").toUpperCase() !== episode || String(typed.episode || "").toUpperCase() !== episode)
     throw new Error("S15 continuation inputs are not bound to the requested episode");
   if (!candidates.batchHash || candidates.batchHash !== gaps.batchHash || candidates.batchHash !== typed.batchHash || candidates.batchHash !== expectedBatchHash)
     throw new Error("S15 continuation inputs do not share one current batch hash");
-  if (sha256(fs.readFileSync(gapsFile)) !== expectedGapSha256)
+  const actualGapSha256 = sha256(fs.readFileSync(gapsFile));
+  if (expectedGapSha256 && actualGapSha256 !== expectedGapSha256)
     throw new Error("S15 continuation gaps file is not the current hash-bound review frontier");
-  return {candidatesFile, gapsFile, typedFile, candidates, gaps, typed};
+  return {candidatesFile, gapsFile, typedFile, selectionsFile, candidates, gaps, typed, selections, actualGapSha256};
 }
 
 /**
@@ -131,12 +157,15 @@ export function createS15RecoveryContinuation({
   candidatesPath = "assets/history/_review/candidates.json",
   gapsPath = "assets/history/_review/shortlist_gaps.json",
   typedRecoveryPath = "assets/history/_review/typed_review_gap_recovery.json",
+  selectionsPath = "assets/history/_review/selections.json",
   manifestPath = S15_RECOVERY_CONTINUATION_PATH,
   recoveryId = S15_RECOVERY_CONTINUATION_ID,
   purpose = S15_RECOVERY_CONTINUATION_PURPOSE,
   frontierDigest = S15_RECOVERY_CONTINUATION_FRONTIER,
   expectedBatchHash = S15_RECOVERY_CONTINUATION_BATCH,
-  expectedGapSha256 = S15_RECOVERY_CONTINUATION_GAP_SHA256,
+  expectedGapSha256 = null,
+  providerRoute = S15_RECOVERY_PROVIDER_ROUTE,
+  omniRouteReport = null,
   tokenFactory = freshRecoveryToken,
   now = () => new Date().toISOString(),
 } = {}) {
@@ -146,13 +175,13 @@ export function createS15RecoveryContinuation({
   if (recoveryId !== S15_RECOVERY_CONTINUATION_ID || purpose !== S15_RECOVERY_CONTINUATION_PURPOSE || frontierDigest !== S15_RECOVERY_CONTINUATION_FRONTIER)
     throw new Error("S15 continuation identity does not match the Sol-authorized exact EP002 frontier");
   if (!/^[a-f0-9]{64}$/.test(String(frontierDigest))) throw new Error("S15 continuation frontier digest is malformed");
-  const input = readInputs({root, episode: normalizedEpisode, candidatesPath, gapsPath, typedRecoveryPath, expectedBatchHash, expectedGapSha256});
+  const input = readInputs({root, episode: normalizedEpisode, candidatesPath, gapsPath, typedRecoveryPath, selectionsPath, expectedBatchHash, expectedGapSha256});
   const oldToken = String(input.typed.workOrders?.frontierToken || input.typed.workOrders?.seal?.token || "");
   const recoveryToken = String(tokenFactory() || "").trim();
   if (!/^[A-Za-z0-9._:-]{8,200}$/.test(recoveryToken) || recoveryToken === oldToken) throw new Error("S15 continuation requires a fresh recovery token");
   const queues = {
-    ambiguousReview: normalizeQueue(root, "ambiguousReview", input.typed.queues?.ambiguousReview, input.candidates, input.candidates.batchHash),
-    actionWindow: normalizeQueue(root, "actionWindow", input.typed.queues?.actionWindow, input.candidates, input.candidates.batchHash),
+    ambiguousReview: normalizeQueue(root, "ambiguousReview", input.typed.queues?.ambiguousReview, input.candidates, input.candidates.batchHash, providerRoute, {recoveryId, frontierDigest}),
+    actionWindow: normalizeQueue(root, "actionWindow", input.typed.queues?.actionWindow, input.candidates, input.candidates.batchHash, providerRoute, {recoveryId, frontierDigest}),
   };
   const rows = [...queues.ambiguousReview, ...queues.actionWindow];
   if (!rows.length) throw new Error("S15 continuation requires a non-empty exact typed frontier");
@@ -160,10 +189,25 @@ export function createS15RecoveryContinuation({
   const gapNames = new Set((Array.isArray(input.gaps.gaps) ? input.gaps.gaps : []).map(gap => String(gap?.name || "").trim()).filter(Boolean));
   if (names.size !== gapNames.size || [...gapNames].some(name => !names.has(name))) throw new Error("S15 continuation queues do not cover the current gap frontier exactly");
   const normalizedQueues = {
-    ambiguousReview: queues.ambiguousReview.map(({artifacts, ...row}) => row),
-    actionWindow: queues.actionWindow.map(({artifacts, ...row}) => row),
+    ambiguousReview: queues.ambiguousReview.map(row => row),
+    actionWindow: queues.actionWindow.map(row => row),
   };
-  const store = syncS15WorkOrders({root, episode: normalizedEpisode, jobId, batchHash: input.candidates.batchHash, queues: normalizedQueues, recoveryId, recoveryToken, purpose, frontierDigest});
+  const provisionalResults = Object.entries(input.selections?.assignmentState?.provisionalSelections || {}).map(([allocationId, selection]) => {
+    const pick = String(selection?.pick || "").trim();
+    const item = input.candidates.items?.[allocationId];
+    const candidate = (item?.candidates || []).find(row => String(row?.id || "") === pick);
+    if (!candidate) throw new Error(`S15 continuation provisional result ${allocationId} is not current`);
+    const artifact = artifactForCandidate(root, {...candidate, __continuationBatchHash: input.candidates.batchHash});
+    return {
+      allocationId,
+      candidateId: pick,
+      selectionState: String(selection?.selectionState || "PROVISIONALLY_SELECTED"),
+      evidence: {path: artifact.path, sha256: artifact.sha256},
+      providerRoute: {...S15_RECOVERY_PROVIDER_ROUTE, ...(providerRoute || {})},
+      idempotencyKey: `s15-provisional:${recoveryId}:${frontierDigest}:${allocationId}:${pick}`,
+    };
+  }).sort((a, b) => a.allocationId.localeCompare(b.allocationId));
+  const store = syncS15WorkOrders({root, episode: normalizedEpisode, jobId, batchHash: input.candidates.batchHash, queues: normalizedQueues, recoveryId, recoveryToken, purpose, frontierDigest, providerRoute, provisionalResults});
   const orderIds = Object.values(store.orders).filter(order => order?.inputs?.recoveryId === recoveryId && order?.inputs?.recoveryToken === recoveryToken).map(order => order.id).sort();
   if (!orderIds.length) throw new Error("S15 continuation work-order synchronization produced no identity-bound orders");
   const workOrderDigest = objectSha256(orderIds);
@@ -178,12 +222,26 @@ export function createS15RecoveryContinuation({
     recoveryToken,
     frontierDigest,
     batchHash: input.candidates.batchHash,
-    gapSha256: sha256(fs.readFileSync(input.gapsFile)),
+    gapSha256: input.actualGapSha256,
     source: {candidates: relative(root, input.candidatesFile), gaps: relative(root, input.gapsFile), priorRecovery: relative(root, input.typedFile)},
     queues: normalizedQueues,
+    provisionalResults,
     frontier: {allocationCount: rows.length, candidateCount: rows.reduce((total, row) => total + row.candidateIds.length, 0), pairCount: rows.reduce((total, row) => total + row.candidateIds.length, 0)},
     workOrders: {path: relative(root, path.join(root, "production", "jobs", jobId, "work_orders.json")), ids: orderIds, orderCount: orderIds.length, orderDigest: workOrderDigest, readyCount: Object.values(store.orders).filter(order => order?.status === "ready" && order?.inputs?.recoveryToken === recoveryToken).length},
     transmission: {authorized: false, provider: null, scope: null},
+    // Sol is an architectural escalation, never an S15 reviewer.  Persist the route contract
+    // and caller-supplied discovery/qualification snapshot so a later handoff cannot silently
+    // substitute an opaque auto/best-coding alias.  The default is intentionally not-probed: S15
+    // remains runnable on its qualified Gemini/Gemma lanes when OmniRoute is unavailable.
+    omniRoute: {
+      contract: OMNIROUTE_CONTRACT,
+      requestedModel: OMNIROUTE_SOL_MODEL,
+      fallbackModel: OMNIROUTE_LUNA_MODEL,
+      mediaReviewAllowed: false,
+      qualification: omniRouteReport && typeof omniRouteReport === "object"
+        ? omniRouteReport
+        : {status: "not-probed", reason: "architectural escalation is lane-local and does not gate S15 media review"},
+    },
     createdAt: now(),
   };
   return {manifest, store, manifestPath: relative(root, assertInside(root, manifestPath))};

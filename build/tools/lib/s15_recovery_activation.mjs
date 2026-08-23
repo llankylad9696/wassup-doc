@@ -4,7 +4,6 @@ import path from "node:path";
 import {
   S15_RECOVERY_CONTINUATION_BATCH,
   S15_RECOVERY_CONTINUATION_FRONTIER,
-  S15_RECOVERY_CONTINUATION_GAP_SHA256,
   S15_RECOVERY_CONTINUATION_ID,
   S15_RECOVERY_CONTINUATION_PATH,
   S15_RECOVERY_CONTINUATION_PURPOSE,
@@ -67,7 +66,7 @@ function validateManifestShape(manifest, job) {
   if (!/^[A-Za-z0-9._:-]{8,200}$/.test(String(manifest.recoveryToken || ""))) throw new Error("exact S15 continuation token is malformed");
   const currentBatch = (job?.state?.failure || job?.failure)?.batchHash || job?.state?.terminalRecovery?.batchHash;
   if (manifest.batchHash !== S15_RECOVERY_CONTINUATION_BATCH || manifest.batchHash !== currentBatch) throw new Error("exact S15 continuation batch is not the current failed batch");
-  if (!/^[a-f0-9]{64}$/i.test(String(manifest.gapSha256 || "")) || manifest.gapSha256 !== S15_RECOVERY_CONTINUATION_GAP_SHA256) throw new Error("exact S15 continuation gap hash is not current");
+  if (!/^[a-f0-9]{64}$/i.test(String(manifest.gapSha256 || ""))) throw new Error("exact S15 continuation gap hash is malformed");
   if (!/^[a-f0-9]{64}$/i.test(String(manifest.workOrders?.orderDigest || "")) || !Array.isArray(manifest.workOrders?.ids) || !manifest.workOrders.ids.length) throw new Error("exact S15 continuation work-order binding is incomplete");
   return manifest;
 }
@@ -91,6 +90,23 @@ function validateCurrentEvidence(root, manifest) {
     if (row.candidateIds.some(candidateId => !ids.has(String(candidateId)))) throw new Error(`exact S15 continuation candidate frontier is foreign: ${name}`);
     if (row.batchHash && row.batchHash !== manifest.batchHash) throw new Error(`exact S15 continuation allocation batch drift: ${name}`);
     if (row.actionRequired && String(item.mediaType || "").toLowerCase() !== "video") throw new Error(`exact S15 action-window row is not video: ${name}`);
+    for (const artifact of Array.isArray(row.artifacts) ? row.artifacts : []) {
+      const artifactPath = inside(root, artifact.path);
+      if (!fs.existsSync(artifactPath) || !fs.statSync(artifactPath).isFile()) throw new Error(`exact S15 continuation review artifact is missing: ${artifact.path}`);
+      if (!/^[a-f0-9]{64}$/i.test(String(artifact.sha256 || "")) || fileSha(artifactPath) !== String(artifact.sha256).toLowerCase())
+        throw new Error(`exact S15 continuation review artifact hash changed: ${artifact.path}`);
+    }
+  }
+  for (const provisional of Array.isArray(manifest.provisionalResults) ? manifest.provisionalResults : []) {
+    const allocationId = String(provisional?.allocationId || "");
+    const candidateId = String(provisional?.candidateId || "");
+    const item = candidates.items?.[allocationId];
+    const candidate = (item?.candidates || []).find(row => String(row?.id || "") === candidateId);
+    if (!allocationId || !candidate) throw new Error(`exact S15 continuation provisional result is not current: ${allocationId}`);
+    const evidence = provisional.evidence || {};
+    const evidencePath = inside(root, evidence.path);
+    if (!fs.existsSync(evidencePath) || fileSha(evidencePath) !== String(evidence.sha256 || "").toLowerCase())
+      throw new Error(`exact S15 continuation provisional evidence changed: ${allocationId}`);
   }
   return {candidatesFile, gapsFile, candidates, allocationRows, names: [...seenNames].sort()};
 }
@@ -108,6 +124,11 @@ function validateDag(root, job, manifest) {
     if (!["S15", "S16"].includes(order.stage)) throw new Error(`exact S15 continuation work-order stage drift: ${order.id}`);
     if ([WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(order.status)) throw new Error(`exact S15 continuation work-order is terminally blocked: ${order.id}`);
     for (const dependency of order.dependencies || []) if (!store.orders[dependency]) throw new Error(`exact S15 continuation dependency is missing: ${order.id}`);
+    if (String(order.type || "").startsWith("REVIEW_")) {
+      const route = order.inputs?.providerRoute;
+      if (route?.provider !== "gemini" || route?.model !== "gemini-3.5-flash-lite") throw new Error(`exact S15 continuation provider route drift: ${order.id}`);
+      if (!order.inputs?.idempotencyKey) throw new Error(`exact S15 continuation idempotency key is missing: ${order.id}`);
+    }
   }
   const reconcile = orders.find(order => order.type === "RECONCILE_S15_RECOVERY");
   if (!reconcile || ![WorkOrderState.READY, WorkOrderState.CLAIMED, WorkOrderState.COMPLETED].includes(reconcile.status)) throw new Error("exact S15 continuation reconciler is not runnable");

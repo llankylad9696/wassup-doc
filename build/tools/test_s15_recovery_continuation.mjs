@@ -31,6 +31,17 @@ const fixture = {
     },
     workOrders: {frontierToken: "s15-frontier-old-token"},
   },
+  selections: {
+    schemaVersion: 1,
+    episode,
+    batchHash,
+    assignmentState: {
+      provisionalSelections: {
+        image_allocation: {pick: "img:one", selectionState: "PROVISIONALLY_SELECTED"},
+        action_allocation: {pick: "vid:one", selectionState: "PROVISIONALLY_SELECTED"},
+      },
+    },
+  },
 };
 const write = (relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value, null, 2)}\n`); };
 const imageBytes = Buffer.from("image-artifact");
@@ -44,6 +55,7 @@ fixture.candidates.items.action_allocation.candidates[0].reviewEvidence = {batch
 write("assets/history/_review/candidates.json", fixture.candidates);
 write("assets/history/_review/shortlist_gaps.json", fixture.gaps);
 write("assets/history/_review/typed_review_gap_recovery.json", fixture.typed);
+write("assets/history/_review/selections.json", fixture.selections);
 const gapsSha256 = crypto.createHash("sha256").update(fs.readFileSync(path.join(root, "assets/history/_review/shortlist_gaps.json"))).digest("hex");
 const priorBytes = fs.readFileSync(path.join(root, "assets/history/_review/typed_review_gap_recovery.json"));
 const token = "s15-recovery-fresh-token-v1";
@@ -55,8 +67,14 @@ assert.equal(preview.manifest.recoveryToken, token);
 assert.equal(preview.manifest.purpose, "candidate-review");
 assert.equal(preview.manifest.frontier.allocationCount, 2);
 assert.equal(preview.manifest.frontier.pairCount, 2);
+assert.equal(preview.manifest.provisionalResults.length, 2, "preserved provisional results remain explicit successor inputs");
+assert.equal(preview.manifest.omniRoute.requestedModel, "aug/gpt5.6-sol");
+assert.equal(preview.manifest.omniRoute.fallbackModel, "aug/gpt5.6-luna");
+assert.equal(preview.manifest.omniRoute.mediaReviewAllowed, false);
 assert.equal(preview.manifest.queues.ambiguousReview[0].candidateIds[0], "img:one");
 assert.equal(preview.manifest.queues.actionWindow[0].actionRequired, true);
+assert.equal(preview.manifest.queues.actionWindow[0].providerRoute.model, "gemini-3.5-flash-lite");
+assert.ok(preview.manifest.queues.actionWindow[0].idempotencyKey, "typed review successor carries an idempotency key");
 assert.equal(preview.manifest.workOrders.orderCount, 8, "two typed review orders plus the six bounded DAG control orders");
 assert.equal(readyWorkOrders({root, episode, jobId}).length, 1, "only the deterministic reconciler is ready initially");
 assert.deepEqual(fs.readFileSync(path.join(root, "assets/history/_review/typed_review_gap_recovery.json")), priorBytes, "prior sealed artifact remains unchanged");
@@ -64,6 +82,11 @@ const priorReconcile = preview.manifest.workOrders.ids
   .map(id => loadWorkOrderStore({root, episode, jobId}).orders[id])
   .find(order => order?.type === "RECONCILE_S15_RECOVERY");
 assert.ok(priorReconcile, "the first exact continuation has a durable reconciler");
+const priorActionReview = preview.manifest.workOrders.ids
+  .map(id => loadWorkOrderStore({root, episode, jobId}).orders[id])
+  .find(order => order?.type === "REVIEW_ACTION_WINDOW");
+assert.equal(priorActionReview.inputs.providerRoute.model, "gemini-3.5-flash-lite");
+assert.equal(priorActionReview.inputs.artifactBindings[0].sha256, fixture.candidates.items.action_allocation.candidates[0].reviewEvidence.artifactSha256);
 claimWorkOrder({root, episode, jobId, id: priorReconcile.id, owner: "fixture-owner"});
 completeWorkOrder({root, episode, jobId, id: priorReconcile.id, owner: "fixture-owner", result: {fixture: "historical-completion"}});
 const priorCompleted = loadWorkOrderStore({root, episode, jobId}).orders[priorReconcile.id];

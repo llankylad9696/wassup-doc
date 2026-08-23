@@ -52,6 +52,7 @@ for (const gatewayId of gatewayIds) {
     confirmedOpeningCreditUsd: config.confirmedOpeningCreditUsd ?? null,
     catalogState: "NOT_PROBED",
     discoveredModels: [],
+    discoveredModelCatalog: [],
     selectedModel,
     checks: {
       credentialPresent,
@@ -86,6 +87,7 @@ for (const gatewayId of gatewayIds) {
   const discovery = await discoverGatewayModels({root: ROOT, gatewayId});
   row.catalogState = discovery.state;
   row.discoveredModels = discovery.models || [];
+  row.discoveredModelCatalog = discovery.modelCatalog || [];
   row.checks.modelsDiscovered = discovery.ok === true && row.discoveredModels.length > 0;
   if (!discovery.ok) {
     row.routeState = discovery.state || "UNQUALIFIED";

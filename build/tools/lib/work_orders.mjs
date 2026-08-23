@@ -536,7 +536,7 @@ function recoveryOrderId(identity, kind, allocationId = "", candidateIds = []) {
   return `WO-${safe(identity.recoveryId)}-${safe(kind)}-${identity.frontierDigest.slice(0, 8)}-${identityDigest}-${allocationDigest}`;
 }
 
-function exactRecoveryQueues({episode, batchHash, frontierPairs, queues, sourceRefreshRows, identity} = {}) {
+function exactRecoveryQueues({episode, batchHash, frontierPairs, queues, sourceRefreshRows, identity, providerRoute = null, provisionalResults = []} = {}) {
   const normalizedBatch = String(batchHash || "").trim();
   if (!normalizedBatch) throw new Error("S15 recovery generation requires the current batch hash");
   if (Array.isArray(frontierPairs) && frontierPairs.length) throw new Error("S15 recovery generation rejects legacy frontierPairs; provide exact typed queues");
@@ -564,6 +564,18 @@ function exactRecoveryQueues({episode, batchHash, frontierPairs, queues, sourceR
         mediaType,
         reason: String(row?.reason || row?.normalizedReason || "").slice(0, 500),
         actionRequired: queueName === "actionWindow",
+        // Review successors are hash-bound to the already-materialized local evidence.  Keep
+        // those bindings in the durable order inputs; the worker may never silently rematerialize
+        // a different candidate or rubric for the same idempotency key.
+        artifactBindings: Array.isArray(row?.artifacts) ? row.artifacts.map(artifact => ({
+          candidateId: String(artifact?.candidateId || ""),
+          path: String(artifact?.path || "").replaceAll("\\", "/"),
+          sha256: String(artifact?.sha256 || "").toLowerCase(),
+        })).filter(artifact => artifact.candidateId && artifact.path && artifact.sha256) : [],
+        rubric: row?.rubric && typeof row.rubric === "object" ? row.rubric : null,
+        priorEvidence: row?.priorEvidence && typeof row.priorEvidence === "object" ? row.priorEvidence : null,
+        providerRoute: row?.providerRoute || providerRoute || null,
+        idempotencyKey: String(row?.idempotencyKey || "").trim() || null,
       });
     }
   };
@@ -587,15 +599,21 @@ function recoveryWorkOrder({episode, batchHash, identity, kind, allocationId = "
   });
 }
 
-function s15RecoveryWorkOrderPlan({episode, batchHash, queues, identity} = {}) {
-  const rows = exactRecoveryQueues({episode, batchHash, frontierPairs: [], queues, sourceRefreshRows: [], identity});
+function s15RecoveryWorkOrderPlan({episode, batchHash, queues, identity, providerRoute = null, provisionalResults = []} = {}) {
+  const rows = exactRecoveryQueues({episode, batchHash, frontierPairs: [], queues, sourceRefreshRows: [], identity, providerRoute, provisionalResults});
   const orders = [];
   const reconcile = recoveryWorkOrder({
     episode,
     batchHash,
     identity,
     kind: "RECONCILE_S15_RECOVERY",
-    inputs: {queue: "ambiguousReview+actionWindow", allocationCount: rows.length, candidateCount: rows.reduce((sum, row) => sum + row.candidateIds.length, 0)},
+    inputs: {
+      queue: "ambiguousReview+actionWindow",
+      allocationCount: rows.length,
+      candidateCount: rows.reduce((sum, row) => sum + row.candidateIds.length, 0),
+      provisionalResults: Array.isArray(provisionalResults) ? provisionalResults : [],
+      providerRoute: providerRoute || null,
+    },
     capabilities: ["s15-reconciler"],
     completionContract: {validation: "s15-recovery-frontier-v1", exactFrontierRequired: true, networkForbidden: true},
   });
@@ -629,6 +647,11 @@ function s15RecoveryWorkOrderPlan({episode, batchHash, queues, identity} = {}) {
         queue: row.queueName,
         reason: row.reason,
         actionRequired: row.actionRequired,
+        artifactBindings: row.artifactBindings,
+        rubric: row.rubric,
+        priorEvidence: row.priorEvidence,
+        providerRoute: row.providerRoute,
+        idempotencyKey: row.idempotencyKey || recoveryOrderId(identity, kind, row.allocationId, row.candidateIds),
       },
       dependencies: [verifyArtifacts.id],
       capabilities: row.actionRequired || row.mediaType === "video" ? ["temporal-video-review"] : ["multimodal-review"],
@@ -689,9 +712,9 @@ function s15RecoveryWorkOrderPlan({episode, batchHash, queues, identity} = {}) {
   return orders;
 }
 
-export function s15WorkOrderPlan({episode, stage = "S15", batchHash, frontierPairs = [], queues = {}, sourceRefreshRows = [], recoveryId = null, recoveryToken = null, purpose = null, frontierDigest = null} = {}) {
+export function s15WorkOrderPlan({episode, stage = "S15", batchHash, frontierPairs = [], queues = {}, sourceRefreshRows = [], recoveryId = null, recoveryToken = null, purpose = null, frontierDigest = null, providerRoute = null, provisionalResults = []} = {}) {
   const identity = recoveryIdentity({episode, recoveryId, recoveryToken, purpose, frontierDigest});
-  if (identity) return s15RecoveryWorkOrderPlan({episode, batchHash, queues, identity});
+  if (identity) return s15RecoveryWorkOrderPlan({episode, batchHash, queues, identity, providerRoute, provisionalResults});
   const orders = [], materializations = new Map();
   for (const row of sourceRefreshRows || []) {
     if (!row?.name || !row?.provider || !row?.queryHash) continue;
@@ -720,8 +743,8 @@ export function s15WorkOrderPlan({episode, stage = "S15", batchHash, frontierPai
   for (const row of queues.assignmentConflict || []) if (row?.name) orders.push(makeWorkOrder({episode, stage, type: "RESOLVE_ASSIGNMENT_CONFLICT", inputs: {beat: row.name, candidateIds: row.shortlistCandidateIds || [], batchHash}, dependencies: [], allowedCapabilities: ["global-assignment-solver"], completionContract: {validation: "assignment-solver-v2", finalSelectionRequired: true}, attemptPolicy: {maxAttempts: 1}}));
   return orders;
 }
-export function syncS15WorkOrders({root = process.cwd(), episode, jobId, batchHash, frontierPairs, queues, sourceRefreshRows, recoveryId = null, recoveryToken = null, purpose = null, frontierDigest = null} = {}) {
-  return ensureWorkOrders({root, episode, jobId, activeBatchHash: batchHash, recoveryToken, orders: s15WorkOrderPlan({episode, batchHash, frontierPairs, queues, sourceRefreshRows, recoveryId, recoveryToken, purpose, frontierDigest})});
+export function syncS15WorkOrders({root = process.cwd(), episode, jobId, batchHash, frontierPairs, queues, sourceRefreshRows, recoveryId = null, recoveryToken = null, purpose = null, frontierDigest = null, providerRoute = null, provisionalResults = []} = {}) {
+  return ensureWorkOrders({root, episode, jobId, activeBatchHash: batchHash, recoveryToken, orders: s15WorkOrderPlan({episode, batchHash, frontierPairs, queues, sourceRefreshRows, recoveryId, recoveryToken, purpose, frontierDigest, providerRoute, provisionalResults})});
 }
 
 // A typed S15 frontier exhaustion is a terminal control-plane boundary, not a hint to leave

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import {callReviewGateway, classifyGatewayError} from "./openai_review_gateway.mjs";
+import {callReviewGateway, classifyGatewayError, isOpaqueModelId} from "./openai_review_gateway.mjs";
 import {benchmarkEvidenceIsCurrent} from "./review_gateway_qualification.mjs";
 import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
 
@@ -14,8 +14,8 @@ import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
 // exact transmission authority, and lane health remain the activation gates; a credential that is
 // currently AUTH_FAILED (such as AgentRouter on this workstation) is still excluded without making
 // a future credential repair require another source change.
-export const REVIEW_GATEWAY_IDS = Object.freeze(["agentrouter", "bluesminds", "orcarouter"]);
-export const ACTIVE_ROUTE_STATES = Object.freeze(["ACTIVE_FUNDED", "ACTIVE_FREE"]);
+export const REVIEW_GATEWAY_IDS = Object.freeze(["agentrouter", "bluesminds", "omniroute", "orcarouter"]);
+export const ACTIVE_ROUTE_STATES = Object.freeze(["ACTIVE_FUNDED", "ACTIVE_FREE", "ACTIVE_UNKNOWN_BILLING"]);
 const HEALTH_SCHEMA_VERSION = 1;
 const HEALTH_FILE = path.join("build", "runtime", "review_gateway_health.json");
 const METRICS_FILE = path.join("build", "analytics", "review_gateway_metrics.jsonl");
@@ -144,7 +144,7 @@ export function gatewayQualificationStatus(root = process.cwd(), gatewayId, {
   if (!row) reasons.push("qualification-state-missing");
   if (row && row.credentialPresent !== true) reasons.push("credential-not-present");
   if (row && !ACTIVE_ROUTE_STATES.includes(String(row.routeState || ""))) reasons.push(`route-state-${row.routeState || "unknown"}`);
-  if (row && (!String(row.selectedModel || "").trim() || /^(?:auto|automatic|router)$/i.test(String(row.selectedModel || "")))) reasons.push("explicit-model-missing");
+  if (row && (!String(row.selectedModel || "").trim() || isOpaqueModelId(row.selectedModel))) reasons.push("explicit-model-missing");
   if (row && row.actualModelStable !== true) reasons.push("actual-model-unstable");
   if (row && !String(row.actualModel || "").trim()) reasons.push("actual-model-missing");
   if (row && row.benchmarkQualified !== true) reasons.push("benchmark-not-qualified");

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {credential, loadEnv} from "./env.mjs";
-import {redactSensitiveText, requestJson} from "./http.mjs";
+import {redactSensitiveText, request, requestJson} from "./http.mjs";
 
 const POLICY_FILE = path.join("build", "config", "review_gateway_policy.json");
 
@@ -13,10 +13,22 @@ const TRUSTED_GATEWAYS = Object.freeze({
   bluesminds: Object.freeze({baseUrl: "https://api.bluesminds.com/v1", credentialEnv: "BLUESMINDS_API_KEY"}),
   agentrouter: Object.freeze({baseUrl: "https://agentrouter.org/v1", credentialEnv: "AGENTROUTER_API_KEY"}),
   orcarouter: Object.freeze({baseUrl: "https://api.orcarouter.ai/v1", credentialEnv: "ORCAROUTER_API_KEY"}),
+  // OmniRoute is a local, operator-installed OpenAI-compatible proxy.  Its account/key
+  // rotation remains inside the proxy; the pipeline may only select an explicit model id and
+  // must retain the proxy's actual served model in evidence.  Keep the loopback destination
+  // pinned so a mutable policy cannot redirect OMNIROUTE_KEY to a remote host.
+  omniroute: Object.freeze({baseUrl: "http://localhost:20128/v1", credentialEnv: "OMNIROUTE_KEY"}),
 });
 
 function canonicalBase(value) {
   return String(value || "").trim().replace(/\/$/, "");
+}
+
+// A router alias hides the actual worker identity and is never admissible for an authoritative
+// review. Keep this shared so qualification and dispatch cannot disagree about aliases such as
+// auto/best-coding.
+export function isOpaqueModelId(value) {
+  return /^(?:auto(?:\/|$)|automatic(?:\/|$)|router(?:\/|$)|best-coding(?:\/|$)|best_coding(?:\/|$))/i.test(String(value || "").trim());
 }
 
 export function loadReviewGatewayPolicy(root = process.cwd()) {
@@ -77,10 +89,27 @@ function safeError(error) {
   return redactSensitiveText(String(error?.message || error || "review gateway request failed"));
 }
 
-export function parseGatewayModels(doc) {
+export function parseGatewayCatalog(doc) {
   const rows = Array.isArray(doc?.data) ? doc.data : Array.isArray(doc?.models) ? doc.models : Array.isArray(doc) ? doc : [];
-  return [...new Set(rows.map(row => String(row?.id || row?.model || row?.name || "").trim()).filter(Boolean))].sort();
+  const seen = new Set();
+  return rows.map(row => {
+    const id = String(row?.id || row?.model || row?.name || "").trim();
+    if (!id || seen.has(id)) return null;
+    seen.add(id);
+    return {
+      id,
+      ownedBy: row?.owned_by || row?.ownedBy || null,
+      contextLength: Number.isFinite(Number(row?.context_length)) ? Number(row.context_length) : null,
+      maxInputTokens: Number.isFinite(Number(row?.max_input_tokens)) ? Number(row.max_input_tokens) : null,
+      maxOutputTokens: Number.isFinite(Number(row?.max_output_tokens)) ? Number(row.max_output_tokens) : null,
+      capabilities: row?.capabilities && typeof row.capabilities === "object" ? row.capabilities : {},
+      pricing: row?.pricing && typeof row.pricing === "object" ? row.pricing : null,
+      apiStyle: row?.apiStyle || row?.api_style || null,
+    };
+  }).filter(Boolean).sort((a, b) => a.id.localeCompare(b.id));
 }
+
+export function parseGatewayModels(doc) { return parseGatewayCatalog(doc).map(row => row.id); }
 
 export async function discoverGatewayModels({
   root = process.cwd(),
@@ -93,7 +122,8 @@ export async function discoverGatewayModels({
   if (!key) return {ok: false, gatewayId, state: "AUTH_FAILED", credentialPresent: false, models: [], error: `${gateway.credentialEnv} is missing or PENDING`};
   try {
     const doc = await requestJsonImpl(`${gateway.baseUrl}/models`, {headers: authHeaders(key, {gatewayId})}, Number(policy.requestTimeoutMs || 60000), 1);
-    const models = parseGatewayModels(doc);
+    const modelCatalog = parseGatewayCatalog(doc);
+    const models = modelCatalog.map(row => row.id);
     return {
       ok: models.length > 0,
       gatewayId,
@@ -102,6 +132,7 @@ export async function discoverGatewayModels({
       fundingState: gateway.fundingState,
       confirmedOpeningCreditUsd: gateway.confirmedOpeningCreditUsd ?? null,
       models,
+      modelCatalog,
       error: models.length ? null : "gateway model catalog returned no model identifiers",
     };
   } catch (error) {
@@ -145,6 +176,51 @@ function extractText(doc) {
   return "";
 }
 
+// OmniRoute currently emits Server-Sent Events even when a client omits stream=true.  Normalize
+// that wire form at this boundary so callers retain the same OpenAI response contract as direct
+// gateways.  Ping/comments and [DONE] are ignored; the final usage/model fields, when supplied,
+// remain authoritative metadata rather than being inferred from the requested route.
+export function parseOmniRouteSse(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return null;
+  try { return JSON.parse(text); } catch { /* SSE form below */ }
+  const chunks = [];
+  for (const line of text.split(/\r?\n/)) {
+    const value = line.replace(/^data:\s?/, "").trim();
+    if (!value || value === "[DONE]" || value.startsWith(":")) continue;
+    try { chunks.push(JSON.parse(value)); } catch { /* bounded malformed SSE is rejected below */ }
+  }
+  if (!chunks.length) return null;
+  let content = "", id = null, model = null, finishReason = null, usage = null;
+  for (const chunk of chunks) {
+    id ||= chunk?.id || null;
+    model ||= chunk?.model || null;
+    const delta = chunk?.choices?.[0]?.delta?.content;
+    if (typeof delta === "string") content += delta;
+    const message = chunk?.choices?.[0]?.message?.content;
+    if (!content && typeof message === "string") content = message;
+    finishReason ||= chunk?.choices?.[0]?.finish_reason || null;
+    if (chunk?.usage && typeof chunk.usage === "object") usage = chunk.usage;
+  }
+  return {id, model, choices:[{index:0, message:{role:"assistant", content}, finish_reason:finishReason || "stop"}], ...(usage ? {usage} : {})};
+}
+
+async function requestOmniRoute({url, options, timeoutMs, requestJsonImpl}) {
+  // Test doubles intentionally stay on the injected JSON seam.  Production uses the response
+  // seam because the proxy's SSE envelope is not valid JSON for requestJson().
+  if (requestJsonImpl !== requestJson) return requestJsonImpl(url, options, timeoutMs, 1);
+  const body = JSON.parse(String(options.body || "{}"));
+  body.stream = true;
+  const response = await request(url, {
+    ...options,
+    headers: {...(options.headers || {}), accept: "text/event-stream"},
+    body: JSON.stringify(body),
+  }, timeoutMs);
+  const parsed = parseOmniRouteSse(await response.text());
+  if (!parsed) throw new Error("OmniRoute returned an empty or malformed SSE response");
+  return parsed;
+}
+
 function usageOf(doc) {
   const usage = doc?.usage;
   if (!usage || typeof usage !== "object") return null;
@@ -183,7 +259,7 @@ export async function callReviewGateway({
   const {policy, gateway} = gatewayConfig(root, gatewayId);
   const key = configuredGatewayCredential(root, gatewayId, env);
   if (!key) return {ok: false, fallback: true, gatewayId, errorClass: "AUTH_FAILED", error: `${gateway.credentialEnv} is missing or PENDING`};
-  if (!String(model || "").trim() || /^(?:auto|automatic|router)$/i.test(String(model).trim())) {
+  if (!String(model || "").trim() || isOpaqueModelId(model)) {
     return {ok: false, fallback: true, gatewayId, errorClass: "UNQUALIFIED", error: "an explicit non-auto model id is required for authoritative review identity"};
   }
   const body = {
@@ -195,11 +271,14 @@ export async function callReviewGateway({
   };
   const started = Date.now();
   try {
-    const doc = await requestJsonImpl(`${gateway.baseUrl}/chat/completions`, {
+    const requestOptions = {
       method: "POST",
       headers: authHeaders(key, {gatewayId, includeCost: gatewayId === "orcarouter"}),
       body: JSON.stringify(body),
-    }, Number(policy.requestTimeoutMs || 60000), 1);
+    };
+    const doc = gatewayId === "omniroute"
+      ? await requestOmniRoute({url: `${gateway.baseUrl}/chat/completions`, options: requestOptions, timeoutMs: Number(policy.requestTimeoutMs || 60000), requestJsonImpl})
+      : await requestJsonImpl(`${gateway.baseUrl}/chat/completions`, requestOptions, Number(policy.requestTimeoutMs || 60000), 1);
     const text = extractText(doc);
     if (!text) return {ok: false, fallback: true, gatewayId, requestedModel: String(model), actualModel: String(doc?.model || model), requestId: doc?.id || null, errorClass: "EMPTY_RESPONSE", error: "gateway returned no assistant text", latencyMs: Date.now() - started};
     return {

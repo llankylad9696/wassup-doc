@@ -450,6 +450,9 @@ export const GATE_FILES_AUTO = [
   // Runtime model discovery writes an untrusted availability snapshot; the routing policy and
   // parser are HARDCODED, while this refresh producer is independently consumed and checked.
   "build/tools/refresh_opencode_go_models.mjs",
+  // OmniRoute catalog/health discovery writes an untrusted availability snapshot; its trusted
+  // loopback destination, explicit-model policy and qualification reducer remain protected.
+  "build/tools/refresh_omniroute_models.mjs",
   // The fixture generator. AUTO, not HARDCODED, and the distinction is the standing one for this
   // tier: it is a PRODUCER whose output is independently judged by HARDCODED validators. Every
   // safety property it has is enforced elsewhere -- lib/fixture_episode.mjs (HARDCODED) owns the

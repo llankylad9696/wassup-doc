@@ -35,6 +35,17 @@
       "confirmedOpeningCreditUsd": null,
       "defaultRouteState": "UNQUALIFIED",
       "allowedPurposes": ["qualification", "candidate-review", "generated-media-review", "storyboard-review", "semantic-frame-review", "audit"]
+    },
+    "omniroute": {
+      "baseUrl": "http://localhost:20128/v1",
+      "credentialEnv": "OMNIROUTE_KEY",
+      "protocol": "openai-chat-completions",
+      "fundingState": "ROUTER_MANAGED",
+      "confirmedOpeningCreditUsd": null,
+      "defaultRouteState": "UNQUALIFIED",
+      "rotationOwner": "omniroute",
+      "opaqueAutoRouting": false,
+      "allowedPurposes": ["qualification", "engineering", "candidate-review", "generated-media-review", "storyboard-review", "semantic-frame-review", "audit"]
     }
   },
   "qualification": {

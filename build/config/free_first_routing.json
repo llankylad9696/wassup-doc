@@ -67,6 +67,30 @@
       "qualificationRequired": true
     },
     {
+      "id": "omniroute-image",
+      "rank": 60,
+      "provider": "omniroute",
+      "model": "explicit-qualified-model",
+      "capabilities": ["image-semantic", "frame-semantic", "generated-image-qa", "storyboard-frame-qa"],
+      "authoritative": true,
+      "contracts": ["s15-image-semantic-v1"],
+      "qualificationRequired": true,
+      "transmissionRequired": true,
+      "costStatus": "router-managed-unknown"
+    },
+    {
+      "id": "omniroute-temporal",
+      "rank": 65,
+      "provider": "omniroute",
+      "model": "explicit-qualified-model",
+      "capabilities": ["temporal-video-review"],
+      "authoritative": true,
+      "contracts": ["s15-temporal-fallback-v1"],
+      "qualificationRequired": true,
+      "transmissionRequired": true,
+      "costStatus": "router-managed-unknown"
+    },
+    {
       "id": "optional-external",
       "rank": 100,
       "provider": "external",
@@ -82,7 +106,8 @@
     "alibaba": "OPTIONAL_DEPRECATED_BASELINE_DEPENDENCY",
     "agentrouter": "OPTIONAL_UNAVAILABLE_ACCELERATOR",
     "orcarouter": "OPTIONAL_UNAVAILABLE_ACCELERATOR",
-    "bluesminds": "OPTIONAL_EXTERNAL_ACCELERATOR"
+    "bluesminds": "OPTIONAL_EXTERNAL_ACCELERATOR",
+    "omniroute": "OPTIONAL_ROUTER_MANAGED_ACCELERATOR"
   },
   "routing": {
     "deterministicFirst": true,
