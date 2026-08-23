@@ -18,6 +18,7 @@
 // ever outgrows it, the CandidateGraph -> SelectionGraph interface here is what a stronger solver
 // (OR-Tools) slots into without anything upstream changing.
 import { MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./review.mjs";
+import { filterS15VerifierInadmissibleVerdicts } from "./s15_verifier_exclusions.mjs";
 
 // Cross-batch reuse is part of the same authoritative cap as current-episode assignment. The
 // verifier seeds these owner lists from history_manifest.json while replacing current rows; keep the
@@ -42,10 +43,19 @@ export function buildReservedReuseOwners(manifestRows = [], replacedNames = []) 
 // A candidate is eligible for the FINAL edit only if a reviewer genuinely passed it. The tolerant
 // tier counts -- it is a real, recorded review outcome with its own evidence requirements -- but
 // nothing below it does. This is the one place the semantic bar is read, never re-derived.
-export function semanticPassGraph(candidateVerdicts, beatOrder) {
+export function semanticPassGraph(candidateVerdicts, beatOrder, {verifierExclusions = null, defaultReviewContract = "", reviewContractByName = {}} = {}) {
+  // The independent verifier's exact-edge rejection state is a solver input, not a post-solve
+  // patch.  Keep the original verdict object untouched so raw/current evidence remains available
+  // for audit and explicit same-unit supersession, while every solver flavor sees the same filtered
+  // graph on restart and in sparse recovery.
+  const admissibleVerdicts = filterS15VerifierInadmissibleVerdicts(candidateVerdicts, beatOrder, {
+    verifierExclusions,
+    defaultReviewContract,
+    reviewContractByName,
+  });
   const graph = [];
   for (const name of beatOrder) {
-    const verdicts = candidateVerdicts?.[name] || [];
+    const verdicts = admissibleVerdicts?.[name] || [];
     const eligible = verdicts
       .filter((v) => v.passesFloor || v.passesTolerance)
       .map((v) => {

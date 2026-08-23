@@ -76,10 +76,10 @@ export function hydrateStoredSelectionEvidence({name, pick, provisionalSelection
   return {ok: true, selection, winner, derivedRejected: selection.rejected?.length || 0};
 }
 
-export function reconcileTerminalAssignment({candidateVerdicts = {}, provisionalSelections = {}, orderedNames = []} = {}) {
+export function reconcileTerminalAssignment({candidateVerdicts = {}, provisionalSelections = {}, orderedNames = [], verifierExclusions = null, defaultReviewContract = "", reviewContractByName = {}} = {}) {
   const names = [...new Set(orderedNames.map(String))];
   if (!names.length) return {promoted: true, items: {}, solverStatus: "SEMANTIC_PASS_GRAPH_FEASIBLE"};
-  const graph = semanticPassGraph(candidateVerdicts, names);
+  const graph = semanticPassGraph(candidateVerdicts, names, {verifierExclusions, defaultReviewContract, reviewContractByName});
   const solved = assignGlobally(graph);
   if (solved.status !== "SEMANTIC_PASS_GRAPH_FEASIBLE" || solved.selections.length !== names.length) {
     return {promoted: false, solverStatus: solved.status, reason: solved.reason || "remaining assignment is not proven feasible"};

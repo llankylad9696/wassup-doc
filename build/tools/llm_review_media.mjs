@@ -51,6 +51,7 @@ import { GEMINI_LIVE_TEMPORAL_CONTRACT } from "./lib/gemini_live_temporal.mjs";
 import { runGeminiFlashTemporalReview, geminiFlashTemporalLaneState, GEMINI_FLASH_TEMPORAL_CONTRACT, normalizeTemporalReviewResult, temporalReviewRequired, temporalFlashFallbackRequired } from "./lib/gemini_flash_temporal.mjs";
 import { decodeFrontierMarkerScope, ledgerHydrationCandidateIds } from "./lib/review_frontier_scope.mjs";
 import { assessS15StoredVerdict, sealS15MissingReviewScope } from "./lib/s15_exact_review_scope.mjs";
+import { normalizeS15VerifierExclusionState, recordS15VerifierRejection, supersedeS15VerifierRejection } from "./lib/s15_verifier_exclusions.mjs";
 import { hydrateStoredSelectionEvidence, partialSelectionNeedsStoredHydration } from "./lib/terminal_assignment.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
@@ -1060,6 +1061,15 @@ let selectionDoc = { schemaVersion: 1, batchHash: sheet.batchHash, reviewerRole:
 if (fs.existsSync(SELECTIONS)) { try { selectionDoc = read(SELECTIONS); } catch { /* start fresh if unreadable */ } }
 selectionDoc.items = selectionDoc.items || {};
 selectionDoc.assignmentState = selectionDoc.assignmentState || {status: "UNKNOWN", provisionalSelections: {}, unresolved: []};
+// Verifier rejections are durable exact-edge state. Keep the historical verdict rows intact and
+// normalize only this derived exclusion projection; a malformed/foreign projection fails closed
+// rather than silently restoring an invalid provisional winner.
+try {
+  selectionDoc.verifierExclusions = normalizeS15VerifierExclusionState(selectionDoc.verifierExclusions, {episode: EP, batchHash: sheet.batchHash});
+} catch (error) {
+  console.error(`llm_review_media: refusing malformed/foreign verifier exclusion state (${error.message})`);
+  process.exit(3);
+}
 // RESUMABLE FRONTIER CHECKPOINT (2026-08-15). An interrupted --all run must not throw away the
 // beat verdicts it already flushed: doing so re-hashes/re-reads the entire batch and can retransmit
 // uncached media on every restart. The immutable batch hash already binds the producer run, so use
@@ -1120,16 +1130,9 @@ if (FRONTIER_ONLY) {
   console.error(`llm_review_media: sealed exact S15 scope ${exactReviewScope.counts.activeMissingUnits} missing unit(s) (${exactReviewScope.counts.imageMissingUnits} image, ${exactReviewScope.counts.temporalMissingUnits} temporal); skipped ${exactReviewScope.counts.evidenceBearingUnits} evidence-bearing unit(s) provider-free`);
 }
 // A verifier-repair continuation may target a hash-bound row that is already present in the
-// resumable checkpoint but failed the independent winner contract. Remove only those exact
-// candidate/hash rows before solving so the stale invalid winner cannot be selected again after a
-// typed verifier rejection. Untargeted loser evidence remains reusable and provider-free.
-if (VERIFIER_REPAIR_ONLY_ARG && exactReviewScope) {
-  for (const unit of exactReviewScope.activePairs) {
-    const name = String(unit.name || ""), candidateId = String(unit.candidateId || ""), artifactHash = String(unit.artifactHash || "").toLowerCase();
-    const prior = Array.isArray(selectionDoc.candidateVerdicts?.[name]) ? selectionDoc.candidateVerdicts[name] : [];
-    selectionDoc.candidateVerdicts[name] = prior.filter(row => !(String(row?.id || "") === candidateId && String(row?.contentHash || "").toLowerCase() === artifactHash));
-  }
-}
+// resumable checkpoint but failed the independent winner contract. Do not delete that historical
+// row: the canonical exact-edge exclusion state below removes it from every solver graph while
+// preserving the raw/current evidence for audit and explicit same-unit supersession.
 const exactDispatchSeal = exactReviewScope ? {
   episode: exactReviewScope.episode,
   stage: exactReviewScope.stage,
@@ -1148,6 +1151,33 @@ const exactDispatchUnitFor = (name, candidate) => {
   if (!exactReviewScope) return null;
   const artifactHash = String(candidate?.reviewEvidence?.artifactSha256 || "").toLowerCase();
   return exactReviewScope.activePairs.find(pair => pair.name === name && pair.candidateId === String(candidate?.id || "") && pair.artifactHash === artifactHash) || null;
+};
+const verifierReviewContractFor = (name, candidate) => String(exactDispatchUnitFor(name, candidate)?.reviewContract || selectionDoc.reviewContractSha256 || REVIEW_CONTRACT_SHA256);
+const verifierEdgeIdentityFor = (name, candidate, reviewContract = null) => ({
+  allocationId: String(name || ""),
+  candidateId: String(candidate?.id || ""),
+  artifactHash: String(candidate?.reviewEvidence?.artifactSha256 || "").toLowerCase(),
+  reviewContract: String(reviewContract || verifierReviewContractFor(name, candidate)),
+});
+const recordVerifierRejection = ({name, candidate, errors = [], reason = "verifier-contract-failure", evidence = null} = {}) => {
+  if (!VERIFIER_REPAIR_ONLY_ARG) return;
+  selectionDoc.verifierExclusions = recordS15VerifierRejection(selectionDoc.verifierExclusions, {
+    identity: verifierEdgeIdentityFor(name, candidate),
+    reason,
+    errors,
+    evidence,
+    recordedAt: new Date().toISOString(),
+    source: "llm_review_media.selected-winner-verifier",
+  });
+};
+const recordVerifierSupersession = ({name, candidate, evidence = null} = {}) => {
+  if (!VERIFIER_REPAIR_ONLY_ARG) return;
+  const identity = verifierEdgeIdentityFor(name, candidate);
+  selectionDoc.verifierExclusions = supersedeS15VerifierRejection(selectionDoc.verifierExclusions, {
+    identity,
+    admissibleEvidence: { ...(evidence || {}), admissible: true, artifactHash: identity.artifactHash, reviewContract: identity.reviewContract },
+    recordedAt: new Date().toISOString(),
+  });
 };
 // A resumable frontier already contains exact, batch-bound verdicts. Preserve the model identity
 // from that checkpoint even when this pass makes zero network calls; otherwise a fast replay would
@@ -1570,7 +1600,11 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
         selectionOverride: v.selection,
         reviewedCount: (selectionDoc.candidateVerdicts?.[name] || []).length + 1,
       });
-      if (!verifier.admissible) return {ok: false, candidate, errorClass: "s15-verifier-rejected", retryable: false, error: `selected-winner verifier rejected stored verdict: ${verifier.errors.join("; ")}`};
+      if (!verifier.admissible) {
+        recordVerifierRejection({name, candidate, errors: verifier.errors, reason: "verifier-contract-failure", evidence: v});
+        return {ok: false, candidate, errorClass: "s15-verifier-rejected", retryable: false, error: `selected-winner verifier rejected stored verdict: ${verifier.errors.join("; ")}`};
+      }
+      recordVerifierSupersession({name, candidate, evidence: {admissible: true, artifactHash: contentSha256, reviewContract: verifierReviewContractFor(name, candidate), evidenceHash: v?.contentHash || v?.rawResponseHash || null}});
     }
     return { ok: true, candidate, selection: { ...v.selection, pick: candidate.id }, weighted: v.weighted, passesFloor: v.passesFloor, passesTolerance: v.passesTolerance ?? scoreCandidate(v.selection?.scorecard, candidate.mediaType).passesTolerance, costUsd: 0, cacheHit: transportContextRecovery ? "ledger-transport-context" : (promptRecovery ? "ledger-prompt-recovery" : "ledger") };
   }
@@ -1847,7 +1881,11 @@ async function reviewCandidate(name, record, candidate, precomputed = null, opti
       selectionOverride: selection,
       reviewedCount: (selectionDoc.candidateVerdicts?.[name] || []).length + 1,
     });
-    if (!verifier.admissible) return markGatewayAdmissibility({ok: false, candidate, errorClass: "s15-verifier-rejected", retryable: false, error: `selected-winner verifier rejected fresh verdict: ${verifier.errors.join("; ")}`}, false, "s15-verifier-rejected");
+    if (!verifier.admissible) {
+      recordVerifierRejection({name, candidate, errors: verifier.errors, reason: "verifier-contract-failure", evidence: {selection, rawResponse: result?.rawResponse, authoredBy: result?.authoredBy}});
+      return markGatewayAdmissibility({ok: false, candidate, errorClass: "s15-verifier-rejected", retryable: false, error: `selected-winner verifier rejected fresh verdict: ${verifier.errors.join("; ")}`}, false, "s15-verifier-rejected");
+    }
+    recordVerifierSupersession({name, candidate, evidence: {admissible: true, artifactHash: contentSha256, reviewContract: verifierReviewContractFor(name, candidate), evidenceHash: result?.rawResponseHash || null}});
   }
   const { weighted, passesFloor, passesTolerance } = scoreCandidate(parsed.scorecard, candidate.mediaType);
   // Persist the verdict for reuse by a future beat with the SAME requirements against this SAME
@@ -2103,10 +2141,13 @@ function summarizeBeat({ name, record, results, context, costUsd }) {
   // live: item_2_detail_shot001_stock reviewed three candidates, passed them, and persisted nothing.
   const verdictsOf = (rows) => rows.map((r) => ({
     id: r.candidate.id,
+    allocationId: name,
     // PROVENANCE AND MEDIA IDENTITY ARE DIFFERENT THINGS. The id says where a candidate came from;
     // the hash says what it actually is. Two fixture ids in this very corpus share one set of bytes,
     // so a reuse cap counted by id let the same visual appear six times while reporting three.
     contentHash: r.candidate.reviewEvidence?.artifactSha256 || null,
+    artifactHash: r.candidate.reviewEvidence?.artifactSha256 || null,
+    reviewContract: verifierReviewContractFor(name, r.candidate),
     weighted: r.weighted,
     passesFloor: r.passesFloor,
     passesTolerance: r.passesTolerance,
@@ -2281,6 +2322,7 @@ const flush = () => {
   selectionDoc.reviewerRunId = REVIEWER_RUN_ID;
   selectionDoc.candidateProducerRunId = PRODUCER_RUN_ID;
   selectionDoc.reviewContractSha256 = REVIEW_CONTRACT_SHA256;
+  selectionDoc.verifierExclusions = normalizeS15VerifierExclusionState(selectionDoc.verifierExclusions, {episode: EP, batchHash: sheet.batchHash});
   // Sorted so the file is stable across runs that hit the same models in a different order.
   selectionDoc.reviewerModels = [...reviewerModels].sort();
   // Windows can briefly hold either the just-written temp file or the destination open while
@@ -2634,7 +2676,10 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
     const orderedNames = FRONTIER_ONLY
       ? names
       : names.filter((n) => scoredBeats.has(n) || beatState.has(n));
-    const g = semanticPassGraph(selectionDoc.candidateVerdicts || {}, orderedNames);
+    const g = semanticPassGraph(selectionDoc.candidateVerdicts || {}, orderedNames, {
+      verifierExclusions: selectionDoc.verifierExclusions,
+      defaultReviewContract: selectionDoc.reviewContractSha256 || REVIEW_CONTRACT_SHA256,
+    });
     const schedulable = g.filter((b) => b.eligible.length);
     const assignment = assignGlobally(schedulable, { reservedReuseOwners });
     // A BEAT WITH NOTHING ELIGIBLE IS ONLY A MEDIA GAP ONCE ITS RESERVOIR IS ACTUALLY SPENT

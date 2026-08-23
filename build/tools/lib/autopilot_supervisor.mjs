@@ -336,7 +336,7 @@ export function buildTypedReviewGapQueues(gaps = [], candidateItems = {}) {
   return queues;
 }
 
-export function buildTypedReviewRecoveryRequests({queues = {}, candidateItems = {}, shortlistItems = {}, candidateVerdicts = {}, ledgerMissOnly = false, includeSemantic = true} = {}) {
+export function buildTypedReviewRecoveryRequests({queues = {}, candidateItems = {}, shortlistItems = {}, candidateVerdicts = {}, verifierExclusions = null, defaultReviewContract = "", reviewContractByName = {}, ledgerMissOnly = false, includeSemantic = true} = {}) {
   const assignmentPairs = [], seen = new Set();
   const assignmentRows = ledgerMissOnly ? [] : (Array.isArray(queues.assignmentConflict) ? queues.assignmentConflict : []);
   // The partial checkpoint reports assignment symptoms, not the exact binding frontier.
@@ -344,7 +344,7 @@ export function buildTypedReviewRecoveryRequests({queues = {}, candidateItems = 
   let authorizedAssignmentNames = null;
   if (Object.keys(candidateVerdicts || {}).length) {
     try {
-      const graph = semanticPassGraph(candidateVerdicts, Object.keys(candidateItems || {}));
+      const graph = semanticPassGraph(candidateVerdicts, Object.keys(candidateItems || {}), {verifierExclusions, defaultReviewContract, reviewContractByName});
       const solved = assignGlobally(graph.filter(beat => beat.eligible.length));
       if (solved.status === "SEMANTIC_PASS_GRAPH_INFEASIBLE" && solved.bindingBeats?.length)
         authorizedAssignmentNames = new Set(solved.bindingBeats.map(row => row.beat));
@@ -1086,6 +1086,8 @@ export function durableS15FrontierRecoveryEligibility({root, job, authorityCommi
       candidateItems,
       shortlistItems: shortlist.items || {},
       candidateVerdicts,
+      verifierExclusions: selections.verifierExclusions || null,
+      defaultReviewContract: selections.reviewContractSha256 || "",
       includeSemantic: true,
     });
     const frontierPairs = [...requests.assignmentPairs, ...requests.semanticPairs];
@@ -3817,6 +3819,8 @@ export function terminalRepairEligibility(job, authority, context = {}) {
           candidateItems: candidates.items || {},
           shortlistItems,
           candidateVerdicts: selections?.candidateVerdicts || {},
+          verifierExclusions: selections?.verifierExclusions || null,
+          defaultReviewContract: selections?.reviewContractSha256 || "",
           includeSemantic: false,
         });
         if (requests.assignmentPairs.length !== 1 || requests.actionRows.length !== 0) return false;
@@ -6952,7 +6956,8 @@ export class AutopilotSupervisor {
         const candidateSheet = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "candidates.json")); } catch { return null; } })();
         const candidateItems = candidateSheet?.items || {};
         const shortlistItems = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "shortlist.json"))?.items || {}; } catch { return {}; } })();
-        const candidateVerdicts = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "selections.json"))?.candidateVerdicts || {}; } catch { return {}; } })();
+        const selectionCheckpoint = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "selections.json")) || {}; } catch { return {}; } })();
+        const candidateVerdicts = selectionCheckpoint.candidateVerdicts && typeof selectionCheckpoint.candidateVerdicts === "object" ? selectionCheckpoint.candidateVerdicts : {};
         if (!manifest || manifest.episode !== job.episode || manifest.batchHash !== candidateSheet?.batchHash) {
           this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: "typed review-gap recovery manifest is missing or not current", recordedAt: this.timestamp()}});
           return {status: "repair-required", reason: "typed-review-gap-manifest-invalid"};
@@ -6961,7 +6966,7 @@ export class AutopilotSupervisor {
         const ledgerMissOnly = !ledgerHydrationOnly && ["bounded S15 targeted ledger-miss review", "bounded S15 targeted ledger-miss scope correction", "bounded S15 targeted source-refresh ledger-miss continuation"].includes(terminalRecovery?.reason);
         const assignmentActionOnly = ["bounded S15 assignment/action residual recovery", "bounded S15 distinct assignment continuation", "bounded S15 exact frontier scope recovery"].includes(terminalRecovery?.reason);
         const actionOnly = ["bounded S15 action-intent correction", "bounded S15 interrupted action-window recovery", "bounded S15 action-window no-provider retry", "bounded S15 action-window cache-bypass retry", "bounded S15 action-window existing-pool materialization", "bounded S15 action-window transmission recovery", "bounded S15 action-window admissibility repair"].includes(terminalRecovery?.reason);
-        const builtRequests = ledgerHydrationOnly ? {assignmentPairs: [], semanticPairs: [], actionRows: []} : buildTypedReviewRecoveryRequests({queues: manifest.queues, candidateItems, shortlistItems, candidateVerdicts, ledgerMissOnly, includeSemantic: !assignmentActionOnly && !actionOnly});
+        const builtRequests = ledgerHydrationOnly ? {assignmentPairs: [], semanticPairs: [], actionRows: []} : buildTypedReviewRecoveryRequests({queues: manifest.queues, candidateItems, shortlistItems, candidateVerdicts, verifierExclusions: selectionCheckpoint.verifierExclusions || null, defaultReviewContract: selectionCheckpoint.reviewContractSha256 || "", ledgerMissOnly, includeSemantic: !assignmentActionOnly && !actionOnly});
         const baseRequests = actionOnly ? {...builtRequests, assignmentPairs: [], semanticPairs: []} : builtRequests;
         // Preserve a pending exact frontier emitted by the preceding S15 run. The typed
         // recovery queues are rebuilt from durable gap evidence, but that reconstruction does
