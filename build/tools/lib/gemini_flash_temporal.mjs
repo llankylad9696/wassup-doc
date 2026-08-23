@@ -76,8 +76,21 @@ export async function runGeminiFlashTemporalReview({
   frames = [],
   semanticRequirement = "",
   systemText = "",
+  qualificationProbe = false,
 } = {}) {
-  const lane = geminiFlashTemporalLaneState(root, {episode, purpose});
+  // Qualification is a tightly-scoped transport/contract probe. It may bypass the
+  // *qualification record* because it is the operation that creates that record, but it
+  // may never bypass the exact media-transmission authority check.
+  const authority = mediaReviewTransmissionAuthority(root, {episode, purpose, provider: "gemini"});
+  const lane = qualificationProbe
+    ? {
+      ...geminiFlashTemporalLaneState(root, {episode, purpose}),
+      qualified: Boolean(authority),
+      transmissionAuthorized: Boolean(authority),
+      transmissionAuthority: authority,
+      reason: authority ? null : "transmission-authorization-required",
+    }
+    : geminiFlashTemporalLaneState(root, {episode, purpose});
   if (!lane.qualified) return {fallback: true, retryable: true, errorClass: lane.reason || "temporal-flash-unavailable", contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL};
   if (!Array.isArray(frames) || frames.length === 0) return {fallback: true, retryable: false, errorClass: "temporal-frame-packet-invalid", error: "Flash temporal review requires an ordered frame packet", contract: GEMINI_FLASH_TEMPORAL_CONTRACT};
 
@@ -129,4 +142,3 @@ export async function runGeminiFlashTemporalReview({
     transmissionAuthority: lane.transmissionAuthority,
   };
 }
-

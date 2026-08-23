@@ -521,6 +521,7 @@ export const GATE_FILES_AUTO = [
   "build/tools/test_temporal_frame_verdict.mjs",
   "build/tools/test_temporal_frame_packet.mjs",
   "build/tools/qualify_gemini_live.mjs",
+  "build/tools/qualify_gemini_flash_temporal.mjs",
   "build/tools/lib/llm_client.mjs",
   "build/tools/lib/llm_rate_tracker.mjs",
   "build/tools/lib/review_provider_pool.mjs",

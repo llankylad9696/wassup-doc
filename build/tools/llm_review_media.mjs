@@ -46,7 +46,8 @@ import { mediaReviewTransmissionAuthority } from "./lib/build_delegation.mjs";
 import { eligibleReviewGatewayLanes, dispatchReviewGatewayLane, workConservingLaneOrder, recordReviewGatewayAdmissibility, REVIEW_GATEWAY_IDS } from "./lib/review_provider_pool.mjs";
 import { selectFreeFirstRoute } from "./lib/free_first_router.mjs";
 import { buildTemporalFramePacket } from "./lib/temporal_frame_packet.mjs";
-import { runGeminiLiveTemporalReview, geminiLiveLaneState, GEMINI_LIVE_TEMPORAL_CONTRACT } from "./lib/gemini_live_client.mjs";
+import { runGeminiLiveTemporalReview, geminiLiveLaneState } from "./lib/gemini_live_client.mjs";
+import { GEMINI_LIVE_TEMPORAL_CONTRACT } from "./lib/gemini_live_temporal.mjs";
 import { runGeminiFlashTemporalReview, geminiFlashTemporalLaneState, GEMINI_FLASH_TEMPORAL_CONTRACT } from "./lib/gemini_flash_temporal.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
