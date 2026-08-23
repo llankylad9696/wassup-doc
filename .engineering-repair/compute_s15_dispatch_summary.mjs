@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {DatabaseSync} from "node:sqlite";
 import {intentSignature, ledgerPath} from "../build/tools/lib/media_review_ledger.mjs";
+import {assessS15StoredVerdict} from "../build/tools/lib/s15_exact_review_scope.mjs";
 
 const root = process.cwd();
 const read = relative => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
@@ -25,6 +26,9 @@ const queues = ["ambiguousReview", "actionWindow"];
 const rows = queues.flatMap(queue => (manifest.queues?.[queue] || []).map(row => ({...row, queue})));
 const unresolvedAllocationIds = [...new Set(rows.map(row => String(row.allocationId || row.name)))].sort();
 const verdicts = selections.candidateVerdicts || {};
+const selectedRows = selections.assignmentState?.status === "INCOMPLETE"
+  ? (selections.assignmentState?.provisionalSelections || {})
+  : (selections.items || {});
 const verdictByAllocationCandidate = new Map();
 for (const [allocationId, list] of Object.entries(verdicts)) {
   for (const verdict of Array.isArray(list) ? list : []) {
@@ -45,12 +49,25 @@ const evidenceForUnit = (row, item, candidate, artifactHash) => {
   const selectionVerdict = verdictByAllocationCandidate.get(`${allocationId}|${String(candidate?.id || "")}|${String(candidate?.reviewEvidence?.artifactSha256 || "")}`)
     || [...verdictByAllocationCandidate.entries()].find(([key, value]) => key.startsWith(`${allocationId}|${String(candidate?.id || "")}|`) && String(value?.contentHash || "") === artifactHash)?.[1];
   const sources = [];
-  if (selectionVerdict && String(selectionVerdict.contentHash || "") === artifactHash) sources.push("selection-candidate-verdict");
+  let validation = {admissible: false, role: null, errors: ["no hash-bound stored verdict"]};
+  if (selectionVerdict && String(selectionVerdict.contentHash || "") === artifactHash) {
+    const selected = selectedRows?.[allocationId]?.pick === candidate?.id;
+    validation = assessS15StoredVerdict({
+      verdict: selectionVerdict,
+      candidate,
+      item,
+      artifactHash,
+      selected,
+      selectionOverride: selected ? selectedRows[allocationId] : null,
+      reviewedCount: Array.isArray(verdicts[allocationId]) ? verdicts[allocationId].length : 0,
+    });
+    if (validation.admissible) sources.push("selection-candidate-verdict");
+  }
   if (ledgerStmt && isSha(artifactHash)) {
     const signature = intentSignature(item);
     if (ledgerStmt.get(artifactHash, signature)?.hit === 1) sources.push("shared-ledger");
   }
-  return sources;
+  return {sources, validation};
 };
 
 for (const row of rows) {
@@ -86,7 +103,13 @@ for (const row of rows) {
     };
     if (!prior.allocationIds.includes(allocationId)) prior.allocationIds.push(allocationId);
     if (artifact?.path && !prior.artifactPaths.includes(rel(artifact.path))) prior.artifactPaths.push(rel(artifact.path));
-    for (const source of evidenceForUnit(row, item, candidate, artifactHash)) if (!prior.evidenceSources.includes(source)) prior.evidenceSources.push(source);
+    const evidence = evidenceForUnit(row, item, candidate, artifactHash);
+    for (const source of evidence.sources) if (!prior.evidenceSources.includes(source)) prior.evidenceSources.push(source);
+    if (evidence.validation.admissible) {
+      prior.evidenceValidation = {admissible: true, role: evidence.validation.role, errors: []};
+    } else if (!prior.evidenceValidation?.admissible) {
+      prior.evidenceValidation = {admissible: false, role: evidence.validation.role, errors: evidence.validation.errors};
+    }
     unitMap.set(key, prior);
   }
 }
