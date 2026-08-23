@@ -232,6 +232,60 @@ function supersedePreSealWorkflows(store) {
   }
 }
 
+// An exact S15 continuation is immutable by batch/frontier identity, but its recovery token is
+// intentionally single-use. When a fresh token is synchronized after a bounded attempt, the
+// old token's pending/ready/deferred orders must not remain claimable beside the replacement DAG.
+// Completed evidence is historical and remains untouched; a live claim is also left alone so a
+// valid owner is never stolen. A dead claim is reconciled as a typed supersession instead.
+function supersedePriorRecoveryOrders(store, {
+  batchHash,
+  recoveryId,
+  purpose,
+  frontierDigest,
+  recoveryToken,
+} = {}) {
+  const normalizedBatch = String(batchHash || "").trim();
+  const normalizedRecoveryId = String(recoveryId || "").trim();
+  const normalizedPurpose = String(purpose || "").trim();
+  const normalizedFrontierDigest = String(frontierDigest || "").trim().toLowerCase();
+  const normalizedToken = String(recoveryToken || "").trim();
+  if (!normalizedBatch || !normalizedRecoveryId || !normalizedPurpose || !normalizedFrontierDigest || !normalizedToken) return;
+  for (const order of Object.values(store.orders)) {
+    const inputs = order.inputs || {};
+    if (inputs.batchHash !== normalizedBatch || inputs.recoveryId !== normalizedRecoveryId ||
+        inputs.purpose !== normalizedPurpose || String(inputs.frontierDigest || "").toLowerCase() !== normalizedFrontierDigest ||
+        inputs.recoveryToken === normalizedToken || terminalWorkOrderStates.has(order.status)) continue;
+    // Do not steal a live claim. It is not claimable by a second worker, and its owner can
+    // finish/release before the next reconciliation applies the supersession.
+    if (order.status === WorkOrderState.CLAIMED && ownerLiveness(order) !== false) continue;
+    const priorStatus = order.status;
+    order.status = WorkOrderState.BLOCKED;
+    order.claimedBy = null;
+    order.claimedAt = null;
+    order.claimedPid = null;
+    order.nextEligibleAt = null;
+    order.failure = {
+      classification: "superseded-recovery-token",
+      message: "prior exact S15 continuation superseded by a fresh recovery token",
+      batchHash: normalizedBatch,
+      recoveryId: normalizedRecoveryId,
+      purpose: normalizedPurpose,
+      frontierDigest: normalizedFrontierDigest,
+    };
+    order.updatedAt = now();
+    store.history.push({
+      at: order.updatedAt,
+      event: "s15-recovery-order-superseded",
+      orderId: order.id,
+      priorStatus,
+      batchHash: normalizedBatch,
+      recoveryId: normalizedRecoveryId,
+      purpose: normalizedPurpose,
+      frontierDigest: normalizedFrontierDigest,
+    });
+  }
+}
+
 function reconcileRows(root, store, at = Date.now(), {activeBatchHash = null, claimTtlMs = WORK_ORDER_CLAIM_TTL_MS} = {}) {
   assertDag(store.orders);
   for (const order of Object.values(store.orders)) {
@@ -348,8 +402,26 @@ export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders =
     }
     if (recoveryToken && !/^[A-Za-z0-9._:-]{8,200}$/.test(String(recoveryToken))) throw new Error("S15 recovery token is malformed");
     if (sealed && recoveryToken && String(recoveryToken) === sealed.token) throw new Error("S15 reactivation requires a new recovery token");
-    for (const raw of orders) {
-      const next = normalizeOrder(root, raw), prior = store.orders[next.id];
+    const normalizedOrders = orders.map(raw => normalizeOrder(root, raw));
+    // Synchronizing a replacement exact continuation is the sole operation allowed to reopen a
+    // sealed batch. Before adding it, retire only prior orders with the same exact identity and
+    // a different token; generic S15 orders and completed historical evidence remain untouched.
+    const replacementIdentities = new Map();
+    for (const next of normalizedOrders) {
+      const inputs = next.inputs || {};
+      if (!inputs.recoveryId || !inputs.recoveryToken || !inputs.purpose || !inputs.frontierDigest || !inputs.batchHash) continue;
+      const key = [inputs.batchHash, inputs.recoveryId, inputs.purpose, String(inputs.frontierDigest).toLowerCase(), inputs.recoveryToken].join("\u0000");
+      replacementIdentities.set(key, {
+        batchHash: inputs.batchHash,
+        recoveryId: inputs.recoveryId,
+        purpose: inputs.purpose,
+        frontierDigest: inputs.frontierDigest,
+        recoveryToken: inputs.recoveryToken,
+      });
+    }
+    for (const identity of replacementIdentities.values()) supersedePriorRecoveryOrders(store, identity);
+    for (const next of normalizedOrders) {
+      const prior = store.orders[next.id];
       if (prior) {
         if (prior.immutableHash !== next.immutableHash) throw new Error(`work order identity drift: ${next.id}`);
         continue;

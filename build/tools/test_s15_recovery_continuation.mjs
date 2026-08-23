@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {createS15RecoveryContinuation, writeS15RecoveryContinuation} from "./lib/s15_recovery_continuation.mjs";
-import {loadWorkOrderStore, readyWorkOrders} from "./lib/work_orders.mjs";
+import {claimWorkOrder, completeWorkOrder, loadWorkOrderStore, readyWorkOrders} from "./lib/work_orders.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-recovery-continuation-"));
 const batchHash = "a".repeat(64);
@@ -60,10 +60,30 @@ assert.equal(preview.manifest.queues.actionWindow[0].actionRequired, true);
 assert.equal(preview.manifest.workOrders.orderCount, 8, "two typed review orders plus the six bounded DAG control orders");
 assert.equal(readyWorkOrders({root, episode, jobId}).length, 1, "only the deterministic reconciler is ready initially");
 assert.deepEqual(fs.readFileSync(path.join(root, "assets/history/_review/typed_review_gap_recovery.json")), priorBytes, "prior sealed artifact remains unchanged");
+const priorReconcile = preview.manifest.workOrders.ids
+  .map(id => loadWorkOrderStore({root, episode, jobId}).orders[id])
+  .find(order => order?.type === "RECONCILE_S15_RECOVERY");
+assert.ok(priorReconcile, "the first exact continuation has a durable reconciler");
+claimWorkOrder({root, episode, jobId, id: priorReconcile.id, owner: "fixture-owner"});
+completeWorkOrder({root, episode, jobId, id: priorReconcile.id, owner: "fixture-owner", result: {fixture: "historical-completion"}});
+const priorCompleted = loadWorkOrderStore({root, episode, jobId}).orders[priorReconcile.id];
+assert.equal(priorCompleted.status, "completed", "completed prior evidence is durable before replacement");
 const written = writeS15RecoveryContinuation({...common, tokenFactory: () => "s15-recovery-fresh-token-v2", now: () => "2026-08-23T00:01:00.000Z"});
 assert.equal(fs.existsSync(path.join(root, written.manifestPath)), true);
 assert.equal(JSON.parse(fs.readFileSync(path.join(root, written.manifestPath))).transmission.authorized, false);
-assert.equal(loadWorkOrderStore({root, episode, jobId}).orders[written.manifest.workOrders.ids[0]]?.inputs?.recoveryId, written.manifest.recoveryId);
+const replacedStore = loadWorkOrderStore({root, episode, jobId});
+assert.equal(replacedStore.orders[written.manifest.workOrders.ids[0]]?.inputs?.recoveryId, written.manifest.recoveryId);
+assert.equal(replacedStore.orders[priorReconcile.id].status, "completed", "fresh token sync preserves completed historical evidence");
+const priorNonterminal = preview.manifest.workOrders.ids
+  .map(id => replacedStore.orders[id])
+  .filter(order => order && !["completed", "failed", "blocked"].includes(order.status));
+assert.equal(priorNonterminal.length, 0, "prior token-bound orders cannot remain claimable after replacement");
+assert.ok(preview.manifest.workOrders.ids
+  .map(id => replacedStore.orders[id])
+  .filter(order => order?.status === "blocked")
+  .every(order => order.failure?.classification === "superseded-recovery-token"), "prior nonterminal orders carry typed supersession");
+assert.equal(readyWorkOrders({root, episode, jobId}).length, 1, "only the fresh exact reconciler is ready after replacement");
+assert.equal(readyWorkOrders({root, episode, jobId})[0].inputs.recoveryToken, written.manifest.recoveryToken, "ready queue is bound to the fresh continuation token");
 assert.throws(() => createS15RecoveryContinuation({...common, tokenFactory: () => "s15-frontier-old-token"}), /fresh recovery token/);
 assert.throws(() => createS15RecoveryContinuation({...common, expectedGapSha256: "0".repeat(64)}), /current hash-bound review frontier/);
 const foreign = JSON.parse(fs.readFileSync(path.join(root, "assets/history/_review/candidates.json")));
