@@ -4882,8 +4882,8 @@ export class AutopilotSupervisor {
       if (step.packageScript) {
         if (step.packageScript === "media:review:llm") {
           const exactContinuation = job.state?.terminalRecovery?.reason === S15_EXACT_CONTINUATION_REASON;
-          const continuationRecovery = ["bounded S15 targeted source replenishment", "bounded S15 targeted source replenishment continuation", "bounded S15 targeted source review continuation"].includes(job.state?.terminalRecovery?.reason) ||
-            job.state?.qualityGapRecovery?.targetedSourceReplenishmentContinuation?.status === "completed"
+          const continuationRecovery = !exactContinuation && (["bounded S15 targeted source replenishment", "bounded S15 targeted source replenishment continuation", "bounded S15 targeted source review continuation"].includes(job.state?.terminalRecovery?.reason) ||
+            job.state?.qualityGapRecovery?.targetedSourceReplenishmentContinuation?.status === "completed")
             ? readTargetedSourceReplenishmentRecovery(this.root, TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE)
             : null;
           const exactTargetedFrontier = reconcileTargetedSourceReviewFrontier({root: this.root, episode: job.episode, recovery: continuationRecovery || undefined});
