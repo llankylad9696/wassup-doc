@@ -5,6 +5,7 @@ import {reconcileTerminalAssignment} from "./lib/terminal_assignment.mjs";
 
 const hash = char => String(char).repeat(64);
 const contract = "s15-image-semantic-v1";
+const fixtureEpisode = "fixture-episode";
 const edge = (allocationId = "thomas", candidateId = "invalid", artifactHash = hash("a"), reviewContract = contract) => ({allocationId, candidateId, artifactHash, reviewContract});
 const verdict = (id, contentHash, weighted = 95, reviewContract = contract) => ({
   id,
@@ -17,7 +18,7 @@ const verdict = (id, contentHash, weighted = 95, reviewContract = contract) => (
   selection: {pick: id, candidateId: id, scorecard: {semantic: 10, tone: 10, audienceFit: 10, editability: 10, quality: 10}, verifiedContent: "truthful evidence"},
 });
 
-let state = normalizeS15VerifierExclusionState({schemaVersion: 1, episode: "EP002", batchHash: hash("b"), entries: []});
+let state = normalizeS15VerifierExclusionState({schemaVersion: 1, episode: fixtureEpisode, batchHash: hash("b"), entries: []});
 const raw = {rawResponse: {mustAvoidEvidence: [{exclusion: "wrong brand", verifiedAbsent: false}]}};
 const rawBefore = JSON.stringify(raw);
 state = recordS15VerifierRejection(state, {identity: edge(), reason: "semantic-mismatch", errors: ["selected winner does not match the named subject"], evidence: raw, recordedAt: "fixture"});
@@ -51,7 +52,7 @@ assert.equal(filtered.thomas.length, 1);
 assert.equal(filtered.unrelated.length, 1);
 
 // D/J. Restart normalization and reconstruction are byte-stable and keep the same graph.
-const restarted = normalizeS15VerifierExclusionState(JSON.parse(JSON.stringify(state)), {episode: "EP002", batchHash: hash("b")});
+const restarted = normalizeS15VerifierExclusionState(JSON.parse(JSON.stringify(state)), {episode: fixtureEpisode, batchHash: hash("b")});
 assert.deepEqual(restarted, state);
 assert.deepEqual(semanticPassGraph(candidates, ["thomas", "unrelated", "contractChange"], {verifierExclusions: restarted, defaultReviewContract: contract}), graph);
 assert.deepEqual(assignPartial(graph).selections.map(row => row.assetId), assignPartial(graph).selections.map(row => row.assetId));
