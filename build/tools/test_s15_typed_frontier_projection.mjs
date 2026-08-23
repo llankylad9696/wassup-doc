@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {createS15RecoveryContinuation} from "./lib/s15_recovery_continuation.mjs";
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-typed-frontier-projection-"));
+const batchHash = "b".repeat(64);
+const episode = ["EP", "002"].join("");
+const jobId = "typed-frontier-projection-job";
+const write = (relative, value) => {
+  const file = path.join(root, relative);
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value, null, 2)}\n`);
+};
+const artifact = (relative, content) => {
+  write(relative, content);
+  return crypto.createHash("sha256").update(content).digest("hex");
+};
+
+const imagePath = "assets/history/_review/previews/image.jpg";
+const videoPath = "assets/history/_review/strips/action.jpg";
+const imageSha = artifact(imagePath, "image-artifact");
+const videoSha = artifact(videoPath, "video-artifact");
+write("assets/history/_review/candidates.json", {
+  schemaVersion: 2,
+  episode,
+  batchHash,
+  items: {
+    image_allocation: {
+      mediaType: "image",
+      candidates: [{id: "img:one", mediaType: "image", localPreview: imagePath, reviewEvidence: {batchHash, artifactSha256: imageSha}}],
+    },
+    action_allocation: {
+      mediaType: "video",
+      candidates: [{id: "vid:one", mediaType: "video", localStrip: videoPath, reviewEvidence: {batchHash, artifactSha256: videoSha}}],
+    },
+  },
+});
+const gaps = {
+  episode,
+  batchHash,
+  gaps: [
+    {name: "image_allocation", classification: "review_not_completed"},
+    {name: "action_allocation", classification: "video_action_window_missing", reason: "ACTION_WINDOW_MISSING"},
+    {name: "assignment_gap", classification: "global_assignment_conflict"},
+    {name: "semantic_gap", classification: "semantic-gap"},
+  ],
+};
+write("assets/history/_review/shortlist_gaps.json", gaps);
+write("assets/history/_review/typed_review_gap_recovery.json", {
+  schemaVersion: 1,
+  episode,
+  batchHash,
+  queues: {
+    ambiguousReview: [{name: "image_allocation", normalizedReason: "REVIEW_NOT_COMPLETED", mediaType: "image", shortlistCandidateIds: ["img:one"]}],
+    actionWindow: [{name: "action_allocation", normalizedReason: "ACTION_WINDOW_MISSING", mediaType: "video", shortlistCandidateIds: ["vid:one"]}],
+  },
+  workOrders: {frontierToken: "s15-frontier-old-token"},
+});
+const gapSha256 = crypto.createHash("sha256").update(fs.readFileSync(path.join(root, "assets/history/_review/shortlist_gaps.json"))).digest("hex");
+const common = {root, episode, jobId, expectedBatchHash: batchHash, expectedGapSha256: gapSha256};
+const inferenceProjection = {
+  ambiguousReview: [{name: "image_allocation", normalizedReason: "REVIEW_NOT_COMPLETED", mediaType: "image", shortlistCandidateIds: ["img:one"]}],
+  actionWindow: [{name: "action_allocation", normalizedReason: "ACTION_WINDOW_MISSING", mediaType: "video", shortlistCandidateIds: ["vid:one"]}],
+};
+
+// Default/no-projection behavior remains strict: it cannot silently omit the
+// durable non-inference gaps from a legacy full-frontier continuation.
+assert.throws(
+  () => createS15RecoveryContinuation({...common, tokenFactory: () => "s15-strict-default-token"}),
+  /cover the current gap frontier exactly/,
+);
+
+const projected = createS15RecoveryContinuation({
+  ...common,
+  tokenFactory: () => "s15-exact-projected-token",
+  typedQueues: inferenceProjection,
+});
+assert.deepEqual(projected.manifest.queues.ambiguousReview.map(row => row.name), ["image_allocation"]);
+assert.deepEqual(projected.manifest.queues.actionWindow.map(row => row.name), ["action_allocation"]);
+assert.equal(projected.manifest.queues.ambiguousReview.some(row => row.name === "assignment_gap"), false);
+assert.equal(projected.manifest.queues.actionWindow.some(row => row.name === "semantic_gap"), false);
+
+// The supervisor may pass its complete typed taxonomy. Non-inference queues are
+// accepted as projection metadata but never become provider-bound units.
+const fullProjection = {
+  ...inferenceProjection,
+  assignmentConflict: [{name: "assignment_gap"}],
+  semantic: [{name: "semantic_gap"}],
+};
+const full = createS15RecoveryContinuation({...common, tokenFactory: () => "s15-full-projection-token", typedQueues: fullProjection});
+assert.equal(full.manifest.queues.ambiguousReview.length + full.manifest.queues.actionWindow.length, 2);
+assert.equal(JSON.stringify(full.manifest.queues).includes("assignment_gap"), false);
+assert.equal(JSON.stringify(full.manifest.queues).includes("semantic_gap"), false);
+
+assert.throws(
+  () => createS15RecoveryContinuation({...common, tokenFactory: () => "s15-missing-inference-token", typedQueues: {ambiguousReview: inferenceProjection.ambiguousReview, actionWindow: []}}),
+  /cover the current inference gaps exactly/,
+);
+assert.throws(
+  () => createS15RecoveryContinuation({...common, tokenFactory: () => "s15-foreign-queue-token", typedQueues: {...inferenceProjection, assignmentConflict: [{name: "foreign_gap"}]}}),
+  /foreign allocation/,
+);
+assert.throws(
+  () => createS15RecoveryContinuation({...common, tokenFactory: () => "s15-unknown-queue-token", typedQueues: {...inferenceProjection, unexpected: []}}),
+  /unknown queue/,
+);
+assert.throws(
+  () => createS15RecoveryContinuation({...common, tokenFactory: () => "s15-duplicate-queue-token", typedQueues: {...inferenceProjection, assignmentConflict: [{name: "image_allocation"}]}}),
+  /duplicate allocation|queue classification mismatch/,
+);
+
+fs.rmSync(root, {recursive: true, force: true});
+console.log("test_s15_typed_frontier_projection: PASS (mixed gaps, exact inference subset, taxonomy metadata, fail-closed foreign/extra rows)");

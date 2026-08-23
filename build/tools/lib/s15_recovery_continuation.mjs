@@ -126,6 +126,72 @@ function normalizeQueue(root, queueName, rows, candidates, batchHash, providerRo
   }).sort((a, b) => a.allocationId.localeCompare(b.allocationId));
 }
 
+// Only these durable gap classifications authorize a provider-bound S15
+// continuation.  Assignment, semantic, rights and other non-inference gaps
+// remain solver/source work and must not be smuggled into a review queue merely
+// because they happen to be present in the current gap document.
+function inferenceQueueForGap(gap = {}) {
+  const classification = typeof gap?.classification === "object"
+    ? gap.classification?.kind
+    : gap?.classification;
+  const kind = String(classification || gap?.kind || "").trim().toUpperCase();
+  const reason = String(gap?.reason || "").trim().toUpperCase();
+  const text = `${kind} ${reason} ${String(gap?.kind || "").trim().toUpperCase()}`;
+  if (kind === "ACTION_WINDOW_MISSING" || kind === "VIDEO_ACTION_WINDOW_MISSING" ||
+      reason === "ACTION_WINDOW_MISSING" || /ACTION[_ -]?WINDOW|ACTIONVISIBLE|VISIBLE ACTION|USABLE WINDOW/.test(text)) {
+    return "actionWindow";
+  }
+  if (kind === "REVIEW_NOT_COMPLETED" || reason === "REVIEW_NOT_COMPLETED") return "ambiguousReview";
+  return null;
+}
+
+function validateTypedQueueProjection({typedQueues, gaps, rows, queues}) {
+  const allowedQueues = new Set([
+    "assignmentConflict", "actionWindow", "illustrativeImageTerminal", "providerCoverage",
+    "providerDeferred", "evidenceRequired", "rightsOrTechnical", "semantic", "ambiguousReview",
+  ]);
+  const unknownKeys = Object.keys(typedQueues || {}).filter(key => !allowedQueues.has(key));
+  if (unknownKeys.length) throw new Error(`S15 continuation typed frontier has unknown queue: ${unknownKeys[0]}`);
+  const gapRows = Array.isArray(gaps?.gaps) ? gaps.gaps : [];
+  const gapByName = new Map(gapRows
+    .map(gap => [String(gap?.name || "").trim(), gap])
+    .filter(([name]) => name));
+  const expected = new Map([...gapByName.entries()]
+    .map(([name, gap]) => [name, inferenceQueueForGap(gap)])
+    .filter(([, queueName]) => queueName));
+  const seen = new Set();
+  const providerSeen = new Set();
+  for (const [queueName, queueRows] of Object.entries(typedQueues || {})) {
+    if (!Array.isArray(queueRows)) throw new Error(`S15 continuation typed frontier queue must be an array: ${queueName}`);
+    for (const row of queueRows) {
+      const allocationId = String(row?.allocationId || row?.name || "").trim();
+      if (!allocationId) throw new Error(`S15 continuation typed frontier row requires an allocation id: ${queueName}`);
+      if (!gapByName.has(allocationId)) throw new Error(`S15 continuation typed frontier contains a foreign allocation: ${allocationId}`);
+      if (seen.has(allocationId)) throw new Error(`S15 continuation typed frontier contains duplicate allocation: ${allocationId}`);
+      seen.add(allocationId);
+      const expectedQueue = expected.get(allocationId);
+      if (expectedQueue && expectedQueue !== queueName)
+        throw new Error(`S15 continuation typed frontier queue classification mismatch: ${allocationId}`);
+      if (!expectedQueue && ["ambiguousReview", "actionWindow"].includes(queueName))
+        throw new Error(`S15 continuation typed frontier contains a non-inference allocation: ${allocationId}`);
+      if (["ambiguousReview", "actionWindow"].includes(queueName)) providerSeen.add(allocationId);
+    }
+  }
+  // `rows` contains only the provider-bound queues after normalization. Keep a
+  // second check here because normalizeQueue resolves name/allocationId and the
+  // provider boundary must still agree with the current typed classification.
+  for (const row of rows) {
+    const allocationId = String(row?.allocationId || "").trim();
+    const queueName = queues.ambiguousReview.includes(row) ? "ambiguousReview" : "actionWindow";
+    const expectedQueue = expected.get(allocationId);
+    if (!expectedQueue) throw new Error(`S15 continuation typed frontier contains a foreign or non-inference allocation: ${allocationId}`);
+    if (expectedQueue !== queueName) throw new Error(`S15 continuation typed frontier queue classification mismatch: ${allocationId}`);
+  }
+  if (providerSeen.size !== expected.size || [...expected.keys()].some(name => !providerSeen.has(name))) {
+    throw new Error("S15 continuation typed frontier does not cover the current inference gaps exactly");
+  }
+}
+
 function readInputs({root, episode, candidatesPath, gapsPath, typedRecoveryPath, selectionsPath, expectedBatchHash, expectedGapSha256}) {
   const candidatesFile = assertInside(root, candidatesPath);
   const gapsFile = assertInside(root, gapsPath);
@@ -185,16 +251,21 @@ export function createS15RecoveryContinuation({
   const oldToken = String(input.typed.workOrders?.frontierToken || input.typed.workOrders?.seal?.token || "");
   const recoveryToken = String(tokenFactory() || "").trim();
   if (!/^[A-Za-z0-9._:-]{8,200}$/.test(recoveryToken) || recoveryToken === oldToken) throw new Error("S15 continuation requires a fresh recovery token");
-  const queueProjection = typedQueues && typeof typedQueues === "object" ? typedQueues : (input.typed.queues || {});
+  const hasExplicitProjection = typedQueues !== null && typedQueues !== undefined;
+  if (hasExplicitProjection && (typeof typedQueues !== "object" || Array.isArray(typedQueues)))
+    throw new Error("S15 continuation typed frontier projection must be an object");
+  const queueProjection = hasExplicitProjection ? typedQueues : (input.typed.queues || {});
   const queues = {
     ambiguousReview: normalizeQueue(root, "ambiguousReview", queueProjection.ambiguousReview, input.candidates, input.candidates.batchHash, providerRoute, {recoveryId, frontierDigest}),
     actionWindow: normalizeQueue(root, "actionWindow", queueProjection.actionWindow, input.candidates, input.candidates.batchHash, providerRoute, {recoveryId, frontierDigest}),
   };
   const rows = [...queues.ambiguousReview, ...queues.actionWindow];
   if (!rows.length) throw new Error("S15 continuation requires a non-empty exact typed frontier");
+  if (hasExplicitProjection) validateTypedQueueProjection({typedQueues: queueProjection, gaps: input.gaps, rows, queues});
   const names = new Set(rows.map(row => row.allocationId));
   const gapNames = new Set((Array.isArray(input.gaps.gaps) ? input.gaps.gaps : []).map(gap => String(gap?.name || "").trim()).filter(Boolean));
-  if (names.size !== gapNames.size || [...gapNames].some(name => !names.has(name))) throw new Error("S15 continuation queues do not cover the current gap frontier exactly");
+  if (!hasExplicitProjection && (names.size !== gapNames.size || [...gapNames].some(name => !names.has(name))))
+    throw new Error("S15 continuation queues do not cover the current gap frontier exactly");
   const normalizedQueues = {
     ambiguousReview: queues.ambiguousReview.map(row => row),
     actionWindow: queues.actionWindow.map(row => row),
