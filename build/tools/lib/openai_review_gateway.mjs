@@ -202,6 +202,9 @@ export function parseOmniRouteSse(raw) {
     switch (key) {
       case "x-omniroute-provider": telemetry.provider = value; break;
       case "x-omniroute-model": telemetry.model = value; break;
+      case "x-omniroute-project": telemetry.providerProject = value; break;
+      case "x-omniroute-key-bucket": telemetry.providerKeyBucket = value; break;
+      case "x-omniroute-project-key-bucket": telemetry.providerProjectKeyBucket = value; break;
       case "x-omniroute-response-cost": telemetry.responseCostUsd = parseNumber(value); break;
       case "x-omniroute-tokens-in": telemetry.inputTokens = parseNumber(value); break;
       case "x-omniroute-tokens-out": telemetry.outputTokens = parseNumber(value); break;
@@ -243,6 +246,9 @@ export function parseOmniRouteSse(raw) {
       gateway: "omniroute",
       provider: telemetry.provider || null,
       model: telemetry.model || null,
+      providerProject: telemetry.providerProject || null,
+      providerKeyBucket: telemetry.providerKeyBucket || null,
+      providerProjectKeyBucket: telemetry.providerProjectKeyBucket || null,
       responseCostUsd: telemetry.responseCostUsd,
       inputTokens: telemetry.inputTokens,
       outputTokens: telemetry.outputTokens,
@@ -275,6 +281,9 @@ async function requestOmniRoute({url, options, timeoutMs, requestJsonImpl}) {
     requestId: header("x-request-id"),
     correlationId: header("x-correlation-id"),
     routeClass: header("x-omniroute-route-class"),
+    providerProject: header("x-omniroute-project") || parsed.routeProvenance?.providerProject || null,
+    providerKeyBucket: header("x-omniroute-key-bucket") || parsed.routeProvenance?.providerKeyBucket || null,
+    providerProjectKeyBucket: header("x-omniroute-project-key-bucket") || parsed.routeProvenance?.providerProjectKeyBucket || null,
   };
   return parsed;
 }
@@ -357,6 +366,7 @@ export async function callReviewGateway({
     const routeModel = route?.model ? normalizeOmniResolvedModel(actualProvider, route.model) : null;
     const actualModel = routeModel || String(doc?.model || model);
     const resolvedModel = actualProvider && actualModel ? `${actualProvider}/${actualModel}` : null;
+    const providerProjectKeyBucket = route?.providerProjectKeyBucket || null;
     const requestId = route?.requestId || route?.correlationId || doc?.id || null;
     if (gatewayId === "omniroute") {
       const expected = requestedOmniIdentity(requestedModel);
@@ -365,6 +375,9 @@ export async function callReviewGateway({
       }
       if (!expected.provider || actualProvider !== expected.provider || routeModel !== expected.model) {
         return {ok: false, fallback: true, gatewayId, requestedModel, actualProvider, actualModel: routeModel, resolvedModel, requestId, routeProvenance: route, errorClass: "resolved-provider-mismatch", error: `OmniRoute resolved ${resolvedModel} for requested ${requestedModel}`, latencyMs: Date.now() - started};
+      }
+      if (!providerProjectKeyBucket) {
+        return {ok: false, fallback: true, gatewayId, requestedModel, actualProvider, actualModel: routeModel, resolvedModel, providerProjectKeyBucket: null, requestId, routeProvenance: route, errorClass: "resolved-provider-project-key-bucket-missing", error: "OmniRoute response omitted the provider project/key bucket required for authoritative evidence", latencyMs: Date.now() - started};
       }
     }
     if (!text) return {ok: false, fallback: true, gatewayId, requestedModel, actualProvider, actualModel, resolvedModel, requestId, routeProvenance: route, errorClass: "EMPTY_RESPONSE", error: "gateway returned no assistant text", latencyMs: Date.now() - started};
@@ -376,6 +389,7 @@ export async function callReviewGateway({
       actualProvider,
       actualModel,
       resolvedModel,
+      providerProjectKeyBucket,
       requestId,
       routeProvenance: route,
       text,

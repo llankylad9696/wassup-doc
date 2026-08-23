@@ -110,6 +110,36 @@ assert.equal(passing.cases.length, 20);
 assert.equal(benchmarkEvidenceIsCurrent(passing, {root,gatewayId:"bluesminds",model:"vision-qualified-candidate"}), true);
 assert.match(passing.gatewayPolicySha256, /^[a-f0-9]{64}$/);
 assert.equal(passing.qualificationTtlSeconds, 7 * 24 * 60 * 60);
+callIndex = 0;
+const omniPassing = await runGatewayQualificationBenchmark({
+  root,
+  gatewayId:"omniroute",
+  model:"antigravity/gemini-3.5-flash-low",
+  manifestFile:"benchmark/manifest.json",
+  benchmarkPolicy,
+  callReviewGatewayImpl:async () => {
+    const row = loaded.cases[callIndex++];
+    return {ok:true,actualModel:"gemini-3.5-flash-low",actualProvider:"antigravity",providerProjectKeyBucket:"omni-project/key-1",requestId:`omni-${callIndex}`,text:JSON.stringify(replyFor(row)),actualCostUsd:0,latencyMs:10};
+  },
+});
+assert.equal(omniPassing.provenanceQualified, true);
+assert.equal(omniPassing.qualificationPassed, true, "OmniRoute qualification requires stable provider and project/key provenance");
+assert.equal(benchmarkEvidenceIsCurrent(omniPassing, {root,gatewayId:"omniroute",model:"antigravity/gemini-3.5-flash-low"}), true);
+callIndex = 0;
+const omniMissingBucket = await runGatewayQualificationBenchmark({
+  root,
+  gatewayId:"omniroute",
+  model:"antigravity/gemini-3.5-flash-low",
+  manifestFile:"benchmark/manifest.json",
+  benchmarkPolicy,
+  callReviewGatewayImpl:async () => {
+    const row = loaded.cases[callIndex++];
+    return {ok:true,actualModel:"gemini-3.5-flash-low",actualProvider:"antigravity",requestId:`omni-missing-${callIndex}`,text:JSON.stringify(replyFor(row)),actualCostUsd:0,latencyMs:10};
+  },
+});
+assert.equal(omniMissingBucket.provenanceQualified, false);
+assert.equal(omniMissingBucket.qualificationPassed, false, "OmniRoute missing project/key provenance must remain unqualified");
+assert.equal(benchmarkEvidenceIsCurrent(omniMissingBucket, {root,gatewayId:"omniroute",model:"antigravity/gemini-3.5-flash-low"}), false);
 assert.equal(benchmarkEvidenceIsCurrent({...passing, expiresAt:"2000-01-01T00:00:00.000Z"}, {root,gatewayId:"bluesminds",model:"vision-qualified-candidate"}), false, "expired qualification evidence must be rejected");
 
 // Technical qualification is gateway-scoped. A sibling gateway endpoint/catalog change must not

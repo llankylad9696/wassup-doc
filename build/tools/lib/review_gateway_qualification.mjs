@@ -285,6 +285,7 @@ export function benchmarkEvidenceIsCurrent(evidence, {root = process.cwd(), gate
   if (!evidence || evidence.schemaVersion !== EVIDENCE_SCHEMA_VERSION || evidence.qualificationPassed !== true) return false;
   if (String(evidence.gatewayId || "") !== String(gatewayId || "") || String(evidence.requestedModel || "") !== String(model || "")) return false;
   if (!evidence.actualModelStable || !String(evidence.actualModel || "")) return false;
+  if (String(gatewayId || "").toLowerCase() === "omniroute" && (!evidence.provenanceQualified || !evidence.actualProviderStable || !String(evidence.actualProvider || "") || !evidence.providerProjectKeyBucketStable || !String(evidence.providerProjectKeyBucket || ""))) return false;
   const generatedAtMs = Date.parse(String(evidence.generatedAt || ""));
   if (!Number.isFinite(generatedAtMs)) return false;
   const ttlSeconds = Number(evidence.qualificationTtlSeconds ?? DEFAULT_QUALIFICATION_TTL_SECONDS);
@@ -316,6 +317,9 @@ export async function runGatewayQualificationBenchmark({
   const manifest = loadQualificationManifest(root, manifestFile, benchmarkPolicy);
   const results = [];
   const actualModels = new Set();
+  const actualProviders = new Set();
+  const providerProjectKeyBuckets = new Set();
+  const omniRoute = String(gatewayId).toLowerCase() === "omniroute";
   let totalCostUsd = 0;
   let costKnown = true;
 
@@ -333,6 +337,8 @@ export async function runGatewayQualificationBenchmark({
       responseFormat: {type: "json_object"},
     });
     if (response?.ok && response.actualModel) actualModels.add(String(response.actualModel));
+    if (response?.ok && response.actualProvider) actualProviders.add(String(response.actualProvider));
+    if (response?.ok && response.providerProjectKeyBucket) providerProjectKeyBuckets.add(String(response.providerProjectKeyBucket));
     if (response?.actualCostUsd == null) costKnown = false;
     else totalCostUsd += Number(response.actualCostUsd || 0);
     let parsed = null;
@@ -355,6 +361,9 @@ export async function runGatewayQualificationBenchmark({
         ok: response?.ok === true,
         requestId: response?.requestId || null,
         actualModel: response?.actualModel || null,
+        actualProvider: response?.actualProvider || null,
+        providerProjectKeyBucket: response?.providerProjectKeyBucket || null,
+        routeProvenance: response?.routeProvenance || null,
         latencyMs: Number(response?.latencyMs || 0) || null,
         usage: response?.usage || null,
         actualCostUsd: response?.actualCostUsd ?? null,
@@ -367,7 +376,12 @@ export async function runGatewayQualificationBenchmark({
   const strictReviewSchema = results.every(result => result.schemaValid === true);
   const actualModelStable = actualModels.size === 1;
   const actualModel = actualModelStable ? [...actualModels][0] : null;
-  const qualificationPassed = strictReviewSchema && actualModelStable && scored.pass;
+  const actualProviderStable = actualProviders.size === 1;
+  const actualProvider = actualProviderStable ? [...actualProviders][0] : null;
+  const providerProjectKeyBucketStable = providerProjectKeyBuckets.size === 1;
+  const providerProjectKeyBucket = providerProjectKeyBucketStable ? [...providerProjectKeyBuckets][0] : null;
+  const provenanceQualified = !omniRoute || (actualProviderStable && Boolean(actualProvider) && providerProjectKeyBucketStable && Boolean(providerProjectKeyBucket));
+  const qualificationPassed = strictReviewSchema && actualModelStable && provenanceQualified && scored.pass;
   const toolSha256 = sha256File(fileURLToPath(import.meta.url));
   const generatedAt = new Date().toISOString();
   const qualificationTtlSeconds = Math.max(1, Number(benchmarkPolicy.qualificationTtlSeconds || DEFAULT_QUALIFICATION_TTL_SECONDS));
@@ -380,6 +394,11 @@ export async function runGatewayQualificationBenchmark({
     requestedModel: String(model),
     actualModel,
     actualModelStable,
+    actualProvider,
+    actualProviderStable,
+    providerProjectKeyBucket,
+    providerProjectKeyBucketStable,
+    provenanceQualified,
     source: manifest.source,
     episodeId: manifest.episodeId,
     manifestFile: path.relative(root, manifest.manifestFile).replaceAll("\\", "/"),
