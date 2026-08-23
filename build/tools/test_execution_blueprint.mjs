@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
 import os from "node:os";
 import { resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 
 const root = resolve(import.meta.dirname, "../..");
 const read = (rel) => readFileSync(resolve(root, rel), "utf8");
@@ -26,6 +28,26 @@ const cursor = cursorPresent ? JSON.parse(readFileSync(cursorPath, "utf8")) : nu
 const tempProjection = process.argv.includes("--temp-map-projection");
 const blueprint = read("PRODUCTION_EXECUTION_BLUEPRINT.md");
 const continueHere = read("CONTINUE_HERE.md");
+
+// Before S22, build/data.mjs is legitimately absent; the declared production mode remains the
+// authoritative episode identity for pipeline contract checks during restart/recovery.
+const resolverFixture = mkdtempSync(resolve(os.tmpdir(), "blueprint-episode-resolver-"));
+try {
+  mkdirSync(resolve(resolverFixture, "build"), { recursive: true });
+  writeFileSync(resolve(resolverFixture, "build/production_mode.json"), JSON.stringify({
+    mode: "codex-only", episode: "EP742", declaredAt: "2027-01-01T00:00:00.000Z",
+  }));
+  const priorCwd = process.cwd();
+  process.chdir(resolverFixture);
+  try {
+    const { STEPS } = await import(pathToFileURL(resolve(root, "build/pipeline.contract.mjs")).href);
+    const failure = STEPS.find(step => step.id === "transcribe").check();
+    const expected = resolve(resolverFixture, "videos/EP742/build/transcript/audio.json");
+    if (!failure || !failure.includes(expected) || failure.includes("no EPISODE_ID")) {
+      fail.push(`pipeline contract lost declared episode before S22: ${failure || "no failure"}`);
+    }
+  } finally { process.chdir(priorCwd); }
+} finally { rmSync(resolverFixture, { recursive: true, force: true }); }
 
 const ids = new Set();
 for (const stage of map.stages || []) {

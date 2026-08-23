@@ -12,11 +12,15 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync as _execFileSync } from "node:child_process";
+import { episodeFrom } from "./tools/lib/stage_journal.mjs";
 const require_child = () => ({ execFileSync: _execFileSync });
 
 const R = (p) => path.join(process.cwd(), p);
 const sha256 = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-const ep = () => process.env.EPISODE_ID
+// Resolve the active episode from the canonical production declaration before falling back to
+// generated data. During restart/recovery, build/data.mjs is legitimately absent before S22,
+// while build/production_mode.json still authoritatively names the in-flight episode.
+const ep = () => process.env.EPISODE_ID || episodeFrom(process.cwd())
   || (fs.existsSync(R("build/data.mjs")) && (fs.readFileSync(R("build/data.mjs"), "utf8").match(/\b(EP\d{3})\b/) || [])[1])
   || null;
 const storyboardLockIssue = expectedEpisode => {
