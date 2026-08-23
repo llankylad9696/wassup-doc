@@ -6803,6 +6803,11 @@ export class AutopilotSupervisor {
         this.persist(dir, job, {
           status: "failed-nonretryable",
           deferredWorker: null,
+          // The continuation compiler minted a fresh token after this frontier pass.  The
+          // previous activation marker belongs to the consumed token and must not survive into
+          // the next supervisor turn: leaving activatedAt set makes the reviewer skip exact
+          // marker materialization and reuse a stale targeted-source scope.
+          terminalRecoveryProgress: null,
           failure: {
             classification: "review-resourcing-exhausted",
             stage: "S15",
