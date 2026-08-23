@@ -1373,7 +1373,13 @@ export async function runLlmTask(root, taskName, input = {}) {
   // ordinary text tasks omit dispatchSeal and retain their existing routing behavior.
   if (resolvedRoute.dispatchSeal) {
     let summary = null;
-    try { summary = JSON.parse(fs.readFileSync(path.join(root, "build", "runtime", "maintenance", "s15_exact_dispatch_summary.json"), "utf8")); } catch { /* typed below */ }
+    const summaryPath = String(resolvedRoute.dispatchSeal.dispatchSummaryPath || "build/runtime/maintenance/s15_exact_dispatch_summary.json").trim();
+    const resolvedSummaryPath = path.resolve(root, summaryPath);
+    const resolvedRoot = path.resolve(root);
+    if (resolvedSummaryPath === resolvedRoot || !resolvedSummaryPath.startsWith(`${resolvedRoot}${path.sep}`)) {
+      return {fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", reason: "exact S15 dispatch summary path escapes the repository root", text: "", usage: {}, costUsd: 0, routeProvenance: resolvedRoute};
+    }
+    try { summary = JSON.parse(fs.readFileSync(resolvedSummaryPath, "utf8")); } catch { /* typed below */ }
     const units = Array.isArray(resolvedRoute.reviewUnits) ? resolvedRoute.reviewUnits : [];
     if (!units.length) {
       return {fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", reason: "exact S15 dispatch seal carries no review units", text: "", usage: {}, costUsd: 0, routeProvenance: resolvedRoute};

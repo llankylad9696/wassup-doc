@@ -1109,6 +1109,13 @@ const exactDispatchSeal = exactReviewScope ? {
   batchHash: exactReviewScope.batchHash,
   recoveryId: exactReviewScope.recoveryId,
   frontierDigest: exactReviewScope.frontierDigest,
+  // The provider clients independently re-read this exact summary immediately before
+  // transmission.  A selected-winner verifier repair has a narrower child summary than the
+  // parent 44-unit plan; carrying its path prevents the lower boundary from accidentally
+  // validating the child unit against the parent frontier (or vice versa).
+  dispatchSummaryPath: VERIFIER_REPAIR_ONLY_ARG
+    ? String(verifierRepairPlan.dispatchSummaryPath)
+    : "build/runtime/maintenance/s15_exact_dispatch_summary.json",
 } : null;
 const exactDispatchUnitFor = (name, candidate) => {
   if (!exactReviewScope) return null;

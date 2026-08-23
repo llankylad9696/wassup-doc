@@ -165,7 +165,11 @@ async function runGeminiLiveTemporalReviewWithKey({
 } = {}) {
   if (routeProvenance?.dispatchSeal) {
     let summary = null;
-    try { summary = JSON.parse(fs.readFileSync(path.join(root, "build", "runtime", "maintenance", "s15_exact_dispatch_summary.json"), "utf8")); } catch { /* typed below */ }
+    const summaryPath = String(routeProvenance.dispatchSeal.dispatchSummaryPath || "build/runtime/maintenance/s15_exact_dispatch_summary.json").trim();
+    const resolvedSummaryPath = path.resolve(root, summaryPath);
+    const resolvedRoot = path.resolve(root);
+    if (resolvedSummaryPath === resolvedRoot || !resolvedSummaryPath.startsWith(`${resolvedRoot}${path.sep}`)) return {fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", error: "exact S15 dispatch summary path escapes the repository root", contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
+    try { summary = JSON.parse(fs.readFileSync(resolvedSummaryPath, "utf8")); } catch { /* typed below */ }
     const units = Array.isArray(routeProvenance.reviewUnits) ? routeProvenance.reviewUnits : [];
     if (!units.length) return {fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", error: "exact S15 Live dispatch seal carries no review units", contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
     for (const unit of units) {
