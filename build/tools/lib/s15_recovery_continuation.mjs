@@ -164,6 +164,12 @@ export function createS15RecoveryContinuation({
   frontierDigest = S15_RECOVERY_CONTINUATION_FRONTIER,
   expectedBatchHash = S15_RECOVERY_CONTINUATION_BATCH,
   expectedGapSha256 = null,
+  // A stale successor manifest may carry an older typed queue projection even when the
+  // current shortlist gap file is still the same exact S15 boundary.  Callers that have
+  // already read and classified that current file may provide the queue projection directly;
+  // this keeps compilation hash-bound to current durable evidence without mutating the stale
+  // receipt or reconstructing the full candidate universe.
+  typedQueues = null,
   providerRoute = S15_RECOVERY_PROVIDER_ROUTE,
   omniRouteReport = null,
   tokenFactory = freshRecoveryToken,
@@ -179,9 +185,10 @@ export function createS15RecoveryContinuation({
   const oldToken = String(input.typed.workOrders?.frontierToken || input.typed.workOrders?.seal?.token || "");
   const recoveryToken = String(tokenFactory() || "").trim();
   if (!/^[A-Za-z0-9._:-]{8,200}$/.test(recoveryToken) || recoveryToken === oldToken) throw new Error("S15 continuation requires a fresh recovery token");
+  const queueProjection = typedQueues && typeof typedQueues === "object" ? typedQueues : (input.typed.queues || {});
   const queues = {
-    ambiguousReview: normalizeQueue(root, "ambiguousReview", input.typed.queues?.ambiguousReview, input.candidates, input.candidates.batchHash, providerRoute, {recoveryId, frontierDigest}),
-    actionWindow: normalizeQueue(root, "actionWindow", input.typed.queues?.actionWindow, input.candidates, input.candidates.batchHash, providerRoute, {recoveryId, frontierDigest}),
+    ambiguousReview: normalizeQueue(root, "ambiguousReview", queueProjection.ambiguousReview, input.candidates, input.candidates.batchHash, providerRoute, {recoveryId, frontierDigest}),
+    actionWindow: normalizeQueue(root, "actionWindow", queueProjection.actionWindow, input.candidates, input.candidates.batchHash, providerRoute, {recoveryId, frontierDigest}),
   };
   const rows = [...queues.ambiguousReview, ...queues.actionWindow];
   if (!rows.length) throw new Error("S15 continuation requires a non-empty exact typed frontier");

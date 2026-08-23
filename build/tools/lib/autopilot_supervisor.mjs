@@ -18,7 +18,7 @@ import { claimWorkOrder, completeWorkOrder, deferWorkOrder, failWorkOrder, ready
 import { mediaReviewTransmissionAuthority, PRODUCTION_RECOVERY_CAPABILITY } from "./build_delegation.mjs";
 import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, resolveActiveTargetedSourceReviewOperation, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
 import { S15_EXACT_CONTINUATION_CONTRACT, S15_EXACT_CONTINUATION_REASON, activateExactS15ContinuationMarkers, validateExactS15Continuation } from "./s15_recovery_activation.mjs";
-import { S15_RECOVERY_PROVIDER_ROUTE, writeS15RecoveryContinuation } from "./s15_recovery_continuation.mjs";
+import { S15_RECOVERY_CONTINUATION_FRONTIER, S15_RECOVERY_CONTINUATION_ID, S15_RECOVERY_CONTINUATION_PURPOSE, S15_RECOVERY_PROVIDER_ROUTE, writeS15RecoveryContinuation } from "./s15_recovery_continuation.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
 
@@ -334,6 +334,97 @@ export function buildTypedReviewGapQueues(gaps = [], candidateItems = {}) {
   }
   for (const rows of Object.values(queues)) rows.sort((a, b) => a.name.localeCompare(b.name));
   return queues;
+}
+
+/**
+ * Rebind a stale exact-S15 successor receipt to the current durable typed frontier.
+ *
+ * A successor manifest is allowed to become stale only at the gap-file hash boundary:
+ * episode, batch, recovery id, frontier digest, token, and manifest hash remain immutable
+ * identity evidence.  In that one case the supervisor may compile a fresh continuation from
+ * the current shortlist gap/artifact projection.  No semantic-only row, foreign identity,
+ * broad candidate batch, or empty queue can enter this route.
+ *
+ * This helper is read-only.  Compilation/work-order creation is performed by the supervisor
+ * after terminalRepairEligibility returns the explicit successor-DAG reason.
+ */
+export function exactS15SuccessorDagEligibility({root = process.cwd(), job, failure = job?.state?.failure} = {}) {
+  const state = job?.state || {};
+  const successorDAG = failure?.successorDAG && typeof failure.successorDAG === "object" ? failure.successorDAG : null;
+  const exactBoundary = root && job?.episode === "EP002" && state.status === "failed-nonretryable" &&
+    state.lastProgressStage === "S14" && failure?.stage === "S15" &&
+    failure?.classification === "review-resourcing-exhausted" &&
+    failure?.message === S15_TYPED_FRONTIER_FAILURE_MESSAGE &&
+    state.qualityGapRecovery?.aggregateBoundary === "REVIEW_RESOURCE_EXHAUSTED" &&
+    state.qualityGapRecovery?.typedRecovery?.status === "exhausted" &&
+    [S15_EXACT_CONTINUATION_REASON, S15_EXACT_SUCCESSOR_DAG_REASON].includes(state.terminalRecovery?.reason) &&
+    failure?.batchHash === state.qualityGapRecovery?.batchHash;
+  if (!exactBoundary || !successorDAG) return null;
+  const reject = reason => ({eligible: false, reason});
+  try {
+    const manifestPath = String(successorDAG.manifest || "").replaceAll("\\", "/");
+    const absoluteManifest = path.resolve(root, manifestPath);
+    const absoluteRoot = path.resolve(root);
+    if (!manifestPath || (absoluteManifest !== absoluteRoot && !absoluteManifest.startsWith(`${absoluteRoot}${path.sep}`)))
+      return reject("exact S15 successor DAG manifest path escapes the repository");
+    if (!fs.existsSync(absoluteManifest) || !fs.statSync(absoluteManifest).isFile())
+      return reject("exact S15 successor DAG manifest is missing");
+    const manifest = readJson(absoluteManifest);
+    const manifestSha256 = sha(absoluteManifest);
+    const receipt = state.terminalRecovery || {};
+    if (String(successorDAG.manifestSha256 || "").toLowerCase() !== manifestSha256)
+      return reject("exact S15 successor DAG manifest hash does not match its receipt");
+    if (manifest.schemaVersion !== 1 || manifest.kind !== "s15-exact-recovery-continuation" ||
+        !["prepared", "activated"].includes(manifest.status) || manifest.episode !== "EP002" ||
+        manifest.stage !== "S15" || manifest.purpose !== S15_RECOVERY_CONTINUATION_PURPOSE ||
+        manifest.recoveryId !== S15_RECOVERY_CONTINUATION_ID || manifest.frontierDigest !== S15_RECOVERY_CONTINUATION_FRONTIER ||
+        successorDAG.recoveryId !== manifest.recoveryId || successorDAG.frontierDigest !== manifest.frontierDigest ||
+        successorDAG.recoveryToken !== manifest.recoveryToken || manifest.batchHash !== failure.batchHash ||
+        successorDAG.batchHash && successorDAG.batchHash !== manifest.batchHash ||
+        successorDAG.purpose && successorDAG.purpose !== manifest.purpose ||
+        receipt.recoveryId && receipt.recoveryId !== manifest.recoveryId ||
+        receipt.frontierDigest && receipt.frontierDigest !== manifest.frontierDigest ||
+        receipt.batchHash && receipt.batchHash !== manifest.batchHash ||
+        !/^[A-Za-z0-9._:-]{8,200}$/.test(String(manifest.recoveryToken || "")))
+      return reject("exact S15 successor DAG identity does not match the current EP002 frontier");
+    const candidateFile = path.join(root, "assets", "history", "_review", "candidates.json");
+    const gapFile = path.resolve(root, state.qualityGapRecovery?.gapFile || failure.gapFile || "assets/history/_review/shortlist_gaps.json");
+    const candidates = readJson(candidateFile), gaps = readJson(gapFile);
+    if (candidates?.episode !== "EP002" || candidates?.batchHash !== failure.batchHash ||
+        gaps?.episode !== "EP002" || gaps?.batchHash !== failure.batchHash || !Array.isArray(gaps?.gaps))
+      return reject("exact S15 successor DAG current batch evidence is foreign or unavailable");
+    const currentGapSha256 = sha(gapFile);
+    if (!/^[a-f0-9]{64}$/i.test(String(manifest.gapSha256 || "")) || currentGapSha256 === String(manifest.gapSha256).toLowerCase())
+      return null;
+    const typedQueues = buildTypedReviewGapQueues(gaps.gaps, candidates.items || {});
+    const reviewQueues = [...(typedQueues.ambiguousReview || []), ...(typedQueues.actionWindow || [])];
+    if (!reviewQueues.length) return reject("exact S15 successor DAG requires the current non-empty typed frontier");
+    if (reviewQueues.some(row => !Array.isArray(row.shortlistCandidateIds) || row.shortlistCandidateIds.length === 0))
+      return reject("exact S15 successor DAG current typed frontier has no hash-bound candidate artifacts");
+    // Never let a changed gap projection widen beyond the sealed successor receipt.  The
+    // current reducer may remove rows provider-free, but it may not introduce new allocation or
+    // candidate identities under the same recoveryId/frontierDigest.
+    const priorQueues = [...(manifest.queues?.ambiguousReview || []), ...(manifest.queues?.actionWindow || [])];
+    const priorByName = new Map(priorQueues.map(row => [String(row?.allocationId || row?.name || ""), new Set((row?.candidateIds || row?.shortlistCandidateIds || []).map(String))]));
+    if (!priorByName.size || reviewQueues.some(row => {
+      const name = String(row.name || ""), prior = priorByName.get(name);
+      return !prior || row.shortlistCandidateIds.some(candidateId => !prior.has(String(candidateId)));
+    })) return reject("exact S15 successor DAG current frontier is not a subset of its sealed receipt");
+    return {
+      eligible: true,
+      reason: S15_EXACT_SUCCESSOR_DAG_REASON,
+      manifestPath,
+      manifestSha256,
+      manifest,
+      currentGapFile: path.relative(root, gapFile).replaceAll("\\", "/"),
+      currentGapSha256,
+      typedQueues,
+      reviewQueues,
+      requiresTransmissionAuthorization: true,
+    };
+  } catch (error) {
+    return reject(`exact S15 successor DAG evidence is unavailable: ${error.message}`);
+  }
 }
 
 export function buildTypedReviewRecoveryRequests({queues = {}, candidateItems = {}, shortlistItems = {}, candidateVerdicts = {}, verifierExclusions = null, defaultReviewContract = "", reviewContractByName = {}, ledgerMissOnly = false, includeSemantic = true} = {}) {
@@ -3050,7 +3141,10 @@ export function terminalRepairEligibility(job, authority, context = {}) {
   // publishing the new continuation manifest. Treat that one hash-bound S15 boundary as a
   // recoverable successor-DAG compilation request; do not route it through generic S12-S14
   // widening or the legacy cursor projector.
-  const needsExactSuccessorDag = failure.stage === "S15" &&
+  const staleSuccessorDag = exactS15SuccessorDagEligibility({root: context.root, job: {...job, state: {...state, failure}}, failure});
+  if (staleSuccessorDag && !staleSuccessorDag.eligible)
+    return staleSuccessorDag;
+  const needsExactSuccessorDag = staleSuccessorDag?.eligible === true || (failure.stage === "S15" &&
     failure.classification === "review-resourcing-exhausted" &&
     failure.message === S15_TYPED_FRONTIER_FAILURE_MESSAGE &&
     state.lastProgressStage === "S14" &&
@@ -3059,7 +3153,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     failure.batchHash === state.qualityGapRecovery?.batchHash &&
     state.terminalRecovery?.reason === "bounded S15 targeted source review continuation" &&
     state.terminalRecovery?.recoveryContract === S15_TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_CONTRACT &&
-    !targetedSourceReviewContinuationEligibility({root: context.root, job, failure});
+    !targetedSourceReviewContinuationEligibility({root: context.root, job, failure}));
   if (needsExactSuccessorDag && hasProtectedApprovalAuthority(authority)) {
     const terminalFailureAt = Date.parse(failure.recordedAt || state.updatedAt || 0);
     if (!Number.isFinite(terminalFailureAt) || !Number.isFinite(authority.pinnedAt) || authority.pinnedAt <= terminalFailureAt)
@@ -3072,6 +3166,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
       reason: S15_EXACT_SUCCESSOR_DAG_REASON,
       failureFingerprint,
       recoveryContract: "s15-exact-successor-dag-v1",
+      exactSuccessorDag: staleSuccessorDag?.eligible ? staleSuccessorDag : null,
     };
   }
   const exactTargetedSourceReviewContinuation = exactTargetedSourceReviewContinuationEligibility({root: context.root, job, failure});
@@ -5133,6 +5228,7 @@ export class AutopilotSupervisor {
     const dir = claim;
     if (!this.acquireLease(dir, null, policy)) return { status: "leased" };
     let job;
+    let exactSuccessorProjection = null;
     try {
       job = json(path.join(dir, "job.json"));
       if (job.state?.status === "failed-nonretryable") {
@@ -5151,6 +5247,7 @@ export class AutopilotSupervisor {
           this.releaseLease(dir, "terminal-repair-ineligible");
           return {status: "failed-nonretryable", reason: eligibility.reason};
         }
+        exactSuccessorProjection = eligibility.exactSuccessorDag?.eligible ? eligibility.exactSuccessorDag : null;
         let workflowClaimFailureSeal = null;
         if (eligibility.workflowClaimFailureCompatibility) {
           const compatibility = eligibility.workflowClaimFailureCompatibility;
@@ -5274,19 +5371,26 @@ export class AutopilotSupervisor {
       const currentGap = (() => { try { return readJson(qualityGapFile); } catch { return null; } })();
       const candidateSheet = (() => { try { return readJson(path.join(this.root, "assets/history/_review/candidates.json")); } catch { return null; } })();
       const candidateItems = candidateSheet?.items || {};
-      const typedQueues = buildTypedReviewGapQueues(currentGap?.gaps || [], candidateItems);
+      const typedQueues = exactSuccessorProjection?.typedQueues || buildTypedReviewGapQueues(currentGap?.gaps || [], candidateItems);
       const activeBatchHash = currentGap?.batchHash || candidateSheet?.batchHash || job.state?.qualityGapRecovery?.batchHash || null;
       if (!activeBatchHash || candidateSheet?.batchHash !== activeBatchHash || !(typedQueues.ambiguousReview?.length || typedQueues.actionWindow?.length)) {
         this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: "exact S15 successor DAG requires the current non-empty typed frontier", recordedAt: this.timestamp()}});
         return {status: "repair-required", stage: "S15", reason: "exact-s15-successor-frontier-invalid"};
       }
       try {
+        // A stale successor receipt is immutable history.  Compile the replacement into a
+        // distinct manifest path and pass the freshly classified typed queues directly so the
+        // compiler cannot resurrect the old 192-row projection from typed_review_gap_recovery.
+        const successorManifestPath = "assets/history/_review/typed_review_gap_recovery.successor.json";
+        const currentGapSha256 = sha(qualityGapFile);
         const continuation = writeS15RecoveryContinuation({
           root: this.root,
           episode: job.episode,
           jobId: job.jobId,
+          manifestPath: successorManifestPath,
           expectedBatchHash: activeBatchHash,
-          expectedGapSha256: null,
+          expectedGapSha256: currentGapSha256,
+          typedQueues,
           providerRoute: S15_RECOVERY_PROVIDER_ROUTE,
           now: () => this.timestamp(),
         });
