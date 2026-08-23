@@ -4886,7 +4886,12 @@ export class AutopilotSupervisor {
             job.state?.qualityGapRecovery?.targetedSourceReplenishmentContinuation?.status === "completed")
             ? readTargetedSourceReplenishmentRecovery(this.root, TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE)
             : null;
-          const exactTargetedFrontier = reconcileTargetedSourceReviewFrontier({root: this.root, episode: job.episode, recovery: continuationRecovery || undefined});
+          // The exact continuation owns its full current-batch marker. Do not call the
+          // targeted-source reconciler in that mode: its implicit recovery lookup would
+          // rebind the marker to the older three-name source frontier.
+          const exactTargetedFrontier = exactContinuation
+            ? {active: false}
+            : reconcileTargetedSourceReviewFrontier({root: this.root, episode: job.episode, recovery: continuationRecovery || undefined});
           if (exactTargetedFrontier?.blocked) {
             return {ok: false, classification: "blocked-recovery-evidence", error: exactTargetedFrontier.reason};
           }
