@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {runLlmTask} from "./llm_client.mjs";
 import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
+import {providerBackoffSnapshot, recordProviderBackoff} from "./provider_rate_limits.mjs";
 import {
   buildTemporalFrameVerdictSchema,
   parseTemporalFrameVerdict,
@@ -14,6 +15,11 @@ import {
 export const GEMINI_FLASH_TEMPORAL_MODEL = "gemini-3.5-flash-lite";
 export const GEMINI_FLASH_TEMPORAL_CONTRACT = "s15-temporal-fallback-v1";
 export const GEMINI_FLASH_TEMPORAL_TASK = "temporal-frame-verdict-review";
+// Keep semantic/schema inadmissibility isolated from the ordinary Gemini model quota state. A
+// transport-successful response that repeatedly fails this exact temporal contract must circuit
+// this model/contract lane, otherwise every unresolved video replays the same malformed-output
+// cycle while healthy sibling capabilities remain idle.
+export const GEMINI_FLASH_TEMPORAL_ENDPOINT = "s15-temporal-frame-contract";
 export const GEMINI_FLASH_TEMPORAL_CAPABILITY_FILE = path.join("build", "runtime", "maintenance", "gemini_flash_temporal_capabilities.json");
 
 function readJson(file) {
@@ -31,18 +37,40 @@ export function loadGeminiFlashTemporalQualification(root = process.cwd()) {
 export function geminiFlashTemporalLaneState(root = process.cwd(), {episode, purpose = "candidate-review", now = Date.now()} = {}) {
   const authority = mediaReviewTransmissionAuthority(root, {episode, purpose, provider: "gemini"});
   const qualification = loadGeminiFlashTemporalQualification(root);
+  const circuit = providerBackoffSnapshot(root, {
+    provider: "gemini",
+    model: GEMINI_FLASH_TEMPORAL_MODEL,
+    endpoint: GEMINI_FLASH_TEMPORAL_ENDPOINT,
+    nowMs: now,
+  });
   const checkedAt = qualification?.checkedAt ? Date.parse(qualification.checkedAt) : NaN;
   const fresh = Number.isFinite(checkedAt) && checkedAt <= now && now - checkedAt <= 30 * 24 * 60 * 60 * 1000;
   return {
     model: GEMINI_FLASH_TEMPORAL_MODEL,
     contract: GEMINI_FLASH_TEMPORAL_CONTRACT,
     reducerVersion: TEMPORAL_FRAME_VERDICT_REDUCER_VERSION,
-    qualified: Boolean(authority && qualification && fresh),
+    qualified: Boolean(authority && qualification && fresh && !circuit.modelCooling),
     qualification,
     transmissionAuthorized: Boolean(authority),
     transmissionAuthority: authority,
-    reason: !authority ? "transmission-authorization-required" : !qualification ? "flash-temporal-qualification-required" : !fresh ? "flash-temporal-qualification-stale" : null,
+    nextEligibleAt: circuit.nextEligibleAt,
+    reason: !authority ? "transmission-authorization-required" : !qualification ? "flash-temporal-qualification-required" : !fresh ? "flash-temporal-qualification-stale" : circuit.modelCooling ? "temporal-contract-circuited" : null,
   };
+}
+
+function circuitTemporalContract(root, {reason = "temporal contract output was inadmissible", now = Date.now()} = {}) {
+  return recordProviderBackoff(root, {
+    provider: "gemini",
+    model: GEMINI_FLASH_TEMPORAL_MODEL,
+    endpoint: GEMINI_FLASH_TEMPORAL_ENDPOINT,
+    scope: "project-model-endpoint",
+    classification: "rate-limited",
+    retryAfterMs: 15 * 60 * 1000,
+    source: "temporal-contract-admissibility-circuit",
+    confidence: "observed",
+    observedAt: new Date(now).toISOString(),
+    reason,
+  });
 }
 
 function frameBindingDigest(frames) {
@@ -112,7 +140,8 @@ export async function runGeminiFlashTemporalReview({
   try {
     judgments = parseTemporalFrameVerdict(result.text, {frameCount: frames.length});
   } catch (error) {
-    return {fallback: true, retryable: false, errorClass: error.code || "temporal-frame-verdict-invalid", error: error.message, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL, authoredBy: result.authoredBy};
+    const circuit = circuitTemporalContract(root, {reason: error.message});
+    return {fallback: true, retryable: true, errorClass: error.code || "temporal-frame-verdict-invalid", error: error.message, nextEligibleAt: circuit.modelEligibleAt, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL, authoredBy: result.authoredBy};
   }
   let reduced;
   try {
