@@ -96,6 +96,20 @@ assert.equal(full.manifest.queues.ambiguousReview.length + full.manifest.queues.
 assert.equal(JSON.stringify(full.manifest.queues).includes("assignment_gap"), false);
 assert.equal(JSON.stringify(full.manifest.queues).includes("semantic_gap"), false);
 
+// The later targeted-frontier-consumed supervisor branch must call the
+// continuation compiler with the live projection and hash-bound successor
+// identity. Guard against reverting to the stale receipt/default queue path.
+const supervisorSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "autopilot_supervisor.mjs"), "utf8");
+const targetedBranch = supervisorSource.slice(supervisorSource.indexOf("const boundedTargetedFrontierConsumed"));
+const continuationCallStart = targetedBranch.indexOf("continuation = writeS15RecoveryContinuation({");
+assert.ok(continuationCallStart >= 0, "targeted frontier branch compiles a continuation");
+const continuationCallEnd = targetedBranch.indexOf("});", continuationCallStart);
+const continuationCall = targetedBranch.slice(continuationCallStart, continuationCallEnd + 3);
+assert.match(continuationCall, /manifestPath:\s*successorManifestPath/);
+assert.match(continuationCall, /expectedGapSha256:\s*currentGapSha256/);
+assert.match(continuationCall, /typedQueues/);
+assert.doesNotMatch(continuationCall, /expectedGapSha256:\s*null/);
+
 assert.throws(
   () => createS15RecoveryContinuation({...common, tokenFactory: () => "s15-missing-inference-token", typedQueues: {ambiguousReview: inferenceProjection.ambiguousReview, actionWindow: []}}),
   /cover the current inference gaps exactly/,

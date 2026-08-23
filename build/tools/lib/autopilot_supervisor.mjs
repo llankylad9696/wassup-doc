@@ -7504,12 +7504,16 @@ export class AutopilotSupervisor {
         // fresh identity-bound DAG; no source discovery or generic replay is reopened here.
         let continuation;
         try {
+          const successorManifestPath = "assets/history/_review/typed_review_gap_recovery.successor.json";
+          const currentGapSha256 = sha(qualityGapFile);
           continuation = writeS15RecoveryContinuation({
             root: this.root,
             episode: job.episode,
             jobId: job.jobId,
+            manifestPath: successorManifestPath,
             expectedBatchHash: activeBatchHash,
-            expectedGapSha256: null,
+            expectedGapSha256: currentGapSha256,
+            typedQueues,
             providerRoute: S15_RECOVERY_PROVIDER_ROUTE,
             now: () => this.timestamp(),
           });
