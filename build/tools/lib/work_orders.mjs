@@ -434,7 +434,192 @@ export function deferWorkOrder({root = process.cwd(), episode, jobId, id, owner,
 export function failWorkOrder({root = process.cwd(), episode, jobId, id, owner, classification = "worker-failure", message = "work order failed"} = {}) {
   return transition({root, episode, jobId, id, owner, next: {from: WorkOrderState.CLAIMED, event: "failed"}, mutate: (order) => { order.status = WorkOrderState.FAILED; order.failure = {classification, message: redact(String(message))}; order.claimedBy = null; order.claimedPid = null; order.claimedAt = null; }});
 }
-export function s15WorkOrderPlan({episode, stage = "S15", batchHash, frontierPairs = [], queues = {}, sourceRefreshRows = []} = {}) {
+function recoveryIdentity({episode, recoveryId = null, recoveryToken = null, purpose = null, frontierDigest = null} = {}) {
+  const values = {recoveryId, recoveryToken, purpose, frontierDigest};
+  const supplied = Object.entries(values).filter(([, value]) => String(value ?? "").trim() !== "");
+  if (!supplied.length) return null;
+  if (supplied.length !== 4) throw new Error("S15 recovery generation requires recoveryId, recoveryToken, purpose, and frontierDigest together; reusing a sealed frontier requires a new recovery token");
+  const normalizedEpisode = assertEpisode(episode);
+  const normalizedRecoveryId = String(recoveryId).trim();
+  if (!normalizedRecoveryId.startsWith(`S15R-${normalizedEpisode}-`)) throw new Error("S15 recoveryId is not bound to the current episode");
+  if (!/^[A-Za-z0-9._:-]{8,200}$/.test(String(recoveryToken))) throw new Error("S15 recovery token is malformed");
+  const normalizedPurpose = String(purpose).trim();
+  if (!/^[A-Za-z0-9._:-]{1,120}$/.test(normalizedPurpose)) throw new Error("S15 recovery purpose is malformed");
+  const normalizedFrontierDigest = String(frontierDigest).trim().toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(normalizedFrontierDigest)) throw new Error("S15 recovery frontier digest is malformed");
+  const normalizedToken = String(recoveryToken).trim();
+  return Object.freeze({
+    recoveryId: normalizedRecoveryId,
+    recoveryToken: normalizedToken,
+    purpose: normalizedPurpose,
+    frontierDigest: normalizedFrontierDigest,
+  });
+}
+
+function recoveryOrderId(identity, kind, allocationId = "", candidateIds = []) {
+  const identityDigest = digest(identity).slice(0, 16);
+  const sortedCandidateIds = [...new Set((candidateIds || []).map(value => String(value || "").trim()).filter(Boolean))].sort();
+  const key = [identity.recoveryId, identity.purpose, identity.frontierDigest, allocationId, sortedCandidateIds.join(",")].join("|");
+  const allocationDigest = crypto.createHash("sha256").update(key).digest("hex").slice(0, 16);
+  return `WO-${safe(identity.recoveryId)}-${safe(kind)}-${identity.frontierDigest.slice(0, 8)}-${identityDigest}-${allocationDigest}`;
+}
+
+function exactRecoveryQueues({episode, batchHash, frontierPairs, queues, sourceRefreshRows, identity} = {}) {
+  const normalizedBatch = String(batchHash || "").trim();
+  if (!normalizedBatch) throw new Error("S15 recovery generation requires the current batch hash");
+  if (Array.isArray(frontierPairs) && frontierPairs.length) throw new Error("S15 recovery generation rejects legacy frontierPairs; provide exact typed queues");
+  if (Array.isArray(sourceRefreshRows) && sourceRefreshRows.length) throw new Error("S15 recovery generation rejects source refresh replay");
+  const genericQueues = ["semantic", "assignmentConflict", "providerCoverage", "providerDeferred", "illustrativeImageTerminal", "evidenceRequired", "rightsOrTechnical"];
+  if (genericQueues.some(name => Array.isArray(queues?.[name]) && queues[name].length)) throw new Error("S15 recovery generation rejects generic review queues");
+  const rows = [];
+  const seenAllocations = new Set();
+  const addRows = (queueName, values) => {
+    for (const row of Array.isArray(values) ? values : []) {
+      const allocationId = String(row?.allocationId || row?.name || "").trim();
+      if (!allocationId) throw new Error(`S15 ${queueName} recovery row requires an allocation id`);
+      if (seenAllocations.has(allocationId)) throw new Error(`S15 recovery allocation is duplicated: ${allocationId}`);
+      if (row?.batchHash && String(row.batchHash) !== normalizedBatch) throw new Error(`S15 recovery allocation ${allocationId} belongs to a different batch`);
+      const candidateIds = [...new Set((Array.isArray(row?.candidateIds) ? row.candidateIds : []).map(value => String(value || "").trim()).filter(Boolean))].sort();
+      if (!candidateIds.length) throw new Error(`S15 ${queueName} recovery row ${allocationId} requires exact candidate ids`);
+      seenAllocations.add(allocationId);
+      const mediaType = String(row?.mediaType || "").trim().toLowerCase();
+      if (!mediaType || !["image", "video"].includes(mediaType)) throw new Error(`S15 recovery allocation ${allocationId} requires image or video mediaType`);
+      if (queueName === "actionWindow" && mediaType !== "video") throw new Error(`S15 action-window allocation ${allocationId} must be video`);
+      rows.push({
+        queueName,
+        allocationId,
+        candidateIds,
+        mediaType,
+        reason: String(row?.reason || row?.normalizedReason || "").slice(0, 500),
+        actionRequired: queueName === "actionWindow",
+      });
+    }
+  };
+  addRows("ambiguousReview", queues?.ambiguousReview);
+  addRows("actionWindow", queues?.actionWindow);
+  if (!rows.length) throw new Error("S15 recovery generation requires a non-empty exact typed queue");
+  return rows.sort((a, b) => a.allocationId.localeCompare(b.allocationId));
+}
+
+function recoveryWorkOrder({episode, batchHash, identity, kind, allocationId = "", candidateIds = [], inputs, dependencies = [], capabilities, completionContract}) {
+  return makeWorkOrder({
+    episode,
+    stage: "S15",
+    type: kind,
+    id: recoveryOrderId(identity, kind, allocationId, candidateIds),
+    inputs: {batchHash, ...identity, ...inputs},
+    dependencies,
+    allowedCapabilities: capabilities,
+    completionContract,
+    attemptPolicy: {maxAttempts: 1},
+  });
+}
+
+function s15RecoveryWorkOrderPlan({episode, batchHash, queues, identity} = {}) {
+  const rows = exactRecoveryQueues({episode, batchHash, frontierPairs: [], queues, sourceRefreshRows: [], identity});
+  const orders = [];
+  const reconcile = recoveryWorkOrder({
+    episode,
+    batchHash,
+    identity,
+    kind: "RECONCILE_S15_RECOVERY",
+    inputs: {queue: "ambiguousReview+actionWindow", allocationCount: rows.length, candidateCount: rows.reduce((sum, row) => sum + row.candidateIds.length, 0)},
+    capabilities: ["s15-reconciler"],
+    completionContract: {validation: "s15-recovery-frontier-v1", exactFrontierRequired: true, networkForbidden: true},
+  });
+  orders.push(reconcile);
+  const verifyArtifacts = recoveryWorkOrder({
+    episode,
+    batchHash,
+    identity,
+    kind: "VERIFY_S15_ARTIFACTS",
+    inputs: {queue: "ambiguousReview+actionWindow", allocationCount: rows.length},
+    dependencies: [reconcile.id],
+    capabilities: ["artifact-verifier"],
+    completionContract: {validation: "s15-recovery-artifacts-v1", exactFrontierRequired: true, networkForbidden: true},
+  });
+  orders.push(verifyArtifacts);
+  const reviewOrders = [];
+  for (const row of rows) {
+    const kind = row.actionRequired ? "REVIEW_ACTION_WINDOW" : row.mediaType === "video" ? "REVIEW_VIDEO_FRONTIER" : "REVIEW_IMAGE_FRONTIER";
+    const order = recoveryWorkOrder({
+      episode,
+      batchHash,
+      identity,
+      kind,
+      allocationId: row.allocationId,
+      candidateIds: row.candidateIds,
+      inputs: {
+        allocationId: row.allocationId,
+        candidateIds: row.candidateIds,
+        candidateCount: row.candidateIds.length,
+        mediaType: row.mediaType,
+        queue: row.queueName,
+        reason: row.reason,
+        actionRequired: row.actionRequired,
+      },
+      dependencies: [verifyArtifacts.id],
+      capabilities: row.actionRequired || row.mediaType === "video" ? ["temporal-video-review"] : ["multimodal-review"],
+      completionContract: {
+        validation: row.actionRequired ? "gemini-live-action-window-v1" : "media-review-v4",
+        exactFrontierRequired: true,
+        finalSelectionRequired: true,
+        actionWindowRequired: row.actionRequired,
+      },
+    });
+    reviewOrders.push(order);
+    orders.push(order);
+  }
+  const solve = recoveryWorkOrder({
+    episode,
+    batchHash,
+    identity,
+    kind: "SOLVE_S15_ASSIGNMENT",
+    inputs: {allocationCount: rows.length, candidateCount: rows.reduce((sum, row) => sum + row.candidateIds.length, 0)},
+    dependencies: reviewOrders.map(order => order.id),
+    capabilities: ["global-assignment-solver"],
+    completionContract: {validation: "assignment-solver-v2", exactFrontierRequired: true, finalSelectionRequired: true, provisionalForbidden: true},
+  });
+  orders.push(solve);
+  const attest = recoveryWorkOrder({
+    episode,
+    batchHash,
+    identity,
+    kind: "ATTEST_S15_REVIEW",
+    inputs: {allocationCount: rows.length},
+    dependencies: [solve.id],
+    capabilities: ["s15-attestation"],
+    completionContract: {validation: "review-attestation-v2", exactFrontierRequired: true, finalSelectionRequired: true},
+  });
+  orders.push(attest);
+  const verify = recoveryWorkOrder({
+    episode,
+    batchHash,
+    identity,
+    kind: "VERIFY_S15_FINAL",
+    inputs: {allocationCount: rows.length},
+    dependencies: [attest.id],
+    capabilities: ["s15-verifier"],
+    completionContract: {validation: "s15-final-verifier-v1", exactFrontierRequired: true, finalSelectionRequired: true, provisionalForbidden: true},
+  });
+  orders.push(verify);
+  orders.push(makeWorkOrder({
+    episode,
+    stage: "S16",
+    type: "APPLY_S16_FINAL_SELECTION",
+    id: recoveryOrderId(identity, "APPLY_S16_FINAL_SELECTION"),
+    inputs: {batchHash, ...identity, allocationCount: rows.length},
+    dependencies: [verify.id],
+    allowedCapabilities: ["final-selection-apply"],
+    completionContract: {validation: "s16-final-selection-v1", exactFrontierRequired: true, finalSelectionRequired: true, provisionalForbidden: true},
+    attemptPolicy: {maxAttempts: 1},
+  }));
+  return orders;
+}
+
+export function s15WorkOrderPlan({episode, stage = "S15", batchHash, frontierPairs = [], queues = {}, sourceRefreshRows = [], recoveryId = null, recoveryToken = null, purpose = null, frontierDigest = null} = {}) {
+  const identity = recoveryIdentity({episode, recoveryId, recoveryToken, purpose, frontierDigest});
+  if (identity) return s15RecoveryWorkOrderPlan({episode, batchHash, queues, identity});
   const orders = [], materializations = new Map();
   for (const row of sourceRefreshRows || []) {
     if (!row?.name || !row?.provider || !row?.queryHash) continue;
@@ -463,8 +648,8 @@ export function s15WorkOrderPlan({episode, stage = "S15", batchHash, frontierPai
   for (const row of queues.assignmentConflict || []) if (row?.name) orders.push(makeWorkOrder({episode, stage, type: "RESOLVE_ASSIGNMENT_CONFLICT", inputs: {beat: row.name, candidateIds: row.shortlistCandidateIds || [], batchHash}, dependencies: [], allowedCapabilities: ["global-assignment-solver"], completionContract: {validation: "assignment-solver-v2", finalSelectionRequired: true}, attemptPolicy: {maxAttempts: 1}}));
   return orders;
 }
-export function syncS15WorkOrders({root = process.cwd(), episode, jobId, batchHash, frontierPairs, queues, sourceRefreshRows, recoveryToken = null} = {}) {
-  return ensureWorkOrders({root, episode, jobId, activeBatchHash: batchHash, recoveryToken, orders: s15WorkOrderPlan({episode, batchHash, frontierPairs, queues, sourceRefreshRows})});
+export function syncS15WorkOrders({root = process.cwd(), episode, jobId, batchHash, frontierPairs, queues, sourceRefreshRows, recoveryId = null, recoveryToken = null, purpose = null, frontierDigest = null} = {}) {
+  return ensureWorkOrders({root, episode, jobId, activeBatchHash: batchHash, recoveryToken, orders: s15WorkOrderPlan({episode, batchHash, frontierPairs, queues, sourceRefreshRows, recoveryId, recoveryToken, purpose, frontierDigest})});
 }
 
 // A typed S15 frontier exhaustion is a terminal control-plane boundary, not a hint to leave

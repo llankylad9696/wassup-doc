@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {WorkOrderState,claimWorkOrder,completeWorkOrder,deferWorkOrder,ensureWorkOrders,failWorkOrder,loadWorkOrderStore,makeWorkOrder,planReadyWorkOrderRoutes,planWorkOrderRoute,reconcileWorkOrders,readyWorkOrders,runReadyWorkOrders,sealS15Frontier,syncS15WorkOrders,syncWorkflowWorkOrders,workOrderPath} from "./lib/work_orders.mjs";
+import {WorkOrderState,claimWorkOrder,completeWorkOrder,deferWorkOrder,ensureWorkOrders,failWorkOrder,loadWorkOrderStore,makeWorkOrder,planReadyWorkOrderRoutes,planWorkOrderRoute,reconcileWorkOrders,readyWorkOrders,runReadyWorkOrders,sealS15Frontier,s15WorkOrderPlan,syncS15WorkOrders,syncWorkflowWorkOrders,workOrderPath} from "./lib/work_orders.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"work-orders-")),episode="EP742",jobId="fixture-job";
 fs.mkdirSync(path.join(root,"build","config"),{recursive:true});
@@ -188,6 +188,42 @@ syncS15WorkOrders({root:workflowRoot,episode,jobId:"workflow-job",batchHash:"b".
 const superseded=loadWorkOrderStore({root:workflowRoot,episode,jobId:"workflow-job"});
 assert.equal(superseded.orders[oldId].status,WorkOrderState.BLOCKED,"obsolete S15 batch orders are superseded before they can rerun");
 assert(!readyWorkOrders({root:workflowRoot,episode,jobId:"workflow-job"}).some(order=>order.id===oldId),"obsolete S15 orders never re-enter the ready queue");
+
+// A fresh exact S15 recovery generation is distinct from the sealed frontier.  It may
+// consume only typed ambiguous-review/action-window allocations with explicit candidate ids;
+// generic semantic/source queues and incomplete identity are rejected before any order is built.
+const recoveryRoot=fs.mkdtempSync(path.join(os.tmpdir(),"work-orders-s15-recovery-generation-"));
+const recoveryBatch="b".repeat(64), recoveryId="S15R-EP002-bb48198d-8539db52-6ddc62bc", recoveryToken="s15-recovery-generation-token-v2", recoveryPurpose="candidate-review", recoveryDigest="6ddc62bcc3ef8b6d1ff6014f8f3c5b8e6c9da273f55a0f9fa79a2af64beb6688";
+const recoveryQueues={ambiguousReview:[
+  {name:"image_allocation",mediaType:"image",candidateIds:["img:two","img:one"],reason:"REVIEW_NOT_COMPLETED"},
+  {name:"video_allocation",mediaType:"video",candidateIds:["vid:one"],reason:"REVIEW_NOT_COMPLETED"},
+],actionWindow:[{name:"action_allocation",mediaType:"video",candidateIds:["vid:action"],reason:"ACTION_WINDOW_MISSING"}]};
+const recoveryPlan=s15WorkOrderPlan({episode:"EP002",batchHash:recoveryBatch,recoveryId,recoveryToken,purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:recoveryQueues});
+assert.equal(recoveryPlan.length,9,"exact recovery creates reconcile, artifact verification, three typed reviews, solve, attestation, S15 verification, and S16 apply");
+assert.equal(recoveryPlan.filter(order=>order.type==="REVIEW_IMAGE_FRONTIER").length,1,"ambiguous image recovery is a typed per-allocation order");
+assert.equal(recoveryPlan.filter(order=>order.type==="REVIEW_VIDEO_FRONTIER").length,1,"ambiguous video recovery is a typed per-allocation order");
+assert.equal(recoveryPlan.filter(order=>order.type==="REVIEW_ACTION_WINDOW").length,1,"action-window recovery is a separate typed temporal order");
+assert.equal(recoveryPlan.filter(order=>order.type==="RESOLVE_SEMANTIC_GAP"||order.type==="RESOLVE_ASSIGNMENT_CONFLICT"||order.type==="ACQUIRE_SOURCE_CANDIDATES").length,0,"exact recovery does not create generic replay work");
+const recoveryReview=recoveryPlan.find(order=>order.inputs?.allocationId==="image_allocation");
+assert.deepEqual(recoveryReview.inputs.candidateIds,["img:one","img:two"],"candidate frontier is canonicalized and remains exact");
+assert.equal(recoveryReview.inputs.recoveryId,recoveryId,"recovery id is retained in immutable order inputs");
+assert.equal(recoveryReview.inputs.recoveryToken,recoveryToken,"recovery token is retained in immutable order inputs");
+assert.equal(recoveryReview.inputs.purpose,recoveryPurpose,"recovery purpose is retained in immutable order inputs");
+assert.equal(recoveryReview.inputs.frontierDigest,recoveryDigest,"frontier digest is retained in immutable order inputs");
+const reversedPlan=s15WorkOrderPlan({episode:"EP002",batchHash:recoveryBatch,recoveryId,recoveryToken,purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:{...recoveryQueues,ambiguousReview:[{...recoveryQueues.ambiguousReview[0],candidateIds:["img:one","img:two"]},...recoveryQueues.ambiguousReview.slice(1)]}});
+assert.equal(reversedPlan.find(order=>order.inputs?.allocationId==="image_allocation").id,recoveryReview.id,"candidate ordering cannot change exact recovery identity");
+const changedTokenPlan=s15WorkOrderPlan({episode:"EP002",batchHash:recoveryBatch,recoveryId,recoveryToken:"s15-recovery-generation-token-v3",purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:recoveryQueues});
+assert.notEqual(changedTokenPlan.find(order=>order.inputs?.allocationId==="image_allocation").id,recoveryReview.id,"a new recovery token cannot collide with a prior generation id");
+assert.throws(()=>s15WorkOrderPlan({episode:"EP002",batchHash:recoveryBatch,recoveryId,recoveryToken,purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:{...recoveryQueues,semantic:[{name:"generic"}]}}),/generic review queues/,"generic queue widening fails closed");
+assert.throws(()=>s15WorkOrderPlan({episode:"EP002",batchHash:recoveryBatch,recoveryId,recoveryToken,purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:{ambiguousReview:[{name:"missing-candidate-ids",mediaType:"image"}]}}),/exact candidate ids/,"missing exact candidate frontier fails closed");
+assert.throws(()=>s15WorkOrderPlan({episode:"EP002",batchHash:recoveryBatch,recoveryId,recoveryToken,purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:{ambiguousReview:[{name:"wrong-batch",mediaType:"image",candidateIds:["img:one"],batchHash:"c".repeat(64)}]}}),/different batch/,"foreign batch allocations fail closed");
+assert.throws(()=>s15WorkOrderPlan({episode:"EP002",batchHash:recoveryBatch,recoveryToken}),/requires recoveryId, recoveryToken, purpose, and frontierDigest together/,"partial recovery identity fails closed");
+sealS15Frontier({root:recoveryRoot,episode:"EP002",jobId:"recovery-job",batchHash:recoveryBatch,frontierToken:"s15-old-frontier-token",reason:"typed-review-frontier-exhausted-v1"});
+const recoveredStore=syncS15WorkOrders({root:recoveryRoot,episode:"EP002",jobId:"recovery-job",batchHash:recoveryBatch,recoveryId,recoveryToken,purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:recoveryQueues});
+assert.equal(Object.values(recoveredStore.orders).filter(order=>order.inputs?.recoveryId===recoveryId).length,9,"new recovery generation is admitted only with a complete identity");
+assert.throws(()=>syncS15WorkOrders({root:recoveryRoot,episode:"EP002",jobId:"recovery-job",batchHash:recoveryBatch,recoveryId,recoveryToken:"s15-old-frontier-token",purpose:recoveryPurpose,frontierDigest:recoveryDigest,queues:recoveryQueues}),/new recovery token/,"sealed frontier token cannot be reused for a recovery generation");
+assert.equal(readyWorkOrders({root:recoveryRoot,episode:"EP002",jobId:"recovery-job",activeBatchHash:recoveryBatch}).length,1,"only the exact recovery reconciler is initially ready");
+fs.rmSync(recoveryRoot,{recursive:true,force:true});
 fs.rmSync(workflowRoot,{recursive:true,force:true});
 fs.rmSync(s15Root,{recursive:true,force:true});
 fs.rmSync(root,{recursive:true,force:true});
