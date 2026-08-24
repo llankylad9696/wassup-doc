@@ -96,6 +96,48 @@ assert.equal(full.manifest.queues.ambiguousReview.length + full.manifest.queues.
 assert.equal(JSON.stringify(full.manifest.queues).includes("assignment_gap"), false);
 assert.equal(JSON.stringify(full.manifest.queues).includes("semantic_gap"), false);
 
+// A sealed dispatch summary may be narrower than the current broad gap document, but
+// only when every exact summary unit is represented and the seal is explicit. This is
+// the restart/rebind path for a previously sealed S15 continuation; it must never be
+// available to an ordinary projection.
+const sealedSubset = createS15RecoveryContinuation({
+  ...common,
+  tokenFactory: () => "s15-sealed-subset-token",
+  typedQueues: inferenceProjection,
+  exactFrontier: {
+    summaryPath: "build/runtime/maintenance/s15_exact_dispatch_summary.json",
+    summarySha256: "c".repeat(64),
+    summary: {
+      status: "read-only-plan",
+      stage: "S15",
+      batchHash,
+      units: [
+        {candidateId: "img:one", artifactHash: imageSha, capability: "image-semantic", allocationIds: ["image_allocation"]},
+        {candidateId: "vid:one", artifactHash: videoSha, capability: "temporal-video-review", allocationIds: ["action_allocation"]},
+      ],
+    },
+  },
+});
+assert.equal(sealedSubset.manifest.exactFrontier.kind, "s15-exact-dispatch-summary-seal-v1");
+assert.equal(sealedSubset.manifest.exactFrontier.pairCount, 2);
+assert.deepEqual(sealedSubset.manifest.exactFrontier.allocationIds, ["action_allocation", "image_allocation"]);
+assert.throws(() => createS15RecoveryContinuation({
+  ...common,
+  tokenFactory: () => "s15-sealed-incomplete-token",
+  typedQueues: {ambiguousReview: inferenceProjection.ambiguousReview, actionWindow: []},
+  exactFrontier: {
+    summary: {
+      status: "read-only-plan",
+      stage: "S15",
+      batchHash,
+      units: [
+        {candidateId: "img:one", artifactHash: imageSha, capability: "image-semantic", allocationIds: ["image_allocation"]},
+        {candidateId: "vid:one", artifactHash: videoSha, capability: "temporal-video-review", allocationIds: ["action_allocation"]},
+      ],
+    },
+  },
+}), /does not cover the sealed dispatch summary exactly/);
+
 // The later targeted-frontier-consumed supervisor branch must call the
 // continuation compiler with the live projection and hash-bound successor
 // identity. Guard against reverting to the stale receipt/default queue path.
@@ -109,6 +151,11 @@ assert.match(continuationCall, /manifestPath:\s*successorManifestPath/);
 assert.match(continuationCall, /expectedGapSha256:\s*currentGapSha256/);
 assert.match(continuationCall, /typedQueues/);
 assert.doesNotMatch(continuationCall, /expectedGapSha256:\s*null/);
+assert.match(targetedBranch, /const exactS15ContinuationActive = terminalRecovery\?\.reason === S15_EXACT_CONTINUATION_REASON/);
+assert.match(targetedBranch, /qualityGapFile && !exactS15ContinuationActive/,
+  "an exact continuation cannot rebuild its sealed frontier from the broad quality-gap document");
+assert.match(supervisorSource, /qualityGapMeta && !exactS15ContinuationActive/,
+  "exact continuation failures bypass ordinary adaptive quality-gap widening");
 
 assert.throws(
   () => createS15RecoveryContinuation({...common, tokenFactory: () => "s15-missing-inference-token", typedQueues: {ambiguousReview: inferenceProjection.ambiguousReview, actionWindow: []}}),

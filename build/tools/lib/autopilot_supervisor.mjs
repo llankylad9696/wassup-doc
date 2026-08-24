@@ -7546,7 +7546,14 @@ export class AutopilotSupervisor {
       // quality gaps, freeze the refreshed typed queues as bounded exhaustion; never widen back
       // into the generic S12/S13/S14 recovery loop or silently convert unresolved beats to S17.
       const boundedTargetedFrontierConsumed = typedFrontierConsumed || result?.targetedSourceFrontierActive === true;
-      if (!result?.ok && !initialProviderDeferred && boundedTargetedFrontierConsumed && qualityGapMeta && qualityGapFile) {
+      // An exact S15 continuation is already sealed to one recovery identity and one
+      // provider frontier.  If its review result is rejected/deferred, the ordinary
+      // quality-gap reducer must not rebuild a successor from the full shortlist gap
+      // document: that projection is broader than the sealed continuation and would
+      // rewrite the durable frontier before the provider boundary can fail closed.
+      const exactS15ContinuationActive = terminalRecovery?.reason === S15_EXACT_CONTINUATION_REASON ||
+        terminalRecovery?.recoveryContract === S15_EXACT_CONTINUATION_CONTRACT;
+      if (!result?.ok && !initialProviderDeferred && boundedTargetedFrontierConsumed && qualityGapMeta && qualityGapFile && !exactS15ContinuationActive) {
         const currentGap = (() => { try { return readJson(qualityGapFile); } catch { return null; } })();
         const candidateItems = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "candidates.json"))?.items || {}; } catch { return {}; } })();
         const taxonomy = summarizeReviewGapTaxonomy(currentGap?.gaps || [], candidateItems);
@@ -7685,7 +7692,7 @@ export class AutopilotSupervisor {
       // In that case the durable review-quality gap is a request for one canonical S12->S13->S14
       // widening cycle, not another S14-only retry.  Keep provider-deferred reviews on cooldown;
       // the route is only safe when the reviewer actually produced a current, quality-bound gap.
-      if (!result?.ok && !initialProviderDeferred && qualityGapMeta) {
+      if (!result?.ok && !initialProviderDeferred && qualityGapMeta && !exactS15ContinuationActive) {
         const qualityRecovery = qualityGapRecoveryEligibility({
           root: this.root,
           episode: job.episode,
