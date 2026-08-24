@@ -316,9 +316,17 @@ async function runGeminiLiveTemporalReviewWithKey({
         },
       },
     });
-    // A pre-setup websocket close must win over the SDK's never-settling connect promise. Once the
-    // SDK resolves, the repository callback still confirms the setup boundary before sending media.
-    session = await Promise.race([connectPromise, setupPromise]);
+    // A pre-setup websocket close must win over the SDK's never-settling connect promise. The SDK
+    // itself resolves `connect()` only after setupComplete, though, so racing its promise against
+    // our setup marker and assigning the race result can return the marker object instead of the
+    // Live Session. That exact ordering occurred on the real Gemini socket and surfaced as a false
+    // `session lacks sendRealtimeInput` failure before any media was sent. Let either boundary win
+    // the first race, but always take the actual session from connectPromise before sending media.
+    const firstBoundary = await Promise.race([
+      connectPromise.then((value) => ({kind: "session", value})),
+      setupPromise.then(() => ({kind: "setup"})),
+    ]);
+    session = firstBoundary?.kind === "session" ? firstBoundary.value : await connectPromise;
     await setupPromise;
     // Gemini 3.1 Live uses sendRealtimeInput for text/video updates. This lane is video-only:
     // activityStart/activityEnd are VAD turn markers and sending them without audio causes the

@@ -139,6 +139,37 @@ try {
   assert.equal(provenanceResult.routeProvenance.actualResolvedProvider, "gemini");
   assert.equal(provenanceResult.routeProvenance.actualResolvedModel, GEMINI_LIVE_MODEL);
 
+  // The real SDK resolves connect() only after the setupComplete callback.  A setup marker can
+  // therefore win the first boundary race even though the actual Live Session is returned one
+  // tick later.  The adapter must await that session rather than treating the marker as one.
+  let delayedSessionVideoFrames = 0;
+  const delayedSetupResult = await runGeminiLiveTemporalReview({
+    root: qualificationRoot,
+    episode: "fixture-episode",
+    frames: provenanceFrames,
+    qualificationProbe: true,
+    aiFactory: async () => ({
+      live: {
+        connect: async ({callbacks}) => {
+          callbacks.onmessage({setupComplete: {}});
+          await new Promise((resolve) => setTimeout(resolve, 10));
+          return {
+            sendRealtimeInput: (input) => {
+              if (!input.video) return;
+              delayedSessionVideoFrames += 1;
+              if (delayedSessionVideoFrames === provenanceFrames.length) callbacks.onmessage({toolCall: {functionCalls: [{id: "delayed-setup", name: "submitTemporalObservation", args: {semanticMatch: true, actionPresent: true, positiveFrameIndices: [0, 1, 2], confidence: 0.95, rejectReason: null}}]}});
+            },
+            sendToolResponse: () => {},
+            close: () => {},
+          };
+        },
+      },
+    }),
+    sleep: async () => {},
+  });
+  assert.equal(delayedSetupResult.ok, true, delayedSetupResult.error || "delayed setup Live session should remain usable");
+  assert.equal(delayedSessionVideoFrames, provenanceFrames.length);
+
   const mismatch = await runGeminiLiveTemporalReview({
     root: qualificationRoot,
     episode: "fixture-episode",
