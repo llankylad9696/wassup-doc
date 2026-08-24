@@ -166,8 +166,29 @@ function activatedExactContinuationReviewFailureEligibility({root = process.cwd(
   if (!activated || !knownReviewFailure) return null;
   const identity = exactS15WorkflowIdentity({root, job});
   if (!identity) return {eligible: false, reason: "activated exact S15 continuation identity is unavailable or foreign"};
-  if (failure.engineContract?.commit !== authority?.commit)
-    return {eligible: false, reason: "activated exact S15 continuation failure lineage is foreign"};
+  const failureEngineCommit = String(failure.engineContract?.commit || "").trim().toLowerCase();
+  const authorityCommit = String(authority?.commit || "").trim().toLowerCase();
+  const sameAuthority = Boolean(failureEngineCommit && authorityCommit && failureEngineCommit === authorityCommit);
+  if (!sameAuthority) {
+    // A protected re-pin can land after the exact continuation was activated and before its
+    // reviewer failure is reclaimed.  Permit exactly that one transition only when the live
+    // authority commit is a real descendant of the failure's committed engine, with Git proving
+    // both commit existence and ancestry.  Timestamps alone are not authority lineage: a
+    // foreign branch, an older commit, or an invented hash must remain fail-closed.
+    const transitionReject = reason => ({eligible: false, reason});
+    if (!/^[a-f0-9]{40}$/i.test(failureEngineCommit) || !/^[a-f0-9]{40}$/i.test(authorityCommit))
+      return transitionReject("activated exact S15 continuation failure lineage is foreign");
+    const ancestor = spawnSync("git", ["merge-base", "--is-ancestor", failureEngineCommit, authorityCommit], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+    if (ancestor.status !== 0)
+      return transitionReject("activated exact S15 continuation authority is not a strictly newer committed descendant");
+    const priorTransition = [...(state.terminalRecoveryHistory || []), ...(state.terminalRecovery ? [state.terminalRecovery] : [])]
+      .find(entry => entry?.reason === S15_EXACT_CONTINUATION_REASON &&
+        entry?.manifestSha256 === state.terminalRecoveryProgress?.manifestSha256 &&
+        entry?.failureFingerprint === crypto.createHash("sha256").update(JSON.stringify(failure)).digest("hex") &&
+        entry?.authorityCommit && entry.authorityCommit !== failureEngineCommit);
+    if (priorTransition)
+      return transitionReject("activated exact S15 continuation already transitioned under a newer authority");
+  }
   if (failure.batchHash && String(failure.batchHash) !== String(identity.batchHash))
     return {eligible: false, reason: "activated exact S15 continuation failure batch is foreign"};
   const failureAt = Date.parse(failure.recordedAt || "");

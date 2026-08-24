@@ -163,6 +163,50 @@ const sourcingSource = fs.readFileSync(path.join(process.cwd(), "build", "tools"
   assert.equal(restartedReview.eligible, true, "restart reconstructs the same activated exact continuation after review failure");
   assert.equal(restartedReview.exactContinuation.manifest.recoveryId, recoveryId, "restart preserves the exact recovery identity");
   assert.equal(restartedReview.exactContinuation.dag.orders.find(order => order.id === "WO-EXACT").status, "ready", "restart keeps the exact typed DAG runnable");
+  // A protected re-pin may advance the committed engine after activation but before the
+  // reviewer failure is reclaimed.  Only a real descendant commit may cross that boundary.
+  const runFixtureGit = (...args) => {
+    const result = spawnSync("git", ["-c", `safe.directory=${root}`, ...args], {cwd: root, encoding: "utf8", windowsHide: true});
+    assert.equal(result.status, 0, `exact continuation fixture git ${args.join(" ")} succeeds`);
+    return String(result.stdout || "").trim();
+  };
+  runFixtureGit("init", "-q");
+  runFixtureGit("config", "user.email", "fixture@example.invalid");
+  runFixtureGit("config", "user.name", "fixture");
+  runFixtureGit("commit", "--allow-empty", "-qm", "older authority baseline");
+  runFixtureGit("add", ".");
+  runFixtureGit("commit", "-qm", "exact continuation baseline");
+  const failureEngineCommit = runFixtureGit("rev-parse", "HEAD");
+  fs.writeFileSync(path.join(root, "exact-authority-transition.txt"), "new protected authority\n");
+  runFixtureGit("add", "exact-authority-transition.txt");
+  runFixtureGit("commit", "-qm", "exact continuation protected re-pin");
+  const newerAuthorityCommit = runFixtureGit("rev-parse", "HEAD");
+  const transitionFailure = {...reviewFailure, engineContract: {commit: failureEngineCommit}, recordedAt: "2026-08-24T00:00:04.000Z"};
+  const transitionJob = {
+    ...reviewJob,
+    state: {
+      ...reviewJob.state,
+      failure: transitionFailure,
+      terminalRecovery: {...reviewJob.state.terminalRecovery, authorityCommit: failureEngineCommit},
+    },
+  };
+  const transitionedAuthority = {...authority, commit: newerAuthorityCommit, pinnedAt: Date.parse("2026-08-24T00:00:05.000Z")};
+  const transitioned = terminalRepairEligibility(transitionJob, transitionedAuthority, {root});
+  assert.equal(transitioned.eligible, true, `activated exact continuation may cross one strictly newer committed authority: ${JSON.stringify(transitioned)}`);
+  assert.equal(transitioned.reason, "bounded S15 exact recovery continuation", "newer authority transition retains the exact recovery contract");
+  assert.equal(transitioned.exactContinuation.manifest.recoveryToken, recoveryToken, "newer authority transition preserves the sealed recovery token");
+  const transitionFingerprint = crypto.createHash("sha256").update(JSON.stringify(transitionFailure)).digest("hex");
+  const sameAuthorityAttempt = {
+    ...transitionJob,
+    state: {
+      ...transitionJob.state,
+      terminalRecoveryHistory: [{reason: "bounded S15 exact recovery continuation", authorityCommit: newerAuthorityCommit, manifestSha256: transitionJob.state.terminalRecoveryProgress.manifestSha256, failureFingerprint: transitionFingerprint}],
+    },
+  };
+  assert.equal(terminalRepairEligibility(sameAuthorityAttempt, transitionedAuthority, {root}).eligible, false, "same authority cannot repeat the exact transition");
+  const olderAuthorityCommit = runFixtureGit("rev-parse", `${failureEngineCommit}^`);
+  assert.equal(terminalRepairEligibility(transitionJob, {...transitionedAuthority, commit: olderAuthorityCommit}, {root}).eligible, false, "an older authority commit cannot reclaim the exact continuation");
+  assert.equal(terminalRepairEligibility(transitionJob, {...transitionedAuthority, commit: "f".repeat(40)}, {root}).eligible, false, "a foreign authority commit cannot reclaim the exact continuation");
   const foreign = {...job, state: {...job.state, terminalRecoveryProgress: {...job.state.terminalRecoveryProgress, recoveryToken: "foreign-token"}}};
   assert.equal(terminalRepairEligibility(foreign, authority, {root}).eligible, false, "foreign activated identity remains fail-closed");
   const foreignReview = {...reviewJob, state: {...reviewJob.state, terminalRecoveryProgress: {...reviewJob.state.terminalRecoveryProgress, recoveryId: "foreign-recovery"}}};
