@@ -151,6 +151,69 @@ function activatedExactWorkflowResumeEligibility({root = process.cwd(), job, aut
   } catch { return null; }
 }
 
+// A current exact continuation can fail after the reviewer package has started.  That
+// failure is not a new post-materialization S15 retry: the activated manifest/progress,
+// pair-bound summary and typed DAG are still the only valid scope.  Project this one
+// hash-bound failure back to the existing continuation before the legacy review-failure
+// branch can mint a generic receipt (and consequently lose --frontier).
+function activatedExactContinuationReviewFailureEligibility({root = process.cwd(), job, authority, failure} = {}) {
+  const state = job?.state || {};
+  const knownReviewFailure = failure?.stage === "S15" && failure?.classification === "nonretryable" &&
+    ["media:review:llm exit: exit 1", "media:review:llm exit: exit 3", "media:review:llm exit: exit 4294967295"].includes(String(failure.message || ""));
+  const activated = job?.episode === "EP002" && state.status === "failed-nonretryable" &&
+    state.lastProgressStage === "S14" && state.terminalRecovery?.reason === S15_EXACT_CONTINUATION_REASON &&
+    state.terminalRecoveryProgress?.activatedAt && state.qualityGapRecovery?.typedRecovery?.status === "frontier-materialized";
+  if (!activated || !knownReviewFailure) return null;
+  const identity = exactS15WorkflowIdentity({root, job});
+  if (!identity) return {eligible: false, reason: "activated exact S15 continuation identity is unavailable or foreign"};
+  if (failure.engineContract?.commit !== authority?.commit)
+    return {eligible: false, reason: "activated exact S15 continuation failure lineage is foreign"};
+  if (failure.batchHash && String(failure.batchHash) !== String(identity.batchHash))
+    return {eligible: false, reason: "activated exact S15 continuation failure batch is foreign"};
+  const failureAt = Date.parse(failure.recordedAt || "");
+  const activatedAt = Date.parse(state.terminalRecoveryProgress.activatedAt || "");
+  const attemptedAt = Date.parse(state.terminalRecovery?.attemptedAt || "");
+  if (!Number.isFinite(failureAt) || !Number.isFinite(activatedAt) || failureAt <= activatedAt ||
+      (Number.isFinite(attemptedAt) && failureAt <= attemptedAt))
+    return {eligible: false, reason: "activated exact S15 continuation failure is not newer than its activation"};
+  const typedFailure = [...(state.failureHistory || [])].reverse().find(entry =>
+    entry?.stage === "S15" && entry?.classification === "review-resourcing-exhausted" &&
+    entry?.message === S15_TYPED_FRONTIER_FAILURE_MESSAGE && entry?.batchHash === identity.batchHash);
+  if (!typedFailure) return {eligible: false, reason: "activated exact S15 continuation typed failure lineage is missing"};
+  try {
+    const manifestPath = String(state.terminalRecoveryProgress.manifestPath || state.terminalRecovery.manifestPath || "").replaceAll("\\", "/");
+    const manifest = readJson(path.join(root, manifestPath));
+    const summarySeal = rebindExactS15SummarySeal({root, manifest});
+    if (!summarySeal.ok) return {eligible: false, reason: summarySeal.reason || "activated exact S15 continuation summary seal is invalid"};
+    const checked = validateExactS15Continuation({
+      root,
+      job: {...job, state: {...state, failure: typedFailure}},
+      authority,
+      manifestPath,
+      transmissionEligible: false,
+      allowSummaryHashRefresh: true,
+    });
+    if (!checked.eligible || checked.manifest.recoveryToken !== identity.recoveryToken ||
+        checked.manifest.recoveryId !== identity.recoveryId || checked.manifest.frontierDigest !== identity.frontierDigest)
+      return {eligible: false, reason: checked.reason || "activated exact S15 continuation DAG identity is invalid"};
+    const failureFingerprint = crypto.createHash("sha256").update(JSON.stringify(failure)).digest("hex");
+    const prior = [...(state.terminalRecoveryHistory || []), ...(state.terminalRecovery ? [state.terminalRecovery] : [])]
+      .find(entry => entry?.reason === S15_EXACT_CONTINUATION_REASON && entry?.authorityCommit === authority.commit &&
+        entry?.manifestSha256 === checked.manifestSha256 && entry?.failureFingerprint === failureFingerprint);
+    if (prior) return {eligible: false, reason: "exact S15 continuation already attempted for this failure/authority pair", failureFingerprint};
+    return {
+      eligible: true,
+      failureFingerprint,
+      typedFailure,
+      currentFailure: failure,
+      summarySeal,
+      exactContinuation: checked,
+    };
+  } catch (error) {
+    return {eligible: false, reason: error.message || "activated exact S15 continuation validation failed"};
+  }
+}
+
 // This contract is intentionally narrower than generic S15 recovery: it only authorizes
 // the current hash-distinct, already-materialized frontier to reach the provider pool. The
 // transmission authority is still checked by every adapter immediately before dispatch.
@@ -3288,6 +3351,20 @@ export function terminalRepairEligibility(job, authority, context = {}) {
       recoveryContract: S15_EXACT_CONTINUATION_CONTRACT,
       exactContinuation: activatedExactResume.exactContinuation,
       activatedExactResume,
+    };
+  }
+  const activatedExactReviewResume = activatedExactContinuationReviewFailureEligibility({root: context.root, job, authority, failure});
+  if (activatedExactReviewResume) {
+    if (!activatedExactReviewResume.eligible) return activatedExactReviewResume;
+    return {
+      eligible: true,
+      reason: S15_EXACT_CONTINUATION_REASON,
+      failureFingerprint: activatedExactReviewResume.failureFingerprint,
+      recoveryContract: S15_EXACT_CONTINUATION_CONTRACT,
+      exactContinuation: activatedExactReviewResume.exactContinuation,
+      // The run claim path uses this marker to retain the activated progress record rather
+      // than clearing it as if this were a generic post-materialization retry.
+      activatedExactResume: activatedExactReviewResume,
     };
   }
   const failureFingerprint = crypto.createHash("sha256").update(JSON.stringify(failure)).digest("hex");

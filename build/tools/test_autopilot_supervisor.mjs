@@ -124,8 +124,49 @@ const sourcingSource = fs.readFileSync(path.join(process.cwd(), "build", "tools"
   assert.equal(eligible.activatedExactResume.exactContinuation.dag.orders.find(order => order.id === "WO-EXACT").status, "ready", "current typed order is immediately runnable");
   assert.equal(eligible.exactContinuation.transmissionEligible, false, "terminal eligibility does not grant provider transmission authority");
   assert.equal(readAt(root, "production/jobs/blocked-bridge/work_orders.json").orders["WO-GENERIC"].status, "blocked", "generic wrapper remains blocked history after exact projection");
+  // A reviewer can then fail after activation.  That newer failure must project back to
+  // the same manifest/token/DAG, rather than taking the generic post-materialization retry.
+  const reviewFailure = {
+    stage: "S15",
+    classification: "nonretryable",
+    message: "media:review:llm exit: exit 1",
+    batchHash,
+    recordedAt: "2026-08-24T00:00:04.000Z",
+    engineContract: {commit: authority.commit},
+  };
+  const reviewJob = {
+    ...job,
+    state: {
+      ...job.state,
+      failure: reviewFailure,
+      failureHistory: [typedFailure],
+      terminalRecovery: {
+        ...job.state.terminalRecovery,
+        authorityCommit: authority.commit,
+        attemptedAt: "2026-08-24T00:00:02.000Z",
+      },
+    },
+  };
+  const reviewEligible = terminalRepairEligibility(reviewJob, authority, {root});
+  assert.equal(reviewEligible.eligible, true, "activated exact continuation survives a failed S15 review");
+  assert.equal(reviewEligible.reason, "bounded S15 exact recovery continuation", "failed review does not fall through to generic post-materialization retry");
+  assert.equal(reviewEligible.exactContinuation.manifest.recoveryToken, recoveryToken, "failed review remains bound to the activated recovery token");
+  assert.equal(reviewEligible.activatedExactResume.currentFailure.message, reviewFailure.message, "failed review lineage is retained as the current exact continuation failure");
+  const restartedReview = terminalRepairEligibility({
+    ...reviewJob,
+    state: {
+      ...reviewJob.state,
+      terminalRecoveryProgress: {...reviewJob.state.terminalRecoveryProgress},
+      terminalRecoveryHistory: [{...reviewJob.state.terminalRecovery, failureFingerprint: "old-review-fingerprint"}],
+    },
+  }, authority, {root});
+  assert.equal(restartedReview.eligible, true, "restart reconstructs the same activated exact continuation after review failure");
+  assert.equal(restartedReview.exactContinuation.manifest.recoveryId, recoveryId, "restart preserves the exact recovery identity");
+  assert.equal(restartedReview.exactContinuation.dag.orders.find(order => order.id === "WO-EXACT").status, "ready", "restart keeps the exact typed DAG runnable");
   const foreign = {...job, state: {...job.state, terminalRecoveryProgress: {...job.state.terminalRecoveryProgress, recoveryToken: "foreign-token"}}};
   assert.equal(terminalRepairEligibility(foreign, authority, {root}).eligible, false, "foreign activated identity remains fail-closed");
+  const foreignReview = {...reviewJob, state: {...reviewJob.state, terminalRecoveryProgress: {...reviewJob.state.terminalRecoveryProgress, recoveryId: "foreign-recovery"}}};
+  assert.equal(terminalRepairEligibility(foreignReview, authority, {root}).eligible, false, "foreign activated identity after review failure remains fail-closed");
   const blockedExact = {...job, state: {...job.state, terminalRecoveryProgress: {...job.state.terminalRecoveryProgress}, failureHistory: [...job.state.failureHistory]}};
   const orders = readAt(root, "production/jobs/blocked-bridge/work_orders.json");
   orders.orders["WO-EXACT"].status = "blocked";
@@ -499,6 +540,9 @@ assert.equal(TYPED_MANIFEST_RECOVERY_REASONS.has("bounded S15 distinct assignmen
 assert.match(reviewSource, /RECONCILIATION_ONLY/, "the interrupted current-batch scope has a dedicated reviewer mode");
 assert.match(reviewSource, /reviewScope === "reconciliation-only"/, "reconciliation-only review scope is explicit and distinct from adaptive typed frontiers");
 assert.match(supervisorSource, /terminalRecovery\?\.reason === S15_EXACT_CONTINUATION_REASON/, "exact S15 continuation rebinds the derived cursor to the canonical S15 boundary");
+assert.match(supervisorSource, /activatedExactContinuationReviewFailureEligibility/, "an activated exact continuation failure is projected before generic S15 retry eligibility");
+assert.match(supervisorSource, /terminalRecoveryProgress: eligibility\.activatedExactResume \? \(job\.state\?\.terminalRecoveryProgress \|\| null\) : null/, "activated exact review failure preserves its current manifest progress across restart");
+assert.match(supervisorSource, /args = args\.filter\(value => value !== "--all"\);\s*if \(!args\.includes\("--frontier"\)\) args\.push\("--frontier"\);/, "activated exact continuation strips broad review and forces the sealed frontier");
 assert.match(supervisorSource, /marker\.batchHash === currentCandidates\.batchHash/, "legacy interrupted marker migration is bound to the live candidate batch");
 assert.match(supervisorSource, /job\.state\?\.lastProgressStage === "S14"/, "legacy interrupted marker migration is bound to the S14 boundary");
 assert.match(supervisorSource, /actionWindowPoolMaterializationAttempts/, "existing-pool action recovery has its own bounded counter");
