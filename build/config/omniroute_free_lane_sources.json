@@ -266,7 +266,9 @@
       },
       "resetSemantics": "Free-account quota refreshes weekly; capacity and workload availability can vary, and no fixed RPM/TPM/RPD is published",
       "freeStatus": "conditional",
-      "longTermFree": "conditional"
+      "longTermFree": "conditional",
+      "thirdPartyApiUse": "not-authorized-by-current-official-FAQ",
+      "productionUse": "IDE-only-unless-Vertex-or-AI-Studio-API-route-is-authorized"
     },
     "bluesminds": {
       "verifiedAt": "2026-08-24",
@@ -314,6 +316,121 @@
       "resetSemantics": "Wallet and usage endpoints are authoritative; no fixed free reset is documented.",
       "freeStatus": "not-free",
       "longTermFree": false
+    },
+    "opencode-go": {
+      "verifiedAt": "2026-08-24",
+      "staleAfterSeconds": 604800,
+      "urls": [
+        "https://dev.opencode.ai/docs/go/"
+      ],
+      "freeTier": "OpenCode Go is a paid subscription with dollar-based five-hour, weekly and monthly usage caps. The Ox Alpha Free model is a limited-time free fallback, not a durable published free tier.",
+      "limits": {
+        "scope": "workspace-subscription-model",
+        "rpm": "not-published",
+        "tpm": "not-published",
+        "rpd": "not-published",
+        "spendCaps": {
+          "fiveHourUsd": 12,
+          "weeklyUsd": 30,
+          "monthlyUsd": 60
+        }
+      },
+      "resetSemantics": "Five-hour, weekly and monthly spend caps; no fixed request/token/day quota is published",
+      "freeStatus": "limited-time-only",
+      "longTermFree": false,
+      "productionUse": "optional-paid-engineering-accelerator"
+    },
+    "agy": {
+      "verifiedAt": "2026-08-24",
+      "staleAfterSeconds": 604800,
+      "urls": [
+        "https://antigravity.google/docs/plans",
+        "https://antigravity.google/pricing?hl=en"
+      ],
+      "freeTier": "OmniRoute's agy identity maps to the Antigravity backend. The Individual plan is zero-cost with weekly/capacity-based allowance, but no fixed public RPM, TPM or RPD is published.",
+      "limits": {
+        "scope": "account-plan-workload",
+        "rpm": "not-published",
+        "tpm": "not-published",
+        "rpd": "not-published",
+        "refresh": "weekly-and-capacity-based"
+      },
+      "resetSemantics": "Quota refresh and capacity are plan/workload dependent; consult the live usage panel",
+      "freeStatus": "conditional",
+      "longTermFree": "conditional",
+      "aliasOf": "antigravity",
+      "thirdPartyApiUse": "not-authorized-by-current-official-FAQ",
+      "productionUse": "IDE-only-unless-Vertex-or-AI-Studio-API-route-is-authorized"
+    },
+    "firecrawl": {
+      "verifiedAt": "2026-08-24",
+      "staleAfterSeconds": 604800,
+      "urls": [
+        "https://docs.firecrawl.dev/rate-limits",
+        "https://www.firecrawl.dev/pricing"
+      ],
+      "freeTier": "Free API keys include 1,000 monthly credits. Team-wide endpoint RPM limits apply across keys; keyless calls are IP/day limited. This is a web-source acquisition lane, not an S15 media-review authority.",
+      "limits": {
+        "scope": "team-key-endpoint",
+        "rpm": {
+          "scrape": 10,
+          "map": 10,
+          "crawl": 2,
+          "search": 10,
+          "agent": 2,
+          "statuses": 500,
+          "interact": 2,
+          "execute": 10
+        },
+        "tpm": "not-published",
+        "rpd": "keyless per-IP daily cap not published",
+        "monthlyCredits": 1000,
+        "concurrentBrowsers": 2
+      },
+      "resetSemantics": "Monthly credit allowance; endpoint RPM windows and live response headers are authoritative",
+      "freeStatus": "conditional",
+      "longTermFree": "conditional",
+      "productionUse": "web-source-only"
+    },
+    "jina-reader": {
+      "verifiedAt": "2026-08-24",
+      "staleAfterSeconds": 604800,
+      "urls": [
+        "https://api.jina.ai/docs",
+        "https://jina.ai/reader/",
+        "https://jina.ai/embeddings/"
+      ],
+      "freeTier": "Official Jina pages publish endpoint-specific and contradictory free limits. New Search Foundation documentation says 500 RPM/1M TPM/concurrency 5, while Reader/Embeddings pages publish lower 100 RPM/100K TPM/concurrency 2. Use endpoint-specific live headers and the conservative lower value until qualified.",
+      "limits": {
+        "scope": "api-key-endpoint",
+        "rpm": "100 conservative Reader/Embeddings; 500 Search Foundation",
+        "tpm": "100K conservative Reader/Embeddings; 1M Search Foundation",
+        "rpd": "not-published",
+        "concurrency": "2 conservative Reader/Embeddings; 5 Search Foundation"
+      },
+      "resetSemantics": "Live response headers expose remaining/reset; endpoint documentation conflicts",
+      "freeStatus": "conditional",
+      "longTermFree": "conditional",
+      "productionUse": "inactive-error-unqualified"
+    },
+    "sambanova": {
+      "verifiedAt": "2026-08-24",
+      "staleAfterSeconds": 604800,
+      "urls": [
+        "https://docs.sambanova.ai/docs/en/models/rate-limits"
+      ],
+      "freeTier": "SambaNova Free Tier publishes model-scoped limits of 20 RPM, 20 RPD and 200K TPD for selected production/preview models. Preview availability is mutable and this connection is currently inactive/error; no S15 media qualification exists.",
+      "limits": {
+        "scope": "account-tier-model",
+        "rpm": 20,
+        "tpm": "not-published (TPD 200K)",
+        "rpd": 20,
+        "tpd": 200000
+      },
+      "resetSemantics": "Live response headers expose remaining/reset; preview models are evaluation-only and may disappear",
+      "freeStatus": "conditional",
+      "longTermFree": "conditional",
+      "productionUse": "inactive-error-unqualified"
     }
   }
 }
