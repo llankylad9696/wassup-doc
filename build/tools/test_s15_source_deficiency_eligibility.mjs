@@ -503,6 +503,7 @@ assert.equal(normalizeS15ExactPackageResult({ok: true, result: {value: {kind: "t
   assert.equal(sourceAdapterCalls, 1, "the bounded source adapter is invoked once for the seven-query exact manifest");
   const receipt = JSON.parse(fs.readFileSync(path.join(fixture.root, dispatched.manifestPath.replace("s15_deficiency_successor", "s15_deficiency_source_receipt")), "utf8"));
   assert.equal(receipt.sourceWorkIds.length, 7);
+  assert.equal(receipt.resultingCandidatesPath, "assets/history/_review/candidates.json", "schema-v2 source receipts bind the canonical candidates path for restart/reconciliation");
   assert.equal(new Set(receipt.freshRows.map(row => row.sourceWorkId)).size, 7);
   assert.equal(receipt.freshRows.filter(row => row.allocationId === s15DeficiencySuccessorConflictCore.left.allocationId).length, 0, "conflict sibling has no duplicate provider result");
   let resultManifest = JSON.parse(fs.readFileSync(path.join(fixture.root, first.manifestPath), "utf8"));
