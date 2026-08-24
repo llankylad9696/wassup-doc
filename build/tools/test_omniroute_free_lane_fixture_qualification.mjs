@@ -16,11 +16,16 @@ try {
   assert.equal(report.networkCalls, 0, "fixture qualification must never call a provider");
   assert.equal(report.opaqueAutoRouting, "forbidden");
   assert.equal(report.deprecatedProviders.qwen, "deprecated-and-not-considered");
+  assert.equal(report.inventory.present, true, "fixture candidates must be checked against the read-only inventory");
+  assert.equal(report.inventory.transmissionOpened, false, "inventory discovery must remain transmission-closed");
+  assert(report.inventory.freeCandidateCount >= FIXTURE_CANDIDATES.length, "all fixture candidates must be present in the current free catalog snapshot");
+  assert.match(report.inventoryEvidenceHash, /^[a-f0-9]{64}$/);
   assert.equal(report.fixture.caseCount, 20);
   assert.equal(report.summary.candidateCount, FIXTURE_CANDIDATES.length + 1);
   assert.equal(report.summary.qualifiedCount, 0, "fixture evidence must not promote a live lane");
   assert.equal(report.summary.promotedCount, 0);
   assert.equal(report.summary.failClosedCount, report.summary.candidateCount);
+  assert.deepEqual(report.promotions, [], "fixture qualification cannot mutate restricted routes");
   assert.match(report.evidenceHash, /^[a-f0-9]{64}$/);
   assert.equal(report.contract.benchmarkSource, "fixture-only-free-lane-qualification");
   assert.equal(report.contract.productionSource, "already-adjudicated-current-project-evidence");
@@ -28,6 +33,7 @@ try {
   const external = report.candidates.filter(row => row.provider !== "local");
   assert.equal(external.length, FIXTURE_CANDIDATES.length);
   for (const row of external) {
+    assert.equal(row.checks.catalogPresence, true, `${row.modelId} must match an exact current catalog identity`);
     assert.equal(row.checks.structuredOutput, true, `${row.modelId} strict fixture JSON must pass`);
     assert.equal(row.checks.modalityFit, true, `${row.modelId} image contract modality must pass`);
     assert.equal(row.checks.resolvedProviderStable, true, `${row.modelId} fixture provider identity must be stable`);

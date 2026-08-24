@@ -172,7 +172,7 @@ function fixtureFingerprint({candidate, manifestSha256, policySha256, contractSh
   });
 }
 
-async function qualifyCandidate({candidate, manifestFile, manifestSha256, policySha256, contractSha256, benchmarkPolicy}) {
+async function qualifyCandidate({candidate, manifestFile, manifestSha256, policySha256, contractSha256, benchmarkPolicy, catalogModelIds}) {
   let callIndex = 0;
   const manifestCases = readJson(manifestFile).cases;
   const benchmark = await runGatewayQualificationBenchmark({
@@ -200,8 +200,10 @@ async function qualifyCandidate({candidate, manifestFile, manifestSha256, policy
       };
     },
   });
+  const catalogPresence = catalogModelIds.has(candidate.modelId);
   const modalityFit = candidate.modality.includes("image") && candidate.contract === IMAGE_CONTRACT && candidate.capability === "image-semantic";
   const checks = {
+    catalogPresence,
     structuredOutput: benchmark.strictReviewSchema === true && benchmark.benchmark?.pass === true,
     modalityFit,
     resolvedProviderStable: benchmark.actualProviderStable === true && text(benchmark.actualProvider) === text(candidate.actualProvider),
@@ -210,6 +212,7 @@ async function qualifyCandidate({candidate, manifestFile, manifestSha256, policy
     qualificationFingerprint: true,
   };
   const reasons = [];
+  if (!checks.catalogPresence) reasons.push("catalog-identity-not-current-or-unverified");
   if (!checks.structuredOutput) reasons.push("structured-output-or-benchmark-failed");
   if (!checks.modalityFit) reasons.push("modality-contract-mismatch");
   if (!checks.resolvedProviderStable) reasons.push("resolved-provider-telemetry-unstable-or-mismatch");
@@ -249,6 +252,7 @@ async function qualifyCandidate({candidate, manifestFile, manifestSha256, policy
 export async function runFixtureQualification({root = ROOT, outputFile = DEFAULT_OUTPUT} = {}) {
   const inventoryFile = path.join(root, "build", "runtime", "maintenance", "omniroute_free_lane_inventory.json");
   const inventory = fs.existsSync(inventoryFile) ? readJson(inventoryFile) : null;
+  const catalogModelIds = new Set((inventory?.freeCandidates || []).map(row => text(row?.modelId)).filter(Boolean));
   const policyFile = path.join(root, "build", "config", "review_gateway_policy.json");
   const policy = readJson(policyFile);
   const benchmarkPolicy = policy.qualification?.benchmarkPolicy || {};
@@ -262,7 +266,7 @@ export async function runFixtureQualification({root = ROOT, outputFile = DEFAULT
   try {
     const manifestSha256 = sha256(fs.readFileSync(manifestFile));
     const candidates = [];
-    for (const candidate of FIXTURE_CANDIDATES) candidates.push(await qualifyCandidate({candidate, manifestFile, manifestSha256, policySha256, contractSha256, benchmarkPolicy: fixtureBenchmarkPolicy}));
+    for (const candidate of FIXTURE_CANDIDATES) candidates.push(await qualifyCandidate({candidate, manifestFile, manifestSha256, policySha256, contractSha256, benchmarkPolicy: fixtureBenchmarkPolicy, catalogModelIds}));
     const localProbe = probeLocalVisionBackend({backend: "gemma"});
     const localFingerprint = sha256({schemaVersion: QUALIFICATION_SCHEMA_VERSION, candidate: LOCAL_GEMMA_CANDIDATE, manifestSha256, policySha256, contractSha256});
     candidates.push({
@@ -302,6 +306,11 @@ export async function runFixtureQualification({root = ROOT, outputFile = DEFAULT
       opaqueAutoRouting: "forbidden",
       deprecatedProviders: {qwen: "deprecated-and-not-considered"},
       inventoryEvidenceHash: inventory?.evidenceHash || null,
+      inventory: {
+        present: Boolean(inventory),
+        transmissionOpened: inventory?.transmissionOpened === true,
+        freeCandidateCount: catalogModelIds.size,
+      },
       fixture: {source: "synthetic-adjudicated-images", caseCount: 20, manifestSha256},
       contract: {id: IMAGE_CONTRACT, policySha256, contractSha256, benchmarkSource: fixtureBenchmarkPolicy.source, productionSource: benchmarkPolicy.source},
       candidates,

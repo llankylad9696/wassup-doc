@@ -5464,21 +5464,27 @@ export class AutopilotSupervisor {
         const summaryKeys = [...new Set((summary.units || []).flatMap(unit => (unit?.allocationIds || []).map(allocationId => `${String(allocationId)}\u0000${String(unit?.candidateId || "")}`)))].sort();
         const queueKeys = [...new Set([...boundQueues.ambiguousReview, ...boundQueues.actionWindow].flatMap(row => (row.candidateIds || []).map(candidateId => `${String(row.allocationId || row.name || "")}\u0000${String(candidateId)}`)))].sort();
         if (summaryKeys.length !== queueKeys.length || summaryKeys.some((key, index) => key !== queueKeys[index])) throw new Error("exact review-binding rebind queue does not cover the sealed summary exactly");
-        const reboundToken = `s15-recovery-rebind-${crypto.randomUUID().replaceAll("-", "")}`;
+        const pending = job.state?.terminalRecoveryProgress?.rebindPending === true ? job.state.terminalRecoveryProgress : {};
+        const reboundToken = String(pending.rebindToken || `s15-recovery-rebind-${crypto.randomUUID().replaceAll("-", "")}`);
+        const reboundPath = String(pending.rebindManifestPath || `assets/history/_review/typed_review_gap_recovery.rebound.${reboundToken}.json`).replaceAll("\\", "/");
+        const reboundFile = path.resolve(this.root, reboundPath);
+        const pendingManifest = {...manifest, status: "activated", recoveryToken: reboundToken, queues: boundQueues, reviewUnitCount: queueKeys.length, rebindPending: true};
+        atomicJson(reboundFile, pendingManifest);
+        // Mark the migration before syncing: if the process dies after order supersession, the
+        // next pass reuses this exact token/path and completes the same migration idempotently.
+        this.persist(dir, job, {terminalRecoveryProgress: {...(job.state?.terminalRecoveryProgress || {}), rebindPending: true, rebindToken: reboundToken, rebindManifestPath: reboundPath, rebindStartedAt: this.timestamp()}});
         const reboundStore = syncS15WorkOrders({root: this.root, episode: job.episode, jobId: job.jobId, batchHash: identity.batchHash, queues: boundQueues, frontierPairs: [], sourceRefreshRows: [], recoveryId: identity.recoveryId, recoveryToken: reboundToken, purpose: identity.purpose, frontierDigest: identity.frontierDigest, providerRoute: S15_RECOVERY_PROVIDER_ROUTE, provisionalResults: manifest.provisionalResults || []});
         const orderIds = Object.values(reboundStore.orders).filter(order => order?.inputs?.recoveryId === identity.recoveryId && order?.inputs?.recoveryToken === reboundToken).map(order => order.id).sort();
         if (!orderIds.length) throw new Error("exact review-binding rebind produced no typed orders");
-        const reboundManifest = {...manifest, status: "activated", recoveryToken: reboundToken, queues: boundQueues, reviewUnitCount: queueKeys.length, workOrders: {...(manifest.workOrders || {}), ids: orderIds, orderCount: orderIds.length, orderDigest: crypto.createHash("sha256").update(JSON.stringify(orderIds)).digest("hex"), readyCount: orderIds.map(id => reboundStore.orders[id]).filter(order => order?.status === "ready").length}};
-        const reboundPath = `assets/history/_review/typed_review_gap_recovery.rebound.${reboundToken}.json`;
-        const reboundFile = path.resolve(this.root, reboundPath);
+        const reboundManifest = {...pendingManifest, rebindPending: false, workOrders: {...(manifest.workOrders || {}), ids: orderIds, orderCount: orderIds.length, orderDigest: crypto.createHash("sha256").update(JSON.stringify(orderIds)).digest("hex"), readyCount: orderIds.map(id => reboundStore.orders[id]).filter(order => order?.status === "ready").length}};
         atomicJson(reboundFile, reboundManifest);
         const reboundSha = sha(reboundFile);
         this.persist(dir, job, {
           status: "claimed",
           failure: null,
           terminalRecovery: {...(job.state?.terminalRecovery || {}), manifestPath: reboundPath, manifestSha256: reboundSha, recoveryToken: reboundToken, recoveryId: identity.recoveryId, frontierDigest: identity.frontierDigest, batchHash: identity.batchHash},
-          terminalRecoveryProgress: {...(job.state?.terminalRecoveryProgress || {}), manifestPath: reboundPath, manifestSha256: reboundSha, recoveryToken: reboundToken, recoveryId: identity.recoveryId, frontierDigest: identity.frontierDigest, batchHash: identity.batchHash, reboundAt: this.timestamp()},
-          terminalRecoveryHistory: [...(job.state?.terminalRecoveryHistory || []), {reason: S15_EXACT_CONTINUATION_REASON, recoveryId: identity.recoveryId, recoveryToken: identity.recoveryToken, reboundToRecoveryToken: reboundToken, priorManifestPath, manifestPath: reboundPath, recordedAt: this.timestamp()}],
+          terminalRecoveryProgress: {...(job.state?.terminalRecoveryProgress || {}), rebindPending: false, rebindToken: null, rebindManifestPath: null, manifestPath: reboundPath, manifestSha256: reboundSha, recoveryToken: reboundToken, recoveryId: identity.recoveryId, frontierDigest: identity.frontierDigest, batchHash: identity.batchHash, reboundAt: this.timestamp()},
+          terminalRecoveryHistory: [...(job.state?.terminalRecoveryHistory || []), {...(job.state?.terminalRecovery || {}), reason: S15_EXACT_CONTINUATION_REASON, recoveryId: identity.recoveryId, recoveryToken: identity.recoveryToken, reboundToRecoveryToken: reboundToken, priorManifestPath, manifestPath: reboundPath, recordedAt: this.timestamp()}],
           qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), typedRecovery: {...(job.state?.qualityGapRecovery?.typedRecovery || {}), manifestPath: reboundPath, manifestSha256: reboundSha, recoveryToken: reboundToken, reboundAt: this.timestamp()}},
         });
         identity.recoveryToken = reboundToken;
@@ -5497,6 +5503,24 @@ export class AutopilotSupervisor {
       if (/requires external inference|active or inadmissible|still contains active missing/i.test(String(drained.reason || ""))) return null;
       return {ok: false, status: "exact-dag-not-runnable", classification: "exact-continuation-not-drained", error: drained.reason || "exact S15 continuation still requires a fresh sealed scope", exactScope: drained};
     }
+    const verifyExactArtifacts = () => {
+      const rootBase = path.resolve(this.root);
+      for (const row of [...(manifest.queues?.ambiguousReview || []), ...(manifest.queues?.actionWindow || [])]) {
+        const artifacts = Array.isArray(row?.artifacts) ? row.artifacts : [];
+        const bindings = Array.isArray(row?.reviewBindings) ? row.reviewBindings : [];
+        for (const artifact of artifacts) {
+          const relative = String(artifact?.path || "").replaceAll("\\", "/");
+          const file = path.resolve(this.root, relative);
+          if (!relative || (file !== rootBase && !file.startsWith(`${rootBase}${path.sep}`)) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return {ok: false, error: `exact artifact binding is missing or foreign: ${relative}`};
+          const actual = sha(file);
+          const binding = bindings.find(value => String(value?.candidateId || "") === String(artifact?.candidateId || ""));
+          if (!/^[a-f0-9]{64}$/i.test(String(artifact?.sha256 || "")) || actual !== String(artifact.sha256).toLowerCase() || !binding || actual !== String(binding.artifactHash || "").toLowerCase()) return {ok: false, error: `exact artifact binding hash drift: ${relative}`};
+        }
+      }
+      return {ok: true};
+    };
+    const artifactCheck = verifyExactArtifacts();
+    if (!artifactCheck.ok) return {ok: false, status: "exact-review-evidence-invalid", error: artifactCheck.error};
     const owner = `autopilot-exact-s15-${this.processId}`;
     const currentIdentity = order => order?.stage === "S15" && order.inputs?.batchHash === identity.batchHash && order.inputs?.recoveryId === identity.recoveryId && order.inputs?.recoveryToken === identity.recoveryToken && order.inputs?.purpose === identity.purpose && String(order.inputs?.frontierDigest || "").toLowerCase() === String(identity.frontierDigest || "").toLowerCase();
     const exactOrder = type => readyWorkOrders({root: this.root, episode: job.episode, jobId: job.jobId, activeBatchHash: identity.batchHash}).find(order => currentIdentity(order) && order.type === type);

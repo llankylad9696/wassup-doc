@@ -14,7 +14,7 @@ const recoveryToken = "s15-recovery-provider-free-fixture";
 const allocationId = "provider-free-fixture";
 const candidateId = "library:provider-free-fixture";
 const reviewContract = "s15-image-semantic-v1:fixture";
-const artifactHash = "a".repeat(64);
+const artifactHash = crypto.createHash("sha256").update("fixture-artifact").digest("hex");
 
 function write(root, relative, value) {
   const file = path.join(root, relative);
@@ -75,6 +75,7 @@ function exactDagFixture() {
     artifacts: [{candidateId, path: "assets/history/_review/previews/provider-free-fixture.jpg", sha256: artifactHash}],
     reviewBindings: [{candidateId, reviewContract, artifactHash, artifactPath: "assets/history/_review/previews/provider-free-fixture.jpg"}],
   };
+  write(base.root, "assets/history/_review/previews/provider-free-fixture.jpg", "fixture-artifact");
   base.manifest.queues = {ambiguousReview: [boundRow], actionWindow: []};
   write(base.root, manifestPath, base.manifest);
   const jobDir = path.join(base.root, "production", "jobs", jobId);
@@ -235,6 +236,17 @@ for (const mismatch of ["artifactHash", "reviewContract"]) {
   const result = supervisor.executeExactS15ProviderFreeContinuation({id: "S15"}, state.job, state.jobDir, state.identity);
   assert.equal(result.status, "exact-review-evidence-invalid", `${mismatch} mismatch fails closed at the exact review boundary`);
   assert.deepEqual(calls, [], `${mismatch} mismatch makes zero provider/verifier calls`);
+  fs.rmSync(state.root, {recursive: true, force: true});
+}
+
+{
+  const state = exactDagFixture();
+  write(state.root, "assets/history/_review/previews/provider-free-fixture.jpg", "fixture-artifact-byte-drift");
+  const calls = [];
+  const supervisor = new AutopilotSupervisor({root: state.root, executor: {runPackage({script}) { calls.push(script); return {ok: true}; }}, processId: "fixture-artifact-drift"});
+  const result = supervisor.executeExactS15ProviderFreeContinuation({id: "S15"}, state.job, state.jobDir, state.identity);
+  assert.equal(result.status, "exact-review-evidence-invalid", "artifact byte drift fails closed before provider-free reuse");
+  assert.deepEqual(calls, [], "artifact byte drift makes zero provider/verifier calls");
   fs.rmSync(state.root, {recursive: true, force: true});
 }
 
