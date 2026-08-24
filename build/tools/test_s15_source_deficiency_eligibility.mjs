@@ -14,6 +14,8 @@ import {
 import {
   S15_DEFICIENCY_SUCCESSOR_CONFLICT_HASH,
   S15_DEFICIENCY_ZERO_ELIGIBLE_NAMES,
+  prepareS15DeficiencySuccessor,
+  validateS15DeficiencySuccessorPreparation,
   s15DeficiencySuccessorConflictCore,
 } from "./lib/s15_deficiency_successor.mjs";
 import {ensureWorkOrders, makeWorkOrder, reconcileWorkOrders, readyWorkOrders} from "./lib/work_orders.mjs";
@@ -316,6 +318,34 @@ assert.equal(normalizeS15ExactPackageResult({ok: true, result: {value: {kind: "t
   const closed = controller.executeS15SolverSourceDeficiencyDag({dir: jobDir, job: JSON.parse(fs.readFileSync(jobPath, "utf8"))});
   assert.equal(closed.status, "deferred-source-deficiency-transmission-closed", "activated source work remains blocked while transmission is closed");
   assert.equal(closed.workerCalls, 0);
+
+  // A source-only control continuation may retain the selection hash from the
+  // durable solver proof even when the historical selections bytes are absent.
+  // The exception is phase- and contract-scoped; ordinary/review preparation and
+  // a source manifest with a different execution kind still fail closed.
+  fs.rmSync(path.join(fixture.root, fixture.selectionsPath), {force: true});
+  const sourceOnlyPrepared = prepareS15DeficiencySuccessor({
+    root: fixture.root,
+    parent: first.manifest.parent,
+    current: first.manifest.current,
+    proof: first.manifest.solverProof,
+    candidates: JSON.parse(fs.readFileSync(path.join(fixture.root, fixture.candidatesPath), "utf8")),
+    sourceOnly: true,
+  });
+  assert.equal(sourceOnlyPrepared.sourceOnly, true, "source-only preparation survives absent historical selections bytes");
+  assert.ok(sourceOnlyPrepared.preparationPairs.every(pair => pair.candidateId == null));
+  assert.doesNotThrow(() => validateS15DeficiencySuccessorPreparation({root: fixture.root, preparation: first.manifest}));
+  assert.throws(() => validateS15DeficiencySuccessorPreparation({
+    root: fixture.root,
+    preparation: {...first.manifest, execution: {...first.manifest.execution, kind: "foreign-source-dag"}},
+  }), /current selections is missing/, "foreign execution kind cannot use the source-only exception");
+  assert.throws(() => prepareS15DeficiencySuccessor({
+    root: fixture.root,
+    parent: first.manifest.parent,
+    current: first.manifest.current,
+    proof: first.manifest.solverProof,
+    candidates: JSON.parse(fs.readFileSync(path.join(fixture.root, fixture.candidatesPath), "utf8")),
+  }), /current selections is missing/, "ordinary preparation still requires current selections bytes");
   fs.rmSync(fixture.root, {recursive: true, force: true});
 }
 

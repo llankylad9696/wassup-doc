@@ -124,7 +124,7 @@ function normalizeParent(parent = {}, root = null) {
   return Object.freeze(normalized);
 }
 
-function normalizeCurrent(current = {}, parent, root = null) {
+function normalizeCurrent(current = {}, parent, root = null, {allowMissingSelections = false} = {}) {
   const normalized = {
     episode: text(current.episode).toUpperCase(),
     stage: text(current.stage).toUpperCase(),
@@ -142,8 +142,17 @@ function normalizeCurrent(current = {}, parent, root = null) {
   if (parent?.batchHash && normalized.batchHash !== lower(parent.batchHash)) throw new Error("S15 deficiency successor current batch is not the parent batch");
   if (root) {
     const candidates = canonicalFile(root, normalized.candidatesPath, normalized.candidatesSha256, "current candidates");
-    const selections = canonicalFile(root, normalized.selectionsPath, normalized.selectionsSha256, "current selections");
-    if (lower(candidates.value?.batchHash) !== normalized.batchHash || lower(selections.value?.batchHash) !== normalized.batchHash)
+    const selectionsFile = inside(root, normalized.selectionsPath);
+    // The source-only control DAG is deliberately allowed to proceed when the old
+    // selection bytes are absent: its selection hash remains bound to the durable
+    // solver proof, while fresh candidates have not yet been materialized.  Once the
+    // file exists it is still rehashed and batch-checked; every normal/review
+    // preparation continues to require it.
+    const selections = fs.existsSync(selectionsFile)
+      ? canonicalFile(root, normalized.selectionsPath, normalized.selectionsSha256, "current selections")
+      : null;
+    if (!selections && !allowMissingSelections) throw new Error("S15 deficiency successor current selections is missing");
+    if (lower(candidates.value?.batchHash) !== normalized.batchHash || (selections && lower(selections.value?.batchHash) !== normalized.batchHash))
       throw new Error("S15 deficiency successor current batch files are foreign or stale");
     if (normalized.solverGraphPath) canonicalFile(root, normalized.solverGraphPath, normalized.solverGraphSha256, "current solver graph");
   }
@@ -358,7 +367,8 @@ export function validateS15DeficiencySuccessorPreparation({root = null, preparat
   if (!preparation || preparation.schemaVersion !== S15_DEFICIENCY_SUCCESSOR_SCHEMA_VERSION || preparation.kind !== S15_DEFICIENCY_SUCCESSOR_KIND || preparation.contract !== S15_DEFICIENCY_SUCCESSOR_CONTRACT || !["prepared", "source-sealed", "source-activated", "activated"].includes(preparation.status))
     throw new Error("S15 deficiency successor preparation schema or contract is invalid");
   const normalizedParent = normalizeParent(parent, root);
-  const normalizedCurrent = normalizeCurrent(current, normalizedParent, root);
+  const allowMissingSelections = preparation.sourceOnly === true && preparation.execution?.kind === "s15-source-only-successor-dag-v1";
+  const normalizedCurrent = normalizeCurrent(current, normalizedParent, root, {allowMissingSelections});
   const normalizedProof = normalizeProof(proof, normalizedCurrent, root);
   if (JSON.stringify(preparation.parent) !== JSON.stringify(normalizedParent) || JSON.stringify(preparation.current) !== JSON.stringify(normalizedCurrent) || JSON.stringify(preparation.solverProof) !== JSON.stringify(normalizedProof))
     throw new Error("S15 deficiency successor persisted identity or proof changed");
@@ -479,7 +489,7 @@ export function prepareS15DeficiencySuccessor({
   now = () => new Date().toISOString(),
 } = {}) {
   const normalizedParent = normalizeParent(parent, root);
-  const normalizedCurrent = normalizeCurrent(current, normalizedParent, root);
+  const normalizedCurrent = normalizeCurrent(current, normalizedParent, root, {allowMissingSelections: sourceOnly === true});
   const normalizedProof = normalizeProof(proof, normalizedCurrent, root);
   assertParentBinding(normalizedParent, normalizedCurrent, normalizedProof);
   if (!candidates || typeof candidates !== "object" || candidates.episode !== normalizedCurrent.episode || lower(candidates.batchHash) !== normalizedCurrent.batchHash)
