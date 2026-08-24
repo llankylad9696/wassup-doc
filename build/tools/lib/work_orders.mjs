@@ -54,11 +54,36 @@ function workOrderFile(root, jobId) {
   return path.join(root, "production", "jobs", jobId, "work_orders.json");
 }
 function emptyStore(episode, jobId) {
-  return {schemaVersion: WORK_ORDER_SCHEMA_VERSION, episode: assertEpisode(episode), jobId, updatedAt: now(), orders: {}, history: []};
+  return {schemaVersion: WORK_ORDER_SCHEMA_VERSION, episode: assertEpisode(episode), jobId, updatedAt: now(), orders: {}, history: [], sourceStrategyRequeues: {}};
 }
 function validateStore(store, episode, jobId) {
   if (!store || store.schemaVersion !== WORK_ORDER_SCHEMA_VERSION || store.episode !== assertEpisode(episode) || store.jobId !== jobId || !store.orders || typeof store.orders !== "object" || Array.isArray(store.orders) || !Array.isArray(store.history))
     throw new Error("work-order store is malformed or bound to the wrong episode/job");
+  // Retry/circuit decisions must outlive the bounded diagnostic history window. Older stores
+  // predate this map; initialize the additive field and let the first exact retry migrate any
+  // still-visible history into it without changing the schema identity of the store.
+  if (store.sourceStrategyRequeues === undefined) store.sourceStrategyRequeues = {};
+  if (!store.sourceStrategyRequeues || typeof store.sourceStrategyRequeues !== "object" || Array.isArray(store.sourceStrategyRequeues))
+    throw new Error("work-order source strategy retry ledger is malformed");
+  for (const [key, count] of Object.entries(store.sourceStrategyRequeues)) {
+    if (!/^[a-f0-9]{64}$/i.test(String(key)) || !Number.isInteger(count) || count < 0)
+      throw new Error("work-order source strategy retry ledger is malformed");
+  }
+  // Migrate visible retry events before any successful store write can compact the diagnostic
+  // history. This keeps a legacy store's exhausted strategy circuit durable even if the first
+  // post-upgrade operation is a rejected third retry or a history-compacting reconciliation.
+  const historyCounts = new Map();
+  for (const event of store.history) {
+    if (event?.event !== "pre-egress-requeued") continue;
+    const historicalOrder = store.orders[event.orderId];
+    const key = event.strategyKey || (historicalOrder ? sourceStrategyKey(historicalOrder) : null);
+    if (!/^[a-f0-9]{64}$/i.test(String(key || ""))) continue;
+    historyCounts.set(key, (historyCounts.get(key) || 0) + 1);
+  }
+  for (const [key, count] of historyCounts) {
+    if (!Object.prototype.hasOwnProperty.call(store.sourceStrategyRequeues, key) || store.sourceStrategyRequeues[key] < count)
+      store.sourceStrategyRequeues[key] = count;
+  }
   return store;
 }
 function loadUnlocked(root, episode, jobId) {
@@ -131,6 +156,8 @@ function sourceStrategyFingerprint(order, strategyKey) {
 }
 
 function priorSourceStrategyRequeues(store, order, strategyKey) {
+  if (Object.prototype.hasOwnProperty.call(store.sourceStrategyRequeues || {}, strategyKey))
+    return store.sourceStrategyRequeues[strategyKey];
   return store.history.filter(event => {
     if (event?.event !== "pre-egress-requeued") return false;
     const historicalOrder = store.orders[event.orderId];
@@ -716,7 +743,8 @@ export function requeuePreEgressSourceWorkOrder({root = process.cwd(), episode, 
       throw new Error(`pre-egress retry fingerprint already consumed for ${id}`);
     const strategyKey = sourceStrategyKey(order);
     const strategyFingerprint = sourceStrategyFingerprint(order, strategyKey);
-    if (sourceOrder && priorSourceStrategyRequeues(store, order, strategyKey) >= 2)
+    const priorStrategyRequeues = sourceOrder ? priorSourceStrategyRequeues(store, order, strategyKey) : 0;
+    if (sourceOrder && priorStrategyRequeues >= 2)
       throw new Error(`pre-egress retry strategy fingerprint exhausted after two zero-yield outcomes for ${id}`);
     if (order.status !== WorkOrderState.FAILED && order.status !== WorkOrderState.CLAIMED) throw new Error(`work order ${id} is ${order.status}, not a failed/claimed pre-egress exact order`);
     if (owner && order.claimedBy && order.claimedBy !== owner) throw new Error(`work order ${id} is claimed by another owner`);
@@ -729,6 +757,7 @@ export function requeuePreEgressSourceWorkOrder({root = process.cwd(), episode, 
     order.nextEligibleAt = null;
     order.failure = {classification, message: redact(String(message)), retryFingerprint, providerCalls: 0, networkRequests: 0, externalSideEffect: false};
     order.updatedAt = now();
+    if (sourceOrder) store.sourceStrategyRequeues[strategyKey] = priorStrategyRequeues + 1;
     store.history.push({at: order.updatedAt, event: "pre-egress-requeued", orderId: id, priorStatus, fingerprint: retryFingerprint, strategyFingerprint, strategyKey, batchHash: order.inputs.batchHash, recoveryId: order.inputs.recoveryId, recoveryToken: order.inputs.recoveryToken, purpose: order.inputs.purpose, frontierDigest: order.inputs.frontierDigest});
     // A failed source parent may have terminalized its exact frontier dependent. Reopen only
     // same-token dependency-blocked S15 rows; unrelated work and generic wrappers stay intact.
