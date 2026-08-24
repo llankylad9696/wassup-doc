@@ -367,6 +367,7 @@ function reclaimExactWorkflowRows(store, identities = []) {
       const history = store.history.filter(event => event?.orderId === order.id);
       const deferredAttempts = history.filter(event => event?.event === "deferred").length;
       const exhaustedByTypedDefers = order.failure?.classification === "attempt-exhausted" &&
+        order.inputs?.packageScript === "media:review:llm" &&
         priorAttempts >= maxAttempts && deferredAttempts === priorAttempts &&
         !history.some(event => event?.event === "failed" || event?.event === "stale-claim-failed");
       if (order.failure?.classification === "attempt-exhausted" && !exhaustedByTypedDefers) continue;
