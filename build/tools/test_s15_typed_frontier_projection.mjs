@@ -112,8 +112,8 @@ const sealedSubset = createS15RecoveryContinuation({
       stage: "S15",
       batchHash,
       units: [
-        {candidateId: "img:one", artifactHash: imageSha, capability: "image-semantic", allocationIds: ["image_allocation"]},
-        {candidateId: "vid:one", artifactHash: videoSha, capability: "temporal-video-review", allocationIds: ["action_allocation"]},
+        {candidateId: "img:one", artifactHash: imageSha, reviewContract: "s15-image-semantic-v1:test", capability: "image-semantic", allocationIds: ["image_allocation"]},
+        {candidateId: "vid:one", artifactHash: videoSha, reviewContract: "gemini-live-temporal-review-v1:test", capability: "temporal-video-review", allocationIds: ["action_allocation"]},
       ],
     },
   },
@@ -131,8 +131,8 @@ assert.throws(() => createS15RecoveryContinuation({
       stage: "S15",
       batchHash,
       units: [
-        {candidateId: "img:one", artifactHash: imageSha, capability: "image-semantic", allocationIds: ["image_allocation"]},
-        {candidateId: "vid:one", artifactHash: videoSha, capability: "temporal-video-review", allocationIds: ["action_allocation"]},
+        {candidateId: "img:one", artifactHash: imageSha, reviewContract: "s15-image-semantic-v1:test", capability: "image-semantic", allocationIds: ["image_allocation"]},
+        {candidateId: "vid:one", artifactHash: videoSha, reviewContract: "gemini-live-temporal-review-v1:test", capability: "temporal-video-review", allocationIds: ["action_allocation"]},
       ],
     },
   },

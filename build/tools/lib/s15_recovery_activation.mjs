@@ -71,7 +71,7 @@ function validateManifestShape(manifest, job) {
   return manifest;
 }
 
-function validateExactFrontierSeal(root, manifest, allocationRows) {
+function validateExactFrontierSeal(root, manifest, allocationRows, candidates = null) {
   const seal = manifest?.exactFrontier;
   if (!seal) return null;
   if (seal.kind !== "s15-exact-dispatch-summary-seal-v1" || !/^[a-f0-9]{64}$/i.test(String(seal.summarySha256 || "")))
@@ -82,12 +82,18 @@ function validateExactFrontierSeal(root, manifest, allocationRows) {
   if (summary.status !== "read-only-plan" || summary.episode !== manifest.episode || summary.stage !== "S15" || summary.batchHash !== manifest.batchHash ||
       summary.recoveryId !== manifest.recoveryId || summary.frontierDigest !== manifest.frontierDigest || !Array.isArray(summary.units))
     throw new Error("exact S15 continuation dispatch summary is foreign to the manifest");
-  const expected = new Set();
+  const expected = new Map();
   for (const unit of summary.units) {
     const allocationIds = Array.isArray(unit?.allocationIds) ? [...new Set(unit.allocationIds.map(value => String(value || "").trim()).filter(Boolean))] : [];
     const candidateId = String(unit?.candidateId || "").trim();
-    if (allocationIds.length !== 1 || !candidateId) throw new Error("exact S15 continuation dispatch summary contains an unbound unit");
-    expected.add(`${allocationIds[0]}\u0000${candidateId}`);
+    const artifactHash = String(unit?.artifactHash || "").trim().toLowerCase();
+    const reviewContract = String(unit?.reviewContract || "").trim();
+    if (allocationIds.length !== 1 || !candidateId || !/^[a-f0-9]{64}$/.test(artifactHash) || !reviewContract)
+      throw new Error("exact S15 continuation dispatch summary contains an unbound unit");
+    const candidate = candidates?.items?.[allocationIds[0]]?.candidates?.find(row => String(row?.id || "") === candidateId);
+    if (candidates && (!candidate || String(candidate.reviewEvidence?.artifactSha256 || "").toLowerCase() !== artifactHash))
+      throw new Error(`exact S15 continuation dispatch artifact hash drift: ${allocationIds[0]}/${candidateId}`);
+    expected.set(`${allocationIds[0]}\u0000${candidateId}`, {artifactHash, reviewContract});
   }
   const seen = new Set();
   for (const row of allocationRows) {
@@ -98,7 +104,7 @@ function validateExactFrontierSeal(root, manifest, allocationRows) {
       seen.add(key);
     }
   }
-  if (seen.size !== expected.size || [...expected].some(key => !seen.has(key))) throw new Error("exact S15 continuation dispatch frontier is not the sealed summary exactly");
+  if (seen.size !== expected.size || [...expected.keys()].some(key => !seen.has(key))) throw new Error("exact S15 continuation dispatch frontier is not the sealed summary exactly");
   if (Number(seal.pairCount) !== expected.size) throw new Error("exact S15 continuation dispatch-summary pair count drift");
   return {summaryFile, summary, pairCount: expected.size};
 }
@@ -140,7 +146,7 @@ function validateCurrentEvidence(root, manifest) {
     if (!fs.existsSync(evidencePath) || fileSha(evidencePath) !== String(evidence.sha256 || "").toLowerCase())
       throw new Error(`exact S15 continuation provisional evidence changed: ${allocationId}`);
   }
-  const exactFrontier = validateExactFrontierSeal(root, manifest, allocationRows);
+  const exactFrontier = validateExactFrontierSeal(root, manifest, allocationRows, candidates);
   return {candidatesFile, gapsFile, candidates, allocationRows, names: [...seenNames].sort(), ...(exactFrontier ? {exactFrontier} : {})};
 }
 

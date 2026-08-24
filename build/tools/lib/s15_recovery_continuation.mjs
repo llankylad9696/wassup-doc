@@ -156,32 +156,36 @@ function inferenceQueueForGap(gap = {}) {
   return null;
 }
 
-function validateExactFrontierProjection({exactFrontier, rows, batchHash} = {}) {
+function validateExactFrontierProjection({exactFrontier, rows, batchHash, candidates = null} = {}) {
   const summary = exactFrontier?.summary && typeof exactFrontier.summary === "object" ? exactFrontier.summary : null;
   if (!summary || summary.status !== "read-only-plan" || String(summary.stage || "") !== "S15" || String(summary.batchHash || "") !== String(batchHash))
     throw new Error("S15 exact continuation frontier seal is missing or foreign");
   if (!Array.isArray(summary.units) || !summary.units.length) throw new Error("S15 exact continuation frontier seal has no review units");
-  const expected = new Set();
+  const expected = new Map();
   for (const unit of summary.units) {
     const allocationIds = Array.isArray(unit?.allocationIds) ? [...new Set(unit.allocationIds.map(value => String(value || "").trim()).filter(Boolean))] : [];
     const candidateId = String(unit?.candidateId || "").trim();
     const artifactHash = String(unit?.artifactHash || "").trim().toLowerCase();
     if (allocationIds.length !== 1 || !candidateId || !/^[a-f0-9]{64}$/.test(artifactHash))
       throw new Error("S15 exact continuation frontier seal contains an unbound review unit");
-    expected.add(`${allocationIds[0]}\u0000${candidateId}`);
+    const reviewContract = String(unit?.reviewContract || "").trim();
+    if (!reviewContract) throw new Error("S15 exact continuation frontier seal contains a review unit without a contract");
+    expected.set(`${allocationIds[0]}\u0000${candidateId}`, {artifactHash, reviewContract});
   }
   const seen = new Set();
   for (const row of rows) {
     const allocationId = String(row?.allocationId || row?.name || "").trim();
     for (const candidateId of Array.isArray(row?.candidateIds) ? row.candidateIds : []) {
       const key = `${allocationId}\u0000${String(candidateId || "").trim()}`;
-      if (!allocationId || !String(candidateId || "").trim() || !expected.has(key))
+      const expectedUnit = expected.get(key);
+      const artifact = Array.isArray(row?.artifacts) ? row.artifacts.find(value => String(value?.candidateId || "") === String(candidateId || "")) : null;
+      if (!allocationId || !String(candidateId || "").trim() || !expectedUnit || String(artifact?.sha256 || "").toLowerCase() !== expectedUnit.artifactHash)
         throw new Error(`S15 exact continuation frontier projection contains a foreign review unit: ${allocationId}`);
       if (seen.has(key)) throw new Error(`S15 exact continuation frontier projection contains a duplicate review unit: ${allocationId}`);
       seen.add(key);
     }
   }
-  if (seen.size !== expected.size || [...expected].some(key => !seen.has(key)))
+  if (seen.size !== expected.size || [...expected.keys()].some(key => !seen.has(key)))
     throw new Error("S15 exact continuation frontier projection does not cover the sealed dispatch summary exactly");
   const pairKeys = [...seen].sort();
   const capabilityCounts = {};
@@ -200,7 +204,7 @@ function validateExactFrontierProjection({exactFrontier, rows, batchHash} = {}) 
   };
 }
 
-function validateTypedQueueProjection({typedQueues, gaps, rows, queues, batchHash, exactFrontier = null}) {
+function validateTypedQueueProjection({typedQueues, gaps, rows, queues, batchHash, candidates = null, exactFrontier = null}) {
   const allowedQueues = new Set([
     "assignmentConflict", "actionWindow", "illustrativeImageTerminal", "providerCoverage",
     "providerDeferred", "evidenceRequired", "rightsOrTechnical", "semantic", "ambiguousReview",
@@ -245,7 +249,7 @@ function validateTypedQueueProjection({typedQueues, gaps, rows, queues, batchHas
   if (!exactFrontier && (providerSeen.size !== expected.size || [...expected.keys()].some(name => !providerSeen.has(name)))) {
     throw new Error("S15 continuation typed frontier does not cover the current inference gaps exactly");
   }
-  if (exactFrontier) validateExactFrontierProjection({exactFrontier, rows, batchHash});
+  if (exactFrontier) validateExactFrontierProjection({exactFrontier, rows, batchHash, candidates});
 }
 
 function readInputs({root, episode, candidatesPath, gapsPath, typedRecoveryPath, selectionsPath, expectedBatchHash, expectedGapSha256}) {
@@ -321,7 +325,7 @@ export function createS15RecoveryContinuation({
   };
   const rows = [...queues.ambiguousReview, ...queues.actionWindow];
   if (!rows.length) throw new Error("S15 continuation requires a non-empty exact typed frontier");
-  if (hasExplicitProjection) validateTypedQueueProjection({typedQueues: queueProjection, gaps: input.gaps, rows, queues, batchHash: input.candidates.batchHash, exactFrontier});
+  if (hasExplicitProjection) validateTypedQueueProjection({typedQueues: queueProjection, gaps: input.gaps, rows, queues, batchHash: input.candidates.batchHash, candidates: input.candidates, exactFrontier});
   const names = new Set(rows.map(row => row.allocationId));
   const gapNames = new Set((Array.isArray(input.gaps.gaps) ? input.gaps.gaps : []).map(gap => String(gap?.name || "").trim()).filter(Boolean));
   if (!hasExplicitProjection && (names.size !== gapNames.size || [...gapNames].some(name => !names.has(name))))
@@ -349,7 +353,7 @@ export function createS15RecoveryContinuation({
   const orderIds = Object.values(store.orders).filter(order => order?.inputs?.recoveryId === recoveryId && order?.inputs?.recoveryToken === recoveryToken).map(order => order.id).sort();
   if (!orderIds.length) throw new Error("S15 continuation work-order synchronization produced no identity-bound orders");
   const workOrderDigest = objectSha256(orderIds);
-  const exactFrontierSeal = exactFrontier ? validateExactFrontierProjection({exactFrontier, rows, batchHash: input.candidates.batchHash}) : null;
+  const exactFrontierSeal = exactFrontier ? validateExactFrontierProjection({exactFrontier, rows, batchHash: input.candidates.batchHash, candidates: input.candidates}) : null;
   const manifest = {
     schemaVersion: S15_RECOVERY_CONTINUATION_SCHEMA_VERSION,
     kind: "s15-exact-recovery-continuation",

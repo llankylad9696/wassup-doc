@@ -400,6 +400,20 @@ export function exactS15SuccessorDagEligibility({root = process.cwd(), job, fail
     if (candidates?.episode !== "EP002" || candidates?.batchHash !== failure.batchHash ||
         gaps?.episode !== "EP002" || gaps?.batchHash !== failure.batchHash || !Array.isArray(gaps?.gaps))
       return reject("exact S15 successor DAG current batch evidence is foreign or unavailable");
+    const exactFrontier = manifest.exactFrontier ? (() => {
+      const sealPath = path.resolve(root, String(manifest.exactFrontier.summaryPath || ""));
+      const rootPath = path.resolve(root);
+      if (!manifest.exactFrontier.summaryPath || (sealPath !== rootPath && !sealPath.startsWith(`${rootPath}${path.sep}`)) || !fs.existsSync(sealPath))
+        throw new Error("exact S15 successor DAG dispatch-summary seal is missing");
+      const summarySha256 = sha(sealPath);
+      if (summarySha256 !== String(manifest.exactFrontier.summarySha256 || "").toLowerCase())
+        throw new Error("exact S15 successor DAG dispatch summary changed");
+      const summary = readJson(sealPath);
+      if (summary.status !== "read-only-plan" || summary.episode !== "EP002" || summary.stage !== "S15" || summary.batchHash !== failure.batchHash ||
+          summary.recoveryId !== manifest.recoveryId || summary.frontierDigest !== manifest.frontierDigest || !Array.isArray(summary.units))
+        throw new Error("exact S15 successor DAG dispatch-summary seal is foreign");
+      return {...manifest.exactFrontier, summaryPath: path.relative(root, sealPath).replaceAll("\\", "/"), summarySha256, summary};
+    })() : null;
     const currentGapSha256 = sha(gapFile);
     if (!/^[a-f0-9]{64}$/i.test(String(manifest.gapSha256 || "")) || currentGapSha256 === String(manifest.gapSha256).toLowerCase())
       return null;
@@ -423,6 +437,7 @@ export function exactS15SuccessorDagEligibility({root = process.cwd(), job, fail
       manifestPath,
       manifestSha256,
       manifest,
+      exactFrontier,
       currentGapFile: path.relative(root, gapFile).replaceAll("\\", "/"),
       currentGapSha256,
       typedQueues,
@@ -5468,9 +5483,10 @@ export class AutopilotSupervisor {
           jobId: job.jobId,
           manifestPath: successorManifestPath,
           expectedBatchHash: activeBatchHash,
-          expectedGapSha256: currentGapSha256,
-          typedQueues,
-          providerRoute: S15_RECOVERY_PROVIDER_ROUTE,
+           expectedGapSha256: currentGapSha256,
+           typedQueues,
+           ...(exactSuccessorProjection?.exactFrontier ? {exactFrontier: exactSuccessorProjection.exactFrontier} : {}),
+           providerRoute: S15_RECOVERY_PROVIDER_ROUTE,
           now: () => this.timestamp(),
         });
         const manifest = continuation.manifest;
