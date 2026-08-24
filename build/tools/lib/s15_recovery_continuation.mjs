@@ -365,6 +365,33 @@ export function createS15RecoveryContinuation({
   };
   const rows = [...queues.ambiguousReview, ...queues.actionWindow];
   if (!rows.length) throw new Error("S15 continuation requires a non-empty exact typed frontier");
+  // Carry the sealed review-unit identity onto every exact queue row.  Pair identity is not
+  // sufficient for provider-free reuse: the same candidate may be reviewed under different
+  // contracts or artifact bytes in different allocations.  The successor therefore owns the
+  // exact (allocation,candidate,reviewContract,artifactHash) tuple that its DAG may reuse.
+  const exactUnits = Array.isArray(exactFrontier?.summary?.units) ? exactFrontier.summary.units : [];
+  const exactUnitByPair = new Map(exactUnits.flatMap(unit => {
+    const allocationId = Array.isArray(unit?.allocationIds) && unit.allocationIds.length === 1 ? String(unit.allocationIds[0] || "").trim() : "";
+    const candidateId = String(unit?.candidateId || "").trim();
+    if (!allocationId || !candidateId) return [];
+    return [[`${allocationId}\u0000${candidateId}`, {reviewContract: String(unit?.reviewContract || "").trim(), artifactHash: String(unit?.artifactHash || "").trim().toLowerCase()}]];
+  }));
+  const boundRows = exactFrontier?.summary
+    ? rows.map(row => ({
+        ...row,
+        reviewBindings: row.candidateIds.map(candidateId => {
+          const unit = exactUnitByPair.get(`${row.allocationId}\u0000${candidateId}`);
+          const artifact = Array.isArray(row.artifacts) ? row.artifacts.find(value => String(value?.candidateId || "") === String(candidateId)) : null;
+          return {candidateId: String(candidateId), reviewContract: unit?.reviewContract || "", artifactHash: unit?.artifactHash || "", artifactPath: String(artifact?.path || "").replaceAll("\\", "/")};
+        }),
+      }))
+    : rows;
+  rows.splice(0, rows.length, ...boundRows);
+  if (exactFrontier?.summary) {
+    const boundByAllocation = new Map(boundRows.map(row => [row.allocationId, row]));
+    queues.ambiguousReview = queues.ambiguousReview.map(row => boundByAllocation.get(row.allocationId) || row);
+    queues.actionWindow = queues.actionWindow.map(row => boundByAllocation.get(row.allocationId) || row);
+  }
   if (hasExplicitProjection) validateTypedQueueProjection({typedQueues: queueProjection, gaps: input.gaps, rows, queues, batchHash: input.candidates.batchHash, candidates: input.candidates, exactFrontier});
   const names = new Set(rows.map(row => row.allocationId));
   const gapNames = new Set((Array.isArray(input.gaps.gaps) ? input.gaps.gaps : []).map(gap => String(gap?.name || "").trim()).filter(Boolean));

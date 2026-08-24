@@ -14,11 +14,11 @@ import { attemptCoverageErrors, expectedAttempts, minimumComparisons } from "./s
 import { computeBatchHash } from "./batch_hash.mjs";
 import { assignGlobally, semanticPassGraph } from "./selection_graph.mjs";
 import { effectiveActionRequirement } from "./action_intent.mjs";
-import { claimWorkOrder, completeWorkOrder, deferWorkOrder, failWorkOrder, readyWorkOrders, sealS15Frontier, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore, WorkOrderState } from "./work_orders.mjs";
+import { claimWorkOrder, completeWorkOrder, deferWorkOrder, ensureWorkOrders, failWorkOrder, makeWorkOrder, readyWorkOrders, sealS15Frontier, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore, WorkOrderState } from "./work_orders.mjs";
 import { mediaReviewTransmissionAuthority, PRODUCTION_RECOVERY_CAPABILITY } from "./build_delegation.mjs";
 import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, resolveActiveTargetedSourceReviewOperation, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
 import { S15_EXACT_CONTINUATION_CONTRACT, S15_EXACT_CONTINUATION_REASON, activateExactS15ContinuationMarkers, rebindExactS15SummarySeal, validateExactS15Continuation } from "./s15_recovery_activation.mjs";
-import { S15_RECOVERY_CONTINUATION_BATCH, S15_RECOVERY_CONTINUATION_FRONTIER, S15_RECOVERY_CONTINUATION_ID, S15_RECOVERY_CONTINUATION_PURPOSE, S15_RECOVERY_PROVIDER_ROUTE, writeS15RecoveryContinuation } from "./s15_recovery_continuation.mjs";
+import { S15_RECOVERY_CONTINUATION_BATCH, S15_RECOVERY_CONTINUATION_FRONTIER, S15_RECOVERY_CONTINUATION_ID, S15_RECOVERY_CONTINUATION_PATH, S15_RECOVERY_CONTINUATION_PURPOSE, S15_RECOVERY_PROVIDER_ROUTE, writeS15RecoveryContinuation } from "./s15_recovery_continuation.mjs";
 import { sealS15MissingReviewScope, sealedExactFrontierMayProceedProviderFree } from "./s15_exact_review_scope.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
@@ -194,7 +194,8 @@ export function s15ExactProviderFreeContinuationEligibility({root = process.cwd(
     const evidenceComplete = units.every(unit => {
       const evidence = Array.isArray(unit?.evidenceSources) && unit.evidenceSources.length > 0;
       const admissible = unit?.evidenceValidation?.admissible === true && (unit?.capability !== "temporal-video-review" || unit?.evidenceValidation?.temporalProvenanceAdmissible === true);
-      const excluded = Boolean(unit?.verifierExcluded) && scope.excludedPairs.some(pair => pair.candidateId === String(unit?.candidateId || "") && pair.artifactHash === String(unit?.artifactHash || "").toLowerCase());
+      const allocationIds = Array.isArray(unit?.allocationIds) ? unit.allocationIds.map(value => String(value || "")).filter(Boolean) : [];
+      const excluded = Boolean(unit?.verifierExcluded) && scope.excludedPairs.some(pair => allocationIds.includes(String(pair?.allocationId || pair?.name || "")) && pair.candidateId === String(unit?.candidateId || "") && pair.reviewContract === String(unit?.reviewContract || "") && pair.artifactHash === String(unit?.artifactHash || "").toLowerCase());
       return (evidence && admissible) || excluded;
     });
     if (!evidenceComplete)
@@ -206,6 +207,63 @@ export function s15ExactProviderFreeContinuationEligibility({root = process.cwd(
       : {eligible: false, reason: "provider-free continuation exact scope still contains active missing units", counts: scope.counts};
   } catch (error) {
     return {eligible: false, reason: error?.message || "provider-free continuation preflight failed"};
+  }
+}
+
+// A provider-free exact continuation can still leave the deterministic global solver
+// incomplete (for example because a preserved winner conflicts with another current
+// allocation).  That is a typed solver residual, not permission to rebuild a generic
+// S12-S14 quality-gap frontier.  Project only unresolved names that are members of the
+// activated continuation's immutable allocation rows.  Consumers use this projection to
+// park the exact DAG at its solver boundary without replaying the full candidate universe.
+export function exactS15SolverResidualProjection({root = process.cwd(), manifest = null, selections = null, job = null} = {}) {
+  try {
+    const currentManifest = manifest || (() => {
+      const relative = String(job?.state?.terminalRecoveryProgress?.manifestPath || job?.state?.terminalRecovery?.manifestPath || S15_RECOVERY_CONTINUATION_PATH).replaceAll("\\", "/");
+      const file = path.resolve(root, relative);
+      if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return null;
+      return readJson(file);
+    })();
+    if (!currentManifest || currentManifest.kind !== "s15-exact-recovery-continuation" || currentManifest.episode !== "EP002" || currentManifest.stage !== "S15" || currentManifest.purpose !== S15_RECOVERY_CONTINUATION_PURPOSE || currentManifest.batchHash !== S15_RECOVERY_CONTINUATION_BATCH || currentManifest.recoveryId !== S15_RECOVERY_CONTINUATION_ID || currentManifest.frontierDigest !== S15_RECOVERY_CONTINUATION_FRONTIER)
+      return {eligible: false, reason: "solver residual requires the current exact EP002/S15 continuation"};
+    const selectionRelative = String(currentManifest.source?.selections || "assets/history/_review/selections.json");
+    const base = path.resolve(root), selectionFile = path.resolve(root, selectionRelative);
+    if (selectionFile !== base && !selectionFile.startsWith(`${base}${path.sep}`) || !fs.existsSync(selectionFile) || !fs.statSync(selectionFile).isFile())
+      return {eligible: false, reason: "solver residual selection checkpoint is missing or foreign"};
+    const selectionDoc = selections || readJson(selectionFile);
+    const assignment = selectionDoc?.assignmentState;
+    if (String(selectionDoc?.batchHash || "") !== String(currentManifest.batchHash || "") || (assignment?.candidateBatchHash != null && String(assignment.candidateBatchHash) !== String(currentManifest.batchHash || "")))
+      return {eligible: false, reason: "solver residual selection checkpoint belongs to a foreign candidate batch"};
+    if (!assignment || assignment.status !== "INCOMPLETE" || !Array.isArray(assignment.unresolved))
+      return {eligible: false, reason: "solver residual requires a current INCOMPLETE assignment checkpoint"};
+    const exactNames = [...new Set([
+      ...(Array.isArray(currentManifest.queues?.ambiguousReview) ? currentManifest.queues.ambiguousReview : []),
+      ...(Array.isArray(currentManifest.queues?.actionWindow) ? currentManifest.queues.actionWindow : []),
+    ].map(row => String(row?.allocationId || row?.name || "").trim()).filter(Boolean))].sort();
+    const exactNameSet = new Set(exactNames);
+    const unresolved = [...new Set(assignment.unresolved.map(value => String(value || "").trim()).filter(Boolean))].sort();
+    const residualNames = unresolved.filter(name => exactNameSet.has(name));
+    const outOfScopeNames = unresolved.filter(name => !exactNameSet.has(name));
+    if (!residualNames.length)
+      return {eligible: false, reason: "solver residual has no unresolved allocation in the sealed exact continuation", exactNames, unresolved};
+    const details = assignment.unresolvedDetails && typeof assignment.unresolvedDetails === "object" ? assignment.unresolvedDetails : {};
+    const residualDetails = Object.fromEntries(residualNames.map(name => [name, details[name] || {reason: "review_not_completed", detail: "exact solver did not prove a final assignment"}]));
+    return {
+      eligible: true,
+      reason: "sealed exact continuation has a deterministic solver residual",
+      batchHash: currentManifest.batchHash,
+      recoveryId: currentManifest.recoveryId,
+      recoveryToken: currentManifest.recoveryToken,
+      frontierDigest: currentManifest.frontierDigest,
+      exactNames,
+      unresolved,
+      residualNames,
+      outOfScopeNames,
+      residualDetails,
+      selectionPath: selectionRelative.replaceAll("\\", "/"),
+    };
+  } catch (error) {
+    return {eligible: false, reason: error?.message || "solver residual projection failed"};
   }
 }
 
@@ -5331,6 +5389,255 @@ export class AutopilotSupervisor {
       }
     }
   }
+  // A fully drained exact continuation is a typed DAG, not a normal three-step S15 workflow.
+  // Run its deterministic reconcile/artifact/review units against the sealed evidence, then
+  // invoke the bounded reviewer once for the global solve.  This branch is deliberately entered
+  // before syncWorkflowWorkOrders so a provider-free continuation cannot claim or recreate a
+  // generic RUN_STAGE_WORKFLOW wrapper.  An incomplete solve is parked on the exact SOLVE order;
+  // resolve-gaps, history:review, and generic S12-S14 recovery remain untouched until a complete
+  // assignment is actually proven.
+  executeExactS15ProviderFreeContinuation(stage, job, dir, identity) {
+    if (stage?.id !== "S15" || !identity || job?.episode !== "EP002") return null;
+    let manifest = (() => {
+      try {
+        const relative = String(job?.state?.terminalRecoveryProgress?.manifestPath || job?.state?.terminalRecovery?.manifestPath || S15_RECOVERY_CONTINUATION_PATH).replaceAll("\\", "/");
+        const file = path.resolve(this.root, relative);
+        if (file !== path.resolve(this.root) && !file.startsWith(`${path.resolve(this.root)}${path.sep}`) || !fs.existsSync(file)) return null;
+        return readJson(file);
+      } catch { return null; }
+    })();
+    if (!manifest) return {ok: false, status: "exact-dag-not-runnable", classification: "exact-manifest-missing", error: "activated exact S15 continuation manifest is missing"};
+    const manifestIdentityMatches = manifest.kind === "s15-exact-recovery-continuation"
+      && manifest.episode === "EP002"
+      && manifest.stage === "S15"
+      && manifest.batchHash === identity.batchHash
+      && manifest.recoveryId === identity.recoveryId
+      && manifest.recoveryToken === identity.recoveryToken
+      && manifest.purpose === identity.purpose
+      && String(manifest.frontierDigest || "").toLowerCase() === String(identity.frontierDigest || "").toLowerCase()
+      && manifest.exactFrontier?.kind === "s15-exact-dispatch-summary-seal-v1"
+      && /^[a-f0-9]{64}$/i.test(String(manifest.exactFrontier?.summarySha256 || ""));
+    if (!manifestIdentityMatches) return {ok: false, status: "exact-dag-not-runnable", classification: "exact-manifest-identity-mismatch", error: "activated exact S15 continuation manifest is foreign or stale"};
+    try {
+      const selectionFile = path.resolve(this.root, String(manifest.source?.selections || "assets/history/_review/selections.json"));
+      const rootBase = path.resolve(this.root);
+      if (selectionFile !== rootBase && !selectionFile.startsWith(`${rootBase}${path.sep}`)) throw new Error("exact S15 selection checkpoint path is foreign");
+      const selectionDoc = readJson(selectionFile);
+      if (String(selectionDoc?.batchHash || "") !== String(identity.batchHash || "") || (selectionDoc?.assignmentState?.candidateBatchHash != null && String(selectionDoc.assignmentState.candidateBatchHash) !== String(identity.batchHash || "")))
+        return {ok: false, status: "exact-dag-not-runnable", classification: "exact-selection-batch-mismatch", error: "exact S15 selection checkpoint belongs to a foreign candidate batch"};
+    } catch (error) {
+      return {ok: false, status: "exact-dag-not-runnable", classification: "exact-selection-checkpoint-missing", error: error.message};
+    }
+    // Older activated successors may have hash-bound artifacts but no explicit review-unit
+    // contract bindings. Recompile that exact sealed queue once, under a fresh token, before
+    // any provider-free reuse. This is a control-plane migration only: the current summary and
+    // artifact bytes are read-only inputs, no candidate universe is reconstructed, and the old
+    // token/orders remain durable history while the new typed DAG becomes runnable.
+    const needsReviewBindingRebind = [...(manifest.queues?.ambiguousReview || []), ...(manifest.queues?.actionWindow || [])].some(row =>
+      !Array.isArray(row?.reviewBindings) || row.reviewBindings.length !== (Array.isArray(row?.candidateIds) ? row.candidateIds.length : 0));
+    if (needsReviewBindingRebind) {
+      try {
+        const priorManifestPath = String(job.state?.terminalRecovery?.manifestPath || job.state?.terminalRecoveryProgress?.manifestPath || "").replaceAll("\\", "/");
+        const seal = manifest.exactFrontier;
+        const summaryFile = path.resolve(this.root, String(seal?.summaryPath || ""));
+        const rootBase = path.resolve(this.root);
+        if (summaryFile !== rootBase && !summaryFile.startsWith(`${rootBase}${path.sep}`)) throw new Error("exact review-binding rebind summary path is foreign");
+        if (!seal || !fs.existsSync(summaryFile) || sha(summaryFile) !== String(seal.summarySha256 || "").toLowerCase()) throw new Error("exact review-binding rebind requires the current sealed summary");
+        const summary = readJson(summaryFile);
+        if (summary.status !== "read-only-plan" || summary.episode !== "EP002" || summary.stage !== "S15" || summary.batchHash !== identity.batchHash || summary.recoveryId !== identity.recoveryId || String(summary.frontierDigest || "").toLowerCase() !== String(identity.frontierDigest || "").toLowerCase()) throw new Error("exact review-binding rebind summary identity is foreign");
+        const unitsByPair = new Map((summary.units || []).flatMap(unit => {
+          const allocationIds = Array.isArray(unit?.allocationIds) && unit.allocationIds.length === 1 ? unit.allocationIds : [];
+          const candidateId = String(unit?.candidateId || "").trim();
+          if (allocationIds.length !== 1 || !candidateId) return [];
+          return [[`${String(allocationIds[0])}\u0000${candidateId}`, unit]];
+        }));
+        const bindQueue = rows => rows.map(row => ({
+          ...row,
+          reviewBindings: (row.candidateIds || []).map(candidateId => {
+            const unit = unitsByPair.get(`${String(row.allocationId || row.name || "")}\u0000${String(candidateId)}`);
+            const artifact = (row.artifacts || []).find(value => String(value?.candidateId || "") === String(candidateId));
+            if (!unit || !/^[a-f0-9]{64}$/i.test(String(unit.artifactHash || "")) || !String(unit.reviewContract || "").trim() || String(artifact?.sha256 || "").toLowerCase() !== String(unit.artifactHash || "").toLowerCase()) throw new Error(`exact review-binding rebind cannot prove ${row.allocationId || row.name}:${candidateId}`);
+            return {candidateId: String(candidateId), reviewContract: String(unit.reviewContract), artifactHash: String(unit.artifactHash).toLowerCase(), artifactPath: String(artifact?.path || "").replaceAll("\\", "/")};
+          }),
+        }));
+        const boundQueues = {ambiguousReview: bindQueue(manifest.queues?.ambiguousReview || []), actionWindow: bindQueue(manifest.queues?.actionWindow || [])};
+        const summaryKeys = [...new Set((summary.units || []).flatMap(unit => (unit?.allocationIds || []).map(allocationId => `${String(allocationId)}\u0000${String(unit?.candidateId || "")}`)))].sort();
+        const queueKeys = [...new Set([...boundQueues.ambiguousReview, ...boundQueues.actionWindow].flatMap(row => (row.candidateIds || []).map(candidateId => `${String(row.allocationId || row.name || "")}\u0000${String(candidateId)}`)))].sort();
+        if (summaryKeys.length !== queueKeys.length || summaryKeys.some((key, index) => key !== queueKeys[index])) throw new Error("exact review-binding rebind queue does not cover the sealed summary exactly");
+        const reboundToken = `s15-recovery-rebind-${crypto.randomUUID().replaceAll("-", "")}`;
+        const reboundStore = syncS15WorkOrders({root: this.root, episode: job.episode, jobId: job.jobId, batchHash: identity.batchHash, queues: boundQueues, frontierPairs: [], sourceRefreshRows: [], recoveryId: identity.recoveryId, recoveryToken: reboundToken, purpose: identity.purpose, frontierDigest: identity.frontierDigest, providerRoute: S15_RECOVERY_PROVIDER_ROUTE, provisionalResults: manifest.provisionalResults || []});
+        const orderIds = Object.values(reboundStore.orders).filter(order => order?.inputs?.recoveryId === identity.recoveryId && order?.inputs?.recoveryToken === reboundToken).map(order => order.id).sort();
+        if (!orderIds.length) throw new Error("exact review-binding rebind produced no typed orders");
+        const reboundManifest = {...manifest, status: "activated", recoveryToken: reboundToken, queues: boundQueues, reviewUnitCount: queueKeys.length, workOrders: {...(manifest.workOrders || {}), ids: orderIds, orderCount: orderIds.length, orderDigest: crypto.createHash("sha256").update(JSON.stringify(orderIds)).digest("hex"), readyCount: orderIds.map(id => reboundStore.orders[id]).filter(order => order?.status === "ready").length}};
+        const reboundPath = `assets/history/_review/typed_review_gap_recovery.rebound.${reboundToken}.json`;
+        const reboundFile = path.resolve(this.root, reboundPath);
+        atomicJson(reboundFile, reboundManifest);
+        const reboundSha = sha(reboundFile);
+        this.persist(dir, job, {
+          status: "claimed",
+          failure: null,
+          terminalRecovery: {...(job.state?.terminalRecovery || {}), manifestPath: reboundPath, manifestSha256: reboundSha, recoveryToken: reboundToken, recoveryId: identity.recoveryId, frontierDigest: identity.frontierDigest, batchHash: identity.batchHash},
+          terminalRecoveryProgress: {...(job.state?.terminalRecoveryProgress || {}), manifestPath: reboundPath, manifestSha256: reboundSha, recoveryToken: reboundToken, recoveryId: identity.recoveryId, frontierDigest: identity.frontierDigest, batchHash: identity.batchHash, reboundAt: this.timestamp()},
+          terminalRecoveryHistory: [...(job.state?.terminalRecoveryHistory || []), {reason: S15_EXACT_CONTINUATION_REASON, recoveryId: identity.recoveryId, recoveryToken: identity.recoveryToken, reboundToRecoveryToken: reboundToken, priorManifestPath, manifestPath: reboundPath, recordedAt: this.timestamp()}],
+          qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), typedRecovery: {...(job.state?.qualityGapRecovery?.typedRecovery || {}), manifestPath: reboundPath, manifestSha256: reboundSha, recoveryToken: reboundToken, reboundAt: this.timestamp()}},
+        });
+        identity.recoveryToken = reboundToken;
+        job = readJson(path.join(dir, "job.json"));
+        manifest = reboundManifest;
+        return {ok: false, status: "exact-dag-rebound", stage: "S15", nextStage: "S15", workerCalls: 0, recoveryId: identity.recoveryId, recoveryToken: reboundToken, manifestPath: reboundPath, boundReviewUnits: queueKeys.length};
+      } catch (error) {
+        return {ok: false, status: "exact-dag-not-runnable", classification: "exact-review-binding-rebind-failed", error: error.message};
+      }
+    }
+    const drained = s15ExactProviderFreeContinuationEligibility({root: this.root, manifest, job});
+    if (!drained.eligible) {
+      // A current, identity-bound scope with genuine active missing units still follows the
+      // existing exact external-review worker.  Stale/foreign seals, malformed summaries, and
+      // any other scope defect stay fail-closed here and may not fall through to a generic DAG.
+      if (/requires external inference|active or inadmissible|still contains active missing/i.test(String(drained.reason || ""))) return null;
+      return {ok: false, status: "exact-dag-not-runnable", classification: "exact-continuation-not-drained", error: drained.reason || "exact S15 continuation still requires a fresh sealed scope", exactScope: drained};
+    }
+    const owner = `autopilot-exact-s15-${this.processId}`;
+    const currentIdentity = order => order?.stage === "S15" && order.inputs?.batchHash === identity.batchHash && order.inputs?.recoveryId === identity.recoveryId && order.inputs?.recoveryToken === identity.recoveryToken && order.inputs?.purpose === identity.purpose && String(order.inputs?.frontierDigest || "").toLowerCase() === String(identity.frontierDigest || "").toLowerCase();
+    const exactOrder = type => readyWorkOrders({root: this.root, episode: job.episode, jobId: job.jobId, activeBatchHash: identity.batchHash}).find(order => currentIdentity(order) && order.type === type);
+    const allReady = types => readyWorkOrders({root: this.root, episode: job.episode, jobId: job.jobId, activeBatchHash: identity.batchHash}).filter(order => currentIdentity(order) && types.has(order.type));
+    const completeDeterministic = (types, resultKind) => {
+      for (const order of allReady(new Set(types))) {
+        if (order.type.startsWith("REVIEW_")) {
+          const allocationId = String(order.inputs?.allocationId || "");
+          const candidateIds = Array.isArray(order.inputs?.candidateIds) ? order.inputs.candidateIds.map(String) : [];
+          const sealed = [...(drained.scope?.evidencePairs || []), ...(drained.scope?.excludedPairs || [])];
+          const artifactBindings = Array.isArray(order.inputs?.artifactBindings) ? order.inputs.artifactBindings : [];
+          const reviewBindings = Array.isArray(order.inputs?.reviewBindings) ? order.inputs.reviewBindings : [];
+          const reviewUnits = candidateIds.map(candidateId => {
+            const tuples = sealed.filter(pair => String(pair.allocationId || pair.name || "") === allocationId && String(pair.candidateId || "") === candidateId);
+            const declared = reviewBindings.find(binding => String(binding?.candidateId || "") === candidateId);
+            const artifact = artifactBindings.find(binding => String(binding?.candidateId || "") === candidateId);
+            if (tuples.length !== 1 || !declared || !artifact || String(declared.reviewContract || "") !== String(tuples[0].reviewContract || "") || String(declared.artifactHash || "").toLowerCase() !== String(tuples[0].artifactHash || "").toLowerCase() || String(artifact.sha256 || "").toLowerCase() !== String(tuples[0].artifactHash || "").toLowerCase()) return null;
+            return {allocationId, candidateId, reviewContract: tuples[0].reviewContract, artifactHash: tuples[0].artifactHash, unitKey: tuples[0].unitKey};
+          });
+          if (!allocationId || !candidateIds.length || reviewUnits.some(unit => !unit))
+            return {ok: false, status: "exact-review-evidence-invalid", error: `exact provider-free review order ${order.id} is not covered by the sealed evidence/exclusion projection`};
+          order.__exactReviewUnits = reviewUnits;
+        }
+        try {
+          claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner});
+          completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, result: {kind: resultKind, providerCalls: 0, summarySha256: drained.summarySha256, reviewUnits: order.__exactReviewUnits || []}, evidence: []});
+        } catch (error) {
+          return {ok: false, status: "exact-dag-transition-failed", error: error.message};
+        }
+      }
+      return {ok: true};
+    };
+    let transition = completeDeterministic(["RECONCILE_S15_RECOVERY"], "exact-reconcile-provider-free");
+    if (!transition.ok) return transition;
+    transition = completeDeterministic(["VERIFY_S15_ARTIFACTS"], "exact-artifact-verification-provider-free");
+    if (!transition.ok) return transition;
+    transition = completeDeterministic(["REVIEW_IMAGE_FRONTIER", "REVIEW_VIDEO_FRONTIER", "REVIEW_ACTION_WINDOW"], "exact-review-evidence-reuse-provider-free");
+    if (!transition.ok) return transition;
+    const solver = exactOrder("SOLVE_S15_ASSIGNMENT") || exactOrder("RETRY_S15_SOLVER_RESIDUAL");
+    if (!solver) return {ok: false, status: "exact-dag-not-runnable", error: "sealed exact continuation did not expose its deterministic solver order"};
+    try { claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: solver.id, owner}); }
+    catch (error) { return {ok: false, status: "exact-dag-transition-failed", error: error.message}; }
+    const solverStep = {id: "exact-s15-solver", kind: "exact-global-assignment-solver", packageScript: "media:review:llm", args: ["--frontier", "--episode", job.episode]};
+    const residualSnapshot = detail => {
+      const selectionRelative = String(manifest.source?.selections || "assets/history/_review/selections.json").replaceAll("\\", "/");
+      const selectionFile = path.resolve(this.root, selectionRelative);
+      let selectionSha256 = null;
+      try { selectionSha256 = sha(selectionFile); } catch { /* typed projection below remains authoritative */ }
+      const fingerprint = crypto.createHash("sha256").update(JSON.stringify({selectionSha256, recoveryId: identity.recoveryId, recoveryToken: identity.recoveryToken, frontierDigest: identity.frontierDigest, residualNames: detail.residualNames || [], outOfScopeNames: detail.outOfScopeNames || [], residualDetails: detail.residualDetails || {}})).digest("hex");
+      return {fingerprint, selectionSha256};
+    };
+    if (solver.type === "RETRY_S15_SOLVER_RESIDUAL") {
+      const prior = exactS15SolverResidualProjection({root: this.root, manifest, job});
+      const priorDetail = prior.eligible ? prior : {residualNames: [], outOfScopeNames: [], residualDetails: {}};
+      const priorFingerprint = residualSnapshot(priorDetail).fingerprint;
+      if (String(solver.inputs?.residualFingerprint || "") === priorFingerprint) {
+        try { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: solver.id, owner, classification: "exact-solver-residual-circuit", message: JSON.stringify({fingerprint: priorFingerprint, residual: priorDetail})}); } catch { /* preserve the typed circuit */ }
+        this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: {status: "deferred-exact-solver-circuit", nextEligibleAt: null, provider: null, reason: "identical exact solver residual reached its bounded retry circuit", residualFingerprint: priorFingerprint, residualNames: priorDetail.residualNames || [], outOfScopeNames: priorDetail.outOfScopeNames || [], recoveryId: identity.recoveryId, recoveryToken: identity.recoveryToken, frontierDigest: identity.frontierDigest, recordedAt: this.timestamp()}, qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), typedRecovery: {...(job.state?.qualityGapRecovery?.typedRecovery || {}), status: "solver-residual-circuit", residualFingerprint: priorFingerprint, recoveryId: identity.recoveryId, recoveryToken: identity.recoveryToken, frontierDigest: identity.frontierDigest, recordedAt: this.timestamp()}}});
+        return {ok: false, status: "deferred-exact-solver-circuit", stage: "S15", nextStage: "S15", workerCalls: 0, exactSolverResidual: {...priorDetail, residualFingerprint: priorFingerprint}};
+      }
+    }
+    const createResidualContinuation = (detail, residualFingerprint) => {
+      const residualOrder = makeWorkOrder({
+        episode: job.episode,
+        stage: "S15",
+        type: "RETRY_S15_SOLVER_RESIDUAL",
+        inputs: {
+          batchHash: identity.batchHash,
+          recoveryId: identity.recoveryId,
+          recoveryToken: identity.recoveryToken,
+          purpose: identity.purpose,
+          frontierDigest: identity.frontierDigest,
+          residualNames: detail.residualNames || [],
+            outOfScopeNames: detail.outOfScopeNames || [],
+            residualDetails: detail.residualDetails || {},
+            residualAttempt: Number(solver.inputs?.residualAttempt || 0) + 1,
+            residualFingerprint,
+        },
+        dependencies: [],
+        allowedCapabilities: ["global-assignment-solver"],
+        completionContract: {validation: "assignment-solver-v2", exactFrontierRequired: true, finalSelectionRequired: true, provisionalForbidden: true, residualContinuationOnly: true},
+        attemptPolicy: {maxAttempts: 1},
+      });
+      ensureWorkOrders({root: this.root, episode: job.episode, jobId: job.jobId, activeBatchHash: identity.batchHash, recoveryToken: identity.recoveryToken, orders: [residualOrder]});
+      return residualOrder.id;
+    };
+    const solverResult = this.executor.runPackage({root: this.root, episode: job.episode, stage, step: solverStep, script: solverStep.packageScript, args: solverStep.args, env: {}});
+    if (!solverResult?.ok) {
+      const residual = exactS15SolverResidualProjection({root: this.root, manifest, job});
+      const detail = residual.eligible ? residual : {eligible: false, reason: "solver did not publish an unresolved exact allocation projection"};
+      const residualFingerprint = residualSnapshot(detail).fingerprint;
+      let residualOrderId = null;
+      try {
+        residualOrderId = createResidualContinuation(detail, residualFingerprint);
+      } catch (error) {
+        try { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: solver.id, owner, classification: "exact-solver-residual-continuation-create-failed", message: error.message}); } catch { /* preserve the original typed solver result */ }
+        return {ok: false, status: "exact-dag-transition-failed", stage: "S15", nextStage: "S15", workerCalls: 0, error: `exact solver residual continuation could not be made runnable: ${error.message}`, exactSolverResidual: detail};
+      }
+      try { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: solver.id, owner, classification: "exact-solver-residual", message: JSON.stringify({error: solverResult.error || "exact solver incomplete", residual: detail, continuationOrderId: residualOrderId})}); } catch { /* preserve the original typed solver result */ }
+      this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: {status: "deferred-exact-solver-residual", nextEligibleAt: null, provider: null, reason: "sealed exact S15 continuation requires deterministic solver reassignment", continuationOrderId: residualOrderId, residualFingerprint, residualNames: detail.residualNames || [], outOfScopeNames: detail.outOfScopeNames || [], residualDetails: detail.residualDetails || {}, recoveryId: identity.recoveryId, recoveryToken: identity.recoveryToken, frontierDigest: identity.frontierDigest, recordedAt: this.timestamp()}, qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), typedRecovery: {...(job.state?.qualityGapRecovery?.typedRecovery || {}), status: "solver-residual", continuationOrderId: residualOrderId, residualFingerprint, recoveryId: identity.recoveryId, recoveryToken: identity.recoveryToken, frontierDigest: identity.frontierDigest, residualNames: detail.residualNames || [], outOfScopeNames: detail.outOfScopeNames || [], residualDetails: detail.residualDetails || {}, recordedAt: this.timestamp()}}});
+      return {ok: false, status: "deferred-exact-solver-residual", stage: "S15", nextStage: "S15", workerCalls: 0, exactSolverResidual: {...detail, continuationOrderId: residualOrderId, residualFingerprint}};
+    }
+    const selectionRelative = String(manifest.source?.selections || "assets/history/_review/selections.json").replaceAll("\\", "/");
+    const selectionFile = path.resolve(this.root, selectionRelative);
+    let assignmentComplete = false;
+    try { assignmentComplete = readJson(selectionFile)?.assignmentState?.status === "COMPLETE"; } catch { /* strict failure below */ }
+    if (!assignmentComplete) {
+      const residual = exactS15SolverResidualProjection({root: this.root, manifest, job});
+      const detail = residual.eligible ? residual : {eligible: false, reason: "exact solver did not publish an unresolved exact allocation projection"};
+      const residualFingerprint = residualSnapshot(detail).fingerprint;
+      let residualOrderId = null;
+      try { residualOrderId = createResidualContinuation(detail, residualFingerprint); }
+      catch (error) {
+        try { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: solver.id, owner, classification: "exact-solver-residual-continuation-create-failed", message: error.message}); } catch { /* preserve the typed failure */ }
+        return {ok: false, status: "exact-dag-transition-failed", stage: "S15", nextStage: "S15", workerCalls: 0, error: `exact solver residual continuation could not be made runnable: ${error.message}`, exactSolverResidual: detail};
+      }
+      try { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: solver.id, owner, classification: "exact-solver-residual", message: JSON.stringify({...detail, continuationOrderId: residualOrderId})}); } catch { /* preserve the typed failure */ }
+      this.persist(dir, job, {status: "claimed", failure: null, deferredWorker: {status: "deferred-exact-solver-residual", nextEligibleAt: null, provider: null, reason: "sealed exact S15 continuation requires deterministic solver reassignment", continuationOrderId: residualOrderId, residualFingerprint, residualNames: detail.residualNames || [], outOfScopeNames: detail.outOfScopeNames || [], residualDetails: detail.residualDetails || {}, recoveryId: identity.recoveryId, recoveryToken: identity.recoveryToken, frontierDigest: identity.frontierDigest, recordedAt: this.timestamp()}, qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), typedRecovery: {...(job.state?.qualityGapRecovery?.typedRecovery || {}), status: "solver-residual", continuationOrderId: residualOrderId, residualFingerprint, recoveryId: identity.recoveryId, recoveryToken: identity.recoveryToken, frontierDigest: identity.frontierDigest, residualNames: detail.residualNames || [], outOfScopeNames: detail.outOfScopeNames || [], residualDetails: detail.residualDetails || {}, recordedAt: this.timestamp()}}});
+      return {ok: false, status: "deferred-exact-solver-residual", stage: "S15", nextStage: "S15", workerCalls: 0, exactSolverResidual: {...detail, continuationOrderId: residualOrderId, residualFingerprint}};
+    }
+    try { completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: solver.id, owner, result: {kind: "exact-global-assignment-solver", providerCalls: 0}, evidence: []}); }
+    catch (error) { return {ok: false, status: "exact-dag-transition-failed", error: error.message}; }
+    const verifier = exactOrder("ATTEST_S15_REVIEW");
+    if (!verifier) return {ok: false, status: "exact-dag-not-runnable", error: "complete exact solver did not expose its attestation order"};
+    try { claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: verifier.id, owner}); }
+    catch (error) { return {ok: false, status: "exact-dag-transition-failed", error: error.message}; }
+    const verifyStep = {id: "exact-s15-verifier", kind: "exact-independent-verifier", packageScript: "history:review", args: ["--episode", job.episode]};
+    const verifyResult = this.executor.runPackage({root: this.root, episode: job.episode, stage, step: verifyStep, script: verifyStep.packageScript, args: verifyStep.args, env: {}});
+    if (!verifyResult?.ok) {
+      try { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: verifier.id, owner, classification: "exact-verifier-failed", message: verifyResult.error || "exact independent verifier rejected the assignment"}); } catch { /* preserve original verifier result */ }
+      return {ok: false, status: "exact-verifier-failed", stage: "S15", nextStage: "S15", workerCalls: 0, error: verifyResult.error || "exact independent verifier rejected the assignment"};
+    }
+    try { completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: verifier.id, owner, result: {kind: "exact-independent-verifier", providerCalls: 0}, evidence: ["assets/history/_review/review_attestation.json"]}); }
+    catch (error) { return {ok: false, status: "exact-dag-transition-failed", error: error.message}; }
+    const final = exactOrder("VERIFY_S15_FINAL");
+    if (final) {
+      try { claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: final.id, owner}); completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: final.id, owner, result: {kind: "exact-final-verifier", providerCalls: 0}, evidence: ["assets/history/_review/review_attestation.json"]}); }
+      catch (error) { return {ok: false, status: "exact-dag-transition-failed", error: error.message}; }
+    }
+    return {ok: true, progressed: true, status: "exact-s15-provider-free-complete", stage: "S15", nextStage: "S16", workerCalls: 0};
+  }
   executeWorkflow(stage, job, dir, policy) {
     const model = resolveReasoningModel(this.root, policy),
       runs = [],
@@ -5357,6 +5664,10 @@ export class AutopilotSupervisor {
     const exactWorkflowIdentity = exactS15WorkflowMode ? exactS15WorkflowIdentity({root: this.root, job}) : null;
     if (exactS15WorkflowMode && !exactWorkflowIdentity)
       return {ok: false, classification: "blocked-recovery-evidence", error: "activated exact S15 continuation workflow identity is unavailable or foreign"};
+    if (exactS15WorkflowMode && exactWorkflowIdentity) {
+      const exactProviderFree = this.executeExactS15ProviderFreeContinuation(stage, job, dir, exactWorkflowIdentity);
+      if (exactProviderFree) return exactProviderFree;
+    }
     const recoveryToken = exactWorkflowIdentity?.recoveryToken || (!exactS15WorkflowMode && stage.id === "S15" && job.state?.terminalRecovery?.authorityCommit && job.state?.terminalRecovery?.failureFingerprint
       ? `s15-recovery-${String(job.state.terminalRecovery.authorityCommit).slice(0, 16)}-${String(job.state.terminalRecovery.failureFingerprint).slice(0, 32)}`
       : null);
@@ -7814,6 +8125,10 @@ export class AutopilotSupervisor {
               : "unowned-boundary",
         };
       }
+      // Exact typed continuation results are already durably reconciled by the exact DAG branch
+      // above. Return before generic quality-gap/failure handling so a typed solver residual or
+      // verifier rejection cannot be converted into a RUN_STAGE_WORKFLOW failure/replay.
+      if (["deferred-exact-solver-residual", "deferred-exact-solver-circuit", "exact-dag-rebound", "exact-verifier-failed", "exact-dag-transition-failed", "exact-dag-not-runnable", "exact-review-evidence-invalid"].includes(String(result?.status || ""))) return result;
       const initialProviderDeferred = result?.status === "deferred-rate-limit" || result?.providerDeferred === true || result?.result?.status === 75;
       // Transmission authorization is a scoped permission boundary, not review exhaustion.
       // Preserve the exact durable frontier and park the job as blocked infrastructure so a

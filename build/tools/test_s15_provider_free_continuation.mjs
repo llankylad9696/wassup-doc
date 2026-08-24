@@ -4,7 +4,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {s15ExactProviderFreeContinuationEligibility} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor, exactS15SolverResidualProjection, s15ExactProviderFreeContinuationEligibility} from "./lib/autopilot_supervisor.mjs";
+import {loadWorkOrderStore, readyWorkOrders, syncS15WorkOrders} from "./lib/work_orders.mjs";
 
 const batchHash = "bb48198d7fac97753a44bdd61dbb61d84e628385943b3272360e65d325e114bc";
 const recoveryId = "S15R-EP002-bb48198d-8539db52-6ddc62bc";
@@ -48,7 +49,7 @@ function fixture({evidence = true, excluded = false, count = 0, mutateIdentity =
     schemaVersion: 1, episode: "EP002", batchHash,
     entries: [{schemaVersion: 1, allocationId, candidateId, artifactHash, reviewContract, status: "active", reason: "verifier-contract-failure"}],
   } : {schemaVersion: 1, episode: "EP002", batchHash, entries: []};
-  write(root, "assets/history/_review/selections.json", {verifierExclusions: exclusion});
+  write(root, "assets/history/_review/selections.json", {batchHash, verifierExclusions: exclusion});
   const manifest = {
     schemaVersion: 1, kind: "s15-exact-recovery-continuation", status: "activated", episode: "EP002", stage: "S15",
     purpose: "candidate-review", batchHash, recoveryId, recoveryToken, frontierDigest,
@@ -62,6 +63,43 @@ function fixture({evidence = true, excluded = false, count = 0, mutateIdentity =
     },
   };
   return {root, manifest};
+}
+
+function exactDagFixture() {
+  const base = fixture();
+  const jobId = "s15-provider-free-dag-fixture";
+  const manifestPath = "assets/history/_review/typed_review_gap_recovery.successor.json";
+  const boundRow = {
+    ...base.manifest.queues.ambiguousReview[0],
+    mediaType: "image",
+    artifacts: [{candidateId, path: "assets/history/_review/previews/provider-free-fixture.jpg", sha256: artifactHash}],
+    reviewBindings: [{candidateId, reviewContract, artifactHash, artifactPath: "assets/history/_review/previews/provider-free-fixture.jpg"}],
+  };
+  base.manifest.queues = {ambiguousReview: [boundRow], actionWindow: []};
+  write(base.root, manifestPath, base.manifest);
+  const jobDir = path.join(base.root, "production", "jobs", jobId);
+  fs.mkdirSync(jobDir, {recursive: true});
+  const job = {
+    episode: "EP002",
+    jobId,
+    state: {
+      status: "claimed",
+      terminalRecoveryProgress: {manifestPath},
+      terminalRecovery: {manifestPath},
+    },
+  };
+  const identity = {batchHash, recoveryId, recoveryToken, purpose: "candidate-review", frontierDigest};
+  syncS15WorkOrders({
+    root: base.root,
+    episode: "EP002",
+    jobId,
+    batchHash,
+    queues: {ambiguousReview: [boundRow], actionWindow: []},
+    frontierPairs: [],
+    sourceRefreshRows: [],
+    ...identity,
+  });
+  return {...base, jobId, jobDir, manifestPath, job, identity};
 }
 
 {
@@ -91,6 +129,151 @@ function fixture({evidence = true, excluded = false, count = 0, mutateIdentity =
   assert.equal(result.eligible, false, "foreign summary identity fails closed");
   assert.match(result.reason, /identity|stale/, "foreign summary has a typed identity failure");
   fs.rmSync(root, {recursive: true, force: true});
+}
+
+// A drained exact continuation must execute only its typed DAG.  An incomplete provider-free
+// solver is a durable exact residual; it must not fall through to RUN_STAGE_WORKFLOW, gap
+// widening, or the historical verifier, and a restart must not replay the solver call.
+{
+  const state = exactDagFixture();
+  const calls = [];
+  const executor = {
+    runPackage({script}) {
+      calls.push(script);
+      if (script === "media:review:llm") {
+        const selections = JSON.parse(fs.readFileSync(path.join(state.root, "assets", "history", "_review", "selections.json"), "utf8"));
+        selections.assignmentState = {
+          status: "INCOMPLETE",
+          unresolved: [allocationId, "outside-exact-frontier"],
+          unresolvedDetails: {
+            [allocationId]: {reason: "review_not_completed"},
+            "outside-exact-frontier": {reason: "assignment_conflict"},
+          },
+        };
+        write(state.root, "assets/history/_review/selections.json", selections);
+        return {ok: false, error: "fixture solver residual"};
+      }
+      if (script === "history:review") return {ok: false, error: "history verifier must not run for an incomplete exact solve"};
+      return {ok: true};
+    },
+  };
+  const supervisor = new AutopilotSupervisor({root: state.root, executor, processId: "fixture-exact"});
+  const first = supervisor.executeExactS15ProviderFreeContinuation({id: "S15"}, state.job, state.jobDir, state.identity);
+  assert.equal(first.status, "deferred-exact-solver-residual", "incomplete exact solver parks a typed residual");
+  assert.deepEqual(calls, ["media:review:llm"], "incomplete exact continuation makes one bounded solver call only");
+  assert.deepEqual(first.exactSolverResidual.unresolved, [allocationId, "outside-exact-frontier"].sort(), "full solver residual is preserved");
+  assert.deepEqual(first.exactSolverResidual.residualNames, [allocationId], "only in-seal residual is projected for exact continuation");
+  assert.deepEqual(first.exactSolverResidual.outOfScopeNames, ["outside-exact-frontier"], "out-of-scope residual is typed without widening");
+  const after = loadWorkOrderStore({root: state.root, episode: "EP002", jobId: state.jobId});
+  assert.equal(Object.values(after.orders).some(order => order.type === "RUN_STAGE_WORKFLOW"), false, "exact provider-free path does not create a generic workflow order");
+  assert.equal(Object.values(after.orders).find(order => order.type === "SOLVE_S15_ASSIGNMENT")?.failure?.classification, "exact-solver-residual", "solver residual is typed on the exact SOLVE order");
+  assert.equal(readyWorkOrders({root: state.root, episode: "EP002", jobId: state.jobId, activeBatchHash: batchHash}).some(order => order.type === "RETRY_S15_SOLVER_RESIDUAL"), true, "solver residual continuation is immediately runnable");
+  assert.equal(after.history.some(event => event.event === "claimed" && event.orderId.includes("RUN_STAGE_WORKFLOW")), false, "generic workflow claims remain absent");
+  const restarted = supervisor.executeExactS15ProviderFreeContinuation({id: "S15"}, state.job, state.jobDir, state.identity);
+  assert.equal(restarted.status, "deferred-exact-solver-circuit", "identical residual circuits without replay amplification");
+  assert.equal(calls.includes("history:review"), false, "restart never invokes the historical verifier while the residual remains incomplete");
+  assert.equal(calls.filter(script => script === "media:review:llm").length, 1, "identical residual restart makes no second solver call");
+  const third = supervisor.executeExactS15ProviderFreeContinuation({id: "S15"}, state.job, state.jobDir, state.identity);
+  assert.equal(third.status, "exact-dag-not-runnable", "circuited residual has no implicit generic replay");
+  fs.rmSync(state.root, {recursive: true, force: true});
+}
+
+// Activated successors produced before tuple propagation are upgraded by the supervisor into a
+// fresh-token exact DAG. The old manifest/order identity remains history; no runtime hand edit or
+// provider call is needed to make the 4-tuple-bound successor runnable.
+{
+  const state = exactDagFixture();
+  state.manifest.queues.ambiguousReview[0].reviewBindings = [];
+  write(state.root, state.manifestPath, state.manifest);
+  const oldStore = loadWorkOrderStore({root: state.root, episode: "EP002", jobId: state.jobId});
+  const oldReview = Object.values(oldStore.orders).find(order => order.type === "REVIEW_IMAGE_FRONTIER");
+  oldReview.inputs.reviewBindings = [];
+  write(state.root, `production/jobs/${state.jobId}/work_orders.json`, oldStore);
+  const calls = [];
+  const supervisor = new AutopilotSupervisor({root: state.root, executor: {runPackage({script}) { calls.push(script); return {ok: false, error: "fixture stops after rebind"}; }}, processId: "fixture-rebind"});
+  const rebound = supervisor.executeExactS15ProviderFreeContinuation({id: "S15"}, state.job, state.jobDir, state.identity);
+  assert.equal(rebound.status, "exact-dag-rebound", `legacy no-binding successor is canonically rebound: ${JSON.stringify(rebound)}`);
+  assert.deepEqual(calls, [], "binding rebind is provider-free");
+  assert.notEqual(rebound.recoveryToken, recoveryToken, "rebind publishes a fresh recovery token");
+  assert.equal(state.job.state.terminalRecoveryHistory.at(-1).recoveryToken, recoveryToken, "rebind preserves the old token in terminal history");
+  const reboundManifest = JSON.parse(fs.readFileSync(path.join(state.root, rebound.manifestPath), "utf8"));
+  assert.equal(reboundManifest.queues.ambiguousReview[0].reviewBindings.length, 1, "rebound manifest carries the exact review tuple");
+  const reboundStore = loadWorkOrderStore({root: state.root, episode: "EP002", jobId: state.jobId});
+  const reboundOrder = Object.values(reboundStore.orders).find(order => order.inputs?.recoveryToken === rebound.recoveryToken && order.type === "REVIEW_IMAGE_FRONTIER");
+  assert.equal(reboundOrder.inputs.reviewBindings.length, 1, "rebound work order carries the exact review tuple");
+  const resumed = supervisor.executeExactS15ProviderFreeContinuation({id: "S15"}, state.job, state.jobDir, {...state.identity, recoveryToken: rebound.recoveryToken});
+  assert.notEqual(resumed.status, "exact-review-evidence-invalid", "rebound exact DAG passes tuple projection");
+  assert.deepEqual(calls, ["media:review:llm"], "only bounded solver work follows the provider-free rebind");
+  fs.rmSync(state.root, {recursive: true, force: true});
+}
+
+// A foreign successor manifest is not a continuation of the sealed DAG.  The exact branch must
+// return before claiming even its reconcile order, leaving the stale scope fail-closed.
+{
+  const state = exactDagFixture();
+  const foreign = {...state.manifest, recoveryId: "S15R-EP002-foreign-recovery"};
+  write(state.root, state.manifestPath, foreign);
+  const calls = [];
+  const supervisor = new AutopilotSupervisor({root: state.root, executor: {runPackage({script}) { calls.push(script); return {ok: true}; }}, processId: "fixture-foreign"});
+  const result = supervisor.executeExactS15ProviderFreeContinuation({id: "S15"}, state.job, state.jobDir, state.identity);
+  assert.equal(result.status, "exact-dag-not-runnable", "foreign exact scope fails closed before DAG execution");
+  assert.equal(result.classification, "exact-manifest-identity-mismatch", "foreign exact scope has a typed identity failure");
+  assert.deepEqual(calls, [], "foreign exact scope makes no provider or verifier calls");
+  const store = loadWorkOrderStore({root: state.root, episode: "EP002", jobId: state.jobId});
+  assert.equal(store.history.some(event => event.event === "claimed"), false, "foreign exact scope makes zero work-order claims");
+  fs.rmSync(state.root, {recursive: true, force: true});
+}
+
+for (const mismatch of ["artifactHash", "reviewContract"]) {
+  const state = exactDagFixture();
+  const store = loadWorkOrderStore({root: state.root, episode: "EP002", jobId: state.jobId});
+  const review = Object.values(store.orders).find(order => order.type === "REVIEW_IMAGE_FRONTIER");
+  review.inputs.reviewBindings[0][mismatch] = mismatch === "artifactHash" ? "b".repeat(64) : "foreign-review-contract";
+  write(state.root, `production/jobs/${state.jobId}/work_orders.json`, store);
+  const calls = [];
+  const supervisor = new AutopilotSupervisor({root: state.root, executor: {runPackage({script}) { calls.push(script); return {ok: true}; }}, processId: `fixture-${mismatch}`});
+  const result = supervisor.executeExactS15ProviderFreeContinuation({id: "S15"}, state.job, state.jobDir, state.identity);
+  assert.equal(result.status, "exact-review-evidence-invalid", `${mismatch} mismatch fails closed at the exact review boundary`);
+  assert.deepEqual(calls, [], `${mismatch} mismatch makes zero provider/verifier calls`);
+  fs.rmSync(state.root, {recursive: true, force: true});
+}
+
+{
+  const state = exactDagFixture();
+  const selections = JSON.parse(fs.readFileSync(path.join(state.root, "assets", "history", "_review", "selections.json"), "utf8"));
+  selections.batchHash = "foreign-batch";
+  selections.assignmentState = {status: "INCOMPLETE", unresolved: [allocationId], candidateBatchHash: "foreign-batch"};
+  write(state.root, "assets/history/_review/selections.json", selections);
+  const projected = exactS15SolverResidualProjection({root: state.root, manifest: state.manifest});
+  assert.equal(projected.eligible, false, "foreign selection batch cannot project a solver residual");
+  assert.match(projected.reason, /foreign candidate batch/, "foreign selection projection has a typed batch failure");
+  const calls = [];
+  const supervisor = new AutopilotSupervisor({root: state.root, executor: {runPackage({script}) { calls.push(script); return {ok: true}; }}, processId: "fixture-foreign-selection"});
+  const result = supervisor.executeExactS15ProviderFreeContinuation({id: "S15"}, state.job, state.jobDir, state.identity);
+  assert.equal(result.classification, "exact-selection-batch-mismatch", "foreign selection checkpoint fails closed before the exact DAG");
+  assert.deepEqual(calls, [], "foreign selection checkpoint makes zero provider/verifier calls");
+  fs.rmSync(state.root, {recursive: true, force: true});
+}
+
+// A sealed summary hash drift is distinct from an active missing frontier: it is stale control
+// plane evidence and must not authorize generic workflow synchronization or network execution.
+{
+  const state = exactDagFixture();
+  const summaryPath = path.join(state.root, "build", "runtime", "maintenance", "s15_exact_dispatch_summary.json");
+  fs.appendFileSync(summaryPath, "\n");
+  state.manifest.status = "activated";
+  write(state.root, state.manifestPath, state.manifest);
+  const manifestFile = path.join(state.root, state.manifestPath);
+  const manifestSha256 = crypto.createHash("sha256").update(fs.readFileSync(manifestFile)).digest("hex");
+  write(state.root, "build/config/llm_routing.json", {ceilings: {productionCeiling: "cheap"}});
+  state.job.state.terminalRecovery = {reason: "bounded S15 exact recovery continuation", manifestPath: state.manifestPath, batchHash, recoveryId, recoveryToken, purpose: "candidate-review", frontierDigest};
+  state.job.state.terminalRecoveryProgress = {activatedAt: "2026-08-24T00:00:00.000Z", manifestPath: state.manifestPath, manifestSha256, batchHash, recoveryId, recoveryToken, purpose: "candidate-review", frontierDigest};
+  const calls = [];
+  const supervisor = new AutopilotSupervisor({root: state.root, executor: {runPackage({script}) { calls.push(script); return {ok: true}; }}, processId: "fixture-stale-summary"});
+  const result = supervisor.executeWorkflow({id: "S15", persistentSupervisor: {workflow: [{id: "legacy-history", kind: "verifier", packageScript: "history:review"}]}}, state.job, state.jobDir, {costPolicy: "build/config/llm_routing.json", reasoning: {tier: "cheap", codexModel: "gpt-5.4"}});
+  assert.equal(result.classification, "exact-continuation-not-drained", "stale sealed summary is typed before execution");
+  assert.deepEqual(calls, [], "stale sealed summary makes zero provider/verifier calls");
+  fs.rmSync(state.root, {recursive: true, force: true});
 }
 
 console.log("test_s15_provider_free_continuation: PASS");
