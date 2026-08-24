@@ -1363,8 +1363,22 @@ function exactSuccessorDispatchUnitValid(name, candidate) {
 const exactDispatchUnitFor = (name, candidate) => {
   if (!exactReviewScope) return null;
   const artifactHash = String(candidate?.reviewEvidence?.artifactSha256 || "").toLowerCase();
-  const sourceWorkId = String(candidate?.sourceWorkId || EXACT_SUCCESSOR_SOURCE_WORK_ID || "");
-  return exactReviewScope.activePairs.find(pair => pair.name === name && pair.candidateId === String(candidate?.id || "") && String(pair.sourceWorkId || "") === sourceWorkId && pair.artifactHash === artifactHash) || null;
+  const candidateId = String(candidate?.id || "");
+  const candidateContract = String(candidate?.reviewContract || "");
+  // Solver executions intentionally do not receive a per-unit sourceWorkId.  The sealed
+  // frontier is the authoritative identity in that mode: resolve the source query from the
+  // unique allocation/candidate/artifact/contract tuple, and fail closed when that tuple is
+  // absent or ambiguous.  A candidate-provided sourceWorkId remains an additional constraint,
+  // never a replacement for the sealed row.
+  const requestedSourceWorkId = String(candidate?.sourceWorkId || (EXACT_SUCCESSOR_REVIEW_MODE ? EXACT_SUCCESSOR_SOURCE_WORK_ID : ""));
+  const matches = exactReviewScope.activePairs.filter(pair =>
+    pair.name === name
+      && pair.candidateId === candidateId
+      && pair.artifactHash === artifactHash
+      && (!candidateContract || String(pair.reviewContract || "") === candidateContract)
+      && (!requestedSourceWorkId || String(pair.sourceWorkId || "") === requestedSourceWorkId),
+  );
+  return matches.length === 1 ? matches[0] : null;
 };
 const verifierReviewContractFor = (name, candidate) => String(exactDispatchUnitFor(name, candidate)?.reviewContract || selectionDoc.reviewContractSha256 || REVIEW_CONTRACT_SHA256);
 const verifierEdgeIdentityFor = (name, candidate, reviewContract = null) => ({

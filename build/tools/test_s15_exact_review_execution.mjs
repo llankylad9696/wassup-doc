@@ -147,6 +147,35 @@ function readAdmissibleExactSidecars(fixture) {
 
 function runFixture(options = {}) {
   const fixture = fixtureRoot(options);
+  if (options.solverMode) {
+    // Solver mode receives the sealed frontier, not a per-unit sourceWorkId. Keep the
+    // production-shaped candidate row source-free so this proves the resolver consumes the
+    // frontier tuple rather than accidentally passing because candidate provenance was copied.
+    const candidatesPath = path.join(fixture.root, "assets/history/_review/candidates.json");
+    const candidates = JSON.parse(fs.readFileSync(candidatesPath, "utf8"));
+    if (options.solverForeign) candidates.items[fixture.allocationId].candidates[0].sourceWorkId = fixture.sourceWorkId;
+    else delete candidates.items[fixture.allocationId].candidates[0].sourceWorkId;
+    // Isolate the exact solver row from the intentionally incomplete legacy graph. Those rows
+    // remain in the batch but are not selected work for this invocation.
+    for (const [name, item] of Object.entries(candidates.items)) if (name !== fixture.allocationId) item.outcome = "unselected";
+    fs.writeFileSync(candidatesPath, `${JSON.stringify(candidates, null, 2)}\n`);
+
+    const successorPath = path.join(fixture.root, fixture.successorSummaryRelative);
+    const successor = JSON.parse(fs.readFileSync(successorPath, "utf8"));
+    successor.candidateBatchSha256 = sha(fs.readFileSync(candidatesPath));
+    const frontierPath = path.join(fixture.root, fixture.frontierRelative);
+    const frontier = JSON.parse(fs.readFileSync(frontierPath, "utf8"));
+    if (options.solverAmbiguous) {
+      const alternateSourceWorkId = `${fixture.sourceWorkId}-ambiguous`;
+      successor.units.push({...successor.units[0], sourceWorkId: alternateSourceWorkId});
+      frontier.rows.push({...frontier.rows[0], sourceWorkId: alternateSourceWorkId});
+    } else if (options.solverForeign) {
+      frontier.rows[0] = {...frontier.rows[0], sourceWorkId: `${fixture.sourceWorkId}-foreign`};
+    }
+    fs.writeFileSync(successorPath, `${JSON.stringify(successor, null, 2)}\n`);
+    fs.writeFileSync(frontierPath, `${JSON.stringify(frontier, null, 2)}\n`);
+    fixture.frontierSha256 = sha(fs.readFileSync(frontierPath));
+  }
   const expectedBucket = options.expectedBucket === null ? "" : (options.expectedBucket || fixture.providerBucket);
   const env = {
     ...process.env,
@@ -183,11 +212,24 @@ function runFixture(options = {}) {
     S15_EXACT_INFERENCE_ACTUAL_PROVIDER_PROJECT_KEY_BUCKET: options.provenanceMismatch ? "bucket:wrong-project" : fixture.providerBucket,
     NODE_OPTIONS: `${process.env.NODE_OPTIONS || ""} --import=${pathToFileURL(fixture.preloadPath).href}`.trim(),
   };
+  if (options.solverMode) {
+    // This mirrors the canonical supervisor solver step: no per-unit source identity is passed;
+    // only the sealed frontier and its hash-bound solver result path are supplied.
+    delete env.S15_EXACT_SOURCE_WORK_ID;
+    delete env.S15_EXACT_ALLOCATION_ID;
+    delete env.S15_EXACT_CANDIDATE_ID;
+    delete env.S15_EXACT_REVIEW_CONTRACT;
+    delete env.S15_EXACT_VERDICT_PATH;
+    env.S15_EXACT_SOLVER_ORDER_ID = "fixture-exact-solver-order";
+    env.S15_EXACT_SOLVER_RESULT_PATH = "assets/history/_review/fixture-exact-solver-result.json";
+  }
   const result = spawnSync(process.execPath, [path.join(fixture.root, "build/tools/llm_review_media.mjs"), "--frontier", "--episode", fixture.episode], {cwd: fixture.root, env, encoding: "utf8", timeout: 120000});
   const selections = JSON.parse(fs.readFileSync(path.join(fixture.root, fixture.selectionsPath), "utf8"));
   const verdictPath = path.join(fixture.root, "assets/history/_review/fixture-exact-verdict.json");
   const verdict = fs.existsSync(verdictPath) ? JSON.parse(fs.readFileSync(verdictPath, "utf8")) : null;
-  return {fixture, result, selections, verdict, admissibleExactSidecars: readAdmissibleExactSidecars(fixture)};
+  const solverPath = path.join(fixture.root, "assets/history/_review/fixture-exact-solver-result.json");
+  const solverResult = fs.existsSync(solverPath) ? JSON.parse(fs.readFileSync(solverPath, "utf8")) : null;
+  return {fixture, result, selections, verdict, solverResult, admissibleExactSidecars: readAdmissibleExactSidecars(fixture)};
 }
 
 const success = runFixture({expectedBucket: null});
@@ -217,5 +259,23 @@ assert.equal(transport.verdict, null, "transport defer emits no admissible exact
 assert.equal(transport.admissibleExactSidecars.length, 0);
 assert.ok(fs.existsSync(path.join(transport.fixture.root, "assets/history/_review/transport_review_frontier.json")), "transport defer persists the exact retry frontier");
 
-for (const fixture of [success.fixture, rejection.fixture, provenance.fixture]) fs.rmSync(fixture.root, {recursive: true, force: true});
+// The canonical supervisor's solver step has no per-unit sourceWorkId environment value. The
+// exact sealed frontier must supply it from the unique allocation/candidate/artifact/contract row.
+const solver = runFixture({solverMode: true, expectedBucket: null});
+assert.equal(solver.result.status, 0, `exact solver with a source-free candidate must succeed:\n${solver.result.stderr}\n${solver.result.stdout}`);
+assert.equal(solver.solverResult?.kind, "s15-deficiency-new-only-solver-result-v1");
+assert.equal(solver.solverResult?.admittedEdgeCount, 1);
+assert.equal(solver.solverResult?.admittedEdges?.[0]?.sourceWorkId, solver.fixture.sourceWorkId, "solver sidecar recovers sourceWorkId from the sealed frontier row");
+
+const ambiguousSolver = runFixture({solverMode: true, solverAmbiguous: true, expectedBucket: null});
+assert.notEqual(ambiguousSolver.result.status, 0, "ambiguous sealed solver tuple fails closed");
+assert.doesNotMatch(`${ambiguousSolver.result.stdout}\n${ambiguousSolver.result.stderr}`, /wrote exact successor solver result/i);
+assert.equal(ambiguousSolver.solverResult, null, "ambiguous solver scope cannot publish an admitted edge");
+
+const foreignSolver = runFixture({solverMode: true, solverForeign: true, expectedBucket: null});
+assert.notEqual(foreignSolver.result.status, 0, "foreign sealed solver tuple fails closed");
+assert.doesNotMatch(`${foreignSolver.result.stdout}\n${foreignSolver.result.stderr}`, /wrote exact successor solver result/i);
+assert.equal(foreignSolver.solverResult, null, "foreign solver scope cannot publish an admitted edge");
+
+for (const fixture of [success.fixture, rejection.fixture, provenance.fixture, transport.fixture, solver.fixture, ambiguousSolver.fixture, foreignSolver.fixture]) fs.rmSync(fixture.root, {recursive: true, force: true});
 console.log("test_s15_exact_review_execution: PASS");
