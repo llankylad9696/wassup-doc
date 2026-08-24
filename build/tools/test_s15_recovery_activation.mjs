@@ -99,7 +99,9 @@ assert.equal(JSON.parse(fs.readFileSync(path.join(root, markers.actionFile), "ut
   const summaryHash = crypto.createHash("sha256").update(fs.readFileSync(summaryFile)).digest("hex");
   const pairKeys = units.map(unit => `${unit.allocationId}\u0000${unit.candidateId}`).sort();
   const pairDigest = crypto.createHash("sha256").update(JSON.stringify(pairKeys)).digest("hex");
-  const refreshManifest = {kind: "s15-exact-recovery-continuation", episode: "EP002", stage: "S15", status: "prepared", batchHash: S15_RECOVERY_CONTINUATION_BATCH, recoveryId: S15_RECOVERY_CONTINUATION_ID, recoveryToken: "s15-recovery-refresh-token", frontierDigest: S15_RECOVERY_CONTINUATION_FRONTIER, source: {candidates: "assets/history/_review/candidates.json"}, queues: {ambiguousReview: units.slice(0, 38).map(unit => ({allocationId: unit.allocationId, candidateIds: [unit.candidateId], artifacts: [{candidateId: unit.candidateId, sha256: artifactHash}]})), actionWindow: units.slice(38).map(unit => ({allocationId: unit.allocationId, candidateIds: [unit.candidateId], artifacts: [{candidateId: unit.candidateId, sha256: artifactHash}]}))}, exactFrontier: {kind: "s15-exact-dispatch-summary-seal-v1", summaryPath, summarySha256: summaryHash, pairDigest, pairCount: 46, allocationIds: units.map(unit => unit.allocationId).sort(), capabilityCounts: {"image-semantic": 38, "temporal-video-review": 8}}};
+  const initialGaps = writeRefresh("assets/history/_review/shortlist_gaps.json", {episode: "EP002", batchHash: S15_RECOVERY_CONTINUATION_BATCH, gaps: [{name: "broad-gap"}]});
+  const initialGapSha = crypto.createHash("sha256").update(fs.readFileSync(initialGaps)).digest("hex");
+  const refreshManifest = {kind: "s15-exact-recovery-continuation", episode: "EP002", stage: "S15", status: "prepared", batchHash: S15_RECOVERY_CONTINUATION_BATCH, recoveryId: S15_RECOVERY_CONTINUATION_ID, recoveryToken: "s15-recovery-refresh-token", frontierDigest: S15_RECOVERY_CONTINUATION_FRONTIER, gapSha256: initialGapSha, source: {candidates: "assets/history/_review/candidates.json", gaps: "assets/history/_review/shortlist_gaps.json"}, queues: {ambiguousReview: units.slice(0, 38).map(unit => ({allocationId: unit.allocationId, candidateIds: [unit.candidateId], artifacts: [{candidateId: unit.candidateId, sha256: artifactHash}]})), actionWindow: units.slice(38).map(unit => ({allocationId: unit.allocationId, candidateIds: [unit.candidateId], artifacts: [{candidateId: unit.candidateId, sha256: artifactHash}]}))}, exactFrontier: {kind: "s15-exact-dispatch-summary-seal-v1", summaryPath, summarySha256: summaryHash, pairDigest, pairCount: 46, allocationIds: units.map(unit => unit.allocationId).sort(), capabilityCounts: {"image-semantic": 38, "temporal-video-review": 8}}};
   writeRefresh("build/runtime/maintenance/manifest.json", refreshManifest);
   summary.generatedAt = "after";
   writeRefresh(summaryPath, summary);
@@ -108,6 +110,12 @@ assert.equal(JSON.parse(fs.readFileSync(path.join(root, markers.actionFile), "ut
   assert.equal(rebound.changed, true, "summary metadata drift refreshes only the summary hash");
   assert.equal(rebound.manifest.recoveryToken, refreshManifest.recoveryToken, "summary refresh never reissues the recovery token");
   assert.equal(rebound.manifest.exactFrontier.pairDigest, pairDigest, "summary refresh preserves the exact pair digest");
+  assert.equal(rebound.gapChanged, false, "unchanged gap projection does not mint a new gap seal");
+  writeRefresh("assets/history/_review/shortlist_gaps.json", {episode: "EP002", batchHash: S15_RECOVERY_CONTINUATION_BATCH, generatedAt: "after-provisional-solve", gaps: [{name: "different-broad-projection"}]});
+  const gapRebound = rebindExactS15SummarySeal({root: refreshRoot, manifest: rebound.manifest});
+  assert.equal(gapRebound.ok, true, "broad gap projection metadata may be rebound without widening the exact seal");
+  assert.equal(gapRebound.gapChanged, true, "gap projection rebind is recorded separately from pair-seal refresh");
+  assert.equal(gapRebound.manifest.gapSha256History.includes(initialGapSha), true, "prior gap hash remains preserved as evidence");
   summary.units.push({...summaryUnits[0], allocationIds: ["foreign-allocation"], candidateId: "foreign:candidate"});
   writeRefresh(summaryPath, summary);
   const expanded = rebindExactS15SummarySeal({root: refreshRoot, manifest: refreshManifest});

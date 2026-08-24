@@ -124,8 +124,18 @@ function validateCurrentEvidence(root, manifest, {allowSummaryHashRefresh = fals
   const candidatesFile = inside(root, manifest.source?.candidates || "assets/history/_review/candidates.json");
   const gapsFile = inside(root, manifest.source?.gaps || "assets/history/_review/shortlist_gaps.json");
   const candidates = readJson(candidatesFile);
+  const gaps = readJson(gapsFile);
   if (candidates.episode !== manifest.episode || candidates.batchHash !== manifest.batchHash) throw new Error("exact S15 continuation candidates are foreign or stale");
-  if (fileSha(gapsFile) !== manifest.gapSha256) throw new Error("exact S15 continuation gap frontier hash changed");
+  if (gaps.episode !== manifest.episode || gaps.batchHash !== manifest.batchHash || !Array.isArray(gaps.gaps))
+    throw new Error("exact S15 continuation gap frontier is foreign or malformed");
+  const currentGapSha256 = fileSha(gapsFile);
+  const gapHashChanged = currentGapSha256 !== String(manifest.gapSha256 || "").toLowerCase();
+  // The exact manifest/dispatch seal owns the recovery frontier.  A normal solver pass may
+  // rewrite the broad gap projection after provisional evidence lands (including removing an
+  // action row that is still sealed in the exact continuation).  Permit that metadata-only
+  // projection change only through the same canonical rebind path used for the read-only
+  // dispatch summary; never use the changed gap rows to reconstruct or widen this frontier.
+  if (gapHashChanged && !allowSummaryHashRefresh) throw new Error("exact S15 continuation gap frontier hash changed");
   const allocationRows = [...(manifest.queues?.ambiguousReview || []), ...(manifest.queues?.actionWindow || [])];
   if (!allocationRows.length) throw new Error("exact S15 continuation has an empty typed frontier");
   const seenNames = new Set();
@@ -158,7 +168,7 @@ function validateCurrentEvidence(root, manifest, {allowSummaryHashRefresh = fals
       throw new Error(`exact S15 continuation provisional evidence changed: ${allocationId}`);
   }
   const exactFrontier = validateExactFrontierSeal(root, manifest, allocationRows, candidates, {allowSummaryHashRefresh});
-  return {candidatesFile, gapsFile, candidates, allocationRows, names: [...seenNames].sort(), ...(exactFrontier ? {exactFrontier} : {})};
+  return {candidatesFile, gapsFile, candidates, gaps, gapSha256: currentGapSha256, gapHashChanged, allocationRows, names: [...seenNames].sort(), ...(exactFrontier ? {exactFrontier} : {})};
 }
 
 function validateDag(root, job, manifest) {
@@ -221,9 +231,24 @@ export function rebindExactS15SummarySeal({root = process.cwd(), manifest, candi
     const candidatesDoc = candidates || readJson(inside(root, manifest.source?.candidates || "assets/history/_review/candidates.json"));
     const allocationRows = [...(manifest.queues?.ambiguousReview || []), ...(manifest.queues?.actionWindow || [])];
     const projection = validateExactFrontierSeal(root, manifest, allocationRows, candidatesDoc, {allowSummaryHashRefresh: true});
-    if (!projection.needsRefresh) return {ok: true, changed: false, manifest, projection};
+    let gapSha256 = String(manifest.gapSha256 || "").toLowerCase();
+    let gapChanged = false;
+    if (manifest.source?.gaps) {
+      const gapsFile = inside(root, manifest.source.gaps);
+      const gaps = readJson(gapsFile);
+      if (gaps.episode !== manifest.episode || gaps.batchHash !== manifest.batchHash || !Array.isArray(gaps.gaps))
+        return {ok: false, reason: "exact S15 gap projection is foreign or malformed"};
+      gapSha256 = fileSha(gapsFile);
+      gapChanged = gapSha256 !== String(manifest.gapSha256 || "").toLowerCase();
+    }
+    if (!projection.needsRefresh && !gapChanged) return {ok: true, changed: false, manifest, projection};
+    const priorGapHashes = [...new Set([
+      ...(Array.isArray(manifest.gapSha256History) ? manifest.gapSha256History : []),
+      String(manifest.gapSha256 || "").toLowerCase(),
+    ].filter(value => /^[a-f0-9]{64}$/i.test(value)))];
     const nextManifest = {
       ...manifest,
+      ...(gapChanged ? {gapSha256, gapSha256History: priorGapHashes} : {}),
       exactFrontier: {
         ...manifest.exactFrontier,
         summarySha256: projection.summarySha256,
@@ -233,7 +258,7 @@ export function rebindExactS15SummarySeal({root = process.cwd(), manifest, candi
         capabilityCounts: projection.capabilityCounts,
       },
     };
-    return {ok: true, changed: true, manifest: nextManifest, projection};
+    return {ok: true, changed: true, gapChanged, manifest: nextManifest, projection};
   } catch (error) {
     return {ok: false, reason: error.message};
   }
