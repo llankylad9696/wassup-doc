@@ -19,6 +19,7 @@ import { mediaReviewTransmissionAuthority, PRODUCTION_RECOVERY_CAPABILITY } from
 import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, resolveActiveTargetedSourceReviewOperation, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
 import { S15_EXACT_CONTINUATION_CONTRACT, S15_EXACT_CONTINUATION_REASON, activateExactS15ContinuationMarkers, rebindExactS15SummarySeal, validateExactS15Continuation } from "./s15_recovery_activation.mjs";
 import { S15_RECOVERY_CONTINUATION_BATCH, S15_RECOVERY_CONTINUATION_FRONTIER, S15_RECOVERY_CONTINUATION_ID, S15_RECOVERY_CONTINUATION_PURPOSE, S15_RECOVERY_PROVIDER_ROUTE, writeS15RecoveryContinuation } from "./s15_recovery_continuation.mjs";
+import { sealS15MissingReviewScope, sealedExactFrontierMayProceedProviderFree } from "./s15_exact_review_scope.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
 
@@ -131,6 +132,81 @@ export function exactS15WorkflowIdentity({root = process.cwd(), job} = {}) {
     }
     return Object.fromEntries(fields.map(field => [field, manifest[field]]));
   } catch { return null; }
+}
+
+// A sealed exact continuation may finish after its provider authority has closed, but only when
+// the current read-only dispatch summary proves that no external inference remains.  This is a
+// read-only supervisor preflight: it independently re-reads the summary, checks its manifest
+// identity/hash, recomputes the evidence/exclusion projection, and refuses stale/foreign or
+// partially drained summaries.  In particular, a summary's zero count is not trusted by itself;
+// every unit must carry admissible hash-bound evidence (including temporal provenance) or an
+// active canonical exact-edge exclusion.  Non-exact/active continuations return false so the
+// existing typed transmission defer remains authoritative.
+export function s15ExactProviderFreeContinuationEligibility({root = process.cwd(), manifest = null, checked = null, job = null} = {}) {
+  try {
+    const currentManifest = manifest || checked?.manifest || (() => {
+      const relative = String(job?.state?.terminalRecoveryProgress?.manifestPath || job?.state?.terminalRecovery?.manifestPath || "").replaceAll("\\", "/");
+      if (!relative) return null;
+      const base = path.resolve(root);
+      const file = path.resolve(root, relative);
+      if (file !== base && !file.startsWith(`${base}${path.sep}`) || !fs.existsSync(file)) return null;
+      return readJson(file);
+    })();
+    if (!currentManifest || currentManifest.kind !== "s15-exact-recovery-continuation" || currentManifest.episode !== "EP002" || currentManifest.stage !== "S15" || currentManifest.purpose !== S15_RECOVERY_CONTINUATION_PURPOSE || currentManifest.batchHash !== S15_RECOVERY_CONTINUATION_BATCH || currentManifest.recoveryId !== S15_RECOVERY_CONTINUATION_ID || currentManifest.frontierDigest !== S15_RECOVERY_CONTINUATION_FRONTIER)
+      return {eligible: false, reason: "provider-free continuation requires the current exact EP002/S15 manifest"};
+    const seal = currentManifest.exactFrontier;
+    if (!seal || seal.kind !== "s15-exact-dispatch-summary-seal-v1" || !/^[a-f0-9]{64}$/i.test(String(seal.summarySha256 || "")) || !seal.summaryPath)
+      return {eligible: false, reason: "provider-free continuation requires a sealed exact dispatch summary"};
+    const base = path.resolve(root);
+    const summaryFile = path.resolve(root, String(seal.summaryPath));
+    if (summaryFile !== base && !summaryFile.startsWith(`${base}${path.sep}`) || !fs.existsSync(summaryFile) || !fs.statSync(summaryFile).isFile())
+      return {eligible: false, reason: "provider-free continuation dispatch summary is missing or foreign"};
+    const summarySha256 = sha(summaryFile);
+    if (summarySha256 !== String(seal.summarySha256).toLowerCase())
+      return {eligible: false, reason: "provider-free continuation dispatch summary seal is stale"};
+    const summary = checked?.evidence?.exactFrontier?.summary || readJson(summaryFile);
+    if (summary.status !== "read-only-plan" || summary.episode !== currentManifest.episode || summary.stage !== currentManifest.stage || summary.batchHash !== currentManifest.batchHash || summary.recoveryId !== currentManifest.recoveryId || summary.frontierDigest !== currentManifest.frontierDigest || !Array.isArray(summary.units))
+      return {eligible: false, reason: "provider-free continuation dispatch summary identity is foreign"};
+    if (Number(summary.counts?.unitsActuallyRequiringNewExternalInference) !== 0)
+      return {eligible: false, reason: "provider-free continuation summary still requires external inference"};
+    const allocationRows = [...(currentManifest.queues?.ambiguousReview || []), ...(currentManifest.queues?.actionWindow || [])];
+    const pairs = allocationRows.flatMap(row => (Array.isArray(row?.candidateIds) ? row.candidateIds : []).map(candidateId => ({name: row?.allocationId || row?.name, allocationId: row?.allocationId || row?.name, candidateId})));
+    const pairKeys = [...new Set(pairs.map(pair => `${String(pair.allocationId || "")}\u0000${String(pair.candidateId || "")}`))].sort();
+    const summaryKeys = [...new Set(summary.units.flatMap(unit => (Array.isArray(unit?.allocationIds) ? unit.allocationIds : []).map(allocationId => `${String(allocationId || "")}\u0000${String(unit?.candidateId || "")}`)))].sort();
+    if (pairKeys.length !== summaryKeys.length || pairKeys.some((key, index) => key !== summaryKeys[index]))
+      return {eligible: false, reason: "provider-free continuation manifest pairs do not match the current summary units"};
+    if (seal.pairCount != null && Number(seal.pairCount) !== pairKeys.length)
+      return {eligible: false, reason: "provider-free continuation pair count seal is stale"};
+    const pairDigest = crypto.createHash("sha256").update(JSON.stringify(pairKeys)).digest("hex");
+    if (seal.pairDigest && String(seal.pairDigest).toLowerCase() !== pairDigest)
+      return {eligible: false, reason: "provider-free continuation pair digest seal is stale"};
+    let verifierExclusions = null;
+    const selectionRelative = String(currentManifest.source?.selections || "assets/history/_review/selections.json");
+    const selectionFile = path.resolve(root, selectionRelative);
+    if (selectionFile !== base && !selectionFile.startsWith(`${base}${path.sep}`) || !fs.existsSync(selectionFile))
+      return {eligible: false, reason: "provider-free continuation verifier exclusion checkpoint is missing"};
+    const selections = readJson(selectionFile);
+    verifierExclusions = selections?.verifierExclusions || null;
+    const scope = sealS15MissingReviewScope({summary, episode: currentManifest.episode, stage: currentManifest.stage, batchHash: currentManifest.batchHash, recoveryId: currentManifest.recoveryId, frontierDigest: currentManifest.frontierDigest, pairs, verifierExclusions});
+    if (!scope.ok)
+      return {eligible: false, reason: scope.reason || "provider-free continuation exact scope is invalid"};
+    const units = Array.isArray(summary.units) ? summary.units : [];
+    const evidenceComplete = units.every(unit => {
+      const evidence = Array.isArray(unit?.evidenceSources) && unit.evidenceSources.length > 0;
+      const admissible = unit?.evidenceValidation?.admissible === true && (unit?.capability !== "temporal-video-review" || unit?.evidenceValidation?.temporalProvenanceAdmissible === true);
+      const excluded = Boolean(unit?.verifierExcluded) && scope.excludedPairs.some(pair => pair.candidateId === String(unit?.candidateId || "") && pair.artifactHash === String(unit?.artifactHash || "").toLowerCase());
+      return (evidence && admissible) || excluded;
+    });
+    if (!evidenceComplete)
+      return {eligible: false, reason: "provider-free continuation has an active or inadmissible exact review unit", counts: scope.counts};
+    const reviewNames = [...scope.idsByName.keys()];
+    const providerFree = sealedExactFrontierMayProceedProviderFree({frontierOnly: true, scope, reviewNames});
+    return providerFree
+      ? {eligible: true, reason: "sealed exact S15 continuation is fully drained provider-free", summarySha256, scope, counts: scope.counts}
+      : {eligible: false, reason: "provider-free continuation exact scope still contains active missing units", counts: scope.counts};
+  } catch (error) {
+    return {eligible: false, reason: error?.message || "provider-free continuation preflight failed"};
+  }
 }
 
 // A failed outer job may contain only the terminal error from a superseded generic S15 wrapper,
@@ -5835,7 +5911,8 @@ export class AutopilotSupervisor {
         this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: checked.reason, recordedAt: this.timestamp()}});
         return {status: "repair-required", stage: "S15", reason: "exact-s15-continuation-invalid"};
       }
-      if (!transmission.eligible) {
+      const providerFree = !transmission.eligible && s15ExactProviderFreeContinuationEligibility({root: this.root, manifest: checked.manifest, checked}).eligible;
+      if (!transmission.eligible && !providerFree) {
         const nextEligibleAt = new Date(this.now() + 5 * 60_000).toISOString();
         this.persist(dir, job, {
           status: "claimed",
@@ -6073,7 +6150,8 @@ export class AutopilotSupervisor {
         : null;
       if (!dryRun && exactContinuation && !recoveryProgressIsCurrent && job.state?.qualityGapRecovery?.typedRecovery?.status === "exhausted") {
         const transmission = s15CandidateReviewTransmissionEligibility({root: this.root, episode: job.episode});
-        if (!transmission.eligible) {
+        const providerFree = !transmission.eligible && s15ExactProviderFreeContinuationEligibility({root: this.root, job}).eligible;
+        if (!transmission.eligible && !providerFree) {
           const priorTyped = job.state?.qualityGapRecovery?.typedRecovery || {};
           this.persist(dir, job, {
             status: "claimed",
@@ -7634,7 +7712,8 @@ export class AutopilotSupervisor {
       }
       if (!dryRun && typedFrontierConsumed) {
         const transmission = s15CandidateReviewTransmissionEligibility({root: this.root, episode: job.episode});
-        if (!transmission.eligible) {
+        const providerFree = !transmission.eligible && s15ExactProviderFreeContinuationEligibility({root: this.root, job});
+        if (!transmission.eligible && !providerFree?.eligible) {
           const priorTyped = job.state?.qualityGapRecovery?.typedRecovery || typedRecoveryState || {};
           this.persist(dir, job, {
             status: "claimed",
