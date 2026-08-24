@@ -6292,8 +6292,11 @@ export class AutopilotSupervisor {
         const sourceOwner = `${owner}-provider`;
         for (const order of sourceReady) claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner: sourceOwner, recoveryToken: manifest.recoveryToken});
         const historicalCandidatesBeforeSource = readJson(path.resolve(this.root, "assets/history/_review/candidates.json"));
-        const step = {id: "s15-deficiency-source-candidates", kind: "targeted-source-replenishment", packageScript: "history:candidates", args: ["--candidates", "--s15-deficiency-manifest", manifestPath, "--s15-deficiency-manifest-sha256", actualManifestSha]};
-        const result = this.executor.runPackage({root: this.root, episode: job.episode, stage: {id: "S15"}, step, script: step.packageScript, args: step.args, env: {EPISODE_ID: job.episode}});
+        const sourceWorkOrderHashes = Object.fromEntries(sourceReady.map(order => [String(order.inputs?.sourceWorkId || ""), String(order.immutableHash || "").toLowerCase()]).filter(([sourceWorkId, workOrderHash]) => sourceWorkId && /^[a-f0-9]{64}$/.test(workOrderHash)));
+        if (Object.keys(sourceWorkOrderHashes).length !== sourceReady.length)
+          return {handled: true, status: "s15-source-deficiency-source-order-mismatch", classification: "exact-source-work-order-hash-missing", workerCalls: 0, manifestPath};
+        const step = {id: "s15-deficiency-source-candidates", kind: "targeted-source-replenishment", packageScript: "history:candidates", args: ["--candidates", "--s15-deficiency-manifest", manifestPath, "--s15-deficiency-manifest-sha256", actualManifestSha], env: {EPISODE_ID: job.episode, S15_EXACT_SOURCE_WORK_ORDER_HASHES: JSON.stringify(sourceWorkOrderHashes)}};
+        const result = this.executor.runPackage({root: this.root, episode: job.episode, stage: {id: "S15"}, step, script: step.packageScript, args: step.args, env: step.env});
         if (!result?.ok) {
           for (const order of sourceReady) { try { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner: sourceOwner, recoveryToken: manifest.recoveryToken, classification: result?.classification || "source-acquisition-failed", message: result?.error || "exact source acquisition failed"}); } catch {} }
           return {handled: true, status: "s15-source-deficiency-acquisition-failed", workerCalls: 1, manifestPath, error: result?.error || "exact source acquisition failed"};
@@ -6311,6 +6314,22 @@ export class AutopilotSupervisor {
         const sourceTelemetry = readJson(telemetryPath);
         if (sourceTelemetry.schemaVersion !== 1 || sourceTelemetry.episode !== job.episode || sourceTelemetry.stage !== "S15" || sourceTelemetry.producerRunId !== resultingCandidates.producerRunId || sourceTelemetry.recoveryId !== manifest.recoveryId || sourceTelemetry.recoveryToken !== manifest.recoveryToken || String(sourceTelemetry.manifestSha256 || "").toLowerCase() !== actualManifestSha.toLowerCase())
           return {handled: true, status: "s15-source-deficiency-acquisition-failed", classification: "source-telemetry-identity-mismatch", workerCalls: 1, manifestPath, error: "source-query telemetry is foreign or stale"};
+        const traceByWork = new Map();
+        for (const trace of Array.isArray(sourceTelemetry.dispatchTrace) ? sourceTelemetry.dispatchTrace : []) {
+          const sourceWorkId = String(trace?.sourceWorkId || "");
+          if (!sourceWorkId) continue;
+          const phases = traceByWork.get(sourceWorkId) || new Set();
+          phases.add(String(trace.phase || ""));
+          traceByWork.set(sourceWorkId, phases);
+        }
+        const sourceRowsByWork = new Map((manifest.sourceQueries || []).map(row => [String(row.sourceWorkId || ""), row]));
+        const traceMismatch = Object.entries(sourceWorkOrderHashes).some(([sourceWorkId, workOrderHash]) => {
+          const row = sourceRowsByWork.get(sourceWorkId), phases = traceByWork.get(sourceWorkId);
+          if (!row || !phases?.has("provider-bound") || !(phases.has("adapter") || phases.has("cache"))) return true;
+          return (Array.isArray(sourceTelemetry.dispatchTrace) ? sourceTelemetry.dispatchTrace : []).some(trace => String(trace.sourceWorkId || "") === sourceWorkId && (String(trace.workOrderHash || "").toLowerCase() !== workOrderHash || String(trace.requirementId || "") !== String(row.requirementId || "") || String(trace.queryKind || "") !== String(row.queryKind || "") || String(trace.query || "") !== String(row.query || "") || String(trace.operation || "") !== String(row.operation || "") || String(trace.endpoint || "") !== String(row.endpoint || "") || String(trace.recoveryId || "") !== String(manifest.recoveryId || "") || String(trace.manifestSha256 || "").toLowerCase() !== actualManifestSha.toLowerCase()));
+        });
+        if (traceMismatch)
+          return {handled: true, status: "s15-source-deficiency-acquisition-failed", classification: "source-query-contract-identity-mismatch", workerCalls: 1, manifestPath, error: "source-query dispatch trace is missing or foreign at the provider boundary"};
         const historicalCandidateIds = new Set((manifest.sourceRequirements || []).flatMap(row => row.priorCandidateIds || []).map(String));
         const historicalArtifactHashes = new Set((manifest.sourceRequirements || []).flatMap(row => [...(row.unusableCandidateHashes || []), ...(row.prohibitedContentHashes || [])]).map(value => String(value || "").toLowerCase()).filter(value => /^[a-f0-9]{64}$/.test(value)));
         const exactAllowedAllocationIds = [...new Set((manifest.allowedAllocationIds || []).map(String).filter(Boolean))];

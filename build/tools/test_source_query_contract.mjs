@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   SOURCE_QUERY_CONTRACTS,
+  SOURCE_QUERY_CONTRACT_IDENTITY_MISMATCH,
   createSourceQueryTelemetry,
   dispatchSourceQuery,
   sourceQueryDescriptor,
@@ -87,17 +88,26 @@ assert.ok(validateSearchPasses({name: "fixture-item", mustShow: ["fresh bakery p
 
 const exactWork = {
   providerId: "brandfetch", queryKind: "domain", query: "freshbrand.co", operation: contract("brandfetch").operation, endpoint: contract("brandfetch").endpoint,
-  requirementId: "fixture-requirement", recoveryId: `S15R-${syntheticEpisode}-query-contract`, recoveryToken: "fixture-query-token", strategyFingerprint: "f".repeat(64),
+  requirementId: "fixture-requirement", sourceWorkId: "fixture-source-work", recoveryId: `S15R-${syntheticEpisode}-query-contract`, recoveryToken: "fixture-query-token", strategyFingerprint: "f".repeat(64),
   budget: {maxResults: 20}, manifestSha256: "a".repeat(64), workOrderHash: "b".repeat(64),
 };
 assert.equal(validateSourceWorkItem(exactWork).queryKind, "domain");
 assert.throws(() => validateSourceWorkItem({...exactWork, recoveryId: "foreign"}), /recoveryId/);
+assert.throws(() => validateSourceWorkItem({...exactWork, queryKind: undefined}), error => error?.code === SOURCE_QUERY_CONTRACT_IDENTITY_MISMATCH, "missing queryKind fails closed before the adapter");
 assert.equal(telemetry.logicalSourceWorkUnits, 0, "logical units are not silently inferred from adapter calls");
 
 const fetchSource = fs.readFileSync(path.join(process.cwd(), "build/tools/fetch_history_media.mjs"), "utf8");
 const providerSource = fs.readFileSync(path.join(process.cwd(), "build/tools/lib/provider_clients.mjs"), "utf8");
+const contractSource = fs.readFileSync(path.join(process.cwd(), "build/tools/lib/source_query_contract.mjs"), "utf8");
 assert.match(fetchSource, /sourceQueryTelemetry/);
 assert.match(providerSource, /dispatchSourceQuery/);
+assert.match(fetchSource, /const exactSourceRows = exactDeficiencySource/);
+assert.match(fetchSource, /const authoredSearchPasses = exactSourceItem \? \[\] : normalizeSearchPasses/);
+assert.match(fetchSource, /sourceQueryDescriptor\(\{providerId: provider\.id, queryKind, query, operation, endpoint, requireQueryKind: Boolean\(deficiencyManifest\)\}\)/);
+assert.match(fetchSource, /S15_EXACT_SOURCE_WORK_ORDER_HASHES/);
+assert.match(fetchSource, /phase: "provider-bound"/);
+assert.match(contractSource, /phase: "adapter"/);
+assert.match(providerSource, /phase: "cache"/);
 assert.doesNotMatch(fetchSource, /saraleebread\.com|bimbo\.com|ownership_structure_shot003/);
 assert.doesNotMatch(providerSource, new RegExp(`${syntheticEpisode}|saraleebread\\.com|bimbo\\.com|ownership_structure_shot003`));
 

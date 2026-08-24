@@ -8,6 +8,7 @@ import {URL} from "node:url";
  * all validate the same typed request before any external work is attempted.
  */
 export const SOURCE_QUERY_KINDS = Object.freeze(["keyword", "domain", "url", "identifier"]);
+export const SOURCE_QUERY_CONTRACT_IDENTITY_MISMATCH = "SOURCE_QUERY_CONTRACT_IDENTITY_MISMATCH";
 
 const contract = (queryKinds, operation, endpoint) => Object.freeze({
   queryKinds: Object.freeze([...queryKinds]),
@@ -47,6 +48,10 @@ function fail(message, code = CONTRACT_ERROR) {
   const error = new Error(message);
   error.code = code;
   throw error;
+}
+
+export function failSourceQueryContractIdentity(message) {
+  fail(message, SOURCE_QUERY_CONTRACT_IDENTITY_MISMATCH);
 }
 
 function normalizeKeyword(value) {
@@ -108,9 +113,10 @@ export function inferSourceQueryKind(providerId, queryKind = null) {
   return requested;
 }
 
-export function sourceQueryDescriptor({providerId, queryKind = null, query, operation = null, endpoint = null} = {}) {
+export function sourceQueryDescriptor({providerId, queryKind = null, query, operation = null, endpoint = null, requireQueryKind = false} = {}) {
   const id = lower(providerId);
   const declared = getSourceQueryContract(id);
+  if (requireQueryKind && !text(queryKind)) failSourceQueryContractIdentity(`${id} source queryKind is missing from the sealed work order`);
   const kind = inferSourceQueryKind(id, queryKind);
   const normalizedQuery = normalizeSourceQueryValue(kind, query);
   if (operation != null && text(operation) !== declared.operation)
@@ -121,8 +127,8 @@ export function sourceQueryDescriptor({providerId, queryKind = null, query, oper
 }
 
 export function validateSourceWorkItem(workItem = {}) {
-  const descriptor = sourceQueryDescriptor(workItem);
-  const required = ["requirementId", "recoveryId", "recoveryToken", "strategyFingerprint"];
+  const descriptor = sourceQueryDescriptor({...workItem, requireQueryKind: true});
+  const required = ["requirementId", "sourceWorkId", "recoveryId", "recoveryToken", "strategyFingerprint"];
   for (const field of required) if (!text(workItem[field])) fail(`source work item is missing ${field}`);
   if (!/^S15R-EP\d{3}-[A-Za-z0-9._:-]{8,200}$/.test(text(workItem.recoveryId))) fail("source work item recoveryId is malformed");
   if (!/^[A-Za-z0-9._:-]{8,200}$/.test(text(workItem.recoveryToken))) fail("source work item recoveryToken is malformed");
@@ -150,6 +156,7 @@ export function createSourceQueryTelemetry() {
     newEligibleSolverEdges: 0,
     typedPreAdapterRejections: 0,
     cacheHits: 0,
+    dispatchTrace: [],
   };
 }
 
@@ -164,6 +171,9 @@ export async function dispatchSourceQuery({providerId, queryKind, query, operati
   }
   if (typeof adapter !== "function") fail("source adapter invocation is missing", "source-adapter-missing");
   if (telemetry && typeof telemetry === "object") telemetry.adapterInvocations = Number(telemetry.adapterInvocations || 0) + 1;
+  if (telemetry && typeof telemetry === "object" && Array.isArray(telemetry.dispatchTrace) && options?.sourceQueryTrace) {
+    telemetry.dispatchTrace.push({...options.sourceQueryTrace, phase: "adapter", provider: descriptor.providerId, queryKind: descriptor.queryKind, query: descriptor.normalizedQuery, operation: descriptor.operation, endpoint: descriptor.endpoint});
+  }
   const result = await adapter(descriptor.normalizedQuery, {...options, queryContract: descriptor});
   if (telemetry && typeof telemetry === "object") {
     telemetry.providerResponses = Number(telemetry.providerResponses || 0) + 1;

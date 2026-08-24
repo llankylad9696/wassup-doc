@@ -1025,6 +1025,9 @@ export async function searchProvider(providerId, query, options) {
   const cached = readProviderCache(cacheFile);
   if (cached) {
     if (normalizedOptions.telemetry && typeof normalizedOptions.telemetry === "object") normalizedOptions.telemetry.cacheHits = Number(normalizedOptions.telemetry.cacheHits || 0) + 1;
+    if (normalizedOptions.telemetry && typeof normalizedOptions.telemetry === "object" && Array.isArray(normalizedOptions.telemetry.dispatchTrace) && normalizedOptions.sourceQueryTrace) {
+      normalizedOptions.telemetry.dispatchTrace.push({...normalizedOptions.sourceQueryTrace, phase: "cache", provider: descriptor.providerId, queryKind: descriptor.queryKind, query: descriptor.normalizedQuery, operation: descriptor.operation, endpoint: descriptor.endpoint});
+    }
     return cached;
   }
   const result = await withRequestPolicy({totalDeadlineMs:Number(options?.requestDeadlineMs || 0), telemetry: normalizedOptions.telemetry || null}, () => dispatchSourceQuery({

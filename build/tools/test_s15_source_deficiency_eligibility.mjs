@@ -32,6 +32,15 @@ const writeJson = (root, relative, value) => {
   fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
   return file;
 };
+const sourceDispatchTrace = (root, jobId, manifestDoc, manifestSha256) => {
+  const store = JSON.parse(fs.readFileSync(path.join(root, "production/jobs", jobId, "work_orders.json"), "utf8"));
+  const byWork = new Map(Object.values(store.orders || {}).map(order => [String(order.inputs?.sourceWorkId || ""), order]));
+  return manifestDoc.sourceQueries.flatMap(row => {
+    const order = byWork.get(String(row.sourceWorkId));
+    const base = {requirementId: row.requirementId, sourceWorkId: row.sourceWorkId, provider: row.provider, queryKind: row.queryKind, query: row.query, operation: row.operation, endpoint: row.endpoint, recoveryId: manifestDoc.recoveryId, recoveryToken: manifestDoc.recoveryToken, manifestSha256, workOrderHash: order?.immutableHash};
+    return [{...base, phase: "provider-bound"}, {...base, phase: "adapter"}];
+  });
+};
 const writeFixture = () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-source-deficiency-eligibility-"));
   const batchHash = "b".repeat(64);
@@ -238,11 +247,15 @@ assert.match(fetchSource, /const deficiencyRowsForItem = deficiencyManifest \? \
 assert.match(fetchSource, /const byWork = new Map\(\)/, "source queries dedupe by sourceWorkId/queryHash before provider jobs");
 assert.match(fetchSource, /deficiencyManifest && deficiencyNames\.has\(item\.name\) && !deficiencySourceByName\.has\(item\.name\)/, "conflict sibling allocation is reused without a second provider dispatch");
 assert.match(fetchSource, /sourceQueryDescriptor\(\{providerId: row\.provider/, "sealed source rows are normalized through the typed query contract");
-assert.match(fetchSource, /const dispatchItem = exactDomainRow \? \{\.\.\.item, domain: exactDomainRow\.query\} : item/, "exact domain membership is projected into the dispatch item rather than a provider exception");
+assert.match(fetchSource, /const exactSourceRows = exactDeficiencySource/, "exact source rows remain the sealed typed frontier");
+assert.match(fetchSource, /const primaryProviders = exactSourceItem\n      \? \[\.\.\.new Set\(exactSourceRows\.map\(row => String\(row\.provider/, "exact source providers come from sealed rows rather than generic item reconstruction");
 assert.match(fetchSource, /provider\.id !== "brandfetch" \|\| hasValidDomain/, "ordinary brand-domain sourcing remains hostname-bound");
 assert.match(fetchSource, /const exactDeficiencySource = Boolean\(deficiencyManifest && deficiencySourceByName\.has\(item\.name\)\)/, "exact deficiency rows are identified before incremental reuse");
 assert.match(fetchSource, /!gapNames\.has\(item\.name\) && !exactDeficiencySource/, "exact deficiency rows cannot be reused before their sealed provider query runs");
 assert.doesNotMatch(fetchSource, /allowlistedSingleTermQueries|exactSourceProvider/, "source dispatch has no Brandfetch-specific query-string allowlist");
+assert.match(fetchSource, /failSourceQueryContractIdentity/, "typed query identity mismatch is distinct and fail-closed");
+assert.match(fetchSource, /workOrderHash: deficiencyWorkOrderHashes\.get/, "provider jobs retain the sealed work-order identity");
+assert.match(fetchSource, /sourceQueryTrace:/, "provider-bound telemetry carries the sealed query identity");
 const sourcingPolicySource = fs.readFileSync(path.join(process.cwd(), "build/tools/lib/sourcing_policy.mjs"), "utf8");
 assert.match(sourcingPolicySource, /query\.length < 12\)/, "keyword search retains its minimum length validation");
 assert.match(sourcingPolicySource, /queryTerms\.length < 2\)/, "keyword search retains its concrete-term validation");
@@ -281,6 +294,7 @@ assert.equal(normalizeS15ExactPackageResult({ok: true, result: {value: {kind: "t
   assert.equal(exactOrders.filter(order => order.type === "ACQUIRE_SOURCE_CANDIDATES").length, 7);
   assert.ok(exactOrders.every(order => order.inputs?.batchHash === fixture.job.state.qualityGapRecovery.batchHash));
   assert.ok(exactOrders.every(order => order.inputs?.networkAllowed === false && order.inputs?.transmissionOpened === false && Number(order.inputs?.providerCalls) === 0));
+  assert.ok(exactOrders.filter(order => order.type === "ACQUIRE_SOURCE_CANDIDATES").every(order => order.inputs?.queryKind && order.inputs?.operation && order.inputs?.endpoint), "source work orders retain the typed query contract");
   const sourceOrders = exactOrders.filter(order => order.type === "ACQUIRE_SOURCE_CANDIDATES");
   assert.ok(sourceOrders.every(order => !Object.prototype.hasOwnProperty.call(order.inputHashes || {}, fixture.candidatesPath)), "source acquisition rows remain parent-batch-bound until the result receipt rebind");
   assert.ok(sourceOrders.every(order => {
@@ -412,6 +426,7 @@ assert.equal(normalizeS15ExactPackageResult({ok: true, result: {value: {kind: "t
     const candidatesFile = path.join(fixture.root, fixture.candidatesPath);
     if (call.script === "history:candidates") {
       sourceAdapterCalls += 1;
+      assert.ok(call.env?.S15_EXACT_SOURCE_WORK_ORDER_HASHES, "canonical supervisor passes exact source work-order hashes to the provider package");
       const manifestArg = call.args[call.args.indexOf("--s15-deficiency-manifest") + 1];
       const hashArg = call.args[call.args.indexOf("--s15-deficiency-manifest-sha256") + 1];
       assert.equal(hashArg, sha(fs.readFileSync(path.join(fixture.root, manifestArg))));
@@ -448,6 +463,7 @@ assert.equal(normalizeS15ExactPackageResult({ok: true, result: {value: {kind: "t
         duplicateRejects: 0,
         freshRows: manifestDoc.sourceQueries.length,
         newEligibleSolverEdges: 0,
+        dispatchTrace: sourceDispatchTrace(fixture.root, fixture.job.jobId, manifestDoc, hashArg),
       });
       return {ok: true, result: {acquired: true, sourceAdapter: "fixture"}};
     }
@@ -704,6 +720,7 @@ assert.equal(normalizeS15ExactPackageResult({ok: true, result: {value: {kind: "t
       duplicateRejects: 0,
       freshRows: 0,
       newEligibleSolverEdges: 0,
+      dispatchTrace: sourceDispatchTrace(fixture.root, fixture.job.jobId, manifestDoc, hashArg),
     });
     return {ok: true, result: {acquired: true, sourceAdapter: "fixture"}};
   }};
