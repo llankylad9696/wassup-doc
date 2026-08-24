@@ -24,9 +24,27 @@ import {
   S15_DEFICIENCY_SUCCESSOR_CONFLICT_HASH,
   S15_DEFICIENCY_ZERO_ELIGIBLE_NAMES,
   s15DeficiencySuccessorConflictCore,
+  prepareS15DeficiencySuccessor,
+  validateS15DeficiencySuccessorPreparation,
+  writeS15DeficiencySuccessorPreparation,
+  sealS15DeficiencySourceQueries,
+  proveS15DeficiencySourceQueries,
+  activateS15DeficiencySourceQueries,
 } from "./s15_deficiency_successor.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
+
+// Production package wrappers return a typed outer envelope. Never treat the envelope itself as
+// a review/solver result: `{ok:true}` is not evidence. A package may optionally put one typed
+// payload under `result.value`; all other shapes fail before any work-order mutation.
+export function normalizeS15ExactPackageResult(raw) {
+  const outer = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : null;
+  if (!outer?.ok || !outer.result || typeof outer.result !== "object" || Array.isArray(outer.result)) return {ok: false, error: "exact package returned no own structured result"};
+  const result = outer.result;
+  const value = Object.prototype.hasOwnProperty.call(result, "value") ? result.value : result;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {ok: false, error: "exact package result value is malformed"};
+  return {ok: true, value};
+}
 
 // S15 frontier work may only consume provider review capacity when the exact episode,
 // candidate-review purpose, and provider are currently authorized. Reading this boundary before
@@ -299,7 +317,7 @@ export function s15SolverSourceDeficiencyEligibility({root = process.cwd(), job}
     legacyMarkerActive(state.qualityGapRecovery?.targetedSourceReplenishment) ||
     legacyMarkerActive(state.qualityGapRecovery?.targetedSourceReplenishmentContinuation);
   if (legacyTargeted) return null;
-  if (job?.episode !== "EP002" || state.lastProgressStage !== "S14" ||
+  if (!/^EP\d{3}$/.test(String(job?.episode || "")) || state.lastProgressStage !== "S14" ||
       state.deferredWorker?.status !== "deferred-exact-solver-circuit" ||
       state.qualityGapRecovery?.typedRecovery?.status !== "solver-residual-circuit") return null;
   if (state.terminalRecovery?.reason !== S15_EXACT_CONTINUATION_REASON ||
@@ -341,7 +359,7 @@ export function s15SolverSourceDeficiencyEligibility({root = process.cwd(), job}
     const parentFile = readBound(manifestPath, progress.manifestSha256, "exact parent manifest");
     const parentManifest = parentFile.value;
     if (parentManifest?.schemaVersion !== 1 || parentManifest.kind !== "s15-exact-recovery-continuation" ||
-        !["prepared", "activated"].includes(parentManifest.status) || parentManifest.episode !== "EP002" ||
+        !["prepared", "activated"].includes(parentManifest.status) || parentManifest.episode !== job.episode ||
         parentManifest.stage !== "S15" || parentManifest.purpose !== "candidate-review" ||
         parentManifest.batchHash !== receipt.batchHash || parentManifest.recoveryId !== receipt.recoveryId ||
         parentManifest.recoveryToken !== receipt.recoveryToken ||
@@ -350,7 +368,7 @@ export function s15SolverSourceDeficiencyEligibility({root = process.cwd(), job}
     if (!summarySeal || !/^s15-exact-dispatch-summary-seal-v\d+$/i.test(String(summarySeal.kind || ""))) return null;
     const summaryFile = readBound(summarySeal.summaryPath, summarySeal.summarySha256, "exact parent dispatch summary");
     const summary = summaryFile.value;
-    if (summary?.status !== "read-only-plan" || summary.episode !== "EP002" || summary.stage !== "S15" ||
+    if (summary?.status !== "read-only-plan" || summary.episode !== job.episode || summary.stage !== "S15" ||
         summary.batchHash !== parentManifest.batchHash || summary.recoveryId !== parentManifest.recoveryId ||
         String(summary.frontierDigest || "").toLowerCase() !== String(parentManifest.frontierDigest || "").toLowerCase() ||
         summary.transmissionOpened === true || Number(summary.providerCalls || 0) !== 0 || !Array.isArray(summary.units)) return null;
@@ -370,8 +388,8 @@ export function s15SolverSourceDeficiencyEligibility({root = process.cwd(), job}
     const candidatesSha256 = candidatesFile.sha256;
     const selectionsSha256 = selectionsFile.sha256;
     const candidates = candidatesFile.value, selections = selectionsFile.value;
-    if (candidates?.episode !== "EP002" || candidates.batchHash !== parentManifest.batchHash ||
-        selections?.episode && selections.episode !== "EP002" || selections?.batchHash !== parentManifest.batchHash ||
+    if (candidates?.episode !== job.episode || candidates.batchHash !== parentManifest.batchHash ||
+        selections?.episode && selections.episode !== job.episode || selections?.batchHash !== parentManifest.batchHash ||
         selections?.assignmentState?.candidateBatchHash && selections.assignmentState.candidateBatchHash !== parentManifest.batchHash) return null;
     const assignment = selections.assignmentState;
     if (!assignment || assignment.status !== "INCOMPLETE" || assignment.solverStatus !== "SEMANTIC_PASS_GRAPH_INFEASIBLE" || !Array.isArray(assignment.unresolved)) return null;
@@ -412,6 +430,7 @@ export function s15SolverSourceDeficiencyEligibility({root = process.cwd(), job}
     const parent = {
       manifestPath,
       manifestSha256: parentFile.sha256,
+      batchHash: parentManifest.batchHash,
       recoveryId: parentManifest.recoveryId,
       recoveryToken: parentManifest.recoveryToken,
       frontierDigest: String(parentManifest.frontierDigest).toLowerCase(),
@@ -419,7 +438,7 @@ export function s15SolverSourceDeficiencyEligibility({root = process.cwd(), job}
       dispatchSummarySha256: summaryFile.sha256,
     };
     const current = {
-      episode: "EP002",
+      episode: job.episode,
       stage: "S15",
       batchHash: parentManifest.batchHash,
       candidatesSha256,
@@ -486,13 +505,13 @@ export function s15SolverSourceDeficiencyEligibility({root = process.cwd(), job}
       networkAllowed: false,
     });
     const sourceFingerprint = digest({purpose: "targeted-source-replenishment", parent, current, proof, requirements});
-    const recoveryId = `S15R-EP002-${sourceFingerprint.slice(0, 32)}`;
+    const recoveryId = `S15R-${job.episode}-${sourceFingerprint.slice(0, 32)}`;
     const recoveryToken = `s15-recovery-deficiency-${sourceFingerprint.slice(0, 48)}`;
     if (recoveryToken === parent.recoveryToken || recoveryId === parent.recoveryId) return null;
     return {
       eligible: true,
       reason: "s15-solver-source-deficiency",
-      episode: "EP002",
+      episode: job.episode,
       stage: "S15",
       parent,
       current,
@@ -511,6 +530,168 @@ export function s15SolverSourceDeficiencyEligibility({root = process.cwd(), job}
     };
   } catch {
     return null;
+  }
+}
+
+/**
+ * Compile the one exact solver-deficiency successor into a durable source-only DAG.
+ *
+ * This boundary is intentionally control-plane only: it reuses the read-only eligibility
+ * projection, never reads broad gaps/history, never chooses an existing candidate, and never
+ * invokes a source adapter.  The resulting manifest is per recovery generation and the work
+ * orders are deterministic/idempotent, so a restart cannot widen the six residuals into the
+ * candidate universe.
+ */
+export function compileS15SolverSourceDeficiencySuccessor({root = process.cwd(), job, now = () => new Date().toISOString()} = {}) {
+  const intent = s15SolverSourceDeficiencyEligibility({root, job});
+  if (!intent?.eligible) return intent || null;
+  const successorRecoveryId = String(intent.recovery?.recoveryId || "");
+  const successorToken = String(intent.recovery?.recoveryToken || "");
+  const successorDigest = String(intent.recovery?.frontierDigest || "").toLowerCase();
+  if (!/^EP\d{3}$/.test(String(job?.episode || "")) || !successorRecoveryId.startsWith(`S15R-${job.episode}-`) ||
+      !/^S15R-EP\d{3}-[A-Za-z0-9._:-]{8,200}$/.test(successorRecoveryId) ||
+      !/^[A-Za-z0-9._:-]{8,200}$/.test(successorToken) || !/^[a-f0-9]{64}$/.test(successorDigest))
+    return {eligible: false, reason: "s15 solver source deficiency successor identity is malformed"};
+  const relativeManifest = `assets/history/_review/s15_deficiency_successor.${successorRecoveryId}.json`;
+  const manifestFile = path.resolve(root, relativeManifest);
+  const base = path.resolve(root);
+  if (manifestFile === base || !manifestFile.startsWith(`${base}${path.sep}`))
+    return {eligible: false, reason: "s15 solver source deficiency successor manifest path is foreign"};
+  const candidatesPath = String(intent.current?.candidatesPath || "assets/history/_review/candidates.json").replaceAll("\\", "/");
+  const selectionsPath = String(intent.current?.selectionsPath || "assets/history/_review/selections.json").replaceAll("\\", "/");
+  let candidates;
+  try { candidates = readJson(path.resolve(root, candidatesPath)); } catch (error) { return {eligible: false, reason: `s15 solver source deficiency candidates are unavailable: ${error.message}`}; }
+  let preparation = null;
+  let reused = false;
+  try {
+    if (fs.existsSync(manifestFile)) {
+      const existing = readJson(manifestFile);
+      if (existing?.kind !== "s15-exact-deficiency-successor" || existing.sourceOnly !== true ||
+          existing.recoveryId && existing.recoveryId !== successorRecoveryId ||
+          existing.parent?.recoveryId !== intent.parent.recoveryId ||
+          String(existing.current?.batchHash || "").toLowerCase() !== String(intent.current.batchHash || "").toLowerCase() ||
+          String(existing.solverProof?.residualFingerprint || "").toLowerCase() !== String(intent.proof.residualFingerprint || "").toLowerCase())
+        return {eligible: false, reason: "s15 solver source deficiency successor manifest is foreign or stale"};
+      validateS15DeficiencySuccessorPreparation({root, preparation: existing});
+      preparation = existing;
+      reused = true;
+    }
+  } catch (error) {
+    return {eligible: false, reason: `s15 solver source deficiency successor manifest validation failed: ${error.message}`};
+  }
+  if (!preparation) {
+    try {
+      preparation = prepareS15DeficiencySuccessor({
+        root,
+        parent: intent.parent,
+        current: intent.current,
+        proof: intent.proof,
+        candidates,
+        sourceOnly: true,
+        now,
+      });
+    } catch (error) {
+      return {eligible: false, reason: `s15 solver source deficiency successor preparation failed: ${error.message}`};
+    }
+  }
+  const identity = {
+    batchHash: intent.current.batchHash,
+    recoveryId: successorRecoveryId,
+    recoveryToken: successorToken,
+    purpose: "targeted-source-replenishment",
+    frontierDigest: successorDigest,
+  };
+  // Source acquisition rewrites the canonical candidates sheet.  Bind the
+  // preparation/control DAG to the sealed parent documents and batch identity,
+  // but do not make ACQUIRE/BUILD rows depend on the pre-acquisition candidates
+  // bytes; otherwise the first valid source result becomes input-drift before
+  // its receipt/frontier can be persisted.  The resulting candidates hash is
+  // bound by the immutable receipt and the fresh new-only review orders below.
+  const inputHashes = Object.fromEntries([
+    [intent.parent.manifestPath, intent.parent.manifestSha256],
+    [intent.parent.dispatchSummaryPath, intent.parent.dispatchSummarySha256],
+    [selectionsPath, intent.current.selectionsSha256],
+  ]);
+  const orderSpecs = [];
+  const add = (kind, inputs, dependencies = [], capabilities = ["s15-reconciler"], completionContract = {}) => {
+    orderSpecs.push({kind, inputs: {...identity, ...inputs, networkAllowed: false, transmissionOpened: false, providerCalls: 0}, dependencies, capabilities, completionContract});
+    return orderSpecs.length - 1;
+  };
+  const reconcileIndex = add("RECONCILE_S15_DEFICIENCY_SUCCESSOR", {
+    parent: intent.parent,
+    current: intent.current,
+    residualNames: intent.residualNames.slice().sort(),
+    outOfScopeNames: intent.outOfScopeNames.slice().sort(),
+    allowAllocationIds: intent.allowAllocationIds.slice().sort(),
+    genericReplay: false,
+  }, [], ["s15-reconciler"], {validation: "s15-deficiency-reconcile-v1", exactFrontierRequired: true, networkForbidden: true});
+  const requirementIds = (Array.isArray(intent.requirementIds) ? intent.requirementIds : (intent.requirements || []).map(row => row.requirementId)).filter(Boolean).sort();
+  const sealIndex = add("SEAL_S15_DEFICIENCY_SOURCE_QUERIES", {requirementIds, sourceQueryCount: 7, adaptiveWidening: false}, [reconcileIndex], ["s15-source-query-sealer"], {validation: "s15-deficiency-source-query-seal-v1", exactRequirements: true, networkForbidden: true});
+  const proveIndex = add("PROVE_S15_DEFICIENCY_SOURCE_QUERIES", {sourceSealOrder: sealIndex, sourceQueryCount: 7}, [sealIndex], ["s15-source-query-prover"], {validation: "s15-deficiency-source-query-proof-v1", transmissionOpened: false, providerCalls: 0, networkForbidden: true});
+  const activateIndex = add("ACTIVATE_S15_DEFICIENCY_SOURCE_QUERIES", {sourceProofOrder: proveIndex, freshRecoveryIdentity: true}, [proveIndex], ["s15-source-query-activator"], {validation: "s15-deficiency-source-query-activation-v1", freshRecoveryIdentity: true, transmissionOpened: false, providerCalls: 0, networkForbidden: true});
+  const sourceIndexes = [];
+  for (const query of (Array.isArray(preparation.sourceQueries) ? preparation.sourceQueries : []).slice(0, 7)) {
+    sourceIndexes.push(add("ACQUIRE_SOURCE_CANDIDATES", {
+      sourceWorkId: query.sourceWorkId,
+      requirementId: query.requirementId,
+      allocationIds: query.allowedAllocationIds || [query.allocationId],
+      allocationId: query.allocationId,
+      queryHash: query.queryHash,
+      strategyFingerprint: query.strategyFingerprint,
+      cycle: query.cycle,
+      mediaType: query.mediaType,
+      provider: query.provider,
+      query: query.query,
+      maxResults: query.maxResults,
+      adaptiveWidening: false,
+      fullCandidateBatchForbidden: true,
+    }, [activateIndex], ["targeted-source-replenishment"], {validation: "s15-deficiency-source-query-v1", exactSourceQueryRequired: true, networkForbiddenUntilActivated: true, transmissionOpened: false, providerCalls: 0}));
+  }
+  const frontierIndex = add("BUILD_S15_NEW_ONLY_REVIEW_FRONTIER", {
+    sourceWorkIds: sourceIndexes.map(index => orderSpecs[index].inputs.sourceWorkId).sort(),
+    exactNewOnly: true,
+    candidateIds: [],
+    allocationIds: intent.allowAllocationIds.slice().sort(),
+    sourceDeficiency: true,
+    fullCandidateBatchForbidden: true,
+    historicalAllocationsForbidden: true,
+    adaptiveWidening: false,
+  }, sourceIndexes, ["s15-new-only-frontier-builder"], {validation: "s15-new-only-review-frontier-v1", exactSourceResultsRequired: true, candidateIdsRequired: true, broadReplayForbidden: true, networkForbidden: true});
+  const orderIds = [];
+  const indexToId = new Map();
+  for (let index = 0; index < orderSpecs.length; index += 1) {
+    const spec = orderSpecs[index];
+    const dependencies = spec.dependencies.map(dep => indexToId.get(dep)).filter(Boolean);
+    const order = makeWorkOrder({root, episode: job.episode, stage: "S15", type: spec.kind, inputs: spec.inputs, inputHashes, dependencies, allowedCapabilities: spec.capabilities, completionContract: spec.completionContract, attemptPolicy: {maxAttempts: 1}});
+    indexToId.set(index, order.id);
+    orderIds.push(order.id);
+    spec.order = order;
+  }
+  let store;
+  try {
+    store = ensureWorkOrders({root, episode: job.episode, jobId: job.jobId, recoveryToken: successorToken, orders: orderSpecs.map(spec => spec.order)});
+  } catch (error) {
+    return {eligible: false, reason: `s15 solver source deficiency work-order persistence failed: ${error.message}`};
+  }
+  const manifestWithOrders = {
+    ...preparation,
+    status: preparation.status || "prepared",
+    sourceOnly: true,
+    transmission: {opened: false, providerCalls: 0, authorized: false},
+    recoveryId: successorRecoveryId,
+    recoveryToken: successorToken,
+    frontierDigest: successorDigest,
+    sourceActivation: {status: "pending", recoveryId: successorRecoveryId, recoveryToken: successorToken, frontierDigest: successorDigest, transmissionOpened: false, providerCalls: 0, networkAllowed: false},
+    antiLoop: {maxCycles: 2, maxConsecutiveNoEdgeCycles: 2, cycle: 1, adaptiveWideningDisabled: true, noYieldCount: 0, stopped: false, lastYieldFingerprint: null, providerQueryCircuit: null, strategyChanged: false, sourceWorkIds: orderSpecs.filter(spec => spec.kind === "ACQUIRE_SOURCE_CANDIDATES").map(spec => spec.inputs.sourceWorkId).sort()},
+    execution: {kind: "s15-source-only-successor-dag-v1", sourcePreparation: true, sourceSeal: true, sourceProof: true, sourceActivation: "pending", newOnlyReviewFrontier: true, networkAllowed: false, providerCalls: 0, orderIds: orderIds.slice(), frontierOrderId: orderIds[frontierIndex], fullCandidateBatchForbidden: true, historicalAllocationsForbidden: true, adaptiveWidening: false},
+    workOrders: {path: `production/jobs/${job.jobId}/work_orders.json`, ids: orderIds.slice(), orderCount: orderIds.length, orderDigest: crypto.createHash("sha256").update(JSON.stringify(orderIds)).digest("hex"), readyCount: Object.values(store.orders || {}).filter(order => orderIds.includes(order.id) && order.status === WorkOrderState.READY).length},
+    createdAt: preparation.createdAt || now(),
+  };
+  try {
+    const written = writeS15DeficiencySuccessorPreparation({root, preparation: manifestWithOrders, manifestPath: relativeManifest});
+    return {eligible: true, reused, reason: "s15-solver-source-deficiency-successor-compiled", manifest: manifestWithOrders, manifestPath: written.manifestPath, manifestSha256: written.manifestSha256, orderIds, frontierOrderId: orderIds[frontierIndex], store, transmission: {opened: false, providerCalls: 0}};
+  } catch (error) {
+    return {eligible: false, reason: `s15 solver source deficiency successor manifest persistence failed: ${error.message}`};
   }
 }
 
@@ -5636,6 +5817,570 @@ export class AutopilotSupervisor {
       }
     }
   }
+  compileS15SolverSourceDeficiencySuccessor({dir, job} = {}) {
+    const compiled = compileS15SolverSourceDeficiencySuccessor({root: this.root, job, now: () => this.timestamp()});
+    if (!compiled?.eligible) return compiled || {eligible: false, reason: "s15 solver source deficiency successor is not eligible"};
+    this.persist(dir, job, {
+      status: "claimed",
+      failure: null,
+      deferredWorker: {status: "deferred-exact-source-successor", nextEligibleAt: null, provider: null, reason: "exact S15 solver deficiency successor is prepared with transmission closed", manifestPath: compiled.manifestPath, manifestSha256: compiled.manifestSha256, recoveryId: compiled.manifest.recoveryId || compiled.manifest.parent?.recoveryId || null, recoveryToken: compiled.manifest.recoveryToken || null, frontierDigest: compiled.manifest.frontierDigest || null, providerCalls: 0, transmissionOpened: false, recordedAt: this.timestamp()},
+      terminalRecoveryProgress: {...(job.state?.terminalRecoveryProgress || {}), sourceDeficiencySuccessorCompiledAt: this.timestamp(), sourceDeficiencySuccessorManifestPath: compiled.manifestPath, sourceDeficiencySuccessorManifestSha256: compiled.manifestSha256, sourceDeficiencySuccessorOrderIds: compiled.orderIds, sourceDeficiencySuccessorFrontierOrderId: compiled.frontierOrderId},
+      qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), typedRecovery: {...(job.state?.qualityGapRecovery?.typedRecovery || {}), status: "source-deficiency-successor-prepared", sourceDeficiencySuccessor: {manifestPath: compiled.manifestPath, manifestSha256: compiled.manifestSha256, orderIds: compiled.orderIds, frontierOrderId: compiled.frontierOrderId, residualNames: compiled.manifest.sourceDeficiency?.zeroEligibleAllocationIds || [], allowAllocationIds: compiled.manifest.allowedAllocationIds || [], sourceQueryCount: Array.isArray(compiled.manifest.sourceQueries) ? compiled.manifest.sourceQueries.length : 0, transmissionOpened: false, providerCalls: 0, recordedAt: this.timestamp()}}},
+    });
+    return compiled;
+  }
+  executeS15SolverSourceDeficiencyDag({dir, job} = {}) {
+    const progress = job?.state?.terminalRecoveryProgress || {};
+    const manifestPath = String(progress.sourceDeficiencySuccessorManifestPath || progress.manifestPath || "").replaceAll("\\", "/");
+    if (!manifestPath) return {handled: false, reason: "source-deficiency successor manifest path is missing"};
+    const manifestFile = path.resolve(this.root, manifestPath), base = path.resolve(this.root);
+    if (manifestFile === base || !manifestFile.startsWith(`${base}${path.sep}`) || !fs.existsSync(manifestFile))
+      return {handled: false, reason: "source-deficiency successor manifest is missing or foreign"};
+    let manifest;
+    try { manifest = readJson(manifestFile); } catch (error) { return {handled: false, reason: `source-deficiency successor manifest is unreadable: ${error.message}`}; }
+    if (manifest.kind !== "s15-exact-deficiency-successor" || manifest.sourceOnly !== true || manifest.episode !== job.episode || manifest.stage !== "S15" || !/^S15R-EP\d{3}-[A-Za-z0-9._:-]{8,200}$/.test(String(manifest.recoveryId || "")) || !/^[a-f0-9]{64}$/.test(String(manifest.frontierDigest || "").toLowerCase()) || !manifest.recoveryToken || manifest.transmission?.opened !== false || Number(manifest.transmission?.providerCalls) !== 0)
+      return {handled: false, reason: "source-deficiency successor manifest identity or closed-transmission seal is invalid"};
+    const actualManifestSha = sha(manifestFile);
+    if (progress.sourceDeficiencySuccessorManifestSha256 && String(progress.sourceDeficiencySuccessorManifestSha256).toLowerCase() !== actualManifestSha)
+      return {handled: false, reason: "source-deficiency successor manifest bytes drifted"};
+    const store = loadWorkOrderStore({root: this.root, episode: job.episode, jobId: job.jobId});
+    const ids = new Set(Array.isArray(manifest.workOrders?.ids) ? manifest.workOrders.ids : []);
+    const owner = `autopilot-source-deficiency-${this.processId}`;
+    const exactOrders = Object.values(store.orders || {}).filter(order => ids.has(order.id) && order.stage === "S15" && order.inputs?.recoveryId === manifest.recoveryId && order.inputs?.recoveryToken === manifest.recoveryToken && String(order.inputs?.frontierDigest || "").toLowerCase() === String(manifest.frontierDigest || "").toLowerCase());
+    if (exactOrders.length !== ids.size) return {handled: false, reason: "source-deficiency successor work-order identity is incomplete"};
+    const persistManifest = (next, patch = {}) => {
+      const written = writeS15DeficiencySuccessorPreparation({root: this.root, preparation: next, manifestPath});
+      const currentJob = json(path.join(dir, "job.json"));
+      this.persist(dir, currentJob, {terminalRecoveryProgress: {...(currentJob.state?.terminalRecoveryProgress || {}), ...patch, sourceDeficiencySuccessorManifestPath: manifestPath, sourceDeficiencySuccessorManifestSha256: written.manifestSha256, manifestPath, manifestSha256: written.manifestSha256, recoveryId: next.recoveryId, recoveryToken: next.recoveryToken, frontierDigest: next.frontierDigest, batchHash: next.current?.batchHash || currentJob.state?.terminalRecoveryProgress?.batchHash}, qualityGapRecovery: {...(currentJob.state?.qualityGapRecovery || {}), typedRecovery: {...(currentJob.state?.qualityGapRecovery?.typedRecovery || {}), status: next.status === "source-activated" ? "source-deficiency-source-activated" : "source-deficiency-successor-prepared", sourceDeficiencySuccessor: {...(currentJob.state?.qualityGapRecovery?.typedRecovery?.sourceDeficiencySuccessor || {}), manifestPath, manifestSha256: written.manifestSha256, transmissionOpened: false, providerCalls: 0}}}});
+      return {written, job: json(path.join(dir, "job.json"))};
+    };
+    const control = type => exactOrders.find(order => order.type === type && order.status === WorkOrderState.READY);
+    const runControl = (order, result) => {
+      claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: manifest.recoveryToken});
+      completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: manifest.recoveryToken, result: {...result, transmissionOpened: false, providerCalls: 0}, evidence: []});
+    };
+    const finalizeNewOnlyFrontier = ({currentManifest, sourceReceipt, receiptPath, receiptSha256, resultingCandidates, resultingCandidatesSha256, providerCallCount}) => {
+      const candidatesRelative = "assets/history/_review/candidates.json";
+      const frontierPath = `assets/history/_review/s15_deficiency_new_only_frontier.${currentManifest.recoveryId}.json`;
+      const sourceByWorkId = new Map((currentManifest.sourceQueries || []).map(row => [String(row.sourceWorkId), row]));
+      // The parent read-only dispatch seal is the authority for the qualified inference
+      // lane.  Static task routing is intentionally not consulted here: it can point at a
+      // stale alias or a source provider and would make the provider-bound handoff lie about
+      // the actual qualified B lane.
+      const configuredInferenceRoutes = (() => {
+        try {
+          const summaryRelative = String(currentManifest.parent?.dispatchSummaryPath || currentManifest.parent?.exactFrontier?.summaryPath || currentManifest.exactFrontier?.summaryPath || "").replaceAll("\\", "/");
+          const summaryPath = path.resolve(this.root, summaryRelative);
+          const summary = readJson(summaryPath);
+          const expectedSummarySha = String(currentManifest.parent?.dispatchSummarySha256 || currentManifest.parent?.exactFrontier?.summarySha256 || currentManifest.exactFrontier?.summarySha256 || "").toLowerCase();
+          if (!summaryRelative || !fs.existsSync(summaryPath) || (expectedSummarySha && sha(summaryPath).toLowerCase() !== expectedSummarySha)) return {};
+          const result = {};
+          for (const capability of ["image-semantic", "temporal-video-review"]) {
+            const row = summary?.routing?.[capability];
+            if (!row || row.routeUnavailableReason) continue;
+            const selected = String(row.selected || "");
+            const adapter = selected.includes("direct") ? row.directQualifiedAdapter : row.omniRoute;
+            const provider = String(adapter?.provider || (adapter === row.omniRoute ? "omniroute" : "")).trim().toLowerCase();
+            const model = String(adapter?.model || "").trim();
+            if (provider && model) result[capability] = {
+              provider,
+              model,
+              actualResolvedProvider: String(adapter?.actualResolvedProvider || adapter?.actualProvider || provider).trim().toLowerCase(),
+              actualResolvedModel: String(adapter?.actualResolvedModel || adapter?.actualModel || model).trim(),
+              route: String(adapter?.route || selected || `${provider}/${model}`),
+              requestedCapability: capability,
+              qualificationFingerprint: String(adapter?.qualificationFingerprint || row.qualificationFingerprint || "").trim() || null,
+              actualQualificationFingerprint: String(adapter?.actualQualificationFingerprint || adapter?.qualificationFingerprint || row.qualificationFingerprint || "").trim() || null,
+              providerProjectKeyBucket: String(adapter?.providerProjectKeyBucket || "").trim() || null,
+              actualProviderProjectKeyBucket: String(adapter?.actualProviderProjectKeyBucket || adapter?.providerProjectKeyBucket || "").trim() || null,
+              adapterContractVersion: String(adapter?.adapterContractVersion || adapter?.contract || row.contract || capability),
+            };
+          }
+          return result;
+        } catch { return {}; }
+      })();
+      const parentDispatchSummaryPath = String(currentManifest.parent?.dispatchSummaryPath || currentManifest.parent?.exactFrontier?.summaryPath || currentManifest.exactFrontier?.summaryPath || "").replaceAll("\\", "/");
+      const parentDispatchSummarySha256 = parentDispatchSummaryPath && fs.existsSync(path.resolve(this.root, parentDispatchSummaryPath)) ? sha(path.resolve(this.root, parentDispatchSummaryPath)) : null;
+      let inferenceRouteSealPath = parentDispatchSummaryPath;
+      let inferenceRouteSealSha256 = parentDispatchSummarySha256;
+      const rows = [...new Map((sourceReceipt.freshRows || [])
+        .filter(row => row && String(row.candidateId || "").trim() && String(row.sourceWorkId || "").trim() && String(row.queryHash || "").trim())
+        .map(row => {
+          const source = sourceByWorkId.get(String(row.sourceWorkId));
+          const reviewContract = "media-review-v4";
+          const artifactHash = /^[a-f0-9]{64}$/i.test(String(row.artifactHash || "")) ? String(row.artifactHash).toLowerCase() : null;
+          const route = configuredInferenceRoutes[String(row.mediaType || source?.mediaType || "image").toLowerCase() === "video" ? "temporal-video-review" : "image-semantic"] || null;
+          return [
+            `${row.allocationId}\u0000${row.candidateId}\u0000${row.sourceWorkId}\u0000${reviewContract}\u0000${artifactHash || ""}`,
+            {
+              allocationId: String(row.allocationId), candidateId: String(row.candidateId), artifactHash,
+              artifactPath: row.artifactPath ? String(row.artifactPath).replaceAll("\\", "/") : null,
+              sourceKey: row.sourceKey || null, mediaType: String(row.mediaType || source?.mediaType || "image").toLowerCase(),
+              reviewContract, sourceWorkId: String(row.sourceWorkId), queryHash: String(row.queryHash),
+              sourceProvider: source?.provider || null, provider: route?.provider || null,
+              inferenceProvider: route?.provider || null, inferenceModel: route?.model || null, inferenceRoute: route?.route || null,
+              inferenceActualResolvedProvider: route?.actualResolvedProvider || route?.provider || null, inferenceActualResolvedModel: route?.actualResolvedModel || route?.model || null,
+              inferenceQualificationFingerprint: route?.qualificationFingerprint || null, inferenceProviderProjectKeyBucket: route?.providerProjectKeyBucket || null, inferenceAdapterContractVersion: route?.adapterContractVersion || null,
+              inferenceActualQualificationFingerprint: route?.actualQualificationFingerprint || route?.qualificationFingerprint || null, inferenceActualProviderProjectKeyBucket: route?.actualProviderProjectKeyBucket || route?.providerProjectKeyBucket || null,
+              requestedCapability: route?.requestedCapability || null, inferenceRouteSealPath, inferenceRouteSealSha256, query: source?.query || null,
+            },
+          ];
+        }))].map(([, row]) => row).sort((a, b) => a.allocationId.localeCompare(b.allocationId) || a.candidateId.localeCompare(b.candidateId) || a.artifactHash.localeCompare(b.artifactHash));
+      // The provider-bound child seal is deliberately not published yet. Until every source row
+      // has a verified local artifact hash, only the immutable parent route seal may authorize
+      // materialization. The final child summary is emitted atomically after the complete staged
+      // frontier is materialized, so no provider/cache consumer can observe a null-hash unit.
+      const successorDispatchSummaryPath = null;
+      const successorDispatchSummarySha256 = null;
+      const frontierBody = {
+        schemaVersion: 1, kind: "s15-deficiency-new-only-review-frontier-v1", episode: job.episode, stage: "S15",
+        recoveryId: currentManifest.recoveryId, recoveryToken: currentManifest.recoveryToken, frontierDigest: currentManifest.frontierDigest,
+        sourceReceiptPath: receiptPath, sourceReceiptSha256: receiptSha256, resultingCandidatesPath: candidatesRelative,
+        resultingCandidatesSha256, resultingBatchHash: String(resultingCandidates?.batchHash || resultingCandidatesSha256),
+        rows, candidateIds: [...new Set(rows.map(row => row.candidateId))].sort(),
+        sourceWorkIds: [...new Set(rows.map(row => row.sourceWorkId))].sort(),
+        historicalArtifactHashes: [...new Set((sourceReceipt.historicalArtifactHashes || []).map(value => String(value || "").toLowerCase()).filter(value => /^[a-f0-9]{64}$/.test(value)))].sort(),
+        historicalCandidateIds: [...new Set((sourceReceipt.historicalCandidateIds || []).map(String).filter(Boolean))].sort(),
+        imageCount: rows.filter(row => row.mediaType !== "video").length, temporalCount: rows.filter(row => row.mediaType === "video").length,
+        inferenceRouteSealPath, inferenceRouteSealSha256, parentDispatchSummaryPath, parentDispatchSummarySha256, successorDispatchSummaryPath, successorDispatchSummarySha256, adaptiveWidening: false, broadReplayForbidden: true, historicalAllocationsForbidden: true,
+      };
+      let frontier = null;
+      const frontierFile = path.resolve(this.root, frontierPath);
+      if (fs.existsSync(frontierFile)) {
+        const existing = readJson(frontierFile);
+        const immutable = {...existing};
+        delete immutable.createdAt;
+        if (JSON.stringify(immutable) !== JSON.stringify(frontierBody)) throw new Error("persisted S15 deficiency new-only frontier is foreign or drifted");
+        frontier = existing;
+      } else {
+        frontier = {...frontierBody, createdAt: this.timestamp()};
+        atomicJson(frontierFile, frontier);
+      }
+      const frontierSha256 = sha(path.resolve(this.root, frontierPath));
+      const storeAfterSource = loadWorkOrderStore({root: this.root, episode: job.episode, jobId: job.jobId});
+      const frontierOrder = Object.values(storeAfterSource.orders || {}).find(order => order.id === currentManifest.execution?.frontierOrderId || (order.type === "BUILD_S15_NEW_ONLY_REVIEW_FRONTIER" && order.inputs?.recoveryId === currentManifest.recoveryId));
+      if (!frontierOrder) throw new Error("S15 deficiency new-only frontier work order is missing after source acquisition");
+      if (rows.length) {
+        if (frontierOrder.status === WorkOrderState.READY) {
+          claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: frontierOrder.id, owner, recoveryToken: currentManifest.recoveryToken});
+          completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: frontierOrder.id, owner, recoveryToken: currentManifest.recoveryToken, result: {kind: "s15-deficiency-new-only-frontier", rowCount: rows.length, imageCount: frontier.imageCount, temporalCount: frontier.temporalCount, resultingBatchHash: frontier.resultingBatchHash}, evidence: [frontierPath, receiptPath, candidatesRelative]});
+        } else if (frontierOrder.status !== WorkOrderState.COMPLETED) throw new Error(`S15 deficiency frontier is not runnable after source acquisition: ${frontierOrder.status}`);
+      } else if (frontierOrder.status === WorkOrderState.READY) {
+        claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: frontierOrder.id, owner, recoveryToken: currentManifest.recoveryToken});
+        failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: frontierOrder.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "no-admissible-new-edge", message: "exact source successor yielded no hash-bound admissible candidate"});
+      } else if (frontierOrder.status !== WorkOrderState.FAILED) throw new Error(`S15 deficiency no-yield frontier is not terminal: ${frontierOrder.status}`);
+      const nextOrderIds = Object.values(storeAfterSource.orders || {}).filter(order => currentManifest.workOrders?.ids?.includes(order.id)).map(order => order.id);
+      const newOrderSpecs = [];
+      // Materialization is the first consumer of metadata-only rows. Bind it to
+      // the immutable source receipt/frontier; candidates.json is deliberately
+      // rebound only after materialization writes its verified artifact hash.
+      // The frontier file is an intentional per-row crash checkpoint and therefore its bytes/SHA
+      // change as materialization progresses. Bind source orders to the immutable receipt only;
+      // the supervisor rechecks the current frontier path/SHA immediately before each adapter.
+      const materializationInputHashes = {[receiptPath]: receiptSha256};
+      const materializationOrderIds = [];
+      for (const row of rows) {
+        const materializeOrder = makeWorkOrder({root: this.root, episode: job.episode, stage: "S15", type: "MATERIALIZE_S15_DEFICIENCY_CANDIDATE", inputs: {batchHash: frontier.resultingBatchHash, recoveryId: currentManifest.recoveryId, recoveryToken: currentManifest.recoveryToken, purpose: "targeted-source-replenishment", frontierDigest: currentManifest.frontierDigest, allocationId: row.allocationId, candidateId: row.candidateId, artifactHash: row.artifactHash, artifactPath: row.artifactPath, sourceWorkId: row.sourceWorkId, queryHash: row.queryHash, reviewContract: row.reviewContract || "media-review-v4", mediaType: row.mediaType, inferenceRouteSealPath: row.inferenceRouteSealPath || inferenceRouteSealPath, inferenceRouteSealSha256: row.inferenceRouteSealSha256 || inferenceRouteSealSha256, historicalArtifactHashes: [...new Set((frontier.historicalArtifactHashes || sourceReceipt.historicalArtifactHashes || []).map(value => String(value || "").toLowerCase()).filter(value => /^[a-f0-9]{64}$/.test(value)))].sort(), newOnly: true}, inputHashes: materializationInputHashes, dependencies: [frontierOrder.id], allowedCapabilities: ["artifact-materialization"], completionContract: {validation: "s15-deficiency-candidate-artifact-v1", exactFrontierRequired: true, sourceWorkId: row.sourceWorkId, artifactHashMayBeEstablished: true}});
+        newOrderSpecs.push(materializeOrder);
+        materializationOrderIds.push(materializeOrder.id);
+      }
+      // Append only this recovery generation.  Passing the rewritten candidate
+      // batch as activeBatchHash would supersede unrelated nonterminal S15 work
+      // orders owned by another recovery; recoveryToken scoping is sufficient
+      // for deterministic identity/reconciliation here.
+      if (newOrderSpecs.length) ensureWorkOrders({root: this.root, episode: job.episode, jobId: job.jobId, recoveryToken: currentManifest.recoveryToken, orders: newOrderSpecs});
+      const persistedIds = [...new Set([...nextOrderIds, ...newOrderSpecs.map(order => order.id)])].sort();
+      const nextManifest = {...currentManifest, sourceAcquisition: {...(currentManifest.sourceAcquisition || {}), frontierPath, frontierSha256, frontierRows: rows, providerCalls: providerCallCount, successorDispatchSummaryPath, successorDispatchSummarySha256, parentDispatchSummaryPath, parentDispatchSummarySha256}, execution: {...(currentManifest.execution || {}), sourceAcquisition: "completed", newOnlyFrontierStatus: rows.length ? "materialization-pending" : "circuit-stopped", newOnlyFrontierPath: frontierPath, newOnlyFrontierSha256: frontierSha256, newOnlyFrontierOrderId: frontierOrder.id, successorDispatchSummaryPath, successorDispatchSummarySha256, parentDispatchSummaryPath, parentDispatchSummarySha256, reviewOrderIds: [], materializationOrderIds: materializationOrderIds.slice().sort(), solverOrderId: null, solverCheckpoint: rows.length ? {kind: "s15-deficiency-materialization-handoff-v1", frontierPath, frontierSha256, resultingCandidatesSha256, successorDispatchSummaryPath, successorDispatchSummarySha256, materializationOrderIds: materializationOrderIds.slice().sort(), broadReplayForbidden: true} : {kind: "s15-deficiency-no-yield-circuit-v1", frontierPath, frontierSha256, broadReplayForbidden: true}, orderIds: persistedIds}, workOrders: {...(currentManifest.workOrders || {}), ids: persistedIds, orderCount: persistedIds.length, orderDigest: crypto.createHash("sha256").update(JSON.stringify(persistedIds)).digest("hex")}};
+      return {nextManifest, frontier, frontierPath, frontierSha256, frontierOrder, newOrderSpecs};
+    };
+    const executeNewOnlyHandoff = ({currentManifest}) => {
+      const execution = currentManifest.execution || {};
+      const status = String(execution.newOnlyFrontierStatus || "");
+      if (!["materialization-pending", "review-pending", "solver-pending", "solver-complete"].includes(status)) return null;
+      const frontierPath = String(execution.newOnlyFrontierPath || "").replaceAll("\\", "/");
+      const frontierFile = path.resolve(this.root, frontierPath);
+      const rootBase = path.resolve(this.root);
+      if (!frontierPath || (frontierFile !== rootBase && !frontierFile.startsWith(`${rootBase}${path.sep}`)) || !fs.existsSync(frontierFile)) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: "new-only-frontier-missing", workerCalls: 0, manifestPath};
+      let frontier = readJson(frontierFile);
+      if (frontier.kind !== "s15-deficiency-new-only-review-frontier-v1" || frontier.recoveryId !== currentManifest.recoveryId || frontier.recoveryToken !== currentManifest.recoveryToken || frontier.frontierDigest !== currentManifest.frontierDigest || sha(frontierFile) !== String(execution.newOnlyFrontierSha256 || "").toLowerCase()) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: "new-only-frontier-identity-mismatch", workerCalls: 0, manifestPath};
+      const candidatesFile = path.resolve(this.root, "assets/history/_review/candidates.json");
+      const relativeInside = value => {
+        const relative = String(value || "").replaceAll("\\", "/");
+        const file = path.resolve(this.root, relative);
+        if (!relative || (file !== rootBase && !file.startsWith(`${rootBase}${path.sep}`))) return null;
+        return {relative, file};
+      };
+      let expectedCandidatesSha = String(frontier.resultingCandidatesSha256 || "").toLowerCase();
+      const recheckExactInputs = () => {
+        const receiptPath = String(frontier.sourceReceiptPath || currentManifest.sourceAcquisition?.receiptPath || "").replaceAll("\\", "/");
+        const receiptFile = relativeInside(receiptPath);
+        const expectedReceiptSha = String(frontier.sourceReceiptSha256 || currentManifest.sourceAcquisition?.receiptSha256 || "").toLowerCase();
+        const expectedRoutePath = String(frontier.inferenceRouteSealPath || "").replaceAll("\\", "/");
+        const routeFile = expectedRoutePath ? relativeInside(expectedRoutePath) : null;
+        const expectedRouteSha = String(frontier.inferenceRouteSealSha256 || "").toLowerCase();
+        if (!receiptFile || !fs.existsSync(receiptFile.file) || !/^[a-f0-9]{64}$/.test(expectedReceiptSha) || sha(receiptFile.file).toLowerCase() !== expectedReceiptSha) return {ok: false, classification: "source-receipt-drift"};
+        if (!fs.existsSync(candidatesFile) || !/^[a-f0-9]{64}$/.test(expectedCandidatesSha) || sha(candidatesFile).toLowerCase() !== expectedCandidatesSha) return {ok: false, classification: "resulting-candidates-drift"};
+        if (!routeFile || !fs.existsSync(routeFile.file) || !/^[a-f0-9]{64}$/.test(expectedRouteSha) || sha(routeFile.file).toLowerCase() !== expectedRouteSha) return {ok: false, classification: "qualified-route-seal-drift"};
+        try {
+          const routeSummary = readJson(routeFile.file);
+          const isSuccessor = routeSummary?.kind === "s15-successor-dispatch-summary-seal-v1";
+          const isParent = routeSummary?.kind === "s15-exact-dispatch-summary-seal-v1";
+          if ((!isSuccessor && !isParent) || routeSummary.episode !== job.episode || routeSummary.stage !== "S15") return {ok: false, classification: "successor-dispatch-summary-identity-mismatch"};
+          if (isSuccessor) {
+            if (routeSummary.recoveryId !== currentManifest.recoveryId || routeSummary.recoveryToken !== currentManifest.recoveryToken || routeSummary.frontierDigest !== currentManifest.frontierDigest) return {ok: false, classification: "successor-dispatch-summary-identity-mismatch"};
+            const parentPath = relativeInside(routeSummary.parentDispatchSummaryPath);
+            if (!parentPath || !fs.existsSync(parentPath.file) || !/^[a-f0-9]{64}$/.test(String(routeSummary.parentDispatchSummarySha256 || "").toLowerCase()) || sha(parentPath.file).toLowerCase() !== String(routeSummary.parentDispatchSummarySha256).toLowerCase()) return {ok: false, classification: "successor-parent-dispatch-seal-drift"};
+            if (!/^[a-f0-9]{64}$/.test(String(routeSummary.batchHash || "").toLowerCase()) || String(routeSummary.batchHash).toLowerCase() !== String(readJson(candidatesFile)?.batchHash || "").toLowerCase()) return {ok: false, classification: "successor-candidate-batch-mismatch"};
+            const batchPath = relativeInside(routeSummary.candidateBatchPath || "assets/history/_review/candidates.json");
+            if (!batchPath || !/^[a-f0-9]{64}$/.test(String(routeSummary.candidateBatchSha256 || "").toLowerCase()) || sha(batchPath.file).toLowerCase() !== String(routeSummary.candidateBatchSha256).toLowerCase()) return {ok: false, classification: "successor-candidate-batch-seal-drift"};
+            const key = row => [row?.allocationId, row?.candidateId, row?.reviewContract || "media-review-v4", row?.artifactHash || "", row?.sourceWorkId].join("\u0000");
+            const expected = new Set((frontier.rows || []).map(key));
+            const actual = new Set((routeSummary.units || []).map(key));
+            if (expected.size !== actual.size || [...expected].some(value => !actual.has(value)) || (routeSummary.units || []).some(unit => !/^[a-f0-9]{64}$/i.test(String(unit?.artifactHash || "")) || !unit?.artifactPath)) return {ok: false, classification: "successor-dispatch-unit-membership-mismatch"};
+          }
+          for (const row of frontier.rows || []) {
+            const capability = String(row.requestedCapability || (row.mediaType === "video" ? "temporal-video-review" : "image-semantic"));
+            const route = routeSummary.routing?.[capability];
+            const selected = String(route?.selected || "");
+            const adapter = selected.includes("direct") ? route?.directQualifiedAdapter : route?.omniRoute;
+            const provider = String(adapter?.provider || (adapter === route?.omniRoute ? "omniroute" : "")).trim().toLowerCase();
+            const model = String(adapter?.model || "").trim();
+            const fingerprint = String(route?.qualificationFingerprint || adapter?.qualificationFingerprint || "").trim();
+            const contract = String(adapter?.adapterContractVersion || adapter?.contract || route?.contract || "").trim();
+            if (!route || !provider || !model || provider !== String(row.inferenceProvider || "").trim().toLowerCase() || model !== String(row.inferenceModel || "").trim() || (row.inferenceQualificationFingerprint && fingerprint !== String(row.inferenceQualificationFingerprint).trim()) || (row.inferenceAdapterContractVersion && contract !== String(row.inferenceAdapterContractVersion).trim())) return {ok: false, classification: "successor-dispatch-route-mismatch"};
+          }
+        } catch { return {ok: false, classification: "successor-dispatch-summary-invalid"}; }
+        return {ok: true};
+      };
+      const initialInputCheck = recheckExactInputs();
+      if (!initialInputCheck.ok) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: initialInputCheck.classification, workerCalls: 0, manifestPath};
+      const findCandidate = row => {
+        const record = readJson(candidatesFile).items?.[row.allocationId];
+        return (record?.candidates || []).find(candidate => String(candidate?.id || "") === String(row.candidateId || "")) || null;
+      };
+      const candidateArtifactPath = candidate => candidate?.artifactPath || candidate?.localPreview || candidate?.localStrip || candidate?.localWaveform || null;
+      const storeNow = () => loadWorkOrderStore({root: this.root, episode: job.episode, jobId: job.jobId});
+      const owner = `autopilot-source-deficiency-handoff-${this.processId}`;
+      // A completed exact successor is a durable idempotent handoff.  Do not
+      // fall through to the legacy source/review paths on restart.
+      if (status === "solver-complete") {
+        const solverPath = String(execution.solverResultPath || "").replaceAll("\\", "/");
+        const solverFile = relativeInside(solverPath);
+        if (!solverFile || !fs.existsSync(solverFile.file) || sha(solverFile.file).toLowerCase() !== String(execution.solverResultSha256 || "").toLowerCase()) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: "solver-result-missing-or-drifted", workerCalls: 0, manifestPath};
+        const solver = execution.solverOrderId ? storeNow().orders?.[execution.solverOrderId] : null;
+        if (!solver || solver.status !== WorkOrderState.COMPLETED || solver.inputs?.recoveryId !== currentManifest.recoveryId || solver.inputs?.recoveryToken !== currentManifest.recoveryToken || solver.inputs?.newOnly !== true) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: "solver-completion-identity-mismatch", workerCalls: 0, manifestPath};
+        return {handled: true, status: "s15-source-deficiency-solver-complete", workerCalls: 0, manifestPath, solverPath, solverOrderId: solver.id};
+      }
+      const materializationIds = Array.isArray(execution.materializationOrderIds) ? execution.materializationOrderIds : [];
+      const materializedRowKey = row => [row?.allocationId, row?.candidateId, row?.sourceWorkId, row?.reviewContract || "media-review-v4"].map(value => String(value || "")).join("\u0000");
+      const sealedTupleDigest = row => crypto.createHash("sha256").update(JSON.stringify({recoveryId: currentManifest.recoveryId, allocationId: row?.allocationId, candidateId: row?.candidateId, artifactHash: row?.artifactHash || null, sourceWorkId: row?.sourceWorkId, reviewContract: row?.reviewContract || "media-review-v4"})).digest("hex");
+      const materializedRows = new Map((execution.materializedRows || []).map(row => [materializedRowKey(row), row]));
+      if (status === "materialization-pending") {
+        for (const orderId of materializationIds) {
+          const order = storeNow().orders?.[orderId];
+          if (!order || order.inputs?.recoveryId !== currentManifest.recoveryId || order.inputs?.recoveryToken !== currentManifest.recoveryToken || order.inputs?.newOnly !== true) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: "new-only-materialization-order-foreign", workerCalls: 0, manifestPath};
+          if (order.status === WorkOrderState.COMPLETED) {
+            materializedRows.set(materializedRowKey(order.inputs), {allocationId: order.inputs.allocationId, candidateId: order.inputs.candidateId, sourceWorkId: order.inputs.sourceWorkId, queryHash: order.inputs.queryHash, reviewContract: order.inputs.reviewContract || "media-review-v4", artifactHash: order.result?.value?.artifactHash || order.inputs.artifactHash || null, artifactPath: order.result?.value?.artifactPath || order.inputs.artifactPath || null});
+            continue;
+          }
+          if (order.status !== WorkOrderState.READY) return {handled: true, status: "s15-source-deficiency-materialization-pending", workerCalls: 0, manifestPath, orderId, orderStatus: order.status};
+          const beforeMaterialization = recheckExactInputs();
+          if (!beforeMaterialization.ok) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: beforeMaterialization.classification, workerCalls: 0, manifestPath, orderId};
+          claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken});
+          let candidate = findCandidate(order.inputs);
+          let artifact = relativeInside(candidateArtifactPath(candidate));
+          if (!artifact || !fs.existsSync(artifact.file)) {
+            const currentFrontierSha = sha(frontierFile).toLowerCase();
+            const step = {id: `s15-deficiency-materialize-${String(order.inputs.candidateId).replace(/[^A-Za-z0-9._:-]/g, "-")}`, kind: "exact-source-deficiency-materialization", packageScript: "history:strips", args: ["--frontier", "--episode", job.episode, "--s15-exact-frontier", frontierPath, "--s15-exact-frontier-sha256", currentFrontierSha], env: {S15_EXACT_FRONTIER_PATH: frontierPath, S15_EXACT_FRONTIER_SHA256: currentFrontierSha, S15_EXACT_NEW_ONLY_FRONTIER: frontierPath, S15_EXACT_NEW_ONLY_FRONTIER_SHA256: currentFrontierSha, S15_EXACT_SOURCE_WORK_ID: String(order.inputs.sourceWorkId), S15_EXACT_ALLOCATION_ID: String(order.inputs.allocationId), S15_EXACT_CANDIDATE_ID: String(order.inputs.candidateId), S15_EXACT_RECOVERY_ID: String(currentManifest.recoveryId), S15_EXACT_REVIEW_CONTRACT: "media-review-v4"}};
+            const result = this.executor.runPackage({root: this.root, episode: job.episode, stage: {id: "S15"}, step, script: step.packageScript, args: step.args, env: step.env});
+            const normalized = normalizeS15ExactPackageResult(result);
+          if (!normalized.ok) { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, classification: result?.classification || "exact-materialization-result-invalid", message: normalized.error}); return {handled: true, status: "s15-source-deficiency-materialization-failed", workerCalls: 1, manifestPath, error: normalized.error}; }
+            candidate = findCandidate(order.inputs);
+            artifact = relativeInside(candidateArtifactPath(candidate));
+          }
+          if (!artifact || !fs.existsSync(artifact.file) || !fs.statSync(artifact.file).isFile()) { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "materialization-missing-artifact", message: `exact candidate artifact is missing for ${order.inputs.candidateId}`}); return {handled: true, status: "s15-source-deficiency-materialization-failed", workerCalls: 0, manifestPath, error: `exact candidate artifact is missing for ${order.inputs.candidateId}`}; }
+          const artifactHash = sha(artifact.file);
+          const historicalArtifactHashes = new Set((frontier.historicalArtifactHashes || currentManifest.sourceAcquisition?.historicalArtifactHashes || []).map(value => String(value || "").toLowerCase()).filter(value => /^[a-f0-9]{64}$/.test(value)));
+          // A metadata-only source row is not fresh evidence until its local bytes
+          // are materialized.  Re-check the sealed global historical set at this
+          // point because a provider can return bytes equal to an old artifact even
+          // when the source response carried no hash.  Preserve the raw candidate
+          // history, but never publish a provider-bound summary for this edge.
+          if (historicalArtifactHashes.has(String(artifactHash).toLowerCase())) {
+            failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "historical-artifact-reuse", message: `materialized artifact hash is historically prohibited for ${order.inputs.candidateId}`});
+            return {handled: true, status: "s15-source-deficiency-materialization-failed", workerCalls: 0, manifestPath, errorClass: "historical-artifact-reuse", error: "materialized artifact hash is historically prohibited", candidateId: order.inputs.candidateId, artifactHash};
+          }
+          if (order.inputs.artifactHash && String(order.inputs.artifactHash).toLowerCase() !== artifactHash.toLowerCase()) { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "artifact-hash-mismatch", message: `materialized artifact hash differs for ${order.inputs.candidateId}`}); return {handled: true, status: "s15-source-deficiency-materialization-failed", workerCalls: 0, manifestPath, error: "materialized artifact hash mismatch"}; }
+          const currentCandidates = readJson(candidatesFile);
+          const record = currentCandidates.items?.[order.inputs.allocationId];
+          const target = (record?.candidates || []).find(value => String(value?.id || "") === String(order.inputs.candidateId));
+          if (!target) { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "candidate-missing", message: `candidate ${order.inputs.candidateId} is absent from its exact allocation`}); return {handled: true, status: "s15-source-deficiency-materialization-failed", workerCalls: 0, manifestPath, error: "candidate missing from exact allocation"}; }
+          target.artifactPath = artifact.relative; target.localPreview = artifact.relative; target.artifactHash = artifactHash;
+          currentCandidates.batchHash = computeBatchHash(currentCandidates); atomicJson(candidatesFile, currentCandidates);
+          expectedCandidatesSha = sha(candidatesFile).toLowerCase();
+          materializedRows.set(materializedRowKey(order.inputs), {allocationId: order.inputs.allocationId, candidateId: order.inputs.candidateId, sourceWorkId: order.inputs.sourceWorkId, queryHash: order.inputs.queryHash, reviewContract: order.inputs.reviewContract || "media-review-v4", artifactHash, artifactPath: artifact.relative});
+          completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, result: {kind: "s15-deficiency-candidate-materialized", allocationId: order.inputs.allocationId, candidateId: order.inputs.candidateId, artifactHash, artifactPath: artifact.relative}, evidence: [artifact.relative, "assets/history/_review/candidates.json", frontierPath]});
+          // Checkpoint the candidate bytes and exact frontier together after each completed unit.
+          // A process crash between units therefore resumes from the new candidates SHA without
+          // replaying a completed materialization or treating the staged batch as drifted.
+          const checkpointRows = frontier.rows.map(row => ({...row, ...(materializedRows.get(materializedRowKey(row)) || {})}));
+          frontier = {...frontier, rows: checkpointRows, resultingCandidatesSha256: expectedCandidatesSha, resultingBatchHash: String(currentCandidates.batchHash || expectedCandidatesSha), materializedRows: checkpointRows, materializedCount: checkpointRows.filter(row => /^[a-f0-9]{64}$/i.test(String(row.artifactHash || "")) && row.artifactPath).length};
+          frontier.candidateIds = [...new Set(checkpointRows.map(row => row.candidateId))].sort();
+          frontier.sourceWorkIds = [...new Set(checkpointRows.map(row => row.sourceWorkId))].sort();
+          atomicJson(frontierFile, frontier);
+          const checkpointFrontierSha = sha(frontierFile);
+          persistManifest({...currentManifest, execution: {...execution, newOnlyFrontierStatus: "materialization-pending", newOnlyFrontierSha256: checkpointFrontierSha, resultingCandidatesSha256: expectedCandidatesSha, materializedRows: checkpointRows}}, {sourceDeficiencyNewOnlyFrontierSha256: checkpointFrontierSha, sourceDeficiencyResultingCandidatesSha256: expectedCandidatesSha, sourceDeficiencyMaterializedRows: checkpointRows, sourceDeficiencyNewOnlyStatus: "materialization-pending"});
+        }
+        const updatedRows = frontier.rows.map(row => ({...row, ...(materializedRows.get(materializedRowKey(row)) || {})}));
+        if (updatedRows.some(row => !/^[a-f0-9]{64}$/i.test(String(row.artifactHash || "")) || !row.artifactPath)) return {handled: true, status: "s15-source-deficiency-materialization-pending", workerCalls: 0, manifestPath, materializedCount: materializedRows.size};
+        const updatedCandidatesSha = sha(candidatesFile);
+        const updatedCandidates = readJson(candidatesFile);
+        const parentSummaryPath = String(frontier.parentDispatchSummaryPath || currentManifest.parentDispatchSummaryPath || currentManifest.parent?.dispatchSummaryPath || "").replaceAll("\\", "/");
+        const parentSummaryFile = parentSummaryPath ? path.resolve(this.root, parentSummaryPath) : null;
+        const parentSummary = parentSummaryFile && fs.existsSync(parentSummaryFile) ? readJson(parentSummaryFile) : null;
+        if (!parentSummary || parentSummary.kind !== "s15-exact-dispatch-summary-seal-v1") return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: "parent-dispatch-summary-missing", workerCalls: 0, manifestPath};
+        const successorDispatchSummaryPath = `build/runtime/maintenance/s15_successor_dispatch_summary.${currentManifest.recoveryId}.json`;
+        const successorDispatchSummaryFile = path.resolve(this.root, successorDispatchSummaryPath);
+        const successorRouting = {};
+        for (const row of updatedRows) {
+          const capability = String(row.requestedCapability || (row.mediaType === "video" ? "temporal-video-review" : "image-semantic"));
+          if (successorRouting[capability]) continue;
+          successorRouting[capability] = parentSummary.routing?.[capability] || {selected: row.inferenceRoute, qualificationFingerprint: row.inferenceQualificationFingerprint, contract: row.inferenceAdapterContractVersion, omniRoute: {provider: row.inferenceProvider, model: row.inferenceModel, actualResolvedProvider: row.inferenceActualResolvedProvider || row.inferenceProvider, actualResolvedModel: row.inferenceActualResolvedModel || row.inferenceModel, route: row.inferenceRoute, qualificationFingerprint: row.inferenceQualificationFingerprint, actualQualificationFingerprint: row.inferenceActualQualificationFingerprint || row.inferenceQualificationFingerprint, providerProjectKeyBucket: row.inferenceProviderProjectKeyBucket || null, actualProviderProjectKeyBucket: row.inferenceActualProviderProjectKeyBucket || row.inferenceProviderProjectKeyBucket || null, adapterContractVersion: row.inferenceAdapterContractVersion}};
+        }
+        const successorDispatchSummary = {schemaVersion: 1, kind: "s15-successor-dispatch-summary-seal-v1", status: "read-only-plan", episode: job.episode, stage: "S15", recoveryId: currentManifest.recoveryId, recoveryToken: currentManifest.recoveryToken, frontierDigest: currentManifest.frontierDigest, parentDispatchSummaryPath: parentSummaryPath, parentDispatchSummarySha256: sha(parentSummaryFile), batchHash: String(updatedCandidates.batchHash || updatedCandidatesSha), candidateBatchPath: "assets/history/_review/candidates.json", candidateBatchSha256: updatedCandidatesSha, units: updatedRows.map(row => ({allocationIds: [row.allocationId], allocationId: row.allocationId, candidateId: row.candidateId, artifactHash: row.artifactHash, artifactPath: row.artifactPath, sourceWorkId: row.sourceWorkId, reviewContract: row.reviewContract, capability: row.requestedCapability || (row.mediaType === "video" ? "temporal-video-review" : "image-semantic"), modality: row.mediaType === "video" ? "video" : "image"})), routing: successorRouting, transmissionOpened: false, providerCalls: 0, adaptiveWidening: false, broadReplayForbidden: true};
+        atomicJson(successorDispatchSummaryFile, successorDispatchSummary);
+        const successorDispatchSummarySha256 = sha(successorDispatchSummaryFile);
+        for (const row of updatedRows) { row.inferenceRouteSealPath = successorDispatchSummaryPath; row.inferenceRouteSealSha256 = successorDispatchSummarySha256; }
+        const updatedFrontier = {...frontier, rows: updatedRows, successorDispatchSummaryPath, successorDispatchSummarySha256, inferenceRouteSealPath: successorDispatchSummaryPath, inferenceRouteSealSha256: successorDispatchSummarySha256, resultingCandidatesSha256: updatedCandidatesSha, resultingBatchHash: String(updatedCandidates.batchHash || updatedCandidatesSha), materializedAt: this.timestamp(), imageCount: updatedRows.filter(row => row.mediaType !== "video").length, temporalCount: updatedRows.filter(row => row.mediaType === "video").length};
+        updatedFrontier.candidateIds = [...new Set(updatedRows.map(row => row.candidateId))].sort(); updatedFrontier.sourceWorkIds = [...new Set(updatedRows.map(row => row.sourceWorkId))].sort(); atomicJson(frontierFile, updatedFrontier);
+        const updatedFrontierSha = sha(frontierFile), candidatesSha = sha(candidatesFile), receiptPath = String(currentManifest.sourceAcquisition?.receiptPath || "").replaceAll("\\", "/"), receiptSha = String(currentManifest.sourceAcquisition?.receiptSha256 || "").toLowerCase();
+        const reviewOrderIds = [], reviewOrders = [], reviewInputHashes = {["assets/history/_review/candidates.json"]: candidatesSha, [frontierPath]: updatedFrontierSha, [receiptPath]: receiptSha, [successorDispatchSummaryPath]: successorDispatchSummarySha256};
+        for (const row of updatedRows) {
+          const materializeOrderId = materializationIds.find(id => {
+            const inputs = storeNow().orders?.[id]?.inputs;
+            return inputs && materializedRowKey(inputs) === materializedRowKey(row);
+          });
+          const reviewOrder = makeWorkOrder({root: this.root, episode: job.episode, stage: "S15", type: "REVIEW_S15_DEFICIENCY_NEW_ONLY", inputs: {batchHash: updatedFrontier.resultingBatchHash, recoveryId: currentManifest.recoveryId, recoveryToken: currentManifest.recoveryToken, purpose: "candidate-review", frontierDigest: currentManifest.frontierDigest, allocationId: row.allocationId, candidateId: row.candidateId, artifactHash: row.artifactHash, artifactPath: row.artifactPath, sourceWorkId: row.sourceWorkId, queryHash: row.queryHash, sourceProvider: row.sourceProvider || null, inferenceProvider: row.inferenceProvider || row.provider || null, inferenceModel: row.inferenceModel || null, inferenceRoute: row.inferenceRoute || null, inferenceActualResolvedProvider: row.inferenceActualResolvedProvider || row.inferenceProvider || row.provider || null, inferenceActualResolvedModel: row.inferenceActualResolvedModel || row.inferenceModel || null, inferenceQualificationFingerprint: row.inferenceQualificationFingerprint || null, inferenceProviderProjectKeyBucket: row.inferenceProviderProjectKeyBucket || null, inferenceActualQualificationFingerprint: row.inferenceActualQualificationFingerprint || row.inferenceQualificationFingerprint || null, inferenceActualProviderProjectKeyBucket: row.inferenceActualProviderProjectKeyBucket || row.inferenceProviderProjectKeyBucket || null, inferenceAdapterContractVersion: row.inferenceAdapterContractVersion || null, inferenceRouteSealPath: row.inferenceRouteSealPath || updatedFrontier.inferenceRouteSealPath || null, inferenceRouteSealSha256: row.inferenceRouteSealSha256 || updatedFrontier.inferenceRouteSealSha256 || null, provider: row.inferenceProvider || row.provider || null, reviewContract: row.reviewContract, mediaType: row.mediaType, newOnly: true}, inputHashes: reviewInputHashes, dependencies: [materializeOrderId], allowedCapabilities: [row.mediaType === "video" ? "temporal-video-review" : "multimodal-review"], completionContract: {validation: row.mediaType === "video" ? "gemini-live-action-window-v1" : "media-review-v4", exactFrontierRequired: true, sourceWorkId: row.sourceWorkId, artifactHash: row.artifactHash, inferenceProvider: row.inferenceProvider || row.provider || null, inferenceModel: row.inferenceModel || null, inferenceRoute: row.inferenceRoute || null, inferenceActualResolvedProvider: row.inferenceActualResolvedProvider || row.inferenceProvider || row.provider || null, inferenceActualResolvedModel: row.inferenceActualResolvedModel || row.inferenceModel || null, qualificationFingerprint: row.inferenceQualificationFingerprint || null, providerProjectKeyBucket: row.inferenceProviderProjectKeyBucket || null, actualQualificationFingerprint: row.inferenceActualQualificationFingerprint || row.inferenceQualificationFingerprint || null, actualProviderProjectKeyBucket: row.inferenceActualProviderProjectKeyBucket || row.inferenceProviderProjectKeyBucket || null}});
+          reviewOrders.push(reviewOrder); reviewOrderIds.push(reviewOrder.id);
+        }
+        const solverTupleDigest = crypto.createHash("sha256").update(JSON.stringify(updatedRows.map(row => ({allocationId: row.allocationId, candidateId: row.candidateId, artifactHash: row.artifactHash, sourceWorkId: row.sourceWorkId, reviewContract: row.reviewContract || "media-review-v4"})).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))))).digest("hex");
+        const solverResultPath = `assets/history/_review/s15_deficiency_solver_result.${currentManifest.recoveryId}.${solverTupleDigest}.json`;
+        const solverOrder = makeWorkOrder({root: this.root, episode: job.episode, stage: "S15", type: "SOLVE_S15_DEFICIENCY_NEW_ONLY", inputs: {batchHash: updatedFrontier.resultingBatchHash, recoveryId: currentManifest.recoveryId, recoveryToken: currentManifest.recoveryToken, purpose: "targeted-source-replenishment", frontierDigest: currentManifest.frontierDigest, frontierPath, frontierSha256: updatedFrontierSha, resultingCandidatesSha256: candidatesSha, reviewOrderIds: reviewOrderIds.slice().sort(), materializationOrderIds: materializationIds.slice().sort(), solverResultPath, newOnly: true, broadReplayForbidden: true}, inputHashes: reviewInputHashes, dependencies: reviewOrderIds, allowedCapabilities: ["global-assignment-solver"], completionContract: {validation: "s15-deficiency-new-only-solver-v1", exactFrontierRequired: true, reviewedEdgesOnly: true, broadReplayForbidden: true}});
+        ensureWorkOrders({root: this.root, episode: job.episode, jobId: job.jobId, recoveryToken: currentManifest.recoveryToken, orders: [...reviewOrders, solverOrder]});
+        const next = {...currentManifest, execution: {...execution, newOnlyFrontierStatus: "review-pending", newOnlyFrontierSha256: updatedFrontierSha, successorDispatchSummaryPath, successorDispatchSummarySha256, reviewOrderIds: reviewOrderIds.slice().sort(), solverOrderId: solverOrder.id, solverResultPath, solverCheckpoint: {kind: "s15-deficiency-new-only-solver-handoff-v1", frontierPath, frontierSha256: updatedFrontierSha, resultingCandidatesSha256: candidatesSha, successorDispatchSummaryPath, successorDispatchSummarySha256, reviewOrderIds: reviewOrderIds.slice().sort(), solverOrderId: solverOrder.id, solverResultPath, broadReplayForbidden: true, reviewedEdgesOnly: true}, materializedRows: updatedRows}, workOrders: {...(currentManifest.workOrders || {}), ids: [...new Set([...(currentManifest.workOrders?.ids || []), ...reviewOrderIds, solverOrder.id])].sort()}};
+        const persisted = persistManifest(next, {sourceDeficiencyNewOnlyFrontierSha256: updatedFrontierSha, sourceDeficiencyMaterializedRows: updatedRows, sourceDeficiencyNewOnlyStatus: "review-pending"});
+        return {handled: true, status: "s15-source-deficiency-materialized", workerCalls: 1, manifestPath, frontierPath, reviewOrderIds, solverOrderId: solverOrder.id, manifestSha256: persisted.written.manifestSha256};
+      }
+      const reviewIds = Array.isArray(execution.reviewOrderIds) ? execution.reviewOrderIds : [];
+      if (status === "review-pending") {
+        const beforeReview = recheckExactInputs();
+        if (!beforeReview.ok) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: beforeReview.classification, workerCalls: 0, manifestPath};
+        for (const orderId of reviewIds) {
+          const order = storeNow().orders?.[orderId];
+          if (!order || order.inputs?.recoveryId !== currentManifest.recoveryId || order.inputs?.recoveryToken !== currentManifest.recoveryToken || order.inputs?.newOnly !== true) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: "new-only-review-order-foreign", workerCalls: 0, manifestPath};
+          if (order.status === WorkOrderState.COMPLETED) continue;
+          if (order.status !== WorkOrderState.READY) return {handled: true, status: "s15-source-deficiency-review-pending", workerCalls: 0, manifestPath, orderId, orderStatus: order.status};
+          const beforeProvider = recheckExactInputs();
+          if (!beforeProvider.ok) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: beforeProvider.classification, workerCalls: 0, manifestPath, orderId};
+          const artifact = relativeInside(order.inputs.artifactPath);
+          if (!artifact || !fs.existsSync(artifact.file) || sha(artifact.file).toLowerCase() !== String(order.inputs.artifactHash).toLowerCase()) return {handled: true, status: "s15-source-deficiency-review-blocked", classification: "artifact-hash-mismatch", workerCalls: 0, manifestPath, orderId};
+          const sourceProvider = String(order.inputs.sourceProvider || "").trim().toLowerCase();
+          const provider = String(order.inputs.inferenceProvider || "").trim().toLowerCase();
+          const model = String(order.inputs.inferenceModel || "").trim();
+          const route = String(order.inputs.inferenceRoute || "").trim();
+          const fingerprint = String(order.inputs.inferenceQualificationFingerprint || "").trim();
+          if (!sourceProvider || !provider || !model || !route || !fingerprint || provider === sourceProvider) return {handled: true, status: "s15-source-deficiency-review-route-mismatch", classification: "inference-provider-mismatch", workerCalls: 0, manifestPath, orderId, sourceProvider, inferenceProvider: provider, inferenceModel: model, inferenceRoute: route};
+          if (!mediaReviewTransmissionAuthority(this.root, {episode: job.episode, purpose: "candidate-review", provider})) return {handled: true, status: "deferred-source-deficiency-review-transmission-closed", classification: "review-transmission-closed", workerCalls: 0, manifestPath, orderId, provider};
+          claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken});
+          const reviewTupleDigest = sealedTupleDigest(order.inputs);
+          const verdictPath = `assets/history/_review/s15_deficiency_verdict.${currentManifest.recoveryId}.${reviewTupleDigest}.json`;
+          const step = {id: `s15-deficiency-review-${reviewTupleDigest.slice(0, 16)}`, kind: "exact-source-deficiency-review", packageScript: "media:review:llm", args: ["--frontier", "--episode", job.episode, "--s15-exact-frontier", frontierPath, "--s15-exact-frontier-sha256", String(execution.newOnlyFrontierSha256 || ""), "--s15-exact-verdict", verdictPath], env: {S15_EXACT_FRONTIER_PATH: frontierPath, S15_EXACT_FRONTIER_SHA256: String(execution.newOnlyFrontierSha256 || "").toLowerCase(), S15_EXACT_NEW_ONLY_FRONTIER: frontierPath, S15_EXACT_NEW_ONLY_FRONTIER_SHA256: String(execution.newOnlyFrontierSha256 || "").toLowerCase(), S15_EXACT_SOURCE_WORK_ID: String(order.inputs.sourceWorkId), S15_EXACT_ALLOCATION_ID: String(order.inputs.allocationId), S15_EXACT_CANDIDATE_ID: String(order.inputs.candidateId), S15_EXACT_RECOVERY_ID: String(currentManifest.recoveryId), S15_EXACT_RECOVERY_TOKEN: String(currentManifest.recoveryToken), S15_EXACT_FRONTIER_DIGEST: String(currentManifest.frontierDigest), S15_EXACT_REVIEW_CONTRACT: String(order.inputs.reviewContract || "media-review-v4"), S15_EXACT_VERDICT_PATH: verdictPath, S15_EXACT_INFERENCE_PROVIDER: provider, S15_EXACT_INFERENCE_MODEL: model, S15_EXACT_INFERENCE_ROUTE: route, S15_EXACT_INFERENCE_ACTUAL_RESOLVED_PROVIDER: String(order.inputs.inferenceActualResolvedProvider || provider), S15_EXACT_INFERENCE_ACTUAL_RESOLVED_MODEL: String(order.inputs.inferenceActualResolvedModel || model), S15_EXACT_INFERENCE_QUALIFICATION_FINGERPRINT: fingerprint, S15_EXACT_INFERENCE_PROVIDER_PROJECT_KEY_BUCKET: String(order.inputs.inferenceProviderProjectKeyBucket || ""), S15_EXACT_INFERENCE_ACTUAL_QUALIFICATION_FINGERPRINT: String(order.inputs.inferenceActualQualificationFingerprint || fingerprint), S15_EXACT_INFERENCE_ACTUAL_PROVIDER_PROJECT_KEY_BUCKET: String(order.inputs.inferenceActualProviderProjectKeyBucket || order.inputs.inferenceProviderProjectKeyBucket || ""), S15_EXACT_DISPATCH_SUMMARY_PATH: String(execution.successorDispatchSummaryPath || frontier.inferenceRouteSealPath || ""), S15_EXACT_DISPATCH_SUMMARY_SHA256: String(execution.successorDispatchSummarySha256 || frontier.inferenceRouteSealSha256 || "").toLowerCase()}};
+          const result = this.executor.runPackage({root: this.root, episode: job.episode, stage: {id: "S15"}, step, script: step.packageScript, args: step.args, env: step.env});
+          if (!result?.ok) { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, classification: result?.classification || "exact-review-failed", message: result?.error || "exact new-only review failed"}); return {handled: true, status: "s15-source-deficiency-review-failed", workerCalls: 1, manifestPath, error: result?.error || "exact new-only review failed"}; }
+          const normalized = normalizeS15ExactPackageResult(result);
+          if (!normalized.ok) { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "exact-review-result-invalid", message: normalized.error}); return {handled: true, status: "s15-source-deficiency-review-failed", workerCalls: 1, manifestPath, error: normalized.error}; }
+          const packageValue = normalized.value;
+          const returnedVerdictPath = packageValue?.verdictPath || step.env.S15_EXACT_VERDICT_PATH;
+          const verdict = packageValue?.reviewVerdict || (returnedVerdictPath && fs.existsSync(path.resolve(this.root, returnedVerdictPath)) ? readJson(path.resolve(this.root, returnedVerdictPath)) : null);
+          const expectedActualProvider = String(order.inputs.inferenceActualResolvedProvider || provider).trim().toLowerCase();
+          const expectedActualModel = String(order.inputs.inferenceActualResolvedModel || order.inputs.inferenceModel || "").trim();
+          const expectedActualFingerprint = String(order.inputs.inferenceActualQualificationFingerprint || fingerprint).trim();
+          const expectedActualBucket = String(order.inputs.inferenceActualProviderProjectKeyBucket || order.inputs.inferenceProviderProjectKeyBucket || "").trim();
+          const verdictActualProvider = String(verdict?.actualResolvedProvider || "").trim().toLowerCase();
+          const verdictActualModel = String(verdict?.actualResolvedModel || "").trim();
+          const verdictActualFingerprint = String(verdict?.actualQualificationFingerprint || verdict?.qualificationFingerprint || "").trim();
+          const verdictActualBucket = String(verdict?.actualProviderProjectKeyBucket || verdict?.providerProjectKeyBucket || "").trim();
+          if (!verdict || verdict.admissible !== true || verdict.candidateId !== order.inputs.candidateId || verdict.allocationId !== order.inputs.allocationId || String(verdict.sourceWorkId || "") !== String(order.inputs.sourceWorkId || "") || String(verdict.artifactHash || "").toLowerCase() !== String(order.inputs.artifactHash).toLowerCase() || String(verdict.provider || "").toLowerCase() !== provider || String(verdict.model || "") !== String(order.inputs.inferenceModel || "") || String(verdict.reviewContract || "") !== String(order.inputs.reviewContract || "") || String(verdict.recoveryId || currentManifest.recoveryId) !== currentManifest.recoveryId || !verdictActualProvider || verdictActualProvider !== expectedActualProvider || !verdictActualModel || verdictActualModel !== expectedActualModel || !expectedActualFingerprint || verdictActualFingerprint !== expectedActualFingerprint || !expectedActualBucket || verdictActualBucket !== expectedActualBucket) { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "inadmissible-review-verdict", message: "new-only review did not return an admissible hash-bound/provider-bound verdict"}); return {handled: true, status: "s15-source-deficiency-review-failed", workerCalls: 1, manifestPath, error: "inadmissible, provider-mismatched, or missing hash-bound review verdict"}; }
+          const persistedVerdictPath = String(returnedVerdictPath || verdictPath).replaceAll("\\", "/");
+          const verdictFile = path.resolve(this.root, persistedVerdictPath); if (!fs.existsSync(verdictFile)) atomicJson(verdictFile, {...verdict, schemaVersion: 1, kind: "s15-deficiency-review-verdict-v1", recoveryId: currentManifest.recoveryId, recoveryToken: currentManifest.recoveryToken, frontierDigest: currentManifest.frontierDigest, reviewContract: order.inputs.reviewContract, sourceWorkId: order.inputs.sourceWorkId});
+          completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, result: {kind: "s15-deficiency-review-admitted", candidateId: order.inputs.candidateId, allocationId: order.inputs.allocationId, artifactHash: order.inputs.artifactHash, verdictPath: persistedVerdictPath}, evidence: [persistedVerdictPath, order.inputs.artifactPath, frontierPath]});
+        }
+        const next = {...currentManifest, execution: {...execution, newOnlyFrontierStatus: "solver-pending", reviewedRows: reviewIds.map(orderId => storeNow().orders?.[orderId]?.result?.value || null).filter(Boolean)}};
+        const persisted = persistManifest(next, {sourceDeficiencyNewOnlyStatus: "solver-pending"});
+        return {handled: true, status: "s15-source-deficiency-reviewed", workerCalls: 1, manifestPath, solverOrderId: execution.solverOrderId, manifestSha256: persisted.written.manifestSha256};
+      }
+      if (status === "solver-pending") {
+        const solver = storeNow().orders?.[execution.solverOrderId];
+        if (!solver || solver.inputs?.recoveryId !== currentManifest.recoveryId || solver.inputs?.recoveryToken !== currentManifest.recoveryToken || solver.inputs?.newOnly !== true) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: "new-only-solver-order-foreign", workerCalls: 0, manifestPath};
+        if (solver.status !== WorkOrderState.READY) return {handled: true, status: "s15-source-deficiency-solver-pending", workerCalls: 0, manifestPath, orderStatus: solver.status};
+        claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: solver.id, owner, recoveryToken: currentManifest.recoveryToken});
+        const solverPath = String(execution.solverResultPath || solver.inputs?.solverResultPath || `assets/history/_review/s15_deficiency_solver_result.${currentManifest.recoveryId}.${String(currentManifest.frontierDigest).slice(0, 64)}.json`).replaceAll("\\", "/");
+        const step = {id: "s15-deficiency-new-only-solver", kind: "exact-global-assignment-solver", packageScript: "media:review:llm", args: ["--frontier", "--episode", job.episode, "--s15-exact-frontier", frontierPath, "--s15-exact-frontier-sha256", String(execution.newOnlyFrontierSha256 || ""), "--s15-exact-solver-result", solverPath], env: {S15_EXACT_FRONTIER_PATH: frontierPath, S15_EXACT_FRONTIER_SHA256: String(execution.newOnlyFrontierSha256 || "").toLowerCase(), S15_EXACT_NEW_ONLY_FRONTIER: frontierPath, S15_EXACT_NEW_ONLY_FRONTIER_SHA256: String(execution.newOnlyFrontierSha256 || "").toLowerCase(), S15_EXACT_SOLVER_ORDER_ID: solver.id, S15_EXACT_RECOVERY_ID: String(currentManifest.recoveryId), S15_EXACT_RECOVERY_TOKEN: String(currentManifest.recoveryToken), S15_EXACT_FRONTIER_DIGEST: String(currentManifest.frontierDigest), S15_EXACT_SOLVER_RESULT_PATH: solverPath, S15_EXACT_DISPATCH_SUMMARY_PATH: String(execution.successorDispatchSummaryPath || frontier.inferenceRouteSealPath || ""), S15_EXACT_DISPATCH_SUMMARY_SHA256: String(execution.successorDispatchSummarySha256 || frontier.inferenceRouteSealSha256 || "").toLowerCase()}};
+        const result = this.executor.runPackage({root: this.root, episode: job.episode, stage: {id: "S15"}, step, script: step.packageScript, args: step.args, env: step.env});
+        if (!result?.ok) { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: solver.id, owner, recoveryToken: currentManifest.recoveryToken, classification: result?.classification || "exact-solver-failed", message: result?.error || "exact new-only solver failed"}); return {handled: true, status: "s15-source-deficiency-solver-failed", workerCalls: 1, manifestPath, error: result?.error || "exact new-only solver failed"}; }
+        const normalized = normalizeS15ExactPackageResult(result);
+        if (!normalized.ok) { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: solver.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "exact-solver-result-invalid", message: normalized.error}); return {handled: true, status: "s15-source-deficiency-solver-failed", workerCalls: 1, manifestPath, error: normalized.error}; }
+        const packageValue = normalized.value;
+        const returnedSolverPath = packageValue?.solverResultPath || step.env.S15_EXACT_SOLVER_RESULT_PATH;
+        const solverResult = packageValue?.solverResult || (returnedSolverPath && fs.existsSync(path.resolve(this.root, returnedSolverPath)) ? readJson(path.resolve(this.root, returnedSolverPath)) : null);
+        if (!solverResult || solverResult.admittedEdgeCount < 1 || solverResult.reviewedEdgesOnly !== true || solverResult.recoveryId !== currentManifest.recoveryId || solverResult.recoveryToken !== currentManifest.recoveryToken || solverResult.frontierDigest !== currentManifest.frontierDigest || (solverResult.frontierDigest && String(solverResult.frontierDigest).toLowerCase() !== String(frontier.frontierDigest).toLowerCase())) { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: solver.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "solver-result-invalid", message: "new-only solver did not publish an identity-bound residual result"}); return {handled: true, status: "s15-source-deficiency-solver-failed", workerCalls: 1, manifestPath, error: "invalid new-only solver result"}; }
+        const persistedSolverPath = String(returnedSolverPath || `assets/history/_review/s15_deficiency_solver_result.${currentManifest.recoveryId}.json`).replaceAll("\\", "/"); const solverFile = path.resolve(this.root, persistedSolverPath); if (!fs.existsSync(solverFile)) atomicJson(solverFile, solverResult);
+        completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: solver.id, owner, recoveryToken: currentManifest.recoveryToken, result: {kind: "s15-deficiency-solver-progressed", admittedEdgeCount: solverResult.admittedEdgeCount, residualBefore: solverResult.residualBefore || null, residualAfter: solverResult.residualAfter || null, solverPath: persistedSolverPath}, evidence: [persistedSolverPath, frontierPath]});
+        const next = {...currentManifest, execution: {...execution, newOnlyFrontierStatus: "solver-complete", solverResultPath: persistedSolverPath, solverResultSha256: sha(solverFile), solverResult}};
+        const persisted = persistManifest(next, {sourceDeficiencyNewOnlyStatus: "solver-complete", sourceDeficiencySolverResultPath: persistedSolverPath, sourceDeficiencySolverResultSha256: sha(solverFile)});
+        return {handled: true, status: "s15-source-deficiency-solver-progressed", workerCalls: 1, manifestPath, solverPath: persistedSolverPath, manifestSha256: persisted.written.manifestSha256};
+      }
+      return null;
+    };
+    try {
+      const reconcile = control("RECONCILE_S15_DEFICIENCY_SUCCESSOR");
+      if (reconcile) { runControl(reconcile, {kind: "s15-source-deficiency-reconcile", residualNames: manifest.sourceDeficiency?.zeroEligibleAllocationIds || [], allocationAllowSet: manifest.allowedAllocationIds || []}); return {handled: true, status: "s15-source-deficiency-reconciled", workerCalls: 0, manifestPath}; }
+      const sealOrder = control("SEAL_S15_DEFICIENCY_SOURCE_QUERIES");
+      if (sealOrder && manifest.status === "prepared") {
+        const sourceSeal = sealS15DeficiencySourceQueries({root: this.root, preparation: manifest, manifestPath, expectedManifestSha256: actualManifestSha});
+        const next = {...manifest, status: "source-sealed", sourceSeal, sourceActivation: {...(manifest.sourceActivation || {}), status: "pending", transmissionOpened: false, providerCalls: 0}};
+        persistManifest(next, {sourceDeficiencySourceSeal: true});
+        runControl(sealOrder, {kind: "s15-source-query-seal", sourceOrderDigest: sourceSeal.sourceOrderDigest});
+        return {handled: true, status: "s15-source-deficiency-source-sealed", workerCalls: 0, manifestPath};
+      }
+      const proveOrder = control("PROVE_S15_DEFICIENCY_SOURCE_QUERIES");
+      if (proveOrder && manifest.status === "source-sealed") {
+        const sourceProof = proveS15DeficiencySourceQueries({preparation: manifest, sourceSeal: manifest.sourceSeal});
+        const next = {...manifest, sourceProof, sourceActivation: {...(manifest.sourceActivation || {}), status: "pending", transmissionOpened: false, providerCalls: 0}};
+        persistManifest(next, {sourceDeficiencySourceProof: true});
+        runControl(proveOrder, {kind: "s15-source-query-proof", sourceOrderDigest: sourceProof.sourceOrderDigest});
+        return {handled: true, status: "s15-source-deficiency-source-proven", workerCalls: 0, manifestPath};
+      }
+      const activateOrder = control("ACTIVATE_S15_DEFICIENCY_SOURCE_QUERIES");
+      if (activateOrder && manifest.status === "source-sealed") {
+        const sourceProof = manifest.sourceProof || proveS15DeficiencySourceQueries({preparation: manifest, sourceSeal: manifest.sourceSeal});
+        const activated = activateS15DeficiencySourceQueries({preparation: manifest, sourceSeal: manifest.sourceSeal, sourceProof, manifestPath, recoveryId: manifest.recoveryId, frontierDigest: manifest.frontierDigest, tokenFactory: () => manifest.recoveryToken});
+        const next = {...activated, recoveryId: manifest.recoveryId, recoveryToken: manifest.recoveryToken, frontierDigest: manifest.frontierDigest, sourceActivation: {...activated.sourceActivation, recoveryId: manifest.recoveryId, recoveryToken: manifest.recoveryToken, frontierDigest: manifest.frontierDigest, transmissionOpened: false, providerCalls: 0}};
+        persistManifest(next, {sourceDeficiencySourceActivated: true});
+        runControl(activateOrder, {kind: "s15-source-query-activation", recoveryId: next.recoveryId, recoveryToken: next.recoveryToken, frontierDigest: next.frontierDigest});
+        return {handled: true, status: "s15-source-deficiency-source-activated", workerCalls: 0, manifestPath};
+      }
+      const handoff = executeNewOnlyHandoff({currentManifest: manifest});
+      if (handoff) return handoff;
+      const sourceReady = exactOrders.filter(order => order.type === "ACQUIRE_SOURCE_CANDIDATES" && order.status === WorkOrderState.READY);
+      const frontierReady = exactOrders.find(order => order.type === "BUILD_S15_NEW_ONLY_REVIEW_FRONTIER" && order.status === WorkOrderState.READY);
+      if (sourceReady.length) {
+        const sourceQueryByWorkId = new Map((manifest.sourceQueries || []).map(row => [String(row.sourceWorkId), row]));
+        const expectedSourceWorkIds = [...sourceQueryByWorkId.keys()].sort();
+        const readySourceWorkIds = [...new Set(sourceReady.map(order => String(order.inputs?.sourceWorkId || "")).filter(Boolean))].sort();
+        if (readySourceWorkIds.length !== expectedSourceWorkIds.length || JSON.stringify(readySourceWorkIds) !== JSON.stringify(expectedSourceWorkIds) || sourceReady.some(order => {
+          const row = sourceQueryByWorkId.get(String(order.inputs?.sourceWorkId || ""));
+          return !row || String(order.inputs?.queryHash || "").toLowerCase() !== String(row.queryHash || "").toLowerCase() || String(order.inputs?.requirementId || "") !== String(row.requirementId || "") || String(order.inputs?.provider || "").toLowerCase() !== String(row.provider || "").toLowerCase();
+        })) return {handled: true, status: "s15-source-deficiency-source-order-mismatch", classification: "exact-source-order-membership-mismatch", workerCalls: 0, manifestPath};
+        const providers = [...new Set(sourceReady.flatMap(order => [order.inputs?.provider].filter(Boolean).map(value => String(value).toLowerCase())))];
+        const authorized = providers.filter(provider => Boolean(mediaReviewTransmissionAuthority(this.root, {episode: job.episode, purpose: "targeted-source-replenishment", provider})));
+        if (authorized.length !== providers.length) return {handled: true, status: "deferred-source-deficiency-transmission-closed", workerCalls: 0, manifestPath, sourceReadyCount: sourceReady.length, frontierReady: Boolean(frontierReady), authorizedProviders: authorized};
+        const sourceOwner = `${owner}-provider`;
+        for (const order of sourceReady) claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner: sourceOwner, recoveryToken: manifest.recoveryToken});
+        const historicalCandidatesBeforeSource = readJson(path.resolve(this.root, "assets/history/_review/candidates.json"));
+        const step = {id: "s15-deficiency-source-candidates", kind: "targeted-source-replenishment", packageScript: "history:candidates", args: ["--candidates", "--s15-deficiency-manifest", manifestPath, "--s15-deficiency-manifest-sha256", actualManifestSha]};
+        const result = this.executor.runPackage({root: this.root, episode: job.episode, stage: {id: "S15"}, step, script: step.packageScript, args: step.args, env: {EPISODE_ID: job.episode}});
+        if (!result?.ok) {
+          for (const order of sourceReady) { try { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner: sourceOwner, recoveryToken: manifest.recoveryToken, classification: result?.classification || "source-acquisition-failed", message: result?.error || "exact source acquisition failed"}); } catch {} }
+          return {handled: true, status: "s15-source-deficiency-acquisition-failed", workerCalls: 1, manifestPath, error: result?.error || "exact source acquisition failed"};
+        }
+        const normalizedSourceResult = normalizeS15ExactPackageResult(result);
+        if (!normalizedSourceResult.ok) {
+          for (const order of sourceReady) { try { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner: sourceOwner, recoveryToken: manifest.recoveryToken, classification: "exact-source-result-invalid", message: normalizedSourceResult.error}); } catch {} }
+          return {handled: true, status: "s15-source-deficiency-acquisition-failed", workerCalls: 1, manifestPath, error: normalizedSourceResult.error};
+        }
+        const candidatesFile = path.resolve(this.root, "assets/history/_review/candidates.json");
+        if (!fs.existsSync(candidatesFile)) return {handled: true, status: "s15-source-deficiency-acquisition-failed", workerCalls: 1, manifestPath, error: "exact source acquisition produced no canonical candidates file"};
+        const resultingCandidates = readJson(candidatesFile), resultingCandidatesSha = sha(candidatesFile);
+        const historicalCandidateIds = new Set((manifest.sourceRequirements || []).flatMap(row => row.priorCandidateIds || []).map(String));
+        const historicalArtifactHashes = new Set((manifest.sourceRequirements || []).flatMap(row => [...(row.unusableCandidateHashes || []), ...(row.prohibitedContentHashes || [])]).map(value => String(value || "").toLowerCase()).filter(value => /^[a-f0-9]{64}$/.test(value)));
+        const exactAllowedAllocationIds = [...new Set((manifest.allowedAllocationIds || []).map(String).filter(Boolean))];
+        const priorByAllocation = new Map(exactAllowedAllocationIds.map(allocationId => [allocationId, new Set()]));
+        for (const row of manifest.sourceRequirements || []) for (const candidateId of row.priorCandidateIds || []) priorByAllocation.get(String(row.allocationId))?.add(String(candidateId));
+        // The source DAG intentionally has one conflict:any-of query, but
+        // historical exclusion is eight-allocation-wide: include the left
+        // conflict alternative and every allowed allocation's prior evidence
+        // even when no new query row is emitted for that allocation.
+        for (const allocationId of exactAllowedAllocationIds) for (const candidate of historicalCandidatesBeforeSource.items?.[allocationId]?.candidates || []) {
+          if (candidate?.id) historicalCandidateIds.add(String(candidate.id));
+          const artifactHash = String(candidate?.contentHash || candidate?.artifactHash || candidate?.reviewEvidence?.artifactSha256 || "").toLowerCase();
+          if (/^[a-f0-9]{64}$/.test(artifactHash)) historicalArtifactHashes.add(artifactHash);
+          priorByAllocation.get(allocationId)?.add(String(candidate?.id || ""));
+        }
+        // Historical identity is global across the exact source allocation set.
+        // A candidate previously used by the sibling conflict alternative (or
+        // carrying a prior artifact hash under another allocation) is not fresh
+        // merely because the provider returned it for the preferred side.
+        for (const row of manifest.sourceQueries || []) for (const value of row.priorCandidateIds || []) historicalCandidateIds.add(String(value));
+        for (const value of [manifest.solverProof?.conflictCore?.contestedContentHash, ...(manifest.solverProof?.conflictCore?.prohibitedContentHashes || [])]) if (/^[a-f0-9]{64}$/i.test(String(value || ""))) historicalArtifactHashes.add(String(value).toLowerCase());
+        const freshRows = [];
+        const addFresh = (allocationId, sourceWorkId, queryHash, candidate) => {
+          if (!candidate?.id || historicalCandidateIds.has(String(candidate.id)) || priorByAllocation.get(allocationId)?.has(String(candidate.id))) return false;
+          const artifactHash = String(candidate.contentHash || candidate.artifactHash || "").toLowerCase();
+          if (artifactHash && historicalArtifactHashes.has(artifactHash)) return false;
+          const reviewContract = "media-review-v4";
+          if (freshRows.some(row => row.allocationId === String(allocationId) && row.candidateId === String(candidate.id) && row.reviewContract === reviewContract && row.artifactHash === (artifactHash || null))) return false;
+          freshRows.push({allocationId: String(allocationId), candidateId: String(candidate.id), sourceWorkId, queryHash, reviewContract, artifactHash: artifactHash || null, artifactPath: candidate.artifactPath || candidate.localPath || candidate.path || null, sourceKey: candidate.sourceKey || candidate.sourceUrl || candidate.url || candidate.mediaUrl || null, mediaType: String(candidate.mediaType || "image").toLowerCase()});
+          return true;
+        };
+        for (const row of manifest.sourceQueries || []) {
+          const allocationIds = Array.isArray(row.allowedAllocationIds) && row.allowedAllocationIds.length ? row.allowedAllocationIds : [row.allocationId];
+          const candidatePool = allocationIds.flatMap(allocationId => (resultingCandidates.items?.[allocationId]?.candidates || []).map(candidate => ({allocationId, candidate}))).sort((a, b) => a.allocationId.localeCompare(b.allocationId) || String(a.candidate.id).localeCompare(String(b.candidate.id)));
+          const preferred = row.requirementId === "conflict:any-of"
+            ? candidatePool.filter(entry => entry.allocationId === manifest.solverProof?.conflictCore?.right?.allocationId)
+            : candidatePool.filter(entry => entry.allocationId === row.allocationId);
+          const fallbacks = candidatePool.filter(entry => !preferred.includes(entry));
+          for (const chosen of [...preferred, ...fallbacks]) {
+            if (addFresh(chosen.allocationId, row.sourceWorkId, row.queryHash, chosen.candidate)) break;
+          }
+        }
+        const receiptPath = `assets/history/_review/s15_deficiency_source_receipt.${manifest.recoveryId}.json`;
+        const sourceWorkIds = [...new Set(sourceReady.map(order => String(order.inputs.sourceWorkId || "")).filter(Boolean))].sort();
+        const providerCallCount = sourceWorkIds.length;
+        const receipt = {schemaVersion: 1, kind: "s15-deficiency-source-receipt-v1", episode: job.episode, stage: "S15", recoveryId: manifest.recoveryId, recoveryToken: manifest.recoveryToken, frontierDigest: manifest.frontierDigest, manifestPath, manifestSha256: actualManifestSha, sourceQueryCount: sourceWorkIds.length, sourceWorkIds, resultingCandidatesPath: "assets/history/_review/candidates.json", resultingCandidatesSha256: resultingCandidatesSha, freshRows, historicalCandidateIds: [...historicalCandidateIds].sort(), historicalArtifactHashes: [...historicalArtifactHashes].sort(), providerCalls: providerCallCount, transmissionOpened: true, recordedAt: this.timestamp()};
+        atomicJson(path.resolve(this.root, receiptPath), receipt);
+        const receiptSha256 = sha(path.resolve(this.root, receiptPath));
+        for (const order of sourceReady) completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner: sourceOwner, recoveryToken: manifest.recoveryToken, result: {kind: "s15-deficiency-source-acquired", sourceWorkId: order.inputs.sourceWorkId, freshRows: freshRows.filter(row => row.sourceWorkId === order.inputs.sourceWorkId).length, providerCalls: providerCallCount}, evidence: [receiptPath, "assets/history/_review/candidates.json"]});
+        const yieldFingerprint = crypto.createHash("sha256").update(JSON.stringify(freshRows)).digest("hex");
+        const antiLoop = {...(manifest.antiLoop || {}), cycle: 1, lastYieldFingerprint: yieldFingerprint, noYieldCount: freshRows.length ? 0 : Number(manifest.antiLoop?.noYieldCount || 0) + 1, stopped: !freshRows.length, providerQueryCircuit: freshRows.length ? null : {lane: providers.sort(), reason: "no-admissible-new-edge", cycle: 1}, strategyChanged: false};
+        const sourceManifest = {...manifest, sourceAcquisition: {status: freshRows.length ? "completed" : "no-yield-circuited", receiptPath, receiptSha256, resultingCandidatesSha256: resultingCandidatesSha, freshRows, historicalCandidateIds: [...historicalCandidateIds].sort(), historicalArtifactHashes: [...historicalArtifactHashes].sort(), providerCalls: providerCallCount, transmissionOpened: true}, antiLoop, transmission: {opened: false, providerCalls: 0, authorized: false}};
+        const finalized = finalizeNewOnlyFrontier({currentManifest: sourceManifest, sourceReceipt: receipt, receiptPath, receiptSha256, resultingCandidates, resultingCandidatesSha256: resultingCandidatesSha, providerCallCount});
+        const persisted = persistManifest(finalized.nextManifest, {sourceDeficiencySourceReceiptPath: receiptPath, sourceDeficiencySourceReceiptSha256: receiptSha256, sourceDeficiencyResultingCandidatesSha256: resultingCandidatesSha, sourceDeficiencyNewRows: freshRows, sourceDeficiencyTransmissionOpened: false, sourceDeficiencyProviderCalls: providerCallCount, sourceDeficiencyNewOnlyFrontierPath: finalized.frontierPath, sourceDeficiencyNewOnlyFrontierSha256: finalized.frontierSha256, sourceDeficiencyNewOnlyFrontierStatus: finalized.frontier.rows.length ? "ready" : "circuit-stopped"});
+        return {handled: true, status: finalized.frontier.rows.length ? "s15-source-deficiency-new-only-frontier-ready" : "s15-source-deficiency-no-yield-circuit", workerCalls: 1, providerCalls: providerCallCount, manifestPath, frontierPath: finalized.frontierPath, frontierRows: finalized.frontier.rows.length, freshRows: freshRows.length, manifestSha256: persisted.written.manifestSha256};
+      }
+      const persistedReceiptPath = String(manifest.sourceAcquisition?.receiptPath || `assets/history/_review/s15_deficiency_source_receipt.${manifest.recoveryId}.json`).replaceAll("\\", "/");
+      const persistedReceiptFile = path.resolve(this.root, persistedReceiptPath);
+      if ((frontierReady || manifest.execution?.newOnlyFrontierStatus === "ready") && fs.existsSync(persistedReceiptFile)) {
+        try {
+          const persistedReceipt = readJson(persistedReceiptFile);
+          const persistedReceiptSha = sha(persistedReceiptFile);
+          if (persistedReceipt.kind !== "s15-deficiency-source-receipt-v1" || persistedReceipt.episode !== job.episode || persistedReceipt.recoveryId !== manifest.recoveryId || persistedReceipt.recoveryToken !== manifest.recoveryToken || persistedReceipt.frontierDigest !== manifest.frontierDigest || String(manifest.sourceAcquisition?.receiptSha256 || persistedReceiptSha).toLowerCase() !== persistedReceiptSha.toLowerCase() || String(persistedReceipt.resultingCandidatesPath || "") !== "assets/history/_review/candidates.json") throw new Error("persisted S15 deficiency source receipt is foreign or hash-drifting");
+          const persistedCandidatesFile = path.resolve(this.root, persistedReceipt.resultingCandidatesPath);
+          if (!fs.existsSync(persistedCandidatesFile) || sha(persistedCandidatesFile).toLowerCase() !== String(persistedReceipt.resultingCandidatesSha256 || "").toLowerCase()) throw new Error("persisted S15 deficiency source candidates are foreign or hash-drifting");
+          const persistedCandidates = readJson(persistedCandidatesFile);
+          const finalized = finalizeNewOnlyFrontier({currentManifest: manifest, sourceReceipt: persistedReceipt, receiptPath: persistedReceiptPath, receiptSha256: persistedReceiptSha, resultingCandidates: persistedCandidates, resultingCandidatesSha256: persistedReceipt.resultingCandidatesSha256, providerCallCount: Number(persistedReceipt.providerCalls || persistedReceipt.sourceQueryCount || 0)});
+          const persisted = persistManifest(finalized.nextManifest, {sourceDeficiencySourceReceiptPath: persistedReceiptPath, sourceDeficiencySourceReceiptSha256: persistedReceiptSha, sourceDeficiencyResultingCandidatesSha256: persistedReceipt.resultingCandidatesSha256, sourceDeficiencyNewOnlyFrontierPath: finalized.frontierPath, sourceDeficiencyNewOnlyFrontierSha256: finalized.frontierSha256, sourceDeficiencyNewOnlyFrontierStatus: finalized.frontier.rows.length ? "ready" : "circuit-stopped"});
+          return {handled: true, status: finalized.frontier.rows.length ? "s15-source-deficiency-new-only-frontier-ready" : "s15-source-deficiency-no-yield-circuit", workerCalls: 0, providerCalls: Number(persistedReceipt.providerCalls || persistedReceipt.sourceQueryCount || 0), manifestPath, frontierPath: finalized.frontierPath, frontierRows: finalized.frontier.rows.length, manifestSha256: persisted.written.manifestSha256};
+        } catch (error) {
+          return {handled: true, status: "s15-source-deficiency-receipt-invalid", classification: "source-receipt-mismatch", error: error.message, workerCalls: 0, manifestPath};
+        }
+      }
+      if (frontierReady) return {handled: true, status: "deferred-source-deficiency-new-only-frontier", workerCalls: 0, manifestPath, sourceReadyCount: sourceReady.length, frontierReady: true};
+      return {handled: true, status: "deferred-source-deficiency-successor", workerCalls: 0, manifestPath};
+    } catch (error) {
+      return {handled: true, status: "s15-source-deficiency-control-plane-failed", classification: "exact-source-successor-control-failed", error: error.message, workerCalls: 0, manifestPath};
+    }
+  }
   // A fully drained exact continuation is a typed DAG, not a normal three-step S15 workflow.
   // Run its deterministic reconcile/artifact/review units against the sealed evidence, then
   // invoke the bounded reviewer once for the global solve.  This branch is deliberately entered
@@ -6384,6 +7129,32 @@ export class AutopilotSupervisor {
     } catch (error) {
       this.recordManifestFailure(dir, error);
       return { status: "failed-nonretryable", error: error.message };
+    }
+    // A solver-circuit residual is a distinct exact source-deficiency boundary. Compile its
+    // fresh per-recovery source DAG before any legacy successor/bootstrap path can inspect the
+    // broad gap file. This control-plane transition performs no source/provider call.
+    if (!dryRun && job.episode === "EP002" && job.state?.lastProgressStage === "S14" &&
+        job.state?.deferredWorker?.status === "deferred-exact-solver-circuit" &&
+        job.state?.qualityGapRecovery?.typedRecovery?.status === "solver-residual-circuit" &&
+        !job.state?.terminalRecoveryProgress?.sourceDeficiencySuccessorCompiledAt) {
+      const sourceSuccessor = this.compileS15SolverSourceDeficiencySuccessor({dir, job});
+      if (!sourceSuccessor?.eligible) {
+        this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: sourceSuccessor?.reason || "exact S15 source-deficiency successor could not be compiled", recordedAt: this.timestamp()}});
+        return {status: "repair-required", stage: "S15", reason: "s15-source-deficiency-successor-compilation-failed", error: sourceSuccessor?.reason};
+      }
+      job = json(path.join(dir, "job.json"));
+    }
+    // Once the source-deficiency successor is compiled it owns this S15 boundary. Do not let
+    // the legacy exact continuation/bootstrap path inspect or execute the old activated frontier
+    // while the fresh source DAG is pending. This mode is persisted in progress and therefore
+    // remains authoritative after restart; source/provider transmission stays closed here.
+    if (!dryRun && job.state?.terminalRecoveryProgress?.sourceDeficiencySuccessorCompiledAt) {
+      const sourceDag = this.executeS15SolverSourceDeficiencyDag({dir, job});
+      if (!sourceDag?.handled) {
+        this.persist(dir, job, {status: "repair-required", failure: {classification: "blocked-recovery-evidence", stage: "S15", message: sourceDag?.reason || "source-deficiency successor DAG is not runnable", recordedAt: this.timestamp()}});
+        return {status: "repair-required", stage: "S15", reason: "s15-source-deficiency-successor-dag-invalid", error: sourceDag?.reason};
+      }
+      return {status: sourceDag.status, stage: "S15", workerCalls: sourceDag.workerCalls || 0, providerCalls: sourceDag.providerCalls || 0, manifestPath: sourceDag.manifestPath, sourceReadyCount: sourceDag.sourceReadyCount || 0, frontierReady: sourceDag.frontierReady || false, frontierRows: sourceDag.frontierRows || 0};
     }
     // Bootstrap the exact successor manifest for a sealed current-batch S15 failure. This is
     // deliberately before activation: the manifest and work-order DAG are produced from the

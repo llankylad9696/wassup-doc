@@ -40,13 +40,16 @@ export function assessS15StoredVerdict({verdict, candidate, item, artifactHash, 
   return {admissible: validationErrors.length === 0, role: winner ? "winner" : "loser", errors: validationErrors};
 }
 
-export function s15ReviewUnitKey({allocationId, candidateId, reviewContract, artifactHash} = {}) {
+export function s15ReviewUnitKey({allocationId, candidateId, sourceWorkId = "", reviewContract, artifactHash} = {}) {
   const allocation = text(allocationId);
   const candidate = text(candidateId);
   const contract = text(reviewContract);
   const artifact = text(artifactHash).toLowerCase();
   if (!allocation || !candidate || !contract || !SHA256.test(artifact)) return null;
-  return `${allocation}\0${candidate}\0${contract}\0${artifact}`;
+  // sourceWorkId is part of the identity even for legacy rows that carry an
+  // empty value.  Two same-ID/hash siblings from different source queries can
+  // therefore never reuse or overwrite one another.
+  return `${allocation}\0${candidate}\0${text(sourceWorkId)}\0${contract}\0${artifact}`;
 }
 
 function invalidScope(reason, details = {}) {
@@ -58,6 +61,7 @@ function normalizePair(pair) {
     name: text(pair?.name || pair?.allocationId),
     allocationId: text(pair?.allocationId || pair?.name),
     candidateId: text(pair?.candidateId),
+    sourceWorkId: text(pair?.sourceWorkId),
   };
 }
 
@@ -67,6 +71,7 @@ function normalizeUnit(unit) {
     : [];
   const normalized = {
     candidateId: text(unit?.candidateId),
+    sourceWorkId: text(unit?.sourceWorkId),
     reviewContract: text(unit?.reviewContract),
     artifactHash: text(unit?.artifactHash).toLowerCase(),
     allocationIds,
@@ -112,7 +117,7 @@ export function sealS15MissingReviewScope({summary, episode, stage = "S15", batc
       return invalidScope("summary contains an unbound review unit", {unit: raw});
     }
     for (const allocationId of unit.allocationIds) {
-      const key = `${allocationId}\0${unit.candidateId}`;
+      const key = `${allocationId}\0${unit.candidateId}\0${unit.sourceWorkId}`;
       const rows = byPair.get(key) || [];
       rows.push(unit);
       byPair.set(key, rows);
@@ -131,12 +136,12 @@ export function sealS15MissingReviewScope({summary, episode, stage = "S15", batc
     if (!pair.name || !pair.allocationId || pair.name !== pair.allocationId || !pair.candidateId) {
       return invalidScope("frontier pair is not bound to an exact allocation/name", {pair: rawPair});
     }
-    const matches = byPair.get(`${pair.allocationId}\0${pair.candidateId}`) || [];
+    const matches = byPair.get(`${pair.allocationId}\0${pair.candidateId}\0${pair.sourceWorkId}`) || [];
     if (matches.length !== 1) {
       return invalidScope(matches.length ? "frontier pair maps to ambiguous review units" : "frontier pair is absent from the sealed summary", {pair: rawPair, matches: matches.length});
     }
     const unit = matches[0];
-    const sealed = {...pair, reviewContract: unit.reviewContract, artifactHash: unit.artifactHash, capability: unit.capability, modality: unit.modality, evidenceSources: unit.evidenceSources, unitKey: s15ReviewUnitKey({allocationId: pair.allocationId, candidateId: pair.candidateId, reviewContract: unit.reviewContract, artifactHash: unit.artifactHash})};
+    const sealed = {...pair, sourceWorkId: unit.sourceWorkId, reviewContract: unit.reviewContract, artifactHash: unit.artifactHash, capability: unit.capability, modality: unit.modality, evidenceSources: unit.evidenceSources, unitKey: s15ReviewUnitKey({allocationId: pair.allocationId, candidateId: pair.candidateId, sourceWorkId: unit.sourceWorkId, reviewContract: unit.reviewContract, artifactHash: unit.artifactHash})};
     if (!sealed.unitKey || seen.has(sealed.unitKey)) continue;
     seen.add(sealed.unitKey);
     // Evidence sources are only skip-authoritative when the producer recorded a fresh structural
@@ -159,6 +164,7 @@ export function sealS15MissingReviewScope({summary, episode, stage = "S15", batc
     if (isS15VerifierEdgeExcluded(verifierExclusions, {
       allocationId: pair.allocationId,
       candidateId: pair.candidateId,
+      sourceWorkId: unit.sourceWorkId,
       reviewContract: unit.reviewContract,
       artifactHash: unit.artifactHash,
     })) {
@@ -230,7 +236,11 @@ export function dispatchUnitMatchesSummary({summary, seal, unit, verifierExclusi
   }
   const allocationId = text(unit?.allocationId || unit?.name);
   const candidates = (Array.isArray(summary.units) ? summary.units : []).filter(row =>
-    text(row?.candidateId) === text(unit?.candidateId) && Array.isArray(row?.allocationIds) && row.allocationIds.map(text).includes(allocationId) && text(row?.reviewContract) === text(unit?.reviewContract) && text(row?.artifactHash).toLowerCase() === text(unit?.artifactHash).toLowerCase());
+    text(row?.candidateId) === text(unit?.candidateId)
+      && (text(row?.allocationId) === allocationId || (Array.isArray(row?.allocationIds) && row.allocationIds.map(text).includes(allocationId)))
+      && text(row?.sourceWorkId) === text(unit?.sourceWorkId)
+      && text(row?.reviewContract) === text(unit?.reviewContract)
+      && text(row?.artifactHash).toLowerCase() === text(unit?.artifactHash).toLowerCase());
   if (candidates.length !== 1) return invalidScope(candidates.length ? "provider dispatch unit is ambiguous in the current summary" : "provider dispatch unit is absent from the current summary", {unit, matches: candidates.length});
   // Capability and modality are part of the sealed unit identity at the provider boundary. A
   // stale or malicious caller must not relabel a temporal row as image-semantic (or vice versa)
@@ -243,11 +253,12 @@ export function dispatchUnitMatchesSummary({summary, seal, unit, verifierExclusi
   if (isS15VerifierEdgeExcluded(verifierExclusions, {
     allocationId,
     candidateId: unit.candidateId,
+    sourceWorkId: canonical.sourceWorkId,
     reviewContract: unit.reviewContract,
     artifactHash: unit.artifactHash,
   })) return invalidScope("provider dispatch unit is canonically verifier-rejected", {unit});
   const evidenceAdmissible = Array.isArray(candidates[0].evidenceSources) && candidates[0].evidenceSources.length > 0 && candidates[0].evidenceValidation?.admissible === true
     && (text(canonical?.capability) !== "temporal-video-review" || candidates[0].evidenceValidation?.temporalProvenanceAdmissible === true);
   if (evidenceAdmissible) return invalidScope("provider dispatch unit already has admissible hash-bound evidence", {unit, evidenceSources: candidates[0].evidenceSources});
-  return {ok: true, key: s15ReviewUnitKey({allocationId, candidateId: unit.candidateId, reviewContract: unit.reviewContract, artifactHash: unit.artifactHash})};
+  return {ok: true, key: s15ReviewUnitKey({allocationId, candidateId: unit.candidateId, sourceWorkId: canonical.sourceWorkId, reviewContract: unit.reviewContract, artifactHash: unit.artifactHash})};
 }

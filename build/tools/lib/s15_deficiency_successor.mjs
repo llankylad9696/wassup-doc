@@ -105,18 +105,20 @@ function normalizeParent(parent = {}, root = null) {
     frontierDigest: assertIdentityHash(parent.frontierDigest, "parent frontier digest"),
     dispatchSummaryPath: text(parent.dispatchSummaryPath),
     dispatchSummarySha256: assertIdentityHash(parent.dispatchSummarySha256, "parent dispatch summary hash"),
+    batchHash: parent.batchHash ? assertIdentityHash(parent.batchHash, "parent batch hash") : null,
   };
   if (!normalized.manifestPath || normalized.manifestPath.includes("..")) throw new Error("S15 deficiency successor parent manifest path is foreign");
   if (!normalized.dispatchSummaryPath || normalized.dispatchSummaryPath.includes("..")) throw new Error("S15 deficiency successor parent dispatch summary path is foreign");
-  if (!/^S15R-EP002-[A-Za-z0-9._:-]{8,200}$/.test(normalized.recoveryId)) throw new Error("S15 deficiency successor parent recovery id is foreign");
+  if (!/^S15R-EP\d{3}-[A-Za-z0-9._:-]{8,200}$/.test(normalized.recoveryId)) throw new Error("S15 deficiency successor parent recovery id is foreign");
   if (!/^[A-Za-z0-9._:-]{8,200}$/.test(normalized.recoveryToken)) throw new Error("S15 deficiency successor parent recovery token is malformed");
   if (root) {
     const manifest = canonicalFile(root, normalized.manifestPath, normalized.manifestSha256, "parent manifest");
     const summary = canonicalFile(root, normalized.dispatchSummaryPath, normalized.dispatchSummarySha256, "parent dispatch summary");
     if (manifest.value?.recoveryId !== normalized.recoveryId || manifest.value?.recoveryToken !== normalized.recoveryToken ||
-        lower(manifest.value?.frontierDigest) !== normalized.frontierDigest)
+        lower(manifest.value?.frontierDigest) !== normalized.frontierDigest ||
+        (normalized.batchHash && lower(manifest.value?.batchHash) !== normalized.batchHash))
       throw new Error("S15 deficiency successor parent manifest identity is foreign or stale");
-    if (summary.value?.episode !== "EP002" || summary.value?.stage !== "S15")
+    if (!/^EP\d{3}$/.test(String(manifest.value?.episode || "")) || summary.value?.episode !== manifest.value.episode || summary.value?.stage !== "S15")
       throw new Error("S15 deficiency successor parent dispatch summary identity is foreign");
   }
   return Object.freeze(normalized);
@@ -136,7 +138,7 @@ function normalizeCurrent(current = {}, parent, root = null) {
     selectionsPath: canonicalRelative(current.selectionsPath || "assets/history/_review/selections.json"),
     solverGraphPath: canonicalRelative(current.solverGraphPath || ""),
   };
-  if (normalized.episode !== "EP002" || normalized.stage !== "S15") throw new Error("S15 deficiency successor current identity is foreign to EP002/S15");
+  if (!/^EP\d{3}$/.test(normalized.episode) || normalized.stage !== "S15") throw new Error("S15 deficiency successor current identity is foreign to an EPxxx/S15 stage");
   if (parent?.batchHash && normalized.batchHash !== lower(parent.batchHash)) throw new Error("S15 deficiency successor current batch is not the parent batch");
   if (root) {
     const candidates = canonicalFile(root, normalized.candidatesPath, normalized.candidatesSha256, "current candidates");
@@ -356,7 +358,7 @@ export function validateS15DeficiencySuccessorPreparation({root = null, preparat
   if (!preparation || preparation.schemaVersion !== S15_DEFICIENCY_SUCCESSOR_SCHEMA_VERSION || preparation.kind !== S15_DEFICIENCY_SUCCESSOR_KIND || preparation.contract !== S15_DEFICIENCY_SUCCESSOR_CONTRACT || !["prepared", "source-sealed", "source-activated", "activated"].includes(preparation.status))
     throw new Error("S15 deficiency successor preparation schema or contract is invalid");
   const normalizedParent = normalizeParent(parent, root);
-  const normalizedCurrent = normalizeCurrent(current, current, root);
+  const normalizedCurrent = normalizeCurrent(current, normalizedParent, root);
   const normalizedProof = normalizeProof(proof, normalizedCurrent, root);
   if (JSON.stringify(preparation.parent) !== JSON.stringify(normalizedParent) || JSON.stringify(preparation.current) !== JSON.stringify(normalizedCurrent) || JSON.stringify(preparation.solverProof) !== JSON.stringify(normalizedProof))
     throw new Error("S15 deficiency successor persisted identity or proof changed");
@@ -366,6 +368,8 @@ export function validateS15DeficiencySuccessorPreparation({root = null, preparat
     throw new Error("S15 deficiency successor preparation pair seal is invalid");
   if (JSON.stringify(preparation.preparationPairs.map(pair => pair.allocationId)) !== JSON.stringify(S15_DEFICIENCY_PREPARATION_NAMES))
     throw new Error("S15 deficiency successor preparation allocation set is not exact");
+  if (preparation.sourceOnly === true && preparation.preparationPairs.some(pair => text(pair.candidateId)))
+    throw new Error("S15 deficiency source-only preparation contains a preselected candidate");
   if (!Array.isArray(preparation.requirements) || preparation.requirements.length !== 7 || !Array.isArray(preparation.sourceQueries) || preparation.sourceQueries.length !== 7 || preparation.sourceOrderDigest !== digest(preparation.sourceQueries))
     throw new Error("S15 deficiency successor source requirement/query seal is invalid");
   if (JSON.stringify([...(preparation.allowedAllocationIds || [])].sort()) !== JSON.stringify([...S15_DEFICIENCY_SUCCESSOR_ALLOWED_ALLOCATION_IDS].sort()))
@@ -409,7 +413,7 @@ export function validateS15DeficiencySourceRequest({root = null, preparation, pr
   if (!row) throw new Error("S15 deficiency source request is outside the sealed source query frontier");
   if (!request.queryHash || lower(request.queryHash) !== lower(row.queryHash))
     throw new Error("S15 deficiency source request query hash is foreign");
-  if (text(request.sourceWorkId) && text(request.sourceWorkId) !== text(row.sourceWorkId) || text(request.requirementId) !== text(row.requirementId) || text(request.strategyFingerprint) !== text(row.strategyFingerprint) || Number(request.cycle) !== Number(row.cycle) || text(request.strategy) !== text(row.strategy) || Number(request.maxResults) !== Number(row.maxResults) || text(request.mediaType) !== text(row.mediaType))
+  if (text(request.sourceWorkId) !== text(row.sourceWorkId) || text(request.requirementId) !== text(row.requirementId) || text(request.strategyFingerprint) !== text(row.strategyFingerprint) || Number(request.cycle) !== Number(row.cycle) || text(request.strategy) !== text(row.strategy) || Number(request.maxResults) !== Number(row.maxResults) || text(request.mediaType) !== text(row.mediaType))
     throw new Error("S15 deficiency source request strategy/cycle/budget drifted");
   if (request.networkAllowed === false) return {ok: true, networkAllowed: false, allocationId, candidateId, provider, query};
   return {ok: true, networkAllowed: true, allocationId, candidateId, provider, query};
@@ -447,14 +451,15 @@ export function proveS15DeficiencySourceQueries({preparation, sourceSeal} = {}) 
   return {kind: "s15-deficiency-source-query-proof-v1", sourceOrderDigest: preparation.sourceOrderDigest, transmissionOpened: false, providerCalls: 0, queryCount: rows.length, adaptiveWideningDisabled: true};
 }
 
-export function activateS15DeficiencySourceQueries({preparation, sourceSeal, sourceProof, manifestPath = null, manifestSha256 = null, tokenFactory = () => `s15-source-${crypto.randomBytes(20).toString("hex")}`} = {}) {
+export function activateS15DeficiencySourceQueries({preparation, sourceSeal, sourceProof, manifestPath = null, manifestSha256 = null, recoveryId = null, frontierDigest = null, tokenFactory = () => `s15-source-${crypto.randomBytes(20).toString("hex")}`} = {}) {
   const proof = proveS15DeficiencySourceQueries({preparation, sourceSeal});
   if (!sourceProof || sourceProof.kind !== proof.kind || sourceProof.sourceOrderDigest !== proof.sourceOrderDigest || sourceProof.transmissionOpened !== false || Number(sourceProof.providerCalls) !== 0)
     throw new Error("S15 deficiency source-query activation requires the independent source proof");
   const token = text(tokenFactory());
   if (!/^[A-Za-z0-9._:-]{8,200}$/.test(token) || token === preparation.parent.recoveryToken) throw new Error("S15 deficiency source-query activation requires a fresh recovery token");
-  const recoveryId = `S15R-EP002-${digest({kind: "source-query-activation", parent: preparation.parent, sourceOrderDigest: preparation.sourceOrderDigest}).slice(0, 32)}`;
-  return {...preparation, status: "source-activated", manifestPath: manifestPath ? canonicalRelative(manifestPath) : preparation.manifestPath || null, manifestSha256: manifestSha256 ? lower(manifestSha256) : preparation.manifestSha256 || null, sourceActivation: {recoveryId, recoveryToken: token, sourceSeal, proof, transmissionOpened: false, providerCalls: 0, manifestPath: manifestPath ? canonicalRelative(manifestPath) : null, manifestSha256: manifestSha256 ? lower(manifestSha256) : null}};
+  const activatedRecoveryId = recoveryId || `S15R-${preparation.episode}-${digest({kind: "source-query-activation", parent: preparation.parent, sourceOrderDigest: preparation.sourceOrderDigest}).slice(0, 32)}`;
+  const activatedFrontierDigest = frontierDigest || preparation.sourceOrderDigest;
+  return {...preparation, status: "source-activated", manifestPath: manifestPath ? canonicalRelative(manifestPath) : preparation.manifestPath || null, manifestSha256: manifestSha256 ? lower(manifestSha256) : preparation.manifestSha256 || null, sourceActivation: {recoveryId: activatedRecoveryId, recoveryToken: token, frontierDigest: activatedFrontierDigest, sourceSeal, proof, transmissionOpened: false, providerCalls: 0, manifestPath: manifestPath ? canonicalRelative(manifestPath) : null, manifestSha256: manifestSha256 ? lower(manifestSha256) : null}};
 }
 
 /**
@@ -470,10 +475,11 @@ export function prepareS15DeficiencySuccessor({
   candidates = {},
   activeExclusions = [],
   priorVerdictIds = [],
+  sourceOnly = false,
   now = () => new Date().toISOString(),
 } = {}) {
   const normalizedParent = normalizeParent(parent, root);
-  const normalizedCurrent = normalizeCurrent(current, current, root);
+  const normalizedCurrent = normalizeCurrent(current, normalizedParent, root);
   const normalizedProof = normalizeProof(proof, normalizedCurrent, root);
   assertParentBinding(normalizedParent, normalizedCurrent, normalizedProof);
   if (!candidates || typeof candidates !== "object" || candidates.episode !== normalizedCurrent.episode || lower(candidates.batchHash) !== normalizedCurrent.batchHash)
@@ -482,13 +488,13 @@ export function prepareS15DeficiencySuccessor({
   const exclusions = Array.isArray(activeExclusions) ? activeExclusions : [];
   const conflictIds = new Set(["pexels:20410045"]);
   const pairs = S15_DEFICIENCY_PREPARATION_NAMES.map(allocationId => {
-    const chosen = chooseCandidate({allocationId, candidates: candidates.items?.[allocationId]?.candidates, priorVerdictIds: prior, exclusions, conflictIds});
+    const chosen = sourceOnly ? null : chooseCandidate({allocationId, candidates: candidates.items?.[allocationId]?.candidates, priorVerdictIds: prior, exclusions, conflictIds});
     return {
       allocationId,
-      candidateId: candidateIdentity(chosen),
-      mediaType: text(chosen.mediaType || candidates.items?.[allocationId]?.mediaType).toLowerCase() || "image",
+      candidateId: chosen ? candidateIdentity(chosen) : null,
+      mediaType: text(chosen?.mediaType || candidates.items?.[allocationId]?.mediaType).toLowerCase() || "image",
       reviewContract: "media-review-v4",
-      contentHash: candidateArtifactHash(chosen) || null,
+      contentHash: chosen ? (candidateArtifactHash(chosen) || null) : null,
       novel: true,
     };
   });
@@ -500,7 +506,7 @@ export function prepareS15DeficiencySuccessor({
     }),
     {
       requirementId: "conflict:any-of", kind: "conflict-any-of",
-      allocationIds: [...CONFLICT_CORE.alternatives], allowedAllocationIds: [...S15_DEFICIENCY_SUCCESSOR_ALLOWED_ALLOCATION_IDS],
+      allocationIds: [...CONFLICT_CORE.alternatives], allowedAllocationIds: [...CONFLICT_CORE.alternatives],
       preferredAllocationId: CONFLICT_CORE.right.allocationId, satisfactionMode: "one-new-admissible-independent-edge-for-any",
       requiredNewIndependentHashes: 1, reasonCode: "ownership-conflict-shared-content-hash", prohibitedContentHashes: [S15_DEFICIENCY_SUCCESSOR_CONFLICT_HASH],
       ownershipRestrictions: {minimumReuseGap: S15_DEFICIENCY_SUCCESSOR_MIN_REUSE_GAP, prohibitedContentHashes: [S15_DEFICIENCY_SUCCESSOR_CONFLICT_HASH], independentContentHashRequired: true},
@@ -520,9 +526,10 @@ export function prepareS15DeficiencySuccessor({
       sourceWorkId: `S15D-SOURCE-${digest({requirementId, allocationId: requirement.allocationId}).slice(0, 20)}`,
       allocationId: requirement.allocationId,
       allocationIds: requirementId === "conflict:any-of" ? [...CONFLICT_CORE.alternatives] : [requirement.allocationId],
-      allowedAllocationIds: requirementId === "conflict:any-of" ? [...S15_DEFICIENCY_SUCCESSOR_ALLOWED_ALLOCATION_IDS] : [requirement.allocationId],
+      allowedAllocationIds: requirementId === "conflict:any-of" ? [...CONFLICT_CORE.alternatives] : [requirement.allocationId],
       candidateId: null,
       provider: requirement.providers[0], query: requirement.query, strategy: requirement.strategy,
+      queryRole: "solver-source-deficiency-successor", queryPass: requirement.cycle,
       cycle: requirement.cycle, mediaType: requirement.mediaType, priorCandidateIds: requirement.priorCandidateIds,
       unusableCandidateHashes: requirement.unusableCandidateHashes, mustShow: requirement.mustShow, mustAvoid: requirement.mustAvoid,
       semanticRequirement: requirement.semanticRequirement, actionRequirement: requirement.actionRequirement,
@@ -534,6 +541,14 @@ export function prepareS15DeficiencySuccessor({
   });
   for (const requirement of sourceRequirements) requirement.sourceQueries = sourceQueries.filter(row => row.requirementId === (requirement.allocationId === CONFLICT_CORE.right.allocationId ? "conflict:any-of" : `singleton:${requirement.allocationId}`));
   const dag = preparationOrders({parent: normalizedParent, current: normalizedCurrent, proof: normalizedProof, pairs, sourceRequirements});
+  if (sourceOnly) {
+    // Source-only manifests stop after the sealed query/activation boundary.  They must not
+    // expose placeholder materialization/seal/prove nodes that a generic worker could mistake
+    // for executable review work before fresh source candidates exist.
+    dag.materializations = [];
+    dag.seal = null;
+    dag.prove = null;
+  }
   const pairDigest = digest(pairs.map(pair => pairKey(pair.allocationId, pair.candidateId)).sort());
   return {
     schemaVersion: S15_DEFICIENCY_SUCCESSOR_SCHEMA_VERSION,
@@ -560,6 +575,7 @@ export function prepareS15DeficiencySuccessor({
     cycles: [{cycle: 1, strategy: "free-first-bounded", maxQueries: 7}, {cycle: 2, strategy: "free-first-bounded-diversified", maxQueries: 7}],
     dag,
     transmission: {opened: false, providerCalls: 0, authorized: false},
+    sourceOnly: Boolean(sourceOnly),
     createdAt: now(),
   };
 }
@@ -701,7 +717,7 @@ export function activateS15DeficiencySuccessor({preparation, summary, zeroTransm
   if (!/^[A-Za-z0-9._:-]{8,200}$/.test(recoveryToken) || recoveryToken === preparation.parent.recoveryToken || recoveryToken === preparation.sourceActivation?.recoveryToken) throw new Error("S15 deficiency successor activation requires a fresh recovery token");
   const tupleKeys = [...summary.units, ...summary.alreadyEvidenced].map(unit => tupleKey(unit.allocationIds?.[0], unit.candidateId, unit.reviewContract, unit.artifactHash)).sort();
   const frontierDigest = digest({parent: preparation.parent, current: preparation.current, preparationPairDigest: preparation.pairDigest, summarySha256: summary.summarySha256, tupleKeys});
-  const recoveryId = `S15R-EP002-${frontierDigest.slice(0, 32)}`;
+  const recoveryId = `S15R-${preparation.episode}-${frontierDigest.slice(0, 32)}`;
   return {
     ...preparation,
     status: "activated",

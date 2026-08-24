@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -12,6 +13,7 @@ import {
   recordReviewGatewayTransport,
   workConservingLaneOrder,
 } from "./lib/review_provider_pool.mjs";
+import {recordS15VerifierRejection} from "./lib/s15_verifier_exclusions.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "review-provider-pool-"));
 fs.mkdirSync(path.join(root, "build", "runtime", "maintenance"), {recursive: true});
@@ -157,6 +159,81 @@ const freeResult = await dispatchReviewGatewayLane({
 assert.equal(freeResult.authoredBy.routeProvenance.requestedCapability, "image-semantic");
 assert.equal(freeResult.authoredBy.routeProvenance.qualificationFingerprint, "fixture-qualification");
 assert.equal(freeResult.authoredBy.routeProvenance.providerProjectKeyBucket, "fixture-project/key-1");
+
+// The lower provider boundary must re-read the child summary/candidates/artifact
+// immediately before an open-authority gateway call.  A post-seal candidate drift
+// is rejected before the injected provider is entered.
+const exactRoot = fs.mkdtempSync(path.join(os.tmpdir(), "review-provider-boundary-"));
+fs.mkdirSync(path.join(exactRoot, "build", "runtime", "maintenance"), {recursive: true});
+const exactArtifactPath = path.join(exactRoot, "assets", "exact.jpg");
+fs.mkdirSync(path.dirname(exactArtifactPath), {recursive: true});
+fs.writeFileSync(exactArtifactPath, Buffer.from("exact-artifact"));
+const exactArtifactHash = crypto.createHash("sha256").update(fs.readFileSync(exactArtifactPath)).digest("hex");
+const exactCandidates = {batchHash: "batch-exact", items: {"alloc-exact": {candidates: [{id: "candidate-exact", artifactPath: "assets/exact.jpg"}]}}};
+const exactCandidatesPath = path.join(exactRoot, "assets", "candidates.json");
+fs.writeFileSync(exactCandidatesPath, JSON.stringify(exactCandidates));
+const exactCandidatesSha = crypto.createHash("sha256").update(fs.readFileSync(exactCandidatesPath)).digest("hex");
+const exactSummary = {
+  status: "read-only-plan", episode: "EPTEST", stage: "S15", batchHash: "batch-exact", recoveryId: "S15R-EP900-boundary", frontierDigest: "f".repeat(64),
+  candidateBatchPath: "assets/candidates.json", candidateBatchSha256: exactCandidatesSha,
+  units: [{allocationIds: ["alloc-exact"], allocationId: "alloc-exact", candidateId: "candidate-exact", sourceWorkId: "source-exact", reviewContract: "media-review-v4", artifactHash: exactArtifactHash, artifactPath: "assets/exact.jpg", capability: "image-semantic", modality: "image"}],
+  routing: {"image-semantic": {selected: "direct-qualified", directQualifiedAdapter: {provider: "bluesminds", model: "vision-a", route: "bluesminds/vision-a", qualificationFingerprint: "fp-exact", providerProjectKeyBucket: "fixture-key", adapterContractVersion: "media-review-v4"}}},
+};
+const exactSummaryPath = path.join(exactRoot, "build", "runtime", "maintenance", "successor-summary.json");
+fs.writeFileSync(exactSummaryPath, JSON.stringify(exactSummary));
+const exactSummarySha = crypto.createHash("sha256").update(fs.readFileSync(exactSummaryPath)).digest("hex");
+const exactUnit = exactSummary.units[0];
+const exactRoute = {requestedCapability: "image-semantic", requestedProvider: "bluesminds", requestedModel: "vision-a", qualificationFingerprint: "fp-exact", providerProjectKeyBucket: "fixture-key", adapterContractVersion: "media-review-v4", dispatchSeal: {episode: "EPTEST", stage: "S15", batchHash: "batch-exact", recoveryId: exactSummary.recoveryId, frontierDigest: exactSummary.frontierDigest, dispatchSummaryPath: "build/runtime/maintenance/successor-summary.json", dispatchSummarySha256: exactSummarySha}, reviewUnits: [exactUnit]};
+let exactCalls = 0;
+const exactLane = {laneId: "bluesminds/vision-a", gatewayId: "bluesminds", model: "vision-a", actualModel: "vision-a", qualificationFingerprint: "fp-exact", providerProjectKeyBucket: "fixture-key"};
+const exactOk = await dispatchReviewGatewayLane({root: exactRoot, lane: exactLane, episode: "EPTEST", purpose: "candidate-review", transmissionAuthority: authority, routeProvenance: exactRoute, media, callReviewGatewayImpl: async () => { exactCalls += 1; return {ok: true, actualProvider: "bluesminds", actualModel: "vision-a", text: JSON.stringify({ok: true})}; }});
+assert.equal(exactOk.fallback, undefined, "open-authority exact gateway dispatch admits the sealed selected route");
+assert.equal(exactCalls, 1);
+// A selected OmniRoute adapter owns the sealed provenance even when the
+// summary's direct adapter is absent/informational.  A response resolved to a
+// different provider is typed and rejected after transport, never admitted.
+const omniSummary = {...exactSummary, routing: {"image-semantic": {selected: "omniroute-free", omniRoute: {provider: "omniroute", model: "gemma-free", route: "omniroute/gemma-free", qualificationFingerprint: "fp-omni", providerProjectKeyBucket: "fixture-omni-key", adapterContractVersion: "media-review-v4"}}}};
+fs.writeFileSync(exactSummaryPath, JSON.stringify(omniSummary));
+const omniSummarySha = crypto.createHash("sha256").update(fs.readFileSync(exactSummaryPath)).digest("hex");
+const omniRoute = {...exactRoute, requestedProvider: "omniroute", requestedModel: "gemma-free", qualificationFingerprint: "fp-omni", providerProjectKeyBucket: "fixture-omni-key", dispatchSeal: {...exactRoute.dispatchSeal, dispatchSummarySha256: omniSummarySha}};
+const omniResult = await dispatchReviewGatewayLane({root: exactRoot, lane: {laneId: "omniroute/gemma-free", gatewayId: "omniroute", model: "gemma-free", actualModel: "gemma-free"}, episode: "EPTEST", purpose: "candidate-review", transmissionAuthority: authority, routeProvenance: omniRoute, media, callReviewGatewayImpl: async () => ({ok: true, actualProvider: "omniroute", actualResolvedProvider: "bluesminds", actualModel: "gemma-free", actualResolvedModel: "vision-a", text: JSON.stringify({ok: true})})});
+assert.equal(omniResult.errorClass, "resolved-provider-mismatch", "selected OmniRoute provenance rejects a resolved provider mismatch");
+assert.equal(exactCalls, 1, "resolved-provider mismatch never admits a response as evidence");
+// The shared lower boundary independently consumes durable verifier exclusions, admissible
+// evidence and capability/modality.  Upstream dispatch checks are deliberately bypassed here.
+const directSummary = {...exactSummary, routing: {"image-semantic": {selected: "direct-qualified", directQualifiedAdapter: {provider: "bluesminds", model: "vision-a", route: "bluesminds/vision-a", qualificationFingerprint: "fp-exact", providerProjectKeyBucket: "fixture-key", adapterContractVersion: "media-review-v4"}}}};
+const excludedState = recordS15VerifierRejection(null, {identity: {allocationId: "alloc-exact", candidateId: "candidate-exact", sourceWorkId: "source-exact", artifactHash: exactArtifactHash, reviewContract: "media-review-v4"}});
+const excludedSummary = {...directSummary, verifierExclusions: excludedState};
+fs.writeFileSync(exactSummaryPath, JSON.stringify(excludedSummary));
+const excludedSha = crypto.createHash("sha256").update(fs.readFileSync(exactSummaryPath)).digest("hex");
+const excludedRoute = {...exactRoute, requestedProvider: "bluesminds", requestedModel: "vision-a", qualificationFingerprint: "fp-exact", dispatchSeal: {...exactRoute.dispatchSeal, dispatchSummarySha256: excludedSha}, verifierExclusions: excludedState};
+const excludedResult = await dispatchReviewGatewayLane({root: exactRoot, lane: exactLane, episode: "EPTEST", purpose: "candidate-review", transmissionAuthority: authority, routeProvenance: excludedRoute, media, callReviewGatewayImpl: async () => { exactCalls += 1; return {ok: true, actualProvider: "bluesminds", actualModel: "vision-a", text: JSON.stringify({ok: true})}; }});
+assert.equal(excludedResult.errorClass, "s15-review-scope-invalid");
+assert.equal(exactCalls, 1, "canonical verifier exclusion is rejected before gateway callback");
+const evidencedSummary = {...directSummary, units: [{...exactUnit, evidenceSources: ["ledger:fixture"], evidenceValidation: {admissible: true}}]};
+fs.writeFileSync(exactSummaryPath, JSON.stringify(evidencedSummary));
+const evidencedSha = crypto.createHash("sha256").update(fs.readFileSync(exactSummaryPath)).digest("hex");
+const evidencedRoute = {...exactRoute, dispatchSeal: {...exactRoute.dispatchSeal, dispatchSummarySha256: evidencedSha}};
+const evidencedResult = await dispatchReviewGatewayLane({root: exactRoot, lane: exactLane, episode: "EPTEST", purpose: "candidate-review", transmissionAuthority: authority, routeProvenance: evidencedRoute, media, callReviewGatewayImpl: async () => { exactCalls += 1; return {ok: true, actualProvider: "bluesminds", actualModel: "vision-a", text: JSON.stringify({ok: true})}; }});
+assert.equal(evidencedResult.errorClass, "s15-review-scope-invalid");
+assert.equal(exactCalls, 1, "already-admissible evidence is rejected before gateway callback");
+const capabilityMutation = {...directSummary, units: [{...exactUnit, capability: "temporal-video-review", modality: "video"}]};
+fs.writeFileSync(exactSummaryPath, JSON.stringify(capabilityMutation));
+const capabilitySha = crypto.createHash("sha256").update(fs.readFileSync(exactSummaryPath)).digest("hex");
+const capabilityRoute = {...exactRoute, dispatchSeal: {...exactRoute.dispatchSeal, dispatchSummarySha256: capabilitySha}, reviewUnits: [{...exactUnit, capability: "image-semantic", modality: "image"}]};
+const capabilityResult = await dispatchReviewGatewayLane({root: exactRoot, lane: exactLane, episode: "EPTEST", purpose: "candidate-review", transmissionAuthority: authority, routeProvenance: capabilityRoute, media, callReviewGatewayImpl: async () => { exactCalls += 1; return {ok: true, actualProvider: "bluesminds", actualModel: "vision-a", text: JSON.stringify({ok: true})}; }});
+assert.equal(capabilityResult.errorClass, "s15-review-scope-invalid");
+assert.equal(exactCalls, 1, "capability/modality mutation is rejected before gateway callback");
+// Restore the direct summary before the existing candidate-drift regression.
+fs.writeFileSync(exactSummaryPath, JSON.stringify(exactSummary));
+const restoredSummarySha = crypto.createHash("sha256").update(fs.readFileSync(exactSummaryPath)).digest("hex");
+exactRoute.dispatchSeal.dispatchSummarySha256 = restoredSummarySha;
+fs.writeFileSync(exactCandidatesPath, JSON.stringify({...exactCandidates, drifted: true}));
+const drifted = await dispatchReviewGatewayLane({root: exactRoot, lane: exactLane, episode: "EPTEST", purpose: "candidate-review", transmissionAuthority: authority, routeProvenance: exactRoute, media, callReviewGatewayImpl: async () => { exactCalls += 1; return {ok: true, actualProvider: "bluesminds", actualModel: "vision-a", text: JSON.stringify({ok: true})}; }});
+assert.equal(drifted.errorClass, "s15-review-scope-invalid");
+assert.equal(exactCalls, 1, "candidate/SHA drift is rejected before provider egress");
+fs.rmSync(exactRoot, {recursive: true, force: true});
+
 let health = loadReviewGatewayHealth(root).lanes[lanes[0].laneId];
 assert.equal(health.transport.successes, 1);
 assert.equal(health.admissibility.rejectedResponses, 0, "transport success must not imply admissibility");

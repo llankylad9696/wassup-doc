@@ -14,6 +14,7 @@ import {
   TEMPORAL_TOOL_NAME,
 } from "./gemini_live_temporal.mjs";
 import {dispatchUnitMatchesSummary} from "./s15_exact_review_scope.mjs";
+import {validateS15ProviderDispatchBoundary} from "./s15_provider_dispatch_boundary.mjs";
 
 export const GEMINI_LIVE_MODEL = "gemini-3.1-flash-live-preview";
 export const GEMINI_LIVE_CAPABILITY_FILE = path.join("build", "runtime", "maintenance", "gemini_live_capabilities.json");
@@ -143,8 +144,10 @@ function directLiveRouteProvenance({routeProvenance = null, qualification = null
     actualResolvedProvider: "gemini",
     actualResolvedModel: GEMINI_LIVE_MODEL,
     providerProjectKeyBucket: keyRecord?.bucketId || null,
+    actualProviderProjectKeyBucket: keyRecord?.bucketId || null,
     adapterContractVersion: String(routeProvenance?.adapterContractVersion || routeProvenance?.contract || GEMINI_LIVE_TEMPORAL_CONTRACT).trim(),
     qualificationFingerprint,
+    actualQualificationFingerprint: qualificationFingerprint,
     qualificationProbeSha256: qualification?.probeSha256 || null,
     candidateId: routeProvenance?.candidateId == null ? null : String(routeProvenance.candidateId),
     artifactHash: routeProvenance?.artifactHash == null ? null : String(routeProvenance.artifactHash),
@@ -193,6 +196,11 @@ async function runGeminiLiveTemporalReviewWithKey({
   routeProvenance = null,
   sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms)),
 } = {}) {
+  // Validate the capability/contract identity before reading the mutable
+  // dispatch bytes.  A capability mutation is a typed route mismatch, while
+  // a well-typed route then proceeds through the shared lower-boundary seal.
+  const capabilityBinding = validateSealedReviewCapability({route: routeProvenance || {}});
+  if (!capabilityBinding.ok) return {fallback: true, retryable: false, errorClass: "resolved-provider-mismatch", error: capabilityBinding.reason, contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
   if (routeProvenance?.dispatchSeal) {
     let summary = null;
     const summaryPath = String(routeProvenance.dispatchSeal.dispatchSummaryPath || "build/runtime/maintenance/s15_exact_dispatch_summary.json").trim();
@@ -206,12 +214,12 @@ async function runGeminiLiveTemporalReviewWithKey({
       const check = dispatchUnitMatchesSummary({summary, seal: routeProvenance.dispatchSeal, unit, verifierExclusions: routeProvenance.verifierExclusions || null});
       if (!check.ok) return {fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", error: check.reason, contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
     }
+    const lowerBoundary = validateS15ProviderDispatchBoundary({root, routeProvenance});
+    if (!lowerBoundary.ok) return {fallback: true, retryable: false, errorClass: lowerBoundary.errorClass, error: lowerBoundary.reason, contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
   }
   // Live is a direct adapter and therefore does not pass through llm_client's OpenAI-compatible
   // dispatch function. Re-run the same sealed-capability guard immediately before the SDK/session
   // boundary so a caller cannot relabel a temporal unit or substitute an image contract here.
-  const capabilityBinding = validateSealedReviewCapability({route: routeProvenance || {}});
-  if (!capabilityBinding.ok) return {fallback: true, retryable: false, errorClass: "resolved-provider-mismatch", error: capabilityBinding.reason, contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
   const lane = qualificationProbe
     ? (() => {
         const authority = mediaReviewTransmissionAuthority(root, {episode, purpose, provider: "gemini"});
@@ -235,6 +243,18 @@ async function runGeminiLiveTemporalReviewWithKey({
       error: `direct Gemini Live adapter cannot satisfy ${expectedProvider}/${expectedModel}`,
       contract: GEMINI_LIVE_TEMPORAL_CONTRACT,
       routeProvenance: {...directLiveRouteProvenance({routeProvenance, qualification: lane.qualification, keyRecord}), actualResolvedProvider: "gemini", actualResolvedModel: GEMINI_LIVE_MODEL},
+    };
+  }
+  const sealedBucket = String(routeProvenance?.actualProviderProjectKeyBucket || routeProvenance?.providerProjectKeyBucket || "").trim();
+  const selectedBucket = String(keyRecord?.bucketId || "").trim();
+  if (routeProvenance?.dispatchSeal && sealedBucket && selectedBucket !== sealedBucket) {
+    return {
+      fallback: true,
+      retryable: false,
+      errorClass: "resolved-provider-mismatch",
+      error: "direct Gemini Live key bucket differs from the sealed selected route",
+      contract: GEMINI_LIVE_TEMPORAL_CONTRACT,
+      routeProvenance: {...routeProvenance, requestedProvider: expectedProvider, requestedModel: expectedModel, actualResolvedProvider: "gemini", actualResolvedModel: GEMINI_LIVE_MODEL, actualProviderProjectKeyBucket: selectedBucket || null},
     };
   }
   const liveProvenance = directLiveRouteProvenance({routeProvenance, qualification: lane.qualification, keyRecord});

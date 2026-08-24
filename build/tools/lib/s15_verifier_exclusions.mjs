@@ -28,19 +28,20 @@ function clone(value) {
  * The only identity accepted by the exclusion owner.  Every field is required deliberately:
  * omitting allocation or contract would turn a verifier observation into a global candidate ban.
  */
-export function s15VerifierEdgeKey({allocationId, candidateId, artifactHash, reviewContract} = {}) {
+export function s15VerifierEdgeKey({allocationId, candidateId, sourceWorkId = "", artifactHash, reviewContract} = {}) {
   const allocation = text(allocationId);
   const candidate = text(candidateId);
   const artifact = text(artifactHash).toLowerCase();
   const contract = text(reviewContract);
   if (!allocation || !candidate || !contract || !SHA256.test(artifact)) return null;
-  return `${allocation}\0${candidate}\0${contract}\0${artifact}`;
+  return `${allocation}\0${candidate}\0${text(sourceWorkId)}\0${contract}\0${artifact}`;
 }
 
 function normalizeIdentity(identity = {}) {
   const normalized = {
     allocationId: text(identity.allocationId || identity.name),
     candidateId: text(identity.candidateId || identity.id),
+    sourceWorkId: text(identity.sourceWorkId),
     artifactHash: text(identity.artifactHash || identity.contentHash).toLowerCase(),
     reviewContract: text(identity.reviewContract),
   };
@@ -148,7 +149,7 @@ export function reconcileS15VerifierSummary(state, {episode = null, batchHash = 
     const allocationIds = Array.isArray(unit?.allocationIds) ? [...new Set(unit.allocationIds.map(text).filter(Boolean))] : [];
     for (const allocationId of allocationIds) {
       current = recordS15VerifierRejection(current, {
-        identity: {allocationId, candidateId: unit.candidateId, artifactHash: unit.artifactHash, reviewContract: unit.reviewContract},
+        identity: {allocationId, candidateId: unit.candidateId, sourceWorkId: unit.sourceWorkId, artifactHash: unit.artifactHash, reviewContract: unit.reviewContract},
         reason: "verifier-contract-failure",
         errors: validation.errors || [],
         evidence: summaryHash ? {evidenceHash: summaryHash} : null,
@@ -191,6 +192,7 @@ function rowIdentity(allocationId, row, {defaultReviewContract = "", reviewContr
   return {
     allocationId,
     candidateId: row?.candidateId || row?.id,
+    sourceWorkId: row?.sourceWorkId,
     artifactHash: row?.artifactHash || row?.contentHash,
     reviewContract: row?.reviewContract || reviewContractByName?.[allocationId] || defaultReviewContract,
   };

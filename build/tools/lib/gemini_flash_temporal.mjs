@@ -4,6 +4,7 @@ import path from "node:path";
 import {runLlmTask} from "./llm_client.mjs";
 import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
 import {providerBackoffSnapshot, recordProviderBackoff, reserveProviderDispatch, releaseProviderDispatch} from "./provider_rate_limits.mjs";
+import {validateS15ProviderDispatchBoundary, validateS15ResolvedProvider} from "./s15_provider_dispatch_boundary.mjs";
 import {
   buildTemporalFrameVerdictSchema,
   parseTemporalFrameVerdict,
@@ -45,6 +46,13 @@ export function buildGeminiFlashTemporalRouteProvenance({routeProvenance = null,
       || parent.fallbackReason
       || "",
   ).trim() || null;
+  const providerProjectKeyBucket = String(
+    qualification?.providerProjectKeyBucket
+      || qualification?.projectKeyBucket
+      || parent.actualProviderProjectKeyBucket
+      || parent.providerProjectKeyBucket
+      || "",
+  ).trim() || null;
   return {
     ...parent,
     requestedCapability: "temporal-video-review",
@@ -53,6 +61,9 @@ export function buildGeminiFlashTemporalRouteProvenance({routeProvenance = null,
     requestedModel: GEMINI_FLASH_TEMPORAL_MODEL,
     adapterContractVersion: GEMINI_FLASH_TEMPORAL_CONTRACT,
     qualificationFingerprint,
+    providerProjectKeyBucket,
+    actualProviderProjectKeyBucket: providerProjectKeyBucket,
+    actualQualificationFingerprint: qualificationFingerprint,
     fallbackReason: typedFallbackReason,
   };
 }
@@ -63,15 +74,22 @@ export function buildGeminiFlashTemporalRouteProvenance({routeProvenance = null,
 // capability, contract, resolved identity, key bucket and qualification binding.
 function temporalAuthoredByFromResult(result, routeProvenance, transmissionAuthority = null) {
   const observed = result?.authoredBy && typeof result.authoredBy === "object" ? result.authoredBy : {};
-  const provider = String(observed.actualResolvedProvider || observed.provider || routeProvenance?.requestedProvider || "gemini").trim().toLowerCase();
-  const model = String(observed.actualResolvedModel || observed.model || routeProvenance?.requestedModel || GEMINI_FLASH_TEMPORAL_MODEL).trim();
+  const provider = String(observed.actualResolvedProvider || result?.routeProvenance?.actualResolvedProvider || observed.actualProvider || observed.provider || routeProvenance?.requestedProvider || "gemini").trim().toLowerCase();
+  const model = String(observed.actualResolvedModel || result?.routeProvenance?.actualResolvedModel || observed.actualModel || observed.model || routeProvenance?.requestedModel || GEMINI_FLASH_TEMPORAL_MODEL).trim();
+  const fingerprint = String(observed.actualQualificationFingerprint || result?.routeProvenance?.actualQualificationFingerprint || observed.qualificationFingerprint || routeProvenance?.qualificationFingerprint || "").trim() || null;
+  const bucket = String(observed.actualProviderProjectKeyBucket || result?.routeProvenance?.actualProviderProjectKeyBucket || observed.providerProjectKeyBucket || routeProvenance?.providerProjectKeyBucket || "").trim() || null;
   return {
     ...observed,
     ...routeProvenance,
     provider,
     model,
+    requestedProvider: routeProvenance?.requestedProvider || observed.requestedProvider || null,
+    requestedModel: routeProvenance?.requestedModel || observed.requestedModel || null,
     actualResolvedProvider: provider,
     actualResolvedModel: model,
+    actualQualificationFingerprint: fingerprint,
+    actualProviderProjectKeyBucket: bucket,
+    providerProjectKeyBucket: bucket,
     transmissionAuthority: observed.transmissionAuthority || transmissionAuthority || null,
   };
 }
@@ -234,6 +252,11 @@ export async function runGeminiFlashTemporalReview({
     routeProvenance,
     qualification: lane.qualification,
   });
+  const lowerBoundary = validateS15ProviderDispatchBoundary({root, routeProvenance: flashRouteProvenance});
+  if (!lowerBoundary.ok) {
+    releaseProviderDispatch(root, dispatch.dispatchId);
+    return {fallback: true, retryable: false, errorClass: lowerBoundary.errorClass, error: lowerBoundary.reason, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL};
+  }
   const prompt = buildPrompt({frames, semanticRequirement, systemText});
   const media = frames.map(frame => ({mimeType: String(frame.mimeType || "image/jpeg"), base64: String(frame.base64 || "")}));
   let result;
@@ -258,6 +281,17 @@ export async function runGeminiFlashTemporalReview({
   }
   const temporalAuthoredBy = temporalAuthoredByFromResult(result, flashRouteProvenance, lane.transmissionAuthority);
   if (result?.fallback) return {...result, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL};
+  const resolved = validateS15ResolvedProvider({
+    boundary: lowerBoundary,
+    actual: {
+      actualResolvedProvider: temporalAuthoredBy.actualResolvedProvider,
+      actualResolvedModel: temporalAuthoredBy.actualResolvedModel,
+      qualificationFingerprint: temporalAuthoredBy.actualQualificationFingerprint,
+      providerProjectKeyBucket: temporalAuthoredBy.actualProviderProjectKeyBucket,
+      routeProvenance: temporalAuthoredBy,
+    },
+  });
+  if (!resolved.ok) return {fallback: true, retryable: false, errorClass: resolved.errorClass, error: resolved.reason, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL, authoredBy: temporalAuthoredBy};
 
   // A sibling may have crossed the inadmissibility threshold while this request was in flight.
   // Do not admit a now-untrusted response or turn it into a replacement/retry request; surface a

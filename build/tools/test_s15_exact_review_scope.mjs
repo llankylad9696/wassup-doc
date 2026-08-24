@@ -127,6 +127,22 @@ assert.equal(dispatchUnitMatchesSummary({summary, seal, unit: active, verifierEx
 const replay = sealS15MissingReviewScope({...seal, summary, pairs});
 assert.deepEqual(replay.pairs.map(row => row.unitKey), scope.pairs.map(row => row.unitKey));
 
+// Same allocation/candidate/artifact from two source queries remains two
+// independently sealed review units; sourceWorkId is not a cache/review key
+// hint that can be dropped during normalization or restart.
+const siblingUnits = [
+  {...unit({allocationId: "allocation-sibling", candidateId: "candidate-sibling"}), sourceWorkId: "source-work-a"},
+  {...unit({allocationId: "allocation-sibling", candidateId: "candidate-sibling"}), sourceWorkId: "source-work-b"},
+];
+const siblingSummary = {...summary, units: siblingUnits};
+const siblingPairs = siblingUnits.map(row => ({name: "allocation-sibling", allocationId: "allocation-sibling", candidateId: "candidate-sibling", sourceWorkId: row.sourceWorkId}));
+const siblingScope = sealS15MissingReviewScope({...seal, summary: siblingSummary, pairs: siblingPairs});
+assert.equal(siblingScope.ok, true);
+assert.equal(siblingScope.activePairs.length, 2);
+assert.equal(new Set(siblingScope.activePairs.map(row => row.unitKey)).size, 2);
+assert.equal(dispatchUnitMatchesSummary({summary: siblingSummary, seal, unit: siblingScope.activePairs[0]}).ok, true);
+assert.equal(dispatchUnitMatchesSummary({summary: siblingSummary, seal, unit: siblingScope.activePairs[1]}).ok, true);
+
 // Stored hash-bound rows must pass the same structural/action/mustAvoid checks as the verifier
 // before they can suppress exact provider work. A structurally valid loser remains reusable even
 // though its score is below the floor; an invalid selected winner becomes active missing work.

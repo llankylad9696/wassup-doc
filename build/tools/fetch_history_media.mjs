@@ -228,11 +228,13 @@ if (deficiencyManifestFile) {
   if (!fs.existsSync(deficiencyManifestFile) || !fs.statSync(deficiencyManifestFile).isFile()) throw new Error("S15 deficiency manifest is missing");
   const deficiencyManifestActualSha = sha256File(deficiencyManifestFile);
   const manifestHeader = readJson(deficiencyManifestFile);
-  const expectedManifestSha = deficiencyManifestExpectedShaArg || String(manifestHeader?.manifestBytesSha256 || manifestHeader?.expectedManifestSha256 || manifestHeader?.manifestSha256 || "").trim().toLowerCase();
+  // The bytes hash is an external work-order input, never a self-attested manifest field.
+  // A header fallback would let a mutated manifest redefine the hash it claims to satisfy.
+  const expectedManifestSha = deficiencyManifestExpectedShaArg;
   if (!/^[a-f0-9]{64}$/.test(expectedManifestSha) || deficiencyManifestActualSha !== expectedManifestSha) throw new Error("S15 deficiency manifest bytes hash does not match the canonical work order");
   deficiencyManifest = manifestHeader;
   if (deficiencyManifest.kind !== "s15-exact-deficiency-successor" || !["source-activated", "activated"].includes(deficiencyManifest.status)) throw new Error("S15 deficiency manifest is not an activated exact successor");
-  if (!Array.isArray(deficiencyManifest.sourceQueries) || deficiencyManifest.sourceQueries.length !== 7 || deficiencyManifest.transmission?.opened !== false || Number(deficiencyManifest.transmission?.providerCalls) !== 0 || !["source-activated", "activated"].includes(deficiencyManifest.status) || !deficiencyManifest.sourceActivation || deficiencyManifest.sourceActivation.transmissionOpened !== false || Number(deficiencyManifest.sourceActivation.providerCalls) !== 0) throw new Error("S15 deficiency manifest is not a closed seven-query source frontier");
+  if (!Array.isArray(deficiencyManifest.sourceQueries) || deficiencyManifest.sourceQueries.length !== 7 || deficiencyManifest.transmission?.opened !== false || Number(deficiencyManifest.transmission?.providerCalls) !== 0 || !["source-activated", "activated"].includes(deficiencyManifest.status) || !deficiencyManifest.sourceActivation || deficiencyManifest.sourceActivation.transmissionOpened !== false || Number(deficiencyManifest.sourceActivation.providerCalls) !== 0 || !/^S15R-EP\d{3}-[A-Za-z0-9._:-]{8,200}$/.test(String(deficiencyManifest.recoveryId || "")) || !exactHashForSource(deficiencyManifest.frontierDigest) || !/^[A-Za-z0-9._:-]{8,200}$/.test(String(deficiencyManifest.recoveryToken || "")) || deficiencyManifest.sourceActivation.recoveryId !== deficiencyManifest.recoveryId || deficiencyManifest.sourceActivation.recoveryToken !== deficiencyManifest.recoveryToken || deficiencyManifest.sourceActivation.frontierDigest !== deficiencyManifest.frontierDigest || deficiencyManifest.sourceActivation.proof?.sourceOrderDigest !== deficiencyManifest.sourceOrderDigest || deficiencyManifest.sourceActivation.sourceSeal?.sourceOrderDigest !== deficiencyManifest.sourceOrderDigest || deficiencyManifest.sourceQueries.some(row => !row.sourceWorkId || !row.requirementId || !row.queryHash || !row.strategyFingerprint || !Number.isInteger(Number(row.cycle)) || !Number.isInteger(Number(row.maxResults)) || !row.mediaType)) throw new Error("S15 deficiency manifest is not a closed seven-query source frontier");
 }
 const planFile = path.resolve(ROOT, argValue("--plan") || "build/media_plan.json");
 const limit = Math.max(12, Math.min(80, Number(argValue("--limit") || 40)));
@@ -335,6 +337,11 @@ function querySemanticKey(job) {
     domain: normalizeDomainForCache(item.domain),
     adapterVersion: QUERY_ADAPTER_VERSION,
     rankingVersion: QUERY_RANKING_VERSION,
+    // Exact S15 source continuations may legitimately use the same candidate
+    // id/query bytes for sibling allocations.  Their sealed sourceWorkId is the
+    // scheduler/cache identity and must never be collapsed by a generic query key.
+    sourceWorkId: job.deficiencyGuard?.request?.sourceWorkId || null,
+    queryHash: job.deficiencyGuard?.request?.queryHash || null,
   });
 }
 function validQueryResult(result) {
@@ -564,17 +571,45 @@ const targetedSourceReplenishmentContinuationDoc = readTargetedSourceManifest(ta
 const targetedSourceRefreshByName = targetedSourceRefreshDoc?.byName || new Map();
 const targetedSourceReplenishmentByName = targetedSourceReplenishmentDoc?.byName || new Map();
 const targetedSourceReplenishmentContinuationByName = targetedSourceReplenishmentContinuationDoc?.byName || new Map();
+// A source query is the unit of provider work.  In particular, a conflict:any-of
+// row has two admissible allocation names but exactly one sourceWorkId/queryHash;
+// projecting that row into both names would launch two identical provider jobs.
+// Keep the canonical allocationId on the row and let the downstream solver choose
+// either allowed allocation from the one returned candidate.  Duplicate source
+// rows are accepted only when their immutable work/query identity and request
+// bytes agree; otherwise fail closed before any adapter is opened.
 const deficiencySourceByName = deficiencyManifest
-  ? new Map(deficiencyManifest.sourceQueries.flatMap(row => {
-      const allocationIds = Array.isArray(row.allocationIds) && row.allocationIds.length ? row.allocationIds : [row.allocationId];
-      return allocationIds.map(allocationId => [String(allocationId), [{
-        ...row,
-        allocationId: String(allocationId),
-        queryRole: "solver-source-deficiency-successor",
-        queryPass: Number(row.cycle || 1),
-        queryHash: row.queryHash,
-      }]]);
-    }))
+  ? (() => {
+      const byWork = new Map();
+      for (const row of deficiencyManifest.sourceQueries) {
+        const sourceWorkId = String(row.sourceWorkId || "").trim();
+        const queryHash = String(row.queryHash || "").toLowerCase();
+        const canonicalAllocationId = String(row.allocationId || "").trim();
+        if (!sourceWorkId || !queryHash || !canonicalAllocationId) throw new Error("S15 deficiency source query row lacks canonical sourceWorkId/queryHash/allocationId");
+        const projected = {
+          ...row,
+          allocationId: canonicalAllocationId,
+          queryRole: "solver-source-deficiency-successor",
+          queryPass: Number(row.cycle || 1),
+          queryHash,
+        };
+        const key = `${sourceWorkId}\u0000${queryHash}`;
+        const prior = byWork.get(key);
+        if (prior) {
+          const immutable = ["provider", "query", "requirementId", "strategyFingerprint", "strategy", "cycle", "mediaType", "maxResults", "allocationId"];
+          if (immutable.some(field => String(prior[field] ?? "") !== String(projected[field] ?? ""))) throw new Error(`S15 deficiency source query duplicate ${sourceWorkId} has conflicting request bytes`);
+          continue;
+        }
+        byWork.set(key, projected);
+      }
+      const byName = new Map();
+      for (const row of [...byWork.values()].sort((a, b) => String(a.sourceWorkId).localeCompare(String(b.sourceWorkId)))) {
+        const list = byName.get(row.allocationId) || [];
+        list.push(row);
+        byName.set(row.allocationId, list);
+      }
+      return byName;
+    })()
   : new Map();
 const targetedSourceRequestByName = deficiencyManifest ? deficiencySourceByName : targetedSourceRefreshByName.size ? targetedSourceRefreshByName : targetedSourceReplenishmentContinuationByName.size ? targetedSourceReplenishmentContinuationByName : targetedSourceReplenishmentByName;
 const explicitTargetedSourceNames = new Set(targetedSourceRequestByName.keys());
@@ -973,6 +1008,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     // The interrupted checkpoint is newer than the last immutable completed batch. Prefer it so
     // a stale full-batch row cannot shadow work durably completed by the most recent resumable run.
     const priorRecord = priorCheckpoint?.items?.[item.name] || priorSheet?.items?.[item.name];
+    const currentSourcingKey = sourcingKeyOf(item);
     // An explicit current targeted-source recovery is the canonical scope for its named beats.
     // Stale generic coverage/action projections may coexist after a terminal restart; they
     // must not turn the exact continuation into an overlap failure or broaden its producer.
@@ -986,6 +1022,16 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     const targetedSourceRefreshBatchBound = Boolean(targetedSourceRefresh &&
       (targetedSourceRefreshDoc?.requestBatchHash === priorSheet?.batchHash || targetedSourceReplenishmentDoc?.requestBatchHash === priorSheet?.batchHash || targetedSourceReplenishmentContinuationDoc?.requestBatchHash === priorSheet?.batchHash) && priorRecord);
     const deficiencySourceBatchBound = Boolean(deficiencyManifest && targetedSourceRefresh && priorRecord && deficiencyManifest.current?.batchHash === priorSheet?.batchHash);
+    // A conflict:any-of source row is canonically dispatched under one allocation
+    // name.  The other allowed name remains in the exact frontier for solver
+    // assignment, but must reuse its current record and never create a second
+    // provider job (or fall through to generic search).
+    if (deficiencyManifest && deficiencyNames.has(item.name) && !deficiencySourceByName.has(item.name)) {
+      if (!priorRecord) throw new Error(`S15 deficiency manifest cannot preserve the canonical conflict sibling without a current allocation record: ${item.name}`);
+      pendingEntries.push({kind: "reuse", item, priorRecord, currentSourcingKey});
+      if (pendingEntries.length >= QUERY_WINDOW_ITEMS) await flushCandidateWindow();
+      continue;
+    }
     if (deficiencyManifest && !deficiencyNames.has(item.name)) {
       if (!priorRecord) throw new Error(`S15 deficiency manifest cannot preserve a missing out-of-scope allocation: ${item.name}`);
       pendingEntries.push({kind: "reuse", item, priorRecord, currentSourcingKey});
@@ -997,7 +1043,6 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
       ...(actionSourceRepair || []),
       ...(targetedSourceRefresh || []),
     ].map(attemptKey));
-    const currentSourcingKey = sourcingKeyOf(item);
     const corpusUnknown = Object.values(corpusFingerprintOf(item) || {}).includes(CORPUS_STATE_UNKNOWN);
     if (priorRecord && corpusUnknown)
       log(item.name + ": a local provider could not report its corpus state -- re-searching rather than reusing on unverified sameness");
@@ -1122,11 +1167,12 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         for (const row of entityPool) record.candidates.push({...row, queryPass: 0, queryRole: "entity-pool-" + (row.rung || "literal-subject")});
     }
     const jobs = [];
-    const deficiencyRowForItem = deficiencyManifest ? (targetedSourceRefresh || [])[0] : null;
-    const itemLimit = deficiencyManifest ? Number(deficiencyRowForItem?.maxResults || 0) : (gapNames.has(item.name) ? Math.min(80, limit * 2) : limit);
+    const deficiencyRowsForItem = deficiencyManifest ? (deficiencySourceByName.get(item.name) || []) : [];
+    const deficiencyRowForItem = deficiencyRowsForItem[0] || null;
+    const itemLimit = deficiencyManifest ? Number(deficiencyRowsForItem.reduce((max, row) => Math.max(max, Number(row.maxResults) || 0), 0)) : (gapNames.has(item.name) ? Math.min(80, limit * 2) : limit);
     let localHardFailures = 0;
     const deficiencyQueryFor = (providerId, query) => deficiencyManifest
-      ? (targetedSourceRefresh || []).find(row => row.provider === providerId && row.query === query && Number(row.maxResults) > 0 && String(row.mediaType || "").toLowerCase() === String(item.mediaType || "").toLowerCase()) || null
+      ? deficiencyRowsForItem.find(row => row.provider === providerId && row.query === query && Number(row.maxResults) > 0 && String(row.mediaType || "").toLowerCase() === String(item.mediaType || "").toLowerCase()) || null
       : null;
     for (const {provider, fallbackMediaType} of providers) {
       if (!configured(provider)) {
@@ -1137,7 +1183,9 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         localHardFailures++;
         continue;
       }
-      const providerJobs = targetedSourceRefresh
+      const providerJobs = deficiencyManifest
+        ? deficiencyRowsForItem.filter(row => row.provider === provider.id).map(row => ({query: row.query, queryPass: row.queryPass, queryRole: row.queryRole}))
+        : targetedSourceRefresh
         ? targetedSourceRefresh.filter(row => row.provider === provider.id)
           .map(row => ({query: row.query, queryPass: row.queryPass, queryRole: row.queryRole}))
         : actionSourceRepair
@@ -1159,7 +1207,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
             deficiencyGuard: {
               manifestPath: deficiencyManifestPathArg,
               manifestSha256: sha256File(deficiencyManifestFile),
-              expectedManifestSha256: deficiencyManifestExpectedShaArg || sha256File(deficiencyManifestFile),
+              expectedManifestSha256: deficiencyManifestExpectedShaArg,
               request: {
                 allocationId: item.name,
                 candidateId: deficiencyRow.candidateId,
@@ -1380,13 +1428,45 @@ async function reviewArtifactObject(selected,shared) {
 async function materializeStrips() {
   const sheet = readJson(path.join(REVIEW, "candidates.json"));
   const batchHash = assertBatch(sheet);
+  const exactFrontierPath = String(process.env.S15_EXACT_FRONTIER_PATH || process.env.S15_EXACT_NEW_ONLY_FRONTIER || "").replaceAll("\\", "/");
+  const exactFrontierSha = String(process.env.S15_EXACT_FRONTIER_SHA256 || process.env.S15_EXACT_NEW_ONLY_FRONTIER_SHA256 || "").toLowerCase();
+  const exactSourceWorkId = String(process.env.S15_EXACT_SOURCE_WORK_ID || "");
+  const exactAllocationId = String(process.env.S15_EXACT_ALLOCATION_ID || "");
+  const exactCandidateId = String(process.env.S15_EXACT_CANDIDATE_ID || "");
+  const exactRecoveryId = String(process.env.S15_EXACT_RECOVERY_ID || "");
+  const exactReviewContract = String(process.env.S15_EXACT_REVIEW_CONTRACT || "media-review-v4");
+  const exactMode = Boolean(exactFrontierPath || exactFrontierSha || exactSourceWorkId || exactAllocationId || exactCandidateId || exactRecoveryId);
+  let exactFrontierRow = null;
+  if (exactMode) {
+    const frontierFile = path.resolve(ROOT, exactFrontierPath);
+    if (!exactFrontierPath || !/^[a-f0-9]{64}$/.test(exactFrontierSha) || (frontierFile !== path.resolve(ROOT) && !frontierFile.startsWith(`${path.resolve(ROOT)}${path.sep}`)) || !fs.existsSync(frontierFile) || sha256File(frontierFile).toLowerCase() !== exactFrontierSha) throw new Error("S15 exact materialization frontier path/SHA is missing, foreign, or drifted");
+    const frontier = readJson(frontierFile);
+    if (frontier.kind !== "s15-deficiency-new-only-review-frontier-v1" || frontier.episode !== sheet.episode || frontier.recoveryId !== exactRecoveryId || !exactSourceWorkId || !exactAllocationId || !exactCandidateId || !exactReviewContract) throw new Error("S15 exact materialization frontier identity is incomplete");
+    const matches = (frontier.rows || []).filter(row => String(row.allocationId) === exactAllocationId && String(row.candidateId) === exactCandidateId && String(row.sourceWorkId) === exactSourceWorkId && String(row.reviewContract || "media-review-v4") === exactReviewContract);
+    if (matches.length !== 1) throw new Error("S15 exact materialization tuple is absent or ambiguous in the sealed frontier");
+    exactFrontierRow = matches[0];
+    const candidate = sheet.items?.[exactAllocationId]?.candidates?.find(row => String(row?.id) === exactCandidateId);
+    if (!candidate) throw new Error("S15 exact materialization candidate is absent from the current allocation");
+    const declaredHash = String(exactFrontierRow.artifactHash || "").toLowerCase();
+    const candidateHash = String(candidate.artifactHash || candidate.contentHash || candidate.reviewEvidence?.artifactSha256 || "").toLowerCase();
+    if (declaredHash && (!/^[a-f0-9]{64}$/.test(declaredHash) || (candidateHash && candidateHash !== declaredHash))) throw new Error("S15 exact materialization artifact hash does not match the sealed tuple");
+  }
   const shortlistFile = path.join(REVIEW, "shortlist.json");
-  if (!fs.existsSync(shortlistFile)) throw new Error(`Missing ${shortlistFile}. Format: {"item_name":["provider:id", ...]}`);
-  const shortlistDoc = readJson(shortlistFile);
-  if (shortlistDoc.batchHash !== batchHash || !shortlistDoc.items || typeof shortlistDoc.items !== "object") throw new Error("shortlist.json must reference the exact candidates.json batchHash and contain items{}. Recreate it from the current batch.");
-  const shortlist = shortlistDoc.items;
+  let shortlist = null;
+  let shortlistSha256 = null;
+  if (exactMode) {
+    // Exact successor mode never consults shortlist.json, frontier_expansion.json,
+    // action recovery, or the historical reservoir. One invocation has one sealed row.
+    shortlist = {[exactAllocationId]: [exactCandidateId]};
+    shortlistSha256 = exactFrontierSha;
+  } else {
+    if (!fs.existsSync(shortlistFile)) throw new Error(`Missing ${shortlistFile}. Format: {"item_name":["provider:id", ...]}`);
+    const shortlistDoc = readJson(shortlistFile);
+    if (shortlistDoc.batchHash !== batchHash || !shortlistDoc.items || typeof shortlistDoc.items !== "object") throw new Error("shortlist.json must reference the exact candidates.json batchHash and contain items{}. Recreate it from the current batch.");
+    shortlist = shortlistDoc.items;
+    shortlistSha256 = sha256File(shortlistFile);
+  }
   const stripProgressFile = path.join(REVIEW, "strip_progress.json");
-  const shortlistSha256 = sha256File(shortlistFile);
   let stripProgress = {
     schemaVersion: 1,
     status: "running-not-usable",
@@ -1471,7 +1551,7 @@ async function materializeStrips() {
   if (freshness.refreshed) log(`RELEVANCE REFRESHED: ${freshness.changed} candidate score(s) changed under derivation ${freshness.version}; batchHash is unaffected (relevance is a derived field)`);
 
   const expansionFile = path.join(REVIEW, "frontier_expansion.json");
-  if (fs.existsSync(expansionFile)) {
+  if (!exactMode && fs.existsSync(expansionFile)) {
     const request = readJson(expansionFile);
     const expansion=classifyExpansionRequest({request,batchHash,episode:sheet.episode});
     if (expansion.state === EXPANSION_REQUEST_STATE.STALE) {
@@ -1497,7 +1577,7 @@ async function materializeStrips() {
   // supervisor writes this file only for the bounded existing-pool action recovery, so merging
   // these named pairs here cannot authorize provider search or broaden any other beat.
   const actionRecoveryFile = path.join(REVIEW, "action_window_recovery.json");
-  if (fs.existsSync(actionRecoveryFile)) {
+  if (!exactMode && fs.existsSync(actionRecoveryFile)) {
     const action = readJson(actionRecoveryFile);
     if (action.schemaVersion === 1 && action.batchHash === batchHash && (!action.episode || action.episode === sheet.episode) && Array.isArray(action.rows)) {
       let added = 0;

@@ -24,7 +24,7 @@ const rawBefore = JSON.stringify(raw);
 state = recordS15VerifierRejection(state, {identity: edge(), reason: "semantic-mismatch", errors: ["selected winner does not match the named subject"], evidence: raw, recordedAt: "fixture"});
 
 // A. A verifier rejection becomes one active canonical exact edge.
-assert.deepEqual(activeS15VerifierExclusionKeys(state), [`thomas\0invalid\0${contract}\0${hash("a")}`]);
+assert.deepEqual(activeS15VerifierExclusionKeys(state), [`thomas\0invalid\0\0${contract}\0${hash("a")}`]);
 // G. Recording the derived exclusion does not mutate or erase the historical raw payload.
 assert.equal(JSON.stringify(raw), rawBefore);
 assert.equal(state.entries[0].evidence.rawResponseHash.length, 64);

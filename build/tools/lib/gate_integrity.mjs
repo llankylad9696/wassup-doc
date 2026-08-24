@@ -547,6 +547,10 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/llm_client.mjs",
   "build/tools/lib/llm_rate_tracker.mjs",
   "build/tools/lib/review_provider_pool.mjs",
+  // Shared lower-boundary S15 dispatch validation is trust-bearing: it re-reads
+  // the sealed summary/candidate/artifact tuple immediately before egress and
+  // must remain pinned with the adapters that invoke it.
+  "build/tools/lib/s15_provider_dispatch_boundary.mjs",
   "build/tools/test_review_provider_pool.mjs",
   "build/tools/llm_review_media.mjs",
   "build/tools/resolve_review_gaps.mjs",

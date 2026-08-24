@@ -430,10 +430,14 @@ function reclaimExactWorkflowRows(store, identities = []) {
   }
 }
 
-function reconcileRows(root, store, at = Date.now(), {activeBatchHash = null, claimTtlMs = WORK_ORDER_CLAIM_TTL_MS} = {}) {
+function reconcileRows(root, store, at = Date.now(), {activeBatchHash = null, recoveryToken = null, claimTtlMs = WORK_ORDER_CLAIM_TTL_MS} = {}) {
   assertDag(store.orders);
   for (const order of Object.values(store.orders)) {
-    const drift = inputDrift(root, order);
+    // Recovery-scoped reconciliation is used while an exact successor rewrites the shared
+    // candidates sheet. Only rows carrying this recovery token may be rebound; unrelated S15
+    // work retains its real hash binding and remains runnable until its own recovery reconciles.
+    const scoped = !recoveryToken || String(order.inputs?.recoveryToken || "") === String(recoveryToken);
+    const drift = scoped ? inputDrift(root, order) : null;
     if (drift && ![WorkOrderState.COMPLETED, WorkOrderState.FAILED].includes(order.status)) {
       order.status = WorkOrderState.BLOCKED;
       order.failure = {classification: "input-drift", message: drift};
@@ -548,7 +552,7 @@ export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders =
       : null;
     if (sealed && !recoveryToken) {
       store.history.push({at: now(), event: "s15-frontier-reactivation-denied", batchHash: activeBatchHash, frontierToken: sealed.token});
-      reconcileRows(root, store, at, {activeBatchHash});
+      reconcileRows(root, store, at, {activeBatchHash, recoveryToken});
       return store;
     }
     if (recoveryToken && !/^[A-Za-z0-9._:-]{8,200}$/.test(String(recoveryToken))) throw new Error("S15 recovery token is malformed");
@@ -584,7 +588,7 @@ export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders =
       store.history.push({at: now(), event: "created", orderId: next.id, type: next.type, stage: next.stage});
     }
     assertDag(store.orders);
-    reconcileRows(root, store, at, {activeBatchHash});
+    reconcileRows(root, store, at, {activeBatchHash, recoveryToken});
     return store;
   });
 }
@@ -623,9 +627,9 @@ export function planWorkOrderRoute({root = process.cwd(), order, availableLanes 
 export function planReadyWorkOrderRoutes({root = process.cwd(), orders = [], availableLanes = [], laneResolver, now = Date.now()} = {}) {
   return orders.map(order => planWorkOrderRoute({root, order, availableLanes, laneResolver, now}));
 }
-function transition({root, episode, jobId, id, owner, next, mutate} = {}) {
+function transition({root, episode, jobId, id, owner, recoveryToken = null, next, mutate} = {}) {
   return withStoreLock(root, episode, jobId, store => {
-    reconcileRows(root, store);
+    reconcileRows(root, store, Date.now(), {recoveryToken});
     const order = store.orders[id];
     if (!order) throw new Error(`unknown work order: ${id}`);
     if (order.status !== next.from) throw new Error(`work order ${id} is ${order.status}, expected ${next.from}`);
@@ -635,13 +639,13 @@ function transition({root, episode, jobId, id, owner, next, mutate} = {}) {
     store.history.push({at: order.updatedAt, event: next.event, orderId: id, status: order.status, owner: owner || null});
     // Re-evaluate dependents after the transition itself. Reconciliation before mutation cannot
     // release the next DAG unit until a second supervisor boundary, which strands valid resumes.
-    reconcileRows(root, store);
+    reconcileRows(root, store, Date.now(), {recoveryToken});
     return store;
   });
 }
-export function claimWorkOrder({root = process.cwd(), episode, jobId, id, owner = `worker-${process.pid}`} = {}) {
+export function claimWorkOrder({root = process.cwd(), episode, jobId, id, owner = `worker-${process.pid}`, recoveryToken = null} = {}) {
   return withStoreLock(root, episode, jobId, store => {
-    reconcileRows(root, store);
+    reconcileRows(root, store, Date.now(), {recoveryToken});
     const order = store.orders[id];
     if (!order) throw new Error(`unknown work order: ${id}`);
     if (order.status !== WorkOrderState.READY) throw new Error(`work order ${id} is not ready`);
@@ -651,14 +655,14 @@ export function claimWorkOrder({root = process.cwd(), episode, jobId, id, owner 
     return store;
   });
 }
-export function completeWorkOrder({root = process.cwd(), episode, jobId, id, owner, result = {}, evidence = []} = {}) {
-  return transition({root, episode, jobId, id, owner, next: {from: WorkOrderState.CLAIMED, event: "completed"}, mutate: (order) => { order.status = WorkOrderState.COMPLETED; order.result = {value: redact(result), evidence: evidenceProof(root, evidence)}; order.claimedBy = null; order.claimedPid = null; order.claimedAt = null; }});
+export function completeWorkOrder({root = process.cwd(), episode, jobId, id, owner, recoveryToken = null, result = {}, evidence = []} = {}) {
+  return transition({root, episode, jobId, id, owner, recoveryToken, next: {from: WorkOrderState.CLAIMED, event: "completed"}, mutate: (order) => { order.status = WorkOrderState.COMPLETED; order.result = {value: redact(result), evidence: evidenceProof(root, evidence)}; order.claimedBy = null; order.claimedPid = null; order.claimedAt = null; }});
 }
-export function deferWorkOrder({root = process.cwd(), episode, jobId, id, owner, nextEligibleAt, reason} = {}) {
-  return transition({root, episode, jobId, id, owner, next: {from: WorkOrderState.CLAIMED, event: "deferred"}, mutate: (order) => { if (!Number.isFinite(Date.parse(nextEligibleAt || ""))) throw new Error("deferred work order requires nextEligibleAt"); order.status = WorkOrderState.DEFERRED; order.nextEligibleAt = nextEligibleAt; order.failure = {classification: "deferred", message: redact(String(reason || "worker deferred"))}; order.claimedBy = null; order.claimedPid = null; order.claimedAt = null; }});
+export function deferWorkOrder({root = process.cwd(), episode, jobId, id, owner, recoveryToken = null, nextEligibleAt, reason} = {}) {
+  return transition({root, episode, jobId, id, owner, recoveryToken, next: {from: WorkOrderState.CLAIMED, event: "deferred"}, mutate: (order) => { if (!Number.isFinite(Date.parse(nextEligibleAt || ""))) throw new Error("deferred work order requires nextEligibleAt"); order.status = WorkOrderState.DEFERRED; order.nextEligibleAt = nextEligibleAt; order.failure = {classification: "deferred", message: redact(String(reason || "worker deferred"))}; order.claimedBy = null; order.claimedPid = null; order.claimedAt = null; }});
 }
-export function failWorkOrder({root = process.cwd(), episode, jobId, id, owner, classification = "worker-failure", message = "work order failed"} = {}) {
-  return transition({root, episode, jobId, id, owner, next: {from: WorkOrderState.CLAIMED, event: "failed"}, mutate: (order) => { order.status = WorkOrderState.FAILED; order.failure = {classification, message: redact(String(message))}; order.claimedBy = null; order.claimedPid = null; order.claimedAt = null; }});
+export function failWorkOrder({root = process.cwd(), episode, jobId, id, owner, recoveryToken = null, classification = "worker-failure", message = "work order failed"} = {}) {
+  return transition({root, episode, jobId, id, owner, recoveryToken, next: {from: WorkOrderState.CLAIMED, event: "failed"}, mutate: (order) => { order.status = WorkOrderState.FAILED; order.failure = {classification, message: redact(String(message))}; order.claimedBy = null; order.claimedPid = null; order.claimedAt = null; }});
 }
 function recoveryIdentity({episode, recoveryId = null, recoveryToken = null, purpose = null, frontierDigest = null} = {}) {
   const values = {recoveryId, recoveryToken, purpose, frontierDigest};

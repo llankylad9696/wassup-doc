@@ -26,6 +26,7 @@ import { ALIBABA_MAX_INLINE_MEDIA_BYTES, runLlmTask, temporalRouteAllowsLive, te
 import { loadEnv } from "./lib/env.mjs";
 import { configuredGeminiKeyCount, GEMINI_MAX_INLINE_MEDIA_BYTES, mediaReviewConcurrency, recentGeminiSharedScopeSignal, runWithConcurrency } from "./lib/llm_limits.mjs";
 import { providerBackoffSnapshot } from "./lib/provider_rate_limits.mjs";
+import {validateS15ProviderDispatchBoundary, validateS15ResolvedProvider} from "./lib/s15_provider_dispatch_boundary.mjs";
 import { checkAvailability, quotaBucketId } from "./lib/llm_rate_tracker.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 import { parseVerdictWithRetry, runJsonShapeEscalation } from "./lib/review_schema.mjs";
@@ -96,8 +97,25 @@ const S15_DISPATCH_SUMMARY_FILE = path.join(ROOT, "build", "runtime", "maintenan
 const S15_VERIFIER_REPAIR_SUMMARY_FILE = path.join(ROOT, "build", "runtime", "maintenance", "s15_verifier_repair_dispatch_summary.json");
 function readS15DispatchSummary() {
   let summary;
-  try { summary = JSON.parse(fs.readFileSync(VERIFIER_REPAIR_ONLY_ARG ? S15_VERIFIER_REPAIR_SUMMARY_FILE : S15_DISPATCH_SUMMARY_FILE, "utf8")); } catch { return null; }
+  const summaryPath = EXACT_SUCCESSOR_BOUNDARY && EXACT_SUCCESSOR_DISPATCH_SUMMARY_PATH
+    ? path.resolve(ROOT, EXACT_SUCCESSOR_DISPATCH_SUMMARY_PATH)
+    : (VERIFIER_REPAIR_ONLY_ARG ? S15_VERIFIER_REPAIR_SUMMARY_FILE : S15_DISPATCH_SUMMARY_FILE);
+  try {
+    if (EXACT_SUCCESSOR_BOUNDARY && (!EXACT_SUCCESSOR_DISPATCH_SUMMARY_PATH || !/^[a-f0-9]{64}$/.test(EXACT_SUCCESSOR_DISPATCH_SUMMARY_SHA256) || (summaryPath !== ROOT && !summaryPath.startsWith(`${ROOT}${path.sep}`)) || !fs.existsSync(summaryPath) || sha256File(summaryPath).toLowerCase() !== EXACT_SUCCESSOR_DISPATCH_SUMMARY_SHA256)) return null;
+    summary = JSON.parse(fs.readFileSync(summaryPath, "utf8"));
+  } catch { return null; }
   if (summary?.episode !== EP || summary?.stage !== "S15" || summary?.status !== "read-only-plan") return null;
+  if (EXACT_SUCCESSOR_BOUNDARY && (summary.kind !== "s15-successor-dispatch-summary-seal-v1" || summary.recoveryId !== EXACT_SUCCESSOR_RECOVERY_ID || !summary.parentDispatchSummaryPath || !/^[a-f0-9]{64}$/.test(String(summary.parentDispatchSummarySha256 || "").toLowerCase()))) return null;
+  if (EXACT_SUCCESSOR_BOUNDARY) {
+    const parentPath = path.resolve(ROOT, String(summary.parentDispatchSummaryPath).replaceAll("\\", "/"));
+    if ((parentPath !== ROOT && !parentPath.startsWith(`${ROOT}${path.sep}`)) || !fs.existsSync(parentPath) || sha256File(parentPath).toLowerCase() !== String(summary.parentDispatchSummarySha256).toLowerCase()) return null;
+    if (summary.kind === "s15-successor-dispatch-summary-seal-v1") {
+      const candidateBatchPath = path.resolve(ROOT, String(summary.candidateBatchPath || "assets/history/_review/candidates.json").replaceAll("\\", "/"));
+      if ((candidateBatchPath !== ROOT && !candidateBatchPath.startsWith(`${ROOT}${path.sep}`)) || !/^[a-f0-9]{64}$/.test(String(summary.candidateBatchSha256 || "").toLowerCase()) || !fs.existsSync(candidateBatchPath) || sha256File(candidateBatchPath).toLowerCase() !== String(summary.candidateBatchSha256).toLowerCase()) return null;
+      const currentBatch = (() => { try { return JSON.parse(fs.readFileSync(candidateBatchPath, "utf8")); } catch { return null; } })();
+      if (!currentBatch || String(currentBatch.batchHash || "").toLowerCase() !== String(summary.batchHash || "").toLowerCase() || (summary.units || []).some(unit => !/^[a-f0-9]{64}$/.test(String(unit?.artifactHash || "").toLowerCase()) || !unit?.artifactPath)) return null;
+    }
+  }
   return summary;
 }
 function s15MediaRouteExpectation({nativeMedia = false, freeFirstOnly = false, capabilityOverride = null} = {}) {
@@ -126,9 +144,17 @@ function s15MediaRouteExpectation({nativeMedia = false, freeFirstOnly = false, c
     routeId: String(selectedAdapter?.route || selected || `${provider}/${model}`),
     requestedProvider: provider,
     requestedModel: model,
+    actualResolvedProvider: String(selectedAdapter?.actualResolvedProvider || selectedAdapter?.actualProvider || provider).trim().toLowerCase(),
+    actualResolvedModel: String(selectedAdapter?.actualResolvedModel || selectedAdapter?.actualModel || model).trim(),
     omniRoute: omni,
-    adapterContractVersion: String(direct?.adapterContractVersion || direct?.contract || row.contract || capability),
-    qualificationFingerprint: String(row.qualificationFingerprint || direct?.qualificationFingerprint || "").trim() || null,
+    // Provenance follows the selected adapter, never the informational direct
+    // alternative.  An OmniRoute selection must carry OmniRoute's contract and
+    // qualification fingerprint into both the request and the authoritative verdict.
+    adapterContractVersion: String(selectedAdapter?.adapterContractVersion || selectedAdapter?.contract || row.contract || capability),
+    qualificationFingerprint: String(selectedAdapter?.qualificationFingerprint || row.qualificationFingerprint || "").trim() || null,
+    actualQualificationFingerprint: String(selectedAdapter?.actualQualificationFingerprint || selectedAdapter?.qualificationFingerprint || row.qualificationFingerprint || "").trim() || null,
+    providerProjectKeyBucket: String(selectedAdapter?.providerProjectKeyBucket || "").trim() || null,
+    actualProviderProjectKeyBucket: String(selectedAdapter?.actualProviderProjectKeyBucket || selectedAdapter?.providerProjectKeyBucket || "").trim() || null,
     directBypassReason: String(row.bypassReason || "").trim() || null,
   };
 }
@@ -180,6 +206,30 @@ let MATERIALIZATION_FOLLOWUP_ONLY = false;
 let RECONCILIATION_ONLY = false;
 let TARGETED_SOURCE_REPLENISHMENT_ONLY = false;
 let targetedSourceMarker = null;
+const EXACT_SUCCESSOR_FRONTIER_PATH = String(process.env.S15_EXACT_FRONTIER_PATH || process.env.S15_EXACT_NEW_ONLY_FRONTIER || "").replaceAll("\\", "/");
+const EXACT_SUCCESSOR_FRONTIER_SHA256 = String(process.env.S15_EXACT_FRONTIER_SHA256 || process.env.S15_EXACT_NEW_ONLY_FRONTIER_SHA256 || "").toLowerCase();
+const EXACT_SUCCESSOR_SOURCE_WORK_ID = String(process.env.S15_EXACT_SOURCE_WORK_ID || "");
+const EXACT_SUCCESSOR_ALLOCATION_ID = String(process.env.S15_EXACT_ALLOCATION_ID || "");
+const EXACT_SUCCESSOR_CANDIDATE_ID = String(process.env.S15_EXACT_CANDIDATE_ID || "");
+const EXACT_SUCCESSOR_RECOVERY_ID = String(process.env.S15_EXACT_RECOVERY_ID || "");
+const EXACT_SUCCESSOR_REVIEW_CONTRACT = String(process.env.S15_EXACT_REVIEW_CONTRACT || "media-review-v4");
+const EXACT_SUCCESSOR_VERDICT_PATH = String(process.env.S15_EXACT_VERDICT_PATH || "").replaceAll("\\", "/");
+const EXACT_SUCCESSOR_SOLVER_RESULT_PATH = String(process.env.S15_EXACT_SOLVER_RESULT_PATH || "").replaceAll("\\", "/");
+const EXACT_SUCCESSOR_INFERENCE_PROVIDER = String(process.env.S15_EXACT_INFERENCE_PROVIDER || "").trim().toLowerCase();
+const EXACT_SUCCESSOR_INFERENCE_MODEL = String(process.env.S15_EXACT_INFERENCE_MODEL || "").trim();
+const EXACT_SUCCESSOR_EXPECTED_ACTUAL_PROVIDER = String(process.env.S15_EXACT_INFERENCE_ACTUAL_RESOLVED_PROVIDER || "").trim().toLowerCase();
+const EXACT_SUCCESSOR_EXPECTED_ACTUAL_MODEL = String(process.env.S15_EXACT_INFERENCE_ACTUAL_RESOLVED_MODEL || "").trim();
+const EXACT_SUCCESSOR_INFERENCE_ROUTE = String(process.env.S15_EXACT_INFERENCE_ROUTE || "").trim();
+const EXACT_SUCCESSOR_INFERENCE_QUALIFICATION_FINGERPRINT = String(process.env.S15_EXACT_INFERENCE_QUALIFICATION_FINGERPRINT || "").trim();
+const EXACT_SUCCESSOR_INFERENCE_PROVIDER_PROJECT_KEY_BUCKET = String(process.env.S15_EXACT_INFERENCE_PROVIDER_PROJECT_KEY_BUCKET || "").trim();
+const EXACT_SUCCESSOR_EXPECTED_ACTUAL_FINGERPRINT = String(process.env.S15_EXACT_INFERENCE_ACTUAL_QUALIFICATION_FINGERPRINT || "").trim();
+const EXACT_SUCCESSOR_EXPECTED_ACTUAL_BUCKET = String(process.env.S15_EXACT_INFERENCE_ACTUAL_PROVIDER_PROJECT_KEY_BUCKET || "").trim();
+const EXACT_SUCCESSOR_REVIEW_MODE = Boolean(EXACT_SUCCESSOR_SOURCE_WORK_ID || EXACT_SUCCESSOR_ALLOCATION_ID || EXACT_SUCCESSOR_CANDIDATE_ID);
+const EXACT_SUCCESSOR_SOLVER_MODE = Boolean(EXACT_SUCCESSOR_SOLVER_RESULT_PATH || process.env.S15_EXACT_SOLVER_ORDER_ID);
+const EXACT_SUCCESSOR_MODE = EXACT_SUCCESSOR_REVIEW_MODE;
+const EXACT_SUCCESSOR_BOUNDARY = EXACT_SUCCESSOR_REVIEW_MODE || EXACT_SUCCESSOR_SOLVER_MODE;
+const EXACT_SUCCESSOR_DISPATCH_SUMMARY_PATH = String(process.env.S15_EXACT_DISPATCH_SUMMARY_PATH || "").replaceAll("\\", "/");
+const EXACT_SUCCESSOR_DISPATCH_SUMMARY_SHA256 = String(process.env.S15_EXACT_DISPATCH_SUMMARY_SHA256 || "").toLowerCase();
 let sparseMarkerNamesForPrecedence = null;
 let transportMarkerReviewContractSha256 = null;
 let transportRetryNames = new Set();
@@ -218,7 +268,10 @@ const hasCandidateReviewTransmissionAuthority = () => configuredMediaReviewProvi
 const NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY = !hasCandidateReviewTransmissionAuthority();
 const attachTransmissionAuthority = (result) => {
   if (!result?.authoredBy) return result;
-  const provider = String(result.authoredBy.provider || "").toLowerCase();
+  // Authority belongs to the requested route/combo, not to an OmniRoute-resolved backend
+  // provider.  Using the actual provider here could silently replace the scoped gateway
+  // authority with a different direct-provider record.
+  const provider = String(result.authoredBy.requestedProvider || result.authoredBy.routeProvenance?.requestedProvider || result.authoredBy.provider || "").toLowerCase();
   const authority = provider === "alibaba" ? standingQwenTransmissionAuthority
     : provider === "gemini" ? standingGeminiTransmissionAuthority
     : result.authoredBy.transmissionAuthority;
@@ -358,7 +411,7 @@ if (!NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY && !FRONTIER_ONLY_ARG && fs.exis
     }
   } catch { /* malformed marker remains inert; the normal reviewer fails closed */ }
 }
-if (fs.existsSync(SPARSE_FRONTIER_MARKER)) {
+if (!EXACT_SUCCESSOR_BOUNDARY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
   try {
     // The pure decoder preserves the exact legacy scopes that this consumer has always
     // recognized: marker?.reviewScope === "action-only" and
@@ -381,7 +434,7 @@ if (fs.existsSync(SPARSE_FRONTIER_MARKER)) {
 }
 // Targeted source replenishment is an exact new-candidate frontier. A stale marker must stop
 // before any provider call; it must never degrade to the execution map's ordinary --all route.
-if (fs.existsSync(SPARSE_FRONTIER_MARKER)) {
+if (!EXACT_SUCCESSOR_BOUNDARY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
   try {
     const marker = read(SPARSE_FRONTIER_MARKER);
     if (marker?.schemaVersion === 1 && marker.reviewScope === "targeted-source-replenishment") {
@@ -458,6 +511,52 @@ let exactFrontierMarker = null;
 // inputs so the sealed dispatch scope can account for all 1,068 units (not only the 1,060 image
 // pairs) before any candidate reaches a provider adapter.
 const exactFrontierPairs = [];
+if (EXACT_SUCCESSOR_BOUNDARY) {
+  const frontierFile = path.resolve(ROOT, EXACT_SUCCESSOR_FRONTIER_PATH);
+  if (!EXACT_SUCCESSOR_FRONTIER_PATH || !/^[a-f0-9]{64}$/.test(EXACT_SUCCESSOR_FRONTIER_SHA256) || (frontierFile !== ROOT && !frontierFile.startsWith(`${ROOT}${path.sep}`)) || !fs.existsSync(frontierFile) || sha256File(frontierFile).toLowerCase() !== EXACT_SUCCESSOR_FRONTIER_SHA256) {
+    console.error("llm_review_media: exact successor frontier path/SHA is missing, foreign, or drifted; refusing review");
+    process.exit(3);
+  }
+  const frontier = read(frontierFile);
+  if (frontier.kind !== "s15-deficiency-new-only-review-frontier-v1" || frontier.episode !== EP || !EXACT_SUCCESSOR_RECOVERY_ID || (EXACT_SUCCESSOR_REVIEW_MODE && (!EXACT_SUCCESSOR_SOURCE_WORK_ID || !EXACT_SUCCESSOR_ALLOCATION_ID || !EXACT_SUCCESSOR_CANDIDATE_ID))) {
+    console.error("llm_review_media: exact successor frontier identity is incomplete or foreign; refusing review");
+    process.exit(3);
+  }
+  const matches = EXACT_SUCCESSOR_REVIEW_MODE
+    ? (frontier.rows || []).filter(row => String(row.allocationId) === EXACT_SUCCESSOR_ALLOCATION_ID && String(row.candidateId) === EXACT_SUCCESSOR_CANDIDATE_ID && String(row.sourceWorkId) === EXACT_SUCCESSOR_SOURCE_WORK_ID && String(row.reviewContract || "media-review-v4") === EXACT_SUCCESSOR_REVIEW_CONTRACT)
+    : (frontier.rows || []);
+  if ((EXACT_SUCCESSOR_REVIEW_MODE && matches.length !== 1) || (EXACT_SUCCESSOR_SOLVER_MODE && !matches.length)) {
+    console.error("llm_review_media: exact successor tuple is absent or ambiguous in the sealed frontier; refusing review");
+    process.exit(3);
+  }
+  const candidate = EXACT_SUCCESSOR_REVIEW_MODE ? sheet.items?.[EXACT_SUCCESSOR_ALLOCATION_ID]?.candidates?.find(row => String(row?.id) === EXACT_SUCCESSOR_CANDIDATE_ID) : null;
+  const artifactPath = candidate?.mediaType === "video" ? candidate?.localStrip : candidate?.mediaType === "audio" ? candidate?.localWaveform : candidate?.localPreview;
+  const artifactFile = artifactPath ? path.resolve(ROOT, artifactPath) : null;
+  const artifactHash = String(candidate?.reviewEvidence?.artifactSha256 || candidate?.artifactHash || candidate?.contentHash || "").toLowerCase();
+  if (EXACT_SUCCESSOR_REVIEW_MODE && (!candidate || !artifactFile || !fs.existsSync(artifactFile) || !/^[a-f0-9]{64}$/.test(artifactHash) || sha256File(artifactFile).toLowerCase() !== artifactHash || String(matches[0].artifactHash || "").toLowerCase() !== artifactHash)) {
+    console.error("llm_review_media: exact successor candidate/artifact tuple is missing or hash-drifted; refusing review");
+    process.exit(3);
+  }
+  exactFrontierMarker = {...frontier, mode: "exact-successor", reviewScope: "targeted-source-replenishment"};
+  if (EXACT_SUCCESSOR_REVIEW_MODE) {
+    exactFrontierPairs.push({name: EXACT_SUCCESSOR_ALLOCATION_ID, allocationId: EXACT_SUCCESSOR_ALLOCATION_ID, candidateId: EXACT_SUCCESSOR_CANDIDATE_ID, sourceWorkId: String(matches[0].sourceWorkId || EXACT_SUCCESSOR_SOURCE_WORK_ID), reviewContract: EXACT_SUCCESSOR_REVIEW_CONTRACT, artifactHash, source: "s15-deficiency-successor"});
+    sparseFrontierNames.add(EXACT_SUCCESSOR_ALLOCATION_ID);
+    sparseFrontierIdsByName.set(EXACT_SUCCESSOR_ALLOCATION_ID, [EXACT_SUCCESSOR_CANDIDATE_ID]);
+    shortlistByName[EXACT_SUCCESSOR_ALLOCATION_ID] = [EXACT_SUCCESSOR_CANDIDATE_ID];
+  } else {
+    for (const row of matches) {
+      const current = sheet.items?.[row.allocationId]?.candidates?.find(item => String(item?.id) === String(row.candidateId));
+      const currentPath = current?.mediaType === "video" ? current?.localStrip : current?.localPreview;
+      const currentFile = currentPath ? path.resolve(ROOT, currentPath) : null;
+      const currentHash = String(current?.reviewEvidence?.artifactSha256 || current?.artifactHash || current?.contentHash || "").toLowerCase();
+      if (!currentFile || !fs.existsSync(currentFile) || !/^[a-f0-9]{64}$/.test(currentHash) || sha256File(currentFile).toLowerCase() !== currentHash || String(row.artifactHash || "").toLowerCase() !== currentHash) {
+        console.error("llm_review_media: exact successor solver frontier contains a foreign or hash-drifted candidate"); process.exit(3);
+      }
+      exactFrontierPairs.push({name: String(row.allocationId), allocationId: String(row.allocationId), candidateId: String(row.candidateId), sourceWorkId: String(row.sourceWorkId || ""), reviewContract: String(row.reviewContract || "media-review-v4"), artifactHash: currentHash, source: "s15-deficiency-successor"});
+    }
+  }
+  FRONTIER_ONLY = true;
+}
 if (VERIFIER_REPAIR_ONLY_ARG) {
   // The generated repair order is a self-contained exact frontier. Do not consult
   // frontier_expansion.json or action_window_recovery.json in this mode: those files describe
@@ -480,7 +579,7 @@ if (VERIFIER_REPAIR_ONLY_ARG) {
     if (!current.includes(candidateId)) shortlistByName[name] = [...current, candidateId];
   }
 }
-if (!VERIFIER_REPAIR_ONLY_ARG && FRONTIER_ONLY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
+if (!EXACT_SUCCESSOR_BOUNDARY && !VERIFIER_REPAIR_ONLY_ARG && FRONTIER_ONLY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
   try {
     const marker = read(SPARSE_FRONTIER_MARKER);
     exactFrontierMarker = marker;
@@ -489,7 +588,7 @@ if (!VERIFIER_REPAIR_ONLY_ARG && FRONTIER_ONLY && fs.existsSync(SPARSE_FRONTIER_
     }
   } catch { /* malformed marker remains inert */ }
 }
-if (TARGETED_SOURCE_REPLENISHMENT_ONLY && targetedSourceMarker) {
+if (!EXACT_SUCCESSOR_BOUNDARY && TARGETED_SOURCE_REPLENISHMENT_ONLY && targetedSourceMarker) {
   for (const name of sparseFrontierNames) {
     const record = sheet.items?.[name];
     const ids = Array.isArray(targetedSourceMarker.candidateIdsByName?.[name])
@@ -506,7 +605,7 @@ if (TARGETED_SOURCE_REPLENISHMENT_ONLY && targetedSourceMarker) {
     process.exit(3);
   }
 }
-if (!VERIFIER_REPAIR_ONLY_ARG && !TARGETED_SOURCE_REPLENISHMENT_ONLY && fs.existsSync(FRONTIER_REQUEST)) {
+if (!EXACT_SUCCESSOR_BOUNDARY && !VERIFIER_REPAIR_ONLY_ARG && !TARGETED_SOURCE_REPLENISHMENT_ONLY && fs.existsSync(FRONTIER_REQUEST)) {
   try {
     const frontier = read(FRONTIER_REQUEST);
     if (frontier.schemaVersion === 1 && frontier.batchHash === sheet.batchHash && (!frontier.episode || frontier.episode === EP) && Array.isArray(frontier.pairs)) {
@@ -527,7 +626,7 @@ if (!VERIFIER_REPAIR_ONLY_ARG && !TARGETED_SOURCE_REPLENISHMENT_ONLY && fs.exist
     }
   } catch { /* malformed/stale requests remain inert; the normal review frontier will regenerate them */ }
 }
-if (!VERIFIER_REPAIR_ONLY_ARG && FRONTIER_ONLY && fs.existsSync(path.join(REVIEW_DIR, "action_window_recovery.json"))) {
+if (!EXACT_SUCCESSOR_BOUNDARY && !VERIFIER_REPAIR_ONLY_ARG && FRONTIER_ONLY && fs.existsSync(path.join(REVIEW_DIR, "action_window_recovery.json"))) {
   try {
     const action = read(path.join(REVIEW_DIR, "action_window_recovery.json"));
     if (action.schemaVersion === 1 && action.batchHash === sheet.batchHash && (!action.episode || action.episode === EP) && Array.isArray(action.rows)) {
@@ -784,6 +883,55 @@ const currentTransportFailure = (value) => Boolean(
   transportClassFor(value) || value?.rateLimitBlocked === true || value?.transportFailure === true
 );
 
+// Provider adapters may expose both the requested combo and the identity that actually answered.
+// Keep those chains distinct in authoritative evidence and reject an exact result whose resolved
+// telemetry does not match the sealed selected route before the caller can admit a verdict.
+function normalizeResolvedReviewResult(result, routeProvenance, boundary = null) {
+  if (!result || typeof result !== "object" || result.fallback || !result.authoredBy) return result;
+  const observed = result.authoredBy && typeof result.authoredBy === "object" ? result.authoredBy : {};
+  const resultRoute = result.routeProvenance && typeof result.routeProvenance === "object" ? result.routeProvenance : {};
+  const requestedProvider = String(routeProvenance?.requestedProvider || observed.requestedProvider || resultRoute.requestedProvider || observed.provider || "").trim().toLowerCase();
+  const requestedModel = String(routeProvenance?.requestedModel || observed.requestedModel || resultRoute.requestedModel || observed.model || "").trim();
+  const actualProvider = String(observed.actualResolvedProvider || resultRoute.actualResolvedProvider || observed.actualProvider || result.actualResolvedProvider || observed.provider || "").trim().toLowerCase();
+  const actualModel = String(observed.actualResolvedModel || resultRoute.actualResolvedModel || observed.actualModel || result.actualResolvedModel || observed.model || "").trim();
+  const actualFingerprint = String(observed.actualQualificationFingerprint || resultRoute.actualQualificationFingerprint || result.actualQualificationFingerprint || observed.qualificationFingerprint || resultRoute.qualificationFingerprint || "").trim();
+  const actualBucket = String(observed.actualProviderProjectKeyBucket || resultRoute.actualProviderProjectKeyBucket || result.actualProviderProjectKeyBucket || observed.providerProjectKeyBucket || resultRoute.providerProjectKeyBucket || "").trim();
+  const normalizedAuthoredBy = {
+    ...observed,
+    provider: actualProvider,
+    model: actualModel,
+    requestedProvider,
+    requestedModel,
+    actualResolvedProvider: actualProvider,
+    actualResolvedModel: actualModel,
+    actualQualificationFingerprint: actualFingerprint || null,
+    actualProviderProjectKeyBucket: actualBucket || null,
+    providerProjectKeyBucket: actualBucket || null,
+    routeProvenance: {
+      ...resultRoute,
+      ...routeProvenance,
+      requestedProvider,
+      requestedModel,
+      actualResolvedProvider: actualProvider,
+      actualResolvedModel: actualModel,
+      actualQualificationFingerprint: actualFingerprint || null,
+      actualProviderProjectKeyBucket: actualBucket || null,
+      providerProjectKeyBucket: actualBucket || null,
+    },
+  };
+  if (boundary?.exact) {
+    const resolved = validateS15ResolvedProvider({boundary, actual: {
+      actualResolvedProvider: actualProvider,
+      actualResolvedModel: actualModel,
+      qualificationFingerprint: actualFingerprint,
+      providerProjectKeyBucket: actualBucket,
+      routeProvenance: normalizedAuthoredBy.routeProvenance,
+    }});
+    if (!resolved.ok) return {fallback: true, retryable: false, errorClass: resolved.errorClass, error: resolved.reason, routeProvenance: normalizedAuthoredBy.routeProvenance, authoredBy: normalizedAuthoredBy};
+  }
+  return {...result, authoredBy: normalizedAuthoredBy, routeProvenance: normalizedAuthoredBy.routeProvenance};
+}
+
 // Qwen is the authorized shared free reviewer. A Qwen rate limit is a provider
 // cooldown, not permission to spend another provider's quota; propagate it to
 // the supervisor as a bounded defer. Auth, transport, lock, malformed-request,
@@ -796,6 +944,12 @@ async function runMediaReviewTask(input) {
   const freeFirstOnly = input.freeFirstOnly === true;
   const visualOnly = media.length > 0 && media.every((item) => /^image\//i.test(String(item?.mimeType || "")));
   const nativeMedia = media.some((item) => /^(audio|video)\//i.test(String(item?.mimeType || "")));
+  if (EXACT_SUCCESSOR_BOUNDARY && input?.routeProvenance?.dispatchSeal) {
+    const summary = readS15DispatchSummary();
+    const units = Array.isArray(input.routeProvenance.reviewUnits) ? input.routeProvenance.reviewUnits : [];
+    const valid = Boolean(summary && units.length && units.every(unit => (summary.units || []).some(row => String(row?.allocationId || "") === String(unit?.allocationId || "") && String(row?.candidateId || "") === String(unit?.candidateId || "") && String(row?.sourceWorkId || "") === String(unit?.sourceWorkId || "") && String(row?.reviewContract || "media-review-v4") === String(unit?.reviewContract || "media-review-v4") && String(row?.artifactHash || "").toLowerCase() === String(unit?.artifactHash || "").toLowerCase())));
+    if (!valid) return {fallback: true, retryable: false, errorClass: "resolved-provider-mismatch", error: "successor dispatch summary unit membership changed before adapter/provider execution"};
+  }
   const routeExpectation = s15MediaRouteExpectation({nativeMedia, freeFirstOnly, capabilityOverride: input.capabilityOverride || null});
   // Every media review is bound to the current episode's persisted exact S15 dispatch plan.  If it
   // cannot be read, do not fall back to the historical Gemma-first model expansion: that is
@@ -922,9 +1076,14 @@ async function runMediaReviewTask(input) {
       reviewMetrics.reviewTaskCalls += 1;
       reviewMetrics.providerDispatches += 1;
       if (lane.kind === "review-gateway") reviewMetrics.gatewayPoolDispatches += 1;
-      const result = lane.kind === "review-gateway"
+      let result = lane.kind === "review-gateway"
         ? await dispatchReviewGatewayLane({root: ROOT, lane, episode: EP, purpose: "candidate-review", transmissionAuthority: mediaReviewTransmissionAuthority, routeProvenance, userText: input.userText, media, jsonMode: input.jsonMode, responseJsonSchema: input.responseJsonSchema, maxTokens: 4000})
-      : await runLlmTask(ROOT, lane.taskName, {...input, routeProvenance});
+        : await runLlmTask(ROOT, lane.taskName, {...input, routeProvenance});
+      if (!result?.fallback && routeProvenance?.dispatchSeal) {
+        const boundary = validateS15ProviderDispatchBoundary({root: ROOT, routeProvenance});
+        if (!boundary.ok) result = {fallback: true, retryable: false, errorClass: boundary.errorClass, error: boundary.reason};
+        else result = normalizeResolvedReviewResult(result, routeProvenance, boundary);
+      } else result = normalizeResolvedReviewResult(result, routeProvenance, null);
       last = result;
       if (result?.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
       if (!result?.fallback) return attachTransmissionAuthority(result);
@@ -996,6 +1155,10 @@ async function runMediaReviewTask(input) {
     primary = (taskName === "media-review" && input.jsonMode && input.responseJsonSchema)
       ? await runGeminiMediaReviewWithShapeEscalation(input)
       : await runLlmTask(ROOT, taskName, {...input, routeProvenance});
+    if (!primary?.fallback && routeProvenance?.dispatchSeal) {
+      const boundary = validateS15ProviderDispatchBoundary({root: ROOT, routeProvenance});
+      primary = boundary.ok ? normalizeResolvedReviewResult(primary, routeProvenance, boundary) : {fallback: true, retryable: false, errorClass: boundary.errorClass, error: boundary.reason};
+    } else primary = normalizeResolvedReviewResult(primary, routeProvenance, null);
     const model = ROUTING.tasks?.[taskName]?.model || "";
     if (QWEN_MEDIA_ENABLED && nativeMedia) {
       if (primary?.fallback && String(primary.errorClass || "").toLowerCase() === "unknown") noteQwenNativeFailure(taskName, model, primary);
@@ -1109,18 +1272,27 @@ if (ALL && !resumableFrontier) {
 // broad candidate reservoir) by the scoring path below.
 let exactReviewScope = null;
 if (FRONTIER_ONLY) {
-  const summary = readS15DispatchSummary();
+  const summary = EXACT_SUCCESSOR_BOUNDARY
+    ? {status: "read-only-plan", episode: EP, stage: "S15", batchHash: sheet.batchHash, units: exactFrontierPairs.map(pair => ({allocationIds: [pair.allocationId], allocationId: pair.allocationId, candidateId: pair.candidateId, sourceWorkId: pair.sourceWorkId, artifactHash: pair.artifactHash, reviewContract: pair.reviewContract, capability: "image-semantic", modality: "image"}))}
+    : readS15DispatchSummary();
   const marker = exactFrontierMarker;
-  exactReviewScope = sealS15MissingReviewScope({
-    summary,
-    episode: EP,
-    stage: "S15",
-    batchHash: sheet.batchHash,
-    recoveryId: marker?.recoveryId,
-    frontierDigest: marker?.frontierDigest,
-    pairs: exactFrontierPairs,
-    verifierExclusions: selectionDoc.verifierExclusions,
-  });
+  exactReviewScope = EXACT_SUCCESSOR_BOUNDARY
+    ? (() => {
+      const pairs = exactFrontierPairs;
+      const idsByName = new Map([...new Set(pairs.map(pair => pair.name))].map(name => [name, pairs.filter(pair => pair.name === name).map(pair => pair.candidateId)]));
+      const activePairs = pairs.map(pair => ({...pair, capability: marker.rows?.find(row => String(row.allocationId) === pair.allocationId && String(row.candidateId) === pair.candidateId && String(row.sourceWorkId || "") === String(pair.sourceWorkId || ""))?.mediaType === "video" ? "temporal-video-review" : "image-semantic", modality: marker.rows?.find(row => String(row.allocationId) === pair.allocationId && String(row.candidateId) === pair.candidateId && String(row.sourceWorkId || "") === String(pair.sourceWorkId || ""))?.mediaType === "video" ? "video" : "image", unitKey: `${pair.allocationId}\0${pair.candidateId}\0${pair.sourceWorkId || ""}\0${pair.reviewContract}\0${pair.artifactHash}` }));
+      return {ok: true, episode: EP, stage: "S15", batchHash: sheet.batchHash, recoveryId: marker.recoveryId, frontierDigest: marker.frontierDigest, activePairs, evidencePairs: [], excludedPairs: [], skippedPairs: [], idsByName, hydrationIdsByName: new Map(), missingUnitKeys: new Set(activePairs.map(pair => pair.unitKey)), counts: {sealedPairs: activePairs.length, activeMissingUnits: activePairs.length, evidenceBearingUnits: 0, imageMissingUnits: activePairs.filter(pair => pair.modality !== "video").length, temporalMissingUnits: activePairs.filter(pair => pair.modality === "video").length, excludedUnits: 0}};
+    })()
+    : sealS15MissingReviewScope({
+      summary,
+      episode: EP,
+      stage: "S15",
+      batchHash: sheet.batchHash,
+      recoveryId: marker?.recoveryId,
+      frontierDigest: marker?.frontierDigest,
+      pairs: exactFrontierPairs,
+      verifierExclusions: selectionDoc.verifierExclusions,
+    });
   if (!exactReviewScope.ok) {
     console.error(`llm_review_media: refusing unsealed exact S15 frontier (${exactReviewScope.reason || exactReviewScope.errorClass})`);
     process.exit(3);
@@ -1136,6 +1308,19 @@ if (FRONTIER_ONLY) {
 // resumable checkpoint but failed the independent winner contract. Do not delete that historical
 // row: the canonical exact-edge exclusion state below removes it from every solver graph while
 // preserving the raw/current evidence for audit and explicit same-unit supersession.
+const exactDispatchSummaryPathForSeal = exactReviewScope
+  ? (VERIFIER_REPAIR_ONLY_ARG
+    ? String(verifierRepairPlan.dispatchSummaryPath || "")
+    : EXACT_SUCCESSOR_BOUNDARY
+      ? String(exactFrontierMarker?.inferenceRouteSealPath || EXACT_SUCCESSOR_FRONTIER_PATH)
+      : "build/runtime/maintenance/s15_exact_dispatch_summary.json")
+  : "";
+const exactDispatchSummaryForSeal = exactDispatchSummaryPathForSeal
+  ? (() => { try { return read(path.resolve(ROOT, exactDispatchSummaryPathForSeal)); } catch { return null; } })()
+  : null;
+const exactDispatchSummaryShaForSeal = exactDispatchSummaryPathForSeal && fs.existsSync(path.resolve(ROOT, exactDispatchSummaryPathForSeal))
+  ? sha256File(path.resolve(ROOT, exactDispatchSummaryPathForSeal)).toLowerCase()
+  : "";
 const exactDispatchSeal = exactReviewScope ? {
   episode: exactReviewScope.episode,
   stage: exactReviewScope.stage,
@@ -1146,19 +1331,46 @@ const exactDispatchSeal = exactReviewScope ? {
   // transmission.  A selected-winner verifier repair has a narrower child summary than the
   // parent 44-unit plan; carrying its path prevents the lower boundary from accidentally
   // validating the child unit against the parent frontier (or vice versa).
-  dispatchSummaryPath: VERIFIER_REPAIR_ONLY_ARG
-    ? String(verifierRepairPlan.dispatchSummaryPath)
-    : "build/runtime/maintenance/s15_exact_dispatch_summary.json",
+  dispatchSummaryPath: exactDispatchSummaryPathForSeal,
+  dispatchSummarySha256: exactDispatchSummaryShaForSeal,
+  candidateBatchPath: exactDispatchSummaryForSeal?.candidateBatchPath || null,
+  candidateBatchSha256: exactDispatchSummaryForSeal?.candidateBatchSha256 || null,
 } : null;
+function exactSuccessorDispatchUnitValid(name, candidate) {
+  if (!EXACT_SUCCESSOR_BOUNDARY) return true;
+  const summary = readS15DispatchSummary();
+  if (!summary) return false;
+  const artifactHash = String(candidate?.reviewEvidence?.artifactSha256 || candidate?.artifactHash || candidate?.contentHash || "").toLowerCase();
+  const contract = String(exactDispatchUnitFor(name, candidate)?.reviewContract || EXACT_SUCCESSOR_REVIEW_CONTRACT);
+  const sourceWorkId = String(exactDispatchUnitFor(name, candidate)?.sourceWorkId || EXACT_SUCCESSOR_SOURCE_WORK_ID || "");
+  const unit = (summary.units || []).find(row => String(row?.allocationId || "") === String(name) && String(row?.candidateId || "") === String(candidate?.id || "") && String(row?.sourceWorkId || "") === sourceWorkId && String(row?.reviewContract || "media-review-v4") === contract && String(row?.artifactHash || "").toLowerCase() === artifactHash);
+  if (!unit) return false;
+  const capability = String(unit.capability || (unit.modality === "video" ? "temporal-video-review" : "image-semantic"));
+  const route = summary.routing?.[capability];
+  const selected = String(route?.selected || "");
+  const adapter = selected.includes("direct") ? route?.directQualifiedAdapter : route?.omniRoute;
+  const provider = String(adapter?.actualResolvedProvider || adapter?.provider || "").trim().toLowerCase();
+  const model = String(adapter?.actualResolvedModel || adapter?.model || "").trim();
+  const fingerprint = String(adapter?.actualQualificationFingerprint || adapter?.qualificationFingerprint || "").trim();
+  const expectedProvider = String(EXACT_SUCCESSOR_EXPECTED_ACTUAL_PROVIDER || EXACT_SUCCESSOR_INFERENCE_PROVIDER || "").trim().toLowerCase();
+  const expectedModel = String(EXACT_SUCCESSOR_EXPECTED_ACTUAL_MODEL || EXACT_SUCCESSOR_INFERENCE_MODEL || "").trim();
+  const expectedFingerprint = String(EXACT_SUCCESSOR_EXPECTED_ACTUAL_FINGERPRINT || EXACT_SUCCESSOR_INFERENCE_QUALIFICATION_FINGERPRINT || "").trim();
+  const adapterContract = String(adapter?.adapterContractVersion || adapter?.contract || route?.contract || "").trim();
+  const bucket = String(adapter?.actualProviderProjectKeyBucket || adapter?.providerProjectKeyBucket || "").trim();
+  const expectedBucket = String(EXACT_SUCCESSOR_EXPECTED_ACTUAL_BUCKET || EXACT_SUCCESSOR_INFERENCE_PROVIDER_PROJECT_KEY_BUCKET || "").trim();
+  return provider && model && provider === expectedProvider && model === expectedModel && (!expectedFingerprint || fingerprint === expectedFingerprint) && (!expectedBucket || bucket === expectedBucket) && (!contract || adapterContract === contract) && String(unit.sourceWorkId || "") === sourceWorkId;
+}
 const exactDispatchUnitFor = (name, candidate) => {
   if (!exactReviewScope) return null;
   const artifactHash = String(candidate?.reviewEvidence?.artifactSha256 || "").toLowerCase();
-  return exactReviewScope.activePairs.find(pair => pair.name === name && pair.candidateId === String(candidate?.id || "") && pair.artifactHash === artifactHash) || null;
+  const sourceWorkId = String(candidate?.sourceWorkId || EXACT_SUCCESSOR_SOURCE_WORK_ID || "");
+  return exactReviewScope.activePairs.find(pair => pair.name === name && pair.candidateId === String(candidate?.id || "") && String(pair.sourceWorkId || "") === sourceWorkId && pair.artifactHash === artifactHash) || null;
 };
 const verifierReviewContractFor = (name, candidate) => String(exactDispatchUnitFor(name, candidate)?.reviewContract || selectionDoc.reviewContractSha256 || REVIEW_CONTRACT_SHA256);
 const verifierEdgeIdentityFor = (name, candidate, reviewContract = null) => ({
   allocationId: String(name || ""),
   candidateId: String(candidate?.id || ""),
+  sourceWorkId: String(exactDispatchUnitFor(name, candidate)?.sourceWorkId || candidate?.sourceWorkId || ""),
   artifactHash: String(candidate?.reviewEvidence?.artifactSha256 || "").toLowerCase(),
   reviewContract: String(reviewContract || verifierReviewContractFor(name, candidate)),
 });
@@ -1527,6 +1739,7 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
     const verifierIdentity = {
       allocationId: name,
       candidateId: candidate?.id,
+      sourceWorkId: exactDispatchUnit?.sourceWorkId || candidate?.sourceWorkId || "",
       artifactHash: candidate?.reviewEvidence?.artifactSha256,
       reviewContract: exactDispatchUnit?.reviewContract || priorVerdict?.reviewContract || selectionDoc.reviewContractSha256 || REVIEW_CONTRACT_SHA256,
     };
@@ -1554,6 +1767,9 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
   // keep both identities explicit instead of overwriting the sealed edge with the transport
   // payload hash (the old telemetry did exactly that for temporal rows).
   const sealedArtifactHash = String(exactDispatchUnit?.artifactHash || candidate?.reviewEvidence?.artifactSha256 || contentSha256).toLowerCase();
+  if (EXACT_SUCCESSOR_REVIEW_MODE && !exactSuccessorDispatchUnitValid(name, candidate)) {
+    return {ok: false, candidate, fallback: true, retryable: false, errorClass: "resolved-provider-mismatch", error: "exact successor dispatch summary is missing or does not contain this hash-bound review unit"};
+  }
   const reviewContractSha256 = options.reviewContractSha256 || REVIEW_CONTRACT_SHA256;
   const reviewInputSha256=crypto.createHash("sha256").update(JSON.stringify({schemaVersion:1,task:"media-review",contentSha256,mimeType,prompt,reviewContractSha256})).digest("hex");
   let ledgerHit = lookupLedgerVerdict(ROOT, { provider: candidate.provider, providerId: candidate.providerId, contentSha256, reviewInputSha256 });
@@ -2464,6 +2680,50 @@ const flush = () => {
   throw lastError;
 };
 
+// The exact successor supervisor consumes immutable sidecars, not stdout or a broad
+// selections.json projection.  These files are emitted only when the caller supplied
+// the sealed successor tuple/path and retain the resolved reviewer identity.
+const writeExactSuccessorSidecars = () => {
+  if (!EXACT_SUCCESSOR_REVIEW_MODE && !EXACT_SUCCESSOR_SOLVER_MODE) return;
+  const writeAtomic = (relative, value) => {
+    if (!relative) throw new Error("exact successor sidecar path is missing");
+    const target = path.resolve(ROOT, relative);
+    if (target !== ROOT && !target.startsWith(`${ROOT}${path.sep}`)) throw new Error("exact successor sidecar path escapes the project");
+    fs.mkdirSync(path.dirname(target), {recursive: true});
+    const temp = `${target}.${process.pid}.${crypto.randomUUID()}.tmp`;
+    fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
+    fs.renameSync(temp, target);
+  };
+  if (EXACT_SUCCESSOR_REVIEW_MODE) {
+    const candidate = sheet.items?.[EXACT_SUCCESSOR_ALLOCATION_ID]?.candidates?.find(row => String(row?.id) === EXACT_SUCCESSOR_CANDIDATE_ID);
+    const selection = selectionDoc.items?.[EXACT_SUCCESSOR_ALLOCATION_ID];
+    const verdict = (selectionDoc.candidateVerdicts?.[EXACT_SUCCESSOR_ALLOCATION_ID] || []).find(row => String(row?.id) === EXACT_SUCCESSOR_CANDIDATE_ID && String(row?.contentHash || "").toLowerCase() === String(candidate?.reviewEvidence?.artifactSha256 || "").toLowerCase());
+    const authoredBy = selection?.authoritativeAuthoredBy || selection?.authoredBy || null;
+    const artifactHash = String(candidate?.reviewEvidence?.artifactSha256 || "").toLowerCase();
+    const requestedProvider = String(authoredBy?.requestedProvider || authoredBy?.routeProvenance?.requestedProvider || EXACT_SUCCESSOR_INFERENCE_PROVIDER || "").trim().toLowerCase();
+    const requestedModel = String(authoredBy?.requestedModel || authoredBy?.routeProvenance?.requestedModel || EXACT_SUCCESSOR_INFERENCE_MODEL || "").trim();
+    const actualProvider = String(authoredBy?.actualResolvedProvider || authoredBy?.actualProvider || authoredBy?.provider || "").trim().toLowerCase();
+    const actualModel = String(authoredBy?.actualResolvedModel || authoredBy?.actualModel || authoredBy?.model || "").trim();
+    const actualFingerprint = String(authoredBy?.actualQualificationFingerprint || authoredBy?.routeProvenance?.actualQualificationFingerprint || authoredBy?.qualificationFingerprint || authoredBy?.routeProvenance?.qualificationFingerprint || "").trim();
+    const actualBucket = String(authoredBy?.actualProviderProjectKeyBucket || authoredBy?.routeProvenance?.actualProviderProjectKeyBucket || authoredBy?.providerProjectKeyBucket || authoredBy?.routeProvenance?.providerProjectKeyBucket || "").trim();
+    const expectedProvider = EXACT_SUCCESSOR_EXPECTED_ACTUAL_PROVIDER || EXACT_SUCCESSOR_INFERENCE_PROVIDER;
+    const expectedModel = EXACT_SUCCESSOR_EXPECTED_ACTUAL_MODEL || EXACT_SUCCESSOR_INFERENCE_MODEL;
+    const expectedFingerprint = EXACT_SUCCESSOR_EXPECTED_ACTUAL_FINGERPRINT || EXACT_SUCCESSOR_INFERENCE_QUALIFICATION_FINGERPRINT;
+    const expectedBucket = EXACT_SUCCESSOR_EXPECTED_ACTUAL_BUCKET || EXACT_SUCCESSOR_INFERENCE_PROVIDER_PROJECT_KEY_BUCKET;
+    if (!candidate || !selection || selection.pick !== EXACT_SUCCESSOR_CANDIDATE_ID || !verdict || !/^[a-f0-9]{64}$/.test(artifactHash) || !requestedProvider || !requestedModel || !actualProvider || !actualModel || !expectedProvider || actualProvider !== expectedProvider || actualModel !== expectedModel || (expectedFingerprint && actualFingerprint !== expectedFingerprint) || (expectedBucket && actualBucket !== expectedBucket)) throw new Error("exact successor review did not produce an identity/hash-bound selection verdict");
+    writeAtomic(EXACT_SUCCESSOR_VERDICT_PATH, {schemaVersion: 1, kind: "s15-deficiency-review-verdict-v1", admissible: true, episode: EP, recoveryId: EXACT_SUCCESSOR_RECOVERY_ID, recoveryToken: String(process.env.S15_EXACT_RECOVERY_TOKEN || ""), frontierDigest: String(process.env.S15_EXACT_FRONTIER_DIGEST || exactFrontierMarker?.frontierDigest || ""), allocationId: EXACT_SUCCESSOR_ALLOCATION_ID, candidateId: EXACT_SUCCESSOR_CANDIDATE_ID, sourceWorkId: EXACT_SUCCESSOR_SOURCE_WORK_ID, artifactHash, reviewContract: EXACT_SUCCESSOR_REVIEW_CONTRACT, requestedCapability: "image-semantic", route: EXACT_SUCCESSOR_INFERENCE_ROUTE, requestedProvider, requestedModel, provider: requestedProvider, model: requestedModel, actualResolvedProvider: actualProvider, actualResolvedModel: actualModel, qualificationFingerprint: actualFingerprint || null, actualQualificationFingerprint: actualFingerprint || null, providerProjectKeyBucket: actualBucket || null, actualProviderProjectKeyBucket: actualBucket || null, selection, verdict});
+  }
+  if (EXACT_SUCCESSOR_SOLVER_MODE) {
+    const frontierFile = path.resolve(ROOT, EXACT_SUCCESSOR_FRONTIER_PATH);
+    if (!EXACT_SUCCESSOR_FRONTIER_PATH || !/^[a-f0-9]{64}$/.test(EXACT_SUCCESSOR_FRONTIER_SHA256) || !fs.existsSync(frontierFile) || sha256File(frontierFile).toLowerCase() !== EXACT_SUCCESSOR_FRONTIER_SHA256) throw new Error("exact successor solver frontier path/SHA drifted");
+    const frontier = read(frontierFile);
+    const freshRows = Array.isArray(frontier.rows) ? frontier.rows : [];
+    const admitted = freshRows.filter(row => selectionDoc.items?.[row.allocationId]?.pick === row.candidateId);
+    if (!admitted.length) throw new Error("exact successor solver produced no admitted frontier edge");
+    writeAtomic(EXACT_SUCCESSOR_SOLVER_RESULT_PATH, {schemaVersion: 1, kind: "s15-deficiency-new-only-solver-result-v1", episode: EP, recoveryId: String(process.env.S15_EXACT_RECOVERY_ID || frontier.recoveryId || ""), recoveryToken: String(process.env.S15_EXACT_RECOVERY_TOKEN || frontier.recoveryToken || ""), frontierDigest: String(process.env.S15_EXACT_FRONTIER_DIGEST || frontier.frontierDigest || ""), admittedEdgeCount: admitted.length, admittedEdges: admitted.map(row => ({allocationId: row.allocationId, candidateId: row.candidateId, sourceWorkId: row.sourceWorkId, artifactHash: row.artifactHash, reviewContract: row.reviewContract})), reviewedEdgesOnly: true, residualBefore: Number(process.env.S15_EXACT_RESIDUAL_BEFORE || admitted.length), residualAfter: Math.max(0, Number(process.env.S15_EXACT_RESIDUAL_BEFORE || admitted.length) - admitted.length)});
+  }
+};
+
 // Preserve review-quality misses even when the global assignment fails closed.  The old path
 // only wrote shortlist_gaps.json after a feasible assignment, so an honest semantic-pass-graph
 // refusal discarded the very signal fetch_history_media.mjs needs to widen the affected searches.
@@ -2680,10 +2940,16 @@ const run = async () => {
   }
 
   const names = Object.entries(sheet.items || {}).filter(([, record]) => record.outcome === "selected").map(([name]) => name);
+  // A source-successor frontier is authoritative even when a newly sourced allocation is not
+  // yet marked selected in the historical candidate batch.  Derive its names from the sealed
+  // exact scope (whose tuple/artifact checks already ran above), while preserving the legacy
+  // selected-only filter for all non-successor frontier modes.
   const reviewNames = TRANSPORT_ONLY
   ? names.filter(name => transportRetryNames.has(name))
   : (FRONTIER_ONLY
-    ? names.filter(name => exactReviewScope ? exactReviewScope.idsByName.has(name) : sparseFrontierNames.has(name))
+    ? (EXACT_SUCCESSOR_BOUNDARY
+      ? [...(exactReviewScope?.idsByName?.keys?.() || [])]
+      : names.filter(name => exactReviewScope ? exactReviewScope.idsByName.has(name) : sparseFrontierNames.has(name)))
     : names);
   // A sealed exact continuation can be fully satisfied by hash-bound stored verdicts and
   // canonical exclusions.  Keep the active provider list empty, but continue through the
@@ -3224,6 +3490,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   };
   if (TRANSPORT_ONLY) persistTransportRetry();
   flush();
+  writeExactSuccessorSidecars();
 
   console.log(`\nllm_review_media: reviewed ${names.length - failures.length}/${names.length} items (total $${totalCostUsd.toFixed(4)}). Run npm run history:review separately to independently verify this evidence.`);
   // FEED needsResourcing INTO shortlist_gaps.json (2026-07-30, user-directed: "runs autonomously

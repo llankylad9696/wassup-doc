@@ -3,6 +3,7 @@ import path from "node:path";
 import {callReviewGateway, classifyGatewayError, isOpaqueModelId} from "./openai_review_gateway.mjs";
 import {benchmarkEvidenceIsCurrent} from "./review_gateway_qualification.mjs";
 import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
+import {validateS15ProviderDispatchBoundary, validateS15ResolvedProvider} from "./s15_provider_dispatch_boundary.mjs";
 
 // This module is the provider-pool boundary for image-capable independent review.  It deliberately
 // does not know about S15 candidate names, selection graphs, or work-order persistence.  Callers give
@@ -424,6 +425,23 @@ export async function dispatchReviewGatewayLane({
       costUsd: 0,
     };
   }
+  // This is deliberately after the scoped authority check and immediately before the
+  // gateway/cache/provider boundary.  The summary, candidate bytes, selected route and
+  // complete sourceWorkId-bound unit are all re-read here; upstream checks are advisory and
+  // may race a restart or another materializer.
+  const dispatchBoundary = validateS15ProviderDispatchBoundary({root, routeProvenance});
+  if (!dispatchBoundary.ok) {
+    return {
+      fallback: true,
+      retryable: false,
+      errorClass: dispatchBoundary.errorClass,
+      reason: dispatchBoundary.reason,
+      reviewLane: {laneId: lane.laneId, gatewayId: lane.gatewayId, model: lane.model},
+      text: "",
+      usage: {},
+      costUsd: 0,
+    };
+  }
   const responseFormat = jsonMode
     ? (responseJsonSchema && typeof responseJsonSchema === "object"
       ? {type: "json_schema", json_schema: {name: "s15_media_review", strict: true, schema: responseJsonSchema}}
@@ -454,28 +472,65 @@ export async function dispatchReviewGatewayLane({
       costUsd: 0,
     };
   }
-  const actualModel = response.actualModel || lane.actualModel || lane.model;
+  // Preserve the requested gateway/combo separately from resolved telemetry.  OmniRoute may
+  // resolve to a provider/model behind the selected combo; authored evidence must never relabel
+  // that requested route as the actual provider when the response exposes a different identity.
+  const actualProvider = response.actualResolvedProvider || response.actualProvider || response.routeProvenance?.actualResolvedProvider || lane.actualResolvedProvider || lane.actualProvider || lane.gatewayId;
+  const actualModel = response.actualResolvedModel || response.actualModel || response.routeProvenance?.actualResolvedModel || lane.actualResolvedModel || lane.actualModel || lane.model;
+  const actualFingerprint = response.actualQualificationFingerprint || response.qualificationFingerprint || response.routeProvenance?.actualQualificationFingerprint || response.routeProvenance?.qualificationFingerprint || lane.actualQualificationFingerprint || lane.qualificationFingerprint;
+  const actualBucket = response.actualProviderProjectKeyBucket || response.providerProjectKeyBucket || response.routeProvenance?.actualProviderProjectKeyBucket || response.routeProvenance?.providerProjectKeyBucket || lane.actualProviderProjectKeyBucket || lane.providerProjectKeyBucket;
+  const resolved = validateS15ResolvedProvider({
+    boundary: dispatchBoundary,
+    actual: {
+      actualResolvedProvider: actualProvider,
+      actualResolvedModel: actualModel,
+      providerProjectKeyBucket: actualBucket,
+      qualificationFingerprint: actualFingerprint,
+      routeProvenance: response.routeProvenance || null,
+    },
+  });
+  if (!resolved.ok) {
+    return {
+      fallback: true,
+      retryable: false,
+      errorClass: resolved.errorClass,
+      reason: resolved.reason,
+      reviewLane: {laneId: lane.laneId, gatewayId: lane.gatewayId, model: lane.model},
+      text: "",
+      usage: {},
+      costUsd: 0,
+    };
+  }
   const result = {
     text: stripJsonFence(response.text),
     finishReason: "stop",
     usage: response.usage || {},
     costUsd: response.actualCostUsd == null ? 0 : Number(response.actualCostUsd || 0),
     authoredBy: {
-      provider: lane.gatewayId,
+      provider: actualProvider,
       model: actualModel,
-      requestedModel: lane.model,
-      actualProvider: response.actualProvider || lane.gatewayId,
+      requestedModel: routeProvenance?.requestedModel || lane.model,
+      requestedProvider: routeProvenance?.requestedProvider || lane.gatewayId,
+      requestedRoute: routeProvenance?.routeId || routeProvenance?.route || lane.gatewayId,
+      actualProvider,
       resolvedModel: response.resolvedModel || null,
-      providerProjectKeyBucket: response.providerProjectKeyBucket || null,
+      actualResolvedProvider: actualProvider,
+      actualResolvedModel: actualModel,
+      actualQualificationFingerprint: actualFingerprint || null,
+      actualProviderProjectKeyBucket: actualBucket || null,
+      providerProjectKeyBucket: actualBucket || null,
       routeProvenance: {
         ...(routeProvenance && typeof routeProvenance === "object" ? routeProvenance : {}),
         requestedCapability: routeProvenance?.requestedCapability || "image-semantic",
+        requestedProvider: routeProvenance?.requestedProvider || lane.gatewayId,
         requestedModel: routeProvenance?.requestedModel || lane.model,
         adapterContractVersion: routeProvenance?.adapterContractVersion || lane.contract || null,
         qualificationFingerprint: routeProvenance?.qualificationFingerprint || lane.qualificationFingerprint || null,
-        actualResolvedProvider: response.actualProvider || null,
+        actualResolvedProvider: actualProvider || null,
         actualResolvedModel: actualModel || null,
-        providerProjectKeyBucket: response.providerProjectKeyBucket || lane.providerProjectKeyBucket || null,
+        actualQualificationFingerprint: actualFingerprint || null,
+        actualProviderProjectKeyBucket: actualBucket || null,
+        providerProjectKeyBucket: actualBucket || null,
         gateway: lane.gatewayId,
         gatewayRoute: response.routeProvenance || null,
       },

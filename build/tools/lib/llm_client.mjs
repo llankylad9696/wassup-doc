@@ -16,6 +16,7 @@ import {loadLimitState, matchingObservations, observeProviderResponse, recordLim
 import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
 import {selectFreeFirstRoute} from "./free_first_router.mjs";
 import {dispatchUnitMatchesSummary} from "./s15_exact_review_scope.mjs";
+import {validateS15ProviderDispatchBoundary} from "./s15_provider_dispatch_boundary.mjs";
 import {TEMPORAL_SCORECARD_COMPANION_ROLE, temporalAuthoritativeProvenanceValid, validateSealedReviewCapability} from "./s15_temporal_provenance.mjs";
 export {TEMPORAL_SCORECARD_COMPANION_ROLE, temporalAuthoritativeProvenanceValid, validateSealedReviewCapability};
 
@@ -1404,6 +1405,10 @@ export async function runLlmTask(root, taskName, input = {}) {
       if (!check.ok) {
         return {fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", reason: check.reason, text: "", usage: {}, costUsd: 0, routeProvenance: {...resolvedRoute, scopeError: check.reason}};
       }
+    }
+    const lowerBoundary = validateS15ProviderDispatchBoundary({root, routeProvenance: resolvedRoute});
+    if (!lowerBoundary.ok) {
+      return {fallback: true, retryable: false, errorClass: lowerBoundary.errorClass, reason: lowerBoundary.reason, text: "", usage: {}, costUsd: 0, routeProvenance: {...resolvedRoute, scopeError: lowerBoundary.reason}};
     }
   }
   // Keep transport latency in the append-only spend receipt. This is diagnostic only: it does
