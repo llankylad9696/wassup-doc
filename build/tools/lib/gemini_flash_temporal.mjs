@@ -57,6 +57,25 @@ export function buildGeminiFlashTemporalRouteProvenance({routeProvenance = null,
   };
 }
 
+// The injected llmTask used by fixture qualification tests may return only provider/model,
+// while the production llm_client returns the complete resolved route.  Normalize both shapes at
+// the temporal adapter boundary so authoritative S15 evidence always carries the exact temporal
+// capability, contract, resolved identity, key bucket and qualification binding.
+function temporalAuthoredByFromResult(result, routeProvenance, transmissionAuthority = null) {
+  const observed = result?.authoredBy && typeof result.authoredBy === "object" ? result.authoredBy : {};
+  const provider = String(observed.actualResolvedProvider || observed.provider || routeProvenance?.requestedProvider || "gemini").trim().toLowerCase();
+  const model = String(observed.actualResolvedModel || observed.model || routeProvenance?.requestedModel || GEMINI_FLASH_TEMPORAL_MODEL).trim();
+  return {
+    ...observed,
+    ...routeProvenance,
+    provider,
+    model,
+    actualResolvedProvider: provider,
+    actualResolvedModel: model,
+    transmissionAuthority: observed.transmissionAuthority || transmissionAuthority || null,
+  };
+}
+
 // Temporal adapters are a capability boundary. A missing/empty adapter result is an unavailable
 // temporal lane, never a JavaScript exception and never a semantic verdict. Keep this normalizer
 // shared with the caller so a direct Live adapter and the Flash frame adapter cannot leak null into
@@ -237,6 +256,7 @@ export async function runGeminiFlashTemporalReview({
     // A killed worker leaves only the bounded TTL lease; normal completion releases immediately.
     releaseProviderDispatch(root, dispatch.dispatchId);
   }
+  const temporalAuthoredBy = temporalAuthoredByFromResult(result, flashRouteProvenance, lane.transmissionAuthority);
   if (result?.fallback) return {...result, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL};
 
   // A sibling may have crossed the inadmissibility threshold while this request was in flight.
@@ -253,7 +273,7 @@ export async function runGeminiFlashTemporalReview({
       nextEligibleAt: postDispatchLane.nextEligibleAt || null,
       contract: GEMINI_FLASH_TEMPORAL_CONTRACT,
       model: GEMINI_FLASH_TEMPORAL_MODEL,
-      authoredBy: result?.authoredBy,
+      authoredBy: temporalAuthoredBy,
     };
   }
 
@@ -262,13 +282,13 @@ export async function runGeminiFlashTemporalReview({
     judgments = parseTemporalFrameVerdict(result.text, {frameCount: frames.length});
   } catch (error) {
     const circuit = circuitTemporalContract(root, {reason: error.message});
-    return {fallback: true, retryable: false, errorClass: error.code || "temporal-frame-verdict-invalid", error: error.message, nextEligibleAt: circuit.modelEligibleAt, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL, authoredBy: result?.authoredBy};
+    return {fallback: true, retryable: false, errorClass: error.code || "temporal-frame-verdict-invalid", error: error.message, nextEligibleAt: circuit.modelEligibleAt, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL, authoredBy: temporalAuthoredBy};
   }
   let reduced;
   try {
     reduced = reduceTemporalFrameVerdicts({frames, judgments, contract: TEMPORAL_FRAME_VERDICT_REDUCER_CONTRACT});
   } catch (error) {
-    return {fallback: true, retryable: false, errorClass: "temporal-reducer-invalid", error: error.message, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL, authoredBy: result?.authoredBy};
+    return {fallback: true, retryable: false, errorClass: "temporal-reducer-invalid", error: error.message, contract: GEMINI_FLASH_TEMPORAL_CONTRACT, model: GEMINI_FLASH_TEMPORAL_MODEL, authoredBy: temporalAuthoredBy};
   }
   // Recheck after parsing/reduction as well as before parsing. Another in-flight worker can
   // circuit the lane between those awaits; admitting a response that completes after that point
@@ -283,7 +303,7 @@ export async function runGeminiFlashTemporalReview({
       nextEligibleAt: finalDispatchLane.nextEligibleAt || null,
       contract: GEMINI_FLASH_TEMPORAL_CONTRACT,
       model: GEMINI_FLASH_TEMPORAL_MODEL,
-      authoredBy: result?.authoredBy,
+      authoredBy: temporalAuthoredBy,
     };
   }
   const actionWindow = reduced.actionWindow;
@@ -308,7 +328,7 @@ export async function runGeminiFlashTemporalReview({
       model: GEMINI_FLASH_TEMPORAL_MODEL,
       reducerVersion: TEMPORAL_FRAME_VERDICT_REDUCER_VERSION,
       frameBindingDigest: frameBindingDigest(frames),
-      authoredBy: result.authoredBy,
+      authoredBy: temporalAuthoredBy,
       transmissionAuthority: lane.transmissionAuthority,
     };
   }
@@ -328,7 +348,7 @@ export async function runGeminiFlashTemporalReview({
     model: GEMINI_FLASH_TEMPORAL_MODEL,
     reducerVersion: TEMPORAL_FRAME_VERDICT_REDUCER_VERSION,
     frameBindingDigest: frameBindingDigest(frames),
-    authoredBy: result.authoredBy,
+    authoredBy: temporalAuthoredBy,
     transmissionAuthority: lane.transmissionAuthority,
   };
 }

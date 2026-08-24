@@ -4,6 +4,7 @@ import path from "node:path";
 import {DatabaseSync} from "node:sqlite";
 import {intentSignature, ledgerPath} from "../build/tools/lib/media_review_ledger.mjs";
 import {assessS15StoredVerdict} from "../build/tools/lib/s15_exact_review_scope.mjs";
+import {temporalStoredEvidenceAdmissible} from "../build/tools/lib/s15_temporal_provenance.mjs";
 import {isS15VerifierEdgeExcluded} from "../build/tools/lib/s15_verifier_exclusions.mjs";
 import {geminiLiveLaneState, GEMINI_LIVE_MODEL} from "../build/tools/lib/gemini_live_client.mjs";
 import {GEMINI_LIVE_TEMPORAL_CONTRACT} from "../build/tools/lib/gemini_live_temporal.mjs";
@@ -16,9 +17,15 @@ const rel = value => String(value || "").replaceAll("\\", "/");
 // The repaired supervisor binds the live exact recovery to the successor manifest.  The older
 // continuation manifest is historical and must never be used to reconstruct a provider frontier.
 const manifestRel = "assets/history/_review/typed_review_gap_recovery.successor.json";
+const frontierMarkerRel = "assets/history/_review/typed_frontier_review.json";
+const frontierExpansionRel = "assets/history/_review/frontier_expansion.json";
+const actionRecoveryRel = "assets/history/_review/action_window_recovery.json";
 const candidatesRel = "assets/history/_review/candidates.json";
 const selectionsRel = "assets/history/_review/selections.json";
 const manifest = read(manifestRel);
+const frontierMarker = read(frontierMarkerRel);
+const frontierExpansion = read(frontierExpansionRel);
+const actionRecovery = read(actionRecoveryRel);
 const candidates = read(candidatesRel);
 const selections = read(selectionsRel);
 const catalog = read("build/runtime/maintenance/omniroute_catalog.json");
@@ -67,8 +74,51 @@ const liveLane = geminiLiveLaneState(root, {episode: manifest.episode, purpose: 
 const liveDirectQualified = Boolean(liveLane.qualified);
 const routeFingerprint = ({capability, provider, model, contract, qualification = ""}) => crypto.createHash("sha256").update(JSON.stringify({schemaVersion: 1, capability, provider, model, contract, qualification})).digest("hex");
 const catalogIds = new Set((catalog.models || []).map(row => typeof row === "string" ? row : row?.id).filter(Boolean));
-const queues = ["ambiguousReview", "actionWindow"];
-const rows = queues.flatMap(queue => (manifest.queues?.[queue] || []).map(row => ({...row, queue})));
+// The successor manifest is a recovery DAG, not the provider frontier.  A failed exact
+// continuation may append historical/diagnostic queues to that manifest; using those queues here
+// would silently widen the next dispatch summary (observed: 8 temporal units became 15 mixed
+// units).  Reconstruct only from the sealed marker plus its two exact pair sources, then use a
+// matching successor row only for immutable artifact/rubric metadata.  No successor-only name may
+// enter this summary.
+if (frontierMarker.schemaVersion !== 1 || frontierMarker.mode !== "frontier" || frontierMarker.episode !== manifest.episode || frontierMarker.batchHash !== manifest.batchHash || frontierMarker.recoveryId !== manifest.recoveryId || frontierMarker.frontierDigest !== manifest.frontierDigest || !Array.isArray(frontierMarker.names)) {
+  throw new Error("typed frontier marker is absent, foreign, or does not match the exact successor identity");
+}
+if (frontierExpansion.schemaVersion !== 1 || frontierExpansion.batchHash !== manifest.batchHash || !Array.isArray(frontierExpansion.pairs) || actionRecovery.schemaVersion !== 1 || actionRecovery.batchHash !== manifest.batchHash || !Array.isArray(actionRecovery.rows)) {
+  throw new Error("exact S15 pair sources are absent, foreign, or malformed");
+}
+const exactNames = new Set(frontierMarker.names.map(String));
+const manifestRowsByName = new Map(["ambiguousReview", "actionWindow"].flatMap(queue => (manifest.queues?.[queue] || []).map(row => [String(row.allocationId || row.name), {...row, queue}])));
+const exactCandidateIdsByName = new Map();
+const exactActionRowsByName = new Map();
+const addExactCandidate = (name, candidateId) => {
+  if (!exactNames.has(name) || !candidateId) return;
+  const ids = exactCandidateIdsByName.get(name) || [];
+  if (!ids.includes(String(candidateId))) ids.push(String(candidateId));
+  exactCandidateIdsByName.set(name, ids);
+};
+for (const pair of frontierExpansion.pairs) addExactCandidate(String(pair?.name || ""), pair?.candidateId);
+for (const row of actionRecovery.rows) {
+  const name = String(row?.name || row?.allocationId || "");
+  if (!exactNames.has(name)) continue;
+  exactActionRowsByName.set(name, row);
+  for (const candidateId of row.candidateIds || []) addExactCandidate(name, candidateId);
+}
+const rows = [...exactNames].sort().map(name => {
+  const base = manifestRowsByName.get(name) || {};
+  const action = exactActionRowsByName.get(name);
+  const candidateIds = exactCandidateIdsByName.get(name) || [];
+  if (!candidateIds.length) throw new Error(`sealed exact frontier has no candidate IDs for ${name}`);
+  return {
+    ...base,
+    allocationId: name,
+    name,
+    candidateIds,
+    actionRequired: Boolean(action?.actionRequired || base.actionRequired),
+    mediaType: action?.mediaType || base.mediaType,
+    artifacts: Array.isArray(base.artifacts) ? base.artifacts.filter(artifact => candidateIds.includes(String(artifact?.candidateId || ""))) : [],
+    queue: action?.actionRequired ? "actionWindow" : (base.queue || "ambiguousReview"),
+  };
+});
 const unresolvedAllocationIds = [...new Set(rows.map(row => String(row.allocationId || row.name)))].sort();
 const verdicts = selections.candidateVerdicts || {};
 const selectedRows = selections.assignmentState?.status === "INCOMPLETE"
@@ -85,7 +135,7 @@ for (const [allocationId, list] of Object.entries(verdicts)) {
 let db = null;
 const ledgerFile = ledgerPath(root);
 try { db = new DatabaseSync(ledgerFile, {readOnly: true}); } catch { db = null; }
-const ledgerStmt = db ? db.prepare("SELECT 1 AS hit FROM reviews WHERE content_sha256 = ? AND signature = ? AND review_eligible = 1 LIMIT 1") : null;
+const ledgerStmt = db ? db.prepare("SELECT authored_by_json FROM reviews WHERE content_sha256 = ? AND signature = ? AND review_eligible = 1 LIMIT 1") : null;
 
 const unitMap = new Map();
 const candidateIds = new Set();
@@ -109,11 +159,35 @@ const evidenceForUnit = (row, item, candidate, artifactHash, reviewContract) => 
     });
     if (validation.admissible) sources.push("selection-candidate-verdict");
   }
+  let temporalProvenanceAdmissible = !row.actionRequired;
+  if (row.actionRequired && selectionVerdict && validation.admissible) {
+    const temporal = temporalStoredEvidenceAdmissible({verdict: selectionVerdict, candidateId: candidate?.id, artifactHash});
+    temporalProvenanceAdmissible = temporal.ok;
+    if (!temporal.ok) {
+      // A structurally valid scorecard is still not admissible temporal evidence. Remove the
+      // provisional source marker so the unit remains in the exact provider frontier rather than
+      // being counted as evidence merely because an old verdict row exists.
+      sources.splice(0, sources.length, ...sources.filter(source => source !== "selection-candidate-verdict"));
+      validation = {admissible: false, role: validation.role, errors: [...(validation.errors || []), temporal.reason]};
+    }
+  }
   if (ledgerStmt && isSha(artifactHash)) {
     const signature = intentSignature(item);
-    if (ledgerStmt.get(artifactHash, signature)?.hit === 1) sources.push("shared-ledger");
+    const ledgerRow = ledgerStmt.get(artifactHash, signature);
+    if (ledgerRow) {
+      const ledgerTemporal = row.actionRequired
+        ? temporalStoredEvidenceAdmissible({verdict: {authoredBy: (() => { try { return JSON.parse(ledgerRow.authored_by_json || "null"); } catch { return null; } })()}, candidateId: candidate?.id, artifactHash})
+        : {ok: true};
+      if (ledgerTemporal.ok) {
+        sources.push("shared-ledger");
+        if (row.actionRequired) {
+          temporalProvenanceAdmissible = true;
+          if (!validation.admissible) validation = {admissible: true, role: "ledger", errors: []};
+        }
+      }
+    }
   }
-  return {sources, validation, verifierExcluded};
+  return {sources, validation, verifierExcluded, temporalProvenanceAdmissible};
 };
 
 for (const row of rows) {
@@ -133,7 +207,10 @@ for (const row of rows) {
     const intent = row.actionRequired ? null : intentSignature(item);
     const contractId = row.actionRequired ? temporalContract : "s15-image-semantic-v1";
     const reviewContract = row.actionRequired ? temporalContract : `${contractId}:${intent}`;
-    const key = [id, reviewContract, artifactHash].join("|");
+    // The allocation is part of the sealed review identity.  The same candidate bytes may be
+    // offered to two beats with different coverage/action context; merging those rows would let
+    // evidence from one allocation suppress provider work for the other.
+    const key = [allocationId, id, reviewContract, artifactHash].join("|");
     candidateIds.add(id);
     const prior = unitMap.get(key) || {
       candidateId: id,
@@ -153,9 +230,9 @@ for (const row of rows) {
     const evidence = evidenceForUnit(row, item, candidate, artifactHash, reviewContract);
     for (const source of evidence.sources) if (!prior.evidenceSources.includes(source)) prior.evidenceSources.push(source);
     if (evidence.validation.admissible) {
-      prior.evidenceValidation = {admissible: true, role: evidence.validation.role, errors: []};
+      prior.evidenceValidation = {admissible: true, role: evidence.validation.role, temporalProvenanceAdmissible: evidence.temporalProvenanceAdmissible === true, errors: []};
     } else if (!prior.evidenceValidation?.admissible) {
-      prior.evidenceValidation = {admissible: false, role: evidence.validation.role, errors: evidence.validation.errors};
+      prior.evidenceValidation = {admissible: false, role: evidence.validation.role, temporalProvenanceAdmissible: evidence.temporalProvenanceAdmissible === true, errors: evidence.validation.errors};
     }
     if (evidence.verifierExcluded && !prior.verifierExcludedAllocationIds.includes(allocationId)) prior.verifierExcludedAllocationIds.push(allocationId);
     prior.verifierExcluded = prior.allocationIds.length > 0 && prior.allocationIds.every(id => prior.verifierExcludedAllocationIds.includes(id));
@@ -165,9 +242,12 @@ for (const row of rows) {
 if (db) db.close();
 
 const units = [...unitMap.values()].sort((a, b) => `${a.capability}|${a.candidateId}|${a.artifactHash}`.localeCompare(`${b.capability}|${b.candidateId}|${b.artifactHash}`));
-const withEvidence = units.filter(unit => unit.evidenceSources.length > 0);
+const hasAdmissibleEvidence = unit => unit.evidenceSources.length > 0
+  && unit.evidenceValidation?.admissible === true
+  && (unit.capability !== "temporal-video-review" || unit.evidenceValidation?.temporalProvenanceAdmissible === true);
+const withEvidence = units.filter(hasAdmissibleEvidence);
 const excluded = units.filter(unit => unit.verifierExcluded === true);
-const missing = units.filter(unit => unit.evidenceSources.length === 0 && unit.verifierExcluded !== true);
+const missing = units.filter(unit => !hasAdmissibleEvidence(unit) && unit.verifierExcluded !== true);
 const imageRoute = {
     capability: "image-semantic",
     omniRoute: {endpoint: "http://localhost:20128/v1", combo: "gemini/gemma-4-31b-it", requestedProvider: "omniroute", requestedModel: "gemini/gemma-4-31b-it", catalogued: catalogIds.has("gemini/gemma-4-31b-it"), qualification: "not-proven-for-authoritative-S15-contract"},
@@ -210,7 +290,7 @@ const output = {
   recoveryId: manifest.recoveryId,
   recoveryToken: manifest.recoveryToken,
   frontierDigest: manifest.frontierDigest,
-  sourceFiles: {manifest: manifestRel, candidates: candidatesRel, selections: selectionsRel, ledger: ledgerFile, omnirouteCatalog: "build/runtime/maintenance/omniroute_catalog.json", temporalQualification: "build/runtime/maintenance/gemini_flash_temporal_capabilities.json"},
+  sourceFiles: {manifest: manifestRel, frontierMarker: frontierMarkerRel, frontierExpansion: frontierExpansionRel, actionRecovery: actionRecoveryRel, candidates: candidatesRel, selections: selectionsRel, ledger: ledgerFile, omnirouteCatalog: "build/runtime/maintenance/omniroute_catalog.json", temporalQualification: "build/runtime/maintenance/gemini_flash_temporal_capabilities.json"},
   counts: {
     unresolvedAllocationRows: rows.length,
     unresolvedAllocationIds,

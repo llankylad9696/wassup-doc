@@ -16,6 +16,8 @@ import {loadLimitState, matchingObservations, observeProviderResponse, recordLim
 import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
 import {selectFreeFirstRoute} from "./free_first_router.mjs";
 import {dispatchUnitMatchesSummary} from "./s15_exact_review_scope.mjs";
+import {TEMPORAL_SCORECARD_COMPANION_ROLE, temporalAuthoritativeProvenanceValid, validateSealedReviewCapability} from "./s15_temporal_provenance.mjs";
+export {TEMPORAL_SCORECARD_COMPANION_ROLE, temporalAuthoritativeProvenanceValid, validateSealedReviewCapability};
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // provider responses are deterministic-ish text/JSON; keep 30d
 const CACHE_SCHEMA_VERSION = 1;
@@ -67,7 +69,14 @@ export function resolveDispatchRoute({taskName = "", spec = {}, routing = {}, in
     fallbackReason: supplied?.fallbackReason == null ? null : String(supplied.fallbackReason).trim() || null,
     candidateId: supplied?.candidateId == null ? null : String(supplied.candidateId),
     artifactHash: supplied?.artifactHash == null ? null : String(supplied.artifactHash),
+    payloadArtifactHash: supplied?.payloadArtifactHash == null ? null : String(supplied.payloadArtifactHash),
     directBypassReason: supplied?.directBypassReason || supplied?.bypassReason || null,
+    // A temporal unit may have a deliberately non-authoritative image scorecard companion,
+    // but that role must be explicit at the provider boundary.  Keeping it in the resolved route
+    // makes the distinction durable in authoredBy and spend telemetry instead of relying on the
+    // caller's prose or a capability override that can silently drift.
+    inferenceRole: String(supplied?.inferenceRole || supplied?.dispatchRole || "authoritative").trim() || "authoritative",
+    parentTemporalProvenance: supplied?.parentTemporalProvenance || supplied?.temporalParentProvenance || null,
     dispatchSeal: supplied?.dispatchSeal || null,
     verifierExclusions: supplied?.verifierExclusions || null,
     reviewUnits: Array.isArray(supplied?.reviewUnits)
@@ -82,6 +91,10 @@ export function resolveDispatchRoute({taskName = "", spec = {}, routing = {}, in
   // while the caller is still invoking the direct Gemini adapter, before media is sent anywhere.
   if (explicit && provider !== String(spec.provider || "").trim().toLowerCase()) {
     return {ok: false, errorClass: "resolved-provider-mismatch", reason: `requested provider ${provider} does not match task adapter ${spec.provider}`, explicit, route};
+  }
+  const capabilityBinding = validateSealedReviewCapability({route});
+  if (!capabilityBinding.ok) {
+    return {ok: false, errorClass: "resolved-provider-mismatch", reason: capabilityBinding.reason, explicit, route};
   }
   if (Array.isArray(input?.media) && input.media.length && provider === "gemini") {
     const allowed = new Set(Array.isArray(routing.multimodalModels) ? routing.multimodalModels : []);
@@ -1581,12 +1594,18 @@ export async function runLlmTask(root, taskName, input = {}) {
   if (dispatch.explicit && (actualProvider !== resolvedRoute.requestedProvider || modelUsed !== resolvedRoute.requestedModel)) {
     return resolvedProviderMismatch({expected: resolvedRoute, actual: {provider: actualProvider, model: modelUsed, providerProjectKeyBucket: result.providerProjectKeyBucket}, reason: "provider adapter resolved a different identity than the exact dispatch route"});
   }
+  if (dispatch.explicit && resolvedRoute.dispatchSeal && !String(result.providerProjectKeyBucket || "").trim()) {
+    return resolvedProviderMismatch({expected: resolvedRoute, actual: {provider: actualProvider, model: modelUsed, providerProjectKeyBucket: null}, reason: "exact S15 provider result did not expose a provider project/key bucket"});
+  }
   const { costUsd, priced, rateSource } = estimateCost(root, actualProvider, modelUsed, result.usage);
   const promptSha256 = crypto.createHash("sha256").update(promptText).digest("hex");
   const authoredBy = {
     provider: actualProvider,
     model: modelUsed,
     requestedCapability: resolvedRoute.requestedCapability,
+    inferenceRole: resolvedRoute.inferenceRole,
+    parentTemporalProvenance: resolvedRoute.parentTemporalProvenance,
+    payloadArtifactHash: resolvedRoute.payloadArtifactHash,
     omniRoute: resolvedRoute.omniRoute,
     requestedModel: resolvedRoute.requestedModel,
     actualResolvedProvider: actualProvider,
@@ -1618,12 +1637,15 @@ export async function runLlmTask(root, taskName, input = {}) {
     at: new Date().toISOString(), task: taskName, episode: episode || null,
     provider: actualProvider, model: modelUsed,
     requestedCapability: resolvedRoute.requestedCapability, routeId: resolvedRoute.routeId,
+    inferenceRole: resolvedRoute.inferenceRole,
+    parentTemporalProvenance: resolvedRoute.parentTemporalProvenance,
     requestedModel: resolvedRoute.requestedModel, actualResolvedProvider: actualProvider,
     actualResolvedModel: modelUsed, providerProjectKeyBucket: result.providerProjectKeyBucket || null,
     adapterContractVersion: resolvedRoute.adapterContractVersion,
     qualificationFingerprint: resolvedRoute.qualificationFingerprint,
     fallbackReason: resolvedRoute.fallbackReason,
     candidateId: resolvedRoute.candidateId, artifactHash: resolvedRoute.artifactHash,
+    payloadArtifactHash: resolvedRoute.payloadArtifactHash,
     promptTokens: result.usage.promptTokens || 0, completionTokens: result.usage.completionTokens || 0,
     cachedTokens: result.usage.cachedTokens || 0, costUsd,
     finishReason: result.finishReason || null,

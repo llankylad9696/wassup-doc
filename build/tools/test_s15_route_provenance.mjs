@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
-import {resolveDispatchRoute, resolvedProviderMismatch, temporalRouteAllowsLive} from "./lib/llm_client.mjs";
+import {resolveDispatchRoute, resolvedProviderMismatch, temporalRouteAllowsLive, validateSealedReviewCapability, temporalAuthoritativeProvenanceValid, TEMPORAL_SCORECARD_COMPANION_ROLE} from "./lib/llm_client.mjs";
 
 const routing = {multimodalModels: ["gemini-3.5-flash-lite", "gemma-4-31b-it"]};
 const spec = {provider: "gemini", model: "gemini-3.5-flash-lite", adapterContractVersion: "s15-image-semantic-v1"};
@@ -60,5 +60,89 @@ assert.equal(typed.routeProvenance.providerProjectKeyBucket, "bucket:fixture");
 assert.equal(temporalRouteAllowsLive({requestedProvider: "gemini", requestedModel: "gemini-3.5-flash-lite"}), false, "a direct Flash-Lite temporal plan must not dispatch the unqualified Live websocket");
 assert.equal(temporalRouteAllowsLive({requestedProvider: "omniroute", requestedModel: "gemini/gemini-3.1-flash-live-preview"}), false, "an OmniRoute Live plan requires a faithful native adapter before dispatch");
 assert.equal(temporalRouteAllowsLive({requestedProvider: "gemini", requestedModel: "gemini-3.1-flash-live-preview"}), true);
+
+const temporalUnit = {
+  allocationId: "fixture:allocation",
+  candidateId: "fixture:temporal",
+  artifactHash: "b".repeat(64),
+  capability: "temporal-video-review",
+  reviewContract: "s15-temporal-fallback-v1",
+};
+const temporalRoute = {
+  requestedCapability: "temporal-video-review",
+  routeId: "direct-qualified-gemini-live-adapter",
+  requestedProvider: "gemini",
+  requestedModel: "gemini-3.1-flash-live-preview",
+  adapterContractVersion: "gemini-live-temporal-review-v1",
+  qualificationFingerprint: "live-qualification-fixture",
+  candidateId: temporalUnit.candidateId,
+  artifactHash: temporalUnit.artifactHash,
+  reviewUnits: [temporalUnit],
+};
+assert.equal(validateSealedReviewCapability({route: temporalRoute}).ok, true, "native Live identity is valid for a sealed temporal unit");
+assert.equal(validateSealedReviewCapability({route: {
+  ...temporalRoute,
+  requestedCapability: "image-semantic",
+  routeId: "direct-qualified-gemini-adapter",
+  requestedModel: "gemini-3.5-flash-lite",
+  adapterContractVersion: "s15-image-semantic-v1",
+}}).ok, false, "an ordinary image route must not carry a sealed temporal unit");
+
+const temporalParent = {
+  ...temporalRoute,
+  actualResolvedProvider: "gemini",
+  actualResolvedModel: "gemini-3.1-flash-live-preview",
+  providerProjectKeyBucket: "bucket:temporal-fixture",
+};
+assert.equal(temporalAuthoritativeProvenanceValid(temporalParent, {
+  candidateId: temporalUnit.candidateId,
+  artifactHash: temporalUnit.artifactHash,
+  requireActual: true,
+  requireEvidenceIdentity: true,
+}).ok, true, "temporal parent provenance carries the complete authoritative identity");
+const companionRoute = {
+  requestedCapability: "image-semantic",
+  inferenceRole: TEMPORAL_SCORECARD_COMPANION_ROLE,
+  routeId: "direct-qualified-gemini-adapter",
+  requestedProvider: "gemini",
+  requestedModel: "gemini-3.5-flash-lite",
+  adapterContractVersion: "s15-image-semantic-v1",
+  candidateId: temporalUnit.candidateId,
+  artifactHash: temporalUnit.artifactHash,
+  parentTemporalProvenance: temporalParent,
+  reviewUnits: [temporalUnit],
+};
+assert.equal(validateSealedReviewCapability({route: companionRoute}).ok, true, "typed image scorecard companion is allowed only with a bound temporal parent");
+assert.equal(validateSealedReviewCapability({route: {...companionRoute, payloadArtifactHash: "p".repeat(64)}}).ok, true, "a temporal companion may bind a native payload hash separately from the sealed review artifact hash");
+assert.equal(validateSealedReviewCapability({route: {...companionRoute, parentTemporalProvenance: null}}).ok, false, "companion without temporal parent provenance fails closed");
+assert.equal(validateSealedReviewCapability({route: {...companionRoute, parentTemporalProvenance: {...temporalParent, actualResolvedModel: "gemini-3.5-flash-lite"}}}).ok, false, "companion with a resolved model mismatch fails closed");
+
+const providerTemporalMismatch = resolveDispatchRoute({
+  taskName: "media-review",
+  spec,
+  routing,
+  input: {
+    media: [{mimeType: "image/jpeg", base64: "aW1hZ2U="}],
+    routeProvenance: {
+      requestedCapability: "image-semantic",
+      requestedProvider: "gemini",
+      requestedModel: "gemini-3.5-flash-lite",
+      adapterContractVersion: "s15-image-semantic-v1",
+      candidateId: temporalUnit.candidateId,
+      artifactHash: temporalUnit.artifactHash,
+      reviewUnits: [temporalUnit],
+    },
+  },
+});
+assert.equal(providerTemporalMismatch.ok, false);
+assert.equal(providerTemporalMismatch.errorClass, "resolved-provider-mismatch");
+
+const providerCompanion = resolveDispatchRoute({
+  taskName: "media-review",
+  spec,
+  routing,
+  input: {media: [{mimeType: "image/jpeg", base64: "aW1hZ2U="}], routeProvenance: companionRoute},
+});
+assert.equal(providerCompanion.ok, true, "the explicit companion role passes the provider-bound capability guard");
 
 console.log("test_s15_route_provenance: PASS (exact provider/model binding, route metadata, and typed mismatch)");

@@ -74,7 +74,7 @@ function normalizeUnit(unit) {
     capability: text(unit?.capability),
     modality: text(unit?.modality),
     evidenceValidation: unit?.evidenceValidation && typeof unit.evidenceValidation === "object"
-      ? {admissible: unit.evidenceValidation.admissible === true, errors: Array.isArray(unit.evidenceValidation.errors) ? unit.evidenceValidation.errors.map(text).filter(Boolean) : []}
+      ? {admissible: unit.evidenceValidation.admissible === true, temporalProvenanceAdmissible: unit.evidenceValidation.temporalProvenanceAdmissible === true, errors: Array.isArray(unit.evidenceValidation.errors) ? unit.evidenceValidation.errors.map(text).filter(Boolean) : []}
       : null,
   };
   normalized.key = s15ReviewUnitKey({allocationId: allocationIds[0], ...normalized});
@@ -142,7 +142,10 @@ export function sealS15MissingReviewScope({summary, episode, stage = "S15", batc
     // Evidence sources are only skip-authoritative when the producer recorded a fresh structural
     // admissibility check. Older summaries without that proof are treated as missing work rather
     // than trusted, so an invalid stored winner cannot hide behind a hash alone.
-    if (unit.evidenceSources.length > 0 && unit.evidenceValidation?.admissible === true) {
+    const evidenceAdmissible = unit.evidenceSources.length > 0
+      && unit.evidenceValidation?.admissible === true
+      && (unit.capability !== "temporal-video-review" || unit.evidenceValidation?.temporalProvenanceAdmissible === true);
+    if (evidenceAdmissible) {
       evidencePairs.push(sealed);
       const hydration = unit.evidenceSources.includes("shared-ledger");
       if (hydration) {
@@ -213,12 +216,22 @@ export function dispatchUnitMatchesSummary({summary, seal, unit, verifierExclusi
   const candidates = (Array.isArray(summary.units) ? summary.units : []).filter(row =>
     text(row?.candidateId) === text(unit?.candidateId) && Array.isArray(row?.allocationIds) && row.allocationIds.map(text).includes(allocationId) && text(row?.reviewContract) === text(unit?.reviewContract) && text(row?.artifactHash).toLowerCase() === text(unit?.artifactHash).toLowerCase());
   if (candidates.length !== 1) return invalidScope(candidates.length ? "provider dispatch unit is ambiguous in the current summary" : "provider dispatch unit is absent from the current summary", {unit, matches: candidates.length});
+  // Capability and modality are part of the sealed unit identity at the provider boundary. A
+  // stale or malicious caller must not relabel a temporal row as image-semantic (or vice versa)
+  // while keeping the same candidate, contract and artifact hash; derive the authoritative values
+  // from the freshly-read summary and fail closed on any mismatch.
+  const canonical = candidates[0];
+  if (text(canonical?.capability) !== text(unit?.capability) || text(canonical?.modality) !== text(unit?.modality)) {
+    return invalidScope("provider dispatch unit capability/modality differs from the current sealed summary", {unit, canonicalCapability: canonical?.capability || null, canonicalModality: canonical?.modality || null});
+  }
   if (isS15VerifierEdgeExcluded(verifierExclusions, {
     allocationId,
     candidateId: unit.candidateId,
     reviewContract: unit.reviewContract,
     artifactHash: unit.artifactHash,
   })) return invalidScope("provider dispatch unit is canonically verifier-rejected", {unit});
-  if (Array.isArray(candidates[0].evidenceSources) && candidates[0].evidenceSources.length > 0 && candidates[0].evidenceValidation?.admissible === true) return invalidScope("provider dispatch unit already has admissible hash-bound evidence", {unit, evidenceSources: candidates[0].evidenceSources});
+  const evidenceAdmissible = Array.isArray(candidates[0].evidenceSources) && candidates[0].evidenceSources.length > 0 && candidates[0].evidenceValidation?.admissible === true
+    && (text(canonical?.capability) !== "temporal-video-review" || candidates[0].evidenceValidation?.temporalProvenanceAdmissible === true);
+  if (evidenceAdmissible) return invalidScope("provider dispatch unit already has admissible hash-bound evidence", {unit, evidenceSources: candidates[0].evidenceSources});
   return {ok: true, key: s15ReviewUnitKey({allocationId, candidateId: unit.candidateId, reviewContract: unit.reviewContract, artifactHash: unit.artifactHash})};
 }

@@ -180,6 +180,46 @@ try {
   });
   assert.equal(mismatch.errorClass, "resolved-provider-mismatch", "Live must fail closed on a mismatched requested model");
 
+  // A caller may preserve the candidate/hash but relabel the sealed temporal unit as an image
+  // request. The direct Live adapter must reject that capability mutation before aiFactory/session
+  // creation, independently of llm_client.
+  const exactSummaryPath = path.join(qualificationRoot, "build", "runtime", "maintenance", "s15_exact_dispatch_summary.json");
+  const exactUnit = {
+    allocationId: "allocation:live-fixture",
+    candidateId: "candidate:fixture-live",
+    artifactHash: "f".repeat(64),
+    reviewContract: "s15-temporal-fallback-v1",
+    capability: "temporal-video-review",
+    modality: "video",
+    allocationIds: ["allocation:live-fixture"],
+    evidenceSources: [],
+    evidenceValidation: {admissible: false, role: null, errors: []},
+  };
+  const exactSeal = {episode: "fixture-episode", stage: "S15", batchHash: "b".repeat(64), recoveryId: "S15R-live-fixture", frontierDigest: "d".repeat(64), dispatchSummaryPath: "build/runtime/maintenance/s15_exact_dispatch_summary.json"};
+  fs.writeFileSync(exactSummaryPath, JSON.stringify({schemaVersion: 1, status: "read-only-plan", episode: exactSeal.episode, stage: exactSeal.stage, batchHash: exactSeal.batchHash, recoveryId: exactSeal.recoveryId, frontierDigest: exactSeal.frontierDigest, units: [exactUnit]}));
+  let capabilityMutationCalls = 0;
+  const capabilityMutation = await runGeminiLiveTemporalReview({
+    root: qualificationRoot,
+    episode: "fixture-episode",
+    frames: provenanceFrames,
+    qualificationProbe: true,
+    routeProvenance: {
+      requestedCapability: "image-semantic",
+      routeId: "direct-qualified-gemini-adapter",
+      requestedProvider: "gemini",
+      requestedModel: GEMINI_LIVE_MODEL,
+      adapterContractVersion: GEMINI_LIVE_TEMPORAL_CONTRACT,
+      qualificationFingerprint: "fixture-qualification-fingerprint",
+      candidateId: exactUnit.candidateId,
+      artifactHash: exactUnit.artifactHash,
+      dispatchSeal: exactSeal,
+      reviewUnits: [exactUnit],
+    },
+    aiFactory: async () => { capabilityMutationCalls += 1; throw new Error("provider must not be called for a capability mutation"); },
+  });
+  assert.equal(capabilityMutation.errorClass, "resolved-provider-mismatch", "Live must reject a temporal-to-image capability mutation");
+  assert.equal(capabilityMutationCalls, 0, "capability mutation must fail before Live session creation");
+
   recordProviderBackoff(qualificationRoot, {
     provider: "gemini",
     model: GEMINI_LIVE_MODEL,

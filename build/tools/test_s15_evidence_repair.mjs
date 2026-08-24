@@ -35,12 +35,14 @@ assert.equal(repaired.selection.mustAvoidEvidence[0].verifiedAbsent, true);
 // not authorize inventing timestamps.
 const video = {...imageCandidate("temporal-winner"), id: "temporal-winner", mediaType: "video", duration: 12};
 const videoItem = {...imageItem, mediaType: "video", candidates: [video], actionRequirement: {mode: "required"}};
-const videoSelection = {...baseSelection(video.id), mustAvoidEvidence: [{exclusion: "competing brand", verifiedAbsent: true, evidence: "No competing brand is visible anywhere in the supplied frame."}], hasCameraMotion: true};
+const videoSelection = {...baseSelection(video.id), mustAvoidEvidence: [{exclusion: "competing brand", verifiedAbsent: true, evidence: "No competing brand is visible anywhere in the supplied frame."}], hasCameraMotion: true, authoredBy: {provider: "gemini", model: "gemini-3.5-flash-lite", adapterContractVersion: "s15-image-semantic-v1"}, authoritativeAuthoredBy: {provider: "gemini", model: "gemini-3.1-flash-live-preview", actualResolvedProvider: "gemini", actualResolvedModel: "gemini-3.1-flash-live-preview", adapterContractVersion: "gemini-live-temporal-review-v1", providerProjectKeyBucket: "bucket:temporal", qualificationFingerprint: "live-fixture"}};
 const videoVerdict = {id: video.id, contentHash: hash("a"), weighted: 95, passesFloor: true, passesTolerance: true, selection: videoSelection};
 const temporalGap = classifyS15SelectedWinner({allocationId: "temporal-gap", candidate: video, item: videoItem, verdict: videoVerdict, selectionOverride: videoSelection, artifactHash: hash("a"), reviewedCount: 1, unit: {reviewContract: "s15-temporal-fallback-v1", capability: "temporal-video-review", modality: "video"}});
 assert.equal(temporalGap.classification, "TEMPORAL_ACTION_WINDOW_MISSING");
 assert.equal(temporalGap.requiresFreshInference, true);
 assert.equal(temporalGap.providerFreeRecovery, false);
+assert.equal(temporalGap.binding.provider, "gemini", "selected-winner repair binds the authoritative temporal provider");
+assert.equal(temporalGap.binding.model, "gemini-3.1-flash-live-preview", "selected-winner repair does not mistake the scorecard companion for the temporal author");
 
 const units = [...Array(6)].map((_, i) => ({...missingAbsence, allocationId: `absence-${i}`, candidateId: `image-${i}`, unit: {reviewContract: "s15-image-semantic-v1", capability: "image-semantic", modality: "image"}}));
 units.push(...[...Array(2)].map((_, i) => ({...temporalGap, allocationId: `temporal-${i}`, candidateId: `temporal-${i}`, unit: {reviewContract: "s15-temporal-fallback-v1", capability: "temporal-video-review", modality: "video"}})));

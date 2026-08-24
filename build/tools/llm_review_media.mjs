@@ -22,7 +22,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_review_media.mjs");
-import { ALIBABA_MAX_INLINE_MEDIA_BYTES, runLlmTask, temporalRouteAllowsLive } from "./lib/llm_client.mjs";
+import { ALIBABA_MAX_INLINE_MEDIA_BYTES, runLlmTask, temporalRouteAllowsLive, temporalAuthoritativeProvenanceValid, TEMPORAL_SCORECARD_COMPANION_ROLE } from "./lib/llm_client.mjs";
 import { loadEnv } from "./lib/env.mjs";
 import { configuredGeminiKeyCount, GEMINI_MAX_INLINE_MEDIA_BYTES, mediaReviewConcurrency, recentGeminiSharedScopeSignal, runWithConcurrency } from "./lib/llm_limits.mjs";
 import { providerBackoffSnapshot } from "./lib/provider_rate_limits.mjs";
@@ -1552,6 +1552,11 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
   // reviewed payload. This is what makes exact reuse portable across projects without replaying one
   // channel's tone/audience judgement into another.
   const contentSha256=sha256File(resolvedArtifact);
+  // The sealed S15 unit binds the candidate's durable review-artifact hash.  Action-required
+  // video may additionally send a native payload whose byte hash differs from that strip hash;
+  // keep both identities explicit instead of overwriting the sealed edge with the transport
+  // payload hash (the old telemetry did exactly that for temporal rows).
+  const sealedArtifactHash = String(exactDispatchUnit?.artifactHash || candidate?.reviewEvidence?.artifactSha256 || contentSha256).toLowerCase();
   const reviewContractSha256 = options.reviewContractSha256 || REVIEW_CONTRACT_SHA256;
   const reviewInputSha256=crypto.createHash("sha256").update(JSON.stringify({schemaVersion:1,task:"media-review",contentSha256,mimeType,prompt,reviewContractSha256})).digest("hex");
   let ledgerHit = lookupLedgerVerdict(ROOT, { provider: candidate.provider, providerId: candidate.providerId, contentSha256, reviewInputSha256 });
@@ -1598,6 +1603,27 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
   // before this field existed would otherwise keep being served as ok:true forever, reaching
   // selections.json and only failing later at history:apply -- confirmed live, this exact gap.
   const ledgerRelevanceValid = !candidate.relevanceWarning || String(ledgerHit?.verdict?.selection?.relevanceOverride || "").trim().length >= 40;
+  // A temporal verdict is authoritative only when its cached row carries the qualified temporal
+  // adjudicator identity. Older rows from the two-step implementation recorded only the image
+  // scorecard author while still claiming the temporal review contract; reusing them would
+  // recreate the provider-bound mismatch without any new network call.
+  const cachedTemporalAuthoredBy = ledgerHit?.verdict?.selection?.authoritativeAuthoredBy
+    || ledgerHit?.verdict?.selection?.temporalAuthoredBy
+    || ledgerHit?.authoredBy
+    || null;
+  const temporalCacheRequired = isVideo && (exactReviewScope ? exactActionRequired === true : actionRequiredFor(record));
+  const ledgerTemporalValid = !temporalCacheRequired || temporalAuthoritativeProvenanceValid(cachedTemporalAuthoredBy, {
+    candidateId: candidate.id,
+    artifactHash: contentSha256,
+    requireActual: true,
+    requireEvidenceIdentity: true,
+  }).ok;
+  if (ledgerHit && temporalCacheRequired && !ledgerTemporalValid) {
+    console.error(`llm_review_media: ignoring temporal cache row without admissible temporal provenance for ${candidate.id}; requiring fresh exact temporal adjudication`);
+    ledgerHit = null;
+    transportContextRecovery = false;
+    promptRecovery = false;
+  }
   if (ledgerHit && ledgerWindowValid(candidate.mediaType) && ledgerRelevanceValid) {
     reviewMetrics.ledgerHits += 1;
     markLedgerReused(ROOT, ledgerHit.ledgerKey);
@@ -1627,6 +1653,7 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
 
   let temporalPacket = null;
   let temporalReview = null;
+  let temporalAuthoredBy = null;
   if (temporalReviewRequired({isVideo, actionRequired: exactReviewScope ? exactActionRequired : actionRequiredFor(record)})) {
     // Action-required video has a distinct temporal contract. Live is the first qualified lane;
     // the exact Flash-Lite frame-verdict fallback is allowed only for a typed Live absence/transport
@@ -1665,7 +1692,8 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
         await runGeminiLiveTemporalReview({...temporalInput, systemText: `${temporalInput.systemText} Return only the required typed tool call.`, routeProvenance: {
           ...temporalRoute,
           candidateId: candidate.id,
-          artifactHash: contentSha256,
+          artifactHash: sealedArtifactHash,
+          payloadArtifactHash: contentSha256,
           dispatchSeal: exactDispatchSeal,
           verifierExclusions: selectionDoc.verifierExclusions,
           reviewUnits: exactDispatchUnit ? [exactDispatchUnit] : [],
@@ -1708,7 +1736,8 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
           ...temporalRoute,
           fallbackReason,
           candidateId: candidate.id,
-          artifactHash: contentSha256,
+          artifactHash: sealedArtifactHash,
+          payloadArtifactHash: contentSha256,
           dispatchSeal: exactDispatchSeal,
           verifierExclusions: selectionDoc.verifierExclusions,
           reviewUnits: exactDispatchUnit ? [exactDispatchUnit] : [],
@@ -1750,6 +1779,23 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
         model: temporalReview.model || null,
       };
     }
+    temporalAuthoredBy = temporalReview.authoredBy || temporalReview.routeProvenance || null;
+    const temporalBinding = temporalAuthoritativeProvenanceValid(temporalAuthoredBy, {
+      candidateId: candidate.id,
+      artifactHash: sealedArtifactHash,
+      requireActual: true,
+      requireEvidenceIdentity: true,
+    });
+    if (!temporalBinding.ok) {
+      return {
+        ok: false,
+        candidate,
+        fallback: true,
+        retryable: false,
+        errorClass: "resolved-provider-mismatch",
+        error: `temporal adjudication provenance is inadmissible: ${temporalBinding.reason}`,
+      };
+    }
   }
   const b64 = temporalPacket
     ? null
@@ -1769,7 +1815,25 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
     const cachePolicy = exactReviewScope
       ? {disableCache: candidate.mediaType === "video" && exactActionRequired}
       : {disableCache: candidate.mediaType === "video" && actionRequiredFor(record)};
-    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: temporalPrompt + retryNote, media: reviewMedia, jsonMode: true, responseJsonSchema, episode: EP, ...cachePolicy, freeFirstOnly: Boolean(temporalPacket), capabilityOverride: temporalPacket ? "image-semantic" : null, routeProvenance: {candidateId: candidate.id, artifactHash: contentSha256, reviewContractSha256, dispatchSeal: exactDispatchSeal, verifierExclusions: selectionDoc.verifierExclusions, reviewUnits: exactDispatchUnit ? [exactDispatchUnit] : []} }));
+    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: temporalPrompt + retryNote, media: reviewMedia, jsonMode: true, responseJsonSchema, episode: EP, ...cachePolicy, freeFirstOnly: Boolean(temporalPacket), capabilityOverride: temporalPacket ? "image-semantic" : null, routeProvenance: temporalPacket ? {
+      requestedCapability: "image-semantic",
+      inferenceRole: TEMPORAL_SCORECARD_COMPANION_ROLE,
+      parentTemporalProvenance: temporalAuthoredBy,
+      candidateId: candidate.id,
+      artifactHash: sealedArtifactHash,
+      payloadArtifactHash: contentSha256,
+      reviewContractSha256,
+      dispatchSeal: exactDispatchSeal,
+      verifierExclusions: selectionDoc.verifierExclusions,
+      reviewUnits: exactDispatchUnit ? [exactDispatchUnit] : [],
+    } : {
+      candidateId: candidate.id,
+      artifactHash: contentSha256,
+      reviewContractSha256,
+      dispatchSeal: exactDispatchSeal,
+      verifierExclusions: selectionDoc.verifierExclusions,
+      reviewUnits: exactDispatchUnit ? [exactDispatchUnit] : [],
+    } }));
     if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
     return result;
   });
@@ -1828,7 +1892,13 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
     // review immediately instead of waiting on every affected item to be re-fetched.
     rightsVerdict: normalizeLicense(candidate.rawRights) === "review-required" ? candidate.license : normalizeLicense(candidate.rawRights),
     rightsEvidence: `${candidate.rawRights || candidate.license || "unknown"} recorded on the source candidate record (${candidate.provider}:${candidate.providerId})`,
+    // For action-required video the Live/Flash temporal adjudicator owns the authoritative
+    // action contract. The ordinary image pass is retained as a typed scorecard companion so its
+    // useful semantic fields remain auditable, but it must never masquerade as the temporal author.
     authoredBy: result.authoredBy,
+    authoritativeAuthoredBy: temporalAuthoredBy || result.authoredBy,
+    temporalAuthoredBy: temporalAuthoredBy || null,
+    scorecardAuthoredBy: temporalAuthoredBy ? result.authoredBy : null,
   };
   // relevanceOverride REQUIRED FOR relevanceWarning CANDIDATES (2026-07-31): fetch_history_media.mjs's
   // applySelections() hard-refuses any selected candidate that was flagged relevanceWarning (weak
@@ -1930,7 +2000,12 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
   recordLedgerVerdict(ROOT, {
     provider: candidate.provider, providerId: candidate.providerId, contentSha256, reviewInputSha256, mediaType:candidate.mediaType,
     verdict: { selection, weighted, passesFloor, passesTolerance }, episodeId: EP || null,
-    authoredBy: result.authoredBy || null,
+    // Ledger reuse for temporal units must recover the authoritative temporal identity, while
+    // retaining the companion scorecard identity for audit. Non-temporal rows keep their legacy
+    // single authoredBy shape.
+    authoredBy: temporalAuthoredBy
+      ? {...temporalAuthoredBy, authoritativeAuthoredBy: temporalAuthoredBy, scorecardAuthoredBy: result.authoredBy || null}
+      : result.authoredBy || null,
   });
   return markGatewayAdmissibility({ ok: true, candidate, selection, weighted, passesFloor, passesTolerance, costUsd: result.costUsd, cacheHit: result.cacheHit }, true, "ledger-admitted");
 }

@@ -35,7 +35,9 @@ function firstExplicit(...values) {
 }
 
 function authoredIdentity(verdict, selection, candidate) {
-  const authored = (selection?.authoredBy && typeof selection.authoredBy === "object") ? selection.authoredBy
+  const authored = (selection?.authoritativeAuthoredBy && typeof selection.authoritativeAuthoredBy === "object") ? selection.authoritativeAuthoredBy
+    : (selection?.temporalAuthoredBy && typeof selection.temporalAuthoredBy === "object") ? selection.temporalAuthoredBy
+    : (selection?.authoredBy && typeof selection.authoredBy === "object") ? selection.authoredBy
     : (verdict?.authoredBy && typeof verdict.authoredBy === "object") ? verdict.authoredBy : {};
   return {
     provider: text(authored.actualResolvedProvider || authored.provider || authored.requestedProvider) || null,

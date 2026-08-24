@@ -5,6 +5,7 @@ import {loadEnv, credential} from "./env.mjs";
 import {quotaBucketId} from "./llm_rate_tracker.mjs";
 import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
 import {providerBackoffSnapshot, recordProviderBackoff} from "./provider_rate_limits.mjs";
+import {temporalAuthoritativeProvenanceValid, validateSealedReviewCapability} from "./llm_client.mjs";
 import {
   buildGeminiLiveTemporalRequest,
   validateTemporalObservation,
@@ -147,6 +148,7 @@ function directLiveRouteProvenance({routeProvenance = null, qualification = null
     qualificationProbeSha256: qualification?.probeSha256 || null,
     candidateId: routeProvenance?.candidateId == null ? null : String(routeProvenance.candidateId),
     artifactHash: routeProvenance?.artifactHash == null ? null : String(routeProvenance.artifactHash),
+    ...(routeProvenance?.payloadArtifactHash == null ? {} : {payloadArtifactHash: String(routeProvenance.payloadArtifactHash)}),
     directBypassReason: routeProvenance?.directBypassReason || routeProvenance?.bypassReason || null,
   };
 }
@@ -205,6 +207,11 @@ async function runGeminiLiveTemporalReviewWithKey({
       if (!check.ok) return {fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", error: check.reason, contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
     }
   }
+  // Live is a direct adapter and therefore does not pass through llm_client's OpenAI-compatible
+  // dispatch function. Re-run the same sealed-capability guard immediately before the SDK/session
+  // boundary so a caller cannot relabel a temporal unit or substitute an image contract here.
+  const capabilityBinding = validateSealedReviewCapability({route: routeProvenance || {}});
+  if (!capabilityBinding.ok) return {fallback: true, retryable: false, errorClass: "resolved-provider-mismatch", error: capabilityBinding.reason, contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
   const lane = qualificationProbe
     ? (() => {
         const authority = mediaReviewTransmissionAuthority(root, {episode, purpose, provider: "gemini"});
@@ -246,6 +253,13 @@ async function runGeminiLiveTemporalReviewWithKey({
       routeProvenance: liveProvenance,
     };
   }
+  const liveIdentity = temporalAuthoritativeProvenanceValid(liveProvenance, {
+    candidateId: routeProvenance?.candidateId,
+    artifactHash: routeProvenance?.artifactHash,
+    requireActual: true,
+    requireEvidenceIdentity: Boolean(routeProvenance?.dispatchSeal),
+  });
+  if (!liveIdentity.ok) return {fallback: true, retryable: false, errorClass: "resolved-provider-mismatch", error: liveIdentity.reason, contract: GEMINI_LIVE_TEMPORAL_CONTRACT, routeProvenance: liveProvenance};
   const request = buildGeminiLiveTemporalRequest({frames, semanticRequirement, systemText});
   if (!apiKey && !aiFactory) return {fallback: true, retryable: true, errorClass: "provider-unavailable", error: "Gemini API key is unavailable for the qualified Live lane", contract: GEMINI_LIVE_TEMPORAL_CONTRACT};
   let ai;
