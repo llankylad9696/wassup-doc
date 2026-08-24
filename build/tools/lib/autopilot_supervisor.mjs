@@ -6107,6 +6107,9 @@ export class AutopilotSupervisor {
       const materializedRowKey = row => [row?.allocationId, row?.candidateId, row?.sourceWorkId, row?.reviewContract || "media-review-v4"].map(value => String(value || "")).join("\u0000");
       const sealedTupleDigest = row => crypto.createHash("sha256").update(JSON.stringify({recoveryId: currentManifest.recoveryId, allocationId: row?.allocationId, candidateId: row?.candidateId, artifactHash: row?.artifactHash || null, sourceWorkId: row?.sourceWorkId, reviewContract: row?.reviewContract || "media-review-v4"})).digest("hex");
       const materializedRows = new Map((execution.materializedRows || []).map(row => [materializedRowKey(row), row]));
+      const exactSourceWorkOrderHashes = Object.fromEntries(exactOrders
+        .filter(order => order.type === "ACQUIRE_SOURCE_CANDIDATES" && order.inputs?.sourceWorkId && /^[a-f0-9]{64}$/i.test(String(order.immutableHash || "")))
+        .map(order => [String(order.inputs.sourceWorkId), String(order.immutableHash).toLowerCase()]));
       if (status === "materialization-pending") {
         for (const orderId of materializationIds) {
           const order = storeNow().orders?.[orderId];
@@ -6123,7 +6126,7 @@ export class AutopilotSupervisor {
           let artifact = relativeInside(candidateArtifactPath(candidate));
           if (!artifact || !fs.existsSync(artifact.file)) {
             const currentFrontierSha = sha(frontierFile).toLowerCase();
-            const step = {id: `s15-deficiency-materialize-${String(order.inputs.candidateId).replace(/[^A-Za-z0-9._:-]/g, "-")}`, kind: "exact-source-deficiency-materialization", packageScript: "history:strips", args: ["--frontier", "--episode", job.episode, "--s15-exact-frontier", frontierPath, "--s15-exact-frontier-sha256", currentFrontierSha], env: {S15_EXACT_FRONTIER_PATH: frontierPath, S15_EXACT_FRONTIER_SHA256: currentFrontierSha, S15_EXACT_NEW_ONLY_FRONTIER: frontierPath, S15_EXACT_NEW_ONLY_FRONTIER_SHA256: currentFrontierSha, S15_EXACT_SOURCE_WORK_ID: String(order.inputs.sourceWorkId), S15_EXACT_ALLOCATION_ID: String(order.inputs.allocationId), S15_EXACT_CANDIDATE_ID: String(order.inputs.candidateId), S15_EXACT_RECOVERY_ID: String(currentManifest.recoveryId), S15_EXACT_REVIEW_CONTRACT: "media-review-v4"}};
+            const step = {id: `s15-deficiency-materialize-${String(order.inputs.candidateId).replace(/[^A-Za-z0-9._:-]/g, "-")}`, kind: "exact-source-deficiency-materialization", packageScript: "history:strips", args: ["--frontier", "--episode", job.episode, "--s15-exact-frontier", frontierPath, "--s15-exact-frontier-sha256", currentFrontierSha, "--s15-deficiency-manifest", manifestPath, "--s15-deficiency-manifest-sha256", actualManifestSha], env: {S15_EXACT_FRONTIER_PATH: frontierPath, S15_EXACT_FRONTIER_SHA256: currentFrontierSha, S15_EXACT_NEW_ONLY_FRONTIER: frontierPath, S15_EXACT_NEW_ONLY_FRONTIER_SHA256: currentFrontierSha, S15_EXACT_SOURCE_WORK_ID: String(order.inputs.sourceWorkId), S15_EXACT_ALLOCATION_ID: String(order.inputs.allocationId), S15_EXACT_CANDIDATE_ID: String(order.inputs.candidateId), S15_EXACT_RECOVERY_ID: String(currentManifest.recoveryId), S15_EXACT_REVIEW_CONTRACT: "media-review-v4", S15_EXACT_SOURCE_WORK_ORDER_HASHES: JSON.stringify(exactSourceWorkOrderHashes)}};
             const result = this.executor.runPackage({root: this.root, episode: job.episode, stage: {id: "S15"}, step, script: step.packageScript, args: step.args, env: step.env});
             const normalized = normalizeS15ExactPackageResult(result);
           if (!normalized.ok) {
