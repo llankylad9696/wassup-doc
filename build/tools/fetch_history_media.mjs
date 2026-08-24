@@ -1029,6 +1029,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     const targetedSourceRefreshBatchBound = Boolean(targetedSourceRefresh &&
       (targetedSourceRefreshDoc?.requestBatchHash === priorSheet?.batchHash || targetedSourceReplenishmentDoc?.requestBatchHash === priorSheet?.batchHash || targetedSourceReplenishmentContinuationDoc?.requestBatchHash === priorSheet?.batchHash) && priorRecord);
     const deficiencySourceBatchBound = Boolean(deficiencyManifest && targetedSourceRefresh && priorRecord && deficiencyManifest.current?.batchHash === priorSheet?.batchHash);
+    const exactDeficiencySource = Boolean(deficiencyManifest && deficiencySourceByName.has(item.name));
     // A conflict:any-of source row is canonically dispatched under one allocation
     // name.  The other allowed name remains in the exact frontier for solver
     // assignment, but must reuse its current record and never create a second
@@ -1064,7 +1065,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         " candidate(s), below the comparative floor -- re-searching instead of reusing it");
     if (reusableRecord &&
         (priorRecord.__sourcingKey === currentSourcingKey || matchesFixtureLeakKey(priorRecord.__sourcingKey, currentSourcingKey) || outcomeRebindable) &&
-        !gapNames.has(item.name)) {
+        !gapNames.has(item.name) && !exactDeficiencySource) {
       const normalizedPriorRecord = outcomeRebindable
         ? {...priorRecord, outcome: item.outcome || "selected", __sourcingKey: currentSourcingKey}
         : priorRecord;
