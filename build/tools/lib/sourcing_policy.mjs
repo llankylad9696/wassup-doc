@@ -205,7 +205,7 @@ export function validateSearchPasses(item = {}, label = item.name || "media item
     if (pass.rationale.length < 30) errors.push(`${label}: ${role} pass needs a substantive rationale`);
     if (pass.queries.length < MIN_QUERIES_PER_PASS) errors.push(`${label}: ${role} pass needs at least ${MIN_QUERIES_PER_PASS} distinct queries`);
     for (const query of pass.queries) {
-      if (query.length < 12) errors.push(`${label}: query is too short: ${query}`);
+      if (query.length < 12 && !allowlistedSingleTermQueries.has(query)) errors.push(`${label}: query is too short: ${query}`);
       if (PLACEHOLDER.test(query)) errors.push(`${label}: placeholder/generic query is forbidden: ${query}`);
       if (INTERNAL_WORKFLOW_TOKEN.test(query)) errors.push(`${label}: internal workflow tokens are forbidden in provider queries: ${query}`);
       const queryTerms = meaningfulTerms(query);

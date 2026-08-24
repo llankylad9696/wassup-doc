@@ -244,7 +244,8 @@ assert.match(fetchSource, /!gapNames\.has\(item\.name\) && !exactDeficiencySourc
 assert.match(fetchSource, /const allowlistedSingleTermQueries = exactDeficiencySource/, "only exact deficiency Brandfetch rows may use the domain-query validation allowlist");
 assert.match(fetchSource, /allowlistedSingleTermQueries\}, item\.name/, "the sealed domain allowlist is passed into the normal search validator");
 const sourcingPolicySource = fs.readFileSync(path.join(process.cwd(), "build/tools/lib/sourcing_policy.mjs"), "utf8");
-assert.match(sourcingPolicySource, /allowlistedSingleTermQueries/, "search validation supports an explicit exact-query allowlist");
+assert.match(sourcingPolicySource, /query\.length < 12 && !allowlistedSingleTermQueries\.has\(query\)/, "exact-domain allowlist also preserves short official domains");
+assert.match(sourcingPolicySource, /queryTerms\.length < 2 && !allowlistedSingleTermQueries\.has\(query\)/, "search validation supports an explicit exact-query allowlist");
 assert.match(fetchSource, /const sourceOnlySuccessor = deficiencyManifest\.sourceOnly === true && deficiencyManifest\.execution\?\.kind === "s15-source-only-successor-dag-v1"/, "provider boundary recognizes only the exact source-only successor contract");
 assert.match(fetchSource, /\(!sourceOnlySuccessor && \(!fs\.existsSync\(selectionsFile\) \|\| sha256File\(selectionsFile\) !== deficiencyManifest\.current\.selectionsSha256\)\)/, "ordinary source/review manifests still require current selection bytes");
 assert.match(fetchSource, /sourceOnlySuccessor && fs\.existsSync\(selectionsFile\) && sha256File\(selectionsFile\) !== deficiencyManifest\.current\.selectionsSha256/, "source-only provider dispatch rechecks selection bytes when they are present");
