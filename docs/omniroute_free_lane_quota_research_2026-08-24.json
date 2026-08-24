@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "kind": "official-provider-free-lane-quota-research",
+  "retrievedAt": "2026-08-24",
+  "authority": "official-provider-documentation",
+  "scope": "OmniRoute-connected providers and free candidates visible in build/runtime/maintenance/omniroute_free_lane_inventory.json",
+  "inventorySnapshot": {
+    "path": "build/runtime/maintenance/omniroute_free_lane_inventory.json",
+    "generatedAt": "2026-08-24T03:12:54.215Z",
+    "endpoint": "http://localhost:20128",
+    "transmissionOpened": false,
+    "routingMutation": false,
+    "connections": { "total": 32, "active": 29, "error": 3, "errorProviders": ["firecrawl", "jina-reader", "sambanova"] },
+    "freeCandidates": { "total": 39, "byProvider": { "gemini": 16, "nvidia": 5, "openrouter": 18 }, "enabled": 0, "qualified": 0 }
+  },
+  "policy": {
+    "opaqueAutoRouting": "forbidden",
+    "quotaRule": "A documented limit is advisory until live account/project telemetry confirms the exact bucket.",
+    "qualificationRule": "Do not enable a candidate until exact provider, model, project/key bucket, modality/contract and resolved identity are fixture-qualified.",
+    "rotationRule": "Rotate only within an explicitly qualified route and only on provider-reported cooldown/quota signals; never multiply account-wide quota by creating keys."
+  },
+  "providers": [
+    {
+      "provider": "gemini",
+      "inventory": { "connections": 19, "active": 19, "freeCandidates": 16, "freeCandidatesEnabled": 0 },
+      "limits": { "scope": "project (not API key), model/endpoint-specific", "rpm": "project/model dashboard", "tpm": "project/model dashboard (input TPM; other token dimensions may apply)", "rpd": "project/model dashboard", "reset": "RPD at midnight America/Los_Angeles; RPM/TPM windows are provider-defined" },
+      "capabilities": { "documentedModalities": ["text", "image", "video", "audio (model-specific)"], "structuredOutput": "supported by selected standard models; Live native-audio preview explicitly does not support structured outputs", "streaming": "Live API streaming documented; model/contract-specific", "embedding": "Gemini Embedding models listed in pricing and inventory" },
+      "freeDurability": "conditional: free tier has limited model access and non-guaranteed limits; content may be used to improve products",
+      "sources": ["https://ai.google.dev/gemini-api/docs/rate-limits", "https://ai.google.dev/gemini-api/docs/pricing", "https://ai.google.dev/gemini-api/docs/live-api/best-practices", "https://ai.google.dev/gemini-api/docs/models/gemini-2.5-flash-native-audio-preview-12-2025"],
+      "decision": "Current direct Gemini adapters remain the qualified path. OmniRoute Gemini candidates stay disabled until resolved provider/model/project telemetry and exact contract qualification are present."
+    },
+    {
+      "provider": "nvidia",
+      "inventory": { "connections": 1, "active": 1, "freeCandidates": 5, "freeCandidatesEnabled": 0 },
+      "limits": { "scope": "account/model (hosted NIM trial)", "rpm": "not publicly fixed; account/model dashboard", "tpm": "not publicly fixed", "rpd": "not publicly fixed", "reset": "no public RPM/TPM/RPD reset; eligibility and quota are account/model-specific" },
+      "capabilities": { "documentedModalities": ["text", "image", "video (model-specific)"], "structuredOutput": "model-specific (catalog describes native tool/structured reasoning for some models, not a universal contract)", "streaming": "API/model-specific", "embedding": "Nemotron 3 Embed 1B is a catalog Free Endpoint for text embeddings" },
+      "freeDurability": "conditional: catalog Free Endpoint access is for eligible research/development; exact limits are account/model-specific",
+      "sources": ["https://build.nvidia.com/models", "https://docs.api.nvidia.com/nim/docs/api-quickstart", "https://build.nvidia.com/settings/api-key", "https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf"],
+      "decision": "NVIDIA is a promising image/video/embedding pool (catalog observed Free Endpoint entries), but no route is enabled: prove exact model/provider telemetry and response contract first."
+    },
+    {
+      "provider": "groq",
+      "inventory": { "connections": 1, "active": 1, "freeCandidates": 0 },
+      "limits": { "scope": "organization and model", "rpm": "published model-specific examples: 10-30 (Whisper 20)", "tpm": "published examples: 1.2K-70K; model-specific", "rpd": "published examples: 100-2K; model-specific", "reset": "rolling provider windows; exact organization/model limits and remaining/reset headers are authoritative" },
+      "publishedExamples": [{ "model": "groq/compound", "rpm": 30, "rpd": 250, "tpm": "70K" }, { "model": "openai/gpt-oss-120b", "rpm": 30, "rpd": "1K", "tpm": "8K", "tpd": "200K" }, { "model": "whisper-large-v3", "rpm": 20, "rpd": "2K", "audioSecondsPerHour": "7.2K", "audioSecondsPerDay": "28.8K" }],
+      "capabilities": { "documentedModalities": ["text", "image (qwen/qwen3.6-27b)", "audio speech-to-text/text-to-speech (endpoint-specific)"], "structuredOutput": "JSON mode and tool use documented for qwen/qwen3.6-27b", "streaming": "chat completions streaming documented", "embedding": "not identified in current official inventory/docs" },
+      "freeDurability": "conditional: Free Plan limits are high-level; exact organization values may differ and are shown in account Limits page",
+      "sources": ["https://console.groq.com/docs/rate-limits", "https://console.groq.com/docs/vision", "https://console.groq.com/docs/text-chat", "https://console.groq.com/docs/speech-to-text"],
+      "decision": "Connected and healthy, but no current free candidate row. Treat as optional accelerator only after explicit model/contract qualification; Qwen lane is deprecated for this project."
+    },
+    {
+      "provider": "cerebras",
+      "inventory": { "connections": 1, "active": 1, "freeCandidates": 0 },
+      "limits": { "scope": "account/model Free Trial", "rpm": 5, "tpm": "30K", "rpd": "not separately published", "reset": "TPH/TPD token buckets; $5 credits expire 30 days and do not renew" },
+      "publishedExamples": [{ "model": "gpt-oss-120b", "rpm": 5, "tpm": "30K", "tph": "1M", "tpd": "1M" }, { "model": "gemma-4-31b", "rpm": 5, "tpm": "30K", "tph": "1M", "tpd": "1M", "imageRequestsPerRequest": 2, "imagePayload": "4 MB" }],
+      "capabilities": { "documentedModalities": ["text", "image (Gemma 4 model-specific)"], "structuredOutput": "API/model-specific; not assumed", "streaming": "streaming responses documented", "embedding": "not identified in current official inventory/docs" },
+      "freeDurability": "trial-only: no permanent free tier; $5 verified-payment credits expire after 30 days",
+      "sources": ["https://inference-docs.cerebras.ai/support/rate-limits", "https://inference-docs.cerebras.ai/capabilities/image-inputs", "https://inference-docs.cerebras.ai/capabilities/streaming"],
+      "decision": "Do not treat as a durable free lane. Current connection is active in inventory but not an S15 authority."
+    },
+    {
+      "provider": "openrouter",
+      "inventory": { "connections": 1, "active": 1, "freeCandidates": 18, "freeCandidatesEnabled": 0 },
+      "limits": { "scope": "global account/free plan; free model variants", "rpm": "not published on current pricing; official blog example 20 RPM is conditional", "tpm": "not publicly fixed", "rpd": "50 requests/day on current Free plan; official blog example 1,000/day after >=$10 credits", "reset": "daily bucket; reset timezone not published" },
+      "capabilities": { "documentedModalities": ["model/provider variant-specific; inventory candidates mostly text+image"], "structuredOutput": "model/provider variant-specific", "streaming": "OpenAI-compatible/model-specific", "embedding": "model/provider variant-specific; not assumed" },
+      "freeDurability": "conditional: free models have low limits and are usually unsuitable for production; account-wide quota is not multiplied by additional keys",
+      "sources": ["https://openrouter.ai/pricing", "https://openrouter.ai/docs/faq", "https://openrouter.ai/docs/guides/routing/model-variants/free", "https://openrouter.ai/docs/guides/routing/provider-selection", "https://openrouter.ai/docs/guides/routing/model-fallbacks"],
+      "decision": "18 free candidates are visible but all disabled/unqualified because resolved provider/model/project telemetry is missing. Never use unrestricted free-model routing for authoritative S15."
+    },
+    {
+      "provider": "firecrawl",
+      "inventory": { "connections": 1, "active": 0, "error": 1, "freeCandidates": 0 },
+      "limits": { "scope": "team-key endpoint", "rpm": { "scrape": 10, "map": 10, "crawl": 2, "search": 10, "agent": 2, "status": 500 }, "tpm": "not published", "rpd": "keyless per-IP daily cap not published", "reset": "monthly credit allowance; endpoint windows and response headers" },
+      "freeAllowance": "1,000 credits/month (1 credit/page for scrape/crawl/map; search 2 credits/10 results; agent preview 5 free daily runs)",
+      "capabilities": { "documentedModalities": ["web source acquisition"], "structuredOutput": "endpoint/feature-specific", "streaming": "not relevant to S15 review", "embedding": "not a media-review embedding authority" },
+      "freeDurability": "conditional monthly allowance; credits do not roll over on self-serve plans",
+      "sources": ["https://docs.firecrawl.dev/rate-limits", "https://www.firecrawl.dev/pricing"],
+      "decision": "Web-source lane only. Current connection is error and must not be used until health recovers; never substitute it for media review."
+    },
+    {
+      "provider": "jina-reader",
+      "inventory": { "connections": 1, "active": 0, "error": 1, "freeCandidates": 0 },
+      "limits": { "scope": "API key and endpoint", "rpm": "100 conservative Reader/Embeddings; 500 Search Foundation", "tpm": "100K conservative Reader/Embeddings; 1M Search Foundation", "rpd": "not published", "reset": "live response headers; endpoint docs differ" },
+      "capabilities": { "documentedModalities": ["web reader/search"], "structuredOutput": "endpoint-specific", "streaming": "not relevant to S15 review", "embedding": "Jina Embeddings endpoint documented" },
+      "freeDurability": "conditional; documentation publishes endpoint-specific limits and a conservative lower bound is required until live telemetry resolves the discrepancy",
+      "sources": ["https://api.jina.ai/docs", "https://jina.ai/reader/", "https://jina.ai/embeddings/"],
+      "decision": "Source/embedding utility only. Current connection is error and unqualified; do not use for S15 authoritative evidence."
+    },
+    {
+      "provider": "sambanova",
+      "inventory": { "connections": 1, "active": 0, "error": 1, "freeCandidates": 0 },
+      "limits": { "scope": "account tier and model", "rpm": 20, "tpm": "not published; TPD 200K", "rpd": 20, "reset": "provider response headers expose reset; preview model availability mutable" },
+      "publishedExamples": [{ "model": "DeepSeek-V3.1", "rpm": 20, "rpd": 20, "tpd": 200000 }, { "model": "Meta-Llama-3.3-70B-Instruct", "rpm": 20, "rpd": 20, "tpd": 200000 }, { "model": "gpt-oss-120b", "rpm": 20, "rpd": 20, "tpd": 200000 }, { "model": "gemma-4-31B-it (preview)", "rpm": 20, "rpd": 20, "tpd": 200000 }],
+      "capabilities": { "documentedModalities": ["text; model-specific"], "structuredOutput": "not assumed", "streaming": "API-specific", "embedding": "not identified in current official inventory/docs" },
+      "freeDurability": "conditional; preview models are evaluation-only and may be removed; current connection is error",
+      "sources": ["https://docs.sambanova.ai/docs/en/models/rate-limits"],
+      "decision": "No route enabled. Recover health and qualify exact model/contract before considering any use."
+    },
+    {
+      "provider": "antigravity",
+      "inventory": { "connections": 1, "active": 1, "freeCandidates": 0 },
+      "limits": { "scope": "account plan and workload", "rpm": "not published", "tpm": "not published", "rpd": "not published", "reset": "free quota refreshed weekly; paid plans can refresh every five hours until weekly limit" },
+      "capabilities": { "documentedModalities": ["agent workload; model-specific"], "structuredOutput": "not published", "streaming": "not published", "embedding": "not published" },
+      "freeDurability": "conditional capacity-based access; no fixed request/token/day guarantee",
+      "sources": ["https://antigravity.google/docs/plans", "https://antigravity.google/pricing?hl=en"],
+      "decision": "IDE/agent engineering route, not an authoritative media-review API route unless an explicitly authorized Vertex/AI Studio API route is separately qualified."
+    },
+    {
+      "provider": "bluesminds",
+      "inventory": { "connections": 1, "active": 1, "freeCandidates": 0 },
+      "limits": { "scope": "account plan/model", "rpm": 20, "tpm": "not published", "rpd": 300, "reset": "daily ceiling; reset timezone not published, use live console telemetry" },
+      "freeAllowance": "500 signup pi credits; credits do not expire; model-dependent credit cost",
+      "capabilities": { "documentedModalities": ["standard models; model-specific"], "structuredOutput": "API/model-specific", "streaming": "API/model-specific", "embedding": "not identified in current official docs" },
+      "freeDurability": "permanent Free plan, but limited context/model access and account telemetry remain authoritative",
+      "sources": ["https://doc.bluesminds.com/", "https://doc.bluesminds.com/docs/features/provider-routing", "https://doc.bluesminds.com/docs/models"],
+      "decision": "Eligible as an engineering/optional accelerator only after exact route+model+contract qualification; not an S15 authority by catalog presence alone."
+    },
+    {
+      "provider": "agentrouter",
+      "inventory": { "connections": 1, "active": 1, "freeCandidates": 0 },
+      "limits": { "scope": "account wallet and selected route", "rpm": "not published", "tpm": "not published", "rpd": "not published", "reset": "wallet/usage telemetry; no fixed free reset" },
+      "capabilities": { "documentedModalities": ["capability/domain route-specific"], "structuredOutput": "capability route-specific", "streaming": "capability route-specific", "embedding": "capability route-specific" },
+      "freeDurability": "not-free by official docs: gateway for discovering, paying for and executing paid APIs",
+      "sources": ["https://docs.agentrouter.to/welcome", "https://docs.agentrouter.to/quickstart"],
+      "decision": "Do not classify as a free fallback. Use only explicit paid/wallet policy and never for opaque authoritative routing."
+    },
+    {
+      "provider": "opencode-go",
+      "inventory": { "connections": 1, "active": 1, "freeCandidates": 0 },
+      "limits": { "scope": "workspace subscription/model", "rpm": "not published", "tpm": "not published", "rpd": "not published", "reset": "five-hour, weekly and monthly spend caps" },
+      "spendCaps": { "fiveHourUsd": 12, "weeklyUsd": 30, "monthlyUsd": 60 },
+      "capabilities": { "documentedModalities": ["chat/text; model-specific"], "structuredOutput": "OpenAI-compatible/model-specific", "streaming": "OpenAI-compatible/model-specific", "embedding": "not identified" },
+      "freeDurability": "limited-time-only: Ox Alpha Free is a temporary fallback; Go itself is paid",
+      "sources": ["https://dev.opencode.ai/docs/go/"],
+      "decision": "Optional paid engineering accelerator only; not a durable free lane or S15 media authority."
+    },
+    {
+      "provider": "pollinations",
+      "inventory": { "connections": 1, "active": 1, "freeCandidates": 0 },
+      "limits": { "scope": "key/IP and Pollen/BYOP balance", "rpm": "not published", "tpm": "not published", "rpd": "balance-bound", "reset": "no documented free reset" },
+      "capabilities": { "documentedModalities": ["generation endpoint-specific"], "structuredOutput": "endpoint-specific", "streaming": "endpoint-specific", "embedding": "not identified" },
+      "freeDurability": "not durable: availability follows Pollen balance or BYOP account/IP policy",
+      "sources": ["https://gen.pollinations.ai/docs", "https://gen.pollinations.ai/"],
+      "decision": "Do not treat as a free production fallback without explicit balance and route qualification."
+    }
+  ]
+}
