@@ -20,6 +20,11 @@ import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceRep
 import { S15_EXACT_CONTINUATION_CONTRACT, S15_EXACT_CONTINUATION_REASON, activateExactS15ContinuationMarkers, rebindExactS15SummarySeal, validateExactS15Continuation } from "./s15_recovery_activation.mjs";
 import { S15_RECOVERY_CONTINUATION_BATCH, S15_RECOVERY_CONTINUATION_FRONTIER, S15_RECOVERY_CONTINUATION_ID, S15_RECOVERY_CONTINUATION_PATH, S15_RECOVERY_CONTINUATION_PURPOSE, S15_RECOVERY_PROVIDER_ROUTE, writeS15RecoveryContinuation } from "./s15_recovery_continuation.mjs";
 import { sealS15MissingReviewScope, sealedExactFrontierMayProceedProviderFree } from "./s15_exact_review_scope.mjs";
+import {
+  S15_DEFICIENCY_SUCCESSOR_CONFLICT_HASH,
+  S15_DEFICIENCY_ZERO_ELIGIBLE_NAMES,
+  s15DeficiencySuccessorConflictCore,
+} from "./s15_deficiency_successor.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
 
@@ -264,6 +269,248 @@ export function exactS15SolverResidualProjection({root = process.cwd(), manifest
     };
   } catch (error) {
     return {eligible: false, reason: error?.message || "solver residual projection failed"};
+  }
+}
+
+/**
+ * Read-only eligibility projection for the one proven S15 source deficiency.
+ *
+ * This is deliberately a control-plane seam, not a source or provider action.  It accepts
+ * only the current exact continuation after its manifest, dispatch summary, candidate batch,
+ * and selection checkpoint have all been rehashed from disk.  The returned intent contains the
+ * six zero-edge residuals plus the two ownership-conflict alternatives; all other unresolved
+ * allocations remain explicitly out of scope.  Legacy targeted-source recovery markers are
+ * rejected so this projection cannot reopen S12-S14/history widening.
+ */
+export function s15SolverSourceDeficiencyEligibility({root = process.cwd(), job} = {}) {
+  const state = job?.state || {};
+  const legacyRecovery = String(state.terminalRecovery?.reason || "");
+  const legacyContract = String(state.terminalRecovery?.recoveryContract || "");
+  const legacyMarkerActive = marker => {
+    if (!marker || typeof marker !== "object") return false;
+    const status = String(marker.status || "").trim().toLowerCase();
+    // Completed receipts are immutable history and must not block the new exact successor.
+    // Any other marked state (including an untyped marker) remains on the legacy path and is
+    // rejected so a pending/failed targeted-source operation cannot be silently replayed here.
+    return !/^completed(?:-|$)/.test(status);
+  };
+  const legacyTargeted = /targeted source|source-refresh/i.test(legacyRecovery) ||
+    ["s15-targeted-source-replenishment-v1", "s15-targeted-source-replenishment-continuation-v1"].includes(legacyContract) ||
+    legacyMarkerActive(state.qualityGapRecovery?.targetedSourceReplenishment) ||
+    legacyMarkerActive(state.qualityGapRecovery?.targetedSourceReplenishmentContinuation);
+  if (legacyTargeted) return null;
+  if (job?.episode !== "EP002" || state.lastProgressStage !== "S14" ||
+      state.deferredWorker?.status !== "deferred-exact-solver-circuit" ||
+      state.qualityGapRecovery?.typedRecovery?.status !== "solver-residual-circuit") return null;
+  if (state.terminalRecovery?.reason !== S15_EXACT_CONTINUATION_REASON ||
+      state.terminalRecovery?.purpose !== S15_RECOVERY_CONTINUATION_PURPOSE && state.terminalRecovery?.purpose != null) return null;
+
+  const absoluteRoot = path.resolve(root);
+  const readBound = (relative, expected, label) => {
+    const normalized = norm(relative);
+    if (!normalized || normalized.includes("..")) throw new Error(`${label} path is foreign`);
+    const file = path.resolve(root, normalized);
+    if (file === absoluteRoot || !file.startsWith(`${absoluteRoot}${path.sep}`) || !fs.existsSync(file) || !fs.statSync(file).isFile())
+      throw new Error(`${label} is missing`);
+    const actual = sha(file);
+    if (expected != null && (!/^[a-f0-9]{64}$/i.test(String(expected || "")) || actual !== String(expected).toLowerCase()))
+      throw new Error(`${label} hash drifted`);
+    return {path: normalized, sha256: actual, value: readJson(file)};
+  };
+  const sortedUnique = values => [...new Set((Array.isArray(values) ? values : []).map(value => String(value || "").trim()).filter(Boolean))].sort();
+  const digest = value => crypto.createHash("sha256").update(JSON.stringify((function canonicalize(input) {
+    if (Array.isArray(input)) return input.map(canonicalize);
+    if (input && typeof input === "object") return Object.fromEntries(Object.keys(input).sort().map(key => [key, canonicalize(input[key])]));
+    return input;
+  })(value))).digest("hex");
+  const exactResiduals = [...S15_DEFICIENCY_ZERO_ELIGIBLE_NAMES].sort();
+  const allowAllocationIds = [...new Set([
+    ...exactResiduals,
+    s15DeficiencySuccessorConflictCore.left.allocationId,
+    s15DeficiencySuccessorConflictCore.right.allocationId,
+  ])].sort();
+  try {
+    const receipt = state.terminalRecovery || {};
+    const progress = state.terminalRecoveryProgress || {};
+    const manifestPath = norm(progress.manifestPath || receipt.manifestPath);
+    if (!manifestPath || (receipt.manifestPath && norm(receipt.manifestPath) !== manifestPath) ||
+        progress.manifestSha256 !== receipt.manifestSha256 ||
+        progress.recoveryId !== receipt.recoveryId || progress.recoveryToken !== receipt.recoveryToken ||
+        progress.frontierDigest !== receipt.frontierDigest || progress.batchHash !== receipt.batchHash)
+      return null;
+    const parentFile = readBound(manifestPath, progress.manifestSha256, "exact parent manifest");
+    const parentManifest = parentFile.value;
+    if (parentManifest?.schemaVersion !== 1 || parentManifest.kind !== "s15-exact-recovery-continuation" ||
+        !["prepared", "activated"].includes(parentManifest.status) || parentManifest.episode !== "EP002" ||
+        parentManifest.stage !== "S15" || parentManifest.purpose !== "candidate-review" ||
+        parentManifest.batchHash !== receipt.batchHash || parentManifest.recoveryId !== receipt.recoveryId ||
+        parentManifest.recoveryToken !== receipt.recoveryToken ||
+        String(parentManifest.frontierDigest || "").toLowerCase() !== String(receipt.frontierDigest || "").toLowerCase()) return null;
+    const summarySeal = parentManifest.exactFrontier;
+    if (!summarySeal || !/^s15-exact-dispatch-summary-seal-v\d+$/i.test(String(summarySeal.kind || ""))) return null;
+    const summaryFile = readBound(summarySeal.summaryPath, summarySeal.summarySha256, "exact parent dispatch summary");
+    const summary = summaryFile.value;
+    if (summary?.status !== "read-only-plan" || summary.episode !== "EP002" || summary.stage !== "S15" ||
+        summary.batchHash !== parentManifest.batchHash || summary.recoveryId !== parentManifest.recoveryId ||
+        String(summary.frontierDigest || "").toLowerCase() !== String(parentManifest.frontierDigest || "").toLowerCase() ||
+        summary.transmissionOpened === true || Number(summary.providerCalls || 0) !== 0 || !Array.isArray(summary.units)) return null;
+    const candidatesPath = norm(parentManifest.source?.candidates || "assets/history/_review/candidates.json");
+    const selectionsPath = norm(parentManifest.source?.selections || "assets/history/_review/selections.json");
+    const candidatesFile = readBound(candidatesPath, null, "current candidates");
+    const selectionsExpected = state.qualityGapRecovery?.selectionSha256 || null;
+    // The exact continuation does not always carry a selection hash in its marker.  Rehash the
+    // bytes unconditionally; the candidate/selection batch identities below are the durable seal.
+    const selectionsFile = (() => {
+      const file = path.resolve(root, selectionsPath);
+      if (file === absoluteRoot || !file.startsWith(`${absoluteRoot}${path.sep}`) || !fs.existsSync(file) || !fs.statSync(file).isFile()) throw new Error("current selections is missing");
+      const actual = sha(file);
+      if (selectionsExpected && actual !== String(selectionsExpected).toLowerCase()) throw new Error("current selections hash drifted");
+      return {path: selectionsPath, sha256: actual, value: readJson(file)};
+    })();
+    const candidatesSha256 = candidatesFile.sha256;
+    const selectionsSha256 = selectionsFile.sha256;
+    const candidates = candidatesFile.value, selections = selectionsFile.value;
+    if (candidates?.episode !== "EP002" || candidates.batchHash !== parentManifest.batchHash ||
+        selections?.episode && selections.episode !== "EP002" || selections?.batchHash !== parentManifest.batchHash ||
+        selections?.assignmentState?.candidateBatchHash && selections.assignmentState.candidateBatchHash !== parentManifest.batchHash) return null;
+    const assignment = selections.assignmentState;
+    if (!assignment || assignment.status !== "INCOMPLETE" || assignment.solverStatus !== "SEMANTIC_PASS_GRAPH_INFEASIBLE" || !Array.isArray(assignment.unresolved)) return null;
+    const unresolved = sortedUnique(assignment.unresolved);
+    const residualNames = sortedUnique(state.deferredWorker.residualNames);
+    const outOfScopeNames = unresolved.filter(name => !exactResiduals.includes(name));
+    if (JSON.stringify(residualNames) !== JSON.stringify(exactResiduals) ||
+        exactResiduals.some(name => !unresolved.includes(name)) || outOfScopeNames.length !== 21 ||
+        JSON.stringify(sortedUnique(state.deferredWorker.outOfScopeNames)) !== JSON.stringify(outOfScopeNames)) return null;
+    const details = state.deferredWorker.residualDetails || state.qualityGapRecovery?.typedRecovery?.residualDetails || {};
+    if (exactResiduals.some(name => details?.[name]?.reason !== "review_not_completed")) return null;
+    const residualFingerprint = String(state.deferredWorker.residualFingerprint || "").toLowerCase();
+    if (!/^[a-f0-9]{64}$/.test(residualFingerprint)) return null;
+    const expectedResidualFingerprint = crypto.createHash("sha256").update(JSON.stringify({
+      selectionSha256: selectionsSha256,
+      recoveryId: parentManifest.recoveryId,
+      recoveryToken: parentManifest.recoveryToken,
+      frontierDigest: parentManifest.frontierDigest,
+      residualNames,
+      outOfScopeNames,
+      residualDetails: details,
+    })).digest("hex");
+    if (expectedResidualFingerprint !== residualFingerprint) return null;
+    const candidateFor = (allocationId, candidateId) => candidates.items?.[allocationId]?.candidates?.find(candidate => String(candidate?.id || "") === candidateId) || null;
+    const artifactHashFor = candidate => String(candidate?.contentHash || candidate?.artifactHash || candidate?.reviewEvidence?.artifactSha256 || candidate?.reviewEvidence?.mediaSha256 || "").toLowerCase();
+    const leftConflict = candidateFor(s15DeficiencySuccessorConflictCore.left.allocationId, "pexels:20410045");
+    const rightConflict = candidateFor(s15DeficiencySuccessorConflictCore.right.allocationId, "pexels:20410045");
+    if (!leftConflict || !rightConflict || artifactHashFor(leftConflict) !== S15_DEFICIENCY_SUCCESSOR_CONFLICT_HASH || artifactHashFor(rightConflict) !== S15_DEFICIENCY_SUCCESSOR_CONFLICT_HASH) return null;
+    const solverGraph = {
+      batchHash: parentManifest.batchHash,
+      solverStatus: assignment.solverStatus,
+      unresolved,
+      unresolvedDetails: assignment.unresolvedDetails || {},
+      bindingBeats: assignment.bindingBeats || null,
+      conflictCore: s15DeficiencySuccessorConflictCore,
+    };
+    const solverGraphSha256 = digest(solverGraph);
+    const parent = {
+      manifestPath,
+      manifestSha256: parentFile.sha256,
+      recoveryId: parentManifest.recoveryId,
+      recoveryToken: parentManifest.recoveryToken,
+      frontierDigest: String(parentManifest.frontierDigest).toLowerCase(),
+      dispatchSummaryPath: summaryFile.path,
+      dispatchSummarySha256: summaryFile.sha256,
+    };
+    const current = {
+      episode: "EP002",
+      stage: "S15",
+      batchHash: parentManifest.batchHash,
+      candidatesSha256,
+      selectionsSha256,
+      residualFingerprint,
+      solverGraphSha256,
+      candidatesPath,
+      selectionsPath,
+      outOfScopeNames,
+    };
+    const proof = {
+      solverStatus: assignment.solverStatus,
+      batchHash: current.batchHash,
+      candidatesSha256,
+      selectionsSha256,
+      residualFingerprint,
+      solverGraphSha256,
+      zeroEligibleNames: exactResiduals,
+      outOfScopeNames,
+      conflictCore: s15DeficiencySuccessorConflictCore,
+      requiredNovelEdges: 1,
+      adaptiveWidening: false,
+    };
+    const requirements = [
+      ...exactResiduals.map(allocationId => ({requirementId: `singleton:${allocationId}`, kind: "singleton", allocationId, allocationIds: [allocationId], requiredNovelIndependentHashes: 1})),
+      {requirementId: "conflict:any-of", kind: "conflict-any-of", allocationIds: [s15DeficiencySuccessorConflictCore.left.allocationId, s15DeficiencySuccessorConflictCore.right.allocationId], requiredNovelIndependentHashes: 1, prohibitedContentHashes: [S15_DEFICIENCY_SUCCESSOR_CONFLICT_HASH]},
+    ];
+    const sourceRequirements = exactResiduals.map(allocationId => {
+      const record = candidates.items?.[allocationId] || {};
+      const candidateRows = Array.isArray(record.candidates) ? record.candidates : [];
+      return {
+        requirementId: `singleton:${allocationId}`,
+        allocationId,
+        allocationIds: [allocationId],
+        mediaType: String(record.mediaType || "image").toLowerCase(),
+        mustShow: Array.isArray(record.mustShow) ? record.mustShow.slice() : [],
+        mustAvoid: Array.isArray(record.mustAvoid) ? record.mustAvoid.slice() : [],
+        visualIntent: String(record.visualIntent || record.intendedUse || record.narrativeContext || ""),
+        actionRequirement: record.actionRequirement || null,
+        priorCandidateIds: candidateRows.map(candidate => String(candidate?.id || "")).filter(Boolean).sort(),
+        unusableCandidateHashes: candidateRows.map(artifactHashFor).filter(value => /^[a-f0-9]{64}$/.test(value)).sort(),
+        prohibitedContentHashes: [S15_DEFICIENCY_SUCCESSOR_CONFLICT_HASH],
+        minimumNewIndependentHashes: 1,
+        zeroEdgeReason: details[allocationId]?.detail || "solver-proof-zero-eligible-edge",
+        strategy: "free-first-bounded",
+        networkAllowed: false,
+      };
+    });
+    const conflictRecord = candidates.items?.[s15DeficiencySuccessorConflictCore.right.allocationId] || {};
+    sourceRequirements.push({
+      requirementId: "conflict:any-of",
+      allocationId: s15DeficiencySuccessorConflictCore.right.allocationId,
+      allocationIds: [s15DeficiencySuccessorConflictCore.left.allocationId, s15DeficiencySuccessorConflictCore.right.allocationId],
+      mediaType: String(conflictRecord.mediaType || "image").toLowerCase(),
+      mustShow: Array.isArray(conflictRecord.mustShow) ? conflictRecord.mustShow.slice() : [],
+      mustAvoid: Array.isArray(conflictRecord.mustAvoid) ? conflictRecord.mustAvoid.slice() : [],
+      visualIntent: String(conflictRecord.visualIntent || conflictRecord.intendedUse || conflictRecord.narrativeContext || ""),
+      actionRequirement: conflictRecord.actionRequirement || null,
+      priorCandidateIds: [...new Set(allowAllocationIds.flatMap(allocationId => (candidates.items?.[allocationId]?.candidates || []).map(candidate => String(candidate?.id || "")).filter(Boolean)))].sort(),
+      prohibitedContentHashes: [S15_DEFICIENCY_SUCCESSOR_CONFLICT_HASH],
+      minimumNewIndependentHashes: 1,
+      zeroEdgeReason: "ownership-conflict-core-shared-content-hash-and-reuse-gap",
+      strategy: "free-first-bounded",
+      networkAllowed: false,
+    });
+    const sourceFingerprint = digest({purpose: "targeted-source-replenishment", parent, current, proof, requirements});
+    const recoveryId = `S15R-EP002-${sourceFingerprint.slice(0, 32)}`;
+    const recoveryToken = `s15-recovery-deficiency-${sourceFingerprint.slice(0, 48)}`;
+    if (recoveryToken === parent.recoveryToken || recoveryId === parent.recoveryId) return null;
+    return {
+      eligible: true,
+      reason: "s15-solver-source-deficiency",
+      episode: "EP002",
+      stage: "S15",
+      parent,
+      current,
+      proof,
+      solverGraphSha256,
+      residualNames,
+      outOfScopeNames,
+      allowAllocationIds,
+      requirements,
+      requirementIds: requirements.map(requirement => requirement.requirementId),
+      sourceRequirements,
+      recovery: {recoveryId, recoveryToken, purpose: "targeted-source-replenishment", frontierDigest: sourceFingerprint, fresh: true},
+      transmission: {opened: false, providerCalls: 0, networkAllowed: false},
+      adaptiveWidening: false,
+      genericReplay: false,
+    };
+  } catch {
+    return null;
   }
 }
 
