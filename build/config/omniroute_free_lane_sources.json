@@ -41,7 +41,8 @@
           "label": "Live API native audio free modality",
           "modelFamily": "Gemini 2.5 Flash Native Audio (Live API)",
           "modelId": "gemini-2.5-flash-native-audio-preview-12-2025",
-          "freeModalities": ["audio"],
+          "freeInputModalities": ["audio", "video", "text"],
+          "freeOutputModalities": ["audio", "text"],
           "structuredOutputs": "unsupported",
           "source": "pricing-and-model-card"
         }
@@ -190,13 +191,17 @@
     "cerebras": {
       "verifiedAt": "2026-08-24",
       "staleAfterSeconds": 604800,
-      "urls": ["https://inference-docs.cerebras.ai/support/rate-limits"],
+      "urls": [
+        "https://inference-docs.cerebras.ai/support/rate-limits",
+        "https://inference-docs.cerebras.ai/capabilities/image-inputs",
+        "https://inference-docs.cerebras.ai/models/overview"
+      ],
       "freeTier": "Free Trial has published limits but is backed by temporary credits and expires; it is not a durable zero-cost production lane.",
       "limits": {
         "scope": "account-model",
         "rpm": "model-specific",
         "tpm": "model-specific",
-        "rpd": "model-specific-or-credit-bound"
+        "rpd": "not-published-in-free-trial-table"
       },
       "publishedExamples": [
         {
@@ -228,6 +233,7 @@
         "renews": false,
         "permanentFreeTier": false
       },
+      "imagePayloadDocumentation": "The Free Trial rate-limit table states 2 images per request and 4 MB; the image-inputs capability page separately documents a 10 MB total payload ceiling. Treat the discrepancy as endpoint-specific and verify the current account/endpoint before dispatch.",
       "resetSemantics": "Continuous token-bucket replenishment; Free Trial credits expire after 30 days and do not renew",
       "freeStatus": "trial-only",
       "longTermFree": false

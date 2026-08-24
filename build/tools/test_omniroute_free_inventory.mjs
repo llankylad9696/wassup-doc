@@ -45,7 +45,8 @@ const geminiExamples = docs.gemini.publishedExamples;
 assert.equal(geminiExamples.find(row => row.modelId === "gemini-2.5-flash").freeStandardModalities.join(","), "text,image,video,audio");
 assert.equal(geminiExamples.find(row => row.modelId === "gemini-2.5-flash-lite").freeStandardModalities.join(","), "text,image,video");
 const geminiNativeAudio = geminiExamples.find(row => row.modelId === "gemini-2.5-flash-native-audio-preview-12-2025");
-assert.deepEqual(geminiNativeAudio.freeModalities, ["audio"]);
+assert.deepEqual(geminiNativeAudio.freeInputModalities, ["audio", "video", "text"]);
+assert.deepEqual(geminiNativeAudio.freeOutputModalities, ["audio", "text"]);
 assert.equal(geminiNativeAudio.structuredOutputs, "unsupported");
 assert(geminiExamples.every(row => !String(row.modelId || "").includes("gemini-3")), "free examples must not overstate future model names");
 
@@ -78,6 +79,8 @@ for (const modelId of ["gpt-oss-120b", "gemma-4-31b"]) {
 assert.equal(docs.cerebras.freeTrial.creditsUsd, 5);
 assert.equal(docs.cerebras.freeTrial.expiresAfterDays, 30);
 assert.equal(docs.cerebras.freeTrial.permanentFreeTier, false);
+assert.match(docs.cerebras.imagePayloadDocumentation, /4 MB.*10 MB/i);
+assert.equal(docs.cerebras.limits.rpd, "not-published-in-free-trial-table");
 
 assert.equal(docs.openrouter.accountScope, "global-account");
 assert.match(docs.openrouter.keyPolicy, /do not multiply/i);
