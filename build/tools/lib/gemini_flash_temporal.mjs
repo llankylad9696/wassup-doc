@@ -22,6 +22,41 @@ export const GEMINI_FLASH_TEMPORAL_TASK = "temporal-frame-verdict-review";
 export const GEMINI_FLASH_TEMPORAL_ENDPOINT = "s15-temporal-frame-contract";
 export const GEMINI_FLASH_TEMPORAL_CAPABILITY_FILE = path.join("build", "runtime", "maintenance", "gemini_flash_temporal_capabilities.json");
 
+/**
+ * Build the provider-bound provenance for the exact Flash temporal fallback.
+ *
+ * The parent S15 route may still name Gemini Live because that is the route which
+ * became unavailable.  That route metadata is useful lineage, but it must never
+ * leak into the adapter request: the fallback is a distinct qualified model and
+ * contract.  Keep the sealed unit fields from the parent while replacing the
+ * provider identity and qualification with the current Flash qualification.
+ */
+export function buildGeminiFlashTemporalRouteProvenance({routeProvenance = null, qualification = null, fallbackReason = null} = {}) {
+  const parent = routeProvenance && typeof routeProvenance === "object" && !Array.isArray(routeProvenance)
+    ? routeProvenance
+    : {};
+  const qualificationFingerprint = String(
+    qualification?.qualificationFingerprint
+      || qualification?.probeSha256
+      || "",
+  ).trim() || null;
+  const typedFallbackReason = String(
+    fallbackReason
+      || parent.fallbackReason
+      || "",
+  ).trim() || null;
+  return {
+    ...parent,
+    requestedCapability: "temporal-video-review",
+    routeId: "direct-qualified-flash-temporal-adapter",
+    requestedProvider: "gemini",
+    requestedModel: GEMINI_FLASH_TEMPORAL_MODEL,
+    adapterContractVersion: GEMINI_FLASH_TEMPORAL_CONTRACT,
+    qualificationFingerprint,
+    fallbackReason: typedFallbackReason,
+  };
+}
+
 // Temporal adapters are a capability boundary. A missing/empty adapter result is an unavailable
 // temporal lane, never a JavaScript exception and never a semantic verdict. Keep this normalizer
 // shared with the caller so a direct Live adapter and the Flash frame adapter cannot leak null into
@@ -172,6 +207,14 @@ export async function runGeminiFlashTemporalReview({
     };
   }
 
+  // Canonicalize at the last boundary before the injected provider adapter.  This
+  // is deliberately after the circuit/lease check and after loading the current
+  // Flash qualification, so a stale Live route can never be transmitted as Flash
+  // (or vice versa), while the exact parent seal/unit identity remains intact.
+  const flashRouteProvenance = buildGeminiFlashTemporalRouteProvenance({
+    routeProvenance,
+    qualification: lane.qualification,
+  });
   const prompt = buildPrompt({frames, semanticRequirement, systemText});
   const media = frames.map(frame => ({mimeType: String(frame.mimeType || "image/jpeg"), base64: String(frame.base64 || "")}));
   let result;
@@ -185,13 +228,7 @@ export async function runGeminiFlashTemporalReview({
       episode,
       transmissionPurpose: purpose,
       disableCache: true,
-      routeProvenance: routeProvenance || {
-        requestedCapability: "temporal-video-review",
-        routeId: "direct-qualified-flash-temporal-adapter",
-        requestedProvider: "gemini",
-        requestedModel: GEMINI_FLASH_TEMPORAL_MODEL,
-        adapterContractVersion: GEMINI_FLASH_TEMPORAL_CONTRACT,
-      },
+      routeProvenance: flashRouteProvenance,
     }), {
       contract: GEMINI_FLASH_TEMPORAL_CONTRACT,
       model: GEMINI_FLASH_TEMPORAL_MODEL,

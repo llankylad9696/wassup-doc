@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {geminiFlashTemporalLaneState, runGeminiFlashTemporalReview, normalizeTemporalReviewResult, temporalReviewRequired, temporalFlashFallbackRequired, GEMINI_FLASH_TEMPORAL_CAPABILITY_FILE, GEMINI_FLASH_TEMPORAL_CONTRACT, GEMINI_FLASH_TEMPORAL_ENDPOINT, GEMINI_FLASH_TEMPORAL_MODEL} from "./lib/gemini_flash_temporal.mjs";
+import {buildGeminiFlashTemporalRouteProvenance, geminiFlashTemporalLaneState, runGeminiFlashTemporalReview, normalizeTemporalReviewResult, temporalReviewRequired, temporalFlashFallbackRequired, GEMINI_FLASH_TEMPORAL_CAPABILITY_FILE, GEMINI_FLASH_TEMPORAL_CONTRACT, GEMINI_FLASH_TEMPORAL_ENDPOINT, GEMINI_FLASH_TEMPORAL_MODEL} from "./lib/gemini_flash_temporal.mjs";
 import {buildTemporalFrameVerdictSchema} from "./lib/temporal_frame_verdict.mjs";
 import {activateBuildDelegation, authorizeMediaReviewTransmission} from "./lib/build_delegation.mjs";
 import {recordProviderBackoff, providerBackoffSnapshot} from "./lib/provider_rate_limits.mjs";
@@ -18,6 +18,7 @@ fs.writeFileSync(capabilityPath, JSON.stringify({models: {[GEMINI_FLASH_TEMPORAL
   model: GEMINI_FLASH_TEMPORAL_MODEL,
   contract: GEMINI_FLASH_TEMPORAL_CONTRACT,
   reducerVersion: "temporal-frame-verdict-reducer-v1",
+  probeSha256: "flash-qualified-probe-sha",
   checkedAt: new Date().toISOString(),
 }}}));
 assert.equal(geminiFlashTemporalLaneState(root, {episode: testEpisode}).qualified, false, "qualification alone must not mint transmission authority");
@@ -39,6 +40,68 @@ assert.equal(temporalReviewRequired({isVideo: false, actionRequired: true}), fal
 assert.equal(temporalReviewRequired({isVideo: true, actionRequired: true}), true, "action-required video must enter the temporal lane");
 assert.equal(temporalFlashFallbackRequired({liveMatchesPlan: false, liveQualified: true, liveTransportDeferred: false}), true, "healthy Live must not suppress the exact direct Flash plan");
 assert.equal(temporalFlashFallbackRequired({liveMatchesPlan: true, liveQualified: true, liveTransportDeferred: false}), false, "matching healthy Live plan may remain on Live");
+
+// FALLBACK ROUTE PROVENANCE REGRESSION. The exact S15 plan can still carry the
+// Live route as parent lineage when that lane is circuited. The Flash adapter must
+// replace the provider identity/contract with its own current qualification while
+// preserving the sealed parent unit identity and recording the typed reason.
+const flashFallbackRoute = buildGeminiFlashTemporalRouteProvenance({
+  routeProvenance: {
+    requestedCapability: "temporal-video-review",
+    routeId: "direct-qualified-gemini-live-adapter",
+    requestedProvider: "gemini",
+    requestedModel: "gemini-3.1-flash-live-preview",
+    adapterContractVersion: "gemini-live-temporal-review-v1",
+    qualificationFingerprint: "stale-live-probe-sha",
+    candidateId: "fixture:temporal-candidate",
+    artifactHash: "a".repeat(64),
+    dispatchSeal: {dispatchSummaryPath: "build/runtime/maintenance/s15_exact_dispatch_summary.json"},
+    reviewUnits: [{allocationId: "allocation-1", candidateId: "fixture:temporal-candidate", artifactHash: "a".repeat(64), reviewContract: "contract-1"}],
+    fallbackReason: "live-contract-circuit",
+  },
+  qualification: {probeSha256: "current-flash-probe-sha"},
+});
+assert.equal(flashFallbackRoute.requestedCapability, "temporal-video-review");
+assert.equal(flashFallbackRoute.routeId, "direct-qualified-flash-temporal-adapter");
+assert.equal(flashFallbackRoute.requestedProvider, "gemini");
+assert.equal(flashFallbackRoute.requestedModel, GEMINI_FLASH_TEMPORAL_MODEL);
+assert.equal(flashFallbackRoute.adapterContractVersion, GEMINI_FLASH_TEMPORAL_CONTRACT);
+assert.equal(flashFallbackRoute.qualificationFingerprint, "current-flash-probe-sha");
+assert.equal(flashFallbackRoute.fallbackReason, "live-contract-circuit");
+assert.equal(flashFallbackRoute.candidateId, "fixture:temporal-candidate");
+assert.equal(flashFallbackRoute.artifactHash, "a".repeat(64));
+assert.equal(flashFallbackRoute.reviewUnits.length, 1);
+
+let fallbackRouteAtDispatch = null;
+const fallbackDispatchResult = await runGeminiFlashTemporalReview({
+  root,
+  episode: testEpisode,
+  purpose: "candidate-review",
+  frames: [0, 1, 2].map(frameIndex => ({frameIndex, timestampSec: frameIndex, frameHash: `fallback-frame-${frameIndex}`, mimeType: "image/jpeg", base64: "AA=="})),
+  routeProvenance: {
+    requestedCapability: "temporal-video-review",
+    routeId: "direct-qualified-gemini-live-adapter",
+    requestedProvider: "gemini",
+    requestedModel: "gemini-3.1-flash-live-preview",
+    adapterContractVersion: "gemini-live-temporal-review-v1",
+    qualificationFingerprint: "stale-live-probe-sha",
+    candidateId: "fixture:temporal-candidate",
+    artifactHash: "a".repeat(64),
+    fallbackReason: "live-transport-defer",
+  },
+  llmTask: async (_root, _task, input) => {
+    fallbackRouteAtDispatch = input.routeProvenance;
+    return {text: JSON.stringify({frames: [0, 1, 2].map(frameIndex => ({frameIndex, semantic: true, action: true, confidence: 0.95}))}), authoredBy: {provider: "gemini", model: GEMINI_FLASH_TEMPORAL_MODEL}};
+  },
+});
+assert.equal(fallbackDispatchResult.ok, true, "qualified Flash fallback fixture should admit a valid action window");
+assert.equal(fallbackRouteAtDispatch.routeId, "direct-qualified-flash-temporal-adapter");
+assert.equal(fallbackRouteAtDispatch.requestedModel, GEMINI_FLASH_TEMPORAL_MODEL, "Live model must never reach the Flash adapter boundary");
+assert.equal(fallbackRouteAtDispatch.adapterContractVersion, GEMINI_FLASH_TEMPORAL_CONTRACT);
+assert.equal(fallbackRouteAtDispatch.qualificationFingerprint, "flash-qualified-probe-sha");
+assert.equal(fallbackRouteAtDispatch.fallbackReason, "live-transport-defer");
+assert.equal(fallbackRouteAtDispatch.candidateId, "fixture:temporal-candidate");
+assert.equal(fallbackRouteAtDispatch.artifactHash, "a".repeat(64));
 
 // CONCURRENT CIRCUIT REGRESSION. Two requests can already hold a dispatch lease when the first
 // malformed response trips the exact model+contract circuit. Both in-flight calls are allowed to
@@ -68,6 +131,7 @@ fs.writeFileSync(path.join(noWindowRoot, GEMINI_FLASH_TEMPORAL_CAPABILITY_FILE),
   model: GEMINI_FLASH_TEMPORAL_MODEL,
   contract: GEMINI_FLASH_TEMPORAL_CONTRACT,
   reducerVersion: "temporal-frame-verdict-reducer-v1",
+  probeSha256: "flash-qualified-probe-sha",
   checkedAt: new Date().toISOString(),
 }}}));
 activateBuildDelegation({root: noWindowRoot, actor: "agent", reason: "test-only parsed temporal inadmissibility circuit", episode: noWindowEpisode, expiresAt: new Date(Date.now() + 60_000).toISOString(), capabilities: ["production-recovery"]});

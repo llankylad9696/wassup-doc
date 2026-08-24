@@ -19,6 +19,7 @@ const exact = resolveDispatchRoute({
       omniRoute: {endpoint: "http://localhost:20128/v1", combo: "gemini/gemma-4-31b-it"},
       adapterContractVersion: "s15-image-semantic-v1",
       qualificationFingerprint: "qualification-fixture-sha256",
+      fallbackReason: "live-transport-defer",
       candidateId: "fixture:candidate",
       artifactHash: "a".repeat(64),
       directBypassReason: "OmniRoute exact S15 identity is not qualified",
@@ -30,6 +31,7 @@ assert.equal(exact.explicit, true);
 assert.equal(exact.route.requestedModel, "gemini-3.5-flash-lite");
 assert.equal(exact.route.omniRoute.combo, "gemini/gemma-4-31b-it");
 assert.equal(exact.route.qualificationFingerprint, "qualification-fixture-sha256");
+assert.equal(exact.route.fallbackReason, "live-transport-defer");
 assert.equal(exact.route.artifactHash, "a".repeat(64));
 
 const providerMismatch = resolveDispatchRoute({

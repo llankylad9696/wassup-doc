@@ -1696,9 +1696,17 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
       if (temporalRoute && temporalRoute.requestedProvider !== "gemini") {
         return {ok: false, candidate, fallback: true, retryable: false, errorClass: "resolved-provider-mismatch", error: `exact temporal route ${temporalRoute.requestedProvider}/${temporalRoute.requestedModel} has no faithful native adapter`};
       }
+      const fallbackReason = liveLane.reason === "temporal-contract-circuited"
+        ? "live-contract-circuit"
+        : liveTransportDeferred
+          ? "live-transport-defer"
+          : !liveMatchesPlan
+            ? "live-route-not-selected"
+            : (liveLane.reason || "live-unavailable");
       temporalReview = normalizeTemporalReviewResult(
         await runGeminiFlashTemporalReview({...temporalInput, routeProvenance: {
           ...temporalRoute,
+          fallbackReason,
           candidateId: candidate.id,
           artifactHash: contentSha256,
           dispatchSeal: exactDispatchSeal,
