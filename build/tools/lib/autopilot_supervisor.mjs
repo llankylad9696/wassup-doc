@@ -2179,6 +2179,67 @@ function sha256Object(value) {
   return crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 }
 
+// A typed frontier compiler creates a fresh continuation identity.  Keep the prior
+// terminal receipt as immutable history, but make the fresh receipt the active recovery
+// boundary before the next supervisor lease claim.  Leaving the old token active makes
+// the resolver (correctly) fail closed on an identity mismatch and strands the ready DAG.
+export function successorS15ContinuationPatch({job, continuation, authority, failure, now = () => new Date().toISOString()} = {}) {
+  const manifest = continuation?.manifest;
+  if (!manifest || !continuation?.manifestPath || !continuation?.manifestSha256)
+    throw new Error("successor S15 continuation rebind requires a complete manifest receipt");
+  for (const field of ["recoveryId", "recoveryToken", "frontierDigest", "batchHash"])
+    if (!manifest[field]) throw new Error(`successor S15 continuation rebind is missing ${field}`);
+  const currentFailure = failure || job?.state?.failure || job?.failure;
+  if (!currentFailure || currentFailure.stage !== "S15")
+    throw new Error("successor S15 continuation rebind requires the current S15 failure");
+  const at = String(typeof now === "function" ? now() : now);
+  const priorRecovery = job?.state?.terminalRecovery || null;
+  const terminalRecoveryHistory = [...(job?.state?.terminalRecoveryHistory || [])];
+  if (priorRecovery && !terminalRecoveryHistory.some(row => row?.attemptedAt === priorRecovery.attemptedAt && row?.failureFingerprint === priorRecovery.failureFingerprint))
+    terminalRecoveryHistory.push(priorRecovery);
+  const failureFingerprint = sha256Object(currentFailure);
+  const failureHistory = [...(job?.state?.failureHistory || [])];
+  if (!failureHistory.some(row => sha256Object(row) === failureFingerprint))
+    failureHistory.push({...currentFailure, preservedAt: at});
+  const authorityPinnedAt = authority?.pinnedAt == null ? null : new Date(authority.pinnedAt).toISOString();
+  return {
+    status: "claimed",
+    failure: null,
+    failureHistory,
+    terminalRecoveryHistory,
+    terminalRecovery: {
+      ...(priorRecovery || {}),
+      attemptedAt: at,
+      stage: "S15",
+      reason: S15_EXACT_CONTINUATION_REASON,
+      authorityCommit: authority?.commit || null,
+      authorityPinnedAt,
+      failureRecordedAt: currentFailure.recordedAt || at,
+      failureEngineCommit: currentFailure.engineContract?.commit || null,
+      failureFingerprint,
+      legacyProvenance: null,
+      recoveryContract: S15_EXACT_CONTINUATION_CONTRACT,
+      manifestPath: continuation.manifestPath,
+      manifestSha256: continuation.manifestSha256,
+      recoveryId: manifest.recoveryId,
+      recoveryToken: manifest.recoveryToken,
+      frontierDigest: manifest.frontierDigest,
+      batchHash: manifest.batchHash,
+      postFrontierMaterialization: null,
+      workflowClaimFailureCompatibility: null,
+    },
+    terminalRecoveryProgress: {
+      stage: "S15",
+      successorCompiledAt: at,
+      manifestPath: continuation.manifestPath,
+      manifestSha256: continuation.manifestSha256,
+      recoveryId: manifest.recoveryId,
+      recoveryToken: manifest.recoveryToken,
+      frontierDigest: manifest.frontierDigest,
+    },
+  };
+}
+
 // A previously claimed targeted replenishment is a durable operation in its own right.
 // Migrate the exact active receipt once into that record; later resumes use its identity and
 // scope instead of relying on where a wrapped predecessor failure happens to be stored.
@@ -7527,6 +7588,43 @@ export class AutopilotSupervisor {
         }
         const continuationStore = continuation.store;
         const continuationManifest = continuation.manifest;
+        const successorFailure = {
+          classification: "review-resourcing-exhausted",
+          stage: "S15",
+          message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld",
+          batchHash: currentGap?.batchHash || job.state?.qualityGapRecovery?.batchHash || null,
+          gapFile: path.relative(this.root, qualityGapFile).replaceAll("\\", "/"),
+          recoveryFile: path.relative(this.root, recoveryPath).replaceAll("\\", "/"),
+          workOrderFile: path.relative(this.root, path.join("production", "jobs", job.jobId, "work_orders.json")).replaceAll("\\", "/"),
+          gapTaxonomy: taxonomy,
+          recordedAt: this.timestamp(),
+          successorDAG: {
+            manifest: continuation.manifestPath,
+            manifestSha256: continuation.manifestSha256,
+            recoveryId: continuationManifest.recoveryId,
+            recoveryToken: continuationManifest.recoveryToken,
+            purpose: continuationManifest.purpose,
+            frontierDigest: continuationManifest.frontierDigest,
+            providerRoute: S15_RECOVERY_PROVIDER_ROUTE,
+            readyCount: continuationManifest.workOrders.readyCount,
+          },
+          // Typed terminal failures are contemporary supervisor evidence and must carry the
+          // current protected engine contract.  This is new provenance for future failures;
+          // it never backfills or mutates the preserved failure object already on disk.
+          engineContract: typedFailureAuthority?.manifest?.commit
+            ? {commit: typedFailureAuthority.manifest.commit, gatePinnedAt: typedFailureAuthority.manifest.pinnedAt || null}
+            : null,
+        };
+        const successorRebind = successorS15ContinuationPatch({
+          job,
+          continuation,
+          failure: successorFailure,
+          authority: {
+            commit: typedFailureAuthority?.manifest?.commit || this.gitHead || null,
+            pinnedAt: typedFailureAuthority?.manifest?.pinnedAt || null,
+          },
+          now: () => this.timestamp(),
+        });
         atomicJson(recoveryPath, {
           schemaVersion: 1,
           episode: job.episode,
@@ -7551,35 +7649,8 @@ export class AutopilotSupervisor {
           },
         });
         this.persist(dir, job, {
-          status: "failed-nonretryable",
+          ...successorRebind,
           deferredWorker: null,
-          failure: {
-            classification: "review-resourcing-exhausted",
-            stage: "S15",
-            message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld",
-            batchHash: currentGap?.batchHash || job.state?.qualityGapRecovery?.batchHash || null,
-            gapFile: path.relative(this.root, qualityGapFile).replaceAll("\\", "/"),
-            recoveryFile: path.relative(this.root, recoveryPath).replaceAll("\\", "/"),
-            workOrderFile: path.relative(this.root, path.join("production", "jobs", job.jobId, "work_orders.json")).replaceAll("\\", "/"),
-            gapTaxonomy: taxonomy,
-            recordedAt: this.timestamp(),
-            successorDAG: {
-              manifest: continuation.manifestPath,
-              manifestSha256: continuation.manifestSha256,
-              recoveryId: continuationManifest.recoveryId,
-              recoveryToken: continuationManifest.recoveryToken,
-              purpose: continuationManifest.purpose,
-              frontierDigest: continuationManifest.frontierDigest,
-              providerRoute: S15_RECOVERY_PROVIDER_ROUTE,
-              readyCount: continuationManifest.workOrders.readyCount,
-            },
-            // Typed terminal failures are contemporary supervisor evidence and must carry the
-            // current protected engine contract.  This is new provenance for future failures;
-            // it never backfills or mutates the preserved failure object already on disk.
-            engineContract: typedFailureAuthority?.manifest?.commit
-              ? {commit: typedFailureAuthority.manifest.commit, gatePinnedAt: typedFailureAuthority.manifest.pinnedAt || null}
-              : null,
-          },
           qualityGapRecovery: {
             ...(job.state?.qualityGapRecovery || {}),
             gapTaxonomy: taxonomy,
@@ -7590,9 +7661,7 @@ export class AutopilotSupervisor {
             terminalMissRecovery: null,
           },
         });
-        const cursorAfterFailure = this.refreshCursorAfterTerminalFailure({dir, job, boundary: before, reason: "typed S15 frontier exhaustion"});
-        if (!cursorAfterFailure.ok) return {status: "failed-nonretryable", stage: before.id, reason: cursorAfterFailure.reason, primaryReason: "typed-review-frontier-exhausted"};
-        return {status: "failed-nonretryable", stage: "S15", reason: "typed-review-frontier-exhausted", gapTaxonomy: taxonomy};
+        return {status: "progressed", stage: "S15", nextStage: "S15", reason: "typed-review-successor-rebound", gapTaxonomy: taxonomy, recoveryToken: continuationManifest.recoveryToken};
       }
       // A semantic review can fail after the bounded frontier has exhausted its current pool.
       // In that case the durable review-quality gap is a request for one canonical S12->S13->S14

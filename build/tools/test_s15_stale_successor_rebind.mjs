@@ -7,9 +7,11 @@ import path from "node:path";
 import {
   S15_EXACT_SUCCESSOR_DAG_REASON,
   exactS15SuccessorDagEligibility,
+  successorS15ContinuationPatch,
   terminalRepairEligibility,
 } from "./lib/autopilot_supervisor.mjs";
 import {
+  S15_RECOVERY_CONTINUATION_BATCH,
   S15_RECOVERY_CONTINUATION_FRONTIER,
   S15_RECOVERY_CONTINUATION_ID,
   S15_RECOVERY_CONTINUATION_PURPOSE,
@@ -26,7 +28,7 @@ const write = (root, relative, value) => {
   return file;
 };
 const read = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
-const batchHash = "b".repeat(64);
+const batchHash = S15_RECOVERY_CONTINUATION_BATCH;
 const fixtureEpisode = ["EP", "002"].join("");
 const allocationId = "beat-one";
 const candidateId = "library:candidate-one";
@@ -141,6 +143,31 @@ const reconciler = exactOrders.find(order => order.type === "RECONCILE_S15_RECOV
 assert.equal(reconciler?.status, WorkOrderState.READY, "fresh reconciler is immediately ready");
 assert.equal(reconciler?.claimedBy, null, "fresh reconciler is ownerless and reclaimable");
 assert.equal(reconciler?.completionContract?.networkForbidden, true, "compilation does not grant provider transmission");
+
+const reboundPatch = successorS15ContinuationPatch({
+  job: f.job,
+  continuation: first,
+  authority: f.authority,
+  failure: f.failure,
+  now: () => "2026-08-24T02:00:00.000Z",
+});
+assert.equal(reboundPatch.status, "claimed", "successor rebind leaves the exact continuation runnable");
+assert.equal(reboundPatch.failure, null, "active terminal failure is cleared only after its typed history is preserved");
+assert.equal(reboundPatch.terminalRecovery.recoveryToken, first.manifest.recoveryToken, "active receipt follows the fresh successor token");
+assert.equal(reboundPatch.terminalRecovery.manifestSha256, first.manifestSha256, "active receipt follows the fresh successor manifest hash");
+assert.equal(reboundPatch.terminalRecoveryProgress.successorCompiledAt, "2026-08-24T02:00:00.000Z", "successor compile progress is hash-bound and durable");
+assert.ok(reboundPatch.terminalRecoveryHistory.some(row => row.recoveryToken === f.job.state.terminalRecovery.recoveryToken), "prior terminal receipt remains immutable history");
+const reboundJob = {...f.job, state: {...f.job.state, ...reboundPatch}};
+const {validateExactS15Continuation} = await import("./lib/s15_recovery_activation.mjs");
+const rebound = validateExactS15Continuation({
+  root: f.root,
+  job: reboundJob,
+  authority: f.authority,
+  manifestPath: freshPath,
+  transmissionEligible: false,
+});
+assert.equal(rebound.eligible, true, "fresh successor identity is immediately reclaimable after rebind");
+assert.equal(rebound.manifest.recoveryToken, first.manifest.recoveryToken, "reclaim validation uses the active successor token");
 
 const second = createS15RecoveryContinuation({
   root: f.root,
