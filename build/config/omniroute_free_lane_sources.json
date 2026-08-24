@@ -11,7 +11,8 @@
       "urls": [
         "https://ai.google.dev/gemini-api/docs/rate-limits",
         "https://ai.google.dev/gemini-api/docs/pricing",
-        "https://ai.google.dev/gemini-api/docs/live-api/best-practices"
+        "https://ai.google.dev/gemini-api/docs/live-api/best-practices",
+        "https://ai.google.dev/gemini-api/docs/models/gemini-2.5-flash-native-audio-preview-12-2025"
       ],
       "freeTier": "Free tier is project-scoped; RPM, input TPM and RPD are model/project-specific and visible in AI Studio. RPD resets at midnight Pacific. Gemma and Gemini Embedding 2/001 have free standard-tier access where listed; free does not mean unlimited.",
       "limits": {
@@ -21,6 +22,30 @@
         "rpd": "dashboard/project-specific",
         "dailyReset": "midnight America/Los_Angeles"
       },
+      "publishedExamples": [
+        {
+          "label": "pricing free standard",
+          "modelFamily": "Gemini 2.5 Flash",
+          "modelId": "gemini-2.5-flash",
+          "freeStandardModalities": ["text", "image", "video", "audio"],
+          "source": "pricing"
+        },
+        {
+          "label": "pricing free standard",
+          "modelFamily": "Gemini 2.5 Flash-Lite",
+          "modelId": "gemini-2.5-flash-lite",
+          "freeStandardModalities": ["text", "image", "video"],
+          "source": "pricing"
+        },
+        {
+          "label": "Live API native audio free modality",
+          "modelFamily": "Gemini 2.5 Flash Native Audio (Live API)",
+          "modelId": "gemini-2.5-flash-native-audio-preview-12-2025",
+          "freeModalities": ["audio"],
+          "structuredOutputs": "unsupported",
+          "source": "pricing-and-model-card"
+        }
+      ],
       "resetSemantics": "RPD resets at midnight America/Los_Angeles; RPM/TPM are dashboard/project/model-specific windows",
       "freeStatus": "conditional",
       "longTermFree": "conditional"
@@ -32,15 +57,35 @@
         "https://openrouter.ai/docs/faq",
         "https://openrouter.ai/docs/guides/routing/model-variants/free",
         "https://openrouter.ai/docs/guides/routing/provider-selection",
-        "https://openrouter.ai/docs/guides/routing/model-fallbacks"
+        "https://openrouter.ai/docs/guides/routing/model-fallbacks",
+        "https://openrouter.ai/blog/tutorials/free-llm-apis-compared/"
       ],
-      "freeTier": "Free variants are zero-cost but availability and limits vary. The current Free plan documents 50 requests/day; higher limits depend on account/credit status and are not assumed by this project. No universal free RPM/TPM is published.",
+      "freeTier": "Free variants are zero-cost but availability and limits vary. The current Free plan documents 50 requests/day; an official blog example shows 20 RPM and 1,000 requests/day after at least 10 USD in credits. These values remain account/credit conditional; no universal free TPM is published.",
       "limits": {
         "scope": "account-and-model-variant",
         "rpd": "50 on the current Free plan; higher limits account-specific",
-        "rpm": "not-published",
+        "rpm": "20 in official blog example; account-specific",
         "tpm": "not-published"
       },
+      "publishedExamples": [
+        {
+          "label": "official blog free-account example",
+          "accountState": "free account",
+          "rpd": 50,
+          "rpm": 20,
+          "source": "official-blog"
+        },
+        {
+          "label": "official blog credit-threshold example",
+          "accountState": "at least 10 USD in credits",
+          "creditsThresholdUsd": 10,
+          "rpd": 1000,
+          "rpm": 20,
+          "source": "official-blog"
+        }
+      ],
+      "accountScope": "global-account",
+      "keyPolicy": "Additional API keys do not multiply the account-wide free quota",
       "resetSemantics": "Free-plan 50 requests/day bucket; reset timing and higher account/credit limits are not published",
       "freeStatus": "conditional",
       "longTermFree": "conditional"
@@ -50,16 +95,26 @@
       "staleAfterSeconds": 604800,
       "urls": [
         "https://build.nvidia.com/models",
-        "https://docs.api.nvidia.com/nim/docs/run-anywhere",
-        "https://forums.developer.nvidia.com/t/nvidia-nim-faq/300317"
+        "https://docs.api.nvidia.com/nim/docs/api-quickstart",
+        "https://build.nvidia.com/settings/api-key",
+        "https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf"
       ],
-      "freeTier": "Developer hosted NIM endpoints are available for research/development while eligible; the catalog has a Free Endpoint filter. Exact request limits vary by model and account and are shown in the account dashboard.",
+      "freeTier": "Developer hosted NIM endpoints are available for research/development while eligible; the catalog has a Free Endpoint filter. Exact request limits are trial/account/model-specific and are shown in the account dashboard.",
       "limits": {
         "scope": "account-model-concurrency",
         "rpm": "dashboard/model-specific",
         "tpm": "not-published",
         "rpd": "not-published"
       },
+      "publishedExamples": [
+        {
+          "label": "catalog Free Endpoint filter observation",
+          "asOf": "2026-08-24",
+          "filter": "Free Endpoint",
+          "endpointCount": 58,
+          "source": "official-model-catalog"
+        }
+      ],
       "resetSemantics": "No public RPM/TPM/RPD reset; Free Endpoint eligibility and quotas are model/account dashboard-specific",
       "freeStatus": "conditional",
       "longTermFree": "conditional"
@@ -75,6 +130,59 @@
         "tpm": "model-specific",
         "rpd": "model-specific"
       },
+      "publishedExamples": [
+        {
+          "label": "Free Plan published example",
+          "modelId": "canopylabs/orpheus-arabic-saudi",
+          "scope": "organization-model",
+          "rpm": 10,
+          "rpd": 100,
+          "tpm": "1.2K",
+          "tpd": "3.6K",
+          "source": "rate-limits"
+        },
+        {
+          "label": "Free Plan published example",
+          "modelId": "groq/compound",
+          "scope": "organization-model",
+          "rpm": 30,
+          "rpd": 250,
+          "tpm": "70K",
+          "source": "rate-limits"
+        },
+        {
+          "label": "Free Plan published example",
+          "modelId": "openai/gpt-oss-120b",
+          "scope": "organization-model",
+          "rpm": 30,
+          "rpd": "1K",
+          "tpm": "8K",
+          "tpd": "200K",
+          "source": "rate-limits"
+        },
+        {
+          "label": "Free Plan published example",
+          "modelId": "whisper-large-v3",
+          "scope": "organization-model",
+          "rpm": 20,
+          "rpd": "2K",
+          "ash": "7.2K",
+          "asd": "28.8K",
+          "source": "rate-limits"
+        }
+      ],
+      "rateLimitHeaders": {
+        "scope": "organization-model",
+        "telemetry": [
+          "retry-after",
+          "x-ratelimit-limit-requests",
+          "x-ratelimit-limit-tokens",
+          "x-ratelimit-remaining-requests",
+          "x-ratelimit-remaining-tokens",
+          "x-ratelimit-reset-requests",
+          "x-ratelimit-reset-tokens"
+        ]
+      },
       "resetSemantics": "Provider documents rolling rate-limit windows and response headers; exact organization/model values must be read from the account Limits page",
       "freeStatus": "conditional",
       "longTermFree": "conditional"
@@ -89,6 +197,36 @@
         "rpm": "model-specific",
         "tpm": "model-specific",
         "rpd": "model-specific-or-credit-bound"
+      },
+      "publishedExamples": [
+        {
+          "label": "Free Trial published example",
+          "modelId": "gpt-oss-120b",
+          "rpm": 5,
+          "tpm": "30K",
+          "tph": "1M",
+          "tpd": "1M",
+          "imageRequestsPerRequest": 2,
+          "imageMaxMegabytes": 4,
+          "source": "rate-limits"
+        },
+        {
+          "label": "Free Trial published example",
+          "modelId": "gemma-4-31b",
+          "rpm": 5,
+          "tpm": "30K",
+          "tph": "1M",
+          "tpd": "1M",
+          "imageRequestsPerRequest": 2,
+          "imageMaxMegabytes": 4,
+          "source": "rate-limits"
+        }
+      ],
+      "freeTrial": {
+        "creditsUsd": 5,
+        "expiresAfterDays": 30,
+        "renews": false,
+        "permanentFreeTier": false
       },
       "resetSemantics": "Continuous token-bucket replenishment; Free Trial credits expire after 30 days and do not renew",
       "freeStatus": "trial-only",
@@ -113,14 +251,14 @@
       "verifiedAt": "2026-08-24",
       "staleAfterSeconds": 604800,
       "urls": ["https://antigravity.google/docs/plans"],
-      "freeTier": "Quota is workload/capacity based with weekly or rolling refreshes; no fixed public RPM/TPM/RPD table.",
+      "freeTier": "Free access is quota/capacity based with a weekly refresh; no fixed public RPM/TPM/RPD table.",
       "limits": {
         "scope": "account-plan-workload",
         "rpm": "not-published",
         "tpm": "not-published",
         "rpd": "not-published"
       },
-      "resetSemantics": "Baseline quota refreshes weekly for free accounts; Pro/Ultra quotas refresh every five hours until weekly limits; workload/capacity based",
+      "resetSemantics": "Free-account quota refreshes weekly; capacity and workload availability can vary, and no fixed RPM/TPM/RPD is published",
       "freeStatus": "conditional",
       "longTermFree": "conditional"
     }
