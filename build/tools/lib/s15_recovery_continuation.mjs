@@ -218,6 +218,32 @@ function validateTypedQueueProjection({typedQueues, gaps, rows, queues, batchHas
   const expected = new Map([...gapByName.entries()]
     .map(([name, gap]) => [name, inferenceQueueForGap(gap)])
     .filter(([, queueName]) => queueName));
+  // An exact dispatch-summary continuation is intentionally narrower than the
+  // broad quality-gap document.  Its sealed units are the authority for the
+  // provider queues, including when reconciliation has already removed those
+  // allocation names from the broad projection.  Keep the fallback scoped to
+  // the two provider-bound queue classes; anything outside the broad gaps or
+  // this sealed set remains foreign and fails closed.
+  const exactExpected = new Map();
+  if (exactFrontier?.summary && typeof exactFrontier.summary === "object" && Array.isArray(exactFrontier.summary.units)) {
+    for (const unit of exactFrontier.summary.units) {
+      const allocationIds = Array.isArray(unit?.allocationIds)
+        ? [...new Set(unit.allocationIds.map(value => String(value || "").trim()).filter(Boolean))]
+        : [];
+      if (allocationIds.length !== 1) continue;
+      const capability = String(unit?.capability || "").trim();
+      const modality = String(unit?.modality || "").trim().toLowerCase();
+      const queueName = capability === "temporal-video-review" || modality === "video"
+        ? "actionWindow"
+        : capability === "image-semantic" || modality === "image"
+          ? "ambiguousReview"
+          : null;
+      if (!queueName) throw new Error(`S15 exact continuation frontier unit has no typed queue classification: ${allocationIds[0]}`);
+      const prior = exactExpected.get(allocationIds[0]);
+      if (prior && prior !== queueName) throw new Error(`S15 exact continuation frontier queue classification conflicts: ${allocationIds[0]}`);
+      exactExpected.set(allocationIds[0], queueName);
+    }
+  }
   const seen = new Set();
   const providerSeen = new Set();
   for (const [queueName, queueRows] of Object.entries(typedQueues || {})) {
@@ -225,10 +251,11 @@ function validateTypedQueueProjection({typedQueues, gaps, rows, queues, batchHas
     for (const row of queueRows) {
       const allocationId = String(row?.allocationId || row?.name || "").trim();
       if (!allocationId) throw new Error(`S15 continuation typed frontier row requires an allocation id: ${queueName}`);
-      if (!gapByName.has(allocationId)) throw new Error(`S15 continuation typed frontier contains a foreign allocation: ${allocationId}`);
+      if (!gapByName.has(allocationId) && !exactExpected.has(allocationId))
+        throw new Error(`S15 continuation typed frontier contains a foreign allocation: ${allocationId}`);
       if (seen.has(allocationId)) throw new Error(`S15 continuation typed frontier contains duplicate allocation: ${allocationId}`);
       seen.add(allocationId);
-      const expectedQueue = expected.get(allocationId);
+      const expectedQueue = exactExpected.get(allocationId) || expected.get(allocationId);
       if (expectedQueue && expectedQueue !== queueName)
         throw new Error(`S15 continuation typed frontier queue classification mismatch: ${allocationId}`);
       if (!expectedQueue && ["ambiguousReview", "actionWindow"].includes(queueName))
@@ -242,7 +269,7 @@ function validateTypedQueueProjection({typedQueues, gaps, rows, queues, batchHas
   for (const row of rows) {
     const allocationId = String(row?.allocationId || "").trim();
     const queueName = queues.ambiguousReview.includes(row) ? "ambiguousReview" : "actionWindow";
-    const expectedQueue = expected.get(allocationId);
+    const expectedQueue = exactExpected.get(allocationId) || expected.get(allocationId);
     if (!expectedQueue) throw new Error(`S15 continuation typed frontier contains a foreign or non-inference allocation: ${allocationId}`);
     if (expectedQueue !== queueName) throw new Error(`S15 continuation typed frontier queue classification mismatch: ${allocationId}`);
   }

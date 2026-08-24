@@ -174,5 +174,68 @@ assert.throws(
   /duplicate allocation|queue classification mismatch/,
 );
 
+// Reconciliation may remove an exact unit from the broad quality-gap projection
+// before the continuation is restarted.  The sealed summary remains the only
+// permitted provider frontier; its two exact allocations must still compile,
+// while a name present in neither source remains foreign.
+{
+  const candidatesFile = path.join(root, "assets/history/_review/candidates.json");
+  const currentCandidates = JSON.parse(fs.readFileSync(candidatesFile, "utf8"));
+  currentCandidates.items.image_exact_allocation = {
+    mediaType: "image",
+    candidates: [{id: "img:exact", mediaType: "image", localPreview: imagePath, reviewEvidence: {batchHash, artifactSha256: imageSha}}],
+  };
+  currentCandidates.items.action_exact_allocation = {
+    mediaType: "video",
+    candidates: [{id: "vid:exact", mediaType: "video", localStrip: videoPath, reviewEvidence: {batchHash, artifactSha256: videoSha}}],
+  };
+  write("assets/history/_review/candidates.json", currentCandidates);
+  write("assets/history/_review/shortlist_gaps.json", {
+    episode,
+    batchHash,
+    gaps: [
+      {name: "assignment_gap", classification: "global_assignment_conflict"},
+      {name: "semantic_gap", classification: "semantic-gap"},
+    ],
+  });
+  const exactOnlyProjection = {
+    ambiguousReview: [{name: "image_exact_allocation", normalizedReason: "REVIEW_NOT_COMPLETED", mediaType: "image", shortlistCandidateIds: ["img:exact"]}],
+    actionWindow: [{name: "action_exact_allocation", normalizedReason: "ACTION_WINDOW_MISSING", mediaType: "video", shortlistCandidateIds: ["vid:exact"]}],
+  };
+  const exactOnlyFrontier = {
+    summaryPath: "build/runtime/maintenance/s15_exact_dispatch_summary.json",
+    summarySha256: "d".repeat(64),
+    summary: {
+      status: "read-only-plan",
+      stage: "S15",
+      batchHash,
+      units: [
+        {candidateId: "img:exact", artifactHash: imageSha, reviewContract: "s15-image-semantic-v1:test", capability: "image-semantic", modality: "image", allocationIds: ["image_exact_allocation"]},
+        {candidateId: "vid:exact", artifactHash: videoSha, reviewContract: "gemini-live-temporal-review-v1:test", capability: "temporal-video-review", modality: "video", allocationIds: ["action_exact_allocation"]},
+      ],
+    },
+  };
+  const exactOnly = createS15RecoveryContinuation({
+    ...common,
+    expectedGapSha256: null,
+    tokenFactory: () => "s15-exact-only-frontier-token",
+    typedQueues: exactOnlyProjection,
+    exactFrontier: exactOnlyFrontier,
+  });
+  assert.equal(exactOnly.manifest.frontier.pairCount, 2, "sealed exact units absent from broad gaps remain the only provider frontier");
+  assert.deepEqual(exactOnly.manifest.exactFrontier.allocationIds, ["action_exact_allocation", "image_exact_allocation"]);
+  assert.throws(
+    () => createS15RecoveryContinuation({
+      ...common,
+      expectedGapSha256: null,
+      tokenFactory: () => "s15-exact-only-foreign-token",
+      typedQueues: {...exactOnlyProjection, assignmentConflict: [{name: "foreign_exact_allocation"}]},
+      exactFrontier: exactOnlyFrontier,
+    }),
+    /foreign allocation/,
+    "exact continuation rejects names absent from both the broad and sealed frontiers",
+  );
+}
+
 fs.rmSync(root, {recursive: true, force: true});
 console.log("test_s15_typed_frontier_projection: PASS (mixed gaps, exact inference subset, taxonomy metadata, fail-closed foreign/extra rows)");
