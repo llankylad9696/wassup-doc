@@ -99,6 +99,13 @@ export const TYPED_MANIFEST_RECOVERY_REASONS = new Set([
   S15_EXACT_SUCCESSOR_DAG_REASON,
 ]);
 
+// Exact successor continuations have their own manifest validation, activation and
+// provider-bound frontier path below.  They must not be reclassified by the legacy
+// typed-manifest projection, which would rebuild the historical gap queue and mint a
+// replacement successor before the sealed continuation can run.
+export const isGenericTypedManifestRecoveryReason = reason =>
+  TYPED_MANIFEST_RECOVERY_REASONS.has(reason) && reason !== S15_EXACT_CONTINUATION_REASON;
+
 /** A failed S15 review may have produced a current conflict-directed frontier request whose
  * missing artifacts are the only reason the stage cannot finish. This helper is intentionally
  * map-declared and hash/episode/pair bound: an old request, foreign episode, malformed pair, or
@@ -2021,7 +2028,7 @@ export function postFrontierMaterializationEligibility({root, job, failure = job
   const claimed = recovery && typeof recovery === "object" ? recovery : null;
   if (!claimed && state.status !== "failed-nonretryable") return null;
   const priorReason = state.terminalRecovery?.reason;
-  if (!claimed && !TYPED_MANIFEST_RECOVERY_REASONS.has(priorReason)) return null;
+  if (!claimed && !isGenericTypedManifestRecoveryReason(priorReason)) return null;
   const recoveryHistory = [
     ...(Array.isArray(state.terminalRecoveryHistory) ? state.terminalRecoveryHistory : []),
     state.terminalRecovery,
@@ -6987,7 +6994,7 @@ export class AutopilotSupervisor {
           return currentManifest?.batchHash !== currentCandidates?.batchHash;
         } catch { return true; }
       })();
-      if (!dryRun && before.id === "S15" && TYPED_MANIFEST_RECOVERY_REASONS.has(terminalRecovery?.reason) && qualityGapMeta && qualityGapFile && (sourceRefreshLedgerManifestNeedsRebuild || !["manifested", "frontier-materialized"].includes(typedRecoveryState?.status))) {
+      if (!dryRun && before.id === "S15" && isGenericTypedManifestRecoveryReason(terminalRecovery?.reason) && qualityGapMeta && qualityGapFile && (sourceRefreshLedgerManifestNeedsRebuild || !["manifested", "frontier-materialized"].includes(typedRecoveryState?.status))) {
         const currentGap = (() => { try { return readJson(qualityGapFile); } catch { return null; } })();
         const candidateSheet = (() => { try { return readJson(path.join(this.root, "assets/history/_review/candidates.json")); } catch { return null; } })();
         const candidateItems = candidateSheet?.items || {};
@@ -7115,7 +7122,7 @@ export class AutopilotSupervisor {
       // S15 again. Existing verdicts are reused; at most one candidate is activated per assignment
       // or semantic gap, while action-window rows remain bound to their already materialized
       // sources. This prevents the old full-review replay loop.
-      if (!dryRun && before.id === "S15" && TYPED_MANIFEST_RECOVERY_REASONS.has(terminalRecovery?.reason) && typedRecoveryState?.status === "manifested") {
+      if (!dryRun && before.id === "S15" && isGenericTypedManifestRecoveryReason(terminalRecovery?.reason) && typedRecoveryState?.status === "manifested") {
         const recoveryPath = path.join(this.root, "assets", "history", "_review", "typed_review_gap_recovery.json");
         const manifest = (() => { try { return readJson(recoveryPath); } catch { return null; } })();
         const candidateSheet = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "candidates.json")); } catch { return null; } })();

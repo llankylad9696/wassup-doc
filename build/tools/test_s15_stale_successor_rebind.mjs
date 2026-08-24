@@ -7,6 +7,7 @@ import path from "node:path";
 import {
   S15_EXACT_SUCCESSOR_DAG_REASON,
   exactS15SuccessorDagEligibility,
+  isGenericTypedManifestRecoveryReason,
   successorS15ContinuationPatch,
   terminalRepairEligibility,
 } from "./lib/autopilot_supervisor.mjs";
@@ -109,6 +110,9 @@ function fixture() {
 }
 
 const f = fixture();
+assert.equal(isGenericTypedManifestRecoveryReason("bounded S15 exact recovery continuation"), false, "exact successor continuation bypasses the legacy typed-manifest projection");
+assert.equal(isGenericTypedManifestRecoveryReason("bounded S15 exact successor DAG continuation"), true, "uncompiled exact successor receipts remain eligible for their bootstrap path");
+assert.equal(isGenericTypedManifestRecoveryReason("bounded S15 typed frontier activation"), true, "ordinary typed frontier activation retains the generic projection path");
 const beforeStale = sha(fs.readFileSync(f.staleManifestFile));
 const beforePrior = sha(fs.readFileSync(path.join(f.root, "assets/history/_review/typed_review_gap_recovery.json")));
 const eligible = exactS15SuccessorDagEligibility({root: f.root, job: f.job, failure: f.failure});
