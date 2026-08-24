@@ -139,6 +139,70 @@ try {
   assert.equal(provenanceResult.routeProvenance.actualResolvedProvider, "gemini");
   assert.equal(provenanceResult.routeProvenance.actualResolvedModel, GEMINI_LIVE_MODEL);
 
+  // The provider boundary must not recover sealed edge identity from nested review units. Both
+  // missing top-level fields fail before SDK construction/provider invocation, even when the
+  // nested unit is complete. payloadArtifactHash remains an independent transport identity.
+  const nestedTemporalUnit = {
+    allocationId: "allocation:live-provenance-guard",
+    candidateId: "candidate:fixture-live",
+    artifactHash: "f".repeat(64),
+    reviewContract: "s15-temporal-fallback-v1",
+    capability: "temporal-video-review",
+  };
+  let provenanceGuardCalls = 0;
+  const provenanceGuardRoute = {
+    requestedCapability: "temporal-video-review",
+    routeId: "direct-qualified-gemini-live-adapter",
+    requestedProvider: "gemini",
+    requestedModel: GEMINI_LIVE_MODEL,
+    adapterContractVersion: GEMINI_LIVE_TEMPORAL_CONTRACT,
+    qualificationFingerprint: "fixture-qualification-fingerprint",
+    candidateId: "candidate:fixture-live",
+    artifactHash: "f".repeat(64),
+    payloadArtifactHash: "p".repeat(64),
+    reviewUnits: [nestedTemporalUnit],
+  };
+  const missingCandidate = await runGeminiLiveTemporalReview({
+    root: qualificationRoot,
+    episode: "fixture-episode",
+    frames: provenanceFrames,
+    qualificationProbe: true,
+    routeProvenance: {...provenanceGuardRoute, candidateId: undefined},
+    aiFactory: async () => { provenanceGuardCalls += 1; throw new Error("provider must not be called without top-level candidate identity"); },
+  });
+  assert.equal(missingCandidate.errorClass, "resolved-provider-mismatch");
+  assert.equal(provenanceGuardCalls, 0, "missing top-level candidate identity must fail before Live SDK/provider invocation");
+  const missingArtifact = await runGeminiLiveTemporalReview({
+    root: qualificationRoot,
+    episode: "fixture-episode",
+    frames: provenanceFrames,
+    qualificationProbe: true,
+    routeProvenance: {...provenanceGuardRoute, artifactHash: "not-a-sha256"},
+    aiFactory: async () => { provenanceGuardCalls += 1; throw new Error("provider must not be called without top-level sealed artifact hash"); },
+  });
+  assert.equal(missingArtifact.errorClass, "resolved-provider-mismatch");
+  assert.equal(provenanceGuardCalls, 0, "invalid top-level sealed artifact hash must fail before Live SDK/provider invocation");
+  const validCompleteRoute = await runGeminiLiveTemporalReview({
+    root: qualificationRoot,
+    episode: "fixture-episode",
+    frames: provenanceFrames,
+    qualificationProbe: true,
+    routeProvenance: provenanceGuardRoute,
+    aiFactory: async () => ({
+      live: {
+        connect: async ({callbacks}) => {
+          callbacks.onmessage({setupComplete: {}});
+          return {
+            sendRealtimeInput: (input) => { if (input.video) callbacks.onmessage({toolCall: {functionCalls: [{id: "complete-route", name: "submitTemporalObservation", args: {semanticMatch: true, actionPresent: true, positiveFrameIndices: [0, 1, 2], confidence: 0.95, rejectReason: null}}]}}); },
+            sendToolResponse: () => {},
+            close: () => {},
+          };
+        },
+      },
+    }),
+  });
+  assert.equal(validCompleteRoute.ok, true, "complete top-level and nested temporal edge identity remains admissible");
+
   // The real SDK resolves connect() only after the setupComplete callback.  A setup marker can
   // therefore win the first boundary race even though the actual Live Session is returned one
   // tick later.  The adapter must await that session rather than treating the marker as one.

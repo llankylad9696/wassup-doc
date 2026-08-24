@@ -11,6 +11,22 @@ export const TEMPORAL_SCORECARD_COMPANION_ROLE = "temporal-scorecard-companion";
 
 const normalizedIdentity = (value) => String(value ?? "").trim().toLowerCase();
 const sameIdentity = (left, right) => left != null && right != null && normalizedIdentity(left) === normalizedIdentity(right);
+const candidateIdentity = (value) => typeof value === "string" && value.trim().length > 0;
+const artifactIdentity = (value) => typeof value === "string" && /^[a-f0-9]{64}$/i.test(value.trim());
+
+function sealedTemporalEdgeIdentity(route, label = "sealed temporal route") {
+  if (!candidateIdentity(route?.candidateId)) {
+    return {ok: false, reason: `${label} is missing its top-level candidate identity`};
+  }
+  if (!artifactIdentity(route?.artifactHash)) {
+    return {ok: false, reason: `${label} is missing a valid top-level sealed artifact hash`};
+  }
+  return {
+    ok: true,
+    candidateId: route.candidateId.trim(),
+    artifactHash: route.artifactHash.trim().toLowerCase(),
+  };
+}
 
 /** Validate one temporal adjudicator's requested/actual identity and sealed artifact binding. */
 export function temporalAuthoritativeProvenanceValid(provenance = {}, {
@@ -53,34 +69,49 @@ export function temporalAuthoritativeProvenanceValid(provenance = {}, {
 export function validateSealedReviewCapability({route = {}} = {}) {
   const units = Array.isArray(route?.reviewUnits) ? route.reviewUnits : [];
   const temporalUnits = units.filter(unit => normalizedIdentity(unit?.capability) === "temporal-video-review");
-  if (!temporalUnits.length) return {ok: true, role: route?.inferenceRole || "authoritative"};
   const requestedCapability = normalizedIdentity(route?.requestedCapability || route?.capability);
+  // First-time qualification probes intentionally carry the temporal capability but no sealed
+  // exact edge. Keep that unsealed path available to the fixture adapter; identity requirements
+  // begin only once a dispatch seal or temporal review unit makes the work authoritative.
+  const sealedTemporalWork = Boolean(route?.dispatchSeal) || temporalUnits.length > 0;
+  if (!sealedTemporalWork && (requestedCapability === "temporal-video-review" || (requestedCapability === "image-semantic" && route?.inferenceRole === TEMPORAL_SCORECARD_COMPANION_ROLE))) {
+    return {ok: true, role: route?.inferenceRole || "authoritative"};
+  }
   if (requestedCapability === "temporal-video-review") {
+    const routeIdentity = sealedTemporalEdgeIdentity(route);
+    if (!routeIdentity.ok) return routeIdentity;
     if (!String(route?.qualificationFingerprint || "").trim()) return {ok: false, reason: "sealed temporal route is missing its qualification fingerprint"};
     const temporal = temporalAuthoritativeProvenanceValid(route);
     if (!temporal.ok) return {ok: false, reason: temporal.reason};
     for (const unit of temporalUnits) {
-      if (unit?.candidateId != null && route?.candidateId != null && String(unit.candidateId) !== String(route.candidateId)) return {ok: false, reason: "temporal route candidate identity does not match the sealed review unit"};
-      if (unit?.artifactHash && route?.artifactHash && normalizedIdentity(unit.artifactHash) !== normalizedIdentity(route.artifactHash)) return {ok: false, reason: "temporal route artifact hash does not match the sealed review unit"};
+      if (!candidateIdentity(unit?.candidateId) || String(unit.candidateId).trim() !== routeIdentity.candidateId) return {ok: false, reason: "temporal route candidate identity does not match the sealed review unit"};
+      if (!artifactIdentity(unit?.artifactHash) || normalizedIdentity(unit.artifactHash) !== routeIdentity.artifactHash) return {ok: false, reason: "temporal route artifact hash does not match the sealed review unit"};
     }
     return {ok: true, role: "authoritative"};
   }
   if (requestedCapability === "image-semantic" && route?.inferenceRole === TEMPORAL_SCORECARD_COMPANION_ROLE) {
+    const routeIdentity = sealedTemporalEdgeIdentity(route, "temporal scorecard companion");
+    if (!routeIdentity.ok) return routeIdentity;
     const parent = route?.parentTemporalProvenance;
     if (!parent || typeof parent !== "object" || Array.isArray(parent)) return {ok: false, reason: "temporal scorecard companion is missing its parent temporal provenance"};
+    const parentIdentity = sealedTemporalEdgeIdentity(parent, "temporal scorecard companion parent");
+    if (!parentIdentity.ok) return parentIdentity;
+    if (parentIdentity.candidateId !== routeIdentity.candidateId) return {ok: false, reason: "temporal scorecard companion parent candidate identity does not match the sealed route"};
+    if (parentIdentity.artifactHash !== routeIdentity.artifactHash) return {ok: false, reason: "temporal scorecard companion parent artifact hash does not match the sealed route"};
     const parentCheck = temporalAuthoritativeProvenanceValid(parent, {
-      candidateId: route?.candidateId,
-      artifactHash: route?.artifactHash,
+      candidateId: routeIdentity.candidateId,
+      artifactHash: routeIdentity.artifactHash,
       requireActual: true,
       requireEvidenceIdentity: true,
     });
     if (!parentCheck.ok) return {ok: false, reason: parentCheck.reason};
     for (const unit of temporalUnits) {
-      if (String(unit?.candidateId || "") !== String(parent?.candidateId || route?.candidateId || "")) return {ok: false, reason: "temporal scorecard companion parent does not bind every sealed candidate"};
-      if (normalizedIdentity(unit?.artifactHash) !== normalizedIdentity(parent?.artifactHash || route?.artifactHash)) return {ok: false, reason: "temporal scorecard companion parent does not bind every sealed artifact"};
+      if (!candidateIdentity(unit?.candidateId) || String(unit.candidateId).trim() !== routeIdentity.candidateId || String(unit.candidateId).trim() !== parentIdentity.candidateId) return {ok: false, reason: "temporal scorecard companion parent does not bind every sealed candidate"};
+      if (!artifactIdentity(unit?.artifactHash) || normalizedIdentity(unit.artifactHash) !== routeIdentity.artifactHash || normalizedIdentity(unit.artifactHash) !== parentIdentity.artifactHash) return {ok: false, reason: "temporal scorecard companion parent does not bind every sealed artifact"};
     }
     return {ok: true, role: TEMPORAL_SCORECARD_COMPANION_ROLE};
   }
+  if (!temporalUnits.length) return {ok: true, role: route?.inferenceRole || "authoritative"};
   return {ok: false, reason: `sealed temporal review unit cannot use requested capability ${requestedCapability || "missing"} without a typed temporal route`};
 }
 

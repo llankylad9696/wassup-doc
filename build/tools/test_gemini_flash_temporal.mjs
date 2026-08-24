@@ -25,15 +25,23 @@ assert.equal(geminiFlashTemporalLaneState(root, {episode: testEpisode}).qualifie
 process.env.PRODUCTION_AGENT = "agent";
 activateBuildDelegation({root, actor: "agent", reason: "test-only delegated temporal lane circuit", episode: testEpisode, expiresAt: new Date(Date.now() + 60_000).toISOString(), capabilities: ["production-recovery"]});
 authorizeMediaReviewTransmission({root, actor: "agent", reason: "test-only candidate review transmission scope", episodes: [testEpisode], purposes: ["candidate-review"], providers: ["gemini"]});
+let unsealedQualificationCalls = 0;
 const nullTemporalResult = await runGeminiFlashTemporalReview({
   root,
   episode: testEpisode,
   purpose: "candidate-review",
+  qualificationProbe: true,
   frames: [{frameIndex: 0, timestampSec: 0, frameHash: "frame-hash", mimeType: "image/jpeg", base64: "AA=="}],
-  llmTask: async () => null,
+  llmTask: async (_root, _task, input) => {
+    unsealedQualificationCalls += 1;
+    assert.equal(input.routeProvenance.candidateId, undefined, "unsealed Flash qualification route intentionally has no candidate identity");
+    assert.equal(input.routeProvenance.artifactHash, undefined, "unsealed Flash qualification route intentionally has no sealed artifact hash");
+    return null;
+  },
 });
 assert.equal(nullTemporalResult.fallback, true, "null temporal adapter result must fail closed");
 assert.equal(nullTemporalResult.errorClass, "temporal-review-unavailable", "null temporal result must be typed as unavailable");
+assert.equal(unsealedQualificationCalls, 1, "unsealed Flash qualification must reach its fixture adapter without edge identity");
 assert.equal(normalizeTemporalReviewResult(null).fallback, true, "normalizer must convert empty temporal results to a typed outcome");
 assert.equal(normalizeTemporalReviewResult({}).errorClass, "temporal-review-unavailable", "empty temporal adapter result must be typed as unavailable");
 assert.equal(temporalReviewRequired({isVideo: false, actionRequired: true}), false, "image review must not enter the temporal lane");

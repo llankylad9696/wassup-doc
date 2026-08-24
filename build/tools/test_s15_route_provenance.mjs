@@ -82,6 +82,16 @@ const temporalRoute = {
 assert.equal(validateSealedReviewCapability({route: temporalRoute}).ok, true, "native Live identity is valid for a sealed temporal unit");
 assert.equal(validateSealedReviewCapability({route: {
   ...temporalRoute,
+  candidateId: undefined,
+  reviewUnits: [temporalUnit],
+}}).ok, false, "authoritative temporal route cannot inherit its candidate identity from nested review units");
+assert.equal(validateSealedReviewCapability({route: {
+  ...temporalRoute,
+  artifactHash: "not-a-sha256",
+  reviewUnits: [temporalUnit],
+}}).ok, false, "authoritative temporal route requires a valid top-level sealed artifact hash");
+assert.equal(validateSealedReviewCapability({route: {
+  ...temporalRoute,
   requestedCapability: "image-semantic",
   routeId: "direct-qualified-gemini-adapter",
   requestedModel: "gemini-3.5-flash-lite",
@@ -147,6 +157,8 @@ const companionRoute = {
   reviewUnits: [temporalUnit],
 };
 assert.equal(validateSealedReviewCapability({route: companionRoute}).ok, true, "typed image scorecard companion is allowed only with a bound temporal parent");
+assert.equal(validateSealedReviewCapability({route: {...companionRoute, candidateId: undefined}}).ok, false, "temporal scorecard companion cannot inherit its candidate identity from its parent");
+assert.equal(validateSealedReviewCapability({route: {...companionRoute, artifactHash: "not-a-sha256"}}).ok, false, "temporal scorecard companion requires a valid top-level sealed artifact hash");
 assert.equal(validateSealedReviewCapability({route: {...companionRoute, payloadArtifactHash: "p".repeat(64)}}).ok, true, "a temporal companion may bind a native payload hash separately from the sealed review artifact hash");
 assert.equal(validateSealedReviewCapability({route: {...companionRoute, parentTemporalProvenance: null}}).ok, false, "companion without temporal parent provenance fails closed");
 assert.equal(validateSealedReviewCapability({route: {...companionRoute, parentTemporalProvenance: {...temporalParent, actualResolvedModel: "gemini-3.5-flash-lite"}}}).ok, false, "companion with a resolved model mismatch fails closed");
