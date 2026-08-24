@@ -100,6 +100,40 @@ assert.equal(temporalAuthoritativeProvenanceValid(temporalParent, {
   requireActual: true,
   requireEvidenceIdentity: true,
 }).ok, true, "temporal parent provenance carries the complete authoritative identity");
+// Temporal cache admission is bound to the sealed exact-edge artifact, not the native transport
+// payload.  These intentionally differ: a cache row authored for the sealed strip remains valid
+// even when the Live adapter sent a distinct ordered-frame payload, while either payload-bound or
+// foreign-edge provenance must fail closed.
+const sealedTemporalArtifactHash = temporalUnit.artifactHash;
+const temporalTransportPayloadHash = "c".repeat(64);
+assert.notEqual(sealedTemporalArtifactHash, temporalTransportPayloadHash);
+assert.equal(temporalAuthoritativeProvenanceValid({
+  ...temporalParent,
+  artifactHash: sealedTemporalArtifactHash,
+}, {
+  candidateId: temporalUnit.candidateId,
+  artifactHash: sealedTemporalArtifactHash,
+  requireActual: true,
+  requireEvidenceIdentity: true,
+}).ok, true, "valid temporal cache provenance binds to the sealed artifact when payload bytes differ");
+assert.equal(temporalAuthoritativeProvenanceValid({
+  ...temporalParent,
+  artifactHash: temporalTransportPayloadHash,
+}, {
+  candidateId: temporalUnit.candidateId,
+  artifactHash: sealedTemporalArtifactHash,
+  requireActual: true,
+  requireEvidenceIdentity: true,
+}).ok, false, "payload-bound temporal cache provenance cannot suppress a sealed exact-edge review");
+assert.equal(temporalAuthoritativeProvenanceValid({
+  ...temporalParent,
+  artifactHash: "d".repeat(64),
+}, {
+  candidateId: temporalUnit.candidateId,
+  artifactHash: sealedTemporalArtifactHash,
+  requireActual: true,
+  requireEvidenceIdentity: true,
+}).ok, false, "foreign sealed temporal cache provenance fails closed");
 const companionRoute = {
   requestedCapability: "image-semantic",
   inferenceRole: TEMPORAL_SCORECARD_COMPANION_ROLE,

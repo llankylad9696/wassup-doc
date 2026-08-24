@@ -185,6 +185,8 @@ assert.match(reviewerSource, /FRONTIER_ONLY\s*\|\|\s*TARGETED_SOURCE_REPLENISHME
 assert.match(reviewerSource, /FRONTIER_ONLY\s*\?\s*"exact S15 continuation: adaptive widening is disabled"/, "exact recovery must record adaptive widening as disabled");
 assert.match(reviewerSource, /const comparative = LEDGER_RECOVERY_ONLY\s*\|\|\s*exactReviewScope\s*\?\s*null\s*:/, "exact recovery must not enter the unqualified comparative contract");
 assert.match(reviewerSource, /const exactActionRequired\s*=\s*exactReviewScope[\s\S]*temporal-video-review/, "sealed capability must own temporal eligibility");
+assert.match(reviewerSource, /const temporalCacheRequired\s*=\s*isVideo\s*&&\s*\(exactReviewScope\s*\?\s*exactActionRequired\s*===\s*true\s*:\s*actionRequiredFor\(record\)\)/, "temporal cache remains required for exact and non-exact action-required video");
+assert.match(reviewerSource, /temporalAuthoritativeProvenanceValid\(cachedTemporalAuthoredBy,\s*\{[\s\S]*artifactHash:\s*sealedArtifactHash/, "temporal cache provenance is checked against the sealed exact-edge artifact, not transport payload bytes");
 assert.match(reviewerSource, /temporalReviewRequired\(\{isVideo, actionRequired: exactReviewScope \? exactActionRequired/, "image-semantic video units must not enter the temporal lane");
 assert.match(reviewerSource, /buildReview\(record, candidate, \{actionRequiredOverride: exactReviewScope/, "image-semantic video units must use strip semantics at the artifact boundary");
 assert.match(reviewerSource, /isS15VerifierEdgeExcluded\(selectionDoc\.verifierExclusions/, "checkpoint/cache reuse must reject canonical verifier exclusions before ledger/provider work");

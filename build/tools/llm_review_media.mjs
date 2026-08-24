@@ -1616,7 +1616,12 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
   const temporalCacheRequired = isVideo && (exactReviewScope ? exactActionRequired === true : actionRequiredFor(record));
   const ledgerTemporalValid = !temporalCacheRequired || temporalAuthoritativeProvenanceValid(cachedTemporalAuthoredBy, {
     candidateId: candidate.id,
-    artifactHash: contentSha256,
+    // The authoritative temporal verdict is bound to the sealed exact-edge artifact.  For
+    // action-required video the native transport payload may be a different byte sequence
+    // (for example, an ordered-frame packet), so contentSha256 is telemetry/input identity only.
+    // Comparing the cache against it would reject valid temporal evidence or, worse, admit a
+    // verdict whose provenance is bound to a different sealed edge.
+    artifactHash: sealedArtifactHash,
     requireActual: true,
     requireEvidenceIdentity: true,
   }).ok;
