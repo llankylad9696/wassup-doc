@@ -5,8 +5,8 @@ This report records a read-only review of official provider documentation and th
 ## Inventory snapshot
 
 - Endpoint: `http://localhost:20128`
-- Inventory generated: `2026-08-24T03:12:54.215Z`
-- Connections: 32 total; 29 active; 3 error (`firecrawl`, `jina-reader`, `sambanova`)
+- Inventory generated: `2026-08-24T07:17:20.000Z`
+- Connections: 32 total; 30 active; 2 error (`jina-reader`, `sambanova`)
 - Free candidates: 39 total (Gemini 16, NVIDIA 5, OpenRouter 18); 0 enabled; 0 qualified
 - `transmissionOpened=false` and `routingMutation=false`
 
@@ -17,7 +17,7 @@ This report records a read-only review of official provider documentation and th
 3. OpenRouter exposes many free variants, but the current Free plan is 50 requests/day account-wide. Free variants are low-limit and not generally production-suitable; no universal free TPM is published. The local 18 candidates remain disabled because provider/model/project provenance is not proven.
 4. Groq is a healthy optional accelerator with model-specific Free Plan examples (for example, compound 30 RPM/250 RPD/70K TPM and GPT-OSS-120B 30 RPM/1K RPD/8K TPM/200K TPD). It is not currently a free candidate in the inventory and cannot become authoritative by documentation alone.
 5. Cerebras Free Trial is not durable: $5 credits expire after 30 days and do not renew (5 RPM/30K TPM/1M TPH/1M TPD on listed trial models).
-6. Firecrawl and Jina are source/embedding utilities, not S15 media-review authorities. Firecrawl Free is 1,000 monthly credits with endpoint RPM caps; Jina docs expose conflicting endpoint limits, so use the conservative Reader/Embeddings values until live telemetry resolves them. Both current connections are error.
+6. Firecrawl and Jina are source/embedding utilities, not S15 media-review authorities. Firecrawl Free is 1,000 monthly credits with endpoint RPM caps; Jina docs expose conflicting endpoint limits, so use the conservative Reader/Embeddings values until live telemetry resolves them. Firecrawl is currently healthy; Jina remains error.
 7. SambaNova publishes 20 RPM/20 RPD/200K TPD for selected Free Tier models, but the current connection is error and preview models are mutable. Antigravity is weekly/capacity-based with no fixed RPM/TPM/RPD. BluesMinds has a permanent Free plan (20 RPM, 300/day, 500 non-expiring signup credits), but exact model/contract qualification remains required.
 8. AgentRouter is a paid wallet gateway; OpenCode Go is paid with spend caps and only a temporary Ox Alpha Free fallback. Neither is a durable free lane. Pollinations is balance/BYOP-bound with no documented free quota.
 

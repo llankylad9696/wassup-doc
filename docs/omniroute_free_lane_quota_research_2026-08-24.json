@@ -6,11 +6,11 @@
   "scope": "OmniRoute-connected providers and free candidates visible in build/runtime/maintenance/omniroute_free_lane_inventory.json",
   "inventorySnapshot": {
     "path": "build/runtime/maintenance/omniroute_free_lane_inventory.json",
-    "generatedAt": "2026-08-24T03:12:54.215Z",
+    "generatedAt": "2026-08-24T07:17:20.000Z",
     "endpoint": "http://localhost:20128",
     "transmissionOpened": false,
     "routingMutation": false,
-    "connections": { "total": 32, "active": 29, "error": 3, "errorProviders": ["firecrawl", "jina-reader", "sambanova"] },
+    "connections": { "total": 32, "active": 30, "error": 2, "errorProviders": ["jina-reader", "sambanova"] },
     "freeCandidates": { "total": 39, "byProvider": { "gemini": 16, "nvidia": 5, "openrouter": 18 }, "enabled": 0, "qualified": 0 }
   },
   "policy": {
@@ -69,13 +69,13 @@
     },
     {
       "provider": "firecrawl",
-      "inventory": { "connections": 1, "active": 0, "error": 1, "freeCandidates": 0 },
+      "inventory": { "connections": 1, "active": 1, "error": 0, "freeCandidates": 0 },
       "limits": { "scope": "team-key endpoint", "rpm": { "scrape": 10, "map": 10, "crawl": 2, "search": 10, "agent": 2, "status": 500 }, "tpm": "not published", "rpd": "keyless per-IP daily cap not published", "reset": "monthly credit allowance; endpoint windows and response headers" },
       "freeAllowance": "1,000 credits/month (1 credit/page for scrape/crawl/map; search 2 credits/10 results; agent preview 5 free daily runs)",
       "capabilities": { "documentedModalities": ["web source acquisition"], "structuredOutput": "endpoint/feature-specific", "streaming": "not relevant to S15 review", "embedding": "not a media-review embedding authority" },
       "freeDurability": "conditional monthly allowance; credits do not roll over on self-serve plans",
       "sources": ["https://docs.firecrawl.dev/rate-limits", "https://www.firecrawl.dev/pricing"],
-      "decision": "Web-source lane only. Current connection is error and must not be used until health recovers; never substitute it for media review."
+      "decision": "Web-source lane only. Connection is currently healthy, but it must never substitute for media review; keep source acquisition separate from S15 authority."
     },
     {
       "provider": "jina-reader",
