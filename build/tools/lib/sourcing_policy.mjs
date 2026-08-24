@@ -178,13 +178,13 @@ export function flattenedQueries(item = {}) {
 // literal brand + content-type terms ("Wonder Bread Classic White review") for this provider only;
 // every other provider keeps the existing searchPasses-derived queries unchanged.
 //
-// logo-dev is a third special case (2026-07-29, doc audit): api.logo.dev/search does company-name
+// logo-dev is a provider-shaped identifier operation (2026-07-29, doc audit): api.logo.dev/search does company-name
 // PREFIX matching, not keyword search -- confirmed against docs.logo.dev. The searchPasses queries
 // for brand-logo items append "brand logo"/"company mark" suffixes (right for image-tag search,
 // wrong here -- they break prefix matching against a company-name index). item.brandName (authored
 // once, brand-logo items only) carries the bare, unsuffixed brand name for this provider only.
-// brandfetch is unaffected: its client resolves via item.domain directly and ignores query entirely
-// when a domain is present, so no query-shaping is needed there.
+// Brand-domain lookup is typed by source_query_contract.mjs and is not sent through this keyword
+// query shaper.
 export function providerQueryJobs(provider, item, searchPasses) {
   if (provider.id === "youtube" && Array.isArray(item.youtubeQueries) && item.youtubeQueries.length) {
     return item.youtubeQueries.map((query, index) => ({ query, queryPass: index + 1, queryRole: "youtube-brand-search" }));
@@ -197,7 +197,6 @@ export function providerQueryJobs(provider, item, searchPasses) {
 
 export function validateSearchPasses(item = {}, label = item.name || "media item") {
   const passes = normalizeSearchPasses(item), roles = requiredSearchRoles(item), errors = [];
-  const allowlistedSingleTermQueries = new Set((Array.isArray(item.allowlistedSingleTermQueries) ? item.allowlistedSingleTermQueries : []).map(value => String(value || "").trim()).filter(Boolean));
   if (passes.length !== roles.length) errors.push(`${label}: searchPasses must contain exactly ${roles.length} passes required by ${item.sourcingProfile || "contextual-default"}`);
   for (let index = 0; index < roles.length; index++) {
     const pass = passes[index], role = roles[index];
@@ -205,11 +204,11 @@ export function validateSearchPasses(item = {}, label = item.name || "media item
     if (pass.rationale.length < 30) errors.push(`${label}: ${role} pass needs a substantive rationale`);
     if (pass.queries.length < MIN_QUERIES_PER_PASS) errors.push(`${label}: ${role} pass needs at least ${MIN_QUERIES_PER_PASS} distinct queries`);
     for (const query of pass.queries) {
-      if (query.length < 12 && !allowlistedSingleTermQueries.has(query)) errors.push(`${label}: query is too short: ${query}`);
+      if (query.length < 12) errors.push(`${label}: query is too short: ${query}`);
       if (PLACEHOLDER.test(query)) errors.push(`${label}: placeholder/generic query is forbidden: ${query}`);
       if (INTERNAL_WORKFLOW_TOKEN.test(query)) errors.push(`${label}: internal workflow tokens are forbidden in provider queries: ${query}`);
       const queryTerms = meaningfulTerms(query);
-      if (queryTerms.length < 2 && !allowlistedSingleTermQueries.has(query)) errors.push(`${label}: query needs at least two concrete subject/action terms: ${query}`);
+      if (queryTerms.length < 2) errors.push(`${label}: query needs at least two concrete subject/action terms: ${query}`);
       if (role === "literal-subject") {
         const intentSource = [
           ...(Array.isArray(item.mustShow) ? item.mustShow : []),

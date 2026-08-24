@@ -206,6 +206,7 @@ export const GATE_FILES_HARDCODED = [
   // framing and still report well-formed passes -- a silent change to what "approved media" means.
   "build/tools/lib/channel_framing.mjs",
   "build/tools/lib/sourcing_policy.mjs",
+  "build/tools/lib/source_query_contract.mjs",
   "build/tools/lib/provider_essentiality.mjs",
   "build/tools/lib/render_fingerprint.mjs",
   "build/tools/lib/audio_timeline.mjs",
@@ -307,6 +308,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/youtube_meta.mjs",
   "build/tools/sync_suite.mjs",
   "build/tools/test_provider_contracts.mjs",
+  "build/tools/test_source_query_contract.mjs",
   "build/tools/test_architecture_regressions.mjs",
   "build/tools/test_zero_touch_delivery.mjs",
   // Phase 3.2: the authored music-plan validator must retain its standalone

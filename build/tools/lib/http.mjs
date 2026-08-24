@@ -154,6 +154,7 @@ export async function request(url, options = {}, timeoutMs = 20000) {
 export async function requestJson(url, options = {}, timeoutMs = 20000, maxAttemptsOverride = 0) {
   let lastError;
   const policy = requestPolicyStorage.getStore() || {};
+  const telemetry = policy.telemetry && typeof policy.telemetry === "object" ? policy.telemetry : null;
   const deadlineAt = Number(policy.deadlineAt || Infinity);
   const configuredBudgetMs = Number(policy.totalDeadlineMs || 0);
   let deadlineExhausted = false;
@@ -163,6 +164,11 @@ export async function requestJson(url, options = {}, timeoutMs = 20000, maxAttem
     try {
       const remainingMs = deadlineAt - Date.now();
       if (remainingMs <= 0) { deadlineExhausted = true; break; }
+      // Count only a request that is about to cross the HTTP boundary. Logical
+      // source work and adapter invocations are tracked separately by the
+      // typed source-query dispatcher; cache hits and typed pre-adapter
+      // rejections must never inflate this counter.
+      if (telemetry) telemetry.networkRequests = Number(telemetry.networkRequests || 0) + 1;
       lease = await beginRequest(url, options, Math.max(1, Math.min(timeoutMs, remainingMs)));
       const body = await lease.response.text();
       try { return JSON.parse(body); }

@@ -3,6 +3,7 @@ import {isDeepStrictEqual} from "node:util";
 import {renderStageStatus} from "./stage_journal.mjs";
 import fs from "node:fs";
 import path from "node:path";
+import {safeName} from "./files.mjs";
 import { commandFor } from "./recovery_resolver.mjs";
 import { validateClose } from "./delivery_integrity.mjs";
 import { spawnSync } from "node:child_process";
@@ -642,6 +643,9 @@ export function compileS15SolverSourceDeficiencySuccessor({root = process.cwd(),
       mediaType: query.mediaType,
       provider: query.provider,
       query: query.query,
+      queryKind: query.queryKind,
+      operation: query.operation,
+      endpoint: query.endpoint,
       maxResults: query.maxResults,
       adaptiveWidening: false,
       fullCandidateBatchForbidden: true,
@@ -6280,7 +6284,7 @@ export class AutopilotSupervisor {
         const readySourceWorkIds = [...new Set(sourceReady.map(order => String(order.inputs?.sourceWorkId || "")).filter(Boolean))].sort();
         if (readySourceWorkIds.length !== expectedSourceWorkIds.length || JSON.stringify(readySourceWorkIds) !== JSON.stringify(expectedSourceWorkIds) || sourceReady.some(order => {
           const row = sourceQueryByWorkId.get(String(order.inputs?.sourceWorkId || ""));
-          return !row || String(order.inputs?.queryHash || "").toLowerCase() !== String(row.queryHash || "").toLowerCase() || String(order.inputs?.requirementId || "") !== String(row.requirementId || "") || String(order.inputs?.provider || "").toLowerCase() !== String(row.provider || "").toLowerCase();
+          return !row || String(order.inputs?.queryHash || "").toLowerCase() !== String(row.queryHash || "").toLowerCase() || String(order.inputs?.requirementId || "") !== String(row.requirementId || "") || String(order.inputs?.provider || "").toLowerCase() !== String(row.provider || "").toLowerCase() || String(order.inputs?.queryKind || "") !== String(row.queryKind || "") || String(order.inputs?.operation || "") !== String(row.operation || "") || String(order.inputs?.endpoint || "") !== String(row.endpoint || "");
         })) return {handled: true, status: "s15-source-deficiency-source-order-mismatch", classification: "exact-source-order-membership-mismatch", workerCalls: 0, manifestPath};
         const providers = [...new Set(sourceReady.flatMap(order => [order.inputs?.provider].filter(Boolean).map(value => String(value).toLowerCase())))];
         const authorized = providers.filter(provider => Boolean(mediaReviewTransmissionAuthority(this.root, {episode: job.episode, purpose: "targeted-source-replenishment", provider})));
@@ -6302,6 +6306,11 @@ export class AutopilotSupervisor {
         const candidatesFile = path.resolve(this.root, "assets/history/_review/candidates.json");
         if (!fs.existsSync(candidatesFile)) return {handled: true, status: "s15-source-deficiency-acquisition-failed", workerCalls: 1, manifestPath, error: "exact source acquisition produced no canonical candidates file"};
         const resultingCandidates = readJson(candidatesFile), resultingCandidatesSha = sha(candidatesFile);
+        const telemetryPath = path.resolve(this.root, "build", "runtime", "maintenance", `source_query_telemetry.${safeName(resultingCandidates.producerRunId || "")}.json`);
+        if (!fs.existsSync(telemetryPath)) return {handled: true, status: "s15-source-deficiency-acquisition-failed", classification: "source-telemetry-missing", workerCalls: 1, manifestPath, error: "exact source acquisition produced no typed source-query telemetry"};
+        const sourceTelemetry = readJson(telemetryPath);
+        if (sourceTelemetry.schemaVersion !== 1 || sourceTelemetry.episode !== job.episode || sourceTelemetry.stage !== "S15" || sourceTelemetry.producerRunId !== resultingCandidates.producerRunId || sourceTelemetry.recoveryId !== manifest.recoveryId || sourceTelemetry.recoveryToken !== manifest.recoveryToken || String(sourceTelemetry.manifestSha256 || "").toLowerCase() !== actualManifestSha.toLowerCase())
+          return {handled: true, status: "s15-source-deficiency-acquisition-failed", classification: "source-telemetry-identity-mismatch", workerCalls: 1, manifestPath, error: "source-query telemetry is foreign or stale"};
         const historicalCandidateIds = new Set((manifest.sourceRequirements || []).flatMap(row => row.priorCandidateIds || []).map(String));
         const historicalArtifactHashes = new Set((manifest.sourceRequirements || []).flatMap(row => [...(row.unusableCandidateHashes || []), ...(row.prohibitedContentHashes || [])]).map(value => String(value || "").toLowerCase()).filter(value => /^[a-f0-9]{64}$/.test(value)));
         const exactAllowedAllocationIds = [...new Set((manifest.allowedAllocationIds || []).map(String).filter(Boolean))];
@@ -6324,12 +6333,24 @@ export class AutopilotSupervisor {
         for (const row of manifest.sourceQueries || []) for (const value of row.priorCandidateIds || []) historicalCandidateIds.add(String(value));
         for (const value of [manifest.solverProof?.conflictCore?.contestedContentHash, ...(manifest.solverProof?.conflictCore?.prohibitedContentHashes || [])]) if (/^[a-f0-9]{64}$/i.test(String(value || ""))) historicalArtifactHashes.add(String(value).toLowerCase());
         const freshRows = [];
+        let historicalRejects = 0;
+        let duplicateRejects = 0;
         const addFresh = (allocationId, sourceWorkId, queryHash, candidate) => {
-          if (!candidate?.id || historicalCandidateIds.has(String(candidate.id)) || priorByAllocation.get(allocationId)?.has(String(candidate.id))) return false;
+          if (!candidate?.id) return false;
+          if (historicalCandidateIds.has(String(candidate.id)) || priorByAllocation.get(allocationId)?.has(String(candidate.id))) {
+            historicalRejects++;
+            return false;
+          }
           const artifactHash = String(candidate.contentHash || candidate.artifactHash || "").toLowerCase();
-          if (artifactHash && historicalArtifactHashes.has(artifactHash)) return false;
+          if (artifactHash && historicalArtifactHashes.has(artifactHash)) {
+            historicalRejects++;
+            return false;
+          }
           const reviewContract = "media-review-v4";
-          if (freshRows.some(row => row.allocationId === String(allocationId) && row.candidateId === String(candidate.id) && row.reviewContract === reviewContract && row.artifactHash === (artifactHash || null))) return false;
+          if (freshRows.some(row => row.allocationId === String(allocationId) && row.candidateId === String(candidate.id) && row.reviewContract === reviewContract && row.artifactHash === (artifactHash || null))) {
+            duplicateRejects++;
+            return false;
+          }
           freshRows.push({allocationId: String(allocationId), candidateId: String(candidate.id), sourceWorkId, queryHash, reviewContract, artifactHash: artifactHash || null, artifactPath: candidate.artifactPath || candidate.localPath || candidate.path || null, sourceKey: candidate.sourceKey || candidate.sourceUrl || candidate.url || candidate.mediaUrl || null, mediaType: String(candidate.mediaType || "image").toLowerCase()});
           return true;
         };
@@ -6346,14 +6367,19 @@ export class AutopilotSupervisor {
         }
         const receiptPath = `assets/history/_review/s15_deficiency_source_receipt.${manifest.recoveryId}.json`;
         const sourceWorkIds = [...new Set(sourceReady.map(order => String(order.inputs.sourceWorkId || "")).filter(Boolean))].sort();
-        const providerCallCount = sourceWorkIds.length;
-        const receipt = {schemaVersion: 1, kind: "s15-deficiency-source-receipt-v1", episode: job.episode, stage: "S15", recoveryId: manifest.recoveryId, recoveryToken: manifest.recoveryToken, frontierDigest: manifest.frontierDigest, manifestPath, manifestSha256: actualManifestSha, sourceQueryCount: sourceWorkIds.length, sourceWorkIds, resultingCandidatesPath: "assets/history/_review/candidates.json", resultingCandidatesSha256: resultingCandidatesSha, freshRows, historicalCandidateIds: [...historicalCandidateIds].sort(), historicalArtifactHashes: [...historicalArtifactHashes].sort(), providerCalls: providerCallCount, transmissionOpened: true, recordedAt: this.timestamp()};
+        const logicalSourceWorkUnits = Number(sourceTelemetry.logicalSourceWorkUnits || 0);
+        const adapterInvocations = Number(sourceTelemetry.adapterInvocations || 0);
+        if (logicalSourceWorkUnits !== sourceWorkIds.length || adapterInvocations > logicalSourceWorkUnits || Number(sourceTelemetry.providerResponses || 0) > adapterInvocations)
+          return {handled: true, status: "s15-source-deficiency-acquisition-failed", classification: "source-telemetry-count-mismatch", workerCalls: 1, manifestPath, error: "source-query telemetry counts are inconsistent with the sealed seven-query frontier"};
+        const providerCallCount = adapterInvocations;
+        const sourceTelemetrySha256 = sha(telemetryPath);
+        const receipt = {schemaVersion: 2, kind: "s15-deficiency-source-receipt-v1", episode: job.episode, stage: "S15", recoveryId: manifest.recoveryId, recoveryToken: manifest.recoveryToken, frontierDigest: manifest.frontierDigest, manifestPath, manifestSha256: actualManifestSha, sourceQueryCount: sourceWorkIds.length, sourceWorkIds, sourceTelemetryPath: path.relative(this.root, telemetryPath).replaceAll("\\", "/"), sourceTelemetrySha256, logicalSourceWorkUnits, adapterInvocations, networkRequests: Number(sourceTelemetry.networkRequests || 0), providerResponses: Number(sourceTelemetry.providerResponses || 0), rowsReturned: Number(sourceTelemetry.rowsReturned || 0), rowsNormalized: Number(sourceTelemetry.rowsNormalized || 0), rowsMaterialized: Number(sourceTelemetry.rowsMaterialized || 0), historicalRejects: historicalRejects + Number(sourceTelemetry.historicalRejects || 0), duplicateRejects: duplicateRejects + Number(sourceTelemetry.duplicateRejects || 0), freshRows: freshRows.length, newEligibleSolverEdges: Number(sourceTelemetry.newEligibleSolverEdges || 0), freshRows, historicalCandidateIds: [...historicalCandidateIds].sort(), historicalArtifactHashes: [...historicalArtifactHashes].sort(), providerCalls: providerCallCount, transmissionOpened: true, recordedAt: this.timestamp()};
         atomicJson(path.resolve(this.root, receiptPath), receipt);
         const receiptSha256 = sha(path.resolve(this.root, receiptPath));
         for (const order of sourceReady) completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner: sourceOwner, recoveryToken: manifest.recoveryToken, result: {kind: "s15-deficiency-source-acquired", sourceWorkId: order.inputs.sourceWorkId, freshRows: freshRows.filter(row => row.sourceWorkId === order.inputs.sourceWorkId).length, providerCalls: providerCallCount}, evidence: [receiptPath, "assets/history/_review/candidates.json"]});
         const yieldFingerprint = crypto.createHash("sha256").update(JSON.stringify(freshRows)).digest("hex");
         const antiLoop = {...(manifest.antiLoop || {}), cycle: 1, lastYieldFingerprint: yieldFingerprint, noYieldCount: freshRows.length ? 0 : Number(manifest.antiLoop?.noYieldCount || 0) + 1, stopped: !freshRows.length, providerQueryCircuit: freshRows.length ? null : {lane: providers.sort(), reason: "no-admissible-new-edge", cycle: 1}, strategyChanged: false};
-        const sourceManifest = {...manifest, sourceAcquisition: {status: freshRows.length ? "completed" : "no-yield-circuited", receiptPath, receiptSha256, resultingCandidatesSha256: resultingCandidatesSha, freshRows, historicalCandidateIds: [...historicalCandidateIds].sort(), historicalArtifactHashes: [...historicalArtifactHashes].sort(), providerCalls: providerCallCount, transmissionOpened: true}, antiLoop, transmission: {opened: false, providerCalls: 0, authorized: false}};
+        const sourceManifest = {...manifest, sourceAcquisition: {status: freshRows.length ? "completed" : "no-yield-circuited", receiptPath, receiptSha256, resultingCandidatesSha256: resultingCandidatesSha, sourceTelemetryPath: receipt.sourceTelemetryPath, sourceTelemetrySha256, logicalSourceWorkUnits, adapterInvocations, networkRequests: receipt.networkRequests, providerResponses: receipt.providerResponses, rowsReturned: receipt.rowsReturned, rowsNormalized: receipt.rowsNormalized, rowsMaterialized: receipt.rowsMaterialized, historicalRejects: receipt.historicalRejects, duplicateRejects: receipt.duplicateRejects, freshRows, historicalCandidateIds: [...historicalCandidateIds].sort(), historicalArtifactHashes: [...historicalArtifactHashes].sort(), providerCalls: providerCallCount, transmissionOpened: true}, antiLoop, transmission: {opened: false, providerCalls: 0, authorized: false}};
         const finalized = finalizeNewOnlyFrontier({currentManifest: sourceManifest, sourceReceipt: receipt, receiptPath, receiptSha256, resultingCandidates, resultingCandidatesSha256: resultingCandidatesSha, providerCallCount});
         const persisted = persistManifest(finalized.nextManifest, {sourceDeficiencySourceReceiptPath: receiptPath, sourceDeficiencySourceReceiptSha256: receiptSha256, sourceDeficiencyResultingCandidatesSha256: resultingCandidatesSha, sourceDeficiencyNewRows: freshRows, sourceDeficiencyTransmissionOpened: false, sourceDeficiencyProviderCalls: providerCallCount, sourceDeficiencyNewOnlyFrontierPath: finalized.frontierPath, sourceDeficiencyNewOnlyFrontierSha256: finalized.frontierSha256, sourceDeficiencyNewOnlyFrontierStatus: finalized.frontier.rows.length ? "ready" : "circuit-stopped"});
         return {handled: true, status: finalized.frontier.rows.length ? "s15-source-deficiency-new-only-frontier-ready" : "s15-source-deficiency-no-yield-circuit", workerCalls: 1, providerCalls: providerCallCount, manifestPath, frontierPath: finalized.frontierPath, frontierRows: finalized.frontier.rows.length, freshRows: freshRows.length, manifestSha256: persisted.written.manifestSha256};
@@ -6365,12 +6391,17 @@ export class AutopilotSupervisor {
           const persistedReceipt = readJson(persistedReceiptFile);
           const persistedReceiptSha = sha(persistedReceiptFile);
           if (persistedReceipt.kind !== "s15-deficiency-source-receipt-v1" || persistedReceipt.episode !== job.episode || persistedReceipt.recoveryId !== manifest.recoveryId || persistedReceipt.recoveryToken !== manifest.recoveryToken || persistedReceipt.frontierDigest !== manifest.frontierDigest || String(manifest.sourceAcquisition?.receiptSha256 || persistedReceiptSha).toLowerCase() !== persistedReceiptSha.toLowerCase() || String(persistedReceipt.resultingCandidatesPath || "") !== "assets/history/_review/candidates.json") throw new Error("persisted S15 deficiency source receipt is foreign or hash-drifting");
+          if (Number(persistedReceipt.schemaVersion || 1) >= 2) {
+            const telemetryFile = path.resolve(this.root, String(persistedReceipt.sourceTelemetryPath || ""));
+            if (!fs.existsSync(telemetryFile) || sha(telemetryFile).toLowerCase() !== String(persistedReceipt.sourceTelemetrySha256 || "").toLowerCase()) throw new Error("persisted S15 source-query telemetry is missing or hash-drifting");
+          }
           const persistedCandidatesFile = path.resolve(this.root, persistedReceipt.resultingCandidatesPath);
           if (!fs.existsSync(persistedCandidatesFile) || sha(persistedCandidatesFile).toLowerCase() !== String(persistedReceipt.resultingCandidatesSha256 || "").toLowerCase()) throw new Error("persisted S15 deficiency source candidates are foreign or hash-drifting");
           const persistedCandidates = readJson(persistedCandidatesFile);
-          const finalized = finalizeNewOnlyFrontier({currentManifest: manifest, sourceReceipt: persistedReceipt, receiptPath: persistedReceiptPath, receiptSha256: persistedReceiptSha, resultingCandidates: persistedCandidates, resultingCandidatesSha256: persistedReceipt.resultingCandidatesSha256, providerCallCount: Number(persistedReceipt.providerCalls || persistedReceipt.sourceQueryCount || 0)});
+          const persistedProviderCalls = Number(persistedReceipt.adapterInvocations ?? persistedReceipt.providerCalls ?? persistedReceipt.sourceQueryCount ?? 0);
+          const finalized = finalizeNewOnlyFrontier({currentManifest: manifest, sourceReceipt: persistedReceipt, receiptPath: persistedReceiptPath, receiptSha256: persistedReceiptSha, resultingCandidates: persistedCandidates, resultingCandidatesSha256: persistedReceipt.resultingCandidatesSha256, providerCallCount: persistedProviderCalls});
           const persisted = persistManifest(finalized.nextManifest, {sourceDeficiencySourceReceiptPath: persistedReceiptPath, sourceDeficiencySourceReceiptSha256: persistedReceiptSha, sourceDeficiencyResultingCandidatesSha256: persistedReceipt.resultingCandidatesSha256, sourceDeficiencyNewOnlyFrontierPath: finalized.frontierPath, sourceDeficiencyNewOnlyFrontierSha256: finalized.frontierSha256, sourceDeficiencyNewOnlyFrontierStatus: finalized.frontier.rows.length ? "ready" : "circuit-stopped"});
-          return {handled: true, status: finalized.frontier.rows.length ? "s15-source-deficiency-new-only-frontier-ready" : "s15-source-deficiency-no-yield-circuit", workerCalls: 0, providerCalls: Number(persistedReceipt.providerCalls || persistedReceipt.sourceQueryCount || 0), manifestPath, frontierPath: finalized.frontierPath, frontierRows: finalized.frontier.rows.length, manifestSha256: persisted.written.manifestSha256};
+          return {handled: true, status: finalized.frontier.rows.length ? "s15-source-deficiency-new-only-frontier-ready" : "s15-source-deficiency-no-yield-circuit", workerCalls: 0, providerCalls: persistedProviderCalls, manifestPath, frontierPath: finalized.frontierPath, frontierRows: finalized.frontier.rows.length, manifestSha256: persisted.written.manifestSha256};
         } catch (error) {
           return {handled: true, status: "s15-source-deficiency-receipt-invalid", classification: "source-receipt-mismatch", error: error.message, workerCalls: 0, manifestPath};
         }

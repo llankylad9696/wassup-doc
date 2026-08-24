@@ -237,15 +237,15 @@ assert.doesNotMatch(fetchSource, /manifestHeader\?\.manifestBytesSha256|manifest
 assert.match(fetchSource, /const deficiencyRowsForItem = deficiencyManifest \? \(deficiencySourceByName\.get\(item\.name\)/, "source mode uses the exact sealed per-allocation query rows");
 assert.match(fetchSource, /const byWork = new Map\(\)/, "source queries dedupe by sourceWorkId/queryHash before provider jobs");
 assert.match(fetchSource, /deficiencyManifest && deficiencyNames\.has\(item\.name\) && !deficiencySourceByName\.has\(item\.name\)/, "conflict sibling allocation is reused without a second provider dispatch");
-assert.match(fetchSource, /const exactSourceProvider = Boolean\(\s*deficiencyManifest &&\s*deficiencySourceByName\.get\(item\.name\)\?\.some\(row => String\(row\.provider \|\| ""\)\.toLowerCase\(\) === "brandfetch"\)/, "sealed exact Brandfetch rows may dispatch without widening ordinary domain checks");
-assert.match(fetchSource, /provider\.id !== "brandfetch" \|\| hasValidDomain \|\| exactSourceProvider/, "ordinary Brandfetch sourcing remains domain-bound outside the sealed exact row");
+assert.match(fetchSource, /sourceQueryDescriptor\(\{providerId: row\.provider/, "sealed source rows are normalized through the typed query contract");
+assert.match(fetchSource, /const dispatchItem = exactDomainRow \? \{\.\.\.item, domain: exactDomainRow\.query\} : item/, "exact domain membership is projected into the dispatch item rather than a provider exception");
+assert.match(fetchSource, /provider\.id !== "brandfetch" \|\| hasValidDomain/, "ordinary brand-domain sourcing remains hostname-bound");
 assert.match(fetchSource, /const exactDeficiencySource = Boolean\(deficiencyManifest && deficiencySourceByName\.has\(item\.name\)\)/, "exact deficiency rows are identified before incremental reuse");
 assert.match(fetchSource, /!gapNames\.has\(item\.name\) && !exactDeficiencySource/, "exact deficiency rows cannot be reused before their sealed provider query runs");
-assert.match(fetchSource, /const allowlistedSingleTermQueries = exactDeficiencySource/, "only exact deficiency Brandfetch rows may use the domain-query validation allowlist");
-assert.match(fetchSource, /allowlistedSingleTermQueries\}, item\.name/, "the sealed domain allowlist is passed into the normal search validator");
+assert.doesNotMatch(fetchSource, /allowlistedSingleTermQueries|exactSourceProvider/, "source dispatch has no Brandfetch-specific query-string allowlist");
 const sourcingPolicySource = fs.readFileSync(path.join(process.cwd(), "build/tools/lib/sourcing_policy.mjs"), "utf8");
-assert.match(sourcingPolicySource, /query\.length < 12 && !allowlistedSingleTermQueries\.has\(query\)/, "exact-domain allowlist also preserves short official domains");
-assert.match(sourcingPolicySource, /queryTerms\.length < 2 && !allowlistedSingleTermQueries\.has\(query\)/, "search validation supports an explicit exact-query allowlist");
+assert.match(sourcingPolicySource, /query\.length < 12\)/, "keyword search retains its minimum length validation");
+assert.match(sourcingPolicySource, /queryTerms\.length < 2\)/, "keyword search retains its concrete-term validation");
 assert.match(fetchSource, /const sourceOnlySuccessor = deficiencyManifest\.sourceOnly === true && deficiencyManifest\.execution\?\.kind === "s15-source-only-successor-dag-v1"/, "provider boundary recognizes only the exact source-only successor contract");
 assert.match(fetchSource, /\(!sourceOnlySuccessor && \(!fs\.existsSync\(selectionsFile\) \|\| sha256File\(selectionsFile\) !== deficiencyManifest\.current\.selectionsSha256\)\)/, "ordinary source/review manifests still require current selection bytes");
 assert.match(fetchSource, /sourceOnlySuccessor && fs\.existsSync\(selectionsFile\) && sha256File\(selectionsFile\) !== deficiencyManifest\.current\.selectionsSha256/, "source-only provider dispatch rechecks selection bytes when they are present");
@@ -428,6 +428,27 @@ assert.equal(normalizeS15ExactPackageResult({ok: true, result: {value: {kind: "t
         candidates.items[allocationId] = entry;
       }
       fs.writeFileSync(candidatesFile, `${JSON.stringify(candidates, null, 2)}\n`);
+      writeJson(fixture.root, `build/runtime/maintenance/source_query_telemetry.${candidates.producerRunId}.json`, {
+        schemaVersion: 1,
+        episode: fixture.job.episode,
+        stage: "S15",
+        producerRunId: candidates.producerRunId,
+        recoveryId: manifestDoc.recoveryId,
+        recoveryToken: manifestDoc.recoveryToken,
+        manifestPath: manifestArg,
+        manifestSha256: hashArg,
+        logicalSourceWorkUnits: manifestDoc.sourceQueries.length,
+        adapterInvocations: manifestDoc.sourceQueries.length,
+        networkRequests: manifestDoc.sourceQueries.length,
+        providerResponses: manifestDoc.sourceQueries.length,
+        rowsReturned: manifestDoc.sourceQueries.length,
+        rowsNormalized: manifestDoc.sourceQueries.length,
+        rowsMaterialized: 0,
+        historicalRejects: 0,
+        duplicateRejects: 0,
+        freshRows: manifestDoc.sourceQueries.length,
+        newEligibleSolverEdges: 0,
+      });
       return {ok: true, result: {acquired: true, sourceAdapter: "fixture"}};
     }
     if (call.script === "history:strips") {
@@ -660,6 +681,29 @@ assert.equal(normalizeS15ExactPackageResult({ok: true, result: {value: {kind: "t
     assert.equal(hashArg, sha(fs.readFileSync(path.join(fixture.root, manifestArg))));
     // Keep only the exact prior IDs and conflict evidence already present in
     // the fixture; this exercises the global historical identity projection.
+    const manifestDoc = JSON.parse(fs.readFileSync(path.join(fixture.root, manifestArg), "utf8"));
+    const candidatesDoc = JSON.parse(fs.readFileSync(path.join(fixture.root, fixture.candidatesPath), "utf8"));
+    writeJson(fixture.root, `build/runtime/maintenance/source_query_telemetry.${candidatesDoc.producerRunId}.json`, {
+      schemaVersion: 1,
+      episode: fixture.job.episode,
+      stage: "S15",
+      producerRunId: candidatesDoc.producerRunId,
+      recoveryId: manifestDoc.recoveryId,
+      recoveryToken: manifestDoc.recoveryToken,
+      manifestPath: manifestArg,
+      manifestSha256: hashArg,
+      logicalSourceWorkUnits: manifestDoc.sourceQueries.length,
+      adapterInvocations: manifestDoc.sourceQueries.length,
+      networkRequests: manifestDoc.sourceQueries.length,
+      providerResponses: manifestDoc.sourceQueries.length,
+      rowsReturned: 0,
+      rowsNormalized: 0,
+      rowsMaterialized: 0,
+      historicalRejects: manifestDoc.sourceQueries.length,
+      duplicateRejects: 0,
+      freshRows: 0,
+      newEligibleSolverEdges: 0,
+    });
     return {ok: true, result: {acquired: true, sourceAdapter: "fixture"}};
   }};
   const noYield = runControl();

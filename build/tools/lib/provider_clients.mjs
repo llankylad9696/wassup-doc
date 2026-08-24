@@ -9,13 +9,14 @@ import {normalizeLicense} from "./review.mjs";
 import {checkFaces} from "./face_check.mjs";
 import {assertFixtureEpisode, FIXTURE_PROVIDER_ID} from "./fixture_episode.mjs";
 import {normalizeToken, DEFAULT_LANGUAGE} from "./lexical_normalization.mjs";
+import {dispatchSourceQuery, sourceQueryDescriptor} from "./source_query_contract.mjs";
 
 const stripHtml = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const first = value => Array.isArray(value) ? value[0] : value;
 const PROVIDER_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 // v4 invalidates normalized results produced before the subject-anchor and LoC visual-resource
 // fixes. Reusing v2 would preserve bad relevance scores and ALTO pseudo-image URLs indefinitely.
-const PROVIDER_CACHE_VERSION = 4;
+const PROVIDER_CACHE_VERSION = 5;
 
 // CACHE CONTRACT FINGERPRINT (2026-08-17): a static cache version is easy to forget when a
 // provider contract, registry policy, or adapter changes. Bind every discovery result to the
@@ -108,13 +109,15 @@ function providerCacheFile(providerId, query, options = {}) {
     configFingerprint: providerConfigFingerprint(providerId),
     providerId,
     query,
+    queryKind: options.queryKind || "",
+    operation: options.operation || "",
     limit: Number(options.limit || 0),
     mediaType: options.mediaType || "",
     orientation: options.item?.orientation || "landscape",
     // Every per-item field an adapter actually branches on has to be in the key, or two items that
     // share a query silently share each other's results: youtube() filters by
     // youtubeMaxDurationSec (a 180s item would serve its truncated result to a 300s item), and
-    // brandfetch() resolves item.domain, not the query text.
+    // brand-domain adapters consume the typed normalized hostname, not a keyword cache entry.
     youtubeMaxDurationSec: Number(options.item?.youtubeMaxDurationSec || 0),
     domain: String(options.item?.domain || ""),
   });
@@ -691,7 +694,7 @@ async function brandfetch(query,{mediaType,env,item}){
   if(!["image","brand-logo","brand-assets"].includes(mediaType))return providerResult([],{totalAvailable:0,responseShape:"provider route supports brand images only"});
   const key=credential(env,"BRANDFETCH_API_KEY");if(!key)throw new Error("BRANDFETCH_API_KEY missing");
   const domain=String(item?.domain||query||"").trim().toLowerCase().replace(/^https?:\/\//,"").replace(/\/.*$/,"");
-  if(!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain))throw new Error("Brandfetch requires an exact domain in item.domain or the query family; fuzzy brand names are not silently guessed");
+  if(!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain))throw new Error("brand-domain lookup requires an exact canonical hostname; fuzzy identifiers are not silently guessed");
   const data=await requestJson(`https://api.brandfetch.io/v2/brands/domain/${encodeURIComponent(domain)}`,{headers:{authorization:`Bearer ${key}`,accept:"application/json"}});
   const candidates=(data.logos||[]).flatMap((logo,logoIndex)=>(logo.formats||[]).filter(format=>format.src&&/^(?:svg|png|jpeg|jpg|webp)$/i.test(format.format||"")).map((format,formatIndex)=>candidate("brandfetch",query,{providerId:`${data.id||domain}:${logoIndex}:${formatIndex}`,title:`${data.name||domain} ${logo.type||"logo"} ${logo.theme||"default"}`,description:`Brandfetch ${logo.type||"logo"}, ${logo.theme||"default"} theme, ${format.format||"format"}`,mediaType:"image",previewUrl:format.src,downloadUrl:format.src,recordUrl:`https://${data.domain||domain}`,creator:data.name||domain,width:format.width,height:format.height,rawRights:"Brandfetch brand asset; exact identity and editorial use reviewed",license:"brandfetch-brand-asset",rightsStatus:"review-required",attribution:`Brand asset for ${data.name||domain} via Brandfetch`})));
   return providerResult(candidates,{totalAvailable:candidates.length,responseShape:"brand object + logos[].formats[]"});
@@ -1004,10 +1007,36 @@ export const supportedProviderIds = Object.freeze(Object.keys(clients));
 export async function searchProvider(providerId, query, options) {
   const client = clients[providerId];
   if (!client) throw new Error(`No executable adapter for provider ${providerId}`);
-  const cacheFile = providerCacheFile(providerId, query, options);
+  const descriptor = sourceQueryDescriptor({
+    providerId,
+    queryKind: options?.queryKind,
+    query,
+    operation: options?.operation,
+    endpoint: options?.endpoint,
+  });
+  const normalizedOptions = {
+    ...(options || {}),
+    queryKind: descriptor.queryKind,
+    operation: descriptor.operation,
+    endpoint: descriptor.endpoint,
+    item: options?.item ? {...options.item, ...(descriptor.queryKind === "domain" ? {domain: descriptor.normalizedQuery} : {})} : options?.item,
+  };
+  const cacheFile = providerCacheFile(providerId, descriptor.normalizedQuery, normalizedOptions);
   const cached = readProviderCache(cacheFile);
-  if (cached) return cached;
-  const result = await withRequestPolicy({totalDeadlineMs:Number(options?.requestDeadlineMs || 0)}, () => client(query, options));
+  if (cached) {
+    if (normalizedOptions.telemetry && typeof normalizedOptions.telemetry === "object") normalizedOptions.telemetry.cacheHits = Number(normalizedOptions.telemetry.cacheHits || 0) + 1;
+    return cached;
+  }
+  const result = await withRequestPolicy({totalDeadlineMs:Number(options?.requestDeadlineMs || 0), telemetry: normalizedOptions.telemetry || null}, () => dispatchSourceQuery({
+    providerId,
+    queryKind: descriptor.queryKind,
+    query: descriptor.normalizedQuery,
+    operation: descriptor.operation,
+    endpoint: descriptor.endpoint,
+    telemetry: normalizedOptions.telemetry || null,
+    options: normalizedOptions,
+    adapter: (normalizedQuery, adapterOptions) => client(normalizedQuery, adapterOptions),
+  }));
   writeProviderCache(cacheFile, result);
   return result;
 }

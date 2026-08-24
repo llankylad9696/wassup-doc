@@ -25,6 +25,7 @@ import {checkFaces} from "./lib/face_check.mjs";
 import {classifyExpansionRequest,EXPANSION_REQUEST_STATE} from "./lib/review_frontier.mjs";
 import {mediaObjectCachePaths} from "./lib/media_object_paths.mjs";
 import {validateS15DeficiencySourceRequest} from "./lib/s15_deficiency_successor.mjs";
+import {createSourceQueryTelemetry, sourceQueryDescriptor, validateSourceWorkItem} from "./lib/source_query_contract.mjs";
 
 // BOUNDED HASH MEMO (2026-08-17): a shared source may fan out to dozens of beat aliases. The
 // materializer used to hash that same source/object/artifact once per alias, even though this
@@ -235,6 +236,11 @@ if (deficiencyManifestFile) {
   deficiencyManifest = manifestHeader;
   if (deficiencyManifest.kind !== "s15-exact-deficiency-successor" || !["source-activated", "activated"].includes(deficiencyManifest.status)) throw new Error("S15 deficiency manifest is not an activated exact successor");
   if (!Array.isArray(deficiencyManifest.sourceQueries) || deficiencyManifest.sourceQueries.length !== 7 || deficiencyManifest.transmission?.opened !== false || Number(deficiencyManifest.transmission?.providerCalls) !== 0 || !["source-activated", "activated"].includes(deficiencyManifest.status) || !deficiencyManifest.sourceActivation || deficiencyManifest.sourceActivation.transmissionOpened !== false || Number(deficiencyManifest.sourceActivation.providerCalls) !== 0 || !/^S15R-EP\d{3}-[A-Za-z0-9._:-]{8,200}$/.test(String(deficiencyManifest.recoveryId || "")) || !exactHashForSource(deficiencyManifest.frontierDigest) || !/^[A-Za-z0-9._:-]{8,200}$/.test(String(deficiencyManifest.recoveryToken || "")) || deficiencyManifest.sourceActivation.recoveryId !== deficiencyManifest.recoveryId || deficiencyManifest.sourceActivation.recoveryToken !== deficiencyManifest.recoveryToken || deficiencyManifest.sourceActivation.frontierDigest !== deficiencyManifest.frontierDigest || deficiencyManifest.sourceActivation.proof?.sourceOrderDigest !== deficiencyManifest.sourceOrderDigest || deficiencyManifest.sourceActivation.sourceSeal?.sourceOrderDigest !== deficiencyManifest.sourceOrderDigest || deficiencyManifest.sourceQueries.some(row => !row.sourceWorkId || !row.requirementId || !row.queryHash || !row.strategyFingerprint || !Number.isInteger(Number(row.cycle)) || !Number.isInteger(Number(row.maxResults)) || !row.mediaType)) throw new Error("S15 deficiency manifest is not a closed seven-query source frontier");
+  for (const row of deficiencyManifest.sourceQueries) {
+    const descriptor = sourceQueryDescriptor({providerId: row.provider, queryKind: row.queryKind, query: row.query, operation: row.operation, endpoint: row.endpoint});
+    if (row.query !== descriptor.normalizedQuery || row.queryKind !== descriptor.queryKind || row.operation !== descriptor.operation || row.endpoint !== descriptor.endpoint)
+      throw new Error("S15 deficiency manifest source query contract is not canonical");
+  }
 }
 const planFile = path.resolve(ROOT, argValue("--plan") || "build/media_plan.json");
 const limit = Math.max(12, Math.min(80, Number(argValue("--limit") || 40)));
@@ -321,7 +327,7 @@ const QUERY_PROVIDER_CIRCUIT_MS = 30 * 60 * 1000;
 // Keep these in step with provider_clients.mjs's normalized provider cache (v3) and the local
 // candidate ranking key (v7).  They are part of the in-memory semantic key so a future adapter or
 // ranking change cannot reuse a result produced under different query semantics.
-const QUERY_ADAPTER_VERSION = 3;
+const QUERY_ADAPTER_VERSION = 4;
 const QUERY_RANKING_VERSION = 7;
 const normalizeQueryForCache = value => String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
 const normalizeDomainForCache = value => String(value || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
@@ -330,6 +336,9 @@ function querySemanticKey(job) {
   return JSON.stringify({
     provider: job.provider.id,
     query: normalizeQueryForCache(job.query),
+    queryKind: job.queryKind || "",
+    operation: job.operation || "",
+    endpoint: job.endpoint || "",
     mediaType: job.searchMediaType || item.mediaType || "",
     limit: Number(job.itemLimit || 0),
     orientation: item.orientation || "landscape",
@@ -355,6 +364,7 @@ async function runCandidateQueryScheduler(jobs, caches = {}) {
   const successful = caches.successful || new Map();
   const inFlight = caches.inFlight || new Map();
   const providerCircuits = caches.providerCircuits || new Map();
+  const telemetry = caches.sourceQueryTelemetry || null;
   const queues = new Map();
   const providerOrder = [];
   for (let index = 0; index < jobs.length; index += 1) {
@@ -400,9 +410,26 @@ async function runCandidateQueryScheduler(jobs, caches = {}) {
         nextProvider = (selectedIndex + 1) % providerOrder.length;
         const job = queues.get(selectedProvider).shift();
         remaining -= 1;
+        if (telemetry) telemetry.logicalSourceWorkUnits = Number(telemetry.logicalSourceWorkUnits || 0) + 1;
         active += 1;
         activeByProvider.set(selectedProvider, activeByProvider.get(selectedProvider) + 1);
         const validateDeficiencyJob = () => {
+          const descriptor = sourceQueryDescriptor({providerId: job.provider.id, queryKind: job.queryKind, query: job.query, operation: job.operation, endpoint: job.endpoint});
+          if (job.deficiencyGuard) {
+            validateSourceWorkItem({
+              providerId: job.provider.id,
+              queryKind: descriptor.queryKind,
+              query: descriptor.normalizedQuery,
+              operation: descriptor.operation,
+              endpoint: descriptor.endpoint,
+              requirementId: job.deficiencyGuard.request.requirementId,
+              recoveryId: job.deficiencyGuard.request.recoveryId,
+              recoveryToken: job.deficiencyGuard.request.recoveryToken,
+              strategyFingerprint: job.deficiencyGuard.request.strategyFingerprint,
+              budget: {maxResults: job.deficiencyGuard.request.maxResults},
+              manifestSha256: job.deficiencyGuard.manifestSha256,
+            });
+          }
           if (!job.deficiencyGuard) return;
           const guardFile = path.resolve(ROOT, job.deficiencyGuard.manifestPath);
           const actualManifestSha = fs.existsSync(guardFile) && fs.statSync(guardFile).isFile() ? sha256File(guardFile) : null;
@@ -427,6 +454,10 @@ async function runCandidateQueryScheduler(jobs, caches = {}) {
             mediaType: job.deficiencyGuard ? job.deficiencyGuard.request.mediaType : job.searchMediaType,
             env,
             item: job.item,
+            queryKind: job.queryKind,
+            operation: job.operation,
+            endpoint: job.endpoint,
+            telemetry,
             requestDeadlineMs: 90_000,
           }).then(result => {
             if (!validQueryResult(result)) throw new Error("adapter returned an invalid normalized result envelope");
@@ -589,9 +620,14 @@ const deficiencySourceByName = deficiencyManifest
         const queryHash = String(row.queryHash || "").toLowerCase();
         const canonicalAllocationId = String(row.allocationId || "").trim();
         if (!sourceWorkId || !queryHash || !canonicalAllocationId) throw new Error("S15 deficiency source query row lacks canonical sourceWorkId/queryHash/allocationId");
+        const descriptor = sourceQueryDescriptor({providerId: row.provider, queryKind: row.queryKind, query: row.query, operation: row.operation, endpoint: row.endpoint});
         const projected = {
           ...row,
           allocationId: canonicalAllocationId,
+          query: descriptor.normalizedQuery,
+          queryKind: descriptor.queryKind,
+          operation: descriptor.operation,
+          endpoint: descriptor.endpoint,
           queryRole: "solver-source-deficiency-successor",
           queryPass: Number(row.cycle || 1),
           queryHash,
@@ -599,7 +635,7 @@ const deficiencySourceByName = deficiencyManifest
         const key = `${sourceWorkId}\u0000${queryHash}`;
         const prior = byWork.get(key);
         if (prior) {
-          const immutable = ["provider", "query", "requirementId", "strategyFingerprint", "strategy", "cycle", "mediaType", "maxResults", "allocationId"];
+          const immutable = ["provider", "query", "queryKind", "operation", "endpoint", "requirementId", "strategyFingerprint", "strategy", "cycle", "mediaType", "maxResults", "allocationId"];
           if (immutable.some(field => String(prior[field] ?? "") !== String(projected[field] ?? ""))) throw new Error(`S15 deficiency source query duplicate ${sourceWorkId} has conflicting request bytes`);
           continue;
         }
@@ -718,16 +754,10 @@ function relevantProviders(item) {
   return relevantProvidersReal(item);
 }
 function relevantProvidersReal(item) {
-  // brandfetch's own client (lib/provider_clients.mjs) deterministically throws without a valid
-  // item.domain -- "fuzzy brand names are not silently guessed". A sealed exact S15 source row,
-  // however, carries an official-domain query and the client explicitly accepts that query as
-  // its domain fallback. Allow that provider only for the exact row named by the sealed manifest;
-  // ordinary production sourcing still requires item.domain and cannot be widened by this path.
+  // Brand-domain eligibility is determined by the canonical item.domain field. Exact source rows
+  // project their typed domain query onto the dispatch item before this function is called; this
+  // boundary never recognizes a recovery generation, allocation name, or provider-specific bypass.
   const hasValidDomain = /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(String(item.domain || ""));
-  const exactSourceProvider = Boolean(
-    deficiencyManifest &&
-    deficiencySourceByName.get(item.name)?.some(row => String(row.provider || "").toLowerCase() === "brandfetch"),
-  );
   const coverageRepair = coverageRepairByName.get(item.name);
   const repairProviders = coverageRepair ? new Set(coverageRepair.missingAttempts.map(attempt => attempt.provider)) : null;
   return sharedRelevantProviders(item, registry)
@@ -745,7 +775,7 @@ function relevantProvidersReal(item) {
     // intentionally unavailable local corpus fingerprint invalidate every reusable candidate
     // record and added guaranteed-failing search jobs for every image/video allocation.
     .filter(provider => provider.id !== FIXTURE_PROVIDER_ID)
-    .filter(provider => provider.id !== "brandfetch" || hasValidDomain || exactSourceProvider);
+    .filter(provider => provider.id !== "brandfetch" || hasValidDomain);
 }
 
 async function buildCandidates() {
@@ -903,7 +933,8 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
   const reusedNames = new Set();
   const preservedRepairNames = new Set();
   const pendingEntries = [];
-  const queryCaches = {successful: new Map(), inFlight: new Map(), providerCircuits: new Map()};
+  const sourceQueryTelemetry = createSourceQueryTelemetry();
+  const queryCaches = {successful: new Map(), inFlight: new Map(), providerCircuits: new Map(), sourceQueryTelemetry};
   const flushCandidateWindow = async () => {
     if (!pendingEntries.length) return;
     const entries = pendingEntries.splice(0);
@@ -1095,13 +1126,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
           : pass)
         : authoredSearchPasses;
     const queries = searchPasses.flatMap(pass => pass.queries);
-    const allowlistedSingleTermQueries = exactDeficiencySource
-      ? (deficiencySourceByName.get(item.name) || [])
-        .filter(row => String(row.provider || "").toLowerCase() === "brandfetch")
-        .map(row => String(row.query || "").trim())
-        .filter(query => /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(query))
-      : [];
-    const searchErrors = validateSearchPasses({...item, searchPasses, allowlistedSingleTermQueries}, item.name || "media item");
+    const searchErrors = validateSearchPasses({...item, searchPasses}, item.name || "media item");
     if (!item.name || !item.beatId || !item.allocationId || !Number.isInteger(Number(item.rung)) ||
         Number(item.rung) < 1 || !API_TIERS.has(item.tier) || !Array.isArray(item.fallbackLadder) ||
         item.fallbackLadder[Number(item.rung) - 1] !== item.tier || !item.mediaType || !item.lane ||
@@ -1116,7 +1141,11 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
       throw new Error((item.name || "media item") + ": schema-v3 API rung search contract failed: " + searchErrors.join("; "));
     }
     item.queryFamilies = queries;
-    const primaryProviders = relevantProviders(item);
+    const exactDomainRow = exactDeficiencySource
+      ? (deficiencySourceByName.get(item.name) || []).find(row => row.queryKind === "domain")
+      : null;
+    const dispatchItem = exactDomainRow ? {...item, domain: exactDomainRow.query} : item;
+    const primaryProviders = relevantProviders(dispatchItem);
     const actionSourceProviders = actionSourceRepair
       ? [...new Set(actionSourceRepair.map(row => row.provider))]
         .map(id => providerMap.get(id))
@@ -1206,12 +1235,19 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         ? actionSourceRepair.filter(row => row.provider === provider.id)
           .map(row => ({query: row.query, queryPass: row.queryPass, queryRole: row.queryRole}))
         : providerQueryJobs(provider,record,searchPasses);
-      for (const {query, queryPass, queryRole} of providerJobs) {
+      for (const {query, queryPass, queryRole, queryKind, operation, endpoint} of providerJobs) {
         if (coverageRepair && !retryKeys.has(attemptKey({provider: provider.id, query, queryRole}))) continue;
         const deficiencyRow = deficiencyManifest ? deficiencyQueryFor(provider.id, query) : null;
         if (deficiencyManifest && !deficiencyRow) throw new Error(`S15 deficiency manifest has no exact sealed source row for ${item.name}/${provider.id}/${query}`);
+        const descriptor = sourceQueryDescriptor({
+          providerId: provider.id,
+          queryKind: deficiencyRow?.queryKind || queryKind,
+          query: deficiencyRow?.query || query,
+          operation: deficiencyRow?.operation || operation,
+          endpoint: deficiencyRow?.endpoint || endpoint,
+        });
         jobs.push({
-          provider, query,
+          provider, query: descriptor.normalizedQuery, queryKind: descriptor.queryKind, operation: descriptor.operation, endpoint: descriptor.endpoint,
           queryPass: fallbackMediaType ? queryPass + "-mediatype-fallback-" + fallbackMediaType : queryPass,
           queryRole, searchMediaType: deficiencyRow ? deficiencyRow.mediaType : (fallbackMediaType || item.mediaType), item, itemLimit,
           ...(deficiencyManifest ? {
@@ -1228,7 +1264,12 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
                 sourceWorkId: deficiencyRow.sourceWorkId,
                 requirementId: deficiencyRow.requirementId,
                 provider: provider.id,
-                query,
+                query: descriptor.normalizedQuery,
+                queryKind: descriptor.queryKind,
+                operation: descriptor.operation,
+                endpoint: descriptor.endpoint,
+                recoveryId: deficiencyManifest.recoveryId,
+                recoveryToken: deficiencyManifest.recoveryToken,
                 strategy: deficiencyRow.strategy,
                 strategyFingerprint: deficiencyRow.strategyFingerprint,
                 cycle: Number(deficiencyRow.cycle),
@@ -1246,6 +1287,21 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     if (pendingEntries.length >= QUERY_WINDOW_ITEMS) await flushCandidateWindow();
   }
   await flushCandidateWindow();
+  const telemetryPath = deficiencyManifest
+    ? path.join(ROOT, "build", "runtime", "maintenance", `source_query_telemetry.${safeName(producerRunId)}.json`)
+    : null;
+  if (telemetryPath) writeJson(telemetryPath, {
+    ...sourceQueryTelemetry,
+    schemaVersion: 1,
+    episode: plan.episode,
+    stage: "S15",
+    producerRunId,
+    recoveryId: deficiencyManifest.recoveryId,
+    recoveryToken: deficiencyManifest.recoveryToken,
+    manifestPath: deficiencyManifestPathArg,
+    manifestSha256: deficiencyManifestExpectedShaArg,
+    recordedAt: timestamp(),
+  });
   if (hardFailures) {
     writeJson(path.join(REVIEW,"candidate_failure.json"),{schemaVersion:1,episode:plan.episode,plan:path.relative(ROOT,planFile),planSha256:sha256File(planFile),producerAgent,producerRunId,providerFailures:sheet.providerFailures,itemDiagnostics:Object.fromEntries(Object.entries(sheet.items).map(([name,record])=>[name,{providersAttempted:record.providersAttempted,unavailableProviders:record.unavailableProviders,candidateCount:record.candidates.length}])),failedAt:timestamp()});
     writeJson(progressFile,{schemaVersion:1,status:"failed-not-usable",episode:plan.episode,producerRunId,planSha256:sheet.planSha256,totalItems:sourceItems.length,completedItems:Object.keys(sheet.items).length,failures:hardFailures,failureEvidence:path.relative(ROOT,path.join(REVIEW,"candidate_failure.json")),failedAt:timestamp()});

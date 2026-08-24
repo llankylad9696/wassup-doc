@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {sourceQueryDescriptor} from "./source_query_contract.mjs";
 
 /**
  * A deterministic, source-bound successor for the one proven S15 graph
@@ -388,7 +389,8 @@ export function validateS15DeficiencySuccessorPreparation({root = null, preparat
   if (!conflict || conflict.satisfactionMode !== "one-new-admissible-independent-edge-for-any" || JSON.stringify([...conflict.allocationIds].sort()) !== JSON.stringify([...CONFLICT_CORE.alternatives].sort()))
     throw new Error("S15 deficiency successor conflict any-of requirement is invalid");
   for (const row of preparation.sourceQueries) {
-    if (!Number.isInteger(Number(row.maxResults)) || Number(row.maxResults) < 1 || Number(row.maxResults) > 80 || !text(row.mediaType) || !row.requirementId || !row.queryHash)
+    const descriptor = sourceQueryDescriptor({providerId: row.provider, queryKind: row.queryKind, query: row.query, operation: row.operation, endpoint: row.endpoint});
+    if (row.query !== descriptor.normalizedQuery || row.queryKind !== descriptor.queryKind || row.operation !== descriptor.operation || row.endpoint !== descriptor.endpoint || !Number.isInteger(Number(row.maxResults)) || Number(row.maxResults) < 1 || Number(row.maxResults) > 80 || !text(row.mediaType) || !row.requirementId || !row.queryHash)
       throw new Error("S15 deficiency successor source query budget/media type is invalid");
   }
   return {ok: true, parent: normalizedParent, current: normalizedCurrent, proof: normalizedProof};
@@ -419,11 +421,12 @@ export function validateS15DeficiencySourceRequest({root = null, preparation, pr
     if (manifestSha256 && file.sha256 !== lower(manifestSha256)) throw new Error("S15 deficiency source request manifest bytes drifted");
   }
   const allocationId = text(request.allocationId), candidateId = text(request.candidateId), provider = lower(request.provider), query = text(request.query);
-  const row = preparation.sourceQueries.find(value => (Array.isArray(value.allowedAllocationIds) ? value.allowedAllocationIds : [value.allocationId]).includes(allocationId) && (!text(value.candidateId) || text(value.candidateId) === candidateId) && lower(value.provider) === provider && text(value.query) === query);
+  const descriptor = sourceQueryDescriptor({providerId: provider, queryKind: request.queryKind, query, operation: request.operation, endpoint: request.endpoint});
+  const row = preparation.sourceQueries.find(value => (Array.isArray(value.allowedAllocationIds) ? value.allowedAllocationIds : [value.allocationId]).includes(allocationId) && (!text(value.candidateId) || text(value.candidateId) === candidateId) && lower(value.provider) === provider && text(value.query) === descriptor.normalizedQuery);
   if (!row) throw new Error("S15 deficiency source request is outside the sealed source query frontier");
   if (!request.queryHash || lower(request.queryHash) !== lower(row.queryHash))
     throw new Error("S15 deficiency source request query hash is foreign");
-  if (text(request.sourceWorkId) !== text(row.sourceWorkId) || text(request.requirementId) !== text(row.requirementId) || text(request.strategyFingerprint) !== text(row.strategyFingerprint) || Number(request.cycle) !== Number(row.cycle) || text(request.strategy) !== text(row.strategy) || Number(request.maxResults) !== Number(row.maxResults) || text(request.mediaType) !== text(row.mediaType))
+  if (text(request.sourceWorkId) !== text(row.sourceWorkId) || text(request.requirementId) !== text(row.requirementId) || text(request.strategyFingerprint) !== text(row.strategyFingerprint) || Number(request.cycle) !== Number(row.cycle) || text(request.strategy) !== text(row.strategy) || Number(request.maxResults) !== Number(row.maxResults) || text(request.mediaType) !== text(row.mediaType) || text(request.queryKind) !== text(row.queryKind) || text(request.operation) !== text(row.operation) || text(request.endpoint) !== text(row.endpoint) || text(request.recoveryId || preparation.recoveryId) !== text(preparation.recoveryId) || text(request.recoveryToken || preparation.recoveryToken) !== text(preparation.recoveryToken))
     throw new Error("S15 deficiency source request strategy/cycle/budget drifted");
   if (request.networkAllowed === false) return {ok: true, networkAllowed: false, allocationId, candidateId, provider, query};
   return {ok: true, networkAllowed: true, allocationId, candidateId, provider, query};
@@ -531,6 +534,7 @@ export function prepareS15DeficiencySuccessor({
   const sourceQueries = sourceRequirements.map((requirement, index) => {
     const requirementId = requirement.allocationId === CONFLICT_CORE.right.allocationId ? "conflict:any-of" : `singleton:${requirement.allocationId}`;
     const requirementRecord = requirements.find(row => row.requirementId === requirementId);
+    const descriptor = sourceQueryDescriptor({providerId: requirement.providers[0], queryKind: requirement.queryKind, query: requirement.query, operation: requirement.operation, endpoint: requirement.endpoint});
     const base = {
       requirementId,
       sourceWorkId: `S15D-SOURCE-${digest({requirementId, allocationId: requirement.allocationId}).slice(0, 20)}`,
@@ -538,7 +542,7 @@ export function prepareS15DeficiencySuccessor({
       allocationIds: requirementId === "conflict:any-of" ? [...CONFLICT_CORE.alternatives] : [requirement.allocationId],
       allowedAllocationIds: requirementId === "conflict:any-of" ? [...CONFLICT_CORE.alternatives] : [requirement.allocationId],
       candidateId: null,
-      provider: requirement.providers[0], query: requirement.query, strategy: requirement.strategy,
+      provider: descriptor.providerId, query: descriptor.normalizedQuery, queryKind: descriptor.queryKind, operation: descriptor.operation, endpoint: descriptor.endpoint, strategy: requirement.strategy,
       queryRole: "solver-source-deficiency-successor", queryPass: requirement.cycle,
       cycle: requirement.cycle, mediaType: requirement.mediaType, priorCandidateIds: requirement.priorCandidateIds,
       unusableCandidateHashes: requirement.unusableCandidateHashes, mustShow: requirement.mustShow, mustAvoid: requirement.mustAvoid,
