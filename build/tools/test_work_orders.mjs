@@ -255,11 +255,32 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
   assert.equal(ready.length, 1, "exact S15 continuation has one runnable reconciler after generic rows are superseded");
   assert.equal(ready[0].type, "RECONCILE_S15_RECOVERY", "exact current continuation remains the typed runnable entry point");
   assert.equal(ready[0].inputs.recoveryToken, continuationToken, "runnable reconciler is bound to the current recovery token");
+  const exactWorkflow = syncWorkflowWorkOrders({
+    root,
+    episode:"EP002",
+    jobId:"supersession-job",
+    stage:"S15",
+    recoveryToken: continuationToken,
+    recoveryIdentity: {
+      batchHash: continuationBatch,
+      recoveryId: continuationId,
+      recoveryToken: continuationToken,
+      purpose:"candidate-review",
+      frontierDigest: continuationDigest,
+    },
+    workflow:[{id:"exact-frontier-review", kind:"provider-review", packageScript:"media:review:llm"}],
+  });
+  const exactWorkflowRow = Object.values(exactWorkflow.orders).find(order => order.inputs?.stepId === "exact-frontier-review");
+  assert.equal(exactWorkflowRow.status, WorkOrderState.READY, "identity-bound exact workflow wrapper remains runnable beside the typed DAG");
+  assert.equal(exactWorkflowRow.inputs.recoveryId, continuationId, "exact workflow wrapper carries the recovery id");
+  assert.equal(exactWorkflowRow.inputs.frontierDigest, continuationDigest, "exact workflow wrapper carries the frontier digest");
   syncWorkflowWorkOrders({root, episode:"EP002", jobId:"supersession-job", stage:"S15", workflow:[{id:"post-seal-generic", kind:"provider-review", packageScript:"media:review:llm"}]});
   store = loadWorkOrderStore({root, episode:"EP002", jobId:"supersession-job"});
   const allGeneric = Object.values(store.orders).filter(order=>order.type==="RUN_STAGE_WORKFLOW" && /^S15(?:-|$)/.test(order.stage));
-  assert(allGeneric.every(order=>order.status===WorkOrderState.BLOCKED && order.failure?.classification==="superseded-by-exact-frontier"), "post-seal generic sync cannot reopen adaptive S15 replay");
-  assert.equal(readyWorkOrders({root, episode:"EP002", jobId:"supersession-job", activeBatchHash:continuationBatch}).filter(order=>order.type==="RUN_STAGE_WORKFLOW").length, 0, "restart reconciliation keeps generic S15 replay closed beside the exact continuation");
+  const exactRows = allGeneric.filter(order => order.inputs?.recoveryId === continuationId && order.inputs?.recoveryToken === continuationToken);
+  const genericRowsAfter = allGeneric.filter(order => !exactRows.includes(order));
+  assert(genericRowsAfter.every(order=>order.status===WorkOrderState.BLOCKED && order.failure?.classification==="superseded-by-exact-frontier"), "post-seal generic sync cannot reopen adaptive S15 replay");
+  assert(exactRows.some(order => order.status === WorkOrderState.READY), "restart reconciliation preserves the identity-bound exact workflow wrapper");
   fs.rmSync(root, {recursive:true, force:true});
 }
 

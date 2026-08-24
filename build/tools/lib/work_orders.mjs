@@ -247,9 +247,16 @@ function supersedeStaleS15Workflows(store) {
   if (!seal) return;
   for (const order of Object.values(store.orders)) {
     if (order.type !== "RUN_STAGE_WORKFLOW" || !/^S15(?:-|$)/i.test(String(order.stage || "")) || terminalWorkOrderStates.has(order.status)) continue;
+    // A declared workflow wrapper may accompany the exact typed continuation, but only when
+    // it carries the complete current recovery identity.  Generic/foreign-token wrappers stay
+    // blocked; the typed DAG remains the authority for the actual review frontier.
+    const inputs = order.inputs || {};
+    const exactIdentity = inputs.batchHash === seal.batchHash &&
+      inputs.recoveryId && inputs.recoveryToken && inputs.purpose && inputs.frontierDigest &&
+      String(inputs.recoveryToken) !== String(seal.token);
+    if (exactIdentity) continue;
     if (order.status === WorkOrderState.CLAIMED && ownerLiveness(order) !== false) continue;
     const priorStatus = order.status;
-    const inputs = order.inputs || {};
     order.status = WorkOrderState.BLOCKED;
     order.claimedBy = null;
     order.claimedAt = null;
@@ -862,15 +869,31 @@ export function sealS15Frontier({root = process.cwd(), episode, jobId, batchHash
     return store;
   });
 }
-export function workflowWorkOrderPlan({episode, stage, jobId, workflow = [], recoveryToken = null} = {}) {
+export function workflowWorkOrderPlan({episode, stage, jobId, workflow = [], recoveryToken = null, recoveryIdentity = null} = {}) {
   const orders = [];
   for (const [index, step] of workflow.entries()) {
     const prior = orders.at(-1)?.id;
+    const identity = recoveryIdentity && typeof recoveryIdentity === "object"
+      ? {
+          batchHash: recoveryIdentity.batchHash,
+          recoveryId: recoveryIdentity.recoveryId,
+          recoveryToken: recoveryIdentity.recoveryToken,
+          purpose: recoveryIdentity.purpose,
+          frontierDigest: recoveryIdentity.frontierDigest,
+        }
+      : null;
     orders.push(makeWorkOrder({
       episode,
       stage,
       type: "RUN_STAGE_WORKFLOW",
-      inputs: {jobId, ...(recoveryToken ? {recoveryToken} : {}), stepId: step.id || `step-${index + 1}`, packageScript: step.packageScript || null, args: step.args || []},
+      inputs: {
+        jobId,
+        ...(recoveryToken ? {recoveryToken} : {}),
+        ...(identity ? identity : {}),
+        stepId: step.id || `step-${index + 1}`,
+        packageScript: step.packageScript || null,
+        args: step.args || [],
+      },
       dependencies: prior ? [prior] : [],
       allowedCapabilities: [step.kind || "stage-worker"],
       completionContract: {validation: "declared-stage-workflow-v1", stepId: step.id || `step-${index + 1}`},
@@ -879,8 +902,8 @@ export function workflowWorkOrderPlan({episode, stage, jobId, workflow = [], rec
   }
   return orders;
 }
-export function syncWorkflowWorkOrders({root = process.cwd(), episode, jobId, stage, workflow, recoveryToken = null, at = Date.now()} = {}) {
-  return ensureWorkOrders({root, episode, jobId, at, orders: workflowWorkOrderPlan({episode, stage, jobId, workflow, recoveryToken})});
+export function syncWorkflowWorkOrders({root = process.cwd(), episode, jobId, stage, workflow, recoveryToken = null, recoveryIdentity = null, at = Date.now()} = {}) {
+  return ensureWorkOrders({root, episode, jobId, at, recoveryToken, orders: workflowWorkOrderPlan({episode, stage, jobId, workflow, recoveryToken, recoveryIdentity})});
 }
 export async function runReadyWorkOrders({root = process.cwd(), episode, jobId, policy, resourceClass = "cheap-llm-text", owner = `worker-${process.pid}`, worker, availableLanes = [], laneResolver, routeNow = Date.now, activeBatchHash = null} = {}) {
   if (typeof worker !== "function") throw new Error("runReadyWorkOrders requires a worker callback");

@@ -4996,9 +4996,19 @@ export class AutopilotSupervisor {
     // Persist the declared execution units before any child work starts.  The stage state machine
     // remains authoritative for advancement, while this job-scoped DAG makes individual workflow
     // units restart-reconstructible and auditable instead of leaving them in a transient queue.
-    const recoveryToken = stage.id === "S15" && job.state?.terminalRecovery?.authorityCommit && job.state?.terminalRecovery?.failureFingerprint
+    const exactWorkflowIdentity = (() => {
+      if (stage.id !== "S15" || job.state?.terminalRecovery?.reason !== S15_EXACT_CONTINUATION_REASON) return null;
+      const receipt = job.state.terminalRecovery;
+      try {
+        const manifest = readJson(path.join(this.root, String(receipt.manifestPath || "").replaceAll("\\", "/")));
+        const fields = ["batchHash", "recoveryId", "recoveryToken", "purpose", "frontierDigest"];
+        if (fields.some(field => !manifest?.[field]) || manifest.episode !== job.episode || receipt.manifestSha256 !== sha(path.join(this.root, String(receipt.manifestPath).replaceAll("\\", "/")))) return null;
+        return Object.fromEntries(fields.map(field => [field, manifest[field]]));
+      } catch { return null; }
+    })();
+    const recoveryToken = exactWorkflowIdentity?.recoveryToken || (stage.id === "S15" && job.state?.terminalRecovery?.authorityCommit && job.state?.terminalRecovery?.failureFingerprint
       ? `s15-recovery-${String(job.state.terminalRecovery.authorityCommit).slice(0, 16)}-${String(job.state.terminalRecovery.failureFingerprint).slice(0, 32)}`
-      : null;
+      : null);
     const workflowStore = syncWorkflowWorkOrders({
       root: this.root,
       episode: job.episode,
@@ -5006,6 +5016,7 @@ export class AutopilotSupervisor {
       stage: stage.id || stage.stageRunnerName || "workflow",
       workflow: contract.workflow,
       recoveryToken,
+      recoveryIdentity: exactWorkflowIdentity,
       at: this.now(),
     });
     const workflowStage = stage.id || stage.stageRunnerName || "workflow";
