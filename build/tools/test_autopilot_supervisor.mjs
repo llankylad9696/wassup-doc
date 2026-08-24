@@ -166,6 +166,16 @@ const sourcingSource = fs.readFileSync(path.join(process.cwd(), "build", "tools"
   };
   const freshTokenIdentity = exactS15WorkflowIdentity({root, job: freshTokenJob});
   assert.deepEqual(freshTokenIdentity, identityInputs, "fresh canonical exact successor token rebinds stale receipt/progress only with a ready sealed S15 order");
+  const postReceiptTransitionJob = {
+    ...reviewJob,
+    state: {
+      ...reviewJob.state,
+      terminalRecovery: {...reviewJob.state.terminalRecovery, recoveryToken, manifestSha256: currentManifestHash},
+      terminalRecoveryProgress: {...reviewJob.state.terminalRecoveryProgress, recoveryToken: "s15-recovery-pre-rebind", manifestSha256: "e".repeat(64)},
+      terminalRecoveryHistory: [{reason: "bounded S15 exact recovery continuation", recoveryToken: "s15-recovery-pre-rebind", manifestSha256: "e".repeat(64), recoveryId, frontierDigest, batchHash}],
+    },
+  };
+  assert.deepEqual(exactS15WorkflowIdentity({root, job: postReceiptTransitionJob}), identityInputs, "receipt-current/progress-stale transition is accepted only with its prior exact continuation history");
   const restartedReview = terminalRepairEligibility({
     ...reviewJob,
     state: {

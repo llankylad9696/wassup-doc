@@ -85,8 +85,13 @@ export function exactS15WorkflowIdentity({root = process.cwd(), job} = {}) {
     const progressToken = String(progress.recoveryToken || "");
     const receiptToken = String(receipt.recoveryToken || "");
     const manifestToken = String(manifest.recoveryToken || "");
+    const priorProgressPair = [...(state.terminalRecoveryHistory || [])].some(entry =>
+      entry?.reason === S15_EXACT_CONTINUATION_REASON && entry?.recoveryToken === progressToken &&
+      entry?.manifestSha256 === progress.manifestSha256 && entry?.recoveryId === progress.recoveryId &&
+      entry?.frontierDigest === progress.frontierDigest && entry?.batchHash === progress.batchHash);
     const freshExactContinuation = Boolean(
-      progressToken && receiptToken && progressToken === receiptToken && manifestToken && manifestToken !== progressToken &&
+      progressToken && receiptToken && manifestToken && manifestToken !== progressToken &&
+      ((progressToken === receiptToken) || (receiptToken === manifestToken && priorProgressPair)) &&
       manifest.status === "prepared" && Array.isArray(manifest.workOrders?.ids) && manifest.workOrders.ids.length,
     );
     // A canonical exact continuation compiler may publish a fresh token after an earlier
@@ -3383,6 +3388,20 @@ export function terminalRepairEligibility(job, authority, context = {}) {
   if (failure?.classification === "workflow-order-claim-failed" && failure?.stage === "S15") {
     workflowClaimFailureCompatibility = workflowOrderClaimFailureEligibility({root: context.root, job, failure});
     if (workflowClaimFailureCompatibility) failure = workflowClaimFailureCompatibility.failure;
+  }
+  // A prior supervisor can persist a typed blocked-recovery-evidence record after discovering
+  // that activated progress lagged a freshly compiled exact successor. Preserve that diagnostic,
+  // but reconstruct only the immediately preceding exact S15 review failure so the canonical
+  // continuation eligibility path can adopt the sealed successor; unrelated blocked-recovery
+  // errors remain ineligible.
+  if (failure?.classification === "blocked-recovery-evidence" && failure?.stage === "S15" &&
+      failure?.message === "activated exact S15 continuation workflow identity is unavailable or foreign" &&
+      state.terminalRecovery?.reason === S15_EXACT_CONTINUATION_REASON) {
+    const prior = [...(state.failureHistory || [])].reverse().find(entry =>
+      entry?.stage === "S15" &&
+      ((entry.classification === "nonretryable" && /^media:review:llm exit: exit (1|3|4294967295)$/.test(String(entry.message || ""))) ||
+       (entry.classification === "review-resourcing-exhausted" && entry.message === S15_TYPED_FRONTIER_FAILURE_MESSAGE)));
+    if (prior) failure = prior;
   }
   if (state.status !== "failed-nonretryable" || !failure?.stage || failure.classification === "invalid-manifest")
     return {eligible: false, reason: "not a stage-scoped production terminal failure"};
