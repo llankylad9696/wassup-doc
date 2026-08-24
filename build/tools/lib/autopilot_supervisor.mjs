@@ -15,7 +15,7 @@ import { attemptCoverageErrors, expectedAttempts, minimumComparisons } from "./s
 import { computeBatchHash } from "./batch_hash.mjs";
 import { assignGlobally, semanticPassGraph } from "./selection_graph.mjs";
 import { effectiveActionRequirement } from "./action_intent.mjs";
-import { claimWorkOrder, completeWorkOrder, deferWorkOrder, ensureWorkOrders, failWorkOrder, makeWorkOrder, readyWorkOrders, sealS15Frontier, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore, WorkOrderState } from "./work_orders.mjs";
+import { claimWorkOrder, completeWorkOrder, deferWorkOrder, ensureWorkOrders, failWorkOrder, requeuePreEgressSourceWorkOrder, makeWorkOrder, readyWorkOrders, sealS15Frontier, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore, WorkOrderState } from "./work_orders.mjs";
 import { mediaReviewTransmissionAuthority, PRODUCTION_RECOVERY_CAPABILITY } from "./build_delegation.mjs";
 import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, resolveActiveTargetedSourceReviewOperation, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
 import { S15_EXACT_CONTINUATION_CONTRACT, S15_EXACT_CONTINUATION_REASON, activateExactS15ContinuationMarkers, rebindExactS15SummarySeal, validateExactS15Continuation } from "./s15_recovery_activation.mjs";
@@ -6298,6 +6298,18 @@ export class AutopilotSupervisor {
         const step = {id: "s15-deficiency-source-candidates", kind: "targeted-source-replenishment", packageScript: "history:candidates", args: ["--candidates", "--s15-deficiency-manifest", manifestPath, "--s15-deficiency-manifest-sha256", actualManifestSha], env: {EPISODE_ID: job.episode, S15_EXACT_SOURCE_WORK_ORDER_HASHES: JSON.stringify(sourceWorkOrderHashes)}};
         const result = this.executor.runPackage({root: this.root, episode: job.episode, stage: {id: "S15"}, step, script: step.packageScript, args: step.args, env: step.env});
         if (!result?.ok) {
+          const preEgressLaunchFailure = result?.result?.status === null && result?.result?.error && Number(result?.result?.providerCalls || 0) === 0 && Number(result?.result?.networkRequests || 0) === 0;
+          if (preEgressLaunchFailure) {
+            const message = result?.error || "exact source package failed before launch";
+            const fingerprint = crypto.createHash("sha256").update(JSON.stringify({classification: result?.classification || "engine-not-ready", launcherCode: result?.result?.error?.code || null, message})).digest("hex");
+            try {
+              for (const order of sourceReady) requeuePreEgressSourceWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner: sourceOwner, recoveryToken: manifest.recoveryToken, providerCalls: 0, networkRequests: 0, externalSideEffect: false, fingerprint, classification: "pre-egress-retryable", message});
+              return {handled: true, status: "s15-source-deficiency-pre-egress-retryable", classification: "pre-egress-retryable", workerCalls: 1, providerCalls: 0, manifestPath, error: message, retryFingerprint: fingerprint};
+            } catch (retryError) {
+              for (const order of sourceReady) { try { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner: sourceOwner, recoveryToken: manifest.recoveryToken, classification: "pre-egress-circuit-open", message: `${message}; retry circuit: ${retryError.message}`}); } catch {} }
+              return {handled: true, status: "s15-source-deficiency-pre-egress-circuited", classification: "pre-egress-circuit-open", workerCalls: 1, providerCalls: 0, manifestPath, error: `${message}; retry circuit: ${retryError.message}`, retryFingerprint: fingerprint};
+            }
+          }
           for (const order of sourceReady) { try { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner: sourceOwner, recoveryToken: manifest.recoveryToken, classification: result?.classification || "source-acquisition-failed", message: result?.error || "exact source acquisition failed"}); } catch {} }
           return {handled: true, status: "s15-source-deficiency-acquisition-failed", workerCalls: 1, manifestPath, error: result?.error || "exact source acquisition failed"};
         }

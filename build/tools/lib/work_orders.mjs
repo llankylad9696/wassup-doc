@@ -664,6 +664,56 @@ export function deferWorkOrder({root = process.cwd(), episode, jobId, id, owner,
 export function failWorkOrder({root = process.cwd(), episode, jobId, id, owner, recoveryToken = null, classification = "worker-failure", message = "work order failed"} = {}) {
   return transition({root, episode, jobId, id, owner, recoveryToken, next: {from: WorkOrderState.CLAIMED, event: "failed"}, mutate: (order) => { order.status = WorkOrderState.FAILED; order.failure = {classification, message: redact(String(message))}; order.claimedBy = null; order.claimedPid = null; order.claimedAt = null; }});
 }
+
+// A package launcher/validator can fail before a provider call or external side effect.  That
+// boundary is retryable under the same sealed source generation exactly once; resetting the
+// attempt counter is safe only when the immutable source identity and zero-egress proof still
+// match.  A repeated fingerprint is circuit-dead rather than a hidden third attempt.
+export function requeuePreEgressSourceWorkOrder({root = process.cwd(), episode, jobId, id, owner, recoveryToken = null, providerCalls = 0, networkRequests = 0, externalSideEffect = false, fingerprint, classification = "pre-egress-retryable", message = "pre-egress source execution failed before provider dispatch"} = {}) {
+  return withStoreLock(root, episode, jobId, store => {
+    reconcileRows(root, store, Date.now(), {recoveryToken});
+    const order = store.orders[id];
+    if (!order) throw new Error(`unknown work order: ${id}`);
+    if (order.stage !== "S15" || order.type !== "ACQUIRE_SOURCE_CANDIDATES") throw new Error(`pre-egress retry is limited to exact S15 source work: ${id}`);
+    if (!recoveryToken || String(order.inputs?.recoveryToken || "") !== String(recoveryToken) || !order.inputs?.recoveryId || !order.inputs?.purpose || !order.inputs?.frontierDigest || !order.inputs?.batchHash)
+      throw new Error(`pre-egress retry identity is incomplete for ${id}`);
+    if (order.inputs.networkAllowed !== false || order.inputs.transmissionOpened !== false || Number(order.inputs.providerCalls || 0) !== 0)
+      throw new Error(`pre-egress retry source order is not sealed closed: ${id}`);
+    if (Number(providerCalls) !== 0 || Number(networkRequests) !== 0 || externalSideEffect === true) throw new Error(`pre-egress retry requires providerCalls=0, networkRequests=0, and no external side effect: ${id}`);
+    const retryFingerprint = String(fingerprint || crypto.createHash("sha256").update(JSON.stringify({id, classification, message})).digest("hex"));
+    if (store.history.some(event => event?.event === "pre-egress-requeued" && event.orderId === id && event.fingerprint === retryFingerprint))
+      throw new Error(`pre-egress retry fingerprint already consumed for ${id}`);
+    if (order.status !== WorkOrderState.FAILED && order.status !== WorkOrderState.CLAIMED) throw new Error(`work order ${id} is ${order.status}, not a failed/claimed pre-egress source order`);
+    if (owner && order.claimedBy && order.claimedBy !== owner) throw new Error(`work order ${id} is claimed by another owner`);
+    const priorStatus = order.status;
+    order.status = WorkOrderState.READY;
+    order.attempts = 0;
+    order.claimedBy = null;
+    order.claimedPid = null;
+    order.claimedAt = null;
+    order.nextEligibleAt = null;
+    order.failure = {classification, message: redact(String(message)), retryFingerprint, providerCalls: 0, networkRequests: 0, externalSideEffect: false};
+    order.updatedAt = now();
+    store.history.push({at: order.updatedAt, event: "pre-egress-requeued", orderId: id, priorStatus, fingerprint: retryFingerprint, recoveryId: order.inputs.recoveryId, recoveryToken: order.inputs.recoveryToken});
+    // A failed source parent may have terminalized its exact frontier dependent. Reopen only
+    // same-token dependency-blocked S15 rows; unrelated work and generic wrappers stay intact.
+    for (const dependent of Object.values(store.orders)) {
+      if (dependent.stage !== "S15" || dependent.inputs?.recoveryToken !== recoveryToken || dependent.inputs?.recoveryId !== order.inputs.recoveryId || dependent.inputs?.purpose !== order.inputs.purpose || String(dependent.inputs?.frontierDigest || "").toLowerCase() !== String(order.inputs.frontierDigest || "").toLowerCase()) continue;
+      if (!(dependent.dependencies || []).includes(id) || dependent.status !== WorkOrderState.BLOCKED || dependent.failure?.classification !== "dependency-blocked") continue;
+      dependent.status = WorkOrderState.PENDING;
+      dependent.attempts = 0;
+      dependent.claimedBy = null;
+      dependent.claimedPid = null;
+      dependent.claimedAt = null;
+      dependent.nextEligibleAt = null;
+      dependent.failure = null;
+      dependent.updatedAt = now();
+      store.history.push({at: dependent.updatedAt, event: "pre-egress-dependent-reopened", orderId: dependent.id, parentOrderId: id, recoveryId: order.inputs.recoveryId, recoveryToken});
+    }
+    reconcileRows(root, store, Date.now(), {recoveryToken});
+    return store;
+  });
+}
 function recoveryIdentity({episode, recoveryId = null, recoveryToken = null, purpose = null, frontierDigest = null} = {}) {
   const values = {recoveryId, recoveryToken, purpose, frontierDigest};
   const supplied = Object.entries(values).filter(([, value]) => String(value ?? "").trim() !== "");

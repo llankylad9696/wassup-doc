@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {WorkOrderState,claimWorkOrder,completeWorkOrder,deferWorkOrder,ensureWorkOrders,failWorkOrder,loadWorkOrderStore,makeWorkOrder,planReadyWorkOrderRoutes,planWorkOrderRoute,reconcileWorkOrders,readyWorkOrders,runReadyWorkOrders,sealS15Frontier,s15WorkOrderPlan,syncS15WorkOrders,syncWorkflowWorkOrders,workOrderPath} from "./lib/work_orders.mjs";
+import {WorkOrderState,claimWorkOrder,completeWorkOrder,deferWorkOrder,ensureWorkOrders,failWorkOrder,loadWorkOrderStore,makeWorkOrder,planReadyWorkOrderRoutes,planWorkOrderRoute,reconcileWorkOrders,readyWorkOrders,requeuePreEgressSourceWorkOrder,runReadyWorkOrders,sealS15Frontier,s15WorkOrderPlan,syncS15WorkOrders,syncWorkflowWorkOrders,workOrderPath} from "./lib/work_orders.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"work-orders-")),episode="EP742",jobId="fixture-job";
 fs.mkdirSync(path.join(root,"build","config"),{recursive:true});
@@ -390,6 +390,34 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
   claimWorkOrder({root, episode:"EP002", jobId:"exact-defer-reclaim-job", id:parent.id, owner:"exact-defer-worker-final"});
   completeWorkOrder({root, episode:"EP002", jobId:"exact-defer-reclaim-job", id:parent.id, owner:"exact-defer-worker-final", result:{ok:true}});
   assert.equal(loadWorkOrderStore({root, episode:"EP002", jobId:"exact-defer-reclaim-job"}).orders[parent.id].status, WorkOrderState.COMPLETED, "the final bounded claim completes normally");
+  fs.rmSync(root, {recursive:true, force:true});
+}
+
+// A launcher/validator failure before egress retries the exact source generation once. The
+// dependent frontier reopens, the immutable source identity is preserved, and the same failure
+// fingerprint cannot obtain a third attempt.
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "work-orders-pre-egress-source-"));
+  const batchHash = "f".repeat(64), recoveryId = "S15R-EP002-pre-egress-source-identity", recoveryToken = "s15-recovery-pre-egress-source-v1", purpose = "targeted-source-replenishment", frontierDigest = "1".repeat(64);
+  const identity = {batchHash, recoveryId, recoveryToken, purpose, frontierDigest};
+  const source = makeWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", stage:"S15", type:"ACQUIRE_SOURCE_CANDIDATES", inputs:{...identity, sourceWorkId:"S15D-PRE-EGRESS-1", requirementId:"singleton:pre-egress", allocationId:"pre-egress", allocationIds:["pre-egress"], provider:"brandfetch", query:"example.com", queryKind:"domain", operation:"brand-domain-lookup", endpoint:"https://api.brandfetch.io/v2/brands/domain/{domain}", strategyFingerprint:"a".repeat(64), strategy:"free-first-brandfetch-querykind-domain-final", cycle:2, mediaType:"image", maxResults:20, adaptiveWidening:false, fullCandidateBatchForbidden:true, networkAllowed:false, transmissionOpened:false, providerCalls:0}, dependencies:[], allowedCapabilities:["targeted-source-replenishment"], completionContract:{validation:"s15-deficiency-source-query-v1", exactSourceQueryRequired:true}, attemptPolicy:{maxAttempts:1}});
+  const frontier = makeWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", stage:"S15", type:"BUILD_S15_NEW_ONLY_REVIEW_FRONTIER", inputs:{...identity, sourceWorkIds:[source.inputs.sourceWorkId], exactNewOnly:true, fullCandidateBatchForbidden:true, historicalAllocationsForbidden:true, adaptiveWidening:false}, dependencies:[source.id], allowedCapabilities:["s15-new-only-frontier-builder"], completionContract:{validation:"s15-new-only-review-frontier-v1", exactSourceResultsRequired:true}, attemptPolicy:{maxAttempts:1}});
+  ensureWorkOrders({root, episode:"EP002", jobId:"pre-egress-job", recoveryToken, orders:[source, frontier]});
+  claimWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:source.id, owner:"pre-egress-worker"});
+  failWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:source.id, owner:"pre-egress-worker", recoveryToken, classification:"engine-not-ready", message:"history:candidates launch failed [NPM_EXECPATH_UNAVAILABLE]"});
+  let store = loadWorkOrderStore({root, episode:"EP002", jobId:"pre-egress-job"});
+  assert.equal(store.orders[source.id].status, WorkOrderState.FAILED, "pre-egress fixture starts with a typed source failure");
+  assert.equal(store.orders[frontier.id].status, WorkOrderState.BLOCKED, "failed source blocks only its exact frontier dependent");
+  const fingerprint = "b".repeat(64);
+  store = requeuePreEgressSourceWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:source.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint, classification:"pre-egress-retryable", message:"launcher unavailable before provider dispatch"});
+  assert.equal(store.orders[source.id].status, WorkOrderState.READY, "zero-egress source failure reopens the same immutable work order");
+  assert.equal(store.orders[source.id].attempts, 0, "pre-egress retry does not consume the provider attempt budget");
+  assert.equal(store.orders[frontier.id].status, WorkOrderState.PENDING, "exact frontier dependent reopens without broad replay");
+  assert.equal(store.history.filter(event => event.event === "pre-egress-requeued" && event.orderId === source.id).length, 1, "pre-egress retry is durably recorded once");
+  assert.throws(() => requeuePreEgressSourceWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:source.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint, classification:"pre-egress-retryable", message:"launcher unavailable before provider dispatch"}), /fingerprint already consumed/, "the same pre-egress fingerprint cannot loop a third attempt");
+  claimWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:source.id, owner:"pre-egress-worker-final", recoveryToken});
+  completeWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:source.id, owner:"pre-egress-worker-final", recoveryToken, result:{kind:"source-dispatch-ready"}});
+  assert.equal(readyWorkOrders({root, episode:"EP002", jobId:"pre-egress-job"}).some(order => order.id === frontier.id), true, "the exact frontier becomes runnable after the retried source completes");
   fs.rmSync(root, {recursive:true, force:true});
 }
 
