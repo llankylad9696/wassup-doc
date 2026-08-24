@@ -6104,7 +6104,22 @@ export class AutopilotSupervisor {
             const step = {id: `s15-deficiency-materialize-${String(order.inputs.candidateId).replace(/[^A-Za-z0-9._:-]/g, "-")}`, kind: "exact-source-deficiency-materialization", packageScript: "history:strips", args: ["--frontier", "--episode", job.episode, "--s15-exact-frontier", frontierPath, "--s15-exact-frontier-sha256", currentFrontierSha], env: {S15_EXACT_FRONTIER_PATH: frontierPath, S15_EXACT_FRONTIER_SHA256: currentFrontierSha, S15_EXACT_NEW_ONLY_FRONTIER: frontierPath, S15_EXACT_NEW_ONLY_FRONTIER_SHA256: currentFrontierSha, S15_EXACT_SOURCE_WORK_ID: String(order.inputs.sourceWorkId), S15_EXACT_ALLOCATION_ID: String(order.inputs.allocationId), S15_EXACT_CANDIDATE_ID: String(order.inputs.candidateId), S15_EXACT_RECOVERY_ID: String(currentManifest.recoveryId), S15_EXACT_REVIEW_CONTRACT: "media-review-v4"}};
             const result = this.executor.runPackage({root: this.root, episode: job.episode, stage: {id: "S15"}, step, script: step.packageScript, args: step.args, env: step.env});
             const normalized = normalizeS15ExactPackageResult(result);
-          if (!normalized.ok) { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, classification: result?.classification || "exact-materialization-result-invalid", message: normalized.error}); return {handled: true, status: "s15-source-deficiency-materialization-failed", workerCalls: 1, manifestPath, error: normalized.error}; }
+          if (!normalized.ok) {
+            const preEgressLaunchFailure = result?.result?.status === null && result?.result?.error && Number(result?.result?.providerCalls || 0) === 0 && Number(result?.result?.networkRequests || 0) === 0;
+            if (preEgressLaunchFailure) {
+              const message = result?.error || normalized.error || "exact materialization package failed before launch";
+              const fingerprint = crypto.createHash("sha256").update(JSON.stringify({orderId: order.id, classification: result?.classification || "engine-not-ready", launcherCode: result?.result?.error?.code || null, message})).digest("hex");
+              try {
+                requeuePreEgressSourceWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, providerCalls: 0, networkRequests: 0, externalSideEffect: false, fingerprint, classification: "pre-egress-retryable", message});
+                return {handled: true, status: "s15-source-deficiency-materialization-pre-egress-retryable", classification: "pre-egress-retryable", workerCalls: 1, providerCalls: 0, manifestPath, orderId: order.id, error: message, retryFingerprint: fingerprint};
+              } catch (retryError) {
+                try { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "pre-egress-circuit-open", message: `${message}; retry circuit: ${retryError.message}`}); } catch {}
+                return {handled: true, status: "s15-source-deficiency-materialization-pre-egress-circuited", classification: "pre-egress-circuit-open", workerCalls: 1, providerCalls: 0, manifestPath, orderId: order.id, error: `${message}; retry circuit: ${retryError.message}`, retryFingerprint: fingerprint};
+              }
+            }
+            failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, classification: result?.classification || "exact-materialization-result-invalid", message: normalized.error});
+            return {handled: true, status: "s15-source-deficiency-materialization-failed", workerCalls: 1, manifestPath, error: normalized.error};
+          }
             candidate = findCandidate(order.inputs);
             artifact = relativeInside(candidateArtifactPath(candidate));
           }

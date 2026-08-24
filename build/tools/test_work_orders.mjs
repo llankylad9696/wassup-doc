@@ -418,6 +418,19 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
   claimWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:source.id, owner:"pre-egress-worker-final", recoveryToken});
   completeWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:source.id, owner:"pre-egress-worker-final", recoveryToken, result:{kind:"source-dispatch-ready"}});
   assert.equal(readyWorkOrders({root, episode:"EP002", jobId:"pre-egress-job"}).some(order => order.id === frontier.id), true, "the exact frontier becomes runnable after the retried source completes");
+  claimWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:frontier.id, owner:"pre-egress-frontier-worker", recoveryToken});
+  completeWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:frontier.id, owner:"pre-egress-frontier-worker", recoveryToken, result:{kind:"new-only-frontier"}});
+  const materialization = makeWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", stage:"S15", type:"MATERIALIZE_S15_DEFICIENCY_CANDIDATE", inputs:{...identity, allocationId:"pre-egress", candidateId:"brandfetch:pre-egress", sourceWorkId:source.inputs.sourceWorkId, queryHash:"c".repeat(64), reviewContract:"media-review-v4", newOnly:true, artifactHash:null, artifactPath:null}, dependencies:[frontier.id], allowedCapabilities:["artifact-materialization"], completionContract:{validation:"s15-deficiency-candidate-artifact-v1", exactFrontierRequired:true, artifactHashMayBeEstablished:true}, attemptPolicy:{maxAttempts:1}});
+  ensureWorkOrders({root, episode:"EP002", jobId:"pre-egress-job", recoveryToken, orders:[materialization]});
+  assert.equal(readyWorkOrders({root, episode:"EP002", jobId:"pre-egress-job"}).some(order => order.id === materialization.id), true, "the exact materialization unit becomes runnable after its frontier parent completes");
+  claimWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:materialization.id, owner:"pre-egress-materialization-worker", recoveryToken});
+  failWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:materialization.id, owner:"pre-egress-materialization-worker", recoveryToken, classification:"engine-not-ready", message:"history:strips gate validation stopped before package execution"});
+  store = requeuePreEgressSourceWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:materialization.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint:"d".repeat(64), classification:"pre-egress-retryable", message:"history:strips gate validation stopped before package execution"});
+  assert.equal(store.orders[materialization.id].status, WorkOrderState.READY, "zero-egress materialization failure reopens the same exact unit");
+  assert.throws(() => requeuePreEgressSourceWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:materialization.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint:"d".repeat(64), classification:"pre-egress-retryable", message:"history:strips gate validation stopped before package execution"}), /fingerprint already consumed/, "the same materialization pre-egress fingerprint cannot loop a third attempt");
+  claimWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:materialization.id, owner:"pre-egress-materialization-worker-final", recoveryToken});
+  completeWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:materialization.id, owner:"pre-egress-materialization-worker-final", recoveryToken, result:{kind:"candidate-materialized", artifactHash:"e".repeat(64)}});
+  assert.equal(loadWorkOrderStore({root, episode:"EP002", jobId:"pre-egress-job"}).orders[materialization.id].status, WorkOrderState.COMPLETED, "the retried exact materialization unit completes without a new recovery");
   fs.rmSync(root, {recursive:true, force:true});
 }
 

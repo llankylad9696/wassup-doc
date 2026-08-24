@@ -668,22 +668,27 @@ export function failWorkOrder({root = process.cwd(), episode, jobId, id, owner, 
 // A package launcher/validator can fail before a provider call or external side effect.  That
 // boundary is retryable under the same sealed source generation exactly once; resetting the
 // attempt counter is safe only when the immutable source identity and zero-egress proof still
-// match.  A repeated fingerprint is circuit-dead rather than a hidden third attempt.
+// match.  A repeated fingerprint is circuit-dead rather than a hidden third attempt.  The exact
+// source and metadata-only materialization orders share this bridge; generic S15 work does not.
 export function requeuePreEgressSourceWorkOrder({root = process.cwd(), episode, jobId, id, owner, recoveryToken = null, providerCalls = 0, networkRequests = 0, externalSideEffect = false, fingerprint, classification = "pre-egress-retryable", message = "pre-egress source execution failed before provider dispatch"} = {}) {
   return withStoreLock(root, episode, jobId, store => {
     reconcileRows(root, store, Date.now(), {recoveryToken});
     const order = store.orders[id];
     if (!order) throw new Error(`unknown work order: ${id}`);
-    if (order.stage !== "S15" || order.type !== "ACQUIRE_SOURCE_CANDIDATES") throw new Error(`pre-egress retry is limited to exact S15 source work: ${id}`);
+    const sourceOrder = order.stage === "S15" && order.type === "ACQUIRE_SOURCE_CANDIDATES";
+    const materializationOrder = order.stage === "S15" && order.type === "MATERIALIZE_S15_DEFICIENCY_CANDIDATE";
+    if (!sourceOrder && !materializationOrder) throw new Error(`pre-egress retry is limited to exact S15 source/materialization work: ${id}`);
     if (!recoveryToken || String(order.inputs?.recoveryToken || "") !== String(recoveryToken) || !order.inputs?.recoveryId || !order.inputs?.purpose || !order.inputs?.frontierDigest || !order.inputs?.batchHash)
       throw new Error(`pre-egress retry identity is incomplete for ${id}`);
-    if (order.inputs.networkAllowed !== false || order.inputs.transmissionOpened !== false || Number(order.inputs.providerCalls || 0) !== 0)
+    if (sourceOrder && (order.inputs.networkAllowed !== false || order.inputs.transmissionOpened !== false || Number(order.inputs.providerCalls || 0) !== 0))
       throw new Error(`pre-egress retry source order is not sealed closed: ${id}`);
+    if (materializationOrder && (order.inputs.newOnly !== true || order.inputs.transmissionOpened === true || order.inputs.networkAllowed === true))
+      throw new Error(`pre-egress retry materialization order is not an exact closed new-only unit: ${id}`);
     if (Number(providerCalls) !== 0 || Number(networkRequests) !== 0 || externalSideEffect === true) throw new Error(`pre-egress retry requires providerCalls=0, networkRequests=0, and no external side effect: ${id}`);
     const retryFingerprint = String(fingerprint || crypto.createHash("sha256").update(JSON.stringify({id, classification, message})).digest("hex"));
     if (store.history.some(event => event?.event === "pre-egress-requeued" && event.orderId === id && event.fingerprint === retryFingerprint))
       throw new Error(`pre-egress retry fingerprint already consumed for ${id}`);
-    if (order.status !== WorkOrderState.FAILED && order.status !== WorkOrderState.CLAIMED) throw new Error(`work order ${id} is ${order.status}, not a failed/claimed pre-egress source order`);
+    if (order.status !== WorkOrderState.FAILED && order.status !== WorkOrderState.CLAIMED) throw new Error(`work order ${id} is ${order.status}, not a failed/claimed pre-egress exact order`);
     if (owner && order.claimedBy && order.claimedBy !== owner) throw new Error(`work order ${id} is claimed by another owner`);
     const priorStatus = order.status;
     order.status = WorkOrderState.READY;
