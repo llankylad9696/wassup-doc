@@ -6000,7 +6000,7 @@ export class AutopilotSupervisor {
     const executeNewOnlyHandoff = ({currentManifest}) => {
       const execution = currentManifest.execution || {};
       const status = String(execution.newOnlyFrontierStatus || "");
-      if (!["materialization-pending", "review-pending", "solver-pending", "solver-complete"].includes(status)) return null;
+      if (!["materialization-pending", "materialization-exhausted", "review-pending", "solver-pending", "solver-complete"].includes(status)) return null;
       const frontierPath = String(execution.newOnlyFrontierPath || "").replaceAll("\\", "/");
       const frontierFile = path.resolve(this.root, frontierPath);
       const rootBase = path.resolve(this.root);
@@ -6086,6 +6086,10 @@ export class AutopilotSupervisor {
       };
       const initialInputCheck = recheckExactInputs();
       if (!initialInputCheck.ok) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: initialInputCheck.classification, workerCalls: 0, manifestPath};
+      // A terminal materialization exhaustion is a durable exact handoff outcome.  It has no
+      // provider/review/solver child work to resume; preserve the typed failed-row projection and
+      // remain closed on restart rather than treating the sealed source frontier as runnable.
+      if (status === "materialization-exhausted") return {handled: true, status: "s15-source-deficiency-materialization-exhausted", workerCalls: 0, providerCalls: 0, manifestPath, materializationFailures: Array.isArray(execution.materializationFailures) ? execution.materializationFailures : []};
       const findCandidate = row => {
         const record = readJson(candidatesFile).items?.[row.allocationId];
         return (record?.candidates || []).find(candidate => String(candidate?.id || "") === String(row.candidateId || "")) || null;
@@ -6107,10 +6111,36 @@ export class AutopilotSupervisor {
       const materializedRowKey = row => [row?.allocationId, row?.candidateId, row?.sourceWorkId, row?.reviewContract || "media-review-v4"].map(value => String(value || "")).join("\u0000");
       const sealedTupleDigest = row => crypto.createHash("sha256").update(JSON.stringify({recoveryId: currentManifest.recoveryId, allocationId: row?.allocationId, candidateId: row?.candidateId, artifactHash: row?.artifactHash || null, sourceWorkId: row?.sourceWorkId, reviewContract: row?.reviewContract || "media-review-v4"})).digest("hex");
       const materializedRows = new Map((execution.materializedRows || []).map(row => [materializedRowKey(row), row]));
+      // Failed/blocked materialization is durable exact evidence, not a reason to stop
+      // independent siblings.  Keep only the typed tuple projection here; raw work-order
+      // status/history remains authoritative in the store and is never rewritten or replayed.
+      const materializationFailures = new Map((Array.isArray(execution.materializationFailures) ? execution.materializationFailures : [])
+        .filter(row => row && row.orderId)
+        .map(row => [String(row.orderId), {
+          orderId: String(row.orderId),
+          allocationId: String(row.allocationId || ""),
+          candidateId: String(row.candidateId || ""),
+          sourceWorkId: String(row.sourceWorkId || ""),
+          reviewContract: String(row.reviewContract || "media-review-v4"),
+          classification: String(row.classification || "materialization-failed"),
+        }]));
+      const recordMaterializationFailure = (order, classification = null) => {
+        const failure = order?.failure || {};
+        materializationFailures.set(String(order.id), {
+          orderId: String(order.id),
+          allocationId: String(order.inputs?.allocationId || ""),
+          candidateId: String(order.inputs?.candidateId || ""),
+          sourceWorkId: String(order.inputs?.sourceWorkId || ""),
+          reviewContract: String(order.inputs?.reviewContract || "media-review-v4"),
+          classification: String(classification || failure.classification || "materialization-failed"),
+        });
+      };
       const exactSourceWorkOrderHashes = Object.fromEntries(exactOrders
         .filter(order => order.type === "ACQUIRE_SOURCE_CANDIDATES" && order.inputs?.sourceWorkId && /^[a-f0-9]{64}$/i.test(String(order.immutableHash || "")))
         .map(order => [String(order.inputs.sourceWorkId), String(order.immutableHash).toLowerCase()]));
       if (status === "materialization-pending") {
+        const waitingOrderIds = new Set();
+        let workerCalls = 0;
         for (const orderId of materializationIds) {
           const order = storeNow().orders?.[orderId];
           if (!order || order.inputs?.recoveryId !== currentManifest.recoveryId || order.inputs?.recoveryToken !== currentManifest.recoveryToken || order.inputs?.newOnly !== true) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: "new-only-materialization-order-foreign", workerCalls: 0, manifestPath};
@@ -6118,7 +6148,16 @@ export class AutopilotSupervisor {
             materializedRows.set(materializedRowKey(order.inputs), {allocationId: order.inputs.allocationId, candidateId: order.inputs.candidateId, sourceWorkId: order.inputs.sourceWorkId, queryHash: order.inputs.queryHash, reviewContract: order.inputs.reviewContract || "media-review-v4", artifactHash: order.result?.value?.artifactHash || order.inputs.artifactHash || null, artifactPath: order.result?.value?.artifactPath || order.inputs.artifactPath || null});
             continue;
           }
-          if (order.status !== WorkOrderState.READY) return {handled: true, status: "s15-source-deficiency-materialization-pending", workerCalls: 0, manifestPath, orderId, orderStatus: order.status};
+          // A terminal sibling is an exact failed allocation, not a dependency for the
+          // remaining materialization rows.  Do not claim, requeue, or cache-read it.
+          if ([WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(order.status)) {
+            recordMaterializationFailure(order);
+            continue;
+          }
+          if (order.status !== WorkOrderState.READY) {
+            waitingOrderIds.add(String(order.id));
+            continue;
+          }
           const beforeMaterialization = recheckExactInputs();
           if (!beforeMaterialization.ok) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: beforeMaterialization.classification, workerCalls: 0, manifestPath, orderId};
           claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken});
@@ -6137,19 +6176,29 @@ export class AutopilotSupervisor {
               const fingerprint = crypto.createHash("sha256").update(JSON.stringify({orderId: order.id, classification: result?.classification || "engine-not-ready", launcherCode: result?.result?.error?.code || null, message})).digest("hex");
               try {
                 requeuePreEgressSourceWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, providerCalls: 0, networkRequests: 0, externalSideEffect: false, fingerprint, classification: "pre-egress-retryable", message});
-                return {handled: true, status: "s15-source-deficiency-materialization-pre-egress-retryable", classification: "pre-egress-retryable", workerCalls: 1, providerCalls: 0, manifestPath, orderId: order.id, error: message, retryFingerprint: fingerprint};
+                workerCalls += 1;
+                waitingOrderIds.add(String(order.id));
+                continue;
               } catch (retryError) {
                 try { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "pre-egress-circuit-open", message: `${message}; retry circuit: ${retryError.message}`}); } catch {}
-                return {handled: true, status: "s15-source-deficiency-materialization-pre-egress-circuited", classification: "pre-egress-circuit-open", workerCalls: 1, providerCalls: 0, manifestPath, orderId: order.id, error: `${message}; retry circuit: ${retryError.message}`, retryFingerprint: fingerprint};
+                recordMaterializationFailure({...order, failure: {classification: "pre-egress-circuit-open"}});
+                workerCalls += 1;
+                continue;
               }
             }
             failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, classification: result?.classification || "exact-materialization-result-invalid", message: normalized.error});
-            return {handled: true, status: "s15-source-deficiency-materialization-failed", workerCalls: 1, manifestPath, error: normalized.error};
+            recordMaterializationFailure({...order, failure: {classification: result?.classification || "exact-materialization-result-invalid"}});
+            workerCalls += 1;
+            continue;
           }
             candidate = findCandidate(order.inputs);
             artifact = relativeInside(candidateArtifactPath(candidate));
           }
-          if (!artifact || !fs.existsSync(artifact.file) || !fs.statSync(artifact.file).isFile()) { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "materialization-missing-artifact", message: `exact candidate artifact is missing for ${order.inputs.candidateId}`}); return {handled: true, status: "s15-source-deficiency-materialization-failed", workerCalls: 0, manifestPath, error: `exact candidate artifact is missing for ${order.inputs.candidateId}`}; }
+          if (!artifact || !fs.existsSync(artifact.file) || !fs.statSync(artifact.file).isFile()) {
+            failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "materialization-missing-artifact", message: `exact candidate artifact is missing for ${order.inputs.candidateId}`});
+            recordMaterializationFailure({...order, failure: {classification: "materialization-missing-artifact"}});
+            continue;
+          }
           const artifactHash = sha(artifact.file);
           const historicalArtifactHashes = new Set((frontier.historicalArtifactHashes || currentManifest.sourceAcquisition?.historicalArtifactHashes || []).map(value => String(value || "").toLowerCase()).filter(value => /^[a-f0-9]{64}$/.test(value)));
           // A metadata-only source row is not fresh evidence until its local bytes
@@ -6159,18 +6208,28 @@ export class AutopilotSupervisor {
           // history, but never publish a provider-bound summary for this edge.
           if (historicalArtifactHashes.has(String(artifactHash).toLowerCase())) {
             failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "historical-artifact-reuse", message: `materialized artifact hash is historically prohibited for ${order.inputs.candidateId}`});
-            return {handled: true, status: "s15-source-deficiency-materialization-failed", workerCalls: 0, manifestPath, errorClass: "historical-artifact-reuse", error: "materialized artifact hash is historically prohibited", candidateId: order.inputs.candidateId, artifactHash};
+            recordMaterializationFailure({...order, failure: {classification: "historical-artifact-reuse"}});
+            continue;
           }
-          if (order.inputs.artifactHash && String(order.inputs.artifactHash).toLowerCase() !== artifactHash.toLowerCase()) { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "artifact-hash-mismatch", message: `materialized artifact hash differs for ${order.inputs.candidateId}`}); return {handled: true, status: "s15-source-deficiency-materialization-failed", workerCalls: 0, manifestPath, error: "materialized artifact hash mismatch"}; }
+          if (order.inputs.artifactHash && String(order.inputs.artifactHash).toLowerCase() !== artifactHash.toLowerCase()) {
+            failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "artifact-hash-mismatch", message: `materialized artifact hash differs for ${order.inputs.candidateId}`});
+            recordMaterializationFailure({...order, failure: {classification: "artifact-hash-mismatch"}});
+            continue;
+          }
           const currentCandidates = readJson(candidatesFile);
           const record = currentCandidates.items?.[order.inputs.allocationId];
           const target = (record?.candidates || []).find(value => String(value?.id || "") === String(order.inputs.candidateId));
-          if (!target) { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "candidate-missing", message: `candidate ${order.inputs.candidateId} is absent from its exact allocation`}); return {handled: true, status: "s15-source-deficiency-materialization-failed", workerCalls: 0, manifestPath, error: "candidate missing from exact allocation"}; }
+          if (!target) {
+            failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "candidate-missing", message: `candidate ${order.inputs.candidateId} is absent from its exact allocation`});
+            recordMaterializationFailure({...order, failure: {classification: "candidate-missing"}});
+            continue;
+          }
           target.artifactPath = artifact.relative; target.localPreview = artifact.relative; target.artifactHash = artifactHash;
           currentCandidates.batchHash = computeBatchHash(currentCandidates); atomicJson(candidatesFile, currentCandidates);
           expectedCandidatesSha = sha(candidatesFile).toLowerCase();
           materializedRows.set(materializedRowKey(order.inputs), {allocationId: order.inputs.allocationId, candidateId: order.inputs.candidateId, sourceWorkId: order.inputs.sourceWorkId, queryHash: order.inputs.queryHash, reviewContract: order.inputs.reviewContract || "media-review-v4", artifactHash, artifactPath: artifact.relative});
           completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, result: {kind: "s15-deficiency-candidate-materialized", allocationId: order.inputs.allocationId, candidateId: order.inputs.candidateId, artifactHash, artifactPath: artifact.relative}, evidence: [artifact.relative, "assets/history/_review/candidates.json", frontierPath]});
+          workerCalls += 1;
           // Checkpoint the candidate bytes and exact frontier together after each completed unit.
           // A process crash between units therefore resumes from the new candidates SHA without
           // replaying a completed materialization or treating the staged batch as drifted.
@@ -6180,10 +6239,29 @@ export class AutopilotSupervisor {
           frontier.sourceWorkIds = [...new Set(checkpointRows.map(row => row.sourceWorkId))].sort();
           atomicJson(frontierFile, frontier);
           const checkpointFrontierSha = sha(frontierFile);
-          persistManifest({...currentManifest, execution: {...execution, newOnlyFrontierStatus: "materialization-pending", newOnlyFrontierSha256: checkpointFrontierSha, resultingCandidatesSha256: expectedCandidatesSha, materializedRows: checkpointRows}}, {sourceDeficiencyNewOnlyFrontierSha256: checkpointFrontierSha, sourceDeficiencyResultingCandidatesSha256: expectedCandidatesSha, sourceDeficiencyMaterializedRows: checkpointRows, sourceDeficiencyNewOnlyStatus: "materialization-pending"});
+          currentManifest = {...currentManifest, execution: {...currentManifest.execution, newOnlyFrontierStatus: "materialization-pending", newOnlyFrontierSha256: checkpointFrontierSha, resultingCandidatesSha256: expectedCandidatesSha, materializedRows: checkpointRows, materializationFailures: [...materializationFailures.values()].sort((a, b) => a.orderId.localeCompare(b.orderId))}};
+          persistManifest(currentManifest, {sourceDeficiencyNewOnlyFrontierSha256: checkpointFrontierSha, sourceDeficiencyResultingCandidatesSha256: expectedCandidatesSha, sourceDeficiencyMaterializedRows: checkpointRows, sourceDeficiencyMaterializationFailures: [...materializationFailures.values()].sort((a, b) => a.orderId.localeCompare(b.orderId)), sourceDeficiencyNewOnlyStatus: "materialization-pending"});
         }
-        const updatedRows = frontier.rows.map(row => ({...row, ...(materializedRows.get(materializedRowKey(row)) || {})}));
-        if (updatedRows.some(row => !/^[a-f0-9]{64}$/i.test(String(row.artifactHash || "")) || !row.artifactPath)) return {handled: true, status: "s15-source-deficiency-materialization-pending", workerCalls: 0, manifestPath, materializedCount: materializedRows.size};
+        const failureTuples = [...materializationFailures.values()].sort((a, b) => a.orderId.localeCompare(b.orderId));
+        const materializationOrderById = new Map(materializationIds.map(orderId => [String(orderId), storeNow().orders?.[orderId]]));
+        const updatedRows = frontier.rows
+          .map(row => ({...row, ...(materializedRows.get(materializedRowKey(row)) || {})}))
+          .filter(row => /^[a-f0-9]{64}$/i.test(String(row.artifactHash || "")) && row.artifactPath && [...materializationOrderById.values()].some(order => order?.status === WorkOrderState.COMPLETED && materializedRowKey(order.inputs) === materializedRowKey(row)));
+        const unresolvedOrderIds = materializationIds.filter(orderId => {
+          const order = materializationOrderById.get(String(orderId));
+          return order && ![WorkOrderState.COMPLETED, WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(order.status);
+        });
+        if (unresolvedOrderIds.length) {
+          return {handled: true, status: "s15-source-deficiency-materialization-pending", workerCalls, manifestPath, materializedCount: updatedRows.length, failedCount: failureTuples.length, waitingOrderIds: unresolvedOrderIds.slice().sort(), materializationFailures: failureTuples};
+        }
+        if (!updatedRows.length) {
+          const exhaustedFrontier = {...frontier, rows: [], materializedRows: [], materializedCount: 0, materializationFailures: failureTuples, materializationStatus: "exhausted"};
+          atomicJson(frontierFile, exhaustedFrontier);
+          const exhaustedFrontierSha = sha(frontierFile).toLowerCase();
+          currentManifest = {...currentManifest, execution: {...currentManifest.execution, newOnlyFrontierStatus: "materialization-exhausted", newOnlyFrontierSha256: exhaustedFrontierSha, materializedRows: [], materializationFailures: failureTuples, reviewOrderIds: [], solverOrderId: null, solverResultPath: null, successorDispatchSummaryPath: null, successorDispatchSummarySha256: null}};
+          const persisted = persistManifest(currentManifest, {sourceDeficiencyNewOnlyFrontierSha256: exhaustedFrontierSha, sourceDeficiencyMaterializedRows: [], sourceDeficiencyMaterializationFailures: failureTuples, sourceDeficiencyNewOnlyStatus: "materialization-exhausted", sourceDeficiencyMaterializationExhausted: true});
+          return {handled: true, status: "s15-source-deficiency-materialization-exhausted", workerCalls, providerCalls: 0, manifestPath, materializedCount: 0, failedCount: failureTuples.length, materializationFailures: failureTuples, manifestSha256: persisted.written.manifestSha256};
+        }
         const updatedCandidatesSha = sha(candidatesFile);
         const updatedCandidates = readJson(candidatesFile);
         const parentSummaryPath = String(frontier.parentDispatchSummaryPath || currentManifest.parentDispatchSummaryPath || currentManifest.parent?.dispatchSummaryPath || "").replaceAll("\\", "/");
@@ -6205,7 +6283,11 @@ export class AutopilotSupervisor {
         atomicJson(successorDispatchSummaryFile, successorDispatchSummary);
         const successorDispatchSummarySha256 = sha(successorDispatchSummaryFile);
         for (const row of updatedRows) { row.inferenceRouteSealPath = successorDispatchSummaryPath; row.inferenceRouteSealSha256 = successorDispatchSummarySha256; }
-        const updatedFrontier = {...frontier, rows: updatedRows, successorDispatchSummaryPath, successorDispatchSummarySha256, inferenceRouteSealPath: successorDispatchSummaryPath, inferenceRouteSealSha256: successorDispatchSummarySha256, resultingCandidatesSha256: updatedCandidatesSha, resultingBatchHash: String(updatedCandidates.batchHash || updatedCandidatesSha), materializedAt: this.timestamp(), imageCount: updatedRows.filter(row => row.mediaType !== "video").length, temporalCount: updatedRows.filter(row => row.mediaType === "video").length};
+        const successfulMaterializationOrderIds = materializationIds.filter(orderId => {
+          const order = storeNow().orders?.[orderId];
+          return order?.status === WorkOrderState.COMPLETED && updatedRows.some(row => materializedRowKey(order.inputs) === materializedRowKey(row));
+        }).sort();
+        const updatedFrontier = {...frontier, rows: updatedRows, materializationFailures: failureTuples, materializationStatus: failureTuples.length ? "partial" : "complete", successorDispatchSummaryPath, successorDispatchSummarySha256, inferenceRouteSealPath: successorDispatchSummaryPath, inferenceRouteSealSha256: successorDispatchSummarySha256, resultingCandidatesSha256: updatedCandidatesSha, resultingBatchHash: String(updatedCandidates.batchHash || updatedCandidatesSha), materializedAt: this.timestamp(), imageCount: updatedRows.filter(row => row.mediaType !== "video").length, temporalCount: updatedRows.filter(row => row.mediaType === "video").length};
         updatedFrontier.candidateIds = [...new Set(updatedRows.map(row => row.candidateId))].sort(); updatedFrontier.sourceWorkIds = [...new Set(updatedRows.map(row => row.sourceWorkId))].sort(); atomicJson(frontierFile, updatedFrontier);
         const updatedFrontierSha = sha(frontierFile), candidatesSha = sha(candidatesFile), receiptPath = String(currentManifest.sourceAcquisition?.receiptPath || "").replaceAll("\\", "/"), receiptSha = String(currentManifest.sourceAcquisition?.receiptSha256 || "").toLowerCase();
         const reviewOrderIds = [], reviewOrders = [], reviewInputHashes = {["assets/history/_review/candidates.json"]: candidatesSha, [frontierPath]: updatedFrontierSha, [receiptPath]: receiptSha, [successorDispatchSummaryPath]: successorDispatchSummarySha256};
@@ -6219,9 +6301,9 @@ export class AutopilotSupervisor {
         }
         const solverTupleDigest = crypto.createHash("sha256").update(JSON.stringify(updatedRows.map(row => ({allocationId: row.allocationId, candidateId: row.candidateId, artifactHash: row.artifactHash, sourceWorkId: row.sourceWorkId, reviewContract: row.reviewContract || "media-review-v4"})).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))))).digest("hex");
         const solverResultPath = `assets/history/_review/s15_deficiency_solver_result.${currentManifest.recoveryId}.${solverTupleDigest}.json`;
-        const solverOrder = makeWorkOrder({root: this.root, episode: job.episode, stage: "S15", type: "SOLVE_S15_DEFICIENCY_NEW_ONLY", inputs: {batchHash: updatedFrontier.resultingBatchHash, recoveryId: currentManifest.recoveryId, recoveryToken: currentManifest.recoveryToken, purpose: "targeted-source-replenishment", frontierDigest: currentManifest.frontierDigest, frontierPath, frontierSha256: updatedFrontierSha, resultingCandidatesSha256: candidatesSha, reviewOrderIds: reviewOrderIds.slice().sort(), materializationOrderIds: materializationIds.slice().sort(), solverResultPath, newOnly: true, broadReplayForbidden: true}, inputHashes: reviewInputHashes, dependencies: reviewOrderIds, allowedCapabilities: ["global-assignment-solver"], completionContract: {validation: "s15-deficiency-new-only-solver-v1", exactFrontierRequired: true, reviewedEdgesOnly: true, broadReplayForbidden: true}});
+        const solverOrder = makeWorkOrder({root: this.root, episode: job.episode, stage: "S15", type: "SOLVE_S15_DEFICIENCY_NEW_ONLY", inputs: {batchHash: updatedFrontier.resultingBatchHash, recoveryId: currentManifest.recoveryId, recoveryToken: currentManifest.recoveryToken, purpose: "targeted-source-replenishment", frontierDigest: currentManifest.frontierDigest, frontierPath, frontierSha256: updatedFrontierSha, resultingCandidatesSha256: candidatesSha, reviewOrderIds: reviewOrderIds.slice().sort(), materializationOrderIds: successfulMaterializationOrderIds, materializationFailures: failureTuples, solverResultPath, newOnly: true, broadReplayForbidden: true}, inputHashes: reviewInputHashes, dependencies: reviewOrderIds, allowedCapabilities: ["global-assignment-solver"], completionContract: {validation: "s15-deficiency-new-only-solver-v1", exactFrontierRequired: true, reviewedEdgesOnly: true, broadReplayForbidden: true}});
         ensureWorkOrders({root: this.root, episode: job.episode, jobId: job.jobId, recoveryToken: currentManifest.recoveryToken, orders: [...reviewOrders, solverOrder]});
-        const next = {...currentManifest, execution: {...execution, newOnlyFrontierStatus: "review-pending", newOnlyFrontierSha256: updatedFrontierSha, successorDispatchSummaryPath, successorDispatchSummarySha256, reviewOrderIds: reviewOrderIds.slice().sort(), solverOrderId: solverOrder.id, solverResultPath, solverCheckpoint: {kind: "s15-deficiency-new-only-solver-handoff-v1", frontierPath, frontierSha256: updatedFrontierSha, resultingCandidatesSha256: candidatesSha, successorDispatchSummaryPath, successorDispatchSummarySha256, reviewOrderIds: reviewOrderIds.slice().sort(), solverOrderId: solverOrder.id, solverResultPath, broadReplayForbidden: true, reviewedEdgesOnly: true}, materializedRows: updatedRows}, workOrders: {...(currentManifest.workOrders || {}), ids: [...new Set([...(currentManifest.workOrders?.ids || []), ...reviewOrderIds, solverOrder.id])].sort()}};
+        const next = {...currentManifest, execution: {...currentManifest.execution, newOnlyFrontierStatus: "review-pending", newOnlyFrontierSha256: updatedFrontierSha, successorDispatchSummaryPath, successorDispatchSummarySha256, reviewOrderIds: reviewOrderIds.slice().sort(), solverOrderId: solverOrder.id, solverResultPath, solverCheckpoint: {kind: "s15-deficiency-new-only-solver-handoff-v1", frontierPath, frontierSha256: updatedFrontierSha, resultingCandidatesSha256: candidatesSha, successorDispatchSummaryPath, successorDispatchSummarySha256, reviewOrderIds: reviewOrderIds.slice().sort(), solverOrderId: solverOrder.id, solverResultPath, broadReplayForbidden: true, reviewedEdgesOnly: true, materializationFailures: failureTuples, materializedRows: updatedRows}, materializedRows: updatedRows, materializationFailures: failureTuples}, workOrders: {...(currentManifest.workOrders || {}), ids: [...new Set([...(currentManifest.workOrders?.ids || []), ...reviewOrderIds, solverOrder.id])].sort()}};
         const persisted = persistManifest(next, {sourceDeficiencyNewOnlyFrontierSha256: updatedFrontierSha, sourceDeficiencyMaterializedRows: updatedRows, sourceDeficiencyNewOnlyStatus: "review-pending"});
         return {handled: true, status: "s15-source-deficiency-materialized", workerCalls: 1, manifestPath, frontierPath, reviewOrderIds, solverOrderId: solverOrder.id, manifestSha256: persisted.written.manifestSha256};
       }

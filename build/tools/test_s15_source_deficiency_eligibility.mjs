@@ -18,7 +18,7 @@ import {
   validateS15DeficiencySuccessorPreparation,
   s15DeficiencySuccessorConflictCore,
 } from "./lib/s15_deficiency_successor.mjs";
-import {ensureWorkOrders, makeWorkOrder, reconcileWorkOrders, readyWorkOrders} from "./lib/work_orders.mjs";
+import {claimWorkOrder, completeWorkOrder, ensureWorkOrders, failWorkOrder, makeWorkOrder, reconcileWorkOrders, readyWorkOrders} from "./lib/work_orders.mjs";
 import {hashGateFiles} from "./lib/gate_integrity.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {stampPlanBinding} from "./lib/plan_binding.mjs";
@@ -743,6 +743,119 @@ assert.equal(normalizeS15ExactPackageResult({ok: true, result: {value: {kind: "t
   assert.equal(resultManifest.execution.newOnlyFrontierStatus, "circuit-stopped");
   const store = JSON.parse(fs.readFileSync(path.join(fixture.root, "production/jobs", fixture.job.jobId, "work_orders.json"), "utf8"));
   assert.equal(Object.values(store.orders).filter(order => order.inputs?.newOnly === true).length, 0, "historical-only source results create no materialization/review orders");
+  fs.rmSync(fixture.root, {recursive: true, force: true});
+}
+
+// Materialization is work-conserving across the sealed exact rows. A terminal
+// failed sibling is skipped without a new claim/requeue/cache read while all
+// independent ready siblings still materialize and alone feed the child review
+// frontier/solver order.
+{
+  const fixture = writeFixture();
+  const first = compileS15SolverSourceDeficiencySuccessor(fixture);
+  const jobDir = path.join(fixture.root, "production/jobs", fixture.job.jobId);
+  const jobPath = path.join(jobDir, "job.json");
+  fixture.job.state.terminalRecoveryProgress = {...(fixture.job.state.terminalRecoveryProgress || {}), sourceDeficiencySuccessorCompiledAt: "2026-08-24T00:00:00.000Z", sourceDeficiencySuccessorManifestPath: first.manifestPath, sourceDeficiencySuccessorManifestSha256: first.manifestSha256};
+  fs.writeFileSync(jobPath, `${JSON.stringify(fixture.job, null, 2)}\n`);
+  const controller = Object.create(AutopilotSupervisor.prototype);
+  controller.root = fixture.root;
+  controller.processId = 9921;
+  controller.timestamp = () => "2026-08-24T00:00:00.000Z";
+  controller.persist = (dir, job, patch) => { job.state = {...(job.state || {}), ...patch, updatedAt: controller.timestamp(), heartbeatAt: controller.timestamp()}; fs.writeFileSync(path.join(dir, "job.json"), `${JSON.stringify(job, null, 2)}\n`); };
+  const runControl = () => controller.executeS15SolverSourceDeficiencyDag({dir: jobDir, job: JSON.parse(fs.readFileSync(jobPath, "utf8"))});
+  runControl(); runControl(); runControl(); runControl();
+  const activated = JSON.parse(fs.readFileSync(path.join(fixture.root, first.manifestPath), "utf8"));
+  const sourceProvider = String(activated.sourceQueries[0].provider).toLowerCase();
+  writeJson(fixture.root, "build/runtime/build_delegation.json", {
+    schemaVersion: 1, status: "active", delegationId: "build-fixture-work-conserving", authorizedBy: "user", authority: "delegated-by-user", approvals: [],
+    capabilities: ["production-recovery"], scope: {episode: fixture.job.episode, capabilities: ["production-recovery"]}, expiresAt: "2099-01-01T00:00:00.000Z",
+    mediaReviewTransmission: {enabled: true, delegationId: "build-fixture-work-conserving", authority: "delegated-by-user", episodeScope: [fixture.job.episode], allowedPurposes: ["targeted-source-replenishment"], allowedProviders: [sourceProvider], authorizedAt: "2026-08-24T00:00:00.000Z"},
+  });
+  let sourceCalls = 0;
+  let materializationCalls = 0;
+  controller.executor = {runPackage: call => {
+    if (call.script === "history:candidates") {
+      sourceCalls += 1;
+      const manifestArg = call.args[call.args.indexOf("--s15-deficiency-manifest") + 1];
+      const manifestSha256 = call.args[call.args.indexOf("--s15-deficiency-manifest-sha256") + 1];
+      const manifestDoc = JSON.parse(fs.readFileSync(path.join(fixture.root, manifestArg), "utf8"));
+      const candidatesFile = path.join(fixture.root, fixture.candidatesPath);
+      const candidates = JSON.parse(fs.readFileSync(candidatesFile, "utf8"));
+      for (const row of manifestDoc.sourceQueries) {
+        const allocationId = String(row.allocationId);
+        const entry = candidates.items[allocationId] || {mediaType: row.mediaType, candidates: []};
+        entry.candidates = [...(entry.candidates || []), {id: `fresh:${row.sourceWorkId}`, mediaType: row.mediaType, sourceWorkId: row.sourceWorkId, queryHash: row.queryHash, sourceKey: `fixture:${row.sourceWorkId}`}];
+        candidates.items[allocationId] = entry;
+      }
+      candidates.batchHash = computeBatchHash(candidates);
+      fs.writeFileSync(candidatesFile, `${JSON.stringify(candidates, null, 2)}\n`);
+      const store = JSON.parse(fs.readFileSync(path.join(fixture.root, "production/jobs", fixture.job.jobId, "work_orders.json"), "utf8"));
+      const byWork = new Map(Object.values(store.orders).map(order => [String(order.inputs?.sourceWorkId || ""), order]));
+      const dispatchTrace = manifestDoc.sourceQueries.flatMap(row => [{phase: "provider-bound"}, {phase: "adapter"}].map(phase => ({...phase, requirementId: row.requirementId, sourceWorkId: row.sourceWorkId, provider: row.provider, queryKind: row.queryKind, query: row.query, operation: row.operation, endpoint: row.endpoint, recoveryId: manifestDoc.recoveryId, recoveryToken: manifestDoc.recoveryToken, manifestSha256, workOrderHash: byWork.get(String(row.sourceWorkId))?.immutableHash})));
+      writeJson(fixture.root, `build/runtime/maintenance/source_query_telemetry.${candidates.producerRunId}.json`, {schemaVersion: 1, episode: fixture.job.episode, stage: "S15", producerRunId: candidates.producerRunId, recoveryId: manifestDoc.recoveryId, recoveryToken: manifestDoc.recoveryToken, manifestPath: manifestArg, manifestSha256, logicalSourceWorkUnits: manifestDoc.sourceQueries.length, adapterInvocations: manifestDoc.sourceQueries.length, networkRequests: manifestDoc.sourceQueries.length, providerResponses: manifestDoc.sourceQueries.length, rowsReturned: manifestDoc.sourceQueries.length, rowsNormalized: manifestDoc.sourceQueries.length, rowsMaterialized: 0, historicalRejects: 0, duplicateRejects: 0, freshRows: manifestDoc.sourceQueries.length, newEligibleSolverEdges: 0, dispatchTrace});
+      return {ok: true, result: {acquired: true, sourceAdapter: "fixture"}};
+    }
+    if (call.script === "history:strips") {
+      materializationCalls += 1;
+      const sourceWorkId = String(call.env.S15_EXACT_SOURCE_WORK_ID);
+      const candidatesFile = path.join(fixture.root, fixture.candidatesPath);
+      const candidates = JSON.parse(fs.readFileSync(candidatesFile, "utf8"));
+      let target = null;
+      for (const entry of Object.values(candidates.items || [])) target ||= (entry.candidates || []).find(candidate => String(candidate.sourceWorkId || "") === sourceWorkId);
+      assert.ok(target, `fixture materialization target exists for ${sourceWorkId}`);
+      const relative = `assets/history/_review/work-conserving/${sourceWorkId.replace(/[^A-Za-z0-9._-]/g, "-")}.jpg`;
+      const file = path.join(fixture.root, relative);
+      fs.mkdirSync(path.dirname(file), {recursive: true});
+      fs.writeFileSync(file, Buffer.from(`work-conserving:${target.id}`));
+      target.artifactPath = relative;
+      target.localPreview = relative;
+      fs.writeFileSync(candidatesFile, `${JSON.stringify(candidates, null, 2)}\n`);
+      return {ok: true, result: {materialized: true, sourceWorkId}};
+    }
+    throw new Error(`unexpected work-conserving package ${call.script}`);
+  }};
+  const dispatched = runControl();
+  assert.equal(dispatched.status, "s15-source-deficiency-new-only-frontier-ready");
+  const manifestAfterSource = JSON.parse(fs.readFileSync(path.join(fixture.root, first.manifestPath), "utf8"));
+  const materializationIds = manifestAfterSource.execution.materializationOrderIds;
+  assert.equal(materializationIds.length, 7);
+  const storeBeforeFailure = JSON.parse(fs.readFileSync(path.join(fixture.root, "production/jobs", fixture.job.jobId, "work_orders.json"), "utf8"));
+  const failedId = materializationIds[1];
+  const failedOrderBefore = storeBeforeFailure.orders[failedId];
+  claimWorkOrder({root: fixture.root, episode: fixture.job.episode, jobId: fixture.job.jobId, id: failedId, owner: "fixture-terminal-owner", recoveryToken: manifestAfterSource.recoveryToken});
+  failWorkOrder({root: fixture.root, episode: fixture.job.episode, jobId: fixture.job.jobId, id: failedId, owner: "fixture-terminal-owner", recoveryToken: manifestAfterSource.recoveryToken, classification: "fixture-terminal-failure", message: "bounded fixture failure"});
+  const storeAfterFailure = JSON.parse(fs.readFileSync(path.join(fixture.root, "production/jobs", fixture.job.jobId, "work_orders.json"), "utf8"));
+  const failedHistoryCount = storeAfterFailure.history.filter(event => event.orderId === failedId).length;
+  const materialized = runControl();
+  assert.equal(materialized.status, "s15-source-deficiency-materialized", "terminal failed sibling does not block ready siblings");
+  assert.equal(materializationCalls, 6, "one terminal failed row is skipped while six independent siblings execute");
+  const resultManifest = JSON.parse(fs.readFileSync(path.join(fixture.root, first.manifestPath), "utf8"));
+  assert.equal(resultManifest.execution.materializationFailures.length, 1);
+  assert.deepEqual(resultManifest.execution.materializationFailures[0], {
+    orderId: failedId,
+    allocationId: failedOrderBefore.inputs.allocationId,
+    candidateId: failedOrderBefore.inputs.candidateId,
+    sourceWorkId: failedOrderBefore.inputs.sourceWorkId,
+    reviewContract: failedOrderBefore.inputs.reviewContract,
+    classification: "fixture-terminal-failure",
+  });
+  assert.equal(resultManifest.execution.reviewOrderIds.length, 6, "review work is projected only for successful materializations");
+  const frontier = JSON.parse(fs.readFileSync(path.join(fixture.root, resultManifest.execution.newOnlyFrontierPath), "utf8"));
+  assert.equal(frontier.rows.length, 6);
+  assert.ok(frontier.rows.every(row => row.allocationId !== failedOrderBefore.inputs.allocationId));
+  const successorSummary = JSON.parse(fs.readFileSync(path.join(fixture.root, resultManifest.execution.successorDispatchSummaryPath), "utf8"));
+  assert.equal(successorSummary.units.length, 6, "provider-bound summary excludes failed allocation");
+  const storeAfter = JSON.parse(fs.readFileSync(path.join(fixture.root, "production/jobs", fixture.job.jobId, "work_orders.json"), "utf8"));
+  const failedOrderAfter = storeAfter.orders[failedId];
+  assert.equal(failedOrderAfter.status, "failed");
+  assert.equal(storeAfter.history.filter(event => event.orderId === failedId).length, failedHistoryCount, "failed row history is unchanged when skipped on resume");
+  const solverOrder = storeAfter.orders[resultManifest.execution.solverOrderId];
+  assert.equal(solverOrder.inputs.materializationOrderIds.length, 6, "solver input carries only successful materialization order IDs");
+  assert.equal(solverOrder.inputs.materializationFailures.length, 1);
+  const materializedCallsBeforeRestart = materializationCalls;
+  const restarted = runControl();
+  assert.equal(restarted.status, "deferred-source-deficiency-review-transmission-closed");
+  assert.equal(materializationCalls, materializedCallsBeforeRestart, "restart does not replay completed or failed materialization");
   fs.rmSync(fixture.root, {recursive: true, force: true});
 }
 
