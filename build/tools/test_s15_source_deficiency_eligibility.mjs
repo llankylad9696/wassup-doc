@@ -43,7 +43,7 @@ const sourceDispatchTrace = (root, jobId, manifestDoc, manifestSha256) => {
 };
 const writeFixture = () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-source-deficiency-eligibility-"));
-  const batchHash = "b".repeat(64);
+  let batchHash = "b".repeat(64);
   const episode = "EP900";
   const parentRecoveryId = `S15R-${episode}-parent-recovery-identity`;
   const parentRecoveryToken = "s15-recovery-parent-token";
@@ -90,6 +90,8 @@ const writeFixture = () => {
     ...candidateRecord(s15DeficiencySuccessorConflictCore.right.allocationId),
     candidates: [conflictCandidate],
   };
+  batchHash = computeBatchHash(candidates);
+  candidates.batchHash = batchHash;
   const assignmentDetails = Object.fromEntries(unresolved.map(name => [name, {reason: "review_not_completed", detail: "fixture"}]));
   const selections = {
     schemaVersion: 2,
@@ -425,15 +427,14 @@ assert.equal(normalizeS15ExactPackageResult({ok: true, result: {value: {kind: "t
   let solverCalls = 0;
   let sharedCandidateAllocations = null;
   controller.executor = {runPackage: call => {
-    const candidatesFile = path.join(fixture.root, fixture.candidatesPath);
-    if (call.script === "history:candidates") {
+      const candidatesFile = path.join(fixture.root, fixture.candidatesPath);
+      if (call.script === "history:candidates") {
       sourceAdapterCalls += 1;
       assert.ok(call.env?.S15_EXACT_SOURCE_WORK_ORDER_HASHES, "canonical supervisor passes exact source work-order hashes to the provider package");
       const manifestArg = call.args[call.args.indexOf("--s15-deficiency-manifest") + 1];
       const hashArg = call.args[call.args.indexOf("--s15-deficiency-manifest-sha256") + 1];
       assert.equal(hashArg, sha(fs.readFileSync(path.join(fixture.root, manifestArg))));
       const candidates = JSON.parse(fs.readFileSync(candidatesFile, "utf8"));
-      candidates.batchHash = "d".repeat(64);
       const manifestDoc = JSON.parse(fs.readFileSync(path.join(fixture.root, manifestArg), "utf8"));
       if (!sharedCandidateAllocations) sharedCandidateAllocations = new Set(manifestDoc.sourceQueries.slice(0, 2).map(row => String(row.allocationId)));
       for (const row of manifestDoc.sourceQueries) {
@@ -444,6 +445,7 @@ assert.equal(normalizeS15ExactPackageResult({ok: true, result: {value: {kind: "t
         entry.candidates = [...(entry.candidates || []), {id: candidateId, mediaType: row.mediaType, sourceWorkId: row.sourceWorkId, queryHash: row.queryHash, sourceKey: `fixture:${row.sourceWorkId}` }];
         candidates.items[allocationId] = entry;
       }
+      candidates.batchHash = computeBatchHash(candidates);
       fs.writeFileSync(candidatesFile, `${JSON.stringify(candidates, null, 2)}\n`);
       writeJson(fixture.root, `build/runtime/maintenance/source_query_telemetry.${candidates.producerRunId}.json`, {
         schemaVersion: 1,
@@ -554,6 +556,11 @@ assert.equal(normalizeS15ExactPackageResult({ok: true, result: {value: {kind: "t
   assert.equal(newOnlyOrders.filter(order => order.type === "SOLVE_S15_DEFICIENCY_NEW_ONLY").length, 0, "solver waits for admitted exact review");
   assert.ok(newOnlyOrders.filter(order => order.type === "MATERIALIZE_S15_DEFICIENCY_CANDIDATE").every(order => order.inputs?.allocationId && order.inputs?.candidateId && order.inputs?.artifactHash == null && order.inputs?.sourceWorkId && order.inputs?.queryHash));
   assert.ok(newOnlyOrders.filter(order => order.type === "MATERIALIZE_S15_DEFICIENCY_CANDIDATE").every(order => Array.isArray(order.inputs?.historicalArtifactHashes)), "each materialization order carries the sealed global historical hash set");
+  const derivedEvidenceCandidates = JSON.parse(fs.readFileSync(path.join(fixture.root, fixture.candidatesPath), "utf8"));
+  const derivedEvidenceRow = derivedEvidenceCandidates.items?.[frontier.rows[0].allocationId]?.candidates?.find(candidate => candidate.id === frontier.rows[0].candidateId);
+  derivedEvidenceRow.reviewSkipped = "typed provider rendition rejection preserved before exact retry";
+  assert.equal(computeBatchHash(derivedEvidenceCandidates), derivedEvidenceCandidates.batchHash, "materialization-only derived evidence does not change the immutable sourcing batch hash");
+  writeJson(fixture.root, fixture.candidatesPath, derivedEvidenceCandidates);
   simulateMidMaterializationRestart = true;
   const interruptedMaterialization = runControl();
   assert.equal(interruptedMaterialization.status, "s15-source-deficiency-control-plane-failed", "a crash after one exact materialization is typed, not replayed broadly");

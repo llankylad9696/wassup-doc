@@ -6015,6 +6015,28 @@ export class AutopilotSupervisor {
         return {relative, file};
       };
       let expectedCandidatesSha = String(frontier.resultingCandidatesSha256 || "").toLowerCase();
+      // history:strips records typed derived evidence (for example a provider thumbnail
+      // rejection) in candidates.json even when it produces no artifact.  Those fields are not
+      // sourcing identity and are intentionally excluded by computeBatchHash.  Rebind the
+      // exact crash checkpoint only when that immutable batch hash still matches; any sourcing
+      // mutation remains fail-closed as resulting-candidates-drift.
+      const reconcileDerivedCandidateCheckpoint = () => {
+        if (!fs.existsSync(candidatesFile)) return {ok: false};
+        const currentCandidates = readJson(candidatesFile);
+        const currentBatchHash = String(currentCandidates.batchHash || "").toLowerCase();
+        if (!currentBatchHash || currentBatchHash !== String(frontier.resultingBatchHash || "").toLowerCase() || computeBatchHash(currentCandidates).toLowerCase() !== currentBatchHash) return {ok: false};
+        const currentCandidatesSha = sha(candidatesFile).toLowerCase();
+        if (currentCandidatesSha === expectedCandidatesSha) return {ok: true, candidatesSha256: currentCandidatesSha};
+        frontier = {...frontier, resultingCandidatesSha256: currentCandidatesSha, resultingBatchHash: currentBatchHash};
+        atomicJson(frontierFile, frontier);
+        const checkpointFrontierSha = sha(frontierFile).toLowerCase();
+        expectedCandidatesSha = currentCandidatesSha;
+        currentManifest = {...currentManifest, execution: {...execution, newOnlyFrontierSha256: checkpointFrontierSha, resultingCandidatesSha256: currentCandidatesSha}};
+        persistManifest(currentManifest, {sourceDeficiencyNewOnlyFrontierSha256: checkpointFrontierSha, sourceDeficiencyResultingCandidatesSha256: currentCandidatesSha, sourceDeficiencyMaterializationCheckpoint: true});
+        return {ok: true, candidatesSha256: currentCandidatesSha, frontierSha256: checkpointFrontierSha};
+      };
+      const candidateCheckpoint = reconcileDerivedCandidateCheckpoint();
+      if (!candidateCheckpoint.ok) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: "resulting-candidates-drift", workerCalls: 0, manifestPath};
       const recheckExactInputs = () => {
         const receiptPath = String(frontier.sourceReceiptPath || currentManifest.sourceAcquisition?.receiptPath || "").replaceAll("\\", "/");
         const receiptFile = relativeInside(receiptPath);
