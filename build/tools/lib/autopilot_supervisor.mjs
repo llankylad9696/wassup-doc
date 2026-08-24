@@ -5438,9 +5438,12 @@ export class AutopilotSupervisor {
     if (needsReviewBindingRebind) {
       try {
         const priorManifestPath = String(job.state?.terminalRecovery?.manifestPath || job.state?.terminalRecoveryProgress?.manifestPath || "").replaceAll("\\", "/");
+        const sourceManifestFile = path.resolve(this.root, priorManifestPath);
+        const rootBase = path.resolve(this.root);
+        if (!priorManifestPath || (sourceManifestFile !== rootBase && !sourceManifestFile.startsWith(`${rootBase}${path.sep}`)) || !fs.existsSync(sourceManifestFile)) throw new Error("exact review-binding rebind source manifest is missing or foreign");
+        const sourceManifestSha256 = sha(sourceManifestFile);
         const seal = manifest.exactFrontier;
         const summaryFile = path.resolve(this.root, String(seal?.summaryPath || ""));
-        const rootBase = path.resolve(this.root);
         if (summaryFile !== rootBase && !summaryFile.startsWith(`${rootBase}${path.sep}`)) throw new Error("exact review-binding rebind summary path is foreign");
         if (!seal || !fs.existsSync(summaryFile) || sha(summaryFile) !== String(seal.summarySha256 || "").toLowerCase()) throw new Error("exact review-binding rebind requires the current sealed summary");
         const summary = readJson(summaryFile);
@@ -5465,14 +5468,22 @@ export class AutopilotSupervisor {
         const queueKeys = [...new Set([...boundQueues.ambiguousReview, ...boundQueues.actionWindow].flatMap(row => (row.candidateIds || []).map(candidateId => `${String(row.allocationId || row.name || "")}\u0000${String(candidateId)}`)))].sort();
         if (summaryKeys.length !== queueKeys.length || summaryKeys.some((key, index) => key !== queueKeys[index])) throw new Error("exact review-binding rebind queue does not cover the sealed summary exactly");
         const pending = job.state?.terminalRecoveryProgress?.rebindPending === true ? job.state.terminalRecoveryProgress : {};
+        if (pending.rebindPending === true) {
+          const pendingToken = String(pending.rebindToken || "");
+          const canonicalPendingPath = `assets/history/_review/typed_review_gap_recovery.rebound.${pendingToken}.json`;
+          const pendingPath = String(pending.rebindManifestPath || "").replaceAll("\\", "/");
+          if (!/^s15-recovery-rebind-[a-f0-9]{32}$/.test(pendingToken) || pendingToken === String(identity.recoveryToken || "") || pendingPath !== canonicalPendingPath || String(pending.rebindSourceManifestSha256 || "").toLowerCase() !== sourceManifestSha256 || String(pending.rebindSourceBatchHash || "") !== String(identity.batchHash || "") || String(pending.rebindSourceRecoveryId || "") !== String(identity.recoveryId || "") || String(pending.rebindSourceRecoveryToken || "") !== String(identity.recoveryToken || "") || String(pending.rebindSourcePurpose || "") !== String(identity.purpose || "") || String(pending.rebindSourceFrontierDigest || "").toLowerCase() !== String(identity.frontierDigest || "").toLowerCase()) return {ok: false, status: "exact-dag-not-runnable", classification: "exact-review-binding-rebind-pending-invalid", error: "exact review-binding rebind marker is foreign or corrupt"};
+        }
         const reboundToken = String(pending.rebindToken || `s15-recovery-rebind-${crypto.randomUUID().replaceAll("-", "")}`);
         const reboundPath = String(pending.rebindManifestPath || `assets/history/_review/typed_review_gap_recovery.rebound.${reboundToken}.json`).replaceAll("\\", "/");
         const reboundFile = path.resolve(this.root, reboundPath);
+        const canonicalReboundPath = `assets/history/_review/typed_review_gap_recovery.rebound.${reboundToken}.json`;
+        if (!/^s15-recovery-rebind-[a-f0-9]{32}$/.test(reboundToken) || reboundToken === String(identity.recoveryToken || "") || reboundPath !== canonicalReboundPath || (reboundFile !== rootBase && !reboundFile.startsWith(`${rootBase}${path.sep}`))) throw new Error("exact review-binding rebind target is foreign or malformed");
         const pendingManifest = {...manifest, status: "activated", recoveryToken: reboundToken, queues: boundQueues, reviewUnitCount: queueKeys.length, rebindPending: true};
         atomicJson(reboundFile, pendingManifest);
         // Mark the migration before syncing: if the process dies after order supersession, the
         // next pass reuses this exact token/path and completes the same migration idempotently.
-        this.persist(dir, job, {terminalRecoveryProgress: {...(job.state?.terminalRecoveryProgress || {}), rebindPending: true, rebindToken: reboundToken, rebindManifestPath: reboundPath, rebindStartedAt: this.timestamp()}});
+        this.persist(dir, job, {terminalRecoveryProgress: {...(job.state?.terminalRecoveryProgress || {}), rebindPending: true, rebindToken: reboundToken, rebindManifestPath: reboundPath, rebindSourceManifestSha256: sourceManifestSha256, rebindSourceBatchHash: identity.batchHash, rebindSourceRecoveryId: identity.recoveryId, rebindSourceRecoveryToken: identity.recoveryToken, rebindSourcePurpose: identity.purpose, rebindSourceFrontierDigest: identity.frontierDigest, rebindStartedAt: this.timestamp()}});
         const reboundStore = syncS15WorkOrders({root: this.root, episode: job.episode, jobId: job.jobId, batchHash: identity.batchHash, queues: boundQueues, frontierPairs: [], sourceRefreshRows: [], recoveryId: identity.recoveryId, recoveryToken: reboundToken, purpose: identity.purpose, frontierDigest: identity.frontierDigest, providerRoute: S15_RECOVERY_PROVIDER_ROUTE, provisionalResults: manifest.provisionalResults || []});
         const orderIds = Object.values(reboundStore.orders).filter(order => order?.inputs?.recoveryId === identity.recoveryId && order?.inputs?.recoveryToken === reboundToken).map(order => order.id).sort();
         if (!orderIds.length) throw new Error("exact review-binding rebind produced no typed orders");
@@ -5483,7 +5494,7 @@ export class AutopilotSupervisor {
           status: "claimed",
           failure: null,
           terminalRecovery: {...(job.state?.terminalRecovery || {}), manifestPath: reboundPath, manifestSha256: reboundSha, recoveryToken: reboundToken, recoveryId: identity.recoveryId, frontierDigest: identity.frontierDigest, batchHash: identity.batchHash},
-          terminalRecoveryProgress: {...(job.state?.terminalRecoveryProgress || {}), rebindPending: false, rebindToken: null, rebindManifestPath: null, manifestPath: reboundPath, manifestSha256: reboundSha, recoveryToken: reboundToken, recoveryId: identity.recoveryId, frontierDigest: identity.frontierDigest, batchHash: identity.batchHash, reboundAt: this.timestamp()},
+          terminalRecoveryProgress: {...(job.state?.terminalRecoveryProgress || {}), rebindPending: false, rebindToken: null, rebindManifestPath: null, rebindSourceManifestSha256: null, rebindSourceBatchHash: null, rebindSourceRecoveryId: null, rebindSourceRecoveryToken: null, rebindSourcePurpose: null, rebindSourceFrontierDigest: null, manifestPath: reboundPath, manifestSha256: reboundSha, recoveryToken: reboundToken, recoveryId: identity.recoveryId, frontierDigest: identity.frontierDigest, batchHash: identity.batchHash, reboundAt: this.timestamp()},
           terminalRecoveryHistory: [...(job.state?.terminalRecoveryHistory || []), {...(job.state?.terminalRecovery || {}), reason: S15_EXACT_CONTINUATION_REASON, recoveryId: identity.recoveryId, recoveryToken: identity.recoveryToken, reboundToRecoveryToken: reboundToken, priorManifestPath, manifestPath: reboundPath, recordedAt: this.timestamp()}],
           qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), typedRecovery: {...(job.state?.qualityGapRecovery?.typedRecovery || {}), manifestPath: reboundPath, manifestSha256: reboundSha, recoveryToken: reboundToken, reboundAt: this.timestamp()}},
         });

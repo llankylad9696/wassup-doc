@@ -208,6 +208,33 @@ function exactDagFixture() {
   fs.rmSync(state.root, {recursive: true, force: true});
 }
 
+{
+  const state = exactDagFixture();
+  state.manifest.queues.ambiguousReview[0].reviewBindings = [];
+  write(state.root, state.manifestPath, state.manifest);
+  const before = fs.readFileSync(path.join(state.root, "production", "jobs", state.jobId, "work_orders.json"), "utf8");
+  state.job.state.terminalRecoveryProgress = {
+    ...state.job.state.terminalRecoveryProgress,
+    rebindPending: true,
+    rebindToken: "s15-recovery-rebind-foreign",
+    rebindManifestPath: "../outside.json",
+    rebindSourceManifestSha256: "0".repeat(64),
+    rebindSourceBatchHash: batchHash,
+    rebindSourceRecoveryId: recoveryId,
+    rebindSourceRecoveryToken: recoveryToken,
+    rebindSourcePurpose: "candidate-review",
+    rebindSourceFrontierDigest: frontierDigest,
+  };
+  const calls = [];
+  const supervisor = new AutopilotSupervisor({root: state.root, executor: {runPackage({script}) { calls.push(script); return {ok: true}; }}, processId: "fixture-foreign-pending"});
+  const result = supervisor.executeExactS15ProviderFreeContinuation({id: "S15"}, state.job, state.jobDir, state.identity);
+  assert.equal(result.classification, "exact-review-binding-rebind-pending-invalid", "foreign pending marker fails closed");
+  assert.deepEqual(calls, [], "foreign pending marker makes zero provider calls");
+  assert.equal(fs.readFileSync(path.join(state.root, "production", "jobs", state.jobId, "work_orders.json"), "utf8"), before, "foreign pending marker makes zero work-order mutations");
+  assert.equal(fs.existsSync(path.join(state.root, "assets", "history", "_review", "outside.json")), false, "foreign pending marker cannot write outside the canonical rebound path");
+  fs.rmSync(state.root, {recursive: true, force: true});
+}
+
 // A foreign successor manifest is not a continuation of the sealed DAG.  The exact branch must
 // return before claiming even its reconcile order, leaving the stale scope fail-closed.
 {
