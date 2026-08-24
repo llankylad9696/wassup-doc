@@ -66,6 +66,54 @@ assert.deepEqual(agentRouterLanes.map(lane => lane.gatewayId), ["agentrouter", "
 capabilities.gateways.agentrouter.routeState = "AUTH_FAILED";
 assert.equal(eligibleReviewGatewayLanes(root, {episode: "EPTEST", purpose: "candidate-review", media: [{mimeType: "video/mp4", base64: "x"}], capabilities, requireCurrentEvidence: false, transmissionAuthority: authority}).length, 0, "image-only gateways must not receive temporal media");
 
+// OmniRoute free discovery remains inert until a candidate is explicitly promoted with the exact
+// contract, qualification fingerprint, project/key bucket, and transmission-open marker.
+fs.writeFileSync(path.join(root, "build", "runtime", "maintenance", "omniroute_free_lane_inventory.json"), JSON.stringify({
+  schemaVersion: 2,
+  generatedAt: "2026-08-24T00:00:00.000Z",
+  transmissionOpened: true,
+  routingMutation: false,
+  health: {status: "healthy"},
+  freeCandidates: [
+    {
+      provider: "nvidia",
+      modelId: "antigravity/gemini-3.5-flash-low",
+      modality: ["image"],
+      claimedFreeTier: "fixture-free",
+      enabled: true,
+      qualificationStatus: "qualified",
+      contract: "s15-image-semantic-v1",
+      qualificationFingerprint: "fixture-qualification",
+      providerProjectKeyBucket: "fixture-project/key-1",
+      actualResolvedProvider: "gemini",
+      actualResolvedModel: "gemini-3.5-flash-low",
+      transmissionAuthorized: true,
+      sourceUrls: ["https://provider.example/limits"],
+    },
+    {
+      provider: "nvidia",
+      modelId: "antigravity/unqualified-image",
+      modality: ["image"],
+      enabled: false,
+      qualificationStatus: "unqualified",
+      contract: "s15-image-semantic-v1",
+    },
+  ],
+}), "utf8");
+const freeInventoryLanes = eligibleReviewGatewayLanes(root, {
+  episode: "EPTEST",
+  purpose: "candidate-review",
+  media,
+  capabilities,
+  requireCurrentEvidence: false,
+  transmissionAuthority: authority,
+});
+const promotedFreeLane = freeInventoryLanes.find(lane => lane.freeInventory === true);
+assert.ok(promotedFreeLane, "an explicitly promoted free inventory candidate enters the OmniRoute image pool");
+assert.equal(promotedFreeLane.gatewayId, "omniroute");
+assert.equal(promotedFreeLane.model, "antigravity/gemini-3.5-flash-low");
+assert.equal(freeInventoryLanes.filter(lane => lane.freeInventory === true).length, 1, "unqualified/disabled inventory candidates remain closed");
+
 const firstOrder = workConservingLaneOrder(lanes, "pool-test");
 const secondOrder = workConservingLaneOrder(lanes, "pool-test");
 assert.equal(firstOrder.length, 3);
@@ -96,6 +144,19 @@ assert.equal(success.authoredBy.provider, "bluesminds");
 assert.equal(success.authoredBy.model, "vision-a");
 assert.equal(success.authoredBy.transmissionAuthority.secretsAllowed, false);
 assert.deepEqual(successResponseFormat, {type: "json_schema", json_schema: {name: "s15_media_review", strict: true, schema: {type: "object", required: ["verdict"], properties: {verdict: {type: "string"}}, additionalProperties: false}}}, "the exact S15 schema must reach OpenAI-compatible gateway adapters");
+const freeResult = await dispatchReviewGatewayLane({
+  root,
+  lane: promotedFreeLane,
+  episode: "EPTEST",
+  purpose: "candidate-review",
+  transmissionAuthority: authority,
+  routeProvenance: {requestedCapability: "image-semantic", candidateId: "candidate-free", artifactHash: "a".repeat(64)},
+  media,
+  callReviewGatewayImpl: async () => ({ok: true, actualProvider: "gemini", actualModel: "gemini-3.5-flash-low", providerProjectKeyBucket: "fixture-project/key-1", text: JSON.stringify({ok: true}), actualCostUsd: 0}),
+});
+assert.equal(freeResult.authoredBy.routeProvenance.requestedCapability, "image-semantic");
+assert.equal(freeResult.authoredBy.routeProvenance.qualificationFingerprint, "fixture-qualification");
+assert.equal(freeResult.authoredBy.routeProvenance.providerProjectKeyBucket, "fixture-project/key-1");
 let health = loadReviewGatewayHealth(root).lanes[lanes[0].laneId];
 assert.equal(health.transport.successes, 1);
 assert.equal(health.admissibility.rejectedResponses, 0, "transport success must not imply admissibility");

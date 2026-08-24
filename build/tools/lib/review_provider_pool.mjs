@@ -19,6 +19,7 @@ export const ACTIVE_ROUTE_STATES = Object.freeze(["ACTIVE_FUNDED", "ACTIVE_FREE"
 const HEALTH_SCHEMA_VERSION = 1;
 const HEALTH_FILE = path.join("build", "runtime", "review_gateway_health.json");
 const METRICS_FILE = path.join("build", "analytics", "review_gateway_metrics.jsonl");
+const OMNIROUTE_FREE_INVENTORY_FILE = path.join("build", "runtime", "maintenance", "omniroute_free_lane_inventory.json");
 const HEALTH_LOCK_STALE_MS = 60_000;
 const HEALTH_LOCK_WAIT_MS = 15_000;
 const INVALID_RESPONSE_COOLDOWN_MS = 30_000;
@@ -162,6 +163,44 @@ export function isImageReviewMedia(media = []) {
   return Array.isArray(media) && media.length > 0 && media.every(item => /^image\/(?:jpeg|png|webp|gif)$/i.test(String(item?.mimeType || "")));
 }
 
+/**
+ * Project read-only OmniRoute free discovery into an executable image lane only after every
+ * authority seam is already present. Discovery alone never opens a route: the inventory must be
+ * explicitly transmission-open, the exact selected gateway model must match, and the promoted
+ * candidate must carry the S15 image contract plus hash-bound qualification/provenance.
+ */
+export function eligibleOmniRouteFreeImageLanes(root = process.cwd(), {
+  gatewayStatus = null,
+  contract = "s15-image-semantic-v1",
+} = {}) {
+  const inventory = readJson(path.join(root, OMNIROUTE_FREE_INVENTORY_FILE), null);
+  if (!inventory || inventory.schemaVersion !== 2 || inventory.transmissionOpened !== true || inventory.routingMutation === true || inventory.health?.status !== "healthy") return [];
+  const selectedModel = String(gatewayStatus?.row?.selectedModel || "").trim();
+  if (!selectedModel) return [];
+  return (Array.isArray(inventory.freeCandidates) ? inventory.freeCandidates : [])
+    .filter(candidate => String(candidate?.modelId || "").trim() === selectedModel)
+    .filter(candidate => candidate?.enabled === true && candidate?.qualificationStatus === "qualified")
+    .filter(candidate => Array.isArray(candidate?.modality) && candidate.modality.map(value => String(value).toLowerCase()).includes("image"))
+    .filter(candidate => String(candidate?.contract || candidate?.adapterContractVersion || "").trim() === String(contract))
+    .filter(candidate => candidate?.transmissionAuthorized === true)
+    .filter(candidate => String(candidate?.qualificationFingerprint || "").trim() && String(candidate?.providerProjectKeyBucket || "").trim())
+    .map(candidate => ({
+      laneId: `omniroute/free/${String(candidate.modelId).replace(/[^a-z0-9._:/-]+/gi, "_")}`,
+      kind: "review-gateway",
+      gatewayId: "omniroute",
+      model: String(candidate.modelId),
+      actualModel: String(candidate.actualResolvedModel || candidate.modelId),
+      freeInventory: true,
+      freeInventoryGeneratedAt: inventory.generatedAt || null,
+      freeTier: candidate.claimedFreeTier || null,
+      contract: String(candidate.contract || candidate.adapterContractVersion),
+      qualificationFingerprint: String(candidate.qualificationFingerprint),
+      providerProjectKeyBucket: String(candidate.providerProjectKeyBucket),
+      actualProvider: String(candidate.actualResolvedProvider || candidate.provider || ""),
+      sourceUrls: Array.isArray(candidate.sourceUrls) ? candidate.sourceUrls.slice() : [],
+    }));
+}
+
 export function eligibleReviewGatewayLanes(root = process.cwd(), {
   episode,
   purpose = "candidate-review",
@@ -191,6 +230,13 @@ export function eligibleReviewGatewayLanes(root = process.cwd(), {
       authority,
       health: currentHealth,
     });
+    if (gatewayId === "omniroute") {
+      for (const freeLane of eligibleOmniRouteFreeImageLanes(root, {gatewayStatus: status})) {
+        const freeHealth = laneHealth(health, freeLane.laneId);
+        if (!laneHealthy(freeHealth)) continue;
+        lanes.push({...freeLane, authority, health: freeHealth});
+      }
+    }
   }
   return lanes.sort((a, b) => a.laneId.localeCompare(b.laneId));
 }
@@ -348,6 +394,7 @@ export async function dispatchReviewGatewayLane({
   jsonMode = true,
   responseJsonSchema = null,
   maxTokens = 4000,
+  routeProvenance = null,
   transmissionAuthority = mediaReviewTransmissionAuthority,
   callReviewGatewayImpl = callReviewGateway,
 } = {}) {
@@ -420,7 +467,18 @@ export async function dispatchReviewGatewayLane({
       actualProvider: response.actualProvider || lane.gatewayId,
       resolvedModel: response.resolvedModel || null,
       providerProjectKeyBucket: response.providerProjectKeyBucket || null,
-      routeProvenance: response.routeProvenance || null,
+      routeProvenance: {
+        ...(routeProvenance && typeof routeProvenance === "object" ? routeProvenance : {}),
+        requestedCapability: routeProvenance?.requestedCapability || "image-semantic",
+        requestedModel: routeProvenance?.requestedModel || lane.model,
+        adapterContractVersion: routeProvenance?.adapterContractVersion || lane.contract || null,
+        qualificationFingerprint: routeProvenance?.qualificationFingerprint || lane.qualificationFingerprint || null,
+        actualResolvedProvider: response.actualProvider || null,
+        actualResolvedModel: actualModel || null,
+        providerProjectKeyBucket: response.providerProjectKeyBucket || lane.providerProjectKeyBucket || null,
+        gateway: lane.gatewayId,
+        gatewayRoute: response.routeProvenance || null,
+      },
       requestId: response.requestId || "",
       priced: response.actualCostUsd != null,
       transmissionAuthority: authority,

@@ -866,7 +866,7 @@ async function runMediaReviewTask(input) {
     if (lane.kind === "review-gateway") return {
       laneId: lane.laneId,
       routeId: lane.laneId,
-      tierId: "optional-external",
+      tierId: lane.freeInventory === true ? "omniroute-image" : "optional-external",
       provider: lane.gatewayId,
       model: lane.actualModel || lane.model,
       capabilities: ["image-semantic"],
@@ -874,8 +874,10 @@ async function runMediaReviewTask(input) {
       healthy: true,
       transmissionAuthorized: true,
       admissiblePerMinute: 0,
-      costUsd: 1,
+      costUsd: lane.freeInventory === true ? 0 : 1,
       latencyMs: 0,
+      contract: lane.contract || null,
+      qualificationFingerprint: lane.qualificationFingerprint || null,
     };
     const taskName = String(lane.taskName || "");
     const spec = ROUTING.tasks?.[taskName] || {};
@@ -926,7 +928,7 @@ async function runMediaReviewTask(input) {
       reviewMetrics.providerDispatches += 1;
       if (lane.kind === "review-gateway") reviewMetrics.gatewayPoolDispatches += 1;
       const result = lane.kind === "review-gateway"
-        ? await dispatchReviewGatewayLane({root: ROOT, lane, episode: EP, purpose: "candidate-review", transmissionAuthority: mediaReviewTransmissionAuthority, userText: input.userText, media, jsonMode: input.jsonMode, responseJsonSchema: input.responseJsonSchema, maxTokens: 4000})
+        ? await dispatchReviewGatewayLane({root: ROOT, lane, episode: EP, purpose: "candidate-review", transmissionAuthority: mediaReviewTransmissionAuthority, routeProvenance, userText: input.userText, media, jsonMode: input.jsonMode, responseJsonSchema: input.responseJsonSchema, maxTokens: 4000})
       : await runLlmTask(ROOT, lane.taskName, {...input, routeProvenance});
       last = result;
       if (result?.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
