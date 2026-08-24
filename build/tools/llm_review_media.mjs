@@ -100,13 +100,17 @@ function readS15DispatchSummary() {
   if (summary?.episode !== EP || summary?.stage !== "S15" || summary?.status !== "read-only-plan") return null;
   return summary;
 }
-function s15MediaRouteExpectation({nativeMedia = false, freeFirstOnly = false} = {}) {
+function s15MediaRouteExpectation({nativeMedia = false, freeFirstOnly = false, capabilityOverride = null} = {}) {
   // The durable read-only summary is the single source of the exact S15 route.  It deliberately
   // records the OmniRoute candidate even when a direct qualified adapter is selected, so a stale
   // Gemma-first fallback cannot silently replace the summary's direct Flash-Lite decision.
   const summary = readS15DispatchSummary();
   if (!summary) return null;
-  const capability = nativeMedia || freeFirstOnly ? "temporal-video-review" : "image-semantic";
+  // A temporal candidate is adjudicated in two bounded steps: the native Live adapter owns the
+  // ordered-frame action window, then the ordinary image adapter supplies the remaining scorecard
+  // fields.  The latter still carries the same sealed temporal unit, but must not be forced through
+  // the Live websocket (which is not an OpenAI-compatible JSON scorecard adapter).
+  const capability = capabilityOverride || (nativeMedia || freeFirstOnly ? "temporal-video-review" : "image-semantic");
   const row = summary.routing?.[capability];
   if (!row) return null;
   if (row.routeUnavailableReason) return null;
@@ -797,7 +801,7 @@ async function runMediaReviewTask(input) {
   const freeFirstOnly = input.freeFirstOnly === true;
   const visualOnly = media.length > 0 && media.every((item) => /^image\//i.test(String(item?.mimeType || "")));
   const nativeMedia = media.some((item) => /^(audio|video)\//i.test(String(item?.mimeType || "")));
-  const routeExpectation = s15MediaRouteExpectation({nativeMedia, freeFirstOnly});
+  const routeExpectation = s15MediaRouteExpectation({nativeMedia, freeFirstOnly, capabilityOverride: input.capabilityOverride || null});
   // Every media review is bound to the current episode's persisted exact S15 dispatch plan.  If it
   // cannot be read, do not fall back to the historical Gemma-first model expansion: that is
   // precisely how the summary/runtime identity mismatch arose. No provider call is attempted.
@@ -1757,7 +1761,7 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
     const cachePolicy = exactReviewScope
       ? {disableCache: candidate.mediaType === "video" && exactActionRequired}
       : {disableCache: candidate.mediaType === "video" && actionRequiredFor(record)};
-    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: temporalPrompt + retryNote, media: reviewMedia, jsonMode: true, responseJsonSchema, episode: EP, ...cachePolicy, freeFirstOnly: Boolean(temporalPacket), routeProvenance: {candidateId: candidate.id, artifactHash: contentSha256, reviewContractSha256, dispatchSeal: exactDispatchSeal, verifierExclusions: selectionDoc.verifierExclusions, reviewUnits: exactDispatchUnit ? [exactDispatchUnit] : []} }));
+    const result = attachTransmissionAuthority(await runMediaReviewTask({ userText: temporalPrompt + retryNote, media: reviewMedia, jsonMode: true, responseJsonSchema, episode: EP, ...cachePolicy, freeFirstOnly: Boolean(temporalPacket), capabilityOverride: temporalPacket ? "image-semantic" : null, routeProvenance: {candidateId: candidate.id, artifactHash: contentSha256, reviewContractSha256, dispatchSeal: exactDispatchSeal, verifierExclusions: selectionDoc.verifierExclusions, reviewUnits: exactDispatchUnit ? [exactDispatchUnit] : []} }));
     if (result.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
     return result;
   });
