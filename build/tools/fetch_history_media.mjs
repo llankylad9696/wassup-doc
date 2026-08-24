@@ -549,11 +549,18 @@ const exactMaterializationFrontier = (() => {
     return frontier.kind === "s15-deficiency-new-only-review-frontier-v1" && frontier.episode === declaredEpisode && frontier.recoveryId === deficiencyManifest.recoveryId && exactHashForSource(process.env.S15_EXACT_FRONTIER_SHA256) && sha256File(file).toLowerCase() === String(process.env.S15_EXACT_FRONTIER_SHA256).toLowerCase();
   } catch { return false; }
 })();
+const exactMaterializationBatchBinding = exactMaterializationFrontier && (() => {
+  try {
+    const relative = String(process.env.S15_EXACT_FRONTIER_PATH || process.env.S15_EXACT_NEW_ONLY_FRONTIER || "").replaceAll("\\", "/");
+    const frontier = readJson(path.resolve(ROOT, relative));
+    return Boolean(priorCandidates && exactHashForSource(priorCandidates.batchHash) && String(frontier.resultingBatchHash || "").toLowerCase() === String(priorCandidates.batchHash || "").toLowerCase() && computeBatchHash(priorCandidates).toLowerCase() === String(priorCandidates.batchHash || "").toLowerCase());
+  } catch { return false; }
+})();
 if (deficiencyManifest) {
   const sourceOnlySuccessor = deficiencyManifest.sourceOnly === true && deficiencyManifest.execution?.kind === "s15-source-only-successor-dag-v1";
   const selectionsFile = path.join(ROOT, "assets/history/_review/selections.json");
-  if (deficiencyManifest.episode !== plan.episode || deficiencyManifest.current?.batchHash !== priorCandidates?.batchHash ||
-      deficiencyManifest.current?.candidatesSha256 !== priorCandidatesSha256 || !exactHashForSource(deficiencyManifest.current?.selectionsSha256) ||
+  if (deficiencyManifest.episode !== plan.episode || (!exactMaterializationBatchBinding && deficiencyManifest.current?.batchHash !== priorCandidates?.batchHash) ||
+      (!exactMaterializationBatchBinding && deficiencyManifest.current?.candidatesSha256 !== priorCandidatesSha256) || !exactHashForSource(deficiencyManifest.current?.selectionsSha256) ||
       (!sourceOnlySuccessor && (!fs.existsSync(selectionsFile) || sha256File(selectionsFile) !== deficiencyManifest.current.selectionsSha256)) ||
       (sourceOnlySuccessor && fs.existsSync(selectionsFile) && sha256File(selectionsFile) !== deficiencyManifest.current.selectionsSha256))
     throw new Error("S15 deficiency manifest current batch/selection binding is stale or foreign");
