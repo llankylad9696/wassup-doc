@@ -106,6 +106,51 @@ export function exactS15WorkflowIdentity({root = process.cwd(), job} = {}) {
   } catch { return null; }
 }
 
+// A failed outer job may contain only the terminal error from a superseded generic S15 wrapper,
+// even though activation already materialized a current exact typed DAG.  Re-enter that DAG only
+// when the activated manifest/progress identity, pair-bound summary seal and a ready current-token
+// S15 order all validate.  The blocked generic row remains historical; no generic order is
+// reactivated and no provider authority is granted here.
+function activatedExactWorkflowResumeEligibility({root = process.cwd(), job, authority, failure} = {}) {
+  const state = job?.state || {};
+  if (!root || !job?.jobId || job.episode !== "EP002" || state.status !== "failed-nonretryable" ||
+      state.lastProgressStage !== "S14" || state.terminalRecovery?.reason !== S15_EXACT_CONTINUATION_REASON ||
+      !state.terminalRecoveryProgress?.activatedAt || state.qualityGapRecovery?.typedRecovery?.status !== "frontier-materialized" ||
+      failure?.stage !== "S15" || failure?.classification !== "blocked-work-order") return null;
+  const match = String(failure.message || "").match(/^workflow order (WO-[A-Za-z0-9._:-]+) is blocked$/);
+  if (!match) return null;
+  const identity = exactS15WorkflowIdentity({root, job});
+  if (!identity) return null;
+  try {
+    const store = loadWorkOrderStore({root, episode: job.episode, jobId: job.jobId});
+    const blocked = store.orders?.[match[1]];
+    if (!blocked || blocked.episode !== job.episode || blocked.stage !== "S15" || blocked.type !== "RUN_STAGE_WORKFLOW" ||
+        blocked.status !== WorkOrderState.BLOCKED || blocked.failure?.classification !== "superseded-by-exact-frontier" ||
+        !String(blocked.failure?.reason || "").includes("generic RUN_STAGE_WORKFLOW")) return null;
+    const typedFailure = [...(Array.isArray(state.failureHistory) ? state.failureHistory : [])].reverse().find(entry =>
+      entry?.stage === "S15" && entry?.classification === "review-resourcing-exhausted" &&
+      entry?.message === S15_TYPED_FRONTIER_FAILURE_MESSAGE && entry?.batchHash === identity.batchHash);
+    if (!typedFailure) return null;
+    const manifestPath = String(state.terminalRecoveryProgress.manifestPath || state.terminalRecovery.manifestPath || "").replaceAll("\\", "/");
+    const manifest = readJson(path.join(root, manifestPath));
+    const summarySeal = rebindExactS15SummarySeal({root, manifest});
+    if (!summarySeal.ok) return null;
+    const checked = validateExactS15Continuation({
+      root,
+      job: {...job, state: {...state, failure: typedFailure}},
+      authority,
+      manifestPath,
+      transmissionEligible: false,
+      allowSummaryHashRefresh: true,
+    });
+    if (!checked.eligible || checked.manifest.recoveryToken !== identity.recoveryToken || checked.manifest.recoveryId !== identity.recoveryId)
+      return null;
+    const readyExact = checked.dag.orders.some(order => order.stage === "S15" && order.inputs?.recoveryToken === identity.recoveryToken && order.inputs?.recoveryId === identity.recoveryId && order.status === WorkOrderState.READY && order.type !== "RUN_STAGE_WORKFLOW");
+    if (!readyExact) return null;
+    return {eligible: true, exactContinuation: checked, typedFailure, blockedOrderId: blocked.id, summarySeal};
+  } catch { return null; }
+}
+
 // This contract is intentionally narrower than generic S15 recovery: it only authorizes
 // the current hash-distinct, already-materialized frontier to reach the provider pool. The
 // transmission authority is still checked by every adapter immediately before dispatch.
@@ -3231,6 +3276,20 @@ export function terminalRepairEligibility(job, authority, context = {}) {
   if (!authority?.ok) return {eligible: false, reason: "no machine-authorized committed reapproval"};
   if (isCursorProjectionOnlyAuthority(authority))
     return {eligible: false, reason: "cursor projection repair does not authorize terminal recovery"};
+  const activatedExactResume = activatedExactWorkflowResumeEligibility({root: context.root, job, authority, failure});
+  if (activatedExactResume?.eligible) {
+    const priorAttempt = [...(state.terminalRecoveryHistory || []), ...(state.terminalRecovery ? [state.terminalRecovery] : [])]
+      .find(entry => entry?.reason === S15_EXACT_CONTINUATION_REASON && entry?.authorityCommit === authority.commit && entry?.manifestSha256 === activatedExactResume.exactContinuation.manifestSha256);
+    if (priorAttempt) return {eligible: false, reason: "exact S15 continuation already attempted for this manifest/authority pair"};
+    return {
+      eligible: true,
+      reason: S15_EXACT_CONTINUATION_REASON,
+      failureFingerprint: crypto.createHash("sha256").update(JSON.stringify(activatedExactResume.typedFailure)).digest("hex"),
+      recoveryContract: S15_EXACT_CONTINUATION_CONTRACT,
+      exactContinuation: activatedExactResume.exactContinuation,
+      activatedExactResume,
+    };
+  }
   const failureFingerprint = crypto.createHash("sha256").update(JSON.stringify(failure)).digest("hex");
   // A current, exact continuation manifest is a distinct recovery contract. Validate it
   // before any legacy S15 branch so a sealed frontier cannot fall through to generic replay.
@@ -5420,7 +5479,7 @@ export class AutopilotSupervisor {
         // that reconstructed row, while retaining the actual workflow failure in history.
         // Without this anchor, restart cannot match the receipt fingerprint to its
         // preserved current-batch failure and resume falls back to an old S12 interruption.
-        const recoveryAnchor = eligibility.workflowClaimFailureCompatibility?.failure || previous;
+        const recoveryAnchor = eligibility.activatedExactResume?.typedFailure || eligibility.workflowClaimFailureCompatibility?.failure || previous;
         this.persist(dir, job, {
           status: "claimed",
           failureHistory: [...(job.state.failureHistory || []), { ...previous, preservedAt: this.timestamp() }],
@@ -5461,7 +5520,7 @@ export class AutopilotSupervisor {
           // supervisor can skip the newly declared recovery route and retry the failed stage
           // directly. The history remains preserved above, while this progress belongs only to
           // the current terminal-recovery attempt.
-          terminalRecoveryProgress: null,
+          terminalRecoveryProgress: eligibility.activatedExactResume ? (job.state?.terminalRecoveryProgress || null) : null,
         });
         const targetedSourceRecovery = ["bounded S15 targeted source replenishment", "bounded S15 targeted source replenishment continuation"].includes(eligibility.reason) &&
           (eligibility.targetedSourceReplenishment || eligibility.targetedSourceReplenishmentContinuation);

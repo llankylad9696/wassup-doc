@@ -120,7 +120,7 @@ function validateExactFrontierSeal(root, manifest, allocationRows, candidates = 
   return {summaryFile, summary, summarySha256, pairDigest, allocationIds, capabilityCounts, pairCount: expected.size, needsRefresh: summarySha256 !== String(seal.summarySha256).toLowerCase()};
 }
 
-function validateCurrentEvidence(root, manifest) {
+function validateCurrentEvidence(root, manifest, {allowSummaryHashRefresh = false} = {}) {
   const candidatesFile = inside(root, manifest.source?.candidates || "assets/history/_review/candidates.json");
   const gapsFile = inside(root, manifest.source?.gaps || "assets/history/_review/shortlist_gaps.json");
   const candidates = readJson(candidatesFile);
@@ -157,7 +157,7 @@ function validateCurrentEvidence(root, manifest) {
     if (!fs.existsSync(evidencePath) || fileSha(evidencePath) !== String(evidence.sha256 || "").toLowerCase())
       throw new Error(`exact S15 continuation provisional evidence changed: ${allocationId}`);
   }
-  const exactFrontier = validateExactFrontierSeal(root, manifest, allocationRows, candidates);
+  const exactFrontier = validateExactFrontierSeal(root, manifest, allocationRows, candidates, {allowSummaryHashRefresh});
   return {candidatesFile, gapsFile, candidates, allocationRows, names: [...seenNames].sort(), ...(exactFrontier ? {exactFrontier} : {})};
 }
 
@@ -185,13 +185,13 @@ function validateDag(root, job, manifest) {
   return {store, orders};
 }
 
-export function validateExactS15Continuation({root = process.cwd(), job, authority, manifestPath = S15_RECOVERY_CONTINUATION_PATH, transmissionEligible = false} = {}) {
+export function validateExactS15Continuation({root = process.cwd(), job, authority, manifestPath = S15_RECOVERY_CONTINUATION_PATH, transmissionEligible = false, allowSummaryHashRefresh = false} = {}) {
   try {
     if (!failureMatches(job)) return {eligible: false, reason: "exact S15 continuation requires the current failed-nonretryable EP002 S15 boundary"};
     if (!authorityValid(authority)) return {eligible: false, reason: "exact S15 continuation requires active protected production-recovery authority"};
     const file = manifestPathFor(root, manifestPath);
     const manifest = validateManifestShape(readJson(file), job);
-    const evidence = validateCurrentEvidence(root, manifest);
+    const evidence = validateCurrentEvidence(root, manifest, {allowSummaryHashRefresh});
     const dag = validateDag(root, job, manifest);
     return {
       eligible: true,

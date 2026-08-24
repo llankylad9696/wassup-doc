@@ -56,6 +56,84 @@ const sourcingSource = fs.readFileSync(path.join(process.cwd(), "build", "tools"
   assert.equal(exactS15WorkflowIdentity({root, job: foreign}), null, "foreign activated progress fails closed");
   fs.rmSync(root, {recursive: true, force: true});
 }
+// A live outer job can fail only because its historical generic S15 wrapper is blocked after
+// activation. Eligibility must project back to the ready exact typed DAG, while preserving the
+// blocked wrapper and refusing foreign, terminal or missing exact orders. This fixture also
+// changes summary metadata after activation so the pair-bound seal refresh path is exercised
+// before exact validation; no provider/transmission path is opened.
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "exact-s15-blocked-wrapper-"));
+  const write = (relative, value) => {
+    const file = path.join(root, relative);
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.writeFileSync(file, Buffer.isBuffer(value) || typeof value === "string" ? value : JSON.stringify(value, null, 2));
+  };
+  const batchHash = "bb48198d7fac97753a44bdd61dbb61d84e628385943b3272360e65d325e114bc";
+  const recoveryId = "S15R-EP002-bb48198d-8539db52-6ddc62bc";
+  const recoveryToken = "s15-recovery-f97bff97b14bc3f28b1d8ae701338c2477c9d229b453fe3b";
+  const frontierDigest = "6ddc62bcc3ef8b6d1ff6014f8f3c5b8e6c9da273f55a0f9fa79a2af64beb6688";
+  const allocationId = "blocked-bridge-image", candidateId = "candidate:blocked-bridge";
+  const artifactRelative = "assets/history/_review/blocked-bridge.png";
+  const artifactBytes = Buffer.from("exact blocked-wrapper fixture artifact\n");
+  const artifactHash = crypto.createHash("sha256").update(artifactBytes).digest("hex");
+  write(artifactRelative, artifactBytes);
+  write("assets/history/_review/candidates.json", {schemaVersion: 2, episode: "EP002", batchHash, items: {
+    [allocationId]: {mediaType: "image", candidates: [{id: candidateId, reviewEvidence: {artifactSha256: artifactHash}}]},
+  }});
+  const gaps = {schemaVersion: 1, episode: "EP002", batchHash, gaps: []};
+  write("assets/history/_review/shortlist_gaps.json", gaps);
+  const gapSha256 = crypto.createHash("sha256").update(JSON.stringify(gaps, null, 2)).digest("hex");
+  const pairKey = `${allocationId}\u0000${candidateId}`;
+  const pairDigest = crypto.createHash("sha256").update(JSON.stringify([pairKey])).digest("hex");
+  const summaryRelative = "build/runtime/maintenance/s15_exact_dispatch_summary.json";
+  const summary = {schemaVersion: 1, status: "read-only-plan", episode: "EP002", stage: "S15", batchHash, recoveryId, frontierDigest,
+    generatedAt: "before-activation-rebind", units: [{allocationIds: [allocationId], candidateId, artifactHash, reviewContract: "image-semantic-v1", capability: "image"}]};
+  write(summaryRelative, summary);
+  const manifestRelative = "assets/history/_review/typed_review_gap_recovery.successor.json";
+  const manifest = {
+    schemaVersion: 1, kind: "s15-exact-recovery-continuation", status: "prepared", episode: "EP002", stage: "S15", purpose: "candidate-review",
+    batchHash, recoveryId, recoveryToken, frontierDigest, gapSha256,
+    source: {candidates: "assets/history/_review/candidates.json", gaps: "assets/history/_review/shortlist_gaps.json"},
+    queues: {ambiguousReview: [{allocationId, candidateIds: [candidateId], artifacts: [{candidateId, path: artifactRelative, sha256: artifactHash}]}], actionWindow: []},
+    provisionalResults: [], exactFrontier: {kind: "s15-exact-dispatch-summary-seal-v1", summaryPath: summaryRelative, summarySha256: "0".repeat(64),
+      pairDigest, pairCount: 1, allocationIds: [allocationId], capabilityCounts: {image: 1}},
+    workOrders: {ids: ["WO-EXACT"], orderDigest: crypto.createHash("sha256").update(JSON.stringify(["WO-EXACT"])).digest("hex")},
+  };
+  write(manifestRelative, manifest);
+  const manifestPath = path.join(root, manifestRelative);
+  const currentManifestHash = crypto.createHash("sha256").update(fs.readFileSync(manifestPath)).digest("hex");
+  const identityInputs = {batchHash, recoveryId, recoveryToken, purpose: "candidate-review", frontierDigest};
+  write("production/jobs/blocked-bridge/work_orders.json", {schemaVersion: 1, episode: "EP002", jobId: "blocked-bridge", updatedAt: "2026-08-24T00:00:00.000Z", orders: {
+    "WO-EXACT": {id: "WO-EXACT", schemaVersion: 1, episode: "EP002", stage: "S15", type: "RECONCILE_S15_RECOVERY", inputs: {...identityInputs}, dependencies: [], status: "ready", attempts: 0, attemptPolicy: {maxAttempts: 1}, failure: null},
+    "WO-GENERIC": {id: "WO-GENERIC", schemaVersion: 1, episode: "EP002", stage: "S15", type: "RUN_STAGE_WORKFLOW", inputs: {recoveryToken: "stale-generic-token"}, dependencies: [], status: "blocked", attempts: 1, attemptPolicy: {maxAttempts: 1}, failure: {classification: "superseded-by-exact-frontier", reason: "generic RUN_STAGE_WORKFLOW lacks the current immutable exact recovery identity"}},
+  }, history: []});
+  const typedFailure = {stage: "S15", classification: "review-resourcing-exhausted", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash, recordedAt: "2026-08-24T00:00:01.000Z", gapTaxonomy: {reviewNotCompleted: 1}};
+  const authority = {ok: true, commit: "a".repeat(40), pinnedAt: Date.parse("2026-08-24T00:00:02.000Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "blocked-wrapper-test", recoveryCapabilities: ["production-recovery"]};
+  const job = {jobId: "blocked-bridge", episode: "EP002", state: {
+    status: "failed-nonretryable", lastProgressStage: "S14", failure: {stage: "S15", classification: "blocked-work-order", message: "workflow order WO-GENERIC is blocked"}, failureHistory: [typedFailure],
+    terminalRecovery: {reason: "bounded S15 exact recovery continuation", manifestPath: manifestRelative, manifestSha256: "f".repeat(64), batchHash, recoveryId, recoveryToken: "stale-pre-rebind-token", purpose: "candidate-review", frontierDigest},
+    terminalRecoveryProgress: {stage: "S15", activatedAt: "2026-08-24T00:00:03.000Z", manifestPath: manifestRelative, manifestSha256: currentManifestHash, ...identityInputs},
+    qualityGapRecovery: {typedRecovery: {status: "frontier-materialized"}},
+  }};
+  const eligible = terminalRepairEligibility(job, authority, {root});
+  assert.equal(eligible.eligible, true, "blocked generic wrapper resumes the ready exact typed S15 DAG");
+  assert.equal(eligible.reason, "bounded S15 exact recovery continuation", "blocked-wrapper projection uses the exact recovery contract");
+  assert.equal(eligible.activatedExactResume.blockedOrderId, "WO-GENERIC", "blocked generic wrapper remains historical");
+  assert.equal(eligible.activatedExactResume.summarySeal.changed, true, "stale summary metadata is refreshed only after the exact pair-bound seal validates");
+  assert.equal(eligible.exactContinuation.manifest.recoveryToken, recoveryToken, "resume is bound to the activated current token");
+  assert.equal(eligible.activatedExactResume.exactContinuation.dag.orders.find(order => order.id === "WO-EXACT").status, "ready", "current typed order is immediately runnable");
+  assert.equal(eligible.exactContinuation.transmissionEligible, false, "terminal eligibility does not grant provider transmission authority");
+  assert.equal(readAt(root, "production/jobs/blocked-bridge/work_orders.json").orders["WO-GENERIC"].status, "blocked", "generic wrapper remains blocked history after exact projection");
+  const foreign = {...job, state: {...job.state, terminalRecoveryProgress: {...job.state.terminalRecoveryProgress, recoveryToken: "foreign-token"}}};
+  assert.equal(terminalRepairEligibility(foreign, authority, {root}).eligible, false, "foreign activated identity remains fail-closed");
+  const blockedExact = {...job, state: {...job.state, terminalRecoveryProgress: {...job.state.terminalRecoveryProgress}, failureHistory: [...job.state.failureHistory]}};
+  const orders = readAt(root, "production/jobs/blocked-bridge/work_orders.json");
+  orders.orders["WO-EXACT"].status = "blocked";
+  orders.orders["WO-EXACT"].failure = {classification: "typed-exact-order-blocked"};
+  write("production/jobs/blocked-bridge/work_orders.json", orders);
+  assert.equal(terminalRepairEligibility(blockedExact, authority, {root}).eligible, false, "blocked exact DAG does not reopen through the generic wrapper");
+  fs.rmSync(root, {recursive: true, force: true});
+}
 {
   const recoveryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-source-replenishment-recovery-"));
   const names = ["gap-a", "gap-b", "gap-c", "gap-d", "gap-e"];
@@ -1419,7 +1497,7 @@ assert.match(supervisorSource, /terminalRecoveryHistory: history/, "summary rebi
   const terminal = terminalRepairEligibility(job, authority, {root: r});
   assert.equal(terminal.reason, "bounded S15 targeted source review continuation", "a newer recovery authority reopens only the exact review continuation");
   assert.equal(terminal.workflowClaimFailureCompatibility.order.id, orderId, "terminal eligibility retains compatibility provenance");
-  assert.match(supervisorSource, /const recoveryAnchor = eligibility\.workflowClaimFailureCompatibility\?\.failure \|\| previous/, "claim-ceiling receipts bind their lineage to the preserved typed S15 failure");
+  assert.match(supervisorSource, /const recoveryAnchor = eligibility\.activatedExactResume\?\.typedFailure \|\| eligibility\.workflowClaimFailureCompatibility\?\.failure \|\| previous/, "terminal receipts bind activated exact recovery lineage before workflow compatibility");
   assert.deepEqual(terminal.targetedSourceReviewContinuation.pairs.map(({name, candidateId}) => ({name, candidateId})), pairs, "terminal eligibility binds the same completed source-review frontier");
   const wrongTokenJob = {...job, state: {...job.state, failure: claimFailure, failureHistory: [typedFailure]}};
   put(`production/jobs/${jobId}/work_orders.json`, {schemaVersion: 1, episode, jobId, orders: {[orderId]: {id: orderId, episode, stage: "S15", type: "RUN_STAGE_WORKFLOW", status: "ready", attempts: 2, attemptPolicy: {maxAttempts: 2}, inputs: {packageScript: "media:review:llm", stepId: "draft-independent-media-review", recoveryToken: "wrong-token"}}}, history: []});
