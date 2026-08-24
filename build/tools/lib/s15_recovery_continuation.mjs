@@ -18,6 +18,15 @@ export const S15_RECOVERY_PROVIDER_ROUTE = Object.freeze({
   model: "gemini-3.5-flash-lite",
   task: "media-review",
 });
+// Action-window orders use the dedicated qualified temporal identity. Flash-Lite remains the
+// image/strip scorecard lane, but it is not a substitute for native temporal adjudication.
+export const S15_RECOVERY_TEMPORAL_PROVIDER_ROUTE = Object.freeze({
+  provider: "gemini",
+  model: "gemini-3.1-flash-live-preview",
+  task: "media-review",
+  requestedCapability: "temporal-video-review",
+  adapterContractVersion: "gemini-live-temporal-review-v1",
+});
 
 const canonical = value => {
   if (Array.isArray(value)) return value.map(canonical);
@@ -106,6 +115,10 @@ function normalizeQueue(root, queueName, rows, candidates, batchHash, providerRo
       mediaType,
     };
     const idempotencyKey = `s15-review:${identity.recoveryId || S15_RECOVERY_CONTINUATION_ID}:${identity.frontierDigest || S15_RECOVERY_CONTINUATION_FRONTIER}:${allocationId}:${sha256(JSON.stringify(candidateIds)).slice(0, 20)}`;
+    const requestedRoute = row?.providerRoute || providerRoute || S15_RECOVERY_PROVIDER_ROUTE;
+    const resolvedRoute = queueName === "actionWindow"
+      ? {...requestedRoute, ...S15_RECOVERY_TEMPORAL_PROVIDER_ROUTE}
+      : {...requestedRoute, requestedCapability: "image-semantic"};
     return {
       allocationId,
       name: allocationId,
@@ -119,7 +132,7 @@ function normalizeQueue(root, queueName, rows, candidates, batchHash, providerRo
       // Action-window work is allowed to use the prior evidence as a starting point, but must
       // produce a fresh temporal verdict before S15 can advance.
       priorEvidence: queueName === "actionWindow" ? {candidateIds: artifacts.map(artifact => artifact.candidateId), artifacts} : null,
-      providerRoute: {...S15_RECOVERY_PROVIDER_ROUTE, ...(providerRoute || {})},
+      providerRoute: resolvedRoute,
       idempotencyKey,
       batchHash,
     };

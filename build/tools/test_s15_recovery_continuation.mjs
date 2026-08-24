@@ -73,7 +73,9 @@ assert.equal(preview.manifest.omniRoute.fallbackModel, "aug/gpt5.6-luna");
 assert.equal(preview.manifest.omniRoute.mediaReviewAllowed, false);
 assert.equal(preview.manifest.queues.ambiguousReview[0].candidateIds[0], "img:one");
 assert.equal(preview.manifest.queues.actionWindow[0].actionRequired, true);
-assert.equal(preview.manifest.queues.actionWindow[0].providerRoute.model, "gemini-3.5-flash-lite");
+assert.equal(preview.manifest.queues.actionWindow[0].providerRoute.model, "gemini-3.1-flash-live-preview");
+assert.equal(preview.manifest.queues.actionWindow[0].providerRoute.requestedCapability, "temporal-video-review");
+assert.equal(preview.manifest.queues.actionWindow[0].providerRoute.adapterContractVersion, "gemini-live-temporal-review-v1");
 assert.ok(preview.manifest.queues.actionWindow[0].idempotencyKey, "typed review successor carries an idempotency key");
 assert.equal(preview.manifest.workOrders.orderCount, 8, "two typed review orders plus the six bounded DAG control orders");
 assert.equal(readyWorkOrders({root, episode, jobId}).length, 1, "only the deterministic reconciler is ready initially");
@@ -85,7 +87,7 @@ assert.ok(priorReconcile, "the first exact continuation has a durable reconciler
 const priorActionReview = preview.manifest.workOrders.ids
   .map(id => loadWorkOrderStore({root, episode, jobId}).orders[id])
   .find(order => order?.type === "REVIEW_ACTION_WINDOW");
-assert.equal(priorActionReview.inputs.providerRoute.model, "gemini-3.5-flash-lite");
+assert.equal(priorActionReview.inputs.providerRoute.model, "gemini-3.1-flash-live-preview");
 assert.equal(priorActionReview.inputs.artifactBindings[0].sha256, fixture.candidates.items.action_allocation.candidates[0].reviewEvidence.artifactSha256);
 claimWorkOrder({root, episode, jobId, id: priorReconcile.id, owner: "fixture-owner"});
 completeWorkOrder({root, episode, jobId, id: priorReconcile.id, owner: "fixture-owner", result: {fixture: "historical-completion"}});

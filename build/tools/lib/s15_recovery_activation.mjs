@@ -7,6 +7,8 @@ import {
   S15_RECOVERY_CONTINUATION_ID,
   S15_RECOVERY_CONTINUATION_PATH,
   S15_RECOVERY_CONTINUATION_PURPOSE,
+  S15_RECOVERY_PROVIDER_ROUTE,
+  S15_RECOVERY_TEMPORAL_PROVIDER_ROUTE,
 } from "./s15_recovery_continuation.mjs";
 import {loadWorkOrderStore, WorkOrderState} from "./work_orders.mjs";
 
@@ -186,7 +188,11 @@ function validateDag(root, job, manifest) {
     for (const dependency of order.dependencies || []) if (!store.orders[dependency]) throw new Error(`exact S15 continuation dependency is missing: ${order.id}`);
     if (String(order.type || "").startsWith("REVIEW_")) {
       const route = order.inputs?.providerRoute;
-      if (route?.provider !== "gemini" || route?.model !== "gemini-3.5-flash-lite") throw new Error(`exact S15 continuation provider route drift: ${order.id}`);
+      const temporal = order.type === "REVIEW_ACTION_WINDOW" || order.inputs?.actionRequired === true;
+      const expectedRoute = temporal ? S15_RECOVERY_TEMPORAL_PROVIDER_ROUTE : S15_RECOVERY_PROVIDER_ROUTE;
+      if (route?.provider !== expectedRoute.provider || route?.model !== expectedRoute.model ||
+          (temporal && route?.adapterContractVersion !== expectedRoute.adapterContractVersion))
+        throw new Error(`exact S15 continuation provider route drift: ${order.id}`);
       if (!order.inputs?.idempotencyKey) throw new Error(`exact S15 continuation idempotency key is missing: ${order.id}`);
     }
   }
