@@ -246,6 +246,39 @@ const sourcingSource = fs.readFileSync(path.join(process.cwd(), "build", "tools"
   assert.equal(exactWorkflowEligible.eligible, true, "failed current exact workflow wrapper resumes the sealed continuation");
   assert.equal(exactWorkflowEligible.reason, "bounded S15 exact recovery continuation", "failed exact wrapper stays on the exact recovery contract");
   assert.equal(exactWorkflowEligible.exactContinuation.manifest.recoveryToken, recoveryToken, "failed exact wrapper preserves the current recovery token");
+  // An exact media-review wrapper that exhausted its declared attempts only through typed
+  // provider deferrals is eligible for the one-time reclaim bridge.  The outer eligibility
+  // predicate must agree with reclaimExactWorkflowRows before any workflow claim is attempted.
+  const exhaustedStore = readAt(root, "production/jobs/blocked-bridge/work_orders.json");
+  const exhaustedOrder = exhaustedStore.orders[exactWorkflowOrder.id];
+  exhaustedOrder.status = "failed";
+  exhaustedOrder.attempts = 2;
+  exhaustedOrder.attemptPolicy = {maxAttempts: 2};
+  exhaustedOrder.failure = {classification: "attempt-exhausted", message: "owner exhausted after provider deferrals"};
+  exhaustedStore.history.push(
+    {event: "deferred", orderId: exhaustedOrder.id, reason: "provider cooldown", at: "2026-08-24T00:00:07.000Z"},
+    {event: "deferred", orderId: exhaustedOrder.id, reason: "provider cooldown", at: "2026-08-24T00:00:08.000Z"},
+  );
+  write("production/jobs/blocked-bridge/work_orders.json", exhaustedStore);
+  const exhaustedEligible = terminalRepairEligibility(exactWorkflowJob, authority, {root});
+  assert.equal(exhaustedEligible.eligible, true, "exact attempt-exhausted wrapper with only typed deferrals is eligible");
+  const reclaimedOnce = syncWorkflowWorkOrders({root, episode:"EP002", jobId:"blocked-bridge", stage:"S15", recoveryToken, recoveryIdentity:identityInputs, workflow:[{id:"exact-workflow-reclaim", kind:"provider-review", packageScript:"media:review:llm"}]});
+  const reclaimedOrder = reclaimedOnce.orders[exactWorkflowOrder.id];
+  assert.equal(reclaimedOrder.status, WorkOrderState.READY, "typed-deferral exhaustion is reclaimed to a runnable exact wrapper");
+  assert.equal(reclaimedOrder.attempts, 1, "typed-deferral reclaim grants exactly one final bounded attempt");
+  assert.equal(reclaimedOnce.history.filter(event => event.event === "exact-workflow-reclaimed" && event.orderId === exactWorkflowOrder.id).length, 1, "typed-deferral reclaim records one durable bridge marker");
+  const reclaimedRestart = syncWorkflowWorkOrders({root, episode:"EP002", jobId:"blocked-bridge", stage:"S15", recoveryToken, recoveryIdentity:identityInputs, workflow:[{id:"exact-workflow-reclaim", kind:"provider-review", packageScript:"media:review:llm"}]});
+  assert.equal(reclaimedRestart.orders[exactWorkflowOrder.id].status, WorkOrderState.READY, "restart keeps the reclaimed exact wrapper runnable");
+  assert.equal(reclaimedRestart.history.filter(event => event.event === "exact-workflow-reclaimed" && event.orderId === exactWorkflowOrder.id).length, 1, "restart does not amplify the one-time reclaim bridge");
+  const nonTypedStore = readAt(root, "production/jobs/blocked-bridge/work_orders.json");
+  const nonTypedOrder = nonTypedStore.orders[exactWorkflowOrder.id];
+  nonTypedOrder.status = "failed";
+  nonTypedOrder.attempts = 2;
+  nonTypedOrder.attemptPolicy = {maxAttempts: 2};
+  nonTypedOrder.failure = {classification: "attempt-exhausted", message: "owner exhausted after a failed attempt"};
+  nonTypedStore.history.push({event: "failed", orderId: nonTypedOrder.id, reason: "provider returned malformed output", at: "2026-08-24T00:00:09.000Z"});
+  write("production/jobs/blocked-bridge/work_orders.json", nonTypedStore);
+  assert.equal(terminalRepairEligibility(exactWorkflowJob, authority, {root}).eligible, false, "attempt exhaustion with non-deferral history remains fail-closed");
   const foreign = {...job, state: {...job.state, terminalRecoveryProgress: {...job.state.terminalRecoveryProgress, recoveryToken: "foreign-token"}}};
   assert.equal(terminalRepairEligibility(foreign, authority, {root}).eligible, false, "foreign activated identity remains fail-closed");
   const foreignReview = {...reviewJob, state: {...reviewJob.state, terminalRecoveryProgress: {...reviewJob.state.terminalRecoveryProgress, recoveryId: "foreign-recovery"}}};

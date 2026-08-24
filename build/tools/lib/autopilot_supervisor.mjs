@@ -155,11 +155,24 @@ function activatedExactWorkflowResumeEligibility({root = process.cwd(), job, aut
     const genericBlocked = blocked && blocked.episode === job.episode && blocked.stage === "S15" && blocked.type === "RUN_STAGE_WORKFLOW" &&
       blocked.status === WorkOrderState.BLOCKED && blocked.failure?.classification === "superseded-by-exact-frontier" &&
       String(blocked.failure?.reason || "").includes("generic RUN_STAGE_WORKFLOW");
-    const exactFailed = blocked && blocked.episode === job.episode && blocked.stage === "S15" && blocked.type === "RUN_STAGE_WORKFLOW" &&
-      blocked.status === WorkOrderState.FAILED && blocked.failure?.classification === "workflow-step-failed" &&
-      blocked.inputs?.batchHash === identity.batchHash && blocked.inputs?.recoveryId === identity.recoveryId &&
-      blocked.inputs?.recoveryToken === identity.recoveryToken && blocked.inputs?.purpose === identity.purpose &&
+    const exactIdentity = blocked && blocked.episode === job.episode && blocked.stage === "S15" && blocked.type === "RUN_STAGE_WORKFLOW" &&
+      blocked.status === WorkOrderState.FAILED && blocked.inputs?.batchHash === identity.batchHash &&
+      blocked.inputs?.recoveryId === identity.recoveryId && blocked.inputs?.recoveryToken === identity.recoveryToken &&
+      blocked.inputs?.purpose === identity.purpose &&
       String(blocked.inputs?.frontierDigest || "").toLowerCase() === String(identity.frontierDigest || "").toLowerCase();
+    const exactFailureHistory = exactIdentity ? store.history.filter(event => event?.orderId === blocked.id) : [];
+    const priorAttempts = exactIdentity ? Math.max(0, Number(blocked.attempts || 0)) : 0;
+    const maxAttempts = exactIdentity ? Math.max(1, Number(blocked.attemptPolicy?.maxAttempts || 1)) : 1;
+    // An attempt-exhausted wrapper may cross terminal eligibility only when its exact current
+    // identity and package contract match the bounded media review, and every consumed attempt
+    // is durably recorded as a typed deferral.  Keep this predicate in lockstep with
+    // reclaimExactWorkflowRows: ordinary failures, failed/stale-claim-failed history, and
+    // foreign/generic wrappers remain fail-closed.
+    const typedDeferralExhaustion = exactIdentity && blocked.inputs?.packageScript === "media:review:llm" &&
+      blocked.failure?.classification === "attempt-exhausted" && priorAttempts >= maxAttempts &&
+      exactFailureHistory.filter(event => event?.event === "deferred").length === priorAttempts &&
+      !exactFailureHistory.some(event => event?.event === "failed" || event?.event === "stale-claim-failed");
+    const exactFailed = exactIdentity && (blocked.failure?.classification === "workflow-step-failed" || typedDeferralExhaustion);
     if (!genericBlocked && !exactFailed) return null;
     const typedFailure = [...(Array.isArray(state.failureHistory) ? state.failureHistory : [])].reverse().find(entry =>
       entry?.stage === "S15" && entry?.classification === "review-resourcing-exhausted" &&
