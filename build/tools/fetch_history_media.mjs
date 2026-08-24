@@ -475,9 +475,12 @@ const API_TIERS=apiTiers(ROOT),sourceItems=plan.items.filter(item=>API_TIERS.has
 if(!sourceItems.length)throw new Error("Media plan has no active API sourcing rungs");
 const declaredEpisode=episodeFrom(ROOT,process.env.EPISODE_ID||"")||"",priorCandidates=fs.existsSync(path.join(ROOT,"assets","history","_review","candidates.json"))?readJson(path.join(ROOT,"assets","history","_review","candidates.json")):null,planSha256=sha256File(planFile),priorCandidatesSha256=priorCandidates?sha256File(path.join(ROOT,"assets","history","_review","candidates.json")):null,liveProviderIds=new Set((preflight.providers||[]).filter(p=>p.liveProbe===true&&p.status==="pass").map(p=>p.id)),coveragePriorCandidates=preflight.coverageBasis==="live-providers-only"?null:priorCandidates,coverage=assessProviderCoverage({registry,plan,priorCandidates:coveragePriorCandidates,planSha256,liveProviderIds}),coverageBinding=coverageStampBinding({episode:declaredEpisode,planSha256,priorCandidatesSha256,coverage,liveProviderIds});
 if (deficiencyManifest) {
+  const sourceOnlySuccessor = deficiencyManifest.sourceOnly === true && deficiencyManifest.execution?.kind === "s15-source-only-successor-dag-v1";
+  const selectionsFile = path.join(ROOT, "assets/history/_review/selections.json");
   if (deficiencyManifest.episode !== plan.episode || deficiencyManifest.current?.batchHash !== priorCandidates?.batchHash ||
       deficiencyManifest.current?.candidatesSha256 !== priorCandidatesSha256 || !exactHashForSource(deficiencyManifest.current?.selectionsSha256) ||
-      !fs.existsSync(path.join(ROOT, "assets/history/_review/selections.json")) || sha256File(path.join(ROOT, "assets/history/_review/selections.json")) !== deficiencyManifest.current.selectionsSha256)
+      (!sourceOnlySuccessor && (!fs.existsSync(selectionsFile) || sha256File(selectionsFile) !== deficiencyManifest.current.selectionsSha256)) ||
+      (sourceOnlySuccessor && fs.existsSync(selectionsFile) && sha256File(selectionsFile) !== deficiencyManifest.current.selectionsSha256))
     throw new Error("S15 deficiency manifest current batch/selection binding is stale or foreign");
 }
 const currentBatchPreflight=preflight.coverageMode==="current-batch"&&preflight.priorCandidatesSha256===priorCandidatesSha256&&JSON.stringify(preflight.coverage)===JSON.stringify(coverageStampBinding({episode:declaredEpisode,planSha256,priorCandidatesSha256,coverage,liveProviderIds:new Set()}))&&Array.isArray(preflight.providers)&&preflight.providers.every(p=>p.status==="skipped"&&p.liveProbe===false&&p.coveredByCurrentBatch===true)&&coverage.ok;

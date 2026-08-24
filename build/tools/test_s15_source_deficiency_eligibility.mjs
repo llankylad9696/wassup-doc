@@ -237,6 +237,9 @@ assert.doesNotMatch(fetchSource, /manifestHeader\?\.manifestBytesSha256|manifest
 assert.match(fetchSource, /const deficiencyRowsForItem = deficiencyManifest \? \(deficiencySourceByName\.get\(item\.name\)/, "source mode uses the exact sealed per-allocation query rows");
 assert.match(fetchSource, /const byWork = new Map\(\)/, "source queries dedupe by sourceWorkId/queryHash before provider jobs");
 assert.match(fetchSource, /deficiencyManifest && deficiencyNames\.has\(item\.name\) && !deficiencySourceByName\.has\(item\.name\)/, "conflict sibling allocation is reused without a second provider dispatch");
+assert.match(fetchSource, /const sourceOnlySuccessor = deficiencyManifest\.sourceOnly === true && deficiencyManifest\.execution\?\.kind === "s15-source-only-successor-dag-v1"/, "provider boundary recognizes only the exact source-only successor contract");
+assert.match(fetchSource, /\(!sourceOnlySuccessor && \(!fs\.existsSync\(selectionsFile\) \|\| sha256File\(selectionsFile\) !== deficiencyManifest\.current\.selectionsSha256\)\)/, "ordinary source/review manifests still require current selection bytes");
+assert.match(fetchSource, /sourceOnlySuccessor && fs\.existsSync\(selectionsFile\) && sha256File\(selectionsFile\) !== deficiencyManifest\.current\.selectionsSha256/, "source-only provider dispatch rechecks selection bytes when they are present");
 assert.match(fetchSource, /S15_EXACT_FRONTIER_SHA256/, "materializer has a successor-specific exact frontier SHA boundary");
 assert.match(reviewSource, /EXACT_SUCCESSOR_FRONTIER_SHA256/, "reviewer has a successor-specific exact frontier SHA boundary");
 assert.match(reviewSource, /writeExactSuccessorSidecars/, "reviewer writes identity-bound exact successor sidecars");
