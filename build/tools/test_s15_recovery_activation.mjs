@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
   S15_EXACT_CONTINUATION_REASON,
   activateExactS15ContinuationMarkers,
+  rebindExactS15SummarySeal,
   validateExactS15Continuation,
 } from "./lib/s15_recovery_activation.mjs";
 import {
@@ -69,4 +71,57 @@ assert.equal(markers.pairCount, 1, "image frontier remains exact");
 assert.equal(markers.actionCount, 1, "action-window frontier remains typed");
 assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, markers.sparseReviewFile), "utf8")).names, evidence.names, "typed marker names are hash-bound frontier names");
 assert.equal(JSON.parse(fs.readFileSync(path.join(root, markers.actionFile), "utf8")).rows[0].batchHash, manifest.batchHash, "action marker binds current batch");
+
+// A regenerated summary may change metadata bytes without changing the exact pair frontier.
+// Refreshing its manifest hash is allowed only when pair digest/count/allocation/capability and
+// current artifact identity remain identical; adding a unit fails closed.
+{
+  const refreshRoot = fs.mkdtempSync(path.join(os.tmpdir(), "s15-summary-seal-refresh-"));
+  // Use local helpers against the isolated refresh root (the outer write helper is intentionally
+  // not reused because it is bound to the activation fixture root).
+  const writeRefresh = (relative, value) => {
+    const file = path.join(refreshRoot, relative);
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value, null, 2)}\n`);
+    return file;
+  };
+  const artifactFile = writeRefresh("assets/history/_review/probe.png", "probe-artifact");
+  const artifactHash = crypto.createHash("sha256").update(fs.readFileSync(artifactFile)).digest("hex");
+  const units = Array.from({length: 46}, (_, index) => {
+    const suffix = String(index + 1).padStart(2, "0"), video = index >= 38;
+    return {allocationId: `allocation-${suffix}`, candidateId: `candidate:${suffix}`, capability: video ? "temporal-video-review" : "image-semantic", modality: video ? "video" : "image"};
+  });
+  writeRefresh("assets/history/_review/candidates.json", {episode: "EP002", batchHash: S15_RECOVERY_CONTINUATION_BATCH, items: Object.fromEntries(units.map(unit => [unit.allocationId, {mediaType: unit.modality === "video" ? "video" : "image", candidates: [{id: unit.candidateId, reviewEvidence: {artifactSha256: artifactHash}}]}]))});
+  const summaryUnits = units.map(unit => ({allocationIds: [unit.allocationId], candidateId: unit.candidateId, reviewContract: `${unit.capability}-contract-v1`, artifactHash, capability: unit.capability, modality: unit.modality, evidenceSources: [], evidenceValidation: {admissible: false}}));
+  const summary = {status: "read-only-plan", episode: "EP002", stage: "S15", batchHash: S15_RECOVERY_CONTINUATION_BATCH, recoveryId: S15_RECOVERY_CONTINUATION_ID, frontierDigest: S15_RECOVERY_CONTINUATION_FRONTIER, units: summaryUnits, generatedAt: "before"};
+  const summaryPath = "build/runtime/maintenance/s15_exact_dispatch_summary.json";
+  const summaryFile = writeRefresh(summaryPath, summary);
+  const summaryHash = crypto.createHash("sha256").update(fs.readFileSync(summaryFile)).digest("hex");
+  const pairKeys = units.map(unit => `${unit.allocationId}\u0000${unit.candidateId}`).sort();
+  const pairDigest = crypto.createHash("sha256").update(JSON.stringify(pairKeys)).digest("hex");
+  const refreshManifest = {kind: "s15-exact-recovery-continuation", episode: "EP002", stage: "S15", status: "prepared", batchHash: S15_RECOVERY_CONTINUATION_BATCH, recoveryId: S15_RECOVERY_CONTINUATION_ID, recoveryToken: "s15-recovery-refresh-token", frontierDigest: S15_RECOVERY_CONTINUATION_FRONTIER, source: {candidates: "assets/history/_review/candidates.json"}, queues: {ambiguousReview: units.slice(0, 38).map(unit => ({allocationId: unit.allocationId, candidateIds: [unit.candidateId], artifacts: [{candidateId: unit.candidateId, sha256: artifactHash}]})), actionWindow: units.slice(38).map(unit => ({allocationId: unit.allocationId, candidateIds: [unit.candidateId], artifacts: [{candidateId: unit.candidateId, sha256: artifactHash}]}))}, exactFrontier: {kind: "s15-exact-dispatch-summary-seal-v1", summaryPath, summarySha256: summaryHash, pairDigest, pairCount: 46, allocationIds: units.map(unit => unit.allocationId).sort(), capabilityCounts: {"image-semantic": 38, "temporal-video-review": 8}}};
+  writeRefresh("build/runtime/maintenance/manifest.json", refreshManifest);
+  summary.generatedAt = "after";
+  writeRefresh(summaryPath, summary);
+  const rebound = rebindExactS15SummarySeal({root: refreshRoot, manifest: refreshManifest});
+  assert.equal(rebound.ok, true, "same exact pair frontier permits canonical summary-seal refresh");
+  assert.equal(rebound.changed, true, "summary metadata drift refreshes only the summary hash");
+  assert.equal(rebound.manifest.recoveryToken, refreshManifest.recoveryToken, "summary refresh never reissues the recovery token");
+  assert.equal(rebound.manifest.exactFrontier.pairDigest, pairDigest, "summary refresh preserves the exact pair digest");
+  summary.units.push({...summaryUnits[0], allocationIds: ["foreign-allocation"], candidateId: "foreign:candidate"});
+  writeRefresh(summaryPath, summary);
+  const expanded = rebindExactS15SummarySeal({root: refreshRoot, manifest: refreshManifest});
+  assert.equal(expanded.ok, false, "summary expansion fails closed instead of widening the exact seal");
+  summary.units = summaryUnits;
+  writeRefresh(summaryPath, summary);
+  writeRefresh("assets/history/_review/candidates.json", {episode: "EP002", batchHash: S15_RECOVERY_CONTINUATION_BATCH, items: Object.fromEntries(units.map((unit, index) => [unit.allocationId, {mediaType: unit.modality === "video" ? "video" : "image", candidates: [{id: unit.candidateId, reviewEvidence: {artifactSha256: index === 0 ? "0".repeat(64) : artifactHash}}]}]))});
+  const artifactDrift = rebindExactS15SummarySeal({root: refreshRoot, manifest: refreshManifest});
+  assert.equal(artifactDrift.ok, false, "current candidate artifact drift fails closed");
+  writeRefresh("assets/history/_review/candidates.json", {episode: "EP002", batchHash: S15_RECOVERY_CONTINUATION_BATCH, items: Object.fromEntries(units.map(unit => [unit.allocationId, {mediaType: unit.modality === "video" ? "video" : "image", candidates: [{id: unit.candidateId, reviewEvidence: {artifactSha256: artifactHash}}]}]))});
+  summary.units[0] = {...summary.units[0], capability: "temporal-video-review"};
+  writeRefresh(summaryPath, summary);
+  const capabilityDrift = rebindExactS15SummarySeal({root: refreshRoot, manifest: refreshManifest});
+  assert.equal(capabilityDrift.ok, false, "capability partition drift fails closed");
+  fs.rmSync(refreshRoot, {recursive: true, force: true});
+}
 console.log(`test_s15_recovery_activation: PASS (${S15_EXACT_CONTINUATION_REASON})`);

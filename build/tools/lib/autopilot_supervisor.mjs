@@ -17,8 +17,8 @@ import { effectiveActionRequirement } from "./action_intent.mjs";
 import { claimWorkOrder, completeWorkOrder, deferWorkOrder, failWorkOrder, readyWorkOrders, sealS15Frontier, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore, WorkOrderState } from "./work_orders.mjs";
 import { mediaReviewTransmissionAuthority, PRODUCTION_RECOVERY_CAPABILITY } from "./build_delegation.mjs";
 import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, resolveActiveTargetedSourceReviewOperation, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
-import { S15_EXACT_CONTINUATION_CONTRACT, S15_EXACT_CONTINUATION_REASON, activateExactS15ContinuationMarkers, validateExactS15Continuation } from "./s15_recovery_activation.mjs";
-import { S15_RECOVERY_CONTINUATION_FRONTIER, S15_RECOVERY_CONTINUATION_ID, S15_RECOVERY_CONTINUATION_PURPOSE, S15_RECOVERY_PROVIDER_ROUTE, writeS15RecoveryContinuation } from "./s15_recovery_continuation.mjs";
+import { S15_EXACT_CONTINUATION_CONTRACT, S15_EXACT_CONTINUATION_REASON, activateExactS15ContinuationMarkers, rebindExactS15SummarySeal, validateExactS15Continuation } from "./s15_recovery_activation.mjs";
+import { S15_RECOVERY_CONTINUATION_BATCH, S15_RECOVERY_CONTINUATION_FRONTIER, S15_RECOVERY_CONTINUATION_ID, S15_RECOVERY_CONTINUATION_PURPOSE, S15_RECOVERY_PROVIDER_ROUTE, writeS15RecoveryContinuation } from "./s15_recovery_continuation.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
 
@@ -57,6 +57,54 @@ export const readJson = (file) => {
 const json = readJson;
 const sha = (file) =>
   crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+
+// Once the exact continuation has been activated, terminalRecovery is historical receipt
+// evidence and may retain the hash from the pre-rebind manifest.  The activated progress record
+// is the current checkpoint, but it is trusted only after independently matching the current
+// manifest's immutable EP002/S15 identity.  This projection never widens or reconstructs a
+// frontier; it only supplies the identity needed to bind the workflow wrapper to the already
+// validated exact DAG.  Foreign, malformed, or hash-drifting progress returns null so callers
+// can fail closed before synchronizing a generic RUN_STAGE_WORKFLOW row.
+export function exactS15WorkflowIdentity({root = process.cwd(), job} = {}) {
+  const state = job?.state || {};
+  const receipt = state.terminalRecovery || {};
+  const progress = state.terminalRecoveryProgress || {};
+  if (job?.episode !== "EP002" || receipt.reason !== S15_EXACT_CONTINUATION_REASON || !progress.activatedAt) return null;
+  const receiptPath = String(receipt.manifestPath || "").replaceAll("\\", "/");
+  const progressPath = String(progress.manifestPath || "").replaceAll("\\", "/");
+  if (receiptPath && progressPath && receiptPath !== progressPath) return null;
+  const manifestPath = progressPath || receiptPath;
+  if (!manifestPath) return null;
+  try {
+    const absoluteRoot = path.resolve(root);
+    const file = path.resolve(root, manifestPath);
+    if (file !== absoluteRoot && !file.startsWith(`${absoluteRoot}${path.sep}`)) return null;
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return null;
+    const manifest = readJson(file);
+    const manifestSha256 = sha(file);
+    if (String(progress.manifestSha256 || "").toLowerCase() !== manifestSha256) return null;
+    if (manifest.schemaVersion !== 1 || manifest.kind !== "s15-exact-recovery-continuation" ||
+        !["prepared", "activated"].includes(manifest.status) || manifest.episode !== "EP002" ||
+        manifest.stage !== "S15" || manifest.purpose !== S15_RECOVERY_CONTINUATION_PURPOSE ||
+        manifest.batchHash !== S15_RECOVERY_CONTINUATION_BATCH ||
+        manifest.recoveryId !== S15_RECOVERY_CONTINUATION_ID || manifest.frontierDigest !== S15_RECOVERY_CONTINUATION_FRONTIER ||
+        !/^[A-Za-z0-9._:-]{8,200}$/.test(String(manifest.recoveryToken || ""))) return null;
+    const fields = ["batchHash", "recoveryId", "recoveryToken", "purpose", "frontierDigest"];
+    for (const field of ["recoveryId", "recoveryToken", "frontierDigest"]) {
+      if (String(progress[field] || "") !== String(manifest[field])) return null;
+    }
+    for (const field of ["batchHash", "purpose"]) {
+      if (progress[field] != null && String(progress[field]) !== String(manifest[field])) return null;
+    }
+    // The prior terminal receipt is immutable history.  Its token (like its hash) may belong to
+    // the consumed pre-rebind continuation, so compare only the scope fields that must remain
+    // attached to this episode/batch; the activated progress record owns the current token.
+    for (const field of ["batchHash", "recoveryId", "purpose", "frontierDigest"]) {
+      if (receipt[field] != null && String(receipt[field]) !== String(manifest[field])) return null;
+    }
+    return Object.fromEntries(fields.map(field => [field, manifest[field]]));
+  } catch { return null; }
+}
 
 // This contract is intentionally narrower than generic S15 recovery: it only authorizes
 // the current hash-distinct, already-materialized frontier to reach the provider pool. The
@@ -5011,17 +5059,11 @@ export class AutopilotSupervisor {
     // Persist the declared execution units before any child work starts.  The stage state machine
     // remains authoritative for advancement, while this job-scoped DAG makes individual workflow
     // units restart-reconstructible and auditable instead of leaving them in a transient queue.
-    const exactWorkflowIdentity = (() => {
-      if (stage.id !== "S15" || job.state?.terminalRecovery?.reason !== S15_EXACT_CONTINUATION_REASON) return null;
-      const receipt = job.state.terminalRecovery;
-      try {
-        const manifest = readJson(path.join(this.root, String(receipt.manifestPath || "").replaceAll("\\", "/")));
-        const fields = ["batchHash", "recoveryId", "recoveryToken", "purpose", "frontierDigest"];
-        if (fields.some(field => !manifest?.[field]) || manifest.episode !== job.episode || receipt.manifestSha256 !== sha(path.join(this.root, String(receipt.manifestPath).replaceAll("\\", "/")))) return null;
-        return Object.fromEntries(fields.map(field => [field, manifest[field]]));
-      } catch { return null; }
-    })();
-    const recoveryToken = exactWorkflowIdentity?.recoveryToken || (stage.id === "S15" && job.state?.terminalRecovery?.authorityCommit && job.state?.terminalRecovery?.failureFingerprint
+    const exactS15WorkflowMode = stage.id === "S15" && job.state?.terminalRecovery?.reason === S15_EXACT_CONTINUATION_REASON;
+    const exactWorkflowIdentity = exactS15WorkflowMode ? exactS15WorkflowIdentity({root: this.root, job}) : null;
+    if (exactS15WorkflowMode && !exactWorkflowIdentity)
+      return {ok: false, classification: "blocked-recovery-evidence", error: "activated exact S15 continuation workflow identity is unavailable or foreign"};
+    const recoveryToken = exactWorkflowIdentity?.recoveryToken || (!exactS15WorkflowMode && stage.id === "S15" && job.state?.terminalRecovery?.authorityCommit && job.state?.terminalRecovery?.failureFingerprint
       ? `s15-recovery-${String(job.state.terminalRecovery.authorityCommit).slice(0, 16)}-${String(job.state.terminalRecovery.failureFingerprint).slice(0, 32)}`
       : null);
     const workflowStore = syncWorkflowWorkOrders({
@@ -5618,6 +5660,55 @@ export class AutopilotSupervisor {
         },
       });
       job = json(path.join(dir, "job.json"));
+    }
+    // A diagnostic/reconciliation pass may rewrite only metadata in the read-only dispatch
+    // summary after exact activation.  Refresh that summary hash through the canonical
+    // supervisor boundary, but only when the sealed pair digest/count/allocation/capability
+    // partition and current artifact hashes are unchanged.  This never issues a new token or
+    // widens the frontier; any identity/pair drift remains a typed repair boundary.
+    if (!dryRun && job.state?.terminalRecovery?.reason === S15_EXACT_CONTINUATION_REASON && job.state?.terminalRecoveryProgress?.activatedAt) {
+      const currentIdentity = exactS15WorkflowIdentity({root: this.root, job});
+      if (!currentIdentity) {
+        this.persist(dir, job, {status: "repair-required", failure: {classification: "blocked-recovery-evidence", stage: "S15", message: "activated exact S15 continuation workflow identity is unavailable or foreign", recordedAt: this.timestamp()}});
+        return {status: "repair-required", stage: "S15", reason: "exact-s15-activated-identity-invalid"};
+      }
+      try {
+        const manifestPath = String(job.state.terminalRecoveryProgress.manifestPath || job.state.terminalRecovery.manifestPath || "").replaceAll("\\", "/");
+        const manifestFile = path.join(this.root, manifestPath);
+        const manifest = json(manifestFile);
+        const rebound = rebindExactS15SummarySeal({root: this.root, manifest});
+        if (!rebound.ok) throw new Error(rebound.reason || "exact S15 dispatch summary seal cannot be rebound");
+        if (rebound.changed) atomicJson(manifestFile, rebound.manifest);
+        const manifestSha256 = sha(manifestFile);
+        const receipt = job.state.terminalRecovery || {};
+        const receiptNeedsRebind = String(receipt.manifestSha256 || "").toLowerCase() !== manifestSha256 || String(receipt.recoveryToken || "") !== String(currentIdentity.recoveryToken);
+        if (rebound.changed || receiptNeedsRebind) {
+          const progress = job.state.terminalRecoveryProgress;
+          const history = [...(job.state.terminalRecoveryHistory || [])];
+          if (receipt.manifestSha256 || receipt.recoveryToken) history.push({...receipt});
+          this.persist(dir, job, {
+            status: "claimed",
+            failure: null,
+            terminalRecoveryHistory: history,
+            terminalRecovery: {...receipt, manifestPath, manifestSha256, ...currentIdentity},
+            terminalRecoveryProgress: {...progress, manifestPath, manifestSha256, ...currentIdentity},
+            qualityGapRecovery: {
+              ...(job.state.qualityGapRecovery || {}),
+              typedRecovery: {
+                ...(job.state.qualityGapRecovery?.typedRecovery || {}),
+                manifestPath,
+                manifestSha256,
+                ...currentIdentity,
+                recordedAt: this.timestamp(),
+              },
+            },
+          });
+          job = json(path.join(dir, "job.json"));
+        }
+      } catch (error) {
+        this.persist(dir, job, {status: "repair-required", failure: {classification: "blocked-recovery-evidence", stage: "S15", message: `exact S15 dispatch summary seal refresh failed: ${error.message}`, recordedAt: this.timestamp()}});
+        return {status: "repair-required", stage: "S15", reason: "exact-s15-summary-seal-refresh-failed"};
+      }
     }
     if (staleUnknownProviderDefer(this.root, job.state, this.now())) {
       const previous = job.state.deferredWorker;

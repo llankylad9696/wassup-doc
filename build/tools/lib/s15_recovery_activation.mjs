@@ -71,13 +71,14 @@ function validateManifestShape(manifest, job) {
   return manifest;
 }
 
-function validateExactFrontierSeal(root, manifest, allocationRows, candidates = null) {
+function validateExactFrontierSeal(root, manifest, allocationRows, candidates = null, {allowSummaryHashRefresh = false} = {}) {
   const seal = manifest?.exactFrontier;
   if (!seal) return null;
   if (seal.kind !== "s15-exact-dispatch-summary-seal-v1" || !/^[a-f0-9]{64}$/i.test(String(seal.summarySha256 || "")))
     throw new Error("exact S15 continuation dispatch-summary seal is malformed");
   const summaryFile = inside(root, seal.summaryPath);
-  if (fileSha(summaryFile) !== String(seal.summarySha256).toLowerCase()) throw new Error("exact S15 continuation dispatch summary changed");
+  const summarySha256 = fileSha(summaryFile);
+  if (!allowSummaryHashRefresh && summarySha256 !== String(seal.summarySha256).toLowerCase()) throw new Error("exact S15 continuation dispatch summary changed");
   const summary = readJson(summaryFile);
   if (summary.status !== "read-only-plan" || summary.episode !== manifest.episode || summary.stage !== "S15" || summary.batchHash !== manifest.batchHash ||
       summary.recoveryId !== manifest.recoveryId || summary.frontierDigest !== manifest.frontierDigest || !Array.isArray(summary.units))
@@ -105,8 +106,18 @@ function validateExactFrontierSeal(root, manifest, allocationRows, candidates = 
     }
   }
   if (seen.size !== expected.size || [...expected.keys()].some(key => !seen.has(key))) throw new Error("exact S15 continuation dispatch frontier is not the sealed summary exactly");
-  if (Number(seal.pairCount) !== expected.size) throw new Error("exact S15 continuation dispatch-summary pair count drift");
-  return {summaryFile, summary, pairCount: expected.size};
+  const pairDigest = digest([...seen].sort());
+  if (seal.pairDigest && String(seal.pairDigest).toLowerCase() !== pairDigest) throw new Error("exact S15 continuation dispatch pair digest changed");
+  if (seal.pairCount != null && Number(seal.pairCount) !== expected.size) throw new Error("exact S15 continuation dispatch pair count changed");
+  const allocationIds = [...new Set([...seen].map(key => key.split("\u0000", 1)[0]))].sort();
+  if (Array.isArray(seal.allocationIds) && digest(seal.allocationIds.map(String).sort()) !== digest(allocationIds)) throw new Error("exact S15 continuation dispatch allocation set changed");
+  const capabilityCounts = {};
+  for (const unit of summary.units) {
+    const capability = String(unit?.capability || "").trim();
+    if (capability) capabilityCounts[capability] = (capabilityCounts[capability] || 0) + 1;
+  }
+  if (seal.capabilityCounts && digest(seal.capabilityCounts) !== digest(capabilityCounts)) throw new Error("exact S15 continuation dispatch capability partition changed");
+  return {summaryFile, summary, summarySha256, pairDigest, allocationIds, capabilityCounts, pairCount: expected.size, needsRefresh: summarySha256 !== String(seal.summarySha256).toLowerCase()};
 }
 
 function validateCurrentEvidence(root, manifest) {
@@ -196,6 +207,35 @@ export function validateExactS15Continuation({root = process.cwd(), job, authori
     };
   } catch (error) {
     return {eligible: false, reason: error.message};
+  }
+}
+
+// A read-only dispatch summary may be regenerated after activation (for example, when its
+// generatedAt/diagnostic metadata changes).  Rebind only that summary hash when the current
+// summary still proves the exact sealed pair digest, allocation set, capability partition and
+// current candidate artifact hashes.  No recovery token/frontier identity is minted or widened.
+export function rebindExactS15SummarySeal({root = process.cwd(), manifest, candidates = null} = {}) {
+  try {
+    if (!manifest || manifest.kind !== "s15-exact-recovery-continuation" || manifest.episode !== "EP002" || manifest.stage !== "S15")
+      return {ok: false, reason: "exact S15 summary rebind manifest is foreign"};
+    const candidatesDoc = candidates || readJson(inside(root, manifest.source?.candidates || "assets/history/_review/candidates.json"));
+    const allocationRows = [...(manifest.queues?.ambiguousReview || []), ...(manifest.queues?.actionWindow || [])];
+    const projection = validateExactFrontierSeal(root, manifest, allocationRows, candidatesDoc, {allowSummaryHashRefresh: true});
+    if (!projection.needsRefresh) return {ok: true, changed: false, manifest, projection};
+    const nextManifest = {
+      ...manifest,
+      exactFrontier: {
+        ...manifest.exactFrontier,
+        summarySha256: projection.summarySha256,
+        pairDigest: projection.pairDigest,
+        pairCount: projection.pairCount,
+        allocationIds: projection.allocationIds,
+        capabilityCounts: projection.capabilityCounts,
+      },
+    };
+    return {ok: true, changed: true, manifest: nextManifest, projection};
+  } catch (error) {
+    return {ok: false, reason: error.message};
   }
 }
 

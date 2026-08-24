@@ -5,18 +5,57 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {AutopilotSupervisor,S15_PROVIDER_FRONTIER_CONTINUATION_CONTRACT,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure, classifyReviewGap,completeQualityGapRecovery,createNpmPackageLauncher,durableS15FrontierRecoveryEligibility,exactTargetedSourceReviewContinuationEligibility,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,legacyS15FailureProvenanceEligibility,materializationRecoveryEligibility,mediaReviewDeferEvidence,mergeTargetedSourceRefreshShortlist,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,postFrontierMaterializationEligibility,qualityGapRecoveryEligibility,reconcileTargetedSourceReviewFrontier,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,reconstructTargetedSourceReplenishmentFailure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,s15CandidateReviewTransmissionEligibility,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,targetedSourceRefreshEligibility,targetedSourceReplenishmentEligibility,targetedSourceReplenishmentContinuationEligibility,targetedSourceReviewContinuationEligibility,targetedSourceRefreshFollowupEligibility,targetedSourceRefreshFollowupFailure,targetedSourceRefreshLedgerMissEligibility,currentTargetedSourceRefreshLedgerMissScope,sourceRefreshGapProjectionRepairEligibility,reconcileSourceRefreshGapProjection,sourceRefreshLedgerHydrationReconciliationEligibility,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat,workflowOrderClaimFailureEligibility} from "./lib/autopilot_supervisor.mjs";
+import {AutopilotSupervisor,S15_PROVIDER_FRONTIER_CONTINUATION_CONTRACT,TYPED_MANIFEST_RECOVERY_REASONS,actionSourceRepairEligibility,assessReviewRecoveryYield,assignmentRecoveryMaterializationPlan,buildTypedReviewGapQueues,buildTypedReviewRecoveryRequests,candidateOutcomeRebindPlan,changedFiles,classifyPackageFailure, classifyReviewGap,completeQualityGapRecovery,createNpmPackageLauncher,durableS15FrontierRecoveryEligibility,exactS15WorkflowIdentity,exactTargetedSourceReviewContinuationEligibility,inputEvidenceEnvelope,interruptedReviewReconciliationEligibility,isProtectedPath,legacyS15FailureProvenanceEligibility,materializationRecoveryEligibility,mediaReviewDeferEvidence,mergeTargetedSourceRefreshShortlist,nextProviderEligibleAt,normalizeFailedStageProjection,normalizeReviewGapReason,packageFailure,postFrontierMaterializationEligibility,qualityGapRecoveryEligibility,reconcileTargetedSourceReviewFrontier,reasoningSidecarPaths,removeVerifiedCurrentStageHeartbeat,removeVerifiedWorkerInfrastructure,reconstructTargetedSourceReplenishmentFailure,resolveCodexLauncher,resolveReasoningModel,resolveTerminalRepairAuthority,restoreMediaReviewTransportFrontier,s15CandidateReviewTransmissionEligibility,snapshotFiles,staleUnknownProviderDefer,statusForFailure,summarizeReviewGapTaxonomy,targetedSourceRefreshEligibility,targetedSourceReplenishmentEligibility,targetedSourceReplenishmentContinuationEligibility,targetedSourceReviewContinuationEligibility,targetedSourceRefreshFollowupEligibility,targetedSourceRefreshFollowupFailure,targetedSourceRefreshLedgerMissEligibility,currentTargetedSourceRefreshLedgerMissScope,sourceRefreshGapProjectionRepairEligibility,reconcileSourceRefreshGapProjection,sourceRefreshLedgerHydrationReconciliationEligibility,taskFor,terminalRepairEligibility,terminalReviewGapEligibility,validateManifest,validateReasoningSidecars,verifiedCurrentStageHeartbeat,workflowOrderClaimFailureEligibility} from "./lib/autopilot_supervisor.mjs";
 import {beginStage,readStageJournal,renderStageStatus} from "./lib/stage_journal.mjs";
 import {createAutopilotExecutor,createReasoningAdapter,watchDelayFor,WATCH_STOP_STATUSES} from "./autopilot.mjs";
 import {atomicJson,binding,sha256File,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE,TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE,claimTargetedSourceReplenishmentRecovery,createOrResumeTargetedSourceReplenishmentRecovery,readTargetedSourceReplenishmentRecovery,resolveActiveTargetedSourceReviewOperation,targetedSourceReplenishmentScopeFromRecovery,updateTargetedSourceReplenishmentRecovery,validateTargetedSourceReplenishmentRecovery} from "./lib/targeted_source_replenishment_recovery.mjs";
-import {loadWorkOrderStore,WorkOrderState} from "./lib/work_orders.mjs";
+import {loadWorkOrderStore,syncWorkflowWorkOrders,WorkOrderState} from "./lib/work_orders.mjs";
 
 const readAt = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
 const supervisorSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "autopilot_supervisor.mjs"), "utf8");
 const reviewSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "llm_review_media.mjs"), "utf8");
 const sourcingSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "fetch_history_media.mjs"), "utf8");
+
+// A successful exact activation may retain the pre-rebind receipt hash while its activated
+// progress record names the current manifest.  The workflow wrapper must bind to that current
+// identity; it must not recreate a generic S15 order that reconciliation then blocks.
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "exact-s15-workflow-identity-rebind-"));
+  const manifestPath = "assets/history/_review/typed_review_gap_recovery.successor.json";
+  const manifest = {
+    schemaVersion: 1,
+    kind: "s15-exact-recovery-continuation",
+    status: "prepared",
+    episode: "EP002",
+    stage: "S15",
+    purpose: "candidate-review",
+    batchHash: "bb48198d7fac97753a44bdd61dbb61d84e628385943b3272360e65d325e114bc",
+    recoveryId: "S15R-EP002-bb48198d-8539db52-6ddc62bc",
+    recoveryToken: "s15-recovery-f97bff97b14bc3f28b1d8ae701338c2477c9d229b453fe3b",
+    frontierDigest: "6ddc62bcc3ef8b6d1ff6014f8f3c5b8e6c9da273f55a0f9fa79a2af64beb6688",
+  };
+  const file = path.join(root, manifestPath);
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  fs.writeFileSync(file, JSON.stringify(manifest));
+  const currentHash = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"), staleHash = "f".repeat(64), staleToken = "s15-recovery-pre-rebind";
+  const job = {episode: "EP002", state: {
+    terminalRecovery: {...manifest, reason: "bounded S15 exact recovery continuation", manifestPath, manifestSha256: staleHash, recoveryToken: staleToken},
+    terminalRecoveryProgress: {stage: "S15", activatedAt: "2026-08-24T03:00:00.000Z", manifestPath, manifestSha256: currentHash, ...manifest},
+  }};
+  const identity = exactS15WorkflowIdentity({root, job});
+  assert.deepEqual(identity, {batchHash: manifest.batchHash, recoveryId: manifest.recoveryId, recoveryToken: manifest.recoveryToken, purpose: manifest.purpose, frontierDigest: manifest.frontierDigest}, "activated progress rebinds stale receipt hash to the current exact manifest identity");
+  const store = syncWorkflowWorkOrders({root, episode: "EP002", jobId: "identity-rebind", stage: "S15", workflow: [{id: "draft-independent-media-review", kind: "provider-review", packageScript: "media:review:llm"}], recoveryToken: identity.recoveryToken, recoveryIdentity: identity});
+  const orders = Object.values(store.orders);
+  assert.equal(orders.length, 1, "identity rebind creates one workflow wrapper");
+  assert.equal(orders[0].status, WorkOrderState.READY, "identity-bound workflow wrapper is immediately runnable");
+  assert.equal(orders[0].inputs.recoveryId, manifest.recoveryId, "workflow wrapper carries current recovery id");
+  assert.equal(orders[0].inputs.frontierDigest, manifest.frontierDigest, "workflow wrapper carries current frontier digest");
+  const foreign = {...job, state: {...job.state, terminalRecoveryProgress: {...job.state.terminalRecoveryProgress, recoveryId: "foreign-recovery"}}};
+  assert.equal(exactS15WorkflowIdentity({root, job: foreign}), null, "foreign activated progress fails closed");
+  fs.rmSync(root, {recursive: true, force: true});
+}
 {
   const recoveryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-source-replenishment-recovery-"));
   const names = ["gap-a", "gap-b", "gap-c", "gap-d", "gap-e"];
@@ -1314,6 +1353,9 @@ assert.match(supervisorSource, /deferred-transmission-authorization/, "unauthori
 assert.match(supervisorSource, /workerCalls: 0/, "unauthorized S15 frontier resumes record zero worker calls");
 assert.match(supervisorSource, /workflow-order-not-ready/, "a failed prior S15 workflow order is reconstructed only through the typed continuation boundary");
 assert.match(supervisorSource, /s15-recovery-/, "S15 recovery workflow identities carry an explicit recovery token");
+assert.match(supervisorSource, /rebindExactS15SummarySeal/, "activated exact S15 summaries use the canonical pair-bound seal refresh");
+assert.match(supervisorSource, /exact-s15-summary-seal-refresh-failed/, "summary seal drift remains a typed fail-closed boundary");
+assert.match(supervisorSource, /terminalRecoveryHistory: history/, "summary rebind preserves the stale receipt before updating current identity");
   fs.rmSync(r, {recursive: true, force: true});
 }
 // A legacy S15 claim-ceiling failure may be bridged only when the exact current
