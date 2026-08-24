@@ -284,6 +284,51 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
   fs.rmSync(root, {recursive:true, force:true});
 }
 
+// A current exact S15 workflow wrapper that failed after its package boundary is reclaimable once
+// under the same immutable identity.  Its dependent wrapper is reopened only as pending; it
+// becomes ready after the reclaimed parent completes.  Foreign/generic rows are not part of this
+// bridge and remain covered by the supersession fixture above.
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "work-orders-s15-exact-reclaim-"));
+  const batchHash = "f".repeat(64), sealedToken = "s15-frontier-exact-reclaim-sealed";
+  const recoveryId = "S15R-EP002-ff48198d-8539db52-6ddc62bc";
+  const recoveryToken = "s15-recovery-exact-workflow-reclaim-v2", frontierDigest = "1".repeat(64);
+  sealS15Frontier({root, episode:"EP002", jobId:"exact-reclaim-job", batchHash, frontierToken:sealedToken, reason:"typed-review-frontier-exhausted-v1"});
+  const identity = {batchHash, recoveryId, recoveryToken, purpose:"candidate-review", frontierDigest};
+  let store = syncWorkflowWorkOrders({
+    root,
+    episode:"EP002",
+    jobId:"exact-reclaim-job",
+    stage:"S15",
+    recoveryToken,
+    recoveryIdentity:identity,
+    workflow:[
+      {id:"exact-reclaim-parent", kind:"provider-review", packageScript:"media:review:llm"},
+      {id:"exact-reclaim-child", kind:"provider-review", packageScript:"media:review:llm"},
+    ],
+  });
+  const parent = Object.values(store.orders).find(order => order.inputs?.stepId === "exact-reclaim-parent");
+  const child = Object.values(store.orders).find(order => order.inputs?.stepId === "exact-reclaim-child");
+  assert.equal(parent.status, WorkOrderState.READY, "exact current workflow parent starts runnable");
+  assert.equal(child.status, WorkOrderState.PENDING, "exact dependent wrapper waits for its parent");
+  claimWorkOrder({root, episode:"EP002", jobId:"exact-reclaim-job", id:parent.id, owner:"exact-reclaim-worker"});
+  failWorkOrder({root, episode:"EP002", jobId:"exact-reclaim-job", id:parent.id, owner:"exact-reclaim-worker", classification:"workflow-step-failed", message:"workflow step exited before durable completion"});
+  store = loadWorkOrderStore({root, episode:"EP002", jobId:"exact-reclaim-job"});
+  assert.equal(store.orders[parent.id].status, WorkOrderState.FAILED, "fixture records the failed exact wrapper");
+  assert.equal(store.orders[child.id].status, WorkOrderState.BLOCKED, "failed exact parent blocks its dependent before reclaim");
+  store = syncWorkflowWorkOrders({root, episode:"EP002", jobId:"exact-reclaim-job", stage:"S15", recoveryToken, recoveryIdentity:identity, workflow:[{id:"exact-reclaim-parent", kind:"provider-review", packageScript:"media:review:llm"},{id:"exact-reclaim-child", kind:"provider-review", packageScript:"media:review:llm"}]});
+  assert.equal(store.orders[parent.id].status, WorkOrderState.READY, "same exact recovery identity reclaims the failed wrapper");
+  assert.equal(store.orders[parent.id].attempts, 1, "reclaim preserves the bounded attempt count");
+  assert.equal(store.orders[child.id].status, WorkOrderState.PENDING, "reclaim reopens only the exact dependent projection");
+  assert.equal(store.history.filter(event => event.event === "exact-workflow-reclaimed" && event.orderId === parent.id).length, 1, "reclaim is recorded exactly once");
+  store = syncWorkflowWorkOrders({root, episode:"EP002", jobId:"exact-reclaim-job", stage:"S15", recoveryToken, recoveryIdentity:identity, workflow:[{id:"exact-reclaim-parent", kind:"provider-review", packageScript:"media:review:llm"},{id:"exact-reclaim-child", kind:"provider-review", packageScript:"media:review:llm"}]});
+  assert.equal(store.history.filter(event => event.event === "exact-workflow-reclaimed" && event.orderId === parent.id).length, 1, "restart cannot amplify exact wrapper reclaim");
+  claimWorkOrder({root, episode:"EP002", jobId:"exact-reclaim-job", id:parent.id, owner:"exact-reclaim-worker-2"});
+  completeWorkOrder({root, episode:"EP002", jobId:"exact-reclaim-job", id:parent.id, owner:"exact-reclaim-worker-2", result:{ok:true}});
+  assert.equal(readyWorkOrders({root, episode:"EP002", jobId:"exact-reclaim-job"}).some(order => order.id === child.id), true, "reclaimed exact child becomes runnable only after parent completion");
+  fs.rmSync(root, {recursive:true, force:true});
+}
+
 fs.rmSync(workflowRoot,{recursive:true,force:true});
 fs.rmSync(s15Root,{recursive:true,force:true});
 fs.rmSync(root,{recursive:true,force:true});

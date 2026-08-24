@@ -207,6 +207,21 @@ const sourcingSource = fs.readFileSync(path.join(process.cwd(), "build", "tools"
   const olderAuthorityCommit = runFixtureGit("rev-parse", `${failureEngineCommit}^`);
   assert.equal(terminalRepairEligibility(transitionJob, {...transitionedAuthority, commit: olderAuthorityCommit}, {root}).eligible, false, "an older authority commit cannot reclaim the exact continuation");
   assert.equal(terminalRepairEligibility(transitionJob, {...transitionedAuthority, commit: "f".repeat(40)}, {root}).eligible, false, "a foreign authority commit cannot reclaim the exact continuation");
+  // A current exact workflow wrapper may fail after activation.  The next authority transition
+  // must project that typed failure back to the same sealed continuation; it must not require or
+  // recreate a generic wrapper.
+  const exactWorkflowStore = syncWorkflowWorkOrders({root, episode:"EP002", jobId:"blocked-bridge", stage:"S15", recoveryToken, recoveryIdentity:identityInputs, workflow:[{id:"exact-workflow-reclaim", kind:"provider-review", packageScript:"media:review:llm"}]});
+  const exactWorkflowOrder = Object.values(exactWorkflowStore.orders).find(order => order.inputs?.stepId === "exact-workflow-reclaim");
+  exactWorkflowOrder.status = "failed";
+  exactWorkflowOrder.attempts = 1;
+  exactWorkflowOrder.failure = {classification:"workflow-step-failed", message:"workflow step exited before durable completion"};
+  write("production/jobs/blocked-bridge/work_orders.json", exactWorkflowStore);
+  const exactWorkflowFailure = {stage:"S15", classification:"workflow-order-not-ready", message:`workflow order ${exactWorkflowOrder.id} is failed`, batchHash, recordedAt:"2026-08-24T00:00:06.000Z", engineContract:{commit:authority.commit}};
+  const exactWorkflowJob = {...job, state:{...job.state, failure:exactWorkflowFailure, failureHistory:[typedFailure], terminalRecovery:{...job.state.terminalRecovery, authorityCommit:authority.commit, attemptedAt:"2026-08-24T00:00:05.000Z"}}};
+  const exactWorkflowEligible = terminalRepairEligibility(exactWorkflowJob, authority, {root});
+  assert.equal(exactWorkflowEligible.eligible, true, "failed current exact workflow wrapper resumes the sealed continuation");
+  assert.equal(exactWorkflowEligible.reason, "bounded S15 exact recovery continuation", "failed exact wrapper stays on the exact recovery contract");
+  assert.equal(exactWorkflowEligible.exactContinuation.manifest.recoveryToken, recoveryToken, "failed exact wrapper preserves the current recovery token");
   const foreign = {...job, state: {...job.state, terminalRecoveryProgress: {...job.state.terminalRecoveryProgress, recoveryToken: "foreign-token"}}};
   assert.equal(terminalRepairEligibility(foreign, authority, {root}).eligible, false, "foreign activated identity remains fail-closed");
   const foreignReview = {...reviewJob, state: {...reviewJob.state, terminalRecoveryProgress: {...reviewJob.state.terminalRecoveryProgress, recoveryId: "foreign-recovery"}}};

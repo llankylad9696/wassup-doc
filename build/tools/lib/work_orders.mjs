@@ -339,6 +339,73 @@ function supersedePriorRecoveryOrders(store, {
   }
 }
 
+function sameExactRecoveryIdentity(order, identity) {
+  const inputs = order?.inputs || {};
+  return order?.stage === "S15" &&
+    inputs.batchHash === identity.batchHash &&
+    inputs.recoveryId === identity.recoveryId &&
+    inputs.recoveryToken === identity.recoveryToken &&
+    inputs.purpose === identity.purpose &&
+    String(inputs.frontierDigest || "").toLowerCase() === String(identity.frontierDigest || "").toLowerCase();
+}
+
+// A package can exit after its exact workflow wrapper has been claimed, leaving that wrapper
+// FAILED while the typed recovery DAG is still the only authorized scope.  Reclaim only that
+// current identity once; never revive a generic/foreign wrapper or an order that has already
+// consumed this recovery bridge.  Dependents blocked solely by the failed wrapper are moved back
+// to pending so the normal dependency projection can expose them after the parent completes.
+function reclaimExactWorkflowRows(store, identities = []) {
+  for (const identity of identities) {
+    const exact = Object.values(store.orders).filter(order => sameExactRecoveryIdentity(order, identity) && order.type === "RUN_STAGE_WORKFLOW");
+    for (const order of exact) {
+      if (order.status !== WorkOrderState.FAILED || order.failure?.classification !== "workflow-step-failed") continue;
+      const alreadyReclaimed = store.history.some(event => event?.event === "exact-workflow-reclaimed" && event.orderId === order.id && event.recoveryToken === identity.recoveryToken);
+      if (alreadyReclaimed) continue;
+      const priorFailure = order.failure;
+      order.status = WorkOrderState.READY;
+      order.claimedBy = null;
+      order.claimedPid = null;
+      order.claimedAt = null;
+      order.nextEligibleAt = null;
+      order.failure = {
+        classification: "exact-workflow-reclaimed",
+        message: "current exact S15 workflow wrapper reclaimed after a durable step failure",
+        priorFailure,
+      };
+      order.updatedAt = now();
+      store.history.push({
+        at: order.updatedAt,
+        event: "exact-workflow-reclaimed",
+        orderId: order.id,
+        batchHash: identity.batchHash,
+        recoveryId: identity.recoveryId,
+        recoveryToken: identity.recoveryToken,
+        purpose: identity.purpose,
+        frontierDigest: identity.frontierDigest,
+        priorFailure,
+      });
+    }
+    for (const order of exact) {
+      if (order.status !== WorkOrderState.BLOCKED || order.failure?.classification !== "dependency-blocked") continue;
+      const parents = (order.dependencies || []).map(id => store.orders[id]).filter(Boolean);
+      if (!parents.length || parents.some(parent => [WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(parent.status))) continue;
+      order.status = WorkOrderState.PENDING;
+      order.failure = null;
+      order.updatedAt = now();
+      store.history.push({
+        at: order.updatedAt,
+        event: "exact-workflow-dependent-reopened",
+        orderId: order.id,
+        batchHash: identity.batchHash,
+        recoveryId: identity.recoveryId,
+        recoveryToken: identity.recoveryToken,
+        purpose: identity.purpose,
+        frontierDigest: identity.frontierDigest,
+      });
+    }
+  }
+}
+
 function reconcileRows(root, store, at = Date.now(), {activeBatchHash = null, claimTtlMs = WORK_ORDER_CLAIM_TTL_MS} = {}) {
   assertDag(store.orders);
   for (const order of Object.values(store.orders)) {
@@ -479,7 +546,10 @@ export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders =
         recoveryToken: inputs.recoveryToken,
       });
     }
-    for (const identity of replacementIdentities.values()) supersedePriorRecoveryOrders(store, identity);
+    for (const identity of replacementIdentities.values()) {
+      supersedePriorRecoveryOrders(store, identity);
+      reclaimExactWorkflowRows(store, [identity]);
+    }
     for (const next of normalizedOrders) {
       const prior = store.orders[next.id];
       if (prior) {

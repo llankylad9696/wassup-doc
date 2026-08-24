@@ -109,24 +109,31 @@ export function exactS15WorkflowIdentity({root = process.cwd(), job} = {}) {
 // A failed outer job may contain only the terminal error from a superseded generic S15 wrapper,
 // even though activation already materialized a current exact typed DAG.  Re-enter that DAG only
 // when the activated manifest/progress identity, pair-bound summary seal and a ready current-token
-// S15 order all validate.  The blocked generic row remains historical; no generic order is
-// reactivated and no provider authority is granted here.
+// S15 order all validate.  A failed current-token workflow wrapper is also reclaimable once by the
+// work-order store; the generic blocked row remains historical and no provider authority is
+// granted here.
 function activatedExactWorkflowResumeEligibility({root = process.cwd(), job, authority, failure} = {}) {
   const state = job?.state || {};
   if (!root || !job?.jobId || job.episode !== "EP002" || state.status !== "failed-nonretryable" ||
       state.lastProgressStage !== "S14" || state.terminalRecovery?.reason !== S15_EXACT_CONTINUATION_REASON ||
       !state.terminalRecoveryProgress?.activatedAt || state.qualityGapRecovery?.typedRecovery?.status !== "frontier-materialized" ||
-      failure?.stage !== "S15" || failure?.classification !== "blocked-work-order") return null;
-  const match = String(failure.message || "").match(/^workflow order (WO-[A-Za-z0-9._:-]+) is blocked$/);
+      failure?.stage !== "S15" || !["blocked-work-order", "workflow-order-not-ready"].includes(failure?.classification)) return null;
+  const match = String(failure.message || "").match(/^workflow order (WO-[A-Za-z0-9._:-]+) is (blocked|failed)$/);
   if (!match) return null;
   const identity = exactS15WorkflowIdentity({root, job});
   if (!identity) return null;
   try {
     const store = loadWorkOrderStore({root, episode: job.episode, jobId: job.jobId});
     const blocked = store.orders?.[match[1]];
-    if (!blocked || blocked.episode !== job.episode || blocked.stage !== "S15" || blocked.type !== "RUN_STAGE_WORKFLOW" ||
-        blocked.status !== WorkOrderState.BLOCKED || blocked.failure?.classification !== "superseded-by-exact-frontier" ||
-        !String(blocked.failure?.reason || "").includes("generic RUN_STAGE_WORKFLOW")) return null;
+    const genericBlocked = blocked && blocked.episode === job.episode && blocked.stage === "S15" && blocked.type === "RUN_STAGE_WORKFLOW" &&
+      blocked.status === WorkOrderState.BLOCKED && blocked.failure?.classification === "superseded-by-exact-frontier" &&
+      String(blocked.failure?.reason || "").includes("generic RUN_STAGE_WORKFLOW");
+    const exactFailed = blocked && blocked.episode === job.episode && blocked.stage === "S15" && blocked.type === "RUN_STAGE_WORKFLOW" &&
+      blocked.status === WorkOrderState.FAILED && blocked.failure?.classification === "workflow-step-failed" &&
+      blocked.inputs?.batchHash === identity.batchHash && blocked.inputs?.recoveryId === identity.recoveryId &&
+      blocked.inputs?.recoveryToken === identity.recoveryToken && blocked.inputs?.purpose === identity.purpose &&
+      String(blocked.inputs?.frontierDigest || "").toLowerCase() === String(identity.frontierDigest || "").toLowerCase();
+    if (!genericBlocked && !exactFailed) return null;
     const typedFailure = [...(Array.isArray(state.failureHistory) ? state.failureHistory : [])].reverse().find(entry =>
       entry?.stage === "S15" && entry?.classification === "review-resourcing-exhausted" &&
       entry?.message === S15_TYPED_FRONTIER_FAILURE_MESSAGE && entry?.batchHash === identity.batchHash);
