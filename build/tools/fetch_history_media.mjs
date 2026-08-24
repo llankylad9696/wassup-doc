@@ -1095,7 +1095,13 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
           : pass)
         : authoredSearchPasses;
     const queries = searchPasses.flatMap(pass => pass.queries);
-    const searchErrors = validateSearchPasses({...item, searchPasses}, item.name || "media item");
+    const allowlistedSingleTermQueries = exactDeficiencySource
+      ? (deficiencySourceByName.get(item.name) || [])
+        .filter(row => String(row.provider || "").toLowerCase() === "brandfetch")
+        .map(row => String(row.query || "").trim())
+        .filter(query => /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(query))
+      : [];
+    const searchErrors = validateSearchPasses({...item, searchPasses, allowlistedSingleTermQueries}, item.name || "media item");
     if (!item.name || !item.beatId || !item.allocationId || !Number.isInteger(Number(item.rung)) ||
         Number(item.rung) < 1 || !API_TIERS.has(item.tier) || !Array.isArray(item.fallbackLadder) ||
         item.fallbackLadder[Number(item.rung) - 1] !== item.tier || !item.mediaType || !item.lane ||

@@ -197,6 +197,7 @@ export function providerQueryJobs(provider, item, searchPasses) {
 
 export function validateSearchPasses(item = {}, label = item.name || "media item") {
   const passes = normalizeSearchPasses(item), roles = requiredSearchRoles(item), errors = [];
+  const allowlistedSingleTermQueries = new Set((Array.isArray(item.allowlistedSingleTermQueries) ? item.allowlistedSingleTermQueries : []).map(value => String(value || "").trim()).filter(Boolean));
   if (passes.length !== roles.length) errors.push(`${label}: searchPasses must contain exactly ${roles.length} passes required by ${item.sourcingProfile || "contextual-default"}`);
   for (let index = 0; index < roles.length; index++) {
     const pass = passes[index], role = roles[index];
@@ -208,7 +209,7 @@ export function validateSearchPasses(item = {}, label = item.name || "media item
       if (PLACEHOLDER.test(query)) errors.push(`${label}: placeholder/generic query is forbidden: ${query}`);
       if (INTERNAL_WORKFLOW_TOKEN.test(query)) errors.push(`${label}: internal workflow tokens are forbidden in provider queries: ${query}`);
       const queryTerms = meaningfulTerms(query);
-      if (queryTerms.length < 2) errors.push(`${label}: query needs at least two concrete subject/action terms: ${query}`);
+      if (queryTerms.length < 2 && !allowlistedSingleTermQueries.has(query)) errors.push(`${label}: query needs at least two concrete subject/action terms: ${query}`);
       if (role === "literal-subject") {
         const intentSource = [
           ...(Array.isArray(item.mustShow) ? item.mustShow : []),
