@@ -11,6 +11,7 @@ import {
   scoreQualificationResults,
   validateQualificationResponse,
 } from "./lib/review_gateway_qualification.mjs";
+import {qualificationProbeSnapshot, ROUTE_PROVENANCE_FIELDS} from "./lib/review_gateway_probe.mjs";
 
 const sourceRoot = process.cwd();
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "review-gateway-qualification-"));
@@ -140,6 +141,73 @@ const omniMissingBucket = await runGatewayQualificationBenchmark({
 assert.equal(omniMissingBucket.provenanceQualified, false);
 assert.equal(omniMissingBucket.qualificationPassed, false, "OmniRoute missing project/key provenance must remain unqualified");
 assert.equal(benchmarkEvidenceIsCurrent(omniMissingBucket, {root,gatewayId:"omniroute",model:"antigravity/gemini-3.5-flash-low"}), false);
+
+// Qualification maintenance evidence keeps an allowlisted route snapshot for both successful and
+// failed text/image probes. Missing providerProjectKeyBucket remains an explicit null and cannot
+// be inferred from providerProject or providerKeyBucket.
+const successfulTextProbe = qualificationProbeSnapshot({
+  ok:true,
+  gatewayId:"omniroute",
+  requestedModel:"gemini/gemma-4-31b-it",
+  actualProvider:"gemini",
+  actualModel:"gemma-4-31b-it",
+  requestId:"text-request-1",
+  usage:{inputTokens:2,outputTokens:3,totalTokens:5},
+  actualCostUsd:0,
+  latencyMs:12,
+  text:'{"probe":"ok"}',
+  media:[{mimeType:"image/png",base64:"data-must-not-persist"}],
+  routeProvenance:{
+    gateway:"omniroute",
+    provider:"gemini",
+    model:"gemma-4-31b-it",
+    providerProject:"project-1",
+    providerKeyBucket:"bucket-1",
+    providerProjectKeyBucket:"project-1/bucket-1",
+    routeClass:"free",
+    requestId:"text-request-1",
+    correlationId:"text-correlation-1",
+    version:"3.8.49",
+    decision:"provider=gemini",
+    secretField:"must-not-persist",
+  },
+}, {gatewayId:"omniroute"});
+const failedImageProbe = qualificationProbeSnapshot({
+  ok:false,
+  gatewayId:"omniroute",
+  requestedModel:"gemini/gemma-4-31b-it",
+  actualProvider:"gemini",
+  actualModel:"gemma-4-31b-it",
+  requestId:"image-request-1",
+  errorClass:"resolved-provider-project-key-bucket-missing",
+  error:"OmniRoute response omitted the provider project/key bucket required for authoritative evidence",
+  text:'{"visible":true}',
+  media:[{mimeType:"image/png",base64:"image-bytes-must-not-persist"}],
+  routeProvenance:{
+    gateway:"omniroute",
+    provider:"gemini",
+    model:"gemma-4-31b-it",
+    providerProject:"project-1",
+    providerKeyBucket:"bucket-1",
+    providerProjectKeyBucket:null,
+    routeClass:"free",
+    requestId:"image-request-1",
+    correlationId:"image-correlation-1",
+    version:"3.8.49",
+    decision:"provider=gemini",
+  },
+}, {gatewayId:"omniroute"});
+const probeEvidenceFile = path.join(root, "probe-evidence.json");
+fs.writeFileSync(probeEvidenceFile, `${JSON.stringify({lastTextProbe:successfulTextProbe,lastSingleImageProbe:failedImageProbe}, null, 2)}\n`);
+const persistedProbeEvidence = JSON.parse(fs.readFileSync(probeEvidenceFile, "utf8"));
+assert.deepEqual(Object.keys(persistedProbeEvidence.lastTextProbe.routeProvenance).sort(), [...ROUTE_PROVENANCE_FIELDS].sort());
+assert.deepEqual(Object.keys(persistedProbeEvidence.lastSingleImageProbe.routeProvenance).sort(), [...ROUTE_PROVENANCE_FIELDS].sort());
+assert.equal(persistedProbeEvidence.lastSingleImageProbe.errorClass, "resolved-provider-project-key-bucket-missing");
+assert.equal(persistedProbeEvidence.lastSingleImageProbe.routeProvenance.providerProjectKeyBucket, null);
+assert.equal(persistedProbeEvidence.lastSingleImageProbe.routeProvenance.providerProject, "project-1");
+assert.equal(persistedProbeEvidence.lastSingleImageProbe.routeProvenance.providerKeyBucket, "bucket-1");
+assert.equal(JSON.stringify(persistedProbeEvidence).includes("secretField"), false, "unknown route fields must not persist");
+assert.equal(JSON.stringify(persistedProbeEvidence).includes("image-bytes-must-not-persist"), false, "media bytes must not persist");
 assert.equal(benchmarkEvidenceIsCurrent({...passing, expiresAt:"2000-01-01T00:00:00.000Z"}, {root,gatewayId:"bluesminds",model:"vision-qualified-candidate"}), false, "expired qualification evidence must be rejected");
 
 // Technical qualification is gateway-scoped. A sibling gateway endpoint/catalog change must not

@@ -4,6 +4,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {callReviewGateway, configuredGatewayCredential, discoverGatewayModels, loadReviewGatewayPolicy} from "./lib/openai_review_gateway.mjs";
 import {benchmarkEvidenceIsCurrent, runGatewayQualificationBenchmark} from "./lib/review_gateway_qualification.mjs";
+import {qualificationProbeSnapshot} from "./lib/review_gateway_probe.mjs";
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -119,14 +120,7 @@ for (const gatewayId of gatewayIds) {
     maxTokens: 64,
     responseFormat: {type: "json_object"},
   });
-  row.lastTextProbe = textProbe.ok ? {
-    requestedModel: textProbe.requestedModel,
-    actualModel: textProbe.actualModel,
-    requestId: textProbe.requestId,
-    usage: textProbe.usage,
-    actualCostUsd: textProbe.actualCostUsd,
-    latencyMs: textProbe.latencyMs,
-  } : {errorClass: textProbe.errorClass, error: textProbe.error, latencyMs: textProbe.latencyMs};
+  row.lastTextProbe = qualificationProbeSnapshot(textProbe, {gatewayId});
   if (textProbe.ok) {
     if (textProbe.actualModel) servedModels.add(String(textProbe.actualModel));
     try { row.checks.textJson = JSON.parse(textProbe.text)?.probe === "ok"; }
@@ -144,7 +138,7 @@ for (const gatewayId of gatewayIds) {
   }
   if (media.length) {
     const single = await callReviewGateway({root: ROOT, gatewayId, model: explicitModel, systemText: "Return only strict JSON.", userText: 'Inspect this image and return {"visible":true}.', media: media.slice(0, 1), maxTokens: 64, responseFormat: {type: "json_object"}});
-    row.lastSingleImageProbe = single.ok ? {actualModel:single.actualModel, requestId:single.requestId, usage:single.usage, actualCostUsd:single.actualCostUsd, latencyMs:single.latencyMs} : {errorClass:single.errorClass,error:single.error,latencyMs:single.latencyMs};
+    row.lastSingleImageProbe = qualificationProbeSnapshot(single, {gatewayId});
     if (single.ok) {
       if (single.actualModel) servedModels.add(String(single.actualModel));
       try { row.checks.singleImage = JSON.parse(single.text)?.visible === true; }
@@ -152,7 +146,7 @@ for (const gatewayId of gatewayIds) {
     } else row.errors.push(single.error || "single-image probe failed");
     if (media.length >= 2) {
       const multi = await callReviewGateway({root: ROOT, gatewayId, model: explicitModel, systemText: "Return only strict JSON.", userText: 'Inspect all images and return {"count":N} where N is the number supplied.', media: media.slice(0, 4), maxTokens: 64, responseFormat: {type: "json_object"}});
-      row.lastMultiImageProbe = multi.ok ? {actualModel:multi.actualModel, requestId:multi.requestId, usage:multi.usage, actualCostUsd:multi.actualCostUsd, latencyMs:multi.latencyMs} : {errorClass:multi.errorClass,error:multi.error,latencyMs:multi.latencyMs};
+      row.lastMultiImageProbe = qualificationProbeSnapshot(multi, {gatewayId});
       if (multi.ok) {
         if (multi.actualModel) servedModels.add(String(multi.actualModel));
         try { row.checks.multiImage = Number(JSON.parse(multi.text)?.count) === Math.min(media.length, 4); }
