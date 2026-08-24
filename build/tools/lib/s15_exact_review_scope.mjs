@@ -205,6 +205,22 @@ export function dispatchUnitIsSealedMissing({scope, unit} = {}) {
 }
 
 /**
+ * An exact continuation may legitimately have no provider work left after the
+ * read-only summary subtracts admissible evidence and canonical exclusions.
+ * This is intentionally stricter than checking for an empty name list: an
+ * unsealed/foreign marker must still fail closed rather than falling through to
+ * the broad reviewer.  Callers use this only to enter the provider-free
+ * hydration/solver path.
+ */
+export function sealedExactFrontierMayProceedProviderFree({frontierOnly = false, scope = null, reviewNames = []} = {}) {
+  return frontierOnly === true
+    && scope?.ok === true
+    && Number(scope?.counts?.activeMissingUnits) === 0
+    && Array.isArray(reviewNames)
+    && reviewNames.length === 0;
+}
+
+/**
  * Provider-boundary check against a freshly read summary.  The caller must provide the exact
  * continuation seal and the full unit identity; a candidate id alone is intentionally insufficient.
  */

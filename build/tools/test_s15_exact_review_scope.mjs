@@ -5,6 +5,7 @@ import {
   assessS15StoredVerdict,
   dispatchUnitMatchesSummary,
   sealS15MissingReviewScope,
+  sealedExactFrontierMayProceedProviderFree,
   s15ReviewUnitKey,
 } from "./lib/s15_exact_review_scope.mjs";
 import {recordS15VerifierRejection} from "./lib/s15_verifier_exclusions.mjs";
@@ -72,6 +73,10 @@ const evidenceOnly = sealS15MissingReviewScope({
 assert.equal(evidenceOnly.ok, true);
 assert.equal(evidenceOnly.pairs.length, 0);
 assert.equal(evidenceOnly.idsByName.size, 0);
+assert.equal(sealedExactFrontierMayProceedProviderFree({frontierOnly: true, scope: evidenceOnly, reviewNames: []}), true, "sealed exact empty scope proceeds to provider-free hydration/solver");
+assert.equal(sealedExactFrontierMayProceedProviderFree({frontierOnly: false, scope: evidenceOnly, reviewNames: []}), false, "non-exact empty scope cannot bypass the broad-fallback guard");
+assert.equal(sealedExactFrontierMayProceedProviderFree({frontierOnly: true, scope: {...evidenceOnly, ok: false}, reviewNames: []}), false, "foreign/invalid exact scope remains fail-closed");
+assert.equal(sealedExactFrontierMayProceedProviderFree({frontierOnly: true, scope, reviewNames: []}), false, "an exact scope with active missing units cannot skip dispatch");
 
 // Foreign/stale continuation identity fails closed before any provider boundary.
 for (const field of ["episode", "batchHash", "recoveryId", "frontierDigest"]) {
@@ -183,6 +188,13 @@ const liveSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "l
 const summarySource = fs.readFileSync(path.join(process.cwd(), ".engineering-repair", "compute_s15_dispatch_summary.mjs"), "utf8");
 assert.match(reviewerSource, /FRONTIER_ONLY\s*\|\|\s*TARGETED_SOURCE_REPLENISHMENT_ONLY/, "exact recovery must take the bounded no-expansion branch");
 assert.match(reviewerSource, /FRONTIER_ONLY\s*\?\s*"exact S15 continuation: adaptive widening is disabled"/, "exact recovery must record adaptive widening as disabled");
+assert.match(reviewerSource, /sealedExactFrontierMayProceedProviderFree/, "empty exact scope has an explicit provider-free continuation guard");
+assert.match(reviewerSource, /!reviewNames\.length\s*&&\s*!exactEmptyFrontier/, "non-exact empty frontier still refuses broad fallback");
+assert.match(reviewerSource, /NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY\s*&&\s*!exactEmptyFrontier/, "closed transmission authority is bypassed only for a sealed drained exact scope");
+assert.match(reviewerSource, /const quotaPreflightFailure = reviewNames\.length \? quotaLockPreflight\(\) : null/, "drained exact scope does not probe or block on the quota lock");
+assert.match(reviewerSource, /partialSelectionNeedsStoredHydration\(scored, chosen\.assetId\)/, "final stored-only winners use provider-free evidence hydration");
+assert.match(reviewerSource, /assignment selected \$\{chosen\.name\} without admissible stored verdict evidence/, "missing stored winner evidence fails closed");
+assert.match(reviewerSource, /delete selection\.selectionState/, "final stored-only winners cannot retain provisional state");
 assert.match(reviewerSource, /const comparative = LEDGER_RECOVERY_ONLY\s*\|\|\s*exactReviewScope\s*\?\s*null\s*:/, "exact recovery must not enter the unqualified comparative contract");
 assert.match(reviewerSource, /const exactActionRequired\s*=\s*exactReviewScope[\s\S]*temporal-video-review/, "sealed capability must own temporal eligibility");
 assert.match(reviewerSource, /const temporalCacheRequired\s*=\s*isVideo\s*&&\s*\(exactReviewScope\s*\?\s*exactActionRequired\s*===\s*true\s*:\s*actionRequiredFor\(record\)\)/, "temporal cache remains required for exact and non-exact action-required video");

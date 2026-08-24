@@ -50,7 +50,7 @@ import { runGeminiLiveTemporalReview, geminiLiveLaneState, GEMINI_LIVE_MODEL } f
 import { GEMINI_LIVE_TEMPORAL_CONTRACT } from "./lib/gemini_live_temporal.mjs";
 import { runGeminiFlashTemporalReview, geminiFlashTemporalLaneState, GEMINI_FLASH_TEMPORAL_CONTRACT, normalizeTemporalReviewResult, temporalReviewRequired, temporalFlashFallbackRequired } from "./lib/gemini_flash_temporal.mjs";
 import { decodeFrontierMarkerScope, ledgerHydrationCandidateIds } from "./lib/review_frontier_scope.mjs";
-import { assessS15StoredVerdict, sealS15MissingReviewScope } from "./lib/s15_exact_review_scope.mjs";
+import { assessS15StoredVerdict, sealS15MissingReviewScope, sealedExactFrontierMayProceedProviderFree } from "./lib/s15_exact_review_scope.mjs";
 import { isS15VerifierEdgeExcluded, normalizeS15VerifierExclusionState, recordS15VerifierRejection, supersedeS15VerifierRejection } from "./lib/s15_verifier_exclusions.mjs";
 import { hydrateStoredSelectionEvidence, partialSelectionNeedsStoredHydration } from "./lib/terminal_assignment.mjs";
 
@@ -741,11 +741,6 @@ function writeReviewMetrics(status = "exit") {
   } catch { /* metrics are diagnostic only; never change review authority */ }
 }
 process.on("exit", () => writeReviewMetrics(process.exitCode === 0 ? "pass" : `exit-${process.exitCode ?? 1}`));
-if (NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY) {
-  reviewMetrics.authorizationRequired = true;
-  console.error("llm_review_media: authorization-required: no scoped candidate-review transmission authority is active; durable review work remains open and no provider dispatch will be attempted.");
-  process.exit(76);
-}
 // Shared quota-state failures are local infrastructure failures. Stop the review frontier after
 // the first one so a restricted worker cannot emit hundreds of identical lock errors.
 let quotaStateBlocked = null;
@@ -2639,6 +2634,11 @@ async function hydrateLedgerFrontier(names, exactCandidateIdsByName = null) {
 
 const run = async () => {
   if (!ALL && !FRONTIER_ONLY) {
+    if (NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY) {
+      reviewMetrics.authorizationRequired = true;
+      console.error("llm_review_media: authorization-required: no scoped candidate-review transmission authority is active; durable review work remains open and no provider dispatch will be attempted.");
+      process.exit(76);
+    }
     // The single-item diagnostic route must use the same scorer as --all.  The old
     // reviewItem() helper was removed when scoring and global assignment were split, but this
     // branch kept calling it; every --name invocation therefore failed before touching the ledger.
@@ -2685,13 +2685,34 @@ const run = async () => {
   : (FRONTIER_ONLY
     ? names.filter(name => exactReviewScope ? exactReviewScope.idsByName.has(name) : sparseFrontierNames.has(name))
     : names);
+  // A sealed exact continuation can be fully satisfied by hash-bound stored verdicts and
+  // canonical exclusions.  Keep the active provider list empty, but continue through the
+  // provider-free hydration/solver/selection assembly below.  Only the validated exact scope
+  // can take this branch; a legacy/non-exact marker with no current names still fails closed.
+  const exactEmptyFrontier = sealedExactFrontierMayProceedProviderFree({
+    frontierOnly: FRONTIER_ONLY,
+    scope: exactReviewScope,
+    reviewNames,
+  });
 if (TRANSPORT_ONLY && !reviewNames.length) {
   console.error("llm_review_media: current transport retry marker has no valid current-batch beats; refusing a broad fallback review");
   process.exit(3);
 }
-  if (FRONTIER_ONLY && !reviewNames.length) {
+  if (FRONTIER_ONLY && !reviewNames.length && !exactEmptyFrontier) {
     console.error("llm_review_media: current frontier marker has no valid current-batch beats; refusing a broad fallback review");
     process.exit(3);
+  }
+  if (exactEmptyFrontier) {
+    console.error("llm_review_media: sealed exact S15 frontier has no active missing units; continuing provider-free through stored-verdict hydration and solver");
+  }
+  // Transmission authority is required only when this invocation has active provider work.  Defer
+  // the check until after the exact summary is sealed so a drained, valid continuation can finish
+  // provider-free even when its old egress capability has already closed.  Any active or non-exact
+  // scope still fails closed with the original typed authorization result.
+  if (NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY && !exactEmptyFrontier) {
+    reviewMetrics.authorizationRequired = true;
+    console.error("llm_review_media: authorization-required: no scoped candidate-review transmission authority is active; durable review work remains open and no provider dispatch will be attempted.");
+    process.exit(76);
   }
   const failures = [];
   let rateLimitBlocked = false;
@@ -2729,7 +2750,9 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   // Every beat that produced real scored rows, whether or not it yielded a pick. An expansion round
   // adds to these; a beat that failed on merit is exactly the kind one more judgement can rescue.
   const beatState = new Map();
-  const quotaPreflightFailure = quotaLockPreflight();
+  // A drained exact scope has no provider tasks and therefore must not be blocked by a shared
+  // quota-lock probe.  Keep the preflight for every path that can actually dispatch.
+  const quotaPreflightFailure = reviewNames.length ? quotaLockPreflight() : null;
   if (quotaPreflightFailure) {
     console.error(`llm_review_media: ${quotaPreflightFailure.error}`);
     // Preserve the provider-deferred contract only for real provider-rate-limit results. A quota
@@ -3165,9 +3188,26 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   // PHASE 3 -- ASSEMBLE. Turn each chosen candidate into its evidence-carrying selection record.
   for (const chosen of assignment.selections) {
     const scored = scoredBeats.get(chosen.name);
-    if (!scored) throw new Error(`assignment selected ${chosen.name} without a scored review result`);
-    const assembled = assembleSelection(scored, chosen.assetId, chosen.reviewTier);
-    selectionDoc.items[chosen.name] = assembled.selection;
+    // A provider-free exact continuation may select a winner from the complete stored verdict
+    // graph even though that candidate was not part of this invocation's active missing set.
+    // Reassemble it from hash-bound verdict rows, exactly as the partial checkpoint path does;
+    // never manufacture a final payload from the provisional summary.
+    if (partialSelectionNeedsStoredHydration(scored, chosen.assetId)) {
+      const prior = selectionDoc.assignmentState?.provisionalSelections?.[chosen.name];
+      const hydrated = hydrateStoredSelectionEvidence({
+        name: chosen.name,
+        pick: chosen.assetId,
+        provisionalSelection: prior && prior.pick === chosen.assetId ? prior : null,
+        verdictRows: selectionDoc.candidateVerdicts?.[chosen.name] || [],
+      });
+      if (!hydrated.ok) throw new Error(`assignment selected ${chosen.name} without admissible stored verdict evidence: ${hydrated.reason}`);
+      const selection = {...hydrated.selection};
+      delete selection.selectionState;
+      selectionDoc.items[chosen.name] = selection;
+    } else {
+      const assembled = assembleSelection(scored, chosen.assetId, chosen.reviewTier);
+      selectionDoc.items[chosen.name] = assembled.selection;
+    }
     const traded = chosen.concededTo ? ` (second choice; ${chosen.concededTo.preferredId} at ${chosen.concededTo.preferredWeighted.toFixed(1)} went elsewhere to keep the video schedulable)` : "";
     console.log(`  ${chosen.name}: pick ${chosen.assetId} at ${chosen.weighted.toFixed(1)}/100${traded}`);
   }
