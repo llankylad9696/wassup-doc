@@ -63,12 +63,30 @@ try {
     if (name.startsWith("s15_deficiency_successor.") && name.endsWith(".json"))
       copyFile(path.join(root, "assets/history/_review", name), path.join(tempRoot, "assets/history/_review", name));
   }
+  // Rebind only the isolated fixture after the historical successor copies are
+  // complete. The live source-only continuation has legitimately advanced the
+  // candidate batch and no longer has a selections file; the real package must
+  // validate against the bytes in this temporary root, not mutable live state.
+  const isolatedCandidatesFile = path.join(tempRoot, "assets/history/_review/candidates.json");
+  const isolatedCandidates = readJson(isolatedCandidatesFile);
+  const isolatedManifestFile = path.join(tempRoot, manifestRelative);
+  const isolatedManifest = readJson(isolatedManifestFile);
+  const isolatedCandidatesSha = sha256(fs.readFileSync(isolatedCandidatesFile));
+  isolatedManifest.current = {...(isolatedManifest.current || {}), batchHash: isolatedCandidates.batchHash, candidatesSha256: isolatedCandidatesSha};
+  isolatedManifest.solverProof = {
+    ...(isolatedManifest.solverProof || {}),
+    batchHash: isolatedCandidates.batchHash,
+    candidatesSha256: isolatedCandidatesSha,
+  };
+  writeJson(isolatedManifestFile, isolatedManifest);
   fs.writeFileSync(path.join(tempRoot, ".env"), "BRANDFETCH_API_KEY=fixture-brandfetch-key\nDOCUMENTARY_USER_AGENT=source-query-propagation-fixture\n");
   try { fs.symlinkSync(path.join(root, "node_modules"), path.join(tempRoot, "node_modules"), "junction"); }
   catch { fs.cpSync(path.join(root, "node_modules"), path.join(tempRoot, "node_modules"), {recursive: true}); }
 
   const preflight = readJson(path.join(tempRoot, "build/media_preflight_pass.json"));
   preflight.expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+  preflight.priorCandidatesSha256 = isolatedCandidatesSha;
+  if (preflight.coverage && typeof preflight.coverage === "object") preflight.coverage.priorCandidatesSha256 = isolatedCandidatesSha;
   writeJson(path.join(tempRoot, "build/media_preflight_pass.json"), preflight);
   writeJson(path.join(tempRoot, "build/production_mode.json"), {schemaVersion: 1, episode, mode: "production"});
   writeJson(path.join(tempRoot, "build/tool_invocation_log.json"), []);
