@@ -6028,8 +6028,14 @@ export class AutopilotSupervisor {
         try {
           const routeSummary = readJson(routeFile.file);
           const isSuccessor = routeSummary?.kind === "s15-successor-dispatch-summary-seal-v1";
-          const isParent = routeSummary?.kind === "s15-exact-dispatch-summary-seal-v1";
-          if ((!isSuccessor && !isParent) || routeSummary.episode !== job.episode || routeSummary.stage !== "S15") return {ok: false, classification: "successor-dispatch-summary-identity-mismatch"};
+          // The canonical parent dispatch writer emits the read-only plan as
+          // `s15-exact-dispatch-summary`.  The v1 seal is the older fixture /
+          // continuation representation.  Accept both only at this exact
+          // parent-summary boundary; identity, status, routing and all hashes
+          // remain independently rechecked below.
+          const isParent = routeSummary?.kind === "s15-exact-dispatch-summary-seal-v1"
+            || routeSummary?.kind === "s15-exact-dispatch-summary";
+          if ((!isSuccessor && !isParent) || routeSummary.status !== "read-only-plan" || routeSummary.episode !== job.episode || routeSummary.stage !== "S15") return {ok: false, classification: "successor-dispatch-summary-identity-mismatch"};
           if (isSuccessor) {
             if (routeSummary.recoveryId !== currentManifest.recoveryId || routeSummary.recoveryToken !== currentManifest.recoveryToken || routeSummary.frontierDigest !== currentManifest.frontierDigest) return {ok: false, classification: "successor-dispatch-summary-identity-mismatch"};
             const parentPath = relativeInside(routeSummary.parentDispatchSummaryPath);
@@ -6142,7 +6148,10 @@ export class AutopilotSupervisor {
         const parentSummaryPath = String(frontier.parentDispatchSummaryPath || currentManifest.parentDispatchSummaryPath || currentManifest.parent?.dispatchSummaryPath || "").replaceAll("\\", "/");
         const parentSummaryFile = parentSummaryPath ? path.resolve(this.root, parentSummaryPath) : null;
         const parentSummary = parentSummaryFile && fs.existsSync(parentSummaryFile) ? readJson(parentSummaryFile) : null;
-        if (!parentSummary || parentSummary.kind !== "s15-exact-dispatch-summary-seal-v1") return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: "parent-dispatch-summary-missing", workerCalls: 0, manifestPath};
+        const parentSummaryIsCanonical = parentSummary && parentSummary.status === "read-only-plan"
+          && parentSummary.episode === job.episode && parentSummary.stage === "S15"
+          && (parentSummary.kind === "s15-exact-dispatch-summary-seal-v1" || parentSummary.kind === "s15-exact-dispatch-summary");
+        if (!parentSummaryIsCanonical) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: "parent-dispatch-summary-missing", workerCalls: 0, manifestPath};
         const successorDispatchSummaryPath = `build/runtime/maintenance/s15_successor_dispatch_summary.${currentManifest.recoveryId}.json`;
         const successorDispatchSummaryFile = path.resolve(this.root, successorDispatchSummaryPath);
         const successorRouting = {};

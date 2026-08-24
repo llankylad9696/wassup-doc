@@ -109,7 +109,9 @@ const writeFixture = () => {
   writeJson(root, selectionsPath, selections);
   const summary = {
     schemaVersion: 1,
-    kind: "s15-exact-dispatch-summary-seal-v1",
+    // The production summary writer emits the canonical raw read-only plan;
+    // the supervisor must accept it at the parent provider-bound boundary.
+    kind: "s15-exact-dispatch-summary",
     status: "read-only-plan",
     episode,
     stage: "S15",
