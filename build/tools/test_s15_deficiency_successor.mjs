@@ -8,10 +8,14 @@ import {
   S15_DEFICIENCY_PREPARATION_NAMES,
   S15_DEFICIENCY_ZERO_ELIGIBLE_NAMES,
   activateS15DeficiencySuccessor,
+  activateS15DeficiencySourceQueries,
   prepareS15DeficiencySuccessor,
+  proveS15DeficiencySourceQueries,
   proveS15DeficiencyZeroTransmissionPlan,
+  sealS15DeficiencySourceQueries,
   sealS15DeficiencyDispatchSummary,
   validateS15DeficiencySourceRequest,
+  writeS15DeficiencySuccessorPreparation,
   s15DeficiencyDigest,
 } from "./lib/s15_deficiency_successor.mjs";
 
@@ -44,6 +48,11 @@ assert.equal(preparation.dag.prove.completionContract.providerCalls, 0);
 assert.equal(preparation.requirements.length, 7);
 assert.equal(preparation.requirements.filter(row => row.kind === "singleton").length, 6);
 assert.equal(preparation.requirements.find(row => row.kind === "conflict-any-of").allocationIds.length, 2);
+assert.equal(preparation.allowedAllocationIds.length, 8, "conflict source scope exposes eight permitted allocation IDs");
+assert.equal(preparation.requirements.find(row => row.kind === "conflict-any-of").satisfactionMode, "one-new-admissible-independent-edge-for-any");
+assert.ok(preparation.requirements.every(row => row.mustAvoid && row.actionRequirement !== undefined && row.zeroEdgeReason));
+assert.equal(preparation.dag.sourceQueries.length, 7);
+assert.equal(preparation.dag.sourceSeal.type, "SEAL_S15_DEFICIENCY_SOURCE_QUERIES");
 const query = preparation.sourceQueries[0];
 assert.throws(() => validateS15DeficiencySourceRequest({preparation, request: {...query, queryHash: query.queryHash, maxResults: query.maxResults}}), /activated/);
 assert.throws(() => validateS15DeficiencySourceRequest({preparation, request: {...query, queryHash: query.queryHash, allocationId: "historical-allocation"}}), /activated/);
@@ -69,6 +78,24 @@ assert.equal(activated.nextExactContinuation.transmission.opened, false);
 assert.equal(validateS15DeficiencySourceRequest({preparation: activated, manifestSha256: hash(JSON.stringify(activated)), request: {...query, queryHash: query.queryHash, maxResults: query.maxResults}}).ok, true);
 assert.throws(() => validateS15DeficiencySourceRequest({preparation: activated, manifestSha256: "stale", request: {...query, queryHash: query.queryHash, maxResults: query.maxResults}}), /manifest hash is malformed/);
 assert.throws(() => validateS15DeficiencySourceRequest({preparation: activated, request: {...query, queryHash: query.queryHash, allocationId: "historical-allocation"}}), /outside the sealed/);
+
+// Source-query seal/proof/activation is an independent boundary from the later
+// artifact/review seal. Both sides of the ownership conflict are allowed; the
+// provider request must still carry the exact row budget/media contract.
+const sourceSeal = sealS15DeficiencySourceQueries({preparation});
+const sourceProof = proveS15DeficiencySourceQueries({preparation, sourceSeal});
+const sourceActivated = activateS15DeficiencySourceQueries({preparation, sourceSeal, sourceProof, tokenFactory: () => "s15-source-child-token"});
+assert.equal(sourceActivated.status, "source-activated");
+const conflictQuery = sourceActivated.sourceQueries.find(row => row.requirementId === "conflict:any-of");
+assert.deepEqual([...conflictQuery.allocationIds].sort(), ["ownership_structure_shot001_open-media", "ownership_structure_shot003_stock"].sort());
+for (const allocationId of conflictQuery.allocationIds) {
+  assert.equal(validateS15DeficiencySourceRequest({preparation: sourceActivated, request: {...conflictQuery, allocationId, candidateId: "", networkAllowed: false}}).allocationId, allocationId);
+}
+assert.throws(() => validateS15DeficiencySourceRequest({preparation: sourceActivated, request: {...conflictQuery, maxResults: Number(conflictQuery.maxResults) + 1}}), /budget drifted/);
+assert.throws(() => validateS15DeficiencySourceRequest({preparation: sourceActivated, request: {...conflictQuery, mediaType: "video"}}), /budget drifted/);
+const writtenSource = writeS15DeficiencySuccessorPreparation({root, preparation: sourceActivated, manifestPath: "assets/history/_review/s15_deficiency_successor.source-activated.json"});
+assert.equal(validateS15DeficiencySourceRequest({preparation: sourceActivated, manifestSha256: writtenSource.manifestSha256, expectedManifestSha256: writtenSource.manifestSha256, request: {...conflictQuery, allocationId: conflictQuery.allocationIds[0], candidateId: "", networkAllowed: false}}).ok, true);
+assert.throws(() => validateS15DeficiencySourceRequest({preparation: sourceActivated, manifestSha256: "stale", expectedManifestSha256: writtenSource.manifestSha256, request: {...conflictQuery, allocationId: conflictQuery.allocationIds[0], networkAllowed: false}}), /manifest/);
 
 // Parent and proof drift fail closed before any pair selection or network-capable step.
 assert.throws(() => prepareS15DeficiencySuccessor({parent: {...parent, recoveryToken: "foreign"}, current, proof, candidates}), /parent recovery token/);

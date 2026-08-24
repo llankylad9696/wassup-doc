@@ -220,14 +220,19 @@ const argValue = name => { const i = args.indexOf(name); return i >= 0 ? args[i 
 const selectedModes=[["--candidates","candidates"],["--strips","strips"],["--apply-selections","apply"]].filter(([flag])=>args.includes(flag));if(selectedModes.length!==1)throw new Error("choose exactly one mode: --candidates, --strips, or --apply-selections");const mode=selectedModes[0][1];
 const deficiencyManifestPathArg = String(argValue("--s15-deficiency-manifest") || "").replaceAll("\\", "/");
 const deficiencyManifestFile = deficiencyManifestPathArg ? path.resolve(ROOT, deficiencyManifestPathArg) : null;
+const deficiencyManifestExpectedShaArg = String(argValue("--s15-deficiency-manifest-sha256") || argValue("--expected-manifest-sha256") || "").trim().toLowerCase();
 const exactHashForSource = value => /^[a-f0-9]{64}$/i.test(String(value || ""));
 let deficiencyManifest = null;
 if (deficiencyManifestFile) {
   if (deficiencyManifestFile !== ROOT && !deficiencyManifestFile.startsWith(`${ROOT}${path.sep}`)) throw new Error("S15 deficiency manifest must stay inside the project");
   if (!fs.existsSync(deficiencyManifestFile) || !fs.statSync(deficiencyManifestFile).isFile()) throw new Error("S15 deficiency manifest is missing");
-  deficiencyManifest = readJson(deficiencyManifestFile);
-  if (deficiencyManifest.kind !== "s15-exact-deficiency-successor" || deficiencyManifest.status !== "activated") throw new Error("S15 deficiency manifest is not an activated exact successor");
-  if (!Array.isArray(deficiencyManifest.sourceQueries) || deficiencyManifest.sourceQueries.length !== 7 || deficiencyManifest.transmission?.opened !== false || Number(deficiencyManifest.transmission?.providerCalls) !== 0 || deficiencyManifest.zeroTransmissionProof?.kind !== "s15-zero-transmission-plan-v2" || deficiencyManifest.zeroTransmissionProof?.transmissionOpened !== false || Number(deficiencyManifest.zeroTransmissionProof?.providerCalls) !== 0) throw new Error("S15 deficiency manifest is not a closed seven-query source frontier");
+  const deficiencyManifestActualSha = sha256File(deficiencyManifestFile);
+  const manifestHeader = readJson(deficiencyManifestFile);
+  const expectedManifestSha = deficiencyManifestExpectedShaArg || String(manifestHeader?.manifestBytesSha256 || manifestHeader?.expectedManifestSha256 || manifestHeader?.manifestSha256 || "").trim().toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(expectedManifestSha) || deficiencyManifestActualSha !== expectedManifestSha) throw new Error("S15 deficiency manifest bytes hash does not match the canonical work order");
+  deficiencyManifest = manifestHeader;
+  if (deficiencyManifest.kind !== "s15-exact-deficiency-successor" || !["source-activated", "activated"].includes(deficiencyManifest.status)) throw new Error("S15 deficiency manifest is not an activated exact successor");
+  if (!Array.isArray(deficiencyManifest.sourceQueries) || deficiencyManifest.sourceQueries.length !== 7 || deficiencyManifest.transmission?.opened !== false || Number(deficiencyManifest.transmission?.providerCalls) !== 0 || !["source-activated", "activated"].includes(deficiencyManifest.status) || !deficiencyManifest.sourceActivation || deficiencyManifest.sourceActivation.transmissionOpened !== false || Number(deficiencyManifest.sourceActivation.providerCalls) !== 0) throw new Error("S15 deficiency manifest is not a closed seven-query source frontier");
 }
 const planFile = path.resolve(ROOT, argValue("--plan") || "build/media_plan.json");
 const limit = Math.max(12, Math.min(80, Number(argValue("--limit") || 40)));
@@ -390,19 +395,29 @@ async function runCandidateQueryScheduler(jobs, caches = {}) {
         remaining -= 1;
         active += 1;
         activeByProvider.set(selectedProvider, activeByProvider.get(selectedProvider) + 1);
+        const validateDeficiencyJob = () => {
+          if (!job.deficiencyGuard) return;
+          const guardFile = path.resolve(ROOT, job.deficiencyGuard.manifestPath);
+          const actualManifestSha = fs.existsSync(guardFile) && fs.statSync(guardFile).isFile() ? sha256File(guardFile) : null;
+          if (!actualManifestSha || actualManifestSha !== job.deficiencyGuard.manifestSha256 || actualManifestSha !== job.deficiencyGuard.expectedManifestSha256) throw new Error("S15 deficiency source manifest changed before cache/in-flight reuse");
+          const latest = readJson(guardFile);
+          const checked = validateS15DeficiencySourceRequest({root: ROOT, preparation: latest, manifestPath: job.deficiencyGuard.manifestPath, manifestSha256: actualManifestSha, expectedManifestSha256: job.deficiencyGuard.expectedManifestSha256, request: {...job.deficiencyGuard.request, networkAllowed: true}});
+          if (!checked.ok || checked.allocationId !== String(job.item.name) || checked.provider !== String(job.provider.id).toLowerCase()) throw new Error("S15 deficiency source provider request failed sealed membership recheck");
+        };
+        let guardError = null;
+        try { validateDeficiencyJob(); } catch (error) { guardError = error; }
         const key = querySemanticKey(job);
         let work = successful.has(key) ? Promise.resolve(successful.get(key)) : inFlight.get(key);
+        if (guardError) work = Promise.reject(guardError);
         if (!work) {
-          if (job.deficiencyGuard) {
-            const guardFile = path.resolve(ROOT, job.deficiencyGuard.manifestPath);
-            if (!fs.existsSync(guardFile) || sha256File(guardFile) !== job.deficiencyGuard.manifestSha256) throw new Error("S15 deficiency source manifest changed before provider request");
-            const latest = readJson(guardFile);
-            const checked = validateS15DeficiencySourceRequest({preparation: latest, manifestSha256: job.deficiencyGuard.manifestSha256, request: {...job.deficiencyGuard.request, networkAllowed: true}});
-            if (!checked.ok || checked.allocationId !== job.item.name || checked.provider !== String(job.provider.id).toLowerCase()) throw new Error("S15 deficiency source provider request failed sealed membership recheck");
-          }
+          // Repeat the check immediately before adapter invocation. The first check
+          // guards cache/in-flight reuse; this one closes the last-millisecond gap.
+          try { validateDeficiencyJob(); } catch (error) { work = Promise.reject(error); }
+        }
+        if (!work) {
           work = searchProvider(job.provider.id, job.query, {
-            limit: job.itemLimit,
-            mediaType: job.searchMediaType,
+            limit: job.deficiencyGuard ? Number(job.deficiencyGuard.request.maxResults) : job.itemLimit,
+            mediaType: job.deficiencyGuard ? job.deficiencyGuard.request.mediaType : job.searchMediaType,
             env,
             item: job.item,
             requestDeadlineMs: 90_000,
@@ -447,8 +462,8 @@ function assertBatch(sheet) {
 if (!fs.existsSync(planFile)) throw new Error(`Media plan missing: ${planFile}. Start from build/media_plan.example.json.`);
 const plan = readJson(planFile);
 if(plan.schemaVersion!==3||!Array.isArray(plan.items)||!plan.items.length)throw new Error("Media plan must be schemaVersion 3 with non-empty items[]");
-const deficiencyNames = new Set(deficiencyManifest ? deficiencyManifest.sourceQueries.map(row => String(row?.allocationId || "").trim()).filter(Boolean) : []);
-if (deficiencyManifest && deficiencyNames.size !== 7) throw new Error("S15 deficiency manifest must name exactly seven source allocations");
+const deficiencyNames = new Set(deficiencyManifest ? deficiencyManifest.sourceQueries.flatMap(row => Array.isArray(row?.allocationIds) && row.allocationIds.length ? row.allocationIds : [row?.allocationId]).map(value => String(value || "").trim()).filter(Boolean) : []);
+if (deficiencyManifest && deficiencyNames.size !== 8) throw new Error("S15 deficiency manifest must bind exactly eight permitted source allocations across seven requirements");
 const API_TIERS=apiTiers(ROOT),sourceItems=plan.items.filter(item=>API_TIERS.has(item.tier));
 if(!sourceItems.length)throw new Error("Media plan has no active API sourcing rungs");
 const declaredEpisode=episodeFrom(ROOT,process.env.EPISODE_ID||"")||"",priorCandidates=fs.existsSync(path.join(ROOT,"assets","history","_review","candidates.json"))?readJson(path.join(ROOT,"assets","history","_review","candidates.json")):null,planSha256=sha256File(planFile),priorCandidatesSha256=priorCandidates?sha256File(path.join(ROOT,"assets","history","_review","candidates.json")):null,liveProviderIds=new Set((preflight.providers||[]).filter(p=>p.liveProbe===true&&p.status==="pass").map(p=>p.id)),coveragePriorCandidates=preflight.coverageBasis==="live-providers-only"?null:priorCandidates,coverage=assessProviderCoverage({registry,plan,priorCandidates:coveragePriorCandidates,planSha256,liveProviderIds}),coverageBinding=coverageStampBinding({episode:declaredEpisode,planSha256,priorCandidatesSha256,coverage,liveProviderIds});
@@ -550,12 +565,16 @@ const targetedSourceRefreshByName = targetedSourceRefreshDoc?.byName || new Map(
 const targetedSourceReplenishmentByName = targetedSourceReplenishmentDoc?.byName || new Map();
 const targetedSourceReplenishmentContinuationByName = targetedSourceReplenishmentContinuationDoc?.byName || new Map();
 const deficiencySourceByName = deficiencyManifest
-  ? new Map(deficiencyManifest.sourceQueries.map(row => [String(row.allocationId), [{
-      ...row,
-      queryRole: "solver-source-deficiency-successor",
-      queryPass: Number(row.cycle || 1),
-      queryHash: row.queryHash,
-    }]]))
+  ? new Map(deficiencyManifest.sourceQueries.flatMap(row => {
+      const allocationIds = Array.isArray(row.allocationIds) && row.allocationIds.length ? row.allocationIds : [row.allocationId];
+      return allocationIds.map(allocationId => [String(allocationId), [{
+        ...row,
+        allocationId: String(allocationId),
+        queryRole: "solver-source-deficiency-successor",
+        queryPass: Number(row.cycle || 1),
+        queryHash: row.queryHash,
+      }]]);
+    }))
   : new Map();
 const targetedSourceRequestByName = deficiencyManifest ? deficiencySourceByName : targetedSourceRefreshByName.size ? targetedSourceRefreshByName : targetedSourceReplenishmentContinuationByName.size ? targetedSourceReplenishmentContinuationByName : targetedSourceReplenishmentByName;
 const explicitTargetedSourceNames = new Set(targetedSourceRequestByName.keys());
@@ -1103,10 +1122,11 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         for (const row of entityPool) record.candidates.push({...row, queryPass: 0, queryRole: "entity-pool-" + (row.rung || "literal-subject")});
     }
     const jobs = [];
-    const itemLimit = gapNames.has(item.name) ? Math.min(80, limit * 2) : limit;
+    const deficiencyRowForItem = deficiencyManifest ? (targetedSourceRefresh || [])[0] : null;
+    const itemLimit = deficiencyManifest ? Number(deficiencyRowForItem?.maxResults || 0) : (gapNames.has(item.name) ? Math.min(80, limit * 2) : limit);
     let localHardFailures = 0;
     const deficiencyQueryFor = (providerId, query) => deficiencyManifest
-      ? (targetedSourceRefresh || []).find(row => row.provider === providerId && row.query === query) || null
+      ? (targetedSourceRefresh || []).find(row => row.provider === providerId && row.query === query && Number(row.maxResults) > 0 && String(row.mediaType || "").toLowerCase() === String(item.mediaType || "").toLowerCase()) || null
       : null;
     for (const {provider, fallbackMediaType} of providers) {
       if (!configured(provider)) {
@@ -1126,29 +1146,33 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         : providerQueryJobs(provider,record,searchPasses);
       for (const {query, queryPass, queryRole} of providerJobs) {
         if (coverageRepair && !retryKeys.has(attemptKey({provider: provider.id, query, queryRole}))) continue;
+        const deficiencyRow = deficiencyManifest ? deficiencyQueryFor(provider.id, query) : null;
+        if (deficiencyManifest && !deficiencyRow) throw new Error(`S15 deficiency manifest has no exact sealed source row for ${item.name}/${provider.id}/${query}`);
         jobs.push({
           provider, query,
           queryPass: fallbackMediaType ? queryPass + "-mediatype-fallback-" + fallbackMediaType : queryPass,
-          queryRole, searchMediaType: fallbackMediaType || item.mediaType, item, itemLimit,
+          queryRole, searchMediaType: deficiencyRow ? deficiencyRow.mediaType : (fallbackMediaType || item.mediaType), item, itemLimit,
           ...(deficiencyManifest ? {
             // The row is selected from the manifest map above; an absent row is
             // rejected by the immediate membership recheck before HTTP.
-            deficiencyRow: deficiencyQueryFor(provider.id, query),
+            deficiencyRow,
             deficiencyGuard: {
               manifestPath: deficiencyManifestPathArg,
               manifestSha256: sha256File(deficiencyManifestFile),
+              expectedManifestSha256: deficiencyManifestExpectedShaArg || sha256File(deficiencyManifestFile),
               request: {
                 allocationId: item.name,
-                candidateId: deficiencyQueryFor(provider.id, query)?.candidateId,
-                requirementId: deficiencyQueryFor(provider.id, query)?.requirementId,
+                candidateId: deficiencyRow.candidateId,
+                sourceWorkId: deficiencyRow.sourceWorkId,
+                requirementId: deficiencyRow.requirementId,
                 provider: provider.id,
                 query,
-                strategy: deficiencyQueryFor(provider.id, query)?.strategy || "free-first-bounded",
-                strategyFingerprint: deficiencyQueryFor(provider.id, query)?.strategyFingerprint,
-                cycle: Number(deficiencyQueryFor(provider.id, query)?.cycle || 1),
-                mediaType: item.mediaType,
-                maxResults: Number(deficiencyQueryFor(provider.id, query)?.maxResults || itemLimit),
-                queryHash: deficiencyQueryFor(provider.id, query)?.queryHash,
+                strategy: deficiencyRow.strategy,
+                strategyFingerprint: deficiencyRow.strategyFingerprint,
+                cycle: Number(deficiencyRow.cycle),
+                mediaType: deficiencyRow.mediaType,
+                maxResults: Number(deficiencyRow.maxResults),
+                queryHash: deficiencyRow.queryHash,
               },
             },
           } : {}),
