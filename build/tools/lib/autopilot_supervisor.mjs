@@ -82,7 +82,19 @@ export function exactS15WorkflowIdentity({root = process.cwd(), job} = {}) {
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return null;
     const manifest = readJson(file);
     const manifestSha256 = sha(file);
-    if (String(progress.manifestSha256 || "").toLowerCase() !== manifestSha256) return null;
+    const progressToken = String(progress.recoveryToken || "");
+    const receiptToken = String(receipt.recoveryToken || "");
+    const manifestToken = String(manifest.recoveryToken || "");
+    const freshExactContinuation = Boolean(
+      progressToken && receiptToken && progressToken === receiptToken && manifestToken && manifestToken !== progressToken &&
+      manifest.status === "prepared" && Array.isArray(manifest.workOrders?.ids) && manifest.workOrders.ids.length,
+    );
+    // A canonical exact continuation compiler may publish a fresh token after an earlier
+    // activation failed before the outer job receipt was updated. Reconcile that scoped DAG
+    // instead of treating the stale progress record as foreign. Arbitrary token edits remain
+    // rejected because the old receipt/progress pair, exact summary seal, and a ready current
+    // S15 order must all agree before this transition is accepted.
+    if (String(progress.manifestSha256 || "").toLowerCase() !== manifestSha256 && !freshExactContinuation) return null;
     if (manifest.schemaVersion !== 1 || manifest.kind !== "s15-exact-recovery-continuation" ||
         !["prepared", "activated"].includes(manifest.status) || manifest.episode !== "EP002" ||
         manifest.stage !== "S15" || manifest.purpose !== S15_RECOVERY_CONTINUATION_PURPOSE ||
@@ -90,9 +102,10 @@ export function exactS15WorkflowIdentity({root = process.cwd(), job} = {}) {
         manifest.recoveryId !== S15_RECOVERY_CONTINUATION_ID || manifest.frontierDigest !== S15_RECOVERY_CONTINUATION_FRONTIER ||
         !/^[A-Za-z0-9._:-]{8,200}$/.test(String(manifest.recoveryToken || ""))) return null;
     const fields = ["batchHash", "recoveryId", "recoveryToken", "purpose", "frontierDigest"];
-    for (const field of ["recoveryId", "recoveryToken", "frontierDigest"]) {
+    for (const field of ["recoveryId", "frontierDigest"]) {
       if (String(progress[field] || "") !== String(manifest[field])) return null;
     }
+    if (!freshExactContinuation && progressToken !== manifestToken) return null;
     for (const field of ["batchHash", "purpose"]) {
       if (progress[field] != null && String(progress[field]) !== String(manifest[field])) return null;
     }
@@ -101,6 +114,15 @@ export function exactS15WorkflowIdentity({root = process.cwd(), job} = {}) {
     // attached to this episode/batch; the activated progress record owns the current token.
     for (const field of ["batchHash", "recoveryId", "purpose", "frontierDigest"]) {
       if (receipt[field] != null && String(receipt[field]) !== String(manifest[field])) return null;
+    }
+    if (freshExactContinuation) {
+      const summarySeal = rebindExactS15SummarySeal({root, manifest});
+      if (!summarySeal.ok) return null;
+      const store = loadWorkOrderStore({root, episode: job.episode, jobId: job.jobId});
+      const orders = manifest.workOrders.ids.map(id => store.orders?.[id]).filter(Boolean);
+      const readyCurrent = orders.some(order => order.stage === "S15" && order.inputs?.recoveryToken === manifestToken &&
+        order.inputs?.recoveryId === manifest.recoveryId && order.status === WorkOrderState.READY && order.type !== "RUN_STAGE_WORKFLOW");
+      if (orders.length !== manifest.workOrders.ids.length || !readyCurrent) return null;
     }
     return Object.fromEntries(fields.map(field => [field, manifest[field]]));
   } catch { return null; }

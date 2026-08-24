@@ -152,6 +152,20 @@ const sourcingSource = fs.readFileSync(path.join(process.cwd(), "build", "tools"
   assert.equal(reviewEligible.reason, "bounded S15 exact recovery continuation", "failed review does not fall through to generic post-materialization retry");
   assert.equal(reviewEligible.exactContinuation.manifest.recoveryToken, recoveryToken, "failed review remains bound to the activated recovery token");
   assert.equal(reviewEligible.activatedExactResume.currentFailure.message, reviewFailure.message, "failed review lineage is retained as the current exact continuation failure");
+  // If a canonical exact continuation is freshly compiled after the first activation, the
+  // outer job may still carry the old token/hash in both receipt and progress. Reconcile only
+  // that same scoped pair when the new manifest seal and a ready current-token S15 order prove
+  // it is the intended successor; an arbitrary foreign progress token remains rejected below.
+  const freshTokenJob = {
+    ...reviewJob,
+    state: {
+      ...reviewJob.state,
+      terminalRecovery: {...reviewJob.state.terminalRecovery, recoveryToken: "s15-recovery-pre-rebind"},
+      terminalRecoveryProgress: {...reviewJob.state.terminalRecoveryProgress, recoveryToken: "s15-recovery-pre-rebind", manifestSha256: "e".repeat(64)},
+    },
+  };
+  const freshTokenIdentity = exactS15WorkflowIdentity({root, job: freshTokenJob});
+  assert.deepEqual(freshTokenIdentity, identityInputs, "fresh canonical exact successor token rebinds stale receipt/progress only with a ready sealed S15 order");
   const restartedReview = terminalRepairEligibility({
     ...reviewJob,
     state: {
