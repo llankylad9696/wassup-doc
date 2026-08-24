@@ -719,11 +719,15 @@ function relevantProviders(item) {
 }
 function relevantProvidersReal(item) {
   // brandfetch's own client (lib/provider_clients.mjs) deterministically throws without a valid
-  // item.domain -- "fuzzy brand names are not silently guessed". Listing it as expected for a
-  // domain-less item guarantees a permanent error attempt, invisible for a "selected" outcome
-  // (attemptCoverageErrors skips the status check there) but a hard, unfixable block for any
-  // documented-miss item, since misses require every expected attempt to have status "ok".
+  // item.domain -- "fuzzy brand names are not silently guessed". A sealed exact S15 source row,
+  // however, carries an official-domain query and the client explicitly accepts that query as
+  // its domain fallback. Allow that provider only for the exact row named by the sealed manifest;
+  // ordinary production sourcing still requires item.domain and cannot be widened by this path.
   const hasValidDomain = /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(String(item.domain || ""));
+  const exactSourceProvider = Boolean(
+    deficiencyManifest &&
+    deficiencySourceByName.get(item.name)?.some(row => String(row.provider || "").toLowerCase() === "brandfetch"),
+  );
   const coverageRepair = coverageRepairByName.get(item.name);
   const repairProviders = coverageRepair ? new Set(coverageRepair.missingAttempts.map(attempt => attempt.provider)) : null;
   return sharedRelevantProviders(item, registry)
@@ -741,7 +745,7 @@ function relevantProvidersReal(item) {
     // intentionally unavailable local corpus fingerprint invalidate every reusable candidate
     // record and added guaranteed-failing search jobs for every image/video allocation.
     .filter(provider => provider.id !== FIXTURE_PROVIDER_ID)
-    .filter(provider => provider.id !== "brandfetch" || hasValidDomain);
+    .filter(provider => provider.id !== "brandfetch" || hasValidDomain || exactSourceProvider);
 }
 
 async function buildCandidates() {
