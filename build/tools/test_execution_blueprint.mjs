@@ -219,6 +219,7 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/test_phase35_defect004.mjs", // pure temporary-directory real-map fixture; no production episode is invoked
   "build/tools/test_zero_touch_delivery.mjs", // pure temporary-directory S26-S30 fixture; EP900 is never invoked
   "build/tools/lib/autopilot_supervisor.mjs", // bounded, Sol-authorized EP002 S15 recovery adapter; exact incident identity is fail-closed and not the normal episode route
+  "build/tools/test_s15_provider_free_continuation.mjs", // isolated temporary-directory fixture for the bounded EP002 drained-continuation recovery seam
   "build/tools/lib/s15_recovery_activation.mjs", // bounded, Sol-authorized EP002 S15 recovery adapter; exact incident identity is fail-closed and not the normal episode route
   "build/tools/lib/s15_recovery_continuation.mjs", // bounded, Sol-authorized EP002 S15 recovery producer; exact incident identity is fail-closed and not the normal episode route
   "build/tools/test_s15_recovery_activation.mjs", // isolated regression fixture for the bounded EP002 recovery adapter
