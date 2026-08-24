@@ -241,6 +241,14 @@ function assertDag(orders) {
 }
 const terminalWorkOrderStates = new Set([WorkOrderState.COMPLETED, WorkOrderState.FAILED, WorkOrderState.BLOCKED]);
 const preSealWorkflowStage = /^(?:S12|S13|S14)(?:-|$)/i;
+function maxAttemptsForOrder(order = {}) {
+  const declared = Number(order?.attemptPolicy?.maxAttempts);
+  if (Number.isFinite(declared) && declared >= 1) return Math.floor(declared);
+  // Older exact-review rows predate an explicit attempt policy. Preserve their immutable
+  // identity while granting the same bounded second claim as newly created exact rows.
+  if (order?.stage === "S15" && order?.type === "REVIEW_S15_DEFICIENCY_NEW_ONLY" && order?.inputs?.newOnly === true) return 2;
+  return 1;
+}
 
 function supersedePreSealWorkflows(store) {
   const seals = Array.isArray(store.frontierSeals) ? store.frontierSeals : [];
@@ -414,7 +422,7 @@ function reclaimExactWorkflowRows(store, identities = []) {
       if (alreadyReclaimed) continue;
       const priorFailure = order.failure;
       const priorAttempts = Math.max(0, Number(order.attempts || 0));
-      const maxAttempts = Math.max(1, Number(order.attemptPolicy?.maxAttempts || 1));
+      const maxAttempts = maxAttemptsForOrder(order);
       const history = store.history.filter(event => event?.orderId === order.id);
       const deferredAttempts = history.filter(event => event?.event === "deferred").length;
       const exhaustedByTypedDefers = order.failure?.classification === "attempt-exhausted" &&
@@ -483,6 +491,13 @@ function reclaimExactWorkflowRows(store, identities = []) {
 
 function reconcileRows(root, store, at = Date.now(), {activeBatchHash = null, recoveryToken = null, claimTtlMs = WORK_ORDER_CLAIM_TTL_MS} = {}) {
   assertDag(store.orders);
+  const partialExactSolver = (order, parents) => {
+    if (order?.stage !== "S15" || order?.type !== "SOLVE_S15_DEFICIENCY_NEW_ONLY" || order?.inputs?.newOnly !== true || order?.completionContract?.reviewedEdgesOnly !== true) return false;
+    const failed = parents.filter(parent => [WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(parent?.status));
+    if (!failed.length) return false;
+    return failed.every(parent => parent?.stage === "S15" && parent?.type === "REVIEW_S15_DEFICIENCY_NEW_ONLY" && parent?.inputs?.newOnly === true && parent?.inputs?.batchHash === order.inputs?.batchHash && parent?.inputs?.recoveryId === order.inputs?.recoveryId && parent?.inputs?.recoveryToken === order.inputs?.recoveryToken && String(parent?.inputs?.frontierDigest || "").toLowerCase() === String(order.inputs?.frontierDigest || "").toLowerCase());
+  };
+  const parentsBlocked = (order, parents) => parents.some(parent => [WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(parent?.status)) && !partialExactSolver(order, parents);
   for (const order of Object.values(store.orders)) {
     // Recovery-scoped reconciliation is used while an exact successor rewrites the shared
     // candidates sheet. Only rows carrying this recovery token may be rebound; unrelated S15
@@ -504,7 +519,7 @@ function reconcileRows(root, store, at = Date.now(), {activeBatchHash = null, re
       const stale = aliveNow === false || (Number.isFinite(claimedAt) && at - claimedAt >= Math.max(1, Number(claimTtlMs || WORK_ORDER_CLAIM_TTL_MS)));
       const alive = stale ? aliveNow : null;
       if (stale && alive === false) {
-        const maxAttempts = Math.max(1, Number(order.attemptPolicy?.maxAttempts || 1));
+        const maxAttempts = maxAttemptsForOrder(order);
         const priorOwner = order.claimedBy || null;
         order.claimedBy = null;
         order.claimedAt = null;
@@ -541,7 +556,7 @@ function reconcileRows(root, store, at = Date.now(), {activeBatchHash = null, re
     // reconciliation must terminalize it before the dependency pass can expose it as ready.
     // The old ordering promoted an exhausted defer to pending/ready and let the later claim
     // throw, which stranded the supervisor with a terminal job and a runnable-looking order.
-    const maxAttempts = Math.max(1, Number(order.attemptPolicy?.maxAttempts || 1));
+    const maxAttempts = maxAttemptsForOrder(order);
     const deferExpired = order.status !== WorkOrderState.DEFERRED || !order.nextEligibleAt || Date.parse(order.nextEligibleAt) <= at;
     if ([WorkOrderState.DEFERRED, WorkOrderState.PENDING, WorkOrderState.READY].includes(order.status) &&
         deferExpired && Number(order.attempts || 0) >= maxAttempts) {
@@ -564,10 +579,10 @@ function reconcileRows(root, store, at = Date.now(), {activeBatchHash = null, re
     }
     if ([WorkOrderState.PENDING, WorkOrderState.READY].includes(order.status)) {
       const parents = (order.dependencies || []).map(id => store.orders[id]);
-      if (parents.some(parent => [WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(parent.status))) {
+      if (parentsBlocked(order, parents)) {
         order.status = WorkOrderState.BLOCKED;
         order.failure = {classification: "dependency-blocked", message: "a required work order failed or was blocked"};
-      } else if (parents.every(parent => parent.status === WorkOrderState.COMPLETED)) order.status = WorkOrderState.READY;
+      } else if (parents.every(parent => parent.status === WorkOrderState.COMPLETED || (partialExactSolver(order, parents) && [WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(parent.status)))) order.status = WorkOrderState.READY;
       else order.status = WorkOrderState.PENDING;
     }
     order.updatedAt = now();
@@ -583,7 +598,7 @@ function reconcileRows(root, store, at = Date.now(), {activeBatchHash = null, re
   for (const order of Object.values(store.orders)) {
     if (![WorkOrderState.PENDING, WorkOrderState.READY].includes(order.status)) continue;
     const parents = (order.dependencies || []).map(id => store.orders[id]);
-    if (parents.some(parent => [WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(parent.status))) {
+    if (parentsBlocked(order, parents)) {
       order.status = WorkOrderState.BLOCKED;
       order.failure = {classification: "dependency-blocked", message: "a required work order failed or was blocked"};
       order.updatedAt = now();
@@ -700,7 +715,7 @@ export function claimWorkOrder({root = process.cwd(), episode, jobId, id, owner 
     const order = store.orders[id];
     if (!order) throw new Error(`unknown work order: ${id}`);
     if (order.status !== WorkOrderState.READY) throw new Error(`work order ${id} is not ready`);
-    if (order.attempts >= Number(order.attemptPolicy.maxAttempts || 1)) throw new Error(`work order ${id} attempt ceiling reached`);
+    if (order.attempts >= maxAttemptsForOrder(order)) throw new Error(`work order ${id} attempt ceiling reached`);
     order.status = WorkOrderState.CLAIMED; order.attempts += 1; order.claimedBy = owner; order.claimedPid = process.pid; order.claimedAt = now(); order.updatedAt = now();
     store.history.push({at: order.updatedAt, event: "claimed", orderId: id, attempt: order.attempts, owner});
     return store;

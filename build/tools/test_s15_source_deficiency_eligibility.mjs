@@ -124,7 +124,11 @@ const writeFixture = () => {
     routing: {
       "image-semantic": {
         selected: "direct-qualified-gemini-fixture",
-        directQualifiedAdapter: {provider: "gemini", model: "gemini-3.5-flash-lite", route: "direct-qualified/gemini-3.5-flash-lite", qualificationFingerprint: "f".repeat(64), providerProjectKeyBucket: "fixture-gemini-key", adapterContractVersion: "media-review-v4"},
+        // The read-only parent summary may not know the eventual direct-key
+        // bucket.  The provider-bound verdict must still persist and verify
+        // the actual bucket returned by the adapter, while comparing it to a
+        // presealed bucket only when one is present.
+        directQualifiedAdapter: {provider: "gemini", model: "gemini-3.5-flash-lite", route: "direct-qualified/gemini-3.5-flash-lite", qualificationFingerprint: "f".repeat(64), adapterContractVersion: "media-review-v4"},
         omniRoute: {provider: "omniroute", model: "gemma-free-alternative", route: "omniroute/gemma-free-alternative", qualificationFingerprint: "o".repeat(64), adapterContractVersion: "media-review-v4"},
         qualificationFingerprint: "f".repeat(64), contract: "media-review-v4",
       },

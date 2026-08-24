@@ -1,0 +1,221 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import {spawnSync} from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {pathToFileURL} from "node:url";
+import {hashGateFiles} from "./lib/gate_integrity.mjs";
+
+const ROOT = process.cwd();
+const sha = value => crypto.createHash("sha256").update(value).digest("hex");
+const writeJson = (root, relative, value) => {
+  const file = path.join(root, relative);
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+  return file;
+};
+const copyTree = (root, relative) => {
+  const source = path.join(ROOT, relative), target = path.join(root, relative);
+  fs.mkdirSync(path.dirname(target), {recursive: true});
+  fs.cpSync(source, target, {recursive: true});
+};
+
+function fixtureRoot({semanticReject = false, transportFailure = false} = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-exact-review-execution-"));
+  copyTree(root, "build/tools/lib");
+  copyTree(root, "build/config");
+  copyTree(root, "build/intelligence");
+  copyTree(root, "build/style_profiles");
+  copyTree(root, "build/tools/llm_review_media.mjs");
+  copyTree(root, "node_modules/undici");
+  // The image-only fixture never enters Gemini Live. Keep the disposable runtime focused and avoid
+  // pulling the Live SDK's transitive auth/WebSocket tree into each temporary copy.
+  fs.writeFileSync(path.join(root, "build/tools/lib/gemini_live_client.mjs"), `export const GEMINI_LIVE_MODEL = "fixture-live"; export const geminiLiveLaneState = () => ({qualified: false, reason: "fixture-image-only"}); export async function runGeminiLiveTemporalReview() { return {fallback: true, retryable: false, errorClass: "fixture-image-only"}; }\n`);
+  fs.mkdirSync(path.join(root, "build", "analytics"), {recursive: true});
+  // llm_client.loadEnv() intentionally reads the checkout-local .env rather than process.env;
+  // give the disposable fixture one non-secret synthetic Gemini credential so the stubbed
+  // provider path reaches the exact semantic verdict code.
+  fs.writeFileSync(path.join(root, ".env"), "GEMINI_API_KEY=fixture-gemini-key\nGEMINI_API_KEY_QUOTA_GROUP=fixture-gemini-project\n");
+
+  const episode = `EP${String(900).padStart(3, "0")}`;
+  const recoveryId = `S15R-${episode}-exact-review-fixture`;
+  const recoveryToken = "s15-exact-review-fixture-token";
+  const frontierDigest = "f".repeat(64);
+  const sourceWorkId = "source-work-exact-fixture";
+  const allocationId = "exact-allocation";
+  const candidateId = "fixture:exact-candidate";
+  const reviewContract = "media-review-v4";
+  const artifactRelative = "assets/history/_review/fixture-exact-preview.jpg";
+  const artifactBytes = Buffer.from("fixture preview bytes for exact S15 review");
+  const artifactHash = sha(artifactBytes);
+  fs.mkdirSync(path.dirname(path.join(root, artifactRelative)), {recursive: true});
+  fs.writeFileSync(path.join(root, artifactRelative), artifactBytes);
+  const batchHash = "b".repeat(64);
+  const candidate = {
+    id: candidateId,
+    provider: "pexels",
+    providerId: "fixture-exact-provider-id",
+    mediaType: "image",
+    mediaUrl: "https://fixture.invalid/exact.jpg",
+    previewUrl: "https://fixture.invalid/exact.jpg",
+    localPreview: artifactRelative,
+    rawRights: "pexels-license",
+    license: "pexels-license",
+    sourceWorkId,
+    reviewEvidence: {batchHash, artifactSha256: artifactHash},
+  };
+  const targetRecord = {
+    outcome: "selected",
+    mediaType: "image",
+    mustShow: ["the exact documentary subject"],
+    mustAvoid: ["a competing subject"],
+    intendedUse: "exact S15 fixture review",
+    narrativeContext: "A documentary beat about the exact documentary subject.",
+    candidates: [candidate],
+  };
+  // Keep a deliberately incomplete legacy graph in the same candidate batch. The exact per-unit
+  // route must never ask solve()/resolveByExpansion() to reason about these rows.
+  const legacyItems = Object.fromEntries(Array.from({length: 194}, (_, index) => {
+    const name = `legacy-allocation-${String(index).padStart(3, "0")}`;
+    return [name, {outcome: "selected", mediaType: "image", mustShow: [name], mustAvoid: [], candidates: [{id: `legacy:${index}`, mediaType: "image"}]}];
+  }));
+  const candidates = {schemaVersion: 2, episode, batchHash, producerRunId: "fixture-producer", items: {[allocationId]: targetRecord, ...legacyItems}};
+  const candidatesPath = "assets/history/_review/candidates.json";
+  writeJson(root, candidatesPath, candidates);
+  const shortlistPath = "assets/history/_review/shortlist.json";
+  writeJson(root, shortlistPath, {schemaVersion: 1, episode, batchHash, items: {[allocationId]: [candidateId]}});
+
+  const priorItems = {"legacy-allocation-000": {pick: "legacy:prior", authoredBy: {provider: "fixture", model: "prior"}}};
+  const priorAssignment = {status: "INCOMPLETE", candidateBatchHash: batchHash, finalSelections: 0, provisionalSelections: priorItems, unresolved: Object.keys(legacyItems), unresolvedDetails: {}};
+  const selectionsPath = "assets/history/_review/selections.json";
+  writeJson(root, selectionsPath, {schemaVersion: 2, episode, batchHash, items: priorItems, assignmentState: priorAssignment, verifierExclusions: {schemaVersion: 1, episode, batchHash, entries: []}});
+
+  const routeFingerprint = "a".repeat(64);
+  const providerBucket = `bucket:${sha("fixture-gemini-project").slice(0, 24)}`;
+  const routeAdapter = {
+    provider: "gemini",
+    model: "gemini-3.5-flash-lite",
+    route: "direct-qualified/gemini-3.5-flash-lite",
+    actualResolvedProvider: "gemini",
+    actualResolvedModel: "gemini-3.5-flash-lite",
+    qualificationFingerprint: routeFingerprint,
+    actualQualificationFingerprint: routeFingerprint,
+    providerProjectKeyBucket: providerBucket,
+    actualProviderProjectKeyBucket: providerBucket,
+    adapterContractVersion: reviewContract,
+  };
+  const routing = {"image-semantic": {selected: "direct-qualified-gemini-fixture", directQualifiedAdapter: routeAdapter, contract: reviewContract}};
+  const summaryBase = {schemaVersion: 1, status: "read-only-plan", episode, stage: "S15", recoveryId, recoveryToken, frontierDigest, batchHash, routing, transmissionOpened: false, providerCalls: 0, adaptiveWidening: false, broadReplayForbidden: true};
+  const parentSummaryRelative = "build/runtime/maintenance/s15-parent-summary.json";
+  const successorSummaryRelative = "build/runtime/maintenance/s15-successor-summary.json";
+  writeJson(root, parentSummaryRelative, {...summaryBase, kind: "s15-exact-dispatch-summary", units: []});
+  const candidateBatchSha256 = sha(fs.readFileSync(path.join(root, candidatesPath)));
+  const successor = {...summaryBase, kind: "s15-successor-dispatch-summary-seal-v1", parentDispatchSummaryPath: parentSummaryRelative, parentDispatchSummarySha256: sha(fs.readFileSync(path.join(root, parentSummaryRelative))), candidateBatchPath: candidatesPath, candidateBatchSha256, units: [{allocationIds: [allocationId], allocationId, candidateId, sourceWorkId, artifactHash, artifactPath: artifactRelative, reviewContract, capability: "image-semantic", modality: "image"}]};
+  writeJson(root, successorSummaryRelative, successor);
+  const frontierRelative = "assets/history/_review/fixture-exact-frontier.json";
+  writeJson(root, frontierRelative, {schemaVersion: 1, kind: "s15-deficiency-new-only-review-frontier-v1", episode, recoveryId, recoveryToken, frontierDigest, batchHash, inferenceRouteSealPath: successorSummaryRelative, rows: [{allocationId, candidateId, sourceWorkId, artifactHash, reviewContract, mediaType: "image", capability: "image-semantic", modality: "image"}]});
+  const frontierSha256 = sha(fs.readFileSync(path.join(root, frontierRelative)));
+
+  const stageRunId = `fixture-stage-${Date.now()}`;
+  const stageToken = crypto.randomBytes(32).toString("hex");
+  writeJson(root, "build/production_mode.json", {schemaVersion: 1, episode, mode: "production"});
+  writeJson(root, "build/stage_journal.json", {schemaVersion: 1, active: {[stageRunId]: {pid: process.pid, updatedAt: new Date().toISOString(), details: {internalTokenHash: sha(stageToken), allowDescendants: true}}}});
+  writeJson(root, "build/runtime/build_delegation.json", {schemaVersion: 1, status: "active", delegationId: "fixture-delegation", authorizedBy: "user", authority: "delegated-by-user", approvals: [], capabilities: ["production-recovery"], scope: {episode, capabilities: ["production-recovery"]}, expiresAt: "2099-01-01T00:00:00.000Z", mediaReviewTransmission: {schemaVersion: 1, enabled: true, delegationId: "fixture-delegation", authority: "delegated-by-user", episodeScope: [episode], allowedPurposes: ["candidate-review"], allowedProviders: ["gemini"], authorizedAt: new Date().toISOString()}});
+  writeJson(root, "build/gate_manifest.json", {schemaVersion: 1, pinnedAt: new Date().toISOString(), pinnedBy: "fixture", files: hashGateFiles(root)});
+
+  const preloadPath = path.join(root, "fixture_provider_preload.mjs");
+  const score = semanticReject ? 1 : 9;
+  const response = {verifiedContent: "The exact documentary subject is visibly present in the fixture preview.", scorecard: {semantic: score, tone: score, audienceFit: score, editability: score, quality: score}, reason: semanticReject ? "The fixture preview does not substantively support the declared documentary subject." : "The fixture preview visibly supports the declared documentary subject with clear framing.", mustShowEvidence: [{requirement: "the exact documentary subject", evidence: semanticReject ? "The declared subject is not visibly supported." : "The exact documentary subject is clearly visible in frame."}], mustAvoidEvidence: [{exclusion: "a competing subject", verifiedAbsent: true, evidence: "No competing subject appears in the fixture preview."}]};
+  fs.writeFileSync(preloadPath, `const response = ${JSON.stringify(response)};\nconst json = async () => ({totalTokens: 1});\nglobalThis.fetch = async (input) => { const url = String(input?.url || input); if (url.includes(":countTokens")) return new Response(JSON.stringify(await json()), {status: 200, headers: {"content-type": "application/json"}}); if (url.includes(":generateContent")) return ${transportFailure ? `new Response(JSON.stringify({error: {message: "fixture provider unavailable"}}), {status: 503, headers: {"content-type": "application/json"}})` : `new Response(JSON.stringify({candidates: [{content: {parts: [{text: JSON.stringify(response)}]}, finishReason: "STOP"}], usageMetadata: {promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2}}), {status: 200, headers: {"content-type": "application/json"}})`}; throw new Error("unexpected fixture provider URL: " + url); };\n`);
+
+  return {root, episode, recoveryId, recoveryToken, frontierDigest, sourceWorkId, allocationId, candidateId, artifactHash, reviewContract, frontierRelative, frontierSha256, successorSummaryRelative, providerFingerprint: routeFingerprint, providerBucket, selectionsPath, priorItems, priorAssignment, legacyItems, stageRunId, stageToken, preloadPath, response};
+}
+
+function readAdmissibleExactSidecars(fixture) {
+  const dir = path.join(fixture.root, "assets/history/_review");
+  return fs.readdirSync(dir).filter(name => name.endsWith(".json")).flatMap(name => {
+    try {
+      const value = JSON.parse(fs.readFileSync(path.join(dir, name), "utf8"));
+      return value?.kind === "s15-deficiency-review-verdict-v1" && value?.admissible === true ? [{name, value}] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+function runFixture(options = {}) {
+  const fixture = fixtureRoot(options);
+  const expectedBucket = options.expectedBucket === null ? "" : (options.expectedBucket || fixture.providerBucket);
+  const env = {
+    ...process.env,
+    PRODUCTION_AGENT: "agent",
+    STAGE_RUN_ID: fixture.stageRunId,
+    PIPELINE_INTERNAL_TOKEN: fixture.stageToken,
+    PIPELINE_STAGE_OWNER_PID: String(process.pid),
+    EPISODE_ID: fixture.episode,
+    WASSUP_DOC_DATA_DIR: path.join(fixture.root, "data"),
+    GEMINI_API_KEY: "fixture-gemini-key",
+    GEMINI_API_KEY_QUOTA_GROUP: "fixture-gemini-project",
+    S15_EXACT_FRONTIER_PATH: fixture.frontierRelative,
+    S15_EXACT_FRONTIER_SHA256: fixture.frontierSha256,
+    S15_EXACT_NEW_ONLY_FRONTIER: fixture.frontierRelative,
+    S15_EXACT_NEW_ONLY_FRONTIER_SHA256: fixture.frontierSha256,
+    S15_EXACT_SOURCE_WORK_ID: fixture.sourceWorkId,
+    S15_EXACT_ALLOCATION_ID: fixture.allocationId,
+    S15_EXACT_CANDIDATE_ID: fixture.candidateId,
+    S15_EXACT_RECOVERY_ID: fixture.recoveryId,
+    S15_EXACT_RECOVERY_TOKEN: fixture.recoveryToken,
+    S15_EXACT_FRONTIER_DIGEST: fixture.frontierDigest,
+    S15_EXACT_REVIEW_CONTRACT: fixture.reviewContract,
+    S15_EXACT_VERDICT_PATH: "assets/history/_review/fixture-exact-verdict.json",
+    S15_EXACT_DISPATCH_SUMMARY_PATH: fixture.successorSummaryRelative,
+    S15_EXACT_DISPATCH_SUMMARY_SHA256: sha(fs.readFileSync(path.join(fixture.root, fixture.successorSummaryRelative))),
+    S15_EXACT_INFERENCE_PROVIDER: "gemini",
+    S15_EXACT_INFERENCE_MODEL: "gemini-3.5-flash-lite",
+    S15_EXACT_INFERENCE_ACTUAL_RESOLVED_PROVIDER: "gemini",
+    S15_EXACT_INFERENCE_ACTUAL_RESOLVED_MODEL: "gemini-3.5-flash-lite",
+    S15_EXACT_INFERENCE_ROUTE: "direct-qualified/gemini-3.5-flash-lite",
+    S15_EXACT_INFERENCE_QUALIFICATION_FINGERPRINT: fixture.providerFingerprint,
+    S15_EXACT_INFERENCE_ACTUAL_QUALIFICATION_FINGERPRINT: fixture.providerFingerprint,
+    S15_EXACT_INFERENCE_PROVIDER_PROJECT_KEY_BUCKET: expectedBucket,
+    S15_EXACT_INFERENCE_ACTUAL_PROVIDER_PROJECT_KEY_BUCKET: options.provenanceMismatch ? "bucket:wrong-project" : fixture.providerBucket,
+    NODE_OPTIONS: `${process.env.NODE_OPTIONS || ""} --import=${pathToFileURL(fixture.preloadPath).href}`.trim(),
+  };
+  const result = spawnSync(process.execPath, [path.join(fixture.root, "build/tools/llm_review_media.mjs"), "--frontier", "--episode", fixture.episode], {cwd: fixture.root, env, encoding: "utf8", timeout: 120000});
+  const selections = JSON.parse(fs.readFileSync(path.join(fixture.root, fixture.selectionsPath), "utf8"));
+  const verdictPath = path.join(fixture.root, "assets/history/_review/fixture-exact-verdict.json");
+  const verdict = fs.existsSync(verdictPath) ? JSON.parse(fs.readFileSync(verdictPath, "utf8")) : null;
+  return {fixture, result, selections, verdict, admissibleExactSidecars: readAdmissibleExactSidecars(fixture)};
+}
+
+const success = runFixture({expectedBucket: null});
+assert.equal(success.result.status, 0, `exact review with an incomplete legacy graph must succeed:\n${success.result.stderr}\n${success.result.stdout}`);
+assert.equal(success.verdict?.kind, "s15-deficiency-review-verdict-v1");
+assert.equal(success.verdict?.admissible, true);
+assert.equal(success.admissibleExactSidecars.length, 1, "exact review emits one admissible sidecar");
+for (const field of ["recoveryId", "recoveryToken", "frontierDigest", "allocationId", "candidateId", "sourceWorkId", "artifactHash", "reviewContract", "requestedCapability", "route", "requestedProvider", "requestedModel", "actualResolvedProvider", "actualResolvedModel", "qualificationFingerprint", "providerProjectKeyBucket", "selection", "verdict"]) assert.ok(success.verdict?.[field], `sidecar binds ${field}`);
+assert.equal(success.verdict.providerProjectKeyBucket, success.fixture.providerBucket, "sidecar persists the provider-resolved bucket when the presealed expectation is absent");
+assert.deepEqual(success.selections.items, success.fixture.priorItems, "exact review does not mutate global selectionDoc.items");
+assert.deepEqual(success.selections.assignmentState, success.fixture.priorAssignment, "exact review does not mutate assignmentState");
+assert.doesNotMatch(`${success.result.stdout}\n${success.result.stderr}`, /\bsolve\(\)|ADAPTIVE REVIEW FRONTIER|frontier_expansion\.json|shortlist_gaps\.json|unresolved gaps/i, "exact review does not enter global/adaptive work");
+
+const rejection = runFixture({semanticReject: true});
+assert.notEqual(rejection.result.status, 0, "semantic rejection fails closed");
+assert.equal(rejection.verdict, null, "semantic rejection emits no admissible exact sidecar");
+assert.equal(rejection.admissibleExactSidecars.length, 0);
+
+const provenance = runFixture({provenanceMismatch: true});
+assert.notEqual(provenance.result.status, 0, "provider provenance mismatch fails closed");
+assert.equal(provenance.verdict, null, "provenance mismatch emits no admissible exact sidecar");
+assert.equal(provenance.admissibleExactSidecars.length, 0);
+
+const transport = runFixture({transportFailure: true});
+assert.equal(transport.result.status, 75, "retryable exact provider transport exits through the sparse defer contract");
+assert.equal(transport.verdict, null, "transport defer emits no admissible exact sidecar");
+assert.equal(transport.admissibleExactSidecars.length, 0);
+assert.ok(fs.existsSync(path.join(transport.fixture.root, "assets/history/_review/transport_review_frontier.json")), "transport defer persists the exact retry frontier");
+
+for (const fixture of [success.fixture, rejection.fixture, provenance.fixture]) fs.rmSync(fixture.root, {recursive: true, force: true});
+console.log("test_s15_exact_review_execution: PASS");

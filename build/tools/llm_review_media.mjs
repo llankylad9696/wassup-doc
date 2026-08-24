@@ -2683,7 +2683,7 @@ const flush = () => {
 // The exact successor supervisor consumes immutable sidecars, not stdout or a broad
 // selections.json projection.  These files are emitted only when the caller supplied
 // the sealed successor tuple/path and retain the resolved reviewer identity.
-const writeExactSuccessorSidecars = () => {
+const writeExactSuccessorSidecars = ({reviewVerdict = null, reviewSelection = null} = {}) => {
   if (!EXACT_SUCCESSOR_REVIEW_MODE && !EXACT_SUCCESSOR_SOLVER_MODE) return;
   const writeAtomic = (relative, value) => {
     if (!relative) throw new Error("exact successor sidecar path is missing");
@@ -2696,22 +2696,35 @@ const writeExactSuccessorSidecars = () => {
   };
   if (EXACT_SUCCESSOR_REVIEW_MODE) {
     const candidate = sheet.items?.[EXACT_SUCCESSOR_ALLOCATION_ID]?.candidates?.find(row => String(row?.id) === EXACT_SUCCESSOR_CANDIDATE_ID);
-    const selection = selectionDoc.items?.[EXACT_SUCCESSOR_ALLOCATION_ID];
-    const verdict = (selectionDoc.candidateVerdicts?.[EXACT_SUCCESSOR_ALLOCATION_ID] || []).find(row => String(row?.id) === EXACT_SUCCESSOR_CANDIDATE_ID && String(row?.contentHash || "").toLowerCase() === String(candidate?.reviewEvidence?.artifactSha256 || "").toLowerCase());
+    // Exact per-unit review has no global assignment yet.  The current semantic verdict is the
+    // authoritative selection evidence for this sidecar; selectionDoc.items remains untouched until
+    // the ordinary whole-episode solver path runs.  A caller may pass the just-scored row explicitly
+    // so a stale legacy checkpoint cannot masquerade as the current provider verdict.
+    const storedVerdict = (selectionDoc.candidateVerdicts?.[EXACT_SUCCESSOR_ALLOCATION_ID] || []).find(row => String(row?.id) === EXACT_SUCCESSOR_CANDIDATE_ID && String(row?.contentHash || "").toLowerCase() === String(candidate?.reviewEvidence?.artifactSha256 || "").toLowerCase());
+    const verdict = reviewVerdict || storedVerdict;
+    const selection = reviewSelection || verdict?.selection || selectionDoc.items?.[EXACT_SUCCESSOR_ALLOCATION_ID] || null;
     const authoredBy = selection?.authoritativeAuthoredBy || selection?.authoredBy || null;
+    const routeProvenance = authoredBy?.routeProvenance && typeof authoredBy.routeProvenance === "object" ? authoredBy.routeProvenance : {};
+    const exactUnit = exactReviewScope?.activePairs?.find(row => String(row?.allocationId) === EXACT_SUCCESSOR_ALLOCATION_ID && String(row?.candidateId) === EXACT_SUCCESSOR_CANDIDATE_ID && String(row?.sourceWorkId || "") === EXACT_SUCCESSOR_SOURCE_WORK_ID);
     const artifactHash = String(candidate?.reviewEvidence?.artifactSha256 || "").toLowerCase();
-    const requestedProvider = String(authoredBy?.requestedProvider || authoredBy?.routeProvenance?.requestedProvider || EXACT_SUCCESSOR_INFERENCE_PROVIDER || "").trim().toLowerCase();
-    const requestedModel = String(authoredBy?.requestedModel || authoredBy?.routeProvenance?.requestedModel || EXACT_SUCCESSOR_INFERENCE_MODEL || "").trim();
+    const requestedCapability = String(authoredBy?.requestedCapability || routeProvenance.requestedCapability || exactUnit?.capability || "").trim();
+    const requestedRoute = String(EXACT_SUCCESSOR_INFERENCE_ROUTE || routeProvenance.routeId || authoredBy?.routeId || "").trim();
+    const authoredRoute = String(routeProvenance.routeId || authoredBy?.routeId || "").trim();
+    const requestedProvider = String(authoredBy?.requestedProvider || routeProvenance.requestedProvider || "").trim().toLowerCase();
+    const requestedModel = String(authoredBy?.requestedModel || routeProvenance.requestedModel || "").trim();
     const actualProvider = String(authoredBy?.actualResolvedProvider || authoredBy?.actualProvider || authoredBy?.provider || "").trim().toLowerCase();
     const actualModel = String(authoredBy?.actualResolvedModel || authoredBy?.actualModel || authoredBy?.model || "").trim();
-    const actualFingerprint = String(authoredBy?.actualQualificationFingerprint || authoredBy?.routeProvenance?.actualQualificationFingerprint || authoredBy?.qualificationFingerprint || authoredBy?.routeProvenance?.qualificationFingerprint || "").trim();
-    const actualBucket = String(authoredBy?.actualProviderProjectKeyBucket || authoredBy?.routeProvenance?.actualProviderProjectKeyBucket || authoredBy?.providerProjectKeyBucket || authoredBy?.routeProvenance?.providerProjectKeyBucket || "").trim();
+    const actualFingerprint = String(authoredBy?.actualQualificationFingerprint || routeProvenance.actualQualificationFingerprint || authoredBy?.qualificationFingerprint || routeProvenance.qualificationFingerprint || "").trim();
+    const actualBucket = String(authoredBy?.actualProviderProjectKeyBucket || routeProvenance.actualProviderProjectKeyBucket || authoredBy?.providerProjectKeyBucket || routeProvenance.providerProjectKeyBucket || "").trim();
     const expectedProvider = EXACT_SUCCESSOR_EXPECTED_ACTUAL_PROVIDER || EXACT_SUCCESSOR_INFERENCE_PROVIDER;
     const expectedModel = EXACT_SUCCESSOR_EXPECTED_ACTUAL_MODEL || EXACT_SUCCESSOR_INFERENCE_MODEL;
     const expectedFingerprint = EXACT_SUCCESSOR_EXPECTED_ACTUAL_FINGERPRINT || EXACT_SUCCESSOR_INFERENCE_QUALIFICATION_FINGERPRINT;
     const expectedBucket = EXACT_SUCCESSOR_EXPECTED_ACTUAL_BUCKET || EXACT_SUCCESSOR_INFERENCE_PROVIDER_PROJECT_KEY_BUCKET;
-    if (!candidate || !selection || selection.pick !== EXACT_SUCCESSOR_CANDIDATE_ID || !verdict || !/^[a-f0-9]{64}$/.test(artifactHash) || !requestedProvider || !requestedModel || !actualProvider || !actualModel || !expectedProvider || actualProvider !== expectedProvider || actualModel !== expectedModel || (expectedFingerprint && actualFingerprint !== expectedFingerprint) || (expectedBucket && actualBucket !== expectedBucket)) throw new Error("exact successor review did not produce an identity/hash-bound selection verdict");
-    writeAtomic(EXACT_SUCCESSOR_VERDICT_PATH, {schemaVersion: 1, kind: "s15-deficiency-review-verdict-v1", admissible: true, episode: EP, recoveryId: EXACT_SUCCESSOR_RECOVERY_ID, recoveryToken: String(process.env.S15_EXACT_RECOVERY_TOKEN || ""), frontierDigest: String(process.env.S15_EXACT_FRONTIER_DIGEST || exactFrontierMarker?.frontierDigest || ""), allocationId: EXACT_SUCCESSOR_ALLOCATION_ID, candidateId: EXACT_SUCCESSOR_CANDIDATE_ID, sourceWorkId: EXACT_SUCCESSOR_SOURCE_WORK_ID, artifactHash, reviewContract: EXACT_SUCCESSOR_REVIEW_CONTRACT, requestedCapability: "image-semantic", route: EXACT_SUCCESSOR_INFERENCE_ROUTE, requestedProvider, requestedModel, provider: requestedProvider, model: requestedModel, actualResolvedProvider: actualProvider, actualResolvedModel: actualModel, qualificationFingerprint: actualFingerprint || null, actualQualificationFingerprint: actualFingerprint || null, providerProjectKeyBucket: actualBucket || null, actualProviderProjectKeyBucket: actualBucket || null, selection, verdict});
+    const recoveryToken = String(process.env.S15_EXACT_RECOVERY_TOKEN || exactFrontierMarker?.recoveryToken || "").trim();
+    const frontierDigest = String(process.env.S15_EXACT_FRONTIER_DIGEST || exactFrontierMarker?.frontierDigest || "").trim();
+    const verdictHash = String(verdict?.contentHash || verdict?.artifactHash || "").toLowerCase();
+    if (!candidate || !selection || selection.pick !== EXACT_SUCCESSOR_CANDIDATE_ID || !verdict || verdict.selection !== selection || String(verdict.reviewContract || "") !== EXACT_SUCCESSOR_REVIEW_CONTRACT || !/^[a-f0-9]{64}$/.test(artifactHash) || verdictHash !== artifactHash || !authoredBy || !requestedCapability || !requestedRoute || !authoredRoute || authoredRoute !== requestedRoute || !requestedProvider || !requestedModel || !actualProvider || !actualModel || !expectedProvider || !expectedModel || !expectedFingerprint || !actualFingerprint || !actualBucket || actualProvider !== expectedProvider || actualModel !== expectedModel || actualFingerprint !== expectedFingerprint || (expectedBucket && actualBucket !== expectedBucket) || !recoveryToken || !frontierDigest) throw new Error("exact successor review did not produce an identity/hash-bound selection verdict");
+    writeAtomic(EXACT_SUCCESSOR_VERDICT_PATH, {schemaVersion: 1, kind: "s15-deficiency-review-verdict-v1", admissible: true, episode: EP, recoveryId: EXACT_SUCCESSOR_RECOVERY_ID, recoveryToken, frontierDigest, allocationId: EXACT_SUCCESSOR_ALLOCATION_ID, candidateId: EXACT_SUCCESSOR_CANDIDATE_ID, sourceWorkId: EXACT_SUCCESSOR_SOURCE_WORK_ID, artifactHash, reviewContract: EXACT_SUCCESSOR_REVIEW_CONTRACT, requestedCapability, route: requestedRoute, requestedProvider, requestedModel, provider: requestedProvider, model: requestedModel, actualResolvedProvider: actualProvider, actualResolvedModel: actualModel, qualificationFingerprint: actualFingerprint, actualQualificationFingerprint: actualFingerprint, providerProjectKeyBucket: actualBucket, actualProviderProjectKeyBucket: actualBucket, selection, verdict});
   }
   if (EXACT_SUCCESSOR_SOLVER_MODE) {
     const frontierFile = path.resolve(ROOT, EXACT_SUCCESSOR_FRONTIER_PATH);
@@ -3056,7 +3069,10 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
       // item04_shot005_stock/item01_shot003_stock all failed --apply's mediaType check on stale
       // picks that this pass correctly re-flagged as gaps. Delete so the item honestly falls back to
       // history:review's documented-miss bucket until shortlist_gaps.json's auto-widen resources it.
-      if (result.needsResourcing && name in selectionDoc.items) delete selectionDoc.items[name];
+      // Exact successor review is a per-unit handoff.  Even a semantic miss must not scrub a
+      // legacy/global selection entry while this path is deciding whether to emit its sidecar;
+      // the sealed supervisor owns that state transition after an admissible verdict exists.
+      if (!EXACT_SUCCESSOR_REVIEW_MODE && result.needsResourcing && name in selectionDoc.items) delete selectionDoc.items[name];
       flush();
       return;
     }
@@ -3065,6 +3081,41 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
     flush();
   }, MEDIA_REVIEW_LANES);
   flush();
+
+  // EXACT SUCCESSOR REVIEW IS A PER-UNIT HANDOFF (2026-08-25). The sealed successor supervisor
+  // asks for one concrete allocation/candidate verdict, not a new whole-episode assignment. Once
+  // that current hash-bound semantic verdict is recorded, emit its immutable sidecar and stop before
+  // the legacy graph can fail, mutate provisional/global assignment state, persist broad gaps, or
+  // enter adaptive widening. A result below both the strict and tolerant floors remains a semantic
+  // miss and therefore cannot produce an admissible sidecar.
+  if (EXACT_SUCCESSOR_REVIEW_MODE) {
+    const exactName = EXACT_SUCCESSOR_ALLOCATION_ID;
+    const exactResult = beatState.get(exactName);
+    const exactFailure = exactResult || failures.find(row => row?.name === exactName) || null;
+    const exactVerdict = exactResult?.candidateVerdicts?.find(row => String(row?.id) === EXACT_SUCCESSOR_CANDIDATE_ID && String(row?.contentHash || row?.artifactHash || "").toLowerCase() === String(sheet.items?.[exactName]?.candidates?.find(candidate => String(candidate?.id) === EXACT_SUCCESSOR_CANDIDATE_ID)?.reviewEvidence?.artifactSha256 || "").toLowerCase());
+    if (!exactResult?.ok || !exactVerdict) {
+      // Preserve a provider/rate-limit transport result as the canonical sparse retry contract.
+      // The exact branch returns before the ordinary whole-episode reducer, so it must carry the
+      // same exit-75/defer signal itself; otherwise the supervisor terminalizes a transient call
+      // with no semantic verdict and loses the retry lease.
+      const transportFailure = currentTransportFailure(exactFailure) || isRateLimitFailure(exactFailure) || isNetworkTransportFailure(exactFailure);
+      if (transportFailure) {
+        markTransportRetry(exactName, exactFailure);
+        persistTransportRetry();
+        const reason = String(exactFailure?.error || exactFailure?.fallback || exactFailure?.errorClass || "exact successor provider transport deferred");
+        console.error(`llm_review_media: exact successor ${exactName} deferred provider transport: ${reason}`);
+        process.exitCode = 75;
+        return;
+      }
+      const reason = String(exactResult?.error || exactResult?.fallback || "exact successor review did not produce an admissible semantic verdict");
+      console.error(`llm_review_media: exact successor ${exactName} failed closed: ${reason}`);
+      process.exitCode = exactResult?.fallback ? 3 : 1;
+      return;
+    }
+    writeExactSuccessorSidecars({reviewVerdict: exactVerdict, reviewSelection: exactVerdict.selection});
+    console.log(`llm_review_media: wrote exact successor verdict for ${exactName}/${EXACT_SUCCESSOR_CANDIDATE_ID}; returning before whole-episode phases.`);
+    return;
+  }
 
   // PHASE 2 -- ASSIGN. One deterministic pass over the whole video. No model call: it reads the
   // verdicts phase 1 just wrote and nothing else. A beat with no semantically valid candidate is a
