@@ -11,7 +11,9 @@ const read = relative => JSON.parse(fs.readFileSync(path.join(root, relative), "
 const sha256File = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const isSha = value => /^[a-f0-9]{64}$/i.test(String(value || ""));
 const rel = value => String(value || "").replaceAll("\\", "/");
-const manifestRel = "assets/history/_review/typed_review_gap_recovery.continuation.json";
+// The repaired supervisor binds the live exact recovery to the successor manifest.  The older
+// continuation manifest is historical and must never be used to reconstruct a provider frontier.
+const manifestRel = "assets/history/_review/typed_review_gap_recovery.successor.json";
 const candidatesRel = "assets/history/_review/candidates.json";
 const selectionsRel = "assets/history/_review/selections.json";
 const manifest = read(manifestRel);
@@ -170,7 +172,7 @@ const imageRoute = {
     qualificationFingerprint: flashLiteContractUnhealthy ? null : routeFingerprint({capability: "image-semantic", provider: "gemini", model: "gemini-3.5-flash-lite", contract: "s15-image-semantic-v1", qualification: "direct-qualified"}),
     routeUnavailableReason: flashLiteContractUnhealthy ? "contract-unhealthy-no-qualified-free-image-alternate" : null,
     bypassReason: flashLiteContractUnhealthy
-      ? "The current exact continuation recorded successful Flash-Lite transports with zero admissible image evidence; quarantine the exact model+contract lane until a qualified free alternate is promoted."
+      ? "The current exact successor continuation recorded successful Flash-Lite transports with zero admissible image evidence; quarantine the exact model+contract lane until a qualified free alternate is promoted."
       : "OmniRoute catalog contains the compatible Gemma model, but no exact OmniRoute S15 image-contract qualification/identity evidence exists; use the existing qualified direct Gemini adapter instead of forcing an unqualified router lane.",
   };
 const temporalRoute = {
@@ -184,7 +186,7 @@ const temporalRoute = {
     qualificationFingerprint: flashLiteContractUnhealthy ? null : sha256File(path.join(root, "build/runtime/maintenance/gemini_flash_temporal_capabilities.json")),
     routeUnavailableReason: flashLiteContractUnhealthy ? "contract-unhealthy-no-qualified-free-temporal-alternate" : null,
     bypassReason: flashLiteContractUnhealthy
-      ? "The current exact continuation recorded repeated malformed/inadmissible Flash-Lite temporal output; no cooldown expiry may reopen the exact model+contract lane."
+      ? "The current exact successor continuation recorded repeated malformed/inadmissible Flash-Lite temporal output; no cooldown expiry may reopen the exact model+contract lane."
       : "The exact qualified temporal evidence is bound to the direct Flash-Lite adapter; OmniRoute Live is catalogued but not independently qualified for this S15 contract, so direct use is the allowed faithful bypass.",
 };
 const selectedRoutes = {"image-semantic": imageRoute, "temporal-video-review": temporalRoute};
