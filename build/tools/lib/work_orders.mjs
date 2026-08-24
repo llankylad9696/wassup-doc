@@ -593,6 +593,37 @@ function reconcileRows(root, store, at = Date.now(), {activeBatchHash = null, re
   // A sealed exact S15 frontier also supersedes legacy/generic S15 workflow rows.  The exact
   // continuation DAG uses typed RECONCILE_S15_RECOVERY orders and remains eligible below.
   supersedeStaleS15Workflows(store);
+  // A prior reconciliation may have terminalized the exact reviewed-edges-only solver while
+  // one or more sibling reviews were still pending. Once those siblings become terminal
+  // failures, reopen only the solver whose complete immutable recovery identity matches them;
+  // failed review rows remain immutable residual evidence and foreign solvers stay blocked.
+  for (const order of Object.values(store.orders)) {
+    if (order.status !== WorkOrderState.BLOCKED || order.failure?.classification !== "dependency-blocked") continue;
+    if (recoveryToken && String(order.inputs?.recoveryToken || "") !== String(recoveryToken)) continue;
+    const parents = (order.dependencies || []).map(id => store.orders[id]).filter(Boolean);
+    if (partialExactSolver(order, parents)) {
+      // Reopen the projection first. It is READY only when every dependency is either a
+      // completed edge or an identity-matching terminal exact-review residual; a live sibling
+      // must continue to hold the solver at PENDING.
+      order.status = WorkOrderState.PENDING;
+      order.failure = null;
+      order.claimedBy = null;
+      order.claimedPid = null;
+      order.claimedAt = null;
+      order.nextEligibleAt = null;
+      if (parents.every(parent => parent.status === WorkOrderState.COMPLETED || (partialExactSolver(order, parents) && [WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(parent.status)))) order.status = WorkOrderState.READY;
+      order.updatedAt = now();
+      store.history.push({
+        at: order.updatedAt,
+        event: "partial-exact-solver-reopened",
+        orderId: order.id,
+        batchHash: order.inputs?.batchHash || null,
+        recoveryId: order.inputs?.recoveryId || null,
+        recoveryToken: order.inputs?.recoveryToken || null,
+        frontierDigest: order.inputs?.frontierDigest || null,
+      });
+    }
+  }
   // Superseding a parent can newly invalidate a dependent that was visited earlier in the
   // pass. Re-run only the dependency projection; this is deterministic and idempotent.
   for (const order of Object.values(store.orders)) {
@@ -658,8 +689,8 @@ export function ensureWorkOrders({root = process.cwd(), episode, jobId, orders =
     return store;
   });
 }
-export function reconcileWorkOrders({root = process.cwd(), episode, jobId, activeBatchHash = null, claimTtlMs = WORK_ORDER_CLAIM_TTL_MS} = {}) {
-  return withStoreLock(root, episode, jobId, store => reconcileRows(root, store, Date.now(), {activeBatchHash, claimTtlMs}));
+export function reconcileWorkOrders({root = process.cwd(), episode, jobId, activeBatchHash = null, recoveryToken = null, claimTtlMs = WORK_ORDER_CLAIM_TTL_MS} = {}) {
+  return withStoreLock(root, episode, jobId, store => reconcileRows(root, store, Date.now(), {activeBatchHash, recoveryToken, claimTtlMs}));
 }
 export function readyWorkOrders({root = process.cwd(), episode, jobId, activeBatchHash = null, claimTtlMs = WORK_ORDER_CLAIM_TTL_MS} = {}) {
   const store = reconcileWorkOrders({root, episode, jobId, activeBatchHash, claimTtlMs});

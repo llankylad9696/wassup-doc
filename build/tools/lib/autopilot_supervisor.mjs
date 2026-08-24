@@ -15,7 +15,7 @@ import { attemptCoverageErrors, expectedAttempts, minimumComparisons } from "./s
 import { computeBatchHash } from "./batch_hash.mjs";
 import { assignGlobally, semanticPassGraph } from "./selection_graph.mjs";
 import { effectiveActionRequirement } from "./action_intent.mjs";
-import { claimWorkOrder, completeWorkOrder, deferWorkOrder, ensureWorkOrders, failWorkOrder, requeuePreEgressSourceWorkOrder, makeWorkOrder, readyWorkOrders, sealS15Frontier, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore, WorkOrderState } from "./work_orders.mjs";
+import { claimWorkOrder, completeWorkOrder, deferWorkOrder, ensureWorkOrders, failWorkOrder, requeuePreEgressSourceWorkOrder, makeWorkOrder, readyWorkOrders, reconcileWorkOrders, sealS15Frontier, syncS15WorkOrders, syncWorkflowWorkOrders, loadWorkOrderStore, WorkOrderState } from "./work_orders.mjs";
 import { mediaReviewTransmissionAuthority, PRODUCTION_RECOVERY_CAPABILITY } from "./build_delegation.mjs";
 import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, resolveActiveTargetedSourceReviewOperation, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
 import { S15_EXACT_CONTINUATION_CONTRACT, S15_EXACT_CONTINUATION_REASON, activateExactS15ContinuationMarkers, rebindExactS15SummarySeal, validateExactS15Continuation } from "./s15_recovery_activation.mjs";
@@ -6369,6 +6369,10 @@ export class AutopilotSupervisor {
         return {handled: true, status: "s15-source-deficiency-reviewed", workerCalls: 1, manifestPath, solverOrderId: execution.solverOrderId, manifestSha256: persisted.written.manifestSha256};
       }
       if (status === "solver-pending") {
+        // Failed sibling reviews remain immutable residuals. Reconcile before reading the
+        // solver so a stale dependency-blocked projection can reopen only the matching exact
+        // reviewed-edges-only solver, without replaying any review unit.
+        reconcileWorkOrders({root: this.root, episode: job.episode, jobId: job.jobId, recoveryToken: currentManifest.recoveryToken});
         const solver = storeNow().orders?.[execution.solverOrderId];
         if (!solver || solver.inputs?.recoveryId !== currentManifest.recoveryId || solver.inputs?.recoveryToken !== currentManifest.recoveryToken || solver.inputs?.newOnly !== true) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: "new-only-solver-order-foreign", workerCalls: 0, manifestPath};
         if (solver.status !== WorkOrderState.READY) return {handled: true, status: "s15-source-deficiency-solver-pending", workerCalls: 0, manifestPath, orderStatus: solver.status};
