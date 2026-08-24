@@ -719,6 +719,55 @@ export function requeuePreEgressSourceWorkOrder({root = process.cwd(), episode, 
     return store;
   });
 }
+
+// A bounded materialization adapter may have made one source request and still produce no local
+// artifact (for example, a provider thumbnail can fail while its declared download URL remains
+// usable). Reopen only that exact new-only unit once, with the observed request count recorded;
+// no source work, generic review, or foreign recovery is admitted through this bridge.
+export function requeueExactMaterializationWorkOrder({root = process.cwd(), episode, jobId, id, owner, recoveryToken = null, providerCalls = 0, networkRequests = 0, externalSideEffect = false, fingerprint, classification = "materialization-retryable", message = "exact materialization produced no artifact"} = {}) {
+  return withStoreLock(root, episode, jobId, store => {
+    reconcileRows(root, store, Date.now(), {recoveryToken});
+    const order = store.orders[id];
+    if (!order) throw new Error(`unknown work order: ${id}`);
+    if (order.stage !== "S15" || order.type !== "MATERIALIZE_S15_DEFICIENCY_CANDIDATE" || order.inputs?.newOnly !== true)
+      throw new Error(`materialization retry is limited to exact S15 new-only units: ${id}`);
+    if (!recoveryToken || String(order.inputs?.recoveryToken || "") !== String(recoveryToken) || !order.inputs?.recoveryId || !order.inputs?.purpose || !order.inputs?.frontierDigest || !order.inputs?.batchHash)
+      throw new Error(`materialization retry identity is incomplete for ${id}`);
+    if (Number(providerCalls) !== 0 || ![1, 2].includes(Number(networkRequests)) || externalSideEffect === true)
+      throw new Error(`materialization retry requires zero provider calls, one bounded source fallback window, and no external side effect: ${id}`);
+    if (store.history.some(event => event?.event === "materialization-requeued" && event.orderId === id))
+      throw new Error(`materialization retry already consumed for ${id}`);
+    if (order.status !== WorkOrderState.FAILED && order.status !== WorkOrderState.CLAIMED)
+      throw new Error(`work order ${id} is ${order.status}, not a failed/claimed materialization unit`);
+    if (owner && order.claimedBy && order.claimedBy !== owner) throw new Error(`work order ${id} is claimed by another owner`);
+    const priorStatus = order.status;
+    const retryFingerprint = String(fingerprint || crypto.createHash("sha256").update(JSON.stringify({id, classification, message})).digest("hex"));
+    order.status = WorkOrderState.READY;
+    order.attempts = 0;
+    order.claimedBy = null;
+    order.claimedPid = null;
+    order.claimedAt = null;
+    order.nextEligibleAt = null;
+    order.failure = {classification, message: redact(String(message)), retryFingerprint, providerCalls: Number(providerCalls), networkRequests: Number(networkRequests), externalSideEffect: false};
+    order.updatedAt = now();
+    store.history.push({at: order.updatedAt, event: "materialization-requeued", orderId: id, priorStatus, fingerprint: retryFingerprint, recoveryId: order.inputs.recoveryId, recoveryToken: order.inputs.recoveryToken, providerCalls: Number(providerCalls), networkRequests: Number(networkRequests), externalSideEffect: false});
+    for (const dependent of Object.values(store.orders)) {
+      if (dependent.stage !== "S15" || dependent.inputs?.recoveryToken !== recoveryToken || dependent.inputs?.recoveryId !== order.inputs.recoveryId || dependent.inputs?.purpose !== order.inputs.purpose || String(dependent.inputs?.frontierDigest || "").toLowerCase() !== String(order.inputs.frontierDigest || "").toLowerCase()) continue;
+      if (!(dependent.dependencies || []).includes(id) || dependent.status !== WorkOrderState.BLOCKED || dependent.failure?.classification !== "dependency-blocked") continue;
+      dependent.status = WorkOrderState.PENDING;
+      dependent.attempts = 0;
+      dependent.claimedBy = null;
+      dependent.claimedPid = null;
+      dependent.claimedAt = null;
+      dependent.nextEligibleAt = null;
+      dependent.failure = null;
+      dependent.updatedAt = now();
+      store.history.push({at: dependent.updatedAt, event: "materialization-dependent-reopened", orderId: dependent.id, parentOrderId: id, recoveryId: order.inputs.recoveryId, recoveryToken});
+    }
+    reconcileRows(root, store, Date.now(), {recoveryToken});
+    return store;
+  });
+}
 function recoveryIdentity({episode, recoveryId = null, recoveryToken = null, purpose = null, frontierDigest = null} = {}) {
   const values = {recoveryId, recoveryToken, purpose, frontierDigest};
   const supplied = Object.entries(values).filter(([, value]) => String(value ?? "").trim() !== "");

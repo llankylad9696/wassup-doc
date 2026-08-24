@@ -1484,32 +1484,40 @@ function linkOrCopyAtomic(source,dest) {
   fs.rmSync(dest,{force:true});fs.renameSync(tmp,dest);
 }
 async function reviewSourceObject(selected,{mediaDir,batchHash,expectedKind=selected.mediaType}) {
-  const sourceKey=materializeSourceIdentity(selected),namespace=mediaObjectCachePaths({root:ROOT,batchHash,sourceKey}),{objectDir,indexFile}=namespace;
-  fs.mkdirSync(objectDir,{recursive:true});
-  const reusable=async()=>{
+  // Preview endpoints are preferred for review cost, but a provider may publish a valid
+  // full-size download while its thumbnail route is unavailable. Try each declared rendition
+  // once, preserving a distinct cache identity for the bytes actually reviewed.
+  const reviewUrls = [...new Set([reviewUrlOf(selected), selected.downloadUrl, selected.previewUrl].map(value => String(value || "").trim()).filter(Boolean))];
+  let lastError = null;
+  for (const reviewUrl of reviewUrls) {
+    const sourceKey=materializeSourceIdentity(selected,reviewUrl),namespace=mediaObjectCachePaths({root:ROOT,batchHash,sourceKey}),{objectDir,indexFile}=namespace;
+    fs.mkdirSync(objectDir,{recursive:true});
+    const reusable=async()=>{
+      try {
+        const index=readJson(indexFile),file=path.resolve(objectDir,index.file||"");
+        if(index.schemaVersion!==1||index.batchHash!==batchHash||index.sourceKey!==sourceKey||index.mediaType!==selected.mediaType||!file.startsWith(`${objectDir}${path.sep}`)||!fs.existsSync(file)||memoizedSha256File(file)!==index.mediaSha256||!(await verifyMaterializedKind(file,index.detectedKind||expectedKind)))return null;
+        return {file,objectDir,sourceKey,batchHash,mediaSha256:index.mediaSha256,detectedKind:index.detectedKind};
+      } catch { return null; }
+    };
+    const cached=await reusable();if(cached)return cached;
+    const ext=extnameOf(reviewUrl)|| (selected.mediaType==="video"?".mp4":selected.mediaType==="audio"?".mp3":".bin");
+    const temp=mediaObjectCachePaths({root:ROOT,batchHash,sourceKey,ext,pid:process.pid,nonce:crypto.randomUUID()}).temporaryFile;
     try {
-      const index=readJson(indexFile),file=path.resolve(objectDir,index.file||"");
-      if(index.schemaVersion!==1||index.batchHash!==batchHash||index.sourceKey!==sourceKey||index.mediaType!==selected.mediaType||!file.startsWith(`${objectDir}${path.sep}`)||!fs.existsSync(file)||memoizedSha256File(file)!==index.mediaSha256||!(await verifyMaterializedKind(file,index.detectedKind||expectedKind)))return null;
-      return {file,objectDir,sourceKey,batchHash,mediaSha256:index.mediaSha256,detectedKind:index.detectedKind};
-    } catch { return null; }
-  };
-  const cached=await reusable();if(cached)return cached;
-  const reviewUrl=reviewUrlOf(selected),ext=extnameOf(reviewUrl)|| (selected.mediaType==="video"?".mp4":selected.mediaType==="audio"?".mp3":".bin");
-  const temp=mediaObjectCachePaths({root:ROOT,batchHash,sourceKey,ext,pid:process.pid,nonce:crypto.randomUUID()}).temporaryFile;
-  try {
-    const transfer=selected.provider==="youtube"
-      ? await materializeYoutubeSource(selected.downloadUrl||reviewUrl,temp,{maxDurationSec:300})
-      : await materializeSource(reviewUrl,temp,{maxBytes:selected.mediaType==="video"?150_000_000:selected.mediaType==="audio"?250_000_000:40_000_000,timeoutMs:selected.mediaType==="video"?120000:180000,expectedKind});
-    if(!(await verifyMaterializedKind(temp,transfer.detectedKind||expectedKind)))throw new Error(`materialized ${selected.mediaType} object failed kind verification`);
-    const mediaSha256=memoizedSha256File(temp),file=mediaObjectCachePaths({root:ROOT,batchHash,sourceKey,mediaSha256,ext}).sourceFile;
-    if(fs.existsSync(file)){
-      if(memoizedSha256File(file)!==mediaSha256||!(await verifyMaterializedKind(file,transfer.detectedKind||expectedKind)))fs.rmSync(file,{force:true});
-      else { fs.rmSync(temp,{force:true});writeJson(indexFile,{schemaVersion:1,batchHash,sourceKey,mediaType:selected.mediaType,detectedKind:transfer.detectedKind||selected.mediaType,mediaSha256,file:path.basename(file),updatedAt:timestamp()});return {file,objectDir,sourceKey,batchHash,mediaSha256,detectedKind:transfer.detectedKind||selected.mediaType}; }
-    }
-    fs.renameSync(temp,file);
-    writeJson(indexFile,{schemaVersion:1,batchHash,sourceKey,mediaType:selected.mediaType,detectedKind:transfer.detectedKind||selected.mediaType,mediaSha256,file:path.basename(file),updatedAt:timestamp()});
-    return {file,objectDir,sourceKey,batchHash,mediaSha256,detectedKind:transfer.detectedKind||selected.mediaType};
-  } catch(error) { fs.rmSync(temp,{force:true});throw error; }
+      const transfer=selected.provider==="youtube"
+        ? await materializeYoutubeSource(selected.downloadUrl||reviewUrl,temp,{maxDurationSec:300})
+        : await materializeSource(reviewUrl,temp,{maxBytes:selected.mediaType==="video"?150_000_000:selected.mediaType==="audio"?250_000_000:40_000_000,timeoutMs:selected.mediaType==="video"?120000:180000,expectedKind});
+      if(!(await verifyMaterializedKind(temp,transfer.detectedKind||expectedKind)))throw new Error(`materialized ${selected.mediaType} object failed kind verification`);
+      const mediaSha256=memoizedSha256File(temp),file=mediaObjectCachePaths({root:ROOT,batchHash,sourceKey,mediaSha256,ext}).sourceFile;
+      if(fs.existsSync(file)){
+        if(memoizedSha256File(file)!==mediaSha256||!(await verifyMaterializedKind(file,transfer.detectedKind||expectedKind)))fs.rmSync(file,{force:true});
+        else { fs.rmSync(temp,{force:true});writeJson(indexFile,{schemaVersion:1,batchHash,sourceKey,mediaType:selected.mediaType,detectedKind:transfer.detectedKind||selected.mediaType,mediaSha256,file:path.basename(file),updatedAt:timestamp()});return {file,objectDir,sourceKey,batchHash,mediaSha256,detectedKind:transfer.detectedKind||selected.mediaType}; }
+      }
+      fs.renameSync(temp,file);
+      writeJson(indexFile,{schemaVersion:1,batchHash,sourceKey,mediaType:selected.mediaType,detectedKind:transfer.detectedKind||selected.mediaType,mediaSha256,file:path.basename(file),updatedAt:timestamp()});
+      return {file,objectDir,sourceKey,batchHash,mediaSha256,detectedKind:transfer.detectedKind||selected.mediaType};
+    } catch(error) { fs.rmSync(temp,{force:true}); lastError = error; }
+  }
+  throw lastError || new Error(`no materialization URL is available for ${selected.id || "candidate"}`);
 }
 // Raw source objects are shared by every alias in a current shortlist batch. Cache the costly
 // *review* rendition beside that object too: strips, waveforms, previews, and the YouTube

@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {WorkOrderState,claimWorkOrder,completeWorkOrder,deferWorkOrder,ensureWorkOrders,failWorkOrder,loadWorkOrderStore,makeWorkOrder,planReadyWorkOrderRoutes,planWorkOrderRoute,reconcileWorkOrders,readyWorkOrders,requeuePreEgressSourceWorkOrder,runReadyWorkOrders,sealS15Frontier,s15WorkOrderPlan,syncS15WorkOrders,syncWorkflowWorkOrders,workOrderPath} from "./lib/work_orders.mjs";
+import {WorkOrderState,claimWorkOrder,completeWorkOrder,deferWorkOrder,ensureWorkOrders,failWorkOrder,loadWorkOrderStore,makeWorkOrder,planReadyWorkOrderRoutes,planWorkOrderRoute,reconcileWorkOrders,readyWorkOrders,requeueExactMaterializationWorkOrder,requeuePreEgressSourceWorkOrder,runReadyWorkOrders,sealS15Frontier,s15WorkOrderPlan,syncS15WorkOrders,syncWorkflowWorkOrders,workOrderPath} from "./lib/work_orders.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"work-orders-")),episode="EP742",jobId="fixture-job";
 fs.mkdirSync(path.join(root,"build","config"),{recursive:true});
@@ -431,6 +431,13 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
   claimWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:materialization.id, owner:"pre-egress-materialization-worker-final", recoveryToken});
   completeWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:materialization.id, owner:"pre-egress-materialization-worker-final", recoveryToken, result:{kind:"candidate-materialized", artifactHash:"e".repeat(64)}});
   assert.equal(loadWorkOrderStore({root, episode:"EP002", jobId:"pre-egress-job"}).orders[materialization.id].status, WorkOrderState.COMPLETED, "the retried exact materialization unit completes without a new recovery");
+  const fallbackMaterialization = makeWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", stage:"S15", type:"MATERIALIZE_S15_DEFICIENCY_CANDIDATE", inputs:{...identity, allocationId:"pre-egress", candidateId:"brandfetch:pre-egress-fallback", sourceWorkId:source.inputs.sourceWorkId, queryHash:"c".repeat(64), reviewContract:"media-review-v4", newOnly:true, artifactHash:null, artifactPath:null}, dependencies:[frontier.id], allowedCapabilities:["artifact-materialization"], completionContract:{validation:"s15-deficiency-candidate-artifact-v1", exactFrontierRequired:true, artifactHashMayBeEstablished:true}, attemptPolicy:{maxAttempts:1}});
+  ensureWorkOrders({root, episode:"EP002", jobId:"pre-egress-job", recoveryToken, orders:[fallbackMaterialization]});
+  claimWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:fallbackMaterialization.id, owner:"pre-egress-materialization-fallback", recoveryToken});
+  failWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:fallbackMaterialization.id, owner:"pre-egress-materialization-fallback", recoveryToken, classification:"materialization-missing-artifact", message:"preview request returned no review artifact"});
+  store = requeueExactMaterializationWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:fallbackMaterialization.id, recoveryToken, providerCalls:0, networkRequests:1, externalSideEffect:false, fingerprint:"f".repeat(64), message:"bounded direct-download fallback is available"});
+  assert.equal(store.orders[fallbackMaterialization.id].status, WorkOrderState.READY, "one typed provider-response fallback reopens only the exact materialization unit");
+  assert.throws(() => requeueExactMaterializationWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:fallbackMaterialization.id, recoveryToken, providerCalls:0, networkRequests:1, externalSideEffect:false, fingerprint:"f".repeat(64), message:"bounded direct-download fallback is available"}), /retry already consumed/, "materialization fallback cannot amplify after its one retry");
   fs.rmSync(root, {recursive:true, force:true});
 }
 
