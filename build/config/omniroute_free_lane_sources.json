@@ -267,6 +267,53 @@
       "resetSemantics": "Free-account quota refreshes weekly; capacity and workload availability can vary, and no fixed RPM/TPM/RPD is published",
       "freeStatus": "conditional",
       "longTermFree": "conditional"
+    },
+    "bluesminds": {
+      "verifiedAt": "2026-08-24",
+      "staleAfterSeconds": 604800,
+      "urls": [
+        "https://doc.bluesminds.com/",
+        "https://doc.bluesminds.com/docs/features/provider-routing",
+        "https://doc.bluesminds.com/docs/models"
+      ],
+      "freeTier": "The official pricing page documents a permanent Free plan with 20 RPM, 300 requests/day and 500 signup credits; model access and context are limited, and the live console/plan is authoritative for the connected account.",
+      "limits": {
+        "scope": "account-plan-model",
+        "rpm": 20,
+        "rpd": 300,
+        "tpm": "not-published"
+      },
+      "publishedExamples": [
+        {
+          "label": "permanent Free plan",
+          "rpm": 20,
+          "rpd": 300,
+          "signupCredits": 500,
+          "source": "pricing"
+        }
+      ],
+      "resetSemantics": "The pricing page publishes a daily request ceiling but not a reset timezone; use live account/console telemetry.",
+      "docsDiscrepancy": "BluesMinds FAQ/principles pages differ on some paid-plan RPM values; this registry uses the pricing page for the Free plan and never infers paid capacity.",
+      "freeStatus": "conditional",
+      "longTermFree": "conditional"
+    },
+    "agentrouter": {
+      "verifiedAt": "2026-08-24",
+      "staleAfterSeconds": 604800,
+      "urls": [
+        "https://docs.agentrouter.to/welcome",
+        "https://docs.agentrouter.to/quickstart"
+      ],
+      "freeTier": "Official docs describe AgentRouter as a gateway for paid APIs with wallet/credit settlement; no durable free RPM, TPM or RPD quota is published.",
+      "limits": {
+        "scope": "account-wallet-route",
+        "rpm": "not-published",
+        "tpm": "not-published",
+        "rpd": "not-published"
+      },
+      "resetSemantics": "Wallet and usage endpoints are authoritative; no fixed free reset is documented.",
+      "freeStatus": "not-free",
+      "longTermFree": false
     }
   }
 }

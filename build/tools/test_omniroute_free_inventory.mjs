@@ -90,6 +90,11 @@ assert.equal(docs.openrouter.publishedExamples.find(row => row.creditsThresholdU
 assert(docs.openrouter.urls.includes("https://openrouter.ai/blog/tutorials/free-llm-apis-compared/"));
 assert.match(docs.antigravity.freeTier, /weekly refresh/i);
 assert.equal(docs.antigravity.limits.rpm, "not-published");
+assert.equal(docs.bluesminds.publishedExamples[0].rpm, 20);
+assert.equal(docs.bluesminds.publishedExamples[0].rpd, 300);
+assert.equal(docs.bluesminds.freeStatus, "conditional");
+assert.equal(docs.agentrouter.freeStatus, "not-free");
+assert.equal(docs.agentrouter.limits.rpm, "not-published");
 assert.match(inventory.evidenceHash, /^[a-f0-9]{64}$/);
 assert(!JSON.stringify(inventory).includes("redacted-secret"));
 console.log("test_omniroute_free_inventory: PASS (read-only discovery, documented limits, disabled-by-default candidates, no secret or routing mutation)");
