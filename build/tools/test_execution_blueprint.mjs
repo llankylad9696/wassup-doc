@@ -216,6 +216,9 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
 "build/tools/test_recovery_resume.mjs", // pure temporary-directory fixture; exercises recovery routing without a real episode
   "build/tools/test_autopilot_supervisor.mjs", // pure temporary-directory supervisor fixture; uses explicit readable synthetic episode IDs only
   "build/tools/test_work_orders.mjs", // pure temporary-directory durable work-order fixture; uses explicit readable synthetic episode IDs only
+  "build/tools/test_review_provider_pool.mjs", // isolated provider-bound S15 fixture; EP900 appears only in a recovery-token boundary assertion
+  "build/tools/test_s15_deficiency_successor.mjs", // isolated bounded EP002 source-successor fixture; no production episode is invoked
+  "build/tools/test_s15_source_deficiency_eligibility.mjs", // isolated EP900 source-successor fixture; exact incident identity is temporary and fail-closed
   "build/tools/test_phase35_defect004.mjs", // pure temporary-directory real-map fixture; no production episode is invoked
   "build/tools/test_zero_touch_delivery.mjs", // pure temporary-directory S26-S30 fixture; EP900 is never invoked
   "build/tools/lib/autopilot_supervisor.mjs", // bounded, Sol-authorized EP002 S15 recovery adapter; exact incident identity is fail-closed and not the normal episode route
