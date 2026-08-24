@@ -329,6 +329,70 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
   fs.rmSync(root, {recursive:true, force:true});
 }
 
+// A current exact wrapper that exhausted its bounded budget only through typed deferrals may be
+// reclaimed once. The reclaim preserves the immutable max-attempt policy but exposes exactly one
+// final claim; foreign/semantic terminal failures and a second exhaustion remain terminal.
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "work-orders-s15-exact-defer-reclaim-"));
+  const batchHash = "e".repeat(64), sealedToken = "s15-frontier-exact-defer-sealed";
+  const identity = {
+    batchHash,
+    recoveryId: "S15R-EP002-ee48198d-8539db52-6ddc62bc",
+    recoveryToken: "s15-recovery-exact-defer-reclaim-v2",
+    purpose: "candidate-review",
+    frontierDigest: "2".repeat(64),
+  };
+  sealS15Frontier({root, episode:"EP002", jobId:"exact-defer-reclaim-job", batchHash, frontierToken:sealedToken, reason:"typed-review-frontier-exhausted-v1"});
+  let store = syncWorkflowWorkOrders({
+    root,
+    episode:"EP002",
+    jobId:"exact-defer-reclaim-job",
+    stage:"S15",
+    recoveryToken:identity.recoveryToken,
+    recoveryIdentity:identity,
+    workflow:[{id:"exact-defer-parent", kind:"provider-review", packageScript:"media:review:llm"}],
+  });
+  const parent = Object.values(store.orders).find(order => order.inputs?.stepId === "exact-defer-parent");
+  assert.equal(parent.status, WorkOrderState.READY, "typed-deferral exact wrapper starts runnable");
+  claimWorkOrder({root, episode:"EP002", jobId:"exact-defer-reclaim-job", id:parent.id, owner:"exact-defer-worker-1"});
+  deferWorkOrder({root, episode:"EP002", jobId:"exact-defer-reclaim-job", id:parent.id, owner:"exact-defer-worker-1", nextEligibleAt:"2000-01-01T00:00:00.000Z", reason:"provider cooldown"});
+  claimWorkOrder({root, episode:"EP002", jobId:"exact-defer-reclaim-job", id:parent.id, owner:"exact-defer-worker-2"});
+  deferWorkOrder({root, episode:"EP002", jobId:"exact-defer-reclaim-job", id:parent.id, owner:"exact-defer-worker-2", nextEligibleAt:"2000-01-01T00:00:00.000Z", reason:"provider cooldown"});
+  store = loadWorkOrderStore({root, episode:"EP002", jobId:"exact-defer-reclaim-job"});
+  assert.equal(store.orders[parent.id].status, WorkOrderState.FAILED, "two expired typed deferrals terminalize the wrapper");
+  assert.equal(store.orders[parent.id].failure.classification, "attempt-exhausted", "typed deferral exhaustion remains typed before reclaim");
+  assert.equal(store.history.filter(event => event.event === "deferred" && event.orderId === parent.id).length, 2, "history proves both attempts were deferrals");
+  store = syncWorkflowWorkOrders({
+    root,
+    episode:"EP002",
+    jobId:"exact-defer-reclaim-job",
+    stage:"S15",
+    recoveryToken:identity.recoveryToken,
+    recoveryIdentity:identity,
+    workflow:[{id:"exact-defer-parent", kind:"provider-review", packageScript:"media:review:llm"}],
+  });
+  assert.equal(store.orders[parent.id].status, WorkOrderState.READY, "same exact identity reclaims only typed-deferral exhaustion");
+  assert.equal(store.orders[parent.id].attempts, 1, "reclaim exposes one final bounded claim");
+  assert.equal(store.orders[parent.id].attemptPolicy.maxAttempts, 2, "reclaim does not mutate the immutable attempt policy");
+  assert.equal(store.orders[parent.id].failure.reclaimReason, "typed-deferral-attempt-exhausted", "reclaim reason is durable and typed");
+  assert.equal(store.history.filter(event => event.event === "exact-workflow-reclaimed" && event.orderId === parent.id).length, 1, "typed-deferral reclaim is recorded once");
+  store = syncWorkflowWorkOrders({
+    root,
+    episode:"EP002",
+    jobId:"exact-defer-reclaim-job",
+    stage:"S15",
+    recoveryToken:identity.recoveryToken,
+    recoveryIdentity:identity,
+    workflow:[{id:"exact-defer-parent", kind:"provider-review", packageScript:"media:review:llm"}],
+  });
+  assert.equal(store.orders[parent.id].status, WorkOrderState.READY, "restart leaves the one-time reclaimed wrapper runnable without amplification");
+  assert.equal(store.orders[parent.id].attempts, 1, "restart does not reset or expand the final bounded claim");
+  claimWorkOrder({root, episode:"EP002", jobId:"exact-defer-reclaim-job", id:parent.id, owner:"exact-defer-worker-final"});
+  completeWorkOrder({root, episode:"EP002", jobId:"exact-defer-reclaim-job", id:parent.id, owner:"exact-defer-worker-final", result:{ok:true}});
+  assert.equal(loadWorkOrderStore({root, episode:"EP002", jobId:"exact-defer-reclaim-job"}).orders[parent.id].status, WorkOrderState.COMPLETED, "the final bounded claim completes normally");
+  fs.rmSync(root, {recursive:true, force:true});
+}
+
 fs.rmSync(workflowRoot,{recursive:true,force:true});
 fs.rmSync(s15Root,{recursive:true,force:true});
 fs.rmSync(root,{recursive:true,force:true});

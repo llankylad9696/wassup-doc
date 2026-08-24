@@ -358,19 +358,37 @@ function reclaimExactWorkflowRows(store, identities = []) {
   for (const identity of identities) {
     const exact = Object.values(store.orders).filter(order => sameExactRecoveryIdentity(order, identity) && order.type === "RUN_STAGE_WORKFLOW");
     for (const order of exact) {
-      if (order.status !== WorkOrderState.FAILED || order.failure?.classification !== "workflow-step-failed") continue;
+      if (order.status !== WorkOrderState.FAILED || !["workflow-step-failed", "attempt-exhausted"].includes(order.failure?.classification)) continue;
       const alreadyReclaimed = store.history.some(event => event?.event === "exact-workflow-reclaimed" && event.orderId === order.id && event.recoveryToken === identity.recoveryToken);
       if (alreadyReclaimed) continue;
       const priorFailure = order.failure;
+      const priorAttempts = Math.max(0, Number(order.attempts || 0));
+      const maxAttempts = Math.max(1, Number(order.attemptPolicy?.maxAttempts || 1));
+      const history = store.history.filter(event => event?.orderId === order.id);
+      const deferredAttempts = history.filter(event => event?.event === "deferred").length;
+      const exhaustedByTypedDefers = order.failure?.classification === "attempt-exhausted" &&
+        priorAttempts >= maxAttempts && deferredAttempts === priorAttempts &&
+        !history.some(event => event?.event === "failed" || event?.event === "stale-claim-failed");
+      if (order.failure?.classification === "attempt-exhausted" && !exhaustedByTypedDefers) continue;
       order.status = WorkOrderState.READY;
       order.claimedBy = null;
       order.claimedPid = null;
       order.claimedAt = null;
       order.nextEligibleAt = null;
+      // An exhausted wrapper has consumed its declared budget. Reclaiming it grants exactly one
+      // final bounded claim while preserving the immutable attempt policy and the full prior
+      // history. A second exhaustion is not reclaimable because the durable reclaim marker below
+      // makes this bridge single-use for the exact recovery token.
+      if (exhaustedByTypedDefers) order.attempts = Math.max(0, maxAttempts - 1);
       order.failure = {
         classification: "exact-workflow-reclaimed",
         message: "current exact S15 workflow wrapper reclaimed after a durable step failure",
         priorFailure,
+        ...(exhaustedByTypedDefers ? {
+          reclaimReason: "typed-deferral-attempt-exhausted",
+          exhaustedAttempts: priorAttempts,
+          maxAttempts,
+        } : {}),
       };
       order.updatedAt = now();
       store.history.push({
@@ -383,6 +401,11 @@ function reclaimExactWorkflowRows(store, identities = []) {
         purpose: identity.purpose,
         frontierDigest: identity.frontierDigest,
         priorFailure,
+        ...(exhaustedByTypedDefers ? {
+          reclaimReason: "typed-deferral-attempt-exhausted",
+          exhaustedAttempts: priorAttempts,
+          maxAttempts,
+        } : {}),
       });
     }
     for (const order of exact) {
