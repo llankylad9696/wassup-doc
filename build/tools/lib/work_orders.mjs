@@ -115,6 +115,30 @@ function inputDrift(root, order) {
   } catch (error) { return error.message; }
 }
 
+// A pre-egress source requeue is bounded by the immutable strategy that produced the
+// work-order row, not by the transient launcher/error fingerprint supplied by the caller.
+// Keep the complete input envelope in the key so a provider/candidate is never globally
+// circuit-broken and a fresh exact recovery identity remains independent.  The order id is
+// deliberately omitted: it is derived from this same immutable envelope and would prevent
+// durable history from recognizing an equivalent row after a restart/reconciliation.
+function sourceStrategyKey(order = {}) {
+  return digest({stage: order.stage || null, type: order.type || null, inputs: canonical(redact(order.inputs || {}))});
+}
+
+function sourceStrategyFingerprint(order, strategyKey) {
+  const explicit = String(order?.inputs?.strategyFingerprint || "").trim();
+  return explicit || strategyKey;
+}
+
+function priorSourceStrategyRequeues(store, order, strategyKey) {
+  return store.history.filter(event => {
+    if (event?.event !== "pre-egress-requeued") return false;
+    const historicalOrder = store.orders[event.orderId];
+    const historicalKey = event.strategyKey || (historicalOrder ? sourceStrategyKey(historicalOrder) : null);
+    return historicalKey === strategyKey;
+  }).length;
+}
+
 function ownerPid(order = {}) {
   const explicit = Number(order.claimedPid);
   if (Number.isInteger(explicit) && explicit > 0) return explicit;
@@ -666,10 +690,12 @@ export function failWorkOrder({root = process.cwd(), episode, jobId, id, owner, 
 }
 
 // A package launcher/validator can fail before a provider call or external side effect.  That
-// boundary is retryable under the same sealed source generation exactly once; resetting the
-// attempt counter is safe only when the immutable source identity and zero-egress proof still
-// match.  A repeated fingerprint is circuit-dead rather than a hidden third attempt.  The exact
-// source and metadata-only materialization orders share this bridge; generic S15 work does not.
+// boundary is retryable under the same sealed source generation for at most two zero-yield
+// outcomes; resetting the attempt counter is safe only when the immutable source identity and
+// zero-egress proof still match.  A repeated fingerprint or exhausted strategy is circuit-dead
+// rather than a hidden third attempt.  The exact source and metadata-only materialization orders
+// share this bridge; generic S15 work does not.  Materialization retains its stricter one-shot
+// fallback guard below.
 export function requeuePreEgressSourceWorkOrder({root = process.cwd(), episode, jobId, id, owner, recoveryToken = null, providerCalls = 0, networkRequests = 0, externalSideEffect = false, fingerprint, classification = "pre-egress-retryable", message = "pre-egress source execution failed before provider dispatch"} = {}) {
   return withStoreLock(root, episode, jobId, store => {
     reconcileRows(root, store, Date.now(), {recoveryToken});
@@ -688,6 +714,10 @@ export function requeuePreEgressSourceWorkOrder({root = process.cwd(), episode, 
     const retryFingerprint = String(fingerprint || crypto.createHash("sha256").update(JSON.stringify({id, classification, message})).digest("hex"));
     if (store.history.some(event => event?.event === "pre-egress-requeued" && event.orderId === id && event.fingerprint === retryFingerprint))
       throw new Error(`pre-egress retry fingerprint already consumed for ${id}`);
+    const strategyKey = sourceStrategyKey(order);
+    const strategyFingerprint = sourceStrategyFingerprint(order, strategyKey);
+    if (sourceOrder && priorSourceStrategyRequeues(store, order, strategyKey) >= 2)
+      throw new Error(`pre-egress retry strategy fingerprint exhausted after two zero-yield outcomes for ${id}`);
     if (order.status !== WorkOrderState.FAILED && order.status !== WorkOrderState.CLAIMED) throw new Error(`work order ${id} is ${order.status}, not a failed/claimed pre-egress exact order`);
     if (owner && order.claimedBy && order.claimedBy !== owner) throw new Error(`work order ${id} is claimed by another owner`);
     const priorStatus = order.status;
@@ -699,7 +729,7 @@ export function requeuePreEgressSourceWorkOrder({root = process.cwd(), episode, 
     order.nextEligibleAt = null;
     order.failure = {classification, message: redact(String(message)), retryFingerprint, providerCalls: 0, networkRequests: 0, externalSideEffect: false};
     order.updatedAt = now();
-    store.history.push({at: order.updatedAt, event: "pre-egress-requeued", orderId: id, priorStatus, fingerprint: retryFingerprint, recoveryId: order.inputs.recoveryId, recoveryToken: order.inputs.recoveryToken});
+    store.history.push({at: order.updatedAt, event: "pre-egress-requeued", orderId: id, priorStatus, fingerprint: retryFingerprint, strategyFingerprint, strategyKey, batchHash: order.inputs.batchHash, recoveryId: order.inputs.recoveryId, recoveryToken: order.inputs.recoveryToken, purpose: order.inputs.purpose, frontierDigest: order.inputs.frontierDigest});
     // A failed source parent may have terminalized its exact frontier dependent. Reopen only
     // same-token dependency-blocked S15 rows; unrelated work and generic wrappers stay intact.
     for (const dependent of Object.values(store.orders)) {
