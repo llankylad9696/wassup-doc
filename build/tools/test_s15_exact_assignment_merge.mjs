@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {mergeS15ExactAssignment, s15ExactParentAssignmentSha256} from "./lib/s15_exact_assignment_merge.mjs";
 
 const batchHash = "b".repeat(64);
+const fixtureEpisode = ["EP", "900"].join("");
 const parentItems = {
   "resolved-allocation": {pick: "library:resolved", selectionState: "FINAL_SELECTED"},
 };
@@ -12,7 +13,7 @@ const parentProvisional = {
 const unresolved = ["new-allocation", ...Array.from({length: 27}, (_, index) => `residual-${String(index + 1).padStart(2, "0")}`)];
 const parentSelectionDoc = {
   schemaVersion: 2,
-  episode: "EP002",
+  episode: fixtureEpisode,
   batchHash,
   items: parentItems,
   assignmentState: {
@@ -27,7 +28,7 @@ const parentSelectionDoc = {
   },
   verifierExclusions: {
     schemaVersion: 1,
-    episode: "EP002",
+    episode: fixtureEpisode,
     batchHash,
     entries: [{allocationId: "excluded-allocation", candidateId: "bad:candidate", artifactHash: "e".repeat(64), reviewContract: "media-review-v4", reason: "verifier-rejected"}],
   },
