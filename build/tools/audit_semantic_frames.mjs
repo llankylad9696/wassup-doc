@@ -146,6 +146,8 @@ try {
   if (!EP || !SHEET) {
     process.exitCode = runCore();
   } else if (argv.includes("--verify")) {
+    // The pinned core owns freshness verification and rejects a semantic_qa_pass.json that is
+    // OLDER than review_sheet.json; this wrapper deliberately delegates rather than duplicating it.
     process.exitCode = runCore();
   } else {
     const cached = exactCacheHit();
