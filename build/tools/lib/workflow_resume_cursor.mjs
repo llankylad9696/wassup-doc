@@ -217,7 +217,7 @@ function currentCheckpointState({root, stage, step, order, episode}) {
   const resolvedPackage = text(step.packageScript);
   const orderPackage = text(order?.inputs?.packageScript);
   const resolvedArgs = Array.isArray(step.args) ? step.args : [];
-  const orderArgs = Array.isArray(order?.inputs?.args) ? order.inputs.args : [];
+  const orderArgs = resolveEpisodeTokens(Array.isArray(order?.inputs?.args) ? order.inputs.args : [], episode);
   if (resolvedPackage !== orderPackage || stable(resolvedArgs) !== stable(orderArgs)) {
     return {ok: false, reason: "workflow package/arguments changed since the order was created"};
   }
@@ -274,13 +274,70 @@ function resetOrder(order) {
   order.updatedAt = new Date().toISOString();
 }
 
-function dependentWorkflowIds(store, roots) {
+function stageRequirementIds(stage = {}) {
+  return [...new Set((Array.isArray(stage.requires) ? stage.requires : [])
+    .map(value => /^S\d{2}/i.exec(text(value))?.[0]?.toUpperCase())
+    .filter(Boolean))];
+}
+
+function transitiveDependentStages(map, roots) {
+  const stages = Array.isArray(map?.stages) ? map.stages : [];
+  const dependents = new Map(stages.map(stage => [text(stage?.id), new Set()]));
+  for (const stage of stages) {
+    for (const requirement of stageRequirementIds(stage)) {
+      if (!dependents.has(requirement)) dependents.set(requirement, new Set());
+      dependents.get(requirement).add(text(stage.id));
+    }
+  }
+  const affected = new Set();
+  const queue = [...new Set(roots.map(text).filter(Boolean))];
+  while (queue.length) {
+    const stageId = queue.shift();
+    for (const dependent of dependents.get(stageId) || []) {
+      if (affected.has(dependent)) continue;
+      affected.add(dependent);
+      queue.push(dependent);
+    }
+  }
+  return affected;
+}
+
+function workflowStepIndex(stage, stepId) {
+  const index = stageWorkflow(stage).findIndex(step => text(step?.id) === text(stepId));
+  return index < 0 ? Number.MAX_SAFE_INTEGER : index;
+}
+
+/**
+ * Return exactly the workflow orders whose validity depends on one or more root orders.
+ * Work-order dependencies cover steps within one synchronized stage, while the execution map
+ * owns cross-stage dependencies (including branches such as independent S19/S20 -> S21).
+ */
+export function workflowDependentOrderIds({store, map, rootOrderIds = []} = {}) {
+  const roots = [...new Set(rootOrderIds.map(text).filter(Boolean))];
   const affected = new Set(roots);
+  const stages = new Map((Array.isArray(map?.stages) ? map.stages : []).map(stage => [text(stage?.id), stage]));
+  const rows = Object.values(store?.orders || {}).filter(order => order?.type === "RUN_STAGE_WORKFLOW");
+
+  for (const rootId of roots) {
+    const root = store?.orders?.[rootId];
+    if (!root || root.type !== "RUN_STAGE_WORKFLOW") continue;
+    const stage = stages.get(text(root.stage));
+    const rootIndex = workflowStepIndex(stage, root?.inputs?.stepId);
+    for (const order of rows) {
+      if (text(order.stage) !== text(root.stage)) continue;
+      if (workflowStepIndex(stage, order?.inputs?.stepId) >= rootIndex) affected.add(order.id);
+    }
+    const dependentStages = transitiveDependentStages(map, [root.stage]);
+    for (const order of rows) if (dependentStages.has(text(order.stage))) affected.add(order.id);
+  }
+
+  // Preserve explicit work-order edges as an additional source of truth, including older stores
+  // whose stage metadata predates the current execution-map dependency declarations.
   let changed = true;
   while (changed) {
     changed = false;
-    for (const order of Object.values(store.orders || {})) {
-      if (order?.type !== "RUN_STAGE_WORKFLOW" || affected.has(order.id)) continue;
+    for (const order of rows) {
+      if (affected.has(order.id)) continue;
       if ((order.dependencies || []).some(id => affected.has(id))) {
         affected.add(order.id);
         changed = true;
@@ -321,7 +378,7 @@ function processStore({root, store, map, episode, mutate}) {
     else report.valid += 1;
   }
   if (!invalidRoots.size) return report;
-  const affected = dependentWorkflowIds(store, invalidRoots.keys());
+  const affected = workflowDependentOrderIds({store, map, rootOrderIds: [...invalidRoots.keys()]});
   for (const id of [...affected].sort()) {
     const order = store.orders[id];
     if (!order) continue;
