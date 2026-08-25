@@ -5,12 +5,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import {compileS15RestoredResidualContinuation} from "./lib/s15_restored_residual_continuation.mjs";
+import {compileS15RestoredResidualSupervisorHandoff} from "./lib/s15_restored_residual_supervisor_handoff.mjs";
 import {
   S15_RECOVERY_CONTINUATION_BATCH,
   S15_RECOVERY_CONTINUATION_FRONTIER,
   S15_RECOVERY_CONTINUATION_ID,
+  S15_RECOVERY_CONTINUATION_PATH,
 } from "./lib/s15_recovery_continuation.mjs";
+import {validateExactS15Continuation} from "./lib/s15_recovery_activation.mjs";
 import {s15ExactProviderFreeContinuationEligibility} from "./lib/autopilot_supervisor.mjs";
 import {loadWorkOrderStore} from "./lib/work_orders.mjs";
 import {
@@ -158,7 +160,7 @@ function fixture({hydrateSelections = true} = {}) {
 {
   const state = fixture({hydrateSelections: true});
   const jobId = "restored-residual-provider-free-fixture";
-  const result = compileS15RestoredResidualContinuation({
+  const result = compileS15RestoredResidualSupervisorHandoff({
     root: state.root,
     jobId,
     lookupVerdictsByContent: input => input.contentSha256 === state.artifactHash ? [{verdict: state.verdict}] : [],
@@ -167,6 +169,7 @@ function fixture({hydrateSelections = true} = {}) {
   });
   assert.equal(result.eligible, true, `hydrated restored residual compiles provider-free: ${JSON.stringify(result)}`);
   assert.equal(result.status, "restored-residual-continuation-compiled");
+  assert.equal(result.manifestPath, S15_RECOVERY_CONTINUATION_PATH, "restored residual is published at the canonical supervisor manifest path");
   assert.equal(result.providerCalls, 0);
   assert.equal(result.networkRequests, 0);
   assert.equal(result.transmissionOpened, false);
@@ -182,6 +185,27 @@ function fixture({hydrateSelections = true} = {}) {
   assert.equal(eligibility.eligible, true, `compiled exact continuation is provider-free despite a non-empty sourceWorkId: ${JSON.stringify(eligibility)}`);
   assert.equal(eligibility.counts.activeMissingUnits, 0);
   assert.equal(eligibility.counts.evidenceBearingUnits, 1);
+  const activation = validateExactS15Continuation({
+    root: state.root,
+    job: {
+      episode: state.episode,
+      jobId,
+      state: {
+        status: "failed-nonretryable",
+        lastProgressStage: "S14",
+        failure: {
+          stage: "S15",
+          classification: "review-resourcing-exhausted",
+          message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld",
+          batchHash: S15_RECOVERY_CONTINUATION_BATCH,
+        },
+      },
+    },
+    authority: {ok: true, commit: true, pinnedBy: "user"},
+  });
+  assert.equal(activation.eligible, true, `canonical restored manifest is accepted by the existing supervisor activation contract: ${JSON.stringify(activation)}`);
+  assert.equal(activation.manifestPath, S15_RECOVERY_CONTINUATION_PATH);
+  assert.equal(activation.transmissionEligible, false, "activation remains provider-closed before the provider-free drain");
   const store = loadWorkOrderStore({root: state.root, episode: state.episode, jobId});
   const currentOrders = Object.values(store.orders).filter(order => order.inputs?.recoveryToken === result.manifest.recoveryToken);
   assert.ok(currentOrders.some(order => order.type === "SOLVE_S15_ASSIGNMENT"), "existing exact global solver ownership is reused");
@@ -196,7 +220,7 @@ function fixture({hydrateSelections = true} = {}) {
 {
   const state = fixture({hydrateSelections: false});
   const jobId = "restored-residual-hydration-pending-fixture";
-  const result = compileS15RestoredResidualContinuation({
+  const result = compileS15RestoredResidualSupervisorHandoff({
     root: state.root,
     jobId,
     lookupVerdictsByContent: input => input.contentSha256 === state.artifactHash ? [{verdict: state.verdict}] : [],
@@ -212,7 +236,7 @@ function fixture({hydrateSelections = true} = {}) {
 {
   const state = fixture({hydrateSelections: false});
   const jobId = "restored-residual-external-review-pending-fixture";
-  const result = compileS15RestoredResidualContinuation({
+  const result = compileS15RestoredResidualSupervisorHandoff({
     root: state.root,
     jobId,
     lookupVerdictsByContent: () => [],
