@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import {compileS15RestoredResidualContinuation} from "./lib/s15_restored_residual_continuation.mjs";
+import {compileS15RestoredResidualSupervisorHandoff} from "./lib/s15_restored_residual_supervisor_handoff.mjs";
 
 const args = process.argv.slice(2);
 const value = flag => {
@@ -24,5 +24,5 @@ optionalPath("--plan-summary", "planSummaryPath");
 optionalPath("--exact-summary", "exactSummaryPath");
 optionalPath("--manifest", "manifestPath");
 
-const result = compileS15RestoredResidualContinuation(options);
+const result = compileS15RestoredResidualSupervisorHandoff(options);
 process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
