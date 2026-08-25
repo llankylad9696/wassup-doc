@@ -7,6 +7,15 @@ import {sealS15MissingReviewScope, assessS15StoredVerdict, s15ReviewUnitKey} fro
 import {isS15VerifierEdgeExcluded} from "./s15_verifier_exclusions.mjs";
 import {CANDIDATE_STATE, planExpansion} from "./review_frontier.mjs";
 import {hydrateStoredSelectionEvidence} from "./terminal_assignment.mjs";
+import {
+  buildReviewAdmissibilityManifest,
+  buildReviewExecutionManifest,
+  buildSelectionProjectionManifest,
+  executionContractSha256,
+  reviewAdmissibilityContractSha256,
+  resolveReviewContractIdentity,
+  selectionProjectionSha256,
+} from "./review_contract_identity.mjs";
 
 export const S15_RESTORED_RESIDUAL_PLAN_KIND = "s15-restored-residual-plan-v1";
 export const S15_RESTORED_RESIDUAL_SUMMARY_KIND = "s15-restored-residual-dispatch-summary-v1";
@@ -33,6 +42,55 @@ function allocationId(row) { return text(row?.allocationId || row?.name); }
 function mediaType(candidate, item) { return lower(candidate?.mediaType || item?.mediaType || "image") || "image"; }
 function capabilityFor(type) { return type === "video" ? "temporal-video-review" : "image-semantic"; }
 function modalityFor(type) { return type === "video" ? "video" : "image"; }
+
+// The planner and sealed producer consume the same canonical semantic projection.  The
+// execution/projection manifests are deliberately separate audit identities: route rotation,
+// recovery restarts, or planner checkpoints may change them without making semantic evidence
+// admissible (or inadmissible) by themselves.
+function reviewIdentityFor({episode, batchHash, allocationId, candidate, item, reviewContract} = {}) {
+  const type = mediaType(candidate, item);
+  const capability = capabilityFor(type);
+  const reviewAdmissibilityManifest = buildReviewAdmissibilityManifest({
+    requirements: item,
+    candidate,
+    mediaType: type,
+    capability,
+    reviewerCapability: capability,
+  });
+  const reviewAdmissibilityContractSha256Value = reviewAdmissibilityContractSha256(reviewAdmissibilityManifest);
+  const reviewExecutionManifest = buildReviewExecutionManifest({
+    execution: {
+      episode: text(episode),
+      stage: "S15",
+      allocationId: text(allocationId),
+      candidateId: text(candidate?.id),
+      artifactHash: artifactHash(candidate),
+    },
+    route: {},
+    recovery: {recoveryId: "", frontierDigest: ""},
+  });
+  const reviewExecutionContractSha256Value = executionContractSha256(reviewExecutionManifest);
+  const selectionProjectionManifest = buildSelectionProjectionManifest({
+    selection: {
+      allocationId: text(allocationId),
+      candidateId: text(candidate?.id),
+      artifactHash: artifactHash(candidate),
+    },
+    assignment: {batchHash: lower(batchHash)},
+    planner: {reviewContract: text(reviewContract)},
+  });
+  const selectionProjectionSha256Value = selectionProjectionSha256(selectionProjectionManifest);
+  return {
+    reviewAdmissibilityManifest,
+    reviewAdmissibilityContractSha256: reviewAdmissibilityContractSha256Value,
+    reviewExecutionManifest,
+    reviewExecutionContractSha256: reviewExecutionContractSha256Value,
+    selectionProjectionManifest,
+    selectionProjectionSha256: selectionProjectionSha256Value,
+    capability,
+    modality: modalityFor(type),
+  };
+}
 
 function canonicalSelectionEqual(a, b) { return stable(a) === stable(b); }
 function comparableSelection(selection, baseline) {
@@ -113,9 +171,11 @@ function lockRestoredWinners({snapshot, candidates, selections, exclusions}) {
   return {locked, edges, unresolved};
 }
 
-function lookupVerdictRows({allocation, candidate, item, selections, lookupVerdictsByContent, cache}) {
+function lookupVerdictRows({episode, batchHash, allocation, candidate, item, selections, lookupVerdictsByContent, cache}) {
   const hash = artifactHash(candidate);
   if (!SHA256.test(hash)) return [];
+  const reviewContract = text(selections?.reviewContractSha256 || candidate?.reviewContract || "media-review-v4");
+  const identity = reviewIdentityFor({episode, batchHash, allocationId: allocation, candidate, item, reviewContract});
   const key = `${text(candidate?.provider)}\0${text(candidate?.providerId)}\0${hash}\0${mediaType(candidate, item)}`;
   let raw = cache.get(key);
   if (!raw) {
@@ -130,7 +190,39 @@ function lookupVerdictRows({allocation, candidate, item, selections, lookupVerdi
     if (!selection || text(selection.pick) !== text(candidate.id)) continue;
     const contentHash = lower(source?.contentHash || source?.artifactHash || entry?.contentSha256 || hash);
     if (contentHash !== hash) continue;
-    const reviewContract = reviewContractFor(source, selection, candidate, selections);
+    const storedReviewContract = reviewContractFor(source, selection, candidate, selections);
+    const storedSourceWorkId = text(source?.sourceWorkId || entry?.sourceWorkId || candidate?.sourceWorkId);
+    const storedAllocationId = text(source?.allocationId || entry?.allocationId || allocation);
+    const storedCandidateId = text(source?.candidateId || source?.id || entry?.candidateId || candidate.id);
+    const storedSemanticHash = lower(source?.reviewAdmissibilityContractSha256
+      || source?.reviewAdmissibilityHash
+      || selection?.reviewAdmissibilityContractSha256
+      || selection?.routeProvenance?.reviewAdmissibilityContractSha256
+      || entry?.reviewAdmissibilityContractSha256);
+    // Stable semantic evidence is admissible only when the current semantic contract and all
+    // exact lineage coordinates agree.  Runtime/recovery/projection identities remain audit data;
+    // they are intentionally not compared here.  A known legacy full-contract row is typed and
+    // rejected rather than silently rebound to the new semantic identity.
+    const lineageMatches = storedAllocationId === text(allocation)
+      && storedCandidateId === text(candidate.id)
+      && storedSourceWorkId === text(candidate?.sourceWorkId);
+    if (!lineageMatches) continue;
+    if (storedSemanticHash !== lower(identity.reviewAdmissibilityContractSha256)) {
+      const legacyResolution = resolveReviewContractIdentity({
+        storedContract: storedReviewContract,
+        storedAdmissibilityContractSha256: storedSemanticHash,
+        currentAdmissibilityContractSha256: identity.reviewAdmissibilityContractSha256,
+        currentManifest: identity.reviewAdmissibilityManifest,
+      });
+      // Keep the rejection typed for diagnostics, but never let a missing/legacy proof hide the
+      // exact unit or mutate the provider-free graph.
+      if (!legacyResolution.ok || legacyResolution.legacy !== true) continue;
+    }
+    const storedManifest = source?.reviewAdmissibilityManifest
+      || source?.reviewAdmissibility?.manifest
+      || selection?.reviewAdmissibilityManifest
+      || entry?.reviewAdmissibilityManifest;
+    if (storedManifest && reviewAdmissibilityContractSha256(storedManifest) !== lower(identity.reviewAdmissibilityContractSha256)) continue;
     const hydratedRow = {
       ...source,
       id: text(source?.id || candidate.id),
@@ -140,11 +232,19 @@ function lookupVerdictRows({allocation, candidate, item, selections, lookupVerdi
       passesFloor: source?.passesFloor === true,
       passesTolerance: source?.passesTolerance === true,
       selection: clone(selection),
-      reviewContract,
+      reviewContract: storedReviewContract,
+      reviewAdmissibilityManifest: identity.reviewAdmissibilityManifest,
+      reviewAdmissibilityContractSha256: storedSemanticHash || identity.reviewAdmissibilityContractSha256,
+      reviewExecutionManifest: source?.reviewExecutionManifest || selection?.reviewExecutionManifest || null,
+      reviewExecutionContractSha256: lower(source?.reviewExecutionContractSha256 || selection?.reviewExecutionContractSha256),
+      selectionProjectionManifest: source?.selectionProjectionManifest || selection?.selectionProjectionManifest || null,
+      selectionProjectionSha256: lower(source?.selectionProjectionSha256 || selection?.selectionProjectionSha256),
       authoredBy: source?.authoredBy || entry?.authoredBy || selection?.authoredBy || null,
-      sourceWorkId: text(source?.sourceWorkId || entry?.sourceWorkId || candidate?.sourceWorkId),
+      allocationId: storedAllocationId,
+      candidateId: storedCandidateId,
+      sourceWorkId: storedSourceWorkId,
     };
-    if (!reviewContract) continue;
+    if (!storedReviewContract) continue;
     const hydrated = hydrateStoredSelectionEvidence({name: allocation, pick: candidate.id, verdictRows: [hydratedRow]});
     if (!hydrated.ok) continue;
     hydratedRow.selection = hydrated.selection;
@@ -234,7 +334,7 @@ export function buildS15RestoredResidualPlan({snapshot, candidates, selections, 
     for (const candidate of candidateRows(item)) {
       if (!candidate?.id) continue;
       const before = cache.size;
-      const ledger = lookupVerdictRows({allocation: name, candidate, item, selections, lookupVerdictsByContent, cache});
+      const ledger = lookupVerdictRows({episode, batchHash: batch, allocation: name, candidate, item, selections, lookupVerdictsByContent, cache});
       if (cache.size > before) ledgerLookups += 1;
       ledgerHits += ledger.length;
       rows.push(...ledger);
@@ -251,6 +351,7 @@ export function buildS15RestoredResidualPlan({snapshot, candidates, selections, 
     artifactHash: lower(row?.contentHash || row?.artifactHash),
     reviewContract: text(row?.reviewContract),
     sourceWorkId: text(row?.sourceWorkId),
+    reviewAdmissibilityContractSha256: lower(row?.reviewAdmissibilityContractSha256),
     weighted: Number.isFinite(Number(row?.weighted)) ? Number(row.weighted) : 0,
     passesFloor: row?.passesFloor === true,
     passesTolerance: row?.passesTolerance === true,
@@ -296,10 +397,32 @@ export function buildS15RestoredResidualPlan({snapshot, candidates, selections, 
     const hash = artifactHash(candidate);
     if (!candidate || !SHA256.test(hash)) continue;
     const type = mediaType(candidate, item);
-    const reviewContract = text(candidate.reviewContract || selections.reviewContractSha256 || (type === "video" ? "s15-temporal-fallback-v1" : "media-review-v4"));
+    // Provider-bound units use the current selection contract audit id.  The semantic admissibility
+    // identity is carried separately and is the only identity used to admit stored evidence.
+    const reviewContract = text(selections.reviewContractSha256 || candidate.reviewContract || (type === "video" ? "s15-temporal-fallback-v1" : "media-review-v4"));
+    const identity = reviewIdentityFor({episode, batchHash: batch, allocationId: exposure.beat, candidate, item, reviewContract});
     const key = `${exposure.beat}\0${candidate.id}\0${reviewContract}\0${hash}`;
     if (unitsByKey.has(key)) continue;
-    const unit = {allocationIds: [exposure.beat], allocationId: exposure.beat, name: exposure.beat, candidateId: candidate.id, artifactHash: hash, reviewContract, sourceWorkId: text(candidate.sourceWorkId), capability: capabilityFor(type), modality: modalityFor(type), mediaType: type, evidenceSources: [], evidenceValidation: null};
+    const unit = {
+      allocationIds: [exposure.beat],
+      allocationId: exposure.beat,
+      name: exposure.beat,
+      candidateId: candidate.id,
+      artifactHash: hash,
+      reviewContract,
+      sourceWorkId: text(candidate.sourceWorkId),
+      capability: identity.capability,
+      modality: identity.modality,
+      mediaType: type,
+      reviewAdmissibilityManifest: identity.reviewAdmissibilityManifest,
+      reviewAdmissibilityContractSha256: identity.reviewAdmissibilityContractSha256,
+      reviewExecutionManifest: identity.reviewExecutionManifest,
+      reviewExecutionContractSha256: identity.reviewExecutionContractSha256,
+      selectionProjectionManifest: identity.selectionProjectionManifest,
+      selectionProjectionSha256: identity.selectionProjectionSha256,
+      evidenceSources: [],
+      evidenceValidation: null,
+    };
     unitsByKey.set(key, unit);
   }
   const units = [...unitsByKey.values()].sort((a, b) => a.allocationId.localeCompare(b.allocationId) || a.candidateId.localeCompare(b.candidateId) || a.reviewContract.localeCompare(b.reviewContract) || a.artifactHash.localeCompare(b.artifactHash));
