@@ -400,13 +400,14 @@ export function compileS15RestoredResidualContinuation({
     priorPlan,
     lookupVerdictsByContent,
   });
+  if (planned.summary?.kind !== S15_RESTORED_RESIDUAL_SUMMARY_KIND) fail("planner returned a malformed restored residual summary");
   const persistedPlan = persistS15RestoredResidualDispatchSummary({root, summary: planned.summary, file: planSummaryPath});
   const external = Array.isArray(planned.summary?.externalActionsGenuinelyRequired) ? planned.summary.externalActionsGenuinelyRequired : [];
   if (external.length) {
     return {
       eligible: false,
       status: "restored-residual-external-review-pending",
-      reason: "current restored residual plan still contains exact review units requiring external inference",
+      reason : "current restored residual plan still contains exact review units requiring external inference",
       externalActionsGenuinelyRequired: external,
       planPath: persistedPlan.path,
       planSha256: persistedPlan.sha256,
@@ -434,9 +435,9 @@ export function compileS15RestoredResidualContinuation({
   }
   const exactSummary = buildExactSummary({planSummary: planned.summary, units: exact.units});
   const persistedExact = writeCanonicalJson(root, exactSummaryPath, exactSummary);
-  const typedQueues = typedQueuesForUnits(exact.units, candidates, candidates.batchHash);
+  const typedQueues = typedQueues(forUnits(exact.units, candidates, candidates.batchHash);
   const gapsFile = inside(root, gapsPath);
-  const continuation = writeS15RecoveryContinuation({
+  const continuationOptions = {
     root,
     episode: "EP002",
     jobId: text(jobId),
@@ -453,9 +454,10 @@ export function compileS15RestoredResidualContinuation({
     typedQueues,
     providerRoute: S15_RECOVERY_PROVIDER_ROUTE,
     exactFrontier: {summary: exactSummary, summaryPath: persistedExact.path, summarySha256: persistedExact.sha256},
-    ...(typeof tokenFactory === "function" ? {tokenFactory} : {}),
     now,
-  });
+  };
+  if (typeof tokenFactory === "function") continuationOptions.tokenFactory = tokenFactory;
+  const continuation = writeS15RecoveryContinuation(continuationOptions);
   const manifestFile = inside(root, continuation.manifestPath);
   const annotatedManifest = {
     ...continuation.manifest,
