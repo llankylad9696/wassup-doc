@@ -10,6 +10,11 @@ const canonical = value => {
 };
 const digest = value => crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
 
+export function musicProducerRunIds(manifest = {}) {
+  return [...new Set([manifest?.producerRunId, ...(Array.isArray(manifest?.resumedByRunIds) ? manifest.resumedByRunIds : [])]
+    .map(text).filter(Boolean))].sort();
+}
+
 export function musicGenerationContractSha256({episode, planSha256, requestedCandidatesPerCue, cues = []} = {}) {
   const requested = Number(requestedCandidatesPerCue);
   if (!text(episode) || !/^[a-f0-9]{64}$/i.test(text(planSha256)) || !Number.isInteger(requested) || requested < 1 || !Array.isArray(cues)) {
@@ -53,7 +58,8 @@ export function validateMusicCandidateManifest({
   if (text(manifest?.planSha256).toLowerCase() !== text(planSha256).toLowerCase()) errors.push("candidate manifest plan hash is stale");
   if (!/^[a-f0-9]{64}$/i.test(text(generationContractSha256)) || text(manifest?.generationContractSha256).toLowerCase() !== text(generationContractSha256).toLowerCase()) errors.push("candidate manifest generation contract is stale");
   if (!Number.isInteger(requested) || requested < 1 || Number(manifest?.requestedCandidatesPerCue) !== requested) errors.push("candidate manifest request count is stale");
-  if (!text(manifest?.producerRunId)) errors.push("candidate manifest producerRunId is missing");
+  const producerRunIds = musicProducerRunIds(manifest);
+  if (!producerRunIds.length || !text(manifest?.producerRunId)) errors.push("candidate manifest producer run identity is missing");
   if (requireComplete && manifest?.status !== "complete") errors.push("candidate manifest generation is incomplete");
   const groups = Array.isArray(manifest?.candidates) ? manifest.candidates : [];
   const expectedCueIds = [...new Set((generatedCueIds || []).map(text).filter(Boolean))].sort();
@@ -75,5 +81,5 @@ export function validateMusicCandidateManifest({
       errors.push(...candidateFileErrors(root, cueId, row));
     }
   }
-  return {ok: errors.length === 0, errors: [...new Set(errors)]};
+  return {ok: errors.length === 0, errors: [...new Set(errors)], producerRunIds};
 }
