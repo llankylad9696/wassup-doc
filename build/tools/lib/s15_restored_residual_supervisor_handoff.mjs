@@ -9,6 +9,9 @@ export const S15_RESTORED_RESIDUAL_SUPERVISOR_MANIFEST_PATH = S15_RECOVERY_CONTI
  * fixes the output path before delegating to the existing exact continuation compiler/DAG.
  */
 export function compileS15RestoredResidualSupervisorHandoff(options = {}) {
-  const manifestPath = String(options?.manifestPath || S15_RECOVERY_CONTINUATION_PATH).replaceAll("\\", "/");
-  return compileS15RestoredResidualContinuation({...options, manifestPath});
+  const requestedPath = String(options?.manifestPath || S15_RECOVERY_CONTINUATION_PATH).replaceAll("\\", "/");
+  if (requestedPath !== S15_RECOVERY_CONTINUATION_PATH) {
+    throw new Error(`restored residual supervisor handoff requires canonical manifest path: ${S15_RECOVERY_CONTINUATION_PATH}`);
+  }
+  return compileS15RestoredResidualContinuation({...options, manifestPath: S15_RECOVERY_CONTINUATION_PATH});
 }
