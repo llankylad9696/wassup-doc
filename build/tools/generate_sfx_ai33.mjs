@@ -55,10 +55,25 @@ if(sameContract){
 }
 for(const stale of [reviewFile,attestationFile])fs.rmSync(stale,{force:true});
 const flush=()=>{manifest.updatedAt=timestamp();writeJson(manifestFile,manifest);};
+const finalize=()=>{
+  manifest.status="complete";
+  manifest.completedAt=timestamp();
+  manifest.cues.sort((a,b)=>a.name.localeCompare(b.name));
+  flush();
+  const finalCheck=validateSfxGenerationManifest({root:ROOT,manifest,episode:plan.episode,planSha256,generationContractSha256,cues:plan.cues});
+  if(!finalCheck.ok)throw new Error(`SFX generation checkpoint is incomplete:\n- ${finalCheck.errors.join("\n- ")}`);
+};
 flush();
 const pending=plan.cues.filter(cue=>!manifest.cues.some(row=>reusableRow(row,cue)));
-if(pending.length)requireProductionReady(ROOT,"full");
-const client=pending.length?createAi33Client(ROOT):null;
+if(!pending.length){
+  finalize();
+  console.log(`SFX CHECKPOINT COMPLETE: ${plan.cues.length} cue(s), zero provider calls.`);
+  process.exit(0);
+}
+requireProductionReady(ROOT,"full");
+// Reaching this line proves at least one cue is pending; empty or fully checkpointed plans exit
+// above. Keep the plan-length guard explicit so zero-generation can never instantiate AI33.
+const client=plan.cues.length?createAi33Client(ROOT):null;
 for(const cue of plan.cues){
   if(manifest.cues.some(row=>reusableRow(row,cue))){console.log(`SFX CHECKPOINT REUSED ${cue.name}`);continue;}
   const normalized=normalizedSfxCue(cue);
@@ -76,9 +91,4 @@ for(const cue of plan.cues){
   flush();
   console.log(`SFX READY FOR REVIEW ${cue.name}`);
 }
-manifest.status="complete";
-manifest.completedAt=timestamp();
-manifest.cues.sort((a,b)=>a.name.localeCompare(b.name));
-flush();
-const finalCheck=validateSfxGenerationManifest({root:ROOT,manifest,episode:plan.episode,planSha256,generationContractSha256,cues:plan.cues});
-if(!finalCheck.ok)throw new Error(`SFX generation checkpoint is incomplete:\n- ${finalCheck.errors.join("\n- ")}`);
+finalize();
