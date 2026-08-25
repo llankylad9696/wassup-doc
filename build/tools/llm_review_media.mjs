@@ -2736,7 +2736,7 @@ const flush = () => {
   throw lastError;
 };
 
-const edgeKeyForSidecar = row => [String(row?.allocationId || ""), String(row?.candidateId || ""), String(row?.artifactHash || "").toLowerCase(), String(row?.reviewContract || "media-review-v4")].join("\0");
+const edgeKeyForSidecar = row => [String(row?.allocationId || ""), String(row?.candidateId || ""), String(row?.sourceWorkId || ""), String(row?.artifactHash || "").toLowerCase(), String(row?.reviewContract || "media-review-v4")].join("\0");
 
 // The exact successor supervisor consumes immutable sidecars, not stdout or a broad
 // selections.json projection.  These files are emitted only when the caller supplied
@@ -2913,10 +2913,28 @@ function quotaLockPreflight() {
 // previously judged subset merely because its checkpoint metadata was written by an older
 // reviewer wrapper. Rebuild only from exact current ledger hits; a miss is never sent to a
 // provider here. This keeps the recovery cheap and preserves the full-video assignment graph.
-function verdictRowFromResult(result) {
+function verdictRowFromResult(result, allocationId = null) {
+  const artifactHash = result.candidate.reviewEvidence?.artifactSha256 || null;
+  const provenance = result.selection?.authoritativeAuthoredBy?.routeProvenance || result.selection?.authoredBy?.routeProvenance || null;
+  const evidenceUnits = allocationId ? (Array.isArray(provenance?.reviewUnits) ? provenance.reviewUnits : []).filter(unit =>
+    String(unit?.allocationId || unit?.name || "") === String(allocationId)
+      && String(unit?.candidateId || "") === String(result.candidate?.id || "")
+      && String(unit?.artifactHash || "").toLowerCase() === String(artifactHash || "").toLowerCase(),
+  ) : [];
+  const evidenceUnit = evidenceUnits.length === 1 ? evidenceUnits[0] : null;
+  const dispatchUnit = allocationId ? exactDispatchUnitFor(allocationId, result.candidate) : null;
+  const sourceWorkId = String(evidenceUnit?.sourceWorkId || dispatchUnit?.sourceWorkId || result.candidate?.sourceWorkId || "");
+  const reviewContract = String(evidenceUnit?.reviewContract || dispatchUnit?.reviewContract || (allocationId ? verifierReviewContractFor(allocationId, result.candidate) : ""));
   return {
     id: result.candidate.id,
-    contentHash: result.candidate.reviewEvidence?.artifactSha256 || null,
+    allocationId: allocationId || null,
+    contentHash: artifactHash,
+    artifactHash,
+    // Provider-free reconstruction must be able to prove that a hydrated verdict belongs to
+    // the sealed exact contract. Keep the contract beside the durable scorecard instead of
+    // inferring it from the current checkpoint/default hash during admission.
+    reviewContract: reviewContract || null,
+    sourceWorkId,
     weighted: result.weighted,
     passesFloor: result.passesFloor,
     passesTolerance: result.passesTolerance,
@@ -2952,7 +2970,7 @@ async function hydrateLedgerFrontier(names, exactCandidateIdsByName = null) {
     for (const candidate of byId.values()) {
       const result = await reviewCandidate(name, record, candidate, null, {ledgerOnly: true, promptRecovery: LEDGER_RECOVERY_ONLY, transportRecovery: TRANSPORT_ONLY, reviewContractSha256: TRANSPORT_REVIEW_CONTRACT_SHA256});
       if (!result.ok) continue;
-      rows.push(verdictRowFromResult(result));
+      rows.push(verdictRowFromResult(result, name));
       restored += 1;
     }
     if (rows.length) {
@@ -3021,7 +3039,7 @@ const runExactParentReconciliation = async (names) => {
         if (result?.errorClass === "ledger-miss") ledgerMissRows += 1;
         continue;
       }
-      const row = verdictRowFromResult(result);
+      const row = verdictRowFromResult(result, name);
       rows.set(`${row.id}\0${String(row.contentHash || "").toLowerCase()}`, row);
       ledgerEligibleRows += 1;
     }
@@ -3082,11 +3100,28 @@ const runExactParentReconciliation = async (names) => {
   };
 
   const exactRows = Array.isArray(exactReviewScope?.activePairs) ? exactReviewScope.activePairs : [];
+  // Exact-edge admission is evidence admission, not winner selection. A sealed edge remains
+  // usable by the successor solver when its reconstructed canonical ledger verdict matches the
+  // exact candidate/artifact/contract tuple and clears the same semantic floors the graph uses,
+  // even when global assignment deliberately selects a different candidate for that allocation.
   exactSolverAdmittedRows = exactRows.filter(row => {
-    const chosen = chosenByName.get(String(row?.allocationId || ""));
-    if (chosen && String(chosen.assetId || "") === String(row?.candidateId || "") && String(chosen.contentHash || "").toLowerCase() === String(row?.artifactHash || "").toLowerCase()) return true;
-    const prior = parentProvisional[String(row?.allocationId || "")];
-    return prior && String(prior.pick || "") === String(row?.candidateId || "") && (reconstructedVerdicts[row?.allocationId] || []).some(verdict => String(verdict?.id || "") === String(row?.candidateId || "") && String(verdict?.contentHash || "").toLowerCase() === String(row?.artifactHash || "").toLowerCase());
+    const allocationId = String(row?.allocationId || "");
+    const candidateId = String(row?.candidateId || "");
+    const artifactHash = String(row?.artifactHash || "").toLowerCase();
+    const reviewContract = String(row?.reviewContract || "");
+    const candidate = (candidateByName.get(allocationId) || []).find(item => String(item?.id || "") === candidateId && String(item?.reviewEvidence?.artifactSha256 || item?.artifactHash || item?.contentHash || "").toLowerCase() === artifactHash);
+    const verdict = (reconstructedVerdicts[allocationId] || []).find(item => String(item?.id || "") === candidateId && String(item?.contentHash || item?.artifactHash || "").toLowerCase() === artifactHash);
+    if (!candidate || !verdict || !reviewContract || String(verdict?.reviewContract || "") !== reviewContract || String(verdict?.sourceWorkId || "") !== String(row?.sourceWorkId || "")) return false;
+    if (verdict.passesFloor !== true && verdict.passesTolerance !== true) return false;
+    if (isS15VerifierEdgeExcluded(selectionDoc.verifierExclusions, {allocationId, candidateId, sourceWorkId: String(row?.sourceWorkId || ""), artifactHash, reviewContract})) return false;
+    const admissibility = assessS15StoredVerdict({
+      verdict,
+      candidate,
+      item: sheet.items?.[allocationId],
+      artifactHash,
+      selected: false,
+    });
+    return admissibility.admissible === true;
   });
   if (!exactSolverAdmittedRows.length) throw new Error("exact parent reconstruction produced no admissible exact-frontier edge");
   flush();
