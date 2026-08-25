@@ -15,6 +15,8 @@ import {buildS15RestoredResidualPlan} from "./lib/s15_restored_residual_plan.mjs
 import {buildReviewAdmissibilityManifest, buildReviewExecutionManifest, buildSelectionProjectionManifest, executionContractSha256, reviewAdmissibilityContractSha256, selectionProjectionSha256} from "./lib/review_contract_identity.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-restored-bridge-"));
+process.env.WASSUP_DOC_DATA_DIR = path.join(root, ".ledger");
+const ledgerDbPath = path.join(root, ".ledger", "media-knowledge", "ledger.sqlite3");
 const write = (relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value, null, 2)}\n`); return file; };
 const hash = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 write(".env", "GEMINI_API_KEY=fixture-key\n");
@@ -170,7 +172,7 @@ assert.equal(postRestartHash, restartedHydration.afterSelectionsSha256);
 // or rewriting selections. The caller still presents the original pre-write CAS
 // hash, as a real interrupted process would.
 closeLedger(root);
-const ledgerDb = new DatabaseSync(path.join(root, "assets/history/media_review_ledger.sqlite3"));
+const ledgerDb = new DatabaseSync(ledgerDbPath);
 ledgerDb.prepare("DELETE FROM reviews WHERE ledger_key = ?").run(hydrated.ledger.ledgerKey);
 ledgerDb.close();
 const repairedLedger = persistAdmittedS15RestoredResidualVerdict({...hydrationArgs, receiptPath: "build/runtime/maintenance/hydration-receipt-ledger-repair.json"});
@@ -202,7 +204,8 @@ const cliSelections = structuredClone(beforeHydration);
 cliSelections.reviewContractSha256 = "1".repeat(64);
 const cliSelectionFile = write("assets/history/_review/cli-selections.json", cliSelections);
 const cliSelectionsSha = hash(cliSelectionFile);
-const hydrationCli = spawnSync(process.execPath, [path.join(process.cwd(), "build/tools/hydrate_s15_restored_residual_verdict.mjs"), "--sidecar", path.relative(root, hydrationSidecarFile), "--execution-seal", seal.path, "--plan", path.relative(root, planFile), "--route-summary", path.relative(root, routeFile), "--unit", "shot::candidate", "--parent-snapshot", path.relative(root, parentSnapshotFile), "--selections", path.relative(root, cliSelectionFile), "--expected-selections-sha256", cliSelectionsSha, "--receipt", "build/runtime/maintenance/hydration-cli-receipt.json"], {cwd: root, encoding: "utf8"});
+const cliEnv = {...process.env, WASSUP_DOC_DATA_DIR: path.join(root, ".ledger")};
+const hydrationCli = spawnSync(process.execPath, [path.join(process.cwd(), "build/tools/hydrate_s15_restored_residual_verdict.mjs"), "--sidecar", path.relative(root, hydrationSidecarFile), "--execution-seal", seal.path, "--plan", path.relative(root, planFile), "--route-summary", path.relative(root, routeFile), "--unit", "shot::candidate", "--parent-snapshot", path.relative(root, parentSnapshotFile), "--selections", path.relative(root, cliSelectionFile), "--expected-selections-sha256", cliSelectionsSha, "--receipt", "build/runtime/maintenance/hydration-receipt.json"], {cwd: root, env: cliEnv, encoding: "utf8"});
 assert.equal(hydrationCli.status, 0, `provider-free hydration CLI succeeds: ${hydrationCli.stderr}`);
 assert.match(hydrationCli.stdout, /"providerCalls": 0/);
 assert.match(hydrationCli.stdout, /"networkRequests": 0/);
@@ -211,4 +214,52 @@ assert.equal(hash(cliSelectionFile) !== cliSelectionsSha, true, "CLI hydrates ag
 const cliAfter = JSON.parse(fs.readFileSync(cliSelectionFile, "utf8"));
 assert.equal(cliAfter.reviewContractSha256, "1".repeat(64), "hydration preserves current monolithic contract drift");
 assert.equal(cliAfter.candidateVerdicts.shot[0].reviewContract, contract, "hydrated edge retains the immutable sealed review contract");
+
+// Legacy sidecars may lack reviewInputSha256. They are accepted only with an
+// explicit exact hash and an existing raw ledger row; a shallow row is upgraded
+// only after raw sidecar equivalence is proven before selections mutation.
+const legacySidecar = structuredClone(JSON.parse(fs.readFileSync(hydrationSidecarFile, "utf8")));
+delete legacySidecar.reviewInputSha256;
+delete legacySidecar.verdict.reviewInputSha256;
+const legacySidecarFile = write("build/runtime/maintenance/legacy-hydration-sidecar.json", legacySidecar);
+closeLedger(root);
+const shallowDb = new DatabaseSync(ledgerDbPath);
+const shallowRow = shallowDb.prepare("SELECT verdict_json FROM reviews WHERE ledger_key = ?").get(hydrated.ledger.ledgerKey);
+const shallowVerdict = JSON.parse(shallowRow.verdict_json);
+delete shallowVerdict.allocationId;
+delete shallowVerdict.reviewContract;
+shallowDb.prepare("UPDATE reviews SET verdict_json = ? WHERE ledger_key = ?").run(JSON.stringify(shallowVerdict), hydrated.ledger.ledgerKey);
+shallowDb.close();
+const legacySelectionFile = write("assets/history/_review/legacy-selections.json", beforeHydration);
+const legacySelectionsSha = hash(legacySelectionFile);
+const legacyCli = spawnSync(process.execPath, [path.join(process.cwd(), "build/tools/hydrate_s15_restored_residual_verdict.mjs"), "--sidecar", path.relative(root, legacySidecarFile), "--execution-seal", seal.path, "--plan", path.relative(root, planFile), "--route-summary", path.relative(root, routeFile), "--unit", "shot::candidate", "--parent-snapshot", path.relative(root, parentSnapshotFile), "--selections", path.relative(root, legacySelectionFile), "--expected-selections-sha256", legacySelectionsSha, "--review-input-sha256", reviewInputSha256, "--receipt", "build/runtime/maintenance/legacy-hydration-receipt.json"], {cwd: root, env: cliEnv, encoding: "utf8"});
+assert.equal(legacyCli.status, 0, `legacy sidecar explicit reviewInputSha256 succeeds: ${legacyCli.stderr}`);
+const canonicalLedger = lookupLedgerVerdict(root, {provider: "fixture", providerId: "candidate", contentSha256: artifactHash, reviewInputSha256});
+assert.equal(canonicalLedger.verdict.allocationId, "shot", `legacy shallow ledger row is canonically rewritten with allocation: ${JSON.stringify(canonicalLedger.verdict)}`);
+assert.equal(canonicalLedger.verdict.reviewContract, contract, "legacy shallow ledger row is canonically rewritten with review contract");
+
+const wrongSelectionFile = write("assets/history/_review/legacy-wrong-selections.json", beforeHydration);
+const wrongSelectionsSha = hash(wrongSelectionFile);
+const wrongLegacyCli = spawnSync(process.execPath, [path.join(process.cwd(), "build/tools/hydrate_s15_restored_residual_verdict.mjs"), "--sidecar", path.relative(root, legacySidecarFile), "--execution-seal", seal.path, "--plan", path.relative(root, planFile), "--route-summary", path.relative(root, routeFile), "--unit", "shot::candidate", "--parent-snapshot", path.relative(root, parentSnapshotFile), "--selections", path.relative(root, wrongSelectionFile), "--expected-selections-sha256", wrongSelectionsSha, "--review-input-sha256", "2".repeat(64), "--receipt", "build/runtime/maintenance/legacy-wrong-receipt.json"], {cwd: root, env: cliEnv, encoding: "utf8"});
+assert.notEqual(wrongLegacyCli.status, 0, "wrong legacy reviewInputSha256 fails closed");
+assert.equal(hash(wrongSelectionFile), wrongSelectionsSha, "wrong legacy hash performs zero selection mutation");
+
+const embeddedMismatchSelectionFile = write("assets/history/_review/embedded-mismatch-selections.json", beforeHydration);
+const embeddedMismatchSelectionsSha = hash(embeddedMismatchSelectionFile);
+const embeddedMismatchCli = spawnSync(process.execPath, [path.join(process.cwd(), "build/tools/hydrate_s15_restored_residual_verdict.mjs"), "--sidecar", path.relative(root, hydrationSidecarFile), "--execution-seal", seal.path, "--plan", path.relative(root, planFile), "--route-summary", path.relative(root, routeFile), "--unit", "shot::candidate", "--parent-snapshot", path.relative(root, parentSnapshotFile), "--selections", path.relative(root, embeddedMismatchSelectionFile), "--expected-selections-sha256", embeddedMismatchSelectionsSha, "--review-input-sha256", "2".repeat(64), "--receipt", "build/runtime/maintenance/embedded-mismatch-receipt.json"], {cwd: root, env: cliEnv, encoding: "utf8"});
+assert.notEqual(embeddedMismatchCli.status, 0, "embedded/explicit reviewInputSha256 mismatch fails closed");
+assert.equal(hash(embeddedMismatchSelectionFile), embeddedMismatchSelectionsSha, "embedded/explicit mismatch performs zero selection mutation");
+
+closeLedger(root);
+const mismatchDb = new DatabaseSync(ledgerDbPath);
+const mismatchRow = mismatchDb.prepare("SELECT verdict_json FROM reviews WHERE ledger_key = ?").get(hydrated.ledger.ledgerKey);
+const mismatchedVerdict = JSON.parse(mismatchRow.verdict_json);
+mismatchedVerdict.weighted = 1;
+mismatchDb.prepare("UPDATE reviews SET verdict_json = ? WHERE ledger_key = ?").run(JSON.stringify(mismatchedVerdict), hydrated.ledger.ledgerKey);
+mismatchDb.close();
+const mismatchedSelectionFile = write("assets/history/_review/mismatched-ledger-selections.json", beforeHydration);
+const mismatchedSelectionsSha = hash(mismatchedSelectionFile);
+const mismatchedLedgerCli = spawnSync(process.execPath, [path.join(process.cwd(), "build/tools/hydrate_s15_restored_residual_verdict.mjs"), "--sidecar", path.relative(root, legacySidecarFile), "--execution-seal", seal.path, "--plan", path.relative(root, planFile), "--route-summary", path.relative(root, routeFile), "--unit", "shot::candidate", "--parent-snapshot", path.relative(root, parentSnapshotFile), "--selections", path.relative(root, mismatchedSelectionFile), "--expected-selections-sha256", mismatchedSelectionsSha, "--review-input-sha256", reviewInputSha256, "--receipt", "build/runtime/maintenance/mismatched-ledger-receipt.json"], {cwd: root, env: cliEnv, encoding: "utf8"});
+assert.notEqual(mismatchedLedgerCli.status, 0, "mismatched exact ledger row fails closed");
+assert.equal(hash(mismatchedSelectionFile), mismatchedSelectionsSha, "mismatched exact ledger row performs zero selection mutation");
 console.log("test_s15_restored_residual_execution_bridge: PASS");

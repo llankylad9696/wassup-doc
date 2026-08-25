@@ -137,12 +137,67 @@ function requireSha(value, label) {
 
 function ledgerEntryMatches(entry, {candidate, artifactHash, reviewInputSha256, allocationId, sourceWorkId, reviewContract} = {}) {
   if (!entry || lower(entry.contentSha256) !== lower(artifactHash) || lower(entry.reviewInputSha256) !== lower(reviewInputSha256)) return false;
+  if (text(entry.provider) !== text(candidate?.provider) || text(entry.providerId) !== text(candidate?.providerId || candidate?.id)) return false;
   const row = entry.verdict || {};
   return text(row.id) === text(candidate?.id)
     && lower(row.contentHash || row.artifactHash) === lower(artifactHash)
     && text(row.allocationId) === text(allocationId)
     && text(row.sourceWorkId) === text(sourceWorkId)
     && text(row.reviewContract) === text(reviewContract);
+}
+
+// Legacy ledger rows may predate allocationId/reviewContract fields. They are
+// admissible only when the immutable sidecar's raw verdict/selection and route
+// identity are an exact match. A later canonical write upgrades the row to the
+// full edge shape checked by ledgerEntryMatches above.
+function ledgerEntryMatchesSidecar(entry, {candidate, artifactHash, reviewInputSha256, reviewVerdict, reviewSelection, semanticContract} = {}) {
+  if (!entry || lower(entry.contentSha256) !== lower(artifactHash) || lower(entry.reviewInputSha256) !== lower(reviewInputSha256)) return false;
+  const row = entry.verdict || {};
+  const observedSelection = row.selection || {};
+  const expectedSelection = reviewSelection || reviewVerdict?.selection || {};
+  const expectedAuthoredBy = expectedSelection.authoritativeAuthoredBy || expectedSelection.authoredBy || null;
+  const observedAuthoredBy = entry.authoredBy || observedSelection.authoritativeAuthoredBy || observedSelection.authoredBy || null;
+  const scorecard = value => value == null ? null : sha256Value(value);
+  const same = (observed, expected) => observed == null ? expected == null : expected != null && scorecard(observed) === scorecard(expected);
+  if (text(observedSelection.pick) !== text(candidate?.id)) return false;
+  if (lower(row.contentHash || row.artifactHash || entry.contentSha256) !== lower(artifactHash)) return false;
+  if (text(row.allocationId) && text(row.allocationId) !== text(reviewVerdict?.allocationId)) return false;
+  if (text(row.candidateId) && text(row.candidateId) !== text(candidate?.id)) return false;
+  if (text(row.reviewContract) && text(row.reviewContract) !== text(reviewVerdict?.reviewContract)) return false;
+  if (text(row.sourceWorkId) && text(row.sourceWorkId) !== text(reviewVerdict?.sourceWorkId || expectedSelection.sourceWorkId || "")) return false;
+  for (const key of ["weighted", "passesFloor", "passesTolerance"]) if (row[key] !== undefined && row[key] !== reviewVerdict?.[key]) return false;
+  for (const key of ["scorecard", "reason", "verifiedContent", "mustShowEvidence", "mustAvoidEvidence", "rightsVerdict", "rightsEvidence"]) {
+    const expected = reviewVerdict?.[key] ?? expectedSelection?.[key];
+    const observed = row[key] ?? observedSelection?.[key];
+    if (!same(observed, expected)) return false;
+  }
+  const observedStable = row.reviewAdmissibilityContractSha256 || observedSelection.reviewAdmissibilityContractSha256;
+  if (lower(observedStable) !== lower(semanticContract)) return false;
+  for (const key of ["reviewExecutionContractSha256", "selectionProjectionSha256"]) {
+    const expected = reviewVerdict?.[key] || expectedSelection?.[key];
+    const observed = row[key] || observedSelection?.[key];
+    if (expected && lower(observed) !== lower(expected)) return false;
+  }
+  if (!observedAuthoredBy?.model || !expectedAuthoredBy?.model) return false;
+  const expectedIdentity = {
+    provider: expectedAuthoredBy.provider,
+    model: expectedAuthoredBy.actualResolvedModel || expectedAuthoredBy.model,
+    actualProvider: expectedAuthoredBy.actualResolvedProvider || expectedAuthoredBy.provider,
+    bucket: expectedAuthoredBy.actualProviderProjectKeyBucket || expectedAuthoredBy.providerProjectKeyBucket || expectedAuthoredBy.routeProvenance?.actualProviderProjectKeyBucket || expectedAuthoredBy.routeProvenance?.providerProjectKeyBucket,
+    fingerprint: expectedAuthoredBy.actualQualificationFingerprint || expectedAuthoredBy.qualificationFingerprint || expectedAuthoredBy.routeProvenance?.actualQualificationFingerprint || expectedAuthoredBy.routeProvenance?.qualificationFingerprint,
+  };
+  const observedIdentity = {
+    provider: observedAuthoredBy.provider,
+    model: observedAuthoredBy.actualResolvedModel || observedAuthoredBy.model,
+    actualProvider: observedAuthoredBy.actualResolvedProvider || observedAuthoredBy.provider,
+    bucket: observedAuthoredBy.actualProviderProjectKeyBucket || observedAuthoredBy.providerProjectKeyBucket || observedAuthoredBy.routeProvenance?.actualProviderProjectKeyBucket || observedAuthoredBy.routeProvenance?.providerProjectKeyBucket,
+    fingerprint: observedAuthoredBy.actualQualificationFingerprint || observedAuthoredBy.qualificationFingerprint || observedAuthoredBy.routeProvenance?.actualQualificationFingerprint || observedAuthoredBy.routeProvenance?.qualificationFingerprint,
+  };
+  return text(observedIdentity.provider) === text(expectedIdentity.provider)
+    && text(observedIdentity.model) === text(expectedIdentity.model)
+    && text(observedIdentity.actualProvider) === text(expectedIdentity.actualProvider)
+    && text(observedIdentity.bucket) === text(expectedIdentity.bucket)
+    && text(observedIdentity.fingerprint) === text(expectedIdentity.fingerprint);
 }
 
 export function buildS15RestoredResidualExecutionBridge({
@@ -486,6 +541,7 @@ export function persistAdmittedS15RestoredResidualVerdict({
   expectedSelectionsSHA,
   expectedSelectionsSha256,
   receiptPath,
+  requireExistingLedger = false,
 } = {}) {
   const unit = execution?.summary?.units?.[0];
   if (!execution?.summary || !unit) fail("execution seal/unit is missing");
@@ -639,6 +695,14 @@ export function persistAdmittedS15RestoredResidualVerdict({
   const providerId = text(candidate.providerId || candidate.id);
   const authoredBy = canonicalSelection.authoritativeAuthoredBy || canonicalSelection.authoredBy || null;
   if (!provider || !providerId || !authoredBy?.model) fail("canonical ledger identity is incomplete");
+  // Resolve the exact canonical ledger key before the first selections write.
+  // Legacy rows are acceptable only when their raw verdict/selection and
+  // resolved reviewer identity are byte-equivalent in all admissibility fields
+  // to this immutable sidecar. A shallow row is upgraded below by the canonical
+  // writer; a mismatch fails with zero selection mutation.
+  const priorLedger = lookupLedgerVerdict(root, {provider, providerId, contentSha256: artifactHash, reviewInputSha256: inputSha});
+  if (!priorLedger && requireExistingLedger) fail("legacy sidecar exact ledger row is missing");
+  if (priorLedger && !ledgerEntryMatchesSidecar(priorLedger, {candidate, artifactHash, reviewInputSha256: inputSha, reviewVerdict, reviewSelection, semanticContract})) fail("exact ledger row does not match immutable sidecar");
   const beforeSelectionsSha256 = expectedSelectionSha;
   // Recheck sealed inputs immediately before the first state write. A partial
   // restart has the exact edge and therefore the recorded post-selection hash.
@@ -660,9 +724,8 @@ export function persistAdmittedS15RestoredResidualVerdict({
     || sha256File(planFile) !== sealedPlanSha
     || sha256File(parentFile) !== parentSha
     || sha256File(sidecarFile) !== sidecarSha) fail("state drifted before ledger admission");
-  const priorLedger = lookupLedgerVerdict(root, {provider, providerId, contentSha256: artifactHash, reviewInputSha256: inputSha});
-  if (priorLedger && !ledgerEntryMatches(priorLedger, {candidate, artifactHash, reviewInputSha256: inputSha, allocationId, sourceWorkId, reviewContract})) fail("existing ledger row differs for exact review input");
-  if (!priorLedger) {
+  const canonicalLedgerMatch = priorLedger && ledgerEntryMatches(priorLedger, {candidate, artifactHash, reviewInputSha256: inputSha, allocationId, sourceWorkId, reviewContract});
+  if (!canonicalLedgerMatch) {
     recordLedgerVerdict(root, {provider, providerId, contentSha256: artifactHash, reviewInputSha256: inputSha, mediaType: candidate.mediaType, verdict: admittedVerdict, episodeId: expectedEpisode, authoredBy});
   }
   const ledger = lookupLedgerVerdict(root, {provider, providerId, contentSha256: artifactHash, reviewInputSha256: inputSha});

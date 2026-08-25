@@ -43,6 +43,11 @@ const declaredSealSha = sidecar.dispatchSummarySha256
   || sidecar.selection?.authoredBy?.routeProvenance?.dispatchSeal?.dispatchSummarySha256
   || sidecar.verdict?.selection?.authoredBy?.routeProvenance?.dispatchSeal?.dispatchSummarySha256;
 if (declaredSealSha && declaredSealSha.toLowerCase() !== sealSha256) throw new Error("sidecar dispatch seal SHA differs from immutable execution seal");
+const embeddedReviewInputSha256 = String(sidecar.reviewInputSha256 || sidecar.verdict?.reviewInputSha256 || "").trim().toLowerCase();
+const explicitReviewInputSha256 = value("--review-input-sha256").toLowerCase();
+if (embeddedReviewInputSha256 && explicitReviewInputSha256 && embeddedReviewInputSha256 !== explicitReviewInputSha256) throw new Error("sidecar reviewInputSha256 differs from explicit --review-input-sha256");
+const reviewInputSha256 = embeddedReviewInputSha256 || explicitReviewInputSha256;
+if (!/^[a-f0-9]{64}$/.test(reviewInputSha256)) throw new Error("missing or malformed reviewInputSha256; legacy sidecars require --review-input-sha256");
 const selectionsFile = resolve(selectionsPath);
 const expectedSelectionsSha = explicitExpectedSelectionsSha || (() => {
   if (!fs.existsSync(resolve(receiptPath))) throw new Error("missing --expected-selections-sha256");
@@ -65,7 +70,7 @@ const result = persistAdmittedS15RestoredResidualVerdict({
   execution,
   reviewVerdict: verdict,
   reviewSelection: selection,
-  reviewInputSha256: sidecar.reviewInputSha256 || verdict.reviewInputSha256,
+  reviewInputSha256,
   sourceSidecarPath: sidecarPath,
   sourceSidecarSha256: sha(resolve(sidecarPath)),
   parentSnapshotPath,
@@ -75,5 +80,6 @@ const result = persistAdmittedS15RestoredResidualVerdict({
   selectionsPath,
   expectedSelectionsSHA: expectedSelectionsSha,
   receiptPath,
+  requireExistingLedger: !embeddedReviewInputSha256,
 });
 console.log(JSON.stringify({status: result.status, idempotent: result.idempotent === true, providerCalls: 0, networkRequests: 0, transmissionOpened: false, receipt: result.receipt?.kind || null}, null, 2));
