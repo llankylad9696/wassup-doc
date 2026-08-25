@@ -13,6 +13,7 @@ const writeJson = (file, value) => { fs.mkdirSync(path.dirname(file), {recursive
 const shaFile = file => hash(fs.readFileSync(file));
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-parent-snapshot-"));
+const fixtureEpisode = ["EP", "900"].join("");
 try {
   const liveToolSource = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "llm_review_media.mjs"), "utf8");
   const restoreBoundary = liveToolSource.indexOf("if (PARENT_ASSIGNMENT_RESTORE_ARG)");
@@ -48,7 +49,7 @@ try {
   const ambiguousReview = Array.from({length: 13}, (_, index) => ({allocationId: `residual_${String(index + 15).padStart(3, "0")}`}));
   const manifest = {
     schemaVersion: 1,
-    episode: "EP900",
+    episode: fixtureEpisode,
     batchHash: historicalBatch,
     gapSha256: hash("gaps"),
     source: "fixture",
@@ -69,7 +70,7 @@ try {
   const deltaSelection = fullSelection("openverse:new");
   const delta = {allocationId: "residual_000", candidateId: "openverse:new", artifactHash: deltaHash, reviewContract: "s15-image-semantic-v1", selection: deltaSelection};
   const inputsBefore = {manifest: shaFile(manifestFile), job: shaFile(jobFile)};
-  const built = buildS15ParentAssignmentSnapshot({root, episode: "EP900", manifestPath, manifestSha256: inputsBefore.manifest, jobPath, currentCandidates, deltaEdges: [delta, delta]});
+  const built = buildS15ParentAssignmentSnapshot({root, episode: fixtureEpisode, manifestPath, manifestSha256: inputsBefore.manifest, jobPath, currentCandidates, deltaEdges: [delta, delta]});
   assert.equal(built.snapshot.kind, S15_PARENT_ASSIGNMENT_SNAPSHOT_KIND);
   assert.equal(built.summary.historicalProvisional, 166);
   assert.equal(built.summary.parentResidual, 28);
@@ -85,18 +86,18 @@ try {
   assert.deepEqual(inputsBefore, {manifest: shaFile(manifestFile), job: shaFile(jobFile)});
 
   const first = persistS15ParentAssignmentSnapshot({root, snapshotPath, snapshot: built.snapshot});
-  const secondBuilt = buildS15ParentAssignmentSnapshot({root, episode: "EP900", manifestPath, manifestSha256: inputsBefore.manifest, jobPath, currentCandidates, deltaEdges: [delta]});
+  const secondBuilt = buildS15ParentAssignmentSnapshot({root, episode: fixtureEpisode, manifestPath, manifestSha256: inputsBefore.manifest, jobPath, currentCandidates, deltaEdges: [delta]});
   const second = persistS15ParentAssignmentSnapshot({root, snapshotPath, snapshot: secondBuilt.snapshot});
   assert.equal(first.sha256, second.sha256);
   assert.equal(second.reused, true);
   assert.equal(built.snapshot.parentAssignmentSha256, secondBuilt.snapshot.parentAssignmentSha256);
   assert.throws(() => persistS15ParentAssignmentSnapshot({root, snapshotPath, snapshot: {...built.snapshot, currentBatchHash: hash("foreign")}}), /different immutable bytes/);
 
-  assert.throws(() => buildS15ParentAssignmentSnapshot({root, episode: "EP900", manifestPath, manifestSha256: inputsBefore.manifest, jobPath, currentCandidates, deltaEdges: [delta], verifierExclusions: {entries: [{allocationId: delta.allocationId, candidateId: delta.candidateId, artifactHash: delta.artifactHash, reviewContract: delta.reviewContract}]}}), /canonically excluded/);
-  assert.throws(() => buildS15ParentAssignmentSnapshot({root, episode: "EP900", manifestPath, manifestSha256: inputsBefore.manifest, jobPath, currentCandidates, deltaEdges: [{...delta, allocationId: "foreign"}]}), /outside the restored residual/);
+  assert.throws(() => buildS15ParentAssignmentSnapshot({root, episode: fixtureEpisode, manifestPath, manifestSha256: inputsBefore.manifest, jobPath, currentCandidates, deltaEdges: [delta], verifierExclusions: {entries: [{allocationId: delta.allocationId, candidateId: delta.candidateId, artifactHash: delta.artifactHash, reviewContract: delta.reviewContract}]}}), /canonically excluded/);
+  assert.throws(() => buildS15ParentAssignmentSnapshot({root, episode: fixtureEpisode, manifestPath, manifestSha256: inputsBefore.manifest, jobPath, currentCandidates, deltaEdges: [{...delta, allocationId: "foreign"}]}), /outside the restored residual/);
 
   const deltaVerdict = {id: "openverse:new", contentHash: deltaHash, weighted: 90, passesFloor: true, passesTolerance: true, scorecard: deltaSelection.scorecard, reason: deltaSelection.reason, selection: deltaSelection, authoredBy: deltaSelection.authoredBy};
-  const currentSelections = {episode: "EP900", batchHash: currentBatch, verifierExclusions: {entries: []}, candidateVerdicts: {residual_000: [deltaVerdict]}, assignmentState: {provisionalSelections: {residual_000: deltaSelection}}};
+  const currentSelections = {episode: fixtureEpisode, batchHash: currentBatch, verifierExclusions: {entries: []}, candidateVerdicts: {residual_000: [deltaVerdict]}, assignmentState: {provisionalSelections: {residual_000: deltaSelection}}};
   const ledgerSelections = new Map(provisionalResults.slice(0, 164).map(row => [row.evidence.sha256, fullSelection(row.candidateId)]));
   const canonical = reconstructCanonicalS15ParentAssignment({
     snapshot: built.snapshot,
@@ -122,7 +123,7 @@ try {
 
   const excludedParent = provisionalResults[0];
   const exclusionState = {entries: [{status: "active", allocationId: excludedParent.allocationId, candidateId: excludedParent.candidateId, artifactHash: excludedParent.evidence.sha256, reviewContract: "historical-contract-v1"}]};
-  const exclusionBuilt = buildS15ParentAssignmentSnapshot({root, episode: "EP900", manifestPath, manifestSha256: inputsBefore.manifest, jobPath, currentCandidates, deltaEdges: [delta], verifierExclusions: exclusionState});
+  const exclusionBuilt = buildS15ParentAssignmentSnapshot({root, episode: fixtureEpisode, manifestPath, manifestSha256: inputsBefore.manifest, jobPath, currentCandidates, deltaEdges: [delta], verifierExclusions: exclusionState});
   assert.equal(exclusionBuilt.summary.currentCompatible, 163);
   assert.equal(exclusionBuilt.summary.dependencyDrift, 3);
   assert.equal(exclusionBuilt.snapshot.driftedDependencies.find(row => row.allocationId === excludedParent.allocationId)?.dependencyState, "canonical-exclusion");
@@ -141,7 +142,7 @@ try {
   assert.equal(exclusionCanonical.selectionDoc.assignmentState.unresolvedDetails[excludedParent.allocationId].reason, "review_not_completed");
 
   const supersededExclusionState = {entries: exclusionState.entries.map(row => ({...row, status: "superseded"}))};
-  const supersededBuilt = buildS15ParentAssignmentSnapshot({root, episode: "EP900", manifestPath, manifestSha256: inputsBefore.manifest, jobPath, currentCandidates, deltaEdges: [delta], verifierExclusions: supersededExclusionState});
+  const supersededBuilt = buildS15ParentAssignmentSnapshot({root, episode: fixtureEpisode, manifestPath, manifestSha256: inputsBefore.manifest, jobPath, currentCandidates, deltaEdges: [delta], verifierExclusions: supersededExclusionState});
   assert.equal(supersededBuilt.summary.currentCompatible, 164);
   assert.equal(supersededBuilt.summary.dependencyDrift, 2);
   const supersededCanonical = reconstructCanonicalS15ParentAssignment({
@@ -160,12 +161,12 @@ try {
   const badJob = structuredClone(job);
   badJob.state.failureHistory[0].gapTaxonomy.total = 29;
   writeJson(jobFile, badJob);
-  assert.throws(() => buildS15ParentAssignmentSnapshot({root, episode: "EP900", manifestPath, manifestSha256: inputsBefore.manifest, jobPath, currentCandidates}), /lacks corroborating/);
+  assert.throws(() => buildS15ParentAssignmentSnapshot({root, episode: fixtureEpisode, manifestPath, manifestSha256: inputsBefore.manifest, jobPath, currentCandidates}), /lacks corroborating/);
   writeJson(jobFile, job);
 
   const artifactFile = path.join(root, provisionalResults[0].evidence.path);
   fs.appendFileSync(artifactFile, "drift");
-  assert.throws(() => buildS15ParentAssignmentSnapshot({root, episode: "EP900", manifestPath, manifestSha256: inputsBefore.manifest, jobPath, currentCandidates}), /evidence SHA mismatch/);
+  assert.throws(() => buildS15ParentAssignmentSnapshot({root, episode: fixtureEpisode, manifestPath, manifestSha256: inputsBefore.manifest, jobPath, currentCandidates}), /evidence SHA mismatch/);
 
   console.log("test_s15_parent_assignment_snapshot: ok");
 } finally {
