@@ -6,6 +6,7 @@ import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {readItemStructure} from "./lib/item_structure.mjs";
 import {
   SEMANTIC_FRAME_EXTRACTION_CONTRACT,
   reusableSemanticFrameRow,
@@ -58,6 +59,26 @@ function runCore() {
   return Number.isInteger(child.status) ? child.status : 1;
 }
 
+function currentLineage() {
+  const scriptFile = path.join(ROOT, "scripts", EP, "beats.json");
+  const storyboardFile = path.join(ROOT, "build", "storyboard", "final.json");
+  if (!inside(scriptFile) || !inside(storyboardFile) || !fs.existsSync(scriptFile) || !fs.existsSync(storyboardFile)) {
+    throw new Error("semantic frame cache cannot bind current script/storyboard lineage");
+  }
+  const scriptDoc = readJson(scriptFile);
+  const storyboardDoc = readJson(storyboardFile);
+  const source = `scripts/${EP}/beats.json`;
+  const structure = readItemStructure({
+    beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc?.beats,
+    source,
+  });
+  const byBeatId = new Map((Array.isArray(storyboardDoc?.beats) ? storyboardDoc.beats : [])
+    .map(beat => [String(beat?.id || ""), beat])
+    .filter(([beatId]) => beatId));
+  if (!byBeatId.size) throw new Error("semantic frame cache cannot bind an empty storyboard");
+  return {structure, byBeatId};
+}
+
 function currentSourceHashesMatch(sheet) {
   const entries = Object.entries(sheet?.sourceHashes || {});
   if (!entries.length) return false;
@@ -69,14 +90,20 @@ function currentSourceHashesMatch(sheet) {
 
 function exactCacheHit() {
   if (!EP || !SHEET || !fs.existsSync(SHEET)) return null;
-  let sheet;
-  try { sheet = readJson(SHEET); } catch { return null; }
+  let sheet, lineage;
+  try {
+    sheet = readJson(SHEET);
+    lineage = currentLineage();
+  } catch { return null; }
   if (sheet.schemaVersion !== 3 || sheet.episode !== EP || !String(sheet.producerRunId || "").trim() ||
       sheet.extractionContract !== SEMANTIC_FRAME_EXTRACTION_CONTRACT || !currentSourceHashesMatch(sheet) ||
       !Array.isArray(sheet.frames) || !sheet.frames.length) return null;
   for (const row of sheet.frames) {
     const frameFile = path.resolve(ROOT, String(row?.frame || ""));
     const renderFile = path.join(ROOT, "videos", EP, "chapters", String(row?.chapter || ""), "render.mp4");
+    const storyboardBeat = lineage.byBeatId.get(String(row?.beat || ""));
+    const scriptBeatId = String(storyboardBeat?.scriptBeatId || "");
+    if (!scriptBeatId || String(row?.scriptBeatId || "") !== scriptBeatId) return null;
     if (!inside(frameFile) || !inside(renderFile) || !fs.existsSync(frameFile) || !fs.existsSync(renderFile)) return null;
     const currentFrameSha256 = sha256(frameFile);
     const currentRenderSha256 = sha256(renderFile);
@@ -105,6 +132,7 @@ function exactCacheHit() {
 
 function augmentCurrentSheet() {
   const sheet = readJson(SHEET);
+  const lineage = currentLineage();
   const dataFile = path.join(ROOT, "build", "data.mjs");
   const data = fs.readFileSync(dataFile, "utf8");
   const chapterStarts = new Map([...data.matchAll(/id:\s*['"](ch[^'"]+)['"],\s*start:\s*([\d.]+),\s*end:\s*([\d.]+)/g)]
@@ -113,6 +141,9 @@ function augmentCurrentSheet() {
     const chapter = String(row?.chapter || "");
     const chapterStart = chapterStarts.get(chapter);
     const renderFile = path.join(ROOT, "videos", EP, "chapters", chapter, "render.mp4");
+    const storyboardBeat = lineage.byBeatId.get(String(row?.beat || ""));
+    const scriptBeatId = String(storyboardBeat?.scriptBeatId || "");
+    if (!scriptBeatId) throw new Error(`semantic frame cache cannot bind scriptBeatId for ${row?.beat || "unknown beat"}`);
     if (!Number.isFinite(chapterStart) || !inside(renderFile) || !fs.existsSync(renderFile)) {
       throw new Error(`semantic frame cache cannot bind chapter render: ${chapter || "unknown"}`);
     }
@@ -128,7 +159,15 @@ function augmentCurrentSheet() {
       localTimestamp,
       intent: row.intent,
     });
-    return {...row, chapterRenderSha256, localTimestamp, extractionInputSha256};
+    const item = lineage.structure.byBeatId.get(scriptBeatId);
+    return {
+      ...row,
+      scriptBeatId,
+      ...(item ? {itemGroup: item.itemGroup, displayRank: item.displayRank} : {}),
+      chapterRenderSha256,
+      localTimestamp,
+      extractionInputSha256,
+    };
   });
   const next = {
     ...sheet,
