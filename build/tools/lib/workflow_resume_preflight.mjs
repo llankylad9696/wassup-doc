@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-import {reconcileWorkflowResumeCursor} from "./workflow_resume_cursor.mjs";
+import {reconcileWorkflowResumeCursor, workflowDependentOrderIds} from "./workflow_resume_cursor.mjs";
 
 const text = value => String(value ?? "").trim();
 const now = () => new Date().toISOString();
@@ -57,27 +57,6 @@ function reset(order) {
   order.updatedAt = now();
 }
 
-function dependentWorkflowIds(store, roots) {
-  const affected = new Set(roots);
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const order of Object.values(store.orders || {})) {
-      if (order?.type !== "RUN_STAGE_WORKFLOW" || affected.has(order.id)) continue;
-      if ((order.dependencies || []).some(id => affected.has(id))) {
-        affected.add(order.id);
-        changed = true;
-      }
-    }
-  }
-  return affected;
-}
-
-/**
- * A historical completion without a checkpoint is not evidence that today's inputs produced
- * today's outputs. It must replay once under the new cursor. Only the post-run seal may adopt a
- * completion, because that call is made immediately after the current supervisor invocation.
- */
 export function invalidateHistoricalWorkflowCompletions({root = process.cwd(), snapshot, orderIds = []} = {}) {
   const current = context(root, snapshot);
   const roots = [...new Set(orderIds.map(text).filter(Boolean))].sort();
@@ -91,7 +70,7 @@ export function invalidateHistoricalWorkflowCompletions({root = process.cwd(), s
       if (!order || order.type !== "RUN_STAGE_WORKFLOW" || order.status !== "completed") throw new Error(`historical workflow completion is no longer replayable: ${id}`);
       if (order?.result?.workflowCheckpoint) throw new Error(`historical workflow completion already has a checkpoint: ${id}`);
     }
-    const affected = dependentWorkflowIds(store, roots);
+    const affected = workflowDependentOrderIds({store, map: snapshot?.map, rootOrderIds: roots});
     const claimed = [...affected].map(id => store.orders[id]).find(order => order?.status === "claimed");
     if (claimed) throw new Error(`workflow resume preflight refuses to invalidate claimed order ${claimed.id}`);
     const at = now();
@@ -122,34 +101,19 @@ export function invalidateHistoricalWorkflowCompletions({root = process.cwd(), s
   }
 }
 
-export function prepareWorkflowResumeCursor({
-  root = process.cwd(),
-  supervisor,
-  dryRun = false,
-  reconcile = reconcileWorkflowResumeCursor,
-  invalidate = invalidateHistoricalWorkflowCompletions,
-} = {}) {
+export function prepareWorkflowResumeCursor({root = process.cwd(), supervisor, dryRun = false, reconcile = reconcileWorkflowResumeCursor, invalidate = invalidateHistoricalWorkflowCompletions} = {}) {
   const snapshot = activeSnapshot(supervisor);
   if (snapshot?.inspectionError) return {ok: false, blocked: true, status: "workflow-resume-cursor-inspection-failed", reason: snapshot.inspectionError, snapshot, ...zeroWork};
   const inspected = reconcile({root, supervisor, snapshot, mutate: false});
   if (inspected?.blocked) return {ok: false, blocked: true, status: "workflow-resume-cursor-blocked", reason: inspected.reason, snapshot, ...inspected};
   const historical = Array.isArray(inspected?.adopted) ? inspected.adopted : [];
   const hasRepair = historical.length > 0 || (inspected?.invalidated?.length || 0) > 0 || (inspected?.cascaded?.length || 0) > 0;
-  if (dryRun) {
-    return {ok: true, blocked: false, status: hasRepair ? "workflow-resume-cursor-repair-planned" : "workflow-resume-cursor-current", wouldRepair: hasRepair, snapshot, ...inspected};
-  }
+  if (dryRun) return {ok: true, blocked: false, status: hasRepair ? "workflow-resume-cursor-repair-planned" : "workflow-resume-cursor-current", wouldRepair: hasRepair, snapshot, ...inspected};
   let migration = {invalidated: [], cascaded: [], changed: false};
   if (historical.length) migration = invalidate({root, snapshot, orderIds: historical});
   const reconciled = reconcile({root, supervisor, snapshot, mutate: true});
   if (reconciled?.blocked) return {ok: false, blocked: true, status: "workflow-resume-cursor-blocked", reason: reconciled.reason, snapshot, migration, ...reconciled};
-  return {
-    ok: true,
-    blocked: false,
-    status: migration.changed || reconciled.changed ? "workflow-resume-cursor-reconciled" : "workflow-resume-cursor-current",
-    snapshot,
-    migration,
-    ...reconciled,
-  };
+  return {ok: true, blocked: false, status: migration.changed || reconciled.changed ? "workflow-resume-cursor-reconciled" : "workflow-resume-cursor-current", snapshot, migration, ...reconciled};
 }
 
 export function sealCurrentWorkflowResumeCursor({root = process.cwd(), supervisor, snapshot, reconcile = reconcileWorkflowResumeCursor} = {}) {
