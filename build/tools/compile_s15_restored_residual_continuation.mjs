@@ -9,17 +9,20 @@ const value = flag => {
 const jobId = value("--job-id");
 if (!jobId) throw new Error("usage: node build/tools/compile_s15_restored_residual_continuation.mjs --job-id <canonical-job-id>");
 
-const result = compileS15RestoredResidualContinuation({
-  root: process.cwd(),
-  jobId,
-  ...(value("--snapshot") ? {snapshotPath: value("--snapshot")} : {}),
-  ...(value("--candidates") ? {candidatesPath: value("--candidates")} : {}),
-  ...(value("--selections") ? {selectionsPath: value("--selections")} : {}),
-  ...(value("--history-manifest") ? {historyManifestPath: value("--history-manifest")} : {}),
-  ...(value("--gaps") ? {gapsPath: value("--gaps")} : {}),
-  ...(value("--typed-recovery") ? {typedRecoveryPath: value("--typed-recovery")} : {}),
-  ...(value("--plan-summary") ? {planSummaryPath: value("--plan-summary")} : {}),
-  ...(value("--exact-summary") ? {exactSummaryPath: value("--exact-summary")} : {}),
-  ...(value("--manifest") ? {manifestPath: value("--manifest")} : {}),
-});
+const options = {root: process.cwd(), jobId};
+const optionalPath = (flag, key) => {
+  const supplied = value(flag);
+  if (supplied) options[key] = supplied;
+};
+optionalPath("--snapshot", "snapshotPath");
+optionalPath("--candidates", "candidatesPath");
+optionalPath("--selections", "selectionsPath");
+optionalPath("--history-manifest", "historyManifestPath");
+optionalPath("--gaps", "gapsPath");
+optionalPath("--typed-recovery", "typedRecoveryPath");
+optionalPath("--plan-summary", "planSummaryPath");
+optionalPath("--exact-summary", "exactSummaryPath");
+optionalPath("--manifest", "manifestPath");
+
+const result = compileS15RestoredResidualContinuation(options);
 process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
