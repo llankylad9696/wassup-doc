@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { AutopilotSupervisor, createNpmPackageLauncher, packageFailure, resolveCodexLauncher } from "./lib/autopilot_supervisor.mjs";
+import { AutopilotSupervisor, createNpmPackageLauncher, packageFailure, readTerminalRepairAuthority, resolveCodexLauncher } from "./lib/autopilot_supervisor.mjs";
 import { inspectGateIntegrity } from "./lib/gate_integrity.mjs";
 import { resolveRecovery, runRecoveryController } from "./lib/recovery_resolver.mjs";
 import { readStageJournal } from "./lib/stage_journal.mjs";
@@ -11,6 +11,7 @@ import { currentBindingOwnerEvidence } from "./lib/episode_intake.mjs";
 import crypto from "node:crypto";
 import { writePhase35RepairBrief } from "./lib/phase35_repair_brief.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
+import { runWithS15RestoredResidualPreflight } from "./lib/autopilot_s15_restored_residual_preflight.mjs";
 const fileHash=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
 const preflightClassification=root=>{try{const result=JSON.parse(fs.readFileSync(path.join(root,"build","preflight_result.json"),"utf8"));return result?.status==="FAIL"&&["credential-blocked","maintenance-required","episode-repairable"].includes(result.classification)?result.classification:null;}catch{return null;}};
 export function startupFingerprint({root,jobDir,job,policy,gate}) {
@@ -51,7 +52,7 @@ const runPackage=(script,argv,step,extraEnv={})=>{const result=npmLauncher.run({
   runRecoveryStep: ({episode,map}) => {
     // The recovery controller, not autopilot, remains the sole authority on canonical
     // deterministic package commands and recovery-safe eligibility.
-    const outcome=runRecoveryController({root,episode,map,getJournal:()=>readJournal(root),inspectGate:()=>inspectGate(root),execute:({invocation})=>npmLauncher.run({packageScript:invocation.packageScript,argv:invocation.argv})});
+    const outcome=runRecoveryController({root,episode,map,getJournal:()=>readStageJournal(root),inspectGate:()=>inspectGate(root),execute:({invocation})=>npmLauncher.run({packageScript:invocation.packageScript,argv:invocation.argv})});
     if(["complete","progressed-to-boundary"].includes(outcome.outcome))return {ok:true,progressed:outcome.advances>0,outcome:outcome.outcome};
     const failure=outcome.result?packageFailure(outcome.result,outcome.invocation?.packageScript||outcome.stage?.script,outcome.stage):null;
     return {ok:false,progressed:outcome.advances>0,outcome:outcome.outcome,classification:failure?.classification||(outcome.outcome==="gate-not-ready"?"engine-not-ready":"episode-repairable"),error:failure?.error||outcome.error||outcome.decision?.reason||outcome.outcome,launcher:failure?.launcher};
@@ -89,6 +90,9 @@ export function createReasoningAdapter({root=process.cwd(),env={...process.env,P
   const child=spawn(codex.executable,[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),"exec","--model",task.model.model,JSON.stringify(task)],{cwd:root,encoding:"utf8",env});
   const launchError=child.status===null&&child.error;const result={ok:child.status===0,classification:launchError?"engine-not-ready":child.status===0?null:"nonretryable",runId:task.runId,exitCode:child.status,launcher:codex.launcher,stdout:child.stdout||"",stderr:child.stderr||"",error:launchError?`Codex launcher failed [${child.error.code||"unknown"}]: ${child.error.message}`:undefined,taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};fs.writeFileSync(resultFile,`${JSON.stringify(result,null,2)}\n`);return result;
 } }; }
+export function runAutopilotWithPreflight({supervisor, options = {}, authorityResolver = readTerminalRepairAuthority, prepare} = {}) {
+  return runWithS15RestoredResidualPreflight({supervisor, options, authorityResolver, ...(typeof prepare === "function" ? {prepare} : {})});
+}
 export function runBoundedCanary({supervisor, stopBefore=null, maxStages=Number.MAX_SAFE_INTEGER, dryRun=false}={}) {
   const progressed = [], limit = Math.max(1, Number(maxStages) || 1);
   let lastProgressStage = null, last = null;
@@ -106,7 +110,7 @@ export function runBoundedCanary({supervisor, stopBefore=null, maxStages=Number.
     const beforeIndex = order(before), stopIndex = before.map?.stages?.findIndex(x=>x.id===stopBefore) ?? -1;
     if (stopBefore && beforeIndex >= 0 && stopIndex >= 0 && beforeIndex >= stopIndex) return output("stopped", before, "stop-before");
     if (progressed.length >= limit) return output("stopped", before, "max-stages");
-    const result = supervisor.run({dryRun, stopBefore}); last = result;
+    const result = runAutopilotWithPreflight({supervisor, options:{dryRun, stopBefore}}); last = result;
     const after = boundary();
     if (["failed","failed-nonretryable","blocked-infrastructure","repair-required"].includes(result.status)) return output("failed", after || before, result.reason||result.status, result, {repairBrief:brief(result.status, before, result)});
     if (["complete","completed","idle"].includes(result.status)) return output("complete-to-boundary", after || before, result.status, result);
@@ -131,7 +135,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   const supervisor=new AutopilotSupervisor({root,executor:createAutopilotExecutor({root}),reasoningAdapter:createReasoningAdapter({root})});
   if(canary){ const result=runBoundedCanary({supervisor,stopBefore:value("--stop-before"),maxStages:value("--max-stages")||Number.MAX_SAFE_INTEGER}); console.log(JSON.stringify(result)); process.exitCode=["failed","no-progress"].includes(result.status)?1:0; }
   else {
-  let initialResult; do { initialResult=supervisor.run({dryRun,relinquishOnEngineNotReady:watch}); console.log(JSON.stringify(initialResult)); if(!watch||WATCH_STOP_STATUSES.includes(initialResult.status))break; } while(false);
-  if(watch&&!WATCH_STOP_STATUSES.includes(initialResult?.status)){ const schedule=(delay=15000)=>setTimeout(()=>{let result;try{result=supervisor.run({dryRun:false,relinquishOnEngineNotReady:true});console.log(JSON.stringify(result));}catch(error){console.error(error.message);result={status:"watch-error"};}if(WATCH_STOP_STATUSES.includes(result?.status))return;schedule(watchDelayFor(result));},delay); schedule(watchDelayFor(initialResult)); }
+  let initialResult; do { initialResult=runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}}); console.log(JSON.stringify(initialResult)); if(!watch||WATCH_STOP_STATUSES.includes(initialResult.status))break; } while(false);
+  if(watch&&!WATCH_STOP_STATUSES.includes(initialResult?.status)){ const schedule=(delay=15000)=>setTimeout(()=>{let result;try{result=runAutopilotWithPreflight({supervisor,options:{dryRun:false,relinquishOnEngineNotReady:true}});console.log(JSON.stringify(result));}catch(error){console.error(error.message);result={status:"watch-error"};}if(WATCH_STOP_STATUSES.includes(result?.status))return;schedule(watchDelayFor(result));},delay); schedule(watchDelayFor(initialResult)); }
   }
 }
