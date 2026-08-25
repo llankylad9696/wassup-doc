@@ -5,6 +5,7 @@ import {spawnSync} from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {DatabaseSync} from "node:sqlite";
 import {pathToFileURL} from "node:url";
 import {hashGateFiles} from "./lib/gate_integrity.mjs";
 import {s15ExactParentAssignmentSha256} from "./lib/s15_exact_assignment_merge.mjs";
@@ -292,11 +293,42 @@ function runFixture(options = {}) {
     // Warm one eligible schema-2 row through the real reviewer, then emulate the live overwritten
     // checkpoint and exhausted recovery history. The ledger-reconcile mode must recover only this
     // current shortlist row, with transmission closed, without touching recovery/work-order state.
-    const warmResult = spawnSync(process.execPath, [path.join(fixture.root, "build/tools/llm_review_media.mjs"), "--frontier", "--episode", fixture.episode], {cwd: fixture.root, env, encoding: "utf8", timeout: 120000});
-    if (warmResult.status !== 0) throw new Error(`ledger fixture warm-up failed: ${warmResult.stderr}\n${warmResult.stdout}`);
     const selectionsPath = path.join(fixture.root, fixture.selectionsPath);
-    const warmed = JSON.parse(fs.readFileSync(selectionsPath, "utf8"));
-    if ((warmed.candidateVerdicts?.[fixture.allocationId]?.length || 0) !== 1) throw new Error("ledger fixture warm-up did not publish one schema-2 verdict");
+    let warmed;
+    if (!options.ledgerAllMiss) {
+      const warmResult = spawnSync(process.execPath, [path.join(fixture.root, "build/tools/llm_review_media.mjs"), "--frontier", "--episode", fixture.episode], {cwd: fixture.root, env, encoding: "utf8", timeout: 120000});
+      if (warmResult.status !== 0) throw new Error(`ledger fixture warm-up failed: ${warmResult.stderr}\n${warmResult.stdout}`);
+      warmed = JSON.parse(fs.readFileSync(selectionsPath, "utf8"));
+      if ((warmed.candidateVerdicts?.[fixture.allocationId]?.length || 0) !== 1) throw new Error("ledger fixture warm-up did not publish one schema-2 verdict");
+      // Emulate a real contract/prompt evolution without changing the current candidate bytes. The
+      // ordinary signature and prompt lookups must miss, while exact route provenance remains bound
+      // to the current episode, candidate batch, allocation, source work, artifact and contract.
+      const ledgerFile = path.join(fixture.root, "data", "media-knowledge", "ledger.sqlite3");
+      const db = new DatabaseSync(ledgerFile);
+      const row = db.prepare("SELECT * FROM reviews WHERE provider = ? AND provider_id = ? AND content_sha256 = ?").get("pexels", "fixture-exact-provider-id", fixture.artifactHash);
+      if (!row) throw new Error("ledger fixture warm-up produced no canonical database row");
+      const authored = JSON.parse(row.authored_by_json);
+      authored.promptSha256 = "f".repeat(64);
+      db.prepare("UPDATE reviews SET ledger_key = ?, signature = ?, authored_by_json = ? WHERE ledger_key = ?").run("fixture-prompt-drift-valid", "e".repeat(64), JSON.stringify(authored), row.ledger_key);
+      const foreign = structuredClone(authored);
+      foreign.routeProvenance.reviewUnits = foreign.routeProvenance.reviewUnits.map(unit => ({...unit, sourceWorkId: "source-work-foreign-sibling"}));
+      db.prepare(`INSERT INTO reviews (ledger_key, provider, provider_id, content_sha256, signature, media_type, verdict_json, authored_by_json, review_eligible, first_recorded_at, last_recorded_at, episode_ids_json, reuse_count, last_reused_at, legacy)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 0, NULL, 0)`).run("fixture-prompt-drift-foreign", row.provider, row.provider_id, row.content_sha256, "d".repeat(64), row.media_type, row.verdict_json, JSON.stringify(foreign), row.first_recorded_at, "9999-12-31T23:59:59.999Z", row.episode_ids_json);
+      if (options.ledgerInadmissible) {
+        const malformedVerdict = JSON.parse(row.verdict_json);
+        malformedVerdict.selection.mustAvoidEvidence[0].verifiedAbsent = false;
+        db.prepare("UPDATE reviews SET verdict_json = ? WHERE ledger_key = ?").run(JSON.stringify(malformedVerdict), "fixture-prompt-drift-valid");
+      }
+      if (options.ledgerMalformedFloor) {
+        const malformedVerdict = JSON.parse(row.verdict_json);
+        malformedVerdict.passesFloor = "false";
+        malformedVerdict.passesTolerance = false;
+        db.prepare("UPDATE reviews SET verdict_json = ? WHERE ledger_key = ?").run(JSON.stringify(malformedVerdict), "fixture-prompt-drift-valid");
+      }
+      db.close();
+    } else {
+      warmed = JSON.parse(fs.readFileSync(selectionsPath, "utf8"));
+    }
     warmed.candidateVerdicts = {};
     warmed.items = fixture.priorItems;
     warmed.assignmentState = {...warmed.assignmentState, provisionalSelections: {}, unresolved: [fixture.allocationId, ...Object.keys(fixture.legacyItems)]};
@@ -472,6 +504,8 @@ assert.equal(ledgerReconcile.selections.candidateVerdicts?.[ledgerReconcile.fixt
 assert.equal(ledgerReconcile.selections.assignmentState?.ledgerReconciliation?.providerCalls, 0);
 assert.equal(ledgerReconcile.selections.assignmentState?.ledgerReconciliation?.networkRequests, 0);
 assert.equal(ledgerReconcile.selections.assignmentState?.ledgerReconciliation?.transmissionOpened, false);
+assert.equal(ledgerReconcile.selections.assignmentState?.ledgerReconciliation?.ledgerHits, 1, "prompt-drift row is admitted once through exact provenance; foreign source lineage is ignored");
+assert.equal(ledgerReconcile.selections.assignmentState?.solverStatus, "SEMANTIC_PASS_GRAPH_INCOMPLETE", "a starved graph cannot report feasible merely because its schedulable subset is empty");
 assert.ok(ledgerReconcile.selections.assignmentState?.unresolved.includes("legacy-allocation-193"), "ledger misses remain typed residuals");
 assert.equal(ledgerReconcile.selections.assignmentState?.provisionalSelections?.[ledgerReconcile.fixture.allocationId]?.pick, ledgerReconcile.fixture.candidateId, "target is admitted to the normal reducer's provisional assignment");
 assert.doesNotMatch(`${ledgerReconcile.result.stdout}\n${ledgerReconcile.result.stderr}`, /ADAPTIVE REVIEW FRONTIER|frontier_expansion\.json|provider dispatch|generateContent/i, "ledger reconciliation does not widen or dispatch");
@@ -484,5 +518,33 @@ assert.equal(JSON.stringify({candidateVerdicts: ledgerRestartSelections.candidat
 const incompatibleLedger = spawnSync(process.execPath, [path.join(ledgerReconcile.fixture.root, "build/tools/llm_review_media.mjs"), "--ledger-reconcile", "--all", "--frontier", "--episode", ledgerReconcile.fixture.episode], {cwd: ledgerReconcile.fixture.root, env: ledgerReconcile.env, encoding: "utf8", timeout: 120000});
 assert.equal(incompatibleLedger.status, 2, "ledger reconciliation rejects an incompatible frontier mode");
 
-for (const fixture of [success.fixture, rejection.fixture, provenance.fixture, transport.fixture, solver.fixture, ambiguousSolver.fixture, foreignSolver.fixture, reconstructed.fixture, differentWinner.fixture, ledgerReconcile.fixture]) fs.rmSync(fixture.root, {recursive: true, force: true});
+const ledgerAllMiss = runFixture({ledgerReconcile: true, ledgerAllMiss: true, expectedBucket: null});
+assert.equal(ledgerAllMiss.result.status, 0, `all-miss ledger reconciliation remains a typed provider-free residual:\n${ledgerAllMiss.result.stderr}\n${ledgerAllMiss.result.stdout}`);
+assert.equal(ledgerAllMiss.selections.assignmentState?.ledgerReconciliation?.ledgerHits, 0);
+assert.ok(ledgerAllMiss.selections.assignmentState?.ledgerReconciliation?.ledgerMisses > 0, "every attempted all-miss unit is counted");
+assert.equal(ledgerAllMiss.selections.assignmentState?.solverStatus, "SEMANTIC_PASS_GRAPH_INCOMPLETE");
+assert.equal(ledgerAllMiss.selections.assignmentState?.ledgerReconciliation?.providerCalls, 0);
+assert.equal(ledgerAllMiss.selections.assignmentState?.ledgerReconciliation?.networkRequests, 0);
+assert.equal(ledgerAllMiss.selections.assignmentState?.ledgerReconciliation?.transmissionOpened, false);
+
+const ledgerInadmissible = runFixture({ledgerReconcile: true, ledgerInadmissible: true, expectedBucket: null});
+assert.equal(ledgerInadmissible.result.status, 0, `inadmissible prompt-drift evidence remains a typed provider-free residual:\n${ledgerInadmissible.result.stderr}\n${ledgerInadmissible.result.stdout}`);
+assert.equal(ledgerInadmissible.selections.candidateVerdicts?.[ledgerInadmissible.fixture.allocationId]?.length, 0, "structurally inadmissible stored evidence cannot enter candidate verdicts");
+assert.equal(ledgerInadmissible.selections.assignmentState?.ledgerReconciliation?.ledgerHits, 0);
+assert.ok(ledgerInadmissible.selections.assignmentState?.ledgerReconciliation?.ledgerMisses > 0);
+assert.equal(ledgerInadmissible.selections.assignmentState?.solverStatus, "SEMANTIC_PASS_GRAPH_INCOMPLETE");
+assert.equal(ledgerInadmissible.selections.assignmentState?.ledgerReconciliation?.providerCalls, 0);
+assert.equal(ledgerInadmissible.selections.assignmentState?.ledgerReconciliation?.networkRequests, 0);
+assert.equal(ledgerInadmissible.selections.assignmentState?.ledgerReconciliation?.transmissionOpened, false);
+
+const ledgerMalformedFloor = runFixture({ledgerReconcile: true, ledgerMalformedFloor: true, expectedBucket: null});
+assert.equal(ledgerMalformedFloor.result.status, 0, `truthy non-boolean floor flags remain a typed provider-free residual:\n${ledgerMalformedFloor.result.stderr}\n${ledgerMalformedFloor.result.stdout}`);
+assert.equal(ledgerMalformedFloor.selections.candidateVerdicts?.[ledgerMalformedFloor.fixture.allocationId]?.length, 0, "malformed truthy floor flags cannot enter the solver graph");
+assert.equal(ledgerMalformedFloor.selections.assignmentState?.ledgerReconciliation?.ledgerHits, 0);
+assert.ok(ledgerMalformedFloor.selections.assignmentState?.ledgerReconciliation?.ledgerMisses > 0);
+assert.equal(ledgerMalformedFloor.selections.assignmentState?.ledgerReconciliation?.providerCalls, 0);
+assert.equal(ledgerMalformedFloor.selections.assignmentState?.ledgerReconciliation?.networkRequests, 0);
+assert.equal(ledgerMalformedFloor.selections.assignmentState?.ledgerReconciliation?.transmissionOpened, false);
+
+for (const fixture of [success.fixture, rejection.fixture, provenance.fixture, transport.fixture, solver.fixture, ambiguousSolver.fixture, foreignSolver.fixture, reconstructed.fixture, differentWinner.fixture, ledgerReconcile.fixture, ledgerAllMiss.fixture, ledgerInadmissible.fixture, ledgerMalformedFloor.fixture]) fs.rmSync(fixture.root, {recursive: true, force: true});
 console.log("test_s15_exact_review_execution: PASS");

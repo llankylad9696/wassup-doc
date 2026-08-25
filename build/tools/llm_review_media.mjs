@@ -34,7 +34,7 @@ import { semanticPassGraph, assignGlobally, assignPartial, buildReservedReuseOwn
 import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, INITIAL_REVIEW_BUDGET_PER_BEAT, activatedVerdicts, sparseReviewScopeContains } from "./lib/review_frontier.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { scoreCandidate, normalizeLicense, reuseAllowed, spacingAllowed, dedupeRejectedEvidence, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
-import { lookupLedgerVerdict, lookupLedgerVerdictByPrompt, lookupLedgerVerdictForTransportRecovery, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
+import { lookupLedgerVerdict, lookupLedgerVerdictByPrompt, lookupLedgerVerdictsByContent, lookupLedgerVerdictForTransportRecovery, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
 import { buildComparativeBatch, parseComparativeResponse, comparativeMediaReviewLimits } from "./lib/comparative_media_review.mjs";
 // Tone/audience come from THIS channel's profile, not from strings baked into a shared tool -- see
 // lib/channel_framing.mjs for why judging every channel's media as grocery-shopper material is worse
@@ -409,6 +409,7 @@ const SHORTLIST = path.join(REVIEW_DIR, "shortlist.json");
 
 if (!fs.existsSync(CANDIDATES)) { console.error(`missing ${path.relative(ROOT, CANDIDATES)}`); process.exit(1); }
 const sheet = read(CANDIDATES);
+const CURRENT_CANDIDATES_SHA256 = sha256File(CANDIDATES).toLowerCase();
 for (const record of Object.values(sheet.items || {})) {
   const effective = effectiveActionRequirement(record);
   if (effective) record.actionRequirement = effective;
@@ -1808,6 +1809,42 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
   return {type: "object", additionalProperties: false, required, properties};
 }
 
+function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, artifactHash}) {
+  if (!LEDGER_RECONCILE_ONLY || entry?.legacy === true || !Array.isArray(entry?.episodeIds) || !entry.episodeIds.includes(EP)) return false;
+  const authoredBy = entry?.authoredBy || entry?.verdict?.selection?.authoritativeAuthoredBy || entry?.verdict?.selection?.authoredBy;
+  const route = authoredBy?.routeProvenance;
+  const seal = route?.dispatchSeal;
+  const reviewContract = "media-review-v4";
+  if (!route || !seal || seal.episode !== EP || seal.stage !== "S15"
+    || String(seal.batchHash || "") !== String(sheet.batchHash || "")
+    || String(seal.candidateBatchSha256 || "").toLowerCase() !== CURRENT_CANDIDATES_SHA256) return false;
+  const units = (Array.isArray(route.reviewUnits) ? route.reviewUnits : []).filter(unit =>
+    String(unit?.allocationId || unit?.name || "") === String(allocationId)
+      && String(unit?.candidateId || "") === String(candidate?.id || "")
+      && String(unit?.artifactHash || "").toLowerCase() === String(artifactHash || "").toLowerCase()
+      && String(unit?.reviewContract || "") === reviewContract
+      && String(unit?.sourceWorkId || "").trim().length > 0);
+  if (units.length !== 1) return false;
+  const summaryRelative = String(seal.dispatchSummaryPath || "").replaceAll("\\", "/");
+  const summarySha256 = String(seal.dispatchSummarySha256 || "").toLowerCase();
+  const summaryFile = path.resolve(ROOT, summaryRelative);
+  if (!summaryRelative || !/^[a-f0-9]{64}$/.test(summarySha256)
+    || (summaryFile !== ROOT && !summaryFile.startsWith(`${ROOT}${path.sep}`))
+    || !fs.existsSync(summaryFile) || sha256File(summaryFile).toLowerCase() !== summarySha256) return false;
+  let summary;
+  try { summary = read(summaryFile); } catch { return false; }
+  if (summary?.status !== "read-only-plan" || summary?.episode !== EP || summary?.stage !== "S15"
+    || String(summary?.batchHash || "") !== String(sheet.batchHash || "")
+    || String(summary?.candidateBatchSha256 || "").toLowerCase() !== CURRENT_CANDIDATES_SHA256) return false;
+  const sealedUnits = (Array.isArray(summary.units) ? summary.units : []).filter(unit =>
+    String(unit?.allocationId || "") === String(allocationId)
+      && String(unit?.candidateId || "") === String(candidate?.id || "")
+      && String(unit?.sourceWorkId || "") === String(units[0].sourceWorkId)
+      && String(unit?.artifactHash || "").toLowerCase() === String(artifactHash || "").toLowerCase()
+      && String(unit?.reviewContract || "") === reviewContract);
+  return sealedUnits.length === 1;
+}
+
 // Review exactly ONE candidate and return its scored result -- never picks, just reports.
   async function reviewCandidate(name, record, candidate, precomputed = null, options = {}) {
     const exactDispatchUnit = exactDispatchUnitFor(name, candidate);
@@ -1876,6 +1913,19 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
     });
     promptRecovery = Boolean(ledgerHit);
   }
+  if (!ledgerHit && LEDGER_RECONCILE_ONLY) {
+    ledgerHit = lookupLedgerVerdictsByContent(ROOT, {
+      provider: candidate.provider,
+      providerId: candidate.providerId,
+      contentSha256,
+      mediaType: candidate.mediaType,
+    }).find(entry => ledgerReconcileExactProvenanceValid(entry, {
+      allocationId: name,
+      candidate,
+      artifactHash: contentSha256,
+    })) || null;
+    promptRecovery = Boolean(ledgerHit);
+  }
   // Normal reconciliation is explicitly schema-2-only. The schema migrator demotes historical
   // rows, but keep this consumer-side guard as well so a malformed/shared DB row carrying
   // legacy=1 can never satisfy the current graph.
@@ -1928,6 +1978,52 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
     ledgerHit = null;
     transportContextRecovery = false;
     promptRecovery = false;
+  }
+  // Prompt-drift recovery changes only the lookup key; it never relaxes the current S15 evidence
+  // contract. Re-run the hash-bound structural admission check before a recovered row can enter
+  // candidateVerdicts/the solver graph. A malformed historical row remains a typed provider-free
+  // miss in ledger-reconcile mode.
+  if (ledgerHit && LEDGER_RECONCILE_ONLY) {
+    // Canonical ledger rows keep candidate/content identity in indexed columns, while newer
+    // materialized verdict projections also repeat it in the JSON payload. Supply the indexed
+    // identity only when the older payload omits it; an explicitly conflicting payload still
+    // fails the assessor.
+    const storedVerdict = {
+      ...ledgerHit.verdict,
+      id: ledgerHit.verdict?.id ?? candidate.id,
+      contentHash: ledgerHit.verdict?.contentHash ?? ledgerHit.contentSha256,
+    };
+    // Ledger rows are per-candidate judgments and predate comparative assembly. The final reducer
+    // constructs real rejected rows from the reviewed pool; for this single-row contract check,
+    // an omitted comparative array truthfully means none have been assembled yet.
+    const selectionForAdmission = {
+      ...storedVerdict.selection,
+      rejected: Array.isArray(storedVerdict.selection?.rejected) ? storedVerdict.selection.rejected : [],
+    };
+    const typedPassFlags = typeof ledgerHit.verdict?.passesFloor === "boolean"
+      && typeof ledgerHit.verdict?.passesTolerance === "boolean";
+    const stored = typedPassFlags
+      ? assessS15StoredVerdict({
+        verdict: storedVerdict,
+        candidate,
+        item: record,
+        artifactHash: contentSha256,
+        selectionOverride: selectionForAdmission,
+        // Any passing row is solver-eligible and can become the winner, so it must satisfy the
+        // complete selection contract now. Below-floor comparative evidence remains a loser row.
+        selected: ledgerHit.verdict.passesFloor || ledgerHit.verdict.passesTolerance,
+        // Reconciliation rebuilds candidateVerdicts from scratch. An overwritten checkpoint must
+        // not increase this row's comparative burden on restart; comparative assembly validates the
+        // complete current reviewed pool later in summarizeBeat/assembleSelection.
+        reviewedCount: 1,
+      })
+      : {admissible: false, errors: ["stored verdict pass flags are not boolean"]};
+    if (!stored.admissible) {
+      console.error(`llm_review_media: ignoring structurally inadmissible ledger row for ${candidate.id}: ${stored.errors.join("; ")}`);
+      ledgerHit = null;
+      transportContextRecovery = false;
+      promptRecovery = false;
+    }
   }
   if (ledgerHit && ledgerWindowValid(candidate.mediaType) && ledgerRelevanceValid) {
     reviewMetrics.ledgerHits += 1;
@@ -2510,7 +2606,7 @@ async function scoreBeatInternal(name, onlyIds = null) {
     const transportClass = transportClasses.has("rate-limit") && transportClasses.has("network-transport")
       ? "mixed-provider"
       : ([...transportClasses][0] || null);
-    return { ok: false, name, errorClass: first?.errorClass, retryable: first?.retryable, error: first?.error, fallback: first?.fallback, rateLimitBlocked, transportFailure, transportClass, costUsd: totalCostUsd };
+    return { ok: false, name, errorClass: first?.errorClass, retryable: first?.retryable, error: first?.error, fallback: first?.fallback, rateLimitBlocked, transportFailure, transportClass, costUsd: totalCostUsd, results, candidateVerdicts: [] };
   }
   return summarizeBeat({ name, record, results, context: { candidates, preclaimed, skipped, ineligible, ineligibleReason, deferred }, costUsd: totalCostUsd });
 }
@@ -3260,8 +3356,9 @@ const runLedgerReconcile = async (names) => {
   });
   const schedulable = graph.filter(row => row.eligible.length);
   const global = assignGlobally(schedulable, {reservedReuseOwners});
-  const feasible = graph.length === orderedNames.length
-    && graph.every(row => row.eligible.length > 0)
+  const graphComplete = graph.length === orderedNames.length && graph.every(row => row.eligible.length > 0);
+  const solverStatus = graphComplete ? global.status : "SEMANTIC_PASS_GRAPH_INCOMPLETE";
+  const feasible = graphComplete
     && global.status === "SEMANTIC_PASS_GRAPH_FEASIBLE"
     && global.selections.length === orderedNames.length;
   const previousState = selectionDoc.assignmentState && typeof selectionDoc.assignmentState === "object"
@@ -3285,7 +3382,7 @@ const runLedgerReconcile = async (names) => {
       unresolved: [],
       unresolvedDetails: {},
       coverage: {total: orderedNames.length, resolved: global.selections.length, unresolved: 0},
-      solverStatus: global.status,
+      solverStatus,
       ledgerReconciliation: {kind: "s15-ledger-reconciliation-v1", providerCalls: 0, networkRequests: 0, transmissionOpened: false, ledgerHits, ledgerMisses, adaptiveWidening: false},
       updatedAt,
     };
@@ -3316,7 +3413,7 @@ const runLedgerReconcile = async (names) => {
       unresolved,
       unresolvedDetails,
       coverage: {total: orderedNames.length, resolved: Object.keys(provisional).length, unresolved: unresolved.length},
-      solverStatus: global.status,
+      solverStatus,
       ledgerReconciliation: {kind: "s15-ledger-reconciliation-v1", providerCalls: 0, networkRequests: 0, transmissionOpened: false, ledgerHits, ledgerMisses, adaptiveWidening: false},
       updatedAt,
     };
