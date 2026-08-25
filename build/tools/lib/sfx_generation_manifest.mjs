@@ -10,6 +10,11 @@ const canonical = value => {
 };
 const digest = value => crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
 
+export function sfxProducerRunIds(manifest = {}) {
+  return [...new Set([manifest?.producerRunId, ...(Array.isArray(manifest?.resumedByRunIds) ? manifest.resumedByRunIds : [])]
+    .map(text).filter(Boolean))].sort();
+}
+
 export function normalizedSfxCue(cue = {}) {
   const durationRaw = Number(cue.durationSeconds ?? 5);
   const promptInfluenceRaw = Number(cue.promptInfluence ?? 0.3);
@@ -55,7 +60,8 @@ export function validateSfxGenerationManifest({root = process.cwd(), manifest, e
   if (text(manifest?.episode).toUpperCase() !== text(episode).toUpperCase()) errors.push("SFX manifest episode is stale");
   if (text(manifest?.planSha256).toLowerCase() !== text(planSha256).toLowerCase()) errors.push("SFX manifest plan hash is stale");
   if (!/^[a-f0-9]{64}$/i.test(text(generationContractSha256)) || text(manifest?.generationContractSha256).toLowerCase() !== text(generationContractSha256).toLowerCase()) errors.push("SFX generation contract is stale");
-  if (!text(manifest?.producerRunId)) errors.push("SFX producerRunId is missing");
+  const producerRunIds = sfxProducerRunIds(manifest);
+  if (!producerRunIds.length || !text(manifest?.producerRunId)) errors.push("SFX producer run identity is missing");
   if (requireComplete && manifest?.status !== "complete") errors.push("SFX generation is incomplete");
   const expected = new Map(cues.map(cue => [text(cue.name), sfxCueContractSha256(cue)]));
   const rows = Array.isArray(manifest?.cues) ? manifest.cues : [];
@@ -67,5 +73,5 @@ export function validateSfxGenerationManifest({root = process.cwd(), manifest, e
     if (text(row?.cueContractSha256).toLowerCase() !== text(expected.get(name)).toLowerCase()) errors.push(`${name || "unknown-cue"}: cue generation contract is stale`);
     errors.push(...fileErrors(root, row));
   }
-  return {ok: errors.length === 0, errors: [...new Set(errors)]};
+  return {ok: errors.length === 0, errors: [...new Set(errors)], producerRunIds};
 }
