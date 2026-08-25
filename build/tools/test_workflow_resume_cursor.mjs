@@ -7,8 +7,13 @@ import path from "node:path";
 import {
   reconcileWorkflowResumeCursor,
   WORKFLOW_RESUME_CHECKPOINT_KIND,
+  WORKFLOW_RESUME_MIN_STAGE,
+  WORKFLOW_RESUME_MAX_STAGE,
   workflowStepContractSha256,
 } from "./lib/workflow_resume_cursor.mjs";
+
+assert.equal(WORKFLOW_RESUME_MIN_STAGE, 16);
+assert.equal(WORKFLOW_RESUME_MAX_STAGE, 30);
 
 const makeOrder = ({episode, id, stage, stepId, packageScript, args = [], dependencies = []}) => ({
   id,
@@ -41,6 +46,8 @@ const writeStore = (root, episode, jobId, orders) => {
 
 // Raw durable work-order args retain EP### while the current execution-map step is expanded for
 // the active episode. They are the same contract and must not be invalidated merely by expansion.
+// S15 is present in both the map and store to prove the generic downstream cursor never adopts,
+// invalidates or reopens exact-review history owned by S15's separate monotonic recovery path.
 {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "workflow-resume-cursor-"));
   const episode = ["EP", "904"].join("");
@@ -48,8 +55,20 @@ const writeStore = (root, episode, jobId, orders) => {
   const map = {
     stages: [
       {
-        id: "S16",
+        id: "S15",
         requires: [],
+        outerSupervisor: {workflow: [{
+          id: "exact-review",
+          kind: "independent-review-draft",
+          packageScript: "fixture:s15",
+          args: ["--input", "build/EP###/s15-input.json"],
+          inputs: ["build/EP###/s15-input.json"],
+          artifact: "build/EP###/s15-output.json",
+        }]},
+      },
+      {
+        id: "S16",
+        requires: ["S15"],
         outerSupervisor: {workflow: [{
           id: "apply-selection",
           kind: "deterministic-producer",
@@ -73,10 +92,13 @@ const writeStore = (root, episode, jobId, orders) => {
       },
     ],
   };
+  write(root, `build/${episode}/s15-input.json`, "s15-input-v1\n");
+  write(root, `build/${episode}/s15-output.json`, "s15-output-v1\n");
   write(root, `build/${episode}/selection.json`, "selection-v1\n");
   write(root, `build/${episode}/applied.json`, "applied-v1\n");
   write(root, `build/${episode}/generated.json`, "generated-v1\n");
   const storeFile = writeStore(root, episode, jobId, {
+    "WO-S15": makeOrder({episode, id: "WO-S15", stage: "S15", stepId: "exact-review", packageScript: "fixture:s15", args: ["--input", "build/EP###/s15-input.json"]}),
     "WO-S16": makeOrder({episode, id: "WO-S16", stage: "S16", stepId: "apply-selection", packageScript: "fixture:apply", args: ["--input", "build/EP###/selection.json"]}),
     // Deliberately no direct work-order dependency: the execution map owns this stage edge.
     "WO-S17": makeOrder({episode, id: "WO-S17", stage: "S17", stepId: "generate-residual", packageScript: "fixture:generate", args: ["--input", "build/EP###/applied.json"]}),
@@ -84,7 +106,8 @@ const writeStore = (root, episode, jobId, orders) => {
 
   const snapshot = {job: {episode, jobId}, map};
   const inspected = reconcileWorkflowResumeCursor({root, snapshot, mutate: false});
-  assert.deepEqual(inspected.adopted, ["WO-S16", "WO-S17"], "legacy completions are visible but not silently trusted during inspection");
+  assert.deepEqual(inspected.adopted, ["WO-S16", "WO-S17"], "legacy downstream completions are visible but not silently trusted during inspection");
+  assert.equal(inspected.checked, 2, "S15 is outside the generic downstream checkpoint surface");
   assert.equal(inspected.changed, false);
 
   const adopted = reconcileWorkflowResumeCursor({root, snapshot, mutate: true});
@@ -98,7 +121,9 @@ const writeStore = (root, episode, jobId, orders) => {
     assert.match(checkpoint.inputProjectionSha256, /^[a-f0-9]{64}$/);
     assert.match(checkpoint.outputProjectionSha256, /^[a-f0-9]{64}$/);
   }
-  const contract = workflowStepContractSha256({stage: map.stages[0], step: map.stages[0].outerSupervisor.workflow[0], episode});
+  assert.equal(store.orders["WO-S15"].status, "completed");
+  assert.equal(store.orders["WO-S15"].result.workflowCheckpoint, undefined, "S15 history remains owned by the exact S15 recovery subsystem");
+  const contract = workflowStepContractSha256({stage: map.stages[1], step: map.stages[1].outerSupervisor.workflow[0], episode});
   assert.equal(store.orders["WO-S16"].result.workflowCheckpoint.stepContractSha256, contract);
   assert.equal(reconcileWorkflowResumeCursor({root, snapshot, mutate: false}).valid, 2, "expanded EP token and raw durable args compare equal");
 
@@ -116,8 +141,11 @@ const writeStore = (root, episode, jobId, orders) => {
   assert.equal(store.orders["WO-S17"].status, "pending");
   assert.equal(store.orders["WO-S16"].result, null);
   assert.equal(store.orders["WO-S17"].result, null);
+  assert.equal(store.orders["WO-S15"].status, "completed", "downstream replay cannot reopen S15");
+  assert.deepEqual(store.orders["WO-S15"].result, {value: {ok: true}, evidence: []});
   assert.equal(store.history.some(row => row.event === "workflow-checkpoint-invalidated" && row.orderId === "WO-S16"), true);
   assert.equal(store.history.some(row => row.event === "workflow-dependent-invalidated" && row.orderId === "WO-S17"), true);
+  assert.equal(store.history.some(row => row.orderId === "WO-S15"), false, "generic cursor writes no S15 history event");
   fs.rmSync(root, {recursive: true, force: true});
 }
 
