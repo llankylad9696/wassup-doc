@@ -71,6 +71,13 @@ export function resolveDispatchRoute({taskName = "", spec = {}, routing = {}, in
     candidateId: supplied?.candidateId == null ? null : String(supplied.candidateId),
     artifactHash: supplied?.artifactHash == null ? null : String(supplied.artifactHash),
     payloadArtifactHash: supplied?.payloadArtifactHash == null ? null : String(supplied.payloadArtifactHash),
+    providerProjectKeyBucket: String(supplied?.providerProjectKeyBucket || supplied?.actualProviderProjectKeyBucket || "").trim() || null,
+    allowedProviderProjectKeyBuckets: [...new Set((Array.isArray(supplied?.allowedProviderProjectKeyBuckets)
+      ? supplied.allowedProviderProjectKeyBuckets
+      : supplied?.allowedProviderProjectKeyBucket == null ? [] : [supplied.allowedProviderProjectKeyBucket])
+      .map(value => String(value || "").trim()).filter(Boolean))].sort(),
+    allowedProviderProjectKeyBucketsDigest: String(supplied?.allowedProviderProjectKeyBucketsDigest || supplied?.allowedProviderProjectKeyBucketDigest || "").trim() || null,
+    rotationOwner: String(supplied?.rotationOwner || "").trim() || null,
     directBypassReason: supplied?.directBypassReason || supplied?.bypassReason || null,
     // A temporal unit may have a deliberately non-authoritative image scorecard companion,
     // but that role must be explicit at the provider boundary.  Keeping it in the resolved route
@@ -273,6 +280,7 @@ function withSpendLedgerLock(root, fn) {
 export function classifyLlmError(error) {
   const status = Number(error?.status || 0);
   const message = String(error?.message || "");
+  if (String(error?.errorClass || "").trim()) return String(error.errorClass).trim();
   // A restricted worker token can be denied creation of the shared quota lock directory. This is
   // an infrastructure failure, not a provider response and not a reason to retry every item.
   if (/EPERM|EACCES/i.test(message) && /llm_(?:gemini_)?usage\.json\.lock|quota/i.test(message)) return "quota-state-unavailable";
@@ -449,17 +457,49 @@ async function callDeepseek({ env, model, systemText, userText, jsonMode, maxTok
 // keys for the GEMINI_API_KEY(_N)? pattern instead (numeric order, GEMINI_API_KEY itself first), so
 // adding a new key is purely a .env edit, matching how every other multi-key credential in this
 // project already works (see e.g. lib/env.mjs's generic credential() lookup).
-function geminiKeys(env) {
-  const names = Object.keys(env)
+function geminiCredentialNames(env = {}) {
+  return Object.keys(env)
     .filter((name) => /^GEMINI_API_KEY(_\d+)?$/.test(name))
-    .sort((a, b) => (Number(a.split("_").pop()) || 1) - (Number(b.split("_").pop()) || 1));
-  const keys = [];
-  for (const name of names) {
+    .sort((a, b) => {
+      const ai = a === "GEMINI_API_KEY" ? 0 : Number(a.slice("GEMINI_API_KEY_".length));
+      const bi = b === "GEMINI_API_KEY" ? 0 : Number(b.slice("GEMINI_API_KEY_".length));
+      return ai - bi || a.localeCompare(b);
+    });
+}
+
+/**
+ * Canonical configured Gemini credential identity.  The secret key is retained only in the
+ * in-process pair used by the adapter; persisted/authoritative evidence uses bucketId only.
+ * Every Gemini adapter must derive project/key buckets through this helper so rotation cannot
+ * silently pair a key with a stale bucket list.
+ */
+export function geminiConfiguredKeyBucketPairs(env = {}) {
+  return geminiCredentialNames(env).map((name, index) => {
     const key = credential(env, name);
-    if (key) keys.push(key);
-  }
-  if (!keys.length) throw new Error("llm_client: GEMINI_API_KEY is missing or PENDING in .env");
-  return keys;
+    if (!key) return null;
+    const suffix = name === "GEMINI_API_KEY" ? "" : name.slice("GEMINI_API_KEY".length);
+    const explicit = env[`${name}_QUOTA_GROUP`] || env[`GEMINI_QUOTA_GROUP${suffix}`];
+    return {index, name, key, bucketId: quotaBucketId(explicit || key)};
+  }).filter(Boolean);
+}
+
+/** Stable digest for a sorted, deduplicated set of hashed Gemini quota buckets. */
+export function geminiBucketSetDigest(bucketIds = []) {
+  const sorted = [...new Set((Array.isArray(bucketIds) ? bucketIds : [bucketIds]).map(value => String(value || "").trim()).filter(Boolean))].sort();
+  return crypto.createHash("sha256").update(JSON.stringify(sorted)).digest("hex");
+}
+
+/** Filter configured key/bucket pairs against an exact sealed bucket membership set. */
+export function filterGeminiKeyBucketPairs(pairs = [], allowedBucketIds = []) {
+  const allowed = new Set((Array.isArray(allowedBucketIds) ? allowedBucketIds : [allowedBucketIds]).map(value => String(value || "").trim()).filter(Boolean));
+  const source = Array.isArray(pairs) ? pairs : [];
+  return allowed.size ? source.filter(pair => allowed.has(String(pair?.bucketId || "").trim())) : source.slice();
+}
+
+function geminiKeys(env) {
+  const pairs = geminiConfiguredKeyBucketPairs(env);
+  if (!pairs.length) throw new Error("llm_client: GEMINI_API_KEY is missing or PENDING in .env");
+  return pairs.map(pair => pair.key);
 }
 
 // Gemini credentials may be provisioned in separate projects.  Use one hashed bucket per key by
@@ -467,15 +507,7 @@ function geminiKeys(env) {
 // GEMINI_API_KEY_QUOTA_GROUP / GEMINI_API_KEY_2_QUOTA_GROUP (or GEMINI_QUOTA_GROUP[_N]).  The group
 // value is hashed before it reaches the shared ledger; no project id or key is logged.
 function geminiQuotaBuckets(env) {
-  const names = Object.keys(env)
-    .filter((name) => /^GEMINI_API_KEY(_\d+)?$/.test(name))
-    .sort((a, b) => (Number(a.split("_").pop()) || 1) - (Number(b.split("_").pop()) || 1));
-  return names.map((name, index) => {
-    const suffix = name === "GEMINI_API_KEY" ? "" : name.slice("GEMINI_API_KEY".length);
-    const explicit = env[`${name}_QUOTA_GROUP`] || env[`GEMINI_QUOTA_GROUP${suffix}`];
-    const key = credential(env, name);
-    return key ? quotaBucketId(explicit || key || `key-${index}`) : null;
-  }).filter(Boolean);
+  return geminiConfiguredKeyBucketPairs(env).map(pair => pair.bucketId);
 }
 
 // Separate Gemini credentials are independent quota buckets by default. A synchronized
@@ -982,9 +1014,25 @@ async function waitForDispatchSlot(handle) {
 // and semantic QA), but high-volume media-review is pinned to Lite so a review batch cannot burn
 // the small flagship pool before reaching the models sized for the workload. Iterate model-major,
 // key-minor and never bypass the persisted bucket/cooldown checks.
-async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, responseJsonSchema, attemptCap, maxPhysicalAttempts }) {
-  const keys = geminiKeys(env);
-  const buckets = geminiQuotaBuckets(env);
+async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, responseJsonSchema, attemptCap, maxPhysicalAttempts, allowedProviderProjectKeyBuckets = [] }) {
+  const configuredPairs = geminiConfiguredKeyBucketPairs(env);
+  if (!configuredPairs.length) throw new Error("llm_client: GEMINI_API_KEY is missing or PENDING in .env");
+  const sealedBuckets = [...new Set((Array.isArray(allowedProviderProjectKeyBuckets)
+    ? allowedProviderProjectKeyBuckets
+    : [allowedProviderProjectKeyBuckets]).map(value => String(value || "").trim()).filter(Boolean))];
+  const selectedPairs = filterGeminiKeyBucketPairs(configuredPairs, sealedBuckets);
+  if (sealedBuckets.length && !selectedPairs.length) {
+    const error = new Error("llm_client: no configured Gemini key belongs to the sealed provider project/key bucket set");
+    error.errorClass = "resolved-provider-mismatch";
+    error.retryable = false;
+    throw error;
+  }
+  // Keep the canonical configured index for quota accounting; membership filtering belongs on the
+  // candidate combo list, not by compacting key indexes and pairing a bucket with another ledger
+  // slot.
+  const pairs = configuredPairs;
+  const keys = pairs.map(pair => pair.key);
+  const buckets = pairs.map(pair => pair.bucketId);
   const allowSharedQuotaInference = geminiSharedQuotaInferenceEnabled(env);
   const blockedBuckets = blockedGeminiBuckets(root);
   // Existing per-checkout usage rows are rebound to the current key/project identities under a
@@ -1005,6 +1053,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   const allCombos = [];
   for (const model of models) for (let keyIndex = 0; keyIndex < keys.length; keyIndex++) {
     if (blockedBuckets.has(buckets[keyIndex])) continue;
+    if (sealedBuckets.length && !sealedBuckets.includes(buckets[keyIndex])) continue;
     allCombos.push({ model, keyIndex });
   }
   if (!allCombos.length) throw new Error("llm_client: every configured Gemini credential is permanently blocked; provision a working key before retrying");
@@ -1101,11 +1150,27 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
     const reserved = reserveIfAvailable(root, model, keyIndex, geminiModelLimits?.[model], tokenCount.tokens, buckets[keyIndex]);
     if (!reserved) continue; // aggregate project quota is full; never bypass the reservation on the last combo
     attempts += 1;
+    await waitForDispatchSlot(reserved);
+    // Re-read the configured key/bucket pair immediately before network execution. A sealed
+    // exact route may rotate across the allowed set, but it may never use a foreign, missing, or
+    // stale key/bucket pairing after the local boundary has admitted the unit. This check is
+    // deliberately outside the transport catch: a rejected pair did not make a provider call and
+    // must not be recorded as consumed quota or trigger transport rotation.
+    const livePairs = geminiConfiguredKeyBucketPairs(env);
+    const livePair = livePairs.find(pair => pair.bucketId === buckets[keyIndex]);
+    if (!livePair || livePair.bucketId !== buckets[keyIndex]
+      || (sealedBuckets.length && !sealedBuckets.includes(livePair.bucketId))) {
+      if (reserved) releaseReservation(reserved);
+      const error = new Error("llm_client: Gemini configured key/bucket no longer matches the sealed provider project/key bucket set");
+      error.errorClass = "resolved-provider-mismatch";
+      error.retryable = false;
+      error.attempts = attempts;
+      throw error;
+    }
     try {
-      await waitForDispatchSlot(reserved);
       json = await requestJson(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
-        headers: { "x-goog-api-key": keys[keyIndex], "content-type": "application/json" },
+        headers: { "x-goog-api-key": livePair.key, "content-type": "application/json" },
         body: JSON.stringify(body),
       }, 120000, isLastCombo ? 0 : 1); // full backoff budget only on the very last combo left to try
       // Both success and failure spend this combo's RPM/RPD -- record it regardless of outcome.
@@ -1114,7 +1179,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
       if (reserved) releaseReservation(reserved);
       lastError = null;
       modelUsed = model;
-      providerProjectKeyBucket = buckets[keyIndex] || null;
+      providerProjectKeyBucket = livePair.bucketId || null;
       inputTokenSource = tokenCount.source;
       exhaustedGeminiCombos.delete(comboKey);
       break;
@@ -1561,6 +1626,9 @@ export async function runLlmTask(root, taskName, input = {}) {
         userText: input.userText, media: input.media, maxTokens: spec.maxTokens,
         geminiModelLimits: routing.geminiModelLimits, jsonMode: input.jsonMode,
         responseJsonSchema: input.responseJsonSchema,
+        allowedProviderProjectKeyBuckets: resolvedRoute.allowedProviderProjectKeyBuckets.length
+          ? resolvedRoute.allowedProviderProjectKeyBuckets
+          : (resolvedRoute.providerProjectKeyBucket ? [resolvedRoute.providerProjectKeyBucket] : []),
         attemptCap: taskName === "media-review" ? 1 : undefined,
         // One logical review may use at most two physical project buckets.  This gives a
         // genuinely independent sibling a chance without walking all 19 keys/models after a

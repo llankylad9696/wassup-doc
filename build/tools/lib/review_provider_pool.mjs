@@ -479,6 +479,17 @@ export async function dispatchReviewGatewayLane({
   const actualModel = response.actualResolvedModel || response.actualModel || response.routeProvenance?.actualResolvedModel || lane.actualResolvedModel || lane.actualModel || lane.model;
   const actualFingerprint = response.actualQualificationFingerprint || response.qualificationFingerprint || response.routeProvenance?.actualQualificationFingerprint || response.routeProvenance?.qualificationFingerprint || lane.actualQualificationFingerprint || lane.qualificationFingerprint;
   const actualBucket = response.actualProviderProjectKeyBucket || response.providerProjectKeyBucket || response.routeProvenance?.actualProviderProjectKeyBucket || response.routeProvenance?.providerProjectKeyBucket || lane.actualProviderProjectKeyBucket || lane.providerProjectKeyBucket;
+  // Adapter contract telemetry follows the same provenance precedence as the
+  // resolved provider/model fields, with the sealed route/qualified lane as
+  // the local fallback.  The response value is intentionally passed through
+  // validation instead of being trusted: a foreign response contract must
+  // fail closed after transport and before any authored evidence is returned.
+  const actualAdapterContractVersion = response.adapterContractVersion
+    || response.routeProvenance?.adapterContractVersion
+    || routeProvenance?.adapterContractVersion
+    || lane.adapterContractVersion
+    || lane.contract
+    || null;
   const resolved = validateS15ResolvedProvider({
     boundary: dispatchBoundary,
     actual: {
@@ -486,6 +497,7 @@ export async function dispatchReviewGatewayLane({
       actualResolvedModel: actualModel,
       providerProjectKeyBucket: actualBucket,
       qualificationFingerprint: actualFingerprint,
+      adapterContractVersion: actualAdapterContractVersion,
       routeProvenance: response.routeProvenance || null,
     },
   });
@@ -519,12 +531,13 @@ export async function dispatchReviewGatewayLane({
       actualQualificationFingerprint: actualFingerprint || null,
       actualProviderProjectKeyBucket: actualBucket || null,
       providerProjectKeyBucket: actualBucket || null,
+      adapterContractVersion: actualAdapterContractVersion,
       routeProvenance: {
         ...(routeProvenance && typeof routeProvenance === "object" ? routeProvenance : {}),
         requestedCapability: routeProvenance?.requestedCapability || "image-semantic",
         requestedProvider: routeProvenance?.requestedProvider || lane.gatewayId,
         requestedModel: routeProvenance?.requestedModel || lane.model,
-        adapterContractVersion: routeProvenance?.adapterContractVersion || lane.contract || null,
+        adapterContractVersion: actualAdapterContractVersion,
         qualificationFingerprint: routeProvenance?.qualificationFingerprint || lane.qualificationFingerprint || null,
         actualResolvedProvider: actualProvider || null,
         actualResolvedModel: actualModel || null,

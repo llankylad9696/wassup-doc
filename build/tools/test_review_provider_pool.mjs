@@ -189,6 +189,8 @@ const exactLane = {laneId: "bluesminds/vision-a", gatewayId: "bluesminds", model
 const exactOk = await dispatchReviewGatewayLane({root: exactRoot, lane: exactLane, episode: "EPTEST", purpose: "candidate-review", transmissionAuthority: authority, routeProvenance: exactRoute, media, callReviewGatewayImpl: async () => { exactCalls += 1; return {ok: true, actualProvider: "bluesminds", actualModel: "vision-a", text: JSON.stringify({ok: true})}; }});
 assert.equal(exactOk.fallback, undefined, "open-authority exact gateway dispatch admits the sealed selected route");
 assert.equal(exactCalls, 1);
+assert.equal(exactOk.authoredBy.adapterContractVersion, "media-review-v4", "a response omitting contract telemetry uses the prevalidated sealed contract");
+assert.equal(exactOk.authoredBy.routeProvenance.adapterContractVersion, "media-review-v4", "the admitted route provenance persists the validated contract");
 // A selected OmniRoute adapter owns the sealed provenance even when the
 // summary's direct adapter is absent/informational.  A response resolved to a
 // different provider is typed and rejected after transport, never admitted.
@@ -199,6 +201,19 @@ const omniRoute = {...exactRoute, requestedProvider: "omniroute", requestedModel
 const omniResult = await dispatchReviewGatewayLane({root: exactRoot, lane: {laneId: "omniroute/gemma-free", gatewayId: "omniroute", model: "gemma-free", actualModel: "gemma-free"}, episode: "EPTEST", purpose: "candidate-review", transmissionAuthority: authority, routeProvenance: omniRoute, media, callReviewGatewayImpl: async () => ({ok: true, actualProvider: "omniroute", actualResolvedProvider: "bluesminds", actualModel: "gemma-free", actualResolvedModel: "vision-a", text: JSON.stringify({ok: true})})});
 assert.equal(omniResult.errorClass, "resolved-provider-mismatch", "selected OmniRoute provenance rejects a resolved provider mismatch");
 assert.equal(exactCalls, 1, "resolved-provider mismatch never admits a response as evidence");
+// Restore the exact direct route seal before exercising response-contract
+// provenance; the preceding OmniRoute fixture intentionally changed the
+// durable summary bytes.
+fs.writeFileSync(exactSummaryPath, JSON.stringify(exactSummary));
+const contractSummarySha = crypto.createHash("sha256").update(fs.readFileSync(exactSummaryPath)).digest("hex");
+exactRoute.dispatchSeal.dispatchSummarySha256 = contractSummarySha;
+let foreignCalls = 0;
+const foreignContract = await dispatchReviewGatewayLane({root: exactRoot, lane: exactLane, episode: "EPTEST", purpose: "candidate-review", transmissionAuthority: authority, routeProvenance: exactRoute, media, callReviewGatewayImpl: async () => { foreignCalls += 1; return {ok: true, actualProvider: "bluesminds", actualModel: "vision-a", adapterContractVersion: "foreign-contract", text: JSON.stringify({ok: true})}; }});
+assert.equal(foreignContract.errorClass, "resolved-provider-mismatch", "foreign response contract is rejected against the sealed selected route");
+assert.equal(foreignContract.retryable, false, "a contract mismatch is not retryable through the same route");
+assert.equal(foreignContract.text, "", "rejected contract response exposes no admitted text");
+assert.equal(foreignContract.authoredBy, undefined, "rejected contract response exposes no authored evidence");
+assert.equal(foreignCalls, 1, "foreign contract is checked after exactly one transport");
 // The shared lower boundary independently consumes durable verifier exclusions, admissible
 // evidence and capability/modality.  Upstream dispatch checks are deliberately bypassed here.
 const directSummary = {...exactSummary, routing: {"image-semantic": {selected: "direct-qualified", directQualifiedAdapter: {provider: "bluesminds", model: "vision-a", route: "bluesminds/vision-a", qualificationFingerprint: "fp-exact", providerProjectKeyBucket: "fixture-key", adapterContractVersion: "media-review-v4"}}}};

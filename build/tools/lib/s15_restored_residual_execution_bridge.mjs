@@ -3,12 +3,47 @@ import fs from "node:fs";
 import path from "node:path";
 
 import {isS15VerifierEdgeExcluded} from "./s15_verifier_exclusions.mjs";
+import {loadEnv} from "./env.mjs";
+import {geminiBucketSetDigest, geminiConfiguredKeyBucketPairs} from "./llm_client.mjs";
 
 const SHA256 = /^[a-f0-9]{64}$/i;
 const text = value => String(value ?? "").trim();
 const lower = value => text(value).toLowerCase();
 const sha256File = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const fail = message => { throw new Error(`s15 restored residual execution bridge: ${message}`); };
+
+function bucketSet(values = []) {
+  return [...new Set((Array.isArray(values) ? values : [values]).map(value => text(value)).filter(Boolean))].sort();
+}
+
+function own(object, key) {
+  return object != null && Object.prototype.hasOwnProperty.call(object, key);
+}
+
+function routeBucketPolicy({root, route, adapter, fallbackBucket} = {}) {
+  // Presence, rather than truthiness, is authoritative here. An explicitly empty restriction is
+  // a deliberate fail-closed policy and must not be replaced with the historical/fallback bucket.
+  let declared = null;
+  outer: for (const holder of [adapter, route]) {
+    for (const key of ["allowedProviderProjectKeyBuckets", "providerProjectKeyBuckets"]) {
+      if (own(holder, key)) {
+        declared = bucketSet(holder[key]);
+        break outer;
+      }
+    }
+  }
+  const configured = bucketSet(geminiConfiguredKeyBucketPairs(loadEnv(root)).map(pair => pair.bucketId));
+  const configuredSet = new Set(configured);
+  // A declared route set may only select currently configured Gemini credentials. Never append a
+  // stale selected/fallback bucket: if intersection is empty, fail before a seal can be persisted.
+  const allowed = bucketSet((declared === null ? configured : declared).filter(bucket => configuredSet.has(bucket)));
+  if (!allowed.length) fail("selected Gemini route has no currently configured allowed provider project/key bucket");
+  return {
+    allowedProviderProjectKeyBuckets: allowed,
+    allowedProviderProjectKeyBucketsDigest: geminiBucketSetDigest(allowed),
+    rotationOwner: "direct-gemini-adapter",
+  };
+}
 
 function inside(root, value) {
   const base = path.resolve(root);
@@ -68,13 +103,34 @@ export function buildS15RestoredResidualExecutionBridge({
   const route = routeSummary.routing?.[unit.capability];
   const adapter = selectedAdapter(route);
   if (!adapter) fail(`qualified ${unit.capability} route is unavailable`);
+  const selected = text(route.selected);
   const actualProvider = lower(adapter.actualResolvedProvider || adapter.provider);
   const actualModel = text(adapter.actualResolvedModel || adapter.model);
   const fingerprint = text(adapter.actualQualificationFingerprint || adapter.qualificationFingerprint);
-  const bucket = text(adapter.actualProviderProjectKeyBucket || adapter.providerProjectKeyBucket);
+  const configuredBuckets = actualProvider === "gemini" ? geminiConfiguredKeyBucketPairs(loadEnv(root)).map(pair => pair.bucketId) : [];
+  const bucket = text(adapter.actualProviderProjectKeyBucket || adapter.providerProjectKeyBucket || route.providerProjectKeyBucket || configuredBuckets[0]);
   const contract = text(adapter.adapterContractVersion || adapter.contract || route.contract);
   if (!actualProvider || !actualModel || !fingerprint || !bucket || !contract) fail("selected route lacks complete resolved qualification provenance");
   if (text(unit.reviewContract) !== text(selections.reviewContractSha256)) fail("unit review contract is no longer current");
+  const bucketPolicy = actualProvider === "gemini"
+    ? routeBucketPolicy({root, route, adapter, fallbackBucket: bucket})
+    : {allowedProviderProjectKeyBuckets: bucketSet([bucket]), allowedProviderProjectKeyBucketsDigest: geminiBucketSetDigest([bucket]), rotationOwner: null};
+  const sealedAdapter = {
+    ...adapter,
+    providerProjectKeyBucket: bucket,
+    actualProviderProjectKeyBucket: bucket,
+    allowedProviderProjectKeyBuckets: bucketPolicy.allowedProviderProjectKeyBuckets,
+    allowedProviderProjectKeyBucketsDigest: bucketPolicy.allowedProviderProjectKeyBucketsDigest,
+    rotationOwner: bucketPolicy.rotationOwner,
+  };
+  const sealedRoute = {
+    ...route,
+    directQualifiedAdapter: selected.includes("direct") ? sealedAdapter : route.directQualifiedAdapter,
+    omniRoute: selected.includes("direct") ? route.omniRoute : sealedAdapter,
+    allowedProviderProjectKeyBuckets: bucketPolicy.allowedProviderProjectKeyBuckets,
+    allowedProviderProjectKeyBucketsDigest: bucketPolicy.allowedProviderProjectKeyBucketsDigest,
+    rotationOwner: bucketPolicy.rotationOwner,
+  };
 
   const canonicalUnit = {...unit, artifactPath: path.relative(root, artifactFile).replaceAll("\\", "/")};
   const executionIdentity = crypto.createHash("sha256").update(JSON.stringify([plan.planIdentity, lower(planSha256), allocationId, candidateId, lower(unit.artifactHash), unit.reviewContract, unit.capability, lower(routeSummarySha256)])).digest("hex");
@@ -94,6 +150,9 @@ export function buildS15RestoredResidualExecutionBridge({
       actualQualificationFingerprint: fingerprint,
       providerProjectKeyBucket: bucket,
       actualProviderProjectKeyBucket: bucket,
+      allowedProviderProjectKeyBuckets: bucketPolicy.allowedProviderProjectKeyBuckets,
+      allowedProviderProjectKeyBucketsDigest: bucketPolicy.allowedProviderProjectKeyBucketsDigest,
+      rotationOwner: bucketPolicy.rotationOwner,
       directBypassReason: text(route.bypassReason) || null,
     },
     summary: {
@@ -114,7 +173,7 @@ export function buildS15RestoredResidualExecutionBridge({
       candidateBatchSha256: sha256File(candidateFile),
       verifierExclusions: selections.verifierExclusions || null,
       units: [canonicalUnit],
-      routing: {[unit.capability]: route},
+      routing: {[unit.capability]: sealedRoute},
       transmissionOpened: false,
       providerCalls: 0,
       networkRequests: 0,
@@ -144,10 +203,20 @@ export function validateS15RestoredResidualVerdict({execution, reviewVerdict, re
   const fingerprint = text(authoredBy?.actualQualificationFingerprint || provenance.actualQualificationFingerprint || provenance.qualificationFingerprint);
   const bucket = text(authoredBy?.actualProviderProjectKeyBucket || provenance.actualProviderProjectKeyBucket || provenance.providerProjectKeyBucket);
   const verdictHash = lower(reviewVerdict?.contentHash || reviewVerdict?.artifactHash);
+  const allowedBuckets = bucketSet(expected.allowedProviderProjectKeyBuckets);
+  const allowedBucketsDigest = text(expected.allowedProviderProjectKeyBucketsDigest);
+  const calculatedDigest = geminiBucketSetDigest(allowedBuckets);
+  // Rotation is explicit route policy.  Do not turn a singleton sealed set into a
+  // fixed route: the current bucket may be B while the historical expected bucket is A.
+  const rotating = text(expected.rotationOwner) === "direct-gemini-adapter";
+  if (allowedBucketsDigest && allowedBucketsDigest !== calculatedDigest) fail("sealed Gemini bucket-membership digest drifted");
+  if (rotating && (!allowedBuckets.length || !SHA256.test(allowedBucketsDigest) || !allowedBucketsDigest || allowedBucketsDigest !== calculatedDigest || !allowedBuckets.includes(bucket))) fail("review verdict resolved provenance or exact unit identity mismatched");
   if (!unit || !reviewVerdict || !reviewSelection || reviewSelection.pick !== unit.candidateId
     || verdictHash !== lower(unit.artifactHash) || text(reviewVerdict.reviewContract) !== text(unit.reviewContract)
     || actualProvider !== lower(expected.actualResolvedProvider) || actualModel !== text(expected.actualResolvedModel)
-    || fingerprint !== text(expected.qualificationFingerprint) || bucket !== text(expected.providerProjectKeyBucket)) {
+    || fingerprint !== text(expected.qualificationFingerprint)
+    || (!rotating && bucket !== text(expected.providerProjectKeyBucket))
+    || (allowedBuckets.length > 0 && !allowedBuckets.includes(bucket))) {
     fail("review verdict resolved provenance or exact unit identity mismatched");
   }
   return {unit, expected, actualProvider, actualModel, fingerprint, bucket};
@@ -158,7 +227,10 @@ export function admitS15RestoredResidualVerdict({execution, reviewVerdict, revie
   const next = JSON.parse(JSON.stringify(selectionDoc || {}));
   next.candidateVerdicts = next.candidateVerdicts || {};
   const prior = new Map((next.candidateVerdicts[validated.unit.allocationId] || []).map(row => [text(row?.id), row]));
-  prior.set(validated.unit.candidateId, reviewVerdict);
+  // The independently validated selection carries the actual resolved bucket. Bind it into the
+  // stored verdict even if a caller supplied a stale/shallow verdict wrapper, so ledger/evidence
+  // cannot silently revert B to the historical sealed bucket A after admission.
+  prior.set(validated.unit.candidateId, {...reviewVerdict, selection: reviewSelection});
   next.candidateVerdicts[validated.unit.allocationId] = [...prior.values()];
   return {selectionDoc: next, ...validated};
 }
