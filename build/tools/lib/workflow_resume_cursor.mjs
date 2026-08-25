@@ -3,6 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 export const WORKFLOW_RESUME_CHECKPOINT_KIND = "workflow-resume-checkpoint-v1";
+export const WORKFLOW_RESUME_MIN_STAGE = 16;
+export const WORKFLOW_RESUME_MAX_STAGE = 30;
 
 const OUTPUT_FLAGS = new Set(["--out", "--output", "--output-dir", "--output_dir", "--emit-editorial-scaffold"]);
 const OUTPUT_HINTS = Object.freeze({
@@ -38,6 +40,14 @@ const OUTPUT_HINTS = Object.freeze({
 
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const text = value => String(value ?? "").trim();
+const stageNumber = value => {
+  const match = /^S(\d{2})$/i.exec(text(value));
+  return match ? Number(match[1]) : null;
+};
+const workflowStageEligible = value => {
+  const number = stageNumber(value);
+  return Number.isInteger(number) && number >= WORKFLOW_RESUME_MIN_STAGE && number <= WORKFLOW_RESUME_MAX_STAGE;
+};
 const canonical = value => {
   if (Array.isArray(value)) return value.map(canonical);
   if (value && typeof value === "object") {
@@ -308,19 +318,22 @@ function workflowStepIndex(stage, stepId) {
 }
 
 /**
- * Return exactly the workflow orders whose validity depends on one or more root orders.
- * Work-order dependencies cover steps within one synchronized stage, while the execution map
- * owns cross-stage dependencies (including branches such as independent S19/S20 -> S21).
+ * Return exactly the downstream workflow orders whose validity depends on one or more eligible
+ * root orders. S15 and earlier retain their own exact recovery authorities and are intentionally
+ * outside this generic restart cursor.
  */
 export function workflowDependentOrderIds({store, map, rootOrderIds = []} = {}) {
-  const roots = [...new Set(rootOrderIds.map(text).filter(Boolean))];
+  const roots = [...new Set(rootOrderIds.map(text).filter(id => {
+    const order = store?.orders?.[id];
+    return order?.type === "RUN_STAGE_WORKFLOW" && workflowStageEligible(order.stage);
+  }))];
   const affected = new Set(roots);
   const stages = new Map((Array.isArray(map?.stages) ? map.stages : []).map(stage => [text(stage?.id), stage]));
-  const rows = Object.values(store?.orders || {}).filter(order => order?.type === "RUN_STAGE_WORKFLOW");
+  const rows = Object.values(store?.orders || {}).filter(order => order?.type === "RUN_STAGE_WORKFLOW" && workflowStageEligible(order.stage));
 
   for (const rootId of roots) {
     const root = store?.orders?.[rootId];
-    if (!root || root.type !== "RUN_STAGE_WORKFLOW") continue;
+    if (!root) continue;
     const stage = stages.get(text(root.stage));
     const rootIndex = workflowStepIndex(stage, root?.inputs?.stepId);
     for (const order of rows) {
@@ -352,7 +365,7 @@ function processStore({root, store, map, episode, mutate}) {
   const report = {checked: 0, valid: 0, adopted: [], invalidated: [], cascaded: [], changed: false};
   const invalidRoots = new Map();
   for (const order of Object.values(store.orders || {}).sort((a, b) => text(a?.id).localeCompare(text(b?.id)))) {
-    if (order?.type !== "RUN_STAGE_WORKFLOW" || order.status !== "completed") continue;
+    if (order?.type !== "RUN_STAGE_WORKFLOW" || order.status !== "completed" || !workflowStageEligible(order.stage)) continue;
     report.checked += 1;
     const stage = stages.get(text(order.stage));
     const step = findStep(stage, order?.inputs?.stepId, episode);
