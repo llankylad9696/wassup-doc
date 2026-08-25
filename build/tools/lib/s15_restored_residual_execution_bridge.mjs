@@ -152,6 +152,7 @@ function ledgerEntryMatches(entry, {candidate, artifactHash, reviewInputSha256, 
 // full edge shape checked by ledgerEntryMatches above.
 function ledgerEntryMatchesSidecar(entry, {candidate, artifactHash, reviewInputSha256, reviewVerdict, reviewSelection, semanticContract} = {}) {
   if (!entry || lower(entry.contentSha256) !== lower(artifactHash) || lower(entry.reviewInputSha256) !== lower(reviewInputSha256)) return false;
+  if (text(entry.provider) !== text(candidate?.provider) || text(entry.providerId) !== text(candidate?.providerId || candidate?.id)) return false;
   const row = entry.verdict || {};
   const observedSelection = row.selection || {};
   const expectedSelection = reviewSelection || reviewVerdict?.selection || {};

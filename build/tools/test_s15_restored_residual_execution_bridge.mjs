@@ -238,6 +238,20 @@ const canonicalLedger = lookupLedgerVerdict(root, {provider: "fixture", provider
 assert.equal(canonicalLedger.verdict.allocationId, "shot", `legacy shallow ledger row is canonically rewritten with allocation: ${JSON.stringify(canonicalLedger.verdict)}`);
 assert.equal(canonicalLedger.verdict.reviewContract, contract, "legacy shallow ledger row is canonically rewritten with review contract");
 
+for (const [column, value, label] of [["provider", "foreign-provider", "provider"], ["provider_id", "foreign-provider-id", "providerId"]]) {
+  closeLedger(root);
+  const foreignDb = new DatabaseSync(ledgerDbPath);
+  foreignDb.prepare(`UPDATE reviews SET ${column} = ? WHERE ledger_key = ?`).run(value, hydrated.ledger.ledgerKey);
+  foreignDb.close();
+  const foreignSelectionFile = write(`assets/history/_review/foreign-${label}-selections.json`, beforeHydration);
+  const foreignSelectionsSha = hash(foreignSelectionFile);
+  const foreignReceiptPath = `build/runtime/maintenance/foreign-${label}-receipt.json`;
+  const foreignCli = spawnSync(process.execPath, [path.join(process.cwd(), "build/tools/hydrate_s15_restored_residual_verdict.mjs"), "--sidecar", path.relative(root, legacySidecarFile), "--execution-seal", seal.path, "--plan", path.relative(root, planFile), "--route-summary", path.relative(root, routeFile), "--unit", "shot::candidate", "--parent-snapshot", path.relative(root, parentSnapshotFile), "--selections", path.relative(root, foreignSelectionFile), "--expected-selections-sha256", foreignSelectionsSha, "--review-input-sha256", reviewInputSha256, "--receipt", foreignReceiptPath], {cwd: root, env: cliEnv, encoding: "utf8"});
+  assert.notEqual(foreignCli.status, 0, `foreign ledger ${label} fails closed`);
+  assert.equal(hash(foreignSelectionFile), foreignSelectionsSha, `foreign ledger ${label} performs zero selection mutation`);
+  assert.equal(fs.existsSync(path.join(root, foreignReceiptPath)), false, `foreign ledger ${label} writes no receipt`);
+}
+
 const wrongSelectionFile = write("assets/history/_review/legacy-wrong-selections.json", beforeHydration);
 const wrongSelectionsSha = hash(wrongSelectionFile);
 const wrongLegacyCli = spawnSync(process.execPath, [path.join(process.cwd(), "build/tools/hydrate_s15_restored_residual_verdict.mjs"), "--sidecar", path.relative(root, legacySidecarFile), "--execution-seal", seal.path, "--plan", path.relative(root, planFile), "--route-summary", path.relative(root, routeFile), "--unit", "shot::candidate", "--parent-snapshot", path.relative(root, parentSnapshotFile), "--selections", path.relative(root, wrongSelectionFile), "--expected-selections-sha256", wrongSelectionsSha, "--review-input-sha256", "2".repeat(64), "--receipt", "build/runtime/maintenance/legacy-wrong-receipt.json"], {cwd: root, env: cliEnv, encoding: "utf8"});
