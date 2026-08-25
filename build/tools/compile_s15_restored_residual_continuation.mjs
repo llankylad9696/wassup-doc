@@ -22,7 +22,6 @@ optionalPath("--gaps", "gapsPath");
 optionalPath("--typed-recovery", "typedRecoveryPath");
 optionalPath("--plan-summary", "planSummaryPath");
 optionalPath("--exact-summary", "exactSummaryPath");
-optionalPath("--manifest", "manifestPath");
 
 const result = compileS15RestoredResidualSupervisorHandoff(options);
 process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
