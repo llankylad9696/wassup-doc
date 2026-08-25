@@ -184,6 +184,36 @@ assert.throws(() => persistAdmittedS15RestoredResidualVerdict({...hydrationArgs,
 assert.equal(hash(hydrationSelectionFile), postRestartHash, "stale CAS performs zero mutation");
 assert.throws(() => persistAdmittedS15RestoredResidualVerdict({...hydrationArgs, receiptPath: "build/runtime/maintenance/hydration-receipt-inadmissible.json", expectedSelectionsSHA: postRestartHash, reviewVerdict: {...hydrationVerdict, reviewAdmissibilityContractSha256: "f".repeat(64)}}), /identity or projection drifted/, "inadmissible evidence performs zero mutation");
 assert.equal(hash(hydrationSelectionFile), postRestartHash, "inadmissible evidence performs zero mutation");
+
+// Production-shaped restart seam: the exact edge may already be present in
+// the old raw selection shape.  Canonicalization replaces that one row in
+// place, preserving the prior reviewed denominator and every unrelated row.
+const rawExistingRow = structuredClone(hydrationVerdict);
+delete rawExistingRow.candidateId;
+delete rawExistingRow.selection.rejected;
+delete rawExistingRow.selection.reviewTier;
+delete rawExistingRow.selection.honestMissNote;
+const rawExistingSelections = structuredClone(beforeHydration);
+rawExistingSelections.candidateVerdicts.shot = [rawExistingRow];
+const rawExistingSelectionFile = write("assets/history/_review/raw-existing-selections.json", rawExistingSelections);
+const rawExistingSelectionsSha = hash(rawExistingSelectionFile);
+const rawHydration = persistAdmittedS15RestoredResidualVerdict({...hydrationArgs, selectionsPath: path.relative(root, rawExistingSelectionFile), expectedSelectionsSHA: rawExistingSelectionsSha, receiptPath: "build/runtime/maintenance/raw-existing-hydration-receipt.json"});
+assert.equal(rawHydration.status, "persisted", "same-key raw edge is canonicalized in place");
+const canonicalRawAfter = JSON.parse(fs.readFileSync(rawExistingSelectionFile, "utf8"));
+assert.equal(canonicalRawAfter.candidateVerdicts.shot.length, 1, "raw same-key replacement does not duplicate the edge");
+assert.equal(canonicalRawAfter.candidateVerdicts.shot[0].candidateId, "candidate", "canonical replacement binds candidateId");
+assert.equal(canonicalRawAfter.candidateVerdicts.shot[0].selection.reviewTier, "strict", "canonical replacement binds review tier");
+assert.deepEqual(canonicalRawAfter.candidateVerdicts.shot[0].selection.rejected, [], "canonical replacement binds explicit rejected array");
+const canonicalRawHash = hash(rawExistingSelectionFile);
+closeLedger(root);
+const rawCrashDb = new DatabaseSync(ledgerDbPath);
+rawCrashDb.prepare("DELETE FROM reviews WHERE ledger_key = ?").run(rawHydration.ledger.ledgerKey);
+rawCrashDb.close();
+const repairedRawLedger = persistAdmittedS15RestoredResidualVerdict({...hydrationArgs, selectionsPath: path.relative(root, rawExistingSelectionFile), expectedSelectionsSHA: rawExistingSelectionsSha, receiptPath: "build/runtime/maintenance/raw-existing-ledger-repair-receipt.json"});
+assert.equal(repairedRawLedger.status, "persisted", "restart after raw-edge replacement repairs only the ledger");
+assert.equal(repairedRawLedger.idempotent, true, "canonical postimage restart is idempotent");
+assert.equal(hash(rawExistingSelectionFile), canonicalRawHash, "canonical postimage restart leaves selections byte-identical");
+assert.ok(lookupLedgerVerdict(root, {provider: "fixture", providerId: "candidate", contentSha256: artifactHash, reviewInputSha256}), "raw-edge ledger row is restored after restart");
 assert.throws(() => buildS15RestoredResidualExecutionBridge({...args,unitSelector:"foreign::candidate"}), /outside/);
 const artifactBytes = fs.readFileSync(artifact);
 fs.writeFileSync(artifact, "drift");

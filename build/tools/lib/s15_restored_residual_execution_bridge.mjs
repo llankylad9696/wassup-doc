@@ -130,6 +130,83 @@ function canonicalizeAdmittedSelection({reviewSelection, reviewVerdict, allocati
   return selection;
 }
 
+// A restored selection may already contain the exact five-coordinate edge from
+// the pre-canonical writer.  That row is not new evidence and must not be
+// appended, but it is also not safe to reject merely because the canonical
+// writer now carries a few derived fields.  Permit only the known lossless
+// projection differences; every admissibility-bearing field remains covered by
+// the final canonical identity comparison below.
+function rawEquivalentExistingEdge(existing, canonical, {candidateId} = {}) {
+  if (!existing || !canonical || typeof existing !== "object" || typeof canonical !== "object") return false;
+  const normalized = clone(existing);
+  const expectedCandidateId = text(candidateId || canonical.candidateId || canonical.id);
+  const observedCandidateId = text(normalized.candidateId);
+  if (observedCandidateId && observedCandidateId !== expectedCandidateId) return false;
+  if (!observedCandidateId) normalized.candidateId = expectedCandidateId;
+  const observedSelection = normalized.selection;
+  const expectedSelection = canonical.selection;
+  if (!observedSelection || typeof observedSelection !== "object" || !expectedSelection || typeof expectedSelection !== "object") return false;
+  if (text(observedSelection.pick) !== expectedCandidateId) return false;
+  if (observedSelection.rejected == null) observedSelection.rejected = [];
+  else if (!Array.isArray(observedSelection.rejected)) return false;
+  if (!text(observedSelection.reviewTier)) observedSelection.reviewTier = expectedSelection.reviewTier;
+  if (text(observedSelection.reviewTier) !== text(expectedSelection.reviewTier)) return false;
+  if (!text(observedSelection.honestMissNote)) observedSelection.honestMissNote = expectedSelection.honestMissNote;
+  if (text(observedSelection.honestMissNote) !== text(expectedSelection.honestMissNote)) return false;
+  return sha256Value(normalized) === sha256Value(canonical);
+}
+
+function serializedJsonSha256(value) {
+  return crypto.createHash("sha256").update(`${JSON.stringify(value, null, 2)}\n`).digest("hex");
+}
+
+function selectionShaMatches(value, expectedSha) {
+  return sha256Value(value) === expectedSha || serializedJsonSha256(value) === expectedSha;
+}
+
+function selectionPreimageVariants({current, priorRows, allocationId, matchingIndex, targetKey} = {}) {
+  const variants = [];
+  const addRows = rows => {
+    const value = clone(current);
+    value.candidateVerdicts = value.candidateVerdicts && typeof value.candidateVerdicts === "object" ? value.candidateVerdicts : {};
+    value.candidateVerdicts[allocationId] = rows;
+    variants.push(value);
+    if (rows.length === 0) {
+      const deletedAllocation = clone(value);
+      if (deletedAllocation.candidateVerdicts && typeof deletedAllocation.candidateVerdicts === "object") {
+        delete deletedAllocation.candidateVerdicts[allocationId];
+        variants.push(deletedAllocation);
+        if (!Object.keys(deletedAllocation.candidateVerdicts).length) {
+          const deletedContainer = clone(deletedAllocation);
+          delete deletedContainer.candidateVerdicts;
+          variants.push(deletedContainer);
+        }
+      }
+    }
+  };
+  const withoutRows = priorRows.filter(row => edgeKey({allocationId, candidateId: row?.candidateId || row?.id, sourceWorkId: row?.sourceWorkId, reviewContract: row?.reviewContract || current.reviewContractSha256, artifactHash: row?.artifactHash || row?.contentHash}) !== targetKey);
+  if (matchingIndex >= 0) {
+    const canonicalRow = priorRows[matchingIndex];
+    const optionalFields = [
+      ["candidateId"],
+      ["selection", "rejected"],
+      ["selection", "reviewTier"],
+      ["selection", "honestMissNote"],
+    ];
+    for (let mask = 1; mask < (1 << optionalFields.length); mask += 1) {
+      const rawRow = clone(canonicalRow);
+      for (let index = 0; index < optionalFields.length; index += 1) if (mask & (1 << index)) {
+        const [holder, key] = optionalFields[index].length === 1 ? [null, optionalFields[index][0]] : optionalFields[index];
+        if (holder === "selection") delete rawRow.selection?.[key];
+        else delete rawRow[key];
+      }
+      addRows(priorRows.map((row, index) => index === matchingIndex ? rawRow : row));
+    }
+  }
+  addRows(withoutRows);
+  return variants;
+}
+
 function requireSha(value, label) {
   if (!SHA256.test(lower(value))) fail(`${label} is missing or malformed`);
   return lower(value);
@@ -632,7 +709,18 @@ export function persistAdmittedS15RestoredResidualVerdict({
 
   const validated = validateS15RestoredResidualVerdict({execution, reviewVerdict, reviewSelection});
   if (text(validated.unit.allocationId) !== allocationId || text(validated.unit.candidateId) !== candidateId || text(validated.unit.sourceWorkId) !== sourceWorkId || lower(validated.unit.reviewAdmissibilityContractSha256) !== semanticContract) fail("validated verdict unit identity drifted");
-  const canonicalSelection = canonicalizeAdmittedSelection({reviewSelection, reviewVerdict, allocationId, candidateId, reviewedCount: (current.candidateVerdicts?.[allocationId] || []).length + 1});
+  const beforeProjection = stableStateProjection(current);
+  const priorRows = Array.isArray(current.candidateVerdicts?.[allocationId]) ? current.candidateVerdicts[allocationId] : [];
+  const targetKey = edgeKey({allocationId, candidateId, sourceWorkId, reviewContract, artifactHash});
+  const matching = priorRows.filter(row => edgeKey({allocationId, candidateId: row?.candidateId || row?.id, sourceWorkId: row?.sourceWorkId, reviewContract: row?.reviewContract || current.reviewContractSha256, artifactHash: row?.artifactHash || row?.contentHash}) === targetKey);
+  if (matching.length > 1) fail("canonical selections contain duplicate exact verdict edges");
+  const matchingIndex = matching.length === 1 ? priorRows.findIndex(row => row === matching[0]) : -1;
+  const replacingExistingRawEdge = matching.length === 1;
+  // Replacing an old raw row does not increase the denominator: it was already
+  // one reviewed row before canonicalization.  Only a genuinely new edge adds
+  // one to the exact reviewed count.
+  const reviewedCount = priorRows.length + (replacingExistingRawEdge ? 0 : 1);
+  const canonicalSelection = canonicalizeAdmittedSelection({reviewSelection, reviewVerdict, allocationId, candidateId, reviewedCount});
   const admittedVerdict = {
     ...clone(reviewVerdict),
     id: candidateId,
@@ -645,53 +733,44 @@ export function persistAdmittedS15RestoredResidualVerdict({
     reviewAdmissibilityContractSha256: semanticContract,
     selection: canonicalSelection,
   };
-  const assessed = assessS15StoredVerdict({verdict: admittedVerdict, candidate, item, artifactHash, selectionOverride: canonicalSelection, selected: false, reviewedCount: (current.candidateVerdicts?.[allocationId] || []).length + 1});
+  const assessed = assessS15StoredVerdict({verdict: admittedVerdict, candidate, item, artifactHash, selectionOverride: canonicalSelection, selected: false, reviewedCount});
   if (!assessed.admissible) fail(`inadmissible restored verdict: ${(assessed.errors || []).join("; ")}`);
 
-  const beforeProjection = stableStateProjection(current);
-  const priorRows = Array.isArray(current.candidateVerdicts?.[allocationId]) ? current.candidateVerdicts[allocationId] : [];
-  const targetKey = edgeKey({allocationId, candidateId, sourceWorkId, reviewContract, artifactHash});
-  const matching = priorRows.filter(row => edgeKey({allocationId, candidateId: row?.candidateId || row?.id, sourceWorkId: row?.sourceWorkId, reviewContract: row?.reviewContract || current.reviewContractSha256, artifactHash: row?.artifactHash || row?.contentHash}) === targetKey);
-  if (matching.length > 1) fail("canonical selections contain duplicate exact verdict edges");
-  if (matching.length === 1 && sha256Value(matching[0]) !== sha256Value(admittedVerdict)) fail("existing exact verdict edge differs");
-  // A crash is allowed between the selections replace and ledger write. In
-  // that narrow restart case the exact canonical edge is already present, and
-  // the pre-image must be provably the caller's sealed expected bytes before
-  // continuing with ledger repair. No unrelated selection drift is accepted.
-  let selectionAlreadyApplied = matching.length === 1;
-  if (currentSelectionSha !== expectedSelectionSha) {
-    if (!selectionAlreadyApplied) fail("current selections SHA drifted before CAS");
-    const withoutRows = priorRows.filter(row => edgeKey({allocationId, candidateId: row?.candidateId || row?.id, sourceWorkId: row?.sourceWorkId, reviewContract: row?.reviewContract || current.reviewContractSha256, artifactHash: row?.artifactHash || row?.contentHash}) !== targetKey);
-    const preimageVariants = [];
-    const withoutEdge = clone(current);
-    withoutEdge.candidateVerdicts = withoutEdge.candidateVerdicts && typeof withoutEdge.candidateVerdicts === "object" ? withoutEdge.candidateVerdicts : {};
-    withoutEdge.candidateVerdicts[allocationId] = withoutRows;
-    preimageVariants.push(withoutEdge);
-    if (withoutRows.length === 0) {
-      const deletedAllocation = clone(current);
-      if (deletedAllocation.candidateVerdicts && typeof deletedAllocation.candidateVerdicts === "object") {
-        delete deletedAllocation.candidateVerdicts[allocationId];
-        preimageVariants.push(deletedAllocation);
-        if (!Object.keys(deletedAllocation.candidateVerdicts).length) {
-          const deletedContainer = clone(deletedAllocation);
-          delete deletedContainer.candidateVerdicts;
-          preimageVariants.push(deletedContainer);
-        }
-      }
+  let replaceExisting = false;
+  if (matching.length === 1) {
+    if (sha256Value(matching[0]) !== sha256Value(admittedVerdict)) {
+      if (!rawEquivalentExistingEdge(matching[0], admittedVerdict, {candidateId})) fail("existing exact verdict edge differs");
+      replaceExisting = true;
     }
-    const expectedPreimage = preimageVariants.some(value => sha256Value(value) === expectedSelectionSha
-      || crypto.createHash("sha256").update(`${JSON.stringify(value, null, 2)}\n`).digest("hex") === expectedSelectionSha);
-    if (!expectedPreimage) fail("current selections SHA drifted before CAS (partial hydration preimage unavailable)");
   }
   const next = clone(current);
   next.candidateVerdicts = next.candidateVerdicts && typeof next.candidateVerdicts === "object" ? next.candidateVerdicts : {};
-  next.candidateVerdicts[allocationId] = matching.length ? priorRows : [...priorRows, admittedVerdict];
+  next.candidateVerdicts[allocationId] = matching.length
+    ? priorRows.map((row, index) => index === matchingIndex ? admittedVerdict : row)
+    : [...priorRows, admittedVerdict];
   const afterProjection = stableStateProjection(next);
   if (sha256Value(beforeProjection.items) !== sha256Value(afterProjection.items)
     || sha256Value(beforeProjection.assignmentState) !== sha256Value(afterProjection.assignmentState)
     || sha256Value(beforeProjection.verifierExclusions) !== sha256Value(afterProjection.verifierExclusions)
     || sha256Value(beforeProjection.topLevelContracts) !== sha256Value(afterProjection.topLevelContracts)) fail("hydration changed locked assignments, exclusions, or top-level contracts");
-
+  const expectedCanonicalPostimageSha = serializedJsonSha256(next);
+  const canonicalPostimageAlreadyApplied = matching.length === 1 && currentSelectionSha === expectedCanonicalPostimageSha;
+  // A crash is allowed between the selections replace and ledger write. In
+  // that narrow restart case the exact canonical edge is already present, and
+  // the pre-image must be provably the caller's sealed expected bytes before
+  // continuing with ledger repair. No unrelated selection drift is accepted.
+  let selectionAlreadyApplied = matching.length === 1 && !replaceExisting;
+  const preimageVariants = selectionPreimageVariants({current, priorRows, allocationId, matchingIndex, targetKey});
+  if (currentSelectionSha !== expectedSelectionSha && !canonicalPostimageAlreadyApplied) {
+    if (!selectionAlreadyApplied) fail("current selections SHA drifted before CAS");
+    if (!preimageVariants.some(value => selectionShaMatches(value, expectedSelectionSha))) fail("current selections SHA drifted before CAS (partial hydration preimage unavailable)");
+  } else if (currentSelectionSha !== expectedSelectionSha && canonicalPostimageAlreadyApplied
+    && !preimageVariants.some(value => selectionShaMatches(value, expectedSelectionSha))) {
+    // A canonical postimage is only a valid restart when the caller's sealed
+    // hash is one of the exact old-row/old-frontier preimages.  An arbitrary
+    // stale hash must still fail closed.
+    fail("current selections SHA drifted before CAS (partial hydration preimage unavailable)");
+  }
   const provider = text(candidate.provider);
   const providerId = text(candidate.providerId || candidate.id);
   const authoredBy = canonicalSelection.authoritativeAuthoredBy || canonicalSelection.authoredBy || null;
@@ -706,13 +785,14 @@ export function persistAdmittedS15RestoredResidualVerdict({
   if (priorLedger && !ledgerEntryMatchesSidecar(priorLedger, {candidate, artifactHash, reviewInputSha256: inputSha, reviewVerdict, reviewSelection, semanticContract})) fail("exact ledger row does not match immutable sidecar");
   const beforeSelectionsSha256 = expectedSelectionSha;
   // Recheck sealed inputs immediately before the first state write. A partial
-  // restart has the exact edge and therefore the recorded post-selection hash.
-  if ((!selectionAlreadyApplied && sha256File(selectionFile) !== expectedSelectionSha)
-    || (selectionAlreadyApplied && sha256File(selectionFile) !== currentSelectionSha)
+  // restart has the exact canonical postimage and therefore may repair only the
+  // missing ledger row, even though the caller still presents the old preimage.
+  if ((!selectionAlreadyApplied && !canonicalPostimageAlreadyApplied && sha256File(selectionFile) !== expectedSelectionSha)
+    || (selectionAlreadyApplied && !canonicalPostimageAlreadyApplied && sha256File(selectionFile) !== currentSelectionSha)
     || sha256File(planFile) !== sealedPlanSha
     || sha256File(parentFile) !== parentSha
     || sha256File(sidecarFile) !== sidecarSha) fail("state drifted during CAS preflight");
-  if (!selectionAlreadyApplied) atomicJson(root, selectionsPath, next);
+  if (!selectionAlreadyApplied && !canonicalPostimageAlreadyApplied) atomicJson(root, selectionsPath, next);
   const afterSelectionsSha256 = sha256File(selectionFile);
   const persisted = readJson(selectionFile, "persisted selections");
   const persistedRows = persisted.candidateVerdicts?.[allocationId] || [];
