@@ -6,12 +6,14 @@ import {buildTemporalFramePacket, TEMPORAL_FRAME_PACKET_CONTRACT} from "./lib/te
 
 const root = process.cwd();
 const scratchRoot = fs.mkdtempSync(path.join(os.tmpdir(), "temporal-frame-packet-test-"));
+const priorFfprobePath = process.env.FFPROBE_PATH;
 try {
   const missing = buildTemporalFramePacket({videoPath: path.join(scratchRoot, "missing.mp4"), tempRoot: scratchRoot});
   assert.equal(missing.ok, false);
   assert.equal(missing.errorClass, "temporal-source-missing");
 
   const fixture = path.join(root, "assets", "fixtures", "corpus", "a-glass-filling-with.mp4");
+  process.env.FFPROBE_PATH = path.join(scratchRoot, "definitely-missing-ffprobe");
   const packet = buildTemporalFramePacket({videoPath: fixture, tempRoot: scratchRoot, maxFrames: 8});
   assert.equal(packet.ok, true, packet.error || "temporal packet extraction failed");
   assert.equal(packet.contract, TEMPORAL_FRAME_PACKET_CONTRACT);
@@ -24,6 +26,7 @@ try {
   assert.deepEqual(fs.readdirSync(scratchRoot), [], "temporary extracted frames must be removed");
   console.log("temporal frame packet: PASS");
 } finally {
+  if (priorFfprobePath == null) delete process.env.FFPROBE_PATH;
+  else process.env.FFPROBE_PATH = priorFfprobePath;
   fs.rmSync(scratchRoot, {recursive: true, force: true});
 }
-
