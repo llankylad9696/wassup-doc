@@ -108,6 +108,18 @@ function exactExclusionMatches(exclusions, edge) {
   );
 }
 
+// A historical manifest predates the exact review-contract field. Until its full ledger row is
+// recovered, an exclusion for the same allocation/candidate/artifact must win regardless of the
+// contract string carried by the rejection. A different contract is not proof of fresh evidence
+// and cannot silently supersede the durable rejection.
+function historicalExclusionMatches(exclusions, edge) {
+  return (Array.isArray(exclusions?.entries) ? exclusions.entries : []).some(row =>
+    rowAllocationId(row) === edge.allocationId &&
+    text(row?.candidateId) === edge.candidateId &&
+    (!row?.artifactHash || lower(row.artifactHash) === edge.evidence.sha256)
+  );
+}
+
 export function buildS15ParentAssignmentSnapshot({
   root,
   episode,
@@ -169,6 +181,10 @@ export function buildS15ParentAssignmentSnapshot({
   const driftedDependencies = [];
   const provisionalSelections = {};
   for (const edge of historicalProvisionalEdges) {
+    if (historicalExclusionMatches(verifierExclusions, edge)) {
+      driftedDependencies.push({allocationId: edge.allocationId, candidateId: edge.candidateId, reason: "parent_dependency_drift", expectedArtifactHash: edge.evidence.sha256, actualArtifactHash: null, dependencyState: "canonical-exclusion"});
+      continue;
+    }
     const candidates = Array.isArray(currentCandidates.items?.[edge.allocationId]?.candidates) ? currentCandidates.items[edge.allocationId].candidates : [];
     const candidate = candidates.find(row => text(row?.id) === edge.candidateId);
     const currentHash = artifactHash(candidate);
@@ -287,6 +303,8 @@ function verdictRowFromLedgerEntry({entry, candidate, artifactSha256, currentCan
     ...rawSelection,
     rejected: Array.isArray(rawSelection.rejected) ? rawSelection.rejected.filter(row => currentCandidateIds.has(text(row?.id))) : [],
   };
+  const reviewContract = text(verdict?.reviewContract || rawSelection?.authoritativeAuthoredBy?.routeProvenance?.reviewContractSha256 || rawSelection?.authoredBy?.routeProvenance?.reviewContractSha256 || entry?.reviewInputSha256);
+  if (!reviewContract) return null;
   return {
     id: text(candidate?.id),
     contentHash: lower(artifactSha256),
@@ -297,7 +315,7 @@ function verdictRowFromLedgerEntry({entry, candidate, artifactSha256, currentCan
     reason: selection.reason,
     selection,
     authoredBy: entry.authoredBy || selection.authoredBy || null,
-    reviewContract: S15_PARENT_ASSIGNMENT_SNAPSHOT_KIND,
+    reviewContract,
   };
 }
 
@@ -331,6 +349,7 @@ export function reconstructCanonicalS15ParentAssignment({
   for (const name of universe) candidateByName.set(name, Array.isArray(currentCandidates.items?.[name]?.candidates) ? currentCandidates.items[name].candidates : []);
 
   for (const edge of snapshot.currentCompatibleEdges) {
+    if (historicalExclusionMatches(currentSelections.verifierExclusions, edge)) continue;
     const candidates = candidateByName.get(edge.allocationId) || [];
     const candidate = candidates.find(row => text(row?.id) === edge.candidateId && artifactHash(row) === edge.evidence.sha256);
     if (!candidate) continue;

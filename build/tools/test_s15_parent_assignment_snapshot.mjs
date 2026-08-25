@@ -106,7 +106,7 @@ try {
     historyManifestRows: [],
     lookupVerdictsByContent: ({contentSha256}) => {
       const selection = ledgerSelections.get(contentSha256);
-      return selection ? [{verdict: {selection, weighted: 90, passesFloor: true, passesTolerance: true}, authoredBy: selection.authoredBy}] : [];
+      return selection ? [{reviewInputSha256: hash("historical-review-contract"), verdict: {selection, weighted: 90, passesFloor: true, passesTolerance: true}, authoredBy: selection.authoredBy}] : [];
     },
   });
   assert.equal(canonical.summary.provisional, 165);
@@ -119,6 +119,26 @@ try {
     const candidate = currentCandidates.items[name].candidates.find(row => row.id === selection.pick);
     assert.deepEqual(validateSelection(selection, candidate, currentCandidates.items[name].candidates, {...currentCandidates.items[name], semanticallyReviewedCount: 1}), []);
   }
+
+  const excludedParent = provisionalResults[0];
+  const exclusionState = {entries: [{allocationId: excludedParent.allocationId, candidateId: excludedParent.candidateId, artifactHash: excludedParent.evidence.sha256, reviewContract: "historical-contract-v1"}]};
+  const exclusionBuilt = buildS15ParentAssignmentSnapshot({root, episode: "EP900", manifestPath, manifestSha256: inputsBefore.manifest, jobPath, currentCandidates, deltaEdges: [delta], verifierExclusions: exclusionState});
+  assert.equal(exclusionBuilt.summary.currentCompatible, 163);
+  assert.equal(exclusionBuilt.summary.dependencyDrift, 3);
+  assert.equal(exclusionBuilt.snapshot.driftedDependencies.find(row => row.allocationId === excludedParent.allocationId)?.dependencyState, "canonical-exclusion");
+  const exclusionCanonical = reconstructCanonicalS15ParentAssignment({
+    snapshot: exclusionBuilt.snapshot,
+    currentCandidates,
+    currentSelections: {...currentSelections, verifierExclusions: exclusionState},
+    reviewerRunId: "fixture-reviewer-run",
+    historyManifestRows: [],
+    lookupVerdictsByContent: ({contentSha256}) => {
+      const selection = ledgerSelections.get(contentSha256);
+      return selection ? [{reviewInputSha256: hash("historical-review-contract"), verdict: {selection, weighted: 90, passesFloor: true, passesTolerance: true}, authoredBy: selection.authoredBy}] : [];
+    },
+  });
+  assert.equal(exclusionCanonical.selectionDoc.assignmentState.provisionalSelections[excludedParent.allocationId], undefined);
+  assert.equal(exclusionCanonical.selectionDoc.assignmentState.unresolvedDetails[excludedParent.allocationId].reason, "review_not_completed");
 
   const badJob = structuredClone(job);
   badJob.state.failureHistory[0].gapTaxonomy.total = 29;
