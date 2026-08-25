@@ -55,6 +55,7 @@ import { assessS15StoredVerdict, sealS15MissingReviewScope, sealedExactFrontierM
 import { isS15VerifierEdgeExcluded, normalizeS15VerifierExclusionState, recordS15VerifierRejection, supersedeS15VerifierRejection } from "./lib/s15_verifier_exclusions.mjs";
 import { hydrateStoredSelectionEvidence, partialSelectionNeedsStoredHydration } from "./lib/terminal_assignment.mjs";
 import { mergeS15ExactAssignment, s15ExactParentAssignmentSha256, s15ExactCanonicalSha256 } from "./lib/s15_exact_assignment_merge.mjs";
+import {buildS15ParentAssignmentSnapshot, persistS15ParentAssignmentSnapshot} from "./lib/s15_parent_assignment_snapshot.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
 // action intent, or one hand-edited to drop it, must not quietly lose the requirement.
@@ -189,6 +190,8 @@ const REVIEW_CONTRACT_SHA256=crypto.createHash("sha256").update(JSON.stringify([
 const FRAMING = channelFraming(ROOT);
 const argv = process.argv.slice(2);
 const arg = (flag) => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : ""; };
+const cleanText = value => String(value || "").trim();
+const lowerText = value => cleanText(value).toLowerCase();
 const NAME = arg("--name");
 const ALL = argv.includes("--all");
 const SPARSE_FRONTIER_MARKER = path.join(ROOT, "assets", "history", "_review", "typed_frontier_review.json");
@@ -198,6 +201,7 @@ const VERIFIER_REPAIR_FILE = path.join(ROOT, "assets", "history", "_review", "s1
 const TRANSPORT_FRONTIER_MARKER = path.join(ROOT, "assets", "history", "_review", "transport_review_frontier.json");
 const TRANSPORT_ONLY_ARG = argv.includes("--transport-retry");
 const LEDGER_RECONCILE_ARG = argv.includes("--ledger-reconcile");
+const PARENT_ASSIGNMENT_RESTORE_ARG = argv.includes("--restore-parent-assignment");
 let FRONTIER_ONLY = FRONTIER_ONLY_ARG;
 let TRANSPORT_ONLY = TRANSPORT_ONLY_ARG;
 let LEDGER_RECOVERY_ONLY = false;
@@ -281,7 +285,71 @@ const transportRetryClasses = new Map();
 // reuse by episode.
 const EP = episodeFrom(ROOT, arg("--episode") || process.env.EPISODE_ID || "");
 if (!EP) { console.error("llm_review_media: cannot resolve the episode identity -- pass --episode EPxxx, set EPISODE_ID, or declare the episode in build/production_mode.json. Refusing to write review artifacts that name no episode."); process.exit(2); }
-if (!NAME && !ALL && !FRONTIER_ONLY && !VERIFIER_REPAIR_ONLY_ARG) { console.error("usage: llm_review_media.mjs (--name <candidateName> | --all | --frontier | --verifier-repair | --ledger-reconcile) [--episode EPxxx]"); process.exit(2); }
+if (!NAME && !ALL && !FRONTIER_ONLY && !VERIFIER_REPAIR_ONLY_ARG && !PARENT_ASSIGNMENT_RESTORE_ARG) { console.error("usage: llm_review_media.mjs (--name <candidateName> | --all | --frontier | --verifier-repair | --ledger-reconcile | --restore-parent-assignment) [--episode EPxxx]"); process.exit(2); }
+
+// S15 PARENT ASSIGNMENT RESTORATION (provider-free). This is intentionally before every
+// transmission-authority lookup and provider-pool construction below. The immutable typed parent
+// manifest is assignment state, not a source/review frontier: restore its current-compatible
+// provisional projection, merge exact current deltas, and stop. Ordinary S15 remains the only path
+// that can solve a complete graph, emit final selections, or authorize S16.
+if (PARENT_ASSIGNMENT_RESTORE_ARG) {
+  const incompatible = [];
+  if (NAME || ALL || FRONTIER_ONLY_ARG || TRANSPORT_ONLY_ARG || VERIFIER_REPAIR_ONLY_ARG || LEDGER_RECONCILE_ARG) incompatible.push("restoration cannot be combined with another review mode");
+  const activeExactEnv = Object.entries(process.env).filter(([key, value]) => key.startsWith("S15_EXACT_") && cleanText(value)).map(([key]) => key).sort();
+  if (activeExactEnv.length) incompatible.push(`active S15_EXACT_* environment: ${activeExactEnv.join(", ")}`);
+  const manifestPath = arg("--parent-manifest") || "assets/history/_review/typed_review_gap_recovery.json";
+  const manifestSha256 = lowerText(arg("--parent-manifest-sha256") || process.env.S15_PARENT_MANIFEST_SHA256);
+  const jobPath = arg("--parent-job");
+  const snapshotPath = arg("--parent-snapshot") || "assets/history/_review/s15_parent_assignment_snapshot.v1.json";
+  if (!/^[a-f0-9]{64}$/.test(manifestSha256)) incompatible.push("--parent-manifest-sha256 is required");
+  if (!jobPath) incompatible.push("--parent-job is required");
+  if (incompatible.length) {
+    console.error(`llm_review_media: parent assignment restoration refused: ${incompatible.join("; ")}`);
+    process.exit(2);
+  }
+  const candidatesFile = path.join(ROOT, "assets", "history", "_review", "candidates.json");
+  const selectionsFile = path.join(ROOT, "assets", "history", "_review", "selections.json");
+  if (!fs.existsSync(candidatesFile) || !fs.existsSync(selectionsFile)) {
+    console.error("llm_review_media: parent assignment restoration requires current candidates and selections");
+    process.exit(3);
+  }
+  try {
+    const currentCandidates = JSON.parse(fs.readFileSync(candidatesFile, "utf8"));
+    const currentSelections = JSON.parse(fs.readFileSync(selectionsFile, "utf8"));
+    const verifierExclusions = normalizeS15VerifierExclusionState(currentSelections.verifierExclusions, {episode: EP, batchHash: currentCandidates.batchHash});
+    const deltaEdges = [];
+    for (const [allocationId, selection] of Object.entries(currentSelections?.assignmentState?.provisionalSelections || {})) {
+      const candidateId = cleanText(selection?.pick);
+      if (!candidateId) continue;
+      const authored = selection?.authoritativeAuthoredBy || selection?.authoredBy;
+      const units = Array.isArray(authored?.routeProvenance?.reviewUnits) ? authored.routeProvenance.reviewUnits : [];
+      const unit = units.find(row => cleanText(row?.allocationId || row?.name) === allocationId && cleanText(row?.candidateId) === candidateId);
+      if (!unit || !/^[a-f0-9]{64}$/i.test(cleanText(unit?.artifactHash)) || !cleanText(unit?.reviewContract)) continue;
+      const candidate = (currentCandidates.items?.[allocationId]?.candidates || []).find(row => cleanText(row?.id) === candidateId);
+      const verdicts = Array.isArray(currentSelections?.candidateVerdicts?.[allocationId]) ? currentSelections.candidateVerdicts[allocationId] : [];
+      const verdict = verdicts.find(row => cleanText(row?.id) === candidateId && lowerText(row?.contentHash || row?.artifactHash) === lowerText(unit.artifactHash));
+      const admissibility = candidate && verdict ? assessS15StoredVerdict({verdict, candidate, item: currentCandidates.items?.[allocationId], artifactHash: lowerText(unit.artifactHash), selected: true, selectionOverride: selection, reviewedCount: verdicts.length}) : {admissible: false, reason: "missing-current-hash-bound-verdict"};
+      if (admissibility.admissible !== true) throw new Error(`current parent delta ${allocationId}/${candidateId} is not admissible (${admissibility.reason || "stored-verdict-rejected"})`);
+      deltaEdges.push({allocationId, candidateId, artifactHash: lowerText(unit.artifactHash), reviewContract: cleanText(unit.reviewContract), sourceWorkId: cleanText(unit.sourceWorkId), selection});
+    }
+    const built = buildS15ParentAssignmentSnapshot({root: ROOT, episode: EP, manifestPath, manifestSha256, jobPath, currentCandidates, deltaEdges, verifierExclusions});
+    const snapshotReceipt = persistS15ParentAssignmentSnapshot({root: ROOT, snapshotPath, snapshot: built.snapshot});
+    const restoredSelections = {
+      ...currentSelections,
+      ...built.selectionDoc,
+      candidateVerdicts: currentSelections.candidateVerdicts && typeof currentSelections.candidateVerdicts === "object" ? currentSelections.candidateVerdicts : {},
+      reviewContractSha256: currentSelections.reviewContractSha256 || null,
+    };
+    const temp = `${selectionsFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
+    fs.writeFileSync(temp, `${JSON.stringify(restoredSelections, null, 2)}\n`);
+    fs.renameSync(temp, selectionsFile);
+    console.log(`llm_review_media: restored parent assignment provider-free; compatible=${built.summary.currentCompatible}; drift=${built.summary.dependencyDrift}; delta=${built.summary.admittedDelta}; provisional=${built.summary.restoredProvisional}; unresolved=${built.summary.unresolved}; snapshot=${snapshotReceipt.path}@${snapshotReceipt.sha256}`);
+    process.exit(0);
+  } catch (error) {
+    console.error(`llm_review_media: parent assignment restoration failed closed (${error.message})`);
+    process.exit(3);
+  }
+}
 
 // Media egress is authorized only by the scoped transmission record for this exact episode,
 // purpose and provider. Legacy feature flags and persisted provider-specific switches are not

@@ -44,6 +44,64 @@ function exclusionMatches(edge, exclusions = {}) {
     (!row?.reviewContract || text(row.reviewContract) === text(edge.reviewContract || "media-review-v4")));
 }
 
+// A restored parent snapshot carries only durable provisional assignment identity.  A current
+// exact edge may reduce that historical residual, but it may not rewrite a restored winner or
+// introduce work outside the parent's typed unresolved set.
+export function mergeS15ParentSnapshotDelta({
+  provisionalSelections = {},
+  unresolved = [],
+  unresolvedDetails = {},
+  verifierExclusions = {entries: []},
+  selectedEdges = [],
+} = {}) {
+  const mergedProvisional = {...provisionalSelections};
+  const mergedUnresolved = new Set((Array.isArray(unresolved) ? unresolved : []).map(text).filter(Boolean));
+  const mergedDetails = {...(unresolvedDetails && typeof unresolvedDetails === "object" && !Array.isArray(unresolvedDetails) ? unresolvedDetails : {})};
+  const admittedEdges = [];
+  const seen = new Set();
+  const allocationTuples = new Map();
+
+  for (const input of Array.isArray(selectedEdges) ? selectedEdges : []) {
+    const edge = {
+      allocationId: text(input?.allocationId),
+      candidateId: text(input?.candidateId || input?.selection?.pick),
+      artifactHash: lower(input?.artifactHash),
+      reviewContract: text(input?.reviewContract),
+      sourceWorkId: text(input?.sourceWorkId),
+      selection: input?.selection,
+    };
+    if (!edge.allocationId || !edge.candidateId || !exactHash(edge.artifactHash) || !edge.reviewContract || !edge.selection || typeof edge.selection !== "object" || Array.isArray(edge.selection))
+      throw new Error("parent snapshot delta edge is malformed");
+    if (text(edge.selection.pick) !== edge.candidateId) throw new Error("parent snapshot delta pick is not tuple-bound");
+    const key = edgeKey(edge);
+    const priorTuple = allocationTuples.get(edge.allocationId);
+    if (priorTuple && priorTuple !== key) throw new Error(`parent snapshot delta contains conflicting edges for ${edge.allocationId}`);
+    allocationTuples.set(edge.allocationId, key);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (exclusionMatches(edge, verifierExclusions)) throw new Error("parent snapshot delta edge is canonically excluded");
+
+    const prior = mergedProvisional[edge.allocationId];
+    if (prior) {
+      if (text(prior.pick) !== edge.candidateId) throw new Error(`parent snapshot delta overlaps restored provisional selection for ${edge.allocationId}`);
+      admittedEdges.push({...edge, selection: prior, alreadyPresent: true});
+      continue;
+    }
+    if (!mergedUnresolved.has(edge.allocationId)) throw new Error(`parent snapshot delta allocation is outside the parent unresolved set: ${edge.allocationId}`);
+    mergedProvisional[edge.allocationId] = {...edge.selection, selectionState: "PROVISIONALLY_SELECTED"};
+    mergedUnresolved.delete(edge.allocationId);
+    delete mergedDetails[edge.allocationId];
+    admittedEdges.push({...edge, selection: mergedProvisional[edge.allocationId], alreadyPresent: false});
+  }
+
+  return {
+    provisionalSelections: mergedProvisional,
+    unresolved: [...mergedUnresolved].sort(),
+    unresolvedDetails: mergedDetails,
+    admittedEdges,
+  };
+}
+
 /**
  * Merge selected exact-frontier edges into the durable parent assignment.
  *
