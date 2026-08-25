@@ -55,7 +55,7 @@ import { assessS15StoredVerdict, sealS15MissingReviewScope, sealedExactFrontierM
 import { isS15VerifierEdgeExcluded, normalizeS15VerifierExclusionState, recordS15VerifierRejection, supersedeS15VerifierRejection } from "./lib/s15_verifier_exclusions.mjs";
 import { hydrateStoredSelectionEvidence, partialSelectionNeedsStoredHydration } from "./lib/terminal_assignment.mjs";
 import { mergeS15ExactAssignment, s15ExactParentAssignmentSha256, s15ExactCanonicalSha256 } from "./lib/s15_exact_assignment_merge.mjs";
-import {buildS15ParentAssignmentSnapshot, persistS15ParentAssignmentSnapshot} from "./lib/s15_parent_assignment_snapshot.mjs";
+import {buildS15ParentAssignmentSnapshot, persistS15ParentAssignmentSnapshot, reconstructCanonicalS15ParentAssignment} from "./lib/s15_parent_assignment_snapshot.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
 // action intent, or one hand-edited to drop it, must not quietly lose the requirement.
@@ -334,16 +334,21 @@ if (PARENT_ASSIGNMENT_RESTORE_ARG) {
     }
     const built = buildS15ParentAssignmentSnapshot({root: ROOT, episode: EP, manifestPath, manifestSha256, jobPath, currentCandidates, deltaEdges, verifierExclusions});
     const snapshotReceipt = persistS15ParentAssignmentSnapshot({root: ROOT, snapshotPath, snapshot: built.snapshot});
-    const restoredSelections = {
-      ...currentSelections,
-      ...built.selectionDoc,
-      candidateVerdicts: currentSelections.candidateVerdicts && typeof currentSelections.candidateVerdicts === "object" ? currentSelections.candidateVerdicts : {},
-      reviewContractSha256: currentSelections.reviewContractSha256 || null,
-    };
+    const historyManifestFile = path.join(ROOT, "assets", "history", "history_manifest.json");
+    const historyManifestDoc = fs.existsSync(historyManifestFile) ? JSON.parse(fs.readFileSync(historyManifestFile, "utf8")) : [];
+    const historyManifestRows = Array.isArray(historyManifestDoc) ? historyManifestDoc : Array.isArray(historyManifestDoc?.assets) ? historyManifestDoc.assets : [];
+    const canonical = reconstructCanonicalS15ParentAssignment({
+      snapshot: built.snapshot,
+      currentCandidates,
+      currentSelections: {...currentSelections, verifierExclusions},
+      lookupVerdictsByContent: input => lookupLedgerVerdictsByContent(ROOT, input),
+      historyManifestRows,
+      reviewerRunId: process.env.STAGE_RUN_ID,
+    });
     const temp = `${selectionsFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
-    fs.writeFileSync(temp, `${JSON.stringify(restoredSelections, null, 2)}\n`);
+    fs.writeFileSync(temp, `${JSON.stringify(canonical.selectionDoc, null, 2)}\n`);
     fs.renameSync(temp, selectionsFile);
-    console.log(`llm_review_media: restored parent assignment provider-free; compatible=${built.summary.currentCompatible}; drift=${built.summary.dependencyDrift}; delta=${built.summary.admittedDelta}; provisional=${built.summary.restoredProvisional}; unresolved=${built.summary.unresolved}; snapshot=${snapshotReceipt.path}@${snapshotReceipt.sha256}`);
+    console.log(`llm_review_media: restored parent assignment provider-free; compatible=${built.summary.currentCompatible}; drift=${built.summary.dependencyDrift}; delta=${built.summary.admittedDelta}; canonical=${canonical.summary.provisional}; unresolved=${canonical.summary.unresolved}; snapshot=${snapshotReceipt.path}@${snapshotReceipt.sha256}`);
     process.exit(0);
   } catch (error) {
     console.error(`llm_review_media: parent assignment restoration failed closed (${error.message})`);

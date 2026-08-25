@@ -5,7 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 
-import {buildS15ParentAssignmentSnapshot, persistS15ParentAssignmentSnapshot, S15_PARENT_ASSIGNMENT_SNAPSHOT_KIND} from "./lib/s15_parent_assignment_snapshot.mjs";
+import {buildS15ParentAssignmentSnapshot, persistS15ParentAssignmentSnapshot, reconstructCanonicalS15ParentAssignment, S15_PARENT_ASSIGNMENT_SNAPSHOT_KIND} from "./lib/s15_parent_assignment_snapshot.mjs";
+import {validateSelection} from "./lib/review.mjs";
 
 const hash = value => crypto.createHash("sha256").update(value).digest("hex");
 const writeJson = (file, value) => { fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`); };
@@ -27,7 +28,9 @@ try {
   const historicalBatch = hash("historical-batch");
   const currentBatch = hash("current-batch");
   const provisionalResults = [];
-  const currentCandidates = {batchHash: currentBatch, items: {}};
+  const currentCandidates = {batchHash: currentBatch, producerRunId: "fixture-producer-run", items: {}};
+  const candidateRow = (id, artifactSha256) => ({id, provider: "fixture", providerId: id, mediaType: "image", license: "cc0", width: 1920, height: 1080, reviewEvidence: {artifactSha256}});
+  const fullSelection = id => ({pick: id, scorecard: {semantic: 9, tone: 9, audienceFit: 9, editability: 9, quality: 9}, reason: "This exact current artifact provides a strong and truthful fit for the required visual beat.", verifiedContent: "The reviewed image visibly contains the exact scene described by the current requirement.", mustShowEvidence: [], mustAvoidEvidence: [], rightsVerdict: "cc0", rightsEvidence: "Fixture CC0 provenance was checked against the exact source record.", rejected: [], authoredBy: {provider: "fixture", model: "fixture-reviewer"}});
   for (let index = 0; index < 166; index += 1) {
     const allocationId = `resolved_${String(index).padStart(3, "0")}`;
     const candidateId = `fixture:${index}`;
@@ -38,7 +41,7 @@ try {
     fs.mkdirSync(path.dirname(file), {recursive: true});
     fs.writeFileSync(file, bytes);
     provisionalResults.push({allocationId, candidateId, selectionState: "PROVISIONALLY_SELECTED", evidence: {path: evidencePath, sha256: evidenceSha256}, providerRoute: {provider: "fixture", model: "fixture"}, idempotencyKey: `parent:${allocationId}:${candidateId}`});
-    currentCandidates.items[allocationId] = {candidates: index === 165 ? [] : [{id: candidateId, reviewEvidence: {artifactSha256: index === 164 ? hash("drift") : evidenceSha256}}]};
+    currentCandidates.items[allocationId] = {outcome: "selected", mustShow: [], mustAvoid: [], candidates: index === 165 ? [] : [candidateRow(candidateId, index === 164 ? hash("drift") : evidenceSha256)]};
   }
   const assignmentConflict = Array.from({length: 14}, (_, index) => ({allocationId: `residual_${String(index).padStart(3, "0")}`}));
   const actionWindow = [{allocationId: "residual_014"}];
@@ -61,8 +64,10 @@ try {
   writeJson(jobFile, job);
   const deltaBytes = Buffer.from("delta-artifact");
   const deltaHash = hash(deltaBytes);
-  currentCandidates.items.residual_000 = {candidates: [{id: "openverse:new", reviewEvidence: {artifactSha256: deltaHash}}]};
-  const delta = {allocationId: "residual_000", candidateId: "openverse:new", artifactHash: deltaHash, reviewContract: "s15-image-semantic-v1", selection: {pick: "openverse:new", scorecard: {semantic: 9}}};
+  for (const row of [...assignmentConflict, ...actionWindow, ...ambiguousReview]) currentCandidates.items[row.allocationId] = {outcome: "selected", mustShow: [], mustAvoid: [], candidates: []};
+  currentCandidates.items.residual_000 = {outcome: "selected", mustShow: [], mustAvoid: [], candidates: [candidateRow("openverse:new", deltaHash)]};
+  const deltaSelection = fullSelection("openverse:new");
+  const delta = {allocationId: "residual_000", candidateId: "openverse:new", artifactHash: deltaHash, reviewContract: "s15-image-semantic-v1", selection: deltaSelection};
   const inputsBefore = {manifest: shaFile(manifestFile), job: shaFile(jobFile)};
   const built = buildS15ParentAssignmentSnapshot({root, episode: "EP900", manifestPath, manifestSha256: inputsBefore.manifest, jobPath, currentCandidates, deltaEdges: [delta, delta]});
   assert.equal(built.snapshot.kind, S15_PARENT_ASSIGNMENT_SNAPSHOT_KIND);
@@ -73,9 +78,7 @@ try {
   assert.equal(built.summary.admittedDelta, 1);
   assert.equal(built.summary.restoredProvisional, 165);
   assert.equal(built.summary.unresolved, 29);
-  assert.deepEqual(built.selectionDoc.items, {});
-  assert.equal(built.selectionDoc.assignmentState.status, "INCOMPLETE");
-  assert.equal(built.selectionDoc.assignmentState.provisionalSelections.residual_000.selectionState, "PROVISIONALLY_SELECTED");
+  assert.equal(built.sparseProjection.provisionalSelections.residual_000.selectionState, "PROVISIONALLY_SELECTED");
   assert.equal(built.summary.providerCalls, 0);
   assert.equal(built.summary.networkRequests, 0);
   assert.equal(built.summary.transmissionOpened, false);
@@ -91,6 +94,31 @@ try {
 
   assert.throws(() => buildS15ParentAssignmentSnapshot({root, episode: "EP900", manifestPath, manifestSha256: inputsBefore.manifest, jobPath, currentCandidates, deltaEdges: [delta], verifierExclusions: {entries: [{allocationId: delta.allocationId, candidateId: delta.candidateId, artifactHash: delta.artifactHash, reviewContract: delta.reviewContract}]}}), /canonically excluded/);
   assert.throws(() => buildS15ParentAssignmentSnapshot({root, episode: "EP900", manifestPath, manifestSha256: inputsBefore.manifest, jobPath, currentCandidates, deltaEdges: [{...delta, allocationId: "foreign"}]}), /outside the restored residual/);
+
+  const deltaVerdict = {id: "openverse:new", contentHash: deltaHash, weighted: 90, passesFloor: true, passesTolerance: true, scorecard: deltaSelection.scorecard, reason: deltaSelection.reason, selection: deltaSelection, authoredBy: deltaSelection.authoredBy};
+  const currentSelections = {episode: "EP900", batchHash: currentBatch, verifierExclusions: {entries: []}, candidateVerdicts: {residual_000: [deltaVerdict]}, assignmentState: {provisionalSelections: {residual_000: deltaSelection}}};
+  const ledgerSelections = new Map(provisionalResults.slice(0, 164).map(row => [row.evidence.sha256, fullSelection(row.candidateId)]));
+  const canonical = reconstructCanonicalS15ParentAssignment({
+    snapshot: built.snapshot,
+    currentCandidates,
+    currentSelections,
+    reviewerRunId: "fixture-reviewer-run",
+    historyManifestRows: [],
+    lookupVerdictsByContent: ({contentSha256}) => {
+      const selection = ledgerSelections.get(contentSha256);
+      return selection ? [{verdict: {selection, weighted: 90, passesFloor: true, passesTolerance: true}, authoredBy: selection.authoredBy}] : [];
+    },
+  });
+  assert.equal(canonical.summary.provisional, 165);
+  assert.equal(canonical.summary.unresolved, 29);
+  assert.deepEqual(canonical.selectionDoc.items, {});
+  assert.equal(canonical.selectionDoc.assignmentState.status, "INCOMPLETE");
+  const allowedReasons = new Set(["global_assignment_conflict", "review_not_completed"]);
+  assert.ok(Object.values(canonical.selectionDoc.assignmentState.unresolvedDetails).every(row => allowedReasons.has(row.reason) && row.detail.length >= 8));
+  for (const [name, selection] of Object.entries(canonical.selectionDoc.assignmentState.provisionalSelections)) {
+    const candidate = currentCandidates.items[name].candidates.find(row => row.id === selection.pick);
+    assert.deepEqual(validateSelection(selection, candidate, currentCandidates.items[name].candidates, {...currentCandidates.items[name], semanticallyReviewedCount: 1}), []);
+  }
 
   const badJob = structuredClone(job);
   badJob.state.failureHistory[0].gapTaxonomy.total = 29;
