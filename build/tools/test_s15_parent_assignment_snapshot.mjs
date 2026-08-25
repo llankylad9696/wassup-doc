@@ -121,7 +121,7 @@ try {
   }
 
   const excludedParent = provisionalResults[0];
-  const exclusionState = {entries: [{allocationId: excludedParent.allocationId, candidateId: excludedParent.candidateId, artifactHash: excludedParent.evidence.sha256, reviewContract: "historical-contract-v1"}]};
+  const exclusionState = {entries: [{status: "active", allocationId: excludedParent.allocationId, candidateId: excludedParent.candidateId, artifactHash: excludedParent.evidence.sha256, reviewContract: "historical-contract-v1"}]};
   const exclusionBuilt = buildS15ParentAssignmentSnapshot({root, episode: "EP900", manifestPath, manifestSha256: inputsBefore.manifest, jobPath, currentCandidates, deltaEdges: [delta], verifierExclusions: exclusionState});
   assert.equal(exclusionBuilt.summary.currentCompatible, 163);
   assert.equal(exclusionBuilt.summary.dependencyDrift, 3);
@@ -139,6 +139,23 @@ try {
   });
   assert.equal(exclusionCanonical.selectionDoc.assignmentState.provisionalSelections[excludedParent.allocationId], undefined);
   assert.equal(exclusionCanonical.selectionDoc.assignmentState.unresolvedDetails[excludedParent.allocationId].reason, "review_not_completed");
+
+  const supersededExclusionState = {entries: exclusionState.entries.map(row => ({...row, status: "superseded"}))};
+  const supersededBuilt = buildS15ParentAssignmentSnapshot({root, episode: "EP900", manifestPath, manifestSha256: inputsBefore.manifest, jobPath, currentCandidates, deltaEdges: [delta], verifierExclusions: supersededExclusionState});
+  assert.equal(supersededBuilt.summary.currentCompatible, 164);
+  assert.equal(supersededBuilt.summary.dependencyDrift, 2);
+  const supersededCanonical = reconstructCanonicalS15ParentAssignment({
+    snapshot: supersededBuilt.snapshot,
+    currentCandidates,
+    currentSelections: {...currentSelections, verifierExclusions: supersededExclusionState},
+    reviewerRunId: "fixture-reviewer-run",
+    historyManifestRows: [],
+    lookupVerdictsByContent: ({contentSha256}) => {
+      const selection = ledgerSelections.get(contentSha256);
+      return selection ? [{reviewInputSha256: hash("historical-review-contract"), verdict: {selection, weighted: 90, passesFloor: true, passesTolerance: true}, authoredBy: selection.authoredBy}] : [];
+    },
+  });
+  assert.equal(supersededCanonical.selectionDoc.assignmentState.provisionalSelections[excludedParent.allocationId]?.pick, excludedParent.candidateId);
 
   const badJob = structuredClone(job);
   badJob.state.failureHistory[0].gapTaxonomy.total = 29;

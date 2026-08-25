@@ -75,6 +75,18 @@ assert.throws(() => mergeS15ExactAssignment({
   batchHash,
   selectedEdges: [{allocationId: "excluded-allocation", candidateId: "bad:candidate", artifactHash: "e".repeat(64), reviewContract: "media-review-v4", selection: {pick: "bad:candidate"}}],
 }), /canonically excluded/);
+const supersededExclusionDoc = structuredClone(parentSelectionDoc);
+supersededExclusionDoc.verifierExclusions.entries[0].status = "superseded";
+supersededExclusionDoc.assignmentState.unresolved.push("excluded-allocation");
+supersededExclusionDoc.assignmentState.unresolvedDetails["excluded-allocation"] = {reason: "review_not_completed", detail: "superseded exclusion may be replaced"};
+const supersededMerge = mergeS15ExactAssignment({
+  parentSelectionDoc: supersededExclusionDoc,
+  currentSelectionDoc: {...currentSelectionDoc, assignmentState: supersededExclusionDoc.assignmentState, verifierExclusions: supersededExclusionDoc.verifierExclusions},
+  expectedParentAssignmentSha256: s15ExactParentAssignmentSha256(supersededExclusionDoc),
+  batchHash,
+  selectedEdges: [{allocationId: "excluded-allocation", candidateId: "bad:candidate", artifactHash: "e".repeat(64), reviewContract: "media-review-v4", selection: {pick: "bad:candidate"}}],
+});
+assert.equal(supersededMerge.selectionDoc.assignmentState.provisionalSelections["excluded-allocation"].pick, "bad:candidate");
 assert.throws(() => mergeS15ExactAssignment({
   parentSelectionDoc,
   currentSelectionDoc,

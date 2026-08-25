@@ -38,7 +38,8 @@ function edgeKey(edge = {}) {
 
 function exclusionMatches(edge, exclusions = {}) {
   const rows = Array.isArray(exclusions?.entries) ? exclusions.entries : [];
-  return rows.some(row => text(row?.allocationId || row?.name) === text(edge.allocationId) &&
+  return rows.some(row => lower(row?.status || "active") === "active" &&
+    text(row?.allocationId || row?.name) === text(edge.allocationId) &&
     text(row?.candidateId) === text(edge.candidateId) &&
     (!row?.artifactHash || lower(row.artifactHash) === lower(edge.artifactHash)) &&
     (!row?.reviewContract || text(row.reviewContract) === text(edge.reviewContract || "media-review-v4")));

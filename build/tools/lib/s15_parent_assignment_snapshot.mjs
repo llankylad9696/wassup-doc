@@ -13,6 +13,7 @@ export const S15_PARENT_ASSIGNMENT_SNAPSHOT_KIND = "s15-parent-assignment-snapsh
 const exactHash = value => /^[a-f0-9]{64}$/i.test(String(value || ""));
 const text = value => String(value || "").trim();
 const lower = value => text(value).toLowerCase();
+const activeExclusion = row => lower(row?.status || "active") === "active";
 const canonicalize = value => {
   if (Array.isArray(value)) return value.map(canonicalize);
   if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonicalize(value[key])]));
@@ -101,6 +102,7 @@ function corroboratingFailureProjection({job, manifest, manifestPath, parentResi
 
 function exactExclusionMatches(exclusions, edge) {
   return (Array.isArray(exclusions?.entries) ? exclusions.entries : []).some(row =>
+    activeExclusion(row) &&
     rowAllocationId(row) === edge.allocationId &&
     text(row?.candidateId) === edge.candidateId &&
     (!row?.artifactHash || lower(row.artifactHash) === edge.artifactHash) &&
@@ -114,6 +116,7 @@ function exactExclusionMatches(exclusions, edge) {
 // and cannot silently supersede the durable rejection.
 function historicalExclusionMatches(exclusions, edge) {
   return (Array.isArray(exclusions?.entries) ? exclusions.entries : []).some(row =>
+    activeExclusion(row) &&
     rowAllocationId(row) === edge.allocationId &&
     text(row?.candidateId) === edge.candidateId &&
     (!row?.artifactHash || lower(row.artifactHash) === edge.evidence.sha256)
