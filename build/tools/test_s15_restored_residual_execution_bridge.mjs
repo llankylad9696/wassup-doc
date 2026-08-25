@@ -1,0 +1,46 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+import {admitS15RestoredResidualVerdict, buildS15RestoredResidualExecutionBridge, persistS15RestoredResidualExecutionSeal} from "./lib/s15_restored_residual_execution_bridge.mjs";
+import {validateS15ProviderDispatchBoundary} from "./lib/s15_provider_dispatch_boundary.mjs";
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-restored-bridge-"));
+const write = (relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value, null, 2)}\n`); return file; };
+const hash = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const artifact = write("assets/a.jpg", "fixture-image");
+const artifactHash = hash(artifact);
+const contract = "a".repeat(64);
+const fixtureEpisode = "FIXTURE_EPISODE";
+const candidates = {episode:fixtureEpisode,batchHash:"b".repeat(64),items:{shot:{mediaType:"image",candidates:[{id:"candidate",mediaType:"image",localPreview:"assets/a.jpg",reviewEvidence:{artifactSha256:artifactHash}}]}}};
+const candidateFile = write("assets/history/_review/candidates.json", candidates);
+write("assets/history/_review/selections.json", {episode:fixtureEpisode,batchHash:candidates.batchHash,reviewContractSha256:contract,verifierExclusions:{schemaVersion:1,episode:fixtureEpisode,batchHash:candidates.batchHash,entries:[]}});
+const unit = {allocationId:"shot",allocationIds:["shot"],candidateId:"candidate",sourceWorkId:"",artifactHash,reviewContract:contract,capability:"image-semantic",modality:"image",evidenceSources:[]};
+const planFile = write("build/runtime/maintenance/plan.json", {kind:"s15-restored-residual-dispatch-summary-v1",status:"read-only-plan",episode:fixtureEpisode,stage:"S15",batchHash:candidates.batchHash,planIdentity:"c".repeat(64),units:[unit]});
+const route = {capability:"image-semantic",selected:"direct-qualified-gemini-adapter",bypassReason:"fixture direct qualification",directQualifiedAdapter:{provider:"gemini",model:"gemini-fixture",route:"direct-qualified-gemini-adapter",actualResolvedProvider:"gemini",actualResolvedModel:"gemini-fixture",adapterContractVersion:"s15-image-semantic-v1",qualificationFingerprint:"d".repeat(64),providerProjectKeyBucket:"bucket:fixture"}};
+const routeFile = write("build/runtime/maintenance/route.json", {episode:fixtureEpisode,stage:"S15",status:"read-only-plan",batchHash:candidates.batchHash,routing:{"image-semantic":route}});
+const args = {root,planPath:path.relative(root,planFile),planSha256:hash(planFile),routeSummaryPath:path.relative(root,routeFile),routeSummarySha256:hash(routeFile),unitSelector:"shot::candidate"};
+const built = buildS15RestoredResidualExecutionBridge(args);
+assert.equal(built.summary.units.length, 1);
+assert.equal(built.summary.units[0].artifactPath, "assets/a.jpg");
+assert.equal(built.routeExpectation.providerProjectKeyBucket, "bucket:fixture");
+const seal = persistS15RestoredResidualExecutionSeal({root,summary:built.summary,outputPath:"build/runtime/maintenance/execution.json"});
+const boundary = validateS15ProviderDispatchBoundary({root,routeProvenance:{...built.routeExpectation,dispatchSeal:{episode:fixtureEpisode,stage:"S15",batchHash:candidates.batchHash,recoveryId:"",frontierDigest:built.executionIdentity,dispatchSummaryPath:seal.path,dispatchSummarySha256:seal.sha256},reviewUnits:[built.summary.units[0]]}});
+assert.equal(boundary.ok, true);
+const authoredBy = {provider:"gemini",model:"gemini-fixture",actualResolvedProvider:"gemini",actualResolvedModel:"gemini-fixture",actualQualificationFingerprint:"d".repeat(64),actualProviderProjectKeyBucket:"bucket:fixture",routeProvenance:{qualificationFingerprint:"d".repeat(64),providerProjectKeyBucket:"bucket:fixture"}};
+const selection = {pick:"candidate",authoredBy};
+const verdict = {id:"candidate",contentHash:artifactHash,reviewContract:contract,selection};
+const original = {candidateVerdicts:{shot:[{id:"historical"}]}};
+const admitted = admitS15RestoredResidualVerdict({execution:built,reviewVerdict:verdict,reviewSelection:selection,selectionDoc:original});
+assert.equal(admitted.selectionDoc.candidateVerdicts.shot.length, 2);
+const mismatched = structuredClone(selection);
+mismatched.authoredBy.actualResolvedModel = "foreign-model";
+assert.throws(() => admitS15RestoredResidualVerdict({execution:built,reviewVerdict:{...verdict,selection:mismatched},reviewSelection:mismatched,selectionDoc:original}), /mismatched/);
+assert.deepEqual(original, {candidateVerdicts:{shot:[{id:"historical"}]}}, "mismatched cached provenance must leave selections unchanged");
+assert.throws(() => buildS15RestoredResidualExecutionBridge({...args,unitSelector:"foreign::candidate"}), /outside/);
+fs.writeFileSync(artifact, "drift");
+assert.throws(() => buildS15RestoredResidualExecutionBridge(args), /hash-drifted/);
+console.log("test_s15_restored_residual_execution_bridge: PASS");

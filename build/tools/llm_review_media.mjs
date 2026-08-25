@@ -27,6 +27,7 @@ import { loadEnv } from "./lib/env.mjs";
 import { configuredGeminiKeyCount, GEMINI_MAX_INLINE_MEDIA_BYTES, mediaReviewConcurrency, recentGeminiSharedScopeSignal, runWithConcurrency } from "./lib/llm_limits.mjs";
 import { providerBackoffSnapshot } from "./lib/provider_rate_limits.mjs";
 import {validateS15ProviderDispatchBoundary, validateS15ResolvedProvider} from "./lib/s15_provider_dispatch_boundary.mjs";
+import {admitS15RestoredResidualVerdict, buildS15RestoredResidualExecutionBridge, persistS15RestoredResidualExecutionSeal, validateS15RestoredResidualVerdict} from "./lib/s15_restored_residual_execution_bridge.mjs";
 import { checkAvailability, quotaBucketId } from "./lib/llm_rate_tracker.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 import { parseVerdictWithRetry, runJsonShapeEscalation } from "./lib/review_schema.mjs";
@@ -97,17 +98,22 @@ const ROOT = process.cwd();
 const ROUTING = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
 const S15_DISPATCH_SUMMARY_FILE = path.join(ROOT, "build", "runtime", "maintenance", "s15_exact_dispatch_summary.json");
 const S15_VERIFIER_REPAIR_SUMMARY_FILE = path.join(ROOT, "build", "runtime", "maintenance", "s15_verifier_repair_dispatch_summary.json");
+let restoredResidualExecution = null;
 function readS15DispatchSummary() {
   let summary;
-  const summaryPath = EXACT_SUCCESSOR_BOUNDARY && EXACT_SUCCESSOR_DISPATCH_SUMMARY_PATH
+  const summaryPath = restoredResidualExecution?.seal?.path
+    ? path.resolve(ROOT, restoredResidualExecution.seal.path)
+    : EXACT_SUCCESSOR_BOUNDARY && EXACT_SUCCESSOR_DISPATCH_SUMMARY_PATH
     ? path.resolve(ROOT, EXACT_SUCCESSOR_DISPATCH_SUMMARY_PATH)
     : (VERIFIER_REPAIR_ONLY_ARG ? S15_VERIFIER_REPAIR_SUMMARY_FILE : S15_DISPATCH_SUMMARY_FILE);
   try {
-    if (EXACT_SUCCESSOR_BOUNDARY && (!EXACT_SUCCESSOR_DISPATCH_SUMMARY_PATH || !/^[a-f0-9]{64}$/.test(EXACT_SUCCESSOR_DISPATCH_SUMMARY_SHA256) || (summaryPath !== ROOT && !summaryPath.startsWith(`${ROOT}${path.sep}`)) || !fs.existsSync(summaryPath) || sha256File(summaryPath).toLowerCase() !== EXACT_SUCCESSOR_DISPATCH_SUMMARY_SHA256)) return null;
+    if (restoredResidualExecution?.seal?.path && (!/^[a-f0-9]{64}$/.test(restoredResidualExecution.seal.sha256) || !fs.existsSync(summaryPath) || sha256File(summaryPath).toLowerCase() !== restoredResidualExecution.seal.sha256)) return null;
+    if (!restoredResidualExecution && EXACT_SUCCESSOR_BOUNDARY && (!EXACT_SUCCESSOR_DISPATCH_SUMMARY_PATH || !/^[a-f0-9]{64}$/.test(EXACT_SUCCESSOR_DISPATCH_SUMMARY_SHA256) || (summaryPath !== ROOT && !summaryPath.startsWith(`${ROOT}${path.sep}`)) || !fs.existsSync(summaryPath) || sha256File(summaryPath).toLowerCase() !== EXACT_SUCCESSOR_DISPATCH_SUMMARY_SHA256)) return null;
     summary = JSON.parse(fs.readFileSync(summaryPath, "utf8"));
   } catch { return null; }
   if (summary?.episode !== EP || summary?.stage !== "S15" || summary?.status !== "read-only-plan") return null;
-  if (EXACT_SUCCESSOR_BOUNDARY && (summary.kind !== "s15-successor-dispatch-summary-seal-v1" || summary.recoveryId !== EXACT_SUCCESSOR_RECOVERY_ID || !summary.parentDispatchSummaryPath || !/^[a-f0-9]{64}$/.test(String(summary.parentDispatchSummarySha256 || "").toLowerCase()))) return null;
+  if (restoredResidualExecution && (summary.kind !== "s15-restored-residual-execution-seal-v1" || summary.frontierDigest !== restoredResidualExecution.executionIdentity)) return null;
+  if (!restoredResidualExecution && EXACT_SUCCESSOR_BOUNDARY && (summary.kind !== "s15-successor-dispatch-summary-seal-v1" || summary.recoveryId !== EXACT_SUCCESSOR_RECOVERY_ID || !summary.parentDispatchSummaryPath || !/^[a-f0-9]{64}$/.test(String(summary.parentDispatchSummarySha256 || "").toLowerCase()))) return null;
   if (EXACT_SUCCESSOR_BOUNDARY) {
     const parentPath = path.resolve(ROOT, String(summary.parentDispatchSummaryPath).replaceAll("\\", "/"));
     if ((parentPath !== ROOT && !parentPath.startsWith(`${ROOT}${path.sep}`)) || !fs.existsSync(parentPath) || sha256File(parentPath).toLowerCase() !== String(summary.parentDispatchSummarySha256).toLowerCase()) return null;
@@ -194,6 +200,14 @@ const cleanText = value => String(value || "").trim();
 const lowerText = value => cleanText(value).toLowerCase();
 const NAME = arg("--name");
 const ALL = argv.includes("--all");
+const RESTORED_RESIDUAL_UNIT = arg("--restored-residual-unit");
+const RESTORED_RESIDUAL_MODE = Boolean(RESTORED_RESIDUAL_UNIT);
+const RESTORED_RESIDUAL_PLAN_PATH = arg("--restored-residual-plan") || "build/runtime/maintenance/s15_restored_residual_dispatch_summary.json";
+const RESTORED_RESIDUAL_PLAN_SHA256 = lowerText(arg("--restored-residual-plan-sha256"));
+const RESTORED_RESIDUAL_ROUTE_SUMMARY_PATH = arg("--restored-residual-route-summary");
+const RESTORED_RESIDUAL_ROUTE_SUMMARY_SHA256 = lowerText(arg("--restored-residual-route-summary-sha256"));
+const RESTORED_RESIDUAL_EXECUTION_SEAL_PATH = arg("--restored-residual-execution-seal") || "build/runtime/maintenance/s15_restored_residual_execution_seal.json";
+const RESTORED_RESIDUAL_VERDICT_PATH = arg("--restored-residual-verdict");
 const SPARSE_FRONTIER_MARKER = path.join(ROOT, "assets", "history", "_review", "typed_frontier_review.json");
 const FRONTIER_ONLY_ARG = argv.includes("--frontier");
 const VERIFIER_REPAIR_ONLY_ARG = argv.includes("--verifier-repair");
@@ -285,7 +299,7 @@ const transportRetryClasses = new Map();
 // reuse by episode.
 const EP = episodeFrom(ROOT, arg("--episode") || process.env.EPISODE_ID || "");
 if (!EP) { console.error("llm_review_media: cannot resolve the episode identity -- pass --episode EPxxx, set EPISODE_ID, or declare the episode in build/production_mode.json. Refusing to write review artifacts that name no episode."); process.exit(2); }
-if (!NAME && !ALL && !FRONTIER_ONLY && !VERIFIER_REPAIR_ONLY_ARG && !PARENT_ASSIGNMENT_RESTORE_ARG) { console.error("usage: llm_review_media.mjs (--name <candidateName> | --all | --frontier | --verifier-repair | --ledger-reconcile | --restore-parent-assignment) [--episode EPxxx]"); process.exit(2); }
+if (!NAME && !ALL && !FRONTIER_ONLY && !VERIFIER_REPAIR_ONLY_ARG && !PARENT_ASSIGNMENT_RESTORE_ARG && !RESTORED_RESIDUAL_MODE) { console.error("usage: llm_review_media.mjs (--name <candidateName> | --all | --frontier | --verifier-repair | --ledger-reconcile | --restore-parent-assignment | --restored-residual-unit <allocationId::candidateId>) [--episode EPxxx]"); process.exit(2); }
 
 // S15 PARENT ASSIGNMENT RESTORATION (provider-free). This is intentionally before every
 // transmission-authority lookup and provider-pool construction below. The immutable typed parent
@@ -620,6 +634,34 @@ let exactFrontierMarker = null;
 // inputs so the sealed dispatch scope can account for all 1,068 units (not only the 1,060 image
 // pairs) before any candidate reaches a provider adapter.
 const exactFrontierPairs = [];
+if (RESTORED_RESIDUAL_MODE) {
+  if (!RESTORED_RESIDUAL_PLAN_SHA256 || !RESTORED_RESIDUAL_ROUTE_SUMMARY_PATH || !RESTORED_RESIDUAL_ROUTE_SUMMARY_SHA256 || !RESTORED_RESIDUAL_VERDICT_PATH) {
+    console.error("llm_review_media: restored residual execution requires exact plan SHA, route-summary path/SHA, and verdict path");
+    process.exit(3);
+  }
+  try {
+    const built = buildS15RestoredResidualExecutionBridge({
+      root: ROOT,
+      planPath: RESTORED_RESIDUAL_PLAN_PATH,
+      planSha256: RESTORED_RESIDUAL_PLAN_SHA256,
+      routeSummaryPath: RESTORED_RESIDUAL_ROUTE_SUMMARY_PATH,
+      routeSummarySha256: RESTORED_RESIDUAL_ROUTE_SUMMARY_SHA256,
+      unitSelector: RESTORED_RESIDUAL_UNIT,
+    });
+    const seal = persistS15RestoredResidualExecutionSeal({root: ROOT, summary: built.summary, outputPath: RESTORED_RESIDUAL_EXECUTION_SEAL_PATH});
+    restoredResidualExecution = {...built, seal};
+    const unit = built.summary.units[0];
+    exactFrontierMarker = {kind: built.summary.kind, episode: EP, mode: "restored-residual", frontierDigest: built.executionIdentity, rows: [unit]};
+    exactFrontierPairs.push({name: unit.allocationId, allocationId: unit.allocationId, candidateId: unit.candidateId, sourceWorkId: String(unit.sourceWorkId || ""), reviewContract: unit.reviewContract, artifactHash: unit.artifactHash, source: "s15-restored-residual"});
+    sparseFrontierNames.add(unit.allocationId);
+    sparseFrontierIdsByName.set(unit.allocationId, [unit.candidateId]);
+    shortlistByName[unit.allocationId] = [unit.candidateId];
+    FRONTIER_ONLY = true;
+  } catch (error) {
+    console.error(`llm_review_media: restored residual execution refused before egress (${error.message})`);
+    process.exit(3);
+  }
+}
 if (EXACT_SUCCESSOR_BOUNDARY) {
   const frontierFile = path.resolve(ROOT, EXACT_SUCCESSOR_FRONTIER_PATH);
   if (!EXACT_SUCCESSOR_FRONTIER_PATH || !/^[a-f0-9]{64}$/.test(EXACT_SUCCESSOR_FRONTIER_SHA256) || (frontierFile !== ROOT && !frontierFile.startsWith(`${ROOT}${path.sep}`)) || !fs.existsSync(frontierFile) || sha256File(frontierFile).toLowerCase() !== EXACT_SUCCESSOR_FRONTIER_SHA256) {
@@ -1053,7 +1095,7 @@ async function runMediaReviewTask(input) {
   const freeFirstOnly = input.freeFirstOnly === true;
   const visualOnly = media.length > 0 && media.every((item) => /^image\//i.test(String(item?.mimeType || "")));
   const nativeMedia = media.some((item) => /^(audio|video)\//i.test(String(item?.mimeType || "")));
-  if (EXACT_SUCCESSOR_BOUNDARY && input?.routeProvenance?.dispatchSeal) {
+  if ((EXACT_SUCCESSOR_BOUNDARY || RESTORED_RESIDUAL_MODE) && input?.routeProvenance?.dispatchSeal) {
     const summary = readS15DispatchSummary();
     const units = Array.isArray(input.routeProvenance.reviewUnits) ? input.routeProvenance.reviewUnits : [];
     const valid = Boolean(summary && units.length && units.every(unit => (summary.units || []).some(row => String(row?.allocationId || "") === String(unit?.allocationId || "") && String(row?.candidateId || "") === String(unit?.candidateId || "") && String(row?.sourceWorkId || "") === String(unit?.sourceWorkId || "") && String(row?.reviewContract || "media-review-v4") === String(unit?.reviewContract || "media-review-v4") && String(row?.artifactHash || "").toLowerCase() === String(unit?.artifactHash || "").toLowerCase())));
@@ -1411,11 +1453,18 @@ if (ALL && !resumableFrontier) {
 // broad candidate reservoir) by the scoring path below.
 let exactReviewScope = null;
 if (FRONTIER_ONLY) {
-  const summary = EXACT_SUCCESSOR_BOUNDARY
+  const summary = RESTORED_RESIDUAL_MODE
+    ? restoredResidualExecution.summary
+    : EXACT_SUCCESSOR_BOUNDARY
     ? {status: "read-only-plan", episode: EP, stage: "S15", batchHash: sheet.batchHash, units: exactFrontierPairs.map(pair => ({allocationIds: [pair.allocationId], allocationId: pair.allocationId, candidateId: pair.candidateId, sourceWorkId: pair.sourceWorkId, artifactHash: pair.artifactHash, reviewContract: pair.reviewContract, capability: "image-semantic", modality: "image"}))}
     : readS15DispatchSummary();
   const marker = exactFrontierMarker;
-  exactReviewScope = EXACT_SUCCESSOR_BOUNDARY
+  exactReviewScope = RESTORED_RESIDUAL_MODE
+    ? (() => {
+      const pairs = exactFrontierPairs.map(pair => ({...pair, capability: restoredResidualExecution.summary.units[0].capability, modality: restoredResidualExecution.summary.units[0].modality, unitKey: `${pair.allocationId}\0${pair.candidateId}\0${pair.sourceWorkId || ""}\0${pair.reviewContract}\0${pair.artifactHash}`}));
+      return {ok: true, episode: EP, stage: "S15", batchHash: sheet.batchHash, recoveryId: "", frontierDigest: restoredResidualExecution.executionIdentity, activePairs: pairs, evidencePairs: [], excludedPairs: [], skippedPairs: [], idsByName: new Map([[pairs[0].name, [pairs[0].candidateId]]]), hydrationIdsByName: new Map(), missingUnitKeys: new Set(pairs.map(pair => pair.unitKey)), counts: {sealedPairs: 1, activeMissingUnits: 1, evidenceBearingUnits: 0, imageMissingUnits: pairs[0].modality === "video" ? 0 : 1, temporalMissingUnits: pairs[0].modality === "video" ? 1 : 0, excludedUnits: 0}};
+    })()
+    : EXACT_SUCCESSOR_BOUNDARY
     ? (() => {
       const pairs = exactFrontierPairs;
       const idsByName = new Map([...new Set(pairs.map(pair => pair.name))].map(name => [name, pairs.filter(pair => pair.name === name).map(pair => pair.candidateId)]));
@@ -1450,6 +1499,8 @@ if (FRONTIER_ONLY) {
 const exactDispatchSummaryPathForSeal = exactReviewScope
   ? (VERIFIER_REPAIR_ONLY_ARG
     ? String(verifierRepairPlan.dispatchSummaryPath || "")
+    : RESTORED_RESIDUAL_MODE
+      ? restoredResidualExecution.seal.path
     : EXACT_SUCCESSOR_BOUNDARY
       ? String(exactFrontierMarker?.inferenceRouteSealPath || EXACT_SUCCESSOR_FRONTIER_PATH)
       : "build/runtime/maintenance/s15_exact_dispatch_summary.json")
@@ -1961,7 +2012,11 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
   }
   const reviewContractSha256 = options.reviewContractSha256 || REVIEW_CONTRACT_SHA256;
   const reviewInputSha256=crypto.createHash("sha256").update(JSON.stringify({schemaVersion:1,task:"media-review",contentSha256,mimeType,prompt,reviewContractSha256})).digest("hex");
-  let ledgerHit = lookupLedgerVerdict(ROOT, { provider: candidate.provider, providerId: candidate.providerId, contentSha256, reviewInputSha256 });
+  // The restored plan already subtracted every admissible hash-bound row. Its remaining units are
+  // fresh-inference work, so checkpoint/ledger reuse is both unnecessary and unsafe: it could
+  // resurrect the stale provenance that made the unit remain missing. Re-admission happens only
+  // after the exact provider response passes the sealed resolved-identity check below.
+  let ledgerHit = RESTORED_RESIDUAL_MODE ? null : lookupLedgerVerdict(ROOT, { provider: candidate.provider, providerId: candidate.providerId, contentSha256, reviewInputSha256 });
   let transportContextRecovery = false;
   let promptRecovery = false;
   if (!ledgerHit && options.transportRecovery === true) {
@@ -2473,6 +2528,13 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
     recordVerifierSupersession({name, candidate, evidence: {admissible: true, artifactHash: contentSha256, reviewContract: verifierReviewContractFor(name, candidate), evidenceHash: result?.rawResponseHash || null}});
   }
   const { weighted, passesFloor, passesTolerance } = scoreCandidate(parsed.scorecard, candidate.mediaType);
+  if (RESTORED_RESIDUAL_MODE) {
+    validateS15RestoredResidualVerdict({
+      execution: restoredResidualExecution,
+      reviewVerdict: {id:candidate.id,contentHash:sealedArtifactHash,reviewContract:exactDispatchUnit.reviewContract,selection},
+      reviewSelection: selection,
+    });
+  }
   // Persist the verdict for reuse by a future beat with the SAME requirements against this SAME
   // candidate (intentSignature binds provider+id/content-hash to mediaType+mustShow+mustAvoid) --
   // never blocks or fails this review if the write itself has trouble.
@@ -2624,7 +2686,7 @@ async function scoreBeatInternal(name, onlyIds = null) {
     const checkpointWindowValid = exactReviewScope
       ? reviewWindowValidForCapability(record, candidate.mediaType, storedSelection || stored, candidate.duration, checkpointUnit?.capability === "temporal-video-review")
       : checkpointWindowValidBase;
-    const checkpoint = !LEDGER_RECONCILE_ONLY && stored && /^[a-f0-9]{64}$/i.test(artifactHash) && stored.contentHash === artifactHash &&
+    const checkpoint = !RESTORED_RESIDUAL_MODE && !LEDGER_RECONCILE_ONLY && stored && /^[a-f0-9]{64}$/i.test(artifactHash) && stored.contentHash === artifactHash &&
       Number.isFinite(Number(stored.weighted)) && stored.scorecard && typeof stored.scorecard === "object" &&
       typeof stored.passesFloor === "boolean" && typeof stored.passesTolerance === "boolean" &&
       checkpointPromptMatches &&
@@ -2942,6 +3004,21 @@ const flush = () => {
 };
 
 const edgeKeyForSidecar = row => [String(row?.allocationId || ""), String(row?.candidateId || ""), String(row?.sourceWorkId || ""), String(row?.artifactHash || "").toLowerCase(), String(row?.reviewContract || "media-review-v4")].join("\0");
+
+const writeRestoredResidualVerdict = ({reviewVerdict, reviewSelection}) => {
+  if (!RESTORED_RESIDUAL_MODE) return;
+  const admission = admitS15RestoredResidualVerdict({execution:restoredResidualExecution,reviewVerdict,reviewSelection,selectionDoc});
+  const {unit,expected,actualProvider,actualModel,fingerprint,bucket} = admission;
+  const target = path.resolve(ROOT, RESTORED_RESIDUAL_VERDICT_PATH);
+  if (target === ROOT || !target.startsWith(`${ROOT}${path.sep}`)) throw new Error("restored residual verdict path escapes project");
+  fs.mkdirSync(path.dirname(target), {recursive: true});
+  const value = {schemaVersion:1,kind:"s15-restored-residual-review-verdict-v1",admissible:true,episode:EP,planIdentity:restoredResidualExecution.plan.planIdentity,executionIdentity:restoredResidualExecution.executionIdentity,allocationId:unit.allocationId,candidateId:unit.candidateId,sourceWorkId:String(unit.sourceWorkId || ""),artifactHash:unit.artifactHash,reviewContract:unit.reviewContract,requestedCapability:expected.requestedCapability,route:expected.routeId,requestedProvider:expected.requestedProvider,requestedModel:expected.requestedModel,actualResolvedProvider:actualProvider,actualResolvedModel:actualModel,qualificationFingerprint:fingerprint,providerProjectKeyBucket:bucket,selection:reviewSelection,verdict:reviewVerdict};
+  const temp = `${target}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
+  fs.renameSync(temp, target);
+  selectionDoc = admission.selectionDoc;
+  flush();
+};
 
 // The exact successor supervisor consumes immutable sidecars, not stdout or a broad
 // selections.json projection.  These files are emitted only when the caller supplied
@@ -3611,6 +3688,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   // evidence that a downstream global selector needs to tell a scheduling conflict apart from a
   // genuine shortage of media, which is the difference between rescheduling and buying more footage.
   const recordVerdicts = (name, result) => {
+    if (RESTORED_RESIDUAL_MODE) return;
     if (!result.candidateVerdicts?.length) return;
     selectionDoc.candidateVerdicts = selectionDoc.candidateVerdicts || {};
     if (!FRONTIER_ONLY) {
@@ -3670,15 +3748,32 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
       // Exact successor review is a per-unit handoff.  Even a semantic miss must not scrub a
       // legacy/global selection entry while this path is deciding whether to emit its sidecar;
       // the sealed supervisor owns that state transition after an admissible verdict exists.
-      if (!EXACT_SUCCESSOR_REVIEW_MODE && result.needsResourcing && name in selectionDoc.items) delete selectionDoc.items[name];
-      flush();
+      if (!EXACT_SUCCESSOR_REVIEW_MODE && !RESTORED_RESIDUAL_MODE && result.needsResourcing && name in selectionDoc.items) delete selectionDoc.items[name];
+      if (!RESTORED_RESIDUAL_MODE) flush();
       return;
     }
     if (TRANSPORT_ONLY) transportRetryNames.delete(name);
     recordVerdicts(name, result);
-    flush();
+    if (!RESTORED_RESIDUAL_MODE) flush();
   }, MEDIA_REVIEW_LANES);
-  flush();
+  if (!RESTORED_RESIDUAL_MODE) flush();
+
+  if (RESTORED_RESIDUAL_MODE) {
+    const unit = restoredResidualExecution.summary.units[0];
+    const exactResult = beatState.get(unit.allocationId);
+    const exactFailure = exactResult || failures.find(row => row?.name === unit.allocationId) || null;
+    const exactVerdict = exactResult?.candidateVerdicts?.find(row => String(row?.id) === unit.candidateId && String(row?.contentHash || row?.artifactHash || "").toLowerCase() === String(unit.artifactHash).toLowerCase());
+    if (!exactResult?.ok || !exactVerdict) {
+      const transportFailure = currentTransportFailure(exactFailure) || isRateLimitFailure(exactFailure) || isNetworkTransportFailure(exactFailure);
+      const reason = String(exactFailure?.error || exactFailure?.fallback || exactFailure?.errorClass || "restored residual review did not produce an admissible verdict");
+      console.error(`llm_review_media: restored residual ${unit.allocationId}/${unit.candidateId} ${transportFailure ? "deferred" : "failed closed"}: ${reason}`);
+      process.exitCode = transportFailure ? 75 : (exactFailure?.fallback ? 3 : 1);
+      return;
+    }
+    writeRestoredResidualVerdict({reviewVerdict: exactVerdict, reviewSelection: exactVerdict.selection});
+    console.log(`llm_review_media: wrote restored residual verdict for ${unit.allocationId}/${unit.candidateId}; returning before broad assignment.`);
+    return;
+  }
 
   // EXACT SUCCESSOR REVIEW IS A PER-UNIT HANDOFF (2026-08-25). The sealed successor supervisor
   // asks for one concrete allocation/candidate verdict, not a new whole-episode assignment. Once
