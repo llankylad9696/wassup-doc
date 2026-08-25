@@ -2,11 +2,12 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
+import path from "node:path";
 
 import {runWithS15RestoredResidualPreflight} from "./lib/autopilot_s15_restored_residual_preflight.mjs";
 import {runS15RestoredResidualAutopilotOnce} from "./autopilot_s15_resume.mjs";
 
-const root = fs.mkdtempSync(`${os.tmpdir()}/s15-restored-preflight-`);
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-restored-preflight-"));
 
 {
   let runs = 0;
