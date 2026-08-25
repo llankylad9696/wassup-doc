@@ -183,7 +183,7 @@ function addLockedOwners(historyManifestRows, locked, positions) {
   return owners;
 }
 
-function buildSummary({episode, batchHash, planIdentity, units, locked, assignments, expansion, identicalOccurrences, status = "read-only-plan"}) {
+function buildSummary({episode, batchHash, planIdentity, admissibleEvidenceDigest, units, locked, assignments, expansion, identicalOccurrences, status = "read-only-plan"}) {
   const imageUnits = units.filter(row => row.capability === "image-semantic");
   const temporalUnits = units.filter(row => row.capability === "temporal-video-review");
   return {
@@ -192,6 +192,7 @@ function buildSummary({episode, batchHash, planIdentity, units, locked, assignme
     status: "read-only-plan",
     planIdentity,
     residualPlanIdentity: planIdentity,
+    admissibleEvidenceDigest,
     episode,
     stage: "S15",
     batchHash,
@@ -220,11 +221,6 @@ export function buildS15RestoredResidualPlan({snapshot, candidates, selections, 
   const {locked, unresolved} = lockRestoredWinners({snapshot, candidates, selections, exclusions});
   const unresolvedNames = episodeOrder(candidates).filter(name => unresolved.has(name));
   const unresolvedProjection = unresolvedNames.map(name => ({allocationId: name, detail: selections.assignmentState.unresolvedDetails?.[name] || null}));
-  const planIdentity = sha256({kind: S15_RESTORED_RESIDUAL_PLAN_KIND, snapshot: {parentAssignmentSha256: text(snapshot.parentAssignmentSha256), currentBatchHash: lower(snapshot.currentBatchHash), historicalBatchHash: lower(snapshot.historicalBatchHash)}, currentBatchHash: batch, unresolved: unresolvedProjection});
-  const priorIdentity = text(priorPlan?.residualPlanIdentity || priorPlan?.planIdentity || priorPlan?.identity);
-  const priorCount = Number(priorPlan?.identicalOccurrences || 0);
-  const identicalOccurrences = priorIdentity === planIdentity ? priorCount + 1 : 1;
-  const strategyDead = priorIdentity === planIdentity && identicalOccurrences >= 2;
 
   const cache = new Map();
   const verdictRows = {};
@@ -248,6 +244,27 @@ export function buildS15RestoredResidualPlan({snapshot, candidates, selections, 
     verdictRows[name] = [...byKey.values()];
     graphItems.set(name, item);
   }
+
+  const admissibleEvidenceProjection = unresolvedNames.flatMap(name => (verdictRows[name] || []).map(row => ({
+    allocationId: name,
+    candidateId: text(row?.id),
+    artifactHash: lower(row?.contentHash || row?.artifactHash),
+    reviewContract: text(row?.reviewContract),
+    sourceWorkId: text(row?.sourceWorkId),
+    weighted: Number.isFinite(Number(row?.weighted)) ? Number(row.weighted) : 0,
+    passesFloor: row?.passesFloor === true,
+    passesTolerance: row?.passesTolerance === true,
+  }))).sort((a, b) => {
+    const left = stable(a);
+    const right = stable(b);
+    return left < right ? -1 : left > right ? 1 : 0;
+  });
+  const admissibleEvidenceDigest = sha256({kind: "s15-restored-residual-admissible-evidence-v1", rows: admissibleEvidenceProjection});
+  const planIdentity = sha256({kind: S15_RESTORED_RESIDUAL_PLAN_KIND, snapshot: {parentAssignmentSha256: text(snapshot.parentAssignmentSha256), currentBatchHash: lower(snapshot.currentBatchHash), historicalBatchHash: lower(snapshot.historicalBatchHash)}, currentBatchHash: batch, unresolved: unresolvedProjection, admissibleEvidenceDigest});
+  const priorIdentity = text(priorPlan?.residualPlanIdentity || priorPlan?.planIdentity || priorPlan?.identity);
+  const priorCount = Number(priorPlan?.identicalOccurrences || 0);
+  const identicalOccurrences = priorIdentity === planIdentity ? priorCount + 1 : 1;
+  const strategyDead = priorIdentity === planIdentity && identicalOccurrences >= 2;
 
   const owners = addLockedOwners(historyManifestRows, locked, positions);
   const graph = semanticPassGraph(verdictRows, unresolvedNames, {verifierExclusions: exclusions, defaultReviewContract: selections.reviewContractSha256 || "media-review-v4"});
@@ -286,12 +303,12 @@ export function buildS15RestoredResidualPlan({snapshot, candidates, selections, 
     unitsByKey.set(key, unit);
   }
   const units = [...unitsByKey.values()].sort((a, b) => a.allocationId.localeCompare(b.allocationId) || a.candidateId.localeCompare(b.candidateId) || a.reviewContract.localeCompare(b.reviewContract) || a.artifactHash.localeCompare(b.artifactHash));
-  const draftSummary = buildSummary({episode, batchHash: batch, planIdentity, units, locked, assignments, expansion, identicalOccurrences, status: strategyDead ? "strategy-dead" : "read-only-plan"});
+  const draftSummary = buildSummary({episode, batchHash: batch, planIdentity, admissibleEvidenceDigest, units, locked, assignments, expansion, identicalOccurrences, status: strategyDead ? "strategy-dead" : "read-only-plan"});
   const seal = sealS15MissingReviewScope({summary: draftSummary, episode, stage: "S15", batchHash: batch, recoveryId: null, frontierDigest: null, pairs: units.map(unit => ({name: unit.allocationId, allocationId: unit.allocationId, candidateId: unit.candidateId, sourceWorkId: unit.sourceWorkId})), verifierExclusions: exclusions});
   if (!seal.ok) fail(`generated review scope could not be sealed: ${seal.reason}`);
   const activeKeys = seal.missingUnitKeys;
   const activeUnits = units.filter(unit => activeKeys.has(s15ReviewUnitKey(unit)));
-  const summary = buildSummary({episode, batchHash: batch, planIdentity, units: activeUnits, locked, assignments, expansion, identicalOccurrences, status: strategyDead ? "strategy-dead" : "read-only-plan"});
+  const summary = buildSummary({episode, batchHash: batch, planIdentity, admissibleEvidenceDigest, units: activeUnits, locked, assignments, expansion, identicalOccurrences, status: strategyDead ? "strategy-dead" : "read-only-plan"});
   const eligibleCandidateEdgesByAllocation = Object.fromEntries(graph.map(beat => [beat.name, beat.eligible.map(edge => ({candidateId: edge.id, artifactHash: edge.contentHash, weighted: edge.weighted, reviewTier: edge.passesFloor ? "strict" : "tolerant"}))]));
   const deterministicAssignmentConflictRows = graph.filter(beat => beat.eligible.length).map(beat => ({allocationId: beat.name, eligibleEdges: beat.eligible.length, candidateIds: beat.eligible.map(edge => edge.id)}));
   const reviewNotCompletedRows = graph.filter(beat => !beat.eligible.length).map(beat => ({allocationId: beat.name, detail: selections.assignmentState.unresolvedDetails?.[beat.name]?.detail || "no current admissible hash-bound review edge"}));
@@ -309,8 +326,8 @@ export function buildS15RestoredResidualPlan({snapshot, candidates, selections, 
   summary.sealCounts = seal.counts;
   summary.excludedUnits = seal.excludedPairs;
   summary.evidenceBearingUnits = seal.evidencePairs;
-  const plan = {schemaVersion: 1, kind: S15_RESTORED_RESIDUAL_PLAN_KIND, status: strategyDead ? "strategy-dead" : "read-only-plan", episode, stage: "S15", batchHash: batch, planIdentity, residualPlanIdentity: planIdentity, identicalOccurrences, lockedWinners: summary.lockedWinners, unresolved: unresolvedNames, unresolvedProjection, assignments, expansion, units: activeUnits, seal: {ok: seal.ok, counts: seal.counts}, ledger: {lookups: ledgerLookups, hits: ledgerHits}, summary};
-  return {status: strategyDead ? "strategy-dead" : "read-only-plan", planIdentity, residualPlanIdentity: planIdentity, identicalOccurrences, plan, summary, seal};
+  const plan = {schemaVersion: 1, kind: S15_RESTORED_RESIDUAL_PLAN_KIND, status: strategyDead ? "strategy-dead" : "read-only-plan", episode, stage: "S15", batchHash: batch, planIdentity, residualPlanIdentity: planIdentity, admissibleEvidenceDigest, identicalOccurrences, lockedWinners: summary.lockedWinners, unresolved: unresolvedNames, unresolvedProjection, assignments, expansion, units: activeUnits, seal: {ok: seal.ok, counts: seal.counts}, ledger: {lookups: ledgerLookups, hits: ledgerHits}, summary};
+  return {status: strategyDead ? "strategy-dead" : "read-only-plan", planIdentity, residualPlanIdentity: planIdentity, admissibleEvidenceDigest, identicalOccurrences, plan, summary, seal};
 }
 
 export function persistS15RestoredResidualDispatchSummary({root = process.cwd(), summary, file = "build/runtime/maintenance/s15_restored_residual_dispatch_summary.json"} = {}) {

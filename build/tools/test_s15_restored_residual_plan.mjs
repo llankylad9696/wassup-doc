@@ -106,6 +106,9 @@ assert.deepEqual(empty.summary.unresolvedAllocationIds, ["image_gap", "video_gap
 assert.deepEqual(empty.summary.reviewNotCompletedRows.map(row => row.allocationId), ["image_gap", "video_gap"]);
 assert.deepEqual(empty.summary.allocationsWithNoUsableCandidateEdge, ["image_gap", "video_gap"]);
 assert.equal(empty.summary.externalActionsGenuinelyRequired.length, 2);
+assert.match(empty.admissibleEvidenceDigest, /^[a-f0-9]{64}$/);
+assert.equal(empty.admissibleEvidenceDigest, empty.plan.admissibleEvidenceDigest);
+assert.equal(empty.admissibleEvidenceDigest, empty.summary.admissibleEvidenceDigest);
 
 const imageLedgerSelection = selection("fixture:image");
 const withLedger = buildS15RestoredResidualPlan({
@@ -116,9 +119,36 @@ const withLedger = buildS15RestoredResidualPlan({
   lookupVerdictsByContent: input => input.contentSha256 === imageHash ? [{verdict: {id: "fixture:image", contentHash: imageHash, weighted: 91, passesFloor: true, passesTolerance: true, selection: imageLedgerSelection, reviewContract: "media-review-v4"}}] : [],
 });
 assert.equal(withLedger.plan.ledger.hits, 1);
+assert.notEqual(withLedger.admissibleEvidenceDigest, empty.admissibleEvidenceDigest, "a new admissible edge changes the evidence digest");
+assert.notEqual(withLedger.planIdentity, empty.planIdentity, "a new admissible edge changes the plan identity");
+assert.equal(withLedger.identicalOccurrences, 1, "new evidence is a fresh anti-loop occurrence");
 assert.deepEqual(withLedger.summary.units.map(row => row.allocationId), ["video_gap"], "admissible ledger evidence removes an image unit provider-free");
 assert.deepEqual(withLedger.summary.deterministicAssignmentConflictRows.map(row => row.allocationId), ["image_gap"]);
 assert.ok(withLedger.summary.providerFreeActions.some(row => row.allocationId === "image_gap"));
+assert.ok(withLedger.summary.providerFreeActions.some(row => row.allocationId === "image_gap"), "new admissible evidence creates a provider-free action");
+assert.ok(withLedger.summary.units.length <= empty.summary.units.length, "new evidence never expands the prior frontier");
+
+const newAfterEmpty = buildS15RestoredResidualPlan({
+  snapshot,
+  candidates,
+  selections: structuredClone(baseSelections),
+  priorPlan: empty.summary,
+  lookupVerdictsByContent: input => input.contentSha256 === imageHash ? [{verdict: {id: "fixture:image", contentHash: imageHash, weighted: 91, passesFloor: true, passesTolerance: true, selection: imageLedgerSelection, reviewContract: "media-review-v4"}}] : [],
+});
+assert.equal(newAfterEmpty.status, "read-only-plan", "new evidence after an empty plan remains runnable");
+assert.equal(newAfterEmpty.identicalOccurrences, 1, "new evidence does not inherit the empty plan occurrence");
+assert.ok(newAfterEmpty.summary.providerFreeActions.some(row => row.allocationId === "image_gap"));
+assert.deepEqual(newAfterEmpty.summary.units.map(row => row.allocationId), ["video_gap"]);
+
+const repeatedWithLedger = buildS15RestoredResidualPlan({
+  snapshot,
+  candidates,
+  selections: structuredClone(baseSelections),
+  priorPlan: newAfterEmpty.summary,
+  lookupVerdictsByContent: input => input.contentSha256 === imageHash ? [{verdict: {id: "fixture:image", contentHash: imageHash, weighted: 91, passesFloor: true, passesTolerance: true, selection: imageLedgerSelection, reviewContract: "media-review-v4"}}] : [],
+});
+assert.equal(repeatedWithLedger.status, "strategy-dead", "unchanged admissible evidence circuits on the second occurrence");
+assert.equal(repeatedWithLedger.identicalOccurrences, 2);
 
 const activeSelections = structuredClone(baseSelections);
 activeSelections.verifierExclusions.entries.push({status: "active", allocationId: "image_gap", candidateId: "fixture:image", artifactHash: imageHash, reviewContract: "media-review-v4"});
@@ -153,6 +183,8 @@ const lineageForward = lineageOrder(lineageRows);
 const lineageReverse = lineageOrder([...lineageRows].reverse());
 assert.ok(lineageForward.summary.providerFreeActions.some(row => row.allocationId === "image_gap"), "non-excluded sibling lineage remains solver-eligible");
 assert.deepEqual(lineageForward.summary.providerFreeActions, lineageReverse.summary.providerFreeActions, "lineage exclusion is independent of ledger row order");
+assert.equal(lineageForward.admissibleEvidenceDigest, lineageReverse.admissibleEvidenceDigest, "admissible evidence digest is independent of ledger row order");
+assert.equal(lineageForward.planIdentity, lineageReverse.planIdentity, "plan identity is independent of ledger row order");
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-restored-residual-plan-"));
 try {
@@ -176,5 +208,7 @@ const staleLedger = buildS15RestoredResidualPlan({
 });
 assert.equal(staleLedger.plan.ledger.hits, 0, "malformed/stale ledger payload cannot enter the solver graph");
 assert.ok(staleLedger.summary.units.some(row => row.allocationId === "image_gap"));
+assert.equal(staleLedger.admissibleEvidenceDigest, empty.admissibleEvidenceDigest, "malformed/stale evidence has the same digest as empty evidence");
+assert.equal(staleLedger.planIdentity, empty.planIdentity, "malformed/stale evidence has the same identity as empty evidence");
 
 console.log("test_s15_restored_residual_plan: PASS (locked parent, unresolved-only ledger, exact sealed zero-egress frontier, anti-loop)");
