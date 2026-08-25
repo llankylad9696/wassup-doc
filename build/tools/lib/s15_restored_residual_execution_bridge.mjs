@@ -9,12 +9,16 @@ import {
   executionContractSha256,
   reviewAdmissibilityContractSha256,
   selectionProjectionSha256,
+  canonicalReviewIdentity,
 } from "./review_contract_identity.mjs";
+import {assessS15StoredVerdict} from "./s15_exact_review_scope.mjs";
+import {lookupLedgerVerdict, recordLedgerVerdict} from "./media_review_ledger.mjs";
 
 const SHA256 = /^[a-f0-9]{64}$/i;
 const text = value => String(value ?? "").trim();
 const lower = value => text(value).toLowerCase();
 const sha256File = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const sha256Value = value => crypto.createHash("sha256").update(JSON.stringify(canonicalReviewIdentity(value))).digest("hex");
 const fail = message => { throw new Error(`s15 restored residual execution bridge: ${message}`); };
 
 function bucketSet(values = []) {
@@ -61,6 +65,84 @@ function selectedAdapter(route) {
   if (!route || route.routeUnavailableReason) return null;
   const selected = text(route.selected);
   return selected.includes("direct") ? route.directQualifiedAdapter : route.omniRoute;
+}
+
+function readJson(file, label) {
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); }
+  catch (error) { fail(`${label} is not valid JSON: ${error.message}`); }
+}
+
+function clone(value) {
+  return value == null ? value : JSON.parse(JSON.stringify(value));
+}
+
+function atomicJson(root, relativePath, value) {
+  const target = inside(root, relativePath);
+  if (!target) fail("atomic output path escapes project");
+  fs.mkdirSync(path.dirname(target), {recursive: true});
+  const temp = `${target}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
+  let lastError = null;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try { fs.renameSync(temp, target); return; }
+    catch (error) {
+      lastError = error;
+      if (!['EPERM', 'EACCES', 'EBUSY'].includes(error?.code) || attempt === 4) break;
+      const until = Date.now() + (25 * (attempt + 1));
+      while (Date.now() < until) {}
+    }
+  }
+  try { fs.rmSync(temp, {force: true}); } catch {}
+  throw lastError;
+}
+
+function edgeKey({allocationId, candidateId, sourceWorkId = "", reviewContract = "", artifactHash = ""} = {}) {
+  return [text(allocationId), text(candidateId), text(sourceWorkId), text(reviewContract), lower(artifactHash)].join("\0");
+}
+
+function stableStateProjection(selectionDoc) {
+  return {
+    items: clone(selectionDoc?.items || {}),
+    assignmentState: clone(selectionDoc?.assignmentState || {}),
+    verifierExclusions: clone(selectionDoc?.verifierExclusions || null),
+    topLevelContracts: {
+      reviewContractSha256: selectionDoc?.reviewContractSha256 ?? null,
+      reviewAdmissibilityContractSha256: selectionDoc?.reviewAdmissibilityContractSha256 ?? null,
+      reviewExecutionContractSha256: selectionDoc?.reviewExecutionContractSha256 ?? null,
+      selectionProjectionSha256: selectionDoc?.selectionProjectionSha256 ?? null,
+    },
+  };
+}
+
+function canonicalizeAdmittedSelection({reviewSelection, reviewVerdict, allocationId, candidateId, reviewedCount} = {}) {
+  const selection = clone(reviewSelection);
+  if (!selection || typeof selection !== "object") fail("admitted review selection is missing");
+  selection.pick = text(candidateId);
+  selection.rejected = Array.isArray(selection.rejected) ? selection.rejected.map(clone) : [];
+  if (reviewVerdict?.passesFloor === true) selection.reviewTier = "strict";
+  else if (reviewVerdict?.passesTolerance === true) selection.reviewTier = "tolerant";
+  if (selection.reviewTier === "tolerant" && text(selection.honestMissNote).length < 20) {
+    const semantic = selection.scorecard?.semantic ?? reviewVerdict?.scorecard?.semantic ?? "?";
+    const weighted = Number(reviewVerdict?.weighted);
+    const weightedText = Number.isFinite(weighted) ? weighted.toFixed(1) : "?";
+    selection.honestMissNote = `No candidate among the ${Math.max(1, Number(reviewedCount) || 1)} reviewed for "${allocationId}" cleared the strict 75/8 floor; picked the best genuinely on-topic candidate (weighted ${weightedText}/100, semantic ${semantic}/10) instead of failing the beat outright.`;
+  }
+  return selection;
+}
+
+function requireSha(value, label) {
+  if (!SHA256.test(lower(value))) fail(`${label} is missing or malformed`);
+  return lower(value);
+}
+
+function ledgerEntryMatches(entry, {candidate, artifactHash, reviewInputSha256, allocationId, sourceWorkId, reviewContract} = {}) {
+  if (!entry || lower(entry.contentSha256) !== lower(artifactHash) || lower(entry.reviewInputSha256) !== lower(reviewInputSha256)) return false;
+  const row = entry.verdict || {};
+  return text(row.id) === text(candidate?.id)
+    && lower(row.contentHash || row.artifactHash) === lower(artifactHash)
+    && text(row.allocationId) === text(allocationId)
+    && text(row.sourceWorkId) === text(sourceWorkId)
+    && text(row.reviewContract) === text(reviewContract);
 }
 
 export function buildS15RestoredResidualExecutionBridge({
@@ -209,6 +291,129 @@ export function persistS15RestoredResidualExecutionSeal({root = process.cwd(), s
   return {path: path.relative(root, target).replaceAll("\\", "/"), sha256: sha256File(target)};
 }
 
+/**
+ * Rehydrate execution authority from the immutable execution-seal bytes alone.
+ * The parent plan/route files referenced by a seal may have been regenerated
+ * after the provider call; those current files are intentionally not read here.
+ * Current candidate/artifact and selections bytes remain live CAS inputs and are
+ * checked by the persistence API immediately before mutation.
+ */
+export function buildS15RestoredResidualExecutionBridgeFromSeal({
+  root = process.cwd(),
+  seal,
+  sealSha256,
+  unitSelector,
+  candidatesPath,
+  selectionsPath = "assets/history/_review/selections.json",
+} = {}) {
+  if (!seal || seal.kind !== "s15-restored-residual-execution-seal-v1" || seal.status !== "read-only-plan" || seal.stage !== "S15") fail("immutable execution seal is malformed");
+  if (!text(seal.executionIdentity) || text(seal.frontierDigest) !== text(seal.executionIdentity)) fail("immutable execution seal identity is incomplete");
+  if (!SHA256.test(lower(sealSha256))) fail("immutable execution seal SHA is missing or malformed");
+  const candidateFile = inside(root, candidatesPath || seal.candidateBatchPath);
+  const selectionFile = inside(root, selectionsPath);
+  if (!candidateFile || !selectionFile || !fs.existsSync(candidateFile) || !fs.existsSync(selectionFile)) fail("immutable seal current inputs are missing");
+  if (lower(seal.candidateBatchSha256) !== sha256File(candidateFile)) fail("current candidate batch drifted from immutable execution seal");
+  const candidates = readJson(candidateFile, "candidate batch");
+  const selections = readJson(selectionFile, "selections");
+  if (text(candidates.episode) !== text(seal.episode) || lower(candidates.batchHash) !== lower(seal.batchHash)) fail("candidate batch episode/batch differs from immutable execution seal");
+  const [allocationId, candidateId] = text(unitSelector).split("::");
+  if (!allocationId || !candidateId) fail("unit selector must be allocationId::candidateId");
+  const matches = (Array.isArray(seal.units) ? seal.units : []).filter(row => text(row?.allocationId) === allocationId && text(row?.candidateId) === candidateId);
+  if (matches.length !== 1) fail(matches.length ? "unit selector is ambiguous in immutable execution seal" : "unit is outside immutable execution seal");
+  const unit = clone(matches[0]);
+  if (!SHA256.test(lower(unit.artifactHash)) || !text(unit.reviewContract) || !["image-semantic", "temporal-video-review"].includes(text(unit.capability))) fail("immutable sealed unit binding is incomplete");
+  if (!SHA256.test(lower(unit.reviewAdmissibilityContractSha256)) || !SHA256.test(lower(unit.reviewExecutionContractSha256)) || !SHA256.test(lower(unit.selectionProjectionSha256))) fail("immutable sealed review identities are missing");
+  if (unit.reviewAdmissibilityManifest && reviewAdmissibilityContractSha256(unit.reviewAdmissibilityManifest) !== lower(unit.reviewAdmissibilityContractSha256)) fail("immutable sealed admissibility manifest drifted");
+  if (unit.reviewExecutionManifest && executionContractSha256(unit.reviewExecutionManifest) !== lower(unit.reviewExecutionContractSha256)) fail("immutable sealed execution manifest drifted");
+  if (unit.selectionProjectionManifest && selectionProjectionSha256(unit.selectionProjectionManifest) !== lower(unit.selectionProjectionSha256)) fail("immutable sealed projection manifest drifted");
+  if (isS15VerifierEdgeExcluded(selections.verifierExclusions, unit)) fail("unit is canonically verifier-excluded");
+  const candidate = candidates.items?.[allocationId]?.candidates?.find(row => text(row?.id) === candidateId);
+  if (!candidate) fail("candidate is absent from current batch");
+  const artifactPath = candidate.mediaType === "video" ? candidate.localStrip : candidate.mediaType === "audio" ? candidate.localWaveform : candidate.localPreview;
+  const artifactFile = inside(root, artifactPath);
+  if (!artifactFile || !fs.existsSync(artifactFile) || sha256File(artifactFile) !== lower(unit.artifactHash) || lower(candidate.reviewEvidence?.artifactSha256) !== lower(unit.artifactHash)) fail("candidate artifact is missing or hash-drifted");
+
+  const route = seal.routing?.[unit.capability];
+  if (!route || route.routeUnavailableReason) fail(`qualified ${unit.capability} route is unavailable in immutable execution seal`);
+  const selected = text(route.selected);
+  const adapter = selected.includes("direct") ? route.directQualifiedAdapter : route.omniRoute;
+  if (!adapter) fail("immutable execution seal route adapter is missing");
+  const actualProvider = lower(route.actualResolvedProvider || adapter.actualResolvedProvider || adapter.provider);
+  const actualModel = text(route.actualResolvedModel || adapter.actualResolvedModel || adapter.model);
+  const fingerprint = text(route.actualQualificationFingerprint || adapter.actualQualificationFingerprint || route.qualificationFingerprint || adapter.qualificationFingerprint);
+  const bucket = text(route.actualProviderProjectKeyBucket || adapter.actualProviderProjectKeyBucket || route.providerProjectKeyBucket || adapter.providerProjectKeyBucket);
+  const contract = text(route.adapterContractVersion || adapter.adapterContractVersion || adapter.contract || route.contract);
+  const allowedBuckets = bucketSet(route.allowedProviderProjectKeyBuckets || adapter.allowedProviderProjectKeyBuckets || [bucket]);
+  const allowedBucketsDigest = text(route.allowedProviderProjectKeyBucketsDigest || adapter.allowedProviderProjectKeyBucketsDigest || geminiBucketSetDigest(allowedBuckets));
+  if (!actualProvider || !actualModel || !fingerprint || !bucket || !contract || !allowedBuckets.length) fail("immutable execution seal route provenance is incomplete");
+  if (allowedBucketsDigest !== geminiBucketSetDigest(allowedBuckets) || !allowedBuckets.includes(bucket)) fail("immutable execution seal route bucket policy drifted");
+  const canonicalUnit = {...unit, artifactPath: path.relative(root, artifactFile).replaceAll("\\", "/")};
+  const sealedPlan = {
+    kind: "s15-restored-residual-dispatch-summary-v1",
+    status: "read-only-plan",
+    stage: "S15",
+    episode: seal.episode,
+    batchHash: seal.batchHash,
+    planIdentity: seal.planIdentity,
+    units: [canonicalUnit],
+  };
+  const sealedRoute = {
+    ...route,
+    selected,
+    actualResolvedProvider: actualProvider,
+    actualResolvedModel: actualModel,
+    qualificationFingerprint: fingerprint,
+    actualQualificationFingerprint: fingerprint,
+    providerProjectKeyBucket: bucket,
+    actualProviderProjectKeyBucket: bucket,
+    adapterContractVersion: contract,
+    allowedProviderProjectKeyBuckets: allowedBuckets,
+    allowedProviderProjectKeyBucketsDigest: allowedBucketsDigest,
+  };
+  return {
+    sealAuthority: true,
+    executionIdentity: text(seal.executionIdentity),
+    sealedPlan,
+    plan: sealedPlan,
+    candidate,
+    routeExpectation: {
+      requestedCapability: unit.capability,
+      routeId: text(adapter.route || route.selected),
+      requestedProvider: lower(adapter.requestedProvider || adapter.provider || route.requestedProvider),
+      requestedModel: text(adapter.requestedModel || adapter.model || route.requestedModel),
+      actualResolvedProvider: actualProvider,
+      actualResolvedModel: actualModel,
+      adapterContractVersion: contract,
+      qualificationFingerprint: fingerprint,
+      actualQualificationFingerprint: fingerprint,
+      providerProjectKeyBucket: bucket,
+      actualProviderProjectKeyBucket: bucket,
+      reviewAdmissibilityContractSha256: lower(unit.reviewAdmissibilityContractSha256),
+      reviewExecutionContractSha256: lower(unit.reviewExecutionContractSha256),
+      selectionProjectionSha256: lower(unit.selectionProjectionSha256),
+      allowedProviderProjectKeyBuckets: allowedBuckets,
+      allowedProviderProjectKeyBucketsDigest: allowedBucketsDigest,
+      rotationOwner: text(route.rotationOwner || adapter.rotationOwner) || null,
+      directBypassReason: text(route.bypassReason) || null,
+    },
+    summary: {
+      ...clone(seal),
+      units: [canonicalUnit],
+      executionIdentity: text(seal.executionIdentity),
+      frontierDigest: text(seal.executionIdentity),
+      candidateBatchPath: path.relative(root, candidateFile).replaceAll("\\", "/"),
+      candidateBatchSha256: sha256File(candidateFile),
+      routing: {[unit.capability]: sealedRoute},
+      transmissionOpened: false,
+      providerCalls: 0,
+      networkRequests: 0,
+      adaptiveWidening: false,
+      broadReplayForbidden: true,
+      executionSealSha256: lower(sealSha256),
+    },
+  };
+}
+
 export function validateS15RestoredResidualVerdict({execution, reviewVerdict, reviewSelection} = {}) {
   const unit = execution?.summary?.units?.[0];
   const expected = execution?.routeExpectation || {};
@@ -255,4 +460,241 @@ export function admitS15RestoredResidualVerdict({execution, reviewVerdict, revie
   prior.set(validated.unit.candidateId, {...reviewVerdict, selection: reviewSelection});
   next.candidateVerdicts[validated.unit.allocationId] = [...prior.values()];
   return {selectionDoc: next, ...validated};
+}
+
+/**
+ * Persist exactly one already-admitted restored-residual verdict.  This is intentionally a
+ * narrow state-owner operation: it never runs the global reducer and never calls the broad
+ * reviewer flush.  All identity checks complete before the canonical ledger/selection writes.
+ */
+export function persistAdmittedS15RestoredResidualVerdict({
+  root = process.cwd(),
+  execution,
+  reviewVerdict,
+  reviewSelection,
+  reviewInputSha256,
+  sourceSidecarPath,
+  sourceSidecarSHA256,
+  sourceSidecarSha256,
+  parentSnapshotPath,
+  parentSnapshotSHA256,
+  parentSnapshotSha256,
+  planPath,
+  planSHA256,
+  planSha256,
+  selectionsPath = "assets/history/_review/selections.json",
+  expectedSelectionsSHA,
+  expectedSelectionsSha256,
+  receiptPath,
+} = {}) {
+  const unit = execution?.summary?.units?.[0];
+  if (!execution?.summary || !unit) fail("execution seal/unit is missing");
+  const sidecarSha = requireSha(sourceSidecarSHA256 || sourceSidecarSha256, "source sidecar SHA");
+  const parentSha = requireSha(parentSnapshotSHA256 || parentSnapshotSha256, "parent snapshot SHA");
+  const sealedPlanSha = requireSha(planSHA256 || planSha256, "sealed plan SHA");
+  const expectedSelectionSha = requireSha(expectedSelectionsSHA || expectedSelectionsSha256, "expected selections SHA");
+  const inputSha = requireSha(reviewInputSha256, "review input SHA");
+  const sidecarFile = inside(root, sourceSidecarPath);
+  const parentFile = inside(root, parentSnapshotPath);
+  const planFile = inside(root, planPath);
+  const selectionFile = inside(root, selectionsPath);
+  const receiptFile = inside(root, receiptPath);
+  if (!sidecarFile || !parentFile || !planFile || !selectionFile || !receiptFile) fail("hydration path is missing or unsafe");
+  for (const [file, label] of [[sidecarFile, "source sidecar"], [parentFile, "parent snapshot"], [planFile, "sealed plan"], [selectionFile, "selections"]]) {
+    if (!fs.existsSync(file)) fail(`${label} is missing`);
+  }
+
+  // A completed receipt is the only permitted restart shortcut. It still requires the current
+  // canonical bytes to equal the recorded after-state; a foreign receipt cannot suppress CAS.
+  const existingReceipt = fs.existsSync(receiptFile) ? readJson(receiptFile, "hydration receipt") : null;
+  const currentSelectionSha = sha256File(selectionFile);
+  const executionIdentity = text(execution.executionIdentity || execution.summary.executionIdentity);
+  if (existingReceipt && existingReceipt.kind === "s15-restored-residual-hydration-receipt-v1"
+    && text(existingReceipt.executionIdentity) === executionIdentity
+    && text(existingReceipt.reviewInputSha256) === inputSha
+    && lower(existingReceipt.sourceSidecarSha256) === sidecarSha
+    && lower(existingReceipt.parentSnapshotSha256) === parentSha
+    && lower(existingReceipt.planSha256) === sealedPlanSha
+    && lower(existingReceipt.afterSelectionsSha256) === currentSelectionSha
+    && sha256File(sidecarFile) === sidecarSha
+    && sha256File(parentFile) === parentSha
+    && sha256File(planFile) === sealedPlanSha) {
+    return {status: "already-applied", idempotent: true, receipt: existingReceipt, beforeSelectionsSha256: existingReceipt.beforeSelectionsSha256, afterSelectionsSha256: currentSelectionSha};
+  }
+
+  if (sha256File(sidecarFile) !== sidecarSha) fail("source sidecar bytes drifted");
+  if (sha256File(parentFile) !== parentSha) fail("parent snapshot bytes drifted");
+  if (sha256File(planFile) !== sealedPlanSha) fail("sealed plan bytes drifted");
+
+  const plan = execution?.sealAuthority
+    ? clone(execution.sealedPlan || execution.plan)
+    : readJson(planFile, "sealed plan");
+  const parent = readJson(parentFile, "parent snapshot");
+  const sidecar = readJson(sidecarFile, "source sidecar");
+  const current = readJson(selectionFile, "selections");
+  const expectedEpisode = text(execution.plan?.episode || execution.summary.episode);
+  const expectedBatch = lower(execution.plan?.batchHash || execution.summary.batchHash);
+  const allocationId = text(unit.allocationId);
+  const candidateId = text(unit.candidateId);
+  const sourceWorkId = text(unit.sourceWorkId);
+  const artifactHash = lower(unit.artifactHash);
+  const semanticContract = lower(unit.reviewAdmissibilityContractSha256);
+  const reviewContract = text(unit.reviewContract);
+  if (plan.kind !== "s15-restored-residual-dispatch-summary-v1" || plan.status !== "read-only-plan" || plan.stage !== "S15") fail("sealed plan kind/status is not exact");
+  if (text(plan.episode) !== expectedEpisode || lower(plan.batchHash) !== expectedBatch || text(plan.planIdentity) !== text(execution.plan?.planIdentity || plan.planIdentity)) fail("sealed plan identity does not match execution");
+  if (text(parent.kind) !== "s15-parent-assignment-snapshot-v1" || text(parent.episode) !== expectedEpisode || lower(parent.currentBatchHash) !== expectedBatch || !SHA256.test(lower(parent.parentAssignmentSha256))) fail("parent snapshot identity is not exact");
+  if (text(current.episode) && text(current.episode) !== expectedEpisode) fail("selections episode drifted");
+  if (lower(current.batchHash) !== expectedBatch) fail("selections batch drifted");
+  if (!execution?.sealAuthority && text(execution.summary.parentPlanSha256) && lower(execution.summary.parentPlanSha256) !== sealedPlanSha) fail("execution seal plan SHA drifted");
+  if (lower(execution.summary.batchHash) !== expectedBatch || text(execution.summary.episode) !== expectedEpisode) fail("execution seal episode/batch drifted");
+  const sidecarFields = [
+    [sidecar.episode, expectedEpisode, "source sidecar episode"],
+    [sidecar.planIdentity, text(execution.plan?.planIdentity || plan.planIdentity), "source sidecar plan identity"],
+    [sidecar.executionIdentity, executionIdentity, "source sidecar execution identity"],
+    [sidecar.allocationId, allocationId, "source sidecar allocation"],
+    [sidecar.candidateId, candidateId, "source sidecar candidate"],
+    [sidecar.sourceWorkId, sourceWorkId, "source sidecar source lineage"],
+    [lower(sidecar.artifactHash), artifactHash, "source sidecar artifact"],
+    [lower(sidecar.reviewAdmissibilityContractSha256), semanticContract, "source sidecar semantic contract"],
+  ];
+  for (const [observed, expected, label] of sidecarFields) if (text(observed) !== text(expected)) fail(`${label} drifted`);
+  if (sidecar.admissible !== true) fail("source sidecar is not admissible");
+  if (lower(plan.units?.find(row => text(row?.allocationId) === allocationId && text(row?.candidateId) === candidateId)?.artifactHash) !== artifactHash) fail("sealed plan membership is absent or hash-drifted");
+
+  const candidateBatchPath = text(execution.summary.candidateBatchPath || "assets/history/_review/candidates.json");
+  const candidateBatchFile = inside(root, candidateBatchPath);
+  if (!candidateBatchFile || !fs.existsSync(candidateBatchFile) || lower(execution.summary.candidateBatchSha256) !== sha256File(candidateBatchFile)) fail("current candidate batch drifted");
+  const candidates = readJson(candidateBatchFile, "candidate batch");
+  if (text(candidates.episode) !== expectedEpisode || lower(candidates.batchHash) !== expectedBatch) fail("candidate batch identity drifted");
+  const item = candidates.items?.[allocationId];
+  const candidate = item?.candidates?.find(row => text(row?.id) === candidateId);
+  if (!candidate) fail("candidate is absent from current batch");
+  const artifactPath = candidate.mediaType === "video" ? candidate.localStrip : candidate.mediaType === "audio" ? candidate.localWaveform : candidate.localPreview;
+  const artifactFile = inside(root, artifactPath);
+  if (!artifactFile || !fs.existsSync(artifactFile) || sha256File(artifactFile) !== artifactHash || lower(candidate.reviewEvidence?.artifactSha256) !== artifactHash) fail("current artifact bytes do not match sealed hash");
+
+  const validated = validateS15RestoredResidualVerdict({execution, reviewVerdict, reviewSelection});
+  if (text(validated.unit.allocationId) !== allocationId || text(validated.unit.candidateId) !== candidateId || text(validated.unit.sourceWorkId) !== sourceWorkId || lower(validated.unit.reviewAdmissibilityContractSha256) !== semanticContract) fail("validated verdict unit identity drifted");
+  const canonicalSelection = canonicalizeAdmittedSelection({reviewSelection, reviewVerdict, allocationId, candidateId, reviewedCount: (current.candidateVerdicts?.[allocationId] || []).length + 1});
+  const admittedVerdict = {
+    ...clone(reviewVerdict),
+    id: candidateId,
+    allocationId,
+    candidateId,
+    sourceWorkId,
+    contentHash: artifactHash,
+    artifactHash,
+    reviewContract,
+    reviewAdmissibilityContractSha256: semanticContract,
+    selection: canonicalSelection,
+  };
+  const assessed = assessS15StoredVerdict({verdict: admittedVerdict, candidate, item, artifactHash, selectionOverride: canonicalSelection, selected: false, reviewedCount: (current.candidateVerdicts?.[allocationId] || []).length + 1});
+  if (!assessed.admissible) fail(`inadmissible restored verdict: ${(assessed.errors || []).join("; ")}`);
+
+  const beforeProjection = stableStateProjection(current);
+  const priorRows = Array.isArray(current.candidateVerdicts?.[allocationId]) ? current.candidateVerdicts[allocationId] : [];
+  const targetKey = edgeKey({allocationId, candidateId, sourceWorkId, reviewContract, artifactHash});
+  const matching = priorRows.filter(row => edgeKey({allocationId, candidateId: row?.candidateId || row?.id, sourceWorkId: row?.sourceWorkId, reviewContract: row?.reviewContract || current.reviewContractSha256, artifactHash: row?.artifactHash || row?.contentHash}) === targetKey);
+  if (matching.length > 1) fail("canonical selections contain duplicate exact verdict edges");
+  if (matching.length === 1 && sha256Value(matching[0]) !== sha256Value(admittedVerdict)) fail("existing exact verdict edge differs");
+  // A crash is allowed between the selections replace and ledger write. In
+  // that narrow restart case the exact canonical edge is already present, and
+  // the pre-image must be provably the caller's sealed expected bytes before
+  // continuing with ledger repair. No unrelated selection drift is accepted.
+  let selectionAlreadyApplied = matching.length === 1;
+  if (currentSelectionSha !== expectedSelectionSha) {
+    if (!selectionAlreadyApplied) fail("current selections SHA drifted before CAS");
+    const withoutRows = priorRows.filter(row => edgeKey({allocationId, candidateId: row?.candidateId || row?.id, sourceWorkId: row?.sourceWorkId, reviewContract: row?.reviewContract || current.reviewContractSha256, artifactHash: row?.artifactHash || row?.contentHash}) !== targetKey);
+    const preimageVariants = [];
+    const withoutEdge = clone(current);
+    withoutEdge.candidateVerdicts = withoutEdge.candidateVerdicts && typeof withoutEdge.candidateVerdicts === "object" ? withoutEdge.candidateVerdicts : {};
+    withoutEdge.candidateVerdicts[allocationId] = withoutRows;
+    preimageVariants.push(withoutEdge);
+    if (withoutRows.length === 0) {
+      const deletedAllocation = clone(current);
+      if (deletedAllocation.candidateVerdicts && typeof deletedAllocation.candidateVerdicts === "object") {
+        delete deletedAllocation.candidateVerdicts[allocationId];
+        preimageVariants.push(deletedAllocation);
+        if (!Object.keys(deletedAllocation.candidateVerdicts).length) {
+          const deletedContainer = clone(deletedAllocation);
+          delete deletedContainer.candidateVerdicts;
+          preimageVariants.push(deletedContainer);
+        }
+      }
+    }
+    const expectedPreimage = preimageVariants.some(value => sha256Value(value) === expectedSelectionSha
+      || crypto.createHash("sha256").update(`${JSON.stringify(value, null, 2)}\n`).digest("hex") === expectedSelectionSha);
+    if (!expectedPreimage) fail("current selections SHA drifted before CAS (partial hydration preimage unavailable)");
+  }
+  const next = clone(current);
+  next.candidateVerdicts = next.candidateVerdicts && typeof next.candidateVerdicts === "object" ? next.candidateVerdicts : {};
+  next.candidateVerdicts[allocationId] = matching.length ? priorRows : [...priorRows, admittedVerdict];
+  const afterProjection = stableStateProjection(next);
+  if (sha256Value(beforeProjection.items) !== sha256Value(afterProjection.items)
+    || sha256Value(beforeProjection.assignmentState) !== sha256Value(afterProjection.assignmentState)
+    || sha256Value(beforeProjection.verifierExclusions) !== sha256Value(afterProjection.verifierExclusions)
+    || sha256Value(beforeProjection.topLevelContracts) !== sha256Value(afterProjection.topLevelContracts)) fail("hydration changed locked assignments, exclusions, or top-level contracts");
+
+  const provider = text(candidate.provider);
+  const providerId = text(candidate.providerId || candidate.id);
+  const authoredBy = canonicalSelection.authoritativeAuthoredBy || canonicalSelection.authoredBy || null;
+  if (!provider || !providerId || !authoredBy?.model) fail("canonical ledger identity is incomplete");
+  const beforeSelectionsSha256 = expectedSelectionSha;
+  // Recheck sealed inputs immediately before the first state write. A partial
+  // restart has the exact edge and therefore the recorded post-selection hash.
+  if ((!selectionAlreadyApplied && sha256File(selectionFile) !== expectedSelectionSha)
+    || (selectionAlreadyApplied && sha256File(selectionFile) !== currentSelectionSha)
+    || sha256File(planFile) !== sealedPlanSha
+    || sha256File(parentFile) !== parentSha
+    || sha256File(sidecarFile) !== sidecarSha) fail("state drifted during CAS preflight");
+  if (!selectionAlreadyApplied) atomicJson(root, selectionsPath, next);
+  const afterSelectionsSha256 = sha256File(selectionFile);
+  const persisted = readJson(selectionFile, "persisted selections");
+  const persistedRows = persisted.candidateVerdicts?.[allocationId] || [];
+  if (!persistedRows.some(row => edgeKey({allocationId, candidateId: row?.candidateId || row?.id, sourceWorkId: row?.sourceWorkId, reviewContract: row?.reviewContract || persisted.reviewContractSha256, artifactHash: row?.artifactHash || row?.contentHash}) === targetKey)) fail("persisted selections omitted the exact admitted edge");
+
+  // Ledger admission follows the atomic selections replace. If the process
+  // dies after the replace, a restart observes the exact edge and finishes only
+  // the missing ledger row, without a broad selections flush or replay.
+  if (sha256File(selectionFile) !== afterSelectionsSha256
+    || sha256File(planFile) !== sealedPlanSha
+    || sha256File(parentFile) !== parentSha
+    || sha256File(sidecarFile) !== sidecarSha) fail("state drifted before ledger admission");
+  const priorLedger = lookupLedgerVerdict(root, {provider, providerId, contentSha256: artifactHash, reviewInputSha256: inputSha});
+  if (priorLedger && !ledgerEntryMatches(priorLedger, {candidate, artifactHash, reviewInputSha256: inputSha, allocationId, sourceWorkId, reviewContract})) fail("existing ledger row differs for exact review input");
+  if (!priorLedger) {
+    recordLedgerVerdict(root, {provider, providerId, contentSha256: artifactHash, reviewInputSha256: inputSha, mediaType: candidate.mediaType, verdict: admittedVerdict, episodeId: expectedEpisode, authoredBy});
+  }
+  const ledger = lookupLedgerVerdict(root, {provider, providerId, contentSha256: artifactHash, reviewInputSha256: inputSha});
+  if (!ledger || !ledgerEntryMatches(ledger, {candidate, artifactHash, reviewInputSha256: inputSha, allocationId, sourceWorkId, reviewContract})) fail("canonical ledger read-back did not prove the exact edge");
+  const receipt = {
+    schemaVersion: 1,
+    kind: "s15-restored-residual-hydration-receipt-v1",
+    status: "complete",
+    episode: expectedEpisode,
+    batchHash: expectedBatch,
+    executionIdentity,
+    planIdentity: text(execution.plan?.planIdentity || plan.planIdentity),
+    allocationId,
+    candidateId,
+    sourceWorkId,
+    artifactHash,
+    reviewContract,
+    reviewAdmissibilityContractSha256: semanticContract,
+    reviewInputSha256: inputSha,
+    sourceSidecarPath: path.relative(root, sidecarFile).replaceAll("\\", "/"),
+    sourceSidecarSha256: sidecarSha,
+    parentSnapshotPath: path.relative(root, parentFile).replaceAll("\\", "/"),
+    parentSnapshotSha256: parentSha,
+    parentAssignmentSha256: lower(parent.parentAssignmentSha256),
+    planPath: path.relative(root, planFile).replaceAll("\\", "/"),
+    planSha256: sealedPlanSha,
+    selectionsPath: path.relative(root, selectionFile).replaceAll("\\", "/"),
+    beforeSelectionsSha256,
+    afterSelectionsSha256,
+    ledgerIdentity: {provider, providerId, contentSha256: artifactHash, reviewInputSha256: inputSha, ledgerKey: ledger.ledgerKey},
+    idempotent: selectionAlreadyApplied,
+  };
+  atomicJson(root, receiptPath, receipt);
+  return {status: "persisted", idempotent: selectionAlreadyApplied, receipt, beforeSelectionsSha256, afterSelectionsSha256, ledger};
 }

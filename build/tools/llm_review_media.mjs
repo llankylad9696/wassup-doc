@@ -27,7 +27,7 @@ import { loadEnv } from "./lib/env.mjs";
 import { configuredGeminiKeyCount, GEMINI_MAX_INLINE_MEDIA_BYTES, mediaReviewConcurrency, recentGeminiSharedScopeSignal, runWithConcurrency } from "./lib/llm_limits.mjs";
 import { providerBackoffSnapshot } from "./lib/provider_rate_limits.mjs";
 import {validateS15ProviderDispatchBoundary, validateS15ResolvedProvider} from "./lib/s15_provider_dispatch_boundary.mjs";
-import {admitS15RestoredResidualVerdict, buildS15RestoredResidualExecutionBridge, persistS15RestoredResidualExecutionSeal, validateS15RestoredResidualVerdict} from "./lib/s15_restored_residual_execution_bridge.mjs";
+import {buildS15RestoredResidualExecutionBridge, persistAdmittedS15RestoredResidualVerdict, persistS15RestoredResidualExecutionSeal, validateS15RestoredResidualVerdict} from "./lib/s15_restored_residual_execution_bridge.mjs";
 import { checkAvailability, quotaBucketId } from "./lib/llm_rate_tracker.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 import { parseVerdictWithRetry, runJsonShapeEscalation } from "./lib/review_schema.mjs";
@@ -2571,7 +2571,7 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
       ? {...temporalAuthoredBy, authoritativeAuthoredBy: temporalAuthoredBy, scorecardAuthoredBy: result.authoredBy || null}
       : result.authoredBy || null,
   });
-  return markGatewayAdmissibility({ ok: true, candidate, selection, weighted, passesFloor, passesTolerance, costUsd: result.costUsd, cacheHit: result.cacheHit }, true, "ledger-admitted");
+  return markGatewayAdmissibility({ ok: true, candidate, selection, weighted, passesFloor, passesTolerance, reviewInputSha256, contentHash: contentSha256, costUsd: result.costUsd, cacheHit: result.cacheHit }, true, "ledger-admitted");
 }
 
 // BOUNDED COMPARATIVE IMAGE FUNNEL (2026-08-17). This is deliberately a thin transport
@@ -2826,10 +2826,10 @@ function summarizeBeat({ name, record, results, context, costUsd }) {
     const reviewAdmissibilityContractSha256 = String(exactUnit?.reviewAdmissibilityContractSha256 || selection.reviewAdmissibilityContractSha256 || "").toLowerCase();
     const reviewExecutionContractSha256 = String(exactUnit?.reviewExecutionContractSha256 || selection.reviewExecutionContractSha256 || "").toLowerCase();
     const selectionProjectionSha256 = String(exactUnit?.selectionProjectionSha256 || selection.selectionProjectionSha256 || "").toLowerCase();
-    return {
-    id: r.candidate.id,
-    allocationId: name,
-    sourceWorkId,
+     return {
+     id: r.candidate.id,
+     allocationId: name,
+     sourceWorkId,
     // PROVENANCE AND MEDIA IDENTITY ARE DIFFERENT THINGS. The id says where a candidate came from;
     // the hash says what it actually is. Two fixture ids in this very corpus share one set of bytes,
     // so a reuse cap counted by id let the same visual appear six times while reporting three.
@@ -2839,10 +2839,11 @@ function summarizeBeat({ name, record, results, context, costUsd }) {
     reviewAdmissibilityContractSha256,
     reviewExecutionContractSha256,
     selectionProjectionSha256,
-    weighted: r.weighted,
-    passesFloor: r.passesFloor,
-    passesTolerance: r.passesTolerance,
-    scorecard: r.selection.scorecard,
+     weighted: r.weighted,
+     passesFloor: r.passesFloor,
+     passesTolerance: r.passesTolerance,
+     reviewInputSha256: r.reviewInputSha256 || null,
+     scorecard: r.selection.scorecard,
     reason: r.selection.reason,
     actionVisibleFrom: r.selection.actionVisibleFrom ?? null,
     actionVisibleUntil: r.selection.actionVisibleUntil ?? null,
@@ -3050,17 +3051,36 @@ const writeRestoredResidualVerdict = ({reviewVerdict, reviewSelection}) => {
     || String(reviewVerdict?.selectionProjectionSha256 || "").toLowerCase() !== String(sealedUnit.selectionProjectionSha256 || "").toLowerCase()) {
     throw new Error("restored residual verdict projection is missing or mismatched sealed unit identity");
   }
-  const admission = admitS15RestoredResidualVerdict({execution:restoredResidualExecution,reviewVerdict,reviewSelection,selectionDoc});
-  const {unit,expected,actualProvider,actualModel,fingerprint,bucket} = admission;
+  const {unit,expected,actualProvider,actualModel,fingerprint,bucket} = validateS15RestoredResidualVerdict({execution:restoredResidualExecution,reviewVerdict,reviewSelection});
   const target = path.resolve(ROOT, RESTORED_RESIDUAL_VERDICT_PATH);
   if (target === ROOT || !target.startsWith(`${ROOT}${path.sep}`)) throw new Error("restored residual verdict path escapes project");
   fs.mkdirSync(path.dirname(target), {recursive: true});
-  const value = {schemaVersion:1,kind:"s15-restored-residual-review-verdict-v1",admissible:true,episode:EP,planIdentity:restoredResidualExecution.plan.planIdentity,executionIdentity:restoredResidualExecution.executionIdentity,allocationId:unit.allocationId,candidateId:unit.candidateId,sourceWorkId:String(unit.sourceWorkId || ""),artifactHash:unit.artifactHash,reviewContract:unit.reviewContract,reviewAdmissibilityContractSha256:unit.reviewAdmissibilityContractSha256,reviewExecutionContractSha256:unit.reviewExecutionContractSha256,selectionProjectionSha256:unit.selectionProjectionSha256,requestedCapability:expected.requestedCapability,route:expected.routeId,requestedProvider:expected.requestedProvider,requestedModel:expected.requestedModel,actualResolvedProvider:actualProvider,actualResolvedModel:actualModel,qualificationFingerprint:fingerprint,providerProjectKeyBucket:bucket,selection:reviewSelection,verdict:reviewVerdict};
+  const reviewInputSha256 = String(reviewVerdict?.reviewInputSha256 || reviewSelection?.reviewInputSha256 || "").trim().toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(reviewInputSha256)) throw new Error("restored residual verdict is missing the exact reviewInputSha256 needed for ledger hydration");
+  const value = {schemaVersion:1,kind:"s15-restored-residual-review-verdict-v1",admissible:true,episode:EP,planIdentity:restoredResidualExecution.plan.planIdentity,executionIdentity:restoredResidualExecution.executionIdentity,allocationId:unit.allocationId,candidateId:unit.candidateId,sourceWorkId:String(unit.sourceWorkId || ""),artifactHash:unit.artifactHash,reviewContract:unit.reviewContract,reviewAdmissibilityContractSha256:unit.reviewAdmissibilityContractSha256,reviewExecutionContractSha256:unit.reviewExecutionContractSha256,selectionProjectionSha256:unit.selectionProjectionSha256,reviewInputSha256,requestedCapability:expected.requestedCapability,route:expected.routeId,requestedProvider:expected.requestedProvider,requestedModel:expected.requestedModel,actualResolvedProvider:actualProvider,actualResolvedModel:actualModel,qualificationFingerprint:fingerprint,providerProjectKeyBucket:bucket,selection:reviewSelection,verdict:{...reviewVerdict,reviewInputSha256}};
   const temp = `${target}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
   fs.renameSync(temp, target);
-  selectionDoc = admission.selectionDoc;
-  flush();
+  const parentSnapshotPath = process.env.S15_EXACT_PARENT_SNAPSHOT_PATH || "assets/history/_review/s15_parent_assignment_snapshot.v1.json";
+  const receiptPath = process.env.S15_RESTORED_RESIDUAL_HYDRATION_RECEIPT_PATH
+    || `build/runtime/maintenance/s15_restored_residual_hydration_receipt.${String(unit.allocationId).replace(/[^a-zA-Z0-9_.-]/g, "_")}.json`;
+  const expectedSelectionsSHA = sha256File(SELECTIONS);
+  persistAdmittedS15RestoredResidualVerdict({
+    root: ROOT,
+    execution: restoredResidualExecution,
+    reviewVerdict: {...reviewVerdict, reviewInputSha256},
+    reviewSelection,
+    reviewInputSha256,
+    sourceSidecarPath: path.relative(ROOT, target).replaceAll("\\", "/"),
+    sourceSidecarSha256: sha256File(target),
+    parentSnapshotPath,
+    parentSnapshotSha256: sha256File(path.resolve(ROOT, parentSnapshotPath)),
+    planPath: restoredResidualExecution.summary.parentPlanPath,
+    planSha256: restoredResidualExecution.summary.parentPlanSha256,
+    selectionsPath: path.relative(ROOT, SELECTIONS).replaceAll("\\", "/"),
+    expectedSelectionsSHA,
+    receiptPath,
+  });
 };
 
 // The exact successor supervisor consumes immutable sidecars, not stdout or a broad

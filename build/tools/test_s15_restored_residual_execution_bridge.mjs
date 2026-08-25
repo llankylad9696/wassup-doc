@@ -1,13 +1,17 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
+import {spawnSync} from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import {admitS15RestoredResidualVerdict, buildS15RestoredResidualExecutionBridge, persistS15RestoredResidualExecutionSeal} from "./lib/s15_restored_residual_execution_bridge.mjs";
+import {admitS15RestoredResidualVerdict, buildS15RestoredResidualExecutionBridge, persistAdmittedS15RestoredResidualVerdict, persistS15RestoredResidualExecutionSeal} from "./lib/s15_restored_residual_execution_bridge.mjs";
 import {validateS15ProviderDispatchBoundary, validateS15ResolvedProvider} from "./lib/s15_provider_dispatch_boundary.mjs";
 import {filterGeminiKeyBucketPairs, geminiBucketSetDigest, geminiConfiguredKeyBucketPairs} from "./lib/llm_client.mjs";
+import {closeLedger, lookupLedgerVerdict, lookupLedgerVerdictsByContent} from "./lib/media_review_ledger.mjs";
+const {DatabaseSync} = await import("node:sqlite");
+import {buildS15RestoredResidualPlan} from "./lib/s15_restored_residual_plan.mjs";
 import {buildReviewAdmissibilityManifest, buildReviewExecutionManifest, buildSelectionProjectionManifest, executionContractSha256, reviewAdmissibilityContractSha256, selectionProjectionSha256} from "./lib/review_contract_identity.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-restored-bridge-"));
@@ -19,7 +23,7 @@ const artifact = write("assets/a.jpg", "fixture-image");
 const artifactHash = hash(artifact);
 const contract = "a".repeat(64);
 const fixtureEpisode = "FIXTURE_EPISODE";
-const candidates = {episode:fixtureEpisode,batchHash:"b".repeat(64),items:{shot:{mediaType:"image",candidates:[{id:"candidate",mediaType:"image",localPreview:"assets/a.jpg",reviewEvidence:{artifactSha256:artifactHash}}]}}};
+const candidates = {episode:fixtureEpisode,batchHash:"b".repeat(64),items:{shot:{mediaType:"image",visualIntent:"fixture image",mustShow:["fixture subject"],mustAvoid:[],candidates:[{id:"candidate",provider:"fixture",providerId:"candidate",mediaType:"image",localPreview:"assets/a.jpg",reviewEvidence:{artifactSha256:artifactHash}}]}}};
 const candidateFile = write("assets/history/_review/candidates.json", candidates);
 const reviewAdmissibilityManifest = buildReviewAdmissibilityManifest({requirements:{visualIntent:"fixture image",mustShow:["fixture subject"],mustAvoid:[],mediaType:"image"},candidate:{id:"candidate",mediaType:"image"},mediaType:"image",capability:"image-semantic",reviewerCapability:"image-semantic"});
 const stableContract = reviewAdmissibilityContractSha256(reviewAdmissibilityManifest);
@@ -109,7 +113,102 @@ const mismatched = structuredClone(selection);
 mismatched.authoredBy.actualResolvedModel = "foreign-model";
 assert.throws(() => admitS15RestoredResidualVerdict({execution:built,reviewVerdict:{...verdict,selection:mismatched},reviewSelection:mismatched,selectionDoc:original}), /mismatched/);
 assert.deepEqual(original, {candidateVerdicts:{shot:[{id:"historical"}]}}, "mismatched cached provenance must leave selections unchanged");
+
+// Hydration is a one-edge CAS merge.  It must preserve the restored parent projection (including
+// all 159 locked assignments), unrelated verdicts, exclusions and top-level contract identities.
+const lockedItems = Object.fromEntries(Array.from({length: 159}, (_, index) => [`locked_${index + 1}`, {pick: `locked-candidate-${index + 1}`} ]));
+const hydrationSelections = {
+  schemaVersion: 2,
+  episode: fixtureEpisode,
+  batchHash: candidates.batchHash,
+  reviewContractSha256: contract,
+  reviewAdmissibilityContractSha256: stableContract,
+  reviewExecutionContractSha256: executionContract,
+  selectionProjectionSha256: projectionContract,
+  items: lockedItems,
+  assignmentState: {status: "INCOMPLETE", provisionalSelections: structuredClone(lockedItems), unresolved: ["shot"], unresolvedDetails: {shot: {reason: "review_not_completed"}}},
+  verifierExclusions: {schemaVersion: 1, episode: fixtureEpisode, batchHash: candidates.batchHash, entries: []},
+  candidateVerdicts: {shot: [], unrelated: [{id: "unrelated", contentHash: "f".repeat(64), reviewContract: "unrelated-contract"}]},
+};
+const hydrationSelectionFile = write("assets/history/_review/hydration-selections.json", hydrationSelections);
+const parentSnapshotFile = write("assets/history/_review/parent-snapshot.json", {schemaVersion: 1, kind: "s15-parent-assignment-snapshot-v1", episode: fixtureEpisode, currentBatchHash: candidates.batchHash, parentAssignmentSha256: "e".repeat(64), parentResidual: {allocationIds: ["shot"]}, currentCompatibleEdges: [], admittedDeltaEdges: []});
+const plannerSnapshot = {schemaVersion: 1, kind: "s15-parent-assignment-snapshot-v1", episode: fixtureEpisode, currentBatchHash: candidates.batchHash, parentAssignmentSha256: "e".repeat(64), parentResidual: {allocationIds: ["shot"]}, currentCompatibleEdges: [], admittedDeltaEdges: []};
+const reviewInputSha256 = "1".repeat(64);
+const hydrationSelection = {pick: "candidate", reviewAdmissibilityContractSha256: stableContract, reviewExecutionContractSha256: executionContract, selectionProjectionSha256: projectionContract, scorecard: {semantic: 9, tone: 9, audienceFit: 9, editability: 9, quality: 9}, reason: "A fully inspected fixture image satisfies the exact visual requirement.", verifiedContent: "The fixture image is the exact inspected artifact for this allocation.", mustShowEvidence: [{requirement: "fixture subject", evidence: "The visible fixture subject is present in the inspected image."}], mustAvoidEvidence: [], rightsVerdict: "cc0", rightsEvidence: "Fixture rights evidence is bound to the exact source record.", rejected: [], authoredBy: {provider: "gemini", model: "gemini-fixture", actualResolvedProvider: "gemini", actualResolvedModel: "gemini-fixture", actualQualificationFingerprint: "d".repeat(64), actualProviderProjectKeyBucket: fixtureBucket, routeProvenance: {qualificationFingerprint: "d".repeat(64), providerProjectKeyBucket: fixtureBucket}}};
+const hydrationVerdict = {id: "candidate", allocationId: "shot", candidateId: "candidate", sourceWorkId: "", contentHash: artifactHash, artifactHash, reviewContract: contract, reviewAdmissibilityContractSha256: stableContract, reviewExecutionContractSha256: executionContract, selectionProjectionSha256: projectionContract, weighted: 90, passesFloor: true, passesTolerance: true, reviewInputSha256, selection: hydrationSelection};
+const hydrationSidecarFile = write("build/runtime/maintenance/hydration-sidecar.json", {schemaVersion: 1, kind: "s15-restored-residual-review-verdict-v1", admissible: true, episode: fixtureEpisode, planIdentity: built.plan.planIdentity, executionIdentity: built.executionIdentity, dispatchSummarySha256: seal.sha256, allocationId: "shot", candidateId: "candidate", sourceWorkId: "", artifactHash, reviewContract: contract, reviewAdmissibilityContractSha256: stableContract, reviewInputSha256, selection: hydrationSelection, verdict: hydrationVerdict});
+const hydrationArgs = {root, execution: built, reviewVerdict: hydrationVerdict, reviewSelection: hydrationSelection, reviewInputSha256, sourceSidecarPath: path.relative(root, hydrationSidecarFile), sourceSidecarSha256: hash(hydrationSidecarFile), parentSnapshotPath: path.relative(root, parentSnapshotFile), parentSnapshotSha256: hash(parentSnapshotFile), planPath: path.relative(root, planFile), planSha256: hash(planFile), selectionsPath: path.relative(root, hydrationSelectionFile), expectedSelectionsSHA: hash(hydrationSelectionFile), receiptPath: "build/runtime/maintenance/hydration-receipt.json"};
+const beforeHydration = JSON.parse(fs.readFileSync(hydrationSelectionFile, "utf8"));
+const hydrated = persistAdmittedS15RestoredResidualVerdict(hydrationArgs);
+assert.equal(hydrated.status, "persisted");
+const afterHydration = JSON.parse(fs.readFileSync(hydrationSelectionFile, "utf8"));
+assert.equal(Object.keys(afterHydration.items).length, 159, "hydration preserves all 159 parent assignments");
+assert.deepEqual(afterHydration.items, beforeHydration.items, "hydration does not mutate parent assignments");
+assert.deepEqual(afterHydration.assignmentState, beforeHydration.assignmentState, "hydration does not mutate assignment state");
+assert.deepEqual(afterHydration.verifierExclusions, beforeHydration.verifierExclusions, "hydration preserves exclusions");
+assert.deepEqual(afterHydration.candidateVerdicts.unrelated, beforeHydration.candidateVerdicts.unrelated, "hydration preserves unrelated verdicts");
+for (const key of ["reviewContractSha256", "reviewAdmissibilityContractSha256", "reviewExecutionContractSha256", "selectionProjectionSha256"]) assert.equal(afterHydration[key], beforeHydration[key], `hydration preserves top-level ${key}`);
+assert.equal(afterHydration.candidateVerdicts.shot.length, 1, "hydration adds exactly one edge");
+assert.equal(afterHydration.candidateVerdicts.shot[0].selection.reviewTier, "strict");
+assert.deepEqual(afterHydration.candidateVerdicts.shot[0].selection.rejected, []);
+const plannerSelections = structuredClone(afterHydration);
+plannerSelections.items = {};
+plannerSelections.assignmentState.provisionalSelections = {};
+plannerSelections.assignmentState.unresolved = ["shot"];
+const hydratedPlan = buildS15RestoredResidualPlan({snapshot: plannerSnapshot, candidates: JSON.parse(fs.readFileSync(candidateFile, "utf8")), selections: plannerSelections, historyManifestRows: [], lookupVerdictsByContent: input => lookupLedgerVerdictsByContent(root, {provider: input.provider, providerId: input.providerId, contentSha256: input.contentSha256, mediaType: input.mediaType})});
+assert.ok(hydratedPlan.summary.units.length < 2, "provider-free planner sees the persisted edge and reduces the missing frontier");
+assert.equal(hydratedPlan.plan.ledger.hits, 1, "hydration ledger evidence is consumed without provider work");
+assert.equal(hydratedPlan.summary.providerCalls, 0);
+assert.equal(hydratedPlan.summary.networkRequests, 0);
+assert.equal(hydratedPlan.summary.transmissionOpened, false);
+const restartedHydration = persistAdmittedS15RestoredResidualVerdict(hydrationArgs);
+assert.equal(restartedHydration.status, "already-applied", "hydration restart is byte-identical idempotent");
+const postRestartHash = hash(hydrationSelectionFile);
+assert.equal(postRestartHash, restartedHydration.afterSelectionsSha256);
+// Crash/restart seam: retain the exact post-selection edge, remove only its
+// ledger row, and prove the next invocation repairs the ledger without replaying
+// or rewriting selections. The caller still presents the original pre-write CAS
+// hash, as a real interrupted process would.
+closeLedger(root);
+const ledgerDb = new DatabaseSync(path.join(root, "assets/history/media_review_ledger.sqlite3"));
+ledgerDb.prepare("DELETE FROM reviews WHERE ledger_key = ?").run(hydrated.ledger.ledgerKey);
+ledgerDb.close();
+const repairedLedger = persistAdmittedS15RestoredResidualVerdict({...hydrationArgs, receiptPath: "build/runtime/maintenance/hydration-receipt-ledger-repair.json"});
+assert.equal(repairedLedger.status, "persisted", "restart repairs a missing ledger row after selections replace");
+assert.equal(repairedLedger.idempotent, true, "ledger repair does not rewrite the exact selection edge");
+assert.equal(hash(hydrationSelectionFile), postRestartHash, "ledger repair leaves selections byte-identical");
+assert.ok(lookupLedgerVerdict(root, {provider: "fixture", providerId: "candidate", contentSha256: artifactHash, reviewInputSha256}), "ledger row is restored after restart");
+assert.throws(() => persistAdmittedS15RestoredResidualVerdict({...hydrationArgs, receiptPath: "build/runtime/maintenance/hydration-receipt-stale.json", expectedSelectionsSHA: "0".repeat(64)}), /selections SHA drifted/, "stale CAS fails before mutation");
+assert.equal(hash(hydrationSelectionFile), postRestartHash, "stale CAS performs zero mutation");
+assert.throws(() => persistAdmittedS15RestoredResidualVerdict({...hydrationArgs, receiptPath: "build/runtime/maintenance/hydration-receipt-inadmissible.json", expectedSelectionsSHA: postRestartHash, reviewVerdict: {...hydrationVerdict, reviewAdmissibilityContractSha256: "f".repeat(64)}}), /identity or projection drifted/, "inadmissible evidence performs zero mutation");
+assert.equal(hash(hydrationSelectionFile), postRestartHash, "inadmissible evidence performs zero mutation");
 assert.throws(() => buildS15RestoredResidualExecutionBridge({...args,unitSelector:"foreign::candidate"}), /outside/);
+const artifactBytes = fs.readFileSync(artifact);
 fs.writeFileSync(artifact, "drift");
 assert.throws(() => buildS15RestoredResidualExecutionBridge(args), /hash-drifted/);
+fs.writeFileSync(artifact, artifactBytes);
+
+// The live planner may be regenerated after the sealed provider call. Hydration
+// must use the immutable saved seal's plan/route SHAs, not those regenerated
+// files, while the stable semantic unit remains identical.
+const regeneratedPlan = structuredClone(JSON.parse(fs.readFileSync(planFile, "utf8")));
+regeneratedPlan.units[0].reviewExecutionManifest.execution.recoveryId = "post-call-regenerated-plan";
+regeneratedPlan.reviewContractSha256 = "1".repeat(64);
+const regeneratedRoute = structuredClone(JSON.parse(fs.readFileSync(routeFile, "utf8")));
+regeneratedRoute.routing["image-semantic"].bypassReason = "post-call-regenerated-route";
+fs.writeFileSync(planFile, `${JSON.stringify(regeneratedPlan, null, 2)}\n`);
+fs.writeFileSync(routeFile, `${JSON.stringify(regeneratedRoute, null, 2)}\n`);
+const cliSelections = structuredClone(beforeHydration);
+cliSelections.reviewContractSha256 = "1".repeat(64);
+const cliSelectionFile = write("assets/history/_review/cli-selections.json", cliSelections);
+const cliSelectionsSha = hash(cliSelectionFile);
+const hydrationCli = spawnSync(process.execPath, [path.join(process.cwd(), "build/tools/hydrate_s15_restored_residual_verdict.mjs"), "--sidecar", path.relative(root, hydrationSidecarFile), "--execution-seal", seal.path, "--plan", path.relative(root, planFile), "--route-summary", path.relative(root, routeFile), "--unit", "shot::candidate", "--parent-snapshot", path.relative(root, parentSnapshotFile), "--selections", path.relative(root, cliSelectionFile), "--expected-selections-sha256", cliSelectionsSha, "--receipt", "build/runtime/maintenance/hydration-cli-receipt.json"], {cwd: root, encoding: "utf8"});
+assert.equal(hydrationCli.status, 0, `provider-free hydration CLI succeeds: ${hydrationCli.stderr}`);
+assert.match(hydrationCli.stdout, /"providerCalls": 0/);
+assert.match(hydrationCli.stdout, /"networkRequests": 0/);
+assert.match(hydrationCli.stdout, /"transmissionOpened": false/);
+assert.equal(hash(cliSelectionFile) !== cliSelectionsSha, true, "CLI hydrates against the sealed plan despite regenerated planner bytes");
+const cliAfter = JSON.parse(fs.readFileSync(cliSelectionFile, "utf8"));
+assert.equal(cliAfter.reviewContractSha256, "1".repeat(64), "hydration preserves current monolithic contract drift");
+assert.equal(cliAfter.candidateVerdicts.shot[0].reviewContract, contract, "hydrated edge retains the immutable sealed review contract");
 console.log("test_s15_restored_residual_execution_bridge: PASS");
