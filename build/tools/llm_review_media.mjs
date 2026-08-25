@@ -57,6 +57,14 @@ import { isS15VerifierEdgeExcluded, normalizeS15VerifierExclusionState, recordS1
 import { hydrateStoredSelectionEvidence, partialSelectionNeedsStoredHydration } from "./lib/terminal_assignment.mjs";
 import { mergeS15ExactAssignment, s15ExactParentAssignmentSha256, s15ExactCanonicalSha256 } from "./lib/s15_exact_assignment_merge.mjs";
 import {buildS15ParentAssignmentSnapshot, persistS15ParentAssignmentSnapshot, reconstructCanonicalS15ParentAssignment} from "./lib/s15_parent_assignment_snapshot.mjs";
+import {
+  buildReviewAdmissibilityManifest,
+  buildReviewExecutionManifest,
+  buildSelectionProjectionManifest,
+  executionContractSha256,
+  reviewAdmissibilityContractSha256 as hashReviewAdmissibilityContract,
+  selectionProjectionSha256,
+} from "./lib/review_contract_identity.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
 // action intent, or one hand-edited to drop it, must not quietly lose the requirement.
@@ -652,7 +660,7 @@ if (RESTORED_RESIDUAL_MODE) {
     restoredResidualExecution = {...built, seal};
     const unit = built.summary.units[0];
     exactFrontierMarker = {kind: built.summary.kind, episode: EP, mode: "restored-residual", frontierDigest: built.executionIdentity, rows: [unit]};
-    exactFrontierPairs.push({name: unit.allocationId, allocationId: unit.allocationId, candidateId: unit.candidateId, sourceWorkId: String(unit.sourceWorkId || ""), reviewContract: unit.reviewContract, artifactHash: unit.artifactHash, source: "s15-restored-residual"});
+    exactFrontierPairs.push({name: unit.allocationId, allocationId: unit.allocationId, candidateId: unit.candidateId, sourceWorkId: String(unit.sourceWorkId || ""), reviewContract: unit.reviewContract, reviewAdmissibilityContractSha256: unit.reviewAdmissibilityContractSha256, reviewAdmissibilityManifest: unit.reviewAdmissibilityManifest, reviewExecutionContractSha256: unit.reviewExecutionContractSha256, reviewExecutionManifest: unit.reviewExecutionManifest, selectionProjectionSha256: unit.selectionProjectionSha256, selectionProjectionManifest: unit.selectionProjectionManifest, artifactHash: unit.artifactHash, source: "s15-restored-residual"});
     sparseFrontierNames.add(unit.allocationId);
     sparseFrontierIdsByName.set(unit.allocationId, [unit.candidateId]);
     shortlistByName[unit.allocationId] = [unit.candidateId];
@@ -690,7 +698,7 @@ if (EXACT_SUCCESSOR_BOUNDARY) {
   }
   exactFrontierMarker = {...frontier, mode: "exact-successor", reviewScope: "targeted-source-replenishment"};
   if (EXACT_SUCCESSOR_REVIEW_MODE) {
-    exactFrontierPairs.push({name: EXACT_SUCCESSOR_ALLOCATION_ID, allocationId: EXACT_SUCCESSOR_ALLOCATION_ID, candidateId: EXACT_SUCCESSOR_CANDIDATE_ID, sourceWorkId: String(matches[0].sourceWorkId || EXACT_SUCCESSOR_SOURCE_WORK_ID), reviewContract: EXACT_SUCCESSOR_REVIEW_CONTRACT, artifactHash, source: "s15-deficiency-successor"});
+    exactFrontierPairs.push({name: EXACT_SUCCESSOR_ALLOCATION_ID, allocationId: EXACT_SUCCESSOR_ALLOCATION_ID, candidateId: EXACT_SUCCESSOR_CANDIDATE_ID, sourceWorkId: String(matches[0].sourceWorkId || EXACT_SUCCESSOR_SOURCE_WORK_ID), reviewContract: EXACT_SUCCESSOR_REVIEW_CONTRACT, reviewAdmissibilityContractSha256: matches[0].reviewAdmissibilityContractSha256, reviewAdmissibilityManifest: matches[0].reviewAdmissibilityManifest, reviewExecutionContractSha256: matches[0].reviewExecutionContractSha256, reviewExecutionManifest: matches[0].reviewExecutionManifest, selectionProjectionSha256: matches[0].selectionProjectionSha256, selectionProjectionManifest: matches[0].selectionProjectionManifest, artifactHash, source: "s15-deficiency-successor"});
     sparseFrontierNames.add(EXACT_SUCCESSOR_ALLOCATION_ID);
     sparseFrontierIdsByName.set(EXACT_SUCCESSOR_ALLOCATION_ID, [EXACT_SUCCESSOR_CANDIDATE_ID]);
     shortlistByName[EXACT_SUCCESSOR_ALLOCATION_ID] = [EXACT_SUCCESSOR_CANDIDATE_ID];
@@ -703,7 +711,7 @@ if (EXACT_SUCCESSOR_BOUNDARY) {
       if (!currentFile || !fs.existsSync(currentFile) || !/^[a-f0-9]{64}$/.test(currentHash) || sha256File(currentFile).toLowerCase() !== currentHash || String(row.artifactHash || "").toLowerCase() !== currentHash) {
         console.error("llm_review_media: exact successor solver frontier contains a foreign or hash-drifted candidate"); process.exit(3);
       }
-      exactFrontierPairs.push({name: String(row.allocationId), allocationId: String(row.allocationId), candidateId: String(row.candidateId), sourceWorkId: String(row.sourceWorkId || ""), reviewContract: String(row.reviewContract || "media-review-v4"), artifactHash: currentHash, source: "s15-deficiency-successor"});
+      exactFrontierPairs.push({name: String(row.allocationId), allocationId: String(row.allocationId), candidateId: String(row.candidateId), sourceWorkId: String(row.sourceWorkId || ""), reviewContract: String(row.reviewContract || "media-review-v4"), reviewAdmissibilityContractSha256: row.reviewAdmissibilityContractSha256, reviewAdmissibilityManifest: row.reviewAdmissibilityManifest, reviewExecutionContractSha256: row.reviewExecutionContractSha256, reviewExecutionManifest: row.reviewExecutionManifest, selectionProjectionSha256: row.selectionProjectionSha256, selectionProjectionManifest: row.selectionProjectionManifest, artifactHash: currentHash, source: "s15-deficiency-successor"});
     }
   }
   FRONTIER_ONLY = true;
@@ -721,7 +729,7 @@ if (VERIFIER_REPAIR_ONLY_ARG) {
       console.error(`llm_review_media: verifier-repair unit is stale or foreign for ${name}/${candidateId}; refusing dispatch`);
       process.exit(3);
     }
-    exactFrontierPairs.push({name, allocationId: name, candidateId, reviewContract: String(row.reviewContract), artifactHash: String(row.artifactHash).toLowerCase(), source: "verifier-repair-work-order"});
+    exactFrontierPairs.push({name, allocationId: name, candidateId, reviewContract: String(row.reviewContract), reviewAdmissibilityContractSha256: row.reviewAdmissibilityContractSha256, reviewAdmissibilityManifest: row.reviewAdmissibilityManifest, reviewExecutionContractSha256: row.reviewExecutionContractSha256, reviewExecutionManifest: row.reviewExecutionManifest, selectionProjectionSha256: row.selectionProjectionSha256, selectionProjectionManifest: row.selectionProjectionManifest, artifactHash: String(row.artifactHash).toLowerCase(), source: "verifier-repair-work-order"});
     sparseFrontierNames.add(name);
     const ids = sparseFrontierIdsByName.get(name) || [];
     if (!ids.includes(candidateId)) ids.push(candidateId);
@@ -1933,6 +1941,52 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
   return {type: "object", additionalProperties: false, required, properties};
 }
 
+// Stable semantic identity is sealed with the review unit.  Runtime/recovery/projection data is
+// intentionally kept in separate identities so a restart or route rotation cannot silently make
+// an old semantic verdict admissible (or make an equivalent semantic request look new).
+function reviewUnitIdentityFor({name, record, candidate, exactUnit = null, routeProvenance = null} = {}) {
+  const isVideo = candidate?.mediaType === "video";
+  const isAudio = candidate?.mediaType === "audio";
+  const capability = String(exactUnit?.capability || (isVideo && actionRequiredFor(record) ? "temporal-video-review" : "image-semantic"));
+  const currentManifest = buildReviewAdmissibilityManifest({
+      requirements: record,
+      candidate,
+      mediaType: candidate?.mediaType,
+      capability,
+      reviewerCapability: capability,
+      schema: reviewResponseJsonSchema({record, candidate, isVideo, isAudio}),
+    });
+  const currentSemanticHash = hashReviewAdmissibilityContract(currentManifest);
+  if (exactUnit && String(exactUnit.reviewAdmissibilityContractSha256 || "").toLowerCase() !== currentSemanticHash) {
+    return {ok: false, errorClass: "review-contract-mismatch", error: "sealed review unit semantic identity does not match current requirements/candidate"};
+  }
+  const manifest = exactUnit?.reviewAdmissibilityManifest && typeof exactUnit.reviewAdmissibilityManifest === "object" ? exactUnit.reviewAdmissibilityManifest : currentManifest;
+  if (exactUnit?.reviewAdmissibilityManifest && hashReviewAdmissibilityContract(manifest) !== currentSemanticHash) return {ok: false, errorClass: "review-contract-mismatch", error: "sealed review unit semantic manifest differs from current requirements/candidate"};
+  const executionManifest = exactUnit?.reviewExecutionManifest && typeof exactUnit.reviewExecutionManifest === "object"
+    ? exactUnit.reviewExecutionManifest
+    : buildReviewExecutionManifest({
+      execution: {episode: EP, stage: "S15", allocationId: name, candidateId: candidate?.id, artifactHash: candidate?.reviewEvidence?.artifactSha256 || ""},
+      route: routeProvenance || {},
+      recovery: {recoveryId: exactReviewScope?.recoveryId || "", frontierDigest: exactReviewScope?.frontierDigest || ""},
+    });
+  const projectionManifest = exactUnit?.selectionProjectionManifest && typeof exactUnit.selectionProjectionManifest === "object"
+    ? exactUnit.selectionProjectionManifest
+    : buildSelectionProjectionManifest({
+      selection: {allocationId: name, candidateId: candidate?.id, artifactHash: candidate?.reviewEvidence?.artifactSha256 || ""},
+      assignment: {batchHash: sheet?.batchHash || ""},
+      planner: {reviewContract: exactUnit?.reviewContract || REVIEW_CONTRACT_SHA256},
+    });
+  const executionHash = executionContractSha256(executionManifest);
+  const projectionHash = selectionProjectionSha256(projectionManifest);
+  if (exactUnit && String(exactUnit.reviewExecutionContractSha256 || "").toLowerCase() !== executionHash) {
+    return {ok: false, errorClass: "review-execution-mismatch", error: "sealed review unit execution identity drifted"};
+  }
+  if (exactUnit && String(exactUnit.selectionProjectionSha256 || "").toLowerCase() !== projectionHash) {
+    return {ok: false, errorClass: "review-projection-mismatch", error: "sealed review unit selection projection identity drifted"};
+  }
+  return {ok: true, reviewAdmissibilityManifest: currentManifest, reviewAdmissibilityContractSha256: currentSemanticHash, reviewExecutionManifest: executionManifest, reviewExecutionContractSha256: executionHash, selectionProjectionManifest: projectionManifest, selectionProjectionSha256: projectionHash};
+}
+
 function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, artifactHash}) {
   if (!LEDGER_RECONCILE_ONLY || entry?.legacy === true || !Array.isArray(entry?.episodeIds) || !entry.episodeIds.includes(EP)) return false;
   const authoredBy = entry?.authoredBy || entry?.verdict?.selection?.authoritativeAuthoredBy || entry?.verdict?.selection?.authoredBy;
@@ -2007,6 +2061,8 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
   // keep both identities explicit instead of overwriting the sealed edge with the transport
   // payload hash (the old telemetry did exactly that for temporal rows).
   const sealedArtifactHash = String(exactDispatchUnit?.artifactHash || candidate?.reviewEvidence?.artifactSha256 || contentSha256).toLowerCase();
+  const reviewUnitIdentity = reviewUnitIdentityFor({name, record, candidate, exactUnit: exactDispatchUnit});
+  if (!reviewUnitIdentity.ok) return {ok: false, candidate, fallback: true, retryable: false, errorClass: reviewUnitIdentity.errorClass, error: reviewUnitIdentity.error};
   if (EXACT_SUCCESSOR_REVIEW_MODE && !exactSuccessorDispatchUnitValid(name, candidate)) {
     return {ok: false, candidate, fallback: true, retryable: false, errorClass: "resolved-provider-mismatch", error: "exact successor dispatch summary is missing or does not contain this hash-bound review unit"};
   }
@@ -2231,6 +2287,9 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
           payloadArtifactHash: contentSha256,
           dispatchSeal: exactDispatchSeal,
           verifierExclusions: selectionDoc.verifierExclusions,
+          reviewAdmissibilityContractSha256: reviewUnitIdentity.reviewAdmissibilityContractSha256,
+          reviewExecutionContractSha256: reviewUnitIdentity.reviewExecutionContractSha256,
+          selectionProjectionSha256: reviewUnitIdentity.selectionProjectionSha256,
           reviewUnits: exactDispatchUnit ? [exactDispatchUnit] : [],
         }}),
         {contract: GEMINI_LIVE_TEMPORAL_CONTRACT, model: GEMINI_LIVE_MODEL},
@@ -2275,6 +2334,9 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
           payloadArtifactHash: contentSha256,
           dispatchSeal: exactDispatchSeal,
           verifierExclusions: selectionDoc.verifierExclusions,
+          reviewAdmissibilityContractSha256: reviewUnitIdentity.reviewAdmissibilityContractSha256,
+          reviewExecutionContractSha256: reviewUnitIdentity.reviewExecutionContractSha256,
+          selectionProjectionSha256: reviewUnitIdentity.selectionProjectionSha256,
           reviewUnits: exactDispatchUnit ? [exactDispatchUnit] : [],
         }}),
         {contract: GEMINI_FLASH_TEMPORAL_CONTRACT},
@@ -2357,6 +2419,9 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
       artifactHash: sealedArtifactHash,
       payloadArtifactHash: contentSha256,
       reviewContractSha256,
+      reviewAdmissibilityContractSha256: reviewUnitIdentity.reviewAdmissibilityContractSha256,
+      reviewExecutionContractSha256: reviewUnitIdentity.reviewExecutionContractSha256,
+      selectionProjectionSha256: reviewUnitIdentity.selectionProjectionSha256,
       dispatchSeal: exactDispatchSeal,
       verifierExclusions: selectionDoc.verifierExclusions,
       reviewUnits: exactDispatchUnit ? [exactDispatchUnit] : [],
@@ -2364,6 +2429,9 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
       candidateId: candidate.id,
       artifactHash: contentSha256,
       reviewContractSha256,
+      reviewAdmissibilityContractSha256: reviewUnitIdentity.reviewAdmissibilityContractSha256,
+      reviewExecutionContractSha256: reviewUnitIdentity.reviewExecutionContractSha256,
+      selectionProjectionSha256: reviewUnitIdentity.selectionProjectionSha256,
       dispatchSeal: exactDispatchSeal,
       verifierExclusions: selectionDoc.verifierExclusions,
       reviewUnits: exactDispatchUnit ? [exactDispatchUnit] : [],
@@ -2411,6 +2479,9 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
   const rawAvoidEvidence = Array.isArray(parsed.mustAvoidEvidence) ? parsed.mustAvoidEvidence : [];
   const selection = {
     pick: candidate.id,
+    reviewAdmissibilityContractSha256: reviewUnitIdentity.reviewAdmissibilityContractSha256,
+    reviewExecutionContractSha256: reviewUnitIdentity.reviewExecutionContractSha256,
+    selectionProjectionSha256: reviewUnitIdentity.selectionProjectionSha256,
     scorecard: parsed.scorecard,
     // Some models occasionally nest the explanation only inside scorecard.reason and omit the
     // top-level field the prompt asked for -- fall back to it rather than writing an empty reason
@@ -2531,7 +2602,7 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
   if (RESTORED_RESIDUAL_MODE) {
     validateS15RestoredResidualVerdict({
       execution: restoredResidualExecution,
-      reviewVerdict: {id:candidate.id,contentHash:sealedArtifactHash,reviewContract:exactDispatchUnit.reviewContract,selection},
+      reviewVerdict: {id:candidate.id,contentHash:sealedArtifactHash,reviewContract:exactDispatchUnit.reviewContract,reviewAdmissibilityContractSha256:reviewUnitIdentity.reviewAdmissibilityContractSha256,reviewExecutionContractSha256:reviewUnitIdentity.reviewExecutionContractSha256,selectionProjectionSha256:reviewUnitIdentity.selectionProjectionSha256,selection},
       reviewSelection: selection,
     });
   }
@@ -3012,7 +3083,7 @@ const writeRestoredResidualVerdict = ({reviewVerdict, reviewSelection}) => {
   const target = path.resolve(ROOT, RESTORED_RESIDUAL_VERDICT_PATH);
   if (target === ROOT || !target.startsWith(`${ROOT}${path.sep}`)) throw new Error("restored residual verdict path escapes project");
   fs.mkdirSync(path.dirname(target), {recursive: true});
-  const value = {schemaVersion:1,kind:"s15-restored-residual-review-verdict-v1",admissible:true,episode:EP,planIdentity:restoredResidualExecution.plan.planIdentity,executionIdentity:restoredResidualExecution.executionIdentity,allocationId:unit.allocationId,candidateId:unit.candidateId,sourceWorkId:String(unit.sourceWorkId || ""),artifactHash:unit.artifactHash,reviewContract:unit.reviewContract,requestedCapability:expected.requestedCapability,route:expected.routeId,requestedProvider:expected.requestedProvider,requestedModel:expected.requestedModel,actualResolvedProvider:actualProvider,actualResolvedModel:actualModel,qualificationFingerprint:fingerprint,providerProjectKeyBucket:bucket,selection:reviewSelection,verdict:reviewVerdict};
+  const value = {schemaVersion:1,kind:"s15-restored-residual-review-verdict-v1",admissible:true,episode:EP,planIdentity:restoredResidualExecution.plan.planIdentity,executionIdentity:restoredResidualExecution.executionIdentity,allocationId:unit.allocationId,candidateId:unit.candidateId,sourceWorkId:String(unit.sourceWorkId || ""),artifactHash:unit.artifactHash,reviewContract:unit.reviewContract,reviewAdmissibilityContractSha256:unit.reviewAdmissibilityContractSha256,reviewExecutionContractSha256:unit.reviewExecutionContractSha256,selectionProjectionSha256:unit.selectionProjectionSha256,requestedCapability:expected.requestedCapability,route:expected.routeId,requestedProvider:expected.requestedProvider,requestedModel:expected.requestedModel,actualResolvedProvider:actualProvider,actualResolvedModel:actualModel,qualificationFingerprint:fingerprint,providerProjectKeyBucket:bucket,selection:reviewSelection,verdict:reviewVerdict};
   const temp = `${target}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
   fs.renameSync(temp, target);
@@ -3063,8 +3134,8 @@ const writeExactSuccessorSidecars = ({reviewVerdict = null, reviewSelection = nu
     const recoveryToken = String(process.env.S15_EXACT_RECOVERY_TOKEN || exactFrontierMarker?.recoveryToken || "").trim();
     const frontierDigest = String(process.env.S15_EXACT_FRONTIER_DIGEST || exactFrontierMarker?.frontierDigest || "").trim();
     const verdictHash = String(verdict?.contentHash || verdict?.artifactHash || "").toLowerCase();
-    if (!candidate || !selection || selection.pick !== EXACT_SUCCESSOR_CANDIDATE_ID || !verdict || verdict.selection !== selection || String(verdict.reviewContract || "") !== EXACT_SUCCESSOR_REVIEW_CONTRACT || !/^[a-f0-9]{64}$/.test(artifactHash) || verdictHash !== artifactHash || !authoredBy || !requestedCapability || !requestedRoute || !authoredRoute || authoredRoute !== requestedRoute || !requestedProvider || !requestedModel || !actualProvider || !actualModel || !expectedProvider || !expectedModel || !expectedFingerprint || !actualFingerprint || !actualBucket || actualProvider !== expectedProvider || actualModel !== expectedModel || actualFingerprint !== expectedFingerprint || (expectedBucket && actualBucket !== expectedBucket) || !recoveryToken || !frontierDigest) throw new Error("exact successor review did not produce an identity/hash-bound selection verdict");
-    writeAtomic(EXACT_SUCCESSOR_VERDICT_PATH, {schemaVersion: 1, kind: "s15-deficiency-review-verdict-v1", admissible: true, episode: EP, recoveryId: EXACT_SUCCESSOR_RECOVERY_ID, recoveryToken, frontierDigest, allocationId: EXACT_SUCCESSOR_ALLOCATION_ID, candidateId: EXACT_SUCCESSOR_CANDIDATE_ID, sourceWorkId: EXACT_SUCCESSOR_SOURCE_WORK_ID, artifactHash, reviewContract: EXACT_SUCCESSOR_REVIEW_CONTRACT, requestedCapability, route: requestedRoute, requestedProvider, requestedModel, provider: requestedProvider, model: requestedModel, actualResolvedProvider: actualProvider, actualResolvedModel: actualModel, qualificationFingerprint: actualFingerprint, actualQualificationFingerprint: actualFingerprint, providerProjectKeyBucket: actualBucket, actualProviderProjectKeyBucket: actualBucket, selection, verdict});
+    if (!candidate || !selection || selection.pick !== EXACT_SUCCESSOR_CANDIDATE_ID || !verdict || verdict.selection !== selection || String(verdict.reviewContract || "") !== EXACT_SUCCESSOR_REVIEW_CONTRACT || !/^[a-f0-9]{64}$/.test(String(exactUnit?.reviewAdmissibilityContractSha256 || "")) || !/^[a-f0-9]{64}$/.test(String(exactUnit?.reviewExecutionContractSha256 || "")) || !/^[a-f0-9]{64}$/.test(String(exactUnit?.selectionProjectionSha256 || "")) || String(verdict.reviewAdmissibilityContractSha256 || "") !== String(exactUnit?.reviewAdmissibilityContractSha256 || "") || String(verdict.reviewExecutionContractSha256 || "") !== String(exactUnit?.reviewExecutionContractSha256 || "") || String(verdict.selectionProjectionSha256 || "") !== String(exactUnit?.selectionProjectionSha256 || "") || !/^[a-f0-9]{64}$/.test(artifactHash) || verdictHash !== artifactHash || !authoredBy || !requestedCapability || !requestedRoute || !authoredRoute || authoredRoute !== requestedRoute || !requestedProvider || !requestedModel || !actualProvider || !actualModel || !expectedProvider || !expectedModel || !expectedFingerprint || !actualFingerprint || !actualBucket || actualProvider !== expectedProvider || actualModel !== expectedModel || actualFingerprint !== expectedFingerprint || (expectedBucket && actualBucket !== expectedBucket) || !recoveryToken || !frontierDigest) throw new Error("exact successor review did not produce an identity/hash-bound selection verdict");
+    writeAtomic(EXACT_SUCCESSOR_VERDICT_PATH, {schemaVersion: 1, kind: "s15-deficiency-review-verdict-v1", admissible: true, episode: EP, recoveryId: EXACT_SUCCESSOR_RECOVERY_ID, recoveryToken, frontierDigest, allocationId: EXACT_SUCCESSOR_ALLOCATION_ID, candidateId: EXACT_SUCCESSOR_CANDIDATE_ID, sourceWorkId: EXACT_SUCCESSOR_SOURCE_WORK_ID, artifactHash, reviewContract: EXACT_SUCCESSOR_REVIEW_CONTRACT, reviewAdmissibilityContractSha256: exactUnit?.reviewAdmissibilityContractSha256, reviewExecutionContractSha256: exactUnit?.reviewExecutionContractSha256, selectionProjectionSha256: exactUnit?.selectionProjectionSha256, requestedCapability, route: requestedRoute, requestedProvider, requestedModel, provider: requestedProvider, model: requestedModel, actualResolvedProvider: actualProvider, actualResolvedModel: actualModel, qualificationFingerprint: actualFingerprint, actualQualificationFingerprint: actualFingerprint, providerProjectKeyBucket: actualBucket, actualProviderProjectKeyBucket: actualBucket, selection, verdict});
   }
   if (EXACT_SUCCESSOR_SOLVER_MODE) {
     const frontierFile = path.resolve(ROOT, EXACT_SUCCESSOR_FRONTIER_PATH);

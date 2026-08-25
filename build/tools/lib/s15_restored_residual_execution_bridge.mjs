@@ -5,6 +5,11 @@ import path from "node:path";
 import {isS15VerifierEdgeExcluded} from "./s15_verifier_exclusions.mjs";
 import {loadEnv} from "./env.mjs";
 import {geminiBucketSetDigest, geminiConfiguredKeyBucketPairs} from "./llm_client.mjs";
+import {
+  executionContractSha256,
+  reviewAdmissibilityContractSha256,
+  selectionProjectionSha256,
+} from "./review_contract_identity.mjs";
 
 const SHA256 = /^[a-f0-9]{64}$/i;
 const text = value => String(value ?? "").trim();
@@ -92,6 +97,10 @@ export function buildS15RestoredResidualExecutionBridge({
   const unit = matches[0];
   if ((unit.evidenceSources || []).length || unit.evidenceValidation?.admissible === true) fail("unit already has admissible evidence");
   if (!SHA256.test(lower(unit.artifactHash)) || !text(unit.reviewContract) || !["image-semantic", "temporal-video-review"].includes(text(unit.capability))) fail("unit binding is incomplete");
+  if (!SHA256.test(lower(unit.reviewAdmissibilityContractSha256)) || !SHA256.test(lower(unit.reviewExecutionContractSha256)) || !SHA256.test(lower(unit.selectionProjectionSha256))) fail("stable review-unit identities are missing");
+  if (unit.reviewAdmissibilityManifest && reviewAdmissibilityContractSha256(unit.reviewAdmissibilityManifest) !== lower(unit.reviewAdmissibilityContractSha256)) fail("review admissibility manifest drifted");
+  if (unit.reviewExecutionManifest && executionContractSha256(unit.reviewExecutionManifest) !== lower(unit.reviewExecutionContractSha256)) fail("review execution manifest drifted");
+  if (unit.selectionProjectionManifest && selectionProjectionSha256(unit.selectionProjectionManifest) !== lower(unit.selectionProjectionSha256)) fail("selection projection manifest drifted");
   if (isS15VerifierEdgeExcluded(selections.verifierExclusions, unit)) fail("unit is canonically verifier-excluded");
 
   const candidate = candidates.items?.[allocationId]?.candidates?.find(row => text(row?.id) === candidateId);
@@ -150,6 +159,9 @@ export function buildS15RestoredResidualExecutionBridge({
       actualQualificationFingerprint: fingerprint,
       providerProjectKeyBucket: bucket,
       actualProviderProjectKeyBucket: bucket,
+      reviewAdmissibilityContractSha256: lower(unit.reviewAdmissibilityContractSha256),
+      reviewExecutionContractSha256: lower(unit.reviewExecutionContractSha256),
+      selectionProjectionSha256: lower(unit.selectionProjectionSha256),
       allowedProviderProjectKeyBuckets: bucketPolicy.allowedProviderProjectKeyBuckets,
       allowedProviderProjectKeyBucketsDigest: bucketPolicy.allowedProviderProjectKeyBucketsDigest,
       rotationOwner: bucketPolicy.rotationOwner,
@@ -164,6 +176,10 @@ export function buildS15RestoredResidualExecutionBridge({
       batchHash: plan.batchHash,
       recoveryId: "",
       frontierDigest: executionIdentity,
+      executionIdentity,
+      reviewAdmissibilityContractSha256: lower(unit.reviewAdmissibilityContractSha256),
+      reviewExecutionContractSha256: lower(unit.reviewExecutionContractSha256),
+      selectionProjectionSha256: lower(unit.selectionProjectionSha256),
       planIdentity: plan.planIdentity,
       parentPlanPath: path.relative(root, planFile).replaceAll("\\", "/"),
       parentPlanSha256: lower(planSha256),
@@ -206,6 +222,12 @@ export function validateS15RestoredResidualVerdict({execution, reviewVerdict, re
   const allowedBuckets = bucketSet(expected.allowedProviderProjectKeyBuckets);
   const allowedBucketsDigest = text(expected.allowedProviderProjectKeyBucketsDigest);
   const calculatedDigest = geminiBucketSetDigest(allowedBuckets);
+  if (!unit || lower(reviewVerdict?.reviewAdmissibilityContractSha256) !== lower(unit?.reviewAdmissibilityContractSha256)
+    || lower(reviewVerdict?.reviewExecutionContractSha256) !== lower(unit?.reviewExecutionContractSha256)
+    || lower(reviewVerdict?.selectionProjectionSha256) !== lower(unit?.selectionProjectionSha256)
+    || lower(reviewSelection?.reviewAdmissibilityContractSha256 || reviewSelection?.routeProvenance?.reviewAdmissibilityContractSha256) !== lower(unit?.reviewAdmissibilityContractSha256)) {
+    fail("review contract identity or projection drifted");
+  }
   // Rotation is explicit route policy.  Do not turn a singleton sealed set into a
   // fixed route: the current bucket may be B while the historical expected bucket is A.
   const rotating = text(expected.rotationOwner) === "direct-gemini-adapter";
