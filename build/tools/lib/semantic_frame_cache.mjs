@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 export const SEMANTIC_FRAME_EXTRACTION_CONTRACT = "semantic-frame-extraction-v2";
 
 const text = value => String(value ?? "").trim();
-const finite = value => Number.isFinite(Number(value));
+const finite = value => value !== null && value !== undefined && String(value).trim() !== "" && Number.isFinite(Number(value));
 const canonical = value => {
   if (Array.isArray(value)) return value.map(canonical);
   if (value && typeof value === "object") {
