@@ -1,6 +1,6 @@
 # After Autonomy V1 — deferred scope
 
-Standing north star, recorded 2026-08-07. **Nothing here is in flight.** It exists so that scope
+Standing north star, recorded 2026-08-07; reconciled against the portable V1 release on 2026-08-20. **Nothing here is in flight.** It exists so that scope
 stops expanding faster than the system stabilises, and so the current work does not foreclose it.
 
 Nothing in this file may be started until all of the following have passed:
@@ -142,40 +142,48 @@ layer.
 
 ## The portability requirement is not deferred
 
-It is a Phase 3/4 deliverable and is restated here because the optimisation phase must not erode it:
+It is a V1 deliverable and is restated here because the optimisation phase must not erode it:
 
     episode -> episode      audience -> audience    niche -> niche
     channel -> channel      format  -> format       language -> language
     project -> project
 
-all without editing universal pipeline code. A new channel needs a profile, a new niche an adapter,
-a new episode only episode inputs.
+all without editing universal pipeline code. A new channel needs a profile, a new specialized niche
+only earns an adapter when the generic strategy is insufficient, and a new episode needs only
+bounded episode inputs. The current V1 release now resolves domain strategy, style-profile mixes,
+transition/audio/narrative policy and presenter mode into a hash-bound creative contract; those
+foundations are current V1 work, not items left for this roadmap.
 
-## Adaptive Creative Director (deferred, but shapes what we must not foreclose)
+## Adaptive Creative Director (deferred performance-learning phase)
 
-The end state is not "an autonomous media pipeline". The storyboard/planning layer must become an
-adaptive creative director: the production strategy is RESOLVED, not fixed.
+The later end state is not merely "an autonomous media pipeline". After V1 is production-proven,
+the existing resolved creative director may learn better priors from measured performance:
 
     platform -> channel -> audience -> niche -> format -> language/locale -> episode -> beat
 
-later joined by measured competitor-format evidence, the media/evidence actually available, recent
+joined by measured competitor-format evidence, the media/evidence actually available, recent
 visual history, and channel performance history.
 
-That resolved context must be able to influence: story structure, hook strategy, open-loop
-placement and resolution, pacing envelope, information density, scene type, media function, media
-selection, document/still/motion treatment, maps, globes, routes, charts, diagrams, annotation
-style, text animation, captions, SFX, music, transitions, pattern interrupts, and source/evidence
-visibility.
+The **runtime resolution foundation is already V1**: style profiles, domain strategies,
+transition/audio/narrative policy, presenter mode and channel-profile evidence already influence the
+resolved creative contract. The deferred work here is the analytics/competitor/performance-learning
+loop that improves those inputs from real outcomes. Do not reopen solved V1 portability by treating
+older examples of fixed pacing or modulo provider routing as current defects: those historical
+universal examples have been removed/regression-guarded in the generic planner. If a specialized
+compatibility strategy still contains a fixed local convention, it is project-owned data/behavior
+and should change only when that strategy's real canary proves a deficiency.
 
-**None of it may be expressed as universal fixed percentages, modulo rotations, fixed timings or
-renderer heuristics.** Those are precisely what Phase 4/5 exist to remove (`author_media_plan`'s
-fixed `2.2/3.1/4.9` pacing and modulo routing, `FORMAT_DNA.json`'s fixed fractions).
+Future measured context may influence: story structure, hook strategy, open-loop placement and
+resolution, pacing envelope, information density, scene type, media function, media selection,
+document/still/motion treatment, maps, globes, routes, charts, diagrams, annotation style, text
+animation, captions, SFX, music, transitions, pattern interrupts, and source/evidence visibility.
 
-Creative actions become **semantic roles** — `timestamp_reveal`, `map_location_ping`, `route_trace`,
-`document_highlight`, `number_reveal`, `quote_type_on`, `timeline_tick`. The channel profile decides
-their visual and audio grammar; episode and beat intelligence decide whether and when each is
-appropriate. **The renderer executes those decisions; it does not invent them.** Any renderer that
-chooses a treatment on its own is a bug against this model.
+None of those future optimizations may become unscoped universal fixed percentages, modulo rotations,
+fixed timings or renderer heuristics. Creative actions remain semantic roles such as
+`timestamp_reveal`, `map_location_ping`, `route_trace`, `document_highlight`, `number_reveal`,
+`quote_type_on`, and `timeline_tick`. The channel/profile contract decides their visual/audio
+grammar; episode and beat intelligence decide whether and when each is appropriate. The renderer
+executes those decisions; it does not invent them.
 
 Competitor research becomes evidence-backed envelopes and priors — measured format, pacing and
 retention patterns from successful videos in the relevant niche/audience/format — never templates
@@ -187,8 +195,8 @@ Every meaningful creative decision should eventually retain:
     owner layer + reason + confidence + alternatives/rejections
 
 so the optimisation and analytics loop can explain why a visual or editing decision was made. The
-Phase 3 resolved-context stack already carries `resolutionReasons` per field; that is the seed of
-this, and it must not be dropped for being verbose.
+current resolved-context stack already carries provenance/reason inputs; preserve that evidence for
+future measured optimization.
 
 ## Explicitly deferred capability work
 
@@ -196,5 +204,5 @@ UI, EditGraph, LanceDB, OR-Tools sequence optimisation, SAM 2, Depth Anything (S
 larger variants are CC-BY-NC and unusable on a monetised channel), PaddleOCR, C2PA, the
 analytics-learning loop, advanced research connectors, OpenTelemetry.
 
-Each still passes the Phase 7.0 adoption gate if and when it is picked up, and anything duplicating
-existing capability without measured improvement is rejected.
+Each still passes the adoption gate if and when it is picked up, and anything duplicating existing
+capability without measured improvement is rejected.

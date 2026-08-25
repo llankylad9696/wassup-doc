@@ -15,6 +15,26 @@ GitHub Actions result remain authoritative.
 - The readiness registry deliberately keeps the complete real-episode state
   `NOT_YET_PROVEN`; hosted/offline tests are not relabeled as real S01-S30 completion.
 
+## Dynamic project/channel contract
+
+The final repository sweep closed an important "installed but not consumed" gap in the creative
+control plane. S07's resolved creative contract now hash-binds and consumes:
+
+- the active domain strategy and channel profile;
+- one or more registered style profiles/aliases;
+- the transition-family/ceiling/safety policy;
+- the authored audio-event/foley/ducking policy;
+- narrative hook/open-loop/payoff/audience/chapter/sensitive-content policy; and
+- presenter mode.
+
+This makes episode/niche/channel/format/pacing/transition/audio/presenter variation data-driven rather
+than a reason to edit universal engine source. The default presenter path is the currently active
+`faceless` mode. `ai_avatar` and `hybrid_avatar` remain explicit fail-closed `ADAPTER_REQUIRED`
+modes until a real adapter and required project IDs exist; the engine may not invent or silently
+substitute a presenter. Every shared policy is versioned and content-hash-bound into the creative
+contract, so changed creative authority invalidates stale downstream assumptions instead of silently
+reusing them.
+
 ## Compatibility/dead-tooling audit
 
 No compatibility alias was removed merely because its filename is historical. EP002 has durable
@@ -34,6 +54,13 @@ migration notes and compatibility comments are not executable authorization. Whe
 and executable gates supersede those sections; do not revive old per-episode approval, sourcing or
 mandatory-revision behavior from historical text.
 
+Package-state cleanup is deliberately separate from capability installation. `d3`,
+`@remotion/transitions`, `@remotion/three`, and `@types/d3` remain documented as staged/unconsumed;
+they are not treated as production features. If workstation `npm why` plus repository import search
+confirms they are unused after the coherent merge, remove them only through normal `npm uninstall`
+so `package-lock.json` is regenerated and then rerun the complete hardening gate. Never hand-edit the
+lockfile to manufacture a smaller dependency graph.
+
 ## External review gateways
 
 The release now contains:
@@ -52,6 +79,17 @@ This does **not** make the provider routes production-authoritative. All three r
 `UNQUALIFIED` in the readiness registry until real key-bound workstation evidence passes, and the
 current release intentionally does not wire an otherwise unwired maintenance adapter into S15/S27.
 See `build/audit/REVIEW_GATEWAY_QUALIFICATION.md`.
+
+## Adoption-gated items are not unfinished V1 work
+
+The final sweep also rechecked historical "install later" items. Local FAISS/vector residency,
+local VLM/reranking, CLAP, GPU face/depth stacks, a second orchestration framework/database, a
+parallel semantic-QA authority, and the later performance-learning adaptive director remain
+adoption-gated or explicitly rejected for current V1. They require suitable hardware and/or a
+measured real canary demonstrating a gap in the existing authority. Installing them preemptively
+would add duplicate state/QA/orchestration or unusable local infrastructure, not complete the V1
+engine. `MIGRATION_ROADMAP.md`, `TOOLING_DECISIONS.md`, and the readiness registry contain the exact
+activation boundaries.
 
 ## Documentation reconciliation
 
