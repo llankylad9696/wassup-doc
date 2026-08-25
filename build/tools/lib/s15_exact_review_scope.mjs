@@ -109,6 +109,7 @@ export function sealS15MissingReviewScope({summary, episode, stage = "S15", batc
   if (!Array.isArray(summary.units) || !Array.isArray(pairs)) return invalidScope("summary units/frontier pairs are not arrays");
 
   const byPair = new Map();
+  const byCandidate = new Map();
   for (const raw of summary.units) {
     const unit = normalizeUnit(raw);
     // A unit is unusable if it is not fully hash-bound.  Do not silently drop it and then widen
@@ -121,6 +122,10 @@ export function sealS15MissingReviewScope({summary, episode, stage = "S15", batc
       const rows = byPair.get(key) || [];
       rows.push(unit);
       byPair.set(key, rows);
+      const candidateKey = `${allocationId}\0${unit.candidateId}`;
+      const candidateRows = byCandidate.get(candidateKey) || [];
+      candidateRows.push(unit);
+      byCandidate.set(candidateKey, candidateRows);
     }
   }
 
@@ -136,7 +141,13 @@ export function sealS15MissingReviewScope({summary, episode, stage = "S15", batc
     if (!pair.name || !pair.allocationId || pair.name !== pair.allocationId || !pair.candidateId) {
       return invalidScope("frontier pair is not bound to an exact allocation/name", {pair: rawPair});
     }
-    const matches = byPair.get(`${pair.allocationId}\0${pair.candidateId}\0${pair.sourceWorkId}`) || [];
+    // Durable continuation rows created before source-work tuple propagation carry only the
+    // allocation/candidate pair. Recover a non-empty sourceWorkId only when that pair maps to one
+    // and only one sealed unit. Ambiguous sibling lineages still fail closed; the fallback never
+    // weakens sourceWorkId as part of the authoritative unit identity.
+    const matches = pair.sourceWorkId
+      ? (byPair.get(`${pair.allocationId}\0${pair.candidateId}\0${pair.sourceWorkId}`) || [])
+      : (byCandidate.get(`${pair.allocationId}\0${pair.candidateId}`) || []);
     if (matches.length !== 1) {
       return invalidScope(matches.length ? "frontier pair maps to ambiguous review units" : "frontier pair is absent from the sealed summary", {pair: rawPair, matches: matches.length});
     }
