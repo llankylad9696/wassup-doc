@@ -288,6 +288,38 @@ function runFixture(options = {}) {
     warmed.assignmentState = {...warmed.assignmentState, provisionalSelections: options.differentWinner ? {} : {[fixture.allocationId]: {pick: fixture.candidateId, selectionState: "PROVISIONALLY_SELECTED"}}, unresolved: [fixture.allocationId, ...Object.keys(fixture.legacyItems)]};
     fs.writeFileSync(selectionsPath, `${JSON.stringify(warmed, null, 2)}\n`);
   }
+  if (options.ledgerReconcile) {
+    // Warm one eligible schema-2 row through the real reviewer, then emulate the live overwritten
+    // checkpoint and exhausted recovery history. The ledger-reconcile mode must recover only this
+    // current shortlist row, with transmission closed, without touching recovery/work-order state.
+    const warmResult = spawnSync(process.execPath, [path.join(fixture.root, "build/tools/llm_review_media.mjs"), "--frontier", "--episode", fixture.episode], {cwd: fixture.root, env, encoding: "utf8", timeout: 120000});
+    if (warmResult.status !== 0) throw new Error(`ledger fixture warm-up failed: ${warmResult.stderr}\n${warmResult.stdout}`);
+    const selectionsPath = path.join(fixture.root, fixture.selectionsPath);
+    const warmed = JSON.parse(fs.readFileSync(selectionsPath, "utf8"));
+    if ((warmed.candidateVerdicts?.[fixture.allocationId]?.length || 0) !== 1) throw new Error("ledger fixture warm-up did not publish one schema-2 verdict");
+    warmed.candidateVerdicts = {};
+    warmed.items = fixture.priorItems;
+    warmed.assignmentState = {...warmed.assignmentState, provisionalSelections: {}, unresolved: [fixture.allocationId, ...Object.keys(fixture.legacyItems)]};
+    fs.writeFileSync(selectionsPath, `${JSON.stringify(warmed, null, 2)}\n`);
+    const exhaustedMarker = {
+      schemaVersion: 1,
+      episode: fixture.episode,
+      batchHash: fixture.batchHash,
+      mode: "frontier",
+      status: "exhausted",
+      recoveryId: fixture.recoveryId,
+      adaptiveWidening: false,
+      names: [fixture.allocationId],
+    };
+    const exhaustedMarkerPath = writeJson(fixture.root, "assets/history/_review/typed_frontier_review.json", exhaustedMarker);
+    fixture.ledgerMarkerRelative = "assets/history/_review/typed_frontier_review.json";
+    fixture.ledgerMarkerSha256 = sha(fs.readFileSync(exhaustedMarkerPath));
+    const delegationPath = path.join(fixture.root, "build/runtime/build_delegation.json");
+    const delegation = JSON.parse(fs.readFileSync(delegationPath, "utf8"));
+    delegation.mediaReviewTransmission.enabled = false;
+    fs.writeFileSync(delegationPath, `${JSON.stringify(delegation, null, 2)}\n`);
+    for (const key of Object.keys(env)) if (key.startsWith("S15_EXACT_")) delete env[key];
+  }
   if (options.solverMode) {
     // This mirrors the canonical supervisor solver step: no per-unit source identity is passed;
     // only the sealed frontier and its hash-bound solver result path are supplied.
@@ -303,7 +335,10 @@ function runFixture(options = {}) {
       env.S15_EXACT_RECONSTRUCTION_RECEIPT_PATH = "assets/history/_review/fixture-exact-parent-reconstruction.json";
     }
   }
-  const result = spawnSync(process.execPath, [path.join(fixture.root, "build/tools/llm_review_media.mjs"), "--frontier", "--episode", fixture.episode], {cwd: fixture.root, env, encoding: "utf8", timeout: 120000});
+  const args = options.ledgerReconcile
+    ? [path.join(fixture.root, "build/tools/llm_review_media.mjs"), "--ledger-reconcile", "--all", "--episode", fixture.episode]
+    : [path.join(fixture.root, "build/tools/llm_review_media.mjs"), "--frontier", "--episode", fixture.episode];
+  const result = spawnSync(process.execPath, args, {cwd: fixture.root, env, encoding: "utf8", timeout: 120000});
   const selections = JSON.parse(fs.readFileSync(path.join(fixture.root, fixture.selectionsPath), "utf8"));
   const verdictPath = path.join(fixture.root, "assets/history/_review/fixture-exact-verdict.json");
   const verdict = fs.existsSync(verdictPath) ? JSON.parse(fs.readFileSync(verdictPath, "utf8")) : null;
@@ -311,7 +346,7 @@ function runFixture(options = {}) {
   const solverResult = fs.existsSync(solverPath) ? JSON.parse(fs.readFileSync(solverPath, "utf8")) : null;
   const reconstructionPath = path.join(fixture.root, "assets/history/_review/fixture-exact-parent-reconstruction.json");
   const reconstructionReceipt = fs.existsSync(reconstructionPath) ? JSON.parse(fs.readFileSync(reconstructionPath, "utf8")) : null;
-  return {fixture, result, selections, verdict, solverResult, reconstructionReceipt, admissibleExactSidecars: readAdmissibleExactSidecars(fixture)};
+  return {fixture, result, selections, verdict, solverResult, reconstructionReceipt, env, admissibleExactSidecars: readAdmissibleExactSidecars(fixture)};
 }
 
 const success = runFixture({expectedBucket: null});
@@ -427,5 +462,27 @@ const restartReconstruction = (fixture, label) => {
 restartReconstruction(reconstructed.fixture, "single-edge");
 restartReconstruction(differentWinner.fixture, "non-winning-edge");
 
-for (const fixture of [success.fixture, rejection.fixture, provenance.fixture, transport.fixture, solver.fixture, ambiguousSolver.fixture, foreignSolver.fixture, reconstructed.fixture, differentWinner.fixture]) fs.rmSync(fixture.root, {recursive: true, force: true});
+// Normal-S15 provider-free ledger exit: the exact recovery marker/history is exhausted, the
+// checkpoint was overwritten, and transmission is closed. Only the current shortlist universe is
+// hydrated from schema-2 ledger evidence; misses remain typed and no successor/work-order state is
+// mutated. A second identical invocation must serialize the same assignment projection.
+const ledgerReconcile = runFixture({ledgerReconcile: true, expectedBucket: null});
+assert.equal(ledgerReconcile.result.status, 0, `ledger reconciliation must complete provider-free:\n${ledgerReconcile.result.stderr}\n${ledgerReconcile.result.stdout}`);
+assert.equal(ledgerReconcile.selections.candidateVerdicts?.[ledgerReconcile.fixture.allocationId]?.length, 1, "durable schema-2 ledger target is admitted");
+assert.equal(ledgerReconcile.selections.assignmentState?.ledgerReconciliation?.providerCalls, 0);
+assert.equal(ledgerReconcile.selections.assignmentState?.ledgerReconciliation?.networkRequests, 0);
+assert.equal(ledgerReconcile.selections.assignmentState?.ledgerReconciliation?.transmissionOpened, false);
+assert.ok(ledgerReconcile.selections.assignmentState?.unresolved.includes("legacy-allocation-193"), "ledger misses remain typed residuals");
+assert.equal(ledgerReconcile.selections.assignmentState?.provisionalSelections?.[ledgerReconcile.fixture.allocationId]?.pick, ledgerReconcile.fixture.candidateId, "target is admitted to the normal reducer's provisional assignment");
+assert.doesNotMatch(`${ledgerReconcile.result.stdout}\n${ledgerReconcile.result.stderr}`, /ADAPTIVE REVIEW FRONTIER|frontier_expansion\.json|provider dispatch|generateContent/i, "ledger reconciliation does not widen or dispatch");
+assert.equal(sha(fs.readFileSync(path.join(ledgerReconcile.fixture.root, ledgerReconcile.fixture.ledgerMarkerRelative))), ledgerReconcile.fixture.ledgerMarkerSha256, "exhausted recovery marker is immutable");
+const ledgerProjection = JSON.stringify({candidateVerdicts: ledgerReconcile.selections.candidateVerdicts, assignmentState: ledgerReconcile.selections.assignmentState});
+const ledgerRestart = spawnSync(process.execPath, [path.join(ledgerReconcile.fixture.root, "build/tools/llm_review_media.mjs"), "--ledger-reconcile", "--all", "--episode", ledgerReconcile.fixture.episode], {cwd: ledgerReconcile.fixture.root, env: ledgerReconcile.env, encoding: "utf8", timeout: 120000});
+assert.equal(ledgerRestart.status, 0, `ledger reconciliation restart must remain provider-free:\n${ledgerRestart.stderr}\n${ledgerRestart.stdout}`);
+const ledgerRestartSelections = JSON.parse(fs.readFileSync(path.join(ledgerReconcile.fixture.root, ledgerReconcile.fixture.selectionsPath), "utf8"));
+assert.equal(JSON.stringify({candidateVerdicts: ledgerRestartSelections.candidateVerdicts, assignmentState: ledgerRestartSelections.assignmentState}), ledgerProjection, "ledger reconciliation restart is deterministic");
+const incompatibleLedger = spawnSync(process.execPath, [path.join(ledgerReconcile.fixture.root, "build/tools/llm_review_media.mjs"), "--ledger-reconcile", "--all", "--frontier", "--episode", ledgerReconcile.fixture.episode], {cwd: ledgerReconcile.fixture.root, env: ledgerReconcile.env, encoding: "utf8", timeout: 120000});
+assert.equal(incompatibleLedger.status, 2, "ledger reconciliation rejects an incompatible frontier mode");
+
+for (const fixture of [success.fixture, rejection.fixture, provenance.fixture, transport.fixture, solver.fixture, ambiguousSolver.fixture, foreignSolver.fixture, reconstructed.fixture, differentWinner.fixture, ledgerReconcile.fixture]) fs.rmSync(fixture.root, {recursive: true, force: true});
 console.log("test_s15_exact_review_execution: PASS");

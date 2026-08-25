@@ -197,6 +197,7 @@ const VERIFIER_REPAIR_ONLY_ARG = argv.includes("--verifier-repair");
 const VERIFIER_REPAIR_FILE = path.join(ROOT, "assets", "history", "_review", "s15_verifier_repair_work_order.json");
 const TRANSPORT_FRONTIER_MARKER = path.join(ROOT, "assets", "history", "_review", "transport_review_frontier.json");
 const TRANSPORT_ONLY_ARG = argv.includes("--transport-retry");
+const LEDGER_RECONCILE_ARG = argv.includes("--ledger-reconcile");
 let FRONTIER_ONLY = FRONTIER_ONLY_ARG;
 let TRANSPORT_ONLY = TRANSPORT_ONLY_ARG;
 let LEDGER_RECOVERY_ONLY = false;
@@ -206,6 +207,7 @@ let ACTION_ONLY = false;
 let MATERIALIZATION_FOLLOWUP_ONLY = false;
 let RECONCILIATION_ONLY = false;
 let TARGETED_SOURCE_REPLENISHMENT_ONLY = false;
+let LEDGER_RECONCILE_ONLY = LEDGER_RECONCILE_ARG;
 let targetedSourceMarker = null;
 const EXACT_SUCCESSOR_FRONTIER_PATH = String(process.env.S15_EXACT_FRONTIER_PATH || process.env.S15_EXACT_NEW_ONLY_FRONTIER || "").replaceAll("\\", "/");
 const EXACT_SUCCESSOR_FRONTIER_SHA256 = String(process.env.S15_EXACT_FRONTIER_SHA256 || process.env.S15_EXACT_NEW_ONLY_FRONTIER_SHA256 || "").toLowerCase();
@@ -236,6 +238,32 @@ const EXACT_SUCCESSOR_MODE = EXACT_SUCCESSOR_REVIEW_MODE;
 const EXACT_SUCCESSOR_BOUNDARY = EXACT_SUCCESSOR_REVIEW_MODE || EXACT_SUCCESSOR_SOLVER_MODE;
 const EXACT_SUCCESSOR_DISPATCH_SUMMARY_PATH = String(process.env.S15_EXACT_DISPATCH_SUMMARY_PATH || "").replaceAll("\\", "/");
 const EXACT_SUCCESSOR_DISPATCH_SUMMARY_SHA256 = String(process.env.S15_EXACT_DISPATCH_SUMMARY_SHA256 || "").toLowerCase();
+
+// `--ledger-reconcile` is the normal-S15 provider-free exit.  It is deliberately a top-level
+// mode, not a recovery marker: an exact continuation, transport retry, verifier repair, or a
+// single-item invocation must never silently degrade into a broad ledger pass.  Any active
+// S15_EXACT_* environment is likewise rejected so a stale supervisor environment cannot bind a
+// normal reconciliation to a foreign frontier/work-order identity.
+if (LEDGER_RECONCILE_ONLY) {
+  const activeExactEnv = Object.entries(process.env)
+    .filter(([key, value]) => key.startsWith("S15_EXACT_") && String(value || "").trim().length)
+    .map(([key]) => key)
+    .sort();
+  const incompatible = [];
+  if (!ALL) incompatible.push("--all is required");
+  if (NAME) incompatible.push("--name cannot be combined with --ledger-reconcile");
+  if (FRONTIER_ONLY_ARG) incompatible.push("--frontier is incompatible");
+  if (TRANSPORT_ONLY_ARG) incompatible.push("--transport-retry is incompatible");
+  if (VERIFIER_REPAIR_ONLY_ARG) incompatible.push("--verifier-repair is incompatible");
+  if (activeExactEnv.length) incompatible.push(`active S15_EXACT_* environment: ${activeExactEnv.join(", ")}`);
+  if (incompatible.length) {
+    console.error(`llm_review_media: --ledger-reconcile refused: ${incompatible.join("; ")}`);
+    process.exit(2);
+  }
+  // The existing scorer/reducer is reused, but every candidate is forced through the canonical
+  // schema-2 ledger lookup and a miss returns before any adapter/route selection.
+  LEDGER_RECOVERY_ONLY = true;
+}
 let exactSolverAdmittedRows = [];
 let sparseMarkerNamesForPrecedence = null;
 let transportMarkerReviewContractSha256 = null;
@@ -253,7 +281,7 @@ const transportRetryClasses = new Map();
 // reuse by episode.
 const EP = episodeFrom(ROOT, arg("--episode") || process.env.EPISODE_ID || "");
 if (!EP) { console.error("llm_review_media: cannot resolve the episode identity -- pass --episode EPxxx, set EPISODE_ID, or declare the episode in build/production_mode.json. Refusing to write review artifacts that name no episode."); process.exit(2); }
-if (!NAME && !ALL && !FRONTIER_ONLY && !VERIFIER_REPAIR_ONLY_ARG) { console.error("usage: llm_review_media.mjs (--name <candidateName> | --all | --frontier | --verifier-repair) [--episode EPxxx]"); process.exit(2); }
+if (!NAME && !ALL && !FRONTIER_ONLY && !VERIFIER_REPAIR_ONLY_ARG) { console.error("usage: llm_review_media.mjs (--name <candidateName> | --all | --frontier | --verifier-repair | --ledger-reconcile) [--episode EPxxx]"); process.exit(2); }
 
 // Media egress is authorized only by the scoped transmission record for this exact episode,
 // purpose and provider. Legacy feature flags and persisted provider-specific switches are not
@@ -405,7 +433,7 @@ if (VERIFIER_REPAIR_ONLY_ARG) {
 // A provider outage is not a semantic frontier.  The marker is written only by this reviewer
 // after a current-batch row returned a typed transport/rate-limit result, and is consumed once
 // the same exact batch is retried.  Stale/foreign markers are inert; they never widen a new batch.
-if (!NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY && !FRONTIER_ONLY_ARG && fs.existsSync(TRANSPORT_FRONTIER_MARKER)) {
+if (!LEDGER_RECONCILE_ONLY && !NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY && !FRONTIER_ONLY_ARG && fs.existsSync(TRANSPORT_FRONTIER_MARKER)) {
   try {
     const marker = read(TRANSPORT_FRONTIER_MARKER);
     if (marker?.schemaVersion === 1 && marker.mode === "transport" && marker.episode === EP && marker.batchHash === sheet.batchHash && Array.isArray(marker.names)) {
@@ -418,7 +446,7 @@ if (!NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY && !FRONTIER_ONLY_ARG && fs.exis
     }
   } catch { /* malformed marker remains inert; the normal reviewer fails closed */ }
 }
-if (!EXACT_SUCCESSOR_BOUNDARY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
+if (!LEDGER_RECONCILE_ONLY && !EXACT_SUCCESSOR_BOUNDARY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
   try {
     // The pure decoder preserves the exact legacy scopes that this consumer has always
     // recognized: marker?.reviewScope === "action-only" and
@@ -441,7 +469,7 @@ if (!EXACT_SUCCESSOR_BOUNDARY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
 }
 // Targeted source replenishment is an exact new-candidate frontier. A stale marker must stop
 // before any provider call; it must never degrade to the execution map's ordinary --all route.
-if (!EXACT_SUCCESSOR_BOUNDARY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
+if (!LEDGER_RECONCILE_ONLY && !EXACT_SUCCESSOR_BOUNDARY && fs.existsSync(SPARSE_FRONTIER_MARKER)) {
   try {
     const marker = read(SPARSE_FRONTIER_MARKER);
     if (marker?.schemaVersion === 1 && marker.reviewScope === "targeted-source-replenishment") {
@@ -1848,6 +1876,14 @@ function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
     });
     promptRecovery = Boolean(ledgerHit);
   }
+  // Normal reconciliation is explicitly schema-2-only. The schema migrator demotes historical
+  // rows, but keep this consumer-side guard as well so a malformed/shared DB row carrying
+  // legacy=1 can never satisfy the current graph.
+  if (LEDGER_RECONCILE_ONLY && ledgerHit?.legacy === true) {
+    ledgerHit = null;
+    transportContextRecovery = false;
+    promptRecovery = false;
+  }
   // VALIDATE BEFORE REUSING (2026-07-31): a ledger hit was previously trusted unconditionally, so a
   // cached verdict written under an older bug (e.g. the unclamped actionVisibleFrom/Until window fixed
   // above) kept getting served forever, even after that bug was fixed and the specific bad entry was
@@ -2419,7 +2455,7 @@ async function scoreBeatInternal(name, onlyIds = null) {
     const checkpointWindowValid = exactReviewScope
       ? reviewWindowValidForCapability(record, candidate.mediaType, storedSelection || stored, candidate.duration, checkpointUnit?.capability === "temporal-video-review")
       : checkpointWindowValidBase;
-    const checkpoint = stored && /^[a-f0-9]{64}$/i.test(artifactHash) && stored.contentHash === artifactHash &&
+    const checkpoint = !LEDGER_RECONCILE_ONLY && stored && /^[a-f0-9]{64}$/i.test(artifactHash) && stored.contentHash === artifactHash &&
       Number.isFinite(Number(stored.weighted)) && stored.scorecard && typeof stored.scorecard === "object" &&
       typeof stored.passesFloor === "boolean" && typeof stored.passesTolerance === "boolean" &&
       checkpointPromptMatches &&
@@ -3167,6 +3203,128 @@ const runExactParentReconciliation = async (names) => {
   console.log(`llm_review_media: reconstructed ${Object.keys(reconstructedVerdicts).length} allocation verdict projections provider-free; unresolved=${unresolved.length}; receipt=${receiptPath}`);
 };
 
+// NORMAL S15 LEDGER RECONCILIATION. This is intentionally separate from every recovery mode:
+// it rebuilds the current selected/shortlisted graph from the canonical schema-2 ledger, then
+// runs the ordinary global reducer without opening a provider, widening a source frontier, or
+// mutating a recovery/work-order record. A ledger miss is a typed residual, never permission to
+// fall through to an adapter.
+const runLedgerReconcile = async (names) => {
+  if (!LEDGER_RECONCILE_ONLY || !ALL || FRONTIER_ONLY || TRANSPORT_ONLY || VERIFIER_REPAIR_ONLY_ARG || EXACT_SUCCESSOR_BOUNDARY) {
+    throw new Error("ledger reconciliation requires --all with no frontier, transport, verifier-repair, or exact successor mode");
+  }
+  const orderedNames = [...new Set(names.map(String))].sort();
+  const scoredBeats = new Map();
+  const failures = [];
+  let ledgerHits = 0;
+  let ledgerMisses = 0;
+  const providerDispatchesBefore = reviewMetrics.providerDispatches;
+  const reviewTaskCallsBefore = reviewMetrics.reviewTaskCalls;
+  const gatewayDispatchesBefore = reviewMetrics.gatewayPoolDispatches;
+  const comparativeBatchesBefore = reviewMetrics.comparativeBatches;
+
+  for (const name of orderedNames) {
+    const record = sheet.items?.[name];
+    // A current shortlist is the bounded normal-S15 universe. If a shortlist artifact is absent,
+    // use the current candidate rows (not historical allocations or recovery markers), preserving
+    // their deterministic authored/review order and deduplicating repeated provider rows.
+    const shortlistedIds = Array.isArray(shortlistByName[name]) && shortlistByName[name].length
+      ? [...new Set(shortlistByName[name].map(String))]
+      : [...new Map((record?.candidates || []).map(candidate => [String(candidate?.id || ""), candidate]))]
+        .filter(([id]) => id)
+        .map(([id]) => id);
+    const result = await scoreBeat(name, shortlistedIds);
+    for (const row of Array.isArray(result?.results) ? result.results : []) {
+      if (row?.ok && String(row?.cacheHit || "").startsWith("ledger")) ledgerHits += 1;
+      else if (row?.errorClass === "ledger-miss" || row?.ok !== true) ledgerMisses += 1;
+    }
+    // Never retain a checkpoint verdict that was not revalidated against schema-2 ledger state in
+    // this run. The object is rebuilt in name order for restart-stable serialization.
+    selectionDoc.candidateVerdicts = selectionDoc.candidateVerdicts || {};
+    selectionDoc.candidateVerdicts[name] = (Array.isArray(result?.candidateVerdicts) ? result.candidateVerdicts : [])
+      .slice()
+      .sort((a, b) => String(a?.id || "").localeCompare(String(b?.id || "")) || String(a?.contentHash || "").localeCompare(String(b?.contentHash || "")));
+    if (result?.ok) scoredBeats.set(name, result);
+    else failures.push(result || {name, errorClass: "ledger-miss", error: "no current schema-2 ledger verdict"});
+  }
+
+  if (reviewMetrics.providerDispatches !== providerDispatchesBefore
+    || reviewMetrics.reviewTaskCalls !== reviewTaskCallsBefore
+    || reviewMetrics.gatewayPoolDispatches !== gatewayDispatchesBefore
+    || reviewMetrics.comparativeBatches !== comparativeBatchesBefore) {
+    throw new Error("ledger reconciliation opened provider/comparative dispatch despite its zero-egress contract");
+  }
+
+  const graph = semanticPassGraph(selectionDoc.candidateVerdicts || {}, orderedNames, {
+    verifierExclusions: selectionDoc.verifierExclusions,
+    defaultReviewContract: selectionDoc.reviewContractSha256 || REVIEW_CONTRACT_SHA256,
+  });
+  const schedulable = graph.filter(row => row.eligible.length);
+  const global = assignGlobally(schedulable, {reservedReuseOwners});
+  const feasible = graph.length === orderedNames.length
+    && graph.every(row => row.eligible.length > 0)
+    && global.status === "SEMANTIC_PASS_GRAPH_FEASIBLE"
+    && global.selections.length === orderedNames.length;
+  const previousState = selectionDoc.assignmentState && typeof selectionDoc.assignmentState === "object"
+    ? selectionDoc.assignmentState
+    : {};
+  const updatedAt = String(previousState.updatedAt || new Date().toISOString());
+
+  if (feasible) {
+    const finalItems = {};
+    for (const chosen of global.selections) {
+      const scored = scoredBeats.get(chosen.name);
+      if (!scored) throw new Error(`ledger reconciliation solver selected ${chosen.name} without a current ledger-scored result`);
+      finalItems[chosen.name] = assembleSelection(scored, chosen.assetId, chosen.reviewTier).selection;
+    }
+    selectionDoc.items = finalItems;
+    selectionDoc.assignmentState = {
+      status: "COMPLETE",
+      candidateBatchHash: sheet.batchHash,
+      finalSelections: global.selections.length,
+      provisionalSelections: {},
+      unresolved: [],
+      unresolvedDetails: {},
+      coverage: {total: orderedNames.length, resolved: global.selections.length, unresolved: 0},
+      solverStatus: global.status,
+      ledgerReconciliation: {kind: "s15-ledger-reconciliation-v1", providerCalls: 0, networkRequests: 0, transmissionOpened: false, ledgerHits, ledgerMisses, adaptiveWidening: false},
+      updatedAt,
+    };
+  } else {
+    // The normal reducer may preserve a deterministic provisional subset, but FINAL selections are
+    // written only after the entire graph is feasible. This keeps an old/overwritten checkpoint
+    // from masquerading as a complete current S15 assignment.
+    const partial = assignPartial(schedulable, {reservedReuseOwners});
+    const provisional = {};
+    for (const chosen of partial.selections || []) {
+      const scored = scoredBeats.get(chosen.name);
+      if (!scored) continue;
+      provisional[chosen.name] = {...assembleSelection(scored, chosen.assetId, chosen.reviewTier).selection, selectionState: "PROVISIONALLY_SELECTED"};
+    }
+    const unresolved = orderedNames.filter(name => !provisional[name]);
+    const unresolvedDetails = Object.fromEntries(unresolved.map(name => {
+      const failure = failures.find(row => row?.name === name);
+      const graphRow = graph.find(row => row.name === name);
+      const reason = failure?.errorClass === "ledger-miss" || !graphRow?.reviewed ? "review_not_completed" : "global_assignment_conflict";
+      return [name, {reason, detail: String(failure?.error || "no complete assignment was proven from current schema-2 ledger evidence").slice(0, 500)}];
+    }));
+    selectionDoc.items = {};
+    selectionDoc.assignmentState = {
+      status: "INCOMPLETE",
+      candidateBatchHash: sheet.batchHash,
+      finalSelections: 0,
+      provisionalSelections: provisional,
+      unresolved,
+      unresolvedDetails,
+      coverage: {total: orderedNames.length, resolved: Object.keys(provisional).length, unresolved: unresolved.length},
+      solverStatus: global.status,
+      ledgerReconciliation: {kind: "s15-ledger-reconciliation-v1", providerCalls: 0, networkRequests: 0, transmissionOpened: false, ledgerHits, ledgerMisses, adaptiveWidening: false},
+      updatedAt,
+    };
+  }
+  flush();
+  console.log(`llm_review_media: ledger reconciliation ${feasible ? "COMPLETE" : "INCOMPLETE"} provider-free; ledgerHits=${ledgerHits}; ledgerMisses=${ledgerMisses}; unresolved=${selectionDoc.assignmentState.unresolved.length}`);
+};
+
 const run = async () => {
   if (!ALL && !FRONTIER_ONLY) {
     if (NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY) {
@@ -3215,6 +3373,10 @@ const run = async () => {
   }
 
   const names = Object.entries(sheet.items || {}).filter(([, record]) => record.outcome === "selected").map(([name]) => name);
+  if (LEDGER_RECONCILE_ONLY) {
+    await runLedgerReconcile(names);
+    return;
+  }
   if (EXACT_SUCCESSOR_RECONCILIATION_MODE) {
     await runExactParentReconciliation(names);
     return;
@@ -3254,7 +3416,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   // the check until after the exact summary is sealed so a drained, valid continuation can finish
   // provider-free even when its old egress capability has already closed.  Any active or non-exact
   // scope still fails closed with the original typed authorization result.
-  if (NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY && !exactEmptyFrontier) {
+  if (NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY && !exactEmptyFrontier && !LEDGER_RECONCILE_ONLY) {
     reviewMetrics.authorizationRequired = true;
     console.error("llm_review_media: authorization-required: no scoped candidate-review transmission authority is active; durable review work remains open and no provider dispatch will be attempted.");
     process.exit(76);
@@ -3297,7 +3459,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   const beatState = new Map();
   // A drained exact scope has no provider tasks and therefore must not be blocked by a shared
   // quota-lock probe.  Keep the preflight for every path that can actually dispatch.
-  const quotaPreflightFailure = reviewNames.length ? quotaLockPreflight() : null;
+  const quotaPreflightFailure = reviewNames.length && !LEDGER_RECONCILE_ONLY ? quotaLockPreflight() : null;
   if (quotaPreflightFailure) {
     console.error(`llm_review_media: ${quotaPreflightFailure.error}`);
     // Preserve the provider-deferred contract only for real provider-rate-limit results. A quota
