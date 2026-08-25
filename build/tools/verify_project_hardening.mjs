@@ -37,6 +37,14 @@ const CRITICAL = [
   "test_worker_scheduler_failure.mjs",
   "test_review_scoring.mjs",
   "test_autopilot_supervisor.mjs",
+  "test_workflow_resume_cursor.mjs",
+  "test_workflow_resume_preflight.mjs",
+  "test_autopilot_workflow_resume_integration.mjs",
+  "test_s15_restored_residual_continuation.mjs",
+  "test_s15_restored_residual_supervisor_handoff.mjs",
+  "test_s15_restored_residual_autopilot_preflight.mjs",
+  "test_semantic_frame_cache.mjs",
+  "test_semantic_frame_cache_entrypoint.mjs",
   "test_recovery_resume.mjs",
   "test_render_bridge.mjs",
   "test_render_input.mjs",
@@ -53,6 +61,9 @@ const STRESS = [
   "test_worker_scheduler_failure.mjs",
   "test_review_scoring.mjs",
   "test_autopilot_supervisor.mjs",
+  "test_workflow_resume_cursor.mjs",
+  "test_workflow_resume_preflight.mjs",
+  "test_autopilot_workflow_resume_integration.mjs",
   "test_recovery_resume.mjs",
   "test_startup_reconcile.mjs",
   "test_lease_pid_reuse.mjs",
@@ -83,8 +94,23 @@ function assertPresent(names) {
   }
 }
 
+function repositoryStatus() {
+  const result = spawnSync("git", ["status", "--porcelain=v1", "--untracked-files=all"], {
+    cwd: ROOT,
+    encoding: "utf8",
+    windowsHide: true,
+    shell: false,
+  });
+  if (result.status !== 0) throw new Error(`git status failed while enforcing test isolation: ${result.stderr || result.error?.message || result.status}`);
+  return String(result.stdout || "").replaceAll("\r\n", "\n").trim();
+}
+
+const initialRepositoryStatus = repositoryStatus();
+if (initialRepositoryStatus) throw new Error(`hardening suite requires a clean repository before execution:\n${initialRepositoryStatus}`);
+
 function runOne(name, round = null) {
   const file = path.join(TOOLS, name);
+  const beforeStatus = repositoryStatus();
   const started = performance.now();
   const result = spawnSync(process.execPath, [file, ...testArgs(name)], {
     cwd: ROOT,
@@ -99,11 +125,23 @@ function runOne(name, round = null) {
     killSignal: "SIGTERM",
   });
   const seconds = (performance.now() - started) / 1000;
-  const status = Number.isInteger(result.status) ? result.status : 1;
   const label = round == null ? name : `${name}#${round}`;
+  const afterStatus = repositoryStatus();
+  const mutation = afterStatus !== beforeStatus ? afterStatus : null;
+  const status = mutation ? 1 : Number.isInteger(result.status) ? result.status : 1;
   const timedOut = result.error?.code === "ETIMEDOUT";
+  if (mutation) console.error(`SOURCE_MUTATION ${label}\n${mutation}`);
   console.log(`${status === 0 ? "PASS" : "FAIL"} ${label} ${seconds.toFixed(2)}s${timedOut ? ` timeout=${TEST_TIMEOUT_MS}ms` : ""}`);
-  return {name, round, seconds, status, timedOut, signal: result.signal || null, error: result.error?.message || null};
+  return {
+    name,
+    round,
+    seconds,
+    status,
+    timedOut,
+    signal: result.signal || null,
+    error: mutation ? `test mutated repository source: ${mutation}` : result.error?.message || null,
+    mutation,
+  };
 }
 
 let plan;
@@ -125,10 +163,19 @@ const results = [];
 if (mode === "stress") {
   for (let round = 1; round <= rounds; round++) {
     console.log(`STRESS_ROUND=${round}/${rounds}`);
-    for (const name of plan) results.push(runOne(name, round));
+    for (const name of plan) {
+      const row = runOne(name, round);
+      results.push(row);
+      if (row.mutation) break;
+    }
+    if (results.at(-1)?.mutation) break;
   }
 } else {
-  for (const name of plan) results.push(runOne(name));
+  for (const name of plan) {
+    const row = runOne(name);
+    results.push(row);
+    if (row.mutation) break;
+  }
 }
 
 const failures = results.filter(row => row.status !== 0);
@@ -140,6 +187,6 @@ for (const row of sorted.slice(0, Math.min(15, sorted.length))) {
 }
 console.log(`HARDENING_SUMMARY mode=${mode} executions=${results.length} passed=${results.length - failures.length} failed=${failures.length} timedOut=${results.filter(row => row.timedOut).length} skippedLive=${skippedLive.length} totalSeconds=${totalSeconds.toFixed(2)}`);
 if (failures.length) {
-  console.error(`FAILED_TESTS=${failures.map(row => `${row.name}${row.round == null ? "" : `#${row.round}`}${row.timedOut ? ":TIMEOUT" : ""}`).join(",")}`);
+  console.error(`FAILED_TESTS=${failures.map(row => `${row.name}${row.round == null ? "" : `#${row.round}`}${row.timedOut ? ":TIMEOUT" : ""}${row.mutation ? ":SOURCE_MUTATION" : ""}`).join(",")}`);
   process.exit(1);
 }

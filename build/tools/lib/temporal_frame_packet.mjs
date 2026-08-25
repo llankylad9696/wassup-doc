@@ -3,28 +3,84 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
+import {createRequire} from "node:module";
 
 export const TEMPORAL_FRAME_PACKET_CONTRACT = "temporal-frame-packet-v1";
 export const TEMPORAL_FRAME_INTERVAL_SEC = 1;
 export const TEMPORAL_FRAME_MAX_COUNT = 16;
 export const TEMPORAL_FRAME_WIDTH = 640;
 
+const require = createRequire(import.meta.url);
 const sha256 = (bytes) => crypto.createHash("sha256").update(bytes).digest("hex");
 const finitePositive = (value) => Number.isFinite(Number(value)) && Number(value) > 0;
+const text = value => String(value ?? "").trim();
+
+function optionalBinaryPackage(name) {
+  try {
+    const loaded = require(name);
+    const candidate = typeof loaded === "string"
+      ? loaded
+      : loaded?.path || loaded?.default?.path || loaded?.default || "";
+    return text(candidate);
+  } catch {
+    return "";
+  }
+}
+
+const STATIC_FFMPEG = optionalBinaryPackage("ffmpeg-static");
+const STATIC_FFPROBE = optionalBinaryPackage("ffprobe-static");
+
+function existingBinary(candidate) {
+  if (!candidate || !path.isAbsolute(candidate)) return "";
+  try { return fs.statSync(candidate).isFile() ? candidate : ""; }
+  catch { return ""; }
+}
 
 function binary(name) {
   const envName = name === "ffmpeg" ? "FFMPEG_PATH" : "FFPROBE_PATH";
-  return process.env[envName] || name;
+  const configured = text(process.env[envName]);
+  if (configured) return configured;
+  const packaged = name === "ffmpeg" ? existingBinary(STATIC_FFMPEG) : existingBinary(STATIC_FFPROBE);
+  if (packaged) return packaged;
+  if (name === "ffprobe") {
+    const ffmpeg = existingBinary(STATIC_FFMPEG);
+    if (ffmpeg) {
+      const extension = path.extname(ffmpeg);
+      const sibling = path.join(path.dirname(ffmpeg), `ffprobe${extension}`);
+      if (existingBinary(sibling)) return sibling;
+    }
+  }
+  return name;
+}
+
+function parseFfmpegDuration(output) {
+  const match = String(output || "").match(/Duration:\s*(\d+):([0-5]\d):([0-5]\d(?:\.\d+)?)/i);
+  if (!match) return null;
+  const durationSec = Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
+  return finitePositive(durationSec) ? durationSec : null;
+}
+
+function probeDurationWithFfmpeg(videoPath, timeoutMs) {
+  const result = spawnSync(binary("ffmpeg"), [
+    "-hide_banner", "-nostdin", "-i", videoPath, "-t", "0", "-f", "null", "-",
+  ], {encoding: "utf8", windowsHide: true, shell: false, timeout: timeoutMs, maxBuffer: 2 * 1024 * 1024});
+  const output = `${String(result.stderr || "")}\n${String(result.stdout || "")}`;
+  const durationSec = parseFfmpegDuration(output);
+  if (durationSec) return durationSec;
+  throw new Error(String(result.error?.message || result.stderr || `exit ${result.status}`).trim());
 }
 
 function probeDuration(videoPath, timeoutMs) {
   const result = spawnSync(binary("ffprobe"), [
     "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", videoPath,
   ], {encoding: "utf8", windowsHide: true, shell: false, timeout: timeoutMs, maxBuffer: 1024 * 1024});
-  if (result.status !== 0) throw new Error(`ffprobe failed: ${String(result.stderr || result.error?.message || "").trim()}`);
-  const durationSec = Number(String(result.stdout || "").trim());
-  if (!finitePositive(durationSec)) throw new Error("ffprobe did not return a positive duration");
-  return durationSec;
+  const durationSec = result.status === 0 ? Number(String(result.stdout || "").trim()) : null;
+  if (finitePositive(durationSec)) return durationSec;
+  const probeError = String(result.stderr || result.error?.message || `exit ${result.status}`).trim();
+  try { return probeDurationWithFfmpeg(videoPath, timeoutMs); }
+  catch (fallbackError) {
+    throw new Error(`ffprobe failed: ${probeError || "no positive duration"}; ffmpeg fallback failed: ${String(fallbackError?.message || fallbackError)}`);
+  }
 }
 
 /**
@@ -93,4 +149,3 @@ export function buildTemporalFramePacket({
     }
   }
 }
-

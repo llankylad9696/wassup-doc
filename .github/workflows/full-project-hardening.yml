@@ -1,10 +1,13 @@
 name: Full project hardening
 
 on:
+  workflow_dispatch:
+  push:
+    branches:
+      - codex/s15-s30-production-readiness
   pull_request:
     branches:
       - main
-  workflow_dispatch:
 
 permissions:
   contents: read

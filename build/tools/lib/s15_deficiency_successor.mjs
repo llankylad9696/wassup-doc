@@ -139,6 +139,11 @@ function normalizeCurrent(current = {}, parent, root = null, {allowMissingSelect
     selectionsPath: canonicalRelative(current.selectionsPath || "assets/history/_review/selections.json"),
     solverGraphPath: canonicalRelative(current.solverGraphPath || ""),
   };
+  // Exact solver continuations must hydrate the durable parent assignment before merging newly
+  // admitted frontier edges. Older non-successor preparations may not carry this projection, so
+  // keep it optional at the generic normalization boundary; the exact solver itself fails closed
+  // when the source-successor manifest omits it.
+  if (current.parentAssignmentSha256 != null) normalized.parentAssignmentSha256 = assertIdentityHash(current.parentAssignmentSha256, "parent assignment hash");
   if (!/^EP\d{3}$/.test(normalized.episode) || normalized.stage !== "S15") throw new Error("S15 deficiency successor current identity is foreign to an EPxxx/S15 stage");
   if (parent?.batchHash && normalized.batchHash !== lower(parent.batchHash)) throw new Error("S15 deficiency successor current batch is not the parent batch");
   if (root) {

@@ -1,260 +1,209 @@
 #!/usr/bin/env node
-// SEMANTIC FRAME QA (2026-07-14, Codex-incident remediation, Fix 5 — architecture doc step 3,
-// now MANDATORY). Every pre-existing gate checks a proxy (file exists, contrast ratio, class
-// name); none asks "does the frame the viewer sees MATCH the beat's stated intent?" — which is
-// exactly how 251 metadata plates shipped through a 10/10 gate pass. This tool has two halves:
-//   HARD-CODE HALF (this file): extracts one real rendered frame at each beat window's midpoint
-//     (ffmpeg, from the chapter render.mp4) into build/semantic_qa/<EP>/ and writes
-//     review_sheet.json mapping frame → beat intent (viewer_takeaway / must_show / avoid /
-//     visual_intent from final.json). `--verify` then refuses unless build/semantic_qa_pass.json
-//     exists, covers ALL beats, contains zero FAILs, and every verdict carries a substantive note.
-//   AGENT-JUDGMENT HALF (not this file): the verifying agent LOOKS at each frame, judges it
-//     against the recorded intent, and writes semantic_qa_pass.json entries
-//     {beat, frame, verdict: "PASS"|"FAIL", note}. The judgment cannot be automated honestly on
-//     this hardware — but coverage can be enforced: NO COVERAGE, NO CONCAT (visualqa stamp and
-//     pipeline.contract's visualqa step both require --verify to pass).
-// Usage:
-//   node build/tools/audit_semantic_frames.mjs <EPxxx>            # extract frames + sheet
-//   node build/tools/audit_semantic_frames.mjs <EPxxx> --verify   # enforce coverage/verdicts
-import fs from "node:fs";
-import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
-verifyGateIntegrity("audit_semantic_frames.mjs");
-import path from "node:path";
 import crypto from "node:crypto";
-import { execFileSync } from "node:child_process";
-import { loadWords, tokenize } from "./lib/transcript_cue.mjs";
-import { readItemStructure } from "./lib/item_structure.mjs";
+import fs from "node:fs";
+import path from "node:path";
+import {spawnSync} from "node:child_process";
+import {fileURLToPath} from "node:url";
+
+import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {readItemStructure} from "./lib/item_structure.mjs";
+import {
+  SEMANTIC_FRAME_EXTRACTION_CONTRACT,
+  reusableSemanticFrameRow,
+  semanticFrameExtractionIdentity,
+} from "./lib/semantic_frame_cache.mjs";
+
+verifyGateIntegrity("audit_semantic_frames.mjs");
 
 const ROOT = process.cwd();
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const CORE = path.join(HERE, "audit_semantic_frames_core.mjs");
+const CORE_GIT_BLOB_SHA = "9b4688fbd8d03737a90833be70ebf563ef605c54";
 const argv = process.argv.slice(2);
-const EP = (argv.find(a => /^EP\d{3}$/i.test(a)) || process.env.EPISODE_ID || "").toUpperCase();
-if (!EP) { console.error("usage: audit_semantic_frames.mjs <EPxxx> [--verify]"); process.exit(2); }
-const QA_DIR = path.join(ROOT, "build", "semantic_qa", EP);
-const SHEET = path.join(QA_DIR, "review_sheet.json");
-const PASS = path.join(ROOT, "build", "semantic_qa_pass.json");
+const EP = (argv.find(value => /^EP\d{3}$/i.test(value)) || process.env.EPISODE_ID || "").toUpperCase();
+const QA_DIR = EP ? path.join(ROOT, "build", "semantic_qa", EP) : null;
+const SHEET = QA_DIR ? path.join(QA_DIR, "review_sheet.json") : null;
 
-const GENERIC_FILLER = new Set(["ok", "okay", "good", "fine", "x", "-", "n/a", "na", "yes", "no",
-  "looks good", "correct", "valid", "done", "fits", "works", "matches", "matches intent", "pass"]);
-const hasSubstance = (s, minLen = 25) => typeof s === "string" && s.trim().length >= minLen && !GENERIC_FILLER.has(s.trim().toLowerCase());
 const sha256 = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const gitBlobSha = file => {
+  const bytes = fs.readFileSync(file);
+  return crypto.createHash("sha1").update(Buffer.from(`blob ${bytes.length}\0`)).update(bytes).digest("hex");
+};
+const inside = file => {
+  const base = path.resolve(ROOT);
+  const target = path.resolve(file);
+  return target !== base && target.startsWith(`${base}${path.sep}`);
+};
+const readJson = file => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+const atomicJson = (file, value) => {
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
+  fs.renameSync(temp, file);
+};
 
-// ANTI-RUBBER-STAMP CONTROL #1 (2026-07-26): a machine reviewer (DeepSeek/Gemini via llm_client.mjs)
-// can satisfy the 25-char + filler check with fluent-sounding but unobserved prose. Require the note
-// to name concrete on-screen content, the bound intent, and the reasoning connecting them -- a model
-// that did not actually look at the frame cannot produce a plausible "shows:" clause under scrutiny.
-const OBSERVATION_FORMAT = /^shows:\s*(.+?)\s*\|\s*intent:\s*(.+?)\s*\|\s*verdict because:\s*(.+)$/i;
-function hasObservationFormat(note) {
-  const m = OBSERVATION_FORMAT.exec(String(note || "").trim());
-  if (!m) return false;
-  return [m[1], m[2], m[3]].every(part => part.trim().length >= 8);
+function assertCore() {
+  if (!fs.existsSync(CORE) || !fs.statSync(CORE).isFile()) throw new Error("semantic frame core implementation is missing");
+  const observed = gitBlobSha(CORE);
+  if (observed !== CORE_GIT_BLOB_SHA) throw new Error(`semantic frame core implementation drifted (${observed})`);
 }
 
-// ANTI-RUBBER-STAMP CONTROL #3 (2026-07-26): this stage REQUIRES VISION (it exists because "does the
-// frame match intent" cannot be judged from metadata). A verdict's authoredBy.model must be in
-// llm_routing.json's multimodalModels[], or be Claude itself (Claude is presumed to have actually
-// looked -- it is also the spot-audit control, so it cannot rubber-stamp its own audit). This makes
-// "a text-only model signed off on a picture" structurally impossible, not just against convention.
-function loadMultimodalModels() {
+function runCore() {
+  const child = spawnSync(process.execPath, [CORE, ...argv], {
+    cwd: ROOT,
+    env: process.env,
+    stdio: "inherit",
+    shell: false,
+  });
+  if (child.error) throw child.error;
+  return Number.isInteger(child.status) ? child.status : 1;
+}
+
+function currentLineage() {
+  const scriptFile = path.join(ROOT, "scripts", EP, "beats.json");
+  const storyboardFile = path.join(ROOT, "build", "storyboard", "final.json");
+  if (!inside(scriptFile) || !inside(storyboardFile) || !fs.existsSync(scriptFile) || !fs.existsSync(storyboardFile)) {
+    throw new Error("semantic frame cache cannot bind current script/storyboard lineage");
+  }
+  const scriptDoc = readJson(scriptFile);
+  const storyboardDoc = readJson(storyboardFile);
+  const source = `scripts/${EP}/beats.json`;
+  const structure = readItemStructure({
+    beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc?.beats,
+    source,
+  });
+  const byBeatId = new Map((Array.isArray(storyboardDoc?.beats) ? storyboardDoc.beats : [])
+    .map(beat => [String(beat?.id || ""), beat])
+    .filter(([beatId]) => beatId));
+  if (!byBeatId.size) throw new Error("semantic frame cache cannot bind an empty storyboard");
+  return {structure, byBeatId};
+}
+
+function currentSourceHashesMatch(sheet) {
+  const entries = Object.entries(sheet?.sourceHashes || {});
+  if (!entries.length) return false;
+  return entries.every(([relative, expected]) => {
+    const file = path.resolve(ROOT, String(relative || ""));
+    return inside(file) && fs.existsSync(file) && fs.statSync(file).isFile() && /^[a-f0-9]{64}$/i.test(String(expected || "")) && sha256(file) === String(expected).toLowerCase();
+  });
+}
+
+function exactCacheHit() {
+  if (!EP || !SHEET || !fs.existsSync(SHEET)) return null;
+  let sheet, lineage;
   try {
-    const routing = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
-    return new Set(routing.multimodalModels || []);
-  } catch {
-    return new Set();
+    sheet = readJson(SHEET);
+    lineage = currentLineage();
+  } catch { return null; }
+  if (sheet.schemaVersion !== 3 || sheet.episode !== EP || !String(sheet.producerRunId || "").trim() ||
+      sheet.extractionContract !== SEMANTIC_FRAME_EXTRACTION_CONTRACT || !currentSourceHashesMatch(sheet) ||
+      !Array.isArray(sheet.frames) || !sheet.frames.length) return null;
+  for (const row of sheet.frames) {
+    const frameFile = path.resolve(ROOT, String(row?.frame || ""));
+    const renderFile = path.join(ROOT, "videos", EP, "chapters", String(row?.chapter || ""), "render.mp4");
+    const storyboardBeat = lineage.byBeatId.get(String(row?.beat || ""));
+    const scriptBeatId = String(storyboardBeat?.scriptBeatId || "");
+    if (!scriptBeatId || String(row?.scriptBeatId || "") !== scriptBeatId) return null;
+    if (!inside(frameFile) || !inside(renderFile) || !fs.existsSync(frameFile) || !fs.existsSync(renderFile)) return null;
+    const currentFrameSha256 = sha256(frameFile);
+    const currentRenderSha256 = sha256(renderFile);
+    if (currentRenderSha256 !== String(row.chapterRenderSha256 || "").toLowerCase()) return null;
+    let extractionInputSha256;
+    try {
+      extractionInputSha256 = semanticFrameExtractionIdentity({
+        beat: row.beat,
+        frame: row.frame,
+        chapter: row.chapter,
+        chapterRenderSha256: currentRenderSha256,
+        window: row.window,
+        midpoint: row.midpoint,
+        localTimestamp: row.localTimestamp,
+        intent: row.intent,
+      });
+    } catch { return null; }
+    if (!reusableSemanticFrameRow({
+      priorRow: row,
+      expectedRow: {...row, extractionInputSha256},
+      currentFrameSha256,
+    })) return null;
   }
+  return sheet;
 }
 
-const finalP = path.join(ROOT, "build", "storyboard", "final.json");
-if (!fs.existsSync(finalP)) { console.error("no build/storyboard/final.json — semantic QA needs the locked plan"); process.exit(1); }
-const finalDoc = JSON.parse(fs.readFileSync(finalP, "utf8"));
-const beats = finalDoc.beats || [];
-
-if (argv.includes("--verify")) {
-  if (!fs.existsSync(SHEET)) { console.error(`✘ SEMANTIC QA: no ${path.relative(ROOT, SHEET)} — run audit_semantic_frames.mjs ${EP} first (extract frames), then review them`); process.exit(1); }
-  if (!fs.existsSync(PASS)) { console.error(`✘ SEMANTIC QA: no build/semantic_qa_pass.json — the verifying agent must review EVERY extracted frame against its beat intent and record {beat, frame, verdict, note}. No coverage, no concat.`); process.exit(1); }
-  let sheet, pass;
-  try { sheet = JSON.parse(fs.readFileSync(SHEET, "utf8")); pass = JSON.parse(fs.readFileSync(PASS, "utf8")); }
-  catch { console.error("✘ SEMANTIC QA: review_sheet.json / semantic_qa_pass.json unreadable"); process.exit(1); }
-  if (pass.episode !== EP) { console.error(`✘ SEMANTIC QA: semantic_qa_pass.json is for "${pass.episode}", current episode is ${EP}`); process.exit(1); }
-  const verdicts = Array.isArray(pass.verdicts) ? pass.verdicts : [];
-  const byBeat = new Map(verdicts.map(v => [v.beat, v]));
-  const errs = [];
-  if (sheet.episode !== EP) errs.push(`review sheet belongs to ${sheet.episode || "unknown"}, not ${EP}`);
-  if (pass.reviewSheetSha256 !== sha256(SHEET)) errs.push("semantic pass is not bound to the exact current review_sheet.json hash");
-  // ANTI-RUBBER-STAMP CONTROL #4 (producer != reviewer, 2026-07-26): this was the one review stage
-  // in the whole pipeline with no code-enforced independence check -- it relied on procedural
-  // instruction only. Now matches the other seven independent-review gates exactly.
-  const reviewerRunId = String(pass.reviewerRunId || "");
-  if (!reviewerRunId) errs.push("semantic_qa_pass.json is missing reviewerRunId -- review must run through stage_runner, not be hand-authored outside a stage");
-  else if (!sheet.producerRunId) errs.push("review_sheet.json is missing producerRunId -- frame extraction must run through stage_runner (STAGE_RUN_ID) so producer/reviewer independence can be verified");
-  else if (reviewerRunId === sheet.producerRunId) errs.push("semantic QA review must be a separate machine-issued stage from frame extraction (producerRunId === reviewerRunId)");
-  const multimodalModels = loadMultimodalModels();
-  if (verdicts.length !== (sheet.frames || []).length || byBeat.size !== verdicts.length) errs.push("verdict list must contain exactly one unique entry for every review-sheet frame");
-  for (const [relative, expected] of Object.entries(sheet.sourceHashes || {})) {
-    const file = path.join(ROOT, relative);
-    if (!fs.existsSync(file) || sha256(file) !== expected) errs.push(`source changed after frame extraction: ${relative}`);
-  }
-  for (const row of sheet.frames || []) {
-    const v = byBeat.get(row.beat);
-    const frameFile = path.join(ROOT, row.frame);
-    if (!fs.existsSync(frameFile) || sha256(frameFile) !== row.frameSha256) errs.push(`beat ${row.beat}: extracted frame is missing or changed after review-sheet creation`);
-    if (!v) { errs.push(`beat ${row.beat}: NO verdict recorded — every extracted frame must be reviewed`); continue; }
-    if (v.frame !== row.frame || v.frameSha256 !== row.frameSha256) errs.push(`beat ${row.beat}: verdict is not bound to the exact reviewed frame path/hash`);
-    if (v.verdict !== "PASS" && v.verdict !== "FAIL") errs.push(`beat ${row.beat}: verdict "${v.verdict}" invalid`);
-    if (v.verdict === "FAIL") errs.push(`beat ${row.beat}: verdict FAIL — "${v.note || ""}" (fix the visual, re-render, re-review)`);
-    if (!hasSubstance(v.note)) errs.push(`beat ${row.beat}: verdict note missing/too thin ("${v.note || ""}") — say WHAT is on the frame and WHY it satisfies viewer_takeaway/must_show/avoid, >=25 chars of real observation`);
-    if (!hasObservationFormat(v.note)) errs.push(`beat ${row.beat}: verdict note must follow "shows: <concrete elements visible> | intent: <bound intent> | verdict because: <reasoning>" — a model that did not look cannot produce this format`);
-    // CONTROL #2: provenance required on every verdict.
-    if (!v.authoredBy || typeof v.authoredBy !== "object") errs.push(`beat ${row.beat}: verdict missing authoredBy provenance {provider, model, ...}`);
-    else if (v.authoredBy.provider !== "claude" && !multimodalModels.has(v.authoredBy.model)) errs.push(`beat ${row.beat}: verdict authored by non-multimodal model "${v.authoredBy.model}" for a VISION-required stage -- structurally forbidden`);
-  }
-  // freshness: verdicts must postdate the frames they judge
-  if (fs.existsSync(PASS) && fs.existsSync(SHEET) && fs.statSync(PASS).mtimeMs < fs.statSync(SHEET).mtimeMs)
-    errs.push("semantic_qa_pass.json is OLDER than review_sheet.json — frames were re-extracted after the review; re-review the current frames");
-  if (errs.length) { for (const e of errs) console.error("  ✘ SEMANTIC QA: " + e); console.error(`\n✘ semantic QA verification failed (${errs.length})`); process.exit(1); }
-  console.log(`✓ semantic QA: ${sheet.frames.length} beat frames all reviewed, zero FAILs, substantive notes`);
-  process.exit(0);
+function augmentCurrentSheet() {
+  const sheet = readJson(SHEET);
+  const lineage = currentLineage();
+  const dataFile = path.join(ROOT, "build", "data.mjs");
+  const data = fs.readFileSync(dataFile, "utf8");
+  const chapterStarts = new Map([...data.matchAll(/id:\s*['"](ch[^'"]+)['"],\s*start:\s*([\d.]+),\s*end:\s*([\d.]+)/g)]
+    .map(match => [match[1], Number(match[2])]));
+  const frames = (sheet.frames || []).map(row => {
+    const chapter = String(row?.chapter || "");
+    const chapterStart = chapterStarts.get(chapter);
+    const renderFile = path.join(ROOT, "videos", EP, "chapters", chapter, "render.mp4");
+    const storyboardBeat = lineage.byBeatId.get(String(row?.beat || ""));
+    const scriptBeatId = String(storyboardBeat?.scriptBeatId || "");
+    if (!scriptBeatId) throw new Error(`semantic frame cache cannot bind scriptBeatId for ${row?.beat || "unknown beat"}`);
+    if (!Number.isFinite(chapterStart) || !inside(renderFile) || !fs.existsSync(renderFile)) {
+      throw new Error(`semantic frame cache cannot bind chapter render: ${chapter || "unknown"}`);
+    }
+    const chapterRenderSha256 = sha256(renderFile);
+    const localTimestamp = Number(row.midpoint) - chapterStart;
+    const extractionInputSha256 = semanticFrameExtractionIdentity({
+      beat: row.beat,
+      frame: row.frame,
+      chapter,
+      chapterRenderSha256,
+      window: row.window,
+      midpoint: row.midpoint,
+      localTimestamp,
+      intent: row.intent,
+    });
+    const item = lineage.structure.byBeatId.get(scriptBeatId);
+    return {
+      ...row,
+      scriptBeatId,
+      ...(item ? {itemGroup: item.itemGroup, displayRank: item.displayRank} : {}),
+      chapterRenderSha256,
+      localTimestamp,
+      extractionInputSha256,
+    };
+  });
+  const next = {
+    ...sheet,
+    schemaVersion: 3,
+    extractionContract: SEMANTIC_FRAME_EXTRACTION_CONTRACT,
+    extractionCachedAt: new Date().toISOString(),
+    frames,
+  };
+  atomicJson(SHEET, next);
+  return next;
 }
 
-// ---------- extraction ----------
-const dataP = path.join(ROOT, "build", "data.mjs");
-const dataSrc = fs.existsSync(dataP) ? fs.readFileSync(dataP, "utf8") : "";
-// QUOTE-STYLE FIX (2026-07-20, same bug and fix as pipeline.contract.mjs's identical regex):
-// data.mjs's CHAPTERS array is authored single-quoted (id: 'ch0_intro'); this regex hardcoded
-// double-quotes only and matched zero entries against a valid export. Accept either quote style.
-const chapters = [...dataSrc.matchAll(/id:\s*['"](ch[^'"]+)['"],\s*start:\s*([\d.]+),\s*end:\s*([\d.]+)/g)]
-  .map(m => ({ id: m[1], start: +m[2], end: +m[3] }));
-const items = [...dataSrc.matchAll(/\bn:\s*(\d+)\b[^\n]*?\bannounce:\s*([\d.]+)[^\n]*?\bend:\s*([\d.]+)/g)]
-  .map(m => ({ n: +m[1], announce: +m[2], end: +m[3] }));
-if (!chapters.length) { console.error("cannot parse CHAPTERS from build/data.mjs — semantic QA needs chapter boundaries"); process.exit(1); }
-const scriptPath = path.join(ROOT, "scripts", EP, "beats.json");
-let structure;
 try {
-  const scriptDoc = JSON.parse(fs.readFileSync(scriptPath, "utf8"));
-  structure = readItemStructure({ beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats, source: `scripts/${EP}/beats.json` });
-} catch (error) { console.error(`✘ SEMANTIC QA: cannot read first-class item structure: ${error.message}`); process.exit(1); }
-const itemByN = new Map(items.map(item => [item.n, item]));
-const structuralFor = (beat) => {
-  const exact = structure.byBeatId.get(beat.scriptBeatId);
-  if (!exact) throw new Error(`SEMANTIC QA: storyboard beat ${beat.id || "(unnamed)"} has missing or unknown scriptBeatId`);
-  return exact;
-};
-
-// word-level transcript for non-item beat anchoring
-// P2e-class fix (2026-07-27): transcribe_aai.mjs always writes audio.json regardless of the
-// source audio file's own name -- TH_Converted.json is never produced (same bug as
-// pipeline.contract.mjs's transcribe check, fixed the same day). This degraded silently to the
-// timelineStartSec/timelineEndSec fallback below rather than crashing, so it went undetected.
-const trP = path.join(ROOT, "videos", EP, "build", "transcript", "audio.json");
-let words = [];
-if (fs.existsSync(trP)) {
-  // 2026-08-06: this file used to carry its OWN copy of the segments[]/transcription[] parsing and
-  // its own word normalization, "matching" lib/transcript_cue.mjs's canonical loadWords() only by
-  // convention -- the exact two-implementations-of-one-rule drift that lib/transcript_cue.mjs's
-  // own header says caused the EP001 74-second timing incident. Call the canonical loader instead,
-  // and normalize cue tokens with the same tokenize() it normalizes words with, so the two sides of
-  // the comparison can no longer diverge. A transcript that exists but cannot be loaded is
-  // reported, not swallowed: it degrades to the locked timelineStartSec fallback below, and any
-  // beat that fallback cannot cover is already a hard fail at the coverage check.
-  try { words = loadWords(trP).words.map(w => ({ t: w.start, w: w.norm })); }
-  catch (error) { console.error(`⚠ SEMANTIC QA: transcript ${path.relative(ROOT, trP)} unusable for cue anchoring (${error.message}) -- falling back to locked storyboard timings`); }
-}
-const findCueStart = (cue) => {
-  const target = tokenize(String(cue || "")).slice(0, 5);
-  if (target.length < 3 || !words.length) return null;
-  for (let i = 0; i + target.length <= words.length; i++) {
-    let ok = true;
-    for (let k = 0; k < target.length; k++) if (words[i + k].w !== target[k]) { ok = false; break; }
-    if (ok) return words[i].t;
-  }
-  return null;
-};
-
-// derive [start,end] windows for every beat
-const windows = [];
-for (let i = 0; i < beats.length; i++) {
-  const b = beats[i];
-  const structural = structuralFor(b);
-  let start = null, end = null;
-  if (structural) {
-    const it = itemByN.get(structural.n);
-    if (it) { start = it.announce; end = it.end; }
-  }
-  if (start == null) start = findCueStart(b.cue);
-  // FALLBACK (2026-07-20): a locked storyboard beat already carries its own real, reviewed
-  // timelineStartSec/timelineEndSec -- the exact field gen.mjs renders from. Prefer it over
-  // guessing when cue-transcript matching can't resolve a window, which happens for legitimately
-  // short cues (e.g. "whole list.", 2 words) that findCueStart's 3-word minimum always rejects
-  // regardless of whether the words actually appear in the transcript (confirmed blocking
-  // safe03_shot020 after EP001's render finally passed).
-  if (start == null && Number.isFinite(Number(b.timelineStartSec))) start = Number(b.timelineStartSec);
-  if (start != null && end == null) {
-    if (Number.isFinite(Number(b.timelineEndSec)) && Number(b.timelineEndSec) > start) {
-      // Real locked end beats the heuristic below whenever it's available -- not just a
-      // last-resort for short-cue beats, a strictly better source for any beat that reaches here.
-      end = Number(b.timelineEndSec);
+  assertCore();
+  if (!EP || !SHEET) {
+    process.exitCode = runCore();
+  } else if (argv.includes("--verify")) {
+    // The pinned core owns freshness verification and rejects a semantic_qa_pass.json that is
+    // OLDER than review_sheet.json; this wrapper deliberately delegates rather than duplicating it.
+    process.exitCode = runCore();
+  } else {
+    const cached = exactCacheHit();
+    if (cached) {
+      console.log(`✓ semantic frame extraction cache: ${cached.frames.length} exact frame(s) reused; review sheet bytes preserved`);
+      process.exitCode = 0;
     } else {
-      let next = null;
-      for (let j = i + 1; j < beats.length && next == null; j++) {
-        const nextStructural = structuralFor(beats[j]);
-        next = nextStructural ? (itemByN.get(nextStructural.n)?.announce ?? null) : findCueStart(beats[j].cue);
+      const status = runCore();
+      if (status !== 0) process.exitCode = status;
+      else {
+        const sheet = augmentCurrentSheet();
+        console.log(`✓ semantic frame extraction cache sealed: ${sheet.frames.length} frame(s), reviewSheetSha256=${sha256(SHEET)}`);
+        process.exitCode = 0;
       }
-      end = next != null && next > start ? next : start + 10;
     }
   }
-  windows.push({ beat: b.id || `beat${i}`, start, end,
-    intent: { viewer_takeaway: b.viewer_takeaway, must_show: b.must_show, avoid: b.avoid, visual_intent: b.visual_intent } });
+} catch (error) {
+  console.error(`audit_semantic_frames: ${error.message}`);
+  process.exitCode = 1;
 }
-const unresolved = windows.filter(w => w.start == null);
-if (unresolved.length) {
-  console.error(`✘ SEMANTIC QA: cannot derive a time window for ${unresolved.length} beat(s): ${unresolved.map(w => w.beat).join(", ")} — cue not found in transcript. Fix the cue anchoring; coverage must be 100% (fail-closed).`);
-  process.exit(1);
-}
-// DUPLICATE BEAT-ID GUARD: each beat's frame is written to <QA_DIR>/<beat>.png -- a duplicate id
-// would silently overwrite the earlier beat's frame with the later beat's, dropping the first
-// beat's coverage while review_sheet.json still (falsely) claims it was reviewed. Fail closed.
-{
-  const seen = new Set(), dupes = new Set();
-  for (const w of windows) { if (seen.has(w.beat)) dupes.add(w.beat); seen.add(w.beat); }
-  if (dupes.size) {
-    console.error(`✘ SEMANTIC QA: duplicate beat id(s) in build/storyboard/final.json: ${[...dupes].join(", ")} — each would overwrite the other's extracted frame. Fix the storyboard's beat ids before extraction.`);
-    process.exit(1);
-  }
-}
-
-fs.mkdirSync(QA_DIR, { recursive: true });
-const frames = [];
-let fails = 0;
-for (const w of windows) {
-  const mid = (w.start + w.end) / 2;
-  const ch = chapters.find(c => mid >= c.start && mid < c.end)
-    || (mid < chapters[0].start ? chapters[0] : chapters[chapters.length - 1]);
-  const mp4 = path.join(ROOT, "videos", EP, "chapters", ch.id, "render.mp4");
-  const framePath = path.join(QA_DIR, `${w.beat}.png`);
-  // Beat ids come from build/storyboard/final.json -- constrain the resulting path to QA_DIR so a
-  // malformed/hostile id (e.g. containing "..") cannot write outside the intended output folder.
-  if (!(framePath === QA_DIR || framePath.startsWith(QA_DIR + path.sep))) {
-    console.error(`✘ SEMANTIC QA: beat id "${w.beat}" produces a frame path outside ${path.relative(ROOT, QA_DIR)} — refusing to write it.`);
-    fails++; continue;
-  }
-  if (!fs.existsSync(mp4)) { console.error(`✘ SEMANTIC QA: ${ch.id}/render.mp4 missing — render before semantic QA`); fails++; continue; }
-  try {
-    execFileSync("ffmpeg", ["-y", "-ss", (mid - ch.start).toFixed(2), "-i", mp4, "-frames:v", "1", framePath], { stdio: "pipe", shell: false });
-    frames.push({ beat: w.beat, frame: path.relative(ROOT, framePath), frameSha256: sha256(framePath), window: [w.start, w.end], midpoint: mid, chapter: ch.id, intent: w.intent });
-    console.log(`  frame ${w.beat} @${mid.toFixed(1)}s (${ch.id})`);
-  } catch (e) { console.error(`✘ SEMANTIC QA: frame extract failed for ${w.beat}: ${e.message.split("\n")[0]}`); fails++; }
-}
-if (fails) { console.error(`\n✘ ${fails} frame(s) could not be extracted — coverage must be 100%`); process.exit(1); }
-const sourceHashes = {};
-// trP (the word-level transcript) is hashed too as of 2026-08-06: every non-item beat's review
-// WINDOW is derived from it by cue search, so a transcript edited after extraction silently moves
-// the windows the reviewer's verdicts were bound to, while --verify -- which only hashed
-// final.json/data.mjs/storyboard_lock.json -- still reported the sources unchanged.
-for (const file of [finalP, dataP, path.join(ROOT, "build", "storyboard_lock.json"), trP]) if (fs.existsSync(file)) sourceHashes[path.relative(ROOT, file)] = sha256(file);
-// producerRunId (CONTROL #4): this is the extraction/producer half's stage identity. --verify below
-// refuses if the reviewer's STAGE_RUN_ID matches this one.
-const producerRunId = String(process.env.STAGE_RUN_ID || "");
-fs.writeFileSync(SHEET, JSON.stringify({ schemaVersion: 2, episode: EP, generatedAt: new Date().toISOString(), producerRunId, sourceHashes, frames }, null, 2));
-console.log(`\n✓ ${frames.length} beat frames → ${path.relative(ROOT, QA_DIR)}; review sheet written.`);
-console.log(`NEXT (agent-judgment half, a SEPARATE stage run from this one): view EACH frame against its intent and write build/semantic_qa_pass.json:`);
-console.log(`  { "episode": "${EP}", "at": "<iso>", "reviewerRunId": "<current STAGE_RUN_ID, must differ from producerRunId ${producerRunId}>", "reviewSheetSha256": "${sha256(SHEET)}", "verdicts": [{ "beat": "...", "frame": "<exact row.frame>", "frameSha256": "<exact row.frameSha256>", "verdict": "PASS"|"FAIL", "note": "shows: <concrete elements actually visible> | intent: <bound intent> | verdict because: <reasoning>", "authoredBy": {"provider": "claude"|"gemini", "model": "...", ...} }] }`);
-console.log(`then: node build/tools/audit_semantic_frames.mjs ${EP} --verify`);

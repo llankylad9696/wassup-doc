@@ -1,15 +1,94 @@
 #!/usr/bin/env node
-import fs from "node:fs";import path from "node:path";
-import {createAi33Client} from "./lib/ai33_client.mjs";import {readJson,writeJson,safeName,timestamp,sha256File} from "./lib/files.mjs";
+import fs from "node:fs";
+import path from "node:path";
+import {createAi33Client} from "./lib/ai33_client.mjs";
+import {readJson,writeJson,safeName,timestamp,sha256File} from "./lib/files.mjs";
 import {requireProductionReady} from "./lib/production_ready.mjs";
 import {validateSfxPlan} from "./validate_sfx_plan.mjs";
+import {
+  normalizedSfxCue,
+  sfxCueContractSha256,
+  sfxGenerationContractSha256,
+  validateSfxGenerationManifest,
+} from "./lib/sfx_generation_manifest.mjs";
+
 const ROOT=process.cwd(),args=process.argv.slice(2),value=name=>{const i=args.indexOf(name);return i>=0?args[i+1]:"";};
-const planFile=path.resolve(ROOT,value("--plan"));if(!value("--plan")||!fs.existsSync(planFile)) throw new Error("Usage: npm run sfx:generate -- --plan build/sfx_generation_plan.json");
-const plan=readJson(planFile),runId=String(process.env.STAGE_RUN_ID||""),agent=String(process.env.PRODUCTION_AGENT||"unknown").toLowerCase();if(!runId||!Array.isArray(plan.cues)) throw new Error("SFX plan requires cues[] (empty is valid) and a machine-issued stage run");
-// The manifest's `episode` is the only thing binding these generated files to an episode; writing
-// `episode: undefined` (JSON.stringify drops it) would hand downstream consumers an unbound manifest.
-if(!/^EP\d{3}$/i.test(String(plan.episode||""))) throw new Error(`SFX plan must name its episode (got ${JSON.stringify(plan.episode)})`);
+const planFile=path.resolve(ROOT,value("--plan"));
+if(!value("--plan")||!fs.existsSync(planFile))throw new Error("Usage: npm run sfx:generate -- --plan build/sfx_generation_plan.json");
+const plan=readJson(planFile),runId=String(process.env.STAGE_RUN_ID||""),agent=String(process.env.PRODUCTION_AGENT||"unknown").toLowerCase();
+if(!runId||!Array.isArray(plan.cues))throw new Error("SFX plan requires cues[] (empty is valid) and a machine-issued stage run");
+if(!/^EP\d{3}$/i.test(String(plan.episode||"")))throw new Error(`SFX plan must name its episode (got ${JSON.stringify(plan.episode)})`);
 validateSfxPlan(plan,ROOT);
-if(plan.cues.length)requireProductionReady(ROOT,"full");const client=plan.cues.length?createAi33Client(ROOT):null,outDir=path.join(ROOT,"assets","audio","sfx");fs.mkdirSync(outDir,{recursive:true});const manifest=[];const usedNames=new Set();
-for(const cue of plan.cues){if(!cue.name||String(cue.text||"").length<15) throw new Error("Each SFX cue needs name and a precise text prompt");if(!Array.isArray(cue.priorMissEvidence)||cue.priorMissEvidence.length<2) throw new Error(`${cue.name}: generated SFX is last-resort; record at least owned-library and Freesound/archive miss evidence`);if(!Number.isFinite(Number(cue.startSec))||Number(cue.startSec)<0||!Number.isFinite(Number(cue.volume))||Number(cue.volume)<=0||Number(cue.volume)>1)throw new Error(`${cue.name}: generated cue requires exact startSec >=0 and volume in (0,1]`);const durationRaw=Number(cue.durationSeconds??5);if(!Number.isFinite(durationRaw)) throw new Error(`${cue.name}: durationSeconds must be a finite number, got ${JSON.stringify(cue.durationSeconds)}`);const duration=Math.max(1,Math.min(22,durationRaw));const promptInfluenceRaw=Number(cue.promptInfluence??0.3);if(!Number.isFinite(promptInfluenceRaw)) throw new Error(`${cue.name}: promptInfluence must be a finite number, got ${JSON.stringify(cue.promptInfluence)}`);const created=await client.postJson("/v1/task/sound-effect",{text:cue.text,duration_seconds:duration,prompt_influence:promptInfluenceRaw,loop:false,model_id:"eleven_text_to_sound_v2"});const complete=await client.poll(created);const urls=client.outputUrls(complete.task);if(!urls.length) throw new Error(`SFX task ${complete.taskId} completed without audio URL`);const baseName=safeName(cue.name);if(usedNames.has(baseName)) throw new Error(`SFX cue name "${cue.name}" collides with another cue after safeName normalization (${baseName}); rename one of them in the plan`);usedNames.add(baseName);const out=path.join(outDir,`${baseName}.mp3`);await client.download(urls[0],out);writeJson(`${out}.task.json`,{taskId:complete.taskId,task:complete.task});manifest.push({name:cue.name,file:path.relative(ROOT,out),fileSha256:sha256File(out),provider:"ai33-eleven-sfx",taskId:complete.taskId,prompt:cue.text,durationSeconds:duration,startSec:Number(cue.startSec),volume:Number(cue.volume),loop:false,priorMissEvidence:cue.priorMissEvidence,intendedBeat:cue.beatId,status:"unreviewed",createdAt:timestamp()});console.log(`SFX READY FOR REVIEW ${cue.name}`)}
-writeJson(path.join(outDir,"generated_sfx_manifest.json"),{schemaVersion:2,episode:plan.episode,plan:path.relative(ROOT,planFile),planSha256:sha256File(planFile),producerAgent:agent,producerRunId:runId,cues:manifest});
+const planSha256=sha256File(planFile),generationContractSha256=sfxGenerationContractSha256({episode:plan.episode,planSha256,cues:plan.cues});
+const outDir=path.join(ROOT,"assets","audio","sfx"),manifestFile=path.join(outDir,"generated_sfx_manifest.json"),reviewFile=path.join(outDir,"generated_sfx_llm_review.json"),attestationFile=path.join(outDir,"generated_sfx_review_attestation.json");
+fs.mkdirSync(outDir,{recursive:true});
+
+const usedNames=new Set();
+for(const cue of plan.cues){
+  const normalized=normalizedSfxCue(cue),baseName=safeName(normalized.name);
+  if(usedNames.has(baseName))throw new Error(`SFX cue name "${cue.name}" collides with another cue after safeName normalization (${baseName}); rename one of them in the plan`);
+  usedNames.add(baseName);
+  if(!Array.isArray(cue.priorMissEvidence)||cue.priorMissEvidence.length<2)throw new Error(`${cue.name}: generated SFX is last-resort; record at least owned-library and Freesound/archive miss evidence`);
+  if(!Number.isFinite(Number(cue.startSec))||Number(cue.startSec)<0||!Number.isFinite(Number(cue.volume))||Number(cue.volume)<=0||Number(cue.volume)>1)throw new Error(`${cue.name}: generated cue requires exact startSec >=0 and volume in (0,1]`);
+}
+
+function insideProject(file){const base=path.resolve(ROOT),target=path.resolve(file);return target!==base&&target.startsWith(`${base}${path.sep}`);}
+function reusableRow(row,cue){
+  if(!row||row.name!==cue.name||row.cueContractSha256!==sfxCueContractSha256(cue)||!row.file||!row.fileSha256)return false;
+  const file=path.resolve(ROOT,row.file);
+  return insideProject(file)&&fs.existsSync(file)&&fs.statSync(file).isFile()&&sha256File(file)===row.fileSha256;
+}
+
+let prior=null;
+try{prior=readJson(manifestFile);}catch{/* no resumable manifest */}
+const sameContract=prior?.schemaVersion===2&&prior.episode===plan.episode&&prior.planSha256===planSha256&&prior.generationContractSha256===generationContractSha256;
+if(sameContract){
+  const complete=validateSfxGenerationManifest({root:ROOT,manifest:prior,episode:plan.episode,planSha256,generationContractSha256,cues:plan.cues});
+  if(complete.ok){console.log(`SFX CANDIDATES REUSED: ${plan.cues.length} cue(s), zero provider calls; ${path.relative(ROOT,manifestFile)} preserved byte-for-byte.`);process.exit(0);}
+}
+
+let manifest;
+if(sameContract){
+  manifest={...prior,status:"in-progress",resumedByRunIds:[...new Set([...(prior.resumedByRunIds||[]),runId])],cues:plan.cues.flatMap(cue=>{const row=prior.cues?.find(item=>item.name===cue.name);return reusableRow(row,cue)?[row]:[];})};
+}else{
+  manifest={schemaVersion:2,status:"in-progress",episode:plan.episode,plan:path.relative(ROOT,planFile),planSha256,generationContractSha256,producerAgent:agent,producerRunId:runId,generatedAt:timestamp(),resumedByRunIds:[],cues:[]};
+}
+for(const stale of [reviewFile,attestationFile])fs.rmSync(stale,{force:true});
+const flush=()=>{manifest.updatedAt=timestamp();writeJson(manifestFile,manifest);};
+const finalize=()=>{
+  manifest.status="complete";
+  manifest.completedAt=timestamp();
+  manifest.cues.sort((a,b)=>a.name.localeCompare(b.name));
+  flush();
+  const finalCheck=validateSfxGenerationManifest({root:ROOT,manifest,episode:plan.episode,planSha256,generationContractSha256,cues:plan.cues});
+  if(!finalCheck.ok)throw new Error(`SFX generation checkpoint is incomplete:\n- ${finalCheck.errors.join("\n- ")}`);
+};
+flush();
+const pending=plan.cues.filter(cue=>!manifest.cues.some(row=>reusableRow(row,cue)));
+if(!pending.length){
+  finalize();
+  console.log(`SFX CHECKPOINT COMPLETE: ${plan.cues.length} cue(s), zero provider calls.`);
+  process.exit(0);
+}
+requireProductionReady(ROOT,"full");
+// Reaching this line proves at least one cue is pending; empty or fully checkpointed plans exit
+// above. Keep the plan-length guard explicit so zero-generation can never instantiate AI33.
+const client=plan.cues.length?createAi33Client(ROOT):null;
+for(const cue of plan.cues){
+  if(manifest.cues.some(row=>reusableRow(row,cue))){console.log(`SFX CHECKPOINT REUSED ${cue.name}`);continue;}
+  const normalized=normalizedSfxCue(cue);
+  const created=await client.postJson("/v1/task/sound-effect",{text:normalized.text,duration_seconds:normalized.durationSeconds,prompt_influence:normalized.promptInfluence,loop:false,model_id:normalized.modelId});
+  const complete=await client.poll(created);
+  const urls=client.outputUrls(complete.task);
+  if(!urls.length)throw new Error(`SFX task ${complete.taskId} completed without audio URL`);
+  const baseName=safeName(cue.name),out=path.join(outDir,`${baseName}.mp3`);
+  await client.download(urls[0],out);
+  writeJson(`${out}.task.json`,{taskId:complete.taskId,cueName:cue.name,cueContractSha256:sfxCueContractSha256(cue),task:complete.task});
+  const row={name:cue.name,file:path.relative(ROOT,out),fileSha256:sha256File(out),cueContractSha256:sfxCueContractSha256(cue),provider:"ai33-eleven-sfx",taskId:complete.taskId,prompt:normalized.text,durationSeconds:normalized.durationSeconds,promptInfluence:normalized.promptInfluence,startSec:normalized.startSec,volume:normalized.volume,loop:false,priorMissEvidence:normalized.priorMissEvidence,intendedBeat:normalized.beatId,status:"unreviewed",createdAt:timestamp()};
+  manifest.cues=manifest.cues.filter(item=>item.name!==cue.name);
+  manifest.cues.push(row);
+  manifest.cues.sort((a,b)=>a.name.localeCompare(b.name));
+  flush();
+  console.log(`SFX READY FOR REVIEW ${cue.name}`);
+}
+finalize();

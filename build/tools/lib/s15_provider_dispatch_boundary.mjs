@@ -7,6 +7,30 @@ const SHA256 = /^[a-f0-9]{64}$/i;
 const text = value => String(value ?? "").trim();
 const lower = value => text(value).toLowerCase();
 
+function bucketSet(values = []) {
+  return [...new Set((Array.isArray(values) ? values : [values]).map(value => text(value)).filter(Boolean))].sort();
+}
+
+function bucketDigest(values = []) {
+  return crypto.createHash("sha256").update(JSON.stringify(bucketSet(values))).digest("hex");
+}
+
+function routeBucketPolicy({expected = {}, selected = {}, summaryRoute = {}} = {}) {
+  const allowed = bucketSet(expected.allowedProviderProjectKeyBuckets?.length
+    ? expected.allowedProviderProjectKeyBuckets
+    : (selected.allowedProviderProjectKeyBuckets?.length
+      ? selected.allowedProviderProjectKeyBuckets
+      : (summaryRoute.allowedProviderProjectKeyBuckets || [])));
+  const digest = text(expected.allowedProviderProjectKeyBucketsDigest
+    || selected.allowedProviderProjectKeyBucketsDigest
+    || summaryRoute.allowedProviderProjectKeyBucketsDigest);
+  const rotationOwner = text(expected.rotationOwner || selected.rotationOwner || summaryRoute.rotationOwner);
+  // Rotation is an explicit route policy, not an inference from set cardinality.  A
+  // one-member sealed set is still rotating when the route names the direct Gemini
+  // adapter (for example, a current bucket B replacing historical bucket A).
+  return {allowed, digest, rotationOwner, rotating: rotationOwner === "direct-gemini-adapter"};
+}
+
 function fail(errorClass, reason, details = {}) {
   return {ok: false, errorClass, reason, ...details};
 }
@@ -138,6 +162,13 @@ export function validateS15ProviderDispatchBoundary({root = process.cwd(), route
     const expectedFingerprint = text(expected.qualificationFingerprint);
     const expectedContract = text(expected.adapterContractVersion || expected.contract);
     const expectedBucket = text(expected.providerProjectKeyBucket);
+    const policy = routeBucketPolicy({expected, selected: adapter, summaryRoute: selected.row});
+    if (policy.allowed.length && policy.digest && policy.digest !== bucketDigest(policy.allowed)) {
+      return fail("s15-review-scope-invalid", "exact provider dispatch bucket-membership digest drifted", {unit: requested, expectedDigest: policy.digest, actualDigest: bucketDigest(policy.allowed)});
+    }
+    if (policy.rotating && (!policy.allowed.length || !SHA256.test(policy.digest) || policy.digest !== bucketDigest(policy.allowed))) {
+      return fail("s15-review-scope-invalid", "explicitly rotating provider dispatch requires a nonempty valid bucket-membership digest", {unit: requested, rotationOwner: policy.rotationOwner, allowedProviderProjectKeyBuckets: policy.allowed, allowedProviderProjectKeyBucketsDigest: policy.digest});
+    }
     const selectedProvider = lower(adapter.provider);
     const selectedModel = text(adapter.model || adapter.actualModel);
     const actualProvider = lower(adapter.actualResolvedProvider || adapter.provider);
@@ -152,10 +183,11 @@ export function validateS15ProviderDispatchBoundary({root = process.cwd(), route
       || (expectedModel && expectedModel !== selectedModel)
       || (expectedFingerprint && expectedFingerprint !== actualFingerprint)
       || (expectedContract && expectedContract !== actualContract)
-      || (expectedBucket && expectedBucket !== actualBucket)) {
+      || (!policy.rotating && expectedBucket && expectedBucket !== actualBucket)
+      || (policy.allowed.length && !policy.allowed.includes(actualBucket))) {
       return fail("resolved-provider-mismatch", "exact provider dispatch selected route provenance differs from sealed route", {expected: {provider: expectedProvider, model: expectedModel, qualificationFingerprint: expectedFingerprint, contract: expectedContract, providerProjectKeyBucket: expectedBucket}, selected: {provider: selectedProvider, model: selectedModel, actualResolvedProvider: actualProvider, actualResolvedModel: actualModel, qualificationFingerprint: actualFingerprint, contract: actualContract, providerProjectKeyBucket: actualBucket}});
     }
-    checked.push({unit: canonical, capability, selected, provider: actualProvider, model: actualModel, qualificationFingerprint: actualFingerprint, adapterContractVersion: actualContract, providerProjectKeyBucket: actualBucket});
+    checked.push({unit: canonical, capability, selected, provider: actualProvider, model: actualModel, qualificationFingerprint: actualFingerprint, adapterContractVersion: actualContract, providerProjectKeyBucket: actualBucket, allowedProviderProjectKeyBuckets: policy.allowed, allowedProviderProjectKeyBucketsDigest: policy.digest || bucketDigest(policy.allowed), rotationOwner: policy.rotationOwner});
   }
   return {ok: true, exact: true, summary, candidates, units: checked, summaryPath, candidatePath};
 }
@@ -168,8 +200,17 @@ export function validateS15ResolvedProvider({boundary, actual = {}} = {}) {
   const model = text(actual.actualResolvedModel || actual.model);
   const fingerprint = text(actual.qualificationFingerprint || actual.routeProvenance?.qualificationFingerprint);
   const bucket = text(actual.providerProjectKeyBucket || actual.routeProvenance?.providerProjectKeyBucket);
+  const contract = text(actual.adapterContractVersion || actual.routeProvenance?.adapterContractVersion);
   if (!provider || !model || provider !== lower(expected.provider) || model !== expected.model) return fail("resolved-provider-mismatch", "provider response resolved identity differs from sealed selected route", {expected, actual});
   if (expected.qualificationFingerprint && fingerprint !== expected.qualificationFingerprint) return fail("resolved-provider-mismatch", "provider response qualification fingerprint differs from sealed selected route", {expected, actual});
-  if (expected.providerProjectKeyBucket && bucket !== expected.providerProjectKeyBucket) return fail("resolved-provider-mismatch", "provider response project/key bucket differs from sealed selected route", {expected, actual});
+  if (expected.adapterContractVersion && contract !== expected.adapterContractVersion) return fail("resolved-provider-mismatch", "provider response adapter contract differs from sealed selected route", {expected, actual});
+  const policy = routeBucketPolicy({expected, selected: expected, summaryRoute: expected});
+  if (policy.digest && policy.digest !== bucketDigest(policy.allowed)) return fail("s15-review-scope-invalid", "provider response bucket-membership digest drifted", {expected, actual});
+  if (policy.rotating && (!policy.allowed.length || !SHA256.test(policy.digest) || policy.digest !== bucketDigest(policy.allowed))) {
+    return fail("s15-review-scope-invalid", "explicitly rotating provider response requires a nonempty valid bucket-membership digest", {expected, actual});
+  }
+  if (policy.rotating ? !policy.allowed.includes(bucket) : (expected.providerProjectKeyBucket && bucket !== expected.providerProjectKeyBucket)) {
+    return fail("resolved-provider-mismatch", "provider response project/key bucket differs from sealed selected route", {expected, actual});
+  }
   return {ok: true};
 }

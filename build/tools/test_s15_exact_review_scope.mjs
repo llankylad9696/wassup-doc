@@ -207,7 +207,7 @@ assert.match(reviewerSource, /FRONTIER_ONLY\s*\?\s*"exact S15 continuation: adap
 assert.match(reviewerSource, /sealedExactFrontierMayProceedProviderFree/, "empty exact scope has an explicit provider-free continuation guard");
 assert.match(reviewerSource, /!reviewNames\.length\s*&&\s*!exactEmptyFrontier/, "non-exact empty frontier still refuses broad fallback");
 assert.match(reviewerSource, /NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY\s*&&\s*!exactEmptyFrontier/, "closed transmission authority is bypassed only for a sealed drained exact scope");
-assert.match(reviewerSource, /const quotaPreflightFailure = reviewNames\.length \? quotaLockPreflight\(\) : null/, "drained exact scope does not probe or block on the quota lock");
+assert.match(reviewerSource, /const quotaPreflightFailure = reviewNames\.length\s*&&\s*!LEDGER_RECONCILE_ONLY\s*\?\s*quotaLockPreflight\(\)\s*:\s*null/, "only active provider work probes the quota lock; drained exact and ledger-only reconciliation remain provider-free");
 assert.match(reviewerSource, /partialSelectionNeedsStoredHydration\(scored, chosen\.assetId\)/, "final stored-only winners use provider-free evidence hydration");
 assert.match(reviewerSource, /assignment selected \$\{chosen\.name\} without admissible stored verdict evidence/, "missing stored winner evidence fails closed");
 assert.match(reviewerSource, /delete selection\.selectionState/, "final stored-only winners cannot retain provisional state");

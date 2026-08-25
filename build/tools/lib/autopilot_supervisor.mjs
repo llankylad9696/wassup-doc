@@ -32,6 +32,7 @@ import {
   proveS15DeficiencySourceQueries,
   activateS15DeficiencySourceQueries,
 } from "./s15_deficiency_successor.mjs";
+import { s15ExactParentAssignmentSha256 } from "./s15_exact_assignment_merge.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
 
@@ -449,6 +450,7 @@ export function s15SolverSourceDeficiencyEligibility({root = process.cwd(), job}
       candidatesPath,
       selectionsPath,
       outOfScopeNames,
+      parentAssignmentSha256: s15ExactParentAssignmentSha256(selections),
     };
     const proof = {
       solverStatus: assignment.solverStatus,
@@ -5998,7 +6000,7 @@ export class AutopilotSupervisor {
       return {nextManifest, frontier, frontierPath, frontierSha256, frontierOrder, newOrderSpecs};
     };
     const executeNewOnlyHandoff = ({currentManifest}) => {
-      const execution = currentManifest.execution || {};
+      let execution = currentManifest.execution || {};
       const status = String(execution.newOnlyFrontierStatus || "");
       if (!["materialization-pending", "materialization-exhausted", "review-pending", "solver-pending", "solver-complete"].includes(status)) return null;
       const frontierPath = String(execution.newOnlyFrontierPath || "").replaceAll("\\", "/");
@@ -6373,12 +6375,36 @@ export class AutopilotSupervisor {
         // solver so a stale dependency-blocked projection can reopen only the matching exact
         // reviewed-edges-only solver, without replaying any review unit.
         reconcileWorkOrders({root: this.root, episode: job.episode, jobId: job.jobId, recoveryToken: currentManifest.recoveryToken});
-        const solver = storeNow().orders?.[execution.solverOrderId];
+        let solver = storeNow().orders?.[execution.solverOrderId];
         if (!solver || solver.inputs?.recoveryId !== currentManifest.recoveryId || solver.inputs?.recoveryToken !== currentManifest.recoveryToken || solver.inputs?.newOnly !== true) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: "new-only-solver-order-foreign", workerCalls: 0, manifestPath};
-        if (solver.status !== WorkOrderState.READY) return {handled: true, status: "s15-source-deficiency-solver-pending", workerCalls: 0, manifestPath, orderStatus: solver.status};
+        if (solver.status !== WorkOrderState.READY) {
+          if (![WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(solver.status)) return {handled: true, status: "s15-source-deficiency-solver-pending", workerCalls: 0, manifestPath, orderStatus: solver.status};
+          const continuationId = String(execution.solverContinuationOrderId || "");
+          const existingContinuation = continuationId ? storeNow().orders?.[continuationId] : null;
+          if (existingContinuation) {
+            if (existingContinuation.inputs?.predecessorSolverOrderId !== solver.id || existingContinuation.inputs?.recoveryId !== currentManifest.recoveryId || existingContinuation.inputs?.recoveryToken !== currentManifest.recoveryToken) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: "solver-continuation-identity-mismatch", workerCalls: 0, manifestPath};
+            solver = existingContinuation;
+          } else {
+            const continuation = makeWorkOrder({root: this.root, episode: job.episode, stage: "S15", type: solver.type, inputs: {...solver.inputs, predecessorSolverOrderId: solver.id, exactContinuation: true}, inputHashes: solver.inputHashes || {}, dependencies: solver.dependencies || [], allowedCapabilities: solver.allowedCapabilities || ["global-assignment-solver"], completionContract: solver.completionContract || {validation: "s15-deficiency-new-only-solver-v1", exactFrontierRequired: true, reviewedEdgesOnly: true, broadReplayForbidden: true}});
+            ensureWorkOrders({root: this.root, episode: job.episode, jobId: job.jobId, recoveryToken: currentManifest.recoveryToken, orders: [continuation]});
+            const nextExecution = {...execution, solverOrderId: continuation.id, solverContinuationOrderId: continuation.id, solverPredecessorOrderId: solver.id, solverContinuationCreatedAt: this.timestamp()};
+            currentManifest = {...currentManifest, execution: nextExecution, workOrders: {...(currentManifest.workOrders || {}), ids: [...new Set([...(currentManifest.workOrders?.ids || []), continuation.id])].sort()}};
+            execution = nextExecution;
+            persistManifest(currentManifest, {sourceDeficiencySolverContinuation: {predecessorSolverOrderId: solver.id, solverContinuationOrderId: continuation.id}});
+            solver = loadWorkOrderStore({root: this.root, episode: job.episode, jobId: job.jobId}).orders?.[continuation.id] || continuation;
+          }
+          if (solver.status !== WorkOrderState.READY) return {handled: true, status: "s15-source-deficiency-solver-pending", workerCalls: 0, manifestPath, orderStatus: solver.status, solverOrderId: solver.id, predecessorSolverOrderId: execution.solverPredecessorOrderId || null};
+        }
         claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: solver.id, owner, recoveryToken: currentManifest.recoveryToken});
         const solverPath = String(execution.solverResultPath || solver.inputs?.solverResultPath || `assets/history/_review/s15_deficiency_solver_result.${currentManifest.recoveryId}.${String(currentManifest.frontierDigest).slice(0, 64)}.json`).replaceAll("\\", "/");
-        const step = {id: "s15-deficiency-new-only-solver", kind: "exact-global-assignment-solver", packageScript: "media:review:llm", args: ["--frontier", "--episode", job.episode, "--s15-exact-frontier", frontierPath, "--s15-exact-frontier-sha256", String(execution.newOnlyFrontierSha256 || ""), "--s15-exact-solver-result", solverPath], env: {S15_EXACT_FRONTIER_PATH: frontierPath, S15_EXACT_FRONTIER_SHA256: String(execution.newOnlyFrontierSha256 || "").toLowerCase(), S15_EXACT_NEW_ONLY_FRONTIER: frontierPath, S15_EXACT_NEW_ONLY_FRONTIER_SHA256: String(execution.newOnlyFrontierSha256 || "").toLowerCase(), S15_EXACT_SOLVER_ORDER_ID: solver.id, S15_EXACT_RECOVERY_ID: String(currentManifest.recoveryId), S15_EXACT_RECOVERY_TOKEN: String(currentManifest.recoveryToken), S15_EXACT_FRONTIER_DIGEST: String(currentManifest.frontierDigest), S15_EXACT_SOLVER_RESULT_PATH: solverPath, S15_EXACT_DISPATCH_SUMMARY_PATH: String(execution.successorDispatchSummaryPath || frontier.inferenceRouteSealPath || ""), S15_EXACT_DISPATCH_SUMMARY_SHA256: String(execution.successorDispatchSummarySha256 || frontier.inferenceRouteSealSha256 || "").toLowerCase()}};
+        const parentSelectionsPath = String(currentManifest.current?.selectionsPath || currentManifest.sourceDeficiency?.selectionPath || "assets/history/_review/selections.json").replaceAll("\\", "/");
+        const parentSelectionsFile = path.resolve(this.root, parentSelectionsPath);
+        let currentParentAssignmentSha256 = "";
+        try { currentParentAssignmentSha256 = s15ExactParentAssignmentSha256(readJson(parentSelectionsFile)); } catch { /* package fails closed below */ }
+        const manifestParentAssignmentSha256 = String(currentManifest.current?.parentAssignmentSha256 || "").toLowerCase();
+        const reconstructionRequired = !/^[a-f0-9]{64}$/.test(manifestParentAssignmentSha256) || currentParentAssignmentSha256 !== manifestParentAssignmentSha256;
+        const reconstructionReceiptPath = `assets/history/_review/s15_exact_parent_reconstruction.${currentManifest.recoveryId}.json`;
+        const step = {id: "s15-deficiency-new-only-solver", kind: reconstructionRequired ? "exact-parent-reconciliation-solver" : "exact-global-assignment-solver", packageScript: "media:review:llm", args: ["--frontier", "--episode", job.episode, "--s15-exact-frontier", frontierPath, "--s15-exact-frontier-sha256", String(execution.newOnlyFrontierSha256 || ""), "--s15-exact-solver-result", solverPath], env: {S15_EXACT_FRONTIER_PATH: frontierPath, S15_EXACT_FRONTIER_SHA256: String(execution.newOnlyFrontierSha256 || "").toLowerCase(), S15_EXACT_NEW_ONLY_FRONTIER: frontierPath, S15_EXACT_NEW_ONLY_FRONTIER_SHA256: String(execution.newOnlyFrontierSha256 || "").toLowerCase(), S15_EXACT_SOLVER_ORDER_ID: solver.id, S15_EXACT_RECOVERY_ID: String(currentManifest.recoveryId), S15_EXACT_RECOVERY_TOKEN: String(currentManifest.recoveryToken), S15_EXACT_FRONTIER_DIGEST: String(currentManifest.frontierDigest), S15_EXACT_SOLVER_RESULT_PATH: solverPath, S15_EXACT_PARENT_SELECTIONS_PATH: parentSelectionsPath, S15_EXACT_PARENT_SELECTIONS_SHA256: String(currentManifest.current?.selectionsSha256 || "").toLowerCase(), S15_EXACT_PARENT_ASSIGNMENT_SHA256: reconstructionRequired ? "" : manifestParentAssignmentSha256, S15_EXACT_PARENT_RECONCILIATION: reconstructionRequired ? "1" : "0", S15_EXACT_RECONSTRUCTION_RECEIPT_PATH: reconstructionReceiptPath, S15_EXACT_DISPATCH_SUMMARY_PATH: String(execution.successorDispatchSummaryPath || frontier.inferenceRouteSealPath || ""), S15_EXACT_DISPATCH_SUMMARY_SHA256: String(execution.successorDispatchSummarySha256 || frontier.inferenceRouteSealSha256 || "").toLowerCase()}};
         const result = this.executor.runPackage({root: this.root, episode: job.episode, stage: {id: "S15"}, step, script: step.packageScript, args: step.args, env: step.env});
         if (!result?.ok) { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: solver.id, owner, recoveryToken: currentManifest.recoveryToken, classification: result?.classification || "exact-solver-failed", message: result?.error || "exact new-only solver failed"}); return {handled: true, status: "s15-source-deficiency-solver-failed", workerCalls: 1, manifestPath, error: result?.error || "exact new-only solver failed"}; }
         const normalized = normalizeS15ExactPackageResult(result);
@@ -6387,6 +6413,16 @@ export class AutopilotSupervisor {
         const returnedSolverPath = packageValue?.solverResultPath || step.env.S15_EXACT_SOLVER_RESULT_PATH;
         const solverResult = packageValue?.solverResult || (returnedSolverPath && fs.existsSync(path.resolve(this.root, returnedSolverPath)) ? readJson(path.resolve(this.root, returnedSolverPath)) : null);
         if (!solverResult || solverResult.admittedEdgeCount < 1 || solverResult.reviewedEdgesOnly !== true || solverResult.recoveryId !== currentManifest.recoveryId || solverResult.recoveryToken !== currentManifest.recoveryToken || solverResult.frontierDigest !== currentManifest.frontierDigest || (solverResult.frontierDigest && String(solverResult.frontierDigest).toLowerCase() !== String(frontier.frontierDigest).toLowerCase())) { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: solver.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "solver-result-invalid", message: "new-only solver did not publish an identity-bound residual result"}); return {handled: true, status: "s15-source-deficiency-solver-failed", workerCalls: 1, manifestPath, error: "invalid new-only solver result"}; }
+        if (solverResult.reconstructed === true) {
+          const receiptPath = relativeInside(solverResult.reconstructionReceiptPath);
+          const receiptSha = String(solverResult.reconstructionReceiptSha256 || "").toLowerCase();
+          let receipt = null;
+          try { receipt = receiptPath && fs.existsSync(receiptPath.file) ? readJson(receiptPath.file) : null; } catch { receipt = null; }
+          if (!receiptPath || !receipt || !/^[a-f0-9]{64}$/.test(receiptSha) || sha(receiptPath.file).toLowerCase() !== receiptSha || receipt.kind !== "s15-exact-parent-reconstruction-v1" || receipt.episode !== job.episode || receipt.stage !== "S15" || receipt.batchHash !== String(readJson(candidatesFile)?.batchHash || "") || receipt.recoveryId !== currentManifest.recoveryId || receipt.recoveryToken !== currentManifest.recoveryToken || receipt.frontierDigest !== currentManifest.frontierDigest || receipt.providerCalls !== 0 || receipt.networkRequests !== 0 || receipt.transmissionOpened !== false || solverResult.providerCalls !== 0 || solverResult.networkRequests !== 0 || solverResult.transmissionOpened !== false) {
+            failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: solver.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "reconstruction-receipt-invalid", message: "provider-free parent reconstruction receipt is missing, foreign, drifted, or reports egress"});
+            return {handled: true, status: "s15-source-deficiency-solver-failed", workerCalls: 1, manifestPath, error: "invalid parent reconstruction receipt"};
+          }
+        }
         const persistedSolverPath = String(returnedSolverPath || `assets/history/_review/s15_deficiency_solver_result.${currentManifest.recoveryId}.json`).replaceAll("\\", "/"); const solverFile = path.resolve(this.root, persistedSolverPath); if (!fs.existsSync(solverFile)) atomicJson(solverFile, solverResult);
         completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: solver.id, owner, recoveryToken: currentManifest.recoveryToken, result: {kind: "s15-deficiency-solver-progressed", admittedEdgeCount: solverResult.admittedEdgeCount, residualBefore: solverResult.residualBefore || null, residualAfter: solverResult.residualAfter || null, solverPath: persistedSolverPath}, evidence: [persistedSolverPath, frontierPath]});
         const next = {...currentManifest, execution: {...execution, newOnlyFrontierStatus: "solver-complete", solverResultPath: persistedSolverPath, solverResultSha256: sha(solverFile), solverResult}};

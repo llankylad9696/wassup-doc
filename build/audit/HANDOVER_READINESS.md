@@ -1,79 +1,101 @@
-# Full-project hardening — handover readiness audit
+# Full-project hardening - handover readiness audit
 
-This record summarizes the repository-side audit performed before workstation integration. It is
-observational; executable gates, `production/EXECUTION_MAP.json`, live runtime state and the exact
-GitHub Actions result remain authoritative.
+This record summarizes the repository-side audit for branch
+`codex/s15-s30-production-readiness`. It is observational; executable gates,
+`production/EXECUTION_MAP.json`, live workstation state and the exact GitHub Actions result remain
+authoritative. The operational handover is `HANDOVER_README.md`.
 
 ## Executable contract
 
 - `production/EXECUTION_MAP.json` remains the S01-S30 machine authority.
-- `build/tools/test_production_readiness_registry.mjs` proves the map is a contiguous unique S01-S30
-  sequence and that every package route named by the map exists in `package.json`.
-- `PRODUCTION_EXECUTION_BLUEPRINT.md` is tested as a human projection of that machine map.
-- Normal production entry remains `npm.cmd run autopilot -- --watch`; per-stage commands remain
-  diagnostics, recovery or internal supervisor routes.
-- The readiness registry deliberately keeps the complete real-episode state
-  `NOT_YET_PROVEN`; hosted/offline tests are not relabeled as real S01-S30 completion.
+- `build/tools/test_production_readiness_registry.mjs` proves a contiguous unique S01-S30 sequence
+  and verifies every mapped package route.
+- `PRODUCTION_EXECUTION_BLUEPRINT.md` is regression-tested as the human projection of that map.
+- Normal production entry remains `npm.cmd run autopilot -- --watch`.
+- The readiness registry deliberately keeps complete real-episode status `NOT_YET_PROVEN`; hosted
+  fixture tests are not relabeled as an actual EP002 S30 completion.
 
-## Compatibility/dead-tooling audit
+## S15 audit result
 
-No compatibility alias was removed merely because its filename is historical. EP002 has durable
-lineage that still names the Grocery compatibility entrypoints documented in
-`PORTABILITY_BOUNDARY.md`; their explicit death condition is closure of the active episode lineage.
-Until that condition is true, deleting or renaming them would be a recovery/state migration, not
-cleanup.
+The repaired S15 architecture preserves the restored parent assignment and treats each accepted
+verdict as an additive evidence edge. Stable semantic admissibility identity is separated from
+execution/projection identity. The restored-residual execution bridge can atomically hydrate a
+validated verdict into canonical selections and the ledger with a hash-bound receipt and zero
+network/provider calls. The stable continuation compiler is wired into autopilot preflight and
+refuses duplicate tokens, concurrent compiles and canonical-manifest overwrite.
 
-The execution-map reachability regression is the deletion boundary for mapped package routes: a
-mapped route cannot silently disappear. Conversely, manual aliases that remain documented as
-engineering/recovery diagnostics are not treated as dead only because normal production does not
-invoke them directly.
+The broad ledger reconciliation path, generic replay and exhausted exact continuations remain dead
+strategies. S15 can pass only with complete assignment state, current independent attestation,
+canonical verifier acceptance and S16 entry acceptance.
 
-Repository code search on the reviewed branch returned no `TODO` or `FIXME` hits. Historical prose,
-migration notes and compatibility comments are not executable authorization. Where old sections of
-`PRODUCTION_MASTER.md` remain for provenance, its explicit current override plus the execution map
-and executable gates supersede those sections; do not revive old per-episode approval, sourcing or
-mandatory-revision behavior from historical text.
+## Workflow restart audit result
+
+Workflow work orders are now an actual restart cursor rather than an audit-only side record:
+
+- completed units receive input/output/step-contract checkpoints;
+- raw `EP###` work-order tokens compare against the expanded active episode correctly;
+- drift invalidates the exact unit, later same-stage units and transitive execution-map dependents;
+- independent branches remain reusable;
+- legacy uncheckpointed completions replay once rather than being silently trusted;
+- new completions are sealed after each supervisor pass.
+
+The regression suite includes direct cursor, preflight, autopilot integration and branch-aware
+invalidations.
+
+## Downstream audit result
+
+S16-S30 mapped implementations remain present. The release additionally verifies or hardens:
+
+- reusable media object/cache identity in S16;
+- idempotent S17 residual registration;
+- resumable per-cue S19 music and S20 SFX generation;
+- content-bound S24 slice checkpoints;
+- adaptive, cached and script-lineage-bound S27 semantic review;
+- final S28 verification, S29 atomic delivery completion and S30 non-destructive close.
+
+No source-level downstream P0 remains in the reviewed branch. Real provider, media, credential and
+workstation execution still supply the final live proof.
+
+## CI and source integrity
+
+The hosted workflow runs Windows Node 22 full regression, five-round Windows recovery/concurrency
+stress and Windows Node 24 critical compatibility. Every lane verifies dependency security and/or
+repository source cleanliness. The hardening harness records source status before and after each
+test and identifies the exact mutating test rather than allowing a runtime patch to produce a false
+green result.
+
+Required GitHub Actions are pinned to immutable revisions and workflow permissions are read-only.
+Live/provider tests remain explicit opt-in and cannot accidentally spend quota in offline CI.
+
+## Compatibility and dead tooling
+
+No compatibility alias was removed merely because its filename is historical. Active episode
+lineage may still name Grocery-era entrypoints documented in `PORTABILITY_BOUNDARY.md`; deleting or
+renaming them before that lineage closes would be a state migration, not cleanup.
+
+Execution-map reachability is the deletion boundary for mapped routes. Historical prose and
+migration notes are not executable authorization.
 
 ## External review gateways
 
-The release now contains:
+BluesMinds, AgentRouter and OrcaRouter transport/qualification tooling remains maintenance-only.
+They stay production `UNQUALIFIED` until real key-bound workstation evidence passes. The release
+does not wire an unqualified gateway into S15 or S27. See
+`build/audit/REVIEW_GATEWAY_QUALIFICATION.md`.
 
-- trusted fixed credential destinations for BluesMinds, AgentRouter and OrcaRouter;
-- secret-safe OpenAI-compatible catalog/chat/image transport;
-- explicit requested/actual model identity;
-- bounded inline media;
-- typed auth/credit/cooldown/provider/transport failure classes;
-- a canonical live benchmark producer that binds manifest, adjudication, media, policy, production
-  review-contract and qualification-harness hashes;
-- deterministic threshold scoring and actual-model stability checks;
-- regression coverage in both the full Node 22 suite and Node 24 critical suite.
+## Runtime truth and remaining live requirements
 
-This does **not** make the provider routes production-authoritative. All three remain
-`UNQUALIFIED` in the readiness registry until real key-bound workstation evidence passes, and the
-current release intentionally does not wire an otherwise unwired maintenance adapter into S15/S27.
-See `build/audit/REVIEW_GATEWAY_QUALIFICATION.md`.
+The checked-in cursor is synthetic EP900 fixture state, not the live EP002 boundary. Repository
+integration must preserve and use the workstation's job store, stage journal, runtime maintenance
+evidence, media/review ledger, candidates, selections and generated outputs.
 
-## Documentation reconciliation
+Repository handover is ready only after the exact final branch head has a successful
+`Full project hardening` run. Workstation integration then performs the complete procedure in
+`HANDOVER_README.md`: clean coherent merge, local locked install and full/stress/critical checks,
+architecture/gate/blueprint verification, one audited protected-baseline re-pin when required,
+build-delegation revocation, live EP002 resume, S15 exact hydration/solver verification and
+continuous canonical execution through S30.
 
-The handover authority order is consistent across `AGENTS.md`, `CLAUDE.md`,
-`CROSS_AGENT_HANDOFF.md`, `CODEX_MAIN_INTEGRATION.md`, the execution blueprint, portability boundary
-and readiness registry: executable gate/schema + live machine state > execution map > current master
-override > human blueprint/channel prose/history.
-
-`build/audit/FIXTURE_EPISODE_STATUS.md` correctly describes fixture/CI evidence as contract proof,
-not real provider/episode proof. `PORTABILITY_BOUNDARY.md` correctly keeps Grocery filenames as
-active-episode compatibility aliases rather than universal semantics.
-
-## Remaining workstation/live-only requirements
-
-Repository handover is ready only after the exact final branch head has a successful `Full project
-hardening` workflow. Workstation integration then still must perform the steps in
-`CODEX_MAIN_INTEGRATION.md`: clean coherent merge, local locked install/audit/full+stress+critical and
-architecture/gate/blueprint checks, one canonical protected-baseline re-pin under valid delegated
-build authority when required, delegation revocation, push verification, then canonical resume from
-live state.
-
-Optional external-gateway qualification is separate maintenance work and must use real adjudicated
-current-project evidence. Full engine promotion to `PRODUCTION_PROVEN` is later still: the readiness
-registry requires three complete real episodes across two contexts with zero manual state edits,
-normal source edits, unbounded retries or false completion.
+Full platform promotion to `PRODUCTION_PROVEN` remains later: at least three complete real episodes
+across at least two contexts with no hidden manual state edits, normal-source edits, accepted-progress
+regression, false completion or unbounded retry.

@@ -346,6 +346,31 @@ export function lookupLedgerVerdictByPrompt(root, {
   return null;
 }
 
+// Return only current, reusable rows for an exact provider/content identity. The caller owns
+// contract-specific provenance validation; keeping that policy outside the storage layer avoids
+// teaching the ledger about S15 recovery manifests while still preventing legacy promotion.
+export function lookupLedgerVerdictsByContent(root, {
+  provider, providerId, contentSha256, mediaType,
+}) {
+  if (!provider || (!providerId && !contentSha256) || !/^[a-f0-9]{64}$/i.test(String(contentSha256 || ""))) return [];
+  const db = openLedger(root);
+  if (!db) return [];
+  try {
+    const rows = db.prepare(`
+      SELECT * FROM reviews
+      WHERE provider = ? AND provider_id IS ? AND content_sha256 = ?
+        AND review_eligible = 1 AND legacy = 0
+      ORDER BY last_recorded_at DESC
+    `).all(String(provider), providerId == null ? null : String(providerId), String(contentSha256));
+    return rows
+      .filter(row => !mediaType || !row.media_type || String(row.media_type) === String(mediaType))
+      .map(rowToEntry)
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
 // A transport-only retry may encounter a producer rebind that changes descriptive candidate
 // metadata (query/title) without changing the reviewed bytes or the beat's actual requirements.
 // The exact prompt key above must remain the normal cross-channel authority, so this deliberately
