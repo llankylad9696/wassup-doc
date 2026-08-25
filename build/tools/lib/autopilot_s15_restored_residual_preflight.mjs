@@ -1,4 +1,5 @@
 import {prepareS15RestoredResidualSupervisorHandoff} from "./s15_restored_residual_supervisor_handoff.mjs";
+import {compileS15RestoredResidualStable} from "./s15_restored_residual_stable_compile.mjs";
 import {
   prepareWorkflowResumeCursor,
   sealCurrentWorkflowResumeCursor,
@@ -79,6 +80,7 @@ export function runWithS15RestoredResidualPreflight({
     supervisor,
     authorityResolver,
     dryRun: options?.dryRun === true,
+    compileContinuation: compileS15RestoredResidualStable,
   };
   if (typeof tokenFactory === "function") preflightOptions.tokenFactory = tokenFactory;
   if (typeof now === "function") preflightOptions.now = now;
