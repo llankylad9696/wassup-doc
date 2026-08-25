@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import {pathToFileURL} from "node:url";
 import {hashGateFiles} from "./lib/gate_integrity.mjs";
+import {s15ExactParentAssignmentSha256} from "./lib/s15_exact_assignment_merge.mjs";
 
 const ROOT = process.cwd();
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -88,9 +89,10 @@ function fixtureRoot({semanticReject = false, transportFailure = false} = {}) {
   writeJson(root, shortlistPath, {schemaVersion: 1, episode, batchHash, items: {[allocationId]: [candidateId]}});
 
   const priorItems = {"legacy-allocation-000": {pick: "legacy:prior", authoredBy: {provider: "fixture", model: "prior"}}};
-  const priorAssignment = {status: "INCOMPLETE", candidateBatchHash: batchHash, finalSelections: 0, provisionalSelections: priorItems, unresolved: Object.keys(legacyItems), unresolvedDetails: {}};
+  const priorAssignment = {status: "INCOMPLETE", candidateBatchHash: batchHash, finalSelections: 0, provisionalSelections: priorItems, unresolved: [allocationId, ...Object.keys(legacyItems)], unresolvedDetails: {}};
   const selectionsPath = "assets/history/_review/selections.json";
   writeJson(root, selectionsPath, {schemaVersion: 2, episode, batchHash, items: priorItems, assignmentState: priorAssignment, verifierExclusions: {schemaVersion: 1, episode, batchHash, entries: []}});
+  const parentSelectionsSha256 = sha(fs.readFileSync(path.join(root, selectionsPath)));
 
   const routeFingerprint = "a".repeat(64);
   const providerBucket = `bucket:${sha("fixture-gemini-project").slice(0, 24)}`;
@@ -130,7 +132,7 @@ function fixtureRoot({semanticReject = false, transportFailure = false} = {}) {
   const response = {verifiedContent: "The exact documentary subject is visibly present in the fixture preview.", scorecard: {semantic: score, tone: score, audienceFit: score, editability: score, quality: score}, reason: semanticReject ? "The fixture preview does not substantively support the declared documentary subject." : "The fixture preview visibly supports the declared documentary subject with clear framing.", mustShowEvidence: [{requirement: "the exact documentary subject", evidence: semanticReject ? "The declared subject is not visibly supported." : "The exact documentary subject is clearly visible in frame."}], mustAvoidEvidence: [{exclusion: "a competing subject", verifiedAbsent: true, evidence: "No competing subject appears in the fixture preview."}]};
   fs.writeFileSync(preloadPath, `const response = ${JSON.stringify(response)};\nconst json = async () => ({totalTokens: 1});\nglobalThis.fetch = async (input) => { const url = String(input?.url || input); if (url.includes(":countTokens")) return new Response(JSON.stringify(await json()), {status: 200, headers: {"content-type": "application/json"}}); if (url.includes(":generateContent")) return ${transportFailure ? `new Response(JSON.stringify({error: {message: "fixture provider unavailable"}}), {status: 503, headers: {"content-type": "application/json"}})` : `new Response(JSON.stringify({candidates: [{content: {parts: [{text: JSON.stringify(response)}]}, finishReason: "STOP"}], usageMetadata: {promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2}}), {status: 200, headers: {"content-type": "application/json"}})`}; throw new Error("unexpected fixture provider URL: " + url); };\n`);
 
-  return {root, episode, recoveryId, recoveryToken, frontierDigest, sourceWorkId, allocationId, candidateId, artifactHash, reviewContract, frontierRelative, frontierSha256, successorSummaryRelative, providerFingerprint: routeFingerprint, providerBucket, selectionsPath, priorItems, priorAssignment, legacyItems, stageRunId, stageToken, preloadPath, response};
+  return {root, episode, recoveryId, recoveryToken, frontierDigest, batchHash, sourceWorkId, allocationId, candidateId, artifactHash, reviewContract, frontierRelative, frontierSha256, successorSummaryRelative, providerFingerprint: routeFingerprint, providerBucket, selectionsPath, parentSelectionsSha256, priorItems, priorAssignment, legacyItems, stageRunId, stageToken, preloadPath, response};
 }
 
 function readAdmissibleExactSidecars(fixture) {
@@ -157,7 +159,7 @@ function runFixture(options = {}) {
     else delete candidates.items[fixture.allocationId].candidates[0].sourceWorkId;
     // Isolate the exact solver row from the intentionally incomplete legacy graph. Those rows
     // remain in the batch but are not selected work for this invocation.
-    for (const [name, item] of Object.entries(candidates.items)) if (name !== fixture.allocationId) item.outcome = "unselected";
+    if (!options.reconciliationMode) for (const [name, item] of Object.entries(candidates.items)) if (name !== fixture.allocationId) item.outcome = "unselected";
     fs.writeFileSync(candidatesPath, `${JSON.stringify(candidates, null, 2)}\n`);
 
     const successorPath = path.join(fixture.root, fixture.successorSummaryRelative);
@@ -175,6 +177,14 @@ function runFixture(options = {}) {
     fs.writeFileSync(successorPath, `${JSON.stringify(successor, null, 2)}\n`);
     fs.writeFileSync(frontierPath, `${JSON.stringify(frontier, null, 2)}\n`);
     fixture.frontierSha256 = sha(fs.readFileSync(frontierPath));
+    if (options.reconciliationMode) {
+      const selectionsPath = path.join(fixture.root, fixture.selectionsPath);
+      const selections = JSON.parse(fs.readFileSync(selectionsPath, "utf8"));
+      const selection = {pick: fixture.candidateId, scorecard: {semantic: 9, tone: 9, audienceFit: 9, editability: 9, quality: 9}, reason: "Fixture evidence confirms the exact documentary subject is visibly present and usable.", verifiedContent: "The exact documentary subject is clearly visible in the fixture preview.", reviewTier: "strict", rejected: []};
+      selections.candidateVerdicts = {};
+      selections.assignmentState = {...selections.assignmentState, provisionalSelections: {[fixture.allocationId]: {...selection, selectionState: "PROVISIONALLY_SELECTED"}}, unresolved: [fixture.allocationId, ...Object.keys(fixture.legacyItems)]};
+      fs.writeFileSync(selectionsPath, `${JSON.stringify(selections, null, 2)}\n`);
+    }
   }
   const expectedBucket = options.expectedBucket === null ? "" : (options.expectedBucket || fixture.providerBucket);
   const env = {
@@ -201,6 +211,9 @@ function runFixture(options = {}) {
     S15_EXACT_VERDICT_PATH: "assets/history/_review/fixture-exact-verdict.json",
     S15_EXACT_DISPATCH_SUMMARY_PATH: fixture.successorSummaryRelative,
     S15_EXACT_DISPATCH_SUMMARY_SHA256: sha(fs.readFileSync(path.join(fixture.root, fixture.successorSummaryRelative))),
+    S15_EXACT_PARENT_SELECTIONS_PATH: fixture.selectionsPath,
+    S15_EXACT_PARENT_SELECTIONS_SHA256: fixture.parentSelectionsSha256,
+    S15_EXACT_PARENT_ASSIGNMENT_SHA256: s15ExactParentAssignmentSha256(JSON.parse(fs.readFileSync(path.join(fixture.root, fixture.selectionsPath), "utf8"))),
     S15_EXACT_INFERENCE_PROVIDER: "gemini",
     S15_EXACT_INFERENCE_MODEL: "gemini-3.5-flash-lite",
     S15_EXACT_INFERENCE_ACTUAL_RESOLVED_PROVIDER: "gemini",
@@ -212,6 +225,20 @@ function runFixture(options = {}) {
     S15_EXACT_INFERENCE_ACTUAL_PROVIDER_PROJECT_KEY_BUCKET: options.provenanceMismatch ? "bucket:wrong-project" : fixture.providerBucket,
     NODE_OPTIONS: `${process.env.NODE_OPTIONS || ""} --import=${pathToFileURL(fixture.preloadPath).href}`.trim(),
   };
+  if (options.reconciliationMode) {
+    // Warm the isolated schema-2 ledger through the real exact review path, then emulate the live
+    // overwritten checkpoint by removing only its candidateVerdicts. The reconstruction run below
+    // must recover the target from this eligible ledger row, not from a seeded checkpoint verdict.
+    const warmResult = spawnSync(process.execPath, [path.join(fixture.root, "build/tools/llm_review_media.mjs"), "--frontier", "--episode", fixture.episode], {cwd: fixture.root, env, encoding: "utf8", timeout: 120000});
+    if (warmResult.status !== 0) throw new Error(`fixture ledger warm-up failed: ${warmResult.stderr}\n${warmResult.stdout}`);
+    const selectionsPath = path.join(fixture.root, fixture.selectionsPath);
+    const warmed = JSON.parse(fs.readFileSync(selectionsPath, "utf8"));
+    if (!warmed.candidateVerdicts?.[fixture.allocationId]?.length) throw new Error("fixture ledger warm-up produced no exact verdict");
+    warmed.candidateVerdicts = {};
+    warmed.items = fixture.priorItems;
+    warmed.assignmentState = {...warmed.assignmentState, provisionalSelections: {[fixture.allocationId]: {pick: fixture.candidateId, selectionState: "PROVISIONALLY_SELECTED"}}, unresolved: [fixture.allocationId, ...Object.keys(fixture.legacyItems)]};
+    fs.writeFileSync(selectionsPath, `${JSON.stringify(warmed, null, 2)}\n`);
+  }
   if (options.solverMode) {
     // This mirrors the canonical supervisor solver step: no per-unit source identity is passed;
     // only the sealed frontier and its hash-bound solver result path are supplied.
@@ -222,6 +249,10 @@ function runFixture(options = {}) {
     delete env.S15_EXACT_VERDICT_PATH;
     env.S15_EXACT_SOLVER_ORDER_ID = "fixture-exact-solver-order";
     env.S15_EXACT_SOLVER_RESULT_PATH = "assets/history/_review/fixture-exact-solver-result.json";
+    if (options.reconciliationMode) {
+      env.S15_EXACT_PARENT_RECONCILIATION = "1";
+      env.S15_EXACT_RECONSTRUCTION_RECEIPT_PATH = "assets/history/_review/fixture-exact-parent-reconstruction.json";
+    }
   }
   const result = spawnSync(process.execPath, [path.join(fixture.root, "build/tools/llm_review_media.mjs"), "--frontier", "--episode", fixture.episode], {cwd: fixture.root, env, encoding: "utf8", timeout: 120000});
   const selections = JSON.parse(fs.readFileSync(path.join(fixture.root, fixture.selectionsPath), "utf8"));
@@ -229,7 +260,9 @@ function runFixture(options = {}) {
   const verdict = fs.existsSync(verdictPath) ? JSON.parse(fs.readFileSync(verdictPath, "utf8")) : null;
   const solverPath = path.join(fixture.root, "assets/history/_review/fixture-exact-solver-result.json");
   const solverResult = fs.existsSync(solverPath) ? JSON.parse(fs.readFileSync(solverPath, "utf8")) : null;
-  return {fixture, result, selections, verdict, solverResult, admissibleExactSidecars: readAdmissibleExactSidecars(fixture)};
+  const reconstructionPath = path.join(fixture.root, "assets/history/_review/fixture-exact-parent-reconstruction.json");
+  const reconstructionReceipt = fs.existsSync(reconstructionPath) ? JSON.parse(fs.readFileSync(reconstructionPath, "utf8")) : null;
+  return {fixture, result, selections, verdict, solverResult, reconstructionReceipt, admissibleExactSidecars: readAdmissibleExactSidecars(fixture)};
 }
 
 const success = runFixture({expectedBucket: null});
@@ -266,6 +299,10 @@ assert.equal(solver.result.status, 0, `exact solver with a source-free candidate
 assert.equal(solver.solverResult?.kind, "s15-deficiency-new-only-solver-result-v1");
 assert.equal(solver.solverResult?.admittedEdgeCount, 1);
 assert.equal(solver.solverResult?.admittedEdges?.[0]?.sourceWorkId, solver.fixture.sourceWorkId, "solver sidecar recovers sourceWorkId from the sealed frontier row");
+assert.deepEqual(solver.selections.items, solver.fixture.priorItems, "exact solver preserves unrelated parent final selections");
+assert.equal(solver.selections.assignmentState.provisionalSelections[solver.fixture.allocationId]?.pick, solver.fixture.candidateId, "exact solver merges the newly admitted frontier edge as provisional");
+assert.ok(solver.selections.assignmentState.unresolved.includes("legacy-allocation-193"), "exact solver preserves unrelated parent residual allocations");
+assert.deepEqual(solver.selections.verifierExclusions, {schemaVersion: 1, episode: solver.fixture.episode, batchHash: "b".repeat(64), entries: []}, "exact solver preserves typed parent exclusions");
 
 const ambiguousSolver = runFixture({solverMode: true, solverAmbiguous: true, expectedBucket: null});
 assert.notEqual(ambiguousSolver.result.status, 0, "ambiguous sealed solver tuple fails closed");
@@ -276,6 +313,51 @@ const foreignSolver = runFixture({solverMode: true, solverForeign: true, expecte
 assert.notEqual(foreignSolver.result.status, 0, "foreign sealed solver tuple fails closed");
 assert.doesNotMatch(`${foreignSolver.result.stdout}\n${foreignSolver.result.stderr}`, /wrote exact successor solver result/i);
 assert.equal(foreignSolver.solverResult, null, "foreign solver scope cannot publish an admitted edge");
+
+const reconstructed = runFixture({solverMode: true, reconciliationMode: true, expectedBucket: null});
+assert.equal(reconstructed.result.status, 0, `provider-free exact parent reconstruction must succeed:\n${reconstructed.result.stderr}\n${reconstructed.result.stdout}`);
+assert.equal(reconstructed.solverResult?.reconstructed, true, "solver result records typed provider-free reconstruction");
+assert.equal(reconstructed.solverResult?.providerCalls, 0);
+assert.equal(reconstructed.solverResult?.networkRequests, 0);
+assert.equal(reconstructed.solverResult?.transmissionOpened, false);
+assert.equal(reconstructed.reconstructionReceipt?.kind, "s15-exact-parent-reconstruction-v1");
+assert.equal(reconstructed.reconstructionReceipt?.providerCalls, 0);
+assert.equal(reconstructed.reconstructionReceipt?.transmissionOpened, false);
+assert.equal(reconstructed.reconstructionReceipt?.batchHash, reconstructed.fixture.batchHash);
+assert.equal(reconstructed.selections.assignmentState.provisionalSelections[reconstructed.fixture.allocationId]?.pick, reconstructed.fixture.candidateId, "reconstruction preserves the already-admitted exact target verdict");
+assert.ok(reconstructed.selections.assignmentState.unresolved.includes("legacy-allocation-193"), "ledger misses remain typed unresolved");
+const reconstructionReceiptFile = path.join(reconstructed.fixture.root, "assets/history/_review/fixture-exact-parent-reconstruction.json");
+const reconstructionReceiptSha = sha(fs.readFileSync(reconstructionReceiptFile));
+const restartEnv = {
+  ...process.env,
+  PRODUCTION_AGENT: "agent",
+  STAGE_RUN_ID: reconstructed.fixture.stageRunId,
+  PIPELINE_INTERNAL_TOKEN: reconstructed.fixture.stageToken,
+  PIPELINE_STAGE_OWNER_PID: String(process.pid),
+  EPISODE_ID: reconstructed.fixture.episode,
+  WASSUP_DOC_DATA_DIR: path.join(reconstructed.fixture.root, "data"),
+  GEMINI_API_KEY: "fixture-gemini-key",
+  GEMINI_API_KEY_QUOTA_GROUP: "fixture-gemini-project",
+  S15_EXACT_FRONTIER_PATH: reconstructed.fixture.frontierRelative,
+  S15_EXACT_FRONTIER_SHA256: reconstructed.fixture.frontierSha256,
+  S15_EXACT_NEW_ONLY_FRONTIER: reconstructed.fixture.frontierRelative,
+  S15_EXACT_NEW_ONLY_FRONTIER_SHA256: reconstructed.fixture.frontierSha256,
+  S15_EXACT_RECOVERY_ID: reconstructed.fixture.recoveryId,
+  S15_EXACT_RECOVERY_TOKEN: reconstructed.fixture.recoveryToken,
+  S15_EXACT_FRONTIER_DIGEST: reconstructed.fixture.frontierDigest,
+  S15_EXACT_DISPATCH_SUMMARY_PATH: reconstructed.fixture.successorSummaryRelative,
+  S15_EXACT_DISPATCH_SUMMARY_SHA256: sha(fs.readFileSync(path.join(reconstructed.fixture.root, reconstructed.fixture.successorSummaryRelative))),
+  S15_EXACT_PARENT_SELECTIONS_PATH: reconstructed.fixture.selectionsPath,
+  S15_EXACT_PARENT_SELECTIONS_SHA256: reconstructed.fixture.parentSelectionsSha256,
+  S15_EXACT_PARENT_RECONCILIATION: "1",
+  S15_EXACT_RECONSTRUCTION_RECEIPT_PATH: "assets/history/_review/fixture-exact-parent-reconstruction.json",
+  S15_EXACT_SOLVER_ORDER_ID: "fixture-exact-solver-order",
+  S15_EXACT_SOLVER_RESULT_PATH: "assets/history/_review/fixture-exact-solver-result.json",
+  NODE_OPTIONS: `${process.env.NODE_OPTIONS || ""} --import=${pathToFileURL(reconstructed.fixture.preloadPath).href}`.trim(),
+};
+const restart = spawnSync(process.execPath, [path.join(reconstructed.fixture.root, "build/tools/llm_review_media.mjs"), "--frontier", "--episode", reconstructed.fixture.episode], {cwd: reconstructed.fixture.root, env: restartEnv, encoding: "utf8", timeout: 120000});
+assert.equal(restart.status, 0, `reconstruction restart must reuse the sealed receipt without provider work:\n${restart.stderr}\n${restart.stdout}`);
+assert.equal(sha(fs.readFileSync(reconstructionReceiptFile)), reconstructionReceiptSha, "reconstruction receipt identity is stable across restart");
 
 for (const fixture of [success.fixture, rejection.fixture, provenance.fixture, transport.fixture, solver.fixture, ambiguousSolver.fixture, foreignSolver.fixture]) fs.rmSync(fixture.root, {recursive: true, force: true});
 console.log("test_s15_exact_review_execution: PASS");
