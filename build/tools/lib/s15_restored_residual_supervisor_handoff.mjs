@@ -73,7 +73,15 @@ function exactBoundary({root, job, failure, snapshotPath}) {
 function canonicalState({root, job, authority, validateContinuation, providerFreeEligibility}) {
   const file = inside(root, S15_RECOVERY_CONTINUATION_PATH);
   if (!file || !fs.existsSync(file)) return {exists: false, current: false};
-  if (!fs.statSync(file).isFile()) return {exists: true, current: false, conflict: true, reason: "canonical exact continuation path is not a file"};
+  if (!fs.statSync(file).isFile()) {
+    return {
+      exists: true,
+      current: false,
+      conflict: true,
+      manifestPath: S15_RECOVERY_CONTINUATION_PATH,
+      reason: "canonical exact continuation path is not a file",
+    };
+  }
   try {
     const manifest = readJson(file);
     const identityMatches = manifest?.schemaVersion === 1
@@ -85,7 +93,16 @@ function canonicalState({root, job, authority, validateContinuation, providerFre
       && lower(manifest.batchHash) === S15_RECOVERY_CONTINUATION_BATCH
       && manifest.recoveryId === S15_RECOVERY_CONTINUATION_ID
       && lower(manifest.frontierDigest) === S15_RECOVERY_CONTINUATION_FRONTIER;
-    if (!identityMatches) return {exists: true, current: false, conflict: true, reason: "canonical continuation contains a foreign recovery identity"};
+    if (!identityMatches) {
+      return {
+        exists: true,
+        current: false,
+        conflict: true,
+        manifestPath: S15_RECOVERY_CONTINUATION_PATH,
+        manifest,
+        reason: "canonical continuation contains a foreign recovery identity",
+      };
+    }
     const checked = validateContinuation({
       root,
       job,
@@ -97,17 +114,32 @@ function canonicalState({root, job, authority, validateContinuation, providerFre
       ? providerFreeEligibility({root, manifest, checked, job})
       : {eligible: false, reason: checked?.reason};
     if (checked?.eligible && providerFree?.eligible) {
-      return {exists: true, current: true, conflict: false, manifest, checked, providerFree};
+      return {
+        exists: true,
+        current: true,
+        conflict: false,
+        manifestPath: S15_RECOVERY_CONTINUATION_PATH,
+        manifest,
+        checked,
+        providerFree,
+      };
     }
     return {
       exists: true,
       current: false,
       conflict: true,
+      manifestPath: S15_RECOVERY_CONTINUATION_PATH,
       manifest,
       reason: providerFree?.reason || checked?.reason || "canonical exact continuation failed provider-free validation",
     };
   } catch (error) {
-    return {exists: true, current: false, conflict: true, reason: `canonical exact continuation is malformed: ${error.message}`};
+    return {
+      exists: true,
+      current: false,
+      conflict: true,
+      manifestPath: S15_RECOVERY_CONTINUATION_PATH,
+      reason: `canonical exact continuation is malformed: ${error.message}`,
+    };
   }
 }
 
