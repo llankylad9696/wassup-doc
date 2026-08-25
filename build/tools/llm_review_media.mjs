@@ -2430,6 +2430,7 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
   const rawAvoidEvidence = Array.isArray(parsed.mustAvoidEvidence) ? parsed.mustAvoidEvidence : [];
   const selection = {
     pick: candidate.id,
+    sourceWorkId: exactDispatchUnit ? String(exactDispatchUnit.sourceWorkId || "") : String(candidate?.sourceWorkId || ""),
     reviewAdmissibilityContractSha256: reviewUnitIdentity.reviewAdmissibilityContractSha256,
     reviewExecutionContractSha256: reviewUnitIdentity.reviewExecutionContractSha256,
     selectionProjectionSha256: reviewUnitIdentity.selectionProjectionSha256,
@@ -2818,15 +2819,26 @@ function summarizeBeat({ name, record, results, context, costUsd }) {
   // reviewed, semantically valid candidates -- it failed on scheduling, not on merit -- and dropping
   // its verdicts because no pick emerged is what made that failure look like a sourcing gap. Proven
   // live: item_2_detail_shot001_stock reviewed three candidates, passed them, and persisted nothing.
-  const verdictsOf = (rows) => rows.map((r) => ({
+  const verdictsOf = (rows) => rows.map((r) => {
+    const exactUnit = exactDispatchUnitFor(name, r.candidate);
+    const selection = r.selection || {};
+    const sourceWorkId = String(exactUnit?.sourceWorkId ?? selection.sourceWorkId ?? "");
+    const reviewAdmissibilityContractSha256 = String(exactUnit?.reviewAdmissibilityContractSha256 || selection.reviewAdmissibilityContractSha256 || "").toLowerCase();
+    const reviewExecutionContractSha256 = String(exactUnit?.reviewExecutionContractSha256 || selection.reviewExecutionContractSha256 || "").toLowerCase();
+    const selectionProjectionSha256 = String(exactUnit?.selectionProjectionSha256 || selection.selectionProjectionSha256 || "").toLowerCase();
+    return {
     id: r.candidate.id,
     allocationId: name,
+    sourceWorkId,
     // PROVENANCE AND MEDIA IDENTITY ARE DIFFERENT THINGS. The id says where a candidate came from;
     // the hash says what it actually is. Two fixture ids in this very corpus share one set of bytes,
     // so a reuse cap counted by id let the same visual appear six times while reporting three.
     contentHash: r.candidate.reviewEvidence?.artifactSha256 || null,
     artifactHash: r.candidate.reviewEvidence?.artifactSha256 || null,
     reviewContract: verifierReviewContractFor(name, r.candidate),
+    reviewAdmissibilityContractSha256,
+    reviewExecutionContractSha256,
+    selectionProjectionSha256,
     weighted: r.weighted,
     passesFloor: r.passesFloor,
     passesTolerance: r.passesTolerance,
@@ -2837,8 +2849,9 @@ function summarizeBeat({ name, record, results, context, costUsd }) {
     // Keep the complete validated selection payload in the resumable frontier. This lets a
     // future identical run replay audio/video-specific evidence (audition/window/transformative
     // notes) without reconstructing a partial selection from scorecard-only fields.
-    selection: r.selection,
-  }));
+    selection,
+  };
+  });
   const candidateVerdicts = verdictsOf(scored);
 
   const passing = scored.filter((r) => r.passesFloor);
@@ -3029,6 +3042,14 @@ const edgeKeyForSidecar = row => [String(row?.allocationId || ""), String(row?.c
 
 const writeRestoredResidualVerdict = ({reviewVerdict, reviewSelection}) => {
   if (!RESTORED_RESIDUAL_MODE) return;
+  const sealedUnit = restoredResidualExecution?.summary?.units?.[0];
+  if (!sealedUnit || String(reviewVerdict?.sourceWorkId || "") !== String(sealedUnit.sourceWorkId || "")
+    || String(reviewSelection?.sourceWorkId || "") !== String(sealedUnit.sourceWorkId || "")
+    || String(reviewVerdict?.reviewAdmissibilityContractSha256 || "").toLowerCase() !== String(sealedUnit.reviewAdmissibilityContractSha256 || "").toLowerCase()
+    || String(reviewVerdict?.reviewExecutionContractSha256 || "").toLowerCase() !== String(sealedUnit.reviewExecutionContractSha256 || "").toLowerCase()
+    || String(reviewVerdict?.selectionProjectionSha256 || "").toLowerCase() !== String(sealedUnit.selectionProjectionSha256 || "").toLowerCase()) {
+    throw new Error("restored residual verdict projection is missing or mismatched sealed unit identity");
+  }
   const admission = admitS15RestoredResidualVerdict({execution:restoredResidualExecution,reviewVerdict,reviewSelection,selectionDoc});
   const {unit,expected,actualProvider,actualModel,fingerprint,bucket} = admission;
   const target = path.resolve(ROOT, RESTORED_RESIDUAL_VERDICT_PATH);

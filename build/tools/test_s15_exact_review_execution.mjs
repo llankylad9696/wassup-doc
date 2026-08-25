@@ -401,6 +401,15 @@ assert.equal(success.verdict?.kind, "s15-deficiency-review-verdict-v1");
 assert.equal(success.verdict?.admissible, true);
 assert.equal(success.admissibleExactSidecars.length, 1, "exact review emits one admissible sidecar");
 for (const field of ["recoveryId", "recoveryToken", "frontierDigest", "allocationId", "candidateId", "sourceWorkId", "artifactHash", "reviewContract", "requestedCapability", "route", "requestedProvider", "requestedModel", "actualResolvedProvider", "actualResolvedModel", "qualificationFingerprint", "providerProjectKeyBucket", "selection", "verdict"]) assert.ok(success.verdict?.[field], `sidecar binds ${field}`);
+// The real sealed-unit projection must carry all stable identities at the top level, not only
+// inside selection.  The restored residual admission boundary consumes these exact fields before
+// mutating selections, so a dropped/mismatched identity cannot be rebuilt from the current
+// candidate or an unrelated parent row.  The bridge regression separately exercises the
+// provider-free admission/mismatch path; this assertion proves the producer emitted its inputs.
+for (const field of ["reviewAdmissibilityContractSha256", "reviewExecutionContractSha256", "selectionProjectionSha256"]) assert.match(String(success.verdict?.[field] || ""), /^[a-f0-9]{64}$/, `sidecar binds ${field}`);
+assert.equal(success.verdict?.sourceWorkId, success.fixture.sourceWorkId, "projected verdict binds sealed sourceWorkId");
+assert.equal(success.verdict?.selection?.sourceWorkId, success.fixture.sourceWorkId, "projected selection binds sealed sourceWorkId");
+for (const field of ["reviewAdmissibilityContractSha256", "reviewExecutionContractSha256", "selectionProjectionSha256"]) assert.equal(success.verdict?.selection?.[field], success.verdict?.[field], `selection and verdict agree on ${field}`);
 assert.equal(success.verdict.providerProjectKeyBucket, success.fixture.providerBucket, "sidecar persists the provider-resolved bucket when the presealed expectation is absent");
 assert.deepEqual(success.selections.items, success.fixture.priorItems, "exact review does not mutate global selectionDoc.items");
 assert.deepEqual(success.selections.assignmentState, success.fixture.priorAssignment, "exact review does not mutate assignmentState");
