@@ -21,13 +21,14 @@ import {
   S15_RECOVERY_CONTINUATION_FRONTIER,
   S15_RECOVERY_CONTINUATION_ID,
   S15_RECOVERY_CONTINUATION_PURPOSE,
+  S15_RECOVERY_CONTINUATION_PATH,
   S15_RECOVERY_PROVIDER_ROUTE,
   writeS15RecoveryContinuation,
 } from "./s15_recovery_continuation.mjs";
 
 export const S15_RESTORED_RESIDUAL_EXACT_SUMMARY_KIND = "s15-exact-dispatch-summary";
 export const S15_RESTORED_RESIDUAL_EXACT_SUMMARY_PATH = "build/runtime/maintenance/s15_restored_residual_exact_dispatch_summary.json";
-export const S15_RESTORED_RESIDUAL_CONTINUATION_PATH = "assets/history/_review/typed_review_gap_recovery.restored-residual.json";
+export const S15_RESTORED_RESIDUAL_CONTINUATION_PATH = S15_RECOVERY_CONTINUATION_PATH;
 
 const SHA256 = /^[a-f0-9]{64}$/i;
 const text = value => String(value ?? "").trim();
@@ -379,6 +380,10 @@ export function compileS15RestoredResidualContinuation({
   now = () => new Date().toISOString(),
 } = {}) {
   if (!text(jobId)) fail("canonical supervisor job id is required");
+  const normalizedManifestPath = text(manifestPath).replaceAll("\\", "/");
+  if (normalizedManifestPath !== S15_RECOVERY_CONTINUATION_PATH) {
+    fail(`canonical supervisor manifest path is required: ${S15_RECOVERY_CONTINUATION_PATH}`);
+  }
   const snapshot = readJson(root, snapshotPath, "parent assignment snapshot");
   const candidates = readJson(root, candidatesPath, "candidate batch");
   const selections = readJson(root, selectionsPath, "selection checkpoint");
@@ -444,7 +449,7 @@ export function compileS15RestoredResidualContinuation({
     gapsPath,
     typedRecoveryPath,
     selectionsPath,
-    manifestPath,
+    manifestPath: normalizedManifestPath,
     recoveryId: S15_RECOVERY_CONTINUATION_ID,
     purpose: S15_RECOVERY_CONTINUATION_PURPOSE,
     frontierDigest: S15_RECOVERY_CONTINUATION_FRONTIER,
