@@ -1,0 +1,180 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+import {buildS15RestoredResidualPlan, persistS15RestoredResidualDispatchSummary} from "./lib/s15_restored_residual_plan.mjs";
+
+const hash = value => crypto.createHash("sha256").update(String(value)).digest("hex");
+const episode = ["EP", "900"].join("");
+const batchHash = hash("current-batch");
+const lockedHash = hash("locked-artifact");
+const imageHash = hash("image-artifact");
+const videoHash = hash("video-artifact");
+const candidate = (id, artifactSha256, mediaType = "image") => ({
+  id,
+  provider: "fixture",
+  providerId: id,
+  mediaType,
+  license: "cc0",
+  width: 1920,
+  height: 1080,
+  relevanceScore: 10,
+  reviewContract: "media-review-v4",
+  reviewEvidence: {artifactSha256},
+});
+const selection = id => ({
+  pick: id,
+  selectionState: "PROVISIONALLY_SELECTED",
+  scorecard: {semantic: 9, tone: 9, audienceFit: 9, editability: 9, quality: 9},
+  reason: "This exact current artifact provides a strong and truthful fit for the required visual beat.",
+  verifiedContent: "The reviewed image visibly contains the exact scene described by the current requirement.",
+  mustShowEvidence: [],
+  mustAvoidEvidence: [],
+  rightsVerdict: "cc0",
+  rightsEvidence: "Fixture CC0 provenance was checked against the exact source record.",
+  rejected: [],
+  authoredBy: {provider: "fixture", model: "fixture-reviewer"},
+});
+
+const lockedSelection = selection("fixture:locked");
+const candidates = {
+  schemaVersion: 2,
+  episode,
+  batchHash,
+  items: {
+    locked: {outcome: "selected", mustShow: [], mustAvoid: [], candidates: [candidate("fixture:locked", lockedHash)]},
+    image_gap: {outcome: "selected", mustShow: [], mustAvoid: [], candidates: [candidate("fixture:image", imageHash)]},
+    video_gap: {outcome: "selected", mustShow: [], mustAvoid: [], candidates: [candidate("fixture:video", videoHash, "video")]},
+  },
+};
+const snapshot = {
+  schemaVersion: 1,
+  kind: "s15-parent-assignment-snapshot-v1",
+  episode,
+  currentBatchHash: batchHash,
+  historicalBatchHash: hash("historical-batch"),
+  parentAssignmentSha256: hash("parent-assignment"),
+  parentResidual: {allocationIds: ["image_gap", "video_gap"]},
+  currentCompatibleEdges: [{allocationId: "locked", candidateId: "fixture:locked", evidence: {sha256: lockedHash}}],
+  admittedDeltaEdges: [],
+};
+const baseSelections = {
+  schemaVersion: 2,
+  episode,
+  batchHash,
+  reviewContractSha256: "media-review-v4",
+  candidateVerdicts: {
+    locked: [{id: "fixture:locked", contentHash: lockedHash, weighted: 90, passesFloor: true, passesTolerance: true, selection: lockedSelection, reviewContract: "media-review-v4"}],
+  },
+  verifierExclusions: {entries: []},
+  assignmentState: {
+    status: "INCOMPLETE",
+    candidateBatchHash: batchHash,
+    provisionalSelections: {locked: lockedSelection},
+    unresolved: ["image_gap", "video_gap"],
+    unresolvedDetails: {
+      image_gap: {reason: "review_not_completed", detail: "fixture image gap"},
+      video_gap: {reason: "review_not_completed", detail: "fixture video gap"},
+    },
+  },
+};
+
+const lookups = [];
+const empty = buildS15RestoredResidualPlan({
+  snapshot,
+  candidates,
+  selections: structuredClone(baseSelections),
+  historyManifestRows: [],
+  lookupVerdictsByContent: input => { lookups.push(input.allocationId); return []; },
+});
+assert.deepEqual([...new Set(lookups)].sort(), ["image_gap", "video_gap"], "resolved winners are never queried");
+assert.deepEqual(empty.summary.lockedWinners.map(row => row.allocationId), ["locked"]);
+assert.equal(empty.summary.counts.units, 2);
+assert.equal(empty.summary.counts.imageSemantic, 1);
+assert.equal(empty.summary.counts.temporalVideoReview, 1);
+assert.equal(new Set(empty.summary.units.map(row => [row.allocationId, row.candidateId, row.reviewContract, row.artifactHash].join("\0"))).size, empty.summary.units.length);
+assert.equal(empty.summary.providerCalls, 0);
+assert.equal(empty.summary.networkRequests, 0);
+assert.equal(empty.summary.transmissionOpened, false);
+assert.equal(empty.summary.adaptiveWidening, false);
+assert.equal(empty.summary.broadReplayForbidden, true);
+assert.equal(Object.hasOwn(empty.summary, "recoveryId"), false, "no exhausted recovery identity is consumed");
+assert.deepEqual(empty.summary.unresolvedAllocationIds, ["image_gap", "video_gap"]);
+assert.deepEqual(empty.summary.reviewNotCompletedRows.map(row => row.allocationId), ["image_gap", "video_gap"]);
+assert.deepEqual(empty.summary.allocationsWithNoUsableCandidateEdge, ["image_gap", "video_gap"]);
+assert.equal(empty.summary.externalActionsGenuinelyRequired.length, 2);
+
+const imageLedgerSelection = selection("fixture:image");
+const withLedger = buildS15RestoredResidualPlan({
+  snapshot,
+  candidates,
+  selections: structuredClone(baseSelections),
+  historyManifestRows: [],
+  lookupVerdictsByContent: input => input.contentSha256 === imageHash ? [{verdict: {id: "fixture:image", contentHash: imageHash, weighted: 91, passesFloor: true, passesTolerance: true, selection: imageLedgerSelection, reviewContract: "media-review-v4"}}] : [],
+});
+assert.equal(withLedger.plan.ledger.hits, 1);
+assert.deepEqual(withLedger.summary.units.map(row => row.allocationId), ["video_gap"], "admissible ledger evidence removes an image unit provider-free");
+assert.deepEqual(withLedger.summary.deterministicAssignmentConflictRows.map(row => row.allocationId), ["image_gap"]);
+assert.ok(withLedger.summary.providerFreeActions.some(row => row.allocationId === "image_gap"));
+
+const activeSelections = structuredClone(baseSelections);
+activeSelections.verifierExclusions.entries.push({status: "active", allocationId: "image_gap", candidateId: "fixture:image", artifactHash: imageHash, reviewContract: "media-review-v4"});
+const active = buildS15RestoredResidualPlan({snapshot, candidates, selections: activeSelections, lookupVerdictsByContent: () => []});
+assert.deepEqual(active.summary.units.map(row => row.allocationId), ["video_gap"], "active exclusion is absent from provider-bound units");
+assert.equal(active.summary.sealCounts.excludedUnits, 1);
+
+const supersededSelections = structuredClone(activeSelections);
+supersededSelections.verifierExclusions.entries[0].status = "superseded";
+const superseded = buildS15RestoredResidualPlan({snapshot, candidates, selections: supersededSelections, lookupVerdictsByContent: () => []});
+assert.equal(superseded.summary.counts.units, 2, "superseded exclusion does not block fresh exact work");
+
+const lineageExcludedSelections = structuredClone(baseSelections);
+lineageExcludedSelections.verifierExclusions.entries.push({status: "active", allocationId: "image_gap", candidateId: "fixture:image", sourceWorkId: "source-1", artifactHash: imageHash, reviewContract: "media-review-v4"});
+const lineageExcluded = buildS15RestoredResidualPlan({
+  snapshot,
+  candidates,
+  selections: lineageExcludedSelections,
+  lookupVerdictsByContent: input => input.contentSha256 === imageHash ? [{verdict: {id: "fixture:image", sourceWorkId: "source-1", contentHash: imageHash, weighted: 91, passesFloor: true, passesTolerance: true, selection: imageLedgerSelection, reviewContract: "media-review-v4"}}] : [],
+});
+assert.ok(!lineageExcluded.summary.providerFreeActions.some(row => row.allocationId === "image_gap"), "source-lineage exclusion blocks provider-free solver admission");
+assert.deepEqual(lineageExcluded.summary.deterministicAssignmentConflictRows, []);
+
+const lineageRows = ["source-1", "source-2"].map(sourceWorkId => ({verdict: {id: "fixture:image", sourceWorkId, contentHash: imageHash, weighted: 91, passesFloor: true, passesTolerance: true, selection: imageLedgerSelection, reviewContract: "media-review-v4"}}));
+const lineageOrder = rows => buildS15RestoredResidualPlan({
+  snapshot,
+  candidates,
+  selections: lineageExcludedSelections,
+  lookupVerdictsByContent: input => input.contentSha256 === imageHash ? rows : [],
+});
+const lineageForward = lineageOrder(lineageRows);
+const lineageReverse = lineageOrder([...lineageRows].reverse());
+assert.ok(lineageForward.summary.providerFreeActions.some(row => row.allocationId === "image_gap"), "non-excluded sibling lineage remains solver-eligible");
+assert.deepEqual(lineageForward.summary.providerFreeActions, lineageReverse.summary.providerFreeActions, "lineage exclusion is independent of ledger row order");
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-restored-residual-plan-"));
+try {
+  const first = persistS15RestoredResidualDispatchSummary({root, summary: empty.summary});
+  const firstBytes = fs.readFileSync(path.join(root, first.path));
+  const second = persistS15RestoredResidualDispatchSummary({root, summary: empty.summary});
+  assert.deepEqual(fs.readFileSync(path.join(root, second.path)), firstBytes, "restart persistence is byte-identical");
+} finally {
+  fs.rmSync(root, {recursive: true, force: true});
+}
+
+const repeated = buildS15RestoredResidualPlan({snapshot, candidates, selections: structuredClone(baseSelections), priorPlan: empty.summary, lookupVerdictsByContent: () => []});
+assert.equal(repeated.status, "strategy-dead", "the second identical state circuits before a third attempt");
+assert.equal(repeated.summary.counts.units, 0);
+
+const staleLedger = buildS15RestoredResidualPlan({
+  snapshot,
+  candidates,
+  selections: structuredClone(baseSelections),
+  lookupVerdictsByContent: input => input.contentSha256 === imageHash ? [{verdict: {id: "fixture:image", contentHash: imageHash, weighted: 99, passesFloor: true, passesTolerance: true, selection: {pick: "fixture:image"}, reviewContract: "media-review-v4"}}] : [],
+});
+assert.equal(staleLedger.plan.ledger.hits, 0, "malformed/stale ledger payload cannot enter the solver graph");
+assert.ok(staleLedger.summary.units.some(row => row.allocationId === "image_gap"));
+
+console.log("test_s15_restored_residual_plan: PASS (locked parent, unresolved-only ledger, exact sealed zero-egress frontier, anti-loop)");
