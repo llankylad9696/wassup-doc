@@ -6,6 +6,7 @@ import {readJson,writeJson,sha256File,timestamp} from "./lib/files.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {
   sfxGenerationContractSha256,
+  sfxProducerRunIds,
   validateSfxGenerationManifest,
 } from "./lib/sfx_generation_manifest.mjs";
 
@@ -44,7 +45,8 @@ else{
     if(!generation.ok)errors.push(...generation.errors);
   }
 }
-if(manifest.producerRunId===runId)errors.push("SFX review must be separate from generation");
+const producerRunIds=sfxProducerRunIds(manifest);
+if(producerRunIds.includes(runId))errors.push("SFX review must be separate from every generation/resume run");
 
 // Review evidence must bind to the exact producer output. A regenerated manifest can retain cue
 // names while changing every audio byte, so name-only matching is never sufficient.
@@ -75,5 +77,5 @@ manifest.reviewerRunId=runId;
 const out=path.join(path.dirname(manifestFile),"generated_sfx_review_attestation.json");
 manifest.reviewAttestation=path.relative(ROOT,out);
 writeJson(manifestFile,manifest);
-writeJson(out,{schemaVersion:1,manifest:path.relative(ROOT,manifestFile),manifestSha256:sha256File(manifestFile),review:path.relative(ROOT,reviewFile),reviewSha256:sha256File(reviewFile),producerRunId:manifest.producerRunId,reviewerAgent:agent,reviewerRunId:runId,reviewerRole:"independent-sfx-critic",reviewedCueNames:(manifest.cues||[]).map(row=>row.name).sort(),reviewedAt:timestamp()});
+writeJson(out,{schemaVersion:1,manifest:path.relative(ROOT,manifestFile),manifestSha256:sha256File(manifestFile),review:path.relative(ROOT,reviewFile),reviewSha256:sha256File(reviewFile),producerRunId:manifest.producerRunId,producerRunIds,reviewerAgent:agent,reviewerRunId:runId,reviewerRole:"independent-sfx-critic",reviewedCueNames:(manifest.cues||[]).map(row=>row.name).sort(),reviewedAt:timestamp()});
 console.log(`SFX REVIEW PASS -> ${path.relative(ROOT,out)}`);
