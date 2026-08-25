@@ -9,6 +9,7 @@ import {DatabaseSync} from "node:sqlite";
 import {pathToFileURL} from "node:url";
 import {hashGateFiles} from "./lib/gate_integrity.mjs";
 import {s15ExactParentAssignmentSha256} from "./lib/s15_exact_assignment_merge.mjs";
+import {buildReviewAdmissibilityManifest, buildReviewExecutionManifest, buildSelectionProjectionManifest, executionContractSha256, reviewAdmissibilityContractSha256 as hashReviewAdmissibilityContract, selectionProjectionSha256 as hashSelectionProjection} from "./lib/review_contract_identity.mjs";
 
 const ROOT = process.cwd();
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -122,6 +123,29 @@ function fixtureRoot({semanticReject = false, transportFailure = false, differen
 
   const routeFingerprint = "a".repeat(64);
   const providerBucket = `bucket:${sha("fixture-gemini-project").slice(0, 24)}`;
+  // Keep the sealed fixture identity on the same canonical inputs as the producer. A schema
+  // drift must make this exact unit stale rather than silently rebinding the old verdict.
+  const reviewResponseSchema = {
+    type: "object", additionalProperties: false,
+    required: ["verifiedContent", "scorecard", "reason", "mustShowEvidence", "mustAvoidEvidence"],
+    properties: {
+      verifiedContent: {type: "string", minLength: 20},
+      scorecard: {type: "object", additionalProperties: false, required: ["semantic", "tone", "audienceFit", "editability", "quality"], properties: {semantic: {type: "number", minimum: 0, maximum: 10}, tone: {type: "number", minimum: 0, maximum: 10}, audienceFit: {type: "number", minimum: 0, maximum: 10}, editability: {type: "number", minimum: 0, maximum: 10}, quality: {type: "number", minimum: 0, maximum: 10}}},
+      reason: {type: "string", minLength: 20},
+      mustShowEvidence: {type: "array", minItems: 1, maxItems: 1, items: {type: "object", additionalProperties: false, required: ["requirement", "evidence"], properties: {requirement: {type: "string"}, evidence: {type: "string", minLength: 10}}}},
+      mustAvoidEvidence: {type: "array", minItems: 1, maxItems: 1, items: {type: "object", additionalProperties: false, required: ["exclusion", "verifiedAbsent", "evidence"], properties: {exclusion: {type: "string"}, verifiedAbsent: {type: "boolean"}, evidence: {type: "string", minLength: 10}}}},
+    },
+  };
+  const reviewAdmissibilityManifest = buildReviewAdmissibilityManifest({requirements: targetRecord, candidate, mediaType: candidate.mediaType, capability: "image-semantic", reviewerCapability: "image-semantic", schema: reviewResponseSchema});
+  const stableReviewContract = hashReviewAdmissibilityContract(reviewAdmissibilityManifest);
+  const reviewExecutionManifest = buildReviewExecutionManifest({execution: {episode, stage: "S15", allocationId, candidateId, artifactHash}, route: {provider: "gemini", model: "gemini-3.5-flash-lite", route: "direct-qualified/gemini-3.5-flash-lite"}, recovery: {recoveryId, frontierDigest}});
+  const stableExecutionContract = executionContractSha256(reviewExecutionManifest);
+  const selectionProjectionManifest = buildSelectionProjectionManifest({selection: {allocationId, candidateId, artifactHash}, assignment: {batchHash}, planner: {reviewContract}});
+  const stableProjectionContract = hashSelectionProjection(selectionProjectionManifest);
+  const stableUnit = {reviewAdmissibilityContractSha256: stableReviewContract, reviewAdmissibilityManifest, reviewExecutionContractSha256: stableExecutionContract, reviewExecutionManifest, selectionProjectionSha256: stableProjectionContract, selectionProjectionManifest};
+  const competingExecutionManifest = buildReviewExecutionManifest({execution: {episode, stage: "S15", allocationId, candidateId: competingCandidateId, artifactHash: competingArtifactHash}, route: {provider: "gemini", model: "gemini-3.5-flash-lite", route: "direct-qualified/gemini-3.5-flash-lite"}, recovery: {recoveryId, frontierDigest}});
+  const competingProjectionManifest = buildSelectionProjectionManifest({selection: {allocationId, candidateId: competingCandidateId, artifactHash: competingArtifactHash}, assignment: {batchHash}, planner: {reviewContract}});
+  const competingStableUnit = {reviewAdmissibilityContractSha256: stableReviewContract, reviewAdmissibilityManifest, reviewExecutionContractSha256: executionContractSha256(competingExecutionManifest), reviewExecutionManifest: competingExecutionManifest, selectionProjectionSha256: hashSelectionProjection(competingProjectionManifest), selectionProjectionManifest: competingProjectionManifest};
   const routeAdapter = {
     provider: "gemini",
     model: "gemini-3.5-flash-lite",
@@ -140,14 +164,14 @@ function fixtureRoot({semanticReject = false, transportFailure = false, differen
   const successorSummaryRelative = "build/runtime/maintenance/s15-successor-summary.json";
   writeJson(root, parentSummaryRelative, {...summaryBase, kind: "s15-exact-dispatch-summary", units: []});
   const candidateBatchSha256 = sha(fs.readFileSync(path.join(root, candidatesPath)));
-  const successorUnits = [{allocationIds: [allocationId], allocationId, candidateId, sourceWorkId, artifactHash, artifactPath: artifactRelative, reviewContract, capability: "image-semantic", modality: "image"}];
-  if (competingCandidate) successorUnits.push({allocationIds: [allocationId], allocationId, candidateId: competingCandidateId, sourceWorkId: competingSourceWorkId, artifactHash: competingArtifactHash, artifactPath: competingArtifactRelative, reviewContract, capability: "image-semantic", modality: "image"});
+  const successorUnits = [{allocationIds: [allocationId], allocationId, candidateId, sourceWorkId, artifactHash, artifactPath: artifactRelative, reviewContract, ...stableUnit, capability: "image-semantic", modality: "image"}];
+  if (competingCandidate) successorUnits.push({allocationIds: [allocationId], allocationId, candidateId: competingCandidateId, sourceWorkId: competingSourceWorkId, artifactHash: competingArtifactHash, artifactPath: competingArtifactRelative, reviewContract, ...competingStableUnit, capability: "image-semantic", modality: "image"});
   if (competingCandidate) successorUnits.push({...successorUnits[0], sourceWorkId: siblingSourceWorkId});
   const successor = {...summaryBase, kind: "s15-successor-dispatch-summary-seal-v1", parentDispatchSummaryPath: parentSummaryRelative, parentDispatchSummarySha256: sha(fs.readFileSync(path.join(root, parentSummaryRelative))), candidateBatchPath: candidatesPath, candidateBatchSha256, units: successorUnits};
   writeJson(root, successorSummaryRelative, successor);
   const frontierRelative = "assets/history/_review/fixture-exact-frontier.json";
-  const frontierRows = [{allocationId, candidateId, sourceWorkId, artifactHash, reviewContract, mediaType: "image", capability: "image-semantic", modality: "image"}];
-  if (competingCandidate) frontierRows.push({allocationId, candidateId: competingCandidateId, sourceWorkId: competingSourceWorkId, artifactHash: competingArtifactHash, reviewContract, mediaType: "image", capability: "image-semantic", modality: "image"});
+  const frontierRows = [{allocationId, candidateId, sourceWorkId, artifactHash, reviewContract, ...stableUnit, mediaType: "image", capability: "image-semantic", modality: "image"}];
+  if (competingCandidate) frontierRows.push({allocationId, candidateId: competingCandidateId, sourceWorkId: competingSourceWorkId, artifactHash: competingArtifactHash, reviewContract, ...competingStableUnit, mediaType: "image", capability: "image-semantic", modality: "image"});
   if (competingCandidate) frontierRows.push({...frontierRows[0], sourceWorkId: siblingSourceWorkId});
   writeJson(root, frontierRelative, {schemaVersion: 1, kind: "s15-deficiency-new-only-review-frontier-v1", episode, recoveryId, recoveryToken, frontierDigest, batchHash, inferenceRouteSealPath: successorSummaryRelative, rows: frontierRows});
   const frontierSha256 = sha(fs.readFileSync(path.join(root, frontierRelative)));
