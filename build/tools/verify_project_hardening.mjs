@@ -37,6 +37,7 @@ const CRITICAL = [
   "test_worker_scheduler_failure.mjs",
   "test_review_scoring.mjs",
   "test_autopilot_supervisor.mjs",
+  "test_s15_restored_residual_continuation.mjs",
   "test_recovery_resume.mjs",
   "test_render_bridge.mjs",
   "test_render_input.mjs",
