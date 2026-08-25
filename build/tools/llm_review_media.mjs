@@ -59,6 +59,7 @@ import { mergeS15ExactAssignment, s15ExactParentAssignmentSha256, s15ExactCanoni
 import {buildS15ParentAssignmentSnapshot, persistS15ParentAssignmentSnapshot, reconstructCanonicalS15ParentAssignment} from "./lib/s15_parent_assignment_snapshot.mjs";
 import {
   buildReviewAdmissibilityManifest,
+  buildReviewResponseJsonSchema,
   buildReviewExecutionManifest,
   buildSelectionProjectionManifest,
   executionContractSha256,
@@ -1891,56 +1892,6 @@ Actually look at the attached ${candidate.mediaType}. Reply with ONLY a JSON obj
   return { candidate, resolvedArtifact, mimeType, isVideo, isAudio, prompt };
 }
 
-// Gemini's native responseJsonSchema is an output-shape guard, not an evidence admission rule.
-// Keep the repository parser and review.mjs validator authoritative, but describe the exact S15
-// fields for the current candidate so a conforming provider does not spend a call on prose/fences.
-function reviewResponseJsonSchema({record, candidate, isVideo, isAudio}) {
-  const mustShowCount = Array.isArray(record.mustShow) ? record.mustShow.length : 0;
-  const mustAvoidCount = Array.isArray(record.mustAvoid) ? record.mustAvoid.length : 0;
-  const candidateDuration = Number(candidate.duration);
-  const maxActionSecond = Number.isFinite(candidateDuration) && candidateDuration > 0 ? candidateDuration + 0.25 : null;
-  const required = ["verifiedContent", "scorecard", "reason", "mustShowEvidence", "mustAvoidEvidence"];
-  const properties = {
-    verifiedContent: {type: "string", minLength: 20},
-    scorecard: {
-      type: "object", additionalProperties: false,
-      required: ["semantic", ...(isVideo ? ["action"] : []), "tone", "audienceFit", "editability", "quality"],
-      properties: {
-        semantic: {type: "number", minimum: 0, maximum: 10},
-        ...(isVideo ? {action: {type: "number", minimum: 0, maximum: 10}} : {}),
-        tone: {type: "number", minimum: 0, maximum: 10},
-        audienceFit: {type: "number", minimum: 0, maximum: 10},
-        editability: {type: "number", minimum: 0, maximum: 10},
-        quality: {type: "number", minimum: 0, maximum: 10},
-      },
-    },
-    reason: {type: "string", minLength: 20},
-    mustShowEvidence: {
-      type: "array", minItems: mustShowCount, maxItems: mustShowCount,
-      items: {type: "object", additionalProperties: false, required: ["requirement", "evidence"], properties: {requirement: {type: "string"}, evidence: {type: "string", minLength: 10}}},
-    },
-    mustAvoidEvidence: {
-      type: "array", minItems: mustAvoidCount, maxItems: mustAvoidCount,
-      items: {type: "object", additionalProperties: false, required: ["exclusion", "verifiedAbsent", "evidence"], properties: {exclusion: {type: "string"}, verifiedAbsent: {type: "boolean"}, evidence: {type: "string", minLength: 10}}},
-    },
-  };
-  if (isVideo) {
-    required.push("actionVisibleFrom", "actionVisibleUntil", "hasCameraMotion");
-    properties.actionVisibleFrom = {type: "number", minimum: 0, ...(maxActionSecond === null ? {} : {maximum: maxActionSecond})};
-    properties.actionVisibleUntil = {type: "number", minimum: 0, ...(maxActionSecond === null ? {} : {maximum: maxActionSecond})};
-    properties.hasCameraMotion = {type: "boolean"};
-  }
-  if (isAudio) {
-    required.push("auditioned", "audibleFrom", "audibleUntil");
-    properties.auditioned = {type: "boolean"};
-    properties.audibleFrom = {type: "number", minimum: 0};
-    properties.audibleUntil = {type: "number", minimum: 0};
-  }
-  if (candidate.provider === "youtube") properties.transformativeUseNote = {type: "string", minLength: 40};
-  if (candidate.relevanceWarning) properties.relevanceOverride = {type: "string", minLength: 40};
-  return {type: "object", additionalProperties: false, required, properties};
-}
-
 // Stable semantic identity is sealed with the review unit.  Runtime/recovery/projection data is
 // intentionally kept in separate identities so a restart or route rotation cannot silently make
 // an old semantic verdict admissible (or make an equivalent semantic request look new).
@@ -1954,7 +1905,7 @@ function reviewUnitIdentityFor({name, record, candidate, exactUnit = null, route
       mediaType: candidate?.mediaType,
       capability,
       reviewerCapability: capability,
-      schema: reviewResponseJsonSchema({record, candidate, isVideo, isAudio}),
+      schema: buildReviewResponseJsonSchema({requirements: record, candidate}),
     });
   const currentSemanticHash = hashReviewAdmissibilityContract(currentManifest);
   if (exactUnit && String(exactUnit.reviewAdmissibilityContractSha256 || "").toLowerCase() !== currentSemanticHash) {
@@ -2400,7 +2351,7 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
   // Malformed reviewer output is a transport-class failure, not a verdict -- bounded retry with the
   // schema error named back to the model, then an explicit MODEL_OUTPUT_SCHEMA_INVALID. See
   // lib/review_schema.mjs; nothing is coerced into shape.
-  const responseJsonSchema = reviewResponseJsonSchema({record, candidate, isVideo, isAudio});
+  const responseJsonSchema = buildReviewResponseJsonSchema({requirements: record, candidate});
   const temporalPrompt = temporalReview
     ? `${prompt}\n\nThe ordered frames were independently adjudicated by the qualified temporal contract ${temporalReview.contract || GEMINI_LIVE_TEMPORAL_CONTRACT}. Use the frames for the remaining semantic/tone/audience/editability/quality fields. Preserve the temporal action result exactly: actionVisibleFrom=${temporalReview.reduced.actionVisibleFrom}, actionVisibleUntil=${temporalReview.reduced.actionVisibleUntil}.`
     : prompt;

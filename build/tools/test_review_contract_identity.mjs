@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 import {
   buildReviewAdmissibilityManifest,
+  buildReviewResponseJsonSchema,
   buildReviewExecutionManifest,
   buildSelectionProjectionManifest,
   canonicalReviewIdentity,
@@ -161,6 +162,68 @@ check("each admissibility semantic input changes the contract hash", () => {
   for (const [name, patch] of cases) {
     assert.notEqual(reviewAdmissibilityContractSha256(makeInput(patch)), contractHash, `${name} did not move the hash`);
   }
+});
+
+check("shared response schema is deterministic and binds mustShow/mustAvoid cardinality", () => {
+  const schemaA = buildReviewResponseJsonSchema({requirements: baseRequirements, candidate: baseCandidate});
+  const schemaB = buildReviewResponseJsonSchema({
+    requirements: {...baseRequirements, mustAvoid: [...baseRequirements.mustAvoid], mustShow: [...baseRequirements.mustShow]},
+    candidate: {...baseCandidate},
+  });
+  assert.deepEqual(schemaA, schemaB);
+  assert.equal(schemaA.properties.mustShowEvidence.minItems, baseRequirements.mustShow.length);
+  assert.equal(schemaA.properties.mustShowEvidence.maxItems, baseRequirements.mustShow.length);
+  assert.equal(schemaA.properties.mustAvoidEvidence.minItems, baseRequirements.mustAvoid.length);
+  assert.equal(schemaA.properties.mustAvoidEvidence.maxItems, baseRequirements.mustAvoid.length);
+  const changedCardinality = buildReviewResponseJsonSchema({requirements: {...baseRequirements, mustShow: [...baseRequirements.mustShow, "visible package"]}, candidate: baseCandidate});
+  assert.equal(changedCardinality.properties.mustShowEvidence.minItems, baseRequirements.mustShow.length + 1);
+  assert.notDeepEqual(changedCardinality, schemaA);
+});
+
+check("default manifest uses the shared canonical response schema", () => {
+  const {schema: ignoredSchema, ...withoutSchema} = baseInput;
+  const canonicalSchema = buildReviewResponseJsonSchema({requirements: baseRequirements, candidate: baseCandidate});
+  const defaultManifest = buildReviewAdmissibilityManifest(withoutSchema);
+  const explicitManifest = buildReviewAdmissibilityManifest({...withoutSchema, schema: canonicalSchema});
+  assert.deepEqual(defaultManifest, explicitManifest);
+  assert.equal(reviewAdmissibilityContractSha256(defaultManifest), reviewAdmissibilityContractSha256(explicitManifest));
+});
+
+check("video schema carries action fields and candidate duration bound", () => {
+  const videoCandidate = {...baseCandidate, mediaType: "video", duration: 12.5};
+  const videoRequirements = {...baseRequirements, mediaType: "image", actionRequirement: {...baseRequirements.actionRequirement, mode: "required"}};
+  const schema = buildReviewResponseJsonSchema({requirements: videoRequirements, candidate: videoCandidate});
+  assert.ok(schema.required.includes("actionVisibleFrom"));
+  assert.ok(schema.required.includes("actionVisibleUntil"));
+  assert.ok(schema.required.includes("hasCameraMotion"));
+  assert.ok(schema.properties.scorecard.required.includes("action"));
+  assert.equal(schema.properties.actionVisibleFrom.maximum, 12.75);
+  assert.equal(schema.properties.actionVisibleUntil.maximum, 12.75);
+  assert.equal(schema.properties.actionVisibleFrom.minimum, 0);
+});
+
+check("audio schema carries audition and audible-window fields", () => {
+  const audioCandidate = {...baseCandidate, mediaType: "audio"};
+  const schema = buildReviewResponseJsonSchema({requirements: {...baseRequirements, mediaType: "video"}, candidate: audioCandidate});
+  assert.ok(schema.required.includes("auditioned"));
+  assert.ok(schema.required.includes("audibleFrom"));
+  assert.ok(schema.required.includes("audibleUntil"));
+  assert.equal(schema.properties.auditioned.type, "boolean");
+  assert.equal(schema.properties.audibleFrom.minimum, 0);
+  assert.equal(schema.properties.audibleUntil.minimum, 0);
+  assert.equal(schema.required.includes("action"), false);
+});
+
+check("YouTube and relevance-warning schema variants remain explicit", () => {
+  const youtube = buildReviewResponseJsonSchema({requirements: baseRequirements, candidate: {...baseCandidate, provider: "youtube"}});
+  const nonYoutube = buildReviewResponseJsonSchema({requirements: baseRequirements, candidate: {...baseCandidate, provider: "pixabay"}});
+  assert.equal(youtube.properties.transformativeUseNote.minLength, 40);
+  assert.equal(nonYoutube.properties.transformativeUseNote, undefined);
+  const warned = buildReviewResponseJsonSchema({requirements: baseRequirements, candidate: {...baseCandidate, relevanceWarning: "weak title match"}});
+  const clean = buildReviewResponseJsonSchema({requirements: baseRequirements, candidate: {...baseCandidate, relevanceWarning: false}});
+  assert.equal(warned.properties.relevanceOverride.minLength, 40);
+  assert.equal(clean.properties.relevanceOverride, undefined);
+  assert.notDeepEqual(warned, clean);
 });
 
 check("projection and execution identities are separate from semantic identity", () => {

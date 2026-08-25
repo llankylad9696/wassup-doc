@@ -39,6 +39,63 @@ export function sha256ReviewIdentity(value) {
 const DIMENSIONS = ["semantic", "action", "tone", "audienceFit", "editability", "quality"];
 const WEIGHTS = {semantic: 0.30, action: 0.20, tone: 0.10, audienceFit: 0.10, editability: 0.15, quality: 0.15};
 
+// Gemini's native responseJsonSchema is an output-shape guard, not an evidence admission rule.
+// Keep the repository parser and review.mjs validator authoritative, but derive the exact S15
+// output shape from the same requirements/candidate inputs used by the semantic identity.  The
+// modality intentionally comes only from candidate.mediaType || requirements.mediaType so a
+// caller cannot create a semantic/schema mismatch through a second modality argument.
+export function buildReviewResponseJsonSchema({requirements = {}, candidate = {}} = {}) {
+  const resolvedRequirements = requirements && typeof requirements === "object" ? requirements : {};
+  const resolvedCandidate = candidate && typeof candidate === "object" ? candidate : {};
+  const modality = lower(resolvedCandidate.mediaType || resolvedRequirements.mediaType || "image");
+  const isVideo = modality === "video";
+  const isAudio = modality === "audio";
+  const mustShowCount = Array.isArray(resolvedRequirements.mustShow) ? resolvedRequirements.mustShow.length : 0;
+  const mustAvoidCount = Array.isArray(resolvedRequirements.mustAvoid) ? resolvedRequirements.mustAvoid.length : 0;
+  const candidateDuration = Number(resolvedCandidate.duration);
+  const maxActionSecond = Number.isFinite(candidateDuration) && candidateDuration > 0 ? candidateDuration + 0.25 : null;
+  const required = ["verifiedContent", "scorecard", "reason", "mustShowEvidence", "mustAvoidEvidence"];
+  const properties = {
+    verifiedContent: {type: "string", minLength: 20},
+    scorecard: {
+      type: "object", additionalProperties: false,
+      required: ["semantic", ...(isVideo ? ["action"] : []), "tone", "audienceFit", "editability", "quality"],
+      properties: {
+        semantic: {type: "number", minimum: 0, maximum: 10},
+        ...(isVideo ? {action: {type: "number", minimum: 0, maximum: 10}} : {}),
+        tone: {type: "number", minimum: 0, maximum: 10},
+        audienceFit: {type: "number", minimum: 0, maximum: 10},
+        editability: {type: "number", minimum: 0, maximum: 10},
+        quality: {type: "number", minimum: 0, maximum: 10},
+      },
+    },
+    reason: {type: "string", minLength: 20},
+    mustShowEvidence: {
+      type: "array", minItems: mustShowCount, maxItems: mustShowCount,
+      items: {type: "object", additionalProperties: false, required: ["requirement", "evidence"], properties: {requirement: {type: "string"}, evidence: {type: "string", minLength: 10}}},
+    },
+    mustAvoidEvidence: {
+      type: "array", minItems: mustAvoidCount, maxItems: mustAvoidCount,
+      items: {type: "object", additionalProperties: false, required: ["exclusion", "verifiedAbsent", "evidence"], properties: {exclusion: {type: "string"}, verifiedAbsent: {type: "boolean"}, evidence: {type: "string", minLength: 10}}},
+    },
+  };
+  if (isVideo) {
+    required.push("actionVisibleFrom", "actionVisibleUntil", "hasCameraMotion");
+    properties.actionVisibleFrom = {type: "number", minimum: 0, ...(maxActionSecond === null ? {} : {maximum: maxActionSecond})};
+    properties.actionVisibleUntil = {type: "number", minimum: 0, ...(maxActionSecond === null ? {} : {maximum: maxActionSecond})};
+    properties.hasCameraMotion = {type: "boolean"};
+  }
+  if (isAudio) {
+    required.push("auditioned", "audibleFrom", "audibleUntil");
+    properties.auditioned = {type: "boolean"};
+    properties.audibleFrom = {type: "number", minimum: 0};
+    properties.audibleUntil = {type: "number", minimum: 0};
+  }
+  if (resolvedCandidate.provider === "youtube") properties.transformativeUseNote = {type: "string", minLength: 40};
+  if (resolvedCandidate.relevanceWarning) properties.relevanceOverride = {type: "string", minLength: 40};
+  return {type: "object", additionalProperties: false, required, properties};
+}
+
 function actionSemantics(requirements = {}) {
   const action = requirements?.actionRequirement;
   // The typed action decision is part of the admissibility question. Keep the complete authored
@@ -92,12 +149,7 @@ export function buildReviewAdmissibilityManifest({requirements = {}, candidate =
   return canonicalReviewIdentity({
     schemaVersion: REVIEW_ADMISSIBILITY_CONTRACT_SCHEMA_VERSION,
     kind: REVIEW_ADMISSIBILITY_CONTRACT_KIND,
-    responseSchema: schema || {
-      verdictObject: true,
-      scorecardDimensions: DIMENSIONS,
-      scorecardRange: [0, 10],
-      requiredSelectionEvidence: ["reason", "verifiedContent", "rightsVerdict", "rightsEvidence", "rejected"],
-    },
+    responseSchema: schema || buildReviewResponseJsonSchema({requirements, candidate}),
     score,
     requirements: {...requirementsSemantics({...requirements, mediaType: resolvedMediaType}, candidate)},
     rightsAndProvenance: rights || {

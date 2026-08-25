@@ -9,7 +9,7 @@ import {DatabaseSync} from "node:sqlite";
 import {pathToFileURL} from "node:url";
 import {hashGateFiles} from "./lib/gate_integrity.mjs";
 import {s15ExactParentAssignmentSha256} from "./lib/s15_exact_assignment_merge.mjs";
-import {buildReviewAdmissibilityManifest, buildReviewExecutionManifest, buildSelectionProjectionManifest, executionContractSha256, reviewAdmissibilityContractSha256 as hashReviewAdmissibilityContract, selectionProjectionSha256 as hashSelectionProjection} from "./lib/review_contract_identity.mjs";
+import {buildReviewAdmissibilityManifest, buildReviewResponseJsonSchema, buildReviewExecutionManifest, buildSelectionProjectionManifest, executionContractSha256, reviewAdmissibilityContractSha256 as hashReviewAdmissibilityContract, selectionProjectionSha256 as hashSelectionProjection} from "./lib/review_contract_identity.mjs";
 
 const ROOT = process.cwd();
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -125,17 +125,7 @@ function fixtureRoot({semanticReject = false, transportFailure = false, differen
   const providerBucket = `bucket:${sha("fixture-gemini-project").slice(0, 24)}`;
   // Keep the sealed fixture identity on the same canonical inputs as the producer. A schema
   // drift must make this exact unit stale rather than silently rebinding the old verdict.
-  const reviewResponseSchema = {
-    type: "object", additionalProperties: false,
-    required: ["verifiedContent", "scorecard", "reason", "mustShowEvidence", "mustAvoidEvidence"],
-    properties: {
-      verifiedContent: {type: "string", minLength: 20},
-      scorecard: {type: "object", additionalProperties: false, required: ["semantic", "tone", "audienceFit", "editability", "quality"], properties: {semantic: {type: "number", minimum: 0, maximum: 10}, tone: {type: "number", minimum: 0, maximum: 10}, audienceFit: {type: "number", minimum: 0, maximum: 10}, editability: {type: "number", minimum: 0, maximum: 10}, quality: {type: "number", minimum: 0, maximum: 10}}},
-      reason: {type: "string", minLength: 20},
-      mustShowEvidence: {type: "array", minItems: 1, maxItems: 1, items: {type: "object", additionalProperties: false, required: ["requirement", "evidence"], properties: {requirement: {type: "string"}, evidence: {type: "string", minLength: 10}}}},
-      mustAvoidEvidence: {type: "array", minItems: 1, maxItems: 1, items: {type: "object", additionalProperties: false, required: ["exclusion", "verifiedAbsent", "evidence"], properties: {exclusion: {type: "string"}, verifiedAbsent: {type: "boolean"}, evidence: {type: "string", minLength: 10}}}},
-    },
-  };
+  const reviewResponseSchema = buildReviewResponseJsonSchema({requirements: targetRecord, candidate});
   const reviewAdmissibilityManifest = buildReviewAdmissibilityManifest({requirements: targetRecord, candidate, mediaType: candidate.mediaType, capability: "image-semantic", reviewerCapability: "image-semantic", schema: reviewResponseSchema});
   const stableReviewContract = hashReviewAdmissibilityContract(reviewAdmissibilityManifest);
   const reviewExecutionManifest = buildReviewExecutionManifest({execution: {episode, stage: "S15", allocationId, candidateId, artifactHash}, route: {provider: "gemini", model: "gemini-3.5-flash-lite", route: "direct-qualified/gemini-3.5-flash-lite"}, recovery: {recoveryId, frontierDigest}});
