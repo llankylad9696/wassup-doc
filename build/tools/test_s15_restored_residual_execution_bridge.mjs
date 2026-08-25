@@ -241,6 +241,9 @@ assert.equal(canonicalLedger.verdict.reviewContract, contract, "legacy shallow l
 for (const [column, value, label] of [["provider", "foreign-provider", "provider"], ["provider_id", "foreign-provider-id", "providerId"]]) {
   closeLedger(root);
   const foreignDb = new DatabaseSync(ledgerDbPath);
+  // Each case starts from the same canonical row so provider-only and
+  // providerId-only mismatches are independently exercised.
+  foreignDb.prepare("UPDATE reviews SET provider = ?, provider_id = ?, verdict_json = ? WHERE ledger_key = ?").run("fixture", "candidate", JSON.stringify(canonicalLedger.verdict), hydrated.ledger.ledgerKey);
   foreignDb.prepare(`UPDATE reviews SET ${column} = ? WHERE ledger_key = ?`).run(value, hydrated.ledger.ledgerKey);
   foreignDb.close();
   const foreignSelectionFile = write(`assets/history/_review/foreign-${label}-selections.json`, beforeHydration);
