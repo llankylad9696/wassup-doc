@@ -199,6 +199,7 @@ assert.equal(dispatchUnitMatchesSummary({summary: admissibilitySummary, seal, un
 // regression at the consumer boundary so a future refactor cannot accidentally send FRONTIER_ONLY
 // back through resolveByExpansion() and rediscover the full candidate reservoir.
 const reviewerSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "llm_review_media.mjs"), "utf8");
+const parentSnapshotSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "s15_parent_assignment_snapshot.mjs"), "utf8");
 const clientSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "llm_client.mjs"), "utf8");
 const liveSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "gemini_live_client.mjs"), "utf8");
 const summarySource = fs.readFileSync(path.join(process.cwd(), ".engineering-repair", "compute_s15_dispatch_summary.mjs"), "utf8");
@@ -210,6 +211,8 @@ assert.match(reviewerSource, /NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY\s*&&\s*
 assert.match(reviewerSource, /const quotaPreflightFailure = reviewNames\.length\s*&&\s*!LEDGER_RECONCILE_ONLY\s*\?\s*quotaLockPreflight\(\)\s*:\s*null/, "only active provider work probes the quota lock; drained exact and ledger-only reconciliation remain provider-free");
 assert.match(reviewerSource, /partialSelectionNeedsStoredHydration\(scored, chosen\.assetId\)/, "final stored-only winners use provider-free evidence hydration");
 assert.match(reviewerSource, /const selectionForAdmission = selection[\s\S]*rejected: Array\.isArray\(selection\.rejected\)/, "parent restoration normalizes an omitted empty comparative list before strict winner admission");
+assert.match(parentSnapshotSource, /const selectionForAdmission = priorSelection[\s\S]*rejected: Array\.isArray\(priorSelection\.rejected\)/, "canonical parent reconstruction rechecks exact deltas with the same empty comparative-list normalization");
+assert.match(parentSnapshotSource, /selection: \{\.\.\.selectionForAdmission, selectionState: "PROVISIONALLY_SELECTED"\}/, "canonical parent reconstruction persists the normalized delta selection");
 assert.match(reviewerSource, /assignment selected \$\{chosen\.name\} without admissible stored verdict evidence/, "missing stored winner evidence fails closed");
 assert.match(reviewerSource, /delete selection\.selectionState/, "final stored-only winners cannot retain provisional state");
 assert.match(reviewerSource, /const comparative = LEDGER_RECOVERY_ONLY\s*\|\|\s*exactReviewScope\s*\?\s*null\s*:/, "exact recovery must not enter the unqualified comparative contract");

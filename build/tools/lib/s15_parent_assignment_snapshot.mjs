@@ -378,9 +378,16 @@ export function reconstructCanonicalS15ParentAssignment({
     const priorRows = Array.isArray(currentSelections?.candidateVerdicts?.[edge.allocationId]) ? currentSelections.candidateVerdicts[edge.allocationId] : [];
     const prior = priorRows.find(row => text(row?.id) === edge.candidateId && lower(row?.contentHash || row?.artifactHash) === edge.artifactHash);
     if (!candidate || !prior || text(priorSelection?.pick) !== edge.candidateId) throw new Error(`canonical parent delta evidence is missing for ${edge.allocationId}/${edge.candidateId}`);
-    const admissibility = assessS15StoredVerdict({verdict: prior, candidate, item: currentCandidates.items?.[edge.allocationId], artifactHash: edge.artifactHash, selectionOverride: priorSelection, selected: true, reviewedCount: priorRows.length});
+    // A one-candidate exact successor has no comparative losers. Keep the same narrow
+    // normalization used by the restore entrypoint when rechecking the admitted delta, and
+    // carry it into the canonical provisional projection so the strict validator sees an honest
+    // empty comparison list after provider-free reconstruction.
+    const selectionForAdmission = priorSelection && typeof priorSelection === "object"
+      ? {...priorSelection, rejected: Array.isArray(priorSelection.rejected) ? priorSelection.rejected : []}
+      : priorSelection;
+    const admissibility = assessS15StoredVerdict({verdict: prior, candidate, item: currentCandidates.items?.[edge.allocationId], artifactHash: edge.artifactHash, selectionOverride: selectionForAdmission, selected: true, reviewedCount: priorRows.length});
     if (admissibility.admissible !== true) throw new Error(`canonical parent delta is no longer admissible for ${edge.allocationId}/${edge.candidateId}`);
-    verdictRows[edge.allocationId] = [{...prior, selection: {...priorSelection, selectionState: "PROVISIONALLY_SELECTED"}, reviewContract: edge.reviewContract, sourceWorkId: edge.sourceWorkId}];
+    verdictRows[edge.allocationId] = [{...prior, selection: {...selectionForAdmission, selectionState: "PROVISIONALLY_SELECTED"}, reviewContract: edge.reviewContract, sourceWorkId: edge.sourceWorkId}];
   }
 
   const graph = semanticPassGraph(verdictRows, universe, {verifierExclusions: currentSelections.verifierExclusions, defaultReviewContract: S15_PARENT_ASSIGNMENT_SNAPSHOT_KIND});
