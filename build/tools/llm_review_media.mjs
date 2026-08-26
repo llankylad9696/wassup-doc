@@ -223,7 +223,7 @@ const RESTORED_RESIDUAL_ROUTE_SUMMARY_SHA256 = lowerText(arg("--restored-residua
 const RESTORED_RESIDUAL_EXECUTION_SEAL_PATH = arg("--restored-residual-execution-seal") || "build/runtime/maintenance/s15_restored_residual_execution_seal.json";
 const RESTORED_RESIDUAL_VERDICT_PATH = arg("--restored-residual-verdict");
 const RESTORED_RESIDUAL_SOLVER_UNIT = arg("--restored-residual-solver-unit") || "best_intro_shot004_stock::pixabay:1729445";
-const RESTORED_RESIDUAL_SOLVER_PLAN_SHA256 = lowerText(arg("--restored-residual-solver-plan-sha256") || RESTORED_RESIDUAL_PLAN_SHA256);
+const RESTORED_RESIDUAL_SOLVER_PLAN_SHA256 = lowerText(arg("--restored-residual-solver-plan-sha256"));
 const RESTORED_RESIDUAL_SOLVER_SEAL_PATH = arg("--restored-residual-solver-seal") || "build/runtime/maintenance/s15_restored_residual_execution_seal.best_intro_shot004_stock.stable-contract.live.json";
 const RESTORED_RESIDUAL_SOLVER_SEAL_SHA256 = lowerText(arg("--restored-residual-solver-seal-sha256"));
 const RESTORED_RESIDUAL_SOLVER_PARENT_SNAPSHOT_PATH = arg("--restored-residual-parent-snapshot") || "assets/history/_review/s15_parent_assignment_snapshot.v1.json";
@@ -3676,7 +3676,7 @@ const runRestoredResidualSolver = async () => {
   const planRelative = RESTORED_RESIDUAL_PLAN_PATH.replaceAll("\\", "/");
   const planBound = readJsonBound(planRelative, "restored residual plan");
   const planSha = sha256File(planBound.file).toLowerCase();
-  if (RESTORED_RESIDUAL_SOLVER_PLAN_SHA256 && planSha !== requireSha(RESTORED_RESIDUAL_SOLVER_PLAN_SHA256, "restored residual plan SHA")) throw new Error("restored residual plan CAS mismatch");
+  if (planSha !== requireSha(RESTORED_RESIDUAL_SOLVER_PLAN_SHA256, "restored residual plan SHA")) throw new Error("restored residual plan CAS mismatch");
   const sealBound = readJsonBound(RESTORED_RESIDUAL_SOLVER_SEAL_PATH, "restored residual execution seal");
   const sealSha = sha256File(sealBound.file).toLowerCase();
   if (sealSha !== requireSha(RESTORED_RESIDUAL_SOLVER_SEAL_SHA256, "restored residual execution seal SHA")) throw new Error("restored residual execution seal CAS mismatch");
@@ -3694,11 +3694,12 @@ const runRestoredResidualSolver = async () => {
   const seal = sealBound.value;
   const snapshot = snapshotBound.value;
   const receipt = receiptBound.value;
-  const expectedBatch = "e03458ba3f7a2ccb265f1d6c049bcd7461316fdc094ab3a597d7f634326f84cc";
-  if (plan.kind !== "s15-restored-residual-dispatch-summary-v1" || plan.status !== "read-only-plan" || plan.stage !== "S15" || plan.episode !== EP || lowerText(plan.batchHash) !== expectedBatch) throw new Error("restored residual plan is foreign or not the current EP002 batch");
+  const expectedBatch = lowerText(plan.batchHash);
+  if (plan.kind !== "s15-restored-residual-dispatch-summary-v1" || plan.status !== "read-only-plan" || plan.stage !== "S15" || plan.episode !== EP || !/^[a-f0-9]{64}$/.test(expectedBatch)) throw new Error("restored residual plan is foreign, malformed, or not the current sealed batch");
   if (seal.kind !== "s15-restored-residual-execution-seal-v1" || seal.status !== "read-only-plan" || seal.stage !== "S15" || seal.episode !== EP || lowerText(seal.batchHash) !== expectedBatch || cleanText(seal.planIdentity) !== cleanText(plan.planIdentity) || lowerText(seal.parentPlanSha256) !== planSha) throw new Error("restored residual execution seal is foreign or drifted from the current plan");
   if (snapshot.kind !== "s15-parent-assignment-snapshot-v1" || snapshot.stage !== "S15" || snapshot.episode !== EP || lowerText(snapshot.currentBatchHash) !== expectedBatch || !/^[a-f0-9]{64}$/i.test(String(snapshot.parentAssignmentSha256 || ""))) throw new Error("restored residual parent snapshot is foreign or malformed");
   if (receipt.kind !== "s15-restored-residual-hydration-receipt-v1" || receipt.status !== "complete" || receipt.episode !== EP || lowerText(receipt.batchHash) !== expectedBatch || cleanText(receipt.planIdentity) !== cleanText(plan.planIdentity) || cleanText(receipt.executionIdentity) !== cleanText(seal.executionIdentity) || lowerText(receipt.parentSnapshotSha256) !== snapshotSha || lowerText(receipt.planSha256) !== sealSha || receipt.providerCalls !== 0 || receipt.networkRequests !== 0 || receipt.transmissionOpened !== false) throw new Error("restored residual hydration receipt is foreign, stale, or not zero-egress");
+  if (sheet.episode !== EP || lowerText(sheet.batchHash) !== expectedBatch || selectionDoc.episode !== EP || lowerText(selectionDoc.batchHash) !== expectedBatch) throw new Error("restored residual sealed inputs disagree on episode/batch identity");
   const [allocationId, candidateId] = String(RESTORED_RESIDUAL_SOLVER_UNIT).split("::");
   if (!allocationId || !candidateId) throw new Error("restored residual solver unit must be allocationId::candidateId");
   const units = Array.isArray(plan.units) ? plan.units.filter(row => String(row?.allocationId || "") === allocationId && String(row?.candidateId || "") === candidateId) : [];
@@ -3711,7 +3712,7 @@ const runRestoredResidualSolver = async () => {
   if (sha256File(sidecarBound.file).toLowerCase() !== lowerText(receipt.sourceSidecarSha256) || sidecarBound.value.kind !== "s15-restored-residual-review-verdict-v1" || sidecarBound.value.admissible !== true || String(sidecarBound.value.executionIdentity) !== String(seal.executionIdentity)) throw new Error("restored residual verdict sidecar CAS or identity mismatch");
   if (lowerText(receipt.afterSelectionsSha256) !== selectionsSha) throw new Error("restored residual receipt does not bind the current selections checkpoint");
   const candidate = sheet.items?.[allocationId]?.candidates?.find(row => String(row?.id || "") === candidateId);
-  if (!candidate || lowerText(candidate.reviewEvidence?.artifactSha256) !== lowerText(unit.artifactHash)) throw new Error("restored residual solver candidate/artifact binding is missing or drifted");
+  if (!candidate || lowerText(candidate.reviewEvidence?.artifactSha256) !== lowerText(unit.artifactHash) || lowerText(candidate.reviewEvidence?.batchHash) !== expectedBatch) throw new Error("restored residual solver candidate/artifact/batch binding is missing or drifted");
   const verdictRows = Array.isArray(selectionDoc.candidateVerdicts?.[allocationId]) ? selectionDoc.candidateVerdicts[allocationId] : [];
   const verdict = verdictRows.find(row => String(row?.id || "") === candidateId && lowerText(row?.contentHash || row?.artifactHash) === lowerText(unit.artifactHash));
   if (!verdict || !verdict.selection || String(verdict.selection.pick || "") !== candidateId || String(verdict.reviewContract || "") !== String(unit.reviewContract) || lowerText(verdict.reviewAdmissibilityContractSha256) !== lowerText(unit.reviewAdmissibilityContractSha256) || lowerText(verdict.reviewExecutionContractSha256) !== lowerText(unit.reviewExecutionContractSha256) || lowerText(verdict.selectionProjectionSha256) !== lowerText(unit.selectionProjectionSha256)) throw new Error("restored residual solver requires the exact hydrated verdict");

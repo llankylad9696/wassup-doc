@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 
 import {compileS15RestoredResidualSupervisorHandoff} from "./lib/s15_restored_residual_supervisor_handoff.mjs";
+import {hashGateFiles} from "./lib/gate_integrity.mjs";
 import {
   S15_RECOVERY_CONTINUATION_BATCH,
   S15_RECOVERY_CONTINUATION_FRONTIER,
@@ -437,22 +438,25 @@ function fixture({hydrateSelections = true} = {}) {
     });
     const receiptSha = digestFile(path.join(worktree, receiptPath));
 
-    // The committed source is an AUTO producer, but the old canonical manifest predates this
-    // helper fix. Isolate the fixture's expected source hash without changing the real checkout.
-    const gatePath = path.join(worktree, "build/gate_manifest.json");
-    if (!fs.existsSync(gatePath)) {
-      fs.mkdirSync(path.dirname(gatePath), {recursive: true});
-      fs.copyFileSync(path.join(sourceRoot, "build/gate_manifest.json"), gatePath);
-    }
-    const productionModePath = path.join(worktree, "build/production_mode.json");
-    if (!fs.existsSync(productionModePath) && fs.existsSync(path.join(sourceRoot, "build/production_mode.json"))) {
-      fs.copyFileSync(path.join(sourceRoot, "build/production_mode.json"), productionModePath);
-    }
-    const gate = JSON.parse(fs.readFileSync(gatePath, "utf8"));
-    gate.files = Object.fromEntries(Object.keys(gate.files || {}).map(relative => {
-      const file = path.join(worktree, relative);
-      return [relative, fs.existsSync(file) ? digestFile(file) : null];
-    }));
+    // This detached worktree is an explicit test fixture: it owns a minimal mode declaration and
+    // computes its own gate hashes. Never copy ignored runtime authority from the real checkout.
+    write(worktree, "build/production_mode.json", {
+      mode: "codex-only",
+      episode: "EP002",
+      declaredAt: "2026-08-26T00:00:00.000Z",
+      agent: "test-fixture",
+      authority: "test-fixture",
+    });
+    const gate = {
+      schemaVersion: 1,
+      pinnedAt: "2026-08-26T00:00:00.000Z",
+      pinnedBy: "test-fixture",
+      authority: "test-fixture",
+      reason: "detached restored residual CLI regression fixture",
+      commit: "test-fixture",
+      files: hashGateFiles(worktree),
+    };
+    assert.equal(gate.authority, "test-fixture");
     write(worktree, "build/gate_manifest.json", gate);
     write(worktree, ".env", "GEMINI_API_KEY=fixture-key\n");
     const sourceNodeModules = path.join(sourceRoot, "node_modules");
@@ -461,7 +465,7 @@ function fixture({hydrateSelections = true} = {}) {
       fs.symlinkSync(sourceNodeModules, worktreeNodeModules, "junction");
     }
 
-    const child = spawnSync(process.execPath, [
+    const solverArgs = [
       "build/tools/stage_runner.mjs",
       "llm-media-review-draft",
       "--next", "run history:review as a separate stage to independently verify this evidence",
@@ -470,7 +474,6 @@ function fixture({hydrateSelections = true} = {}) {
       "--solve-restored-residual",
       "--episode", "EP002",
       "--restored-residual-solver-unit", `${state.allocationId}::${state.candidateId}`,
-      "--restored-residual-solver-plan-sha256", planSha,
       "--restored-residual-solver-seal", sealPath,
       "--restored-residual-solver-seal-sha256", sealSha,
       "--restored-residual-parent-snapshot", parentSnapshotPath,
@@ -479,13 +482,38 @@ function fixture({hydrateSelections = true} = {}) {
       "--restored-residual-receipt-sha256", receiptSha,
       "--restored-residual-selections-sha256", selectionsSha,
       "--restored-residual-solver-result", "build/runtime/maintenance/s15_restored_residual_solver_result.cli-fixture.json",
-    ], {
-      cwd: worktree,
-      encoding: "utf8",
-      windowsHide: true,
-      maxBuffer: 4 * 1024 * 1024,
-      env: {...process.env, npm_lifecycle_event: "media:review:llm", PRODUCTION_AGENT: "luna-xhigh", WASSUP_DOC_DATA_DIR: path.join(worktree, ".ledger")},
-    });
+    ];
+    const runSolver = ({omitPlanSha = false, planShaArgument = planSha, selectionHash = selectionsSha} = {}) => {
+      const args = [...solverArgs];
+      const sealIndex = args.indexOf("--restored-residual-solver-seal");
+      if (!omitPlanSha) args.splice(sealIndex, 0, "--restored-residual-solver-plan-sha256", planShaArgument);
+      const selectionsIndex = args.indexOf("--restored-residual-selections-sha256");
+      args[selectionsIndex + 1] = selectionHash;
+      return spawnSync(process.execPath, args, {
+        cwd: worktree,
+        encoding: "utf8",
+        windowsHide: true,
+        maxBuffer: 4 * 1024 * 1024,
+        env: {...process.env, npm_lifecycle_event: "media:review:llm", PRODUCTION_AGENT: "luna-xhigh", WASSUP_DOC_DATA_DIR: path.join(worktree, ".ledger")},
+      });
+    };
+    const missingPlanSha = runSolver({omitPlanSha: true});
+    assert.notEqual(missingPlanSha.status, 0, "missing solver plan SHA fails closed");
+    assert.match(`${missingPlanSha.stdout || ""}\n${missingPlanSha.stderr || ""}`, /restored residual plan SHA is missing or malformed/);
+    assert.equal(digestFile(selectionsPath), selectionsSha, "missing plan SHA cannot mutate selections");
+    const malformedPlanSha = runSolver({planShaArgument: "not-a-plan-sha"});
+    assert.notEqual(malformedPlanSha.status, 0, "malformed solver plan SHA fails closed");
+    assert.match(`${malformedPlanSha.stdout || ""}\n${malformedPlanSha.stderr || ""}`, /restored residual plan SHA is missing or malformed/);
+    assert.equal(digestFile(selectionsPath), selectionsSha, "malformed plan SHA cannot mutate selections");
+    const driftedSelections = {...selections, batchHash: "f".repeat(64)};
+    write(worktree, "assets/history/_review/selections.json", driftedSelections);
+    const driftedSelectionsSha = digestFile(selectionsPath);
+    const crossFileDrift = runSolver({selectionHash: driftedSelectionsSha});
+    assert.notEqual(crossFileDrift.status, 0, "cross-file batch drift fails closed");
+    assert.match(`${crossFileDrift.stdout || ""}\n${crossFileDrift.stderr || ""}`, /sealed inputs disagree on episode\/batch identity/);
+    assert.equal(digestFile(selectionsPath), driftedSelectionsSha, "cross-file drift cannot mutate selections");
+    write(worktree, "assets/history/_review/selections.json", selections);
+    const child = runSolver();
     assert.equal(child.status, 0, `production CLI solver exits zero: ${child.error?.message || child.stderr || child.stdout}`);
     assert.match(child.stdout, /restored residual exact solver .*provider-free/);
     assert.match(child.stdout, /providerCalls=0/);
