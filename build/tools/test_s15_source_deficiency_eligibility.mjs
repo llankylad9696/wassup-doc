@@ -24,8 +24,8 @@ import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {stampPlanBinding} from "./lib/plan_binding.mjs";
 
 const sha = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
-const fetchSource = fs.readFileSync(path.join(process.cwd(), "build/tools/fetch_history_media.mjs"), "utf8");
-const reviewSource = fs.readFileSync(path.join(process.cwd(), "build/tools/llm_review_media.mjs"), "utf8");
+const fetchSource = fs.readFileSync(path.join(process.cwd(), "build/tools/fetch_history_media.mjs"), "utf8").replace(/\r\n/g, "\n");
+const reviewSource = fs.readFileSync(path.join(process.cwd(), "build/tools/llm_review_media.mjs"), "utf8").replace(/\r\n/g, "\n");
 const writeJson = (root, relative, value) => {
   const file = path.join(root, relative);
   fs.mkdirSync(path.dirname(file), {recursive: true});
