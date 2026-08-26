@@ -373,7 +373,14 @@ if (PARENT_ASSIGNMENT_RESTORE_ARG) {
       const candidate = (currentCandidates.items?.[allocationId]?.candidates || []).find(row => cleanText(row?.id) === candidateId);
       const verdicts = Array.isArray(currentSelections?.candidateVerdicts?.[allocationId]) ? currentSelections.candidateVerdicts[allocationId] : [];
       const verdict = verdicts.find(row => cleanText(row?.id) === candidateId && lowerText(row?.contentHash || row?.artifactHash) === lowerText(unit.artifactHash));
-      const admissibility = candidate && verdict ? assessS15StoredVerdict({verdict, candidate, item: currentCandidates.items?.[allocationId], artifactHash: lowerText(unit.artifactHash), selected: true, selectionOverride: selection, reviewedCount: verdicts.length}) : {admissible: false, reason: "missing-current-hash-bound-verdict"};
+      // A one-candidate exact successor review has no comparative losers to record. The normal
+      // ledger-only path canonicalizes this truthful empty comparison list before admission; the
+      // parent-restore path must apply the same narrow normalization or it cannot rehydrate the
+      // newly admitted exact edges provider-free.
+      const selectionForAdmission = selection && typeof selection === "object"
+        ? {...selection, rejected: Array.isArray(selection.rejected) ? selection.rejected : []}
+        : selection;
+      const admissibility = candidate && verdict ? assessS15StoredVerdict({verdict, candidate, item: currentCandidates.items?.[allocationId], artifactHash: lowerText(unit.artifactHash), selected: true, selectionOverride: selectionForAdmission, reviewedCount: verdicts.length}) : {admissible: false, reason: "missing-current-hash-bound-verdict"};
       if (admissibility.admissible !== true) throw new Error(`current parent delta ${allocationId}/${candidateId} is not admissible (${admissibility.reason || "stored-verdict-rejected"})`);
       deltaEdges.push({allocationId, candidateId, artifactHash: lowerText(unit.artifactHash), reviewContract: cleanText(unit.reviewContract), sourceWorkId: cleanText(unit.sourceWorkId), selection});
     }

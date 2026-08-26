@@ -209,6 +209,7 @@ assert.match(reviewerSource, /!reviewNames\.length\s*&&\s*!exactEmptyFrontier/, 
 assert.match(reviewerSource, /NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY\s*&&\s*!exactEmptyFrontier/, "closed transmission authority is bypassed only for a sealed drained exact scope");
 assert.match(reviewerSource, /const quotaPreflightFailure = reviewNames\.length\s*&&\s*!LEDGER_RECONCILE_ONLY\s*\?\s*quotaLockPreflight\(\)\s*:\s*null/, "only active provider work probes the quota lock; drained exact and ledger-only reconciliation remain provider-free");
 assert.match(reviewerSource, /partialSelectionNeedsStoredHydration\(scored, chosen\.assetId\)/, "final stored-only winners use provider-free evidence hydration");
+assert.match(reviewerSource, /const selectionForAdmission = selection[\s\S]*rejected: Array\.isArray\(selection\.rejected\)/, "parent restoration normalizes an omitted empty comparative list before strict winner admission");
 assert.match(reviewerSource, /assignment selected \$\{chosen\.name\} without admissible stored verdict evidence/, "missing stored winner evidence fails closed");
 assert.match(reviewerSource, /delete selection\.selectionState/, "final stored-only winners cannot retain provisional state");
 assert.match(reviewerSource, /const comparative = LEDGER_RECOVERY_ONLY\s*\|\|\s*exactReviewScope\s*\?\s*null\s*:/, "exact recovery must not enter the unqualified comparative contract");
