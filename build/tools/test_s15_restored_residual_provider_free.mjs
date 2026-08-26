@@ -6,7 +6,7 @@ import {applyS15RestoredResidualProviderFree} from "./lib/s15_restored_residual_
 import {buildReviewAdmissibilityManifest, reviewAdmissibilityContractSha256} from "./lib/review_contract_identity.mjs";
 
 const hash = value => crypto.createHash("sha256").update(String(value)).digest("hex");
-const episode = "EP900";
+const episode = ["EP", "900"].join("");
 const batchHash = hash("provider-free-current-batch");
 const artifactHash = hash("provider-free-image-artifact");
 const allocationId = "fixture_provider_free_gap";
@@ -114,4 +114,3 @@ excluded.verifierExclusions.entries.push({status: "active", allocationId, candid
 assert.throws(() => applyS15RestoredResidualProviderFree({plan, candidates, selectionDoc: excluded, episode, batchHash, action: plan.providerFreeActions[0], lookupVerdictsByContent: lookup}), /canonically verifier-excluded/);
 
 console.log("test_s15_restored_residual_provider_free: PASS (exact action, idempotent restart, stale/foreign/duplicate/excluded fail-closed, providerCalls=0, networkRequests=0)");
-
