@@ -33,6 +33,14 @@ import {
   activateS15DeficiencySourceQueries,
 } from "./s15_deficiency_successor.mjs";
 import { s15ExactParentAssignmentSha256 } from "./s15_exact_assignment_merge.mjs";
+import {
+  buildReviewAdmissibilityManifest,
+  buildReviewExecutionManifest,
+  buildSelectionProjectionManifest,
+  executionContractSha256,
+  reviewAdmissibilityContractSha256,
+  selectionProjectionSha256,
+} from "./review_contract_identity.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
 
@@ -83,6 +91,71 @@ export const readJson = (file) => {
 const json = readJson;
 const sha = (file) =>
   crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+
+// The source-successor producer is the canonical owner of the sealed review-unit identities.
+// Semantic admissibility is derived from the current allocation requirement and materialized
+// candidate; execution and selection projection are separate hashes so route/recovery/checkpoint
+// changes cannot silently alter semantic identity.  This helper is intentionally pure: it reads
+// no files, performs no network work, and never broadens the exact frontier.
+function s15SuccessorReviewIdentity({episode, batchHash, recoveryId, frontierDigest, row = {}, requirement = {}, candidate = {}} = {}) {
+  const mediaType = String(row.mediaType || candidate.mediaType || requirement.mediaType || "image").trim().toLowerCase();
+  const capability = String(row.requestedCapability || (mediaType === "video" ? "temporal-video-review" : "image-semantic")).trim();
+  const reviewContract = String(row.reviewContract || "media-review-v4").trim();
+  const artifactHash = String(row.artifactHash || candidate?.reviewEvidence?.artifactSha256 || candidate?.artifactHash || "").trim().toLowerCase();
+  const reviewAdmissibilityManifest = buildReviewAdmissibilityManifest({
+    requirements: requirement,
+    candidate,
+    mediaType,
+    capability,
+    reviewerCapability: capability,
+  });
+  const reviewAdmissibilityContractSha256Value = reviewAdmissibilityContractSha256(reviewAdmissibilityManifest);
+  const route = {
+    requestedCapability: capability,
+    requestedProvider: row.inferenceProvider || row.provider || null,
+    requestedModel: row.inferenceModel || null,
+    provider: row.inferenceProvider || row.provider || null,
+    model: row.inferenceModel || null,
+    route: row.inferenceRoute || null,
+    actualResolvedProvider: row.inferenceActualResolvedProvider || row.inferenceProvider || row.provider || null,
+    actualResolvedModel: row.inferenceActualResolvedModel || row.inferenceModel || null,
+    qualificationFingerprint: row.inferenceQualificationFingerprint || null,
+    actualQualificationFingerprint: row.inferenceActualQualificationFingerprint || row.inferenceQualificationFingerprint || null,
+    providerProjectKeyBucket: row.inferenceProviderProjectKeyBucket || null,
+    actualProviderProjectKeyBucket: row.inferenceActualProviderProjectKeyBucket || row.inferenceProviderProjectKeyBucket || null,
+    adapterContractVersion: row.inferenceAdapterContractVersion || null,
+  };
+  const reviewExecutionManifest = buildReviewExecutionManifest({
+    execution: {
+      episode: String(episode || ""),
+      stage: "S15",
+      allocationId: String(row.allocationId || ""),
+      candidateId: String(row.candidateId || candidate?.id || ""),
+      artifactHash,
+    },
+    route,
+    recovery: {recoveryId: String(recoveryId || ""), frontierDigest: String(frontierDigest || "")},
+  });
+  const selectionProjectionManifest = buildSelectionProjectionManifest({
+    selection: {
+      allocationId: String(row.allocationId || ""),
+      candidateId: String(row.candidateId || candidate?.id || ""),
+      artifactHash,
+    },
+    assignment: {batchHash: String(batchHash || "").toLowerCase()},
+    planner: {reviewContract},
+  });
+  return {
+    reviewAdmissibilityManifest,
+    reviewAdmissibilityContractSha256: reviewAdmissibilityContractSha256Value,
+    reviewExecutionManifest,
+    reviewExecutionContractSha256: executionContractSha256(reviewExecutionManifest),
+    selectionProjectionManifest,
+    selectionProjectionSha256: selectionProjectionSha256(selectionProjectionManifest),
+    capability,
+    modality: mediaType === "video" ? "video" : mediaType === "audio" ? "audio" : "image",
+  };
+}
 
 // Once the exact continuation has been activated, terminalRecovery is historical receipt
 // evidence and may retain the hash from the pre-rebind manifest.  The activated progress record
@@ -6071,6 +6144,14 @@ export class AutopilotSupervisor {
             const expected = new Set((frontier.rows || []).map(key));
             const actual = new Set((routeSummary.units || []).map(key));
             if (expected.size !== actual.size || [...expected].some(value => !actual.has(value)) || (routeSummary.units || []).some(unit => !/^[a-f0-9]{64}$/i.test(String(unit?.artifactHash || "")) || !unit?.artifactPath)) return {ok: false, classification: "successor-dispatch-unit-membership-mismatch"};
+            const candidateSheet = readJson(candidatesFile);
+            for (const row of frontier.rows || []) {
+              const requirement = candidateSheet.items?.[row.allocationId] || {};
+              const candidate = (requirement.candidates || []).find(value => String(value?.id || "") === String(row.candidateId || "")) || {};
+              const expectedIdentity = s15SuccessorReviewIdentity({episode: job.episode, batchHash: routeSummary.batchHash, recoveryId: currentManifest.recoveryId, frontierDigest: currentManifest.frontierDigest, row, requirement, candidate});
+              const unit = (routeSummary.units || []).find(value => key(value) === key(row));
+              if (!unit || !unit.reviewAdmissibilityManifest || !unit.reviewExecutionManifest || !unit.selectionProjectionManifest || String(unit.reviewAdmissibilityContractSha256 || "").toLowerCase() !== expectedIdentity.reviewAdmissibilityContractSha256 || String(unit.reviewExecutionContractSha256 || "").toLowerCase() !== expectedIdentity.reviewExecutionContractSha256 || String(unit.selectionProjectionSha256 || "").toLowerCase() !== expectedIdentity.selectionProjectionSha256 || reviewAdmissibilityContractSha256(unit.reviewAdmissibilityManifest) !== expectedIdentity.reviewAdmissibilityContractSha256 || executionContractSha256(unit.reviewExecutionManifest) !== expectedIdentity.reviewExecutionContractSha256 || selectionProjectionSha256(unit.selectionProjectionManifest) !== expectedIdentity.selectionProjectionSha256) return {ok: false, classification: "successor-review-identity-mismatch"};
+            }
           }
           for (const row of frontier.rows || []) {
             const capability = String(row.requestedCapability || (row.mediaType === "video" ? "temporal-video-review" : "image-semantic"));
@@ -6086,8 +6167,6 @@ export class AutopilotSupervisor {
         } catch { return {ok: false, classification: "successor-dispatch-summary-invalid"}; }
         return {ok: true};
       };
-      const initialInputCheck = recheckExactInputs();
-      if (!initialInputCheck.ok) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: initialInputCheck.classification, workerCalls: 0, manifestPath};
       // A terminal materialization exhaustion is a durable exact handoff outcome.  It has no
       // provider/review/solver child work to resume; preserve the typed failed-row projection and
       // remain closed on restart rather than treating the sealed source frontier as runnable.
@@ -6099,6 +6178,110 @@ export class AutopilotSupervisor {
       const candidateArtifactPath = candidate => candidate?.artifactPath || candidate?.localPreview || candidate?.localStrip || candidate?.localWaveform || null;
       const storeNow = () => loadWorkOrderStore({root: this.root, episode: job.episode, jobId: job.jobId});
       const owner = `autopilot-source-deficiency-handoff-${this.processId}`;
+      const materializedRowKey = row => [row?.allocationId, row?.candidateId, row?.sourceWorkId, row?.reviewContract || "media-review-v4"].map(value => String(value || "")).join("\u0000");
+
+      // Older runs may have completed materialization before the canonical review-identity
+      // projection was added. Rebind that exact same recovery in place: the source receipt,
+      // candidate bytes, frontier identity and recovery token remain unchanged, while old
+      // nonterminal review/solver rows are retired through the work-order API and replaced with
+      // identity-bound rows. No provider call or new source generation is permitted here.
+      const refreshSuccessorReviewIdentitySeal = () => {
+        if (!["review-pending", "solver-pending"].includes(status)) return {changed: false};
+        const summaryRelative = String(execution.successorDispatchSummaryPath || frontier.successorDispatchSummaryPath || "").replaceAll("\\", "/");
+        const summary = summaryRelative && relativeInside(summaryRelative);
+        if (!summary || !fs.existsSync(summary.file)) return {changed: false, invalid: true, classification: "successor-dispatch-summary-missing"};
+        let currentSummary;
+        try { currentSummary = readJson(summary.file); } catch { return {changed: false, invalid: true, classification: "successor-dispatch-summary-invalid"}; }
+        // A previously published child seal is immutable.  Do not let the
+        // same-recovery identity refresh repair over a changed summary: the
+        // provider-bound recheck must observe and type the drift before any
+        // durable rewrite occurs.  Older pre-identity continuations have no
+        // child seal hash yet and remain eligible for the in-place rebind.
+        const sealedRoutePath = String(frontier.inferenceRouteSealPath || "").replaceAll("\\", "/");
+        const sealedRouteSha = String(frontier.inferenceRouteSealSha256 || "").toLowerCase();
+        if (sealedRoutePath === summaryRelative && /^[a-f0-9]{64}$/.test(sealedRouteSha) && sha(summary.file).toLowerCase() !== sealedRouteSha) {
+          return {changed: false, invalid: true, classification: "qualified-route-seal-drift"};
+        }
+        // Solver-only/self-pointer continuations may intentionally bind the immutable parent
+        // summary and have no child provider-bound projection to refresh. Leave that path to the
+        // existing solver continuation repair; only a child successor seal is eligible here.
+        if (currentSummary?.kind !== "s15-successor-dispatch-summary-seal-v1") return {changed: false};
+        if (currentSummary.recoveryId !== currentManifest.recoveryId || currentSummary.recoveryToken !== currentManifest.recoveryToken || currentSummary.frontierDigest !== currentManifest.frontierDigest) return {changed: false, invalid: true, classification: "successor-dispatch-summary-identity-mismatch"};
+        const currentCandidates = readJson(candidatesFile);
+        const candidateFor = row => (currentCandidates.items?.[row.allocationId]?.candidates || []).find(value => String(value?.id || "") === String(row.candidateId || "")) || null;
+        const requirementFor = row => currentCandidates.items?.[row.allocationId] || {};
+        const materializationIdsForRow = row => (execution.materializationOrderIds || []).some(orderId => {
+          const order = storeNow().orders?.[orderId];
+          return order?.status === WorkOrderState.COMPLETED && materializedRowKey(order.inputs) === materializedRowKey(row);
+        });
+        const rows = (frontier.rows || [])
+          .map(row => ({...row, artifactHash: String(row.artifactHash || candidateFor(row)?.reviewEvidence?.artifactSha256 || candidateFor(row)?.artifactHash || "").toLowerCase(), artifactPath: row.artifactPath || candidateArtifactPath(candidateFor(row))}))
+          .filter(row => /^[a-f0-9]{64}$/i.test(String(row.artifactHash || "")) && row.artifactPath && materializationIdsForRow(row));
+        if (!rows.length) return {changed: false};
+        const identityRows = rows.map(row => ({
+          ...row,
+          ...s15SuccessorReviewIdentity({episode: job.episode, batchHash: currentCandidates.batchHash || expectedCandidatesSha, recoveryId: currentManifest.recoveryId, frontierDigest: currentManifest.frontierDigest, row, requirement: requirementFor(row), candidate: candidateFor(row) || {}}),
+        }));
+        const requiredIdentity = row => Boolean(row?.reviewAdmissibilityManifest && /^[a-f0-9]{64}$/i.test(String(row.reviewAdmissibilityContractSha256 || "")) && row?.reviewExecutionManifest && /^[a-f0-9]{64}$/i.test(String(row.reviewExecutionContractSha256 || "")) && row?.selectionProjectionManifest && /^[a-f0-9]{64}$/i.test(String(row.selectionProjectionSha256 || "")));
+        const currentUnits = Array.isArray(currentSummary.units) ? currentSummary.units : [];
+        const currentIdentityComplete = currentUnits.length === identityRows.length && identityRows.every(row => {
+          const unit = currentUnits.find(value => String(value?.allocationId || "") === String(row.allocationId) && String(value?.candidateId || "") === String(row.candidateId) && String(value?.artifactHash || "").toLowerCase() === String(row.artifactHash).toLowerCase());
+          return requiredIdentity(row) && requiredIdentity(unit) && String(unit.reviewAdmissibilityContractSha256).toLowerCase() === String(row.reviewAdmissibilityContractSha256).toLowerCase() && String(unit.reviewExecutionContractSha256).toLowerCase() === String(row.reviewExecutionContractSha256).toLowerCase() && String(unit.selectionProjectionSha256).toLowerCase() === String(row.selectionProjectionSha256).toLowerCase();
+        });
+        const reviewOrderIds = Array.isArray(execution.reviewOrderIds) ? execution.reviewOrderIds : [];
+        const storeBefore = storeNow();
+        const currentOrders = reviewOrderIds.map(id => storeBefore.orders?.[id]).filter(Boolean);
+        const currentOrdersComplete = currentOrders.length === reviewOrderIds.length && currentOrders.every(order => requiredIdentity(order.inputs));
+        const currentSummarySha = sha(summary.file).toLowerCase();
+        const currentFrontierSealComplete = String(frontier.inferenceRouteSealPath || "").replaceAll("\\", "/") === summaryRelative && String(frontier.inferenceRouteSealSha256 || "").toLowerCase() === currentSummarySha && identityRows.every(row => String(row.inferenceRouteSealPath || "").replaceAll("\\", "/") === summaryRelative && String(row.inferenceRouteSealSha256 || "").toLowerCase() === currentSummarySha);
+        if (currentIdentityComplete && currentOrdersComplete && currentFrontierSealComplete) return {changed: false};
+        const retire = (id, classification) => {
+          let order = storeNow().orders?.[id];
+          if (!order || [WorkOrderState.COMPLETED, WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(order.status)) return;
+          if (order.status !== WorkOrderState.READY) {
+            reconcileWorkOrders({root: this.root, episode: job.episode, jobId: job.jobId, recoveryToken: currentManifest.recoveryToken});
+            order = storeNow().orders?.[id];
+          }
+          if (order?.status === WorkOrderState.READY) {
+            claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id, owner, recoveryToken: currentManifest.recoveryToken});
+            failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id, owner, recoveryToken: currentManifest.recoveryToken, classification, message: "superseded by canonical review-identity projection in the same exact recovery"});
+          }
+        };
+        for (const id of reviewOrderIds) retire(id, "review-identity-rebound");
+        if (execution.solverOrderId) retire(execution.solverOrderId, "solver-identity-rebound");
+        const currentCandidatesSha = sha(candidatesFile).toLowerCase();
+        const summaryUnits = identityRows.map(row => ({allocationIds: [row.allocationId], allocationId: row.allocationId, candidateId: row.candidateId, artifactHash: row.artifactHash, artifactPath: row.artifactPath, sourceWorkId: row.sourceWorkId, reviewContract: row.reviewContract, capability: row.capability, modality: row.modality, reviewAdmissibilityManifest: row.reviewAdmissibilityManifest, reviewAdmissibilityContractSha256: row.reviewAdmissibilityContractSha256, reviewExecutionManifest: row.reviewExecutionManifest, reviewExecutionContractSha256: row.reviewExecutionContractSha256, selectionProjectionManifest: row.selectionProjectionManifest, selectionProjectionSha256: row.selectionProjectionSha256}));
+        const updatedSummary = {...currentSummary, batchHash: String(currentCandidates.batchHash || expectedCandidatesSha), candidateBatchSha256: currentCandidatesSha, units: summaryUnits, transmissionOpened: false, providerCalls: 0};
+        atomicJson(summary.file, updatedSummary);
+        const updatedSummarySha = sha(summary.file).toLowerCase();
+        const sealedIdentityRows = identityRows.map(row => ({...row, inferenceRouteSealPath: summaryRelative, inferenceRouteSealSha256: updatedSummarySha}));
+        const updatedFrontier = {...frontier, rows: sealedIdentityRows, materializedRows: sealedIdentityRows, resultingCandidatesSha256: currentCandidatesSha, resultingBatchHash: String(currentCandidates.batchHash || expectedCandidatesSha), inferenceRouteSealPath: summaryRelative, inferenceRouteSealSha256: updatedSummarySha, successorDispatchSummaryPath: summaryRelative, successorDispatchSummarySha256: updatedSummarySha};
+        atomicJson(frontierFile, updatedFrontier);
+        const updatedFrontierSha = sha(frontierFile).toLowerCase();
+        const receiptPath = String(frontier.sourceReceiptPath || currentManifest.sourceAcquisition?.receiptPath || "").replaceAll("\\", "/");
+        const receiptSha = String(frontier.sourceReceiptSha256 || currentManifest.sourceAcquisition?.receiptSha256 || "").toLowerCase();
+        const reviewInputHashes = {"assets/history/_review/candidates.json": currentCandidatesSha, [frontierPath]: updatedFrontierSha, [receiptPath]: receiptSha, [summaryRelative]: updatedSummarySha};
+        const nextReviewOrders = [];
+        const nextReviewOrderIds = [];
+        for (const row of sealedIdentityRows) {
+          const materializeOrderId = (execution.materializationOrderIds || []).find(id => materializedRowKey(storeNow().orders?.[id]?.inputs) === materializedRowKey(row));
+          const inputs = {batchHash: updatedFrontier.resultingBatchHash, recoveryId: currentManifest.recoveryId, recoveryToken: currentManifest.recoveryToken, purpose: "candidate-review", frontierDigest: currentManifest.frontierDigest, allocationId: row.allocationId, candidateId: row.candidateId, artifactHash: row.artifactHash, artifactPath: row.artifactPath, sourceWorkId: row.sourceWorkId, queryHash: row.queryHash, sourceProvider: row.sourceProvider || null, inferenceProvider: row.inferenceProvider || row.provider || null, inferenceModel: row.inferenceModel || null, inferenceRoute: row.inferenceRoute || null, inferenceActualResolvedProvider: row.inferenceActualResolvedProvider || row.inferenceProvider || row.provider || null, inferenceActualResolvedModel: row.inferenceActualResolvedModel || row.inferenceModel || null, inferenceQualificationFingerprint: row.inferenceQualificationFingerprint || null, inferenceProviderProjectKeyBucket: row.inferenceProviderProjectKeyBucket || null, inferenceActualQualificationFingerprint: row.inferenceActualQualificationFingerprint || row.inferenceQualificationFingerprint || null, inferenceActualProviderProjectKeyBucket: row.inferenceActualProviderProjectKeyBucket || row.inferenceProviderProjectKeyBucket || null, inferenceAdapterContractVersion: row.inferenceAdapterContractVersion || null, inferenceRouteSealPath: summaryRelative, inferenceRouteSealSha256: updatedSummarySha, provider: row.inferenceProvider || row.provider || null, reviewContract: row.reviewContract, mediaType: row.mediaType, newOnly: true, ...row};
+          const order = makeWorkOrder({root: this.root, episode: job.episode, stage: "S15", type: "REVIEW_S15_DEFICIENCY_NEW_ONLY", inputs, inputHashes: reviewInputHashes, dependencies: materializeOrderId ? [materializeOrderId] : [], allowedCapabilities: [row.mediaType === "video" ? "temporal-video-review" : "multimodal-review"], completionContract: {validation: row.mediaType === "video" ? "gemini-live-action-window-v1" : "media-review-v4", exactFrontierRequired: true, sourceWorkId: row.sourceWorkId, artifactHash: row.artifactHash, inferenceProvider: inputs.inferenceProvider, inferenceModel: inputs.inferenceModel, inferenceRoute: inputs.inferenceRoute, inferenceActualResolvedProvider: inputs.inferenceActualResolvedProvider, inferenceActualResolvedModel: inputs.inferenceActualResolvedModel, qualificationFingerprint: inputs.inferenceQualificationFingerprint, providerProjectKeyBucket: inputs.inferenceProviderProjectKeyBucket, actualQualificationFingerprint: inputs.inferenceActualQualificationFingerprint, actualProviderProjectKeyBucket: inputs.inferenceActualProviderProjectKeyBucket, reviewAdmissibilityContractSha256: row.reviewAdmissibilityContractSha256, reviewExecutionContractSha256: row.reviewExecutionContractSha256, selectionProjectionSha256: row.selectionProjectionSha256}});
+          nextReviewOrders.push(order); nextReviewOrderIds.push(order.id);
+        }
+        const solverTupleDigest = crypto.createHash("sha256").update(JSON.stringify(identityRows.map(row => ({allocationId: row.allocationId, candidateId: row.candidateId, artifactHash: row.artifactHash, sourceWorkId: row.sourceWorkId, reviewContract: row.reviewContract || "media-review-v4"})).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))))).digest("hex");
+        const solverResultPath = `assets/history/_review/s15_deficiency_solver_result.${currentManifest.recoveryId}.${solverTupleDigest}.json`;
+        const solverOrder = makeWorkOrder({root: this.root, episode: job.episode, stage: "S15", type: "SOLVE_S15_DEFICIENCY_NEW_ONLY", inputs: {batchHash: updatedFrontier.resultingBatchHash, recoveryId: currentManifest.recoveryId, recoveryToken: currentManifest.recoveryToken, purpose: "targeted-source-replenishment", frontierDigest: currentManifest.frontierDigest, frontierPath, frontierSha256: updatedFrontierSha, resultingCandidatesSha256: currentCandidatesSha, reviewOrderIds: nextReviewOrderIds.slice().sort(), materializationOrderIds: execution.materializationOrderIds || [], materializationFailures: execution.materializationFailures || [], solverResultPath, newOnly: true, broadReplayForbidden: true}, inputHashes: reviewInputHashes, dependencies: nextReviewOrderIds, allowedCapabilities: ["global-assignment-solver"], completionContract: {validation: "s15-deficiency-new-only-solver-v1", exactFrontierRequired: true, reviewedEdgesOnly: true, broadReplayForbidden: true}});
+        ensureWorkOrders({root: this.root, episode: job.episode, jobId: job.jobId, recoveryToken: currentManifest.recoveryToken, orders: [...nextReviewOrders, solverOrder]});
+        const next = {...currentManifest, execution: {...execution, newOnlyFrontierSha256: updatedFrontierSha, resultingCandidatesSha256: currentCandidatesSha, successorDispatchSummaryPath: summaryRelative, successorDispatchSummarySha256: updatedSummarySha, reviewOrderIds: nextReviewOrderIds.slice().sort(), solverOrderId: solverOrder.id, solverResultPath, newOnlyFrontierStatus: "review-pending", materializedRows: sealedIdentityRows, solverCheckpoint: {kind: "s15-deficiency-new-only-solver-handoff-v1", frontierPath, frontierSha256: updatedFrontierSha, resultingCandidatesSha256: currentCandidatesSha, successorDispatchSummaryPath: summaryRelative, successorDispatchSummarySha256: updatedSummarySha, reviewOrderIds: nextReviewOrderIds.slice().sort(), solverOrderId: solverOrder.id, solverResultPath, broadReplayForbidden: true, reviewedEdgesOnly: true, materializationFailures: execution.materializationFailures || [], materializedRows: sealedIdentityRows}}, workOrders: {...(currentManifest.workOrders || {}), ids: [...new Set([...(currentManifest.workOrders?.ids || []), ...nextReviewOrderIds, solverOrder.id])].sort()}};
+        const persisted = persistManifest(next, {sourceDeficiencyNewOnlyFrontierSha256: updatedFrontierSha, sourceDeficiencyResultingCandidatesSha256: currentCandidatesSha, sourceDeficiencyNewOnlyStatus: "review-pending", sourceDeficiencyReviewIdentityRebound: true, sourceDeficiencyReviewIdentityReboundAt: this.timestamp()});
+        return {changed: true, frontierSha256: updatedFrontierSha, successorDispatchSummarySha256: updatedSummarySha, reviewOrderIds: nextReviewOrderIds, solverOrderId: solverOrder.id, manifestSha256: persisted.written.manifestSha256};
+      };
+      const identityRefresh = refreshSuccessorReviewIdentitySeal();
+      if (identityRefresh.invalid) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: identityRefresh.classification, workerCalls: 0, manifestPath};
+      if (identityRefresh.changed) return {handled: true, status: "s15-source-deficiency-review-identity-rebound", workerCalls: 0, manifestPath, ...identityRefresh};
+      const initialInputCheck = recheckExactInputs();
+      if (!initialInputCheck.ok) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: initialInputCheck.classification, workerCalls: 0, manifestPath};
       // A completed exact successor is a durable idempotent handoff.  Do not
       // fall through to the legacy source/review paths on restart.
       if (status === "solver-complete") {
@@ -6110,7 +6293,6 @@ export class AutopilotSupervisor {
         return {handled: true, status: "s15-source-deficiency-solver-complete", workerCalls: 0, manifestPath, solverPath, solverOrderId: solver.id};
       }
       const materializationIds = Array.isArray(execution.materializationOrderIds) ? execution.materializationOrderIds : [];
-      const materializedRowKey = row => [row?.allocationId, row?.candidateId, row?.sourceWorkId, row?.reviewContract || "media-review-v4"].map(value => String(value || "")).join("\u0000");
       const sealedTupleDigest = row => crypto.createHash("sha256").update(JSON.stringify({recoveryId: currentManifest.recoveryId, allocationId: row?.allocationId, candidateId: row?.candidateId, artifactHash: row?.artifactHash || null, sourceWorkId: row?.sourceWorkId, reviewContract: row?.reviewContract || "media-review-v4"})).digest("hex");
       const materializedRows = new Map((execution.materializedRows || []).map(row => [materializedRowKey(row), row]));
       // Failed/blocked materialization is durable exact evidence, not a reason to stop
@@ -6246,9 +6428,27 @@ export class AutopilotSupervisor {
         }
         const failureTuples = [...materializationFailures.values()].sort((a, b) => a.orderId.localeCompare(b.orderId));
         const materializationOrderById = new Map(materializationIds.map(orderId => [String(orderId), storeNow().orders?.[orderId]]));
-        const updatedRows = frontier.rows
+        const updatedCandidatesSha = sha(candidatesFile);
+        const updatedCandidates = readJson(candidatesFile);
+        const updatedRowsWithoutIdentity = frontier.rows
           .map(row => ({...row, ...(materializedRows.get(materializedRowKey(row)) || {})}))
           .filter(row => /^[a-f0-9]{64}$/i.test(String(row.artifactHash || "")) && row.artifactPath && [...materializationOrderById.values()].some(order => order?.status === WorkOrderState.COMPLETED && materializedRowKey(order.inputs) === materializedRowKey(row)));
+        const updatedRows = updatedRowsWithoutIdentity.map(row => {
+          const requirement = updatedCandidates.items?.[row.allocationId] || {};
+          const candidate = (requirement.candidates || []).find(value => String(value?.id || "") === String(row.candidateId || "")) || {};
+          return {
+            ...row,
+            ...s15SuccessorReviewIdentity({
+              episode: job.episode,
+              batchHash: updatedCandidates.batchHash || updatedCandidatesSha,
+              recoveryId: currentManifest.recoveryId,
+              frontierDigest: currentManifest.frontierDigest,
+              row,
+              requirement,
+              candidate,
+            }),
+          };
+        });
         const unresolvedOrderIds = materializationIds.filter(orderId => {
           const order = materializationOrderById.get(String(orderId));
           return order && ![WorkOrderState.COMPLETED, WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(order.status);
@@ -6264,8 +6464,6 @@ export class AutopilotSupervisor {
           const persisted = persistManifest(currentManifest, {sourceDeficiencyNewOnlyFrontierSha256: exhaustedFrontierSha, sourceDeficiencyMaterializedRows: [], sourceDeficiencyMaterializationFailures: failureTuples, sourceDeficiencyNewOnlyStatus: "materialization-exhausted", sourceDeficiencyMaterializationExhausted: true});
           return {handled: true, status: "s15-source-deficiency-materialization-exhausted", workerCalls, providerCalls: 0, manifestPath, materializedCount: 0, failedCount: failureTuples.length, materializationFailures: failureTuples, manifestSha256: persisted.written.manifestSha256};
         }
-        const updatedCandidatesSha = sha(candidatesFile);
-        const updatedCandidates = readJson(candidatesFile);
         const parentSummaryPath = String(frontier.parentDispatchSummaryPath || currentManifest.parentDispatchSummaryPath || currentManifest.parent?.dispatchSummaryPath || "").replaceAll("\\", "/");
         const parentSummaryFile = parentSummaryPath ? path.resolve(this.root, parentSummaryPath) : null;
         const parentSummary = parentSummaryFile && fs.existsSync(parentSummaryFile) ? readJson(parentSummaryFile) : null;
@@ -6281,7 +6479,7 @@ export class AutopilotSupervisor {
           if (successorRouting[capability]) continue;
           successorRouting[capability] = parentSummary.routing?.[capability] || {selected: row.inferenceRoute, qualificationFingerprint: row.inferenceQualificationFingerprint, contract: row.inferenceAdapterContractVersion, omniRoute: {provider: row.inferenceProvider, model: row.inferenceModel, actualResolvedProvider: row.inferenceActualResolvedProvider || row.inferenceProvider, actualResolvedModel: row.inferenceActualResolvedModel || row.inferenceModel, route: row.inferenceRoute, qualificationFingerprint: row.inferenceQualificationFingerprint, actualQualificationFingerprint: row.inferenceActualQualificationFingerprint || row.inferenceQualificationFingerprint, providerProjectKeyBucket: row.inferenceProviderProjectKeyBucket || null, actualProviderProjectKeyBucket: row.inferenceActualProviderProjectKeyBucket || row.inferenceProviderProjectKeyBucket || null, adapterContractVersion: row.inferenceAdapterContractVersion}};
         }
-        const successorDispatchSummary = {schemaVersion: 1, kind: "s15-successor-dispatch-summary-seal-v1", status: "read-only-plan", episode: job.episode, stage: "S15", recoveryId: currentManifest.recoveryId, recoveryToken: currentManifest.recoveryToken, frontierDigest: currentManifest.frontierDigest, parentDispatchSummaryPath: parentSummaryPath, parentDispatchSummarySha256: sha(parentSummaryFile), batchHash: String(updatedCandidates.batchHash || updatedCandidatesSha), candidateBatchPath: "assets/history/_review/candidates.json", candidateBatchSha256: updatedCandidatesSha, units: updatedRows.map(row => ({allocationIds: [row.allocationId], allocationId: row.allocationId, candidateId: row.candidateId, artifactHash: row.artifactHash, artifactPath: row.artifactPath, sourceWorkId: row.sourceWorkId, reviewContract: row.reviewContract, capability: row.requestedCapability || (row.mediaType === "video" ? "temporal-video-review" : "image-semantic"), modality: row.mediaType === "video" ? "video" : "image"})), routing: successorRouting, transmissionOpened: false, providerCalls: 0, adaptiveWidening: false, broadReplayForbidden: true};
+        const successorDispatchSummary = {schemaVersion: 1, kind: "s15-successor-dispatch-summary-seal-v1", status: "read-only-plan", episode: job.episode, stage: "S15", recoveryId: currentManifest.recoveryId, recoveryToken: currentManifest.recoveryToken, frontierDigest: currentManifest.frontierDigest, parentDispatchSummaryPath: parentSummaryPath, parentDispatchSummarySha256: sha(parentSummaryFile), batchHash: String(updatedCandidates.batchHash || updatedCandidatesSha), candidateBatchPath: "assets/history/_review/candidates.json", candidateBatchSha256: updatedCandidatesSha, units: updatedRows.map(row => ({allocationIds: [row.allocationId], allocationId: row.allocationId, candidateId: row.candidateId, artifactHash: row.artifactHash, artifactPath: row.artifactPath, sourceWorkId: row.sourceWorkId, reviewContract: row.reviewContract, capability: row.capability, modality: row.modality, reviewAdmissibilityManifest: row.reviewAdmissibilityManifest, reviewAdmissibilityContractSha256: row.reviewAdmissibilityContractSha256, reviewExecutionManifest: row.reviewExecutionManifest, reviewExecutionContractSha256: row.reviewExecutionContractSha256, selectionProjectionManifest: row.selectionProjectionManifest, selectionProjectionSha256: row.selectionProjectionSha256})), routing: successorRouting, transmissionOpened: false, providerCalls: 0, adaptiveWidening: false, broadReplayForbidden: true};
         atomicJson(successorDispatchSummaryFile, successorDispatchSummary);
         const successorDispatchSummarySha256 = sha(successorDispatchSummaryFile);
         for (const row of updatedRows) { row.inferenceRouteSealPath = successorDispatchSummaryPath; row.inferenceRouteSealSha256 = successorDispatchSummarySha256; }
@@ -6298,7 +6496,8 @@ export class AutopilotSupervisor {
             const inputs = storeNow().orders?.[id]?.inputs;
             return inputs && materializedRowKey(inputs) === materializedRowKey(row);
           });
-          const reviewOrder = makeWorkOrder({root: this.root, episode: job.episode, stage: "S15", type: "REVIEW_S15_DEFICIENCY_NEW_ONLY", inputs: {batchHash: updatedFrontier.resultingBatchHash, recoveryId: currentManifest.recoveryId, recoveryToken: currentManifest.recoveryToken, purpose: "candidate-review", frontierDigest: currentManifest.frontierDigest, allocationId: row.allocationId, candidateId: row.candidateId, artifactHash: row.artifactHash, artifactPath: row.artifactPath, sourceWorkId: row.sourceWorkId, queryHash: row.queryHash, sourceProvider: row.sourceProvider || null, inferenceProvider: row.inferenceProvider || row.provider || null, inferenceModel: row.inferenceModel || null, inferenceRoute: row.inferenceRoute || null, inferenceActualResolvedProvider: row.inferenceActualResolvedProvider || row.inferenceProvider || row.provider || null, inferenceActualResolvedModel: row.inferenceActualResolvedModel || row.inferenceModel || null, inferenceQualificationFingerprint: row.inferenceQualificationFingerprint || null, inferenceProviderProjectKeyBucket: row.inferenceProviderProjectKeyBucket || null, inferenceActualQualificationFingerprint: row.inferenceActualQualificationFingerprint || row.inferenceQualificationFingerprint || null, inferenceActualProviderProjectKeyBucket: row.inferenceActualProviderProjectKeyBucket || row.inferenceProviderProjectKeyBucket || null, inferenceAdapterContractVersion: row.inferenceAdapterContractVersion || null, inferenceRouteSealPath: row.inferenceRouteSealPath || updatedFrontier.inferenceRouteSealPath || null, inferenceRouteSealSha256: row.inferenceRouteSealSha256 || updatedFrontier.inferenceRouteSealSha256 || null, provider: row.inferenceProvider || row.provider || null, reviewContract: row.reviewContract, mediaType: row.mediaType, newOnly: true}, inputHashes: reviewInputHashes, dependencies: [materializeOrderId], allowedCapabilities: [row.mediaType === "video" ? "temporal-video-review" : "multimodal-review"], completionContract: {validation: row.mediaType === "video" ? "gemini-live-action-window-v1" : "media-review-v4", exactFrontierRequired: true, sourceWorkId: row.sourceWorkId, artifactHash: row.artifactHash, inferenceProvider: row.inferenceProvider || row.provider || null, inferenceModel: row.inferenceModel || null, inferenceRoute: row.inferenceRoute || null, inferenceActualResolvedProvider: row.inferenceActualResolvedProvider || row.inferenceProvider || row.provider || null, inferenceActualResolvedModel: row.inferenceActualResolvedModel || row.inferenceModel || null, qualificationFingerprint: row.inferenceQualificationFingerprint || null, providerProjectKeyBucket: row.inferenceProviderProjectKeyBucket || null, actualQualificationFingerprint: row.inferenceActualQualificationFingerprint || row.inferenceQualificationFingerprint || null, actualProviderProjectKeyBucket: row.inferenceActualProviderProjectKeyBucket || row.inferenceProviderProjectKeyBucket || null}});
+          const reviewIdentity = s15SuccessorReviewIdentity({episode: job.episode, batchHash: updatedFrontier.resultingBatchHash, recoveryId: currentManifest.recoveryId, frontierDigest: currentManifest.frontierDigest, row, requirement: updatedCandidates.items?.[row.allocationId] || {}, candidate: (updatedCandidates.items?.[row.allocationId]?.candidates || []).find(value => String(value?.id || "") === String(row.candidateId || "")) || {}});
+          const reviewOrder = makeWorkOrder({root: this.root, episode: job.episode, stage: "S15", type: "REVIEW_S15_DEFICIENCY_NEW_ONLY", inputs: {batchHash: updatedFrontier.resultingBatchHash, recoveryId: currentManifest.recoveryId, recoveryToken: currentManifest.recoveryToken, purpose: "candidate-review", frontierDigest: currentManifest.frontierDigest, allocationId: row.allocationId, candidateId: row.candidateId, artifactHash: row.artifactHash, artifactPath: row.artifactPath, sourceWorkId: row.sourceWorkId, queryHash: row.queryHash, sourceProvider: row.sourceProvider || null, inferenceProvider: row.inferenceProvider || row.provider || null, inferenceModel: row.inferenceModel || null, inferenceRoute: row.inferenceRoute || null, inferenceActualResolvedProvider: row.inferenceActualResolvedProvider || row.inferenceProvider || row.provider || null, inferenceActualResolvedModel: row.inferenceActualResolvedModel || row.inferenceModel || null, inferenceQualificationFingerprint: row.inferenceQualificationFingerprint || null, inferenceProviderProjectKeyBucket: row.inferenceProviderProjectKeyBucket || null, inferenceActualQualificationFingerprint: row.inferenceActualQualificationFingerprint || row.inferenceQualificationFingerprint || null, inferenceActualProviderProjectKeyBucket: row.inferenceActualProviderProjectKeyBucket || row.inferenceProviderProjectKeyBucket || null, inferenceAdapterContractVersion: row.inferenceAdapterContractVersion || null, inferenceRouteSealPath: row.inferenceRouteSealPath || updatedFrontier.inferenceRouteSealPath || null, inferenceRouteSealSha256: row.inferenceRouteSealSha256 || updatedFrontier.inferenceRouteSealSha256 || null, provider: row.inferenceProvider || row.provider || null, reviewContract: row.reviewContract, mediaType: row.mediaType, newOnly: true, ...reviewIdentity}, inputHashes: reviewInputHashes, dependencies: [materializeOrderId], allowedCapabilities: [row.mediaType === "video" ? "temporal-video-review" : "multimodal-review"], completionContract: {validation: row.mediaType === "video" ? "gemini-live-action-window-v1" : "media-review-v4", exactFrontierRequired: true, sourceWorkId: row.sourceWorkId, artifactHash: row.artifactHash, inferenceProvider: row.inferenceProvider || row.provider || null, inferenceModel: row.inferenceModel || null, inferenceRoute: row.inferenceRoute || null, inferenceActualResolvedProvider: row.inferenceActualResolvedProvider || row.inferenceProvider || null, inferenceActualResolvedModel: row.inferenceActualResolvedModel || row.inferenceModel || null, qualificationFingerprint: row.inferenceQualificationFingerprint || null, providerProjectKeyBucket: row.inferenceProviderProjectKeyBucket || null, actualQualificationFingerprint: row.inferenceActualQualificationFingerprint || row.inferenceQualificationFingerprint || null, actualProviderProjectKeyBucket: row.inferenceActualProviderProjectKeyBucket || row.inferenceProviderProjectKeyBucket || null, reviewAdmissibilityContractSha256: reviewIdentity.reviewAdmissibilityContractSha256, reviewExecutionContractSha256: reviewIdentity.reviewExecutionContractSha256, selectionProjectionSha256: reviewIdentity.selectionProjectionSha256}});
           reviewOrders.push(reviewOrder); reviewOrderIds.push(reviewOrder.id);
         }
         const solverTupleDigest = crypto.createHash("sha256").update(JSON.stringify(updatedRows.map(row => ({allocationId: row.allocationId, candidateId: row.candidateId, artifactHash: row.artifactHash, sourceWorkId: row.sourceWorkId, reviewContract: row.reviewContract || "media-review-v4"})).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))))).digest("hex");

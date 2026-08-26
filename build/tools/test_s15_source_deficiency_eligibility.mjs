@@ -22,6 +22,7 @@ import {claimWorkOrder, completeWorkOrder, ensureWorkOrders, failWorkOrder, make
 import {hashGateFiles} from "./lib/gate_integrity.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {stampPlanBinding} from "./lib/plan_binding.mjs";
+import {executionContractSha256, reviewAdmissibilityContractSha256, selectionProjectionSha256} from "./lib/review_contract_identity.mjs";
 
 const sha = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 const fetchSource = fs.readFileSync(path.join(process.cwd(), "build/tools/fetch_history_media.mjs"), "utf8").replace(/\r\n/g, "\n");
@@ -587,9 +588,16 @@ assert.equal(normalizeS15ExactPackageResult({ok: true, result: {value: {kind: "t
   assert.equal(successorSummary.routing["image-semantic"].omniRoute.provider, "omniroute", "informational OmniRoute alternative is not selected");
   assert.ok(successorSummary.units.every(row => /^[a-f0-9]{64}$/.test(row.artifactHash) && row.artifactPath), "final provider summary has no null artifact hashes");
   assert.deepEqual(successorSummary.units.map(row => `${row.allocationId}\0${row.candidateId}\0${row.sourceWorkId}`).sort(), frontier.rows.map(row => `${row.allocationId}\0${row.candidateId}\0${row.sourceWorkId}`).sort(), "successor dispatch summary contains only exact new units");
+  assert.ok(successorSummary.units.every(row => row.reviewAdmissibilityManifest && /^[a-f0-9]{64}$/.test(row.reviewAdmissibilityContractSha256) && row.reviewExecutionManifest && /^[a-f0-9]{64}$/.test(row.reviewExecutionContractSha256) && row.selectionProjectionManifest && /^[a-f0-9]{64}$/.test(row.selectionProjectionSha256)), "provider-bound units carry all canonical review identities");
+  for (const unit of successorSummary.units) {
+    assert.equal(reviewAdmissibilityContractSha256(unit.reviewAdmissibilityManifest), unit.reviewAdmissibilityContractSha256, "semantic identity is hash-bound");
+    assert.equal(executionContractSha256(unit.reviewExecutionManifest), unit.reviewExecutionContractSha256, "execution identity is hash-bound");
+    assert.equal(selectionProjectionSha256(unit.selectionProjectionManifest), unit.selectionProjectionSha256, "selection projection identity is hash-bound");
+  }
   const materializedStore = JSON.parse(fs.readFileSync(path.join(fixture.root, "production/jobs", fixture.job.jobId, "work_orders.json"), "utf8"));
   assert.equal(Object.values(materializedStore.orders).filter(order => order.type === "REVIEW_S15_DEFICIENCY_NEW_ONLY" && order.inputs?.newOnly === true).length, 7);
   assert.ok(Object.values(materializedStore.orders).filter(order => order.type === "REVIEW_S15_DEFICIENCY_NEW_ONLY" && order.inputs?.newOnly === true).every(order => /^[a-f0-9]{64}$/.test(order.inputs.artifactHash)));
+  assert.ok(Object.values(materializedStore.orders).filter(order => order.type === "REVIEW_S15_DEFICIENCY_NEW_ONLY" && order.inputs?.newOnly === true).every(order => order.inputs.reviewAdmissibilityManifest && order.inputs.reviewExecutionManifest && order.inputs.selectionProjectionManifest && /^[a-f0-9]{64}$/.test(order.inputs.reviewAdmissibilityContractSha256) && /^[a-f0-9]{64}$/.test(order.inputs.reviewExecutionContractSha256) && /^[a-f0-9]{64}$/.test(order.inputs.selectionProjectionSha256)), "review work orders carry all canonical review identities");
   assert.ok(Object.values(materializedStore.orders).filter(order => order.type === "REVIEW_S15_DEFICIENCY_NEW_ONLY" && order.inputs?.newOnly === true).every(order => order.inputs.sourceProvider === "pexels" && order.inputs.inferenceProvider === "gemini" && order.inputs.inferenceRouteSealPath === resultManifest.execution.successorDispatchSummaryPath && /^[a-f0-9]{64}$/.test(order.inputs.inferenceRouteSealSha256)));
   // Production-shaped package boundary: launch the real exact materializer/reviewer modules
   // inside a temporary EP900 root with a valid stage capability and fixture-local gate baseline.
