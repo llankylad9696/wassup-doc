@@ -769,7 +769,7 @@ export function failWorkOrder({root = process.cwd(), episode, jobId, id, owner, 
 // rather than a hidden third attempt.  The exact source and metadata-only materialization orders
 // share this bridge; generic S15 work does not.  Materialization retains its stricter one-shot
 // fallback guard below.
-export function requeuePreEgressSourceWorkOrder({root = process.cwd(), episode, jobId, id, owner, recoveryToken = null, providerCalls = 0, networkRequests = 0, externalSideEffect = false, fingerprint, classification = "pre-egress-retryable", message = "pre-egress source execution failed before provider dispatch"} = {}) {
+export function requeuePreEgressSourceWorkOrder({root = process.cwd(), episode, jobId, id, owner, recoveryToken = null, providerCalls = 0, networkRequests = 0, externalSideEffect = false, fingerprint, classification = "pre-egress-retryable", message = "pre-egress source execution failed before provider dispatch", countStrategyAttempt = true} = {}) {
   return withStoreLock(root, episode, jobId, store => {
     reconcileRows(root, store, Date.now(), {recoveryToken});
     const order = store.orders[id];
@@ -790,7 +790,11 @@ export function requeuePreEgressSourceWorkOrder({root = process.cwd(), episode, 
     const strategyKey = sourceStrategyKey(order);
     const strategyFingerprint = sourceStrategyFingerprint(order, strategyKey);
     const priorStrategyRequeues = sourceOrder ? priorSourceStrategyRequeues(store, order, strategyKey) : 0;
-    if (sourceOrder && priorStrategyRequeues >= 2)
+    const infrastructureRetry = sourceOrder && countStrategyAttempt === false;
+    const priorInfrastructureRequeues = store.history.filter(event => event?.event === "pre-egress-infrastructure-requeued" && event.orderId === id).length;
+    if (infrastructureRetry && priorInfrastructureRequeues >= 2)
+      throw new Error(`pre-egress infrastructure retry exhausted after two bounded outcomes for ${id}`);
+    if (sourceOrder && countStrategyAttempt !== false && priorStrategyRequeues >= 2)
       throw new Error(`pre-egress retry strategy fingerprint exhausted after two zero-yield outcomes for ${id}`);
     if (order.status !== WorkOrderState.FAILED && order.status !== WorkOrderState.CLAIMED) throw new Error(`work order ${id} is ${order.status}, not a failed/claimed pre-egress exact order`);
     if (owner && order.claimedBy && order.claimedBy !== owner) throw new Error(`work order ${id} is claimed by another owner`);
@@ -803,8 +807,8 @@ export function requeuePreEgressSourceWorkOrder({root = process.cwd(), episode, 
     order.nextEligibleAt = null;
     order.failure = {classification, message: redact(String(message)), retryFingerprint, providerCalls: 0, networkRequests: 0, externalSideEffect: false};
     order.updatedAt = now();
-    if (sourceOrder) store.sourceStrategyRequeues[strategyKey] = priorStrategyRequeues + 1;
-    store.history.push({at: order.updatedAt, event: "pre-egress-requeued", orderId: id, priorStatus, fingerprint: retryFingerprint, strategyFingerprint, strategyKey, batchHash: order.inputs.batchHash, recoveryId: order.inputs.recoveryId, recoveryToken: order.inputs.recoveryToken, purpose: order.inputs.purpose, frontierDigest: order.inputs.frontierDigest});
+    if (sourceOrder && countStrategyAttempt !== false) store.sourceStrategyRequeues[strategyKey] = priorStrategyRequeues + 1;
+    store.history.push({at: order.updatedAt, event: infrastructureRetry ? "pre-egress-infrastructure-requeued" : "pre-egress-requeued", orderId: id, priorStatus, fingerprint: retryFingerprint, strategyFingerprint, strategyKey, countStrategyAttempt: countStrategyAttempt !== false, batchHash: order.inputs.batchHash, recoveryId: order.inputs.recoveryId, recoveryToken: order.inputs.recoveryToken, purpose: order.inputs.purpose, frontierDigest: order.inputs.frontierDigest});
     // A failed source parent may have terminalized its exact frontier dependent. Reopen only
     // same-token dependency-blocked S15 rows; unrelated work and generic wrappers stay intact.
     for (const dependent of Object.values(store.orders)) {

@@ -472,6 +472,24 @@ fs.rmSync(recoveryRoot,{recursive:true,force:true});
   store = requeueExactMaterializationWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:fallbackMaterialization.id, recoveryToken, providerCalls:0, networkRequests:1, externalSideEffect:false, fingerprint:"f".repeat(64), message:"bounded direct-download fallback is available"});
   assert.equal(store.orders[fallbackMaterialization.id].status, WorkOrderState.READY, "one typed provider-response fallback reopens only the exact materialization unit");
   assert.throws(() => requeueExactMaterializationWorkOrder({root, episode:"EP002", jobId:"pre-egress-job", id:fallbackMaterialization.id, recoveryToken, providerCalls:0, networkRequests:1, externalSideEffect:false, fingerprint:"f".repeat(64), message:"bounded direct-download fallback is available"}), /retry already consumed/, "materialization fallback cannot amplify after its one retry");
+
+  // A distinct pre-egress infrastructure failure (for example an expired media preflight)
+  // may reopen the same sealed source unit without consuming the source-strategy circuit, but
+  // it is independently capped at two outcomes and cannot become an unbounded retry loop.
+  const infrastructureJobId = "pre-egress-infrastructure-job";
+  const infrastructureSource = makeWorkOrder({root, episode:"EP002", jobId:infrastructureJobId, stage:"S15", type:"ACQUIRE_SOURCE_CANDIDATES", inputs:{...source.inputs}, dependencies:[], allowedCapabilities:["targeted-source-replenishment"], completionContract:{validation:"s15-deficiency-source-query-v1", exactSourceQueryRequired:true}, attemptPolicy:{maxAttempts:1}});
+  ensureWorkOrders({root, episode:"EP002", jobId:infrastructureJobId, recoveryToken, orders:[infrastructureSource]});
+  for (const [index, fingerprint] of [[1,"1".repeat(64)],[2,"2".repeat(64)]]) {
+    const worker = `pre-egress-infrastructure-worker-${index}`;
+    claimWorkOrder({root, episode:"EP002", jobId:infrastructureJobId, id:infrastructureSource.id, owner:worker, recoveryToken});
+    failWorkOrder({root, episode:"EP002", jobId:infrastructureJobId, id:infrastructureSource.id, owner:worker, recoveryToken, classification:"media-preflight-required", message:`media preflight unavailable before source dispatch ${index}`});
+    store = requeuePreEgressSourceWorkOrder({root, episode:"EP002", jobId:infrastructureJobId, id:infrastructureSource.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint, classification:"pre-egress-infrastructure-retryable", message:`media preflight refreshed after bounded infrastructure failure ${index}`, countStrategyAttempt:false});
+    assert.equal(store.orders[infrastructureSource.id].status, WorkOrderState.READY, `bounded infrastructure retry ${index} reopens the same sealed source unit`);
+  }
+  assert.equal(Object.keys(store.sourceStrategyRequeues || {}).length, 0, "infrastructure retries do not consume the source-strategy circuit");
+  claimWorkOrder({root, episode:"EP002", jobId:infrastructureJobId, id:infrastructureSource.id, owner:"pre-egress-infrastructure-worker-final", recoveryToken});
+  failWorkOrder({root, episode:"EP002", jobId:infrastructureJobId, id:infrastructureSource.id, owner:"pre-egress-infrastructure-worker-final", recoveryToken, classification:"media-preflight-required", message:"third media preflight failure"});
+  assert.throws(() => requeuePreEgressSourceWorkOrder({root, episode:"EP002", jobId:infrastructureJobId, id:infrastructureSource.id, recoveryToken, providerCalls:0, networkRequests:0, externalSideEffect:false, fingerprint:"3".repeat(64), classification:"pre-egress-infrastructure-retryable", message:"third media preflight failure", countStrategyAttempt:false}), /infrastructure retry exhausted/, "infrastructure failure cannot obtain a third bounded retry");
   fs.rmSync(root, {recursive:true, force:true});
 }
 

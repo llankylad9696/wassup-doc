@@ -6945,6 +6945,15 @@ export class AutopilotSupervisor {
         const providers = [...new Set(sourceReady.flatMap(order => [order.inputs?.provider].filter(Boolean).map(value => String(value).toLowerCase())))];
         const authorized = providers.filter(provider => Boolean(mediaReviewTransmissionAuthority(this.root, {episode: job.episode, purpose: "targeted-source-replenishment", provider})));
         if (authorized.length !== providers.length) return {handled: true, status: "deferred-source-deficiency-transmission-closed", workerCalls: 0, manifestPath, sourceReadyCount: sourceReady.length, frontierReady: Boolean(frontierReady), authorizedProviders: authorized};
+        const mediaPreflightPath = path.resolve(this.root, "build/media_preflight_pass.json");
+        const mediaPreflightPresent = fs.existsSync(mediaPreflightPath);
+        const mediaPreflightReady = (() => {
+          try {
+            const preflight = readJson(mediaPreflightPath);
+            return preflight?.schemaVersion === 4 && preflight.status === "PASS" && Number.isFinite(Date.parse(preflight.expiresAt)) && Date.parse(preflight.expiresAt) > Date.now();
+          } catch { return false; }
+        })();
+        if (mediaPreflightPresent && !mediaPreflightReady) return {handled: true, status: "deferred-source-deficiency-preflight", classification: "media-preflight-required", workerCalls: 0, providerCalls: 0, manifestPath, sourceReadyCount: sourceReady.length, frontierReady: Boolean(frontierReady)};
         const sourceOwner = `${owner}-provider`;
         for (const order of sourceReady) claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner: sourceOwner, recoveryToken: manifest.recoveryToken});
         const historicalCandidatesBeforeSource = readJson(path.resolve(this.root, "assets/history/_review/candidates.json"));
