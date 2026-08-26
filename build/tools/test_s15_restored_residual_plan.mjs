@@ -139,6 +139,17 @@ assert.deepEqual(empty.summary.unresolvedAllocationIds, ["image_gap", "video_gap
 assert.deepEqual(empty.summary.reviewNotCompletedRows.map(row => row.allocationId), ["image_gap", "video_gap"]);
 assert.deepEqual(empty.summary.allocationsWithNoUsableCandidateEdge, ["image_gap", "video_gap"]);
 assert.equal(empty.summary.externalActionsGenuinelyRequired.length, 2);
+const plannerProjectionOnly = structuredClone(baseSelections);
+plannerProjectionOnly.assignmentState.provisionalSelections.locked = structuredClone(lockedSelection);
+delete plannerProjectionOnly.candidateVerdicts.locked[0].selection.selectionState;
+const projectionOnlyPlan = buildS15RestoredResidualPlan({
+  snapshot,
+  candidates,
+  selections: plannerProjectionOnly,
+  historyManifestRows: [],
+  lookupVerdictsByContent: () => [],
+});
+assert.deepEqual(projectionOnlyPlan.summary.lockedWinners.map(row => row.allocationId), ["locked"], "planner ignores only the planner-only provisional state projection");
 assert.match(empty.admissibleEvidenceDigest, /^[a-f0-9]{64}$/);
 assert.equal(empty.admissibleEvidenceDigest, empty.plan.admissibleEvidenceDigest);
 assert.equal(empty.admissibleEvidenceDigest, empty.summary.admissibleEvidenceDigest);

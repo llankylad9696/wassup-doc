@@ -95,7 +95,12 @@ function reviewIdentityFor({episode, batchHash, allocationId, candidate, item, r
 function canonicalSelectionEqual(a, b) { return stable(a) === stable(b); }
 function comparableSelection(selection, baseline) {
   const current = clone(selection) || {};
-  if (baseline && typeof baseline === "object" && !Array.isArray(baseline) && !Object.prototype.hasOwnProperty.call(baseline, "reviewTier")) delete current.reviewTier;
+  if (baseline && typeof baseline === "object" && !Array.isArray(baseline)) {
+    if (!Object.prototype.hasOwnProperty.call(baseline, "reviewTier")) delete current.reviewTier;
+    // PROVISIONALLY_SELECTED is planner projection metadata, not review evidence.  A
+    // canonical verdict may intentionally omit it; compare only the shared semantic fields.
+    if (!Object.prototype.hasOwnProperty.call(baseline, "selectionState")) delete current.selectionState;
+  }
   return current;
 }
 function episodeOrder(candidates) {
