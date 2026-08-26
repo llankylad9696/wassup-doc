@@ -2,9 +2,6 @@ name: Full project hardening
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - codex/s15-s30-production-readiness
   pull_request:
     branches:
       - main
@@ -48,6 +45,8 @@ jobs:
       # validate_architecture.mjs intentionally checks machine-local Codex/project skill installs.
       # Those belong to production preflight on the real workstation, not to a hermetic hosted runner.
       # The exhaustive suite below still executes the architecture regression contract.
+      - name: S15-S30 repository qualification
+        run: node build/tools/qualify_s15_s30_release_candidate.mjs
       - name: Full offline project suite
         run: node build/tools/verify_project_hardening.mjs --all
       - name: Prove regression suite did not mutate source

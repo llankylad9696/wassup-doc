@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 1,
+  "kind": "s15-s30-release-qualification-v1",
+  "scope": {
+    "firstStage": "S15",
+    "lastStage": "S30",
+    "mode": "repository-simulated",
+    "liveProductionProof": false,
+    "providerCallsAllowed": false,
+    "networkRequestsAllowed": false,
+    "sourceMutationAllowed": false
+  },
+  "requiredGlobalTests": [
+    "test_workflow_resume_cursor.mjs",
+    "test_workflow_resume_preflight.mjs",
+    "test_autopilot_workflow_resume_integration.mjs",
+    "test_production_readiness_registry.mjs",
+    "test_execution_blueprint.mjs",
+    "test_workstation_acceptance_s15_s30.mjs",
+    "test_s15_s30_handover_docs.mjs",
+    "test_s15_s30_no_network_guard.mjs"
+  ],
+  "stages": [
+    {
+      "id": "S15",
+      "claim": "Restored parent progress is monotonic; one admitted exact verdict is atomically hydrated and consumed provider-free before another review.",
+      "tests": [
+        "test_s15_restored_residual_execution_bridge.mjs",
+        "test_s15_exact_assignment_merge.mjs",
+        "test_s15_provider_free_continuation.mjs",
+        "test_s15_restored_residual_autopilot_preflight.mjs"
+      ]
+    },
+    {
+      "id": "S16",
+      "claim": "Attested selected media applies through guarded, hash-bound artifact handling and restart-safe work ownership.",
+      "tests": [
+        "test_transparent_image_artifacts.mjs",
+        "test_workflow_resume_cursor.mjs"
+      ]
+    },
+    {
+      "id": "S17",
+      "claim": "Conditional generated residual work is idempotent and restart-safe without replaying completed independent work.",
+      "tests": [
+        "test_phase35_defect004.mjs",
+        "test_transparent_image_artifacts.mjs",
+        "test_workflow_resume_cursor.mjs"
+      ]
+    },
+    {
+      "id": "S18",
+      "claim": "The media census remains a deterministic, recovery-authoritative checkpoint in the contiguous execution map.",
+      "tests": [
+        "test_recovery_resume.mjs",
+        "test_production_readiness_registry.mjs"
+      ]
+    },
+    {
+      "id": "S19",
+      "claim": "Music planning/generation is contract-bound, resumable per cue, and provider-free when no generation remains.",
+      "tests": [
+        "test_music_plan.mjs",
+        "test_music_candidate_manifest.mjs",
+        "test_workflow_resume_cursor.mjs"
+      ]
+    },
+    {
+      "id": "S20",
+      "claim": "SFX generation supports empty plans and per-cue resumability without unnecessary provider initialization.",
+      "tests": [
+        "test_sfx_generation_manifest.mjs",
+        "test_sfx_library.mjs",
+        "test_workflow_resume_cursor.mjs"
+      ]
+    },
+    {
+      "id": "S21",
+      "claim": "Storyboard/editorial authoring remains bounded, contract-driven, independently reviewed, and restart-safe.",
+      "tests": [
+        "test_editorial_scenes.mjs",
+        "test_creative_director.mjs",
+        "test_workflow_resume_cursor.mjs"
+      ]
+    },
+    {
+      "id": "S22",
+      "claim": "The aggregate bridge deterministically produces validated render inputs without inventing creative decisions.",
+      "tests": [
+        "test_render_bridge.mjs",
+        "test_render_input.mjs",
+        "test_recovery_resume.mjs"
+      ]
+    },
+    {
+      "id": "S23",
+      "claim": "Composition generation remains bound to the guarded episode identity and canonical render contract.",
+      "tests": [
+        "test_render_bridge.mjs",
+        "test_render_output_contract.mjs",
+        "test_execution_blueprint.mjs"
+      ]
+    },
+    {
+      "id": "S24",
+      "claim": "Chapter slicing is content/hash-bound, duration-bound, complete, atomic, and resumable after interruption.",
+      "tests": [
+        "test_s24_slice_resume_contract.mjs",
+        "test_recovery_resume.mjs",
+        "test_workflow_resume_cursor.mjs"
+      ]
+    },
+    {
+      "id": "S25",
+      "claim": "Assembly/render/audit outputs retain canonical provenance and reusable render fingerprints.",
+      "tests": [
+        "test_media_toolchain.mjs",
+        "test_render_output_contract.mjs",
+        "test_workflow_resume_cursor.mjs"
+      ]
+    },
+    {
+      "id": "S26",
+      "claim": "Run-summary aggregation is deterministic and feeds the verified zero-touch delivery chain.",
+      "tests": [
+        "test_zero_touch_delivery.mjs",
+        "test_workflow_resume_cursor.mjs"
+      ]
+    },
+    {
+      "id": "S27",
+      "claim": "Semantic frame QA reuses exact lineage-bound frames and keeps temporal review bounded and restart-safe.",
+      "tests": [
+        "test_semantic_frame_cache.mjs",
+        "test_semantic_frame_cache_entrypoint.mjs",
+        "test_temporal_frame_packet.mjs",
+        "test_temporal_frame_verdict.mjs",
+        "test_workflow_resume_cursor.mjs"
+      ]
+    },
+    {
+      "id": "S28",
+      "claim": "Final media, audio, semantic, visual, and metadata verification fails closed on corrupted evidence.",
+      "tests": [
+        "test_zero_touch_delivery.mjs",
+        "test_render_output_contract.mjs"
+      ]
+    },
+    {
+      "id": "S29",
+      "claim": "Delivery completion is atomic and remains bound to verified final evidence.",
+      "tests": [
+        "test_zero_touch_delivery.mjs"
+      ]
+    },
+    {
+      "id": "S30",
+      "claim": "Project close is non-destructive, preserves audit history, and cannot substitute for missing S28/S29 proof.",
+      "tests": [
+        "test_zero_touch_delivery.mjs",
+        "test_production_readiness_registry.mjs"
+      ]
+    }
+  ]
+}

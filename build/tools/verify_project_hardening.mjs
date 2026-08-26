@@ -43,6 +43,7 @@ const CRITICAL = [
   "test_s15_restored_residual_continuation.mjs",
   "test_s15_restored_residual_supervisor_handoff.mjs",
   "test_s15_restored_residual_autopilot_preflight.mjs",
+  "qualify_s15_s30_release_candidate.mjs",
   "test_semantic_frame_cache.mjs",
   "test_semantic_frame_cache_entrypoint.mjs",
   "test_recovery_resume.mjs",
