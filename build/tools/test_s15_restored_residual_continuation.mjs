@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import {spawnSync} from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -292,6 +293,219 @@ function fixture({hydrateSelections = true} = {}) {
   assert.equal(result.transmissionOpened, false);
   assert.equal(fs.existsSync(path.join(state.root, "production", "jobs", jobId, "work_orders.json")), false, "external-review-pending state creates no provider or solver DAG");
   fs.rmSync(state.root, {recursive: true, force: true});
+}
+
+// Exercise the approved production CLI route, rather than only the pure merge helper above.
+// The temporary detached worktree carries the committed gate/source baseline; all fixture state
+// is local to that worktree and the command is explicitly zero-egress.
+{
+  const sourceRoot = process.cwd();
+  const expectedBatch = "e03458ba3f7a2ccb265f1d6c049bcd7461316fdc094ab3a597d7f634326f84cc";
+  const worktree = path.join(os.tmpdir(), `s15-restored-cli-${crypto.randomUUID()}`);
+  const add = spawnSync("git", ["worktree", "add", "--detach", worktree, "HEAD"], {
+    cwd: sourceRoot,
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  assert.equal(add.status, 0, `detached CLI fixture worktree: ${add.stderr || add.stdout}`);
+  let state = null;
+  try {
+    state = fixture({hydrateSelections: true});
+    const copy = relative => {
+      const from = path.join(state.root, relative);
+      const to = path.join(worktree, relative);
+      fs.mkdirSync(path.dirname(to), {recursive: true});
+      fs.copyFileSync(from, to);
+    };
+    copy("assets/history/_review/candidates.json");
+    copy("assets/history/_review/selections.json");
+    copy("assets/history/_review/s15_parent_assignment_snapshot.v1.json");
+    copy("assets/history/_review/previews/restored-fixture.jpg");
+
+    const candidatesPath = path.join(worktree, "assets/history/_review/candidates.json");
+    const candidates = JSON.parse(fs.readFileSync(candidatesPath, "utf8"));
+    candidates.episode = "EP002";
+    candidates.batchHash = expectedBatch;
+    candidates.producerRunId = "fixture-producer-run";
+    candidates.items[state.allocationId].candidates[0].reviewEvidence.batchHash = expectedBatch;
+    write(worktree, "assets/history/_review/candidates.json", candidates);
+    const selectionsPath = path.join(worktree, "assets/history/_review/selections.json");
+    const selections = JSON.parse(fs.readFileSync(selectionsPath, "utf8"));
+    selections.episode = "EP002";
+    selections.batchHash = expectedBatch;
+    selections.verifierExclusions = {schemaVersion: 1, episode: "EP002", batchHash: expectedBatch, entries: []};
+    write(worktree, "assets/history/_review/selections.json", selections);
+    const snapshot = JSON.parse(fs.readFileSync(path.join(worktree, "assets/history/_review/s15_parent_assignment_snapshot.v1.json"), "utf8"));
+    snapshot.episode = "EP002";
+    snapshot.stage = "S15";
+    snapshot.currentBatchHash = expectedBatch;
+    write(worktree, "assets/history/_review/s15_parent_assignment_snapshot.v1.json", snapshot);
+
+    const digestFile = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+    const artifactHash = state.artifactHash;
+    const verdict = selections.candidateVerdicts[state.allocationId][0];
+    const plan = {
+      schemaVersion: 1,
+      kind: "s15-restored-residual-dispatch-summary-v1",
+      status: "read-only-plan",
+      stage: "S15",
+      episode: "EP002",
+      batchHash: expectedBatch,
+      planIdentity: sha("restored-residual-cli-plan"),
+      units: [{
+        allocationId: state.allocationId,
+        candidateId: state.candidateId,
+        sourceWorkId: state.sourceWorkId,
+        artifactHash,
+        artifactPath: "assets/history/_review/previews/restored-fixture.jpg",
+        capability: "image-semantic",
+        modality: "image",
+        reviewContract: verdict.reviewContract,
+        reviewAdmissibilityManifest: verdict.reviewAdmissibilityManifest,
+        reviewAdmissibilityContractSha256: verdict.reviewAdmissibilityContractSha256,
+        reviewExecutionManifest: verdict.reviewExecutionManifest,
+        reviewExecutionContractSha256: verdict.reviewExecutionContractSha256,
+        selectionProjectionManifest: verdict.selectionProjectionManifest,
+        selectionProjectionSha256: verdict.selectionProjectionSha256,
+        evidenceSources: [],
+      }],
+    };
+    const planPath = "build/runtime/maintenance/s15_restored_residual_dispatch_summary.json";
+    write(worktree, planPath, plan);
+    const planSha = digestFile(path.join(worktree, planPath));
+    const executionIdentity = sha(`restored-residual-cli-execution:${planSha}`);
+    const seal = {
+      schemaVersion: 1,
+      kind: "s15-restored-residual-execution-seal-v1",
+      status: "read-only-plan",
+      stage: "S15",
+      episode: "EP002",
+      batchHash: expectedBatch,
+      executionIdentity,
+      frontierDigest: executionIdentity,
+      planIdentity: plan.planIdentity,
+      parentPlanSha256: planSha,
+      units: plan.units,
+      transmissionOpened: false,
+      providerCalls: 0,
+      networkRequests: 0,
+    };
+    const sealPath = "build/runtime/maintenance/s15_restored_residual_execution_seal.cli-fixture.json";
+    write(worktree, sealPath, seal);
+    const sealSha = digestFile(path.join(worktree, sealPath));
+    const parentSnapshotPath = "assets/history/_review/s15_parent_assignment_snapshot.v1.json";
+    const parentSnapshotSha = digestFile(path.join(worktree, parentSnapshotPath));
+    const sidecarPath = "build/runtime/maintenance/s15_restored_residual_verdict.cli-fixture.json";
+    write(worktree, sidecarPath, {
+      schemaVersion: 1,
+      kind: "s15-restored-residual-review-verdict-v1",
+      admissible: true,
+      executionIdentity,
+      allocationId: state.allocationId,
+      candidateId: state.candidateId,
+      artifactHash,
+      reviewContract: verdict.reviewContract,
+    });
+    const sidecarSha = digestFile(path.join(worktree, sidecarPath));
+    const selectionsSha = digestFile(path.join(worktree, "assets/history/_review/selections.json"));
+    const receiptPath = "build/runtime/maintenance/s15_restored_residual_hydration_receipt.cli-fixture.json";
+    write(worktree, receiptPath, {
+      schemaVersion: 1,
+      kind: "s15-restored-residual-hydration-receipt-v1",
+      status: "complete",
+      episode: "EP002",
+      batchHash: expectedBatch,
+      planIdentity: plan.planIdentity,
+      executionIdentity,
+      allocationId: state.allocationId,
+      candidateId: state.candidateId,
+      artifactHash,
+      reviewContract: verdict.reviewContract,
+      reviewAdmissibilityContractSha256: verdict.reviewAdmissibilityContractSha256,
+      reviewExecutionContractSha256: verdict.reviewExecutionContractSha256,
+      selectionProjectionSha256: verdict.selectionProjectionSha256,
+      sourceSidecarPath: sidecarPath,
+      sourceSidecarSha256: sidecarSha,
+      parentSnapshotPath,
+      parentSnapshotSha256: parentSnapshotSha,
+      planPath: sealPath,
+      planSha256: sealSha,
+      afterSelectionsSha256: selectionsSha,
+      providerCalls: 0,
+      networkRequests: 0,
+      transmissionOpened: false,
+    });
+    const receiptSha = digestFile(path.join(worktree, receiptPath));
+
+    // The committed source is an AUTO producer, but the old canonical manifest predates this
+    // helper fix. Isolate the fixture's expected source hash without changing the real checkout.
+    const gatePath = path.join(worktree, "build/gate_manifest.json");
+    if (!fs.existsSync(gatePath)) {
+      fs.mkdirSync(path.dirname(gatePath), {recursive: true});
+      fs.copyFileSync(path.join(sourceRoot, "build/gate_manifest.json"), gatePath);
+    }
+    const productionModePath = path.join(worktree, "build/production_mode.json");
+    if (!fs.existsSync(productionModePath) && fs.existsSync(path.join(sourceRoot, "build/production_mode.json"))) {
+      fs.copyFileSync(path.join(sourceRoot, "build/production_mode.json"), productionModePath);
+    }
+    const gate = JSON.parse(fs.readFileSync(gatePath, "utf8"));
+    gate.files = Object.fromEntries(Object.keys(gate.files || {}).map(relative => {
+      const file = path.join(worktree, relative);
+      return [relative, fs.existsSync(file) ? digestFile(file) : null];
+    }));
+    write(worktree, "build/gate_manifest.json", gate);
+    write(worktree, ".env", "GEMINI_API_KEY=fixture-key\n");
+    const sourceNodeModules = path.join(sourceRoot, "node_modules");
+    const worktreeNodeModules = path.join(worktree, "node_modules");
+    if (!fs.existsSync(worktreeNodeModules) && fs.existsSync(sourceNodeModules)) {
+      fs.symlinkSync(sourceNodeModules, worktreeNodeModules, "junction");
+    }
+
+    const child = spawnSync(process.execPath, [
+      "build/tools/stage_runner.mjs",
+      "llm-media-review-draft",
+      "--next", "run history:review as a separate stage to independently verify this evidence",
+      "--",
+      "node", "build/tools/llm_review_media.mjs",
+      "--solve-restored-residual",
+      "--episode", "EP002",
+      "--restored-residual-solver-unit", `${state.allocationId}::${state.candidateId}`,
+      "--restored-residual-solver-plan-sha256", planSha,
+      "--restored-residual-solver-seal", sealPath,
+      "--restored-residual-solver-seal-sha256", sealSha,
+      "--restored-residual-parent-snapshot", parentSnapshotPath,
+      "--restored-residual-parent-snapshot-sha256", parentSnapshotSha,
+      "--restored-residual-receipt", receiptPath,
+      "--restored-residual-receipt-sha256", receiptSha,
+      "--restored-residual-selections-sha256", selectionsSha,
+      "--restored-residual-solver-result", "build/runtime/maintenance/s15_restored_residual_solver_result.cli-fixture.json",
+    ], {
+      cwd: worktree,
+      encoding: "utf8",
+      windowsHide: true,
+      maxBuffer: 4 * 1024 * 1024,
+      env: {...process.env, npm_lifecycle_event: "media:review:llm", PRODUCTION_AGENT: "luna-xhigh", WASSUP_DOC_DATA_DIR: path.join(worktree, ".ledger")},
+    });
+    assert.equal(child.status, 0, `production CLI solver exits zero: ${child.error?.message || child.stderr || child.stdout}`);
+    assert.match(child.stdout, /restored residual exact solver .*provider-free/);
+    assert.match(child.stdout, /providerCalls=0/);
+    assert.match(child.stdout, /networkRequests=0/);
+    assert.match(child.stdout, /transmissionOpened=false/);
+    const solverResult = JSON.parse(fs.readFileSync(path.join(worktree, "build/runtime/maintenance/s15_restored_residual_solver_result.cli-fixture.json"), "utf8"));
+    assert.equal(solverResult.providerCalls, 0);
+    assert.equal(solverResult.networkRequests, 0);
+    assert.equal(solverResult.transmissionOpened, false);
+    assert.equal(solverResult.residualBefore, 1);
+    assert.equal(solverResult.residualAfter, 0);
+    assert.equal(solverResult.exactUnit.candidateId, state.candidateId);
+    const solvedSelections = JSON.parse(fs.readFileSync(selectionsPath, "utf8"));
+    assert.equal(solvedSelections.assignmentState.unresolved.includes(state.allocationId), false);
+    assert.equal(solvedSelections.assignmentState.provisionalSelections[state.allocationId].pick, state.candidateId);
+  } finally {
+    if (state?.root) fs.rmSync(state.root, {recursive: true, force: true});
+    const remove = spawnSync("git", ["worktree", "remove", "--force", worktree], {cwd: sourceRoot, encoding: "utf8", windowsHide: true});
+    if (remove.status !== 0) fs.rmSync(worktree, {recursive: true, force: true});
+  }
 }
 
 console.log("s15 restored residual continuation: PASS");
