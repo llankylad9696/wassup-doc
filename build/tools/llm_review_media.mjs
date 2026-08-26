@@ -1577,6 +1577,7 @@ function exactSuccessorDispatchUnitValid(name, candidate) {
   const expectedModel = String(EXACT_SUCCESSOR_EXPECTED_ACTUAL_MODEL || EXACT_SUCCESSOR_INFERENCE_MODEL || "").trim();
   const expectedFingerprint = String(EXACT_SUCCESSOR_EXPECTED_ACTUAL_FINGERPRINT || EXACT_SUCCESSOR_INFERENCE_QUALIFICATION_FINGERPRINT || "").trim();
   const adapterContract = String(adapter?.adapterContractVersion || adapter?.contract || route?.contract || "").trim();
+  const expectedAdapterContract = String(unit?.inferenceAdapterContractVersion || unit?.adapterContractVersion || route?.adapterContractVersion || route?.contract || "").trim();
   const bucket = String(adapter?.actualProviderProjectKeyBucket || adapter?.providerProjectKeyBucket || "").trim();
   const expectedBucket = String(EXACT_SUCCESSOR_EXPECTED_ACTUAL_BUCKET || EXACT_SUCCESSOR_INFERENCE_PROVIDER_PROJECT_KEY_BUCKET || "").trim();
   const allowedBuckets = Array.isArray(route?.allowedProviderProjectKeyBuckets)
@@ -1584,7 +1585,7 @@ function exactSuccessorDispatchUnitValid(name, candidate) {
     : [];
   const rotatingBucketRoute = String(route?.rotationOwner || "").trim() === "direct-gemini-adapter";
   const bucketMatches = rotatingBucketRoute ? allowedBuckets.includes(bucket) : (!expectedBucket || bucket === expectedBucket);
-  return provider && model && provider === expectedProvider && model === expectedModel && (!expectedFingerprint || fingerprint === expectedFingerprint) && bucketMatches && (!contract || adapterContract === contract) && String(unit.sourceWorkId || "") === sourceWorkId;
+  return provider && model && provider === expectedProvider && model === expectedModel && (!expectedFingerprint || fingerprint === expectedFingerprint) && bucketMatches && (!expectedAdapterContract || adapterContract === expectedAdapterContract) && String(unit.sourceWorkId || "") === sourceWorkId;
 }
 const exactDispatchUnitFor = (name, candidate) => {
   if (!exactReviewScope) return null;
