@@ -1047,4 +1047,233 @@ assert.equal(normalizeS15ExactPackageResult({ok: true, result: {value: {kind: "t
   fs.rmSync(fixture.root, {recursive: true, force: true});
 }
 
+// A pre-egress exact-review contract failure is a same-recovery control-plane
+// repair, not permission to replay the source frontier.  Replace only the
+// failed review and its reviewed-edges-only solver once; preserve the failed
+// rows as immutable history, keep completed siblings untouched, and make a
+// second supervisor boundary unable to manufacture another retry.
+{
+  const fixture = writeFixture();
+  const first = compileS15SolverSourceDeficiencySuccessor(fixture);
+  const jobDir = path.join(fixture.root, "production/jobs", fixture.job.jobId);
+  const jobPath = path.join(jobDir, "job.json");
+  const source = first.manifest.sourceQueries[0];
+  const allocationId = String(source.allocationId);
+  const candidates = JSON.parse(fs.readFileSync(path.join(fixture.root, fixture.candidatesPath), "utf8"));
+  const candidate = candidates.items[allocationId].candidates[0];
+  const candidateId = String(candidate.id);
+  const artifactPath = `assets/history/_review/pre-egress-retry/${candidateId.replace(/[^A-Za-z0-9._-]/g, "-")}.jpg`;
+  const artifactFile = path.join(fixture.root, artifactPath);
+  fs.mkdirSync(path.dirname(artifactFile), {recursive: true});
+  fs.writeFileSync(artifactFile, Buffer.from("pre-egress-retry-fixture-artifact"));
+  const artifactHash = sha(fs.readFileSync(artifactFile));
+  candidate.artifactPath = artifactPath;
+  candidate.localPreview = artifactPath;
+  candidate.artifactHash = artifactHash;
+  // Artifact-only fields are intentionally outside computeBatchHash's
+  // immutable sourcing payload, so the current batch identity is unchanged.
+  assert.equal(computeBatchHash(candidates), candidates.batchHash);
+  writeJson(fixture.root, fixture.candidatesPath, candidates);
+  const candidatesSha = sha(fs.readFileSync(path.join(fixture.root, fixture.candidatesPath)));
+  const routeSha = sha(fs.readFileSync(path.join(fixture.root, fixture.summaryPath)));
+  const row = {
+    allocationId,
+    candidateId,
+    artifactHash,
+    artifactPath,
+    sourceWorkId: String(source.sourceWorkId),
+    queryHash: String(source.queryHash),
+    reviewContract: "media-review-v4",
+    mediaType: "image",
+    requestedCapability: "image-semantic",
+    sourceProvider: String(source.provider),
+    inferenceProvider: "gemini",
+    inferenceModel: "gemini-3.5-flash-lite",
+    inferenceRoute: "direct-qualified/gemini-3.5-flash-lite",
+    inferenceQualificationFingerprint: "f".repeat(64),
+    inferenceActualResolvedProvider: "gemini",
+    inferenceActualResolvedModel: "gemini-3.5-flash-lite",
+    inferenceActualQualificationFingerprint: "f".repeat(64),
+    inferenceAdapterContractVersion: "media-review-v4",
+    inferenceRouteSealPath: fixture.summaryPath,
+    inferenceRouteSealSha256: routeSha,
+  };
+  const receiptPath = "assets/history/_review/pre-egress-retry/source-receipt.json";
+  writeJson(fixture.root, receiptPath, {
+    kind: "fixture-source-receipt",
+    episode: fixture.job.episode,
+    recoveryId: first.manifest.recoveryId,
+    recoveryToken: first.manifest.recoveryToken,
+    frontierDigest: first.manifest.frontierDigest,
+    freshRows: [row],
+  });
+  const receiptSha = sha(fs.readFileSync(path.join(fixture.root, receiptPath)));
+  const frontierPath = "assets/history/_review/pre-egress-retry/frontier.json";
+  const frontier = {
+    schemaVersion: 1,
+    kind: "s15-deficiency-new-only-review-frontier-v1",
+    episode: fixture.job.episode,
+    stage: "S15",
+    recoveryId: first.manifest.recoveryId,
+    recoveryToken: first.manifest.recoveryToken,
+    frontierDigest: first.manifest.frontierDigest,
+    sourceReceiptPath: receiptPath,
+    sourceReceiptSha256: receiptSha,
+    resultingCandidatesPath: fixture.candidatesPath,
+    resultingCandidatesSha256: candidatesSha,
+    resultingBatchHash: candidates.batchHash,
+    rows: [row],
+    candidateIds: [candidateId],
+    sourceWorkIds: [source.sourceWorkId],
+    inferenceRouteSealPath: fixture.summaryPath,
+    inferenceRouteSealSha256: routeSha,
+    parentDispatchSummaryPath: fixture.summaryPath,
+    parentDispatchSummarySha256: routeSha,
+    successorDispatchSummaryPath: fixture.summaryPath,
+    successorDispatchSummarySha256: routeSha,
+    imageCount: 1,
+    temporalCount: 0,
+    adaptiveWidening: false,
+    broadReplayForbidden: true,
+  };
+  writeJson(fixture.root, frontierPath, frontier);
+  const frontierSha = sha(fs.readFileSync(path.join(fixture.root, frontierPath)));
+  const inputHashes = {
+    [fixture.candidatesPath]: candidatesSha,
+    [frontierPath]: frontierSha,
+    [receiptPath]: receiptSha,
+    [fixture.summaryPath]: routeSha,
+  };
+  const reviewOrder = makeWorkOrder({
+    root: fixture.root,
+    episode: fixture.job.episode,
+    stage: "S15",
+    type: "REVIEW_S15_DEFICIENCY_NEW_ONLY",
+    inputs: {
+      batchHash: candidates.batchHash,
+      recoveryId: first.manifest.recoveryId,
+      recoveryToken: first.manifest.recoveryToken,
+      purpose: "candidate-review",
+      frontierDigest: first.manifest.frontierDigest,
+      ...row,
+      newOnly: true,
+    },
+    inputHashes,
+    dependencies: [],
+    allowedCapabilities: ["multimodal-review"],
+    completionContract: {
+      validation: "media-review-v4",
+      exactFrontierRequired: true,
+      sourceWorkId: row.sourceWorkId,
+      artifactHash,
+      inferenceProvider: row.inferenceProvider,
+      inferenceModel: row.inferenceModel,
+      inferenceRoute: row.inferenceRoute,
+      qualificationFingerprint: row.inferenceQualificationFingerprint,
+    },
+    attemptPolicy: {maxAttempts: 1},
+  });
+  const solverResultPath = "assets/history/_review/pre-egress-retry/solver-result.json";
+  const solverOrder = makeWorkOrder({
+    root: fixture.root,
+    episode: fixture.job.episode,
+    stage: "S15",
+    type: "SOLVE_S15_DEFICIENCY_NEW_ONLY",
+    inputs: {
+      batchHash: candidates.batchHash,
+      recoveryId: first.manifest.recoveryId,
+      recoveryToken: first.manifest.recoveryToken,
+      purpose: "targeted-source-replenishment",
+      frontierDigest: first.manifest.frontierDigest,
+      frontierPath,
+      frontierSha256: frontierSha,
+      resultingCandidatesSha256: candidatesSha,
+      reviewOrderIds: [reviewOrder.id],
+      materializationOrderIds: [],
+      solverResultPath,
+      newOnly: true,
+      broadReplayForbidden: true,
+    },
+    inputHashes,
+    dependencies: [reviewOrder.id],
+    allowedCapabilities: ["global-assignment-solver"],
+    completionContract: {validation: "s15-deficiency-new-only-solver-v1", exactFrontierRequired: true, reviewedEdgesOnly: true, broadReplayForbidden: true},
+  });
+  ensureWorkOrders({root: fixture.root, episode: fixture.job.episode, jobId: fixture.job.jobId, recoveryToken: first.manifest.recoveryToken, orders: [reviewOrder, solverOrder]});
+  claimWorkOrder({root: fixture.root, episode: fixture.job.episode, jobId: fixture.job.jobId, id: reviewOrder.id, owner: "fixture-pre-egress", recoveryToken: first.manifest.recoveryToken});
+  failWorkOrder({root: fixture.root, episode: fixture.job.episode, jobId: fixture.job.jobId, id: reviewOrder.id, owner: "fixture-pre-egress", recoveryToken: first.manifest.recoveryToken, classification: "nonretryable", message: "media:review:llm exit: exit 3"});
+  let store = JSON.parse(fs.readFileSync(path.join(fixture.root, "production/jobs", fixture.job.jobId, "work_orders.json"), "utf8"));
+  assert.equal(store.orders[solverOrder.id].status, "ready", "failed exact review leaves the reviewed-edges-only solver ready");
+  const manifest = {
+    ...first.manifest,
+    status: "source-activated",
+    current: {...first.manifest.current, candidatesSha256: candidatesSha},
+    solverProof: {...first.manifest.solverProof, candidatesSha256: candidatesSha},
+    sourceActivation: {...(first.manifest.sourceActivation || {}), status: "activated", transmissionOpened: false, providerCalls: 0},
+    sourceAcquisition: {receiptPath, receiptSha256: receiptSha, resultingCandidatesSha256: candidatesSha, resultingBatchHash: candidates.batchHash, providerCalls: 0, transmissionOpened: false},
+    execution: {
+      ...(first.manifest.execution || {}),
+      newOnlyFrontierStatus: "solver-pending",
+      newOnlyFrontierPath: frontierPath,
+      newOnlyFrontierSha256: frontierSha,
+      resultingCandidatesSha256: candidatesSha,
+      successorDispatchSummaryPath: fixture.summaryPath,
+      successorDispatchSummarySha256: routeSha,
+      materializationOrderIds: [],
+      materializedRows: [row],
+      materializationFailures: [],
+      reviewOrderIds: [reviewOrder.id],
+      solverOrderId: solverOrder.id,
+      solverResultPath,
+      solverResultSha256: null,
+    },
+    // This focused handoff fixture exposes only the already-materialized
+    // review/solver continuation; source/reconcile predecessors are immutable
+    // history and must not become a runnable control order here.
+    workOrders: {ids: [reviewOrder.id, solverOrder.id].sort(), orderCount: 2, orderDigest: sha(JSON.stringify([reviewOrder.id, solverOrder.id].sort()))},
+  };
+  writeJson(fixture.root, first.manifestPath, manifest);
+  const manifestSha = sha(fs.readFileSync(path.join(fixture.root, first.manifestPath)));
+  fixture.job.state.terminalRecoveryProgress = {
+    ...(fixture.job.state.terminalRecoveryProgress || {}),
+    sourceDeficiencySuccessorManifestPath: first.manifestPath,
+    sourceDeficiencySuccessorManifestSha256: manifestSha,
+  };
+  writeJson(fixture.root, `production/jobs/${fixture.job.jobId}/job.json`, fixture.job);
+  const controller = Object.create(AutopilotSupervisor.prototype);
+  controller.root = fixture.root;
+  controller.processId = 9952;
+  controller.timestamp = () => "2026-08-24T00:00:00.000Z";
+  controller.persist = (dir, job, patch) => {
+    job.state = {...(job.state || {}), ...patch, updatedAt: controller.timestamp(), heartbeatAt: controller.timestamp()};
+    fs.writeFileSync(path.join(dir, "job.json"), `${JSON.stringify(job, null, 2)}\n`);
+  };
+  let providerCalls = 0;
+  controller.executor = {runPackage: () => { providerCalls += 1; throw new Error("provider must not run during retry projection"); }};
+  const runControl = () => controller.executeS15SolverSourceDeficiencyDag({dir: jobDir, job: JSON.parse(fs.readFileSync(jobPath, "utf8"))});
+  const rebound = runControl();
+  assert.equal(rebound.status, "s15-source-deficiency-review-retry-created", `one exact pre-egress retry is created: ${JSON.stringify(rebound)}`);
+  assert.equal(providerCalls, 0, "retry projection performs no provider/network call");
+  const afterRebound = JSON.parse(fs.readFileSync(path.join(fixture.root, first.manifestPath), "utf8"));
+  assert.equal(afterRebound.execution.reviewOrderIds.length, 1);
+  assert.notEqual(afterRebound.execution.reviewOrderIds[0], reviewOrder.id);
+  assert.equal(afterRebound.execution.solverOrderId, rebound.solverOrderId);
+  assert.equal(afterRebound.execution.newOnlyFrontierStatus, "review-pending");
+  store = JSON.parse(fs.readFileSync(path.join(fixture.root, "production/jobs", fixture.job.jobId, "work_orders.json"), "utf8"));
+  const retryReview = store.orders[rebound.reviewOrderId];
+  const retrySolver = store.orders[rebound.solverOrderId];
+  assert.ok(retryReview && retryReview.inputs.retryOf === reviewOrder.id && retryReview.inputs.singleBoundedRetry === true);
+  assert.ok(retrySolver && retrySolver.inputs.retryOf === solverOrder.id && retrySolver.inputs.singleBoundedContinuation === true);
+  assert.equal(store.orders[reviewOrder.id].status, "failed", "failed predecessor remains immutable history");
+  assert.equal(store.orders[solverOrder.id].status, "failed", "old runnable solver is terminalized before pointer replacement");
+  const retryCount = Object.values(store.orders).filter(order => order.inputs?.retryOf === reviewOrder.id).length;
+  assert.equal(retryCount, 1, "exactly one review retry exists");
+  const second = runControl();
+  assert.equal(second.status, "deferred-source-deficiency-review-transmission-closed", "restart sees the one retry but cannot manufacture another while authority is closed");
+  assert.equal(providerCalls, 0);
+  store = JSON.parse(fs.readFileSync(path.join(fixture.root, "production/jobs", fixture.job.jobId, "work_orders.json"), "utf8"));
+  assert.equal(Object.values(store.orders).filter(order => order.inputs?.retryOf === reviewOrder.id).length, 1, "restart does not duplicate the bounded retry");
+  fs.rmSync(fixture.root, {recursive: true, force: true});
+}
+
 console.log("test_s15_source_deficiency_eligibility: PASS (exact parent rehash, six residual/conflict proof, seven requirements, fresh deterministic identity, legacy/stale fail-closed)");

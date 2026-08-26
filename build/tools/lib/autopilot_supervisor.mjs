@@ -6403,6 +6403,122 @@ export class AutopilotSupervisor {
       if (identityRefresh.changed) return {handled: true, status: "s15-source-deficiency-review-identity-rebound", workerCalls: 0, manifestPath, ...identityRefresh};
       const initialInputCheck = recheckExactInputs();
       if (!initialInputCheck.ok) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: initialInputCheck.classification, workerCalls: 0, manifestPath};
+      // A review package can fail closed before adapter/provider execution when an older
+      // supervisor emitted a unit with the semantic review contract where the adapter contract
+      // was required.  The immutable failed order is history, not runnable work.  Rebind only
+      // that exact unit once under the same sealed recovery/frontier; completed siblings remain
+      // untouched and a retry-bearing order can never be retried again.
+      const reboundPreEgressExactReview = () => {
+        if (status !== "solver-pending") return {changed: false};
+        const currentExecution = currentManifest.execution || {};
+        const reviewIds = Array.isArray(currentExecution.reviewOrderIds) ? currentExecution.reviewOrderIds.slice() : [];
+        const store = storeNow();
+        const exactFailed = reviewIds
+          .map(id => store.orders?.[id])
+          .filter(order => order && order.stage === "S15" && order.type === "REVIEW_S15_DEFICIENCY_NEW_ONLY")
+          .filter(order => order.status === WorkOrderState.FAILED)
+          .filter(order => order.failure?.classification === "nonretryable" && order.failure?.message === "media:review:llm exit: exit 3")
+          .filter(order => !order.result && order.inputs?.newOnly === true && !order.inputs?.singleBoundedRetry && !order.inputs?.retryOf && !order.inputs?.predecessorReviewOrderId)
+          .filter(order => order.inputs?.recoveryId === currentManifest.recoveryId && order.inputs?.recoveryToken === currentManifest.recoveryToken && String(order.inputs?.frontierDigest || "").toLowerCase() === String(currentManifest.frontierDigest || "").toLowerCase())
+          .sort((a, b) => a.id.localeCompare(b.id));
+        if (!exactFailed.length) return {changed: false};
+        const predecessor = exactFailed[0];
+        const predecessorInputs = predecessor.inputs || {};
+        const frontierRow = (frontier.rows || []).find(row => String(row?.allocationId || "") === String(predecessorInputs.allocationId || "") && String(row?.candidateId || "") === String(predecessorInputs.candidateId || "") && String(row?.sourceWorkId || "") === String(predecessorInputs.sourceWorkId || "") && String(row?.reviewContract || "media-review-v4") === String(predecessorInputs.reviewContract || "media-review-v4") && String(row?.artifactHash || "").toLowerCase() === String(predecessorInputs.artifactHash || "").toLowerCase());
+        if (!frontierRow) return {changed: false, invalid: true, classification: "exact-review-retry-frontier-membership-mismatch"};
+        const artifact = relativeInside(predecessorInputs.artifactPath);
+        if (!artifact || !fs.existsSync(artifact.file) || sha(artifact.file).toLowerCase() !== String(predecessorInputs.artifactHash || "").toLowerCase()) return {changed: false, invalid: true, classification: "exact-review-retry-artifact-drift"};
+        const priorRetry = Object.values(store.orders || {}).find(order => order.inputs?.retryOf === predecessor.id || order.inputs?.predecessorReviewOrderId === predecessor.id);
+        if (priorRetry) return {changed: false, invalid: true, classification: "exact-review-retry-already-materialized"};
+        const predecessorSolver = currentExecution.solverOrderId ? store.orders?.[currentExecution.solverOrderId] : null;
+        if (!predecessorSolver || predecessorSolver.stage !== "S15" || predecessorSolver.type !== "SOLVE_S15_DEFICIENCY_NEW_ONLY" || predecessorSolver.inputs?.recoveryId !== currentManifest.recoveryId || predecessorSolver.inputs?.recoveryToken !== currentManifest.recoveryToken || predecessorSolver.inputs?.newOnly !== true) return {changed: false, invalid: true, classification: "exact-review-retry-solver-identity-mismatch"};
+        // Prevent a second runnable solver from racing the manifest pointer while the replacement
+        // order is being persisted.  The old row is terminal history and is never rewritten.
+        if (predecessorSolver.status === WorkOrderState.READY) {
+          claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: predecessorSolver.id, owner, recoveryToken: currentManifest.recoveryToken});
+          failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: predecessorSolver.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "exact-review-retry-rebound", message: "exact solver predecessor replaced after a pre-egress review guard failure"});
+        } else if (![WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(predecessorSolver.status)) {
+          return {changed: false, invalid: true, classification: "exact-review-retry-solver-not-quiescent"};
+        }
+        const retryInputs = {
+          ...predecessorInputs,
+          retryOf: predecessor.id,
+          predecessorReviewOrderId: predecessor.id,
+          retryAttempt: 1,
+          singleBoundedRetry: true,
+          retryReason: "pre-egress-exact-successor-membership-guard-repaired",
+        };
+        const retryContract = {
+          ...(predecessor.completionContract || {}),
+          retryOf: predecessor.id,
+          predecessorReviewOrderId: predecessor.id,
+          retryAttempt: 1,
+          singleBoundedRetry: true,
+        };
+        const retryOrder = makeWorkOrder({root: this.root, episode: job.episode, stage: "S15", type: predecessor.type, inputs: retryInputs, inputHashes: predecessor.inputHashes || {}, dependencies: predecessor.dependencies || [], allowedCapabilities: predecessor.allowedCapabilities || ["multimodal-review"], completionContract: retryContract, attemptPolicy: {...(predecessor.attemptPolicy || {}), maxAttempts: 1}});
+        const nextReviewOrderIds = reviewIds.map(id => id === predecessor.id ? retryOrder.id : id).sort();
+        const retryDigest = crypto.createHash("sha256").update(JSON.stringify({recoveryId: currentManifest.recoveryId, predecessorReviewOrderId: predecessor.id, predecessorSolverOrderId: predecessorSolver.id, reviewOrderIds: nextReviewOrderIds})).digest("hex");
+        const solverResultPath = `assets/history/_review/s15_deficiency_solver_result.${currentManifest.recoveryId}.${retryDigest}.json`;
+        const solverInputs = {
+          ...(predecessorSolver.inputs || {}),
+          reviewOrderIds: nextReviewOrderIds,
+          solverResultPath,
+          predecessorSolverOrderId: predecessorSolver.id,
+          retryOf: predecessorSolver.id,
+          retryAttempt: 1,
+          exactContinuation: true,
+          singleBoundedContinuation: true,
+        };
+        const solverOrder = makeWorkOrder({root: this.root, episode: job.episode, stage: "S15", type: predecessorSolver.type, inputs: solverInputs, inputHashes: predecessorSolver.inputHashes || {}, dependencies: nextReviewOrderIds, allowedCapabilities: predecessorSolver.allowedCapabilities || ["global-assignment-solver"], completionContract: {...(predecessorSolver.completionContract || {}), predecessorSolverOrderId: predecessorSolver.id, retryOf: predecessorSolver.id, retryAttempt: 1, exactContinuation: true, singleBoundedContinuation: true}, attemptPolicy: {...(predecessorSolver.attemptPolicy || {}), maxAttempts: 1}});
+        ensureWorkOrders({root: this.root, episode: job.episode, jobId: job.jobId, recoveryToken: currentManifest.recoveryToken, orders: [retryOrder, solverOrder]});
+        const next = {
+          ...currentManifest,
+          execution: {
+            ...currentExecution,
+            newOnlyFrontierStatus: "review-pending",
+            reviewOrderIds: nextReviewOrderIds,
+            solverOrderId: solverOrder.id,
+            solverResultPath,
+            supersededReviewOrderIds: [...new Set([...(currentExecution.supersededReviewOrderIds || []), predecessor.id])].sort(),
+            supersededSolverOrderIds: [...new Set([...(currentExecution.supersededSolverOrderIds || []), predecessorSolver.id])].sort(),
+            solverCheckpoint: {
+              ...(currentExecution.solverCheckpoint || {}),
+              reviewOrderIds: nextReviewOrderIds,
+              solverOrderId: solverOrder.id,
+              solverResultPath,
+              predecessorSolverOrderId: predecessorSolver.id,
+              predecessorReviewOrderId: predecessor.id,
+              retryAttempt: 1,
+              singleBoundedContinuation: true,
+            },
+          },
+          workOrders: {
+            ...(currentManifest.workOrders || {}),
+            ids: [...new Set([...(currentManifest.workOrders?.ids || []), retryOrder.id, solverOrder.id])].sort(),
+          },
+        };
+        const persisted = persistManifest(next, {
+          sourceDeficiencyNewOnlyStatus: "review-pending",
+          sourceDeficiencyReviewRetry: {
+            kind: "s15-exact-review-pre-egress-retry-v1",
+            predecessorReviewOrderId: predecessor.id,
+            retryReviewOrderId: retryOrder.id,
+            predecessorSolverOrderId: predecessorSolver.id,
+            retrySolverOrderId: solverOrder.id,
+            recoveryId: currentManifest.recoveryId,
+            recoveryToken: currentManifest.recoveryToken,
+            frontierDigest: currentManifest.frontierDigest,
+            providerCalls: 0,
+            networkRequests: 0,
+            externalSideEffect: false,
+            recordedAt: this.timestamp(),
+          },
+        });
+        return {changed: true, reviewOrderId: retryOrder.id, solverOrderId: solverOrder.id, predecessorReviewOrderId: predecessor.id, predecessorSolverOrderId: predecessorSolver.id, manifestSha256: persisted.written.manifestSha256};
+      };
+      const exactReviewRetry = reboundPreEgressExactReview();
+      if (exactReviewRetry.invalid) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: exactReviewRetry.classification, workerCalls: 0, manifestPath};
+      if (exactReviewRetry.changed) return {handled: true, status: "s15-source-deficiency-review-retry-created", workerCalls: 0, manifestPath, ...exactReviewRetry};
       // A completed exact successor is a durable idempotent handoff.  Do not
       // fall through to the legacy source/review paths on restart.
       if (status === "solver-complete") {
