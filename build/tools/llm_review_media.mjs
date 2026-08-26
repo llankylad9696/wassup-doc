@@ -168,12 +168,19 @@ function s15MediaRouteExpectation({nativeMedia = false, freeFirstOnly = false, c
     // alternative.  An OmniRoute selection must carry OmniRoute's contract and
     // qualification fingerprint into both the request and the authoritative verdict.
     adapterContractVersion: String(selectedAdapter?.adapterContractVersion || selectedAdapter?.contract || row.contract || capability),
-    qualificationFingerprint: String(selectedAdapter?.qualificationFingerprint || row.qualificationFingerprint || "").trim() || null,
-    actualQualificationFingerprint: String(selectedAdapter?.actualQualificationFingerprint || selectedAdapter?.qualificationFingerprint || row.qualificationFingerprint || "").trim() || null,
-    providerProjectKeyBucket: String(selectedAdapter?.providerProjectKeyBucket || "").trim() || null,
-    actualProviderProjectKeyBucket: String(selectedAdapter?.actualProviderProjectKeyBucket || selectedAdapter?.providerProjectKeyBucket || "").trim() || null,
-    directBypassReason: String(row.bypassReason || "").trim() || null,
-  };
+     qualificationFingerprint: String(selectedAdapter?.qualificationFingerprint || row.qualificationFingerprint || "").trim() || null,
+     actualQualificationFingerprint: String(selectedAdapter?.actualQualificationFingerprint || selectedAdapter?.qualificationFingerprint || row.qualificationFingerprint || "").trim() || null,
+     providerProjectKeyBucket: String(selectedAdapter?.providerProjectKeyBucket || "").trim() || null,
+     actualProviderProjectKeyBucket: String(selectedAdapter?.actualProviderProjectKeyBucket || selectedAdapter?.providerProjectKeyBucket || "").trim() || null,
+     allowedProviderProjectKeyBuckets: Array.isArray(selectedAdapter?.allowedProviderProjectKeyBuckets)
+       ? selectedAdapter.allowedProviderProjectKeyBuckets.map(value => String(value || "").trim()).filter(Boolean).sort()
+       : Array.isArray(row.allowedProviderProjectKeyBuckets)
+         ? row.allowedProviderProjectKeyBuckets.map(value => String(value || "").trim()).filter(Boolean).sort()
+         : [],
+     allowedProviderProjectKeyBucketsDigest: String(selectedAdapter?.allowedProviderProjectKeyBucketsDigest || row.allowedProviderProjectKeyBucketsDigest || "").trim() || null,
+     rotationOwner: String(selectedAdapter?.rotationOwner || row.rotationOwner || "").trim() || null,
+     directBypassReason: String(row.bypassReason || "").trim() || null,
+   };
 }
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 // A source can be assigned to many beats (and a strip can be revisited after a resumable
@@ -1572,7 +1579,12 @@ function exactSuccessorDispatchUnitValid(name, candidate) {
   const adapterContract = String(adapter?.adapterContractVersion || adapter?.contract || route?.contract || "").trim();
   const bucket = String(adapter?.actualProviderProjectKeyBucket || adapter?.providerProjectKeyBucket || "").trim();
   const expectedBucket = String(EXACT_SUCCESSOR_EXPECTED_ACTUAL_BUCKET || EXACT_SUCCESSOR_INFERENCE_PROVIDER_PROJECT_KEY_BUCKET || "").trim();
-  return provider && model && provider === expectedProvider && model === expectedModel && (!expectedFingerprint || fingerprint === expectedFingerprint) && (!expectedBucket || bucket === expectedBucket) && (!contract || adapterContract === contract) && String(unit.sourceWorkId || "") === sourceWorkId;
+  const allowedBuckets = Array.isArray(route?.allowedProviderProjectKeyBuckets)
+    ? route.allowedProviderProjectKeyBuckets.map(value => String(value || "").trim()).filter(Boolean)
+    : [];
+  const rotatingBucketRoute = String(route?.rotationOwner || "").trim() === "direct-gemini-adapter";
+  const bucketMatches = rotatingBucketRoute ? allowedBuckets.includes(bucket) : (!expectedBucket || bucket === expectedBucket);
+  return provider && model && provider === expectedProvider && model === expectedModel && (!expectedFingerprint || fingerprint === expectedFingerprint) && bucketMatches && (!contract || adapterContract === contract) && String(unit.sourceWorkId || "") === sourceWorkId;
 }
 const exactDispatchUnitFor = (name, candidate) => {
   if (!exactReviewScope) return null;
@@ -3138,11 +3150,15 @@ const writeExactSuccessorSidecars = ({reviewVerdict = null, reviewSelection = nu
     const expectedModel = EXACT_SUCCESSOR_EXPECTED_ACTUAL_MODEL || EXACT_SUCCESSOR_INFERENCE_MODEL;
     const expectedFingerprint = EXACT_SUCCESSOR_EXPECTED_ACTUAL_FINGERPRINT || EXACT_SUCCESSOR_INFERENCE_QUALIFICATION_FINGERPRINT;
     const expectedBucket = EXACT_SUCCESSOR_EXPECTED_ACTUAL_BUCKET || EXACT_SUCCESSOR_INFERENCE_PROVIDER_PROJECT_KEY_BUCKET;
+    const allowedBuckets = Array.isArray(routeProvenance.allowedProviderProjectKeyBuckets)
+      ? routeProvenance.allowedProviderProjectKeyBuckets.map(value => String(value || "").trim()).filter(Boolean).sort()
+      : [];
+    const rotatingBucketRoute = String(routeProvenance.rotationOwner || "").trim() === "direct-gemini-adapter";
     const recoveryToken = String(process.env.S15_EXACT_RECOVERY_TOKEN || exactFrontierMarker?.recoveryToken || "").trim();
     const frontierDigest = String(process.env.S15_EXACT_FRONTIER_DIGEST || exactFrontierMarker?.frontierDigest || "").trim();
     const verdictHash = String(verdict?.contentHash || verdict?.artifactHash || "").toLowerCase();
-    if (!candidate || !selection || selection.pick !== EXACT_SUCCESSOR_CANDIDATE_ID || !verdict || verdict.selection !== selection || String(verdict.reviewContract || "") !== EXACT_SUCCESSOR_REVIEW_CONTRACT || !/^[a-f0-9]{64}$/.test(String(exactUnit?.reviewAdmissibilityContractSha256 || "")) || !/^[a-f0-9]{64}$/.test(String(exactUnit?.reviewExecutionContractSha256 || "")) || !/^[a-f0-9]{64}$/.test(String(exactUnit?.selectionProjectionSha256 || "")) || String(verdict.reviewAdmissibilityContractSha256 || selection.reviewAdmissibilityContractSha256 || "") !== String(exactUnit?.reviewAdmissibilityContractSha256 || "") || String(verdict.reviewExecutionContractSha256 || selection.reviewExecutionContractSha256 || "") !== String(exactUnit?.reviewExecutionContractSha256 || "") || String(verdict.selectionProjectionSha256 || selection.selectionProjectionSha256 || "") !== String(exactUnit?.selectionProjectionSha256 || "") || !/^[a-f0-9]{64}$/.test(artifactHash) || verdictHash !== artifactHash || !authoredBy || !requestedCapability || !requestedRoute || !authoredRoute || authoredRoute !== requestedRoute || !requestedProvider || !requestedModel || !actualProvider || !actualModel || !expectedProvider || !expectedModel || !expectedFingerprint || !actualFingerprint || !actualBucket || actualProvider !== expectedProvider || actualModel !== expectedModel || actualFingerprint !== expectedFingerprint || (expectedBucket && actualBucket !== expectedBucket) || !recoveryToken || !frontierDigest) throw new Error("exact successor review did not produce an identity/hash-bound selection verdict");
-    writeAtomic(EXACT_SUCCESSOR_VERDICT_PATH, {schemaVersion: 1, kind: "s15-deficiency-review-verdict-v1", admissible: true, episode: EP, recoveryId: EXACT_SUCCESSOR_RECOVERY_ID, recoveryToken, frontierDigest, allocationId: EXACT_SUCCESSOR_ALLOCATION_ID, candidateId: EXACT_SUCCESSOR_CANDIDATE_ID, sourceWorkId: EXACT_SUCCESSOR_SOURCE_WORK_ID, artifactHash, reviewContract: EXACT_SUCCESSOR_REVIEW_CONTRACT, reviewAdmissibilityContractSha256: exactUnit?.reviewAdmissibilityContractSha256, reviewExecutionContractSha256: exactUnit?.reviewExecutionContractSha256, selectionProjectionSha256: exactUnit?.selectionProjectionSha256, requestedCapability, route: requestedRoute, requestedProvider, requestedModel, provider: requestedProvider, model: requestedModel, actualResolvedProvider: actualProvider, actualResolvedModel: actualModel, qualificationFingerprint: actualFingerprint, actualQualificationFingerprint: actualFingerprint, providerProjectKeyBucket: actualBucket, actualProviderProjectKeyBucket: actualBucket, selection, verdict});
+    if (!candidate || !selection || selection.pick !== EXACT_SUCCESSOR_CANDIDATE_ID || !verdict || verdict.selection !== selection || String(verdict.reviewContract || "") !== EXACT_SUCCESSOR_REVIEW_CONTRACT || !/^[a-f0-9]{64}$/.test(String(exactUnit?.reviewAdmissibilityContractSha256 || "")) || !/^[a-f0-9]{64}$/.test(String(exactUnit?.reviewExecutionContractSha256 || "")) || !/^[a-f0-9]{64}$/.test(String(exactUnit?.selectionProjectionSha256 || "")) || String(verdict.reviewAdmissibilityContractSha256 || selection.reviewAdmissibilityContractSha256 || "") !== String(exactUnit?.reviewAdmissibilityContractSha256 || "") || String(verdict.reviewExecutionContractSha256 || selection.reviewExecutionContractSha256 || "") !== String(exactUnit?.reviewExecutionContractSha256 || "") || String(verdict.selectionProjectionSha256 || selection.selectionProjectionSha256 || "") !== String(exactUnit?.selectionProjectionSha256 || "") || !/^[a-f0-9]{64}$/.test(artifactHash) || verdictHash !== artifactHash || !authoredBy || !requestedCapability || !requestedRoute || !authoredRoute || authoredRoute !== requestedRoute || !requestedProvider || !requestedModel || !actualProvider || !actualModel || !expectedProvider || !expectedModel || !expectedFingerprint || !actualFingerprint || !actualBucket || actualProvider !== expectedProvider || actualModel !== expectedModel || actualFingerprint !== expectedFingerprint || (!rotatingBucketRoute && expectedBucket && actualBucket !== expectedBucket) || (rotatingBucketRoute && (!allowedBuckets.length || !allowedBuckets.includes(actualBucket))) || !recoveryToken || !frontierDigest) throw new Error("exact successor review did not produce an identity/hash-bound selection verdict");
+    writeAtomic(EXACT_SUCCESSOR_VERDICT_PATH, {schemaVersion: 1, kind: "s15-deficiency-review-verdict-v1", admissible: true, episode: EP, recoveryId: EXACT_SUCCESSOR_RECOVERY_ID, recoveryToken, frontierDigest, allocationId: EXACT_SUCCESSOR_ALLOCATION_ID, candidateId: EXACT_SUCCESSOR_CANDIDATE_ID, sourceWorkId: EXACT_SUCCESSOR_SOURCE_WORK_ID, artifactHash, reviewContract: EXACT_SUCCESSOR_REVIEW_CONTRACT, reviewAdmissibilityContractSha256: exactUnit?.reviewAdmissibilityContractSha256, reviewExecutionContractSha256: exactUnit?.reviewExecutionContractSha256, selectionProjectionSha256: exactUnit?.selectionProjectionSha256, requestedCapability, route: requestedRoute, requestedProvider, requestedModel, provider: requestedProvider, model: requestedModel, actualResolvedProvider: actualProvider, actualResolvedModel: actualModel, qualificationFingerprint: actualFingerprint, actualQualificationFingerprint: actualFingerprint, providerProjectKeyBucket: actualBucket, actualProviderProjectKeyBucket: actualBucket, allowedProviderProjectKeyBuckets: allowedBuckets, rotationOwner: routeProvenance.rotationOwner || null, selection, verdict});
   }
   if (EXACT_SUCCESSOR_SOLVER_MODE) {
     const frontierFile = path.resolve(ROOT, EXACT_SUCCESSOR_FRONTIER_PATH);

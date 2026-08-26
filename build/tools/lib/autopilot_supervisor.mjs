@@ -33,6 +33,8 @@ import {
   activateS15DeficiencySourceQueries,
 } from "./s15_deficiency_successor.mjs";
 import { s15ExactParentAssignmentSha256 } from "./s15_exact_assignment_merge.mjs";
+import { loadEnv } from "./env.mjs";
+import { geminiBucketSetDigest, geminiConfiguredKeyBucketPairs } from "./llm_client.mjs";
 import {
   buildReviewAdmissibilityManifest,
   buildReviewExecutionManifest,
@@ -123,6 +125,11 @@ function s15SuccessorReviewIdentity({episode, batchHash, recoveryId, frontierDig
     actualQualificationFingerprint: row.inferenceActualQualificationFingerprint || row.inferenceQualificationFingerprint || null,
     providerProjectKeyBucket: row.inferenceProviderProjectKeyBucket || null,
     actualProviderProjectKeyBucket: row.inferenceActualProviderProjectKeyBucket || row.inferenceProviderProjectKeyBucket || null,
+    allowedProviderProjectKeyBuckets: Array.isArray(row.inferenceAllowedProviderProjectKeyBuckets)
+      ? row.inferenceAllowedProviderProjectKeyBuckets.map(value => String(value || "").trim()).filter(Boolean).sort()
+      : null,
+    allowedProviderProjectKeyBucketsDigest: row.inferenceAllowedProviderProjectKeyBucketsDigest || null,
+    rotationOwner: row.inferenceRotationOwner || null,
     adapterContractVersion: row.inferenceAdapterContractVersion || null,
   };
   const reviewExecutionManifest = buildReviewExecutionManifest({
@@ -154,6 +161,86 @@ function s15SuccessorReviewIdentity({episode, batchHash, recoveryId, frontierDig
     selectionProjectionSha256: selectionProjectionSha256(selectionProjectionManifest),
     capability,
     modality: mediaType === "video" ? "video" : mediaType === "audio" ? "audio" : "image",
+  };
+}
+
+const s15Text = value => String(value ?? "").trim();
+const s15Lower = value => s15Text(value).toLowerCase();
+const s15BucketSet = values => [...new Set((Array.isArray(values) ? values : [values])
+  .map(value => s15Text(value)).filter(Boolean))].sort();
+
+/**
+ * Resolve the currently configured Gemini project/key buckets for a selected exact route.
+ * The returned set is a sealed rotation policy: the adapter may choose any member, but the
+ * provider-bound summary still names one currently configured bucket as its initial identity.
+ * Missing credentials or an explicitly foreign/empty restriction return null so callers fail
+ * closed instead of publishing a guessed bucket.
+ */
+export function s15GeminiRouteBucketPolicy(root = process.cwd(), {route = {}, adapter = null} = {}) {
+  const selected = s15Text(route?.selected);
+  const adapterKey = selected.includes("direct") ? "directQualifiedAdapter" : "omniRoute";
+  const selectedAdapter = adapter || route?.[adapterKey] || {};
+  const provider = s15Lower(selectedAdapter.actualResolvedProvider || selectedAdapter.actualProvider || selectedAdapter.provider);
+  if (provider !== "gemini") return null;
+  let configured;
+  try {
+    configured = s15BucketSet(geminiConfiguredKeyBucketPairs(loadEnv(root)).map(pair => pair.bucketId));
+  } catch {
+    return null;
+  }
+  if (!configured.length) return null;
+  const configuredSet = new Set(configured);
+  let declared = null;
+  outer: for (const holder of [selectedAdapter, route]) {
+    for (const key of ["allowedProviderProjectKeyBuckets", "providerProjectKeyBuckets"]) {
+      if (holder && Object.prototype.hasOwnProperty.call(holder, key)) {
+        declared = s15BucketSet(holder[key]);
+        break outer;
+      }
+    }
+  }
+  const allowed = s15BucketSet((declared === null ? configured : declared).filter(bucket => configuredSet.has(bucket)));
+  if (!allowed.length) return null;
+  const prior = s15Text(selectedAdapter.actualProviderProjectKeyBucket || selectedAdapter.providerProjectKeyBucket
+    || route.actualProviderProjectKeyBucket || route.providerProjectKeyBucket);
+  const bucket = allowed.includes(prior) ? prior : allowed[0];
+  return {
+    providerProjectKeyBucket: bucket,
+    actualProviderProjectKeyBucket: bucket,
+    allowedProviderProjectKeyBuckets: allowed,
+    allowedProviderProjectKeyBucketsDigest: geminiBucketSetDigest(allowed),
+    rotationOwner: "direct-gemini-adapter",
+  };
+}
+
+/** Enrich a qualified direct Gemini route without changing the requested model/capability. */
+export function s15EnrichQualifiedRoute(root = process.cwd(), route = {}) {
+  if (!route || typeof route !== "object") return route;
+  const selected = s15Text(route.selected);
+  const adapterKey = selected.includes("direct") ? "directQualifiedAdapter" : "omniRoute";
+  const adapter = route[adapterKey];
+  const policy = s15GeminiRouteBucketPolicy(root, {route, adapter});
+  if (!policy || !adapter || typeof adapter !== "object") return route;
+  return {
+    ...route,
+    [adapterKey]: {...adapter, ...policy},
+    providerProjectKeyBucket: policy.providerProjectKeyBucket,
+    actualProviderProjectKeyBucket: policy.actualProviderProjectKeyBucket,
+    allowedProviderProjectKeyBuckets: policy.allowedProviderProjectKeyBuckets,
+    allowedProviderProjectKeyBucketsDigest: policy.allowedProviderProjectKeyBucketsDigest,
+    rotationOwner: policy.rotationOwner,
+  };
+}
+
+function s15RouteRowFields(route = {}) {
+  return {
+    inferenceProviderProjectKeyBucket: route.providerProjectKeyBucket || null,
+    inferenceActualProviderProjectKeyBucket: route.actualProviderProjectKeyBucket || route.providerProjectKeyBucket || null,
+    inferenceAllowedProviderProjectKeyBuckets: Array.isArray(route.allowedProviderProjectKeyBuckets)
+      ? route.allowedProviderProjectKeyBuckets.slice().sort()
+      : null,
+    inferenceAllowedProviderProjectKeyBucketsDigest: route.allowedProviderProjectKeyBucketsDigest || null,
+    inferenceRotationOwner: route.rotationOwner || null,
   };
 }
 
@@ -5961,7 +6048,8 @@ export class AutopilotSupervisor {
             const adapter = selected.includes("direct") ? row.directQualifiedAdapter : row.omniRoute;
             const provider = String(adapter?.provider || (adapter === row.omniRoute ? "omniroute" : "")).trim().toLowerCase();
             const model = String(adapter?.model || "").trim();
-            if (provider && model) result[capability] = {
+            if (provider && model) {
+              const baseRoute = {
               provider,
               model,
               actualResolvedProvider: String(adapter?.actualResolvedProvider || adapter?.actualProvider || provider).trim().toLowerCase(),
@@ -5973,7 +6061,14 @@ export class AutopilotSupervisor {
               providerProjectKeyBucket: String(adapter?.providerProjectKeyBucket || "").trim() || null,
               actualProviderProjectKeyBucket: String(adapter?.actualProviderProjectKeyBucket || adapter?.providerProjectKeyBucket || "").trim() || null,
               adapterContractVersion: String(adapter?.adapterContractVersion || adapter?.contract || row.contract || capability),
-            };
+              };
+              const enrichedRoute = s15EnrichQualifiedRoute(this.root, {
+                selected,
+                [selected.includes("direct") ? "directQualifiedAdapter" : "omniRoute"]: baseRoute,
+              });
+              const enrichedAdapter = enrichedRoute[selected.includes("direct") ? "directQualifiedAdapter" : "omniRoute"] || baseRoute;
+              result[capability] = {...baseRoute, ...s15RouteRowFields(enrichedAdapter)};
+            }
           }
           return result;
         } catch { return {}; }
@@ -5997,10 +6092,10 @@ export class AutopilotSupervisor {
               sourceKey: row.sourceKey || null, mediaType: String(row.mediaType || source?.mediaType || "image").toLowerCase(),
               reviewContract, sourceWorkId: String(row.sourceWorkId), queryHash: String(row.queryHash),
               sourceProvider: source?.provider || null, provider: route?.provider || null,
-              inferenceProvider: route?.provider || null, inferenceModel: route?.model || null, inferenceRoute: route?.route || null,
-              inferenceActualResolvedProvider: route?.actualResolvedProvider || route?.provider || null, inferenceActualResolvedModel: route?.actualResolvedModel || route?.model || null,
-              inferenceQualificationFingerprint: route?.qualificationFingerprint || null, inferenceProviderProjectKeyBucket: route?.providerProjectKeyBucket || null, inferenceAdapterContractVersion: route?.adapterContractVersion || null,
-              inferenceActualQualificationFingerprint: route?.actualQualificationFingerprint || route?.qualificationFingerprint || null, inferenceActualProviderProjectKeyBucket: route?.actualProviderProjectKeyBucket || route?.providerProjectKeyBucket || null,
+               inferenceProvider: route?.provider || null, inferenceModel: route?.model || null, inferenceRoute: route?.route || null,
+               inferenceActualResolvedProvider: route?.actualResolvedProvider || route?.provider || null, inferenceActualResolvedModel: route?.actualResolvedModel || route?.model || null,
+               inferenceQualificationFingerprint: route?.qualificationFingerprint || null, ...s15RouteRowFields(route), inferenceAdapterContractVersion: route?.adapterContractVersion || null,
+               inferenceActualQualificationFingerprint: route?.actualQualificationFingerprint || route?.qualificationFingerprint || null, inferenceActualProviderProjectKeyBucket: route?.actualProviderProjectKeyBucket || route?.providerProjectKeyBucket || null,
               requestedCapability: route?.requestedCapability || null, inferenceRouteSealPath, inferenceRouteSealSha256, query: source?.query || null,
             },
           ];
@@ -6207,6 +6302,12 @@ export class AutopilotSupervisor {
         // existing solver continuation repair; only a child successor seal is eligible here.
         if (currentSummary?.kind !== "s15-successor-dispatch-summary-seal-v1") return {changed: false};
         if (currentSummary.recoveryId !== currentManifest.recoveryId || currentSummary.recoveryToken !== currentManifest.recoveryToken || currentSummary.frontierDigest !== currentManifest.frontierDigest) return {changed: false, invalid: true, classification: "successor-dispatch-summary-identity-mismatch"};
+        // Older child summaries were published before the direct Gemini adapter's bucket policy
+        // became mandatory at the provider boundary. Re-project the selected route from the
+        // currently configured credentials in this same exact recovery; no source or review unit
+        // is widened, and an explicitly foreign/empty bucket restriction remains fail-closed.
+        const enrichedRouting = Object.fromEntries(Object.entries(currentSummary.routing || {}).map(([capability, route]) => [capability, s15EnrichQualifiedRoute(this.root, route)]));
+        currentSummary = {...currentSummary, routing: enrichedRouting};
         const currentCandidates = readJson(candidatesFile);
         const candidateFor = row => (currentCandidates.items?.[row.allocationId]?.candidates || []).find(value => String(value?.id || "") === String(row.candidateId || "")) || null;
         const requirementFor = row => currentCandidates.items?.[row.allocationId] || {};
@@ -6215,7 +6316,27 @@ export class AutopilotSupervisor {
           return order?.status === WorkOrderState.COMPLETED && materializedRowKey(order.inputs) === materializedRowKey(row);
         });
         const rows = (frontier.rows || [])
-          .map(row => ({...row, artifactHash: String(row.artifactHash || candidateFor(row)?.reviewEvidence?.artifactSha256 || candidateFor(row)?.artifactHash || "").toLowerCase(), artifactPath: row.artifactPath || candidateArtifactPath(candidateFor(row))}))
+          .map(row => {
+            const capability = String(row.requestedCapability || (row.mediaType === "video" ? "temporal-video-review" : "image-semantic"));
+            const route = currentSummary.routing?.[capability] || {};
+            const selected = s15Text(route.selected);
+            const adapter = selected.includes("direct") ? route.directQualifiedAdapter : route.omniRoute;
+            const routeBinding = {...route, ...(adapter && typeof adapter === "object" ? adapter : {})};
+            return {
+              ...row,
+              provider: routeBinding.provider || row.provider || null,
+              inferenceProvider: routeBinding.provider || row.inferenceProvider || null,
+              inferenceModel: routeBinding.model || row.inferenceModel || null,
+              inferenceRoute: routeBinding.route || row.inferenceRoute || null,
+              inferenceActualResolvedProvider: routeBinding.actualResolvedProvider || routeBinding.actualProvider || row.inferenceActualResolvedProvider || row.inferenceProvider || null,
+              inferenceActualResolvedModel: routeBinding.actualResolvedModel || routeBinding.actualModel || row.inferenceActualResolvedModel || row.inferenceModel || null,
+              inferenceQualificationFingerprint: routeBinding.qualificationFingerprint || row.inferenceQualificationFingerprint || null,
+              inferenceActualQualificationFingerprint: routeBinding.actualQualificationFingerprint || routeBinding.qualificationFingerprint || row.inferenceActualQualificationFingerprint || row.inferenceQualificationFingerprint || null,
+              ...s15RouteRowFields(routeBinding),
+              artifactHash: String(row.artifactHash || candidateFor(row)?.reviewEvidence?.artifactSha256 || candidateFor(row)?.artifactHash || "").toLowerCase(),
+              artifactPath: row.artifactPath || candidateArtifactPath(candidateFor(row)),
+            };
+          })
           .filter(row => /^[a-f0-9]{64}$/i.test(String(row.artifactHash || "")) && row.artifactPath && materializationIdsForRow(row));
         if (!rows.length) return {changed: false};
         const identityRows = rows.map(row => ({
@@ -6477,7 +6598,8 @@ export class AutopilotSupervisor {
         for (const row of updatedRows) {
           const capability = String(row.requestedCapability || (row.mediaType === "video" ? "temporal-video-review" : "image-semantic"));
           if (successorRouting[capability]) continue;
-          successorRouting[capability] = parentSummary.routing?.[capability] || {selected: row.inferenceRoute, qualificationFingerprint: row.inferenceQualificationFingerprint, contract: row.inferenceAdapterContractVersion, omniRoute: {provider: row.inferenceProvider, model: row.inferenceModel, actualResolvedProvider: row.inferenceActualResolvedProvider || row.inferenceProvider, actualResolvedModel: row.inferenceActualResolvedModel || row.inferenceModel, route: row.inferenceRoute, qualificationFingerprint: row.inferenceQualificationFingerprint, actualQualificationFingerprint: row.inferenceActualQualificationFingerprint || row.inferenceQualificationFingerprint, providerProjectKeyBucket: row.inferenceProviderProjectKeyBucket || null, actualProviderProjectKeyBucket: row.inferenceActualProviderProjectKeyBucket || row.inferenceProviderProjectKeyBucket || null, adapterContractVersion: row.inferenceAdapterContractVersion}};
+          const fallbackRoute = {selected: row.inferenceRoute, qualificationFingerprint: row.inferenceQualificationFingerprint, contract: row.inferenceAdapterContractVersion, omniRoute: {provider: row.inferenceProvider, model: row.inferenceModel, actualResolvedProvider: row.inferenceActualResolvedProvider || row.inferenceProvider, actualResolvedModel: row.inferenceActualResolvedModel || row.inferenceModel, route: row.inferenceRoute, qualificationFingerprint: row.inferenceQualificationFingerprint, actualQualificationFingerprint: row.inferenceActualQualificationFingerprint || row.inferenceQualificationFingerprint, providerProjectKeyBucket: row.inferenceProviderProjectKeyBucket || null, actualProviderProjectKeyBucket: row.inferenceActualProviderProjectKeyBucket || row.inferenceProviderProjectKeyBucket || null, adapterContractVersion: row.inferenceAdapterContractVersion}};
+          successorRouting[capability] = s15EnrichQualifiedRoute(this.root, parentSummary.routing?.[capability] || fallbackRoute);
         }
         const successorDispatchSummary = {schemaVersion: 1, kind: "s15-successor-dispatch-summary-seal-v1", status: "read-only-plan", episode: job.episode, stage: "S15", recoveryId: currentManifest.recoveryId, recoveryToken: currentManifest.recoveryToken, frontierDigest: currentManifest.frontierDigest, parentDispatchSummaryPath: parentSummaryPath, parentDispatchSummarySha256: sha(parentSummaryFile), batchHash: String(updatedCandidates.batchHash || updatedCandidatesSha), candidateBatchPath: "assets/history/_review/candidates.json", candidateBatchSha256: updatedCandidatesSha, units: updatedRows.map(row => ({allocationIds: [row.allocationId], allocationId: row.allocationId, candidateId: row.candidateId, artifactHash: row.artifactHash, artifactPath: row.artifactPath, sourceWorkId: row.sourceWorkId, reviewContract: row.reviewContract, capability: row.capability, modality: row.modality, reviewAdmissibilityManifest: row.reviewAdmissibilityManifest, reviewAdmissibilityContractSha256: row.reviewAdmissibilityContractSha256, reviewExecutionManifest: row.reviewExecutionManifest, reviewExecutionContractSha256: row.reviewExecutionContractSha256, selectionProjectionManifest: row.selectionProjectionManifest, selectionProjectionSha256: row.selectionProjectionSha256})), routing: successorRouting, transmissionOpened: false, providerCalls: 0, adaptiveWidening: false, broadReplayForbidden: true};
         atomicJson(successorDispatchSummaryFile, successorDispatchSummary);
@@ -6497,7 +6619,7 @@ export class AutopilotSupervisor {
             return inputs && materializedRowKey(inputs) === materializedRowKey(row);
           });
           const reviewIdentity = s15SuccessorReviewIdentity({episode: job.episode, batchHash: updatedFrontier.resultingBatchHash, recoveryId: currentManifest.recoveryId, frontierDigest: currentManifest.frontierDigest, row, requirement: updatedCandidates.items?.[row.allocationId] || {}, candidate: (updatedCandidates.items?.[row.allocationId]?.candidates || []).find(value => String(value?.id || "") === String(row.candidateId || "")) || {}});
-          const reviewOrder = makeWorkOrder({root: this.root, episode: job.episode, stage: "S15", type: "REVIEW_S15_DEFICIENCY_NEW_ONLY", inputs: {batchHash: updatedFrontier.resultingBatchHash, recoveryId: currentManifest.recoveryId, recoveryToken: currentManifest.recoveryToken, purpose: "candidate-review", frontierDigest: currentManifest.frontierDigest, allocationId: row.allocationId, candidateId: row.candidateId, artifactHash: row.artifactHash, artifactPath: row.artifactPath, sourceWorkId: row.sourceWorkId, queryHash: row.queryHash, sourceProvider: row.sourceProvider || null, inferenceProvider: row.inferenceProvider || row.provider || null, inferenceModel: row.inferenceModel || null, inferenceRoute: row.inferenceRoute || null, inferenceActualResolvedProvider: row.inferenceActualResolvedProvider || row.inferenceProvider || row.provider || null, inferenceActualResolvedModel: row.inferenceActualResolvedModel || row.inferenceModel || null, inferenceQualificationFingerprint: row.inferenceQualificationFingerprint || null, inferenceProviderProjectKeyBucket: row.inferenceProviderProjectKeyBucket || null, inferenceActualQualificationFingerprint: row.inferenceActualQualificationFingerprint || row.inferenceQualificationFingerprint || null, inferenceActualProviderProjectKeyBucket: row.inferenceActualProviderProjectKeyBucket || row.inferenceProviderProjectKeyBucket || null, inferenceAdapterContractVersion: row.inferenceAdapterContractVersion || null, inferenceRouteSealPath: row.inferenceRouteSealPath || updatedFrontier.inferenceRouteSealPath || null, inferenceRouteSealSha256: row.inferenceRouteSealSha256 || updatedFrontier.inferenceRouteSealSha256 || null, provider: row.inferenceProvider || row.provider || null, reviewContract: row.reviewContract, mediaType: row.mediaType, newOnly: true, ...reviewIdentity}, inputHashes: reviewInputHashes, dependencies: [materializeOrderId], allowedCapabilities: [row.mediaType === "video" ? "temporal-video-review" : "multimodal-review"], completionContract: {validation: row.mediaType === "video" ? "gemini-live-action-window-v1" : "media-review-v4", exactFrontierRequired: true, sourceWorkId: row.sourceWorkId, artifactHash: row.artifactHash, inferenceProvider: row.inferenceProvider || row.provider || null, inferenceModel: row.inferenceModel || null, inferenceRoute: row.inferenceRoute || null, inferenceActualResolvedProvider: row.inferenceActualResolvedProvider || row.inferenceProvider || null, inferenceActualResolvedModel: row.inferenceActualResolvedModel || row.inferenceModel || null, qualificationFingerprint: row.inferenceQualificationFingerprint || null, providerProjectKeyBucket: row.inferenceProviderProjectKeyBucket || null, actualQualificationFingerprint: row.inferenceActualQualificationFingerprint || row.inferenceQualificationFingerprint || null, actualProviderProjectKeyBucket: row.inferenceActualProviderProjectKeyBucket || row.inferenceProviderProjectKeyBucket || null, reviewAdmissibilityContractSha256: reviewIdentity.reviewAdmissibilityContractSha256, reviewExecutionContractSha256: reviewIdentity.reviewExecutionContractSha256, selectionProjectionSha256: reviewIdentity.selectionProjectionSha256}});
+          const reviewOrder = makeWorkOrder({root: this.root, episode: job.episode, stage: "S15", type: "REVIEW_S15_DEFICIENCY_NEW_ONLY", inputs: {batchHash: updatedFrontier.resultingBatchHash, recoveryId: currentManifest.recoveryId, recoveryToken: currentManifest.recoveryToken, purpose: "candidate-review", frontierDigest: currentManifest.frontierDigest, allocationId: row.allocationId, candidateId: row.candidateId, artifactHash: row.artifactHash, artifactPath: row.artifactPath, sourceWorkId: row.sourceWorkId, queryHash: row.queryHash, sourceProvider: row.sourceProvider || null, inferenceProvider: row.inferenceProvider || row.provider || null, inferenceModel: row.inferenceModel || null, inferenceRoute: row.inferenceRoute || null, inferenceActualResolvedProvider: row.inferenceActualResolvedProvider || row.inferenceProvider || row.provider || null, inferenceActualResolvedModel: row.inferenceActualResolvedModel || row.inferenceModel || null, inferenceQualificationFingerprint: row.inferenceQualificationFingerprint || null, inferenceProviderProjectKeyBucket: row.inferenceProviderProjectKeyBucket || null, inferenceAllowedProviderProjectKeyBuckets: row.inferenceAllowedProviderProjectKeyBuckets || null, inferenceAllowedProviderProjectKeyBucketsDigest: row.inferenceAllowedProviderProjectKeyBucketsDigest || null, inferenceRotationOwner: row.inferenceRotationOwner || null, inferenceActualQualificationFingerprint: row.inferenceActualQualificationFingerprint || row.inferenceQualificationFingerprint || null, inferenceActualProviderProjectKeyBucket: row.inferenceActualProviderProjectKeyBucket || row.inferenceProviderProjectKeyBucket || null, inferenceAdapterContractVersion: row.inferenceAdapterContractVersion || null, inferenceRouteSealPath: row.inferenceRouteSealPath || updatedFrontier.inferenceRouteSealPath || null, inferenceRouteSealSha256: row.inferenceRouteSealSha256 || updatedFrontier.inferenceRouteSealSha256 || null, provider: row.inferenceProvider || row.provider || null, reviewContract: row.reviewContract, mediaType: row.mediaType, newOnly: true, ...reviewIdentity}, inputHashes: reviewInputHashes, dependencies: [materializeOrderId], allowedCapabilities: [row.mediaType === "video" ? "temporal-video-review" : "multimodal-review"], completionContract: {validation: row.mediaType === "video" ? "gemini-live-action-window-v1" : "media-review-v4", exactFrontierRequired: true, sourceWorkId: row.sourceWorkId, artifactHash: row.artifactHash, inferenceProvider: row.inferenceProvider || row.provider || null, inferenceModel: row.inferenceModel || null, inferenceRoute: row.inferenceRoute || null, inferenceActualResolvedProvider: row.inferenceActualResolvedProvider || row.inferenceProvider || null, inferenceActualResolvedModel: row.inferenceActualResolvedModel || row.inferenceModel || null, qualificationFingerprint: row.inferenceQualificationFingerprint || null, providerProjectKeyBucket: row.inferenceProviderProjectKeyBucket || null, allowedProviderProjectKeyBuckets: row.inferenceAllowedProviderProjectKeyBuckets || null, allowedProviderProjectKeyBucketsDigest: row.inferenceAllowedProviderProjectKeyBucketsDigest || null, rotationOwner: row.inferenceRotationOwner || null, actualQualificationFingerprint: row.inferenceActualQualificationFingerprint || row.inferenceQualificationFingerprint || null, actualProviderProjectKeyBucket: row.inferenceActualProviderProjectKeyBucket || row.inferenceProviderProjectKeyBucket || null, reviewAdmissibilityContractSha256: reviewIdentity.reviewAdmissibilityContractSha256, reviewExecutionContractSha256: reviewIdentity.reviewExecutionContractSha256, selectionProjectionSha256: reviewIdentity.selectionProjectionSha256}});
           reviewOrders.push(reviewOrder); reviewOrderIds.push(reviewOrder.id);
         }
         const solverTupleDigest = crypto.createHash("sha256").update(JSON.stringify(updatedRows.map(row => ({allocationId: row.allocationId, candidateId: row.candidateId, artifactHash: row.artifactHash, sourceWorkId: row.sourceWorkId, reviewContract: row.reviewContract || "media-review-v4"})).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))))).digest("hex");
@@ -6554,13 +6676,18 @@ export class AutopilotSupervisor {
           const verdict = packageValue?.reviewVerdict || (returnedVerdictPath && fs.existsSync(path.resolve(this.root, returnedVerdictPath)) ? readJson(path.resolve(this.root, returnedVerdictPath)) : null);
           const expectedActualProvider = String(order.inputs.inferenceActualResolvedProvider || provider).trim().toLowerCase();
           const expectedActualModel = String(order.inputs.inferenceActualResolvedModel || order.inputs.inferenceModel || "").trim();
-          const expectedActualFingerprint = String(order.inputs.inferenceActualQualificationFingerprint || fingerprint).trim();
-          const expectedActualBucket = String(order.inputs.inferenceActualProviderProjectKeyBucket || order.inputs.inferenceProviderProjectKeyBucket || "").trim();
-          const verdictActualProvider = String(verdict?.actualResolvedProvider || "").trim().toLowerCase();
-          const verdictActualModel = String(verdict?.actualResolvedModel || "").trim();
-          const verdictActualFingerprint = String(verdict?.actualQualificationFingerprint || verdict?.qualificationFingerprint || "").trim();
-          const verdictActualBucket = String(verdict?.actualProviderProjectKeyBucket || verdict?.providerProjectKeyBucket || "").trim();
-          if (!verdict || verdict.admissible !== true || verdict.candidateId !== order.inputs.candidateId || verdict.allocationId !== order.inputs.allocationId || String(verdict.sourceWorkId || "") !== String(order.inputs.sourceWorkId || "") || String(verdict.artifactHash || "").toLowerCase() !== String(order.inputs.artifactHash).toLowerCase() || String(verdict.provider || "").toLowerCase() !== provider || String(verdict.model || "") !== String(order.inputs.inferenceModel || "") || String(verdict.reviewContract || "") !== String(order.inputs.reviewContract || "") || String(verdict.recoveryId || currentManifest.recoveryId) !== currentManifest.recoveryId || !verdictActualProvider || verdictActualProvider !== expectedActualProvider || !verdictActualModel || verdictActualModel !== expectedActualModel || !expectedActualFingerprint || verdictActualFingerprint !== expectedActualFingerprint || !verdictActualBucket || (expectedActualBucket && verdictActualBucket !== expectedActualBucket)) { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "inadmissible-review-verdict", message: "new-only review did not return an admissible hash-bound/provider-bound verdict"}); return {handled: true, status: "s15-source-deficiency-review-failed", workerCalls: 1, manifestPath, error: "inadmissible, provider-mismatched, or missing hash-bound review verdict"}; }
+           const expectedActualFingerprint = String(order.inputs.inferenceActualQualificationFingerprint || fingerprint).trim();
+           const expectedActualBucket = String(order.inputs.inferenceActualProviderProjectKeyBucket || order.inputs.inferenceProviderProjectKeyBucket || "").trim();
+           const expectedAllowedBuckets = s15BucketSet(order.inputs.inferenceAllowedProviderProjectKeyBuckets || []);
+           const rotatingBucketRoute = String(order.inputs.inferenceRotationOwner || "").trim() === "direct-gemini-adapter";
+           const verdictActualProvider = String(verdict?.actualResolvedProvider || "").trim().toLowerCase();
+           const verdictActualModel = String(verdict?.actualResolvedModel || "").trim();
+           const verdictActualFingerprint = String(verdict?.actualQualificationFingerprint || verdict?.qualificationFingerprint || "").trim();
+           const verdictActualBucket = String(verdict?.actualProviderProjectKeyBucket || verdict?.providerProjectKeyBucket || "").trim();
+           const bucketMatches = rotatingBucketRoute
+             ? expectedAllowedBuckets.length > 0 && expectedAllowedBuckets.includes(verdictActualBucket)
+             : (!expectedActualBucket || verdictActualBucket === expectedActualBucket);
+           if (!verdict || verdict.admissible !== true || verdict.candidateId !== order.inputs.candidateId || verdict.allocationId !== order.inputs.allocationId || String(verdict.sourceWorkId || "") !== String(order.inputs.sourceWorkId || "") || String(verdict.artifactHash || "").toLowerCase() !== String(order.inputs.artifactHash).toLowerCase() || String(verdict.provider || "").toLowerCase() !== provider || String(verdict.model || "") !== String(order.inputs.inferenceModel || "") || String(verdict.reviewContract || "") !== String(order.inputs.reviewContract || "") || String(verdict.recoveryId || currentManifest.recoveryId) !== currentManifest.recoveryId || !verdictActualProvider || verdictActualProvider !== expectedActualProvider || !verdictActualModel || verdictActualModel !== expectedActualModel || !expectedActualFingerprint || verdictActualFingerprint !== expectedActualFingerprint || !verdictActualBucket || !bucketMatches) { failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, classification: "inadmissible-review-verdict", message: "new-only review did not return an admissible hash-bound/provider-bound verdict"}); return {handled: true, status: "s15-source-deficiency-review-failed", workerCalls: 1, manifestPath, error: "inadmissible, provider-mismatched, or missing hash-bound review verdict"}; }
           const persistedVerdictPath = String(returnedVerdictPath || verdictPath).replaceAll("\\", "/");
           const verdictFile = path.resolve(this.root, persistedVerdictPath); if (!fs.existsSync(verdictFile)) atomicJson(verdictFile, {...verdict, schemaVersion: 1, kind: "s15-deficiency-review-verdict-v1", recoveryId: currentManifest.recoveryId, recoveryToken: currentManifest.recoveryToken, frontierDigest: currentManifest.frontierDigest, reviewContract: order.inputs.reviewContract, sourceWorkId: order.inputs.sourceWorkId});
           completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: currentManifest.recoveryToken, result: {kind: "s15-deficiency-review-admitted", candidateId: order.inputs.candidateId, allocationId: order.inputs.allocationId, artifactHash: order.inputs.artifactHash, verdictPath: persistedVerdictPath}, evidence: [persistedVerdictPath, order.inputs.artifactPath, frontierPath]});
