@@ -56,6 +56,7 @@ import { assessS15StoredVerdict, sealS15MissingReviewScope, sealedExactFrontierM
 import { isS15VerifierEdgeExcluded, normalizeS15VerifierExclusionState, recordS15VerifierRejection, supersedeS15VerifierRejection } from "./lib/s15_verifier_exclusions.mjs";
 import { hydrateStoredSelectionEvidence, partialSelectionNeedsStoredHydration } from "./lib/terminal_assignment.mjs";
 import { mergeS15ExactAssignment, s15ExactParentAssignmentProjection, s15ExactParentAssignmentSha256, s15ExactCanonicalSha256 } from "./lib/s15_exact_assignment_merge.mjs";
+import { applyS15RestoredResidualProviderFree } from "./lib/s15_restored_residual_provider_free.mjs";
 import {buildS15ParentAssignmentSnapshot, persistS15ParentAssignmentSnapshot, reconstructCanonicalS15ParentAssignment} from "./lib/s15_parent_assignment_snapshot.mjs";
 import {
   buildReviewAdmissibilityManifest,
@@ -223,8 +224,16 @@ const RESTORED_RESIDUAL_MODE = Boolean(RESTORED_RESIDUAL_UNIT);
 // performs media review, while this mode may only merge one already-admitted hash-bound verdict
 // into the durable parent assignment.
 const RESTORED_RESIDUAL_SOLVER_MODE = argv.includes("--solve-restored-residual");
+// Provider-free exact assignment continuation. This consumes only a planner-emitted
+// deterministic-assignment action whose current hash-bound ledger verdict is still admissible;
+// it never enters the media/provider dispatch path.
+const RESTORED_RESIDUAL_PROVIDER_FREE_MODE = argv.includes("--apply-restored-residual-provider-free");
 const RESTORED_RESIDUAL_PLAN_PATH = arg("--restored-residual-plan") || "build/runtime/maintenance/s15_restored_residual_dispatch_summary.json";
 const RESTORED_RESIDUAL_PLAN_SHA256 = lowerText(arg("--restored-residual-plan-sha256"));
+const RESTORED_RESIDUAL_PROVIDER_FREE_UNIT = arg("--restored-residual-provider-free-unit") || "best_intro_shot004_stock::pixabay:1729445";
+const RESTORED_RESIDUAL_PROVIDER_FREE_PLAN_SHA256 = lowerText(arg("--restored-residual-provider-free-plan-sha256"));
+const RESTORED_RESIDUAL_PROVIDER_FREE_SELECTIONS_SHA256 = lowerText(arg("--restored-residual-provider-free-selections-sha256"));
+const RESTORED_RESIDUAL_PROVIDER_FREE_RESULT_PATH = arg("--restored-residual-provider-free-result") || "build/runtime/maintenance/s15_restored_residual_provider_free_result.json";
 const RESTORED_RESIDUAL_ROUTE_SUMMARY_PATH = arg("--restored-residual-route-summary");
 const RESTORED_RESIDUAL_ROUTE_SUMMARY_SHA256 = lowerText(arg("--restored-residual-route-summary-sha256"));
 const RESTORED_RESIDUAL_EXECUTION_SEAL_PATH = arg("--restored-residual-execution-seal") || "build/runtime/maintenance/s15_restored_residual_execution_seal.json";
@@ -330,7 +339,7 @@ const transportRetryClasses = new Map();
 // reuse by episode.
 const EP = episodeFrom(ROOT, arg("--episode") || process.env.EPISODE_ID || "");
 if (!EP) { console.error("llm_review_media: cannot resolve the episode identity -- pass --episode EPxxx, set EPISODE_ID, or declare the episode in build/production_mode.json. Refusing to write review artifacts that name no episode."); process.exit(2); }
-if (!NAME && !ALL && !FRONTIER_ONLY && !VERIFIER_REPAIR_ONLY_ARG && !PARENT_ASSIGNMENT_RESTORE_ARG && !RESTORED_RESIDUAL_MODE && !RESTORED_RESIDUAL_SOLVER_MODE) { console.error("usage: llm_review_media.mjs (--name <candidateName> | --all | --frontier | --verifier-repair | --ledger-reconcile | --restore-parent-assignment | --restored-residual-unit <allocationId::candidateId> | --solve-restored-residual) [--episode EPxxx]"); process.exit(2); }
+if (!NAME && !ALL && !FRONTIER_ONLY && !VERIFIER_REPAIR_ONLY_ARG && !PARENT_ASSIGNMENT_RESTORE_ARG && !RESTORED_RESIDUAL_MODE && !RESTORED_RESIDUAL_SOLVER_MODE && !RESTORED_RESIDUAL_PROVIDER_FREE_MODE) { console.error("usage: llm_review_media.mjs (--name <candidateName> | --all | --frontier | --verifier-repair | --ledger-reconcile | --restore-parent-assignment | --restored-residual-unit <allocationId::candidateId> | --solve-restored-residual | --apply-restored-residual-provider-free) [--episode EPxxx]"); process.exit(2); }
 
 // S15 PARENT ASSIGNMENT RESTORATION (provider-free). This is intentionally before every
 // transmission-authority lookup and provider-pool construction below. The immutable typed parent
@@ -3770,7 +3779,90 @@ const runRestoredResidualSolver = async () => {
   console.log(`llm_review_media: restored residual exact solver ${result.idempotent ? "reused" : "admitted"} ${allocationId}/${candidateId} provider-free; residual=${beforeResidual}->${result.residualAfter}; providerCalls=0; networkRequests=0; transmissionOpened=false`);
 };
 
+// RESTORED-RESIDUAL PROVIDER-FREE ACTION (2026-08-26). The residual planner can prove that a
+// current ledger verdict is admissible and choose it in the partial assignment, even while other
+// units still need external review. This mode is the canonical state-owner for that one exact
+// action: it re-reads the sealed summary and current checkpoint, performs no provider/adapter
+// work, and CAS-merges only the planner-emitted allocation/candidate edge.
+const runRestoredResidualProviderFree = async () => {
+  const insideProject = (relative, label) => {
+    const resolved = path.resolve(ROOT, String(relative || "").replaceAll("\\", "/"));
+    if (resolved === path.resolve(ROOT) || !resolved.startsWith(`${path.resolve(ROOT)}${path.sep}`)) throw new Error(`${label} path escapes project`);
+    return resolved;
+  };
+  const readJsonBound = (relative, label) => {
+    const file = insideProject(relative, label);
+    if (!fs.existsSync(file)) throw new Error(`${label} is missing`);
+    try { return {file, value: read(file)}; }
+    catch (error) { throw new Error(`${label} is not valid JSON: ${error.message}`); }
+  };
+  const requireSha = (value, label) => {
+    const digest = lowerText(value);
+    if (!/^[a-f0-9]{64}$/.test(digest)) throw new Error(`${label} is missing or malformed`);
+    return digest;
+  };
+  const planRelative = RESTORED_RESIDUAL_PLAN_PATH.replaceAll("\\", "/");
+  const planBound = readJsonBound(planRelative, "restored residual plan");
+  const planSha = sha256File(planBound.file).toLowerCase();
+  if (planSha !== requireSha(RESTORED_RESIDUAL_PROVIDER_FREE_PLAN_SHA256, "provider-free plan SHA")) throw new Error("provider-free plan CAS mismatch");
+  const selectionsFile = path.resolve(SELECTIONS);
+  const selectionsSha = sha256File(selectionsFile).toLowerCase();
+  if (selectionsSha !== requireSha(RESTORED_RESIDUAL_PROVIDER_FREE_SELECTIONS_SHA256, "provider-free selections SHA")) throw new Error("provider-free selections CAS mismatch");
+  let currentSelections;
+  try { currentSelections = read(selectionsFile); }
+  catch (error) { throw new Error(`provider-free selections are unreadable (${error.message})`); }
+  if (currentSelections?.episode && currentSelections.episode !== EP) throw new Error("provider-free selections episode mismatch");
+  const [allocationId, candidateId] = String(RESTORED_RESIDUAL_PROVIDER_FREE_UNIT).split("::");
+  if (!allocationId || !candidateId || String(RESTORED_RESIDUAL_PROVIDER_FREE_UNIT).split("::").length !== 2) throw new Error("provider-free unit must be allocationId::candidateId");
+  const applied = applyS15RestoredResidualProviderFree({
+    plan: planBound.value,
+    candidates: sheet,
+    selectionDoc: currentSelections,
+    episode: EP,
+    batchHash: sheet.batchHash,
+    action: {kind: "deterministic-assignment", allocationId, candidateId, artifactHash: planBound.value?.providerFreeActions?.find(row => String(row?.allocationId) === allocationId && String(row?.candidateId) === candidateId)?.artifactHash},
+    lookupVerdictsByContent: input => lookupLedgerVerdictsByContent(ROOT, input),
+  });
+  const nextBytes = `${JSON.stringify(applied.selectionDoc, null, 2)}\n`;
+  const nextSha = crypto.createHash("sha256").update(nextBytes).digest("hex").toLowerCase();
+  const changed = nextSha !== selectionsSha;
+  if (sha256File(selectionsFile).toLowerCase() !== selectionsSha) throw new Error("provider-free selections CAS changed before merge");
+  if (changed) {
+    const temp = `${selectionsFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
+    fs.writeFileSync(temp, nextBytes);
+    try { fs.renameSync(temp, selectionsFile); }
+    catch (error) { try { fs.rmSync(temp, {force: true}); } catch {} throw error; }
+  }
+  const result = {
+    schemaVersion: 1,
+    kind: "s15-restored-residual-provider-free-result-v1",
+    episode: EP,
+    stage: "S15",
+    batchHash: sheet.batchHash,
+    planPath: planRelative,
+    planSha256: planSha,
+    candidatesPath: path.relative(ROOT, CANDIDATES).replaceAll("\\", "/"),
+    candidatesSha256: CURRENT_CANDIDATES_SHA256,
+    selectionsPath: path.relative(ROOT, selectionsFile).replaceAll("\\", "/"),
+    selectionsBeforeSha256: selectionsSha,
+    selectionsSha256: changed ? sha256File(selectionsFile).toLowerCase() : selectionsSha,
+    ...applied,
+    selectionChanged: changed,
+  };
+  const resultFile = insideProject(RESTORED_RESIDUAL_PROVIDER_FREE_RESULT_PATH, "provider-free result");
+  const resultTemp = `${resultFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.mkdirSync(path.dirname(resultFile), {recursive: true});
+  fs.writeFileSync(resultTemp, `${JSON.stringify(result, null, 2)}\n`);
+  try { fs.renameSync(resultTemp, resultFile); }
+  catch (error) { try { fs.rmSync(resultTemp, {force: true}); } catch {} throw error; }
+  console.log(`llm_review_media: restored residual provider-free ${applied.idempotent ? "reused" : "admitted"} ${allocationId}/${candidateId}; residual=${applied.residualBefore}->${applied.residualAfter}; providerCalls=0; networkRequests=0; transmissionOpened=false`);
+};
+
 const run = async () => {
+  if (RESTORED_RESIDUAL_PROVIDER_FREE_MODE) {
+    await runRestoredResidualProviderFree();
+    return;
+  }
   if (RESTORED_RESIDUAL_SOLVER_MODE) {
     await runRestoredResidualSolver();
     return;
