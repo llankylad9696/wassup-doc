@@ -650,6 +650,9 @@ export function persistAdmittedS15RestoredResidualVerdict({
     && lower(existingReceipt.parentSnapshotSha256) === parentSha
     && lower(existingReceipt.planSha256) === sealedPlanSha
     && lower(existingReceipt.afterSelectionsSha256) === currentSelectionSha
+    && existingReceipt.providerCalls === 0
+    && existingReceipt.networkRequests === 0
+    && existingReceipt.transmissionOpened === false
     && sha256File(sidecarFile) === sidecarSha
     && sha256File(parentFile) === parentSha
     && sha256File(planFile) === sealedPlanSha) {
@@ -836,6 +839,11 @@ export function persistAdmittedS15RestoredResidualVerdict({
     selectionsPath: path.relative(root, selectionFile).replaceAll("\\", "/"),
     beforeSelectionsSha256,
     afterSelectionsSha256,
+    // A hydration receipt is itself a provider-free authority record. Persist the counters
+    // explicitly so a later exact solver can reject legacy/foreign receipts before any merge.
+    providerCalls: 0,
+    networkRequests: 0,
+    transmissionOpened: false,
     ledgerIdentity: {provider, providerId, contentSha256: artifactHash, reviewInputSha256: inputSha, ledgerKey: ledger.ledgerKey},
     idempotent: selectionAlreadyApplied,
   };

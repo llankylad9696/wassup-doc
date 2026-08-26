@@ -143,6 +143,9 @@ const hydrationArgs = {root, execution: built, reviewVerdict: hydrationVerdict, 
 const beforeHydration = JSON.parse(fs.readFileSync(hydrationSelectionFile, "utf8"));
 const hydrated = persistAdmittedS15RestoredResidualVerdict(hydrationArgs);
 assert.equal(hydrated.status, "persisted");
+assert.equal(hydrated.receipt.providerCalls, 0, "hydration receipt records zero provider calls");
+assert.equal(hydrated.receipt.networkRequests, 0, "hydration receipt records zero network requests");
+assert.equal(hydrated.receipt.transmissionOpened, false, "hydration receipt records closed transmission");
 const afterHydration = JSON.parse(fs.readFileSync(hydrationSelectionFile, "utf8"));
 assert.equal(Object.keys(afterHydration.items).length, 159, "hydration preserves all 159 parent assignments");
 assert.deepEqual(afterHydration.items, beforeHydration.items, "hydration does not mutate parent assignments");
@@ -165,6 +168,7 @@ assert.equal(hydratedPlan.summary.networkRequests, 0);
 assert.equal(hydratedPlan.summary.transmissionOpened, false);
 const restartedHydration = persistAdmittedS15RestoredResidualVerdict(hydrationArgs);
 assert.equal(restartedHydration.status, "already-applied", "hydration restart is byte-identical idempotent");
+assert.deepEqual({providerCalls: restartedHydration.receipt.providerCalls, networkRequests: restartedHydration.receipt.networkRequests, transmissionOpened: restartedHydration.receipt.transmissionOpened}, {providerCalls: 0, networkRequests: 0, transmissionOpened: false}, "idempotent receipt retains zero-egress contract");
 const postRestartHash = hash(hydrationSelectionFile);
 assert.equal(postRestartHash, restartedHydration.afterSelectionsSha256);
 // Crash/restart seam: retain the exact post-selection edge, remove only its
