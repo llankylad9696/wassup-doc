@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
-import {resolveDispatchRoute, resolvedProviderMismatch, temporalRouteAllowsLive, validateSealedReviewCapability, temporalAuthoritativeProvenanceValid, TEMPORAL_SCORECARD_COMPANION_ROLE} from "./lib/llm_client.mjs";
+import {resolveDispatchRoute, resolvedProviderMismatch, temporalRouteAllowsLive, validateSealedReviewCapability, temporalAuthoritativeProvenanceValid, exactRouteCacheUsable, TEMPORAL_SCORECARD_COMPANION_ROLE} from "./lib/llm_client.mjs";
 
 const routing = {multimodalModels: ["gemini-3.5-flash-lite", "gemma-4-31b-it"]};
 const spec = {provider: "gemini", model: "gemini-3.5-flash-lite", adapterContractVersion: "s15-image-semantic-v1"};
@@ -190,5 +190,66 @@ const providerCompanion = resolveDispatchRoute({
   input: {media: [{mimeType: "image/jpeg", base64: "aW1hZ2U="}], routeProvenance: companionRoute},
 });
 assert.equal(providerCompanion.ok, true, "the explicit companion role passes the provider-bound capability guard");
+
+// Exact S15 cache rows need the same resolved identity and sealed unit as the current dispatch.
+// The legacy cache shape (provider/model only, no route provenance) must be a miss so it cannot
+// become an unbound verdict or a misleading resolved-provider mismatch before egress.
+const cacheSeal = {
+  episode: ["EP", "002"].join(""),
+  stage: "S15",
+  batchHash: "b".repeat(64),
+  recoveryId: "recovery-fixture",
+  frontierDigest: "f".repeat(64),
+  dispatchSummaryPath: "build/runtime/maintenance/fixture-summary.json",
+  dispatchSummarySha256: "c".repeat(64),
+  candidateBatchPath: "assets/history/_review/candidates.json",
+  candidateBatchSha256: "d".repeat(64),
+};
+const cacheUnit = {
+  allocationId: "fixture:allocation",
+  candidateId: "fixture:candidate",
+  sourceWorkId: "fixture:source-work",
+  artifactHash: "a".repeat(64),
+  reviewContract: "media-review-v4",
+  capability: "image-semantic",
+  modality: "image",
+};
+const cacheRoute = {
+  requestedProvider: "gemini",
+  requestedModel: "gemini-3.5-flash-lite",
+  adapterContractVersion: "s15-image-semantic-v1",
+  qualificationFingerprint: "qualification-fixture-sha256",
+  providerProjectKeyBucket: "bucket:fixture",
+  allowedProviderProjectKeyBuckets: ["bucket:fixture", "bucket:other"],
+  allowedProviderProjectKeyBucketsDigest: "e".repeat(64),
+  candidateId: cacheUnit.candidateId,
+  artifactHash: cacheUnit.artifactHash,
+  dispatchSeal: cacheSeal,
+  reviewUnits: [cacheUnit],
+};
+const completeExactCache = {
+  authoredBy: {
+    provider: "gemini",
+    model: "gemini-3.5-flash-lite",
+    actualResolvedProvider: "gemini",
+    actualResolvedModel: "gemini-3.5-flash-lite",
+    qualificationFingerprint: cacheRoute.qualificationFingerprint,
+    providerProjectKeyBucket: "bucket:fixture",
+    adapterContractVersion: cacheRoute.adapterContractVersion,
+    candidateId: cacheUnit.candidateId,
+    artifactHash: cacheUnit.artifactHash,
+  },
+  routeProvenance: {
+    ...cacheRoute,
+    actualResolvedProvider: "gemini",
+    actualResolvedModel: "gemini-3.5-flash-lite",
+  },
+};
+assert.equal(exactRouteCacheUsable({authoredBy: {provider: "gemini", model: "gemini-3.5-flash-lite"}}, cacheRoute), false, "legacy provider/model-only cache rows are never exact hits");
+assert.equal(exactRouteCacheUsable(completeExactCache, cacheRoute), true, "complete hash-bound exact cache provenance is reusable");
+assert.equal(exactRouteCacheUsable(completeExactCache, {...cacheRoute, qualificationFingerprint: "foreign-qualification"}), false, "qualification drift invalidates an exact cache row");
+assert.equal(exactRouteCacheUsable(completeExactCache, {...cacheRoute, artifactHash: "f".repeat(64)}), false, "artifact drift invalidates an exact cache row");
+assert.equal(exactRouteCacheUsable(completeExactCache, {...cacheRoute, dispatchSeal: {...cacheSeal, frontierDigest: "0".repeat(64)}}), false, "frontier/seal drift invalidates an exact cache row");
+assert.equal(exactRouteCacheUsable(completeExactCache, {...cacheRoute, reviewUnits: [{...cacheUnit, allocationId: "foreign:allocation"}]}), false, "review-unit drift invalidates an exact cache row");
 
 console.log("test_s15_route_provenance: PASS (exact provider/model binding, route metadata, and typed mismatch)");

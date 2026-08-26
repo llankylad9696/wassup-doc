@@ -203,6 +203,92 @@ function readCache(file) {
   }
 }
 
+// An ordinary response cache is keyed by the prompt and payload bytes.  An exact S15 response
+// has one more identity boundary: the sealed frontier/dispatch unit that authorized the call.
+// Older cache rows predate that boundary and commonly contain only provider/model telemetry.  A
+// same-model hit is therefore not sufficient for an exact continuation; accepting it would turn
+// stale evidence into a provider-bound mismatch (or, worse, silently rebind it to the current
+// unit).  Keep this check pure so it can be regression-tested without opening transmission.
+const exactSealIdentity = (seal = {}) => ({
+  episode: String(seal?.episode || "").trim().toUpperCase(),
+  stage: String(seal?.stage || "").trim(),
+  batchHash: String(seal?.batchHash || "").trim().toLowerCase(),
+  recoveryId: String(seal?.recoveryId || "").trim(),
+  frontierDigest: String(seal?.frontierDigest || "").trim().toLowerCase(),
+  dispatchSummaryPath: String(seal?.dispatchSummaryPath || "").replaceAll("\\", "/").trim(),
+  dispatchSummarySha256: String(seal?.dispatchSummarySha256 || "").trim().toLowerCase(),
+  candidateBatchPath: String(seal?.candidateBatchPath || "").replaceAll("\\", "/").trim(),
+  candidateBatchSha256: String(seal?.candidateBatchSha256 || "").trim().toLowerCase(),
+});
+
+const exactReviewUnitIdentity = (unit = {}) => ({
+  allocationId: String(unit?.allocationId || unit?.name || "").trim(),
+  candidateId: String(unit?.candidateId || "").trim(),
+  sourceWorkId: String(unit?.sourceWorkId || "").trim(),
+  artifactHash: String(unit?.artifactHash || "").trim().toLowerCase(),
+  reviewContract: String(unit?.reviewContract || "").trim(),
+  capability: String(unit?.capability || "").trim(),
+  modality: String(unit?.modality || "").trim(),
+});
+
+const exactReviewUnitsMatch = (expected, actual) => {
+  if (!Array.isArray(expected) || !Array.isArray(actual) || expected.length !== actual.length) return false;
+  const normalize = (units) => units.map(exactReviewUnitIdentity).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  return JSON.stringify(normalize(expected)) === JSON.stringify(normalize(actual));
+};
+
+/**
+ * Return whether a cached response is safe to reuse for a sealed S15 route.
+ *
+ * This is deliberately stricter than ordinary provider/model matching.  The route can rotate
+ * among explicitly allowed key buckets, but the cache row must still carry complete resolved
+ * identity, the same adapter contract/qualification, the same candidate/artifact binding, the
+ * same unit set, and the same dispatch-seal identity.  Missing legacy fields are a cache miss,
+ * never an admissible exact hit.
+ */
+export function exactRouteCacheUsable(cached = {}, route = {}) {
+  const authored = cached?.authoredBy && typeof cached.authoredBy === "object" ? cached.authoredBy : null;
+  const observed = cached?.routeProvenance && typeof cached.routeProvenance === "object" ? cached.routeProvenance : null;
+  const expectedSeal = route?.dispatchSeal && typeof route.dispatchSeal === "object" ? route.dispatchSeal : null;
+  const actualSeal = observed?.dispatchSeal && typeof observed.dispatchSeal === "object" ? observed.dispatchSeal : null;
+  if (!authored || !observed || !expectedSeal || !actualSeal) return false;
+
+  const expectedProvider = String(route.requestedProvider || "").trim().toLowerCase();
+  const expectedModel = String(route.requestedModel || "").trim();
+  const actualProvider = String(authored.actualResolvedProvider || observed.actualResolvedProvider || authored.provider || observed.provider || "").trim().toLowerCase();
+  const actualModel = String(authored.actualResolvedModel || observed.actualResolvedModel || authored.model || observed.model || "").trim();
+  if (!expectedProvider || !expectedModel || actualProvider !== expectedProvider || actualModel !== expectedModel) return false;
+
+  const expectedFingerprint = String(route.qualificationFingerprint || "").trim();
+  const actualFingerprint = String(authored.actualQualificationFingerprint || observed.actualQualificationFingerprint || authored.qualificationFingerprint || observed.qualificationFingerprint || "").trim();
+  if (!expectedFingerprint || actualFingerprint !== expectedFingerprint) return false;
+
+  const expectedContract = String(route.adapterContractVersion || "").trim();
+  const actualContract = String(authored.adapterContractVersion || observed.adapterContractVersion || "").trim();
+  if (!expectedContract || actualContract !== expectedContract) return false;
+
+  const expectedBucket = String(route.providerProjectKeyBucket || "").trim();
+  const actualBucket = String(authored.actualProviderProjectKeyBucket || observed.actualProviderProjectKeyBucket || authored.providerProjectKeyBucket || observed.providerProjectKeyBucket || "").trim();
+  const expectedBuckets = [...new Set((Array.isArray(route.allowedProviderProjectKeyBuckets) ? route.allowedProviderProjectKeyBuckets : [])
+    .map(value => String(value || "").trim()).filter(Boolean))].sort();
+  const actualBuckets = [...new Set((Array.isArray(observed.allowedProviderProjectKeyBuckets) ? observed.allowedProviderProjectKeyBuckets : [])
+    .map(value => String(value || "").trim()).filter(Boolean))].sort();
+  if (!actualBucket || JSON.stringify(actualBuckets) !== JSON.stringify(expectedBuckets)) return false;
+  if (expectedBuckets.length ? !expectedBuckets.includes(actualBucket) : (expectedBucket && actualBucket !== expectedBucket)) return false;
+  const expectedDigest = String(route.allowedProviderProjectKeyBucketsDigest || "").trim().toLowerCase();
+  const actualDigest = String(observed.allowedProviderProjectKeyBucketsDigest || "").trim().toLowerCase();
+  if (expectedDigest && actualDigest !== expectedDigest) return false;
+
+  const expectedCandidate = String(route.candidateId || "").trim();
+  const actualCandidate = String(authored.candidateId || observed.candidateId || "").trim();
+  const expectedArtifact = String(route.artifactHash || "").trim().toLowerCase();
+  const actualArtifact = String(authored.artifactHash || observed.artifactHash || "").trim().toLowerCase();
+  if (!expectedCandidate || !expectedArtifact || actualCandidate !== expectedCandidate || actualArtifact !== expectedArtifact) return false;
+  if (!exactReviewUnitsMatch(route.reviewUnits, observed.reviewUnits)) return false;
+  if (JSON.stringify(exactSealIdentity(expectedSeal)) !== JSON.stringify(exactSealIdentity(actualSeal))) return false;
+  return true;
+}
+
 function writeCache(file, result) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temp = `${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
@@ -1523,7 +1609,15 @@ export async function runLlmTask(root, taskName, input = {}) {
   const cached = input.disableCache ? null : readCache(file);
   if (cached) {
     const cachedAuthored = cached.authoredBy || {};
-    if (dispatch.explicit && (String(cachedAuthored.provider || "").toLowerCase() !== resolvedRoute.requestedProvider || String(cachedAuthored.model || "") !== resolvedRoute.requestedModel)) {
+    const exactCacheUsable = dispatch.explicit && resolvedRoute.dispatchSeal
+      ? exactRouteCacheUsable(cached, resolvedRoute)
+      : true;
+    if (dispatch.explicit && resolvedRoute.dispatchSeal && !exactCacheUsable) {
+      // A legacy/scope-incomplete exact cache row is not an authoritative inference.  Ignore it
+      // and request a fresh response under the still-valid sealed unit; the provider boundary
+      // below will verify the resolved identity before any verdict can be admitted.
+      console.error(`llm_client: ignoring exact-route cache entry without complete sealed provenance; requesting fresh ${resolvedRoute.requestedProvider}/${resolvedRoute.requestedModel}`);
+    } else if (dispatch.explicit && (String(cachedAuthored.provider || "").toLowerCase() !== resolvedRoute.requestedProvider || String(cachedAuthored.model || "") !== resolvedRoute.requestedModel)) {
       // A stale cache entry is not an authoritative inference and must never be admitted under
       // the exact route.  Ignore it and continue to the qualified adapter so this sealed missing
       // unit can obtain fresh evidence; the provider boundary below still verifies the actual
