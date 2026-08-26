@@ -55,7 +55,7 @@ import { decodeFrontierMarkerScope, ledgerHydrationCandidateIds } from "./lib/re
 import { assessS15StoredVerdict, sealS15MissingReviewScope, sealedExactFrontierMayProceedProviderFree } from "./lib/s15_exact_review_scope.mjs";
 import { isS15VerifierEdgeExcluded, normalizeS15VerifierExclusionState, recordS15VerifierRejection, supersedeS15VerifierRejection } from "./lib/s15_verifier_exclusions.mjs";
 import { hydrateStoredSelectionEvidence, partialSelectionNeedsStoredHydration } from "./lib/terminal_assignment.mjs";
-import { mergeS15ExactAssignment, s15ExactParentAssignmentSha256, s15ExactCanonicalSha256 } from "./lib/s15_exact_assignment_merge.mjs";
+import { mergeS15ExactAssignment, s15ExactParentAssignmentProjection, s15ExactParentAssignmentSha256, s15ExactCanonicalSha256 } from "./lib/s15_exact_assignment_merge.mjs";
 import {buildS15ParentAssignmentSnapshot, persistS15ParentAssignmentSnapshot, reconstructCanonicalS15ParentAssignment} from "./lib/s15_parent_assignment_snapshot.mjs";
 import {
   buildReviewAdmissibilityManifest,
@@ -211,12 +211,27 @@ const NAME = arg("--name");
 const ALL = argv.includes("--all");
 const RESTORED_RESIDUAL_UNIT = arg("--restored-residual-unit");
 const RESTORED_RESIDUAL_MODE = Boolean(RESTORED_RESIDUAL_UNIT);
+// Provider-free exact solver continuation for a partially hydrated restored-residual
+// checkpoint. This is deliberately a separate mode from --restored-residual-unit: the latter
+// performs media review, while this mode may only merge one already-admitted hash-bound verdict
+// into the durable parent assignment.
+const RESTORED_RESIDUAL_SOLVER_MODE = argv.includes("--solve-restored-residual");
 const RESTORED_RESIDUAL_PLAN_PATH = arg("--restored-residual-plan") || "build/runtime/maintenance/s15_restored_residual_dispatch_summary.json";
 const RESTORED_RESIDUAL_PLAN_SHA256 = lowerText(arg("--restored-residual-plan-sha256"));
 const RESTORED_RESIDUAL_ROUTE_SUMMARY_PATH = arg("--restored-residual-route-summary");
 const RESTORED_RESIDUAL_ROUTE_SUMMARY_SHA256 = lowerText(arg("--restored-residual-route-summary-sha256"));
 const RESTORED_RESIDUAL_EXECUTION_SEAL_PATH = arg("--restored-residual-execution-seal") || "build/runtime/maintenance/s15_restored_residual_execution_seal.json";
 const RESTORED_RESIDUAL_VERDICT_PATH = arg("--restored-residual-verdict");
+const RESTORED_RESIDUAL_SOLVER_UNIT = arg("--restored-residual-solver-unit") || "best_intro_shot004_stock::pixabay:1729445";
+const RESTORED_RESIDUAL_SOLVER_PLAN_SHA256 = lowerText(arg("--restored-residual-solver-plan-sha256") || RESTORED_RESIDUAL_PLAN_SHA256);
+const RESTORED_RESIDUAL_SOLVER_SEAL_PATH = arg("--restored-residual-solver-seal") || "build/runtime/maintenance/s15_restored_residual_execution_seal.best_intro_shot004_stock.stable-contract.live.json";
+const RESTORED_RESIDUAL_SOLVER_SEAL_SHA256 = lowerText(arg("--restored-residual-solver-seal-sha256"));
+const RESTORED_RESIDUAL_SOLVER_PARENT_SNAPSHOT_PATH = arg("--restored-residual-parent-snapshot") || "assets/history/_review/s15_parent_assignment_snapshot.v1.json";
+const RESTORED_RESIDUAL_SOLVER_PARENT_SNAPSHOT_SHA256 = lowerText(arg("--restored-residual-parent-snapshot-sha256"));
+const RESTORED_RESIDUAL_SOLVER_RECEIPT_PATH = arg("--restored-residual-receipt") || "build/runtime/maintenance/s15_restored_residual_hydration_receipt.best_intro_shot004_stock.json";
+const RESTORED_RESIDUAL_SOLVER_RECEIPT_SHA256 = lowerText(arg("--restored-residual-receipt-sha256"));
+const RESTORED_RESIDUAL_SOLVER_SELECTIONS_SHA256 = lowerText(arg("--restored-residual-selections-sha256"));
+const RESTORED_RESIDUAL_SOLVER_RESULT_PATH = arg("--restored-residual-solver-result") || "build/runtime/maintenance/s15_restored_residual_solver_result.json";
 const SPARSE_FRONTIER_MARKER = path.join(ROOT, "assets", "history", "_review", "typed_frontier_review.json");
 const FRONTIER_ONLY_ARG = argv.includes("--frontier");
 const VERIFIER_REPAIR_ONLY_ARG = argv.includes("--verifier-repair");
@@ -308,7 +323,7 @@ const transportRetryClasses = new Map();
 // reuse by episode.
 const EP = episodeFrom(ROOT, arg("--episode") || process.env.EPISODE_ID || "");
 if (!EP) { console.error("llm_review_media: cannot resolve the episode identity -- pass --episode EPxxx, set EPISODE_ID, or declare the episode in build/production_mode.json. Refusing to write review artifacts that name no episode."); process.exit(2); }
-if (!NAME && !ALL && !FRONTIER_ONLY && !VERIFIER_REPAIR_ONLY_ARG && !PARENT_ASSIGNMENT_RESTORE_ARG && !RESTORED_RESIDUAL_MODE) { console.error("usage: llm_review_media.mjs (--name <candidateName> | --all | --frontier | --verifier-repair | --ledger-reconcile | --restore-parent-assignment | --restored-residual-unit <allocationId::candidateId>) [--episode EPxxx]"); process.exit(2); }
+if (!NAME && !ALL && !FRONTIER_ONLY && !VERIFIER_REPAIR_ONLY_ARG && !PARENT_ASSIGNMENT_RESTORE_ARG && !RESTORED_RESIDUAL_MODE && !RESTORED_RESIDUAL_SOLVER_MODE) { console.error("usage: llm_review_media.mjs (--name <candidateName> | --all | --frontier | --verifier-repair | --ledger-reconcile | --restore-parent-assignment | --restored-residual-unit <allocationId::candidateId> | --solve-restored-residual) [--episode EPxxx]"); process.exit(2); }
 
 // S15 PARENT ASSIGNMENT RESTORATION (provider-free). This is intentionally before every
 // transmission-authority lookup and provider-pool construction below. The immutable typed parent
@@ -3635,7 +3650,106 @@ const runLedgerReconcile = async (names) => {
   console.log(`llm_review_media: ledger reconciliation ${feasible ? "COMPLETE" : "INCOMPLETE"} provider-free; ledgerHits=${ledgerHits}; ledgerMisses=${ledgerMisses}; unresolved=${selectionDoc.assignmentState.unresolved.length}`);
 };
 
+// RESTORED-RESIDUAL EXACT SOLVER (2026-08-26). This is the provider-free seam used after a
+// single hydrated verdict has been admitted. It is intentionally independent of the stale
+// generic S15 continuation constants: every input is read and CAS-checked here, then the existing
+// exact-assignment merge is used to add only the one sealed edge. No provider pool, adapter,
+// ledger lookup, or adaptive frontier is entered by this mode.
+const runRestoredResidualSolver = async () => {
+  const rootPath = path.resolve(ROOT);
+  const insideProject = (relative, label) => {
+    const resolved = path.resolve(rootPath, String(relative || "").replaceAll("\\", "/"));
+    if (resolved === rootPath || !resolved.startsWith(`${rootPath}${path.sep}`)) throw new Error(`${label} path escapes project`);
+    return resolved;
+  };
+  const readJsonBound = (relative, label) => {
+    const file = insideProject(relative, label);
+    if (!fs.existsSync(file)) throw new Error(`${label} is missing`);
+    try { return {file, value: JSON.parse(fs.readFileSync(file, "utf8"))}; }
+    catch (error) { throw new Error(`${label} is not valid JSON: ${error.message}`); }
+  };
+  const requireSha = (value, label) => {
+    const digest = lowerText(value);
+    if (!/^[a-f0-9]{64}$/.test(digest)) throw new Error(`${label} is missing or malformed`);
+    return digest;
+  };
+  const planRelative = RESTORED_RESIDUAL_PLAN_PATH.replaceAll("\\", "/");
+  const planBound = readJsonBound(planRelative, "restored residual plan");
+  const planSha = sha256File(planBound.file).toLowerCase();
+  if (RESTORED_RESIDUAL_SOLVER_PLAN_SHA256 && planSha !== requireSha(RESTORED_RESIDUAL_SOLVER_PLAN_SHA256, "restored residual plan SHA")) throw new Error("restored residual plan CAS mismatch");
+  const sealBound = readJsonBound(RESTORED_RESIDUAL_SOLVER_SEAL_PATH, "restored residual execution seal");
+  const sealSha = sha256File(sealBound.file).toLowerCase();
+  if (sealSha !== requireSha(RESTORED_RESIDUAL_SOLVER_SEAL_SHA256, "restored residual execution seal SHA")) throw new Error("restored residual execution seal CAS mismatch");
+  const snapshotBound = readJsonBound(RESTORED_RESIDUAL_SOLVER_PARENT_SNAPSHOT_PATH, "restored residual parent snapshot");
+  const snapshotSha = sha256File(snapshotBound.file).toLowerCase();
+  if (snapshotSha !== requireSha(RESTORED_RESIDUAL_SOLVER_PARENT_SNAPSHOT_SHA256, "restored residual parent snapshot SHA")) throw new Error("restored residual parent snapshot CAS mismatch");
+  const receiptBound = readJsonBound(RESTORED_RESIDUAL_SOLVER_RECEIPT_PATH, "restored residual hydration receipt");
+  const receiptSha = sha256File(receiptBound.file).toLowerCase();
+  if (receiptSha !== requireSha(RESTORED_RESIDUAL_SOLVER_RECEIPT_SHA256, "restored residual hydration receipt SHA")) throw new Error("restored residual hydration receipt CAS mismatch");
+  const selectionsFile = path.resolve(SELECTIONS);
+  const selectionsSha = sha256File(selectionsFile).toLowerCase();
+  if (selectionsSha !== requireSha(RESTORED_RESIDUAL_SOLVER_SELECTIONS_SHA256, "restored residual selections SHA")) throw new Error("restored residual selections CAS mismatch");
+
+  const plan = planBound.value;
+  const seal = sealBound.value;
+  const snapshot = snapshotBound.value;
+  const receipt = receiptBound.value;
+  const expectedBatch = "e03458ba3f7a2ccb265f1d6c049bcd7461316fdc094ab3a597d7f634326f84cc";
+  if (plan.kind !== "s15-restored-residual-dispatch-summary-v1" || plan.status !== "read-only-plan" || plan.stage !== "S15" || plan.episode !== EP || lower(plan.batchHash) !== expectedBatch) throw new Error("restored residual plan is foreign or not the current EP002 batch");
+  if (seal.kind !== "s15-restored-residual-execution-seal-v1" || seal.status !== "read-only-plan" || seal.stage !== "S15" || seal.episode !== EP || lower(seal.batchHash) !== expectedBatch || text(seal.planIdentity) !== text(plan.planIdentity) || lower(seal.parentPlanSha256) !== planSha) throw new Error("restored residual execution seal is foreign or drifted from the current plan");
+  if (snapshot.kind !== "s15-parent-assignment-snapshot-v1" || snapshot.stage !== "S15" || snapshot.episode !== EP || lower(snapshot.currentBatchHash) !== expectedBatch || !/^[a-f0-9]{64}$/i.test(String(snapshot.parentAssignmentSha256 || ""))) throw new Error("restored residual parent snapshot is foreign or malformed");
+  if (receipt.kind !== "s15-restored-residual-hydration-receipt-v1" || receipt.status !== "complete" || receipt.episode !== EP || lower(receipt.batchHash) !== expectedBatch || text(receipt.planIdentity) !== text(plan.planIdentity) || text(receipt.executionIdentity) !== text(seal.executionIdentity) || lower(receipt.parentSnapshotSha256) !== snapshotSha || lower(receipt.planSha256) !== sealSha || receipt.providerCalls !== 0 || receipt.networkRequests !== 0 || receipt.transmissionOpened !== false) throw new Error("restored residual hydration receipt is foreign, stale, or not zero-egress");
+  const [allocationId, candidateId] = String(RESTORED_RESIDUAL_SOLVER_UNIT).split("::");
+  if (!allocationId || !candidateId) throw new Error("restored residual solver unit must be allocationId::candidateId");
+  const units = Array.isArray(plan.units) ? plan.units.filter(row => String(row?.allocationId || "") === allocationId && String(row?.candidateId || "") === candidateId) : [];
+  if (units.length !== 1) throw new Error(units.length ? "restored residual solver unit is ambiguous" : "restored residual solver unit is outside the sealed plan");
+  const unit = units[0];
+  if ((unit.evidenceSources || []).length || unit.evidenceValidation?.admissible === true) throw new Error("restored residual solver unit already has admissible plan evidence");
+  if (String(receipt.allocationId) !== allocationId || String(receipt.candidateId) !== candidateId || lower(receipt.artifactHash) !== lower(unit.artifactHash) || String(receipt.reviewContract) !== String(unit.reviewContract) || lower(receipt.reviewAdmissibilityContractSha256) !== lower(unit.reviewAdmissibilityContractSha256) || lower(receipt.reviewExecutionContractSha256) !== lower(unit.reviewExecutionContractSha256) || lower(receipt.selectionProjectionSha256) !== lower(unit.selectionProjectionSha256)) throw new Error("restored residual hydration receipt does not bind the exact sealed unit");
+  if (!Array.isArray(snapshot.parentResidual?.allocationIds) || !snapshot.parentResidual.allocationIds.includes(allocationId)) throw new Error("restored residual solver unit is outside the parent residual");
+  const sidecarBound = readJsonBound(receipt.sourceSidecarPath, "restored residual verdict sidecar");
+  if (sha256File(sidecarBound.file).toLowerCase() !== lower(receipt.sourceSidecarSha256) || sidecarBound.value.kind !== "s15-restored-residual-review-verdict-v1" || sidecarBound.value.admissible !== true || String(sidecarBound.value.executionIdentity) !== String(seal.executionIdentity)) throw new Error("restored residual verdict sidecar CAS or identity mismatch");
+  if (lower(receipt.afterSelectionsSha256) !== selectionsSha) throw new Error("restored residual receipt does not bind the current selections checkpoint");
+  const candidate = sheet.items?.[allocationId]?.candidates?.find(row => String(row?.id || "") === candidateId);
+  if (!candidate || lower(candidate.reviewEvidence?.artifactSha256) !== lower(unit.artifactHash)) throw new Error("restored residual solver candidate/artifact binding is missing or drifted");
+  const verdictRows = Array.isArray(selectionDoc.candidateVerdicts?.[allocationId]) ? selectionDoc.candidateVerdicts[allocationId] : [];
+  const verdict = verdictRows.find(row => String(row?.id || "") === candidateId && lower(row?.contentHash || row?.artifactHash) === lower(unit.artifactHash));
+  if (!verdict || !verdict.selection || String(verdict.selection.pick || "") !== candidateId || String(verdict.reviewContract || "") !== String(unit.reviewContract) || lower(verdict.reviewAdmissibilityContractSha256) !== lower(unit.reviewAdmissibilityContractSha256) || lower(verdict.reviewExecutionContractSha256) !== lower(unit.reviewExecutionContractSha256) || lower(verdict.selectionProjectionSha256) !== lower(unit.selectionProjectionSha256)) throw new Error("restored residual solver requires the exact hydrated verdict");
+  const assessed = assessS15StoredVerdict({verdict, candidate, item: sheet.items?.[allocationId], artifactHash: lower(unit.artifactHash), selected: false});
+  if (assessed.admissible !== true) throw new Error(`restored residual hydrated verdict is not admissible (${assessed.reason || "unknown"})`);
+  const graph = semanticPassGraph({[allocationId]: [verdict]}, [allocationId], {verifierExclusions: selectionDoc.verifierExclusions, defaultReviewContract: selectionDoc.reviewContractSha256 || REVIEW_CONTRACT_SHA256});
+  const assignment = assignGlobally(graph.filter(row => row.eligible.length), {});
+  if (!assignment.selections?.some(row => String(row?.name) === allocationId && String(row?.assetId) === candidateId)) throw new Error("restored residual exact hydrated edge was not accepted by the global reducer");
+  const beforeProjection = s15ExactParentAssignmentProjection(selectionDoc);
+  const beforeResidual = Array.isArray(selectionDoc.assignmentState?.unresolved) ? selectionDoc.assignmentState.unresolved.length : 0;
+  const parentAssignmentSha = s15ExactParentAssignmentSha256(selectionDoc);
+  const merged = mergeS15ExactAssignment({parentSelectionDoc: selectionDoc, currentSelectionDoc: selectionDoc, expectedParentAssignmentSha256: parentAssignmentSha, batchHash: sheet.batchHash, selectedEdges: [{allocationId, candidateId, artifactHash: unit.artifactHash, reviewContract: unit.reviewContract, sourceWorkId: unit.sourceWorkId || "", selection: verdict.selection}]});
+  const afterProjection = s15ExactParentAssignmentProjection(merged.selectionDoc);
+  const changedNames = new Set([...Object.keys(beforeProjection.assignmentState?.provisionalSelections || {}), ...Object.keys(afterProjection.assignmentState?.provisionalSelections || {}), ...Object.keys(beforeProjection.assignmentState?.unresolvedDetails || {}), ...Object.keys(afterProjection.assignmentState?.unresolvedDetails || {})]);
+  for (const name of changedNames) if (name !== allocationId && JSON.stringify(beforeProjection.assignmentState?.provisionalSelections?.[name] || null) !== JSON.stringify(afterProjection.assignmentState?.provisionalSelections?.[name] || null)) throw new Error(`restored residual solver changed unrelated allocation ${name}`);
+  const nextSelections = merged.selectionDoc;
+  const serialized = `${JSON.stringify(nextSelections, null, 2)}\n`;
+  const expectedAfterSha = crypto.createHash("sha256").update(serialized).digest("hex");
+  if (sha256File(selectionsFile).toLowerCase() !== selectionsSha) throw new Error("restored residual selections CAS changed before merge");
+  const selectionTemp = `${selectionsFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(selectionTemp, serialized);
+  fs.renameSync(selectionTemp, selectionsFile);
+  const afterSelectionsSha = sha256File(selectionsFile).toLowerCase();
+  if (afterSelectionsSha !== expectedAfterSha) throw new Error("restored residual solver selections postimage hash mismatch");
+  const result = {schemaVersion: 1, kind: "s15-restored-residual-solver-result-v1", episode: EP, stage: "S15", batchHash: sheet.batchHash, planPath: planRelative, planSha256: planSha, executionSealPath: RESTORED_RESIDUAL_SOLVER_SEAL_PATH.replaceAll("\\", "/"), executionSealSha256: sealSha, parentSnapshotPath: RESTORED_RESIDUAL_SOLVER_PARENT_SNAPSHOT_PATH.replaceAll("\\", "/"), parentSnapshotSha256: snapshotSha, hydrationReceiptPath: RESTORED_RESIDUAL_SOLVER_RECEIPT_PATH.replaceAll("\\", "/"), hydrationReceiptSha256: receiptSha, selectionsPath: path.relative(ROOT, selectionsFile).replaceAll("\\", "/"), selectionsBeforeSha256: selectionsSha, selectionsSha256: afterSelectionsSha, exactUnit: {allocationId, candidateId, artifactHash: lower(unit.artifactHash), reviewContract: unit.reviewContract, sourceWorkId: unit.sourceWorkId || ""}, residualBefore: beforeResidual, residualAfter: nextSelections.assignmentState.unresolved.length, admittedEdgeCount: merged.admittedEdges.length, admittedEdges: merged.admittedEdges.map(edge => ({allocationId: edge.allocationId, candidateId: edge.candidateId, artifactHash: edge.artifactHash, reviewContract: edge.reviewContract, sourceWorkId: edge.sourceWorkId})), providerCalls: 0, networkRequests: 0, transmissionOpened: false, adaptiveWidening: false, broadReplayForbidden: true, idempotent: merged.admittedEdges.every(edge => edge.alreadyPresent)};
+  const resultFile = insideProject(RESTORED_RESIDUAL_SOLVER_RESULT_PATH, "restored residual solver result");
+  const resultTemp = `${resultFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.mkdirSync(path.dirname(resultFile), {recursive: true});
+  fs.writeFileSync(resultTemp, `${JSON.stringify(result, null, 2)}\n`);
+  fs.renameSync(resultTemp, resultFile);
+  console.log(`llm_review_media: restored residual exact solver ${result.idempotent ? "reused" : "admitted"} ${allocationId}/${candidateId} provider-free; residual=${beforeResidual}->${result.residualAfter}; providerCalls=0; networkRequests=0; transmissionOpened=false`);
+};
+
 const run = async () => {
+  if (RESTORED_RESIDUAL_SOLVER_MODE) {
+    await runRestoredResidualSolver();
+    return;
+  }
   if (!ALL && !FRONTIER_ONLY) {
     if (NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY) {
       reviewMetrics.authorizationRequired = true;

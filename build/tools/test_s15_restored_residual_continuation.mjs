@@ -15,6 +15,7 @@ import {
 import {validateExactS15Continuation} from "./lib/s15_recovery_activation.mjs";
 import {s15ExactProviderFreeContinuationEligibility} from "./lib/autopilot_supervisor.mjs";
 import {loadWorkOrderStore} from "./lib/work_orders.mjs";
+import {mergeS15ExactAssignment, s15ExactParentAssignmentSha256} from "./lib/s15_exact_assignment_merge.mjs";
 import {
   buildReviewAdmissibilityManifest,
   buildReviewExecutionManifest,
@@ -155,6 +156,47 @@ function fixture({hydrateSelections = true} = {}) {
     workOrders: {frontierToken: "s15-old-restored-fixture-token"},
   });
   return {root, episode, allocationId, candidateId, sourceWorkId, artifactHash, verdict};
+}
+
+// The exact solver seam is a parent-assignment merge, not a fresh whole-episode projection. Keep
+// this regression beside the restored-residual fixture so a future solver entry point cannot
+// discard unrelated parent rows or admit a stale CAS while still claiming provider-free progress.
+{
+  const state = fixture({hydrateSelections: true});
+  const selectionsPath = path.join(state.root, "assets", "history", "_review", "selections.json");
+  const before = JSON.parse(fs.readFileSync(selectionsPath, "utf8"));
+  const parentHash = s15ExactParentAssignmentSha256(before);
+  const merged = mergeS15ExactAssignment({
+    parentSelectionDoc: before,
+    currentSelectionDoc: before,
+    expectedParentAssignmentSha256: parentHash,
+    batchHash: S15_RECOVERY_CONTINUATION_BATCH,
+    selectedEdges: [{
+      allocationId: state.allocationId,
+      candidateId: state.candidateId,
+      artifactHash: state.artifactHash,
+      reviewContract: "media-review-v4",
+      sourceWorkId: state.sourceWorkId,
+      selection: state.verdict.selection,
+    }],
+  });
+  assert.equal(merged.admittedEdges.length, 1, "only the exact hydrated edge is admitted");
+  assert.equal(merged.selectionDoc.assignmentState.provisionalSelections[state.allocationId].pick, state.candidateId);
+  assert.equal(merged.selectionDoc.assignmentState.unresolved.includes(state.allocationId), false);
+  for (const [name, prior] of Object.entries(before.assignmentState.unresolvedDetails || {})) {
+    if (name === state.allocationId) continue;
+    assert.deepEqual(merged.selectionDoc.assignmentState.unresolvedDetails[name], prior, `unrelated unresolved detail preserved for ${name}`);
+  }
+  assert.equal(merged.selectionDoc.verifierExclusions.entries.length, 0, "canonical exclusions remain untouched");
+  assert.throws(() => mergeS15ExactAssignment({
+    parentSelectionDoc: before,
+    currentSelectionDoc: before,
+    expectedParentAssignmentSha256: "f".repeat(64),
+    batchHash: S15_RECOVERY_CONTINUATION_BATCH,
+    selectedEdges: [{allocationId: state.allocationId, candidateId: state.candidateId, artifactHash: state.artifactHash, reviewContract: "media-review-v4", sourceWorkId: state.sourceWorkId, selection: state.verdict.selection}],
+  }), /parent assignment hash mismatch/, "stale parent CAS fails closed");
+  assert.equal(merged.admittedEdges[0].selection.pick, state.candidateId, "pure merge returns evidence only; no provider result is synthesized");
+  fs.rmSync(state.root, {recursive: true, force: true});
 }
 
 {
