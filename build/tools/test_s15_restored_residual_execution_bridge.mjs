@@ -121,7 +121,6 @@ assert.deepEqual(original, {candidateVerdicts:{shot:[{id:"historical"}]}}, "mism
 const lockedItems = Object.fromEntries(Array.from({length: 159}, (_, index) => [`locked_${index + 1}`, {pick: `locked-candidate-${index + 1}`} ]));
 const hydrationSelections = {
   schemaVersion: 2,
-  episode: fixtureEpisode,
   batchHash: candidates.batchHash,
   reviewContractSha256: contract,
   reviewAdmissibilityContractSha256: stableContract,
@@ -146,7 +145,10 @@ assert.equal(hydrated.status, "persisted");
 assert.equal(hydrated.receipt.providerCalls, 0, "hydration receipt records zero provider calls");
 assert.equal(hydrated.receipt.networkRequests, 0, "hydration receipt records zero network requests");
 assert.equal(hydrated.receipt.transmissionOpened, false, "hydration receipt records closed transmission");
+assert.equal(hydrated.receipt.reviewExecutionContractSha256, built.summary.units[0].reviewExecutionContractSha256, "hydration receipt binds the sealed execution contract");
+assert.equal(hydrated.receipt.selectionProjectionSha256, built.summary.units[0].selectionProjectionSha256, "hydration receipt binds the sealed selection projection");
 const afterHydration = JSON.parse(fs.readFileSync(hydrationSelectionFile, "utf8"));
+assert.equal(afterHydration.episode, fixtureEpisode, "hydration completes a missing episode identity from the sealed plan");
 assert.equal(Object.keys(afterHydration.items).length, 159, "hydration preserves all 159 parent assignments");
 assert.deepEqual(afterHydration.items, beforeHydration.items, "hydration does not mutate parent assignments");
 assert.deepEqual(afterHydration.assignmentState, beforeHydration.assignmentState, "hydration does not mutate assignment state");
@@ -197,6 +199,7 @@ delete rawExistingRow.candidateId;
 delete rawExistingRow.selection.rejected;
 delete rawExistingRow.selection.reviewTier;
 delete rawExistingRow.selection.honestMissNote;
+rawExistingRow.selection.selectionState = "PROVISIONALLY_SELECTED";
 const rawExistingSelections = structuredClone(beforeHydration);
 rawExistingSelections.candidateVerdicts.shot = [rawExistingRow];
 const rawExistingSelectionFile = write("assets/history/_review/raw-existing-selections.json", rawExistingSelections);
@@ -208,6 +211,7 @@ assert.equal(canonicalRawAfter.candidateVerdicts.shot.length, 1, "raw same-key r
 assert.equal(canonicalRawAfter.candidateVerdicts.shot[0].candidateId, "candidate", "canonical replacement binds candidateId");
 assert.equal(canonicalRawAfter.candidateVerdicts.shot[0].selection.reviewTier, "strict", "canonical replacement binds review tier");
 assert.deepEqual(canonicalRawAfter.candidateVerdicts.shot[0].selection.rejected, [], "canonical replacement binds explicit rejected array");
+assert.equal(canonicalRawAfter.candidateVerdicts.shot[0].selection.selectionState, undefined, "canonical replacement does not persist planner-only provisional state");
 const canonicalRawHash = hash(rawExistingSelectionFile);
 closeLedger(root);
 const rawCrashDb = new DatabaseSync(ledgerDbPath);

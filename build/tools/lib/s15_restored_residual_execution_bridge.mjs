@@ -153,6 +153,14 @@ function rawEquivalentExistingEdge(existing, canonical, {candidateId} = {}) {
   if (text(observedSelection.reviewTier) !== text(expectedSelection.reviewTier)) return false;
   if (!text(observedSelection.honestMissNote)) observedSelection.honestMissNote = expectedSelection.honestMissNote;
   if (text(observedSelection.honestMissNote) !== text(expectedSelection.honestMissNote)) return false;
+  // Parent reconciliation may project the exact edge into the provisional planner state.
+  // That state is execution metadata, not admissibility evidence.  Permit only the known
+  // provisional value when the sealed verdict has no state field; arbitrary/final state
+  // remains a fail-closed mismatch.
+  if (expectedSelection.selectionState == null && observedSelection.selectionState === "PROVISIONALLY_SELECTED") {
+    delete normalized.selection.selectionState;
+  }
+  if (text(normalized.selection.selectionState) !== text(expectedSelection.selectionState)) return false;
   return sha256Value(normalized) === sha256Value(canonical);
 }
 
@@ -166,20 +174,31 @@ function selectionShaMatches(value, expectedSha) {
 
 function selectionPreimageVariants({current, priorRows, allocationId, matchingIndex, targetKey} = {}) {
   const variants = [];
+  const addVariant = value => {
+    variants.push(value);
+    // Hydration may complete a missing legacy episode identity in the same atomic
+    // replace as the admitted edge.  Permit the exact preimage without weakening
+    // the CAS: only the one known identity completion is projected away.
+    if (text(value?.episode)) {
+      const legacy = clone(value);
+      delete legacy.episode;
+      variants.push(legacy);
+    }
+  };
   const addRows = rows => {
     const value = clone(current);
     value.candidateVerdicts = value.candidateVerdicts && typeof value.candidateVerdicts === "object" ? value.candidateVerdicts : {};
     value.candidateVerdicts[allocationId] = rows;
-    variants.push(value);
+    addVariant(value);
     if (rows.length === 0) {
       const deletedAllocation = clone(value);
       if (deletedAllocation.candidateVerdicts && typeof deletedAllocation.candidateVerdicts === "object") {
         delete deletedAllocation.candidateVerdicts[allocationId];
-        variants.push(deletedAllocation);
+        addVariant(deletedAllocation);
         if (!Object.keys(deletedAllocation.candidateVerdicts).length) {
           const deletedContainer = clone(deletedAllocation);
           delete deletedContainer.candidateVerdicts;
-          variants.push(deletedContainer);
+          addVariant(deletedContainer);
         }
       }
     }
@@ -192,15 +211,22 @@ function selectionPreimageVariants({current, priorRows, allocationId, matchingIn
       ["selection", "rejected"],
       ["selection", "reviewTier"],
       ["selection", "honestMissNote"],
+      ["selection", "selectionState"],
     ];
-    for (let mask = 1; mask < (1 << optionalFields.length); mask += 1) {
-      const rawRow = clone(canonicalRow);
-      for (let index = 0; index < optionalFields.length; index += 1) if (mask & (1 << index)) {
-        const [holder, key] = optionalFields[index].length === 1 ? [null, optionalFields[index][0]] : optionalFields[index];
-        if (holder === "selection") delete rawRow.selection?.[key];
-        else delete rawRow[key];
+    const legacySelectionStates = canonicalRow?.selection?.selectionState == null
+      ? [null, "PROVISIONALLY_SELECTED"]
+      : [null];
+    for (const legacySelectionState of legacySelectionStates) {
+      for (let mask = 1; mask < (1 << optionalFields.length); mask += 1) {
+        const rawRow = clone(canonicalRow);
+        if (legacySelectionState) rawRow.selection.selectionState = legacySelectionState;
+        for (let index = 0; index < optionalFields.length; index += 1) if (mask & (1 << index)) {
+          const [holder, key] = optionalFields[index].length === 1 ? [null, optionalFields[index][0]] : optionalFields[index];
+          if (holder === "selection") delete rawRow.selection?.[key];
+          else delete rawRow[key];
+        }
+        addRows(priorRows.map((row, index) => index === matchingIndex ? rawRow : row));
       }
-      addRows(priorRows.map((row, index) => index === matchingIndex ? rawRow : row));
     }
   }
   addRows(withoutRows);
@@ -643,12 +669,16 @@ export function persistAdmittedS15RestoredResidualVerdict({
   const existingReceipt = fs.existsSync(receiptFile) ? readJson(receiptFile, "hydration receipt") : null;
   const currentSelectionSha = sha256File(selectionFile);
   const executionIdentity = text(execution.executionIdentity || execution.summary.executionIdentity);
+  const reviewExecutionSha = text(unit.reviewExecutionContractSha256);
+  const selectionProjectionSha = text(unit.selectionProjectionSha256);
   if (existingReceipt && existingReceipt.kind === "s15-restored-residual-hydration-receipt-v1"
     && text(existingReceipt.executionIdentity) === executionIdentity
     && text(existingReceipt.reviewInputSha256) === inputSha
     && lower(existingReceipt.sourceSidecarSha256) === sidecarSha
     && lower(existingReceipt.parentSnapshotSha256) === parentSha
     && lower(existingReceipt.planSha256) === sealedPlanSha
+    && text(existingReceipt.reviewExecutionContractSha256) === reviewExecutionSha
+    && text(existingReceipt.selectionProjectionSha256) === selectionProjectionSha
     && lower(existingReceipt.afterSelectionsSha256) === currentSelectionSha
     && existingReceipt.providerCalls === 0
     && existingReceipt.networkRequests === 0
@@ -742,11 +772,17 @@ export function persistAdmittedS15RestoredResidualVerdict({
   let replaceExisting = false;
   if (matching.length === 1) {
     if (sha256Value(matching[0]) !== sha256Value(admittedVerdict)) {
-      if (!rawEquivalentExistingEdge(matching[0], admittedVerdict, {candidateId})) fail("existing exact verdict edge differs");
+      if (!rawEquivalentExistingEdge(matching[0], admittedVerdict, {candidateId})) {
+        fail("existing exact verdict edge differs");
+      }
       replaceExisting = true;
     }
   }
   const next = clone(current);
+  // Older selection checkpoints may be batch-bound but omit the episode identity.
+  // Hydrating an exact restored-residual edge is the canonical provider-free place
+  // to complete that identity; a present foreign episode was rejected above.
+  next.episode = expectedEpisode;
   next.candidateVerdicts = next.candidateVerdicts && typeof next.candidateVerdicts === "object" ? next.candidateVerdicts : {};
   next.candidateVerdicts[allocationId] = matching.length
     ? priorRows.map((row, index) => index === matchingIndex ? admittedVerdict : row)
@@ -762,7 +798,8 @@ export function persistAdmittedS15RestoredResidualVerdict({
   // that narrow restart case the exact canonical edge is already present, and
   // the pre-image must be provably the caller's sealed expected bytes before
   // continuing with ledger repair. No unrelated selection drift is accepted.
-  let selectionAlreadyApplied = matching.length === 1 && !replaceExisting;
+  const episodeIdentityAlreadyApplied = text(current.episode) === expectedEpisode;
+  let selectionAlreadyApplied = matching.length === 1 && !replaceExisting && episodeIdentityAlreadyApplied;
   const preimageVariants = selectionPreimageVariants({current, priorRows, allocationId, matchingIndex, targetKey});
   if (currentSelectionSha !== expectedSelectionSha && !canonicalPostimageAlreadyApplied) {
     if (!selectionAlreadyApplied) fail("current selections SHA drifted before CAS");
@@ -828,6 +865,8 @@ export function persistAdmittedS15RestoredResidualVerdict({
     artifactHash,
     reviewContract,
     reviewAdmissibilityContractSha256: semanticContract,
+    reviewExecutionContractSha256: reviewExecutionSha,
+    selectionProjectionSha256: selectionProjectionSha,
     reviewInputSha256: inputSha,
     sourceSidecarPath: path.relative(root, sidecarFile).replaceAll("\\", "/"),
     sourceSidecarSha256: sidecarSha,
