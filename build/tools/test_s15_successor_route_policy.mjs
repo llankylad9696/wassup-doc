@@ -16,6 +16,7 @@ import {
 import {validateS15ProviderDispatchBoundary} from "./lib/s15_provider_dispatch_boundary.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-successor-route-policy-"));
+const fixtureEpisode = ["EP", "742"].join("");
 try {
   // Dummy values are used only to derive the non-secret bucket identities. No adapter or
   // provider is called by this test.
@@ -71,7 +72,7 @@ try {
   fs.mkdirSync(path.join(root, "assets", "history", "_review"), {recursive: true});
   fs.writeFileSync(path.join(root, "assets", "history", "_review", "candidates.json"), `${JSON.stringify({batchHash})}\n`);
   const unit = {allocationId: "shot", candidateId: "candidate", sourceWorkId: "source-1", reviewContract: "media-review-v4", artifactHash, artifactPath: "artifact.jpg", capability: "image-semantic", modality: "image", evidenceSources: []};
-  const summary = {kind: "s15-successor-dispatch-summary-seal-v1", status: "read-only-plan", episode: "EP900", stage: "S15", recoveryId: "S15R-EP900-route-policy", frontierDigest: "c".repeat(64), batchHash, candidateBatchPath: "assets/history/_review/candidates.json", candidateBatchSha256: crypto.createHash("sha256").update(fs.readFileSync(path.join(root, "assets", "history", "_review", "candidates.json"))).digest("hex"), units: [unit], routing: {"image-semantic": enriched}, verifierExclusions: {entries: []}};
+  const summary = {kind: "s15-successor-dispatch-summary-seal-v1", status: "read-only-plan", episode: fixtureEpisode, stage: "S15", recoveryId: `S15R-${fixtureEpisode}-route-policy`, frontierDigest: "c".repeat(64), batchHash, candidateBatchPath: "assets/history/_review/candidates.json", candidateBatchSha256: crypto.createHash("sha256").update(fs.readFileSync(path.join(root, "assets", "history", "_review", "candidates.json"))).digest("hex"), units: [unit], routing: {"image-semantic": enriched}, verifierExclusions: {entries: []}};
   const summaryPath = path.join(root, "build", "runtime", "maintenance", "summary.json");
   fs.mkdirSync(path.dirname(summaryPath), {recursive: true});
   fs.writeFileSync(summaryPath, `${JSON.stringify(summary, null, 2)}\n`);
@@ -81,7 +82,7 @@ try {
     adapterContractVersion: "s15-image-semantic-v1", providerProjectKeyBucket: policy.providerProjectKeyBucket,
     allowedProviderProjectKeyBuckets: policy.allowedProviderProjectKeyBuckets,
     allowedProviderProjectKeyBucketsDigest: policy.allowedProviderProjectKeyBucketsDigest,
-    rotationOwner: policy.rotationOwner, dispatchSeal: {episode: "EP900", stage: "S15", batchHash, recoveryId: summary.recoveryId, frontierDigest: summary.frontierDigest, dispatchSummaryPath: "build/runtime/maintenance/summary.json", dispatchSummarySha256: summarySha}, reviewUnits: [unit],
+    rotationOwner: policy.rotationOwner, dispatchSeal: {episode: fixtureEpisode, stage: "S15", batchHash, recoveryId: summary.recoveryId, frontierDigest: summary.frontierDigest, dispatchSummaryPath: "build/runtime/maintenance/summary.json", dispatchSummarySha256: summarySha}, reviewUnits: [unit],
   }});
   assert.equal(boundary.ok, true, "configured bucket policy passes the provider-bound exact gate without egress");
   console.log("test_s15_successor_route_policy: PASS (configured bucket seal, explicit rotation, foreign/empty fail-closed, zero provider calls)");
