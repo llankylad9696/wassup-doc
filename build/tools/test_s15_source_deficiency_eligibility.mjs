@@ -863,4 +863,180 @@ assert.equal(normalizeS15ExactPackageResult({ok: true, result: {value: {kind: "t
   fs.rmSync(fixture.root, {recursive: true, force: true});
 }
 
+// A failed solver row may be persisted as its own continuation pointer by an
+// older supervisor revision.  The real handoff must treat that self-pointer as
+// stale, create exactly one same-recovery continuation, run it once, and keep a
+// restart idempotent.  This fixture never opens a provider/network boundary.
+{
+  const fixture = writeFixture();
+  const first = compileS15SolverSourceDeficiencySuccessor(fixture);
+  const jobDir = path.join(fixture.root, "production/jobs", fixture.job.jobId);
+  const jobPath = path.join(jobDir, "job.json");
+  const allocationId = String(first.manifest.sourceQueries[0].allocationId);
+  const sourceWorkId = String(first.manifest.sourceQueries[0].sourceWorkId);
+  const candidateId = `${allocationId}:self-pointer-fresh`;
+  const artifactPath = `assets/history/_review/self-pointer/${candidateId.replace(/[^A-Za-z0-9._-]/g, "-")}.jpg`;
+  const artifactFile = path.join(fixture.root, artifactPath);
+  fs.mkdirSync(path.dirname(artifactFile), {recursive: true});
+  fs.writeFileSync(artifactFile, Buffer.from("self-pointer-fixture-artifact"));
+  const artifactHash = sha(fs.readFileSync(artifactFile));
+  const candidates = JSON.parse(fs.readFileSync(path.join(fixture.root, fixture.candidatesPath), "utf8"));
+  candidates.items[allocationId].candidates.push({id: candidateId, mediaType: "image", contentHash: "d".repeat(64), artifactPath, localPreview: artifactPath, artifactHash});
+  candidates.batchHash = computeBatchHash(candidates);
+  writeJson(fixture.root, fixture.candidatesPath, candidates);
+  const candidatesSha = sha(fs.readFileSync(path.join(fixture.root, fixture.candidatesPath)));
+  const routeSha = sha(fs.readFileSync(path.join(fixture.root, fixture.summaryPath)));
+  const receiptPath = "assets/history/_review/self-pointer/source-receipt.json";
+  const row = {
+    allocationId,
+    candidateId,
+    artifactHash,
+    artifactPath,
+    sourceWorkId,
+    queryHash: String(first.manifest.sourceQueries[0].queryHash),
+    reviewContract: "media-review-v4",
+    mediaType: "image",
+    requestedCapability: "image-semantic",
+    sourceProvider: String(first.manifest.sourceQueries[0].provider),
+    inferenceProvider: "gemini",
+    inferenceModel: "gemini-3.5-flash-lite",
+    inferenceRoute: "direct-qualified/gemini-3.5-flash-lite",
+    inferenceQualificationFingerprint: "f".repeat(64),
+    inferenceAdapterContractVersion: "media-review-v4",
+  };
+  writeJson(fixture.root, receiptPath, {kind: "fixture-source-receipt", episode: fixture.job.episode, recoveryId: first.manifest.recoveryId, recoveryToken: first.manifest.recoveryToken, frontierDigest: first.manifest.frontierDigest, freshRows: [row]});
+  const receiptSha = sha(fs.readFileSync(path.join(fixture.root, receiptPath)));
+  const frontierPath = "assets/history/_review/self-pointer/frontier.json";
+  const frontier = {
+    schemaVersion: 1,
+    kind: "s15-deficiency-new-only-review-frontier-v1",
+    episode: fixture.job.episode,
+    stage: "S15",
+    recoveryId: first.manifest.recoveryId,
+    recoveryToken: first.manifest.recoveryToken,
+    frontierDigest: first.manifest.frontierDigest,
+    sourceReceiptPath: receiptPath,
+    sourceReceiptSha256: receiptSha,
+    resultingCandidatesPath: fixture.candidatesPath,
+    resultingCandidatesSha256: candidatesSha,
+    resultingBatchHash: candidates.batchHash,
+    rows: [row],
+    candidateIds: [candidateId],
+    sourceWorkIds: [sourceWorkId],
+    inferenceRouteSealPath: fixture.summaryPath,
+    inferenceRouteSealSha256: routeSha,
+    parentDispatchSummaryPath: fixture.summaryPath,
+    parentDispatchSummarySha256: routeSha,
+    imageCount: 1,
+    temporalCount: 0,
+    adaptiveWidening: false,
+    broadReplayForbidden: true,
+  };
+  writeJson(fixture.root, frontierPath, frontier);
+  const frontierSha = sha(fs.readFileSync(path.join(fixture.root, frontierPath)));
+  const solverResultPath = "assets/history/_review/self-pointer/solver-result.json";
+  const failedSolver = makeWorkOrder({
+    root: fixture.root,
+    episode: fixture.job.episode,
+    stage: "S15",
+    type: "SOLVE_S15_DEFICIENCY_NEW_ONLY",
+    inputs: {
+      batchHash: candidates.batchHash,
+      recoveryId: first.manifest.recoveryId,
+      recoveryToken: first.manifest.recoveryToken,
+      purpose: "targeted-source-replenishment",
+      frontierDigest: first.manifest.frontierDigest,
+      frontierPath,
+      frontierSha256: frontierSha,
+      resultingCandidatesSha256: candidatesSha,
+      reviewOrderIds: [],
+      materializationOrderIds: [],
+      solverResultPath,
+      newOnly: true,
+      broadReplayForbidden: true,
+    },
+    inputHashes: {},
+    dependencies: [],
+    allowedCapabilities: ["global-assignment-solver"],
+    completionContract: {validation: "s15-deficiency-new-only-solver-v1", exactFrontierRequired: true, reviewedEdgesOnly: true, broadReplayForbidden: true},
+  });
+  ensureWorkOrders({root: fixture.root, episode: fixture.job.episode, jobId: fixture.job.jobId, recoveryToken: first.manifest.recoveryToken, orders: [failedSolver]});
+  claimWorkOrder({root: fixture.root, episode: fixture.job.episode, jobId: fixture.job.jobId, id: failedSolver.id, owner: "fixture-self-pointer", recoveryToken: first.manifest.recoveryToken});
+  failWorkOrder({root: fixture.root, episode: fixture.job.episode, jobId: fixture.job.jobId, id: failedSolver.id, owner: "fixture-self-pointer", recoveryToken: first.manifest.recoveryToken, classification: "media:review:llm", message: "fixture failed solver"});
+  const manifest = {
+    ...first.manifest,
+    status: "source-activated",
+    sourceActivation: {...(first.manifest.sourceActivation || {}), status: "activated", transmissionOpened: false, providerCalls: 0},
+    sourceAcquisition: {receiptPath, receiptSha256: receiptSha, resultingCandidatesSha256: candidatesSha, resultingBatchHash: candidates.batchHash, providerCalls: 0, transmissionOpened: false},
+    execution: {
+      ...(first.manifest.execution || {}),
+      newOnlyFrontierStatus: "solver-pending",
+      newOnlyFrontierPath: frontierPath,
+      newOnlyFrontierSha256: frontierSha,
+      resultingCandidatesSha256: candidatesSha,
+      successorDispatchSummaryPath: fixture.summaryPath,
+      successorDispatchSummarySha256: routeSha,
+      materializationOrderIds: [],
+      materializedRows: [row],
+      materializationFailures: [],
+      reviewOrderIds: [],
+      solverOrderId: failedSolver.id,
+      solverContinuationOrderId: failedSolver.id,
+      solverPredecessorOrderId: "stale-foreign",
+      solverResultPath,
+      solverResultSha256: null,
+    },
+    workOrders: {ids: [failedSolver.id], orderCount: 1, orderDigest: sha(JSON.stringify([failedSolver.id]))},
+  };
+  writeJson(fixture.root, first.manifestPath, manifest);
+  const manifestSha = sha(fs.readFileSync(path.join(fixture.root, first.manifestPath)));
+  fixture.job.state.terminalRecoveryProgress = {
+    ...(fixture.job.state.terminalRecoveryProgress || {}),
+    sourceDeficiencySuccessorManifestPath: first.manifestPath,
+    sourceDeficiencySuccessorManifestSha256: manifestSha,
+  };
+  writeJson(fixture.root, `production/jobs/${fixture.job.jobId}/job.json`, fixture.job);
+  const controller = Object.create(AutopilotSupervisor.prototype);
+  controller.root = fixture.root;
+  controller.processId = 9951;
+  controller.timestamp = () => "2026-08-24T00:00:00.000Z";
+  controller.persist = (dir, job, patch) => {
+    job.state = {...(job.state || {}), ...patch, updatedAt: controller.timestamp(), heartbeatAt: controller.timestamp()};
+    fs.writeFileSync(path.join(dir, "job.json"), `${JSON.stringify(job, null, 2)}\n`);
+  };
+  let solverCalls = 0;
+  controller.executor = {runPackage: call => {
+    solverCalls += 1;
+    assert.equal(call.script, "media:review:llm");
+    assert.equal(call.env.S15_EXACT_SOLVER_ORDER_ID.startsWith("WO-"), true);
+    return {ok: true, result: {solverResult: {
+      schemaVersion: 1,
+      kind: "s15-deficiency-new-only-solver-result-v1",
+      recoveryId: first.manifest.recoveryId,
+      recoveryToken: first.manifest.recoveryToken,
+      frontierDigest: first.manifest.frontierDigest,
+      admittedEdgeCount: 1,
+      reviewedEdgesOnly: true,
+      residualBefore: 1,
+      residualAfter: 0,
+    }}};
+  }};
+  const runControl = () => controller.executeS15SolverSourceDeficiencyDag({dir: jobDir, job: JSON.parse(fs.readFileSync(jobPath, "utf8"))});
+  const progressed = runControl();
+  assert.equal(progressed.status, "s15-source-deficiency-solver-progressed", `self-pointer is repaired and the exact continuation runs: ${JSON.stringify(progressed)}`);
+  assert.equal(solverCalls, 1, "self-pointer repair performs one solver call");
+  const afterProgress = JSON.parse(fs.readFileSync(path.join(fixture.root, first.manifestPath), "utf8"));
+  assert.notEqual(afterProgress.execution.solverContinuationOrderId, failedSolver.id, "self-pointer is never retained as the runnable continuation");
+  assert.equal(afterProgress.execution.solverOrderId, afterProgress.execution.solverContinuationOrderId);
+  const store = JSON.parse(fs.readFileSync(path.join(fixture.root, "production/jobs", fixture.job.jobId, "work_orders.json"), "utf8"));
+  const continuations = Object.values(store.orders).filter(order => order.type === failedSolver.type && order.id !== failedSolver.id && order.inputs?.predecessorSolverOrderId === failedSolver.id);
+  assert.equal(continuations.length, 1, "exactly one same-recovery continuation is created");
+  assert.equal(continuations[0].inputs.recoveryId, first.manifest.recoveryId);
+  assert.equal(continuations[0].inputs.recoveryToken, first.manifest.recoveryToken);
+  const restarted = runControl();
+  assert.equal(restarted.status, "s15-source-deficiency-solver-complete", "restart preserves the completed continuation");
+  assert.equal(solverCalls, 1, "restart does not replay the solver");
+  fs.rmSync(fixture.root, {recursive: true, force: true});
+}
+
 console.log("test_s15_source_deficiency_eligibility: PASS (exact parent rehash, six residual/conflict proof, seven requirements, fresh deterministic identity, legacy/stale fail-closed)");

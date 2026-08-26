@@ -6379,13 +6379,42 @@ export class AutopilotSupervisor {
         if (!solver || solver.inputs?.recoveryId !== currentManifest.recoveryId || solver.inputs?.recoveryToken !== currentManifest.recoveryToken || solver.inputs?.newOnly !== true) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: "new-only-solver-order-foreign", workerCalls: 0, manifestPath};
         if (solver.status !== WorkOrderState.READY) {
           if (![WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(solver.status)) return {handled: true, status: "s15-source-deficiency-solver-pending", workerCalls: 0, manifestPath, orderStatus: solver.status};
+          const currentStore = storeNow();
           const continuationId = String(execution.solverContinuationOrderId || "");
-          const existingContinuation = continuationId ? storeNow().orders?.[continuationId] : null;
-          if (existingContinuation) {
-            if (existingContinuation.inputs?.predecessorSolverOrderId !== solver.id || existingContinuation.inputs?.recoveryId !== currentManifest.recoveryId || existingContinuation.inputs?.recoveryToken !== currentManifest.recoveryToken) return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: "solver-continuation-identity-mismatch", workerCalls: 0, manifestPath};
-            solver = existingContinuation;
+          const pointer = continuationId ? currentStore.orders?.[continuationId] : null;
+          // A prior supervisor revision could persist solverOrderId and
+          // solverContinuationOrderId as the same failed row.  That pointer is
+          // stale, not a continuation of itself.  Only an explicitly foreign
+          // pointer is fatal; a same-recovery stale pointer is ignored and
+          // repaired from the failed solver's immutable identity below.
+          if (pointer && pointer.id !== solver.id && (pointer.inputs?.recoveryId !== currentManifest.recoveryId || pointer.inputs?.recoveryToken !== currentManifest.recoveryToken))
+            return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: "solver-continuation-identity-mismatch", workerCalls: 0, manifestPath};
+          const continuationIdentityMatches = order => order && order.id !== solver.id
+            && order.stage === "S15"
+            && order.type === solver.type
+            && order.inputs?.newOnly === true
+            && order.inputs?.recoveryId === currentManifest.recoveryId
+            && order.inputs?.recoveryToken === currentManifest.recoveryToken
+            && order.inputs?.batchHash === solver.inputs?.batchHash
+            && order.inputs?.frontierDigest === currentManifest.frontierDigest
+            && order.inputs?.predecessorSolverOrderId === solver.id;
+          const matchingContinuations = Object.values(currentStore.orders || {}).filter(continuationIdentityMatches);
+          if (matchingContinuations.length > 1)
+            return {handled: true, status: "s15-source-deficiency-handoff-invalid", classification: "solver-continuation-identity-ambiguous", workerCalls: 0, manifestPath};
+          let continuation = matchingContinuations[0] || null;
+          if (continuation) {
+            // A valid continuation may be recovered even when the manifest
+            // pointer is stale/missing, but never revive a different recovery
+            // or a continuation with a different predecessor.
+            const nextExecution = {...execution, solverOrderId: continuation.id, solverContinuationOrderId: continuation.id, solverPredecessorOrderId: solver.id, solverContinuationCreatedAt: execution.solverContinuationCreatedAt || this.timestamp()};
+            if (execution.solverOrderId !== continuation.id || execution.solverContinuationOrderId !== continuation.id || execution.solverPredecessorOrderId !== solver.id) {
+              currentManifest = {...currentManifest, execution: nextExecution, workOrders: {...(currentManifest.workOrders || {}), ids: [...new Set([...(currentManifest.workOrders?.ids || []), continuation.id])].sort()}};
+              execution = nextExecution;
+              persistManifest(currentManifest, {sourceDeficiencySolverContinuation: {predecessorSolverOrderId: solver.id, solverContinuationOrderId: continuation.id}});
+            }
+            solver = continuation;
           } else {
-            const continuation = makeWorkOrder({root: this.root, episode: job.episode, stage: "S15", type: solver.type, inputs: {...solver.inputs, predecessorSolverOrderId: solver.id, exactContinuation: true}, inputHashes: solver.inputHashes || {}, dependencies: solver.dependencies || [], allowedCapabilities: solver.allowedCapabilities || ["global-assignment-solver"], completionContract: solver.completionContract || {validation: "s15-deficiency-new-only-solver-v1", exactFrontierRequired: true, reviewedEdgesOnly: true, broadReplayForbidden: true}});
+            continuation = makeWorkOrder({root: this.root, episode: job.episode, stage: "S15", type: solver.type, inputs: {...solver.inputs, predecessorSolverOrderId: solver.id, exactContinuation: true}, inputHashes: solver.inputHashes || {}, dependencies: solver.dependencies || [], allowedCapabilities: solver.allowedCapabilities || ["global-assignment-solver"], completionContract: solver.completionContract || {validation: "s15-deficiency-new-only-solver-v1", exactFrontierRequired: true, reviewedEdgesOnly: true, broadReplayForbidden: true}});
             ensureWorkOrders({root: this.root, episode: job.episode, jobId: job.jobId, recoveryToken: currentManifest.recoveryToken, orders: [continuation]});
             const nextExecution = {...execution, solverOrderId: continuation.id, solverContinuationOrderId: continuation.id, solverPredecessorOrderId: solver.id, solverContinuationCreatedAt: this.timestamp()};
             currentManifest = {...currentManifest, execution: nextExecution, workOrders: {...(currentManifest.workOrders || {}), ids: [...new Set([...(currentManifest.workOrders?.ids || []), continuation.id])].sort()}};
