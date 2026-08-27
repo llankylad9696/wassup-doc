@@ -7,13 +7,14 @@ import {
   dispatchReviewGatewayLane,
   eligibleReviewGatewayLanes,
   gatewayQualificationStatus,
+  isCandidateLevelReviewMiss,
   laneHealthy,
   loadReviewGatewayHealth,
   recordReviewGatewayAdmissibility,
   recordReviewGatewayTransport,
   workConservingLaneOrder,
 } from "./lib/review_provider_pool.mjs";
-import {recordS15VerifierRejection} from "./lib/s15_verifier_exclusions.mjs";
+import {isS15VerifierEdgeExcluded, recordS15VerifierRejection} from "./lib/s15_verifier_exclusions.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "review-provider-pool-"));
 fs.mkdirSync(path.join(root, "build", "runtime", "maintenance"), {recursive: true});
@@ -262,6 +263,59 @@ recordReviewGatewayAdmissibility(root, lanes[0], {admissible: false, reason: "in
 health = loadReviewGatewayHealth(root).lanes[lanes[0].laneId];
 assert.equal(health.admissibility.state, "open", "repeated inadmissible output must circuit only the offending lane");
 assert.equal(laneHealthy(loadReviewGatewayHealth(root).lanes[lanes[1].laneId]), true, "another lane remains eligible");
+
+// Candidate-level semantic misses are valid negative judgements, not reviewer-lane failures.  The
+// exact unit remains retired by the S15 exclusion owner, while a different candidate on the same
+// healthy image lane remains eligible for one bounded review.
+const semanticCircuitRoot = fs.mkdtempSync(path.join(os.tmpdir(), "review-provider-semantic-circuit-"));
+const semanticLane = {laneId: "gemini/gemini-3.5-flash-lite", gatewayId: "gemini", model: "gemini-3.5-flash-lite", actualModel: "gemini-3.5-flash-lite", qualificationFingerprint: "fixture-image-fp", contract: "s15-image-semantic-v1"};
+const semanticUnits = [
+  {allocationId: "item07", candidateId: "candidate-07", sourceWorkId: "source-07", artifactHash: "a".repeat(64), reviewInputSha256: "b".repeat(64), reviewContract: "s15-image-semantic-v1"},
+  {allocationId: "item08", candidateId: "candidate-08", sourceWorkId: "source-08", artifactHash: "c".repeat(64), reviewInputSha256: "d".repeat(64), reviewContract: "s15-image-semantic-v1"},
+];
+assert.equal(isCandidateLevelReviewMiss({reason: "semantic-miss"}), true);
+assert.equal(isCandidateLevelReviewMiss({failureClass: "SEMANTIC_MISS"}), true);
+for (const unit of semanticUnits) {
+  recordReviewGatewayAdmissibility(semanticCircuitRoot, semanticLane, {
+    admissible: false,
+    reason: "semantic-miss",
+    failureClass: "SEMANTIC_MISS",
+    reviewUnit: unit,
+  });
+}
+const semanticHealth = loadReviewGatewayHealth(semanticCircuitRoot).lanes[semanticLane.laneId];
+assert.equal(semanticHealth.admissibility.state, "healthy", "two distinct semantic misses must not circuit a healthy reviewer lane");
+assert.equal(semanticHealth.admissibility.consecutiveRejected, 0, "semantic misses do not consume the lane failure budget");
+assert.equal(semanticHealth.admissibility.rejectedResponses, 2);
+assert.equal(semanticHealth.admissibility.observations.length, 2);
+assert.deepEqual(semanticHealth.admissibility.observations.map(row => ({allocationId: row.allocationId, candidateId: row.candidateId, artifactHash: row.artifactHash, reviewInputSha256: row.reviewInputSha256, verdict: row.verdict, failureClass: row.failureClass, countsTowardLaneCircuit: row.countsTowardLaneCircuit})), [
+  {allocationId: "item07", candidateId: "candidate-07", artifactHash: "a".repeat(64), reviewInputSha256: "b".repeat(64), verdict: "SEMANTIC_MISS", failureClass: "SEMANTIC_MISS", countsTowardLaneCircuit: false},
+  {allocationId: "item08", candidateId: "candidate-08", artifactHash: "c".repeat(64), reviewInputSha256: "d".repeat(64), verdict: "SEMANTIC_MISS", failureClass: "SEMANTIC_MISS", countsTowardLaneCircuit: false},
+]);
+assert.equal(laneHealthy(semanticHealth), true, "item10 remains eligible on the same qualified image lane after candidate misses");
+let semanticExclusions = null;
+for (const unit of semanticUnits) {
+  semanticExclusions = recordS15VerifierRejection(semanticExclusions, {identity: unit, reason: "semantic-miss"});
+  assert.equal(isS15VerifierEdgeExcluded(semanticExclusions, unit), true, "each semantic miss retires only its exact candidate/unit");
+}
+const beforeRepeat = semanticExclusions.entries.length;
+semanticExclusions = recordS15VerifierRejection(semanticExclusions, {identity: semanticUnits[0], reason: "semantic-miss"});
+assert.equal(semanticExclusions.entries.length, beforeRepeat, "the same exact candidate/unit cannot be reviewed again");
+assert.equal(isS15VerifierEdgeExcluded(semanticExclusions, semanticUnits[0]), true);
+assert.equal(eligibleReviewGatewayLanes(semanticCircuitRoot, {episode: "EPTEST", purpose: "candidate-review", media: [{mimeType: "video/mp4", base64: "x"}], capabilities, requireCurrentEvidence: false, transmissionAuthority: authority}).length, 0, "temporal media remains closed to image lanes");
+fs.rmSync(semanticCircuitRoot, {recursive: true, force: true});
+
+// Technical/schema failures remain lane failures. Two genuine provider/contract failures still
+// open only their exact lane, preserving the existing bounded circuit budget.
+const technicalCircuitRoot = fs.mkdtempSync(path.join(os.tmpdir(), "review-provider-technical-circuit-"));
+const technicalLane = {laneId: "gemini/fixture-contract", gatewayId: "gemini", model: "fixture-contract"};
+recordReviewGatewayAdmissibility(technicalCircuitRoot, technicalLane, {admissible: false, reason: "contract-failure", failureClass: "CONTRACT_FAILURE"});
+recordReviewGatewayAdmissibility(technicalCircuitRoot, technicalLane, {admissible: false, reason: "contract-failure", failureClass: "CONTRACT_FAILURE"});
+const technicalHealth = loadReviewGatewayHealth(technicalCircuitRoot).lanes[technicalLane.laneId];
+assert.equal(technicalHealth.admissibility.state, "open", "two genuine contract failures still open the offending lane");
+assert.equal(technicalHealth.admissibility.consecutiveRejected, 2);
+assert.equal(technicalHealth.admissibility.observations.every(row => row.countsTowardLaneCircuit === true), true);
+fs.rmSync(technicalCircuitRoot, {recursive: true, force: true});
 
 const invalid = await dispatchReviewGatewayLane({
   root,

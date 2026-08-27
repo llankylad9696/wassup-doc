@@ -26,6 +26,8 @@ const HEALTH_LOCK_WAIT_MS = 15_000;
 const INVALID_RESPONSE_COOLDOWN_MS = 30_000;
 const INVALID_RESPONSE_CIRCUIT_MS = 5 * 60_000;
 const TRANSPORT_COOLDOWN_MS = 60_000;
+const MAX_ADMISSIBILITY_OBSERVATIONS = 64;
+const SHA256 = /^[a-f0-9]{64}$/i;
 
 const nowIso = () => new Date().toISOString();
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -99,6 +101,7 @@ function emptyLane(laneId) {
       lastAdmittedAt: null,
       lastRejectedAt: null,
       lastRejectedClass: null,
+      observations: [],
     },
   };
 }
@@ -111,11 +114,17 @@ export function loadReviewGatewayHealth(root = process.cwd()) {
 
 function laneHealth(doc, laneId) {
   const prior = doc.lanes?.[laneId];
+  const defaults = emptyLane(laneId);
+  const admissibility = {...defaults.admissibility, ...(prior?.admissibility || {})};
+  // Health files written before candidate-level observations were introduced remain readable,
+  // while malformed persisted values fail closed to an empty audit list instead of being treated
+  // as proof that a unit was observed.
+  admissibility.observations = Array.isArray(admissibility.observations) ? admissibility.observations : [];
   return {
-    ...emptyLane(laneId),
+    ...defaults,
     ...(prior || {}),
-    transport: {...emptyLane(laneId).transport, ...(prior?.transport || {})},
-    admissibility: {...emptyLane(laneId).admissibility, ...(prior?.admissibility || {})},
+    transport: {...defaults.transport, ...(prior?.transport || {})},
+    admissibility,
   };
 }
 
@@ -288,6 +297,57 @@ function normalizedGatewayError(value) {
   return key ? key.toLowerCase() : "provider-error";
 }
 
+function normalizedFailureClass(value) {
+  return String(value || "")
+    .trim()
+    .replace(/[\s.-]+/g, "_")
+    .replace(/[^A-Z0-9_]+/gi, "")
+    .toUpperCase();
+}
+
+/**
+ * Semantic misses are valid candidate-level judgements. They retire the exact review unit, but
+ * are not evidence that a reviewer lane is malformed or contract-broken. Keeping this classifier
+ * in the pool boundary prevents a caller that only has a reason string from accidentally opening
+ * a provider/model circuit on two unrelated, correctly parsed negative judgements.
+ */
+export function isCandidateLevelReviewMiss({reason = "", failureClass = ""} = {}) {
+  return normalizedFailureClass(failureClass || reason) === "SEMANTIC_MISS";
+}
+
+function reviewUnitIdentity({reviewUnit = null, allocationId = null, candidateId = null, artifactHash = null, reviewInputSha256 = null, reviewInputHash = null, inputHash = null, sourceWorkId = null, reviewContract = null} = {}) {
+  const source = reviewUnit?.identity && typeof reviewUnit.identity === "object"
+    ? reviewUnit.identity
+    : (reviewUnit && typeof reviewUnit === "object" ? reviewUnit : {});
+  const pick = (direct, ...fallbacks) => {
+    if (direct != null && String(direct).trim()) return direct;
+    return fallbacks.find(value => value != null && String(value).trim()) ?? null;
+  };
+  const artifact = String(pick(artifactHash, source.artifactHash, source.contentHash) || "").trim().toLowerCase();
+  const input = String(pick(reviewInputSha256, source.reviewInputSha256, reviewInputHash, source.reviewInputHash, inputHash, source.inputHash) || "").trim().toLowerCase();
+  const out = {
+    allocationId: String(pick(allocationId, source.allocationId, source.allocation) || "").trim(),
+    candidateId: String(pick(candidateId, source.candidateId, source.id) || "").trim(),
+    artifactHash: artifact || null,
+    reviewInputSha256: input || null,
+    sourceWorkId: String(pick(sourceWorkId, source.sourceWorkId) || "").trim() || null,
+    reviewContract: String(pick(reviewContract, source.reviewContract) || "").trim() || null,
+  };
+  out.identityComplete = Boolean(
+    out.allocationId
+    && out.candidateId
+    && SHA256.test(out.artifactHash || "")
+    && SHA256.test(out.reviewInputSha256 || "")
+    && out.reviewContract,
+  );
+  return out;
+}
+
+function appendAdmissibilityObservation(admissibility, observation) {
+  const prior = Array.isArray(admissibility.observations) ? admissibility.observations : [];
+  admissibility.observations = [...prior, observation].slice(-MAX_ADMISSIBILITY_OBSERVATIONS);
+}
+
 export function recordReviewGatewayTransport(root = process.cwd(), lane, response) {
   if (!lane?.laneId) return null;
   const gatewayError = response?.ok ? null : String(response?.errorClass || classifyGatewayError(response || {}));
@@ -333,10 +393,23 @@ export function recordReviewGatewayTransport(root = process.cwd(), lane, respons
 export function recordReviewGatewayAdmissibility(root = process.cwd(), laneOrResult, {
   admissible = false,
   reason = "schema-invalid",
+  failureClass = null,
+  reviewUnit = null,
+  allocationId = null,
+  candidateId = null,
+  artifactHash = null,
+  reviewInputSha256 = null,
+  reviewInputHash = null,
+  inputHash = null,
+  sourceWorkId = null,
+  reviewContract = null,
 } = {}) {
   const lane = laneOrResult?.reviewLane || laneOrResult;
   if (!lane?.laneId) return null;
   const rejectedClass = String(reason || "schema-invalid").replace(/[^a-z0-9._-]+/gi, "_").slice(0, 80);
+  const normalizedClass = normalizedFailureClass(failureClass || reason);
+  const candidateLevel = !admissible && isCandidateLevelReviewMiss({reason, failureClass});
+  const identity = reviewUnitIdentity({reviewUnit, allocationId, candidateId, artifactHash, reviewInputSha256, reviewInputHash, inputHash, sourceWorkId, reviewContract});
   const next = updateHealth(root, lane.laneId, current => {
     if (admissible) {
       current.admissibility.parsedResponses += 1;
@@ -346,19 +419,41 @@ export function recordReviewGatewayAdmissibility(root = process.cwd(), laneOrRes
       current.admissibility.cooldownUntil = null;
       current.admissibility.lastAdmittedAt = nowIso();
       current.admissibility.lastRejectedClass = null;
+      appendAdmissibilityObservation(current.admissibility, {
+        recordedAt: nowIso(),
+        verdict: "ADMISSIBLE",
+        failureClass: null,
+        candidateLevel: false,
+        countsTowardLaneCircuit: false,
+        ...identity,
+      });
       return current;
     }
     current.admissibility.parsedResponses += 1;
     current.admissibility.rejectedResponses += 1;
-    current.admissibility.consecutiveRejected += 1;
     current.admissibility.lastRejectedAt = nowIso();
     current.admissibility.lastRejectedClass = rejectedClass;
-    if (current.admissibility.consecutiveRejected >= 2) {
-      current.admissibility.state = "open";
-      current.admissibility.cooldownUntil = retryAfterIso(INVALID_RESPONSE_CIRCUIT_MS);
-    } else {
-      current.admissibility.state = "cooldown";
-      current.admissibility.cooldownUntil = retryAfterIso(INVALID_RESPONSE_COOLDOWN_MS);
+    appendAdmissibilityObservation(current.admissibility, {
+      recordedAt: nowIso(),
+      verdict: candidateLevel ? "SEMANTIC_MISS" : "INADMISSIBLE",
+      failureClass: normalizedClass || null,
+      candidateLevel,
+      countsTowardLaneCircuit: !candidateLevel,
+      ...identity,
+    });
+    // A valid semantic negative is evidence about this exact candidate/unit. It must be retired by
+    // the S15 candidate/exclusion owner, but it must not consume the reviewer-lane failure budget.
+    // Leave an already-open technical circuit untouched; otherwise a semantic miss on a healthy
+    // lane remains healthy and independent exact candidates can still be considered.
+    if (!candidateLevel) {
+      current.admissibility.consecutiveRejected += 1;
+      if (current.admissibility.consecutiveRejected >= 2) {
+        current.admissibility.state = "open";
+        current.admissibility.cooldownUntil = retryAfterIso(INVALID_RESPONSE_CIRCUIT_MS);
+      } else {
+        current.admissibility.state = "cooldown";
+        current.admissibility.cooldownUntil = retryAfterIso(INVALID_RESPONSE_COOLDOWN_MS);
+      }
     }
     return current;
   });
@@ -369,6 +464,11 @@ export function recordReviewGatewayAdmissibility(root = process.cwd(), laneOrRes
     outcome: admissible ? "schema-admitted" : "schema-rejected",
     admissibility: admissible ? "admissible" : "inadmissible",
     reason: rejectedClass,
+    failureClass: normalizedClass || null,
+    verdict: admissible ? "ADMISSIBLE" : (candidateLevel ? "SEMANTIC_MISS" : "INADMISSIBLE"),
+    candidateLevel,
+    countsTowardLaneCircuit: !admissible && !candidateLevel,
+    ...(identity.identityComplete || identity.allocationId || identity.candidateId ? {reviewUnit: identity} : {}),
   });
   return next;
 }
@@ -554,7 +654,17 @@ export async function dispatchReviewGatewayLane({
     cacheHit: false,
     reviewLane: {laneId: lane.laneId, gatewayId: lane.gatewayId, model: lane.model, actualModel},
   };
-  if (jsonMode && !rawJsonObject(result.text)) recordReviewGatewayAdmissibility(root, result, {admissible: false, reason: "invalid-json-object"});
+  if (jsonMode && !rawJsonObject(result.text)) {
+    const sealedUnit = Array.isArray(routeProvenance?.reviewUnits) && routeProvenance.reviewUnits.length === 1
+      ? routeProvenance.reviewUnits[0]
+      : routeProvenance?.reviewUnit || null;
+    recordReviewGatewayAdmissibility(root, result, {
+      admissible: false,
+      reason: "invalid-json-object",
+      failureClass: "MALFORMED_OUTPUT",
+      reviewUnit: sealedUnit,
+    });
+  }
   return result;
 }
 
