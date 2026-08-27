@@ -6180,6 +6180,12 @@ export class AutopilotSupervisor {
     const progress = job.state?.terminalRecoveryProgress || {};
     const priorHandoff = progress.sourceDeficiencyResidualHandoff || null;
     const summaryFileFor = relative => inside(relative);
+    // A persisted read-only summary may predate the current semantic contract. It is
+    // safe to reuse only when every provider-bound/projection row is still aligned with
+    // the current selections contract; stale media-review-v4/fa44 rows must be rebuilt,
+    // never rebound. Keep this separate from the plan identity so a contract-only repair
+    // does not trip the anti-loop occurrence counter.
+    let discardPersistedPlanForContractDrift = false;
     const validatePersistedHandoff = () => {
       if (!priorHandoff || typeof priorHandoff !== "object") return null;
       if (String(priorHandoff.recoveryId || "") !== String(manifest.recoveryId) || String(priorHandoff.batchHash || "").toLowerCase() !== currentBatch) return fail("residual-handoff-identity-mismatch", "persisted residual handoff belongs to another source recovery or batch");
@@ -6188,6 +6194,20 @@ export class AutopilotSupervisor {
       let summary;
       try { summary = readJson(summaryFile.file); } catch (error) { return fail("residual-handoff-summary-invalid", `persisted residual summary is unreadable: ${error.message}`); }
       if (summary.kind !== "s15-restored-residual-dispatch-summary-v1" || summary.status !== "read-only-plan" || summary.episode !== "EP002" || summary.stage !== "S15" || String(summary.batchHash || "").toLowerCase() !== currentBatch || summary.transmissionOpened !== false || Number(summary.providerCalls) !== 0 || Number(summary.networkRequests) !== 0 || summary.adaptiveWidening !== false || summary.broadReplayForbidden !== true || String(summary.planIdentity || "") !== String(priorHandoff.planIdentity || "")) return fail("residual-handoff-summary-identity-mismatch", "persisted residual summary is not the sealed current-batch plan");
+      const currentReviewContract = String(selectionsFile.value?.reviewContractSha256 || "").trim();
+      const projectedRows = [
+        ...(Array.isArray(summary.units) ? summary.units : []),
+        ...(Array.isArray(summary.imageSemanticUnits) ? summary.imageSemanticUnits : []),
+        ...(Array.isArray(summary.temporalVideoReviewUnits) ? summary.temporalVideoReviewUnits : []),
+        ...(Array.isArray(summary.lockedWinners) ? summary.lockedWinners : []),
+      ];
+      if (currentReviewContract && projectedRows.some(row => String(row?.reviewContract || "").trim() !== currentReviewContract)) {
+        // Rebuild against the current semantic contract. Do not feed the stale summary back as
+        // priorPlan: its plan identity intentionally excludes execution/projection metadata, so
+        // doing so would increment the anti-loop counter for a metadata-only correction.
+        discardPersistedPlanForContractDrift = true;
+        return null;
+      }
       // Metadata-only candidate/selection checkpoint changes may legitimately trigger a fresh
       // read-only plan.  If both bytes are unchanged, this is the idempotent restart path.
       if (String(priorHandoff.candidatesSha256 || "").toLowerCase() === candidatesFile.sha256 && String(priorHandoff.selectionsSha256 || "").toLowerCase() === selectionsFile.sha256) {
@@ -6199,12 +6219,10 @@ export class AutopilotSupervisor {
     if (persisted?.handled === false) return persisted;
     if (persisted?.handled) return persisted;
 
-    // The old selections checkpoint retains a legacy full review-contract hash.  That is
-    // immutable historical metadata, not a reason to bind new residual units to the stale
-    // contract.  The restored-residual planner consumes a stable semantic contract id while
-    // preserving the on-disk selection bytes unchanged.
+    // New residual units inherit the current semantic contract from the immutable selection
+    // checkpoint. Legacy evidence remains typed/stale in the planner and is never rebound by
+    // this handoff; the on-disk selection bytes are preserved unchanged.
     const planningSelections = JSON.parse(JSON.stringify(selectionsFile.value));
-    planningSelections.reviewContractSha256 = "media-review-v4";
     let planResult;
     try {
       planResult = buildS15RestoredResidualPlan({
@@ -6212,7 +6230,7 @@ export class AutopilotSupervisor {
         candidates: candidatesFile.value,
         selections: planningSelections,
         historyManifestRows,
-        priorPlan: priorHandoff?.summaryPath && summaryFileFor(priorHandoff.summaryPath) ? readJson(summaryFileFor(priorHandoff.summaryPath).file) : null,
+        priorPlan: discardPersistedPlanForContractDrift ? null : (priorHandoff?.summaryPath && summaryFileFor(priorHandoff.summaryPath) ? readJson(summaryFileFor(priorHandoff.summaryPath).file) : null),
         lookupVerdictsByContent: input => lookupLedgerVerdictsByContent(this.root, input),
       });
     } catch (error) {

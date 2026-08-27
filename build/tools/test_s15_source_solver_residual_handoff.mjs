@@ -17,6 +17,10 @@ const sourceEpisode = ["E", "P", "0", "0", "2"].join("");
 const sourceRecoveryId = [`S15R-${sourceEpisode}`, "fixture-current-batch"].join("-");
 const sourceRecoveryToken = [`s15-recovery-${sourceEpisode}`, "fixture-current-batch"].join("-");
 const frontierDigest = crypto.createHash("sha256").update(`${sourceRecoveryId}|frontier`).digest("hex");
+// Current S15 semantic contract used by the provider-bound bridge. Candidate rows intentionally
+// retain the historical named adapter contract below; the supervisor must project new units
+// from this current selection identity instead of rebinding that legacy metadata.
+const currentReviewContract = "ef0da07616c6eb932e3eef8df42b92af028895464ad9fd7996e4faa44a99693d";
 const imageAllocations = Array.from({length: 14}, (_, index) => `fixture_image_${String(index + 1).padStart(2, "0")}`);
 const temporalAllocations = Array.from({length: 2}, (_, index) => `fixture_temporal_${String(index + 1).padStart(2, "0")}`);
 const allocationIds = [...imageAllocations, ...temporalAllocations];
@@ -67,7 +71,7 @@ const selections = {
   schemaVersion: 2,
   episode: sourceEpisode,
   batchHash: currentBatchHash,
-  reviewContractSha256: "media-review-v4",
+  reviewContractSha256: currentReviewContract,
   candidateVerdicts: {},
   verifierExclusions: {entries: []},
   assignmentState: {
@@ -243,7 +247,7 @@ try {
   assert.equal(summary.networkRequests, 0);
   assert.equal(summary.units.length, 16);
   assert.ok(summary.units.every(unit => summary.unresolvedAllocationIds.includes(unit.allocationId)), "residual units must remain inside the current unresolved allocation projection");
-  assert.ok(summary.units.every(unit => unit.reviewContract === "media-review-v4"), "new units must use the stable semantic contract, not legacy fa44 evidence");
+  assert.ok(summary.units.every(unit => unit.reviewContract === currentReviewContract), "new units must use the current semantic contract, not legacy adapter metadata");
 
   const restartedJob = JSON.parse(fs.readFileSync(path.join(state.jobDir, "job.json"), "utf8"));
   const second = supervisor.handoffS15SourceSolverCompleteToRestoredResidual({dir: state.jobDir, job: restartedJob, manifestPath: state.manifestPath});
@@ -261,6 +265,55 @@ try {
   assert.equal(fs.existsSync(path.join(state.root, "assets/history/_review/typed_review_gap_recovery.continuation.json")), false, "legacy continuation is never revived by the handoff");
 } finally {
   cleanup(state);
+}
+
+// A persisted handoff may contain a summary created before the current semantic contract was
+// adopted. The supervisor must invalidate only that stale projection, rebuild the same exact
+// residual without incrementing the anti-loop occurrence, and make the repaired summary
+// restart-idempotent. No provider or network work is opened by this metadata-only correction.
+{
+  const state = fixture();
+  try {
+    const supervisor = controller(state.root);
+    const first = supervisor.handoffS15SourceSolverCompleteToRestoredResidual({dir: state.jobDir, job: state.job, manifestPath: state.manifestPath});
+    assert.equal(first.handled, true);
+    const summaryFile = path.join(state.root, first.summaryPath);
+    const stale = JSON.parse(fs.readFileSync(summaryFile, "utf8"));
+    const staleRows = rows => (Array.isArray(rows) ? rows : []).map(row => ({...row, reviewContract: "media-review-v4"}));
+    stale.units = staleRows(stale.units);
+    stale.imageSemanticUnits = staleRows(stale.imageSemanticUnits);
+    stale.temporalVideoReviewUnits = staleRows(stale.temporalVideoReviewUnits);
+    stale.lockedWinners = staleRows(stale.lockedWinners);
+    fs.writeFileSync(summaryFile, `${JSON.stringify(stale, null, 2)}\n`);
+    const staleSummarySha = sha(summaryFile);
+    const staleJobFile = path.join(state.jobDir, "job.json");
+    const staleJob = JSON.parse(fs.readFileSync(staleJobFile, "utf8"));
+    staleJob.state.terminalRecoveryProgress.sourceDeficiencyResidualHandoff.summarySha256 = sha(summaryFile);
+    fs.writeFileSync(staleJobFile, `${JSON.stringify(staleJob, null, 2)}\n`);
+
+    const rebuilt = supervisor.handoffS15SourceSolverCompleteToRestoredResidual({dir: state.jobDir, job: staleJob, manifestPath: state.manifestPath});
+    assert.equal(rebuilt.handled, true, `stale summary must be rebuilt: ${JSON.stringify(rebuilt)}`);
+    assert.equal(rebuilt.planIdentity, first.planIdentity, "contract-only summary repair preserves the exact plan identity");
+    assert.notEqual(rebuilt.summarySha256, staleSummarySha, "stale summary bytes are replaced by the current-contract projection");
+    const repaired = JSON.parse(fs.readFileSync(summaryFile, "utf8"));
+    assert.ok(repaired.units.every(unit => unit.reviewContract === currentReviewContract), "rebuilt units carry the current semantic contract");
+    assert.ok(repaired.imageSemanticUnits.every(unit => unit.reviewContract === currentReviewContract), "rebuilt image projection carries the current semantic contract");
+    assert.ok(repaired.temporalVideoReviewUnits.every(unit => unit.reviewContract === currentReviewContract), "rebuilt temporal projection carries the current semantic contract");
+    assert.ok(repaired.lockedWinners.every(unit => unit.reviewContract === currentReviewContract), "rebuilt locked projection carries the current semantic contract");
+    assert.equal(rebuilt.providerCalls, 0);
+    assert.equal(rebuilt.networkRequests, 0);
+    assert.equal(rebuilt.transmissionOpened, false);
+
+    const restarted = supervisor.handoffS15SourceSolverCompleteToRestoredResidual({dir: state.jobDir, job: JSON.parse(fs.readFileSync(staleJobFile, "utf8")), manifestPath: state.manifestPath});
+    assert.equal(restarted.handled, true);
+    assert.equal(restarted.idempotent, true, "repaired current-contract summary is restart-idempotent");
+    assert.equal(restarted.summarySha256, rebuilt.summarySha256);
+    assert.equal(restarted.providerCalls, 0);
+    assert.equal(restarted.networkRequests, 0);
+    assert.equal(restarted.transmissionOpened, false);
+  } finally {
+    cleanup(state);
+  }
 }
 
 {
