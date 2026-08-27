@@ -35,6 +35,8 @@ import {
 import { s15ExactParentAssignmentSha256 } from "./s15_exact_assignment_merge.mjs";
 import { loadEnv } from "./env.mjs";
 import { geminiBucketSetDigest, geminiConfiguredKeyBucketPairs } from "./llm_client.mjs";
+import { buildS15RestoredResidualPlan, persistS15RestoredResidualDispatchSummary } from "./s15_restored_residual_plan.mjs";
+import { lookupLedgerVerdictsByContent } from "./media_review_ledger.mjs";
 import {
   buildReviewAdmissibilityManifest,
   buildReviewExecutionManifest,
@@ -5995,6 +5997,207 @@ export class AutopilotSupervisor {
     });
     return compiled;
   }
+  /**
+   * Convert a completed source-successor solver into the current-batch restored-residual
+   * handoff.  The source DAG is intentionally terminal/idempotent; this boundary is the
+   * separate control-plane transition that prevents a completed source run from parking the
+   * supervisor forever or falling through to the historical bb48198 continuation.  It only
+   * reads the current candidate/selection/snapshot state and writes a closed, hash-bound plan
+   * marker; no provider or worker package is invoked here.
+   */
+  handoffS15SourceSolverCompleteToRestoredResidual({dir, job, manifestPath} = {}) {
+    const fail = (classification, reason) => ({
+      handled: false,
+      status: "s15-source-deficiency-residual-handoff-invalid",
+      classification,
+      reason,
+      workerCalls: 0,
+      providerCalls: 0,
+      networkRequests: 0,
+    });
+    if (job?.episode !== "EP002") return fail("episode-mismatch", "current-batch residual handoff is EP002-only");
+    const relativeManifest = String(manifestPath || job.state?.terminalRecoveryProgress?.sourceDeficiencySuccessorManifestPath || "").replaceAll("\\", "/");
+    const base = path.resolve(this.root);
+    const inside = relative => {
+      const normalized = String(relative || "").replaceAll("\\", "/");
+      const file = path.resolve(this.root, normalized);
+      if (!normalized || file === base || !file.startsWith(`${base}${path.sep}`) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return null;
+      return {relative: normalized, file};
+    };
+    const manifestFile = inside(relativeManifest);
+    if (!manifestFile) return fail("source-successor-manifest-missing", "source-successor manifest is missing or foreign");
+    let manifest;
+    try { manifest = readJson(manifestFile.file); } catch (error) { return fail("source-successor-manifest-invalid", `source-successor manifest is unreadable: ${error.message}`); }
+    const execution = manifest?.execution || {};
+    if (manifest.kind !== "s15-exact-deficiency-successor" || manifest.sourceOnly !== true || manifest.episode !== "EP002" || manifest.stage !== "S15" || execution.newOnlyFrontierStatus !== "solver-complete" || manifest.transmission?.opened !== false || Number(manifest.transmission?.providerCalls) !== 0 || !/^S15R-EP002-[A-Za-z0-9._:-]{8,200}$/.test(String(manifest.recoveryId || "")) || !manifest.recoveryToken || !/^[a-f0-9]{64}$/i.test(String(manifest.frontierDigest || "")))
+      return fail("source-successor-identity-invalid", "source-successor is not a closed current solver-complete DAG");
+    const expectedManifestSha = String(job.state?.terminalRecoveryProgress?.sourceDeficiencySuccessorManifestSha256 || "").toLowerCase();
+    if (expectedManifestSha && sha(manifestFile.file).toLowerCase() !== expectedManifestSha) return fail("source-successor-manifest-drift", "source-successor manifest bytes drifted");
+    const currentBatch = String(manifest.current?.batchHash || execution.resultingBatchHash || "").toLowerCase();
+    if (!/^[a-f0-9]{64}$/.test(currentBatch)) return fail("current-batch-missing", "source-successor does not carry a current candidate batch");
+    const readBoundJson = (relative, label) => {
+      const file = inside(relative);
+      if (!file) throw new Error(`${label} is missing or foreign`);
+      return { ...file, value: readJson(file.file), sha256: sha(file.file).toLowerCase() };
+    };
+    let candidatesFile;
+    let selectionsFile;
+    try {
+      candidatesFile = readBoundJson(manifest.current?.candidatesPath || "assets/history/_review/candidates.json", "current candidates");
+      selectionsFile = readBoundJson(manifest.current?.selectionsPath || "assets/history/_review/selections.json", "current selections");
+    } catch (error) {
+      return fail("current-state-missing", error.message);
+    }
+    if (String(candidatesFile.value?.batchHash || "").toLowerCase() !== currentBatch || computeBatchHash(candidatesFile.value).toLowerCase() !== currentBatch)
+      return fail("current-candidate-batch-mismatch", "current candidates are foreign or their batch hash drifted");
+    if (selectionsFile.value?.batchHash && String(selectionsFile.value.batchHash).toLowerCase() !== currentBatch)
+      return fail("current-selection-batch-mismatch", "current selections are foreign to the source-successor batch");
+
+    // Parent snapshots are immutable versioned checkpoints.  Select the highest numbered
+    // snapshot for this exact batch; never reconstruct from the historical broad continuation.
+    const snapshotDir = path.dirname(candidatesFile.file);
+    const snapshots = fs.readdirSync(snapshotDir)
+      .filter(name => /^s15_parent_assignment_snapshot\.v\d+\.json$/i.test(name))
+      .map(name => {
+        const file = path.join(snapshotDir, name);
+        try {
+          const value = readJson(file);
+          const version = Number(name.match(/\.v(\d+)\.json$/i)?.[1] || 0);
+          return value?.kind === "s15-parent-assignment-snapshot-v1" && value?.schemaVersion === 1 && value?.episode === "EP002" && String(value.currentBatchHash || "").toLowerCase() === currentBatch
+            ? {relative: path.relative(this.root, file).replaceAll("\\", "/"), file, value, version, sha256: sha(file).toLowerCase()}
+            : null;
+        } catch { return null; }
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.version - a.version || a.relative.localeCompare(b.relative));
+    const snapshotFile = snapshots[0];
+    if (!snapshotFile) return fail("parent-snapshot-missing", "no current-batch parent assignment snapshot is available");
+    let historyManifestRows = [];
+    const historyPath = inside("assets/history/history_manifest.json");
+    if (historyPath) {
+      try {
+        const history = readJson(historyPath.file);
+        historyManifestRows = Array.isArray(history) ? history : (Array.isArray(history?.assets) ? history.assets : []);
+      } catch (error) {
+        return fail("history-manifest-invalid", `history manifest is unreadable: ${error.message}`);
+      }
+    }
+    const progress = job.state?.terminalRecoveryProgress || {};
+    const priorHandoff = progress.sourceDeficiencyResidualHandoff || null;
+    const summaryFileFor = relative => inside(relative);
+    const validatePersistedHandoff = () => {
+      if (!priorHandoff || typeof priorHandoff !== "object") return null;
+      if (String(priorHandoff.recoveryId || "") !== String(manifest.recoveryId) || String(priorHandoff.batchHash || "").toLowerCase() !== currentBatch) return fail("residual-handoff-identity-mismatch", "persisted residual handoff belongs to another source recovery or batch");
+      const summaryFile = summaryFileFor(priorHandoff.summaryPath);
+      if (!summaryFile || !/^[a-f0-9]{64}$/.test(String(priorHandoff.summarySha256 || "").toLowerCase()) || sha(summaryFile.file).toLowerCase() !== String(priorHandoff.summarySha256).toLowerCase()) return fail("residual-handoff-summary-drift", "persisted residual summary is missing or drifted");
+      let summary;
+      try { summary = readJson(summaryFile.file); } catch (error) { return fail("residual-handoff-summary-invalid", `persisted residual summary is unreadable: ${error.message}`); }
+      if (summary.kind !== "s15-restored-residual-dispatch-summary-v1" || summary.status !== "read-only-plan" || summary.episode !== "EP002" || summary.stage !== "S15" || String(summary.batchHash || "").toLowerCase() !== currentBatch || summary.transmissionOpened !== false || Number(summary.providerCalls) !== 0 || Number(summary.networkRequests) !== 0 || summary.adaptiveWidening !== false || summary.broadReplayForbidden !== true || String(summary.planIdentity || "") !== String(priorHandoff.planIdentity || "")) return fail("residual-handoff-summary-identity-mismatch", "persisted residual summary is not the sealed current-batch plan");
+      // Metadata-only candidate/selection checkpoint changes may legitimately trigger a fresh
+      // read-only plan.  If both bytes are unchanged, this is the idempotent restart path.
+      if (String(priorHandoff.candidatesSha256 || "").toLowerCase() === candidatesFile.sha256 && String(priorHandoff.selectionsSha256 || "").toLowerCase() === selectionsFile.sha256) {
+        return {handled: true, status: priorHandoff.status || "s15-source-deficiency-restored-residual-review-pending", workerCalls: 0, providerCalls: 0, networkRequests: 0, transmissionOpened: false, manifestPath: relativeManifest, summaryPath: summaryFile.relative, summarySha256: String(priorHandoff.summarySha256).toLowerCase(), planIdentity: summary.planIdentity, counts: summary.counts || {units: 0, imageSemantic: 0, temporalVideoReview: 0, lockedWinners: 0}, idempotent: true};
+      }
+      return null;
+    };
+    const persisted = validatePersistedHandoff();
+    if (persisted?.handled === false) return persisted;
+    if (persisted?.handled) return persisted;
+
+    // The old selections checkpoint retains a legacy full review-contract hash.  That is
+    // immutable historical metadata, not a reason to bind new residual units to the stale
+    // contract.  The restored-residual planner consumes a stable semantic contract id while
+    // preserving the on-disk selection bytes unchanged.
+    const planningSelections = JSON.parse(JSON.stringify(selectionsFile.value));
+    planningSelections.reviewContractSha256 = "media-review-v4";
+    let planResult;
+    try {
+      planResult = buildS15RestoredResidualPlan({
+        snapshot: snapshotFile.value,
+        candidates: candidatesFile.value,
+        selections: planningSelections,
+        historyManifestRows,
+        priorPlan: priorHandoff?.summaryPath && summaryFileFor(priorHandoff.summaryPath) ? readJson(summaryFileFor(priorHandoff.summaryPath).file) : null,
+        lookupVerdictsByContent: input => lookupLedgerVerdictsByContent(this.root, input),
+      });
+    } catch (error) {
+      return fail("residual-plan-build-failed", error.message);
+    }
+    const summaryPath = String(priorHandoff?.summaryPath || `build/runtime/maintenance/s15_restored_residual_dispatch_summary.${manifest.recoveryId}.json`).replaceAll("\\", "/");
+    let written;
+    try { written = persistS15RestoredResidualDispatchSummary({root: this.root, summary: planResult.summary, file: summaryPath}); }
+    catch (error) { return fail("residual-plan-persist-failed", error.message); }
+    const handoffStatus = planResult.status === "strategy-dead"
+      ? "s15-source-deficiency-restored-residual-strategy-dead"
+      : planResult.summary.units.length
+        ? "s15-source-deficiency-restored-residual-review-pending"
+        : "s15-source-deficiency-restored-residual-plan-ready";
+    const marker = {
+      kind: "s15-source-deficiency-restored-residual-handoff-v1",
+      recoveryId: manifest.recoveryId,
+      recoveryToken: manifest.recoveryToken,
+      frontierDigest: String(manifest.frontierDigest).toLowerCase(),
+      batchHash: currentBatch,
+      snapshotPath: snapshotFile.relative,
+      snapshotSha256: snapshotFile.sha256,
+      candidatesPath: candidatesFile.relative,
+      candidatesSha256: candidatesFile.sha256,
+      selectionsPath: selectionsFile.relative,
+      selectionsSha256: selectionsFile.sha256,
+      summaryPath: written.path,
+      summarySha256: written.sha256,
+      planIdentity: planResult.planIdentity,
+      status: handoffStatus,
+      counts: planResult.summary.counts || {units: 0, imageSemantic: 0, temporalVideoReview: 0, lockedWinners: 0},
+      transmissionOpened: false,
+      providerCalls: 0,
+      networkRequests: 0,
+      broadReplayForbidden: true,
+      adaptiveWidening: false,
+      recordedAt: this.timestamp(),
+    };
+    const currentJob = json(path.join(dir, "job.json"));
+    this.persist(dir, currentJob, {
+      status: "claimed",
+      failure: null,
+      deferredWorker: {
+        status: handoffStatus,
+        nextEligibleAt: null,
+        provider: null,
+        reason: "source-successor solver completed; current-batch restored residual is sealed without transmission",
+        recoveryId: manifest.recoveryId,
+        recoveryToken: manifest.recoveryToken,
+        frontierDigest: manifest.frontierDigest,
+        batchHash: currentBatch,
+        summaryPath: written.path,
+        summarySha256: written.sha256,
+        planIdentity: planResult.planIdentity,
+        counts: marker.counts,
+        transmissionOpened: false,
+        providerCalls: 0,
+        networkRequests: 0,
+        recordedAt: this.timestamp(),
+      },
+      terminalRecoveryProgress: {
+        ...(currentJob.state?.terminalRecoveryProgress || {}),
+        sourceDeficiencyResidualHandoff: marker,
+        sourceDeficiencyResidualPlanPath: written.path,
+        sourceDeficiencyResidualPlanSha256: written.sha256,
+      },
+      qualityGapRecovery: {
+        ...(currentJob.state?.qualityGapRecovery || {}),
+        typedRecovery: {
+          ...(currentJob.state?.qualityGapRecovery?.typedRecovery || {}),
+          status: handoffStatus,
+          sourceDeficiencyResidualHandoff: marker,
+          residualPlanPath: written.path,
+          residualPlanSha256: written.sha256,
+          recordedAt: this.timestamp(),
+        },
+      },
+    });
+    return {handled: true, status: handoffStatus, workerCalls: 0, providerCalls: 0, networkRequests: 0, manifestPath: relativeManifest, summaryPath: written.path, summarySha256: written.sha256, planIdentity: planResult.planIdentity, counts: marker.counts, exactMissingUnits: planResult.summary.units.length, transmissionOpened: false};
+  }
   executeS15SolverSourceDeficiencyDag({dir, job} = {}) {
     const progress = job?.state?.terminalRecoveryProgress || {};
     const manifestPath = String(progress.sourceDeficiencySuccessorManifestPath || progress.manifestPath || "").replaceAll("\\", "/");
@@ -7880,6 +8083,18 @@ export class AutopilotSupervisor {
       if (!sourceDag?.handled) {
         this.persist(dir, job, {status: "repair-required", failure: {classification: "blocked-recovery-evidence", stage: "S15", message: sourceDag?.reason || "source-deficiency successor DAG is not runnable", recordedAt: this.timestamp()}});
         return {status: "repair-required", stage: "S15", reason: "s15-source-deficiency-successor-dag-invalid", error: sourceDag?.reason};
+      }
+      // Source work is intentionally terminal once its exact new-only solver completes.  The
+      // global S15 state still has a separate current-batch residual, so hand it to the sealed
+      // restored-residual planner before returning.  This transition is idempotent and remains
+      // transmission-closed; it must never fall through to the historical bb48198 continuation.
+      if (sourceDag.status === "s15-source-deficiency-solver-complete") {
+        const residualHandoff = this.handoffS15SourceSolverCompleteToRestoredResidual({dir, job, manifestPath: sourceDag.manifestPath});
+        if (!residualHandoff?.handled) {
+          this.persist(dir, job, {status: "repair-required", failure: {classification: "blocked-recovery-evidence", stage: "S15", message: residualHandoff?.reason || "current-batch restored residual handoff is not runnable", recordedAt: this.timestamp()}});
+          return {status: "repair-required", stage: "S15", reason: "s15-source-deficiency-residual-handoff-invalid", error: residualHandoff?.reason, classification: residualHandoff?.classification};
+        }
+        return {status: residualHandoff.status, stage: "S15", workerCalls: residualHandoff.workerCalls || 0, providerCalls: residualHandoff.providerCalls || 0, networkRequests: residualHandoff.networkRequests || 0, manifestPath: residualHandoff.manifestPath, summaryPath: residualHandoff.summaryPath, summarySha256: residualHandoff.summarySha256, planIdentity: residualHandoff.planIdentity, counts: residualHandoff.counts, exactMissingUnits: residualHandoff.exactMissingUnits, idempotent: residualHandoff.idempotent === true, transmissionOpened: false};
       }
       return {status: sourceDag.status, stage: "S15", workerCalls: sourceDag.workerCalls || 0, providerCalls: sourceDag.providerCalls || 0, manifestPath: sourceDag.manifestPath, sourceReadyCount: sourceDag.sourceReadyCount || 0, frontierReady: sourceDag.frontierReady || false, frontierRows: sourceDag.frontierRows || 0};
     }

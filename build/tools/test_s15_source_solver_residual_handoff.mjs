@@ -1,0 +1,122 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
+
+const sourceRoot = process.cwd();
+const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const copy = (root, relative) => {
+  const source = path.join(sourceRoot, relative);
+  const target = path.join(root, relative);
+  fs.mkdirSync(path.dirname(target), {recursive: true});
+  fs.copyFileSync(source, target);
+  return target;
+};
+
+function fixture() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-source-solver-residual-handoff-"));
+  const manifestPath = "assets/history/_review/s15_deficiency_successor.S15R-EP002-98a04ed0a398eb7a6f58a2868a484d42.json";
+  const copied = [
+    "assets/history/_review/candidates.json",
+    "assets/history/_review/selections.json",
+    "assets/history/_review/history_manifest.json",
+    "assets/history/_review/s15_parent_assignment_snapshot.v6.json",
+    "assets/history/media_review_ledger.sqlite3",
+    manifestPath,
+  ];
+  // The history manifest lives one directory above the review artifacts in production.
+  copied[2] = "assets/history/history_manifest.json";
+  for (const relative of copied) copy(root, relative);
+  const manifestFile = path.join(root, manifestPath);
+  const manifestSha256 = sha(manifestFile);
+  const jobDir = path.join(root, "production", "jobs", "handoff-fixture");
+  fs.mkdirSync(jobDir, {recursive: true});
+  const job = {
+    episode: "EP002",
+    jobId: "handoff-fixture",
+    inputs: {audio: "input.wav", script: "input.txt"},
+    state: {
+      status: "claimed",
+      terminalRecoveryProgress: {
+        sourceDeficiencySuccessorManifestPath: manifestPath,
+        sourceDeficiencySuccessorManifestSha256: manifestSha256,
+        sourceDeficiencySuccessorCompiledAt: "2026-08-26T20:59:01.473Z",
+      },
+    },
+  };
+  fs.writeFileSync(path.join(jobDir, "job.json"), `${JSON.stringify(job, null, 2)}\n`);
+  fs.writeFileSync(path.join(jobDir, "input.wav"), "fixture");
+  fs.writeFileSync(path.join(jobDir, "input.txt"), "fixture");
+  return {root, jobDir, manifestPath, job};
+}
+
+function controller(root) {
+  const supervisor = Object.create(AutopilotSupervisor.prototype);
+  supervisor.root = root;
+  supervisor.processId = 9901;
+  supervisor.timestamp = () => "2026-08-27T00:00:00.000Z";
+  supervisor.persist = (dir, job, patch) => {
+    job.state = {...(job.state || {}), ...patch, updatedAt: supervisor.timestamp(), heartbeatAt: supervisor.timestamp()};
+    fs.writeFileSync(path.join(dir, "job.json"), `${JSON.stringify(job, null, 2)}\n`);
+  };
+  return supervisor;
+}
+
+const state = fixture();
+try {
+  const supervisor = controller(state.root);
+  const first = supervisor.handoffS15SourceSolverCompleteToRestoredResidual({dir: state.jobDir, job: state.job, manifestPath: state.manifestPath});
+  assert.equal(first.handled, true, `current-batch handoff must be handled: ${JSON.stringify(first)}`);
+  assert.equal(first.status, "s15-source-deficiency-restored-residual-review-pending");
+  assert.equal(first.providerCalls, 0);
+  assert.equal(first.networkRequests, 0);
+  assert.equal(first.transmissionOpened, false);
+  // This isolated fixture intentionally has no shared cross-project ledger, so the exact
+  // current residual is sixteen units.  The live EP002 ledger may provider-free reuse one of
+  // these rows (15 units); either way the handoff remains bounded to the current 30 unresolved
+  // allocations and never reconstructs the historical ~1,060-unit universe.
+  assert.equal(first.counts.units, 16, "the handoff must expose only the bounded current residual, not the historical broad universe");
+  assert.equal(first.counts.imageSemantic, 14);
+  assert.equal(first.counts.temporalVideoReview, 2);
+
+  const persistedJob = JSON.parse(fs.readFileSync(path.join(state.jobDir, "job.json"), "utf8"));
+  const marker = persistedJob.state.terminalRecoveryProgress.sourceDeficiencyResidualHandoff;
+  assert.equal(marker.batchHash, "b84d0e100376c2f5a7663076a26d6bb588051096d4773208af905b125e1080df");
+  assert.equal(marker.summaryPath, first.summaryPath);
+  assert.equal(marker.summarySha256, first.summarySha256);
+  assert.equal(marker.broadReplayForbidden, true);
+  assert.equal(marker.adaptiveWidening, false);
+  const summary = JSON.parse(fs.readFileSync(path.join(state.root, marker.summaryPath), "utf8"));
+  assert.equal(summary.kind, "s15-restored-residual-dispatch-summary-v1");
+  assert.equal(summary.transmissionOpened, false);
+  assert.equal(summary.providerCalls, 0);
+  assert.equal(summary.networkRequests, 0);
+  assert.equal(summary.units.length, 16);
+  assert.ok(summary.units.every(unit => summary.unresolvedAllocationIds.includes(unit.allocationId)), "residual units must remain inside the current unresolved allocation projection");
+  assert.ok(summary.units.every(unit => unit.reviewContract === "media-review-v4"), "new units must use the stable semantic contract, not legacy fa44 evidence");
+
+  const restartedJob = JSON.parse(fs.readFileSync(path.join(state.jobDir, "job.json"), "utf8"));
+  const second = supervisor.handoffS15SourceSolverCompleteToRestoredResidual({dir: state.jobDir, job: restartedJob, manifestPath: state.manifestPath});
+  assert.equal(second.handled, true);
+  assert.equal(second.idempotent, true, "restart must reuse the sealed current-batch handoff");
+  assert.equal(second.planIdentity, first.planIdentity);
+  assert.equal(second.summarySha256, first.summarySha256);
+  assert.equal(second.providerCalls, 0);
+  assert.equal(second.networkRequests, 0);
+  assert.equal(second.transmissionOpened, false);
+  const restartedMarker = JSON.parse(fs.readFileSync(path.join(state.jobDir, "job.json"), "utf8")).state.terminalRecoveryProgress.sourceDeficiencyResidualHandoff;
+  assert.equal(restartedMarker.summarySha256, marker.summarySha256);
+  assert.equal(restartedMarker.recoveryId, marker.recoveryId);
+  assert.equal(restartedMarker.batchHash, marker.batchHash);
+  assert.equal(fs.existsSync(path.join(state.root, "assets/history/_review/typed_review_gap_recovery.continuation.json")), false, "legacy continuation is never revived by the handoff");
+} finally {
+  // node:sqlite keeps the isolated read-only connection cached for the process lifetime on
+  // Windows.  Best-effort cleanup is sufficient; the fixture remains outside the repository.
+  try { fs.rmSync(state.root, {recursive: true, force: true, maxRetries: 3, retryDelay: 25}); } catch {}
+}
+
+console.log("test_s15_source_solver_residual_handoff: PASS (bounded current-batch residual handoff, image/temporal partition, zero egress, restart-idempotent, no legacy replay)");
