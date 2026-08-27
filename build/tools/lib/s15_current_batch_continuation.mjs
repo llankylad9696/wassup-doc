@@ -133,9 +133,8 @@ function validateCurrentState({root, sourceManifest, candidatesPath, selectionsP
   const declaredSelectionEpisodes = collectDeclaredEpisodes(selections.value);
   if (declaredSelectionEpisodes.some(selectionEpisode => selectionEpisode !== episode))
     fail("current selections are foreign to the completed source episode");
-  const selectionBatchBindings = [selections.value?.batchHash, selections.value?.assignmentState?.candidateBatchHash]
-    .filter(binding => text(binding));
-  if (!selectionBatchBindings.length || selectionBatchBindings.some(binding => lower(binding) !== batchHash))
+  const selectionBatchBindings = [selections.value?.batchHash, selections.value?.assignmentState?.candidateBatchHash];
+  if (selectionBatchBindings.some(binding => !text(binding) || lower(binding) !== batchHash))
     fail("current selections are foreign to the candidate batch");
   const sourceBatch = assertHash(sourceManifest.current?.batchHash || sourceManifest.execution?.resultingBatchHash, "source successor batch hash");
   if (sourceBatch !== batchHash) fail("current candidate batch differs from completed source successor batch");

@@ -213,6 +213,32 @@ assert.equal(missingEpisodeContinuation.ok, true);
 assert.equal(missingEpisodeContinuation.providerCalls, 0);
 assert.equal(missingEpisodeContinuation.networkRequests, 0);
 
+const missingTopLevelBatchBinding = fixture();
+delete missingTopLevelBatchBinding.selections.batchHash;
+write(missingTopLevelBatchBinding.root, selectionsPath, missingTopLevelBatchBinding.selections);
+assert.throws(() => prepareS15CurrentBatchContinuation({
+  root: missingTopLevelBatchBinding.root,
+  sourceManifestPath: sourcePath,
+  sourceManifestSha256: fileSha(missingTopLevelBatchBinding.sourceFile),
+  candidatesPath,
+  selectionsPath,
+  snapshotPath,
+  outputPath: "assets/history/_review/s15_current_batch_continuation.missing-top-level-batch.fixture.json",
+}), /current selections are foreign to the candidate batch/);
+
+const missingAssignmentBatchBinding = fixture();
+delete missingAssignmentBatchBinding.selections.assignmentState.candidateBatchHash;
+write(missingAssignmentBatchBinding.root, selectionsPath, missingAssignmentBatchBinding.selections);
+assert.throws(() => prepareS15CurrentBatchContinuation({
+  root: missingAssignmentBatchBinding.root,
+  sourceManifestPath: sourcePath,
+  sourceManifestSha256: fileSha(missingAssignmentBatchBinding.sourceFile),
+  candidatesPath,
+  selectionsPath,
+  snapshotPath,
+  outputPath: "assets/history/_review/s15_current_batch_continuation.missing-assignment-batch.fixture.json",
+}), /current selections are foreign to the candidate batch/);
+
 const foreignSelectionEpisode = fixture();
 foreignSelectionEpisode.selections.assignmentState.episode = "EP999";
 write(foreignSelectionEpisode.root, selectionsPath, foreignSelectionEpisode.selections);
@@ -287,6 +313,8 @@ void foreignSourceFile;
 
 try { fs.rmSync(state.root, {recursive: true, force: true, maxRetries: 3, retryDelay: 25}); } catch {}
 try { fs.rmSync(missingSelectionEpisode.root, {recursive: true, force: true, maxRetries: 3, retryDelay: 25}); } catch {}
+try { fs.rmSync(missingTopLevelBatchBinding.root, {recursive: true, force: true, maxRetries: 3, retryDelay: 25}); } catch {}
+try { fs.rmSync(missingAssignmentBatchBinding.root, {recursive: true, force: true, maxRetries: 3, retryDelay: 25}); } catch {}
 try { fs.rmSync(foreignSelectionEpisode.root, {recursive: true, force: true, maxRetries: 3, retryDelay: 25}); } catch {}
 try { fs.rmSync(foreignRoot, {recursive: true, force: true, maxRetries: 3, retryDelay: 25}); } catch {}
 console.log("test_s15_current_batch_continuation: PASS");
