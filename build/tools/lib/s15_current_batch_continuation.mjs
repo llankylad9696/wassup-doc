@@ -110,14 +110,32 @@ function chooseSnapshot({root, snapshotPath, batchHash, episode}) {
   return rows[0];
 }
 
+function collectDeclaredEpisodes(value, output = []) {
+  if (!value || typeof value !== "object") return output;
+  if (Array.isArray(value)) {
+    for (const entry of value) collectDeclaredEpisodes(entry, output);
+    return output;
+  }
+  for (const [key, entry] of Object.entries(value)) {
+    if (key.toLowerCase() === "episode") output.push(text(entry).toUpperCase());
+    collectDeclaredEpisodes(entry, output);
+  }
+  return output;
+}
+
 function validateCurrentState({root, sourceManifest, candidatesPath, selectionsPath, snapshotPath}) {
   const candidates = readJson(root, candidatesPath, "current candidates");
   const selections = readJson(root, selectionsPath, "current selections");
   const batchHash = assertHash(candidates.value?.batchHash, "current candidate batch hash");
   if (computeBatchHash(candidates.value).toLowerCase() !== batchHash) fail("current candidate batch hash does not reproduce its bytes");
   const episode = text(sourceManifest?.episode).toUpperCase();
-  if (text(candidates.value?.episode).toUpperCase() !== episode || text(selections.value?.episode).toUpperCase() !== episode) fail("current state is foreign to the completed source episode");
-  if (lower(selections.value?.batchHash || selections.value?.assignmentState?.candidateBatchHash) !== batchHash)
+  if (text(candidates.value?.episode).toUpperCase() !== episode) fail("current state is foreign to the completed source episode");
+  const declaredSelectionEpisodes = collectDeclaredEpisodes(selections.value);
+  if (declaredSelectionEpisodes.some(selectionEpisode => selectionEpisode !== episode))
+    fail("current selections are foreign to the completed source episode");
+  const selectionBatchBindings = [selections.value?.batchHash, selections.value?.assignmentState?.candidateBatchHash]
+    .filter(binding => text(binding));
+  if (!selectionBatchBindings.length || selectionBatchBindings.some(binding => lower(binding) !== batchHash))
     fail("current selections are foreign to the candidate batch");
   const sourceBatch = assertHash(sourceManifest.current?.batchHash || sourceManifest.execution?.resultingBatchHash, "source successor batch hash");
   if (sourceBatch !== batchHash) fail("current candidate batch differs from completed source successor batch");

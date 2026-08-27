@@ -194,6 +194,38 @@ assert.deepEqual(second.manifest.current, first.manifest.current);
 assert.equal(loadWorkOrderStore({root: state.root, episode, jobId: "fixture-job"}).orders[first.orderIds[0]].status, "ready");
 assert.deepEqual(fs.readFileSync(state.sourceFile), oldSourceBytes);
 
+// The production selections checkpoint predates the top-level episode field.  It
+// remains safe to continue only when every declared nested episode (if any) and
+// both current-batch bindings agree with the source manifest/candidate batch.
+const missingSelectionEpisode = fixture();
+delete missingSelectionEpisode.selections.episode;
+write(missingSelectionEpisode.root, selectionsPath, missingSelectionEpisode.selections);
+const missingEpisodeContinuation = prepareS15CurrentBatchContinuation({
+  root: missingSelectionEpisode.root,
+  sourceManifestPath: sourcePath,
+  sourceManifestSha256: fileSha(missingSelectionEpisode.sourceFile),
+  candidatesPath,
+  selectionsPath,
+  snapshotPath,
+  outputPath: "assets/history/_review/s15_current_batch_continuation.missing-episode.fixture.json",
+});
+assert.equal(missingEpisodeContinuation.ok, true);
+assert.equal(missingEpisodeContinuation.providerCalls, 0);
+assert.equal(missingEpisodeContinuation.networkRequests, 0);
+
+const foreignSelectionEpisode = fixture();
+foreignSelectionEpisode.selections.assignmentState.episode = "EP999";
+write(foreignSelectionEpisode.root, selectionsPath, foreignSelectionEpisode.selections);
+assert.throws(() => prepareS15CurrentBatchContinuation({
+  root: foreignSelectionEpisode.root,
+  sourceManifestPath: sourcePath,
+  sourceManifestSha256: fileSha(foreignSelectionEpisode.sourceFile),
+  candidatesPath,
+  selectionsPath,
+  snapshotPath,
+  outputPath: "assets/history/_review/s15_current_batch_continuation.foreign-episode.fixture.json",
+}), /current selections are foreign to the completed source episode/);
+
 // The canonical supervisor takes the same path when the completed source generation's
 // selection bytes are stale: it creates/reuses the fresh continuation before planning,
 // without opening transmission or mutating the old source receipt.
@@ -254,5 +286,7 @@ assert.throws(() => prepareS15CurrentBatchContinuation({root: foreignRoot, sourc
 void foreignSourceFile;
 
 try { fs.rmSync(state.root, {recursive: true, force: true, maxRetries: 3, retryDelay: 25}); } catch {}
+try { fs.rmSync(missingSelectionEpisode.root, {recursive: true, force: true, maxRetries: 3, retryDelay: 25}); } catch {}
+try { fs.rmSync(foreignSelectionEpisode.root, {recursive: true, force: true, maxRetries: 3, retryDelay: 25}); } catch {}
 try { fs.rmSync(foreignRoot, {recursive: true, force: true, maxRetries: 3, retryDelay: 25}); } catch {}
 console.log("test_s15_current_batch_continuation: PASS");
