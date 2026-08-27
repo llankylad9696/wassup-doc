@@ -6035,6 +6035,11 @@ export class AutopilotSupervisor {
     if (!manifestFile) return fail("source-successor-manifest-missing", "source-successor manifest is missing or foreign");
     let manifest;
     try { manifest = readJson(manifestFile.file); } catch (error) { return fail("source-successor-manifest-invalid", `source-successor manifest is unreadable: ${error.message}`); }
+    // Keep the immutable source identity before `manifest` is optionally replaced by a fresh
+    // current-batch continuation below.  The child continuation must never be confused with
+    // the source generation when validating a superseded prior handoff.
+    const sourceSuccessorRecoveryId = String(manifest.recoveryId || "");
+    const sourceSuccessorFrontierDigest = String(manifest.frontierDigest || "").toLowerCase();
     const execution = manifest?.execution || {};
     if (manifest.kind !== "s15-exact-deficiency-successor" || manifest.sourceOnly !== true || manifest.episode !== "EP002" || manifest.stage !== "S15" || execution.newOnlyFrontierStatus !== "solver-complete" || manifest.transmission?.opened !== false || Number(manifest.transmission?.providerCalls) !== 0 || !/^S15R-EP002-[A-Za-z0-9._:-]{8,200}$/.test(String(manifest.recoveryId || "")) || !manifest.recoveryToken || !/^[a-f0-9]{64}$/i.test(String(manifest.frontierDigest || "")))
       return fail("source-successor-identity-invalid", "source-successor is not a closed current solver-complete DAG");
@@ -6186,6 +6191,44 @@ export class AutopilotSupervisor {
     const progress = job.state?.terminalRecoveryProgress || {};
     const priorHandoff = progress.sourceDeficiencyResidualHandoff || null;
     const summaryFileFor = relative => inside(relative);
+    // A restored-residual projection is a child of the immutable source-successor, not the
+    // source-successor itself.  The prior handoff therefore legitimately carries a distinct
+    // current-batch continuation recovery id.  Keep the source identity explicit so a stale
+    // child projection can be superseded only when its immutable continuation still proves the
+    // same source generation/batch; an arbitrary foreign id must remain fail-closed.
+    const sourceSuccessorIdentity = {
+      path: manifestFile.relative,
+      sha256: sha(manifestFile.file).toLowerCase(),
+      recoveryId: sourceSuccessorRecoveryId,
+      frontierDigest: sourceSuccessorFrontierDigest,
+    };
+    const priorHandoffContinuation = (() => {
+      if (!priorHandoff || typeof priorHandoff !== "object") return null;
+      const continuationPath = String(priorHandoff.continuationManifestPath || "").replaceAll("\\", "/");
+      const continuationFile = continuationPath ? inside(continuationPath) : null;
+      if (!continuationFile || !/^[a-f0-9]{64}$/i.test(String(priorHandoff.continuationManifestSha256 || ""))) return null;
+      try {
+        const continuation = readJson(continuationFile.file);
+        const source = continuation?.source || {};
+        const valid = continuation?.kind === "s15-current-batch-restored-residual-continuation-v1" &&
+          continuation?.schemaVersion === 1 && continuation?.status === "prepared" &&
+          continuation?.episode === job.episode && continuation?.stage === "S15" &&
+          continuation?.purpose === "restored-residual" && continuation?.scope?.exactCurrentBatch === true &&
+          continuation?.scope?.broadReplayForbidden === true && continuation?.scope?.adaptiveWidening === false &&
+          continuation?.transmission?.opened === false && Number(continuation?.transmission?.providerCalls || 0) === 0 &&
+          Number(continuation?.transmission?.networkRequests || 0) === 0 && source?.immutable === true &&
+          String(source.manifestPath || "").replaceAll("\\", "/") === sourceSuccessorIdentity.path &&
+          String(source.manifestSha256 || "").toLowerCase() === sourceSuccessorIdentity.sha256 &&
+          String(source.recoveryId || "") === sourceSuccessorIdentity.recoveryId &&
+          String(source.frontierDigest || "").toLowerCase() === sourceSuccessorIdentity.frontierDigest &&
+          String(continuation.current?.batchHash || "").toLowerCase() === currentBatch &&
+          String(continuation.recoveryId || "") === String(priorHandoff.recoveryId || "") &&
+          String(continuation.recoveryToken || "") === String(priorHandoff.recoveryToken || "") &&
+          String(continuation.frontierDigest || "").toLowerCase() === String(priorHandoff.frontierDigest || "").toLowerCase() &&
+          sha(continuationFile.file).toLowerCase() === String(priorHandoff.continuationManifestSha256).toLowerCase();
+        return valid ? {continuation, file: continuationFile} : null;
+      } catch { return null; }
+    })();
     // A persisted read-only summary may predate the current semantic contract. It is
     // safe to reuse only when every provider-bound/projection row is still aligned with
     // the current selections contract; stale media-review-v4/fa44 rows must be rebuilt,
@@ -6195,7 +6238,55 @@ export class AutopilotSupervisor {
     let canonicalOrphanPlan = null;
     const validatePersistedHandoff = () => {
       if (!priorHandoff || typeof priorHandoff !== "object") return null;
-      if (String(priorHandoff.recoveryId || "") !== String(manifest.recoveryId) || String(priorHandoff.batchHash || "").toLowerCase() !== currentBatch) return fail("residual-handoff-identity-mismatch", "persisted residual handoff belongs to another source recovery or batch");
+      const recoveryMatches = String(priorHandoff.recoveryId || "") === String(manifest.recoveryId || "");
+      const sameSourceContinuation = Boolean(priorHandoffContinuation);
+      const currentStateMatches = sameSourceContinuation &&
+        String(priorHandoff.batchHash || "").toLowerCase() === currentBatch &&
+        String(priorHandoff.candidatesSha256 || "").toLowerCase() === candidatesFile.sha256 &&
+        String(priorHandoff.selectionsSha256 || "").toLowerCase() === selectionsFile.sha256 &&
+        (!priorHandoff.snapshotSha256 || String(priorHandoff.snapshotSha256 || "").toLowerCase() === snapshotFile.sha256);
+      if (String(priorHandoff.batchHash || "").toLowerCase() !== currentBatch || (!recoveryMatches && !sameSourceContinuation)) return fail("residual-handoff-identity-mismatch", "persisted residual handoff belongs to another source recovery or batch");
+      // A prior current-batch child may be superseded when its sealed selection/snapshot bytes
+      // no longer match the live source-successor state.  Preserve its immutable summary/history,
+      // but rebuild the exact residual from current bytes instead of treating the old projection
+      // as runnable.  The source relation above is the proof that this is a predecessor, not a
+      // foreign recovery id.
+      if (!recoveryMatches && sameSourceContinuation && !currentStateMatches) {
+        discardPersistedPlanForContractDrift = true;
+        // If the source manifest's selection seal still matches the live checkpoint, the normal
+        // stale-selection branch above has not minted a fresh child yet.  Bind one now so the
+        // rebuilt plan never reuses the predecessor's continuation work-order identity.
+        if (!currentBatchContinuation) {
+          try {
+            currentBatchContinuation = prepareS15CurrentBatchContinuation({
+              root: this.root,
+              sourceManifestPath: sourceSuccessorIdentity.path,
+              sourceManifestSha256: sourceSuccessorIdentity.sha256,
+              candidatesPath: manifest.current?.candidatesPath || "assets/history/_review/candidates.json",
+              selectionsPath: manifest.current?.selectionsPath || "assets/history/_review/selections.json",
+              jobId: job.jobId,
+              now: () => this.timestamp(),
+            });
+            manifest = {
+              ...manifest,
+              recoveryId: currentBatchContinuation.manifest.recoveryId,
+              recoveryToken: currentBatchContinuation.manifest.recoveryToken,
+              frontierDigest: currentBatchContinuation.manifest.frontierDigest,
+              current: {...manifest.current, ...currentBatchContinuation.manifest.current},
+              currentBatchContinuation: {
+                manifestPath: currentBatchContinuation.manifestPath,
+                manifestSha256: currentBatchContinuation.manifestSha256,
+                sourceManifestPath: sourceSuccessorIdentity.path,
+                sourceManifestSha256: sourceSuccessorIdentity.sha256,
+              },
+            };
+            relativeManifest = currentBatchContinuation.manifestPath;
+          } catch (error) {
+            return fail("fresh-current-batch-continuation-invalid", error.message);
+          }
+        }
+        return null;
+      }
       const summaryFile = summaryFileFor(priorHandoff.summaryPath);
       if (!summaryFile || !/^[a-f0-9]{64}$/.test(String(priorHandoff.summarySha256 || "").toLowerCase())) return fail("residual-handoff-summary-drift", "persisted residual summary is missing or drifted");
       let summary;

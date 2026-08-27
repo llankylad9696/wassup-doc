@@ -577,6 +577,140 @@ try {
   }
 }
 
+// A stale current-batch child projection (15 units) must not block the source-successor
+// handoff when the live exclusion-projected state is narrower (12 units).  The predecessor
+// continuation is accepted only through its immutable source binding; the handoff creates a
+// fresh child identity, rebuilds from current bytes, preserves the old projection, and remains
+// provider/network-free across restart.
+{
+  const state = fixture();
+  try {
+    const currentSelections = JSON.parse(JSON.stringify(selections));
+    currentSelections.assignmentState.unresolved = [...imageAllocations.slice(0, 10), ...temporalAllocations];
+    currentSelections.assignmentState.unresolvedDetails = Object.fromEntries(
+      currentSelections.assignmentState.unresolved.map(name => [name, {reason: "review_not_completed", detail: "current 12-unit projection"}]),
+    );
+    const selectionsFile = path.join(state.root, selectionsPath);
+    fs.writeFileSync(selectionsFile, `${JSON.stringify(currentSelections, null, 2)}\n`);
+    const sourceFile = path.join(state.root, state.manifestPath);
+    const source = JSON.parse(fs.readFileSync(sourceFile, "utf8"));
+    source.schemaVersion = 2;
+    source.status = "source-activated";
+    source.current.selectionsSha256 = sha(selectionsFile);
+    source.current.parentAssignmentSha256 = s15ExactParentAssignmentSha256(currentSelections);
+    fs.writeFileSync(sourceFile, `${JSON.stringify(source, null, 2)}\n`);
+    const sourceSha256 = sha(sourceFile);
+    state.job.state.terminalRecoveryProgress = {
+      sourceDeficiencySuccessorManifestPath: state.manifestPath,
+      sourceDeficiencySuccessorManifestSha256: sourceSha256,
+    };
+    const jobFile = path.join(state.jobDir, "job.json");
+    fs.writeFileSync(jobFile, `${JSON.stringify(state.job, null, 2)}\n`);
+
+    const oldContinuationPath = "assets/history/_review/s15_current_batch_continuation.old-15-unit-projection.json";
+    const oldContinuation = prepareS15CurrentBatchContinuation({
+      root: state.root,
+      sourceManifestPath: state.manifestPath,
+      sourceManifestSha256: sourceSha256,
+      candidatesPath,
+      selectionsPath,
+      snapshotPath,
+      outputPath: oldContinuationPath,
+    });
+    const oldContinuationDoc = JSON.parse(fs.readFileSync(path.join(state.root, oldContinuationPath), "utf8"));
+    const oldSelectionSeal = shaText("old-15-unit-selection-projection");
+    oldContinuationDoc.current.selectionsSha256 = oldSelectionSeal;
+    fs.writeFileSync(path.join(state.root, oldContinuationPath), `${JSON.stringify(oldContinuationDoc, null, 2)}\n`);
+    const oldContinuationSha256 = sha(path.join(state.root, oldContinuationPath));
+    const oldSummaryPath = "build/runtime/maintenance/s15_restored_residual_dispatch_summary.old-15-unit-projection.json";
+    const oldSummary = {
+      schemaVersion: 1,
+      kind: "s15-restored-residual-dispatch-summary-v1",
+      status: "read-only-plan",
+      episode: state.episode,
+      stage: "S15",
+      batchHash: state.batchHash,
+      planIdentity: "old-15-unit-plan",
+      units: Array.from({length: 15}, (_, index) => ({allocationId: allocationIds[index % allocationIds.length], candidateId: `old:candidate:${index}`})),
+      counts: {units: 15, imageSemantic: 13, temporalVideoReview: 2, lockedWinners: 0},
+      transmissionOpened: false,
+      providerCalls: 0,
+      networkRequests: 0,
+      adaptiveWidening: false,
+      broadReplayForbidden: true,
+    };
+    const oldSummaryFile = path.join(state.root, oldSummaryPath);
+    fs.mkdirSync(path.dirname(oldSummaryFile), {recursive: true});
+    fs.writeFileSync(oldSummaryFile, `${JSON.stringify(oldSummary, null, 2)}\n`);
+    const oldSummaryBytes = fs.readFileSync(oldSummaryFile);
+    const oldContinuationBytes = fs.readFileSync(path.join(state.root, oldContinuationPath));
+    const oldSourceBytes = fs.readFileSync(sourceFile);
+    state.job.state.terminalRecoveryProgress.sourceDeficiencyResidualHandoff = {
+      kind: "s15-source-deficiency-restored-residual-handoff-v1",
+      recoveryId: oldContinuation.manifest.recoveryId,
+      recoveryToken: oldContinuation.manifest.recoveryToken,
+      frontierDigest: oldContinuation.manifest.frontierDigest,
+      batchHash: state.batchHash,
+      snapshotPath,
+      snapshotSha256: sha(path.join(state.root, snapshotPath)),
+      candidatesPath,
+      candidatesSha256: sha(path.join(state.root, candidatesPath)),
+      selectionsPath,
+      selectionsSha256: oldSelectionSeal,
+      summaryPath: oldSummaryPath,
+      summarySha256: sha(oldSummaryFile),
+      continuationManifestPath: oldContinuationPath,
+      continuationManifestSha256: oldContinuationSha256,
+      planIdentity: oldSummary.planIdentity,
+      status: "s15-source-deficiency-restored-residual-review-pending",
+      counts: oldSummary.counts,
+      transmissionOpened: false,
+      providerCalls: 0,
+      networkRequests: 0,
+      broadReplayForbidden: true,
+      adaptiveWidening: false,
+    };
+    fs.writeFileSync(jobFile, `${JSON.stringify(state.job, null, 2)}\n`);
+
+    const supervisor = controller(state.root);
+    const rebuilt = supervisor.handoffS15SourceSolverCompleteToRestoredResidual({
+      dir: state.jobDir,
+      job: state.job,
+      manifestPath: state.manifestPath,
+    });
+    assert.equal(rebuilt.handled, true, `stale 15-unit child projection must be superseded: ${JSON.stringify(rebuilt)}`);
+    assert.equal(rebuilt.counts.units, 12);
+    assert.equal(rebuilt.counts.imageSemantic, 10);
+    assert.equal(rebuilt.counts.temporalVideoReview, 2);
+    assert.notEqual(rebuilt.summaryPath, oldSummaryPath);
+    assert.equal(rebuilt.providerCalls, 0);
+    assert.equal(rebuilt.networkRequests, 0);
+    assert.equal(rebuilt.transmissionOpened, false);
+    assert.deepEqual(fs.readFileSync(oldSummaryFile), oldSummaryBytes, "old 15-unit projection must remain immutable history");
+    assert.deepEqual(fs.readFileSync(path.join(state.root, oldContinuationPath)), oldContinuationBytes, "old child continuation must remain immutable history");
+    assert.deepEqual(fs.readFileSync(sourceFile), oldSourceBytes, "source-successor bytes must remain immutable");
+    const rebuiltSummary = JSON.parse(fs.readFileSync(path.join(state.root, rebuilt.summaryPath), "utf8"));
+    assert.equal(rebuiltSummary.units.length, 12);
+    assert.equal(rebuiltSummary.imageSemanticUnits.length, 10);
+    assert.equal(rebuiltSummary.temporalVideoReviewUnits.length, 2);
+
+    const restarted = supervisor.handoffS15SourceSolverCompleteToRestoredResidual({
+      dir: state.jobDir,
+      job: JSON.parse(fs.readFileSync(jobFile, "utf8")),
+      manifestPath: state.manifestPath,
+    });
+    assert.equal(restarted.handled, true);
+    assert.equal(restarted.idempotent, true, "rebuilt 12-unit projection must be restart-idempotent");
+    assert.equal(restarted.summaryPath, rebuilt.summaryPath);
+    assert.equal(restarted.summarySha256, rebuilt.summarySha256);
+    assert.equal(restarted.providerCalls, 0);
+    assert.equal(restarted.networkRequests, 0);
+    assert.equal(restarted.transmissionOpened, false);
+  } finally {
+    cleanup(state);
+  }
+}
+
 {
   const state = fixture();
   try {
