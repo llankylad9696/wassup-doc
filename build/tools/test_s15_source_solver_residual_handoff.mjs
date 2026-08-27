@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 
 import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
+import {s15ExactParentAssignmentSha256} from "./lib/s15_exact_assignment_merge.mjs";
 
 const sourceRoot = process.cwd();
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -87,7 +88,10 @@ function fixture() {
     selectionsSha256: sha(selectionsPath),
     parentAssignmentSnapshotPath: snapshotPath,
     parentAssignmentSnapshotSha256: sha(snapshotFile),
-    parentAssignmentSha256: snapshot.parentAssignmentSha256,
+    // The source compiler binds this field to the current selections projection.  The
+    // snapshot carries a separate canonical parent identity validated independently by the
+    // supervisor.
+    parentAssignmentSha256: s15ExactParentAssignmentSha256(read(selectionsPath)),
   };
   fs.writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
   const manifestSha256 = sha(manifestFile);
