@@ -345,7 +345,7 @@ const completedIdentityCases = [
   ["batchHash", sha("foreign-batch")],
   ["exactCurrentBatch", false],
   ["planIdentity", sha("foreign-plan")],
-  ["orderId", "WO-EP002-S15-FOREIGN"],
+  ["orderId", `WO-${episode}-S15-FOREIGN`],
   ["continuationManifestPath", "assets/history/_review/foreign-continuation.json"],
   ["summaryPath", "build/runtime/maintenance/foreign-summary.json"],
 ];
