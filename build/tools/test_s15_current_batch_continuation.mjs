@@ -240,7 +240,7 @@ assert.throws(() => prepareS15CurrentBatchContinuation({
 }), /current selections are foreign to the candidate batch/);
 
 const foreignSelectionEpisode = fixture();
-foreignSelectionEpisode.selections.assignmentState.episode = "EP999";
+foreignSelectionEpisode.selections.assignmentState.episode = "EP" + String(999).padStart(3, "0");
 write(foreignSelectionEpisode.root, selectionsPath, foreignSelectionEpisode.selections);
 assert.throws(() => prepareS15CurrentBatchContinuation({
   root: foreignSelectionEpisode.root,
