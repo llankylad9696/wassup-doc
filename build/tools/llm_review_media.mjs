@@ -3083,6 +3083,81 @@ const flush = () => {
   throw lastError;
 };
 
+// A semantic miss is durable negative evidence for one exact assignment edge.  Exact
+// continuation modes normally keep their review projection out of the global reducer, but
+// leaving this negative result only in the SQLite ledger made an unchanged restart eligible to
+// spend the same provider call again.  Persist only the canonical verifier-exclusion projection;
+// preserve the raw ledger verdict and every unrelated selection/assignment field, and use a
+// compare-and-swap on selections.json so a concurrent owner cannot be silently overwritten.
+const persistExactSemanticMiss = ({name, candidate, reviewVerdict, reviewSelection} = {}) => {
+  if (!RESTORED_RESIDUAL_MODE && !EXACT_SUCCESSOR_REVIEW_MODE) return false;
+  const exactUnit = exactDispatchUnitFor(name, candidate);
+  if (!exactUnit) throw new Error("exact semantic miss is missing its sealed review unit");
+  if (reviewVerdict?.passesFloor !== false || reviewVerdict?.passesTolerance !== false) return false;
+  const reviewInputSha256 = lowerText(reviewVerdict?.reviewInputSha256 || reviewSelection?.reviewInputSha256);
+  if (!/^[a-f0-9]{64}$/.test(reviewInputSha256)) throw new Error("exact semantic miss is missing its reviewInputSha256");
+  const identity = {
+    allocationId: String(exactUnit.allocationId || name),
+    candidateId: String(exactUnit.candidateId || candidate?.id || ""),
+    sourceWorkId: String(exactUnit.sourceWorkId || ""),
+    artifactHash: String(exactUnit.artifactHash || candidate?.reviewEvidence?.artifactSha256 || "").toLowerCase(),
+    reviewContract: String(exactUnit.reviewContract || ""),
+  };
+  if (!identity.allocationId || !identity.candidateId || !/^[a-f0-9]{64}$/.test(identity.artifactHash) || !identity.reviewContract) {
+    throw new Error("exact semantic miss has incomplete sealed edge identity");
+  }
+  if (!fs.existsSync(SELECTIONS)) throw new Error("exact semantic miss cannot persist without selections.json");
+  const beforeHash = sha256File(SELECTIONS).toLowerCase();
+  let current;
+  try { current = read(SELECTIONS); } catch (error) { throw new Error(`exact semantic miss selections projection is unreadable (${error.message})`); }
+  if (String(current?.episode || EP) !== String(EP) || String(current?.batchHash || "").toLowerCase() !== String(sheet.batchHash || "").toLowerCase()) {
+    throw new Error("exact semantic miss selections projection is foreign or stale");
+  }
+  const currentExclusions = normalizeS15VerifierExclusionState(current.verifierExclusions, {episode: EP, batchHash: sheet.batchHash});
+  if (isS15VerifierEdgeExcluded(currentExclusions, identity)) {
+    selectionDoc.verifierExclusions = currentExclusions;
+    return false;
+  }
+  const authoredBy = reviewSelection?.authoredBy || reviewSelection?.authoritativeAuthoredBy || null;
+  const reason = String(reviewVerdict?.reason || reviewSelection?.reason || "candidate did not clear the exact semantic review floor").trim();
+  const nextExclusions = recordS15VerifierRejection(currentExclusions, {
+    identity,
+    reason: "semantic-miss",
+    errors: [reason],
+    evidence: {
+      reviewInputSha256,
+      artifactHash: identity.artifactHash,
+      reviewContract: identity.reviewContract,
+      provider: authoredBy?.actualResolvedProvider || authoredBy?.provider,
+      model: authoredBy?.actualResolvedModel || authoredBy?.model,
+      qualificationFingerprint: authoredBy?.actualQualificationFingerprint || authoredBy?.qualificationFingerprint,
+      providerProjectKeyBucket: authoredBy?.actualProviderProjectKeyBucket || authoredBy?.providerProjectKeyBucket,
+      adapterContractVersion: authoredBy?.adapterContractVersion,
+    },
+    recordedAt: new Date().toISOString(),
+    source: "llm_review_media.s15-exact-semantic-miss",
+  });
+  if (sha256File(SELECTIONS).toLowerCase() !== beforeHash) throw new Error("exact semantic miss selections projection changed before CAS");
+  const next = {...current, verifierExclusions: nextExclusions};
+  const temp = `${SELECTIONS}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(next, null, 2)}\n`);
+  let lastError = null;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try { fs.renameSync(temp, SELECTIONS); lastError = null; break; }
+    catch (error) {
+      lastError = error;
+      if (!['EPERM', 'EACCES', 'EBUSY'].includes(error?.code) || attempt === 4) break;
+      sleep(25 * (attempt + 1));
+    }
+  }
+  if (lastError) {
+    try { fs.rmSync(temp, {force: true}); } catch {}
+    throw lastError;
+  }
+  selectionDoc.verifierExclusions = nextExclusions;
+  return true;
+};
+
 const edgeKeyForSidecar = row => [String(row?.allocationId || ""), String(row?.candidateId || ""), String(row?.sourceWorkId || ""), String(row?.artifactHash || "").toLowerCase(), String(row?.reviewContract || "media-review-v4")].join("\0");
 
 const writeRestoredResidualVerdict = ({reviewVerdict, reviewSelection}) => {
@@ -4059,6 +4134,15 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
     const exactVerdict = exactResult?.candidateVerdicts?.find(row => String(row?.id) === unit.candidateId && String(row?.contentHash || row?.artifactHash || "").toLowerCase() === String(unit.artifactHash).toLowerCase());
     if (!exactResult?.ok || !exactVerdict) {
       const transportFailure = currentTransportFailure(exactFailure) || isRateLimitFailure(exactFailure) || isNetworkTransportFailure(exactFailure);
+      if (!transportFailure && exactVerdict?.passesFloor === false && exactVerdict?.passesTolerance === false) {
+        try {
+          persistExactSemanticMiss({name: unit.allocationId, candidate: sheet.items?.[unit.allocationId]?.candidates?.find(row => String(row?.id) === String(unit.candidateId)), reviewVerdict: exactVerdict, reviewSelection: exactVerdict.selection});
+        } catch (error) {
+          console.error(`llm_review_media: restored residual semantic miss could not be durably retired: ${error.message}`);
+          process.exitCode = 3;
+          return;
+        }
+      }
       const reason = String(exactFailure?.error || exactFailure?.fallback || exactFailure?.errorClass || "restored residual review did not produce an admissible verdict");
       console.error(`llm_review_media: restored residual ${unit.allocationId}/${unit.candidateId} ${transportFailure ? "deferred" : "failed closed"}: ${reason}`);
       process.exitCode = transportFailure ? 75 : (exactFailure?.fallback ? 3 : 1);
@@ -4093,6 +4177,15 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
         console.error(`llm_review_media: exact successor ${exactName} deferred provider transport: ${reason}`);
         process.exitCode = 75;
         return;
+      }
+      if (exactVerdict?.passesFloor === false && exactVerdict?.passesTolerance === false) {
+        try {
+          persistExactSemanticMiss({name: exactName, candidate: sheet.items?.[exactName]?.candidates?.find(row => String(row?.id) === EXACT_SUCCESSOR_CANDIDATE_ID), reviewVerdict: exactVerdict, reviewSelection: exactVerdict.selection});
+        } catch (error) {
+          console.error(`llm_review_media: exact successor semantic miss could not be durably retired: ${error.message}`);
+          process.exitCode = 3;
+          return;
+        }
       }
       const reason = String(exactResult?.error || exactResult?.fallback || "exact successor review did not produce an admissible semantic verdict");
       console.error(`llm_review_media: exact successor ${exactName} failed closed: ${reason}`);

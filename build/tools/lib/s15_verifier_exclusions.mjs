@@ -55,7 +55,7 @@ function normalizeEvidence(value) {
   // Hashes and versions are sufficient to bind the rejection without copying or mutating raw
   // provider payloads. The raw payload remains in the immutable verdict/ledger history.
   const out = {};
-  for (const field of ["evidenceHash", "rawResponseHash", "normalizedObservationHash", "reducerInputHash", "ledgerRecordHash", "qualificationFingerprint", "adapterContractVersion", "provider", "model", "providerProjectKeyBucket", "normalizerVersion", "reducerVersion"]) {
+  for (const field of ["evidenceHash", "rawResponseHash", "normalizedObservationHash", "reducerInputHash", "ledgerRecordHash", "reviewInputSha256", "qualificationFingerprint", "adapterContractVersion", "provider", "model", "providerProjectKeyBucket", "normalizerVersion", "reducerVersion"]) {
     const valueText = text(value[field]);
     if (valueText) out[field] = valueText;
   }
