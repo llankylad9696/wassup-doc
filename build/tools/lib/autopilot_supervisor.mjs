@@ -32,7 +32,7 @@ import {
   proveS15DeficiencySourceQueries,
   activateS15DeficiencySourceQueries,
 } from "./s15_deficiency_successor.mjs";
-import { s15ExactParentAssignmentSha256 } from "./s15_exact_assignment_merge.mjs";
+import { s15ExactCanonicalSha256, s15ExactParentAssignmentSha256 } from "./s15_exact_assignment_merge.mjs";
 import { loadEnv } from "./env.mjs";
 import { geminiBucketSetDigest, geminiConfiguredKeyBucketPairs } from "./llm_client.mjs";
 import { buildS15RestoredResidualPlan, persistS15RestoredResidualDispatchSummary } from "./s15_restored_residual_plan.mjs";
@@ -6048,6 +6048,12 @@ export class AutopilotSupervisor {
     } catch (error) {
       return fail("current-state-missing", error.message);
     }
+    const manifestCandidatesSha = String(manifest.current?.candidatesSha256 || "").toLowerCase();
+    const manifestSelectionsSha = String(manifest.current?.selectionsSha256 || "").toLowerCase();
+    if (!/^[a-f0-9]{64}$/.test(manifestCandidatesSha) || candidatesFile.sha256 !== manifestCandidatesSha)
+      return fail("source-successor-candidates-hash-mismatch", "source-successor current candidates bytes do not match the sealed manifest hash");
+    if (!/^[a-f0-9]{64}$/.test(manifestSelectionsSha) || selectionsFile.sha256 !== manifestSelectionsSha)
+      return fail("source-successor-selections-hash-mismatch", "source-successor current selections bytes do not match the sealed manifest hash");
     if (String(candidatesFile.value?.batchHash || "").toLowerCase() !== currentBatch || computeBatchHash(candidatesFile.value).toLowerCase() !== currentBatch)
       return fail("current-candidate-batch-mismatch", "current candidates are foreign or their batch hash drifted");
     if (selectionsFile.value?.batchHash && String(selectionsFile.value.batchHash).toLowerCase() !== currentBatch)
@@ -6072,6 +6078,49 @@ export class AutopilotSupervisor {
       .sort((a, b) => b.version - a.version || a.relative.localeCompare(b.relative));
     const snapshotFile = snapshots[0];
     if (!snapshotFile) return fail("parent-snapshot-missing", "no current-batch parent assignment snapshot is available");
+    const firstValue = (...values) => values.map(value => String(value || "").trim()).find(Boolean) || "";
+    const expectedSnapshotPath = firstValue(
+      manifest.current?.parentAssignmentSnapshotPath,
+      manifest.current?.parentSnapshotPath,
+      manifest.parentAssignmentSnapshotPath,
+      manifest.parentSnapshotPath,
+      execution.parentAssignmentSnapshotPath,
+      execution.parentSnapshotPath,
+      execution.solverCheckpoint?.parentAssignmentSnapshotPath,
+      execution.solverCheckpoint?.parentSnapshotPath,
+    ).replaceAll("\\", "/");
+    const expectedSnapshotSha = firstValue(
+      manifest.current?.parentAssignmentSnapshotSha256,
+      manifest.current?.parentSnapshotSha256,
+      manifest.parentAssignmentSnapshotSha256,
+      manifest.parentSnapshotSha256,
+      execution.parentAssignmentSnapshotSha256,
+      execution.parentSnapshotSha256,
+      execution.solverCheckpoint?.parentAssignmentSnapshotSha256,
+      execution.solverCheckpoint?.parentSnapshotSha256,
+    ).toLowerCase();
+    const expectedParentAssignmentSha = firstValue(
+      manifest.current?.parentAssignmentSha256,
+      manifest.current?.parentAssignmentSnapshotParentAssignmentSha256,
+      manifest.current?.parentSnapshotParentAssignmentSha256,
+      manifest.parentAssignmentSha256,
+      execution.parentAssignmentSha256,
+      execution.solverCheckpoint?.parentAssignmentSha256,
+      manifest.sourceDeficiencySolverContinuation?.parentAssignmentSha256,
+    ).toLowerCase();
+    if (!/^[a-f0-9]{64}$/.test(expectedParentAssignmentSha)) return fail("parent-snapshot-binding-missing", "source-successor has no canonical parent assignment identity");
+    if (expectedSnapshotPath && expectedSnapshotPath !== snapshotFile.relative) return fail("parent-snapshot-path-mismatch", "source-successor parent snapshot path is not the selected current-batch snapshot");
+    if (expectedSnapshotPath && !/^[a-f0-9]{64}$/.test(expectedSnapshotSha)) return fail("parent-snapshot-hash-missing", "source-successor parent snapshot path has no exact byte hash");
+    if (expectedSnapshotSha && snapshotFile.sha256 !== expectedSnapshotSha) return fail("parent-snapshot-bytes-mismatch", "selected parent snapshot bytes do not match the sealed manifest hash");
+    if (String(snapshotFile.value.parentAssignmentSha256 || "").toLowerCase() !== expectedParentAssignmentSha) return fail("parent-snapshot-assignment-mismatch", "selected parent snapshot is not bound to the sealed assignment identity");
+    const snapshotProjectionSha = s15ExactCanonicalSha256({
+      episode: String(snapshotFile.value.episode || "").trim(),
+      historicalBatchHash: String(snapshotFile.value.historicalBatchHash || "").trim().toLowerCase(),
+      manifestSha256: String(snapshotFile.value.parentManifest?.sha256 || "").trim().toLowerCase(),
+      historicalProvisionalEdges: snapshotFile.value.historicalProvisionalEdges,
+      parentResidual: snapshotFile.value.parentResidual,
+    }).toLowerCase();
+    if (snapshotProjectionSha !== String(snapshotFile.value.parentAssignmentSha256 || "").toLowerCase()) return fail("parent-snapshot-content-mismatch", "selected parent snapshot bytes do not reproduce its canonical assignment identity");
     let historyManifestRows = [];
     const historyPath = inside("assets/history/history_manifest.json");
     if (historyPath) {

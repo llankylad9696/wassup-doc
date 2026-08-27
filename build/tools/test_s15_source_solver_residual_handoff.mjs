@@ -32,6 +32,24 @@ function fixture() {
   copied[2] = "assets/history/history_manifest.json";
   for (const relative of copied) copy(root, relative);
   const manifestFile = path.join(root, manifestPath);
+  const candidatesPath = path.join(root, "assets/history/_review/candidates.json");
+  const selectionsPath = path.join(root, "assets/history/_review/selections.json");
+  const snapshotPath = "assets/history/_review/s15_parent_assignment_snapshot.v6.json";
+  const snapshotFile = path.join(root, snapshotPath);
+  const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+  const snapshot = JSON.parse(fs.readFileSync(snapshotFile, "utf8"));
+  // The production source manifest predates the current selections checkpoint.  The fixture
+  // models the canonical handoff only after its exact current-file and parent-snapshot seals
+  // have been published, so the positive path is deterministic and hash-bound.
+  manifest.current = {
+    ...(manifest.current || {}),
+    candidatesSha256: sha(candidatesPath),
+    selectionsSha256: sha(selectionsPath),
+    parentAssignmentSnapshotPath: snapshotPath,
+    parentAssignmentSnapshotSha256: sha(snapshotFile),
+    parentAssignmentSha256: snapshot.parentAssignmentSha256,
+  };
+  fs.writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
   const manifestSha256 = sha(manifestFile);
   const jobDir = path.join(root, "production", "jobs", "handoff-fixture");
   fs.mkdirSync(jobDir, {recursive: true});
@@ -52,6 +70,32 @@ function fixture() {
   fs.writeFileSync(path.join(jobDir, "input.wav"), "fixture");
   fs.writeFileSync(path.join(jobDir, "input.txt"), "fixture");
   return {root, jobDir, manifestPath, job};
+}
+
+function cleanup(state) {
+  // node:sqlite keeps the isolated read-only connection cached for the process lifetime on
+  // Windows.  Best-effort cleanup is sufficient; each fixture remains outside the repository.
+  try { fs.rmSync(state.root, {recursive: true, force: true, maxRetries: 3, retryDelay: 25}); } catch {}
+}
+
+function invoke(state) {
+  const supervisor = controller(state.root);
+  return supervisor.handoffS15SourceSolverCompleteToRestoredResidual({dir: state.jobDir, job: state.job, manifestPath: state.manifestPath});
+}
+
+function assertClosed(result, label) {
+  assert.equal(result.handled, false, `${label} must fail closed: ${JSON.stringify(result)}`);
+  assert.equal(result.providerCalls, 0, `${label} must not call a provider`);
+  assert.equal(result.networkRequests, 0, `${label} must not perform network I/O`);
+  assert.notEqual(result.transmissionOpened, true, `${label} must not open transmission`);
+}
+
+function refreshExpectedManifestSha(state) {
+  const jobFile = path.join(state.jobDir, "job.json");
+  const job = JSON.parse(fs.readFileSync(jobFile, "utf8"));
+  job.state.terminalRecoveryProgress.sourceDeficiencySuccessorManifestSha256 = sha(path.join(state.root, state.manifestPath));
+  fs.writeFileSync(jobFile, `${JSON.stringify(job, null, 2)}\n`);
+  state.job = job;
 }
 
 function controller(root) {
@@ -114,9 +158,46 @@ try {
   assert.equal(restartedMarker.batchHash, marker.batchHash);
   assert.equal(fs.existsSync(path.join(state.root, "assets/history/_review/typed_review_gap_recovery.continuation.json")), false, "legacy continuation is never revived by the handoff");
 } finally {
-  // node:sqlite keeps the isolated read-only connection cached for the process lifetime on
-  // Windows.  Best-effort cleanup is sufficient; the fixture remains outside the repository.
-  try { fs.rmSync(state.root, {recursive: true, force: true, maxRetries: 3, retryDelay: 25}); } catch {}
+  cleanup(state);
+}
+
+{
+  const state = fixture();
+  try {
+    fs.appendFileSync(path.join(state.root, "assets/history/_review/candidates.json"), "\n");
+    assertClosed(invoke(state), "tampered candidates");
+  } finally { cleanup(state); }
+}
+
+{
+  const state = fixture();
+  try {
+    fs.appendFileSync(path.join(state.root, "assets/history/_review/selections.json"), "\n");
+    assertClosed(invoke(state), "tampered selections");
+  } finally { cleanup(state); }
+}
+
+{
+  const state = fixture();
+  try {
+    const manifestFile = path.join(state.root, state.manifestPath);
+    const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+    manifest.current.parentAssignmentSha256 = "0".repeat(64);
+    fs.writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
+    refreshExpectedManifestSha(state);
+    assertClosed(invoke(state), "tampered parent snapshot metadata");
+  } finally { cleanup(state); }
+}
+
+{
+  const state = fixture();
+  try {
+    const snapshotFile = path.join(state.root, "assets/history/_review/s15_parent_assignment_snapshot.v6.json");
+    const snapshot = JSON.parse(fs.readFileSync(snapshotFile, "utf8"));
+    snapshot.parentResidual.total += 1;
+    fs.writeFileSync(snapshotFile, `${JSON.stringify(snapshot, null, 2)}\n`);
+    assertClosed(invoke(state), "tampered parent snapshot bytes");
+  } finally { cleanup(state); }
 }
 
 console.log("test_s15_source_solver_residual_handoff: PASS (bounded current-batch residual handoff, image/temporal partition, zero egress, restart-idempotent, no legacy replay)");
