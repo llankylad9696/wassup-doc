@@ -330,6 +330,80 @@ assert.equal(restartedHandoff.summarySha256, handoff.summarySha256);
 assert.equal(restartedHandoff.providerCalls, 0);
 assert.equal(restartedHandoff.networkRequests, 0);
 
+assert.equal(read(path.join(jobDir, "work_orders.json")).orders[consumed.orderId].result.value.orderId, consumed.orderId);
+
+// A completed continuation is still an exact identity boundary.  Mutating any
+// sealed result identity must fail closed on restart, without claiming or calling
+// a provider.  The work-order immutable hash intentionally excludes the result
+// payload, so these checks exercise the completed-order path itself.
+const completedStoreFile = path.join(jobDir, "work_orders.json");
+const completedStoreBytes = fs.readFileSync(completedStoreFile);
+const completedIdentityCases = [
+  ["recoveryId", `S15R-${episode}-foreign-generation`],
+  ["recoveryToken", "foreign-continuation-token"],
+  ["frontierDigest", sha("foreign-frontier")],
+  ["batchHash", sha("foreign-batch")],
+  ["exactCurrentBatch", false],
+  ["planIdentity", sha("foreign-plan")],
+  ["orderId", "WO-EP002-S15-FOREIGN"],
+  ["continuationManifestPath", "assets/history/_review/foreign-continuation.json"],
+  ["summaryPath", "build/runtime/maintenance/foreign-summary.json"],
+];
+for (const [field, value] of completedIdentityCases) {
+  const mutatedStore = read(completedStoreFile);
+  mutatedStore.orders[consumed.orderId].result.value[field] = value;
+  fs.writeFileSync(completedStoreFile, `${JSON.stringify(mutatedStore, null, 2)}\n`);
+  const invalid = supervisor.consumeS15CurrentBatchContinuation({
+    dir: jobDir,
+    job: read(path.join(jobDir, "job.json")),
+    manifestPath: handoff.continuationManifestPath,
+  });
+  assert.equal(invalid.handled, false, `completed ${field} drift must fail closed`);
+  assert.equal(invalid.classification, "continuation-completed-result-invalid", `completed ${field} must be typed`);
+  assert.equal(invalid.providerCalls, 0);
+  assert.equal(invalid.networkRequests, 0);
+  assert.equal(invalid.transmissionOpened, false);
+  fs.writeFileSync(completedStoreFile, completedStoreBytes);
+}
+
+// The immutable source successor must independently agree with the fresh
+// continuation's current candidate batch.  Update the sealed source/manifest
+// hashes only to reach this consumer boundary; the changed source identity must
+// still be rejected before work-order inspection or any external execution.
+const continuationFile = path.join(state.root, handoff.continuationManifestPath);
+const sourceBaselineBytes = fs.readFileSync(state.sourceFile);
+const continuationBaselineBytes = fs.readFileSync(continuationFile);
+const jobFile = path.join(jobDir, "job.json");
+const jobBaselineBytes = fs.readFileSync(jobFile);
+function sourceIdentityTamper(mutator) {
+  const mutatedSource = read(state.sourceFile);
+  mutator(mutatedSource);
+  fs.writeFileSync(state.sourceFile, `${JSON.stringify(mutatedSource, null, 2)}\n`);
+  const mutatedContinuation = read(continuationFile);
+  mutatedContinuation.source.manifestSha256 = fileSha(state.sourceFile);
+  fs.writeFileSync(continuationFile, `${JSON.stringify(mutatedContinuation, null, 2)}\n`);
+  const mutatedJob = read(jobFile);
+  mutatedJob.state.terminalRecoveryProgress.sourceDeficiencyResidualHandoff.continuationManifestSha256 = fileSha(continuationFile);
+  fs.writeFileSync(jobFile, `${JSON.stringify(mutatedJob, null, 2)}\n`);
+  const invalid = supervisor.consumeS15CurrentBatchContinuation({dir: jobDir, job: read(jobFile), manifestPath: handoff.continuationManifestPath});
+  fs.writeFileSync(state.sourceFile, sourceBaselineBytes);
+  fs.writeFileSync(continuationFile, continuationBaselineBytes);
+  fs.writeFileSync(jobFile, jobBaselineBytes);
+  return invalid;
+}
+const sourceCurrentBatchInvalid = sourceIdentityTamper(sourceDoc => { sourceDoc.current.batchHash = sha("foreign-source-current-batch"); });
+assert.equal(sourceCurrentBatchInvalid.handled, false);
+assert.equal(sourceCurrentBatchInvalid.classification, "source-successor-current-batch-mismatch");
+assert.equal(sourceCurrentBatchInvalid.providerCalls, 0);
+assert.equal(sourceCurrentBatchInvalid.networkRequests, 0);
+assert.equal(sourceCurrentBatchInvalid.transmissionOpened, false);
+const sourceResultingBatchInvalid = sourceIdentityTamper(sourceDoc => { sourceDoc.execution.resultingBatchHash = sha("foreign-source-resulting-batch"); });
+assert.equal(sourceResultingBatchInvalid.handled, false);
+assert.equal(sourceResultingBatchInvalid.classification, "source-successor-current-batch-mismatch");
+assert.equal(sourceResultingBatchInvalid.providerCalls, 0);
+assert.equal(sourceResultingBatchInvalid.networkRequests, 0);
+assert.equal(sourceResultingBatchInvalid.transmissionOpened, false);
+
 // A continuation manifest or work-order identity drift fails closed before any claim.
 const driftState = fixture();
 try {
