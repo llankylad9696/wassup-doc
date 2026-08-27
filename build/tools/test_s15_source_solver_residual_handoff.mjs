@@ -9,6 +9,48 @@ import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
 
 const sourceRoot = process.cwd();
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const reviewRoot = path.join(sourceRoot, "assets/history/_review");
+const read = file => JSON.parse(fs.readFileSync(file, "utf8"));
+const canonicalCandidatesPath = "assets/history/_review/candidates.json";
+const canonicalSelectionsPath = "assets/history/_review/selections.json";
+const candidateSheet = read(path.join(sourceRoot, canonicalCandidatesPath));
+const currentBatchHash = String(candidateSheet.batchHash || "").toLowerCase();
+if (!/^[a-f0-9]{64}$/.test(currentBatchHash)) throw new Error("current candidate fixture has no valid batch hash");
+const sourceManifests = fs.readdirSync(reviewRoot)
+  .filter(name => /^s15_deficiency_successor\..+\.json$/i.test(name))
+  .map(name => {
+    const file = path.join(reviewRoot, name);
+    try {
+      const value = read(file);
+      return {name, file, value, mtimeMs: fs.statSync(file).mtimeMs};
+    } catch { return null; }
+  })
+  .filter(row => row && row.value?.kind === "s15-exact-deficiency-successor" && row.value.sourceOnly === true
+    && row.value.stage === "S15" && row.value.execution?.newOnlyFrontierStatus === "solver-complete"
+    && String(row.value.current?.batchHash || "").toLowerCase() === currentBatchHash)
+  .sort((a, b) => b.mtimeMs - a.mtimeMs || a.name.localeCompare(b.name));
+const sourceManifest = sourceManifests[0];
+if (!sourceManifest) throw new Error("no current solver-complete source-successor manifest matches candidates.json");
+const sourceEpisode = String(sourceManifest.value.episode || "").trim();
+const sourceRecoveryId = String(sourceManifest.value.recoveryId || "").trim();
+if (!sourceEpisode || !sourceRecoveryId) throw new Error("current source-successor manifest is missing episode/recovery identity");
+const sourceSnapshotCandidates = fs.readdirSync(reviewRoot)
+  .filter(name => /^s15_parent_assignment_snapshot\.v\d+\.json$/i.test(name))
+  .map(name => {
+    const file = path.join(reviewRoot, name);
+    try {
+      const value = read(file);
+      const version = Number(name.match(/\.v(\d+)\.json$/i)?.[1] || 0);
+      return {name, file, value, version};
+    } catch { return null; }
+  })
+  .filter(row => row && row.value?.kind === "s15-parent-assignment-snapshot-v1" && Number(row.value.schemaVersion) === 1
+    && row.value.episode === sourceEpisode && String(row.value.currentBatchHash || "").toLowerCase() === currentBatchHash)
+  .sort((a, b) => b.version - a.version || a.name.localeCompare(b.name));
+const sourceSnapshot = sourceSnapshotCandidates[0];
+if (!sourceSnapshot) throw new Error("no current-batch parent assignment snapshot matches source successor");
+const sourceManifestPath = path.relative(sourceRoot, sourceManifest.file).replaceAll("\\", "/");
+const sourceSnapshotPath = path.relative(sourceRoot, sourceSnapshot.file).replaceAll("\\", "/");
 const copy = (root, relative) => {
   const source = path.join(sourceRoot, relative);
   const target = path.join(root, relative);
@@ -19,25 +61,23 @@ const copy = (root, relative) => {
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-source-solver-residual-handoff-"));
-  const manifestPath = "assets/history/_review/s15_deficiency_successor.S15R-EP002-98a04ed0a398eb7a6f58a2868a484d42.json";
+  const manifestPath = sourceManifestPath;
   const copied = [
-    "assets/history/_review/candidates.json",
-    "assets/history/_review/selections.json",
-    "assets/history/_review/history_manifest.json",
-    "assets/history/_review/s15_parent_assignment_snapshot.v6.json",
+    canonicalCandidatesPath,
+    canonicalSelectionsPath,
+    "assets/history/history_manifest.json",
+    sourceSnapshotPath,
     "assets/history/media_review_ledger.sqlite3",
     manifestPath,
   ];
-  // The history manifest lives one directory above the review artifacts in production.
-  copied[2] = "assets/history/history_manifest.json";
   for (const relative of copied) copy(root, relative);
   const manifestFile = path.join(root, manifestPath);
-  const candidatesPath = path.join(root, "assets/history/_review/candidates.json");
-  const selectionsPath = path.join(root, "assets/history/_review/selections.json");
-  const snapshotPath = "assets/history/_review/s15_parent_assignment_snapshot.v6.json";
+  const candidatesPath = path.join(root, canonicalCandidatesPath);
+  const selectionsPath = path.join(root, canonicalSelectionsPath);
+  const snapshotPath = sourceSnapshotPath;
   const snapshotFile = path.join(root, snapshotPath);
-  const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
-  const snapshot = JSON.parse(fs.readFileSync(snapshotFile, "utf8"));
+  const manifest = read(manifestFile);
+  const snapshot = read(snapshotFile);
   // The production source manifest predates the current selections checkpoint.  The fixture
   // models the canonical handoff only after its exact current-file and parent-snapshot seals
   // have been published, so the positive path is deterministic and hash-bound.
@@ -54,7 +94,7 @@ function fixture() {
   const jobDir = path.join(root, "production", "jobs", "handoff-fixture");
   fs.mkdirSync(jobDir, {recursive: true});
   const job = {
-    episode: "EP002",
+    episode: sourceEpisode,
     jobId: "handoff-fixture",
     inputs: {audio: "input.wav", script: "input.txt"},
     state: {
@@ -69,7 +109,7 @@ function fixture() {
   fs.writeFileSync(path.join(jobDir, "job.json"), `${JSON.stringify(job, null, 2)}\n`);
   fs.writeFileSync(path.join(jobDir, "input.wav"), "fixture");
   fs.writeFileSync(path.join(jobDir, "input.txt"), "fixture");
-  return {root, jobDir, manifestPath, job};
+  return {root, jobDir, manifestPath, snapshotPath, episode: sourceEpisode, recoveryId: sourceRecoveryId, batchHash: currentBatchHash, job};
 }
 
 function cleanup(state) {
@@ -120,7 +160,7 @@ try {
   assert.equal(first.networkRequests, 0);
   assert.equal(first.transmissionOpened, false);
   // This isolated fixture intentionally has no shared cross-project ledger, so the exact
-  // current residual is sixteen units.  The live EP002 ledger may provider-free reuse one of
+  // current residual is sixteen units.  A live ledger may provider-free reuse one of
   // these rows (15 units); either way the handoff remains bounded to the current 30 unresolved
   // allocations and never reconstructs the historical ~1,060-unit universe.
   assert.equal(first.counts.units, 16, "the handoff must expose only the bounded current residual, not the historical broad universe");
@@ -129,7 +169,8 @@ try {
 
   const persistedJob = JSON.parse(fs.readFileSync(path.join(state.jobDir, "job.json"), "utf8"));
   const marker = persistedJob.state.terminalRecoveryProgress.sourceDeficiencyResidualHandoff;
-  assert.equal(marker.batchHash, "b84d0e100376c2f5a7663076a26d6bb588051096d4773208af905b125e1080df");
+  assert.equal(marker.recoveryId, state.recoveryId);
+  assert.equal(marker.batchHash, state.batchHash);
   assert.equal(marker.summaryPath, first.summaryPath);
   assert.equal(marker.summarySha256, first.summarySha256);
   assert.equal(marker.broadReplayForbidden, true);
@@ -192,7 +233,7 @@ try {
 {
   const state = fixture();
   try {
-    const snapshotFile = path.join(state.root, "assets/history/_review/s15_parent_assignment_snapshot.v6.json");
+    const snapshotFile = path.join(state.root, state.snapshotPath);
     const snapshot = JSON.parse(fs.readFileSync(snapshotFile, "utf8"));
     snapshot.parentResidual.total += 1;
     fs.writeFileSync(snapshotFile, `${JSON.stringify(snapshot, null, 2)}\n`);
