@@ -3,8 +3,9 @@
 ## Release identity
 
 - branch: `codex/overnight-p1-repairs`;
-- current documentation release commit: `31277b9a7af3fc22b169035d20b1344a8359990b`;
 - source repair baseline: `1000d335056ca92b9726b47f2339b92b698f271f`;
+- documentation commits are the subsequent history on this branch; verify the live head with
+  `git rev-parse HEAD` and the remote comparison below;
 - parent: `49deac921ce5a9394c67dc240834baf743166eb7`;
 - causal range: `49deac9..31277b9`;
 - remote: `origin/codex/overnight-p1-repairs` at the same SHA.
