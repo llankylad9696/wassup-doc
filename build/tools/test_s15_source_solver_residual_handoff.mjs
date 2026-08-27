@@ -174,7 +174,14 @@ function cleanup(state) {
 
 function invoke(state) {
   const supervisor = controller(state.root);
-  return supervisor.handoffS15SourceSolverCompleteToRestoredResidual({dir: state.jobDir, job: state.job, manifestPath: state.manifestPath});
+  const priorDataDir = process.env.WASSUP_DOC_DATA_DIR;
+  process.env.WASSUP_DOC_DATA_DIR = path.join(state.root, ".fixture-data");
+  try {
+    return supervisor.handoffS15SourceSolverCompleteToRestoredResidual({dir: state.jobDir, job: state.job, manifestPath: state.manifestPath});
+  } finally {
+    if (priorDataDir == null) delete process.env.WASSUP_DOC_DATA_DIR;
+    else process.env.WASSUP_DOC_DATA_DIR = priorDataDir;
+  }
 }
 
 function assertClosed(result, label) {
