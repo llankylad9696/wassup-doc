@@ -4,6 +4,7 @@
 
 - branch: `codex/overnight-p1-repairs`;
 - source repair baseline: `1000d335056ca92b9726b47f2339b92b698f271f`;
+- current documentation head before this evidence update: `162ab7bab1db080845646fbdbb533ad72616b72e` (verify the final head after commit/push);
 - documentation commits are the subsequent history on this branch; verify the live head with
   `git rev-parse HEAD` and the remote comparison below;
 - parent: `49deac921ce5a9394c67dc240834baf743166eb7`;
@@ -50,3 +51,8 @@ workstation job or media state.
 Run the repository-only commands in `WORKSTATION_ACCEPTANCE.md`, then validate the real EP002
 binding and backup before enabling the separately authorized production acceptance. Live success
 requires current S15 COMPLETE, attestation, S28/S29/S30 evidence and a completed canonical job.
+
+The current live boundary is an exact, sealed S15 capability blocker for
+`item10_wonder_bread_shot016_stock / wikimedia:41911578`. See the capability decision packet and
+terminal resolution under `build/runtime/maintenance/`; do not retry the circuit-open Gemini
+lane or the failed BluesMinds qualification without materially new route/provenance evidence.

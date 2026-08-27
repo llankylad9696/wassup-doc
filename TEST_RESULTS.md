@@ -15,5 +15,17 @@ otherwise. Runtime evidence is not source input and is intentionally not staged 
 | `omniroute.cmd health --output json` | HEALTHY | OmniRoute 3.8.49; health is not qualification |
 | bounded image-lane qualification | BLOCKED / fail closed | missing provenance telemetry followed by model cooldown; no EP002 media |
 
+## Current capability decision
+
+| command | result | evidence |
+| --- | --- | --- |
+| `node build/tools/qualify_review_gateways.mjs --live --gateway bluesminds --model meta/llama-3.2-11b-vision-instruct --image assets/fixtures/corpus/shelf-wide.jpg --image assets/fixtures/corpus/a-shopper-reaching-for.jpg --benchmark-manifest build/runtime/maintenance/omniroute_image_qualification_manifest.20260827.json` | UNQUALIFIED / fail closed | 20 fixture cases; model identity stable, but strict schema false, multi-image contract rejected, provider/project-key provenance absent, weighted/panel/subject accuracy `0.1`; no EP002 media |
+| text-only `bluesminds/gpt-5.6-sol` incident review | SOL_REVIEW_UNAVAILABLE | 60-second transport abort; no response or source mutation |
+
+The exact capability packet and terminal resolution are persisted at
+`build/runtime/maintenance/s15_capability_recovery_decision_packet.S15R-EP002-f0bf554b343fd123ea8812e7fc5eb5eb.item10.json`
+and
+`build/runtime/maintenance/s15_capability_recovery_decision_resolution.S15R-EP002-f0bf554b343fd123ea8812e7fc5eb5eb.item10.json`.
+
 The repository qualification report is synthetic/provider-free. It does not prove real EP002 S15,
 S30, or final media delivery.

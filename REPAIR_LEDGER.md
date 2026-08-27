@@ -14,6 +14,27 @@
 
 Record: `build/runtime/maintenance/s15_image_lane_qualification_blocker.20260827.json`.
 
+## Current exact capability decision
+
+The smallest critical image unit was classified from the sealed solver graph as
+`ALTERNATE_REVIEW_CAPABILITY_REQUIRED`:
+
+`item10_wonder_bread_shot016_stock / wikimedia:41911578 / 6081aae...`
+
+The single bounded materially different qualification of
+`bluesminds / meta/llama-3.2-11b-vision-instruct` failed closed. It returned prose instead of
+the strict review object on benchmark cases, rejected multi-image input, omitted provider and
+project/key-bucket provenance, and scored `0.1` weighted/panel/subject accuracy. The exact
+terminal resolution is recorded in
+`build/runtime/maintenance/s15_capability_recovery_decision_resolution.S15R-EP002-f0bf554b343fd123ea8812e7fc5eb5eb.item10.json`.
+
+Sol’s one text-only architecture attempt through `bluesminds/gpt-5.6-sol` timed out after 60
+seconds and is recorded as `SOL_REVIEW_UNAVAILABLE`; no unverified Sol identity was substituted.
+
+The exact frontier remains frozen, temporal work remains closed, and no EP002 provider/network
+call was opened. This is a terminal external capability blocker for the sealed unit, not a new
+control-plane defect.
+
 ## Retired strategies
 
 - broad ledger reconciliation against the restored parent;

@@ -66,6 +66,14 @@ The current provider-free measurement remains:
 admitted edges. Evidence is in
 `build/runtime/maintenance/s15_restored_residual_measurement.after-image-circuit.json`.
 
+The current exact capability decision is sealed to one allocation:
+`item10_wonder_bread_shot016_stock / wikimedia:41911578 / 6081aae...`. It is classified first as
+`ALTERNATE_REVIEW_CAPABILITY_REQUIRED`; the one bounded BluesMinds vision qualification then
+failed closed on strict output, multi-image support, provenance, and benchmark quality. The
+typed resolution is `TERMINAL_EXTERNAL_BLOCKER` and is recorded in
+`build/runtime/maintenance/s15_capability_recovery_decision_resolution.S15R-EP002-f0bf554b343fd123ea8812e7fc5eb5eb.item10.json`.
+No EP002 provider/network call was opened by this decision or qualification.
+
 ## S16-S30 boundary
 
 S16 through S30 are covered and passing in the repository qualification only. They have not been
@@ -74,11 +82,16 @@ S16 must reject the current incomplete state; no downstream live stage has been 
 
 ## External blocker and anti-loop state
 
-One bounded fixture-only qualification attempt targeted
+The original bounded fixture-only qualification attempt targeted
 `omniroute / gemini/gemini-2.5-flash-lite / s15-image-semantic-v1`. The text probe failed closed
 because resolved provider/model telemetry was missing. Image probes then received an explicit
 `429 model_cooldown`. No EP002 media was transmitted. The typed record is
 `build/runtime/maintenance/s15_image_lane_qualification_blocker.20260827.json`.
+
+The only authorized materially different qualification attempted
+`bluesminds / meta/llama-3.2-11b-vision-instruct` and also remained unqualified. Sol’s direct
+engineering route was attempted once for the bounded decision and recorded as unavailable at
+`build/runtime/maintenance/sol_review_unavailable.EP002-S15-capability-blocker-20260827.json`.
 
 The exact model/contract lane is circuit-open. Do not replay it without a distinct
 provenance-complete qualified route. The deterministic projection strategy received GO and was
@@ -87,6 +100,7 @@ not replaced by a versioned supersession projection; no projection NO-GO occurre
 ## Completion boundary
 
 The repository is qualified for controlled workstation acceptance, but EP002 is not S15 PASS and
-there is no S28, S29 or S30 live evidence. Continue only with a distinct qualified image route or
-another contract-valid provider-free edge, then `admit -> planner -> solve -> verify` before any
-additional external unit.
+there is no S28, S29 or S30 live evidence. Continue only after a provenance-complete qualified
+image route or another contract-valid provider-free edge becomes available, then
+`admit -> planner -> solve -> verify` before any additional external unit. Do not retry the
+circuit-open or failed qualification strategies.

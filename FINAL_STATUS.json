@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-08-27T14:52:53.119Z",
+  "generatedAt": "2026-08-27T15:49:34.090Z",
   "repository": "Wassup Doc",
   "branch": "codex/overnight-p1-repairs",
   "sourceRepairCommit": "1000d335056ca92b9726b47f2339b92b698f271f",
@@ -31,16 +31,27 @@
   },
   "remainingExternalBlockers": [
     {
-      "id": "s15-qualified-image-lane-unavailable",
+      "id": "s15-item10-image-review-terminal-external-blocker",
       "stage": "S15",
-      "type": "external-qualified-capability-unavailable",
-      "requestedModel": "gemini/gemini-2.5-flash-lite",
-      "route": "omniroute",
+      "type": "terminal-external-blocker",
+      "requirement": "one qualified image-semantic review for item10_wonder_bread_shot016_stock / wikimedia:41911578",
       "failureClasses": [
-        "resolved-provider-metadata-missing",
-        "COOLDOWN"
+        "direct-gemini-image-lane-circuit-open-after-two-semantic-misses",
+        "omniroute-image-qualification-unproven-provenance",
+        "bluesminds-bounded-qualification-failed",
+        "orcarouter-credit-exhausted",
+        "agentrouter-auth-failed",
+        "local-vlm-adoption-gated"
       ],
-      "evidence": "build/runtime/maintenance/s15_image_lane_qualification_blocker.20260827.json"
+      "evidence": "build/runtime/maintenance/s15_capability_recovery_decision_resolution.S15R-EP002-f0bf554b343fd123ea8812e7fc5eb5eb.item10.json"
+    },
+    {
+      "id": "sol-engineering-route-unavailable",
+      "stage": "S15",
+      "type": "engineering-route-unavailable",
+      "route": "bluesminds/gpt-5.6-sol",
+      "failureClass": "TRANSPORT_DEGRADED",
+      "evidence": "build/runtime/maintenance/sol_review_unavailable.EP002-S15-capability-blocker-20260827.json"
     }
   ],
   "unmetRepositoryProofs": [
@@ -56,7 +67,10 @@
     "frontierProof": "build/runtime/maintenance/s15_deterministic_rebuild_frontier_proof.1000d335.json",
     "dispatchSummary": "build/runtime/maintenance/s15_restored_residual_dispatch_summary.S15R-EP002-f0bf554b343fd123ea8812e7fc5eb5eb.json.contract-4cd685cd4d564989.json",
     "imageLaneCircuit": "build/runtime/maintenance/s15_image_review_lane_circuit.rebuilt.json",
-    "qualificationBlocker": "build/runtime/maintenance/s15_image_lane_qualification_blocker.20260827.json"
+    "qualificationBlocker": "build/runtime/maintenance/s15_image_lane_qualification_blocker.20260827.json",
+    "capabilityDecisionPacket": "build/runtime/maintenance/s15_capability_recovery_decision_packet.S15R-EP002-f0bf554b343fd123ea8812e7fc5eb5eb.item10.json",
+    "capabilityDecisionResolution": "build/runtime/maintenance/s15_capability_recovery_decision_resolution.S15R-EP002-f0bf554b343fd123ea8812e7fc5eb5eb.item10.json",
+    "solReviewUnavailable": "build/runtime/maintenance/sol_review_unavailable.EP002-S15-capability-blocker-20260827.json"
   },
-  "truthBoundary": "Repository qualification is synthetic/provider-free; EP002 remains live-workstation acceptance pending."
+  "truthBoundary": "Repository qualification is synthetic/provider-free; EP002 remains live-workstation acceptance pending a provenance-complete qualified image reviewer."
 }

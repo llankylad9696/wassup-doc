@@ -1,6 +1,6 @@
 # Wassup Doc S01-S30 production handover
 
-This is the authoritative handover for branch `codex/s15-s30-production-readiness`.
+This is the authoritative handover for branch `codex/overnight-p1-repairs`.
 It replaces older branch- or PR-specific integration notes.
 
 The release must be integrated as one coherent change. Do not cherry-pick individual fixes: the
@@ -30,6 +30,12 @@ Therefore the release has two separate completion claims:
    verified S30, and subsequent real episodes complete without manual hidden-state surgery.
 
 Do not claim the second merely because the first is green.
+
+Current live EP002 remains at S15 with `164 resolved / 30 unresolved / 164 provisional / 0 final`.
+The exact smallest critical unit is `item10_wonder_bread_shot016_stock / wikimedia:41911578`.
+Its capability decision and the one bounded alternate qualification are recorded in the current
+maintenance packet and terminal resolution; the unresolved image-review requirement is external,
+not a permission to widen or replay the S15 frontier.
 
 ## 2. Major repairs in this release
 
