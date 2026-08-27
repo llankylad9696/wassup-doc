@@ -36,6 +36,7 @@ import { s15ExactCanonicalSha256, s15ExactParentAssignmentSha256 } from "./s15_e
 import { loadEnv } from "./env.mjs";
 import { geminiBucketSetDigest, geminiConfiguredKeyBucketPairs } from "./llm_client.mjs";
 import { buildS15RestoredResidualPlan, persistS15RestoredResidualDispatchSummary } from "./s15_restored_residual_plan.mjs";
+import { prepareS15CurrentBatchContinuation } from "./s15_current_batch_continuation.mjs";
 import { lookupLedgerVerdictsByContent } from "./media_review_ledger.mjs";
 import {
   buildReviewAdmissibilityManifest,
@@ -6016,7 +6017,7 @@ export class AutopilotSupervisor {
       networkRequests: 0,
     });
     if (job?.episode !== "EP002") return fail("episode-mismatch", "current-batch residual handoff is EP002-only");
-    const relativeManifest = String(manifestPath || job.state?.terminalRecoveryProgress?.sourceDeficiencySuccessorManifestPath || "").replaceAll("\\", "/");
+    let relativeManifest = String(manifestPath || job.state?.terminalRecoveryProgress?.sourceDeficiencySuccessorManifestPath || "").replaceAll("\\", "/");
     const base = path.resolve(this.root);
     const inside = relative => {
       const normalized = String(relative || "").replaceAll("\\", "/");
@@ -6052,8 +6053,43 @@ export class AutopilotSupervisor {
     const manifestSelectionsSha = String(manifest.current?.selectionsSha256 || "").toLowerCase();
     if (!/^[a-f0-9]{64}$/.test(manifestCandidatesSha) || candidatesFile.sha256 !== manifestCandidatesSha)
       return fail("source-successor-candidates-hash-mismatch", "source-successor current candidates bytes do not match the sealed manifest hash");
-    if (!/^[a-f0-9]{64}$/.test(manifestSelectionsSha) || selectionsFile.sha256 !== manifestSelectionsSha)
-      return fail("source-successor-selections-hash-mismatch", "source-successor current selections bytes do not match the sealed manifest hash");
+    // A source-successor is immutable history. If its selection checkpoint moved on after
+    // source completion, create one fresh provider-free current-batch continuation bound to
+    // the actual selection/snapshot identities, then continue this handoff against that
+    // in-memory identity. The source manifest itself is never rewritten or rebound.
+    let currentBatchContinuation = null;
+    if (!/^[a-f0-9]{64}$/.test(manifestSelectionsSha) || selectionsFile.sha256 !== manifestSelectionsSha) {
+      try {
+        currentBatchContinuation = prepareS15CurrentBatchContinuation({
+          root: this.root,
+          sourceManifestPath: relativeManifest,
+          sourceManifestSha256: sha(manifestFile.file).toLowerCase(),
+          candidatesPath: manifest.current?.candidatesPath || "assets/history/_review/candidates.json",
+          selectionsPath: manifest.current?.selectionsPath || "assets/history/_review/selections.json",
+          jobId: job.jobId,
+          now: () => this.timestamp(),
+        });
+      } catch (error) {
+        return fail("fresh-current-batch-continuation-invalid", error.message);
+      }
+      manifest = {
+        ...manifest,
+        recoveryId: currentBatchContinuation.manifest.recoveryId,
+        recoveryToken: currentBatchContinuation.manifest.recoveryToken,
+        frontierDigest: currentBatchContinuation.manifest.frontierDigest,
+        current: {
+          ...manifest.current,
+          ...currentBatchContinuation.manifest.current,
+        },
+        currentBatchContinuation: {
+          manifestPath: currentBatchContinuation.manifestPath,
+          manifestSha256: currentBatchContinuation.manifestSha256,
+          sourceManifestPath: relativeManifest,
+          sourceManifestSha256: sha(manifestFile.file).toLowerCase(),
+        },
+      };
+      relativeManifest = currentBatchContinuation.manifestPath;
+    }
     if (String(candidatesFile.value?.batchHash || "").toLowerCase() !== currentBatch || computeBatchHash(candidatesFile.value).toLowerCase() !== currentBatch)
       return fail("current-candidate-batch-mismatch", "current candidates are foreign or their batch hash drifted");
     if (selectionsFile.value?.batchHash && String(selectionsFile.value.batchHash).toLowerCase() !== currentBatch)
