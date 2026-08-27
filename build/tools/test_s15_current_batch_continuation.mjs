@@ -287,6 +287,33 @@ assert.equal(handoff.transmissionOpened, false);
 assert.notEqual(handoff.manifestPath, sourcePath);
 assert.ok(fs.existsSync(path.join(state.root, handoff.manifestPath)));
 assert.deepEqual(fs.readFileSync(state.sourceFile), oldSourceBytes, "supervisor handoff must not rewrite the old source generation");
+assert.ok(handoff.continuationManifestPath, "stale source selections must produce a fresh continuation binding");
+const consumed = supervisor.consumeS15CurrentBatchContinuation({
+  dir: jobDir,
+  job: read(path.join(jobDir, "job.json")),
+  manifestPath: handoff.continuationManifestPath,
+});
+assert.equal(consumed.handled, true, `fresh continuation work order must be consumed: ${JSON.stringify(consumed)}`);
+assert.equal(consumed.status, handoff.status);
+assert.equal(consumed.continuationStatus, "consumed");
+assert.equal(consumed.idempotent, false);
+assert.equal(consumed.providerCalls, 0);
+assert.equal(consumed.networkRequests, 0);
+assert.equal(consumed.transmissionOpened, false);
+const consumedManifest = read(path.join(state.root, handoff.continuationManifestPath));
+assert.equal(loadWorkOrderStore({root: state.root, episode, jobId: "supervisor-fixture"}).orders[consumedManifest.workOrders.ids[0]].status, "completed");
+const restartedConsumed = supervisor.consumeS15CurrentBatchContinuation({
+  dir: jobDir,
+  job: read(path.join(jobDir, "job.json")),
+  manifestPath: handoff.continuationManifestPath,
+});
+assert.equal(restartedConsumed.handled, true);
+assert.equal(restartedConsumed.idempotent, true, "restart must not repeat continuation work");
+assert.equal(restartedConsumed.orderId, consumed.orderId);
+assert.equal(restartedConsumed.summarySha256, consumed.summarySha256);
+assert.equal(restartedConsumed.providerCalls, 0);
+assert.equal(restartedConsumed.networkRequests, 0);
+assert.equal(restartedConsumed.transmissionOpened, false);
 const restartedSupervisorJob = read(path.join(jobDir, "job.json"));
 const priorDataDir2 = process.env.WASSUP_DOC_DATA_DIR;
 process.env.WASSUP_DOC_DATA_DIR = path.join(state.root, ".fixture-data");
@@ -302,6 +329,40 @@ assert.equal(restartedHandoff.idempotent, true);
 assert.equal(restartedHandoff.summarySha256, handoff.summarySha256);
 assert.equal(restartedHandoff.providerCalls, 0);
 assert.equal(restartedHandoff.networkRequests, 0);
+
+// A continuation manifest or work-order identity drift fails closed before any claim.
+const driftState = fixture();
+try {
+  const driftJobDir = path.join(driftState.root, "production", "jobs", "drift-fixture");
+  fs.mkdirSync(driftJobDir, {recursive: true});
+  const driftJob = {
+    episode,
+    jobId: "drift-fixture",
+    state: {terminalRecoveryProgress: {sourceDeficiencySuccessorManifestPath: sourcePath, sourceDeficiencySuccessorManifestSha256: fileSha(driftState.sourceFile)}},
+  };
+  fs.writeFileSync(path.join(driftJobDir, "job.json"), `${JSON.stringify(driftJob, null, 2)}\n`);
+  const driftSupervisor = Object.create(AutopilotSupervisor.prototype);
+  driftSupervisor.root = driftState.root;
+  driftSupervisor.processId = 9912;
+  driftSupervisor.timestamp = () => "2026-08-27T00:00:00.000Z";
+  driftSupervisor.persist = (_dir, persistedJob, patch) => {
+    persistedJob.state = {...(persistedJob.state || {}), ...patch};
+    fs.writeFileSync(path.join(driftJobDir, "job.json"), `${JSON.stringify(persistedJob, null, 2)}\n`);
+  };
+  const driftHandoff = driftSupervisor.handoffS15SourceSolverCompleteToRestoredResidual({dir: driftJobDir, job: driftJob, manifestPath: sourcePath});
+  assert.ok(driftHandoff.continuationManifestPath);
+  const driftManifestFile = path.join(driftState.root, driftHandoff.continuationManifestPath);
+  fs.appendFileSync(driftManifestFile, "\n");
+  const driftResult = driftSupervisor.consumeS15CurrentBatchContinuation({dir: driftJobDir, job: read(path.join(driftJobDir, "job.json")), manifestPath: driftHandoff.continuationManifestPath});
+  assert.equal(driftResult.handled, false);
+  assert.equal(driftResult.classification, "continuation-manifest-drift");
+  assert.equal(driftResult.providerCalls, 0);
+  assert.equal(driftResult.networkRequests, 0);
+  assert.equal(driftResult.transmissionOpened, false);
+  const foreignResult = driftSupervisor.consumeS15CurrentBatchContinuation({dir: driftJobDir, job: read(path.join(driftJobDir, "job.json")), manifestPath: sourcePath});
+  assert.equal(foreignResult.handled, false);
+  assert.equal(foreignResult.classification, "continuation-identity-invalid");
+} finally { try { fs.rmSync(driftState.root, {recursive: true, force: true, maxRetries: 3, retryDelay: 25}); } catch {} }
 
 // A foreign completed generation cannot be rebound into this continuation.
 const foreignRoot = fs.mkdtempSync(path.join(os.tmpdir(), "s15-current-batch-foreign-"));

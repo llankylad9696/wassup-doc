@@ -6191,7 +6191,7 @@ export class AutopilotSupervisor {
       // Metadata-only candidate/selection checkpoint changes may legitimately trigger a fresh
       // read-only plan.  If both bytes are unchanged, this is the idempotent restart path.
       if (String(priorHandoff.candidatesSha256 || "").toLowerCase() === candidatesFile.sha256 && String(priorHandoff.selectionsSha256 || "").toLowerCase() === selectionsFile.sha256) {
-        return {handled: true, status: priorHandoff.status || "s15-source-deficiency-restored-residual-review-pending", workerCalls: 0, providerCalls: 0, networkRequests: 0, transmissionOpened: false, manifestPath: relativeManifest, summaryPath: summaryFile.relative, summarySha256: String(priorHandoff.summarySha256).toLowerCase(), planIdentity: summary.planIdentity, counts: summary.counts || {units: 0, imageSemantic: 0, temporalVideoReview: 0, lockedWinners: 0}, idempotent: true};
+        return {handled: true, status: priorHandoff.status || "s15-source-deficiency-restored-residual-review-pending", workerCalls: 0, providerCalls: 0, networkRequests: 0, transmissionOpened: false, manifestPath: relativeManifest, continuationManifestPath: priorHandoff.continuationManifestPath || null, continuationManifestSha256: priorHandoff.continuationManifestSha256 || null, summaryPath: summaryFile.relative, summarySha256: String(priorHandoff.summarySha256).toLowerCase(), planIdentity: summary.planIdentity, counts: summary.counts || {units: 0, imageSemantic: 0, temporalVideoReview: 0, lockedWinners: 0}, idempotent: true};
       }
       return null;
     };
@@ -6241,6 +6241,8 @@ export class AutopilotSupervisor {
       selectionsSha256: selectionsFile.sha256,
       summaryPath: written.path,
       summarySha256: written.sha256,
+      continuationManifestPath: currentBatchContinuation?.manifestPath || priorHandoff?.continuationManifestPath || null,
+      continuationManifestSha256: currentBatchContinuation?.manifestSha256 || priorHandoff?.continuationManifestSha256 || null,
       planIdentity: planResult.planIdentity,
       status: handoffStatus,
       counts: planResult.summary.counts || {units: 0, imageSemantic: 0, temporalVideoReview: 0, lockedWinners: 0},
@@ -6291,7 +6293,106 @@ export class AutopilotSupervisor {
         },
       },
     });
-    return {handled: true, status: handoffStatus, workerCalls: 0, providerCalls: 0, networkRequests: 0, manifestPath: relativeManifest, summaryPath: written.path, summarySha256: written.sha256, planIdentity: planResult.planIdentity, counts: marker.counts, exactMissingUnits: planResult.summary.units.length, transmissionOpened: false};
+    return {handled: true, status: handoffStatus, workerCalls: 0, providerCalls: 0, networkRequests: 0, manifestPath: relativeManifest, continuationManifestPath: marker.continuationManifestPath, continuationManifestSha256: marker.continuationManifestSha256, summaryPath: written.path, summarySha256: written.sha256, planIdentity: planResult.planIdentity, counts: marker.counts, exactMissingUnits: planResult.summary.units.length, transmissionOpened: false};
+  }
+  /**
+   * Consume exactly one sealed current-batch continuation work order.  This is a control-plane
+   * handoff only: it validates every manifest/input identity, claims/completes the typed order,
+   * and leaves the already-persisted restored-residual summary as the next exact boundary.  It
+   * never creates review/provider work and is safe to repeat after a restart.
+   */
+  consumeS15CurrentBatchContinuation({dir, job, manifestPath} = {}) {
+    const zero = {workerCalls: 0, providerCalls: 0, networkRequests: 0, transmissionOpened: false};
+    const fail = (classification, reason) => ({handled: false, status: "s15-current-batch-continuation-invalid", classification, reason, ...zero});
+    if (!job?.episode || !job?.jobId) return fail("job-identity-missing", "current-batch continuation requires an episode and job id");
+    const progress = job.state?.terminalRecoveryProgress || {};
+    const marker = progress.sourceDeficiencyResidualHandoff || null;
+    const relativeManifest = String(manifestPath || marker?.continuationManifestPath || "").replaceAll("\\", "/");
+    const base = path.resolve(this.root);
+    const inside = relative => {
+      const normalized = String(relative || "").replaceAll("\\", "/");
+      const file = path.resolve(this.root, normalized);
+      if (!normalized || file === base || !file.startsWith(`${base}${path.sep}`) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return null;
+      return {relative: normalized, file};
+    };
+    const manifestFile = inside(relativeManifest);
+    if (!manifestFile) return fail("continuation-manifest-missing", "current-batch continuation manifest is missing or foreign");
+    let continuation;
+    try { continuation = readJson(manifestFile.file); } catch (error) { return fail("continuation-manifest-invalid", `current-batch continuation manifest is unreadable: ${error.message}`); }
+    if (continuation?.kind !== "s15-current-batch-restored-residual-continuation-v1" || continuation?.schemaVersion !== 1 || continuation?.status !== "prepared" || continuation?.episode !== job.episode || continuation?.stage !== "S15" || continuation?.purpose !== "restored-residual" || continuation?.scope?.exactCurrentBatch !== true || continuation?.scope?.providerFree !== true || continuation?.scope?.broadReplayForbidden !== true || continuation?.scope?.adaptiveWidening !== false || continuation?.transmission?.opened !== false || Number(continuation?.transmission?.providerCalls || 0) !== 0 || Number(continuation?.transmission?.networkRequests || 0) !== 0 || !/^S15R-EP\d{3}-[A-Za-z0-9._:-]{8,200}$/.test(String(continuation?.recoveryId || "")) || !/^[A-Za-z0-9._:-]{8,200}$/.test(String(continuation?.recoveryToken || "")) || !/^[a-f0-9]{64}$/i.test(String(continuation?.frontierDigest || "")))
+      return fail("continuation-identity-invalid", "current-batch continuation identity or closed-transmission seal is invalid");
+    if (marker?.continuationManifestPath && String(marker.continuationManifestPath).replaceAll("\\", "/") !== manifestFile.relative) return fail("continuation-path-mismatch", "persisted handoff points at a different continuation manifest");
+    if (marker?.continuationManifestSha256 && sha(manifestFile.file).toLowerCase() !== String(marker.continuationManifestSha256).toLowerCase()) return fail("continuation-manifest-drift", "current-batch continuation bytes drifted");
+    const current = continuation.current || {};
+    const source = continuation.source || {};
+    const currentBatch = String(current.batchHash || "").toLowerCase();
+    if (!/^[a-f0-9]{64}$/.test(currentBatch) || !source.immutable || !source.manifestPath || !/^[a-f0-9]{64}$/i.test(String(source.manifestSha256 || ""))) return fail("continuation-binding-missing", "current-batch continuation is missing its sealed source/current binding");
+    const sourceFile = inside(source.manifestPath);
+    if (!sourceFile || sha(sourceFile.file).toLowerCase() !== String(source.manifestSha256).toLowerCase()) return fail("source-successor-drift", "immutable source successor bytes do not match the continuation");
+    let sourceManifest;
+    try { sourceManifest = readJson(sourceFile.file); } catch (error) { return fail("source-successor-invalid", `immutable source successor is unreadable: ${error.message}`); }
+    if (sourceManifest?.kind !== "s15-exact-deficiency-successor" || sourceManifest?.sourceOnly !== true || sourceManifest?.episode !== job.episode || sourceManifest?.stage !== "S15" || sourceManifest?.recoveryId !== source.recoveryId || String(sourceManifest?.frontierDigest || "").toLowerCase() !== String(source.frontierDigest || "").toLowerCase() || sourceManifest?.transmission?.opened !== false || Number(sourceManifest?.transmission?.providerCalls || 0) !== 0 || sourceManifest?.execution?.newOnlyFrontierStatus !== "solver-complete") return fail("source-successor-identity-invalid", "continuation source successor is not a closed solver-complete generation");
+    const readBound = (relative, expected, label) => {
+      const file = inside(relative);
+      if (!file) throw new Error(`${label} is missing or foreign`);
+      const actual = sha(file.file).toLowerCase();
+      if (!/^[a-f0-9]{64}$/.test(String(expected || "").toLowerCase()) || actual !== String(expected).toLowerCase()) throw new Error(`${label} bytes drifted`);
+      return {file, value: readJson(file.file)};
+    };
+    let candidatesFile, selectionsFile, snapshotFile;
+    try {
+      candidatesFile = readBound(current.candidatesPath, current.candidatesSha256, "current candidates");
+      selectionsFile = readBound(current.selectionsPath, current.selectionsSha256, "current selections");
+      snapshotFile = readBound(current.parentAssignmentSnapshotPath, current.parentAssignmentSnapshotSha256, "parent assignment snapshot");
+    } catch (error) { return fail("continuation-input-drift", error.message); }
+    if (String(candidatesFile.value?.episode || "") !== job.episode || String(candidatesFile.value?.batchHash || "").toLowerCase() !== currentBatch || computeBatchHash(candidatesFile.value).toLowerCase() !== currentBatch) return fail("candidate-batch-mismatch", "current candidate batch is foreign or its hash does not reproduce");
+    if (String(selectionsFile.value?.batchHash || "").toLowerCase() !== currentBatch || String(selectionsFile.value?.assignmentState?.candidateBatchHash || "").toLowerCase() !== currentBatch) return fail("selection-batch-mismatch", "current selections do not carry both exact candidate-batch bindings");
+    if (s15ExactParentAssignmentSha256(selectionsFile.value).toLowerCase() !== String(current.parentAssignmentSha256 || "").toLowerCase()) return fail("parent-assignment-mismatch", "current selections do not reproduce the sealed parent assignment identity");
+    const snapshot = snapshotFile.value;
+    if (snapshot?.kind !== "s15-parent-assignment-snapshot-v1" || Number(snapshot?.schemaVersion) !== 1 || snapshot?.episode !== job.episode || snapshot?.stage !== "S15" || String(snapshot?.currentBatchHash || "").toLowerCase() !== currentBatch || String(snapshot?.parentAssignmentSha256 || "").toLowerCase() !== String(current.parentAssignmentSnapshotParentAssignmentSha256 || "").toLowerCase()) return fail("parent-snapshot-mismatch", "parent assignment snapshot is foreign or not bound to the continuation");
+    const summaryFile = marker?.summaryPath ? inside(marker.summaryPath) : null;
+    if (!summaryFile || !marker?.summarySha256 || sha(summaryFile.file).toLowerCase() !== String(marker.summarySha256).toLowerCase()) return fail("residual-summary-drift", "persisted restored-residual summary is missing or drifted");
+    let summary;
+    try { summary = readJson(summaryFile.file); } catch (error) { return fail("residual-summary-invalid", `persisted restored-residual summary is unreadable: ${error.message}`); }
+    if (summary?.kind !== "s15-restored-residual-dispatch-summary-v1" || summary?.status !== "read-only-plan" || summary?.episode !== job.episode || summary?.stage !== "S15" || String(summary?.batchHash || "").toLowerCase() !== currentBatch || summary?.transmissionOpened !== false || Number(summary?.providerCalls || 0) !== 0 || Number(summary?.networkRequests || 0) !== 0 || summary?.adaptiveWidening !== false || summary?.broadReplayForbidden !== true || String(summary?.planIdentity || "") !== String(marker.planIdentity || "")) return fail("residual-summary-identity-mismatch", "persisted restored-residual summary is not the sealed current-batch plan");
+    const ids = Array.isArray(continuation.workOrders?.ids) ? continuation.workOrders.ids.slice() : [];
+    if (ids.length !== 1 || new Set(ids).size !== 1 || !continuation.workOrders?.path || !continuation.workOrders?.orderDigest) return fail("continuation-work-order-binding-missing", "continuation must name exactly one typed reconcile work order");
+    const orderDigest = crypto.createHash("sha256").update(JSON.stringify(ids)).digest("hex");
+    if (orderDigest !== String(continuation.workOrders.orderDigest).toLowerCase()) return fail("continuation-work-order-digest-mismatch", "continuation work-order digest drifted");
+    const expectedWorkOrderPath = path.relative(this.root, path.join(this.root, "production", "jobs", job.jobId, "work_orders.json")).replaceAll("\\", "/");
+    if (String(continuation.workOrders.path).replaceAll("\\", "/") !== expectedWorkOrderPath) return fail("continuation-work-order-path-mismatch", "continuation points at a foreign work-order store");
+    let store;
+    try { store = loadWorkOrderStore({root: this.root, episode: job.episode, jobId: job.jobId}); } catch (error) { return fail("continuation-work-order-store-invalid", error.message); }
+    const order = store.orders?.[ids[0]];
+    if (!order || order.episode !== job.episode || order.stage !== "S15" || order.type !== "RECONCILE_S15_CURRENT_BATCH_CONTINUATION") return fail("continuation-work-order-identity-invalid", "sealed continuation work order is missing or foreign");
+    const input = order.inputs || {};
+    if (String(input.recoveryId) !== String(continuation.recoveryId) || String(input.recoveryToken) !== String(continuation.recoveryToken) || String(input.purpose) !== "restored-residual" || String(input.frontierDigest).toLowerCase() !== String(continuation.frontierDigest).toLowerCase() || String(input.batchHash).toLowerCase() !== currentBatch || input.exactCurrentBatch !== true || input.networkAllowed !== false || input.transmissionOpened !== false || Number(input.providerCalls || 0) !== 0 || Number(input.networkRequests || 0) !== 0 || order.completionContract?.validation !== "s15-current-batch-continuation-v1" || order.completionContract?.networkForbidden !== true || order.completionContract?.broadReplayForbidden !== true || order.completionContract?.exactCurrentBatchRequired !== true || order.completionContract?.sourceSuccessorImmutable !== true) return fail("continuation-work-order-seal-invalid", "continuation work order is not the exact closed typed contract");
+    const expectedInputs = {[sourceFile.relative]: String(source.manifestSha256).toLowerCase(), [String(current.candidatesPath).replaceAll("\\", "/")]: String(current.candidatesSha256).toLowerCase(), [String(current.selectionsPath).replaceAll("\\", "/")]: String(current.selectionsSha256).toLowerCase(), [String(current.parentAssignmentSnapshotPath).replaceAll("\\", "/")]: String(current.parentAssignmentSnapshotSha256).toLowerCase()};
+    const actualInputKeys = Object.keys(order.inputHashes || {}).sort();
+    const expectedInputKeys = Object.keys(expectedInputs).sort();
+    if (actualInputKeys.length !== expectedInputKeys.length || actualInputKeys.some((key, index) => key !== expectedInputKeys[index])) return fail("continuation-work-order-input-set-mismatch", "work-order input set is not the sealed continuation input set");
+    for (const [relative, expected] of Object.entries(expectedInputs)) if (String(order.inputHashes?.[relative] || "").toLowerCase() !== expected) return fail("continuation-work-order-input-binding-mismatch", `work-order input hash binding mismatch: ${relative}`);
+    try {
+      if (makeWorkOrder({root: this.root, ...order}).immutableHash !== order.immutableHash) return fail("continuation-work-order-immutable-hash-mismatch", "work-order immutable identity does not reproduce");
+    } catch (error) { return fail("continuation-work-order-immutable-hash-invalid", error.message); }
+    const completedResult = order.status === WorkOrderState.COMPLETED ? (order.result?.value || {}) : null;
+    if (completedResult) {
+      if (completedResult.kind !== "s15-current-batch-continuation-consumed-v1" || String(completedResult.continuationManifestSha256 || "").toLowerCase() !== sha(manifestFile.file).toLowerCase() || String(completedResult.summarySha256 || "").toLowerCase() !== String(marker.summarySha256).toLowerCase() || completedResult.providerCalls !== 0 || completedResult.networkRequests !== 0 || completedResult.transmissionOpened !== false) return fail("continuation-completed-result-invalid", "completed continuation result is foreign or not zero-egress");
+      return {handled: true, status: completedResult.status || marker.status || "s15-source-deficiency-restored-residual-review-pending", continuationStatus: "consumed", continuationManifestPath: manifestFile.relative, continuationManifestSha256: sha(manifestFile.file).toLowerCase(), orderId: order.id, summaryPath: summaryFile.relative, summarySha256: String(marker.summarySha256).toLowerCase(), planIdentity: summary.planIdentity, counts: summary.counts || {}, idempotent: true, ...zero};
+    }
+    if (order.status !== WorkOrderState.READY) return fail("continuation-work-order-not-ready", `sealed continuation work order is ${order.status}, not ready`);
+    const owner = `autopilot-current-batch-continuation-${this.processId}`;
+    try {
+      claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: continuation.recoveryToken});
+      const result = {kind: "s15-current-batch-continuation-consumed-v1", status: marker.status || "s15-source-deficiency-restored-residual-review-pending", continuationManifestPath: manifestFile.relative, continuationManifestSha256: sha(manifestFile.file).toLowerCase(), recoveryId: continuation.recoveryId, recoveryToken: continuation.recoveryToken, frontierDigest: continuation.frontierDigest, batchHash: currentBatch, summaryPath: summaryFile.relative, summarySha256: String(marker.summarySha256).toLowerCase(), planIdentity: summary.planIdentity, counts: summary.counts || {}, exactCurrentBatch: true, providerCalls: 0, networkRequests: 0, transmissionOpened: false};
+      completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner, recoveryToken: continuation.recoveryToken, result, evidence: []});
+      const currentJob = json(path.join(dir, "job.json"));
+      const nextMarker = {...(currentJob.state?.terminalRecoveryProgress?.sourceDeficiencyResidualHandoff || marker), continuationConsumedAt: this.timestamp(), continuationOrderId: order.id, continuationStatus: "consumed"};
+      this.persist(dir, currentJob, {status: "claimed", deferredWorker: {...(currentJob.state?.deferredWorker || {}), status: result.status, reason: "current-batch restored-residual continuation consumed; exact plan remains sealed", recoveryId: continuation.recoveryId, recoveryToken: continuation.recoveryToken, frontierDigest: continuation.frontierDigest, batchHash: currentBatch, summaryPath: summaryFile.relative, summarySha256: String(marker.summarySha256).toLowerCase(), planIdentity: summary.planIdentity, counts: summary.counts || {}, transmissionOpened: false, providerCalls: 0, networkRequests: 0, recordedAt: this.timestamp()}, terminalRecoveryProgress: {...(currentJob.state?.terminalRecoveryProgress || {}), sourceDeficiencyResidualHandoff: nextMarker}});
+      return {handled: true, status: result.status, continuationStatus: "consumed", continuationManifestPath: manifestFile.relative, continuationManifestSha256: result.continuationManifestSha256, orderId: order.id, summaryPath: summaryFile.relative, summarySha256: result.summarySha256, planIdentity: summary.planIdentity, counts: summary.counts || {}, idempotent: false, ...zero};
+    } catch (error) {
+      return fail("continuation-consume-failed", error.message);
+    }
   }
   executeS15SolverSourceDeficiencyDag({dir, job} = {}) {
     const progress = job?.state?.terminalRecoveryProgress || {};
@@ -8188,6 +8289,14 @@ export class AutopilotSupervisor {
         if (!residualHandoff?.handled) {
           this.persist(dir, job, {status: "repair-required", failure: {classification: "blocked-recovery-evidence", stage: "S15", message: residualHandoff?.reason || "current-batch restored residual handoff is not runnable", recordedAt: this.timestamp()}});
           return {status: "repair-required", stage: "S15", reason: "s15-source-deficiency-residual-handoff-invalid", error: residualHandoff?.reason, classification: residualHandoff?.classification};
+        }
+        if (residualHandoff.continuationManifestPath) {
+          const continuation = this.consumeS15CurrentBatchContinuation({dir, job: json(path.join(dir, "job.json")), manifestPath: residualHandoff.continuationManifestPath});
+          if (!continuation?.handled) {
+            this.persist(dir, job, {status: "repair-required", failure: {classification: "blocked-recovery-evidence", stage: "S15", message: continuation?.reason || "current-batch continuation work order is not runnable", recordedAt: this.timestamp()}});
+            return {status: "repair-required", stage: "S15", reason: "s15-current-batch-continuation-invalid", error: continuation?.reason, classification: continuation?.classification};
+          }
+          return {status: continuation.status, stage: "S15", workerCalls: continuation.workerCalls || 0, providerCalls: continuation.providerCalls || 0, networkRequests: continuation.networkRequests || 0, manifestPath: residualHandoff.manifestPath, continuationManifestPath: continuation.continuationManifestPath, summaryPath: continuation.summaryPath || residualHandoff.summaryPath, summarySha256: continuation.summarySha256 || residualHandoff.summarySha256, planIdentity: continuation.planIdentity || residualHandoff.planIdentity, counts: continuation.counts || residualHandoff.counts, exactMissingUnits: residualHandoff.exactMissingUnits, continuationStatus: continuation.continuationStatus, idempotent: residualHandoff.idempotent === true && continuation.idempotent === true, transmissionOpened: false};
         }
         return {status: residualHandoff.status, stage: "S15", workerCalls: residualHandoff.workerCalls || 0, providerCalls: residualHandoff.providerCalls || 0, networkRequests: residualHandoff.networkRequests || 0, manifestPath: residualHandoff.manifestPath, summaryPath: residualHandoff.summaryPath, summarySha256: residualHandoff.summarySha256, planIdentity: residualHandoff.planIdentity, counts: residualHandoff.counts, exactMissingUnits: residualHandoff.exactMissingUnits, idempotent: residualHandoff.idempotent === true, transmissionOpened: false};
       }
