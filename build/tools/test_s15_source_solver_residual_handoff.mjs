@@ -8,8 +8,10 @@ import path from "node:path";
 import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
 import {s15ExactCanonicalSha256, s15ExactParentAssignmentSha256} from "./lib/s15_exact_assignment_merge.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
+import {prepareS15CurrentBatchContinuation} from "./lib/s15_current_batch_continuation.mjs";
 
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const shaText = value => crypto.createHash("sha256").update(String(value)).digest("hex");
 // Keep this production-shaped fixture portable: the supervisor's narrow source handoff is
 // episode-scoped, while this test derives the equivalent identifier without baking an episode
 // literal or reading mutable live assets from a checkout.
@@ -267,6 +269,31 @@ try {
   cleanup(state);
 }
 
+// A current-contract summary whose bytes drift without the exact completed-continuation race
+// evidence must fail closed.  Matching the semantic contract alone is not permission to rebuild
+// an arbitrary/tampered projection.
+{
+  const state = fixture();
+  try {
+    const supervisor = controller(state.root);
+    const first = supervisor.handoffS15SourceSolverCompleteToRestoredResidual({dir: state.jobDir, job: state.job, manifestPath: state.manifestPath});
+    assert.equal(first.handled, true);
+    const jobFile = path.join(state.jobDir, "job.json");
+    const job = JSON.parse(fs.readFileSync(jobFile, "utf8"));
+    const marker = job.state.terminalRecoveryProgress.sourceDeficiencyResidualHandoff;
+    const summaryFile = path.join(state.root, marker.summaryPath);
+    const tampered = JSON.parse(fs.readFileSync(summaryFile, "utf8"));
+    tampered.units[0].candidateId = "fixture:tampered-current-contract";
+    tampered.counts.units += 1;
+    fs.writeFileSync(summaryFile, `${JSON.stringify(tampered, null, 2)}\n`);
+    const rejected = supervisor.handoffS15SourceSolverCompleteToRestoredResidual({dir: state.jobDir, job: JSON.parse(fs.readFileSync(jobFile, "utf8")), manifestPath: state.manifestPath});
+    assertClosed(rejected, "current-contract summary tamper without completed-race evidence");
+    assert.equal(rejected.classification, "residual-handoff-summary-drift");
+  } finally {
+    cleanup(state);
+  }
+}
+
 // A persisted handoff may contain a summary created before the current semantic contract was
 // adopted. The supervisor must invalidate only that stale projection, rebuild the same exact
 // residual without incrementing the anti-loop occurrence, and make the repaired summary
@@ -274,6 +301,26 @@ try {
 {
   const state = fixture();
   try {
+    const sourceFile = path.join(state.root, state.manifestPath);
+    const source = JSON.parse(fs.readFileSync(sourceFile, "utf8"));
+    source.schemaVersion = 2;
+    source.status = "source-activated";
+    source.current.selectionsSha256 = shaText("stale-selections");
+    fs.writeFileSync(sourceFile, `${JSON.stringify(source, null, 2)}\n`);
+    const sourceManifestSha256 = sha(sourceFile);
+    state.job.state.terminalRecoveryProgress.sourceDeficiencySuccessorManifestSha256 = sourceManifestSha256;
+    fs.writeFileSync(path.join(state.jobDir, "job.json"), `${JSON.stringify(state.job, null, 2)}\n`);
+    const prepared = prepareS15CurrentBatchContinuation({
+      root: state.root,
+      sourceManifestPath: state.manifestPath,
+      sourceManifestSha256,
+      candidatesPath,
+      selectionsPath,
+      snapshotPath,
+      jobId: state.job.jobId,
+      now: () => "2026-08-27T00:00:00.000Z",
+    });
+    assert.equal(prepared.ok, true);
     const supervisor = controller(state.root);
     const first = supervisor.handoffS15SourceSolverCompleteToRestoredResidual({dir: state.jobDir, job: state.job, manifestPath: state.manifestPath});
     assert.equal(first.handled, true);
@@ -295,7 +342,10 @@ try {
     assert.equal(rebuilt.handled, true, `stale summary must be rebuilt: ${JSON.stringify(rebuilt)}`);
     assert.equal(rebuilt.planIdentity, first.planIdentity, "contract-only summary repair preserves the exact plan identity");
     assert.notEqual(rebuilt.summarySha256, staleSummarySha, "stale summary bytes are replaced by the current-contract projection");
-    const repaired = JSON.parse(fs.readFileSync(summaryFile, "utf8"));
+    const repairedFile = path.join(state.root, rebuilt.summaryPath);
+    assert.notEqual(rebuilt.summaryPath, first.summaryPath, "contract-only projection refresh must preserve the completed summary path");
+    assert.equal(fs.existsSync(summaryFile), true, "the prior projection remains immutable history");
+    const repaired = JSON.parse(fs.readFileSync(repairedFile, "utf8"));
     assert.ok(repaired.units.every(unit => unit.reviewContract === currentReviewContract), "rebuilt units carry the current semantic contract");
     assert.ok(repaired.imageSemanticUnits.every(unit => unit.reviewContract === currentReviewContract), "rebuilt image projection carries the current semantic contract");
     assert.ok(repaired.temporalVideoReviewUnits.every(unit => unit.reviewContract === currentReviewContract), "rebuilt temporal projection carries the current semantic contract");
@@ -311,6 +361,217 @@ try {
     assert.equal(restarted.providerCalls, 0);
     assert.equal(restarted.networkRequests, 0);
     assert.equal(restarted.transmissionOpened, false);
+  } finally {
+    cleanup(state);
+  }
+}
+
+// A continuation may already be completed against the prior projection when the supervisor
+// discovers a semantic-contract-only summary drift.  The repaired projection must be written
+// beside (never over) the immutable prior summary, and the completed work order must be reused
+// idempotently without a second claim, worker call, provider call, or network request.
+{
+  const state = fixture();
+  try {
+    const sourceFile = path.join(state.root, state.manifestPath);
+    const source = JSON.parse(fs.readFileSync(sourceFile, "utf8"));
+    source.schemaVersion = 2;
+    source.status = "source-activated";
+    source.current.selectionsSha256 = shaText("stale-selections");
+    fs.writeFileSync(sourceFile, `${JSON.stringify(source, null, 2)}\n`);
+    const sourceManifestSha256 = sha(sourceFile);
+    state.job.state.terminalRecoveryProgress.sourceDeficiencySuccessorManifestSha256 = sourceManifestSha256;
+    fs.writeFileSync(path.join(state.jobDir, "job.json"), `${JSON.stringify(state.job, null, 2)}\n`);
+    const prepared = prepareS15CurrentBatchContinuation({
+      root: state.root,
+      sourceManifestPath: state.manifestPath,
+      sourceManifestSha256,
+      candidatesPath,
+      selectionsPath,
+      snapshotPath,
+      jobId: state.job.jobId,
+      now: () => "2026-08-27T00:00:00.000Z",
+    });
+    assert.equal(prepared.ok, true);
+    assert.equal(prepared.idempotent, false);
+    const supervisor = controller(state.root);
+    const initial = supervisor.handoffS15SourceSolverCompleteToRestoredResidual({dir: state.jobDir, job: state.job, manifestPath: state.manifestPath});
+    assert.equal(initial.handled, true, `prepared continuation handoff must be handled: ${JSON.stringify(initial)}`);
+    assert.equal(initial.continuationManifestPath, prepared.manifestPath);
+    const initialJobFile = path.join(state.jobDir, "job.json");
+    const initialJob = JSON.parse(fs.readFileSync(initialJobFile, "utf8"));
+    const consumed = supervisor.consumeS15CurrentBatchContinuation({dir: state.jobDir, job: initialJob, manifestPath: prepared.manifestPath});
+    assert.equal(consumed.handled, true, `prepared continuation must be consumed once: ${JSON.stringify(consumed)}`);
+    assert.equal(consumed.idempotent, false);
+    assert.equal(consumed.providerCalls, 0);
+    assert.equal(consumed.networkRequests, 0);
+    assert.equal(consumed.transmissionOpened, false);
+    const completedStoreFile = path.join(state.jobDir, "work_orders.json");
+    const completedStoreBytes = fs.readFileSync(completedStoreFile);
+    const priorSummaryPath = path.join(state.root, initial.summaryPath);
+    const priorSummary = JSON.parse(fs.readFileSync(priorSummaryPath, "utf8"));
+    const staleRows = rows => (Array.isArray(rows) ? rows : []).map(row => ({...row, reviewContract: "media-review-v4"}));
+    for (const key of ["units", "imageSemanticUnits", "temporalVideoReviewUnits", "lockedWinners"]) priorSummary[key] = staleRows(priorSummary[key]);
+    fs.writeFileSync(priorSummaryPath, `${JSON.stringify(priorSummary, null, 2)}\n`);
+    const staleSummarySha256 = sha(priorSummaryPath);
+    const staleJob = JSON.parse(fs.readFileSync(initialJobFile, "utf8"));
+    staleJob.state.terminalRecoveryProgress.sourceDeficiencyResidualHandoff.summarySha256 = staleSummarySha256;
+    fs.writeFileSync(initialJobFile, `${JSON.stringify(staleJob, null, 2)}\n`);
+    const repaired = supervisor.handoffS15SourceSolverCompleteToRestoredResidual({dir: state.jobDir, job: staleJob, manifestPath: state.manifestPath});
+    assert.equal(repaired.handled, true, `completed continuation projection repair must be handled: ${JSON.stringify(repaired)}`);
+    assert.equal(repaired.planIdentity, initial.planIdentity);
+    assert.notEqual(repaired.summaryPath, initial.summaryPath);
+    const repairedJob = JSON.parse(fs.readFileSync(initialJobFile, "utf8"));
+    const projection = repairedJob.state.terminalRecoveryProgress.sourceDeficiencyResidualHandoff.summaryProjectionRefresh;
+    assert.equal(projection.kind, "contract-only-summary-projection-refresh-v1");
+    assert.equal(projection.previousSummaryPath, initial.summaryPath);
+    assert.equal(projection.previousSummarySha256, staleSummarySha256);
+    assert.equal(projection.currentSummaryPath, repaired.summaryPath);
+    assert.equal(projection.currentSummarySha256, repaired.summarySha256);
+    assert.equal(fs.readFileSync(priorSummaryPath, "utf8").includes("media-review-v4"), true, "prior completed projection bytes remain immutable");
+    const resumed = supervisor.consumeS15CurrentBatchContinuation({dir: state.jobDir, job: repairedJob, manifestPath: prepared.manifestPath});
+    assert.equal(resumed.handled, true, `completed continuation must accept a contract-only projection refresh: ${JSON.stringify(resumed)}`);
+    assert.equal(resumed.idempotent, true);
+    assert.equal(resumed.summaryPath, repaired.summaryPath);
+    assert.equal(resumed.summarySha256, repaired.summarySha256);
+    assert.equal(resumed.providerCalls, 0);
+    assert.equal(resumed.networkRequests, 0);
+    assert.equal(resumed.transmissionOpened, false);
+    const completedStore = JSON.parse(fs.readFileSync(completedStoreFile, "utf8"));
+    const orderId = prepared.orderIds[0];
+    assert.equal(completedStore.orders[orderId].status, "completed");
+    assert.equal(completedStore.orders[orderId].attempts, 1, "projection refresh must not re-claim the completed continuation");
+    assert.deepEqual(fs.readFileSync(completedStoreFile), completedStoreBytes, "projection refresh must not mutate the completed work-order result");
+    const restartedHandoff = supervisor.handoffS15SourceSolverCompleteToRestoredResidual({dir: state.jobDir, job: JSON.parse(fs.readFileSync(initialJobFile, "utf8")), manifestPath: state.manifestPath});
+    assert.equal(restartedHandoff.handled, true);
+    assert.equal(restartedHandoff.idempotent, true);
+    assert.equal(restartedHandoff.summaryPath, repaired.summaryPath);
+    const restarted = supervisor.consumeS15CurrentBatchContinuation({dir: state.jobDir, job: JSON.parse(fs.readFileSync(initialJobFile, "utf8")), manifestPath: prepared.manifestPath});
+    assert.equal(restarted.handled, true);
+    assert.equal(restarted.idempotent, true);
+    assert.equal(restarted.providerCalls, 0);
+    assert.equal(restarted.networkRequests, 0);
+    assert.equal(restarted.transmissionOpened, false);
+    const foreignStore = JSON.parse(fs.readFileSync(completedStoreFile, "utf8"));
+    foreignStore.orders[orderId].result.value.recoveryId = `S15R-${sourceEpisode}-foreign-completed-result`;
+    fs.writeFileSync(completedStoreFile, `${JSON.stringify(foreignStore, null, 2)}\n`);
+    const foreign = supervisor.consumeS15CurrentBatchContinuation({dir: state.jobDir, job: JSON.parse(fs.readFileSync(initialJobFile, "utf8")), manifestPath: prepared.manifestPath});
+    assert.equal(foreign.handled, false);
+    assert.equal(foreign.classification, "continuation-completed-result-invalid");
+    assert.equal(foreign.providerCalls, 0);
+    assert.equal(foreign.networkRequests, 0);
+    assert.equal(foreign.transmissionOpened, false);
+  } finally {
+    cleanup(state);
+  }
+}
+
+// Even after the continuation is completed, a current-contract mutation at the old summary
+// path is not the known outer-stale-marker race.  The immutable result hash must therefore reject
+// it before any sibling projection is created.
+{
+  const state = fixture();
+  try {
+    const sourceFile = path.join(state.root, state.manifestPath);
+    const source = JSON.parse(fs.readFileSync(sourceFile, "utf8"));
+    source.schemaVersion = 2;
+    source.status = "source-activated";
+    source.current.selectionsSha256 = shaText("stale-selections");
+    fs.writeFileSync(sourceFile, `${JSON.stringify(source, null, 2)}\n`);
+    const sourceManifestSha256 = sha(sourceFile);
+    state.job.state.terminalRecoveryProgress.sourceDeficiencySuccessorManifestSha256 = sourceManifestSha256;
+    fs.writeFileSync(path.join(state.jobDir, "job.json"), `${JSON.stringify(state.job, null, 2)}\n`);
+    const prepared = prepareS15CurrentBatchContinuation({
+      root: state.root,
+      sourceManifestPath: state.manifestPath,
+      sourceManifestSha256,
+      candidatesPath,
+      selectionsPath,
+      snapshotPath,
+      jobId: state.job.jobId,
+      now: () => "2026-08-27T00:00:00.000Z",
+    });
+    assert.equal(prepared.ok, true);
+    const supervisor = controller(state.root);
+    const initial = supervisor.handoffS15SourceSolverCompleteToRestoredResidual({dir: state.jobDir, job: state.job, manifestPath: state.manifestPath});
+    assert.equal(initial.handled, true);
+    const jobFile = path.join(state.jobDir, "job.json");
+    const consumed = supervisor.consumeS15CurrentBatchContinuation({dir: state.jobDir, job: JSON.parse(fs.readFileSync(jobFile, "utf8")), manifestPath: prepared.manifestPath});
+    assert.equal(consumed.handled, true);
+    const summaryFile = path.join(state.root, initial.summaryPath);
+    const tampered = JSON.parse(fs.readFileSync(summaryFile, "utf8"));
+    tampered.units[0].candidateId = "fixture:post-completion-tamper";
+    tampered.counts.units += 1;
+    fs.writeFileSync(summaryFile, `${JSON.stringify(tampered, null, 2)}\n`);
+    const rejected = supervisor.handoffS15SourceSolverCompleteToRestoredResidual({dir: state.jobDir, job: JSON.parse(fs.readFileSync(jobFile, "utf8")), manifestPath: state.manifestPath});
+    assertClosed(rejected, "post-completion current-contract summary tamper");
+    assert.equal(rejected.classification, "residual-handoff-summary-drift");
+  } finally {
+    cleanup(state);
+  }
+}
+
+// If an outer supervisor failure restores a stale marker after a valid projection write, the
+// next pass must recover the orphaned closed projection without trusting or mutating the
+// completed continuation result.
+{
+  const state = fixture();
+  try {
+    const sourceFile = path.join(state.root, state.manifestPath);
+    const source = JSON.parse(fs.readFileSync(sourceFile, "utf8"));
+    source.schemaVersion = 2;
+    source.status = "source-activated";
+    source.current.selectionsSha256 = shaText("stale-selections");
+    fs.writeFileSync(sourceFile, `${JSON.stringify(source, null, 2)}\n`);
+    const sourceManifestSha256 = sha(sourceFile);
+    state.job.state.terminalRecoveryProgress.sourceDeficiencySuccessorManifestSha256 = sourceManifestSha256;
+    fs.writeFileSync(path.join(state.jobDir, "job.json"), `${JSON.stringify(state.job, null, 2)}\n`);
+    const prepared = prepareS15CurrentBatchContinuation({
+      root: state.root,
+      sourceManifestPath: state.manifestPath,
+      sourceManifestSha256,
+      candidatesPath,
+      selectionsPath,
+      snapshotPath,
+      jobId: state.job.jobId,
+      now: () => "2026-08-27T00:00:00.000Z",
+    });
+    assert.equal(prepared.ok, true);
+    const supervisor = controller(state.root);
+    const initial = supervisor.handoffS15SourceSolverCompleteToRestoredResidual({dir: state.jobDir, job: state.job, manifestPath: state.manifestPath});
+    assert.equal(initial.handled, true);
+    const initialJobFile = path.join(state.jobDir, "job.json");
+    const consumed = supervisor.consumeS15CurrentBatchContinuation({dir: state.jobDir, job: JSON.parse(fs.readFileSync(initialJobFile, "utf8")), manifestPath: prepared.manifestPath});
+    assert.equal(consumed.handled, true);
+    const completedStoreFile = path.join(state.jobDir, "work_orders.json");
+    const orderId = JSON.parse(fs.readFileSync(initialJobFile, "utf8")).state.terminalRecoveryProgress.sourceDeficiencyResidualHandoff.continuationOrderId;
+    const completedResult = JSON.parse(fs.readFileSync(completedStoreFile, "utf8")).orders[orderId].result.value;
+    const orphanSummaryPath = path.join(state.root, initial.summaryPath);
+    fs.appendFileSync(orphanSummaryPath, "\n");
+    const orphanObservedSha256 = sha(orphanSummaryPath);
+    const orphanJob = JSON.parse(fs.readFileSync(initialJobFile, "utf8"));
+    const orphanMarker = orphanJob.state.terminalRecoveryProgress.sourceDeficiencyResidualHandoff;
+    orphanMarker.summaryPath = initial.summaryPath;
+    orphanMarker.summarySha256 = completedResult.summarySha256;
+    delete orphanMarker.summaryProjectionRefresh;
+    const repaired = supervisor.handoffS15SourceSolverCompleteToRestoredResidual({dir: state.jobDir, job: orphanJob, manifestPath: state.manifestPath});
+    assert.equal(repaired.handled, true, `orphaned projection recovery must be handled: ${JSON.stringify(repaired)}`);
+    const repairedJob = JSON.parse(fs.readFileSync(initialJobFile, "utf8"));
+    const projection = repairedJob.state.terminalRecoveryProgress.sourceDeficiencyResidualHandoff.summaryProjectionRefresh;
+    assert.equal(projection.kind, "contract-only-summary-projection-refresh-v1");
+    assert.equal(projection.previousSummaryBytesAvailable, false);
+    assert.equal(projection.previousSummaryPath, initial.summaryPath);
+    assert.equal(projection.observedSummarySha256, orphanObservedSha256);
+    assert.equal(projection.completedResultSummarySha256, completedResult.summarySha256);
+    const resumed = supervisor.consumeS15CurrentBatchContinuation({dir: state.jobDir, job: repairedJob, manifestPath: prepared.manifestPath});
+    assert.equal(resumed.handled, true, `orphaned completed continuation must be reusable: ${JSON.stringify(resumed)}`);
+    assert.equal(resumed.idempotent, true);
+    assert.equal(resumed.providerCalls, 0);
+    assert.equal(resumed.networkRequests, 0);
+    assert.equal(resumed.transmissionOpened, false);
+    const completed = JSON.parse(fs.readFileSync(completedStoreFile, "utf8")).orders[orderId];
+    assert.equal(completed.attempts, 1);
+    assert.equal(completed.status, "completed");
   } finally {
     cleanup(state);
   }
