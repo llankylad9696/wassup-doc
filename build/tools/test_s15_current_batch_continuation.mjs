@@ -288,10 +288,28 @@ assert.notEqual(handoff.manifestPath, sourcePath);
 assert.ok(fs.existsSync(path.join(state.root, handoff.manifestPath)));
 assert.deepEqual(fs.readFileSync(state.sourceFile), oldSourceBytes, "supervisor handoff must not rewrite the old source generation");
 assert.ok(handoff.continuationManifestPath, "stale source selections must produce a fresh continuation binding");
+// A handoff marker written by the pre-consumer supervisor may retain the exact
+// current-batch hashes but omit the continuation pointer.  The immutable
+// continuation manifest/order are still authoritative and must be rediscovered
+// without creating a new generation or opening transmission.
+const legacyJobFile = path.join(jobDir, "job.json");
+const legacyJob = read(legacyJobFile);
+delete legacyJob.state.terminalRecoveryProgress.sourceDeficiencyResidualHandoff.continuationManifestPath;
+delete legacyJob.state.terminalRecoveryProgress.sourceDeficiencyResidualHandoff.continuationManifestSha256;
+fs.writeFileSync(legacyJobFile, `${JSON.stringify(legacyJob, null, 2)}\n`);
+const legacyHandoff = supervisor.handoffS15SourceSolverCompleteToRestoredResidual({
+  dir: jobDir,
+  job: legacyJob,
+  manifestPath: sourcePath,
+});
+assert.equal(legacyHandoff.handled, true, `legacy handoff marker must recover the exact continuation pointer: ${JSON.stringify(legacyHandoff)}`);
+assert.equal(legacyHandoff.idempotent, true);
+assert.equal(legacyHandoff.continuationManifestPath, handoff.continuationManifestPath);
+assert.equal(legacyHandoff.continuationManifestSha256, handoff.continuationManifestSha256);
 const consumed = supervisor.consumeS15CurrentBatchContinuation({
   dir: jobDir,
   job: read(path.join(jobDir, "job.json")),
-  manifestPath: handoff.continuationManifestPath,
+  manifestPath: legacyHandoff.continuationManifestPath,
 });
 assert.equal(consumed.handled, true, `fresh continuation work order must be consumed: ${JSON.stringify(consumed)}`);
 assert.equal(consumed.status, handoff.status);
@@ -300,12 +318,15 @@ assert.equal(consumed.idempotent, false);
 assert.equal(consumed.providerCalls, 0);
 assert.equal(consumed.networkRequests, 0);
 assert.equal(consumed.transmissionOpened, false);
+const consumedMarker = read(legacyJobFile).state.terminalRecoveryProgress.sourceDeficiencyResidualHandoff;
+assert.equal(consumedMarker.continuationManifestPath, handoff.continuationManifestPath);
+assert.equal(consumedMarker.continuationManifestSha256, handoff.continuationManifestSha256);
 const consumedManifest = read(path.join(state.root, handoff.continuationManifestPath));
 assert.equal(loadWorkOrderStore({root: state.root, episode, jobId: "supervisor-fixture"}).orders[consumedManifest.workOrders.ids[0]].status, "completed");
 const restartedConsumed = supervisor.consumeS15CurrentBatchContinuation({
   dir: jobDir,
   job: read(path.join(jobDir, "job.json")),
-  manifestPath: handoff.continuationManifestPath,
+  manifestPath: legacyHandoff.continuationManifestPath,
 });
 assert.equal(restartedConsumed.handled, true);
 assert.equal(restartedConsumed.idempotent, true, "restart must not repeat continuation work");
