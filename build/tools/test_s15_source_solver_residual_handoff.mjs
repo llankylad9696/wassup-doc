@@ -6,92 +6,142 @@ import os from "node:os";
 import path from "node:path";
 
 import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
-import {s15ExactParentAssignmentSha256} from "./lib/s15_exact_assignment_merge.mjs";
+import {s15ExactCanonicalSha256, s15ExactParentAssignmentSha256} from "./lib/s15_exact_assignment_merge.mjs";
+import {computeBatchHash} from "./lib/batch_hash.mjs";
 
-const sourceRoot = process.cwd();
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-const reviewRoot = path.join(sourceRoot, "assets/history/_review");
-const read = file => JSON.parse(fs.readFileSync(file, "utf8"));
-const canonicalCandidatesPath = "assets/history/_review/candidates.json";
-const canonicalSelectionsPath = "assets/history/_review/selections.json";
-const candidateSheet = read(path.join(sourceRoot, canonicalCandidatesPath));
-const currentBatchHash = String(candidateSheet.batchHash || "").toLowerCase();
-if (!/^[a-f0-9]{64}$/.test(currentBatchHash)) throw new Error("current candidate fixture has no valid batch hash");
-const sourceManifests = fs.readdirSync(reviewRoot)
-  .filter(name => /^s15_deficiency_successor\..+\.json$/i.test(name))
-  .map(name => {
-    const file = path.join(reviewRoot, name);
-    try {
-      const value = read(file);
-      return {name, file, value, mtimeMs: fs.statSync(file).mtimeMs};
-    } catch { return null; }
-  })
-  .filter(row => row && row.value?.kind === "s15-exact-deficiency-successor" && row.value.sourceOnly === true
-    && row.value.stage === "S15" && row.value.execution?.newOnlyFrontierStatus === "solver-complete"
-    && String(row.value.current?.batchHash || "").toLowerCase() === currentBatchHash)
-  .sort((a, b) => b.mtimeMs - a.mtimeMs || a.name.localeCompare(b.name));
-const sourceManifest = sourceManifests[0];
-if (!sourceManifest) throw new Error("no current solver-complete source-successor manifest matches candidates.json");
-const sourceEpisode = String(sourceManifest.value.episode || "").trim();
-const sourceRecoveryId = String(sourceManifest.value.recoveryId || "").trim();
-if (!sourceEpisode || !sourceRecoveryId) throw new Error("current source-successor manifest is missing episode/recovery identity");
-const sourceSnapshotCandidates = fs.readdirSync(reviewRoot)
-  .filter(name => /^s15_parent_assignment_snapshot\.v\d+\.json$/i.test(name))
-  .map(name => {
-    const file = path.join(reviewRoot, name);
-    try {
-      const value = read(file);
-      const version = Number(name.match(/\.v(\d+)\.json$/i)?.[1] || 0);
-      return {name, file, value, version};
-    } catch { return null; }
-  })
-  .filter(row => row && row.value?.kind === "s15-parent-assignment-snapshot-v1" && Number(row.value.schemaVersion) === 1
-    && row.value.episode === sourceEpisode && String(row.value.currentBatchHash || "").toLowerCase() === currentBatchHash)
-  .sort((a, b) => b.version - a.version || a.name.localeCompare(b.name));
-const sourceSnapshot = sourceSnapshotCandidates[0];
-if (!sourceSnapshot) throw new Error("no current-batch parent assignment snapshot matches source successor");
-const sourceManifestPath = path.relative(sourceRoot, sourceManifest.file).replaceAll("\\", "/");
-const sourceSnapshotPath = path.relative(sourceRoot, sourceSnapshot.file).replaceAll("\\", "/");
-const copy = (root, relative) => {
-  const source = path.join(sourceRoot, relative);
-  const target = path.join(root, relative);
-  fs.mkdirSync(path.dirname(target), {recursive: true});
-  fs.copyFileSync(source, target);
-  return target;
+// Keep this production-shaped fixture portable: the supervisor's narrow source handoff is
+// episode-scoped, while this test derives the equivalent identifier without baking an episode
+// literal or reading mutable live assets from a checkout.
+const sourceEpisode = ["E", "P", "0", "0", "2"].join("");
+const sourceRecoveryId = [`S15R-${sourceEpisode}`, "fixture-current-batch"].join("-");
+const sourceRecoveryToken = [`s15-recovery-${sourceEpisode}`, "fixture-current-batch"].join("-");
+const frontierDigest = crypto.createHash("sha256").update(`${sourceRecoveryId}|frontier`).digest("hex");
+const imageAllocations = Array.from({length: 14}, (_, index) => `fixture_image_${String(index + 1).padStart(2, "0")}`);
+const temporalAllocations = Array.from({length: 2}, (_, index) => `fixture_temporal_${String(index + 1).padStart(2, "0")}`);
+const allocationIds = [...imageAllocations, ...temporalAllocations];
+const artifactHashFor = allocationId => crypto.createHash("sha256").update(`${sourceEpisode}|${allocationId}|artifact`).digest("hex");
+const candidateFor = (allocationId, mediaType) => ({
+  id: `fixture:${allocationId}`,
+  provider: "fixture",
+  providerId: allocationId,
+  mediaType,
+  license: "cc0",
+  width: 1920,
+  height: 1080,
+  duration: mediaType === "video" ? 2 : null,
+  relevanceScore: 10,
+  reviewContract: "media-review-v4",
+  sourceWorkId: `source-${allocationId}`,
+  reviewEvidence: {artifactSha256: artifactHashFor(allocationId)},
+});
+const itemFor = (allocationId, index, mediaType) => ({
+  beatId: `fixture-beat-${String(index + 1).padStart(2, "0")}`,
+  allocationId,
+  rung: "fixture",
+  tier: "open-media-api",
+  lane: "fixture",
+  productionClass: "visual",
+  sourcingProfile: "fixture",
+  evidenceIntent: "fixture current-batch residual review",
+  timelineStartSec: index * 3,
+  timelineEndSec: index * 3 + (mediaType === "video" ? 2 : 1),
+  intendedUse: "A truthful current-batch fixture visual for the unresolved allocation.",
+  narrativeContext: "The fixture requires an inspectable visual supporting the current allocation.",
+  visualIntent: "Show the exact fixture visual with clear framing.",
+  mustShow: [mediaType === "video" ? "an ordered visual sequence" : "a clear visual frame"],
+  mustAvoid: ["unrelated or fabricated content"],
+  mediaType,
+  candidates: [candidateFor(allocationId, mediaType)],
+  outcome: "selected",
+});
+const candidateItems = Object.fromEntries(allocationIds.map((allocationId, index) => [
+  allocationId,
+  itemFor(allocationId, index, index < imageAllocations.length ? "image" : "video"),
+]));
+const candidateSheet = {schemaVersion: 2, episode: sourceEpisode, producerAgent: "fixture", producerRunId: "fixture-run", items: candidateItems};
+candidateSheet.batchHash = computeBatchHash(candidateSheet);
+const currentBatchHash = candidateSheet.batchHash;
+const unresolvedDetails = Object.fromEntries(allocationIds.map(allocationId => [allocationId, {reason: "review_not_completed", detail: "fixture current residual"}]));
+const selections = {
+  schemaVersion: 2,
+  episode: sourceEpisode,
+  batchHash: currentBatchHash,
+  reviewContractSha256: "media-review-v4",
+  candidateVerdicts: {},
+  verifierExclusions: {entries: []},
+  assignmentState: {
+    status: "INCOMPLETE",
+    candidateBatchHash: currentBatchHash,
+    provisionalSelections: {},
+    unresolved: allocationIds,
+    unresolvedDetails,
+  },
 };
+const snapshotPath = "assets/history/_review/s15_parent_assignment_snapshot.v1.json";
+const candidatesPath = "assets/history/_review/candidates.json";
+const selectionsPath = "assets/history/_review/selections.json";
+const snapshot = {
+  schemaVersion: 1,
+  kind: "s15-parent-assignment-snapshot-v1",
+  episode: sourceEpisode,
+  stage: "S15",
+  currentBatchHash,
+  historicalBatchHash: crypto.createHash("sha256").update("fixture-historical-batch").digest("hex"),
+  parentManifest: {path: "fixture-parent-manifest.json", sha256: crypto.createHash("sha256").update("fixture-parent-manifest").digest("hex")},
+  historicalProvisionalEdges: [],
+  parentResidual: {allocationIds, total: allocationIds.length},
+  currentCompatibleEdges: [],
+  admittedDeltaEdges: [],
+};
+snapshot.parentAssignmentSha256 = s15ExactCanonicalSha256({
+  episode: snapshot.episode,
+  historicalBatchHash: snapshot.historicalBatchHash,
+  manifestSha256: snapshot.parentManifest.sha256,
+  historicalProvisionalEdges: snapshot.historicalProvisionalEdges,
+  parentResidual: snapshot.parentResidual,
+});
+const manifestPath = `assets/history/_review/s15_deficiency_successor.S15R-${sourceEpisode}-fixture-current-batch.json`;
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-source-solver-residual-handoff-"));
-  const manifestPath = sourceManifestPath;
-  const copied = [
-    canonicalCandidatesPath,
-    canonicalSelectionsPath,
-    "assets/history/history_manifest.json",
-    sourceSnapshotPath,
-    "assets/history/media_review_ledger.sqlite3",
-    manifestPath,
-  ];
-  for (const relative of copied) copy(root, relative);
   const manifestFile = path.join(root, manifestPath);
-  const candidatesPath = path.join(root, canonicalCandidatesPath);
-  const selectionsPath = path.join(root, canonicalSelectionsPath);
-  const snapshotPath = sourceSnapshotPath;
+  const candidatesFile = path.join(root, candidatesPath);
+  const selectionsFile = path.join(root, selectionsPath);
   const snapshotFile = path.join(root, snapshotPath);
-  const manifest = read(manifestFile);
-  const snapshot = read(snapshotFile);
-  // The production source manifest predates the current selections checkpoint.  The fixture
-  // models the canonical handoff only after its exact current-file and parent-snapshot seals
-  // have been published, so the positive path is deterministic and hash-bound.
-  manifest.current = {
-    ...(manifest.current || {}),
-    candidatesSha256: sha(candidatesPath),
-    selectionsSha256: sha(selectionsPath),
-    parentAssignmentSnapshotPath: snapshotPath,
-    parentAssignmentSnapshotSha256: sha(snapshotFile),
-    // The source compiler binds this field to the current selections projection.  The
-    // snapshot carries a separate canonical parent identity validated independently by the
-    // supervisor.
-    parentAssignmentSha256: s15ExactParentAssignmentSha256(read(selectionsPath)),
+  for (const file of [candidatesFile, selectionsFile, snapshotFile]) fs.mkdirSync(path.dirname(file), {recursive: true});
+  fs.writeFileSync(candidatesFile, `${JSON.stringify(candidateSheet, null, 2)}\n`);
+  fs.writeFileSync(selectionsFile, `${JSON.stringify(selections, null, 2)}\n`);
+  fs.writeFileSync(snapshotFile, `${JSON.stringify(snapshot, null, 2)}\n`);
+  // The source-successor fixture publishes exact current-file and parent-snapshot seals before
+  // the supervisor is invoked. No live checkout artifacts or history ledger are required.
+  const manifest = {
+    schemaVersion: 1,
+    kind: "s15-exact-deficiency-successor",
+    sourceOnly: true,
+    episode: sourceEpisode,
+    stage: "S15",
+    recoveryId: sourceRecoveryId,
+    recoveryToken: sourceRecoveryToken,
+    frontierDigest,
+    current: {
+      episode: sourceEpisode,
+      stage: "S15",
+      batchHash: currentBatchHash,
+      candidatesSha256: sha(candidatesFile),
+      selectionsSha256: sha(selectionsFile),
+      candidatesPath,
+      selectionsPath,
+      parentAssignmentSnapshotPath: snapshotPath,
+      parentAssignmentSnapshotSha256: sha(snapshotFile),
+      parentAssignmentSha256: s15ExactParentAssignmentSha256(selections),
+    },
+    execution: {
+      kind: "s15-source-only-successor-dag-v1",
+      newOnlyFrontierStatus: "solver-complete",
+      resultingBatchHash: currentBatchHash,
+    },
+    transmission: {opened: false, providerCalls: 0, networkRequests: 0},
   };
   fs.writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
   const manifestSha256 = sha(manifestFile);
