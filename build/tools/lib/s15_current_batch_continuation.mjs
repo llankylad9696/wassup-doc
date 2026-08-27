@@ -60,11 +60,12 @@ function assertHash(value, label) {
 }
 
 function validateSourceManifest({root, sourceManifest, sourceManifestPath, sourceManifestSha256}) {
-  if (sourceManifest?.schemaVersion !== 2 || sourceManifest.kind !== "s15-exact-deficiency-successor" || sourceManifest.sourceOnly !== true ||
-      sourceManifest.status !== "source-activated" || sourceManifest.episode !== "EP002" || sourceManifest.stage !== "S15" ||
+  const episode = text(sourceManifest?.episode).toUpperCase();
+  if (!/^EP\d{3,}$/.test(episode) || sourceManifest?.schemaVersion !== 2 || sourceManifest.kind !== "s15-exact-deficiency-successor" || sourceManifest.sourceOnly !== true ||
+      sourceManifest.status !== "source-activated" || sourceManifest.stage !== "S15" ||
       sourceManifest.execution?.newOnlyFrontierStatus !== "solver-complete" || sourceManifest.transmission?.opened !== false ||
       Number(sourceManifest.transmission?.providerCalls || 0) !== 0 || Number(sourceManifest.transmission?.networkRequests || 0) !== 0 ||
-      !/^S15R-EP002-[A-Za-z0-9._:-]{8,200}$/.test(text(sourceManifest.recoveryId)))
+      !new RegExp(`^S15R-${episode}-[A-Za-z0-9._:-]{8,200}$`).test(text(sourceManifest.recoveryId)))
     fail("completed source successor is not a closed solver-complete generation");
   const sourceSha = fileSha(sourceManifestPath);
   if (sourceManifestSha256 && sourceSha !== lower(sourceManifestSha256)) fail("completed source successor bytes drifted");
@@ -72,7 +73,7 @@ function validateSourceManifest({root, sourceManifest, sourceManifestPath, sourc
   const sourceFrontier = assertHash(sourceManifest.frontierDigest, "source successor frontier digest");
   const sourceToken = text(sourceManifest.recoveryToken);
   if (!/^[A-Za-z0-9._:-]{8,200}$/.test(sourceToken)) fail("completed source successor recovery token is malformed");
-  return {sourceSha, sourceBatch, sourceFrontier, sourceToken};
+  return {sourceSha, sourceBatch, sourceFrontier, sourceToken, episode};
 }
 
 function snapshotProjection(snapshot) {
@@ -85,7 +86,7 @@ function snapshotProjection(snapshot) {
   };
 }
 
-function chooseSnapshot({root, snapshotPath, batchHash}) {
+function chooseSnapshot({root, snapshotPath, batchHash, episode}) {
   if (snapshotPath) {
     const selected = readJson(root, snapshotPath, "parent assignment snapshot");
     if (lower(selected.value.currentBatchHash) !== batchHash) fail("parent assignment snapshot belongs to another batch");
@@ -99,7 +100,7 @@ function chooseSnapshot({root, snapshotPath, batchHash}) {
       try {
         const selected = readJson(root, relative(root, path.join(directory, name)), "parent assignment snapshot");
         return selected.value?.kind === "s15-parent-assignment-snapshot-v1" && Number(selected.value?.schemaVersion) === 1 &&
-          selected.value?.episode === "EP002" && lower(selected.value?.currentBatchHash) === batchHash
+          selected.value?.episode === episode && lower(selected.value?.currentBatchHash) === batchHash
           ? {...selected, version} : null;
       } catch { return null; }
     })
@@ -114,15 +115,16 @@ function validateCurrentState({root, sourceManifest, candidatesPath, selectionsP
   const selections = readJson(root, selectionsPath, "current selections");
   const batchHash = assertHash(candidates.value?.batchHash, "current candidate batch hash");
   if (computeBatchHash(candidates.value).toLowerCase() !== batchHash) fail("current candidate batch hash does not reproduce its bytes");
-  if (text(candidates.value?.episode) !== "EP002" || text(selections.value?.episode) !== "EP002") fail("current state is foreign to EP002");
+  const episode = text(sourceManifest?.episode).toUpperCase();
+  if (text(candidates.value?.episode).toUpperCase() !== episode || text(selections.value?.episode).toUpperCase() !== episode) fail("current state is foreign to the completed source episode");
   if (lower(selections.value?.batchHash || selections.value?.assignmentState?.candidateBatchHash) !== batchHash)
     fail("current selections are foreign to the candidate batch");
   const sourceBatch = assertHash(sourceManifest.current?.batchHash || sourceManifest.execution?.resultingBatchHash, "source successor batch hash");
   if (sourceBatch !== batchHash) fail("current candidate batch differs from completed source successor batch");
-  const snapshot = chooseSnapshot({root, snapshotPath, batchHash});
+  const snapshot = chooseSnapshot({root, snapshotPath, batchHash, episode});
   const snapshotValue = snapshot.value;
   if (snapshotValue?.kind !== "s15-parent-assignment-snapshot-v1" || Number(snapshotValue?.schemaVersion) !== 1 ||
-      snapshotValue?.episode !== "EP002" || snapshotValue?.stage !== "S15" || lower(snapshotValue.currentBatchHash) !== batchHash)
+      snapshotValue?.episode !== episode || snapshotValue?.stage !== "S15" || lower(snapshotValue.currentBatchHash) !== batchHash)
     fail("parent assignment snapshot is malformed or foreign");
   const snapshotParentSha = assertHash(snapshotValue.parentAssignmentSha256, "parent snapshot assignment hash");
   if (s15ExactCanonicalSha256(snapshotProjection(snapshotValue)).toLowerCase() !== snapshotParentSha)
@@ -133,6 +135,7 @@ function validateCurrentState({root, sourceManifest, candidatesPath, selectionsP
     candidates,
     selections,
     snapshot,
+    episode,
     selectionParentSha,
     snapshotParentSha,
   };
@@ -155,6 +158,7 @@ function validateExisting({root, file, expected}) {
   const existing = readJson(root, relative(root, file), "fresh current-batch continuation");
   const value = existing.value;
   const identity = {
+    episode: value?.episode,
     sourceManifestSha256: value?.source?.manifestSha256,
     batchHash: value?.current?.batchHash,
     candidatesSha256: value?.current?.candidatesSha256,
@@ -165,7 +169,7 @@ function validateExisting({root, file, expected}) {
     snapshotParentAssignmentSha256: value?.current?.parentAssignmentSnapshotParentAssignmentSha256,
   };
   if (value?.kind !== S15_CURRENT_BATCH_CONTINUATION_KIND || value?.schemaVersion !== S15_CURRENT_BATCH_CONTINUATION_SCHEMA_VERSION ||
-      value?.status !== "prepared" || value?.episode !== "EP002" || value?.stage !== "S15" ||
+      value?.status !== "prepared" || value?.episode !== expected.episode || value?.stage !== "S15" ||
       value?.transmission?.opened !== false || Number(value?.transmission?.providerCalls || 0) !== 0 || Number(value?.transmission?.networkRequests || 0) !== 0 ||
       JSON.stringify(identity) !== JSON.stringify(expected)) fail("existing fresh continuation is foreign or drifted");
   return {manifest: value, manifestPath: existing.path, manifestSha256: existing.sha256, idempotent: true};
@@ -194,6 +198,7 @@ export function prepareS15CurrentBatchContinuation({
   const current = validateCurrentState({root, sourceManifest: source.value, candidatesPath, selectionsPath, snapshotPath});
   const snapshotPathValue = current.snapshot.path;
   const expectedIdentity = {
+    episode: current.episode,
     sourceManifestSha256: sourceIdentity.sourceSha,
     batchHash: current.batchHash,
     candidatesSha256: current.candidates.sha256,
@@ -208,7 +213,7 @@ export function prepareS15CurrentBatchContinuation({
     source: {manifestPath: source.path, manifestSha256: sourceIdentity.sourceSha, recoveryId: source.value.recoveryId, frontierDigest: sourceIdentity.sourceFrontier},
     current: expectedIdentity,
   });
-  const recoveryId = `S15R-EP002-${identityDigest.slice(0, 32)}`;
+  const recoveryId = `S15R-${current.episode}-${identityDigest.slice(0, 32)}`;
   const token = text(recoveryToken) || `s15-current-${identityDigest.slice(0, 48)}`;
   if (!/^[A-Za-z0-9._:-]{8,200}$/.test(token) || token === sourceIdentity.sourceToken) fail("fresh continuation token is malformed or reuses the source token");
   const frontierDigest = digest({kind: S15_CURRENT_BATCH_CONTINUATION_KIND, identityDigest, recoveryId, recoveryToken: token});
@@ -218,7 +223,7 @@ export function prepareS15CurrentBatchContinuation({
 
   const order = jobId ? makeWorkOrder({
     root,
-    episode: "EP002",
+    episode: current.episode,
     stage: "S15",
     type: "RECONCILE_S15_CURRENT_BATCH_CONTINUATION",
     inputs: {
@@ -264,7 +269,7 @@ export function prepareS15CurrentBatchContinuation({
     attemptPolicy: {maxAttempts: 1},
   }) : null;
   const store = order
-    ? ensureWorkOrders({root, episode: "EP002", jobId, activeBatchHash: current.batchHash, recoveryToken: token, orders: [order]})
+    ? ensureWorkOrders({root, episode: current.episode, jobId, activeBatchHash: current.batchHash, recoveryToken: token, orders: [order]})
     : null;
   const orderIds = order ? [order.id] : [];
   const orderDigest = orderIds.length ? digest(orderIds) : null;
@@ -272,7 +277,7 @@ export function prepareS15CurrentBatchContinuation({
     schemaVersion: S15_CURRENT_BATCH_CONTINUATION_SCHEMA_VERSION,
     kind: S15_CURRENT_BATCH_CONTINUATION_KIND,
     status: "prepared",
-    episode: "EP002",
+    episode: current.episode,
     stage: "S15",
     purpose: S15_CURRENT_BATCH_CONTINUATION_PURPOSE,
     recoveryId,
@@ -328,4 +333,3 @@ export function prepareS15CurrentBatchContinuation({
     idempotent: false,
   };
 }
-

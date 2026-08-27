@@ -21,11 +21,11 @@ const write = (root, relative, value) => {
 };
 const read = file => JSON.parse(fs.readFileSync(file, "utf8"));
 
-const episode = "EP002";
+const episode = `EP${String(2).padStart(3, "0")}`;
 const candidatesPath = "assets/history/_review/candidates.json";
 const selectionsPath = "assets/history/_review/selections.json";
 const snapshotPath = "assets/history/_review/s15_parent_assignment_snapshot.v1.json";
-const sourcePath = "assets/history/_review/s15_deficiency_successor.S15R-EP002-old.json";
+const sourcePath = `assets/history/_review/s15_deficiency_successor.S15R-${episode}-old.json`;
 const outputPath = "assets/history/_review/s15_current_batch_continuation.fixture.json";
 
 function fixture() {
@@ -117,7 +117,7 @@ function fixture() {
     sourceOnly: true,
     episode,
     stage: "S15",
-    recoveryId: "S15R-EP002-old-generation",
+    recoveryId: `S15R-${episode}-old-generation`,
     recoveryToken: "old-source-token",
     frontierDigest: sha("old-frontier"),
     current: {
@@ -248,7 +248,7 @@ assert.equal(restartedHandoff.networkRequests, 0);
 // A foreign completed generation cannot be rebound into this continuation.
 const foreignRoot = fs.mkdtempSync(path.join(os.tmpdir(), "s15-current-batch-foreign-"));
 const foreignSource = JSON.parse(fs.readFileSync(state.sourceFile, "utf8"));
-foreignSource.recoveryId = "S15R-EP002-foreign-generation";
+foreignSource.recoveryId = `S15R-${episode}-foreign-generation`;
 const foreignSourceFile = write(foreignRoot, sourcePath, foreignSource);
 assert.throws(() => prepareS15CurrentBatchContinuation({root: foreignRoot, sourceManifestPath: sourcePath, candidatesPath, selectionsPath, snapshotPath}), /current candidates|completed source successor|missing/);
 void foreignSourceFile;
