@@ -10,8 +10,9 @@ import {assessProviderCoverage,computeEssentialProviders,coverageStampBinding} f
 import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
+import {makeScopedHealthStamp,parseProviderScope,selectProviderScope} from "./lib/provider_preflight_scope.mjs";
 
-const ROOT=process.cwd(), STAMP=path.join(ROOT,"build","media_preflight_pass.json"),RESULT=path.join(ROOT,"build","media_preflight_result.json");
+const ROOT=process.cwd(), STAMP=path.join(ROOT,"build","media_preflight_pass.json"),SCOPED_STAMP=path.join(ROOT,"build","media_preflight_scoped_pass.json"),RESULT=path.join(ROOT,"build","media_preflight_result.json");
 // Resolved the same way every other stage resolves it (episodeFrom reads production_mode.json),
 // so a fixture run cannot be induced by an env var the rest of the pipeline does not honour.
 const EPISODE=episodeFrom(ROOT,process.env.EPISODE_ID||"")||"";
@@ -26,14 +27,20 @@ autoLogInvocation("preflight_media_sources.mjs",process.argv.slice(2));
 try{fs.rmSync(RESULT,{force:true});}catch{}
 const writeResult=doc=>{try{fs.writeFileSync(RESULT,`${JSON.stringify(doc,null,2)}\n`);}catch{}};
 
+const rawArgs=process.argv.slice(2);
+// Parse the optional scope before loading credentials or constructing any probe.  The parser keeps
+// unscoped --keys-only/--acquisition-refresh duplicate semantics byte-compatible while rejecting
+// an ambiguous provider selector closed at the command boundary.
+const parsedScope=parseProviderScope(rawArgs);
 const keysOnly=process.argv.includes("--keys-only");
 const acquisitionRefresh=process.argv.includes("--acquisition-refresh");
-if(process.argv.slice(2).some(arg=>!['--keys-only','--acquisition-refresh'].includes(arg)))throw new Error("Usage: npm run media:preflight [-- --keys-only|--acquisition-refresh]");
 for(const file of [REGISTRY,CONTRACTS,DOCS_AUDIT])if(!fs.existsSync(file))throw new Error(`Required provider contract missing: ${file}`);
 const registry=JSON.parse(fs.readFileSync(REGISTRY,"utf8"));
 const contracts=JSON.parse(fs.readFileSync(CONTRACTS,"utf8"));
 if(registry.schemaVersion!==2||!Array.isArray(registry.providers))throw new Error("provider_registry.json must be schemaVersion 2 with providers[]");
 if(contracts.schemaVersion!==1||!contracts.providers)throw new Error("provider_contracts.json must be schemaVersion 1 with providers{}");
+const providerScope=selectProviderScope({argv:rawArgs,registry});
+const scoped=Boolean(providerScope);
 const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 // DYNAMIC ESSENTIALITY (2026-07-28, see lib/provider_essentiality.mjs header for the full rationale):
 // a required provider only has to live-probe PASS if it is actually load-bearing for the current
@@ -48,9 +55,11 @@ const planFileSha256=plan&&fs.existsSync(PLAN)?sha(PLAN):null;
 // not make the provider probe look unnecessary.  The package route is protected and supplies
 // this explicit mode; ordinary preflight keeps the zero-network current-batch fast path.
 const coveragePriorCandidates=acquisitionRefresh?null:priorCandidates;
-const {essential:essentialIds,blockedBy}=computeEssentialProviders({registry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256});
+const {essential:essentialIds,blockedBy}=scoped
+  ? {essential:new Set([providerScope.providerId]),blockedBy:new Map()}
+  : computeEssentialProviders({registry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256});
 const planSha256=planFileSha256, priorCandidatesSha256=priorCandidates&&fs.existsSync(PRIOR_CANDIDATES)?sha(PRIOR_CANDIDATES):null;
-if(!keysOnly){
+if(!keysOnly&&!scoped){
   // P5 EFFICIENCY FIX (2026-07-27): this used to unconditionally delete the stamp and re-probe
   // all required providers LIVE on every single invocation, even seconds after a clean PASS --
   // the "biggest win" flagged in the P5 audit. Honor the existing 4h TTL: if a stamp already
@@ -153,10 +162,12 @@ const probes={
 // preflight behaviour is unchanged -- deliberately not a flag or an env var, either of which would
 // be a way to turn the real gate off.
 const fixtureRun=isFixtureEpisode(EPISODE);
-const enabled=fixtureRun
+const enabled=scoped
+  ? [providerScope.provider]
+  : fixtureRun
   ? registry.providers.filter(p=>p.id===FIXTURE_PROVIDER_ID)
   : registry.providers.filter(p=>p.enabled===true&&p.required===true);
-if(fixtureRun){
+if(fixtureRun&&!scoped){
   if(!enabled.length)throw new Error(`fixture episode ${EPISODE} but provider ${FIXTURE_PROVIDER_ID} is not in the registry -- a fixture run has no provider to source from`);
   console.log(`FIXTURE EPISODE ${EPISODE}: probing ${FIXTURE_PROVIDER_ID} only; the real providers are not contacted because this run will not source from them.`);
 }
@@ -193,6 +204,37 @@ const probeOne=async(provider)=>{
   else try{const totalDeadlineMs=provider.id==="loc"?LOC_PROBE_DEADLINE_MS:DEFAULT_PROBE_DEADLINE_MS;probe={ok:true,shape:await withRequestPolicy({totalDeadlineMs},()=>probes[provider.id]()),error:null};}catch(error){probe.error=String(error.message||error).replace(/([?&](?:api[_-]?key|key|token|wskey)=)[^&\s]+/gi,"$1[REDACTED]").slice(0,500);}
   return {provider,missing,probe};
 };
+if(scoped){
+  // A scoped ITEM10 health run intentionally stops after the one selected route.  It never
+  // computes collective coverage, invokes a candidate producer, downloads media, or writes the
+  // broad media_preflight_pass.json consumed by the normal acquisition gates.
+  fs.rmSync(SCOPED_STAMP,{force:true});
+  const [{provider,missing,probe}]=await Promise.all([probeOne(providerScope.provider)]);
+  const at=new Date().toISOString();
+  const scopedStamp=makeScopedHealthStamp({
+    episode:EPISODE,
+    planSha256,
+    registrySha256:sha(REGISTRY),
+    contractsSha256:sha(CONTRACTS),
+    providerDocsAuditSha256:sha(DOCS_AUDIT),
+    selection:providerScope,
+    credentialsReady:missing.length===0,
+    credentialPresent:missing.length===0,
+    probe,
+    at,
+  });
+  writeResult(scopedStamp);
+  const temp=`${SCOPED_STAMP}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
+  fs.writeFileSync(temp,`${JSON.stringify(scopedStamp,null,2)}\n`,{flag:"wx"});
+  fs.renameSync(temp,SCOPED_STAMP);
+  if(!probe.ok){
+    console.error(`\nMEDIA SOURCE PREFLIGHT FAIL: scoped ${provider.name} health/response-shape probe failed (${probe.error||"unknown error"}); no candidate acquisition or broad coverage was attempted.`);
+    process.exitCode=1;
+  }else{
+    console.log(`\nMEDIA SOURCE PREFLIGHT PASS: scoped ${provider.name} health/response-shape route only (ITEM10 targeted-source-replenishment); no candidate acquisition or collective provider coverage claimed. Stamp expires in 4 hours.`);
+  }
+  process.exit(probe.ok ? 0 : 1);
+}
 const probed=await Promise.all(enabled.map(probeOne));
 const results=[];const degraded=[];let failures=0;
 for(const {provider,missing,probe} of probed){

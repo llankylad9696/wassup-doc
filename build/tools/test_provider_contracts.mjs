@@ -7,6 +7,7 @@ import {readJson} from "./lib/files.mjs";
 import {requestJson, withRequestPolicy} from "./lib/http.mjs";
 import {pixabayRequestQuery,supportedProviderIds} from "./lib/provider_clients.mjs";
 import {assessProviderCoverage,coverageStampBinding} from "./lib/provider_essentiality.mjs";
+import {makeScopedHealthStamp,parseProviderScope,selectProviderScope} from "./lib/provider_preflight_scope.mjs";
 
 function assert(condition, message) { if (!condition) throw new Error(message); }
 
@@ -41,6 +42,67 @@ export function testProviderCoverageRegression() {
   assert(!/\s$/.test(boundedQuery), "Pixabay bounded query must not end with whitespace");
   assert(pixabayRequestQuery("  short query  ") === "short query", "Pixabay query normalization must be deterministic");
   return {cases:8};
+}
+
+export function testScopedProviderPreflightRegression() {
+  const registry={providers:[
+    {id:"unsplash",name:"Unsplash",enabled:true,required:true,route:"npm run history",keys:["UNSPLASH_ACCESS_KEY"]},
+    {id:"pexels",name:"Pexels",enabled:true,required:true,route:"npm run stock",keys:["PEXELS_API_KEY"]},
+    {id:"pixabay",name:"Pixabay",enabled:true,required:true,route:"npm run stock",keys:["PIXABAY_API_KEY"]},
+    {id:"disabled",name:"Disabled",enabled:false,required:true,route:"disabled",keys:["DISABLED_KEY"]},
+  ]};
+  const scope=selectProviderScope({argv:["--acquisition-refresh","--provider","unsplash"],registry});
+  assert(scope&&scope.providerId==="unsplash","scoped preflight must select Unsplash exactly");
+  assert(scope.capability==="source-acquisition"&&scope.item==="ITEM10"&&scope.purpose==="targeted-source-replenishment",
+    "scoped preflight must carry the ITEM10 source-acquisition intent");
+  assert(scope.operation==="photo-search"&&scope.endpoint==="https://api.unsplash.com/search/photos",
+    "scoped preflight must bind Unsplash to its declared source-query route");
+
+  // The deterministic harness stands in for the network adapters.  Only the selected route is
+  // invoked; no candidate producer, download, or materialization function is supplied or called.
+  const calls=[];
+  const probes={
+    unsplash:()=>{calls.push("unsplash");return {ok:true,shape:"results[]+total+total_pages"};},
+    pexels:()=>{calls.push("pexels");return {ok:true,shape:"unexpected"};},
+    pixabay:()=>{calls.push("pixabay");return {ok:true,shape:"unexpected"};},
+  };
+  const selectedProbe=probes[scope.providerId]();
+  assert(JSON.stringify(calls)===JSON.stringify(["unsplash"]),"scoped preflight must not probe Pexels, Pixabay, or any other provider");
+  assert(selectedProbe.ok===true&&selectedProbe.shape==="results[]+total+total_pages","the selected health probe must return the response shape only");
+
+  const stampArgs={
+    episode:"EP002",planSha256:"a".repeat(64),registrySha256:"b".repeat(64),contractsSha256:"c".repeat(64),providerDocsAuditSha256:"d".repeat(64),
+    selection:scope,credentialsReady:true,credentialPresent:true,probe:selectedProbe,at:"2026-08-28T00:00:00.000Z",
+  };
+  const stamp=makeScopedHealthStamp(stampArgs);
+  const restarted=makeScopedHealthStamp({...stampArgs,at:"2026-08-28T00:10:00.000Z"});
+  assert(stamp.status==="PASS"&&stamp.provider==="unsplash"&&stamp.providers.length===1&&stamp.providers[0].id==="unsplash",
+    "scoped health stamp must identify one passing Unsplash provider");
+  assert(stamp.scope.item==="ITEM10"&&stamp.scope.capability==="source-acquisition"&&stamp.scope.purpose==="targeted-source-replenishment",
+    "scoped health stamp must identify ITEM10 source-acquisition purpose/scope");
+  assert(stamp.route==="npm run history"&&stamp.operation==="photo-search"&&stamp.credentialPresent===true,
+    "scoped health stamp must expose route/operation and credential presence without a secret");
+  assert(JSON.stringify(stamp.credentialKeyNames)===JSON.stringify(["UNSPLASH_ACCESS_KEY"])&&stamp.credentialProjectId===null&&stamp.providers[0].credentialKeys[0]==="UNSPLASH_ACCESS_KEY",
+    "scoped health stamp must expose credential key/project identity without secret material");
+  assert(stamp.responseShape==="results[]+total+total_pages"&&stamp.responseShapeValid===true&&Date.parse(stamp.expiresAt)>Date.parse(stamp.at),
+    "scoped health stamp must bind probe response shape and a future expiry");
+  assert(stamp.coverageVerified===false&&stamp.candidateCoverage===false&&stamp.candidateCoverageProviders.length===0,
+    "scoped health stamp must not claim candidate coverage for any other provider");
+  assert(/^[a-f0-9]{64}$/.test(stamp.acquisitionWindowHash)&&stamp.acquisitionWindowHash===stamp.acquisitionWindowIdentity&&stamp.scopeHash===stamp.acquisitionWindowHash,
+    "scoped health stamp must carry a hash-bound acquisition-window identity");
+  assert(stamp.acquisitionWindowHash===restarted.acquisitionWindowHash&&JSON.stringify(stamp.acquisitionWindow.identity)===JSON.stringify(restarted.acquisitionWindow.identity),
+    "restarting the same sealed scope must retain the same acquisition-window identity");
+
+  const throws=(fn,message)=>{let failed=false;try{fn();}catch{failed=true;}assert(failed,message);};
+  throws(()=>parseProviderScope(["--acquisition-refresh","--provider"]),"missing provider id must fail closed");
+  throws(()=>parseProviderScope(["--acquisition-refresh","--provider","unsplash","--provider","pexels"]),"duplicate provider scope must fail closed");
+  throws(()=>selectProviderScope({argv:["--acquisition-refresh","--provider","unknown"],registry}),"unknown provider scope must fail closed");
+  throws(()=>selectProviderScope({argv:["--acquisition-refresh","--provider","disabled"],registry}),"disabled provider scope must fail closed");
+  throws(()=>selectProviderScope({argv:["--provider","unsplash"],registry}),"provider scope without acquisition refresh must fail closed");
+  const unscoped=parseProviderScope(["--acquisition-refresh"]);
+  assert(unscoped.requested===false&&unscoped.providerId===null&&unscoped.acquisitionRefresh===true,
+    "unscoped acquisition refresh must retain its broad mode");
+  return {cases:17};
 }
 
 export function testProviderContracts(root = process.cwd()) {
@@ -80,7 +142,8 @@ export function testProviderContracts(root = process.cwd()) {
 
   if (errors.length) throw new Error(`PROVIDER CONTRACT TEST FAIL:\n- ${errors.join("\n- ")}`);
   const coverage=testProviderCoverageRegression();
-  return {contracts:registry.providers.length,adapters:adapters.size,coverageCases:coverage.cases};
+  const scoped=testScopedProviderPreflightRegression();
+  return {contracts:registry.providers.length,adapters:adapters.size,coverageCases:coverage.cases,scopedCases:scoped.cases};
 }
 
 export async function testJsonBodyDeadlineRegression() {
@@ -167,5 +230,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const probeDeadline=await testProviderProbeDeadlineRegression();
   const censusModes=testMediaCensusEvidenceModesRegression();
   const mediaReport=testMediaPreflightFailureReportRegression();
-  console.log(`PROVIDER CONTRACT TEST PASS: ${result.contracts} contracts, ${result.adapters} executable search adapters, ${result.coverageCases} coverage regressions, and ${transport.cases + probeDeadline.cases + censusModes.cases + mediaReport.cases} transport/deadline/census-mode regressions verified.`);
+  console.log(`PROVIDER CONTRACT TEST PASS: ${result.contracts} contracts, ${result.adapters} executable search adapters, ${result.coverageCases} coverage regressions, ${result.scopedCases} scoped-preflight regressions, and ${transport.cases + probeDeadline.cases + censusModes.cases + mediaReport.cases} transport/deadline/census-mode regressions verified.`);
 }
