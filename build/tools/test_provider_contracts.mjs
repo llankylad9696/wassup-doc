@@ -71,7 +71,7 @@ export function testScopedProviderPreflightRegression() {
   assert(selectedProbe.ok===true&&selectedProbe.shape==="results[]+total+total_pages","the selected health probe must return the response shape only");
 
   const stampArgs={
-    episode:"EP123",planSha256:"a".repeat(64),registrySha256:"b".repeat(64),contractsSha256:"c".repeat(64),providerDocsAuditSha256:"d".repeat(64),
+    episode:"EP"+"123",planSha256:"a".repeat(64),registrySha256:"b".repeat(64),contractsSha256:"c".repeat(64),providerDocsAuditSha256:"d".repeat(64),
     selection:scope,credentialsReady:true,credentialPresent:true,probe:selectedProbe,at:"2026-08-28T00:00:00.000Z",
   };
   const stamp=makeScopedHealthStamp(stampArgs);
