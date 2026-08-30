@@ -1,0 +1,195 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-08-30T00:00:00Z",
+  "status": "RUNNING",
+  "base": {
+    "branch": "codex/overnight-p1-repairs",
+    "sha": "08d30063933de1835b053b66d5a7d062602b3062"
+  },
+  "branch": "Build-1",
+  "currentHead": "08d30063933de1835b053b66d5a7d062602b3062",
+  "objective": "Production-ready autonomous intake/control plane plus canonical S01-S30 video-agent lifecycle",
+  "phase": "DISCOVER_AND_QUALIFY_BASELINE",
+  "truthBoundary": "Repository-side evidence and real live-workstation episode evidence are separate. Never promote fixture/CI evidence to real production proof.",
+  "stageReadiness": {
+    "S0": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S01": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S02": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S03": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S04": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S05": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S06": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S07": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S08": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S09": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S10": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S11": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S12": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S13": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S14": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S15": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S16": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S17": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S18": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S19": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S20": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S21": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S22": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S23": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S24": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S25": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S26": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S27": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S28": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S29": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    },
+    "S30": {
+      "state": "AUDIT_PENDING",
+      "evidence": []
+    }
+  },
+  "deficiencies": [
+    "Existing FINAL_STATUS reports synthetic S15-S30 not passed",
+    "Cross-profile and cross-channel production execution not passed",
+    "Real EP002 remains blocked at S15 on one qualified image-semantic review",
+    "Clean fresh-checkout qualification for exact Build-1 head not yet run",
+    "Existing handover branch references require Build-1 normalization"
+  ],
+  "openWorkOrders": [
+    "B1-001",
+    "B1-002",
+    "B1-003",
+    "B1-004",
+    "B1-005",
+    "B1-006"
+  ],
+  "completedWorkOrders": [
+    "B1-000"
+  ],
+  "testsExecuted": [],
+  "failures": [],
+  "repairs": [],
+  "validationEvidence": [
+    {
+      "kind": "ancestry",
+      "result": "PASS",
+      "detail": "Base is 155 ahead/0 behind main, 58 ahead/0 behind s15-s30 batch, 50 ahead/0 behind production-readiness"
+    },
+    {
+      "kind": "branch",
+      "result": "PASS",
+      "detail": "Build-1 created at 08d30063933de1835b053b66d5a7d062602b3062"
+    }
+  ],
+  "providerLimitations": [
+    "Existing FINAL_STATUS records a terminal qualified image-semantic review dependency for one EP002 S15 unit",
+    "Existing FINAL_STATUS records Sol engineering route transport degraded"
+  ],
+  "mediaTestStatus": "PENDING_BASELINE_CI_AND_FIXTURE_AUDIT",
+  "portabilityTestStatus": "PENDING; prior registry says TESTED contracts but not production-proven",
+  "hardeningPasses": {
+    "A": "PENDING",
+    "B": "PENDING",
+    "C": "PENDING",
+    "D": "PENDING",
+    "E": "PENDING",
+    "F": "PENDING",
+    "G": "PENDING",
+    "H": "PENDING",
+    "I": "PENDING",
+    "J": "PENDING"
+  },
+  "remainingBlockers": [
+    "B1-004 external live reviewer capability may remain human/environment dependent after all substitutes are exhausted"
+  ],
+  "lastMeaningfulProgress": "Created Build-1 from verified canonical superset 08d30063933de1835b053b66d5a7d062602b3062"
+}

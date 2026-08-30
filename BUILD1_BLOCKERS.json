@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-08-30T00:00:00Z",
+  "status": "ACTIVE",
+  "blockers": [
+    {
+      "id": "B1-BLOCK-001",
+      "severity": "P1",
+      "scope": "live-EP002-S15",
+      "kind": "external-capability",
+      "summary": "One qualified image-semantic review remains required for item10_wonder_bread_shot016_stock / wikimedia:41911578.",
+      "sourceEvidence": "FINAL_STATUS.json and HANDOVER_README.md at base SHA",
+      "autonomousNext": [
+        "Verify whether exact Build-1 provider qualification state offers a newly qualified admissible route",
+        "Run all provider-independent planning, CI, regression, portability, and hardening work",
+        "Do not widen the frontier or replay dead strategies"
+      ],
+      "humanOnly": false
+    },
+    {
+      "id": "B1-BLOCK-002",
+      "severity": "P1",
+      "scope": "release-proof",
+      "kind": "missing-evidence",
+      "summary": "Exact Build-1 head has not yet produced clean hosted CI, synthetic S15-S30, cross-profile, cross-channel, and real S30 evidence.",
+      "autonomousNext": [
+        "Run branch-scoped CI",
+        "Repair failures",
+        "Add missing qualification fixtures"
+      ],
+      "humanOnly": false
+    }
+  ]
+}
