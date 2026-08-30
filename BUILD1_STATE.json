@@ -281,7 +281,7 @@
       "limitation": "PATH has no ffmpeg/ffprobe. npm ci, project-resolved FFmpeg/ffprobe, smoke and critical validation were delegated to the Codespaces Agent and remain pending actual output."
     },
     {
-      "runner": "Work scratch Node v22.22.0",
+      "runner": "Work scratch Node v24.19.0",
       "evidenceOnly": true,
       "result": "FOCUSED_PASS_EXECUTION_PENDING_CODESPACE",
       "head": "uncommitted B1-013 candidate based on 5b032f568b7b0acd4ef00fdc5651e9bb9558e2d1",
