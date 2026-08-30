@@ -305,6 +305,8 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/preflight_documentary.mjs",
   "build/tools/preflight.mjs",
   "build/tools/briefing.mjs",
+  "build/tools/lib/briefing_ack.mjs",
+  "build/tools/test_briefing_ack.mjs",
   "build/tools/youtube_meta.mjs",
   "build/tools/sync_suite.mjs",
   "build/tools/test_provider_contracts.mjs",

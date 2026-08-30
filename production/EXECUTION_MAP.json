@@ -247,6 +247,8 @@
       "script": "briefing",
       "requires": ["S06"],
       "evidence": ["build/briefing_ack.json"],
+      "recoveryValidator": "briefing-startup-v1",
+      "recoveryAuthoritativeCheckpoint": true,
       "next": "S08",
       "persistentSupervisor": {
         "owner": "persistent-supervisor",

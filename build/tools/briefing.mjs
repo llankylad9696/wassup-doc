@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {writeCreativeContract} from "./lib/creative_director.mjs";
+import {writeBriefingAcknowledgement} from "./lib/briefing_ack.mjs";
 verifyGateIntegrity("briefing.mjs");
 
 const ROOT = process.cwd();
@@ -27,6 +28,7 @@ const H = (t) => console.log(`\n━━━ ${t} ━━━`);
 // `autopilot --watch` establishes the policy-defined mode during S01-S03. A standalone S07 run
 // must therefore fail closed when that durable context is absent instead of inventing a mode or
 // asking an operator to make a routine per-episode choice.
+let productionModeEvidence = null;
 {
   const mp = path.join(ROOT, "build", "production_mode.json");
   if (!fs.existsSync(mp)) {
@@ -42,6 +44,7 @@ const H = (t) => console.log(`\n━━━ ${t} ━━━`);
       console.error("  Resume through the canonical supervisor so startup state can be reconciled safely.");
       process.exit(1);
     }
+    productionModeEvidence = m;
     console.log(`PRODUCTION MODE: ${m.mode} (episode ${m.episode}, declared ${m.declaredAt}${m.switchedFrom ? `, switched from ${m.switchedFrom}` : ""})`);
   } catch {
     console.error("✘ production_mode.json unreadable");
@@ -159,16 +162,10 @@ for (const [file, label] of [["SUITE_LESSONS.md", "suite-wide"], ["LESSONS.md", 
   } else console.log(`  (no ${file} yet)`);
 }
 
-console.log("\n✔ S07 briefing complete. The supervisor may continue to S08; storyboard convergence occurs at S21.");
-
 try {
-  fs.writeFileSync(path.join(ROOT, "build", "briefing_ack.json"),
-    `${JSON.stringify({
-      ranAt: new Date().toISOString(),
-      creativeContractSha256: resolvedCreativeContract.contractSha256,
-      dominantStyleProfile: resolvedCreativeContract.profiles.dominant,
-      profileMix: resolvedCreativeContract.profiles.mix,
-    }, null, 2)}\n`);
+  writeBriefingAcknowledgement(ROOT, { productionMode: productionModeEvidence, creativeContract: resolvedCreativeContract });
 } catch (e) {
-  console.error(`⚠ Could not write build/briefing_ack.json (${e.message}) — downstream evidence checks will not find the S07 stamp.`);
+  console.error(`✘ S07 BRIEFING REFUSED: could not atomically write current acknowledgement (${e.message}).`);
+  process.exit(1);
 }
+console.log("\n✔ S07 briefing complete. The supervisor may continue to S08; storyboard convergence occurs at S21.");

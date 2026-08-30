@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-30T23:05:00Z",
+  "updatedAt": "2026-08-30T23:39:20Z",
   "status": "ACTIVE",
   "blockers": [
     {
@@ -34,26 +34,26 @@
       "id": "B1-BLOCK-003",
       "severity": "P2",
       "scope": "zero-minute-runner",
-      "kind": "external-account-prerequisite",
-      "summary": "Codespaces terminal smoke test cannot proceed because GitHub requires a compromised-password reset before account access.",
+      "kind": "validation-in-progress",
+      "summary": "Codespaces repository access and terminal execution are proven at Build-1 5b032f5 with Node v24.14.0 and npm 11.9.0; project FFmpeg/ffprobe resolution and repository smoke/critical results remain pending.",
       "autonomousNext": [
-        "Continue all repository/API audits and browser/media QA",
-        "Do not adopt Codespaces until node, npm and FFmpeg smoke tests pass",
-        "Establish another zero-Actions-minute runner if available"
+        "Collect exact npm ci and zero-Actions smoke/critical output from the active Codespaces Agent",
+        "Prove FFmpeg and ffprobe through the repository's canonical resolver rather than installing blindly",
+        "Adopt Codespaces only after the complete smoke contract passes"
       ],
-      "humanOnly": false,
-      "humanActionThatWouldUnblock": "Repository owner resets the GitHub account password through GitHub's required security flow; no password or code should be shared in chat."
+      "humanOnly": false
     },
     {
       "id": "B1-BLOCK-004",
       "severity": "P1",
       "scope": "post-312-source-validation",
       "kind": "missing-execution-infrastructure",
-      "summary": "Build-1 source changes after historical run #312 require fresh terminal validation, but no zero-minute runner has passed node/npm/FFmpeg smoke tests yet.",
+      "summary": "Build-1 source changes after historical run #312 require fresh terminal validation. Codespaces has passed repository/Node/npm partial smoke but not yet canonical FFmpeg/ffprobe and repository-suite qualification.",
       "autonomousNext": [
         "Keep repairs bounded and syntax-checkable through the Work environment",
-        "Qualify Codespaces after GitHub account security prerequisite is resolved without paid overage or prebuilds",
-        "Evaluate Cloud Shell only within its free allowance and only after private-repository authentication can be established safely"
+        "Complete the active Codespaces npm ci, toolchain and focused/critical validation",
+        "Retain exact outputs and bind them to the tested Build-1 head",
+        "Use no GitHub-hosted Actions, prebuilds or paid overage"
       ],
       "humanOnly": false
     }

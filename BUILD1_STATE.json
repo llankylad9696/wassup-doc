@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-30T23:12:00Z",
+  "updatedAt": "2026-08-30T23:39:20Z",
   "status": "RUNNING",
   "base": {
     "branch": "codex/overnight-p1-repairs",
@@ -266,13 +266,38 @@
         "stage_journal, episode resume discovery regression, updated hardening harness"
       ],
       "limitation": "Behavioral test execution pending proven zero-minute runner."
+    },
+    {
+      "runner": "GitHub Codespaces in-editor Agent",
+      "evidenceOnly": true,
+      "result": "PARTIAL_SMOKE_PASS",
+      "head": "5b032f568b7b0acd4ef00fdc5651e9bb9558e2d1",
+      "coverage": [
+        "repository Build-1 checkout observed at exact head",
+        "terminal command execution through the in-editor Agent",
+        "Node v24.14.0",
+        "npm 11.9.0"
+      ],
+      "limitation": "PATH has no ffmpeg/ffprobe. npm ci, project-resolved FFmpeg/ffprobe, smoke and critical validation were delegated to the Codespaces Agent and remain pending actual output."
+    },
+    {
+      "runner": "Work scratch Node v22.22.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_PASS_EXECUTION_PENDING_CODESPACE",
+      "head": "uncommitted B1-013 candidate based on 5b032f568b7b0acd4ef00fdc5651e9bb9558e2d1",
+      "coverage": [
+        "briefing acknowledgement focused regression",
+        "syntax parse for briefing acknowledgement producer, validator, recovery resolver and test",
+        "execution-map and Build-1 JSON parse"
+      ],
+      "limitation": "Fresh-checkout Codespaces execution and the broader critical suite remain pending."
     }
   ],
   "failures": [
     {
       "kind": "codespaces-access",
-      "classification": "EXTERNAL_ACCOUNT_AUTHENTICATION_PREREQUISITE",
-      "detail": "GitHub forced password reset before Codespaces UI; no runner smoke test executed"
+      "classification": "RESOLVED_EXTERNAL_ACCOUNT_PREREQUISITE",
+      "detail": "Historical password-reset prerequisite is resolved; Codespaces repository and terminal command execution are now available through the in-editor Agent."
     }
   ],
   "repairs": [
@@ -295,6 +320,11 @@
       "workOrder": "B1-012",
       "status": "IMPLEMENTED_PENDING_EXECUTION",
       "detail": "Episode recovery now discovers intake binding and active job manifests, and fails closed on conflicting or malformed persisted identity."
+    },
+    {
+      "workOrder": "B1-013",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "S07 acknowledgement is now atomically written, episode/mode/profile/creative-contract hash bound, fail-closed on write failure, and enforced by an authoritative recovery validator."
     }
   ],
   "validationEvidence": [
@@ -317,14 +347,19 @@
       "kind": "source-audit",
       "result": "P1_DEFECTS_REPRODUCED_STATICALLY",
       "detail": "S0-S14, S15-S30 and media-QA audit recorded in BUILD1_S0_S30_AUDIT.md at verified parent 116dfa38baa585b678fdb1870cc311aaca8dbcb4."
+    },
+    {
+      "kind": "codespaces-candidate",
+      "result": "PARTIAL_SMOKE_PASS",
+      "detail": "Owner-observed in-editor Agent executed terminal commands at Build-1 5b032f568b7b0acd4ef00fdc5651e9bb9558e2d1 with Node v24.14.0 and npm 11.9.0; project FFmpeg resolution and repository validation are still running."
     }
   ],
   "providerLimitations": [
     "Existing FINAL_STATUS records a terminal qualified image-semantic review dependency for one EP002 S15 unit",
     "Existing FINAL_STATUS records Sol engineering route transport degraded"
   ],
-  "mediaTestStatus": "STATIC_AUDIT_COMPLETE; machine-reviewable probe/loudness/contact-sheet work orders open; execution pending zero-minute runner",
-  "portabilityTestStatus": "Linux/Codespaces S25 repair implemented with focused resolver tests; execution pending zero-minute runner; cross-profile/channel production proof still missing",
+  "mediaTestStatus": "STATIC_AUDIT_COMPLETE; Codespaces candidate has no PATH ffmpeg/ffprobe and is inspecting the canonical project resolver; machine-reviewable probe/loudness/contact-sheet work remains open",
+  "portabilityTestStatus": "Linux/Codespaces S25 repair implemented with focused resolver tests; Codespaces Node/npm execution proven, project FFmpeg and repository-suite execution pending; cross-profile/channel production proof still missing",
   "hardeningPasses": {
     "A": "PENDING",
     "B": "PENDING",
@@ -344,10 +379,10 @@
   },
   "remainingBlockers": [
     "B1-004 external live reviewer capability may remain human/environment dependent after all substitutes are exhausted",
-    "Zero-minute terminal execution is not yet proven; Codespaces access is stopped by GitHub's mandatory account password reset"
+    "Codespaces is operational as a candidate zero-minute backend, but npm ci, canonical FFmpeg/ffprobe resolution and repository validation output are still pending"
   ],
-  "lastMeaningfulProgress": "Implemented B1-012 intake-only restart discovery with conflict/malformed-state fail-closed behavior and a focused regression; syntax parsed, behavioral execution pending zero-minute runner.",
-  "lastObservedHead": "aaaa3a962da480601bd2d1e5108b99d74bb5d93c",
+  "lastMeaningfulProgress": "Codespaces repository and Node/npm terminal execution are proven; implemented B1-013 atomic identity-bound S07 acknowledgement plus authoritative recovery validation and focused regression, pending Codespaces execution.",
+  "lastObservedHead": "5b032f568b7b0acd4ef00fdc5651e9bb9558e2d1",
   "executionPolicy": {
     "githubHostedActions": "UNAVAILABLE_BY_OWNER_POLICY",
     "furtherHostedRunsAuthorized": false,
@@ -374,12 +409,18 @@
       "merged": false,
       "bodyPurpose": "Exact-head qualification and later human-reviewed integration; recreate only when development is ready and owner authorizes the trigger risk."
     },
-    "primaryExecutionCandidate": "GitHub Codespaces, conditional on terminal smoke test",
+    "primaryExecutionCandidate": "GitHub Codespaces, operational candidate pending complete toolchain and repository smoke",
     "codespacesProbe": {
-      "status": "AUTHENTICATION_PREREQUISITE",
+      "status": "PARTIAL_SMOKE_PASS_VALIDATION_IN_PROGRESS",
       "adopted": false,
       "smokeTestPassed": false,
-      "observed": "GitHub required a compromised-password reset before Codespaces access; no terminal was reached.",
+      "terminalExecutionProven": true,
+      "observedHead": "5b032f568b7b0acd4ef00fdc5651e9bb9558e2d1",
+      "node": "v24.14.0",
+      "npm": "11.9.0",
+      "pathFfmpeg": false,
+      "pathFfprobe": false,
+      "observed": "The in-editor Codespaces Agent can execute terminal commands. It is running npm ci, inspecting the canonical FFmpeg resolver, proving project-resolved ffmpeg/ffprobe, and running zero-Actions smoke/critical validation.",
       "requiredSmoke": [
         "node --version",
         "npm --version",
@@ -392,6 +433,7 @@
   "headRecordingPolicy": "The branch ref is authoritative. A control file cannot embed the SHA of the commit that contains itself; lastObservedHead records the verified parent before each checkpoint.",
   "activeWorkOwnership": {
     "primaryWriter": "current Work invocation",
+    "codespacesValidationWorker": "active validation-only worker at parent 5b032f568b7b0acd4ef00fdc5651e9bb9558e2d1; owns npm ci, canonical FFmpeg/ffprobe proof and smoke/critical execution only",
     "scheduledWriter": "Continue Build-1 Without Actions (recovery watchdog only; must stand down while primary writer is healthy)",
     "readOnlyAudits": "S0-S14, S15-S30, media-QA and zero-minute runner discovery completed at parent 116dfa38baa585b678fdb1870cc311aaca8dbcb4",
     "leaseRule": "Fetch live Build-1, inspect durable ownership and meaningful progress, then fast-forward only. Never duplicate active work."

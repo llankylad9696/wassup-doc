@@ -102,3 +102,17 @@ Status: IMPLEMENTED; EXECUTION QUALIFICATION PENDING
 - Explicit EP arguments remain authoritative for deliberate recovery.
 - Added `test_episode_resume_discovery.mjs` to the critical hardening suite.
 - Changed/new modules passed Node module syntax parsing; behavioral execution remains pending a proven zero-minute runner.
+
+## 2026-08-30 — B1-007/B1-013 — Codespaces partial smoke and S07 acknowledgement safety
+
+Status: IMPLEMENTED; CODESPACES EXECUTION IN PROGRESS
+
+- The owner established a Build-1 Codespace at exact head `5b032f568b7b0acd4ef00fdc5651e9bb9558e2d1`.
+- Terminal command execution through the Codespaces in-editor Agent is proven with Node `v24.14.0` and npm `11.9.0`.
+- PATH does not expose `ffmpeg` or `ffprobe`; the active Codespaces worker owns `npm ci`, canonical project-resolver inspection, project-resolved FFmpeg/ffprobe proof, and smoke/critical validation.
+- Codespaces is an operational candidate but is not yet adopted as fully qualified infrastructure. No result is claimed before the exact output is retained.
+- B1-013 now writes `build/briefing_ack.json` atomically and fails the S07 process if publication fails.
+- The acknowledgement is bound to episode, production mode, declaration time, channel-profile bytes, creative-contract bytes and creative-contract identity.
+- Recovery now validates those bindings through `briefing-startup-v1`; stale or foreign acknowledgements cannot recover S07.
+- Focused stale-binding, wrong-episode, atomic-publication failure and temporary-file cleanup regressions pass in the Work scratch Node runtime.
+- No GitHub-hosted Actions workflow was dispatched or authorized.
