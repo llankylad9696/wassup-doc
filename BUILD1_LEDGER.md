@@ -116,3 +116,14 @@ Status: IMPLEMENTED; CODESPACES EXECUTION IN PROGRESS
 - Recovery now validates those bindings through `briefing-startup-v1`; stale or foreign acknowledgements cannot recover S07.
 - Focused stale-binding, wrong-episode, atomic-publication failure and temporary-file cleanup regressions pass in the Work scratch Node runtime.
 - No GitHub-hosted Actions workflow was dispatched or authorized.
+
+## 2026-08-30 — B1-007/B1-008 — Codespaces qualification and architecture regression repair
+
+Status: BACKEND PROVEN; SOURCE REPAIR IMPLEMENTED; EXACT-HEAD RERUN REQUIRED
+
+- The Codespaces in-editor Agent completed `npm ci`, resolved and executed project-local FFmpeg/ffprobe, and passed the zero-network smoke test with Node `v24.14.0` and npm `11.9.0`.
+- Codespaces is therefore the proven zero-GitHub-hosted-Actions execution backend. PATH-level FFmpeg absence is not a blocker because the canonical project resolver works.
+- `npm run test:architecture` separately failed at `test_architecture_regressions.mjs:627`: the render audit had lost the architecture-required explicit forbidden glitch/whip diagnostic while retaining generic fail-closed rejection.
+- The repair restores the canonical `rendered a forbidden glitch/whip transition accent` failure contract for named glitch/whip accents and whip-pattern motion, while preserving generic fail-closed handling for every other unknown accent.
+- Local Node syntax and focused architecture-signature checks pass. Codespaces remains validation-only and must fast-forward to the live Build-1 ref, capture the exact SHA, and rerun focused, dependent and progressively broader suites without editing source.
+- No GitHub-hosted Actions workflow was dispatched or authorized.

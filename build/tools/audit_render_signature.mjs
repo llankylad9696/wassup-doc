@@ -146,8 +146,17 @@ if (fs.existsSync(chaptersDir)) {
     const html = fs.readFileSync(path.join(chaptersDir, ch, "index.html"), "utf8");
     const inspection = inspectTransitionAccentMarkup(html, { allowedKinds: budgetKinds });
     for (const kind of budgetKinds) counts[kind] += inspection.counts[kind];
-    if (inspection.unknownKinds.length) fail(`${ch}: rendered unknown/forbidden transition accents: ${inspection.unknownKinds.join(", ")}`);
-    if (inspection.forbiddenWhipPattern) fail(`${ch}: rendered a forbidden whip transition accent`);
+    const forbiddenNamedKinds = inspection.unknownKinds.filter((kind) => /glitch|whip/i.test(kind));
+    const otherUnknownKinds = inspection.unknownKinds.filter((kind) => !/glitch|whip/i.test(kind));
+    if (forbiddenNamedKinds.length) {
+      fail(`${ch}: rendered a forbidden glitch/whip transition accent: ${forbiddenNamedKinds.join(", ")}`);
+    }
+    if (otherUnknownKinds.length) {
+      fail(`${ch}: rendered unknown/forbidden transition accents: ${otherUnknownKinds.join(", ")}`);
+    }
+    if (inspection.forbiddenWhipPattern) {
+      fail(`${ch}: rendered a forbidden glitch/whip transition accent: whip-pattern motion`);
+    }
   }
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
   for (const [kind, cap] of Object.entries(ACCENT_BUDGET)) {

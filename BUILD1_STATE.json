@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-30T23:39:20Z",
+  "updatedAt": "2026-08-30T23:46:31Z",
   "status": "RUNNING",
   "base": {
     "branch": "codex/overnight-p1-repairs",
@@ -269,16 +269,18 @@
     },
     {
       "runner": "GitHub Codespaces in-editor Agent",
-      "evidenceOnly": true,
-      "result": "PARTIAL_SMOKE_PASS",
-      "head": "5b032f568b7b0acd4ef00fdc5651e9bb9558e2d1",
+      "evidenceOnly": false,
+      "result": "PROVEN_ZERO_ACTIONS_BACKEND_REPOSITORY_REGRESSION_FOUND",
+      "head": "environment proof began at 5b032f568b7b0acd4ef00fdc5651e9bb9558e2d1; next validation must capture exact fast-forwarded head",
       "coverage": [
-        "repository Build-1 checkout observed at exact head",
+        "npm ci completed successfully",
         "terminal command execution through the in-editor Agent",
         "Node v24.14.0",
-        "npm 11.9.0"
+        "npm 11.9.0",
+        "project-local FFmpeg and ffprobe resolved and executed",
+        "zero-network smoke test passed"
       ],
-      "limitation": "PATH has no ffmpeg/ffprobe. npm ci, project-resolved FFmpeg/ffprobe, smoke and critical validation were delegated to the Codespaces Agent and remain pending actual output."
+      "limitation": "npm run test:architecture found a real Build-1 assertion regression at test_architecture_regressions.mjs:627. Backend qualification remains PASS; repository validation remains FAIL until the repair is rerun at the exact new head."
     },
     {
       "runner": "Work scratch Node v24.19.0",
@@ -303,8 +305,8 @@
   "repairs": [
     {
       "workOrder": "B1-008",
-      "status": "IMPLEMENTED_PENDING_EXECUTION",
-      "detail": "Transition accent audit initializes configured counters, rejects unknown kinds, and computes finite totals instead of NaN fail-open."
+      "status": "REPAIRED_PENDING_EXACT_HEAD_CODESPACES_RERUN",
+      "detail": "Transition accent audit initializes configured counters, rejects unknown kinds, computes finite totals, and restores the architecture-required explicit forbidden glitch/whip diagnostic without weakening fail-closed behavior."
     },
     {
       "workOrder": "B1-009",
@@ -349,17 +351,17 @@
       "detail": "S0-S14, S15-S30 and media-QA audit recorded in BUILD1_S0_S30_AUDIT.md at verified parent 116dfa38baa585b678fdb1870cc311aaca8dbcb4."
     },
     {
-      "kind": "codespaces-candidate",
-      "result": "PARTIAL_SMOKE_PASS",
-      "detail": "Owner-observed in-editor Agent executed terminal commands at Build-1 5b032f568b7b0acd4ef00fdc5651e9bb9558e2d1 with Node v24.14.0 and npm 11.9.0; project FFmpeg resolution and repository validation are still running."
+      "kind": "codespaces-backend",
+      "result": "PROVEN_ZERO_ACTIONS_BACKEND",
+      "detail": "The in-editor Agent completed npm ci, executed project-local FFmpeg/ffprobe and passed the zero-network smoke test with Node v24.14.0 and npm 11.9.0. The separate architecture-suite failure is a Build-1 repository regression, not an environment failure."
     }
   ],
   "providerLimitations": [
     "Existing FINAL_STATUS records a terminal qualified image-semantic review dependency for one EP002 S15 unit",
     "Existing FINAL_STATUS records Sol engineering route transport degraded"
   ],
-  "mediaTestStatus": "STATIC_AUDIT_COMPLETE; Codespaces candidate has no PATH ffmpeg/ffprobe and is inspecting the canonical project resolver; machine-reviewable probe/loudness/contact-sheet work remains open",
-  "portabilityTestStatus": "Linux/Codespaces S25 repair implemented with focused resolver tests; Codespaces Node/npm execution proven, project FFmpeg and repository-suite execution pending; cross-profile/channel production proof still missing",
+  "mediaTestStatus": "STATIC_AUDIT_COMPLETE; project-local FFmpeg/ffprobe resolution and execution pass in Codespaces; machine-reviewable probe/loudness/contact-sheet and full media qualification remain open",
+  "portabilityTestStatus": "Codespaces npm ci, Node/npm, project-local FFmpeg/ffprobe and zero-network smoke pass; architecture regression repaired locally pending exact-head Codespaces rerun; cross-profile/channel production proof still missing",
   "hardeningPasses": {
     "A": "PENDING",
     "B": "PENDING",
@@ -379,10 +381,10 @@
   },
   "remainingBlockers": [
     "B1-004 external live reviewer capability may remain human/environment dependent after all substitutes are exhausted",
-    "Codespaces is operational as a candidate zero-minute backend, but npm ci, canonical FFmpeg/ffprobe resolution and repository validation output are still pending"
+    "Post-repair focused, dependent and progressively broader repository validation must run after Codespaces fast-forwards to the live Build-1 head"
   ],
-  "lastMeaningfulProgress": "Codespaces repository and Node/npm terminal execution are proven; implemented B1-013 atomic identity-bound S07 acknowledgement plus authoritative recovery validation and focused regression, pending Codespaces execution.",
-  "lastObservedHead": "5b032f568b7b0acd4ef00fdc5651e9bb9558e2d1",
+  "lastMeaningfulProgress": "Codespaces is proven as the zero-Actions backend. Diagnosed the architecture failure as transition-audit diagnostic drift and restored the explicit fail-closed forbidden glitch/whip contract; exact-head Codespaces rerun is required.",
+  "lastObservedHead": "0f9d354b8a35cc5f220a56f8c6ae74231794f26d",
   "executionPolicy": {
     "githubHostedActions": "UNAVAILABLE_BY_OWNER_POLICY",
     "furtherHostedRunsAuthorized": false,
@@ -409,18 +411,22 @@
       "merged": false,
       "bodyPurpose": "Exact-head qualification and later human-reviewed integration; recreate only when development is ready and owner authorizes the trigger risk."
     },
-    "primaryExecutionCandidate": "GitHub Codespaces, operational candidate pending complete toolchain and repository smoke",
+    "primaryExecutionCandidate": "GitHub Codespaces (PROVEN zero-GitHub-hosted-Actions backend)",
     "codespacesProbe": {
-      "status": "PARTIAL_SMOKE_PASS_VALIDATION_IN_PROGRESS",
-      "adopted": false,
-      "smokeTestPassed": false,
+      "status": "PROVEN_ZERO_ACTIONS_BACKEND",
+      "adopted": true,
+      "smokeTestPassed": true,
       "terminalExecutionProven": true,
       "observedHead": "5b032f568b7b0acd4ef00fdc5651e9bb9558e2d1",
       "node": "v24.14.0",
       "npm": "11.9.0",
       "pathFfmpeg": false,
       "pathFfprobe": false,
-      "observed": "The in-editor Codespaces Agent can execute terminal commands. It is running npm ci, inspecting the canonical FFmpeg resolver, proving project-resolved ffmpeg/ffprobe, and running zero-Actions smoke/critical validation.",
+      "projectLocalFfmpeg": "PASS",
+      "projectLocalFfprobe": "PASS",
+      "npmCi": "PASS",
+      "zeroNetworkSmoke": "PASS",
+      "observed": "The in-editor Codespaces Agent completed the toolchain smoke contract. PATH-level absence is expected and harmless because the canonical project-local resolver executed both tools. Repository-suite failures remain source defects and do not revoke backend qualification.",
       "requiredSmoke": [
         "node --version",
         "npm --version",
@@ -433,7 +439,7 @@
   "headRecordingPolicy": "The branch ref is authoritative. A control file cannot embed the SHA of the commit that contains itself; lastObservedHead records the verified parent before each checkpoint.",
   "activeWorkOwnership": {
     "primaryWriter": "current Work invocation",
-    "codespacesValidationWorker": "active validation-only worker at parent 5b032f568b7b0acd4ef00fdc5651e9bb9558e2d1; owns npm ci, canonical FFmpeg/ffprobe proof and smoke/critical execution only",
+    "codespacesValidationWorker": "validation-only; must fetch Build-1, fast-forward only, capture git rev-parse HEAD, then run focused architecture/transition/S07 tests, dependent tests and progressively broader zero-Actions validation; no source edits",
     "scheduledWriter": "Continue Build-1 Without Actions (recovery watchdog only; must stand down while primary writer is healthy)",
     "readOnlyAudits": "S0-S14, S15-S30, media-QA and zero-minute runner discovery completed at parent 116dfa38baa585b678fdb1870cc311aaca8dbcb4",
     "leaseRule": "Fetch live Build-1, inspect durable ownership and meaningful progress, then fast-forward only. Never duplicate active work."

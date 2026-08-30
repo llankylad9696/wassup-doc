@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-30T23:39:20Z",
+  "updatedAt": "2026-08-30T23:46:31Z",
   "status": "ACTIVE",
   "blockers": [
     {
@@ -31,28 +31,16 @@
       "humanOnly": false
     },
     {
-      "id": "B1-BLOCK-003",
-      "severity": "P2",
-      "scope": "zero-minute-runner",
-      "kind": "validation-in-progress",
-      "summary": "Codespaces repository access and terminal execution are proven at Build-1 5b032f5 with Node v24.14.0 and npm 11.9.0; project FFmpeg/ffprobe resolution and repository smoke/critical results remain pending.",
-      "autonomousNext": [
-        "Collect exact npm ci and zero-Actions smoke/critical output from the active Codespaces Agent",
-        "Prove FFmpeg and ffprobe through the repository's canonical resolver rather than installing blindly",
-        "Adopt Codespaces only after the complete smoke contract passes"
-      ],
-      "humanOnly": false
-    },
-    {
       "id": "B1-BLOCK-004",
       "severity": "P1",
       "scope": "post-312-source-validation",
-      "kind": "missing-execution-infrastructure",
-      "summary": "Build-1 source changes after historical run #312 require fresh terminal validation. Codespaces has passed repository/Node/npm partial smoke but not yet canonical FFmpeg/ffprobe and repository-suite qualification.",
+      "kind": "repository-regression-pending-rerun",
+      "summary": "Codespaces is a proven zero-Actions backend. npm run test:architecture exposed a real forbidden-transition diagnostic contract regression; the source repair is prepared and requires exact-head focused, dependent and broader reruns.",
       "autonomousNext": [
-        "Keep repairs bounded and syntax-checkable through the Work environment",
-        "Complete the active Codespaces npm ci, toolchain and focused/critical validation",
-        "Retain exact outputs and bind them to the tested Build-1 head",
+        "Commit and push the bounded transition-audit repair",
+        "Fast-forward Codespaces to live Build-1 and record git rev-parse HEAD",
+        "Rerun the focused architecture assertion, transition audit and S07 acknowledgement tests",
+        "Continue through dependent and progressively broader zero-Actions suites",
         "Use no GitHub-hosted Actions, prebuilds or paid overage"
       ],
       "humanOnly": false
