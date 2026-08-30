@@ -58,3 +58,37 @@ Next zero-minute work:
 - continue repository/API audits and bounded source work;
 - qualify Codespaces only after the account prerequisite is resolved;
 - investigate another non-Actions runner without weakening platform or repository safeguards.
+
+## 2026-08-30 — B1-001 — Full static contract and media audit
+
+Status: COMPLETE
+
+Evidence:
+
+- Audited S0/S01-S14, S15-S30, media QA, recovery and zero-minute runner options at verified parent `116dfa38baa585b678fdb1870cc311aaca8dbcb4`.
+- Converted every actionable finding into bounded work orders B1-008 through B1-015.
+- Canonical findings and acceptance criteria are recorded in `BUILD1_S0_S30_AUDIT.md`.
+- No historical stage label was promoted to production proof.
+
+## 2026-08-30 — B1-008/B1-009/B1-010 — First P1 repair slice
+
+Status: IMPLEMENTED; EXECUTION QUALIFICATION PENDING
+
+Repairs:
+
+- B1-008: removed a fail-open transition-accent total where undefined counters produced `NaN`; configured counters are initialized, unknown accent kinds fail closed, and totals are finite.
+- B1-009: replaced Windows-only S25 Bash/npm discovery with a platform resolver supporting Linux/Codespaces and Windows, explicit overrides and fail-closed diagnostics.
+- B1-010: aligned the S10 entity-inventory consumer with the schemaVersion 4 media-preflight artifact produced by S08.
+
+Regression coverage:
+
+- `test_transition_accent_audit.mjs`
+- `test_platform_tool_resolver.mjs`
+- `test_media_preflight_schema_contract.mjs`
+- all three are included in the critical hardening list.
+
+Validation:
+
+- All nine changed/new JavaScript modules passed Node module syntax parsing in the Work scratch runtime.
+- Tests were not claimed executed. Focused, full, restart/recovery and FFmpeg qualification remain pending a proven zero-GitHub-hosted-minute runner.
+- No GitHub-hosted Actions workflow was dispatched or authorized.

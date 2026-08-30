@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-30T22:16:00Z",
+  "updatedAt": "2026-08-30T23:05:00Z",
   "status": "ACTIVE",
   "blockers": [
     {
@@ -24,9 +24,9 @@
       "kind": "missing-evidence",
       "summary": "Run #312 passed exact-head repository qualification, but cross-profile, cross-channel and real S30 production evidence remain outstanding.",
       "autonomousNext": [
+        "Complete repository-side P1 repairs and regression coverage",
         "Use zero-Actions-minute execution only",
-        "Add and inspect qualification fixtures through repository APIs",
-        "Run in Codespaces only after its smoke test passes"
+        "Run focused/full/media/recovery/portability qualification after a runner smoke test"
       ],
       "humanOnly": false
     },
@@ -43,6 +43,19 @@
       ],
       "humanOnly": false,
       "humanActionThatWouldUnblock": "Repository owner resets the GitHub account password through GitHub's required security flow; no password or code should be shared in chat."
+    },
+    {
+      "id": "B1-BLOCK-004",
+      "severity": "P1",
+      "scope": "post-312-source-validation",
+      "kind": "missing-execution-infrastructure",
+      "summary": "Build-1 source changes after historical run #312 require fresh terminal validation, but no zero-minute runner has passed node/npm/FFmpeg smoke tests yet.",
+      "autonomousNext": [
+        "Keep repairs bounded and syntax-checkable through the Work environment",
+        "Qualify Codespaces after GitHub account security prerequisite is resolved without paid overage or prebuilds",
+        "Evaluate Cloud Shell only within its free allowance and only after private-repository authentication can be established safely"
+      ],
+      "humanOnly": false
     }
   ]
 }

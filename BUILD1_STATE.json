@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-30T22:16:00Z",
+  "updatedAt": "2026-08-30T23:05:00Z",
   "status": "RUNNING",
   "base": {
     "branch": "codex/overnight-p1-repairs",
     "sha": "08d30063933de1835b053b66d5a7d062602b3062"
   },
   "branch": "Build-1",
-  "currentHead": "derive-from-refs/heads/Build-1",
+  "currentHead": "resolve-live-from-refs/heads/Build-1",
   "objective": "Production-ready autonomous intake/control plane plus canonical S01-S30 video-agent lifecycle",
-  "phase": "ZERO_ACTIONS_MINUTE_EXECUTION_SETUP",
+  "phase": "P1_REPAIR_AND_ZERO_RUNNER_QUALIFICATION",
   "truthBoundary": "Repository-side evidence and real live-workstation episode evidence are separate. Never promote fixture/CI evidence to real production proof.",
   "stageReadiness": {
     "S0": {
@@ -203,19 +203,32 @@
     "Existing FINAL_STATUS reports synthetic S15-S30 not passed",
     "Cross-profile and cross-channel production execution not passed",
     "Real EP002 remains blocked at S15 on one qualified image-semantic review",
-    "Existing handover branch references require Build-1 normalization",
+    "S05 transcript identity/freshness and polling deadlines require repair",
+    "S01 active intake job discovery omits production/jobs/intake on resume",
+    "S07 briefing acknowledgement is not identity-bound/atomic and write failure is swallowed",
+    "S15-S30 comparative music review and review provenance require repair",
+    "Media QA lacks unified probe, loudness/clipping/silence and retained visual-sampling reports",
     "Zero-Actions-minute interactive runner not yet qualified; Codespaces requires GitHub account password reset before smoke test"
   ],
   "openWorkOrders": [
-    "B1-001",
-    "B1-002",
     "B1-003",
     "B1-004",
     "B1-005",
-    "B1-006"
+    "B1-006",
+    "B1-007",
+    "B1-008",
+    "B1-009",
+    "B1-010",
+    "B1-011",
+    "B1-012",
+    "B1-013",
+    "B1-014",
+    "B1-015"
   ],
   "completedWorkOrders": [
-    "B1-000"
+    "B1-000",
+    "B1-001",
+    "B1-002"
   ],
   "testsExecuted": [
     {
@@ -233,6 +246,16 @@
         "dependency audit",
         "source-mutation checks"
       ]
+    },
+    {
+      "runner": "Work scratch Node parser",
+      "evidenceOnly": true,
+      "result": "SYNTAX_PASS_EXECUTION_PENDING",
+      "head": "uncommitted repair candidate based on 116dfa38baa585b678fdb1870cc311aaca8dbcb4",
+      "coverage": [
+        "nine changed/new .mjs files parsed with node --input-type=module --check"
+      ],
+      "limitation": "Focused test behavior, npm ci, full regression and FFmpeg execution require a proven zero-minute runner."
     }
   ],
   "failures": [
@@ -242,7 +265,23 @@
       "detail": "GitHub forced password reset before Codespaces UI; no runner smoke test executed"
     }
   ],
-  "repairs": [],
+  "repairs": [
+    {
+      "workOrder": "B1-008",
+      "status": "IMPLEMENTED_PENDING_EXECUTION",
+      "detail": "Transition accent audit initializes configured counters, rejects unknown kinds, and computes finite totals instead of NaN fail-open."
+    },
+    {
+      "workOrder": "B1-009",
+      "status": "IMPLEMENTED_PENDING_EXECUTION",
+      "detail": "S25 resolves Bash and npm CLI portably across Windows and Linux/Codespaces with explicit overrides and fail-closed diagnostics."
+    },
+    {
+      "workOrder": "B1-010",
+      "status": "IMPLEMENTED_PENDING_EXECUTION",
+      "detail": "S10 inventory consumer now accepts the schemaVersion 4 media-preflight artifact emitted by S08."
+    }
+  ],
   "validationEvidence": [
     {
       "kind": "ancestry",
@@ -258,14 +297,19 @@
       "kind": "hosted-baseline",
       "result": "PASS_RETAINED_NO_RERUN",
       "detail": "Full project hardening run #312 completed successfully at exact checkpoint head 504696a17ff406b4bfb587e00f5a946d73c97256"
+    },
+    {
+      "kind": "source-audit",
+      "result": "P1_DEFECTS_REPRODUCED_STATICALLY",
+      "detail": "S0-S14, S15-S30 and media-QA audit recorded in BUILD1_S0_S30_AUDIT.md at verified parent 116dfa38baa585b678fdb1870cc311aaca8dbcb4."
     }
   ],
   "providerLimitations": [
     "Existing FINAL_STATUS records a terminal qualified image-semantic review dependency for one EP002 S15 unit",
     "Existing FINAL_STATUS records Sol engineering route transport degraded"
   ],
-  "mediaTestStatus": "PENDING_BASELINE_CI_AND_FIXTURE_AUDIT",
-  "portabilityTestStatus": "PENDING; prior registry says TESTED contracts but not production-proven",
+  "mediaTestStatus": "STATIC_AUDIT_COMPLETE; machine-reviewable probe/loudness/contact-sheet work orders open; execution pending zero-minute runner",
+  "portabilityTestStatus": "Linux/Codespaces S25 repair implemented with focused resolver tests; execution pending zero-minute runner; cross-profile/channel production proof still missing",
   "hardeningPasses": {
     "A": "PENDING",
     "B": "PENDING",
@@ -276,13 +320,19 @@
     "G": "PENDING",
     "H": "PENDING",
     "I": "PENDING",
-    "J": "PENDING"
+    "J": "PENDING",
+    "K": "PENDING",
+    "L": "PENDING",
+    "M": "PENDING",
+    "N": "PENDING",
+    "O": "PENDING"
   },
   "remainingBlockers": [
-    "B1-004 external live reviewer capability may remain human/environment dependent after all substitutes are exhausted"
+    "B1-004 external live reviewer capability may remain human/environment dependent after all substitutes are exhausted",
+    "Zero-minute terminal execution is not yet proven; Codespaces access is stopped by GitHub's mandatory account password reset"
   ],
-  "lastMeaningfulProgress": "Closed unmerged PR #4 to prevent pull_request workflow triggers; retained successful run #312; prohibited further hosted Actions; attempted Codespaces and isolated account password-reset prerequisite",
-  "lastObservedHead": "504696a17ff406b4bfb587e00f5a946d73c97256",
+  "lastMeaningfulProgress": "Completed full static S0-S30/media audit; implemented finite transition-budget enforcement, portable S25 Bash/npm resolution and S08-S10 schema alignment with regression tests; syntax-checked all nine changed/new modules.",
+  "lastObservedHead": "116dfa38baa585b678fdb1870cc311aaca8dbcb4",
   "executionPolicy": {
     "githubHostedActions": "UNAVAILABLE_BY_OWNER_POLICY",
     "furtherHostedRunsAuthorized": false,
@@ -320,6 +370,15 @@
         "npm --version",
         "FFmpeg availability"
       ]
-    }
+    },
+    "zeroActionsValidation": "Every source change after run #312 must be validated on a proven zero-GitHub-hosted-minute runner. Do not dispatch, rerun, reopen PR #4, enable prebuilds, or add billable capacity.",
+    "backupExecutionCandidate": "Google Cloud Shell, conditional on free allowance, private-repository authentication and terminal smoke test; not yet adopted."
+  },
+  "headRecordingPolicy": "The branch ref is authoritative. A control file cannot embed the SHA of the commit that contains itself; lastObservedHead records the verified parent before each checkpoint.",
+  "activeWorkOwnership": {
+    "primaryWriter": "current Work invocation",
+    "scheduledWriter": "Continue Build-1 Without Actions (recovery watchdog only; must stand down while primary writer is healthy)",
+    "readOnlyAudits": "S0-S14, S15-S30, media-QA and zero-minute runner discovery completed at parent 116dfa38baa585b678fdb1870cc311aaca8dbcb4",
+    "leaseRule": "Fetch live Build-1, inspect durable ownership and meaningful progress, then fast-forward only. Never duplicate active work."
   }
 }

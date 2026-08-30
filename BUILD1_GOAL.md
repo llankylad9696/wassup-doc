@@ -15,4 +15,4 @@ Qualify the repository's canonical intake/control-plane boundary plus S01 throug
 
 ## Completion rule
 
-Do not mark COMPLETE until the exact Build-1 head has clean hosted qualification; deterministic, stress, recovery, portability, repeatability, provider-degradation, media, and security evidence; no unresolved P0/P1 defects; and a reviewable unmerged integration package. Real-production claims remain distinct from fixture/CI contract claims.
+Do not mark COMPLETE until the exact Build-1 head has retained historical qualification plus clean zero-GitHub-hosted-minute validation for every later source change; deterministic, stress, recovery, portability, repeatability, provider-degradation, media, and security evidence; no unresolved P0/P1 defects; and a reviewable unmerged integration package. Real-production claims remain distinct from fixture/CI contract claims. GitHub-hosted Actions are unavailable by owner policy; run #312 is retained evidence only and never authorizes another hosted run.

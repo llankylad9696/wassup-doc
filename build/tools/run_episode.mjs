@@ -24,6 +24,7 @@ import { fileURLToPath } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { beginStage, REVIEW_YIELD_EXIT_CODE } from "./lib/stage_journal.mjs";
 import { requireStageContext } from "./lib/stage_context.mjs";
+import { resolveBashExecutable, resolveNpmCli } from "./lib/platform_tool_resolver.mjs";
 // Chunked hasher: bounded memory on a multi-GB final MP4, same digest as a whole-file read.
 import { sha256File } from "./lib/files.mjs";
 verifyGateIntegrity("run_episode.mjs");
@@ -354,15 +355,9 @@ function writeSemanticReviewSummary(ep2, extractOk) {
     // Windows was installed somewhere else (a per-user install, a custom Program Files drive,
     // etc.) -- probe the common real locations plus GIT_BASH_PATH for an explicit override,
     // instead of hardcoding one machine's path into a HARDCODED-tier gate file.
-    const gitBashCandidates = [
-      process.env.GIT_BASH_PATH,
-      "C:\\Program Files\\Git\\bin\\bash.exe",
-      "C:\\Program Files (x86)\\Git\\bin\\bash.exe",
-      path.join(process.env.LOCALAPPDATA || "", "Programs", "Git", "bin", "bash.exe"),
-    ].filter(Boolean);
-    const gitBash = gitBashCandidates.find(candidate => fs.existsSync(candidate));
-    if (!gitBash) { console.error(`HARD STOP: required Git Bash not found (checked: ${gitBashCandidates.join(", ")}; set GIT_BASH_PATH to override); install or restore it before assembly`); return writeSummary(true); }
-    const bashExe = gitBash;
+    const bashResolution = resolveBashExecutable();
+    if (!bashResolution.executable) { console.error(`HARD STOP: required Bash not found (checked: ${bashResolution.checked.join(", ")}; set GIT_BASH_PATH to override); install or restore it before assembly`); return writeSummary(true); }
+    const bashExe = bashResolution.executable;
     if (!await runStep("CONCAT", bashExe, [path.join(ROOT, "build", "final_concat.sh")], { env: { ...process.env, EPISODE_ID: ep } })) return writeSummary(true);
   }
   {
@@ -373,13 +368,9 @@ function writeSemanticReviewSummary(ep2, extractOk) {
     // exact-three-filenames, per build/tools/CLAUDE.md), invoke npm's own JS entrypoint
     // (npm-cli.js) directly through node so this stays shell:false and still goes through the
     // real `npm run ytmeta` script (stage_runner still enforces the gate on the far end).
-    const npmCliCandidates = [
-      path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js"),
-      path.join(process.env.APPDATA || "", "npm", "node_modules", "npm", "bin", "npm-cli.js"),
-      path.join(process.env.ProgramFiles || "", "nodejs", "node_modules", "npm", "bin", "npm-cli.js"),
-    ].filter(Boolean);
-    const npmCli = npmCliCandidates.find(candidate => fs.existsSync(candidate));
-    if (!npmCli) { console.error(`HARD STOP: could not locate npm-cli.js (checked: ${npmCliCandidates.join(", ")}); cannot run npm without shell:true`); return writeSummary(true); }
+    const npmResolution = resolveNpmCli();
+    const npmCli = npmResolution.executable;
+    if (!npmCli) { console.error(`HARD STOP: could not locate npm-cli.js (checked: ${npmResolution.checked.join(", ")}); cannot run npm without shell:true`); return writeSummary(true); }
     if (!await runStep("YTMETA", "node", [npmCli, "run", "ytmeta", "--", ep])) return writeSummary(true);
   }
   writeSummary(false);

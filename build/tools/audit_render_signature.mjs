@@ -11,6 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
+import { inspectTransitionAccentMarkup } from "./lib/transition_accent_audit.mjs";
 verifyGateIntegrity("audit_render_signature.mjs");
 
 const args = process.argv.slice(2);
@@ -137,16 +138,18 @@ if (!fs.existsSync(compiledPath)) {
 // place in the suite where scanning generated HTML directly is the correct source, not a
 // fallback.
 if (fs.existsSync(chaptersDir)) {
-  const counts = { radialblur: 0, lightleak: 0 };
+  const budgetKinds = Object.keys(ACCENT_BUDGET).filter((kind) => kind !== "total");
+  const counts = Object.fromEntries(budgetKinds.map((kind) => [kind, 0]));
   const chapterDirs = fs.readdirSync(chaptersDir).filter((d) => fs.existsSync(path.join(chaptersDir, d, "index.html")));
   if (!chapterDirs.length) fail(`chaptersDir "${chaptersDir}" exists but contains no chapter subdirectory with index.html -- cannot count rendered transition-accent firings`);
   for (const ch of chapterDirs) {
     const html = fs.readFileSync(path.join(chaptersDir, ch, "index.html"), "utf8");
-    counts.radialblur += (html.match(/tl\.fromTo\('#accent-radialblur'/g) || []).length;
-    counts.lightleak += (html.match(/tl\.fromTo\('#accent-lightleak'/g) || []).length;
-    if(/accent-glitch|tl\.fromTo\('[^']+',\{x:-140\},\{x:0,duration:0\.22,ease:'power4\.out'\}/.test(html))fail(`${ch}: rendered a forbidden glitch/whip transition accent`);
+    const inspection = inspectTransitionAccentMarkup(html, { allowedKinds: budgetKinds });
+    for (const kind of budgetKinds) counts[kind] += inspection.counts[kind];
+    if (inspection.unknownKinds.length) fail(`${ch}: rendered unknown/forbidden transition accents: ${inspection.unknownKinds.join(", ")}`);
+    if (inspection.forbiddenWhipPattern) fail(`${ch}: rendered a forbidden whip transition accent`);
   }
-  const total = counts.radialblur + counts.lightleak + counts.glitch + counts.whippan;
+  const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
   for (const [kind, cap] of Object.entries(ACCENT_BUDGET)) {
     if (kind === "total") continue;
     if (counts[kind] > cap) fail(`${kind} transition accent fired ${counts[kind]} times across the episode, exceeding the fixed per-episode budget of ${cap} (gen.mjs's ACCENT_ITEM_PICKS / chapter-stinger design)`);
