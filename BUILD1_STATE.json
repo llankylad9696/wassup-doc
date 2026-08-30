@@ -1,148 +1,210 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-30T00:00:00Z",
+  "updatedAt": "2026-08-30T22:16:00Z",
   "status": "RUNNING",
   "base": {
     "branch": "codex/overnight-p1-repairs",
     "sha": "08d30063933de1835b053b66d5a7d062602b3062"
   },
   "branch": "Build-1",
-  "currentHead": "08d30063933de1835b053b66d5a7d062602b3062",
+  "currentHead": "derive-from-refs/heads/Build-1",
   "objective": "Production-ready autonomous intake/control plane plus canonical S01-S30 video-agent lifecycle",
-  "phase": "DISCOVER_AND_QUALIFY_BASELINE",
+  "phase": "ZERO_ACTIONS_MINUTE_EXECUTION_SETUP",
   "truthBoundary": "Repository-side evidence and real live-workstation episode evidence are separate. Never promote fixture/CI evidence to real production proof.",
   "stageReadiness": {
     "S0": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S01": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S02": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S03": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S04": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S05": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S06": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S07": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S08": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S09": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S10": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S11": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S12": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S13": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S14": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S15": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S16": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S17": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S18": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S19": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S20": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S21": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S22": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S23": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S24": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S25": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S26": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S27": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S28": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S29": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     },
     "S30": {
-      "state": "AUDIT_PENDING",
-      "evidence": []
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
     }
   },
   "deficiencies": [
     "Existing FINAL_STATUS reports synthetic S15-S30 not passed",
     "Cross-profile and cross-channel production execution not passed",
     "Real EP002 remains blocked at S15 on one qualified image-semantic review",
-    "Clean fresh-checkout qualification for exact Build-1 head not yet run",
-    "Existing handover branch references require Build-1 normalization"
+    "Existing handover branch references require Build-1 normalization",
+    "Zero-Actions-minute interactive runner not yet qualified; Codespaces requires GitHub account password reset before smoke test"
   ],
   "openWorkOrders": [
     "B1-001",
@@ -155,8 +217,31 @@
   "completedWorkOrders": [
     "B1-000"
   ],
-  "testsExecuted": [],
-  "failures": [],
+  "testsExecuted": [
+    {
+      "runner": "GitHub-hosted Windows",
+      "evidenceOnly": true,
+      "rerunAuthorized": false,
+      "run": 312,
+      "head": "504696a17ff406b4bfb587e00f5a946d73c97256",
+      "result": "PASS",
+      "coverage": [
+        "Node 22 full regression",
+        "S15-S30 repository qualification",
+        "five-round concurrency/recovery stress",
+        "Node 24 critical compatibility",
+        "dependency audit",
+        "source-mutation checks"
+      ]
+    }
+  ],
+  "failures": [
+    {
+      "kind": "codespaces-access",
+      "classification": "EXTERNAL_ACCOUNT_AUTHENTICATION_PREREQUISITE",
+      "detail": "GitHub forced password reset before Codespaces UI; no runner smoke test executed"
+    }
+  ],
   "repairs": [],
   "validationEvidence": [
     {
@@ -168,6 +253,11 @@
       "kind": "branch",
       "result": "PASS",
       "detail": "Build-1 created at 08d30063933de1835b053b66d5a7d062602b3062"
+    },
+    {
+      "kind": "hosted-baseline",
+      "result": "PASS_RETAINED_NO_RERUN",
+      "detail": "Full project hardening run #312 completed successfully at exact checkpoint head 504696a17ff406b4bfb587e00f5a946d73c97256"
     }
   ],
   "providerLimitations": [
@@ -191,5 +281,45 @@
   "remainingBlockers": [
     "B1-004 external live reviewer capability may remain human/environment dependent after all substitutes are exhausted"
   ],
-  "lastMeaningfulProgress": "Created Build-1 from verified canonical superset 08d30063933de1835b053b66d5a7d062602b3062"
+  "lastMeaningfulProgress": "Closed unmerged PR #4 to prevent pull_request workflow triggers; retained successful run #312; prohibited further hosted Actions; attempted Codespaces and isolated account password-reset prerequisite",
+  "lastObservedHead": "504696a17ff406b4bfb587e00f5a946d73c97256",
+  "executionPolicy": {
+    "githubHostedActions": "UNAVAILABLE_BY_OWNER_POLICY",
+    "furtherHostedRunsAuthorized": false,
+    "prohibitedRunnerLabels": [
+      "windows-latest",
+      "ubuntu-latest",
+      "macos-latest",
+      "all other GitHub-hosted labels"
+    ],
+    "retainedEvidence": {
+      "workflow": "Full project hardening",
+      "runNumber": 312,
+      "runId": 33338194924,
+      "head": "504696a17ff406b4bfb587e00f5a946d73c97256",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    "pullRequestArchive": {
+      "number": 4,
+      "title": "Build-1: autonomous S01-S30 completion and hardening",
+      "base": "main",
+      "head": "Build-1",
+      "state": "closed",
+      "merged": false,
+      "bodyPurpose": "Exact-head qualification and later human-reviewed integration; recreate only when development is ready and owner authorizes the trigger risk."
+    },
+    "primaryExecutionCandidate": "GitHub Codespaces, conditional on terminal smoke test",
+    "codespacesProbe": {
+      "status": "AUTHENTICATION_PREREQUISITE",
+      "adopted": false,
+      "smokeTestPassed": false,
+      "observed": "GitHub required a compromised-password reset before Codespaces access; no terminal was reached.",
+      "requiredSmoke": [
+        "node --version",
+        "npm --version",
+        "FFmpeg availability"
+      ]
+    }
+  }
 }

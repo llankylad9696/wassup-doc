@@ -26,3 +26,35 @@ Evidence:
 - B1-006: execute hardening passes A-J and maintain defect/work-order evidence.
 
 No completion claim is made by this checkpoint.
+
+## 2026-08-30 — B1-002 — Exact-head hosted baseline retained; hosted Actions disabled
+
+Status: COMPLETE
+
+Evidence:
+
+- Full project hardening run #312 (run id `33338194924`) completed successfully for `504696a17ff406b4bfb587e00f5a946d73c97256`.
+- Passed Node 22 full regression, S15-S30 repository qualification, five-round Windows concurrency/recovery stress, Node 24 critical compatibility, dependency security audits, and source-mutation checks.
+- Repository owner declared GitHub-hosted Actions minutes exhausted and prohibited further hosted compute.
+- Draft PR #4 was closed without merge at 2026-08-30T22:14:02Z, preventing later Build-1 commits from retriggering the pull-request workflow.
+- PR archive: title `Build-1: autonomous S01-S30 completion and hardening`; base `main`; head `Build-1`; integration purpose retained in BUILD1_STATE.json.
+- The recurring continuation was updated to forbid workflow dispatch, PR reopening, and every GitHub-hosted runner label.
+
+## 2026-08-30 — B1-007 — Zero-Actions-minute runner discovery
+
+Status: IN PROGRESS
+
+Codespaces probe:
+
+- Opened GitHub Codespaces in the Work cloud browser.
+- GitHub required authentication.
+- Authentication transitioned to a mandatory compromised-password reset.
+- No Codespace was created and no terminal was reached.
+- Therefore `node --version`, `npm --version`, and FFmpeg availability remain untested; Codespaces is not adopted as a runner.
+- Password reset is an external account prerequisite, not a reason to block repository audits or other independent work.
+
+Next zero-minute work:
+
+- continue repository/API audits and bounded source work;
+- qualify Codespaces only after the account prerequisite is resolved;
+- investigate another non-Actions runner without weakening platform or repository safeguards.

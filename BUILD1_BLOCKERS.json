@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-30T00:00:00Z",
+  "updatedAt": "2026-08-30T22:16:00Z",
   "status": "ACTIVE",
   "blockers": [
     {
@@ -20,15 +20,29 @@
     {
       "id": "B1-BLOCK-002",
       "severity": "P1",
-      "scope": "release-proof",
+      "scope": "remaining-release-proof",
       "kind": "missing-evidence",
-      "summary": "Exact Build-1 head has not yet produced clean hosted CI, synthetic S15-S30, cross-profile, cross-channel, and real S30 evidence.",
+      "summary": "Run #312 passed exact-head repository qualification, but cross-profile, cross-channel and real S30 production evidence remain outstanding.",
       "autonomousNext": [
-        "Run branch-scoped CI",
-        "Repair failures",
-        "Add missing qualification fixtures"
+        "Use zero-Actions-minute execution only",
+        "Add and inspect qualification fixtures through repository APIs",
+        "Run in Codespaces only after its smoke test passes"
       ],
       "humanOnly": false
+    },
+    {
+      "id": "B1-BLOCK-003",
+      "severity": "P2",
+      "scope": "zero-minute-runner",
+      "kind": "external-account-prerequisite",
+      "summary": "Codespaces terminal smoke test cannot proceed because GitHub requires a compromised-password reset before account access.",
+      "autonomousNext": [
+        "Continue all repository/API audits and browser/media QA",
+        "Do not adopt Codespaces until node, npm and FFmpeg smoke tests pass",
+        "Establish another zero-Actions-minute runner if available"
+      ],
+      "humanOnly": false,
+      "humanActionThatWouldUnblock": "Repository owner resets the GitHub account password through GitHub's required security flow; no password or code should be shared in chat."
     }
   ]
 }
