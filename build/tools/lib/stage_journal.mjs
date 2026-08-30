@@ -60,11 +60,28 @@ export function hashPath(target) {
 // header for the last two instances).
 export function episodeFrom(root,explicit="") {
   if (/^EP\d{3}$/i.test(explicit)) return explicit.toUpperCase();
-  for (const relative of ["build/production_mode.json","build/storyboard/final.json"]) {
+  const candidates = [];
+  const add = (episode, source) => {
+    if (/^EP\d{3}$/i.test(episode || "")) candidates.push({ episode: episode.toUpperCase(), source });
+  };
+  for (const relative of ["build/production_mode.json","build/storyboard/final.json","build/intake/current_input_binding.json"]) {
     const file=path.join(root,relative);
-    try { const value=JSON.parse(fs.readFileSync(file,"utf8")); if (/^EP\d{3}$/i.test(value.episode || "")) return value.episode.toUpperCase(); } catch {}
+    if (!fs.existsSync(file)) continue;
+    try { add(JSON.parse(fs.readFileSync(file,"utf8")).episode, relative); }
+    catch (error) { throw new Error(`cannot resolve episode: ${relative} is malformed (${error.message})`); }
   }
-  return null;
+  const jobsDir=path.join(root,"production","jobs");
+  if (fs.existsSync(jobsDir)) {
+    for (const entry of fs.readdirSync(jobsDir,{withFileTypes:true}).filter((item)=>item.isDirectory())) {
+      const relative=path.join("production","jobs",entry.name,"job.json"), file=path.join(root,relative);
+      if (!fs.existsSync(file)) continue;
+      try { add(JSON.parse(fs.readFileSync(file,"utf8")).episode, relative.replaceAll("\\","/")); }
+      catch (error) { throw new Error(`cannot resolve episode: ${relative} is malformed (${error.message})`); }
+    }
+  }
+  const episodes=[...new Set(candidates.map((candidate)=>candidate.episode))];
+  if (episodes.length > 1) throw new Error(`cannot resolve episode: persisted state conflicts (${candidates.map((candidate)=>`${candidate.source}=${candidate.episode}`).join(", ")})`);
+  return episodes[0] || null;
 }
 
 function initial(root) {

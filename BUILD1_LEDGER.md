@@ -92,3 +92,13 @@ Validation:
 - All nine changed/new JavaScript modules passed Node module syntax parsing in the Work scratch runtime.
 - Tests were not claimed executed. Focused, full, restart/recovery and FFmpeg qualification remain pending a proven zero-GitHub-hosted-minute runner.
 - No GitHub-hosted Actions workflow was dispatched or authorized.
+
+## 2026-08-30 — B1-012 — Intake-only restart discovery
+
+Status: IMPLEMENTED; EXECUTION QUALIFICATION PENDING
+
+- Episode resolution now considers production mode, storyboard, current intake binding and active job manifests.
+- Conflicting episode identities and malformed persisted manifests fail closed with source-specific diagnostics.
+- Explicit EP arguments remain authoritative for deliberate recovery.
+- Added `test_episode_resume_discovery.mjs` to the critical hardening suite.
+- Changed/new modules passed Node module syntax parsing; behavioral execution remains pending a proven zero-minute runner.

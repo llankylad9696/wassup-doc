@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-30T23:05:00Z",
+  "updatedAt": "2026-08-30T23:12:00Z",
   "status": "RUNNING",
   "base": {
     "branch": "codex/overnight-p1-repairs",
@@ -256,6 +256,16 @@
         "nine changed/new .mjs files parsed with node --input-type=module --check"
       ],
       "limitation": "Focused test behavior, npm ci, full regression and FFmpeg execution require a proven zero-minute runner."
+    },
+    {
+      "runner": "Work scratch Node parser",
+      "evidenceOnly": true,
+      "result": "SYNTAX_PASS_EXECUTION_PENDING",
+      "head": "uncommitted B1-012 candidate based on aaaa3a962da480601bd2d1e5108b99d74bb5d93c",
+      "coverage": [
+        "stage_journal, episode resume discovery regression, updated hardening harness"
+      ],
+      "limitation": "Behavioral test execution pending proven zero-minute runner."
     }
   ],
   "failures": [
@@ -280,6 +290,11 @@
       "workOrder": "B1-010",
       "status": "IMPLEMENTED_PENDING_EXECUTION",
       "detail": "S10 inventory consumer now accepts the schemaVersion 4 media-preflight artifact emitted by S08."
+    },
+    {
+      "workOrder": "B1-012",
+      "status": "IMPLEMENTED_PENDING_EXECUTION",
+      "detail": "Episode recovery now discovers intake binding and active job manifests, and fails closed on conflicting or malformed persisted identity."
     }
   ],
   "validationEvidence": [
@@ -331,8 +346,8 @@
     "B1-004 external live reviewer capability may remain human/environment dependent after all substitutes are exhausted",
     "Zero-minute terminal execution is not yet proven; Codespaces access is stopped by GitHub's mandatory account password reset"
   ],
-  "lastMeaningfulProgress": "Completed full static S0-S30/media audit; implemented finite transition-budget enforcement, portable S25 Bash/npm resolution and S08-S10 schema alignment with regression tests; syntax-checked all nine changed/new modules.",
-  "lastObservedHead": "116dfa38baa585b678fdb1870cc311aaca8dbcb4",
+  "lastMeaningfulProgress": "Implemented B1-012 intake-only restart discovery with conflict/malformed-state fail-closed behavior and a focused regression; syntax parsed, behavioral execution pending zero-minute runner.",
+  "lastObservedHead": "aaaa3a962da480601bd2d1e5108b99d74bb5d93c",
   "executionPolicy": {
     "githubHostedActions": "UNAVAILABLE_BY_OWNER_POLICY",
     "furtherHostedRunsAuthorized": false,
