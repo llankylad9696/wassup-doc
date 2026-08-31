@@ -16,6 +16,7 @@ import { requireHandoffOrDeclare } from "./lib/handoff_guard.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import {chapterFingerprint,renderContractFingerprint,sha256File as sha256} from "./lib/render_fingerprint.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
+import { resolveMediaTool } from "./lib/media_tool_resolver.mjs";
 verifyGateIntegrity("render_chapter.mjs");
 
 const ROOT = process.cwd();
@@ -85,7 +86,12 @@ const state = (kind, subject, status, note = "") =>
     ...(note ? ["--note", note] : []), ...(status === "done" ? ["--auto"] : [])], { stdio: "pipe",
     env: { ...process.env, PIPELINE_INTERNAL_CALL: "1" } });
 
-const ffmpegVersionResult=sh("ffmpeg",["-version"],{stdio:"pipe"});
+let FFMPEG,FFPROBE;
+try{FFMPEG=resolveMediaTool("ffmpeg");FFPROBE=resolveMediaTool("ffprobe");}
+catch(e){console.error(`HARD STOP: media tool resolution failed (${e.message})`);process.exit(2);}
+const MEDIA_TOOL_PATH=[path.dirname(FFMPEG.path),path.dirname(FFPROBE.path),process.env.PATH||""].filter(Boolean).join(path.delimiter);
+const MEDIA_TOOL_ENV={...process.env,PATH:MEDIA_TOOL_PATH,FFMPEG_PATH:FFMPEG.path,FFPROBE_PATH:FFPROBE.path};
+const ffmpegVersionResult=sh(FFMPEG.path,["-version"],{stdio:"pipe"});
 if(ffmpegVersionResult.status!==0){
   console.error(`HARD STOP: FFmpeg identity cannot be resolved for render cache safety (${ffmpegVersionResult.stderr||ffmpegVersionResult.error?.message||ffmpegVersionResult.status})`);
   process.exit(2);
@@ -157,7 +163,7 @@ function renderOne(chDir) {
     process.exit(1);
   }
   if (expected != null) {
-    const ivR = sh("ffprobe", ["-v","error","-show_entries","format=duration","-of","csv=p=0", inputVid], { stdio: "pipe" });
+    const ivR = sh(FFPROBE.path, ["-v","error","-show_entries","format=duration","-of","csv=p=0", inputVid], { stdio: "pipe" });
     const ivDur = parseFloat(ivR.stdout || "0");
     if(ivR.status!==0||!Number.isFinite(ivDur)||ivDur<=0){console.error(`HARD STOP: ${chId}/${SLICE_BASENAME} cannot be probed`);state("render",key,"fail",`${SLICE_BASENAME} unprobeable`);process.exit(1);}
     if (Number.isFinite(ivDur) && ivDur > expected + 30) {
@@ -191,14 +197,14 @@ function renderOne(chDir) {
   const r = sh("npx", ["hyperframes", "render", chDir,
     "-o", out, "--format", "mp4", "--quality", quality, "--fps", fps, "--gpu"],
     { stdio: "inherit", cwd: ROOT,
-      env: { ...process.env, FFMPEG_ENCODE_TIMEOUT_MS: encTimeout } });
+      env: { ...MEDIA_TOOL_ENV, FFMPEG_ENCODE_TIMEOUT_MS: encTimeout } });
   if (r.status !== 0 || !fs.existsSync(out)) {
     state("render", key, "fail", `exit=${r.status} output=${fs.existsSync(out) ? "present" : "MISSING"}`);
     console.error(`✘ ${chId} render FAILED`);
     return false;
   }
   const size = fs.statSync(out).size;
-  const dur = parseFloat(sh("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out]).stdout || "0");
+  const dur = parseFloat(sh(FFPROBE.path, ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out]).stdout || "0");
   const durOk = expected == null || Math.abs(dur - expected) <= 0.5;
   const minSize = Math.max(200_000, (expected || dur || 1) * 30_000); // ~30KB/s floor catches empty/black encodes
   if (size < minSize || !dur || !durOk) {

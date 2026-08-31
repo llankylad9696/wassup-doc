@@ -227,3 +227,14 @@ Status: IMPLEMENTED; FOCUSED PASS; EXACT-HEAD CODESPACES EXECUTION REQUIRED
 - Missing dependency/policy identity inputs, invalid explicit quality and unavailable FFmpeg identity fail closed rather than reusing an output under an unknown contract.
 - `test_render_fingerprint.mjs` passes contract, dependency-lock, renderer-policy, legacy-unbound and malformed-contract cases in Work scratch Node v24.19.0 and is included in critical hardening.
 - Exact-head Codespaces render-cache integration and broader validation remain pending; no GitHub-hosted Actions workflow was dispatched or authorized.
+
+## 2026-08-31 — B1-022 — Cross-platform generator/render media-tool routing
+
+Status: IMPLEMENTED; FOCUSED PASS; EXACT-HEAD CODESPACES EXECUTION REQUIRED
+
+- Reproduced a clean-environment portability defect: `build/gen.mjs` constructed a Windows-only `ffprobe-static/bin/win32/.../ffprobe.exe` path, so the proven Linux Codespace could not execute chapter generation through the project toolchain.
+- Generator FFprobe and renderer FFmpeg/FFprobe now resolve through the shared fail-closed boundary: explicit override, installed static package for the active OS/architecture, then PATH.
+- The render wrapper passes the exact resolved tool paths and augmented PATH into HyperFrames while using the exact resolved probe for input/output verification and FFmpeg identity hashing.
+- Invalid explicit overrides fail before media work; no fallback can conceal a mistyped override.
+- `test_gen_media_tool_resolution.mjs` and `test_render_fingerprint.mjs` pass in Work scratch Node v24.19.0; both are part of critical hardening and all changed modules parse.
+- Exact-head Codespaces chapter-generation/render integration and broader validation remain pending; no GitHub-hosted Actions workflow was dispatched or authorized.

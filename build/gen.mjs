@@ -7,6 +7,7 @@ import {verifyGateIntegrity} from "./tools/lib/gate_integrity.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./tools/lib/episode_mode.mjs";
 import { resolveTranscript, CANONICAL_BASENAME } from "./tools/lib/transcript_path.mjs";
 import { isTransparentImageArtifact, transparentArtifactCss } from "./tools/lib/image_artifacts.mjs";
+import { resolveMediaTool } from "./tools/lib/media_tool_resolver.mjs";
 // TIMING GUARD runs (and if needed auto-snaps data.mjs to the transcript) BEFORE data.mjs is
 // loaded. data.mjs MUST be a dynamic import: Node parses a static import graph before executing
 // any module, which would capture the pre-snap file — the exact desync this guard exists to kill.
@@ -278,10 +279,10 @@ for (const beats of STORYBOARD_ITEMS.values()) beats.sort((a, b) => a.timelineSt
 // B-roll windows must never exceed the source clip (frozen last frame + orphaned tint over
 // the TH — Webber Ep005 lesson). Probe the clip and clamp at generation time.
 import { execFileSync } from "node:child_process";
-// Never rely on a shell PATH for media integrity.  The bundled probe travels
-// with node_modules, while FFPROBE_PATH supports a deliberately supplied system
-// binary on upgraded machines.
-const FFPROBE = process.env.FFPROBE_PATH || path.join(ROOT, "node_modules", "ffprobe-static", "bin", "win32", process.arch === "ia32" ? "ia32" : "x64", "ffprobe.exe");
+// Resolve through the shared cross-platform boundary: explicit override, installed static
+// package for this OS/architecture, then PATH. Never construct a Windows package path in the
+// generator; doing so made clean Linux/Codespaces generation fail before any media planning.
+const FFPROBE = resolveMediaTool("ffprobe").path;
 const _durCache = new Map();
 function stockDur(file){
   const normalized = String(file || "").replaceAll("\\", "/");
