@@ -28,8 +28,10 @@ function existingHash(file) { return fs.existsSync(file) ? hash(file) : null; }
 function equalOrMissing(file,expected) { const actual=existingHash(file); return actual===null || actual===expected; }
 function copyIfMissing(source,destination,expected) { const actual=existingHash(destination); if(actual===expected)return false; if(actual!==null)throw new Error(`hash-conflict: ${rel(path.dirname(path.dirname(destination)),destination)} differs from its requested input`); atomicCopy(source,destination); return true; }
 export function validateCurrentInputBinding(binding) {
-  if(!binding || binding.schemaVersion!==2 || !["bound","handover-pending"].includes(binding.status) || !validEpisode(binding.episode) || !validJobId(binding.jobId) || !validHash(binding.audio?.sha256) || !validHash(binding.script?.sha256) || !safeRelative(binding.audio?.source) || !safeRelative(binding.script?.source) || !safeRelative(binding.reservation) || !(typeof binding.engineIdentity==="string" || binding.engineIdentity===null)) throw new Error("intake binding is malformed or untrusted");
-  try { validateIntakeProfile(binding.profile); } catch { throw new Error("intake binding is malformed or untrusted"); }
+  if(!binding || ![1,2].includes(binding.schemaVersion) || !["bound","handover-pending"].includes(binding.status) || !validEpisode(binding.episode) || !validJobId(binding.jobId) || !validHash(binding.audio?.sha256) || !validHash(binding.script?.sha256) || !safeRelative(binding.audio?.source) || !safeRelative(binding.script?.source) || !safeRelative(binding.reservation) || !(typeof binding.engineIdentity==="string" || binding.engineIdentity===null)) throw new Error("intake binding is malformed or untrusted");
+  if(binding.schemaVersion===2) {
+    try { validateIntakeProfile(binding.profile); } catch { throw new Error("intake binding is malformed or untrusted"); }
+  }
   const episode=binding.episode.toUpperCase();
   if(binding.audio.path!=="assets/TH_Converted.mp3" || binding.script.path!==`scripts/${episode}/script.md` || binding.reservation!==`production/reservations/${episode}/reservation.json`)throw new Error("intake binding is malformed or untrusted");
   if(binding.status==="bound") {
