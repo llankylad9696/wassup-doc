@@ -128,6 +128,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/phase35_closure_audit.mjs",
   "build/tools/test_phase35_closure.mjs",
   "build/tools/lib/phase35_repair_brief.mjs",
+  "build/tools/phase35_closure.mjs",
   "scripts/phase35_closure.ps1",
   "build/tools/lib/assemblyai_language.mjs",
   "build/tools/lib/invocation_log.mjs",

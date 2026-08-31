@@ -5,6 +5,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
+import ffmpegPath from "ffmpeg-static";
+import ffprobePackage from "ffprobe-static";
 import {buildAudioMixPlan,buildMusicMixPlan,validateMusicTimeline,validateSfxOverlays} from "./lib/audio_timeline.mjs";
 import {validateSfxPlan} from "./validate_sfx_plan.mjs";
 
@@ -20,7 +22,7 @@ const timeline=validateMusicTimeline({root,episode,manifestFile:"music_manifest.
 write("sfx_plan.json","sfx-plan");write("sfx/click.mp3","click-bytes");const sfxManifest={schemaVersion:2,episode,plan:"sfx_plan.json",planSha256:sha("sfx_plan.json"),producerRunId:"producer",reviewerRunId:"reviewer",reviewAttestation:"sfx_attestation.json",cues:[{name:"click",file:"sfx/click.mp3",fileSha256:sha("sfx/click.mp3"),startSec:2.5,durationSeconds:1,volume:.4,status:"approved"}]};write("sfx_manifest.json",JSON.stringify(sfxManifest));write("sfx_attestation.json",JSON.stringify({manifestSha256:sha("sfx_manifest.json"),producerRunId:"producer",reviewerRunId:"reviewer",reviewedCueNames:["click"]}));const sfx=validateSfxOverlays({root,episode,manifestFile:"sfx_manifest.json"}),audioPlan=buildAudioMixPlan(timeline,sfx);assert.equal(audioPlan.inputs.length,3);assert.match(audioPlan.filterComplex,/adelay=2500/);
 const allSilence=structuredClone(manifest);allSilence.cues=[{id:"quiet",mode:"silence",startSec:0,endSec:10,status:"intentional-silence"}];write("music_manifest.json",JSON.stringify(allSilence));assert.equal(buildMusicMixPlan(validateMusicTimeline({root,episode,manifestFile:"music_manifest.json",expectedDuration:10})).passthrough,true);
 write("empty_sfx_plan.json",JSON.stringify({episode,cues:[]}));const emptyGeneration=spawnSync(process.execPath,[path.join(projectRoot,"build/tools/generate_sfx_ai33.mjs"),"--plan","empty_sfx_plan.json"],{cwd:root,encoding:"utf8",env:{...process.env,STAGE_RUN_ID:"fixture-stage",PRODUCTION_AGENT:"fixture"}});assert.equal(emptyGeneration.status,0,emptyGeneration.stderr);assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root,"assets/audio/sfx/generated_sfx_manifest.json"),"utf8")).cues,[],"zero-generation path writes a truthful empty manifest without contacting AI33");
-const ffmpeg=process.env.FFMPEG_PATH||path.join(projectRoot,"node_modules","ffmpeg-static","ffmpeg.exe"),ffprobe=process.env.FFPROBE_PATH||path.join(projectRoot,"node_modules","ffprobe-static","bin","win32",process.arch==="ia32"?"ia32":"x64","ffprobe.exe"),base=path.join(root,"base.mp4"),toneA=path.join(root,"tone-a.wav"),toneB=path.join(root,"tone-b.wav"),click=path.join(root,"click.wav"),mixed=path.join(root,"mixed.mp4");
+const ffmpeg=process.env.FFMPEG_PATH||ffmpegPath,ffprobe=process.env.FFPROBE_PATH||ffprobePackage.path||ffprobePackage,base=path.join(root,"base.mp4"),toneA=path.join(root,"tone-a.wav"),toneB=path.join(root,"tone-b.wav"),click=path.join(root,"click.wav"),mixed=path.join(root,"mixed.mp4");
 for(const command of [
   ["-y","-f","lavfi","-i","color=c=black:s=320x180:d=3","-f","lavfi","-i","sine=frequency=220:duration=3","-shortest","-c:v","libx264","-c:a","aac",base],
   ["-y","-f","lavfi","-i","sine=frequency=440:duration=1",toneA],

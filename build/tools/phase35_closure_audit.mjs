@@ -104,7 +104,7 @@ if (map && pkg) {
   if (by("S25")?.script !== "run:episode") add("GUARDED_ASSEMBLY", "blocker", "S25", "assembly", "S25 guarded assembly route changed", ["production/EXECUTION_MAP.json"]);
   if (by("S30")?.script === "reset" || by("S30")?.persistentSupervisor?.workflow?.some(x => /reset/i.test(x.packageScript || ""))) add("DESTRUCTIVE_CLOSE", "blocker", "S30", "destructive", "S30 may not invoke destructive reset", ["production/EXECUTION_MAP.json"]);
   const gate = read("build/tools/lib/gate_integrity.mjs");
-  for (const f of ["build/tools/phase35_closure_audit.mjs", "build/tools/test_phase35_closure.mjs", "build/tools/lib/phase35_repair_brief.mjs", "scripts/phase35_closure.ps1"]) if (!gate.includes(f)) add("GATE_CLASSIFICATION", "error", "S05-S30", "hardcoded", `${f} is not listed as HARDCODED`, ["build/tools/lib/gate_integrity.mjs"]);
+  for (const f of ["build/tools/phase35_closure_audit.mjs", "build/tools/test_phase35_closure.mjs", "build/tools/lib/phase35_repair_brief.mjs", "build/tools/phase35_closure.mjs", "scripts/phase35_closure.ps1"]) if (!gate.includes(f)) add("GATE_CLASSIFICATION", "error", "S05-S30", "hardcoded", `${f} is not listed as HARDCODED`, ["build/tools/lib/gate_integrity.mjs"]);
   const allRoutes = Object.entries(scripts).filter(([, v]) => stageRunnerIdentity(v));
   const mapReport = Object.fromEntries([...identityMap].map(([k, v]) => [k, v]));
   // Expose the collision map for operators and tests without making it an input to recovery.

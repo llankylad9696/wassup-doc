@@ -409,6 +409,7 @@ const validators = Object.freeze({
   "aggregate-bridge-v1": aggregateBridgeValidator,
   "production-mode-startup-v1": productionModeStartupValidator,
   "preflight-startup-v1": preflightStartupValidator,
+  "intake-startup-v1": validateIntakeStartupEvidence,
   "intake-startup-v2": validateIntakeStartupEvidence,
   "transcript-startup-v1": (root, episode, evidence) => validateTranscriptEvidence(root, episode, path.join(root, evidence[0])),
   "briefing-startup-v1": (root, episode) => validateBriefingAcknowledgement(root, episode),
