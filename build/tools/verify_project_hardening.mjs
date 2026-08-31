@@ -64,6 +64,7 @@ const CRITICAL = [
   "test_render_input.mjs",
   "test_render_output_contract.mjs",
   "test_transition_accent_audit.mjs",
+  "test_transition_policy.mjs",
   "test_platform_tool_resolver.mjs",
   "test_media_preflight_schema_contract.mjs",
   "test_zero_touch_delivery.mjs",

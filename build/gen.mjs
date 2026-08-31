@@ -8,6 +8,7 @@ import { resolveEpisodeMode, sliceBasename } from "./tools/lib/episode_mode.mjs"
 import { resolveTranscript, CANONICAL_BASENAME } from "./tools/lib/transcript_path.mjs";
 import { isTransparentImageArtifact, transparentArtifactCss } from "./tools/lib/image_artifacts.mjs";
 import { resolveMediaTool } from "./tools/lib/media_tool_resolver.mjs";
+import {loadTransitionPolicy,validateTransitionAccentSchedule} from "./tools/lib/transition_policy.mjs";
 // TIMING GUARD runs (and if needed auto-snaps data.mjs to the transcript) BEFORE data.mjs is
 // loaded. data.mjs MUST be a dynamic import: Node parses a static import graph before executing
 // any module, which would capture the pre-snap file — the exact desync this guard exists to kill.
@@ -807,6 +808,7 @@ const DESIGNED_HOLD_MAX = 12; // stays comfortably under audit_layout.mjs's 14s 
 //     the first chapter after the intro that actually contains item content (cold-open -> product
 //     review). Same-section item-to-item chapter boundaries no longer fire it.
 const FIRST_ITEMS_CHAPTER_ID = CHAPTERS.find(c => !/^ch0(_|$)/.test(c.id) && !/_intro$/.test(c.id) && !/safe.?picks/i.test(c.id))?.id;
+const TRANSITION_POLICY=loadTransitionPolicy(ROOT),TRANSITION_ACCENTS=[];
 
 export function buildChapter(ch){
   const { id, start, end } = ch;
@@ -2110,8 +2112,8 @@ export function buildChapter(ch){
   // shift this format has -- cold-open into the first item-review chapter -- not every chapter
   // head (2026-07-21 fix: firing it on every ch1/ch2/ch3... boundary was 6 firings for EP001
   // alone, none of them a real scene shift beyond the first; see FIRST_ITEMS_CHAPTER_ID above).
-  if (isSafePicksChapter) accentLightLeak(tlines, 0.05);
-  else if (isFirstItemsChapter) accentRadialBlur(tlines, 0.05);
+  if (isSafePicksChapter) { accentLightLeak(tlines, 0.05); TRANSITION_ACCENTS.push({family:"light-leak-accent",atSeconds:start+0.05}); }
+  else if (isFirstItemsChapter) { accentRadialBlur(tlines, 0.05); TRANSITION_ACCENTS.push({family:"radial-zoom-blur",atSeconds:start+0.05}); }
   // Tail position must account for the REAL sfx file duration, not a fixed 0.45s offset tuned
   // for the old short "whoosh-short" stinger sound. soft-whoosh.mp3 is 2.0s -- starting it at
   // dur-0.45 played its full length ~1.58s past every chapter's end (universal OVERRUN failure,
@@ -2270,6 +2272,7 @@ function accentLightLeak(tlines, absRel){
 // ---- run ----
 const manifest=[];
 for(const ch of CHAPTERS){ manifest.push(buildChapter(ch)); }
+validateTransitionAccentSchedule({events:TRANSITION_ACCENTS,durationSeconds:DURATION,policy:TRANSITION_POLICY});
 fs.writeFileSync(path.join(OUT,"manifest.json"), JSON.stringify(manifest,null,2));
 fs.writeFileSync(path.join(ROOT,"build","render_plan.json"), JSON.stringify({
   episode: EPISODE_ID,

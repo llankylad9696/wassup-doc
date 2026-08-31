@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-31T07:31:00Z",
+  "updatedAt": "2026-08-31T08:17:00Z",
   "status": "RUNNING",
   "base": {
     "branch": "codex/overnight-p1-repairs",
@@ -231,7 +231,8 @@
     "B1-020",
     "B1-021",
     "B1-022",
-    "B1-023"
+    "B1-023",
+    "B1-024"
   ],
   "completedWorkOrders": [
     "B1-000",
@@ -456,6 +457,20 @@
         "producer, defer library and hardening-harness syntax"
       ],
       "limitation": "Exact-head Codespaces Codex image-route integration and broader execution remain pending."
+    },
+    {
+      "runner": "Work scratch Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_PASS_EXECUTION_PENDING_CODESPACE",
+      "head": "uncommitted B1-024 candidate based on 559a45f76580b80ab19288cdae1a8835a39e38be",
+      "coverage": [
+        "canonical transition-policy loading and schema validation",
+        "generated accent family allowlisting",
+        "episode density and per-family ceilings",
+        "minimum accent separation",
+        "generator, policy library and hardening-harness syntax"
+      ],
+      "limitation": "Exact-head Codespaces generation/audit integration and broader execution remain pending."
     }
   ],
   "failures": [
@@ -545,6 +560,11 @@
       "workOrder": "B1-023",
       "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
       "detail": "Codex image provider failures now produce packet-bound finite cooldowns with rolling-window burst backoff. Null/legacy defers cannot suppress a route forever, while an unchanged packet cannot hot-loop through quota or authentication degradation."
+    },
+    {
+      "workOrder": "B1-024",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "Composition generation now loads the canonical transition policy and validates every emitted accent against configured family eligibility, episode density, per-family ceilings and minimum separation before publishing the render plan."
     }
   ],
   "validationEvidence": [
@@ -601,7 +621,7 @@
     "B1-004 external live reviewer capability may remain human/environment dependent after all substitutes are exhausted",
     "Post-repair focused, dependent and progressively broader repository validation must run after Codespaces fast-forwards to the live Build-1 head"
   ],
-  "lastMeaningfulProgress": "Implemented B1-023 bounded Codex image recovery: transient provider failures use packet-bound finite cooldowns and rolling-window backoff instead of permanent null defers.",
+  "lastMeaningfulProgress": "Implemented B1-024 transition-policy binding: composition generation validates emitted accents against canonical families, density, separation and per-family ceilings.",
   "lastObservedHead": "fe8dd4dcc4b7b847650054448e535b3af8e39bfa",
   "executionPolicy": {
     "githubHostedActions": "UNAVAILABLE_BY_OWNER_POLICY",

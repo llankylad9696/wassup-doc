@@ -249,3 +249,13 @@ Status: IMPLEMENTED; FOCUSED PASS; EXACT-HEAD CODESPACES EXECUTION REQUIRED
 - A changed prompt/target has a new identity and is not suppressed by stale failure evidence; legacy null defers are ignored rather than becoming permanent route state.
 - `test_codex_image_defer.mjs` passes cooldown, expiry, packet mutation, invalid policy and rolling-window backoff cases in Work scratch Node v24.19.0 and is included in critical hardening. Producer and existing route-test syntax also pass.
 - Exact-head Codespaces route/defer integration and broader validation remain pending; no live image-provider call or GitHub-hosted Actions workflow was dispatched.
+
+## 2026-08-31 — B1-024 — Canonical transition-policy enforcement
+
+Status: IMPLEMENTED; FOCUSED PASS; EXACT-HEAD CODESPACES EXECUTION REQUIRED
+
+- Reproduced the policy drift: `build/gen.mjs` emitted structural accents from local constants but never loaded or validated `build/config/transition_policy.json`.
+- Generation now records every emitted accent with its episode-relative time and refuses unknown/non-accent families, invalid times, excessive density, per-family overuse or insufficient separation.
+- Missing, unreadable or malformed policy fields fail before the render plan is published; the generator cannot silently substitute private defaults.
+- `test_transition_policy.mjs` passes allowed schedules and rejects close, dense, over-family, non-accent and malformed-policy cases in Work scratch Node v24.19.0. Changed modules parse and the test is included in critical hardening.
+- Exact-head Codespaces generation, transition-audit and render-signature integration remain pending; no GitHub-hosted Actions workflow was dispatched or authorized.
