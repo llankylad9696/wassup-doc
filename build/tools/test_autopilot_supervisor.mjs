@@ -1497,9 +1497,9 @@ let clock=0,leaseAAlive=true;const leaseA=raceSup("lease-A",()=>clock),leaseB=ne
 assert.equal(leaseA.acquireLease(phaseLeaseDir,{},racePolicy),true,"34 A owns a fresh lease");
 assert.equal(leaseB.acquireLease(phaseLeaseDir,{},racePolicy),false,"35 fresh heartbeat plus live owner refuses B");
 clock=5000;leaseA.heartbeat(phaseLeaseDir);assert.equal(leaseB.acquireLease(phaseLeaseDir,{},racePolicy),false,"36 refreshed live lease refuses B");
-clock=16001;assert.equal(leaseB.acquireLease(phaseLeaseDir,{},racePolicy),false,"37 stale heartbeat plus live owner still refuses B");
-clock=36002;assert.equal(leaseB.acquireLease(phaseLeaseDir,{},racePolicy),false,"38 long synchronous operation cannot create a false stale lease steal");
-leaseAAlive=false;assert.equal(leaseB.acquireLease(phaseLeaseDir,{},racePolicy),true,"39 stale lease is reclaimed only after A is dead");
+clock=16001;assert.equal(leaseB.acquireLease(phaseLeaseDir,{},racePolicy),true,"37 expired heartbeat permits B to reclaim despite a live or reused PID");
+clock=36002;assert.equal(leaseB.acquireLease(phaseLeaseDir,{},racePolicy),true,"38 the current owner may retain its existing lease identity");
+leaseAAlive=false;assert.equal(leaseB.acquireLease(phaseLeaseDir,{},racePolicy),true,"39 current ownership remains valid after the prior PID is confirmed dead");
 leaseA.heartbeat(phaseLeaseDir);assert.equal(JSON.parse(fs.readFileSync(path.join(phaseLeaseDir,".supervisor-lease","owner.json"))).instanceId,"lease-B","40 old owner cannot overwrite reclaimed lease");
 assert.equal(classifyPackageFailure({status:1},{kind:"deterministic-validator"}),"episode-repairable","39 validator failure is episode-repairable");
 assert.equal(classifyPackageFailure({status:1},{kind:"provider-preflight"}),"provider-retryable","39b provider preflight failure blocks infrastructure rather than becoming terminal");
