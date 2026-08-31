@@ -5476,6 +5476,13 @@ export function resolveCodexLauncher({
 } = {}) {
   const unavailable = (error) => ({ found: false, runnable: false, error });
   const pathApi = platform === "win32" ? path.win32 : path;
+  const isAbsoluteLike = (candidate) => {
+    if (!candidate || typeof candidate !== "string") return false;
+    return path.isAbsolute(candidate)
+      || pathApi.isAbsolute(candidate)
+      || /^[a-zA-Z]:[\\/]/.test(candidate)
+      || /^\\\\/.test(candidate);
+  };
   const describe = (launcher) => {
     if (platform === "win32" && /\.ps1$/i.test(launcher))
       return {
@@ -5517,10 +5524,15 @@ export function resolveCodexLauncher({
     };
   };
   if (configuredPath) {
-    const launcher = pathApi.resolve(configuredPath);
-    return exists(launcher)
-      ? describe(launcher)
-      : unavailable(`Configured CODEX_CLI_PATH does not exist: ${launcher}`);
+    const candidate = String(configuredPath).trim();
+    const preferred = exists(candidate)
+      ? candidate
+      : platform === "win32"
+        ? (isAbsoluteLike(candidate) ? path.win32.resolve(candidate) : path.resolve(candidate))
+        : path.resolve(candidate);
+    return exists(preferred)
+      ? describe(preferred)
+      : unavailable(`Configured CODEX_CLI_PATH does not exist: ${preferred}`);
   }
   if (platform !== "win32")
     return unavailable(
@@ -5532,7 +5544,7 @@ export function resolveCodexLauncher({
     if (result?.status !== 0) continue;
     for (const line of String(result.stdout || "").split(/\r?\n/)) {
       const launcher = line.trim().replace(/^"|"$/g, "");
-      if (!pathApi.isAbsolute(launcher) || !exists(launcher)) continue;
+      if (!isAbsoluteLike(launcher) || !exists(launcher)) continue;
       const resolved = describe(launcher);
       if (resolved.runnable) return resolved;
       unsafe ??= resolved;

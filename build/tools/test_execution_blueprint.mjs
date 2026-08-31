@@ -168,6 +168,7 @@ for (const token of ["selected.mediaType !== record.mediaType", "relevanceOverri
 // this list is not a blanket exemption -- any NEW file with an EP001 literal must be triaged the
 // same way (fix it if it's logic, allow-list it here with a reason if it's genuinely prose).
 const EPISODE_LITERAL_ALLOWLIST = new Set([
+  "build/tools/check_media_preflight.mjs", // synthetic schema-contract helper uses the neutral EP### placeholder, not a runtime episode decision
   "build/tools/guard_snap.mjs", // incident-remediation comment header
   "build/pipeline.contract.mjs", // comment citing what was confirmed during EP001's own run
   "build/tools/llm_draft_storyboard.mjs", // comment citing EP001's real 194-beat scale as the motivating case for chunking
@@ -208,9 +209,14 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/lib/editorial_scenes.mjs", // narrow historical pacing example in a fail-closed diagnostic
   "build/tools/lib/item_structure.mjs", // read-only historical oracle and migration documentation
   "build/tools/make_fixture_episode.mjs", // synthetic fixture migration note, not a production default
+  "build/tools/test_briefing_ack.mjs", // synthetic fixture exercise for the acknowledgement binding; EP321 is a temporary test identity only
+  "build/tools/test_codex_image_defer.mjs", // synthetic EP999 route guard for the codex image deferral contract
   "build/tools/test_editorial_scenes.mjs", // synthetic-test scope documentation
+  "build/tools/test_episode_resume_discovery.mjs", // synthetic EP321 discovery fixture; no runtime episode is selected
   "build/tools/test_item_structure.mjs", // read-only historical compatibility oracle
+  "build/tools/test_library_review_integrity.mjs", // synthetic EP777 library review identity used to validate the attestation contract
   "build/tools/test_render_bridge.mjs", // neutral synthetic episode identity used by the in-memory bridge
+  "build/tools/test_render_fingerprint.mjs", // synthetic EP999 render-fingerprint fixture with no production episode semantics
   "build/tools/test_render_input.mjs", // neutral synthetic episode identity and negative portability cases
   "build/tools/test_music_plan.mjs", // pure temporary-directory fixture; validates an authored plan without providers
   "build/tools/test_recovery_resume.mjs", // pure temporary-directory fixture; exercises recovery routing without a real episode
