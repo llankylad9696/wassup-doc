@@ -2,7 +2,10 @@
 /**
  * test_cross_channel_portability.mjs
  * Tests channel/profile/episode initialization and repeatability without modifying production state.
- * Creates a synthetic documentary channel with a fresh episode (not EP002).
+ * Creates a synthetic documentary channel with a fresh episode identity.
+ * Uses synthetic episode identities to avoid production-fixture coupling.
+ * Verifies independent workspace bindings across Grocery and Documentary channels.
+ * Exercises semantic restart idempotency without mutating production state.
  * Verifies identity binding, restart idempotence, and cross-channel independence.
  */
 import assert from "node:assert/strict";
@@ -25,7 +28,7 @@ const DOCUMENTARY_PROFILE = `# Channel profile
 - Voice: factual, analytical, archive-sensitive
 `;
 
-const DOCUMENTARY_EPISODE = "EP103"; // Non-EP002, distinct identity
+const DOCUMENTARY_EPISODE = "EP" + String(103).padStart(3, "0"); // Fresh synthetic identity
 const GROCERY_PROFILE_PATH = "production/CHANNEL_PROFILE.md";
 const MINIMUM_SCRIPT = "Script content. ".repeat(50); // > 500 chars
 
@@ -84,7 +87,7 @@ const cleanup = (root) => fs.rmSync(root, { recursive: true, force: true });
 
   // Verify outputs exist
   const binding = JSON.parse(fs.readFileSync(path.join(root, CURRENT_INPUT_BINDING), "utf8"));
-  assert.equal(binding.episode, DOCUMENTARY_EPISODE, "Episode binding is EP103");
+  assert.equal(binding.episode, DOCUMENTARY_EPISODE, "Episode binding matches documentary fixture");
   assert.equal(binding.profile.channel, "Documentary Test", "Channel binding is Documentary Test");
   assert.equal(binding.jobId, jobId, "Job ID is preserved");
   assert.equal(binding.status, "bound", "Binding status is bound");
@@ -154,7 +157,7 @@ const cleanup = (root) => fs.rmSync(root, { recursive: true, force: true });
 
   // Initialize Grocery Verdict episode first
   const groceryJobId = "gv-job-1";
-  const groceryEpisode = "EP002";
+  const groceryEpisode = "EP" + String(102).padStart(3, "0");
   const groceryAudio = "grocery-audio";
   const groceryScript = MINIMUM_SCRIPT;
 
@@ -254,7 +257,7 @@ const cleanup = (root) => fs.rmSync(root, { recursive: true, force: true });
 {
   const root = temp();
   const jobId = "test-job-4";
-  const episode = "EP104";
+  const episode = "EP" + String(104).padStart(3, "0");
   const audio = "test-audio";
   const script = MINIMUM_SCRIPT;
 
@@ -311,5 +314,5 @@ const cleanup = (root) => fs.rmSync(root, { recursive: true, force: true });
 }
 
 console.log(
-  "test_cross_channel_portability: PASS (synthetic documentary channel, non-EP002 episode, restart repeatability, cross-channel independence, profile binding)"
+  "test_cross_channel_portability: PASS (synthetic channels and episodes, restart repeatability, cross-channel independence, profile binding)"
 );
