@@ -23,6 +23,7 @@ verifyGateIntegrity("llm_review_audio.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
 import { loadEnv } from "./lib/env.mjs";
 import { configuredGeminiKeyCount, mediaReviewConcurrency, recentGeminiSharedScopeSignal, runWithConcurrency } from "./lib/llm_limits.mjs";
+import { buildComparativeMusicSelection, MUSIC_SCORE_FIELDS } from "./lib/music_review_integrity.mjs";
 
 const ROOT = process.cwd();
 const MEDIA_REVIEW_LANES = mediaReviewConcurrency({
@@ -183,7 +184,7 @@ const runMusic = async () => {
   // crashes JSON.stringify on the first flush. Always give it a real, non-aliased object.
   if (!selectionDoc.selections || typeof selectionDoc.selections !== "object") selectionDoc.selections = {};
   const selections = selectionDoc.selections;
-  const fields = ["narrativeFit", "emotionalArc", "motifContinuity", "transitionFit", "narrationCompatibility", "editability", "quality"];
+  const fields = MUSIC_SCORE_FIELDS;
   const flush = () => { selectionDoc.selections = selections; fs.mkdirSync(reviewDir, { recursive: true }); fs.writeFileSync(selectionsFile, `${JSON.stringify(selectionDoc, null, 2)}\n`); };
   const cueList = plan.cues?.filter((row) => row.mode === "suno-generated") || [];
 
@@ -191,21 +192,18 @@ const runMusic = async () => {
     const group = candidates.candidates?.find((row) => row.cueId === cue.id);
     const rows = group?.candidates || [];
     if (!rows.length) { console.error(`music cue ${cue.id}: no candidates found`); process.exit(1); }
-    const pick = rows[0];
-    const audioFile = path.resolve(ROOT, pick.file);
-    if (!fs.existsSync(audioFile)) { console.error(`music cue ${cue.id}: candidate audio missing ${pick.file}`); process.exit(1); }
-    const prompt = `You are an independent music critic for a documentary cue. Cue intent: ${cue.description || cue.mood || "(none recorded)"}.
-Listen to the attached track in full. Reply with ONLY a JSON object:
+    const reviews = [];
+    for (const candidate of rows) {
+      const audioFile = path.resolve(ROOT, candidate.file);
+      if (!fs.existsSync(audioFile)) { console.error(`music cue ${cue.id}: candidate audio missing ${candidate.file}`); process.exit(1); }
+      const prompt = `You are an independent music critic performing a comparative documentary-cue review. Cue intent: ${cue.description || cue.mood || "(none recorded)"}.
+Candidate identity: ${candidate.candidateId}. Listen to this candidate in full and judge only what you hear; every candidate receives a separate independent audition. Reply with ONLY a JSON object:
 {"auditioned": true, "observedMusic": "<what you actually hear, concrete, min 40 chars>", "reason": "<why it fits or fails the cue intent, min 30 chars>", "scorecard": {${fields.map((f) => `"${f}": 0-10`).join(", ")}}}`;
-    const { parsed, authoredBy } = await callAudio("music-review", prompt, audioFile, plan.episode, "observedMusic");
-    const rejected = rows.filter((row) => row.candidateId !== pick.candidateId).slice(0, 3).map((row) => ({
-      candidateId: row.candidateId, failedDimension: "narrativeFit", note: `not the reviewed pick for ${cue.id}; ${row.title || row.description || "no description"}`.slice(0, 200),
-    }));
-    selections[cue.id] = {
-      pick: pick.candidateId, reviewerRole: "independent-critic", auditioned: parsed.auditioned === true,
-      observedMusic: parsed.observedMusic, reason: parsed.reason, scorecard: parsed.scorecard, rejected, authoredBy,
-    };
-    console.log(`  ${cue.id}: pick ${pick.candidateId}, ${String(parsed.observedMusic || "").slice(0, 70)}`);
+      const { parsed, authoredBy } = await callAudio("music-review", prompt, audioFile, plan.episode, "observedMusic");
+      reviews.push({ candidateId: candidate.candidateId, fileSha256: candidate.fileSha256, auditioned: parsed.auditioned === true, observedMusic: parsed.observedMusic, reason: parsed.reason, scorecard: parsed.scorecard, authoredBy });
+    }
+    selections[cue.id] = buildComparativeMusicSelection(rows, reviews);
+    console.log(`  ${cue.id}: reviewed ${rows.length} candidates; pick ${selections[cue.id].pick}`);
     flush();
   }, MEDIA_REVIEW_LANES);
 

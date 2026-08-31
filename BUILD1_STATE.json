@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-31T01:14:07Z",
+  "updatedAt": "2026-08-31T01:19:34Z",
   "status": "RUNNING",
   "base": {
     "branch": "codex/overnight-p1-repairs",
@@ -206,7 +206,7 @@
     "S05 transcript identity/freshness and polling deadlines are repaired pending exact-head Codespaces regression",
     "S01 active intake job discovery omits production/jobs/intake on resume",
     "S07 briefing acknowledgement is not identity-bound/atomic and write failure is swallowed",
-    "S15-S30 comparative music review and review provenance require repair",
+    "S15-S30 comparative music review and review provenance are repaired pending exact-head Codespaces regression",
     "Media QA lacks unified probe, loudness/clipping/silence and retained visual-sampling reports",
     "Zero-Actions-minute interactive runner not yet qualified; Codespaces requires GitHub account password reset before smoke test"
   ],
@@ -308,6 +308,21 @@
         "execution-map JSON parse"
       ],
       "limitation": "Exact-head Codespaces focused, dependent and broader execution remains pending."
+    },
+    {
+      "runner": "Work scratch Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_PASS_EXECUTION_PENDING_CODESPACE",
+      "head": "uncommitted B1-014 candidate based on e317edabb86d7d02345718b0e55304316519d46b",
+      "coverage": [
+        "comparative music-review integrity regression",
+        "complete candidate audition coverage",
+        "deterministic highest-score selection",
+        "fabricated rejection detection",
+        "candidate-audio hash drift detection",
+        "syntax parse for author, verifier, apply gate and integrity module"
+      ],
+      "limitation": "Exact-head Codespaces focused, dependent and broader execution remains pending."
     }
   ],
   "failures": [
@@ -347,6 +362,11 @@
       "workOrder": "B1-013",
       "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
       "detail": "S07 acknowledgement is now atomically written, episode/mode/profile/creative-contract hash bound, fail-closed on write failure, and enforced by an authoritative recovery validator."
+    },
+    {
+      "workOrder": "B1-014",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "Every generated music candidate is independently auditioned and hash-bound; selection is deterministic from complete scorecards, rejection evidence derives from actual reviews, and schema-v2 attestation seals selected candidate/provider/task/audio identity for the apply gate."
     }
   ],
   "validationEvidence": [
@@ -403,8 +423,8 @@
     "B1-004 external live reviewer capability may remain human/environment dependent after all substitutes are exhausted",
     "Post-repair focused, dependent and progressively broader repository validation must run after Codespaces fast-forwards to the live Build-1 head"
   ],
-  "lastMeaningfulProgress": "Recovered stale implementation ownership and implemented B1-011 identity-bound atomic transcript evidence, finite AssemblyAI request/poll deadlines, authoritative recovery validation and focused mutation regressions.",
-  "lastObservedHead": "7f6c40de9d642231306345d50ead1e7b08c302bf",
+  "lastMeaningfulProgress": "Implemented B1-014 complete comparative music audition, deterministic selection, non-fabricated rejection evidence and schema-v2 selected-candidate provenance sealing after committing B1-011.",
+  "lastObservedHead": "e317edabb86d7d02345718b0e55304316519d46b",
   "executionPolicy": {
     "githubHostedActions": "UNAVAILABLE_BY_OWNER_POLICY",
     "furtherHostedRunsAuthorized": false,

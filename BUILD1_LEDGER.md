@@ -106,6 +106,18 @@ Status: IMPLEMENTED; EXACT-HEAD CODESPACES EXECUTION REQUIRED
 - `test_transcript_integrity.mjs` covers current reuse, source mutation, intake mutation, foreign episode, atomic cleanup and deadline configuration; it passes in the Work scratch Node v24.19.0 runtime and is included in the hardening suite.
 - Exact-head Codespaces focused/dependent/broader validation remains pending; no GitHub-hosted Actions workflow was dispatched or authorized.
 
+## 2026-08-31 — B1-014 — Comparative music review integrity
+
+Status: IMPLEMENTED; EXACT-HEAD CODESPACES EXECUTION REQUIRED
+
+- Reproduced the P1 defect: the music draft reviewer listened only to the first candidate, selected it unconditionally and emitted rejection prose for alternatives it never heard.
+- The review author now independently auditions every current candidate with the existing three-sample consensus route and binds each review to its candidate ID and audio SHA-256.
+- Selection is deterministic from complete seven-dimension scorecards with stable tie-breaking. Missing/duplicate/stale candidate reviews fail closed.
+- Rejection dimensions and notes are derived from each losing candidate's actual scorecard and listening evidence; fabricated or edited rejection prose fails verification.
+- The schema-v2 attestation seals all reviewed candidate IDs plus the selected candidate/provider/task/audio hash. The apply gate rechecks those bindings before copying selected audio.
+- `test_music_review_integrity.mjs` passes complete-review, best-pick, missing-review, fabricated-rejection and changed-audio-identity cases in Work scratch Node v24.19.0 and is included in hardening.
+- Exact-head Codespaces focused/dependent/broader validation remains pending; no GitHub-hosted Actions workflow was dispatched or authorized.
+
 ## 2026-08-30 — B1-012 — Intake-only restart discovery
 
 Status: IMPLEMENTED; EXECUTION QUALIFICATION PENDING

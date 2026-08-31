@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-31T01:14:07Z",
+  "updatedAt": "2026-08-31T01:19:34Z",
   "status": "ACTIVE",
   "blockers": [
     {
@@ -35,12 +35,13 @@
       "severity": "P1",
       "scope": "post-312-source-validation",
       "kind": "repository-regression-pending-rerun",
-      "summary": "Codespaces is a proven zero-Actions backend. The forbidden-transition diagnostic repair and B1-011 transcript hardening require exact-head focused, dependent and broader reruns.",
+      "summary": "Codespaces is a proven zero-Actions backend. Transition, transcript, S07 and comparative-music repairs require exact-head focused, dependent and broader reruns.",
       "autonomousNext": [
         "Commit and push the bounded transition-audit repair",
         "Fast-forward Codespaces to live Build-1 and record git rev-parse HEAD",
         "Rerun the focused architecture assertion, transition audit and S07 acknowledgement tests",
         "Run transcript identity/deadline regression and dependent recovery tests",
+        "Run comparative music-review integrity and dependent S19 apply-contract tests",
         "Continue through dependent and progressively broader zero-Actions suites",
         "Use no GitHub-hosted Actions, prebuilds or paid overage"
       ],

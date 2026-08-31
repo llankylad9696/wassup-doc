@@ -7,6 +7,7 @@ import {
   musicProducerRunIds,
   validateMusicCandidateManifest,
 } from "./lib/music_candidate_manifest.mjs";
+import { validateComparativeMusicSelection } from "./lib/music_review_integrity.mjs";
 
 const ROOT=process.cwd(),args=process.argv.slice(2),value=flag=>{const i=args.indexOf(flag);return i>=0?args[i+1]:"";},planFile=path.resolve(ROOT,value("--plan")||"build/music_plan.json"),reviewDir=path.join(ROOT,"assets","audio","music","_review"),candidatesFile=path.join(reviewDir,"candidates.json"),selectionsFile=path.join(reviewDir,"selections.json"),out=path.join(reviewDir,"review_attestation.json"),runId=String(process.env.STAGE_RUN_ID||""),agent=String(process.env.PRODUCTION_AGENT||"unknown").toLowerCase();
 verifyGateIntegrity("verify_music_review.mjs");
@@ -18,15 +19,12 @@ const manifestCheck=validateMusicCandidateManifest({root:ROOT,manifest:candidate
 if(!manifestCheck.ok)errors.push(...manifestCheck.errors);
 const producerRunIds=musicProducerRunIds(candidates);
 if(producerRunIds.includes(runId))errors.push("music review must be separate from every candidate generation/resume run");
-const fields=["narrativeFit","emotionalArc","motifContinuity","transitionFit","narrationCompatibility","editability","quality"];
 for(const cue of plan.cues?.filter(row=>row.mode==="suno-generated")||[]){
   const group=candidates.candidates?.find(row=>row.cueId===cue.id),selection=selections[cue.id],rows=group?.candidates||[],pick=rows.find(row=>row.candidateId===selection?.pick);
   if(!pick)errors.push(`${cue.id}: pick is not in current candidates`);
-  if(selection?.reviewerRole!=="independent-critic"||selection?.auditioned!==true||String(selection?.observedMusic||"").trim().length<40||String(selection?.reason||"").trim().length<30)errors.push(`${cue.id}: independent audition, observedMusic, and substantive reason required`);
-  for(const field of fields){const score=Number(selection?.scorecard?.[field]);if(!Number.isFinite(score)||score<8||score>10)errors.push(`${cue.id}: scorecard.${field} must be 8-10`);}
-  const rejected=selection?.rejected||[];
-  for(const row of rows.filter(row=>row.candidateId!==selection?.pick))if(!rejected.some(rejection=>rejection.candidateId===row.candidateId&&String(rejection.failedDimension||"").length>=3&&String(rejection.note||"").length>=15))errors.push(`${cue.id}: missing substantive rejection for ${row.candidateId}`);
+  const comparative=validateComparativeMusicSelection(rows,selection);
+  if(!comparative.ok)errors.push(...comparative.errors.map(error=>`${cue.id}: ${error}`));
 }
 if(errors.length)throw new Error(`MUSIC REVIEW REFUSED:\n- ${[...new Set(errors)].join("\n- ")}`);
-writeJson(out,{schemaVersion:1,episode:plan.episode,plan:path.relative(ROOT,planFile),planSha256:sha256File(planFile),candidateFile:path.relative(ROOT,candidatesFile),candidateFileSha256:sha256File(candidatesFile),selectionFile:path.relative(ROOT,selectionsFile),selectionFileSha256:sha256File(selectionsFile),candidateProducerRunId:candidates.producerRunId,candidateProducerRunIds:producerRunIds,reviewerAgent:agent,reviewerRunId:runId,reviewerRole:"independent-music-critic",reviewedCueIds:generatedCueIds.sort(),reviewedAt:timestamp()});
+writeJson(out,{schemaVersion:2,episode:plan.episode,plan:path.relative(ROOT,planFile),planSha256:sha256File(planFile),candidateFile:path.relative(ROOT,candidatesFile),candidateFileSha256:sha256File(candidatesFile),selectionFile:path.relative(ROOT,selectionsFile),selectionFileSha256:sha256File(selectionsFile),candidateProducerRunId:candidates.producerRunId,candidateProducerRunIds:producerRunIds,reviewerAgent:agent,reviewerRunId:runId,reviewerRole:"independent-music-critic",reviewedCueIds:generatedCueIds.sort(),reviewedCandidateIds:Object.fromEntries(generatedCueIds.sort().map(cueId=>[cueId,(selections[cueId]?.candidateReviews||[]).map(row=>row.candidateId).sort()])),selectedCandidateBindings:Object.fromEntries(generatedCueIds.sort().map(cueId=>{const group=candidates.candidates?.find(row=>row.cueId===cueId),pick=group?.candidates?.find(row=>row.candidateId===selections[cueId]?.pick);return [cueId,pick?{candidateId:pick.candidateId,fileSha256:pick.fileSha256,provider:pick.provider,taskId:pick.taskId}:null];})),reviewedAt:timestamp()});
 console.log(`MUSIC REVIEW PASS -> ${path.relative(ROOT,out)}`);
