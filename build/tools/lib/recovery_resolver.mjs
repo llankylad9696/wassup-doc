@@ -8,6 +8,7 @@ import { hashPath, indexedTerminalEvent } from "./stage_journal.mjs";
 import { resolveActiveTargetedSourceReviewOperation } from "./targeted_source_replenishment_recovery.mjs";
 import { validateBriefingAcknowledgement } from "./briefing_ack.mjs";
 import { validateTranscriptEvidence } from "./transcript_integrity.mjs";
+import { validateLibraryReviewEvidence } from "./library_review_integrity.mjs";
 
 export const RecoveryState = Object.freeze({
   NOT_STARTED: "NOT_STARTED",
@@ -411,6 +412,7 @@ const validators = Object.freeze({
   "intake-startup-v2": validateIntakeStartupEvidence,
   "transcript-startup-v1": (root, episode, evidence) => validateTranscriptEvidence(root, episode, path.join(root, evidence[0])),
   "briefing-startup-v1": (root, episode) => validateBriefingAcknowledgement(root, episode),
+  "library-review-current-v2": (root, episode, evidence) => validateLibraryReviewEvidence(root, episode, evidence[0]),
   "media-review-current-v1": mediaReviewValidator,
 });
 function validateDeclared(root, stage, episode, legacy = false) {

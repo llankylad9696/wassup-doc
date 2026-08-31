@@ -171,6 +171,17 @@ Status: IMPLEMENTED; FOCUSED PASS; EXACT-HEAD CODESPACES EXECUTION REQUIRED
 - `test_atomic_output.mjs` passes publication, replacement, failure preservation and cleanup cases in Work scratch Node v24.19.0 and is included in critical hardening.
 - Exact-head Codespaces media-plan generation/validation and broader validation remain pending; no GitHub-hosted Actions workflow was dispatched or authorized.
 
+## 2026-08-31 — B1-020 — S11 review content and authorship provenance
+
+Status: IMPLEMENTED; FOCUSED PASS; EXACT-HEAD CODESPACES EXECUTION REQUIRED
+
+- Reproduced the attribution defect: S11 review JSON bound only an inventory batch hash, while the attestation credited the later deterministic verifier as the reviewer rather than preserving who authored each verdict.
+- Review schema v2 binds exact plan and inventory bytes plus a versioned contract hash; attestation schema v2 also binds exact review bytes and the complete author set.
+- Per-item provenance distinguishes deterministic zero-candidate transcription from real independent semantic review. Any real candidate requires semantic-review provenance, and inventory, review-author and verifier run identities must be distinct.
+- `library-review-current-v2` is now the authoritative S11 recovery validator; changed review bytes, stale plan/inventory, misattributed authors, incomplete coverage counts or invalid run separation fail closed.
+- `test_library_review_integrity.mjs` passes contract mutation, semantic-requirement, run-separation, author-set and post-attestation mutation cases in Work scratch Node v24.19.0 and is included in critical hardening.
+- Exact-head Codespaces S11 package integration and broader validation remain pending; no GitHub-hosted Actions workflow was dispatched or authorized.
+
 ## 2026-08-30 — B1-012 — Intake-only restart discovery
 
 Status: IMPLEMENTED; EXECUTION QUALIFICATION PENDING

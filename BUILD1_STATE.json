@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-31T04:19:37Z",
+  "updatedAt": "2026-08-31T05:19:20Z",
   "status": "RUNNING",
   "base": {
     "branch": "codex/overnight-p1-repairs",
@@ -227,7 +227,8 @@
     "B1-016",
     "B1-017",
     "B1-018",
-    "B1-019"
+    "B1-019",
+    "B1-020"
   ],
   "completedWorkOrders": [
     "B1-000",
@@ -394,6 +395,21 @@
         "grocery/generic S09 producer and hardening-harness syntax"
       ],
       "limitation": "Exact-head Codespaces media-plan generation/validation and broader execution remain pending."
+    },
+    {
+      "runner": "Work scratch Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_PASS_EXECUTION_PENDING_CODESPACE",
+      "head": "uncommitted B1-020 candidate based on fe8dd4dcc4b7b847650054448e535b3af8e39bfa",
+      "coverage": [
+        "S11 exact plan/inventory/review contract hashing",
+        "per-item deterministic-versus-semantic review provenance",
+        "inventory/reviewer/verifier run separation",
+        "author-set and coverage-count attestation",
+        "review mutation invalidates authoritative recovery",
+        "S11 producer/verifier/recovery-resolver syntax and execution-map schema"
+      ],
+      "limitation": "Exact-head Codespaces S11 package integration and broader execution remain pending."
     }
   ],
   "failures": [
@@ -463,6 +479,11 @@
       "workOrder": "B1-019",
       "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
       "detail": "Both grocery and generic S09 media-plan producers now publish through one crash-safe atomic writer. Serialization/write/rename failures cannot expose partial or replace current evidence, and temporary artifacts are cleaned."
+    },
+    {
+      "workOrder": "B1-020",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "S11 review drafts and attestations now bind exact plan/inventory/review bytes, distinguish deterministic zero-candidate transcription from real semantic review, preserve actual per-item author identity, separate inventory/review/verifier runs, and validate through authoritative recovery."
     }
   ],
   "validationEvidence": [
@@ -519,8 +540,8 @@
     "B1-004 external live reviewer capability may remain human/environment dependent after all substitutes are exhausted",
     "Post-repair focused, dependent and progressively broader repository validation must run after Codespaces fast-forwards to the live Build-1 head"
   ],
-  "lastMeaningfulProgress": "After B1-018, implemented B1-019 crash-safe atomic S09 media-plan publication for both domain producers with focused preservation/cleanup regression coverage.",
-  "lastObservedHead": "8000d01b9787c60a0123635008ed37ba302a7ba7",
+  "lastMeaningfulProgress": "Implemented B1-020 S11 content/contract provenance: exact plan/inventory/review hashes, true per-item authorship, run separation and authoritative recovery validation now fail closed.",
+  "lastObservedHead": "fe8dd4dcc4b7b847650054448e535b3af8e39bfa",
   "executionPolicy": {
     "githubHostedActions": "UNAVAILABLE_BY_OWNER_POLICY",
     "furtherHostedRunsAuthorized": false,

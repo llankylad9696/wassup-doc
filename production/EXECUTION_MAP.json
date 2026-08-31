@@ -358,6 +358,7 @@
       "script": "media:library-review",
       "requires": ["S10"],
       "evidence": ["assets/history/_review/library_review_attestation.json"],
+      "recoveryValidator": "library-review-current-v2",
       "next": "S12",
       "independentReview": true,
       "persistentSupervisor": {
