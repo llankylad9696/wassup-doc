@@ -48,6 +48,7 @@ const CRITICAL = [
   "test_supervisor_policy.mjs",
   "test_atomic_output.mjs",
   "test_library_review_integrity.mjs",
+  "test_render_fingerprint.mjs",
   "test_workflow_resume_preflight.mjs",
   "test_autopilot_workflow_resume_integration.mjs",
   "test_s15_restored_residual_continuation.mjs",

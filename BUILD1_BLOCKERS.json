@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-31T05:19:20Z",
+  "updatedAt": "2026-08-31T06:34:00Z",
   "status": "ACTIVE",
   "blockers": [
     {
@@ -35,7 +35,7 @@
       "severity": "P1",
       "scope": "post-312-source-validation",
       "kind": "repository-regression-pending-rerun",
-      "summary": "Codespaces is a proven zero-Actions backend. Transition, transcript, S04 profile binding, S07, S09 atomic media-plan publication, S11 review provenance, comparative-music, unified media-QA, S02 identity and supervisor-lease repairs require exact-head focused, dependent and broader reruns.",
+      "summary": "Codespaces is a proven zero-Actions backend. Transition, transcript, S04 profile binding, S07, S09 atomic media-plan publication, S11 review provenance, render-cache identity, comparative-music, unified media-QA, S02 identity and supervisor-lease repairs require exact-head focused, dependent and broader reruns.",
       "autonomousNext": [
         "Commit and push the bounded transition-audit repair",
         "Fast-forward Codespaces to live Build-1 and record git rev-parse HEAD",
@@ -48,6 +48,7 @@
         "Run S04 profile-binding, intake recovery and dependent transcript tests",
         "Run S09 atomic-output and media-plan generation/validation tests",
         "Run S11 review-integrity, package integration and recovery tests",
+        "Run render-fingerprint and dependent render-cache/reuse tests with project-local FFmpeg",
         "Continue through dependent and progressively broader zero-Actions suites",
         "Use no GitHub-hosted Actions, prebuilds or paid overage"
       ],

@@ -8,12 +8,13 @@
 //   node build/tools/render_chapter.mjs videos/EP018/chapters --all   (skips chapters already
 //                                                                      marked DONE in state)
 import fs from "node:fs";
+import crypto from "node:crypto";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { requireHandoffOrDeclare } from "./lib/handoff_guard.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
-import {chapterFingerprint,sha256File as sha256} from "./lib/render_fingerprint.mjs";
+import {chapterFingerprint,renderContractFingerprint,sha256File as sha256} from "./lib/render_fingerprint.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
 verifyGateIntegrity("render_chapter.mjs");
 
@@ -84,10 +85,31 @@ const state = (kind, subject, status, note = "") =>
     ...(note ? ["--note", note] : []), ...(status === "done" ? ["--auto"] : [])], { stdio: "pipe",
     env: { ...process.env, PIPELINE_INTERNAL_CALL: "1" } });
 
+const ffmpegVersionResult=sh("ffmpeg",["-version"],{stdio:"pipe"});
+if(ffmpegVersionResult.status!==0){
+  console.error(`HARD STOP: FFmpeg identity cannot be resolved for render cache safety (${ffmpegVersionResult.stderr||ffmpegVersionResult.error?.message||ffmpegVersionResult.status})`);
+  process.exit(2);
+}
+const FFMPEG_VERSION_SHA256=crypto.createHash("sha256").update(String(ffmpegVersionResult.stdout||"").replaceAll("\r\n","\n")).digest("hex");
+
 // checklist keys are EPISODE-SCOPED (EpXXX/chId) — chapter names recur across episodes
 // (every episode has a ch0_intro); an unscoped DONE from a past episode must never skip
 // a new episode's render.
 const epOf = (chDir) => path.basename(path.dirname(path.dirname(chDir)));
+
+function chapterRenderSettings(chDir){
+  const chId=path.basename(chDir),manifestPath=path.join(path.dirname(chDir),"manifest.json");
+  const expected=JSON.parse(fs.readFileSync(manifestPath,"utf8")).find(c=>c.id===chId)?.dur??null;
+  if(!Number.isFinite(expected)||expected<=0)throw new Error(`${manifestPath} has no valid expected duration for ${chId}`);
+  const fpsMatch=fs.readFileSync(path.join(chDir,"index.html"),"utf8").match(/data-fps="(\d+)"/);
+  const fps=Number(fpsMatch?fpsMatch[1]:25);
+  if(!Number.isInteger(fps)||fps<1||fps>120)throw new Error(`${chId} has invalid render fps ${fps}`);
+  const validQualities=new Set(["draft","standard","high"]);
+  if(process.env.RENDER_QUALITY&&!validQualities.has(process.env.RENDER_QUALITY))throw new Error(`invalid RENDER_QUALITY: ${process.env.RENDER_QUALITY}`);
+  const quality=process.env.RENDER_QUALITY||(expected>130?"standard":"high");
+  const renderContract={schemaVersion:1,format:"mp4",quality,fps,accelerator:"gpu",ffmpegVersionSha256:FFMPEG_VERSION_SHA256};
+  return {expected,fps,quality,renderContract,renderContractSha256:renderContractFingerprint(renderContract)};
+}
 
 // CLI contract (0.7.26, verified empirically): the render DIR must itself contain
 // index.html (-c does NOT waive that), so each chapter dir is its own render root.
@@ -119,18 +141,14 @@ function renderOne(chDir) {
   const chId = path.basename(chDir);
   const key = `${epOf(chDir)}/${chId}`;
   const manifestPath = path.join(path.dirname(chDir), "manifest.json");
-  let expected = null;
-  try { expected = JSON.parse(fs.readFileSync(manifestPath, "utf8")).find(c => c.id === chId)?.dur ?? null; }
+  let settings = null;
+  try { settings = chapterRenderSettings(chDir); }
   catch (e) {
     console.error(`HARD STOP: ${manifestPath} is unreadable — render duration cannot be verified (${e.message})`);
     state("render", key, "fail", "chapter manifest unreadable");
     process.exit(1);
   }
-  if (!Number.isFinite(expected) || expected <= 0) {
-    console.error(`HARD STOP: ${manifestPath} has no valid expected duration for ${chId}`);
-    state("render", key, "fail", "chapter manifest missing duration");
-    process.exit(1);
-  }
+  const {expected,fps,quality,renderContract,renderContractSha256}=settings;
   // GATE: verify the slice file exists and is not the full unsliced source (slice missing)
   const inputVid = path.join(chDir, SLICE_BASENAME);
   if (!fs.existsSync(inputVid)) {
@@ -151,9 +169,6 @@ function renderOne(chDir) {
 
   state("render", key, "start");
   ensureChapterJunctions(chDir);
-  const idx = path.join(chDir, "index.html");
-  const fpsM = fs.readFileSync(idx, "utf8").match(/data-fps="(\d+)"/);
-  const fps = fpsM ? fpsM[1] : "25";
   const out = path.join(chDir, "render.mp4");
   // Quality selection (EP018 debug log, Issue 4): HyperFrames has a hardcoded 10-min ffmpeg
   // encode timeout; at "high" this machine encodes ~5-7fps, so chapters >130s time out
@@ -166,9 +181,6 @@ function renderOne(chDir) {
   // Proven Ep005: ch2_physio (499s) rendered at --quality high with it set to 3600000.)
   // Valid CLI tiers are draft|standard|high ("medium" is NOT accepted — the EP018 debug
   // log used the word loosely; the streaming-encode tier is "standard").
-  const autoQ = (expected ?? 999) > 130 ? "standard" : "high";
-  const validQualities = new Set(["draft", "standard", "high"]);
-  const quality = validQualities.has(process.env.RENDER_QUALITY) ? process.env.RENDER_QUALITY : autoQ;
   // Belt-and-braces: scale the encode timeout to 5× expected duration (floor 600s) so even
   // an explicit RENDER_QUALITY=high on a long chapter cannot hit the 10-min default kill.
   const encTimeout = process.env.FFMPEG_ENCODE_TIMEOUT_MS ||
@@ -194,9 +206,9 @@ function renderOne(chDir) {
     console.error(`✘ ${chId} verification FAILED (size=${size}, dur=${dur.toFixed(2)}s vs ${expected}s)`);
     return false;
   }
-  const provenancePath=path.join(chDir,"render_provenance.json"),inputFingerprint=chapterFingerprint(ROOT,chDir);
+  const provenancePath=path.join(chDir,"render_provenance.json"),inputFingerprint=chapterFingerprint(ROOT,chDir,renderContract);
   if(!inputFingerprint){state("render",key,"fail","could not fingerprint render inputs");return false;}
-  const provenance={schemaVersion:1,episode:epOf(chDir).toUpperCase(),chapter:chId,renderedAt:new Date().toISOString(),inputFingerprint,outputSha256:sha256(out),bytes:size,durationSeconds:dur,quality,fps:Number(fps)};
+  const provenance={schemaVersion:2,episode:epOf(chDir).toUpperCase(),chapter:chId,renderedAt:new Date().toISOString(),inputFingerprint,renderContract,renderContractSha256,outputSha256:sha256(out),bytes:size,durationSeconds:dur,quality,fps:Number(fps)};
   const provenanceTemp=`${provenancePath}.${process.pid}.tmp`;fs.writeFileSync(provenanceTemp,`${JSON.stringify(provenance,null,2)}\n`,{flag:"wx"});fs.renameSync(provenanceTemp,provenancePath);
   state("render", key, "done", `${(size / 1e6).toFixed(0)}MB ${dur.toFixed(1)}s ${path.basename(out)}`);
   console.log(`✔ ${chId} rendered + verified (${dur.toFixed(1)}s, ${(size / 1e6).toFixed(0)}MB)`);
@@ -227,7 +239,12 @@ if (all) {
     const provenancePath=path.join(target,d,"render_provenance.json");
     if (!fs.existsSync(outPath)||!fs.existsSync(provenancePath)) return true;
     let provenance=null,currentFingerprint=null;
-    try{provenance=JSON.parse(fs.readFileSync(provenancePath,"utf8"));currentFingerprint=chapterFingerprint(ROOT,path.join(target,d));}catch{return true;}
+    try{
+      const settings=chapterRenderSettings(path.join(target,d));
+      provenance=JSON.parse(fs.readFileSync(provenancePath,"utf8"));
+      currentFingerprint=chapterFingerprint(ROOT,path.join(target,d),settings.renderContract);
+      if(provenance.schemaVersion!==2||provenance.renderContractSha256!==settings.renderContractSha256)throw new Error("legacy or mismatched render contract");
+    }catch{return true;}
     if(!currentFingerprint||provenance.inputFingerprint!==currentFingerprint||provenance.outputSha256!==sha256(outPath)){stale.push(d);return true;}
     return false;
   }).map(d => path.join(target, d));

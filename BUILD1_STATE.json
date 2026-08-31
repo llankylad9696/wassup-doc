@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-31T05:19:20Z",
+  "updatedAt": "2026-08-31T06:34:00Z",
   "status": "RUNNING",
   "base": {
     "branch": "codex/overnight-p1-repairs",
@@ -228,7 +228,8 @@
     "B1-017",
     "B1-018",
     "B1-019",
-    "B1-020"
+    "B1-020",
+    "B1-021"
   ],
   "completedWorkOrders": [
     "B1-000",
@@ -410,6 +411,20 @@
         "S11 producer/verifier/recovery-resolver syntax and execution-map schema"
       ],
       "limitation": "Exact-head Codespaces S11 package integration and broader execution remain pending."
+    },
+    {
+      "runner": "Work scratch Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_PASS_EXECUTION_PENDING_CODESPACE",
+      "head": "uncommitted B1-021 candidate based on 625affd1797846978ee3c841ca66b0edc2acc452",
+      "coverage": [
+        "render contract normalization and fail-closed validation",
+        "quality, frame-rate and FFmpeg-version cache invalidation",
+        "dependency-lock and renderer-policy cache invalidation",
+        "legacy unbound provenance rejection",
+        "render wrapper and hardening-harness syntax"
+      ],
+      "limitation": "Exact-head Codespaces render-cache integration and broader execution remain pending."
     }
   ],
   "failures": [
@@ -484,6 +499,11 @@
       "workOrder": "B1-020",
       "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
       "detail": "S11 review drafts and attestations now bind exact plan/inventory/review bytes, distinguish deterministic zero-candidate transcription from real semantic review, preserve actual per-item author identity, separate inventory/review/verifier runs, and validate through authoritative recovery."
+    },
+    {
+      "workOrder": "B1-021",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "Chapter render reuse now binds a schema-versioned format/quality/fps/accelerator/FFmpeg contract plus exact dependency lock and renderer-policy bytes. Legacy or mismatched provenance is stale, and invalid explicit quality fails closed."
     }
   ],
   "validationEvidence": [
@@ -540,7 +560,7 @@
     "B1-004 external live reviewer capability may remain human/environment dependent after all substitutes are exhausted",
     "Post-repair focused, dependent and progressively broader repository validation must run after Codespaces fast-forwards to the live Build-1 head"
   ],
-  "lastMeaningfulProgress": "Implemented B1-020 S11 content/contract provenance: exact plan/inventory/review hashes, true per-item authorship, run separation and authoritative recovery validation now fail closed.",
+  "lastMeaningfulProgress": "Implemented B1-021 render-cache integrity: output reuse is bound to quality, fps, FFmpeg version, dependency lock and renderer policy, with legacy/mismatched provenance rejected.",
   "lastObservedHead": "fe8dd4dcc4b7b847650054448e535b3af8e39bfa",
   "executionPolicy": {
     "githubHostedActions": "UNAVAILABLE_BY_OWNER_POLICY",

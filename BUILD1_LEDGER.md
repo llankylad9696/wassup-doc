@@ -216,3 +216,14 @@ Status: BACKEND PROVEN; SOURCE REPAIR IMPLEMENTED; EXACT-HEAD RERUN REQUIRED
 - The repair restores the canonical `rendered a forbidden glitch/whip transition accent` failure contract for named glitch/whip accents and whip-pattern motion, while preserving generic fail-closed handling for every other unknown accent.
 - Local Node syntax and focused architecture-signature checks pass. Codespaces remains validation-only and must fast-forward to the live Build-1 ref, capture the exact SHA, and rerun focused, dependent and progressively broader suites without editing source.
 - No GitHub-hosted Actions workflow was dispatched or authorized.
+
+## 2026-08-31 — B1-021 — Render cache contract identity
+
+Status: IMPLEMENTED; FOCUSED PASS; EXACT-HEAD CODESPACES EXECUTION REQUIRED
+
+- Reproduced the stale-reuse defect: chapter fingerprints covered content inputs but omitted render quality, frame rate, renderer-policy bytes, dependency lock and FFmpeg toolchain identity.
+- Render provenance schema v2 seals a validated format/quality/fps/accelerator/FFmpeg contract; cache lookup recomputes the same contract and rejects all legacy or mismatched evidence.
+- The full chapter fingerprint also binds `package-lock.json` and `build/tools/render_chapter.mjs`, so dependency or render/filter-policy changes invalidate reuse.
+- Invalid explicit quality and unavailable FFmpeg identity fail closed rather than reusing an output under an unknown contract.
+- `test_render_fingerprint.mjs` passes contract, dependency-lock, renderer-policy, legacy-unbound and malformed-contract cases in Work scratch Node v24.19.0 and is included in critical hardening.
+- Exact-head Codespaces render-cache integration and broader validation remain pending; no GitHub-hosted Actions workflow was dispatched or authorized.

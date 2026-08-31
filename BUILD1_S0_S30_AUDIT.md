@@ -22,7 +22,7 @@ Audit basis: Build-1 parent `116dfa38baa585b678fdb1870cc311aaca8dbcb4`. Historic
 - S09 media-plan atomic publication repaired as B1-019 across grocery/generic producers; S04 intake artifacts already use validated atomic writes. Exact-head broader execution remains pending.
 - S11 media-review content/contract provenance repaired as B1-020 with exact byte bindings, true per-item authorship/run separation and authoritative recovery; exact-head broader execution remains pending.
 - S28 delivery coverage and S15-S30 documentation are incomplete.
-- Media cache identity must include FFmpeg/filter/policy fingerprints.
+- Media cache identity repaired as B1-021: chapter reuse now binds format, quality, fps, accelerator, FFmpeg version, dependency lock and renderer-policy bytes; exact-head render integration remains pending.
 - Transition and audio policy configuration drifts from generator constants.
 - Execution-map/supervisor lease TTL drift repaired as B1-017 by binding stage-journal staleness to the canonical supervisor policy; exact-head recovery execution remains pending.
 
