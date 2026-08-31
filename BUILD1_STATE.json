@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-31T02:18:47Z",
+  "updatedAt": "2026-08-31T03:07:32Z",
   "status": "RUNNING",
   "base": {
     "branch": "codex/overnight-p1-repairs",
@@ -224,7 +224,8 @@
     "B1-013",
     "B1-014",
     "B1-015",
-    "B1-016"
+    "B1-016",
+    "B1-017"
   ],
   "completedWorkOrders": [
     "B1-000",
@@ -351,6 +352,19 @@
         "production-mode producer syntax"
       ],
       "limitation": "Exact-head Codespaces production-mode dependent tests remain pending."
+    },
+    {
+      "runner": "Work scratch Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_PASS_EXECUTION_PENDING_CODESPACE",
+      "head": "uncommitted B1-017 candidate based on 4cd5ca80a973117aaedc993d59e7414c4fd06157",
+      "coverage": [
+        "canonical supervisor lease policy loading",
+        "900-second lease conversion",
+        "missing, stale-schema, undersized and malformed lease rejection",
+        "stage-journal and hardening-harness syntax"
+      ],
+      "limitation": "Exact-head Codespaces stage-journal recovery and broader execution remain pending."
     }
   ],
   "failures": [
@@ -405,6 +419,11 @@
       "workOrder": "B1-016",
       "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
       "detail": "S02 no longer silently records an unset actor as claude. Production-mode writes require an explicit normalized concrete PRODUCTION_AGENT identity, and agent-only callers can prohibit presentation as user."
+    },
+    {
+      "workOrder": "B1-017",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "Stage-journal staleness now derives from the canonical production supervisor policy instead of a conflicting 120-second literal; malformed or missing lease policy fails closed and focused policy regressions are part of critical hardening."
     }
   ],
   "validationEvidence": [
@@ -461,8 +480,8 @@
     "B1-004 external live reviewer capability may remain human/environment dependent after all substitutes are exhausted",
     "Post-repair focused, dependent and progressively broader repository validation must run after Codespaces fast-forwards to the live Build-1 head"
   ],
-  "lastMeaningfulProgress": "After committing B1-015, implemented B1-016 explicit portable acting-agent identity for S02, removing the silent claude default with focused fail-closed regression coverage.",
-  "lastObservedHead": "b83a2d44ac8170ee4e78e09a0554ae8a04defc3d",
+  "lastMeaningfulProgress": "Implemented B1-017 canonical supervisor lease binding: stage-journal recovery now honors the declared 900-second timeout and fails closed on invalid policy, with focused regression coverage.",
+  "lastObservedHead": "4cd5ca80a973117aaedc993d59e7414c4fd06157",
   "executionPolicy": {
     "githubHostedActions": "UNAVAILABLE_BY_OWNER_POLICY",
     "furtherHostedRunsAuthorized": false,

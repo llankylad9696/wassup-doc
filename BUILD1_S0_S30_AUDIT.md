@@ -24,7 +24,7 @@ Audit basis: Build-1 parent `116dfa38baa585b678fdb1870cc311aaca8dbcb4`. Historic
 - S28 delivery coverage and S15-S30 documentation are incomplete.
 - Media cache identity must include FFmpeg/filter/policy fingerprints.
 - Transition and audio policy configuration drifts from generator constants.
-- Execution-map lease TTL differs from implementation behavior.
+- Execution-map/supervisor lease TTL drift repaired as B1-017 by binding stage-journal staleness to the canonical supervisor policy; exact-head recovery execution remains pending.
 
 ## Existing strengths retained
 

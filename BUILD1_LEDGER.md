@@ -141,6 +141,16 @@ Status: IMPLEMENTED; EXACT-HEAD CODESPACES EXECUTION REQUIRED
 - `test_agent_identity.mjs` passes normalization and all fail-closed cases in Work scratch Node v24.19.0 and is included in hardening.
 - Exact-head Codespaces and dependent production-mode execution remain pending; no GitHub-hosted Actions workflow was dispatched or authorized.
 
+## 2026-08-31 — B1-017 — Canonical supervisor lease binding
+
+Status: IMPLEMENTED; EXACT-HEAD CODESPACES EXECUTION REQUIRED
+
+- Reproduced the control-plane drift: `SUPERVISOR_POLICY.json` declares a 900-second lease, while the stage journal independently reclaimed live work after 120 seconds.
+- Stage-journal status, duplicate-work prevention and trust decisions now share the validated canonical supervisor lease value.
+- Missing policy, unsupported schema, non-integer or undersized lease values fail closed instead of silently falling back to a competing timeout.
+- `test_supervisor_policy.mjs` passes the 900-second conversion and invalid-policy cases in Work scratch Node v24.19.0 and is included in critical hardening.
+- Exact-head Codespaces stage-journal recovery and broader validation remain pending; no GitHub-hosted Actions workflow was dispatched or authorized.
+
 ## 2026-08-30 — B1-012 — Intake-only restart discovery
 
 Status: IMPLEMENTED; EXECUTION QUALIFICATION PENDING

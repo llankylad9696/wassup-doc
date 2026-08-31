@@ -1,13 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { stageLeaseTimeoutMs } from "./supervisor_policy.mjs";
 
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms);
 const now = () => new Date().toISOString();
-// STALE_MS: single source for the "how old before a heartbeat is considered stale" threshold.
-// Was hardcoded as the literal 120000 in three places (renderStatus, beginStage, stageTrustworthy)
-// -- exactly the copy-drift failure mode this file's own header warns about. One constant now.
-const STALE_MS = 120000;
+// The supervisor policy is the canonical lease authority. Keeping a second literal here caused
+// recovery to reclaim a healthy stage after two minutes even though the control plane promises a
+// fifteen-minute lease. Resolve and validate it once for every journal decision in this process.
+const STALE_MS = stageLeaseTimeoutMs();
 
 // 2026-07-17: an "active" stage record used to be judged stale purely by a 2-minute heartbeat
 // timeout, even when its recorded pid had already exited (e.g. a tool call was forcibly
