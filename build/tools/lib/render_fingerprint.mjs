@@ -30,7 +30,8 @@ export function chapterFingerprint(root,chDir,renderContract){
   if(!fs.existsSync(indexFile)||!fs.existsSync(inputFile))return null;
   const contractFingerprint=renderContractFingerprint(renderContract);
   const html=fs.readFileSync(indexFile,"utf8"),policyFiles=["package.json","package-lock.json","build/tools/render_chapter.mjs"].map(file=>path.join(root,file));
-  const refs=new Set([indexFile,inputFile,...policyFiles.filter(file=>fs.existsSync(file))]);
+  for(const file of policyFiles)if(!fs.existsSync(file)||!fs.statSync(file).isFile())throw new Error(`render cache identity requires ${path.relative(root,file).replaceAll("\\","/")}`);
+  const refs=new Set([indexFile,inputFile,...policyFiles]);
   // TRANSITIVE CSS (2026-08-06): the fingerprint only ever walked references made by index.html
   // itself. If a chapter ever links a stylesheet, everything that stylesheet references (a
   // background image, a font, an @import) was invisible -- change one of those and the fingerprint

@@ -503,7 +503,7 @@
     {
       "workOrder": "B1-021",
       "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
-      "detail": "Chapter render reuse now binds a schema-versioned format/quality/fps/accelerator/FFmpeg contract plus exact dependency lock and renderer-policy bytes. Legacy or mismatched provenance is stale, and invalid explicit quality fails closed."
+      "detail": "Chapter render reuse now binds a schema-versioned format/quality/fps/accelerator/FFmpeg contract plus exact dependency lock and renderer-policy bytes. Missing identity inputs, legacy or mismatched provenance, and invalid explicit quality fail closed."
     }
   ],
   "validationEvidence": [

@@ -224,6 +224,6 @@ Status: IMPLEMENTED; FOCUSED PASS; EXACT-HEAD CODESPACES EXECUTION REQUIRED
 - Reproduced the stale-reuse defect: chapter fingerprints covered content inputs but omitted render quality, frame rate, renderer-policy bytes, dependency lock and FFmpeg toolchain identity.
 - Render provenance schema v2 seals a validated format/quality/fps/accelerator/FFmpeg contract; cache lookup recomputes the same contract and rejects all legacy or mismatched evidence.
 - The full chapter fingerprint also binds `package-lock.json` and `build/tools/render_chapter.mjs`, so dependency or render/filter-policy changes invalidate reuse.
-- Invalid explicit quality and unavailable FFmpeg identity fail closed rather than reusing an output under an unknown contract.
+- Missing dependency/policy identity inputs, invalid explicit quality and unavailable FFmpeg identity fail closed rather than reusing an output under an unknown contract.
 - `test_render_fingerprint.mjs` passes contract, dependency-lock, renderer-policy, legacy-unbound and malformed-contract cases in Work scratch Node v24.19.0 and is included in critical hardening.
 - Exact-head Codespaces render-cache integration and broader validation remain pending; no GitHub-hosted Actions workflow was dispatched or authorized.

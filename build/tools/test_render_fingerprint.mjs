@@ -36,6 +36,9 @@ try{
   fs.writeFileSync(path.join(root,"build","tools","render_chapter.mjs"),"// render policy v2\n");
   assert.notEqual(chapterFingerprint(root,chapter,base),baseFingerprint,"renderer policy mutation must invalidate cache identity");
 
+  fs.unlinkSync(path.join(root,"package-lock.json"));
+  assert.throws(()=>chapterFingerprint(root,chapter,base),/render cache identity requires package-lock\.json/);
+
   assert.throws(()=>renderContractFingerprint({...base,quality:"medium"}),/invalid render quality/);
   assert.throws(()=>renderContractFingerprint({...base,ffmpegVersionSha256:"unknown"}),/valid FFmpeg version SHA-256/);
   assert.throws(()=>chapterFingerprint(root,chapter),/render contract schemaVersion/);
