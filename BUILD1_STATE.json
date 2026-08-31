@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-31T08:17:00Z",
+  "updatedAt": "2026-08-31T14:25:00Z",
   "status": "RUNNING",
   "base": {
     "branch": "codex/overnight-p1-repairs",
@@ -9,7 +9,7 @@
   "branch": "Build-1",
   "currentHead": "resolve-live-from-refs/heads/Build-1",
   "objective": "Production-ready autonomous intake/control plane plus canonical S01-S30 video-agent lifecycle",
-  "phase": "P1_REPAIR_AND_ZERO_RUNNER_QUALIFICATION",
+  "phase": "ZERO_ACTIONS_QUALIFICATION_GREEN_LIVE_PRODUCTION_PROOF_PENDING",
   "truthBoundary": "Repository-side evidence and real live-workstation episode evidence are separate. Never promote fixture/CI evidence to real production proof.",
   "stageReadiness": {
     "S0": {
@@ -200,22 +200,23 @@
     }
   },
   "deficiencies": [
-    "Existing FINAL_STATUS reports synthetic S15-S30 not passed",
-    "Cross-profile and cross-channel production execution not passed",
-    "Real EP002 remains blocked at S15 on one qualified image-semantic review",
-    "S05 transcript identity/freshness and polling deadlines are repaired pending exact-head Codespaces regression",
-    "S01 active intake job discovery is repaired pending exact-head Codespaces regression",
-    "S07 briefing acknowledgement identity/atomicity is repaired pending exact-head Codespaces regression",
-    "S15-S30 comparative music review and review provenance are repaired pending exact-head Codespaces regression",
-    "Unified media-QA packet is implemented pending exact-head Codespaces/full-pipeline qualification",
-    "Codespaces is proven as the zero-Actions backend; exact-head post-repair qualification remains pending"
+    "Cross-profile/cross-channel fixture qualification passes at exact head; real multi-context production proof remains missing.",
+    "EP002 production recovery fails closed at S02 because no production mode/protected baseline is currently declared.",
+    "EP002 S15 still requires a qualified independent image-semantic review route before downstream real production may advance.",
+    "The production-readiness registry requires three complete episodes across two distinct contexts with zero manual state edits, normal source edits, unbounded retries, or false completion.",
+    "Real current-engine S30 delivery and final adversarial production qualification remain outstanding."
   ],
   "openWorkOrders": [
     "B1-003",
     "B1-004",
     "B1-005",
     "B1-006",
-    "B1-007",
+    "B1-007"
+  ],
+  "completedWorkOrders": [
+    "B1-000",
+    "B1-001",
+    "B1-002",
     "B1-008",
     "B1-009",
     "B1-010",
@@ -233,11 +234,6 @@
     "B1-022",
     "B1-023",
     "B1-024"
-  ],
-  "completedWorkOrders": [
-    "B1-000",
-    "B1-001",
-    "B1-002"
   ],
   "testsExecuted": [
     {
@@ -471,6 +467,24 @@
         "generator, policy library and hardening-harness syntax"
       ],
       "limitation": "Exact-head Codespaces generation/audit integration and broader execution remain pending."
+    },
+    {
+      "runner": "GitHub Codespaces operated directly through Work cloud browser",
+      "evidenceOnly": false,
+      "result": "EXACT_HEAD_ZERO_ACTIONS_QUALIFICATION_PASS",
+      "head": "aef592c0da74f7376075fe147eda5cb888165f4b",
+      "coverage": [
+        "14 focused repair regressions passed",
+        "clean-head S15-S30 release qualification passed",
+        "full offline hardening: 142/142 passed, one live-provider test intentionally skipped",
+        "five-round stress: 60/60 passed",
+        "14-test media/render/audio/transition/delivery matrix passed",
+        "13-test restart/recovery/repeatability/portability matrix passed",
+        "all provider-free S15 tests plus S15-S30 workstation acceptance passed",
+        "project-resolved FFmpeg 7.0.2 and ffprobe 4.0.2 executed successfully",
+        "cross-channel synthetic regression passed with episode-neutral fixture"
+      ],
+      "limitation": "Repository and provider-free evidence is green. Real production mode, qualified S15 semantic review, three complete episodes/two contexts, and real S30 evidence remain unproven."
     }
   ],
   "failures": [
@@ -592,37 +606,53 @@
       "kind": "codespaces-backend",
       "result": "PROVEN_ZERO_ACTIONS_BACKEND",
       "detail": "The in-editor Agent completed npm ci, executed project-local FFmpeg/ffprobe and passed the zero-network smoke test with Node v24.14.0 and npm 11.9.0. The separate architecture-suite failure is a Build-1 repository regression, not an environment failure."
+    },
+    {
+      "kind": "exact-head-codespaces",
+      "result": "PASS",
+      "detail": "At aef592c0da74f7376075fe147eda5cb888165f4b: full offline 142/142, stress 60/60, media 14/14, restart/recovery/portability 13/13, and provider-free S15/S30 acceptance passed."
+    },
+    {
+      "kind": "media-toolchain",
+      "result": "PASS",
+      "detail": "Project-local ffmpeg-static 7.0.2 and ffprobe-static 4.0.2 executed with status 0."
+    },
+    {
+      "kind": "real-production-boundary",
+      "result": "FAIL_CLOSED_EXPECTED",
+      "detail": "Explicit EP002 resume/refresh stopped at S02 because production mode is undeclared; no episode identity or completion was guessed."
     }
   ],
   "providerLimitations": [
     "Existing FINAL_STATUS records a terminal qualified image-semantic review dependency for one EP002 S15 unit",
     "Existing FINAL_STATUS records Sol engineering route transport degraded"
   ],
-  "mediaTestStatus": "B1-015 IMPLEMENTED; real synthetic MP4 produced a PASS packet with ffprobe, loudness/peak/silence metrics, nine-frame contact sheet and dashboard in Work scratch; exact-head Codespaces and real-episode qualification remain open",
-  "portabilityTestStatus": "Codespaces npm ci, Node/npm, project-local FFmpeg/ffprobe and zero-network smoke pass; architecture regression repaired locally pending exact-head Codespaces rerun; cross-profile/channel production proof still missing",
+  "mediaTestStatus": "EXACT_HEAD_CODESPACES_PASS at aef592c0da74f7376075fe147eda5cb888165f4b: 14-test deterministic media matrix passed; repository-resolved FFmpeg 7.0.2 and ffprobe 4.0.2 executed. Existing synthetic QA packet remains valid; real-episode media/S30 proof remains open.",
+  "portabilityTestStatus": "EXACT_HEAD_CODESPACES_PASS at aef592c0da74f7376075fe147eda5cb888165f4b: cross-channel episode-neutral fixture plus domain/language/recovery matrices passed. Real three-episode/two-context production proof remains open.",
   "hardeningPasses": {
-    "A": "PENDING",
-    "B": "PENDING",
-    "C": "PENDING",
-    "D": "PENDING",
-    "E": "PENDING",
-    "F": "PENDING",
-    "G": "PENDING",
-    "H": "PENDING",
-    "I": "PENDING",
-    "J": "PENDING",
-    "K": "PENDING",
-    "L": "PENDING",
-    "M": "PENDING",
-    "N": "PENDING",
-    "O": "PENDING"
+    "A": "REPOSITORY_PASS_142_OF_142",
+    "B": "RESTART_RECOVERY_MATRIX_PASS",
+    "C": "LEASE_AND_STALE_STATE_REGRESSIONS_PASS",
+    "D": "PROVIDER_FREE_FAILURE_CONTRACTS_PASS_LIVE_PROVIDER_SKIPPED",
+    "E": "EPISODE_NEUTRAL_FIXTURE_PASS_LIVE_MULTI_EPISODE_PENDING",
+    "F": "CROSS_PROJECT_CONTRACT_PASS_LIVE_PROOF_PENDING",
+    "G": "CROSS_CHANNEL_FIXTURE_PASS_LIVE_PROOF_PENDING",
+    "H": "SYNTHETIC_MEDIA_PASS_REAL_EPISODE_PENDING",
+    "I": "FIVE_ROUND_STRESS_PASS",
+    "J": "WORKER_ISOLATION_CONTRACT_PASS",
+    "K": "ROUTING_AND_COOLDOWN_CONTRACT_PASS",
+    "L": "PROVENANCE_AND_SECURITY_CONTRACT_PASS",
+    "M": "CONFIG_AND_DOC_CONTRACT_PASS",
+    "N": "CODESPACES_CLEAN_DETACHED_QUALIFICATION_PASS",
+    "O": "REPOSITORY_ADVERSARIAL_PASS_REAL_PRODUCTION_FINAL_PENDING"
   },
   "remainingBlockers": [
-    "B1-004 external live reviewer capability may remain human/environment dependent after all substitutes are exhausted",
-    "Post-repair focused, dependent and progressively broader repository validation must run after Codespaces fast-forwards to the live Build-1 head"
+    "A valid user-approved production mode/protected baseline must exist before real EP002 execution can advance beyond S02.",
+    "A qualified independent image-semantic reviewer route is required for the remaining EP002 S15 item.",
+    "Production readiness requires three complete episodes across two contexts and real S30 evidence."
   ],
-  "lastMeaningfulProgress": "Implemented B1-024 transition-policy binding: composition generation validates emitted accents against canonical families, density, separation and per-family ceilings.",
-  "lastObservedHead": "fe8dd4dcc4b7b847650054448e535b3af8e39bfa",
+  "lastMeaningfulProgress": "2026-08-31T14:25:00Z: exact remote aef592c0da74f7376075fe147eda5cb888165f4b; full 142/142, stress 60/60, media 14/14, recovery/portability 13/13 and provider-free S15/S30 acceptance all pass in Codespaces; FFmpeg/ffprobe proven; EP002 recovery now precisely fails closed at undeclared S02 production mode.",
+  "lastObservedHead": "aef592c0da74f7376075fe147eda5cb888165f4b",
   "executionPolicy": {
     "githubHostedActions": "UNAVAILABLE_BY_OWNER_POLICY",
     "furtherHostedRunsAuthorized": false,
@@ -676,10 +706,10 @@
   },
   "headRecordingPolicy": "The branch ref is authoritative. A control file cannot embed the SHA of the commit that contains itself; lastObservedHead records the verified parent before each checkpoint.",
   "activeWorkOwnership": {
-    "primaryWriter": "recovery watchdog invocation after prior writer exceeded the canonical 900-second lease horizon",
-    "codespacesValidationWorker": "validation-only; must fetch Build-1, fast-forward only, capture git rev-parse HEAD, then run focused architecture/transition/S07 tests, dependent tests and progressively broader zero-Actions validation; no source edits",
-    "scheduledWriter": "Continue Build-1 Without Actions (recovery watchdog only; must stand down while primary writer is healthy)",
-    "readOnlyAudits": "S0-S14, S15-S30, media-QA and zero-minute runner discovery completed at parent 116dfa38baa585b678fdb1870cc311aaca8dbcb4",
-    "leaseRule": "Fetch live Build-1, inspect durable ownership and meaningful progress, then fast-forward only. Never duplicate active work."
+    "primaryWriter": "work-cloud-browser direct Codespace operator",
+    "codespacesValidationWorker": "same primary writer; direct terminal execution without Copilot dependency",
+    "scheduledWriter": "Continue Build-1 Without Actions (recovery watchdog only; must stand down while canonical 900-second lease is fresh)",
+    "leaseRule": "Canonical AutopilotSupervisor lease at production/jobs/codespace-build1-writer-lease; instance work-cloud-browser; heartbeat every 300 seconds; 900-second timeout.",
+    "copilotOverlay": "15-file Keep/Undo overlay remains untouched; authoritative on-disk state is independently preserved and classified."
   }
 }

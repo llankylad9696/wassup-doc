@@ -259,3 +259,17 @@ Status: IMPLEMENTED; FOCUSED PASS; EXACT-HEAD CODESPACES EXECUTION REQUIRED
 - Missing, unreadable or malformed policy fields fail before the render plan is published; the generator cannot silently substitute private defaults.
 - `test_transition_policy.mjs` passes allowed schedules and rejects close, dense, over-family, non-accent and malformed-policy cases in Work scratch Node v24.19.0. Changed modules parse and the test is included in critical hardening.
 - Exact-head Codespaces generation, transition-audit and render-signature integration remain pending; no GitHub-hosted Actions workflow was dispatched or authorized.
+
+## 2026-08-31 — Exact-head Codespaces qualification and live-production boundary
+
+Status: REPOSITORY/PROVIDER-FREE PASS; REAL PRODUCTION PROOF PENDING
+
+- Direct Work cloud-browser control took over the existing Codespace after Copilot credits were exhausted. The 15-file Copilot Keep/Undo overlay was not accepted or discarded.
+- Preserved and classified the dirty primary worktree, one local commit, untracked cross-channel regression, and canonical writer lease. Repairs were validated in detached worktrees before coherent commits.
+- Exact remote Build-1 head is `aef592c0da74f7376075fe147eda5cb888165f4b` after commits `f991056`, `5689794`, and `aef592c`.
+- Clean exact-head S15-S30 release qualification passed. Full offline hardening passed 142/142 with one live-provider case intentionally skipped; five-round stress passed 60/60.
+- Deterministic media qualification passed 14/14. The canonical resolver executed repository-local FFmpeg 7.0.2 and ffprobe 4.0.2 with status 0.
+- Restart/recovery/repeatability/portability qualification passed 13/13, including the episode-neutral cross-channel fixture. All provider-free S15 tests and S15-S30 workstation acceptance passed.
+- Explicit EP002 resume and cursor refresh failed closed at S02 because production mode is undeclared. No episode completion, protected approval, or semantic-review evidence was manufactured.
+- The authoritative readiness registry still requires three complete episodes across two contexts, zero manual state/source edits, no unbounded retries, and no false completion. Real S15 semantic review and real S30 delivery remain open.
+- No GitHub-hosted Actions workflow was dispatched or rerun.

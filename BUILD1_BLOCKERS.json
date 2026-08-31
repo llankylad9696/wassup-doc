@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-31T08:17:00Z",
+  "updatedAt": "2026-08-31T14:25:00Z",
   "status": "ACTIVE",
   "blockers": [
     {
@@ -8,54 +8,29 @@
       "severity": "P1",
       "scope": "live-EP002-S15",
       "kind": "external-capability",
-      "summary": "One qualified image-semantic review remains required for item10_wonder_bread_shot016_stock / wikimedia:41911578.",
+      "summary": "EP002 real production is stopped at undeclared S02 production mode and still requires one qualified independent image-semantic review before S15 may close.",
       "sourceEvidence": "FINAL_STATUS.json and HANDOVER_README.md at base SHA",
       "autonomousNext": [
-        "Verify whether exact Build-1 provider qualification state offers a newly qualified admissible route",
-        "Run all provider-independent planning, CI, regression, portability, and hardening work",
-        "Do not widen the frontier or replay dead strategies"
+        "Continue provider-independent audits and adversarial qualification",
+        "Do not impersonate the user or manufacture protected production-mode approval",
+        "When a valid production mode exists, resume the exact EP002 cursor and use only a qualified independent semantic reviewer route"
       ],
-      "humanOnly": false
+      "humanOnly": false,
+      "currentEvidence": "Explicit EP002 resume/refresh at aef592c0da74f7376075fe147eda5cb888165f4b failed closed: production mode is not declared; no completion was guessed."
     },
     {
       "id": "B1-BLOCK-002",
       "severity": "P1",
       "scope": "remaining-release-proof",
       "kind": "missing-evidence",
-      "summary": "Run #312 passed exact-head repository qualification, but cross-profile, cross-channel and real S30 production evidence remain outstanding.",
+      "summary": "Exact-head repository, media, recovery and cross-channel fixture qualification is green; production readiness still requires three real complete episodes across two contexts and real S30 evidence.",
       "autonomousNext": [
-        "Complete repository-side P1 repairs and regression coverage",
-        "Use zero-Actions-minute execution only",
-        "Run focused/full/media/recovery/portability qualification after a runner smoke test"
+        "Preserve exact current production state and protected approval boundary",
+        "Qualify and execute real S15 semantic review when admissible",
+        "Complete three real episodes across two contexts through S30 without manual state/source surgery"
       ],
-      "humanOnly": false
-    },
-    {
-      "id": "B1-BLOCK-004",
-      "severity": "P1",
-      "scope": "post-312-source-validation",
-      "kind": "repository-regression-pending-rerun",
-      "summary": "Codespaces is a proven zero-Actions backend. Transition audit/policy, transcript, S04 profile binding, S07, S09 atomic media-plan publication, S11 review provenance, render-cache identity, cross-platform media-tool routing, bounded Codex image recovery, comparative-music, unified media-QA, S02 identity and supervisor-lease repairs require exact-head focused, dependent and broader reruns.",
-      "autonomousNext": [
-        "Commit and push the bounded transition-audit repair",
-        "Fast-forward Codespaces to live Build-1 and record git rev-parse HEAD",
-        "Rerun the focused architecture assertion, transition audit and S07 acknowledgement tests",
-        "Run transition-policy generation and dependent render-signature tests",
-        "Run transcript identity/deadline regression and dependent recovery tests",
-        "Run comparative music-review integrity and dependent S19 apply-contract tests",
-        "Run synthetic and existing-media QA packet generation through project-local FFmpeg/ffprobe",
-        "Run acting-agent identity and dependent production-mode tests",
-        "Run canonical supervisor lease and dependent stage-journal recovery tests",
-        "Run S04 profile-binding, intake recovery and dependent transcript tests",
-        "Run S09 atomic-output and media-plan generation/validation tests",
-        "Run S11 review-integrity, package integration and recovery tests",
-        "Run render-fingerprint and dependent render-cache/reuse tests with project-local FFmpeg",
-        "Run generator/render media-tool resolution and clean Linux/Codespaces integration tests",
-        "Run Codex image defer/route recovery tests without invoking a live image provider",
-        "Continue through dependent and progressively broader zero-Actions suites",
-        "Use no GitHub-hosted Actions, prebuilds or paid overage"
-      ],
-      "humanOnly": false
+      "humanOnly": false,
+      "currentEvidence": "Codespaces aef592c0da74f7376075fe147eda5cb888165f4b: full 142/142, stress 60/60, media 14/14, recovery/portability 13/13, provider-free S15/S30 acceptance PASS."
     }
   ]
 }
