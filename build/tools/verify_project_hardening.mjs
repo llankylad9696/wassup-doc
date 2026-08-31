@@ -46,6 +46,7 @@ const CRITICAL = [
   "test_media_qa_metrics.mjs",
   "test_agent_identity.mjs",
   "test_supervisor_policy.mjs",
+  "test_atomic_output.mjs",
   "test_workflow_resume_preflight.mjs",
   "test_autopilot_workflow_resume_integration.mjs",
   "test_s15_restored_residual_continuation.mjs",

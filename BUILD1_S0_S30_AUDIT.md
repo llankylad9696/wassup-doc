@@ -19,7 +19,7 @@ Audit basis: Build-1 parent `116dfa38baa585b678fdb1870cc311aaca8dbcb4`. Historic
 
 - S02 channel-specific acting-agent default repaired as B1-016; exact-head execution remains pending.
 - S04 profile binding repaired as B1-018: intake and recovery are bound to exact channel-profile bytes and identity; exact-head broader execution remains pending.
-- S09 media-plan and several intake artifacts need atomic-write review.
+- S09 media-plan atomic publication repaired as B1-019 across grocery/generic producers; S04 intake artifacts already use validated atomic writes. Exact-head broader execution remains pending.
 - S11 media-review provenance needs stronger content/contract binding.
 - S28 delivery coverage and S15-S30 documentation are incomplete.
 - Media cache identity must include FFmpeg/filter/policy fingerprints.

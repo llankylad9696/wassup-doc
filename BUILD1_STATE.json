@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-31T04:09:47Z",
+  "updatedAt": "2026-08-31T04:19:37Z",
   "status": "RUNNING",
   "base": {
     "branch": "codex/overnight-p1-repairs",
@@ -226,7 +226,8 @@
     "B1-015",
     "B1-016",
     "B1-017",
-    "B1-018"
+    "B1-018",
+    "B1-019"
   ],
   "completedWorkOrders": [
     "B1-000",
@@ -380,6 +381,19 @@
         "intake producer, recovery resolver and execution-map syntax/schema"
       ],
       "limitation": "Exact-head Codespaces architecture, recovery and broader execution remain pending."
+    },
+    {
+      "runner": "Work scratch Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_PASS_EXECUTION_PENDING_CODESPACE",
+      "head": "uncommitted B1-019 candidate based on 8000d01b9787c60a0123635008ed37ba302a7ba7",
+      "coverage": [
+        "atomic JSON publication and replacement",
+        "serialization failure preserves current media-plan evidence",
+        "temporary-file cleanup",
+        "grocery/generic S09 producer and hardening-harness syntax"
+      ],
+      "limitation": "Exact-head Codespaces media-plan generation/validation and broader execution remain pending."
     }
   ],
   "failures": [
@@ -444,6 +458,11 @@
       "workOrder": "B1-018",
       "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
       "detail": "S04 intake and its authoritative recovery contract now bind the exact production/CHANNEL_PROFILE.md bytes and channel identity. Profile drift, legacy unbound evidence, malformed bindings and mismatched intake records fail closed before reuse."
+    },
+    {
+      "workOrder": "B1-019",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "Both grocery and generic S09 media-plan producers now publish through one crash-safe atomic writer. Serialization/write/rename failures cannot expose partial or replace current evidence, and temporary artifacts are cleaned."
     }
   ],
   "validationEvidence": [
@@ -500,8 +519,8 @@
     "B1-004 external live reviewer capability may remain human/environment dependent after all substitutes are exhausted",
     "Post-repair focused, dependent and progressively broader repository validation must run after Codespaces fast-forwards to the live Build-1 head"
   ],
-  "lastMeaningfulProgress": "Implemented B1-018 S04 channel-profile identity binding across intake publication and authoritative recovery; focused intake, restart and dependent transcript regressions pass.",
-  "lastObservedHead": "e9fcca6c0cbacaf6fe39ac3627840519c032366f",
+  "lastMeaningfulProgress": "After B1-018, implemented B1-019 crash-safe atomic S09 media-plan publication for both domain producers with focused preservation/cleanup regression coverage.",
+  "lastObservedHead": "8000d01b9787c60a0123635008ed37ba302a7ba7",
   "executionPolicy": {
     "githubHostedActions": "UNAVAILABLE_BY_OWNER_POLICY",
     "furtherHostedRunsAuthorized": false,

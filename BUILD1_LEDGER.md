@@ -161,6 +161,16 @@ Status: IMPLEMENTED; FOCUSED/DEPENDENT PASS; EXACT-HEAD CODESPACES EXECUTION REQ
 - Focused episode-intake, episode-restart and dependent S05 transcript regressions pass in Work scratch Node v24.19.0; the intake test is now part of critical hardening.
 - Exact-head Codespaces architecture/recovery and broader validation remain pending; no GitHub-hosted Actions workflow was dispatched or authorized.
 
+## 2026-08-31 — B1-019 — Crash-safe S09 media-plan publication
+
+Status: IMPLEMENTED; FOCUSED PASS; EXACT-HEAD CODESPACES EXECUTION REQUIRED
+
+- Reproduced the partial-evidence risk: the grocery S09 producer wrote `build/media_plan.json` directly, while the generic producer had a non-cleaning PID-only temporary path.
+- Both domain producers now use one atomic writer with exclusive randomized temporary files, same-directory rename and fail-safe cleanup.
+- Serialization failure and write/rename failure cannot replace the last complete plan or expose a partial plan as canonical evidence.
+- `test_atomic_output.mjs` passes publication, replacement, failure preservation and cleanup cases in Work scratch Node v24.19.0 and is included in critical hardening.
+- Exact-head Codespaces media-plan generation/validation and broader validation remain pending; no GitHub-hosted Actions workflow was dispatched or authorized.
+
 ## 2026-08-30 — B1-012 — Intake-only restart discovery
 
 Status: IMPLEMENTED; EXECUTION QUALIFICATION PENDING

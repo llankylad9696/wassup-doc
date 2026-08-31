@@ -10,6 +10,7 @@ import { resolveTranscript } from "./lib/transcript_path.mjs";
 import { actionRequirementFor } from "./lib/action_intent.mjs";
 import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
 import { resolveCreativeContract } from "./lib/creative_director.mjs";
+import { atomicWriteJson } from "./lib/atomic_output.mjs";
 
 const ROOT = process.cwd();
 const OUT = path.join(ROOT, "build", "media_plan.json");
@@ -285,9 +286,7 @@ const plan = {
   },
   items,
 };
-const tmp = `${OUT}.${process.pid}.tmp`;
-fs.writeFileSync(tmp, `${JSON.stringify(plan, null, 2)}\n`, "utf8");
-fs.renameSync(tmp, OUT);
+atomicWriteJson(OUT,plan);
 const terminalOutcomes = new Set(["selected", "generated-selected", "designed-selected", "owned-selected"]);
 const terminals = items.filter(item => terminalOutcomes.has(item.outcome));
 console.log(`GENERIC MEDIA PLAN AUTHORED: ${items.length} rungs across ${terminals.length} allocations, ${plan.durationSec}s, strategy=${strategy.id}, style=${styleProfile}`);
