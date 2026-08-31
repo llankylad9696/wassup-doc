@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 export const CURRENT_INPUT_BINDING = "build/intake/current_input_binding.json";
+export const CHANNEL_PROFILE_PATH = "production/CHANNEL_PROFILE.md";
 const hash = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const rel = (root,file) => path.relative(root,file).replaceAll("\\", "/");
 const safeRelative = value => {
@@ -14,6 +15,10 @@ const validTimestamp = value => typeof value==="string" && value && Number.isFin
 const validEpisode = value => /^EP\d{3,}$/i.test(value||"");
 const validJobId = value => /^[a-z0-9][a-z0-9_-]{2,80}$/i.test(value||"");
 const validHash = value => /^[a-f0-9]{64}$/i.test(value||"");
+export function validateIntakeProfile(profile, channel = profile?.channel) {
+  if(!profile || profile.path!==CHANNEL_PROFILE_PATH || !validHash(profile.sha256) || typeof profile.channel!=="string" || !profile.channel.trim() || profile.channel!==channel) throw new Error("intake profile binding is malformed or untrusted");
+  return profile;
+}
 export const isPathDescendant = (parent,child) => { const relative=path.relative(parent,child); return relative!=="" && !relative.startsWith(".."+path.sep) && relative!==".." && !path.isAbsolute(relative); };
 const atomicWrite = (file, bytes) => { fs.mkdirSync(path.dirname(file),{recursive:true}); const temp=`${file}.tmp-${process.pid}-${crypto.randomBytes(4).toString("hex")}`; fs.writeFileSync(temp,bytes,{flag:"wx"}); fs.renameSync(temp,file); };
 const atomicCopy = (source,destination) => atomicWrite(destination,fs.readFileSync(source));
@@ -23,7 +28,8 @@ function existingHash(file) { return fs.existsSync(file) ? hash(file) : null; }
 function equalOrMissing(file,expected) { const actual=existingHash(file); return actual===null || actual===expected; }
 function copyIfMissing(source,destination,expected) { const actual=existingHash(destination); if(actual===expected)return false; if(actual!==null)throw new Error(`hash-conflict: ${rel(path.dirname(path.dirname(destination)),destination)} differs from its requested input`); atomicCopy(source,destination); return true; }
 export function validateCurrentInputBinding(binding) {
-  if(!binding || binding.schemaVersion!==1 || !["bound","handover-pending"].includes(binding.status) || !validEpisode(binding.episode) || !validJobId(binding.jobId) || !validHash(binding.audio?.sha256) || !validHash(binding.script?.sha256) || !safeRelative(binding.audio?.source) || !safeRelative(binding.script?.source) || !safeRelative(binding.reservation) || !(typeof binding.engineIdentity==="string" || binding.engineIdentity===null)) throw new Error("intake binding is malformed or untrusted");
+  if(!binding || binding.schemaVersion!==2 || !["bound","handover-pending"].includes(binding.status) || !validEpisode(binding.episode) || !validJobId(binding.jobId) || !validHash(binding.audio?.sha256) || !validHash(binding.script?.sha256) || !safeRelative(binding.audio?.source) || !safeRelative(binding.script?.source) || !safeRelative(binding.reservation) || !(typeof binding.engineIdentity==="string" || binding.engineIdentity===null)) throw new Error("intake binding is malformed or untrusted");
+  try { validateIntakeProfile(binding.profile); } catch { throw new Error("intake binding is malformed or untrusted"); }
   const episode=binding.episode.toUpperCase();
   if(binding.audio.path!=="assets/TH_Converted.mp3" || binding.script.path!==`scripts/${episode}/script.md` || binding.reservation!==`production/reservations/${episode}/reservation.json`)throw new Error("intake binding is malformed or untrusted");
   if(binding.status==="bound") {
@@ -35,7 +41,8 @@ export function validateCurrentInputBinding(binding) {
   return binding;
 }
 function validateIntakeRecord(record) {
-  if(!record || record.schemaVersion!==2 || !/^EP\d{3,}$/i.test(record.episode||"") || typeof record.channel!=="string" || !record.channel.trim() || !/^[a-f0-9]{64}$/i.test(record.inputs?.audio?.sha256||"") || !/^[a-f0-9]{64}$/i.test(record.inputs?.script?.sha256||"")) throw new Error("intake record is malformed or untrusted");
+  if(!record || record.schemaVersion!==3 || !/^EP\d{3,}$/i.test(record.episode||"") || typeof record.channel!=="string" || !record.channel.trim() || !/^[a-f0-9]{64}$/i.test(record.inputs?.audio?.sha256||"") || !/^[a-f0-9]{64}$/i.test(record.inputs?.script?.sha256||"")) throw new Error("intake record is malformed or untrusted");
+  try { validateIntakeProfile(record.profile,record.channel); } catch { throw new Error("intake record is malformed or untrusted"); }
   return record;
 }
 function atomicJson(file,value,validator) {
@@ -89,13 +96,13 @@ function validateSupervisor(root,episode,supervisor) {
   if(record.episode!==episode || record.jobId!==supervisor.jobId)throw new Error("supervisor intake reservation is not bound to this job and episode");
   return {...supervisor,reservation:rel(root,reservation)};
 }
-function bindingFor({episode,supervisor,audioSha,scriptSha,audioPath,scriptPath,preparedAt,status="bound",pending=null}) {
-  return {schemaVersion:1,status,episode,jobId:supervisor.jobId,audio:{path:audioPath,sha256:audioSha,source:supervisor.sourceAudio},script:{path:scriptPath,sha256:scriptSha,source:supervisor.sourceScript},reservation:supervisor.reservation,...(preparedAt?{preparedAt}:{}),...(pending?{pending}:{}),engineIdentity:supervisor.engineIdentity||null};
+function bindingFor({episode,supervisor,audioSha,scriptSha,audioPath,scriptPath,profile,preparedAt,status="bound",pending=null}) {
+  return {schemaVersion:2,status,episode,jobId:supervisor.jobId,profile,audio:{path:audioPath,sha256:audioSha,source:supervisor.sourceAudio},script:{path:scriptPath,sha256:scriptSha,source:supervisor.sourceScript},reservation:supervisor.reservation,...(preparedAt?{preparedAt}:{}),...(pending?{pending}:{}),engineIdentity:supervisor.engineIdentity||null};
 }
 function ensureGlobalAudio(root,paths,identity) {
   const actual=existingHash(paths.audio),binding=readCurrentInputBinding(root);
   if(actual===null) return {action:"copy"};
-  const sameIdentity=binding && binding.episode===identity.episode && binding.jobId===identity.supervisor.jobId && binding.audio.sha256===identity.audioSha && binding.script.sha256===identity.scriptSha;
+  const sameIdentity=binding && binding.episode===identity.episode && binding.jobId===identity.supervisor.jobId && binding.profile.sha256===identity.profile.sha256 && binding.profile.channel===identity.profile.channel && binding.audio.sha256===identity.audioSha && binding.script.sha256===identity.scriptSha;
   if(binding&&!sameIdentity&&binding.status==="handover-pending")throw new Error("active-foreign-input: another supervisor handover is pending");
   if(actual===identity.audioSha) {
     if(binding&&!sameIdentity)throw new Error("active-foreign-input: identical audio is bound to another intake identity");
@@ -115,8 +122,9 @@ function ensureGlobalAudio(root,paths,identity) {
   return {action:"handover",binding};
 }
 
-export function prepareEpisodeIntake({root,episode,audioSource,scriptSource,channel,replace=false,supervisor=null}) {
+export function prepareEpisodeIntake({root,episode,audioSource,scriptSource,channel,profile,replace=false,supervisor=null}) {
   const audioSha=hash(audioSource),scriptSha=hash(scriptSource),scriptText=fs.readFileSync(scriptSource,"utf8").trim();
+  const profileBinding=validateIntakeProfile(profile,channel);
   if(scriptText.length<500)throw new Error(`script is too short to be a final long-form package (${scriptText.length} characters)`);
   if(/\[(?:placeholder|host to fill|insert)[^\]]*\]|\b(?:TBD|TODO)\b|<[^>\r\n]{2,80}>/i.test(scriptText))throw new Error("script contains unresolved placeholders; final intake must be production-ready");
   const paths={audio:path.join(root,"assets","TH_Converted.mp3"),script:path.join(root,"scripts",episode,"script.md"),narration:path.join(root,"scripts",episode,"narration.txt"),intake:path.join(root,"build","intake",`${episode}.json`),binding:path.join(root,CURRENT_INPUT_BINDING)};
@@ -127,7 +135,7 @@ export function prepareEpisodeIntake({root,episode,audioSource,scriptSource,chan
     if(replace&&fs.existsSync(paths.audio)) { const current=hash(paths.audio); for(const entry of fs.existsSync(path.dirname(paths.intake))?fs.readdirSync(path.dirname(paths.intake)):[]) { if(!entry.endsWith(".json")||entry.toUpperCase()===`${episode}.JSON`)continue; try { const prior=readJson(path.join(path.dirname(paths.intake),entry)); if(prior?.inputs?.audio?.file==="assets/TH_Converted.mp3"&&prior.inputs.audio.sha256===current)throw new Error(`${entry} still binds assets/TH_Converted.mp3 by sha256; overwriting it would silently invalidate ${prior.episode||entry}'s intake record. Finish and reset that episode first (npm run reset:episode).`); } catch(error) { if(/still binds/.test(error.message))throw error; } } }
     atomicCopy(audioSource,paths.audio); atomicCopy(scriptSource,paths.script); atomicCopy(scriptSource,paths.narration);
   } else {
-    const identity={episode,supervisor:controlled,audioSha,scriptSha};
+    const identity={episode,supervisor:controlled,audioSha,scriptSha,profile:profileBinding};
     if(!equalOrMissing(paths.script,scriptSha)||!equalOrMissing(paths.narration,scriptSha))throw new Error("hash-conflict: partial intake script or narration differs; matching components were preserved");
     const global=ensureGlobalAudio(root,paths,identity);
     if(global.action==="handover") {
@@ -140,10 +148,24 @@ export function prepareEpisodeIntake({root,episode,audioSource,scriptSource,chan
     const record=bindingFor({...identity,audioPath:rel(root,paths.audio),scriptPath:rel(root,paths.script),preparedAt:new Date().toISOString()});
     writeValidatedCurrentInputBinding(root,record);
   }
-  const record={schemaVersion:2,channel,episode,preparedAt:new Date().toISOString(),inputs:{audio:{originalPath:audioSource,file:rel(root,paths.audio),bytes:fs.statSync(paths.audio).size,sha256:hash(paths.audio)},script:{originalPath:scriptSource,file:rel(root,paths.script),narrationFile:rel(root,paths.narration),bytes:fs.statSync(paths.script).size,characters:scriptText.length,sha256:hash(paths.script)}},...(controlled?{supervisor:{jobId:controlled.jobId,binding:CURRENT_INPUT_BINDING}}:{}),allowedModes:["claude-only","codex-only","claude+codex"],suggestedMode:"claude+codex",status:"staged-not-declared"};
+  const record={schemaVersion:3,channel,profile:profileBinding,episode,preparedAt:new Date().toISOString(),inputs:{audio:{originalPath:audioSource,file:rel(root,paths.audio),bytes:fs.statSync(paths.audio).size,sha256:hash(paths.audio)},script:{originalPath:scriptSource,file:rel(root,paths.script),narrationFile:rel(root,paths.narration),bytes:fs.statSync(paths.script).size,characters:scriptText.length,sha256:hash(paths.script)}},...(controlled?{supervisor:{jobId:controlled.jobId,binding:CURRENT_INPUT_BINDING}}:{}),allowedModes:["claude-only","codex-only","claude+codex"],suggestedMode:"claude+codex",status:"staged-not-declared"};
   const prior=fs.existsSync(paths.intake)?readJson(paths.intake):null;
-  if(!prior || JSON.stringify(prior.inputs)!==JSON.stringify(record.inputs) || prior.supervisor?.jobId!==record.supervisor?.jobId)atomicJson(paths.intake,record,validateIntakeRecord);
+  if(!prior || JSON.stringify(prior.inputs)!==JSON.stringify(record.inputs) || JSON.stringify(prior.profile)!==JSON.stringify(record.profile) || prior.supervisor?.jobId!==record.supervisor?.jobId)atomicJson(paths.intake,record,validateIntakeRecord);
   return {paths,record,idempotent:existingHash(paths.audio)===audioSha&&existingHash(paths.script)===scriptSha&&existingHash(paths.narration)===scriptSha};
+}
+
+export function validateIntakeStartupEvidence(root, episode, evidence) {
+  const intakeFile=path.join(root,evidence[0]),bindingFile=path.join(root,evidence[1]);
+  try {
+    const intake=readJson(intakeFile),binding=validateCurrentInputBinding(readJson(bindingFile));
+    if(String(intake.episode).toUpperCase()!==episode || intake.schemaVersion!==3 || !intake.supervisor?.jobId || intake.supervisor.binding!==CURRENT_INPUT_BINDING || binding.episode!==episode || binding.jobId!==intake.supervisor.jobId || binding.audio.sha256!==intake.inputs?.audio?.sha256 || binding.script.sha256!==intake.inputs?.script?.sha256 || binding.profile.path!==intake.profile?.path || binding.profile.sha256!==intake.profile?.sha256 || binding.profile.channel!==intake.channel || intake.profile?.channel!==intake.channel) return {ok:false,reason:"intake episode, profile, supervisor job, or input binding mismatch"};
+    const jobsRoot=path.join(root,"production","jobs"),matches=fs.existsSync(jobsRoot)?fs.readdirSync(jobsRoot,{withFileTypes:true}).filter(x=>x.isDirectory()).map(x=>path.join(jobsRoot,x.name)).filter(dir=>{try{return readJson(path.join(dir,"job.json")).jobId===binding.jobId;}catch{return false;}}):[];
+    if(matches.length!==1)return {ok:false,reason:"intake supervisor job identity is missing or ambiguous"};
+    const job=readJson(path.join(matches[0],"job.json")),audioSource=path.join(matches[0],job.inputs?.audio||""),scriptSource=path.join(matches[0],job.inputs?.script||""),reservation=readJson(path.join(root,binding.reservation)),profileFile=path.join(root,binding.profile.path);
+    const sameFile=(left,right)=>fs.realpathSync.native(path.resolve(left))===fs.realpathSync.native(path.resolve(right));
+    if(job.episode!==episode || job.inputs?.audio!==binding.audio.source || job.inputs?.script!==binding.script.source || reservation.episode!==episode || reservation.jobId!==binding.jobId || !fs.existsSync(audioSource) || !fs.existsSync(scriptSource) || !fs.existsSync(profileFile) || hash(profileFile)!==binding.profile.sha256 || hash(audioSource)!==binding.audio.sha256 || hash(scriptSource)!==binding.script.sha256 || !sameFile(intake.inputs.audio.originalPath,audioSource) || !sameFile(intake.inputs.script.originalPath,scriptSource) || hash(path.join(root,binding.audio.path))!==binding.audio.sha256 || hash(path.join(root,binding.script.path))!==binding.script.sha256) return {ok:false,reason:"intake profile, source, reservation, job, or destination binding is stale or foreign"};
+    return {ok:true,reason:"episode intake, channel profile, supervisor job/input, reservation, and canonical destinations validate"};
+  } catch(error) { return {ok:false,reason:`intake validation failed: ${error.message}`}; }
 }
 
 export const sha256File = hash;

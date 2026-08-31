@@ -132,7 +132,7 @@
       "script": "prepare:episode",
       "requires": ["S03"],
       "evidence": ["build/intake/EP###.json", "build/intake/current_input_binding.json"],
-      "recoveryValidator": "intake-startup-v1",
+      "recoveryValidator": "intake-startup-v2",
       "recoveryAuthoritativeCheckpoint": true,
       "next": "S05",
       "note": "S04 (narration-review) removed 2026-07-27 -- unsatisfiable: it required <audio.manifest.json>, the schemaVersion-2 manifest only tts_ai33.mjs's machine-generated-narration producer writes, but this project's narration_profile.json locks status to user-supplied MP3 with no TTS producer ever running. A reviewer stage with no producer that can ever feed it is dead weight, not a real gate. See PIPELINE_STATE.md P2f. narration:review/verify_narration_review.mjs remain available, unwired, for a hypothetical future TTS-narrated episode."

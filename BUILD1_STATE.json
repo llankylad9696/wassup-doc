@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-31T03:07:32Z",
+  "updatedAt": "2026-08-31T04:09:47Z",
   "status": "RUNNING",
   "base": {
     "branch": "codex/overnight-p1-repairs",
@@ -225,7 +225,8 @@
     "B1-014",
     "B1-015",
     "B1-016",
-    "B1-017"
+    "B1-017",
+    "B1-018"
   ],
   "completedWorkOrders": [
     "B1-000",
@@ -365,6 +366,20 @@
         "stage-journal and hardening-harness syntax"
       ],
       "limitation": "Exact-head Codespaces stage-journal recovery and broader execution remain pending."
+    },
+    {
+      "runner": "Work scratch Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_AND_DEPENDENT_PASS_PENDING_CODESPACE",
+      "head": "uncommitted B1-018 candidate based on e9fcca6c0cbacaf6fe39ac3627840519c032366f",
+      "coverage": [
+        "S04 channel-profile hash binding and atomic intake publication",
+        "profile mutation invalidates authoritative recovery",
+        "invalid profile identity fails before binding publication",
+        "episode restart discovery and dependent S05 transcript identity regression",
+        "intake producer, recovery resolver and execution-map syntax/schema"
+      ],
+      "limitation": "Exact-head Codespaces architecture, recovery and broader execution remain pending."
     }
   ],
   "failures": [
@@ -424,6 +439,11 @@
       "workOrder": "B1-017",
       "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
       "detail": "Stage-journal staleness now derives from the canonical production supervisor policy instead of a conflicting 120-second literal; malformed or missing lease policy fails closed and focused policy regressions are part of critical hardening."
+    },
+    {
+      "workOrder": "B1-018",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "S04 intake and its authoritative recovery contract now bind the exact production/CHANNEL_PROFILE.md bytes and channel identity. Profile drift, legacy unbound evidence, malformed bindings and mismatched intake records fail closed before reuse."
     }
   ],
   "validationEvidence": [
@@ -480,8 +500,8 @@
     "B1-004 external live reviewer capability may remain human/environment dependent after all substitutes are exhausted",
     "Post-repair focused, dependent and progressively broader repository validation must run after Codespaces fast-forwards to the live Build-1 head"
   ],
-  "lastMeaningfulProgress": "Implemented B1-017 canonical supervisor lease binding: stage-journal recovery now honors the declared 900-second timeout and fails closed on invalid policy, with focused regression coverage.",
-  "lastObservedHead": "4cd5ca80a973117aaedc993d59e7414c4fd06157",
+  "lastMeaningfulProgress": "Implemented B1-018 S04 channel-profile identity binding across intake publication and authoritative recovery; focused intake, restart and dependent transcript regressions pass.",
+  "lastObservedHead": "e9fcca6c0cbacaf6fe39ac3627840519c032366f",
   "executionPolicy": {
     "githubHostedActions": "UNAVAILABLE_BY_OWNER_POLICY",
     "furtherHostedRunsAuthorized": false,

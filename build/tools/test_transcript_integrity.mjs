@@ -13,7 +13,8 @@ fs.mkdirSync(path.dirname(bindingFile), { recursive: true });
 fs.writeFileSync(audio, "fixture audio bytes");
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const binding = {
-  schemaVersion: 1, status: "bound", episode, jobId: "fixture-job-777",
+  schemaVersion: 2, status: "bound", episode, jobId: "fixture-job-777",
+  profile: { path: "production/CHANNEL_PROFILE.md", sha256: "b".repeat(64), channel: "Transcript Fixture" },
   audio: { path: "assets/TH_Converted.mp3", sha256: sha(audio), source: "input/audio.mp3" },
   script: { path: `scripts/${episode}/script.md`, sha256: "a".repeat(64), source: "input/script.md" },
   reservation: `production/reservations/${episode}/reservation.json`, preparedAt: new Date().toISOString(), engineIdentity: null,

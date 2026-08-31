@@ -151,6 +151,16 @@ Status: IMPLEMENTED; EXACT-HEAD CODESPACES EXECUTION REQUIRED
 - `test_supervisor_policy.mjs` passes the 900-second conversion and invalid-policy cases in Work scratch Node v24.19.0 and is included in critical hardening.
 - Exact-head Codespaces stage-journal recovery and broader validation remain pending; no GitHub-hosted Actions workflow was dispatched or authorized.
 
+## 2026-08-31 — B1-018 — S04 channel-profile identity binding
+
+Status: IMPLEMENTED; FOCUSED/DEPENDENT PASS; EXACT-HEAD CODESPACES EXECUTION REQUIRED
+
+- Reproduced the portability defect: S04 recorded only a channel-name string, so changed `production/CHANNEL_PROFILE.md` bytes did not invalidate completed intake/recovery evidence.
+- Intake binding schema v2 and intake record schema v3 now seal the canonical profile path, SHA-256 and parsed channel identity; the authoritative recovery contract is versioned `intake-startup-v2`.
+- Missing, malformed, legacy-unbound, cross-profile or mutated-profile evidence fails closed; an invalid profile cannot publish the current input binding.
+- Focused episode-intake, episode-restart and dependent S05 transcript regressions pass in Work scratch Node v24.19.0; the intake test is now part of critical hardening.
+- Exact-head Codespaces architecture/recovery and broader validation remain pending; no GitHub-hosted Actions workflow was dispatched or authorized.
+
 ## 2026-08-30 — B1-012 — Intake-only restart discovery
 
 Status: IMPLEMENTED; EXECUTION QUALIFICATION PENDING
