@@ -131,6 +131,16 @@ Status: IMPLEMENTED; SYNTHETIC MEDIA PASS; EXACT-HEAD CODESPACES/REAL-EPISODE EX
 - A real synthetic 1920x1080 H.264/AAC MP4 passed full packet generation in Work scratch FFmpeg/ffprobe: JSON packet, audio diagnostics, contact sheet and HTML dashboard were all non-empty and hash-bound.
 - Exact-head Codespaces and real-episode execution remain pending; no GitHub-hosted Actions workflow was dispatched or authorized.
 
+## 2026-08-31 — B1-016 — Portable acting-agent identity
+
+Status: IMPLEMENTED; EXACT-HEAD CODESPACES EXECUTION REQUIRED
+
+- Reproduced the portability defect: S02 wrote `agent: "claude"` whenever `PRODUCTION_AGENT` was unset, silently inventing a channel/tool identity.
+- Production-mode publication now requires an explicit, normalized, concrete acting identity; unset, placeholder and malformed values fail before writing evidence.
+- The shared identity helper supports the stricter agent boundary that rejects presenting an automated agent as `user`.
+- `test_agent_identity.mjs` passes normalization and all fail-closed cases in Work scratch Node v24.19.0 and is included in hardening.
+- Exact-head Codespaces and dependent production-mode execution remain pending; no GitHub-hosted Actions workflow was dispatched or authorized.
+
 ## 2026-08-30 — B1-012 — Intake-only restart discovery
 
 Status: IMPLEMENTED; EXECUTION QUALIFICATION PENDING

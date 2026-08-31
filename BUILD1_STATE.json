@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-31T02:15:57Z",
+  "updatedAt": "2026-08-31T02:18:47Z",
   "status": "RUNNING",
   "base": {
     "branch": "codex/overnight-p1-repairs",
@@ -204,11 +204,11 @@
     "Cross-profile and cross-channel production execution not passed",
     "Real EP002 remains blocked at S15 on one qualified image-semantic review",
     "S05 transcript identity/freshness and polling deadlines are repaired pending exact-head Codespaces regression",
-    "S01 active intake job discovery omits production/jobs/intake on resume",
-    "S07 briefing acknowledgement is not identity-bound/atomic and write failure is swallowed",
+    "S01 active intake job discovery is repaired pending exact-head Codespaces regression",
+    "S07 briefing acknowledgement identity/atomicity is repaired pending exact-head Codespaces regression",
     "S15-S30 comparative music review and review provenance are repaired pending exact-head Codespaces regression",
     "Unified media-QA packet is implemented pending exact-head Codespaces/full-pipeline qualification",
-    "Zero-Actions-minute interactive runner not yet qualified; Codespaces requires GitHub account password reset before smoke test"
+    "Codespaces is proven as the zero-Actions backend; exact-head post-repair qualification remains pending"
   ],
   "openWorkOrders": [
     "B1-003",
@@ -223,7 +223,8 @@
     "B1-012",
     "B1-013",
     "B1-014",
-    "B1-015"
+    "B1-015",
+    "B1-016"
   ],
   "completedWorkOrders": [
     "B1-000",
@@ -338,6 +339,18 @@
         "dependent transcript and music integrity regressions"
       ],
       "limitation": "Synthetic runtime evidence is not exact-head Codespaces or real-episode production proof."
+    },
+    {
+      "runner": "Work scratch Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_PASS_EXECUTION_PENDING_CODESPACE",
+      "head": "uncommitted B1-016 candidate based on b83a2d44ac8170ee4e78e09a0554ae8a04defc3d",
+      "coverage": [
+        "explicit acting-agent identity normalization",
+        "unset, placeholder, malformed and agent-as-user rejection",
+        "production-mode producer syntax"
+      ],
+      "limitation": "Exact-head Codespaces production-mode dependent tests remain pending."
     }
   ],
   "failures": [
@@ -387,6 +400,11 @@
       "workOrder": "B1-015",
       "status": "IMPLEMENTED_SYNTHETIC_PASS_PENDING_CODESPACES_EXECUTION",
       "detail": "Final verification now emits and S28 requires a hash-bound media-QA packet with full ffprobe summary, loudness/range/true-peak/clipping/silence metrics, nine-frame contact sheet, provenance and browser dashboard using the canonical project-local FFmpeg/ffprobe resolver."
+    },
+    {
+      "workOrder": "B1-016",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "S02 no longer silently records an unset actor as claude. Production-mode writes require an explicit normalized concrete PRODUCTION_AGENT identity, and agent-only callers can prohibit presentation as user."
     }
   ],
   "validationEvidence": [
@@ -443,8 +461,8 @@
     "B1-004 external live reviewer capability may remain human/environment dependent after all substitutes are exhausted",
     "Post-repair focused, dependent and progressively broader repository validation must run after Codespaces fast-forwards to the live Build-1 head"
   ],
-  "lastMeaningfulProgress": "Implemented B1-015 unified fail-closed media-QA packet and S28 binding; a real synthetic 1080p H.264/AAC MP4 passed probe, audio metrics, contact-sheet and dashboard generation.",
-  "lastObservedHead": "fa3cd2b36e64b3817cc08d6a8883861aeff1e451",
+  "lastMeaningfulProgress": "After committing B1-015, implemented B1-016 explicit portable acting-agent identity for S02, removing the silent claude default with focused fail-closed regression coverage.",
+  "lastObservedHead": "b83a2d44ac8170ee4e78e09a0554ae8a04defc3d",
   "executionPolicy": {
     "githubHostedActions": "UNAVAILABLE_BY_OWNER_POLICY",
     "furtherHostedRunsAuthorized": false,

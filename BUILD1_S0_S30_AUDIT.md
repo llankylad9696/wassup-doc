@@ -17,7 +17,7 @@ Audit basis: Build-1 parent `116dfa38baa585b678fdb1870cc311aaca8dbcb4`. Historic
 
 ## Additional P2 findings
 
-- S02 defaults the agent to a channel-specific value when unset.
+- S02 channel-specific acting-agent default repaired as B1-016; exact-head execution remains pending.
 - S04 profile binding is weaker than the reusable channel/project boundary requires.
 - S09 media-plan and several intake artifacts need atomic-write review.
 - S11 media-review provenance needs stronger content/contract binding.

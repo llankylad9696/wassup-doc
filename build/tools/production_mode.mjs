@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { autoLogInvocation } from "./lib/invocation_log.mjs";
 import { pinGateManifest, verifyGateIntegrityForMode } from "./lib/gate_integrity.mjs";
+import { requireActingAgent } from "./lib/agent_identity.mjs";
 
 const ROOT = process.cwd();
 const finishInvocation=autoLogInvocation("production_mode.mjs", process.argv.slice(2));
@@ -86,7 +87,10 @@ if (!mode) { console.error(`usage: production_mode.mjs <${MODES.join("|")}> --ep
 if (!/^EP\d{3}$/.test(episode)) { console.error(`--episode EPxxx required (got "${episode}")`); process.exit(2); }
 
 const prior = fs.existsSync(P) ? JSON.parse(fs.readFileSync(P, "utf8")) : null;
-const doc = { mode, episode, declaredAt: new Date().toISOString(), agent: process.env.PRODUCTION_AGENT || "claude" };
+let actingAgent;
+try { actingAgent = requireActingAgent(process.env); }
+catch (error) { console.error(`REFUSED: ${error.message}`); process.exit(2); }
+const doc = { mode, episode, declaredAt: new Date().toISOString(), agent: actingAgent };
 
 if (prior && prior.episode === episode && prior.mode !== mode) {
   if (!argv.includes("--switch")) {
