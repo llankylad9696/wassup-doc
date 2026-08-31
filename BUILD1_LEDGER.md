@@ -238,3 +238,14 @@ Status: IMPLEMENTED; FOCUSED PASS; EXACT-HEAD CODESPACES EXECUTION REQUIRED
 - Invalid explicit overrides fail before media work; no fallback can conceal a mistyped override.
 - `test_gen_media_tool_resolution.mjs` and `test_render_fingerprint.mjs` pass in Work scratch Node v24.19.0; both are part of critical hardening and all changed modules parse.
 - Exact-head Codespaces chapter-generation/render integration and broader validation remain pending; no GitHub-hosted Actions workflow was dispatched or authorized.
+
+## 2026-08-31 — B1-023 — Bounded Codex image provider recovery
+
+Status: IMPLEMENTED; FOCUSED PASS; EXACT-HEAD CODESPACES EXECUTION REQUIRED
+
+- Reproduced the recovery defect: provider/auth/quota or materialization failure wrote `nextEligibleAt: null`, and every later invocation treated that row as an active defer forever.
+- Defer schema v2 binds episode, beat, route, prompt and target into a packet SHA-256 and always records a finite future eligibility time.
+- The default cooldown is 900 seconds; three defers in a one-hour rolling window extend backoff until the window clears, preventing unattended hot loops without permanently disabling recovery.
+- A changed prompt/target has a new identity and is not suppressed by stale failure evidence; legacy null defers are ignored rather than becoming permanent route state.
+- `test_codex_image_defer.mjs` passes cooldown, expiry, packet mutation, invalid policy and rolling-window backoff cases in Work scratch Node v24.19.0 and is included in critical hardening. Producer and existing route-test syntax also pass.
+- Exact-head Codespaces route/defer integration and broader validation remain pending; no live image-provider call or GitHub-hosted Actions workflow was dispatched.

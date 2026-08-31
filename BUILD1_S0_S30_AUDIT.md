@@ -24,6 +24,7 @@ Audit basis: Build-1 parent `116dfa38baa585b678fdb1870cc311aaca8dbcb4`. Historic
 - S28 delivery coverage and S15-S30 documentation are incomplete.
 - Media cache identity repaired as B1-021: chapter reuse now binds format, quality, fps, accelerator, FFmpeg version, dependency lock and renderer-policy bytes; exact-head render integration remains pending.
 - Generator/render media-tool portability repaired as B1-022: both consumers use the shared override/project-static/PATH resolver instead of a Windows-only FFprobe package path; exact-head generation/render integration remains pending.
+- Codex image provider recovery repaired as B1-023: transient failures use packet-bound finite cooldowns and rolling-window backoff rather than permanent null defers; exact-head route integration remains pending.
 - Transition and audio policy configuration drifts from generator constants.
 - Execution-map/supervisor lease TTL drift repaired as B1-017 by binding stage-journal staleness to the canonical supervisor policy; exact-head recovery execution remains pending.
 

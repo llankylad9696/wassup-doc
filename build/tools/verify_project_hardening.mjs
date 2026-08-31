@@ -50,6 +50,7 @@ const CRITICAL = [
   "test_library_review_integrity.mjs",
   "test_render_fingerprint.mjs",
   "test_gen_media_tool_resolution.mjs",
+  "test_codex_image_defer.mjs",
   "test_workflow_resume_preflight.mjs",
   "test_autopilot_workflow_resume_integration.mjs",
   "test_s15_restored_residual_continuation.mjs",

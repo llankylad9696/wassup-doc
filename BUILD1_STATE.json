@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-31T07:20:00Z",
+  "updatedAt": "2026-08-31T07:31:00Z",
   "status": "RUNNING",
   "base": {
     "branch": "codex/overnight-p1-repairs",
@@ -230,7 +230,8 @@
     "B1-019",
     "B1-020",
     "B1-021",
-    "B1-022"
+    "B1-022",
+    "B1-023"
   ],
   "completedWorkOrders": [
     "B1-000",
@@ -440,6 +441,21 @@
         "generator, renderer and hardening-harness syntax"
       ],
       "limitation": "Exact-head Codespaces generation/render integration and broader execution remain pending."
+    },
+    {
+      "runner": "Work scratch Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_PASS_EXECUTION_PENDING_CODESPACE",
+      "head": "uncommitted B1-023 candidate based on 641bbbd7fe88166c9c4dde38bbabb8f70884cdaa",
+      "coverage": [
+        "packet-bound Codex image defer identity",
+        "finite 900-second retry eligibility",
+        "rolling-window burst backoff",
+        "changed-prompt retry independence",
+        "legacy unbounded defer rejection",
+        "producer, defer library and hardening-harness syntax"
+      ],
+      "limitation": "Exact-head Codespaces Codex image-route integration and broader execution remain pending."
     }
   ],
   "failures": [
@@ -524,6 +540,11 @@
       "workOrder": "B1-022",
       "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
       "detail": "The generator and render wrapper now share the canonical explicit-override/project-static/PATH media-tool resolver. Linux/Codespaces no longer receives a hard-coded Windows FFprobe path, and HyperFrames receives the exact resolved FFmpeg/FFprobe environment."
+    },
+    {
+      "workOrder": "B1-023",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "Codex image provider failures now produce packet-bound finite cooldowns with rolling-window burst backoff. Null/legacy defers cannot suppress a route forever, while an unchanged packet cannot hot-loop through quota or authentication degradation."
     }
   ],
   "validationEvidence": [
@@ -580,7 +601,7 @@
     "B1-004 external live reviewer capability may remain human/environment dependent after all substitutes are exhausted",
     "Post-repair focused, dependent and progressively broader repository validation must run after Codespaces fast-forwards to the live Build-1 head"
   ],
-  "lastMeaningfulProgress": "Implemented B1-022 cross-platform media-tool routing: generation and rendering now use the canonical explicit-override/project-static/PATH FFmpeg/FFprobe resolver.",
+  "lastMeaningfulProgress": "Implemented B1-023 bounded Codex image recovery: transient provider failures use packet-bound finite cooldowns and rolling-window backoff instead of permanent null defers.",
   "lastObservedHead": "fe8dd4dcc4b7b847650054448e535b3af8e39bfa",
   "executionPolicy": {
     "githubHostedActions": "UNAVAILABLE_BY_OWNER_POLICY",
