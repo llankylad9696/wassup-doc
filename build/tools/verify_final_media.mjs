@@ -5,6 +5,8 @@ import path from "node:path";
 import {execFileSync} from "node:child_process";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {requireHandoffOrDeclare} from "./lib/handoff_guard.mjs";
+import {generateMediaQaPacket} from "./lib/media_qa_packet.mjs";
+import {resolveMediaTool} from "./lib/media_tool_resolver.mjs";
 
 verifyGateIntegrity("verify_final_media.mjs");
 const ROOT=process.cwd(),EP=(process.argv.find(value=>/^EP\d{3}$/i.test(value))||"").toUpperCase();
@@ -21,7 +23,8 @@ const finalFile=path.join(ROOT,"videos",EP,candidate?"_tmp_final.mp4":`${EP}_FIN
 if(!fs.existsSync(finalFile)||!fs.existsSync(manifestFile))throw new Error("final MP4 or concat manifest is missing");
 const manifest=JSON.parse(fs.readFileSync(manifestFile,"utf8"));
 if(manifest.episode!==EP||manifest.runId!==grant.runId)throw new Error("concat manifest is stale or belongs to another run");
-const info=JSON.parse(execFileSync(process.env.FFPROBE_PATH||"ffprobe",["-v","error","-show_entries","format=duration,format_name:stream=index,codec_type,codec_name,width,height","-of","json",finalFile],{encoding:"utf8",shell:false}));
+const ffprobe=resolveMediaTool("ffprobe");
+const info=JSON.parse(execFileSync(ffprobe.path,["-v","error","-show_entries","format=duration,format_name:stream=index,codec_type,codec_name,width,height","-of","json",finalFile],{encoding:"utf8",shell:false,timeout:120_000}));
 const duration=Number(info.format?.duration||0),video=info.streams?.find(s=>s.codec_type==="video"),audio=info.streams?.find(s=>s.codec_type==="audio");
 if(!Number.isFinite(duration)||duration<=0)throw new Error("final has no positive duration");
 if(!video||video.width!==1920||video.height!==1080)throw new Error(`final video stream must be 1920x1080; got ${video?`${video.width}x${video.height}`:"none"}`);
@@ -37,6 +40,7 @@ const audioMix=JSON.parse(fs.readFileSync(audioMixFile,"utf8")),musicManifest=sa
 if(audioMix.schemaVersion!==1||audioMix.episode!==EP||audioMix.runId!==grant.runId||audioMix.outputSha256!==sha256(finalFile)||!fs.existsSync(musicManifest)||audioMix.musicManifestSha256!==sha256(musicManifest)||!fs.existsSync(sfxManifest)||audioMix.sfxManifestSha256!==sha256(sfxManifest))throw new Error("audio mix attestation is stale or not bound to this final audio timeline");
 for(const row of audioMix.files||[]){const file=safeRelative(row.path||"","audio source");if(!fs.existsSync(file)||row.sha256!==sha256(file))throw new Error(`audio mix source changed: ${row.path||"unknown"}`);}
 if(candidate){console.log(`FINAL CANDIDATE VALID ${EP}: ${duration.toFixed(3)}s, ${video.codec_name} ${video.width}x${video.height}, ${audio.codec_name}`);process.exit(0);}
-const pass={schemaVersion:1,episode:EP,verifiedAt:new Date().toISOString(),runId:grant.runId,final:path.relative(ROOT,finalFile).replaceAll("\\","/"),finalSha256:sha256(finalFile),bytes:fs.statSync(finalFile).size,mtimeMs:fs.statSync(finalFile).mtimeMs,durationSeconds:duration,video:{codec:video.codec_name,width:video.width,height:video.height},audio:{codec:audio.codec_name,mixAttestation:path.relative(ROOT,audioMixFile).replaceAll("\\","/"),mixAttestationSha256:sha256(audioMixFile),musicManifest:audioMix.musicManifest,musicManifestSha256:audioMix.musicManifestSha256,sfxManifest:audioMix.sfxManifest,sfxManifestSha256:audioMix.sfxManifestSha256},concatManifest:path.relative(ROOT,manifestFile).replaceAll("\\","/"),concatManifestSha256:sha256(manifestFile)};
+const qa=generateMediaQaPacket({root:ROOT,episode:EP,finalFile,runId:grant.runId,concatManifestFile:manifestFile,audioMixFile});
+const pass={schemaVersion:1,episode:EP,verifiedAt:new Date().toISOString(),runId:grant.runId,final:path.relative(ROOT,finalFile).replaceAll("\\","/"),finalSha256:sha256(finalFile),bytes:fs.statSync(finalFile).size,mtimeMs:fs.statSync(finalFile).mtimeMs,durationSeconds:duration,video:{codec:video.codec_name,width:video.width,height:video.height},audio:{codec:audio.codec_name,mixAttestation:path.relative(ROOT,audioMixFile).replaceAll("\\","/"),mixAttestationSha256:sha256(audioMixFile),musicManifest:audioMix.musicManifest,musicManifestSha256:audioMix.musicManifestSha256,sfxManifest:audioMix.sfxManifest,sfxManifestSha256:audioMix.sfxManifestSha256},concatManifest:path.relative(ROOT,manifestFile).replaceAll("\\","/"),concatManifestSha256:sha256(manifestFile),mediaQa:{packet:path.relative(ROOT,qa.packetFile).replaceAll("\\","/"),packetSha256:qa.packetSha256,dashboard:path.relative(ROOT,qa.dashboardFile).replaceAll("\\","/"),dashboardSha256:qa.dashboardSha256,contactSheet:qa.packet.visualSamples.contactSheet,contactSheetSha256:qa.packet.visualSamples.contactSheetSha256}};
 const temp=`${passFile}.${process.pid}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(pass,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,passFile);
 console.log(`FINAL MEDIA PASS ${EP}: ${duration.toFixed(3)}s, ${video.codec_name} ${video.width}x${video.height}, ${audio.codec_name}, sha256=${pass.finalSha256}`);

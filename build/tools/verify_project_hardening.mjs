@@ -42,6 +42,7 @@ const CRITICAL = [
   "test_briefing_ack.mjs",
   "test_transcript_integrity.mjs",
   "test_music_review_integrity.mjs",
+  "test_media_qa_metrics.mjs",
   "test_workflow_resume_preflight.mjs",
   "test_autopilot_workflow_resume_integration.mjs",
   "test_s15_restored_residual_continuation.mjs",

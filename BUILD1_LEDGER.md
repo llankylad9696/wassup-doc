@@ -118,6 +118,19 @@ Status: IMPLEMENTED; EXACT-HEAD CODESPACES EXECUTION REQUIRED
 - `test_music_review_integrity.mjs` passes complete-review, best-pick, missing-review, fabricated-rejection and changed-audio-identity cases in Work scratch Node v24.19.0 and is included in hardening.
 - Exact-head Codespaces focused/dependent/broader validation remains pending; no GitHub-hosted Actions workflow was dispatched or authorized.
 
+## 2026-08-31 — B1-015 — Unified machine-reviewable media QA
+
+Status: IMPLEMENTED; SYNTHETIC MEDIA PASS; EXACT-HEAD CODESPACES/REAL-EPISODE EXECUTION REQUIRED
+
+- Final-media verification now resolves FFmpeg/ffprobe through explicit overrides, project-local static packages, then PATH; Codespaces' proven project-local tools are first-class rather than treated as missing.
+- A successful non-candidate final verification must emit a hash-bound QA packet containing ffprobe format/stream/timing metadata, integrated loudness, loudness range, true peak, clipping risk, detected silence, tool provenance and concat/audio-mix bindings.
+- Nine evenly spaced representative frames are retained as a compact contact sheet, with a browser-readable dashboard and machine-readable JSON packet.
+- Clipping risk, missing audio/video, non-positive duration, missing loudness/peak metrics, failed contact-sheet generation or stale provenance fails closed before `final_media_pass.json` is published.
+- S28 now declares the packet, contact sheet and dashboard as required evidence; delivery integrity revalidates all hashes, final identity, run identity and audio diagnostics.
+- `test_media_qa_metrics.mjs` covers probe normalization, loudness/peak/silence parsing, clipping detection and resolver overrides.
+- A real synthetic 1920x1080 H.264/AAC MP4 passed full packet generation in Work scratch FFmpeg/ffprobe: JSON packet, audio diagnostics, contact sheet and HTML dashboard were all non-empty and hash-bound.
+- Exact-head Codespaces and real-episode execution remain pending; no GitHub-hosted Actions workflow was dispatched or authorized.
+
 ## 2026-08-30 — B1-012 — Intake-only restart discovery
 
 Status: IMPLEMENTED; EXECUTION QUALIFICATION PENDING

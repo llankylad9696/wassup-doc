@@ -75,6 +75,10 @@ function validateFinalMediaPass(root,episode){
   const mix={path:media.audio?.mixAttestation,sha256:media.audio?.mixAttestationSha256},music={path:media.audio?.musicManifest,sha256:media.audio?.musicManifestSha256},sfx={path:media.audio?.sfxManifest,sha256:media.audio?.sfxManifestSha256};assertBinding(root,mix,"audio mix attestation");assertBinding(root,music,"music manifest");assertBinding(root,sfx,"SFX manifest");
   const attestation=readJson(root,mix.path);if(attestation.episode!==episode||attestation.outputSha256!==media.finalSha256||attestation.musicManifest!==music.path||attestation.musicManifestSha256!==music.sha256||attestation.sfxManifest!==sfx.path||attestation.sfxManifestSha256!==sfx.sha256)throw new Error("audio mix attestation does not bind the current final and audio manifests");
   for(const row of attestation.files||[])assertBinding(root,row,`audio source ${row.cueId||"unknown"}`);
+  const packet={path:media.mediaQa?.packet,sha256:media.mediaQa?.packetSha256},dashboard={path:media.mediaQa?.dashboard,sha256:media.mediaQa?.dashboardSha256},contactSheet={path:media.mediaQa?.contactSheet,sha256:media.mediaQa?.contactSheetSha256};
+  assertBinding(root,packet,"media QA packet");assertBinding(root,dashboard,"media QA dashboard");assertBinding(root,contactSheet,"media QA contact sheet");
+  const qa=readJson(root,packet.path);
+  if(qa.schemaVersion!==1||qa.status!=="PASS"||qa.episode!==episode||qa.runId!==media.runId||qa.final?.path!==final||qa.final?.sha256!==media.finalSha256||qa.visualSamples?.contactSheet!==contactSheet.path||qa.visualSamples?.contactSheetSha256!==contactSheet.sha256||qa.audio?.clippingRisk!==false||!Number.isFinite(qa.audio?.integratedLufs)||!Number.isFinite(qa.audio?.truePeakDbfs))throw new Error("media QA packet is incomplete, stale, clipped, or not bound to the current final");
   return {media,final,attestation,mix,music,sfx};
 }
 export function validateDeliveryInputs(root, episode) {
