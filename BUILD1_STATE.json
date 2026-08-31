@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-30T23:46:31Z",
+  "updatedAt": "2026-08-31T01:14:07Z",
   "status": "RUNNING",
   "base": {
     "branch": "codex/overnight-p1-repairs",
@@ -203,7 +203,7 @@
     "Existing FINAL_STATUS reports synthetic S15-S30 not passed",
     "Cross-profile and cross-channel production execution not passed",
     "Real EP002 remains blocked at S15 on one qualified image-semantic review",
-    "S05 transcript identity/freshness and polling deadlines require repair",
+    "S05 transcript identity/freshness and polling deadlines are repaired pending exact-head Codespaces regression",
     "S01 active intake job discovery omits production/jobs/intake on resume",
     "S07 briefing acknowledgement is not identity-bound/atomic and write failure is swallowed",
     "S15-S30 comparative music review and review provenance require repair",
@@ -293,6 +293,21 @@
         "execution-map and Build-1 JSON parse"
       ],
       "limitation": "Fresh-checkout Codespaces execution and the broader critical suite remain pending."
+    },
+    {
+      "runner": "Work scratch Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_PASS_EXECUTION_PENDING_CODESPACE",
+      "head": "uncommitted B1-011 candidate based on 7f6c40de9d642231306345d50ead1e7b08c302bf",
+      "coverage": [
+        "transcript identity and atomic-write focused regression",
+        "source-audio mutation invalidation",
+        "intake-binding mutation and foreign-episode invalidation",
+        "positive deadline configuration",
+        "syntax parse for producer, validator, recovery resolver and regression",
+        "execution-map JSON parse"
+      ],
+      "limitation": "Exact-head Codespaces focused, dependent and broader execution remains pending."
     }
   ],
   "failures": [
@@ -317,6 +332,11 @@
       "workOrder": "B1-010",
       "status": "IMPLEMENTED_PENDING_EXECUTION",
       "detail": "S10 inventory consumer now accepts the schemaVersion 4 media-preflight artifact emitted by S08."
+    },
+    {
+      "workOrder": "B1-011",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "S05 transcript publication is atomic and bound to episode, current intake bytes, source-audio hash/size and AssemblyAI job/language/model identity. Every HTTP request has a finite timeout, polling has a global deadline, and recovery accepts only current validated evidence."
     },
     {
       "workOrder": "B1-012",
@@ -383,8 +403,8 @@
     "B1-004 external live reviewer capability may remain human/environment dependent after all substitutes are exhausted",
     "Post-repair focused, dependent and progressively broader repository validation must run after Codespaces fast-forwards to the live Build-1 head"
   ],
-  "lastMeaningfulProgress": "Codespaces is proven as the zero-Actions backend. Diagnosed the architecture failure as transition-audit diagnostic drift and restored the explicit fail-closed forbidden glitch/whip contract; exact-head Codespaces rerun is required.",
-  "lastObservedHead": "0f9d354b8a35cc5f220a56f8c6ae74231794f26d",
+  "lastMeaningfulProgress": "Recovered stale implementation ownership and implemented B1-011 identity-bound atomic transcript evidence, finite AssemblyAI request/poll deadlines, authoritative recovery validation and focused mutation regressions.",
+  "lastObservedHead": "7f6c40de9d642231306345d50ead1e7b08c302bf",
   "executionPolicy": {
     "githubHostedActions": "UNAVAILABLE_BY_OWNER_POLICY",
     "furtherHostedRunsAuthorized": false,
@@ -438,7 +458,7 @@
   },
   "headRecordingPolicy": "The branch ref is authoritative. A control file cannot embed the SHA of the commit that contains itself; lastObservedHead records the verified parent before each checkpoint.",
   "activeWorkOwnership": {
-    "primaryWriter": "current Work invocation",
+    "primaryWriter": "recovery watchdog invocation after prior writer exceeded the canonical 900-second lease horizon",
     "codespacesValidationWorker": "validation-only; must fetch Build-1, fast-forward only, capture git rev-parse HEAD, then run focused architecture/transition/S07 tests, dependent tests and progressively broader zero-Actions validation; no source edits",
     "scheduledWriter": "Continue Build-1 Without Actions (recovery watchdog only; must stand down while primary writer is healthy)",
     "readOnlyAudits": "S0-S14, S15-S30, media-QA and zero-minute runner discovery completed at parent 116dfa38baa585b678fdb1870cc311aaca8dbcb4",

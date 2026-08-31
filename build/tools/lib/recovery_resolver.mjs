@@ -7,6 +7,7 @@ import { validateCurrentInputBinding } from "./episode_intake.mjs";
 import { hashPath, indexedTerminalEvent } from "./stage_journal.mjs";
 import { resolveActiveTargetedSourceReviewOperation } from "./targeted_source_replenishment_recovery.mjs";
 import { validateBriefingAcknowledgement } from "./briefing_ack.mjs";
+import { validateTranscriptEvidence } from "./transcript_integrity.mjs";
 
 export const RecoveryState = Object.freeze({
   NOT_STARTED: "NOT_STARTED",
@@ -422,6 +423,7 @@ const validators = Object.freeze({
   "production-mode-startup-v1": productionModeStartupValidator,
   "preflight-startup-v1": preflightStartupValidator,
   "intake-startup-v1": intakeStartupValidator,
+  "transcript-startup-v1": (root, episode, evidence) => validateTranscriptEvidence(root, episode, path.join(root, evidence[0])),
   "briefing-startup-v1": (root, episode) => validateBriefingAcknowledgement(root, episode),
   "media-review-current-v1": mediaReviewValidator,
 });

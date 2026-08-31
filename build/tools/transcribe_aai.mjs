@@ -11,6 +11,7 @@ import { spawnSync } from "node:child_process";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {normalizeAssemblyAiLanguage} from "./lib/assemblyai_language.mjs";
+import { atomicWriteJson, positiveDuration, transcriptIdentity } from "./lib/transcript_integrity.mjs";
 verifyGateIntegrity("transcribe_aai.mjs");
 
 const ROOT = process.cwd();
@@ -57,12 +58,20 @@ const KEY = loadEnv("ASSEMBLYAI_API_KEY", true);
 // the exact flag every time.
 const explicitOutputDir = flag("output_dir", null);
 let outputDir = explicitOutputDir;
+const declaredEpisode = episodeFrom(ROOT);
 if (!outputDir) {
-  const episode = episodeFrom(ROOT);
-  if (!episode) { console.error("✘ no --output_dir given and no episode declared (build/production_mode.json) to derive one from"); process.exit(2); }
-  outputDir = path.join("videos", episode, "build", "transcript");
+  if (!declaredEpisode) { console.error("✘ no --output_dir given and no episode declared (build/production_mode.json) to derive one from"); process.exit(2); }
+  outputDir = path.join("videos", declaredEpisode, "build", "transcript");
 }
+if (!declaredEpisode) { console.error("✘ transcription requires a declared episode identity"); process.exit(2); }
 fs.mkdirSync(outputDir, { recursive: true });
+
+let REQUEST_TIMEOUT_MS, UPLOAD_TIMEOUT_MS, POLL_DEADLINE_MS;
+try {
+  REQUEST_TIMEOUT_MS = positiveDuration(process.env.ASSEMBLYAI_REQUEST_TIMEOUT_MS, 60_000, "ASSEMBLYAI_REQUEST_TIMEOUT_MS");
+  UPLOAD_TIMEOUT_MS = positiveDuration(process.env.ASSEMBLYAI_UPLOAD_TIMEOUT_MS, 15 * 60_000, "ASSEMBLYAI_UPLOAD_TIMEOUT_MS");
+  POLL_DEADLINE_MS = positiveDuration(process.env.ASSEMBLYAI_POLL_DEADLINE_MS, 30 * 60_000, "ASSEMBLYAI_POLL_DEADLINE_MS");
+} catch (error) { console.error(`✘ ${error.message}`); process.exit(2); }
 
 // STOP-AND-TELL rule: 401/402/403/429 = key problem. No fallback, no silence.
 function quotaFail(status, body = "") {
@@ -87,27 +96,33 @@ function quotaFail(status, body = "") {
 
 // All HTTP via node:https — Node 24 built-in fetch has a 10s headers timeout that fires
 // before large audio files finish uploading. node:https has no such limit.
-function httpsPost(hostname, urlPath, headers, body) {
+function httpsPost(hostname, urlPath, headers, body, timeoutMs = REQUEST_TIMEOUT_MS) {
   return new Promise((resolve, reject) => {
+    let settled = false, timer;
+    const finish = (callback, value) => { if (settled) return; settled = true; clearTimeout(timer); callback(value); };
     const req = https.request({ hostname, path: urlPath, method: "POST", headers }, res => {
       const chunks = [];
       res.on("data", c => chunks.push(c));
-      res.on("end", () => resolve({ status: res.statusCode, body: Buffer.concat(chunks).toString("utf8") }));
+      res.on("end", () => finish(resolve, { status: res.statusCode, body: Buffer.concat(chunks).toString("utf8") }));
     });
-    req.on("error", reject);
+    req.on("error", error => finish(reject, error));
+    timer = setTimeout(() => req.destroy(new Error(`AssemblyAI POST ${urlPath} exceeded its absolute ${timeoutMs}ms deadline`)), timeoutMs);
     if (body) req.write(body);
     req.end();
   });
 }
 
-function httpsGet(hostname, urlPath, headers) {
+function httpsGet(hostname, urlPath, headers, timeoutMs = REQUEST_TIMEOUT_MS) {
   return new Promise((resolve, reject) => {
+    let settled = false, timer;
+    const finish = (callback, value) => { if (settled) return; settled = true; clearTimeout(timer); callback(value); };
     const req = https.request({ hostname, path: urlPath, method: "GET", headers }, res => {
       const chunks = [];
       res.on("data", c => chunks.push(c));
-      res.on("end", () => resolve({ status: res.statusCode, body: Buffer.concat(chunks).toString("utf8") }));
+      res.on("end", () => finish(resolve, { status: res.statusCode, body: Buffer.concat(chunks).toString("utf8") }));
     });
-    req.on("error", reject);
+    req.on("error", error => finish(reject, error));
+    timer = setTimeout(() => req.destroy(new Error(`AssemblyAI GET ${urlPath} exceeded its absolute ${timeoutMs}ms deadline`)), timeoutMs);
     req.end();
   });
 }
@@ -119,7 +134,7 @@ async function upload(filePath) {
   const t = Date.now();
   const { status, body } = await httpsPost("api.assemblyai.com", "/v2/upload",
     { authorization: KEY, "content-type": "application/octet-stream", "content-length": data.length },
-    data);
+    data, UPLOAD_TIMEOUT_MS);
   if (status !== 200) quotaFail(status, body);
   console.log(`  upload done in ${((Date.now() - t) / 1000).toFixed(1)}s`);
   const uploadUrl = JSON.parse(body).upload_url;
@@ -141,7 +156,9 @@ async function submit(audio_url) {
 
 async function poll(id) {
   let dots = 0;
+  const deadline = Date.now() + POLL_DEADLINE_MS;
   while (true) {
+    if (Date.now() >= deadline) throw new Error(`AssemblyAI transcript ${id} exceeded the ${POLL_DEADLINE_MS}ms polling deadline`);
     const { status, body } = await httpsGet("api.assemblyai.com", `/v2/transcript/${id}`, { authorization: KEY });
     if (status !== 200) quotaFail(status, body);
     const json = JSON.parse(body);
@@ -151,7 +168,7 @@ async function poll(id) {
     // inherited pipe raises EPIPE and can discard an otherwise completed AssemblyAI job;
     // heartbeat state already records liveness, so keep polling pipe-safe and quiet.
     dots++;
-    await new Promise(r => setTimeout(r, 3000));
+    await new Promise(r => setTimeout(r, Math.min(3000, Math.max(1, deadline - Date.now()))));
   }
 }
 
@@ -191,7 +208,14 @@ const segments = toSegments(result.words || []);
 // PROVENANCE ATTESTATION (2026-07-12): the output shape is identical to transcribe_fast.py's
 // by design (drop-in contract, see header) — a file's shape can never prove which engine ran.
 // `engine` is the only reliable signal audit_all.mjs's PROVENANCE gate can check; never remove.
-const out = { text: result.text || "", segments, language: result.language_code || providerLanguage, engine: "assemblyai-v2", transcribed_at: new Date().toISOString() };
+let identity;
+try {
+  identity = transcriptIdentity({ root: ROOT, episode: declaredEpisode, audioPath, providerLanguage: result.language_code || providerLanguage, providerJobId: id });
+} catch (error) {
+  console.error(`\n✘ transcript identity validation failed: ${error.message}`);
+  process.exit(1);
+}
+const out = { text: result.text || "", segments, language: result.language_code || providerLanguage, engine: "assemblyai-v2", transcribed_at: new Date().toISOString(), identity };
 // Naming-contract fix (2026-07-11): gen.mjs/audit_all.mjs/audit_gloss.mjs all hardcode
 // videos/EpXXX/build/transcript/audio.json as the read path, regardless of the source audio
 // file's own name (TH_Converted.mp3 per master §2 step 2). Writing only "<inputbasename>.json"
@@ -201,9 +225,8 @@ const out = { text: result.text || "", segments, language: result.language_code 
 const name = path.basename(audioPath, path.extname(audioPath));
 const namedPath = path.join(outputDir, `${name}.json`);
 const canonicalPath = path.join(outputDir, "audio.json");
-fs.writeFileSync(namedPath, JSON.stringify(out, null, 2), "utf8");
-if (path.resolve(namedPath) !== path.resolve(canonicalPath))
-  fs.writeFileSync(canonicalPath, JSON.stringify(out, null, 2), "utf8");
+atomicWriteJson(canonicalPath, out);
+if (path.resolve(namedPath) !== path.resolve(canonicalPath)) atomicWriteJson(namedPath, out);
 console.log(`✔ transcribe_aai: ${segments.length} segments, ${((Date.now() - t0) / 1000).toFixed(1)}s → ${canonicalPath}`);
 
 // AUTO-LOG (2026-07-12): state updates are tooling, not agent discipline (§0) — this step now

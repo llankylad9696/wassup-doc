@@ -144,6 +144,8 @@
       "script": "transcribe",
       "requires": ["S04"],
       "evidence": ["videos/EP###/build/transcript/audio.json"],
+      "recoveryValidator": "transcript-startup-v1",
+      "recoveryAuthoritativeCheckpoint": true,
       "next": "S06",
       "persistentSupervisor": {
         "owner": "persistent-supervisor",

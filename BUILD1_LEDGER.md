@@ -93,6 +93,19 @@ Validation:
 - Tests were not claimed executed. Focused, full, restart/recovery and FFmpeg qualification remain pending a proven zero-GitHub-hosted-minute runner.
 - No GitHub-hosted Actions workflow was dispatched or authorized.
 
+## 2026-08-31 — B1-011 — Transcript identity, deadlines and recovery
+
+Status: IMPLEMENTED; EXACT-HEAD CODESPACES EXECUTION REQUIRED
+
+- Reclaimed implementation ownership only after the prior writer exceeded the repository's 900-second lease horizon; the Codespaces worker remains validation-only.
+- S05 now refuses to publish a transcript unless its audio bytes match the current bound intake episode/job.
+- Canonical transcript evidence records the episode, source-audio path/hash/size, intake-binding path/hash/job, AssemblyAI job/language/model identity and explicit transcript contract.
+- Canonical and trace copies use validated atomic replacement; partial JSON and abandoned temporary files cannot become completion evidence.
+- Upload and ordinary requests have separate finite timeouts; the poll loop has a global finite deadline. Invalid timeout configuration fails before provider work.
+- `transcript-startup-v1` is an authoritative recovery validator: changed audio, changed intake bytes, foreign episode, malformed provenance or incomplete segments force S05 stale rather than silently reusing evidence.
+- `test_transcript_integrity.mjs` covers current reuse, source mutation, intake mutation, foreign episode, atomic cleanup and deadline configuration; it passes in the Work scratch Node v24.19.0 runtime and is included in the hardening suite.
+- Exact-head Codespaces focused/dependent/broader validation remains pending; no GitHub-hosted Actions workflow was dispatched or authorized.
+
 ## 2026-08-30 — B1-012 — Intake-only restart discovery
 
 Status: IMPLEMENTED; EXECUTION QUALIFICATION PENDING
