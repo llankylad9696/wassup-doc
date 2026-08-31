@@ -5928,7 +5928,9 @@ export class AutopilotSupervisor {
         this.now() - Date.parse(owner.heartbeatAt || 0) >
         Number(policy.leaseTimeoutSeconds || 900) * 1000;
       const ownerAlive = this.isProcessAlive(owner.pid);
-      if (ownerAlive ? (!stale || owner.reclaimed !== true) : false) return false;
+      // PID liveness is only corroborating evidence inside the canonical heartbeat window.
+      // Once the heartbeat expires, PID reuse or an orphaned process cannot extend ownership.
+      if (ownerAlive && !stale) return false;
       try {
         fs.rmSync(lease, { recursive: true, force: true });
         fs.mkdirSync(lease);
