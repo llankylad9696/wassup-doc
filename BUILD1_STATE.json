@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-09-01T04:36:00.000Z",
-  "status": "HUMAN_ONLY_BLOCK",
+  "updatedAt": "2026-09-01T12:24:00.000Z",
+  "status": "RUNNING",
   "base": {
     "branch": "codex/overnight-p1-repairs",
     "sha": "08d30063933de1835b053b66d5a7d062602b3062"
@@ -9,7 +9,7 @@
   "branch": "Build-1",
   "currentHead": "resolve-live-from-refs/heads/Build-1",
   "objective": "Production-ready autonomous intake/control plane plus canonical S01-S30 video-agent lifecycle",
-  "phase": "REPOSITORY_QUALIFIED_PRODUCTION_AUTHORIZATION_AND_REAL_STATE_REQUIRED",
+  "phase": "CODEX_ONLY_INTEGRATION_READINESS_QUALIFICATION",
   "truthBoundary": "Repository-side evidence and real live-workstation episode evidence are separate. Never promote fixture/CI evidence to real production proof.",
   "stageReadiness": {
     "S0": {
@@ -200,11 +200,10 @@
     }
   },
   "deficiencies": [
-    "Cross-profile/cross-channel fixture qualification passes at exact head; real multi-context production proof remains missing.",
-    "EP002 production recovery fails closed at S02 because no production mode/protected baseline is currently declared.",
-    "EP002 S15 still requires a qualified independent image-semantic review route before downstream real production may advance.",
-    "The production-readiness registry requires three complete episodes across two distinct contexts with zero manual state edits, normal source edits, unbounded retries, or false completion.",
-    "Real current-engine S30 delivery and final adversarial production qualification remain outstanding."
+    "Final source-level adversarial review and architecture/bloat audit remain for the exact current Build-1 head.",
+    "Autonomous restart/check-in qualification must confirm the event continuation and hourly watchdog resume work without duplicate writers after a stopped Codespace.",
+    "One live-provider test is intentionally skipped; provider-free failure/degradation contracts are qualified, while real provider and real EP002 execution are deferred and are not part of the current integration-readiness claim.",
+    "Real EP002 S30 evidence and PRODUCTION_PROVEN remain explicitly deferred until after the user integrates the completed Build-1 branch."
   ],
   "openWorkOrders": [
     "B1-004"
@@ -499,6 +498,21 @@
         "full offline hardening: 142/142 passed, zero failures/timeouts, one explicit live-provider test skipped"
       ],
       "limitation": "Repository-side qualification is green. B1-004 remains open for real production-mode S02, qualified independent S15 semantic review, three complete episodes across two contexts, and real S30 evidence."
+    },
+    {
+      "runner": "GitHub Codespaces operated directly through Work cloud browser",
+      "evidenceOnly": false,
+      "result": "EXACT_HEAD_REAL_MEDIA_AND_STRESS_QUALIFICATION_PASS",
+      "head": "8dd3daa9f8bc7a58144d202e1986cdd12a7688ca",
+      "coverage": [
+        "rights-recorded real-media integration qualification passed with 26 Pexels-sourced assets: 13 videos and 13 still images",
+        "real video/still plus owned SFX render packets passed FFprobe identity, ebur128 loudness, silence and peak diagnostics",
+        "critical hardening: 51/51 passed",
+        "full offline hardening: 143/143 passed, zero failures/timeouts, one explicit live-provider test skipped",
+        "five-round stress: 60/60 passed",
+        "restart/recovery, repeatability, cross-profile, cross-channel, S15-S30 contract and adversarial regressions remained green"
+      ],
+      "limitation": "This is truthful reusable-agent integration-readiness evidence, not real EP002 execution and not PRODUCTION_PROVEN."
     }
   ],
   "failures": [
@@ -656,32 +670,33 @@
     "Existing FINAL_STATUS records a terminal qualified image-semantic review dependency for one EP002 S15 unit",
     "Existing FINAL_STATUS records Sol engineering route transport degraded"
   ],
-  "mediaTestStatus": "EXACT_HEAD_CODESPACES_PASS at aef592c0da74f7376075fe147eda5cb888165f4b: 14-test deterministic media matrix passed; repository-resolved FFmpeg 7.0.2 and ffprobe 4.0.2 executed. Existing synthetic QA packet remains valid; real-episode media/S30 proof remains open.",
-  "portabilityTestStatus": "EXACT_HEAD_CODESPACES_PASS at aef592c0da74f7376075fe147eda5cb888165f4b: cross-channel episode-neutral fixture plus domain/language/recovery matrices passed. Real three-episode/two-context production proof remains open.",
+  "mediaTestStatus": "EXACT_HEAD_CODESPACES_PASS at 8dd3daa9f8bc7a58144d202e1986cdd12a7688ca: rights-recorded corpus 26 assets (13 real videos, 13 real stills) plus owned SFX passed render, FFprobe, loudness, silence and peak diagnostics; deterministic media regressions remain green. This is not real EP002 or PRODUCTION_PROVEN.",
+  "portabilityTestStatus": "EXACT_HEAD_CODESPACES_PASS at 8dd3daa9f8bc7a58144d202e1986cdd12a7688ca: episode-neutral, cross-profile, cross-channel, recovery and media-contract matrices passed. Final source-level cross-project/profile/channel adversarial audit remains active; real EP002 is deferred.",
   "hardeningPasses": {
     "A": "REPOSITORY_PASS_142_OF_142",
     "B": "RESTART_RECOVERY_MATRIX_PASS",
     "C": "LEASE_AND_STALE_STATE_REGRESSIONS_PASS",
     "D": "PROVIDER_FREE_FAILURE_CONTRACTS_PASS_LIVE_PROVIDER_SKIPPED",
-    "E": "EPISODE_NEUTRAL_FIXTURE_PASS_LIVE_MULTI_EPISODE_PENDING",
-    "F": "CROSS_PROJECT_CONTRACT_PASS_LIVE_PROOF_PENDING",
-    "G": "CROSS_CHANNEL_FIXTURE_PASS_LIVE_PROOF_PENDING",
-    "H": "SYNTHETIC_MEDIA_PASS_REAL_EPISODE_PENDING",
+    "E": "EPISODE_NEUTRAL_AND_REPEATABILITY_PASS_REAL_EP002_DEFERRED",
+    "F": "CROSS_PROJECT_CONTRACT_PASS_FINAL_SOURCE_AUDIT_ACTIVE",
+    "G": "CROSS_CHANNEL_FIXTURE_PASS_FINAL_SOURCE_AUDIT_ACTIVE",
+    "H": "RIGHTS_RECORDED_REAL_MEDIA_AND_SYNTHETIC_MEDIA_PASS_REAL_EP002_DEFERRED",
     "I": "FIVE_ROUND_STRESS_PASS",
     "J": "WORKER_ISOLATION_CONTRACT_PASS",
     "K": "ROUTING_AND_COOLDOWN_CONTRACT_PASS",
     "L": "PROVENANCE_AND_SECURITY_CONTRACT_PASS",
     "M": "CONFIG_AND_DOC_CONTRACT_PASS",
     "N": "CODESPACES_CLEAN_DETACHED_QUALIFICATION_PASS",
-    "O": "REPOSITORY_ADVERSARIAL_PASS_REAL_PRODUCTION_FINAL_PENDING"
+    "O": "REPOSITORY_ADVERSARIAL_REGRESSIONS_PASS_FINAL_SOURCE_AUDIT_ACTIVE"
   },
   "remainingBlockers": [
-    "HUMAN_ONLY: the user must deliberately select/approve one supported EP002 production mode and make the canonical real EP002 workspace/job state available; no active build delegation or real episode state exists in the Codespace.",
-    "After that handoff, a qualified independent image-semantic reviewer route is required for the remaining EP002 S15 item.",
-    "Production readiness then requires three complete episodes across two contexts and real S30 evidence."
+    "No HUMAN_ONLY_BLOCK is active. Real EP002 state is deliberately deferred and its absence does not block Build-1 engineering.",
+    "Complete exact-head source-level adversarial review, architecture/bloat audit, and any evidence-driven repair loop.",
+    "Confirm autonomous monitor restart/check-in behavior after the Codespace restart, then rerun affected focused/dependent/broader exact-SHA suites.",
+    "Real EP002 execution and PRODUCTION_PROVEN remain post-integration production evidence and must not be inferred from qualification fixtures or the rights-recorded media corpus."
   ],
-  "lastMeaningfulProgress": "2026-09-01T04:36:00.000Z: exact head d3fc07ec063896ad78e43be059694beb46b44816; stale S12 recovery packet repaired to the verified S02-first B1-004 sequence. Focused readiness/handover tests and full 142/142 hardening pass. Codespace contains no real EP002 job/cursor and no active user-delegated build authority, so protected production-mode selection plus access to canonical real state is now the precise non-substitutable human block.",
-  "lastObservedHead": "d3fc07ec063896ad78e43be059694beb46b44816",
+  "lastMeaningfulProgress": "2026-09-01T12:24:00.000Z: exact head 8dd3daa9f8bc7a58144d202e1986cdd12a7688ca adds rights-recorded real-media integration qualification. Codespaces exact-SHA evidence passed critical 51/51, full offline 143/143 with one explicit live-provider skip, and five-round stress 60/60. User direction is Codex-only; real EP002 is deferred until after integration and is not a Build-1 blocker. Codespace restart preserved the dirty primary lease state and clean detached worktree; the stale owner was canonically reclaimed for continued qualification.",
+  "lastObservedHead": "8dd3daa9f8bc7a58144d202e1986cdd12a7688ca",
   "executionPolicy": {
     "githubHostedActions": "UNAVAILABLE_BY_OWNER_POLICY",
     "furtherHostedRunsAuthorized": false,
@@ -735,11 +750,11 @@
   },
   "headRecordingPolicy": "The branch ref is authoritative. A control file cannot embed the SHA of the commit that contains itself; lastObservedHead records the verified parent before each checkpoint.",
   "activeWorkOwnership": {
-    "primaryWriter": "work-hourly-watchdog-20260901-0426",
-    "codespacesValidationWorker": "same primary writer; direct Work terminal control",
-    "scheduledWriter": "Continue Build-1 Without Actions (recovery watchdog; canonical lease holder for this run)",
+    "primaryWriter": "work-codex-qualify-20260901-1224",
+    "codespacesValidationWorker": "same primary writer; Codex-only direct Work terminal control",
+    "scheduledWriter": "Build-1 Fast Continuation plus Continue Build-1 Without Actions as non-competing recovery layers; every run rechecks the canonical lease",
     "leaseRule": "Canonical AutopilotSupervisor lease at production/jobs/codespace-build1-writer-lease; 900-second timeout; expired heartbeat cannot prove an active writer.",
-    "preservedPrimaryWorktree": "f1f25186161db676b4e2731df9d31316fd61753e with only canonical lease state modified; no local commits ahead; detached exact-head qualification used.",
-    "exactHeadWorktree": "/workspaces/build1-b1004-doc-Dsfqa6 at d3fc07ec063896ad78e43be059694beb46b44816; clean exact-head full hardening 142/142."
+    "preservedPrimaryWorktree": "f1f25186161db676b4e2731df9d31316fd61753e with only canonical lease state modified; no local commits ahead; preserved across Codespace restart.",
+    "exactHeadWorktree": "/workspaces/build1-codex-qualify-iKYiny/repo at 8dd3daa9f8bc7a58144d202e1986cdd12a7688ca; clean exact-head critical 51/51, full 143/143, stress 60/60."
   }
 }

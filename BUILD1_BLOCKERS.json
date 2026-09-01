@@ -1,36 +1,27 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-09-01T04:36:00.000Z",
-  "status": "HUMAN_ONLY_BLOCK",
+  "updatedAt": "2026-09-01T12:24:00.000Z",
+  "status": "RUNNING",
   "blockers": [
     {
-      "id": "B1-BLOCK-001",
-      "severity": "P1",
-      "scope": "live-EP002-S02-S15",
-      "kind": "human-authorization-and-state-access",
-      "summary": "Protected real production cannot start: the user must deliberately select/approve an EP002 production mode and make the canonical real EP002 workspace/job state available. S15 independent semantic review remains the next gated dependency.",
-      "sourceEvidence": "Exact-head Codespace inspection and production-mode contract at d3fc07ec063896ad78e43be059694beb46b44816",
+      "id": "B1-QUAL-001",
+      "severity": "P2",
+      "scope": "final-integration-readiness",
+      "kind": "qualification-gap",
+      "summary": "Final exact-head source-level adversarial review, architecture/bloat audit, and autonomous restart/check-in qualification remain before Build-1 can be marked COMPLETE.",
+      "sourceEvidence": "Exact-head Codespaces qualification at 8dd3daa9f8bc7a58144d202e1986cdd12a7688ca",
       "autonomousNext": [
-        "Do not impersonate the user, manufacture protected production-mode approval, or replace real episode state with fixtures",
-        "After user authorization/state access, canonically declare the selected mode, run npm run resume -- --episode EP002 from the real workspace, and follow the resolver",
-        "At S15 use only a qualified independent semantic reviewer route"
-      ],
-      "humanOnly": true,
-      "currentEvidence": "At d3fc07ec063896ad78e43be059694beb46b44816 the clean Codespace has no real EP002 job/cursor or FINAL_STATUS and build/runtime/build_delegation.json is absent. Production-mode writes require interactive PRODUCTION_AGENT=user or an active user-delegated authority; neither is available. Full hardening remains 142/142 green."
-    },
-    {
-      "id": "B1-BLOCK-002",
-      "severity": "P1",
-      "scope": "remaining-release-proof",
-      "kind": "missing-evidence",
-      "summary": "Exact-head repository, media, recovery and cross-channel fixture qualification is green; production readiness still requires three real complete episodes across two contexts and real S30 evidence.",
-      "autonomousNext": [
-        "Preserve exact current production state and protected approval boundary",
-        "Qualify and execute real S15 semantic review when admissible",
-        "Complete three real episodes across two contexts through S30 without manual state/source surgery"
+        "Audit stage-to-stage, episode-to-episode, project/profile/channel portability and restart contracts against the exact current source",
+        "Create bounded work orders for genuine gaps and repair them with focused, dependent, broader and stress reruns",
+        "Prove the event continuation and hourly watchdog resume without duplicate writers after a stopped Codespace"
       ],
       "humanOnly": false,
-      "currentEvidence": "Codespaces d3fc07ec063896ad78e43be059694beb46b44816: focused readiness/handover tests and full offline hardening 142/142 PASS; real production evidence remains unavailable until B1-BLOCK-001 is cleared."
+      "currentEvidence": "Rights-recorded real-media qualification passed with 26 assets; critical 51/51, full offline 143/143 with one explicit live-provider skip, and five-round stress 60/60 passed at exact head."
     }
-  ]
+  ],
+  "deferredProductionEvidence": {
+    "realEP002": "Deferred until after the user integrates the completed Build-1 branch; absence is not a blocker.",
+    "productionProven": "NOT_YET_PROVEN",
+    "evidenceBoundary": "Fixture, generated, and rights-recorded real-media qualification may prove integration readiness but must never be labeled real EP002 or PRODUCTION_PROVEN."
+  }
 }

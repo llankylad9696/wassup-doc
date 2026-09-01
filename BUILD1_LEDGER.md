@@ -299,3 +299,37 @@ Status: REPOSITORY PASS; HUMAN_ONLY PRODUCTION AUTHORIZATION/STATE HANDOFF REQUI
 - Precise HUMAN_ONLY_BLOCK: the user must deliberately choose/approve one supported EP002 production mode and provide access to the canonical real EP002 workspace/job state. After that single authorization/state handoff, the supervisor can resume autonomously through the remaining S15 and S30 evidence tiers.
 - No GitHub-hosted Actions, paid overage, force push, main modification, or PR #5 merge/retarget was used.
 
+## 2026-09-01 — B1-004 — Codex-only real-media integration qualification and autonomous recovery
+
+Status: IN PROGRESS
+
+User direction:
+
+- Codex-only execution is authorized for Build-1 engineering.
+- Real EP002 is deferred until after user integration; its absence is not a blocker.
+- Lawfully sourced real media, generated media and deterministic fixtures may be used to stress-test and harden the reusable agent.
+- Qualification must not be labeled real EP002 or `PRODUCTION_PROVEN`.
+
+Exact-head evidence at `8dd3daa9f8bc7a58144d202e1986cdd12a7688ca`:
+
+- rights-recorded real-media integration PASS with 26 Pexels-sourced assets: 13 videos and 13 stills;
+- real-video/still plus owned-SFX render packets passed FFprobe identity, ebur128 loudness, silence and peak diagnostics;
+- critical hardening 51/51 PASS;
+- full offline hardening 143/143 PASS, zero failures/timeouts, one explicit live-provider test skipped;
+- five-round stress 60/60 PASS;
+- restart/recovery, repeatability, cross-profile/channel and S15-S30 contract regressions remained green.
+
+Recovery evidence:
+
+- the stopped Codespace was restarted without discarding the dirty primary lease file or clean detached worktree;
+- the prior heartbeat at 2026-09-01T08:56:28.309Z was expired under the 900-second policy and its process was gone after restart;
+- ownership was reclaimed through `AutopilotSupervisor.acquireLease` from the repaired exact-head implementation, not by hand-editing lease state;
+- current canonical owner: `work-codex-qualify-20260901-1224`.
+
+Next:
+
+- complete the final source-level adversarial architecture/bloat audit;
+- repair only evidence-backed gaps and rerun focused/dependent/full/stress suites at the resulting exact SHA;
+- qualify autonomous event/hourly recovery after the Codespace restart;
+- retain real EP002 and `PRODUCTION_PROVEN` as explicit post-integration production evidence.
+
