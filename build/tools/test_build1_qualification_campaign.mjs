@@ -1,0 +1,88 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {
+  collectEvidenceIndex,
+  expectedStageIds,
+  resolveDeclaredEvidence,
+  validateCampaign,
+  validateExecutionMap,
+  writeExecutionPacket,
+} from "./build1_qualification_campaign.mjs";
+
+const stages = expectedStageIds().map((id, index) => ({
+  id,
+  name: `stage-${index + 1}`,
+  script: `stage:${index + 1}`,
+  evidence: index === 0 ? ["videos/EP###/build/a.json"] : [],
+}));
+const map = { schemaVersion: 1, stages };
+assert.equal(validateExecutionMap(map), map);
+assert.throws(() => validateExecutionMap({ schemaVersion: 1, stages: stages.slice(1) }), /contiguous S01-S30/);
+assert.deepEqual(resolveDeclaredEvidence(stages[0], "EP901"), ["videos/EP901/build/a.json"]);
+
+const campaign = {
+  schemaVersion: 1,
+  campaignId: "build1-multi-context-s0-s30-v1",
+  requiredContexts: 2,
+  episodes: [
+    { id: "B1Q-NEWS-001", context: "ctx-a", profile: "source-heavy-news-documentary" },
+    { id: "B1Q-HISTORY-002", context: "ctx-a", profile: "evergreen-history-science" },
+    { id: "B1Q-FINTECH-003", context: "ctx-b", profile: "data-finance-technology" },
+    { id: "B1Q-LIFESTYLE-004", context: "ctx-c", profile: "mixed-lifestyle-product-how-to" },
+    { id: "B1Q-DEGRADE-005", context: "ctx-b", profile: "adversarial-provider-degradation" },
+  ],
+  executionOrder: ["B1Q-NEWS-001", "B1Q-HISTORY-002", "B1Q-FINTECH-003", "B1Q-LIFESTYLE-004", "B1Q-DEGRADE-005"],
+};
+assert.equal(validateCampaign(campaign), campaign);
+assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.slice(0, 4), executionOrder: campaign.executionOrder.slice(0, 4) }), /at least five episodes/);
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "build1-campaign-"));
+try {
+  const evidenceFile = path.join(root, "videos", "EP901", "build", "a.json");
+  fs.mkdirSync(path.dirname(evidenceFile), { recursive: true });
+  fs.writeFileSync(evidenceFile, "{\"ok\":true}\n");
+  const index = collectEvidenceIndex({
+    root,
+    campaignEpisode: campaign.episodes[0],
+    canonicalEpisode: "EP901",
+    map,
+    gitHead: "a".repeat(40),
+  });
+  assert.equal(index.stages.length, 30);
+  assert.equal(index.stages[0].evidencePresent, true);
+  assert.equal(index.stages[0].evidence[0].exists, true);
+  assert.match(index.stages[0].evidence[0].sha256, /^[a-f0-9]{64}$/);
+  assert.deepEqual(index.incompleteEvidenceStages, []);
+
+  fs.unlinkSync(evidenceFile);
+  const incomplete = collectEvidenceIndex({
+    root,
+    campaignEpisode: campaign.episodes[0],
+    canonicalEpisode: "EP901",
+    map,
+  });
+  assert.deepEqual(incomplete.incompleteEvidenceStages, ["S01"]);
+
+  const packet = writeExecutionPacket({
+    root,
+    campaignEpisode: campaign.episodes[0],
+    canonicalEpisode: "EP901",
+    gitHead: "b".repeat(40),
+    command: ["npm", "run", "autopilot", "--", "--canary"],
+    expectedEvidencePath: "build/qualification/evidence-index.json",
+    recoveryCommand: "npm run autopilot -- --canary",
+  });
+  assert.equal(packet.packet.status, "RUNNING");
+  assert.equal(packet.packet.canonicalEpisode, "EP901");
+  assert.equal(fs.existsSync(packet.file), true);
+  const persisted = JSON.parse(fs.readFileSync(packet.file, "utf8"));
+  assert.equal(persisted.gitHead, "b".repeat(40));
+  assert.deepEqual(persisted.command, ["npm", "run", "autopilot", "--", "--canary"]);
+} finally {
+  fs.rmSync(root, { recursive: true, force: true });
+}
+
+console.log("build1 qualification campaign runner tests passed");
