@@ -71,7 +71,7 @@ put(`production/jobs/${jobDir}/script.md`, "fixture");
 const jobFile = path.join(root, "production/jobs", jobDir, "job.json");
 const before = fs.readFileSync(jobFile);
 put(`production/jobs/${jobDir}/.supervisor-lease/owner.json`, {instanceId: "other-live-instance", pid: 999999, heartbeatAt: "2026-08-11T16:19:59.000Z"});
-const contender = new AutopilotSupervisor({root, executor: {}, reasoningAdapter: {}, instanceId: "contender", gitHead: authority.commit, isProcessAlive: () => true});
+const contender = new AutopilotSupervisor({root, executor: {}, reasoningAdapter: {}, instanceId: "contender", gitHead: authority.commit, now: () => Date.parse("2026-08-11T16:20:10.000Z"), isProcessAlive: () => true});
 assert.equal(contender.run().status, "leased", "blocked contender reports leased");
 assert.deepEqual(fs.readFileSync(jobFile), before, "blocked contender leaves terminal job byte-identical");
 const afterBlocked = JSON.parse(fs.readFileSync(jobFile));
