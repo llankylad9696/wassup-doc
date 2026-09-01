@@ -10,6 +10,14 @@
     "S01",
     "S30"
   ],
+  "runner": {
+    "path": "build/tools/build1_qualification_campaign.mjs",
+    "test": "build/tools/test_build1_qualification_campaign.mjs",
+    "evidenceRoot": "build/qualification/build1-multi-context-s0-s30-v1",
+    "invocation": "node build/tools/build1_qualification_campaign.mjs run --episode-id <B1Q-ID> --canonical-episode <EP###> --max-stages 30",
+    "canonicalEngine": "npm run autopilot -- --canary --max-stages N",
+    "note": "The runner invokes the canonical autopilot engine and indexes declared S01-S30 evidence. It never hand-edits stage completion or production proof."
+  },
   "sharedAcceptance": [
     "unique episode and job identities",
     "actual canonical stage contracts S0/S01-S30; no bypassed difficult stages",
@@ -24,6 +32,7 @@
   "episodes": [
     {
       "id": "B1Q-NEWS-001",
+      "canonicalEpisode": "EP901",
       "context": "build1-documentary-news",
       "profile": "source-heavy-news-documentary",
       "media": [
@@ -31,10 +40,11 @@
         "generated"
       ],
       "restartInjection": null,
-      "status": "PENDING"
+      "status": "READY"
     },
     {
       "id": "B1Q-HISTORY-002",
+      "canonicalEpisode": "EP902",
       "context": "build1-documentary-news",
       "profile": "evergreen-history-science",
       "media": [
@@ -49,6 +59,7 @@
     },
     {
       "id": "B1Q-FINTECH-003",
+      "canonicalEpisode": "EP903",
       "context": "build1-finance-tech",
       "profile": "data-finance-technology",
       "media": [
@@ -61,6 +72,7 @@
     },
     {
       "id": "B1Q-LIFESTYLE-004",
+      "canonicalEpisode": "EP904",
       "context": "build1-lifestyle-howto",
       "profile": "mixed-lifestyle-product-how-to",
       "media": [
@@ -76,6 +88,7 @@
     },
     {
       "id": "B1Q-DEGRADE-005",
+      "canonicalEpisode": "EP905",
       "context": "build1-finance-tech",
       "profile": "adversarial-provider-degradation",
       "media": [
@@ -111,9 +124,10 @@
     "require": "isolated workspaces, distinct jobs, canonical single-writer integration, no shared mutable episode artifacts"
   },
   "current": {
-    "stage": "CAMPAIGN_SETUP",
+    "stage": "RUNNER_IMPLEMENTED_EXECUTION_READY",
     "activeEpisode": "B1Q-NEWS-001",
-    "next": "Build reusable campaign runner that invokes canonical intake and stage contracts, emits one evidence index per episode, and fails if any stage is skipped or identity/provenance crosses contexts."
+    "canonicalEpisode": "EP901",
+    "next": "Seed the isolated EP901 qualification workspace/job with source-heavy rights-cleared inputs, run the campaign runner through canonical autopilot, and persist the execution packet/evidence index."
   },
   "historicalEvidence": {
     "head": "0eb8c8fcbd35b641c29b5e276c1c7011785cc403",
