@@ -273,3 +273,15 @@ Status: REPOSITORY/PROVIDER-FREE PASS; REAL PRODUCTION PROOF PENDING
 - Explicit EP002 resume and cursor refresh failed closed at S02 because production mode is undeclared. No episode completion, protected approval, or semantic-review evidence was manufactured.
 - The authoritative readiness registry still requires three complete episodes across two contexts, zero manual state/source edits, no unbounded retries, and no false completion. Real S15 semantic review and real S30 delivery remain open.
 - No GitHub-hosted Actions workflow was dispatched or rerun.
+
+## 2026-09-01 — Expired-heartbeat lease repair and exact-head qualification
+
+- Starting remote head: `f1f25186161db676b4e2731df9d31316fd61753e`; repaired candidate and exact qualification head: `9fee2287da786acf13b741ce8066317a34c00187`.
+- Reproduced the canonical concurrency defect: an expired 900-second heartbeat was still treated as owned when the recorded PID appeared live. A stale heartbeat alone can no longer prove an active writer.
+- Repair chain: `f4a26da9` corrected lease acquisition semantics; `7a098eda` added stale unreclaimed live-PID regression coverage; `9624ee6f` and `8cfea69b` aligned supervisor assertions; `9fee2287` made the Defect 008 fresh-lease fixture deterministic without weakening malformed-release protection.
+- Exact-head focused qualification passed: lease PID reuse, autopilot supervisor, supervisor policy, recovery/resume, and Defect 008 regressions.
+- Exact-head critical hardening passed: **50/50**, zero failures/timeouts.
+- Exact-head full hardening passed in a clean detached Codespace worktree: **142/142**, zero failures, zero timeouts, one explicit live-provider test skipped; elapsed 49.14 seconds.
+- The preserved primary Codespace worktree remains at `f1f25186161db676b4e2731df9d31316fd61753e`, five commits behind at inspection, with only canonical lease state modified and no commits ahead. Validation was attributed only to the clean detached exact SHA.
+- Acceptance reconciliation: B1-003, B1-005, B1-006 and B1-007 are complete from exact-head repository evidence. B1-004 remains substantive for real production-mode S02, qualified independent S15 semantic review, three complete episodes across two contexts, real S30 evidence, and final production adversarial qualification.
+- No GitHub-hosted Actions, paid overage, force push, main modification, or PR #5 merge/retarget was used.
