@@ -8,7 +8,7 @@ on:
       - 'build/recovery_events/**'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: build1-ep901-${{ github.event.pull_request.head.sha }}
@@ -17,6 +17,8 @@ concurrency:
 jobs:
   ep901-canonical-qualification:
     if: github.event.pull_request.head.ref == 'Build-1' && github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -100,69 +102,63 @@ jobs:
           echo "EP901 runner exit: ${{ steps.execute.outputs.exit_code }}"
           find build/qualification/build1-multi-context-s0-s30-v1/B1Q-NEWS-001 -maxdepth 1 -type f -print 2>/dev/null | sort || true
           git status --porcelain=v1 --untracked-files=all || true
-      - name: Publish terminal recovery/completion event
-        if: always()
+
+  publish-terminal-event:
+    if: always() && github.event.pull_request.head.ref == 'Build-1' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: ep901-canonical-qualification
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+      RUN_ID: ${{ github.run_id }}
+      RUN_ATTEMPT: ${{ github.run_attempt }}
+      QUALIFICATION_RESULT: ${{ needs.ep901-canonical-qualification.result }}
+    steps:
+      - name: Publish append-only terminal recovery/completion event
         shell: bash
-        env:
-          SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
-          RUN_ID: ${{ github.run_id }}
-          RUN_ATTEMPT: ${{ github.run_attempt }}
-          JOB_STATUS: ${{ job.status }}
-          EXECUTE_EXIT: ${{ steps.execute.outputs.exit_code }}
         run: |
           set -euo pipefail
-          git fetch origin Build-1
-          remote_sha="$(git rev-parse origin/Build-1)"
+          git init relay
+          cd relay
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          git fetch --depth=1 origin Build-1
+          remote_sha="$(git rev-parse FETCH_HEAD)"
           if [ "$remote_sha" != "$SOURCE_SHA" ]; then
             echo "Build-1 advanced to $remote_sha; skip terminal signal because newer head already wakes continuation."
             exit 0
           fi
+          git checkout --detach FETCH_HEAD
           event_id="gha-${RUN_ID}-${RUN_ATTEMPT}-ep901"
-          tmp="$(mktemp -d)"
-          git worktree add --detach "$tmp" "origin/Build-1"
-          trap 'git worktree remove --force "$tmp" >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
-          cd "$tmp"
-          mkdir -p build/recovery_events
           event_path="build/recovery_events/${event_id}.json"
+          mkdir -p build/recovery_events
           if [ -e "$event_path" ]; then
             echo "Event $event_id already exists; replay is idempotent."
             exit 0
           fi
           python - <<'PY'
           import json, os, pathlib, datetime
-          status=os.environ.get('JOB_STATUS') or 'unknown'
-          exit_code=os.environ.get('EXECUTE_EXIT') or None
-          source=os.environ['SOURCE_SHA']
-          run_id=os.environ['RUN_ID']
-          attempt=os.environ['RUN_ATTEMPT']
+          result=os.environ.get('QUALIFICATION_RESULT') or 'unknown'
+          source=os.environ['SOURCE_SHA']; run_id=os.environ['RUN_ID']; attempt=os.environ['RUN_ATTEMPT']
           event_id=f"gha-{run_id}-{attempt}-ep901"
           payload={
-            'schemaVersion':1,
-            'eventId':event_id,
-            'kind':'terminal-job-event',
-            'sourceSha':source,
-            'workflow':'Build-1 EP901 qualification',
-            'runId':run_id,
-            'runAttempt':attempt,
-            'episodeId':'B1Q-NEWS-001',
-            'canonicalEpisode':'EP901',
-            'stage':'S0-S30-qualification',
-            'status':status,
-            'exitCode':exit_code,
-            'emittedAt':datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            'schemaVersion':1,'eventId':event_id,'kind':'terminal-job-event','sourceSha':source,
+            'workflow':'Build-1 EP901 qualification','runId':run_id,'runAttempt':attempt,
+            'episodeId':'B1Q-NEWS-001','canonicalEpisode':'EP901','stage':'S0-S30-qualification',
+            'status':result,'emittedAt':datetime.datetime.now(datetime.timezone.utc).isoformat(),
             'repairBriefGlobs':['build/repair_briefs/EP901-*.json'],
             'evidencePaths':['build/qualification/build1-multi-context-s0-s30-v1/B1Q-NEWS-001/evidence-index.json','build/qualification/build1-multi-context-s0-s30-v1/B1Q-NEWS-001/execution-receipt.json'],
-            'nextAction':('classify terminal failure; reproduce -> root cause -> regression -> repair -> exact-SHA rerun -> resume' if status!='success' else 'classify completion evidence and continue next required campaign work'),
+            'nextAction':('classify terminal failure; reproduce -> root cause -> regression -> repair -> exact-SHA rerun -> resume' if result!='success' else 'classify completion evidence and continue next required campaign work'),
             'consumer':'Build-1 Fast Continuation',
             'antiLoop':{'signalOnly':True,'sourceHeadMustMatch':True,'qualificationWorkflowPathsIgnored':['build/recovery_events/**']}
           }
-          p=pathlib.Path('build/recovery_events')/f'{event_id}.json'
-          p.write_text(json.dumps(payload,indent=2)+'\n')
+          pathlib.Path('build/recovery_events',f'{event_id}.json').write_text(json.dumps(payload,indent=2)+'\n')
           PY
           git config user.name "build1-recovery-relay"
           git config user.email "build1-recovery-relay@users.noreply.github.com"
           git add "$event_path"
           git commit -m "signal(build): terminal EP901 qualification event ${event_id}"
-          git fetch origin Build-1
-          test "$(git rev-parse origin/Build-1)" = "$SOURCE_SHA" || { echo "Build-1 advanced during signal preparation; skip push."; exit 0; }
+          git fetch --depth=1 origin Build-1
+          test "$(git rev-parse FETCH_HEAD)" = "$SOURCE_SHA" || { echo "Build-1 advanced during signal preparation; skip push."; exit 0; }
           git push origin HEAD:Build-1
