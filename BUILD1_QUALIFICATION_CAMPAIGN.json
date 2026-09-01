@@ -40,7 +40,7 @@
         "generated"
       ],
       "restartInjection": null,
-      "status": "READY"
+      "status": "RUNNING"
     },
     {
       "id": "B1Q-HISTORY-002",
@@ -124,10 +124,11 @@
     "require": "isolated workspaces, distinct jobs, canonical single-writer integration, no shared mutable episode artifacts"
   },
   "current": {
-    "stage": "RUNNER_IMPLEMENTED_EXECUTION_READY",
+    "stage": "EP901_EXECUTION_REQUESTED",
     "activeEpisode": "B1Q-NEWS-001",
     "canonicalEpisode": "EP901",
-    "next": "Seed the isolated EP901 qualification workspace/job with source-heavy rights-cleared inputs, run the campaign runner through canonical autopilot, and persist the execution packet/evidence index."
+    "executionRoute": "Build-1-watch-base pull-request GitHub-hosted qualification executor",
+    "next": "Run the seeded EP901 qualification workspace through the canonical S0-S30 campaign runner, retain the first real execution boundary/evidence, repair any defect, and advance the evidence index."
   },
   "historicalEvidence": {
     "head": "0eb8c8fcbd35b641c29b5e276c1c7011785cc403",
