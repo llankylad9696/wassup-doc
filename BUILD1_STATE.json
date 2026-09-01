@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-31T14:25:00Z",
+  "updatedAt": "2026-09-01T03:32:44.905Z",
   "status": "RUNNING",
   "base": {
     "branch": "codex/overnight-p1-repairs",
@@ -207,16 +207,16 @@
     "Real current-engine S30 delivery and final adversarial production qualification remain outstanding."
   ],
   "openWorkOrders": [
-    "B1-003",
-    "B1-004",
-    "B1-005",
-    "B1-006",
-    "B1-007"
+    "B1-004"
   ],
   "completedWorkOrders": [
     "B1-000",
     "B1-001",
     "B1-002",
+    "B1-003",
+    "B1-005",
+    "B1-006",
+    "B1-007",
     "B1-008",
     "B1-009",
     "B1-010",
@@ -485,6 +485,20 @@
         "cross-channel synthetic regression passed with episode-neutral fixture"
       ],
       "limitation": "Repository and provider-free evidence is green. Real production mode, qualified S15 semantic review, three complete episodes/two contexts, and real S30 evidence remain unproven."
+    },
+    {
+      "runner": "GitHub Codespaces operated directly through Work cloud browser",
+      "evidenceOnly": false,
+      "result": "EXACT_HEAD_FULL_HARDENING_PASS",
+      "head": "9fee2287da786acf13b741ce8066317a34c00187",
+      "coverage": [
+        "expired-heartbeat lease reclaim regression",
+        "malformed release safeguards",
+        "focused supervisor and Defect 008 regressions",
+        "critical hardening: 50/50 passed",
+        "full offline hardening: 142/142 passed, zero failures/timeouts, one explicit live-provider test skipped"
+      ],
+      "limitation": "Repository-side qualification is green. B1-004 remains open for real production-mode S02, qualified independent S15 semantic review, three complete episodes across two contexts, and real S30 evidence."
     }
   ],
   "failures": [
@@ -579,6 +593,11 @@
       "workOrder": "B1-024",
       "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
       "detail": "Composition generation now loads the canonical transition policy and validates every emitted accent against configured family eligibility, episode density, per-family ceilings and minimum separation before publishing the render plan."
+    },
+    {
+      "workOrder": "B1-LEASE-EXPIRED-HEARTBEAT",
+      "status": "IMPLEMENTED_AND_EXACT_HEAD_QUALIFIED",
+      "detail": "AutopilotSupervisor lease acquisition now treats heartbeat expiry as authoritative even when an old PID still appears live; fresh-heartbeat PID protection and malformed-release safeguards remain intact. Regression and complete 142-test suite pass at 9fee2287da786acf13b741ce8066317a34c00187."
     }
   ],
   "validationEvidence": [
@@ -621,6 +640,11 @@
       "kind": "real-production-boundary",
       "result": "FAIL_CLOSED_EXPECTED",
       "detail": "Explicit EP002 resume/refresh stopped at S02 because production mode is undeclared; no episode identity or completion was guessed."
+    },
+    {
+      "kind": "expired-heartbeat-reclaim",
+      "result": "PASS",
+      "detail": "At 9fee2287da786acf13b741ce8066317a34c00187: focused lease/supervisor/Defect 008 regressions passed, critical 50/50 passed, and full hardening 142/142 passed with zero failures/timeouts."
     }
   ],
   "providerLimitations": [
@@ -651,8 +675,8 @@
     "A qualified independent image-semantic reviewer route is required for the remaining EP002 S15 item.",
     "Production readiness requires three complete episodes across two contexts and real S30 evidence."
   ],
-  "lastMeaningfulProgress": "2026-08-31T14:25:00Z: exact remote aef592c0da74f7376075fe147eda5cb888165f4b; full 142/142, stress 60/60, media 14/14, recovery/portability 13/13 and provider-free S15/S30 acceptance all pass in Codespaces; FFmpeg/ffprobe proven; EP002 recovery now precisely fails closed at undeclared S02 production mode.",
-  "lastObservedHead": "aef592c0da74f7376075fe147eda5cb888165f4b",
+  "lastMeaningfulProgress": "2026-09-01T03:32:44.905Z: exact remote 9fee2287da786acf13b741ce8066317a34c00187; expired-heartbeat takeover semantics repaired and exact-head focused, critical 50/50, and full 142/142 suites pass. Repository-side B1-003/B1-005/B1-006/B1-007 acceptance is complete; B1-004 real-production proof remains open.",
+  "lastObservedHead": "9fee2287da786acf13b741ce8066317a34c00187",
   "executionPolicy": {
     "githubHostedActions": "UNAVAILABLE_BY_OWNER_POLICY",
     "furtherHostedRunsAuthorized": false,
@@ -706,10 +730,11 @@
   },
   "headRecordingPolicy": "The branch ref is authoritative. A control file cannot embed the SHA of the commit that contains itself; lastObservedHead records the verified parent before each checkpoint.",
   "activeWorkOwnership": {
-    "primaryWriter": "work-cloud-browser direct Codespace operator",
+    "primaryWriter": "work-hourly-watchdog-20260901-0328",
     "codespacesValidationWorker": "same primary writer; direct terminal execution without Copilot dependency",
-    "scheduledWriter": "Continue Build-1 Without Actions (recovery watchdog only; must stand down while canonical 900-second lease is fresh)",
-    "leaseRule": "Canonical AutopilotSupervisor lease at production/jobs/codespace-build1-writer-lease; instance work-cloud-browser; heartbeat every 300 seconds; 900-second timeout.",
-    "copilotOverlay": "15-file Keep/Undo overlay remains untouched; authoritative on-disk state is independently preserved and classified."
+    "scheduledWriter": "Continue Build-1 Without Actions (recovery watchdog; canonical lease holder for this run)",
+    "leaseRule": "Canonical AutopilotSupervisor lease at production/jobs/codespace-build1-writer-lease; 900-second timeout; expired heartbeat cannot prove an active writer.",
+    "preservedPrimaryWorktree": "f1f25186161db676b4e2731df9d31316fd61753e with only canonical lease state modified; no local commits ahead; detached exact-head qualification used.",
+    "exactHeadWorktree": "/workspaces/build1-qual-6r8Teo at 9fee2287da786acf13b741ce8066317a34c00187; clean before and after full qualification."
   }
 }
