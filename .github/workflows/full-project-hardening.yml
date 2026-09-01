@@ -117,3 +117,65 @@ jobs:
             Write-Host $status
             throw 'Node 24 compatibility regression mutated or created repository source.'
           }
+
+  build1-ep901-qualification:
+    name: Build-1 EP901 canonical qualification
+    if: github.event_name == 'pull_request' && github.head_ref == 'Build-1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CI: "1"
+      PRODUCTION_AGENT: agent
+      NODE_NO_WARNINGS: "1"
+      BUILD1_QUALIFICATION_CAMPAIGN_ID: build1-multi-context-s0-s30-v1
+      BUILD1_QUALIFICATION_EPISODE_ID: B1Q-NEWS-001
+      BUILD1_QUALIFICATION_CANONICAL_EPISODE: EP901
+    steps:
+      - name: Checkout exact PR head
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - name: Setup Node 24
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Record exact qualification head
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "QUALIFICATION_HEAD=$(git rev-parse HEAD)"
+          git status --porcelain=v1 --untracked-files=all
+      - name: Seed isolated EP901 qualification inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          node build/tools/seed_build1_qualification_episode.mjs --episode-id B1Q-NEWS-001 | tee /tmp/build1-ep901-seed.log
+          test -s build/qualification/build1-multi-context-s0-s30-v1/B1Q-NEWS-001/seed-receipt.json
+          cat build/qualification/build1-multi-context-s0-s30-v1/B1Q-NEWS-001/seed-receipt.json
+      - name: Run EP901 through canonical campaign runner
+        id: ep901
+        shell: bash
+        run: |
+          set -uo pipefail
+          node build/tools/build1_qualification_campaign.mjs run --episode-id B1Q-NEWS-001 --canonical-episode EP901 --max-stages 30 2>&1 | tee /tmp/build1-ep901-run.log
+          status=${PIPESTATUS[0]}
+          echo "exit_code=$status" >> "$GITHUB_OUTPUT"
+          echo "--- execution packet ---"
+          cat build/qualification/build1-multi-context-s0-s30-v1/B1Q-NEWS-001/execution-packet.json 2>/dev/null || true
+          echo "--- execution receipt ---"
+          cat build/qualification/build1-multi-context-s0-s30-v1/B1Q-NEWS-001/execution-receipt.json 2>/dev/null || true
+          echo "--- evidence index ---"
+          cat build/qualification/build1-multi-context-s0-s30-v1/B1Q-NEWS-001/evidence-index.json 2>/dev/null || true
+          exit "$status"
+      - name: Print EP901 qualification state on success or failure
+        if: always()
+        shell: bash
+        run: |
+          echo "EP901 runner exit code: ${{ steps.ep901.outputs.exit_code }}"
+          echo "--- qualification files ---"
+          find build/qualification/build1-multi-context-s0-s30-v1/B1Q-NEWS-001 -maxdepth 1 -type f -print 2>/dev/null | sort || true
+          echo "--- final working tree ---"
+          git status --porcelain=v1 --untracked-files=all || true
