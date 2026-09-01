@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-31T14:25:00Z",
-  "status": "ACTIVE",
+  "updatedAt": "2026-09-01T04:36:00.000Z",
+  "status": "HUMAN_ONLY_BLOCK",
   "blockers": [
     {
       "id": "B1-BLOCK-001",
       "severity": "P1",
-      "scope": "live-EP002-S15",
-      "kind": "external-capability",
-      "summary": "EP002 real production is stopped at undeclared S02 production mode and still requires one qualified independent image-semantic review before S15 may close.",
-      "sourceEvidence": "FINAL_STATUS.json and HANDOVER_README.md at base SHA",
+      "scope": "live-EP002-S02-S15",
+      "kind": "human-authorization-and-state-access",
+      "summary": "Protected real production cannot start: the user must deliberately select/approve an EP002 production mode and make the canonical real EP002 workspace/job state available. S15 independent semantic review remains the next gated dependency.",
+      "sourceEvidence": "Exact-head Codespace inspection and production-mode contract at d3fc07ec063896ad78e43be059694beb46b44816",
       "autonomousNext": [
-        "Continue provider-independent audits and adversarial qualification",
-        "Do not impersonate the user or manufacture protected production-mode approval",
-        "When a valid production mode exists, resume the exact EP002 cursor and use only a qualified independent semantic reviewer route"
+        "Do not impersonate the user, manufacture protected production-mode approval, or replace real episode state with fixtures",
+        "After user authorization/state access, canonically declare the selected mode, run npm run resume -- --episode EP002 from the real workspace, and follow the resolver",
+        "At S15 use only a qualified independent semantic reviewer route"
       ],
-      "humanOnly": false,
-      "currentEvidence": "Explicit EP002 resume/refresh at aef592c0da74f7376075fe147eda5cb888165f4b failed closed: production mode is not declared; no completion was guessed."
+      "humanOnly": true,
+      "currentEvidence": "At d3fc07ec063896ad78e43be059694beb46b44816 the clean Codespace has no real EP002 job/cursor or FINAL_STATUS and build/runtime/build_delegation.json is absent. Production-mode writes require interactive PRODUCTION_AGENT=user or an active user-delegated authority; neither is available. Full hardening remains 142/142 green."
     },
     {
       "id": "B1-BLOCK-002",
@@ -30,7 +30,7 @@
         "Complete three real episodes across two contexts through S30 without manual state/source surgery"
       ],
       "humanOnly": false,
-      "currentEvidence": "Codespaces aef592c0da74f7376075fe147eda5cb888165f4b: full 142/142, stress 60/60, media 14/14, recovery/portability 13/13, provider-free S15/S30 acceptance PASS."
+      "currentEvidence": "Codespaces d3fc07ec063896ad78e43be059694beb46b44816: focused readiness/handover tests and full offline hardening 142/142 PASS; real production evidence remains unavailable until B1-BLOCK-001 is cleared."
     }
   ]
 }
