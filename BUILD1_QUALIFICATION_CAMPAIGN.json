@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "campaignId": "build1-multi-context-s0-s30-v1",
+  "status": "RUNNING",
+  "truthBoundary": "Integration-readiness qualification only. Never label these runs real EP002 or PRODUCTION_PROVEN.",
+  "requiredContexts": 2,
+  "requiredEpisodes": 5,
+  "stageRange": [
+    "S0",
+    "S01",
+    "S30"
+  ],
+  "sharedAcceptance": [
+    "unique episode and job identities",
+    "actual canonical stage contracts S0/S01-S30; no bypassed difficult stages",
+    "stage-to-stage provenance, artifact hashes, stage journal and checkpoint identity",
+    "source/media rights or generated/fixture provenance",
+    "narration, audio, captions, timing, render and final media QA",
+    "ffprobe, loudness, silence, peak, contact sheet/keyframes and subtitle diagnostics",
+    "delivery package, repeatability, stale-cache invalidation and cross-episode bleed checks",
+    "provider degradation/rate-limit behavior and bounded recovery",
+    "sequential runs plus safe concurrency isolation"
+  ],
+  "episodes": [
+    {
+      "id": "B1Q-NEWS-001",
+      "context": "build1-documentary-news",
+      "profile": "source-heavy-news-documentary",
+      "media": [
+        "rights-cleared-real",
+        "generated"
+      ],
+      "restartInjection": null,
+      "status": "PENDING"
+    },
+    {
+      "id": "B1Q-HISTORY-002",
+      "context": "build1-documentary-news",
+      "profile": "evergreen-history-science",
+      "media": [
+        "public-domain-or-rights-cleared-real",
+        "generated"
+      ],
+      "restartInjection": {
+        "afterStage": "S09",
+        "proof": "resume exact unfinished media-plan work without duplicate publication"
+      },
+      "status": "PENDING"
+    },
+    {
+      "id": "B1Q-FINTECH-003",
+      "context": "build1-finance-tech",
+      "profile": "data-finance-technology",
+      "media": [
+        "deterministic-data-fixtures",
+        "generated",
+        "rights-cleared-real"
+      ],
+      "restartInjection": null,
+      "status": "PENDING"
+    },
+    {
+      "id": "B1Q-LIFESTYLE-004",
+      "context": "build1-lifestyle-howto",
+      "profile": "mixed-lifestyle-product-how-to",
+      "media": [
+        "rights-cleared-real",
+        "generated",
+        "owned-audio"
+      ],
+      "restartInjection": {
+        "afterStage": "S25",
+        "proof": "resume final assembly/QA without replay corruption or duplicate writer"
+      },
+      "status": "PENDING"
+    },
+    {
+      "id": "B1Q-DEGRADE-005",
+      "context": "build1-finance-tech",
+      "profile": "adversarial-provider-degradation",
+      "media": [
+        "deterministic-fixtures",
+        "safe-provider-mocks"
+      ],
+      "faults": [
+        "429 rate limit",
+        "provider timeout",
+        "stale cache",
+        "interrupted checkpoint",
+        "worker restart"
+      ],
+      "restartInjection": {
+        "afterStage": "S15",
+        "proof": "resume the exact semantic-review dependency with bounded backoff and no cross-episode bleed"
+      },
+      "status": "PENDING"
+    }
+  ],
+  "executionOrder": [
+    "B1Q-NEWS-001",
+    "B1Q-HISTORY-002",
+    "B1Q-FINTECH-003",
+    "B1Q-LIFESTYLE-004",
+    "B1Q-DEGRADE-005"
+  ],
+  "concurrencyPacket": {
+    "afterSequentialBaseline": [
+      "B1Q-HISTORY-002",
+      "B1Q-FINTECH-003"
+    ],
+    "require": "isolated workspaces, distinct jobs, canonical single-writer integration, no shared mutable episode artifacts"
+  },
+  "current": {
+    "stage": "CAMPAIGN_SETUP",
+    "activeEpisode": "B1Q-NEWS-001",
+    "next": "Build reusable campaign runner that invokes canonical intake and stage contracts, emits one evidence index per episode, and fails if any stage is skipped or identity/provenance crosses contexts."
+  },
+  "historicalEvidence": {
+    "head": "0eb8c8fcbd35b641c29b5e276c1c7011785cc403",
+    "focusedPasses": [
+      "test_zero_touch_delivery.mjs",
+      "test_cross_channel_portability.mjs",
+      "test_recovery_resume.mjs"
+    ],
+    "note": "These exact-head passes are prerequisites only; they do not satisfy the front-to-back campaign."
+  }
+}
