@@ -1,0 +1,267 @@
+#!/usr/bin/env node
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const ROOT = process.cwd();
+const CAMPAIGN_FILE = "BUILD1_QUALIFICATION_CAMPAIGN.json";
+const MAP_FILE = "production/EXECUTION_MAP.json";
+const JOURNAL_FILE = "build/stage_journal.json";
+const QUALIFICATION_ROOT = "build/qualification/build1-multi-context-s0-s30-v1";
+const REQUIRED_PROFILES = new Set([
+  "source-heavy-news-documentary",
+  "evergreen-history-science",
+  "data-finance-technology",
+  "mixed-lifestyle-product-how-to",
+  "adversarial-provider-degradation",
+]);
+
+const norm = value => String(value || "").replaceAll("\\", "/").replace(/^\.\//, "");
+const iso = () => new Date().toISOString();
+const readJson = file => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+const sha256 = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const atomicJson = (file, value) => {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`);
+  fs.renameSync(tmp, file);
+};
+
+export function expectedStageIds() {
+  return Array.from({ length: 30 }, (_, index) => `S${String(index + 1).padStart(2, "0")}`);
+}
+
+export function validateExecutionMap(map) {
+  if (!map || map.schemaVersion !== 1 || !Array.isArray(map.stages)) throw new Error("execution map schema is invalid");
+  const ids = map.stages.map(stage => String(stage?.id || ""));
+  const expected = expectedStageIds();
+  if (ids.length !== expected.length || ids.some((id, index) => id !== expected[index])) {
+    throw new Error(`execution map must expose contiguous S01-S30 stages; got ${ids.join(",")}`);
+  }
+  for (const stage of map.stages) {
+    if (typeof stage.script !== "string" || !stage.script.trim()) throw new Error(`${stage.id} has no canonical package script`);
+    if (!Array.isArray(stage.evidence)) throw new Error(`${stage.id} has no evidence declaration`);
+  }
+  return map;
+}
+
+export function validateCampaign(campaign) {
+  if (!campaign || campaign.schemaVersion !== 1 || campaign.campaignId !== "build1-multi-context-s0-s30-v1") {
+    throw new Error("qualification campaign identity/schema mismatch");
+  }
+  if (!Array.isArray(campaign.episodes) || campaign.episodes.length < 5) throw new Error("qualification campaign requires at least five episodes");
+  const ids = new Set();
+  const profiles = new Set();
+  const contexts = new Set();
+  for (const episode of campaign.episodes) {
+    if (!episode?.id || ids.has(episode.id)) throw new Error("qualification episode IDs must be unique");
+    ids.add(episode.id);
+    profiles.add(String(episode.profile || ""));
+    contexts.add(String(episode.context || ""));
+  }
+  for (const profile of REQUIRED_PROFILES) if (!profiles.has(profile)) throw new Error(`qualification campaign missing required profile ${profile}`);
+  if (contexts.size < Number(campaign.requiredContexts || 0) || contexts.size < 2) throw new Error("qualification campaign does not span the required contexts");
+  if (!Array.isArray(campaign.executionOrder) || campaign.executionOrder.length !== campaign.episodes.length) throw new Error("qualification execution order is incomplete");
+  if (campaign.executionOrder.some(id => !ids.has(id)) || new Set(campaign.executionOrder).size !== ids.size) throw new Error("qualification execution order must cover every episode exactly once");
+  return campaign;
+}
+
+export function resolveDeclaredEvidence(stage, episode) {
+  return (stage.evidence || []).map(value => norm(String(value).replaceAll("EP###", episode)));
+}
+
+export function collectEvidenceIndex({ root = ROOT, campaignEpisode, canonicalEpisode, map, gitHead = null } = {}) {
+  if (!campaignEpisode?.id) throw new Error("campaign episode is required");
+  if (!/^EP\d{3}$/.test(String(canonicalEpisode || ""))) throw new Error("canonical episode must match EP###");
+  const stages = map.stages.map(stage => {
+    const declared = resolveDeclaredEvidence(stage, canonicalEpisode);
+    const evidence = declared.map(relative => {
+      const file = path.join(root, relative);
+      if (!fs.existsSync(file)) return { path: relative, exists: false, sha256: null, bytes: null };
+      const stat = fs.statSync(file);
+      if (stat.isDirectory()) return { path: relative, exists: true, kind: "directory", sha256: null, bytes: null };
+      return { path: relative, exists: true, kind: "file", sha256: sha256(file), bytes: stat.size };
+    });
+    return {
+      id: stage.id,
+      name: stage.name,
+      script: stage.script,
+      evidence,
+      evidencePresent: evidence.length === 0 ? true : evidence.every(row => row.exists),
+    };
+  });
+  let journal = null;
+  const journalFile = path.join(root, JOURNAL_FILE);
+  if (fs.existsSync(journalFile)) {
+    try { journal = readJson(journalFile); } catch { journal = { malformed: true }; }
+  }
+  return {
+    schemaVersion: 1,
+    campaignId: "build1-multi-context-s0-s30-v1",
+    campaignEpisodeId: campaignEpisode.id,
+    canonicalEpisode,
+    context: campaignEpisode.context,
+    profile: campaignEpisode.profile,
+    capturedAt: iso(),
+    gitHead,
+    truthBoundary: "Integration-readiness qualification only; never real EP002 or PRODUCTION_PROVEN.",
+    stages,
+    journal: journal ? {
+      schemaVersion: journal.schemaVersion ?? null,
+      updatedAt: journal.updatedAt ?? null,
+      activeRunIds: journal.active && typeof journal.active === "object" ? Object.keys(journal.active).sort() : [],
+      historyCount: Array.isArray(journal.history) ? journal.history.length : null,
+      malformed: journal.malformed === true,
+    } : null,
+    completeEvidenceStages: stages.filter(stage => stage.evidencePresent).map(stage => stage.id),
+    incompleteEvidenceStages: stages.filter(stage => !stage.evidencePresent).map(stage => stage.id),
+  };
+}
+
+export function writeExecutionPacket({ root = ROOT, campaignEpisode, canonicalEpisode, gitHead, command, expectedEvidencePath, recoveryCommand } = {}) {
+  const packet = {
+    schemaVersion: 1,
+    campaignId: "build1-multi-context-s0-s30-v1",
+    campaignEpisodeId: campaignEpisode.id,
+    canonicalEpisode,
+    context: campaignEpisode.context,
+    profile: campaignEpisode.profile,
+    gitHead,
+    startedAt: iso(),
+    command,
+    expectedEvidencePath: norm(expectedEvidencePath),
+    recoveryCommand,
+    status: "RUNNING",
+    truthBoundary: "Dummy qualification only; not real EP002 and not PRODUCTION_PROVEN.",
+  };
+  const file = path.join(root, QUALIFICATION_ROOT, campaignEpisode.id, "execution-packet.json");
+  atomicJson(file, packet);
+  return { file, packet };
+}
+
+function gitHead(root = ROOT) {
+  const result = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8", shell: false });
+  if (result.status !== 0) throw new Error(`cannot resolve git HEAD: ${String(result.stderr || result.error?.message || "unknown error").trim()}`);
+  return String(result.stdout || "").trim();
+}
+
+function packageRunner() {
+  if (process.platform === "win32") return { command: "npm.cmd", prefix: [] };
+  return { command: "npm", prefix: [] };
+}
+
+function argsValue(args, name) {
+  const index = args.indexOf(name);
+  return index >= 0 ? args[index + 1] : null;
+}
+
+function episodeFromCampaign(campaign, id) {
+  const row = campaign.episodes.find(episode => episode.id === id);
+  if (!row) throw new Error(`unknown qualification episode ${id}`);
+  return row;
+}
+
+function canonicalEpisodeFor(row, args) {
+  const explicit = argsValue(args, "--canonical-episode");
+  const value = explicit || row.canonicalEpisode;
+  if (!/^EP\d{3}$/.test(String(value || ""))) {
+    throw new Error(`${row.id} requires --canonical-episode EP### (or canonicalEpisode in campaign JSON); qualification IDs must never masquerade as production episode IDs`);
+  }
+  return value;
+}
+
+export function runCampaignEpisode({ root = ROOT, campaign, map, campaignEpisodeId, canonicalEpisode, maxStages = 30, spawn = spawnSync } = {}) {
+  const row = episodeFromCampaign(campaign, campaignEpisodeId);
+  const head = gitHead(root);
+  const evidenceRelative = norm(path.join(QUALIFICATION_ROOT, row.id, "evidence-index.json"));
+  const runner = packageRunner();
+  const commandArgs = ["run", "autopilot", "--", "--canary", "--max-stages", String(maxStages)];
+  const command = [runner.command, ...commandArgs];
+  const recoveryCommand = command.join(" ");
+  const { packet } = writeExecutionPacket({
+    root,
+    campaignEpisode: row,
+    canonicalEpisode,
+    gitHead: head,
+    command,
+    expectedEvidencePath: evidenceRelative,
+    recoveryCommand,
+  });
+  const result = spawn(runner.command, commandArgs, {
+    cwd: root,
+    encoding: "utf8",
+    shell: false,
+    env: {
+      ...process.env,
+      PRODUCTION_AGENT: process.env.PRODUCTION_AGENT || "agent",
+      BUILD1_QUALIFICATION_CAMPAIGN_ID: campaign.campaignId,
+      BUILD1_QUALIFICATION_EPISODE_ID: row.id,
+      BUILD1_QUALIFICATION_CANONICAL_EPISODE: canonicalEpisode,
+    },
+  });
+  const index = collectEvidenceIndex({ root, campaignEpisode: row, canonicalEpisode, map, gitHead: head });
+  const evidenceFile = path.join(root, evidenceRelative);
+  const receipt = {
+    schemaVersion: 1,
+    ...packet,
+    finishedAt: iso(),
+    status: result.status === 0 ? "EXECUTED" : "FAILED",
+    exitCode: result.status,
+    signal: result.signal || null,
+    stdoutTail: String(result.stdout || "").slice(-12000),
+    stderrTail: String(result.stderr || "").slice(-12000),
+    evidenceIndexPath: evidenceRelative,
+    incompleteEvidenceStages: index.incompleteEvidenceStages,
+  };
+  atomicJson(evidenceFile, index);
+  atomicJson(path.join(root, QUALIFICATION_ROOT, row.id, "execution-receipt.json"), receipt);
+  return { receipt, index };
+}
+
+function main(argv = process.argv.slice(2)) {
+  const campaign = validateCampaign(readJson(path.join(ROOT, CAMPAIGN_FILE)));
+  const map = validateExecutionMap(readJson(path.join(ROOT, MAP_FILE)));
+  const command = argv[0] || "plan";
+  if (command === "plan") {
+    const result = {
+      ok: true,
+      campaignId: campaign.campaignId,
+      requiredEpisodes: campaign.episodes.map(({ id, context, profile, status }) => ({ id, context, profile, status })),
+      stageIds: map.stages.map(stage => stage.id),
+      note: "Plan validation only. This does not count as front-to-back qualification evidence.",
+    };
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    return;
+  }
+  if (command === "index") {
+    const id = argsValue(argv, "--episode-id") || campaign.current?.activeEpisode;
+    const row = episodeFromCampaign(campaign, id);
+    const canonicalEpisode = canonicalEpisodeFor(row, argv);
+    const head = gitHead(ROOT);
+    const index = collectEvidenceIndex({ root: ROOT, campaignEpisode: row, canonicalEpisode, map, gitHead: head });
+    const file = path.join(ROOT, QUALIFICATION_ROOT, row.id, "evidence-index.json");
+    atomicJson(file, index);
+    process.stdout.write(`${JSON.stringify({ ok: true, evidenceIndex: norm(path.relative(ROOT, file)), incompleteEvidenceStages: index.incompleteEvidenceStages }, null, 2)}\n`);
+    return;
+  }
+  if (command === "run") {
+    const id = argsValue(argv, "--episode-id") || campaign.current?.activeEpisode;
+    const row = episodeFromCampaign(campaign, id);
+    const canonicalEpisode = canonicalEpisodeFor(row, argv);
+    const maxStages = Number(argsValue(argv, "--max-stages") || 30);
+    if (!Number.isInteger(maxStages) || maxStages < 1 || maxStages > 30) throw new Error("--max-stages must be an integer from 1 to 30");
+    const { receipt, index } = runCampaignEpisode({ root: ROOT, campaign, map, campaignEpisodeId: id, canonicalEpisode, maxStages });
+    process.stdout.write(`${JSON.stringify({ ok: receipt.status === "EXECUTED", receipt, completeEvidenceStages: index.completeEvidenceStages, incompleteEvidenceStages: index.incompleteEvidenceStages }, null, 2)}\n`);
+    if (receipt.status !== "EXECUTED") process.exitCode = 1;
+    return;
+  }
+  throw new Error("usage: node build/tools/build1_qualification_campaign.mjs plan | index --episode-id ID --canonical-episode EP### | run --episode-id ID --canonical-episode EP### [--max-stages N]");
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try { main(); }
+  catch (error) { console.error(error?.stack || error?.message || String(error)); process.exitCode = 1; }
+}
