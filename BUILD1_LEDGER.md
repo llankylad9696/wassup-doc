@@ -285,3 +285,17 @@ Status: REPOSITORY/PROVIDER-FREE PASS; REAL PRODUCTION PROOF PENDING
 - The preserved primary Codespace worktree remains at `f1f25186161db676b4e2731df9d31316fd61753e`, five commits behind at inspection, with only canonical lease state modified and no commits ahead. Validation was attributed only to the clean detached exact SHA.
 - Acceptance reconciliation: B1-003, B1-005, B1-006 and B1-007 are complete from exact-head repository evidence. B1-004 remains substantive for real production-mode S02, qualified independent S15 semantic review, three complete episodes across two contexts, real S30 evidence, and final production adversarial qualification.
 - No GitHub-hosted Actions, paid overage, force push, main modification, or PR #5 merge/retarget was used.
+
+## 2026-09-01 — B1-004 recovery-packet reconciliation and exact production block
+
+Status: REPOSITORY PASS; HUMAN_ONLY PRODUCTION AUTHORIZATION/STATE HANDOFF REQUIRED
+
+- Starting head `e57f6b835138d76df227cbac328af0f082ad335f`; recovery-packet repair head `d3fc07ec063896ad78e43be059694beb46b44816`.
+- Reproduced durable-state drift: `production/NEXT_STEP.md` still claimed the historical S11/S12 canary boundary even though the authoritative Build-1 state records a fail-closed S02 production-mode boundary.
+- Replaced the stale packet with the ordered B1-004 sequence: deliberate supported production-mode selection, resume only from the workspace holding canonical real EP002 state, qualified independent S15 semantic review, then three-episode/two-context real S30 proof. No approval, episode identity, or completion was manufactured.
+- Clean detached Codespace validation at exact `d3fc07ec063896ad78e43be059694beb46b44816`: production-readiness registry test PASS; S15-S30 handover/wiring test PASS; full offline hardening **142/142**, zero failures/timeouts, one explicit live-provider skip, 48.37 seconds.
+- Primary Codespace state remains preserved. The clean Codespace contains no real EP002 job/cursor or `FINAL_STATUS.json`, and `build/runtime/build_delegation.json` is absent.
+- The production-mode contract accepts `PRODUCTION_AGENT=agent` only with an active user-delegated build authority, or `PRODUCTION_AGENT=user` only from an interactive user terminal. Neither authority nor the real episode workspace is available to this automation.
+- Precise HUMAN_ONLY_BLOCK: the user must deliberately choose/approve one supported EP002 production mode and provide access to the canonical real EP002 workspace/job state. After that single authorization/state handoff, the supervisor can resume autonomously through the remaining S15 and S30 evidence tiers.
+- No GitHub-hosted Actions, paid overage, force push, main modification, or PR #5 merge/retarget was used.
+
