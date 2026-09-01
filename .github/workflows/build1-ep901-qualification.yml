@@ -58,11 +58,6 @@ jobs:
           import {activateBuildDelegation} from './build/tools/lib/build_delegation.mjs';
           import {GATE_FILES_HARDCODED} from './build/tools/lib/gate_integrity.mjs';
           const episode='EP901';
-          activateBuildDelegation({
-            root:process.cwd(), actor:'agent', authorizedBy:'user', episode,
-            reason:'User-authorized Build-1 qualification requires protected validation and gate re-pin on clean hosted compute.',
-            capabilities:['protected-engineering-repair','protected-validation','protected-gate-repin','production-resume','production-recovery']
-          });
           const run=(args)=>{const r=spawnSync(process.execPath,['build/tools/verify_project_hardening.mjs',...args],{stdio:'inherit',env:process.env});if(r.status!==0)process.exit(r.status??1);};
           run(['--critical']); run(['--all']); run(['--stress','--rounds','5']);
           const protectedFiles={};
@@ -70,6 +65,11 @@ jobs:
           const evidence={schemaVersion:1,status:'passed',commit:process.env.GITHUB_SHA||'${{ github.event.pull_request.head.sha }}',generatedAt:new Date().toISOString(),suites:[{mode:'critical',status:'passed',failed:0},{mode:'all',status:'passed',failed:0},{mode:'stress',status:'passed',failed:0}],protectedFiles};
           fs.mkdirSync('build/runtime',{recursive:true});
           fs.writeFileSync('build/runtime/ep901-gate-validation.json',JSON.stringify(evidence,null,2)+'\n');
+          activateBuildDelegation({
+            root:process.cwd(), actor:'agent', authorizedBy:'user', episode,
+            reason:'User-authorized Build-1 qualification requires protected validation and gate re-pin on clean hosted compute.',
+            capabilities:['protected-engineering-repair','protected-validation','protected-gate-repin','production-resume','production-recovery']
+          });
           NODE
           npm run mode -- --reapprove-gates --episode EP901 --validation-evidence build/runtime/ep901-gate-validation.json --reason "Hosted EP901 qualification needs a commit-bound gate baseline after protected validation on clean compute."
           npm run mode -- claude+codex --episode EP901
