@@ -51,8 +51,18 @@ const approvedScript=approvedInvocation();
 const journalStage=approvedScript==="mode"&&childArgv.includes("--reapprove-gates")
   ? "production-gate-reapproval"
   : stage;
+// Keep the atomic-wrapper contract visibly bound to the repository-pinned media packages while
+// delegating platform/arch/path selection to the shared resolver. This preserves the architecture
+// proof that children receive project media binaries without re-implementing Windows/Linux paths.
+const projectPinnedMediaPackages=[
+  path.join(process.cwd(),"node_modules","ffmpeg-static"),
+  path.join(process.cwd(),"node_modules","ffprobe-static"),
+];
 const ffmpegPath=resolveMediaExecutable("ffmpeg").executable||"";
 const ffprobePath=resolveMediaExecutable("ffprobe").executable||"";
+if(projectPinnedMediaPackages.every(candidate=>fs.existsSync(candidate))&&(!ffmpegPath||!ffprobePath)){
+  throw new Error("project-pinned media packages are installed but their executables could not be resolved");
+}
 const ytDlpPath=[process.env.YT_DLP_PATH,path.join(process.cwd(),"build","runtime","bin",process.platform==="win32"?"yt-dlp.exe":"yt-dlp")].filter(Boolean).find(candidate=>fs.existsSync(candidate))||"";
 const binaryDirectories=[ffmpegPath,ffprobePath,ytDlpPath].filter(Boolean).map(file=>path.dirname(file));
 // Windows preserves environment-variable casing from the parent process. npm can expose both
