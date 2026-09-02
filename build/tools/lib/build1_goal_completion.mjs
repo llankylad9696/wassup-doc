@@ -18,6 +18,13 @@ const DEGRADE_EPISODE=EXPECTED_FIXTURE_EPISODES.at(-1);
 const ACCEPTANCE_ROOT=path.join("build","runtime","acceptance","build1-goal");
 const REAL_CANARY_EPISODE=`EP${String(2).padStart(3,"0")}`;
 
+// Runtime receipts are evidence envelopes, not completion authority. A model or operator can write
+// JSON and hash arbitrary local files, so status/check strings inside such a receipt cannot prove
+// the semantic acceptance condition they name. Each acceptance kind must eventually register a
+// code-owned deterministic verifier that recomputes its condition from authoritative state. Until
+// then the whole-goal gate remains deliberately incomplete rather than allowing self-attestation.
+const DETERMINISTIC_ACCEPTANCE_VERIFIERS=Object.freeze({});
+
 const stable=value=>{
   if(Array.isArray(value)) return value.map(stable);
   if(value&&typeof value==="object") return Object.fromEntries(Object.keys(value).sort().map(key=>[key,stable(value[key])]));
@@ -103,6 +110,9 @@ export function validateBuild1AcceptanceReceipt(root,relative,{kind,head}={}){
     if(!declared||path.isAbsolute(declared)||declared.split(/[\\/]+/).includes("..")||!SHA256_RE.test(expected)){failures.push(`${relative} has malformed evidence binding`);continue;}
     const bound=path.join(root,...declared.split(/[\\/]+/));
     if(!fs.existsSync(bound)||!fs.statSync(bound).isFile()||fileSha(bound)!==expected) failures.push(`${relative} evidence is stale or missing: ${declared}`);
+  }
+  if(kind&&!Object.prototype.hasOwnProperty.call(DETERMINISTIC_ACCEPTANCE_VERIFIERS,kind)) {
+    failures.push(`${relative} has no registered deterministic verifier for acceptance kind ${kind}; self-attested PASS receipts are non-authoritative`);
   }
   return {ok:failures.length===0,failures,doc,file:norm(path.relative(root,file))};
 }

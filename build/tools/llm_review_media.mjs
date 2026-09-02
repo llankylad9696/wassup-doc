@@ -74,7 +74,7 @@ import {
 // See lib/review.mjs for the full incident.
 const actionRequiredFor = (record) => {
   const mode = effectiveActionRequirement(record)?.mode;
-  return mode === undefined || mode === "required";
+  return mode !== "contextual";
 };
 
 // Cached checkpoint rows must satisfy the same typed temporal contract as a fresh verdict. An

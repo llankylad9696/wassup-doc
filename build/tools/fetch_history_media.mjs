@@ -1971,7 +1971,7 @@ async function applySelections() {
       // edit here, rather than a fact about an action nobody asked for.
       const requiredSeconds = Number(record.timelineEndSec) - Number(record.timelineStartSec);
       const mode = effectiveActionRequirement(record)?.mode;
-      const actionRequired = mode === undefined ? true : mode === "required"; // fail closed on an un-migrated plan
+      const actionRequired = mode !== "contextual"; // fail closed on missing, invalid, or un-migrated action intent
       if (actionRequired) {
         const usableSeconds = Number(selection.actionVisibleUntil) - Number(selection.actionVisibleFrom);
         if (!Number.isFinite(requiredSeconds) || requiredSeconds <= 0 || !Number.isFinite(usableSeconds) || usableSeconds + 0.25 < requiredSeconds) errors.push(`reviewed usable video ${Number.isFinite(usableSeconds) ? usableSeconds.toFixed(3) : "invalid"}s does not cover the full ${Number.isFinite(requiredSeconds) ? requiredSeconds.toFixed(3) : "invalid"}s allocation; choose a longer clip or revise/split this allocation before census`);

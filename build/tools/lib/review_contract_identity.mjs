@@ -85,9 +85,8 @@ export function buildReviewResponseJsonSchema({requirements = {}, candidate = {}
     // prompt and validateSelection() have both required `null` in that case since action-intent
     // gating landed, but the response schema still required a number and therefore pressured a
     // structured-output provider to invent an interval. Keep numeric bounds for real intervals;
-    // only contextual/none action intent admits null. A missing/unknown action mode stays fail-closed.
-    const actionRequired = resolvedRequirements?.actionRequirement?.mode === undefined
-      || resolvedRequirements.actionRequirement.mode === "required";
+    // only explicit contextual action intent admits null. Missing/unknown/invalid modes stay fail-closed.
+    const actionRequired = resolvedRequirements?.actionRequirement?.mode !== "contextual";
     const actionWindowType = actionRequired ? "number" : ["number", "null"];
     properties.actionVisibleFrom = {type: actionWindowType, minimum: 0, ...(maxActionSecond === null ? {} : {maximum: maxActionSecond})};
     properties.actionVisibleUntil = {type: actionWindowType, minimum: 0, ...(maxActionSecond === null ? {} : {maximum: maxActionSecond})};

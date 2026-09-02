@@ -219,6 +219,12 @@ check("contextual video schema permits explicit null windows but required action
   assert.equal(required.properties.actionVisibleUntil.type, "number");
   assert.equal(validateJsonSchema(null, contextual.properties.actionVisibleFrom).length, 0);
   assert.ok(validateJsonSchema(null, required.properties.actionVisibleFrom).length > 0);
+  const unknown = buildReviewResponseJsonSchema({
+    requirements: {...baseRequirements, mediaType: "video", actionRequirement: {...baseRequirements.actionRequirement, mode: "bogus"}},
+    candidate: videoCandidate,
+  });
+  assert.equal(unknown.properties.actionVisibleFrom.type, "number", "unknown action modes must fail closed as action-required");
+  assert.ok(validateJsonSchema(null, unknown.properties.actionVisibleFrom).length > 0);
 });
 
 check("audio schema carries audition and audible-window fields", () => {

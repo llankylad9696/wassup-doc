@@ -408,15 +408,22 @@ assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.
           localPreview: `${fixtureMediaDir}/source-note.png`,
           reviewEvidence: {batchHash: "b".repeat(64), sourceSha256: fixtureSourceSha, mediaSha256: fixtureSourceSha, artifactSha256: fixtureSourceSha},
         };
-        const reviewed = build1QualificationFixtureReview({
+        const negativeRefused = build1QualificationFixtureReview({
           root: qroot, env, episode, sheetEpisode: episode,
           record: {mediaType:"document", mustShow:[fixtureSubject], mustAvoid:["a real-world event presented as fact"], actionRequirement:{mode:"none"}},
           candidate, resolvedArtifact: fixtureSourceFile, contentSha256: fixtureSourceSha,
         });
-        assert.equal(reviewed.ok, true);
-        assert.equal(reviewed.result.authoredBy.provider, "fixture-local");
-        assert.equal(reviewed.result.authoredBy.model, BUILD1_FIXTURE_REVIEW_MODEL);
-        assert.ok(reviewed.parsed.scorecard.semantic >= 8, "exact hash-bound fixture source evidence should clear the strict semantic floor");
+        assert.equal(negativeRefused.ok, false);
+        assert.equal(negativeRefused.errorClass, "qualification-negative-evidence-missing",
+          "fixture review must not manufacture verified-absence evidence that the bound semantic audit never established");
+        const reviewed = build1QualificationFixtureReview({
+          root: qroot, env, episode, sheetEpisode: episode,
+          record: {mediaType:"document", mustShow:[fixtureSubject], mustAvoid:[], actionRequirement:{mode:"none"}},
+          candidate, resolvedArtifact: fixtureSourceFile, contentSha256: fixtureSourceSha,
+        });
+        assert.equal(reviewed.ok, false);
+        assert.equal(reviewed.errorClass, "qualification-semantic-evidence-incomplete",
+          "a generated fixture artifact without a complete current-HEAD semantic review envelope must not synthesize reviewer scores");
         assert.throws(() => build1QualificationFixtureReview({
           root: qroot, env, episode, sheetEpisode: episode,
           record: {mediaType:"document", mustShow:[fixtureSubject], mustAvoid:[], actionRequirement:{mode:"none"}},

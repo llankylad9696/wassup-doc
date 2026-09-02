@@ -562,11 +562,14 @@ check("contextual beat + fabricated 0/0 window -> treated as no action, not as e
   assert.deepEqual(errors, []);
 });
 
-check("an absent action decision fails closed", () => {
+check("an absent or unknown action decision fails closed", () => {
   // A plan predating typed action intent must not quietly lose the requirement.
   const errors = validateSelection(videoSelection({ actionVisibleFrom: 0, actionVisibleUntil: 0 }), videoCandidate, 1, {})
     .filter((e) => /actionVisible/i.test(e));
   assert.ok(errors.length, "no typed decision must behave as action-required, never as contextual");
+  const unknown = validateSelection(videoSelection({ actionVisibleFrom: 0, actionVisibleUntil: 0 }), videoCandidate, 1, { actionRequirement: { mode: "bogus" } })
+    .filter((e) => /actionVisible/i.test(e));
+  assert.ok(unknown.length, "an unknown action mode must never silently acquire contextual/no-window semantics");
 });
 
 check("a reported window must still be truthful on a contextual beat", () => {

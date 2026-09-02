@@ -54,7 +54,9 @@ try{
   const receiptRel="proof/receipt.json",receiptFile=path.join(temp,receiptRel);
   const digest=crypto.createHash("sha256").update(fs.readFileSync(evidenceFile)).digest("hex");
   fs.writeFileSync(receiptFile,JSON.stringify({schemaVersion:1,status:"PASS",kind:"fixture-kind",gitHead:head,checks:[{id:"real-check",status:"PASS"}],evidence:[{path:evidenceRel,sha256:digest}]},null,2));
-  assert.equal(validateBuild1AcceptanceReceipt(temp,receiptRel,{kind:"fixture-kind",head}).ok,true);
+  const selfAttested=validateBuild1AcceptanceReceipt(temp,receiptRel,{kind:"fixture-kind",head});
+  assert.equal(selfAttested.ok,false,"a model-authored PASS receipt plus matching local hashes is not deterministic completion authority");
+  assert.ok(selfAttested.failures.some(reason=>/no registered deterministic verifier/.test(reason)));
   fs.appendFileSync(evidenceFile,"tamper");
   assert.equal(validateBuild1AcceptanceReceipt(temp,receiptRel,{kind:"fixture-kind",head}).ok,false,"stale hash-bound acceptance evidence must fail closed");
 }finally{fs.rmSync(temp,{recursive:true,force:true});}

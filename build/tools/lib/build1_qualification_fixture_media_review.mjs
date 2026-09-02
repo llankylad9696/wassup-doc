@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 
 import { resolveQualificationPreflightContext } from "../build1_qualification_campaign.mjs";
 import { FIXTURE_PROVIDER_ID, SYNTHETIC_MARKER } from "./fixture_episode.mjs";
@@ -37,30 +38,54 @@ function overlap(required, observed) {
 
 function round1(value) { return Math.round(value * 10) / 10; }
 
+function currentHeadJson(root, relative) {
+  const file = path.join(root, ...norm(relative).split("/"));
+  if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return null;
+  const committed = spawnSync("git", ["show", `HEAD:${norm(relative)}`], {
+    cwd: root, encoding: null, windowsHide: true, shell: false, maxBuffer: 16 * 1024 * 1024,
+  });
+  if (committed.status !== 0 || !Buffer.isBuffer(committed.stdout)) return null;
+  const live = fs.readFileSync(file);
+  if (!crypto.timingSafeEqual(Buffer.from(crypto.createHash("sha256").update(live).digest()), Buffer.from(crypto.createHash("sha256").update(committed.stdout).digest()))) return null;
+  try { return JSON.parse(live.toString("utf8").replace(/^\uFEFF/, "")); } catch { return null; }
+}
+
 function currentCorpusEvidence(root, asset) {
-  if (asset.source === FIXTURE_PROVIDER_ID && String(asset.sourceUrl || "").startsWith("fixture://build1-qualification/")) {
-    return {
-      depicts: true,
-      observed: asset.subject,
-      reason: "the exact hash is a repository-generated synthetic source document bound to this qualification scenario",
-      verifierModel: "deterministic-fixture-source-document",
-    };
-  }
-  const indexFile = path.join(root, "assets", "fixtures", "corpus", "index.json");
-  if (!fs.existsSync(indexFile)) return null;
-  const index = JSON.parse(fs.readFileSync(indexFile, "utf8"));
-  const indexed = (index.assets || []).find(row => row.fixtureId === asset.id &&
+  // Generated source documents are hash-bound inputs, but generation alone is not an independent
+  // visual review. They therefore need a separately committed semantic-review envelope before this
+  // S15 adapter may judge them; knowing what the generator intended is not evidence of what pixels
+  // actually show.
+  const index = currentHeadJson(root, "assets/fixtures/corpus/index.json");
+  const indexed = (index?.assets || []).find(row => row.fixtureId === asset.id &&
     lower(row.contentHash).replace(/^sha256:/, "") === lower(asset.sha256));
-  if (!indexed) return null;
-  if (indexed.semanticVerification?.depicts === true && clean(indexed.semanticVerification.observed)) {
+  if (indexed?.semanticVerification?.depicts === true && clean(indexed.semanticVerification.observed)) {
     return indexed.semanticVerification;
   }
-  const auditFile = path.join(root, "build", "fixtures", "corpus_semantic_audit.json");
-  if (!fs.existsSync(auditFile)) return null;
-  const audit = JSON.parse(fs.readFileSync(auditFile, "utf8"));
-  const row = (audit.assets || []).find(entry => entry.fixtureId === asset.id && entry.depicts === true &&
+  const audit = currentHeadJson(root, "build/fixtures/corpus_semantic_audit.json");
+  const row = (audit?.assets || []).find(entry => entry.fixtureId === asset.id && entry.depicts === true &&
     lower(entry.contentHash).replace(/^sha256:/, "") === lower(asset.sha256) && clean(entry.observed));
   return row || null;
+}
+
+function currentNegativeEvidence(semantic, exclusions) {
+  const rows = Array.isArray(semantic?.mustAvoidEvidence) ? semantic.mustAvoidEvidence : [];
+  return exclusions.map(exclusion => {
+    const row = rows.find(entry => entry?.exclusion === exclusion && entry?.verifiedAbsent === true && clean(entry?.evidence).length >= 12);
+    return row ? { exclusion, verifiedAbsent: true, evidence: clean(row.evidence) } : null;
+  });
+}
+
+function currentScorecard(semantic, {isVideo = false} = {}) {
+  const source = semantic?.reviewScorecard;
+  if (!source || typeof source !== "object" || Array.isArray(source)) return null;
+  const dimensions = ["semantic", ...(isVideo ? ["action"] : []), "tone", "audienceFit", "editability", "quality"];
+  const result = {};
+  for (const dimension of dimensions) {
+    const value = Number(source[dimension]);
+    if (!Number.isFinite(value) || value < 0 || value > 10) return null;
+    result[dimension] = value;
+  }
+  return result;
 }
 
 function requirementEvidence({requirement, asset, semantic, context, candidate}) {
@@ -185,36 +210,54 @@ export function build1QualificationFixtureReview({
   const allShowSupported = support.length > 0 && support.every(row => row.supported);
   const primaryOverlap = overlap(mustShow[0] || asset.subject, `${asset.subject || ""} ${semantic?.observed || ""}`);
   const semanticVerified = semantic?.depicts === true && allShowSupported && primaryOverlap >= 0.45;
-  const hashVariation = parseInt(sourceHash.slice(0, 2), 16) / 255;
-  const width = Number(candidate.width || asset.width || 0), height = Number(candidate.height || asset.height || 0);
-  const geometryStrong = width >= 1200 && height >= 700 && width / Math.max(height, 1) >= 1.25;
+  const mustAvoid = Array.isArray(record.mustAvoid) ? record.mustAvoid : [];
+  const negativeEvidence = currentNegativeEvidence(semantic, mustAvoid);
+  if (mustAvoid.length && negativeEvidence.some(row => !row)) {
+    return {
+      ok: false,
+      errorClass: "qualification-negative-evidence-missing",
+      retryable: false,
+      error: `hash-bound fixture ${asset.id} has no explicit semantic absence evidence for every mustAvoid exclusion; refusing to fabricate negative S15 evidence`,
+    };
+  }
+  const isVideo = candidate.mediaType === "video";
+  const scorecard = currentScorecard(semantic, {isVideo});
+  if (!scorecard) {
+    return {
+      ok: false,
+      errorClass: "qualification-semantic-evidence-incomplete",
+      retryable: false,
+      error: `hash-bound fixture ${asset.id} has no complete current-HEAD semantic review scorecard; refusing to synthesize reviewer scores from metadata or hashes`,
+    };
+  }
   const action = effectiveActionRequirement(record);
-  const actionRequired = candidate.mediaType === "video" && (action?.mode === undefined || action?.mode === "required");
+  const actionRequired = isVideo && action?.mode !== "contextual";
   let actionVisibleFrom = null, actionVisibleUntil = null;
+  let hasCameraMotion = null;
+  if (isVideo) {
+    if (typeof semantic?.hasCameraMotion !== "boolean") {
+      return {
+        ok: false,
+        errorClass: "qualification-temporal-evidence-missing",
+        retryable: false,
+        error: `hash-bound fixture ${asset.id} has no observed camera-motion evidence; refusing to fabricate contextual video metadata`,
+      };
+    }
+    hasCameraMotion = semantic.hasCameraMotion;
+  }
   if (actionRequired) {
-    const authoredWindow = asset.qualificationActionWindow;
-    const from = Number(authoredWindow?.from), until = Number(authoredWindow?.until), duration = Number(candidate.duration || asset.durationSec || 0);
+    const from = Number(semantic?.actionVisibleFrom), until = Number(semantic?.actionVisibleUntil), duration = Number(candidate.duration || asset.durationSec || 0);
     if (!Number.isFinite(from) || !Number.isFinite(until) || until <= from || from < 0 || (duration > 0 && until > duration + 0.25)) {
       return {
         ok: false,
         errorClass: "qualification-temporal-evidence-missing",
         retryable: false,
-        error: `hash-bound fixture ${asset.id} has no authored qualification action window; refusing to fabricate temporal S15 evidence`,
+        error: `hash-bound fixture ${asset.id} has no independently reviewed qualification action window; refusing to fabricate temporal S15 evidence`,
       };
     }
     actionVisibleFrom = from;
     actionVisibleUntil = until;
   }
-  const semanticScore = semanticVerified ? round1(8.4 + Math.min(0.8, primaryOverlap * 0.6) + hashVariation * 0.3) : round1(2.0 + primaryOverlap * 1.5);
-  const scorecard = {
-    semantic: Math.min(9.8, semanticScore),
-    ...(candidate.mediaType === "video" ? {action: actionRequired ? 9.0 : round1(6.3 + hashVariation * 0.7)} : {}),
-    tone: round1(8.1 + hashVariation * 0.5),
-    audienceFit: round1(8.2 + hashVariation * 0.4),
-    editability: geometryStrong ? round1(8.3 + hashVariation * 0.5) : 5.0,
-    quality: Math.min(width, height) >= 700 ? round1(8.2 + hashVariation * 0.6) : 5.0,
-  };
-  const mustAvoid = Array.isArray(record.mustAvoid) ? record.mustAvoid : [];
   const parsed = {
     verifiedContent: semanticVerified
       ? `Exact hash-bound synthetic fixture evidence observes ${clean(semantic.observed)}. This is qualification media, not production reporting.`
@@ -224,12 +267,8 @@ export function build1QualificationFixtureReview({
       ? `The exact fixture hash is semantically verified for the declared subject and its seeded qualification context; scoring remains synthetic integration evidence only.`
       : `The local qualification reviewer fails this candidate below the semantic floor because current hash-bound evidence does not establish every required visual fact.`,
     mustShowEvidence: mustShow.map((requirement, index) => ({requirement, evidence: support[index]?.evidence || "No current hash-bound fixture evidence establishes this requirement."})),
-    mustAvoidEvidence: mustAvoid.map(exclusion => ({
-      exclusion,
-      verifiedAbsent: true,
-      evidence: `The seeded synthetic verdict is bound only to fixture subject ${asset.id} and does not present incidental text, entities, or context as evidence beyond the exact qualification scenario.`,
-    })),
-    ...(candidate.mediaType === "video" ? {actionVisibleFrom, actionVisibleUntil, hasCameraMotion: false} : {}),
+    mustAvoidEvidence: negativeEvidence,
+    ...(candidate.mediaType === "video" ? {actionVisibleFrom, actionVisibleUntil, hasCameraMotion} : {}),
     ...(candidate.relevanceWarning ? {relevanceOverride: `Current hash-bound fixture semantic evidence independently verifies the declared subject despite weak lexical query coverage for candidate ${candidate.id}.`} : {}),
   };
   return {
