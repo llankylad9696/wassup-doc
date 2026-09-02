@@ -398,7 +398,8 @@ assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.
         const inactiveNoEgress = build1QualificationFixtureReviewNoEgressEligibility({root: qroot, env: {}, episode});
         assert.equal(inactiveNoEgress.eligible, false, "a seeded root alone must not grant local S15 execution to an ordinary process");
         assert.equal(inactiveNoEgress.reasonCode, "QUALIFICATION_FIXTURE_REVIEW_INACTIVE");
-        const foreignNoEgress = build1QualificationFixtureReviewNoEgressEligibility({root: qroot, env, episode: "EP123"});
+        const foreignEpisode = `EP${String((Number(episode.slice(2)) + 1) % 1000).padStart(3, "0")}`;
+        const foreignNoEgress = build1QualificationFixtureReviewNoEgressEligibility({root: qroot, env, episode: foreignEpisode});
         assert.equal(foreignNoEgress.eligible, false, "a mismatched episode cannot inherit the qualification local-review exception");
         assert.equal(foreignNoEgress.reasonCode, "QUALIFICATION_FIXTURE_REVIEW_IDENTITY_INVALID");
         const candidate = {

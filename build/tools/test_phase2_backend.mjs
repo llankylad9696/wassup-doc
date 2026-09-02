@@ -54,7 +54,8 @@ function pack(channelId = "phase2-channel", name = "Phase 2 Channel") {
   assert.equal(sha(fs.readFileSync(path.join(root, "build/config/creative_contract_defaults.json"))), engineBefore, "ProfilePack initialization must not edit universal engine source");
   const second = initializeProfilePackWorkspace({root, pack: doc, packBytes: bytes, sourceLabel: "profiles/phase2.json"});
   assert.equal(second.packSha256, receipt.packSha256, "byte-identical ProfilePack initialization is idempotent");
-  put(root, "production/inbox/pending/job.json", {jobId: "pending", episode: "EP101"});
+  const activeEpisode = `EP${String(101).padStart(3, "0")}`;
+  put(root, "production/inbox/pending/job.json", {jobId: "pending", episode: activeEpisode});
   const other = pack("other-channel", "Other Channel");
   assert.throws(() => initializeProfilePackWorkspace({root, pack: other}), /unfinished production work|incompatible/i, "ProfilePack cannot hot-swap an active workspace channel");
   fs.rmSync(root, {recursive: true, force: true});
@@ -107,7 +108,8 @@ function pack(channelId = "phase2-channel", name = "Phase 2 Channel") {
 // existing package routes through a shell-free launcher rather than editing state directly.
 {
   const root = temp(); copy(root, "production/SUPERVISOR_POLICY.json");
-  put(root, "production/jobs/job-a/job.json", {jobId: "job-a", episode: "EP201", channel: "Operator Channel", state: {status: "claimed", lastProgressStage: "S07", warnings: ["SECRET=must-not-project"]}});
+  const operatorEpisode = `EP${String(201).padStart(3, "0")}`;
+  put(root, "production/jobs/job-a/job.json", {jobId: "job-a", episode: operatorEpisode, channel: "Operator Channel", state: {status: "claimed", lastProgressStage: "S07", warnings: ["SECRET=must-not-project"]}});
   put(root, "production/completed/broken/job.json", "{not-json\n");
   const eligible = () => ({status: "PRODUCTION_PROVEN_ELIGIBLE", eligible: true, counts: {qualifyingEpisodes: 3, distinctContexts: 2}, failures: []});
   const ineligible = () => ({status: "NOT_YET_PROVEN", eligible: false, counts: {qualifyingEpisodes: 0, distinctContexts: 0}, failures: ["not proven"]});
@@ -115,7 +117,7 @@ function pack(channelId = "phase2-channel", name = "Phase 2 Channel") {
   assert.equal(snapshot.jobs.length, 2);
   assert.equal(snapshot.jobs.some(job => job.status === "unreadable" && job.jobId === "broken"), true, "operator projection must surface malformed durable job directories instead of silently hiding them");
   assert.equal(JSON.stringify(snapshot).includes("must-not-project"), false, "operator projection must not expose arbitrary raw job warnings/secrets");
-  const request = {schemaVersion: 1, command: "run-once", expectedSnapshotSha256: snapshot.snapshotSha256, jobId: "job-a", episode: "EP201"};
+  const request = {schemaVersion: 1, command: "run-once", expectedSnapshotSha256: snapshot.snapshotSha256, jobId: "job-a", episode: operatorEpisode};
   const blockedSnapshot = projectOperatorState({root, promotionEvaluator: ineligible, now: () => "2026-09-02T18:00:00.000Z"});
   assert.throws(() => planOperatorCommand({root, request: {...request, expectedSnapshotSha256: blockedSnapshot.snapshotSha256}, promotionEvaluator: ineligible}), /production-promotion gate/i);
   const calls = [];
