@@ -13,8 +13,10 @@ import {
   installQualificationGateBaseline,
   orchestratePhase1Qualification,
   qualificationGitArgs,
+  qualificationTemporalOverlapProof,
   restartStopBefore,
   seedQualificationWorkspace,
+  spawnQualificationProcess,
   validatePhase1QualificationPlan,
 } from "./build1_qualification_orchestrator.mjs";
 import { GATE_FILES, hashGateFiles } from "./lib/gate_integrity.mjs";
@@ -315,6 +317,7 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null } = {}) {
   };
   const campaignRunner = async ({ workspace, row, env, stopBefore = null, processToken }) => {
     const phase = phaseByRoot.get(workspace.root);
+    const startedAtMs = Date.now();
     assert.equal(path.resolve(env.WASSUP_DOC_DATA_DIR), path.resolve(workspace.dataDir), "every campaign child gets the exact isolated data dir");
     const fault = env.BUILD1_QUALIFICATION_FAULT || null;
     timeline.push(`run:${phase}:${row.canonicalEpisode}:${fault || stopBefore || "terminal"}`);
@@ -340,7 +343,7 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null } = {}) {
         status: "FAILED",
         terminalCompletion: { ok: false, reason: "runner-exit-nonzero" },
       });
-      return { status: 1, signal: null, stdout: "", stderr: `fixture ${fault}`, pid };
+      return { status: 1, signal: null, stdout: "", stderr: `fixture ${fault}`, pid, startedAtMs, finishedAtMs: Date.now() };
     }
     if (stopBefore) {
       const after = { S10: "S09", S26: "S25", S16: "S15" }[stopBefore];
@@ -357,11 +360,11 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null } = {}) {
         canaryOutcome: { status: "stopped", reason: "stop-before", nextStage: stopBefore, lastProgressStage: after, stagesProgressed: [after] },
         terminalCompletion: { ok: false, reason: "completed-job-missing" },
       });
-      return { status: 1, signal: null, stdout: "stopped", stderr: "", pid };
+      return { status: 1, signal: null, stdout: "stopped", stderr: "", pid, startedAtMs, finishedAtMs: Date.now() };
     }
     if (failSequentialEpisode === row.canonicalEpisode && phase.startsWith("sequential-")) {
       timeline.push(`forced-failure:${phase}:${row.canonicalEpisode}`);
-      return { status: 7, signal: null, stdout: "", stderr: "forced sequential failure", pid: ++pid };
+      return { status: 7, signal: null, stdout: "", stderr: "forced sequential failure", pid: ++pid, startedAtMs, finishedAtMs: Date.now() };
     }
     if (phase === "concurrency") {
       concurrentActive += 1;
@@ -380,7 +383,7 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null } = {}) {
       terminalCompletion: { ok: true, reason: "terminal-s30-complete" },
     });
     timeline.push(`terminal-complete:${phase}:${row.canonicalEpisode}`);
-    return { status: 0, signal: null, stdout: "complete", stderr: "", pid };
+    return { status: 0, signal: null, stdout: "complete", stderr: "", pid, startedAtMs, finishedAtMs: Date.now() };
   };
   return { timeline, workspaces, workspaceFactory, seedWorkspace, campaignRunner, maxConcurrent: () => maxConcurrent };
 }
@@ -421,9 +424,39 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null } = {}) {
     assert.deepEqual(degrade.faults.map(row => row.type), [...EP905_PACKAGE_FAULT_SEQUENCE, "worker-restart"]);
     assert.equal(degrade.restartProof != null, true, "EP905 worker-restart is proved by its S15 stop/fresh-process restart packet");
     assert.equal(degrade.faults.at(-1).restartProof.sha256, degrade.restartProof.sha256);
+    const expectedMechanisms = new Map([
+      ["provider-429", "provider-rate-limit-ledger"],
+      ["provider-timeout", "http-abort-controller"],
+      ["stale-cache", "provider-search-cache-ttl"],
+      ["interrupted-checkpoint", "durable-workflow-checkpoint-resume"],
+    ]);
     for (const fault of degrade.faults.slice(0, -1)) {
       assert.equal(sha(fault.fault.path), fault.fault.sha256);
       assert.equal(sha(fault.execution.path), fault.execution.sha256);
+      assert.equal(fault.mechanismProof.status, "PASS", `${fault.type} must carry a machine-readable mechanism PASS`);
+      assert.equal(sha(fault.mechanismProof.path), fault.mechanismProof.sha256, `${fault.type} mechanism proof must be immutable/hash-bound`);
+      const proof = JSON.parse(fs.readFileSync(fault.mechanismProof.path, "utf8"));
+      assert.equal(proof.type, fault.type);
+      assert.equal(proof.status, "PASS");
+      assert.equal(proof.mechanism, expectedMechanisms.get(fault.type));
+      assert.match(proof.truthBoundary, /synthetic/i);
+      assert.match(proof.truthBoundary, /never production/i);
+      if (fault.type === "provider-429") {
+        assert.equal(proof.retryAfterMs, 120000, "429 proof honors the synthetic Retry-After lower bound");
+        assert.equal(proof.dispatchBlockedBeforeEligibility, true, "429 proof blocks a real generic dispatch admission before eligibility");
+        assert.equal(proof.dispatchAdmittedAfterEligibility, true, "429 proof re-admits the generic dispatch only after eligibility");
+      } else if (fault.type === "provider-timeout") {
+        assert.equal(proof.requestSeen, true, "timeout proof reaches the loopback HTTP boundary");
+        assert.equal(proof.aborted, true, "timeout proof must be terminated by the production AbortController path");
+        assert.equal(proof.timeoutMs, 75);
+      } else if (fault.type === "stale-cache") {
+        assert.equal(proof.expiredEntryRemoved, true, "stale cache proof removes the expired provider-search entry");
+        assert.equal(proof.freshEntryPreserved, true, "stale cache proof preserves a still-current sibling entry");
+      } else if (fault.type === "interrupted-checkpoint") {
+        assert.equal(proof.completedCheckpointPreserved, true, "checkpoint proof preserves already completed durable work");
+        assert.equal(proof.interruptedSuccessorReclaimed, true, "checkpoint proof reclaims only the interrupted successor under the new supervisor lease");
+        assert.equal(proof.successorStatusAfterRestart, "ready");
+      }
     }
     assert.equal(result.receipt.concurrency.status, "PASS");
     assert.deepEqual(result.receipt.concurrency.canonicalEpisodes, ["EP902", "EP903"]);
@@ -431,6 +464,10 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null } = {}) {
     assert.equal(new Set(result.receipt.concurrency.workspaces.map(row => path.resolve(row.root).toLowerCase())).size, 2);
     assert.equal(new Set(result.receipt.concurrency.workspaces.map(row => path.resolve(row.dataDir).toLowerCase())).size, 2);
     assert.equal(harness.maxConcurrent(), 2, "both concurrency children must overlap rather than run serially");
+    assert.equal(result.receipt.concurrency.temporalOverlapProof.status, "PASS", "concurrency receipt must machine-prove overlapping child lifetimes");
+    assert.ok(result.receipt.concurrency.temporalOverlapProof.overlapMs > 0, "concurrency overlap interval must be strictly positive");
+    assert.deepEqual(result.receipt.concurrency.temporalOverlapProof.rows.map(row => row.canonicalEpisode), ["EP902", "EP903"]);
+    assert.equal(result.receipt.concurrency.temporalOverlapProof.rows.every(row => row.observedChildWindow === true && row.finishedAtMs > row.startedAtMs), true);
     const firstConcurrency = harness.timeline.findIndex(event => event.startsWith("workspace:concurrency:"));
     const lastSequentialTerminal = harness.timeline.lastIndexOf("terminal-complete:sequential-05:EP905");
     assert.ok(firstConcurrency > lastSequentialTerminal, "concurrency must be suppressed until the entire sequential baseline succeeds");
@@ -440,6 +477,31 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null } = {}) {
   } finally {
     fs.rmSync(tempRoot, { recursive: true, force: true });
   }
+}
+
+assert.throws(() => qualificationTemporalOverlapProof([
+  {canonicalEpisode:"EP902",pid:9002,token:"serial-902",processWindow:{startedAtMs:1000,finishedAtMs:2000,observedChildWindow:true}},
+  {canonicalEpisode:"EP903",pid:9003,token:"serial-903",processWindow:{startedAtMs:2000,finishedAtMs:3000,observedChildWindow:true}},
+]), /did not prove real temporal overlap/, "back-to-back children must never satisfy the concurrency proof merely because both launched successfully");
+assert.throws(() => qualificationTemporalOverlapProof([
+  {canonicalEpisode:"EP902",pid:9002,token:"wrapper-902",processWindow:{startedAtMs:1000,finishedAtMs:2200,observedChildWindow:false}},
+  {canonicalEpisode:"EP903",pid:9003,token:"wrapper-903",processWindow:{startedAtMs:1100,finishedAtMs:2100,observedChildWindow:true}},
+]), /directly observed process lifetime window/, "parent wrapper timing is not accepted as proof of child-process overlap");
+
+{
+  const [ep902, ep903] = await Promise.all([
+    spawnQualificationProcess(process.execPath, ["-e", "setTimeout(() => process.exit(0), 120)"], {cwd: ROOT, timeoutMs: 5000}),
+    spawnQualificationProcess(process.execPath, ["-e", "setTimeout(() => process.exit(0), 120)"], {cwd: ROOT, timeoutMs: 5000}),
+  ]);
+  assert.equal(ep902.status, 0);
+  assert.equal(ep903.status, 0);
+  assert.notEqual(ep902.pid, ep903.pid, "temporal-overlap proof uses two distinct observed child processes");
+  const overlap = qualificationTemporalOverlapProof([
+    {canonicalEpisode:"EP902",pid:ep902.pid,token:"real-child-902",processWindow:{startedAtMs:ep902.startedAtMs,finishedAtMs:ep902.finishedAtMs,observedChildWindow:true}},
+    {canonicalEpisode:"EP903",pid:ep903.pid,token:"real-child-903",processWindow:{startedAtMs:ep903.startedAtMs,finishedAtMs:ep903.finishedAtMs,observedChildWindow:true}},
+  ]);
+  assert.equal(overlap.status, "PASS");
+  assert.ok(overlap.overlapMs > 0, "two real child-process lifetimes must overlap before concurrency can pass");
 }
 
 // A sequential failure is terminal for the parent packet. It must not create, seed or launch any

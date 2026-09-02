@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import crypto from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
@@ -11,6 +12,17 @@ import {
   build1QualificationFaultReceiptPath,
 } from "./lib/build1_qualification_faults.mjs";
 import { hashGateFiles } from "./lib/gate_integrity.mjs";
+import { requestJson } from "./lib/http.mjs";
+import { sweepExpiredProviderSearchCache } from "./lib/provider_clients.mjs";
+import {
+  observeProviderResponse,
+  providerBackoffSnapshot,
+  recordProviderBackoff,
+  releaseProviderDispatch,
+  reserveProviderDispatch,
+} from "./lib/provider_rate_limits.mjs";
+import { reconcileWorkflowResumeCursor, WORKFLOW_RESUME_CHECKPOINT_KIND } from "./lib/workflow_resume_cursor.mjs";
+import { reconcileWorkOrders } from "./lib/work_orders.mjs";
 
 const ROOT = process.cwd();
 const CAMPAIGN_FILE = "BUILD1_QUALIFICATION_CAMPAIGN.json";
@@ -25,6 +37,8 @@ export const EP905_PACKAGE_FAULT_SEQUENCE = Object.freeze([
   "stale-cache",
   "interrupted-checkpoint",
 ]);
+
+const EP905_MECHANISM_TRUTH_BOUNDARY = "Synthetic mechanism-level Build-1 qualification proof only; never production evidence.";
 
 const norm = value => String(value || "").replaceAll("\\", "/");
 const iso = () => new Date().toISOString();
@@ -156,6 +170,7 @@ function processToken(runId, phase, row, suffix = "") {
 export function spawnQualificationProcess(command, args, { cwd, env = process.env, timeoutMs = DEFAULT_PROCESS_TIMEOUT_MS } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { cwd, env, windowsHide: true, shell: false, stdio: ["ignore", "pipe", "pipe"] });
+    const startedAtMs = Date.now();
     let stdout = "", stderr = "", timedOut = false;
     child.stdout?.on("data", chunk => { stdout = appendTail(stdout, chunk); });
     child.stderr?.on("data", chunk => { stderr = appendTail(stderr, chunk); });
@@ -166,9 +181,312 @@ export function spawnQualificationProcess(command, args, { cwd, env = process.en
     }, Math.max(1000, Number(timeoutMs) || DEFAULT_PROCESS_TIMEOUT_MS));
     child.once("close", (status, signal) => {
       clearTimeout(timer);
-      resolve({ status, signal: signal || null, stdout, stderr, pid: child.pid, timedOut });
+      const finishedAtMs = Date.now();
+      resolve({
+        status,
+        signal: signal || null,
+        stdout,
+        stderr,
+        pid: child.pid,
+        timedOut,
+        startedAtMs,
+        finishedAtMs,
+        startedAt: new Date(startedAtMs).toISOString(),
+        finishedAt: new Date(finishedAtMs).toISOString(),
+      });
     });
   });
+}
+
+function proofFileSha256(file) {
+  return sha256Bytes(fs.readFileSync(file));
+}
+
+function proofJson(file) {
+  return JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+}
+
+function writeProofJson(file, value) {
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+  return file;
+}
+
+function qualificationMechanismRoot(proofRoot, type) {
+  const target = path.join(proofRoot, safeName(type));
+  fs.mkdirSync(target, {recursive: true});
+  return target;
+}
+
+function prove429Backoff(root, nowMs) {
+  const provider = "build1-qualification-fixture";
+  const model = "ep905-mechanism";
+  const endpoint = "qualification";
+  const retryAfterSeconds = 120;
+  const observation = observeProviderResponse({
+    provider,
+    model,
+    endpoint,
+    scope: "project-model-endpoint",
+    status: 429,
+    headers: {"Retry-After": String(retryAfterSeconds)},
+    nowMs,
+  });
+  if (observation?.classification !== "rate-limited" || observation.retryAfterMs !== retryAfterSeconds * 1000) {
+    throw new Error("EP905 429 fidelity proof did not parse Retry-After into the production provider observation");
+  }
+  const recorded = recordProviderBackoff(root, {
+    provider,
+    model,
+    endpoint,
+    scope: "project-model-endpoint",
+    status: 429,
+    classification: observation.classification,
+    retryAfterMs: observation.retryAfterMs,
+    eligibleAt: observation.eligibleAt,
+    observedAt: observation.observedAt,
+    nowMs,
+    source: "build1-qualification-fidelity",
+  });
+  const cooling = providerBackoffSnapshot(root, {provider, model, endpoint, nowMs: nowMs + 1});
+  const blocked = reserveProviderDispatch(root, {provider, model, endpoint, nowMs: nowMs + 1, ttlMs: 1000});
+  const afterMs = Date.parse(recorded.modelEligibleAt) + 1;
+  const recovered = providerBackoffSnapshot(root, {provider, model, endpoint, nowMs: afterMs});
+  const admitted = reserveProviderDispatch(root, {provider, model, endpoint, nowMs: afterMs, ttlMs: 1000});
+  if (admitted.acquired) releaseProviderDispatch(root, admitted.dispatchId);
+  if (!cooling.modelCooling || blocked.acquired || recovered.modelCooling || !admitted.acquired) {
+    throw new Error("EP905 429 fidelity proof did not durably block then re-admit provider dispatch across Retry-After");
+  }
+  const stateFile = path.join(root, "build", "runtime", "provider_rate_limit_state.json");
+  if (!fs.existsSync(stateFile)) throw new Error("EP905 429 fidelity proof did not persist the provider backoff ledger");
+  return {
+    mechanism: "provider-rate-limit-ledger",
+    status: "PASS",
+    retryAfterMs: observation.retryAfterMs,
+    eligibleAt: recorded.modelEligibleAt,
+    coolingBeforeEligibility: true,
+    dispatchBlockedBeforeEligibility: true,
+    coolingAfterEligibility: false,
+    dispatchAdmittedAfterEligibility: true,
+    durableState: {path: norm(path.relative(root, stateFile)), sha256: proofFileSha256(stateFile)},
+    truthBoundary: EP905_MECHANISM_TRUTH_BOUNDARY,
+  };
+}
+
+async function closeServer(server) {
+  try { server.closeAllConnections?.(); } catch {}
+  await new Promise(resolve => {
+    try { server.close(() => resolve()); }
+    catch { resolve(); }
+  });
+}
+
+async function proveProviderTimeoutAbort() {
+  let requestSeen = false;
+  let socketClosed = false;
+  let socketCloseResolve;
+  const socketClose = new Promise(resolve => { socketCloseResolve = resolve; });
+  const server = http.createServer(req => {
+    requestSeen = true;
+    req.socket.once("close", () => { socketClosed = true; socketCloseResolve(); });
+    // Deliberately never emit response headers: requestJson's production AbortController must end
+    // this synthetic loopback request at its configured provider timeout.
+  });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  const timeoutMs = 75;
+  const startedAtMs = Date.now();
+  let caught = null;
+  try {
+    await requestJson(`http://127.0.0.1:${address.port}/qualification-timeout`, {}, timeoutMs, 1);
+  } catch (error) {
+    caught = error;
+  } finally {
+    await Promise.race([socketClose, new Promise(resolve => setTimeout(resolve, 250))]);
+    await closeServer(server);
+  }
+  const elapsedMs = Date.now() - startedAtMs;
+  const aborted = caught?.name === "AbortError" || /abort/i.test(String(caught?.message || ""));
+  if (!requestSeen || !caught || !aborted || elapsedMs < 25 || elapsedMs > 3000) {
+    throw new Error("EP905 provider-timeout fidelity proof did not exercise the production AbortController timeout boundary");
+  }
+  return {
+    mechanism: "http-abort-controller",
+    status: "PASS",
+    timeoutMs,
+    elapsedMs,
+    requestSeen,
+    aborted,
+    socketClosed,
+    errorName: caught.name || null,
+    truthBoundary: EP905_MECHANISM_TRUTH_BOUNDARY,
+  };
+}
+
+function proveStaleCacheInvalidation(root, nowMs) {
+  const cacheDir = path.join(root, "build", "task_cache", "provider_search");
+  fs.mkdirSync(cacheDir, {recursive: true});
+  const staleFile = path.join(cacheDir, "qualification-stale.json");
+  const freshFile = path.join(cacheDir, "qualification-fresh.json");
+  writeProofJson(staleFile, {schemaVersion: 1, result: {identity: "stale"}});
+  writeProofJson(freshFile, {schemaVersion: 1, result: {identity: "fresh"}});
+  const ttlMs = 1000;
+  const staleAt = new Date(nowMs - 5 * ttlMs);
+  const freshAt = new Date(nowMs - Math.floor(ttlMs / 4));
+  fs.utimesSync(staleFile, staleAt, staleAt);
+  fs.utimesSync(freshFile, freshAt, freshAt);
+  const freshBefore = proofFileSha256(freshFile);
+  const swept = sweepExpiredProviderSearchCache({root, now: nowMs, ttlMs, maxDeletes: 10, maxScans: 20});
+  if (fs.existsSync(staleFile) || !fs.existsSync(freshFile) || proofFileSha256(freshFile) !== freshBefore || swept.expired < 1 || swept.deleted < 1) {
+    throw new Error("EP905 stale-cache fidelity proof did not invalidate only the expired provider-search cache entry");
+  }
+  return {
+    mechanism: "provider-search-cache-ttl",
+    status: "PASS",
+    ttlMs,
+    expiredEntryRemoved: true,
+    freshEntryPreserved: true,
+    sweep: {scanned: swept.scanned, expired: swept.expired, deleted: swept.deleted, skipped: swept.skipped, bounded: swept.bounded},
+    freshEntrySha256: freshBefore,
+    truthBoundary: EP905_MECHANISM_TRUTH_BOUNDARY,
+  };
+}
+
+function checkpointOrder({episode, id, stage, stepId, packageScript, dependencies = [], status = "completed", attempts = 1, claimedLeaseId = null} = {}) {
+  return {
+    id,
+    schemaVersion: 1,
+    episode,
+    stage,
+    type: "RUN_STAGE_WORKFLOW",
+    inputs: {stepId, packageScript, args: []},
+    inputHashes: {},
+    dependencies,
+    allowedCapabilities: [],
+    completionContract: {},
+    attemptPolicy: {maxAttempts: 2},
+    status,
+    attempts,
+    claimedBy: status === "claimed" ? "qualification-worker-before-restart" : null,
+    claimedPid: status === "claimed" ? process.pid : null,
+    claimedLeaseId: status === "claimed" ? claimedLeaseId : null,
+    claimedAt: status === "claimed" ? new Date(Date.now() - 1000).toISOString() : null,
+    nextEligibleAt: null,
+    result: status === "completed" ? {value: {ok: true}, evidence: []} : null,
+    failure: null,
+    createdAt: new Date(Date.now() - 2000).toISOString(),
+    updatedAt: new Date(Date.now() - 1000).toISOString(),
+  };
+}
+
+function proveInterruptedCheckpointResume(root) {
+  const episode = "EP905";
+  const jobId = "build1-qualification-checkpoint-resume";
+  const checkpointOutput = "build/qualification-checkpoint/s16-output.json";
+  writeProofJson(path.join(root, checkpointOutput), {episode, checkpoint: "durable-s16"});
+  const s16Step = {id: "qualification-checkpoint", kind: "deterministic-producer", packageScript: "fixture:checkpoint", args: [], artifact: checkpointOutput};
+  const s17Step = {id: "qualification-resume", kind: "deterministic-producer", packageScript: "fixture:resume", args: [], artifact: "build/qualification-checkpoint/s17-output.json"};
+  const map = {stages: [
+    {id: "S16", requires: [], outerSupervisor: {workflow: [s16Step]}},
+    {id: "S17", requires: ["S16"], outerSupervisor: {workflow: [s17Step]}},
+  ]};
+  const completedId = "WO-EP905-S16-QUALIFICATION-CHECKPOINT";
+  const interruptedId = "WO-EP905-S17-QUALIFICATION-INTERRUPTED";
+  const storeFile = path.join(root, "production", "jobs", jobId, "work_orders.json");
+  fs.mkdirSync(path.dirname(storeFile), {recursive: true});
+  writeProofJson(storeFile, {
+    schemaVersion: 1,
+    episode,
+    jobId,
+    updatedAt: new Date().toISOString(),
+    orders: {
+      [completedId]: checkpointOrder({episode, id: completedId, stage: "S16", stepId: s16Step.id, packageScript: s16Step.packageScript}),
+      [interruptedId]: checkpointOrder({episode, id: interruptedId, stage: "S17", stepId: s17Step.id, packageScript: s17Step.packageScript, dependencies: [completedId], status: "claimed", claimedLeaseId: "qualification-lease-before-restart"}),
+    },
+    history: [],
+    sourceStrategyRequeues: {},
+  });
+  const snapshot = {job: {episode, jobId}, map};
+  const adopted = reconcileWorkflowResumeCursor({root, snapshot, mutate: true});
+  if (!adopted.adopted.includes(completedId)) throw new Error("EP905 interrupted-checkpoint fidelity proof could not persist the completed workflow checkpoint");
+  const afterAdoption = proofJson(storeFile);
+  const checkpoint = afterAdoption.orders?.[completedId]?.result?.workflowCheckpoint;
+  if (checkpoint?.kind !== WORKFLOW_RESUME_CHECKPOINT_KIND) throw new Error("EP905 interrupted-checkpoint fidelity proof lacks a durable workflow checkpoint");
+  const reconciled = reconcileWorkOrders({root, episode, jobId, currentLeaseId: "qualification-lease-after-restart"});
+  const current = reconcileWorkflowResumeCursor({root, snapshot, mutate: false});
+  const completed = reconciled.orders?.[completedId];
+  const resumed = reconciled.orders?.[interruptedId];
+  const reclaimed = reconciled.history.some(event => event?.event === "superseded-supervisor-lease-recovered" && event.orderId === interruptedId);
+  if (completed?.status !== "completed" || resumed?.status !== "ready" || !reclaimed || current.valid !== 1 || current.invalidated.length || current.cascaded.length) {
+    throw new Error("EP905 interrupted-checkpoint fidelity proof did not preserve the durable checkpoint while reclaiming only the interrupted successor");
+  }
+  return {
+    mechanism: "durable-workflow-checkpoint-resume",
+    status: "PASS",
+    completedOrderId: completedId,
+    interruptedOrderId: interruptedId,
+    checkpoint: {
+      kind: checkpoint.kind,
+      stepContractSha256: checkpoint.stepContractSha256,
+      inputProjectionSha256: checkpoint.inputProjectionSha256,
+      outputProjectionSha256: checkpoint.outputProjectionSha256,
+    },
+    completedCheckpointPreserved: true,
+    interruptedSuccessorReclaimed: true,
+    successorStatusAfterRestart: resumed.status,
+    recoveryEvent: "superseded-supervisor-lease-recovered",
+    truthBoundary: EP905_MECHANISM_TRUTH_BOUNDARY,
+  };
+}
+
+export async function runEp905MechanismProof({type, proofRoot, nowMs = Date.now()} = {}) {
+  if (!EP905_PACKAGE_FAULT_SEQUENCE.includes(type)) throw new Error(`unsupported EP905 mechanism proof ${String(type || "")}`);
+  if (!path.isAbsolute(String(proofRoot || ""))) throw new Error("EP905 mechanism proof requires an absolute isolated proof root");
+  const root = qualificationMechanismRoot(proofRoot, type);
+  const proof = type === "provider-429"
+    ? prove429Backoff(root, nowMs)
+    : type === "provider-timeout"
+      ? await proveProviderTimeoutAbort()
+      : type === "stale-cache"
+        ? proveStaleCacheInvalidation(root, nowMs)
+        : proveInterruptedCheckpointResume(root);
+  return {schemaVersion: 1, type, ...proof};
+}
+
+export function qualificationTemporalOverlapProof(runs = []) {
+  if (!Array.isArray(runs) || runs.length !== 2) throw new Error("qualification temporal overlap proof requires exactly two process windows");
+  const rows = runs.map(run => {
+    const startedAtMs = Number(run?.processWindow?.startedAtMs);
+    const finishedAtMs = Number(run?.processWindow?.finishedAtMs);
+    if (run?.processWindow?.observedChildWindow !== true || !Number.isFinite(startedAtMs) || !Number.isFinite(finishedAtMs) || finishedAtMs <= startedAtMs) {
+      throw new Error("qualification concurrency child lacks a directly observed process lifetime window");
+    }
+    return {
+      canonicalEpisode: run.canonicalEpisode,
+      pid: run.pid,
+      processToken: run.token,
+      startedAtMs,
+      finishedAtMs,
+      startedAt: new Date(startedAtMs).toISOString(),
+      finishedAt: new Date(finishedAtMs).toISOString(),
+      observedChildWindow: true,
+    };
+  });
+  const overlapStartedAtMs = Math.max(...rows.map(row => row.startedAtMs));
+  const overlapFinishedAtMs = Math.min(...rows.map(row => row.finishedAtMs));
+  const overlapMs = overlapFinishedAtMs - overlapStartedAtMs;
+  if (!(overlapMs > 0)) throw new Error("EP902+EP903 concurrency did not prove real temporal overlap between child process lifetimes");
+  return {
+    status: "PASS",
+    overlapMs,
+    overlapStartedAt: new Date(overlapStartedAtMs).toISOString(),
+    overlapFinishedAt: new Date(overlapFinishedAtMs).toISOString(),
+    rows,
+    truthBoundary: "Synthetic concurrency integration proof only; never production evidence.",
+  };
 }
 
 function qualificationNpmCli() {
@@ -361,19 +679,36 @@ function validateObservedChildProcess(result, doc, label) {
 
 async function runTerminalBaseline({ campaign, workspace, row, runId, phase, runRoot, campaignRunner }) {
   const token = processToken(runId, phase, row, "terminal");
+  const invokedAtMs = Date.now();
   const result = await campaignRunner({
     workspace,
     row,
     env: { ...process.env, WASSUP_DOC_DATA_DIR: workspace.dataDir },
     processToken: token,
   });
+  const returnedAtMs = Date.now();
   if (result.timedOut || result.status !== 0) throw new Error(`${row.id} terminal qualification process failed${result.timedOut ? " (timeout)" : ""}: ${String(result.stderr || result.stdout).slice(-4000)}`);
   const source = executionReceiptFile(workspace, row);
   const doc = readJson(source);
   validateCompletedExecution(doc, { row, campaignId: campaign.campaignId, processToken: token });
   const pid = validateObservedChildProcess(result, doc, `${row.id} terminal qualification`);
   const snapshot = copyImmutableReceipt({ source, destination: snapshotPath(runRoot, phase, row, "terminal-execution"), expected: parsed => validateCompletedExecution(parsed, { row, campaignId: campaign.campaignId, processToken: token }) });
-  return { token, pid, receipt: snapshot };
+  const observedChildWindow = Number.isFinite(Number(result.startedAtMs)) && Number.isFinite(Number(result.finishedAtMs));
+  const startedAtMs = observedChildWindow ? Number(result.startedAtMs) : invokedAtMs;
+  const finishedAtMs = observedChildWindow ? Number(result.finishedAtMs) : returnedAtMs;
+  if (finishedAtMs <= startedAtMs) throw new Error(`${row.id} terminal qualification child has an invalid process lifetime window`);
+  return {
+    token,
+    pid,
+    receipt: snapshot,
+    processWindow: {
+      startedAtMs,
+      finishedAtMs,
+      startedAt: new Date(startedAtMs).toISOString(),
+      finishedAt: new Date(finishedAtMs).toISOString(),
+      observedChildWindow,
+    },
+  };
 }
 
 async function runRestartedBaseline({ campaign, map, workspace, row, runId, phase, runRoot, campaignRunner }) {
@@ -420,6 +755,7 @@ async function runRestartedBaseline({ campaign, map, workspace, row, runId, phas
 
 async function runEp905Faults({ campaign, workspace, row, runId, phase, runRoot, campaignRunner }) {
   const receipts = [];
+  const mechanismRoot = path.join(workspace.dataDir, "build1-qualification-mechanism-proofs", safeName(runId));
   for (const type of EP905_PACKAGE_FAULT_SEQUENCE) {
     const token = processToken(runId, phase, row, `fault-process-${type}`);
     const faultToken = safeName(`${runId}-${row.canonicalEpisode}-${type}`);
@@ -445,7 +781,17 @@ async function runEp905Faults({ campaign, workspace, row, runId, phase, runRoot,
     }
     const executionSnapshot = copyImmutableReceipt({ source: executionFile, destination: snapshotPath(runRoot, phase, row, `fault-${type}-execution`) });
     const faultSnapshot = copyImmutableReceipt({ source: faultFile, destination: snapshotPath(runRoot, phase, row, `fault-${type}-injection`) });
-    receipts.push({ type, processToken: token, pid, fault: faultSnapshot, execution: executionSnapshot });
+    const mechanism = await runEp905MechanismProof({type, proofRoot: mechanismRoot});
+    const mechanismFile = snapshotPath(runRoot, phase, row, `fault-${type}-mechanism-proof`);
+    writeImmutableJson(mechanismFile, mechanism);
+    receipts.push({
+      type,
+      processToken: token,
+      pid,
+      fault: faultSnapshot,
+      execution: executionSnapshot,
+      mechanismProof: {status: mechanism.status, path: norm(mechanismFile), sha256: sha256Bytes(fs.readFileSync(mechanismFile))},
+    });
   }
   return receipts;
 }
@@ -565,6 +911,12 @@ export async function orchestratePhase1Qualification({
       const failedTerminal = terminalSettled.find(result => result.status === "rejected");
       if (failedTerminal) throw failedTerminal.reason;
       const terminalRuns = terminalSettled.map(result => result.value);
+      const overlap = qualificationTemporalOverlapProof(terminalRuns.map((run, index) => ({
+        canonicalEpisode: plan.concurrentRows[index].canonicalEpisode,
+        pid: run.pid,
+        token: run.token,
+        processWindow: run.processWindow,
+      })));
       state.concurrency = {
         campaignEpisodes: plan.concurrentRows.map(row => row.id),
         canonicalEpisodes: plan.concurrentRows.map(row => row.canonicalEpisode),
@@ -576,8 +928,10 @@ export async function orchestratePhase1Qualification({
           terminal: terminalRuns[index].receipt,
           processToken: terminalRuns[index].token,
           pid: terminalRuns[index].pid,
+          processWindow: terminalRuns[index].processWindow,
         })),
         isolatedWorkspaceProof: roots.size === 2 && dataDirs.size === 2,
+        temporalOverlapProof: overlap,
         status: "PASS",
       };
     } finally {
