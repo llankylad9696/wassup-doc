@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
 import os from "node:os";
 import { resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+import { canonicalExecutionMapText, executionMapSha256 } from "./lib/execution_map_identity.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const read = (rel) => readFileSync(resolve(root, rel), "utf8");
@@ -106,7 +106,8 @@ for (const rel of map.resumeReadOrder || []) {
   const file = rel.split("#")[0];
   if (!existsSync(resolve(root, file))) fail.push(`resume file missing: ${file}`);
 }
-const mapSha = createHash("sha256").update(mapText).digest("hex");
+const mapSha = executionMapSha256(mapText);
+if (executionMapSha256(canonicalExecutionMapText(mapText).replaceAll("\n", "\r\n")) !== mapSha) fail.push("execution map identity changes across LF/CRLF checkout conventions");
 // Cursor-dependent assertions describe the CURRENT episode's plan. With no cursor there is no
 // current episode and nothing to assert; the "is it legitimately absent" question is already
 // answered above, so reaching here with cursor === null means the workspace is genuinely idle.
