@@ -127,6 +127,21 @@ try {
   assert.equal(requestBudgetAttempts(root),beforeRateBudget+1,"a cooldown-suppressed retry must not consume another daily request reservation");
   assert(!fs.readFileSync(path.join(root, "build", "runtime", "provider_rate_limit_state.json"), "utf8").includes("fixture-openrouter-key"), "durable provider backoff state must remain credential-free");
 
+  const routeRoot = fs.mkdtempSync(path.join(os.tmpdir(), "openrouter-shadow-route-"));
+  fs.writeFileSync(path.join(routeRoot,".env"),"Openrouter_API_KEY=fixture-openrouter-key\n");
+  let routeCalls = 0;
+  const routeIneligible = await runOpenRouterShadowAnalysis({
+    root: routeRoot, episode: "EP-FIXTURE", prompt: "route mismatch", media, authorityResolver: authority,
+    requestJsonImpl: async () => { routeCalls += 1; const error = new Error("unknown_model: No endpoints found that can handle the requested parameters."); error.status = 400; throw error; },
+    now: observedAt + 200_000,
+  });
+  assert.equal(routeIneligible.ok, false);
+  assert.equal(routeIneligible.status, "unavailable");
+  assert.equal(routeIneligible.errorClass, "route-ineligible");
+  assert.equal(routeIneligible.defer, null, "an impossible route must not create a retry cooldown for the same request shape");
+  assert.equal(routeCalls, 1, "an impossible OpenRouter route is attempted at most once by the shadow adapter");
+  fs.rmSync(routeRoot,{recursive:true,force:true});
+
   const budgetRoot = fs.mkdtempSync(path.join(os.tmpdir(), "openrouter-shadow-budget-"));
   fs.writeFileSync(path.join(budgetRoot,".env"),"Openrouter_API_KEY=fixture-openrouter-key\n");
   const rpmTime=t0+2*24*60*60*1000;

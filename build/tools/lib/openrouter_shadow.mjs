@@ -92,6 +92,7 @@ function classifyError(error) {
   if (status === 429 || /^\s*429\b/.test(message) || /rate.?limit|quota|too many requests/i.test(message)) return "rate-limit";
   if (status === 408 || status === 425 || status >= 500 || /timeout|fetch failed|socket|network/i.test(message)) return "provider-unavailable";
   if (status === 413 || /too large|payload/i.test(message)) return "payload-too-large";
+  if (/unknown_model|no endpoints found that can handle the requested parameters|no eligible (?:provider|endpoint)|provider routing/i.test(message)) return "route-ineligible";
   if (status >= 400) return "request-invalid";
   return "provider-error";
 }
@@ -306,7 +307,7 @@ export async function runOpenRouterShadowAnalysis({
   const persistedEligibleAt = classification === "rate-limit"
     ? observedBackoff?.providerEligibleAt || observedBackoff?.modelEligibleAt || null
     : classification === "local-request-budget-exhausted" ? localBudget?.eligibleAt || null : null;
-  return {...base, ...envelope, status: classification === "local-request-budget-exhausted" ? "deferred" : envelope.status === "unavailable" ? "unavailable" : envelope.status, ok: false, errorClass: classification, quota: {...quotaTelemetry(null, {error: {classification}}), localBudget}, defer: ["rate-limit", "provider-unavailable", "credit-exhausted", "local-request-budget-exhausted"].includes(classification) ? deferTelemetry(classification, envelope.error, now, persistedEligibleAt) : null};
+  return {...base, ...envelope, status: classification === "local-request-budget-exhausted" ? "deferred" : classification === "route-ineligible" ? "unavailable" : envelope.status === "unavailable" ? "unavailable" : envelope.status, ok: false, errorClass: classification, quota: {...quotaTelemetry(null, {error: {classification}}), localBudget}, defer: ["rate-limit", "provider-unavailable", "credit-exhausted", "local-request-budget-exhausted"].includes(classification) ? deferTelemetry(classification, envelope.error, now, persistedEligibleAt) : null};
 }
 
 /**
