@@ -59,15 +59,36 @@ const runChild=(root,id)=>new Promise((resolve,reject)=>{
   fs.rmSync(root,{recursive:true,force:true});
 }
 
+// A crash between publishing the lease directory and owner.json must not strand the job.
+{
+  const root=prepareRoot("orphan"),{dir,job}=prepareJob(root,"orphan-job");fs.mkdirSync(path.join(dir,".supervisor-lease"),{recursive:true});
+  const restarted=new AutopilotSupervisor({root,instanceId:"restart-owner",processId:60501,hostBootId:"boot-restart",isProcessAlive:()=>false,executor:{},reasoningAdapter:{}});
+  assert.equal(restarted.inspectLease(dir,policy).state,"orphaned-unpublished","orphaned pre-owner lease has an explicit pure projection");
+  assert.equal(restarted.acquireLease(dir,job,policy),true,"fresh process reclaims an unpublished lease left by a crashed owner");
+  assert.equal(leaseOwner(dir).instanceId,"restart-owner","cold-start recovery publishes one new fenced owner");
+  fs.rmSync(root,{recursive:true,force:true});
+}
+
 // Ownership loss before workflow synchronization/claim means no child step can launch.
 {
   const root=prepareRoot("prestep"),{dir,job}=prepareJob(root,"prestep-job");let clock=0,calls=0;
-  const old=new AutopilotSupervisor({root,instanceId:"old",processId:61001,now:()=>clock,isProcessAlive:()=>true,executor:{runPackage:()=>{calls+=1;return {ok:true};}},reasoningAdapter:{}});
-  const replacement=new AutopilotSupervisor({root,instanceId:"replacement",processId:61002,now:()=>clock,isProcessAlive:()=>true,executor:{runPackage:()=>({ok:true})},reasoningAdapter:{}});
+  const old=new AutopilotSupervisor({root,instanceId:"old",processId:61001,hostBootId:"boot-old",now:()=>clock,isProcessAlive:()=>true,executor:{runPackage:()=>{calls+=1;return {ok:true};}},reasoningAdapter:{}});
+  const replacement=new AutopilotSupervisor({root,instanceId:"replacement",processId:61002,hostBootId:"boot-new",now:()=>clock,isProcessAlive:()=>true,executor:{runPackage:()=>({ok:true})},reasoningAdapter:{}});
   assert.equal(old.acquireLease(dir,job,policy),true);clock=2000;assert.equal(replacement.acquireLease(dir,job,policy),true);
   const result=old.executeWorkflow(stage,job,dir,policy);
   assert.equal(result.classification,"supervisor-lease-lost","pre-step loss is typed and fail-closed");
   assert.equal(calls,0,"lost owner launches zero child steps");
+  fs.rmSync(root,{recursive:true,force:true});
+}
+
+// A healthy same-boot owner may spend longer than leaseTimeoutSeconds inside spawnSync. The
+// live process + boot generation protects that child without needing a heartbeat sidecar.
+{
+  const root=prepareRoot("long-child"),{dir,job}=prepareJob(root,"long-child-job");let clock=0,replacement,calls=0;
+  const old=new AutopilotSupervisor({root,instanceId:"long-child-old",processId:61501,hostBootId:"boot-same",now:()=>clock,isProcessAlive:()=>true,reasoningAdapter:{},executor:{runPackage:()=>{calls+=1;clock=2000;assert.equal(replacement.acquireLease(dir,job,policy),false,"same-boot live child cannot lose its lease only because heartbeat age crossed timeout");return {ok:true};}}});
+  replacement=new AutopilotSupervisor({root,instanceId:"long-child-new",processId:61502,hostBootId:"boot-same",now:()=>clock,isProcessAlive:()=>true,reasoningAdapter:{},executor:{runPackage:()=>({ok:true})}});
+  assert.equal(old.acquireLease(dir,job,policy),true);const result=old.executeWorkflow(stage,job,dir,policy);assert.equal(result.ok,true,"long synchronous child completes under the original lease");assert.equal(calls,1);
+  const order=Object.values(loadWorkOrderStore({root,episode:job.episode,jobId:job.jobId}).orders).find(row=>row.type==="RUN_STAGE_WORKFLOW");assert.equal(order.status,WorkOrderState.COMPLETED,"same-boot long child terminalizes its own work exactly once");
   fs.rmSync(root,{recursive:true,force:true});
 }
 
@@ -76,8 +97,8 @@ const runChild=(root,id)=>new Promise((resolve,reject)=>{
 // live-PID claim and consumes only the second bounded attempt.
 {
   const root=prepareRoot("inflight"),{dir,job}=prepareJob(root,"inflight-job");let clock=0,oldCalls=0,newCalls=0,replacement;
-  const old=new AutopilotSupervisor({root,instanceId:"old-flight",processId:62001,now:()=>clock,isProcessAlive:()=>true,reasoningAdapter:{},executor:{runPackage:()=>{oldCalls+=1;clock=2000;assert.equal(replacement.acquireLease(dir,job,policy),true,"replacement reclaims the expired lease during old child execution");return {ok:true};}}});
-  replacement=new AutopilotSupervisor({root,instanceId:"new-flight",processId:62002,now:()=>clock,isProcessAlive:()=>true,reasoningAdapter:{},executor:{runPackage:()=>{newCalls+=1;return {ok:true};}}});
+  const old=new AutopilotSupervisor({root,instanceId:"old-flight",processId:62001,hostBootId:"boot-old",now:()=>clock,isProcessAlive:()=>true,reasoningAdapter:{},executor:{runPackage:()=>{oldCalls+=1;clock=2000;assert.equal(replacement.acquireLease(dir,job,policy),true,"different-boot replacement reclaims the superseded lease during old child execution");return {ok:true};}}});
+  replacement=new AutopilotSupervisor({root,instanceId:"new-flight",processId:62002,hostBootId:"boot-new",now:()=>clock,isProcessAlive:()=>true,reasoningAdapter:{},executor:{runPackage:()=>{newCalls+=1;return {ok:true};}}});
   assert.equal(old.acquireLease(dir,job,policy),true);const oldLeaseId=old.leaseId;
   const oldResult=old.executeWorkflow(stage,job,dir,policy);
   assert.equal(oldResult.classification,"supervisor-lease-lost","post-child ownership loss is typed");assert.equal(oldCalls,1);
@@ -90,4 +111,4 @@ const runChild=(root,id)=>new Promise((resolve,reject)=>{
   fs.rmSync(root,{recursive:true,force:true});
 }
 
-console.log("test_supervisor_lease_fencing: PASS (single-winner reclaim, persist fencing, pre-step and in-flight takeover recovery)");
+console.log("test_supervisor_lease_fencing: PASS (single-winner reclaim, boot-fenced long-child ownership, persist fencing, cold-start takeover recovery)");

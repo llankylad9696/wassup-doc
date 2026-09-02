@@ -211,6 +211,8 @@ export function prepareS15RestoredResidualSupervisorHandoff({
   supervisor,
   authorityResolver,
   dryRun = false,
+  episode = null,
+  jobId = null,
   tokenFactory,
   now,
   compileContinuation = compileS15RestoredResidualSupervisorHandoff,
@@ -218,7 +220,7 @@ export function prepareS15RestoredResidualSupervisorHandoff({
   providerFreeEligibility = s15ExactProviderFreeContinuationEligibility,
 } = {}) {
   let boundary;
-  try { boundary = supervisor?.inspectBoundary?.() || null; }
+  try { boundary = supervisor?.inspectBoundary?.({episode, jobId}) || null; }
   catch (error) { return {ok: true, applicable: false, prepared: false, status: "restored-residual-boundary-unavailable", reason: error.message, ...zeroEgress}; }
   const job = boundary?.job;
   if (!job) return {ok: true, applicable: false, prepared: false, status: "restored-residual-no-active-job", ...zeroEgress};

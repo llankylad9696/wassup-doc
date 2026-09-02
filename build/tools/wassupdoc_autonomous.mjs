@@ -76,7 +76,7 @@ export function loadPolicy(root=process.cwd()) {
 }
 export function classifyRepair({episodeRepair=false,engineeringRepair=false,gateChanged=false}={}) { return gateChanged ? "awaiting-user-gate" : engineeringRepair ? "engineering-source-repair" : episodeRepair ? "episode-repair" : "normal-recovery"; }
 export function nextEligible(boundary, now=Date.now()) { const at=boundary?.job?.state?.deferredWorker?.nextEligibleAt || boundary?.nextEligibleAt; return Date.parse(at||"") > now ? at : null; }
-const activeLease = boundary => boundary?.activeLease || boundary?.lease?.active || boundary?.boundary?.state === "RUNNING" || boundary?.state === "RUNNING";
+const activeLease = boundary => Boolean(boundary?.activeLease || boundary?.lease?.active || boundary?.boundary?.state === "RUNNING" || boundary?.state === "RUNNING");
 export function createAutonomousSupervisor({root=process.cwd()}={}) { return new AutopilotSupervisor({root,executor:createAutopilotExecutor({root}),reasoningAdapter:createReasoningAdapter({root})}); }
 const runtimeSnapshot = root => {
   const out=new Map(); const roots=["build/runtime","build/STAGE_STATUS.md","build/stage_journal.json","production/jobs","production/reservations"];
@@ -218,7 +218,7 @@ export async function runAutonomous({root=process.cwd(),episode,maintenance=ensu
   const policy=loadPolicy(root); // policy is checked before maintenance or any runtime write.
   const maintained=await maintenance({root});
   const active=supervisor || createAutonomousSupervisor({root});
-  const boundary=active.inspectBoundary?.() || null;
+  const boundary=active.inspectBoundary?.({episode:requested}) || null;
   const boundEpisode=boundary?.job?.episode && String(boundary.job.episode).toUpperCase();
   if(boundEpisode && boundEpisode !== requested) throw new Error(`requested episode ${requested} does not match active job ${boundEpisode}`);
   // Tests and adapters may expose the production-preflight boundary explicitly. In the live
@@ -231,7 +231,8 @@ export async function runAutonomous({root=process.cwd(),episode,maintenance=ensu
   const stateFile=path.join(root,policy.stateFile);
   if(deferred) { const result={schemaVersion:1,episode:requested,status:"deferred-rate-limit",nextEligibleAt:deferred,stoppedBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,maintenance:maintained}; atomicJson(stateFile,result); return result; }
   if(activeLease(boundary)) { const result={schemaVersion:1,episode:requested,status:"waiting-active-lease",stoppedBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,maintenance:maintained}; atomicJson(stateFile,result); return result; }
-  const result=canary({supervisor:active,stopBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES});
+  const pinnedJobId=boundary?.job?.jobId || null;
+  const result=canary({supervisor:active,stopBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,episode:requested,jobId:pinnedJobId});
   const failure=result?.status === "failed" || result?.status === "no-progress";
   let repairResult=null;
   if(failure) repairResult=await engineeringCaller({root,boundary,result,repair,edit,validate,commit});
@@ -242,7 +243,7 @@ export async function runAutonomous({root=process.cwd(),episode,maintenance=ensu
       ? await (repin||revalidateAndRepinProtectedBaseline)({root,episode:requested,boundary,repair:repairResult})
       : await (revalidate||revalidateEngineeringRepair)({root,episode:requested,boundary,repair:repairResult});
     if(checked?.ok===false) throw new Error(checked.error||"post-repair deterministic revalidation failed");
-    const resumed=canary({supervisor:active,stopBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES});
+    const resumed=canary({supervisor:active,stopBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,episode:requested,jobId:pinnedJobId});
     const out={schemaVersion:1,episode:requested,status:resumed?.status||"failed",canary:resumed,repair:repairResult,repin:checked,stoppedBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,maintenance:maintained,repairClass:"engineering-source-repair"}; atomicJson(stateFile,out); return out;
   }
   const out={schemaVersion:1,episode:requested,status:result?.status||"failed",canary:result,repair:repairResult,stoppedBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,maintenance:maintained,repairClass:classifyRepair({episodeRepair:failure,engineeringRepair:Boolean(repairResult?.engineeringRepair),gateChanged:Boolean(boundary?.gateChanged)})};

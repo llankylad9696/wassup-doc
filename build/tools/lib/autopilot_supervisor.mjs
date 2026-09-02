@@ -3,6 +3,7 @@ import {isDeepStrictEqual} from "node:util";
 import {renderStageStatus} from "./stage_journal.mjs";
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import {safeName} from "./files.mjs";
 import { commandFor } from "./recovery_resolver.mjs";
 import { validateClose } from "./delivery_integrity.mjs";
@@ -2486,7 +2487,12 @@ export function snapshotFiles(root) {
         // A pre-existing nested Git worktree is a separate ownership boundary, not part of this
         // project's reasoning mutation scope. Remember only repositories observed in the first
         // baseline: a worker-created directory containing `.git` is still traversed and detected.
-        if (knownNested.has(rel)) continue;
+        if (knownNested.has(rel)) {
+          if (fs.existsSync(path.join(full,".git"))) continue;
+          // A remembered nested worktree may later be removed/replaced. Never keep a stale
+          // exclusion that would make an ordinary directory invisible to mutation snapshots.
+          knownNested.delete(rel);
+        }
         if (firstSnapshot && fs.existsSync(path.join(full,".git"))) { knownNested.add(rel); continue; }
         walk(full);
       }
@@ -5486,6 +5492,8 @@ export function terminalRepairEligibility(job, authority, context = {}) {
   return {eligible: true, reason: "newer committed engineering contract", failureFingerprint};
 }
 
+const DEFAULT_HOST_BOOT_ID = `boot-${Math.round((Date.now() - os.uptime() * 1000) / 60_000)}`;
+
 export class AutopilotSupervisor {
   constructor({
     root,
@@ -5497,6 +5505,7 @@ export class AutopilotSupervisor {
     beforeReserveMkdir,
     isProcessAlive,
     processId = process.pid,
+    hostBootId = DEFAULT_HOST_BOOT_ID,
     gitHead,
   }) {
     this.root = root;
@@ -5509,6 +5518,7 @@ export class AutopilotSupervisor {
     this.beforeReserveMkdir = beforeReserveMkdir;
     this.gitHead = gitHead;
     this.processId = processId;
+    this.hostBootId = String(hostBootId || DEFAULT_HOST_BOOT_ID);
     this.isProcessAlive =
       isProcessAlive ||
       ((pid) => {
@@ -5545,6 +5555,21 @@ export class AutopilotSupervisor {
       // moving/deleting the mutex that fences those operations.
       guard: `${dir}.supervisor-lease.lock`,
     };
+  }
+  inspectLease(dir, policy) {
+    const paths = this.leasePaths(dir);
+    if (!fs.existsSync(paths.lease)) return {present:false, active:false, reclaimable:true, state:"absent", owner:null};
+    if (!fs.existsSync(paths.ownerFile)) return {present:true, active:false, reclaimable:true, state:"orphaned-unpublished", owner:null};
+    let owner;
+    try { owner = json(paths.ownerFile); }
+    catch (error) { return {present:true, active:true, reclaimable:false, state:"malformed", owner:null, error:error.message}; }
+    const released = owner?.released === true && owner?.release?.instanceId === owner.instanceId && owner?.release?.pid === owner.pid && (!owner?.leaseId || owner?.release?.leaseId === owner.leaseId) && ["engine-not-ready","terminal-repair-ineligible"].includes(owner?.release?.reason) && Number.isFinite(Date.parse(owner.release?.releasedAt || ""));
+    if (released) return {present:true, active:false, reclaimable:true, state:"released", owner};
+    if (owner?.released === true) return {present:true, active:true, reclaimable:false, state:"malformed-release", owner};
+    const heartbeat = Date.parse(owner?.heartbeatAt || ""), stale = !Number.isFinite(heartbeat) || this.now() - heartbeat > Number(policy?.leaseTimeoutSeconds || 900) * 1000;
+    const ownerAlive = this.isProcessAlive(owner?.pid), ownerBootId = String(owner?.hostBootId || "");
+    const active = Boolean(ownerAlive && ((ownerBootId && ownerBootId === this.hostBootId) || (!ownerBootId && !stale)));
+    return {present:true, active, reclaimable:!active, state:active?"active":ownerBootId && ownerBootId !== this.hostBootId?"prior-boot":ownerAlive?"expired-legacy":"dead-owner", owner, stale, ownerAlive};
   }
   withLeaseGuard(dir, callback, {timeoutMs = 500} = {}) {
     const {guard} = this.leasePaths(dir), token = crypto.randomUUID(), deadline = Date.now() + Math.max(0, Number(timeoutMs || 0));
@@ -5778,8 +5803,9 @@ export class AutopilotSupervisor {
     });
     return json(path.join(dir, "job.json"));
   }
-  claim(policy) {
-    const p = this.paths(policy);
+  claim(policy, {episode = null, jobId = null} = {}) {
+    const p = this.paths(policy), requestedEpisode = episode ? String(episode).toUpperCase() : null, requestedJobId = jobId ? String(jobId) : null;
+    const matches = job => (!requestedEpisode || String(job?.episode || "").toUpperCase() === requestedEpisode) && (!requestedJobId || String(job?.jobId || "") === requestedJobId);
     for (const dir of [p.inbox, p.active])
       fs.mkdirSync(dir, { recursive: true });
     const isActiveProductionCandidate = (entry) => {
@@ -5805,6 +5831,7 @@ export class AutopilotSupervisor {
         try {
           const dir = path.join(p.active, x.name);
           let job = json(path.join(dir, "job.json"));
+          if (!matches(job)) return false;
           if (job.state?.blockedExternal?.nextProbeAt && Date.parse(job.state.blockedExternal.nextProbeAt) > this.now()) return false;
           if (job.state?.deferredWorker?.nextEligibleAt && Date.parse(job.state.deferredWorker.nextEligibleAt) > this.now() && !staleUnknownProviderDefer(this.root, job.state, this.now())) return false;
           if (job.state?.status === "failed-nonretryable") {
@@ -5821,7 +5848,7 @@ export class AutopilotSupervisor {
       });
     if (active) return path.join(p.active, active.name);
     const blocked = fs.readdirSync(p.active, {withFileTypes:true}).filter(x=>x.isDirectory() && isActiveProductionCandidate(x)).sort((a,b)=>a.name.localeCompare(b.name)).map(x=>path.join(p.active,x.name)).map(dir=>{
-      try { const job=json(path.join(dir,"job.json")), state=job.state||{}, failure=state.failure||job.failure||{}; if(state.status==="completed" || failure.classification==="invalid-manifest") return null; let owner=null; try { owner=json(path.join(dir,".supervisor-lease","owner.json")); } catch {} if(owner?.released) owner=null; if(owner?.instanceId!==this.instanceId && owner?.pid && this.isProcessAlive(owner.pid)) return {status:"leased",jobId:job.jobId,episode:job.episode}; if(state.blockedExternal?.nextProbeAt && Date.parse(state.blockedExternal.nextProbeAt)>this.now()) return {status:"blocked-infrastructure",jobId:job.jobId,episode:job.episode,stage:failure.stage||state.lastProgressStage||null,nextProbeAt:state.blockedExternal.nextProbeAt,reason:state.blockedExternal.remediation||state.blockedExternal.reason||"host capability blocker"}; if(state.deferredWorker?.nextEligibleAt && Date.parse(state.deferredWorker.nextEligibleAt)>this.now()) return {status:"provider-deferred",jobId:job.jobId,episode:job.episode,stage:failure.stage||state.lastProgressStage||null,nextEligibleAt:state.deferredWorker.nextEligibleAt,reason:state.deferredWorker.reason||"provider cooldown"}; if(state.status==="failed-nonretryable") { const eligibility=terminalRepairEligibility(job,readTerminalRepairAuthority(this.root,{gitHead:this.gitHead}),{root:this.root}); if(!eligibility.eligible) return {status:"terminal-repair-ineligible",jobId:job.jobId,episode:job.episode,stage:failure.stage||null,reason:eligibility.reason}; } return null; } catch(error) { return {status:"repair-required",jobId:path.basename(dir),reason:error.message}; }
+      try { const job=json(path.join(dir,"job.json")), state=job.state||{}, failure=state.failure||job.failure||{}; if(!matches(job)) return null; if(state.status==="completed" || failure.classification==="invalid-manifest") return null; const lease=this.inspectLease(dir,policy),owner=lease.owner; if(lease.active && owner?.instanceId!==this.instanceId) return {status:"leased",jobId:job.jobId,episode:job.episode,leaseState:lease.state}; if(state.blockedExternal?.nextProbeAt && Date.parse(state.blockedExternal.nextProbeAt)>this.now()) return {status:"blocked-infrastructure",jobId:job.jobId,episode:job.episode,stage:failure.stage||state.lastProgressStage||null,nextProbeAt:state.blockedExternal.nextProbeAt,reason:state.blockedExternal.remediation||state.blockedExternal.reason||"host capability blocker"}; if(state.deferredWorker?.nextEligibleAt && Date.parse(state.deferredWorker.nextEligibleAt)>this.now()) return {status:"provider-deferred",jobId:job.jobId,episode:job.episode,stage:failure.stage||state.lastProgressStage||null,nextEligibleAt:state.deferredWorker.nextEligibleAt,reason:state.deferredWorker.reason||"provider cooldown"}; if(state.status==="failed-nonretryable") { const eligibility=terminalRepairEligibility(job,readTerminalRepairAuthority(this.root,{gitHead:this.gitHead}),{root:this.root}); if(!eligibility.eligible) return {status:"terminal-repair-ineligible",jobId:job.jobId,episode:job.episode,stage:failure.stage||null,reason:eligibility.reason}; } return null; } catch(error) { return {status:"repair-required",jobId:path.basename(dir),reason:error.message}; }
     }).find(Boolean);
     if (blocked) return blocked;
     const incoming = fs
@@ -5831,10 +5858,12 @@ export class AutopilotSupervisor {
             x.isDirectory() && x.name !== ".gitkeep" && !x.name.startsWith("."),
         )
         .sort((a, b) => a.name.localeCompare(b.name)),
-      ready = incoming.filter((x) =>
-        fs.existsSync(path.join(p.inbox, x.name, "job.json")),
-      ),
-      incomplete = incoming.filter(
+      ready = incoming.filter((x) => {
+        const file = path.join(p.inbox, x.name, "job.json");
+        if (!fs.existsSync(file)) return false;
+        try { return matches(json(file)); } catch { return !requestedEpisode && !requestedJobId; }
+      }),
+      incomplete = requestedEpisode || requestedJobId ? [] : incoming.filter(
         (x) => !fs.existsSync(path.join(p.inbox, x.name, "job.json")),
       );
     if (!ready.length) {
@@ -5912,6 +5941,7 @@ export class AutopilotSupervisor {
           instanceId: this.instanceId,
           pid: this.processId,
           leaseId,
+          hostBootId: this.hostBootId,
           heartbeatAt: this.timestamp(),
           ...(reclaimed ? {reclaimed: true} : {}),
         });
@@ -5937,6 +5967,7 @@ export class AutopilotSupervisor {
         }
       };
       if (!fs.existsSync(paths.lease)) return establish();
+      if (!fs.existsSync(paths.ownerFile)) return establish(`${paths.lease}.orphan.${crypto.randomUUID()}`);
       let owner;
       try { owner = json(paths.ownerFile); } catch { return false; }
       if (owner.instanceId === this.instanceId && owner.pid === this.processId && !owner.released) {
@@ -5946,7 +5977,7 @@ export class AutopilotSupervisor {
         }
         // Upgrade an exact legacy owner in place while the sibling guard prevents ABA.
         const leaseId = crypto.randomUUID();
-        atomicJson(paths.ownerFile, {...owner, leaseId});
+        atomicJson(paths.ownerFile, {...owner, leaseId, hostBootId: owner.hostBootId || this.hostBootId});
         this.leaseId = leaseId;
         return true;
       }
@@ -5962,10 +5993,13 @@ export class AutopilotSupervisor {
       // would let forged handoff provenance bypass validation.
       if (owner?.released === true) return false;
       const stale = this.now() - Date.parse(owner.heartbeatAt || 0) > Number(policy?.leaseTimeoutSeconds || 900) * 1000;
-      const ownerAlive = this.isProcessAlive(owner.pid);
-      // PID liveness is only corroborating evidence inside the canonical heartbeat window.
-      // Once the heartbeat expires, PID reuse or an orphaned process cannot extend ownership.
-      if (ownerAlive && !stale) return false;
+      const ownerAlive = this.isProcessAlive(owner.pid), ownerBootId = String(owner?.hostBootId || "");
+      // A live owner from this same OS boot may be blocked inside a synchronous package/model
+      // child, where the JS event loop cannot refresh heartbeatAt. Protect that in-flight child
+      // regardless of heartbeat age. A reboot changes hostBootId, so PID reuse cannot wedge the
+      // new supervisor; legacy owners without boot provenance retain the bounded heartbeat rule.
+      if (ownerAlive && ownerBootId && ownerBootId === this.hostBootId) return false;
+      if (ownerAlive && !ownerBootId && !stale) return false;
       const priorFence = String(owner?.leaseId || owner?.instanceId || "legacy").replace(/[^A-Za-z0-9._-]/g, "_");
       return establish(`${paths.lease}.stale.${priorFence}.${crypto.randomUUID()}`);
     });
@@ -8455,25 +8489,38 @@ export class AutopilotSupervisor {
     }
     return { ok: true, completion };
   }
-  inspectBoundary() {
-    const policy = readPolicy(this.root), paths = this.paths(policy), candidates = [];
-    for (const base of [paths.active, paths.inbox]) {
+  inspectJobs({episode = null, jobId = null, includeCompleted = false} = {}) {
+    const policy = readPolicy(this.root), paths = this.paths(policy), requestedEpisode = episode ? String(episode).toUpperCase() : null, requestedJobId = jobId ? String(jobId) : null, jobs = [];
+    const roots = [["active", paths.active], ["inbox", paths.inbox], ...(includeCompleted ? [["completed", paths.completed]] : [])];
+    for (const [location, base] of roots) {
       if (!fs.existsSync(base)) continue;
-      for (const entry of fs.readdirSync(base, {withFileTypes:true}).filter(x => x.isDirectory() && !x.name.startsWith("."))) candidates.push(path.join(base, entry.name));
+      for (const entry of fs.readdirSync(base, {withFileTypes:true}).filter(x => x.isDirectory() && !x.name.startsWith(".")).sort((a,b)=>a.name.localeCompare(b.name))) {
+        const dir = path.join(base, entry.name);
+        try {
+          const job = json(path.join(dir, "job.json"));
+          if (!includeCompleted && job?.state?.status === "completed") continue;
+          if (requestedEpisode && String(job?.episode || "").toUpperCase() !== requestedEpisode) continue;
+          if (requestedJobId && String(job?.jobId || "") !== requestedJobId) continue;
+          const lease = this.inspectLease(dir, policy), leaseOwner = lease.owner || null;
+          jobs.push({location, jobDir:dir, job, leaseOwner, lease});
+        } catch {}
+      }
     }
-    const dir = candidates.find(candidate => {
-      try { return json(path.join(candidate, "job.json"))?.state?.status !== "completed"; } catch { return false; }
-    });
-    if (!dir) return {boundary:null, stage:null, job:null, jobDir:null, policy};
-    const job = json(path.join(dir, "job.json")), map = json(path.join(this.root, "production", "EXECUTION_MAP.json"));
-    const boundary = job.episode ? this.executor.resolve({root:this.root, episode:job.episode, map}) : null;
-    let leaseOwner = null;
-    try { leaseOwner = json(path.join(dir, ".supervisor-lease", "owner.json")); } catch {}
-    return {boundary, stage:boundary, job, jobDir:dir, policy, map, leaseOwner, instanceId:this.instanceId};
+    return {schemaVersion: 1, policy, jobs};
   }
-  run({ dryRun = false, stopBefore = null, relinquishOnEngineNotReady = false } = {}) {
+  inspectBoundary({episode = null, jobId = null} = {}) {
+    const inspection = this.inspectJobs({episode, jobId}), {policy} = inspection;
+    const candidates = inspection.jobs.filter(row => row.location !== "completed");
+    if ((episode || jobId) && candidates.length > 1) throw new Error(`multiple unfinished jobs match autonomous inspection scope ${jobId || String(episode).toUpperCase()}`);
+    const selected = candidates[0];
+    if (!selected) return {boundary:null, stage:null, job:null, jobDir:null, policy};
+    const {jobDir:dir, job, leaseOwner, lease} = selected, map = json(path.join(this.root, "production", "EXECUTION_MAP.json"));
+    const boundary = job.episode ? this.executor.resolve({root:this.root, episode:job.episode, map}) : null;
+    return {boundary, stage:boundary, job, jobDir:dir, policy, map, leaseOwner, lease, instanceId:this.instanceId};
+  }
+  run({ dryRun = false, stopBefore = null, relinquishOnEngineNotReady = false, episode = null, jobId = null } = {}) {
     const policy = readPolicy(this.root),
-      claim = this.claim(policy);
+      claim = this.claim(policy, {episode, jobId});
     if (!claim) return { status: "idle" };
     if (typeof claim !== "string") return claim;
     const dir = claim;

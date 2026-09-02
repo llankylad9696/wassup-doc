@@ -97,14 +97,14 @@ export function createReasoningAdapter({root=process.cwd(),env={...process.env,P
 export function runAutopilotWithPreflight({supervisor, options = {}, authorityResolver = readTerminalRepairAuthority, prepare} = {}) {
   return runWithS15RestoredResidualPreflight({supervisor, options, authorityResolver, ...(typeof prepare === "function" ? {prepare} : {})});
 }
-export function runBoundedCanary({supervisor, stopBefore=null, maxStages=Number.MAX_SAFE_INTEGER, dryRun=false}={}) {
+export function runBoundedCanary({supervisor, stopBefore=null, maxStages=Number.MAX_SAFE_INTEGER, dryRun=false, episode=null, jobId=null}={}) {
   const progressed = [], limit = Math.max(1, Number(maxStages) || 1);
   let lastProgressStage = null, last = null;
   const brief = (kind, before, result, extra={}) => {
     const source = before || {}, stage = source.stage || source.boundary || null;
     try { return writePhase35RepairBrief({root:supervisor.root, episode:source.job?.episode, jobId:source.job?.jobId, stage, recovery:source.boundary, workflowStep:null, journal:readStageJournal(supervisor.root), currentFailure:{kind,result,...extra}, counters:source.job?.state?.counters, gateReadiness:source.boundary?.engineGate ? "not-ready" : "ready", expectedNextStage:source.boundary?.next, packageScript:stage?.script, args:[]}); } catch { return null; }
   };
-  const boundary = () => typeof supervisor.inspectBoundary === "function" ? supervisor.inspectBoundary() : null;
+  const boundary = () => typeof supervisor.inspectBoundary === "function" ? supervisor.inspectBoundary({episode, jobId}) : null;
   const order = (snapshot) => { const stages=snapshot?.map?.stages||[]; const id=snapshot?.boundary?.id||snapshot?.stage?.id; return stages.findIndex(x=>x.id===id); };
   const output = (status, before, reason, result=null, extra={}) => ({status, stagesProgressed:progressed, lastProgressStage, nextStage:before?.boundary?.id||null, stopBefore, reason, repairBrief:extra.repairBrief||null, ...extra, result});
   for (;;) {
@@ -114,7 +114,7 @@ export function runBoundedCanary({supervisor, stopBefore=null, maxStages=Number.
     const beforeIndex = order(before), stopIndex = before.map?.stages?.findIndex(x=>x.id===stopBefore) ?? -1;
     if (stopBefore && beforeIndex >= 0 && stopIndex >= 0 && beforeIndex >= stopIndex) return output("stopped", before, "stop-before");
     if (progressed.length >= limit) return output("stopped", before, "max-stages");
-    const result = runAutopilotWithPreflight({supervisor, options:{dryRun, stopBefore}}); last = result;
+    const result = runAutopilotWithPreflight({supervisor, options:{dryRun, stopBefore, episode, jobId}}); last = result;
     const after = boundary();
     if (["failed","failed-nonretryable","blocked-infrastructure","repair-required"].includes(result.status)) return output("failed", after || before, result.reason||result.status, result, {repairBrief:brief(result.status, before, result)});
     if (["complete","completed","idle"].includes(result.status)) return output("complete-to-boundary", after || before, result.status, result);
@@ -125,7 +125,7 @@ export function runBoundedCanary({supervisor, stopBefore=null, maxStages=Number.
     // otherwise the generic advancement test below would misclassify this as no-progress.
     if (before.boundary?.id === "S30" && after?.job && !after.boundary) {
       progressed.push(before.boundary.id); lastProgressStage=before.boundary.id;
-      const completionResult = runAutopilotWithPreflight({supervisor, options:{dryRun, stopBefore}}); last = completionResult;
+      const completionResult = runAutopilotWithPreflight({supervisor, options:{dryRun, stopBefore, episode, jobId}}); last = completionResult;
       const completedAfter = boundary();
       if (["failed","failed-nonretryable","blocked-infrastructure","repair-required"].includes(completionResult.status)) return output("failed", completedAfter || after, completionResult.reason||completionResult.status, completionResult, {repairBrief:brief(completionResult.status, after, completionResult)});
       if (["complete","completed","idle"].includes(completionResult.status)) return output("complete-to-boundary", completedAfter || after, completionResult.status, completionResult);

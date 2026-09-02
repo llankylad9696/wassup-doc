@@ -72,12 +72,66 @@ function sameSnapshot(a, b) {
   return true;
 }
 
-function acquireWriterLock(root) {
-  const lock = path.join(root, "build/runtime/ox_engineering_writer.lock");
+export const OX_WRITER_LEASE_TIMEOUT_MS = 30 * 60 * 1000;
+const OX_WRITER_HOST_BOOT_ID = `boot-${Math.round((Date.now() - os.uptime() * 1000) / 60_000)}`;
+export function oxWriterLeasePath(root) {
+  const resolved = path.resolve(root), canonical = process.platform === "win32" ? resolved.toLowerCase() : resolved;
+  const identity = crypto.createHash("sha256").update(canonical).digest("hex");
+  return path.join(os.tmpdir(), "wassupdoc-engineering-writer", `${identity}.lease`);
+}
+function writerProcessAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; }
+  catch (error) { return error?.code !== "ESRCH"; }
+}
+function writeWriterOwner(file, value) {
+  const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+  fs.renameSync(temp, file);
+}
+function acquireWriterLock(root, {now = Date.now, isProcessAlive = writerProcessAlive} = {}) {
+  const lock = oxWriterLeasePath(root), ownerFile = path.join(lock, "owner.json");
   fs.mkdirSync(path.dirname(lock), {recursive: true});
-  try { fs.mkdirSync(lock); }
-  catch (error) { if (error?.code === "EEXIST") throw new Error("Ox canonical writer is already active"); throw error; }
-  return () => { try { fs.rmSync(lock, {recursive: true, force: true}); } catch {} };
+  const establish = () => {
+    fs.mkdirSync(lock);
+    const owner = {schemaVersion: 1, instanceId: crypto.randomUUID(), pid: process.pid, hostBootId: OX_WRITER_HOST_BOOT_ID, root: path.resolve(root), acquiredAt: new Date(now()).toISOString(), heartbeatAt: new Date(now()).toISOString()};
+    try { writeWriterOwner(ownerFile, owner); }
+    catch (error) { try { fs.rmSync(lock, {recursive: true, force: true}); } catch {} throw error; }
+    const interval = setInterval(() => {
+      try {
+        const current = JSON.parse(fs.readFileSync(ownerFile, "utf8"));
+        if (current.instanceId !== owner.instanceId || current.pid !== owner.pid) return;
+        writeWriterOwner(ownerFile, {...current, heartbeatAt: new Date(now()).toISOString()});
+      } catch {}
+    }, 15_000);
+    interval.unref?.();
+    return () => {
+      clearInterval(interval);
+      try {
+        const current = JSON.parse(fs.readFileSync(ownerFile, "utf8"));
+        if (current.instanceId !== owner.instanceId || current.pid !== owner.pid) return;
+        fs.rmSync(lock, {recursive: true, force: true});
+      } catch {}
+    };
+  };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try { return establish(); }
+    catch (error) {
+      if (error?.code !== "EEXIST") throw error;
+      let owner = null;
+      try { owner = JSON.parse(fs.readFileSync(ownerFile, "utf8")); } catch {}
+      const heartbeat = Date.parse(owner?.heartbeatAt || owner?.acquiredAt || "");
+      const stale = !Number.isFinite(heartbeat) || now() - heartbeat > OX_WRITER_LEASE_TIMEOUT_MS;
+      const alive = isProcessAlive(Number(owner?.pid)), ownerBootId = String(owner?.hostBootId || "");
+      if (alive && ownerBootId && ownerBootId === OX_WRITER_HOST_BOOT_ID) throw new Error("Ox canonical writer is already active");
+      if (alive && !ownerBootId && !stale) throw new Error("Ox canonical writer is already active");
+      const archive = `${lock}.stale.${crypto.randomUUID()}`;
+      try { fs.renameSync(lock, archive); }
+      catch { continue; }
+      try { fs.rmSync(archive, {recursive: true, force: true}); } catch {}
+    }
+  }
+  throw new Error("Ox canonical writer lease could not be acquired safely");
 }
 
 function validateDeclaredFiles(root, files, runGit = git) {
