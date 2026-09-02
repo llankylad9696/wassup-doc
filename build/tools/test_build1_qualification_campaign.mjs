@@ -54,6 +54,8 @@ const fixtureEpisode = ["EP", "901"].join("");
   assert.equal(fs.readFileSync(profileFile,"utf8"),"wrong profile\n","qualification seeding never rewrites a protected profile");
   fs.writeFileSync(profileFile,qualificationChannelProfile(row));
   assert.equal(assertCommittedQualificationProfile(profileRoot,row),profileFile);
+  fs.writeFileSync(profileFile,qualificationChannelProfile(row).replace(/\n/g,"\r\n"));
+  assert.equal(assertCommittedQualificationProfile(profileRoot,row),profileFile,"qualification profile comparison must be stable across Git LF/CRLF checkout conventions");
   fs.rmSync(profileRoot,{recursive:true,force:true});
 }
 

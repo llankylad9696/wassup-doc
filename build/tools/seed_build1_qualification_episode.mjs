@@ -34,14 +34,17 @@ export function qualificationChannelProfile(row) {
 export function assertCommittedQualificationProfile(root, row) {
   const profilePath = path.join(root, "production", "CHANNEL_PROFILE.md");
   const expected = qualificationChannelProfile(row);
-  if (!fs.existsSync(profilePath) || fs.readFileSync(profilePath, "utf8") !== expected) {
+  const normalizeCheckoutText = value => String(value).replace(/\r\n/g, "\n");
+  if (!fs.existsSync(profilePath) || normalizeCheckoutText(fs.readFileSync(profilePath, "utf8")) !== expected) {
     throw new Error("qualification channel profile is not the committed protected profile for this campaign episode");
   }
   return profilePath;
 }
 
-function qualificationScript(row, episode) {
-  return `# ${episode} — Build-1 source-heavy qualification episode\n\nThis dummy episode stress-tests the reusable autonomous video pipeline across intake, sourcing, planning, media review, narration, timing, rendering, QA, recovery, and delivery. It is deliberately written as a source-heavy documentary about how cities keep drinking water moving during extreme heat. The episode must distinguish verified facts from illustrative material, preserve provenance, reject stale or mismatched assets, and remain portable across channel profiles.\n\nThe story begins with a simple question: when a heat wave pushes demand upward, what prevents a city water system from failing? The episode follows the chain from reservoirs and treatment plants through pumps, storage tanks, pressure zones, maintenance crews, and household taps. It requires a mix of archival or rights-cleared public infrastructure imagery, generated explanatory visuals, maps, simple data graphics, ambient sound, narration, captions, and final loudness and timing checks.\n\nEvery visual must be bound to the current ${episode} job and must not reuse another episode's mutable state. Source-heavy shots should prefer clearly attributable public-domain or rights-cleared infrastructure material. Generated visuals should be used for concepts that are hard to source directly, such as pressure-zone diagrams, underground pipe cutaways, and simplified pump-flow explanations. Any unavailable provider route must fail closed or use a declared safe fallback rather than fabricate evidence.\n\nThe final assembly should demonstrate coherent pacing, source attribution, readable text, caption synchronization, stable audio, no clipping, no unexplained silence, no stale cache reuse, and a machine-reviewable final QA packet. This qualification script is intentionally longer than a minimal fixture so downstream timing and planning contracts receive nontrivial input.\n`;
+function qualificationScriptFromFixture(spec) {
+  const lines = Array.isArray(spec?.narration) ? spec.narration.map(row => String(row?.text || "").trim()).filter(Boolean) : [];
+  if (!lines.length) throw new Error("qualification fixture spec has no narration to bind to the transcript");
+  return `${lines.join("\n\n")}\n`;
 }
 
 function generateQualificationAudio(target, durationSeconds = 90) {
@@ -60,14 +63,25 @@ function generateQualificationAudio(target, durationSeconds = 90) {
   return target;
 }
 
+function resolveNpmCli() {
+  const candidates = [
+    process.env.npm_execpath,
+    path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js"),
+    path.resolve(path.dirname(process.execPath), "..", "lib", "node_modules", "npm", "bin", "npm-cli.js"),
+  ].filter(Boolean);
+  const npmCli = candidates.find(candidate => fs.existsSync(candidate) && fs.statSync(candidate).isFile());
+  if (!npmCli) throw new Error("shell-free npm CLI entry point is unavailable for qualification fixture materialization");
+  return npmCli;
+}
+
 function materializeQualificationFixture(episode) {
   const specPath = path.join(ROOT, "build", "fixtures", "countdown_three.json");
   // make_fixture_episode.mjs is protected by stage-context capability checks and must only be
   // reached through the documented npm wrapper. A direct Node spawn bypasses stage_runner's fresh
   // capability/heartbeat/direct-parent binding and correctly fails closed on clean hosted compute.
-  const npmCommand = process.platform === "win32" ? "npm.cmd" : "npm";
+  const npmCli = resolveNpmCli();
   const specArg = path.relative(ROOT, specPath).replaceAll("\\", "/");
-  const result = spawnSync(npmCommand, ["run", "fixture", "--", "--spec", specArg, "--episode", episode, "--force"], {
+  const result = spawnSync(process.execPath, [npmCli, "run", "fixture", "--", "--spec", specArg, "--episode", episode, "--force"], {
     cwd: ROOT,
     encoding: "utf8",
     shell: false,
@@ -90,10 +104,11 @@ export function seedQualificationEpisode({ campaignEpisodeId = "B1Q-NEWS-001" } 
 
   const jobId = `build1-${row.id.toLowerCase()}-${episode.toLowerCase()}`;
   const profileText = qualificationChannelProfile(row);
-  const scriptText = qualificationScript(row, episode);
 
   const profilePath = assertCommittedQualificationProfile(ROOT, row);
   const fixture = materializeQualificationFixture(episode);
+  const fixtureSpec = JSON.parse(fs.readFileSync(fixture.specPath, "utf8"));
+  const scriptText = qualificationScriptFromFixture(fixtureSpec);
   const jobScript = put(`production/jobs/${jobId}/script.md`, scriptText);
   const jobAudio = path.join(ROOT, `production/jobs/${jobId}/narration.mp3`);
   fs.mkdirSync(path.dirname(jobAudio), { recursive: true });
@@ -123,7 +138,10 @@ export function seedQualificationEpisode({ campaignEpisodeId = "B1Q-NEWS-001" } 
 
   const profile = {
     path: path.relative(ROOT, profilePath).replaceAll("\\", "/"),
-    sha256: sha256(profileText),
+    // Bind the bytes Git actually checked out. Windows may materialize this protected Markdown
+    // file with CRLF while Linux uses LF; semantic comparison above is newline-stable, but the
+    // intake hash must remain an exact byte identity for later startup validation.
+    sha256: sha256File(profilePath),
     channel: "Build-1 Qualification Documentary",
   };
 

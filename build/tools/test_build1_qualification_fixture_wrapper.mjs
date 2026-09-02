@@ -15,8 +15,10 @@ const stageRunner = fs.readFileSync(stageRunnerPath, "utf8");
 const pkg = JSON.parse(fs.readFileSync(packagePath, "utf8"));
 const fixtureRoute = String(pkg.scripts?.fixture || "");
 
-assert.match(seed, /spawnSync\(npmCommand, \["run", "fixture", "--"/,
-  "qualification seeding must enter fixture materialization through npm run fixture");
+assert.match(seed, /spawnSync\(process\.execPath, \[npmCli, "run", "fixture", "--"/,
+  "qualification seeding must enter fixture materialization through the shell-free npm CLI and npm run fixture");
+assert.doesNotMatch(seed, /spawnSync\(npmCommand/,
+  "qualification seeding must not execute npm.cmd directly on Windows");
 assert.doesNotMatch(seed, /spawnSync\(process\.execPath, \[generator/,
   "qualification seeding must not directly invoke the protected fixture generator");
 assert.match(fixtureRoute, /build\/tools\/stage_runner\.mjs/,
