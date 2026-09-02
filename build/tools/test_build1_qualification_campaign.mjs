@@ -11,6 +11,7 @@ import {
   qualificationPackageRunner,
   resolveDeclaredEvidence,
   qualificationModeArgs,
+  qualificationNoEgressEnvironment,
   resolveQualificationPreflightContext,
   runCampaignEpisode,
   validateQualificationTerminalCompletion,
@@ -299,7 +300,11 @@ assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.
     };
     assert.equal(resolveQualificationPreflightContext({ root: qroot, env: advertisedEnv }), null,
       "workflow-level qualification identity is only advertised before a canonical seed receipt exists");
+    const passiveGuard = qualificationNoEgressEnvironment({ root: qroot, env: { ...advertisedEnv, NODE_OPTIONS: "--trace-warnings" } });
+    assert.equal(passiveGuard.active, false, "unseeded/passive roots must not receive qualification network-guard authority");
+    assert.equal(passiveGuard.env.NODE_OPTIONS, "--trace-warnings", "ordinary/passive execution environment remains unchanged");
     write("BUILD1_QUALIFICATION_CAMPAIGN.json", qcampaign);
+    write("build/tools/lib/no_network_guard.cjs", fs.readFileSync(path.join(process.cwd(), "build", "tools", "lib", "no_network_guard.cjs")));
     assert.equal(resolveQualificationPreflightContext({ root: qroot, env: advertisedEnv }), null,
       "a committed campaign descriptor alone must not activate qualification semantics in a passive root");
     const protectedProfile = write("production/CHANNEL_PROFILE.md", qualificationChannelProfile());
@@ -389,6 +394,26 @@ assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.
       assert.equal(context.providerRoute, "fixture-local");
       assert.equal(context.canonicalEpisode, episode);
       assert.equal(context.scenario, row.scenario);
+      if (index === 0) {
+        const guarded = qualificationNoEgressEnvironment({ root: qroot, env, allowLoopback: true });
+        assert.equal(guarded.active, true, "exact seeded qualification identity activates the process no-egress guard");
+        assert.equal(guarded.env.BUILD1_QUALIFICATION_NO_EGRESS, "1");
+        assert.equal(guarded.env.WASSUP_DOC_NETWORK_GUARD_ALLOW_LOOPBACK, "1");
+        const external = spawnSync(process.execPath, ["-e", "fetch('https://example.com')"], { cwd: qroot, env: guarded.env, encoding: "utf8", shell: false, timeout: 10_000 });
+        assert.notEqual(external.status, 0, "seeded qualification external fetch must be process-denied");
+        assert.match(`${external.stdout || ""}${external.stderr || ""}`, /BUILD1_QUALIFICATION_NETWORK_FORBIDDEN/, "external denial remains typed");
+        const localSource = "const fs=require('node:fs'); const cp=require('node:child_process'); if(!fs.existsSync('BUILD1_QUALIFICATION_CAMPAIGN.json')) process.exit(2); const c=cp.spawnSync(process.execPath,['-e',\"require('node:fs').accessSync('BUILD1_QUALIFICATION_CAMPAIGN.json')\"]); process.exit(c.status||0)";
+        const local = spawnSync(process.execPath, ["-e", localSource], { cwd: qroot, env: guarded.env, encoding: "utf8", shell: false, timeout: 10_000 });
+        assert.equal(local.status, 0, `seeded qualification guard must preserve local FS/child-process work: ${local.stderr || local.stdout}`);
+        const inheritedSource = "const cp=require('node:child_process'); const r=cp.spawnSync(process.execPath,['-e',\"fetch('https://example.com')\"],{encoding:'utf8'}); process.stdout.write((r.stdout||'')+(r.stderr||'')); process.exit(r.status===0?9:0)";
+        const inherited = spawnSync(process.execPath, ["-e", inheritedSource], { cwd: qroot, env: guarded.env, encoding: "utf8", shell: false, timeout: 10_000 });
+        assert.equal(inherited.status, 0, "descendant Node process must inherit the seeded qualification guard through NODE_OPTIONS");
+        assert.match(inherited.stdout, /BUILD1_QUALIFICATION_NETWORK_FORBIDDEN/);
+        const loopbackSource = "const http=require('node:http'); const s=http.createServer((q,r)=>{r.end('ok')}); s.listen(0,'127.0.0.1',async()=>{try{const p=s.address().port; const r=await fetch('http://127.0.0.1:'+p+'/proof'); const t=await r.text(); console.log('LOOPBACK_'+t.toUpperCase()); s.close(()=>process.exit(0));}catch(e){console.error(e);s.close(()=>process.exit(3));}})";
+        const loopback = spawnSync(process.execPath, ["-e", loopbackSource], { cwd: qroot, env: guarded.env, encoding: "utf8", shell: false, timeout: 10_000 });
+        assert.equal(loopback.status, 0, `loopback mechanism proof must remain available: ${loopback.stderr || loopback.stdout}`);
+        assert.match(loopback.stdout, /LOOPBACK_OK/);
+      }
       assert.equal(context.channelIntelligence, row.channelIntelligence);
       assert.equal(context.channelIntelligenceSha256, profileHash);
       if (index === 0) {

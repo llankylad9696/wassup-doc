@@ -315,6 +315,30 @@ export function resolveQualificationPreflightContext({ root = ROOT, env = proces
   };
 }
 
+export function qualificationNoEgressEnvironment({ root = ROOT, env = process.env, allowLoopback = true } = {}) {
+  const context = resolveQualificationPreflightContext({ root, env });
+  if (!context) return { active: false, context: null, env: { ...env }, guardFile: null };
+  const guardFile = path.join(root, "build", "tools", "lib", "no_network_guard.cjs");
+  if (!fs.existsSync(guardFile) || !fs.statSync(guardFile).isFile()) {
+    throw new Error("verified Build-1 qualification requires the committed no-network guard");
+  }
+  const guardOption = `--require=${JSON.stringify(guardFile.replaceAll("\\", "/"))}`;
+  const inherited = String(env.NODE_OPTIONS || "").trim();
+  const nodeOptions = inherited.includes(guardOption) ? inherited : [inherited, guardOption].filter(Boolean).join(" ");
+  return {
+    active: true,
+    context,
+    guardFile,
+    env: {
+      ...env,
+      BUILD1_QUALIFICATION_NO_EGRESS: "1",
+      WASSUP_DOC_NETWORK_GUARD_ALLOW_LOOPBACK: allowLoopback ? "1" : "0",
+      WASSUP_DOC_NETWORK_GUARD_ERROR_CODE: "BUILD1_QUALIFICATION_NETWORK_FORBIDDEN",
+      NODE_OPTIONS: nodeOptions,
+    },
+  };
+}
+
 export function qualificationModeArgs(canonicalEpisode) {
   if (!/^EP\d{3}$/.test(String(canonicalEpisode || ""))) throw new Error("qualification mode requires canonical EP### identity");
   return [
@@ -438,6 +462,8 @@ export function runCampaignEpisode({
     BUILD1_QUALIFICATION_EPISODE_ID: row.id,
     BUILD1_QUALIFICATION_CANONICAL_EPISODE: canonicalEpisode,
   };
+  const qualificationGuard = qualificationNoEgressEnvironment({ root, env: runtimeEnv, allowLoopback: true });
+  const executionEnv = qualificationGuard.active ? qualificationGuard.env : runtimeEnv;
   // Hosted validation establishes a commit-bound gate baseline before the runner.
   // Normalize only the episode mode through the audited switch path so the
   // canonical supervisor and the user-required Codex-only campaign cannot diverge.
@@ -445,13 +471,13 @@ export function runCampaignEpisode({
     cwd: root,
     encoding: "utf8",
     shell: false,
-    env: runtimeEnv,
+    env: executionEnv,
   });
   const result = modeResult.status === 0 ? spawn(runner.command, [...runner.prefix, ...commandArgs], {
     cwd: root,
     encoding: "utf8",
     shell: false,
-    env: runtimeEnv,
+    env: executionEnv,
   }) : modeResult;
   const index = collectEvidenceIndex({ root, campaignEpisode: row, canonicalEpisode, map, gitHead: head });
   const evidenceFile = path.join(root, evidenceRelative);

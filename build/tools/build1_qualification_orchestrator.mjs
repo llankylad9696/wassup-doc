@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { qualificationModeArgs, validateCampaign, validateExecutionMap } from "./build1_qualification_campaign.mjs";
+import { qualificationModeArgs, qualificationNoEgressEnvironment, validateCampaign, validateExecutionMap } from "./build1_qualification_campaign.mjs";
 import {
   BUILD1_QUALIFICATION_FAULT_MODE,
   build1QualificationFaultReceiptPath,
@@ -600,14 +600,20 @@ export async function runQualificationCampaignProcess({
     "run", "--episode-id", row.id, "--canonical-episode", row.canonicalEpisode, "--max-stages", "30",
   ];
   if (stopBefore) args.push("--stop-before", stopBefore);
+  const advertisedEnv = {
+    ...env,
+    WASSUP_DOC_DATA_DIR: workspace.dataDir,
+    BUILD1_QUALIFICATION_PROCESS_TOKEN: token,
+    PRODUCTION_AGENT: env.PRODUCTION_AGENT || "agent",
+    BUILD1_QUALIFICATION_CAMPAIGN_ID: "build1-multi-context-s0-s30-v1",
+    BUILD1_QUALIFICATION_EPISODE_ID: row.id,
+    BUILD1_QUALIFICATION_CANONICAL_EPISODE: row.canonicalEpisode,
+  };
+  const guarded = qualificationNoEgressEnvironment({ root: workspace.root, env: advertisedEnv, allowLoopback: true });
+  if (!guarded.active) throw new Error(`${row.id} qualification campaign process requires an exact seeded identity before execution`);
   return processRunner(process.execPath, args, {
     cwd: workspace.root,
-    env: {
-      ...env,
-      WASSUP_DOC_DATA_DIR: workspace.dataDir,
-      BUILD1_QUALIFICATION_PROCESS_TOKEN: token,
-      PRODUCTION_AGENT: env.PRODUCTION_AGENT || "agent",
-    },
+    env: guarded.env,
     timeoutMs,
   });
 }
