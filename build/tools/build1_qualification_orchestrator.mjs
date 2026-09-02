@@ -204,6 +204,32 @@ export async function seedQualificationWorkspace({ workspace, row, env = process
   return { result, file, doc };
 }
 
+function reconcileApprovedMjsEol({ root, workspaceRoot, file, expectedHash } = {}) {
+  // Git's text/eol filters intentionally treat CRLF/LF-only changes in *.mjs as the same source
+  // (see .gitattributes), while the protected gate manifest intentionally hashes the exact bytes
+  // that were approved on the machine. A second Windows worktree can therefore materialize the
+  // same committed module with pure LF even when the approved parent worktree contains a few CRLF
+  // line endings. Reproduce only those already-approved bytes; never use this as a general source
+  // copy path. Both byte streams must be valid UTF-8, differ only by CRLF->LF normalization, and
+  // the parent bytes must already equal the manifest's approved hash.
+  if (!String(file || "").toLowerCase().endsWith(".mjs")) return false;
+  const approvedFile = path.join(root, file), checkoutFile = path.join(workspaceRoot, file);
+  if (!fs.existsSync(approvedFile) || !fs.existsSync(checkoutFile)) return false;
+  const approvedStat = fs.lstatSync(approvedFile), checkoutStat = fs.lstatSync(checkoutFile);
+  if (!approvedStat.isFile() || approvedStat.isSymbolicLink() || !checkoutStat.isFile() || checkoutStat.isSymbolicLink()) return false;
+  const approved = fs.readFileSync(approvedFile), checkout = fs.readFileSync(checkoutFile);
+  if (sha256Bytes(approved) !== expectedHash) return false;
+  const decode = bytes => {
+    const text = bytes.toString("utf8");
+    if (!Buffer.from(text, "utf8").equals(bytes) || /\r(?!\n)/.test(text)) return null;
+    return text.replace(/\r\n/g, "\n");
+  };
+  const approvedLf = decode(approved), checkoutLf = decode(checkout);
+  if (approvedLf == null || checkoutLf == null || approvedLf !== checkoutLf) return false;
+  fs.writeFileSync(checkoutFile, approved);
+  return sha256Bytes(fs.readFileSync(checkoutFile)) === expectedHash;
+}
+
 export function installQualificationGateBaseline({ root = ROOT, workspaceRoot, head, isAncestor = gitCommitIsAncestor } = {}) {
   if (!/^[a-f0-9]{40}$/i.test(String(head || ""))) throw new Error("qualification gate baseline requires an exact commit SHA");
   const source = path.join(root, "build", "gate_manifest.json");
@@ -222,16 +248,25 @@ export function installQualificationGateBaseline({ root = ROOT, workspaceRoot, h
   if (!manifest.files || typeof manifest.files !== "object" || !Object.keys(manifest.files).length) {
     throw new Error("qualification gate manifest has no protected file baseline");
   }
-  const live = hashGateFiles(workspaceRoot);
-  const mismatched = [...new Set([...Object.keys(manifest.files), ...Object.keys(live)])]
+  let live = hashGateFiles(workspaceRoot);
+  let mismatched = [...new Set([...Object.keys(manifest.files), ...Object.keys(live)])]
     .filter(file => manifest.files[file] !== live[file]);
+  const eolReconciled = [];
+  for (const file of mismatched) {
+    if (reconcileApprovedMjsEol({root,workspaceRoot,file,expectedHash:manifest.files[file]})) eolReconciled.push(file);
+  }
+  if (eolReconciled.length) {
+    live = hashGateFiles(workspaceRoot);
+    mismatched = [...new Set([...Object.keys(manifest.files), ...Object.keys(live)])]
+      .filter(file => manifest.files[file] !== live[file]);
+  }
   if (mismatched.length) {
     throw new Error(`qualification gate manifest does not match detached exact-head checkout: ${mismatched.slice(0, 12).join(", ")}${mismatched.length > 12 ? ` (+${mismatched.length - 12} more)` : ""}`);
   }
   const target = path.join(workspaceRoot, "build", "gate_manifest.json");
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, bytes, { flag: "wx" });
-  return { path: target, sha256: sha256Bytes(bytes), baselineCommit, head, files: Object.keys(live).length };
+  return { path: target, sha256: sha256Bytes(bytes), baselineCommit, head, files: Object.keys(live).length, eolReconciled };
 }
 
 export async function runQualificationCampaignProcess({
