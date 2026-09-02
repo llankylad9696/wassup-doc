@@ -702,7 +702,12 @@ async function runTerminalBaseline({ campaign, workspace, row, runId, phase, run
   const observedChildWindow = Number.isFinite(Number(result.startedAtMs)) && Number.isFinite(Number(result.finishedAtMs));
   const startedAtMs = observedChildWindow ? Number(result.startedAtMs) : invokedAtMs;
   const finishedAtMs = observedChildWindow ? Number(result.finishedAtMs) : returnedAtMs;
-  if (finishedAtMs <= startedAtMs) throw new Error(`${row.id} terminal qualification child has an invalid process lifetime window`);
+  // Date.now() is millisecond-resolution. An observed child can legitimately start and finish
+  // inside the same clock tick, especially in fixture/fast-failure paths. That zero-width wall-clock
+  // observation is sufficient for sequential process identity, but it is deliberately NOT enough
+  // for the concurrency proof below, which still requires finishedAtMs > startedAtMs and positive
+  // overlap. Only reversed/non-finite lifetime evidence is invalid here.
+  if (finishedAtMs < startedAtMs) throw new Error(`${row.id} terminal qualification child has an invalid process lifetime window`);
   return {
     token,
     pid,

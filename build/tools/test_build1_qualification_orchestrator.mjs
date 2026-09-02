@@ -387,7 +387,10 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null } = {}) {
       terminalCompletion: { ok: true, reason: "terminal-s30-complete" },
     });
     timeline.push(`terminal-complete:${phase}:${row.canonicalEpisode}`);
-    return { status: 0, signal: null, stdout: "complete", stderr: "", pid, startedAtMs, finishedAtMs: Date.now() };
+    // Sequential fixture children intentionally complete within the same millisecond tick. This
+    // proves zero-width Date.now() observations are valid sequential evidence, while the concurrency
+    // branch above waits and therefore still has to prove a strictly positive child lifetime/overlap.
+    return { status: 0, signal: null, stdout: "complete", stderr: "", pid, startedAtMs, finishedAtMs: phase === "concurrency" ? Date.now() : startedAtMs };
   };
   return { timeline, workspaces, workspaceFactory, seedWorkspace, campaignRunner, maxConcurrent: () => maxConcurrent };
 }
