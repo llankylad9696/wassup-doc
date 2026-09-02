@@ -60,6 +60,23 @@ function generateQualificationAudio(target, durationSeconds = 90) {
   return target;
 }
 
+function materializeQualificationFixture(episode) {
+  const specPath = path.join(ROOT, "build", "fixtures", "countdown_three.json");
+  const generator = path.join(ROOT, "build", "tools", "make_fixture_episode.mjs");
+  const result = spawnSync(process.execPath, [generator, "--spec", specPath, "--episode", episode, "--force"], {
+    cwd: ROOT,
+    encoding: "utf8",
+    shell: false,
+    env: { ...process.env, EPISODE_ID: episode },
+  });
+  const manifestPath = path.join(ROOT, "build", "fixtures", `${episode}_manifest.json`);
+  const audioPath = path.join(ROOT, "assets", "fixtures", `${episode}_audio.mp3`);
+  if (result.status !== 0 || !fs.existsSync(manifestPath) || !fs.existsSync(audioPath)) {
+    throw new Error(`qualification fixture materialization failed: ${String(result.stderr || result.stdout || result.error?.message || "missing fixture outputs").trim()}`);
+  }
+  return { specPath, manifestPath, audioPath };
+}
+
 export function seedQualificationEpisode({ campaignEpisodeId = "B1Q-NEWS-001" } = {}) {
   const campaign = loadCampaign();
   const row = campaign.episodes.find(item => item.id === campaignEpisodeId);
@@ -72,9 +89,11 @@ export function seedQualificationEpisode({ campaignEpisodeId = "B1Q-NEWS-001" } 
   const scriptText = qualificationScript(row, episode);
 
   const profilePath = assertCommittedQualificationProfile(ROOT, row);
+  const fixture = materializeQualificationFixture(episode);
   const jobScript = put(`production/jobs/${jobId}/script.md`, scriptText);
   const jobAudio = path.join(ROOT, `production/jobs/${jobId}/narration.mp3`);
-  generateQualificationAudio(jobAudio);
+  fs.mkdirSync(path.dirname(jobAudio), { recursive: true });
+  fs.copyFileSync(fixture.audioPath, jobAudio);
 
   put(`production/jobs/${jobId}/job.json`, `${JSON.stringify({
     schemaVersion: 1,
@@ -131,6 +150,9 @@ export function seedQualificationEpisode({ campaignEpisodeId = "B1Q-NEWS-001" } 
     scriptSha256: sha256(scriptText),
     audioSha256: sha256File(jobAudio),
     audioBytes: fs.statSync(jobAudio).size,
+    fixtureSpec: path.relative(ROOT, fixture.specPath).replaceAll("\\", "/"),
+    fixtureManifest: path.relative(ROOT, fixture.manifestPath).replaceAll("\\", "/"),
+    fixtureManifestSha256: sha256File(fixture.manifestPath),
     seededAt: new Date().toISOString(),
     truthBoundary: "Dummy integration-readiness qualification only; never a real production episode or PRODUCTION_PROVEN.",
   };

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-02T06:23:53.413Z",
+  "status": "REPAIRED_RERUN_PENDING",
+  "episodeId": "B1Q-NEWS-001",
+  "canonicalEpisode": "EP901",
+  "stage": "S03",
+  "eventId": "gha-33598128757-1-ep901",
+  "sourceSha": "dae73c72c88f39bc1fb3e396d800d7ce3aef4117",
+  "observedHead": "6588b696fd689af868ccc046d3d0898608146691",
+  "observation": "Fixture-local was correctly selected and production coverage was no longer consulted, but the adapter failed closed because EP901 had no generated fixture manifest.",
+  "rootCause": "The qualification seeder created intake/job audio and script but never materialized the repository-supported fixture corpus contract required by fixture-local.",
+  "repair": [
+    "Invoke the guarded make_fixture_episode generator during qualification seeding.",
+    "Bind the job narration bytes to generated fixture audio so transcript/audio identity remains coherent.",
+    "Record fixture spec, manifest and manifest hash in the seed receipt.",
+    "Add protected source-contract assertions."
+  ],
+  "nextAction": "Rerun exact-head EP901 qualification and continue from S03.",
+  "truthBoundary": "Repository reserved synthetic fixture plus rights-recorded frozen corpus; dummy integration readiness only."
+}

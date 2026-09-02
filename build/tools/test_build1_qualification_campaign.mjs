@@ -21,6 +21,12 @@ import {assertCommittedQualificationProfile,qualificationChannelProfile} from ".
   const syntax = spawnSync(process.execPath, ["--check", preflightFile], { encoding: "utf8" });
   assert.equal(syntax.status, 0, syntax.stderr || syntax.stdout);
 
+  const seedFile = path.join(process.cwd(), "build", "tools", "seed_build1_qualification_episode.mjs");
+  const seedSource = fs.readFileSync(seedFile, "utf8");
+  assert.match(seedSource, /make_fixture_episode\.mjs/);
+  assert.match(seedSource, /EPISODE_ID: episode/);
+  assert.match(seedSource, /fs\.copyFileSync\(fixture\.audioPath, jobAudio\)/);
+
   const mediaPreflightFile = path.join(process.cwd(), "build", "tools", "preflight_media_sources.mjs");
   const mediaPreflightSource = fs.readFileSync(mediaPreflightFile, "utf8");
   assert.match(mediaPreflightSource, /const fixtureRun=isFixtureEpisode\(EPISODE\)/);
