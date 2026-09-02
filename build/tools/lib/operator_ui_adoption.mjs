@@ -1,0 +1,140 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import {spawnSync} from "node:child_process";
+import {projectOperatorState} from "./operator_control.mjs";
+
+export const OPERATOR_UI_ACCEPTANCE_RECEIPT = "build/runtime/acceptance/build1-goal/operator-ui.json";
+export const OPERATOR_UI_ADOPTION_PROTOCOL = "loopback-http-ui-v1";
+export const OPERATOR_UI_EVIDENCE_PATHS = Object.freeze([
+  "build/tools/lib/operator_ui.mjs",
+  "build/tools/lib/operator_ui_adoption.mjs",
+  "build/tools/operator_ui.mjs",
+  "build/tools/lib/operator_control.mjs",
+  "build/audit/production_readiness_registry.json",
+  "package.json",
+]);
+
+const SHA256_RE = /^[a-f0-9]{64}$/i;
+const COMMIT_RE = /^[a-f0-9]{40}$/i;
+const sha = value => crypto.createHash("sha256").update(value).digest("hex");
+const json = file => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+
+function atomicJson(file, value) {
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`);
+  fs.renameSync(tmp, file);
+}
+
+function git(root, args) {
+  return spawnSync("git", ["-c", `safe.directory=${path.resolve(root)}`, ...args], {
+    cwd: root,
+    encoding: "utf8",
+    windowsHide: true,
+    shell: false,
+  });
+}
+
+export function currentOperatorUiGitHead(root = process.cwd()) {
+  const result = git(root, ["rev-parse", "HEAD"]);
+  const head = result.status === 0 ? String(result.stdout || "").trim().toLowerCase() : null;
+  return COMMIT_RE.test(String(head || "")) ? head : null;
+}
+
+function evidenceBindings(root) {
+  return OPERATOR_UI_EVIDENCE_PATHS.map(relative => {
+    const file = path.join(root, ...relative.split("/"));
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) throw new Error(`operator UI adoption evidence is missing: ${relative}`);
+    return {path: relative, sha256: sha(fs.readFileSync(file))};
+  });
+}
+
+function assertUiSourcesAtHead(root) {
+  for (const relative of OPERATOR_UI_EVIDENCE_PATHS) {
+    const tracked = git(root, ["ls-files", "--error-unmatch", "--", relative]);
+    if (tracked.status !== 0) throw new Error(`operator UI adoption refused because protected UI/control source is not committed at HEAD: ${relative}`);
+  }
+  const result = git(root, ["diff", "--quiet", "HEAD", "--", ...OPERATOR_UI_EVIDENCE_PATHS]);
+  if (result.status !== 0) throw new Error("operator UI adoption refused because protected UI/control sources differ from current HEAD");
+}
+
+export function validateOperatorUiAdoptionReceipt({root = process.cwd(), receipt = null, head = null} = {}) {
+  const file = path.join(root, ...OPERATOR_UI_ACCEPTANCE_RECEIPT.split("/"));
+  let doc = receipt;
+  if (!doc && fs.existsSync(file)) {
+    try { doc = json(file); } catch { doc = null; }
+  }
+  const failures = [];
+  if (!doc || doc.schemaVersion !== 1 || doc.kind !== "operator-ui-usable-end-state" || doc.status !== "PASS") failures.push("operator UI adoption receipt is missing or malformed");
+  if (doc?.adoption?.protocol !== OPERATOR_UI_ADOPTION_PROTOCOL) failures.push("operator UI adoption protocol is missing or invalid");
+  if (doc?.adoption?.clientAcknowledged !== true) failures.push("operator UI adoption requires explicit browser acknowledgement");
+  if (doc?.adoption?.productionProven !== false) failures.push("operator UI adoption receipt may never claim production-proven state");
+  if (!SHA256_RE.test(String(doc?.adoption?.snapshotSha256 || ""))) failures.push("operator UI adoption is not bound to a canonical operator snapshot hash");
+  if (!String(doc?.adoption?.serverInstanceId || "").match(/^[A-Za-z0-9._:-]{8,160}$/)) failures.push("operator UI adoption server instance identity is malformed");
+  if (!Number.isFinite(Date.parse(String(doc?.adoption?.observedAt || "")))) failures.push("operator UI adoption observation time is invalid");
+  if (!Array.isArray(doc?.checks) || !doc.checks.length || doc.checks.some(check => check?.status !== "PASS")) failures.push("operator UI adoption deterministic check set is incomplete");
+  if (!COMMIT_RE.test(String(doc?.gitHead || ""))) failures.push("operator UI adoption is not bound to a Git commit");
+  if (head && String(doc?.gitHead || "").toLowerCase() !== String(head).toLowerCase()) failures.push("operator UI adoption is not bound to current exact HEAD");
+  const expectedPaths = [...OPERATOR_UI_EVIDENCE_PATHS].sort();
+  const actualPaths = (doc?.evidence || []).map(row => String(row?.path || "").replaceAll("\\", "/")).sort();
+  if (JSON.stringify(expectedPaths) !== JSON.stringify(actualPaths)) failures.push("operator UI adoption must bind exactly the protected UI/control evidence set");
+  for (const row of doc?.evidence || []) {
+    const relative = String(row?.path || "").replaceAll("\\", "/");
+    if (!relative || path.isAbsolute(relative) || relative.split("/").includes("..") || !SHA256_RE.test(String(row?.sha256 || ""))) {
+      failures.push("operator UI adoption contains a malformed evidence binding");
+      continue;
+    }
+    const target = path.join(root, ...relative.split("/"));
+    if (!fs.existsSync(target) || !fs.statSync(target).isFile() || sha(fs.readFileSync(target)) !== String(row.sha256).toLowerCase()) failures.push(`operator UI adoption evidence is stale or missing: ${relative}`);
+  }
+  return {ok: failures.length === 0, failures, receipt: doc, file: OPERATOR_UI_ACCEPTANCE_RECEIPT};
+}
+
+export function recordOperatorUiAdoption({
+  root = process.cwd(),
+  expectedSnapshotSha256,
+  serverInstanceId,
+  clientAcknowledged = false,
+  now = () => new Date().toISOString(),
+  snapshotProvider = projectOperatorState,
+  head = null,
+  requireHeadAlignment = true,
+} = {}) {
+  if (clientAcknowledged !== true) throw new Error("operator UI adoption requires explicit client acknowledgement");
+  if (!String(serverInstanceId || "").match(/^[A-Za-z0-9._:-]{8,160}$/)) throw new Error("operator UI adoption requires a valid server instance identity");
+  const snapshot = snapshotProvider({root});
+  if (!SHA256_RE.test(String(expectedSnapshotSha256 || "")) || expectedSnapshotSha256 !== snapshot.snapshotSha256) throw new Error("operator UI adoption refused because the optimistic snapshot hash is stale or unbound");
+  const gitHead = String(head || currentOperatorUiGitHead(root) || "").toLowerCase();
+  if (!COMMIT_RE.test(gitHead)) throw new Error("operator UI adoption requires a current Git HEAD");
+  if (requireHeadAlignment) assertUiSourcesAtHead(root);
+  const evidence = evidenceBindings(root);
+  const observedAt = now();
+  if (!Number.isFinite(Date.parse(observedAt))) throw new Error("operator UI adoption clock returned an invalid timestamp");
+  const receipt = {
+    schemaVersion: 1,
+    kind: "operator-ui-usable-end-state",
+    status: "PASS",
+    gitHead,
+    truthBoundary: "Observed loopback UI adoption only. This receipt never marks the UI or engine PRODUCTION_PROVEN and cannot replace real production/ProfilePack/performance proof.",
+    checks: [
+      {id: "loopback-browser-acknowledged", status: "PASS"},
+      {id: "canonical-operator-snapshot-bound", status: "PASS"},
+      {id: "guarded-command-surface-only", status: "PASS"},
+    ],
+    evidence,
+    adoption: {
+      protocol: OPERATOR_UI_ADOPTION_PROTOCOL,
+      observedAt,
+      serverInstanceId,
+      snapshotSha256: snapshot.snapshotSha256,
+      clientAcknowledged: true,
+      productionProven: false,
+    },
+  };
+  const file = path.join(root, ...OPERATOR_UI_ACCEPTANCE_RECEIPT.split("/"));
+  atomicJson(file, receipt);
+  const checked = validateOperatorUiAdoptionReceipt({root, receipt, head: gitHead});
+  if (!checked.ok) throw new Error(`operator UI adoption receipt failed validation: ${checked.failures.join("; ")}`);
+  return receipt;
+}

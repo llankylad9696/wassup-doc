@@ -63,11 +63,12 @@ assert.equal(registry.capabilities["adaptive-creative-director"].state, "TESTED"
 assert.equal(registry.capabilities["adaptive-creative-director"].activation, "POST_V1_MEASURED_CANARY_GATED");
 assert.equal(registry.capabilities["operator-control-backend"].state, "TESTED");
 assert.equal(registry.capabilities["operator-control-backend"].activation, "POST_PRODUCTION_PROOF_CANARY_GATED");
-assert.equal(registry.capabilities["operator-read-model-ui"].state, "DECLARED", "operator UI must remain adoption-gated until real production proof");
-assert.equal(registry.capabilities["operator-read-model-ui"].activation, "POST_PRODUCTION_PROOF_CANARY_GATED");
+assert.equal(registry.capabilities["operator-read-model-ui"].state, "TESTED", "operator UI contract is implemented/tested but live adoption remains a separate acceptance condition");
+assert.equal(registry.capabilities["operator-read-model-ui"].activation, "LIVE_OPERATOR_ADOPTION_REQUIRED");
+assert.equal(registry.capabilities["operator-read-model-ui"].productionProven, false, "unit/UI contract tests may never self-promote the operator surface");
 assert.equal(registry.capabilities["multi-channel-workspace-management"].state, "DECLARED", "a profile/channel registry must not pre-empt the current per-project channel boundary");
 assert.equal(registry.capabilities["multi-channel-workspace-management"].activation, "MEASURED_CONCURRENT_CHANNEL_NEED_REQUIRED");
-for (const script of ["operator:state","operator:command","profilepack:validate","profilepack:init","profilepack:verify","profilepack:canary","performance:ingest","performance:reduce","performance:decision","test:phase2-backend"]) {
+for (const script of ["operator:state","operator:command","operator:ui","operator:ui:adoption","profilepack:validate","profilepack:init","profilepack:verify","profilepack:canary","performance:ingest","performance:reduce","performance:decision","test:phase2-backend","test:operator-ui"]) {
   assert.ok(pkg.scripts?.[script], `${script} must be package-reachable`);
 }
 for (const id of ["transition-policy", "audio-event-policy", "narrative-intelligence-policy", "presenter-mode-policy"]) {
@@ -104,10 +105,11 @@ assert.match(migration, /TwelveLabs is \*\*not a current production route\*\*/i,
 assert.doesNotMatch(migration, /wired as tier-2 arbitration/i, "stale TwelveLabs production-wired wording must not return");
 
 const afterV1 = read("AFTER_AUTONOMY_V1.md");
-assert.match(afterV1, /Nothing here is in flight/i, "post-V1 roadmap must keep adoption-gated work out of the current production release");
+assert.match(afterV1, /explicitly activated the\s+smallest operator UI, ProfilePack\/new-channel proof contract and channel performance-learning loop/i, "post-V1 roadmap must record the user's explicit Phase-2 whole-goal exception without activating unrelated architecture");
 assert.match(afterV1, /No new architectural work without evidence from a failing fixture or a real canary/i, "deferred capabilities require a failing fixture or measured canary, not speculative installation");
 const phase2 = read("build/audit/PHASE2_OPERATOR_ARCHITECTURE.md");
-assert.match(phase2, /no HTTP\s+server, no second database, no second orchestration framework/i, "Phase-2 plan must not create a parallel authority before adoption");
+assert.match(phase2, /loopback-only HTTP\/browser projection/i, "Phase-2 UI must remain loopback-only rather than becoming a remote control plane");
+assert.match(phase2, /no\s+database, no second orchestration framework and no UI-owned production state/i, "Phase-2 UI must not create a parallel durable authority");
 assert.match(phase2, /one channel\s+context per workspace root/i, "Phase-2 channel management must preserve the current per-project profile boundary until measured concurrency need exists");
 
 console.log("test_production_readiness_registry: PASS (contiguous S01-S30 routes, truthful creative/portability lifecycle state, tooling-roadmap agreement, package reachability, external-gateway qualification boundary)");

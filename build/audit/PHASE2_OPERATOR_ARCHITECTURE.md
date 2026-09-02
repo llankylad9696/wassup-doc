@@ -1,9 +1,10 @@
 # Phase-2 operator / channel architecture — adoption-gated plan
 
-Status: **backend contracts implemented, UI/canary activation still gated**. The durable-state
-projector, guarded command adapter, ProfilePack bootstrap contract and channel performance-learning
-contract now exist. This document does not claim that a browser UI exists, that a real new-channel
-canary has passed, or that the engine is production-proven.
+Status: **backend contracts and loopback operator UI implemented/tested; live adoption and real
+canaries still gated**. The durable-state projector, guarded command adapter, browser projection,
+ProfilePack bootstrap contract and channel performance-learning contract now exist. This document
+does not claim that the UI has been used/adopted on a real run, that a real new-channel canary has
+passed, or that the engine is production-proven.
 
 ## Activation boundary
 
@@ -15,10 +16,11 @@ production-promotion gate adds the machine boundary for the real-canary part:
 npm run proof:production
 ```
 
-Until that gate returns `PRODUCTION_PROVEN_ELIGIBLE`, the correct runtime posture remains **no HTTP
-server, no second database, no second orchestration framework, and no UI-owned production state**.
-Synthetic Build-1 qualification can exercise the contracts but can never satisfy this activation
-boundary.
+The user now requires the operator surface itself before whole-goal completion. Therefore a
+loopback-only HTTP/browser projection may run before production promotion, but **mutating actions
+remain disabled by `operator_control` until `PRODUCTION_PROVEN_ELIGIBLE`**. The UI still has no
+database, no second orchestration framework and no UI-owned production state. Synthetic Build-1
+qualification or UI unit tests can exercise the contracts but can never satisfy production proof.
 
 ## Durable authorities the future UI must reuse
 
@@ -43,6 +45,17 @@ does not persist a second state model. Mutating commands require a matching opti
 hash, an eligible real production-promotion gate, exactly one unfinished canonical job, and then
 delegate to an existing package route. The adapter never edits job/cursor/gate/proof JSON itself.
 
+`build/tools/lib/operator_ui.mjs` is the thin loopback browser/control surface. It binds only to
+loopback, serves a no-store canonical projection, shows all jobs plus whole-goal blockers/firstUnmet,
+ProfilePack canary state and performance-learning state, and forwards `run-once` / `refresh-cursor`
+requests unchanged to the existing guarded operator command API with the visible optimistic snapshot
+hash. It does not write job, cursor, gate, proof or delivery state directly.
+
+`build/tools/lib/operator_ui_adoption.mjs` owns a separate hash-bound adoption receipt written only
+after an explicit loopback browser acknowledgement against the current snapshot. That receipt always
+records `productionProven:false`; unit/contract tests cannot turn it into production proof, and the
+whole-goal verifier independently rechecks its protected source bindings.
+
 `build/tools/lib/profile_pack.mjs` validates a portable ProfilePack against the shared channel schema
 and creative resolver, then initializes only the per-workspace channel profile/intelligence files.
 It refuses active-workspace hot swaps and writes a hash-bound provenance receipt whose truth boundary
@@ -57,17 +70,16 @@ latest observation per video under the existing 10k-impressions-or-7-days / >=3-
 reports CTR, raw AVD, APV and early-retention evidence, and emits an advisory future-decision context.
 It never mutates the creative contract automatically.
 
-## Minimal Phase-2 shape after activation
+## Implemented Phase-2 UI shape
 
-1. **Pure read-model module first.** Build one deterministic projector that accepts a workspace root
+1. **Pure read-model module.** One deterministic projector accepts a workspace root
    and returns a versioned JSON snapshot. It reads the authorities above and performs no writes,
    network calls, provider calls, or recovery actions. CLI and HTTP surfaces must call the same
    projector rather than duplicate pipeline logic.
-2. **Thin local API second.** Only after the projector has regressions against real completed and
-   interrupted canaries, expose it through a loopback-bound HTTP process. The server owns no
-   database. Mutating endpoints map to existing control-plane commands and retain their leases,
-   validation, delegation and atomic-publish semantics.
-3. **UI last.** The browser renders the versioned snapshot and submits typed commands. A UI status,
+2. **Thin local API.** The loopback-bound HTTP process owns no database. Mutating endpoints map to
+   existing control-plane commands and retain their leases, validation, promotion gate and atomic
+   publish semantics.
+3. **Browser UI.** The browser renders the versioned snapshot and submits typed commands. A UI status,
    spinner or cached row never becomes production evidence.
 
 The first read-model should cover: workspace identity; active/inbox/completed jobs; episode/channel;
@@ -110,9 +122,10 @@ must satisfy all of the following:
 - destructive reset/final acceptance remains user-authorized maintenance, not a dashboard shortcut;
 - every command has a deterministic regression proving restart/idempotency and no false completion.
 
-## Why no backend server/database is added in Build-1
+## Why this still is not a second control plane
 
-The backend contract is intentionally file/CLI-level so it can be regression-tested before UI
-activation without adding another authority. A later loopback HTTP/browser surface must call these
-same modules. Adding a database, channel registry or second orchestration namespace would still
-duplicate authority without measured need and remains forbidden.
+The loopback HTTP/browser surface calls the same projector and guarded command modules; it stores no
+shadow job model and owns no lifecycle transition. Its only write outside existing command authority
+is the explicit non-production adoption receipt under the existing whole-goal acceptance namespace.
+Adding a database, channel registry or second orchestration namespace would still duplicate authority
+without measured need and remains forbidden.

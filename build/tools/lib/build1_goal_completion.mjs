@@ -6,6 +6,7 @@ import {evaluateCurrentProductionPromotion} from "../production_promotion_gate.m
 import {loadCompletedProductionJobs,validateProductionProofJob} from "./production_proof.mjs";
 import {readProductionEngineIdentity} from "./production_proof.mjs";
 import {verifyHostStartAcceptanceReceipt} from "./host_start_continuity.mjs";
+import {validateOperatorUiAdoptionReceipt} from "./operator_ui_adoption.mjs";
 
 export const BUILD1_GOAL_COMPLETION_GATE = "build1-full-goal-completion-v1";
 export const BUILD1_GOAL_COMPLETION_GUARD = "BUILD1_GOAL_COMPLETION_GUARD_V1";
@@ -24,7 +25,10 @@ const REAL_CANARY_EPISODE=`EP${String(2).padStart(3,"0")}`;
 // the semantic acceptance condition they name. Each acceptance kind must eventually register a
 // code-owned deterministic verifier that recomputes its condition from authoritative state. Until
 // then the whole-goal gate remains deliberately incomplete rather than allowing self-attestation.
-const DETERMINISTIC_ACCEPTANCE_VERIFIERS=Object.freeze({"host-start-continuity-proof":verifyHostStartAcceptanceReceipt});
+const DETERMINISTIC_ACCEPTANCE_VERIFIERS=Object.freeze({
+  "host-start-continuity-proof":verifyHostStartAcceptanceReceipt,
+  "operator-ui-usable-end-state":(root,{doc,head})=>validateOperatorUiAdoptionReceipt({root,receipt:doc,head}),
+});
 
 const stable=value=>{
   if(Array.isArray(value)) return value.map(stable);
