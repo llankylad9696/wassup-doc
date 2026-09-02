@@ -1,0 +1,92 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {spawn} from "node:child_process";
+import {fileURLToPath} from "node:url";
+import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
+import {loadWorkOrderStore, WorkOrderState} from "./lib/work_orders.mjs";
+
+const self=fileURLToPath(import.meta.url);
+const waitArray=new Int32Array(new SharedArrayBuffer(4));
+const sleep=ms=>Atomics.wait(waitArray,0,0,ms);
+const put=(root,relative,value)=>{const file=path.join(root,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:JSON.stringify(value,null,2));return file;};
+const policy={leaseTimeoutSeconds:1,costPolicy:"build/config/llm_routing.json",reasoning:{tier:"cheap",codexModel:"fixture-cheap-model",allowHeavyEscalation:false}};
+const stage={id:"S19",persistentSupervisor:{workflow:[{id:"fixture-step",kind:"package",packageScript:"fixture:step",args:[]}]}};
+const prepareRoot=(label)=>{const root=fs.mkdtempSync(path.join(os.tmpdir(),`lease-fence-${label}-`));put(root,"build/config/llm_routing.json",{ceilings:{productionCeiling:"cheap"}});return root;};
+const prepareJob=(root,id)=>{const dir=path.join(root,"production","jobs",id),job={jobId:id,episode:"EP779",state:{status:"claimed"}};put(root,`production/jobs/${id}/job.json`,job);return {dir,job};};
+const leaseOwner=dir=>JSON.parse(fs.readFileSync(path.join(dir,".supervisor-lease","owner.json"),"utf8"));
+
+if(process.env.LEASE_FENCE_CHILD==="1"){
+  const root=process.env.LEASE_FENCE_ROOT,id=process.env.LEASE_FENCE_ID,dir=path.join(root,"production","jobs","race-job");
+  fs.writeFileSync(path.join(root,`ready-${id}`),String(process.pid));
+  while(!fs.existsSync(path.join(root,"start"))) sleep(2);
+  const sup=new AutopilotSupervisor({root,instanceId:id,processId:process.pid,now:()=>10_000,isProcessAlive:()=>true,executor:{},reasoningAdapter:{}});
+  const won=sup.acquireLease(dir,{},policy);
+  process.stdout.write(`${JSON.stringify({id,won,leaseId:sup.leaseId})}\n`);
+  process.exit(0);
+}
+
+const runChild=(root,id)=>new Promise((resolve,reject)=>{
+  const child=spawn(process.execPath,[self],{cwd:process.cwd(),env:{...process.env,LEASE_FENCE_CHILD:"1",LEASE_FENCE_ROOT:root,LEASE_FENCE_ID:id},stdio:["ignore","pipe","pipe"]});
+  let stdout="",stderr="";child.stdout.on("data",chunk=>stdout+=chunk);child.stderr.on("data",chunk=>stderr+=chunk);
+  child.on("error",reject);child.on("exit",code=>code===0?resolve(JSON.parse(stdout.trim().split(/\r?\n/).at(-1))):reject(new Error(`claimer ${id} exited ${code}: ${stderr}`)));
+});
+
+// Two processes can observe the same stale lease, but the sibling mkdir guard serializes the
+// decisive re-read and replacement. Only one may publish a fresh generation.
+{
+  const root=prepareRoot("race"),{dir,job}=prepareJob(root,"race-job");
+  fs.mkdirSync(path.join(dir,".supervisor-lease"),{recursive:true});
+  put(root,"production/jobs/race-job/.supervisor-lease/owner.json",{instanceId:"stale-owner",pid:999999,leaseId:"stale-lease",heartbeatAt:new Date(0).toISOString()});
+  const a=runChild(root,"claimer-A"),b=runChild(root,"claimer-B");
+  const deadline=Date.now()+5000;while((!fs.existsSync(path.join(root,"ready-claimer-A"))||!fs.existsSync(path.join(root,"ready-claimer-B")))&&Date.now()<deadline)sleep(5);
+  assert(fs.existsSync(path.join(root,"ready-claimer-A"))&&fs.existsSync(path.join(root,"ready-claimer-B")),"both stale reclaimers reached the barrier");
+  fs.writeFileSync(path.join(root,"start"),"go");
+  const results=await Promise.all([a,b]),winners=results.filter(row=>row.won);
+  assert.equal(winners.length,1,"exactly one simultaneous stale reclaimer wins");
+  const owner=leaseOwner(dir);assert.equal(owner.instanceId,winners[0].id,"published owner is the unique winner");assert.equal(owner.leaseId,winners[0].leaseId,"published fence is the winner generation");
+
+  const stale=new AutopilotSupervisor({root,instanceId:"stale-owner",processId:999999,now:()=>10_000,isProcessAlive:()=>true,executor:{},reasoningAdapter:{}});stale.leaseId="stale-lease";
+  const beforeState=structuredClone(job.state),beforeDisk=fs.readFileSync(path.join(dir,"job.json"),"utf8");
+  assert.equal(stale.heartbeat(dir),false,"superseded owner cannot heartbeat");
+  assert.equal(stale.releaseLease(dir,"engine-not-ready"),null,"superseded owner cannot release the winner lease");
+  assert.throws(()=>stale.persist(dir,job,{status:"corrupt"}),error=>error?.code==="SUPERVISOR_LEASE_LOST","superseded owner cannot persist job state");
+  assert.deepEqual(job.state,beforeState,"failed persistence does not mutate in-memory job state");
+  assert.equal(fs.readFileSync(path.join(dir,"job.json"),"utf8"),beforeDisk,"failed persistence does not mutate durable job state");
+  fs.rmSync(root,{recursive:true,force:true});
+}
+
+// Ownership loss before workflow synchronization/claim means no child step can launch.
+{
+  const root=prepareRoot("prestep"),{dir,job}=prepareJob(root,"prestep-job");let clock=0,calls=0;
+  const old=new AutopilotSupervisor({root,instanceId:"old",processId:61001,now:()=>clock,isProcessAlive:()=>true,executor:{runPackage:()=>{calls+=1;return {ok:true};}},reasoningAdapter:{}});
+  const replacement=new AutopilotSupervisor({root,instanceId:"replacement",processId:61002,now:()=>clock,isProcessAlive:()=>true,executor:{runPackage:()=>({ok:true})},reasoningAdapter:{}});
+  assert.equal(old.acquireLease(dir,job,policy),true);clock=2000;assert.equal(replacement.acquireLease(dir,job,policy),true);
+  const result=old.executeWorkflow(stage,job,dir,policy);
+  assert.equal(result.classification,"supervisor-lease-lost","pre-step loss is typed and fail-closed");
+  assert.equal(calls,0,"lost owner launches zero child steps");
+  fs.rmSync(root,{recursive:true,force:true});
+}
+
+// If takeover occurs while a synchronous child is in flight, the old supervisor may observe the
+// child result but cannot terminalize its claimed order. The new lease generation reclaims that
+// live-PID claim and consumes only the second bounded attempt.
+{
+  const root=prepareRoot("inflight"),{dir,job}=prepareJob(root,"inflight-job");let clock=0,oldCalls=0,newCalls=0,replacement;
+  const old=new AutopilotSupervisor({root,instanceId:"old-flight",processId:62001,now:()=>clock,isProcessAlive:()=>true,reasoningAdapter:{},executor:{runPackage:()=>{oldCalls+=1;clock=2000;assert.equal(replacement.acquireLease(dir,job,policy),true,"replacement reclaims the expired lease during old child execution");return {ok:true};}}});
+  replacement=new AutopilotSupervisor({root,instanceId:"new-flight",processId:62002,now:()=>clock,isProcessAlive:()=>true,reasoningAdapter:{},executor:{runPackage:()=>{newCalls+=1;return {ok:true};}}});
+  assert.equal(old.acquireLease(dir,job,policy),true);const oldLeaseId=old.leaseId;
+  const oldResult=old.executeWorkflow(stage,job,dir,policy);
+  assert.equal(oldResult.classification,"supervisor-lease-lost","post-child ownership loss is typed");assert.equal(oldCalls,1);
+  let store=loadWorkOrderStore({root,episode:job.episode,jobId:job.jobId}),order=Object.values(store.orders).find(row=>row.type==="RUN_STAGE_WORKFLOW");
+  assert.equal(order.status,WorkOrderState.CLAIMED,"old owner cannot terminalize after takeover");assert.equal(order.claimedLeaseId,oldLeaseId);assert.equal(order.attempts,1);
+  const newResult=replacement.executeWorkflow(stage,job,dir,policy);assert.equal(newResult.ok,true,"replacement resumes the superseded workflow generation");assert.equal(newCalls,1);
+  store=loadWorkOrderStore({root,episode:job.episode,jobId:job.jobId});order=store.orders[order.id];
+  assert.equal(order.status,WorkOrderState.COMPLETED,"replacement completes the same durable unit");assert.equal(order.attempts,2,"lease takeover consumes the bounded second attempt only");
+  assert(store.history.some(event=>event.event==="superseded-supervisor-lease-recovered"&&event.priorLeaseId===oldLeaseId&&event.currentLeaseId===replacement.leaseId),"history records the exact superseded/current lease generations");
+  fs.rmSync(root,{recursive:true,force:true});
+}
+
+console.log("test_supervisor_lease_fencing: PASS (single-winner reclaim, persist fencing, pre-step and in-flight takeover recovery)");

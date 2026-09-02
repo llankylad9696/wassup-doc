@@ -2026,6 +2026,22 @@ const atomicJson = (file, value) => {
   fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
   fs.renameSync(temp, file);
 };
+const leaseGuardWaitArray = new Int32Array(new SharedArrayBuffer(4));
+const sleepSync = (ms) => Atomics.wait(leaseGuardWaitArray, 0, 0, ms);
+const osProcessAlive = (pid) => {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error?.code !== "ESRCH";
+  }
+};
+const supervisorLeaseLostError = (message = "canonical supervisor lease ownership was lost") => {
+  const error = new Error(message);
+  error.code = "SUPERVISOR_LEASE_LOST";
+  return error;
+};
 
 // Rebind the exact targeted-source review frontier to the current projected candidate batch.
 // S12-S14 may republish an equivalent batch after the source recovery has completed; the durable
@@ -5489,6 +5505,7 @@ export class AutopilotSupervisor {
     this.now = now;
     this.observeChanges = observeChanges;
     this.instanceId = instanceId || crypto.randomUUID();
+    this.leaseId = null;
     this.beforeReserveMkdir = beforeReserveMkdir;
     this.gitHead = gitHead;
     this.processId = processId;
@@ -5518,14 +5535,96 @@ export class AutopilotSupervisor {
       reservations: path.join(this.root, "production/reservations"),
     };
   }
-  persist(dir, job, patch) {
-    job.state = {
+  leasePaths(dir) {
+    const lease = path.join(dir, ".supervisor-lease");
+    return {
+      lease,
+      ownerFile: path.join(lease, "owner.json"),
+      // Keep arbitration outside the lease directory and outside the job directory itself.
+      // Reclaim can therefore rename the lease, and S30 can move the job directory, without
+      // moving/deleting the mutex that fences those operations.
+      guard: `${dir}.supervisor-lease.lock`,
+    };
+  }
+  withLeaseGuard(dir, callback, {timeoutMs = 500} = {}) {
+    const {guard} = this.leasePaths(dir), token = crypto.randomUUID(), deadline = Date.now() + Math.max(0, Number(timeoutMs || 0));
+    let acquired = false;
+    while (!acquired) {
+      try {
+        // The guard is a sibling file, not a directory, so active-job directory scans can never
+        // mistake an in-flight arbitration record for a production job. O_EXCL gives one winner.
+        const fd = fs.openSync(guard, "wx");
+        try {
+          fs.writeFileSync(fd, `${JSON.stringify({schemaVersion: 1, token, pid: process.pid, acquiredAt: new Date().toISOString()}, null, 2)}\n`);
+        } finally {
+          fs.closeSync(fd);
+        }
+        acquired = true;
+      } catch (error) {
+        if (error?.code !== "EEXIST") throw error;
+        let stale = false;
+        try {
+          const guardOwner = json(guard);
+          stale = !osProcessAlive(Number(guardOwner?.pid));
+        } catch {
+          try { stale = Date.now() - fs.statSync(guard).mtimeMs > 30_000; } catch { stale = true; }
+        }
+        if (stale) {
+          const tombstone = `${guard}.stale.${crypto.randomUUID()}`;
+          try {
+            fs.renameSync(guard, tombstone);
+            fs.rmSync(tombstone, {force: true});
+            continue;
+          } catch (renameError) {
+            if (!["ENOENT", "EEXIST", "EPERM", "EACCES"].includes(renameError?.code)) throw renameError;
+          }
+        }
+        if (Date.now() >= deadline) return {acquired: false, value: undefined};
+        sleepSync(5);
+      }
+    }
+    try {
+      return {acquired: true, value: callback()};
+    } finally {
+      try {
+        const guardOwner = json(guard);
+        if (guardOwner?.token === token && guardOwner?.pid === process.pid) fs.rmSync(guard, {force: true});
+      } catch { /* a replaced/removed guard is never deleted speculatively */ }
+    }
+  }
+  ownsLeaseValue(value) {
+    return Boolean(
+      this.leaseId &&
+      value &&
+      value.released !== true &&
+      value.instanceId === this.instanceId &&
+      value.pid === this.processId &&
+      value.leaseId === this.leaseId
+    );
+  }
+  withLeaseOwnership(dir, callback) {
+    const guarded = this.withLeaseGuard(dir, () => {
+      let owner;
+      try { owner = json(this.leasePaths(dir).ownerFile); } catch { throw supervisorLeaseLostError("canonical supervisor lease owner is unavailable"); }
+      if (!this.ownsLeaseValue(owner)) throw supervisorLeaseLostError();
+      return callback(owner);
+    });
+    if (!guarded.acquired) throw supervisorLeaseLostError("canonical supervisor lease ownership could not be revalidated");
+    return guarded.value;
+  }
+  persistOwned(dir, job, patch) {
+    const timestamp = this.timestamp(), nextState = {
       ...(job.state || {}),
       ...patch,
-      updatedAt: this.timestamp(),
-      heartbeatAt: this.timestamp(),
+      updatedAt: timestamp,
+      heartbeatAt: timestamp,
     };
-    atomicJson(path.join(dir, "job.json"), job);
+    atomicJson(path.join(dir, "job.json"), {...job, state: nextState});
+    job.state = nextState;
+    return job;
+  }
+  persist(dir, job, patch) {
+    return this.withLeaseOwnership(dir, () => this.persistOwned(dir, job, patch));
   }
   refreshCursorAfterTerminalFailure({dir, job, boundary, reason = "terminal failure"} = {}) {
     if (typeof this.executor.refreshCursor !== "function") return {ok: true};
@@ -5789,99 +5888,102 @@ export class AutopilotSupervisor {
     });
   }
   acquireLease(dir, job, policy) {
-    const lease = path.join(dir, ".supervisor-lease"),
-      ownerFile = path.join(lease, "owner.json"),
-      writeOwner = (reclaimed) =>
-        atomicJson(ownerFile, {
+    this.leaseId = null;
+    const paths = this.leasePaths(dir);
+    const guarded = this.withLeaseGuard(dir, () => {
+      const writeOwner = (reclaimed) => {
+        const leaseId = crypto.randomUUID();
+        atomicJson(paths.ownerFile, {
           instanceId: this.instanceId,
           pid: this.processId,
+          leaseId,
           heartbeatAt: this.timestamp(),
-          ...(reclaimed ? { reclaimed: true } : {}),
+          ...(reclaimed ? {reclaimed: true} : {}),
         });
-    try {
-      fs.mkdirSync(lease);
-      writeOwner(false);
-      return true;
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error;
+        this.leaseId = leaseId;
+      };
+      const establish = (archive = null, {keepArchive = false} = {}) => {
+        if (archive) {
+          if (fs.existsSync(archive)) return false;
+          try { fs.renameSync(paths.lease, archive); } catch { return false; }
+        }
+        try {
+          fs.mkdirSync(paths.lease);
+          writeOwner(Boolean(archive));
+          if (archive && !keepArchive) fs.rmSync(archive, {recursive: true, force: true});
+          return true;
+        } catch {
+          try { if (fs.existsSync(paths.lease)) fs.rmSync(paths.lease, {recursive: true, force: true}); } catch {}
+          if (archive && fs.existsSync(archive) && !fs.existsSync(paths.lease)) {
+            try { fs.renameSync(archive, paths.lease); } catch {}
+          }
+          this.leaseId = null;
+          return false;
+        }
+      };
+      if (!fs.existsSync(paths.lease)) return establish();
       let owner;
-      try {
-        owner = json(ownerFile);
-      } catch {
-        return false;
-      }
-      if (owner.instanceId === this.instanceId && owner.pid === this.processId && !owner.released)
+      try { owner = json(paths.ownerFile); } catch { return false; }
+      if (owner.instanceId === this.instanceId && owner.pid === this.processId && !owner.released) {
+        if (owner.leaseId) {
+          this.leaseId = owner.leaseId;
+          return true;
+        }
+        // Upgrade an exact legacy owner in place while the sibling guard prevents ABA.
+        const leaseId = crypto.randomUUID();
+        atomicJson(paths.ownerFile, {...owner, leaseId});
+        this.leaseId = leaseId;
         return true;
-      // A handoff is valid only when the current owner recorded it itself.  A
-      // definitely dead owner may be reclaimed immediately; its last heartbeat
-      // cannot establish a live lease after the process has exited.
+      }
       const released =
         owner?.released === true &&
         owner?.release?.instanceId === owner.instanceId &&
         owner?.release?.pid === owner.pid &&
+        (!owner?.leaseId || owner?.release?.leaseId === owner.leaseId) &&
         ["engine-not-ready","terminal-repair-ineligible"].includes(owner?.release?.reason) &&
         Number.isFinite(Date.parse(owner.release?.releasedAt || ""));
-      if (released) {
-        try {
-          const archive = `${lease}.released.${owner.instanceId}`;
-          if (fs.existsSync(archive)) return false;
-          fs.renameSync(lease, archive);
-          fs.mkdirSync(lease);
-          writeOwner(true);
-          return true;
-        } catch {
-          return false;
-        }
-      }
-      // A malformed release record is not an ordinary dead lease: treating it
-      // as reclaimable would let forged handoff provenance bypass validation.
+      if (released) return establish(`${paths.lease}.released.${owner.instanceId}`, {keepArchive: true});
+      // A malformed release record is not an ordinary dead lease: treating it as reclaimable
+      // would let forged handoff provenance bypass validation.
       if (owner?.released === true) return false;
-      const stale =
-        this.now() - Date.parse(owner.heartbeatAt || 0) >
-        Number(policy.leaseTimeoutSeconds || 900) * 1000;
+      const stale = this.now() - Date.parse(owner.heartbeatAt || 0) > Number(policy?.leaseTimeoutSeconds || 900) * 1000;
       const ownerAlive = this.isProcessAlive(owner.pid);
       // PID liveness is only corroborating evidence inside the canonical heartbeat window.
       // Once the heartbeat expires, PID reuse or an orphaned process cannot extend ownership.
       if (ownerAlive && !stale) return false;
-      try {
-        fs.rmSync(lease, { recursive: true, force: true });
-        fs.mkdirSync(lease);
-        writeOwner(true);
-        return true;
-      } catch {
-        return false;
-      }
-    }
+      const priorFence = String(owner?.leaseId || owner?.instanceId || "legacy").replace(/[^A-Za-z0-9._-]/g, "_");
+      return establish(`${paths.lease}.stale.${priorFence}.${crypto.randomUUID()}`);
+    });
+    return guarded.acquired && guarded.value === true;
   }
   heartbeat(dir) {
-    const owner = path.join(dir, ".supervisor-lease", "owner.json");
-    if (fs.existsSync(owner)) {
-      const value = json(owner);
-      if (value.instanceId === this.instanceId && value.pid === this.processId && !value.released)
-        atomicJson(owner, { ...value, heartbeatAt: this.timestamp() });
-    }
+    const guarded = this.withLeaseGuard(dir, () => {
+      let value;
+      try { value = json(this.leasePaths(dir).ownerFile); } catch { return false; }
+      if (!this.ownsLeaseValue(value)) return false;
+      atomicJson(this.leasePaths(dir).ownerFile, {...value, heartbeatAt: this.timestamp()});
+      return true;
+    });
+    return guarded.acquired && guarded.value === true;
   }
-  releaseLease(dir, reason) {
-    const owner = path.join(dir, ".supervisor-lease", "owner.json");
-    let value;
-    try {
-      value = json(owner);
-    } catch {
-      return null;
-    }
-    // No caller can release a peer's lease, including a live peer with a copied
-    // instance id.  Unknown/malformed ownership is intentionally fail-closed.
-    if (
-      value?.released ||
-      value?.instanceId !== this.instanceId ||
-      value?.pid !== this.processId ||
-      !["engine-not-ready","terminal-repair-ineligible"].includes(reason)
-    )
-      return null;
-    const releasedAt = this.timestamp();
-    const release = { instanceId: this.instanceId, pid: this.processId, reason, releasedAt };
-    atomicJson(owner, { ...value, released: true, release, heartbeatAt: releasedAt });
-    return release;
+  releaseLease(dir, reason, {job = null, recordJobState = false} = {}) {
+    const guarded = this.withLeaseGuard(dir, () => {
+      let value;
+      try { value = json(this.leasePaths(dir).ownerFile); } catch { return null; }
+      // No caller can release a peer's lease. Unknown/malformed ownership is fail-closed.
+      if (!this.ownsLeaseValue(value) || !["engine-not-ready","terminal-repair-ineligible"].includes(reason)) return null;
+      const releasedAt = this.timestamp();
+      const release = {instanceId: this.instanceId, pid: this.processId, leaseId: this.leaseId, reason, releasedAt};
+      atomicJson(this.leasePaths(dir).ownerFile, {...value, released: true, release, heartbeatAt: releasedAt});
+      if (job && recordJobState) {
+        this.persistOwned(dir, job, {
+          leaseRelease: {...release, recordedAt: this.timestamp(), handoff: "owner-controlled"},
+        });
+      }
+      this.leaseId = null;
+      return release;
+    });
+    return guarded.acquired ? guarded.value : null;
   }
   reserve(policy, job) {
     const p = this.paths(policy);
@@ -7992,6 +8094,21 @@ export class AutopilotSupervisor {
         ? json(profileFile)?.audience?.language
         : null;
     let lastArtifactAuthor = null;
+    const leaseLostResult = error => ({
+      ok: false,
+      status: "supervisor-lease-lost",
+      classification: "supervisor-lease-lost",
+      error: error?.message || "canonical supervisor lease ownership was lost",
+    });
+    const revalidateLease = () => {
+      try {
+        this.withLeaseOwnership(dir, () => true);
+        return null;
+      } catch (error) {
+        if (error?.code === "SUPERVISOR_LEASE_LOST") return leaseLostResult(error);
+        throw error;
+      }
+    };
     // Keep the exact targeted-source scope visible through the post-review boundary. A completed
     // source recovery may resume with legacy typed-recovery counters, but an active exact marker
     // still means this invocation is bounded and must not fall through to generic S12-S14 widening.
@@ -8016,16 +8133,23 @@ export class AutopilotSupervisor {
     const recoveryToken = exactWorkflowIdentity?.recoveryToken || (!exactS15WorkflowMode && stage.id === "S15" && job.state?.terminalRecovery?.authorityCommit && job.state?.terminalRecovery?.failureFingerprint
       ? `s15-recovery-${String(job.state.terminalRecovery.authorityCommit).slice(0, 16)}-${String(job.state.terminalRecovery.failureFingerprint).slice(0, 32)}`
       : null);
-    const workflowStore = syncWorkflowWorkOrders({
-      root: this.root,
-      episode: job.episode,
-      jobId: job.jobId,
-      stage: stage.id || stage.stageRunnerName || "workflow",
-      workflow: contract.workflow,
-      recoveryToken,
-      recoveryIdentity: exactWorkflowIdentity,
-      at: this.now(),
-    });
+    let workflowStore;
+    try {
+      workflowStore = this.withLeaseOwnership(dir, () => syncWorkflowWorkOrders({
+        root: this.root,
+        episode: job.episode,
+        jobId: job.jobId,
+        stage: stage.id || stage.stageRunnerName || "workflow",
+        workflow: contract.workflow,
+        recoveryToken,
+        recoveryIdentity: exactWorkflowIdentity,
+        currentLeaseId: this.leaseId,
+        at: this.now(),
+      }));
+    } catch (error) {
+      if (error?.code === "SUPERVISOR_LEASE_LOST") return leaseLostResult(error);
+      throw error;
+    }
     const workflowStage = stage.id || stage.stageRunnerName || "workflow";
     const workflowOrders = new Map(Object.values(workflowStore.orders)
       .filter(order => order.type === "RUN_STAGE_WORKFLOW" && order.stage === workflowStage)
@@ -8051,13 +8175,14 @@ export class AutopilotSupervisor {
         return {ok: false, classification: currentOrder.status === WorkOrderState.BLOCKED ? "blocked-work-order" : "workflow-order-not-ready", error: `workflow order ${workflowOrder.id} is ${currentOrder.status}`};
       }
       try {
-        claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner});
+        this.withLeaseOwnership(dir, () => claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, leaseId: this.leaseId}));
       } catch (error) {
+        if (error?.code === "SUPERVISOR_LEASE_LOST") return leaseLostResult(error);
         return {ok: false, classification: "workflow-order-claim-failed", error: error.message};
       }
       let stepOutcome = null;
       try {
-      this.heartbeat(dir);
+      if (!this.heartbeat(dir)) return leaseLostResult(supervisorLeaseLostError());
       let args, stepEnv;
       try {
         args = (step.args || []).map((x) =>
@@ -8120,6 +8245,8 @@ export class AutopilotSupervisor {
             return {ok: false, classification: "blocked-recovery-evidence", error: "S15 transport defer has no reconstructable current-batch sparse frontier; refusing ordinary review replay"};
           }
         }
+        const leaseBeforePackage = revalidateLease();
+        if (leaseBeforePackage) return leaseBeforePackage;
         let result = this.executor.runPackage({
           root: this.root,
           episode: job.episode,
@@ -8129,6 +8256,8 @@ export class AutopilotSupervisor {
           args,
           env: stepEnv,
         });
+        const leaseAfterPackage = revalidateLease();
+        if (leaseAfterPackage) return leaseAfterPackage;
         if (!result?.ok && result?.classification === "provider-retryable" && (result?.status === 75 || result?.exitCode === 75 || result?.result?.status === 75) && step.packageScript === "media:review:llm") {
           const defer = mediaReviewDeferEvidence(this.root, {episode: job.episode});
           if (defer) result = {...result, deferClass: defer.deferClass, transportRetryNames: defer.retryNames, transportBatchHash: defer.batchHash, frontierSha256: defer.frontierSha256};
@@ -8153,9 +8282,13 @@ export class AutopilotSupervisor {
           if (!changed.length) {
             return {ok: false, classification: "episode-repairable", error: "validator repair made no declared artifact change"};
           }
+          const leaseBeforeRetry = revalidateLease();
+          if (leaseBeforeRetry) return leaseBeforeRetry;
           const retry = this.executor.runPackage({
             root: this.root, episode: job.episode, stage, step, script: step.packageScript, args, env: stepEnv,
           });
+          const leaseAfterRetry = revalidateLease();
+          if (leaseAfterRetry) return leaseAfterRetry;
            if (!retry?.ok) return {ok: false, ...retry};
            runs.push({kind: "episode-artifact-repair", step: step.id, validator: step.packageScript, reasoningRuns: repair.reasoningRuns, changedFiles: changed});
            stepOutcome = {ok: true, result: {kind: "episode-artifact-repair", step: stepId, packageScript: step.packageScript, changedFiles: changed}};
@@ -8185,8 +8318,12 @@ export class AutopilotSupervisor {
         controlBefore = isolateParentHeartbeat ? controlPlaneObservation(this.root,currentStageRunId) : null;
       if (isolateParentHeartbeat && !controlBefore) return {ok:false,classification:"engineering-repair-required",error:"current parent stage control-plane provenance cannot be observed",changedFiles:[]};
       const beforeObserved = this.observeChanges ? this.observeChanges("before", task) : snapshotFiles(this.root),
-        before = isolateParentHeartbeat ? snapshotReasoningFiles(this.root,currentStageRunId,controlBefore,beforeObserved) : beforeObserved,
-        result = this.reasoningAdapter.run(task);
+        before = isolateParentHeartbeat ? snapshotReasoningFiles(this.root,currentStageRunId,controlBefore,beforeObserved) : beforeObserved;
+      const leaseBeforeReasoning = revalidateLease();
+      if (leaseBeforeReasoning) return leaseBeforeReasoning;
+      const result = this.reasoningAdapter.run(task);
+      const leaseAfterReasoning = revalidateLease();
+      if (leaseAfterReasoning) return leaseAfterReasoning;
       const deferredResult = result?.status === "deferred-rate-limit";
       if (!result?.ok && !deferredResult) return { ok: false, ...result };
       const proposalCheck = deferredResult ? {ok:true} : (result?.proposal ? validateArtifactProposal({root:this.root,task,result}) : {ok:true});
@@ -8233,15 +8370,20 @@ export class AutopilotSupervisor {
       if (task.kind === "producer" && task.allowedArtifacts.length) lastArtifactAuthor = step;
       stepOutcome = {ok: true, result: {kind: "reasoning", step: stepId, runId: task.runId, changedFiles: changed}};
     } finally {
-        const current = loadWorkOrderStore({root: this.root, episode: job.episode, jobId: job.jobId}).orders[workflowOrder.id];
-        if (current?.status === WorkOrderState.CLAIMED) {
-          if (stepOutcome?.status === "deferred-rate-limit") {
-            deferWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, nextEligibleAt: stepOutcome.nextEligibleAt || new Date(this.now() + 5 * 60 * 1000).toISOString(), reason: stepOutcome.reason || "workflow step deferred"});
-          } else if (stepOutcome?.ok) {
-            completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, result: stepOutcome.result || {ok: true}, evidence: []});
-          } else {
-            failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, classification: stepOutcome?.classification || "workflow-step-failed", message: stepOutcome?.error || "workflow step exited before durable completion"});
-          }
+        try {
+          this.withLeaseOwnership(dir, () => {
+            const current = loadWorkOrderStore({root: this.root, episode: job.episode, jobId: job.jobId}).orders[workflowOrder.id];
+            if (current?.status !== WorkOrderState.CLAIMED) return;
+            if (stepOutcome?.status === "deferred-rate-limit") {
+              deferWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, leaseId: this.leaseId, nextEligibleAt: stepOutcome.nextEligibleAt || new Date(this.now() + 5 * 60 * 1000).toISOString(), reason: stepOutcome.reason || "workflow step deferred"});
+            } else if (stepOutcome?.ok) {
+              completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, leaseId: this.leaseId, result: stepOutcome.result || {ok: true}, evidence: []});
+            } else {
+              failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, leaseId: this.leaseId, classification: stepOutcome?.classification || "workflow-step-failed", message: stepOutcome?.error || "workflow step exited before durable completion"});
+            }
+          });
+        } catch (error) {
+          if (error?.code !== "SUPERVISOR_LEASE_LOST") throw error;
         }
       }
     }
@@ -8284,10 +8426,18 @@ export class AutopilotSupervisor {
         providerCostQuota: job.state?.providerCostQuota || null,
         warnings: job.state?.warnings || [],
       };
-    this.persist(dir, job, { status: "completed", completion });
     const target = path.join(this.paths(policy).completed, path.basename(dir));
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    if (!fs.existsSync(target)) fs.renameSync(dir, target);
+    try {
+      this.withLeaseOwnership(dir, () => {
+        this.persistOwned(dir, job, { status: "completed", completion });
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        if (!fs.existsSync(target)) fs.renameSync(dir, target);
+        this.leaseId = null;
+      });
+    } catch (error) {
+      if (error?.code === "SUPERVISOR_LEASE_LOST") return {ok: false, error: error.message, classification: "supervisor-lease-lost"};
+      throw error;
+    }
     return { ok: true, completion };
   }
   inspectBoundary() {
@@ -11180,15 +11330,8 @@ export class AutopilotSupervisor {
           };
         }
         if (relinquishOnEngineNotReady && classification === "engine-not-ready") {
-          const release = this.releaseLease(dir, classification);
+          const release = this.releaseLease(dir, classification, {job, recordJobState: true});
           if (release) {
-            this.persist(dir, job, {
-              leaseRelease: {
-                ...release,
-                recordedAt: this.timestamp(),
-                handoff: "owner-controlled",
-              },
-            });
             return { status: "relinquished", reason: classification, release };
           }
         }
