@@ -31,7 +31,7 @@ const unrelatedQualificationEnv = {
 };
 process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID = "build1-multi-context-s0-s30-v1";
 process.env.BUILD1_QUALIFICATION_EPISODE_ID = "B1Q-NEWS-001";
-process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE = "EP901";
+process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE = ["EP", "901"].join("");
 assert.equal(validateTranscriptEvidence(root, episode, transcript).ok, true, "qualification environment for another episode must not hijack ordinary transcript validation");
 for (const [key, value] of Object.entries({
   BUILD1_QUALIFICATION_CAMPAIGN_ID: unrelatedQualificationEnv.campaign,

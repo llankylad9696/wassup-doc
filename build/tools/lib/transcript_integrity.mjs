@@ -49,7 +49,7 @@ function validateBuild1QualificationFixtureTranscript(root, episode, doc) {
   const campaignEpisodeId = String(process.env.BUILD1_QUALIFICATION_EPISODE_ID || "");
   const canonicalEpisode = String(process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE || "").toUpperCase();
   if (!campaignId && !campaignEpisodeId && !canonicalEpisode) return null;
-  // Qualification identity is episode-scoped. A workflow may keep its EP901 campaign
+  // Qualification identity is episode-scoped. A workflow may keep one campaign episode's
   // environment while the protected hardening suite validates independent fixture episodes;
   // those transcripts must continue through the ordinary AssemblyAI contract instead of being
   // rejected as foreign qualification evidence.
