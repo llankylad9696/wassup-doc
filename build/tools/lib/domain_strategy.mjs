@@ -63,13 +63,8 @@ export function resolveDomainStrategy(root = process.cwd()) {
   // the fixture campaign to the generic domain strategy instead. The qualification guard proves an
   // exact reserved episode, campaign row, mode and seed receipt before this substitution exists.
   // Ordinary production still resolves exclusively from build/intelligence/channel_profile.json.
-  const hasQualificationIdentity = [
-    process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID,
-    process.env.BUILD1_QUALIFICATION_EPISODE_ID,
-    process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE,
-  ].some(value => String(value || "").trim());
-  if (hasQualificationIdentity) {
-    const qualification = resolveQualificationPreflightContext({root, env: process.env});
+  const qualification = resolveQualificationPreflightContext({root, env: process.env});
+  if (qualification) {
     const strategy = config.strategies[defaultId];
     if (!strategy || strategy.researchMode !== "generic-web-v1") {
       throw new Error("domain_strategy: Build-1 qualification requires the registered generic strategy");

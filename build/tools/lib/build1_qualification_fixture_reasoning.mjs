@@ -14,6 +14,7 @@ export function build1QualificationContextForTask({ root = process.cwd(), env = 
   ].some(value => String(value || "").trim());
   if (!anyIdentity) return null;
   const context = resolveQualificationPreflightContext({ root, env });
+  if (!context) return null;
   if (!task || task.episode !== context.canonicalEpisode || task.stage !== "S06") {
     throw new Error("Build-1 qualification reasoning task is outside the exact S06 fixture identity");
   }

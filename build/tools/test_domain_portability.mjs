@@ -27,7 +27,18 @@ fs.writeFileSync(profileFile, JSON.stringify({
   audience:{language:"en-US",region:"United States"},
   editorial:{evidence_burden:"high"}
 }), "utf8");
+const priorQualificationEnv = {
+  campaign: process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID,
+  id: process.env.BUILD1_QUALIFICATION_EPISODE_ID,
+  canonical: process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE,
+};
+process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID = "build1-multi-context-s0-s30-v1";
+process.env.BUILD1_QUALIFICATION_EPISODE_ID = "B1Q-NEWS-001";
+process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE = ["EP", "901"].join("");
 const generic = resolveDomainStrategy(temp);
+if (priorQualificationEnv.campaign === undefined) delete process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID; else process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID = priorQualificationEnv.campaign;
+if (priorQualificationEnv.id === undefined) delete process.env.BUILD1_QUALIFICATION_EPISODE_ID; else process.env.BUILD1_QUALIFICATION_EPISODE_ID = priorQualificationEnv.id;
+if (priorQualificationEnv.canonical === undefined) delete process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE; else process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE = priorQualificationEnv.canonical;
 assert.equal(generic.id, "generic", "an unregistered niche without an explicit strategy must use the channel-neutral default, never grocery logic");
 assert.equal(generic.mediaPlanMode, "generic-v1");
 assert.equal(generic.researchMode, "generic-web-v1");

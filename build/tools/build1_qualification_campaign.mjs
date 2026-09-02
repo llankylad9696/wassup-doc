@@ -197,7 +197,22 @@ export function resolveQualificationPreflightContext({ root = ROOT, env = proces
   const episodeId = String(env.BUILD1_QUALIFICATION_EPISODE_ID || "");
   const canonicalEpisode = String(env.BUILD1_QUALIFICATION_CANONICAL_EPISODE || "").toUpperCase();
   if (!campaignId && !episodeId && !canonicalEpisode) return null;
+
+  // Hosted qualification jobs advertise one campaign identity at job scope so later seed/run
+  // steps inherit it. Critical/passive tests execute earlier in that same process environment and
+  // often operate on temporary roots. Environment alone is therefore not activation authority.
+  // A root becomes qualification-active only after at least one canonical seed receipt exists.
+  // Once seeded, however, every advertised identity field is strict and any mismatch fails closed.
+  const qualificationDir = path.join(root, QUALIFICATION_ROOT);
+  const seededRows = fs.existsSync(qualificationDir)
+    ? fs.readdirSync(qualificationDir, { withFileTypes: true })
+      .filter(entry => entry.isDirectory() && fs.existsSync(path.join(qualificationDir, entry.name, "seed-receipt.json")))
+      .map(entry => entry.name)
+      .sort()
+    : [];
+  if (!seededRows.length) return null;
   if (!campaignId || !episodeId || !canonicalEpisode) throw new Error("partial Build-1 qualification identity is forbidden");
+  if (!seededRows.includes(episodeId)) throw new Error("Build-1 qualification advertised identity does not match the seeded qualification root");
   const campaign = validateCampaign(readJson(path.join(root, CAMPAIGN_FILE)));
   if (campaign.campaignId !== campaignId) throw new Error("Build-1 qualification campaign identity mismatch");
   const row = episodeFromCampaign(campaign, episodeId);

@@ -269,7 +269,16 @@ assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.
   };
   try {
     const qcampaign = campaign;
+    const advertisedEnv = {
+      BUILD1_QUALIFICATION_CAMPAIGN_ID: qcampaign.campaignId,
+      BUILD1_QUALIFICATION_EPISODE_ID: qcampaign.episodes[0].id,
+      BUILD1_QUALIFICATION_CANONICAL_EPISODE: qcampaign.episodes[0].canonicalEpisode,
+    };
+    assert.equal(resolveQualificationPreflightContext({ root: qroot, env: advertisedEnv }), null,
+      "workflow-level qualification identity is only advertised before a canonical seed receipt exists");
     write("BUILD1_QUALIFICATION_CAMPAIGN.json", qcampaign);
+    assert.equal(resolveQualificationPreflightContext({ root: qroot, env: advertisedEnv }), null,
+      "a committed campaign descriptor alone must not activate qualification semantics in a passive root");
     const protectedProfile = write("production/CHANNEL_PROFILE.md", qualificationChannelProfile());
     const protectedHash = hashFile(protectedProfile);
     const observedScenarioHashes = new Set(), observedProfileHashes = new Set();

@@ -97,6 +97,21 @@ const env = {
   BUILD1_QUALIFICATION_EPISODE_ID: id,
   BUILD1_QUALIFICATION_CANONICAL_EPISODE: episode,
 };
+const passiveRoot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-fixture-reasoning-passive-"));
+try {
+  const passiveTask = {
+    runId: "hosted-critical-passive",
+    episode,
+    stage: "S06",
+    workflowStep: "author-grocery-research-queries",
+    inputEvidence: [],
+    allowedArtifacts: [`research/${episode}/grocery_queries.json`],
+  };
+  assert.equal(build1QualificationFixtureReasoningResult({root: passiveRoot, env, task: passiveTask}), null,
+    "workflow-level qualification env must not activate fixture reasoning in an unrelated unseeded root");
+} finally {
+  fs.rmSync(passiveRoot, {recursive: true, force: true});
+}
 const previousQualificationEnv = {
   campaign: process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID,
   id: process.env.BUILD1_QUALIFICATION_EPISODE_ID,
