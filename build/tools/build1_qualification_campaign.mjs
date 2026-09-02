@@ -293,6 +293,18 @@ export function qualificationModeArgs(canonicalEpisode) {
   ];
 }
 
+export function parseQualificationCanaryOutcome(stdout) {
+  const lines = String(stdout || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    try {
+      const parsed = JSON.parse(lines[index]);
+      if (parsed && typeof parsed === "object" && typeof parsed.status === "string" &&
+          (Array.isArray(parsed.stagesProgressed) || parsed.reason || parsed.nextStage)) return parsed;
+    } catch { /* npm/stage-runner output contains ordinary non-JSON lines */ }
+  }
+  return null;
+}
+
 export function validateQualificationTerminalCompletion({
   root = ROOT,
   campaignEpisode,
@@ -367,6 +379,7 @@ export function runCampaignEpisode({
   campaignEpisodeId,
   canonicalEpisode,
   maxStages = 30,
+  stopBefore = null,
   spawn = spawnSync,
   resolveGitHead = gitHead,
   terminalValidator = validateQualificationTerminalCompletion,
@@ -376,6 +389,7 @@ export function runCampaignEpisode({
   const evidenceRelative = norm(path.join(QUALIFICATION_ROOT, row.id, "evidence-index.json"));
   const runner = packageRunner();
   const commandArgs = ["run", "autopilot", "--", "--canary", "--max-stages", String(maxStages)];
+  if (stopBefore) commandArgs.push("--stop-before", stopBefore);
   const command = [runner.command, ...commandArgs];
   const recoveryCommand = command.join(" ");
   const { packet } = writeExecutionPacket({
@@ -411,19 +425,26 @@ export function runCampaignEpisode({
   }) : modeResult;
   const index = collectEvidenceIndex({ root, campaignEpisode: row, canonicalEpisode, map, gitHead: head });
   const evidenceFile = path.join(root, evidenceRelative);
+  const canaryOutcome = parseQualificationCanaryOutcome(result.stdout);
   const terminalCompletion = result.status === 0
     ? terminalValidator({ root, campaignEpisode: row, canonicalEpisode })
     : { ok: false, reason: "runner-exit-nonzero", error: null };
-  const status = result.status !== 0 ? "FAILED" : terminalCompletion.ok ? "COMPLETED" : "NONTERMINAL";
+  const expectedStop = Boolean(stopBefore) && result.status === 0 && canaryOutcome?.status === "stopped" &&
+    canaryOutcome?.reason === "stop-before" && canaryOutcome?.nextStage === stopBefore;
+  const status = result.status !== 0 ? "FAILED" : terminalCompletion.ok ? "COMPLETED" : expectedStop ? "STOPPED" : "NONTERMINAL";
   const receipt = {
     schemaVersion: 1,
     ...packet,
     finishedAt: iso(),
+    processId: process.pid,
+    processToken: String(process.env.BUILD1_QUALIFICATION_PROCESS_TOKEN || "") || null,
     status,
     exitCode: result.status,
     signal: result.signal || null,
     stdoutTail: String(result.stdout || "").slice(-12000),
     stderrTail: String(result.stderr || "").slice(-12000),
+    stopBefore: stopBefore || null,
+    canaryOutcome,
     evidenceIndexPath: evidenceRelative,
     incompleteEvidenceStages: index.incompleteEvidenceStages,
     terminalCompletion,
@@ -465,12 +486,14 @@ function main(argv = process.argv.slice(2)) {
     const canonicalEpisode = canonicalEpisodeFor(row, argv);
     const maxStages = Number(argsValue(argv, "--max-stages") || 30);
     if (!Number.isInteger(maxStages) || maxStages < 1 || maxStages > 30) throw new Error("--max-stages must be an integer from 1 to 30");
-    const { receipt, index } = runCampaignEpisode({ root: ROOT, campaign, map, campaignEpisodeId: id, canonicalEpisode, maxStages });
+    const stopBefore = argsValue(argv, "--stop-before");
+    if (stopBefore && !map.stages.some(stage => stage.id === stopBefore)) throw new Error("--stop-before must name a canonical S01-S30 stage");
+    const { receipt, index } = runCampaignEpisode({ root: ROOT, campaign, map, campaignEpisodeId: id, canonicalEpisode, maxStages, stopBefore });
     process.stdout.write(`${JSON.stringify({ ok: receipt.status === "COMPLETED", receipt, completeEvidenceStages: index.completeEvidenceStages, incompleteEvidenceStages: index.incompleteEvidenceStages }, null, 2)}\n`);
     if (receipt.status !== "COMPLETED") process.exitCode = 1;
     return;
   }
-  throw new Error("usage: node build/tools/build1_qualification_campaign.mjs plan | index --episode-id ID --canonical-episode EP### | run --episode-id ID --canonical-episode EP### [--max-stages N]");
+  throw new Error("usage: node build/tools/build1_qualification_campaign.mjs plan | index --episode-id ID --canonical-episode EP### | run --episode-id ID --canonical-episode EP### [--max-stages N] [--stop-before S##]");
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

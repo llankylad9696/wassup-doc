@@ -13,6 +13,7 @@ import { writePhase35RepairBrief } from "./lib/phase35_repair_brief.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 import { runWithS15RestoredResidualPreflight } from "./lib/autopilot_s15_restored_residual_preflight.mjs";
 import { build1QualificationFixtureReasoningResult } from "./lib/build1_qualification_fixture_reasoning.mjs";
+import { consumeBuild1QualificationPackageFault } from "./lib/build1_qualification_faults.mjs";
 const fileHash=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
 const preflightClassification=root=>{try{const result=JSON.parse(fs.readFileSync(path.join(root,"build","preflight_result.json"),"utf8"));return result?.status==="FAIL"&&["credential-blocked","maintenance-required","episode-repairable"].includes(result.classification)?result.classification:null;}catch{return null;}};
 export function startupFingerprint({root,jobDir,job,policy,gate}) {
@@ -21,7 +22,7 @@ export function startupFingerprint({root,jobDir,job,policy,gate}) {
 }
 export function createAutopilotExecutor({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},spawn=spawnSync,npmExecPath=process.env.npm_execpath,inspectGate=inspectGateIntegrity,readJournal=readStageJournal}={}) {
 const npmLauncher=createNpmPackageLauncher({root,env,spawn,npmExecPath});
-const runPackage=(script,argv,step,extraEnv={})=>{const result=npmLauncher.run({packageScript:script,argv,env:extraEnv});const failure=packageFailure(result,script,step);return failure?{ok:false,...failure,...(failure.quotaBlocked?{blocker:probeHostCapabilities().blocker}:{}),result}:{ok:true,result};};
+const runPackage=(script,argv,step,extraEnv={},scope={})=>{const injected=consumeBuild1QualificationPackageFault({root,env,episode:scope.episode,stage:scope.stage,step,script});if(injected)return injected;const result=npmLauncher.run({packageScript:script,argv,env:extraEnv});const failure=packageFailure(result,script,step);return failure?{ok:false,...failure,...(failure.quotaBlocked?{blocker:probeHostCapabilities().blocker}:{}),result}:{ok:true,result};};
   return {
    startupFingerprint: ({jobDir,job,policy}) => startupFingerprint({root,jobDir,job,policy,gate:inspectGate(root)}),
    startup: ({jobDir,job,policy}) => {
@@ -59,7 +60,7 @@ const runPackage=(script,argv,step,extraEnv={})=>{const result=npmLauncher.run({
     return {ok:false,progressed:outcome.advances>0,outcome:outcome.outcome,classification:failure?.classification||(outcome.outcome==="gate-not-ready"?"engine-not-ready":"episode-repairable"),error:failure?.error||outcome.error||outcome.decision?.reason||outcome.outcome,launcher:failure?.launcher};
   },
   refreshCursor: ({episode}) => runPackage("cursor:refresh",[episode],{kind:"deterministic-validator"}),
-  runPackage: ({script,args,step,env:extraEnv}) => runPackage(script,args,step,extraEnv)
+  runPackage: ({script,args,step,env:extraEnv,stage,episode}) => runPackage(script,args,step,extraEnv,{stage,episode})
 };
 }
 export function createReasoningAdapter({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},resolveLauncher=resolveCodexLauncher,spawn=spawnSync}={}) { return { run(task) {

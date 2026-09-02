@@ -1,0 +1,336 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {
+  parseQualificationCanaryOutcome,
+  runCampaignEpisode,
+} from "./build1_qualification_campaign.mjs";
+import {
+  EP905_PACKAGE_FAULT_SEQUENCE,
+  orchestratePhase1Qualification,
+  restartStopBefore,
+  validatePhase1QualificationPlan,
+} from "./build1_qualification_orchestrator.mjs";
+import {
+  BUILD1_QUALIFICATION_FAULT_MODE,
+  build1QualificationFaultReceiptPath,
+  consumeBuild1QualificationPackageFault,
+} from "./lib/build1_qualification_faults.mjs";
+
+const ROOT = process.cwd();
+const campaign = JSON.parse(fs.readFileSync(path.join(ROOT, "BUILD1_QUALIFICATION_CAMPAIGN.json"), "utf8"));
+const map = JSON.parse(fs.readFileSync(path.join(ROOT, "production", "EXECUTION_MAP.json"), "utf8"));
+const QUAL_ROOT = path.join("build", "qualification", campaign.campaignId);
+const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const writeJson = (file, value) => {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+  return file;
+};
+
+// Plan validation is semantic and exact: all five ordered fixture identities, the three declared
+// restart boundaries, the complete EP905 typed fault set, then only EP902+EP903 concurrency.
+{
+  const plan = validatePhase1QualificationPlan({ campaign, map });
+  assert.deepEqual(plan.rows.map(row => row.canonicalEpisode), ["EP901", "EP902", "EP903", "EP904", "EP905"]);
+  assert.deepEqual(plan.concurrentRows.map(row => row.canonicalEpisode), ["EP902", "EP903"]);
+  assert.equal(restartStopBefore({ map, afterStage: "S09" }), "S10");
+  assert.equal(restartStopBefore({ map, afterStage: "S25" }), "S26");
+  assert.equal(restartStopBefore({ map, afterStage: "S15" }), "S16");
+  const bad = structuredClone(campaign);
+  bad.executionOrder = [...bad.executionOrder].reverse();
+  assert.deepEqual(validatePhase1QualificationPlan({ campaign: bad, map }).rows.map(row => row.canonicalEpisode), ["EP905", "EP904", "EP903", "EP902", "EP901"], "orchestrator must obey the declared executionOrder rather than sort IDs");
+}
+
+// The campaign runner must distinguish a canonical stop-before checkpoint from terminal success.
+{
+  const canary = {
+    status: "stopped",
+    reason: "stop-before",
+    stagesProgressed: ["S09"],
+    lastProgressStage: "S09",
+    nextStage: "S10",
+  };
+  assert.deepEqual(parseQualificationCanaryOutcome(`npm noise\n${JSON.stringify(canary)}\n`), canary);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "build1-orchestrator-stop-"));
+  const testMap = {
+    schemaVersion: 1,
+    stages: Array.from({ length: 30 }, (_, index) => ({
+      id: `S${String(index + 1).padStart(2, "0")}`,
+      name: `stage-${index + 1}`,
+      script: `stage:${index + 1}`,
+      evidence: [],
+    })),
+  };
+  const testCampaign = {
+    schemaVersion: 1,
+    campaignId: campaign.campaignId,
+    requiredContexts: 2,
+    episodes: campaign.episodes.map(row => ({ ...row })),
+    executionOrder: [...campaign.executionOrder],
+  };
+  let spawns = 0;
+  try {
+    const { receipt } = runCampaignEpisode({
+      root,
+      campaign: testCampaign,
+      map: testMap,
+      campaignEpisodeId: "B1Q-HISTORY-002",
+      canonicalEpisode: "EP902",
+      maxStages: 30,
+      stopBefore: "S10",
+      resolveGitHead: () => "a".repeat(40),
+      spawn: (_command, args) => {
+        spawns += 1;
+        return spawns === 1
+          ? { status: 0, signal: null, stdout: "mode ok\n", stderr: "" }
+          : { status: 0, signal: null, stdout: `${JSON.stringify(canary)}\n`, stderr: "", args };
+      },
+      terminalValidator: () => ({ ok: false, reason: "completed-job-missing", error: null }),
+    });
+    assert.equal(receipt.status, "STOPPED");
+    assert.equal(receipt.stopBefore, "S10");
+    assert.equal(receipt.terminalCompletion.ok, false, "stop-before can never become terminal completion");
+    assert.equal(receipt.canaryOutcome.lastProgressStage, "S09");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+// Fixture faults are fail-closed, EP905-only and one-shot. They cannot activate in ordinary
+// production merely because a similarly-named environment variable exists.
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "build1-orchestrator-fault-"));
+  const dataDir = path.join(root, "isolated-data");
+  fs.mkdirSync(dataDir, { recursive: true });
+  const env = {
+    WASSUP_DOC_DATA_DIR: dataDir,
+    BUILD1_QUALIFICATION_FAULT_MODE,
+    BUILD1_QUALIFICATION_FAULT: "provider-429",
+    BUILD1_QUALIFICATION_FAULT_TOKEN: "fault-token-ep905-429",
+  };
+  const resolveContext = () => ({
+    campaignId: campaign.campaignId,
+    episodeId: "B1Q-DEGRADE-005",
+    canonicalEpisode: "EP905",
+  });
+  const target = {
+    root,
+    env,
+    episode: "EP905",
+    stage: { id: "S08" },
+    step: { id: "probe-media-providers" },
+    script: "media:preflight:s08",
+    resolveContext,
+    now: () => new Date("2026-09-02T10:00:00.000Z"),
+  };
+  try {
+    const first = consumeBuild1QualificationPackageFault(target);
+    assert.equal(first.classification, "provider-retryable");
+    assert.equal(first.status, "deferred-rate-limit");
+    const receiptFile = build1QualificationFaultReceiptPath({ env, type: "provider-429", token: env.BUILD1_QUALIFICATION_FAULT_TOKEN });
+    assert.equal(fs.existsSync(receiptFile), true);
+    const before = sha(receiptFile);
+    assert.equal(consumeBuild1QualificationPackageFault(target), null, "same token/type fault is consumed exactly once");
+    assert.equal(sha(receiptFile), before, "one-shot receipt is immutable on a duplicate attempt");
+    assert.throws(() => consumeBuild1QualificationPackageFault({ ...target, episode: "EP904", env: { ...env, BUILD1_QUALIFICATION_FAULT_TOKEN: "fault-token-wrong-episode" } }), /scoped only to the EP905/);
+    assert.throws(() => consumeBuild1QualificationPackageFault({ ...target, env: { ...env, BUILD1_QUALIFICATION_FAULT_MODE: "production", BUILD1_QUALIFICATION_FAULT_TOKEN: "fault-token-wrong-mode" } }), /fixture-only opt-in/);
+    assert.equal(consumeBuild1QualificationPackageFault({ ...target, stage: { id: "S07" }, env: { ...env, BUILD1_QUALIFICATION_FAULT_TOKEN: "fault-token-off-target" } }), null, "off-target stages are inert");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function fakeHarness(tempRoot, { failSequentialEpisode = null } = {}) {
+  const timeline = [];
+  const workspaces = [];
+  let pid = 2000;
+  let concurrentActive = 0;
+  let maxConcurrent = 0;
+  const phaseByRoot = new Map();
+  const workspaceFactory = async ({ phase, row, index }) => {
+    timeline.push(`workspace:${phase}:${row.canonicalEpisode}`);
+    const root = path.join(tempRoot, "workspaces", `${phase}-${index}-${row.canonicalEpisode}-${workspaces.length}`);
+    const dataDir = path.join(tempRoot, "data", `${phase}-${index}-${row.canonicalEpisode}-${workspaces.length}`);
+    fs.mkdirSync(root, { recursive: true });
+    fs.mkdirSync(dataDir, { recursive: true });
+    phaseByRoot.set(root, phase);
+    const workspace = { root, dataDir, cleaned: false, cleanup: async () => { workspace.cleaned = true; timeline.push(`cleanup:${phase}:${row.canonicalEpisode}`); } };
+    workspaces.push(workspace);
+    return workspace;
+  };
+  const seedWorkspace = async ({ workspace, row, env }) => {
+    assert.equal(path.resolve(env.WASSUP_DOC_DATA_DIR), path.resolve(workspace.dataDir), "seed child gets the isolated data dir");
+    timeline.push(`seed:${phaseByRoot.get(workspace.root)}:${row.canonicalEpisode}`);
+    const file = writeJson(path.join(workspace.root, QUAL_ROOT, row.id, "seed-receipt.json"), {
+      schemaVersion: 1,
+      campaignId: campaign.campaignId,
+      campaignEpisodeId: row.id,
+      canonicalEpisode: row.canonicalEpisode,
+      jobId: `fake-${row.canonicalEpisode.toLowerCase()}`,
+    });
+    return { file, doc: JSON.parse(fs.readFileSync(file, "utf8")), result: { status: 0, pid: ++pid } };
+  };
+  const campaignRunner = async ({ workspace, row, env, stopBefore = null, processToken }) => {
+    const phase = phaseByRoot.get(workspace.root);
+    assert.equal(path.resolve(env.WASSUP_DOC_DATA_DIR), path.resolve(workspace.dataDir), "every campaign child gets the exact isolated data dir");
+    const fault = env.BUILD1_QUALIFICATION_FAULT || null;
+    timeline.push(`run:${phase}:${row.canonicalEpisode}:${fault || stopBefore || "terminal"}`);
+    const executionFile = path.join(workspace.root, QUAL_ROOT, row.id, "execution-receipt.json");
+    if (fault) {
+      const faultToken = env.BUILD1_QUALIFICATION_FAULT_TOKEN;
+      const faultFile = build1QualificationFaultReceiptPath({ env, type: fault, token: faultToken });
+      writeJson(faultFile, {
+        schemaVersion: 1,
+        campaignId: campaign.campaignId,
+        campaignEpisodeId: row.id,
+        canonicalEpisode: row.canonicalEpisode,
+        type: fault,
+        token: faultToken,
+      });
+      writeJson(executionFile, {
+        schemaVersion: 1,
+        campaignId: campaign.campaignId,
+        campaignEpisodeId: row.id,
+        canonicalEpisode: row.canonicalEpisode,
+        processToken,
+        processId: ++pid,
+        status: "FAILED",
+        terminalCompletion: { ok: false, reason: "runner-exit-nonzero" },
+      });
+      return { status: 1, signal: null, stdout: "", stderr: `fixture ${fault}`, pid };
+    }
+    if (stopBefore) {
+      const after = { S10: "S09", S26: "S25", S16: "S15" }[stopBefore];
+      assert.ok(after, `unexpected fake stop boundary ${stopBefore}`);
+      writeJson(executionFile, {
+        schemaVersion: 1,
+        campaignId: campaign.campaignId,
+        campaignEpisodeId: row.id,
+        canonicalEpisode: row.canonicalEpisode,
+        processToken,
+        processId: ++pid,
+        status: "STOPPED",
+        stopBefore,
+        canaryOutcome: { status: "stopped", reason: "stop-before", nextStage: stopBefore, lastProgressStage: after, stagesProgressed: [after] },
+        terminalCompletion: { ok: false, reason: "completed-job-missing" },
+      });
+      return { status: 1, signal: null, stdout: "stopped", stderr: "", pid };
+    }
+    if (failSequentialEpisode === row.canonicalEpisode && phase.startsWith("sequential-")) {
+      timeline.push(`forced-failure:${phase}:${row.canonicalEpisode}`);
+      return { status: 7, signal: null, stdout: "", stderr: "forced sequential failure", pid: ++pid };
+    }
+    if (phase === "concurrency") {
+      concurrentActive += 1;
+      maxConcurrent = Math.max(maxConcurrent, concurrentActive);
+      await new Promise(resolve => setTimeout(resolve, 25));
+      concurrentActive -= 1;
+    }
+    writeJson(executionFile, {
+      schemaVersion: 1,
+      campaignId: campaign.campaignId,
+      campaignEpisodeId: row.id,
+      canonicalEpisode: row.canonicalEpisode,
+      processToken,
+      processId: ++pid,
+      status: "COMPLETED",
+      terminalCompletion: { ok: true, reason: "terminal-s30-complete" },
+    });
+    timeline.push(`terminal-complete:${phase}:${row.canonicalEpisode}`);
+    return { status: 0, signal: null, stdout: "complete", stderr: "", pid };
+  };
+  return { timeline, workspaces, workspaceFactory, seedWorkspace, campaignRunner, maxConcurrent: () => maxConcurrent };
+}
+
+// Full parent simulation: exact five-row order, EP905 fault sequence, fresh-process restart proofs,
+// immutable receipt snapshots, then and only then a genuinely overlapping EP902+EP903 run in
+// distinct workspaces and data directories.
+{
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-orchestrator-full-"));
+  const harness = fakeHarness(tempRoot);
+  const outputRoot = path.join(tempRoot, "parent-receipts");
+  try {
+    const result = await orchestratePhase1Qualification({
+      root: ROOT,
+      campaign,
+      map,
+      runId: "unit-full-five",
+      outputRoot,
+      resolveHead: () => "b".repeat(40),
+      workspaceFactory: harness.workspaceFactory,
+      seedWorkspace: harness.seedWorkspace,
+      campaignRunner: harness.campaignRunner,
+    });
+    assert.equal(result.receipt.status, "PASS");
+    assert.deepEqual(result.receipt.sequential.map(row => row.canonicalEpisode), ["EP901", "EP902", "EP903", "EP904", "EP905"]);
+    assert.equal(result.receipt.sequential.length, 5);
+    const restartRows = result.receipt.sequential.filter(row => row.restartProof);
+    assert.deepEqual(restartRows.map(row => row.canonicalEpisode), ["EP902", "EP904", "EP905"]);
+    for (const row of restartRows) {
+      assert.match(row.restartProof.sha256, /^[a-f0-9]{64}$/);
+      assert.equal(sha(row.restartProof.path), row.restartProof.sha256);
+      const proof = JSON.parse(fs.readFileSync(row.restartProof.path, "utf8"));
+      assert.equal(proof.status, "PASS");
+      assert.equal(proof.freshProcessProof, true);
+      assert.notEqual(proof.stopProcess.token, proof.freshResumeProcess.token);
+    }
+    const degrade = result.receipt.sequential.find(row => row.canonicalEpisode === "EP905");
+    assert.deepEqual(degrade.faults.map(row => row.type), [...EP905_PACKAGE_FAULT_SEQUENCE, "worker-restart"]);
+    assert.equal(degrade.restartProof != null, true, "EP905 worker-restart is proved by its S15 stop/fresh-process restart packet");
+    assert.equal(degrade.faults.at(-1).restartProof.sha256, degrade.restartProof.sha256);
+    for (const fault of degrade.faults.slice(0, -1)) {
+      assert.equal(sha(fault.fault.path), fault.fault.sha256);
+      assert.equal(sha(fault.execution.path), fault.execution.sha256);
+    }
+    assert.equal(result.receipt.concurrency.status, "PASS");
+    assert.deepEqual(result.receipt.concurrency.canonicalEpisodes, ["EP902", "EP903"]);
+    assert.equal(result.receipt.concurrency.isolatedWorkspaceProof, true);
+    assert.equal(new Set(result.receipt.concurrency.workspaces.map(row => path.resolve(row.root).toLowerCase())).size, 2);
+    assert.equal(new Set(result.receipt.concurrency.workspaces.map(row => path.resolve(row.dataDir).toLowerCase())).size, 2);
+    assert.equal(harness.maxConcurrent(), 2, "both concurrency children must overlap rather than run serially");
+    const firstConcurrency = harness.timeline.findIndex(event => event.startsWith("workspace:concurrency:"));
+    const lastSequentialTerminal = harness.timeline.lastIndexOf("terminal-complete:sequential-05:EP905");
+    assert.ok(firstConcurrency > lastSequentialTerminal, "concurrency must be suppressed until the entire sequential baseline succeeds");
+    assert.deepEqual(harness.timeline.filter(event => event.startsWith("workspace:sequential-")).map(event => event.split(":").at(-1)), ["EP901", "EP902", "EP903", "EP904", "EP905"]);
+    assert.equal(fs.existsSync(result.receiptFile), true);
+    assert.equal(JSON.parse(fs.readFileSync(result.receiptFile, "utf8")).status, "PASS");
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+}
+
+// A sequential failure is terminal for the parent packet. It must not create, seed or launch any
+// concurrency workspace, and the failure packet remains inspectable.
+{
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-orchestrator-fail-"));
+  const harness = fakeHarness(tempRoot, { failSequentialEpisode: "EP903" });
+  const outputRoot = path.join(tempRoot, "parent-receipts");
+  try {
+    await assert.rejects(() => orchestratePhase1Qualification({
+      root: ROOT,
+      campaign,
+      map,
+      runId: "unit-sequential-failure",
+      outputRoot,
+      resolveHead: () => "c".repeat(40),
+      workspaceFactory: harness.workspaceFactory,
+      seedWorkspace: harness.seedWorkspace,
+      campaignRunner: harness.campaignRunner,
+    }), /B1Q-FINTECH-003 terminal qualification process failed/);
+    assert.equal(harness.timeline.some(event => event.startsWith("workspace:concurrency:")), false, "no concurrent workspace may exist after sequential failure");
+    const failureReceipt = path.join(outputRoot, "phase1-orchestration-receipt.json");
+    assert.equal(fs.existsSync(failureReceipt), true);
+    const failure = JSON.parse(fs.readFileSync(failureReceipt, "utf8"));
+    assert.equal(failure.status, "FAIL");
+    assert.equal(failure.concurrency, null);
+    assert.deepEqual(failure.sequential.map(row => row.canonicalEpisode), ["EP901", "EP902"], "failed EP903 is never recorded as a successful sequential baseline row");
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+}
+
+console.log("build1 Phase1 qualification orchestrator tests passed");
