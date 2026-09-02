@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { resolveQualificationPreflightContext } from "../build1_qualification_campaign.mjs";
 import { FIXTURE_PROVIDER_ID, SYNTHETIC_MARKER } from "./fixture_episode.mjs";
 import { effectiveActionRequirement } from "./action_intent.mjs";
+import { buildReviewResponseJsonSchema } from "./review_contract_identity.mjs";
 
 export const BUILD1_FIXTURE_REVIEW_MODEL = "deterministic-synthetic-fixture-media-review-v1";
 
@@ -15,6 +16,7 @@ const clean = value => String(value || "").trim();
 const lower = value => clean(value).toLowerCase();
 const HASH = /^[a-f0-9]{64}$/i;
 const QUALIFICATION_REVIEW_EVIDENCE_KIND = "build1-qualification-semantic-review-evidence-v1";
+const QUALIFICATION_REVIEW_WORKLIST_KIND = "build1-qualification-semantic-review-worklist-v1";
 const REVIEW_CONTRACT_FILES = Object.freeze([
   "build/tools/llm_review_media.mjs",
   "build/tools/lib/review.mjs",
@@ -90,21 +92,54 @@ export function qualificationFixtureReviewContractSha256(root = process.cwd()) {
   return sha256Json(rows);
 }
 
-export function qualificationFixtureReviewRecordSha256(record = {}) {
+export function qualificationFixtureReviewRecordSnapshot(record = {}) {
   const action = effectiveActionRequirement(record);
-  return sha256Json({
+  return stable({
     schemaVersion: 1,
     mediaType: clean(record.mediaType).toLowerCase() || null,
     productionClass: clean(record.productionClass) || null,
     visualIntent: clean(record.visualIntent) || null,
     intendedUse: clean(record.intendedUse) || null,
     narrativeContext: clean(record.narrativeContext) || null,
+    semanticRequirement: clean(record.semanticRequirement) || null,
     mustShow: Array.isArray(record.mustShow) ? record.mustShow.map(String) : [],
     mustAvoid: Array.isArray(record.mustAvoid) ? record.mustAvoid.map(String) : [],
     actionRequirement: action ? stable(action) : null,
+    tier: clean(record.tier) || null,
+    minWidth: Number.isFinite(Number(record.minWidth)) ? Number(record.minWidth) : null,
     timelineStartSec: Number.isFinite(Number(record.timelineStartSec)) ? Number(record.timelineStartSec) : null,
     timelineEndSec: Number.isFinite(Number(record.timelineEndSec)) ? Number(record.timelineEndSec) : null,
   });
+}
+
+export function qualificationFixtureReviewRecordSha256(record = {}) {
+  return sha256Json(qualificationFixtureReviewRecordSnapshot(record));
+}
+
+export function qualificationFixtureReviewCandidateSnapshot(candidate = {}) {
+  return stable({
+    schemaVersion: 1,
+    id: clean(candidate.id) || null,
+    provider: clean(candidate.provider) || null,
+    providerId: clean(candidate.providerId) || null,
+    mediaType: clean(candidate.mediaType).toLowerCase() || null,
+    title: clean(candidate.title) || null,
+    description: clean(candidate.description) || null,
+    query: clean(candidate.query) || null,
+    width: Number.isFinite(Number(candidate.width)) ? Number(candidate.width) : null,
+    height: Number.isFinite(Number(candidate.height)) ? Number(candidate.height) : null,
+    duration: Number.isFinite(Number(candidate.duration)) ? Number(candidate.duration) : null,
+    segment: candidate.segment == null ? null : stable(candidate.segment),
+    license: clean(candidate.license) || null,
+    rawRights: clean(candidate.rawRights) || null,
+    rightsStatus: clean(candidate.rightsStatus) || null,
+    sourceUrl: clean(candidate.sourceUrl || candidate.recordUrl) || null,
+    relevanceWarning: candidate.relevanceWarning ? clean(candidate.relevanceWarning) || true : null,
+  });
+}
+
+export function qualificationFixtureReviewCandidateSha256(candidate = {}) {
+  return sha256Json(qualificationFixtureReviewCandidateSnapshot(candidate));
 }
 
 function evidencePackRelative(context) {
@@ -166,7 +201,8 @@ export function loadBuild1QualificationFixtureReviewEvidence({
       lower(pack.channelIntelligenceSha256) !== lower(context.channelIntelligenceSha256)) return null;
   const currentContract = qualificationFixtureReviewContractSha256(root);
   if (!currentContract || lower(pack.reviewContractSha256) !== lower(currentContract)) return null;
-  const recordSha256 = qualificationFixtureReviewRecordSha256(record);
+  const exact = qualificationFixtureReviewWorklistEntryBinding({record, candidate, sourceSha256, reviewArtifactSha256, reviewContractSha256: currentContract});
+  const recordSha256 = exact.recordSha256;
   const rows = Array.isArray(pack.entries) ? pack.entries : [];
   const matches = rows.filter(entry =>
     entry?.assetId === candidate.providerId &&
@@ -174,7 +210,10 @@ export function loadBuild1QualificationFixtureReviewEvidence({
     clean(entry?.mediaType).toLowerCase() === clean(candidate.mediaType).toLowerCase() &&
     lower(entry?.sourceSha256) === lower(sourceSha256) &&
     lower(entry?.reviewArtifactSha256) === lower(reviewArtifactSha256) &&
-    lower(entry?.recordSha256) === lower(recordSha256));
+    lower(entry?.recordSha256) === lower(recordSha256) &&
+    lower(entry?.candidateSha256) === lower(exact.candidateSha256) &&
+    lower(entry?.responseSchemaSha256) === lower(exact.responseSchemaSha256) &&
+    lower(entry?.worklistEntrySha256) === lower(exact.worklistEntrySha256));
   if (matches.length !== 1) return null;
   const entry = matches[0];
   const authoredBy = entry.authoredBy || {};
@@ -185,6 +224,172 @@ export function loadBuild1QualificationFixtureReviewEvidence({
   const selection = entry.selection;
   if (!selection || typeof selection !== "object" || Array.isArray(selection) || exactEvidenceRows(selection, record, candidate).length) return null;
   return {selection, authoredBy, evidencePack: relative, recordSha256, reviewContractSha256: currentContract};
+}
+
+function reviewArtifactRelativeFor(candidate = {}) {
+  if (candidate.mediaType === "video") return clean(candidate.localStrip);
+  if (candidate.mediaType === "audio") return clean(candidate.localWaveform);
+  return clean(candidate.localPreview);
+}
+
+function resolveQualificationFixtureCandidateBinding({root, context, candidate, expectedBatchHash = ""} = {}) {
+  if (candidate.provider !== FIXTURE_PROVIDER_ID) {
+    throw new Error(`Build-1 fixture review refuses non-${FIXTURE_PROVIDER_ID} candidate ${candidate.id || "(unknown)"}`);
+  }
+  if (!clean(candidate.providerId) || candidate.id !== `${FIXTURE_PROVIDER_ID}:${candidate.providerId}`) {
+    throw new Error("Build-1 fixture review candidate identity is malformed");
+  }
+  const fixtureManifestFile = path.join(root, "build", "fixtures", `${context.canonicalEpisode}_manifest.json`);
+  const fixtureManifest = JSON.parse(fs.readFileSync(fixtureManifestFile, "utf8"));
+  const fixtureDir = realContained(root, path.resolve(root, fixtureManifest.mediaDir), "fixture media directory");
+  const historyFile = realContained(fixtureDir, path.resolve(fixtureDir, "history_manifest.json"), "fixture history manifest");
+  const history = JSON.parse(fs.readFileSync(historyFile, "utf8"));
+  if (history.synthetic !== SYNTHETIC_MARKER || history.syntheticEpisode !== context.canonicalEpisode || history.episode !== context.canonicalEpisode) {
+    throw new Error("Build-1 fixture review history manifest is not the exact synthetic qualification episode");
+  }
+  const matches = (history.assets || []).filter(row => row.id === candidate.providerId);
+  if (matches.length !== 1) throw new Error("Build-1 fixture review candidate is not uniquely bound to the fixture history manifest");
+  const asset = matches[0];
+  if (asset.mediaType !== candidate.mediaType || !HASH.test(String(asset.sha256 || ""))) throw new Error("Build-1 fixture review media identity does not match the fixture history manifest");
+  const sourceFile = realContained(fixtureDir, path.resolve(root, asset.file), "source asset");
+  const candidateSource = realContained(fixtureDir, path.resolve(candidate.downloadUrl || candidate.previewUrl || ""), "candidate source path");
+  if (sourceFile !== candidateSource) throw new Error("Build-1 fixture review candidate source path does not match its fixture manifest row");
+  const sourceHash = sha256File(sourceFile);
+  if (sourceHash !== lower(asset.sha256)) throw new Error("Build-1 fixture review source bytes changed from the fixture manifest hash");
+  const evidence = candidate.reviewEvidence || {};
+  if (!HASH.test(String(evidence.artifactSha256 || "")) || !HASH.test(String(evidence.sourceSha256 || "")) || lower(evidence.sourceSha256) !== sourceHash) {
+    throw new Error("Build-1 fixture review candidate lacks current hash-bound review/source evidence");
+  }
+  if (expectedBatchHash && lower(evidence.batchHash) !== lower(expectedBatchHash)) throw new Error("Build-1 fixture review S14 evidence is not bound to the current candidate batch");
+  if (evidence.mediaSha256 && lower(evidence.mediaSha256) !== sourceHash) throw new Error("Build-1 fixture review materialized media hash differs from the fixture source hash");
+  const reviewArtifactRelative = reviewArtifactRelativeFor(candidate);
+  if (!reviewArtifactRelative) throw new Error("Build-1 fixture review candidate has no S14 review artifact path");
+  const reviewArtifact = realContained(root, path.resolve(root, reviewArtifactRelative), "review artifact");
+  if (sha256File(reviewArtifact) !== lower(evidence.artifactSha256)) throw new Error("Build-1 fixture review artifact bytes changed after S14 materialization");
+  return {
+    asset,
+    sourceFile,
+    sourceRelative: norm(path.relative(root, sourceFile)),
+    sourceSha256: sourceHash,
+    reviewArtifactFile: reviewArtifact,
+    reviewArtifactRelative: norm(path.relative(root, reviewArtifact)),
+    reviewArtifactSha256: lower(evidence.artifactSha256),
+    evidence,
+  };
+}
+
+export function qualificationFixtureReviewWorklistEntryBinding({record = {}, candidate = {}, sourceSha256 = "", reviewArtifactSha256 = "", reviewContractSha256 = ""} = {}) {
+  const responseSchema = buildReviewResponseJsonSchema({requirements: record, candidate});
+  const binding = stable({
+    schemaVersion: 1,
+    recordSha256: qualificationFixtureReviewRecordSha256(record),
+    candidateSha256: qualificationFixtureReviewCandidateSha256(candidate),
+    sourceSha256: lower(sourceSha256),
+    reviewArtifactSha256: lower(reviewArtifactSha256),
+    reviewContractSha256: lower(reviewContractSha256),
+    responseSchemaSha256: sha256Json(responseSchema),
+  });
+  return {...binding, responseSchema, worklistEntrySha256: sha256Json(binding)};
+}
+
+function candidateForShortlistId(root, context, record, candidateId, batchHash) {
+  const matches = (record.candidates || []).filter(candidate => candidate?.id === candidateId);
+  let lastError = null;
+  for (const candidate of matches) {
+    try {
+      const binding = resolveQualificationFixtureCandidateBinding({root, context, candidate, expectedBatchHash: batchHash});
+      return {candidate, binding};
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  if (lastError) throw lastError;
+  throw new Error(`Build-1 fixture review shortlist candidate ${candidateId} is absent from the current candidate record`);
+}
+
+export function buildBuild1QualificationFixtureReviewWorklist({root = process.cwd(), context = {}, sheet = {}, shortlist = {}, candidateFileSha256 = "", shortlistFileSha256 = ""} = {}) {
+  if (!context || context.providerRoute !== FIXTURE_PROVIDER_ID) throw new Error("Build-1 fixture review worklist requires the exact seeded fixture-local qualification context");
+  if (String(sheet.episode || "").toUpperCase() !== String(context.canonicalEpisode || "").toUpperCase()) throw new Error("Build-1 fixture review worklist candidate episode does not match qualification context");
+  if (!HASH.test(String(sheet.batchHash || "")) || shortlist.batchHash !== sheet.batchHash || shortlist.episode && String(shortlist.episode).toUpperCase() !== String(context.canonicalEpisode).toUpperCase()) {
+    throw new Error("Build-1 fixture review worklist requires the exact current-batch shortlist");
+  }
+  if (!HASH.test(String(candidateFileSha256 || "")) || !HASH.test(String(shortlistFileSha256 || ""))) {
+    throw new Error("Build-1 fixture review worklist requires exact candidate/shortlist file hashes");
+  }
+  const reviewContractSha256 = qualificationFixtureReviewContractSha256(root);
+  if (!reviewContractSha256) throw new Error("Build-1 fixture review worklist cannot bind the current committed review contract");
+  const units = [];
+  for (const [allocationId, record] of Object.entries(sheet.items || {})) {
+    if (record?.outcome !== "selected") continue;
+    const ids = shortlist.items?.[allocationId];
+    if (!Array.isArray(ids) || !ids.length) throw new Error(`Build-1 fixture review worklist has no bounded current shortlist for ${allocationId}`);
+    for (const candidateId of [...new Set(ids.map(String))]) {
+      const {candidate, binding} = candidateForShortlistId(root, context, record, candidateId, sheet.batchHash);
+      const exact = qualificationFixtureReviewWorklistEntryBinding({
+        record, candidate, sourceSha256: binding.sourceSha256, reviewArtifactSha256: binding.reviewArtifactSha256, reviewContractSha256,
+      });
+      units.push(stable({
+        allocationId,
+        assetId: candidate.providerId,
+        candidateId: candidate.id,
+        mediaType: candidate.mediaType,
+        record: qualificationFixtureReviewRecordSnapshot(record),
+        candidate: qualificationFixtureReviewCandidateSnapshot(candidate),
+        source: {path: binding.sourceRelative, sha256: binding.sourceSha256},
+        reviewArtifact: {path: binding.reviewArtifactRelative, sha256: binding.reviewArtifactSha256},
+        recordSha256: exact.recordSha256,
+        candidateSha256: exact.candidateSha256,
+        reviewContractSha256: exact.reviewContractSha256,
+        responseSchemaSha256: exact.responseSchemaSha256,
+        responseSchema: exact.responseSchema,
+        worklistEntrySha256: exact.worklistEntrySha256,
+      }));
+    }
+  }
+  if (!units.length) throw new Error("Build-1 fixture review worklist contains no current materialized review units");
+  return stable({
+    schemaVersion: 1,
+    kind: QUALIFICATION_REVIEW_WORKLIST_KIND,
+    unsigned: true,
+    containsReviewerVerdicts: false,
+    networkRequired: false,
+    providerCalls: 0,
+    campaignId: context.campaignId,
+    campaignEpisodeId: context.episodeId,
+    canonicalEpisode: context.canonicalEpisode,
+    context: context.context,
+    profile: context.profile,
+    scenario: norm(context.scenario),
+    scenarioSha256: lower(context.scenarioSha256),
+    channelIntelligenceSha256: lower(context.channelIntelligenceSha256),
+    reviewContractSha256,
+    candidateBatch: {
+      path: "assets/history/_review/candidates.json",
+      sha256: lower(candidateFileSha256),
+      batchHash: sheet.batchHash,
+      producerRunId: clean(sheet.producerRunId) || null,
+    },
+    shortlist: {path: "assets/history/_review/shortlist.json", sha256: lower(shortlistFileSha256)},
+    instructions: "Independent reviewer must inspect the exact source/review-artifact bytes and return one response matching responseSchema. This unsigned worklist contains no verdict, score, absence claim, motion claim, or action-window evidence.",
+    units,
+  });
+}
+
+export function prepareBuild1QualificationFixtureReviewWorklist({root = process.cwd(), env = process.env, episode = ""} = {}) {
+  const context = resolveBuild1QualificationFixtureReviewContext({root, env, episode, sheetEpisode: episode});
+  if (!context) throw new Error("Build-1 fixture review worklist is inactive outside an exact seeded qualification process");
+  const candidateFile = path.join(root, "assets", "history", "_review", "candidates.json");
+  const shortlistFile = path.join(root, "assets", "history", "_review", "shortlist.json");
+  for (const [label, file] of [["candidate batch", candidateFile], ["shortlist", shortlistFile]]) {
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) throw new Error(`Build-1 fixture review worklist ${label} is missing`);
+  }
+  const sheet = JSON.parse(fs.readFileSync(candidateFile, "utf8"));
+  const shortlist = JSON.parse(fs.readFileSync(shortlistFile, "utf8"));
+  const document = buildBuild1QualificationFixtureReviewWorklist({
+    root, context, sheet, shortlist, candidateFileSha256: sha256File(candidateFile), shortlistFileSha256: sha256File(shortlistFile),
+  });
+  const relativePath = `build/qualification/${context.campaignId}/${context.episodeId}/s15-semantic-review-worklist.json`;
+  return {relativePath, document};
 }
 
 function currentCorpusEvidence(root, asset) {
@@ -303,43 +508,12 @@ export function build1QualificationFixtureReview({
 } = {}) {
   const context = resolveBuild1QualificationFixtureReviewContext({root, env, episode, sheetEpisode});
   if (!context) return null;
-  if (candidate.provider !== FIXTURE_PROVIDER_ID) {
-    throw new Error(`Build-1 fixture review refuses non-${FIXTURE_PROVIDER_ID} candidate ${candidate.id || "(unknown)"}`);
-  }
-  if (!clean(candidate.providerId) || candidate.id !== `${FIXTURE_PROVIDER_ID}:${candidate.providerId}`) {
-    throw new Error("Build-1 fixture review candidate identity is malformed");
-  }
-  const fixtureManifestFile = path.join(root, "build", "fixtures", `${context.canonicalEpisode}_manifest.json`);
-  const fixtureManifest = JSON.parse(fs.readFileSync(fixtureManifestFile, "utf8"));
-  const historyFile = path.resolve(root, fixtureManifest.mediaDir, "history_manifest.json");
-  const history = JSON.parse(fs.readFileSync(historyFile, "utf8"));
-  if (history.synthetic !== SYNTHETIC_MARKER || history.syntheticEpisode !== context.canonicalEpisode || history.episode !== context.canonicalEpisode) {
-    throw new Error("Build-1 fixture review history manifest is not the exact synthetic qualification episode");
-  }
-  const matches = (history.assets || []).filter(row => row.id === candidate.providerId);
-  if (matches.length !== 1) throw new Error("Build-1 fixture review candidate is not uniquely bound to the fixture history manifest");
-  const asset = matches[0];
-  if (asset.mediaType !== candidate.mediaType || !HASH.test(String(asset.sha256 || ""))) throw new Error("Build-1 fixture review media identity does not match the fixture history manifest");
-  const fixtureDir = path.resolve(root, fixtureManifest.mediaDir);
-  const sourceFile = realContained(fixtureDir, path.resolve(root, asset.file), "source asset");
-  const candidateSource = realContained(fixtureDir, path.resolve(candidate.downloadUrl || candidate.previewUrl || ""), "candidate source path");
-  if (sourceFile !== candidateSource) throw new Error("Build-1 fixture review candidate source path does not match its fixture manifest row");
-  const sourceHash = sha256File(sourceFile);
-  if (sourceHash !== lower(asset.sha256)) throw new Error("Build-1 fixture review source bytes changed from the fixture manifest hash");
-  const evidence = candidate.reviewEvidence || {};
-  if (!HASH.test(String(evidence.artifactSha256 || "")) || !HASH.test(String(evidence.sourceSha256 || "")) || lower(evidence.sourceSha256) !== sourceHash) {
-    throw new Error("Build-1 fixture review candidate lacks current hash-bound review/source evidence");
-  }
-  if (evidence.mediaSha256 && lower(evidence.mediaSha256) !== sourceHash) throw new Error("Build-1 fixture review materialized media hash differs from the fixture source hash");
+  const binding = resolveQualificationFixtureCandidateBinding({root, context, candidate});
+  const asset = binding.asset;
+  const sourceHash = binding.sourceSha256;
+  const evidence = binding.evidence;
   const actualResolved = path.resolve(resolvedArtifact || "");
   if (!fs.existsSync(actualResolved) || sha256File(actualResolved) !== lower(contentSha256)) throw new Error("Build-1 fixture review resolved review artifact hash is stale");
-  const reviewArtifactRelative = candidate.localStrip || candidate.localWaveform || candidate.localPreview || "";
-  if (reviewArtifactRelative) {
-    const reviewArtifact = realContained(root, path.resolve(root, reviewArtifactRelative), "review artifact");
-    if (sha256File(reviewArtifact) !== lower(evidence.artifactSha256)) throw new Error("Build-1 fixture review artifact bytes changed after S14 materialization");
-  } else if (lower(evidence.artifactSha256) !== lower(contentSha256)) {
-    throw new Error("Build-1 fixture review has no current materialized artifact matching the review evidence hash");
-  }
 
   const carried = loadBuild1QualificationFixtureReviewEvidence({
     root, context, record, candidate, sourceSha256: sourceHash, reviewArtifactSha256: lower(evidence.artifactSha256),

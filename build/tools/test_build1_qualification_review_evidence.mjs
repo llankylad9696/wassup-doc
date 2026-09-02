@@ -6,9 +6,10 @@ import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {
+  buildBuild1QualificationFixtureReviewWorklist,
   loadBuild1QualificationFixtureReviewEvidence,
   qualificationFixtureReviewContractSha256,
-  qualificationFixtureReviewRecordSha256,
+  qualificationFixtureReviewWorklistEntryBinding,
 } from "./lib/build1_qualification_fixture_media_review.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"build1-qualification-review-evidence-"));
@@ -70,6 +71,7 @@ try{
   run(["add","."]);run(["commit","-m","fixture contract"]);
   const reviewContractSha256=qualificationFixtureReviewContractSha256(root);
   assert.match(reviewContractSha256,/^[a-f0-9]{64}$/);
+  const exactBinding=qualificationFixtureReviewWorklistEntryBinding({record,candidate,sourceSha256:sourceSha,reviewArtifactSha256:artifactSha,reviewContractSha256});
   const pack={
     schemaVersion:1,kind:"build1-qualification-semantic-review-evidence-v1",
     campaignId:context.campaignId,campaignEpisodeId:context.episodeId,context:context.context,profile:context.profile,
@@ -77,7 +79,8 @@ try{
     reviewContractSha256,
     entries:[{
       assetId:candidate.providerId,candidateId:candidate.id,mediaType:candidate.mediaType,
-      sourceSha256:sourceSha,reviewArtifactSha256:artifactSha,recordSha256:qualificationFixtureReviewRecordSha256(record),
+      sourceSha256:sourceSha,reviewArtifactSha256:artifactSha,recordSha256:exactBinding.recordSha256,
+      candidateSha256:exactBinding.candidateSha256,responseSchemaSha256:exactBinding.responseSchemaSha256,worklistEntrySha256:exactBinding.worklistEntrySha256,
       attestedSourceSha256:sourceSha,attestedReviewArtifactSha256:artifactSha,
       candidateProducerRunId:"producer-run-1",reviewerRunId:"reviewer-run-2",
       authoredBy:{provider:"gemini",model:"genuine-vision-reviewer",promptSha256:hash("review-prompt")},
@@ -92,15 +95,58 @@ try{
   assert.deepEqual(loaded.selection,selection);
   assert.equal(loaded.authoredBy.model,"genuine-vision-reviewer");
 
+  const fixtureDir="assets/fixtures/EP901";
+  const sourceFile=write(`${fixtureDir}/asset-one.jpg`,"source-media");
+  const artifactFile=write("assets/history/_review/asset-one-preview.jpg","review-artifact");
+  write(`${fixtureDir}/history_manifest.json`,{episode:"EP901",synthetic:"synthetic-fixture",syntheticEpisode:"EP901",assets:[{id:"asset-one",file:`${fixtureDir}/asset-one.jpg`,mediaType:"image",sha256:sourceSha,width:1600,height:900}]});
+  write("build/fixtures/EP901_manifest.json",{episode:"EP901",specId:"evidence-case",specSha256:context.scenarioSha256,mediaDir:fixtureDir});
+  const workCandidate={...candidate,downloadUrl:sourceFile,previewUrl:sourceFile,localPreview:"assets/history/_review/asset-one-preview.jpg",reviewEvidence:{batchHash:"b".repeat(64),sourceSha256:sourceSha,mediaSha256:sourceSha,artifactSha256:artifactSha}};
+  const sheet={episode:"EP901",batchHash:"b".repeat(64),producerRunId:"producer-run-1",items:{allocation_one:{...record,outcome:"selected",candidates:[workCandidate]}}};
+  const shortlist={episode:"EP901",batchHash:sheet.batchHash,items:{allocation_one:[workCandidate.id]}};
+  const worklist=buildBuild1QualificationFixtureReviewWorklist({root,context,sheet,shortlist,candidateFileSha256:hash("candidate-file"),shortlistFileSha256:hash("shortlist-file")});
+  assert.equal(worklist.unsigned,true);
+  assert.equal(worklist.containsReviewerVerdicts,false);
+  assert.equal(worklist.networkRequired,false);
+  assert.equal(worklist.providerCalls,0);
+  assert.equal(worklist.units.length,1);
+  assert.equal(worklist.units[0].recordSha256,exactBinding.recordSha256);
+  assert.equal(worklist.units[0].candidateSha256,exactBinding.candidateSha256);
+  assert.equal(worklist.units[0].source.sha256,sourceSha);
+  assert.equal(worklist.units[0].reviewArtifact.sha256,artifactSha);
+  assert.deepEqual(worklist.units[0].responseSchema,exactBinding.responseSchema);
+  assert.equal(worklist.units[0].worklistEntrySha256,exactBinding.worklistEntrySha256);
+  for(const forbidden of ["selection","scorecard","verifiedContent","mustShowEvidence","mustAvoidEvidence","actionVisibleFrom","actionVisibleUntil"]) assert.equal(Object.prototype.hasOwnProperty.call(worklist.units[0],forbidden),false,`unsigned export must not fabricate ${forbidden}`);
+  assert.equal(JSON.stringify(worklist).includes("genuine-vision-reviewer"),false,"worklist must not invent reviewer identity");
+  assert.deepEqual(buildBuild1QualificationFixtureReviewWorklist({root,context,sheet,shortlist,candidateFileSha256:hash("candidate-file"),shortlistFileSha256:hash("shortlist-file")}),worklist,
+    "unchanged current inputs must export byte-equivalent deterministic worklist content");
+  fs.appendFileSync(sourceFile,"source drift");
+  assert.throws(()=>buildBuild1QualificationFixtureReviewWorklist({root,context,sheet,shortlist,candidateFileSha256:hash("candidate-file"),shortlistFileSha256:hash("shortlist-file")}),/source bytes changed/,
+    "worklist export must re-hash current source bytes rather than trusting candidate metadata");
+  fs.writeFileSync(sourceFile,"source-media");
+  fs.appendFileSync(artifactFile,"artifact drift");
+  assert.throws(()=>buildBuild1QualificationFixtureReviewWorklist({root,context,sheet,shortlist,candidateFileSha256:hash("candidate-file"),shortlistFileSha256:hash("shortlist-file")}),/artifact bytes changed/,
+    "worklist export must re-hash the current S14 artifact before materializing a review unit");
+  fs.writeFileSync(artifactFile,"review-artifact");
+
   assert.equal(loadBuild1QualificationFixtureReviewEvidence({root,context,record:{...record,mustShow:["changed requirement"]},candidate,sourceSha256:sourceSha,reviewArtifactSha256:artifactSha}),null,
     "semantic contract drift must invalidate the carried verdict");
+  assert.equal(loadBuild1QualificationFixtureReviewEvidence({root,context,record,candidate:{...candidate,title:"changed reviewer-visible title"},sourceSha256:sourceSha,reviewArtifactSha256:artifactSha}),null,
+    "reviewer-visible candidate drift must invalidate the carried verdict");
+  assert.equal(loadBuild1QualificationFixtureReviewEvidence({root,context,record,candidate,sourceSha256:"2".repeat(64),reviewArtifactSha256:artifactSha}),null,
+    "source-byte drift must invalidate the carried verdict");
   assert.equal(loadBuild1QualificationFixtureReviewEvidence({root,context:{...context,channelIntelligenceSha256:"0".repeat(64)},record,candidate,sourceSha256:sourceSha,reviewArtifactSha256:artifactSha}),null,
     "profile binding drift must invalidate the carried verdict");
   assert.equal(loadBuild1QualificationFixtureReviewEvidence({root,context,record,candidate,sourceSha256:sourceSha,reviewArtifactSha256:"1".repeat(64)}),null,
     "S14 review artifact drift must invalidate the carried verdict");
   const moduleSource=fs.readFileSync(path.join(process.cwd(),"build/tools/lib/build1_qualification_fixture_media_review.mjs"),"utf8");
-  for(const forbidden of ["runLlmTask(","requestJson(","download(","fetch(","searchProvider("]) assert.equal(moduleSource.includes(forbidden),false,`qualification evidence carrier must stay zero-egress: ${forbidden}`);
-
+  const exporterSource=fs.readFileSync(path.join(process.cwd(),"build/tools/export_build1_qualification_review_worklist.mjs"),"utf8");
+  for(const source of [moduleSource,exporterSource]) for(const forbidden of ["runLlmTask(","requestJson(","download(","fetch(","searchProvider("]) assert.equal(source.includes(forbidden),false,`qualification evidence/export path must stay zero-egress: ${forbidden}`);
+  const evidenceCommit=run(["rev-parse","HEAD"]);
+  fs.appendFileSync(path.join(root,"build/tools/lib/review.mjs"),"contract drift\n");
+  run(["add","build/tools/lib/review.mjs"]);run(["commit","-m","contract drift"]);
+  assert.equal(loadBuild1QualificationFixtureReviewEvidence({root,context,record,candidate,sourceSha256:sourceSha,reviewArtifactSha256:artifactSha}),null,
+    "current committed review-contract drift must invalidate import");
+  run(["reset","--hard",evidenceCommit]);
 
   fs.appendFileSync(path.join(root,...evidenceFile.split("/")),"tamper\n");
   assert.equal(loadBuild1QualificationFixtureReviewEvidence({root,context,record,candidate,sourceSha256:sourceSha,reviewArtifactSha256:artifactSha}),null,
