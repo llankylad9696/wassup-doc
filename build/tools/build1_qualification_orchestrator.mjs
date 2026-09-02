@@ -761,7 +761,23 @@ async function runRestartedBaseline({ campaign, map, workspace, row, runId, phas
   if (!proof.freshProcessProof) throw new Error(`${row.id} restart did not prove a fresh child process`);
   const proofFile = snapshotPath(runRoot, phase, row, "restart-proof");
   writeImmutableJson(proofFile, proof);
-  return { token: resumeToken, pid: resumedPid, receipt: resumedSnapshot, restartProof: { path: norm(proofFile), sha256: sha256Bytes(fs.readFileSync(proofFile)) } };
+  // Keep the immutable packet as authority, but also carry the already-validated restart facts in
+  // the parent receipt. Downstream exact-head acceptance validates the Phase1 receipt without
+  // dereferencing runner-local workspace paths, so omitting this summary would make a truthful
+  // orchestrator PASS structurally impossible to admit after artifact staging/import.
+  return {
+    token: resumeToken,
+    pid: resumedPid,
+    receipt: resumedSnapshot,
+    restartProof: {
+      status: "PASS",
+      freshProcessProof: true,
+      afterStage,
+      stopBefore,
+      path: norm(proofFile),
+      sha256: sha256Bytes(fs.readFileSync(proofFile)),
+    },
+  };
 }
 
 async function runEp905Faults({ campaign, workspace, row, runId, phase, runRoot, campaignRunner }) {

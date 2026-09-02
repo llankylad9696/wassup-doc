@@ -25,6 +25,7 @@ import {
   build1QualificationFaultReceiptPath,
   consumeBuild1QualificationPackageFault,
 } from "./lib/build1_qualification_faults.mjs";
+import { validatePhase1GoalReceipt } from "./lib/build1_goal_completion.mjs";
 
 const ROOT = process.cwd();
 const campaign = JSON.parse(fs.readFileSync(path.join(ROOT, "BUILD1_QUALIFICATION_CAMPAIGN.json"), "utf8"));
@@ -475,6 +476,8 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null } = {}) {
     assert.ok(result.receipt.concurrency.temporalOverlapProof.overlapMs > 0, "concurrency overlap interval must be strictly positive");
     assert.deepEqual(result.receipt.concurrency.temporalOverlapProof.rows.map(row => row.canonicalEpisode), ["EP902", "EP903"]);
     assert.equal(result.receipt.concurrency.temporalOverlapProof.rows.every(row => row.observedChildWindow === true && row.finishedAtMs > row.startedAtMs), true);
+    const goalAdmission = validatePhase1GoalReceipt(result.receipt, {head: "b".repeat(40)});
+    assert.equal(goalAdmission.ok, true, `an actual orchestrator PASS receipt must be admissible by exact-head Phase1 acceptance: ${goalAdmission.failures.join("; ")}`);
     const firstConcurrency = harness.timeline.findIndex(event => event.startsWith("workspace:concurrency:"));
     const lastSequentialTerminal = harness.timeline.lastIndexOf("terminal-complete:sequential-05:EP905");
     assert.ok(firstConcurrency > lastSequentialTerminal, "concurrency must be suppressed until the entire sequential baseline succeeds");
