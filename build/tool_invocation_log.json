@@ -14640,5 +14640,15 @@
     "outputSummary": "Previous delegated re-pin attempt failed before baseline mutation because the repository was dirty; delegation was revoked. Revoke reason text said completed but no re-pin occurred. Preserving audit bytes and repairing runtime/source-clean separation before retry.",
     "prevHash": "c6558886dacb67c71913f4e813fc33dadef84885b785605368404db927c69d78",
     "entryHash": "5e46606a761c4feffc75ba066c6747e1c76e8c72c175a4fba681af49e014a04e"
+  },
+  {
+    "tool": "build_delegation.mjs --status",
+    "args_summary": "--status",
+    "startedAt": "2026-09-02T17:54:40.160Z",
+    "finishedAt": "2026-09-02T17:54:40.175Z",
+    "exitCode": 0,
+    "outputSummary": "delegation status read",
+    "prevHash": "5e46606a761c4feffc75ba066c6747e1c76e8c72c175a4fba681af49e014a04e",
+    "entryHash": "8855c9b02b123b2d06d8e3e9efad4f24b6d32ff70500a01337c3df27c61c39cc"
   }
 ]
