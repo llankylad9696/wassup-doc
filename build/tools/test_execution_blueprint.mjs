@@ -252,6 +252,11 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/test_semantic_frame_cache.mjs", // isolated semantic cache fixture
   "build/tools/test_sfx_generation_manifest.mjs", // isolated temporary-directory SFX checkpoint fixture
   "build/tools/test_source_query_propagation_offline.mjs", // isolated offline source-query fixture
+  // Added 2026-09-02 for the reserved Build-1 Phase1 qualification fixture range. These literals
+  // are deliberately fail-closed synthetic identities, never defaults for ordinary production.
+  "build/tools/build1_qualification_orchestrator.mjs", // validates the exact reserved EP901-EP905 campaign set and refuses any other Phase1 fixture identity
+  "build/tools/lib/build1_qualification_faults.mjs", // EP905-only typed fault injector; activation additionally requires qualification mode, seeded context, and one-shot token proof
+  "build/tools/test_build1_qualification_orchestrator.mjs", // isolated synthetic qualification/orchestrator tests plus the preserved historical EP901 hosted-job relay identity
   // NOT allow-listed (2026-08-06): the scene-kind files (lib/scene_router.mjs, lib/scene_bindings.mjs,
   // build/config/designed_scene_kinds.json) were briefly added here for prose citing the measurements
   // that motivated their guards. The measurements are worth keeping; naming the episode is not. They

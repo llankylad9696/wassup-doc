@@ -31,6 +31,26 @@ const writeJson = (file, value) => {
   return file;
 };
 
+// Hosted wiring keeps the historical EP901 job identity for the durable terminal-event relay, but
+// the job itself must execute the complete five-row orchestrator. Qualification identity is created
+// only inside seeded child workspaces; advertising one EP901 row at job scope would contaminate
+// passive/pre-seed hardening. The checkout is explicitly bound to the immutable PR head SHA, and
+// parent receipts live in runner temp so the checked-out source remains clean.
+{
+  const workflow = fs.readFileSync(path.join(ROOT, ".github", "workflows", "full-project-hardening.yml"), "utf8");
+  assert.match(workflow, /permissions:\s*\n\s+contents: read/);
+  assert.match(workflow, /build1-ep901-qualification:\s*\n\s+name: Build-1 EP901 canonical qualification/);
+  assert.match(workflow, /ref:\s*\$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+  assert.match(workflow, /expected="\$\{\{ github\.event\.pull_request\.head\.sha \}\}"/);
+  assert.match(workflow, /test "\$actual" = "\$expected"/);
+  assert.match(workflow, /node build\/tools\/build1_qualification_orchestrator\.mjs run/);
+  assert.match(workflow, /BUILD1_QUALIFICATION_OUTPUT_ROOT:\s*\$\{\{ runner\.temp \}\}\/build1-phase1-qualification/);
+  assert.doesNotMatch(workflow, /BUILD1_QUALIFICATION_EPISODE_ID:/, "hosted job must not advertise a row-specific identity before seeding");
+  assert.doesNotMatch(workflow, /BUILD1_QUALIFICATION_CANONICAL_EPISODE:/, "hosted job must not advertise a canonical fixture before seeding");
+  assert.doesNotMatch(workflow, /seed_build1_qualification_episode\.mjs --episode-id B1Q-NEWS-001/, "hosted job must not bypass the full-five orchestrator with a hardcoded EP901 seed");
+  assert.doesNotMatch(workflow, /build1_qualification_campaign\.mjs run --episode-id B1Q-NEWS-001/, "hosted job must not bypass the full-five orchestrator with a hardcoded EP901 run");
+}
+
 // Plan validation is semantic and exact: all five ordered fixture identities, the three declared
 // restart boundaries, the complete EP905 typed fault set, then only EP902+EP903 concurrency.
 {

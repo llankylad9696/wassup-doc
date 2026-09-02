@@ -348,7 +348,7 @@ export async function orchestratePhase1Qualification({
   campaign = readJson(path.join(root, CAMPAIGN_FILE)),
   map = readJson(path.join(root, MAP_FILE)),
   runId = `phase1-${Date.now()}-${crypto.randomUUID()}`,
-  outputRoot = null,
+  outputRoot = process.env.BUILD1_QUALIFICATION_OUTPUT_ROOT || null,
   resolveHead = gitHead,
   workspaceFactory = createGitQualificationWorkspace,
   seedWorkspace = seedQualificationWorkspace,
