@@ -29,7 +29,13 @@ function Same-Path([string]$Left, [string]$Right) {
 }
 
 function Is-CurrentUser([string]$Value) {
-  return [string]::Equals($Value, $currentSid, [StringComparison]::OrdinalIgnoreCase) -or [string]::Equals($Value, $currentName, [StringComparison]::OrdinalIgnoreCase)
+  if ([string]::IsNullOrWhiteSpace($Value)) { return $false }
+  if ([string]::Equals($Value, $currentSid, [StringComparison]::OrdinalIgnoreCase) -or [string]::Equals($Value, $currentName, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+  try {
+    $account = New-Object System.Security.Principal.NTAccount($Value)
+    $resolvedSid = $account.Translate([System.Security.Principal.SecurityIdentifier]).Value
+    return [string]::Equals($resolvedSid, $currentSid, [StringComparison]::OrdinalIgnoreCase)
+  } catch { return $false }
 }
 
 function Get-OwnedTask {

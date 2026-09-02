@@ -83,6 +83,7 @@ assert.doesNotMatch(helper,/Register-ScheduledTask[^\r\n]*-Force/,"installer nev
 assert.match(helper,/refusing to overwrite a foreign Task Scheduler entry/i);
 assert.match(helper,/already-installed/);
 assert.match(helper,/startup task name\/description is not canonical for this workspace/i,"PowerShell helper independently validates deterministic task ownership");
+assert.match(helper,/NTAccount\(\$Value\)[\s\S]*Translate\(\[System\.Security\.Principal\.SecurityIdentifier\]\)/,"PowerShell helper resolves scheduler-normalized account names to the current SID before ownership decisions");
 assert.match(helper,/scheduled action arguments do not match the canonical hidden launcher contract/i,"PowerShell helper independently validates the hidden launch action");
 assert.match(helper,/Unregister-ScheduledTask[\s\S]*Confirm:\$false/);
 
