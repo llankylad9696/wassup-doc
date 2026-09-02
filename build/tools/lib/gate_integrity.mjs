@@ -72,6 +72,13 @@ export const GATE_FILES_HARDCODED = [
   "build/schemas/channel_performance_observation.schema.json",
   "build/tools/lib/profile_pack.mjs",
   "build/tools/profile_pack.mjs",
+  // A legacy real-production workspace may contain tracked channel identity plus untracked durable
+  // evidence while its engine commit is obsolete. This migration boundary is HARDCODED because it
+  // decides exactly which bytes may cross into a clean final-engine worktree; weakening it could
+  // silently copy old engine source or overwrite channel-owned evidence while still claiming an
+  // exact release SHA.
+  "build/tools/prepare_runtime_preserving_release_workspace.mjs",
+  "build/tools/test_runtime_preserving_release_workspace.mjs",
   "build/tools/lib/profile_pack_acceptance.mjs",
   "build/tools/profile_pack_acceptance.mjs",
   "build/tools/lib/channel_performance_learning.mjs",
