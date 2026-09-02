@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { isFixtureEpisode } from "./lib/fixture_episode.mjs";
 
 const ROOT = process.cwd();
 const CAMPAIGN_FILE = "BUILD1_QUALIFICATION_CAMPAIGN.json";
@@ -171,6 +172,36 @@ function canonicalEpisodeFor(row, args) {
     throw new Error(`${row.id} requires --canonical-episode EP### (or canonicalEpisode in campaign JSON); qualification IDs must never masquerade as production episode IDs`);
   }
   return value;
+}
+
+export function resolveQualificationPreflightContext({ root = ROOT, env = process.env } = {}) {
+  const campaignId = String(env.BUILD1_QUALIFICATION_CAMPAIGN_ID || "");
+  const episodeId = String(env.BUILD1_QUALIFICATION_EPISODE_ID || "");
+  const canonicalEpisode = String(env.BUILD1_QUALIFICATION_CANONICAL_EPISODE || "").toUpperCase();
+  if (!campaignId && !episodeId && !canonicalEpisode) return null;
+  if (!campaignId || !episodeId || !canonicalEpisode) throw new Error("partial Build-1 qualification identity is forbidden");
+  const campaign = validateCampaign(readJson(path.join(root, CAMPAIGN_FILE)));
+  if (campaign.campaignId !== campaignId) throw new Error("Build-1 qualification campaign identity mismatch");
+  const row = episodeFromCampaign(campaign, episodeId);
+  if (String(row.canonicalEpisode || "").toUpperCase() !== canonicalEpisode) throw new Error("Build-1 qualification canonical episode mismatch");
+  if (!isFixtureEpisode(canonicalEpisode)) throw new Error("Build-1 dummy qualification must remain in the reserved fixture episode range");
+  const mode = readJson(path.join(root, "build", "production_mode.json"));
+  if (mode.episode !== canonicalEpisode || mode.mode !== "codex-only") throw new Error("Build-1 qualification preflight requires the canonical Codex-only episode mode");
+  const seedFile = path.join(root, QUALIFICATION_ROOT, episodeId, "seed-receipt.json");
+  const seed = readJson(seedFile);
+  if (seed.campaignId !== campaignId || seed.campaignEpisodeId !== episodeId || seed.canonicalEpisode !== canonicalEpisode) {
+    throw new Error("Build-1 qualification seed receipt identity mismatch");
+  }
+  return {
+    campaignId,
+    episodeId,
+    canonicalEpisode,
+    context: row.context,
+    profile: row.profile,
+    seedReceipt: norm(path.relative(root, seedFile)),
+    providerRoute: "fixture-local",
+    truthBoundary: "Dummy integration-readiness qualification only; never real production evidence.",
+  };
 }
 
 export function qualificationModeArgs(canonicalEpisode) {

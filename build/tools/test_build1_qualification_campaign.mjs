@@ -8,6 +8,7 @@ import {
   expectedStageIds,
   resolveDeclaredEvidence,
   qualificationModeArgs,
+  resolveQualificationPreflightContext,
   validateCampaign,
   validateExecutionMap,
   writeExecutionPacket,
@@ -63,6 +64,35 @@ const campaign = {
 };
 assert.equal(validateCampaign(campaign), campaign);
 assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.slice(0, 4), executionOrder: campaign.executionOrder.slice(0, 4) }), /at least five episodes/);
+
+{
+  const qroot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-preflight-context-"));
+  try {
+    const row = { ...campaign.episodes[0], canonicalEpisode: fixtureEpisode };
+    const qcampaign = { ...campaign, episodes: [row, ...campaign.episodes.slice(1)] };
+    fs.writeFileSync(path.join(qroot, "BUILD1_QUALIFICATION_CAMPAIGN.json"), JSON.stringify(qcampaign));
+    fs.mkdirSync(path.join(qroot, "build"), { recursive: true });
+    fs.writeFileSync(path.join(qroot, "build", "production_mode.json"), JSON.stringify({ mode: "codex-only", episode: fixtureEpisode }));
+    const seedDir = path.join(qroot, "build", "qualification", "build1-multi-context-s0-s30-v1", row.id);
+    fs.mkdirSync(seedDir, { recursive: true });
+    fs.writeFileSync(path.join(seedDir, "seed-receipt.json"), JSON.stringify({
+      campaignId: qcampaign.campaignId, campaignEpisodeId: row.id, canonicalEpisode: fixtureEpisode,
+    }));
+    const env = {
+      BUILD1_QUALIFICATION_CAMPAIGN_ID: qcampaign.campaignId,
+      BUILD1_QUALIFICATION_EPISODE_ID: row.id,
+      BUILD1_QUALIFICATION_CANONICAL_EPISODE: fixtureEpisode,
+    };
+    const context = resolveQualificationPreflightContext({ root: qroot, env });
+    assert.equal(context.providerRoute, "fixture-local");
+    assert.equal(context.canonicalEpisode, fixtureEpisode);
+    fs.writeFileSync(path.join(qroot, "build", "production_mode.json"), JSON.stringify({ mode: "claude+codex", episode: fixtureEpisode }));
+    assert.throws(() => resolveQualificationPreflightContext({ root: qroot, env }), /Codex-only/);
+    assert.throws(() => resolveQualificationPreflightContext({ root: qroot, env: { ...env, BUILD1_QUALIFICATION_EPISODE_ID: "" } }), /partial/);
+  } finally {
+    fs.rmSync(qroot, { recursive: true, force: true });
+  }
+}
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "build1-campaign-"));
 try {
