@@ -152,9 +152,12 @@ function exactEvidenceRows(selection, record, candidate) {
   const errors = [];
   const mustShow = Array.isArray(record.mustShow) ? record.mustShow : [];
   const mustAvoid = Array.isArray(record.mustAvoid) ? record.mustAvoid : [];
-  const isVideo = clean(candidate.mediaType).toLowerCase() === "video";
+  const mediaType = clean(candidate.mediaType).toLowerCase();
+  const isVideo = mediaType === "video";
+  const isAudio = mediaType === "audio";
   const allowed = new Set(["verifiedContent","scorecard","reason","mustShowEvidence","mustAvoidEvidence",
     ...(isVideo ? ["actionVisibleFrom","actionVisibleUntil","hasCameraMotion"] : []),
+    ...(isAudio ? ["auditioned","audibleFrom","audibleUntil"] : []),
     ...(candidate.relevanceWarning ? ["relevanceOverride"] : [])]);
   const required = new Set(allowed);
   for (const key of Object.keys(selection || {})) if (!allowed.has(key)) errors.push(`unexpected review evidence field ${key}`);
@@ -166,23 +169,28 @@ function exactEvidenceRows(selection, record, candidate) {
   if (!scorecard || typeof scorecard !== "object" || Array.isArray(scorecard) ||
       JSON.stringify(Object.keys(scorecard).sort()) !== JSON.stringify([...dimensions].sort())) errors.push("scorecard dimensions do not exactly match the current media contract");
   else for (const dimension of dimensions) {
-    const value = Number(scorecard[dimension]);
-    if (!Number.isFinite(value) || value < 0 || value > 10) errors.push(`scorecard.${dimension} must be 0-10`);
+    const value = scorecard[dimension];
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 10) errors.push(`scorecard.${dimension} must be 0-10`);
   }
   const show = Array.isArray(selection?.mustShowEvidence) ? selection.mustShowEvidence : [];
   const avoid = Array.isArray(selection?.mustAvoidEvidence) ? selection.mustAvoidEvidence : [];
   if (show.length !== mustShow.length || show.some((row, index) => row?.requirement !== mustShow[index] || clean(row?.evidence).length < 10)) errors.push("mustShow evidence does not exactly substantiate the current requirements");
-  if (avoid.length !== mustAvoid.length || avoid.some((row, index) => row?.exclusion !== mustAvoid[index] || row?.verifiedAbsent !== true || clean(row?.evidence).length < 10)) errors.push("mustAvoid evidence does not exactly verify the current exclusions");
+  if (avoid.length !== mustAvoid.length || avoid.some((row, index) => row?.exclusion !== mustAvoid[index] || typeof row?.verifiedAbsent !== "boolean" || clean(row?.evidence).length < 10)) errors.push("mustAvoid evidence does not exactly report every current exclusion");
   if (isVideo) {
     if (typeof selection?.hasCameraMotion !== "boolean") errors.push("video review evidence must include observed camera-motion state");
     const action = effectiveActionRequirement(record);
     const contextual = action?.mode === "contextual";
     const from = selection?.actionVisibleFrom, until = selection?.actionVisibleUntil;
     const absent = from === null && until === null;
-    const present = Number.isFinite(from) && Number.isFinite(until) && until > from && from >= 0;
+    const present = typeof from === "number" && Number.isFinite(from) && typeof until === "number" && Number.isFinite(until) && until > from && from >= 0;
     if (contextual ? !(absent || present) : !present) errors.push("video action window does not satisfy the exact current action contract");
     const duration = Number(candidate.duration || 0);
     if (present && duration > 0 && until > duration + 0.25) errors.push("video action window exceeds current candidate duration");
+  }
+  if (isAudio) {
+    if (selection?.auditioned !== true) errors.push("audio review evidence must explicitly attest auditioned=true");
+    const from = selection?.audibleFrom, until = selection?.audibleUntil;
+    if (typeof from !== "number" || !Number.isFinite(from) || typeof until !== "number" || !Number.isFinite(until) || from < 0 || until <= from) errors.push("audio audible window is invalid");
   }
   if (candidate.relevanceWarning && clean(selection?.relevanceOverride).length < 40) errors.push("relevance-warning evidence lacks a substantive independent override");
   return errors;
@@ -217,8 +225,9 @@ export function loadBuild1QualificationFixtureReviewEvidence({
   if (matches.length !== 1) return null;
   const entry = matches[0];
   const authoredBy = entry.authoredBy || {};
-  if (!clean(authoredBy.provider) || !clean(authoredBy.model) || !HASH.test(clean(authoredBy.promptSha256)) || authoredBy.syntheticQualification === true ||
-      clean(authoredBy.provider) === FIXTURE_PROVIDER_ID || clean(authoredBy.model) === BUILD1_FIXTURE_REVIEW_MODEL) return null;
+  if (!clean(authoredBy.provider) || !clean(authoredBy.model) || !HASH.test(clean(authoredBy.promptSha256)) ||
+      (authoredBy.syntheticQualification !== undefined && authoredBy.syntheticQualification !== false) || authoredBy.qualificationEvidenceReplay === true ||
+      lower(authoredBy.provider) === lower(FIXTURE_PROVIDER_ID) || lower(authoredBy.model) === lower(BUILD1_FIXTURE_REVIEW_MODEL)) return null;
   if (!clean(entry.reviewerRunId) || !clean(entry.candidateProducerRunId) || entry.reviewerRunId === entry.candidateProducerRunId) return null;
   if (lower(entry.attestedSourceSha256) !== lower(sourceSha256) || lower(entry.attestedReviewArtifactSha256) !== lower(reviewArtifactSha256)) return null;
   const selection = entry.selection;
@@ -390,6 +399,154 @@ export function prepareBuild1QualificationFixtureReviewWorklist({root = process.
   });
   const relativePath = `build/qualification/${context.campaignId}/${context.episodeId}/s15-semantic-review-worklist.json`;
   return {relativePath, document};
+}
+
+function assertExactUnsignedWorklistCurrent(worklist, current) {
+  if (!worklist || worklist.schemaVersion !== 1 || worklist.kind !== QUALIFICATION_REVIEW_WORKLIST_KIND ||
+      worklist.unsigned !== true || worklist.containsReviewerVerdicts !== false || worklist.networkRequired !== false || Number(worklist.providerCalls) !== 0) {
+    throw new Error("Build-1 qualification review import requires the exact unsigned zero-egress worklist");
+  }
+  if (JSON.stringify(stable(worklist)) !== JSON.stringify(stable(current))) {
+    throw new Error("Build-1 qualification review worklist is stale or differs from current seeded S15 bindings");
+  }
+  return current;
+}
+
+function independentReviewerIdentity(response, producerRunId) {
+  const authoredBy = response?.authoredBy;
+  const reviewerRunId = clean(response?.reviewerRunId);
+  if (!authoredBy || typeof authoredBy !== "object" || Array.isArray(authoredBy)) {
+    throw new Error("Build-1 qualification review response requires explicit authoredBy provenance");
+  }
+  const provider = clean(authoredBy.provider);
+  const model = clean(authoredBy.model);
+  const promptSha256 = lower(authoredBy.promptSha256);
+  if (!provider || !model || !HASH.test(promptSha256)) {
+    throw new Error("Build-1 qualification review response requires explicit provider/model/promptSha256");
+  }
+  if ((authoredBy.syntheticQualification !== undefined && authoredBy.syntheticQualification !== false) || authoredBy.qualificationEvidenceReplay === true ||
+      lower(provider) === lower(FIXTURE_PROVIDER_ID) || lower(model) === lower(BUILD1_FIXTURE_REVIEW_MODEL)) {
+    throw new Error("Build-1 qualification review response cannot be fixture-local, synthetic, or self-authored");
+  }
+  if (!reviewerRunId || reviewerRunId === clean(producerRunId)) {
+    throw new Error("Build-1 qualification review response reviewerRunId must be explicit and independent of candidate production");
+  }
+  return {authoredBy: {provider, model, promptSha256}, reviewerRunId};
+}
+
+function importAgainstCurrentWorklist({context, current, worklist, reviewerResponses}) {
+  assertExactUnsignedWorklistCurrent(worklist, current);
+  if (!clean(current?.candidateBatch?.producerRunId)) {
+    throw new Error("Build-1 qualification review import requires an explicit candidate producer run identity");
+  }
+  const responses = reviewerResponses?.responses && typeof reviewerResponses.responses === "object" && !Array.isArray(reviewerResponses.responses)
+    ? reviewerResponses.responses
+    : reviewerResponses;
+  if (!responses || typeof responses !== "object" || Array.isArray(responses)) {
+    throw new Error("Build-1 qualification review responses must be keyed by worklistEntrySha256");
+  }
+  const units = new Map(current.units.map(unit => [lower(unit.worklistEntrySha256), unit]));
+  const entries = [];
+  for (const [rawKey, response] of Object.entries(responses)) {
+    const key = lower(rawKey);
+    if (!HASH.test(key) || !units.has(key)) {
+      throw new Error(`Build-1 qualification review response key ${rawKey} is not a current worklistEntrySha256`);
+    }
+    if (!response || typeof response !== "object" || Array.isArray(response)) {
+      throw new Error(`Build-1 qualification review response ${rawKey} is malformed`);
+    }
+    if (response.worklistEntrySha256 != null && lower(response.worklistEntrySha256) !== key) {
+      throw new Error(`Build-1 qualification review response ${rawKey} carries a conflicting worklistEntrySha256`);
+    }
+    const unit = units.get(key);
+    const {authoredBy, reviewerRunId} = independentReviewerIdentity(response, current.candidateBatch.producerRunId);
+    const selection = response.response;
+    if (!selection || typeof selection !== "object" || Array.isArray(selection)) {
+      throw new Error(`Build-1 qualification review response ${rawKey} has no explicit response object`);
+    }
+    const record = unit.record;
+    const candidate = unit.candidate;
+    const schemaNow = buildReviewResponseJsonSchema({requirements: record, candidate});
+    const schemaShaNow = sha256Json(schemaNow);
+    if (schemaShaNow !== lower(unit.responseSchemaSha256) || JSON.stringify(stable(schemaNow)) !== JSON.stringify(stable(unit.responseSchema))) {
+      throw new Error(`Build-1 qualification review response ${rawKey} no longer matches the current response schema`);
+    }
+    const evidenceErrors = exactEvidenceRows(selection, record, candidate);
+    if (evidenceErrors.length) {
+      throw new Error(`Build-1 qualification review response ${rawKey} violates the exact response schema/evidence contract: ${evidenceErrors.join("; ")}`);
+    }
+    entries.push(stable({
+      allocationId: unit.allocationId,
+      assetId: unit.assetId,
+      candidateId: unit.candidateId,
+      mediaType: unit.mediaType,
+      sourceSha256: unit.source.sha256,
+      reviewArtifactSha256: unit.reviewArtifact.sha256,
+      recordSha256: unit.recordSha256,
+      candidateSha256: unit.candidateSha256,
+      responseSchemaSha256: unit.responseSchemaSha256,
+      worklistEntrySha256: unit.worklistEntrySha256,
+      attestedSourceSha256: unit.source.sha256,
+      attestedReviewArtifactSha256: unit.reviewArtifact.sha256,
+      candidateProducerRunId: current.candidateBatch.producerRunId,
+      reviewerRunId,
+      authoredBy,
+      selection: JSON.parse(JSON.stringify(selection)),
+    }));
+  }
+  entries.sort((a, b) => a.worklistEntrySha256.localeCompare(b.worklistEntrySha256));
+  const document = stable({
+    schemaVersion: 1,
+    kind: QUALIFICATION_REVIEW_EVIDENCE_KIND,
+    campaignId: context.campaignId,
+    campaignEpisodeId: context.episodeId,
+    context: context.context,
+    profile: context.profile,
+    scenario: norm(context.scenario),
+    scenarioSha256: lower(context.scenarioSha256),
+    channelIntelligenceSha256: lower(context.channelIntelligenceSha256),
+    reviewContractSha256: current.reviewContractSha256,
+    entries,
+  });
+  const relativePath = evidencePackRelative(context);
+  if (!relativePath) throw new Error("Build-1 qualification review import could not resolve the scenario evidence-pack path");
+  return {relativePath, document};
+}
+
+/** Testable/current-binding form used by the CLI wrapper below. It still recomputes all source and
+ * S14 artifact hashes and the committed review-contract fingerprint before comparing the supplied
+ * unsigned worklist. */
+export function importBuild1QualificationFixtureReviewResponsesFromBindings({
+  root = process.cwd(), context = {}, sheet = {}, shortlist = {}, candidateFileSha256 = "", shortlistFileSha256 = "", worklist = {}, reviewerResponses = {},
+} = {}) {
+  const current = buildBuild1QualificationFixtureReviewWorklist({root, context, sheet, shortlist, candidateFileSha256, shortlistFileSha256});
+  return importAgainstCurrentWorklist({context, current, worklist, reviewerResponses});
+}
+
+/**
+ * Convert explicit independent reviewer responses into the committed-evidence pack shape. This is
+ * an importer only: it never calls a model/provider, never fills omitted units, and never derives a
+ * score or semantic claim. The exact unsigned worklist is rebuilt from current workspace bytes before
+ * any response can be admitted, so a record/source/S14 artifact/shortlist/review-contract drift fails
+ * closed instead of carrying a verdict across semantic identities.
+ */
+export function importBuild1QualificationFixtureReviewResponses({
+  root = process.cwd(), env = process.env, episode = "", worklist = {}, reviewerResponses = {},
+} = {}) {
+  const context = resolveBuild1QualificationFixtureReviewContext({root, env, episode, sheetEpisode: episode});
+  if (!context) throw new Error("Build-1 qualification review import is inactive outside an exact seeded qualification process");
+  const candidateFile = path.join(root, "assets", "history", "_review", "candidates.json");
+  const shortlistFile = path.join(root, "assets", "history", "_review", "shortlist.json");
+  for (const [label, file] of [["candidate batch", candidateFile], ["shortlist", shortlistFile]]) {
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) throw new Error(`Build-1 qualification review import ${label} is missing`);
+  }
+  const sheet = JSON.parse(fs.readFileSync(candidateFile, "utf8"));
+  const shortlist = JSON.parse(fs.readFileSync(shortlistFile, "utf8"));
+  return importBuild1QualificationFixtureReviewResponsesFromBindings({
+    root, context, sheet, shortlist,
+    candidateFileSha256: sha256File(candidateFile), shortlistFileSha256: sha256File(shortlistFile),
+    worklist, reviewerResponses,
+  });
 }
 
 function currentCorpusEvidence(root, asset) {

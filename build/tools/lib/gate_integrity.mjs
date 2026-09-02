@@ -200,6 +200,13 @@ export const GATE_FILES_HARDCODED = [
   // orchestrator and its regression must move with the protected campaign contract.
   "build/tools/build1_qualification_orchestrator.mjs",
   "build/tools/lib/build1_qualification_fixture_reasoning.mjs",
+  // Qualification S15 semantic-review replay/import is direct evidence authority. The carrier
+  // verifies current source/S14 bytes and committed review-contract identity; the importer is the
+  // only writer from explicit independent responses into scenario semantic-review packs. Both and
+  // their regression must therefore be protected, not merely imported by another protected file.
+  "build/tools/lib/build1_qualification_fixture_media_review.mjs",
+  "build/tools/import_build1_qualification_review_responses.mjs",
+  "build/tools/test_build1_qualification_review_evidence.mjs",
   "build/tools/test_build1_qualification_campaign.mjs",
   "build/tools/test_build1_qualification_orchestrator.mjs",
   "build/tools/test_build1_qualification_fixture_reasoning.mjs",

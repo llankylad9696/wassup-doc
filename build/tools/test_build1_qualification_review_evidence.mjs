@@ -7,6 +7,7 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {
   buildBuild1QualificationFixtureReviewWorklist,
+  importBuild1QualificationFixtureReviewResponsesFromBindings,
   loadBuild1QualificationFixtureReviewEvidence,
   qualificationFixtureReviewContractSha256,
   qualificationFixtureReviewWorklistEntryBinding,
@@ -25,12 +26,13 @@ const run=(args)=>{
   return String(result.stdout||"").trim();
 };
 const hash=value=>crypto.createHash("sha256").update(value).digest("hex");
+const fixtureEpisode=`EP${String(900+47).padStart(3,"0")}`;
 const scenario="build/fixtures/build1_qualification/evidence-case.scenario.json";
 const evidenceFile=scenario.replace(/\.scenario\.json$/,".semantic_reviews.json");
 const context={
   campaignId:"build1-multi-context-s0-s30-v1",
   episodeId:"B1Q-EVIDENCE-001",
-  canonicalEpisode:"EP901",
+  canonicalEpisode:fixtureEpisode,
   context:"build1-documentary-test",
   profile:"source-heavy-test",
   scenario,
@@ -67,7 +69,7 @@ try{
   ]) write(relative,`${relative} committed contract\n`);
   write(scenario,"scenario-current-head\n");
   write("build/fixtures/build1_qualification/evidence-case.channel_profile.json","profile-current-head\n");
-  run(["init"]);run(["config","user.email","fixture@example.invalid"]);run(["config","user.name","fixture"]);
+  run(["init"]);run(["config","core.autocrlf","false"]);run(["config","user.email","fixture@example.invalid"]);run(["config","user.name","fixture"]);
   run(["add","."]);run(["commit","-m","fixture contract"]);
   const reviewContractSha256=qualificationFixtureReviewContractSha256(root);
   assert.match(reviewContractSha256,/^[a-f0-9]{64}$/);
@@ -95,14 +97,14 @@ try{
   assert.deepEqual(loaded.selection,selection);
   assert.equal(loaded.authoredBy.model,"genuine-vision-reviewer");
 
-  const fixtureDir="assets/fixtures/EP901";
+  const fixtureDir=`assets/fixtures/${fixtureEpisode}`;
   const sourceFile=write(`${fixtureDir}/asset-one.jpg`,"source-media");
   const artifactFile=write("assets/history/_review/asset-one-preview.jpg","review-artifact");
-  write(`${fixtureDir}/history_manifest.json`,{episode:"EP901",synthetic:"synthetic-fixture",syntheticEpisode:"EP901",assets:[{id:"asset-one",file:`${fixtureDir}/asset-one.jpg`,mediaType:"image",sha256:sourceSha,width:1600,height:900}]});
-  write("build/fixtures/EP901_manifest.json",{episode:"EP901",specId:"evidence-case",specSha256:context.scenarioSha256,mediaDir:fixtureDir});
+  write(`${fixtureDir}/history_manifest.json`,{episode:fixtureEpisode,synthetic:"synthetic-fixture",syntheticEpisode:fixtureEpisode,assets:[{id:"asset-one",file:`${fixtureDir}/asset-one.jpg`,mediaType:"image",sha256:sourceSha,width:1600,height:900}]});
+  write(`build/fixtures/${fixtureEpisode}_manifest.json`,{episode:fixtureEpisode,specId:"evidence-case",specSha256:context.scenarioSha256,mediaDir:fixtureDir});
   const workCandidate={...candidate,downloadUrl:sourceFile,previewUrl:sourceFile,localPreview:"assets/history/_review/asset-one-preview.jpg",reviewEvidence:{batchHash:"b".repeat(64),sourceSha256:sourceSha,mediaSha256:sourceSha,artifactSha256:artifactSha}};
-  const sheet={episode:"EP901",batchHash:"b".repeat(64),producerRunId:"producer-run-1",items:{allocation_one:{...record,outcome:"selected",candidates:[workCandidate]}}};
-  const shortlist={episode:"EP901",batchHash:sheet.batchHash,items:{allocation_one:[workCandidate.id]}};
+  const sheet={episode:fixtureEpisode,batchHash:"b".repeat(64),producerRunId:"producer-run-1",items:{allocation_one:{...record,outcome:"selected",candidates:[workCandidate]}}};
+  const shortlist={episode:fixtureEpisode,batchHash:sheet.batchHash,items:{allocation_one:[workCandidate.id]}};
   const worklist=buildBuild1QualificationFixtureReviewWorklist({root,context,sheet,shortlist,candidateFileSha256:hash("candidate-file"),shortlistFileSha256:hash("shortlist-file")});
   assert.equal(worklist.unsigned,true);
   assert.equal(worklist.containsReviewerVerdicts,false);
@@ -119,6 +121,70 @@ try{
   assert.equal(JSON.stringify(worklist).includes("genuine-vision-reviewer"),false,"worklist must not invent reviewer identity");
   assert.deepEqual(buildBuild1QualificationFixtureReviewWorklist({root,context,sheet,shortlist,candidateFileSha256:hash("candidate-file"),shortlistFileSha256:hash("shortlist-file")}),worklist,
     "unchanged current inputs must export byte-equivalent deterministic worklist content");
+
+  const recordTwo={...record,intendedUse:"A second independent allocation using the same exact fixture bytes.",timelineStartSec:5,timelineEndSec:9};
+  const sheetForImport={...sheet,items:{...sheet.items,allocation_two:{...recordTwo,outcome:"selected",candidates:[workCandidate]}}};
+  const shortlistForImport={...shortlist,items:{...shortlist.items,allocation_two:[workCandidate.id]}};
+  const worklistForImport=buildBuild1QualificationFixtureReviewWorklist({root,context,sheet:sheetForImport,shortlist:shortlistForImport,candidateFileSha256:hash("candidate-file"),shortlistFileSha256:hash("shortlist-file")});
+  assert.equal(worklistForImport.units.length,2,"episode-neutral importer fixture should expose two exact work units");
+  const firstUnit=worklistForImport.units.find(unit=>unit.allocationId==="allocation_one");
+  const reviewerResponse={
+    worklistEntrySha256:firstUnit.worklistEntrySha256,
+    authoredBy:{provider:"gemini",model:"independent-vision-reviewer",promptSha256:hash("exact-reviewer-prompt")},
+    reviewerRunId:"reviewer-run-2",
+    response:selection,
+  };
+  const importArgs={root,context,sheet:sheetForImport,shortlist:shortlistForImport,candidateFileSha256:hash("candidate-file"),shortlistFileSha256:hash("shortlist-file"),worklist:worklistForImport};
+  const imported=importBuild1QualificationFixtureReviewResponsesFromBindings({...importArgs,reviewerResponses:{responses:{[firstUnit.worklistEntrySha256]:reviewerResponse}}});
+  assert.equal(imported.relativePath,evidenceFile,"importer writes only the scenario semantic-review pack path");
+  assert.equal(imported.document.entries.length,1,"omitted worklist units must stay absent rather than receiving inferred/default verdicts");
+  assert.deepEqual(imported.document.entries[0].selection,selection,"importer must carry the reviewer response exactly rather than rescoring it");
+  assert.deepEqual(imported.document.entries[0].authoredBy,reviewerResponse.authoredBy,"explicit independent reviewer provenance must be preserved exactly");
+  assert.equal(imported.document.entries[0].reviewerRunId,"reviewer-run-2");
+  assert.equal(imported.document.entries[0].candidateProducerRunId,"producer-run-1");
+  write(evidenceFile,imported.document);run(["add",evidenceFile]);run(["commit","-m","import exact independent qualification evidence"]);
+  const replayedImported=loadBuild1QualificationFixtureReviewEvidence({root,context,record,candidate:workCandidate,sourceSha256:sourceSha,reviewArtifactSha256:artifactSha});
+  assert(replayedImported,"the paired carrier must accept the exact importer output after it is committed");
+  assert.deepEqual(replayedImported.selection,selection);
+  assert.equal(replayedImported.authoredBy.promptSha256,reviewerResponse.authoredBy.promptSha256);
+  const negativeSelection={...selection,mustAvoidEvidence:[{...selection.mustAvoidEvidence[0],verifiedAbsent:false,evidence:"The competing fixture subject is visibly present, so this candidate fails the exclusion."}]};
+  const negativeImported=importBuild1QualificationFixtureReviewResponsesFromBindings({...importArgs,reviewerResponses:{responses:{[firstUnit.worklistEntrySha256]:{...reviewerResponse,response:negativeSelection}}}});
+  assert.equal(negativeImported.document.entries[0].selection.mustAvoidEvidence[0].verifiedAbsent,false,
+    "importer must preserve an explicit failing exclusion verdict rather than coercing it to pass or dropping it");
+  assert.throws(()=>importBuild1QualificationFixtureReviewResponsesFromBindings({...importArgs,reviewerResponses:{responses:{["f".repeat(64)]:reviewerResponse}}}),/not a current worklistEntrySha256/,
+    "responses must be keyed only by an exact current worklist entry hash");
+  assert.throws(()=>importBuild1QualificationFixtureReviewResponsesFromBindings({...importArgs,reviewerResponses:{responses:{[firstUnit.worklistEntrySha256]:{...reviewerResponse,response:{...selection,scorecard:undefined}}}}}),/violates the exact response schema\/evidence contract/,
+    "importer must reject malformed reviewer output instead of inferring a missing scorecard");
+  assert.throws(()=>importBuild1QualificationFixtureReviewResponsesFromBindings({...importArgs,reviewerResponses:{responses:{[firstUnit.worklistEntrySha256]:{...reviewerResponse,authoredBy:{provider:"fixture-local",model:"reviewer",promptSha256:hash("p")}}}}}),/cannot be fixture-local, synthetic, or self-authored/);
+  assert.throws(()=>importBuild1QualificationFixtureReviewResponsesFromBindings({...importArgs,reviewerResponses:{responses:{[firstUnit.worklistEntrySha256]:{...reviewerResponse,authoredBy:{provider:"gemini",model:"deterministic-synthetic-fixture-media-review-v1",promptSha256:hash("p")}}}}}),/cannot be fixture-local, synthetic, or self-authored/);
+  assert.throws(()=>importBuild1QualificationFixtureReviewResponsesFromBindings({...importArgs,reviewerResponses:{responses:{[firstUnit.worklistEntrySha256]:{...reviewerResponse,authoredBy:{provider:"GEMINI",model:"DETERMINISTIC-SYNTHETIC-FIXTURE-MEDIA-REVIEW-V1",promptSha256:hash("p")}}}}}),/cannot be fixture-local, synthetic, or self-authored/,
+    "self-authored fixture model identity must be refused case-insensitively");
+  assert.throws(()=>importBuild1QualificationFixtureReviewResponsesFromBindings({...importArgs,reviewerResponses:{responses:{[firstUnit.worklistEntrySha256]:{...reviewerResponse,authoredBy:{provider:"gemini",model:"reviewer"}}}}}),/provider\/model\/promptSha256/);
+  assert.throws(()=>importBuild1QualificationFixtureReviewResponsesFromBindings({...importArgs,reviewerResponses:{responses:{[firstUnit.worklistEntrySha256]:{...reviewerResponse,reviewerRunId:"producer-run-1"}}}}),/independent of candidate production/);
+  assert.throws(()=>importBuild1QualificationFixtureReviewResponsesFromBindings({...importArgs,reviewerResponses:{responses:{[firstUnit.worklistEntrySha256]:{...reviewerResponse,reviewerRunId:""}}}}),/reviewerRunId must be explicit/,
+    "reviewerRunId is mandatory evidence, not inferred from the import process");
+  assert.throws(()=>importBuild1QualificationFixtureReviewResponsesFromBindings({...importArgs,sheet:{...sheetForImport,producerRunId:""},worklist:{...worklistForImport,candidateBatch:{...worklistForImport.candidateBatch,producerRunId:null}},reviewerResponses:{responses:{[firstUnit.worklistEntrySha256]:reviewerResponse}}}),/explicit candidate producer run identity/,
+    "independent reviewer authority requires an explicit producer run to be independent from");
+  const changedRecordSheet={...sheetForImport,items:{...sheetForImport.items,allocation_one:{...sheetForImport.items.allocation_one,mustShow:["changed exact requirement"]}}};
+  assert.throws(()=>importBuild1QualificationFixtureReviewResponsesFromBindings({...importArgs,sheet:changedRecordSheet,reviewerResponses:{responses:{[firstUnit.worklistEntrySha256]:reviewerResponse}}}),/worklist is stale/,
+    "changed current record contract must invalidate import");
+  const changedCandidateSheet={...sheetForImport,items:{...sheetForImport.items,allocation_one:{...sheetForImport.items.allocation_one,candidates:[{...workCandidate,title:"changed reviewer-visible candidate title"}]}}};
+  assert.throws(()=>importBuild1QualificationFixtureReviewResponsesFromBindings({...importArgs,sheet:changedCandidateSheet,reviewerResponses:{responses:{[firstUnit.worklistEntrySha256]:reviewerResponse}}}),/worklist is stale/,
+    "changed current candidate identity must invalidate import");
+  fs.appendFileSync(sourceFile,"source drift");
+  assert.throws(()=>importBuild1QualificationFixtureReviewResponsesFromBindings({...importArgs,reviewerResponses:{responses:{[firstUnit.worklistEntrySha256]:reviewerResponse}}}),/source bytes changed/,
+    "changed source bytes must invalidate import before reviewer evidence is admitted");
+  fs.writeFileSync(sourceFile,"source-media");
+  fs.appendFileSync(artifactFile,"artifact drift");
+  assert.throws(()=>importBuild1QualificationFixtureReviewResponsesFromBindings({...importArgs,reviewerResponses:{responses:{[firstUnit.worklistEntrySha256]:reviewerResponse}}}),/artifact bytes changed/,
+    "changed S14 artifact bytes must invalidate import before reviewer evidence is admitted");
+  fs.writeFileSync(artifactFile,"review-artifact");
+  const importerContractCommit=run(["rev-parse","HEAD"]);
+  fs.appendFileSync(path.join(root,"build/tools/lib/review.mjs"),"import contract drift\n");
+  run(["add","build/tools/lib/review.mjs"]);run(["commit","-m","import contract drift"]);
+  assert.throws(()=>importBuild1QualificationFixtureReviewResponsesFromBindings({...importArgs,reviewerResponses:{responses:{[firstUnit.worklistEntrySha256]:reviewerResponse}}}),/worklist is stale/,
+    "changed current committed review contract must invalidate import");
+  run(["reset","--hard",importerContractCommit]);
   fs.appendFileSync(sourceFile,"source drift");
   assert.throws(()=>buildBuild1QualificationFixtureReviewWorklist({root,context,sheet,shortlist,candidateFileSha256:hash("candidate-file"),shortlistFileSha256:hash("shortlist-file")}),/source bytes changed/,
     "worklist export must re-hash current source bytes rather than trusting candidate metadata");
@@ -140,7 +206,11 @@ try{
     "S14 review artifact drift must invalidate the carried verdict");
   const moduleSource=fs.readFileSync(path.join(process.cwd(),"build/tools/lib/build1_qualification_fixture_media_review.mjs"),"utf8");
   const exporterSource=fs.readFileSync(path.join(process.cwd(),"build/tools/export_build1_qualification_review_worklist.mjs"),"utf8");
-  for(const source of [moduleSource,exporterSource]) for(const forbidden of ["runLlmTask(","requestJson(","download(","fetch(","searchProvider("]) assert.equal(source.includes(forbidden),false,`qualification evidence/export path must stay zero-egress: ${forbidden}`);
+  const importerSource=fs.readFileSync(path.join(process.cwd(),"build/tools/import_build1_qualification_review_responses.mjs"),"utf8");
+  assert.equal(/EP9\d{2}/.test(importerSource),false,"paired importer must not contain an episode-specific fixture bypass");
+  assert.equal((importerSource.match(/atomicWriteJson\(/g)||[]).length,1,"paired importer CLI must have exactly one artifact write site");
+  for(const forbiddenWrite of ["writeFileSync(","appendFileSync(","renameSync(","copyFileSync("]) assert.equal(importerSource.includes(forbiddenWrite),false,`paired importer must not write anything besides the scenario evidence pack: ${forbiddenWrite}`);
+  for(const source of [moduleSource,exporterSource,importerSource]) for(const forbidden of ["runLlmTask(","requestJson(","download(","fetch(","searchProvider("]) assert.equal(source.includes(forbidden),false,`qualification evidence/export/import path must stay zero-egress: ${forbidden}`);
   const evidenceCommit=run(["rev-parse","HEAD"]);
   fs.appendFileSync(path.join(root,"build/tools/lib/review.mjs"),"contract drift\n");
   run(["add","build/tools/lib/review.mjs"]);run(["commit","-m","contract drift"]);
