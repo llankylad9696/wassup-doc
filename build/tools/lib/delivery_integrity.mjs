@@ -9,6 +9,7 @@ export const DELIVERY_FILES = Object.freeze({
   metadata:"build/youtube_meta_pass.json", verification:"build/delivery_verification.json", complete:"build/delivery_complete.json",
   map:"production/EXECUTION_MAP.json"
 });
+const SHA256_RE=/^[a-f0-9]{64}$/i;
 export const sha256Buffer = value => crypto.createHash("sha256").update(value).digest("hex");
 export const fullPath = (root, relative) => {
   if(typeof relative!=="string" || path.isAbsolute(relative) || relative.includes("..")) throw new Error(`unsafe evidence path: ${relative}`);
@@ -19,7 +20,7 @@ export const readJson = (root, relative) => JSON.parse(fs.readFileSync(fullPath(
 export const requireFile = (root, relative) => { if(!fs.existsSync(fullPath(root,relative))) throw new Error(`missing required evidence: ${relative}`); };
 export const binding = (root, relative) => ({path:relative,sha256:sha256File(root,relative)});
 export function assertBinding(root, value, label) {
-  if(!value?.path || !/^[a-f0-9]{64}$/i.test(String(value.sha256||""))) throw new Error(`${label} binding is malformed`);
+  if(!value?.path || !SHA256_RE.test(String(value.sha256||""))) throw new Error(`${label} binding is malformed`);
   requireFile(root,value.path);
   if(sha256File(root,value.path)!==value.sha256) throw new Error(`${label} changed after it was bound`);
 }
@@ -81,21 +82,32 @@ function validateFinalMediaPass(root,episode){
   if(qa.schemaVersion!==1||qa.status!=="PASS"||qa.episode!==episode||qa.runId!==media.runId||qa.final?.path!==final||qa.final?.sha256!==media.finalSha256||qa.visualSamples?.contactSheet!==contactSheet.path||qa.visualSamples?.contactSheetSha256!==contactSheet.sha256||qa.audio?.clippingRisk!==false||!Number.isFinite(qa.audio?.integratedLufs)||!Number.isFinite(qa.audio?.truePeakDbfs))throw new Error("media QA packet is incomplete, stale, clipped, or not bound to the current final");
   return {media,final,attestation,mix,music,sfx};
 }
+function validateMetadataPackage(root,episode,finalSha256){
+  const meta=readJson(root,DELIVERY_FILES.metadata),transcript=String(meta.transcript||"").trim(),youtube=`videos/${episode}/YOUTUBE.md`,srt=`videos/${episode}/${episode}.srt`;
+  if(meta.episode!==episode||meta.finalSha256!==finalSha256||!transcript)throw new Error("metadata package is failed, incomplete, or not bound to current final");
+  assertBinding(root,{path:transcript,sha256:meta.transcriptSha256},"metadata transcript");
+  assertBinding(root,{path:youtube,sha256:meta.youtubeSha256},"metadata YOUTUBE.md");
+  assertBinding(root,{path:srt,sha256:meta.srtSha256},"metadata SRT");
+  return {meta,transcript,youtube,srt};
+}
 export function validateDeliveryInputs(root, episode) {
   const routed=validateRoute(root,episode);if(routed.route.classification!=="fresh-final-pass"||routed.route.next!=="S28")throw new Error("delivery verification requires fresh-final-pass -> S28 route");
   for(const f of [DELIVERY_FILES.media,DELIVERY_FILES.semantic,DELIVERY_FILES.visual,DELIVERY_FILES.metadata,DELIVERY_FILES.map])requireFile(root,f);
   const finalMedia=validateFinalMediaPass(root,episode),{media,final}=finalMedia;
-  const semantic=validateSemantic(root,episode),semanticSha=sha256File(root,DELIVERY_FILES.semantic);const visual=validateVisual(root,episode,semanticSha);const meta=readJson(root,DELIVERY_FILES.metadata);
-  if(meta.episode!==episode||meta.finalSha256!==media.finalSha256||!meta.transcriptSha256||!meta.youtubeSha256||!meta.srtSha256)throw new Error("metadata package is failed, incomplete, or not bound to current final");
-  return {routed,media,semantic,visual,meta,final,audioMix:finalMedia.mix,musicManifest:finalMedia.music,sfxManifest:finalMedia.sfx};
+  const semantic=validateSemantic(root,episode),semanticSha=sha256File(root,DELIVERY_FILES.semantic);const visual=validateVisual(root,episode,semanticSha);const metadata=validateMetadataPackage(root,episode,media.finalSha256);
+  return {routed,media,semantic,visual,meta:metadata.meta,metadata,final,audioMix:finalMedia.mix,musicManifest:finalMedia.music,sfxManifest:finalMedia.sfx};
 }
 export function validateFinalization(root, episode) {
   const verify=readJson(root,DELIVERY_FILES.verification);if(verify.episode!==episode||verify.status!=="delivery-verified"||!verify.assemblyRunId)throw new Error("delivery verification is not valid for this episode");
   for(const [label,value] of Object.entries({route:verify.route,runSummary:verify.runSummary,runSummaryIdentity:verify.runSummaryIdentity,finalMediaPass:verify.finalMediaPass,semanticQa:verify.semanticQa,semanticReviewSheet:verify.semanticQa?.reviewSheet,visualQa:verify.visualQa,metadata:verify.metadata,final:verify.final,executionMap:verify.executionMap}))assertBinding(root,value,label);
-  validateFinalMediaPass(root,episode);return verify;
+  const current=validateDeliveryInputs(root,episode);
+  if(verify.assemblyRunId!==current.routed.identity.assemblyRunId||verify.final?.path!==current.final||verify.final?.sha256!==current.media.finalSha256)throw new Error("delivery verification no longer matches current canonical delivery inputs");
+  return verify;
 }
 export function validateClose(root, episode) {
   const complete=readJson(root,DELIVERY_FILES.complete);if(complete.episode!==episode||complete.status!=="production-delivery-complete"||!complete.assemblyRunId)throw new Error("delivery completion is not current for this episode");
   for(const [label,value] of Object.entries({deliveryVerification:complete.deliveryVerification,route:complete.route,runSummary:complete.runSummary,runSummaryIdentity:complete.runSummaryIdentity,finalMediaPass:complete.finalMediaPass,semanticQa:complete.semanticQa,semanticReviewSheet:complete.semanticQa?.reviewSheet,visualQa:complete.visualQa,metadata:complete.metadata,final:complete.final,executionMap:complete.executionMap}))assertBinding(root,value,label);
-  validateFinalMediaPass(root,episode);return complete;
+  const verify=validateFinalization(root,episode);
+  if(complete.assemblyRunId!==verify.assemblyRunId||complete.final?.path!==verify.final?.path||complete.final?.sha256!==verify.final?.sha256)throw new Error("delivery completion no longer matches the current verified delivery");
+  return complete;
 }
