@@ -8,6 +8,8 @@ import {readProductionEngineIdentity} from "./production_proof.mjs";
 import {verifyHostStartAcceptanceReceipt} from "./host_start_continuity.mjs";
 import {validateOperatorUiAdoptionReceipt} from "./operator_ui_adoption.mjs";
 import {verifyHostedExactHeadAcceptanceReceipt} from "./hosted_exact_head_acceptance.mjs";
+import {verifyProfilePackNewChannelAcceptance} from "./profile_pack_acceptance.mjs";
+import {verifyChannelPerformanceAcceptance} from "./channel_performance_acceptance.mjs";
 
 export const BUILD1_GOAL_COMPLETION_GATE = "build1-full-goal-completion-v1";
 export const BUILD1_GOAL_COMPLETION_GUARD = "BUILD1_GOAL_COMPLETION_GUARD_V1";
@@ -30,6 +32,8 @@ const DETERMINISTIC_ACCEPTANCE_VERIFIERS=Object.freeze({
   "host-start-continuity-proof":verifyHostStartAcceptanceReceipt,
   "operator-ui-usable-end-state":(root,{doc,head})=>validateOperatorUiAdoptionReceipt({root,receipt:doc,head}),
   "hosted-exact-head-full-five":(root,{doc,head})=>verifyHostedExactHeadAcceptanceReceipt(root,{doc,head,phase1Validator:receipt=>validatePhase1GoalReceipt(receipt,{head})}),
+  "profilepack-new-channel-real-proof":verifyProfilePackNewChannelAcceptance,
+  "ctr-avd-learning-integration":verifyChannelPerformanceAcceptance,
 });
 
 const stable=value=>{

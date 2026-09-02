@@ -58,7 +58,7 @@ for (const id of ["domain-strategy-dispatch", "resolved-creative-contract", "sty
 assert.equal(registry.capabilities["profilepack-new-channel-bootstrap"].state, "TESTED");
 assert.equal(registry.capabilities["profilepack-new-channel-bootstrap"].activation, "REAL_NEW_CHANNEL_CANARY_REQUIRED");
 assert.equal(registry.capabilities["channel-performance-learning"].state, "TESTED");
-assert.equal(registry.capabilities["channel-performance-learning"].activation, "POST_V1_MEASURED_CANARY_GATED");
+assert.equal(registry.capabilities["channel-performance-learning"].activation, "REAL_ANALYTICS_INPUT_ACCEPTANCE_REQUIRED");
 assert.equal(registry.capabilities["adaptive-creative-director"].state, "TESTED");
 assert.equal(registry.capabilities["adaptive-creative-director"].activation, "POST_V1_MEASURED_CANARY_GATED");
 assert.equal(registry.capabilities["operator-control-backend"].state, "TESTED");
@@ -68,7 +68,7 @@ assert.equal(registry.capabilities["operator-read-model-ui"].activation, "DETERM
 assert.equal(registry.capabilities["operator-read-model-ui"].productionProven, false, "unit/UI contract tests may never self-promote the operator surface");
 assert.equal(registry.capabilities["multi-channel-workspace-management"].state, "DECLARED", "a profile/channel registry must not pre-empt the current per-project channel boundary");
 assert.equal(registry.capabilities["multi-channel-workspace-management"].activation, "MEASURED_CONCURRENT_CHANNEL_NEED_REQUIRED");
-for (const script of ["operator:state","operator:command","operator:ui","operator:ui:adoption","operator:ui:accept","profilepack:validate","profilepack:init","profilepack:verify","profilepack:canary","performance:ingest","performance:reduce","performance:decision","test:phase2-backend","test:operator-ui","test:operator-ui-acceptance"]) {
+for (const script of ["operator:state","operator:command","operator:ui","operator:ui:adoption","operator:ui:accept","profilepack:validate","profilepack:init","profilepack:verify","profilepack:canary","profilepack:accept","profilepack:accept:verify","performance:ingest","performance:reduce","performance:decision","performance:accept:status","performance:accept","performance:accept:verify","test:phase2-backend","test:phase2-acceptance","test:operator-ui","test:operator-ui-acceptance"]) {
   assert.ok(pkg.scripts?.[script], `${script} must be package-reachable`);
 }
 for (const id of ["transition-policy", "audio-event-policy", "narrative-intelligence-policy", "presenter-mode-policy"]) {

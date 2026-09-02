@@ -39,6 +39,10 @@ function activeWork(root) {
       if (!infrastructureOnly) return "production/jobs";
     }
   }
+  for (const relative of ["production/completed", "production/reservations"]) {
+    const dir = path.join(root, relative);
+    if (fs.existsSync(dir) && fs.readdirSync(dir, {withFileTypes: true}).some(entry => !entry.name.startsWith("."))) return relative;
+  }
   return null;
 }
 

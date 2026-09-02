@@ -61,17 +61,27 @@ executable hash plus exact committed UI/control bytes/current HEAD and always re
 
 `build/tools/lib/profile_pack.mjs` validates a portable ProfilePack against the shared channel schema
 and creative resolver, then initializes only the per-workspace channel profile/intelligence files.
-It refuses active-workspace hot swaps and writes a hash-bound provenance receipt whose truth boundary
-explicitly says that initialization is not a real S0-S30 canary. `profilepack:canary` is the separate
-proof evaluator: it becomes eligible only when a completed real production-proof job embeds the same
-channel name, channel-profile hash, and channel-intelligence hash as the ProfilePack receipt.
+It refuses active-workspace hot swaps. A pristine checkout may replace only the exact clean tracked
+baseline channel files when there is no inbox/job/completion/reservation history; arbitrary dirty or
+used channel state still fails closed. Channel profile bytes are runtime context rather than gate
+code: intake, ProfilePack provenance and prospective production proof bind them exactly. The
+initializer writes a hash-bound provenance receipt whose truth boundary explicitly says that
+initialization is not a real S0-S30 canary. `profilepack:canary` is the separate proof evaluator: it
+becomes eligible only when a completed real production-proof job embeds the same channel name,
+channel-profile hash, and channel-intelligence hash as the ProfilePack receipt. `profilepack:accept`
+then writes the whole-goal receipt only when such a qualifying real canary is bound to current HEAD.
 
 `build/tools/lib/channel_performance_learning.mjs` ingests only hash-bound normalized JSON YouTube
 analytics exports whose identity and metric values exactly match the typed observation and whose
 `channelId` matches the active ProfilePack. It keeps one channel-owned durable ledger, reduces the
 latest observation per video under the existing 10k-impressions-or-7-days / >=3-video sample rule,
 reports CTR, raw AVD, APV and early-retention evidence, and emits an advisory future-decision context.
-It never mutates the creative contract automatically.
+It never mutates the creative contract automatically. `performance:accept:status` / `performance:accept`
+add the real-input whole-goal boundary: every accepted latest observation must remain hash-valid,
+come from an approved YouTube Analytics/Studio import under `production/analytics/imports/`, and the
+cohort must contain at least three mature videos with measured Browse CTR and average view duration.
+The deterministic verifier re-runs source validation, reduction and advisory decision consumption;
+unit fixtures or a self-authored PASS JSON cannot satisfy the live whole-goal row.
 
 ## Implemented Phase-2 UI shape
 

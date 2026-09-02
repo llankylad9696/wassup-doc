@@ -87,6 +87,31 @@ export function ingestChannelPerformance({root = process.cwd(), observation} = {
   return {inserted: true, observationId, ledger};
 }
 
+export function validateChannelPerformanceEvidence({root = process.cwd(), channelId = null} = {}) {
+  const receipt = activeChannel(root), expectedChannel = channelId || receipt.channelId;
+  if (expectedChannel !== receipt.channelId) throw new Error("performance evidence validator requested a channel other than the active ProfilePack channel");
+  const ledgerFile = path.join(root, ...CHANNEL_PERFORMANCE_LEDGER.split("/"));
+  if (!fs.existsSync(ledgerFile) || !fs.statSync(ledgerFile).isFile()) return {ok: false, failures: ["channel performance ledger is missing"], ledger: null, observations: []};
+  const ledger = readJson(ledgerFile), failures = [], observations = [];
+  if (ledger.schemaVersion !== 1 || ledger.kind !== "channel-performance-ledger") failures.push("channel performance ledger has the wrong contract");
+  if (ledger.channelId !== receipt.channelId || ledger.profilePackSha256 !== receipt.packSha256) failures.push("channel performance ledger channel/ProfilePack binding does not match the active channel");
+  const seen = new Set();
+  for (const row of ledger.observations || []) {
+    const {observationId, observationSha256, ...observation} = row;
+    try { validateObservation(root, observation, receipt); }
+    catch (error) { failures.push(`${observation.videoId || "unknown-video"}: ${error.message}`); continue; }
+    const canonical = stable(observation);
+    const expectedSha = sha(JSON.stringify(canonical));
+    const expectedId = sha(JSON.stringify({channelId: observation.channelId, videoId: observation.videoId, observedAt: observation.observedAt, sourceSha256: observation.source.sha256}));
+    if (observationSha256 !== expectedSha) failures.push(`${observation.videoId}: ledger observation hash does not match its typed fields`);
+    if (observationId !== expectedId) failures.push(`${observation.videoId}: ledger observation identity does not match its typed fields/source`);
+    if (seen.has(observationId)) failures.push(`${observation.videoId}: duplicate performance observation identity`);
+    seen.add(observationId);
+    observations.push({observationId, observationSha256, ...observation});
+  }
+  return {ok: failures.length === 0, failures, ledger, ledgerSha256: sha(fs.readFileSync(ledgerFile)), observations};
+}
+
 function latestPerVideo(observations) {
   const latest = new Map();
   for (const row of observations || []) {
