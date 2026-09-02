@@ -1,0 +1,61 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import crypto from "node:crypto";
+import {
+  BUILD1_GOAL_COMPLETION_MARKER_PREFIX,
+  evaluateBuild1GoalCompletion,
+  finalizeBuild1GoalCompletion,
+  validateBuild1AcceptanceReceipt,
+  validatePhase1GoalReceipt,
+} from "./lib/build1_goal_completion.mjs";
+
+const head="a".repeat(40);
+const completeRows=[
+  {id:"one",ok:true,detail:"one",evidence:{sha256:"1".repeat(64)}},
+  {id:"two",ok:true,detail:"two",evidence:{sha256:"2".repeat(64)}},
+];
+const completed=finalizeBuild1GoalCompletion(completeRows,{head});
+assert.equal(completed.complete,true);
+assert.match(completed.marker,new RegExp(`^${BUILD1_GOAL_COMPLETION_MARKER_PREFIX}[a-f0-9]{64}$`));
+assert.equal(finalizeBuild1GoalCompletion([...completeRows,{id:"three",ok:false,detail:"pending"}],{head}).marker,null,"one false mandatory row must revoke the terminal marker");
+assert.notEqual(finalizeBuild1GoalCompletion(completeRows,{head:"b".repeat(40)}).proofSha256,completed.proofSha256,"completion marker is exact-engine bound");
+
+const current=evaluateBuild1GoalCompletion({root:process.cwd()});
+assert.equal(current.complete,false,"current Build-1 must remain incomplete until real production/UI/ProfilePack/learning evidence exists");
+assert.equal(current.marker,null,"an incomplete live goal may never emit the Goal Mode stop marker");
+for(const required of ["ep901-ep905-restart-fault-concurrency","hosted-exact-head-full-five","real-ep002-s0-s30","production-proof-3-real-2-contexts","operator-ui-usable-end-state","profilepack-new-channel-real-proof","ctr-avd-learning-integration"]){
+  assert(current.rows.some(row=>row.id===required&&!row.ok),`${required} must remain visibly unmet on the current repository`);
+}
+
+const phaseFixture={schemaVersion:1,status:"PASS",gitHead:head,sequential:[
+  {canonicalEpisode:"EP901",status:"PASS",faults:[]},
+  {canonicalEpisode:"EP902",status:"PASS",restartProof:{freshProcessProof:true},faults:[]},
+  {canonicalEpisode:"EP903",status:"PASS",faults:[]},
+  {canonicalEpisode:"EP904",status:"PASS",restartProof:{freshProcessProof:true},faults:[]},
+  {canonicalEpisode:"EP905",status:"PASS",restartProof:{freshProcessProof:true},faults:[
+    {type:"provider-429"},{type:"provider-timeout"},{type:"stale-cache"},{type:"interrupted-checkpoint"},{type:"worker-restart",restartProof:{freshProcessProof:true}},
+  ]},
+],concurrency:{status:"PASS",canonicalEpisodes:["EP902","EP903"],isolatedWorkspaceProof:true}};
+let phase=validatePhase1GoalReceipt(phaseFixture,{head});
+assert.equal(phase.ok,false,"named synthetic faults without mechanism proofs and temporal overlap must not satisfy the user's fault/concurrency goal");
+phaseFixture.sequential.at(-1).faults=phaseFixture.sequential.at(-1).faults.map(fault=>fault.type==="worker-restart"?fault:{...fault,mechanismProof:{status:"PASS"}});
+phaseFixture.concurrency.temporalOverlapProof=true;
+phase=validatePhase1GoalReceipt(phaseFixture,{head});
+assert.equal(phase.ok,true,phase.failures.join("; "));
+
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),"build1-goal-receipt-"));
+try{
+  const evidenceRel="proof/evidence.txt",evidenceFile=path.join(temp,evidenceRel);
+  fs.mkdirSync(path.dirname(evidenceFile),{recursive:true});fs.writeFileSync(evidenceFile,"proof\n");
+  const receiptRel="proof/receipt.json",receiptFile=path.join(temp,receiptRel);
+  const digest=crypto.createHash("sha256").update(fs.readFileSync(evidenceFile)).digest("hex");
+  fs.writeFileSync(receiptFile,JSON.stringify({schemaVersion:1,status:"PASS",kind:"fixture-kind",gitHead:head,checks:[{id:"real-check",status:"PASS"}],evidence:[{path:evidenceRel,sha256:digest}]},null,2));
+  assert.equal(validateBuild1AcceptanceReceipt(temp,receiptRel,{kind:"fixture-kind",head}).ok,true);
+  fs.appendFileSync(evidenceFile,"tamper");
+  assert.equal(validateBuild1AcceptanceReceipt(temp,receiptRel,{kind:"fixture-kind",head}).ok,false,"stale hash-bound acceptance evidence must fail closed");
+}finally{fs.rmSync(temp,{recursive:true,force:true});}
+
+console.log("test_build1_goal_completion_gate: PASS (model-only stop is non-authoritative; every mandatory Build-1 acceptance row is deterministic and fail-closed)");

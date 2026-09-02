@@ -17,6 +17,7 @@
     "voices": "node build/tools/tts_ai33.mjs --list-voices",
     "metrics": "node build/tools/stage_runner.mjs episode-metrics --next \"observational only -- no next pipeline step\" -- node build/tools/episode_metrics.mjs",
     "proof:production": "node build/tools/production_promotion_gate.mjs",
+    "goal:status": "node build/tools/build1_goal_completion_gate.mjs",
     "gemini:status": "node build/tools/stage_runner.mjs gemini-key-status --next \"observational only -- no next pipeline step\" -- node build/tools/gemini_key_status.mjs",
     "omniroute:status": "node build/tools/stage_runner.mjs omniroute-catalog --next \"use only explicitly qualified OmniRoute lanes; opaque auto routes remain forbidden\" -- node build/tools/refresh_omniroute_models.mjs",
     "omniroute:free-inventory": "node build/tools/stage_runner.mjs omniroute-free-inventory --next \"promote only an individually qualified exact OmniRoute route; inventory is read-only\" -- node build/tools/refresh_omniroute_free_inventory.mjs",

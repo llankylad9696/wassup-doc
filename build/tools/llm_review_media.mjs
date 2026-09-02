@@ -58,6 +58,7 @@ import { hydrateStoredSelectionEvidence, partialSelectionNeedsStoredHydration } 
 import { mergeS15ExactAssignment, s15ExactParentAssignmentProjection, s15ExactParentAssignmentSha256, s15ExactCanonicalSha256 } from "./lib/s15_exact_assignment_merge.mjs";
 import { applyS15RestoredResidualProviderFree } from "./lib/s15_restored_residual_provider_free.mjs";
 import {buildS15ParentAssignmentSnapshot, persistS15ParentAssignmentSnapshot, reconstructCanonicalS15ParentAssignment} from "./lib/s15_parent_assignment_snapshot.mjs";
+import { build1QualificationFixtureReview, resolveBuild1QualificationFixtureReviewContext } from "./lib/build1_qualification_fixture_media_review.mjs";
 import {
   buildReviewAdmissibilityManifest,
   buildReviewResponseJsonSchema,
@@ -548,6 +549,18 @@ for (const record of Object.values(sheet.items || {})) {
   const effective = effectiveActionRequirement(record);
   if (effective) record.actionRequirement = effective;
 }
+let QUALIFICATION_FIXTURE_REVIEW_CONTEXT = null;
+try {
+  QUALIFICATION_FIXTURE_REVIEW_CONTEXT = resolveBuild1QualificationFixtureReviewContext({
+    root: ROOT,
+    env: process.env,
+    episode: EP,
+    sheetEpisode: sheet.episode,
+  });
+} catch (error) {
+  console.error(`llm_review_media: Build-1 fixture review identity failed closed (${error.message})`);
+  process.exit(3);
+}
 let verifierRepairPlan = null;
 if (VERIFIER_REPAIR_ONLY_ARG) {
   try { verifierRepairPlan = read(VERIFIER_REPAIR_FILE); } catch (error) {
@@ -881,6 +894,7 @@ const reviewMetrics = {
   freeFirstRoutes: [],
   qwenRunCircuits: [],
   authorizationRequired: false,
+  qualificationFixtureReviews: 0,
   allocations: [],
 };
 
@@ -2237,10 +2251,37 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
   // contract.
   if (options.ledgerOnly) return { ok: false, candidate, errorClass: "ledger-miss", retryable: false, error: `no current ledger verdict for ${candidate.id}` };
 
+  // Exact Build-1 qualification has a deliberately local S15 evidence producer. It is not a
+  // transmission authority and never opens a model/provider: activation requires the complete
+  // seeded campaign identity, current fixture source bytes, and current S14 review-artifact hash.
+  // The resulting JSON still enters the ordinary normalizer/ledger/solver/verifier below. A real
+  // episode, an unseeded EP9xx, or a leaked library candidate cannot take this branch.
+  let qualificationFixtureAttempt = null;
+  if (QUALIFICATION_FIXTURE_REVIEW_CONTEXT) {
+    try {
+      qualificationFixtureAttempt = build1QualificationFixtureReview({
+        root: ROOT,
+        env: process.env,
+        episode: EP,
+        sheetEpisode: sheet.episode,
+        record,
+        candidate,
+        resolvedArtifact,
+        contentSha256,
+      });
+    } catch (error) {
+      return {ok: false, candidate, fallback: false, retryable: false, errorClass: "qualification-fixture-review-invalid", error: error.message};
+    }
+    if (qualificationFixtureAttempt && qualificationFixtureAttempt.ok === false) {
+      return {candidate, fallback: false, ...qualificationFixtureAttempt};
+    }
+    if (qualificationFixtureAttempt?.ok) reviewMetrics.qualificationFixtureReviews += 1;
+  }
+
   let temporalPacket = null;
   let temporalReview = null;
   let temporalAuthoredBy = null;
-  if (temporalReviewRequired({isVideo, actionRequired: exactReviewScope ? exactActionRequired : actionRequiredFor(record)})) {
+  if (!qualificationFixtureAttempt && temporalReviewRequired({isVideo, actionRequired: exactReviewScope ? exactActionRequired : actionRequiredFor(record)})) {
     // Action-required video has a distinct temporal contract. Live is the first qualified lane;
     // the exact Flash-Lite frame-verdict fallback is allowed only for a typed Live absence/transport
     // defer. Neither lane may be replaced by a single-frame/ordinary Qwen verdict.
@@ -2402,7 +2443,7 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
   const reviewMedia = temporalPacket
     ? temporalPacket.frames.map(frame => ({mimeType: frame.mimeType, base64: frame.base64}))
     : [{mimeType, base64: b64}];
-  const attempted = precomputed || await parseVerdictWithRetry(async (retryNote) => {
+  const attempted = precomputed || qualificationFixtureAttempt || await parseVerdictWithRetry(async (retryNote) => {
     const cachePolicy = exactReviewScope
       ? {disableCache: candidate.mediaType === "video" && exactActionRequired}
       : {disableCache: candidate.mediaType === "video" && actionRequiredFor(record)};
@@ -2459,6 +2500,7 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
   // The reply that actually parsed -- cost, cache state, and authorship below must describe the
   // attempt whose verdict is being used, not an earlier malformed one.
   const result = attempted.result;
+  if (result?.authoredBy?.model) reviewerModels.add(`${result.authoredBy.provider}/${result.authoredBy.model}`);
 
   // FORCE VERBATIM requirement/exclusion TEXT (2026-07-31): the prompt already shows the model the
   // exact mustShow/mustAvoid strings via JSON.stringify(r) as a template hint, but the model's actual
@@ -2714,7 +2756,7 @@ async function scoreBeatInternal(name, onlyIds = null) {
   // response contract and, when allowed into this path, can spend transport quota on
   // output that cannot become hash-bound S15 evidence.  Keep it disabled for exact
   // recovery; the bounded single-candidate path below is the only admissible producer.
-  const comparative = LEDGER_RECOVERY_ONLY || exactReviewScope ? null : await comparativeAttempts(name, record, reviewable);
+  const comparative = LEDGER_RECOVERY_ONLY || exactReviewScope || QUALIFICATION_FIXTURE_REVIEW_CONTEXT ? null : await comparativeAttempts(name, record, reviewable);
   for (const candidate of reviewable) {
     // CHECKPOINT-FIRST REPLAY (2026-08-17). A previous pass may already contain the complete
     // semantic judgement for this exact candidate. Reuse it before rebuilding prompts, hashing
@@ -3943,7 +3985,7 @@ const run = async () => {
     return;
   }
   if (!ALL && !FRONTIER_ONLY) {
-    if (NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY) {
+    if (NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY && !QUALIFICATION_FIXTURE_REVIEW_CONTEXT) {
       reviewMetrics.authorizationRequired = true;
       console.error("llm_review_media: authorization-required: no scoped candidate-review transmission authority is active; durable review work remains open and no provider dispatch will be attempted.");
       process.exit(76);
@@ -4032,7 +4074,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   // the check until after the exact summary is sealed so a drained, valid continuation can finish
   // provider-free even when its old egress capability has already closed.  Any active or non-exact
   // scope still fails closed with the original typed authorization result.
-  if (NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY && !exactEmptyFrontier && !LEDGER_RECONCILE_ONLY) {
+  if (NO_CANDIDATE_REVIEW_TRANSMISSION_AUTHORITY && !QUALIFICATION_FIXTURE_REVIEW_CONTEXT && !exactEmptyFrontier && !LEDGER_RECONCILE_ONLY) {
     reviewMetrics.authorizationRequired = true;
     console.error("llm_review_media: authorization-required: no scoped candidate-review transmission authority is active; durable review work remains open and no provider dispatch will be attempted.");
     process.exit(76);
@@ -4076,7 +4118,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   const beatState = new Map();
   // A drained exact scope has no provider tasks and therefore must not be blocked by a shared
   // quota-lock probe.  Keep the preflight for every path that can actually dispatch.
-  const quotaPreflightFailure = reviewNames.length && !LEDGER_RECONCILE_ONLY ? quotaLockPreflight() : null;
+  const quotaPreflightFailure = reviewNames.length && !LEDGER_RECONCILE_ONLY && !QUALIFICATION_FIXTURE_REVIEW_CONTEXT ? quotaLockPreflight() : null;
   if (quotaPreflightFailure) {
     console.error(`llm_review_media: ${quotaPreflightFailure.error}`);
     // Preserve the provider-deferred contract only for real provider-rate-limit results. A quota

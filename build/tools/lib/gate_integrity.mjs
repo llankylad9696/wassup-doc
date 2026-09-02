@@ -52,6 +52,11 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/production_proof.mjs",
   "build/tools/production_promotion_gate.mjs",
   "build/tools/test_production_promotion_gate.mjs",
+  // Whole-project Goal Mode completion is a trust-bearing gate. A model may propose stopping,
+  // but only this deterministic all-row evaluator may emit the terminal completion marker.
+  "build/tools/lib/build1_goal_completion.mjs",
+  "build/tools/build1_goal_completion_gate.mjs",
+  "build/tools/test_build1_goal_completion_gate.mjs",
   "build/audit/production_readiness_registry.json",
   "AGENTS.md",
   "CLAUDE.md",

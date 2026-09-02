@@ -81,8 +81,16 @@ export function buildReviewResponseJsonSchema({requirements = {}, candidate = {}
   };
   if (isVideo) {
     required.push("actionVisibleFrom", "actionVisibleUntil", "hasCameraMotion");
-    properties.actionVisibleFrom = {type: "number", minimum: 0, ...(maxActionSecond === null ? {} : {maximum: maxActionSecond})};
-    properties.actionVisibleUntil = {type: "number", minimum: 0, ...(maxActionSecond === null ? {} : {maximum: maxActionSecond})};
+    // Contextual video is explicitly allowed to report no discrete action interval. The reviewer
+    // prompt and validateSelection() have both required `null` in that case since action-intent
+    // gating landed, but the response schema still required a number and therefore pressured a
+    // structured-output provider to invent an interval. Keep numeric bounds for real intervals;
+    // only contextual/none action intent admits null. A missing/unknown action mode stays fail-closed.
+    const actionRequired = resolvedRequirements?.actionRequirement?.mode === undefined
+      || resolvedRequirements.actionRequirement.mode === "required";
+    const actionWindowType = actionRequired ? "number" : ["number", "null"];
+    properties.actionVisibleFrom = {type: actionWindowType, minimum: 0, ...(maxActionSecond === null ? {} : {maximum: maxActionSecond})};
+    properties.actionVisibleUntil = {type: actionWindowType, minimum: 0, ...(maxActionSecond === null ? {} : {maximum: maxActionSecond})};
     properties.hasCameraMotion = {type: "boolean"};
   }
   if (isAudio) {

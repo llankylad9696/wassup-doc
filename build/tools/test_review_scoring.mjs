@@ -624,6 +624,27 @@ check("idiomatic hold-up and abstract do-that-test cues stay contextual", () => 
     "an idiom suppresses only its own false-positive verb, not a separate literal action");
 });
 
+check("editorial verification verbs do not invent on-screen action windows", () => {
+  for (const narration of [
+    "the closer shopper view adds an action but it still cannot prove the product claim",
+    "verification pass two changes the question from the aisle to the package and asks for evidence",
+    "verification pass three tests a contrasting visual before the editor summarizes the story",
+    "the exercise can test whether context remains attached to the correct media",
+    "observe the scene, inspect the evidence, and keep the final contrast bound to its source",
+  ]) {
+    assert.equal(actionRequirementFor("video", narration, "qualification subject").mode, "contextual", narration);
+  }
+  // The exception is phrase-bound. Literal physical acts with the same verbs remain evidence-bearing.
+  for (const narration of [
+    "add the ingredient to the bowl",
+    "package the item on the packing line",
+    "test the loaf in a lab",
+    "inspect the package for visible damage",
+  ]) {
+    assert.equal(actionRequirementFor("video", narration, "physical subject").mode, "required", narration);
+  }
+});
+
 check("only recognizable legacy cue-verb decisions are re-derived", () => {
   const legacy = {
     mediaType: "video",

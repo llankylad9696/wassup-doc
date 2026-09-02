@@ -947,7 +947,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     }
     return Object.keys(marks).length ? marks : null;
   };
-  const sourcingKeyOf = item => JSON.stringify({candidateRankingVersion:7,corpusFingerprint:corpusFingerprintOf(item),beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,
+  const sourcingKeyOf = item => JSON.stringify({candidateRankingVersion:7,...(FIXTURE_RUN?{fixtureIsolationVersion:1}:{}),corpusFingerprint:corpusFingerprintOf(item),beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,
     // Only present when the plan actually authors an override, so adding this field does not change
     // a single existing key (JSON.stringify omits an absent key) and therefore does not invalidate
     // any already-earned candidate batch -- while a future authored minWidth still forces the
@@ -1267,7 +1267,14 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     // A sparse repair must not silently change the local/entity candidate universe while retrying
     // one missing remote tuple. Those candidates were already part of the bound batch or remain
     // intentionally absent; adding a new pool here would turn a one-shot repair into broad search.
-    if (!coverageRepair && !actionSourceRepair && !targetedSourceRefresh) {
+    // Reserved qualification episodes are explicitly fixture-local-only at provider preflight.
+    // Do not silently widen that source universe afterwards by merging the cross-project library
+    // or entity inventory.  That leak was observable at EP901: several S15 shortlists contained
+    // only `library` rows even though the current acquisition authority named fixture-local alone.
+    // Real episodes retain the normal warm-library/entity merge.  The fixtureIsolationVersion in
+    // sourcingKeyOf above invalidates any pre-fix EP9xx candidate record exactly once so a restart
+    // cannot preserve those leaked rows through incremental reuse.
+    if (!FIXTURE_RUN && !coverageRepair && !actionSourceRepair && !targetedSourceRefresh) {
       const libraryTags = [...new Set([
         ...libraryTagsFor(item.beatId), ...libraryTagsFor(item.allocationId), ...libraryTagsFor(item.intendedUse),
       ])];

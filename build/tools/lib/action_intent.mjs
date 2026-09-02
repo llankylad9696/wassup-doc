@@ -30,7 +30,7 @@ const PHYSICAL_ACTION_VERBS = [
   "weigh", "wipe", "wrap",
 ];
 
-const DERIVATION_VERSION = 2;
+const DERIVATION_VERSION = 3;
 
 // A lexical verb is not enough when the cue uses it as an idiom or refers to an already-completed
 // abstract procedure. These two forms were production-proven false positives in the current canary: "hold up"
@@ -40,6 +40,16 @@ const DERIVATION_VERSION = 2;
 const NON_VISUAL_ACTION_PHRASES = [
   {verb:"hold", pattern:/\bhold(?:s|ing|held)? up\b/i},
   {verb:"test", pattern:/\b(?:do|does|did|doing) (?:that|this|the) test\b/i},
+  // Editorial/meta verbs describe what the EDIT or verification exercise does, not a physical
+  // action the selected shot must prove. Keep these phrase-bound so literal acts such as
+  // "add the ingredient", "package the item", "test the loaf", or "inspect the package" remain
+  // action-required. These forms were reproduced in the Build-1 source-trace fixture and were
+  // otherwise forcing S15 to invent temporal windows for narration that never asserted one.
+  {verb:"add", pattern:/\badd(?:s|ed|ing)? (?:an? )?(?:action|context|contrast|detail|visual|shot|beat)\b/i},
+  {verb:"package", pattern:/\b(?:the|a|an|this|that|same|food|product) package\b/i},
+  {verb:"test", pattern:/\btest(?:s|ed|ing)? (?:a|an|the) (?:contrasting )?(?:visual|edit|context|claim|hypothesis|question)\b/i},
+  {verb:"test", pattern:/\b(?:can|could|does|did|will|would)?\s*test(?:s|ed|ing)? whether\b/i},
+  {verb:"inspect", pattern:/\binspect(?:s|ed|ing)? (?:the )?(?:evidence|claim|source record|record)\b/i},
 ];
 
 function cueFromLegacyRecord(record) {

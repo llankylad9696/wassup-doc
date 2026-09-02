@@ -62,7 +62,12 @@ export function testProviderCoverageRegression() {
   assert(providerQueryAuthorizedByPreflight({providerId:FIXTURE_PROVIDER_ID,acquisitionProviderIds:new Set(),episode:fixtureEpisode,fixtureAdapterReady:true}),"reserved fixture-local filesystem queries may refresh under current-batch after the local adapter/file re-check");
   assert(!providerQueryAuthorizedByPreflight({providerId:FIXTURE_PROVIDER_ID,acquisitionProviderIds:new Set(),episode:["EP","123"].join(""),fixtureAdapterReady:true}),"real episodes cannot gain fixture-local query authority");
   assert(!providerQueryAuthorizedByPreflight({providerId:FIXTURE_PROVIDER_ID,acquisitionProviderIds:new Set(),episode:fixtureEpisode,fixtureAdapterReady:false}),"fixture-local query authority fails closed without a current adapter/file re-check");
-  return {cases:19};
+  const fetchSource=readFileSync(path.join(process.cwd(),"build","tools","fetch_history_media.mjs"),"utf8");
+  assert(/if \(!FIXTURE_RUN && !coverageRepair && !actionSourceRepair && !targetedSourceRefresh\)/.test(fetchSource),
+    "fixture-local acquisition must not be widened later by warm-library/entity candidate injection");
+  assert(/fixtureIsolationVersion:1/.test(fetchSource),
+    "fixture-only source isolation must invalidate pre-fix EP9xx candidate caches without churning real episode keys");
+  return {cases:21};
 }
 
 export function testScopedProviderPreflightRegression() {

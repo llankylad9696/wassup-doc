@@ -25,6 +25,7 @@ import {
   materializeQualificationChannelIntelligence,
   qualificationChannelProfile,
 } from "./seed_build1_qualification_episode.mjs";
+import { build1QualificationFixtureReview, BUILD1_FIXTURE_REVIEW_MODEL } from "./lib/build1_qualification_fixture_media_review.mjs";
 
 {
   const preflightFile = path.join(process.cwd(), "build", "tools", "preflight.mjs");
@@ -335,8 +336,23 @@ assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.
       const scriptText = `${scenario.narration[0].text}\n`;
       const scriptFile = write(`production/jobs/${jobId}/script.md`, scriptText);
       const audioFile = write(`production/jobs/${jobId}/narration.mp3`, Buffer.from(`audio-row-${index + 1}`));
+      const fixtureMediaDir = `assets/fixtures/${episode}`;
+      const fixtureSubject = `synthetic qualification source ${index + 1}`;
+      const fixtureSourceFile = write(`${fixtureMediaDir}/source-note.png`, Buffer.from(`fixture-source-row-${index + 1}`));
+      const fixtureSourceSha = hashFile(fixtureSourceFile);
+      write(`${fixtureMediaDir}/history_manifest.json`, {
+        episode,
+        generatedAt: "1970-01-01T00:00:00.000Z",
+        assets: [{
+          id: "source-note", file: `${fixtureMediaDir}/source-note.png`, mediaType: "document",
+          source: "fixture-local", sourceUrl: `fixture://build1-qualification/${episode.toLowerCase()}/source-document/source-note`,
+          license: "cc0", sha256: fixtureSourceSha, width: 1600, height: 1000, durationSec: null,
+          subject: fixtureSubject,
+        }],
+        synthetic: "synthetic-fixture", syntheticEpisode: episode,
+      });
       const manifestFile = write(`build/fixtures/${episode}_manifest.json`, {
-        episode, specId: scenario.id, specSha256: scenarioHash,
+        episode, specId: scenario.id, specSha256: scenarioHash, mediaDir: fixtureMediaDir,
       });
       write("build/production_mode.json", { mode: "codex-only", episode });
       const receipt = {
@@ -372,6 +388,30 @@ assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.
       assert.equal(context.scenario, row.scenario);
       assert.equal(context.channelIntelligence, row.channelIntelligence);
       assert.equal(context.channelIntelligenceSha256, profileHash);
+      if (index === 0) {
+        const candidate = {
+          id: "fixture-local:source-note", provider: "fixture-local", providerId: "source-note",
+          mediaType: "document", downloadUrl: fixtureSourceFile, previewUrl: fixtureSourceFile,
+          width: 1600, height: 1000, rawRights: "cc0", license: "cc0",
+          localPreview: `${fixtureMediaDir}/source-note.png`,
+          reviewEvidence: {batchHash: "b".repeat(64), sourceSha256: fixtureSourceSha, mediaSha256: fixtureSourceSha, artifactSha256: fixtureSourceSha},
+        };
+        const reviewed = build1QualificationFixtureReview({
+          root: qroot, env, episode, sheetEpisode: episode,
+          record: {mediaType:"document", mustShow:[fixtureSubject], mustAvoid:["a real-world event presented as fact"], actionRequirement:{mode:"none"}},
+          candidate, resolvedArtifact: fixtureSourceFile, contentSha256: fixtureSourceSha,
+        });
+        assert.equal(reviewed.ok, true);
+        assert.equal(reviewed.result.authoredBy.provider, "fixture-local");
+        assert.equal(reviewed.result.authoredBy.model, BUILD1_FIXTURE_REVIEW_MODEL);
+        assert.ok(reviewed.parsed.scorecard.semantic >= 8, "exact hash-bound fixture source evidence should clear the strict semantic floor");
+        assert.throws(() => build1QualificationFixtureReview({
+          root: qroot, env, episode, sheetEpisode: episode,
+          record: {mediaType:"document", mustShow:[fixtureSubject], mustAvoid:[], actionRequirement:{mode:"none"}},
+          candidate: {...candidate, id:"library:source-note", provider:"library"},
+          resolvedArtifact: fixtureSourceFile, contentSha256: fixtureSourceSha,
+        }), /refuses non-fixture-local candidate/);
+      }
 
       fs.appendFileSync(activeProfileFile, "tamper");
       assert.throws(() => resolveQualificationPreflightContext({ root: qroot, env }), /profile binding hash mismatch/,
