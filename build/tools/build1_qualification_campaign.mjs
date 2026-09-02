@@ -173,6 +173,14 @@ function canonicalEpisodeFor(row, args) {
   return value;
 }
 
+export function qualificationModeArgs(canonicalEpisode) {
+  if (!/^EP\d{3}$/.test(String(canonicalEpisode || ""))) throw new Error("qualification mode requires canonical EP### identity");
+  return [
+    "run", "mode", "--", "codex-only", "--episode", canonicalEpisode, "--switch", "--reason",
+    "Build-1 qualification is Codex-only; normalize any inherited hosted baseline mode before canonical autopilot.",
+  ];
+}
+
 export function runCampaignEpisode({ root = ROOT, campaign, map, campaignEpisodeId, canonicalEpisode, maxStages = 30, spawn = spawnSync } = {}) {
   const row = episodeFromCampaign(campaign, campaignEpisodeId);
   const head = gitHead(root);
@@ -190,18 +198,28 @@ export function runCampaignEpisode({ root = ROOT, campaign, map, campaignEpisode
     expectedEvidencePath: evidenceRelative,
     recoveryCommand,
   });
-  const result = spawn(runner.command, commandArgs, {
+  const runtimeEnv = {
+    ...process.env,
+    PRODUCTION_AGENT: process.env.PRODUCTION_AGENT || "agent",
+    BUILD1_QUALIFICATION_CAMPAIGN_ID: campaign.campaignId,
+    BUILD1_QUALIFICATION_EPISODE_ID: row.id,
+    BUILD1_QUALIFICATION_CANONICAL_EPISODE: canonicalEpisode,
+  };
+  // Hosted validation establishes a commit-bound gate baseline before the runner.
+  // Normalize only the episode mode through the audited switch path so the
+  // canonical supervisor and the user-required Codex-only campaign cannot diverge.
+  const modeResult = spawn(runner.command, qualificationModeArgs(canonicalEpisode), {
     cwd: root,
     encoding: "utf8",
     shell: false,
-    env: {
-      ...process.env,
-      PRODUCTION_AGENT: process.env.PRODUCTION_AGENT || "agent",
-      BUILD1_QUALIFICATION_CAMPAIGN_ID: campaign.campaignId,
-      BUILD1_QUALIFICATION_EPISODE_ID: row.id,
-      BUILD1_QUALIFICATION_CANONICAL_EPISODE: canonicalEpisode,
-    },
+    env: runtimeEnv,
   });
+  const result = modeResult.status === 0 ? spawn(runner.command, commandArgs, {
+    cwd: root,
+    encoding: "utf8",
+    shell: false,
+    env: runtimeEnv,
+  }) : modeResult;
   const index = collectEvidenceIndex({ root, campaignEpisode: row, canonicalEpisode, map, gitHead: head });
   const evidenceFile = path.join(root, evidenceRelative);
   const receipt = {

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "eventId": "gha-33575574916-1-ep901",
+  "consumedAt": "2026-09-02T00:34:00.000Z",
+  "sourceSha": "107078bece6336ebdf8914a7389b7cfca5412322",
+  "observedHead": "1856393c1b7cc7e59dbc8e901789f041f0c0a054",
+  "episodeId": "B1Q-NEWS-001",
+  "canonicalEpisode": "EP901",
+  "status": "REPAIRED",
+  "observed": "Protected validation, gate re-pin, qualification seeding, and S01 intake succeeded; canonical startup stopped before S02.",
+  "rootCause": "The hosted delegated baseline declared claude+codex while the canonical supervisor policy and Build-1 campaign require codex-only. The runner inherited the conflicting runtime mode and failed closed.",
+  "repair": "The canonical campaign runner now normalizes EP901 through production_mode.mjs's audited --switch path to codex-only before invoking autopilot. Existing codex-only declarations remain idempotent.",
+  "regression": [
+    "qualification mode args are canonical codex-only",
+    "switch authority and substantive reason are explicit",
+    "non-EP### identities fail closed"
+  ],
+  "next": "Rerun EP901 at the repaired exact head; verify S02 advancement and continue canonical S0-S30.",
+  "truthBoundary": "Dummy integration-readiness qualification only; not real EP002 and not PRODUCTION_PROVEN."
+}

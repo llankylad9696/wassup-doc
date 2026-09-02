@@ -7,6 +7,7 @@ import {
   collectEvidenceIndex,
   expectedStageIds,
   resolveDeclaredEvidence,
+  qualificationModeArgs,
   validateCampaign,
   validateExecutionMap,
   writeExecutionPacket,
@@ -14,6 +15,14 @@ import {
 import {assertCommittedQualificationProfile,qualificationChannelProfile} from "./seed_build1_qualification_episode.mjs";
 
 const fixtureEpisode = ["EP", "901"].join("");
+
+{
+  const args = qualificationModeArgs(fixtureEpisode);
+  assert.deepEqual(args.slice(0, 7), ["run", "mode", "--", "codex-only", "--episode", fixtureEpisode, "--switch"]);
+  assert.equal(args[7], "--reason");
+  assert.match(args[8], /Codex-only/);
+  assert.throws(() => qualificationModeArgs("B1Q-NEWS-001"), /canonical EP###/);
+}
 
 {
   const profileRoot=fs.mkdtempSync(path.join(os.tmpdir(),"build1-profile-"));
