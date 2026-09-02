@@ -88,6 +88,25 @@ assert.deepEqual(
     fs.writeFileSync(path.join(workspaceRoot,eolFile),Buffer.from("export const one = 9;\nexport const two = 2;\n","utf8"));
     assert.throws(()=>installQualificationGateBaseline({root:sourceRoot,workspaceRoot,head,isAncestor:exactOnly}),/does not match detached exact-head checkout/,
       "semantic module drift must never be repaired by the line-ending compatibility path");
+
+    // Protected JSON config can hit the same clean-worktree conversion under system
+    // core.autocrlf=true. Accept only the identical JSON bytes modulo CRLF/LF materialization.
+    const jsonEolFile="build/config/provider_contracts.json";
+    const approvedJsonEol=Buffer.from("{\r\n  \"schemaVersion\": 1,\r\n  \"value\": \"fixture\"\n}\r\n","utf8");
+    const checkoutJsonLf=Buffer.from("{\n  \"schemaVersion\": 1,\n  \"value\": \"fixture\"\n}\n","utf8");
+    fs.mkdirSync(path.dirname(path.join(sourceRoot,jsonEolFile)),{recursive:true});
+    fs.writeFileSync(path.join(sourceRoot,jsonEolFile),approvedJsonEol);
+    fs.writeFileSync(path.join(workspaceRoot,jsonEolFile),checkoutJsonLf);
+    const jsonLive=hashGateFiles(workspaceRoot), approvedJsonHash=crypto.createHash("sha256").update(approvedJsonEol).digest("hex");
+    writeJson(path.join(sourceRoot,"build","gate_manifest.json"),{...manifest,files:{...jsonLive,[jsonEolFile]:approvedJsonHash}});
+    const jsonEolInstalled=installQualificationGateBaseline({root:sourceRoot,workspaceRoot,head,isAncestor:exactOnly});
+    assert.deepEqual(jsonEolInstalled.eolReconciled,[jsonEolFile],"CRLF/LF-equivalent approved JSON config bytes may be restored into the detached checkout");
+    assert.deepEqual(fs.readFileSync(path.join(workspaceRoot,jsonEolFile)),approvedJsonEol);
+    fs.rmSync(jsonEolInstalled.path,{force:true});
+    fs.writeFileSync(path.join(workspaceRoot,jsonEolFile),Buffer.from("{\n  \"schemaVersion\": 1,\n  \"value\": \"drift\"\n}\n","utf8"));
+    assert.throws(()=>installQualificationGateBaseline({root:sourceRoot,workspaceRoot,head,isAncestor:exactOnly}),/does not match detached exact-head checkout/,
+      "semantic JSON drift must never be repaired by the line-ending compatibility path");
+
     fs.writeFileSync(path.join(workspaceRoot,eolFile),approvedEol);
     writeJson(path.join(sourceRoot,"build","gate_manifest.json"),{...manifest,commit:"e".repeat(40)});
     assert.throws(()=>installQualificationGateBaseline({root:sourceRoot,workspaceRoot,head,isAncestor:exactOnly}),/not an approved ancestor baseline of exact HEAD/);

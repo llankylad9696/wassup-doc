@@ -204,15 +204,14 @@ export async function seedQualificationWorkspace({ workspace, row, env = process
   return { result, file, doc };
 }
 
-function reconcileApprovedMjsEol({ root, workspaceRoot, file, expectedHash } = {}) {
-  // Git's text/eol filters intentionally treat CRLF/LF-only changes in *.mjs as the same source
-  // (see .gitattributes), while the protected gate manifest intentionally hashes the exact bytes
-  // that were approved on the machine. A second Windows worktree can therefore materialize the
-  // same committed module with pure LF even when the approved parent worktree contains a few CRLF
-  // line endings. Reproduce only those already-approved bytes; never use this as a general source
-  // copy path. Both byte streams must be valid UTF-8, differ only by CRLF->LF normalization, and
-  // the parent bytes must already equal the manifest's approved hash.
-  if (!String(file || "").toLowerCase().endsWith(".mjs")) return false;
+function reconcileApprovedTextEol({ root, workspaceRoot, file, expectedHash } = {}) {
+  // Git's text/eol filters can materialize CRLF/LF-only differences between two clean Windows
+  // worktrees, while the protected gate manifest intentionally hashes the exact bytes approved on
+  // the machine. Reproduce only already-approved UTF-8 source/config bytes for the narrow textual
+  // file classes exercised by qualification. This is never a general source-copy path: the parent
+  // bytes must already equal the manifest hash and both streams must become byte-identical after
+  // CRLF->LF normalization. Semantic drift therefore still fails closed.
+  if (!new Set([".mjs", ".json"]).has(path.extname(String(file || "")).toLowerCase())) return false;
   const approvedFile = path.join(root, file), checkoutFile = path.join(workspaceRoot, file);
   if (!fs.existsSync(approvedFile) || !fs.existsSync(checkoutFile)) return false;
   const approvedStat = fs.lstatSync(approvedFile), checkoutStat = fs.lstatSync(checkoutFile);
@@ -253,7 +252,7 @@ export function installQualificationGateBaseline({ root = ROOT, workspaceRoot, h
     .filter(file => manifest.files[file] !== live[file]);
   const eolReconciled = [];
   for (const file of mismatched) {
-    if (reconcileApprovedMjsEol({root,workspaceRoot,file,expectedHash:manifest.files[file]})) eolReconciled.push(file);
+    if (reconcileApprovedTextEol({root,workspaceRoot,file,expectedHash:manifest.files[file]})) eolReconciled.push(file);
   }
   if (eolReconciled.length) {
     live = hashGateFiles(workspaceRoot);
