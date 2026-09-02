@@ -17,7 +17,7 @@ import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
 import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers, relevantProviders as sharedRelevantProviders, minimumComparisons as sharedMinimumComparisons, providerQueryJobs, mediaTypeFallbackLadder} from "./lib/sourcing_policy.mjs";
-import {assessProviderCoverage,coverageStampBinding,loadDegradedProviderIds} from "./lib/provider_essentiality.mjs";
+import {assessProviderCoverage,coverageStampBinding,fixtureAcquisitionPreflightValid,loadDegradedProviderIds} from "./lib/provider_essentiality.mjs";
 import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {CANONICAL_ROOT, findMatches as libraryFindMatches, registerEntry as libraryRegisterEntry, tagsFor as libraryTagsFor, measureLibraryFile} from "./media_library.mjs";
@@ -537,7 +537,7 @@ const deficiencyNames = new Set(deficiencyManifest ? deficiencyManifest.sourceQu
 if (deficiencyManifest && deficiencyNames.size !== 8) throw new Error("S15 deficiency manifest must bind exactly eight permitted source allocations across seven requirements");
 const API_TIERS=apiTiers(ROOT),sourceItems=plan.items.filter(item=>API_TIERS.has(item.tier));
 if(!sourceItems.length)throw new Error("Media plan has no active API sourcing rungs");
-const declaredEpisode=episodeFrom(ROOT,process.env.EPISODE_ID||"")||"",priorCandidates=fs.existsSync(path.join(ROOT,"assets","history","_review","candidates.json"))?readJson(path.join(ROOT,"assets","history","_review","candidates.json")):null,planSha256=sha256File(planFile),priorCandidatesSha256=priorCandidates?sha256File(path.join(ROOT,"assets","history","_review","candidates.json")):null,liveProviderIds=new Set((preflight.providers||[]).filter(p=>p.liveProbe===true&&p.status==="pass").map(p=>p.id)),coveragePriorCandidates=preflight.coverageBasis==="live-providers-only"?null:priorCandidates,coverage=assessProviderCoverage({registry,plan,priorCandidates:coveragePriorCandidates,planSha256,liveProviderIds}),coverageBinding=coverageStampBinding({episode:declaredEpisode,planSha256,priorCandidatesSha256,coverage,liveProviderIds});
+const declaredEpisode=episodeFrom(ROOT,process.env.EPISODE_ID||"")||"",priorCandidates=fs.existsSync(path.join(ROOT,"assets","history","_review","candidates.json"))?readJson(path.join(ROOT,"assets","history","_review","candidates.json")):null,planSha256=sha256File(planFile),priorCandidatesSha256=priorCandidates?sha256File(path.join(ROOT,"assets","history","_review","candidates.json")):null,liveProviderIds=new Set((preflight.providers||[]).filter(p=>p.liveProbe===true&&p.status==="pass").map(p=>p.id)),coveragePriorCandidates=preflight.coverageBasis==="live-providers-only"?null:priorCandidates,coverage=assessProviderCoverage({registry,plan,priorCandidates:coveragePriorCandidates,planSha256,liveProviderIds}),coverageBinding=coverageStampBinding({episode:declaredEpisode,planSha256,priorCandidatesSha256,coverage,liveProviderIds}),fixtureRun=isFixtureEpisode(declaredEpisode);
 const exactMaterializationMode = mode === "strips" && Boolean(process.env.S15_EXACT_FRONTIER_PATH || process.env.S15_EXACT_NEW_ONLY_FRONTIER);
 const exactMaterializationFrontier = (() => {
   if (!exactMaterializationMode || !deficiencyManifest?.sourceOnly || deficiencyManifest.execution?.kind !== "s15-source-only-successor-dag-v1") return false;
@@ -568,8 +568,19 @@ if (deficiencyManifest) {
 const currentBatchPreflight=preflight.coverageMode==="current-batch"&&preflight.priorCandidatesSha256===priorCandidatesSha256&&JSON.stringify(preflight.coverage)===JSON.stringify(coverageStampBinding({episode:declaredEpisode,planSha256,priorCandidatesSha256,coverage,liveProviderIds:new Set()}))&&Array.isArray(preflight.providers)&&preflight.providers.every(p=>p.status==="skipped"&&p.liveProbe===false&&p.coveredByCurrentBatch===true)&&coverage.ok;
 const acquisitionPreflight=preflight.coverageMode!=="current-batch"&&Array.isArray(preflight.providers)&&preflight.providers.length>0&&preflight.providers.every(p=>p.liveProbe===true&&p.status==="pass")&&(!Array.isArray(preflight.degraded)||preflight.degraded.every(p=>p.liveProbe===false&&p.status==="fail"&&p.essential===false))&&JSON.stringify(preflight.coverage)===JSON.stringify(coverageBinding)&&coverage.ok&&Date.now()<Date.parse(preflight.expiresAt);
 const exactMaterializationPreflight = exactMaterializationFrontier && preflight.coverageMode !== "current-batch" && Array.isArray(preflight.providers) && preflight.providers.length > 0 && preflight.providers.every(p => p.liveProbe === true && p.status === "pass") && (!Array.isArray(preflight.degraded) || preflight.degraded.every(p => p.liveProbe === false && p.status === "fail" && p.essential === false)) && preflight.coverageVerified === true && coverage.ok && Date.now() < Date.parse(preflight.expiresAt);
+const fixtureAdapterReady = fixtureRun && await (async () => {
+  try {
+    // This is the same local-only adapter path preflight_media_sources.mjs probes. Re-check the
+    // returned file at the consumer boundary so deleting/corrupting fixture media after the stamp
+    // cannot turn a stale PASS into S12 authority. searchProvider() cannot network for fixture-local.
+    const result = await searchProvider(FIXTURE_PROVIDER_ID, "fixture preflight probe", {limit:1});
+    const candidate = (result?.candidates || [])[0];
+    return Boolean(candidate?.downloadUrl && fs.existsSync(candidate.downloadUrl) && fs.statSync(candidate.downloadUrl).isFile());
+  } catch { return false; }
+})();
+const fixtureAcquisitionPreflight=fixtureAcquisitionPreflightValid({preflight,episode:declaredEpisode,planSha256,priorCandidatesSha256,adapterReady:fixtureAdapterReady});
 const acquisitionProviderIds=new Set(acquisitionPreflight?(preflight.providers||[]).filter(provider=>provider.liveProbe===true&&provider.status==="pass").map(provider=>provider.id):[]);
-if(preflight.schemaVersion!==4||preflight.status!=="PASS"||preflight.episode!==declaredEpisode||plan.episode!==declaredEpisode||preflight.registrySha256!==sha256File(registryFile)||preflight.contractsSha256!==sha256File(contractsFile)||preflight.providerDocsAuditSha256!==sha256File(docsAuditFile)||preflight.planSha256!==planSha256||(!exactMaterializationPreflight&&preflight.priorCandidatesSha256!==priorCandidatesSha256)||preflight.coverageVerified!==true||(!currentBatchPreflight&&!acquisitionPreflight&&!exactMaterializationPreflight)||!coverage.ok)throw new Error("media provider preflight is expired, incomplete, stale, or lacks collective coverage for the current episode/plan/providers");
+if(preflight.schemaVersion!==4||preflight.status!=="PASS"||preflight.episode!==declaredEpisode||plan.episode!==declaredEpisode||preflight.registrySha256!==sha256File(registryFile)||preflight.contractsSha256!==sha256File(contractsFile)||preflight.providerDocsAuditSha256!==sha256File(docsAuditFile)||preflight.planSha256!==planSha256||(!exactMaterializationPreflight&&preflight.priorCandidatesSha256!==priorCandidatesSha256)||preflight.coverageVerified!==true||(!currentBatchPreflight&&!acquisitionPreflight&&!exactMaterializationPreflight&&!fixtureAcquisitionPreflight)||(!fixtureAcquisitionPreflight&&!coverage.ok))throw new Error("media provider preflight is expired, incomplete, stale, or lacks collective coverage for the current episode/plan/providers");
 fs.mkdirSync(REVIEW, {recursive:true});
 
 const providerMap = new Map(registry.providers.map(item => [item.id, item]));
@@ -793,7 +804,7 @@ function recoveryContextualQuery(item = {}) {
 //
 // Scoped on isFixtureEpisode(), from the HARDCODED guard module, which matches only the reserved
 // synthetic range. A real episode cannot take this branch.
-const FIXTURE_RUN = isFixtureEpisode(plan.episode);
+const FIXTURE_RUN = fixtureRun;
 function relevantProviders(item) {
   if (FIXTURE_RUN) {
     const fixtureProvider = registry.providers.find(provider => provider.id === FIXTURE_PROVIDER_ID);

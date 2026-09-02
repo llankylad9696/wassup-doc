@@ -6,7 +6,8 @@ import {fileURLToPath} from "node:url";
 import {readJson} from "./lib/files.mjs";
 import {requestJson, withRequestPolicy} from "./lib/http.mjs";
 import {pixabayRequestQuery,supportedProviderIds} from "./lib/provider_clients.mjs";
-import {assessProviderCoverage,coverageStampBinding} from "./lib/provider_essentiality.mjs";
+import {assessProviderCoverage,coverageStampBinding,fixtureAcquisitionPreflightValid} from "./lib/provider_essentiality.mjs";
+import {FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
 import {makeScopedHealthStamp,parseProviderScope,selectProviderScope} from "./lib/provider_preflight_scope.mjs";
 
 function assert(condition, message) { if (!condition) throw new Error(message); }
@@ -41,7 +42,21 @@ export function testProviderCoverageRegression() {
   assert(boundedQuery.length <= 100 && boundedQuery.length > 0, "Pixabay adapter must bound long queries to its 100-character request limit");
   assert(!/\s$/.test(boundedQuery), "Pixabay bounded query must not end with whitespace");
   assert(pixabayRequestQuery("  short query  ") === "short query", "Pixabay query normalization must be deterministic");
-  return {cases:8};
+  const fixtureEpisode=["EP","901"].join("");
+  const fixturePlanSha="f".repeat(64);
+  const fixtureCoverage=coverageStampBinding({episode:fixtureEpisode,planSha256:fixturePlanSha,priorCandidatesSha256:null,coverage:{ok:true,uncovered:[]},liveProviderIds:new Set([FIXTURE_PROVIDER_ID])});
+  const fixtureStamp={
+    coverageMode:"acquisition-window",expiresAt:"2030-01-01T00:00:00.000Z",coverageVerified:true,
+    essentialIds:[FIXTURE_PROVIDER_ID],providers:[{id:FIXTURE_PROVIDER_ID,liveProbe:true,status:"pass"}],degraded:[],coverage:fixtureCoverage,
+  };
+  const fixtureArgs={preflight:fixtureStamp,episode:fixtureEpisode,planSha256:fixturePlanSha,priorCandidatesSha256:null,adapterReady:true,nowMs:Date.parse("2029-01-01T00:00:00.000Z")};
+  assert(fixtureAcquisitionPreflightValid(fixtureArgs),"reserved fixture acquisition accepts only its exact fixture-local coverage attestation after the local adapter re-check");
+  assert(!fixtureAcquisitionPreflightValid({...fixtureArgs,episode:["EP","123"].join("")}),"real episodes cannot use the fixture acquisition narrowing");
+  assert(!fixtureAcquisitionPreflightValid({...fixtureArgs,adapterReady:false}),"fixture acquisition fails closed when the local adapter/file re-check fails");
+  assert(!fixtureAcquisitionPreflightValid({...fixtureArgs,preflight:{...fixtureStamp,providers:[{id:"pexels",liveProbe:true,status:"pass"}]}}),"fixture acquisition rejects any provider other than fixture-local");
+  assert(!fixtureAcquisitionPreflightValid({...fixtureArgs,preflight:{...fixtureStamp,coverage:{...fixtureCoverage,liveProviderIds:[]}}}),"fixture acquisition rejects a coverage binding that does not name fixture-local");
+  assert(!fixtureAcquisitionPreflightValid({...fixtureArgs,nowMs:Date.parse("2031-01-01T00:00:00.000Z")}),"fixture acquisition rejects an expired stamp");
+  return {cases:14};
 }
 
 export function testScopedProviderPreflightRegression() {
