@@ -10,6 +10,7 @@ import crypto from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import os from "node:os";
+import { resolveCodexLauncher } from "./lib/codex_launcher.mjs";
 
 const args = process.argv.slice(2);
 const opts = {};
@@ -255,16 +256,22 @@ Safety: edit engineering source only; preserve protected runtime bytes; do not w
 
     // Invoke external repair tool if PHASE35_CODEX_EXE is available
     const codexExe = process.env.PHASE35_CODEX_EXE || null;
-    if (codexExe && fs.existsSync(codexExe)) {
-      const codexResult = spawnSync(codexExe, [], {
+    if (codexExe) {
+      const launcher = resolveCodexLauncher({ configuredPath: codexExe });
+      if (!launcher.found || !launcher.runnable) {
+        console.error(`CODEX LAUNCHER UNAVAILABLE: ${launcher.error || codexExe}`);
+        repairWorked = false;
+      } else {
+        const codexResult = spawnSync(launcher.executable, launcher.prefixArgs || [], {
         cwd: root,
         stdio: "inherit",
         encoding: "utf8",
         env: process.env,
       });
-      if (codexResult.status !== 0) {
-        console.error(`CODEX FAILED: exit code ${codexResult.status}`);
-        repairWorked = false;
+        if (codexResult.status !== 0) {
+          console.error(`CODEX FAILED: exit code ${codexResult.status}`);
+          repairWorked = false;
+        }
       }
     } else {
       // No external codex available; log the prompt that would be sent

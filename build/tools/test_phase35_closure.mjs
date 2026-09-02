@@ -69,12 +69,15 @@ fs.mkdirSync(path.join(controllerRoot,"build/config"),{recursive:true}); fs.writ
 fs.mkdirSync(path.join(controllerRoot,"production/jobs"),{recursive:true}); fs.writeFileSync(path.join(controllerRoot,"production/jobs/existing.txt"),"existing protected runtime\n");
 const controllerPackage=path.join(controllerRoot,"package.json");
 const makeAuditFailure = () => { const p=JSON.parse(fs.readFileSync(controllerPackage)); p.scripts["script:validate"]=p.scripts["script:validate"].replace("--evidence scripts/EP###/narration.txt ",""); fs.writeFileSync(controllerPackage,JSON.stringify(p,null,2)); };
-const fakePath=path.join(controllerRoot,"fake-codex.sh"), fakeLog=path.join(controllerRoot,"fake-codex-calls.log");
-const writeFake = ({exit=0}={}) => fs.writeFileSync(fakePath,`#!/bin/bash\necho "call">>"${fakeLog}"\nif [[ "$FAKE_ACTION" == "modify" ]]; then echo "changed">>"${path.join(controllerRoot,"build/STAGE_STATUS.md")}"; fi\nif [[ "$FAKE_ACTION" == "create" ]]; then echo "created">"${path.join(controllerRoot,"production/jobs/new-protected.txt")}"; fi\nif [[ "$FAKE_ACTION" == "delete" ]]; then rm -f "${path.join(controllerRoot,"build/STAGE_STATUS.md")}"; fi\nexit ${exit}\n`);
+const fakePath=path.join(controllerRoot,process.platform==="win32"?"fake-codex.ps1":"fake-codex.sh"), fakeLog=path.join(controllerRoot,"fake-codex-calls.log");
+const psLiteral=value=>String(value).replaceAll("'","''");
+const writeFake = ({exit=0}={}) => fs.writeFileSync(fakePath,process.platform==="win32"
+  ? `Add-Content -LiteralPath '${psLiteral(fakeLog)}' -Value 'call'\nif ($env:FAKE_ACTION -eq 'modify') { Add-Content -LiteralPath '${psLiteral(path.join(controllerRoot,"build/STAGE_STATUS.md"))}' -Value 'changed' }\nif ($env:FAKE_ACTION -eq 'create') { Set-Content -LiteralPath '${psLiteral(path.join(controllerRoot,"production/jobs/new-protected.txt"))}' -Value 'created' }\nif ($env:FAKE_ACTION -eq 'delete') { Remove-Item -LiteralPath '${psLiteral(path.join(controllerRoot,"build/STAGE_STATUS.md"))}' -Force -ErrorAction SilentlyContinue }\nexit ${exit}\n`
+  : `#!/bin/bash\necho "call">>"${fakeLog}"\nif [[ "$FAKE_ACTION" == "modify" ]]; then echo "changed">>"${path.join(controllerRoot,"build/STAGE_STATUS.md")}"; fi\nif [[ "$FAKE_ACTION" == "create" ]]; then echo "created">"${path.join(controllerRoot,"production/jobs/new-protected.txt")}"; fi\nif [[ "$FAKE_ACTION" == "delete" ]]; then rm -f "${path.join(controllerRoot,"build/STAGE_STATUS.md")}"; fi\nexit ${exit}\n`);
 const runController = ({action="none",exit=0,max=1,dry=false,repair=false}={}) => {
   writeFake({exit}); if(fs.existsSync(fakeLog)) fs.rmSync(fakeLog); if(repair) makeAuditFailure();
   const env={...process.env,PHASE35_CODEX_EXE:fakePath,FAKE_ACTION:action};
-  fs.chmodSync(fakePath,0o755);
+  if(process.platform!=="win32")fs.chmodSync(fakePath,0o755);
   return spawnSync("node",[path.join(controllerRoot,"build/tools/phase35_closure.mjs"),...(dry?["--dry-run"]:[]),`--max-iterations=${max}`],spawnOptions({cwd:controllerRoot,env}));
 };
 const callCount=()=>fs.existsSync(fakeLog)?fs.readFileSync(fakeLog,"utf8").trim().split(/\r?\n/).filter(Boolean).length:0;
