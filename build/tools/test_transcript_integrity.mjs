@@ -39,4 +39,52 @@ assert.match(validateTranscriptEvidence(root, `EP${"778"}`, transcript).reason, 
 assert.equal(positiveDuration(undefined, 1234, "TEST_TIMEOUT"), 1234);
 assert.throws(() => positiveDuration("0", 1234, "TEST_TIMEOUT"), /positive/);
 
+// Build-1 qualification materializes network-bound transcript output before local stage execution.
+// It may count only under the explicit campaign identity, only in the reserved fixture range, and
+// only while the current intake audio is byte-identical to the fixture audio. This must never turn
+// synthetic evidence into AssemblyAI provenance or relax a real episode's transcript contract.
+const qEpisode = `EP${"977"}`;
+const qAudio = path.join(root, "assets", "TH_Converted.mp3");
+const qFixtureAudio = path.join(root, "assets", "fixtures", `${qEpisode}_audio.mp3`);
+const qTranscript = path.join(root, "videos", qEpisode, "build", "transcript", "audio.json");
+fs.mkdirSync(path.dirname(qFixtureAudio), { recursive: true });
+fs.mkdirSync(path.dirname(qTranscript), { recursive: true });
+fs.writeFileSync(qAudio, "qualification audio bytes");
+fs.writeFileSync(qFixtureAudio, "qualification audio bytes");
+const qBinding = {
+  ...binding,
+  episode: qEpisode,
+  jobId: "build1-b1q-news-001-ep977",
+  audio: { path: "assets/TH_Converted.mp3", sha256: sha(qAudio), source: "production/jobs/build1-b1q-news-001-ep977/narration.mp3" },
+  script: { ...binding.script, path: `scripts/${qEpisode}/script.md` },
+  reservation: `production/reservations/${qEpisode}/reservation.json`,
+};
+fs.writeFileSync(bindingFile, JSON.stringify(qBinding));
+atomicWriteJson(qTranscript, {
+  text: "qualification transcript",
+  segments: [{ start: 0, end: 1, text: "qualification transcript", words: [{ start: 0, end: 0.4, word: "qualification" }, { start: 0.4, end: 1, word: "transcript" }] }],
+  synthetic: "synthetic-fixture",
+  syntheticEpisode: qEpisode,
+  syntheticGeneratedBy: "make_fixture_episode.mjs",
+});
+const previousQualificationEnv = {
+  campaign: process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID,
+  id: process.env.BUILD1_QUALIFICATION_EPISODE_ID,
+  canonical: process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE,
+};
+process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID = "build1-multi-context-s0-s30-v1";
+process.env.BUILD1_QUALIFICATION_EPISODE_ID = "B1Q-NEWS-001";
+process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE = qEpisode;
+assert.equal(validateTranscriptEvidence(root, qEpisode, qTranscript).ok, true, "explicit qualification route accepts its identity-bound deterministic fixture transcript");
+fs.writeFileSync(qFixtureAudio, "drifted qualification audio");
+assert.match(validateTranscriptEvidence(root, qEpisode, qTranscript).reason, /no longer matches/i, "fixture audio drift invalidates qualification transcript reuse");
+fs.writeFileSync(qFixtureAudio, "qualification audio bytes");
+delete process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID;
+delete process.env.BUILD1_QUALIFICATION_EPISODE_ID;
+delete process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE;
+assert.equal(validateTranscriptEvidence(root, qEpisode, qTranscript).ok, false, "synthetic transcript is not valid outside explicit qualification identity");
+if (previousQualificationEnv.campaign !== undefined) process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID = previousQualificationEnv.campaign;
+if (previousQualificationEnv.id !== undefined) process.env.BUILD1_QUALIFICATION_EPISODE_ID = previousQualificationEnv.id;
+if (previousQualificationEnv.canonical !== undefined) process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE = previousQualificationEnv.canonical;
+
 console.log("TRANSCRIPT INTEGRITY PASS");
