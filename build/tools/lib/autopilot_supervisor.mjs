@@ -7,6 +7,7 @@ import os from "node:os";
 import {safeName} from "./files.mjs";
 import { commandFor } from "./recovery_resolver.mjs";
 import { validateClose } from "./delivery_integrity.mjs";
+import { updateProductionProof } from "./production_proof.mjs";
 import { spawnSync } from "node:child_process";
 import { resolveCodexLauncher } from "./codex_launcher.mjs";
 export { resolveCodexLauncher } from "./codex_launcher.mjs";
@@ -5637,13 +5638,15 @@ export class AutopilotSupervisor {
     if (!guarded.acquired) throw supervisorLeaseLostError("canonical supervisor lease ownership could not be revalidated");
     return guarded.value;
   }
-  persistOwned(dir, job, patch) {
+  persistOwned(dir, job, patch, {productionClose = null} = {}) {
     const timestamp = this.timestamp(), nextState = {
       ...(job.state || {}),
       ...patch,
       updatedAt: timestamp,
       heartbeatAt: timestamp,
     };
+    const productionProof = updateProductionProof({root:this.root,job,nextState,timestamp,closeValidation:productionClose});
+    if (productionProof) nextState.productionProof = productionProof;
     atomicJson(path.join(dir, "job.json"), {...job, state: nextState});
     job.state = nextState;
     return job;
@@ -8478,7 +8481,7 @@ export class AutopilotSupervisor {
     const target = path.join(this.paths(policy).completed, path.basename(dir));
     try {
       this.withLeaseOwnership(dir, () => {
-        this.persistOwned(dir, job, { status: "completed", completion });
+        this.persistOwned(dir, job, { status: "completed", completion }, {productionClose: complete});
         fs.mkdirSync(path.dirname(target), { recursive: true });
         if (!fs.existsSync(target)) fs.renameSync(dir, target);
         this.leaseId = null;

@@ -23,7 +23,15 @@
       "manualStateEdits": 0,
       "normalSourceEdits": 0,
       "unboundedRetries": 0,
-      "falseCompletion": 0
+      "falseCompletion": 0,
+      "acceptedProgressRegression": 0
+    },
+    "promotionGate": {
+      "command": "npm run proof:production",
+      "evidenceRoot": "production/completed",
+      "prospectiveEvidenceRequired": true,
+      "syntheticQualificationAccepted": false,
+      "mutatesLifecycleState": false
     }
   },
   "capabilities": {
@@ -63,6 +71,8 @@
     "local-clap-audio-search": {"state": "DECLARED", "activation": "HARDWARE_AND_ADOPTION_GATED", "productionProven": false},
     "local-face-zone-stack": {"state": "DECLARED", "activation": "HARDWARE_AND_ADOPTION_GATED", "productionProven": false},
     "adaptive-creative-director": {"state": "DECLARED", "activation": "POST_V1_MEASURED_CANARY_GATED", "productionProven": false, "note": "The current resolved creative-contract/style-profile foundation is implemented and tested separately above. This row refers to the later analytics/competitor/performance-learning adaptive director described in AFTER_AUTONOMY_V1.md."},
+    "operator-read-model-ui": {"state": "DECLARED", "activation": "POST_PRODUCTION_PROOF_CANARY_GATED", "productionProven": false},
+    "multi-channel-workspace-management": {"state": "DECLARED", "activation": "MEASURED_CONCURRENT_CHANNEL_NEED_REQUIRED", "productionProven": false},
     "second-orchestration-framework": {"state": "CLOSED", "activation": "REJECTED_DUPLICATIVE", "productionProven": false},
     "second-database": {"state": "CLOSED", "activation": "REJECTED_WITHOUT_MEASURED_NEED", "productionProven": false},
     "parallel-semantic-qa-authority": {"state": "CLOSED", "activation": "REJECTED_DUPLICATIVE", "productionProven": false}

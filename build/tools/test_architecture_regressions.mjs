@@ -232,7 +232,7 @@ for(const field of ["agent","command","evidence","next","updatedAt"])assert(stag
 assert(/Wassup Doc/.test(sync)&&!/Webber hyper|Herzchild hyper/.test(sync),"suite sync scope must remain Wassup Doc only");
 assert(!/"\.env"/.test(sync),"suite sync must never overwrite project-local credentials");
 
-const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:work-orders","test:architecture","test:zero-touch","test:gates","test:grocery","test:blueprint","test:sfx","test:transcript","test:cost","test:sweep","test:schema","test:cue","test:review","test:corpus","test:frontier","test:lexical","test:router","test:flow","test:editorial","test:render-input","test:render-bridge","test:item-structure","test:timestamp-authority","resume","credentials","credentials:status","skills:check","voices","lint:architecture"]);
+const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:work-orders","test:architecture","test:zero-touch","test:gates","test:grocery","test:blueprint","test:sfx","test:transcript","test:cost","test:sweep","test:schema","test:cue","test:review","test:corpus","test:frontier","test:lexical","test:router","test:flow","test:editorial","test:render-input","test:render-bridge","test:item-structure","test:timestamp-authority","test:production-proof","proof:production","resume","credentials","credentials:status","skills:check","voices","lint:architecture"]);
 for(const [name,command] of Object.entries(scripts))if(!/stage_runner\.mjs/.test(command)&&!allowedDirect.has(name)&&!/^powershell /.test(command))assert.fail(`production package route is not atomic-stage wrapped: ${name}=${command}`);
 
 // Defect 011 architecture contract: every persistent-supervisor stage in the real
@@ -712,4 +712,6 @@ assert.equal(s29.script,"delivery:finalize");assert(!read("build/tools/delivery_
 assert(/PIPELINE_RESET_TOKEN/.test(read("build/tools/reset_episode.mjs"))&&/PRODUCTION_AGENT/.test(read("build/tools/final_acceptance.mjs")),"destructive reset authorization must remain separately protected");
 assert(!blueprint.match(/\| S(?:2[5-9]|30) \|[^\n]*(?:Give user|have user rerun|user says the render passes)/i),"active blueprint retains a downstream human bridge");
 assert(GATE_FILES_HARDCODED.includes("build/tools/lib/delivery_integrity.mjs"),"delivery integrity helper must be HARDCODED");
+for(const productionProofControl of ["build/audit/production_readiness_registry.json","build/tools/lib/production_proof.mjs","build/tools/production_promotion_gate.mjs","build/tools/test_production_promotion_gate.mjs"])
+  assert(GATE_FILES_HARDCODED.includes(productionProofControl),`${productionProofControl} controls PRODUCTION_PROVEN promotion and must remain HARDCODED`);
 console.log(`TQP ARCHITECTURE REGRESSION PASS: ${GATE_FILES.length} gate files, ${contracts.contracts} provider contracts, ${contracts.adapters} adapters, mode-first, shell-safe execution, handoff guards, pending providers, retired local transcription, and the ${routing.models.productionCeiling} production model ceiling verified.`);

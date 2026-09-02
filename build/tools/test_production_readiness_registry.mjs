@@ -30,6 +30,23 @@ assert.deepEqual(registry.pipeline.expectedStageRange, [1, 30]);
 assert.equal(registry.pipeline.executionMapIsAuthority, true);
 assert.equal(registry.pipeline.offlineContractState, "TESTED");
 assert.equal(registry.pipeline.fullEpisodeProductionState, "NOT_YET_PROVEN", "offline tests must not be mislabeled as a completed real S01-S30 episode");
+assert.deepEqual(registry.pipeline.requiredProofBeforeProductionProven, {
+  completeEpisodes: 3,
+  distinctContexts: 2,
+  manualStateEdits: 0,
+  normalSourceEdits: 0,
+  unboundedRetries: 0,
+  falseCompletion: 0,
+  acceptedProgressRegression: 0,
+}, "PRODUCTION_PROVEN threshold must remain three real episodes/two contexts with zero integrity exceptions");
+assert.deepEqual(registry.pipeline.promotionGate, {
+  command: "npm run proof:production",
+  evidenceRoot: "production/completed",
+  prospectiveEvidenceRequired: true,
+  syntheticQualificationAccepted: false,
+  mutatesLifecycleState: false,
+}, "promotion gate must remain prospective, synthetic-excluding, and observational");
+assert.equal(pkg.scripts?.["proof:production"], "node build/tools/production_promotion_gate.mjs", "production proof must be package-reachable through the protected evaluator");
 assert.equal(registry.capabilities["semantic-frame-qa-s27"].state, "TESTED", "S27 semantic QA is implemented/tested, not a deferred capability");
 
 // Portability foundations that are already code-backed must not be mislabeled as the future
@@ -40,6 +57,10 @@ for (const id of ["domain-strategy-dispatch", "resolved-creative-contract", "sty
 }
 assert.equal(registry.capabilities["adaptive-creative-director"].state, "DECLARED");
 assert.equal(registry.capabilities["adaptive-creative-director"].activation, "POST_V1_MEASURED_CANARY_GATED");
+assert.equal(registry.capabilities["operator-read-model-ui"].state, "DECLARED", "operator UI must remain adoption-gated until real production proof");
+assert.equal(registry.capabilities["operator-read-model-ui"].activation, "POST_PRODUCTION_PROOF_CANARY_GATED");
+assert.equal(registry.capabilities["multi-channel-workspace-management"].state, "DECLARED", "a profile/channel registry must not pre-empt the current per-project channel boundary");
+assert.equal(registry.capabilities["multi-channel-workspace-management"].activation, "MEASURED_CONCURRENT_CHANNEL_NEED_REQUIRED");
 for (const id of ["transition-policy", "audio-event-policy", "narrative-intelligence-policy", "presenter-mode-policy"]) {
   assert.equal(registry.capabilities[id].state, "IMPLEMENTED", `${id} must be tracked truthfully as installed contract data until a production consumer proves more`);
   assert.equal(registry.capabilities[id].productionProven, false);
@@ -76,5 +97,8 @@ assert.doesNotMatch(migration, /wired as tier-2 arbitration/i, "stale TwelveLabs
 const afterV1 = read("AFTER_AUTONOMY_V1.md");
 assert.match(afterV1, /Nothing here is in flight/i, "post-V1 roadmap must keep adoption-gated work out of the current production release");
 assert.match(afterV1, /No new architectural work without evidence from a failing fixture or a real canary/i, "deferred capabilities require a failing fixture or measured canary, not speculative installation");
+const phase2 = read("build/audit/PHASE2_OPERATOR_ARCHITECTURE.md");
+assert.match(phase2, /no HTTP\s+server, no second database, no second orchestration framework/i, "Phase-2 plan must not create a parallel authority before adoption");
+assert.match(phase2, /one channel\s+context per workspace root/i, "Phase-2 channel management must preserve the current per-project profile boundary until measured concurrency need exists");
 
 console.log("test_production_readiness_registry: PASS (contiguous S01-S30 routes, truthful creative/portability lifecycle state, tooling-roadmap agreement, package reachability, external-gateway qualification boundary)");
