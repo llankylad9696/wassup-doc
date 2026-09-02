@@ -62,8 +62,12 @@ function generateQualificationAudio(target, durationSeconds = 90) {
 
 function materializeQualificationFixture(episode) {
   const specPath = path.join(ROOT, "build", "fixtures", "countdown_three.json");
-  const generator = path.join(ROOT, "build", "tools", "make_fixture_episode.mjs");
-  const result = spawnSync(process.execPath, [generator, "--spec", specPath, "--episode", episode, "--force"], {
+  // make_fixture_episode.mjs is protected by stage-context capability checks and must only be
+  // reached through the documented npm wrapper. A direct Node spawn bypasses stage_runner's fresh
+  // capability/heartbeat/direct-parent binding and correctly fails closed on clean hosted compute.
+  const npmCommand = process.platform === "win32" ? "npm.cmd" : "npm";
+  const specArg = path.relative(ROOT, specPath).replaceAll("\\", "/");
+  const result = spawnSync(npmCommand, ["run", "fixture", "--", "--spec", specArg, "--episode", episode, "--force"], {
     cwd: ROOT,
     encoding: "utf8",
     shell: false,
