@@ -20,6 +20,12 @@ import {assertCommittedQualificationProfile,qualificationChannelProfile} from ".
   const preflightFile = path.join(process.cwd(), "build", "tools", "preflight.mjs");
   const syntax = spawnSync(process.execPath, ["--check", preflightFile], { encoding: "utf8" });
   assert.equal(syntax.status, 0, syntax.stderr || syntax.stdout);
+
+  const mediaPreflightFile = path.join(process.cwd(), "build", "tools", "preflight_media_sources.mjs");
+  const mediaPreflightSource = fs.readFileSync(mediaPreflightFile, "utf8");
+  assert.match(mediaPreflightSource, /const fixtureRun=isFixtureEpisode\(EPISODE\)/);
+  assert.match(mediaPreflightSource, /fixtureRun\s*\? \{essential:new Set\(\[FIXTURE_PROVIDER_ID\]\)/);
+  assert.match(mediaPreflightSource, /const coverage=fixtureRun\s*\? \{ok:failures===0,uncovered:\[\]\}/);
 }
 
 const fixtureEpisode = ["EP", "901"].join("");
