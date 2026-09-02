@@ -28,6 +28,7 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { autoLogInvocation } from "./lib/invocation_log.mjs";
 import { assertFixtureEpisode, stampSynthetic } from "./lib/fixture_episode.mjs";
 import { canonicalTranscriptPath } from "./lib/transcript_path.mjs";
+import { materializeFixtureSourceDocuments } from "./lib/fixture_source_documents.mjs";
 verifyGateIntegrity("make_fixture_episode.mjs");
 autoLogInvocation("make_fixture_episode.mjs", process.argv.slice(2));
 
@@ -243,16 +244,24 @@ for (const item of (spec.media || [])) {
   console.log(`  ${rel(file)} <- corpus (${entry.width}x${entry.height}, ${(bytes.length / 1024).toFixed(0)} KB)`);
 }
 
+// Source-document rungs are a real production class. Qualification must exercise that class rather
+// than silently coercing it to an ordinary photo or weakening the comparative floor. These PNGs are
+// deterministic, visibly labelled source notes derived only from the synthetic scenario itself.
+// They therefore prove document acquisition/review/materialization mechanics without pretending to
+// be external evidence. Real episodes can never reach fixture-local (HARDCODED reserved-range guard).
+const sourceDocuments = await materializeFixtureSourceDocuments({ root: ROOT, mediaDir, episode: EP, spec, lines });
+assets.push(...sourceDocuments);
+console.log(`  wrote ${sourceDocuments.length} synthetic source-document fixture artifact(s)`);
+
 // ── 4. The manifest and review ledger the sourcing/review stages would have written ──
-// RIGHTS ARE PER ASSET, AND THEY ARE TRUE (2026-08-07). Earlier every asset was stamped
-// "synthetic-fixture-no-rights", which was honest while the media was fabricated. The media is now
-// real Pexels footage, so that string would be the false claim instead -- and it would also be
-// conflating two different things.
+// RIGHTS ARE PER ASSET, AND THEY ARE TRUE. Frozen provider media keeps its recorded provider
+// licence; the deterministic source-note documents above are fixture-authored and explicitly CC0.
+// Neither the episode's synthetic status nor a neighbouring asset can manufacture a rights claim.
 //
 // The EPISODE is synthetic: its narrative, its claims, its timings, its beats. SYNTHETIC_MARKER
 // says exactly that, and still does. RIGHTS belong to an individual asset, and travel with it.
-// Keeping them separate is what lets future fixture asset classes coexist -- real-reviewed,
-// generated, document, archive, vertical, deliberately-corrupt, near-duplicate -- without
+// Keeping them separate is what lets fixture asset classes coexist -- frozen provider media,
+// scenario-bound documents, archive, vertical, deliberately-corrupt, near-duplicate -- without
 // overloading one marker to mean provenance, licensing and scenario all at once.
 writeJson(path.join(ROOT, "assets", "fixtures", EP, "history_manifest.json"), stampSynthetic({
   episode: EP,
@@ -278,7 +287,7 @@ writeJson(path.join(ROOT, "assets", "fixtures", EP, "history_manifest.json"), st
     // inert -- the exact condition verify_media_review.mjs refuses.
     subject: a.subject,
   })),
-}, { episode: EP, note: "synthetic EPISODE (fabricated narrative, claims and timings) built on REAL media -- each asset's provider, source record and licence above are truthful and belong to that asset, not to the episode" }));
+}, { episode: EP, note: "synthetic EPISODE (fabricated narrative, claims and timings) built on a mixed fixture corpus: frozen real provider media plus visibly labelled synthetic source-document artifacts derived only from this scenario; every asset records its own truthful provenance and rights basis" }));
 
 writeJson(path.join(ROOT, "assets", "fixtures", EP, "media_review_ledger.json"), stampSynthetic({
   episode: EP,

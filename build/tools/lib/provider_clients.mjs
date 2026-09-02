@@ -924,7 +924,12 @@ function fixtureLicenceToken(asset) {
   // Plain text comparison rather than a built regex: the manifest is data, and interpolating it into
   // a pattern would both mis-escape (`\s` collapses to `s` in a template literal) and let a source
   // name carrying regex metacharacters change what is being asked.
-  const normalized = recorded.toLowerCase().replace(/\s+/g, " ");
+  const normalized = recorded.toLowerCase().replace(/\s+/g, " ").trim();
+  // Fixture-generated source documents are authored by this repository solely for the reserved
+  // synthetic campaign and explicitly dedicated CC0. Preserve that exact open-rights token instead
+  // of manufacturing a provider-shaped licence. This is fixture-local only; real providers never
+  // enter this adapter.
+  if (["cc0", "public-domain", "cc-by", "cc-by-sa"].includes(normalized)) return normalized;
   if (source && (normalized.includes(`${source} license`) || normalized.includes(`${source} licence`))) return `${source}-license`;
   return "synthetic-fixture-no-rights";
 }

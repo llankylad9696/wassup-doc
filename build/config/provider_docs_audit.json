@@ -350,11 +350,12 @@
       "status": "verified",
       "docs": [
         "build/tools/lib/fixture_episode.mjs",
-        "build/tools/make_fixture_episode.mjs"
+        "build/tools/make_fixture_episode.mjs",
+        "build/tools/lib/fixture_source_documents.mjs"
       ],
       "rules": [
         "no network, no credentials, no rate limit -- reads local files indexed by a fixture manifest",
-        "refuses any episode outside the reserved synthetic range; its assets carry NO rights",
+        "refuses any episode outside the reserved synthetic range; frozen provider media preserves its recorded rights while deterministic scenario source documents are visibly fixture-labelled and CC0",
         "lowest registry priority so it can never outrank a real provider",
         "ranks by query-term overlap against each asset's subject; a manifest missing subject makes every candidate score zero and degrades the search to alphabetical order, which hands every beat the same list and makes the downstream review inert -- exactly the condition verify_media_review.mjs refuses (found and fixed 2026-08-07)",
         "returns absolute local paths in downloadUrl, the shape library-reuse candidates already use, so no change to the download path was needed"

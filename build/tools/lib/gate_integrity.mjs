@@ -438,6 +438,7 @@ export const GATE_FILES_HARDCODED = [
   // synthetic stamp, and the check that rejects synthetic evidence in a real episode all live
   // here. The generator that calls it is AUTO -- see the note beside it in GATE_FILES_AUTO.
   "build/tools/lib/fixture_episode.mjs",
+  "build/tools/lib/fixture_source_documents.mjs",
   "build/tools/validate_architecture.mjs",
   "build/tools/prepare_grocery_episode.mjs",
   // Defect 003 intake ownership, its byte-safety proof, and startup no-repeat proof are
