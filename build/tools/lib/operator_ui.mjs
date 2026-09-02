@@ -125,7 +125,8 @@ function render() {
   const profile=state.profilePack||{}; text(byId("profile"), "Workspace: "+(profile.workspace&&profile.workspace.valid?"valid":"not initialized/invalid")+" · real canary: "+((profile.realCanary&&profile.realCanary.status)||"NOT_YET_PROVEN"));
   const perf=state.performanceLearning||{}; text(byId("performance"), "Status: "+(perf.status||"NO_EVIDENCE")+(perf.sample?" · mature videos: "+(perf.sample.matureVideos||0):""));
   text(byId("actionStatus"), state.actions.enabled?"Actions enabled for the sole unfinished canonical job.":state.actions.reason);
-  byId("runOnce").disabled=!state.actions.enabled; byId("refreshCursor").disabled=!state.actions.enabled; byId("adopt").disabled=state.adoption.accepted===true;
+  byId("runOnce").disabled=!state.actions.enabled; byId("refreshCursor").disabled=!state.actions.enabled; byId("adopt").disabled=false;
+  document.body.dataset.snapshotSha256=state.snapshot.snapshotSha256;
   renderJobs(state.snapshot.jobs);
   const blockers=byId("blockers"); blockers.replaceChildren(); const ul=document.createElement("ul"); (state.goal.blockers||[]).forEach(row=>{const li=document.createElement("li");text(li,row.id+": "+row.detail);ul.append(li);}); blockers.append(ul);
 }
@@ -138,7 +139,7 @@ async function command(name) {
 }
 async function adopt() {
   if(!state) return;
-  const response=await fetch("/api/adopt",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expectedSnapshotSha256:state.snapshot.snapshotSha256,acknowledged:true})}); const payload=await response.json(); text(byId("output"),JSON.stringify(payload,null,2)); await load();
+  const response=await fetch("/api/adopt",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({expectedSnapshotSha256:state.snapshot.snapshotSha256,activated:true})}); const payload=await response.json(); text(byId("output"),JSON.stringify(payload,null,2)); await load();
 }
 byId("refresh").addEventListener("click",()=>load().catch(error=>text(byId("output"),error.message)));
 byId("runOnce").addEventListener("click",()=>command("run-once").catch(error=>text(byId("output"),error.message)));
@@ -209,7 +210,7 @@ export function createOperatorUiServer({
       }
       if (req.method === "POST" && url.pathname === "/api/adopt") {
         const request = await readJsonBody(req);
-        const receipt = adoptionRecorder({root, expectedSnapshotSha256: request.expectedSnapshotSha256, clientAcknowledged: request.acknowledged === true, serverInstanceId});
+        const receipt = adoptionRecorder({root, expectedSnapshotSha256: request.expectedSnapshotSha256, pageControlActivated: request.activated === true, serverInstanceId});
         return send(res, 200, {ok: true, receipt});
       }
       return send(res, 404, {ok: false, error: "not found"});

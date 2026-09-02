@@ -90,10 +90,10 @@ try {
   assert.equal(commandResponse.status, 200);
   assert.deepEqual(capturedCommand, command, "HTTP command surface must pass the optimistic request unchanged to existing operator_control authority");
 
-  const adoptionResponse = await fetch(`${listening.url}api/adopt`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({expectedSnapshotSha256: SNAPSHOT, acknowledged: true})});
+  const adoptionResponse = await fetch(`${listening.url}api/adopt`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({expectedSnapshotSha256: SNAPSHOT, activated: true})});
   assert.equal(adoptionResponse.status, 200);
   assert.equal(capturedAdoption.expectedSnapshotSha256, SNAPSHOT);
-  assert.equal(capturedAdoption.clientAcknowledged, true);
+  assert.equal(capturedAdoption.pageControlActivated, true);
   assert.match(capturedAdoption.serverInstanceId, /^operator-ui-/);
 
   const wrongType = await fetch(`${listening.url}api/command`, {method: "POST", headers: {"Content-Type": "text/plain"}, body: "{}"});
@@ -115,7 +115,18 @@ try {
     root: temp,
     expectedSnapshotSha256: SNAPSHOT,
     serverInstanceId: "operator-ui-test-instance",
-    clientAcknowledged: true,
+    pageControlActivated: true,
+    headlessAcceptance: {
+      protocol: "puppeteer-core-hyperframes-chrome-v1",
+      renderedCanonicalSections: true,
+      refreshRoundTrip: true,
+      adoptionHttpRoundTrip: true,
+      runOnceClicked: false,
+      productionEligibleAtAcceptance: false,
+      browserExecutableSha256: "3".repeat(64),
+      browserVersion: "HeadlessChrome/152.0.0.0",
+      browserSource: "unit-test",
+    },
     now: () => "2026-09-02T19:50:00.000Z",
     snapshotProvider: () => ({snapshotSha256: SNAPSHOT}),
     head: HEAD,

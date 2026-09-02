@@ -6,11 +6,16 @@ import {projectOperatorState} from "./operator_control.mjs";
 
 export const OPERATOR_UI_ACCEPTANCE_RECEIPT = "build/runtime/acceptance/build1-goal/operator-ui.json";
 export const OPERATOR_UI_ADOPTION_PROTOCOL = "loopback-http-ui-v1";
+export const OPERATOR_UI_HEADLESS_ACCEPTANCE_PROTOCOL = "puppeteer-core-hyperframes-chrome-v1";
 export const OPERATOR_UI_EVIDENCE_PATHS = Object.freeze([
   "build/tools/lib/operator_ui.mjs",
   "build/tools/lib/operator_ui_adoption.mjs",
+  "build/tools/lib/operator_ui_acceptance.mjs",
   "build/tools/operator_ui.mjs",
+  "build/tools/operator_ui_acceptance.mjs",
   "build/tools/lib/operator_control.mjs",
+  "build/tools/lib/build1_goal_completion.mjs",
+  "build/tools/test_operator_ui_acceptance.mjs",
   "build/audit/production_readiness_registry.json",
   "package.json",
 ]);
@@ -50,7 +55,7 @@ function evidenceBindings(root) {
   });
 }
 
-function assertUiSourcesAtHead(root) {
+export function assertOperatorUiSourcesAtHead(root) {
   for (const relative of OPERATOR_UI_EVIDENCE_PATHS) {
     const tracked = git(root, ["ls-files", "--error-unmatch", "--", relative]);
     if (tracked.status !== 0) throw new Error(`operator UI adoption refused because protected UI/control source is not committed at HEAD: ${relative}`);
@@ -68,7 +73,7 @@ export function validateOperatorUiAdoptionReceipt({root = process.cwd(), receipt
   const failures = [];
   if (!doc || doc.schemaVersion !== 1 || doc.kind !== "operator-ui-usable-end-state" || doc.status !== "PASS") failures.push("operator UI adoption receipt is missing or malformed");
   if (doc?.adoption?.protocol !== OPERATOR_UI_ADOPTION_PROTOCOL) failures.push("operator UI adoption protocol is missing or invalid");
-  if (doc?.adoption?.clientAcknowledged !== true) failures.push("operator UI adoption requires explicit browser acknowledgement");
+  if (doc?.adoption?.pageControlActivated !== true) failures.push("operator UI adoption requires the page adoption control to be activated");
   if (doc?.adoption?.productionProven !== false) failures.push("operator UI adoption receipt may never claim production-proven state");
   if (!SHA256_RE.test(String(doc?.adoption?.snapshotSha256 || ""))) failures.push("operator UI adoption is not bound to a canonical operator snapshot hash");
   if (!String(doc?.adoption?.serverInstanceId || "").match(/^[A-Za-z0-9._:-]{8,160}$/)) failures.push("operator UI adoption server instance identity is malformed");
@@ -76,6 +81,14 @@ export function validateOperatorUiAdoptionReceipt({root = process.cwd(), receipt
   if (!Array.isArray(doc?.checks) || !doc.checks.length || doc.checks.some(check => check?.status !== "PASS")) failures.push("operator UI adoption deterministic check set is incomplete");
   if (!COMMIT_RE.test(String(doc?.gitHead || ""))) failures.push("operator UI adoption is not bound to a Git commit");
   if (head && String(doc?.gitHead || "").toLowerCase() !== String(head).toLowerCase()) failures.push("operator UI adoption is not bound to current exact HEAD");
+  const browser = doc?.headlessAcceptance;
+  if (browser?.protocol !== OPERATOR_UI_HEADLESS_ACCEPTANCE_PROTOCOL) failures.push("operator UI acceptance is missing the deterministic headless-browser protocol");
+  if (browser?.renderedCanonicalSections !== true) failures.push("operator UI acceptance did not verify canonical Goal/ProfilePack/Performance/Jobs/Blockers rendering");
+  if (browser?.refreshRoundTrip !== true) failures.push("operator UI acceptance did not verify the Refresh HTTP round trip");
+  if (browser?.adoptionHttpRoundTrip !== true) failures.push("operator UI acceptance did not verify the adoption-control HTTP round trip");
+  if (browser?.runOnceClicked !== false) failures.push("operator UI acceptance must not click guarded run-once");
+  if (!SHA256_RE.test(String(browser?.browserExecutableSha256 || ""))) failures.push("operator UI acceptance is not bound to an installed browser executable");
+  if (!String(browser?.browserVersion || "").trim()) failures.push("operator UI acceptance has no observed browser version");
   const expectedPaths = [...OPERATOR_UI_EVIDENCE_PATHS].sort();
   const actualPaths = (doc?.evidence || []).map(row => String(row?.path || "").replaceAll("\\", "/")).sort();
   if (JSON.stringify(expectedPaths) !== JSON.stringify(actualPaths)) failures.push("operator UI adoption must bind exactly the protected UI/control evidence set");
@@ -95,19 +108,23 @@ export function recordOperatorUiAdoption({
   root = process.cwd(),
   expectedSnapshotSha256,
   serverInstanceId,
-  clientAcknowledged = false,
+  pageControlActivated = false,
+  headlessAcceptance = null,
   now = () => new Date().toISOString(),
   snapshotProvider = projectOperatorState,
   head = null,
   requireHeadAlignment = true,
 } = {}) {
-  if (clientAcknowledged !== true) throw new Error("operator UI adoption requires explicit client acknowledgement");
+  if (pageControlActivated !== true) throw new Error("operator UI adoption requires the page adoption control to be activated");
+  if (headlessAcceptance?.protocol !== OPERATOR_UI_HEADLESS_ACCEPTANCE_PROTOCOL || headlessAcceptance?.renderedCanonicalSections !== true || headlessAcceptance?.refreshRoundTrip !== true || headlessAcceptance?.runOnceClicked !== false || !SHA256_RE.test(String(headlessAcceptance?.browserExecutableSha256 || "")) || !String(headlessAcceptance?.browserVersion || "").trim()) {
+    throw new Error("operator UI adoption requires deterministic headless-browser acceptance evidence");
+  }
   if (!String(serverInstanceId || "").match(/^[A-Za-z0-9._:-]{8,160}$/)) throw new Error("operator UI adoption requires a valid server instance identity");
   const snapshot = snapshotProvider({root});
   if (!SHA256_RE.test(String(expectedSnapshotSha256 || "")) || expectedSnapshotSha256 !== snapshot.snapshotSha256) throw new Error("operator UI adoption refused because the optimistic snapshot hash is stale or unbound");
   const gitHead = String(head || currentOperatorUiGitHead(root) || "").toLowerCase();
   if (!COMMIT_RE.test(gitHead)) throw new Error("operator UI adoption requires a current Git HEAD");
-  if (requireHeadAlignment) assertUiSourcesAtHead(root);
+  if (requireHeadAlignment) assertOperatorUiSourcesAtHead(root);
   const evidence = evidenceBindings(root);
   const observedAt = now();
   if (!Number.isFinite(Date.parse(observedAt))) throw new Error("operator UI adoption clock returned an invalid timestamp");
@@ -118,17 +135,23 @@ export function recordOperatorUiAdoption({
     gitHead,
     truthBoundary: "Observed loopback UI adoption only. This receipt never marks the UI or engine PRODUCTION_PROVEN and cannot replace real production/ProfilePack/performance proof.",
     checks: [
-      {id: "loopback-browser-acknowledged", status: "PASS"},
+      {id: "headless-browser-rendered-canonical-sections", status: "PASS"},
+      {id: "refresh-http-roundtrip", status: "PASS"},
+      {id: "adoption-control-http-roundtrip", status: "PASS"},
       {id: "canonical-operator-snapshot-bound", status: "PASS"},
       {id: "guarded-command-surface-only", status: "PASS"},
     ],
     evidence,
+    headlessAcceptance: {
+      ...headlessAcceptance,
+      adoptionHttpRoundTrip: true,
+    },
     adoption: {
       protocol: OPERATOR_UI_ADOPTION_PROTOCOL,
       observedAt,
       serverInstanceId,
       snapshotSha256: snapshot.snapshotSha256,
-      clientAcknowledged: true,
+      pageControlActivated: true,
       productionProven: false,
     },
   };

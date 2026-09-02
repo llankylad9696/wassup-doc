@@ -1,7 +1,7 @@
 # Phase-2 operator / channel architecture — adoption-gated plan
 
-Status: **backend contracts and loopback operator UI implemented/tested; live adoption and real
-canaries still gated**. The durable-state projector, guarded command adapter, browser projection,
+Status: **backend contracts and loopback operator UI implemented/tested; deterministic browser
+acceptance and real canaries remain separate gates**. The durable-state projector, guarded command adapter, browser projection,
 ProfilePack bootstrap contract and channel performance-learning contract now exist. This document
 does not claim that the UI has been used/adopted on a real run, that a real new-channel canary has
 passed, or that the engine is production-proven.
@@ -51,10 +51,13 @@ ProfilePack canary state and performance-learning state, and forwards `run-once`
 requests unchanged to the existing guarded operator command API with the visible optimistic snapshot
 hash. It does not write job, cursor, gate, proof or delivery state directly.
 
-`build/tools/lib/operator_ui_adoption.mjs` owns a separate hash-bound adoption receipt written only
-after an explicit loopback browser acknowledgement against the current snapshot. That receipt always
-records `productionProven:false`; unit/contract tests cannot turn it into production proof, and the
-whole-goal verifier independently rechecks its protected source bindings.
+`build/tools/lib/operator_ui_adoption.mjs` owns a separate hash-bound acceptance receipt. A manual
+page acknowledgement is deliberately insufficient. `npm run operator:ui:accept` launches the
+already-installed HyperFrames chrome-headless-shell through `puppeteer-core`, renders canonical
+Goal/ProfilePack/Performance/Jobs/Blockers state from `/api/state`, clicks Refresh, then activates the
+page adoption control and observes the receipt through `/api/adopt`. The receipt binds the browser
+executable hash plus exact committed UI/control bytes/current HEAD and always records
+`productionProven:false`; unit/contract tests cannot turn it into production proof.
 
 `build/tools/lib/profile_pack.mjs` validates a portable ProfilePack against the shared channel schema
 and creative resolver, then initializes only the per-workspace channel profile/intelligence files.

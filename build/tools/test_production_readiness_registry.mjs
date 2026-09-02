@@ -64,11 +64,11 @@ assert.equal(registry.capabilities["adaptive-creative-director"].activation, "PO
 assert.equal(registry.capabilities["operator-control-backend"].state, "TESTED");
 assert.equal(registry.capabilities["operator-control-backend"].activation, "POST_PRODUCTION_PROOF_CANARY_GATED");
 assert.equal(registry.capabilities["operator-read-model-ui"].state, "TESTED", "operator UI contract is implemented/tested but live adoption remains a separate acceptance condition");
-assert.equal(registry.capabilities["operator-read-model-ui"].activation, "LIVE_OPERATOR_ADOPTION_REQUIRED");
+assert.equal(registry.capabilities["operator-read-model-ui"].activation, "DETERMINISTIC_HEADLESS_BROWSER_ACCEPTANCE_REQUIRED");
 assert.equal(registry.capabilities["operator-read-model-ui"].productionProven, false, "unit/UI contract tests may never self-promote the operator surface");
 assert.equal(registry.capabilities["multi-channel-workspace-management"].state, "DECLARED", "a profile/channel registry must not pre-empt the current per-project channel boundary");
 assert.equal(registry.capabilities["multi-channel-workspace-management"].activation, "MEASURED_CONCURRENT_CHANNEL_NEED_REQUIRED");
-for (const script of ["operator:state","operator:command","operator:ui","operator:ui:adoption","profilepack:validate","profilepack:init","profilepack:verify","profilepack:canary","performance:ingest","performance:reduce","performance:decision","test:phase2-backend","test:operator-ui"]) {
+for (const script of ["operator:state","operator:command","operator:ui","operator:ui:adoption","operator:ui:accept","profilepack:validate","profilepack:init","profilepack:verify","profilepack:canary","performance:ingest","performance:reduce","performance:decision","test:phase2-backend","test:operator-ui","test:operator-ui-acceptance"]) {
   assert.ok(pkg.scripts?.[script], `${script} must be package-reachable`);
 }
 for (const id of ["transition-policy", "audio-event-policy", "narrative-intelligence-policy", "presenter-mode-policy"]) {
