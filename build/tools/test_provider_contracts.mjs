@@ -187,6 +187,8 @@ export async function testProviderProbeDeadlineRegression(root = process.cwd()) 
   const fetchSource = readFileSync(path.join(root, "build", "tools", "fetch_history_media.mjs"), "utf8");
   assert(fetchSource.includes("preflight.coverageBasis===\"live-providers-only\"?null:priorCandidates") && fetchSource.includes("preflight.degraded.every"),
     "candidate acquisition must bind to live-only coverage when widening and permit only explicitly degraded nonessential routes");
+  assert(fetchSource.includes("coverage=isFixtureEpisode(declaredEpisode)?{ok:liveProviderIds.has(FIXTURE_PROVIDER_ID),covered:[],uncovered:[]}:assessProviderCoverage"),
+    "the candidate consumer must mirror the producer's reserved fixture-only coverage rule without changing real-episode provider coverage");
   const server = http.createServer((_request, response) => {
     response.writeHead(429, {"content-type":"application/json", "retry-after":"60"});
     response.end(JSON.stringify({error:"rate limited"}));
