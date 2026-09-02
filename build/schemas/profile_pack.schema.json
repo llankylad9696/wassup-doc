@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Wassup Doc ProfilePack",
+  "description": "Portable, channel-owned initialization data. Validation and initialization never edit universal engine source and never count as real production proof.",
+  "type": "object",
+  "required": ["schemaVersion", "kind", "packId", "channelId", "channel", "profileMarkdown", "intelligence", "evidence"],
+  "properties": {
+    "schemaVersion": {"type": "integer", "enum": [1]},
+    "kind": {"type": "string", "enum": ["wassup-doc-profile-pack"]},
+    "packId": {"type": "string", "minLength": 3, "pattern": "^[A-Za-z0-9._-]+$"},
+    "channelId": {"type": "string", "minLength": 3, "pattern": "^[A-Za-z0-9._-]+$"},
+    "channel": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {"name": {"type": "string", "minLength": 1}},
+      "additionalProperties": false
+    },
+    "profileMarkdown": {"type": "string", "minLength": 10},
+    "intelligence": {"type": "object"},
+    "evidence": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+  },
+  "additionalProperties": false
+}

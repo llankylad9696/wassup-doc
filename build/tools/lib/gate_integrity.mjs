@@ -58,6 +58,19 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/build1_goal_completion_gate.mjs",
   "build/tools/test_build1_goal_completion_gate.mjs",
   "build/audit/production_readiness_registry.json",
+  // Phase-2 backend contracts are allowed to exist before UI/canary activation, but their truth
+  // boundaries are protected: ProfilePack may not overwrite active channel state, performance
+  // learning may not fabricate/cross channels, and operator commands may not bypass promotion or
+  // canonical control-plane routes.
+  "build/schemas/profile_pack.schema.json",
+  "build/schemas/channel_performance_observation.schema.json",
+  "build/tools/lib/profile_pack.mjs",
+  "build/tools/profile_pack.mjs",
+  "build/tools/lib/channel_performance_learning.mjs",
+  "build/tools/channel_performance_learning.mjs",
+  "build/tools/lib/operator_control.mjs",
+  "build/tools/operator_control.mjs",
+  "build/tools/test_phase2_backend.mjs",
   "AGENTS.md",
   "CLAUDE.md",
   "PRODUCTION_MASTER.md",

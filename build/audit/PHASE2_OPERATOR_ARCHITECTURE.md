@@ -1,7 +1,9 @@
 # Phase-2 operator / channel architecture — adoption-gated plan
 
-Status: **planned, not activated**. This document does not claim that an operator UI exists or that
-the engine is production-proven.
+Status: **backend contracts implemented, UI/canary activation still gated**. The durable-state
+projector, guarded command adapter, ProfilePack bootstrap contract and channel performance-learning
+contract now exist. This document does not claim that a browser UI exists, that a real new-channel
+canary has passed, or that the engine is production-proven.
 
 ## Activation boundary
 
@@ -13,7 +15,7 @@ production-promotion gate adds the machine boundary for the real-canary part:
 npm run proof:production
 ```
 
-Until that gate returns `PRODUCTION_PROVEN_ELIGIBLE`, the correct implementation is **no HTTP
+Until that gate returns `PRODUCTION_PROVEN_ELIGIBLE`, the correct runtime posture remains **no HTTP
 server, no second database, no second orchestration framework, and no UI-owned production state**.
 Synthetic Build-1 qualification can exercise the contracts but can never satisfy this activation
 boundary.
@@ -32,6 +34,28 @@ The UI is a projection/command surface over existing state, not a new source of 
 | domain/style/presenter routing | `domain_strategies.json`, style-profile registry/files, presenter-mode policy | present registered choices; no pipeline forks |
 | production eligibility | `production/completed/*/job.json.state.productionProof` + `npm run proof:production` | show `NOT_YET_PROVEN` until the executable gate passes |
 | final delivery | S26-S30 evidence and completion bindings | read existing delivery truth; no UI-only “done” toggle |
+
+## Implemented backend boundary
+
+`build/tools/lib/operator_control.mjs` is the canonical read-model/command backend. Its snapshot is
+derived from existing job, lease, cursor, journal, channel and production-promotion authorities; it
+does not persist a second state model. Mutating commands require a matching optimistic snapshot
+hash, an eligible real production-promotion gate, exactly one unfinished canonical job, and then
+delegate to an existing package route. The adapter never edits job/cursor/gate/proof JSON itself.
+
+`build/tools/lib/profile_pack.mjs` validates a portable ProfilePack against the shared channel schema
+and creative resolver, then initializes only the per-workspace channel profile/intelligence files.
+It refuses active-workspace hot swaps and writes a hash-bound provenance receipt whose truth boundary
+explicitly says that initialization is not a real S0-S30 canary. `profilepack:canary` is the separate
+proof evaluator: it becomes eligible only when a completed real production-proof job embeds the same
+channel name, channel-profile hash, and channel-intelligence hash as the ProfilePack receipt.
+
+`build/tools/lib/channel_performance_learning.mjs` ingests only hash-bound normalized JSON YouTube
+analytics exports whose identity and metric values exactly match the typed observation and whose
+`channelId` matches the active ProfilePack. It keeps one channel-owned durable ledger, reduces the
+latest observation per video under the existing 10k-impressions-or-7-days / >=3-video sample rule,
+reports CTR, raw AVD, APV and early-retention evidence, and emits an advisory future-decision context.
+It never mutates the creative contract automatically.
 
 ## Minimal Phase-2 shape after activation
 
@@ -86,10 +110,9 @@ must satisfy all of the following:
 - destructive reset/final acceptance remains user-authorized maintenance, not a dashboard shortcut;
 - every command has a deterministic regression proving restart/idempotency and no false completion.
 
-## Why no backend server/scaffolding is added in Build-1
+## Why no backend server/database is added in Build-1
 
-The current repository already has the durable state needed for a future projector, while the
-governing adoption document says UI is not in flight. Adding an HTTP layer, channel registry, or
-database now would duplicate authority without a failing real canary. The production-promotion
-evidence/context contract is the only backend addition justified in this lane because it is required
-to decide when Phase 2 may truthfully begin.
+The backend contract is intentionally file/CLI-level so it can be regression-tested before UI
+activation without adding another authority. A later loopback HTTP/browser surface must call these
+same modules. Adding a database, channel registry or second orchestration namespace would still
+duplicate authority without measured need and remains forbidden.

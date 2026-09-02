@@ -1,0 +1,131 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {evaluateProfilePackRealCanary, initializeProfilePackWorkspace, validateProfilePackReceipt} from "./lib/profile_pack.mjs";
+import {channelPerformanceDecisionContext, ingestChannelPerformance, reduceChannelPerformance} from "./lib/channel_performance_learning.mjs";
+import {executeOperatorCommand, planOperatorCommand, projectOperatorState} from "./lib/operator_control.mjs";
+
+const repo = process.cwd();
+const sha = value => crypto.createHash("sha256").update(value).digest("hex");
+const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), "wassup-phase2-"));
+const copy = (root, relative) => {
+  const source = path.join(repo, relative), target = path.join(root, relative);
+  fs.mkdirSync(path.dirname(target), {recursive: true});
+  fs.cpSync(source, target, {recursive: true});
+};
+const put = (root, relative, value) => {
+  const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), {recursive: true});
+  fs.writeFileSync(file, typeof value === "string" || Buffer.isBuffer(value) ? value : `${JSON.stringify(value, null, 2)}\n`); return file;
+};
+assert.match(fs.readFileSync(path.join(repo, "build/tools/reset_episode.mjs"), "utf8"), /INTELLIGENCE_KEEP[^\n]*profile_pack_receipt\.json/, "episode reset must preserve cross-episode ProfilePack provenance");
+function engineRoot() {
+  const root = temp();
+  for (const rel of ["build/config", "build/style_profiles", "build/schemas", "production/SUPERVISOR_POLICY.json"]) copy(root, rel);
+  return root;
+}
+function pack(channelId = "phase2-channel", name = "Phase 2 Channel") {
+  return {
+    schemaVersion: 1,
+    kind: "wassup-doc-profile-pack",
+    packId: `${channelId}-pack-v1`,
+    channelId,
+    channel: {name},
+    profileMarkdown: `# Channel profile\n\n- Name: ${name}\n- Format: evidence-led explainer\n`,
+    intelligence: JSON.parse(fs.readFileSync(path.join(repo, "build/intelligence/channel_profile.json"), "utf8")),
+    evidence: ["real channel setup evidence must be supplied by the operator before a real canary"],
+  };
+}
+
+// ProfilePack: validates against the real channel schema/creative resolver, writes only channel-owned
+// data, binds exact output hashes, is idempotent, and never pretends initialization is a real canary.
+{
+  const root = engineRoot(), doc = pack(), bytes = Buffer.from(`${JSON.stringify(doc, null, 2)}\n`);
+  const synthetic = pack("synthetic-channel", "Synthetic Channel"); synthetic.intelligence = {...synthetic.intelligence, qualification: {synthetic: true}};
+  assert.throws(() => initializeProfilePackWorkspace({root, pack: synthetic}), /refuses synthetic qualification/i, "real ProfilePack bootstrap must not accept qualification fixture intelligence");
+  const engineBefore = sha(fs.readFileSync(path.join(root, "build/config/creative_contract_defaults.json")));
+  const receipt = initializeProfilePackWorkspace({root, pack: doc, packBytes: bytes, sourceLabel: "profiles/phase2.json", now: () => "2026-09-02T18:00:00.000Z"});
+  assert.equal(receipt.channelId, doc.channelId);
+  assert.equal(receipt.realCanaryProof, false);
+  assert.equal(validateProfilePackReceipt(root).ok, true);
+  assert.equal(evaluateProfilePackRealCanary({root}).eligible, false, "ProfilePack initialization alone must never be relabeled as a real canary");
+  assert.equal(sha(fs.readFileSync(path.join(root, "build/config/creative_contract_defaults.json"))), engineBefore, "ProfilePack initialization must not edit universal engine source");
+  const second = initializeProfilePackWorkspace({root, pack: doc, packBytes: bytes, sourceLabel: "profiles/phase2.json"});
+  assert.equal(second.packSha256, receipt.packSha256, "byte-identical ProfilePack initialization is idempotent");
+  put(root, "production/inbox/pending/job.json", {jobId: "pending", episode: "EP101"});
+  const other = pack("other-channel", "Other Channel");
+  assert.throws(() => initializeProfilePackWorkspace({root, pack: other}), /unfinished production work|incompatible/i, "ProfilePack cannot hot-swap an active workspace channel");
+  fs.rmSync(root, {recursive: true, force: true});
+}
+
+// Channel performance: every metric row is bound to an exact source export and active ProfilePack;
+// latest observations are reduced per video, cross-channel rows cannot enter or be consumed, and
+// recommendations remain advisory until the adoption gate is cleared.
+{
+  const root = engineRoot(), doc = pack();
+  initializeProfilePackWorkspace({root, pack: doc});
+  const observation = (index, overrides = {}) => {
+    const sourceRel = `production/analytics/raw/video-${index}.json`;
+    const base = {
+      schemaVersion: 1, kind: "youtube-performance-observation", channelId: doc.channelId,
+      videoId: `video-${index}`, publishedAt: "2026-08-01T00:00:00.000Z", observedAt: "2026-08-10T00:00:00.000Z",
+      metrics: {impressions: 12000, views: 4000, browseCtr: 0.04, averageViewDurationSec: 240, averagePercentageViewed: 0.30, retention30s: 0.58, retention60s: 0.49},
+    };
+    const evidence = {channelId: base.channelId, videoId: base.videoId, publishedAt: base.publishedAt, observedAt: base.observedAt, metrics: base.metrics};
+    const source = put(root, sourceRel, evidence);
+    return {...base, source: {kind: "youtube-analytics-export", path: sourceRel, sha256: sha(fs.readFileSync(source))}, ...overrides};
+  };
+  for (let i = 1; i <= 3; i++) assert.equal(ingestChannelPerformance({root, observation: observation(i)}).inserted, true);
+  const duplicate = observation(1);
+  assert.equal(ingestChannelPerformance({root, observation: duplicate}).inserted, false, "exact duplicate observations are idempotent");
+  const wrong = observation(4, {channelId: "foreign-channel"});
+  assert.throws(() => ingestChannelPerformance({root, observation: wrong}), /does not match.*ProfilePack/i);
+  const tampered = observation(5); fs.appendFileSync(path.join(root, tampered.source.path), "tamper\n");
+  assert.throws(() => ingestChannelPerformance({root, observation: tampered}), /hash mismatch/i, "unbound/fabricated analytics cannot enter the ledger");
+  const fabricated = observation(6); fabricated.metrics = {...fabricated.metrics, browseCtr: 0.9};
+  assert.throws(() => ingestChannelPerformance({root, observation: fabricated}), /do not match.*source export/i, "caller metrics cannot disagree with the hash-bound analytics source");
+  const reduced = reduceChannelPerformance({root});
+  assert.equal(reduced.status, "MEASURED_SAMPLE");
+  assert.equal(reduced.sample.matureVideos, 3);
+  assert.equal(reduced.signals.browseCtr.status, "LOW");
+  assert.equal(reduced.signals.averageViewDurationSec.status, "MEASURED");
+  assert.equal(reduced.signals.averageViewDurationSec.value, 240);
+  assert.equal(reduced.recommendations.length >= 3, true);
+  assert.throws(() => reduceChannelPerformance({root, channelId: "foreign-channel"}), /other than the active/i);
+  const decision = channelPerformanceDecisionContext({root});
+  assert.equal(decision.advisoryOnly, true);
+  assert.equal(decision.mayMutateCreativeContract, false);
+  assert.equal(decision.mayCrossChannel, false);
+  assert.equal(decision.activationBoundary, "POST_V1_MEASURED_CANARY_GATED");
+  fs.rmSync(root, {recursive: true, force: true});
+}
+
+// Operator backend: snapshot is a projection only; secret-bearing raw job fields are not exposed.
+// Mutations require exact snapshot binding + real production-promotion eligibility and delegate to
+// existing package routes through a shell-free launcher rather than editing state directly.
+{
+  const root = temp(); copy(root, "production/SUPERVISOR_POLICY.json");
+  put(root, "production/jobs/job-a/job.json", {jobId: "job-a", episode: "EP201", channel: "Operator Channel", state: {status: "claimed", lastProgressStage: "S07", warnings: ["SECRET=must-not-project"]}});
+  put(root, "production/completed/broken/job.json", "{not-json\n");
+  const eligible = () => ({status: "PRODUCTION_PROVEN_ELIGIBLE", eligible: true, counts: {qualifyingEpisodes: 3, distinctContexts: 2}, failures: []});
+  const ineligible = () => ({status: "NOT_YET_PROVEN", eligible: false, counts: {qualifyingEpisodes: 0, distinctContexts: 0}, failures: ["not proven"]});
+  const snapshot = projectOperatorState({root, promotionEvaluator: eligible, now: () => "2026-09-02T18:00:00.000Z"});
+  assert.equal(snapshot.jobs.length, 2);
+  assert.equal(snapshot.jobs.some(job => job.status === "unreadable" && job.jobId === "broken"), true, "operator projection must surface malformed durable job directories instead of silently hiding them");
+  assert.equal(JSON.stringify(snapshot).includes("must-not-project"), false, "operator projection must not expose arbitrary raw job warnings/secrets");
+  const request = {schemaVersion: 1, command: "run-once", expectedSnapshotSha256: snapshot.snapshotSha256, jobId: "job-a", episode: "EP201"};
+  const blockedSnapshot = projectOperatorState({root, promotionEvaluator: ineligible, now: () => "2026-09-02T18:00:00.000Z"});
+  assert.throws(() => planOperatorCommand({root, request: {...request, expectedSnapshotSha256: blockedSnapshot.snapshotSha256}, promotionEvaluator: ineligible}), /production-promotion gate/i);
+  const calls = [];
+  const launcher = {run: value => { calls.push(value); return {status: 0, stdout: "Authorization: Bearer top-secret-value", stderr: ""}; }};
+  const result = executeOperatorCommand({root, request, promotionEvaluator: eligible, launcher});
+  assert.equal(result.execution.ok, true);
+  assert.equal(result.execution.stdout.includes("top-secret-value"), false, "operator command output must be secret-redacted before reaching a UI client");
+  assert.deepEqual(calls, [{packageScript: "autopilot", argv: ["--once"]}], "guarded operator command delegates to the existing canonical package route");
+  assert.throws(() => planOperatorCommand({root, request: {...request, expectedSnapshotSha256: "0".repeat(64)}, promotionEvaluator: eligible}), /snapshot is stale/i);
+  fs.rmSync(root, {recursive: true, force: true});
+}
+
+console.log("test_phase2_backend: PASS (operator projection/guarded commands, ProfilePack provenance bootstrap, channel-attributed CTR/AVD learning anti-fabrication/isolation)");

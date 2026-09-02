@@ -55,12 +55,21 @@ assert.equal(registry.capabilities["semantic-frame-qa-s27"].state, "TESTED", "S2
 for (const id of ["domain-strategy-dispatch", "resolved-creative-contract", "style-profile-registry", "multilingual-language-routing", "spatial-visual-policy", "cross-context-portability"]) {
   assert.equal(registry.capabilities[id].state, "TESTED", `${id} is an installed/tested V1 foundation, not a merely declared future idea`);
 }
-assert.equal(registry.capabilities["adaptive-creative-director"].state, "DECLARED");
+assert.equal(registry.capabilities["profilepack-new-channel-bootstrap"].state, "TESTED");
+assert.equal(registry.capabilities["profilepack-new-channel-bootstrap"].activation, "REAL_NEW_CHANNEL_CANARY_REQUIRED");
+assert.equal(registry.capabilities["channel-performance-learning"].state, "TESTED");
+assert.equal(registry.capabilities["channel-performance-learning"].activation, "POST_V1_MEASURED_CANARY_GATED");
+assert.equal(registry.capabilities["adaptive-creative-director"].state, "TESTED");
 assert.equal(registry.capabilities["adaptive-creative-director"].activation, "POST_V1_MEASURED_CANARY_GATED");
+assert.equal(registry.capabilities["operator-control-backend"].state, "TESTED");
+assert.equal(registry.capabilities["operator-control-backend"].activation, "POST_PRODUCTION_PROOF_CANARY_GATED");
 assert.equal(registry.capabilities["operator-read-model-ui"].state, "DECLARED", "operator UI must remain adoption-gated until real production proof");
 assert.equal(registry.capabilities["operator-read-model-ui"].activation, "POST_PRODUCTION_PROOF_CANARY_GATED");
 assert.equal(registry.capabilities["multi-channel-workspace-management"].state, "DECLARED", "a profile/channel registry must not pre-empt the current per-project channel boundary");
 assert.equal(registry.capabilities["multi-channel-workspace-management"].activation, "MEASURED_CONCURRENT_CHANNEL_NEED_REQUIRED");
+for (const script of ["operator:state","operator:command","profilepack:validate","profilepack:init","profilepack:verify","profilepack:canary","performance:ingest","performance:reduce","performance:decision","test:phase2-backend"]) {
+  assert.ok(pkg.scripts?.[script], `${script} must be package-reachable`);
+}
 for (const id of ["transition-policy", "audio-event-policy", "narrative-intelligence-policy", "presenter-mode-policy"]) {
   assert.equal(registry.capabilities[id].state, "IMPLEMENTED", `${id} must be tracked truthfully as installed contract data until a production consumer proves more`);
   assert.equal(registry.capabilities[id].productionProven, false);

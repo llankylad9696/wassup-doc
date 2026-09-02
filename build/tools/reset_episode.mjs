@@ -106,6 +106,7 @@ const isOwnedSfx=(target)=>ownedSfxFiles.has(path.resolve(target));
 const permanentRelatives=[
   ...[...ownedSfxFiles].map(abs=>path.relative(ROOT,abs).replaceAll("\\","/")),
   "build/intelligence/channel_profile.json",
+  "build/intelligence/profile_pack_receipt.json",
   // A gate-manifest target: deleting it makes test_architecture_regressions.mjs fail outright.
   "build/approved_designed_assets.json",
 ].filter(relative=>fs.existsSync(path.join(ROOT,relative)));
@@ -182,7 +183,7 @@ for(const relative of buildTargets)rm(path.join(ROOT,"build",relative),"episode 
 // FAIL-CLOSED: the keep-set is an explicit allow-list, so any FUTURE file written here is treated
 // as episode state and deleted. A new cross-episode artifact must be added below deliberately;
 // forgetting leaks nothing into the next episode, which is the safe direction to be wrong in.
-const INTELLIGENCE_KEEP=new Set(["channel_profile.json","channel_profile.json.template"]);
+const INTELLIGENCE_KEEP=new Set(["channel_profile.json","channel_profile.json.template","profile_pack_receipt.json"]);
 const intelligenceDir=path.join(ROOT,"build","intelligence");
 if(fs.existsSync(intelligenceDir))for(const entry of fs.readdirSync(intelligenceDir,{withFileTypes:true})){
   if(INTELLIGENCE_KEEP.has(entry.name))continue;
