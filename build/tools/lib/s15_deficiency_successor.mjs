@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {assertInside} from "./files.mjs";
 import {sourceQueryDescriptor} from "./source_query_contract.mjs";
 
 /**
@@ -77,10 +78,12 @@ const tupleKey = (allocationId, candidateId, reviewContract, artifactHash) =>
   `${allocationId}\u0000${candidateId}\u0000${reviewContract}\u0000${lower(artifactHash)}`;
 const exactHash = value => /^[a-f0-9]{64}$/i.test(text(value));
 const inside = (root, relative) => {
-  const base = path.resolve(root);
   const target = path.resolve(root, String(relative || ""));
-  if (target !== base && !target.startsWith(`${base}${path.sep}`)) throw new Error(`S15 deficiency successor path escapes repository: ${relative}`);
-  return target;
+  try { return assertInside(root, target); }
+  catch (error) {
+    if (/Path escapes project root/.test(String(error?.message || ""))) throw new Error(`S15 deficiency successor path escapes repository: ${relative}`);
+    throw error;
+  }
 };
 
 const canonicalRelative = value => String(value || "").replaceAll("\\", "/");

@@ -44,6 +44,22 @@ const writeStore = (root, episode, jobId, orders) => {
   return file;
 };
 
+// A durable restart checkpoint cannot adopt bytes reached through an in-project junction to an
+// external workspace. Lexical containment alone previously treated this as a valid S16 input.
+{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"workflow-resume-symlink-")),outside=fs.mkdtempSync(path.join(os.tmpdir(),"workflow-resume-outside-"));
+  const episode="EP904",jobId="workflow-resume-symlink-fixture",link=path.join(root,"linked-outside");
+  try {
+    fs.writeFileSync(path.join(outside,"input.json"),"external-resume-input\n"); fs.symlinkSync(outside,link,"junction"); write(root,"build/output.json","output\n");
+    const step={id:"external-input",kind:"deterministic-producer",packageScript:"fixture:external",args:["--input","linked-outside/input.json"],inputs:["linked-outside/input.json"],artifact:"build/output.json"};
+    const map={stages:[{id:"S16",requires:[],outerSupervisor:{workflow:[step]}}]};
+    writeStore(root,episode,jobId,{"WO-S16-EXTERNAL":makeOrder({episode,id:"WO-S16-EXTERNAL",stage:"S16",stepId:step.id,packageScript:step.packageScript,args:step.args})});
+    const inspected=reconcileWorkflowResumeCursor({root,snapshot:{job:{episode,jobId},map},mutate:false});
+    assert.deepEqual(inspected.adopted,[],"external linked bytes are never adopted into a restart checkpoint");
+    assert.deepEqual(inspected.invalidated,["WO-S16-EXTERNAL"],"completed work backed by an external linked input is invalidated");
+  } finally { if(fs.existsSync(link))fs.unlinkSync(link); fs.rmSync(root,{recursive:true,force:true}); fs.rmSync(outside,{recursive:true,force:true}); }
+}
+
 // Raw durable work-order args retain EP### while the current execution-map step is expanded for
 // the active episode. They are the same contract and must not be invalidated merely by expansion.
 // S15 is present in both the map and store to prove the generic downstream cursor never adopts,

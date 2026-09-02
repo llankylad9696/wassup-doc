@@ -11,6 +11,7 @@ import {
   S15_RECOVERY_TEMPORAL_PROVIDER_ROUTE,
 } from "./s15_recovery_continuation.mjs";
 import {loadWorkOrderStore, WorkOrderState} from "./work_orders.mjs";
+import {assertInside} from "./files.mjs";
 
 export const S15_EXACT_CONTINUATION_REASON = "bounded S15 exact recovery continuation";
 export const S15_EXACT_CONTINUATION_CONTRACT = "s15-exact-recovery-continuation-v1";
@@ -26,10 +27,12 @@ const fileSha = file => crypto.createHash("sha256").update(fs.readFileSync(file)
 const readJson = file => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 const relative = (root, file) => path.relative(root, file).replaceAll("\\", "/");
 const inside = (root, value) => {
-  const base = path.resolve(root);
   const target = path.resolve(root, String(value || ""));
-  if (target !== base && !target.startsWith(`${base}${path.sep}`)) throw new Error(`S15 continuation path escapes repository: ${value}`);
-  return target;
+  try { return assertInside(root, target); }
+  catch (error) {
+    if (/Path escapes project root/.test(String(error?.message || ""))) throw new Error(`S15 continuation path escapes repository: ${value}`);
+    throw error;
+  }
 };
 
 function failureMatches(job) {

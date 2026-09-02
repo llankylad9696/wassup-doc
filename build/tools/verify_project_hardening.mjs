@@ -21,6 +21,7 @@ const TEST_TIMEOUT_MS = includeLive ? 600_000 : 180_000;
 
 const CRITICAL = [
   "test_provider_contracts.mjs",
+  "test_secret_redaction.mjs",
   "test_source_query_contract.mjs",
   "test_architecture_regressions.mjs",
   "test_hardening_harness.mjs",

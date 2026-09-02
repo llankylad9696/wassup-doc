@@ -31,6 +31,17 @@ assert.equal(store.orders[first.id].result.evidence[0].sha256,sha(evidence),"com
 assert.equal(JSON.stringify(store).includes("sk-another-secret-value"),false,"completion results redact credential-shaped values");
 assert.equal(store.orders[second.id].status,WorkOrderState.READY,"reconciliation releases the dependent order");
 
+// A lexical in-repo path is not enough: junctions/symlinks can resolve to bytes outside the
+// workspace. Neither immutable inputs nor authoritative completion evidence may follow them.
+const outsideRoot=fs.mkdtempSync(path.join(os.tmpdir(),"work-orders-outside-"));
+const outsideSecret=path.join(outsideRoot,"secret.txt"); fs.writeFileSync(outsideSecret,"outside-secret");
+const escapeDir=path.join(root,"linked-outside"); fs.symlinkSync(outsideRoot,escapeDir,"junction");
+assert.throws(()=>makeWorkOrder({root,episode,jobId,stage:"S15",type:"MATERIALIZE_CANDIDATE",inputs:{beat:"symlink-input"},inputHashes:{"linked-outside/secret.txt":sha(outsideSecret)},dependencies:[],allowedCapabilities:["artifact-materialization"],completionContract:{validation:"candidate-materialization-v2"},attemptPolicy:{maxAttempts:1}}),/escapes repository/,"work-order inputs must reject a symlink/junction that resolves outside the repository");
+const symlinkEvidence=makeWorkOrder({root,episode,jobId,stage:"S15",type:"MATERIALIZE_CANDIDATE",inputs:{beat:"symlink-evidence"},dependencies:[],allowedCapabilities:["artifact-materialization"],completionContract:{validation:"candidate-materialization-v2"},attemptPolicy:{maxAttempts:1}});
+ensureWorkOrders({root,episode,jobId,orders:[symlinkEvidence]}); claimWorkOrder({root,episode,jobId,id:symlinkEvidence.id,owner:"worker-symlink"});
+assert.throws(()=>completeWorkOrder({root,episode,jobId,id:symlinkEvidence.id,owner:"worker-symlink",result:{ok:true},evidence:["linked-outside/secret.txt"]}),/escapes repository/,"work-order completion must reject external evidence reached through an in-repo link");
+fs.unlinkSync(escapeDir); fs.rmSync(outsideRoot,{recursive:true,force:true});
+
 // Stale claims are reclaimed only when the owner is provably dead. Fresh claims and old
 // claims owned by a live process remain claimed, while an exhausted attempt becomes terminal.
 const claimFixture=makeWorkOrder({root,episode,jobId,stage:"S15",type:"LOCAL_VISION_PERCEPTION",inputs:{beat:"claim-recovery"},dependencies:[],allowedCapabilities:["localVision"],completionContract:{validation:"local-vision-v1"},attemptPolicy:{maxAttempts:3}});

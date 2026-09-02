@@ -66,6 +66,11 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/gate_integrity.mjs",
   "build/tools/lib/build_delegation.mjs",
   "build/tools/test_build_delegation.mjs",
+  "build/tools/lib/secret_redaction.mjs",
+  "build/tools/test_secret_redaction.mjs",
+  // Realpath-aware containment is a security primitive used by protected evidence, recovery and
+  // review-packet boundaries. It may not remain AUTO while HARDCODED callers trust its verdict.
+  "build/tools/lib/files.mjs",
   // Phase 3.5 worker routing, cache identity, isolated review packets, and DAG reduction are
   // trust-bearing control-plane rules. Runtime catalogs and metrics remain outside this tier.
   "build/config/worker_orchestration.json",
@@ -110,6 +115,33 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/s15_recovery_activation.mjs",
   "build/tools/test_s15_recovery_continuation.mjs",
   "build/tools/test_s15_recovery_activation.mjs",
+  // Exact/current S15 restoration decides which historical evidence may become executable or
+  // provider-dispatch authority. These helpers are direct trust boundaries, not AUTO producers.
+  "build/tools/lib/s15_parent_assignment_snapshot.mjs",
+  "build/tools/lib/s15_current_batch_continuation.mjs",
+  "build/tools/lib/s15_restored_residual_plan.mjs",
+  "build/tools/lib/s15_restored_residual_continuation.mjs",
+  "build/tools/lib/s15_restored_residual_execution_bridge.mjs",
+  "build/tools/lib/s15_restored_residual_supervisor_handoff.mjs",
+  "build/tools/lib/s15_restored_residual_stable_compile.mjs",
+  "build/tools/test_s15_parent_assignment_snapshot.mjs",
+  "build/tools/test_s15_current_batch_continuation.mjs",
+  "build/tools/test_s15_restored_residual_plan.mjs",
+  "build/tools/test_s15_restored_residual_continuation.mjs",
+  "build/tools/test_s15_restored_residual_execution_bridge.mjs",
+  "build/tools/test_s15_restored_residual_supervisor_handoff.mjs",
+  "build/tools/test_s15_restored_residual_stable_compile.mjs",
+  // The exact S15 source-deficiency successor is imported directly by the protected supervisor
+  // and decides which canonical files and recovery generation may become executable authority.
+  "build/tools/lib/s15_deficiency_successor.mjs",
+  "build/tools/test_s15_deficiency_successor.mjs",
+  "build/tools/test_s15_source_deficiency_eligibility.mjs",
+  // Generic S16-S30 restart adoption mutates durable completion state. The cursor and its
+  // preflight must be commit-bound so a restart cannot silently relax provenance checks.
+  "build/tools/lib/workflow_resume_cursor.mjs",
+  "build/tools/lib/workflow_resume_preflight.mjs",
+  "build/tools/test_workflow_resume_cursor.mjs",
+  "build/tools/test_workflow_resume_preflight.mjs",
   // Phase 3.4 persistent job plane: this is executable authority over intake, leasing,
   // episode reservation, and outer-agent dispatch. It must fail closed on any change.
   "build/tools/autopilot.mjs",
@@ -508,7 +540,6 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/opencode_worker_executor.mjs",
   "build/tools/qualify_opencode_workers.mjs",
   "build/tools/lib/env.mjs",
-  "build/tools/lib/files.mjs",
   "build/tools/lib/batch_hash.mjs",
   "build/tools/ec2_render.mjs",
   "build/tools/lambda_render.mjs",

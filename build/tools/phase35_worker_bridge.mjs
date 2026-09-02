@@ -5,6 +5,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { createReviewPacket, runModelTask } from "./lib/model_worker_pool.mjs";
 import { executeOpenCodeWorker } from "./lib/opencode_worker_executor.mjs";
+import { redactSecrets } from "./lib/secret_redaction.mjs";
 
 const args=process.argv.slice(2), value=name=>{const i=args.indexOf(name);return i<0?null:args[i+1]}, root=process.cwd();
 const input=value("--findings"), output=value("--output"), mode=value("--mode")||"plan";
@@ -27,8 +28,7 @@ ${packetJson}`;
   else if(String(taskResult.status||"").startsWith("deferred")){result={...result,ok:false,status:taskResult.status,nextEligibleAt:taskResult.nextEligibleAt||null,provider:taskResult.provider||"opencode-go",reason:taskResult.reason||"provider rate limit",degraded:true};}
   else if(taskResult.error) result.error=taskResult.error;
 }
-fs.writeFileSync(output,`${JSON.stringify(sanitize(result),null,2)}\n`);
+fs.writeFileSync(output,`${JSON.stringify(redactSecrets(result),null,2)}\n`);
 function requireHash(file){return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");}
-function sanitize(value){if(Array.isArray(value))return value.map(sanitize);if(value&&typeof value==="object")return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,/api[_-]?key|authorization|cookie|access[_-]?token|password|secret/i.test(k)?"[REDACTED]":sanitize(v)]));if(typeof value!=="string")return value;return value.replace(/(api[_-]?key|authorization|cookie|access[_-]?token|password|secret)(\s*[:=]\s*|\s+)([^\s,;}]*)/gi,"$1=[REDACTED]").replace(/Bearer\s+[^\s,;}]*/gi,"Bearer [REDACTED]");}
 
 function parseWorkerJson(value){if(value&&typeof value==="object"&&!Array.isArray(value))return value;let parsed;try{parsed=JSON.parse(String(value||"").trim());}catch{throw new Error("OpenCode Go worker returned invalid JSON");}if(!parsed||typeof parsed!=="object"||Array.isArray(parsed)||!Array.isArray(parsed.findings)||typeof parsed.recommendation!=="string")throw new Error("OpenCode Go worker response does not match the required findings/recommendation object");return parsed;}

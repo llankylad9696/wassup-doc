@@ -2,6 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { stageLeaseTimeoutMs } from "./supervisor_policy.mjs";
+import { assertInside } from "./files.mjs";
+import { redactSecrets, redactSecretText } from "./secret_redaction.mjs";
 
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms);
 const now = () => new Date().toISOString();
@@ -33,8 +35,8 @@ function actor() {
 
 function redact(value) {
   const text = String(value || "");
-  if (/^(?:sk[_-]|eyJ[A-Za-z0-9_-]*\.)/i.test(text) || text.length > 120 && /^[A-Za-z0-9._~-]+$/.test(text)) return "[REDACTED]";
-  return text.replace(/([?&](?:api[_-]?key|key|token|access[_-]?token|client[_-]?secret|wskey)=)[^&\s]+/gi,"$1[REDACTED]");
+  if (text.length > 120 && /^[A-Za-z0-9._~-]+$/.test(text)) return "[REDACTED]";
+  return redactSecretText(text);
 }
 
 export function hashPath(target) {
@@ -198,7 +200,7 @@ function mutate(root,fn) {
 export function beginStage(stage,{root=process.cwd(),episode="",next="",command=process.argv.slice(1),details={}}={}) {
   if (!stage || String(stage).trim().length < 2) throw new Error("stage name required");
   const runId=crypto.randomUUID();
-  const base={runId,stage:String(stage),status:"started",agent:actor(),episode:episodeFrom(root,episode),pid:process.pid,parentRunId:process.env.PARENT_STAGE_RUN_ID || null,startedAt:now(),updatedAt:now(),next:String(next || ""),command:(command || []).map(redact),details};
+  const base={runId,stage:String(stage),status:"started",agent:actor(),episode:episodeFrom(root,episode),pid:process.pid,parentRunId:process.env.PARENT_STAGE_RUN_ID || null,startedAt:now(),updatedAt:now(),next:redact(next),command:(command || []).map(redact),details:redactSecrets(details)};
   mutate(root,journal=>{
     journal.active ||= {};
     for (const [activeRunId, active] of Object.entries(journal.active)) {
@@ -243,19 +245,19 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
   });
   return {
     runId,
-    heartbeat(note="") { if (!finished) update("running",note ? {note:String(note)} : {}); },
+    heartbeat(note="") { if (!finished) update("running",note ? {note:redact(note)} : {}); },
     complete({evidence=[],next:nextOverride="",summary="",details:more={}}={}) {
       if (finished) return; finished=true;
-      const proof=(evidence || []).map(value=>{const absolute=path.resolve(root,value);return {path:path.relative(root,absolute),exists:fs.existsSync(absolute),sha256:hashPath(absolute)};});
-      update("completed",{summary:String(summary || ""),next:String(nextOverride || next || ""),evidence:proof,details:{...details,...more}});
+      const proof=(evidence || []).map(value=>{const absolute=assertInside(root,path.resolve(root,value));return {path:path.relative(root,absolute),exists:fs.existsSync(absolute),sha256:hashPath(absolute)};});
+      update("completed",{summary:redact(summary),next:redact(nextOverride || next),evidence:proof,details:redactSecrets({...details,...more})});
     },
-    fail(error,{next:nextOverride="",details:more={}}={}) { if (finished) return; finished=true; update("failed",{error:redact(error?.message || error),next:String(nextOverride || next || ""),details:{...details,...more}}); },
+    fail(error,{next:nextOverride="",details:more={}}={}) { if (finished) return; finished=true; update("failed",{error:redact(error?.message || error),next:redact(nextOverride || next),details:redactSecrets({...details,...more})}); },
     interrupt(reason="process interrupted") { if (finished) return; finished=true; update("interrupted",{error:redact(reason)}); },
     // PARKED (2026-07-27, H1/GATE_HARDENING_AUDIT.md): a deliberate review-yield -- distinct from
     // complete (nothing to review yet) and fail (this is not a defect). No more heartbeats are
     // coming on purpose; renderStatus()/beginStage()'s duplicate-guard both special-case this status
     // so it reads as PARKED, not STALE/INTERRUPTED, and a rerun supersedes it cleanly.
-    park(reason="awaiting human review",{next:nextOverride=""}={}) { if (finished) return; finished=true; update("parked",{note:redact(reason),next:String(nextOverride || next || "")}); }
+    park(reason="awaiting human review",{next:nextOverride=""}={}) { if (finished) return; finished=true; update("parked",{note:redact(reason),next:redact(nextOverride || next)}); }
   };
 }
 

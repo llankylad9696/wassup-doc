@@ -1,10 +1,11 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {redactSecrets} from "./secret_redaction.mjs";
 
 const sha = value => crypto.createHash("sha256").update(String(value)).digest("hex");
 const asObject = value => value && typeof value === "object" ? value : {};
-export function sanitizeSerialized(value) { if (Array.isArray(value)) return value.map(sanitizeSerialized); if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k,v]) => [k, /(api[_-]?key|authorization|cookie|access[_-]?token|password|secret)/i.test(k) ? "[REDACTED]" : sanitizeSerialized(v)])); if (typeof value !== "string") return value; return value.replace(/(api[_-]?key|authorization|cookie|access[_-]?token|password|secret)(\s*[:=]\s*|\s+)([^\s,;}]*)/gi,"$1=[REDACTED]").replace(/Bearer\s+[^\s,;}]*/gi,"Bearer [REDACTED]"); }
+export function sanitizeSerialized(value) { return redactSecrets(value); }
 export const DEFAULT_FALLBACK = { baseMs: 1000, maxMs: 120000, maxAttempts: 5, jitterRatio: 0.2 };
 
 export function scopeIdHash(value) { return value == null || value === "" ? null : sha(value); }

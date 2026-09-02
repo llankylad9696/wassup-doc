@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {assertInside} from "./files.mjs";
+import {redactSecrets} from "./secret_redaction.mjs";
 
 export const WORKFLOW_RESUME_CHECKPOINT_KIND = "workflow-resume-checkpoint-v1";
 export const WORKFLOW_RESUME_MIN_STAGE = 16;
@@ -57,17 +59,7 @@ const canonical = value => {
 };
 const stable = value => JSON.stringify(canonical(value));
 const digest = value => crypto.createHash("sha256").update(typeof value === "string" ? value : stable(value)).digest("hex");
-const redact = (value, key = "") => {
-  if (/(?:api[_-]?key|access[_-]?token|auth(?:orization)?|bearer|cookie|password|secret)/i.test(key)) return "[REDACTED]";
-  if (Array.isArray(value)) return value.map(item => redact(item));
-  if (value && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, redact(item, name)]));
-  }
-  if (typeof value !== "string") return value;
-  return value
-    .replace(/((?:api[_-]?key|access[_-]?token|authorization|bearer|cookie|password|secret)\s*[=:]\s*)([^\s,;]+)/gi, "$1[REDACTED]")
-    .replace(/\b(?:sk|key|token|secret)[_-][A-Za-z0-9._~-]{12,}\b/gi, "[REDACTED]");
-};
+const redact = redactSecrets;
 
 function resolveEpisodeTokens(value, episode) {
   if (Array.isArray(value)) return value.map(item => resolveEpisodeTokens(item, episode));
@@ -78,17 +70,17 @@ function resolveEpisodeTokens(value, episode) {
 }
 
 function inside(root, relative) {
-  const base = path.resolve(root);
-  const target = path.resolve(base, relative);
-  return target === base || target.startsWith(`${base}${path.sep}`) ? target : null;
+  try { return assertInside(root,path.resolve(root,relative)); }
+  catch { return null; }
 }
 
 function normalizeRepoPath(root, raw, episode) {
   const value = text(resolveEpisodeTokens(raw, episode)).replaceAll("\\", "/");
   if (!value || /^https?:\/\//i.test(value) || value.startsWith("-") || /[{}]/.test(value)) return null;
-  const absolute = path.isAbsolute(value) ? path.resolve(value) : path.resolve(root, value);
+  let absolute;
+  try { absolute=assertInside(root,path.isAbsolute(value) ? path.resolve(value) : path.resolve(root,value)); }
+  catch { return null; }
   const base = path.resolve(root);
-  if (absolute !== base && !absolute.startsWith(`${base}${path.sep}`)) return null;
   const relative = path.relative(base, absolute).replaceAll("\\", "/");
   if (!relative || relative.startsWith("../")) return null;
   if (!relative.includes("/") && !/\.[A-Za-z0-9]{1,12}$/.test(relative)) return null;
@@ -163,44 +155,61 @@ function findStep(stage, stepId, episode) {
 function argumentPaths(root, args, episode) {
   const inputs = [];
   const outputs = [];
+  const unsafe = [];
   const rows = Array.isArray(args) ? resolveEpisodeTokens(args, episode) : [];
   for (let index = 0; index < rows.length; index += 1) {
     const current = text(rows[index]);
     if (!current.startsWith("--")) continue;
-    const next = normalizeRepoPath(root, rows[index + 1], episode);
-    if (!next) continue;
+    const rawNext=text(resolveEpisodeTokens(rows[index + 1],episode)).replaceAll("\\","/");
+    const next = normalizeRepoPath(root, rawNext, episode);
+    if (!next) {
+      // Not every flag value is a path (`--mode strict`), but path-shaped values at a declared
+      // workflow boundary must not disappear merely because their real path escapes the project.
+      if (rawNext && !/^https?:\/\//i.test(rawNext) && !rawNext.startsWith("-") && !/[{}]/.test(rawNext)
+        && (rawNext.includes("/") || path.isAbsolute(rawNext) || /\.[A-Za-z0-9]{1,12}$/.test(rawNext))) unsafe.push(rawNext);
+      continue;
+    }
     (OUTPUT_FLAGS.has(current) ? outputs : inputs).push(next);
     index += 1;
   }
-  return {inputs, outputs};
+  return {inputs, outputs, unsafe};
 }
 
 function declaredPaths(root, stage, step, order, episode) {
   const explicitInputs = Array.isArray(step?.inputs) ? step.inputs : [];
   const explicitOutputs = [step?.artifact, ...(Array.isArray(step?.artifacts) ? step.artifacts : [])].filter(Boolean);
   const args = argumentPaths(root, step?.args, episode);
+  const unsafe=[...args.unsafe];
+  const normalizeDeclared=(values,label)=>values.map(value=>{
+    const normalized=normalizeRepoPath(root,value,episode);
+    if(!normalized && text(value)) unsafe.push(`${label}:${text(value)}`);
+    return normalized;
+  }).filter(Boolean);
   const inputPaths = [
-    ...explicitInputs,
+    ...normalizeDeclared(explicitInputs,"input"),
     ...args.inputs,
-    ...Object.keys(order?.inputHashes || {}),
-  ].map(value => normalizeRepoPath(root, value, episode)).filter(Boolean);
+    ...normalizeDeclared(Object.keys(order?.inputHashes || {}),"input-hash"),
+  ];
+  const evidencePaths=Array.isArray(order?.result?.evidence) ? order.result.evidence.map(row => row?.path).filter(Boolean) : [];
   const outputPaths = [
-    ...explicitOutputs,
+    ...normalizeDeclared(explicitOutputs,"output"),
     ...args.outputs,
-    ...(OUTPUT_HINTS[text(step?.id)] || []),
-    ...(Array.isArray(order?.result?.evidence) ? order.result.evidence.map(row => row?.path) : []),
-  ].map(value => normalizeRepoPath(root, value, episode)).filter(Boolean);
+    ...normalizeDeclared(OUTPUT_HINTS[text(step?.id)] || [],"output-hint"),
+    ...normalizeDeclared(evidencePaths,"evidence"),
+  ];
   const workflow = stageWorkflow(stage);
   const stepIndex = workflow.findIndex(row => text(row?.id) === text(step?.id));
   if (workflow.length === 1 || stepIndex === workflow.length - 1) {
     for (const value of Array.isArray(stage?.evidence) ? stage.evidence : []) {
       const relative = normalizeRepoPath(root, value, episode);
-      if (relative && fs.existsSync(path.resolve(root, relative))) outputPaths.push(relative);
+      if (!relative && text(value)) unsafe.push(`stage-evidence:${text(value)}`);
+      else if (relative && fs.existsSync(path.resolve(root, relative))) outputPaths.push(relative);
     }
   }
   return {
     inputs: [...new Set(inputPaths)].sort(),
     outputs: [...new Set(outputPaths)].sort(),
+    unsafe: [...new Set(unsafe)].sort(),
     requiredOutputs: [...new Set([...explicitOutputs, ...args.outputs, ...(OUTPUT_HINTS[text(step?.id)] || [])]
       .map(value => normalizeRepoPath(root, value, episode)).filter(Boolean))].sort(),
   };
@@ -232,6 +241,7 @@ function currentCheckpointState({root, stage, step, order, episode}) {
     return {ok: false, reason: "workflow package/arguments changed since the order was created"};
   }
   const paths = declaredPaths(root, stage, step, order, episode);
+  if (paths.unsafe.length) return {ok: false, reason: `workflow checkpoint contains an unsafe or foreign declared path: ${paths.unsafe.join(", ")}`};
   const inputs = projectPaths(root, paths.inputs);
   const outputs = projectPaths(root, paths.outputs);
   const unsafeInput = Object.values(inputs).some(row => row.unsafe || row.kind === "foreign" || row.kind === "unsupported" || row.kind === "symlink");

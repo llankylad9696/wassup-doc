@@ -2,6 +2,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {assertInside} from "./files.mjs";
 
 export const DELIVERY_FILES = Object.freeze({
   summary:"build/RUN_SUMMARY.md", identity:"build/run_summary_identity.json", route:"build/run_summary_route.json",
@@ -13,7 +14,8 @@ const SHA256_RE=/^[a-f0-9]{64}$/i;
 export const sha256Buffer = value => crypto.createHash("sha256").update(value).digest("hex");
 export const fullPath = (root, relative) => {
   if(typeof relative!=="string" || path.isAbsolute(relative) || relative.includes("..")) throw new Error(`unsafe evidence path: ${relative}`);
-  return path.join(root, relative);
+  try { return assertInside(root,path.join(root,relative)); }
+  catch { throw new Error(`unsafe evidence path: ${relative}`); }
 };
 export const sha256File = (root, relative) => sha256Buffer(fs.readFileSync(fullPath(root,relative)));
 export const readJson = (root, relative) => JSON.parse(fs.readFileSync(fullPath(root,relative),"utf8"));

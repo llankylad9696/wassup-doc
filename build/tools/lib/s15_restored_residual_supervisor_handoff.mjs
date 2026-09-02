@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import {assertInside} from "./files.mjs";
 
 import {compileS15RestoredResidualContinuation} from "./s15_restored_residual_continuation.mjs";
 import {validateExactS15Continuation} from "./s15_recovery_activation.mjs";
@@ -21,9 +22,10 @@ const lower = value => text(value).toLowerCase();
 const zeroEgress = Object.freeze({providerCalls: 0, networkRequests: 0, transmissionOpened: false});
 
 function inside(root, relativePath) {
-  const base = path.resolve(root);
-  const target = path.resolve(base, text(relativePath).replaceAll("\\", "/"));
-  return target !== base && target.startsWith(`${base}${path.sep}`) ? target : null;
+  try {
+    const target=assertInside(root,path.resolve(root,text(relativePath).replaceAll("\\", "/")));
+    return target===path.resolve(root)?null:target;
+  } catch { return null; }
 }
 
 function readJson(file) {

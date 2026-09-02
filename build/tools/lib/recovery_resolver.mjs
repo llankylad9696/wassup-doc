@@ -9,6 +9,7 @@ import { resolveActiveTargetedSourceReviewOperation } from "./targeted_source_re
 import { validateBriefingAcknowledgement } from "./briefing_ack.mjs";
 import { validateTranscriptEvidence } from "./transcript_integrity.mjs";
 import { validateLibraryReviewEvidence } from "./library_review_integrity.mjs";
+import { assertInside } from "./files.mjs";
 
 export const RecoveryState = Object.freeze({
   NOT_STARTED: "NOT_STARTED",
@@ -116,8 +117,9 @@ const exactS15ContinuationIdentity = ({root, state, failure}) => {
   const drift = reason => ({checked: true, ok: false, reason: `exact S15 continuation identity drift: ${reason}`});
   if (!manifestPath) return drift("manifest path is missing");
   try {
-    const base = path.resolve(root), target = path.resolve(root, String(manifestPath));
-    if (target !== base && !target.startsWith(`${base}${path.sep}`)) return drift("manifest path escapes repository");
+    let target;
+    try { target = assertInside(root, path.resolve(root, String(manifestPath))); }
+    catch (error) { if (/Path escapes project root/.test(String(error?.message || ""))) return drift("manifest path escapes repository"); throw error; }
     if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return drift("manifest is missing");
     const manifest = json(target), actualSha = hashPath(target);
     const compare = (owner, field, expected, actual) => {

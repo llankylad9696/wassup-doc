@@ -3,6 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { runWorkerDag } from "./worker_scheduler.mjs";
 import { selectFreeFirstRoute } from "./free_first_router.mjs";
+import { assertInside } from "./files.mjs";
+import { redactSecrets } from "./secret_redaction.mjs";
 
 export const WORK_ORDER_SCHEMA_VERSION = 1;
 export const WorkOrderState = Object.freeze({
@@ -27,14 +29,7 @@ const canonical = value => {
   if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]));
   return value;
 };
-const redact = (value, key = "") => {
-  if (/(?:api[_-]?key|access[_-]?token|auth(?:orization)?|bearer|cookie|password|secret)/i.test(key)) return "[REDACTED]";
-  if (Array.isArray(value)) return value.map(item => redact(item));
-  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, redact(item, name)]));
-  if (typeof value !== "string") return value;
-  return value.replace(/((?:api[_-]?key|access[_-]?token|authorization|bearer|cookie|password|secret)\s*[=:]\s*)([^\s,;]+)/gi, "$1[REDACTED]")
-    .replace(/\b(?:sk|key|token|secret)[_-][A-Za-z0-9._~-]{12,}\b/gi, "[REDACTED]");
-};
+const redact = redactSecrets;
 const digest = value => crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
 const safe = value => String(value || "").replace(/[^a-z0-9._-]+/gi, "_").slice(0, 120);
 const readJson = file => JSON.parse(fs.readFileSync(file, "utf8"));
@@ -45,9 +40,12 @@ function assertEpisode(value) {
   return String(value).toUpperCase();
 }
 function assertPathInside(root, relative) {
-  const base = path.resolve(root), target = path.resolve(root, relative);
-  if (target !== base && !target.startsWith(`${base}${path.sep}`)) throw new Error(`work-order path escapes repository: ${relative}`);
-  return target;
+  const target = path.resolve(root, relative);
+  try { return assertInside(root, target); }
+  catch (error) {
+    if (/Path escapes project root/.test(String(error?.message || ""))) throw new Error(`work-order path escapes repository: ${relative}`);
+    throw error;
+  }
 }
 function workOrderFile(root, jobId) {
   if (!jobId || safe(jobId) !== String(jobId)) throw new Error("work order requires a safe job id");

@@ -3,6 +3,7 @@ import path from "node:path";
 
 import {compileS15RestoredResidualSupervisorHandoff} from "./s15_restored_residual_supervisor_handoff.mjs";
 import {S15_RECOVERY_CONTINUATION_PATH} from "./s15_recovery_continuation.mjs";
+import {assertInside} from "./files.mjs";
 
 export const S15_RESTORED_RESIDUAL_PARENT_PLAN_PATH = "build/runtime/maintenance/s15_restored_residual_dispatch_summary.json";
 export const S15_RESTORED_RESIDUAL_CONTINUATION_PLAN_PATH = "build/runtime/maintenance/s15_restored_residual_continuation_plan.json";
@@ -11,10 +12,10 @@ export const S15_RESTORED_RESIDUAL_COMPILE_LOCK_PATH = "build/runtime/maintenanc
 const text = value => String(value ?? "").trim();
 
 function inside(root, relativePath) {
-  const base = path.resolve(root);
-  const target = path.resolve(base, text(relativePath).replaceAll("\\", "/"));
-  if (target === base || !target.startsWith(`${base}${path.sep}`)) return null;
-  return target;
+  try {
+    const target=assertInside(root,path.resolve(root,text(relativePath).replaceAll("\\", "/")));
+    return target===path.resolve(root)?null:target;
+  } catch { return null; }
 }
 
 function requiredPath(root, relativePath, label) {

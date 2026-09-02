@@ -13,6 +13,7 @@ import {
 } from "./review_contract_identity.mjs";
 import {assessS15StoredVerdict} from "./s15_exact_review_scope.mjs";
 import {lookupLedgerVerdict, recordLedgerVerdict} from "./media_review_ledger.mjs";
+import {assertInside} from "./files.mjs";
 
 const SHA256 = /^[a-f0-9]{64}$/i;
 const text = value => String(value ?? "").trim();
@@ -55,10 +56,10 @@ function routeBucketPolicy({root, route, adapter, fallbackBucket} = {}) {
 }
 
 function inside(root, value) {
-  const base = path.resolve(root);
-  const resolved = path.resolve(base, String(value || "").replaceAll("\\", "/"));
-  if (resolved === base || !resolved.startsWith(`${base}${path.sep}`)) return null;
-  return resolved;
+  try {
+    const resolved=assertInside(root,path.resolve(root,String(value || "").replaceAll("\\", "/")));
+    return resolved===path.resolve(root)?null:resolved;
+  } catch { return null; }
 }
 
 function selectedAdapter(route) {

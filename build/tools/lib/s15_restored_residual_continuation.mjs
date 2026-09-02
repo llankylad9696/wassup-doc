@@ -11,6 +11,7 @@ import {lookupLedgerVerdictsByContent} from "./media_review_ledger.mjs";
 import {assessS15StoredVerdict, s15ReviewUnitKey} from "./s15_exact_review_scope.mjs";
 import {isS15VerifierEdgeExcluded} from "./s15_verifier_exclusions.mjs";
 import {temporalStoredEvidenceAdmissible} from "./s15_temporal_provenance.mjs";
+import {assertInside} from "./files.mjs";
 import {
   executionContractSha256,
   reviewAdmissibilityContractSha256,
@@ -47,10 +48,10 @@ function fail(message) {
 }
 
 function inside(root, relativePath) {
-  const base = path.resolve(root);
-  const target = path.resolve(base, text(relativePath).replaceAll("\\", "/"));
-  if (target === base || !target.startsWith(`${base}${path.sep}`)) return null;
-  return target;
+  try {
+    const target=assertInside(root,path.resolve(root,text(relativePath).replaceAll("\\", "/")));
+    return target===path.resolve(root)?null:target;
+  } catch { return null; }
 }
 
 function readJson(root, relativePath, label) {

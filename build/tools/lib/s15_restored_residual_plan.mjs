@@ -7,6 +7,7 @@ import {sealS15MissingReviewScope, assessS15StoredVerdict, s15ReviewUnitKey} fro
 import {isS15VerifierEdgeExcluded} from "./s15_verifier_exclusions.mjs";
 import {CANDIDATE_STATE, planExpansion} from "./review_frontier.mjs";
 import {hydrateStoredSelectionEvidence} from "./terminal_assignment.mjs";
+import {assertInside} from "./files.mjs";
 import {
   buildReviewAdmissibilityManifest,
   buildReviewExecutionManifest,
@@ -460,9 +461,9 @@ export function buildS15RestoredResidualPlan({snapshot, candidates, selections, 
 
 export function persistS15RestoredResidualDispatchSummary({root = process.cwd(), summary, file = "build/runtime/maintenance/s15_restored_residual_dispatch_summary.json"} = {}) {
   if (!summary || summary.kind !== S15_RESTORED_RESIDUAL_SUMMARY_KIND) fail("summary payload is malformed");
-  const target = path.resolve(root, file);
-  const rootPath = path.resolve(root);
-  if (target !== rootPath && !target.startsWith(`${rootPath}${path.sep}`)) fail("summary path is foreign");
+  let target;
+  try { target=assertInside(root,path.resolve(root,file)); }
+  catch { fail("summary path is foreign"); }
   fs.mkdirSync(path.dirname(target), {recursive: true});
   const bytes = `${JSON.stringify(canonical(summary), null, 2)}\n`;
   const temp = `${target}.${process.pid}.${crypto.randomUUID()}.tmp`;

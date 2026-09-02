@@ -5,6 +5,7 @@ import path from "node:path";
 import {computeBatchHash} from "./batch_hash.mjs";
 import {s15ExactCanonicalSha256, s15ExactParentAssignmentSha256} from "./s15_exact_assignment_merge.mjs";
 import {ensureWorkOrders, makeWorkOrder} from "./work_orders.mjs";
+import {assertInside} from "./files.mjs";
 
 /**
  * Provider-free continuation identity for a completed source successor whose parent
@@ -33,10 +34,12 @@ function fail(message) {
 }
 
 function inside(root, relativePath) {
-  const base = path.resolve(root);
-  const target = path.resolve(base, text(relativePath).replaceAll("\\", "/"));
-  if (!text(relativePath) || target === base || !target.startsWith(`${base}${path.sep}`)) fail(`path is foreign: ${relativePath}`);
-  return target;
+  if (!text(relativePath)) fail(`path is foreign: ${relativePath}`);
+  try {
+    const target=assertInside(root,path.resolve(root,text(relativePath).replaceAll("\\", "/")));
+    if(target===path.resolve(root)) fail(`path is foreign: ${relativePath}`);
+    return target;
+  } catch { fail(`path is foreign: ${relativePath}`); }
 }
 
 function relative(root, file) {

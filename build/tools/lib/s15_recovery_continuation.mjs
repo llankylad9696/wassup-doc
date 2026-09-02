@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {syncS15WorkOrders} from "./work_orders.mjs";
 import {OMNIROUTE_CONTRACT, OMNIROUTE_LUNA_MODEL, OMNIROUTE_SOL_MODEL} from "./omniroute_client.mjs";
+import {assertInside as assertContainedPath} from "./files.mjs";
 
 export const S15_RECOVERY_CONTINUATION_SCHEMA_VERSION = 1;
 export const S15_RECOVERY_CONTINUATION_PATH = "assets/history/_review/typed_review_gap_recovery.continuation.json";
@@ -38,10 +39,12 @@ const objectSha256 = value => sha256(JSON.stringify(canonical(value)));
 const readJson = file => JSON.parse(fs.readFileSync(file, "utf8"));
 const relative = (root, file) => path.relative(root, file).replaceAll("\\", "/");
 const assertInside = (root, relativePath) => {
-  const base = path.resolve(root);
   const target = path.resolve(root, String(relativePath || ""));
-  if (target !== base && !target.startsWith(`${base}${path.sep}`)) throw new Error(`S15 continuation path escapes repository: ${relativePath}`);
-  return target;
+  try { return assertContainedPath(root, target); }
+  catch (error) {
+    if (/Path escapes project root/.test(String(error?.message || ""))) throw new Error(`S15 continuation path escapes repository: ${relativePath}`);
+    throw error;
+  }
 };
 
 function freshRecoveryToken() {

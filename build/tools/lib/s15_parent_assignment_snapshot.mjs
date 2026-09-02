@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {assertInside} from "./files.mjs";
 
 import {mergeS15ParentSnapshotDelta, s15ExactCanonicalSha256} from "./s15_exact_assignment_merge.mjs";
 import {assessS15StoredVerdict} from "./s15_exact_review_scope.mjs";
@@ -27,9 +28,9 @@ const relative = (root, file) => path.relative(root, file).replaceAll("\\", "/")
 
 function resolveInside(root, relativePath, label) {
   const rootPath = path.resolve(root);
-  const file = path.resolve(rootPath, text(relativePath));
-  if (!text(relativePath) || (file !== rootPath && !file.startsWith(`${rootPath}${path.sep}`))) throw new Error(`${label} path is foreign`);
-  return file;
+  if (!text(relativePath)) throw new Error(`${label} path is foreign`);
+  try { return assertInside(rootPath,path.resolve(rootPath,text(relativePath))); }
+  catch { throw new Error(`${label} path is foreign`); }
 }
 
 function rowAllocationId(row) {
