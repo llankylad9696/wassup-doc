@@ -126,17 +126,21 @@ assert.deepEqual(
 // Hosted wiring keeps the historical EP901 job identity for the durable terminal-event relay, but
 // the job itself must execute the complete five-row orchestrator. Qualification identity is created
 // only inside seeded child workspaces; advertising one EP901 row at job scope would contaminate
-// passive/pre-seed hardening. The checkout is explicitly bound to the immutable PR head SHA, and
-// parent receipts live in runner temp so the checked-out source remains clean.
+// passive/pre-seed hardening. Full-five execution is serialized through workflow_dispatch because a
+// fresh runner must receive the already-approved ignored gate baseline before isolated worktrees can
+// start. The checkout is exact-SHA bound and parent receipts live in runner temp.
 {
   const workflow = fs.readFileSync(path.join(ROOT, ".github", "workflows", "full-project-hardening.yml"), "utf8");
   assert.match(workflow, /permissions:\s*\n\s+contents: read/);
   assert.match(workflow, /build1-ep901-qualification:\s*\n\s+name: Build-1 full-five exact-head qualification/);
-  assert.match(workflow, /if:\s*\(github\.event_name == 'pull_request' && github\.head_ref == 'Build-1'\) \|\| \(github\.event_name == 'workflow_dispatch' && github\.ref_name == 'Build-1'\)/);
-  assert.match(workflow, /EXPECTED_QUALIFICATION_HEAD:\s*\$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}/);
-  assert.match(workflow, /ref:\s*\$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}/);
+  assert.match(workflow, /workflow_dispatch:\s*\n\s+inputs:\s*\n\s+gate_bundle:/);
+  assert.match(workflow, /if:\s*github\.event_name == 'workflow_dispatch' && github\.ref_name == 'Build-1'/);
+  assert.match(workflow, /EXPECTED_QUALIFICATION_HEAD:\s*\$\{\{ github\.sha \}\}/);
+  assert.match(workflow, /ref:\s*\$\{\{ github\.sha \}\}/);
   assert.match(workflow, /expected="\$EXPECTED_QUALIFICATION_HEAD"/);
   assert.match(workflow, /test "\$actual" = "\$expected"/);
+  assert.match(workflow, /BUILD1_HOSTED_GATE_BUNDLE:\s*\$\{\{ inputs\.gate_bundle \}\}/);
+  assert.match(workflow, /hosted_exact_head_acceptance\.mjs gate-provision --episode EP901/);
   assert.match(workflow, /node build\/tools\/build1_qualification_orchestrator\.mjs run/);
   assert.match(workflow, /BUILD1_QUALIFICATION_OUTPUT_ROOT:\s*\$\{\{ runner\.temp \}\}\/build1-phase1-qualification/);
   assert.match(workflow, /node build\/tools\/hosted_exact_head_acceptance\.mjs stage/);

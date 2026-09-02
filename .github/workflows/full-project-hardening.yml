@@ -2,6 +2,11 @@ name: Full project hardening
 
 on:
   workflow_dispatch:
+    inputs:
+      gate_bundle:
+        description: Exact-HEAD approved protected gate bundle; SHA-256 must match the repository secret seal
+        required: true
+        type: string
   pull_request:
     branches:
       - main
@@ -120,20 +125,20 @@ jobs:
 
   build1-ep901-qualification:
     name: Build-1 full-five exact-head qualification
-    if: (github.event_name == 'pull_request' && github.head_ref == 'Build-1') || (github.event_name == 'workflow_dispatch' && github.ref_name == 'Build-1')
+    if: github.event_name == 'workflow_dispatch' && github.ref_name == 'Build-1'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
       CI: "1"
       PRODUCTION_AGENT: agent
       NODE_NO_WARNINGS: "1"
-      EXPECTED_QUALIFICATION_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      EXPECTED_QUALIFICATION_HEAD: ${{ github.sha }}
     steps:
       - name: Checkout exact qualification head
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
       - name: Setup Node 24
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -152,6 +157,14 @@ jobs:
           echo "QUALIFICATION_HEAD=$actual"
           status="$(git status --porcelain=v1 --untracked-files=all)"
           test -z "$status"
+      - name: Provision approved exact-head gate baseline
+        shell: bash
+        env:
+          BUILD1_HOSTED_GATE_BUNDLE: ${{ inputs.gate_bundle }}
+          BUILD1_HOSTED_GATE_BUNDLE_SHA256: ${{ vars.BUILD1_HOSTED_GATE_BUNDLE_SHA256 }}
+        run: |
+          set -euo pipefail
+          node build/tools/hosted_exact_head_acceptance.mjs gate-provision --episode EP901
       - name: Run full-five Phase1 qualification orchestrator
         id: ep901
         shell: bash
@@ -199,7 +212,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: build1-phase1-${{ github.event.pull_request.head.sha || github.sha }}-attempt-${{ github.run_attempt }}
+          name: build1-phase1-${{ github.sha }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/build1-hosted-acceptance
           if-no-files-found: error
           retention-days: 30

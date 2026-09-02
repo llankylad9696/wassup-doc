@@ -3,18 +3,124 @@ import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import zlib from "node:zlib";
+import {requireActiveBuildDelegation, validateDelegatedValidationEvidence} from "./build_delegation.mjs";
+import {hashGateFiles} from "./gate_integrity.mjs";
 
 export const HOSTED_EXACT_HEAD_KIND = "hosted-exact-head-full-five";
 export const HOSTED_PHASE1_ARTIFACT_KIND = "build1-hosted-phase1-artifact-v1";
+export const HOSTED_GATE_BUNDLE_KIND = "build1-hosted-gate-bundle-v1";
 export const HOSTED_WORKFLOW_PATH = ".github/workflows/full-project-hardening.yml";
 export const HOSTED_ACCEPTANCE_RELATIVE = "build/runtime/acceptance/build1-goal/hosted-exact-head.json";
 export const HOSTED_ARCHIVE_ROOT_RELATIVE = "build/runtime/acceptance/build1-goal/hosted-exact-head-source";
+// GitHub documents a 65,535-character total workflow_dispatch input payload limit. Keep margin for
+// transport/other inputs and fail locally before anyone serializes an approval bundle that GitHub
+// cannot accept atomically.
+export const HOSTED_GATE_BUNDLE_MAX_CHARS = 60_000;
 const SHA256_RE = /^[a-f0-9]{64}$/i;
 const RUN_ID_RE = /^[1-9][0-9]*$/;
 
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
 const norm = value => String(value || "").replaceAll("\\", "/");
 const readJsonBytes = bytes => JSON.parse(Buffer.from(bytes).toString("utf8").replace(/^\uFEFF/, ""));
+const exactSha = value => /^[a-f0-9]{40}$/i.test(String(value || ""));
+
+function sameProtectedFiles(expected, live) {
+  if (!expected || typeof expected !== "object" || Array.isArray(expected)) return false;
+  const keys = [...new Set([...Object.keys(expected), ...Object.keys(live || {})])];
+  return keys.length > 0 && keys.every(file => expected[file] === live?.[file]);
+}
+
+function validateHostedGateApproval({manifest, head, episode, liveFiles}) {
+  const expectedHead = String(head || "").toLowerCase(), expectedEpisode = String(episode || "").toUpperCase();
+  if (!exactSha(expectedHead)) throw new Error("hosted gate approval requires an exact checked-out HEAD");
+  if (!/^EP\d{3}$/.test(expectedEpisode)) throw new Error("hosted gate approval requires --episode EPxxx");
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) throw new Error("hosted gate bundle has no approved gate manifest");
+  if (String(manifest.commit || "").toLowerCase() !== expectedHead) throw new Error("hosted gate manifest is not pinned to the exact checked-out HEAD");
+  if (manifest.authority !== "delegated-by-user" || manifest.pinnedBy !== "agent" || manifest.reapproval !== true || !manifest.delegationId)
+    throw new Error("hosted gate manifest lacks delegated protected-validation authority");
+  if (!sameProtectedFiles(manifest.files, liveFiles)) throw new Error("hosted gate manifest protected hashes do not match the exact checked-out HEAD");
+  const approvals = Array.isArray(manifest.delegatedApprovals) ? manifest.delegatedApprovals.filter(row =>
+    String(row?.commit || "").toLowerCase() === expectedHead && row?.delegationId === manifest.delegationId) : [];
+  if (approvals.length !== 1) throw new Error("hosted gate manifest must carry exactly one exact-HEAD delegated approval");
+  const approval = approvals[0], capabilities = new Set((approval.grantedCapabilities || []).map(value => String(value).toLowerCase()));
+  if (approval.actor !== "agent" || approval.authority !== "delegated-by-user" || String(approval.episode || "").toUpperCase() !== expectedEpisode)
+    throw new Error("hosted gate delegated approval provenance/scope is invalid");
+  if (!capabilities.has("protected-validation") || !capabilities.has("protected-gate-repin"))
+    throw new Error("hosted gate delegated approval lacks protected validation/re-pin capabilities");
+  if (!Array.isArray(approval.affectedProtectedState) || approval.affectedProtectedState.length < 1)
+    throw new Error("hosted gate delegated approval does not record protected baseline drift");
+  validateDelegatedValidationEvidence(approval.validationEvidence, expectedHead, {protectedFiles:liveFiles, runtimeEnv:{}});
+  return approval;
+}
+
+function compactHostedGateManifest(manifest, approval) {
+  return {
+    pinnedAt:manifest.pinnedAt,
+    pinnedBy:manifest.pinnedBy,
+    authority:manifest.authority,
+    delegationId:manifest.delegationId,
+    reapproval:true,
+    reason:manifest.reason || null,
+    commit:String(manifest.commit).toLowerCase(),
+    files:{...manifest.files},
+    autoApprovals:[],
+    delegatedApprovals:[approval],
+    grantedCapabilities:[...(manifest.grantedCapabilities || approval.grantedCapabilities || [])],
+    recoveryCapabilities:[...(manifest.recoveryCapabilities || approval.recoveryCapabilities || [])],
+  };
+}
+
+export function createHostedGateBundle({
+  root = process.cwd(), episode, actor = process.env.PRODUCTION_AGENT || "", head = null,
+  manifest = null, hashFiles = hashGateFiles, requireDelegation = requireActiveBuildDelegation,
+} = {}) {
+  const currentHead = String(head || currentGitHead(root)).toLowerCase(), scopedEpisode = String(episode || "").toUpperCase();
+  const delegation = requireDelegation(root, actor, {capability:"protected-gate-repin", episode:scopedEpisode});
+  requireDelegation(root, actor, {capability:"protected-validation", episode:scopedEpisode});
+  const source = manifest || readJsonBytes(fs.readFileSync(path.join(root, "build", "gate_manifest.json")));
+  const liveFiles = hashFiles(root), approval = validateHostedGateApproval({manifest:source, head:currentHead, episode:scopedEpisode, liveFiles});
+  if (delegation.delegationId !== source.delegationId || delegation.delegationId !== approval.delegationId)
+    throw new Error("active build delegation does not own the exact-HEAD gate approval");
+  const compact = compactHostedGateManifest(source, approval);
+  const payload = {schemaVersion:1, kind:HOSTED_GATE_BUNDLE_KIND, episode:scopedEpisode, gitHead:currentHead, manifest:compact};
+  const bundle = zlib.gzipSync(Buffer.from(JSON.stringify(payload)), {level:9}).toString("base64");
+  if (bundle.length > HOSTED_GATE_BUNDLE_MAX_CHARS) throw new Error(`hosted gate bundle is too large for workflow_dispatch (${bundle.length} chars)`);
+  return {bundle, bundleSha256:sha256(Buffer.from(bundle,"utf8")), payload, manifest:compact, manifestSha256:sha256(Buffer.from(JSON.stringify(compact)))};
+}
+
+export function provisionHostedGateBaseline({
+  root = process.cwd(), bundle = process.env.BUILD1_HOSTED_GATE_BUNDLE || "", episode,
+  env = process.env, head = null, hashFiles = hashGateFiles,
+} = {}) {
+  if (String(env.GITHUB_ACTIONS || "").toLowerCase() !== "true" || env.GITHUB_EVENT_NAME !== "workflow_dispatch" || env.GITHUB_REF_NAME !== "Build-1")
+    throw new Error("hosted gate provisioning is allowed only for a Build-1 workflow_dispatch run");
+  const currentHead = String(head || currentGitHead(root)).toLowerCase(), declaredHead = String(env.EXPECTED_QUALIFICATION_HEAD || env.GITHUB_SHA || "").toLowerCase();
+  if (!exactSha(currentHead) || declaredHead !== currentHead || String(env.GITHUB_SHA || "").toLowerCase() !== currentHead)
+    throw new Error("hosted gate provisioning HEAD differs from the exact checked-out workflow commit");
+  if (!bundle || bundle.length > HOSTED_GATE_BUNDLE_MAX_CHARS) throw new Error("hosted gate provisioning requires one bounded approved gate bundle");
+  const expectedBundleSha = String(env.BUILD1_HOSTED_GATE_BUNDLE_SHA256 || "").trim().toLowerCase();
+  if (!SHA256_RE.test(expectedBundleSha)) throw new Error("hosted gate provisioning requires the server-side approved bundle SHA-256 seal");
+  const actualBundleSha = sha256(Buffer.from(bundle,"utf8"));
+  if (!crypto.timingSafeEqual(Buffer.from(actualBundleSha,"hex"),Buffer.from(expectedBundleSha,"hex")))
+    throw new Error("hosted gate bundle does not match the server-side approved SHA-256 seal");
+  let payload;
+  try { payload = readJsonBytes(zlib.gunzipSync(Buffer.from(bundle, "base64"))); }
+  catch (error) { throw new Error(`hosted gate bundle is unreadable: ${error.message}`); }
+  const scopedEpisode = String(episode || "").toUpperCase();
+  if (payload?.schemaVersion !== 1 || payload?.kind !== HOSTED_GATE_BUNDLE_KIND || payload?.episode !== scopedEpisode || String(payload?.gitHead || "").toLowerCase() !== currentHead)
+    throw new Error("hosted gate bundle contract/scope does not match the exact workflow run");
+  const liveFiles = hashFiles(root);
+  validateHostedGateApproval({manifest:payload.manifest, head:currentHead, episode:scopedEpisode, liveFiles});
+  const target = path.join(root, "build", "gate_manifest.json");
+  fs.mkdirSync(path.dirname(target), {recursive:true});
+  const bytes = Buffer.from(`${JSON.stringify(payload.manifest, null, 2)}\n`);
+  try { fs.writeFileSync(target, bytes, {flag:"wx"}); }
+  catch (error) {
+    if (error?.code === "EEXIST") throw new Error("hosted gate provisioning refuses to overwrite an existing gate manifest");
+    throw error;
+  }
+  return {status:"PASS", gitHead:currentHead, episode:scopedEpisode, authority:payload.manifest.authority, delegationId:payload.manifest.delegationId, bundleSha256:actualBundleSha, manifestSha256:sha256(bytes), protectedFiles:Object.keys(liveFiles).length};
+}
 
 function safeInside(root, relative) {
   const declared = norm(relative);
