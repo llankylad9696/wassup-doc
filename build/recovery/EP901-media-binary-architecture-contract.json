@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "kind": "qualification-recovery-packet",
+  "episodeId": "B1Q-NEWS-001",
+  "canonicalEpisode": "EP901",
+  "failureClass": "protected-architecture-contract-drift",
+  "sourceEvent": "gha-33607811263-1-ep901",
+  "sourceHead": "f1bc07f293c59dea29c16abbb2fe66ec65d427d6",
+  "observedFailure": "The clean hosted qualification reached protected validation and failed test_architecture_regressions.mjs with: atomic stages no longer inject project-pinned media binaries.",
+  "rootCause": "The portable media-tool repair correctly moved project-local FFmpeg/FFprobe candidate resolution into build/tools/lib/platform_tool_resolver.mjs, while the architecture regression still required the old node_modules/ffmpeg-static literal to remain inside stage_runner.mjs. The protected test therefore rejected the refactor even though stage_runner continued to inject the resolved FFMPEG_PATH and FFPROBE_PATH values.",
+  "repair": "Keep the production resolver unchanged. Update the architecture invariant to require stage_runner to delegate through resolveMediaExecutable and inject FFMPEG_PATH/FFPROBE_PATH, while independently requiring the shared resolver to retain project-local ffmpeg-static and ffprobe-static candidates.",
+  "requiredProof": [
+    "build/tools/test_platform_tool_resolver.mjs passes",
+    "build/tools/test_build1_qualification_fixture_wrapper.mjs passes",
+    "build/tools/test_architecture_regressions.mjs passes",
+    "critical/full/five-round protected hardening pass from a clean exact commit",
+    "rerun EP901 through the hosted canonical qualification executor and consume the next terminal event"
+  ],
+  "forbiddenShortcuts": [
+    "remove project-local media binary resolution",
+    "skip or weaken protected architecture validation",
+    "bypass gate integrity",
+    "hand-author EP901 stage completion"
+  ],
+  "truthBoundary": "EP901 is integration-readiness qualification only; it is not real EP002 and is not PRODUCTION_PROVEN.",
+  "status": "REPAIR_READY_FOR_EXACT_HEAD_VALIDATION"
+}

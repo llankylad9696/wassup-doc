@@ -221,9 +221,9 @@ for(const source of [registerGenerated,reviewGenerated,storyboard,censusGate])as
 for(const field of ["clearSubject","artifactFree","textReadable","usableAt1080p"])assert(reviewGenerated.includes(field)||JSON.stringify(generatedPolicy).includes(field),`generated visual review lost ${field}`);
 assert(/assets\\\/\(\?:illus\|generated\)/.test(layoutAudit)&&/generatedFiles/.test(layoutAudit)&&/minimumLandscapeWidth/.test(layoutAudit),"final layout audit does not enforce the protected generated-image floor for assets/generated");
 
-const stageRunner=read("build/tools/stage_runner.mjs"),stageJournal=read("build/tools/lib/stage_journal.mjs"),sync=read("build/tools/sync_suite.mjs");
+const stageRunner=read("build/tools/stage_runner.mjs"),platformToolResolver=read("build/tools/lib/platform_tool_resolver.mjs"),stageJournal=read("build/tools/lib/stage_journal.mjs"),sync=read("build/tools/sync_suite.mjs");
 assert(/15000/.test(stageRunner)&&/heartbeat/.test(stageRunner),"15-second atomic stage heartbeat disappeared");
-assert(/FFMPEG_PATH/.test(stageRunner)&&/FFPROBE_PATH/.test(stageRunner)&&/node_modules["']?,["']ffmpeg-static/.test(stageRunner),"atomic stages no longer inject project-pinned media binaries");
+assert(/resolveMediaExecutable/.test(stageRunner)&&/FFMPEG_PATH/.test(stageRunner)&&/FFPROBE_PATH/.test(stageRunner)&&/path\.join\(root,\s*["']node_modules["'],\s*["']ffmpeg-static["']/.test(platformToolResolver)&&/path\.join\(root,\s*["']node_modules["'],\s*["']ffprobe-static["']/.test(platformToolResolver),"atomic stages no longer resolve and inject project-pinned media binaries");
 assert(/YT_DLP_PATH/.test(stageRunner)&&/build["']?,["']runtime["']?,["']bin/.test(stageRunner),"atomic stages no longer inject the checksum-pinned project-local yt-dlp runtime");
 for(const field of ["agent","command","evidence","next","updatedAt"])assert(stageJournal.includes(field),`cross-agent stage checkpoint lost ${field}`);
 assert(/Wassup Doc/.test(sync)&&!/Webber hyper|Herzchild hyper/.test(sync),"suite sync scope must remain Wassup Doc only");
