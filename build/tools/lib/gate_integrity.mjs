@@ -593,6 +593,11 @@ export function hashGateFiles(root = process.cwd()) {
   return hashFiles(GATE_FILES, root);
 }
 
+export function delegatedProtectedFileHashes(affected = [], live = {}) {
+  const hardcoded = new Set(GATE_FILES_HARDCODED);
+  return Object.fromEntries(affected.filter(file => hardcoded.has(file)).map(file => [file, live[file]]));
+}
+
 // Read-only counterpart to verifyGateIntegrity(). Recovery diagnostics must report the real
 // baseline state without minting an approval, exiting a process, or AUTO-tier self-repinning.
 export function inspectGateIntegrity(root = process.cwd()) {
@@ -700,7 +705,7 @@ export function pinGateManifest({ reason, reapprove = false, validationEvidence 
   if(authority.kind==="delegated" && (!reapprove || prior?.commit===commit || !affected.length))
     throw new Error("delegated gate approval requires a new committed protected baseline with actual drift");
   if(authority.kind==="delegated") {
-    validationEvidence=validateDelegatedValidationEvidence(validationEvidence,commit,{protectedFiles:Object.fromEntries(affected.map(file=>[file,live[file]]))});
+    validationEvidence=validateDelegatedValidationEvidence(validationEvidence,commit,{protectedFiles:delegatedProtectedFileHashes(affected,live)});
   }
   const delegatedRecord=authority.kind==="delegated"?{
     actor:"agent",

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {activateBuildDelegation,appendDelegatedApproval,assertNoActiveBuildDelegation,authorizeMediaReviewTransmission,autoRevokeOnBuildCompletion,mediaReviewTransmissionAuthority,readBuildDelegation,revokeMediaReviewTransmission,validateDelegatedValidationEvidence} from "./lib/build_delegation.mjs";
-import {resolveGateAuthority} from "./lib/gate_integrity.mjs";
+import {delegatedProtectedFileHashes,resolveGateAuthority} from "./lib/gate_integrity.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"build-delegation-"));
@@ -11,6 +11,11 @@ fs.mkdirSync(path.join(root,"build"),{recursive:true});
 fs.writeFileSync(path.join(root,"build","production_mode.json"),JSON.stringify({episode:["EP",String(2).padStart(3,"0")].join("")}));
 const episode=episodeFrom(root);
 const otherEpisode=["EP",String(Number(episode.slice(2))+1).padStart(3,"0")].join("");
+const protectedHashFixture=delegatedProtectedFileHashes(
+  ["build/tools/refresh_provider_limits.mjs","build/tools/lib/gate_integrity.mjs"],
+  {"build/tools/refresh_provider_limits.mjs":"auto-hash","build/tools/lib/gate_integrity.mjs":"hardcoded-hash"},
+);
+assert.deepEqual(protectedHashFixture,{"build/tools/lib/gate_integrity.mjs":"hardcoded-hash"},"delegated evidence binds HARDCODED drift while AUTO-tier files retain their separate integrity path");
 try {
   assert.throws(()=>resolveGateAuthority({root,actor:"agent",reapprove:true,interactive:false}),/no active user-delegated build authority/,"agent approval fails without delegation");
   const limitedRoot=fs.mkdtempSync(path.join(os.tmpdir(),"build-delegation-limited-"));

@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "packetId": "EP901-delegated-evidence-tier-boundary",
+  "updatedAt": "2026-09-02T00:23:56.469Z",
+  "status": "REPAIR_COMMITTED_RERUN_REQUESTED",
+  "signalHead": "2bcf143a7de4d74e7d5c4222cdaa81cd41fe1030",
+  "sourceHead": "af002d622349ea12bda8ceaecd2940c1c30e4b24",
+  "campaignId": "build1-multi-context-s0-s30-v1",
+  "episodeId": "B1Q-NEWS-001",
+  "canonicalEpisode": "EP901",
+  "consumedEventIds": [
+    "gha-33574820903-1-ep901"
+  ],
+  "terminalRun": {
+    "workflowRunId": "33574820903",
+    "jobId": "100076360456",
+    "status": "failure",
+    "emittedAt": "2026-09-02T00:21:05.760308+00:00"
+  },
+  "relay": {
+    "status": "HEALTHY",
+    "appendOnly": true,
+    "replayProtected": true,
+    "pendingUnconsumedEvents": 0
+  },
+  "completedBeforeFailure": {
+    "executionBlueprint": "PASS",
+    "critical": "PASS",
+    "all": {
+      "status": "PASS",
+      "executions": 144,
+      "passed": 144,
+      "failed": 0,
+      "skippedLive": 1
+    },
+    "stress": {
+      "status": "PASS",
+      "executions": 60,
+      "passed": 60,
+      "failed": 0
+    }
+  },
+  "failureClass": "delegated-validation-tier-boundary",
+  "rootCause": "Gate re-pin validation compared HARDCODED-only delegated evidence against every drifted gate file, including AUTO-tier operational files such as refresh_provider_limits.mjs. AUTO files have a separate integrity/re-pin path and are not part of the user-delegated protected evidence set.",
+  "repair": [
+    "Derive delegated protected-file hashes by intersecting actual drift with GATE_FILES_HARDCODED.",
+    "Keep all HARDCODED changed-file hash checks fail-closed.",
+    "Keep full affected-state auditing and the separate AUTO integrity path unchanged.",
+    "Add a regression proving AUTO drift is excluded while HARDCODED drift remains bound."
+  ],
+  "expectedEvidence": [
+    "test_build_delegation.mjs passes the HARDCODED/AUTO boundary regression",
+    "critical, all, and stress validation pass",
+    "delegated EP901 gate baseline is established",
+    "canonical EP901 S0-S30 runner starts"
+  ],
+  "recoveryCommand": "Run the exact-head EP901 qualification; consume the next append-only event once by eventId."
+}
