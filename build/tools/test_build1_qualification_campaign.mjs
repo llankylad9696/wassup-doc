@@ -31,6 +31,9 @@ import { build1QualificationFixtureReview, build1QualificationFixtureReviewNoEgr
   const preflightFile = path.join(process.cwd(), "build", "tools", "preflight.mjs");
   const syntax = spawnSync(process.execPath, ["--check", preflightFile], { encoding: "utf8" });
   assert.equal(syntax.status, 0, syntax.stderr || syntax.stdout);
+  const preflightSource = fs.readFileSync(preflightFile, "utf8");
+  assert.match(preflightSource, /ensureMaintenance\(\{ root: ROOT, allowExternalRefreshes: !qualificationContext \}\)/,
+    "the exact seeded qualification preflight must enter maintenance in local-only mode instead of probing external providers/capabilities");
 
   const seedFile = path.join(process.cwd(), "build", "tools", "seed_build1_qualification_episode.mjs");
   const seedSource = fs.readFileSync(seedFile, "utf8");

@@ -55,3 +55,9 @@ export async function ensureYtDlp(root,{fetchImpl=globalThis.fetch,...options}={
   if(!after.ok)throw new Error(`yt-dlp bootstrap produced an unusable tool: ${after.reason}`);
   return {...after,provisioned:true};
 }
+
+export async function resolveYtDlpForPreflight(root,{allowProvisioning=true,...options}={}){
+  if(allowProvisioning!==false)return ensureYtDlp(root,options);
+  const inspected=inspectYtDlp(root,options);
+  return{...inspected,provisioned:false,provisioningAllowed:false};
+}

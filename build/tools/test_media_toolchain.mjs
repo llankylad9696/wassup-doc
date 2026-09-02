@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import {ReadableStream} from "node:stream/web";
-import {ensureYtDlp,inspectYtDlp,ytDlpSpec} from "./lib/media_toolchain.mjs";
+import {ensureYtDlp,inspectYtDlp,resolveYtDlpForPreflight,ytDlpSpec} from "./lib/media_toolchain.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"media-toolchain-"));
 try{
@@ -17,8 +17,15 @@ try{
   const spec=ytDlpSpec(root,{platform:"win32",arch:"x64"});
   assert.equal(spec.sha256,sha256,"platform lock selects the exact pinned checksum");
   assert.equal(inspectYtDlp(root,{platform:"win32",arch:"x64",spawn}).reason,"missing","missing tool is explicit");
-  const installed=await ensureYtDlp(root,{platform:"win32",arch:"x64",spawn,fetchImpl});
-  assert.equal(installed.provisioned,true,"missing tool is provisioned once");
+  let qualificationFetchCalls=0;
+  const localOnlyMissing=await resolveYtDlpForPreflight(root,{allowProvisioning:false,platform:"win32",arch:"x64",spawn,fetchImpl:async()=>{qualificationFetchCalls++;throw new Error("qualification preflight must not fetch")}});
+  assert.equal(localOnlyMissing.ok,false,"missing pinned yt-dlp fails closed in qualification preflight");
+  assert.equal(localOnlyMissing.reason,"missing");
+  assert.equal(localOnlyMissing.provisioned,false);
+  assert.equal(localOnlyMissing.provisioningAllowed,false);
+  assert.equal(qualificationFetchCalls,0,"qualification preflight performs zero yt-dlp download attempts");
+  const installed=await resolveYtDlpForPreflight(root,{allowProvisioning:true,platform:"win32",arch:"x64",spawn,fetchImpl});
+  assert.equal(installed.provisioned,true,"ordinary production preflight still provisions a missing pinned tool once");
   assert.equal(installed.sha256,sha256,"provisioned bytes match the protected lock");
   let calls=0;
   const reused=await ensureYtDlp(root,{platform:"win32",arch:"x64",spawn,fetchImpl:async()=>{calls++;throw new Error("must not fetch");}});

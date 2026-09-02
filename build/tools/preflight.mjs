@@ -13,7 +13,7 @@ import {testProviderContracts} from "./test_provider_contracts.mjs";
 import {checkFreshness} from "./refresh_capabilities.mjs";
 import {checkStampFreshness} from "./lib/freshness.mjs";
 import {ensureMaintenance} from "./lib/maintenance.mjs";
-import {ensureYtDlp} from "./lib/media_toolchain.mjs";
+import {resolveYtDlpForPreflight} from "./lib/media_toolchain.mjs";
 import {assertNoActiveBuildDelegation} from "./lib/build_delegation.mjs";
 import {probeHostCapabilities} from "./lib/host_capabilities.mjs";
 import {resolveQualificationPreflightContext} from "./build1_qualification_campaign.mjs";
@@ -29,11 +29,11 @@ if (finalProduction) {
   catch (error) { check("build delegation revoked before final production", false, error.message); }
 }
 let maintenanceError = null;
-try { await ensureMaintenance({ root: ROOT }); }
+try { await ensureMaintenance({ root: ROOT, allowExternalRefreshes: !qualificationContext }); }
 catch (error) { maintenanceError = error; }
 check("startup maintenance self-heal", qualificationContext ? true : !maintenanceError,
   qualificationContext
-    ? `strict fixture qualification uses commit-bound project/runtime contracts; workstation skill install is not execution evidence${maintenanceError ? ` (${maintenanceError.message})` : ""}`
+    ? `strict fixture qualification keeps startup maintenance local-only; commit-bound project/runtime contracts are evidence and no external capability/provider refresh is permitted${maintenanceError ? ` (${maintenanceError.message})` : ""}`
     : maintenanceError?.message || "skills/catalogs/capabilities current");
 // Prove shared cross-process state before provider/model work. A worker that cannot create the
 // quota/ledger lock path would otherwise fan out hundreds of identical failures during S15.
@@ -70,7 +70,7 @@ const bundledFfprobe = path.join(ROOT, "node_modules", "ffprobe-static", "bin", 
 const ffmpegReady = run("ffmpeg", ["-version"]).status === 0 || (fs.existsSync(bundledFfmpeg) && runDirect(bundledFfmpeg, ["-version"]).status === 0);
 const ffprobeReady = run("ffprobe", ["-version"]).status === 0 || (fs.existsSync(bundledFfprobe) && runDirect(bundledFfprobe, ["-version"]).status === 0);
 let ytDlp=null,ytDlpError=null;
-try{ytDlp=await ensureYtDlp(ROOT);}catch(error){ytDlpError=error;}
+try{ytDlp=await resolveYtDlpForPreflight(ROOT,{allowProvisioning:!qualificationContext});}catch(error){ytDlpError=error;}
 
 // 1. Node >= 22 + ffmpeg present
 check("node >= 22", parseInt(process.versions.node) >= 22, `v${process.versions.node}`);
@@ -89,36 +89,16 @@ check("hyperframes pinned+installed", !!pin && localVer === pin, `pin=${pin} ins
 // user-supplied TH.mp4 audio + retrieved/library BGM + local renders, and fallbacks must
 // never be silently used anyway (master §14).
 const OPTIONAL = /kokoro|musicgen|docker/i;
-// doctor's "Version" check compares against npm latest — the suite pins deliberately
-// (bump is a scheduled, verified event per master §12/Wave-4), so an intentional pin lag
-// is INFO, not a FAIL. Everything else in doctor stays gating.
+// doctor's "Version" check compares against npm latest - the suite pins deliberately
+// (bump is a scheduled, verified event per master section 12/Wave-4), so an intentional pin lag
+// is INFO, not a FAIL. Everything else in doctor stays gating for ordinary production.
 const PIN_LAG_OK = /^version$/i;
-const doc = run("npx", ["hyperframes", "doctor", "--json"]);
-let requiredFails = null;
-let doctorParseError = "";
-try {
-  const j = JSON.parse((doc.stdout || "").replace(/^﻿/, ""));
-  requiredFails = j.checks.filter(c => !c.ok && !OPTIONAL.test(c.name) && !PIN_LAG_OK.test(c.name) && !/optional/i.test(c.detail || ""))
-    .filter(c => !(/^ffmpeg$/i.test(c.name) && ffmpegReady) && !(/^ffprobe$/i.test(c.name) && ffprobeReady));
-  for (const c of j.checks.filter(c => !c.ok && PIN_LAG_OK.test(c.name)))
-    console.log(`i  doctor: ${c.name} — pin intentionally lags npm latest (bump is a scheduled event, master §12)`);
-  for (const c of j.checks.filter(c => !c.ok && !requiredFails.includes(c)))
-    console.log(`i  doctor optional: ${c.name} — ${c.detail || ""} (unused fallback, by design)`);
-} catch (error) {
-  // Was a bare `catch {}`: the only surviving symptom was the generic "doctor output unparseable"
-  // detail, with nothing about WHAT came back. Keep the reason so a malformed/prefixed stdout is
-  // diagnosable instead of a dead end.
-  doctorParseError = `${error.message}; first 200 chars of stdout: ${JSON.stringify((doc.stdout || "").slice(0, 200))}`;
-}
-// HyperFrames 0.7.26 on native Windows can abort `doctor --json` before emitting JSON when
-// Docker is absent, even though Docker is optional for this pipeline. Prove the same required
-// capabilities directly instead of letting an optional Docker probe make preflight unusable.
-if (requiredFails === null && process.platform === "win32") {
+const localRequiredChecks = () => {
   const chromeRoot = path.join(os.homedir(), ".cache", "hyperframes", "chrome");
   const hasChrome = fs.existsSync(chromeRoot) && fs.readdirSync(chromeRoot, { recursive: true })
-    .some(rel => /(?:chrome-headless-shell|chrome)\.exe$/i.test(String(rel)));
+    .some(rel => process.platform === "win32" ? /(?:chrome-headless-shell|chrome)\.exe$/i.test(String(rel)) : /(?:chrome-headless-shell|chrome)$/i.test(String(rel)));
   const direct = [
-    { name: "FFprobe", ok: run("ffprobe", ["-version"]).status === 0 || (fs.existsSync(bundledFfprobe) && runDirect(bundledFfprobe, ["-version"]).status === 0) },
+    { name: "FFprobe", ok: ffprobeReady },
     { name: "Chrome", ok: hasChrome },
     { name: "Memory", ok: os.freemem() >= 2 * 1024 ** 3 },
   ];
@@ -126,11 +106,33 @@ if (requiredFails === null && process.platform === "win32") {
     const disk = fs.statfsSync(ROOT);
     direct.push({ name: "Disk", ok: Number(disk.bavail) * Number(disk.bsize) >= 1024 ** 3 });
   } catch { direct.push({ name: "Disk", ok: false }); }
-  requiredFails = direct.filter(c => !c.ok);
-  console.log("i  doctor JSON unavailable because optional Docker is absent; required checks verified directly");
+  return direct.filter(c => !c.ok);
+};
+let requiredFails = null;
+let doctorParseError = "";
+if (qualificationContext) {
+  requiredFails = localRequiredChecks();
+  console.log("i  hyperframes doctor skipped: seeded qualification verifies required capabilities locally with zero network/update side effects");
+} else {
+  const doc = run("npx", ["hyperframes", "doctor", "--json"]);
+  try {
+    const j = JSON.parse((doc.stdout || "").replace(/^\uFEFF/, ""));
+    requiredFails = j.checks.filter(c => !c.ok && !OPTIONAL.test(c.name) && !PIN_LAG_OK.test(c.name) && !/optional/i.test(c.detail || ""))
+      .filter(c => !(/^ffmpeg$/i.test(c.name) && ffmpegReady) && !(/^ffprobe$/i.test(c.name) && ffprobeReady));
+    for (const c of j.checks.filter(c => !c.ok && PIN_LAG_OK.test(c.name)))
+      console.log(`i  doctor: ${c.name} - pin intentionally lags npm latest (bump is a scheduled event, master section 12)`);
+    for (const c of j.checks.filter(c => !c.ok && !requiredFails.includes(c)))
+      console.log(`i  doctor optional: ${c.name} - ${c.detail || ""} (unused fallback, by design)`);
+  } catch (error) {
+    doctorParseError = `${error.message}; first 200 chars of stdout: ${JSON.stringify((doc.stdout || "").slice(0, 200))}`;
+  }
+  if (requiredFails === null && process.platform === "win32") {
+    requiredFails = localRequiredChecks();
+    console.log("i  doctor JSON unavailable because optional Docker is absent; required checks verified directly");
+  }
 }
 check("hyperframes doctor (required checks)", requiredFails !== null && requiredFails.length === 0,
-  requiredFails === null ? `doctor output unparseable${doctorParseError ? ` — ${doctorParseError}` : ""}` : requiredFails.map(c => c.name).join(", "));
+  requiredFails === null ? `doctor output unparseable${doctorParseError ? ` - ${doctorParseError}` : ""}` : requiredFails.map(c => c.name).join(", "));
 
 // 4. full skill set installed AND current (incl. hyperframes-keyframes)
 const REQUIRED_SKILLS = ["hyperframes", "hyperframes-core", "hyperframes-animation",
@@ -147,19 +149,19 @@ const driftedSkills = REQUIRED_SKILLS.filter(skill => {
   return new Set(hashes).size !== 1;
 });
 check("Claude/Codex production skill instructions are byte-identical", driftedSkills.length === 0, driftedSkills.length ? `drifted: ${driftedSkills.join(",")}` : "");
-const sk = run("npx", ["hyperframes", "skills", "check", "--json"]);
-check("skills current (GitHub)", sk.status === 0, sk.status === 0 ? "" : "stale/missing — run: npx hyperframes skills update");
-// D9-adjacent (2026-07-27, user-directed): `npx hyperframes skills check` above is the real,
-// live currency check (against GitHub) -- but it only tells you about THIS run. Stamp a weekly
-// freshness marker alongside it so staleness is caught even on a run where the check was skipped
-// or silently degraded, mirroring the exact same warn/fail cadence as the LLM and provider-docs
-// checks below. On a passing check, the stamp refreshes; on a failing/stale check, the STALE stamp
-// itself starts aging until fixed.
+let sk = null;
+if (qualificationContext) {
+  check("skills remote currency excluded from seeded qualification", true, "remote freshness is out-of-scope; pinned local package and committed qualification contracts are checked instead");
+} else {
+  sk = run("npx", ["hyperframes", "skills", "check", "--json"]);
+  check("skills current (GitHub)", sk.status === 0, sk.status === 0 ? "" : "stale/missing - run: npx hyperframes skills update");
+}
 const SKILLS_STAMP = path.join(ROOT, "build", "runtime", "maintenance", "skills.json");
-if (sk.status === 0 && !fs.existsSync(SKILLS_STAMP)) { try { fs.mkdirSync(path.dirname(SKILLS_STAMP), { recursive: true }); fs.writeFileSync(SKILLS_STAMP, `${JSON.stringify({ checkedAt: new Date().toISOString() }, null, 2)}\n`); } catch {} }
+if (!qualificationContext && sk?.status === 0 && !fs.existsSync(SKILLS_STAMP)) { try { fs.mkdirSync(path.dirname(SKILLS_STAMP), { recursive: true }); fs.writeFileSync(SKILLS_STAMP, `${JSON.stringify({ checkedAt: new Date().toISOString() }, null, 2)}\n`); } catch {} }
 const skillsFreshness = checkStampFreshness(SKILLS_STAMP, { dateField: "checkedAt" });
-check("skill currency checked within the last 7 days", skillsFreshness.status !== "fail",
-  skillsFreshness.status === "missing" ? "never stamped — this preflight run will stamp it on next PASS"
+check(qualificationContext ? "skill remote freshness out-of-scope for seeded qualification" : "skill currency checked within the last 7 days", qualificationContext ? true : skillsFreshness.status !== "fail",
+  qualificationContext ? "not probed and not stamped"
+    : skillsFreshness.status === "missing" ? "never stamped - this preflight run will stamp it on next PASS"
     : skillsFreshness.status === "fail" ? `${Math.round(skillsFreshness.ageDays)}d since last successful skills check` : "");
 // animate-text (Pixel Point) — named text-effect catalog, installed per project or globally
 const hasAnimateText = fs.existsSync(path.join(ROOT, ".agents", "skills", "animate-text")) ||

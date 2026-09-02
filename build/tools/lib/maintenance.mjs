@@ -165,6 +165,15 @@ export function inspectSkills({root=process.cwd(),runHyperframes=hyperframes}={}
   return{ok:staleCount===0,stale:staleCount>0,exitCode:result.status,summary,version:doc._meta?.version||null,latestVersion:doc._meta?.latestVersion||null,packageUpdateAvailable:doc._meta?.updateAvailable===true,location:doc.location||null,skills:doc.skills||[]};
 }
 
+export function inspectLocalSkills({root=process.cwd()}={}){
+  try{
+    const install=hyperframesInstall(root);
+    return{ok:true,stale:false,exitCode:null,summary:{current:null,outdated:null,missing:null,remoteFreshness:"out-of-scope"},version:install.version,latestVersion:null,packageUpdateAvailable:null,location:path.dirname(install.bin),skills:[],inspectionMode:"local-package-only",remoteFreshness:"out-of-scope"};
+  }catch(error){
+    return{ok:false,stale:true,exitCode:null,summary:{current:null,outdated:null,missing:null,remoteFreshness:"out-of-scope"},version:null,latestVersion:null,packageUpdateAvailable:null,location:null,skills:[],inspectionMode:"local-package-only",remoteFreshness:"out-of-scope",error:error.message};
+  }
+}
+
 function syncRequiredSkillRoots({sourceLocation}){
   if(!sourceLocation||!fs.existsSync(sourceLocation))return[];
   const required=["hyperframes","hyperframes-core","hyperframes-animation","hyperframes-keyframes","hyperframes-creative","media-use","hyperframes-cli","hyperframes-registry"], homes=[path.join(os.homedir(),".agents","skills"),path.join(os.homedir(),".codex","skills"),path.join(os.homedir(),".claude","skills")], changed=[];
@@ -192,9 +201,9 @@ function freshRuntime(file,{dateField,maxAgeSeconds,sourceHash,now}){
   const age=ageSeconds(doc[dateField],now);return{fresh:Number.isFinite(age)&&age<=maxAgeSeconds,reason:age<=maxAgeSeconds?"fresh":"stale",ageSeconds:age,doc};
 }
 
-export function inspectMaintenance({root=process.cwd(),now=new Date(),policy=loadMaintenancePolicy(root),runHyperframes=hyperframes}={}){
+export function inspectMaintenance({root=process.cwd(),now=new Date(),policy=loadMaintenancePolicy(root),runHyperframes=hyperframes,remoteSkillCheck=true}={}){
   const d=policy.domains, docsSource=path.join(root,d.providerDocs.sourceFile), llmSource=path.join(root,d.llmCapabilities.sourceFile), worker=loadModelCatalog(root), limits=providerLimitsStatus({root,now});
-  const skills=inspectSkills({root,runHyperframes});
+  const skills=remoteSkillCheck?inspectSkills({root,runHyperframes}):inspectLocalSkills({root});
   const docs=freshRuntime(path.join(root,d.providerDocs.statusFile),{dateField:"verifiedAt",maxAgeSeconds:d.providerDocs.maxAgeSeconds,sourceHash:shaFile(docsSource),now});
   const llm=freshRuntime(path.join(root,d.llmCapabilities.statusFile),{dateField:"checkedAt",maxAgeSeconds:d.llmCapabilities.maxAgeSeconds,sourceHash:shaFile(llmSource),now});
   const workerAge=ageSeconds(worker.refreshedAt,now), openCode={fresh:worker.authoritative===true&&worker.stale!==true&&workerAge<=d.openCodeGo.maxAgeSeconds,ageSeconds:workerAge,authoritative:worker.authoritative===true,stale:worker.stale===true,models:(worker.models||[]).length};
@@ -202,28 +211,45 @@ export function inspectMaintenance({root=process.cwd(),now=new Date(),policy=loa
   return{skills,providerDocs:docs,llmCapabilities:llm,openCodeGo:openCode,providerLimits};
 }
 
-export async function ensureMaintenance({root=process.cwd(),now=new Date(),policy=loadMaintenancePolicy(root),runHyperframes=hyperframes,probeProviders=refreshProviderDocs,refreshLlm=refreshLlmCapabilities,refreshWorkers=refreshModelCatalog,refreshLimits=refreshProviderLimits,sweepProviderSearchCache=sweepExpiredProviderSearchCache,sweepMediaReviewCache=sweepExpiredMediaReviewCache,inspectGate=inspectGateIntegrity}={}){
+export async function ensureMaintenance({root=process.cwd(),now=new Date(),policy=loadMaintenancePolicy(root),runHyperframes=hyperframes,probeProviders=refreshProviderDocs,refreshLlm=refreshLlmCapabilities,refreshWorkers=refreshModelCatalog,refreshLimits=refreshProviderLimits,sweepProviderSearchCache=sweepExpiredProviderSearchCache,sweepMediaReviewCache=sweepExpiredMediaReviewCache,inspectGate=inspectGateIntegrity,allowExternalRefreshes=true}={}){
   if(process.env.PRODUCTION_AGENT==="user")throw new Error("maintenance refuses inherited PRODUCTION_AGENT=user authority");
   const gateBefore=inspectGate(root);if(!gateBefore.ok)throw new Error(`maintenance requires a clean gate baseline: ${gateBefore.reason||"gate not ready"}`);
-  const initial=inspectMaintenance({root,now,policy,runHyperframes}), actions=[], d=policy.domains;
-  if(initial.skills.stale){const value=refreshSkills({root,runHyperframes});atomic(path.join(root,d.skills.stampFile),{schemaVersion:1,checkedAt:now.toISOString(),status:"current",version:value.after.version,latestVersion:value.after.latestVersion,summary:value.after.summary});actions.push({domain:"skills",action:"refreshed",summary:value.after.summary});}
-  else atomic(path.join(root,d.skills.stampFile),{schemaVersion:1,checkedAt:now.toISOString(),status:"current",version:initial.skills.version,latestVersion:initial.skills.latestVersion,summary:initial.skills.summary});
+  const externalRefreshesAllowed=allowExternalRefreshes!==false;
+  const initial=inspectMaintenance({root,now,policy,runHyperframes,remoteSkillCheck:externalRefreshesAllowed}), actions=[], d=policy.domains;
+  const localOnlySkip=(domain,reason)=>actions.push({domain,action:"skipped-local-only",reason});
+  if(!externalRefreshesAllowed){
+    actions.push({domain:"skills",action:"inspected-local-only",remoteFreshness:"out-of-scope",localPackageReady:initial.skills.ok===true,reason:initial.skills.error||"remote skill freshness check is disabled for this execution context"});
+  } else if(initial.skills.stale){
+    const value=refreshSkills({root,runHyperframes});atomic(path.join(root,d.skills.stampFile),{schemaVersion:1,checkedAt:now.toISOString(),status:"current",version:value.after.version,latestVersion:value.after.latestVersion,summary:value.after.summary});actions.push({domain:"skills",action:"refreshed",summary:value.after.summary});
+  } else atomic(path.join(root,d.skills.stampFile),{schemaVersion:1,checkedAt:now.toISOString(),status:"current",version:initial.skills.version,latestVersion:initial.skills.latestVersion,summary:initial.skills.summary});
   if(!initial.providerDocs.fresh){
-    const result=await probeProviders({root});
-    if(result===false||result?.ok===false)throw new Error("provider live verification failed");
-    atomic(path.join(root,d.providerDocs.statusFile),{schemaVersion:1,verifiedAt:now.toISOString(),sourceHash:shaFile(path.join(root,d.providerDocs.sourceFile)),method:"registered-provider-live-contract-probe"});actions.push({domain:"providerDocs",action:"refreshed"});
+    if(!externalRefreshesAllowed)localOnlySkip("providerDocs","live provider-doc verification is disabled for this execution context");
+    else {
+      const result=await probeProviders({root});
+      if(result===false||result?.ok===false)throw new Error("provider live verification failed");
+      atomic(path.join(root,d.providerDocs.statusFile),{schemaVersion:1,verifiedAt:now.toISOString(),sourceHash:shaFile(path.join(root,d.providerDocs.sourceFile)),method:"registered-provider-live-contract-probe"});actions.push({domain:"providerDocs",action:"refreshed"});
+    }
   }
   if(!initial.llmCapabilities.fresh){
-    await refreshLlm({root,dryRun:false});
-    // refresh_capabilities writes the full model/pricing/deferred document. Preserve that payload
-    // and only stamp maintenance metadata; replacing it with a tiny status object discarded the
-    // live rates and made every subsequent spend entry look unpriced.
-    const capabilityFile=path.join(root,d.llmCapabilities.statusFile), current=readJson(capabilityFile,{})||{};
-    atomic(capabilityFile,{...current,schemaVersion:1,checkedAt:now.toISOString(),sourceHash:shaFile(path.join(root,d.llmCapabilities.sourceFile)),method:"routed-model-live-probe"});
-    actions.push({domain:"llmCapabilities",action:"refreshed",status:current.status||"PASS",deferred:current.deferred||[]});
+    if(!externalRefreshesAllowed)localOnlySkip("llmCapabilities","routed-model live capability probes are disabled for this execution context");
+    else {
+      await refreshLlm({root,dryRun:false});
+      // refresh_capabilities writes the full model/pricing/deferred document. Preserve that payload
+      // and only stamp maintenance metadata; replacing it with a tiny status object discarded the
+      // live rates and made every subsequent spend entry look unpriced.
+      const capabilityFile=path.join(root,d.llmCapabilities.statusFile), current=readJson(capabilityFile,{})||{};
+      atomic(capabilityFile,{...current,schemaVersion:1,checkedAt:now.toISOString(),sourceHash:shaFile(path.join(root,d.llmCapabilities.sourceFile)),method:"routed-model-live-probe"});
+      actions.push({domain:"llmCapabilities",action:"refreshed",status:current.status||"PASS",deferred:current.deferred||[]});
+    }
   }
-  if(!initial.openCodeGo.fresh){const catalog=await refreshWorkers({root});if(catalog.authoritative!==true||catalog.stale===true)throw new Error(`OpenCode Go catalog refresh failed: ${catalog.refreshError||"not authoritative"}`);actions.push({domain:"openCodeGo",action:"refreshed",models:(catalog.models||[]).length});}
-  if(!initial.providerLimits.fresh){const catalog=await refreshLimits({root,now});if(catalog.stale===true)throw new Error(`provider-limit catalog refresh failed: ${catalog.refreshError||"stale"}`);actions.push({domain:"providerLimits",action:"refreshed"});}
+  if(!initial.openCodeGo.fresh){
+    if(!externalRefreshesAllowed)localOnlySkip("openCodeGo","remote worker catalog refresh is disabled for this execution context");
+    else {const catalog=await refreshWorkers({root});if(catalog.authoritative!==true||catalog.stale===true)throw new Error(`OpenCode Go catalog refresh failed: ${catalog.refreshError||"not authoritative"}`);actions.push({domain:"openCodeGo",action:"refreshed",models:(catalog.models||[]).length});}
+  }
+  if(!initial.providerLimits.fresh){
+    if(!externalRefreshesAllowed)localOnlySkip("providerLimits","provider-limit refresh is disabled for this execution context");
+    else {const catalog=await refreshLimits({root,now});if(catalog.stale===true)throw new Error(`provider-limit catalog refresh failed: ${catalog.refreshError||"stale"}`);actions.push({domain:"providerLimits",action:"refreshed"});}
+  }
   const cachePolicy=d.providerSearchCache||{};
   const cacheSweep=sweepProviderSearchCache({
     root,
@@ -246,7 +272,7 @@ export async function ensureMaintenance({root=process.cwd(),now=new Date(),polic
   });
   actions.push({domain:"mediaReviewCache",action:"swept",scanned:mediaCacheSweep.scanned,expired:mediaCacheSweep.expired,deleted:mediaCacheSweep.deleted,deletedBytes:mediaCacheSweep.deletedBytes,preserved:mediaCacheSweep.preserved,bounded:mediaCacheSweep.bounded,reason:mediaCacheSweep.reason||null});
   const gateAfter=inspectGate(root);if(!gateAfter.ok)throw new Error(`maintenance changed protected control-plane bytes: ${gateAfter.reason||"gate drift"}`);
-  const final=inspectMaintenance({root,now,policy,runHyperframes}), failed=Object.entries(final).filter(([key,value])=>key==="skills"?value.stale:value.fresh===false);
-  if(failed.length)throw new Error(`maintenance validation failed: ${failed.map(([key])=>key).join(", ")}`);
-  const status={schemaVersion:1,status:"PASS",checkedAt:now.toISOString(),actions,domains:final,gateCommit:gateAfter.manifest?.commit||null};atomic(path.join(root,policy.statusFile),status);return status;
+  const final=inspectMaintenance({root,now,policy,runHyperframes,remoteSkillCheck:externalRefreshesAllowed}), failed=Object.entries(final).filter(([key,value])=>key==="skills"?value.stale:value.fresh===false);
+  if(externalRefreshesAllowed&&failed.length)throw new Error(`maintenance validation failed: ${failed.map(([key])=>key).join(", ")}`);
+  const status={schemaVersion:1,status:"PASS",mode:externalRefreshesAllowed?"full":"local-only",externalRefreshesAllowed,checkedAt:now.toISOString(),actions,domains:final,staleExternalDomains:externalRefreshesAllowed?[]:failed.map(([key])=>key),gateCommit:gateAfter.manifest?.commit||null};atomic(path.join(root,policy.statusFile),status);return status;
 }
