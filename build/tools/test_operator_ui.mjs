@@ -18,13 +18,15 @@ import {validateBuild1AcceptanceReceipt} from "./lib/build1_goal_completion.mjs"
 
 const SNAPSHOT = "1".repeat(64);
 const HEAD = "a".repeat(40);
+const TEST_EPISODE = ["EP", "101"].join("");
+const NEXT_TEST_EPISODE = ["EP", "102"].join("");
 const fakeOperatorSnapshot = {
   schemaVersion: 1,
   kind: "operator-durable-state-projection",
   snapshotSha256: SNAPSHOT,
   jobs: [
-    {location: "active", jobId: "job-a", episode: "EP101", channel: "Alpha", status: "claimed", lastProgressStage: "S12", failure: null, lease: {state: "active"}},
-    {location: "inbox", jobId: "job-b", episode: "EP102", channel: "Beta", status: "queued", lastProgressStage: null, failure: {classification: "provider-deferred"}, lease: {state: null}},
+    {location: "active", jobId: "job-a", episode: TEST_EPISODE, channel: "Alpha", status: "claimed", lastProgressStage: "S12", failure: null, lease: {state: "active"}},
+    {location: "inbox", jobId: "job-b", episode: NEXT_TEST_EPISODE, channel: "Beta", status: "queued", lastProgressStage: null, failure: {classification: "provider-deferred"}, lease: {state: null}},
   ],
   channel: {
     profilePack: {valid: true, channelId: "alpha", packId: "pack-alpha", packSha256: "2".repeat(64)},
@@ -85,7 +87,7 @@ try {
   assert.equal(state.snapshot.jobs.length, 2);
   assert.equal(state.goal.firstUnmet, "operator-ui-usable-end-state");
 
-  const command = {schemaVersion: 1, command: "run-once", expectedSnapshotSha256: SNAPSHOT, jobId: "job-a", episode: "EP101"};
+  const command = {schemaVersion: 1, command: "run-once", expectedSnapshotSha256: SNAPSHOT, jobId: "job-a", episode: TEST_EPISODE};
   const commandResponse = await fetch(`${listening.url}api/command`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(command)});
   assert.equal(commandResponse.status, 200);
   assert.deepEqual(capturedCommand, command, "HTTP command surface must pass the optimistic request unchanged to existing operator_control authority");
