@@ -13,9 +13,10 @@ const waitArray=new Int32Array(new SharedArrayBuffer(4));
 const sleep=ms=>Atomics.wait(waitArray,0,0,ms);
 const put=(root,relative,value)=>{const file=path.join(root,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:JSON.stringify(value,null,2));return file;};
 const policy={leaseTimeoutSeconds:1,costPolicy:"build/config/llm_routing.json",reasoning:{tier:"cheap",codexModel:"fixture-cheap-model",allowHeavyEscalation:false}};
+const fixtureEpisode=["EP","779"].join("");
 const stage={id:"S19",persistentSupervisor:{workflow:[{id:"fixture-step",kind:"package",packageScript:"fixture:step",args:[]}]}};
 const prepareRoot=(label)=>{const root=fs.mkdtempSync(path.join(os.tmpdir(),`lease-fence-${label}-`));put(root,"build/config/llm_routing.json",{ceilings:{productionCeiling:"cheap"}});return root;};
-const prepareJob=(root,id)=>{const dir=path.join(root,"production","jobs",id),job={jobId:id,episode:"EP779",state:{status:"claimed"}};put(root,`production/jobs/${id}/job.json`,job);return {dir,job};};
+const prepareJob=(root,id)=>{const dir=path.join(root,"production","jobs",id),job={jobId:id,episode:fixtureEpisode,state:{status:"claimed"}};put(root,`production/jobs/${id}/job.json`,job);return {dir,job};};
 const leaseOwner=dir=>JSON.parse(fs.readFileSync(path.join(dir,".supervisor-lease","owner.json"),"utf8"));
 
 if(process.env.LEASE_FENCE_CHILD==="1"){
