@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {runBoundedCanary} from "./autopilot.mjs";
-import {MAX_CANARY_STAGES,STOP_BEFORE,REPAIR_MODELS,REPAIR_CONTRACTS,classifyRepair,commitAcceptedRepair,createAutonomousSupervisor,runAutonomous,repairSourceIsolated,runEngineeringRepair} from "./wassupdoc_autonomous.mjs";
+import {MAX_CANARY_STAGES,STOP_BEFORE,REPAIR_MODELS,REPAIR_CONTRACTS,classifyRepair,commitAcceptedRepair,createAutonomousSupervisor,runAutonomous,repairSourceIsolated,runEngineeringRepair,validateProtectedCommitInCleanWorktree} from "./wassupdoc_autonomous.mjs";
 
 const root=process.cwd(), episode="EP002";
 assert.equal(MAX_CANARY_STAGES,13); assert.equal(STOP_BEFORE,"S19");
@@ -24,6 +25,47 @@ write("build/runtime/protected.json","runtime\n"); write("production/jobs/existi
 const committed=async()=>({commit:"synthetic-commit",clean:true});
 const gitCalls=[];const committedViaGit=commitAcceptedRepair({root:temp,files:["build/tools/sample.mjs"],runGit:(_root,args)=>{gitCalls.push(args);if(args[0]==="rev-parse")return"synthetic-commit";if(args[0]==="status"||args[0]==="diff")return"";return"";}});
 assert.equal(committedViaGit.commit,"synthetic-commit");assert.deepEqual(gitCalls.map(x=>x[0]),["diff","add","commit","rev-parse","status","push"],"accepted repair commits and cleans its exact slice before a gate can be requested");
+
+// Re-pin hardening validates a clean detached exact-HEAD checkout instead of requiring the live
+// canonical runtime/evidence worktree to be globally clean.  Dirty non-protected evidence survives
+// unchanged; protected drift remains a hard stop.
+{
+  const validationRepo=fs.mkdtempSync(path.join(os.tmpdir(),"wassupdoc-repin-worktree-test-"));
+  const git=(...args)=>spawnSync("git",args,{cwd:validationRepo,encoding:"utf8",windowsHide:true,shell:false});
+  writeFile(validationRepo,"build/tools/protected.mjs","export const protectedValue = 1;\n");
+  assert.equal(git("init","--quiet").status,0);assert.equal(git("config","user.email","repin-test@example.invalid").status,0);assert.equal(git("config","user.name","Repin Test").status,0);
+  assert.equal(git("config","core.autocrlf","true").status,0,"fixture forces Windows-style clean checkout materialization even on non-Windows hosts");
+  assert.equal(git("add",".").status,0);assert.equal(git("commit","--quiet","-m","baseline").status,0);
+  const exact=String(git("rev-parse","HEAD").stdout).trim().toLowerCase();
+  writeFile(validationRepo,"build/runtime/live-evidence.json","{\"preserve\":true}\n");
+  const sourceEvidence=fs.readFileSync(path.join(validationRepo,"build/runtime/live-evidence.json"));
+  const suiteRoots=[];
+  const hashFiles=repo=>({"build/tools/protected.mjs":crypto.createHash("sha256").update(fs.readFileSync(path.join(repo,"build/tools/protected.mjs"))).digest("hex")});
+  const validation=validateProtectedCommitInCleanWorktree({root:validationRepo,commit:exact,protectedFiles:["build/tools/protected.mjs"],hashFiles,runSuite:({root:workspace,mode})=>{
+    suiteRoots.push(workspace);
+    const status=spawnSync("git",["status","--porcelain=v1","--untracked-files=all"],{cwd:workspace,encoding:"utf8",windowsHide:true,shell:false});
+    assert.equal(status.status,0);assert.equal(String(status.stdout||"").trim(),"","hardening receives a genuinely clean detached checkout");
+    assert.equal(String(spawnSync("git",["rev-parse","HEAD"],{cwd:workspace,encoding:"utf8",windowsHide:true,shell:false}).stdout).trim().toLowerCase(),exact);
+    assert.notEqual(path.resolve(workspace),path.resolve(validationRepo),"hardening never runs in the dirty canonical checkout");
+    return {mode,status:"passed",executions:1,passed:1,failed:0,timedOut:0,skippedLive:0,totalSeconds:0};
+  }});
+  assert.equal(validation.detachedWorktree,true);assert.deepEqual(validation.suites.map(row=>row.mode),["critical","all","stress"]);assert.equal(new Set(suiteRoots).size,1,"all protected suites validate the same detached exact-HEAD checkout");
+  assert(validation.eolEquivalent.includes("build/tools/protected.mjs"),"clean detached CRLF/LF materialization is recognized explicitly without mutating the validation checkout");
+  assert.deepEqual(fs.readFileSync(path.join(validationRepo,"build/runtime/live-evidence.json")),sourceEvidence,"live runtime/evidence is preserved byte-for-byte during detached validation");
+  assert.match(String(git("status","--porcelain=v1","--untracked-files=all").stdout),/build\/runtime\/live-evidence\.json/,"intentional live evidence remains dirty rather than being stashed or deleted");
+  const runGit=(repo,args)=>{const result=spawnSync("git",args,{cwd:repo,encoding:"utf8",windowsHide:true,shell:false});if(result.status!==0)throw new Error(String(result.stderr||result.stdout||"git failed").trim());return String(result.stdout||"").trim();};
+  let cleanupAttempted=false;
+  assert.throws(()=>validateProtectedCommitInCleanWorktree({root:validationRepo,commit:exact,protectedFiles:["build/tools/protected.mjs"],hashFiles,runGit:(repo,args)=>{
+    if(args[0]==="worktree"&&args[1]==="remove"){cleanupAttempted=true;throw new Error("synthetic cleanup failure");}
+    return runGit(repo,args);
+  },runSuite:()=>{throw new Error("primary validation failure");}}),/primary validation failure/,"cleanup failure must never mask the real protected-validation failure");
+  assert.equal(cleanupAttempted,true,"cleanup is still attempted after a validation failure");
+  assert.deepEqual(fs.readFileSync(path.join(validationRepo,"build/runtime/live-evidence.json")),sourceEvidence,"failed detached validation cleanup still cannot mutate live runtime evidence");
+  assert.equal(git("update-index","--assume-unchanged","build/tools/protected.mjs").status,0);
+  fs.appendFileSync(path.join(validationRepo,"build/tools/protected.mjs"),"// drift\n");
+  assert.throws(()=>validateProtectedCommitInCleanWorktree({root:validationRepo,commit:exact,protectedFiles:["build/tools/protected.mjs"],hashFiles,runSuite:()=>{throw new Error("must not run");}}),/semantic protected-byte drift/i,"assume-unchanged cannot hide semantic protected source drift from exact-head validation");
+  fs.rmSync(validationRepo,{recursive:true,force:true});
+}
 
 // The real bounded-canary loop, not a parameter-only mock, must stop at S19 and honor a cap.
 const makeCanarySupervisor=(start="S06")=>{
