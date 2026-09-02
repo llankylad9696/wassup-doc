@@ -18,6 +18,8 @@ npm.cmd run autopilot -- --watch
 
 `--once` and `--dry-run` are diagnostic/testing modes. The manual commands in the legacy section below are engineering/recovery diagnostics, not normal per-project lifecycle instructions.
 
+The watcher can reclaim durable work after a process restart, but process launch after a Windows reboot/logon is a separate host boundary. The repo-owned, opt-in Task Scheduler contract is documented in `docs/AUTOPILOT_STARTUP.md`; it is never installed implicitly. Linux/Codespaces currently have no repo-owned boot daemon and must not be described as reboot-autonomous merely because leases are recoverable.
+
 ## OpenCode/Ox primary build director
 
 Ox Alpha Free is wired through the existing direct OpenCode Go adapter as the primary integrating

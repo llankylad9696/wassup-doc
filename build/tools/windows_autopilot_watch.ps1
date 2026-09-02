@@ -1,0 +1,44 @@
+param(
+  [Parameter(Mandatory=$true)][string]$Workspace,
+  [Parameter(Mandatory=$true)][string]$NodePath,
+  [Parameter(Mandatory=$true)][string]$NpmPath,
+  [Parameter(Mandatory=$true)][string]$WorkspaceId
+)
+
+$ErrorActionPreference = 'Stop'
+$expectedAutopilot = 'node build/tools/stage_runner.mjs production-autopilot --next "persistent supervisor reconciles the next job" -- node build/tools/autopilot.mjs'
+
+function Fail([string]$Message) {
+  [Console]::Error.WriteLine("Wassup Doc startup refused: $Message")
+  exit 78
+}
+
+if ([string]::IsNullOrWhiteSpace($Workspace) -or $Workspace.StartsWith('\\')) { Fail 'workspace is not a local Windows path' }
+if (-not (Test-Path -LiteralPath $Workspace -PathType Container)) { Fail 'workspace is unavailable' }
+if (-not (Test-Path -LiteralPath $NodePath -PathType Leaf) -or [IO.Path]::GetFileName($NodePath) -ine 'node.exe') { Fail 'pinned node.exe is unavailable' }
+if (-not (Test-Path -LiteralPath $NpmPath -PathType Leaf) -or [IO.Path]::GetFileName($NpmPath) -ine 'npm.cmd') { Fail 'pinned npm.cmd is unavailable' }
+if (-not [string]::Equals([IO.Path]::GetDirectoryName($NodePath), [IO.Path]::GetDirectoryName($NpmPath), [StringComparison]::OrdinalIgnoreCase)) { Fail 'node.exe and npm.cmd no longer resolve from the same installation' }
+
+$resolvedWorkspace = (Resolve-Path -LiteralPath $Workspace).Path.TrimEnd('\')
+$sha = [Security.Cryptography.SHA256]::Create()
+try {
+  $bytes = [Text.Encoding]::UTF8.GetBytes($resolvedWorkspace.ToLowerInvariant())
+  $actualId = ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '').ToLowerInvariant()
+} finally { $sha.Dispose() }
+if ($actualId -ne $WorkspaceId) { Fail 'workspace identity changed after registration' }
+
+$packageFile = Join-Path $resolvedWorkspace 'package.json'
+$supervisorFile = Join-Path $resolvedWorkspace 'build\tools\autopilot.mjs'
+$policyFile = Join-Path $resolvedWorkspace 'production\SUPERVISOR_POLICY.json'
+if (-not (Test-Path -LiteralPath $packageFile -PathType Leaf) -or -not (Test-Path -LiteralPath $supervisorFile -PathType Leaf) -or -not (Test-Path -LiteralPath $policyFile -PathType Leaf)) { Fail 'workspace no longer has the canonical production supervisor files' }
+try { $package = Get-Content -LiteralPath $packageFile -Raw | ConvertFrom-Json }
+catch { Fail 'package.json is unreadable' }
+if ($package.name -ne 'wassup-doc' -or $package.scripts.autopilot -ne $expectedAutopilot) { Fail 'package.json no longer exposes the canonical autopilot command' }
+
+$env:PATH = "$(Split-Path -Parent $NodePath);$env:PATH"
+$env:PRODUCTION_AGENT = 'codex-supervisor'
+Set-Location -LiteralPath $resolvedWorkspace
+& $NpmPath run autopilot -- --watch
+$code = $LASTEXITCODE
+if ($null -eq $code) { $code = 1 }
+exit $code

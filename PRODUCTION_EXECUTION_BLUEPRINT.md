@@ -29,6 +29,8 @@ npm.cmd run autopilot -- --watch
 
 The persistent supervisor owns normal job claim/intake, configured production mode, production preflight, stage dispatch, bounded recovery, guarded S25 assembly, QA routing, S28-S30 delivery completion, and non-destructive project close. `--once` and `--dry-run` are engineering/diagnostic modes.
 
+Process persistence and reboot launch are distinct. On Windows, `docs/AUTOPILOT_STARTUP.md` defines the optional repo-owned current-user Task Scheduler registration that starts this canonical watcher after logon. It is not auto-installed. Linux/Codespaces presently have no repo-owned boot daemon; after a host/container stop, external orchestration must start the watcher before durable lease/work-order recovery can continue.
+
 Manual mode, preflight, individual stage commands, `run:episode`, and destructive reset tools remain canonical diagnostics/maintenance routes. They are not the normal per-episode operator workflow.
 
 ### Universal rules
