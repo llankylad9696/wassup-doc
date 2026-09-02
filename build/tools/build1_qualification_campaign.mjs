@@ -167,8 +167,23 @@ function gitHead(root = ROOT) {
   return String(result.stdout || "").trim();
 }
 
-function packageRunner() {
-  if (process.platform === "win32") return { command: "npm.cmd", prefix: [] };
+export function qualificationPackageRunner({
+  platform = process.platform,
+  execPath = process.execPath,
+  npmExecPath = process.env.npm_execpath,
+  exists = file => fs.existsSync(file) && fs.statSync(file).isFile(),
+} = {}) {
+  const candidates = [
+    npmExecPath,
+    path.join(path.dirname(execPath), "node_modules", "npm", "bin", "npm-cli.js"),
+    path.resolve(path.dirname(execPath), "..", "lib", "node_modules", "npm", "bin", "npm-cli.js"),
+  ].filter(Boolean);
+  const npmCli = candidates.find(candidate => exists(candidate));
+  if (npmCli) return { command: execPath, prefix: [npmCli] };
+  // Node 24 on Windows does not execute npm.cmd with shell:false; spawnSync returns status=null
+  // before the child starts. Qualification must stay shell-free, so fail closed instead of silently
+  // treating a command-wrapper launch error as a pipeline failure with empty diagnostics.
+  if (platform === "win32") throw new Error("shell-free npm CLI entry point is unavailable for Build-1 qualification execution");
   return { command: "npm", prefix: [] };
 }
 
@@ -402,10 +417,10 @@ export function runCampaignEpisode({
   const row = episodeFromCampaign(campaign, campaignEpisodeId);
   const head = resolveGitHead(root);
   const evidenceRelative = norm(path.join(QUALIFICATION_ROOT, row.id, "evidence-index.json"));
-  const runner = packageRunner();
+  const runner = qualificationPackageRunner();
   const commandArgs = ["run", "autopilot", "--", "--canary", "--max-stages", String(maxStages)];
   if (stopBefore) commandArgs.push("--stop-before", stopBefore);
-  const command = [runner.command, ...commandArgs];
+  const command = [runner.command, ...runner.prefix, ...commandArgs];
   const recoveryCommand = command.join(" ");
   const { packet } = writeExecutionPacket({
     root,
@@ -426,13 +441,13 @@ export function runCampaignEpisode({
   // Hosted validation establishes a commit-bound gate baseline before the runner.
   // Normalize only the episode mode through the audited switch path so the
   // canonical supervisor and the user-required Codex-only campaign cannot diverge.
-  const modeResult = spawn(runner.command, qualificationModeArgs(canonicalEpisode), {
+  const modeResult = spawn(runner.command, [...runner.prefix, ...qualificationModeArgs(canonicalEpisode)], {
     cwd: root,
     encoding: "utf8",
     shell: false,
     env: runtimeEnv,
   });
-  const result = modeResult.status === 0 ? spawn(runner.command, commandArgs, {
+  const result = modeResult.status === 0 ? spawn(runner.command, [...runner.prefix, ...commandArgs], {
     cwd: root,
     encoding: "utf8",
     shell: false,

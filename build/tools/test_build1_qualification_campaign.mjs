@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import {
   collectEvidenceIndex,
   expectedStageIds,
+  qualificationPackageRunner,
   resolveDeclaredEvidence,
   qualificationModeArgs,
   resolveQualificationPreflightContext,
@@ -45,6 +46,24 @@ import {
 }
 
 const fixtureEpisode = ["EP", "901"].join("");
+
+{
+  const fakeNpmCli = path.join(os.tmpdir(), "build1-fake-npm-cli.js");
+  const windows = qualificationPackageRunner({
+    platform: "win32",
+    execPath: "C:\\Program Files\\nodejs\\node.exe",
+    npmExecPath: fakeNpmCli,
+    exists: file => file === fakeNpmCli,
+  });
+  assert.equal(windows.command, "C:\\Program Files\\nodejs\\node.exe");
+  assert.deepEqual(windows.prefix, [fakeNpmCli], "Windows qualification must execute npm through node + npm-cli.js with shell:false");
+  assert.throws(() => qualificationPackageRunner({
+    platform: "win32",
+    execPath: "C:\\Program Files\\nodejs\\node.exe",
+    npmExecPath: null,
+    exists: () => false,
+  }), /shell-free npm CLI entry point is unavailable/);
+}
 
 {
   const args = qualificationModeArgs(fixtureEpisode);
