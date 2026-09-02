@@ -165,8 +165,14 @@ export const GATE_FILES_HARDCODED = [
   // the reserved fixture campaign. The campaign identity/guard, synthetic-authority reducer and its
   // regression are therefore trust-bearing control-plane code, not ordinary fixture producers.
   "build/tools/build1_qualification_campaign.mjs",
+  // The Phase-1 orchestrator decides which exact commit is executed, installs the approved gate
+  // baseline into isolated worktrees, injects the canonical restart/fault schedule, and proves
+  // concurrency isolation. Those are execution-authority decisions, not fixture production, so the
+  // orchestrator and its regression must move with the protected campaign contract.
+  "build/tools/build1_qualification_orchestrator.mjs",
   "build/tools/lib/build1_qualification_fixture_reasoning.mjs",
   "build/tools/test_build1_qualification_campaign.mjs",
+  "build/tools/test_build1_qualification_orchestrator.mjs",
   "build/tools/test_build1_qualification_fixture_reasoning.mjs",
   // Defect 004 proves persistent-supervisor authority against the real map. Removing it would
   // turn a correctness regression into an untested control-plane change.

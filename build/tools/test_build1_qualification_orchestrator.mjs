@@ -10,11 +10,14 @@ import {
 } from "./build1_qualification_campaign.mjs";
 import {
   EP905_PACKAGE_FAULT_SEQUENCE,
+  installQualificationGateBaseline,
   orchestratePhase1Qualification,
   qualificationGitArgs,
   restartStopBefore,
+  seedQualificationWorkspace,
   validatePhase1QualificationPlan,
 } from "./build1_qualification_orchestrator.mjs";
+import { GATE_FILES, hashGateFiles } from "./lib/gate_integrity.mjs";
 import {
   BUILD1_QUALIFICATION_FAULT_MODE,
   build1QualificationFaultReceiptPath,
@@ -37,6 +40,38 @@ assert.deepEqual(
   ["-c", "core.longpaths=true", "worktree", "add", "--detach", "C:\\fixture", "a".repeat(40)],
   "Windows qualification worktrees must opt into Git long-path checkout without changing global config",
 );
+
+// Isolated qualification starts from an immutable Git checkout, but gate approval is intentionally
+// runtime state. Copy only an exact-head manifest whose complete protected-file hash map matches the
+// detached checkout; stale, incomplete, or foreign approval state must fail closed.
+{
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-gate-baseline-"));
+  const sourceRoot = path.join(tempRoot, "source"), workspaceRoot = path.join(tempRoot, "workspace"), head = "d".repeat(40);
+  fs.mkdirSync(sourceRoot, {recursive:true}); fs.mkdirSync(workspaceRoot, {recursive:true});
+  try {
+    for (const rel of GATE_FILES) {
+      const source = path.join(ROOT, rel);
+      if (!fs.existsSync(source) || !fs.statSync(source).isFile()) continue;
+      const target = path.join(workspaceRoot, rel);
+      fs.mkdirSync(path.dirname(target), {recursive:true});
+      fs.copyFileSync(source, target);
+    }
+    const live = hashGateFiles(workspaceRoot);
+    const manifest = {schemaVersion:1,commit:head,authority:"delegated-by-user",files:live};
+    writeJson(path.join(sourceRoot,"build","gate_manifest.json"),manifest);
+    const exactOnly = (_root, baseline, target) => baseline === target;
+    const installed = installQualificationGateBaseline({root:sourceRoot,workspaceRoot,head,isAncestor:exactOnly});
+    assert.equal(installed.baselineCommit,head);
+    assert.equal(installed.head,head);
+    assert.equal(installed.files,Object.keys(live).length);
+    assert.equal(JSON.parse(fs.readFileSync(installed.path,"utf8")).commit,head);
+    fs.rmSync(installed.path,{force:true});
+    writeJson(path.join(sourceRoot,"build","gate_manifest.json"),{...manifest,commit:"e".repeat(40)});
+    assert.throws(()=>installQualificationGateBaseline({root:sourceRoot,workspaceRoot,head,isAncestor:exactOnly}),/not an approved ancestor baseline of exact HEAD/);
+    writeJson(path.join(sourceRoot,"build","gate_manifest.json"),{...manifest,files:{...live,"package.json":"0".repeat(64)}});
+    assert.throws(()=>installQualificationGateBaseline({root:sourceRoot,workspaceRoot,head,isAncestor:exactOnly}),/does not match detached exact-head checkout/);
+  } finally { fs.rmSync(tempRoot,{recursive:true,force:true}); }
+}
 assert.deepEqual(
   qualificationGitArgs(["worktree", "remove", "--force", "/tmp/fixture"], {platform:"linux"}),
   ["worktree", "remove", "--force", "/tmp/fixture"],
@@ -75,6 +110,36 @@ assert.deepEqual(
   const bad = structuredClone(campaign);
   bad.executionOrder = [...bad.executionOrder].reverse();
   assert.deepEqual(validatePhase1QualificationPlan({ campaign: bad, map }).rows.map(row => row.canonicalEpisode), ["EP905", "EP904", "EP903", "EP902", "EP901"], "orchestrator must obey the declared executionOrder rather than sort IDs");
+}
+
+// Seeding must establish the clean detached checkout's production-mode artifact before the gated
+// fixture wrapper runs. This keeps mode-first integrity intact instead of teaching the fixture
+// generator a qualification bypass.
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "build1-seed-mode-first-"));
+  const dataDir = path.join(root, ".qualification-data"), row = campaign.episodes[0], calls = [];
+  fs.mkdirSync(dataDir,{recursive:true});
+  try {
+    const result = await seedQualificationWorkspace({
+      workspace:{root,dataDir}, row,
+      env:{PRODUCTION_AGENT:"agent"},
+      processRunner:async (command,args,options)=>{
+        calls.push({command,args,options});
+        if(calls.length===1) return {status:0,signal:null,stdout:"mode ok",stderr:"",pid:3001,timedOut:false};
+        writeJson(path.join(root,QUAL_ROOT,row.id,"seed-receipt.json"),{
+          schemaVersion:1,campaignId:campaign.campaignId,campaignEpisodeId:row.id,canonicalEpisode:row.canonicalEpisode,
+        });
+        return {status:0,signal:null,stdout:"seed ok",stderr:"",pid:3002,timedOut:false};
+      },
+    });
+    assert.equal(result.doc.canonicalEpisode,row.canonicalEpisode);
+    assert.equal(calls.length,2,"mode declaration must be a distinct process before fixture seeding");
+    assert.deepEqual(calls[0].args.slice(1,8),["run","mode","--","codex-only","--episode",row.canonicalEpisode,"--switch"]);
+    assert.match(calls[0].args[0],/npm-cli\.js$/i,"mode declaration remains shell-free through the npm CLI entry point");
+    assert.match(calls[1].args[0].replaceAll("\\","/"),/build\/tools\/seed_build1_qualification_episode\.mjs$/);
+    assert.equal(calls[0].options.env.WASSUP_DOC_DATA_DIR,dataDir);
+    assert.equal(calls[1].options.env.WASSUP_DOC_DATA_DIR,dataDir);
+  } finally { fs.rmSync(root,{recursive:true,force:true}); }
 }
 
 // The campaign runner must distinguish a canonical stop-before checkpoint from terminal success.

@@ -5,11 +5,12 @@ import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { validateCampaign, validateExecutionMap } from "./build1_qualification_campaign.mjs";
+import { qualificationModeArgs, validateCampaign, validateExecutionMap } from "./build1_qualification_campaign.mjs";
 import {
   BUILD1_QUALIFICATION_FAULT_MODE,
   build1QualificationFaultReceiptPath,
 } from "./lib/build1_qualification_faults.mjs";
+import { hashGateFiles } from "./lib/gate_integrity.mjs";
 
 const ROOT = process.cwd();
 const CAMPAIGN_FILE = "BUILD1_QUALIFICATION_CAMPAIGN.json";
@@ -37,6 +38,14 @@ export function qualificationGitArgs(args, { platform = process.platform } = {})
   // address the destination. Keep this command-local: no global/system Git configuration is
   // changed, and hosted Linux/macOS runners retain their ordinary invocation shape.
   return platform === "win32" ? ["-c", "core.longpaths=true", ...values] : values;
+}
+
+function gitCommitIsAncestor(root, ancestor, descendant) {
+  if (!/^[a-f0-9]{40}$/i.test(String(ancestor || "")) || !/^[a-f0-9]{40}$/i.test(String(descendant || ""))) return false;
+  const result = spawnSync("git", ["merge-base", "--is-ancestor", ancestor, descendant], {
+    cwd: root, encoding: "utf8", windowsHide: true, shell: false,
+  });
+  return result.status === 0;
 }
 
 function appendTail(current, chunk, maxBytes = MAX_CAPTURE_BYTES) {
@@ -162,16 +171,67 @@ export function spawnQualificationProcess(command, args, { cwd, env = process.en
   });
 }
 
+function qualificationNpmCli() {
+  const candidates = [
+    process.env.npm_execpath,
+    path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js"),
+    path.resolve(path.dirname(process.execPath), "..", "lib", "node_modules", "npm", "bin", "npm-cli.js"),
+  ].filter(Boolean);
+  const found = candidates.find(candidate => fs.existsSync(candidate) && fs.statSync(candidate).isFile());
+  if (!found) throw new Error("shell-free npm CLI entry point is unavailable for qualification mode declaration");
+  return found;
+}
+
 export async function seedQualificationWorkspace({ workspace, row, env = process.env, processRunner = spawnQualificationProcess } = {}) {
+  const childEnv = { ...env, WASSUP_DOC_DATA_DIR: workspace.dataDir, PRODUCTION_AGENT: env.PRODUCTION_AGENT || "agent" };
+  // Fixture generation is a gated production-style command. A clean detached qualification
+  // checkout deliberately contains no production_mode.json, so establish the reserved episode's
+  // Codex-only mode through the same audited npm/stage_runner boundary before the seeder reaches
+  // make_fixture_episode.mjs. The exact-head gate manifest is installed when the worktree is made.
+  const mode = await processRunner(process.execPath, [qualificationNpmCli(), ...qualificationModeArgs(row.canonicalEpisode)], {
+    cwd: workspace.root,
+    env: childEnv,
+  });
+  if (mode.timedOut || mode.status !== 0) throw new Error(`${row.id} qualification mode declaration failed${mode.timedOut ? " (timeout)" : ""}: ${String(mode.stderr || mode.stdout).slice(-4000)}`);
   const result = await processRunner(process.execPath, [path.join(workspace.root, "build/tools/seed_build1_qualification_episode.mjs"), "--episode-id", row.id], {
     cwd: workspace.root,
-    env: { ...env, WASSUP_DOC_DATA_DIR: workspace.dataDir, PRODUCTION_AGENT: env.PRODUCTION_AGENT || "agent" },
+    env: childEnv,
   });
   if (result.timedOut || result.status !== 0) throw new Error(`${row.id} qualification seeding failed${result.timedOut ? " (timeout)" : ""}: ${String(result.stderr || result.stdout).slice(-4000)}`);
   const file = seedReceiptFile(workspace, row);
   const doc = readJson(file);
   validateReceiptIdentity(doc, row, "build1-multi-context-s0-s30-v1");
   return { result, file, doc };
+}
+
+export function installQualificationGateBaseline({ root = ROOT, workspaceRoot, head, isAncestor = gitCommitIsAncestor } = {}) {
+  if (!/^[a-f0-9]{40}$/i.test(String(head || ""))) throw new Error("qualification gate baseline requires an exact commit SHA");
+  const source = path.join(root, "build", "gate_manifest.json");
+  if (!fs.existsSync(source) || !fs.statSync(source).isFile()) {
+    throw new Error("qualification requires an exact-head approved build/gate_manifest.json before isolated execution");
+  }
+  const bytes = fs.readFileSync(source);
+  let manifest;
+  try { manifest = JSON.parse(bytes.toString("utf8").replace(/^\uFEFF/, "")); }
+  catch (error) { throw new Error(`qualification gate manifest is unreadable: ${error.message}`); }
+  const baselineCommit = String(manifest.commit || "");
+  if (!/^[a-f0-9]{40}$/i.test(baselineCommit) || !isAncestor(root, baselineCommit, head) ||
+      !["user", "delegated-by-user"].includes(String(manifest.authority || ""))) {
+    throw new Error(`qualification gate manifest is not an approved ancestor baseline of exact HEAD ${head}`);
+  }
+  if (!manifest.files || typeof manifest.files !== "object" || !Object.keys(manifest.files).length) {
+    throw new Error("qualification gate manifest has no protected file baseline");
+  }
+  const live = hashGateFiles(workspaceRoot);
+  const mismatched = [...new Set([...Object.keys(manifest.files), ...Object.keys(live)])]
+    .filter(file => manifest.files[file] !== live[file]);
+  if (mismatched.length) {
+    throw new Error(`qualification gate manifest does not match detached exact-head checkout: ${mismatched.slice(0, 12).join(", ")}${mismatched.length > 12 ? ` (+${mismatched.length - 12} more)` : ""}`);
+  }
+  const target = path.join(workspaceRoot, "build", "gate_manifest.json");
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, bytes, { flag: "wx" });
+  return { path: target, sha256: sha256Bytes(bytes), baselineCommit, head, files: Object.keys(live).length };
 }
 
 export async function runQualificationCampaignProcess({
@@ -208,14 +268,23 @@ export function createGitQualificationWorkspace({ root = ROOT, head, runId, phas
   if (fs.existsSync(workspaceRoot)) throw new Error(`qualification workspace already exists: ${workspaceRoot}`);
   const result = spawnSync("git", qualificationGitArgs(["worktree", "add", "--detach", workspaceRoot, head]), { cwd: root, encoding: "utf8", windowsHide: true, shell: false });
   if (result.status !== 0) throw new Error(`cannot create isolated qualification worktree: ${String(result.stderr || result.stdout || result.error?.message || "unknown error").trim()}`);
-  const sourceModules = path.join(root, "node_modules"), targetModules = path.join(workspaceRoot, "node_modules");
-  if (fs.existsSync(sourceModules) && !fs.existsSync(targetModules)) fs.symlinkSync(sourceModules, targetModules, process.platform === "win32" ? "junction" : "dir");
+  let gateBaseline;
+  try {
+    gateBaseline = installQualificationGateBaseline({ root, workspaceRoot, head });
+    const sourceModules = path.join(root, "node_modules"), targetModules = path.join(workspaceRoot, "node_modules");
+    if (fs.existsSync(sourceModules) && !fs.existsSync(targetModules)) fs.symlinkSync(sourceModules, targetModules, process.platform === "win32" ? "junction" : "dir");
+  } catch (error) {
+    const removed = spawnSync("git", qualificationGitArgs(["worktree", "remove", "--force", workspaceRoot]), { cwd: root, encoding: "utf8", windowsHide: true, shell: false });
+    const cleanup = removed.status === 0 ? "" : `; cleanup also failed: ${String(removed.stderr || removed.stdout || removed.error?.message || "unknown error").trim()}`;
+    throw new Error(`${error.message}${cleanup}`);
+  }
   const dataDir = path.join(workspaceRoot, ".qualification-data", safeName(runId));
   fs.mkdirSync(dataDir, { recursive: true });
   let cleaned = false;
   return {
     root: workspaceRoot,
     dataDir,
+    gateBaseline,
     async cleanup() {
       if (cleaned) return;
       cleaned = true;
