@@ -49,7 +49,12 @@ function validateBuild1QualificationFixtureTranscript(root, episode, doc) {
   const campaignEpisodeId = String(process.env.BUILD1_QUALIFICATION_EPISODE_ID || "");
   const canonicalEpisode = String(process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE || "").toUpperCase();
   if (!campaignId && !campaignEpisodeId && !canonicalEpisode) return null;
-  if (campaignId !== "build1-multi-context-s0-s30-v1" || !campaignEpisodeId || canonicalEpisode !== normalizedEpisode)
+  // Qualification identity is episode-scoped. A workflow may keep its EP901 campaign
+  // environment while the protected hardening suite validates independent fixture episodes;
+  // those transcripts must continue through the ordinary AssemblyAI contract instead of being
+  // rejected as foreign qualification evidence.
+  if (!canonicalEpisode || canonicalEpisode !== normalizedEpisode) return null;
+  if (campaignId !== "build1-multi-context-s0-s30-v1" || !campaignEpisodeId)
     return { ok: false, reason: "Build-1 qualification transcript identity is partial or mismatched" };
   if (!isFixtureEpisode(normalizedEpisode) || !isSyntheticArtifact(doc) || doc.syntheticEpisode !== normalizedEpisode)
     return { ok: false, reason: "Build-1 qualification transcript must be synthetic evidence bound to the reserved fixture episode" };

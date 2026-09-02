@@ -24,6 +24,22 @@ fs.writeFileSync(bindingFile, JSON.stringify(binding));
 const identity = transcriptIdentity({ root, episode, audioPath: audio, providerLanguage: "en", providerJobId: "aai-job-1" });
 atomicWriteJson(transcript, { engine: "assemblyai-v2", segments: [{ start: 0, end: 1, text: "fixture", words: [{ start: 0, end: 1, word: " fixture" }] }], identity });
 assert.equal(validateTranscriptEvidence(root, episode, transcript).ok, true);
+const unrelatedQualificationEnv = {
+  campaign: process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID,
+  id: process.env.BUILD1_QUALIFICATION_EPISODE_ID,
+  canonical: process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE,
+};
+process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID = "build1-multi-context-s0-s30-v1";
+process.env.BUILD1_QUALIFICATION_EPISODE_ID = "B1Q-NEWS-001";
+process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE = "EP901";
+assert.equal(validateTranscriptEvidence(root, episode, transcript).ok, true, "qualification environment for another episode must not hijack ordinary transcript validation");
+for (const [key, value] of Object.entries({
+  BUILD1_QUALIFICATION_CAMPAIGN_ID: unrelatedQualificationEnv.campaign,
+  BUILD1_QUALIFICATION_EPISODE_ID: unrelatedQualificationEnv.id,
+  BUILD1_QUALIFICATION_CANONICAL_EPISODE: unrelatedQualificationEnv.canonical,
+})) {
+  if (value === undefined) delete process.env[key]; else process.env[key] = value;
+}
 assert.equal(fs.readdirSync(path.dirname(transcript)).some(name => name.includes(".tmp-")), false, "atomic writer must not leave temporary files");
 
 fs.writeFileSync(audio, "mutated audio bytes");
