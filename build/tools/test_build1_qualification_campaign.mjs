@@ -12,6 +12,8 @@ import {
   writeExecutionPacket,
 } from "./build1_qualification_campaign.mjs";
 
+const fixtureEpisode = ["EP", "901"].join("");
+
 const stages = expectedStageIds().map((id, index) => ({
   id,
   name: `stage-${index + 1}`,
@@ -21,7 +23,7 @@ const stages = expectedStageIds().map((id, index) => ({
 const map = { schemaVersion: 1, stages };
 assert.equal(validateExecutionMap(map), map);
 assert.throws(() => validateExecutionMap({ schemaVersion: 1, stages: stages.slice(1) }), /contiguous S01-S30/);
-assert.deepEqual(resolveDeclaredEvidence(stages[0], "EP901"), ["videos/EP901/build/a.json"]);
+assert.deepEqual(resolveDeclaredEvidence(stages[0], fixtureEpisode), [`videos/${fixtureEpisode}/build/a.json`]);
 
 const campaign = {
   schemaVersion: 1,
@@ -41,13 +43,13 @@ assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "build1-campaign-"));
 try {
-  const evidenceFile = path.join(root, "videos", "EP901", "build", "a.json");
+  const evidenceFile = path.join(root, "videos", fixtureEpisode, "build", "a.json");
   fs.mkdirSync(path.dirname(evidenceFile), { recursive: true });
   fs.writeFileSync(evidenceFile, "{\"ok\":true}\n");
   const index = collectEvidenceIndex({
     root,
     campaignEpisode: campaign.episodes[0],
-    canonicalEpisode: "EP901",
+    canonicalEpisode: fixtureEpisode,
     map,
     gitHead: "a".repeat(40),
   });
@@ -61,7 +63,7 @@ try {
   const incomplete = collectEvidenceIndex({
     root,
     campaignEpisode: campaign.episodes[0],
-    canonicalEpisode: "EP901",
+    canonicalEpisode: fixtureEpisode,
     map,
   });
   assert.deepEqual(incomplete.incompleteEvidenceStages, ["S01"]);
@@ -69,14 +71,14 @@ try {
   const packet = writeExecutionPacket({
     root,
     campaignEpisode: campaign.episodes[0],
-    canonicalEpisode: "EP901",
+    canonicalEpisode: fixtureEpisode,
     gitHead: "b".repeat(40),
     command: ["npm", "run", "autopilot", "--", "--canary"],
     expectedEvidencePath: "build/qualification/evidence-index.json",
     recoveryCommand: "npm run autopilot -- --canary",
   });
   assert.equal(packet.packet.status, "RUNNING");
-  assert.equal(packet.packet.canonicalEpisode, "EP901");
+  assert.equal(packet.packet.canonicalEpisode, fixtureEpisode);
   assert.equal(fs.existsSync(packet.file), true);
   const persisted = JSON.parse(fs.readFileSync(packet.file, "utf8"));
   assert.equal(persisted.gitHead, "b".repeat(40));

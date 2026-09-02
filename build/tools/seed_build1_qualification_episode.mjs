@@ -76,7 +76,7 @@ export function seedQualificationEpisode({ campaignEpisodeId = "B1Q-NEWS-001" } 
       campaignId: campaign.campaignId,
       campaignEpisodeId: row.id,
       audioKind: "deterministic-synthetic-valid-mp3",
-      truthBoundary: "Dummy qualification only; never real EP002 or PRODUCTION_PROVEN.",
+      truthBoundary: "Dummy qualification only; never a real production episode or PRODUCTION_PROVEN.",
     },
     inputs: { audio: "narration.mp3", script: "script.md" },
   }, null, 2)}\n`);
@@ -123,7 +123,7 @@ export function seedQualificationEpisode({ campaignEpisodeId = "B1Q-NEWS-001" } 
     audioSha256: sha256File(jobAudio),
     audioBytes: fs.statSync(jobAudio).size,
     seededAt: new Date().toISOString(),
-    truthBoundary: "Dummy integration-readiness qualification only; never real EP002 or PRODUCTION_PROVEN.",
+    truthBoundary: "Dummy integration-readiness qualification only; never a real production episode or PRODUCTION_PROVEN.",
   };
   put(`build/qualification/${campaign.campaignId}/${row.id}/seed-receipt.json`, `${JSON.stringify(receipt, null, 2)}\n`);
   return receipt;

@@ -107,7 +107,7 @@ export function collectEvidenceIndex({ root = ROOT, campaignEpisode, canonicalEp
     profile: campaignEpisode.profile,
     capturedAt: iso(),
     gitHead,
-    truthBoundary: "Integration-readiness qualification only; never real EP002 or PRODUCTION_PROVEN.",
+    truthBoundary: "Integration-readiness qualification only; never a real production episode or PRODUCTION_PROVEN.",
     stages,
     journal: journal ? {
       schemaVersion: journal.schemaVersion ?? null,
@@ -135,7 +135,7 @@ export function writeExecutionPacket({ root = ROOT, campaignEpisode, canonicalEp
     expectedEvidencePath: norm(expectedEvidencePath),
     recoveryCommand,
     status: "RUNNING",
-    truthBoundary: "Dummy qualification only; not real EP002 and not PRODUCTION_PROVEN.",
+    truthBoundary: "Dummy qualification only; not a real production episode and not PRODUCTION_PROVEN.",
   };
   const file = path.join(root, QUALIFICATION_ROOT, campaignEpisode.id, "execution-packet.json");
   atomicJson(file, packet);
