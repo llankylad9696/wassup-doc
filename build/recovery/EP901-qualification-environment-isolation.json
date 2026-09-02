@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "kind": "qualification-recovery-packet",
+  "episodeId": "B1Q-NEWS-001",
+  "canonicalEpisode": "EP901",
+  "failureClass": "qualification-environment-leak",
+  "sourceEvent": "gha-33621479889-1-ep901",
+  "sourceHead": "94032c087c35071623d13384e1f2dc5ed1a067f4",
+  "observedFailure": "The protected critical baseline passed 52 of 54 tests, then failed test_domain_portability.mjs and test_autopilot_supervisor.mjs because the outer hosted job's qualification identity leaked into ordinary hermetic child tests before their isolated roots contained qualification mode, campaign, or seed state.",
+  "rootCause": "verify_project_hardening.mjs forwarded BUILD1_QUALIFICATION_* from the parent process to every independent regression child. Those variables are valid only for the later seeded canonical EP901 runner; inheriting them made unrelated repository-root and temporary-root tests enter the qualification preflight.",
+  "repair": "Scrub the three qualification identity variables from every hardening child while retaining them in the parent process for the subsequent seed and canonical campaign-runner steps. Qualification-specific tests continue to construct exact identities inside their own isolated fixtures.",
+  "requiredProof": [
+    "test_hardening_harness.mjs verifies child-environment isolation",
+    "test_domain_portability.mjs passes under an outer qualification identity",
+    "test_autopilot_supervisor.mjs passes under an outer qualification identity",
+    "critical/full/stress protected hardening reruns pass",
+    "EP901 resumes through the canonical S0-S30 runner"
+  ],
+  "forbiddenShortcuts": [
+    "weaken qualification preflight identity checks",
+    "invent missing mode or seed state",
+    "skip protected tests",
+    "label fixture evidence as real production proof"
+  ],
+  "goalGuardObservation": {
+    "status": "MISSING",
+    "expectedIdentity": "BUILD1_GOAL_COMPLETION_GUARD_V1",
+    "firstUnmet": "install and validate the deterministic completion guard before any BUILD1_GOAL_COMPLETION_CONFIRMED claim",
+    "compactResumeLineage": "not present in the exact Build-1 tree"
+  },
+  "consumedEvents": [
+    "gha-33621479889-1-ep901"
+  ],
+  "truthBoundary": "EP901 is integration-readiness qualification only; it is not real EP002 and is not PRODUCTION_PROVEN.",
+  "status": "REPAIR_READY_FOR_EXACT_HEAD_VALIDATION"
+}
