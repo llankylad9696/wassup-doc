@@ -11,6 +11,7 @@ import {
 import {
   EP905_PACKAGE_FAULT_SEQUENCE,
   orchestratePhase1Qualification,
+  qualificationGitArgs,
   restartStopBefore,
   validatePhase1QualificationPlan,
 } from "./build1_qualification_orchestrator.mjs";
@@ -30,6 +31,17 @@ const writeJson = (file, value) => {
   fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
   return file;
 };
+
+assert.deepEqual(
+  qualificationGitArgs(["worktree", "add", "--detach", "C:\\fixture", "a".repeat(40)], {platform:"win32"}),
+  ["-c", "core.longpaths=true", "worktree", "add", "--detach", "C:\\fixture", "a".repeat(40)],
+  "Windows qualification worktrees must opt into Git long-path checkout without changing global config",
+);
+assert.deepEqual(
+  qualificationGitArgs(["worktree", "remove", "--force", "/tmp/fixture"], {platform:"linux"}),
+  ["worktree", "remove", "--force", "/tmp/fixture"],
+  "non-Windows qualification worktrees retain the normal Git invocation",
+);
 
 // Hosted wiring keeps the historical EP901 job identity for the durable terminal-event relay, but
 // the job itself must execute the complete five-row orchestrator. Qualification identity is created

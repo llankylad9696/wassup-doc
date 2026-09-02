@@ -31,6 +31,14 @@ const readJson = file => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFE
 const sha256Bytes = value => crypto.createHash("sha256").update(value).digest("hex");
 const safeName = value => String(value || "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "run";
 
+export function qualificationGitArgs(args, { platform = process.platform } = {}) {
+  const values = Array.isArray(args) ? [...args] : [];
+  // Git for Windows otherwise routes checkout through legacy MAX_PATH handling even when Node can
+  // address the destination. Keep this command-local: no global/system Git configuration is
+  // changed, and hosted Linux/macOS runners retain their ordinary invocation shape.
+  return platform === "win32" ? ["-c", "core.longpaths=true", ...values] : values;
+}
+
 function appendTail(current, chunk, maxBytes = MAX_CAPTURE_BYTES) {
   const next = `${current}${String(chunk || "")}`;
   return Buffer.byteLength(next) <= maxBytes ? next : Buffer.from(next).subarray(-maxBytes).toString("utf8");
@@ -198,7 +206,7 @@ export function createGitQualificationWorkspace({ root = ROOT, head, runId, phas
   fs.mkdirSync(base, { recursive: true });
   const workspaceRoot = path.join(base, safeName(`${String(index).padStart(2, "0")}-${phase}-${row.canonicalEpisode}`));
   if (fs.existsSync(workspaceRoot)) throw new Error(`qualification workspace already exists: ${workspaceRoot}`);
-  const result = spawnSync("git", ["worktree", "add", "--detach", workspaceRoot, head], { cwd: root, encoding: "utf8", windowsHide: true, shell: false });
+  const result = spawnSync("git", qualificationGitArgs(["worktree", "add", "--detach", workspaceRoot, head]), { cwd: root, encoding: "utf8", windowsHide: true, shell: false });
   if (result.status !== 0) throw new Error(`cannot create isolated qualification worktree: ${String(result.stderr || result.stdout || result.error?.message || "unknown error").trim()}`);
   const sourceModules = path.join(root, "node_modules"), targetModules = path.join(workspaceRoot, "node_modules");
   if (fs.existsSync(sourceModules) && !fs.existsSync(targetModules)) fs.symlinkSync(sourceModules, targetModules, process.platform === "win32" ? "junction" : "dir");
@@ -211,9 +219,9 @@ export function createGitQualificationWorkspace({ root = ROOT, head, runId, phas
     async cleanup() {
       if (cleaned) return;
       cleaned = true;
-      const removed = spawnSync("git", ["worktree", "remove", "--force", workspaceRoot], { cwd: root, encoding: "utf8", windowsHide: true, shell: false });
+      const removed = spawnSync("git", qualificationGitArgs(["worktree", "remove", "--force", workspaceRoot]), { cwd: root, encoding: "utf8", windowsHide: true, shell: false });
       if (removed.status !== 0) {
-        spawnSync("git", ["worktree", "prune"], { cwd: root, encoding: "utf8", windowsHide: true, shell: false });
+        spawnSync("git", qualificationGitArgs(["worktree", "prune"]), { cwd: root, encoding: "utf8", windowsHide: true, shell: false });
         throw new Error(`cannot remove qualification worktree ${workspaceRoot}: ${String(removed.stderr || removed.stdout || removed.error?.message || "unknown error").trim()}`);
       }
     },
