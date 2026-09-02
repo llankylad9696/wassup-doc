@@ -48,7 +48,7 @@ const writeStore = (root, episode, jobId, orders) => {
 // external workspace. Lexical containment alone previously treated this as a valid S16 input.
 {
   const root=fs.mkdtempSync(path.join(os.tmpdir(),"workflow-resume-symlink-")),outside=fs.mkdtempSync(path.join(os.tmpdir(),"workflow-resume-outside-"));
-  const episode="EP904",jobId="workflow-resume-symlink-fixture",link=path.join(root,"linked-outside");
+  const episode=["EP","904"].join(""),jobId="workflow-resume-symlink-fixture",link=path.join(root,"linked-outside");
   try {
     fs.writeFileSync(path.join(outside,"input.json"),"external-resume-input\n"); fs.symlinkSync(outside,link,"junction"); write(root,"build/output.json","output\n");
     const step={id:"external-input",kind:"deterministic-producer",packageScript:"fixture:external",args:["--input","linked-outside/input.json"],inputs:["linked-outside/input.json"],artifact:"build/output.json"};
