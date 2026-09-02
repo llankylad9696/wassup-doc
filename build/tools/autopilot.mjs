@@ -117,6 +117,19 @@ export function runBoundedCanary({supervisor, stopBefore=null, maxStages=Number.
     const after = boundary();
     if (["failed","failed-nonretryable","blocked-infrastructure","repair-required"].includes(result.status)) return output("failed", after || before, result.reason||result.status, result, {repairBrief:brief(result.status, before, result)});
     if (["complete","completed","idle"].includes(result.status)) return output("complete-to-boundary", after || before, result.status, result);
+    // S30 is the one valid stage transition whose canonical next boundary is null while the
+    // same job still exists. That means project-close ran, but AutopilotSupervisor.complete()
+    // has not yet validated delivery integrity, persisted completion hashes, or moved the job.
+    // Count S30 as progressed and perform exactly one canonical non-stage completion pass now;
+    // otherwise the generic advancement test below would misclassify this as no-progress.
+    if (before.boundary?.id === "S30" && after?.job && !after.boundary) {
+      progressed.push(before.boundary.id); lastProgressStage=before.boundary.id;
+      const completionResult = runAutopilotWithPreflight({supervisor, options:{dryRun, stopBefore}}); last = completionResult;
+      const completedAfter = boundary();
+      if (["failed","failed-nonretryable","blocked-infrastructure","repair-required"].includes(completionResult.status)) return output("failed", completedAfter || after, completionResult.reason||completionResult.status, completionResult, {repairBrief:brief(completionResult.status, after, completionResult)});
+      if (["complete","completed","idle"].includes(completionResult.status)) return output("complete-to-boundary", completedAfter || after, completionResult.status, completionResult);
+      return output("no-progress", completedAfter || after, "terminal-completion-not-persisted", completionResult, {repairBrief:brief("terminal-completion-not-persisted", after, completionResult)});
+    }
     const afterIndex = order(after), advanced = after && after.boundary && (after.boundary.id !== before.boundary.id || afterIndex > beforeIndex);
     if (!advanced) return output("no-progress", after || before, "unchanged-boundary", result, {repairBrief:brief("unchanged-boundary", before, result, {afterBoundary:after?.boundary||null})});
     progressed.push(before.boundary.id); lastProgressStage=before.boundary.id;

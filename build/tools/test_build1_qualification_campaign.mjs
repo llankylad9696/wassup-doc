@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -10,6 +11,8 @@ import {
   resolveDeclaredEvidence,
   qualificationModeArgs,
   resolveQualificationPreflightContext,
+  runCampaignEpisode,
+  validateQualificationTerminalCompletion,
   validateCampaign,
   validateExecutionMap,
   writeExecutionPacket,
@@ -85,6 +88,129 @@ const campaign = {
 };
 assert.equal(validateCampaign(campaign), campaign);
 assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.slice(0, 4), executionOrder: campaign.executionOrder.slice(0, 4) }), /at least five episodes/);
+
+{
+  const terminalRoot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-terminal-completion-"));
+  const row = campaign.episodes[0];
+  const jobId = `build1-${row.id.toLowerCase()}-${fixtureEpisode.toLowerCase()}`;
+  const hash = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+  const writeJson = (relative, value) => {
+    const file = path.join(terminalRoot, relative);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+    return file;
+  };
+  try {
+    writeJson(`build/qualification/build1-multi-context-s0-s30-v1/${row.id}/seed-receipt.json`, {
+      schemaVersion: 1,
+      campaignId: campaign.campaignId,
+      campaignEpisodeId: row.id,
+      canonicalEpisode: fixtureEpisode,
+      jobId,
+    });
+    const finalRelative = `videos/${fixtureEpisode}/${fixtureEpisode}_FINAL.mp4`;
+    const finalFile = path.join(terminalRoot, finalRelative);
+    fs.mkdirSync(path.dirname(finalFile), { recursive: true });
+    fs.writeFileSync(finalFile, "terminal-final-bytes");
+    const finalSha256 = hash(finalFile);
+    const delivery = {
+      schemaVersion: 2,
+      episode: fixtureEpisode,
+      status: "production-delivery-complete",
+      assemblyRunId: "s25-run",
+      final: { path: finalRelative, sha256: finalSha256 },
+    };
+    const deliveryFile = writeJson("build/delivery_complete.json", delivery);
+    const deliverySha256 = hash(deliveryFile);
+    const projectClose = {
+      schemaVersion: 2,
+      episode: fixtureEpisode,
+      status: "complete",
+      assemblyRunId: delivery.assemblyRunId,
+      deliveryComplete: { path: "build/delivery_complete.json", sha256: deliverySha256 },
+      final: delivery.final,
+    };
+    const projectCloseFile = writeJson("build/project_close.json", projectClose);
+    const projectCloseSha256 = hash(projectCloseFile);
+    writeJson(`production/completed/${jobId}/job.json`, {
+      schemaVersion: 1,
+      jobId,
+      episode: fixtureEpisode,
+      qualification: { campaignId: campaign.campaignId, campaignEpisodeId: row.id },
+      state: {
+        status: "completed",
+        completion: {
+          jobId,
+          episode: fixtureEpisode,
+          finalMp4: finalRelative,
+          finalMp4Sha256: finalSha256,
+          deliveryComplete: { path: "build/delivery_complete.json", sha256: deliverySha256 },
+          projectClose: { path: "build/project_close.json", sha256: projectCloseSha256 },
+        },
+      },
+    });
+    const accepted = validateQualificationTerminalCompletion({
+      root: terminalRoot,
+      campaignEpisode: row,
+      canonicalEpisode: fixtureEpisode,
+      validateCloseFn: () => delivery,
+    });
+    assert.equal(accepted.ok, true, JSON.stringify(accepted));
+    assert.equal(accepted.reason, "terminal-s30-complete");
+
+    writeJson("build/project_close.json", { ...projectClose, closedAt: "changed-after-completion" });
+    const staleClose = validateQualificationTerminalCompletion({
+      root: terminalRoot,
+      campaignEpisode: row,
+      canonicalEpisode: fixtureEpisode,
+      validateCloseFn: () => delivery,
+    });
+    assert.equal(staleClose.ok, false);
+    assert.equal(staleClose.reason, "completed-job-terminal-bindings-mismatch");
+  } finally {
+    fs.rmSync(terminalRoot, { recursive: true, force: true });
+  }
+}
+
+{
+  const runRoot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-run-status-"));
+  const successSpawn = () => ({ status: 0, signal: null, stdout: "ok\n", stderr: "" });
+  const common = {
+    root: runRoot,
+    campaign,
+    map,
+    campaignEpisodeId: campaign.episodes[0].id,
+    canonicalEpisode: fixtureEpisode,
+    maxStages: 30,
+    spawn: successSpawn,
+    resolveGitHead: () => "c".repeat(40),
+  };
+  try {
+    const nonterminal = runCampaignEpisode({
+      ...common,
+      terminalValidator: () => ({ ok: false, reason: "completed-job-missing", error: null }),
+    });
+    assert.equal(nonterminal.receipt.exitCode, 0);
+    assert.equal(nonterminal.receipt.status, "NONTERMINAL", "exit 0 must not equal campaign completion");
+    assert.equal(nonterminal.receipt.terminalCompletion.reason, "completed-job-missing");
+
+    const completed = runCampaignEpisode({
+      ...common,
+      terminalValidator: () => ({ ok: true, reason: "terminal-s30-complete", jobId: "job" }),
+    });
+    assert.equal(completed.receipt.status, "COMPLETED");
+
+    const failed = runCampaignEpisode({
+      ...common,
+      spawn: () => ({ status: 7, signal: null, stdout: "", stderr: "failed" }),
+      terminalValidator: () => ({ ok: true, reason: "should-not-be-consulted" }),
+    });
+    assert.equal(failed.receipt.status, "FAILED");
+    assert.equal(failed.receipt.terminalCompletion.reason, "runner-exit-nonzero");
+  } finally {
+    fs.rmSync(runRoot, { recursive: true, force: true });
+  }
+}
 
 {
   const qroot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-preflight-context-"));

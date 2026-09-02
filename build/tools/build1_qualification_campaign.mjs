@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { validateClose } from "./lib/delivery_integrity.mjs";
 import { isFixtureEpisode } from "./lib/fixture_episode.mjs";
 
 const ROOT = process.cwd();
@@ -212,9 +213,86 @@ export function qualificationModeArgs(canonicalEpisode) {
   ];
 }
 
-export function runCampaignEpisode({ root = ROOT, campaign, map, campaignEpisodeId, canonicalEpisode, maxStages = 30, spawn = spawnSync } = {}) {
+export function validateQualificationTerminalCompletion({
+  root = ROOT,
+  campaignEpisode,
+  canonicalEpisode,
+  validateCloseFn = validateClose,
+} = {}) {
+  const fail = (reason, error = null) => ({ ok: false, reason, error: error ? String(error) : null });
+  try {
+    if (!campaignEpisode?.id) return fail("campaign-episode-missing");
+    if (!/^EP\d{3}$/.test(String(canonicalEpisode || ""))) return fail("canonical-episode-invalid");
+    const seedFile = path.join(root, QUALIFICATION_ROOT, campaignEpisode.id, "seed-receipt.json");
+    if (!fs.existsSync(seedFile)) return fail("seed-receipt-missing");
+    const seed = readJson(seedFile);
+    if (seed.campaignId !== "build1-multi-context-s0-s30-v1" || seed.campaignEpisodeId !== campaignEpisode.id || seed.canonicalEpisode !== canonicalEpisode) {
+      return fail("seed-receipt-identity-mismatch");
+    }
+    const jobId = String(seed.jobId || "");
+    if (!/^[A-Za-z0-9._-]+$/.test(jobId)) return fail("seed-job-id-invalid");
+    const jobFile = path.join(root, "production", "completed", jobId, "job.json");
+    if (!fs.existsSync(jobFile)) return fail("completed-job-missing");
+    const job = readJson(jobFile);
+    if (job.jobId !== jobId || job.episode !== canonicalEpisode || job.qualification?.campaignId !== seed.campaignId || job.qualification?.campaignEpisodeId !== campaignEpisode.id) {
+      return fail("completed-job-identity-mismatch");
+    }
+    if (job.state?.status !== "completed") return fail("completed-job-state-missing");
+
+    let delivery;
+    try { delivery = validateCloseFn(root, canonicalEpisode); }
+    catch (error) { return fail("delivery-close-invalid", error?.message || error); }
+
+    const deliveryFile = path.join(root, "build", "delivery_complete.json");
+    const projectCloseFile = path.join(root, "build", "project_close.json");
+    if (!fs.existsSync(deliveryFile) || !fs.existsSync(projectCloseFile)) return fail("terminal-close-artifact-missing");
+    const projectClose = readJson(projectCloseFile);
+    const deliverySha256 = sha256(deliveryFile);
+    const projectCloseSha256 = sha256(projectCloseFile);
+    const finalRelative = norm(delivery?.final?.path || `videos/${canonicalEpisode}/${canonicalEpisode}_FINAL.mp4`);
+    const finalFile = path.join(root, finalRelative);
+    if (!fs.existsSync(finalFile)) return fail("terminal-final-missing");
+    const finalSha256 = sha256(finalFile);
+    const completion = job.state?.completion || {};
+    if (completion.jobId !== jobId || completion.episode !== canonicalEpisode ||
+        norm(completion.deliveryComplete?.path) !== "build/delivery_complete.json" || completion.deliveryComplete?.sha256 !== deliverySha256 ||
+        norm(completion.projectClose?.path) !== "build/project_close.json" || completion.projectClose?.sha256 !== projectCloseSha256 ||
+        norm(completion.finalMp4) !== finalRelative || completion.finalMp4Sha256 !== finalSha256) {
+      return fail("completed-job-terminal-bindings-mismatch");
+    }
+    if (delivery?.final?.sha256 !== finalSha256) return fail("delivery-final-binding-mismatch");
+    if (projectClose.schemaVersion !== 2 || projectClose.episode !== canonicalEpisode || projectClose.status !== "complete" ||
+        projectClose.assemblyRunId !== delivery?.assemblyRunId || norm(projectClose.deliveryComplete?.path) !== "build/delivery_complete.json" ||
+        projectClose.deliveryComplete?.sha256 !== deliverySha256 || norm(projectClose.final?.path) !== finalRelative || projectClose.final?.sha256 !== finalSha256) {
+      return fail("project-close-invalid");
+    }
+    return {
+      ok: true,
+      reason: "terminal-s30-complete",
+      jobId,
+      completedJob: norm(path.relative(root, jobFile)),
+      deliveryComplete: { path: "build/delivery_complete.json", sha256: deliverySha256 },
+      projectClose: { path: "build/project_close.json", sha256: projectCloseSha256 },
+      final: { path: finalRelative, sha256: finalSha256 },
+    };
+  } catch (error) {
+    return fail("terminal-evidence-unreadable", error?.message || error);
+  }
+}
+
+export function runCampaignEpisode({
+  root = ROOT,
+  campaign,
+  map,
+  campaignEpisodeId,
+  canonicalEpisode,
+  maxStages = 30,
+  spawn = spawnSync,
+  resolveGitHead = gitHead,
+  terminalValidator = validateQualificationTerminalCompletion,
+} = {}) {
   const row = episodeFromCampaign(campaign, campaignEpisodeId);
-  const head = gitHead(root);
+  const head = resolveGitHead(root);
   const evidenceRelative = norm(path.join(QUALIFICATION_ROOT, row.id, "evidence-index.json"));
   const runner = packageRunner();
   const commandArgs = ["run", "autopilot", "--", "--canary", "--max-stages", String(maxStages)];
@@ -253,17 +331,22 @@ export function runCampaignEpisode({ root = ROOT, campaign, map, campaignEpisode
   }) : modeResult;
   const index = collectEvidenceIndex({ root, campaignEpisode: row, canonicalEpisode, map, gitHead: head });
   const evidenceFile = path.join(root, evidenceRelative);
+  const terminalCompletion = result.status === 0
+    ? terminalValidator({ root, campaignEpisode: row, canonicalEpisode })
+    : { ok: false, reason: "runner-exit-nonzero", error: null };
+  const status = result.status !== 0 ? "FAILED" : terminalCompletion.ok ? "COMPLETED" : "NONTERMINAL";
   const receipt = {
     schemaVersion: 1,
     ...packet,
     finishedAt: iso(),
-    status: result.status === 0 ? "EXECUTED" : "FAILED",
+    status,
     exitCode: result.status,
     signal: result.signal || null,
     stdoutTail: String(result.stdout || "").slice(-12000),
     stderrTail: String(result.stderr || "").slice(-12000),
     evidenceIndexPath: evidenceRelative,
     incompleteEvidenceStages: index.incompleteEvidenceStages,
+    terminalCompletion,
   };
   atomicJson(evidenceFile, index);
   atomicJson(path.join(root, QUALIFICATION_ROOT, row.id, "execution-receipt.json"), receipt);
@@ -303,8 +386,8 @@ function main(argv = process.argv.slice(2)) {
     const maxStages = Number(argsValue(argv, "--max-stages") || 30);
     if (!Number.isInteger(maxStages) || maxStages < 1 || maxStages > 30) throw new Error("--max-stages must be an integer from 1 to 30");
     const { receipt, index } = runCampaignEpisode({ root: ROOT, campaign, map, campaignEpisodeId: id, canonicalEpisode, maxStages });
-    process.stdout.write(`${JSON.stringify({ ok: receipt.status === "EXECUTED", receipt, completeEvidenceStages: index.completeEvidenceStages, incompleteEvidenceStages: index.incompleteEvidenceStages }, null, 2)}\n`);
-    if (receipt.status !== "EXECUTED") process.exitCode = 1;
+    process.stdout.write(`${JSON.stringify({ ok: receipt.status === "COMPLETED", receipt, completeEvidenceStages: index.completeEvidenceStages, incompleteEvidenceStages: index.incompleteEvidenceStages }, null, 2)}\n`);
+    if (receipt.status !== "COMPLETED") process.exitCode = 1;
     return;
   }
   throw new Error("usage: node build/tools/build1_qualification_campaign.mjs plan | index --episode-id ID --canonical-episode EP### | run --episode-id ID --canonical-episode EP### [--max-stages N]");

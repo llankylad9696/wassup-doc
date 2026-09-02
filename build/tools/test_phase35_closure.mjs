@@ -56,6 +56,36 @@ s=makeSupervisor("S20"); canary=runBoundedCanary({supervisor:s.supervisor,stopBe
 s=makeSupervisor("S18"); const noAdvance=()=>runBoundedCanary({supervisor:s.supervisor,maxStages:20}); s.supervisor.executor.runRecoveryStep=()=>({ok:true}); assert.equal(noAdvance().reason,"unchanged-boundary"); assert.equal(s.calls,0);
 s=makeSupervisor("S18"); canary=runBoundedCanary({supervisor:s.supervisor,maxStages:1}); assert.equal(canary.reason,"max-stages"); assert.equal(canary.stagesProgressed.length,1); assert.equal(s.calls,1); assert.equal(s.supervisor.inspectBoundary().instanceId,"same-instance");
 
+{
+  const terminalRoot=fs.mkdtempSync(path.join(os.tmpdir(),"phase35-terminal-canary-"));
+  const terminalStage={id:"S30",next:null,script:"project:close",unattended:{safe:true},recovery:{retrySafe:true},evidence:["build/project_close.json"]};
+  const terminalMap={stages:[terminalStage]};
+  const terminalJob={jobId:"job-terminal",episode:syntheticEpisode,state:{status:"claimed",startupComplete:true}};
+  let stageDone=false, completed=false, runCalls=0;
+  const terminalSupervisor={
+    root:terminalRoot,
+    inspectBoundary:()=>completed
+      ? {boundary:null,stage:null,job:null,map:terminalMap}
+      : stageDone
+        ? {boundary:null,stage:null,job:terminalJob,map:terminalMap}
+        : {boundary:terminalStage,stage:terminalStage,job:terminalJob,map:terminalMap},
+    run:()=>{
+      runCalls++;
+      if(!stageDone){stageDone=true;return {status:"progressed",stage:"S30"};}
+      completed=true;terminalJob.state.status="completed";return {status:"completed",episode:syntheticEpisode};
+    },
+  };
+  try {
+    const terminalCanary=runBoundedCanary({supervisor:terminalSupervisor,maxStages:1});
+    assert.equal(terminalCanary.status,"complete-to-boundary","final stage budget must include the supervisor's non-stage completion pass");
+    assert.deepEqual(terminalCanary.stagesProgressed,["S30"]);
+    assert.equal(runCalls,2,"S30 execution must be followed by exactly one canonical completion pass");
+    assert.equal(completed,true);
+  } finally {
+    fs.rmSync(terminalRoot,{recursive:true,force:true});
+  }
+}
+
 const briefRoot=fs.mkdtempSync(path.join(os.tmpdir(),"phase35-brief-")); const briefEpisode=["EP","002"].join(""); const briefFile=writePhase35RepairBrief({root:briefRoot,episode:briefEpisode,jobId:"job",stage:{id:"S06",evidence:["scripts/EP###/narration.txt"]},packageScript:"script:validate",args:["--token=TOPSECRET"],currentFailure:{message:"Authorization: Bearer TOPSECRET",nested:{apiKey:"TOPSECRET"}},journal:{history:[{episode:briefEpisode,event:"password=TOPSECRET"}]},gateReadiness:{secret:"TOPSECRET"}}); const serialized=fs.readFileSync(briefFile,"utf8"); assert(!serialized.includes("TOPSECRET"),"entire repair brief must be secret-free"); assert(serialized.includes("scripts/"+briefEpisode+"/narration.txt")&&!serialized.includes("scripts/"+["EP","EP","002"].join("")+"/"),"EP### expansion must produce "+briefEpisode+", never the doubled prefix");
 
 const dry=spawnSync("node",[path.join(root,"build/tools/phase35_closure.mjs"),"--dry-run","--max-iterations=1"],spawnOptions({cwd:root,env:process.env})); assert.equal(dry.status,0,`controller DryRun must pass: ${dry.stdout}\n${dry.stderr}`);
