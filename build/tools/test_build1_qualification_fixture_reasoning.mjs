@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -13,16 +14,21 @@ import { stampSynthetic } from "./lib/fixture_episode.mjs";
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "build1-fixture-reasoning-"));
 const episode = ["EP", "977"].join("");
 const id = "B1Q-NEWS-001";
+const row = (id, canonicalEpisode, context, profile, index) => ({
+  id, canonicalEpisode, context, profile,
+  scenario: `build/fixtures/build1_qualification/reasoning-${index}.scenario.json`,
+  channelIntelligence: `build/fixtures/build1_qualification/reasoning-${index}.channel_profile.json`,
+});
 const campaign = {
   schemaVersion: 1,
   campaignId: "build1-multi-context-s0-s30-v1",
   requiredContexts: 2,
   episodes: [
-    {id, canonicalEpisode: episode, context: "documentary", profile: "source-heavy-news-documentary"},
-    {id: "B1Q-HISTORY-002", canonicalEpisode: ["EP", "978"].join(""), context: "documentary", profile: "evergreen-history-science"},
-    {id: "B1Q-FINTECH-003", canonicalEpisode: ["EP", "979"].join(""), context: "finance", profile: "data-finance-technology"},
-    {id: "B1Q-LIFESTYLE-004", canonicalEpisode: ["EP", "980"].join(""), context: "lifestyle", profile: "mixed-lifestyle-product-how-to"},
-    {id: "B1Q-DEGRADE-005", canonicalEpisode: ["EP", "981"].join(""), context: "finance", profile: "adversarial-provider-degradation"},
+    row(id, episode, "documentary", "source-heavy-news-documentary", 1),
+    row("B1Q-HISTORY-002", ["EP", "978"].join(""), "documentary", "evergreen-history-science", 2),
+    row("B1Q-FINTECH-003", ["EP", "979"].join(""), "finance", "data-finance-technology", 3),
+    row("B1Q-LIFESTYLE-004", ["EP", "980"].join(""), "lifestyle", "mixed-lifestyle-product-how-to", 4),
+    row("B1Q-DEGRADE-005", ["EP", "981"].join(""), "finance", "adversarial-provider-degradation", 5),
   ],
   executionOrder: ["B1Q-NEWS-001", "B1Q-HISTORY-002", "B1Q-FINTECH-003", "B1Q-LIFESTYLE-004", "B1Q-DEGRADE-005"],
 };
@@ -32,6 +38,13 @@ const putJson = (rel, value) => {
   fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
   return file;
 };
+const put = (rel, value) => {
+  const file = path.join(root, rel);
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  fs.writeFileSync(file, value);
+  return file;
+};
+const hash = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 putJson("BUILD1_QUALIFICATION_CAMPAIGN.json", campaign);
 putJson("build/production_mode.json", {mode: "codex-only", episode});
 putJson("build/config/domain_strategies.json", {
@@ -43,10 +56,33 @@ putJson("build/config/domain_strategies.json", {
   },
   aliases: {},
 });
+const activeRow = campaign.episodes[0];
+const scenario = {
+  kind: "build1-qualification-scenario", id: "fixture-reasoning-scenario",
+  campaignId: campaign.campaignId, campaignEpisodeId: id, context: activeRow.context, profile: activeRow.profile,
+  narration: [{text: "synthetic reasoning fixture narration"}],
+};
+const scenarioFile = putJson(activeRow.scenario, scenario), scenarioSha = hash(scenarioFile);
+const profileDoc = {qualification: {campaignId: campaign.campaignId, campaignEpisodeId: id, context: activeRow.context, profile: activeRow.profile, synthetic: true}};
+const profileSource = putJson(activeRow.channelIntelligence, profileDoc), profileSha = hash(profileSource);
+const activeProfile = put("build/intelligence/channel_profile.json", fs.readFileSync(profileSource));
+const jobId = "fixture-reasoning-job";
+const scriptFile = put(`production/jobs/${jobId}/script.md`, "synthetic reasoning fixture narration\n");
+const audioFile = put(`production/jobs/${jobId}/narration.mp3`, "synthetic-audio");
+const manifestFile = putJson(`build/fixtures/${episode}_manifest.json`, {episode, specId: scenario.id, specSha256: scenarioSha});
+const protectedProfile = put("production/CHANNEL_PROFILE.md", "synthetic qualification umbrella\n");
 putJson(`build/qualification/${campaign.campaignId}/${id}/seed-receipt.json`, {
-  campaignId: campaign.campaignId,
-  campaignEpisodeId: id,
-  canonicalEpisode: episode,
+  campaignId: campaign.campaignId, campaignEpisodeId: id, canonicalEpisode: episode, jobId,
+  scenarioSha256: scenarioSha, channelIntelligenceSha256: profileSha, channelProfileSha256: hash(protectedProfile),
+  scriptSha256: hash(scriptFile), audioSha256: hash(audioFile), fixtureManifestSha256: hash(manifestFile),
+  bindings: {
+    scenario: {path: activeRow.scenario, sha256: scenarioSha},
+    profile: {sourcePath: activeRow.channelIntelligence, path: "build/intelligence/channel_profile.json", sha256: hash(activeProfile)},
+    script: {path: `production/jobs/${jobId}/script.md`, sha256: hash(scriptFile)},
+    audio: {path: `production/jobs/${jobId}/narration.mp3`, sha256: hash(audioFile)},
+    manifest: {path: `build/fixtures/${episode}_manifest.json`, sha256: hash(manifestFile)},
+  },
+  protectedChannelProfile: {path: "production/CHANNEL_PROFILE.md", sha256: hash(protectedProfile)},
 });
 putJson(`scripts/${episode}/beats.json`, stampSynthetic({
   episode,

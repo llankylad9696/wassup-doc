@@ -1,0 +1,36 @@
+{
+  "primary_niche": "synthetic consumer-budget data and finance technology",
+  "niche_id": "build1-qualification-fintech",
+  "domain_strategy": "generic",
+  "format": "data-led finance and technology explainer",
+  "profile_mix": {
+    "business_finance": 0.65,
+    "science_tech": 0.35
+  },
+  "audience": {
+    "age_range": "25-54",
+    "knowledge_level": "general viewer comfortable with simple comparisons",
+    "region": "United States",
+    "language": "en-US",
+    "reading_speed": "medium",
+    "visual_sensitivity": "high; hypothetical values and real media must never be visually conflated"
+  },
+  "editorial": {
+    "authority_level": "mechanism-first and numerically explicit",
+    "evidence_burden": "high; fixture numbers must be labelled synthetic and must not imply current market prices",
+    "sensationalism": "low; prioritize comparison logic over dramatic claims",
+    "visual_density": "high; rotate data concept, physical referent, and decision state"
+  },
+  "confidence": 1,
+  "evidence": [
+    "Build-1 qualification scenario B1Q-FINTECH-003 explicitly exercises hypothetical ledger and comparison grammar. This is synthetic fixture intent, not production audience research."
+  ],
+  "qualification": {
+    "campaignId": "build1-multi-context-s0-s30-v1",
+    "campaignEpisodeId": "B1Q-FINTECH-003",
+    "context": "build1-finance-tech",
+    "profile": "data-finance-technology",
+    "synthetic": true,
+    "truthBoundary": "Integration-readiness descriptor only; never production proof."
+  }
+}

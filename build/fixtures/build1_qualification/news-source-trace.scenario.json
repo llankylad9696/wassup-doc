@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "kind": "build1-qualification-scenario",
+  "campaignId": "build1-multi-context-s0-s30-v1",
+  "campaignEpisodeId": "B1Q-NEWS-001",
+  "context": "build1-documentary-news",
+  "profile": "source-heavy-news-documentary",
+  "id": "news-source-trace",
+  "description": "Synthetic newsroom source-trace exercise. It tests attribution and context changes without claiming that any narrated event or conclusion is real.",
+  "title": "A Synthetic Shelf Story, Verified Three Ways",
+  "wordsPerSecond": 2.9,
+  "gapAfterLineSec": 0.35,
+  "narration": [
+    {"id":"hook","role":"hook","text":"this synthetic newsroom exercise follows one shelf story through three verification passes and does not report a real world event","visualAnchors":["a wide supermarket aisle","shelves stacked with packaged food"],"queryFamilies":["supermarket aisle overview","packaged food shelf context"]},
+    {"id":"source_pass","role":"item","item":1,"text":"verification pass one starts with the original scene and records only what the wide aisle visibly establishes","visualAnchors":["a wide supermarket aisle","a grocery shopper reaching for a product on a supermarket shelf"],"queryFamilies":["wide retail context","shopper shelf action"],"itemGroup":"verification-pass","displayRank":1},
+    {"id":"source_detail","role":"item-detail","item":1,"text":"the closer shopper view adds an action but it still cannot prove a claim about the product itself","visualAnchors":["a grocery shopper reaching for a product on a supermarket shelf","a hand lifting a grocery package off a supermarket shelf"],"queryFamilies":["shopper reaching product","package selection closeup"],"itemGroup":"verification-pass","displayRank":1},
+    {"id":"context_pass","role":"item","item":2,"text":"verification pass two changes the question from the aisle to the package and asks for evidence that can actually be read","visualAnchors":["close up of a nutrition facts label printed on a food can","a tin of canned tuna on a shelf"],"queryFamilies":["food can label closeup","canned goods shelf"] ,"itemGroup":"verification-pass","displayRank":2},
+    {"id":"context_detail","role":"item-detail","item":2,"text":"the fixture treats the label as context only and deliberately makes no factual statement about its numbers or ingredients","visualAnchors":["close up of a nutrition facts label printed on a food can","stacked tins of canned tuna fish on a supermarket shelf"],"queryFamilies":["nutrition label context","stacked food tins"],"itemGroup":"verification-pass","displayRank":2},
+    {"id":"contrast_pass","role":"item","item":3,"text":"verification pass three tests a contrasting visual before the synthetic editor is allowed to summarize the story","visualAnchors":["a bottle of blue sports drink","water running from a kitchen tap into a sink"],"queryFamilies":["sports drink visual","running tap water"] ,"itemGroup":"verification-pass","displayRank":3},
+    {"id":"contrast_detail","role":"item-detail","item":3,"text":"the drink and the tap are simply two different frozen subjects so the exercise can test whether context remains attached to the correct media","visualAnchors":["a bottle of blue sports drink","water running from a kitchen tap into a sink"],"queryFamilies":["drink subject identity","tap water subject identity"],"itemGroup":"verification-pass","displayRank":3},
+    {"id":"recap","role":"recap","text":"the synthetic conclusion is procedural only observe the scene inspect the evidence and keep the final contrast bound to its source","visualAnchors":["a wide supermarket aisle","three products side by side"],"queryFamilies":["retail overview","three object comparison"]},
+    {"id":"outro","role":"outro","text":"that completes the qualification source trace and none of this fixture should be treated as production reporting","visualAnchors":["a shopping trolley being pushed through a supermarket aisle","a wide supermarket aisle"],"queryFamilies":["shopping trolley aisle","supermarket exit context"]}
+  ],
+  "items": [
+    {"n":1,"name":"scene observation","cue":"verification pass one","verdict":"observe"},
+    {"n":2,"name":"evidence context","cue":"verification pass two","verdict":"inspect"},
+    {"n":3,"name":"source contrast","cue":"verification pass three","verdict":"cross-check"}
+  ],
+  "chapters": [
+    {"id":"intro","opensOn":"hook"},{"id":"observe","opensOn":"source_pass"},{"id":"inspect","opensOn":"context_pass"},{"id":"crosscheck","opensOn":"contrast_pass"},{"id":"summary","opensOn":"recap"}
+  ],
+  "media": [
+    {"id":"shelf-wide","kind":"image","for":"hook","subject":"a wide supermarket aisle"},
+    {"id":"shelves-stacked-with-packaged","kind":"video","for":"hook","subject":"shelves stacked with packaged food"},
+    {"id":"a-shopper-reaching-for","kind":"image","for":"source_pass","subject":"a grocery shopper reaching for a product on a supermarket shelf"},
+    {"id":"a-hand-lifting-a","kind":"video","for":"source_detail","subject":"a hand lifting a grocery package off a supermarket shelf"},
+    {"id":"tuna-label","kind":"image","for":"context_pass","subject":"close up of a nutrition facts label printed on a food can"},
+    {"id":"stacked-tuna-tins","kind":"image","for":"context_detail","subject":"stacked tins of canned tuna fish on a supermarket shelf"},
+    {"id":"sports-drink","kind":"video","for":"contrast_pass","subject":"a bottle of blue sports drink"},
+    {"id":"water-tap","kind":"video","for":"contrast_detail","subject":"water running from a kitchen tap into a sink"},
+    {"id":"three-products-side-by","kind":"image","for":"recap","subject":"three products side by side"},
+    {"id":"a-shopping-trolley-being","kind":"image","for":"outro","subject":"a shopping trolley being pushed through a supermarket aisle"}
+  ]
+}

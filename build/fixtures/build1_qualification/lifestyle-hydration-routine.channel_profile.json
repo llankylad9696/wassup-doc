@@ -1,0 +1,36 @@
+{
+  "primary_niche": "synthetic household lifestyle and product how-to",
+  "niche_id": "build1-qualification-lifestyle-howto",
+  "domain_strategy": "generic",
+  "format": "stepwise consumer lifestyle explainer",
+  "profile_mix": {
+    "explainer": 0.65,
+    "consumer_investigation": 0.35
+  },
+  "audience": {
+    "age_range": "25-64",
+    "knowledge_level": "general household viewer",
+    "region": "Global English",
+    "language": "en-US",
+    "reading_speed": "medium",
+    "visual_sensitivity": "medium; each practical step should have one unambiguous physical action"
+  },
+  "editorial": {
+    "authority_level": "practical and bounded",
+    "evidence_burden": "moderate-high; no health benefit or product superiority is inferred from the synthetic routine",
+    "sensationalism": "none; instructional clarity over urgency",
+    "visual_density": "medium; action continuity is more important than rapid cuts"
+  },
+  "confidence": 1,
+  "evidence": [
+    "Build-1 qualification scenario B1Q-LIFESTYLE-004 explicitly exercises ordered household actions and product context without health claims. This is synthetic fixture intent, not production audience research."
+  ],
+  "qualification": {
+    "campaignId": "build1-multi-context-s0-s30-v1",
+    "campaignEpisodeId": "B1Q-LIFESTYLE-004",
+    "context": "build1-lifestyle-howto",
+    "profile": "mixed-lifestyle-product-how-to",
+    "synthetic": true,
+    "truthBoundary": "Integration-readiness descriptor only; never production proof."
+  }
+}

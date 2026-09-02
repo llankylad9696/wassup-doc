@@ -17,7 +17,13 @@ import {
   validateExecutionMap,
   writeExecutionPacket,
 } from "./build1_qualification_campaign.mjs";
-import {assertCommittedQualificationProfile,qualificationChannelProfile} from "./seed_build1_qualification_episode.mjs";
+import {
+  assertCommittedQualificationProfile,
+  loadQualificationChannelIntelligence,
+  loadQualificationScenario,
+  materializeQualificationChannelIntelligence,
+  qualificationChannelProfile,
+} from "./seed_build1_qualification_episode.mjs";
 
 {
   const preflightFile = path.join(process.cwd(), "build", "tools", "preflight.mjs");
@@ -29,6 +35,7 @@ import {assertCommittedQualificationProfile,qualificationChannelProfile} from ".
   assert.match(seedSource, /make_fixture_episode\.mjs/);
   assert.match(seedSource, /EPISODE_ID: episode/);
   assert.match(seedSource, /fs\.copyFileSync\(fixture\.audioPath, jobAudio\)/);
+  assert.doesNotMatch(seedSource, /countdown_three/, "qualification seeding must select the campaign row scenario rather than relabel one shared fixture");
 
   const mediaPreflightFile = path.join(process.cwd(), "build", "tools", "preflight_media_sources.mjs");
   const mediaPreflightSource = fs.readFileSync(mediaPreflightFile, "utf8");
@@ -49,16 +56,15 @@ const fixtureEpisode = ["EP", "901"].join("");
 
 {
   const profileRoot=fs.mkdtempSync(path.join(os.tmpdir(),"build1-profile-"));
-  const row={context:"build1-documentary-news",profile:"source-heavy-news-documentary"};
   const profileFile=path.join(profileRoot,"production","CHANNEL_PROFILE.md");
   fs.mkdirSync(path.dirname(profileFile),{recursive:true});
   fs.writeFileSync(profileFile,"wrong profile\n");
-  assert.throws(()=>assertCommittedQualificationProfile(profileRoot,row),/not the committed protected profile/);
+  assert.throws(()=>assertCommittedQualificationProfile(profileRoot),/not the committed protected umbrella profile/);
   assert.equal(fs.readFileSync(profileFile,"utf8"),"wrong profile\n","qualification seeding never rewrites a protected profile");
-  fs.writeFileSync(profileFile,qualificationChannelProfile(row));
-  assert.equal(assertCommittedQualificationProfile(profileRoot,row),profileFile);
-  fs.writeFileSync(profileFile,qualificationChannelProfile(row).replace(/\n/g,"\r\n"));
-  assert.equal(assertCommittedQualificationProfile(profileRoot,row),profileFile,"qualification profile comparison must be stable across Git LF/CRLF checkout conventions");
+  fs.writeFileSync(profileFile,qualificationChannelProfile());
+  assert.equal(assertCommittedQualificationProfile(profileRoot),profileFile);
+  fs.writeFileSync(profileFile,qualificationChannelProfile().replace(/\n/g,"\r\n"));
+  assert.equal(assertCommittedQualificationProfile(profileRoot),profileFile,"qualification profile comparison must be stable across Git LF/CRLF checkout conventions");
   fs.rmSync(profileRoot,{recursive:true,force:true});
 }
 
@@ -78,16 +84,56 @@ const campaign = {
   campaignId: "build1-multi-context-s0-s30-v1",
   requiredContexts: 2,
   episodes: [
-    { id: "B1Q-NEWS-001", context: "ctx-a", profile: "source-heavy-news-documentary" },
-    { id: "B1Q-HISTORY-002", context: "ctx-a", profile: "evergreen-history-science" },
-    { id: "B1Q-FINTECH-003", context: "ctx-b", profile: "data-finance-technology" },
-    { id: "B1Q-LIFESTYLE-004", context: "ctx-c", profile: "mixed-lifestyle-product-how-to" },
-    { id: "B1Q-DEGRADE-005", context: "ctx-b", profile: "adversarial-provider-degradation" },
-  ],
+    ["B1Q-NEWS-001", "ctx-a", "source-heavy-news-documentary"],
+    ["B1Q-HISTORY-002", "ctx-a", "evergreen-history-science"],
+    ["B1Q-FINTECH-003", "ctx-b", "data-finance-technology"],
+    ["B1Q-LIFESTYLE-004", "ctx-c", "mixed-lifestyle-product-how-to"],
+    ["B1Q-DEGRADE-005", "ctx-b", "adversarial-provider-degradation"],
+  ].map(([id, context, profile], index) => ({
+    id, context, profile,
+    canonicalEpisode: ["EP", String(901 + index)].join(""),
+    scenario: `build/fixtures/build1_qualification/test-${index + 1}.scenario.json`,
+    channelIntelligence: `build/fixtures/build1_qualification/test-${index + 1}.channel_profile.json`,
+  })),
   executionOrder: ["B1Q-NEWS-001", "B1Q-HISTORY-002", "B1Q-FINTECH-003", "B1Q-LIFESTYLE-004", "B1Q-DEGRADE-005"],
 };
 assert.equal(validateCampaign(campaign), campaign);
 assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.slice(0, 4), executionOrder: campaign.executionOrder.slice(0, 4) }), /at least five episodes/);
+assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.map((row, index) => index === 1 ? { ...row, scenario: campaign.episodes[0].scenario } : row) }), /unique committed scenario descriptors/);
+
+{
+  const repoRoot = process.cwd();
+  const liveCampaign = validateCampaign(JSON.parse(fs.readFileSync(path.join(repoRoot, "BUILD1_QUALIFICATION_CAMPAIGN.json"), "utf8")));
+  const activeFile = path.join(repoRoot, "build", "intelligence", "channel_profile.json");
+  const activeBefore = fs.readFileSync(activeFile);
+  const corpus = JSON.parse(fs.readFileSync(path.join(repoRoot, "assets", "fixtures", "corpus", "index.json"), "utf8"));
+  const corpusIds = new Set((corpus.assets || []).map(asset => asset.fixtureId));
+  const scenarioHashes = new Set(), profileHashes = new Set(), scenarioIds = new Set();
+  const profileRoot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-profile-materialize-"));
+  try {
+    for (const row of liveCampaign.episodes) {
+      const scenario = loadQualificationScenario(repoRoot, liveCampaign, row);
+      const profile = loadQualificationChannelIntelligence(repoRoot, liveCampaign, row);
+      assert.equal(scenario.doc.campaignEpisodeId, row.id);
+      assert.equal(profile.doc.qualification.campaignEpisodeId, row.id);
+      assert.equal(profile.doc.qualification.synthetic, true);
+      assert.notEqual(scenario.doc.id, "countdown_three", `${row.id} must carry its own fixture semantics`);
+      assert(scenario.doc.media.every(asset => corpusIds.has(asset.id)), `${row.id} scenario may reference only frozen corpus assets`);
+      scenarioHashes.add(scenario.sha256);
+      profileHashes.add(profile.sha256);
+      scenarioIds.add(scenario.doc.id);
+      const active = materializeQualificationChannelIntelligence(profileRoot, profile);
+      assert.equal(active.sha256, profile.sha256, `${row.id} must seed exact descriptor bytes into build/intelligence/channel_profile.json`);
+      assert.deepEqual(JSON.parse(fs.readFileSync(active.path, "utf8")), profile.doc);
+    }
+    assert.equal(scenarioHashes.size, 5, "all five qualification rows need distinct scenario bytes");
+    assert.equal(profileHashes.size, 5, "all five qualification rows need distinct channel-intelligence bytes");
+    assert.equal(scenarioIds.size, 5, "all five qualification rows need distinct scenario semantics");
+    assert.deepEqual(fs.readFileSync(activeFile), activeBefore, "descriptor validation/materialization tests must not mutate ordinary production channel intelligence");
+  } finally {
+    fs.rmSync(profileRoot, { recursive: true, force: true });
+  }
+}
 
 {
   const terminalRoot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-terminal-completion-"));
@@ -214,28 +260,104 @@ assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.
 
 {
   const qroot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-preflight-context-"));
+  const hashFile = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+  const write = (relative, value) => {
+    const file = path.join(qroot, ...relative.split("/"));
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, typeof value === "string" || Buffer.isBuffer(value) ? value : `${JSON.stringify(value, null, 2)}\n`);
+    return file;
+  };
   try {
-    const row = { ...campaign.episodes[0], canonicalEpisode: fixtureEpisode };
-    const qcampaign = { ...campaign, episodes: [row, ...campaign.episodes.slice(1)] };
-    fs.writeFileSync(path.join(qroot, "BUILD1_QUALIFICATION_CAMPAIGN.json"), JSON.stringify(qcampaign));
-    fs.mkdirSync(path.join(qroot, "build"), { recursive: true });
-    fs.writeFileSync(path.join(qroot, "build", "production_mode.json"), JSON.stringify({ mode: "codex-only", episode: fixtureEpisode }));
-    const seedDir = path.join(qroot, "build", "qualification", "build1-multi-context-s0-s30-v1", row.id);
-    fs.mkdirSync(seedDir, { recursive: true });
-    fs.writeFileSync(path.join(seedDir, "seed-receipt.json"), JSON.stringify({
-      campaignId: qcampaign.campaignId, campaignEpisodeId: row.id, canonicalEpisode: fixtureEpisode,
-    }));
-    const env = {
-      BUILD1_QUALIFICATION_CAMPAIGN_ID: qcampaign.campaignId,
-      BUILD1_QUALIFICATION_EPISODE_ID: row.id,
-      BUILD1_QUALIFICATION_CANONICAL_EPISODE: fixtureEpisode,
-    };
-    const context = resolveQualificationPreflightContext({ root: qroot, env });
-    assert.equal(context.providerRoute, "fixture-local");
-    assert.equal(context.canonicalEpisode, fixtureEpisode);
-    fs.writeFileSync(path.join(qroot, "build", "production_mode.json"), JSON.stringify({ mode: "claude+codex", episode: fixtureEpisode }));
-    assert.throws(() => resolveQualificationPreflightContext({ root: qroot, env }), /Codex-only/);
-    assert.throws(() => resolveQualificationPreflightContext({ root: qroot, env: { ...env, BUILD1_QUALIFICATION_EPISODE_ID: "" } }), /partial/);
+    const qcampaign = campaign;
+    write("BUILD1_QUALIFICATION_CAMPAIGN.json", qcampaign);
+    const protectedProfile = write("production/CHANNEL_PROFILE.md", qualificationChannelProfile());
+    const protectedHash = hashFile(protectedProfile);
+    const observedScenarioHashes = new Set(), observedProfileHashes = new Set();
+    for (const [index, row] of qcampaign.episodes.entries()) {
+      const episode = row.canonicalEpisode;
+      const scenario = {
+        schemaVersion: 1,
+        kind: "build1-qualification-scenario",
+        campaignId: qcampaign.campaignId,
+        campaignEpisodeId: row.id,
+        context: row.context,
+        profile: row.profile,
+        id: `preflight-scenario-${index + 1}`,
+        narration: [{ text: `synthetic preflight script for row ${index + 1}` }],
+        media: [{id:"a"},{id:"b"},{id:"c"}],
+      };
+      const scenarioFile = write(row.scenario, scenario);
+      const scenarioHash = hashFile(scenarioFile);
+      observedScenarioHashes.add(scenarioHash);
+      const profileDescriptor = {
+        qualification: {
+          campaignId: qcampaign.campaignId,
+          campaignEpisodeId: row.id,
+          context: row.context,
+          profile: row.profile,
+          synthetic: true,
+        },
+        row: index + 1,
+      };
+      const profileSourceFile = write(row.channelIntelligence, profileDescriptor);
+      const profileHash = hashFile(profileSourceFile);
+      observedProfileHashes.add(profileHash);
+      const activeProfileFile = write("build/intelligence/channel_profile.json", fs.readFileSync(profileSourceFile));
+      const jobId = `preflight-${index + 1}`;
+      const scriptText = `${scenario.narration[0].text}\n`;
+      const scriptFile = write(`production/jobs/${jobId}/script.md`, scriptText);
+      const audioFile = write(`production/jobs/${jobId}/narration.mp3`, Buffer.from(`audio-row-${index + 1}`));
+      const manifestFile = write(`build/fixtures/${episode}_manifest.json`, {
+        episode, specId: scenario.id, specSha256: scenarioHash,
+      });
+      write("build/production_mode.json", { mode: "codex-only", episode });
+      const receipt = {
+        schemaVersion: 1,
+        campaignId: qcampaign.campaignId,
+        campaignEpisodeId: row.id,
+        canonicalEpisode: episode,
+        jobId,
+        scenarioSha256: scenarioHash,
+        channelIntelligenceSha256: profileHash,
+        channelProfileSha256: protectedHash,
+        scriptSha256: hashFile(scriptFile),
+        audioSha256: hashFile(audioFile),
+        fixtureManifestSha256: hashFile(manifestFile),
+        bindings: {
+          scenario: { path: row.scenario, sha256: scenarioHash },
+          profile: { sourcePath: row.channelIntelligence, path: "build/intelligence/channel_profile.json", sha256: profileHash },
+          script: { path: `production/jobs/${jobId}/script.md`, sha256: hashFile(scriptFile) },
+          audio: { path: `production/jobs/${jobId}/narration.mp3`, sha256: hashFile(audioFile) },
+          manifest: { path: `build/fixtures/${episode}_manifest.json`, sha256: hashFile(manifestFile) },
+        },
+        protectedChannelProfile: { path: "production/CHANNEL_PROFILE.md", sha256: protectedHash },
+      };
+      write(`build/qualification/build1-multi-context-s0-s30-v1/${row.id}/seed-receipt.json`, receipt);
+      const env = {
+        BUILD1_QUALIFICATION_CAMPAIGN_ID: qcampaign.campaignId,
+        BUILD1_QUALIFICATION_EPISODE_ID: row.id,
+        BUILD1_QUALIFICATION_CANONICAL_EPISODE: episode,
+      };
+      const context = resolveQualificationPreflightContext({ root: qroot, env });
+      assert.equal(context.providerRoute, "fixture-local");
+      assert.equal(context.canonicalEpisode, episode);
+      assert.equal(context.scenario, row.scenario);
+      assert.equal(context.channelIntelligence, row.channelIntelligence);
+      assert.equal(context.channelIntelligenceSha256, profileHash);
+
+      fs.appendFileSync(activeProfileFile, "tamper");
+      assert.throws(() => resolveQualificationPreflightContext({ root: qroot, env }), /profile binding hash mismatch/,
+        `${row.id} must fail closed when its active channel intelligence changes after seeding`);
+      fs.copyFileSync(profileSourceFile, activeProfileFile);
+      if (index === 0) {
+        write("build/production_mode.json", { mode: "claude+codex", episode });
+        assert.throws(() => resolveQualificationPreflightContext({ root: qroot, env }), /Codex-only/);
+        write("build/production_mode.json", { mode: "codex-only", episode });
+        assert.throws(() => resolveQualificationPreflightContext({ root: qroot, env: { ...env, BUILD1_QUALIFICATION_EPISODE_ID: "" } }), /partial/);
+      }
+    }
+    assert.equal(observedScenarioHashes.size, 5, "preflight proof must exercise five distinct scenario bindings");
+    assert.equal(observedProfileHashes.size, 5, "preflight proof must exercise five distinct profile bindings");
   } finally {
     fs.rmSync(qroot, { recursive: true, force: true });
   }

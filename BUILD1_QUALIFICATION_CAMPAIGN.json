@@ -35,6 +35,8 @@
       "canonicalEpisode": "EP901",
       "context": "build1-documentary-news",
       "profile": "source-heavy-news-documentary",
+      "scenario": "build/fixtures/build1_qualification/news-source-trace.scenario.json",
+      "channelIntelligence": "build/fixtures/build1_qualification/news-source-trace.channel_profile.json",
       "media": [
         "rights-cleared-real",
         "generated"
@@ -47,6 +49,8 @@
       "canonicalEpisode": "EP902",
       "context": "build1-documentary-news",
       "profile": "evergreen-history-science",
+      "scenario": "build/fixtures/build1_qualification/history-archive-contrast.scenario.json",
+      "channelIntelligence": "build/fixtures/build1_qualification/history-archive-contrast.channel_profile.json",
       "media": [
         "public-domain-or-rights-cleared-real",
         "generated"
@@ -62,6 +66,8 @@
       "canonicalEpisode": "EP903",
       "context": "build1-finance-tech",
       "profile": "data-finance-technology",
+      "scenario": "build/fixtures/build1_qualification/fintech-basket-ledger.scenario.json",
+      "channelIntelligence": "build/fixtures/build1_qualification/fintech-basket-ledger.channel_profile.json",
       "media": [
         "deterministic-data-fixtures",
         "generated",
@@ -75,6 +81,8 @@
       "canonicalEpisode": "EP904",
       "context": "build1-lifestyle-howto",
       "profile": "mixed-lifestyle-product-how-to",
+      "scenario": "build/fixtures/build1_qualification/lifestyle-hydration-routine.scenario.json",
+      "channelIntelligence": "build/fixtures/build1_qualification/lifestyle-hydration-routine.channel_profile.json",
       "media": [
         "rights-cleared-real",
         "generated",
@@ -91,6 +99,8 @@
       "canonicalEpisode": "EP905",
       "context": "build1-finance-tech",
       "profile": "adversarial-provider-degradation",
+      "scenario": "build/fixtures/build1_qualification/degrade-cache-retry.scenario.json",
+      "channelIntelligence": "build/fixtures/build1_qualification/degrade-cache-retry.channel_profile.json",
       "media": [
         "deterministic-fixtures",
         "safe-provider-mocks"

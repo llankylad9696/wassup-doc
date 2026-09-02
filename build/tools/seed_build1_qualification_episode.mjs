@@ -6,6 +6,8 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import ffmpegPath from "ffmpeg-static";
 import { prepareEpisodeIntake } from "./lib/episode_intake.mjs";
+import { assertValid } from "./lib/schema_check.mjs";
+import { resolveCreativeContract } from "./lib/creative_director.mjs";
 
 const ROOT = process.cwd();
 const CAMPAIGN_PATH = path.join(ROOT, "BUILD1_QUALIFICATION_CAMPAIGN.json");
@@ -27,18 +29,81 @@ function loadCampaign() {
   return JSON.parse(fs.readFileSync(CAMPAIGN_PATH, "utf8"));
 }
 
-export function qualificationChannelProfile(row) {
-  return `# Channel profile\n\n- Name: Build-1 Qualification Documentary\n- Context: ${row.context}\n- Profile: ${row.profile}\n- Format: evidence-led source-heavy documentary\n- Market: qualification fixture\n- Primary audience: general documentary audience\n- Runtime: 8-12 minutes\n- Voice: factual, source-aware, visually varied\n- Qualification boundary: dummy integration-readiness run only; never production proof\n`;
+export function qualificationChannelProfile() {
+  return `# Channel profile\n\n- Name: Build-1 Qualification Umbrella\n- Scope: reserved 900-series synthetic integration-readiness qualification only\n- Context: campaign-owned scenario and channel-intelligence descriptors\n- Format: descriptor-defined; no single production format is implied by this umbrella\n- Market: qualification fixture\n- Primary audience: descriptor-defined synthetic test audience\n- Runtime: fixture-defined\n- Voice: descriptor-defined and evidence-bound\n- Production isolation: ordinary production channel intelligence remains a separate contract\n- Qualification boundary: synthetic integration-readiness only; never production proof or PRODUCTION_PROVEN\n`;
 }
 
-export function assertCommittedQualificationProfile(root, row) {
+export function assertCommittedQualificationProfile(root) {
   const profilePath = path.join(root, "production", "CHANNEL_PROFILE.md");
-  const expected = qualificationChannelProfile(row);
+  const expected = qualificationChannelProfile();
   const normalizeCheckoutText = value => String(value).replace(/\r\n/g, "\n");
   if (!fs.existsSync(profilePath) || normalizeCheckoutText(fs.readFileSync(profilePath, "utf8")) !== expected) {
-    throw new Error("qualification channel profile is not the committed protected profile for this campaign episode");
+    throw new Error("qualification channel profile is not the committed protected umbrella profile");
   }
   return profilePath;
+}
+
+const QUALIFICATION_DESCRIPTOR_ROOT = "build/fixtures/build1_qualification";
+const norm = value => String(value || "").replaceAll("\\", "/");
+
+function qualificationDescriptorPath(root, relative, suffix) {
+  const rel = norm(relative);
+  const prefix = `${QUALIFICATION_DESCRIPTOR_ROOT}/`;
+  if (!rel.startsWith(prefix) || !rel.endsWith(suffix) || rel.includes("../") || path.isAbsolute(rel)) {
+    throw new Error(`qualification descriptor path ${JSON.stringify(relative)} is outside ${QUALIFICATION_DESCRIPTOR_ROOT} or has the wrong type`);
+  }
+  const absolute = path.resolve(root, ...rel.split("/"));
+  const base = path.resolve(root, ...QUALIFICATION_DESCRIPTOR_ROOT.split("/"));
+  if (absolute === base || !absolute.startsWith(`${base}${path.sep}`) || !fs.existsSync(absolute) || !fs.statSync(absolute).isFile()) {
+    throw new Error(`qualification descriptor ${rel} is missing or escapes its committed descriptor root`);
+  }
+  return { relative: rel, absolute };
+}
+
+function assertDescriptorIdentity(doc, campaign, row, label) {
+  if (doc?.campaignId !== campaign.campaignId || doc?.campaignEpisodeId !== row.id ||
+      doc?.context !== row.context || doc?.profile !== row.profile) {
+    throw new Error(`${label} identity does not match campaign row ${row.id}`);
+  }
+}
+
+export function loadQualificationScenario(root, campaign, row) {
+  const file = qualificationDescriptorPath(root, row.scenario, ".scenario.json");
+  const doc = JSON.parse(fs.readFileSync(file.absolute, "utf8"));
+  assertDescriptorIdentity(doc, campaign, row, "qualification scenario");
+  if (doc.schemaVersion !== 1 || doc.kind !== "build1-qualification-scenario" || !String(doc.id || "").trim() ||
+      !Array.isArray(doc.narration) || doc.narration.length < 3 || !Array.isArray(doc.media) || doc.media.length < 3) {
+    throw new Error(`qualification scenario ${file.relative} is malformed or semantically empty`);
+  }
+  return { ...file, doc, sha256: sha256File(file.absolute) };
+}
+
+export function loadQualificationChannelIntelligence(root, campaign, row) {
+  const file = qualificationDescriptorPath(root, row.channelIntelligence, ".channel_profile.json");
+  const doc = JSON.parse(fs.readFileSync(file.absolute, "utf8"));
+  assertDescriptorIdentity(doc?.qualification, campaign, row, "qualification channel intelligence");
+  if (doc?.qualification?.synthetic !== true || !String(doc?.qualification?.truthBoundary || "").includes("never production proof")) {
+    throw new Error(`qualification channel intelligence ${file.relative} does not preserve the synthetic truth boundary`);
+  }
+  const schema = JSON.parse(fs.readFileSync(path.join(root, "build", "schemas", "channel_profile.schema.json"), "utf8"));
+  assertValid(doc, schema, file.relative);
+  const weights = Object.values(doc.profile_mix || {}).map(Number);
+  if (!weights.length || weights.some(value => !Number.isFinite(value) || value <= 0) || weights.reduce((sum, value) => sum + value, 0) <= 0) {
+    throw new Error(`qualification channel intelligence ${file.relative} has no positive profile mix`);
+  }
+  // Resolve the real creative contract against this in-memory descriptor. This catches unknown
+  // style identities/presenter modes while leaving the ordinary active channel profile untouched.
+  resolveCreativeContract(root, { channelProfile: doc });
+  return { ...file, doc, sha256: sha256File(file.absolute) };
+}
+
+export function materializeQualificationChannelIntelligence(root, descriptor) {
+  const target = path.join(root, "build", "intelligence", "channel_profile.json");
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.copyFileSync(descriptor.absolute, target);
+  const actual = sha256File(target);
+  if (actual !== descriptor.sha256) throw new Error("qualification active channel intelligence copy did not preserve descriptor bytes");
+  return { path: target, sha256: actual };
 }
 
 function qualificationScriptFromFixture(spec) {
@@ -74,8 +139,7 @@ function resolveNpmCli() {
   return npmCli;
 }
 
-function materializeQualificationFixture(episode) {
-  const specPath = path.join(ROOT, "build", "fixtures", "countdown_three.json");
+function materializeQualificationFixture(episode, specPath) {
   // make_fixture_episode.mjs is protected by stage-context capability checks and must only be
   // reached through the documented npm wrapper. A direct Node spawn bypasses stage_runner's fresh
   // capability/heartbeat/direct-parent binding and correctly fails closed on clean hosted compute.
@@ -103,22 +167,23 @@ export function seedQualificationEpisode({ campaignEpisodeId = "B1Q-NEWS-001" } 
   if (!/^EP\d{3}$/.test(String(episode || ""))) throw new Error(`${row.id} has invalid canonicalEpisode`);
 
   const jobId = `build1-${row.id.toLowerCase()}-${episode.toLowerCase()}`;
-  const profileText = qualificationChannelProfile(row);
-
-  const profilePath = assertCommittedQualificationProfile(ROOT, row);
-  const fixture = materializeQualificationFixture(episode);
-  const fixtureSpec = JSON.parse(fs.readFileSync(fixture.specPath, "utf8"));
+  const protectedProfilePath = assertCommittedQualificationProfile(ROOT);
+  const scenario = loadQualificationScenario(ROOT, campaign, row);
+  const channelIntelligence = loadQualificationChannelIntelligence(ROOT, campaign, row);
+  const fixture = materializeQualificationFixture(episode, scenario.absolute);
+  const fixtureSpec = scenario.doc;
   const scriptText = qualificationScriptFromFixture(fixtureSpec);
   const jobScript = put(`production/jobs/${jobId}/script.md`, scriptText);
   const jobAudio = path.join(ROOT, `production/jobs/${jobId}/narration.mp3`);
   fs.mkdirSync(path.dirname(jobAudio), { recursive: true });
   fs.copyFileSync(fixture.audioPath, jobAudio);
+  const activeChannelIntelligence = materializeQualificationChannelIntelligence(ROOT, channelIntelligence);
 
   put(`production/jobs/${jobId}/job.json`, `${JSON.stringify({
     schemaVersion: 1,
     jobId,
     episode,
-    channel: "Build-1 Qualification Documentary",
+    channel: "Build-1 Qualification Umbrella",
     qualification: {
       campaignId: campaign.campaignId,
       campaignEpisodeId: row.id,
@@ -137,12 +202,12 @@ export function seedQualificationEpisode({ campaignEpisodeId = "B1Q-NEWS-001" } 
   }, null, 2)}\n`);
 
   const profile = {
-    path: path.relative(ROOT, profilePath).replaceAll("\\", "/"),
+    path: path.relative(ROOT, protectedProfilePath).replaceAll("\\", "/"),
     // Bind the bytes Git actually checked out. Windows may materialize this protected Markdown
     // file with CRLF while Linux uses LF; semantic comparison above is newline-stable, but the
     // intake hash must remain an exact byte identity for later startup validation.
-    sha256: sha256File(profilePath),
-    channel: "Build-1 Qualification Documentary",
+    sha256: sha256File(protectedProfilePath),
+    channel: "Build-1 Qualification Umbrella",
   };
 
   prepareEpisodeIntake({
@@ -168,13 +233,31 @@ export function seedQualificationEpisode({ campaignEpisodeId = "B1Q-NEWS-001" } 
     jobId,
     context: row.context,
     profile: row.profile,
+    scenarioId: fixtureSpec.id,
+    scenarioSha256: scenario.sha256,
+    channelIntelligenceSha256: activeChannelIntelligence.sha256,
     channelProfileSha256: profile.sha256,
     scriptSha256: sha256(scriptText),
     audioSha256: sha256File(jobAudio),
     audioBytes: fs.statSync(jobAudio).size,
-    fixtureSpec: path.relative(ROOT, fixture.specPath).replaceAll("\\", "/"),
+    fixtureSpec: scenario.relative,
     fixtureManifest: path.relative(ROOT, fixture.manifestPath).replaceAll("\\", "/"),
     fixtureManifestSha256: sha256File(fixture.manifestPath),
+    bindings: {
+      scenario: { path: scenario.relative, sha256: scenario.sha256 },
+      profile: {
+        sourcePath: channelIntelligence.relative,
+        path: path.relative(ROOT, activeChannelIntelligence.path).replaceAll("\\", "/"),
+        sha256: activeChannelIntelligence.sha256,
+      },
+      script: { path: path.relative(ROOT, jobScript).replaceAll("\\", "/"), sha256: sha256File(jobScript) },
+      audio: { path: path.relative(ROOT, jobAudio).replaceAll("\\", "/"), sha256: sha256File(jobAudio) },
+      manifest: { path: path.relative(ROOT, fixture.manifestPath).replaceAll("\\", "/"), sha256: sha256File(fixture.manifestPath) },
+    },
+    protectedChannelProfile: {
+      path: path.relative(ROOT, protectedProfilePath).replaceAll("\\", "/"),
+      sha256: profile.sha256,
+    },
     seededAt: new Date().toISOString(),
     truthBoundary: "Dummy integration-readiness qualification only; never a real production episode or PRODUCTION_PROVEN.",
   };

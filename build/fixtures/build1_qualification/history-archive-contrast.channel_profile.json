@@ -1,0 +1,36 @@
+{
+  "primary_niche": "synthetic evergreen material-culture history and science",
+  "niche_id": "build1-qualification-history-science",
+  "domain_strategy": "generic",
+  "format": "archive-led evergreen history explainer",
+  "profile_mix": {
+    "documentary": 0.6,
+    "science_tech": 0.4
+  },
+  "audience": {
+    "age_range": "30-65",
+    "knowledge_level": "curious general viewer",
+    "region": "Global English",
+    "language": "en-US",
+    "reading_speed": "medium",
+    "visual_sensitivity": "medium; archival-looking material must be clearly distinguished from dated factual evidence"
+  },
+  "editorial": {
+    "authority_level": "measured and explanatory",
+    "evidence_burden": "high; visual age cues cannot substitute for documented chronology",
+    "sensationalism": "none; synthetic comparisons must preserve uncertainty",
+    "visual_density": "medium; allow longer comparison holds than the news scenario"
+  },
+  "confidence": 1,
+  "evidence": [
+    "Build-1 qualification scenario B1Q-HISTORY-002 explicitly exercises archive-versus-modern comparison grammar without asserting real chronology. This is synthetic fixture intent, not production audience research."
+  ],
+  "qualification": {
+    "campaignId": "build1-multi-context-s0-s30-v1",
+    "campaignEpisodeId": "B1Q-HISTORY-002",
+    "context": "build1-documentary-news",
+    "profile": "evergreen-history-science",
+    "synthetic": true,
+    "truthBoundary": "Integration-readiness descriptor only; never production proof."
+  }
+}

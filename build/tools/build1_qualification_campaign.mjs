@@ -58,9 +58,26 @@ export function validateCampaign(campaign) {
   const ids = new Set();
   const profiles = new Set();
   const contexts = new Set();
+  const canonicalEpisodes = new Set();
+  const scenarios = new Set();
+  const channelIntelligence = new Set();
   for (const episode of campaign.episodes) {
     if (!episode?.id || ids.has(episode.id)) throw new Error("qualification episode IDs must be unique");
     ids.add(episode.id);
+    if (!/^EP\d{3}$/.test(String(episode.canonicalEpisode || "")) || canonicalEpisodes.has(episode.canonicalEpisode)) {
+      throw new Error("qualification canonical episodes must be unique EP### identities");
+    }
+    canonicalEpisodes.add(episode.canonicalEpisode);
+    const scenario = norm(episode.scenario);
+    const profileDescriptor = norm(episode.channelIntelligence);
+    if (!scenario.startsWith("build/fixtures/build1_qualification/") || !scenario.endsWith(".scenario.json") || scenarios.has(scenario)) {
+      throw new Error("qualification rows require unique committed scenario descriptors");
+    }
+    if (!profileDescriptor.startsWith("build/fixtures/build1_qualification/") || !profileDescriptor.endsWith(".channel_profile.json") || channelIntelligence.has(profileDescriptor)) {
+      throw new Error("qualification rows require unique committed channel-intelligence descriptors");
+    }
+    scenarios.add(scenario);
+    channelIntelligence.add(profileDescriptor);
     profiles.add(String(episode.profile || ""));
     contexts.add(String(episode.context || ""));
   }
@@ -193,12 +210,75 @@ export function resolveQualificationPreflightContext({ root = ROOT, env = proces
   if (seed.campaignId !== campaignId || seed.campaignEpisodeId !== episodeId || seed.canonicalEpisode !== canonicalEpisode) {
     throw new Error("Build-1 qualification seed receipt identity mismatch");
   }
+  const jobId = String(seed.jobId || "");
+  if (!/^[A-Za-z0-9._-]+$/.test(jobId)) throw new Error("Build-1 qualification seed receipt has invalid job identity");
+  const expectedBindings = {
+    scenario: norm(row.scenario),
+    profileSource: norm(row.channelIntelligence),
+    profile: "build/intelligence/channel_profile.json",
+    script: `production/jobs/${jobId}/script.md`,
+    audio: `production/jobs/${jobId}/narration.mp3`,
+    manifest: `build/fixtures/${canonicalEpisode}_manifest.json`,
+    protectedProfile: "production/CHANNEL_PROFILE.md",
+  };
+  const assertBoundFile = (binding, expectedPath, label) => {
+    const relative = norm(binding?.path);
+    const expectedHash = String(binding?.sha256 || "").toLowerCase();
+    if (relative !== expectedPath || !/^[a-f0-9]{64}$/.test(expectedHash) || relative.includes("../") || path.isAbsolute(relative)) {
+      throw new Error(`Build-1 qualification ${label} binding is malformed or points outside its canonical path`);
+    }
+    const absolute = path.resolve(root, ...relative.split("/"));
+    const rootPrefix = `${path.resolve(root)}${path.sep}`;
+    if (!absolute.startsWith(rootPrefix) || !fs.existsSync(absolute) || !fs.statSync(absolute).isFile()) {
+      throw new Error(`Build-1 qualification ${label} binding target is missing`);
+    }
+    const actualHash = sha256(absolute);
+    if (actualHash !== expectedHash) throw new Error(`Build-1 qualification ${label} binding hash mismatch`);
+    return { relative, absolute, sha256: actualHash };
+  };
+  const scenarioBinding = assertBoundFile(seed.bindings?.scenario, expectedBindings.scenario, "scenario");
+  if (norm(seed.bindings?.profile?.sourcePath) !== expectedBindings.profileSource) {
+    throw new Error("Build-1 qualification profile source binding does not match the campaign row");
+  }
+  const profileBinding = assertBoundFile(seed.bindings?.profile, expectedBindings.profile, "profile");
+  const profileSourceBinding = assertBoundFile({path: seed.bindings?.profile?.sourcePath, sha256: seed.bindings?.profile?.sha256}, expectedBindings.profileSource, "profile-source");
+  const scriptBinding = assertBoundFile(seed.bindings?.script, expectedBindings.script, "script");
+  const audioBinding = assertBoundFile(seed.bindings?.audio, expectedBindings.audio, "audio");
+  const manifestBinding = assertBoundFile(seed.bindings?.manifest, expectedBindings.manifest, "manifest");
+  const protectedProfileBinding = assertBoundFile(seed.protectedChannelProfile, expectedBindings.protectedProfile, "protected-profile");
+  if (profileBinding.sha256 !== profileSourceBinding.sha256) throw new Error("Build-1 qualification active profile does not match its committed campaign descriptor");
+  if (seed.scenarioSha256 !== scenarioBinding.sha256 || seed.channelIntelligenceSha256 !== profileBinding.sha256 ||
+      seed.scriptSha256 !== scriptBinding.sha256 || seed.audioSha256 !== audioBinding.sha256 ||
+      seed.fixtureManifestSha256 !== manifestBinding.sha256 || seed.channelProfileSha256 !== protectedProfileBinding.sha256) {
+    throw new Error("Build-1 qualification seed receipt compatibility hashes disagree with the canonical bindings");
+  }
+  const scenario = readJson(scenarioBinding.absolute);
+  const profileDescriptor = readJson(profileSourceBinding.absolute);
+  const identityMatches = doc => doc?.campaignId === campaignId && doc?.campaignEpisodeId === episodeId &&
+    doc?.context === row.context && doc?.profile === row.profile;
+  if (scenario.kind !== "build1-qualification-scenario" || !identityMatches(scenario)) {
+    throw new Error("Build-1 qualification scenario descriptor identity mismatch");
+  }
+  if (profileDescriptor?.qualification?.synthetic !== true || !identityMatches(profileDescriptor.qualification)) {
+    throw new Error("Build-1 qualification channel-intelligence descriptor identity mismatch");
+  }
+  const expectedScript = `${(scenario.narration || []).map(item => String(item?.text || "").trim()).filter(Boolean).join("\n\n")}\n`;
+  if (!expectedScript.trim() || crypto.createHash("sha256").update(expectedScript).digest("hex") !== scriptBinding.sha256) {
+    throw new Error("Build-1 qualification script is not derived from the bound scenario narration");
+  }
+  const manifest = readJson(manifestBinding.absolute);
+  if (manifest.episode !== canonicalEpisode || manifest.specId !== scenario.id || manifest.specSha256 !== scenarioBinding.sha256) {
+    throw new Error("Build-1 qualification fixture manifest is not bound to the selected scenario");
+  }
   return {
     campaignId,
     episodeId,
     canonicalEpisode,
     context: row.context,
     profile: row.profile,
+    scenario: expectedBindings.scenario,
+    channelIntelligence: expectedBindings.profileSource,
+    channelIntelligenceSha256: profileBinding.sha256,
     seedReceipt: norm(path.relative(root, seedFile)),
     providerRoute: "fixture-local",
     truthBoundary: "Dummy integration-readiness qualification only; never real production evidence.",

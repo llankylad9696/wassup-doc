@@ -1,11 +1,12 @@
 # Channel profile
 
-- Name: Build-1 Qualification Documentary
-- Context: build1-documentary-news
-- Profile: source-heavy-news-documentary
-- Format: evidence-led source-heavy documentary
+- Name: Build-1 Qualification Umbrella
+- Scope: reserved 900-series synthetic integration-readiness qualification only
+- Context: campaign-owned scenario and channel-intelligence descriptors
+- Format: descriptor-defined; no single production format is implied by this umbrella
 - Market: qualification fixture
-- Primary audience: general documentary audience
-- Runtime: 8-12 minutes
-- Voice: factual, source-aware, visually varied
-- Qualification boundary: dummy integration-readiness run only; never production proof
+- Primary audience: descriptor-defined synthetic test audience
+- Runtime: fixture-defined
+- Voice: descriptor-defined and evidence-bound
+- Production isolation: ordinary production channel intelligence remains a separate contract
+- Qualification boundary: synthetic integration-readiness only; never production proof or PRODUCTION_PROVEN

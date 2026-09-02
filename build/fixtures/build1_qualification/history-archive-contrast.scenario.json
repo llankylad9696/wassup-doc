@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "kind": "build1-qualification-scenario",
+  "campaignId": "build1-multi-context-s0-s30-v1",
+  "campaignEpisodeId": "B1Q-HISTORY-002",
+  "context": "build1-documentary-news",
+  "profile": "evergreen-history-science",
+  "id": "history-archive-contrast",
+  "description": "Synthetic evergreen history/science comparison using archive-looking and modern retail imagery. Visual age cues are never asserted as documented chronology.",
+  "title": "Three Lenses for an Archive Comparison",
+  "wordsPerSecond": 2.7,
+  "gapAfterLineSec": 0.45,
+  "narration": [
+    {"id":"hook","role":"hook","text":"this synthetic history exercise compares how three kinds of retail images feel without assigning any real date or historical claim to them","visualAnchors":["stacked tins of canned tuna fish on a supermarket shelf","a wide supermarket aisle"],"queryFamilies":["vintage looking tins","modern supermarket overview"]},
+    {"id":"material_lens","role":"item","item":1,"text":"lens one studies the material display using rows of tins as an archive style subject rather than proof of a particular year","visualAnchors":["stacked tins of canned tuna fish on a supermarket shelf","a tin of canned tuna on a shelf"],"queryFamilies":["stacked metal tins","canned goods display"] ,"itemGroup":"archive-lens","displayRank":1},
+    {"id":"material_detail","role":"item-detail","item":1,"text":"the important qualification behavior is preserving what the image actually shows while leaving chronology explicitly unresolved","visualAnchors":["a tin of canned tuna on a shelf","canned food stacked on a supermarket shelf"],"queryFamilies":["single canned good","canned shelf context"],"itemGroup":"archive-lens","displayRank":1},
+    {"id":"packaging_lens","role":"item","item":2,"text":"lens two moves to packaged breakfast food and tests whether the edit can compare presentation without inventing a historical transition","visualAnchors":["a breakfast cereal box standing on a supermarket shelf","a bowl of breakfast cereal"],"queryFamilies":["cereal packaging shelf","breakfast cereal bowl"] ,"itemGroup":"archive-lens","displayRank":2},
+    {"id":"packaging_detail","role":"item-detail","item":2,"text":"a close sequence can suggest a different visual era or routine but the fixture never converts that suggestion into factual evidence","visualAnchors":["a breakfast cereal box standing on a supermarket shelf","shelves stacked with packaged food"],"queryFamilies":["packaged breakfast food","packaged retail shelf"],"itemGroup":"archive-lens","displayRank":2},
+    {"id":"infrastructure_lens","role":"item","item":3,"text":"lens three shifts from packaging to household infrastructure using running tap water as a completely different comparison subject","visualAnchors":["water running from a kitchen tap into a sink","a glass filling with tap water"],"queryFamilies":["running kitchen tap","glass filling water"] ,"itemGroup":"archive-lens","displayRank":3},
+    {"id":"infrastructure_detail","role":"item-detail","item":3,"text":"the sequence tests evergreen explanatory pacing while remaining a synthetic media comparison rather than a history lesson about plumbing","visualAnchors":["a glass filling with tap water","water running from a kitchen tap"],"queryFamilies":["glass water action","tap water still"] ,"itemGroup":"archive-lens","displayRank":3},
+    {"id":"recap","role":"recap","text":"the three lenses are material display packaging and household infrastructure with every implied date deliberately left unclaimed","visualAnchors":["three products side by side","a wide supermarket aisle"],"queryFamilies":["three object comparison","retail context"]},
+    {"id":"outro","role":"outro","text":"the archive contrast fixture ends here as integration readiness evidence only and not as a factual documentary episode","visualAnchors":["a shopping trolley being pushed through a supermarket aisle","a wide supermarket aisle"],"queryFamilies":["trolley retail aisle","wide aisle close"]}
+  ],
+  "items": [
+    {"n":1,"name":"material display lens","cue":"lens one","verdict":"compare"},
+    {"n":2,"name":"packaging lens","cue":"lens two","verdict":"compare"},
+    {"n":3,"name":"infrastructure lens","cue":"lens three","verdict":"compare"}
+  ],
+  "chapters": [
+    {"id":"intro","opensOn":"hook"},{"id":"material","opensOn":"material_lens"},{"id":"packaging","opensOn":"packaging_lens"},{"id":"infrastructure","opensOn":"infrastructure_lens"},{"id":"summary","opensOn":"recap"}
+  ],
+  "media": [
+    {"id":"stacked-tuna-tins","kind":"image","for":"material_lens","subject":"stacked tins of canned tuna fish on a supermarket shelf"},
+    {"id":"tuna-tin","kind":"image","for":"material_detail","subject":"a tin of canned tuna on a shelf"},
+    {"id":"tuna-tins-video","kind":"video","for":"material_detail","subject":"canned food stacked on a supermarket shelf"},
+    {"id":"cereal-box","kind":"video","for":"packaging_lens","subject":"a breakfast cereal box standing on a supermarket shelf"},
+    {"id":"a-bowl-of-breakfast","kind":"video","for":"packaging_detail","subject":"a bowl of breakfast cereal"},
+    {"id":"shelves-stacked-with-packaged","kind":"video","for":"packaging_detail","subject":"shelves stacked with packaged food"},
+    {"id":"water-tap","kind":"video","for":"infrastructure_lens","subject":"water running from a kitchen tap into a sink"},
+    {"id":"a-glass-filling-with","kind":"video","for":"infrastructure_detail","subject":"a glass filling with tap water"},
+    {"id":"water-tap-still","kind":"image","for":"infrastructure_detail","subject":"water running from a kitchen tap"},
+    {"id":"shelf-wide","kind":"image","for":"recap","subject":"a wide supermarket aisle"},
+    {"id":"three-products-side-by","kind":"image","for":"recap","subject":"three products side by side"},
+    {"id":"a-shopping-trolley-being","kind":"image","for":"outro","subject":"a shopping trolley being pushed through a supermarket aisle"}
+  ]
+}
