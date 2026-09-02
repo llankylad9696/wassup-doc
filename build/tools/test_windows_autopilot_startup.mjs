@@ -92,5 +92,8 @@ assert.match(launcher,/& \$NpmPath run autopilot -- --watch/,"reboot launcher ex
 assert.match(launcher,/PRODUCTION_AGENT = 'codex-supervisor'/,"scheduled supervisor uses its real non-user control-plane identity");
 assert.match(launcher,/WASSUP_DOC_HOST_START_LAUNCH_ID/,"scheduled launch gets a unique acceptance observation identity");
 assert.match(launcher,/WASSUP_DOC_HOST_START_WORKSPACE_ID/,"scheduled launch carries its workspace identity into the real watcher handshake");
+assert.match(launcher,/Win32_LoggedOnUser[\s\S]*Win32_LogonSession/,"startup launcher resolves a real interactive Windows logon session before accepting continuity evidence");
+assert.match(launcher,/WASSUP_DOC_HOST_START_LOGON_SESSION_ID/,"startup launcher passes the observed logon-session identity into the watcher evidence path");
+assert.match(launcher,/WASSUP_DOC_HOST_START_LOGON_AT/,"startup launcher passes the observed logon-session start time into the watcher evidence path");
 
 console.log("test_windows_autopilot_startup: PASS (user-scoped reboot registration contract, hidden launch, explicit runtime paths, idempotence, foreign-workspace refusal, safe uninstall semantics)");

@@ -3,9 +3,12 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {spawnSync} from "node:child_process";
 import {resolveInstalledHyperframesChrome} from "./lib/operator_ui_acceptance.mjs";
 import {
+  OPERATOR_UI_EVIDENCE_PATHS,
   OPERATOR_UI_HEADLESS_ACCEPTANCE_PROTOCOL,
+  assertOperatorUiSourcesAtHead,
   recordOperatorUiAdoption,
   validateOperatorUiAdoptionReceipt,
 } from "./lib/operator_ui_adoption.mjs";
@@ -33,5 +36,17 @@ const invalid = {
 };
 assert.equal(validateOperatorUiAdoptionReceipt({root: process.cwd(), receipt: invalid, head: invalid.gitHead}).ok, false, "manual/page-only PASS receipt without headless-browser protocol must be non-authoritative");
 assert.throws(() => recordOperatorUiAdoption({root: process.cwd(), expectedSnapshotSha256: "1".repeat(64), serverInstanceId: "operator-ui-test", pageControlActivated: true, headlessAcceptance: {protocol: OPERATOR_UI_HEADLESS_ACCEPTANCE_PROTOCOL}}), /headless-browser acceptance evidence/, "recording cannot mint authoritative UI acceptance from a fake page acknowledgement");
+
+{
+  const repo=fs.mkdtempSync(path.join(os.tmpdir(),"operator-ui-head-binding-"));
+  const run=(...args)=>spawnSync("git",args,{cwd:repo,encoding:"utf8",windowsHide:true,shell:false});
+  for(const relative of OPERATOR_UI_EVIDENCE_PATHS){const file=path.join(repo,...relative.split("/"));fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,`fixture ${relative}\n`);}
+  assert.equal(run("init","--quiet").status,0);assert.equal(run("config","user.email","operator-ui@example.invalid").status,0);assert.equal(run("config","user.name","Operator UI Test").status,0);assert.equal(run("add",".").status,0);assert.equal(run("commit","--quiet","-m","baseline").status,0);
+  fs.mkdirSync(path.join(repo,"build/runtime"),{recursive:true});fs.writeFileSync(path.join(repo,"build/runtime/live-evidence.json"),"preserve\n");
+  assert.doesNotThrow(()=>assertOperatorUiSourcesAtHead(repo),"unrelated dirty runtime evidence does not block operator UI exact-HEAD acceptance");
+  const target=OPERATOR_UI_EVIDENCE_PATHS[0];assert.equal(run("update-index","--assume-unchanged",target).status,0);fs.appendFileSync(path.join(repo,...target.split("/")),"semantic drift\n");
+  assert.throws(()=>assertOperatorUiSourcesAtHead(repo),/differs from current HEAD/,"assume-unchanged cannot hide operator UI acceptance source drift");
+  fs.rmSync(repo,{recursive:true,force:true});
+}
 
 console.log("test_operator_ui_acceptance: PASS (HyperFrames browser resolver, no-network headless protocol, refresh/adoption controls, manual-ack rejection)");

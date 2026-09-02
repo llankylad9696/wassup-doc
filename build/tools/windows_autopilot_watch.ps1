@@ -37,10 +37,33 @@ if ($package.name -ne 'wassup-doc' -or $package.scripts.autopilot -ne $expectedA
 
 $env:PATH = "$(Split-Path -Parent $NodePath);$env:PATH"
 $env:PRODUCTION_AGENT = 'codex-supervisor'
+$identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
+$parts = $identity.Name -split '\\', 2
+if ($parts.Count -ne 2) { Fail 'current Windows identity is not domain-qualified' }
+$domain = $parts[0]
+$user = $parts[1]
+$interactive = @()
+try {
+  $mappings = Get-CimInstance Win32_LoggedOnUser -ErrorAction Stop | Where-Object {
+    $_.Antecedent.Name -eq $user -and $_.Antecedent.Domain -eq $domain
+  }
+  foreach ($mapping in $mappings) {
+    $logonId = [string]$mapping.Dependent.LogonId
+    $session = Get-CimInstance Win32_LogonSession -Filter "LogonId='$logonId'" -ErrorAction SilentlyContinue
+    if ($null -ne $session -and $session.LogonType -in 2,10) { $interactive += $session }
+  }
+} catch { Fail "current interactive logon session lookup failed: $($_.Exception.Message)" }
+$currentLogon = $interactive | Sort-Object StartTime -Descending | Select-Object -First 1
+if ($null -eq $currentLogon) { Fail 'current interactive logon session is unavailable' }
+$launchedAt = [DateTimeOffset]::Now
+$logonAt = [DateTimeOffset]$currentLogon.StartTime
+if ($launchedAt -lt $logonAt -or ($launchedAt - $logonAt).TotalMinutes -gt 10) { Fail 'scheduled watcher launch is not within 10 minutes of the current interactive logon' }
 $env:WASSUP_DOC_HOST_START_LAUNCH_ID = [Guid]::NewGuid().ToString('D')
 $env:WASSUP_DOC_HOST_START_TASK_NAME = "WassupDoc-Autopilot-$($WorkspaceId.Substring(0,16))"
 $env:WASSUP_DOC_HOST_START_WORKSPACE_ID = $WorkspaceId
-$env:WASSUP_DOC_HOST_START_LAUNCHED_AT = [DateTimeOffset]::Now.ToString('o')
+$env:WASSUP_DOC_HOST_START_LAUNCHED_AT = $launchedAt.ToString('o')
+$env:WASSUP_DOC_HOST_START_LOGON_SESSION_ID = [string]$currentLogon.LogonId
+$env:WASSUP_DOC_HOST_START_LOGON_AT = $logonAt.ToString('o')
 Set-Location -LiteralPath $resolvedWorkspace
 & $NpmPath run autopilot -- --watch
 $code = $LASTEXITCODE

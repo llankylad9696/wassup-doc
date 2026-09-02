@@ -59,9 +59,12 @@ export function assertOperatorUiSourcesAtHead(root) {
   for (const relative of OPERATOR_UI_EVIDENCE_PATHS) {
     const tracked = git(root, ["ls-files", "--error-unmatch", "--", relative]);
     if (tracked.status !== 0) throw new Error(`operator UI adoption refused because protected UI/control source is not committed at HEAD: ${relative}`);
+    const expected = git(root, ["rev-parse", `HEAD:${relative}`]);
+    const actual = git(root, ["hash-object", `--path=${relative}`, relative]);
+    if (expected.status !== 0 || actual.status !== 0 || String(expected.stdout || "").trim() !== String(actual.stdout || "").trim()) {
+      throw new Error(`operator UI adoption refused because protected UI/control source differs from current HEAD: ${relative}`);
+    }
   }
-  const result = git(root, ["diff", "--quiet", "HEAD", "--", ...OPERATOR_UI_EVIDENCE_PATHS]);
-  if (result.status !== 0) throw new Error("operator UI adoption refused because protected UI/control sources differ from current HEAD");
 }
 
 export function validateOperatorUiAdoptionReceipt({root = process.cwd(), receipt = null, head = null} = {}) {
