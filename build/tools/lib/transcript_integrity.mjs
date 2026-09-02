@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { CURRENT_INPUT_BINDING, readCurrentInputBinding, sha256File } from "./episode_intake.mjs";
+import { isFixtureEpisode, isSyntheticArtifact } from "./fixture_episode.mjs";
 
 export const TRANSCRIPT_CONTRACT = "assemblyai-transcript-v2";
 const validHash = value => /^[a-f0-9]{64}$/i.test(String(value || ""));
@@ -42,10 +43,36 @@ export function transcriptIdentity({ root = process.cwd(), episode, audioPath, p
   };
 }
 
+function validateBuild1QualificationFixtureTranscript(root, episode, doc) {
+  const normalizedEpisode = String(episode || "").toUpperCase();
+  const campaignId = String(process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID || "");
+  const campaignEpisodeId = String(process.env.BUILD1_QUALIFICATION_EPISODE_ID || "");
+  const canonicalEpisode = String(process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE || "").toUpperCase();
+  if (!campaignId && !campaignEpisodeId && !canonicalEpisode) return null;
+  if (campaignId !== "build1-multi-context-s0-s30-v1" || !campaignEpisodeId || canonicalEpisode !== normalizedEpisode)
+    return { ok: false, reason: "Build-1 qualification transcript identity is partial or mismatched" };
+  if (!isFixtureEpisode(normalizedEpisode) || !isSyntheticArtifact(doc) || doc.syntheticEpisode !== normalizedEpisode)
+    return { ok: false, reason: "Build-1 qualification transcript must be synthetic evidence bound to the reserved fixture episode" };
+  if (!Array.isArray(doc.segments) || !doc.segments.length || !doc.segments.every(segment => Array.isArray(segment.words) && segment.words.length))
+    return { ok: false, reason: "Build-1 qualification transcript has no deterministic word-level timing evidence" };
+  const binding = readCurrentInputBinding(root);
+  if (!binding || binding.status !== "bound" || binding.episode !== normalizedEpisode || !validHash(binding.audio?.sha256))
+    return { ok: false, reason: "Build-1 qualification transcript has no current bound intake audio identity" };
+  const fixtureAudio = path.join(root, "assets", "fixtures", `${normalizedEpisode}_audio.mp3`);
+  if (!fs.existsSync(fixtureAudio) || !fs.statSync(fixtureAudio).isFile())
+    return { ok: false, reason: "Build-1 qualification fixture audio is missing" };
+  if (sha256File(fixtureAudio) !== binding.audio.sha256)
+    return { ok: false, reason: "Build-1 qualification fixture transcript no longer matches the current intake audio" };
+  return { ok: true, reason: "identity-bound deterministic fixture transcript validates for the explicit Build-1 qualification route" };
+}
+
 export function validateTranscriptEvidence(root, episode, file = path.join(root, "videos", episode, "build", "transcript", "audio.json")) {
   try {
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return { ok: false, reason: "canonical transcript is missing" };
-    const doc = JSON.parse(fs.readFileSync(file, "utf8")), identity = doc.identity;
+    const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+    const qualificationFixture = validateBuild1QualificationFixtureTranscript(root, episode, doc);
+    if (qualificationFixture) return qualificationFixture;
+    const identity = doc.identity;
     if (identity?.schemaVersion !== 2 || identity.contract !== TRANSCRIPT_CONTRACT || identity.episode !== String(episode).toUpperCase())
       return { ok: false, reason: "transcript contract or episode identity is stale" };
     if (doc.engine !== "assemblyai-v2" || !Array.isArray(doc.segments) || !doc.segments.length || !validHash(identity.sourceAudio?.sha256) || !validHash(identity.intake?.sha256) || !identity.provider?.jobId)
