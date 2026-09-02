@@ -14650,5 +14650,25 @@
     "outputSummary": "delegation status read",
     "prevHash": "5e46606a761c4feffc75ba066c6747e1c76e8c72c175a4fba681af49e014a04e",
     "entryHash": "8855c9b02b123b2d06d8e3e9efad4f24b6d32ff70500a01337c3df27c61c39cc"
+  },
+  {
+    "tool": "build_delegation.mjs --status",
+    "args_summary": "--status",
+    "startedAt": "2026-09-02T18:45:02.922Z",
+    "finishedAt": "2026-09-02T18:45:03.013Z",
+    "exitCode": 0,
+    "outputSummary": "delegation status read",
+    "prevHash": "8855c9b02b123b2d06d8e3e9efad4f24b6d32ff70500a01337c3df27c61c39cc",
+    "entryHash": "612aebc425cf1fa1877f22dd3ca7e8d41f0bf2c83043ab60a13bf31ed1991c65"
+  },
+  {
+    "tool": "build_delegation.mjs",
+    "args_summary": "--help",
+    "startedAt": "2026-09-02T18:45:03.251Z",
+    "finishedAt": "2026-09-02T18:45:03.296Z",
+    "exitCode": 1,
+    "outputSummary": "delegation operation refused: usage: build_delegation.mjs --activate --user-authorized --reason \"...\" --capabilities protected-gate-repin,... [--episode EP###] | --authorize-media-review --user-authorized --reason \"...\" --episodes EP### --purposes candidate-review,... --providers alibaba,... | --revoke-media-review --reason \"...\" | --status | --revoke",
+    "prevHash": "612aebc425cf1fa1877f22dd3ca7e8d41f0bf2c83043ab60a13bf31ed1991c65",
+    "entryHash": "13ffa999214f12f8b2f427d2893591e8b15b3223f6ebc1ed1caac2eb8b3380b3"
   }
 ]
