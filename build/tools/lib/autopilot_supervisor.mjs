@@ -5782,9 +5782,24 @@ export class AutopilotSupervisor {
     const p = this.paths(policy);
     for (const dir of [p.inbox, p.active])
       fs.mkdirSync(dir, { recursive: true });
+    const isActiveProductionCandidate = (entry) => {
+      const dir = path.join(p.active, entry.name), manifest = path.join(dir, "job.json");
+      if (fs.existsSync(manifest)) return true;
+      try {
+        const entries = fs.readdirSync(dir, {withFileTypes:true});
+        // Active production jobs always retain either their manifest or visible payload/evidence.
+        // Hidden-only directories are control-plane namespaces (for example the canonical
+        // engineering writer lease) and must never be claimed or rewritten as production jobs.
+        // Keep an empty directory fail-closed: it can be an interrupted inbox->active rename.
+        return entries.length === 0 || entries.some(child => !child.name.startsWith("."));
+      } catch {
+        // An unreadable active directory is an integrity anomaly, not something to silently skip.
+        return true;
+      }
+    };
     const active = fs
       .readdirSync(p.active, { withFileTypes: true })
-      .filter((x) => x.isDirectory())
+      .filter((x) => x.isDirectory() && isActiveProductionCandidate(x))
       .sort((a, b) => a.name.localeCompare(b.name))
       .find((x) => {
         try {
@@ -5805,7 +5820,7 @@ export class AutopilotSupervisor {
         }
       });
     if (active) return path.join(p.active, active.name);
-    const blocked = fs.readdirSync(p.active, {withFileTypes:true}).filter(x=>x.isDirectory()).sort((a,b)=>a.name.localeCompare(b.name)).map(x=>path.join(p.active,x.name)).map(dir=>{
+    const blocked = fs.readdirSync(p.active, {withFileTypes:true}).filter(x=>x.isDirectory() && isActiveProductionCandidate(x)).sort((a,b)=>a.name.localeCompare(b.name)).map(x=>path.join(p.active,x.name)).map(dir=>{
       try { const job=json(path.join(dir,"job.json")), state=job.state||{}, failure=state.failure||job.failure||{}; if(state.status==="completed" || failure.classification==="invalid-manifest") return null; let owner=null; try { owner=json(path.join(dir,".supervisor-lease","owner.json")); } catch {} if(owner?.released) owner=null; if(owner?.instanceId!==this.instanceId && owner?.pid && this.isProcessAlive(owner.pid)) return {status:"leased",jobId:job.jobId,episode:job.episode}; if(state.blockedExternal?.nextProbeAt && Date.parse(state.blockedExternal.nextProbeAt)>this.now()) return {status:"blocked-infrastructure",jobId:job.jobId,episode:job.episode,stage:failure.stage||state.lastProgressStage||null,nextProbeAt:state.blockedExternal.nextProbeAt,reason:state.blockedExternal.remediation||state.blockedExternal.reason||"host capability blocker"}; if(state.deferredWorker?.nextEligibleAt && Date.parse(state.deferredWorker.nextEligibleAt)>this.now()) return {status:"provider-deferred",jobId:job.jobId,episode:job.episode,stage:failure.stage||state.lastProgressStage||null,nextEligibleAt:state.deferredWorker.nextEligibleAt,reason:state.deferredWorker.reason||"provider cooldown"}; if(state.status==="failed-nonretryable") { const eligibility=terminalRepairEligibility(job,readTerminalRepairAuthority(this.root,{gitHead:this.gitHead}),{root:this.root}); if(!eligibility.eligible) return {status:"terminal-repair-ineligible",jobId:job.jobId,episode:job.episode,stage:failure.stage||null,reason:eligibility.reason}; } return null; } catch(error) { return {status:"repair-required",jobId:path.basename(dir),reason:error.message}; }
     }).find(Boolean);
     if (blocked) return blocked;
