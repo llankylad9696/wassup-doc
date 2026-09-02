@@ -6,7 +6,7 @@ import {fileURLToPath} from "node:url";
 import {readJson} from "./lib/files.mjs";
 import {requestJson, withRequestPolicy} from "./lib/http.mjs";
 import {pixabayRequestQuery,supportedProviderIds} from "./lib/provider_clients.mjs";
-import {assessProviderCoverage,coverageStampBinding,fixtureAcquisitionPreflightValid} from "./lib/provider_essentiality.mjs";
+import {assessProviderCoverage,coverageStampBinding,fixtureAcquisitionPreflightValid,providerQueryAuthorizedByPreflight} from "./lib/provider_essentiality.mjs";
 import {FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
 import {makeScopedHealthStamp,parseProviderScope,selectProviderScope} from "./lib/provider_preflight_scope.mjs";
 
@@ -56,7 +56,13 @@ export function testProviderCoverageRegression() {
   assert(!fixtureAcquisitionPreflightValid({...fixtureArgs,preflight:{...fixtureStamp,providers:[{id:"pexels",liveProbe:true,status:"pass"}]}}),"fixture acquisition rejects any provider other than fixture-local");
   assert(!fixtureAcquisitionPreflightValid({...fixtureArgs,preflight:{...fixtureStamp,coverage:{...fixtureCoverage,liveProviderIds:[]}}}),"fixture acquisition rejects a coverage binding that does not name fixture-local");
   assert(!fixtureAcquisitionPreflightValid({...fixtureArgs,nowMs:Date.parse("2031-01-01T00:00:00.000Z")}),"fixture acquisition rejects an expired stamp");
-  return {cases:14};
+  const acquisitionProviders=new Set(["pexels"]);
+  assert(providerQueryAuthorizedByPreflight({providerId:"pexels",acquisitionProviderIds:acquisitionProviders,episode:["EP","123"].join("")}),"ordinary provider queries remain authorized only by the acquisition-window provider set");
+  assert(!providerQueryAuthorizedByPreflight({providerId:"pixabay",acquisitionProviderIds:acquisitionProviders,episode:fixtureEpisode,fixtureAdapterReady:true}),"fixture status never authorizes an unrelated provider outside the acquisition-window provider set");
+  assert(providerQueryAuthorizedByPreflight({providerId:FIXTURE_PROVIDER_ID,acquisitionProviderIds:new Set(),episode:fixtureEpisode,fixtureAdapterReady:true}),"reserved fixture-local filesystem queries may refresh under current-batch after the local adapter/file re-check");
+  assert(!providerQueryAuthorizedByPreflight({providerId:FIXTURE_PROVIDER_ID,acquisitionProviderIds:new Set(),episode:["EP","123"].join(""),fixtureAdapterReady:true}),"real episodes cannot gain fixture-local query authority");
+  assert(!providerQueryAuthorizedByPreflight({providerId:FIXTURE_PROVIDER_ID,acquisitionProviderIds:new Set(),episode:fixtureEpisode,fixtureAdapterReady:false}),"fixture-local query authority fails closed without a current adapter/file re-check");
+  return {cases:19};
 }
 
 export function testScopedProviderPreflightRegression() {

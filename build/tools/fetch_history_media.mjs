@@ -17,7 +17,7 @@ import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
 import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers, relevantProviders as sharedRelevantProviders, minimumComparisons as sharedMinimumComparisons, providerQueryJobs, mediaTypeFallbackLadder} from "./lib/sourcing_policy.mjs";
-import {assessProviderCoverage,coverageStampBinding,fixtureAcquisitionPreflightValid,loadDegradedProviderIds} from "./lib/provider_essentiality.mjs";
+import {assessProviderCoverage,coverageStampBinding,fixtureAcquisitionPreflightValid,providerQueryAuthorizedByPreflight,loadDegradedProviderIds} from "./lib/provider_essentiality.mjs";
 import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {CANONICAL_ROOT, findMatches as libraryFindMatches, registerEntry as libraryRegisterEntry, tagsFor as libraryTagsFor, measureLibraryFile} from "./media_library.mjs";
@@ -1003,7 +1003,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     const entries = pendingEntries.splice(0);
     const freshEntries = entries.filter(entry => entry.kind === "fresh");
     const queryJobs = freshEntries.flatMap(entry => entry.jobs);
-    const unauthorizedProviders=[...new Set(queryJobs.filter(job=>!acquisitionProviderIds.has(job.provider.id)).map(job=>job.provider.id))];
+    const unauthorizedProviders=[...new Set(queryJobs.filter(job=>!providerQueryAuthorizedByPreflight({providerId:job.provider.id,acquisitionProviderIds,episode:declaredEpisode,fixtureAdapterReady})).map(job=>job.provider.id))];
     if(unauthorizedProviders.length)throw new Error(`current-batch preflight authorizes zero-network candidate reuse only; fresh provider query job(s) require a live acquisition-window preflight for: ${unauthorizedProviders.join(", ")}`);
     const queryResults = await runCandidateQueryScheduler(queryJobs, queryCaches);
     let resultCursor = 0;

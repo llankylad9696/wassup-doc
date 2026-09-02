@@ -206,6 +206,27 @@ export function fixtureAcquisitionPreflightValid({
   return JSON.stringify(preflight.coverage) === JSON.stringify(expectedCoverage);
 }
 
+/**
+ * Decide whether a candidate-query job has authority to execute under the current preflight.
+ *
+ * Normal providers need an acquisition-window preflight and therefore must be present in
+ * acquisitionProviderIds. The only exception is the reserved fixture-local adapter: it is a
+ * filesystem-only adapter, it refuses non-fixture episodes itself, and the caller must have just
+ * re-proved that the local adapter returns an existing file. This permits a fixture corpus-key
+ * refresh under a current-batch stamp without turning that stamp into authority for any network
+ * provider.
+ */
+export function providerQueryAuthorizedByPreflight({
+  providerId,
+  acquisitionProviderIds = new Set(),
+  episode,
+  fixtureAdapterReady = false,
+} = {}) {
+  const id = String(providerId || "");
+  if (acquisitionProviderIds?.has?.(id)) return true;
+  return fixtureAdapterReady === true && id === FIXTURE_PROVIDER_ID && isFixtureEpisode(episode);
+}
+
 const STAMP = (root) => path.join(root, "build", "media_preflight_pass.json");
 
 /**
