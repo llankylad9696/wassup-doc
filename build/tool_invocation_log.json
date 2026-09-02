@@ -14600,5 +14600,45 @@
     "outputSummary": "delegation status read",
     "prevHash": "4947570e6cdc8ec06cd9d0f44e1f89e24518725b1fab4bc2b02937398b91de41",
     "entryHash": "095eb3db821775b95b9ce2891dc268dfdd0af2fa515d9ada45757aa48718af1c"
+  },
+  {
+    "tool": "build_delegation.mjs --status",
+    "args_summary": "--status",
+    "startedAt": "2026-09-02T11:37:40.426Z",
+    "finishedAt": "2026-09-02T11:37:40.438Z",
+    "exitCode": 0,
+    "outputSummary": "delegation status read",
+    "prevHash": "095eb3db821775b95b9ce2891dc268dfdd0af2fa515d9ada45757aa48718af1c",
+    "entryHash": "fb2a1154e9d8f0a783f4736f66dec3d95536427bd782622998d514ea39069699"
+  },
+  {
+    "tool": "build_delegation.mjs --activate",
+    "args_summary": "--activate --user-authorized --reason User continuation specification authorizes a temporary exact-head protected validation and gate re-pin for the Build-1 qualification/autonomy changes. --episode EP901 --expires-at 2026-09-02T12:24:14.2396354Z --capabilities protected-validation,protected-gate-re",
+    "startedAt": "2026-09-02T11:39:14.303Z",
+    "finishedAt": "2026-09-02T11:39:14.326Z",
+    "exitCode": 0,
+    "outputSummary": "build delegation build-d9ce5c44-70a2-46b3-82cf-3049028f1a59 activated; authority=delegated-by-user",
+    "prevHash": "fb2a1154e9d8f0a783f4736f66dec3d95536427bd782622998d514ea39069699",
+    "entryHash": "240e870df6013369701675d0e3f4d4aa18b41297d1455be2e603d820ce97d0ee"
+  },
+  {
+    "tool": "build_delegation.mjs --revoke",
+    "args_summary": "--revoke --reason Exact-head protected validation and canonical gate re-pin completed; temporary authority revoked before further Build-1 work.",
+    "startedAt": "2026-09-02T11:39:15.644Z",
+    "finishedAt": "2026-09-02T11:39:15.672Z",
+    "exitCode": 0,
+    "outputSummary": "build delegation build-d9ce5c44-70a2-46b3-82cf-3049028f1a59 revoked",
+    "prevHash": "240e870df6013369701675d0e3f4d4aa18b41297d1455be2e603d820ce97d0ee",
+    "entryHash": "c6558886dacb67c71913f4e813fc33dadef84885b785605368404db927c69d78"
+  },
+  {
+    "tool": "prime-gate-repin-reconciliation",
+    "args_summary": "failed-attempt",
+    "startedAt": "2026-09-02T11:46:19.746Z",
+    "finishedAt": "2026-09-02T11:46:19.747Z",
+    "exitCode": 0,
+    "outputSummary": "Previous delegated re-pin attempt failed before baseline mutation because the repository was dirty; delegation was revoked. Revoke reason text said completed but no re-pin occurred. Preserving audit bytes and repairing runtime/source-clean separation before retry.",
+    "prevHash": "c6558886dacb67c71913f4e813fc33dadef84885b785605368404db927c69d78",
+    "entryHash": "5e46606a761c4feffc75ba066c6747e1c76e8c72c175a4fba681af49e014a04e"
   }
 ]

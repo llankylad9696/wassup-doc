@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 
 const root = process.cwd();
 const workflowFile = path.join(root, ".github", "workflows", "full-project-hardening.yml");
@@ -11,6 +12,17 @@ assert(fs.existsSync(verifierFile), "the hardening verifier must exist");
 
 const workflow = fs.readFileSync(workflowFile, "utf8");
 const verifier = fs.readFileSync(verifierFile, "utf8");
+
+const gitIgnored = relative => {
+  const result = spawnSync("git", ["check-ignore", "-q", relative], {cwd:root, windowsHide:true, shell:false});
+  return result.status === 0;
+};
+assert.equal(gitIgnored("build/runtime/build_delegation.json"), true,
+  "tool-owned delegation runtime state must not make clean-source validation self-contradictory");
+assert.equal(gitIgnored("build/runtime/protected_validation_evidence.json"), true,
+  "tool-owned exact-head protected validation evidence must remain runtime-only");
+assert.equal(gitIgnored("build/tools/verify_project_hardening.mjs"), false,
+  "source-clean enforcement must still observe production hardening source");
 
 // Regression for the incident that motivated this branch: CI used to patch test source at runtime
 // and its exhaustive inventory was continue-on-error, so a green check could validate bytes that

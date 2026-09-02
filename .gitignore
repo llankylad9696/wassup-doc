@@ -20,6 +20,12 @@ build/gate_manifest.json
 # state: a credential, catalog, balance or benchmark result can change without changing source.
 build/runtime/maintenance/review_gateway_capabilities.json
 
+# Tool-owned delegation and protected-validation receipts are mutable runtime authority/evidence,
+# not source. Keeping these exact files outside Git status lets the clean-source hardening gate run
+# while preserving the durable records on disk. Do not broaden this to build/runtime/**.
+build/runtime/build_delegation.json
+build/runtime/protected_validation_evidence.json
+
 # Tool-managed skill installs: updated out-of-band by the skills tooling, not by this project.
 # Tracking them produced ~440 files of churn in every diff. Routing is governed by
 # build/config/skill_routing.json (gate-validated), which is what actually matters here.
