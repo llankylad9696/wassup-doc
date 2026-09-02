@@ -61,6 +61,10 @@ try{
   const fakeHost=validateBuild1AcceptanceReceipt(temp,receiptRel,{kind:"host-start-continuity-proof",head});
   assert.equal(fakeHost.ok,false,"a locally fabricated host-start PASS receipt cannot satisfy the registered live Windows verifier");
   assert.ok(fakeHost.failures.some(reason=>/startup|host-start|scheduled task|reconciliation|watcher/i.test(reason)),"host-start verifier reports a machine-state failure rather than trusting receipt prose");
+  fs.writeFileSync(receiptFile,JSON.stringify({schemaVersion:1,status:"PASS",kind:"hosted-exact-head-full-five",gitHead:head,repository:"llankylad9696/wassup-doc",runId:"fabricated",artifactId:"fabricated",checks:[{id:"claimed-hosted",status:"PASS"}],evidence:[{path:evidenceRel,sha256:digest}],hostedArtifact:{path:evidenceRel,sha256:digest}},null,2));
+  const fakeHosted=validateBuild1AcceptanceReceipt(temp,receiptRel,{kind:"hosted-exact-head-full-five",head});
+  assert.equal(fakeHosted.ok,false,"a locally fabricated hosted PASS receipt cannot satisfy the registered GitHub Actions verifier");
+  assert.ok(fakeHosted.failures.some(reason=>/hosted|run\/artifact|GitHub/i.test(reason)),"hosted verifier reports an external-provenance failure rather than trusting local PASS prose");
   fs.appendFileSync(evidenceFile,"tamper");
   assert.equal(validateBuild1AcceptanceReceipt(temp,receiptRel,{kind:"fixture-kind",head}).ok,false,"stale hash-bound acceptance evidence must fail closed");
 }finally{fs.rmSync(temp,{recursive:true,force:true});}

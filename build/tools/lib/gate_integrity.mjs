@@ -57,6 +57,12 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/build1_goal_completion.mjs",
   "build/tools/build1_goal_completion_gate.mjs",
   "build/tools/test_build1_goal_completion_gate.mjs",
+  // Hosted exact-HEAD acceptance is completion authority only when the canonical workflow's
+  // immutable GitHub artifact revalidates against live Actions metadata and Phase1 semantics.
+  ".github/workflows/full-project-hardening.yml",
+  "build/tools/lib/hosted_exact_head_acceptance.mjs",
+  "build/tools/hosted_exact_head_acceptance.mjs",
+  "build/tools/test_hosted_exact_head_acceptance.mjs",
   "build/audit/production_readiness_registry.json",
   // Phase-2 backend contracts are allowed to exist before UI/canary activation, but their truth
   // boundaries are protected: ProfilePack may not overwrite active channel state, performance

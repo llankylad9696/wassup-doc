@@ -119,20 +119,21 @@ jobs:
           }
 
   build1-ep901-qualification:
-    name: Build-1 EP901 canonical qualification
-    if: github.event_name == 'pull_request' && github.head_ref == 'Build-1'
+    name: Build-1 full-five exact-head qualification
+    if: (github.event_name == 'pull_request' && github.head_ref == 'Build-1') || (github.event_name == 'workflow_dispatch' && github.ref_name == 'Build-1')
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
       CI: "1"
       PRODUCTION_AGENT: agent
       NODE_NO_WARNINGS: "1"
+      EXPECTED_QUALIFICATION_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
-      - name: Checkout exact PR head
+      - name: Checkout exact qualification head
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Setup Node 24
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -144,9 +145,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          expected="${{ github.event.pull_request.head.sha }}"
+          expected="$EXPECTED_QUALIFICATION_HEAD"
           actual="$(git rev-parse HEAD)"
           test "$actual" = "$expected"
+          echo "QUALIFICATION_HEAD=$actual" >> "$GITHUB_ENV"
           echo "QUALIFICATION_HEAD=$actual"
           status="$(git status --porcelain=v1 --untracked-files=all)"
           test -z "$status"
@@ -182,3 +184,22 @@ jobs:
             echo "Phase1 qualification mutated repository source; refusing hosted qualification evidence."
             exit 1
           fi
+      - name: Stage exact-head hosted acceptance artifact
+        if: success()
+        shell: bash
+        env:
+          BUILD1_QUALIFICATION_OUTPUT_ROOT: ${{ runner.temp }}/build1-phase1-qualification
+          HOSTED_ACCEPTANCE_STAGING_ROOT: ${{ runner.temp }}/build1-hosted-acceptance
+        run: |
+          set -euo pipefail
+          node build/tools/hosted_exact_head_acceptance.mjs stage \
+            --phase1 "$BUILD1_QUALIFICATION_OUTPUT_ROOT/phase1-orchestration-receipt.json" \
+            --output "$HOSTED_ACCEPTANCE_STAGING_ROOT"
+      - name: Upload exact-head hosted acceptance artifact
+        if: success()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: build1-phase1-${{ github.event.pull_request.head.sha || github.sha }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/build1-hosted-acceptance
+          if-no-files-found: error
+          retention-days: 30

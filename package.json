@@ -18,6 +18,8 @@
     "metrics": "node build/tools/stage_runner.mjs episode-metrics --next \"observational only -- no next pipeline step\" -- node build/tools/episode_metrics.mjs",
     "proof:production": "node build/tools/production_promotion_gate.mjs",
     "goal:status": "node build/tools/build1_goal_completion_gate.mjs",
+    "hosted:accept": "node build/tools/hosted_exact_head_acceptance.mjs import",
+    "hosted:verify": "node build/tools/hosted_exact_head_acceptance.mjs verify",
     "operator:state": "node build/tools/operator_control.mjs snapshot",
     "operator:command": "node build/tools/operator_control.mjs command",
     "operator:ui": "node build/tools/operator_ui.mjs serve",
