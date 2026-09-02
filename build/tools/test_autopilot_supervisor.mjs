@@ -1592,6 +1592,8 @@ const jobAt=(r,id="proof-job")=>JSON.parse(fs.readFileSync(path.join(r,"producti
   const denied = s15CandidateReviewTransmissionEligibility({root: r, episode: "EP002"});
   assert.equal(denied.eligible, false, "S15 transmission preflight denies a revoked scope before any worker can run");
 assert.match(supervisorSource, /deferred-transmission-authorization/, "unauthorized S15 frontier resumes use a typed transmission defer");
+assert.equal((supervisorSource.match(/const localNoEgress = !transmission\.eligible && build1QualificationFixtureReviewNoEgressEligibility/g) || []).length, 2,
+  "both generic S15 continuation/frontier transmission preflights must admit the exact seeded local/no-egress reviewer before parking for network authority");
 assert.match(supervisorSource, /workerCalls: 0/, "unauthorized S15 frontier resumes record zero worker calls");
 assert.match(supervisorSource, /workflow-order-not-ready/, "a failed prior S15 workflow order is reconstructed only through the typed continuation boundary");
 assert.match(supervisorSource, /s15-recovery-/, "S15 recovery workflow identities carry an explicit recovery token");

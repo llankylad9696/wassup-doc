@@ -105,6 +105,30 @@ export function resolveBuild1QualificationFixtureReviewContext({root = process.c
   return context;
 }
 
+// Supervisor-side admission for the same seeded S15 contract. This is deliberately not a
+// transmission authority: it only says the current package may execute because every candidate
+// review is resolved by the local fixture oracle below. Candidate/source/artifact checks remain
+// inside build1QualificationFixtureReview immediately before any verdict is produced.
+export function build1QualificationFixtureReviewNoEgressEligibility({root = process.cwd(), env = process.env, episode = ""} = {}) {
+  try {
+    const context = resolveBuild1QualificationFixtureReviewContext({root, env, episode, sheetEpisode: episode});
+    if (!context) return {eligible: false, mode: null, reasonCode: "QUALIFICATION_FIXTURE_REVIEW_INACTIVE"};
+    return {
+      eligible: true,
+      mode: "qualification-fixture-local",
+      providerRoute: context.providerRoute,
+      campaignId: context.campaignId,
+      campaignEpisodeId: context.episodeId,
+      canonicalEpisode: context.canonicalEpisode,
+      networkAllowed: false,
+      providerCalls: 0,
+      reasonCode: null,
+    };
+  } catch (error) {
+    return {eligible: false, mode: null, reasonCode: "QUALIFICATION_FIXTURE_REVIEW_IDENTITY_INVALID", error: error.message};
+  }
+}
+
 /**
  * Produce a deterministic S15 judgment only for the exact seeded Build-1 qualification root.
  * This does not grant transmission authority and never opens a provider. The caller feeds the

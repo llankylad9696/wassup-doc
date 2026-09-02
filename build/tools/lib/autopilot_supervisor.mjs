@@ -42,6 +42,7 @@ import { geminiBucketSetDigest, geminiConfiguredKeyBucketPairs } from "./llm_cli
 import { buildS15RestoredResidualPlan, persistS15RestoredResidualDispatchSummary } from "./s15_restored_residual_plan.mjs";
 import { prepareS15CurrentBatchContinuation } from "./s15_current_batch_continuation.mjs";
 import { lookupLedgerVerdictsByContent } from "./media_review_ledger.mjs";
+import { build1QualificationFixtureReviewNoEgressEligibility } from "./build1_qualification_fixture_media_review.mjs";
 import {
   buildReviewAdmissibilityManifest,
   buildReviewExecutionManifest,
@@ -9069,8 +9070,9 @@ export class AutopilotSupervisor {
         : null;
       if (!dryRun && exactContinuation && !recoveryProgressIsCurrent && job.state?.qualityGapRecovery?.typedRecovery?.status === "exhausted") {
         const transmission = s15CandidateReviewTransmissionEligibility({root: this.root, episode: job.episode});
-        const providerFree = !transmission.eligible && s15ExactProviderFreeContinuationEligibility({root: this.root, job}).eligible;
-        if (!transmission.eligible && !providerFree) {
+        const localNoEgress = !transmission.eligible && build1QualificationFixtureReviewNoEgressEligibility({root: this.root, episode: job.episode});
+        const providerFree = !transmission.eligible && !localNoEgress?.eligible && s15ExactProviderFreeContinuationEligibility({root: this.root, job}).eligible;
+        if (!transmission.eligible && !localNoEgress?.eligible && !providerFree) {
           const priorTyped = job.state?.qualityGapRecovery?.typedRecovery || {};
           this.persist(dir, job, {
             status: "claimed",
@@ -10631,8 +10633,9 @@ export class AutopilotSupervisor {
       }
       if (!dryRun && typedFrontierConsumed) {
         const transmission = s15CandidateReviewTransmissionEligibility({root: this.root, episode: job.episode});
-        const providerFree = !transmission.eligible && s15ExactProviderFreeContinuationEligibility({root: this.root, job});
-        if (!transmission.eligible && !providerFree?.eligible) {
+        const localNoEgress = !transmission.eligible && build1QualificationFixtureReviewNoEgressEligibility({root: this.root, episode: job.episode});
+        const providerFree = !transmission.eligible && !localNoEgress?.eligible ? s15ExactProviderFreeContinuationEligibility({root: this.root, job}) : null;
+        if (!transmission.eligible && !localNoEgress?.eligible && !providerFree?.eligible) {
           const priorTyped = job.state?.qualityGapRecovery?.typedRecovery || typedRecoveryState || {};
           this.persist(dir, job, {
             status: "claimed",

@@ -25,7 +25,7 @@ import {
   materializeQualificationChannelIntelligence,
   qualificationChannelProfile,
 } from "./seed_build1_qualification_episode.mjs";
-import { build1QualificationFixtureReview, BUILD1_FIXTURE_REVIEW_MODEL } from "./lib/build1_qualification_fixture_media_review.mjs";
+import { build1QualificationFixtureReview, build1QualificationFixtureReviewNoEgressEligibility, BUILD1_FIXTURE_REVIEW_MODEL } from "./lib/build1_qualification_fixture_media_review.mjs";
 
 {
   const preflightFile = path.join(process.cwd(), "build", "tools", "preflight.mjs");
@@ -389,6 +389,18 @@ assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.
       assert.equal(context.channelIntelligence, row.channelIntelligence);
       assert.equal(context.channelIntelligenceSha256, profileHash);
       if (index === 0) {
+        const noEgress = build1QualificationFixtureReviewNoEgressEligibility({root: qroot, env, episode});
+        assert.equal(noEgress.eligible, true, "a fully seeded qualification may execute S15 through its local fixture reviewer without transmission authority");
+        assert.equal(noEgress.mode, "qualification-fixture-local");
+        assert.equal(noEgress.providerRoute, "fixture-local");
+        assert.equal(noEgress.networkAllowed, false);
+        assert.equal(noEgress.providerCalls, 0);
+        const inactiveNoEgress = build1QualificationFixtureReviewNoEgressEligibility({root: qroot, env: {}, episode});
+        assert.equal(inactiveNoEgress.eligible, false, "a seeded root alone must not grant local S15 execution to an ordinary process");
+        assert.equal(inactiveNoEgress.reasonCode, "QUALIFICATION_FIXTURE_REVIEW_INACTIVE");
+        const foreignNoEgress = build1QualificationFixtureReviewNoEgressEligibility({root: qroot, env, episode: "EP123"});
+        assert.equal(foreignNoEgress.eligible, false, "a mismatched episode cannot inherit the qualification local-review exception");
+        assert.equal(foreignNoEgress.reasonCode, "QUALIFICATION_FIXTURE_REVIEW_IDENTITY_INVALID");
         const candidate = {
           id: "fixture-local:source-note", provider: "fixture-local", providerId: "source-note",
           mediaType: "document", downloadUrl: fixtureSourceFile, previewUrl: fixtureSourceFile,
