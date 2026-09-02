@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import {
   collectEvidenceIndex,
   expectedStageIds,
@@ -14,6 +15,12 @@ import {
   writeExecutionPacket,
 } from "./build1_qualification_campaign.mjs";
 import {assertCommittedQualificationProfile,qualificationChannelProfile} from "./seed_build1_qualification_episode.mjs";
+
+{
+  const preflightFile = path.join(process.cwd(), "build", "tools", "preflight.mjs");
+  const syntax = spawnSync(process.execPath, ["--check", preflightFile], { encoding: "utf8" });
+  assert.equal(syntax.status, 0, syntax.stderr || syntax.stdout);
+}
 
 const fixtureEpisode = ["EP", "901"].join("");
 
