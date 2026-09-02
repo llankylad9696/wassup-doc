@@ -18,6 +18,25 @@ if (!Number.isInteger(rounds) || rounds < 1 || rounds > 50) throw new Error("--r
 // the job's full 45-60 minute timeout. Explicit live/provider opt-in gets a wider but still finite
 // ceiling because remote services may legitimately take longer.
 const TEST_TIMEOUT_MS = includeLive ? 600_000 : 180_000;
+const QUALIFICATION_ENV_KEYS = Object.freeze([
+  "BUILD1_QUALIFICATION_CAMPAIGN_ID",
+  "BUILD1_QUALIFICATION_EPISODE_ID",
+  "BUILD1_QUALIFICATION_CANONICAL_EPISODE",
+]);
+
+// The protected regression baseline must be hermetic. A surrounding qualification
+// process may set fixture identity for the later canonical runner, but ordinary tests
+// must not inherit that identity before the isolated workspace has been seeded.
+function isolatedTestEnv() {
+  const env = {
+    ...process.env,
+    CI: process.env.CI || "1",
+    PRODUCTION_AGENT: process.env.PRODUCTION_AGENT || "agent",
+    NODE_NO_WARNINGS: "1",
+  };
+  for (const key of QUALIFICATION_ENV_KEYS) delete env[key];
+  return env;
+}
 
 const CRITICAL = [
   "test_provider_contracts.mjs",
@@ -146,12 +165,7 @@ function runOne(name, round = null) {
   const started = performance.now();
   const result = spawnSync(process.execPath, [file, ...testArgs(name)], {
     cwd: ROOT,
-    env: {
-      ...process.env,
-      CI: process.env.CI || "1",
-      PRODUCTION_AGENT: process.env.PRODUCTION_AGENT || "agent",
-      NODE_NO_WARNINGS: "1",
-    },
+    env: isolatedTestEnv(),
     stdio: "inherit",
     timeout: TEST_TIMEOUT_MS,
     killSignal: "SIGTERM",

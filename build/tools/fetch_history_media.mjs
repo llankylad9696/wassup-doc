@@ -537,7 +537,7 @@ const deficiencyNames = new Set(deficiencyManifest ? deficiencyManifest.sourceQu
 if (deficiencyManifest && deficiencyNames.size !== 8) throw new Error("S15 deficiency manifest must bind exactly eight permitted source allocations across seven requirements");
 const API_TIERS=apiTiers(ROOT),sourceItems=plan.items.filter(item=>API_TIERS.has(item.tier));
 if(!sourceItems.length)throw new Error("Media plan has no active API sourcing rungs");
-const declaredEpisode=episodeFrom(ROOT,process.env.EPISODE_ID||"")||"",priorCandidates=fs.existsSync(path.join(ROOT,"assets","history","_review","candidates.json"))?readJson(path.join(ROOT,"assets","history","_review","candidates.json")):null,planSha256=sha256File(planFile),priorCandidatesSha256=priorCandidates?sha256File(path.join(ROOT,"assets","history","_review","candidates.json")):null,liveProviderIds=new Set((preflight.providers||[]).filter(p=>p.liveProbe===true&&p.status==="pass").map(p=>p.id)),coveragePriorCandidates=preflight.coverageBasis==="live-providers-only"?null:priorCandidates,coverage=assessProviderCoverage({registry,plan,priorCandidates:coveragePriorCandidates,planSha256,liveProviderIds}),coverageBinding=coverageStampBinding({episode:declaredEpisode,planSha256,priorCandidatesSha256,coverage,liveProviderIds}),fixtureRun=isFixtureEpisode(declaredEpisode);
+const declaredEpisode=episodeFrom(ROOT,process.env.EPISODE_ID||"")||"",priorCandidates=fs.existsSync(path.join(ROOT,"assets","history","_review","candidates.json"))?readJson(path.join(ROOT,"assets","history","_review","candidates.json")):null,planSha256=sha256File(planFile),priorCandidatesSha256=priorCandidates?sha256File(path.join(ROOT,"assets","history","_review","candidates.json")):null,liveProviderIds=new Set((preflight.providers||[]).filter(p=>p.liveProbe===true&&p.status==="pass").map(p=>p.id)),coveragePriorCandidates=preflight.coverageBasis==="live-providers-only"?null:priorCandidates,coverage=isFixtureEpisode(declaredEpisode)?{ok:liveProviderIds.has(FIXTURE_PROVIDER_ID),covered:[],uncovered:[]}:assessProviderCoverage({registry,plan,priorCandidates:coveragePriorCandidates,planSha256,liveProviderIds}),coverageBinding=coverageStampBinding({episode:declaredEpisode,planSha256,priorCandidatesSha256,coverage,liveProviderIds}),fixtureRun=isFixtureEpisode(declaredEpisode);
 const exactMaterializationMode = mode === "strips" && Boolean(process.env.S15_EXACT_FRONTIER_PATH || process.env.S15_EXACT_NEW_ONLY_FRONTIER);
 const exactMaterializationFrontier = (() => {
   if (!exactMaterializationMode || !deficiencyManifest?.sourceOnly || deficiencyManifest.execution?.kind !== "s15-source-only-successor-dag-v1") return false;
@@ -912,7 +912,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
       const value=readJson(checkpointFile);
       // The per-item __sourcingKey below is the real reuse boundary. A plan-wide hash
       // requirement would throw away hundreds of completed, byte-identical items when one
-      // allocation changes fallback class—the exact large-batch failure this checkpoint fixes.
+      // allocation changes fallback classâ€”the exact large-batch failure this checkpoint fixes.
       return value.status==="interrupted-not-usable"?value:null;
     } catch { return null; }
   })() : null;
@@ -1428,7 +1428,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
 // leaves status !== 0, so the existing checks below turn it into a real failure.
 const PROBE_TIMEOUT_MS = 60000;
 // 720p: the lowest height that still resolves acceptably when scaled to the 1080p canvas (1.5x).
-// Below this a clip is routed to inset framing rather than shown full frame — see the note at the
+// Below this a clip is routed to inset framing rather than shown full frame â€” see the note at the
 // video probe below. This is a ranking/routing threshold, not an acceptance gate.
 const VIDEO_FULL_FRAME_MIN_HEIGHT = 720;
 const FFMPEG_TIMEOUT_MS = 300000;
@@ -2100,7 +2100,7 @@ async function applySelections() {
           const visual = (info.streams || []).find((s) => s.codec_type === "video" && Number(s.height) > 0);
           if (!visual) throw new Error(`${job.item.name}: downloaded video has no decodable visual stream`);
           if (Number(visual.height) < VIDEO_FULL_FRAME_MIN_HEIGHT) {
-            console.warn(`  note: ${job.item.name} is ${visual.width}x${visual.height} (under ${VIDEO_FULL_FRAME_MIN_HEIGHT}p) — it will be framed as an inset on a branded backdrop rather than shown full frame.`);
+            console.warn(`  note: ${job.item.name} is ${visual.width}x${visual.height} (under ${VIDEO_FULL_FRAME_MIN_HEIGHT}p) â€” it will be framed as an inset on a branded backdrop rather than shown full frame.`);
           }
         }
         actualMedia = {kind:transfer.detectedKind,duration,streams:info.streams};

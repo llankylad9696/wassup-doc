@@ -68,6 +68,15 @@ assert.match(verifier, /--include-live/, "live tests require an explicit opt-in"
 assert.match(verifier, /TEST_TIMEOUT_MS\s*=\s*includeLive\s*\?\s*600_000\s*:\s*180_000/, "every regression child must have a finite timeout");
 assert.match(verifier, /timeout:\s*TEST_TIMEOUT_MS/, "the declared timeout must be applied to spawned tests");
 assert.match(verifier, /NODE_NO_WARNINGS:\s*"1"/, "known runtime warnings must not masquerade as child-process test failures");
+for (const key of [
+  "BUILD1_QUALIFICATION_CAMPAIGN_ID",
+  "BUILD1_QUALIFICATION_EPISODE_ID",
+  "BUILD1_QUALIFICATION_CANONICAL_EPISODE",
+]) {
+  assert.match(verifier, new RegExp(`["']${key}["']`), `hardening must explicitly isolate ${key}`);
+}
+assert.match(verifier, /for \(const key of QUALIFICATION_ENV_KEYS\) delete env\[key\]/, "ordinary regression children must not inherit an outer qualification fixture identity");
+assert.match(verifier, /env:\s*isolatedTestEnv\(\)/, "every hardening child must use the isolated environment");
 
 // Resume/doctrine docs are part of the executable control plane because every new agent is told to
 // read them before touching the job. A stale sentence can re-introduce waste even when code is fixed.
