@@ -46,6 +46,7 @@ const CRITICAL = [
   "test_media_qa_metrics.mjs",
   "test_real_media_integration_qualification.mjs",
   "test_build1_qualification_campaign.mjs",
+  "test_build1_qualification_fixture_reasoning.mjs",
   "test_agent_identity.mjs",
   "test_supervisor_policy.mjs",
   "test_atomic_output.mjs",

@@ -12,6 +12,7 @@ import crypto from "node:crypto";
 import { writePhase35RepairBrief } from "./lib/phase35_repair_brief.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 import { runWithS15RestoredResidualPreflight } from "./lib/autopilot_s15_restored_residual_preflight.mjs";
+import { build1QualificationFixtureReasoningResult } from "./lib/build1_qualification_fixture_reasoning.mjs";
 const fileHash=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
 const preflightClassification=root=>{try{const result=JSON.parse(fs.readFileSync(path.join(root,"build","preflight_result.json"),"utf8"));return result?.status==="FAIL"&&["credential-blocked","maintenance-required","episode-repairable"].includes(result.classification)?result.classification:null;}catch{return null;}};
 export function startupFingerprint({root,jobDir,job,policy,gate}) {
@@ -62,6 +63,8 @@ const runPackage=(script,argv,step,extraEnv={})=>{const result=npmLauncher.run({
 };
 }
 export function createReasoningAdapter({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},resolveLauncher=resolveCodexLauncher,spawn=spawnSync}={}) { return { run(task) {
+  const qualificationFixture = build1QualificationFixtureReasoningResult({root,env,task});
+  if (qualificationFixture) return qualificationFixture;
   if (task.model?.adapter === "opencode-go" && task.webSearch !== "live" && task.requiresFileAccess !== true) {
     const runDir=path.join(task.jobDir,"reasoning-runs");fs.mkdirSync(runDir,{recursive:true});
     const taskFile=path.join(runDir,`${task.runId}.task.json`),resultFile=path.join(runDir,`${task.runId}.result.json`);
