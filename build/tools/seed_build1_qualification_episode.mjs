@@ -27,8 +27,17 @@ function loadCampaign() {
   return JSON.parse(fs.readFileSync(CAMPAIGN_PATH, "utf8"));
 }
 
-function documentaryProfile(row) {
+export function qualificationChannelProfile(row) {
   return `# Channel profile\n\n- Name: Build-1 Qualification Documentary\n- Context: ${row.context}\n- Profile: ${row.profile}\n- Format: evidence-led source-heavy documentary\n- Market: qualification fixture\n- Primary audience: general documentary audience\n- Runtime: 8-12 minutes\n- Voice: factual, source-aware, visually varied\n- Qualification boundary: dummy integration-readiness run only; never production proof\n`;
+}
+
+export function assertCommittedQualificationProfile(root, row) {
+  const profilePath = path.join(root, "production", "CHANNEL_PROFILE.md");
+  const expected = qualificationChannelProfile(row);
+  if (!fs.existsSync(profilePath) || fs.readFileSync(profilePath, "utf8") !== expected) {
+    throw new Error("qualification channel profile is not the committed protected profile for this campaign episode");
+  }
+  return profilePath;
 }
 
 function qualificationScript(row, episode) {
@@ -59,10 +68,10 @@ export function seedQualificationEpisode({ campaignEpisodeId = "B1Q-NEWS-001" } 
   if (!/^EP\d{3}$/.test(String(episode || ""))) throw new Error(`${row.id} has invalid canonicalEpisode`);
 
   const jobId = `build1-${row.id.toLowerCase()}-${episode.toLowerCase()}`;
-  const profileText = documentaryProfile(row);
+  const profileText = qualificationChannelProfile(row);
   const scriptText = qualificationScript(row, episode);
 
-  const profilePath = put("production/CHANNEL_PROFILE.md", profileText);
+  const profilePath = assertCommittedQualificationProfile(ROOT, row);
   const jobScript = put(`production/jobs/${jobId}/script.md`, scriptText);
   const jobAudio = path.join(ROOT, `production/jobs/${jobId}/narration.mp3`);
   generateQualificationAudio(jobAudio);

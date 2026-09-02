@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "packetId": "EP901-protected-profile-seeding",
+  "updatedAt": "2026-09-02T00:29:50.639Z",
+  "status": "REPAIR_COMMITTED_RERUN_REQUESTED",
+  "signalHead": "2f608a838fde5690e96a363bb281f3c8ba9a4938",
+  "sourceHead": "327f2938ae7d6df80bea8663ba8ee8325e2b9ede",
+  "campaignId": "build1-multi-context-s0-s30-v1",
+  "episodeId": "B1Q-NEWS-001",
+  "canonicalEpisode": "EP901",
+  "consumedEventIds": [
+    "gha-33575179321-1-ep901"
+  ],
+  "terminalRun": {
+    "workflowRunId": "33575179321",
+    "jobId": "100077453850",
+    "status": "failure",
+    "emittedAt": "2026-09-02T00:26:17.933208+00:00"
+  },
+  "relay": {
+    "status": "HEALTHY",
+    "appendOnly": true,
+    "replayProtected": true,
+    "pendingUnconsumedEvents": 0
+  },
+  "completedBeforeFailure": {
+    "delegatedGateBaseline": "PASS",
+    "qualificationSeed": "PASS",
+    "executionBlueprint": "PASS",
+    "all": {
+      "status": "PASS",
+      "executions": 144,
+      "passed": 144,
+      "failed": 0,
+      "skippedLive": 1
+    },
+    "stress": {
+      "status": "PASS",
+      "executions": 60,
+      "passed": 60,
+      "failed": 0
+    },
+    "canonicalRunner": {
+      "status": "ENTERED",
+      "nextStage": "ENGINE_GATE",
+      "stagesProgressed": []
+    }
+  },
+  "failureClass": "protected-profile-post-validation-mutation",
+  "rootCause": "The qualification seeder rewrote the HARDCODED production/CHANNEL_PROFILE.md after protected validation and gate re-pin. The canonical engine correctly detected the resulting drift and stopped at ENGINE_GATE.",
+  "repair": [
+    "Commit the EP901 source-heavy documentary channel profile as protected Build-1 configuration.",
+    "Make the seeder assert exact committed profile bytes instead of writing the protected file.",
+    "Fail closed when the requested campaign profile does not match committed configuration.",
+    "Add a regression proving mismatch rejection does not mutate the protected profile."
+  ],
+  "truthBoundary": "EP901 is dummy integration-readiness qualification only, never real EP002 or PRODUCTION_PROVEN.",
+  "expectedEvidence": [
+    "qualification campaign regression passes",
+    "protected critical/all/stress suites pass",
+    "seed step leaves production/CHANNEL_PROFILE.md unchanged",
+    "canonical autopilot advances beyond ENGINE_GATE"
+  ],
+  "recoveryCommand": "Run exact-head EP901 qualification and consume its next append-only terminal event once by eventId."
+}

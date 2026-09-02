@@ -11,8 +11,22 @@ import {
   validateExecutionMap,
   writeExecutionPacket,
 } from "./build1_qualification_campaign.mjs";
+import {assertCommittedQualificationProfile,qualificationChannelProfile} from "./seed_build1_qualification_episode.mjs";
 
 const fixtureEpisode = ["EP", "901"].join("");
+
+{
+  const profileRoot=fs.mkdtempSync(path.join(os.tmpdir(),"build1-profile-"));
+  const row={context:"build1-documentary-news",profile:"source-heavy-news-documentary"};
+  const profileFile=path.join(profileRoot,"production","CHANNEL_PROFILE.md");
+  fs.mkdirSync(path.dirname(profileFile),{recursive:true});
+  fs.writeFileSync(profileFile,"wrong profile\n");
+  assert.throws(()=>assertCommittedQualificationProfile(profileRoot,row),/not the committed protected profile/);
+  assert.equal(fs.readFileSync(profileFile,"utf8"),"wrong profile\n","qualification seeding never rewrites a protected profile");
+  fs.writeFileSync(profileFile,qualificationChannelProfile(row));
+  assert.equal(assertCommittedQualificationProfile(profileRoot,row),profileFile);
+  fs.rmSync(profileRoot,{recursive:true,force:true});
+}
 
 const stages = expectedStageIds().map((id, index) => ({
   id,
