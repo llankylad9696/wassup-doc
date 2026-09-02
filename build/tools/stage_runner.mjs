@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {beginStage,episodeFrom,readStageJournal,REVIEW_YIELD_EXIT_CODE,TERMINAL_RESET_STAGE} from "./lib/stage_journal.mjs";
+import {resolveMediaExecutable} from "./lib/platform_tool_resolver.mjs";
 
 const args=process.argv.slice(2),separator=args.indexOf("--");
 if (separator < 1) throw new Error("Usage: stage_runner.mjs <stage> [--next text] [--evidence path] -- <command> [args...]");
@@ -50,24 +51,9 @@ const approvedScript=approvedInvocation();
 const journalStage=approvedScript==="mode"&&childArgv.includes("--reapprove-gates")
   ? "production-gate-reapproval"
   : stage;
-function bundledBinary(name){
-  const arch=process.arch==="ia32"?"ia32":"x64";
-  const candidates=name==="ffmpeg"
-    ? [
-        process.env.FFMPEG_PATH,
-        path.join(process.cwd(),"node_modules","ffmpeg-static","ffmpeg.exe"),
-        path.join(process.cwd(),"..","node_modules","ffmpeg-static","ffmpeg.exe"),
-        path.join(process.env.LOCALAPPDATA||"","Microsoft","WinGet","Links","ffmpeg.exe"),
-      ]
-    : [
-        process.env.FFPROBE_PATH,
-        path.join(process.cwd(),"node_modules","ffprobe-static","bin","win32",arch,"ffprobe.exe"),
-        path.join(process.cwd(),"..","node_modules","ffprobe-static","bin","win32",arch,"ffprobe.exe"),
-        path.join(process.env.LOCALAPPDATA||"","Microsoft","WinGet","Links","ffprobe.exe"),
-      ];
-  return candidates.filter(Boolean).find(candidate=>fs.existsSync(candidate))||"";
-}
-const ffmpegPath=bundledBinary("ffmpeg"),ffprobePath=bundledBinary("ffprobe"),ytDlpPath=[process.env.YT_DLP_PATH,path.join(process.cwd(),"build","runtime","bin",process.platform==="win32"?"yt-dlp.exe":"yt-dlp")].filter(Boolean).find(candidate=>fs.existsSync(candidate))||"";
+const ffmpegPath=resolveMediaExecutable("ffmpeg").executable||"";
+const ffprobePath=resolveMediaExecutable("ffprobe").executable||"";
+const ytDlpPath=[process.env.YT_DLP_PATH,path.join(process.cwd(),"build","runtime","bin",process.platform==="win32"?"yt-dlp.exe":"yt-dlp")].filter(Boolean).find(candidate=>fs.existsSync(candidate))||"";
 const binaryDirectories=[ffmpegPath,ffprobePath,ytDlpPath].filter(Boolean).map(file=>path.dirname(file));
 // Windows preserves environment-variable casing from the parent process. npm can expose both
 // PATH and Path with different values, so choosing only the first one can drop Git (and other
