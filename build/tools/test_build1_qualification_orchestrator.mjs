@@ -130,12 +130,16 @@ assert.deepEqual(
 {
   const workflow = fs.readFileSync(path.join(ROOT, ".github", "workflows", "full-project-hardening.yml"), "utf8");
   assert.match(workflow, /permissions:\s*\n\s+contents: read/);
-  assert.match(workflow, /build1-ep901-qualification:\s*\n\s+name: Build-1 EP901 canonical qualification/);
-  assert.match(workflow, /ref:\s*\$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
-  assert.match(workflow, /expected="\$\{\{ github\.event\.pull_request\.head\.sha \}\}"/);
+  assert.match(workflow, /build1-ep901-qualification:\s*\n\s+name: Build-1 full-five exact-head qualification/);
+  assert.match(workflow, /if:\s*\(github\.event_name == 'pull_request' && github\.head_ref == 'Build-1'\) \|\| \(github\.event_name == 'workflow_dispatch' && github\.ref_name == 'Build-1'\)/);
+  assert.match(workflow, /EXPECTED_QUALIFICATION_HEAD:\s*\$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}/);
+  assert.match(workflow, /ref:\s*\$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}/);
+  assert.match(workflow, /expected="\$EXPECTED_QUALIFICATION_HEAD"/);
   assert.match(workflow, /test "\$actual" = "\$expected"/);
   assert.match(workflow, /node build\/tools\/build1_qualification_orchestrator\.mjs run/);
   assert.match(workflow, /BUILD1_QUALIFICATION_OUTPUT_ROOT:\s*\$\{\{ runner\.temp \}\}\/build1-phase1-qualification/);
+  assert.match(workflow, /node build\/tools\/hosted_exact_head_acceptance\.mjs stage/);
+  assert.match(workflow, /uses: actions\/upload-artifact@[a-f0-9]{40} # v7\.0\.1/);
   assert.doesNotMatch(workflow, /BUILD1_QUALIFICATION_EPISODE_ID:/, "hosted job must not advertise a row-specific identity before seeding");
   assert.doesNotMatch(workflow, /BUILD1_QUALIFICATION_CANONICAL_EPISODE:/, "hosted job must not advertise a canonical fixture before seeding");
   assert.doesNotMatch(workflow, /seed_build1_qualification_episode\.mjs --episode-id B1Q-NEWS-001/, "hosted job must not bypass the full-five orchestrator with a hardcoded EP901 seed");
