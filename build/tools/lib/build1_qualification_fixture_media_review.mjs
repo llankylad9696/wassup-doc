@@ -14,6 +14,14 @@ const norm = value => String(value || "").replaceAll("\\", "/");
 const clean = value => String(value || "").trim();
 const lower = value => clean(value).toLowerCase();
 const HASH = /^[a-f0-9]{64}$/i;
+const QUALIFICATION_REVIEW_EVIDENCE_KIND = "build1-qualification-semantic-review-evidence-v1";
+const REVIEW_CONTRACT_FILES = Object.freeze([
+  "build/tools/llm_review_media.mjs",
+  "build/tools/lib/review.mjs",
+  "build/tools/lib/review_contract_identity.mjs",
+  "build/tools/lib/action_intent.mjs",
+  "build/tools/lib/build1_qualification_fixture_media_review.mjs",
+]);
 const WORD_STOP = new Set(["a","an","and","as","at","be","by","for","from","in","into","is","it","of","on","or","the","to","with"]);
 
 function realContained(root, target, label) {
@@ -48,6 +56,135 @@ function currentHeadJson(root, relative) {
   const live = fs.readFileSync(file);
   if (!crypto.timingSafeEqual(Buffer.from(crypto.createHash("sha256").update(live).digest()), Buffer.from(crypto.createHash("sha256").update(committed.stdout).digest()))) return null;
   try { return JSON.parse(live.toString("utf8").replace(/^\uFEFF/, "")); } catch { return null; }
+}
+
+const stable = value => {
+  if (Array.isArray(value)) return value.map(stable);
+  if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])]));
+  return value;
+};
+const sha256Json = value => crypto.createHash("sha256").update(JSON.stringify(stable(value))).digest("hex");
+
+function currentHeadBytes(root, relative) {
+  const normalized = norm(relative);
+  const file = path.join(root, ...normalized.split("/"));
+  if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return null;
+  const committed = spawnSync("git", ["show", `HEAD:${normalized}`], {
+    cwd: root, encoding: null, windowsHide: true, shell: false, maxBuffer: 16 * 1024 * 1024,
+  });
+  if (committed.status !== 0 || !Buffer.isBuffer(committed.stdout)) return null;
+  const live = fs.readFileSync(file);
+  const liveHash = crypto.createHash("sha256").update(live).digest();
+  const committedHash = crypto.createHash("sha256").update(committed.stdout).digest();
+  if (!crypto.timingSafeEqual(liveHash, committedHash)) return null;
+  return live;
+}
+
+export function qualificationFixtureReviewContractSha256(root = process.cwd()) {
+  const rows = [];
+  for (const relative of REVIEW_CONTRACT_FILES) {
+    const bytes = currentHeadBytes(root, relative);
+    if (!bytes) return null;
+    rows.push([relative, crypto.createHash("sha256").update(bytes).digest("hex")]);
+  }
+  return sha256Json(rows);
+}
+
+export function qualificationFixtureReviewRecordSha256(record = {}) {
+  const action = effectiveActionRequirement(record);
+  return sha256Json({
+    schemaVersion: 1,
+    mediaType: clean(record.mediaType).toLowerCase() || null,
+    productionClass: clean(record.productionClass) || null,
+    visualIntent: clean(record.visualIntent) || null,
+    intendedUse: clean(record.intendedUse) || null,
+    narrativeContext: clean(record.narrativeContext) || null,
+    mustShow: Array.isArray(record.mustShow) ? record.mustShow.map(String) : [],
+    mustAvoid: Array.isArray(record.mustAvoid) ? record.mustAvoid.map(String) : [],
+    actionRequirement: action ? stable(action) : null,
+    timelineStartSec: Number.isFinite(Number(record.timelineStartSec)) ? Number(record.timelineStartSec) : null,
+    timelineEndSec: Number.isFinite(Number(record.timelineEndSec)) ? Number(record.timelineEndSec) : null,
+  });
+}
+
+function evidencePackRelative(context) {
+  const scenario = norm(context?.scenario);
+  if (!scenario || !scenario.endsWith(".scenario.json")) return null;
+  return scenario.replace(/\.scenario\.json$/i, ".semantic_reviews.json");
+}
+
+function exactEvidenceRows(selection, record, candidate) {
+  const errors = [];
+  const mustShow = Array.isArray(record.mustShow) ? record.mustShow : [];
+  const mustAvoid = Array.isArray(record.mustAvoid) ? record.mustAvoid : [];
+  const isVideo = clean(candidate.mediaType).toLowerCase() === "video";
+  const allowed = new Set(["verifiedContent","scorecard","reason","mustShowEvidence","mustAvoidEvidence",
+    ...(isVideo ? ["actionVisibleFrom","actionVisibleUntil","hasCameraMotion"] : []),
+    ...(candidate.relevanceWarning ? ["relevanceOverride"] : [])]);
+  const required = new Set(allowed);
+  for (const key of Object.keys(selection || {})) if (!allowed.has(key)) errors.push(`unexpected review evidence field ${key}`);
+  for (const key of required) if (!Object.prototype.hasOwnProperty.call(selection || {}, key)) errors.push(`missing review evidence field ${key}`);
+  if (clean(selection?.verifiedContent).length < 20) errors.push("verifiedContent is not substantive");
+  if (clean(selection?.reason).length < 20) errors.push("review reason is not substantive");
+  const scorecard = selection?.scorecard;
+  const dimensions = ["semantic", ...(isVideo ? ["action"] : []), "tone", "audienceFit", "editability", "quality"];
+  if (!scorecard || typeof scorecard !== "object" || Array.isArray(scorecard) ||
+      JSON.stringify(Object.keys(scorecard).sort()) !== JSON.stringify([...dimensions].sort())) errors.push("scorecard dimensions do not exactly match the current media contract");
+  else for (const dimension of dimensions) {
+    const value = Number(scorecard[dimension]);
+    if (!Number.isFinite(value) || value < 0 || value > 10) errors.push(`scorecard.${dimension} must be 0-10`);
+  }
+  const show = Array.isArray(selection?.mustShowEvidence) ? selection.mustShowEvidence : [];
+  const avoid = Array.isArray(selection?.mustAvoidEvidence) ? selection.mustAvoidEvidence : [];
+  if (show.length !== mustShow.length || show.some((row, index) => row?.requirement !== mustShow[index] || clean(row?.evidence).length < 10)) errors.push("mustShow evidence does not exactly substantiate the current requirements");
+  if (avoid.length !== mustAvoid.length || avoid.some((row, index) => row?.exclusion !== mustAvoid[index] || row?.verifiedAbsent !== true || clean(row?.evidence).length < 10)) errors.push("mustAvoid evidence does not exactly verify the current exclusions");
+  if (isVideo) {
+    if (typeof selection?.hasCameraMotion !== "boolean") errors.push("video review evidence must include observed camera-motion state");
+    const action = effectiveActionRequirement(record);
+    const contextual = action?.mode === "contextual";
+    const from = selection?.actionVisibleFrom, until = selection?.actionVisibleUntil;
+    const absent = from === null && until === null;
+    const present = Number.isFinite(from) && Number.isFinite(until) && until > from && from >= 0;
+    if (contextual ? !(absent || present) : !present) errors.push("video action window does not satisfy the exact current action contract");
+    const duration = Number(candidate.duration || 0);
+    if (present && duration > 0 && until > duration + 0.25) errors.push("video action window exceeds current candidate duration");
+  }
+  if (candidate.relevanceWarning && clean(selection?.relevanceOverride).length < 40) errors.push("relevance-warning evidence lacks a substantive independent override");
+  return errors;
+}
+
+export function loadBuild1QualificationFixtureReviewEvidence({
+  root = process.cwd(), context = {}, record = {}, candidate = {}, sourceSha256 = "", reviewArtifactSha256 = "",
+} = {}) {
+  const relative = evidencePackRelative(context);
+  if (!relative) return null;
+  const pack = currentHeadJson(root, relative);
+  if (!pack || pack.schemaVersion !== 1 || pack.kind !== QUALIFICATION_REVIEW_EVIDENCE_KIND) return null;
+  if (pack.campaignId !== context.campaignId || pack.campaignEpisodeId !== context.episodeId ||
+      pack.context !== context.context || pack.profile !== context.profile || pack.scenario !== norm(context.scenario) ||
+      lower(pack.scenarioSha256) !== lower(context.scenarioSha256) ||
+      lower(pack.channelIntelligenceSha256) !== lower(context.channelIntelligenceSha256)) return null;
+  const currentContract = qualificationFixtureReviewContractSha256(root);
+  if (!currentContract || lower(pack.reviewContractSha256) !== lower(currentContract)) return null;
+  const recordSha256 = qualificationFixtureReviewRecordSha256(record);
+  const rows = Array.isArray(pack.entries) ? pack.entries : [];
+  const matches = rows.filter(entry =>
+    entry?.assetId === candidate.providerId &&
+    entry?.candidateId === candidate.id &&
+    clean(entry?.mediaType).toLowerCase() === clean(candidate.mediaType).toLowerCase() &&
+    lower(entry?.sourceSha256) === lower(sourceSha256) &&
+    lower(entry?.reviewArtifactSha256) === lower(reviewArtifactSha256) &&
+    lower(entry?.recordSha256) === lower(recordSha256));
+  if (matches.length !== 1) return null;
+  const entry = matches[0];
+  const authoredBy = entry.authoredBy || {};
+  if (!clean(authoredBy.provider) || !clean(authoredBy.model) || !HASH.test(clean(authoredBy.promptSha256)) || authoredBy.syntheticQualification === true ||
+      clean(authoredBy.provider) === FIXTURE_PROVIDER_ID || clean(authoredBy.model) === BUILD1_FIXTURE_REVIEW_MODEL) return null;
+  if (!clean(entry.reviewerRunId) || !clean(entry.candidateProducerRunId) || entry.reviewerRunId === entry.candidateProducerRunId) return null;
+  if (lower(entry.attestedSourceSha256) !== lower(sourceSha256) || lower(entry.attestedReviewArtifactSha256) !== lower(reviewArtifactSha256)) return null;
+  const selection = entry.selection;
+  if (!selection || typeof selection !== "object" || Array.isArray(selection) || exactEvidenceRows(selection, record, candidate).length) return null;
+  return {selection, authoredBy, evidencePack: relative, recordSha256, reviewContractSha256: currentContract};
 }
 
 function currentCorpusEvidence(root, asset) {
@@ -202,6 +339,33 @@ export function build1QualificationFixtureReview({
     if (sha256File(reviewArtifact) !== lower(evidence.artifactSha256)) throw new Error("Build-1 fixture review artifact bytes changed after S14 materialization");
   } else if (lower(evidence.artifactSha256) !== lower(contentSha256)) {
     throw new Error("Build-1 fixture review has no current materialized artifact matching the review evidence hash");
+  }
+
+  const carried = loadBuild1QualificationFixtureReviewEvidence({
+    root, context, record, candidate, sourceSha256: sourceHash, reviewArtifactSha256: lower(evidence.artifactSha256),
+  });
+  if (carried) {
+    const parsed = JSON.parse(JSON.stringify(carried.selection));
+    return {
+      ok: true,
+      parsed,
+      result: {
+        authoredBy: {
+          ...carried.authoredBy,
+          syntheticQualification: true,
+          qualificationEvidenceReplay: true,
+          campaignId: context.campaignId,
+          campaignEpisodeId: context.episodeId,
+          canonicalEpisode: context.canonicalEpisode,
+          evidencePack: carried.evidencePack,
+          recordSha256: carried.recordSha256,
+          reviewContractSha256: carried.reviewContractSha256,
+        },
+        costUsd: 0,
+        cacheHit: "qualification-committed-review-evidence",
+        rawResponseHash: crypto.createHash("sha256").update(JSON.stringify(parsed)).digest("hex"),
+      },
+    };
   }
 
   const semantic = currentCorpusEvidence(root, asset);

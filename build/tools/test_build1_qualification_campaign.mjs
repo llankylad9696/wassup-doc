@@ -414,6 +414,7 @@ assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.
         assert.equal(loopback.status, 0, `loopback mechanism proof must remain available: ${loopback.stderr || loopback.stdout}`);
         assert.match(loopback.stdout, /LOOPBACK_OK/);
       }
+      assert.equal(context.scenarioSha256, scenarioHash, "qualification context must expose the exact seed-bound scenario hash for downstream evidence binding");
       assert.equal(context.channelIntelligence, row.channelIntelligence);
       assert.equal(context.channelIntelligenceSha256, profileHash);
       if (index === 0) {

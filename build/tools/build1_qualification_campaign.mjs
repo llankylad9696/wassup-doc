@@ -307,6 +307,7 @@ export function resolveQualificationPreflightContext({ root = ROOT, env = proces
     context: row.context,
     profile: row.profile,
     scenario: expectedBindings.scenario,
+    scenarioSha256: scenarioBinding.sha256,
     channelIntelligence: expectedBindings.profileSource,
     channelIntelligenceSha256: profileBinding.sha256,
     seedReceipt: norm(path.relative(root, seedFile)),
