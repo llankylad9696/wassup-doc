@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { resolveQualificationPreflightContext } from "../build1_qualification_campaign.mjs";
 
 const CONFIG_PATH = path.join("build", "config", "domain_strategies.json");
 const PROFILE_PATH = path.join("build", "intelligence", "channel_profile.json");
@@ -55,8 +56,50 @@ export function resolveDomainStrategy(root = process.cwd()) {
   const configFile = path.join(root, CONFIG_PATH);
   const profileFile = path.join(root, PROFILE_PATH);
   const config = readJson(configFile, CONFIG_PATH);
-  const profile = readJson(profileFile, PROFILE_PATH);
   const {aliases, defaultId} = validateConfig(config);
+
+  // A Build-1 qualification episode is deliberately hermetic and may not inherit the repository's
+  // currently active channel intelligence (which can belong to an unrelated real channel). Bind
+  // the fixture campaign to the generic domain strategy instead. The qualification guard proves an
+  // exact reserved episode, campaign row, mode and seed receipt before this substitution exists.
+  // Ordinary production still resolves exclusively from build/intelligence/channel_profile.json.
+  const hasQualificationIdentity = [
+    process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID,
+    process.env.BUILD1_QUALIFICATION_EPISODE_ID,
+    process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE,
+  ].some(value => String(value || "").trim());
+  if (hasQualificationIdentity) {
+    const qualification = resolveQualificationPreflightContext({root, env: process.env});
+    const strategy = config.strategies[defaultId];
+    if (!strategy || strategy.researchMode !== "generic-web-v1") {
+      throw new Error("domain_strategy: Build-1 qualification requires the registered generic strategy");
+    }
+    return {
+      id: defaultId,
+      source: "build1-qualification-campaign",
+      researchMode: strategy.researchMode,
+      mediaPlanMode: strategy.mediaPlanMode,
+      options: strategy.mediaPlan || {},
+      description: strategy.description || "",
+      profile: {
+        primary_niche: qualification.context,
+        niche_id: qualification.profile,
+        format: "build1-qualification-fixture",
+        audience: {},
+        editorial: {qualificationTruthBoundary: qualification.truthBoundary},
+      },
+      provenance: {
+        configPath: CONFIG_PATH.replaceAll("\\", "/"),
+        seedReceiptPath: qualification.seedReceipt,
+        configSha256: digest(config),
+        campaignId: qualification.campaignId,
+        campaignEpisodeId: qualification.episodeId,
+        canonicalEpisode: qualification.canonicalEpisode,
+      },
+    };
+  }
+
+  const profile = readJson(profileFile, PROFILE_PATH);
 
   const explicit = normalize(profile.domain_strategy);
   const nicheId = normalize(profile.niche_id);

@@ -115,6 +115,13 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/autopilot.mjs",
   "build/tools/lib/autopilot_supervisor.mjs",
   "build/tools/test_autopilot_supervisor.mjs",
+  // Build-1 qualification is allowed to substitute deterministic synthetic S06 authors only inside
+  // the reserved fixture campaign. The campaign identity/guard, synthetic-authority reducer and its
+  // regression are therefore trust-bearing control-plane code, not ordinary fixture producers.
+  "build/tools/build1_qualification_campaign.mjs",
+  "build/tools/lib/build1_qualification_fixture_reasoning.mjs",
+  "build/tools/test_build1_qualification_campaign.mjs",
+  "build/tools/test_build1_qualification_fixture_reasoning.mjs",
   // Defect 004 proves persistent-supervisor authority against the real map. Removing it would
   // turn a correctness regression into an untested control-plane change.
   "build/tools/test_phase35_defect004.mjs",
@@ -470,6 +477,8 @@ export const GATE_FILES_AUTO = [
   // that demands a human reapproval per iteration would push the work toward not using a fixture
   // at all, which is the outcome the fixture exists to prevent.
   "build/tools/make_fixture_episode.mjs",
+  "build/tools/seed_build1_qualification_episode.mjs",
+  "build/tools/research_evidence_build1_fixture.mjs",
   // Channel-scoped brand data, deliberately AUTO: re-skinning a new channel must not require a
   // gate reapproval, which is the whole point of keeping appearance out of build/config/. The
   // enforcement that matters -- the missing-file and unverified-licence refusals -- lives in
