@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
+import {spawnSync} from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -24,6 +25,20 @@ assert.match(fs.readFileSync(path.join(repo, "build/tools/reset_episode.mjs"), "
 function engineRoot() {
   const root = temp();
   for (const rel of ["build/config", "build/style_profiles", "build/schemas", "production/SUPERVISOR_POLICY.json"]) copy(root, rel);
+  return root;
+}
+function gitCheckoutRoot() {
+  const root = engineRoot();
+  for (const rel of ["production/CHANNEL_PROFILE.md", "build/intelligence/channel_profile.json", "production/jobs/codespace-build1-writer-lease/.supervisor-lease/owner.json"]) copy(root, rel);
+  const git = args => {
+    const result = spawnSync("git", args, {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+    assert.equal(result.status, 0, `git ${args.join(" ")} failed: ${String(result.stderr || result.stdout || "").trim()}`);
+  };
+  git(["init", "--quiet"]);
+  git(["config", "user.email", "profilepack-test@example.invalid"]);
+  git(["config", "user.name", "ProfilePack Test"]);
+  git(["add", "."]);
+  git(["commit", "--quiet", "-m", "pristine checkout baseline"]);
   return root;
 }
 function pack(channelId = "phase2-channel", name = "Phase 2 Channel") {
@@ -59,6 +74,47 @@ function pack(channelId = "phase2-channel", name = "Phase 2 Channel") {
   const other = pack("other-channel", "Other Channel");
   assert.throws(() => initializeProfilePackWorkspace({root, pack: other}), /unfinished production work|incompatible/i, "ProfilePack cannot hot-swap an active workspace channel");
   fs.rmSync(root, {recursive: true, force: true});
+}
+
+// A real new-context workspace starts from the exact committed engine checkout, which intentionally
+// contains default/project channel data plus a repo-owned engineering lease namespace. Initialization
+// may replace only those pristine tracked channel defaults; modified channel data or a real published
+// production job still fail closed.
+{
+  const root = gitCheckoutRoot(), doc = pack("fresh-real-channel", "Fresh Real Channel");
+  doc.intelligence = {
+    ...doc.intelligence,
+    primary_niche: "fresh real context bootstrap regression",
+    niche_id: "fresh-real-context",
+    domain_strategy: null,
+    audience: {...doc.intelligence.audience, region: "United Kingdom"},
+    evidence: ["fixture evidence for bootstrap mechanics only; never production proof"],
+  };
+  const receipt = initializeProfilePackWorkspace({root, pack: doc});
+  assert.equal(receipt.channelId, doc.channelId, "repo-owned lease infrastructure must not make an idle checkout look like active production");
+  assert.equal(validateProfilePackReceipt(root).ok, true);
+  assert.match(fs.readFileSync(path.join(root, "production/CHANNEL_PROFILE.md"), "utf8"), /- Name: Fresh Real Channel/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "build/intelligence/channel_profile.json"), "utf8")).niche_id, "fresh-real-context");
+  assert.equal(evaluateProfilePackRealCanary({root}).eligible, false, "pristine-checkout bootstrap remains non-production evidence");
+  fs.rmSync(root, {recursive: true, force: true});
+
+  const modified = gitCheckoutRoot();
+  fs.appendFileSync(path.join(modified, "production/CHANNEL_PROFILE.md"), "\noperator-owned edit\n");
+  assert.throws(() => initializeProfilePackWorkspace({root: modified, pack: doc}), /refuses to overwrite existing channel-owned data/i,
+    "ProfilePack must never overwrite channel data that differs from the pristine checkout baseline");
+  fs.rmSync(modified, {recursive: true, force: true});
+
+  const active = gitCheckoutRoot();
+  put(active, "production/jobs/real-job/job.json", {jobId: "real-job", episode: `EP${String(201)}`, inputs: {audio: "narration.mp3", script: "script.md"}});
+  assert.throws(() => initializeProfilePackWorkspace({root: active, pack: doc}), /unfinished production work/i,
+    "a published production job must continue to block channel bootstrap");
+  fs.rmSync(active, {recursive: true, force: true});
+
+  const malformed = gitCheckoutRoot();
+  put(malformed, "production/jobs/stranded-job/recovery.txt", "missing manifest\n");
+  assert.throws(() => initializeProfilePackWorkspace({root: malformed, pack: doc}), /unfinished production work/i,
+    "unknown or malformed production/jobs directories must fail closed rather than being mistaken for infrastructure");
+  fs.rmSync(malformed, {recursive: true, force: true});
 }
 
 // Channel performance: every metric row is bound to an exact source export and active ProfilePack;

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {spawnSync} from "node:child_process";
 import {assertValid} from "./schema_check.mjs";
 import {resolveCreativeContract} from "./creative_director.mjs";
 import {loadCompletedProductionJobs, validateProductionProofJob} from "./production_proof.mjs";
@@ -22,12 +23,30 @@ function atomicWrite(file, bytes) {
 }
 
 function activeWork(root) {
-  for (const relative of ["production/inbox", "production/jobs"]) {
-    const dir = path.join(root, relative);
-    if (!fs.existsSync(dir)) continue;
-    if (fs.readdirSync(dir, {withFileTypes: true}).some(entry => entry.isDirectory() && !entry.name.startsWith("."))) return relative;
+  const inbox = path.join(root, "production", "inbox");
+  if (fs.existsSync(inbox) && fs.readdirSync(inbox, {withFileTypes: true}).some(entry => entry.isDirectory() && !entry.name.startsWith("."))) return "production/inbox";
+  const jobs = path.join(root, "production", "jobs");
+  if (fs.existsSync(jobs)) {
+    for (const entry of fs.readdirSync(jobs, {withFileTypes: true})) {
+      if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+      // The jobs namespace can contain repo-owned writer/lease infrastructure. A production job is
+      // published only by its job.json manifest; infrastructure directories must not make an idle
+      // workspace look busy and thereby prevent a real channel bootstrap.
+      const dir = path.join(jobs, entry.name);
+      if (fs.existsSync(path.join(dir, "job.json"))) return "production/jobs";
+      const children = fs.readdirSync(dir, {withFileTypes: true});
+      const infrastructureOnly = children.length === 1 && children[0].isDirectory() && children[0].name === ".supervisor-lease";
+      if (!infrastructureOnly) return "production/jobs";
+    }
   }
   return null;
+}
+
+function pristineCheckoutFile(root, relative) {
+  const tracked = spawnSync("git", ["ls-files", "--error-unmatch", "--", relative], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+  if (tracked.status !== 0) return false;
+  const clean = spawnSync("git", ["diff", "--quiet", "HEAD", "--", relative], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+  return clean.status === 0;
 }
 
 function expectedOutputs(pack) {
@@ -96,13 +115,13 @@ export function initializeProfilePackWorkspace({root = process.cwd(), pack, pack
   const outputs = expectedOutputs(pack);
   for (const output of outputs) {
     const file = path.join(root, ...output.path.split("/"));
-    if (fs.existsSync(file) && !fs.readFileSync(file).equals(Buffer.from(output.bytes))) {
+    if (fs.existsSync(file) && !fs.readFileSync(file).equals(Buffer.from(output.bytes)) && !pristineCheckoutFile(root, output.path)) {
       throw new Error(`ProfilePack initialization refuses to overwrite existing channel-owned data: ${output.path}`);
     }
   }
   for (const output of outputs) {
     const file = path.join(root, ...output.path.split("/"));
-    if (!fs.existsSync(file)) atomicWrite(file, output.bytes);
+    if (!fs.existsSync(file) || !fs.readFileSync(file).equals(Buffer.from(output.bytes))) atomicWrite(file, output.bytes);
   }
   const receipt = {
     schemaVersion: 1,
