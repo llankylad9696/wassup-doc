@@ -34,3 +34,34 @@ export function resolveNpmCli({ execPath = process.execPath, env = process.env, 
     path.join(env.ProgramFiles || "", "nodejs", "node_modules", "npm", "bin", "npm-cli.js"),
   ], existsSync);
 }
+
+export function resolveMediaExecutable(name, {
+  platform = process.platform,
+  arch = process.arch,
+  env = process.env,
+  root = process.cwd(),
+  existsSync = fs.existsSync,
+} = {}) {
+  if (!new Set(["ffmpeg", "ffprobe"]).has(name)) throw new Error(`unsupported media executable ${name}`);
+  const isWindows = platform === "win32";
+  const normalizedArch = arch === "ia32" ? "ia32" : arch === "arm64" ? "arm64" : "x64";
+  const envPath = name === "ffmpeg" ? env.FFMPEG_PATH : env.FFPROBE_PATH;
+  const candidates = name === "ffmpeg"
+    ? [
+        envPath,
+        path.join(root, "node_modules", "ffmpeg-static", isWindows ? "ffmpeg.exe" : "ffmpeg"),
+        path.join(root, "..", "node_modules", "ffmpeg-static", isWindows ? "ffmpeg.exe" : "ffmpeg"),
+        isWindows ? path.join(env.LOCALAPPDATA || "", "Microsoft", "WinGet", "Links", "ffmpeg.exe") : null,
+        !isWindows ? "/usr/bin/ffmpeg" : null,
+        !isWindows ? "/usr/local/bin/ffmpeg" : null,
+      ]
+    : [
+        envPath,
+        path.join(root, "node_modules", "ffprobe-static", "bin", isWindows ? "win32" : platform, normalizedArch, isWindows ? "ffprobe.exe" : "ffprobe"),
+        path.join(root, "..", "node_modules", "ffprobe-static", "bin", isWindows ? "win32" : platform, normalizedArch, isWindows ? "ffprobe.exe" : "ffprobe"),
+        isWindows ? path.join(env.LOCALAPPDATA || "", "Microsoft", "WinGet", "Links", "ffprobe.exe") : null,
+        !isWindows ? "/usr/bin/ffprobe" : null,
+        !isWindows ? "/usr/local/bin/ffprobe" : null,
+      ];
+  return firstExisting(candidates, existsSync);
+}
