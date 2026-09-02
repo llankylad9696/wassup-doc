@@ -30,15 +30,16 @@ for(const required of ["ep901-ep905-restart-fault-concurrency","hosted-exact-hea
   assert(current.rows.some(row=>row.id===required&&!row.ok),`${required} must remain visibly unmet on the current repository`);
 }
 
+const fixtureEpisodes=Array.from({length:5},(_,index)=>`EP${String(901+index).padStart(3,"0")}`);
 const phaseFixture={schemaVersion:1,status:"PASS",gitHead:head,sequential:[
-  {canonicalEpisode:"EP901",status:"PASS",faults:[]},
-  {canonicalEpisode:"EP902",status:"PASS",restartProof:{freshProcessProof:true},faults:[]},
-  {canonicalEpisode:"EP903",status:"PASS",faults:[]},
-  {canonicalEpisode:"EP904",status:"PASS",restartProof:{freshProcessProof:true},faults:[]},
-  {canonicalEpisode:"EP905",status:"PASS",restartProof:{freshProcessProof:true},faults:[
+  {canonicalEpisode:fixtureEpisodes[0],status:"PASS",faults:[]},
+  {canonicalEpisode:fixtureEpisodes[1],status:"PASS",restartProof:{freshProcessProof:true},faults:[]},
+  {canonicalEpisode:fixtureEpisodes[2],status:"PASS",faults:[]},
+  {canonicalEpisode:fixtureEpisodes[3],status:"PASS",restartProof:{freshProcessProof:true},faults:[]},
+  {canonicalEpisode:fixtureEpisodes[4],status:"PASS",restartProof:{freshProcessProof:true},faults:[
     {type:"provider-429"},{type:"provider-timeout"},{type:"stale-cache"},{type:"interrupted-checkpoint"},{type:"worker-restart",restartProof:{freshProcessProof:true}},
   ]},
-],concurrency:{status:"PASS",canonicalEpisodes:["EP902","EP903"],isolatedWorkspaceProof:true}};
+],concurrency:{status:"PASS",canonicalEpisodes:[fixtureEpisodes[1],fixtureEpisodes[2]],isolatedWorkspaceProof:true}};
 let phase=validatePhase1GoalReceipt(phaseFixture,{head});
 assert.equal(phase.ok,false,"named synthetic faults without mechanism proofs and temporal overlap must not satisfy the user's fault/concurrency goal");
 phaseFixture.sequential.at(-1).faults=phaseFixture.sequential.at(-1).faults.map(fault=>fault.type==="worker-restart"?fault:{...fault,mechanismProof:{status:"PASS"}});

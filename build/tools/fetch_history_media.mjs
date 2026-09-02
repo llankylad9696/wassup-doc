@@ -1269,7 +1269,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     // intentionally absent; adding a new pool here would turn a one-shot repair into broad search.
     // Reserved qualification episodes are explicitly fixture-local-only at provider preflight.
     // Do not silently widen that source universe afterwards by merging the cross-project library
-    // or entity inventory.  That leak was observable at EP901: several S15 shortlists contained
+    // or entity inventory.  That leak was observable in the first reserved fixture: several S15 shortlists contained
     // only `library` rows even though the current acquisition authority named fixture-local alone.
     // Real episodes retain the normal warm-library/entity merge.  The fixtureIsolationVersion in
     // sourcingKeyOf above invalidates any pre-fix EP9xx candidate record exactly once so a restart

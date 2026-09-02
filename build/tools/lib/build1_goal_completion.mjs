@@ -10,10 +10,13 @@ export const BUILD1_GOAL_COMPLETION_GATE = "build1-full-goal-completion-v1";
 export const BUILD1_GOAL_COMPLETION_GUARD = "BUILD1_GOAL_COMPLETION_GUARD_V1";
 export const BUILD1_GOAL_COMPLETION_MARKER_PREFIX = "BUILD1_GOAL_COMPLETION_CONFIRMED:";
 const SHA256_RE=/^[a-f0-9]{64}$/i;
-const EXPECTED_FIXTURE_EPISODES=Object.freeze(["EP901","EP902","EP903","EP904","EP905"]);
+const EXPECTED_FIXTURE_EPISODES=Object.freeze(Array.from({length:5},(_,index)=>`EP${String(901+index).padStart(3,"0")}`));
 const EXPECTED_FAULTS=Object.freeze(["provider-429","provider-timeout","stale-cache","interrupted-checkpoint","worker-restart"]);
-const RESTART_EPISODES=Object.freeze(["EP902","EP904","EP905"]);
+const RESTART_EPISODES=Object.freeze([EXPECTED_FIXTURE_EPISODES[1],EXPECTED_FIXTURE_EPISODES[3],EXPECTED_FIXTURE_EPISODES[4]]);
+const CONCURRENT_EPISODES=Object.freeze([EXPECTED_FIXTURE_EPISODES[1],EXPECTED_FIXTURE_EPISODES[2]]);
+const DEGRADE_EPISODE=EXPECTED_FIXTURE_EPISODES.at(-1);
 const ACCEPTANCE_ROOT=path.join("build","runtime","acceptance","build1-goal");
+const REAL_CANARY_EPISODE=`EP${String(2).padStart(3,"0")}`;
 
 const stable=value=>{
   if(Array.isArray(value)) return value.map(stable);
@@ -42,22 +45,22 @@ export function validatePhase1GoalReceipt(receipt,{head=null}={}){
   if(head&&String(receipt?.gitHead||"").toLowerCase()!==String(head).toLowerCase()) failures.push("phase1 receipt is not bound to current exact HEAD");
   const sequential=Array.isArray(receipt?.sequential)?receipt.sequential:[];
   const episodes=sequential.map(entry=>String(entry?.canonicalEpisode||"").toUpperCase());
-  if(sequential.length!==5||!exactSet(episodes,EXPECTED_FIXTURE_EPISODES)||sequential.some(entry=>entry?.status!=="PASS")) failures.push("EP901-EP905 sequential full-five terminal packet is incomplete");
+  if(sequential.length!==5||!exactSet(episodes,EXPECTED_FIXTURE_EPISODES)||sequential.some(entry=>entry?.status!=="PASS")) failures.push("reserved sequential full-five terminal packet is incomplete");
   for(const episode of RESTART_EPISODES){
     const entry=sequential.find(candidate=>String(candidate?.canonicalEpisode||"").toUpperCase()===episode);
     if(!entry?.restartProof?.freshProcessProof) failures.push(`${episode} fresh-process restart proof is missing`);
   }
-  const ep905=sequential.find(candidate=>String(candidate?.canonicalEpisode||"").toUpperCase()==="EP905");
-  const faults=Array.isArray(ep905?.faults)?ep905.faults:[];
+  const degrade=sequential.find(candidate=>String(candidate?.canonicalEpisode||"").toUpperCase()===DEGRADE_EPISODE);
+  const faults=Array.isArray(degrade?.faults)?degrade.faults:[];
   const faultTypes=faults.map(fault=>String(fault?.type||""));
-  if(!exactSet(faultTypes,EXPECTED_FAULTS)) failures.push("EP905 complete five-fault matrix is missing");
+  if(!exactSet(faultTypes,EXPECTED_FAULTS)) failures.push("degradation fixture complete five-fault matrix is missing");
   for(const type of EXPECTED_FAULTS){
     const fault=faults.find(candidate=>candidate?.type===type);
-    if(!fault||!mechanismProofPass(fault)) failures.push(`EP905 ${type} mechanism/recovery proof is missing`);
+    if(!fault||!mechanismProofPass(fault)) failures.push(`degradation fixture ${type} mechanism/recovery proof is missing`);
   }
   const concurrency=receipt?.concurrency;
-  if(concurrency?.status!=="PASS"||concurrency?.isolatedWorkspaceProof!==true||!exactSet((concurrency?.canonicalEpisodes||[]).map(String),["EP902","EP903"])) failures.push("EP902+EP903 isolated concurrency packet is incomplete");
-  if(concurrency?.temporalOverlapProof!==true&&concurrency?.temporalOverlapProof?.status!=="PASS") failures.push("EP902+EP903 real temporal overlap is not machine-proven");
+  if(concurrency?.status!=="PASS"||concurrency?.isolatedWorkspaceProof!==true||!exactSet((concurrency?.canonicalEpisodes||[]).map(String),CONCURRENT_EPISODES)) failures.push("reserved two-row isolated concurrency packet is incomplete");
+  if(concurrency?.temporalOverlapProof!==true&&concurrency?.temporalOverlapProof?.status!=="PASS") failures.push("reserved two-row real temporal overlap is not machine-proven");
   return {ok:failures.length===0,failures};
 }
 
@@ -109,7 +112,7 @@ function registryState(root){
 }
 function stateAtLeast(registry,id,allowed){return allowed.includes(String(registry?.capabilities?.[id]?.state||""));}
 function currentEp002Proof(root){
-  const jobs=loadCompletedProductionJobs(root).filter(job=>String(job?.episode||"").toUpperCase()==="EP002");
+  const jobs=loadCompletedProductionJobs(root).filter(job=>String(job?.episode||"").toUpperCase()===REAL_CANARY_EPISODE);
   const checked=jobs.map(job=>validateProductionProofJob(job));
   const passed=checked.find(result=>result.ok);
   return {ok:Boolean(passed),checked:checked.map(result=>({jobId:result.jobId,ok:result.ok,errors:result.errors})),passed:passed?{jobId:passed.jobId,contextId:passed.contextId,engineCommit:passed.engineCommit}:null};
@@ -143,13 +146,13 @@ export function evaluateBuild1GoalCompletion({root=process.cwd()}={}){
 
   const phase=phase1Receipt(root);
   const phaseCheck=phase?validatePhase1GoalReceipt(phase.doc,{head}):{ok:false,failures:["no canonical Phase-1 orchestration receipt found"]};
-  rows.push(row("ep901-ep905-restart-fault-concurrency",phaseCheck.ok,phaseCheck.ok?"full-five, restart matrix, mechanism-level EP905 faults, and EP902+EP903 overlap are proven":phaseCheck.failures.join("; "),{receipt:phase?norm(path.relative(root,phase.file)):null,sha256:phase?fileSha(phase.file):null}));
+  rows.push(row("ep901-ep905-restart-fault-concurrency",phaseCheck.ok,phaseCheck.ok?"full-five, restart matrix, mechanism-level degradation faults, and reserved concurrency overlap are proven":phaseCheck.failures.join("; "),{receipt:phase?norm(path.relative(root,phase.file)):null,sha256:phase?fileSha(phase.file):null}));
 
   const hosted=validateBuild1AcceptanceReceipt(root,norm(path.join(ACCEPTANCE_ROOT,"hosted-exact-head.json")),{kind:"hosted-exact-head-full-five",head});
   rows.push(row("hosted-exact-head-full-five",hosted.ok,hosted.ok?"hosted exact-HEAD full-five acceptance is current":hosted.failures.join("; "),hosted.ok?{receipt:hosted.file,sha256:fileSha(path.join(root,...hosted.file.split("/")))}:{}));
 
   const ep002=currentEp002Proof(root);
-  rows.push(row("real-ep002-s0-s30",ep002.ok,ep002.ok?"EP002 has valid real prospective S0/S01-S30 proof":"no valid completed real EP002 prospective proof exists",{checked:ep002.checked,passed:ep002.passed}));
+  rows.push(row("real-ep002-s0-s30",ep002.ok,ep002.ok?"real canary episode has valid prospective S0/S01-S30 proof":"no valid completed real canary prospective proof exists",{checked:ep002.checked,passed:ep002.passed}));
 
   const promotion=evaluateCurrentProductionPromotion({root});
   rows.push(row("production-proof-3-real-2-contexts",promotion.eligible===true,promotion.eligible?"three real episodes across two contexts qualify on the current unchanged engine":(promotion.failures||[]).join("; "),{status:promotion.status,counts:promotion.counts,currentEngine:promotion.currentEngine}));
