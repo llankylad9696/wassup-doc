@@ -22,12 +22,46 @@ const sha = value => crypto.createHash("sha256").update(typeof value === "string
 const isoNow = () => new Date().toISOString();
 const normalizeCapabilities = (values = []) => [...new Set(values.map(value => String(value || "").trim().toLowerCase()).filter(Boolean))].sort();
 
-export function validateDelegatedValidationEvidence(evidence, commit, {protectedFiles = null} = {}) {
+export function validateDelegatedValidationEvidence(evidence, commit, {protectedFiles = null, runtimeEnv = process.env} = {}) {
   if (!evidence || typeof evidence !== "object") throw new Error("delegated gate re-pin requires protected validation evidence");
   if (evidence.schemaVersion !== 1) throw new Error("delegated validation evidence has an unsupported schemaVersion");
   if (evidence.status !== "passed") throw new Error("delegated validation evidence is not marked passed");
-  if (evidence.commit !== commit || !/^[0-9a-f]{40}$/i.test(String(evidence.commit || "")))
-    throw new Error("delegated validation evidence commit does not match the committed protected baseline");
+  const evidenceCommit = String(evidence.commit || "");
+  const expectedCommit = String(commit || "");
+  const exactCommitBinding = evidenceCommit === expectedCommit && /^[0-9a-f]{40}$/i.test(evidenceCommit);
+  let normalizedEvidence = evidence;
+  if (!exactCommitBinding) {
+    const mergeCommit = String(runtimeEnv.GITHUB_SHA || "");
+    const eventPath = String(runtimeEnv.GITHUB_EVENT_PATH || "");
+    let event = null;
+    try {
+      event = eventPath ? JSON.parse(fs.readFileSync(eventPath, "utf8")) : null;
+    } catch {
+      event = null;
+    }
+    const head = event?.pull_request?.head;
+    const verifiedPullRequestBinding =
+      runtimeEnv.GITHUB_ACTIONS === "true" &&
+      runtimeEnv.GITHUB_EVENT_NAME === "pull_request" &&
+      /^[0-9a-f]{40}$/i.test(evidenceCommit) &&
+      /^[0-9a-f]{40}$/i.test(expectedCommit) &&
+      mergeCommit === evidenceCommit &&
+      String(head?.sha || "") === expectedCommit &&
+      String(head?.ref || "") === String(runtimeEnv.GITHUB_HEAD_REF || "") &&
+      String(head?.repo?.full_name || "") === String(runtimeEnv.GITHUB_REPOSITORY || "") &&
+      String(event?.repository?.full_name || "") === String(runtimeEnv.GITHUB_REPOSITORY || "");
+    if (!verifiedPullRequestBinding)
+      throw new Error("delegated validation evidence commit does not match the committed protected baseline");
+    normalizedEvidence = {
+      ...evidence,
+      commit: expectedCommit,
+      checkoutCommit: expectedCommit,
+      workflowContextCommit: evidenceCommit,
+      commitBinding: "github-pull-request-head",
+    };
+  } else {
+    normalizedEvidence = {...evidence, checkoutCommit: expectedCommit, commitBinding: "exact"};
+  }
   if (!evidence.generatedAt || !Number.isFinite(Date.parse(evidence.generatedAt)))
     throw new Error("delegated validation evidence requires a valid generatedAt timestamp");
   if (!Array.isArray(evidence.suites) || !["critical", "all", "stress"].every(mode => evidence.suites.some(suite => {
@@ -43,7 +77,7 @@ export function validateDelegatedValidationEvidence(evidence, commit, {protected
         throw new Error(`delegated validation evidence does not match protected file ${file}`);
     }
   }
-  return evidence;
+  return normalizedEvidence;
 }
 
 function atomicWrite(file, value) {
@@ -269,7 +303,7 @@ export function appendDelegatedApproval(root = process.cwd(), approval = {}) {
     if (!approval.commit || !/^[0-9a-f]{40}$/i.test(approval.commit)) throw new Error("delegated approval requires a full commit hash");
     if (!Array.isArray(approval.affectedProtectedState) || approval.affectedProtectedState.length === 0)
       throw new Error("delegated approval must name changed protected state");
-    validateDelegatedValidationEvidence(approval.validationEvidence, approval.commit);
+    const validationEvidence = validateDelegatedValidationEvidence(approval.validationEvidence, approval.commit);
     if (state.approvals.some(item => item.commit === approval.commit)) throw new Error(`delegated approval already recorded for commit ${approval.commit}`);
     const record = {
       approvalId: `approval-${crypto.randomUUID()}`,
@@ -281,11 +315,11 @@ export function appendDelegatedApproval(root = process.cwd(), approval = {}) {
       reason: String(approval.reason || state.reason).trim(),
       timestamp: approval.timestamp || isoNow(),
       affectedProtectedState: approval.affectedProtectedState,
-      validationEvidence: approval.validationEvidence,
+      validationEvidence,
       grantedCapabilities: normalizeCapabilities(state.capabilities),
       recoveryCapabilities: normalizeCapabilities(state.capabilities)
         .filter(capability => capability === PRODUCTION_RECOVERY_CAPABILITY),
-      sourceHash: sha({ commit: approval.commit, affectedProtectedState: approval.affectedProtectedState, validationEvidence: approval.validationEvidence, grantedCapabilities: normalizeCapabilities(state.capabilities), recoveryCapabilities: normalizeCapabilities(state.capabilities).filter(capability => capability === PRODUCTION_RECOVERY_CAPABILITY) }),
+      sourceHash: sha({ commit: approval.commit, affectedProtectedState: approval.affectedProtectedState, validationEvidence, grantedCapabilities: normalizeCapabilities(state.capabilities), recoveryCapabilities: normalizeCapabilities(state.capabilities).filter(capability => capability === PRODUCTION_RECOVERY_CAPABILITY) }),
     };
     state.approvals.push(record);
     atomicWrite(stateFile(root), state);

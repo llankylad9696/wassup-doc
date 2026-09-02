@@ -700,7 +700,7 @@ export function pinGateManifest({ reason, reapprove = false, validationEvidence 
   if(authority.kind==="delegated" && (!reapprove || prior?.commit===commit || !affected.length))
     throw new Error("delegated gate approval requires a new committed protected baseline with actual drift");
   if(authority.kind==="delegated") {
-    validateDelegatedValidationEvidence(validationEvidence,commit,{protectedFiles:Object.fromEntries(affected.map(file=>[file,live[file]]))});
+    validationEvidence=validateDelegatedValidationEvidence(validationEvidence,commit,{protectedFiles:Object.fromEntries(affected.map(file=>[file,live[file]]))});
   }
   const delegatedRecord=authority.kind==="delegated"?{
     actor:"agent",
