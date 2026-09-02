@@ -204,6 +204,28 @@ function completedJob(root,{jobId,episode,channel="Channel A",marker="a",commit=
 }
 
 {
+  const primary=baseRoot(), secondary=baseRoot();
+  const a1=completedJob(primary,{jobId:"workspace-a1",episode:ep(191),channel:"Workspace A",marker:"a"});
+  const a2=completedJob(primary,{jobId:"workspace-a2",episode:ep(192),channel:"Workspace A",marker:"a"});
+  const b1=completedJob(secondary,{jobId:"workspace-b1",episode:ep(193),channel:"Workspace B",marker:"b"});
+  put(primary,`production/completed/${a1.jobId}/job.json`,a1);
+  put(primary,`production/completed/${a2.jobId}/job.json`,a2);
+  put(secondary,`production/completed/${b1.jobId}/job.json`,b1);
+  put(secondary,`production/completed/copied-a1/job.json`,a1);
+  const result=evaluateCurrentProductionPromotion({root:primary,workspaces:[secondary]});
+  assert.equal(result.eligible,true,"one-channel-per-workspace evidence can satisfy the same-engine cross-context proof without copying state into one workspace");
+  assert.equal(result.counts.qualifyingEpisodes,3);
+  assert.equal(result.counts.distinctContexts,2);
+  assert.equal(result.evidenceWorkspaces.length,2);
+  assert.equal(result.duplicateEvidenceSkipped,1,"an exact completed-job copy cannot inflate the real-episode count across workspaces");
+  engine(secondary,"b".repeat(40),"v2");
+  const drifted=evaluateCurrentProductionPromotion({root:primary,workspaces:[secondary]});
+  assert.equal(drifted.eligible,false,"all evidence workspaces must still expose the same protected universal engine");
+  assert.match(drifted.failures.join(" "),/workspace universal engine differs/i);
+  fs.rmSync(primary,{recursive:true,force:true}); fs.rmSync(secondary,{recursive:true,force:true});
+}
+
+{
   const root=baseRoot();
   const jobs=[
     completedJob(root,{jobId:"current-proof-a1",episode:ep(171),channel:"A",marker:"a"}),
@@ -217,4 +239,4 @@ function completedJob(root,{jobId,episode,channel="Channel A",marker="a",commit=
   fs.rmSync(root,{recursive:true,force:true});
 }
 
-console.log("test_production_promotion_gate: PASS (prospective S0-S30 proof, synthetic exclusion, state/source/retry integrity, same-engine cross-context eligibility)");
+console.log("test_production_promotion_gate: PASS (prospective S0-S30 proof, synthetic exclusion, state/source/retry integrity, same-engine cross-context and multi-workspace eligibility)");
