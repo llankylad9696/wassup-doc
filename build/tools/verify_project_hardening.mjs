@@ -40,6 +40,7 @@ const CRITICAL = [
   "test_autopilot_supervisor.mjs",
   "test_supervisor_lease_fencing.mjs",
   "test_windows_autopilot_startup.mjs",
+  "test_host_start_continuity.mjs",
   "test_workflow_resume_cursor.mjs",
   "test_episode_resume_discovery.mjs",
   "test_episode_intake.mjs",
@@ -94,6 +95,7 @@ const STRESS = [
   "test_startup_reconcile.mjs",
   "test_lease_pid_reuse.mjs",
   "test_windows_autopilot_startup.mjs",
+  "test_host_start_continuity.mjs",
 ];
 
 const LIVE_TEST_PATTERNS = [

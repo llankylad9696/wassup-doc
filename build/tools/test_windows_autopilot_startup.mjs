@@ -90,5 +90,7 @@ assert.match(helper,/Unregister-ScheduledTask[\s\S]*Confirm:\$false/);
 const launcher=fs.readFileSync(path.join(process.cwd(),"build/tools/windows_autopilot_watch.ps1"),"utf8");
 assert.match(launcher,/& \$NpmPath run autopilot -- --watch/,"reboot launcher executes the canonical persistent supervisor command");
 assert.match(launcher,/PRODUCTION_AGENT = 'codex-supervisor'/,"scheduled supervisor uses its real non-user control-plane identity");
+assert.match(launcher,/WASSUP_DOC_HOST_START_LAUNCH_ID/,"scheduled launch gets a unique acceptance observation identity");
+assert.match(launcher,/WASSUP_DOC_HOST_START_WORKSPACE_ID/,"scheduled launch carries its workspace identity into the real watcher handshake");
 
 console.log("test_windows_autopilot_startup: PASS (user-scoped reboot registration contract, hidden launch, explicit runtime paths, idempotence, foreign-workspace refusal, safe uninstall semantics)");

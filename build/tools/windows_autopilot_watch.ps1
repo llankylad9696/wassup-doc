@@ -37,6 +37,10 @@ if ($package.name -ne 'wassup-doc' -or $package.scripts.autopilot -ne $expectedA
 
 $env:PATH = "$(Split-Path -Parent $NodePath);$env:PATH"
 $env:PRODUCTION_AGENT = 'codex-supervisor'
+$env:WASSUP_DOC_HOST_START_LAUNCH_ID = [Guid]::NewGuid().ToString('D')
+$env:WASSUP_DOC_HOST_START_TASK_NAME = "WassupDoc-Autopilot-$($WorkspaceId.Substring(0,16))"
+$env:WASSUP_DOC_HOST_START_WORKSPACE_ID = $WorkspaceId
+$env:WASSUP_DOC_HOST_START_LAUNCHED_AT = [DateTimeOffset]::Now.ToString('o')
 Set-Location -LiteralPath $resolvedWorkspace
 & $NpmPath run autopilot -- --watch
 $code = $LASTEXITCODE

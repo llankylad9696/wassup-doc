@@ -5,6 +5,7 @@ import {spawnSync} from "node:child_process";
 import {evaluateCurrentProductionPromotion} from "../production_promotion_gate.mjs";
 import {loadCompletedProductionJobs,validateProductionProofJob} from "./production_proof.mjs";
 import {readProductionEngineIdentity} from "./production_proof.mjs";
+import {verifyHostStartAcceptanceReceipt} from "./host_start_continuity.mjs";
 
 export const BUILD1_GOAL_COMPLETION_GATE = "build1-full-goal-completion-v1";
 export const BUILD1_GOAL_COMPLETION_GUARD = "BUILD1_GOAL_COMPLETION_GUARD_V1";
@@ -23,7 +24,7 @@ const REAL_CANARY_EPISODE=`EP${String(2).padStart(3,"0")}`;
 // the semantic acceptance condition they name. Each acceptance kind must eventually register a
 // code-owned deterministic verifier that recomputes its condition from authoritative state. Until
 // then the whole-goal gate remains deliberately incomplete rather than allowing self-attestation.
-const DETERMINISTIC_ACCEPTANCE_VERIFIERS=Object.freeze({});
+const DETERMINISTIC_ACCEPTANCE_VERIFIERS=Object.freeze({"host-start-continuity-proof":verifyHostStartAcceptanceReceipt});
 
 const stable=value=>{
   if(Array.isArray(value)) return value.map(stable);
@@ -113,6 +114,11 @@ export function validateBuild1AcceptanceReceipt(root,relative,{kind,head}={}){
   }
   if(kind&&!Object.prototype.hasOwnProperty.call(DETERMINISTIC_ACCEPTANCE_VERIFIERS,kind)) {
     failures.push(`${relative} has no registered deterministic verifier for acceptance kind ${kind}; self-attested PASS receipts are non-authoritative`);
+  } else if(kind) {
+    try {
+      const verified=DETERMINISTIC_ACCEPTANCE_VERIFIERS[kind](root,{doc,head});
+      if(!verified?.ok) failures.push(...(verified?.failures||[`${relative} deterministic verifier failed`]));
+    } catch(error) { failures.push(`${relative} deterministic verifier failed: ${error.message}`); }
   }
   return {ok:failures.length===0,failures,doc,file:norm(path.relative(root,file))};
 }

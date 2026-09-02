@@ -57,6 +57,10 @@ try{
   const selfAttested=validateBuild1AcceptanceReceipt(temp,receiptRel,{kind:"fixture-kind",head});
   assert.equal(selfAttested.ok,false,"a model-authored PASS receipt plus matching local hashes is not deterministic completion authority");
   assert.ok(selfAttested.failures.some(reason=>/no registered deterministic verifier/.test(reason)));
+  fs.writeFileSync(receiptFile,JSON.stringify({schemaVersion:1,status:"PASS",kind:"host-start-continuity-proof",gitHead:head,checks:[{id:"claimed-host-start",status:"PASS"}],evidence:[{path:evidenceRel,sha256:digest}],launchId:"fabricated",taskName:"fabricated",hostBootId:"fabricated"},null,2));
+  const fakeHost=validateBuild1AcceptanceReceipt(temp,receiptRel,{kind:"host-start-continuity-proof",head});
+  assert.equal(fakeHost.ok,false,"a locally fabricated host-start PASS receipt cannot satisfy the registered live Windows verifier");
+  assert.ok(fakeHost.failures.some(reason=>/startup|host-start|scheduled task|reconciliation|watcher/i.test(reason)),"host-start verifier reports a machine-state failure rather than trusting receipt prose");
   fs.appendFileSync(evidenceFile,"tamper");
   assert.equal(validateBuild1AcceptanceReceipt(temp,receiptRel,{kind:"fixture-kind",head}).ok,false,"stale hash-bound acceptance evidence must fail closed");
 }finally{fs.rmSync(temp,{recursive:true,force:true});}

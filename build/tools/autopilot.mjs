@@ -14,6 +14,7 @@ import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 import { runWithS15RestoredResidualPreflight } from "./lib/autopilot_s15_restored_residual_preflight.mjs";
 import { build1QualificationFixtureReasoningResult } from "./lib/build1_qualification_fixture_reasoning.mjs";
 import { consumeBuild1QualificationPackageFault } from "./lib/build1_qualification_faults.mjs";
+import { writeObservedHostStartEvidence } from "./lib/host_start_continuity.mjs";
 const fileHash=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
 const preflightClassification=root=>{try{const result=JSON.parse(fs.readFileSync(path.join(root,"build","preflight_result.json"),"utf8"));return result?.status==="FAIL"&&["credential-blocked","maintenance-required","episode-repairable"].includes(result.classification)?result.classification:null;}catch{return null;}};
 export function startupFingerprint({root,jobDir,job,policy,gate}) {
@@ -152,7 +153,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   const supervisor=new AutopilotSupervisor({root,executor:createAutopilotExecutor({root}),reasoningAdapter:createReasoningAdapter({root})});
   if(canary){ const result=runBoundedCanary({supervisor,stopBefore:value("--stop-before"),maxStages:value("--max-stages")||Number.MAX_SAFE_INTEGER}); console.log(JSON.stringify(result)); process.exitCode=["failed","no-progress"].includes(result.status)?1:0; }
   else {
-  let initialResult; do { initialResult=runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}}); console.log(JSON.stringify(initialResult)); if(!watch||WATCH_STOP_STATUSES.includes(initialResult.status))break; } while(false);
+  let initialResult; do { initialResult=runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}}); if(watch) writeObservedHostStartEvidence({root,initialResult}); console.log(JSON.stringify(initialResult)); if(!watch||WATCH_STOP_STATUSES.includes(initialResult.status))break; } while(false);
   if(watch&&!WATCH_STOP_STATUSES.includes(initialResult?.status)){ const schedule=(delay=15000)=>setTimeout(()=>{let result;try{result=runAutopilotWithPreflight({supervisor,options:{dryRun:false,relinquishOnEngineNotReady:true}});console.log(JSON.stringify(result));}catch(error){console.error(error.message);result={status:"watch-error"};}if(WATCH_STOP_STATUSES.includes(result?.status))return;schedule(watchDelayFor(result));},delay); schedule(watchDelayFor(initialResult)); }
   }
 }

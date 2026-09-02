@@ -30,6 +30,14 @@ The task name is derived from a SHA-256 identity of the canonical workspace path
 
 Re-running install against an exact healthy task is a no-op. The installer never force-overwrites a same-name foreign or drifted task. Uninstall is idempotent for an absent task and refuses deletion unless the task still carries this workspace's ownership marker and current-user principal. `status` reports scheduler state/last result without changing registration.
 
+Passing the structural startup tests is not host acceptance. After an actual Windows logon/reboot launch, the real watcher writes an immutable current-boot receipt only after its first canonical supervisor reconciliation returns. With the scheduled watcher still running, accept that observed launch from the canonical `Build-1` checkout with:
+
+```powershell
+npm.cmd run autopilot:startup:accept
+```
+
+The acceptance command does not modify Task Scheduler or production jobs. It writes `build/runtime/acceptance/build1-goal/host-start-continuity.json` only after independently verifying the live repo-owned task, an observed scheduler run time, the current boot generation, exact Git HEAD, the immutable reconciliation receipt, and the still-live watcher PID. A synthetic/test receipt or a merely healthy-but-never-run task cannot satisfy the goal gate.
+
 The trigger is **after that Windows user logs on**, not a pre-logon machine service. No administrator credential or stored password is part of this contract. Boot-generation supervisor lease fencing remains authoritative once the watcher starts: this startup mechanism only creates the missing process-launch edge after reboot/logon.
 
 ## Linux and Codespaces boundary
