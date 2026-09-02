@@ -32,6 +32,10 @@ function fixtureRoot({semanticReject = false, transportFailure = false, differen
   copyTree(root, "build/intelligence");
   copyTree(root, "build/style_profiles");
   copyTree(root, "build/tools/llm_review_media.mjs");
+  // llm_review_media now imports the exact qualification-only fixture reviewer, whose
+  // activation resolver lives beside the campaign runner. Keep this disposable checkout
+  // module-complete even though the ordinary exact-review fixture is not qualification-active.
+  copyTree(root, "build/tools/build1_qualification_campaign.mjs");
   copyTree(root, "node_modules/undici");
   // The image-only fixture never enters Gemini Live. Keep the disposable runtime focused and avoid
   // pulling the Live SDK's transitive auth/WebSocket tree into each temporary copy.
