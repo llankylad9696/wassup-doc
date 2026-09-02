@@ -31,7 +31,7 @@ try {
 
   fs.rmSync(path.join(root, BRIEFING_ACK_PATH), { force: true });
   fs.mkdirSync(path.join(root, BRIEFING_ACK_PATH));
-  assert.throws(() => writeBriefingAcknowledgement(root, { productionMode, creativeContract }), /EISDIR|directory|exist/i);
+  assert.throws(() => writeBriefingAcknowledgement(root, { productionMode, creativeContract }), /EISDIR|EPERM|directory|exist/i);
   assert.equal(fs.readdirSync(path.join(root, "build")).some(name => name.endsWith(".tmp")), false);
   console.log("briefing acknowledgement tests PASS");
 } finally {
