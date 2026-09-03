@@ -20,6 +20,16 @@ const put = (root, relative, value) => {
 };
 const temp = label => fs.mkdtempSync(path.join(os.tmpdir(), `${label}-`));
 const clean = root => fs.rmSync(root, {recursive: true, force: true});
+const seedProfilePack = (root, channelName = "Portable Submit Channel") => {
+  const profile = put(root, "production/CHANNEL_PROFILE.md", `# Channel profile\n\n- Name: ${channelName}\n- Format: portable test\n`);
+  const intelligence = put(root, "build/intelligence/channel_profile.json", JSON.stringify({niche_id:"portable-submit",domain_strategy:"portable-submit",format_id:"fixture",audience:{language:"en",region:"ZZ"}}));
+  const receipt = {
+    schemaVersion:1,kind:"profile-pack-workspace-initialization",realCanaryProof:false,packId:"portable-submit-pack",channelId:"portable-submit-channel",channelName,packSha256:"a".repeat(64),sourceLabel:"test",creativeContractSha256:"b".repeat(64),initializedAt:"2026-09-03T00:00:00.000Z",
+    outputs:[{path:"build/intelligence/channel_profile.json",sha256:sha(intelligence)},{path:"production/CHANNEL_PROFILE.md",sha256:sha(profile)}],
+  };
+  put(root, "build/intelligence/profile_pack_receipt.json", `${JSON.stringify(receipt,null,2)}\n`);
+  return receipt;
+};
 const policy = {intakeRoot:"production/inbox", activeRoot:"production/jobs", completedRoot:"production/completed", retryLimit:3, noProgressLimit:2, leaseTimeoutSeconds:30};
 
 const packageJson = JSON.parse(fs.readFileSync(path.join(repo, "package.json"), "utf8").replace(/^\uFEFF/, ""));
@@ -34,6 +44,7 @@ assert.match(operatorSource, /\["run-once",\s*"refresh-cursor"\]/, "publisher do
 {
   const root = temp("production-submit-explicit");
   try {
+    seedProfilePack(root);
     const audioBytes = Buffer.from([0, 1, 2, 3, 4, 255, 128, 64]);
     const scriptBytes = Buffer.from("Portable production script. ".repeat(30));
     const audio = put(root, "source/final.mp3", audioBytes);
@@ -75,6 +86,7 @@ assert.match(operatorSource, /\["run-once",\s*"refresh-cursor"\]/, "publisher do
 {
   const root = temp("production-submit-autoepisode");
   try {
+    seedProfilePack(root);
     const audio = put(root, "source/final.mp3", "audio-no-episode");
     const script = put(root, "source/final.txt", "Final script text. ".repeat(40));
     const receipt = publishProductionJob({root, jobId:"portable-auto-episode", audio, script});
@@ -90,6 +102,7 @@ assert.match(operatorSource, /\["run-once",\s*"refresh-cursor"\]/, "publisher do
 {
   const root = temp("production-submit-collision");
   try {
+    seedProfilePack(root);
     const audio = put(root, "source/final.mp3", "audio-collision");
     const script = put(root, "source/final.md", "Collision script. ".repeat(40));
     publishProductionJob({root, jobId:"duplicate-job", episode:"EP777", audio, script});
@@ -106,6 +119,9 @@ assert.match(operatorSource, /\["run-once",\s*"refresh-cursor"\]/, "publisher do
   try {
     const audio = put(root, "source/final.mp3", "audio-validation");
     const script = put(root, "source/final.md", "Validation script. ".repeat(40));
+    assert.throws(() => publishProductionJob({root, jobId:"valid-job", audio, script}), /valid initialized ProfilePack/, "publisher refuses to create an inbox job before channel/ProfilePack provenance is initialized");
+    assert.equal(fs.existsSync(path.join(root, "production/inbox")), false, "missing ProfilePack refusal creates no inbox state");
+    seedProfilePack(root);
     for (const jobId of ["../escape", "..\\escape", "a.b", "x", "/absolute"]) {
       assert.throws(() => validateProductionJobSubmission({jobId, audio, script}), /jobId/);
     }
@@ -124,6 +140,7 @@ assert.match(operatorSource, /\["run-once",\s*"refresh-cursor"\]/, "publisher do
 {
   const root = temp("production-submit-cli");
   try {
+    seedProfilePack(root);
     const audio = put(root, "source/final.mp3", "audio-cli");
     const script = put(root, "source/final.md", "CLI script. ".repeat(60));
     const cli = path.join(repo, "build/tools/production_submit.mjs");

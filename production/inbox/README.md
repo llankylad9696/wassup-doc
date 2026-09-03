@@ -1,6 +1,13 @@
 # Autopilot intake
 
-Submit a production job through the channel-neutral publisher instead of hand-authoring the inbox directory:
+Initialize and verify the workspace ProfilePack first; the publisher fails closed if its hash-bound channel provenance receipt is missing or stale. Then submit a production job through the channel-neutral publisher instead of hand-authoring the inbox directory:
+
+```text
+npm run profilepack:init -- <profile-pack.json>
+npm run profilepack:verify
+```
+
+Then publish the exact local inputs:
 
 ```text
 npm run production:submit -- --job-id <stable-id> [--episode EP###] --audio "C:\path\final.mp3" --script "C:\path\final.md"

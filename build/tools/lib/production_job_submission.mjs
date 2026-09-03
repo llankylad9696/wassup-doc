@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {validateProfilePackReceipt} from "./profile_pack.mjs";
 
 const JOB_ID_RE = /^[a-z0-9][a-z0-9_-]{2,80}$/i;
 const EPISODE_RE = /^EP\d{3,}$/i;
@@ -57,6 +58,8 @@ export function publishProductionJob({
 } = {}) {
   const input = validateProductionJobSubmission({jobId, episode, audio, script});
   const workspace = path.resolve(root);
+  const profilePack = validateProfilePackReceipt(workspace);
+  if (!profilePack.ok) throw new Error(`production job submission requires a valid initialized ProfilePack before publication: ${profilePack.errors.join("; ")}`);
   const inbox = path.join(workspace, "production", "inbox");
   const target = path.join(inbox, input.jobId);
   fs.mkdirSync(inbox, {recursive: true});
