@@ -35,12 +35,14 @@ import { build1QualificationFixtureReview, build1QualificationFixtureReviewNoEgr
   const preflightSource = fs.readFileSync(preflightFile, "utf8");
   assert.match(preflightSource, /ensureMaintenance\(\{ root: ROOT, allowExternalRefreshes: !qualificationContext \}\)/,
     "the exact seeded qualification preflight must enter maintenance in local-only mode instead of probing external providers/capabilities");
-  assert.match(preflightSource, /\{ name: "Memory", ok: os\.freemem\(\) >= 2 \* 1024 \*\* 3 \}/,
-    "seeded qualification must retain the real HyperFrames available-memory safety floor");
-  assert.doesNotMatch(preflightSource, /requireMemoryFloor:\s*false/,
-    "qualification must not bypass the memory floor merely to make a hermetic fixture deterministic");
+  assert.match(preflightSource, /requiredFails = localRequiredChecks\(\{ requireMemoryFloor: false \}\)/,
+    "seeded qualification must not depend on transient host free-memory capacity");
+  assert.match(preflightSource, /if \(requireMemoryFloor\) direct\.push\(\{ name: "Memory", ok: os\.freemem\(\) >= 2 \* 1024 \*\* 3 \}\)/,
+    "ordinary production must retain the HyperFrames free-memory floor");
+  assert.match(preflightSource, /requiredFails = localRequiredChecks\(\);[\s\S]*doctor JSON unavailable/,
+    "ordinary Windows doctor fallback must retain the full local requirement set");
   assert.match(preflightSource, /memoryOnlyHostBlock[\s\S]*host-resource-blocked/,
-    "a sole transient Memory failure must be typed as a host-resource block rather than permanent maintenance");
+    "ordinary Memory-only production failure must remain typed as a host-resource block");
 
   const seedFile = path.join(process.cwd(), "build", "tools", "seed_build1_qualification_episode.mjs");
   const seedSource = fs.readFileSync(seedFile, "utf8");

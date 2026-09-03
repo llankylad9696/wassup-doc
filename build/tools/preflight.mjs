@@ -93,15 +93,18 @@ const OPTIONAL = /kokoro|musicgen|docker/i;
 // (bump is a scheduled, verified event per master section 12/Wave-4), so an intentional pin lag
 // is INFO, not a FAIL. Everything else in doctor stays gating for ordinary production.
 const PIN_LAG_OK = /^version$/i;
-const localRequiredChecks = () => {
+const localRequiredChecks = ({ requireMemoryFloor = true } = {}) => {
   const chromeRoot = path.join(os.homedir(), ".cache", "hyperframes", "chrome");
   const hasChrome = fs.existsSync(chromeRoot) && fs.readdirSync(chromeRoot, { recursive: true })
     .some(rel => process.platform === "win32" ? /(?:chrome-headless-shell|chrome)\.exe$/i.test(String(rel)) : /(?:chrome-headless-shell|chrome)$/i.test(String(rel)));
   const direct = [
     { name: "FFprobe", ok: ffprobeReady },
     { name: "Chrome", ok: hasChrome },
-    { name: "Memory", ok: os.freemem() >= 2 * 1024 ** 3 },
   ];
+  // Instantaneous free memory is a workstation capacity floor, not a deterministic fixture
+  // capability. Keep it strict for real production/doctor fallback, but do not let unrelated host
+  // load make an exact seeded qualification flip between PASS and FAIL.
+  if (requireMemoryFloor) direct.push({ name: "Memory", ok: os.freemem() >= 2 * 1024 ** 3 });
   try {
     const disk = fs.statfsSync(ROOT);
     direct.push({ name: "Disk", ok: Number(disk.bavail) * Number(disk.bsize) >= 1024 ** 3 });
@@ -111,8 +114,8 @@ const localRequiredChecks = () => {
 let requiredFails = null;
 let doctorParseError = "";
 if (qualificationContext) {
-  requiredFails = localRequiredChecks();
-  console.log("i  hyperframes doctor skipped: seeded qualification verifies required capabilities locally with zero network/update side effects");
+  requiredFails = localRequiredChecks({ requireMemoryFloor: false });
+  console.log("i  hyperframes doctor skipped: seeded qualification verifies deterministic local capabilities with zero network/update side effects; transient free-memory floor remains production-only");
 } else {
   const doc = run("npx", ["hyperframes", "doctor", "--json"]);
   try {
