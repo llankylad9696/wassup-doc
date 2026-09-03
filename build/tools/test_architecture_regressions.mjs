@@ -66,6 +66,7 @@ assert(GATE_FILES_HARDCODED.includes("build/approved_designed_assets.json"),"use
 assert(GATE_FILES_HARDCODED.includes("build/config/media_review_policy.json"),"executable media-review breadth policy must be HARDCODED");
 assert(GATE_FILES_HARDCODED.includes("build/config/provider_capabilities.json"),"provider capability/pricing policy must be HARDCODED");
 for(const intakeControlPlane of ["build/tools/lib/episode_intake.mjs","build/tools/test_episode_intake.mjs","build/tools/test_startup_reconcile.mjs"])assert(GATE_FILES_HARDCODED.includes(intakeControlPlane),`${intakeControlPlane} controls intake safety and must be HARDCODED`);
+for(const jobSubmissionControl of ["build/tools/lib/production_job_submission.mjs","build/tools/production_submit.mjs","build/tools/test_fresh_production_job_bootstrap.mjs"])assert(GATE_FILES_HARDCODED.includes(jobSubmissionControl),`${jobSubmissionControl} controls atomic production inbox publication and must be HARDCODED`);
 assert(GATE_FILES_HARDCODED.includes("build/tools/test_phase35_defect004.mjs"),"Defect 004 persistent-supervisor correctness proof must be HARDCODED");
 assert(GATE_FILES_HARDCODED.includes("build/tools/test_phase35_defect006.mjs"),"Defect 006 recovery correctness proof must be HARDCODED");
 assert(GATE_FILES_HARDCODED.includes("build/tools/test_phase35_defect008.mjs"),"Defect 008 correctness proof must be HARDCODED");

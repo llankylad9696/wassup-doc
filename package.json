@@ -27,6 +27,7 @@
     "operator:ui:accept": "node build/tools/operator_ui_acceptance.mjs",
     "profilepack:validate": "node build/tools/profile_pack.mjs validate",
     "profilepack:init": "node build/tools/profile_pack.mjs init",
+    "production:submit": "node build/tools/stage_runner.mjs production-job-submit --next \"persistent supervisor may claim the atomically published job\" -- node build/tools/production_submit.mjs",
     "profilepack:verify": "node build/tools/profile_pack.mjs verify",
     "profilepack:canary": "node build/tools/profile_pack.mjs canary",
     "profilepack:accept": "node build/tools/profile_pack_acceptance.mjs accept",

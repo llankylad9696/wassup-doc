@@ -198,6 +198,9 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/autopilot.mjs",
   "build/tools/lib/autopilot_supervisor.mjs",
   "build/tools/test_autopilot_supervisor.mjs",
+  "build/tools/production_submit.mjs",
+  "build/tools/lib/production_job_submission.mjs",
+  "build/tools/test_fresh_production_job_bootstrap.mjs",
   // Host-start continuation is a separate trust boundary from lease recovery. These files decide
   // whether Windows may launch the canonical persistent supervisor after logon, what workspace and
   // runtime it may execute, and whether a same-name scheduled task is repo-owned or foreign.
