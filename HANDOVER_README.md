@@ -27,7 +27,8 @@ Therefore the release has two separate completion claims:
 1. **Repository integration-ready:** exact branch head passes the hosted matrix and the local
    workstation checks described below.
 2. **Live production-proven:** the preserved EP002 runtime resumes through canonical S15, reaches
-   verified S30, and subsequent real episodes complete without manual hidden-state surgery.
+   verified S30 on the exact current protected engine with Grocery Verdict channel identity and no
+   manual hidden-state surgery.
 
 Do not claim the second merely because the first is green.
 
@@ -388,12 +389,17 @@ git push origin main
 
 Never roll back by deleting runtime evidence, weakening a gate or hand-editing state.
 
-## 15. Long-term production-proven threshold
+## 15. Final real-production threshold — 2026-09-03 user override
 
-One successful EP002 completion proves this release against the repaired incident. Platform-level
-`PRODUCTION_PROVEN` status remains stricter: complete at least three real episodes across at least two
-channel/context configurations with no hidden manual state edits, false completion, unbounded retry,
-normal-source code edits or accepted-progress regression.
+Grocery Verdict / EP002 is the **only** real production lane required for Build-1 final acceptance.
+The qualifying EP002 proof must be prospective, complete through S30, bound to Grocery Verdict, and
+match the exact current protected engine fingerprint/manifest commit with no hidden manual state
+edits, false completion, unbounded retry, normal-source code edits or accepted-progress regression.
+
+The former three-real-episode/two-real-context threshold and new-real-channel/ProfilePack canary
+requirement are superseded. Generic portability is still required, but it is demonstrated through
+EP901-EP905 synthetic/fixture campaigns plus generic cross-context/ProfilePack mechanism regressions;
+qualification evidence must never be relabeled as real production proof.
 
 ## S15-S30 release qualification and workstation acceptance
 

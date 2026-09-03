@@ -2,10 +2,13 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {AutopilotSupervisor, createNpmPackageLauncher} from "./autopilot_supervisor.mjs";
-import {evaluateCurrentProductionPromotion} from "../production_promotion_gate.mjs";
+import {evaluateExactRealEpisodeProof, loadCompletedProductionJobs, readProductionEngineIdentity} from "./production_proof.mjs";
 import {validateProfilePackReceipt} from "./profile_pack.mjs";
 import {channelPerformanceDecisionContext, CHANNEL_PERFORMANCE_LEDGER} from "./channel_performance_learning.mjs";
 import {redactSecretText} from "./secret_redaction.mjs";
+
+export const OPERATOR_REAL_EPISODE = "EP002";
+export const OPERATOR_REAL_CHANNEL = "Grocery Verdict";
 
 const stable = value => Array.isArray(value) ? value.map(stable) : value && typeof value === "object"
   ? Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value;
@@ -65,7 +68,27 @@ function safeJob(row) {
   };
 }
 
-export function projectOperatorState({root = process.cwd(), now = () => new Date().toISOString(), promotionEvaluator = evaluateCurrentProductionPromotion} = {}) {
+export function evaluateOperatorRealAcceptance({root = process.cwd()} = {}) {
+  const currentEngine = readProductionEngineIdentity(root);
+  const proof = evaluateExactRealEpisodeProof(loadCompletedProductionJobs(root), currentEngine, {episode: OPERATOR_REAL_EPISODE, channelName: OPERATOR_REAL_CHANNEL});
+  const failures = proof.ok ? [] : proof.checked.length
+    ? proof.checked.flatMap(row => row.errors.map(error => `${row.jobId || OPERATOR_REAL_EPISODE}: ${error}`))
+    : [`no valid completed ${OPERATOR_REAL_CHANNEL} ${OPERATOR_REAL_EPISODE} proof exists on the exact current protected engine`];
+  return {
+    schemaVersion: 1,
+    status: proof.ok ? "GROCERY_EP002_EXACT_ENGINE_ELIGIBLE" : "NOT_YET_PROVEN",
+    eligible: proof.ok,
+    episode: OPERATOR_REAL_EPISODE,
+    channel: OPERATOR_REAL_CHANNEL,
+    currentEngine: currentEngine ? {manifestAligned: currentEngine.manifestAligned === true, manifestCommit: currentEngine.manifestCommit || null, fingerprint: currentEngine.universalFilesSha256 || null} : null,
+    checked: proof.checked,
+    passed: proof.passed,
+    failures,
+    truthBoundary: "Operator mutation eligibility is bound only to completed Grocery Verdict EP002 prospective proof on the exact current protected engine. Synthetic portability qualification and other real channels never satisfy this activation gate.",
+  };
+}
+
+export function projectOperatorState({root = process.cwd(), now = () => new Date().toISOString(), realAcceptanceEvaluator = evaluateOperatorRealAcceptance} = {}) {
   const supervisor = new AutopilotSupervisor({root, executor: {}, reasoningAdapter: {}, instanceId: "operator-read-model"});
   const inspection = supervisor.inspectJobs({includeCompleted: true});
   const represented = new Set(inspection.jobs.map(row => path.resolve(row.jobDir)));
@@ -75,7 +98,7 @@ export function projectOperatorState({root = process.cwd(), now = () => new Date
   const journal = maybeJson(path.join(root, "build/stage_journal.json"));
   const profile = maybeJson(path.join(root, "build/intelligence/channel_profile.json"));
   const profileReceiptCheck = validateProfilePackReceipt(root);
-  const promotion = promotionEvaluator({root});
+  const realAcceptance = realAcceptanceEvaluator({root});
   let performance = null;
   if (profileReceiptCheck.ok && fs.existsSync(path.join(root, ...CHANNEL_PERFORMANCE_LEDGER.split("/")))) {
     try { performance = channelPerformanceDecisionContext({root, channelId: profileReceiptCheck.receipt.channelId}); }
@@ -102,7 +125,7 @@ export function projectOperatorState({root = process.cwd(), now = () => new Date
       intelligence: profile ? {nicheId: profile.niche_id || null, domainStrategy: profile.domain_strategy || null, formatId: profile.format_id || null, language: profile.audience?.language || null, region: profile.audience?.region || null} : null,
       performance,
     },
-    productionPromotion: {status: promotion.status, eligible: promotion.eligible === true, counts: promotion.counts, failures: promotion.failures || []},
+    realProductionAcceptance: {status: realAcceptance.status, eligible: realAcceptance.eligible === true, episode: realAcceptance.episode || OPERATOR_REAL_EPISODE, channel: realAcceptance.channel || OPERATOR_REAL_CHANNEL, currentEngine: realAcceptance.currentEngine || null, passed: realAcceptance.passed || null, failures: realAcceptance.failures || []},
   };
   // generatedAt is display metadata, not durable authority. Excluding it keeps the optimistic
   // concurrency token stable while the underlying canonical files are unchanged.
@@ -114,11 +137,11 @@ function unfinished(snapshot) {
   return snapshot.jobs.filter(job => job.location !== "completed" && job.status !== "completed");
 }
 
-export function planOperatorCommand({root = process.cwd(), request, promotionEvaluator = evaluateCurrentProductionPromotion} = {}) {
+export function planOperatorCommand({root = process.cwd(), request, realAcceptanceEvaluator = evaluateOperatorRealAcceptance} = {}) {
   if (!request || request.schemaVersion !== 1 || !["run-once", "refresh-cursor"].includes(request.command)) throw new Error("operator command must be schemaVersion=1 and command run-once|refresh-cursor");
-  const snapshot = projectOperatorState({root, promotionEvaluator});
+  const snapshot = projectOperatorState({root, realAcceptanceEvaluator});
   if (!/^[a-f0-9]{64}$/i.test(String(request.expectedSnapshotSha256 || "")) || request.expectedSnapshotSha256 !== snapshot.snapshotSha256) throw new Error("operator command refused because the durable-state snapshot is stale or unbound");
-  if (snapshot.productionPromotion.eligible !== true) throw new Error("operator mutating commands remain disabled until the real production-promotion gate is eligible");
+  if (snapshot.realProductionAcceptance.eligible !== true) throw new Error(`operator mutating commands remain disabled until ${OPERATOR_REAL_CHANNEL} ${OPERATOR_REAL_EPISODE} is proven on the exact current protected engine`);
   const candidates = unfinished(snapshot);
   if (candidates.length !== 1) throw new Error(`operator command requires exactly one unfinished canonical job; found ${candidates.length}`);
   const selected = candidates[0];
@@ -139,8 +162,8 @@ export function planOperatorCommand({root = process.cwd(), request, promotionEva
   };
 }
 
-export function executeOperatorCommand({root = process.cwd(), request, promotionEvaluator = evaluateCurrentProductionPromotion, launcher = null} = {}) {
-  const plan = planOperatorCommand({root, request, promotionEvaluator});
+export function executeOperatorCommand({root = process.cwd(), request, realAcceptanceEvaluator = evaluateOperatorRealAcceptance, launcher = null} = {}) {
+  const plan = planOperatorCommand({root, request, realAcceptanceEvaluator});
   const runner = launcher || createNpmPackageLauncher({root, stdio: "pipe"});
   const result = runner.run({packageScript: plan.invocation.packageScript, argv: plan.invocation.argv});
   const safe = value => redactSecretText(String(value || "")).slice(0, 4000);

@@ -31,22 +31,25 @@ assert.equal(registry.pipeline.executionMapIsAuthority, true);
 assert.equal(registry.pipeline.offlineContractState, "TESTED");
 assert.equal(registry.pipeline.fullEpisodeProductionState, "NOT_YET_PROVEN", "offline tests must not be mislabeled as a completed real S01-S30 episode");
 assert.deepEqual(registry.pipeline.requiredProofBeforeProductionProven, {
-  completeEpisodes: 3,
-  distinctContexts: 2,
+  completeEpisodes: 1,
+  episode: "EP002",
+  channel: "Grocery Verdict",
+  exactProtectedEngineRequired: true,
   manualStateEdits: 0,
   normalSourceEdits: 0,
   unboundedRetries: 0,
   falseCompletion: 0,
   acceptedProgressRegression: 0,
-}, "PRODUCTION_PROVEN threshold must remain three real episodes/two contexts with zero integrity exceptions");
+}, "final real threshold must remain Grocery Verdict EP002 on the exact protected engine with zero integrity exceptions");
 assert.deepEqual(registry.pipeline.promotionGate, {
-  command: "npm run proof:production",
+  command: "npm run goal:status",
+  requiredRow: "real-ep002-s0-s30",
   evidenceRoot: "production/completed",
   prospectiveEvidenceRequired: true,
   syntheticQualificationAccepted: false,
   mutatesLifecycleState: false,
-}, "promotion gate must remain prospective, synthetic-excluding, and observational");
-assert.equal(pkg.scripts?.["proof:production"], "node build/tools/production_promotion_gate.mjs", "production proof must be package-reachable through the protected evaluator");
+}, "final real gate must remain Grocery Verdict EP002-specific, prospective, synthetic-excluding, and observational");
+assert.equal(pkg.scripts?.["goal:status"], "node build/tools/build1_goal_completion_gate.mjs", "final real proof row must be package-reachable through the protected whole-goal evaluator");
 assert.equal(registry.capabilities["semantic-frame-qa-s27"].state, "TESTED", "S27 semantic QA is implemented/tested, not a deferred capability");
 
 // Portability foundations that are already code-backed must not be mislabeled as the future
@@ -55,14 +58,18 @@ assert.equal(registry.capabilities["semantic-frame-qa-s27"].state, "TESTED", "S2
 for (const id of ["domain-strategy-dispatch", "resolved-creative-contract", "style-profile-registry", "multilingual-language-routing", "spatial-visual-policy", "cross-context-portability"]) {
   assert.equal(registry.capabilities[id].state, "TESTED", `${id} is an installed/tested V1 foundation, not a merely declared future idea`);
 }
+assert.equal(registry.capabilities["cross-context-portability"].activation, "QUALIFICATION_ONLY_EP901_EP905", "generic multi-context portability must remain qualification-only rather than becoming another real-channel gate");
+assert.equal(registry.capabilities["cross-context-portability"].productionProven, false);
 assert.equal(registry.capabilities["profilepack-new-channel-bootstrap"].state, "TESTED");
-assert.equal(registry.capabilities["profilepack-new-channel-bootstrap"].activation, "REAL_NEW_CHANNEL_CANARY_REQUIRED");
+assert.equal(registry.capabilities["profilepack-new-channel-bootstrap"].activation, "GENERIC_MECHANISM_TESTED");
+assert.match(registry.capabilities["profilepack-new-channel-bootstrap"].note, /does not require a new real channel/i);
 assert.equal(registry.capabilities["channel-performance-learning"].state, "TESTED");
 assert.equal(registry.capabilities["channel-performance-learning"].activation, "REAL_ANALYTICS_INPUT_ACCEPTANCE_REQUIRED");
 assert.equal(registry.capabilities["adaptive-creative-director"].state, "TESTED");
 assert.equal(registry.capabilities["adaptive-creative-director"].activation, "POST_V1_MEASURED_CANARY_GATED");
 assert.equal(registry.capabilities["operator-control-backend"].state, "TESTED");
-assert.equal(registry.capabilities["operator-control-backend"].activation, "POST_PRODUCTION_PROOF_CANARY_GATED");
+assert.equal(registry.capabilities["operator-control-backend"].activation, "GROCERY_EP002_EXACT_ENGINE_GATED");
+assert.match(registry.capabilities["operator-control-backend"].note, /Grocery Verdict EP002.*exact current protected engine/i);
 assert.equal(registry.capabilities["operator-read-model-ui"].state, "TESTED", "operator UI contract is implemented/tested but live adoption remains a separate acceptance condition");
 assert.equal(registry.capabilities["operator-read-model-ui"].activation, "DETERMINISTIC_HEADLESS_BROWSER_ACCEPTANCE_REQUIRED");
 assert.equal(registry.capabilities["operator-read-model-ui"].productionProven, false, "unit/UI contract tests may never self-promote the operator surface");

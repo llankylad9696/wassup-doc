@@ -247,12 +247,23 @@ for(const [name,command] of Object.entries(scripts))if(!/stage_runner\.mjs/.test
 assert.equal(scripts["goal:status"],"node build/tools/build1_goal_completion_gate.mjs","whole-project completion status must remain a direct, side-effect-free deterministic gate rather than a production stage");
 for(const file of ["build/tools/lib/build1_goal_completion.mjs","build/tools/build1_goal_completion_gate.mjs","build/tools/test_build1_goal_completion_gate.mjs"])
   assert(GATE_FILES_HARDCODED.includes(file),`Goal completion authority must remain HARDCODED-protected: ${file}`);
-const build1GoalSource=read("build/tools/lib/build1_goal_completion.mjs");
+const build1GoalSource=read("build/tools/lib/build1_goal_completion.mjs"),productionProofSource=read("build/tools/lib/production_proof.mjs");
 assert(build1GoalSource.includes('BUILD1_REAL_CHANNEL_NAME = "Grocery Verdict"'),"terminal Build-1 real-production authority must remain explicitly Grocery Verdict-bound");
-assert(/evaluateBuild1RealEp002Proof/.test(build1GoalSource)&&/engineFingerprint===currentEngine\.universalFilesSha256/.test(build1GoalSource)&&/engineCommit===currentEngine\.manifestCommit/.test(build1GoalSource),"terminal Grocery Verdict EP002 proof must remain exact-current-engine bound");
+assert(/evaluateBuild1RealEp002Proof/.test(build1GoalSource)&&/evaluateExactRealEpisodeProof/.test(build1GoalSource),"terminal Grocery Verdict EP002 row must use the shared exact real-episode proof selector");
+assert(/engineFingerprint===currentEngine\.universalFilesSha256/.test(productionProofSource)&&/engineCommit===currentEngine\.manifestCommit/.test(productionProofSource),"shared real-episode proof selector must remain exact-current-engine bound");
 assert(!/row\("production-proof-3-real-2-contexts"/.test(build1GoalSource),"terminal Build-1 goal must not reintroduce a three-real-episode/multi-real-channel obligation");
 assert(!/row\("profilepack-new-channel-real-proof"/.test(build1GoalSource),"terminal Build-1 goal must not require a second real channel/ProfilePack canary");
 assert(/live CTR\/AVD evidence must belong to/.test(build1GoalSource),"terminal CTR/AVD acceptance must remain Grocery Verdict-bound while the generic performance backend stays reusable");
+const operatorControlSource=read("build/tools/lib/operator_control.mjs"),operatorUiSource=read("build/tools/lib/operator_ui.mjs"),readinessRegistry=JSON.parse(read("build/audit/production_readiness_registry.json"));
+assert(!/evaluateCurrentProductionPromotion|productionPromotion/.test(operatorControlSource),"operator mutation authority must not retain the legacy three-real/two-context promotion dependency");
+assert(/OPERATOR_REAL_EPISODE = "EP002"/.test(operatorControlSource)&&/OPERATOR_REAL_CHANNEL = "Grocery Verdict"/.test(operatorControlSource)&&/evaluateExactRealEpisodeProof/.test(operatorControlSource),"operator mutation authority must remain Grocery Verdict EP002 exact-engine bound through the protected proof selector");
+assert(/realProductionAcceptance/.test(operatorUiSource)&&!/real production-promotion eligibility/.test(operatorUiSource),"operator UI must consume Grocery-only real acceptance rather than the retired multi-real promotion gate");
+assert.equal(readinessRegistry.pipeline.requiredProofBeforeProductionProven.completeEpisodes,1,"readiness registry must require only one final real production episode");
+assert.equal(readinessRegistry.pipeline.requiredProofBeforeProductionProven.episode,"EP002");
+assert.equal(readinessRegistry.pipeline.requiredProofBeforeProductionProven.channel,"Grocery Verdict");
+assert.equal(Object.prototype.hasOwnProperty.call(readinessRegistry.pipeline.requiredProofBeforeProductionProven,"distinctContexts"),false,"readiness registry must not retain a real multi-context threshold");
+assert.equal(readinessRegistry.capabilities["cross-context-portability"].activation,"QUALIFICATION_ONLY_EP901_EP905","generic cross-context portability must remain qualification-only");
+assert.equal(readinessRegistry.capabilities["profilepack-new-channel-bootstrap"].activation,"GENERIC_MECHANISM_TESTED","ProfilePack remains a reusable mechanism, not a new-real-channel final gate");
 for(const file of ["build/tools/lib/operator_ui_adoption.mjs","build/tools/lib/operator_ui.mjs","build/tools/lib/operator_ui_acceptance.mjs","build/tools/operator_ui.mjs","build/tools/operator_ui_acceptance.mjs","build/tools/test_operator_ui.mjs","build/tools/test_operator_ui_acceptance.mjs"])
   assert(GATE_FILES_HARDCODED.includes(file),`operator UI/adoption truth boundary must remain HARDCODED-protected: ${file}`);
 

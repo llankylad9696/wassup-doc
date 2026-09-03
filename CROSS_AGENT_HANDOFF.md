@@ -60,14 +60,14 @@ The committed pre-integration project state is EP002 at the S15 terminal-quality
 
 ## PRODUCTION-PROOF REQUIREMENT
 
-Do not call the entire engine `PRODUCTION_PROVEN` merely because EP002 closes once. The readiness registry requires three complete real episodes across at least two contexts with:
+**Current user override (2026-09-03): Grocery Verdict / EP002 is the only real production lane for Build-1 final acceptance.** The final real row requires a complete prospective Grocery Verdict EP002 proof on the exact current protected engine with:
 
 - zero manual state edits;
 - zero normal source edits;
 - zero unbounded retries;
 - zero false completion.
 
-At least one subsequent canary should exercise a genuinely different context/domain strategy without universal-engine source edits.
+Do not require, seek, or count another real episode/channel/context for final Build-1 acceptance. Generic channel-to-channel and multi-context portability remains a qualification-only obligation exercised through EP901-EP905 synthetic/fixture campaigns and generic ProfilePack/cross-context mechanism tests. Those fixtures never become real production proof.
 
 ## EXTERNAL REVIEW GATEWAYS
 

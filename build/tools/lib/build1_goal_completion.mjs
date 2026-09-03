@@ -2,8 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {loadCompletedProductionJobs,validateProductionProofJob} from "./production_proof.mjs";
-import {readProductionEngineIdentity} from "./production_proof.mjs";
+import {evaluateExactRealEpisodeProof,loadCompletedProductionJobs,readProductionEngineIdentity} from "./production_proof.mjs";
 import {verifyHostStartAcceptanceReceipt} from "./host_start_continuity.mjs";
 import {validateOperatorUiAdoptionReceipt} from "./operator_ui_adoption.mjs";
 import {verifyHostedExactHeadAcceptanceReceipt} from "./hosted_exact_head_acceptance.mjs";
@@ -140,22 +139,8 @@ function registryState(root){
   try{return readJson(path.join(root,"build","audit","production_readiness_registry.json"));}catch{return null;}
 }
 function stateAtLeast(registry,id,allowed){return allowed.includes(String(registry?.capabilities?.[id]?.state||""));}
-export function evaluateBuild1RealEp002Proof(jobs,currentEngine,{validator=validateProductionProofJob,channelName=BUILD1_REAL_CHANNEL_NAME}={}){
-  const checked=(jobs||[]).filter(job=>String(job?.episode||"").toUpperCase()===REAL_CANARY_EPISODE).map(job=>{
-    const result=validator(job), errors=[...(result?.errors||[])];
-    const proofChannel=String(result?.proof?.context?.channel||"");
-    const currentEngineMatch=Boolean(result?.ok&&currentEngine?.manifestAligned===true&&currentEngine?.universalFilesSha256&&result.engineFingerprint===currentEngine.universalFilesSha256&&result.engineCommit===currentEngine.manifestCommit);
-    const channelMatch=proofChannel===channelName;
-    if(result?.ok&&!currentEngineMatch) errors.push("valid EP002 proof belongs to a different protected engine revision");
-    if(result?.ok&&!channelMatch) errors.push(`valid EP002 proof belongs to a different channel; final real acceptance requires ${channelName}`);
-    return {result,ok:Boolean(result?.ok&&currentEngineMatch&&channelMatch),errors,proofChannel,currentEngineMatch,channelMatch};
-  });
-  const passed=checked.find(row=>row.ok);
-  return {
-    ok:Boolean(passed),
-    checked:checked.map(row=>({jobId:row.result?.jobId||null,ok:row.ok,errors:row.errors,channel:row.proofChannel||null,engineCommit:row.result?.engineCommit||null,engineFingerprint:row.result?.engineFingerprint||null})),
-    passed:passed?{jobId:passed.result.jobId,contextId:passed.result.contextId,channel:passed.proofChannel,engineCommit:passed.result.engineCommit,engineFingerprint:passed.result.engineFingerprint}:null,
-  };
+export function evaluateBuild1RealEp002Proof(jobs,currentEngine,{validator,channelName=BUILD1_REAL_CHANNEL_NAME}={}){
+  return evaluateExactRealEpisodeProof(jobs,currentEngine,{episode:REAL_CANARY_EPISODE,channelName,...(validator?{validator}:{})});
 }
 
 export function finalizeBuild1GoalCompletion(rows,{head}={}){

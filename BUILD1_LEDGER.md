@@ -1,5 +1,16 @@
 # Build-1 Ledger
 
+## 2026-09-03 — USER OVERRIDE — final real-production scope
+
+Status: AUTHORITATIVE CURRENT POLICY
+
+- Grocery Verdict / EP002 is the only real production lane required for Build-1 final acceptance.
+- The final real proof must be prospective, complete through S30, and bound to the exact current protected engine plus Grocery Verdict channel identity.
+- The former requirement for three real episodes across two real contexts is superseded and must not be resurrected from older ledger entries.
+- A new real channel/ProfilePack canary is not a Build-1 final requirement. ProfilePack remains a reusable generic mechanism with contract tests.
+- Cross-context/channel-to-channel portability remains required as qualification evidence through EP901-EP905 synthetic/fixture campaigns and generic portability regressions, never by adding real production channels.
+- CTR/AVD final acceptance, if retained, is Grocery Verdict-only.
+
 ## 2026-08-30 — B1-000 — Branch provenance and isolation
 
 Status: COMPLETE
@@ -271,7 +282,7 @@ Status: REPOSITORY/PROVIDER-FREE PASS; REAL PRODUCTION PROOF PENDING
 - Deterministic media qualification passed 14/14. The canonical resolver executed repository-local FFmpeg 7.0.2 and ffprobe 4.0.2 with status 0.
 - Restart/recovery/repeatability/portability qualification passed 13/13, including the episode-neutral cross-channel fixture. All provider-free S15 tests and S15-S30 workstation acceptance passed.
 - Explicit EP002 resume and cursor refresh failed closed at S02 because production mode is undeclared. No episode completion, protected approval, or semantic-review evidence was manufactured.
-- The authoritative readiness registry still requires three complete episodes across two contexts, zero manual state/source edits, no unbounded retries, and no false completion. Real S15 semantic review and real S30 delivery remain open.
+- **Historical requirement, superseded by the 2026-09-03 user override:** at this checkpoint the readiness registry still required three complete episodes across two contexts. Current policy instead requires only Grocery Verdict EP002 on the exact protected engine, with zero manual state/source edits, no unbounded retries, and no false completion. Real S15 semantic review and real S30 delivery remain substantive.
 - No GitHub-hosted Actions workflow was dispatched or rerun.
 
 ## 2026-09-01 — Expired-heartbeat lease repair and exact-head qualification
@@ -283,7 +294,7 @@ Status: REPOSITORY/PROVIDER-FREE PASS; REAL PRODUCTION PROOF PENDING
 - Exact-head critical hardening passed: **50/50**, zero failures/timeouts.
 - Exact-head full hardening passed in a clean detached Codespace worktree: **142/142**, zero failures, zero timeouts, one explicit live-provider test skipped; elapsed 49.14 seconds.
 - The preserved primary Codespace worktree remains at `f1f25186161db676b4e2731df9d31316fd61753e`, five commits behind at inspection, with only canonical lease state modified and no commits ahead. Validation was attributed only to the clean detached exact SHA.
-- Acceptance reconciliation: B1-003, B1-005, B1-006 and B1-007 are complete from exact-head repository evidence. B1-004 remains substantive for real production-mode S02, qualified independent S15 semantic review, three complete episodes across two contexts, real S30 evidence, and final production adversarial qualification.
+- Acceptance reconciliation: B1-003, B1-005, B1-006 and B1-007 are complete from exact-head repository evidence. **The historical three-real/two-context clause recorded at this checkpoint is superseded by the 2026-09-03 user override.** B1-004 remains substantive for Grocery Verdict EP002 real production-mode execution, qualified independent S15 semantic review, real S30 evidence, and final production adversarial qualification on the exact protected engine.
 - No GitHub-hosted Actions, paid overage, force push, main modification, or PR #5 merge/retarget was used.
 
 ## 2026-09-01 — B1-004 recovery-packet reconciliation and exact production block
@@ -292,7 +303,7 @@ Status: REPOSITORY PASS; HUMAN_ONLY PRODUCTION AUTHORIZATION/STATE HANDOFF REQUI
 
 - Starting head `e57f6b835138d76df227cbac328af0f082ad335f`; recovery-packet repair head `d3fc07ec063896ad78e43be059694beb46b44816`.
 - Reproduced durable-state drift: `production/NEXT_STEP.md` still claimed the historical S11/S12 canary boundary even though the authoritative Build-1 state records a fail-closed S02 production-mode boundary.
-- Replaced the stale packet with the ordered B1-004 sequence: deliberate supported production-mode selection, resume only from the workspace holding canonical real EP002 state, qualified independent S15 semantic review, then three-episode/two-context real S30 proof. No approval, episode identity, or completion was manufactured.
+- Replaced the stale packet with the then-current B1-004 sequence: deliberate supported production-mode selection, resume only from the workspace holding canonical real EP002 state, qualified independent S15 semantic review, then the **now-superseded** three-episode/two-context real S30 requirement. Under the 2026-09-03 user override, only Grocery Verdict EP002 exact-engine S30 proof remains a real-production requirement. No approval, episode identity, or completion was manufactured.
 - Clean detached Codespace validation at exact `d3fc07ec063896ad78e43be059694beb46b44816`: production-readiness registry test PASS; S15-S30 handover/wiring test PASS; full offline hardening **142/142**, zero failures/timeouts, one explicit live-provider skip, 48.37 seconds.
 - Primary Codespace state remains preserved. The clean Codespace contains no real EP002 job/cursor or `FINAL_STATUS.json`, and `build/runtime/build_delegation.json` is absent.
 - The production-mode contract accepts `PRODUCTION_AGENT=agent` only with an active user-delegated build authority, or `PRODUCTION_AGENT=user` only from an interactive user terminal. Neither authority nor the real episode workspace is available to this automation.

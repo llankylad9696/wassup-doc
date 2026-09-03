@@ -201,6 +201,27 @@ export function validateProductionProofJob(job,{requirements={}}={}){
   return {ok:errors.length===0,errors,jobId:job?.jobId||null,episode:job?.episode||null,contextId:proof?.context?.contextId||null,engineCommit:proof?.engine?.manifestCommit||null,engineFingerprint:proof?.engine?.universalFilesSha256||null,completedAt:job?.state?.completion?.completedAt||proof?.closeValidation?.validatedAt||null,proof};
 }
 
+export function evaluateExactRealEpisodeProof(jobs,currentEngine,{episode,channelName,validator=validateProductionProofJob}={}){
+  const expectedEpisode=String(episode||"").toUpperCase(), expectedChannel=String(channelName||"");
+  if(!/^EP\d{3,}$/.test(expectedEpisode)) throw new Error("exact real-episode proof requires an EP### episode identity");
+  if(!expectedChannel.trim()) throw new Error("exact real-episode proof requires a channel name");
+  const checked=(jobs||[]).filter(job=>String(job?.episode||"").toUpperCase()===expectedEpisode).map(job=>{
+    const result=validator(job), errors=[...(result?.errors||[])];
+    const proofChannel=String(result?.proof?.context?.channel||"");
+    const currentEngineMatch=Boolean(result?.ok&&currentEngine?.manifestAligned===true&&currentEngine?.universalFilesSha256&&result.engineFingerprint===currentEngine.universalFilesSha256&&result.engineCommit===currentEngine.manifestCommit);
+    const channelMatch=proofChannel===expectedChannel;
+    if(result?.ok&&!currentEngineMatch) errors.push(`valid ${expectedEpisode} proof belongs to a different protected engine revision`);
+    if(result?.ok&&!channelMatch) errors.push(`valid ${expectedEpisode} proof belongs to a different channel; acceptance requires ${expectedChannel}`);
+    return {result,ok:Boolean(result?.ok&&currentEngineMatch&&channelMatch),errors,proofChannel,currentEngineMatch,channelMatch};
+  });
+  const passed=checked.find(row=>row.ok);
+  return {
+    ok:Boolean(passed),episode:expectedEpisode,channelName:expectedChannel,
+    checked:checked.map(row=>({jobId:row.result?.jobId||null,ok:row.ok,errors:row.errors,channel:row.proofChannel||null,engineCommit:row.result?.engineCommit||null,engineFingerprint:row.result?.engineFingerprint||null})),
+    passed:passed?{jobId:passed.result.jobId,contextId:passed.result.contextId,channel:passed.proofChannel,engineCommit:passed.result.engineCommit,engineFingerprint:passed.result.engineFingerprint}:null,
+  };
+}
+
 export function evaluateProductionPromotion(jobs,{requirements,currentEngine=null}={}){
   const configured=requirements&&typeof requirements==="object"&&!Array.isArray(requirements)?requirements:{};
   const required={

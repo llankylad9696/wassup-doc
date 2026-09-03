@@ -96,6 +96,9 @@ architecture/gate/blueprint verification, one audited protected-baseline re-pin 
 build-delegation revocation, live EP002 resume, S15 exact hydration/solver verification and
 continuous canonical execution through S30.
 
-Full platform promotion to `PRODUCTION_PROVEN` remains later: at least three complete real episodes
-across at least two contexts with no hidden manual state edits, normal-source edits, accepted-progress
-regression, false completion or unbounded retry.
+Under the 2026-09-03 user override, final real-production acceptance requires only Grocery Verdict
+EP002 completed prospectively on the exact current protected engine, with no hidden manual state edits,
+normal-source edits, accepted-progress regression, false completion or unbounded retry. The retired
+three-real/two-real-context and new-real-channel requirements must not be revived. Generic multi-context
+portability remains qualification-only evidence through EP901-EP905 fixtures and reusable mechanism
+tests; it is never additional real production proof.

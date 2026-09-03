@@ -24,9 +24,9 @@ export function projectOperatorUiState({
   const profileCanary = profileCanaryEvaluator({root});
   const adoption = adoptionValidator({root, head: goal.currentHead || null});
   const unfinished = unfinishedJobs(snapshot);
-  const mutable = snapshot.productionPromotion?.eligible === true && unfinished.length === 1;
-  const actionReason = snapshot.productionPromotion?.eligible !== true
-    ? "Guarded actions remain disabled until real production-promotion eligibility."
+  const mutable = snapshot.realProductionAcceptance?.eligible === true && unfinished.length === 1;
+  const actionReason = snapshot.realProductionAcceptance?.eligible !== true
+    ? "Guarded actions remain disabled until Grocery Verdict EP002 is proven on the exact current protected engine."
     : unfinished.length !== 1
       ? `Guarded actions require exactly one unfinished canonical job; found ${unfinished.length}.`
       : null;
@@ -98,7 +98,7 @@ export function operatorUiHtml() {
   <div class="bar"><div><h1>Wassup Doc Operator</h1><p class="muted">Canonical durable-state projection. No UI-owned state.</p></div><button id="refresh">Refresh</button></div>
   <div class="grid">
     <section class="card"><h2>Goal</h2><div id="goal"></div></section>
-    <section class="card"><h2>ProfilePack / new channel</h2><div id="profile"></div></section>
+    <section class="card"><h2>ProfilePack / channel context</h2><div id="profile"></div></section>
     <section class="card"><h2>Performance learning</h2><div id="performance"></div></section>
     <section class="card"><h2>Guarded actions</h2><div id="actionStatus" class="muted"></div><div class="actions"><button id="runOnce">Run once</button><button id="refreshCursor">Refresh cursor</button><button id="adopt">Acknowledge UI adoption</button></div></section>
     <section class="card wide"><h2>Canonical jobs</h2><div id="jobs"></div></section>

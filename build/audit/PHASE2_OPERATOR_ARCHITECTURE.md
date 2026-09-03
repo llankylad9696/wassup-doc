@@ -1,24 +1,26 @@
 # Phase-2 operator / channel architecture — adoption-gated plan
 
 Status: **backend contracts and loopback operator UI implemented/tested; deterministic browser
-acceptance and real canaries remain separate gates**. The durable-state projector, guarded command adapter, browser projection,
+acceptance and Grocery Verdict EP002 real proof remain separate gates**. The durable-state projector, guarded command adapter, browser projection,
 ProfilePack bootstrap contract and channel performance-learning contract now exist. This document
-does not claim that the UI has been used/adopted on a real run, that a real new-channel canary has
-passed, or that the engine is production-proven.
+does not claim that the UI has been used/adopted on a real run or that Grocery Verdict EP002 has
+completed on the exact protected engine.
 
 ## Activation boundary
 
-`AFTER_AUTONOMY_V1.md` explicitly defers UI work until autonomous completion, cross-context
-portability, fixture/chaos qualification, and real canaries for two contexts. The executable
-production-promotion gate adds the machine boundary for the real-canary part:
+The 2026-09-03 user override supersedes the older two-real-context activation language. Generic
+cross-context portability and fixture/chaos qualification remain mandatory through EP901-EP905 and
+mechanism regressions, but Grocery Verdict EP002 is the only real production lane. The executable
+whole-goal gate exposes that machine boundary through its `real-ep002-s0-s30` row:
 
 ```text
-npm run proof:production
+npm run goal:status
 ```
 
 The user now requires the operator surface itself before whole-goal completion. Therefore a
-loopback-only HTTP/browser projection may run before production promotion, but **mutating actions
-remain disabled by `operator_control` until `PRODUCTION_PROVEN_ELIGIBLE`**. The UI still has no
+loopback-only HTTP/browser projection may run before EP002 completion, but **mutating actions remain
+disabled by `operator_control` until Grocery Verdict EP002 has valid prospective S0-S30 proof on the
+exact current protected engine**. The UI still has no
 database, no second orchestration framework and no UI-owned production state. Synthetic Build-1
 qualification or UI unit tests can exercise the contracts but can never satisfy production proof.
 
@@ -34,15 +36,15 @@ The UI is a projection/command surface over existing state, not a new source of 
 | provider/cost/defer state | canonical provider ledgers plus `job.state.providerCostQuota`, `deferredWorker`, warnings | display existing observations; never mint quota |
 | channel intelligence | `build/intelligence/channel_profile.json` + resolved S07 creative contract | profile editor must validate the existing schema/registries |
 | domain/style/presenter routing | `domain_strategies.json`, style-profile registry/files, presenter-mode policy | present registered choices; no pipeline forks |
-| production eligibility | `production/completed/*/job.json.state.productionProof` + `npm run proof:production` | show `NOT_YET_PROVEN` until the executable gate passes |
+| final real-production eligibility | Grocery Verdict `production/completed/*/job.json.state.productionProof` + `npm run goal:status` row `real-ep002-s0-s30` | show `NOT_YET_PROVEN` until EP002 matches the exact protected engine |
 | final delivery | S26-S30 evidence and completion bindings | read existing delivery truth; no UI-only “done” toggle |
 
 ## Implemented backend boundary
 
 `build/tools/lib/operator_control.mjs` is the canonical read-model/command backend. Its snapshot is
-derived from existing job, lease, cursor, journal, channel and production-promotion authorities; it
+derived from existing job, lease, cursor, journal, channel and exact-engine Grocery Verdict EP002 proof authorities; it
 does not persist a second state model. Mutating commands require a matching optimistic snapshot
-hash, an eligible real production-promotion gate, exactly one unfinished canonical job, and then
+hash, eligible Grocery Verdict EP002 exact-engine proof, exactly one unfinished canonical job, and then
 delegate to an existing package route. The adapter never edits job/cursor/gate/proof JSON itself.
 
 `build/tools/lib/operator_ui.mjs` is the thin loopback browser/control surface. It binds only to
@@ -69,7 +71,8 @@ initializer writes a hash-bound provenance receipt whose truth boundary explicit
 initialization is not a real S0-S30 canary. `profilepack:canary` is the separate proof evaluator: it
 becomes eligible only when a completed real production-proof job embeds the same channel name,
 channel-profile hash, and channel-intelligence hash as the ProfilePack receipt. `profilepack:accept`
-then writes the whole-goal receipt only when such a qualifying real canary is bound to current HEAD.
+can still write a generic mechanism/canary receipt when such a qualifying job is bound to current
+HEAD, but **Build-1 final acceptance no longer requires a new real channel or this receipt**.
 
 `build/tools/lib/channel_performance_learning.mjs` ingests only versioned hash-bound normalizations
 whose submitted metric values are re-derived from retained raw first-party YouTube Analytics/Reporting
@@ -85,7 +88,8 @@ imports must remain under `production/analytics/imports/`, retained raw/ownershi
 owned UC identity, and at least three mature videos must have measured Browse CTR and average view
 duration. The deterministic verifier re-runs raw-source derivation, ownership binding, reduction and
 advisory decision consumption without a live network; unit fixtures, normalized-only JSON, or a
-self-authored PASS receipt cannot satisfy the live whole-goal row.
+self-authored PASS receipt cannot satisfy the live whole-goal row. For the Build-1 terminal row, that
+accepted ProfilePack/channel identity must be **Grocery Verdict**; another real channel does not count.
 
 ## Implemented Phase-2 UI shape
 
@@ -101,7 +105,8 @@ self-authored PASS receipt cannot satisfy the live whole-goal row.
 
 The first read-model should cover: workspace identity; active/inbox/completed jobs; episode/channel;
 current S0/S01-S30 boundary; terminal/deferred/blocking reason; lease owner/heartbeat; bounded retry
-counters; provider/cost summary; warnings; S30 completion bindings; production-promotion status; and
+counters; provider/cost summary; warnings; S30 completion bindings; Grocery Verdict EP002 exact-engine
+real-acceptance status; and
 the active channel-intelligence identity/hash. That is sufficient for an operator without creating a
 shadow state machine.
 

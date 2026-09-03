@@ -32,26 +32,27 @@ const fakeOperatorSnapshot = {
     profilePack: {valid: true, channelId: "alpha", packId: "pack-alpha", packSha256: "2".repeat(64)},
     performance: {status: "MEASURED_SAMPLE", sample: {videos: 4, matureVideos: 3}},
   },
-  productionPromotion: {status: "NOT_YET_PROVEN", eligible: false, counts: {qualifyingEpisodes: 0}, failures: ["need real proof"]},
+  realProductionAcceptance: {status: "NOT_YET_PROVEN", eligible: false, episode: "EP002", channel: "Grocery Verdict", currentEngine: null, passed: null, failures: ["need Grocery Verdict EP002 exact-engine proof"]},
 };
 
 const composed = projectOperatorUiState({
   root: process.cwd(),
   operatorProjector: () => fakeOperatorSnapshot,
-  goalEvaluator: () => ({status: "INCOMPLETE", complete: false, firstUnmet: "operator-ui-usable-end-state", currentHead: HEAD, rows: [
+  goalEvaluator: () => ({status: "INCOMPLETE", complete: false, firstUnmet: "real-ep002-s0-s30", currentHead: HEAD, rows: [
+    {id: "real-ep002-s0-s30", ok: false, detail: "Grocery Verdict EP002 exact-engine proof missing"},
     {id: "operator-ui-usable-end-state", ok: false, detail: "adoption missing"},
-    {id: "profilepack-new-channel-real-proof", ok: false, detail: "real canary missing"},
   ]}),
   profileCanaryEvaluator: () => ({status: "NOT_YET_PROVEN", eligible: false, failures: ["no real canary"]}),
   adoptionValidator: () => ({ok: false, failures: ["adoption missing"]}),
 });
 assert.equal(composed.snapshot.jobs.length, 2, "UI projection must expose every canonical job row rather than filesystem-first single-job state");
-assert.equal(composed.goal.firstUnmet, "operator-ui-usable-end-state");
-assert.deepEqual(composed.goal.blockers.map(row => row.id), ["operator-ui-usable-end-state", "profilepack-new-channel-real-proof"]);
+assert.equal(composed.goal.firstUnmet, "real-ep002-s0-s30");
+assert.deepEqual(composed.goal.blockers.map(row => row.id), ["real-ep002-s0-s30", "operator-ui-usable-end-state"]);
 assert.equal(composed.profilePack.workspace.channelId, "alpha");
 assert.equal(composed.profilePack.realCanary.status, "NOT_YET_PROVEN");
 assert.equal(composed.performanceLearning.status, "MEASURED_SAMPLE");
-assert.equal(composed.actions.enabled, false, "real production promotion remains the mutation activation gate");
+assert.equal(composed.actions.enabled, false, "Grocery Verdict EP002 exact-engine proof remains the mutation activation gate");
+assert.match(composed.actions.reason, /Grocery Verdict EP002.*exact current protected engine/i);
 assert.equal(composed.actions.expectedSnapshotSha256, SNAPSHOT, "guarded actions expose the optimistic canonical snapshot token");
 
 const liveProjection = projectOperatorUiState({root: process.cwd()});
@@ -61,7 +62,7 @@ assert.ok(Array.isArray(liveProjection.goal.blockers), "real UI projection must 
 assert.equal(liveProjection.adoption.productionProven, false, "live UI status must never derive production-proven authority from adoption");
 
 const html = operatorUiHtml();
-for (const required of ["Wassup Doc Operator", "Canonical jobs", "Blockers", "ProfilePack / new channel", "Performance learning", "Guarded actions", "/api/state", "/api/command", "/api/adopt", "expectedSnapshotSha256:state.snapshot.snapshotSha256"]) {
+for (const required of ["Wassup Doc Operator", "Canonical jobs", "Blockers", "ProfilePack / channel context", "Performance learning", "Guarded actions", "/api/state", "/api/command", "/api/adopt", "expectedSnapshotSha256:state.snapshot.snapshotSha256"]) {
   assert.ok(html.includes(required), `operator HTML must expose ${required}`);
 }
 assert.ok(!html.includes("localStorage") && !html.includes("indexedDB"), "browser UI must not create a shadow durable state store");
@@ -85,7 +86,7 @@ try {
   assert.equal(stateResponse.status, 200);
   const state = await stateResponse.json();
   assert.equal(state.snapshot.jobs.length, 2);
-  assert.equal(state.goal.firstUnmet, "operator-ui-usable-end-state");
+  assert.equal(state.goal.firstUnmet, "real-ep002-s0-s30");
 
   const command = {schemaVersion: 1, command: "run-once", expectedSnapshotSha256: SNAPSHOT, jobId: "job-a", episode: TEST_EPISODE};
   const commandResponse = await fetch(`${listening.url}api/command`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(command)});
