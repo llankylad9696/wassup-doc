@@ -751,18 +751,36 @@ function validateObservedChildProcess(result, doc, label) {
   return observedPid;
 }
 
-export function validateMaterializationContinuationExecution(doc, { row, campaignId, processToken: token } = {}) {
-  validateReceiptIdentity(doc, row, campaignId);
+function isExactTypedS15MaterializationContinuation(doc, { row, campaignId, processToken: token } = {}) {
+  try {
+    validateReceiptIdentity(doc, row, campaignId);
+  } catch {
+    return false;
+  }
   const outcome = doc?.canaryOutcome, result = outcome?.result;
-  if (doc.status !== "FAILED" || doc.processToken !== token || Number(doc.exitCode) !== 1 ||
-      doc.terminalCompletion?.ok !== false || doc.terminalCompletion?.reason !== "runner-exit-nonzero" ||
-      outcome?.status !== "no-progress" || outcome?.reason !== "unchanged-boundary" || outcome?.nextStage !== "S15" ||
-      result?.status !== "progressed" || result?.stage !== "S14" || result?.nextStage !== "S15" ||
-      result?.materializationRecovery !== true || !Number.isInteger(Number(result?.materializedPairs)) ||
-      Number(result.materializedPairs) < 1 || Number(result.materializedPairs) > 32) {
+  return doc.status === "FAILED" && doc.processToken === token && Number(doc.exitCode) === 1 &&
+      doc.terminalCompletion?.ok === false && doc.terminalCompletion?.reason === "runner-exit-nonzero" &&
+      outcome?.status === "no-progress" && outcome?.reason === "unchanged-boundary" && outcome?.nextStage === "S15" &&
+      result?.status === "progressed" && result?.stage === "S14" && result?.nextStage === "S15" &&
+      result?.materializationRecovery === true && Number.isInteger(Number(result?.materializedPairs)) &&
+      Number(result.materializedPairs) >= 1 && Number(result.materializedPairs) <= 32;
+}
+
+export function validateMaterializationContinuationExecution(doc, { row, campaignId, processToken: token } = {}) {
+  if (!isExactTypedS15MaterializationContinuation(doc, {row, campaignId, processToken: token})) {
     throw new Error(`${row.id} nonzero terminal receipt is not an exact typed S15 materialization continuation`);
   }
+  const result = doc.canaryOutcome.result;
   return {materializedPairs: Number(result.materializedPairs)};
+}
+
+function terminalQualificationFailureError(row, result, doc = null) {
+  const outcome = doc?.canaryOutcome;
+  const classification = String(outcome?.reason || outcome?.result?.status || outcome?.status || "").trim();
+  const nextStage = String(outcome?.nextStage || "").trim();
+  const context = classification ? `${classification}${nextStage ? ` at ${nextStage}` : ""}` : "";
+  const detail = String(result?.stderr || result?.stdout || doc?.stderrTail || doc?.stdoutTail || "").slice(-4000);
+  return new Error(`${row.id} terminal qualification process failed${context ? ` (${context})` : ""}${detail ? `: ${detail}` : ""}`);
 }
 
 export function validateQualificationMaterializationContinuation({ workspace, row, doc } = {}) {
@@ -803,7 +821,10 @@ async function runToTerminalWithMaterializationContinuation({ campaign, workspac
   const doc = readJson(source);
   const pid = validateObservedChildProcess(result, doc, `${row.id} terminal qualification`);
   if (result.status !== 0) {
-    if (Number(result.status) !== 1) throw new Error(`${row.id} terminal qualification process failed: ${String(result.stderr || result.stdout).slice(-4000)}`);
+    if (Number(result.status) !== 1) throw terminalQualificationFailureError(row, result, doc);
+    if (!isExactTypedS15MaterializationContinuation(doc, {row, campaignId: campaign.campaignId, processToken: token})) {
+      throw terminalQualificationFailureError(row, result, doc);
+    }
     validateMaterializationContinuationExecution(doc, {row, campaignId: campaign.campaignId, processToken: token});
     const continuation = validateQualificationMaterializationContinuation({workspace, row, doc});
     const materializationSnapshot = copyImmutableReceipt({

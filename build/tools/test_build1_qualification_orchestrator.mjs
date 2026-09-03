@@ -379,7 +379,7 @@ assert.deepEqual(
   }
 }
 
-function fakeHarness(tempRoot, { failSequentialEpisode = null, materializationEpisode = null, malformedMaterialization = false } = {}) {
+function fakeHarness(tempRoot, { failSequentialEpisode = null, blockedInfrastructureEpisode = null, materializationEpisode = null, malformedMaterialization = false } = {}) {
   const timeline = [];
   const workspaces = [];
   let pid = 2000;
@@ -460,6 +460,22 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null, materializationEp
     if (failSequentialEpisode === row.canonicalEpisode && phase.startsWith("sequential-")) {
       timeline.push(`forced-failure:${phase}:${row.canonicalEpisode}`);
       return { status: 7, signal: null, stdout: "", stderr: "forced sequential failure", pid: ++pid, startedAtMs, finishedAtMs: Date.now() };
+    }
+    if (blockedInfrastructureEpisode === row.canonicalEpisode && phase.startsWith("sequential-")) {
+      writeJson(executionFile, {
+        schemaVersion: 1,
+        campaignId: campaign.campaignId,
+        campaignEpisodeId: row.id,
+        canonicalEpisode: row.canonicalEpisode,
+        processToken,
+        processId: ++pid,
+        exitCode: 1,
+        status: "FAILED",
+        canaryOutcome: {status: "failed", stagesProgressed: [], lastProgressStage: null, nextStage: "S03", stopBefore: null, reason: "blocked-infrastructure", result: {status: "blocked-infrastructure"}},
+        terminalCompletion: {ok: false, reason: "runner-exit-nonzero"},
+      });
+      timeline.push(`blocked-infrastructure:${phase}:${row.canonicalEpisode}`);
+      return {status: 1, signal: null, stdout: "", stderr: "HyperFrames doctor failed: Memory", pid, startedAtMs, finishedAtMs: Date.now()};
     }
     if (materializationEpisode === row.canonicalEpisode && !stopBefore) {
       const count = materializationRuns.get(workspace.root) || 0;
@@ -703,6 +719,42 @@ assert.throws(() => qualificationTemporalOverlapProof([
       campaignRunner: harness.campaignRunner,
     }), /request\/marker identity is stale or malformed/);
     assert.equal(harness.timeline.filter(event => event === "run:sequential-01:EP901:terminal").length, 1, "malformed materialization evidence never launches a follow-up child");
+  } finally {
+    fs.rmSync(tempRoot, {recursive: true, force: true});
+  }
+}
+
+// An ordinary exit-1 infrastructure failure must remain terminal and preserve its real child
+// classification/message. It is never routed through the S14->S15 materialization validator and
+// therefore cannot accidentally launch the one-use continuation child.
+{
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-orchestrator-blocked-infrastructure-"));
+  const harness = fakeHarness(tempRoot, {blockedInfrastructureEpisode: "EP901"});
+  const outputRoot = path.join(tempRoot, "parent-receipts");
+  try {
+    await assert.rejects(() => orchestratePhase1Qualification({
+      root: ROOT,
+      campaign,
+      map,
+      runId: "unit-blocked-infrastructure-s03",
+      outputRoot,
+      resolveHead: () => "f".repeat(40),
+      workspaceFactory: harness.workspaceFactory,
+      seedWorkspace: harness.seedWorkspace,
+      campaignRunner: harness.campaignRunner,
+    }), error => {
+      assert.match(error.message, /B1Q-NEWS-001 terminal qualification process failed \(blocked-infrastructure at S03\)/);
+      assert.match(error.message, /Memory/, "underlying infrastructure diagnostic remains visible");
+      assert.doesNotMatch(error.message, /not an exact typed S15 materialization continuation/, "ordinary status-1 failure is not mislabeled as materialization recovery");
+      return true;
+    });
+    assert.equal(harness.timeline.filter(event => event === "run:sequential-01:EP901:terminal").length, 1, "blocked S03 launches no follow-up child");
+    assert.equal(harness.timeline.some(event => event.startsWith("materialization-boundary:")), false, "blocked S03 never enters typed materialization continuation");
+    assert.equal(harness.timeline.some(event => event.startsWith("workspace:concurrency:")), false, "blocked S03 remains terminal before concurrency");
+    const failure = JSON.parse(fs.readFileSync(path.join(outputRoot, "phase1-orchestration-receipt.json"), "utf8"));
+    assert.equal(failure.status, "FAIL");
+    assert.match(failure.failure.message, /blocked-infrastructure at S03/);
+    assert.match(failure.failure.message, /Memory/);
   } finally {
     fs.rmSync(tempRoot, {recursive: true, force: true});
   }
