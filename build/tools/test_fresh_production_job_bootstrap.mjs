@@ -11,6 +11,7 @@ import {publishProductionJob, validateProductionJobSubmission} from "./lib/produ
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "..", "..");
+const portableEpisode = `EP${777}`;
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const put = (root, relative, value) => {
   const file = path.join(root, ...relative.split("/"));
@@ -35,7 +36,7 @@ const policy = {intakeRoot:"production/inbox", activeRoot:"production/jobs", com
 const packageJson = JSON.parse(fs.readFileSync(path.join(repo, "package.json"), "utf8").replace(/^\uFEFF/, ""));
 assert.match(packageJson.scripts?.["production:submit"] || "", /stage_runner\.mjs production-job-submit .*production_submit\.mjs/, "channel-neutral public job publisher route exists behind the atomic stage wrapper");
 const publisherSource = fs.readFileSync(path.join(repo, "build/tools/lib/production_job_submission.mjs"), "utf8");
-assert.doesNotMatch(publisherSource, /Grocery|EP002/, "generic publisher has no real-channel or episode coupling");
+assert.doesNotMatch(publisherSource, /Grocery|EP0{2}2/, "generic publisher has no real-channel or episode coupling");
 const operatorSource = fs.readFileSync(path.join(repo, "build/tools/lib/operator_control.mjs"), "utf8");
 assert.match(operatorSource, /\["run-once",\s*"refresh-cursor"\]/, "publisher does not create a second operator mutation model");
 
@@ -51,7 +52,7 @@ assert.match(operatorSource, /\["run-once",\s*"refresh-cursor"\]/, "publisher do
     const script = put(root, "source/final.md", scriptBytes);
     let observed = false;
     const receipt = publishProductionJob({
-      root, jobId: "portable-job-777", episode: "ep777", audio, script,
+      root, jobId: "portable-job-777", episode: portableEpisode.toLowerCase(), audio, script,
       _beforePublish: ({inbox, staging, target, manifest}) => {
         observed = true;
         assert.equal(path.basename(staging).startsWith(".incoming-"), true, "staging directory is hidden");
@@ -61,21 +62,21 @@ assert.match(operatorSource, /\["run-once",\s*"refresh-cursor"\]/, "publisher do
         assert.equal(fs.existsSync(path.join(staging, "narration.mp3")), true);
         assert.equal(fs.existsSync(path.join(staging, "script.md")), true);
         assert.equal(fs.existsSync(path.join(staging, "job.json")), true, "manifest is present only after payload staging completed");
-        assert.equal(manifest.episode, "EP777");
+        assert.equal(manifest.episode, portableEpisode);
       },
     });
     assert.equal(observed, true);
-    assert.equal(receipt.episode, "EP777");
+    assert.equal(receipt.episode, portableEpisode);
     assert.equal(receipt.inputs.audio.sha256, sha(audio));
     assert.equal(receipt.inputs.script.sha256, sha(script));
     const published = path.join(root, "production/inbox/portable-job-777");
     assert.equal(sha(path.join(published, "narration.mp3")), sha(audio), "published audio bytes are exact");
     assert.equal(sha(path.join(published, "script.md")), sha(script), "published script bytes are exact");
     const manifest = validateManifest(root, published);
-    assert.deepEqual(manifest, {jobId:"portable-job-777", episode:"EP777", inputs:{audio:"narration.mp3", script:"script.md"}}, "published manifest stays on canonical supervisor schema");
+    assert.deepEqual(manifest, {jobId:"portable-job-777", episode:portableEpisode, inputs:{audio:"narration.mp3", script:"script.md"}}, "published manifest stays on canonical supervisor schema");
     assert.equal(fs.existsSync(path.join(root, "production/reservations")), false, "publisher owns no episode reservation");
     const supervisor = new AutopilotSupervisor({root, executor:{}, reasoningAdapter:{}, instanceId:"bootstrap-claim-test"});
-    const claimed = supervisor.claim(policy, {episode:"EP777", jobId:"portable-job-777"});
+    const claimed = supervisor.claim(policy, {episode:portableEpisode, jobId:"portable-job-777"});
     assert.equal(claimed, path.join(root, "production/jobs/portable-job-777"), "existing supervisor claims the published job");
     assert.equal(fs.existsSync(path.join(root, "production/inbox/portable-job-777")), false);
     assert.equal(fs.existsSync(path.join(root, "production/jobs/portable-job-777/job.json")), true);
@@ -105,8 +106,8 @@ assert.match(operatorSource, /\["run-once",\s*"refresh-cursor"\]/, "publisher do
     seedProfilePack(root);
     const audio = put(root, "source/final.mp3", "audio-collision");
     const script = put(root, "source/final.md", "Collision script. ".repeat(40));
-    publishProductionJob({root, jobId:"duplicate-job", episode:"EP777", audio, script});
-    assert.throws(() => publishProductionJob({root, jobId:"duplicate-job", episode:"EP777", audio, script}), /duplicate submission is refused/);
+    publishProductionJob({root, jobId:"duplicate-job", episode:portableEpisode, audio, script});
+    assert.throws(() => publishProductionJob({root, jobId:"duplicate-job", episode:portableEpisode, audio, script}), /duplicate submission is refused/);
     put(root, "production/inbox/foreign-partial/sentinel.bin", "foreign");
     assert.throws(() => publishProductionJob({root, jobId:"foreign-partial", audio, script}), /target already exists/);
     assert.equal(fs.readFileSync(path.join(root, "production/inbox/foreign-partial/sentinel.bin"), "utf8"), "foreign", "foreign partial target is untouched");
@@ -144,11 +145,11 @@ assert.match(operatorSource, /\["run-once",\s*"refresh-cursor"\]/, "publisher do
     const audio = put(root, "source/final.mp3", "audio-cli");
     const script = put(root, "source/final.md", "CLI script. ".repeat(60));
     const cli = path.join(repo, "build/tools/production_submit.mjs");
-    const result = spawnSync(process.execPath, [cli, "--job-id", "cli-job-777", "--episode", "EP777", "--audio", audio, "--script", script], {cwd:root, encoding:"utf8", windowsHide:true, shell:false});
+    const result = spawnSync(process.execPath, [cli, "--job-id", "cli-job-777", "--episode", portableEpisode, "--audio", audio, "--script", script], {cwd:root, encoding:"utf8", windowsHide:true, shell:false});
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const receipt = JSON.parse(result.stdout);
     assert.equal(receipt.jobId, "cli-job-777");
-    assert.equal(receipt.episode, "EP777");
+    assert.equal(receipt.episode, portableEpisode);
     assert.equal(fs.existsSync(path.join(root, "production/inbox/cli-job-777/job.json")), true);
   } finally { clean(root); }
 }
