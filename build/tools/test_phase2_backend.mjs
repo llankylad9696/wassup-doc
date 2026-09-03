@@ -124,7 +124,7 @@ function pack(channelId = "phase2-channel", name = "Phase 2 Channel") {
   initializeProfilePackWorkspace({root, pack: doc});
   const platformChannelId = "UCaaaaaaaaaaaaaaaaaaaaaa";
   const ownerRel = "production/analytics/raw/owned-channel.json";
-  const ownerFile = put(root, ownerRel, {kind: "youtube#channelListResponse", items: [{kind: "youtube#channel", id: platformChannelId}]});
+  const ownerFile = put(root, ownerRel, {kind: "youtube#channelListResponse", items: [{kind: "youtube#channel", id: platformChannelId, snippet: {title: doc.channel.name}}]});
   const ownership = {kind: "youtube-data-api-owned-channel-response", path: ownerRel, sha256: sha(fs.readFileSync(ownerFile)), request: {mine: true}};
   const observation = (index, overrides = {}) => {
     const base = {
@@ -179,7 +179,7 @@ function pack(channelId = "phase2-channel", name = "Phase 2 Channel") {
   initializeProfilePackWorkspace({root, pack: doc});
   const platformChannelId = "UCcccccccccccccccccccccc";
   const ownerRel = "production/analytics/raw/studio-owned-channel.json";
-  const ownerFile = put(root, ownerRel, {kind: "youtube#channelListResponse", items: [{kind: "youtube#channel", id: platformChannelId}]});
+  const ownerFile = put(root, ownerRel, {kind: "youtube#channelListResponse", items: [{kind: "youtube#channel", id: platformChannelId, snippet: {title: doc.channel.name}}]});
   const ownership = {kind: "youtube-data-api-owned-channel-response", path: ownerRel, sha256: sha(fs.readFileSync(ownerFile)), request: {mine: true}};
   const videoId = "studio-video-1", publishedAt = "2026-08-01T00:00:00.000Z", observedAt = "2026-08-10T00:00:00.000Z";
   const metrics = {impressions: 15000, views: 4200, browseCtr: 0.055, averageViewDurationSec: 195};

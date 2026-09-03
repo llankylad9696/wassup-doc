@@ -28,9 +28,9 @@ function pack(channelId="real-new-channel", name="Real New Channel") {
   return {schemaVersion:1,kind:"wassup-doc-profile-pack",packId:`${channelId}-pack-v1`,channelId,channel:{name},profileMarkdown:`# Channel profile\n\n- Name: ${name}\n- Format: evidence-led explainer\n`,intelligence,evidence:["real channel evidence is externally supplied in production; this is a contract test only"]};
 }
 
-function seedPerformance(root,doc,{platformChannelId="UCaaaaaaaaaaaaaaaaaaaaaa"}={}) {
+function seedPerformance(root,doc,{platformChannelId="UCaaaaaaaaaaaaaaaaaaaaaa",ownerTitle=doc.channel.name}={}) {
   const ownerRelative="production/analytics/imports/raw/owned-channel.json";
-  const ownerFile=put(root,ownerRelative,{kind:"youtube#channelListResponse",etag:"fixture-owner-response",items:[{kind:"youtube#channel",id:platformChannelId}]});
+  const ownerFile=put(root,ownerRelative,{kind:"youtube#channelListResponse",etag:"fixture-owner-response",items:[{kind:"youtube#channel",id:platformChannelId,snippet:{title:ownerTitle}}]});
   const ownership={kind:"youtube-data-api-owned-channel-response",path:ownerRelative,sha256:sha(fs.readFileSync(ownerFile)),request:{mine:true}};
   for(let index=1;index<=3;index++){
     const videoId=`video-${index}`, publishedAt="2026-08-01T00:00:00.000Z", observedAt="2026-08-10T00:00:00.000Z";
@@ -123,6 +123,13 @@ assert.equal(GATE_FILES_AUTO.includes("production/CHANNEL_PROFILE.md"),false,"ch
     }
   }
   if(!rejectedAtIngest) assert.equal(evaluateChannelPerformanceAcceptance({root}).eligible,false,"caller-authored normalized JSON without raw first-party provenance/owned UC binding must never satisfy CTR/AVD acceptance");
+  fs.rmSync(root,{recursive:true,force:true});
+}
+
+// OAuth ownership must bind both the UC id and the first-party channel title to the active ProfilePack.
+{
+  const root=gitBackedRoot(), doc=pack("grocery-verdict","Grocery Verdict"); initializeProfilePackWorkspace({root,pack:doc});
+  assert.throws(()=>seedPerformance(root,doc,{ownerTitle:"Different Owned Channel"}),/owned channel title.*ProfilePack channel name/i,"an OAuth-owned UC with the wrong first-party title cannot satisfy the Grocery Verdict ProfilePack");
   fs.rmSync(root,{recursive:true,force:true});
 }
 

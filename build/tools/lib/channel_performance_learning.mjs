@@ -157,7 +157,7 @@ function rawClaims(kind, bytes, videoId) {
   throw new Error(`unsupported raw YouTube provenance kind: ${kind}`);
 }
 
-function validateOwnedChannel(root, ownership, platformChannelId) {
+function validateOwnedChannel(root, ownership, platformChannelId, channelName) {
   if (!YOUTUBE_UC_RE.test(String(platformChannelId || ""))) throw new Error("performance platformChannelId must be an owned YouTube UC channel ID");
   if (ownership?.kind !== "youtube-data-api-owned-channel-response" || ownership?.request?.mine !== true) throw new Error("performance ownership provenance must come from an authenticated YouTube Data API channels.list mine=true capture");
   const file = sourceFile(root, ownership.path), bytes = fs.readFileSync(file), actual = sha(bytes);
@@ -166,7 +166,10 @@ function validateOwnedChannel(root, ownership, platformChannelId) {
   try { doc = JSON.parse(bytes.toString("utf8").replace(/^\uFEFF/, "")); }
   catch { throw new Error("YouTube owned-channel provenance must be the retained JSON response bytes"); }
   if (doc?.kind !== "youtube#channelListResponse" || !Array.isArray(doc?.items)) throw new Error("YouTube owned-channel provenance has the wrong first-party channel-list response shape");
-  if (!doc.items.some(item => String(item?.id || "") === platformChannelId)) throw new Error("performance platformChannelId is not present in the retained OAuth-owned channel response");
+  const owned = doc.items.find(item => String(item?.id || "") === platformChannelId);
+  if (!owned) throw new Error("performance platformChannelId is not present in the retained OAuth-owned channel response");
+  const expectedTitle = String(channelName || "").trim(), ownedTitle = String(owned?.snippet?.title || "").trim();
+  if (!expectedTitle || ownedTitle !== expectedTitle) throw new Error("performance OAuth-owned channel title does not match the active ProfilePack channel name");
   return {file, sha256: actual};
 }
 
@@ -187,7 +190,7 @@ function validateObservation(root, observation, receipt) {
   if (observation.metrics.browseCtr != null && observation.metrics.impressions == null) throw new Error("browseCtr requires measured impressions");
   if (["averageViewDurationSec", "averagePercentageViewed", "retention30s", "retention60s"].some(key => observation.metrics[key] != null) && observation.metrics.views == null) throw new Error("view-duration/retention metrics require measured views");
 
-  const ownership = validateOwnedChannel(root, observation.source.ownership, observation.platformChannelId);
+  const ownership = validateOwnedChannel(root, observation.source.ownership, observation.platformChannelId, receipt.channelName);
   const normalizedFile = sourceFile(root, observation.source.path), normalizedBytes = fs.readFileSync(normalizedFile), normalizedSha = sha(normalizedBytes);
   if (normalizedSha !== String(observation.source.sha256).toLowerCase()) throw new Error("performance normalization manifest hash mismatch; fabricated or stale metrics are inadmissible");
   const provenancePaths = new Set([String(observation.source.path).replaceAll("\\", "/"), String(observation.source.ownership.path).replaceAll("\\", "/")]);
