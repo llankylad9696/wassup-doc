@@ -62,6 +62,8 @@ function completedJob(root,{jobId,episode,channel="Channel A",marker="a",commit=
   const written=JSON.parse(fs.readFileSync(path.join(jobDir,"job.json"),"utf8"));
   assert.equal(written.state.productionProof?.events?.[0]?.kind,"S0-claimed","the canonical supervisor writer must create prospective proof on its first real-production state write");
   assert.equal(written.state.productionProof?.lastJobProjectionSha256,productionJobProjectionSha256(written),"supervisor-persisted proof must bind the exact durable job projection");
+  assert.equal(written.state.productionProof?.context?.channel,"Supervisor Context","per-candidate proof provenance must retain the actual non-Grocery channel identity");
+  assert.doesNotMatch(JSON.stringify(written.state.productionProof),/Grocery Verdict|EP002/,"a non-Grocery proof candidate must not inherit Build-1's terminal Grocery Verdict/EP002 literals");
   fs.rmSync(root,{recursive:true,force:true});
 }
 
