@@ -111,4 +111,19 @@ const runChild=(root,id)=>new Promise((resolve,reject)=>{
   fs.rmSync(root,{recursive:true,force:true});
 }
 
-console.log("test_supervisor_lease_fencing: PASS (single-winner reclaim, boot-fenced long-child ownership, persist fencing, cold-start takeover recovery)");
+// A stale same-boot live PID is reclaimable only after the outer watch generation was atomically
+// superseded. Same-generation duplicates retain the conservative live-PID veto.
+{
+  const root=prepareRoot("watch-generation"),{dir,job}=prepareJob(root,"watch-generation-job");let clock=0;
+  const old=new AutopilotSupervisor({root,instanceId:"watch-old",processId:63001,hostBootId:"boot-same",watchFenceToken:"watch-generation-old",now:()=>clock,isProcessAlive:()=>true,executor:{},reasoningAdapter:{}});
+  assert.equal(old.acquireLease(dir,job,policy),true);const oldLeaseId=old.leaseId;clock=2000;
+  const duplicate=new AutopilotSupervisor({root,instanceId:"watch-duplicate",processId:63002,hostBootId:"boot-same",watchFenceToken:"watch-generation-old",now:()=>clock,isProcessAlive:()=>true,executor:{},reasoningAdapter:{}});
+  assert.equal(duplicate.acquireLease(dir,job,policy),false,"same watch generation cannot steal a stale same-boot live lease");
+  const replacement=new AutopilotSupervisor({root,instanceId:"watch-new",processId:63003,hostBootId:"boot-same",watchFenceToken:"watch-generation-new",now:()=>clock,isProcessAlive:()=>true,executor:{},reasoningAdapter:{}});
+  assert.equal(replacement.acquireLease(dir,job,policy),true,"atomically superseded watch generation can reclaim a stale same-boot live lease");
+  assert.notEqual(replacement.leaseId,oldLeaseId);assert.equal(leaseOwner(dir).watchFenceToken,"watch-generation-new");
+  assert.equal(old.heartbeat(dir),false,"superseded live watcher generation cannot refresh the replacement lease");
+  fs.rmSync(root,{recursive:true,force:true});
+}
+
+console.log("test_supervisor_lease_fencing: PASS (single-winner reclaim, boot-fenced long-child ownership, watch-generation stale takeover, persist fencing, cold-start recovery)");

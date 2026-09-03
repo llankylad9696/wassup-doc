@@ -5568,6 +5568,7 @@ export class AutopilotSupervisor {
     isProcessAlive,
     processId = process.pid,
     hostBootId = DEFAULT_HOST_BOOT_ID,
+    watchFenceToken = process.env.WASSUP_DOC_WATCH_FENCE_TOKEN || null,
     gitHead,
   }) {
     this.root = root;
@@ -5581,6 +5582,7 @@ export class AutopilotSupervisor {
     this.gitHead = gitHead;
     this.processId = processId;
     this.hostBootId = String(hostBootId || DEFAULT_HOST_BOOT_ID);
+    this.watchFenceToken = String(watchFenceToken || "").trim() || null;
     this.isProcessAlive =
       isProcessAlive ||
       ((pid) => {
@@ -6006,6 +6008,7 @@ export class AutopilotSupervisor {
           pid: this.processId,
           leaseId,
           hostBootId: this.hostBootId,
+          ...(this.watchFenceToken ? {watchFenceToken: this.watchFenceToken} : {}),
           heartbeatAt: this.timestamp(),
           ...(reclaimed ? {reclaimed: true} : {}),
         });
@@ -6058,11 +6061,14 @@ export class AutopilotSupervisor {
       if (owner?.released === true) return false;
       const stale = this.now() - Date.parse(owner.heartbeatAt || 0) > Number(policy?.leaseTimeoutSeconds || 900) * 1000;
       const ownerAlive = this.isProcessAlive(owner.pid), ownerBootId = String(owner?.hostBootId || "");
-      // A live owner from this same OS boot may be blocked inside a synchronous package/model
-      // child, where the JS event loop cannot refresh heartbeatAt. Protect that in-flight child
-      // regardless of heartbeat age. A reboot changes hostBootId, so PID reuse cannot wedge the
-      // new supervisor; legacy owners without boot provenance retain the bounded heartbeat rule.
-      if (ownerAlive && ownerBootId && ownerBootId === this.hostBootId) return false;
+      // Same-boot liveness alone is not an eternal veto. A watcher generation that has already
+      // been atomically superseded may reclaim its predecessor only after the predecessor lease
+      // heartbeat is stale. Fresh leases and legacy/tokenless owners retain the conservative rule;
+      // the outer dead-man admits a new watch generation only when no authoritative child stage
+      // or lease heartbeat remains fresh.
+      const ownerWatchFenceToken = String(owner?.watchFenceToken || "").trim();
+      const supersededWatchGeneration = Boolean(stale && this.watchFenceToken && ownerWatchFenceToken && ownerWatchFenceToken !== this.watchFenceToken);
+      if (ownerAlive && ownerBootId && ownerBootId === this.hostBootId && !supersededWatchGeneration) return false;
       if (ownerAlive && !ownerBootId && !stale) return false;
       const priorFence = String(owner?.leaseId || owner?.instanceId || "legacy").replace(/[^A-Za-z0-9._-]/g, "_");
       return establish(`${paths.lease}.stale.${priorFence}.${crypto.randomUUID()}`);

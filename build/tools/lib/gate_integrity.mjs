@@ -211,6 +211,15 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/host_start_continuity.mjs",
   "build/tools/host_start_continuity.mjs",
   "build/tools/test_host_start_continuity.mjs",
+  // Hourly continuity is intentionally separate from AtLogOn proof. These files decide whether a
+  // periodic scheduler run may launch the canonical watcher after a stall, so they are direct
+  // execution authority and must remain HARDCODED-protected with their deterministic regression.
+  "build/tools/lib/autopilot_watch_fence.mjs",
+  "build/tools/test_supervisor_lease_fencing.mjs",
+  "build/tools/windows_autopilot_deadman.mjs",
+  "build/tools/windows_autopilot_deadman.ps1",
+  "build/tools/windows_autopilot_deadman_watch.ps1",
+  "build/tools/test_windows_autopilot_deadman.mjs",
   // Build-1 qualification is allowed to substitute deterministic synthetic S06 authors only inside
   // the reserved fixture campaign. The campaign identity/guard, synthetic-authority reducer and its
   // regression are therefore trust-bearing control-plane code, not ordinary fixture producers.

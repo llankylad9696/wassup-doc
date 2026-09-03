@@ -14,7 +14,10 @@ import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 import { runWithS15RestoredResidualPreflight } from "./lib/autopilot_s15_restored_residual_preflight.mjs";
 import { build1QualificationFixtureReasoningResult } from "./lib/build1_qualification_fixture_reasoning.mjs";
 import { consumeBuild1QualificationPackageFault } from "./lib/build1_qualification_faults.mjs";
-import { writeObservedHostStartEvidence } from "./lib/host_start_continuity.mjs";
+import { currentHostBootId, gitHead, writeObservedHostStartEvidence } from "./lib/host_start_continuity.mjs";
+import { AUTOPILOT_WATCH_FENCE_HEARTBEAT_MS, claimAutopilotWatchFence, heartbeatAutopilotWatchFence, releaseAutopilotWatchFence } from "./lib/autopilot_watch_fence.mjs";
+import { workspaceStartupId } from "./windows_autopilot_startup.mjs";
+import { verifyDeadmanWatchIntegrity } from "./windows_autopilot_deadman.mjs";
 const fileHash=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
 export const preflightClassification=root=>{try{const result=JSON.parse(fs.readFileSync(path.join(root,"build","preflight_result.json"),"utf8"));return result?.status==="FAIL"&&["credential-blocked","maintenance-required","episode-repairable","host-resource-blocked"].includes(result.classification)?result.classification:null;}catch{return null;}};
 export function startupFingerprint({root,jobDir,job,policy,gate}) {
@@ -152,10 +155,47 @@ export const WATCH_STOP_STATUSES=["repair-required","failed-nonretryable","termi
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const root=process.cwd(),args=process.argv.slice(2),dryRun=args.includes("--dry-run")||args.includes("--plan"),watch=args.includes("--watch"),canary=args.includes("--canary"),value=name=>{const i=args.indexOf(name);return i<0?null:args[i+1]};
   if(!watch&&!args.includes("--once")&&!dryRun&&!canary)throw new Error("usage: npm.cmd run autopilot -- --once|--watch|--canary|--dry-run");
-  const supervisor=new AutopilotSupervisor({root,executor:createAutopilotExecutor({root}),reasoningAdapter:createReasoningAdapter({root})});
-  if(canary){ const result=runBoundedCanary({supervisor,stopBefore:value("--stop-before"),maxStages:value("--max-stages")||Number.MAX_SAFE_INTEGER}); console.log(JSON.stringify(result)); process.exitCode=["failed","no-progress"].includes(result.status)?1:0; }
+
+  let watchFenceToken=String(process.env.WASSUP_DOC_WATCH_FENCE_TOKEN||"").trim(),selfOwnedWatchFence=false,watchFenceLost=false,watchHeartbeatTimer=null,scheduledTimer=null;
+  if(watch&&process.platform==="win32"&&!watchFenceToken){
+    const workspaceId=workspaceStartupId(path.resolve(root)),head=gitHead(root);
+    const claimed=claimAutopilotWatchFence(root,{workspaceId,gitHead:head,hostBootId:currentHostBootId(),launchKind:"Manual",ownerPid:process.pid,allowTakeover:false});
+    if(!claimed?.acquired)throw new Error(`autopilot --watch could not acquire the canonical watch fence: ${claimed?.reason||"unknown"}`);
+    watchFenceToken=claimed.owner.token;selfOwnedWatchFence=true;process.env.WASSUP_DOC_WATCH_FENCE_TOKEN=watchFenceToken;process.env.WASSUP_DOC_WATCH_FENCE_OWNER_PID=String(process.pid);
+  }
+  const beatWatchFence=()=>{
+    if(!watch||!watchFenceToken)return true;
+    const head=gitHead(root),hostBootId=currentHostBootId();
+    const beat=heartbeatAutopilotWatchFence(root,{
+      token:watchFenceToken,watcherPid:process.pid,hostBootId,gitHead:head,
+      integrityGuard:()=>verifyDeadmanWatchIntegrity(root),
+    });
+    if(beat?.ok)return true;
+    watchFenceLost=true;console.error(`autopilot watch fence lost: ${beat?.reason||"unknown"}`);
+    if(scheduledTimer){clearTimeout(scheduledTimer);scheduledTimer=null;}
+    if(watchHeartbeatTimer){clearInterval(watchHeartbeatTimer);watchHeartbeatTimer=null;}
+    return false;
+  };
+  const releaseSelfFence=()=>{if(selfOwnedWatchFence&&watchFenceToken){releaseAutopilotWatchFence(root,{token:watchFenceToken});selfOwnedWatchFence=false;}};
+  if(selfOwnedWatchFence)process.once("exit",releaseSelfFence);
+  if(watch&&!beatWatchFence()){releaseSelfFence();process.exitCode=78;}
   else {
-  let initialResult; do { initialResult=runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}}); if(watch) writeObservedHostStartEvidence({root,initialResult}); console.log(JSON.stringify(initialResult)); if(!watch||WATCH_STOP_STATUSES.includes(initialResult.status))break; } while(false);
-  if(watch&&!WATCH_STOP_STATUSES.includes(initialResult?.status)){ const schedule=(delay=15000)=>setTimeout(()=>{let result;try{result=runAutopilotWithPreflight({supervisor,options:{dryRun:false,relinquishOnEngineNotReady:true}});console.log(JSON.stringify(result));}catch(error){console.error(error.message);result={status:"watch-error"};}if(WATCH_STOP_STATUSES.includes(result?.status))return;schedule(watchDelayFor(result));},delay); schedule(watchDelayFor(initialResult)); }
+    const supervisor=new AutopilotSupervisor({root,executor:createAutopilotExecutor({root}),reasoningAdapter:createReasoningAdapter({root}),watchFenceToken:watchFenceToken||null});
+    if(canary){const result=runBoundedCanary({supervisor,stopBefore:value("--stop-before"),maxStages:value("--max-stages")||Number.MAX_SAFE_INTEGER});console.log(JSON.stringify(result));process.exitCode=["failed","no-progress"].includes(result.status)?1:0;}
+    else {
+      let initialResult=runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}});
+      if(watch)writeObservedHostStartEvidence({root,initialResult});
+      console.log(JSON.stringify(initialResult));
+      if(watch&&!WATCH_STOP_STATUSES.includes(initialResult.status)&&beatWatchFence()){
+        watchHeartbeatTimer=setInterval(()=>beatWatchFence(),AUTOPILOT_WATCH_FENCE_HEARTBEAT_MS);
+        const schedule=(delay=15000)=>{scheduledTimer=setTimeout(()=>{
+          scheduledTimer=null;if(watchFenceLost||!beatWatchFence())return;
+          let result;try{result=runAutopilotWithPreflight({supervisor,options:{dryRun:false,relinquishOnEngineNotReady:true}});console.log(JSON.stringify(result));}catch(error){console.error(error.message);result={status:"watch-error"};}
+          if(!beatWatchFence()||WATCH_STOP_STATUSES.includes(result?.status)){if(watchHeartbeatTimer)clearInterval(watchHeartbeatTimer);releaseSelfFence();return;}
+          schedule(watchDelayFor(result));
+        },delay);};
+        schedule(watchDelayFor(initialResult));
+      } else if(watch){releaseSelfFence();}
+    }
   }
 }
