@@ -1110,6 +1110,57 @@ export function materializationRecoveryEligibility({root, episode, stage, before
   } catch { return null; }
 }
 
+// A successful S14 materialization is an explicit, one-use continuation inside the current S15
+// attempt contract. The reviewer workflow row that emitted the frontier is already FAILED, so a
+// later process must not blindly retry that row. Mint a distinct durable workflow identity only
+// while the exact current request, candidate batch and sparse follow-up marker still match the
+// supervisor's materialization receipt. This grants no provider/network authority and disappears
+// as soon as reviewPending is consumed.
+export function materializationFollowupWorkflowToken({root = process.cwd(), job, stage} = {}) {
+  const recovery = job?.state?.materializationRecovery;
+  const meta = stage?.persistentSupervisor?.materializationRecovery;
+  if (!root || stage?.id !== "S15" || !meta?.requestFile || !meta?.stageId || recovery?.reviewPending !== true ||
+      recovery?.stage !== meta.stageId || recovery?.stage !== "S14") return null;
+  const attempts = Number(recovery.attempts || 0), maxAttempts = Math.max(1, Number(meta.maxAttempts || 1));
+  if (!Number.isInteger(attempts) || attempts < 1 || attempts > maxAttempts || Number(recovery.maxAttempts || maxAttempts) !== maxAttempts ||
+      !Number.isInteger(Number(recovery.pairs)) || Number(recovery.pairs) < 1 || Number(recovery.pairs) > 32 ||
+      !/^[a-f0-9]{64}$/i.test(String(recovery.requestSha256 || ""))) return null;
+  try {
+    const requestFile = path.join(root, String(meta.requestFile).replaceAll("EP###", job.episode));
+    const candidatesFile = path.join(root, "assets", "history", "_review", "candidates.json");
+    const markerRel = String(recovery.sparseReviewFile || "").replaceAll("\\", "/");
+    if (markerRel !== "assets/history/_review/typed_frontier_review.json") return null;
+    const markerFile = path.join(root, markerRel), request = readJson(requestFile), candidates = readJson(candidatesFile), marker = readJson(markerFile);
+    const requestSha256 = sha(requestFile);
+    if (requestSha256 !== recovery.requestSha256 || candidates?.episode !== job.episode || request?.episode !== job.episode ||
+        candidates?.batchHash !== recovery.batchHash || request?.batchHash !== recovery.batchHash ||
+        classifyExpansionRequest({request, batchHash: candidates.batchHash, episode: job.episode}).state !== EXPANSION_REQUEST_STATE.CURRENT ||
+        !Array.isArray(request.pairs) || request.pairs.length !== Number(recovery.pairs)) return null;
+    const pairs = request.pairs.map(row => ({name: String(row?.name || ""), candidateId: String(row?.candidateId || "")}));
+    const pairKeys = new Set();
+    for (const pair of pairs) {
+      const key = `${pair.name}\u0000${pair.candidateId}`;
+      if (!pair.name || !pair.candidateId || pairKeys.has(key) ||
+          !(candidates?.items?.[pair.name]?.candidates || []).some(candidate => candidate?.id === pair.candidateId)) return null;
+      pairKeys.add(key);
+    }
+    const names = [...new Set(pairs.map(row => row.name))].sort();
+    if (!names.length || marker?.schemaVersion !== 1 || marker?.mode !== "frontier" || marker?.episode !== job.episode ||
+        marker?.batchHash !== recovery.batchHash || marker?.reviewScope !== "materialization-follow-up" || marker?.hydrateLedger !== false ||
+        !Array.isArray(marker.names) || marker.names.slice().sort().join("\u0000") !== names.join("\u0000")) return null;
+    const identity = {
+      episode: job.episode,
+      batchHash: recovery.batchHash,
+      requestSha256,
+      attempts,
+      maxAttempts,
+      pairs: Number(recovery.pairs),
+      names,
+    };
+    return `s15-materialization-followup-${crypto.createHash("sha256").update(JSON.stringify(identity)).digest("hex").slice(0, 48)}`;
+  } catch { return null; }
+}
+
 /**
  * Reconstruct the smallest safe review scope after an interrupted current-batch reviewer.
  * This is deliberately narrower than a normal frontier: it requires a completed S12-S14
@@ -8224,9 +8275,12 @@ export class AutopilotSupervisor {
       const exactProviderFree = this.executeExactS15ProviderFreeContinuation(stage, job, dir, exactWorkflowIdentity);
       if (exactProviderFree) return exactProviderFree;
     }
+    const materializationFollowupToken = !exactS15WorkflowMode && stage.id === "S15"
+      ? materializationFollowupWorkflowToken({root: this.root, job, stage})
+      : null;
     const recoveryToken = exactWorkflowIdentity?.recoveryToken || (!exactS15WorkflowMode && stage.id === "S15" && job.state?.terminalRecovery?.authorityCommit && job.state?.terminalRecovery?.failureFingerprint
       ? `s15-recovery-${String(job.state.terminalRecovery.authorityCommit).slice(0, 16)}-${String(job.state.terminalRecovery.failureFingerprint).slice(0, 32)}`
-      : null);
+      : materializationFollowupToken);
     let workflowStore;
     try {
       workflowStore = this.withLeaseOwnership(dir, () => syncWorkflowWorkOrders({

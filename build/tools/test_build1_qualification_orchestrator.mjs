@@ -20,6 +20,8 @@ import {
   restartStopBefore,
   seedQualificationWorkspace,
   spawnQualificationProcess,
+  validateMaterializationContinuationExecution,
+  validateQualificationMaterializationContinuation,
   validatePhase1QualificationPlan,
 } from "./build1_qualification_orchestrator.mjs";
 import { GATE_FILES, hashGateFiles } from "./lib/gate_integrity.mjs";
@@ -377,12 +379,13 @@ assert.deepEqual(
   }
 }
 
-function fakeHarness(tempRoot, { failSequentialEpisode = null } = {}) {
+function fakeHarness(tempRoot, { failSequentialEpisode = null, materializationEpisode = null, malformedMaterialization = false } = {}) {
   const timeline = [];
   const workspaces = [];
   let pid = 2000;
   let concurrentActive = 0;
   let maxConcurrent = 0;
+  const materializationRuns = new Map();
   const phaseByRoot = new Map();
   const workspaceFactory = async ({ phase, row, index }) => {
     timeline.push(`workspace:${phase}:${row.canonicalEpisode}`);
@@ -457,6 +460,33 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null } = {}) {
     if (failSequentialEpisode === row.canonicalEpisode && phase.startsWith("sequential-")) {
       timeline.push(`forced-failure:${phase}:${row.canonicalEpisode}`);
       return { status: 7, signal: null, stdout: "", stderr: "forced sequential failure", pid: ++pid, startedAtMs, finishedAtMs: Date.now() };
+    }
+    if (materializationEpisode === row.canonicalEpisode && !stopBefore) {
+      const count = materializationRuns.get(workspace.root) || 0;
+      materializationRuns.set(workspace.root, count + 1);
+      if (count === 0) {
+        const seed = JSON.parse(fs.readFileSync(path.join(workspace.root, QUAL_ROOT, row.id, "seed-receipt.json"), "utf8"));
+        const batchHash = "a".repeat(64), requestRel = "assets/history/_review/frontier_expansion.json", markerRel = "assets/history/_review/typed_frontier_review.json";
+        writeJson(path.join(workspace.root, "production", "EXECUTION_MAP.json"), {stages: [{id: "S15", persistentSupervisor: {materializationRecovery: {stageId: "S14", requestFile: requestRel, maxAttempts: 1}, workflow: [{id: "review", packageScript: "media:review:llm"}]}}]});
+        writeJson(path.join(workspace.root, "assets/history/_review/candidates.json"), {schemaVersion: 2, episode: row.canonicalEpisode, batchHash, items: {beat_one: {candidates: [{id: "fixture:one"}]}}});
+        const requestFile = writeJson(path.join(workspace.root, requestRel), {schemaVersion: 1, episode: row.canonicalEpisode, batchHash, pairs: [{name: "beat_one", candidateId: "fixture:one"}]});
+        writeJson(path.join(workspace.root, markerRel), {schemaVersion: 1, mode: "frontier", episode: row.canonicalEpisode, batchHash, names: malformedMaterialization ? ["foreign-beat"] : ["beat_one"], requestedAt: new Date().toISOString(), reviewScope: "materialization-follow-up", hydrateLedger: false});
+        writeJson(path.join(workspace.root, "production/jobs", seed.jobId, "job.json"), {jobId: seed.jobId, episode: row.canonicalEpisode, state: {status: "claimed", lastProgressStage: "S14", materializationRecovery: {stage: "S14", batchHash, pairs: 1, requestSha256: sha(requestFile), attempts: 1, maxAttempts: 1, sparseReviewFile: markerRel, reviewPending: true, completedAt: new Date().toISOString()}}});
+        writeJson(executionFile, {
+          schemaVersion: 1,
+          campaignId: campaign.campaignId,
+          campaignEpisodeId: row.id,
+          canonicalEpisode: row.canonicalEpisode,
+          processToken,
+          processId: ++pid,
+          exitCode: 1,
+          status: "FAILED",
+          canaryOutcome: {status: "no-progress", reason: "unchanged-boundary", nextStage: "S15", result: {status: "progressed", stage: "S14", nextStage: "S15", materializationRecovery: true, materializedPairs: 1}},
+          terminalCompletion: {ok: false, reason: "runner-exit-nonzero"},
+        });
+        timeline.push(`materialization-boundary:${phase}:${row.canonicalEpisode}`);
+        return {status: 1, signal: null, stdout: "typed materialization", stderr: "", pid, startedAtMs, finishedAtMs: Date.now()};
+      }
     }
     if (phase === "concurrency") {
       concurrentActive += 1;
@@ -599,6 +629,83 @@ assert.throws(() => qualificationTemporalOverlapProof([
   ]);
   assert.equal(overlap.status, "PASS");
   assert.ok(overlap.overlapMs > 0, "two real child-process lifetimes must overlap before concurrency can pass");
+}
+
+// The parent may cross one nonzero boundary only when the execution receipt and the live seeded
+// job prove the exact one-shot S15 materialization continuation. The continuation must be a fresh
+// child with a fresh process token; the final terminal receipt remains the ordinary completion
+// authority and concurrency still uses directly observed final-child windows.
+{
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-orchestrator-materialization-"));
+  const harness = fakeHarness(tempRoot, {materializationEpisode: "EP901"});
+  try {
+    const result = await orchestratePhase1Qualification({
+      root: ROOT,
+      campaign,
+      map,
+      runId: "unit-materialization-continuation",
+      outputRoot: path.join(tempRoot, "receipts"),
+      resolveHead: () => "d".repeat(40),
+      workspaceFactory: harness.workspaceFactory,
+      seedWorkspace: harness.seedWorkspace,
+      campaignRunner: harness.campaignRunner,
+    });
+    assert.equal(result.receipt.status, "PASS");
+    const ep901 = result.receipt.sequential.find(row => row.canonicalEpisode === "EP901");
+    assert.ok(ep901.materializationContinuation, "typed materialization continuation is retained in the parent receipt");
+    assert.notEqual(ep901.materializationContinuation.initialProcessToken, ep901.materializationContinuation.continuationProcessToken, "materialization continuation must mint a fresh process token");
+    assert.notEqual(ep901.materializationContinuation.initialProcessId, ep901.materializationContinuation.continuationProcessId, "materialization continuation must launch a fresh child PID");
+    assert.match(ep901.materializationContinuation.workflowToken, /^s15-materialization-followup-[a-f0-9]{48}$/);
+    assert.equal(ep901.materializationContinuation.materializedPairs, 1);
+    assert.equal(sha(ep901.materializationContinuation.receipt.path), ep901.materializationContinuation.receipt.sha256, "typed boundary receipt is immutably snapshotted before the final child overwrites it");
+    assert.equal(harness.timeline.filter(event => event === "materialization-boundary:sequential-01:EP901").length, 1, "materialization continuation is one-shot rather than recursive");
+    assert.equal(harness.timeline.filter(event => event === "run:sequential-01:EP901:terminal").length, 2, "EP901 runs exactly the typed boundary child plus one fresh continuation child");
+    assert.equal(result.receipt.concurrency.temporalOverlapProof.status, "PASS", "materialization handling does not weaken EP902+EP903 temporal-overlap proof");
+  } finally {
+    fs.rmSync(tempRoot, {recursive: true, force: true});
+  }
+}
+
+{
+  const row = campaign.episodes.find(candidate => candidate.canonicalEpisode === "EP901"), token = "typed-materialization-token";
+  const base = {
+    campaignId: campaign.campaignId,
+    campaignEpisodeId: row.id,
+    canonicalEpisode: row.canonicalEpisode,
+    processToken: token,
+    processId: 4001,
+    exitCode: 1,
+    status: "FAILED",
+    canaryOutcome: {status: "no-progress", reason: "unchanged-boundary", nextStage: "S15", result: {status: "progressed", stage: "S14", nextStage: "S15", materializationRecovery: true, materializedPairs: 1}},
+    terminalCompletion: {ok: false, reason: "runner-exit-nonzero"},
+  };
+  assert.equal(validateMaterializationContinuationExecution(base, {row, campaignId: campaign.campaignId, processToken: token}).materializedPairs, 1);
+  assert.throws(() => validateMaterializationContinuationExecution({...base, canaryOutcome: {...base.canaryOutcome, result: {...base.canaryOutcome.result, materializedPairs: 0}}}, {row, campaignId: campaign.campaignId, processToken: token}), /not an exact typed S15 materialization continuation/, "zero-pair no-progress cannot be promoted into recovery");
+  assert.throws(() => validateMaterializationContinuationExecution({...base, canaryOutcome: {...base.canaryOutcome, result: {status: "no-progress", stage: "S15", nextStage: "S15"}}}, {row, campaignId: campaign.campaignId, processToken: token}), /not an exact typed S15 materialization continuation/, "ordinary unchanged-boundary no-progress remains terminal to the parent");
+  assert.throws(() => validateMaterializationContinuationExecution({...base, exitCode: 7}, {row, campaignId: campaign.campaignId, processToken: token}), /not an exact typed S15 materialization continuation/, "arbitrary nonzero exits are never accepted through the typed continuation path");
+}
+
+// Even a syntactically exact nonzero receipt cannot continue when the current sparse marker is
+// malformed/foreign. This validates the live request+marker identity gate, not only receipt shape.
+{
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-orchestrator-materialization-malformed-"));
+  const harness = fakeHarness(tempRoot, {materializationEpisode: "EP901", malformedMaterialization: true});
+  try {
+    await assert.rejects(() => orchestratePhase1Qualification({
+      root: ROOT,
+      campaign,
+      map,
+      runId: "unit-materialization-malformed",
+      outputRoot: path.join(tempRoot, "receipts"),
+      resolveHead: () => "e".repeat(40),
+      workspaceFactory: harness.workspaceFactory,
+      seedWorkspace: harness.seedWorkspace,
+      campaignRunner: harness.campaignRunner,
+    }), /request\/marker identity is stale or malformed/);
+    assert.equal(harness.timeline.filter(event => event === "run:sequential-01:EP901:terminal").length, 1, "malformed materialization evidence never launches a follow-up child");
+  } finally {
+    fs.rmSync(tempRoot, {recursive: true, force: true});
+  }
 }
 
 // A sequential failure is terminal for the parent packet. It must not create, seed or launch any

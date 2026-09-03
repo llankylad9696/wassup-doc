@@ -12,6 +12,7 @@ import {
   build1QualificationFaultReceiptPath,
 } from "./lib/build1_qualification_faults.mjs";
 import { hashGateFiles } from "./lib/gate_integrity.mjs";
+import { materializationFollowupWorkflowToken } from "./lib/autopilot_supervisor.mjs";
 import { requestJson } from "./lib/http.mjs";
 import { ensureYtDlp, ytDlpSpec } from "./lib/media_toolchain.mjs";
 import { sweepExpiredProviderSearchCache } from "./lib/provider_clients.mjs";
@@ -750,8 +751,41 @@ function validateObservedChildProcess(result, doc, label) {
   return observedPid;
 }
 
-async function runTerminalBaseline({ campaign, workspace, row, runId, phase, runRoot, campaignRunner }) {
-  const token = processToken(runId, phase, row, "terminal");
+export function validateMaterializationContinuationExecution(doc, { row, campaignId, processToken: token } = {}) {
+  validateReceiptIdentity(doc, row, campaignId);
+  const outcome = doc?.canaryOutcome, result = outcome?.result;
+  if (doc.status !== "FAILED" || doc.processToken !== token || Number(doc.exitCode) !== 1 ||
+      doc.terminalCompletion?.ok !== false || doc.terminalCompletion?.reason !== "runner-exit-nonzero" ||
+      outcome?.status !== "no-progress" || outcome?.reason !== "unchanged-boundary" || outcome?.nextStage !== "S15" ||
+      result?.status !== "progressed" || result?.stage !== "S14" || result?.nextStage !== "S15" ||
+      result?.materializationRecovery !== true || !Number.isInteger(Number(result?.materializedPairs)) ||
+      Number(result.materializedPairs) < 1 || Number(result.materializedPairs) > 32) {
+    throw new Error(`${row.id} nonzero terminal receipt is not an exact typed S15 materialization continuation`);
+  }
+  return {materializedPairs: Number(result.materializedPairs)};
+}
+
+export function validateQualificationMaterializationContinuation({ workspace, row, doc } = {}) {
+  const seed = readJson(seedReceiptFile(workspace, row));
+  validateReceiptIdentity(seed, row, "build1-multi-context-s0-s30-v1");
+  if (!seed.jobId || !/^[A-Za-z0-9._-]+$/.test(String(seed.jobId))) throw new Error(`${row.id} materialization continuation has no exact seeded job identity`);
+  const jobFile = path.join(workspace.root, "production", "jobs", seed.jobId, "job.json");
+  if (!fs.existsSync(jobFile) || !fs.statSync(jobFile).isFile()) throw new Error(`${row.id} materialization continuation job is unavailable`);
+  const job = readJson(jobFile), state = job?.state || {}, recovery = state.materializationRecovery;
+  if (job.jobId !== seed.jobId || job.episode !== row.canonicalEpisode || state.status !== "claimed" || state.lastProgressStage !== "S14" ||
+      recovery?.stage !== "S14" || recovery?.reviewPending !== true || Number(recovery?.pairs) !== Number(doc?.canaryOutcome?.result?.materializedPairs) ||
+      Number(recovery?.attempts) !== 1 || Number(recovery?.maxAttempts) !== 1 || !/^[a-f0-9]{64}$/i.test(String(recovery?.requestSha256 || ""))) {
+    throw new Error(`${row.id} typed S15 materialization state is not current and one-shot`);
+  }
+  const map = readJson(path.join(workspace.root, MAP_FILE));
+  const stage = map?.stages?.find(candidate => candidate?.id === "S15");
+  const workflowToken = materializationFollowupWorkflowToken({root: workspace.root, job, stage});
+  if (!workflowToken) throw new Error(`${row.id} typed S15 materialization request/marker identity is stale or malformed`);
+  return {jobId: seed.jobId, workflowToken, requestSha256: recovery.requestSha256, batchHash: recovery.batchHash, materializedPairs: Number(recovery.pairs)};
+}
+
+async function runToTerminalWithMaterializationContinuation({ campaign, workspace, row, runId, phase, runRoot, campaignRunner, tokenSuffix, snapshotLabel }) {
+  const token = processToken(runId, phase, row, tokenSuffix);
   const invokedAtMs = Date.now();
   const result = await campaignRunner({
     workspace,
@@ -760,12 +794,74 @@ async function runTerminalBaseline({ campaign, workspace, row, runId, phase, run
     processToken: token,
   });
   const returnedAtMs = Date.now();
-  if (result.timedOut || result.status !== 0) throw new Error(`${row.id} terminal qualification process failed${result.timedOut ? " (timeout)" : ""}: ${String(result.stderr || result.stdout).slice(-4000)}`);
+  if (result.timedOut) throw new Error(`${row.id} terminal qualification process failed (timeout): ${String(result.stderr || result.stdout).slice(-4000)}`);
   const source = executionReceiptFile(workspace, row);
+  if (!fs.existsSync(source) || !fs.statSync(source).isFile()) {
+    if (result.status !== 0) throw new Error(`${row.id} terminal qualification process failed: ${String(result.stderr || result.stdout).slice(-4000)}`);
+    throw new Error(`${row.id} terminal qualification process returned without an execution receipt`);
+  }
   const doc = readJson(source);
-  validateCompletedExecution(doc, { row, campaignId: campaign.campaignId, processToken: token });
   const pid = validateObservedChildProcess(result, doc, `${row.id} terminal qualification`);
-  const snapshot = copyImmutableReceipt({ source, destination: snapshotPath(runRoot, phase, row, "terminal-execution"), expected: parsed => validateCompletedExecution(parsed, { row, campaignId: campaign.campaignId, processToken: token }) });
+  if (result.status !== 0) {
+    if (Number(result.status) !== 1) throw new Error(`${row.id} terminal qualification process failed: ${String(result.stderr || result.stdout).slice(-4000)}`);
+    validateMaterializationContinuationExecution(doc, {row, campaignId: campaign.campaignId, processToken: token});
+    const continuation = validateQualificationMaterializationContinuation({workspace, row, doc});
+    const materializationSnapshot = copyImmutableReceipt({
+      source,
+      destination: snapshotPath(runRoot, phase, row, `${snapshotLabel}-materialization-boundary`),
+      expected: parsed => validateMaterializationContinuationExecution(parsed, {row, campaignId: campaign.campaignId, processToken: token}),
+    });
+    const followupToken = processToken(runId, phase, row, `${tokenSuffix}-materialization-followup`);
+    if (followupToken === token) throw new Error(`${row.id} materialization continuation process token collided`);
+    const followup = await campaignRunner({
+      workspace,
+      row,
+      env: { ...process.env, WASSUP_DOC_DATA_DIR: workspace.dataDir },
+      processToken: followupToken,
+    });
+    if (followup.timedOut || followup.status !== 0) {
+      throw new Error(`${row.id} bounded materialization follow-up did not reach terminal completion${followup.timedOut ? " (timeout)" : ""}: ${String(followup.stderr || followup.stdout).slice(-4000)}`);
+    }
+    const followupDoc = readJson(source);
+    validateCompletedExecution(followupDoc, {row, campaignId: campaign.campaignId, processToken: followupToken});
+    const followupPid = validateObservedChildProcess(followup, followupDoc, `${row.id} materialization follow-up`);
+    if (followupPid === pid) throw new Error(`${row.id} materialization continuation did not use a fresh child process`);
+    const snapshot = copyImmutableReceipt({
+      source,
+      destination: snapshotPath(runRoot, phase, row, snapshotLabel),
+      expected: parsed => validateCompletedExecution(parsed, {row, campaignId: campaign.campaignId, processToken: followupToken}),
+    });
+    const observedChildWindow = Number.isFinite(Number(followup.startedAtMs)) && Number.isFinite(Number(followup.finishedAtMs));
+    const startedAtMs = observedChildWindow ? Number(followup.startedAtMs) : Date.now();
+    const finishedAtMs = observedChildWindow ? Number(followup.finishedAtMs) : startedAtMs;
+    if (finishedAtMs < startedAtMs) throw new Error(`${row.id} materialization follow-up child has an invalid process lifetime window`);
+    return {
+      token: followupToken,
+      pid: followupPid,
+      receipt: snapshot,
+      materializationContinuation: {
+        schemaVersion: 1,
+        initialProcessToken: token,
+        initialProcessId: pid,
+        continuationProcessToken: followupToken,
+        continuationProcessId: followupPid,
+        workflowToken: continuation.workflowToken,
+        requestSha256: continuation.requestSha256,
+        batchHash: continuation.batchHash,
+        materializedPairs: continuation.materializedPairs,
+        receipt: materializationSnapshot,
+      },
+      processWindow: {
+        startedAtMs,
+        finishedAtMs,
+        startedAt: new Date(startedAtMs).toISOString(),
+        finishedAt: new Date(finishedAtMs).toISOString(),
+        observedChildWindow,
+      },
+    };
+  }
+  validateCompletedExecution(doc, { row, campaignId: campaign.campaignId, processToken: token });
+  const snapshot = copyImmutableReceipt({ source, destination: snapshotPath(runRoot, phase, row, snapshotLabel), expected: parsed => validateCompletedExecution(parsed, { row, campaignId: campaign.campaignId, processToken: token }) });
   const observedChildWindow = Number.isFinite(Number(result.startedAtMs)) && Number.isFinite(Number(result.finishedAtMs));
   const startedAtMs = observedChildWindow ? Number(result.startedAtMs) : invokedAtMs;
   const finishedAtMs = observedChildWindow ? Number(result.finishedAtMs) : returnedAtMs;
@@ -789,6 +885,10 @@ async function runTerminalBaseline({ campaign, workspace, row, runId, phase, run
   };
 }
 
+async function runTerminalBaseline({ campaign, workspace, row, runId, phase, runRoot, campaignRunner }) {
+  return runToTerminalWithMaterializationContinuation({campaign, workspace, row, runId, phase, runRoot, campaignRunner, tokenSuffix: "terminal", snapshotLabel: "terminal-execution"});
+}
+
 async function runRestartedBaseline({ campaign, map, workspace, row, runId, phase, runRoot, campaignRunner }) {
   const afterStage = row.restartInjection.afterStage;
   const stopBefore = restartStopBefore({ map, afterStage });
@@ -802,15 +902,19 @@ async function runRestartedBaseline({ campaign, map, workspace, row, runId, phas
   const stopPid = validateObservedChildProcess(stop, stopDoc, `${row.id} restart stop`);
   const stopSnapshot = copyImmutableReceipt({ source: stopFile, destination: snapshotPath(runRoot, phase, row, `restart-stop-after-${afterStage}`), expected: parsed => validateStoppedExecution(parsed, { row, campaignId: campaign.campaignId, stopBefore, afterStage, processToken: stopToken }) });
 
-  const resumeToken = processToken(runId, phase, row, `resume-after-${afterStage}`);
+  const resumed = await runToTerminalWithMaterializationContinuation({
+    campaign,
+    workspace,
+    row,
+    runId,
+    phase,
+    runRoot,
+    campaignRunner,
+    tokenSuffix: `resume-after-${afterStage}`,
+    snapshotLabel: `restart-resume-after-${afterStage}`,
+  });
+  const resumeToken = resumed.token, resumedPid = resumed.pid, resumedSnapshot = resumed.receipt;
   if (resumeToken === stopToken) throw new Error("restart process tokens collided");
-  const resumed = await campaignRunner({ workspace, row, env: isolatedEnv, processToken: resumeToken });
-  if (resumed.timedOut || resumed.status !== 0) throw new Error(`${row.id} fresh-process restart did not reach terminal completion: ${String(resumed.stderr || resumed.stdout).slice(-4000)}`);
-  const resumedFile = executionReceiptFile(workspace, row);
-  const resumedDoc = readJson(resumedFile);
-  validateCompletedExecution(resumedDoc, { row, campaignId: campaign.campaignId, processToken: resumeToken });
-  const resumedPid = validateObservedChildProcess(resumed, resumedDoc, `${row.id} restart resume`);
-  const resumedSnapshot = copyImmutableReceipt({ source: resumedFile, destination: snapshotPath(runRoot, phase, row, `restart-resume-after-${afterStage}`), expected: parsed => validateCompletedExecution(parsed, { row, campaignId: campaign.campaignId, processToken: resumeToken }) });
   const proof = {
     schemaVersion: 1,
     campaignId: campaign.campaignId,
@@ -821,7 +925,8 @@ async function runRestartedBaseline({ campaign, map, workspace, row, runId, phas
     expectedProof: row.restartInjection.proof,
     stopProcess: { token: stopToken, pid: stopPid, receipt: stopSnapshot },
     freshResumeProcess: { token: resumeToken, pid: resumedPid, receipt: resumedSnapshot },
-    freshProcessProof: stopToken !== resumeToken && stopDoc.processToken === stopToken && resumedDoc.processToken === resumeToken && stopPid !== resumedPid,
+    materializationContinuation: resumed.materializationContinuation || null,
+    freshProcessProof: stopToken !== resumeToken && stopDoc.processToken === stopToken && stopPid !== resumedPid,
     status: "PASS",
     truthBoundary: "Synthetic restart/resume integration proof only; never production proof.",
   };
@@ -836,6 +941,7 @@ async function runRestartedBaseline({ campaign, map, workspace, row, runId, phas
     token: resumeToken,
     pid: resumedPid,
     receipt: resumedSnapshot,
+    materializationContinuation: resumed.materializationContinuation || null,
     restartProof: {
       status: "PASS",
       freshProcessProof: true,
@@ -966,6 +1072,7 @@ export async function orchestratePhase1Qualification({
           seed: seedSnapshot,
           faults: recordedFaults,
           terminal: baseline.receipt,
+          materializationContinuation: baseline.materializationContinuation || null,
           restartProof: baseline.restartProof || null,
           status: "PASS",
         });
@@ -1023,6 +1130,7 @@ export async function orchestratePhase1Qualification({
           processToken: terminalRuns[index].token,
           pid: terminalRuns[index].pid,
           processWindow: terminalRuns[index].processWindow,
+          materializationContinuation: terminalRuns[index].materializationContinuation || null,
         })),
         isolatedWorkspaceProof: roots.size === 2 && dataDirs.size === 2,
         temporalOverlapProof: overlap,
