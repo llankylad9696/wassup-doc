@@ -16,6 +16,16 @@ const digest = value => crypto.createHash("sha256").update(JSON.stringify(stable
 const readJson = file => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 const maybeJson = file => { try { return fs.existsSync(file) ? readJson(file) : null; } catch { return null; } };
 
+function infrastructureOnlyJobNamespace(dir) {
+  if (fs.existsSync(path.join(dir, "job.json"))) return false;
+  try {
+    const children = fs.readdirSync(dir, {withFileTypes: true});
+    return children.length === 1 && children[0].isDirectory() && children[0].name === ".supervisor-lease";
+  } catch {
+    return false;
+  }
+}
+
 function unreadableJobRows(root, policy, represented) {
   const roots = [
     ["inbox", policy?.intakeRoot || "production/inbox"],
@@ -29,6 +39,11 @@ function unreadableJobRows(root, policy, represented) {
     for (const entry of fs.readdirSync(dir, {withFileTypes: true}).filter(item => item.isDirectory() && !item.name.startsWith(".")).sort((a, b) => a.name.localeCompare(b.name))) {
       const absolute = path.join(dir, entry.name);
       if (represented.has(path.resolve(absolute))) continue;
+      // The active jobs root also carries repo-owned engineering/supervisor lease namespaces.
+      // They deliberately have no job.json and are ignored by AutopilotSupervisor job discovery;
+      // the operator read model must apply the same boundary rather than presenting infrastructure
+      // as a malformed/unfinished production job that could later be selected by a guarded action.
+      if (location === "active" && infrastructureOnlyJobNamespace(absolute)) continue;
       rows.push({
         location,
         jobId: entry.name,

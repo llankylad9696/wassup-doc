@@ -2,22 +2,24 @@
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {evaluateProductionPromotion,loadCompletedProductionJobs,productionProofHash,readProductionEngineIdentity} from "./lib/production_proof.mjs";
+import {evaluateExactRealEpisodeProof,loadCompletedProductionJobs,productionProofHash,readProductionEngineIdentity} from "./lib/production_proof.mjs";
 
-const CANONICAL_MINIMUM=Object.freeze({completeEpisodes:3,distinctContexts:2,manualStateEdits:0,normalSourceEdits:0,unboundedRetries:0,falseCompletion:0,acceptedProgressRegression:0});
+const REQUIRED_ZERO_FIELDS=Object.freeze(["manualStateEdits","normalSourceEdits","unboundedRetries","falseCompletion","acceptedProgressRegression"]);
 function canonicalRequirements(configured){
   const value=configured&&typeof configured==="object"&&!Array.isArray(configured)?configured:{}, failures=[];
-  const completeEpisodes=Number.isInteger(value.completeEpisodes)?value.completeEpisodes:CANONICAL_MINIMUM.completeEpisodes;
-  const distinctContexts=Number.isInteger(value.distinctContexts)?value.distinctContexts:CANONICAL_MINIMUM.distinctContexts;
-  if(!Number.isInteger(value.completeEpisodes)||value.completeEpisodes<CANONICAL_MINIMUM.completeEpisodes) failures.push("production-readiness registry may not lower the real-episode minimum below 3");
-  if(!Number.isInteger(value.distinctContexts)||value.distinctContexts<CANONICAL_MINIMUM.distinctContexts) failures.push("production-readiness registry may not lower the distinct-context minimum below 2");
-  for(const field of ["manualStateEdits","normalSourceEdits","unboundedRetries","falseCompletion","acceptedProgressRegression"]){
+  if(value.completeEpisodes!==1) failures.push("production-readiness registry must require exactly one final real episode");
+  if(!/^EP\d{3,}$/i.test(String(value.episode||""))) failures.push("production-readiness registry must name one exact EP### final real episode");
+  if(!String(value.channel||"").trim()) failures.push("production-readiness registry must name one exact final real channel");
+  if(value.exactProtectedEngineRequired!==true) failures.push("production-readiness registry must require the exact protected engine");
+  for(const field of REQUIRED_ZERO_FIELDS){
     if(value[field]!==0) failures.push(`production-readiness registry requires ${field}=0`);
   }
   return {
     requirements:{
-      completeEpisodes:Math.max(CANONICAL_MINIMUM.completeEpisodes,completeEpisodes),
-      distinctContexts:Math.max(CANONICAL_MINIMUM.distinctContexts,distinctContexts),
+      completeEpisodes:1,
+      episode:String(value.episode||"").toUpperCase(),
+      channel:String(value.channel||""),
+      exactProtectedEngineRequired:true,
       manualStateEdits:0,normalSourceEdits:0,unboundedRetries:0,falseCompletion:0,acceptedProgressRegression:0,
     },
     failures,
@@ -55,9 +57,28 @@ export function evaluateCurrentProductionPromotion({root=process.cwd(),workspace
     }
     evidenceWorkspaces.push({root:workspaceRoot,manifestCommit:engine.manifestCommit||null,engineFingerprint:engine.universalFilesSha256||null,manifestAligned:engine.manifestAligned===true,completedJobsLoaded:loaded.length,uniqueJobsAdmitted:admitted});
   }
-  const result=evaluateProductionPromotion(jobs,{requirements:configured.requirements,currentEngine:primaryEngine});
-  const failures=[...configured.failures,...workspaceFailures,...result.failures];
-  return {...result,status:failures.length?"NOT_YET_PROVEN":result.status,eligible:failures.length===0&&result.eligible,evidenceWorkspaces,duplicateEvidenceSkipped,failures};
+  const result=configured.failures.length?null:evaluateExactRealEpisodeProof(jobs,primaryEngine,{episode:configured.requirements.episode,channelName:configured.requirements.channel});
+  const proofFailures=[];
+  if(primaryEngine.manifestAligned!==true) proofFailures.push("current universal engine does not match its protected gate manifest");
+  if(!primaryEngine.universalFilesSha256) proofFailures.push("current universal engine identity is unavailable");
+  if(result&&!result.ok){
+    if(result.checked.length) proofFailures.push(...result.checked.flatMap(row=>row.errors.map(error=>`${row.jobId||configured.requirements.episode}: ${error}`)));
+    else proofFailures.push(`no valid completed ${configured.requirements.channel} ${configured.requirements.episode} proof exists on the exact current protected engine`);
+  }
+  const failures=[...configured.failures,...workspaceFailures,...proofFailures];
+  return {
+    schemaVersion:1,
+    status:failures.length?"NOT_YET_PROVEN":"PRODUCTION_PROVEN_ELIGIBLE",
+    eligible:failures.length===0&&result?.ok===true,
+    truthBoundary:"Exact final real-episode production eligibility only. Build-1 completion authority remains npm run goal:status; synthetic portability qualification and other real channels never satisfy this proof.",
+    requirements:configured.requirements,
+    currentEngine:{fingerprint:primaryEngine.universalFilesSha256||null,manifestCommit:primaryEngine.manifestCommit||null,manifestAligned:primaryEngine.manifestAligned===true},
+    checkedEpisodes:result?.checked||[],
+    qualifyingEpisode:result?.passed||null,
+    evidenceWorkspaces,
+    duplicateEvidenceSkipped,
+    failures,
+  };
 }
 
 function cliWorkspaces(args){

@@ -201,11 +201,13 @@ function pack(channelId = "phase2-channel", name = "Phase 2 Channel") {
   const root = temp(); copy(root, "production/SUPERVISOR_POLICY.json");
   const operatorEpisode = `EP${String(201).padStart(3, "0")}`;
   put(root, "production/jobs/job-a/job.json", {jobId: "job-a", episode: operatorEpisode, channel: "Operator Channel", state: {status: "claimed", lastProgressStage: "S07", warnings: ["SECRET=must-not-project"]}});
+  put(root, "production/jobs/codespace-build1-writer-lease/.supervisor-lease/owner.json", {instanceId: "engineering-writer", pid: 12345, heartbeatAt: "2026-09-02T18:00:00.000Z"});
   put(root, "production/completed/broken/job.json", "{not-json\n");
   const eligible = () => ({status: "GROCERY_EP002_EXACT_ENGINE_ELIGIBLE", eligible: true, episode: "EP002", channel: "Grocery Verdict", currentEngine: {manifestAligned: true, manifestCommit: "a".repeat(40), fingerprint: "b".repeat(64)}, passed: {jobId: "grocery-ep002"}, failures: []});
   const ineligible = () => ({status: "NOT_YET_PROVEN", eligible: false, episode: "EP002", channel: "Grocery Verdict", currentEngine: null, passed: null, failures: ["not proven"]});
   const snapshot = projectOperatorState({root, realAcceptanceEvaluator: eligible, now: () => "2026-09-02T18:00:00.000Z"});
   assert.equal(snapshot.jobs.length, 2);
+  assert.equal(snapshot.jobs.some(job => job.jobId === "codespace-build1-writer-lease"), false, "lease-only engineering infrastructure must not be projected or selectable as an unfinished production job");
   assert.equal(snapshot.jobs.some(job => job.status === "unreadable" && job.jobId === "broken"), true, "operator projection must surface malformed durable job directories instead of silently hiding them");
   assert.equal(JSON.stringify(snapshot).includes("must-not-project"), false, "operator projection must not expose arbitrary raw job warnings/secrets");
   assert.equal(snapshot.realProductionAcceptance.episode, "EP002");
