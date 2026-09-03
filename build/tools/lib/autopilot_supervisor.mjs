@@ -9001,10 +9001,13 @@ export class AutopilotSupervisor {
       // context. Legacy/unit jobs without that context retain their existing supervisor behavior
       // but can never pass final production-proof validation because context remains absent.
       const proofAtClaim = job.state?.productionProof || null,
+        profileReceiptCheck = validateProfilePackReceipt(this.root),
+        profileReceiptOutputs = profileReceiptCheck.ok ? Object.fromEntries((profileReceiptCheck.receipt.outputs || []).map(row => [String(row.path || "").replaceAll("\\", "/"), String(row.sha256 || "").toLowerCase()])) : {},
         observedAtClaim = Array.isArray(proofAtClaim?.stagesObserved) ? proofAtClaim.stagesObserved : [],
         bootstrapOrder = ["S01","S02","S03","S04"],
         bootstrapPrefix = observedAtClaim.length <= bootstrapOrder.length && observedAtClaim.every((stage,index) => stage === bootstrapOrder[index]),
-        freshProspective = isRealProductionProofCandidate(job) && validateProfilePackReceipt(this.root).ok && proofAtClaim?.engine?.manifestAligned === true && Boolean(proofAtClaim?.context) && proofAtClaim?.stageSequenceBreach !== true && bootstrapPrefix && (!job.state?.startupComplete || observedAtClaim.length === bootstrapOrder.length),
+        contextMatchesProfilePack = profileReceiptCheck.ok && proofAtClaim?.context?.channel === profileReceiptCheck.receipt.channelName && proofAtClaim?.context?.intakeProfileSha256 === profileReceiptOutputs["production/CHANNEL_PROFILE.md"] && proofAtClaim?.context?.channelIntelligenceSha256 === profileReceiptOutputs["build/intelligence/channel_profile.json"],
+        freshProspective = isRealProductionProofCandidate(job) && contextMatchesProfilePack && proofAtClaim?.engine?.manifestAligned === true && proofAtClaim?.stageSequenceBreach !== true && bootstrapPrefix && (!job.state?.startupComplete || observedAtClaim.length === bootstrapOrder.length),
         bootstrapContextId = proofAtClaim?.context?.contextId || null;
       if (freshProspective && job.episode) this.reserve(policy, job);
       if (freshProspective && !observedAtClaim.includes("S01")) {
