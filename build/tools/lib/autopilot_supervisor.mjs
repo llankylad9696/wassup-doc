@@ -9004,7 +9004,8 @@ export class AutopilotSupervisor {
         observedAtClaim = Array.isArray(proofAtClaim?.stagesObserved) ? proofAtClaim.stagesObserved : [],
         bootstrapOrder = ["S01","S02","S03","S04"],
         bootstrapPrefix = observedAtClaim.length <= bootstrapOrder.length && observedAtClaim.every((stage,index) => stage === bootstrapOrder[index]),
-        freshProspective = isRealProductionProofCandidate(job) && validateProfilePackReceipt(this.root).ok && Boolean(proofAtClaim?.context) && proofAtClaim?.stageSequenceBreach !== true && bootstrapPrefix && (!job.state?.startupComplete || observedAtClaim.length === bootstrapOrder.length);
+        freshProspective = isRealProductionProofCandidate(job) && validateProfilePackReceipt(this.root).ok && proofAtClaim?.engine?.manifestAligned === true && Boolean(proofAtClaim?.context) && proofAtClaim?.stageSequenceBreach !== true && bootstrapPrefix && (!job.state?.startupComplete || observedAtClaim.length === bootstrapOrder.length),
+        bootstrapContextId = proofAtClaim?.context?.contextId || null;
       if (freshProspective && job.episode) this.reserve(policy, job);
       if (freshProspective && !observedAtClaim.includes("S01")) {
         // S01 is deliberately recoveryExcluded: it is a supervisor ownership/resume boundary,
@@ -9077,6 +9078,11 @@ export class AutopilotSupervisor {
               this.persist(dir, job, {status:"claimed", lastProgressStage:stage, startupBootstrap:{...(job.state?.startupBootstrap || {}), [`${stage.toLowerCase()}ObservedAt`]:this.timestamp(), kind:"supervisor-fresh-production-resume-v1"}});
               job = json(path.join(dir, "job.json"));
             }
+          }
+          const startupProof = job.state?.productionProof || null;
+          if (startupProof?.contextDrift === true || startupProof?.sourceDrift === true || startupProof?.context?.contextId !== bootstrapContextId) {
+            this.persist(dir, job, {status:"repair-required", failure:{classification:"blocked-recovery-evidence",stage:"S04",message:"fresh production startup changed its protected engine or ProfilePack context before S04 intake reconciliation",recordedAt:this.timestamp()}});
+            return {status:"repair-required",stage:"S04",reason:"fresh-startup-context-drift"};
           }
         }
         this.persist(dir, job, {
