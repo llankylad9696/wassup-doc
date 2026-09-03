@@ -101,7 +101,7 @@ export function updateProductionProof({root,job,nextState,timestamp,closeValidat
   let proof=prior ? JSON.parse(JSON.stringify(prior)) : {
     schemaVersion:PRODUCTION_PROOF_SCHEMA_VERSION,
     evidenceClass:"real-production-candidate",
-    truthBoundary:"Prospective machine evidence only. PRODUCTION_PROVEN requires the cross-episode promotion gate.",
+    truthBoundary:"Prospective per-episode machine evidence only. Build-1 final real-production eligibility is decided separately by the exact Grocery Verdict EP002 gate; synthetic qualification never counts.",
     episode:nextJob.episode,jobId:nextJob.jobId,s0ObservedAt:timestamp,
     policy:readPolicyIdentity(root),engine:null,context:null,
     stagesObserved:[],events:[],continuityBreaches:0,sourceDrift:false,contextDrift:false,
@@ -220,43 +220,6 @@ export function evaluateExactRealEpisodeProof(jobs,currentEngine,{episode,channe
     checked:checked.map(row=>({jobId:row.result?.jobId||null,ok:row.ok,errors:row.errors,channel:row.proofChannel||null,engineCommit:row.result?.engineCommit||null,engineFingerprint:row.result?.engineFingerprint||null})),
     passed:passed?{jobId:passed.result.jobId,contextId:passed.result.contextId,channel:passed.proofChannel,engineCommit:passed.result.engineCommit,engineFingerprint:passed.result.engineFingerprint}:null,
   };
-}
-
-export function evaluateProductionPromotion(jobs,{requirements,currentEngine=null}={}){
-  const configured=requirements&&typeof requirements==="object"&&!Array.isArray(requirements)?requirements:{};
-  const required={
-    completeEpisodes:Number.isInteger(configured.completeEpisodes)?Math.max(3,configured.completeEpisodes):3,
-    distinctContexts:Number.isInteger(configured.distinctContexts)?Math.max(2,configured.distinctContexts):2,
-    manualStateEdits:0,normalSourceEdits:0,unboundedRetries:0,falseCompletion:0,acceptedProgressRegression:0,
-  };
-  const checked=(jobs||[]).map(job=>validateProductionProofJob(job,{requirements:required}));
-  const valid=checked.filter(row=>row.ok), groups=new Map();
-  for(const row of valid){
-    const list=groups.get(row.engineFingerprint)||[]; list.push(row); groups.set(row.engineFingerprint,list);
-  }
-  const cohorts=[...groups.entries()].map(([engineFingerprint,rows])=>({
-    engineFingerprint,manifestCommits:[...new Set(rows.map(row=>row.engineCommit).filter(Boolean))].sort(),rows,
-    contexts:new Set(rows.map(row=>row.contextId)),
-    latestAt:Math.max(...rows.map(row=>Date.parse(row.completedAt||0)||0)),
-  })).sort((a,b)=>b.rows.length-a.rows.length||b.contexts.size-a.contexts.size||b.latestAt-a.latestAt||String(a.engineFingerprint).localeCompare(String(b.engineFingerprint)));
-  // Portability proof is cohort-based: historical episodes from older engine revisions neither
-  // qualify a new revision nor permanently poison it. At least one single engine fingerprint must
-  // independently meet both the episode and context thresholds.
-  const thresholdCohorts=cohorts.filter(cohort=>cohort.rows.length>=required.completeEpisodes&&cohort.contexts.size>=required.distinctContexts);
-  const currentFingerprint=currentEngine?.universalFilesSha256||null;
-  const eligibleCohorts=currentEngine ? thresholdCohorts.filter(cohort=>cohort.engineFingerprint===currentFingerprint) : thresholdCohorts;
-  const selected=eligibleCohorts[0]||cohorts.find(cohort=>cohort.engineFingerprint===currentFingerprint)||cohorts[0]||null, failures=[];
-  if(currentEngine && currentEngine.manifestAligned!==true) failures.push("current universal engine does not match its protected gate manifest");
-  if(currentEngine && !currentFingerprint) failures.push("current universal engine identity is unavailable");
-  if(!eligibleCohorts.length){
-    const episodeCount=selected?.rows.length||0, contextCount=selected?.contexts.size||0;
-    if(episodeCount<required.completeEpisodes) failures.push(`need ${required.completeEpisodes} qualifying real episodes on one unchanged engine; best cohort has ${episodeCount}`);
-    if(contextCount<required.distinctContexts) failures.push(`need ${required.distinctContexts} distinct contexts on one unchanged engine; best cohort has ${contextCount}`);
-    if(cohorts.length>1) failures.push(`valid history spans ${cohorts.length} engine fingerprints; proof counts may not be combined across source revisions`);
-    if(currentEngine && thresholdCohorts.length && !thresholdCohorts.some(cohort=>cohort.engineFingerprint===currentFingerprint)) failures.push("a historical cohort qualifies, but it does not match the current universal engine source");
-  }
-  const qualifying=eligibleCohorts.length?selected.rows:[];
-  return {schemaVersion:1,status:failures.length?"NOT_YET_PROVEN":"PRODUCTION_PROVEN_ELIGIBLE",eligible:failures.length===0,truthBoundary:"Eligibility only. This evaluator never mutates lifecycle state and never treats synthetic qualification as production proof.",requirements:required,currentEngine:currentEngine?{fingerprint:currentFingerprint,manifestCommit:currentEngine.manifestCommit||null,manifestAligned:currentEngine.manifestAligned===true}:null,counts:{qualifyingEpisodes:qualifying.length,distinctContexts:eligibleCohorts.length?selected.contexts.size:0,validHistoricalEpisodes:valid.length,engineCohorts:cohorts.length},selectedEngine:eligibleCohorts.length?{fingerprint:selected.engineFingerprint,manifestCommits:selected.manifestCommits}:null,qualifyingEpisodes:qualifying.map(row=>({jobId:row.jobId,episode:row.episode,contextId:row.contextId,engineCommit:row.engineCommit})),otherValidEpisodes:valid.filter(row=>!qualifying.includes(row)).map(row=>({jobId:row.jobId,episode:row.episode,contextId:row.contextId,engineCommit:row.engineCommit})),rejectedEpisodes:checked.filter(row=>!row.ok).map(row=>({jobId:row.jobId,episode:row.episode,errors:row.errors})),failures};
 }
 
 export function loadCompletedProductionJobs(root){

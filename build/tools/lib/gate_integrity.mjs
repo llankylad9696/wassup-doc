@@ -46,9 +46,9 @@ export const GATE_FILES_HARDCODED = [
   "package-lock.json",
   // S26-S30's shared verdict semantics bind the delivery object itself; it cannot be AUTO.
   "build/tools/lib/delivery_integrity.mjs",
-  // Cross-episode production promotion is a truth-bearing gate. Its prospective job evidence,
-  // evaluator and regressions may not be weakened to convert qualification or legacy completion
-  // into PRODUCTION_PROVEN.
+  // Build-1 exact Grocery Verdict EP002 production acceptance is a truth-bearing gate. Its
+  // prospective job evidence, evaluator and regressions may not be widened back into a retired
+  // multi-real-channel requirement or weakened to convert qualification into production proof.
   "build/tools/lib/production_proof.mjs",
   "build/tools/production_promotion_gate.mjs",
   "build/tools/test_production_promotion_gate.mjs",

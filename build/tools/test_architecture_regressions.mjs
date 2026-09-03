@@ -247,10 +247,13 @@ for(const [name,command] of Object.entries(scripts))if(!/stage_runner\.mjs/.test
 assert.equal(scripts["goal:status"],"node build/tools/build1_goal_completion_gate.mjs","whole-project completion status must remain a direct, side-effect-free deterministic gate rather than a production stage");
 for(const file of ["build/tools/lib/build1_goal_completion.mjs","build/tools/build1_goal_completion_gate.mjs","build/tools/test_build1_goal_completion_gate.mjs"])
   assert(GATE_FILES_HARDCODED.includes(file),`Goal completion authority must remain HARDCODED-protected: ${file}`);
-const build1GoalSource=read("build/tools/lib/build1_goal_completion.mjs"),productionProofSource=read("build/tools/lib/production_proof.mjs");
+const build1GoalSource=read("build/tools/lib/build1_goal_completion.mjs"),productionProofSource=read("build/tools/lib/production_proof.mjs"),productionPromotionSource=read("build/tools/production_promotion_gate.mjs");
 assert(build1GoalSource.includes('BUILD1_REAL_CHANNEL_NAME = "Grocery Verdict"'),"terminal Build-1 real-production authority must remain explicitly Grocery Verdict-bound");
 assert(/evaluateBuild1RealEp002Proof/.test(build1GoalSource)&&/evaluateExactRealEpisodeProof/.test(build1GoalSource),"terminal Grocery Verdict EP002 row must use the shared exact real-episode proof selector");
 assert(/engineFingerprint===currentEngine\.universalFilesSha256/.test(productionProofSource)&&/engineCommit===currentEngine\.manifestCommit/.test(productionProofSource),"shared real-episode proof selector must remain exact-current-engine bound");
+assert(/BUILD1_REAL_EPISODE="EP002"/.test(productionPromotionSource)&&/BUILD1_REAL_CHANNEL="Grocery Verdict"/.test(productionPromotionSource)&&/evaluateExactRealEpisodeProof/.test(productionPromotionSource),"direct production-proof CLI must remain Grocery Verdict EP002 exact-engine bound");
+assert(!/CANONICAL_MINIMUM|completeEpisodes:3|distinctContexts:2|evaluateProductionPromotion/.test(productionPromotionSource),"direct production-proof CLI must not restore the retired three-real/two-context or multi-workspace cohort gate");
+assert(!/export function evaluateProductionPromotion/.test(productionProofSource),"obsolete real multi-episode/context promotion cohort evaluator must remain removed; portability belongs to EP901-EP905 qualification");
 assert(!/row\("production-proof-3-real-2-contexts"/.test(build1GoalSource),"terminal Build-1 goal must not reintroduce a three-real-episode/multi-real-channel obligation");
 assert(!/row\("profilepack-new-channel-real-proof"/.test(build1GoalSource),"terminal Build-1 goal must not require a second real channel/ProfilePack canary");
 assert(/live CTR\/AVD evidence must belong to/.test(build1GoalSource),"terminal CTR/AVD acceptance must remain Grocery Verdict-bound while the generic performance backend stays reusable");

@@ -5,23 +5,23 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
-import {evaluateProductionPromotion,productionJobProjectionSha256,readProductionEngineIdentity,updateProductionProof,validateProductionProofJob} from "./lib/production_proof.mjs";
+import {productionJobProjectionSha256,updateProductionProof,validateProductionProofJob} from "./lib/production_proof.mjs";
 import {evaluateCurrentProductionPromotion} from "./production_promotion_gate.mjs";
 
 const sha=value=>crypto.createHash("sha256").update(value).digest("hex");
 const ep=value=>`EP${String(value).padStart(3,"0")}`;
 const put=(root,relative,value)=>{const file=path.join(root,relative);fs.mkdirSync(path.dirname(file),{recursive:true});const bytes=typeof value==="string"?value:`${JSON.stringify(value,null,2)}\n`;fs.writeFileSync(file,bytes);return file;};
-const requirements={completeEpisodes:3,distinctContexts:2,manualStateEdits:0,normalSourceEdits:0,unboundedRetries:0,falseCompletion:0,acceptedProgressRegression:0};
-const finalRequirements={completeEpisodes:1,episode:"EP002",channel:"Grocery Verdict",exactProtectedEngineRequired:true,manualStateEdits:0,normalSourceEdits:0,unboundedRetries:0,falseCompletion:0,acceptedProgressRegression:0};
+const requirements={manualStateEdits:0,normalSourceEdits:0,unboundedRetries:0,falseCompletion:0,acceptedProgressRegression:0};
+const build1FinalRequirements={completeEpisodes:1,episode:"EP002",channel:"Grocery Verdict",exactProtectedEngineRequired:true,manualStateEdits:0,normalSourceEdits:0,unboundedRetries:0,falseCompletion:0,acceptedProgressRegression:0};
 
 function baseRoot(){
   const root=fs.mkdtempSync(path.join(os.tmpdir(),"wassup-prod-proof-"));
   put(root,"production/SUPERVISOR_POLICY.json",{schemaVersion:1,retryLimit:3,noProgressLimit:2});
   return root;
 }
-function engine(root,commit="a".repeat(40),variant="v1",registryRequirements=requirements){
+function engine(root,commit="a".repeat(40),variant="v1"){
   const packageBytes=`package-${variant}`, supervisorBytes=`supervisor-${variant}`;
-  const registryBytes=`${JSON.stringify({schemaVersion:1,pipeline:{requiredProofBeforeProductionProven:registryRequirements}},null,2)}\n`;
+  const registryBytes=`${JSON.stringify({schemaVersion:1,pipeline:{requiredProofBeforeProductionProven:build1FinalRequirements}},null,2)}\n`;
   put(root,"package.json",packageBytes); put(root,"build/tools/lib/autopilot_supervisor.mjs",supervisorBytes); put(root,"build/audit/production_readiness_registry.json",registryBytes);
   put(root,"build/gate_manifest.json",{commit,files:{"package.json":sha(packageBytes),"build/tools/lib/autopilot_supervisor.mjs":sha(supervisorBytes),"build/audit/production_readiness_registry.json":sha(registryBytes),"production/CHANNEL_PROFILE.md":sha(`project-${commit}`)}});
 }
@@ -36,8 +36,8 @@ function persist(root,job,patch,{closeValidation=null,at="2026-09-02T10:00:00.00
   if(proof) nextState.productionProof=proof;
   job={...job,state:nextState}; return job;
 }
-function completedJob(root,{jobId,episode,channel="Channel A",marker="a",commit="a".repeat(40),engineVariant="v1",registryRequirements=requirements,stageCounters={}}={}){
-  engine(root,commit,engineVariant,registryRequirements); context(root,{episode,jobId,channel,marker});
+function completedJob(root,{jobId,episode,channel="Channel A",marker="a",commit="a".repeat(40),engineVariant="v1",stageCounters={}}={}){
+  engine(root,commit,engineVariant); context(root,{episode,jobId,channel,marker});
   let job={schemaVersion:1,jobId,episode,channel,inputs:{audio:"narration.mp3",script:"script.md"}};
   job=persist(root,job,{status:"claimed",leaseOwner:{instanceId:"test",pid:1}});
   job=persist(root,job,{startupComplete:true});
@@ -67,31 +67,22 @@ function completedJob(root,{jobId,episode,channel="Channel A",marker="a",commit=
 
 {
   const root=baseRoot();
-  const jobs=[
-    completedJob(root,{jobId:"real-a1",episode:ep(101),channel:"Channel A",marker:"a"}),
-    completedJob(root,{jobId:"real-a2",episode:ep(102),channel:"Channel A",marker:"a"}),
-    completedJob(root,{jobId:"real-b1",episode:ep(103),channel:"Channel B",marker:"b"}),
-  ];
-  const result=evaluateProductionPromotion(jobs,{requirements});
-  assert.equal(result.eligible,true,"three prospective real episodes across two contexts qualify");
-  assert.equal(result.status,"PRODUCTION_PROVEN_ELIGIBLE");
-  assert.equal(result.counts.engineCohorts,1,"proof set uses one universal-engine fingerprint");
-  fs.rmSync(root,{recursive:true,force:true});
-}
-
-{
-  const root=baseRoot(), job=completedJob(root,{jobId:"registry-grocery-ep002",episode:"EP002",channel:"Grocery Verdict",marker:"grocery",registryRequirements:finalRequirements});
+  const job=completedJob(root,{jobId:"grocery-ep002",episode:"EP002",channel:"Grocery Verdict",marker:"grocery"});
   put(root,`production/completed/${job.jobId}/job.json`,job);
+  const accepted=evaluateCurrentProductionPromotion({root});
+  assert.equal(accepted.eligible,true,"Build-1 final proof gate accepts one exact-engine Grocery Verdict EP002 prospective completion");
+  assert.equal(accepted.counts.qualifyingEpisodes,1);
+  assert.equal(accepted.qualifyingEpisodes[0].episode,"EP002");
+  assert.equal(accepted.qualifyingEpisodes[0].channel,"Grocery Verdict");
+
   const registryPath=path.join(root,"build/audit/production_readiness_registry.json");
-  fs.writeFileSync(registryPath,`${JSON.stringify({schemaVersion:1,pipeline:{requiredProofBeforeProductionProven:finalRequirements}},null,2)}\n`);
-  let result=evaluateCurrentProductionPromotion({root});
-  assert.equal(result.eligible,true,"the current production proof wrapper must accept one exact Grocery Verdict EP002 proof on the protected engine");
-  assert.equal(result.qualifyingEpisode.jobId,"registry-grocery-ep002");
-  fs.writeFileSync(registryPath,`${JSON.stringify({schemaVersion:1,pipeline:{requiredProofBeforeProductionProven:requirements}},null,2)}\n`);
-  result=evaluateCurrentProductionPromotion({root});
-  assert.equal(result.eligible,false,"the retired three-real/two-context contract must no longer be accepted as the current final-production target");
-  assert.match(result.failures.join(" "),/exactly one final real episode/i);
-  assert.match(result.failures.join(" "),/exact EP### final real episode/i);
+  const widened={schemaVersion:1,pipeline:{requiredProofBeforeProductionProven:{...build1FinalRequirements,completeEpisodes:3,distinctContexts:2,channel:"Another Channel"}}};
+  fs.writeFileSync(registryPath,`${JSON.stringify(widened,null,2)}\n`);
+  const result=evaluateCurrentProductionPromotion({root});
+  assert.equal(result.eligible,false,"editing the registry cannot widen final acceptance back to multiple real episodes, contexts, or channels");
+  assert.match(result.failures.join(" "),/exactly one Build-1 real episode/i);
+  assert.match(result.failures.join(" "),/must not restore a distinct-real-context threshold/i);
+  assert.match(result.failures.join(" "),/final real channel must be Grocery Verdict/i);
   fs.rmSync(root,{recursive:true,force:true});
 }
 
@@ -99,9 +90,9 @@ function completedJob(root,{jobId,episode,channel="Channel A",marker="a",commit=
   const root=baseRoot(), real=completedJob(root,{jobId:"real",episode:ep(111),channel:"A",marker:"a"});
   const synthetic=JSON.parse(JSON.stringify(real)); synthetic.jobId="synthetic"; synthetic.episode=ep(901); synthetic.qualification={campaignId:"B1Q",truthBoundary:"never production proof"};
   synthetic.state.productionProof.jobId="synthetic"; synthetic.state.productionProof.episode=ep(901);
-  const result=evaluateProductionPromotion([real,synthetic],{requirements:{...requirements,completeEpisodes:2,distinctContexts:1}});
-  assert.equal(result.eligible,false,"qualification cannot satisfy production counts");
-  assert.match(result.rejectedEpisodes.flatMap(row=>row.errors).join(" "),/synthetic|qualification|fixture/i);
+  const checked=validateProductionProofJob(synthetic,{requirements});
+  assert.equal(checked.ok,false,"qualification fixtures cannot masquerade as real per-episode production proof");
+  assert.match(checked.errors.join(" "),/synthetic|qualification|fixture/i);
   fs.rmSync(root,{recursive:true,force:true});
 }
 
@@ -176,63 +167,17 @@ function completedJob(root,{jobId,episode,channel="Channel A",marker="a",commit=
 }
 
 {
-  const root=baseRoot();
-  const jobs=[
-    completedJob(root,{jobId:"commit-a",episode:ep(151),channel:"A",marker:"a",commit:"a".repeat(40)}),
-    completedJob(root,{jobId:"commit-b",episode:ep(152),channel:"B",marker:"b",commit:"b".repeat(40),engineVariant:"v2"}),
-  ];
-  const result=evaluateProductionPromotion(jobs,{requirements:{...requirements,completeEpisodes:2,distinctContexts:2}});
-  assert.equal(result.eligible,false,"changing universal-engine commit between context canaries is not cross-context proof");
-  assert.match(result.failures.join(" "),/engine fingerprints|source revisions/i);
-  fs.rmSync(root,{recursive:true,force:true});
-}
-
-{
-  const root=baseRoot();
-  const jobs=[
-    completedJob(root,{jobId:"legacy-old",episode:ep(160),channel:"Old",marker:"old",commit:"b".repeat(40),engineVariant:"v2"}),
-    completedJob(root,{jobId:"current-a1",episode:ep(161),channel:"A",marker:"a",commit:"a".repeat(40)}),
-    completedJob(root,{jobId:"current-a2",episode:ep(162),channel:"A",marker:"a",commit:"a".repeat(40)}),
-    completedJob(root,{jobId:"current-b1",episode:ep(163),channel:"B",marker:"b",commit:"a".repeat(40)}),
-  ];
-  const result=evaluateProductionPromotion(jobs,{requirements});
-  assert.equal(result.eligible,true,"older valid production history on another engine does not poison a later complete proof cohort");
-  assert.equal(result.qualifyingEpisodes.length,3);
-  assert.equal(result.otherValidEpisodes.length,1);
-  fs.rmSync(root,{recursive:true,force:true});
-}
-
-{
   const primary=baseRoot(), secondary=baseRoot();
-  const grocery=completedJob(primary,{jobId:"workspace-grocery",episode:"EP002",channel:"Grocery Verdict",marker:"grocery",registryRequirements:finalRequirements});
-  const unrelated=completedJob(secondary,{jobId:"workspace-unrelated",episode:ep(193),channel:"Other Channel",marker:"other",registryRequirements:finalRequirements});
+  const grocery=completedJob(primary,{jobId:"workspace-grocery-ep002",episode:"EP002",channel:"Grocery Verdict",marker:"grocery"});
   put(primary,`production/completed/${grocery.jobId}/job.json`,grocery);
-  put(secondary,`production/completed/${unrelated.jobId}/job.json`,unrelated);
-  put(secondary,`production/completed/copied-grocery/job.json`,grocery);
+  completedJob(secondary,{jobId:"retired-other-channel",episode:ep(193),channel:"Workspace B",marker:"b"});
+  const primaryOnly=evaluateCurrentProductionPromotion({root:primary});
+  assert.equal(primaryOnly.eligible,true,"the primary Grocery Verdict EP002 workspace is independently sufficient");
   const result=evaluateCurrentProductionPromotion({root:primary,workspaces:[secondary]});
-  assert.equal(result.eligible,true,"additional evidence workspaces must not create a second-real-channel requirement when exact Grocery Verdict EP002 is already proven");
-  assert.equal(result.qualifyingEpisode.jobId,"workspace-grocery");
-  assert.equal(result.evidenceWorkspaces.length,2);
-  assert.equal(result.duplicateEvidenceSkipped,1,"an exact completed-job copy cannot create duplicate proof across workspaces");
-  engine(secondary,"b".repeat(40),"v2",finalRequirements);
-  const drifted=evaluateCurrentProductionPromotion({root:primary,workspaces:[secondary]});
-  assert.equal(drifted.eligible,false,"all evidence workspaces must still expose the same protected universal engine");
-  assert.match(drifted.failures.join(" "),/workspace universal engine differs/i);
+  assert.equal(result.eligible,false,"additional real workspaces cannot reactivate the retired multi-real acceptance path");
+  assert.match(result.failures.join(" "),/additional real-proof workspaces are retired/i);
+  assert.equal(result.evidenceWorkspaces.length,1,"final acceptance reads only the canonical Grocery Verdict workspace");
   fs.rmSync(primary,{recursive:true,force:true}); fs.rmSync(secondary,{recursive:true,force:true});
 }
 
-{
-  const root=baseRoot();
-  const jobs=[
-    completedJob(root,{jobId:"current-proof-a1",episode:ep(171),channel:"A",marker:"a"}),
-    completedJob(root,{jobId:"current-proof-a2",episode:ep(172),channel:"A",marker:"a"}),
-    completedJob(root,{jobId:"current-proof-b1",episode:ep(173),channel:"B",marker:"b"}),
-  ];
-  engine(root,"c".repeat(40),"v2");
-  const result=evaluateProductionPromotion(jobs,{requirements,currentEngine:readProductionEngineIdentity(root)});
-  assert.equal(result.eligible,false,"historical proof for an older engine cannot promote currently changed universal source");
-  assert.match(result.failures.join(" "),/does not match the current universal engine source/i);
-  fs.rmSync(root,{recursive:true,force:true});
-}
-
-console.log("test_production_promotion_gate: PASS (generic cohort mechanics preserved; current wrapper requires exact Grocery Verdict EP002 on the protected engine without a second-real-channel gate)");
+console.log("test_production_promotion_gate: PASS (prospective S0-S30 integrity, synthetic exclusion, Grocery Verdict EP002 exact-engine final gate, retired multi-real workspace refusal)");
