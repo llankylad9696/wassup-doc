@@ -29,6 +29,10 @@ assert.match(source, /page\.click\(["']#refresh["']\)/);
 assert.match(source, /page\.click\(["']#adopt["']\)/);
 assert.doesNotMatch(source, /page\.click\(["']#runOnce["']\)/, "acceptance harness must never click run-once");
 assert.match(source, /setRequestInterception\(true\)/, "headless acceptance must prohibit non-loopback browser egress");
+assert.match(source, /ProfilePack \/ channel context/, "headless acceptance must match the Grocery-only operator UI heading");
+assert.doesNotMatch(source, /ProfilePack \/ new channel/, "headless acceptance must not retain the retired new-real-channel wording");
+assert.doesNotMatch(source, /snapshot\.productionPromotion/, "headless acceptance must not depend on the retired three-real\/two-context production-promotion projection");
+assert.match(source, /firstState\.actions\?\.enabled/, "run-once state must be checked against canonical guarded actions");
 
 const invalid = {
   schemaVersion: 1, kind: "operator-ui-usable-end-state", status: "PASS", gitHead: "a".repeat(40), checks: [{status: "PASS"}], evidence: [],

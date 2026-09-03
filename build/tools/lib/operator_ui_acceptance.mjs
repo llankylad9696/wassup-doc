@@ -89,7 +89,7 @@ export async function runOperatorUiHeadlessAcceptance({
     await page.waitForFunction(expected => document.body.dataset.snapshotSha256 === expected, {}, firstState.snapshot.snapshotSha256);
 
     const headings = await page.$$eval("h2", nodes => nodes.map(node => (node.textContent || "").trim()));
-    for (const required of ["Goal", "ProfilePack / new channel", "Performance learning", "Canonical jobs", "Blockers"]) {
+    for (const required of ["Goal", "ProfilePack / channel context", "Performance learning", "Canonical jobs", "Blockers"]) {
       if (!headings.includes(required)) throw new Error(`operator UI acceptance missing rendered section: ${required}`);
     }
     const goalText = await text(page, "#goal");
@@ -102,10 +102,8 @@ export async function runOperatorUiHeadlessAcceptance({
     if (jobRows !== (firstState.snapshot.jobs || []).length) throw new Error("operator UI Jobs rendering does not match /api/state");
     const blockerRows = await page.$$eval("#blockers li", nodes => nodes.map(node => node.textContent || ""));
     if (blockerRows.length !== (firstState.goal.blockers || []).length || (firstState.goal.blockers || []).some(row => !blockerRows.some(textValue => textValue.includes(row.id)))) throw new Error("operator UI Blockers rendering does not match /api/state");
-    if (firstState.snapshot.productionPromotion?.eligible !== true) {
-      const disabled = await page.$eval("#runOnce", button => button.disabled === true);
-      if (!disabled) throw new Error("operator UI run-once must remain disabled while production eligibility is false");
-    }
+    const runOnceDisabled = await page.$eval("#runOnce", button => button.disabled === true);
+    if (runOnceDisabled !== (firstState.actions?.enabled !== true)) throw new Error("operator UI run-once enabled state does not match canonical guarded actions");
 
     const refreshResponsePromise = page.waitForResponse(response => response.url() === `${origin}/api/state` && response.status() === 200);
     await page.click("#refresh");
@@ -119,7 +117,7 @@ export async function runOperatorUiHeadlessAcceptance({
       refreshRoundTrip: true,
       adoptionHttpRoundTrip: true,
       runOnceClicked: false,
-      productionEligibleAtAcceptance: refreshedState.snapshot.productionPromotion?.eligible === true,
+      productionEligibleAtAcceptance: refreshedState.actions?.enabled === true,
       browserExecutableSha256,
       browserVersion,
       browserSource: resolved.source,
