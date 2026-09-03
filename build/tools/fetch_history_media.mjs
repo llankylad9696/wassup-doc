@@ -1506,7 +1506,12 @@ function materializeSourceIdentity(selected,sourceUrl=reviewUrlOf(selected)) {
 async function verifyMaterializedKind(file, expectedKind) {
   if(!fs.existsSync(file)||fs.statSync(file).size<=0)return false;
   try {
-    if(expectedKind==="image") { const meta=await sharp(file).metadata(); return Boolean(meta?.width&&meta?.height); }
+    // libvips/Sharp on Windows can fail to open an otherwise valid image when the native
+    // pathname is deeply nested (qualification worktrees + content-addressed review cache can
+    // exceed the legacy Win32 path limit). The bytes are already bounded by the materializer;
+    // read them through Node's long-path-capable filesystem layer and validate the exact same
+    // payload in-memory rather than weakening image verification or shortening trust identities.
+    if(expectedKind==="image") { const meta=await sharp(fs.readFileSync(file)).metadata(); return Boolean(meta?.width&&meta?.height); }
     if(expectedKind==="document") {
       const head=fs.readFileSync(file).subarray(0,8).toString("ascii");
       if(head.startsWith("%PDF-"))return true;
