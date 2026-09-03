@@ -29,6 +29,7 @@ import {
 import { build1QualificationFixtureReview, build1QualificationFixtureReviewNoEgressEligibility, BUILD1_FIXTURE_REVIEW_MODEL } from "./lib/build1_qualification_fixture_media_review.mjs";
 import {materializationFollowupWorkflowToken, sealQualificationMaterializationFollowup} from "./lib/autopilot_supervisor.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
+import {readS15MaterializationFollowupDispatch} from "./lib/s15_materialization_followup_dispatch.mjs";
 
 {
   const preflightFile = path.join(process.cwd(), "build", "tools", "preflight.mjs");
@@ -443,14 +444,16 @@ assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.
         const materializedArtifact = path.join(reviewDir, "materialization-followup.png");
         fs.writeFileSync(materializedArtifact, Buffer.from("qualification materialization follow-up exact artifact\n"));
         const materializedArtifactSha = hashFile(materializedArtifact);
-        const allocationId = "materialization_followup_fixture", candidateId = "fixture-local:materialization-followup";
+        const allocationId = "materialization_followup_fixture", candidateId = "fixture-local:materialization-followup", substitutedCandidateId = "fixture-local:materialization-followup-substitute";
         const materializedCandidate = {id: candidateId, provider: "fixture-local", providerId: "materialization-followup", mediaType: "image",
           localPreview: path.relative(qroot, materializedArtifact).replaceAll("\\", "/"), rawRights: "cc0", license: "cc0", rightsStatus: "usable"};
+        const substitutedCandidate = {...materializedCandidate, id: substitutedCandidateId, providerId: "materialization-followup-substitute"};
         const candidateSheet = {schemaVersion: 2, episode, producerAgent: "qualification-fixture", producerRunId: "materialization-followup",
           plan: "fixture", planSha256: "f".repeat(64), items: {[allocationId]: {beatId: allocationId, allocationId, outcome: "selected", mediaType: "image",
-            mustShow: ["fixture product"], mustAvoid: [], visualIntent: "fixture product evidence", actionRequirement: {mode: "none"}, candidates: [materializedCandidate]}}};
+            mustShow: ["fixture product"], mustAvoid: [], visualIntent: "fixture product evidence", actionRequirement: {mode: "none"}, candidates: [materializedCandidate, substitutedCandidate]}}};
         candidateSheet.batchHash = computeBatchHash(candidateSheet);
         materializedCandidate.reviewEvidence = {batchHash: candidateSheet.batchHash, artifactSha256: materializedArtifactSha};
+        substitutedCandidate.reviewEvidence = {batchHash: candidateSheet.batchHash, artifactSha256: materializedArtifactSha};
         const candidatesPath = path.join(reviewDir, "candidates.json");
         fs.writeFileSync(candidatesPath, `${JSON.stringify(candidateSheet, null, 2)}\n`);
         const requestPath = path.join(reviewDir, "frontier_expansion.json");
@@ -459,6 +462,9 @@ assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.
         const stage = {id: "S15", persistentSupervisor: {materializationRecovery: {stageId: "S14", requestFile: "assets/history/_review/frontier_expansion.json", maxAttempts: 1}}};
         const recovery = {stageId: "S14", batchHash: candidateSheet.batchHash, requestSha256, pairs: [{name: allocationId, candidateId}], attempts: 1, maxAttempts: 1};
         const materializationJob = {episode, jobId: `qualification-materialization-${episode.toLowerCase()}`, state: {}};
+        assert.equal(sealQualificationMaterializationFollowup({root: qroot, job: materializationJob, stage,
+          recovery: {...recovery, pairs: [{name: allocationId, candidateId: substitutedCandidateId}]}, qualification: noEgress}), null,
+          "same-count recovery pair substitution cannot be sealed against a different reread request pair set");
         const sealed = sealQualificationMaterializationFollowup({root: qroot, job: materializationJob, stage, recovery, qualification: noEgress});
         assert.ok(sealed, "exact seeded materialization follow-up must produce a sealed read-only dispatch plan");
         assert.equal(sealed.summary.status, "read-only-plan");
@@ -468,9 +474,18 @@ assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.
         assert.deepEqual(sealed.summary.units.map(unit => [unit.allocationId, unit.candidateId, unit.artifactHash]), [[allocationId, candidateId, materializedArtifactSha]],
           "materialization dispatch seal contains only the exact newly materialized hash-bound pair");
         const markerPath = path.join(reviewDir, "typed_frontier_review.json");
-        fs.writeFileSync(markerPath, `${JSON.stringify({schemaVersion: 1, mode: "frontier", episode, batchHash: candidateSheet.batchHash, names: [allocationId],
+        const marker = {schemaVersion: 1, mode: "frontier", episode, batchHash: candidateSheet.batchHash, names: [allocationId],
           reviewScope: "materialization-follow-up", hydrateLedger: false, recoveryId: sealed.recoveryId, frontierDigest: sealed.frontierDigest,
-          dispatchSummaryPath: sealed.summaryPath, dispatchSummarySha256: sealed.summarySha256}, null, 2)}\n`);
+          dispatchSummaryPath: sealed.summaryPath, dispatchSummarySha256: sealed.summarySha256};
+        fs.writeFileSync(markerPath, `${JSON.stringify(marker, null, 2)}\n`);
+        assert.equal(readS15MaterializationFollowupDispatch({root: qroot, marker, episode, batchHash: candidateSheet.batchHash}).ok, true,
+          "consumer admits the exact marker-selected current read-only materialization summary");
+        assert.equal(readS15MaterializationFollowupDispatch({root: qroot, marker: {...marker, dispatchSummaryPath: ""}, episode, batchHash: candidateSheet.batchHash}).ok, false,
+          "consumer refuses a materialization marker with no dispatch summary path");
+        assert.equal(readS15MaterializationFollowupDispatch({root: qroot, marker: {...marker, dispatchSummarySha256: ""}, episode, batchHash: candidateSheet.batchHash}).ok, false,
+          "consumer refuses a materialization marker with no dispatch summary SHA");
+        assert.equal(readS15MaterializationFollowupDispatch({root: qroot, marker: {...marker, recoveryId: `${sealed.recoveryId}-foreign`}, episode, batchHash: candidateSheet.batchHash}).ok, false,
+          "consumer refuses a marker whose recovery identity is foreign to the sealed summary");
         materializationJob.state.materializationRecovery = {stage: "S14", batchHash: candidateSheet.batchHash, pairs: 1, requestSha256, attempts: 1, maxAttempts: 1,
           sparseReviewFile: "assets/history/_review/typed_frontier_review.json", reviewPending: true};
         const savedEnv = {campaign: process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID, row: process.env.BUILD1_QUALIFICATION_EPISODE_ID, episode: process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE};
@@ -479,8 +494,15 @@ assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.
           assert.equal(materializationFollowupWorkflowToken({root: qroot, job: materializationJob, stage}), sealed.recoveryToken,
             "fresh workflow identity exists only after the exact read-only summary is sealed");
           fs.writeFileSync(path.join(qroot, sealed.summaryPath), `${JSON.stringify({...sealed.summary, status: "draft"}, null, 2)}\n`);
+          assert.equal(readS15MaterializationFollowupDispatch({root: qroot, marker, episode, batchHash: candidateSheet.batchHash}).ok, false,
+            "consumer rehashes summary bytes and rejects drift even after the workflow token was already minted");
           assert.equal(materializationFollowupWorkflowToken({root: qroot, job: materializationJob, stage}), null,
             "changed/unsealed dispatch-summary bytes revoke the materialization follow-up identity before review can run");
+          const globalReplacement = {...sealed.summary, kind: "s15-exact-dispatch-summary", status: "read-only-plan"};
+          fs.writeFileSync(path.join(qroot, sealed.summaryPath), `${JSON.stringify(globalReplacement, null, 2)}\n`);
+          const globalMarker = {...marker, dispatchSummarySha256: hashFile(path.join(qroot, sealed.summaryPath))};
+          assert.equal(readS15MaterializationFollowupDispatch({root: qroot, marker: globalMarker, episode, batchHash: candidateSheet.batchHash}).ok, false,
+            "consumer refuses a global S15 summary replacement even when marker path/SHA are updated to those bytes");
         } finally {
           for (const [key, value] of [["BUILD1_QUALIFICATION_CAMPAIGN_ID", savedEnv.campaign], ["BUILD1_QUALIFICATION_EPISODE_ID", savedEnv.row], ["BUILD1_QUALIFICATION_CANONICAL_EPISODE", savedEnv.episode]]) {
             if (value == null) delete process.env[key]; else process.env[key] = value;

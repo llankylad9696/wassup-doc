@@ -10,6 +10,7 @@ import {pathToFileURL} from "node:url";
 import {hashGateFiles} from "./lib/gate_integrity.mjs";
 import {s15ExactParentAssignmentSha256} from "./lib/s15_exact_assignment_merge.mjs";
 import {buildReviewAdmissibilityManifest, buildReviewResponseJsonSchema, buildReviewExecutionManifest, buildSelectionProjectionManifest, executionContractSha256, reviewAdmissibilityContractSha256 as hashReviewAdmissibilityContract, selectionProjectionSha256 as hashSelectionProjection} from "./lib/review_contract_identity.mjs";
+import {s15MaterializationFollowupDispatchPath} from "./lib/s15_materialization_followup_dispatch.mjs";
 
 const ROOT = process.cwd();
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -400,6 +401,65 @@ function runFixture(options = {}) {
   return {fixture, result, selections, verdict, solverResult, reconstructionReceipt, env, admissibleExactSidecars: readAdmissibleExactSidecars(fixture)};
 }
 
+function runMaterializationFollowupConsumer({missingPath = false, missingSha = false, foreignIdentity = false, globalReplacement = false, driftSummary = false} = {}) {
+  const fixture = fixtureRoot();
+  const canonicalSummaryRelative = "build/runtime/maintenance/s15_exact_dispatch_summary.json";
+  const materializationSummaryRelative = s15MaterializationFollowupDispatchPath(fixture.recoveryId);
+  assert.ok(materializationSummaryRelative, "fixture recovery id must resolve to an explicitly permitted materialization summary path");
+  const successor = JSON.parse(fs.readFileSync(path.join(fixture.root, fixture.successorSummaryRelative), "utf8"));
+  const summary = {
+    ...successor,
+    kind: "s15-materialization-followup-dispatch-summary-v1",
+    networkRequests: 0,
+  };
+  writeJson(fixture.root, materializationSummaryRelative, summary);
+  const summarySha256 = sha(fs.readFileSync(path.join(fixture.root, materializationSummaryRelative)));
+  const globalSummary = {...summary, kind: "s15-exact-dispatch-summary"};
+  writeJson(fixture.root, canonicalSummaryRelative, globalSummary);
+  const globalSummarySha256 = sha(fs.readFileSync(path.join(fixture.root, canonicalSummaryRelative)));
+  writeJson(fixture.root, "assets/history/_review/frontier_expansion.json", {
+    schemaVersion: 1,
+    episode: fixture.episode,
+    batchHash: fixture.batchHash,
+    requestedAt: new Date().toISOString(),
+    pairs: [{name: fixture.allocationId, candidateId: fixture.candidateId}],
+  });
+  const marker = {
+    schemaVersion: 1,
+    mode: "frontier",
+    episode: foreignIdentity ? "EP999" : fixture.episode,
+    batchHash: fixture.batchHash,
+    names: [fixture.allocationId],
+    reviewScope: "materialization-follow-up",
+    hydrateLedger: false,
+    recoveryId: fixture.recoveryId,
+    frontierDigest: fixture.frontierDigest,
+    dispatchSummaryPath: missingPath ? "" : (globalReplacement ? canonicalSummaryRelative : materializationSummaryRelative),
+    dispatchSummarySha256: missingSha ? "" : (globalReplacement ? globalSummarySha256 : summarySha256),
+  };
+  writeJson(fixture.root, "assets/history/_review/typed_frontier_review.json", marker);
+  if (driftSummary) fs.appendFileSync(path.join(fixture.root, materializationSummaryRelative), "\n");
+  const env = {
+    ...process.env,
+    PRODUCTION_AGENT: "agent",
+    STAGE_RUN_ID: fixture.stageRunId,
+    PIPELINE_INTERNAL_TOKEN: fixture.stageToken,
+    PIPELINE_STAGE_OWNER_PID: String(process.pid),
+    EPISODE_ID: fixture.episode,
+    WASSUP_DOC_DATA_DIR: path.join(fixture.root, "data"),
+    GEMINI_API_KEY: "fixture-gemini-key",
+    GEMINI_API_KEY_QUOTA_GROUP: "fixture-gemini-project",
+    NODE_OPTIONS: `${process.env.NODE_OPTIONS || ""} --import=${pathToFileURL(fixture.preloadPath).href}`.trim(),
+  };
+  for (const key of Object.keys(env)) if (key.startsWith("S15_EXACT_")) delete env[key];
+  const result = spawnSync(process.execPath, [path.join(fixture.root, "build/tools/llm_review_media.mjs"), "--frontier", "--episode", fixture.episode], {
+    cwd: fixture.root, env, encoding: "utf8", timeout: 120000,
+  });
+  let providerCalls = 0;
+  try { providerCalls = Number(fs.readFileSync(fixture.providerCallCounterPath, "utf8")) || 0; } catch {}
+  return {fixture, result, providerCalls};
+}
+
 const success = runFixture({expectedBucket: null});
 assert.equal(success.result.status, 0, `exact review with an incomplete legacy graph must succeed:\n${success.result.stderr}\n${success.result.stdout}`);
 assert.equal(success.verdict?.kind, "s15-deficiency-review-verdict-v1");
@@ -419,6 +479,26 @@ assert.equal(success.verdict.providerProjectKeyBucket, success.fixture.providerB
 assert.deepEqual(success.selections.items, success.fixture.priorItems, "exact review does not mutate global selectionDoc.items");
 assert.deepEqual(success.selections.assignmentState, success.fixture.priorAssignment, "exact review does not mutate assignmentState");
 assert.doesNotMatch(`${success.result.stdout}\n${success.result.stderr}`, /\bsolve\(\)|ADAPTIVE REVIEW FRONTIER|frontier_expansion\.json|shortlist_gaps\.json|unresolved gaps/i, "exact review does not enter global/adaptive work");
+
+const materializationConsumer = runMaterializationFollowupConsumer();
+assert.notEqual(materializationConsumer.result.status, 3, `real materialization-follow-up consumer must pass the marker-selected read-only summary boundary before any later solver residual:\n${materializationConsumer.result.stderr}\n${materializationConsumer.result.stdout}`);
+assert.match(`${materializationConsumer.result.stdout}\n${materializationConsumer.result.stderr}`, /sealed exact S15 scope 1 missing unit/i,
+  "actual consumer reports one admitted hash-bound materialization unit");
+assert.doesNotMatch(`${materializationConsumer.result.stdout}\n${materializationConsumer.result.stderr}`, /refusing global-summary fallback|unsealed exact S15 frontier/i,
+  "actual consumer does not fall back to or reject through the global summary when the marker seal is current");
+for (const [label, options] of [
+  ["missing marker path", {missingPath: true}],
+  ["missing marker SHA", {missingSha: true}],
+  ["foreign marker identity", {foreignIdentity: true}],
+  ["summary bytes drift", {driftSummary: true}],
+  ["global-summary replacement", {globalReplacement: true}],
+]) {
+  const rejected = runMaterializationFollowupConsumer(options);
+  assert.equal(rejected.result.status, 3, `${label} must fail at the actual consumer seal boundary`);
+  assert.equal(rejected.providerCalls, 0, `${label} must fail before any provider review`);
+  assert.match(`${rejected.result.stdout}\n${rejected.result.stderr}`, /materialization follow-up dispatch seal invalid.*refusing global-summary fallback/i,
+    `${label} must report the typed no-fallback materialization boundary`);
+}
 
 const rejection = runFixture({semanticReject: true});
 assert.notEqual(rejection.result.status, 0, "semantic rejection fails closed");

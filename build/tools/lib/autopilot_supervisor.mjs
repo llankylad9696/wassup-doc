@@ -44,6 +44,7 @@ import { buildS15RestoredResidualPlan, persistS15RestoredResidualDispatchSummary
 import { prepareS15CurrentBatchContinuation } from "./s15_current_batch_continuation.mjs";
 import { lookupLedgerVerdictsByContent } from "./media_review_ledger.mjs";
 import { build1QualificationFixtureReviewNoEgressEligibility } from "./build1_qualification_fixture_media_review.mjs";
+import { readS15MaterializationFollowupDispatch, s15MaterializationFollowupDispatchPath } from "./s15_materialization_followup_dispatch.mjs";
 import {
   buildReviewAdmissibilityManifest,
   buildReviewExecutionManifest,
@@ -1165,11 +1166,9 @@ export function materializationFollowupWorkflowToken({root = process.cwd(), job,
     // never invents provider authority for them.
     const qualification = build1QualificationFixtureReviewNoEgressEligibility({root, episode: job.episode});
     if (qualification.eligible) {
-      const summaryRel = String(marker.dispatchSummaryPath || "").replaceAll("\\", "/");
-      const summaryFile = summaryRel === "build/runtime/maintenance/s15_exact_dispatch_summary.json" ? path.join(root, ...summaryRel.split("/")) : null;
-      if (!summaryFile || !/^[a-f0-9]{64}$/i.test(String(marker.dispatchSummarySha256 || "")) || !fs.existsSync(summaryFile) ||
-          sha(summaryFile) !== String(marker.dispatchSummarySha256).toLowerCase()) return null;
-      const summary = readJson(summaryFile);
+      const dispatch = readS15MaterializationFollowupDispatch({root, marker, episode: job.episode, batchHash: recovery.batchHash});
+      if (!dispatch.ok) return null;
+      const summary = dispatch.summary;
       if (summary?.recoveryToken !== token || summary?.recoveryId !== marker.recoveryId || summary?.frontierDigest !== marker.frontierDigest) return null;
       const scope = sealS15MissingReviewScope({summary, episode: job.episode, stage: "S15", batchHash: recovery.batchHash,
         recoveryId: marker.recoveryId, frontierDigest: marker.frontierDigest, pairs});
@@ -1202,6 +1201,14 @@ export function sealQualificationMaterializationFollowup({root = process.cwd(), 
         candidates?.batchHash !== recovery.batchHash || computeBatchHash(candidates).toLowerCase() !== String(recovery.batchHash).toLowerCase() ||
         classifyExpansionRequest({request, batchHash: candidates.batchHash, episode: job.episode}).state !== EXPANSION_REQUEST_STATE.CURRENT ||
         !Array.isArray(request.pairs) || request.pairs.length !== recovery.pairs.length) return null;
+    const normalizePairSet = rows => {
+      const normalized = (Array.isArray(rows) ? rows : []).map(row => ({name: String(row?.name || ""), candidateId: String(row?.candidateId || "")}));
+      if (normalized.some(row => !row.name || !row.candidateId)) return null;
+      const keys = normalized.map(row => `${row.name}\u0000${row.candidateId}`).sort();
+      return new Set(keys).size === keys.length ? keys : null;
+    };
+    const requestedPairKeys = normalizePairSet(request.pairs), recoveredPairKeys = normalizePairSet(recovery.pairs);
+    if (!requestedPairKeys || !recoveredPairKeys || requestedPairKeys.join("\u0001") !== recoveredPairKeys.join("\u0001")) return null;
     const pairs = request.pairs.map(row => ({name: String(row?.name || ""), candidateId: String(row?.candidateId || "")}));
     const pairKeys = new Set();
     const bound = [];
@@ -1258,14 +1265,14 @@ export function sealQualificationMaterializationFollowup({root = process.cwd(), 
       qualificationNoEgress: {campaignId: noEgress.campaignId, campaignEpisodeId: noEgress.campaignEpisodeId, canonicalEpisode: noEgress.canonicalEpisode, networkAllowed: false, providerCalls: 0}};
     const scope = sealS15MissingReviewScope({summary, episode: job.episode, stage: "S15", batchHash: recovery.batchHash, recoveryId, frontierDigest, pairs});
     if (!scope.ok || scope.activePairs.length !== pairs.length) return null;
-    const summaryFile = path.join(root, "build", "runtime", "maintenance", "s15_exact_dispatch_summary.json");
+    const summaryRelative = s15MaterializationFollowupDispatchPath(recoveryId);
+    if (!summaryRelative) return null;
+    const summaryFile = path.join(root, ...summaryRelative.split("/"));
     if (fs.existsSync(summaryFile)) {
       const existing = readJson(summaryFile);
       const sameIdentity = existing?.kind === summary.kind && existing?.episode === summary.episode && existing?.batchHash === summary.batchHash &&
         existing?.recoveryId === recoveryId && existing?.frontierDigest === frontierDigest;
-      const staleConsumedMaterialization = existing?.kind === summary.kind && job?.state?.materializationRecovery?.reviewPending !== true;
-      if (!sameIdentity && !staleConsumedMaterialization) return null;
-      if (sameIdentity && canonicalJsonSha256(existing) !== canonicalJsonSha256(summary)) return null;
+      if (!sameIdentity || canonicalJsonSha256(existing) !== canonicalJsonSha256(summary)) return null;
     }
     atomicJson(summaryFile, summary);
     const summarySha256 = sha(summaryFile);

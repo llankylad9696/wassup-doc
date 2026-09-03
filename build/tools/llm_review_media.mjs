@@ -53,6 +53,7 @@ import { GEMINI_LIVE_TEMPORAL_CONTRACT } from "./lib/gemini_live_temporal.mjs";
 import { runGeminiFlashTemporalReview, geminiFlashTemporalLaneState, GEMINI_FLASH_TEMPORAL_CONTRACT, normalizeTemporalReviewResult, temporalReviewRequired, temporalFlashFallbackRequired } from "./lib/gemini_flash_temporal.mjs";
 import { decodeFrontierMarkerScope, ledgerHydrationCandidateIds } from "./lib/review_frontier_scope.mjs";
 import { assessS15StoredVerdict, sealS15MissingReviewScope, sealedExactFrontierMayProceedProviderFree } from "./lib/s15_exact_review_scope.mjs";
+import { readS15MaterializationFollowupDispatch } from "./lib/s15_materialization_followup_dispatch.mjs";
 import { isS15VerifierEdgeExcluded, normalizeS15VerifierExclusionState, recordS15VerifierRejection, supersedeS15VerifierRejection } from "./lib/s15_verifier_exclusions.mjs";
 import { hydrateStoredSelectionEvidence, partialSelectionNeedsStoredHydration } from "./lib/terminal_assignment.mjs";
 import { mergeS15ExactAssignment, s15ExactParentAssignmentProjection, s15ExactParentAssignmentSha256, s15ExactCanonicalSha256 } from "./lib/s15_exact_assignment_merge.mjs";
@@ -110,7 +111,20 @@ const ROUTING = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "l
 const S15_DISPATCH_SUMMARY_FILE = path.join(ROOT, "build", "runtime", "maintenance", "s15_exact_dispatch_summary.json");
 const S15_VERIFIER_REPAIR_SUMMARY_FILE = path.join(ROOT, "build", "runtime", "maintenance", "s15_verifier_repair_dispatch_summary.json");
 let restoredResidualExecution = null;
+let materializationFollowupMarker = null;
+function readMaterializationFollowupDispatch() {
+  return readS15MaterializationFollowupDispatch({
+    root: ROOT,
+    marker: materializationFollowupMarker,
+    episode: EP,
+    batchHash: sheet?.batchHash,
+  });
+}
 function readS15DispatchSummary() {
+  if (materializationFollowupMarker?.reviewScope === "materialization-follow-up") {
+    const selected = readMaterializationFollowupDispatch();
+    return selected.ok ? selected.summary : null;
+  }
   let summary;
   const summaryPath = restoredResidualExecution?.seal?.path
     ? path.resolve(ROOT, restoredResidualExecution.seal.path)
@@ -600,7 +614,16 @@ if (!LEDGER_RECONCILE_ONLY && !EXACT_SUCCESSOR_BOUNDARY && fs.existsSync(SPARSE_
     // recognized: marker?.reviewScope === "action-only" and
     // marker?.reviewScope === "materialization-follow-up" and
     // marker?.reviewScope === "reconciliation-only" remain typed, bounded routes.
-    const scope = decodeFrontierMarkerScope(read(SPARSE_FRONTIER_MARKER), {
+    const marker = read(SPARSE_FRONTIER_MARKER);
+    if (marker?.reviewScope === "materialization-follow-up") {
+      materializationFollowupMarker = marker;
+      const dispatch = readMaterializationFollowupDispatch();
+      if (!dispatch.ok) {
+        console.error(`llm_review_media: materialization follow-up dispatch seal invalid (${dispatch.reason}); refusing global-summary fallback`);
+        process.exit(3);
+      }
+    }
+    const scope = decodeFrontierMarkerScope(marker, {
       episode: EP,
       batchHash: sheet.batchHash,
       explicitFrontier: FRONTIER_ONLY_ARG,
@@ -1564,14 +1587,18 @@ const exactDispatchSummaryPathForSeal = exactReviewScope
       ? restoredResidualExecution.seal.path
     : EXACT_SUCCESSOR_BOUNDARY
       ? String(exactFrontierMarker?.inferenceRouteSealPath || EXACT_SUCCESSOR_FRONTIER_PATH)
+    : MATERIALIZATION_FOLLOWUP_ONLY
+      ? String(exactFrontierMarker?.dispatchSummaryPath || "")
       : "build/runtime/maintenance/s15_exact_dispatch_summary.json")
   : "";
 const exactDispatchSummaryForSeal = exactDispatchSummaryPathForSeal
   ? (() => { try { return read(path.resolve(ROOT, exactDispatchSummaryPathForSeal)); } catch { return null; } })()
   : null;
-const exactDispatchSummaryShaForSeal = exactDispatchSummaryPathForSeal && fs.existsSync(path.resolve(ROOT, exactDispatchSummaryPathForSeal))
-  ? sha256File(path.resolve(ROOT, exactDispatchSummaryPathForSeal)).toLowerCase()
-  : "";
+const exactDispatchSummaryShaForSeal = MATERIALIZATION_FOLLOWUP_ONLY
+  ? String(exactFrontierMarker?.dispatchSummarySha256 || "").toLowerCase()
+  : exactDispatchSummaryPathForSeal && fs.existsSync(path.resolve(ROOT, exactDispatchSummaryPathForSeal))
+    ? sha256File(path.resolve(ROOT, exactDispatchSummaryPathForSeal)).toLowerCase()
+    : "";
 const exactDispatchSeal = exactReviewScope ? {
   episode: exactReviewScope.episode,
   stage: exactReviewScope.stage,
@@ -2250,6 +2277,14 @@ function ledgerReconcileExactProvenanceValid(entry, {allocationId, candidate, ar
   // an action-required video miss could open Live/Flash despite the reconciliation's zero-egress
   // contract.
   if (options.ledgerOnly) return { ok: false, candidate, errorClass: "ledger-miss", retryable: false, error: `no current ledger verdict for ${candidate.id}` };
+
+  // Materialization-follow-up is sealed by the marker-selected summary, not by the mutable global
+  // S15 filename. Re-read and rehash those exact bytes immediately before any fixture/provider
+  // reviewer can run so a summary changed after workflow-token admission cannot be consumed.
+  if (MATERIALIZATION_FOLLOWUP_ONLY) {
+    const dispatch = readMaterializationFollowupDispatch();
+    if (!dispatch.ok) return {ok: false, candidate, fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", error: `materialization follow-up dispatch seal changed before review: ${dispatch.reason}`};
+  }
 
   // Exact Build-1 qualification has a deliberately local S15 evidence producer. It is not a
   // transmission authority and never opens a model/provider: activation requires the complete
