@@ -1157,7 +1157,119 @@ export function materializationFollowupWorkflowToken({root = process.cwd(), job,
       pairs: Number(recovery.pairs),
       names,
     };
-    return `s15-materialization-followup-${crypto.createHash("sha256").update(JSON.stringify(identity)).digest("hex").slice(0, 48)}`;
+    const token = `s15-materialization-followup-${crypto.createHash("sha256").update(JSON.stringify(identity)).digest("hex").slice(0, 48)}`;
+    // Exact seeded qualification is a local/no-egress reviewer, but FRONTIER_ONLY still uses the
+    // same hash-bound S15 review-scope gate as production.  Once this marker carries a dispatch
+    // seal, require that seal to remain current before the distinct workflow identity can exist.
+    // Non-qualification materialization markers retain their historical behavior; this helper
+    // never invents provider authority for them.
+    const qualification = build1QualificationFixtureReviewNoEgressEligibility({root, episode: job.episode});
+    if (qualification.eligible) {
+      const summaryRel = String(marker.dispatchSummaryPath || "").replaceAll("\\", "/");
+      const summaryFile = summaryRel === "build/runtime/maintenance/s15_exact_dispatch_summary.json" ? path.join(root, ...summaryRel.split("/")) : null;
+      if (!summaryFile || !/^[a-f0-9]{64}$/i.test(String(marker.dispatchSummarySha256 || "")) || !fs.existsSync(summaryFile) ||
+          sha(summaryFile) !== String(marker.dispatchSummarySha256).toLowerCase()) return null;
+      const summary = readJson(summaryFile);
+      if (summary?.recoveryToken !== token || summary?.recoveryId !== marker.recoveryId || summary?.frontierDigest !== marker.frontierDigest) return null;
+      const scope = sealS15MissingReviewScope({summary, episode: job.episode, stage: "S15", batchHash: recovery.batchHash,
+        recoveryId: marker.recoveryId, frontierDigest: marker.frontierDigest, pairs});
+      if (!scope.ok || scope.activePairs.length !== pairs.length) return null;
+    }
+    return token;
+  } catch { return null; }
+}
+
+// Seeded Build-1 qualification performs S15 review locally and must never gain provider/network
+// authority.  Its post-materialization pass nevertheless enters the normal exact-frontier gate,
+// so publish the smallest possible read-only dispatch plan for exactly the materialized pairs.
+// The plan binds current candidate bytes, review artifacts, semantic review identity and the
+// one-use materialization workflow token.  Any missing/drifting input returns null before the
+// sparse marker is made runnable; the reviewer seal itself remains unchanged.
+export function sealQualificationMaterializationFollowup({root = process.cwd(), job, stage, recovery, qualification = null} = {}) {
+  const noEgress = qualification || build1QualificationFixtureReviewNoEgressEligibility({root, episode: job?.episode});
+  if (!noEgress?.eligible || noEgress.mode !== "qualification-fixture-local" || noEgress.networkAllowed !== false ||
+      Number(noEgress.providerCalls || 0) !== 0 || noEgress.canonicalEpisode !== job?.episode || stage?.id !== "S15") return null;
+  const meta = stage?.persistentSupervisor?.materializationRecovery;
+  if (!meta?.requestFile || meta.stageId !== "S14" || recovery?.stageId !== "S14" ||
+      !/^[a-f0-9]{64}$/i.test(String(recovery?.requestSha256 || "")) || !Array.isArray(recovery?.pairs) ||
+      recovery.pairs.length < 1 || recovery.pairs.length > 32) return null;
+  try {
+    const requestFile = path.join(root, String(meta.requestFile).replaceAll("EP###", job.episode));
+    const candidatesFile = path.join(root, "assets", "history", "_review", "candidates.json");
+    if (!fs.existsSync(requestFile) || !fs.existsSync(candidatesFile) || sha(requestFile) !== recovery.requestSha256) return null;
+    const request = readJson(requestFile), candidates = readJson(candidatesFile);
+    if (request?.episode !== job.episode || candidates?.episode !== job.episode || request?.batchHash !== recovery.batchHash ||
+        candidates?.batchHash !== recovery.batchHash || computeBatchHash(candidates).toLowerCase() !== String(recovery.batchHash).toLowerCase() ||
+        classifyExpansionRequest({request, batchHash: candidates.batchHash, episode: job.episode}).state !== EXPANSION_REQUEST_STATE.CURRENT ||
+        !Array.isArray(request.pairs) || request.pairs.length !== recovery.pairs.length) return null;
+    const pairs = request.pairs.map(row => ({name: String(row?.name || ""), candidateId: String(row?.candidateId || "")}));
+    const pairKeys = new Set();
+    const bound = [];
+    for (const pair of pairs) {
+      const pairKey = `${pair.name}\u0000${pair.candidateId}`;
+      if (!pair.name || !pair.candidateId || pairKeys.has(pairKey)) return null;
+      pairKeys.add(pairKey);
+      const requirement = candidates?.items?.[pair.name];
+      const options = (requirement?.candidates || []).filter(candidate => String(candidate?.id || "") === pair.candidateId);
+      const valid = [];
+      for (const candidate of options) {
+        const artifactHash = String(candidate?.reviewEvidence?.artifactSha256 || "").trim().toLowerCase();
+        if (!/^[a-f0-9]{64}$/.test(artifactHash) || String(candidate?.reviewEvidence?.batchHash || "") !== recovery.batchHash ||
+            String(candidate?.reviewEvidence?.candidateId || pair.candidateId) !== pair.candidateId) continue;
+        const artifactRelative = String(candidate.mediaType === "video"
+          ? (candidate.localStrip || candidate.localReviewMedia || candidate.localPreview || "")
+          : (candidate.localPreview || candidate.localStrip || candidate.localReviewMedia || "")).replaceAll("\\", "/");
+        const artifactFile = artifactRelative ? path.resolve(root, artifactRelative) : null;
+        const rootPath = path.resolve(root);
+        if (!artifactFile || artifactFile === rootPath || !artifactFile.startsWith(`${rootPath}${path.sep}`) || !fs.existsSync(artifactFile) || !fs.statSync(artifactFile).isFile() || sha(artifactFile) !== artifactHash) continue;
+        valid.push({candidate, artifactHash, artifactPath: path.relative(root, artifactFile).replaceAll("\\", "/")});
+      }
+      const unique = [...new Map(valid.map(row => [`${row.artifactHash}\u0000${row.artifactPath}`, row])).values()];
+      if (unique.length !== 1) return null;
+      bound.push({pair, requirement, ...unique[0]});
+    }
+    const names = [...new Set(pairs.map(row => row.name))].sort();
+    const identity = {episode: job.episode, batchHash: recovery.batchHash, requestSha256: recovery.requestSha256,
+      attempts: Number(recovery.attempts || 1), maxAttempts: Number(recovery.maxAttempts || 1), pairs: pairs.length, names};
+    const recoveryToken = `s15-materialization-followup-${crypto.createHash("sha256").update(JSON.stringify(identity)).digest("hex").slice(0, 48)}`;
+    const seed = crypto.createHash("sha256").update(JSON.stringify({kind: "s15-materialization-followup-read-only-v1", identity,
+      artifacts: bound.map(row => ({name: row.pair.name, candidateId: row.pair.candidateId, artifactHash: row.artifactHash})).sort((a,b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))})).digest("hex");
+    const recoveryId = `S15R-${job.episode}-materialization-${seed.slice(0, 32)}`;
+    const frontierDigest = crypto.createHash("sha256").update(JSON.stringify({kind: "s15-materialization-followup-frontier-v1", recoveryId, recoveryToken, seed})).digest("hex");
+    const units = bound.map(({pair, requirement, candidate, artifactHash, artifactPath}) => {
+      const mediaType = String(candidate?.mediaType || requirement?.mediaType || "image").trim().toLowerCase();
+      if (!["image", "video"].includes(mediaType)) throw new Error("unsupported materialization follow-up media type");
+      const action = effectiveActionRequirement(requirement || {});
+      const capability = mediaType === "video" && action?.mode === "required" ? "temporal-video-review" : "image-semantic";
+      const reviewContract = "media-review-v4";
+      const sourceWorkId = String(candidate?.sourceWorkId || "");
+      const reviewIdentity = s15SuccessorReviewIdentity({episode: job.episode, batchHash: recovery.batchHash, recoveryId, frontierDigest,
+        row: {allocationId: pair.name, candidateId: pair.candidateId, artifactHash, reviewContract, requestedCapability: capability}, requirement, candidate});
+      return {allocationIds: [pair.name], allocationId: pair.name, candidateId: pair.candidateId, sourceWorkId, reviewContract,
+        artifactHash, artifactPath, capability, modality: mediaType, evidenceSources: [],
+        evidenceValidation: {admissible: false, temporalProvenanceAdmissible: false, errors: ["fresh exact materialization follow-up review required"]},
+        ...reviewIdentity};
+    });
+    const summary = {schemaVersion: 1, kind: "s15-materialization-followup-dispatch-summary-v1", status: "read-only-plan",
+      episode: job.episode, stage: "S15", batchHash: recovery.batchHash, recoveryId, recoveryToken, frontierDigest,
+      candidateBatchPath: "assets/history/_review/candidates.json", candidateBatchSha256: sha(candidatesFile),
+      materializationRequestPath: path.relative(root, requestFile).replaceAll("\\", "/"), materializationRequestSha256: recovery.requestSha256,
+      units, routing: {}, transmissionOpened: false, providerCalls: 0, networkRequests: 0, adaptiveWidening: false, broadReplayForbidden: true,
+      qualificationNoEgress: {campaignId: noEgress.campaignId, campaignEpisodeId: noEgress.campaignEpisodeId, canonicalEpisode: noEgress.canonicalEpisode, networkAllowed: false, providerCalls: 0}};
+    const scope = sealS15MissingReviewScope({summary, episode: job.episode, stage: "S15", batchHash: recovery.batchHash, recoveryId, frontierDigest, pairs});
+    if (!scope.ok || scope.activePairs.length !== pairs.length) return null;
+    const summaryFile = path.join(root, "build", "runtime", "maintenance", "s15_exact_dispatch_summary.json");
+    if (fs.existsSync(summaryFile)) {
+      const existing = readJson(summaryFile);
+      const sameIdentity = existing?.kind === summary.kind && existing?.episode === summary.episode && existing?.batchHash === summary.batchHash &&
+        existing?.recoveryId === recoveryId && existing?.frontierDigest === frontierDigest;
+      const staleConsumedMaterialization = existing?.kind === summary.kind && job?.state?.materializationRecovery?.reviewPending !== true;
+      if (!sameIdentity && !staleConsumedMaterialization) return null;
+      if (sameIdentity && canonicalJsonSha256(existing) !== canonicalJsonSha256(summary)) return null;
+    }
+    atomicJson(summaryFile, summary);
+    const summarySha256 = sha(summaryFile);
+    return {recoveryId, recoveryToken, frontierDigest, summaryPath: path.relative(root, summaryFile).replaceAll("\\", "/"), summarySha256, summary, scope};
   } catch { return null; }
 }
 
@@ -11005,6 +11117,19 @@ export class AutopilotSupervisor {
             // current-batch verdict, but it may buy new judgements only for this marker's names.
             const sparseReviewFile = path.join(this.root, "assets", "history", "_review", "typed_frontier_review.json");
             const sparseNames = [...new Set(recovery.pairs.map(row => row?.name).filter(name => typeof name === "string" && name))].sort();
+            const qualificationNoEgress = build1QualificationFixtureReviewNoEgressEligibility({root: this.root, episode: job.episode});
+            const qualificationSeal = qualificationNoEgress.eligible
+              ? sealQualificationMaterializationFollowup({root: this.root, job, stage: before, recovery, qualification: qualificationNoEgress})
+              : null;
+            if (qualificationNoEgress.eligible && !qualificationSeal) {
+              this.persist(dir, job, {
+                status: "repair-required",
+                failure: {classification: "engine-not-ready", stage: before.id, message: "qualification materialization follow-up could not establish the exact read-only S15 dispatch seal", recordedAt: this.timestamp()},
+                deferredWorker: null,
+                lastProgressStage: recoveryStage.id,
+              });
+              return {status: "repair-required", stage: before.id, reason: "materialization-followup-dispatch-seal-invalid"};
+            }
             atomicJson(sparseReviewFile, {
               schemaVersion: 1,
               mode: "frontier",
@@ -11014,6 +11139,12 @@ export class AutopilotSupervisor {
               requestedAt: this.timestamp(),
               reviewScope: "materialization-follow-up",
               hydrateLedger: false,
+              ...(qualificationSeal ? {
+                recoveryId: qualificationSeal.recoveryId,
+                frontierDigest: qualificationSeal.frontierDigest,
+                dispatchSummaryPath: qualificationSeal.summaryPath,
+                dispatchSummarySha256: qualificationSeal.summarySha256,
+              } : {}),
             });
             this.persist(dir, job, {
               status: "claimed",
@@ -11021,7 +11152,8 @@ export class AutopilotSupervisor {
               failure: null,
               deferredWorker: null,
               lastProgressStage: recoveryStage.id,
-              materializationRecovery: {stage: recoveryStage.id, batchHash: recovery.batchHash, pairs: recovery.pairs.length, requestSha256: recovery.requestSha256, attempts: recovery.attempts, maxAttempts: recovery.maxAttempts, sparseReviewFile: path.relative(this.root, sparseReviewFile).replaceAll("\\", "/"), reviewPending: true, completedAt: this.timestamp()},
+              materializationRecovery: {stage: recoveryStage.id, batchHash: recovery.batchHash, pairs: recovery.pairs.length, requestSha256: recovery.requestSha256, attempts: recovery.attempts, maxAttempts: recovery.maxAttempts, sparseReviewFile: path.relative(this.root, sparseReviewFile).replaceAll("\\", "/"), reviewPending: true, completedAt: this.timestamp(),
+                ...(qualificationSeal ? {recoveryId: qualificationSeal.recoveryId, recoveryToken: qualificationSeal.recoveryToken, frontierDigest: qualificationSeal.frontierDigest, dispatchSummaryPath: qualificationSeal.summaryPath, dispatchSummarySha256: qualificationSeal.summarySha256} : {})},
             });
             return {status: "progressed", stage: recoveryStage.id, nextStage: before.id, materializationRecovery: true, materializedPairs: recovery.pairs.length};
           }

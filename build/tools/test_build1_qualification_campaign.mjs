@@ -27,6 +27,8 @@ import {
   qualificationChannelProfile,
 } from "./seed_build1_qualification_episode.mjs";
 import { build1QualificationFixtureReview, build1QualificationFixtureReviewNoEgressEligibility, BUILD1_FIXTURE_REVIEW_MODEL } from "./lib/build1_qualification_fixture_media_review.mjs";
+import {materializationFollowupWorkflowToken, sealQualificationMaterializationFollowup} from "./lib/autopilot_supervisor.mjs";
+import {computeBatchHash} from "./lib/batch_hash.mjs";
 
 {
   const preflightFile = path.join(process.cwd(), "build", "tools", "preflight.mjs");
@@ -432,6 +434,58 @@ assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.
         assert.equal(noEgress.providerRoute, "fixture-local");
         assert.equal(noEgress.networkAllowed, false);
         assert.equal(noEgress.providerCalls, 0);
+        // A legitimate S14 materialization handoff re-enters llm_review_media in exact-frontier
+        // mode.  The local fixture exception is not a seal bypass: publish one deterministic,
+        // hash-bound read-only plan for exactly the materialized pair, then prove the fresh
+        // workflow identity disappears if those summary bytes drift.
+        const reviewDir = path.join(qroot, "assets", "history", "_review");
+        fs.mkdirSync(reviewDir, {recursive: true});
+        const materializedArtifact = path.join(reviewDir, "materialization-followup.png");
+        fs.writeFileSync(materializedArtifact, Buffer.from("qualification materialization follow-up exact artifact\n"));
+        const materializedArtifactSha = hashFile(materializedArtifact);
+        const allocationId = "materialization_followup_fixture", candidateId = "fixture-local:materialization-followup";
+        const materializedCandidate = {id: candidateId, provider: "fixture-local", providerId: "materialization-followup", mediaType: "image",
+          localPreview: path.relative(qroot, materializedArtifact).replaceAll("\\", "/"), rawRights: "cc0", license: "cc0", rightsStatus: "usable"};
+        const candidateSheet = {schemaVersion: 2, episode, producerAgent: "qualification-fixture", producerRunId: "materialization-followup",
+          plan: "fixture", planSha256: "f".repeat(64), items: {[allocationId]: {beatId: allocationId, allocationId, outcome: "selected", mediaType: "image",
+            mustShow: ["fixture product"], mustAvoid: [], visualIntent: "fixture product evidence", actionRequirement: {mode: "none"}, candidates: [materializedCandidate]}}};
+        candidateSheet.batchHash = computeBatchHash(candidateSheet);
+        materializedCandidate.reviewEvidence = {batchHash: candidateSheet.batchHash, artifactSha256: materializedArtifactSha};
+        const candidatesPath = path.join(reviewDir, "candidates.json");
+        fs.writeFileSync(candidatesPath, `${JSON.stringify(candidateSheet, null, 2)}\n`);
+        const requestPath = path.join(reviewDir, "frontier_expansion.json");
+        fs.writeFileSync(requestPath, `${JSON.stringify({schemaVersion: 1, episode, batchHash: candidateSheet.batchHash, requestedAt: new Date().toISOString(), pairs: [{name: allocationId, candidateId}]}, null, 2)}\n`);
+        const requestSha256 = hashFile(requestPath);
+        const stage = {id: "S15", persistentSupervisor: {materializationRecovery: {stageId: "S14", requestFile: "assets/history/_review/frontier_expansion.json", maxAttempts: 1}}};
+        const recovery = {stageId: "S14", batchHash: candidateSheet.batchHash, requestSha256, pairs: [{name: allocationId, candidateId}], attempts: 1, maxAttempts: 1};
+        const materializationJob = {episode, jobId: `qualification-materialization-${episode.toLowerCase()}`, state: {}};
+        const sealed = sealQualificationMaterializationFollowup({root: qroot, job: materializationJob, stage, recovery, qualification: noEgress});
+        assert.ok(sealed, "exact seeded materialization follow-up must produce a sealed read-only dispatch plan");
+        assert.equal(sealed.summary.status, "read-only-plan");
+        assert.equal(sealed.summary.transmissionOpened, false);
+        assert.equal(sealed.summary.providerCalls, 0);
+        assert.equal(sealed.summary.networkRequests, 0);
+        assert.deepEqual(sealed.summary.units.map(unit => [unit.allocationId, unit.candidateId, unit.artifactHash]), [[allocationId, candidateId, materializedArtifactSha]],
+          "materialization dispatch seal contains only the exact newly materialized hash-bound pair");
+        const markerPath = path.join(reviewDir, "typed_frontier_review.json");
+        fs.writeFileSync(markerPath, `${JSON.stringify({schemaVersion: 1, mode: "frontier", episode, batchHash: candidateSheet.batchHash, names: [allocationId],
+          reviewScope: "materialization-follow-up", hydrateLedger: false, recoveryId: sealed.recoveryId, frontierDigest: sealed.frontierDigest,
+          dispatchSummaryPath: sealed.summaryPath, dispatchSummarySha256: sealed.summarySha256}, null, 2)}\n`);
+        materializationJob.state.materializationRecovery = {stage: "S14", batchHash: candidateSheet.batchHash, pairs: 1, requestSha256, attempts: 1, maxAttempts: 1,
+          sparseReviewFile: "assets/history/_review/typed_frontier_review.json", reviewPending: true};
+        const savedEnv = {campaign: process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID, row: process.env.BUILD1_QUALIFICATION_EPISODE_ID, episode: process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE};
+        Object.assign(process.env, env);
+        try {
+          assert.equal(materializationFollowupWorkflowToken({root: qroot, job: materializationJob, stage}), sealed.recoveryToken,
+            "fresh workflow identity exists only after the exact read-only summary is sealed");
+          fs.writeFileSync(path.join(qroot, sealed.summaryPath), `${JSON.stringify({...sealed.summary, status: "draft"}, null, 2)}\n`);
+          assert.equal(materializationFollowupWorkflowToken({root: qroot, job: materializationJob, stage}), null,
+            "changed/unsealed dispatch-summary bytes revoke the materialization follow-up identity before review can run");
+        } finally {
+          for (const [key, value] of [["BUILD1_QUALIFICATION_CAMPAIGN_ID", savedEnv.campaign], ["BUILD1_QUALIFICATION_EPISODE_ID", savedEnv.row], ["BUILD1_QUALIFICATION_CANONICAL_EPISODE", savedEnv.episode]]) {
+            if (value == null) delete process.env[key]; else process.env[key] = value;
+          }
+        }
         const inactiveNoEgress = build1QualificationFixtureReviewNoEgressEligibility({root: qroot, env: {}, episode});
         assert.equal(inactiveNoEgress.eligible, false, "a seeded root alone must not grant local S15 execution to an ordinary process");
         assert.equal(inactiveNoEgress.reasonCode, "QUALIFICATION_FIXTURE_REVIEW_INACTIVE");
