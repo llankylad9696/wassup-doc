@@ -217,6 +217,14 @@ assert.deepEqual(
   assert.match(workflow, /BUILD1_HOSTED_GATE_BUNDLE:\s*\$\{\{ inputs\.gate_bundle \}\}/);
   assert.match(workflow, /hosted_exact_head_acceptance\.mjs gate-provision --episode EP901/);
   assert.match(workflow, /node build\/tools\/build1_qualification_orchestrator\.mjs run/);
+  const exactHeadIndex = workflow.indexOf("- name: Record exact qualification head");
+  const gateProvisionIndex = workflow.indexOf("- name: Provision approved exact-head gate baseline");
+  const ytDlpProvisionIndex = workflow.indexOf("- name: Provision pinned qualification yt-dlp outside checkout");
+  const orchestratorIndex = workflow.indexOf("- name: Run full-five Phase1 qualification orchestrator");
+  assert.ok(
+    exactHeadIndex >= 0 && exactHeadIndex < gateProvisionIndex && gateProvisionIndex < ytDlpProvisionIndex && ytDlpProvisionIndex < orchestratorIndex,
+    "hosted trust order must be exact-head record -> server-sealed gate provisioning -> pinned yt-dlp provisioning -> no-egress orchestrator",
+  );
   assert.match(workflow, /BUILD1_QUALIFICATION_OUTPUT_ROOT:\s*\$\{\{ runner\.temp \}\}\/build1-phase1-qualification/);
   assert.match(workflow, /node build\/tools\/hosted_exact_head_acceptance\.mjs stage/);
   assert.match(workflow, /uses: actions\/upload-artifact@[a-f0-9]{40} # v7\.0\.1/);

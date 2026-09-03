@@ -157,6 +157,14 @@ jobs:
           echo "QUALIFICATION_HEAD=$actual"
           status="$(git status --porcelain=v1 --untracked-files=all)"
           test -z "$status"
+      - name: Provision approved exact-head gate baseline
+        shell: bash
+        env:
+          BUILD1_HOSTED_GATE_BUNDLE: ${{ inputs.gate_bundle }}
+          BUILD1_HOSTED_GATE_BUNDLE_SHA256: ${{ vars.BUILD1_HOSTED_GATE_BUNDLE_SHA256 }}
+        run: |
+          set -euo pipefail
+          node build/tools/hosted_exact_head_acceptance.mjs gate-provision --episode EP901
       - name: Provision pinned qualification yt-dlp outside checkout
         shell: bash
         run: |
@@ -166,14 +174,6 @@ jobs:
           echo "BUILD1_QUALIFICATION_YT_DLP_SOURCE=$tool" >> "$GITHUB_ENV"
           status="$(git status --porcelain=v1 --untracked-files=all)"
           test -z "$status"
-      - name: Provision approved exact-head gate baseline
-        shell: bash
-        env:
-          BUILD1_HOSTED_GATE_BUNDLE: ${{ inputs.gate_bundle }}
-          BUILD1_HOSTED_GATE_BUNDLE_SHA256: ${{ vars.BUILD1_HOSTED_GATE_BUNDLE_SHA256 }}
-        run: |
-          set -euo pipefail
-          node build/tools/hosted_exact_head_acceptance.mjs gate-provision --episode EP901
       - name: Run full-five Phase1 qualification orchestrator
         id: ep901
         shell: bash
