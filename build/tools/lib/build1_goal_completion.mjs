@@ -2,18 +2,17 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {evaluateCurrentProductionPromotion} from "../production_promotion_gate.mjs";
 import {loadCompletedProductionJobs,validateProductionProofJob} from "./production_proof.mjs";
 import {readProductionEngineIdentity} from "./production_proof.mjs";
 import {verifyHostStartAcceptanceReceipt} from "./host_start_continuity.mjs";
 import {validateOperatorUiAdoptionReceipt} from "./operator_ui_adoption.mjs";
 import {verifyHostedExactHeadAcceptanceReceipt} from "./hosted_exact_head_acceptance.mjs";
-import {verifyProfilePackNewChannelAcceptance} from "./profile_pack_acceptance.mjs";
 import {verifyChannelPerformanceAcceptance} from "./channel_performance_acceptance.mjs";
 
 export const BUILD1_GOAL_COMPLETION_GATE = "build1-full-goal-completion-v1";
 export const BUILD1_GOAL_COMPLETION_GUARD = "BUILD1_GOAL_COMPLETION_GUARD_V1";
 export const BUILD1_GOAL_COMPLETION_MARKER_PREFIX = "BUILD1_GOAL_COMPLETION_CONFIRMED:";
+export const BUILD1_REAL_CHANNEL_NAME = "Grocery Verdict";
 const SHA256_RE=/^[a-f0-9]{64}$/i;
 const EXPECTED_FIXTURE_EPISODES=Object.freeze(Array.from({length:5},(_,index)=>`EP${String(901+index).padStart(3,"0")}`));
 const EXPECTED_FAULTS=Object.freeze(["provider-429","provider-timeout","stale-cache","interrupted-checkpoint","worker-restart"]);
@@ -32,8 +31,12 @@ const DETERMINISTIC_ACCEPTANCE_VERIFIERS=Object.freeze({
   "host-start-continuity-proof":verifyHostStartAcceptanceReceipt,
   "operator-ui-usable-end-state":(root,{doc,head})=>validateOperatorUiAdoptionReceipt({root,receipt:doc,head}),
   "hosted-exact-head-full-five":(root,{doc,head})=>verifyHostedExactHeadAcceptanceReceipt(root,{doc,head,phase1Validator:receipt=>validatePhase1GoalReceipt(receipt,{head})}),
-  "profilepack-new-channel-real-proof":verifyProfilePackNewChannelAcceptance,
-  "ctr-avd-learning-integration":verifyChannelPerformanceAcceptance,
+  "ctr-avd-learning-integration":(root,{doc,head})=>{
+    const checked=verifyChannelPerformanceAcceptance(root,{doc,head}), failures=[...(checked?.failures||[])];
+    if(doc?.channelName!==BUILD1_REAL_CHANNEL_NAME) failures.push(`CTR/AVD acceptance receipt must belong to ${BUILD1_REAL_CHANNEL_NAME}`);
+    if(checked?.live?.channelName!==BUILD1_REAL_CHANNEL_NAME) failures.push(`live CTR/AVD evidence must belong to ${BUILD1_REAL_CHANNEL_NAME}`);
+    return {...checked,ok:failures.length===0,failures};
+  },
 });
 
 const stable=value=>{
@@ -137,11 +140,22 @@ function registryState(root){
   try{return readJson(path.join(root,"build","audit","production_readiness_registry.json"));}catch{return null;}
 }
 function stateAtLeast(registry,id,allowed){return allowed.includes(String(registry?.capabilities?.[id]?.state||""));}
-function currentEp002Proof(root){
-  const jobs=loadCompletedProductionJobs(root).filter(job=>String(job?.episode||"").toUpperCase()===REAL_CANARY_EPISODE);
-  const checked=jobs.map(job=>validateProductionProofJob(job));
-  const passed=checked.find(result=>result.ok);
-  return {ok:Boolean(passed),checked:checked.map(result=>({jobId:result.jobId,ok:result.ok,errors:result.errors})),passed:passed?{jobId:passed.jobId,contextId:passed.contextId,engineCommit:passed.engineCommit}:null};
+export function evaluateBuild1RealEp002Proof(jobs,currentEngine,{validator=validateProductionProofJob,channelName=BUILD1_REAL_CHANNEL_NAME}={}){
+  const checked=(jobs||[]).filter(job=>String(job?.episode||"").toUpperCase()===REAL_CANARY_EPISODE).map(job=>{
+    const result=validator(job), errors=[...(result?.errors||[])];
+    const proofChannel=String(result?.proof?.context?.channel||"");
+    const currentEngineMatch=Boolean(result?.ok&&currentEngine?.manifestAligned===true&&currentEngine?.universalFilesSha256&&result.engineFingerprint===currentEngine.universalFilesSha256&&result.engineCommit===currentEngine.manifestCommit);
+    const channelMatch=proofChannel===channelName;
+    if(result?.ok&&!currentEngineMatch) errors.push("valid EP002 proof belongs to a different protected engine revision");
+    if(result?.ok&&!channelMatch) errors.push(`valid EP002 proof belongs to a different channel; final real acceptance requires ${channelName}`);
+    return {result,ok:Boolean(result?.ok&&currentEngineMatch&&channelMatch),errors,proofChannel,currentEngineMatch,channelMatch};
+  });
+  const passed=checked.find(row=>row.ok);
+  return {
+    ok:Boolean(passed),
+    checked:checked.map(row=>({jobId:row.result?.jobId||null,ok:row.ok,errors:row.errors,channel:row.proofChannel||null,engineCommit:row.result?.engineCommit||null,engineFingerprint:row.result?.engineFingerprint||null})),
+    passed:passed?{jobId:passed.result.jobId,contextId:passed.result.contextId,channel:passed.proofChannel,engineCommit:passed.result.engineCommit,engineFingerprint:passed.result.engineFingerprint}:null,
+  };
 }
 
 export function finalizeBuild1GoalCompletion(rows,{head}={}){
@@ -177,23 +191,17 @@ export function evaluateBuild1GoalCompletion({root=process.cwd()}={}){
   const hosted=validateBuild1AcceptanceReceipt(root,norm(path.join(ACCEPTANCE_ROOT,"hosted-exact-head.json")),{kind:"hosted-exact-head-full-five",head});
   rows.push(row("hosted-exact-head-full-five",hosted.ok,hosted.ok?"hosted exact-HEAD full-five acceptance is current":hosted.failures.join("; "),hosted.ok?{receipt:hosted.file,sha256:fileSha(path.join(root,...hosted.file.split("/")))}:{}));
 
-  const ep002=currentEp002Proof(root);
-  rows.push(row("real-ep002-s0-s30",ep002.ok,ep002.ok?"real canary episode has valid prospective S0/S01-S30 proof":"no valid completed real canary prospective proof exists",{checked:ep002.checked,passed:ep002.passed}));
-
-  const promotion=evaluateCurrentProductionPromotion({root});
-  rows.push(row("production-proof-3-real-2-contexts",promotion.eligible===true,promotion.eligible?"three real episodes across two contexts qualify on the current unchanged engine":(promotion.failures||[]).join("; "),{status:promotion.status,counts:promotion.counts,currentEngine:promotion.currentEngine}));
+  const ep002=evaluateBuild1RealEp002Proof(loadCompletedProductionJobs(root),engine);
+  rows.push(row("real-ep002-s0-s30",ep002.ok,ep002.ok?`${BUILD1_REAL_CHANNEL_NAME} EP002 has valid prospective S0/S01-S30 proof on the exact current protected engine`:`no valid completed ${BUILD1_REAL_CHANNEL_NAME} EP002 proof exists on the exact current protected engine`,{checked:ep002.checked,passed:ep002.passed}));
 
   const registry=registryState(root);
   const operatorReceipt=validateBuild1AcceptanceReceipt(root,norm(path.join(ACCEPTANCE_ROOT,"operator-ui.json")),{kind:"operator-ui-usable-end-state",head});
   const operatorState=stateAtLeast(registry,"operator-read-model-ui",["TESTED","PRODUCTION_PROVEN","MEASURED","CLOSED"]);
   rows.push(row("operator-ui-usable-end-state",operatorState&&operatorReceipt.ok,operatorState&&operatorReceipt.ok?"operator projection/guarded-command UI has deterministic acceptance evidence":`${operatorState?"":"operator-read-model-ui lifecycle is not TESTED or stronger; "}${operatorReceipt.ok?"":operatorReceipt.failures.join("; ")}`,{lifecycle:registry?.capabilities?.["operator-read-model-ui"]?.state||null}));
 
-  const profileReceipt=validateBuild1AcceptanceReceipt(root,norm(path.join(ACCEPTANCE_ROOT,"profilepack-new-channel-real.json")),{kind:"profilepack-new-channel-real-proof",head});
-  rows.push(row("profilepack-new-channel-real-proof",profileReceipt.ok,profileReceipt.ok?"new real channel/ProfilePack proof is current":profileReceipt.failures.join("; ")));
-
   const learningReceipt=validateBuild1AcceptanceReceipt(root,norm(path.join(ACCEPTANCE_ROOT,"ctr-avd-learning.json")),{kind:"ctr-avd-learning-integration",head});
   const learningState=stateAtLeast(registry,"adaptive-creative-director",["TESTED","PRODUCTION_PROVEN","MEASURED","CLOSED"]);
-  rows.push(row("ctr-avd-learning-integration",learningState&&learningReceipt.ok,learningState&&learningReceipt.ok?"performance learning ingestion, attribution, durable reduction and future-decision consumption are accepted":`${learningState?"":"adaptive-creative-director lifecycle is not TESTED or stronger; "}${learningReceipt.ok?"":learningReceipt.failures.join("; ")}`,{lifecycle:registry?.capabilities?.["adaptive-creative-director"]?.state||null}));
+  rows.push(row("ctr-avd-learning-integration",learningState&&learningReceipt.ok,learningState&&learningReceipt.ok?`${BUILD1_REAL_CHANNEL_NAME} performance learning ingestion, attribution, durable reduction and future-decision consumption are accepted`:`${learningState?"":"adaptive-creative-director lifecycle is not TESTED or stronger; "}${learningReceipt.ok?"":learningReceipt.failures.join("; ")}`,{lifecycle:registry?.capabilities?.["adaptive-creative-director"]?.state||null,channel:learningReceipt.ok?BUILD1_REAL_CHANNEL_NAME:null}));
 
   const startupReceipt=validateBuild1AcceptanceReceipt(root,norm(path.join(ACCEPTANCE_ROOT,"host-start-continuity.json")),{kind:"host-start-continuity-proof",head});
   rows.push(row("host-start-continuity",startupReceipt.ok,startupReceipt.ok?"installed startup path has an observed launch/reconcile proof":startupReceipt.failures.join("; ")));

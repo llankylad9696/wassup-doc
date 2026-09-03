@@ -28,6 +28,16 @@ function pack(channelId="real-new-channel", name="Real New Channel") {
   return {schemaVersion:1,kind:"wassup-doc-profile-pack",packId:`${channelId}-pack-v1`,channelId,channel:{name},profileMarkdown:`# Channel profile\n\n- Name: ${name}\n- Format: evidence-led explainer\n`,intelligence,evidence:["real channel evidence is externally supplied in production; this is a contract test only"]};
 }
 
+function seedPerformance(root,doc) {
+  for(let index=1;index<=3;index++){
+    const videoId=`video-${index}`, publishedAt="2026-08-01T00:00:00.000Z", observedAt="2026-08-10T00:00:00.000Z";
+    const metrics={impressions:12000+index,views:5000+index,browseCtr:0.05+index/1000,averageViewDurationSec:180+index,averagePercentageViewed:0.4,retention30s:0.7,retention60s:0.6};
+    const sourceDoc={channelId:doc.channelId,videoId,publishedAt,observedAt,metrics};
+    const relative=`production/analytics/imports/${videoId}.json`,file=put(root,relative,sourceDoc),sourceSha=sha(fs.readFileSync(file));
+    ingestChannelPerformance({root,observation:{schemaVersion:1,kind:"youtube-performance-observation",channelId:doc.channelId,videoId,publishedAt,observedAt,source:{kind:"youtube-analytics-export",path:relative,sha256:sourceSha},metrics}});
+  }
+}
+
 function gitBackedRoot() {
   const root=temp();
   for(const relative of ["build/config","build/style_profiles","build/schemas","production/SUPERVISOR_POLICY.json","production/CHANNEL_PROFILE.md","build/intelligence/channel_profile.json"]) copy(root,relative);
@@ -75,24 +85,21 @@ assert.equal(GATE_FILES_AUTO.includes("production/CHANNEL_PROFILE.md"),false,"ch
   const written=writeProfilePackNewChannelAcceptance({root,head,canaryEvaluator:injected});
   assert.equal(written.ok,true);
   assert.equal(verifyProfilePackNewChannelAcceptance(root,{doc:written.receipt,head,canaryEvaluator:injected}).ok,true);
-  assert.equal(validateBuild1AcceptanceReceipt(root,PROFILE_PACK_ACCEPTANCE_RELATIVE,{kind:"profilepack-new-channel-real-proof",head}).ok,false,"temp/injected canary semantics cannot satisfy the authoritative whole-goal verifier without a real prospective production-proof job");
+  const terminal=validateBuild1AcceptanceReceipt(root,PROFILE_PACK_ACCEPTANCE_RELATIVE,{kind:"profilepack-new-channel-real-proof",head});
+  assert.equal(terminal.ok,false,"generic ProfilePack real-canary acceptance is no longer a terminal Build-1 obligation");
+  assert.match(terminal.failures.join(" "),/no registered deterministic verifier/i);
   fs.rmSync(root,{recursive:true,force:true});
 }
 
 // CTR/AVD acceptance consumes only hash-bound canonical import files, requires >=3 mature videos,
 // and revalidates raw source bytes at acceptance time rather than trusting the ledger cache.
 {
-  const root=gitBackedRoot(), doc=pack(); initializeProfilePackWorkspace({root,pack:doc});
+  const root=gitBackedRoot(), doc=pack("grocery-verdict","Grocery Verdict"); initializeProfilePackWorkspace({root,pack:doc});
   const head=String(git(root,"rev-parse","HEAD").stdout).trim().toLowerCase();
-  for(let index=1;index<=3;index++){
-    const videoId=`video-${index}`, publishedAt="2026-08-01T00:00:00.000Z", observedAt="2026-08-10T00:00:00.000Z";
-    const metrics={impressions:12000+index,views:5000+index,browseCtr:0.05+index/1000,averageViewDurationSec:180+index,averagePercentageViewed:0.4,retention30s:0.7,retention60s:0.6};
-    const sourceDoc={channelId:doc.channelId,videoId,publishedAt,observedAt,metrics};
-    const relative=`production/analytics/imports/${videoId}.json`,file=put(root,relative,sourceDoc),sourceSha=sha(fs.readFileSync(file));
-    ingestChannelPerformance({root,observation:{schemaVersion:1,kind:"youtube-performance-observation",channelId:doc.channelId,videoId,publishedAt,observedAt,source:{kind:"youtube-analytics-export",path:relative,sha256:sourceSha},metrics}});
-  }
+  seedPerformance(root,doc);
   const live=evaluateChannelPerformanceAcceptance({root});
   assert.equal(live.eligible,true,live.failures.join("; "));
+  assert.equal(live.channelName,"Grocery Verdict");
   assert.equal(live.videoIds.length,3);
   const accepted=writeChannelPerformanceAcceptance({root,head});
   assert.equal(accepted.ok,true,accepted.failures?.join("; "));
@@ -104,6 +111,19 @@ assert.equal(GATE_FILES_AUTO.includes("production/CHANNEL_PROFILE.md"),false,"ch
   assert.equal(git(root,"reset","--","production/analytics/imports/video-2.json").status,0);
   fs.appendFileSync(path.join(root,"production/analytics/imports/video-1.json")," ");
   assert.equal(verifyChannelPerformanceAcceptance(root,{doc:accepted.receipt,head}).ok,false,"source-byte tampering after ingestion revokes CTR/AVD acceptance");
+  fs.rmSync(root,{recursive:true,force:true});
+}
+
+{
+  const root=gitBackedRoot(), doc=pack("other-real-channel","Other Real Channel"); initializeProfilePackWorkspace({root,pack:doc});
+  const head=String(git(root,"rev-parse","HEAD").stdout).trim().toLowerCase();
+  seedPerformance(root,doc);
+  const accepted=writeChannelPerformanceAcceptance({root,head});
+  assert.equal(accepted.ok,true,"generic channel-performance acceptance remains reusable outside the terminal Build-1 goal");
+  assert.equal(verifyChannelPerformanceAcceptance(root,{doc:accepted.receipt,head}).ok,true);
+  const terminal=validateBuild1AcceptanceReceipt(root,CHANNEL_PERFORMANCE_ACCEPTANCE_RELATIVE,{kind:"ctr-avd-learning-integration",head});
+  assert.equal(terminal.ok,false,"Build-1 CTR/AVD terminal evidence must be Grocery Verdict-only");
+  assert.match(terminal.failures.join(" "),/Grocery Verdict/i);
   fs.rmSync(root,{recursive:true,force:true});
 }
 

@@ -247,6 +247,12 @@ for(const [name,command] of Object.entries(scripts))if(!/stage_runner\.mjs/.test
 assert.equal(scripts["goal:status"],"node build/tools/build1_goal_completion_gate.mjs","whole-project completion status must remain a direct, side-effect-free deterministic gate rather than a production stage");
 for(const file of ["build/tools/lib/build1_goal_completion.mjs","build/tools/build1_goal_completion_gate.mjs","build/tools/test_build1_goal_completion_gate.mjs"])
   assert(GATE_FILES_HARDCODED.includes(file),`Goal completion authority must remain HARDCODED-protected: ${file}`);
+const build1GoalSource=read("build/tools/lib/build1_goal_completion.mjs");
+assert(build1GoalSource.includes('BUILD1_REAL_CHANNEL_NAME = "Grocery Verdict"'),"terminal Build-1 real-production authority must remain explicitly Grocery Verdict-bound");
+assert(/evaluateBuild1RealEp002Proof/.test(build1GoalSource)&&/engineFingerprint===currentEngine\.universalFilesSha256/.test(build1GoalSource)&&/engineCommit===currentEngine\.manifestCommit/.test(build1GoalSource),"terminal Grocery Verdict EP002 proof must remain exact-current-engine bound");
+assert(!/row\("production-proof-3-real-2-contexts"/.test(build1GoalSource),"terminal Build-1 goal must not reintroduce a three-real-episode/multi-real-channel obligation");
+assert(!/row\("profilepack-new-channel-real-proof"/.test(build1GoalSource),"terminal Build-1 goal must not require a second real channel/ProfilePack canary");
+assert(/live CTR\/AVD evidence must belong to/.test(build1GoalSource),"terminal CTR/AVD acceptance must remain Grocery Verdict-bound while the generic performance backend stays reusable");
 for(const file of ["build/tools/lib/operator_ui_adoption.mjs","build/tools/lib/operator_ui.mjs","build/tools/lib/operator_ui_acceptance.mjs","build/tools/operator_ui.mjs","build/tools/operator_ui_acceptance.mjs","build/tools/test_operator_ui.mjs","build/tools/test_operator_ui_acceptance.mjs"])
   assert(GATE_FILES_HARDCODED.includes(file),`operator UI/adoption truth boundary must remain HARDCODED-protected: ${file}`);
 

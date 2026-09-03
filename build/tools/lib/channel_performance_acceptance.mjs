@@ -70,6 +70,7 @@ export function evaluateChannelPerformanceAcceptance({root = process.cwd()} = {}
     eligible: failures.length === 0,
     failures,
     channelId: profile.ok ? profile.receipt.channelId : null,
+    channelName: profile.ok ? profile.receipt.channelName : null,
     profilePackSha256: profile.ok ? profile.receipt.packSha256 : null,
     ledgerSha256: evidence?.ledgerSha256 || null,
     videoIds: latest.map(row => row.videoId),
@@ -85,6 +86,7 @@ export function verifyChannelPerformanceAcceptance(root, {doc, head, evaluator =
   if (live.eligible !== true) failures.push(...(live.failures || ["real CTR/AVD inputs are not eligible"]));
   if (String(doc?.gitHead || "").toLowerCase() !== String(head || "").toLowerCase()) failures.push("CTR/AVD acceptance receipt is not bound to current exact HEAD");
   if (doc?.channelId !== live.channelId) failures.push("CTR/AVD acceptance channel differs from live ProfilePack channel");
+  if (doc?.channelName !== live.channelName) failures.push("CTR/AVD acceptance channel name differs from live ProfilePack channel");
   if (doc?.profilePackSha256 !== live.profilePackSha256) failures.push("CTR/AVD acceptance ProfilePack hash differs from live channel provenance");
   if (doc?.ledgerSha256 !== live.ledgerSha256) failures.push("CTR/AVD acceptance ledger hash differs from current validated analytics evidence");
   if (JSON.stringify(doc?.videoIds || []) !== JSON.stringify(live.videoIds || [])) failures.push("CTR/AVD acceptance video cohort differs from the current validated mature input cohort");
@@ -113,6 +115,7 @@ export function writeChannelPerformanceAcceptance({root = process.cwd(), head = 
     ],
     evidence,
     channelId: live.channelId,
+    channelName: live.channelName,
     profilePackSha256: live.profilePackSha256,
     ledgerSha256: live.ledgerSha256,
     videoIds: live.videoIds,

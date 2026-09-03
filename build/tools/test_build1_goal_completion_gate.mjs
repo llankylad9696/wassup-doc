@@ -5,7 +5,9 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import {
+  BUILD1_REAL_CHANNEL_NAME,
   BUILD1_GOAL_COMPLETION_MARKER_PREFIX,
+  evaluateBuild1RealEp002Proof,
   evaluateBuild1GoalCompletion,
   finalizeBuild1GoalCompletion,
   validateBuild1AcceptanceReceipt,
@@ -23,11 +25,36 @@ assert.match(completed.marker,new RegExp(`^${BUILD1_GOAL_COMPLETION_MARKER_PREFI
 assert.equal(finalizeBuild1GoalCompletion([...completeRows,{id:"three",ok:false,detail:"pending"}],{head}).marker,null,"one false mandatory row must revoke the terminal marker");
 assert.notEqual(finalizeBuild1GoalCompletion(completeRows,{head:"b".repeat(40)}).proofSha256,completed.proofSha256,"completion marker is exact-engine bound");
 
+const engine={manifestAligned:true,manifestCommit:head,universalFilesSha256:"e".repeat(64)};
+const proofResult=job=>({
+  ok:true,errors:[],jobId:job.jobId,episode:job.episode,contextId:`context-${job.jobId}`,
+  engineCommit:job.engineCommit,engineFingerprint:job.engineFingerprint,
+  proof:{context:{channel:job.channel}},
+});
+const exactEp002={jobId:"exact-grocery",episode:"EP002",channel:BUILD1_REAL_CHANNEL_NAME,engineCommit:head,engineFingerprint:engine.universalFilesSha256};
+let real=evaluateBuild1RealEp002Proof([
+  {...exactEp002,jobId:"old-engine",engineCommit:"b".repeat(40),engineFingerprint:"f".repeat(64)},
+  {...exactEp002,jobId:"wrong-channel",channel:"Other Channel"},
+  {...exactEp002,jobId:"other-episode",episode:"EP003"},
+  exactEp002,
+],engine,{validator:proofResult});
+assert.equal(real.ok,true,"only Grocery Verdict EP002 on the exact protected engine may satisfy the final real-production row");
+assert.equal(real.passed.jobId,"exact-grocery");
+real=evaluateBuild1RealEp002Proof([{...exactEp002,jobId:"old-engine-only",engineCommit:"b".repeat(40)}],engine,{validator:proofResult});
+assert.equal(real.ok,false,"historically valid EP002 proof from an older engine revision must not satisfy final acceptance");
+assert.match(real.checked[0].errors.join(" "),/different protected engine revision/i);
+real=evaluateBuild1RealEp002Proof([{...exactEp002,jobId:"wrong-channel-only",channel:"Other Channel"}],engine,{validator:proofResult});
+assert.equal(real.ok,false,"EP002 under another channel identity must not satisfy Grocery Verdict final acceptance");
+assert.match(real.checked[0].errors.join(" "),/Grocery Verdict/i);
+
 const current=evaluateBuild1GoalCompletion({root:process.cwd()});
-assert.equal(current.complete,false,"current Build-1 must remain incomplete until real production/UI/ProfilePack/learning evidence exists");
+assert.equal(current.complete,false,"current Build-1 must remain incomplete until Grocery Verdict EP002/UI/learning evidence exists");
 assert.equal(current.marker,null,"an incomplete live goal may never emit the Goal Mode stop marker");
-for(const required of ["ep901-ep905-restart-fault-concurrency","hosted-exact-head-full-five","real-ep002-s0-s30","production-proof-3-real-2-contexts","operator-ui-usable-end-state","profilepack-new-channel-real-proof","ctr-avd-learning-integration"]){
+for(const required of ["ep901-ep905-restart-fault-concurrency","hosted-exact-head-full-five","real-ep002-s0-s30","operator-ui-usable-end-state","ctr-avd-learning-integration"]){
   assert(current.rows.some(row=>row.id===required&&!row.ok),`${required} must remain visibly unmet on the current repository`);
+}
+for(const retired of ["production-proof-3-real-2-contexts","profilepack-new-channel-real-proof"]){
+  assert.equal(current.rows.some(row=>row.id===retired),false,`${retired} must not remain a terminal Build-1 obligation after the Grocery Verdict-only user override`);
 }
 
 const fixtureEpisodes=Array.from({length:5},(_,index)=>`EP${String(901+index).padStart(3,"0")}`);
