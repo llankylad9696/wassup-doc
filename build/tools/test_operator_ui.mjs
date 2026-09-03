@@ -53,6 +53,15 @@ assert.equal(composed.profilePack.realCanary.status, "NOT_YET_PROVEN");
 assert.equal(composed.performanceLearning.status, "MEASURED_SAMPLE");
 assert.equal(composed.actions.enabled, false, "Grocery Verdict EP002 exact-engine proof remains the mutation activation gate");
 assert.match(composed.actions.reason, /Grocery Verdict EP002.*exact current protected engine/i);
+const portableSnapshot = {...fakeOperatorSnapshot, realProductionAcceptance: {...fakeOperatorSnapshot.realProductionAcceptance, episode: TEST_EPISODE, channel: "Documentary Alpha"}};
+const portableProjection = projectOperatorUiState({
+  root: process.cwd(),
+  operatorProjector: () => portableSnapshot,
+  goalEvaluator: () => ({status: "INCOMPLETE", complete: false, firstUnmet: "real-canary", currentHead: HEAD, rows: []}),
+  profileCanaryEvaluator: () => ({status: "NOT_YET_PROVEN", eligible: false, failures: []}),
+  adoptionValidator: () => ({ok: false, failures: ["adoption missing"]}),
+});
+assert.match(portableProjection.actions.reason, /Documentary Alpha EP101.*exact current protected engine/i, "reusable UI copy must project the configured canary identity instead of inheriting Grocery wording");
 assert.equal(composed.actions.expectedSnapshotSha256, SNAPSHOT, "guarded actions expose the optimistic canonical snapshot token");
 
 const liveProjection = projectOperatorUiState({root: process.cwd()});

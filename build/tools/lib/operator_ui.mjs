@@ -25,8 +25,10 @@ export function projectOperatorUiState({
   const adoption = adoptionValidator({root, head: goal.currentHead || null});
   const unfinished = unfinishedJobs(snapshot);
   const mutable = snapshot.realProductionAcceptance?.eligible === true && unfinished.length === 1;
+  const acceptanceChannel = String(snapshot.realProductionAcceptance?.channel || "configured real channel");
+  const acceptanceEpisode = String(snapshot.realProductionAcceptance?.episode || "configured real episode");
   const actionReason = snapshot.realProductionAcceptance?.eligible !== true
-    ? "Guarded actions remain disabled until Grocery Verdict EP002 is proven on the exact current protected engine."
+    ? `Guarded actions remain disabled until ${acceptanceChannel} ${acceptanceEpisode} is proven on the exact current protected engine.`
     : unfinished.length !== 1
       ? `Guarded actions require exactly one unfinished canonical job; found ${unfinished.length}.`
       : null;

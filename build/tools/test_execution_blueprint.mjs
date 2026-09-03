@@ -257,6 +257,20 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/build1_qualification_orchestrator.mjs", // validates the exact reserved EP901-EP905 campaign set and refuses any other Phase1 fixture identity
   "build/tools/lib/build1_qualification_faults.mjs", // EP905-only typed fault injector; activation additionally requires qualification mode, seeded context, and one-shot token proof
   "build/tools/test_build1_qualification_orchestrator.mjs", // isolated synthetic qualification/orchestrator tests plus the preserved historical EP901 hosted-job relay identity
+  // Added 2026-09-03 after Build-1 narrowed its final real canary to Grocery Verdict EP002.
+  // These literals are current Build-1 terminal/control-plane policy or isolated fixtures; they are
+  // not defaults in the reusable S01-S30 engine. The reusable operator UI itself remains data-driven.
+  "build/tools/lib/build1_goal_completion.mjs", // deterministic Build-1 completion authority for the one current real canary
+  "build/tools/lib/operator_control.mjs", // Build-1 mutation authorization is intentionally gated by the current real canary, while generic job projection remains channel-neutral
+  "build/tools/lib/production_proof.mjs", // truth-boundary prose distinguishes generic per-episode proof from the separate Build-1 current-real gate
+  "build/tools/production_promotion_gate.mjs", // final Build-1 real-production promotion gate is intentionally the Grocery Verdict EP002 canary only
+  "build/tools/test_build1_goal_completion_gate.mjs", // isolated assertions for the deterministic Build-1 current-real canary row
+  "build/tools/test_domain_portability.mjs", // source-level negative regression verifies generic supervisor does not inherit the isolated EP002 compatibility contract
+  "build/tools/test_operator_ui.mjs", // isolated fixture verifies current Build-1 canary gating plus data-driven non-Grocery UI copy
+  "build/tools/test_phase2_backend.mjs", // isolated operator-control fixture for the current Build-1 canary authorization boundary
+  "build/tools/test_production_promotion_gate.mjs", // isolated final-canary acceptance fixture, including synthetic/foreign refusal cases
+  "build/tools/test_production_readiness_registry.mjs", // registry assertions intentionally pin the one current real Build-1 canary while portability stays qualification-only
+  "build/tools/test_s15_recovery_portability.mjs", // isolated EP777/foreign-EP002 fixtures prove derived cross-channel recovery identities and legacy Grocery isolation
   // NOT allow-listed (2026-08-06): the scene-kind files (lib/scene_router.mjs, lib/scene_bindings.mjs,
   // build/config/designed_scene_kinds.json) were briefly added here for prose citing the measurements
   // that motivated their guards. The measurements are worth keeping; naming the episode is not. They
