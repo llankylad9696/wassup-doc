@@ -9,6 +9,8 @@ import {prepareRuntimePreservingReleaseWorkspace} from "./prepare_runtime_preser
 
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const fixtureEpisode = `EP${String(742)}`;
+const releaseFixtureEpisode = `EP${String(900)}`;
+const preservedInput = "assets/final-narration.mp3";
 const put = (root, relative, bytes) => {
   const file = path.join(root, ...relative.split("/"));
   fs.mkdirSync(path.dirname(file), {recursive: true});
@@ -25,6 +27,7 @@ const base = fs.mkdtempSync(path.join(os.tmpdir(), "release-workspace-test-"));
 const engine = path.join(base, "engine");
 const legacy = path.join(base, "legacy");
 const destination = path.join(base, "destination");
+const freshDestination = path.join(base, "fresh-destination");
 fs.mkdirSync(engine); fs.mkdirSync(legacy);
 
 try {
@@ -32,6 +35,11 @@ try {
   put(engine, "build/tools/engine.mjs", "export const engine='final';\n");
   put(engine, "production/CHANNEL_PROFILE.md", "- Name: Build-1 Qualification\n");
   put(engine, "build/intelligence/channel_profile.json", "{\"channel\":\"qualification\"}\n");
+  put(engine, "build/stage_journal.json", `${JSON.stringify({episode:releaseFixtureEpisode,active:{S15:{status:"running"}}})}\n`);
+  put(engine, "build/episode_cursor.json", `${JSON.stringify({episode:releaseFixtureEpisode,stage:{id:"S15"}})}\n`);
+  put(engine, "assets/history/history_manifest.json", `${JSON.stringify({assets:[{episode:releaseFixtureEpisode}]})}\n`);
+  put(engine, "production/jobs/release-writer-lease/.supervisor-lease/owner.json", "{\"instanceId\":\"release-owner\"}\n");
+  put(engine, "production/inbox/README.md", "release inbox\n");
   git(engine, ["add", "."]); git(engine, ["commit", "-m", "final engine"]);
   const releaseSha = git(engine, ["rev-parse", "HEAD"]);
   put(engine, "build/gate_manifest.json", `${JSON.stringify({commit: releaseSha, files: {}})}\n`);
@@ -45,13 +53,23 @@ try {
   put(legacy, "build/tools/engine.mjs", "export const engine='dirty-legacy-repair';\n");
   put(legacy, "build/runtime/build_delegation.json", "{\"status\":\"active\"}\n");
   put(legacy, "build/runtime/protected_validation_evidence.json", "{\"status\":\"passed\",\"commit\":\"legacy\"}\n");
+  put(legacy, "build/stage_journal.json", `${JSON.stringify({episode:fixtureEpisode,active:{S15:{status:"running"}}})}\n`);
+  put(legacy, "build/episode_cursor.json", `${JSON.stringify({episode:fixtureEpisode,next:"S15"})}\n`);
+  put(legacy, "build/intake/current_input_binding.json", `${JSON.stringify({episode:fixtureEpisode,jobId:"real"})}\n`);
+  put(legacy, "production/inbox/README.md", "legacy inbox\n");
   put(legacy, "production/jobs/real/job.json", `${JSON.stringify({episode: fixtureEpisode})}\n`);
   put(legacy, "production/jobs/real/narration.mp3", Buffer.from([1,2,3,4,5]));
+  put(legacy, `production/reservations/${fixtureEpisode}/reservation.json`, `${JSON.stringify({episode: fixtureEpisode, jobId:"real"})}\n`);
   put(legacy, `scripts/${fixtureEpisode}/script.md`, "real script\n");
   put(legacy, "assets/history/_review/selections.json", "{\"status\":\"INCOMPLETE\"}\n");
+  put(legacy, preservedInput, Buffer.from([0,255,17,33,128,64,1,2,3]));
   put(legacy, `videos/${fixtureEpisode}/build/transcript/audio.json`, "{\"text\":\"real\"}\n");
   const legacyProfileSha = sha(path.join(legacy, "production/CHANNEL_PROFILE.md"));
   const legacyRuntimeSha = sha(path.join(legacy, "production/jobs/real/job.json"));
+  const legacyReservationSha = sha(path.join(legacy, `production/reservations/${fixtureEpisode}/reservation.json`));
+  const legacyStageSha = sha(path.join(legacy, "build/stage_journal.json"));
+  const legacyHistorySha = sha(path.join(legacy, "assets/history/_review/selections.json"));
+  const preservedInputSha = sha(path.join(legacy, preservedInput));
   const legacyEngineSha = sha(path.join(legacy, "build/tools/engine.mjs"));
 
   const plan = prepareRuntimePreservingReleaseWorkspace({engineRoot: engine, sourceRoot: legacy, destinationRoot: destination, releaseSha, episode: fixtureEpisode});
@@ -72,6 +90,46 @@ try {
   assert.equal(fs.existsSync(path.join(destination, "build/runtime/release_workspace_migration.json")), true);
   assert(applied.destinationDirtyPaths.every(p => !p.startsWith("build/tools/")), "destination modifications must stay inside preserved namespaces");
 
+  assert.throws(() => prepareRuntimePreservingReleaseWorkspace({engineRoot: engine, sourceRoot: legacy, destinationRoot: freshDestination, releaseSha, episode: fixtureEpisode, freshProduction: true, preserveInputs:["../escape.mp3"]}), /source-relative file path/);
+  assert.throws(() => prepareRuntimePreservingReleaseWorkspace({engineRoot: engine, sourceRoot: legacy, destinationRoot: freshDestination, releaseSha, episode: fixtureEpisode, freshProduction: true, preserveInputs:["assets/history"]}), /regular file/);
+  const freshPlan = prepareRuntimePreservingReleaseWorkspace({engineRoot: engine, sourceRoot: legacy, destinationRoot: freshDestination, releaseSha, episode: fixtureEpisode, freshProduction: true, preserveInputs:[preservedInput]});
+  assert.equal(freshPlan.mode, "plan-only");
+  assert.equal(freshPlan.freshProduction, true);
+  assert.deepEqual(freshPlan.livePreserveRoots, [], "fresh production overlays no legacy state into live namespaces before ProfilePack initialization");
+  assert(freshPlan.freshProductionResetRoots.includes("build/stage_journal.json"));
+  assert(freshPlan.freshProductionResetRoots.includes("assets/history"));
+  assert(freshPlan.freshProductionResetRoots.includes("production/jobs"));
+  assert.equal(freshPlan.legacySnapshotRoot, "build/release_preserved_legacy_state");
+  assert.deepEqual(freshPlan.preserveInputs, [preservedInput], "additional input preservation is explicit and channel-neutral");
+
+  const fresh = prepareRuntimePreservingReleaseWorkspace({engineRoot: engine, sourceRoot: legacy, destinationRoot: freshDestination, releaseSha, episode: fixtureEpisode, freshProduction: true, preserveInputs:[preservedInput], apply: true});
+  const archive = path.join(freshDestination, ...fresh.legacySnapshot.root.split("/"));
+  assert.equal(git(freshDestination, ["rev-parse", "HEAD"]), releaseSha);
+  assert.equal(fresh.legacySnapshot.stateDigest, fresh.preservedStateDigest, "archived legacy state must be byte-exact as a complete preserved-state set");
+  git(freshDestination, ["diff", "--quiet", "HEAD", "--", "production/CHANNEL_PROFILE.md"]);
+  git(freshDestination, ["diff", "--quiet", "HEAD", "--", "build/intelligence/channel_profile.json"]);
+  assert.notEqual(sha(path.join(freshDestination, "production/CHANNEL_PROFILE.md")), legacyProfileSha, "fresh release must not overlay legacy channel profile before ProfilePack initialization");
+  assert.equal(fs.existsSync(path.join(freshDestination, "build/intelligence/profile_pack_receipt.json")), false, "legacy ProfilePack receipt must not survive into the fresh release");
+  assert.equal(fs.existsSync(path.join(freshDestination, "production/jobs/release-writer-lease")), false, "tracked release writer state must not look like live production work");
+  assert.equal(fs.existsSync(path.join(freshDestination, "production/inbox")), false, "tracked release inbox baseline must not survive into a fresh production lifecycle");
+  assert.equal(fs.existsSync(path.join(freshDestination, "assets/history/history_manifest.json")), false, "tracked release history baseline must not contaminate fresh production sourcing");
+  assert.equal(fs.existsSync(path.join(freshDestination, preservedInput)), false, "explicitly preserved input remains non-active until a fresh job publication consumes it");
+  assert.equal(fs.existsSync(path.join(freshDestination, "production/jobs/real/job.json")), false, "legacy active job must not remain live in fresh production mode");
+  assert.equal(fs.existsSync(path.join(freshDestination, `production/reservations/${fixtureEpisode}/reservation.json`)), false, "legacy reservation must not remain live in fresh production mode");
+  assert.equal(fs.existsSync(path.join(freshDestination, "build/intake/current_input_binding.json")), false, "legacy intake binding must not remain live in fresh production mode");
+  assert.equal(fs.existsSync(path.join(freshDestination, "build/stage_journal.json")), false, "legacy stage journal must not remain live in fresh production mode");
+  assert.equal(fs.existsSync(path.join(freshDestination, "build/episode_cursor.json")), false, "legacy episode cursor must not remain live in fresh production mode");
+  assert.equal(fs.existsSync(path.join(freshDestination, "assets/history/_review/selections.json")), false, "legacy episode media history must not remain live in fresh production mode");
+  assert.equal(fs.existsSync(path.join(freshDestination, `scripts/${fixtureEpisode}/script.md`)), false, "legacy episode script must not remain live in fresh production mode");
+  assert.equal(sha(path.join(archive, "production/jobs/real/job.json")), legacyRuntimeSha, "legacy active job bytes remain auditable in the historical snapshot");
+  assert.equal(sha(path.join(archive, "production/CHANNEL_PROFILE.md")), legacyProfileSha, "legacy channel profile bytes remain auditable in the historical snapshot");
+  assert.equal(sha(path.join(archive, `production/reservations/${fixtureEpisode}/reservation.json`)), legacyReservationSha, "legacy reservation bytes remain auditable in the historical snapshot");
+  assert.equal(sha(path.join(archive, "build/stage_journal.json")), legacyStageSha, "legacy stage bytes remain auditable in the historical snapshot");
+  assert.equal(sha(path.join(archive, "assets/history/_review/selections.json")), legacyHistorySha, "legacy asset-history bytes remain auditable in the historical snapshot");
+  assert.equal(sha(path.join(archive, preservedInput)), preservedInputSha, "explicit root-level binary input is archived byte-exact without copying the whole asset tree");
+  assert.equal(fs.existsSync(path.join(archive, `scripts/${fixtureEpisode}/script.md`)), true, "legacy episode outputs remain auditable in the historical snapshot");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(freshDestination, "build/runtime/protected_validation_evidence.json"))).commit, releaseSha, "fresh release keeps only final-engine runtime authority live");
+
   const occupied = path.join(base, "occupied"); fs.mkdirSync(occupied);
   assert.throws(() => prepareRuntimePreservingReleaseWorkspace({engineRoot: engine, sourceRoot: legacy, destinationRoot: occupied, releaseSha, episode: fixtureEpisode, apply: true}), /must not already exist/);
 
@@ -81,10 +139,11 @@ try {
     assert.throws(() => prepareRuntimePreservingReleaseWorkspace({engineRoot: engine, sourceRoot: legacy, destinationRoot: path.join(base, "escape-dest"), releaseSha, episode: fixtureEpisode}), /symbolic link|escapes source root/);
   }
 
-  console.log("runtime-preserving release workspace: PASS (side-by-side exact engine, channel/runtime hashes preserved, dirty legacy source excluded)");
+  console.log("runtime-preserving release workspace: PASS (default exact overlay + opt-in fresh-production archival isolation, byte-exact legacy preservation, dirty legacy source excluded)");
 } finally {
   // Deliberately leave no production or repository state behind; this fixture lives only in OS temp.
   try { runGitSafe(engine, ["worktree", "remove", "--force", destination]); } catch {}
+  try { runGitSafe(engine, ["worktree", "remove", "--force", freshDestination]); } catch {}
   fs.rmSync(base, {recursive: true, force: true});
 }
 

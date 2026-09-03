@@ -6,6 +6,7 @@ import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 
 const SHA40 = /^[a-f0-9]{40}$/i;
+const LEGACY_SNAPSHOT_ROOT = "build/release_preserved_legacy_state";
 const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 const canonical = value => `${JSON.stringify(value, null, 2)}\n`;
 
@@ -58,6 +59,43 @@ export function preservedRoots(episode, {copyEnv = false} = {}) {
   ];
 }
 
+export function freshProductionLiveRoots({copyEnv = false} = {}) {
+  return copyEnv ? [".env"] : [];
+}
+
+export function freshProductionResetRoots(episode) {
+  const ep = String(episode || "").trim().toUpperCase();
+  if (!/^EP\d{3}$/.test(ep)) throw new Error("--episode must match EP###");
+  return [
+    "build/intelligence/profile_pack_receipt.json",
+    "build/episode_cursor.json",
+    "build/stage_journal.json",
+    "build/STAGE_STATUS.md",
+    "build/production_mode.json",
+    "build/media_plan.json",
+    "build/preflight_result.json",
+    "build/preflight_media_sources.json",
+    "build/media_preflight_result.json",
+    "build/project_close.json",
+    "build/delivery_complete.json",
+    "build/RUN_SUMMARY.json",
+    "build/briefing_ack.json",
+    "build/tool_invocation_log.json",
+    "build/analytics",
+    "build/intake",
+    "build/recovery_failures",
+    "build/repair_briefs",
+    "production/inbox",
+    "production/jobs",
+    "production/completed",
+    "production/reservations",
+    "assets/history",
+    `scripts/${ep}`,
+    `research/${ep}`,
+    `videos/${ep}`,
+  ];
+}
+
 function walkFiles(root, relative, rows) {
   const absolute = path.join(root, ...normalize(relative).split("/"));
   if (!fs.existsSync(absolute)) return;
@@ -81,6 +119,35 @@ export function snapshotPreserved(root, episode, options = {}) {
   for (const relative of preservedRoots(episode, options)) walkFiles(root, relative, rows);
   rows.sort((a, b) => a.path.localeCompare(b.path));
   return rows;
+}
+
+function snapshotExplicitPreservedInputs(root, preserveInputs = []) {
+  const normalized = [...new Set((preserveInputs || []).map(value => normalize(value)))].sort();
+  const rows = [];
+  for (const relative of normalized) {
+    if (!relative || relative === "." || path.isAbsolute(relative) || /^[A-Za-z]:\//.test(relative)
+      || relative.split("/").some(part => !part || part === "." || part === "..")) {
+      throw new Error(`--preserve-input must be a source-relative file path: ${relative || "<empty>"}`);
+    }
+    const absolute = path.join(root, ...relative.split("/"));
+    if (!inside(root, absolute) || !fs.existsSync(absolute)) throw new Error(`--preserve-input does not exist inside source workspace: ${relative}`);
+    const lst = fs.lstatSync(absolute);
+    if (lst.isSymbolicLink()) throw new Error(`--preserve-input must not be a symbolic link: ${relative}`);
+    if (!lst.isFile()) throw new Error(`--preserve-input must be a regular file: ${relative}`);
+    const real = fs.realpathSync.native(absolute);
+    if (!inside(root, real)) throw new Error(`--preserve-input resolves outside source workspace: ${relative}`);
+    const bytes = fs.readFileSync(absolute);
+    rows.push({path: relative, bytes: bytes.length, sha256: sha256(bytes)});
+  }
+  return {paths: normalized, rows};
+}
+
+function snapshotReleasePreservedState(root, episode, {copyEnv = false, preserveInputs = []} = {}) {
+  const standard = snapshotPreserved(root, episode, {copyEnv});
+  const explicit = snapshotExplicitPreservedInputs(root, preserveInputs);
+  const byPath = new Map(standard.map(row => [row.path, row]));
+  for (const row of explicit.rows) byPath.set(row.path, row);
+  return {paths: explicit.paths, rows: [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path))};
 }
 
 function isPreserved(relative, roots) {
@@ -112,6 +179,39 @@ function copyPreserved(sourceRoot, destinationRoot, roots, rows) {
     const bytes = fs.readFileSync(target);
     if (bytes.length !== row.bytes || sha256(bytes) !== row.sha256) throw new Error(`preserved file changed during copy: ${row.path}`);
   }
+}
+
+function copyLegacySnapshot(sourceRoot, destinationRoot, rows, archiveRelative = LEGACY_SNAPSHOT_ROOT) {
+  const archiveRoot = path.join(destinationRoot, ...archiveRelative.split("/"));
+  if (fs.existsSync(archiveRoot)) throw new Error(`legacy snapshot target already exists in release workspace: ${archiveRelative}`);
+  for (const row of rows) {
+    const source = path.join(sourceRoot, ...row.path.split("/"));
+    const target = path.join(archiveRoot, ...row.path.split("/"));
+    if (!inside(destinationRoot, target)) throw new Error(`legacy snapshot path escaped release workspace: ${row.path}`);
+    fs.mkdirSync(path.dirname(target), {recursive: true});
+    fs.copyFileSync(source, target, fs.constants.COPYFILE_EXCL);
+    const bytes = fs.readFileSync(target);
+    if (bytes.length !== row.bytes || sha256(bytes) !== row.sha256) throw new Error(`legacy snapshot file changed during copy: ${row.path}`);
+  }
+  const archived = [];
+  walkFiles(destinationRoot, archiveRelative, archived);
+  const prefix = `${normalize(archiveRelative)}/`;
+  const normalized = archived.map(row => ({...row, path: row.path.startsWith(prefix) ? row.path.slice(prefix.length) : row.path})).sort((a, b) => a.path.localeCompare(b.path));
+  if (canonical(normalized) !== canonical(rows)) throw new Error("legacy snapshot does not exactly reproduce preserved source state");
+  return {root: normalize(archiveRelative), fileCount: normalized.length, stateDigest: sha256(Buffer.from(canonical(normalized)))};
+}
+
+function clearFreshProductionLiveState(destinationRoot, episode) {
+  const cleared = [];
+  for (const relative of freshProductionResetRoots(episode)) {
+    const target = path.join(destinationRoot, ...relative.split("/"));
+    if (!inside(destinationRoot, target)) throw new Error(`fresh-production reset path escaped release workspace: ${relative}`);
+    if (!fs.existsSync(target)) continue;
+    fs.rmSync(target, {recursive: true, force: true});
+    if (fs.existsSync(target)) throw new Error(`fresh-production reset failed to clear live state: ${relative}`);
+    cleared.push(relative);
+  }
+  return cleared;
 }
 
 function readJson(file) {
@@ -163,7 +263,7 @@ function overlayFinalEngineAuthority(engineRoot, destinationRoot, authority) {
 
 export function prepareRuntimePreservingReleaseWorkspace({
   engineRoot = process.cwd(), sourceRoot, destinationRoot, releaseSha, episode,
-  apply = false, copyEnv = false, now = () => new Date().toISOString(),
+  apply = false, copyEnv = false, freshProduction = false, preserveInputs = [], now = () => new Date().toISOString(),
 } = {}) {
   engineRoot = path.resolve(engineRoot || process.cwd());
   sourceRoot = path.resolve(String(sourceRoot || ""));
@@ -176,17 +276,23 @@ export function prepareRuntimePreservingReleaseWorkspace({
   if (!fs.existsSync(sourceRoot) || !fs.statSync(sourceRoot).isDirectory()) throw new Error("source runtime workspace does not exist");
   if (inside(sourceRoot, destinationRoot) || inside(destinationRoot, sourceRoot)) throw new Error("source and destination workspaces must be disjoint");
   if (fs.existsSync(destinationRoot)) throw new Error("destination workspace must not already exist");
+  if (!freshProduction && (preserveInputs || []).length) throw new Error("--preserve-input requires --fresh-production so additional inputs remain non-active historical state");
 
   const engineHead = runGit(engineRoot, ["rev-parse", "HEAD"]).stdout.trim().toLowerCase();
   if (engineHead !== releaseSha) throw new Error(`engine workspace HEAD ${engineHead} does not equal requested release ${releaseSha}`);
   if (runGit(engineRoot, ["cat-file", "-e", `${releaseSha}^{commit}`], {allowFailure: true}).status !== 0) throw new Error("release commit is unavailable in engine repository");
 
   const roots = preservedRoots(episode, {copyEnv});
+  const liveRoots = freshProduction ? freshProductionLiveRoots({copyEnv}) : roots;
+  const resetRoots = freshProduction ? freshProductionResetRoots(episode) : [];
   const authority = finalEngineAuthority(engineRoot, releaseSha);
-  const sourceBefore = snapshotPreserved(sourceRoot, episode, {copyEnv});
+  const releaseState = snapshotReleasePreservedState(sourceRoot, episode, {copyEnv, preserveInputs});
+  preserveInputs = releaseState.paths;
+  const sourceBefore = releaseState.rows;
   const sourceDigest = sha256(Buffer.from(canonical(sourceBefore)));
   const sourceStatus = gitStatusRows(sourceRoot);
-  const nonPreserved = sourceStatus.filter(row => !isPreserved(row.path, roots));
+  const statusPreserveRoots = [...roots, ...preserveInputs];
+  const nonPreserved = sourceStatus.filter(row => !isPreserved(row.path, statusPreserveRoots));
   const dirtyEnginePaths = nonPreserved.filter(row => row.status !== "??").map(row => row.path).sort();
   const untrackedNonPreserved = nonPreserved.filter(row => row.status === "??").map(row => row.path).sort();
   const plan = {
@@ -199,6 +305,11 @@ export function prepareRuntimePreservingReleaseWorkspace({
     episode,
     releaseSha,
     preserveRoots: roots,
+    freshProduction,
+    livePreserveRoots: liveRoots,
+    freshProductionResetRoots: resetRoots,
+    legacySnapshotRoot: freshProduction ? LEGACY_SNAPSHOT_ROOT : null,
+    preserveInputs,
     preservedFileCount: sourceBefore.length,
     preservedStateDigest: sourceDigest,
     dirtyLegacyEnginePaths: dirtyEnginePaths,
@@ -206,7 +317,9 @@ export function prepareRuntimePreservingReleaseWorkspace({
     untrackedLegacyNonPreservedSample: untrackedNonPreserved.slice(0, 20),
     finalEngineAuthority: authority,
     copyEnv,
-    truthBoundary: "Creates a side-by-side exact-release engine workspace and overlays only enumerated channel/runtime/episode state. It never upgrades the legacy workspace in place and is not production proof or transmission authorization.",
+    truthBoundary: freshProduction
+      ? "Creates a side-by-side exact-release engine workspace and preserves the enumerated legacy state plus explicitly named source-contained input files byte-for-byte in a non-active historical snapshot. It clears release-checkout lifecycle paths that could look like active prior work, overlays no legacy channel/production/episode state into those live namespaces, and leaves the pristine exact-release channel profile/intelligence in place so fresh ProfilePack initialization can author live channel provenance through its normal tracked-baseline contract. Engine-owned build/runtime maintenance remains at the exact release unless separately overlaid by final-engine authority. Explicit preserved inputs remain non-active; only an explicitly requested environment file may also be copied live. It never upgrades the legacy workspace in place and is not production proof or transmission authorization."
+      : "Creates a side-by-side exact-release engine workspace and overlays only enumerated channel/runtime/episode state. It never upgrades the legacy workspace in place and is not production proof or transmission authorization.",
   };
   if (!apply) return plan;
   if (!authority.ready) throw new Error(`final engine authority is not ready: ${authority.failures.join("; ")}`);
@@ -216,18 +329,24 @@ export function prepareRuntimePreservingReleaseWorkspace({
   const destHead = runGit(destinationRoot, ["rev-parse", "HEAD"]).stdout.trim().toLowerCase();
   if (destHead !== releaseSha) throw new Error("destination worktree is not at exact release SHA");
 
-  copyPreserved(sourceRoot, destinationRoot, roots, sourceBefore);
-  const sourceAfter = snapshotPreserved(sourceRoot, episode, {copyEnv});
+  let legacySnapshot = null;
+  if (freshProduction) legacySnapshot = copyLegacySnapshot(sourceRoot, destinationRoot, sourceBefore);
+  const clearedLiveState = freshProduction ? clearFreshProductionLiveState(destinationRoot, episode) : [];
+  const liveRows = sourceBefore.filter(row => isPreserved(row.path, liveRoots));
+  copyPreserved(sourceRoot, destinationRoot, liveRoots, liveRows);
+  const sourceAfter = snapshotReleasePreservedState(sourceRoot, episode, {copyEnv, preserveInputs}).rows;
   if (sha256(Buffer.from(canonical(sourceAfter))) !== sourceDigest) throw new Error("legacy source state changed during migration");
   const destinationRows = snapshotPreserved(destinationRoot, episode, {copyEnv});
-  if (sha256(Buffer.from(canonical(destinationRows))) !== sourceDigest) throw new Error("destination preserved-state digest does not equal source");
+  if (!freshProduction && sha256(Buffer.from(canonical(destinationRows))) !== sourceDigest) throw new Error("destination preserved-state digest does not equal source");
+  if (freshProduction && legacySnapshot?.stateDigest !== sourceDigest) throw new Error("destination legacy snapshot digest does not equal source");
   // The final protected gate belongs to the final engine, not the legacy runtime. Restore it only
   // after proving the copied legacy state itself is byte-exact.
   overlayFinalEngineAuthority(engineRoot, destinationRoot, authority);
 
   const destinationDirty = gitStatusRows(destinationRoot).map(row => row.path);
   const authorityPaths = new Set(authority.files.map(row => row.path));
-  const escapedDirty = destinationDirty.filter(relative => !isPreserved(relative, roots) && !authorityPaths.has(relative));
+  const escapedDirty = destinationDirty.filter(relative => !isPreserved(relative, roots) && !authorityPaths.has(relative)
+    && !(freshProduction && (relative === LEGACY_SNAPSHOT_ROOT || relative.startsWith(`${LEGACY_SNAPSHOT_ROOT}/`))));
   if (escapedDirty.length) throw new Error(`release engine changed outside preserved state: ${escapedDirty.join(", ")}`);
 
   const receipt = {
@@ -236,6 +355,8 @@ export function prepareRuntimePreservingReleaseWorkspace({
     createdAt: now(),
     destinationHead: destHead,
     destinationPreservedStateDigest: sourceDigest,
+    ...(freshProduction ? {legacySnapshot} : {}),
+    ...(freshProduction ? {clearedLiveState} : {}),
     migrationReceiptExcludedFromCopiedStateDigest: true,
     finalEngineAuthorityOverrides: authority.files,
     sourceUnchanged: true,
@@ -253,6 +374,12 @@ function argValue(argv, flag, fallback = "") {
   return i >= 0 ? String(argv[i + 1] || fallback) : fallback;
 }
 
+function argValues(argv, flag) {
+  const values = [];
+  for (let i = 0; i < argv.length; i++) if (argv[i] === flag) values.push(String(argv[i + 1] || ""));
+  return values;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const argv = process.argv.slice(2);
@@ -264,6 +391,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       episode: argValue(argv, "--episode"),
       apply: argv.includes("--apply"),
       copyEnv: argv.includes("--copy-env"),
+      freshProduction: argv.includes("--fresh-production"),
+      preserveInputs: argValues(argv, "--preserve-input"),
     });
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
