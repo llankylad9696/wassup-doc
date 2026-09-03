@@ -220,9 +220,9 @@ try{
   const currentPackFile=path.join(process.cwd(),...currentPackRelative.split("/"));
   if(fs.existsSync(currentPackFile)){
     const committedCurrentPack=spawnSync("git",["show",`HEAD:${currentPackRelative}`],{cwd:process.cwd(),encoding:null,windowsHide:true,shell:false,maxBuffer:16*1024*1024});
-    assert.equal(committedCurrentPack.status,0,"the EP901 semantic pack must exist in current HEAD");
+    assert.equal(committedCurrentPack.status,0,"the committed qualification semantic pack must exist in current HEAD");
     assert.deepEqual(fs.readFileSync(currentPackFile),committedCurrentPack.stdout,
-      "the actual committed EP901 semantic pack must be byte-identical in the current checkout");
+      "the actual committed qualification semantic pack must be byte-identical in the current checkout");
   }
   const moduleSource=fs.readFileSync(path.join(process.cwd(),"build/tools/lib/build1_qualification_fixture_media_review.mjs"),"utf8");
   const exporterSource=fs.readFileSync(path.join(process.cwd(),"build/tools/export_build1_qualification_review_worklist.mjs"),"utf8");
