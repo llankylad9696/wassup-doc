@@ -7,7 +7,8 @@ import os from "node:os";
 import {safeName} from "./files.mjs";
 import { commandFor } from "./recovery_resolver.mjs";
 import { validateClose } from "./delivery_integrity.mjs";
-import { updateProductionProof } from "./production_proof.mjs";
+import { validateProfilePackReceipt } from "./profile_pack_receipt.mjs";
+import { isRealProductionProofCandidate, updateProductionProof } from "./production_proof.mjs";
 import { spawnSync } from "node:child_process";
 import { resolveCodexLauncher } from "./codex_launcher.mjs";
 export { resolveCodexLauncher } from "./codex_launcher.mjs";
@@ -6053,7 +6054,37 @@ export class AutopilotSupervisor {
       fs.existsSync(path.join(this.root, "scripts", id)) ||
       fs.existsSync(path.join(this.root, "videos", id));
     const explicit = job.episode?.toUpperCase();
-    let candidate = explicit || `EP${String(1).padStart(3, "0")}`,
+    if (explicit) {
+      const dir = path.join(p.reservations, explicit), reservation = path.join(dir, "reservation.json");
+      const exactExisting = () => {
+        if (!fs.existsSync(dir)) return false;
+        if (!fs.statSync(dir).isDirectory() || !fs.existsSync(reservation) || !fs.statSync(reservation).isFile()) throw new Error(`episode reservation collision: ${explicit}`);
+        let existing;
+        try { existing = json(reservation); } catch { throw new Error(`episode reservation collision: ${explicit}`); }
+        if (existing?.episode === explicit && existing?.jobId === job.jobId) return true;
+        throw new Error(`episode reservation collision: ${explicit}`);
+      };
+      if (exactExisting()) return explicit;
+      // Pre-existing episode artifacts without this exact reservation belong to another/historical
+      // production namespace. Never adopt them into a fresh prospective job.
+      if (fs.existsSync(path.join(this.root, "scripts", explicit)) || fs.existsSync(path.join(this.root, "videos", explicit))) throw new Error(`episode reservation collision: ${explicit}`);
+      // Publish the complete reservation namespace atomically. A crash before rename leaves only a
+      // hidden sibling staging directory; restart can safely retry. A concurrent exact winner is
+      // accepted idempotently, while any foreign winner remains a collision.
+      const staging = path.join(p.reservations, `.reservation-${explicit}-${crypto.randomUUID()}`);
+      try {
+        fs.mkdirSync(staging);
+        atomicJson(path.join(staging, "reservation.json"), {episode: explicit, jobId: job.jobId, reservedAt: this.timestamp()});
+        fs.renameSync(staging, dir);
+        return explicit;
+      } catch (error) {
+        try { fs.rmSync(staging, {recursive:true,force:true}); } catch {}
+        if (fs.existsSync(dir) && exactExisting()) return explicit;
+        if (error?.code === "EEXIST" || error?.code === "EPERM" || error?.code === "ENOTEMPTY") throw new Error(`episode reservation collision: ${explicit}`);
+        throw error;
+      }
+    }
+    let candidate = `EP${String(1).padStart(3, "0")}`,
       n = 1;
     while (true) {
       if (used(candidate)) {
@@ -8955,11 +8986,38 @@ export class AutopilotSupervisor {
     }
     this.heartbeat(dir);
     try {
+      // Automatic episode assignment still owns its reservation before the first durable claim.
+      // An explicit episode already carries its identity in the validated manifest, so write the
+      // S0 claim/context first; only a genuinely prospective context-bound job needs the new
+      // explicit-reservation bridge. Legacy/test continuations therefore retain their historical
+      // behavior instead of being retroactively rejected for pre-existing episode artifacts.
       if (!job.episode) job.episode = this.reserve(policy, job);
       this.persist(dir, job, {
         status: "claimed",
         leaseOwner: { instanceId: this.instanceId, pid: process.pid },
       });
+      job = json(path.join(dir, "job.json"));
+      // Activate the new prospective bootstrap only when S0 has a trustworthy ProfilePack/intake
+      // context. Legacy/unit jobs without that context retain their existing supervisor behavior
+      // but can never pass final production-proof validation because context remains absent.
+      const proofAtClaim = job.state?.productionProof || null,
+        observedAtClaim = Array.isArray(proofAtClaim?.stagesObserved) ? proofAtClaim.stagesObserved : [],
+        bootstrapOrder = ["S01","S02","S03","S04"],
+        bootstrapPrefix = observedAtClaim.length <= bootstrapOrder.length && observedAtClaim.every((stage,index) => stage === bootstrapOrder[index]),
+        freshProspective = isRealProductionProofCandidate(job) && validateProfilePackReceipt(this.root).ok && Boolean(proofAtClaim?.context) && proofAtClaim?.stageSequenceBreach !== true && bootstrapPrefix && (!job.state?.startupComplete || observedAtClaim.length === bootstrapOrder.length);
+      if (freshProspective && job.episode) this.reserve(policy, job);
+      if (freshProspective && !observedAtClaim.includes("S01")) {
+        // S01 is deliberately recoveryExcluded: it is a supervisor ownership/resume boundary,
+        // not a replayable package. Record it exactly once after manifest validation, reservation,
+        // lease acquisition, protected-engine binding and S0 context binding, before any S02+
+        // startup package executes.
+        this.persist(dir, job, {
+          status: "claimed",
+          lastProgressStage: "S01",
+          startupBootstrap: {...(job.state?.startupBootstrap || {}), s01ObservedAt:this.timestamp(), kind:"supervisor-fresh-production-resume-v1"},
+        });
+        job = json(path.join(dir, "job.json"));
+      }
       if (!job.state?.startupComplete) {
         if (dryRun) return { status: "planned", stage: "startup" };
         const startupEvidence =
@@ -9004,11 +9062,29 @@ export class AutopilotSupervisor {
           });
           return { status };
         }
+        // A successful startup contract means its canonical package phases all completed. The
+        // production executor runs them S02 -> S03 -> S04. Persist each checkpoint separately so
+        // prospective proof is contiguous and restart-safe; a crash before startup returns success
+        // records none of these inferred checkpoints and simply reruns the idempotent startup.
+        if (freshProspective) {
+          const completedStartupStages = Array.isArray(start?.startupStages) ? start.startupStages : [];
+          if (JSON.stringify(completedStartupStages) !== JSON.stringify(["S02","S03","S04"])) {
+            this.persist(dir, job, {status:"repair-required", failure:{classification:"engine-not-ready",stage:"S02",message:"fresh production startup did not attest the exact successful S02-S04 package sequence",recordedAt:this.timestamp()}});
+            return {status:"repair-required",stage:"S02",reason:"fresh-startup-stage-attestation-missing"};
+          }
+          for (const stage of completedStartupStages) {
+            if (!(job.state?.productionProof?.stagesObserved || []).includes(stage)) {
+              this.persist(dir, job, {status:"claimed", lastProgressStage:stage, startupBootstrap:{...(job.state?.startupBootstrap || {}), [`${stage.toLowerCase()}ObservedAt`]:this.timestamp(), kind:"supervisor-fresh-production-resume-v1"}});
+              job = json(path.join(dir, "job.json"));
+            }
+          }
+        }
         this.persist(dir, job, {
           startupComplete: true,
           startupFailure: null,
           failure: null,
         });
+        job = json(path.join(dir, "job.json"));
       }
       const map = json(path.join(this.root, "production/EXECUTION_MAP.json"));
       let before = this.executor.resolve({

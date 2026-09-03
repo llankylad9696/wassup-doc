@@ -71,6 +71,7 @@ export const GATE_FILES_HARDCODED = [
   "build/schemas/profile_pack.schema.json",
   "build/schemas/channel_performance_observation.schema.json",
   "build/tools/lib/profile_pack.mjs",
+  "build/tools/lib/profile_pack_receipt.mjs",
   "build/tools/profile_pack.mjs",
   // A legacy real-production workspace may contain tracked channel identity plus untracked durable
   // evidence while its engine commit is obsolete. This migration boundary is HARDCODED because it

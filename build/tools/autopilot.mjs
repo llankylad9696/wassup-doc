@@ -29,12 +29,14 @@ const runPackage=(script,argv,step,extraEnv={},scope={})=>{const injected=consum
    startup: ({jobDir,job,policy}) => {
      const gate=inspectGate(root),startup=startupFingerprint({root,jobDir,job,policy,gate});
      if (!gate.ok) return {ok:false,classification:"engine-not-ready",error:"gate integrity is not ready; autonomous production cannot start",...startup};
-     const prepare = runPackage("prepare:episode",[job.episode,"--audio",path.join(jobDir,job.inputs.audio),"--script",path.join(jobDir,job.inputs.script),"--supervisor-job-id",job.jobId,"--supervisor-source-audio",job.inputs.audio,"--supervisor-source-script",job.inputs.script,"--engine-identity",startup.evidence.gateManifest||"unavailable"],{kind:"deterministic-validator"});
-     if (!prepare.ok) return {...prepare,...startup};
+     // Fresh startup executes the mapped bootstrap stages in canonical order. S01 is the
+     // supervisor-owned claim/resume checkpoint; these package phases are S02, S03 and S04.
      const mode = runPackage("mode",[policy.productionMode,"--episode",job.episode],{kind:"startup-mode"});
      if (!mode.ok) return {...mode,...startup};
      const preflight = runPackage("preflight",[],{kind:"package"});
-      return preflight.ok?{...preflight,...startup}:{...preflight,classification:preflight.classification==="engine-not-ready"?"engine-not-ready":preflightClassification(root)||preflight.classification||"maintenance-required",...startup};
+     if (!preflight.ok) return {...preflight,classification:preflight.classification==="engine-not-ready"?"engine-not-ready":preflightClassification(root)||preflight.classification||"maintenance-required",...startup};
+     const prepare = runPackage("prepare:episode",[job.episode,"--audio",path.join(jobDir,job.inputs.audio),"--script",path.join(jobDir,job.inputs.script),"--supervisor-job-id",job.jobId,"--supervisor-source-audio",job.inputs.audio,"--supervisor-source-script",job.inputs.script,"--engine-identity",startup.evidence.gateManifest||"unavailable"],{kind:"deterministic-validator"});
+     return prepare.ok?{...prepare,...startup,startupStages:["S02","S03","S04"]}:{...prepare,...startup};
   },
   resolve: ({episode,map}) => {
    const recovery = resolveRecovery({root,episode,map,journal:readJournal(root),gateState:inspectGate(root)});

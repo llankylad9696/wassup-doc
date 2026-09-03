@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {validateProfilePackReceipt} from "./profile_pack_receipt.mjs";
 import {isFixtureEpisode} from "./fixture_episode.mjs";
 
 export const PRODUCTION_PROOF_SCHEMA_VERSION = 1;
@@ -63,15 +64,40 @@ export function readProductionEngineIdentity(root){
   } catch { return null; }
 }
 
-function readContextIdentity(root,job){
-  const intakeFile=path.join(root,"build","intake",`${job.episode}.json`), intelligenceFile=path.join(root,"build","intelligence","channel_profile.json");
-  if(!fs.existsSync(intakeFile)||!fs.existsSync(intelligenceFile)) return null;
+function readContextIdentity(root,job,{requireProfilePackReceipt=false}={}){
+  const intakeFile=path.join(root,"build","intake",`${job.episode}.json`), intelligenceFile=path.join(root,"build","intelligence","channel_profile.json"), profileFile=path.join(root,"production","CHANNEL_PROFILE.md");
+  if(!fs.existsSync(intelligenceFile)) return null;
   try {
-    const intake=readJson(intakeFile), intelligenceBytes=fs.readFileSync(intelligenceFile), intelligence=JSON.parse(intelligenceBytes.toString("utf8"));
-    if(intake?.schemaVersion!==3||intake.episode!==job.episode||intake.supervisor?.jobId!==job.jobId||!SHA256_RE.test(String(intake.profile?.sha256||""))||!String(intake.channel||"").trim()) return null;
+    const intelligenceBytes=fs.readFileSync(intelligenceFile), intelligence=JSON.parse(intelligenceBytes.toString("utf8"));
+    let profilePack=requireProfilePackReceipt?validateProfilePackReceipt(root):null;
+    if(requireProfilePackReceipt&&!profilePack?.ok) return null;
+    let receiptOutputs=profilePack?.ok?Object.fromEntries((profilePack.receipt.outputs||[]).map(row=>[String(row.path||"").replaceAll("\\","/"),String(row.sha256||"").toLowerCase()])):{};
+    if(requireProfilePackReceipt&&receiptOutputs["build/intelligence/channel_profile.json"]!==sha(intelligenceBytes)) return null;
+    let channel=null, profileSha256=null;
+    if(fs.existsSync(intakeFile)){
+      const intake=readJson(intakeFile);
+      if(intake?.schemaVersion!==3||intake.episode!==job.episode||intake.supervisor?.jobId!==job.jobId||!SHA256_RE.test(String(intake.profile?.sha256||""))||!String(intake.channel||"").trim()) return null;
+      channel=intake.channel;
+      profileSha256=String(intake.profile.sha256).toLowerCase();
+      if(requireProfilePackReceipt&&(channel!==profilePack.receipt.channelName||profileSha256!==receiptOutputs["production/CHANNEL_PROFILE.md"])) return null;
+      // S04's intake producer already hash-binds production/CHANNEL_PROFILE.md. Historical proof
+      // may continue from that intake identity, but a brand-new proof context may never be minted
+      // from a pre-existing intake unless a live ProfilePack receipt independently binds it.
+    } else {
+      if(!profilePack){profilePack=validateProfilePackReceipt(root);receiptOutputs=profilePack?.ok?Object.fromEntries((profilePack.receipt.outputs||[]).map(row=>[String(row.path||'').replaceAll('\\','/'),String(row.sha256||'').toLowerCase()])):{};}
+      // Fresh production must bind its channel/domain context before S01. S04 has not authored
+      // the episode intake yet, so derive the same identity from the already-initialized
+      // ProfilePack surface. S04 later proves that this exact profile became the episode intake;
+      // any drift is detected by the branch above and permanently disqualifies the proof.
+      if(!profilePack?.ok||!fs.existsSync(profileFile)) return null;
+      const profileBytes=fs.readFileSync(profileFile), profileName=profileBytes.toString("utf8").match(/^[-*]\s*Name:\s*(.+?)\s*$/m)?.[1]?.trim();
+      if(!profileName||profileName!==profilePack.receipt.channelName||sha(profileBytes)!==receiptOutputs["production/CHANNEL_PROFILE.md"]) return null;
+      channel=profileName;
+      profileSha256=sha(profileBytes);
+    }
     const identity={
-      channel:intake.channel,
-      intakeProfileSha256:String(intake.profile.sha256).toLowerCase(),
+      channel,
+      intakeProfileSha256:profileSha256,
       channelIntelligenceSha256:sha(intelligenceBytes),
       nicheId:String(intelligence.niche_id||""),
       domainStrategy:intelligence.domain_strategy==null?null:String(intelligence.domain_strategy),
