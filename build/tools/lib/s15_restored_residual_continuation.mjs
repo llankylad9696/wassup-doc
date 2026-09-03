@@ -19,6 +19,7 @@ import {
 } from "./review_contract_identity.mjs";
 import {
   S15_RECOVERY_CONTINUATION_BATCH,
+  S15_RECOVERY_CONTINUATION_EPISODE,
   S15_RECOVERY_CONTINUATION_FRONTIER,
   S15_RECOVERY_CONTINUATION_ID,
   S15_RECOVERY_CONTINUATION_PURPOSE,
@@ -338,7 +339,7 @@ function buildExactSummary({planSummary, units}) {
     schemaVersion: 1,
     kind: S15_RESTORED_RESIDUAL_EXACT_SUMMARY_KIND,
     status: "read-only-plan",
-    episode: "EP002",
+    episode: S15_RECOVERY_CONTINUATION_EPISODE,
     stage: "S15",
     batchHash: S15_RECOVERY_CONTINUATION_BATCH,
     recoveryId: S15_RECOVERY_CONTINUATION_ID,
@@ -394,8 +395,8 @@ export function compileS15RestoredResidualContinuation({
   if (!snapshot || !candidates || !selections || !historyManifest || !gaps || !typedRecovery) {
     return {eligible: false, status: "restored-residual-inputs-missing", providerCalls: 0, networkRequests: 0, transmissionOpened: false};
   }
-  if (text(snapshot.episode) !== "EP002" || text(candidates.episode) !== "EP002" || lower(candidates.batchHash) !== S15_RECOVERY_CONTINUATION_BATCH) {
-    return {eligible: false, status: "restored-residual-identity-mismatch", reason: "restored residual inputs are not the Sol-authorized EP002/current batch", providerCalls: 0, networkRequests: 0, transmissionOpened: false};
+  if (text(snapshot.episode) !== S15_RECOVERY_CONTINUATION_EPISODE || text(candidates.episode) !== S15_RECOVERY_CONTINUATION_EPISODE || lower(candidates.batchHash) !== S15_RECOVERY_CONTINUATION_BATCH) {
+    return {eligible: false, status: "restored-residual-identity-mismatch", reason: `restored residual inputs are not the Sol-authorized ${S15_RECOVERY_CONTINUATION_EPISODE}/current batch`, providerCalls: 0, networkRequests: 0, transmissionOpened: false};
   }
   const priorPlan = readJson(root, planSummaryPath, "prior restored residual plan");
   const planned = buildS15RestoredResidualPlan({
@@ -444,7 +445,7 @@ export function compileS15RestoredResidualContinuation({
   const gapsFile = inside(root, gapsPath);
   const continuation = writeS15RecoveryContinuation({
     root,
-    episode: "EP002",
+    episode: S15_RECOVERY_CONTINUATION_EPISODE,
     jobId: text(jobId),
     candidatesPath,
     gapsPath,

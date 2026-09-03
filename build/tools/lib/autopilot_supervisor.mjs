@@ -23,7 +23,7 @@ import { claimWorkOrder, completeWorkOrder, deferWorkOrder, ensureWorkOrders, fa
 import { mediaReviewTransmissionAuthority, PRODUCTION_RECOVERY_CAPABILITY } from "./build_delegation.mjs";
 import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, resolveActiveTargetedSourceReviewOperation, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
 import { S15_EXACT_CONTINUATION_CONTRACT, S15_EXACT_CONTINUATION_REASON, activateExactS15ContinuationMarkers, rebindExactS15SummarySeal, validateExactS15Continuation } from "./s15_recovery_activation.mjs";
-import { S15_RECOVERY_CONTINUATION_BATCH, S15_RECOVERY_CONTINUATION_FRONTIER, S15_RECOVERY_CONTINUATION_ID, S15_RECOVERY_CONTINUATION_PATH, S15_RECOVERY_CONTINUATION_PURPOSE, S15_RECOVERY_PROVIDER_ROUTE, writeS15RecoveryContinuation } from "./s15_recovery_continuation.mjs";
+import { S15_RECOVERY_CONTINUATION_BATCH, S15_RECOVERY_CONTINUATION_EPISODE, S15_RECOVERY_CONTINUATION_FRONTIER, S15_RECOVERY_CONTINUATION_ID, S15_RECOVERY_CONTINUATION_PATH, S15_RECOVERY_CONTINUATION_PURPOSE, S15_RECOVERY_PROVIDER_ROUTE, writeS15RecoveryContinuation } from "./s15_recovery_continuation.mjs";
 import { sealS15MissingReviewScope, sealedExactFrontierMayProceedProviderFree } from "./s15_exact_review_scope.mjs";
 import {
   S15_DEFICIENCY_SUCCESSOR_CONFLICT_HASH,
@@ -261,7 +261,7 @@ function s15RouteRowFields(route = {}) {
 // Once the exact continuation has been activated, terminalRecovery is historical receipt
 // evidence and may retain the hash from the pre-rebind manifest.  The activated progress record
 // is the current checkpoint, but it is trusted only after independently matching the current
-// manifest's immutable EP002/S15 identity.  This projection never widens or reconstructs a
+// manifest's immutable contract-owned episode/S15 identity.  This projection never widens or reconstructs a
 // frontier; it only supplies the identity needed to bind the workflow wrapper to the already
 // validated exact DAG.  Foreign, malformed, or hash-drifting progress returns null so callers
 // can fail closed before synchronizing a generic RUN_STAGE_WORKFLOW row.
@@ -269,7 +269,7 @@ export function exactS15WorkflowIdentity({root = process.cwd(), job} = {}) {
   const state = job?.state || {};
   const receipt = state.terminalRecovery || {};
   const progress = state.terminalRecoveryProgress || {};
-  if (job?.episode !== "EP002" || receipt.reason !== S15_EXACT_CONTINUATION_REASON || !progress.activatedAt) return null;
+  if (job?.episode !== S15_RECOVERY_CONTINUATION_EPISODE || receipt.reason !== S15_EXACT_CONTINUATION_REASON || !progress.activatedAt) return null;
   const receiptPath = String(receipt.manifestPath || "").replaceAll("\\", "/");
   const progressPath = String(progress.manifestPath || "").replaceAll("\\", "/");
   if (receiptPath && progressPath && receiptPath !== progressPath) return null;
@@ -301,7 +301,7 @@ export function exactS15WorkflowIdentity({root = process.cwd(), job} = {}) {
     // S15 order must all agree before this transition is accepted.
     if (String(progress.manifestSha256 || "").toLowerCase() !== manifestSha256 && !freshExactContinuation) return null;
     if (manifest.schemaVersion !== 1 || manifest.kind !== "s15-exact-recovery-continuation" ||
-        !["prepared", "activated"].includes(manifest.status) || manifest.episode !== "EP002" ||
+        !["prepared", "activated"].includes(manifest.status) || manifest.episode !== S15_RECOVERY_CONTINUATION_EPISODE ||
         manifest.stage !== "S15" || manifest.purpose !== S15_RECOVERY_CONTINUATION_PURPOSE ||
         manifest.batchHash !== S15_RECOVERY_CONTINUATION_BATCH ||
         manifest.recoveryId !== S15_RECOVERY_CONTINUATION_ID || manifest.frontierDigest !== S15_RECOVERY_CONTINUATION_FRONTIER ||
@@ -351,8 +351,8 @@ export function s15ExactProviderFreeContinuationEligibility({root = process.cwd(
       if (file !== base && !file.startsWith(`${base}${path.sep}`) || !fs.existsSync(file)) return null;
       return readJson(file);
     })();
-    if (!currentManifest || currentManifest.kind !== "s15-exact-recovery-continuation" || currentManifest.episode !== "EP002" || currentManifest.stage !== "S15" || currentManifest.purpose !== S15_RECOVERY_CONTINUATION_PURPOSE || currentManifest.batchHash !== S15_RECOVERY_CONTINUATION_BATCH || currentManifest.recoveryId !== S15_RECOVERY_CONTINUATION_ID || currentManifest.frontierDigest !== S15_RECOVERY_CONTINUATION_FRONTIER)
-      return {eligible: false, reason: "provider-free continuation requires the current exact EP002/S15 manifest"};
+    if (!currentManifest || currentManifest.kind !== "s15-exact-recovery-continuation" || currentManifest.episode !== S15_RECOVERY_CONTINUATION_EPISODE || currentManifest.stage !== "S15" || currentManifest.purpose !== S15_RECOVERY_CONTINUATION_PURPOSE || currentManifest.batchHash !== S15_RECOVERY_CONTINUATION_BATCH || currentManifest.recoveryId !== S15_RECOVERY_CONTINUATION_ID || currentManifest.frontierDigest !== S15_RECOVERY_CONTINUATION_FRONTIER)
+      return {eligible: false, reason: `provider-free continuation requires the current exact ${S15_RECOVERY_CONTINUATION_EPISODE}/S15 manifest`};
     const seal = currentManifest.exactFrontier;
     if (!seal || seal.kind !== "s15-exact-dispatch-summary-seal-v1" || !/^[a-f0-9]{64}$/i.test(String(seal.summarySha256 || "")) || !seal.summaryPath)
       return {eligible: false, reason: "provider-free continuation requires a sealed exact dispatch summary"};
@@ -423,8 +423,8 @@ export function exactS15SolverResidualProjection({root = process.cwd(), manifest
       if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return null;
       return readJson(file);
     })();
-    if (!currentManifest || currentManifest.kind !== "s15-exact-recovery-continuation" || currentManifest.episode !== "EP002" || currentManifest.stage !== "S15" || currentManifest.purpose !== S15_RECOVERY_CONTINUATION_PURPOSE || currentManifest.batchHash !== S15_RECOVERY_CONTINUATION_BATCH || currentManifest.recoveryId !== S15_RECOVERY_CONTINUATION_ID || currentManifest.frontierDigest !== S15_RECOVERY_CONTINUATION_FRONTIER)
-      return {eligible: false, reason: "solver residual requires the current exact EP002/S15 continuation"};
+    if (!currentManifest || currentManifest.kind !== "s15-exact-recovery-continuation" || currentManifest.episode !== S15_RECOVERY_CONTINUATION_EPISODE || currentManifest.stage !== "S15" || currentManifest.purpose !== S15_RECOVERY_CONTINUATION_PURPOSE || currentManifest.batchHash !== S15_RECOVERY_CONTINUATION_BATCH || currentManifest.recoveryId !== S15_RECOVERY_CONTINUATION_ID || currentManifest.frontierDigest !== S15_RECOVERY_CONTINUATION_FRONTIER)
+      return {eligible: false, reason: `solver residual requires the current exact ${S15_RECOVERY_CONTINUATION_EPISODE}/S15 continuation`};
     const selectionRelative = String(currentManifest.source?.selections || "assets/history/_review/selections.json");
     const base = path.resolve(root), selectionFile = path.resolve(root, selectionRelative);
     if (selectionFile !== base && !selectionFile.startsWith(`${base}${path.sep}`) || !fs.existsSync(selectionFile) || !fs.statSync(selectionFile).isFile())
@@ -883,7 +883,7 @@ export function compileS15SolverSourceDeficiencySuccessor({root = process.cwd(),
 // granted here.
 function activatedExactWorkflowResumeEligibility({root = process.cwd(), job, authority, failure} = {}) {
   const state = job?.state || {};
-  if (!root || !job?.jobId || job.episode !== "EP002" || state.status !== "failed-nonretryable" ||
+  if (!root || !job?.jobId || job.episode !== S15_RECOVERY_CONTINUATION_EPISODE || state.status !== "failed-nonretryable" ||
       state.lastProgressStage !== "S14" || state.terminalRecovery?.reason !== S15_EXACT_CONTINUATION_REASON ||
       !state.terminalRecoveryProgress?.activatedAt || state.qualityGapRecovery?.typedRecovery?.status !== "frontier-materialized" ||
       failure?.stage !== "S15" || !["blocked-work-order", "workflow-order-not-ready"].includes(failure?.classification)) return null;
@@ -949,7 +949,7 @@ function activatedExactContinuationReviewFailureEligibility({root = process.cwd(
   const state = job?.state || {};
   const knownReviewFailure = failure?.stage === "S15" && failure?.classification === "nonretryable" &&
     ["media:review:llm exit: exit 1", "media:review:llm exit: exit 3", "media:review:llm exit: exit 4294967295"].includes(String(failure.message || ""));
-  const activated = job?.episode === "EP002" && state.status === "failed-nonretryable" &&
+  const activated = job?.episode === S15_RECOVERY_CONTINUATION_EPISODE && state.status === "failed-nonretryable" &&
     state.lastProgressStage === "S14" && state.terminalRecovery?.reason === S15_EXACT_CONTINUATION_REASON &&
     state.terminalRecoveryProgress?.activatedAt && state.qualityGapRecovery?.typedRecovery?.status === "frontier-materialized";
   if (!activated || !knownReviewFailure) return null;
@@ -1324,7 +1324,7 @@ export function buildTypedReviewGapQueues(gaps = [], candidateItems = {}) {
 export function exactS15SuccessorDagEligibility({root = process.cwd(), job, failure = job?.state?.failure} = {}) {
   const state = job?.state || {};
   const successorDAG = failure?.successorDAG && typeof failure.successorDAG === "object" ? failure.successorDAG : null;
-  const exactBoundary = root && job?.episode === "EP002" && state.status === "failed-nonretryable" &&
+  const exactBoundary = root && job?.episode === S15_RECOVERY_CONTINUATION_EPISODE && state.status === "failed-nonretryable" &&
     state.lastProgressStage === "S14" && failure?.stage === "S15" &&
     failure?.classification === "review-resourcing-exhausted" &&
     failure?.message === S15_TYPED_FRONTIER_FAILURE_MESSAGE &&
@@ -1348,7 +1348,7 @@ export function exactS15SuccessorDagEligibility({root = process.cwd(), job, fail
     if (String(successorDAG.manifestSha256 || "").toLowerCase() !== manifestSha256)
       return reject("exact S15 successor DAG manifest hash does not match its receipt");
     if (manifest.schemaVersion !== 1 || manifest.kind !== "s15-exact-recovery-continuation" ||
-        !["prepared", "activated"].includes(manifest.status) || manifest.episode !== "EP002" ||
+        !["prepared", "activated"].includes(manifest.status) || manifest.episode !== S15_RECOVERY_CONTINUATION_EPISODE ||
         manifest.stage !== "S15" || manifest.purpose !== S15_RECOVERY_CONTINUATION_PURPOSE ||
         manifest.recoveryId !== S15_RECOVERY_CONTINUATION_ID || manifest.frontierDigest !== S15_RECOVERY_CONTINUATION_FRONTIER ||
         successorDAG.recoveryId !== manifest.recoveryId || successorDAG.frontierDigest !== manifest.frontierDigest ||
@@ -1359,12 +1359,12 @@ export function exactS15SuccessorDagEligibility({root = process.cwd(), job, fail
         receipt.frontierDigest && receipt.frontierDigest !== manifest.frontierDigest ||
         receipt.batchHash && receipt.batchHash !== manifest.batchHash ||
         !/^[A-Za-z0-9._:-]{8,200}$/.test(String(manifest.recoveryToken || "")))
-      return reject("exact S15 successor DAG identity does not match the current EP002 frontier");
+      return reject(`exact S15 successor DAG identity does not match the current ${S15_RECOVERY_CONTINUATION_EPISODE} frontier`);
     const candidateFile = path.join(root, "assets", "history", "_review", "candidates.json");
     const gapFile = path.resolve(root, state.qualityGapRecovery?.gapFile || failure.gapFile || "assets/history/_review/shortlist_gaps.json");
     const candidates = readJson(candidateFile), gaps = readJson(gapFile);
-    if (candidates?.episode !== "EP002" || candidates?.batchHash !== failure.batchHash ||
-        gaps?.episode !== "EP002" || gaps?.batchHash !== failure.batchHash || !Array.isArray(gaps?.gaps))
+    if (candidates?.episode !== S15_RECOVERY_CONTINUATION_EPISODE || candidates?.batchHash !== failure.batchHash ||
+        gaps?.episode !== S15_RECOVERY_CONTINUATION_EPISODE || gaps?.batchHash !== failure.batchHash || !Array.isArray(gaps?.gaps))
       return reject("exact S15 successor DAG current batch evidence is foreign or unavailable");
     const exactFrontier = manifest.exactFrontier ? (() => {
       const sealPath = path.resolve(root, String(manifest.exactFrontier.summaryPath || ""));
@@ -1375,7 +1375,7 @@ export function exactS15SuccessorDagEligibility({root = process.cwd(), job, fail
       if (summarySha256 !== String(manifest.exactFrontier.summarySha256 || "").toLowerCase())
         throw new Error("exact S15 successor DAG dispatch summary changed");
       const summary = readJson(sealPath);
-      if (summary.status !== "read-only-plan" || summary.episode !== "EP002" || summary.stage !== "S15" || summary.batchHash !== failure.batchHash ||
+      if (summary.status !== "read-only-plan" || summary.episode !== S15_RECOVERY_CONTINUATION_EPISODE || summary.stage !== "S15" || summary.batchHash !== failure.batchHash ||
           summary.recoveryId !== manifest.recoveryId || summary.frontierDigest !== manifest.frontierDigest || !Array.isArray(summary.units))
         throw new Error("exact S15 successor DAG dispatch-summary seal is foreign");
       return {...manifest.exactFrontier, summaryPath: path.relative(root, sealPath).replaceAll("\\", "/"), summarySha256, summary};
@@ -5761,7 +5761,7 @@ export class AutopilotSupervisor {
     // boundary and reports a generic engineering failure. Defer only that exact projection;
     // terminalRepairEligibility still validates the live batch, gap, authority and DAG before
     // any continuation is compiled. Unrelated terminal failures remain fail-closed here.
-    const typedS15Boundary = job?.episode === "EP002" &&
+    const typedS15Boundary = job?.episode === S15_RECOVERY_CONTINUATION_EPISODE &&
       primary.stage === "S15" &&
       primary.classification === "review-resourcing-exhausted" &&
       primary.message === S15_TYPED_FRONTIER_FAILURE_MESSAGE &&
@@ -6103,7 +6103,7 @@ export class AutopilotSupervisor {
       providerCalls: 0,
       networkRequests: 0,
     });
-    if (job?.episode !== "EP002") return fail("episode-mismatch", "current-batch residual handoff is EP002-only");
+    if (job?.episode !== S15_RECOVERY_CONTINUATION_EPISODE) return fail("episode-mismatch", `current-batch residual handoff is ${S15_RECOVERY_CONTINUATION_EPISODE}-only`);
     let relativeManifest = String(manifestPath || job.state?.terminalRecoveryProgress?.sourceDeficiencySuccessorManifestPath || "").replaceAll("\\", "/");
     const base = path.resolve(this.root);
     const inside = relative => {
@@ -6122,7 +6122,7 @@ export class AutopilotSupervisor {
     const sourceSuccessorRecoveryId = String(manifest.recoveryId || "");
     const sourceSuccessorFrontierDigest = String(manifest.frontierDigest || "").toLowerCase();
     const execution = manifest?.execution || {};
-    if (manifest.kind !== "s15-exact-deficiency-successor" || manifest.sourceOnly !== true || manifest.episode !== "EP002" || manifest.stage !== "S15" || execution.newOnlyFrontierStatus !== "solver-complete" || manifest.transmission?.opened !== false || Number(manifest.transmission?.providerCalls) !== 0 || !/^S15R-EP002-[A-Za-z0-9._:-]{8,200}$/.test(String(manifest.recoveryId || "")) || !manifest.recoveryToken || !/^[a-f0-9]{64}$/i.test(String(manifest.frontierDigest || "")))
+    if (manifest.kind !== "s15-exact-deficiency-successor" || manifest.sourceOnly !== true || manifest.episode !== S15_RECOVERY_CONTINUATION_EPISODE || manifest.stage !== "S15" || execution.newOnlyFrontierStatus !== "solver-complete" || manifest.transmission?.opened !== false || Number(manifest.transmission?.providerCalls) !== 0 || !new RegExp(`^S15R-${S15_RECOVERY_CONTINUATION_EPISODE}-[A-Za-z0-9._:-]{8,200}$`).test(String(manifest.recoveryId || "")) || !manifest.recoveryToken || !/^[a-f0-9]{64}$/i.test(String(manifest.frontierDigest || "")))
       return fail("source-successor-identity-invalid", "source-successor is not a closed current solver-complete DAG");
     const expectedManifestSha = String(job.state?.terminalRecoveryProgress?.sourceDeficiencySuccessorManifestSha256 || "").toLowerCase();
     if (expectedManifestSha && sha(manifestFile.file).toLowerCase() !== expectedManifestSha) return fail("source-successor-manifest-drift", "source-successor manifest bytes drifted");
@@ -6197,7 +6197,7 @@ export class AutopilotSupervisor {
         try {
           const value = readJson(file);
           const version = Number(name.match(/\.v(\d+)\.json$/i)?.[1] || 0);
-          return value?.kind === "s15-parent-assignment-snapshot-v1" && value?.schemaVersion === 1 && value?.episode === "EP002" && String(value.currentBatchHash || "").toLowerCase() === currentBatch
+          return value?.kind === "s15-parent-assignment-snapshot-v1" && value?.schemaVersion === 1 && value?.episode === S15_RECOVERY_CONTINUATION_EPISODE && String(value.currentBatchHash || "").toLowerCase() === currentBatch
             ? {relative: path.relative(this.root, file).replaceAll("\\", "/"), file, value, version, sha256: sha(file).toLowerCase()}
             : null;
         } catch { return null; }
@@ -6372,7 +6372,7 @@ export class AutopilotSupervisor {
       if (!summaryFile || !/^[a-f0-9]{64}$/.test(String(priorHandoff.summarySha256 || "").toLowerCase())) return fail("residual-handoff-summary-drift", "persisted residual summary is missing or drifted");
       let summary;
       try { summary = readJson(summaryFile.file); } catch (error) { return fail("residual-handoff-summary-invalid", `persisted residual summary is unreadable: ${error.message}`); }
-      if (summary.kind !== "s15-restored-residual-dispatch-summary-v1" || summary.status !== "read-only-plan" || summary.episode !== "EP002" || summary.stage !== "S15" || String(summary.batchHash || "").toLowerCase() !== currentBatch || summary.transmissionOpened !== false || Number(summary.providerCalls) !== 0 || Number(summary.networkRequests) !== 0 || summary.adaptiveWidening !== false || summary.broadReplayForbidden !== true || String(summary.planIdentity || "") !== String(priorHandoff.planIdentity || "")) return fail("residual-handoff-summary-identity-mismatch", "persisted residual summary is not the sealed current-batch plan");
+      if (summary.kind !== "s15-restored-residual-dispatch-summary-v1" || summary.status !== "read-only-plan" || summary.episode !== S15_RECOVERY_CONTINUATION_EPISODE || summary.stage !== "S15" || String(summary.batchHash || "").toLowerCase() !== currentBatch || summary.transmissionOpened !== false || Number(summary.providerCalls) !== 0 || Number(summary.networkRequests) !== 0 || summary.adaptiveWidening !== false || summary.broadReplayForbidden !== true || String(summary.planIdentity || "") !== String(priorHandoff.planIdentity || "")) return fail("residual-handoff-summary-identity-mismatch", "persisted residual summary is not the sealed current-batch plan");
       const currentReviewContract = String(selectionsFile.value?.reviewContractSha256 || "").trim();
       const projectedRows = [
         ...(Array.isArray(summary.units) ? summary.units : []),
@@ -7862,7 +7862,7 @@ export class AutopilotSupervisor {
   // resolve-gaps, history:review, and generic S12-S14 recovery remain untouched until a complete
   // assignment is actually proven.
   executeExactS15ProviderFreeContinuation(stage, job, dir, identity) {
-    if (stage?.id !== "S15" || !identity || job?.episode !== "EP002") return null;
+    if (stage?.id !== "S15" || !identity || job?.episode !== S15_RECOVERY_CONTINUATION_EPISODE) return null;
     let manifest = (() => {
       try {
         const relative = String(job?.state?.terminalRecoveryProgress?.manifestPath || job?.state?.terminalRecovery?.manifestPath || S15_RECOVERY_CONTINUATION_PATH).replaceAll("\\", "/");
@@ -7873,7 +7873,7 @@ export class AutopilotSupervisor {
     })();
     if (!manifest) return {ok: false, status: "exact-dag-not-runnable", classification: "exact-manifest-missing", error: "activated exact S15 continuation manifest is missing"};
     const manifestIdentityMatches = manifest.kind === "s15-exact-recovery-continuation"
-      && manifest.episode === "EP002"
+      && manifest.episode === S15_RECOVERY_CONTINUATION_EPISODE
       && manifest.stage === "S15"
       && manifest.batchHash === identity.batchHash
       && manifest.recoveryId === identity.recoveryId
@@ -7912,7 +7912,7 @@ export class AutopilotSupervisor {
         if (summaryFile !== rootBase && !summaryFile.startsWith(`${rootBase}${path.sep}`)) throw new Error("exact review-binding rebind summary path is foreign");
         if (!seal || !fs.existsSync(summaryFile) || sha(summaryFile) !== String(seal.summarySha256 || "").toLowerCase()) throw new Error("exact review-binding rebind requires the current sealed summary");
         const summary = readJson(summaryFile);
-        if (summary.status !== "read-only-plan" || summary.episode !== "EP002" || summary.stage !== "S15" || summary.batchHash !== identity.batchHash || summary.recoveryId !== identity.recoveryId || String(summary.frontierDigest || "").toLowerCase() !== String(identity.frontierDigest || "").toLowerCase()) throw new Error("exact review-binding rebind summary identity is foreign");
+        if (summary.status !== "read-only-plan" || summary.episode !== S15_RECOVERY_CONTINUATION_EPISODE || summary.stage !== "S15" || summary.batchHash !== identity.batchHash || summary.recoveryId !== identity.recoveryId || String(summary.frontierDigest || "").toLowerCase() !== String(identity.frontierDigest || "").toLowerCase()) throw new Error("exact review-binding rebind summary identity is foreign");
         const unitsByPair = new Map((summary.units || []).flatMap(unit => {
           const allocationIds = Array.isArray(unit?.allocationIds) && unit.allocationIds.length === 1 ? unit.allocationIds : [];
           const candidateId = String(unit?.candidateId || "").trim();
@@ -8667,7 +8667,7 @@ export class AutopilotSupervisor {
     // A solver-circuit residual is a distinct exact source-deficiency boundary. Compile its
     // fresh per-recovery source DAG before any legacy successor/bootstrap path can inspect the
     // broad gap file. This control-plane transition performs no source/provider call.
-    if (!dryRun && job.episode === "EP002" && job.state?.lastProgressStage === "S14" &&
+    if (!dryRun && job.episode === S15_RECOVERY_CONTINUATION_EPISODE && job.state?.lastProgressStage === "S14" &&
         job.state?.deferredWorker?.status === "deferred-exact-solver-circuit" &&
         job.state?.qualityGapRecovery?.typedRecovery?.status === "solver-residual-circuit" &&
         !job.state?.terminalRecoveryProgress?.sourceDeficiencySuccessorCompiledAt) {
@@ -8841,7 +8841,7 @@ export class AutopilotSupervisor {
             status: "deferred-transmission-authorization",
             nextEligibleAt,
             provider: null,
-            reason: "exact EP002/S15 candidate-review transmission authorization is required before consuming the continuation",
+            reason: `exact ${S15_RECOVERY_CONTINUATION_EPISODE}/S15 candidate-review transmission authorization is required before consuming the continuation`,
             authorizedProviders: transmission.authorizedProviders,
             recordedAt: this.timestamp(),
           },

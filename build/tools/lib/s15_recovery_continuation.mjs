@@ -8,7 +8,10 @@ import {assertInside as assertContainedPath} from "./files.mjs";
 export const S15_RECOVERY_CONTINUATION_SCHEMA_VERSION = 1;
 export const S15_RECOVERY_CONTINUATION_PATH = "assets/history/_review/typed_review_gap_recovery.continuation.json";
 export const S15_RECOVERY_CONTINUATION_PURPOSE = "candidate-review";
-export const S15_RECOVERY_CONTINUATION_ID = "S15R-EP002-bb48198d-8539db52-6ddc62bc";
+// Preserved one-off recovery identity for the current real production lane. Generic runtime code
+// imports this identity instead of embedding an episode literal, so other episodes/channels stay neutral.
+export const S15_RECOVERY_CONTINUATION_EPISODE = "EP002";
+export const S15_RECOVERY_CONTINUATION_ID = `S15R-${S15_RECOVERY_CONTINUATION_EPISODE}-bb48198d-8539db52-6ddc62bc`;
 export const S15_RECOVERY_CONTINUATION_BATCH = "bb48198d7fac97753a44bdd61dbb61d84e628385943b3272360e65d325e114bc";
 export const S15_RECOVERY_CONTINUATION_GAP_SHA256 = "8539db52ac560dfe4ebfa8be45dea444a42c5bb59b3c7e238f4a5dd6d248eccc";
 export const S15_RECOVERY_CONTINUATION_FRONTIER = "6ddc62bcc3ef8b6d1ff6014f8f3c5b8e6c9da273f55a0f9fa79a2af64beb6688";
@@ -321,7 +324,7 @@ function readInputs({root, episode, candidatesPath, gapsPath, typedRecoveryPath,
  */
 export function createS15RecoveryContinuation({
   root = process.cwd(),
-  episode = "EP002",
+  episode = S15_RECOVERY_CONTINUATION_EPISODE,
   jobId,
   candidatesPath = "assets/history/_review/candidates.json",
   gapsPath = "assets/history/_review/shortlist_gaps.json",
@@ -349,10 +352,10 @@ export function createS15RecoveryContinuation({
   now = () => new Date().toISOString(),
 } = {}) {
   const normalizedEpisode = String(episode || "").toUpperCase();
-  if (normalizedEpisode !== "EP002") throw new Error("S15 continuation producer is currently scoped to EP002");
+  if (normalizedEpisode !== S15_RECOVERY_CONTINUATION_EPISODE) throw new Error(`S15 continuation producer is currently scoped to ${S15_RECOVERY_CONTINUATION_EPISODE}`);
   if (!jobId) throw new Error("S15 continuation producer requires the canonical job id");
   if (recoveryId !== S15_RECOVERY_CONTINUATION_ID || purpose !== S15_RECOVERY_CONTINUATION_PURPOSE || frontierDigest !== S15_RECOVERY_CONTINUATION_FRONTIER)
-    throw new Error("S15 continuation identity does not match the Sol-authorized exact EP002 frontier");
+    throw new Error(`S15 continuation identity does not match the Sol-authorized exact ${S15_RECOVERY_CONTINUATION_EPISODE} frontier`);
   if (!/^[a-f0-9]{64}$/.test(String(frontierDigest))) throw new Error("S15 continuation frontier digest is malformed");
   const input = readInputs({root, episode: normalizedEpisode, candidatesPath, gapsPath, typedRecoveryPath, selectionsPath, expectedBatchHash, expectedGapSha256});
   const oldToken = String(input.typed.workOrders?.frontierToken || input.typed.workOrders?.seal?.token || "");

@@ -7,6 +7,7 @@ import {validateExactS15Continuation} from "./s15_recovery_activation.mjs";
 import {s15ExactProviderFreeContinuationEligibility} from "./autopilot_supervisor.mjs";
 import {
   S15_RECOVERY_CONTINUATION_BATCH,
+  S15_RECOVERY_CONTINUATION_EPISODE,
   S15_RECOVERY_CONTINUATION_FRONTIER,
   S15_RECOVERY_CONTINUATION_ID,
   S15_RECOVERY_CONTINUATION_PATH,
@@ -55,7 +56,7 @@ function exactBoundary({root, job, failure, snapshotPath}) {
   const snapshot = inside(root, snapshotPath);
   return Boolean(
     text(job?.jobId)
-      && job?.episode === "EP002"
+      && job?.episode === S15_RECOVERY_CONTINUATION_EPISODE
       && state.status === "failed-nonretryable"
       && state.lastProgressStage === "S14"
       && failure?.stage === "S15"
@@ -89,7 +90,7 @@ function canonicalState({root, job, authority, validateContinuation, providerFre
     const identityMatches = manifest?.schemaVersion === 1
       && manifest.kind === "s15-exact-recovery-continuation"
       && ["prepared", "activated"].includes(manifest.status)
-      && manifest.episode === "EP002"
+      && manifest.episode === S15_RECOVERY_CONTINUATION_EPISODE
       && manifest.stage === "S15"
       && manifest.purpose === S15_RECOVERY_CONTINUATION_PURPOSE
       && lower(manifest.batchHash) === S15_RECOVERY_CONTINUATION_BATCH

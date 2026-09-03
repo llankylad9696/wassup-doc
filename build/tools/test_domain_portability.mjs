@@ -156,4 +156,13 @@ const template = read("build/intelligence/channel_profile.json.template");
 assert.match(template, /domain_strategy/);
 assert.ok(fs.existsSync(path.join(root, "PORTABILITY_BOUNDARY.md")));
 
+// The persistent supervisor is shared by every episode/channel. A preserved one-off recovery lane
+// may carry an exact episode identity in its dedicated compatibility contract, but the generic
+// supervisor must consume that identity symbolically rather than embedding EP002 comparisons.
+const genericSupervisor = read("build/tools/lib/autopilot_supervisor.mjs");
+assert.match(genericSupervisor, /S15_RECOVERY_CONTINUATION_EPISODE/, "generic supervisor must resolve the sealed S15 compatibility episode from its dedicated recovery contract");
+assert.doesNotMatch(genericSupervisor, /(?:episode|manifest\.episode|summary\.episode|candidates\?\.episode|gaps\?\.episode)\s*[!=]==?\s*["']EP002["']/, "generic supervisor must not embed the current real episode as runtime control flow");
+const exactS15Contract = read("build/tools/lib/s15_recovery_continuation.mjs");
+assert.match(exactS15Contract, /S15_RECOVERY_CONTINUATION_EPISODE\s*=\s*["']EP002["']/, "preserved exact S15 compatibility contract retains the current recovery identity in one dedicated boundary");
+
 console.log("test_domain_portability: PASS (validated domain registry, domain-neutral query hygiene, profile-driven generic planning, strategy-isolated research, multilingual-safe routing boundary, complete S01-S30 map)");
