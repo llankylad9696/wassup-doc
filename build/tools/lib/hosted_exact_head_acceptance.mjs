@@ -30,7 +30,16 @@ function sameProtectedFiles(expected, live) {
   return keys.length > 0 && keys.every(file => expected[file] === live?.[file]);
 }
 
-function validateHostedGateApproval({manifest, head, episode, liveFiles}) {
+function gitCommitIsAncestor(root, ancestor, descendant) {
+  const worktree=path.resolve(root);
+  const result=spawnSync("git",["-c",`safe.directory=${worktree}`,"merge-base","--is-ancestor",String(ancestor||""),String(descendant||"")],{cwd:worktree,encoding:"utf8",windowsHide:true,shell:false});
+  if(result.status===0) return true;
+  if(result.status===1) return false;
+  const detail=[result.error?.message,result.stderr,result.stdout].filter(Boolean).join("\n").trim();
+  throw new Error(`hosted gate approval cannot verify commit ancestry: ${detail}`);
+}
+
+function validateHostedGateApproval({manifest, head, episode, liveFiles, isAncestor}) {
   const expectedHead = String(head || "").toLowerCase(), expectedEpisode = String(episode || "").toUpperCase();
   if (!exactSha(expectedHead)) throw new Error("hosted gate approval requires an exact checked-out HEAD");
   if (!/^EP\d{3}$/.test(expectedEpisode)) throw new Error("hosted gate approval requires --episode EPxxx");
@@ -47,8 +56,18 @@ function validateHostedGateApproval({manifest, head, episode, liveFiles}) {
     throw new Error("hosted gate delegated approval provenance/scope is invalid");
   if (!capabilities.has("protected-validation") || !capabilities.has("protected-gate-repin"))
     throw new Error("hosted gate delegated approval lacks protected validation/re-pin capabilities");
-  if (!Array.isArray(approval.affectedProtectedState) || approval.affectedProtectedState.length < 1)
-    throw new Error("hosted gate delegated approval does not record protected baseline drift");
+  const approvalKind=String(approval.approvalKind||"protected-drift-repin").toLowerCase();
+  if (!Array.isArray(approval.affectedProtectedState)) throw new Error("hosted gate delegated approval has malformed affected protected state");
+  if (approvalKind === "protected-drift-repin") {
+    if (approval.affectedProtectedState.length < 1) throw new Error("hosted gate delegated approval does not record protected baseline drift");
+  } else if (approvalKind === "exact-head-rebind") {
+    const reboundFrom=String(approval.reboundFromCommit||"").toLowerCase();
+    if (approval.affectedProtectedState.length !== 0) throw new Error("hosted exact-head rebind cannot claim protected baseline drift");
+    if (!exactSha(reboundFrom) || reboundFrom === expectedHead || typeof isAncestor !== "function" || isAncestor(reboundFrom,expectedHead)!==true)
+      throw new Error("hosted exact-head rebind is not bound to a prior ancestor protected baseline");
+  } else {
+    throw new Error("hosted gate delegated approval has an unsupported approval kind");
+  }
   validateDelegatedValidationEvidence(approval.validationEvidence, expectedHead, {protectedFiles:liveFiles, runtimeEnv:{}});
   return approval;
 }
@@ -73,12 +92,13 @@ function compactHostedGateManifest(manifest, approval) {
 export function createHostedGateBundle({
   root = process.cwd(), episode, actor = process.env.PRODUCTION_AGENT || "", head = null,
   manifest = null, hashFiles = hashGateFiles, requireDelegation = requireActiveBuildDelegation,
+  isAncestor = (ancestor,descendant) => gitCommitIsAncestor(root,ancestor,descendant),
 } = {}) {
   const currentHead = String(head || currentGitHead(root)).toLowerCase(), scopedEpisode = String(episode || "").toUpperCase();
   const delegation = requireDelegation(root, actor, {capability:"protected-gate-repin", episode:scopedEpisode});
   requireDelegation(root, actor, {capability:"protected-validation", episode:scopedEpisode});
   const source = manifest || readJsonBytes(fs.readFileSync(path.join(root, "build", "gate_manifest.json")));
-  const liveFiles = hashFiles(root), approval = validateHostedGateApproval({manifest:source, head:currentHead, episode:scopedEpisode, liveFiles});
+  const liveFiles = hashFiles(root), approval = validateHostedGateApproval({manifest:source, head:currentHead, episode:scopedEpisode, liveFiles, isAncestor});
   if (delegation.delegationId !== source.delegationId || delegation.delegationId !== approval.delegationId)
     throw new Error("active build delegation does not own the exact-HEAD gate approval");
   const compact = compactHostedGateManifest(source, approval);
@@ -91,6 +111,7 @@ export function createHostedGateBundle({
 export function provisionHostedGateBaseline({
   root = process.cwd(), bundle = process.env.BUILD1_HOSTED_GATE_BUNDLE || "", episode,
   env = process.env, head = null, hashFiles = hashGateFiles,
+  isAncestor = (ancestor,descendant) => gitCommitIsAncestor(root,ancestor,descendant),
 } = {}) {
   if (String(env.GITHUB_ACTIONS || "").toLowerCase() !== "true" || env.GITHUB_EVENT_NAME !== "workflow_dispatch" || env.GITHUB_REF_NAME !== "Build-1")
     throw new Error("hosted gate provisioning is allowed only for a Build-1 workflow_dispatch run");
@@ -110,7 +131,7 @@ export function provisionHostedGateBaseline({
   if (payload?.schemaVersion !== 1 || payload?.kind !== HOSTED_GATE_BUNDLE_KIND || payload?.episode !== scopedEpisode || String(payload?.gitHead || "").toLowerCase() !== currentHead)
     throw new Error("hosted gate bundle contract/scope does not match the exact workflow run");
   const liveFiles = hashFiles(root);
-  validateHostedGateApproval({manifest:payload.manifest, head:currentHead, episode:scopedEpisode, liveFiles});
+  validateHostedGateApproval({manifest:payload.manifest, head:currentHead, episode:scopedEpisode, liveFiles, isAncestor});
   const target = path.join(root, "build", "gate_manifest.json");
   fs.mkdirSync(path.dirname(target), {recursive:true});
   const bytes = Buffer.from(`${JSON.stringify(payload.manifest, null, 2)}\n`);

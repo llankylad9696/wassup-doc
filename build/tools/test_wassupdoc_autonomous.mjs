@@ -6,11 +6,16 @@ import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {runBoundedCanary} from "./autopilot.mjs";
-import {MAX_CANARY_STAGES,STOP_BEFORE,REPAIR_MODELS,REPAIR_CONTRACTS,classifyRepair,commitAcceptedRepair,createAutonomousSupervisor,runAutonomous,repairSourceIsolated,runEngineeringRepair,validateProtectedCommitInCleanWorktree} from "./wassupdoc_autonomous.mjs";
+import {MAX_CANARY_STAGES,STOP_BEFORE,REPAIR_MODELS,REPAIR_CONTRACTS,classifyRepair,commitAcceptedRepair,createAutonomousSupervisor,runAutonomous,repairSourceIsolated,resolveProtectedRepinRequest,runEngineeringRepair,validateProtectedCommitInCleanWorktree} from "./wassupdoc_autonomous.mjs";
 
 const root=process.cwd(), episode="EP002";
 assert.equal(MAX_CANARY_STAGES,13); assert.equal(STOP_BEFORE,"S19");
 assert.deepEqual(REPAIR_MODELS,["gpt-5.6-luna","gpt-5.6-terra"],"automatic repair has no Sol route");
+const exactRepin="a".repeat(40),evidenceRepin="b".repeat(40);
+assert.deepEqual(resolveProtectedRepinRequest({repair:{committed:{commit:exactRepin}}}),{commit:exactRepin,reason:"Ox canonical engineering writer repair validated against the exact commit before delegated gate re-pin.",kind:"engineering-repair"});
+const neutralRepin=resolveProtectedRepinRequest({commit:evidenceRepin,reason:"Committed independent qualification evidence advanced the exact Build-1 HEAD."});
+assert.equal(neutralRepin.commit,evidenceRepin);assert.equal(neutralRepin.kind,"exact-head-rebind");assert.match(neutralRepin.reason,/qualification evidence/);
+assert.throws(()=>resolveProtectedRepinRequest({repair:{committed:{commit:exactRepin}},commit:evidenceRepin}),/two different exact commits/,"a neutral exact-head request cannot override a different repair commit");
 const controllerSource=fs.readFileSync(path.join(root,"build/tools/wassupdoc_autonomous.mjs"),"utf8");
 assert.match(controllerSource,/phase35_worker_bridge\.mjs/,"repair diagnosis uses the canonical OpenCode Go bridge");
 assert(!/spawnSync\(\s*["']opencode|OPENCODE_EXECUTABLE|powershell(?:\.exe)?/i.test(controllerSource),"controller introduces no OpenCode CLI or PowerShell wrapper");

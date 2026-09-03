@@ -26,7 +26,8 @@ const mode = argv.find(a => MODES.includes(a));
 const episode = (get("--episode", "") || "").toUpperCase();
 const P = path.join(ROOT, "build", "production_mode.json");
 
-// GATE RE-APPROVAL: the only path that re-pins the baseline after a protected gate-code change.
+// GATE RE-APPROVAL: the only path that re-pins the baseline after a protected gate-code change or
+// rebinds an independently revalidated unchanged protected baseline to a later exact evidence HEAD.
 // User-terminal authority remains valid. During an explicitly delegated development build the
 // gate-integrity module accepts PRODUCTION_AGENT=agent only while the active delegation explicitly
 // grants protected-gate-repin and the caller supplies commit-bound protected validation evidence.

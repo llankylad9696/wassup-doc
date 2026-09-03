@@ -783,6 +783,28 @@ function gitOutput(args){
   }
   return String(result.stdout||"").trim();
 }
+function gitCommitIsAncestor(ancestor, descendant){
+  const worktree=gitWorktreeRoot();
+  const result=spawnSync("git",["-c",`safe.directory=${worktree}`,"merge-base","--is-ancestor",String(ancestor||""),String(descendant||"")],{cwd:process.cwd(),encoding:"utf8",windowsHide:true,shell:false});
+  if(result.status===0)return true;
+  if(result.status===1)return false;
+  const detail=[result.error?.message,result.stderr,result.stdout].filter(Boolean).join("\n").trim();
+  throw new Error(`git merge-base --is-ancestor failed: ${detail}`);
+}
+export function classifyDelegatedGateReapproval({priorCommit,commit,affectedGateState=[],priorIsAncestor=false}={}){
+  const prior=String(priorCommit||"").toLowerCase(),next=String(commit||"").toLowerCase();
+  if(!/^[a-f0-9]{40}$/.test(next)||prior===next) throw new Error("delegated gate approval requires a new committed exact HEAD");
+  if(!Array.isArray(affectedGateState)) throw new Error("delegated gate approval requires an affected gate-state array");
+  if(affectedGateState.length) return "protected-drift-repin";
+  // Qualification semantic packs and other truth-bearing evidence are intentionally committed but
+  // are not themselves gate code. They can therefore advance HEAD while every protected byte stays
+  // identical. Exact-head hosted/goal acceptance still needs the manifest commit to advance. This
+  // bounded rebind is not permission to invent drift: the old protected baseline must be a real
+  // ancestor and the caller separately validates the complete HARDCODED hash set at the new HEAD.
+  if(!/^[a-f0-9]{40}$/.test(prior)||priorIsAncestor!==true)
+    throw new Error("delegated exact-head rebind requires the prior protected baseline commit to be an ancestor of current HEAD");
+  return "exact-head-rebind";
+}
 function assertCommittedFiles(files,label){
   const status=gitOutput(["status","--porcelain=v1","--untracked-files=all","--",...files]);
   if(status)throw new Error(`${label} requires committed, clean files; commit and review these changes first:\n${status}`);
@@ -816,10 +838,22 @@ export function pinGateManifest({ reason, reapprove = false, validationEvidence 
   const commit=assertCommittedFiles(GATE_FILES_HARDCODED,reapprove?"gate reapproval":"initial gate baseline");
   const prior=fs.existsSync(MANIFEST())?JSON.parse(fs.readFileSync(MANIFEST(),"utf8")):null;
   const live=hashGateFiles(),affected=Object.keys(live).filter(file=>(prior?.files||{})[file]!==live[file]);
-  if(authority.kind==="delegated" && (!reapprove || prior?.commit===commit || !affected.length))
-    throw new Error("delegated gate approval requires a new committed protected baseline with actual drift");
+  const delegatedApprovalKind=authority.kind==="delegated"
+    ? classifyDelegatedGateReapproval({
+        priorCommit:prior?.commit,
+        commit,
+        affectedGateState:affected,
+        priorIsAncestor:affected.length===0&&/^[0-9a-f]{40}$/i.test(String(prior?.commit||""))
+          ? gitCommitIsAncestor(prior.commit,commit)
+          : false,
+      })
+    : null;
+  const delegatedExactHeadRebind=delegatedApprovalKind==="exact-head-rebind";
   if(authority.kind==="delegated") {
-    validationEvidence=validateDelegatedValidationEvidence(validationEvidence,commit,{protectedFiles:delegatedProtectedFileHashes(affected,live)});
+    const protectedFiles = delegatedExactHeadRebind
+      ? live
+      : delegatedProtectedFileHashes(affected,live);
+    validationEvidence=validateDelegatedValidationEvidence(validationEvidence,commit,{protectedFiles});
   }
   const delegatedRecord=authority.kind==="delegated"?{
     actor:"agent",
@@ -827,6 +861,8 @@ export function pinGateManifest({ reason, reapprove = false, validationEvidence 
     delegationId:authority.delegation.delegationId,
     episode:episode || authority.delegation.scope?.episode || null,
     commit,
+    approvalKind:delegatedApprovalKind,
+    ...(delegatedExactHeadRebind?{reboundFromCommit:String(prior.commit).toLowerCase()}:{}),
     reason:String(reason||"").trim(),
     timestamp:new Date().toISOString(),
     affectedProtectedState:affected.map(file=>({file,before:prior?.files?.[file]??null,after:live[file]})),
@@ -860,7 +896,9 @@ export function pinGateManifest({ reason, reapprove = false, validationEvidence 
       tool:"gate_integrity(delegated-repin)",
       args:["--reapprove-gates",...(reason?["--reason",reason]:[])],
       exitCode:0,
-      outputSummary:`delegated gate baseline re-pinned for ${affected.length} protected file(s)`,
+      outputSummary:delegatedExactHeadRebind
+        ? `delegated gate baseline rebound to exact HEAD with unchanged protected bytes from ${String(prior.commit).slice(0,12)}`
+        : `delegated gate baseline re-pinned for ${affected.length} protected file(s)`,
       metadata:delegatedRecord,
     });
   }

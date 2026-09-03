@@ -84,7 +84,7 @@ export function validateProtectedCommitInCleanWorktree({
   const exactCommit=String(commit||"").trim().toLowerCase();
   if(!/^[a-f0-9]{40}$/.test(exactCommit)) throw new Error("protected validation requires an exact 40-character commit");
   const head=String(runGit(root,["rev-parse","HEAD"])||"").trim().toLowerCase();
-  if(head!==exactCommit) throw new Error("protected validation requires the live checkout to remain at the accepted repair commit");
+  if(head!==exactCommit) throw new Error("protected validation requires the live checkout to remain at the accepted exact commit");
   const dirtyProtected=String(runGit(root,["status","--porcelain=v1","--untracked-files=all","--",...protectedFiles])||"").trim();
   if(dirtyProtected) throw new Error("protected validation refuses live protected-source drift before detached validation");
   const canonicalHashes=hashFiles(root);
@@ -98,7 +98,7 @@ export function validateProtectedCommitInCleanWorktree({
     if(fs.existsSync(dependencies) && fs.statSync(dependencies).isDirectory() && !fs.existsSync(workspaceDependencies))
       fs.symlinkSync(dependencies,workspaceDependencies,process.platform==="win32"?"junction":"dir");
     const validationHead=String(runGit(workspace,["rev-parse","HEAD"])||"").trim().toLowerCase();
-    if(validationHead!==exactCommit) throw new Error("detached protected validation worktree is not at the accepted repair commit");
+    if(validationHead!==exactCommit) throw new Error("detached protected validation worktree is not at the accepted exact commit");
     const validationHashes=hashFiles(workspace);
     const eolEquivalent=verifyProtectedCheckoutEquivalence(root,workspace,canonicalHashes);
     const before=repositoryStatus(workspace,runGit);
@@ -131,29 +131,43 @@ export function validateProtectedCommitInCleanWorktree({
   }
 }
 
-export function revalidateAndRepinProtectedBaseline({root=process.cwd(),episode,repair,runSuite=runProtectedValidationSuite,spawn=spawnSync}={}) {
-  if(!repair?.committed?.commit) throw new Error("delegated protected re-pin requires the accepted repair commit");
+export function resolveProtectedRepinRequest({repair=null,commit=null,reason=null}={}) {
+  const repairCommit=String(repair?.committed?.commit||"").trim().toLowerCase();
+  const explicitCommit=String(commit||"").trim().toLowerCase();
+  if(repairCommit&&explicitCommit&&repairCommit!==explicitCommit) throw new Error("protected re-pin request carries two different exact commits");
+  const exactCommit=explicitCommit||repairCommit;
+  if(!/^[a-f0-9]{40}$/.test(exactCommit)) throw new Error("delegated protected re-pin requires an accepted exact commit");
+  const defaultReason=repairCommit
+    ? "Ox canonical engineering writer repair validated against the exact commit before delegated gate re-pin."
+    : "Exact-head protected baseline revalidated after committed evidence advanced Build-1 without protected source drift.";
+  const resolvedReason=String(reason||defaultReason).trim();
+  if(resolvedReason.length<20) throw new Error("delegated protected re-pin reason must be substantive (>=20 chars)");
+  return {commit:exactCommit,reason:resolvedReason,kind:repairCommit?"engineering-repair":"exact-head-rebind"};
+}
+
+export function revalidateAndRepinProtectedBaseline({root=process.cwd(),episode,repair=null,commit=null,reason=null,runSuite=runProtectedValidationSuite,spawn=spawnSync}={}) {
+  const request=resolveProtectedRepinRequest({repair,commit,reason});
   const delegation=requireActiveBuildDelegation(root,process.env.PRODUCTION_AGENT||"",{capability:"protected-gate-repin",episode});
-  const commit=String(repair.committed.commit).toLowerCase();
-  const validation=validateProtectedCommitInCleanWorktree({root,commit,runSuite});
+  const exactCommit=request.commit;
+  const validation=validateProtectedCommitInCleanWorktree({root,commit:exactCommit,runSuite});
   const suites=validation.suites;
   const head=git(root,["rev-parse","HEAD"]);
-  if(head!==commit) throw new Error("protected validation ran against a different committed HEAD");
+  if(head!==exactCommit) throw new Error("protected validation ran against a different committed HEAD");
   const dirtyProtected=git(root,["diff","--name-only","HEAD","--",...GATE_FILES_HARDCODED]).trim();
   const statusProtected=git(root,["status","--porcelain=v1","--untracked-files=all","--",...GATE_FILES_HARDCODED]).trim();
   if(dirtyProtected || statusProtected) throw new Error("delegated protected gate re-pin requires every protected source file to match the validated HEAD");
   const protectedFiles=hashGateFiles(root);
   if(!sameHashes(protectedFiles,validation.protectedFiles)) throw new Error("live protected bytes changed after detached validation");
-  const evidence={schemaVersion:1,status:"passed",commit,generatedAt:new Date().toISOString(),suites,protectedFiles};
-  validateDelegatedValidationEvidence(evidence,commit,{protectedFiles:evidence.protectedFiles});
+  const evidence={schemaVersion:1,status:"passed",commit:exactCommit,generatedAt:new Date().toISOString(),suites,protectedFiles};
+  validateDelegatedValidationEvidence(evidence,exactCommit,{protectedFiles:evidence.protectedFiles});
   const evidenceFile=path.join(root,"build/runtime/protected_validation_evidence.json");
   atomicJson(evidenceFile,evidence);
-  const reason="Ox canonical engineering writer repair validated against the exact commit before delegated gate re-pin.";
+  const repinReason=request.reason;
   const npmScript=process.env.npm_execpath&&fs.existsSync(process.env.npm_execpath)?process.env.npm_execpath:path.join(path.dirname(process.execPath),"node_modules","npm","bin","npm-cli.js");
-  const useNodeNpm=fs.existsSync(npmScript), npmCommand=useNodeNpm?process.execPath:(process.platform==="win32"?"npm.cmd":"npm"), npmArgs=useNodeNpm?[npmScript,"run","mode","--","--reapprove-gates","--episode",String(episode).toUpperCase(),"--validation-evidence","build/runtime/protected_validation_evidence.json","--reason",reason]:["run","mode","--","--reapprove-gates","--episode",String(episode).toUpperCase(),"--validation-evidence","build/runtime/protected_validation_evidence.json","--reason",reason];
+  const useNodeNpm=fs.existsSync(npmScript), npmCommand=useNodeNpm?process.execPath:(process.platform==="win32"?"npm.cmd":"npm"), npmArgs=useNodeNpm?[npmScript,"run","mode","--","--reapprove-gates","--episode",String(episode).toUpperCase(),"--validation-evidence","build/runtime/protected_validation_evidence.json","--reason",repinReason]:["run","mode","--","--reapprove-gates","--episode",String(episode).toUpperCase(),"--validation-evidence","build/runtime/protected_validation_evidence.json","--reason",repinReason];
   const result=spawn(npmCommand,npmArgs,{cwd:root,encoding:"utf8",windowsHide:true,shell:!useNodeNpm&&process.platform==="win32",env:{...process.env,PRODUCTION_AGENT:"agent"},stdio:["ignore","pipe","pipe"]});
   if(result.status!==0) throw new Error("delegated protected gate re-pin failed: "+String(result.stderr||result.stdout||"").trim());
-  return {ok:true,commit,delegationId:delegation.delegationId,suites,evidenceFile:"build/runtime/protected_validation_evidence.json",pinnedBy:"agent"};
+  return {ok:true,commit:exactCommit,requestKind:request.kind,delegationId:delegation.delegationId,suites,evidenceFile:"build/runtime/protected_validation_evidence.json",pinnedBy:"agent"};
 }
 
 export function parseEpisode(args) { const i=args.indexOf("--episode"); return i < 0 ? null : String(args[i+1] || "").toUpperCase(); }

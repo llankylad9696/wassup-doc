@@ -94,6 +94,16 @@ try{
     assert.throws(()=>createHostedGateBundle({root:gateRoot,episode,actor:"agent",head:gateHead,manifest:{...manifest,delegatedApprovals:[staleApproval]},hashFiles,requireDelegation}),/validation evidence commit does not match/,"export refuses validation evidence from another commit");
     const weakApproval={...approval,grantedCapabilities:["protected-gate-repin"]};
     assert.throws(()=>createHostedGateBundle({root:gateRoot,episode,actor:"agent",head:gateHead,manifest:{...manifest,delegatedApprovals:[weakApproval]},hashFiles,requireDelegation}),/lacks protected validation\/re-pin capabilities/,"export refuses approval without protected-validation authority");
+    const priorGateHead="b".repeat(40),rebindApproval={...approval,approvalKind:"exact-head-rebind",reboundFromCommit:priorGateHead,affectedProtectedState:[],reason:"fixture exact-head evidence-only descendant rebind"};
+    const rebindManifest={...manifest,reason:rebindApproval.reason,delegatedApprovals:[rebindApproval]};
+    const rebindExported=createHostedGateBundle({root:gateRoot,episode,actor:"agent",head:gateHead,manifest:rebindManifest,hashFiles,requireDelegation,isAncestor:(ancestor,descendant)=>ancestor===priorGateHead&&descendant===gateHead});
+    assert.equal(rebindExported.payload.manifest.delegatedApprovals[0].approvalKind,"exact-head-rebind","hosted carrier preserves the truthful no-drift approval class");
+    assert.equal(rebindExported.payload.manifest.delegatedApprovals[0].affectedProtectedState.length,0,"hosted exact-head rebind never fabricates protected drift");
+    assert.throws(()=>createHostedGateBundle({root:gateRoot,episode,actor:"agent",head:gateHead,manifest:rebindManifest,hashFiles,requireDelegation,isAncestor:()=>false}),/prior ancestor protected baseline/,"hosted export refuses an unrelated no-drift rebind lineage");
+    const rebindEnv={...gateEnv,BUILD1_HOSTED_GATE_BUNDLE_SHA256:rebindExported.bundleSha256};
+    const rebindProvisioned=provisionHostedGateBaseline({root:gateRoot,bundle:rebindExported.bundle,episode,env:rebindEnv,head:gateHead,hashFiles,isAncestor:(ancestor,descendant)=>ancestor===priorGateHead&&descendant===gateHead});
+    assert.equal(rebindProvisioned.status,"PASS","hosted fresh checkout accepts a full-hash validated ancestor exact-head rebind");
+    fs.rmSync(path.join(gateRoot,"build","gate_manifest.json"),{force:true});
     const forgedPayload={...payload,manifest:{...payload.manifest,files:{...liveFiles,"package.json":digest("tampered")}}};
     const forgedBundle=zlib.gzipSync(Buffer.from(JSON.stringify(forgedPayload))).toString("base64");
     assert.throws(()=>provisionHostedGateBaseline({root:gateRoot,bundle:forgedBundle,episode,env:gateEnv,head:gateHead,hashFiles}),/server-side approved SHA-256 seal/,"hosted runner rejects caller-tampered approval bytes before semantic admission");

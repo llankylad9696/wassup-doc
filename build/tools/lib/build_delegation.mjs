@@ -15,6 +15,7 @@ export const BUILD_DELEGATION_CAPABILITIES = Object.freeze([
 ]);
 export const GATE_REPIN_CAPABILITY = "protected-gate-repin";
 export const PRODUCTION_RECOVERY_CAPABILITY = "production-recovery";
+export const DELEGATED_GATE_APPROVAL_KINDS = Object.freeze(["protected-drift-repin", "exact-head-rebind"]);
 const stateFile = root => path.join(root || process.cwd(), STATE_RELATIVE);
 const lockFile = root => `${stateFile(root)}.lock`;
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -298,11 +299,19 @@ export function appendDelegatedApproval(root = process.cwd(), approval = {}) {
       throw new Error(`active build delegation lacks capability ${GATE_REPIN_CAPABILITY}`);
     const scopedEpisode = String(state.scope?.episode || "").trim().toUpperCase();
     const approvalEpisode = String(approval.episode || "").trim().toUpperCase();
+    const approvalKind = String(approval.approvalKind || "protected-drift-repin").trim().toLowerCase();
+    if (!DELEGATED_GATE_APPROVAL_KINDS.includes(approvalKind)) throw new Error("delegated approval has an unsupported approvalKind");
     if (approvalEpisode && scopedEpisode && approvalEpisode !== scopedEpisode)
       throw new Error(`delegated approval is scoped to ${scopedEpisode}, not ${approvalEpisode}`);
     if (!approval.commit || !/^[0-9a-f]{40}$/i.test(approval.commit)) throw new Error("delegated approval requires a full commit hash");
-    if (!Array.isArray(approval.affectedProtectedState) || approval.affectedProtectedState.length === 0)
-      throw new Error("delegated approval must name changed protected state");
+    if (!Array.isArray(approval.affectedProtectedState)) throw new Error("delegated approval requires an affectedProtectedState array");
+    if (approvalKind === "protected-drift-repin" && approval.affectedProtectedState.length === 0)
+      throw new Error("delegated protected-drift approval must name changed protected state");
+    if (approvalKind === "exact-head-rebind") {
+      if (approval.affectedProtectedState.length !== 0) throw new Error("delegated exact-head rebind cannot claim protected drift");
+      if (!/^[0-9a-f]{40}$/i.test(String(approval.reboundFromCommit || "")) || approval.reboundFromCommit === approval.commit)
+        throw new Error("delegated exact-head rebind requires a distinct prior full commit hash");
+    }
     const validationEvidence = validateDelegatedValidationEvidence(approval.validationEvidence, approval.commit);
     if (state.approvals.some(item => item.commit === approval.commit)) throw new Error(`delegated approval already recorded for commit ${approval.commit}`);
     const record = {
@@ -312,6 +321,8 @@ export function appendDelegatedApproval(root = process.cwd(), approval = {}) {
       delegationId: state.delegationId,
       episode: approvalEpisode || scopedEpisode || null,
       commit: approval.commit,
+      approvalKind,
+      ...(approvalKind === "exact-head-rebind" ? { reboundFromCommit: String(approval.reboundFromCommit).toLowerCase() } : {}),
       reason: String(approval.reason || state.reason).trim(),
       timestamp: approval.timestamp || isoNow(),
       affectedProtectedState: approval.affectedProtectedState,
@@ -319,7 +330,7 @@ export function appendDelegatedApproval(root = process.cwd(), approval = {}) {
       grantedCapabilities: normalizeCapabilities(state.capabilities),
       recoveryCapabilities: normalizeCapabilities(state.capabilities)
         .filter(capability => capability === PRODUCTION_RECOVERY_CAPABILITY),
-      sourceHash: sha({ commit: approval.commit, affectedProtectedState: approval.affectedProtectedState, validationEvidence, grantedCapabilities: normalizeCapabilities(state.capabilities), recoveryCapabilities: normalizeCapabilities(state.capabilities).filter(capability => capability === PRODUCTION_RECOVERY_CAPABILITY) }),
+      sourceHash: sha({ commit: approval.commit, approvalKind, reboundFromCommit: approvalKind === "exact-head-rebind" ? String(approval.reboundFromCommit).toLowerCase() : null, affectedProtectedState: approval.affectedProtectedState, validationEvidence, grantedCapabilities: normalizeCapabilities(state.capabilities), recoveryCapabilities: normalizeCapabilities(state.capabilities).filter(capability => capability === PRODUCTION_RECOVERY_CAPABILITY) }),
     };
     state.approvals.push(record);
     atomicWrite(stateFile(root), state);

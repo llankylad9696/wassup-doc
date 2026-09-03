@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {activateBuildDelegation,appendDelegatedApproval,assertNoActiveBuildDelegation,authorizeMediaReviewTransmission,autoRevokeOnBuildCompletion,mediaReviewTransmissionAuthority,readBuildDelegation,revokeMediaReviewTransmission,validateDelegatedValidationEvidence} from "./lib/build_delegation.mjs";
-import {delegatedProtectedFileHashes,resolveGateAuthority} from "./lib/gate_integrity.mjs";
+import {classifyDelegatedGateReapproval,delegatedProtectedFileHashes,resolveGateAuthority} from "./lib/gate_integrity.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"build-delegation-"));
@@ -16,6 +16,10 @@ const protectedHashFixture=delegatedProtectedFileHashes(
   {"build/tools/refresh_provider_limits.mjs":"auto-hash","build/tools/lib/gate_integrity.mjs":"hardcoded-hash"},
 );
 assert.deepEqual(protectedHashFixture,{"build/tools/lib/gate_integrity.mjs":"hardcoded-hash"},"delegated evidence binds HARDCODED drift while AUTO-tier files retain their separate integrity path");
+assert.equal(classifyDelegatedGateReapproval({priorCommit:"a".repeat(40),commit:"b".repeat(40),affectedGateState:["build/tools/lib/gate_integrity.mjs"]}),"protected-drift-repin","real gate drift retains the ordinary delegated re-pin path");
+assert.equal(classifyDelegatedGateReapproval({priorCommit:"a".repeat(40),commit:"b".repeat(40),affectedGateState:[],priorIsAncestor:true}),"exact-head-rebind","an evidence-only descendant HEAD can be classified without fabricating gate drift");
+assert.throws(()=>classifyDelegatedGateReapproval({priorCommit:"a".repeat(40),commit:"a".repeat(40),affectedGateState:[],priorIsAncestor:true}),/new committed exact HEAD/,"same-commit delegated reapproval remains forbidden");
+assert.throws(()=>classifyDelegatedGateReapproval({priorCommit:"a".repeat(40),commit:"b".repeat(40),affectedGateState:[],priorIsAncestor:false}),/ancestor/,"unrelated commit lineage cannot use exact-head rebind");
 try {
   assert.throws(()=>resolveGateAuthority({root,actor:"agent",reapprove:true,interactive:false}),/no active user-delegated build authority/,"agent approval fails without delegation");
   const limitedRoot=fs.mkdtempSync(path.join(os.tmpdir(),"build-delegation-limited-"));
@@ -79,6 +83,14 @@ try {
   assert.throws(()=>appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,commit:validationEvidence.commit,episode:otherEpisode,affectedProtectedState:[{file:"other",before:null,after:"new"}],validationEvidence}),/scoped to EP\d{3}, not EP\d{3}/,"delegated approval cannot cross its episode scope");
   assert.throws(()=>appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,commit:validationEvidence.commit,affectedProtectedState:[{file:"other",before:null,after:"new"}],validationEvidence:{...validationEvidence,status:"failed"}}),/not marked passed/,"failed validation cannot authorize a delegated re-pin");
   assert.throws(()=>appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,commit:validationEvidence.commit,affectedProtectedState:[{file:"other",before:null,after:"new"}],validationEvidence:{...validationEvidence,commit:"fedcba9876543210fedcba9876543210fedcba98"}}),/does not match/,"validation for another commit cannot authorize a delegated re-pin");
+  assert.throws(()=>appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,commit:validationEvidence.commit,approvalKind:"protected-drift-repin",affectedProtectedState:[],validationEvidence}),/must name changed protected state/,"ordinary delegated repins cannot relabel a no-drift commit as protected drift");
+  const rebindCommit="1111111111111111111111111111111111111111";
+  const rebindEvidence={...validationEvidence,commit:rebindCommit};
+  const rebind=appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,episode,commit:rebindCommit,approvalKind:"exact-head-rebind",reboundFromCommit:validationEvidence.commit,reason:"Commit-only qualification evidence advanced HEAD without changing protected bytes.",affectedProtectedState:[],validationEvidence:rebindEvidence});
+  assert.equal(rebind.approvalKind,"exact-head-rebind");
+  assert.equal(rebind.reboundFromCommit,validationEvidence.commit);
+  assert.deepEqual(rebind.affectedProtectedState,[]);
+  assert.throws(()=>appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,commit:"2222222222222222222222222222222222222222",approvalKind:"exact-head-rebind",reboundFromCommit:rebindCommit,affectedProtectedState:[{file:"x",before:"a",after:"b"}],validationEvidence:{...validationEvidence,commit:"2222222222222222222222222222222222222222"}}),/cannot claim protected drift/,"exact-head rebind audit records cannot conceal protected drift");
   const approval=appendDelegatedApproval(root,{actor:"agent",authority:"delegated-by-user",delegationId:state.delegationId,episode,commit:validationEvidence.commit,reason:"A real protected baseline change was committed and validated.",affectedProtectedState:[{file:"build/tools/lib/gate_integrity.mjs",before:"old",after:"new"}],validationEvidence});
   assert.equal(approval.actor,"agent"); assert.equal(approval.authority,"delegated-by-user"); assert.equal(approval.delegationId,state.delegationId);
   assert.deepEqual(approval.recoveryCapabilities,[],"gate-repin approval records no production-recovery capability unless it was explicitly delegated");
