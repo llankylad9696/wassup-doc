@@ -10,7 +10,8 @@ import {prepareRuntimePreservingReleaseWorkspace} from "./prepare_runtime_preser
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const fixtureEpisode = `EP${String(742)}`;
 const releaseFixtureEpisode = `EP${String(900)}`;
-const preservedInput = "assets/final-narration.mp3";
+const preservedInput = "assets/history/selected-source.mp4";
+const unselectedHistoryBlob = "assets/history/unselected-large.mp4";
 const put = (root, relative, bytes) => {
   const file = path.join(root, ...relative.split("/"));
   fs.mkdirSync(path.dirname(file), {recursive: true});
@@ -63,6 +64,7 @@ try {
   put(legacy, `scripts/${fixtureEpisode}/script.md`, "real script\n");
   put(legacy, "assets/history/_review/selections.json", "{\"status\":\"INCOMPLETE\"}\n");
   put(legacy, preservedInput, Buffer.from([0,255,17,33,128,64,1,2,3]));
+  put(legacy, unselectedHistoryBlob, Buffer.alloc(2 * 1024 * 1024, 7));
   put(legacy, `videos/${fixtureEpisode}/build/transcript/audio.json`, "{\"text\":\"real\"}\n");
   const legacyProfileSha = sha(path.join(legacy, "production/CHANNEL_PROFILE.md"));
   const legacyRuntimeSha = sha(path.join(legacy, "production/jobs/real/job.json"));
@@ -70,6 +72,7 @@ try {
   const legacyStageSha = sha(path.join(legacy, "build/stage_journal.json"));
   const legacyHistorySha = sha(path.join(legacy, "assets/history/_review/selections.json"));
   const preservedInputSha = sha(path.join(legacy, preservedInput));
+  const unselectedHistoryBlobSha = sha(path.join(legacy, unselectedHistoryBlob));
   const legacyEngineSha = sha(path.join(legacy, "build/tools/engine.mjs"));
 
   const plan = prepareRuntimePreservingReleaseWorkspace({engineRoot: engine, sourceRoot: legacy, destinationRoot: destination, releaseSha, episode: fixtureEpisode});
@@ -101,6 +104,8 @@ try {
   assert(freshPlan.freshProductionResetRoots.includes("production/jobs"));
   assert.equal(freshPlan.legacySnapshotRoot, "build/release_preserved_legacy_state");
   assert.deepEqual(freshPlan.preserveInputs, [preservedInput], "additional input preservation is explicit and channel-neutral");
+  assert.equal(freshPlan.referencedAssetBlobCount, 1, "fresh migration references but does not copy unselected history blobs");
+  assert.equal(freshPlan.referencedAssetBlobBytes, 2 * 1024 * 1024);
 
   const fresh = prepareRuntimePreservingReleaseWorkspace({engineRoot: engine, sourceRoot: legacy, destinationRoot: freshDestination, releaseSha, episode: fixtureEpisode, freshProduction: true, preserveInputs:[preservedInput], apply: true});
   const archive = path.join(freshDestination, ...fresh.legacySnapshot.root.split("/"));
@@ -126,7 +131,12 @@ try {
   assert.equal(sha(path.join(archive, `production/reservations/${fixtureEpisode}/reservation.json`)), legacyReservationSha, "legacy reservation bytes remain auditable in the historical snapshot");
   assert.equal(sha(path.join(archive, "build/stage_journal.json")), legacyStageSha, "legacy stage bytes remain auditable in the historical snapshot");
   assert.equal(sha(path.join(archive, "assets/history/_review/selections.json")), legacyHistorySha, "legacy asset-history bytes remain auditable in the historical snapshot");
-  assert.equal(sha(path.join(archive, preservedInput)), preservedInputSha, "explicit root-level binary input is archived byte-exact without copying the whole asset tree");
+  assert.equal(sha(path.join(archive, preservedInput)), preservedInputSha, "explicitly selected history input is archived byte-exact");
+  assert.equal(fs.existsSync(path.join(archive, unselectedHistoryBlob)), false, "unselected large history blob must not be copied into fresh historical snapshot");
+  const blobIndex = JSON.parse(fs.readFileSync(path.join(archive, "_asset_blob_references.json"), "utf8"));
+  assert.equal(blobIndex.fileCount, 1);
+  assert.equal(blobIndex.entries[0].path, unselectedHistoryBlob);
+  assert.equal(blobIndex.entries[0].sha256, unselectedHistoryBlobSha, "non-copying history reference binds omitted bytes exactly");
   assert.equal(fs.existsSync(path.join(archive, `scripts/${fixtureEpisode}/script.md`)), true, "legacy episode outputs remain auditable in the historical snapshot");
   assert.equal(JSON.parse(fs.readFileSync(path.join(freshDestination, "build/runtime/protected_validation_evidence.json"))).commit, releaseSha, "fresh release keeps only final-engine runtime authority live");
 
@@ -139,7 +149,7 @@ try {
     assert.throws(() => prepareRuntimePreservingReleaseWorkspace({engineRoot: engine, sourceRoot: legacy, destinationRoot: path.join(base, "escape-dest"), releaseSha, episode: fixtureEpisode}), /symbolic link|escapes source root/);
   }
 
-  console.log("runtime-preserving release workspace: PASS (default exact overlay + opt-in fresh-production archival isolation, byte-exact legacy preservation, dirty legacy source excluded)");
+  console.log("runtime-preserving release workspace: PASS (default exact overlay + fresh selective history metadata/archive, hash-indexed bulk blobs, explicit input exactness, dirty legacy source excluded)");
 } finally {
   // Deliberately leave no production or repository state behind; this fixture lives only in OS temp.
   try { runGitSafe(engine, ["worktree", "remove", "--force", destination]); } catch {}

@@ -7,6 +7,7 @@ import {fileURLToPath} from "node:url";
 
 const SHA40 = /^[a-f0-9]{40}$/i;
 const LEGACY_SNAPSHOT_ROOT = "build/release_preserved_legacy_state";
+const HISTORY_METADATA_EXTENSIONS = new Set([".json", ".jsonl", ".md", ".txt", ".csv", ".sqlite", ".sqlite3"]);
 const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 const canonical = value => `${JSON.stringify(value, null, 2)}\n`;
 
@@ -115,8 +116,12 @@ function walkFiles(root, relative, rows) {
 }
 
 export function snapshotPreserved(root, episode, options = {}) {
+  return snapshotRoots(root, preservedRoots(episode, options));
+}
+
+function snapshotRoots(root, roots) {
   const rows = [];
-  for (const relative of preservedRoots(episode, options)) walkFiles(root, relative, rows);
+  for (const relative of roots) walkFiles(root, relative, rows);
   rows.sort((a, b) => a.path.localeCompare(b.path));
   return rows;
 }
@@ -142,12 +147,30 @@ function snapshotExplicitPreservedInputs(root, preserveInputs = []) {
   return {paths: normalized, rows};
 }
 
-function snapshotReleasePreservedState(root, episode, {copyEnv = false, preserveInputs = []} = {}) {
-  const standard = snapshotPreserved(root, episode, {copyEnv});
+function snapshotReleasePreservedState(root, episode, {copyEnv = false, preserveInputs = [], freshProduction = false} = {}) {
+  const roots = preservedRoots(episode, {copyEnv});
+  const standard = freshProduction
+    ? snapshotRoots(root, roots.filter(relative => relative !== "assets/history"))
+    : snapshotRoots(root, roots);
   const explicit = snapshotExplicitPreservedInputs(root, preserveInputs);
   const byPath = new Map(standard.map(row => [row.path, row]));
+  let assetBlobReferences = [];
+  if (freshProduction) {
+    const history = [];
+    walkFiles(root, "assets/history", history);
+    const selected = new Set(explicit.paths);
+    for (const row of history) {
+      if (HISTORY_METADATA_EXTENSIONS.has(path.extname(row.path).toLowerCase())) byPath.set(row.path, row);
+      else if (!selected.has(row.path)) assetBlobReferences.push(row);
+    }
+    assetBlobReferences.sort((a, b) => a.path.localeCompare(b.path));
+  }
   for (const row of explicit.rows) byPath.set(row.path, row);
-  return {paths: explicit.paths, rows: [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path))};
+  return {
+    paths: explicit.paths,
+    rows: [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path)),
+    assetBlobReferences,
+  };
 }
 
 function isPreserved(relative, roots) {
@@ -199,6 +222,30 @@ function copyLegacySnapshot(sourceRoot, destinationRoot, rows, archiveRelative =
   const normalized = archived.map(row => ({...row, path: row.path.startsWith(prefix) ? row.path.slice(prefix.length) : row.path})).sort((a, b) => a.path.localeCompare(b.path));
   if (canonical(normalized) !== canonical(rows)) throw new Error("legacy snapshot does not exactly reproduce preserved source state");
   return {root: normalize(archiveRelative), fileCount: normalized.length, stateDigest: sha256(Buffer.from(canonical(normalized)))};
+}
+
+function writeLegacyAssetBlobReferences(sourceRoot, destinationRoot, references, archiveRelative = LEGACY_SNAPSHOT_ROOT) {
+  if (!references.length) return null;
+  const doc = {
+    schemaVersion: 1,
+    kind: "legacy-asset-blob-reference-index",
+    sourceRoot,
+    sourceUnchangedRequired: true,
+    fileCount: references.length,
+    totalBytes: references.reduce((sum, row) => sum + Number(row.bytes || 0), 0),
+    entries: references,
+    truthBoundary: "These legacy asset blobs remain only in the unchanged source workspace and were not copied into the fresh release. Each entry binds the source-relative path, byte length, and SHA-256 so later audit can verify the referenced bytes without making them active release assets.",
+  };
+  const relative = `${normalize(archiveRelative)}/_asset_blob_references.json`;
+  const file = path.join(destinationRoot, ...relative.split("/"));
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  fs.writeFileSync(file, canonical(doc), {flag: "wx"});
+  return {
+    path: relative,
+    fileCount: doc.fileCount,
+    totalBytes: doc.totalBytes,
+    sha256: sha256(fs.readFileSync(file)),
+  };
 }
 
 function clearFreshProductionLiveState(destinationRoot, episode) {
@@ -286,9 +333,10 @@ export function prepareRuntimePreservingReleaseWorkspace({
   const liveRoots = freshProduction ? freshProductionLiveRoots({copyEnv}) : roots;
   const resetRoots = freshProduction ? freshProductionResetRoots(episode) : [];
   const authority = finalEngineAuthority(engineRoot, releaseSha);
-  const releaseState = snapshotReleasePreservedState(sourceRoot, episode, {copyEnv, preserveInputs});
+  const releaseState = snapshotReleasePreservedState(sourceRoot, episode, {copyEnv, preserveInputs, freshProduction});
   preserveInputs = releaseState.paths;
   const sourceBefore = releaseState.rows;
+  const assetBlobReferences = releaseState.assetBlobReferences;
   const sourceDigest = sha256(Buffer.from(canonical(sourceBefore)));
   const sourceStatus = gitStatusRows(sourceRoot);
   const statusPreserveRoots = [...roots, ...preserveInputs];
@@ -304,12 +352,18 @@ export function prepareRuntimePreservingReleaseWorkspace({
     destinationRoot,
     episode,
     releaseSha,
-    preserveRoots: roots,
+    preserveRoots: freshProduction ? roots.filter(relative => relative !== "assets/history") : roots,
     freshProduction,
     livePreserveRoots: liveRoots,
     freshProductionResetRoots: resetRoots,
     legacySnapshotRoot: freshProduction ? LEGACY_SNAPSHOT_ROOT : null,
     preserveInputs,
+    ...(freshProduction ? {
+      historyMetadataExtensions: [...HISTORY_METADATA_EXTENSIONS].sort(),
+      referencedAssetBlobCount: assetBlobReferences.length,
+      referencedAssetBlobBytes: assetBlobReferences.reduce((sum, row) => sum + Number(row.bytes || 0), 0),
+      referencedAssetBlobDigest: sha256(Buffer.from(canonical(assetBlobReferences))),
+    } : {}),
     preservedFileCount: sourceBefore.length,
     preservedStateDigest: sourceDigest,
     dirtyLegacyEnginePaths: dirtyEnginePaths,
@@ -318,7 +372,7 @@ export function prepareRuntimePreservingReleaseWorkspace({
     finalEngineAuthority: authority,
     copyEnv,
     truthBoundary: freshProduction
-      ? "Creates a side-by-side exact-release engine workspace and preserves the enumerated legacy state plus explicitly named source-contained input files byte-for-byte in a non-active historical snapshot. It clears release-checkout lifecycle paths that could look like active prior work, overlays no legacy channel/production/episode state into those live namespaces, and leaves the pristine exact-release channel profile/intelligence in place so fresh ProfilePack initialization can author live channel provenance through its normal tracked-baseline contract. Engine-owned build/runtime maintenance remains at the exact release unless separately overlaid by final-engine authority. Explicit preserved inputs remain non-active; only an explicitly requested environment file may also be copied live. It never upgrades the legacy workspace in place and is not production proof or transmission authorization."
+      ? "Creates a side-by-side exact-release engine workspace and preserves required legacy runtime/evidence state plus explicitly named source-contained input files byte-for-byte in a non-active historical snapshot. Bulk assets/history media blobs are not duplicated by default: audit metadata is copied, while omitted blobs are cryptographically indexed back to the unchanged source workspace. It clears release-checkout lifecycle paths that could look like active prior work, overlays no legacy channel/production/episode state into those live namespaces, and leaves the pristine exact-release channel profile/intelligence in place so fresh ProfilePack initialization can author live channel provenance through its normal tracked-baseline contract. Explicit preserved inputs remain non-active; only an explicitly requested environment file may also be copied live. It never upgrades the legacy workspace in place and is not production proof or transmission authorization."
       : "Creates a side-by-side exact-release engine workspace and overlays only enumerated channel/runtime/episode state. It never upgrades the legacy workspace in place and is not production proof or transmission authorization.",
   };
   if (!apply) return plan;
@@ -331,11 +385,16 @@ export function prepareRuntimePreservingReleaseWorkspace({
 
   let legacySnapshot = null;
   if (freshProduction) legacySnapshot = copyLegacySnapshot(sourceRoot, destinationRoot, sourceBefore);
+  const assetBlobReferenceIndex = freshProduction
+    ? writeLegacyAssetBlobReferences(sourceRoot, destinationRoot, assetBlobReferences)
+    : null;
   const clearedLiveState = freshProduction ? clearFreshProductionLiveState(destinationRoot, episode) : [];
   const liveRows = sourceBefore.filter(row => isPreserved(row.path, liveRoots));
   copyPreserved(sourceRoot, destinationRoot, liveRoots, liveRows);
-  const sourceAfter = snapshotReleasePreservedState(sourceRoot, episode, {copyEnv, preserveInputs}).rows;
+  const sourceAfterState = snapshotReleasePreservedState(sourceRoot, episode, {copyEnv, preserveInputs, freshProduction});
+  const sourceAfter = sourceAfterState.rows;
   if (sha256(Buffer.from(canonical(sourceAfter))) !== sourceDigest) throw new Error("legacy source state changed during migration");
+  if (freshProduction && canonical(sourceAfterState.assetBlobReferences) !== canonical(assetBlobReferences)) throw new Error("legacy referenced asset blobs changed during migration");
   const destinationRows = snapshotPreserved(destinationRoot, episode, {copyEnv});
   if (!freshProduction && sha256(Buffer.from(canonical(destinationRows))) !== sourceDigest) throw new Error("destination preserved-state digest does not equal source");
   if (freshProduction && legacySnapshot?.stateDigest !== sourceDigest) throw new Error("destination legacy snapshot digest does not equal source");
@@ -356,6 +415,7 @@ export function prepareRuntimePreservingReleaseWorkspace({
     destinationHead: destHead,
     destinationPreservedStateDigest: sourceDigest,
     ...(freshProduction ? {legacySnapshot} : {}),
+    ...(freshProduction && assetBlobReferenceIndex ? {assetBlobReferenceIndex} : {}),
     ...(freshProduction ? {clearedLiveState} : {}),
     migrationReceiptExcludedFromCopiedStateDigest: true,
     finalEngineAuthorityOverrides: authority.files,
