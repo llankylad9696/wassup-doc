@@ -2074,14 +2074,15 @@ async function applySelections() {
       if (transfer.detectedKind === "image" && /\.pdf$/i.test(job.dest)) job.dest = job.dest.replace(/\.pdf$/i, ".jpg");
       let actualMedia = {};
       if (transfer.detectedKind === "image") {
-        const meta = await sharp(staged).metadata();
+        const stagedNative = nativeMediaReadPath(staged);
+        const meta = await sharp(stagedNative).metadata();
         if (!meta.width || !meta.height) throw new Error(`${job.item.name}: downloaded image has no decodable dimensions`);
         // DEFENSE IN DEPTH, DELIBERATELY RETAINED. The same floor is now enforced before selection
         // (lib/candidate_eligibility.mjs) and at review/apply validation from candidate metadata --
         // but metadata is the PROVIDER's claim about the file, and this is the only place the real
         // decoded pixels are measured. It uses the one shared definition so the two can never drift.
         const minimum=requiredImageMinWidth(job.item,job.selected);if(meta.width<minimum)throw new Error(`${job.item.name}: image width ${meta.width}px is below planned minimum ${minimum}px`);
-        const png=Boolean(meta.hasAlpha)||/svg|png|webp/i.test(meta.format||"");const normalized=`${staged}.normalized.${png?"png":"jpg"}`;let pipeline=sharp(staged).rotate();pipeline=png?pipeline.png({compressionLevel:9}):pipeline.jpeg({quality:94,mozjpeg:true});await pipeline.toFile(normalized);fs.rmSync(staged,{force:true});job.dest=job.dest.replace(/\.[^.]+$/,`.${png?"png":"jpg"}`);job.staged=normalized;actualMedia={kind:"image",width:meta.width,height:meta.height,format:png?"png":"jpeg"};
+        const png=Boolean(meta.hasAlpha)||/svg|png|webp/i.test(meta.format||"");const normalized=`${staged}.normalized.${png?"png":"jpg"}`;let pipeline=sharp(stagedNative).rotate();pipeline=png?pipeline.png({compressionLevel:9}):pipeline.jpeg({quality:94,mozjpeg:true});await pipeline.toFile(nativeMediaReadPath(normalized));fs.rmSync(staged,{force:true});job.dest=job.dest.replace(/\.[^.]+$/,`.${png?"png":"jpg"}`);job.staged=normalized;actualMedia={kind:"image",width:meta.width,height:meta.height,format:png?"png":"jpeg"};
       } else if (["video","audio"].includes(transfer.detectedKind)) {
         const probe = spawnSync("ffprobe",["-v","error","-show_entries","format=duration:stream=codec_type,codec_name,width,height","-of","json",staged],{encoding:"utf8", timeout:PROBE_TIMEOUT_MS});
         if (probe.status !== 0) throw new Error(`${job.item.name}: ffprobe rejected downloaded ${job.selected.mediaType}: ${(probe.stderr || probe.error?.message || "").slice(-400)}`);
