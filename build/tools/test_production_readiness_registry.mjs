@@ -112,7 +112,7 @@ assert.match(migration, /TwelveLabs is \*\*not a current production route\*\*/i,
 assert.doesNotMatch(migration, /wired as tier-2 arbitration/i, "stale TwelveLabs production-wired wording must not return");
 
 const afterV1 = read("AFTER_AUTONOMY_V1.md");
-assert.match(afterV1, /explicitly activated the\s+smallest operator UI, ProfilePack\/new-channel proof contract and channel performance-learning loop/i, "post-V1 roadmap must record the user's explicit Phase-2 whole-goal exception without activating unrelated architecture");
+assert.match(afterV1, /explicitly activated the\s+smallest operator UI, reusable ProfilePack canary\/mechanism contract and channel performance-learning loop/i, "post-V1 roadmap must record the user's explicit Phase-2 whole-goal exception without reviving a new-real-channel final requirement");
 assert.match(afterV1, /No new architectural work without evidence from a failing fixture or a real canary/i, "deferred capabilities require a failing fixture or measured canary, not speculative installation");
 const phase2 = read("build/audit/PHASE2_OPERATOR_ARCHITECTURE.md");
 assert.match(phase2, /loopback-only HTTP\/browser projection/i, "Phase-2 UI must remain loopback-only rather than becoming a remote control plane");

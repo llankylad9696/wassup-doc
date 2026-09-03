@@ -4,8 +4,8 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {evaluateProfilePackRealCanary, PROFILE_PACK_RECEIPT, validateProfilePackReceipt} from "./profile_pack.mjs";
 
-export const PROFILE_PACK_ACCEPTANCE_KIND = "profilepack-new-channel-real-proof";
-export const PROFILE_PACK_ACCEPTANCE_RELATIVE = "build/runtime/acceptance/build1-goal/profilepack-new-channel-real.json";
+export const PROFILE_PACK_ACCEPTANCE_KIND = "profilepack-real-canary-mechanism";
+export const PROFILE_PACK_ACCEPTANCE_RELATIVE = "build/runtime/acceptance/profilepack-real-canary.json";
 
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const norm = value => String(value || "").replaceAll("\\", "/");
@@ -39,7 +39,7 @@ function completedJobEvidence(root, jobId) {
   return {path: norm(path.relative(root, file)), sha256: sha(fs.readFileSync(file))};
 }
 
-export function verifyProfilePackNewChannelAcceptance(root, {doc, head, canaryEvaluator = evaluateProfilePackRealCanary} = {}) {
+export function verifyProfilePackCanaryAcceptance(root, {doc, head, canaryEvaluator = evaluateProfilePackRealCanary} = {}) {
   const failures = [];
   const currentHead = String(head || "").toLowerCase();
   const profile = validateProfilePackReceipt(root);
@@ -59,7 +59,7 @@ export function verifyProfilePackNewChannelAcceptance(root, {doc, head, canaryEv
   return {ok: failures.length === 0, failures, live, qualifyingJob: acceptedJob || null};
 }
 
-export function writeProfilePackNewChannelAcceptance({root = process.cwd(), head = null, canaryEvaluator = evaluateProfilePackRealCanary, now = () => new Date().toISOString()} = {}) {
+export function writeProfilePackCanaryAcceptance({root = process.cwd(), head = null, canaryEvaluator = evaluateProfilePackRealCanary, now = () => new Date().toISOString()} = {}) {
   const git = String(head || gitHead(root)).toLowerCase();
   const profile = validateProfilePackReceipt(root);
   if (!profile.ok) return {ok: false, failures: profile.errors, receipt: null};
@@ -86,9 +86,9 @@ export function writeProfilePackNewChannelAcceptance({root = process.cwd(), head
     profilePack: {channelId: profile.receipt.channelId, packId: profile.receipt.packId, packSha256: profile.receipt.packSha256},
     qualifyingJob: {jobId: selected.jobId, episode: selected.episode, contextId: selected.contextId, engineCommit: selected.engineCommit},
     acceptedAt: now(),
-    truthBoundary: "Real new-channel/ProfilePack acceptance only. Initialization, synthetic qualification, unit fixtures, or a receipt without a completed prospective real-production proof cannot satisfy this verifier.",
+    truthBoundary: "Generic ProfilePack real-canary mechanism acceptance only. This receipt is not a Build-1 terminal requirement; initialization, synthetic qualification, unit fixtures, or a receipt without a completed prospective real-production proof cannot satisfy this verifier.",
   };
-  const checked = verifyProfilePackNewChannelAcceptance(root, {doc: receipt, head: git, canaryEvaluator});
+  const checked = verifyProfilePackCanaryAcceptance(root, {doc: receipt, head: git, canaryEvaluator});
   if (!checked.ok) return {ok: false, failures: checked.failures, receipt: null};
   const file = path.join(root, ...PROFILE_PACK_ACCEPTANCE_RELATIVE.split("/"));
   atomicJson(file, receipt);

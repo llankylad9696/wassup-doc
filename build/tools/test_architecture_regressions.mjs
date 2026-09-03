@@ -267,6 +267,9 @@ assert.equal(readinessRegistry.pipeline.requiredProofBeforeProductionProven.chan
 assert.equal(Object.prototype.hasOwnProperty.call(readinessRegistry.pipeline.requiredProofBeforeProductionProven,"distinctContexts"),false,"readiness registry must not retain a real multi-context threshold");
 assert.equal(readinessRegistry.capabilities["cross-context-portability"].activation,"QUALIFICATION_ONLY_EP901_EP905","generic cross-context portability must remain qualification-only");
 assert.equal(readinessRegistry.capabilities["profilepack-new-channel-bootstrap"].activation,"GENERIC_MECHANISM_TESTED","ProfilePack remains a reusable mechanism, not a new-real-channel final gate");
+const profilePackAcceptanceSource=read("build/tools/lib/profile_pack_acceptance.mjs");
+assert(/profilepack-real-canary-mechanism/.test(profilePackAcceptanceSource)&&/build\/runtime\/acceptance\/profilepack-real-canary\.json/.test(profilePackAcceptanceSource),"optional ProfilePack canary receipt must use generic mechanism naming outside the Build-1 terminal acceptance namespace");
+assert(!/profilepack-new-channel-real-proof|profilepack-new-channel-real\.json|Real new-channel\/ProfilePack acceptance/.test(profilePackAcceptanceSource),"optional ProfilePack mechanism must not retain the retired new-real-channel proof identity");
 for(const file of ["build/tools/lib/operator_ui_adoption.mjs","build/tools/lib/operator_ui.mjs","build/tools/lib/operator_ui_acceptance.mjs","build/tools/operator_ui.mjs","build/tools/operator_ui_acceptance.mjs","build/tools/test_operator_ui.mjs","build/tools/test_operator_ui_acceptance.mjs"])
   assert(GATE_FILES_HARDCODED.includes(file),`operator UI/adoption truth boundary must remain HARDCODED-protected: ${file}`);
 

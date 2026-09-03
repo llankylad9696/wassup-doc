@@ -2,7 +2,7 @@
 
 Standing north star, recorded 2026-08-07. Most optional work here remains deferred so scope stops
 expanding faster than the system stabilises. User direction on 2026-09-02 explicitly activated the
-smallest operator UI, ProfilePack/new-channel proof contract and channel performance-learning loop
+smallest operator UI, reusable ProfilePack canary/mechanism contract and channel performance-learning loop
 as mandatory whole-goal end-state work; their truth/activation boundaries are tracked in
 `build/audit/production_readiness_registry.json`. That exception does not activate the rest of this
 roadmap.
