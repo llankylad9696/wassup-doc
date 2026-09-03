@@ -28,14 +28,26 @@ function pack(channelId="real-new-channel", name="Real New Channel") {
   return {schemaVersion:1,kind:"wassup-doc-profile-pack",packId:`${channelId}-pack-v1`,channelId,channel:{name},profileMarkdown:`# Channel profile\n\n- Name: ${name}\n- Format: evidence-led explainer\n`,intelligence,evidence:["real channel evidence is externally supplied in production; this is a contract test only"]};
 }
 
-function seedPerformance(root,doc) {
+function seedPerformance(root,doc,{platformChannelId="UCaaaaaaaaaaaaaaaaaaaaaa"}={}) {
+  const ownerRelative="production/analytics/imports/raw/owned-channel.json";
+  const ownerFile=put(root,ownerRelative,{kind:"youtube#channelListResponse",etag:"fixture-owner-response",items:[{kind:"youtube#channel",id:platformChannelId}]});
+  const ownership={kind:"youtube-data-api-owned-channel-response",path:ownerRelative,sha256:sha(fs.readFileSync(ownerFile)),request:{mine:true}};
   for(let index=1;index<=3;index++){
     const videoId=`video-${index}`, publishedAt="2026-08-01T00:00:00.000Z", observedAt="2026-08-10T00:00:00.000Z";
-    const metrics={impressions:12000+index,views:5000+index,browseCtr:0.05+index/1000,averageViewDurationSec:180+index,averagePercentageViewed:0.4,retention30s:0.7,retention60s:0.6};
-    const sourceDoc={channelId:doc.channelId,videoId,publishedAt,observedAt,metrics};
+    const metrics={impressions:12000+index,views:5000+index,browseCtr:0.05+index/1000,averageViewDurationSec:180+index};
+    const analyticsRelative=`production/analytics/imports/raw/${videoId}-analytics.json`;
+    const analyticsFile=put(root,analyticsRelative,{kind:"youtube#resultTable",columnHeaders:[{name:"video",columnType:"DIMENSION",dataType:"STRING"},{name:"views",columnType:"METRIC",dataType:"INTEGER"},{name:"averageViewDuration",columnType:"METRIC",dataType:"INTEGER"}],rows:[[videoId,metrics.views,metrics.averageViewDurationSec]]});
+    const reachRelative=`production/analytics/imports/raw/${videoId}-reach.csv`;
+    const reachFile=put(root,reachRelative,`video_id,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n${videoId},${metrics.impressions},${metrics.browseCtr}\n`);
+    const raw=[
+      {kind:"youtube-analytics-api-response",path:analyticsRelative,sha256:sha(fs.readFileSync(analyticsFile))},
+      {kind:"youtube-reporting-api-export",path:reachRelative,sha256:sha(fs.readFileSync(reachFile))},
+    ];
+    const sourceDoc={schemaVersion:1,kind:"youtube-performance-normalization",channelId:doc.channelId,platformChannelId,videoId,publishedAt,observedAt,metrics,provenance:{ownership,raw}};
     const relative=`production/analytics/imports/${videoId}.json`,file=put(root,relative,sourceDoc),sourceSha=sha(fs.readFileSync(file));
-    ingestChannelPerformance({root,observation:{schemaVersion:1,kind:"youtube-performance-observation",channelId:doc.channelId,videoId,publishedAt,observedAt,source:{kind:"youtube-analytics-export",path:relative,sha256:sourceSha},metrics}});
+    ingestChannelPerformance({root,observation:{schemaVersion:2,kind:"youtube-performance-observation",channelId:doc.channelId,platformChannelId,videoId,publishedAt,observedAt,source:{kind:"youtube-analytics-export",path:relative,sha256:sourceSha,ownership,raw},metrics}});
   }
+  return {platformChannelId,ownerRelative};
 }
 
 function gitBackedRoot() {
@@ -91,26 +103,55 @@ assert.equal(GATE_FILES_AUTO.includes("production/CHANNEL_PROFILE.md"),false,"ch
   fs.rmSync(root,{recursive:true,force:true});
 }
 
-// CTR/AVD acceptance consumes only hash-bound canonical import files, requires >=3 mature videos,
-// and revalidates raw source bytes at acceptance time rather than trusting the ledger cache.
+// Regression: a caller-authored normalized JSON file is not first-party analytics provenance.
+// Before the provenance boundary fix, three such untracked files were sufficient to mint acceptance.
+{
+  const root=gitBackedRoot(), doc=pack(); initializeProfilePackWorkspace({root,pack:doc});
+  let rejectedAtIngest=false;
+  for(let index=1;index<=3;index++){
+    const videoId=`legacy-video-${index}`, publishedAt="2026-08-01T00:00:00.000Z", observedAt="2026-08-10T00:00:00.000Z";
+    const metrics={impressions:12000+index,views:5000+index,browseCtr:0.05+index/1000,averageViewDurationSec:180+index};
+    const sourceDoc={channelId:doc.channelId,videoId,publishedAt,observedAt,metrics};
+    const relative=`production/analytics/imports/${videoId}.json`,file=put(root,relative,sourceDoc),sourceSha=sha(fs.readFileSync(file));
+    try {
+      ingestChannelPerformance({root,observation:{schemaVersion:1,kind:"youtube-performance-observation",channelId:doc.channelId,videoId,publishedAt,observedAt,source:{kind:"youtube-analytics-export",path:relative,sha256:sourceSha},metrics}});
+    } catch (error) {
+      rejectedAtIngest=/provenance|platform|schema/i.test(String(error?.message||error));
+      if(!rejectedAtIngest) throw error;
+      break;
+    }
+  }
+  if(!rejectedAtIngest) assert.equal(evaluateChannelPerformanceAcceptance({root}).eligible,false,"caller-authored normalized JSON without raw first-party provenance/owned UC binding must never satisfy CTR/AVD acceptance");
+  fs.rmSync(root,{recursive:true,force:true});
+}
+
+// CTR/AVD acceptance consumes a hash-bound normalization plus retained raw first-party bytes,
+// requires one OAuth-owned UC channel across >=3 mature videos, and revalidates all of it at acceptance.
 {
   const root=gitBackedRoot(), doc=pack("grocery-verdict","Grocery Verdict"); initializeProfilePackWorkspace({root,pack:doc});
   const head=String(git(root,"rev-parse","HEAD").stdout).trim().toLowerCase();
-  seedPerformance(root,doc);
+  const {platformChannelId,ownerRelative}=seedPerformance(root,doc);
   const live=evaluateChannelPerformanceAcceptance({root});
   assert.equal(live.eligible,true,live.failures.join("; "));
   assert.equal(live.channelName,"Grocery Verdict");
   assert.equal(live.videoIds.length,3);
+  assert.equal(live.platformChannelId,platformChannelId,"acceptance projects the raw OAuth-owned UC identity separately from the local ProfilePack channel id");
   const accepted=writeChannelPerformanceAcceptance({root,head});
   assert.equal(accepted.ok,true,accepted.failures?.join("; "));
   assert.equal(accepted.receipt.productionProven,false);
+  assert.equal(accepted.receipt.platformChannelId,platformChannelId);
+  assert.equal(accepted.receipt.evidence.some(row=>row.path===ownerRelative),true,"acceptance receipt retains the owned-channel first-party response hash");
+  assert.equal(accepted.receipt.evidence.some(row=>row.path.endsWith("video-1-reach.csv")),true,"acceptance receipt retains raw metric provenance, not only normalized JSON");
   assert.equal(verifyChannelPerformanceAcceptance(root,{doc:accepted.receipt,head}).ok,true);
   assert.equal(validateBuild1AcceptanceReceipt(root,CHANNEL_PERFORMANCE_ACCEPTANCE_RELATIVE,{kind:"ctr-avd-learning-integration",head}).ok,true,"real-input performance evidence must be reachable by the whole-goal deterministic verifier");
   assert.equal(git(root,"add","production/analytics/imports/video-2.json").status,0);
-  assert.equal(evaluateChannelPerformanceAcceptance({root}).eligible,false,"a staged/tracked analytics fixture cannot masquerade as an external real-input export");
+  assert.equal(evaluateChannelPerformanceAcceptance({root}).eligible,false,"a staged/tracked analytics normalization cannot masquerade as an external real-input import");
   assert.equal(git(root,"reset","--","production/analytics/imports/video-2.json").status,0);
-  fs.appendFileSync(path.join(root,"production/analytics/imports/video-1.json")," ");
-  assert.equal(verifyChannelPerformanceAcceptance(root,{doc:accepted.receipt,head}).ok,false,"source-byte tampering after ingestion revokes CTR/AVD acceptance");
+  assert.equal(git(root,"add","production/analytics/imports/raw/video-2-reach.csv").status,0);
+  assert.equal(evaluateChannelPerformanceAcceptance({root}).eligible,false,"Git-tracked raw provenance cannot satisfy the external first-party input boundary");
+  assert.equal(git(root,"reset","--","production/analytics/imports/raw/video-2-reach.csv").status,0);
+  fs.appendFileSync(path.join(root,"production/analytics/imports/raw/video-1-reach.csv"),"tamper\n");
+  assert.equal(verifyChannelPerformanceAcceptance(root,{doc:accepted.receipt,head}).ok,false,"raw first-party source-byte tampering after ingestion revokes CTR/AVD acceptance");
   fs.rmSync(root,{recursive:true,force:true});
 }
 

@@ -71,17 +71,21 @@ becomes eligible only when a completed real production-proof job embeds the same
 channel-profile hash, and channel-intelligence hash as the ProfilePack receipt. `profilepack:accept`
 then writes the whole-goal receipt only when such a qualifying real canary is bound to current HEAD.
 
-`build/tools/lib/channel_performance_learning.mjs` ingests only hash-bound normalized JSON YouTube
-analytics exports whose identity and metric values exactly match the typed observation and whose
-`channelId` matches the active ProfilePack. It keeps one channel-owned durable ledger, reduces the
-latest observation per video under the existing 10k-impressions-or-7-days / >=3-video sample rule,
-reports CTR, raw AVD, APV and early-retention evidence, and emits an advisory future-decision context.
-It never mutates the creative contract automatically. `performance:accept:status` / `performance:accept`
-add the real-input whole-goal boundary: every accepted latest observation must remain hash-valid,
-come from an approved YouTube Analytics/Studio import under `production/analytics/imports/`, and the
-cohort must contain at least three mature videos with measured Browse CTR and average view duration.
-The deterministic verifier re-runs source validation, reduction and advisory decision consumption;
-unit fixtures or a self-authored PASS JSON cannot satisfy the live whole-goal row.
+`build/tools/lib/channel_performance_learning.mjs` ingests only versioned hash-bound normalizations
+whose submitted metric values are re-derived from retained raw first-party YouTube Analytics/Reporting
+responses or Studio exports. Every observation keeps the workspace-local ProfilePack `channelId` and a
+separate OAuth-owned YouTube `UC...` platform identity, proven offline from a hash-bound retained
+`channels.list(mine=true)` response; OAuth tokens and client secrets are never embedded in evidence.
+It keeps one channel-owned durable ledger, reduces the latest observation per video under the existing
+10k-impressions-or-7-days / >=3-video sample rule, reports CTR, raw AVD, APV and early-retention evidence,
+and emits an advisory future-decision context. It never mutates the creative contract automatically.
+`performance:accept:status` / `performance:accept` add the real-input whole-goal boundary: normalized
+imports must remain under `production/analytics/imports/`, retained raw/ownership bytes under
+`production/analytics/imports/raw/`, all must remain untracked/hash-valid, the cohort must share one
+owned UC identity, and at least three mature videos must have measured Browse CTR and average view
+duration. The deterministic verifier re-runs raw-source derivation, ownership binding, reduction and
+advisory decision consumption without a live network; unit fixtures, normalized-only JSON, or a
+self-authored PASS receipt cannot satisfy the live whole-goal row.
 
 ## Implemented Phase-2 UI shape
 

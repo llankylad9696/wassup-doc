@@ -117,45 +117,80 @@ function pack(channelId = "phase2-channel", name = "Phase 2 Channel") {
   fs.rmSync(malformed, {recursive: true, force: true});
 }
 
-// Channel performance: every metric row is bound to an exact source export and active ProfilePack;
-// latest observations are reduced per video, cross-channel rows cannot enter or be consumed, and
-// recommendations remain advisory until the adoption gate is cleared.
+// Channel performance: every metric row is re-derived from retained raw first-party bytes, bound to
+// one OAuth-owned UC channel plus the active local ProfilePack, and remains advisory/cross-channel safe.
 {
   const root = engineRoot(), doc = pack();
   initializeProfilePackWorkspace({root, pack: doc});
+  const platformChannelId = "UCaaaaaaaaaaaaaaaaaaaaaa";
+  const ownerRel = "production/analytics/raw/owned-channel.json";
+  const ownerFile = put(root, ownerRel, {kind: "youtube#channelListResponse", items: [{kind: "youtube#channel", id: platformChannelId}]});
+  const ownership = {kind: "youtube-data-api-owned-channel-response", path: ownerRel, sha256: sha(fs.readFileSync(ownerFile)), request: {mine: true}};
   const observation = (index, overrides = {}) => {
-    const sourceRel = `production/analytics/raw/video-${index}.json`;
     const base = {
-      schemaVersion: 1, kind: "youtube-performance-observation", channelId: doc.channelId,
+      schemaVersion: 2, kind: "youtube-performance-observation", channelId: doc.channelId, platformChannelId,
       videoId: `video-${index}`, publishedAt: "2026-08-01T00:00:00.000Z", observedAt: "2026-08-10T00:00:00.000Z",
-      metrics: {impressions: 12000, views: 4000, browseCtr: 0.04, averageViewDurationSec: 240, averagePercentageViewed: 0.30, retention30s: 0.58, retention60s: 0.49},
+      metrics: {impressions: 12000, views: 4000, browseCtr: 0.04, averageViewDurationSec: 240},
     };
-    const evidence = {channelId: base.channelId, videoId: base.videoId, publishedAt: base.publishedAt, observedAt: base.observedAt, metrics: base.metrics};
-    const source = put(root, sourceRel, evidence);
-    return {...base, source: {kind: "youtube-analytics-export", path: sourceRel, sha256: sha(fs.readFileSync(source))}, ...overrides};
+    const analyticsRel = `production/analytics/raw/video-${index}-analytics.json`;
+    const analytics = put(root, analyticsRel, {kind: "youtube#resultTable", columnHeaders: [{name: "video"}, {name: "views"}, {name: "averageViewDuration"}], rows: [[base.videoId, base.metrics.views, base.metrics.averageViewDurationSec]]});
+    const reachRel = `production/analytics/raw/video-${index}-reach.csv`;
+    const reach = put(root, reachRel, `video_id,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n${base.videoId},${base.metrics.impressions},${base.metrics.browseCtr}\n`);
+    const raw = [
+      {kind: "youtube-analytics-api-response", path: analyticsRel, sha256: sha(fs.readFileSync(analytics))},
+      {kind: "youtube-reporting-api-export", path: reachRel, sha256: sha(fs.readFileSync(reach))},
+    ];
+    const sourceRel = `production/analytics/raw/video-${index}-normalized.json`;
+    const normalized = {schemaVersion: 1, kind: "youtube-performance-normalization", channelId: base.channelId, platformChannelId: base.platformChannelId, videoId: base.videoId, publishedAt: base.publishedAt, observedAt: base.observedAt, metrics: base.metrics, provenance: {ownership, raw}};
+    const source = put(root, sourceRel, normalized);
+    return {...base, source: {kind: "youtube-analytics-export", path: sourceRel, sha256: sha(fs.readFileSync(source)), ownership, raw}, ...overrides};
   };
   for (let i = 1; i <= 3; i++) assert.equal(ingestChannelPerformance({root, observation: observation(i)}).inserted, true);
   const duplicate = observation(1);
   assert.equal(ingestChannelPerformance({root, observation: duplicate}).inserted, false, "exact duplicate observations are idempotent");
   const wrong = observation(4, {channelId: "foreign-channel"});
   assert.throws(() => ingestChannelPerformance({root, observation: wrong}), /does not match.*ProfilePack/i);
-  const tampered = observation(5); fs.appendFileSync(path.join(root, tampered.source.path), "tamper\n");
-  assert.throws(() => ingestChannelPerformance({root, observation: tampered}), /hash mismatch/i, "unbound/fabricated analytics cannot enter the ledger");
-  const fabricated = observation(6); fabricated.metrics = {...fabricated.metrics, browseCtr: 0.9};
-  assert.throws(() => ingestChannelPerformance({root, observation: fabricated}), /do not match.*source export/i, "caller metrics cannot disagree with the hash-bound analytics source");
+  const wrongPlatform = observation(5, {platformChannelId: "UCbbbbbbbbbbbbbbbbbbbbbb"});
+  assert.throws(() => ingestChannelPerformance({root, observation: wrongPlatform}), /not present.*owned channel response/i, "platform channel binding must come from the retained mine=true owner response");
+  const tampered = observation(6); fs.appendFileSync(path.join(root, tampered.source.raw[1].path), "tamper\n");
+  assert.throws(() => ingestChannelPerformance({root, observation: tampered}), /raw provenance hash mismatch/i, "tampered raw first-party analytics cannot enter the ledger");
+  const fabricated = observation(7); fabricated.metrics = {...fabricated.metrics, browseCtr: 0.9};
+  assert.throws(() => ingestChannelPerformance({root, observation: fabricated}), /not derivable.*raw first-party/i, "caller metrics cannot diverge from retained raw first-party values");
   const reduced = reduceChannelPerformance({root});
   assert.equal(reduced.status, "MEASURED_SAMPLE");
   assert.equal(reduced.sample.matureVideos, 3);
   assert.equal(reduced.signals.browseCtr.status, "LOW");
   assert.equal(reduced.signals.averageViewDurationSec.status, "MEASURED");
   assert.equal(reduced.signals.averageViewDurationSec.value, 240);
-  assert.equal(reduced.recommendations.length >= 3, true);
+  assert.equal(reduced.recommendations.length >= 1, true);
   assert.throws(() => reduceChannelPerformance({root, channelId: "foreign-channel"}), /other than the active/i);
   const decision = channelPerformanceDecisionContext({root});
   assert.equal(decision.advisoryOnly, true);
   assert.equal(decision.mayMutateCreativeContract, false);
   assert.equal(decision.mayCrossChannel, false);
   assert.equal(decision.activationBoundary, "POST_V1_MEASURED_CANARY_GATED");
+  fs.rmSync(root, {recursive: true, force: true});
+}
+
+// A genuine Studio export remains a supported first-party input lane. The unit fixture is only a
+// parser/contract shape: it carries no production claim and requires no live Google network/auth.
+{
+  const root = engineRoot(), doc = pack("studio-channel", "Studio Channel");
+  initializeProfilePackWorkspace({root, pack: doc});
+  const platformChannelId = "UCcccccccccccccccccccccc";
+  const ownerRel = "production/analytics/raw/studio-owned-channel.json";
+  const ownerFile = put(root, ownerRel, {kind: "youtube#channelListResponse", items: [{kind: "youtube#channel", id: platformChannelId}]});
+  const ownership = {kind: "youtube-data-api-owned-channel-response", path: ownerRel, sha256: sha(fs.readFileSync(ownerFile)), request: {mine: true}};
+  const videoId = "studio-video-1", publishedAt = "2026-08-01T00:00:00.000Z", observedAt = "2026-08-10T00:00:00.000Z";
+  const metrics = {impressions: 15000, views: 4200, browseCtr: 0.055, averageViewDurationSec: 195};
+  const rawRel = "production/analytics/raw/studio-export.csv";
+  const rawFile = put(root, rawRel, `Video,Impressions,Impressions click-through rate (%),Views,Average view duration\n${videoId},15000,5.5%,4200,03:15\n`);
+  const raw = [{kind: "youtube-studio-export", path: rawRel, sha256: sha(fs.readFileSync(rawFile))}];
+  const sourceRel = "production/analytics/raw/studio-normalized.json";
+  const normalized = {schemaVersion: 1, kind: "youtube-performance-normalization", channelId: doc.channelId, platformChannelId, videoId, publishedAt, observedAt, metrics, provenance: {ownership, raw}};
+  const sourceFile = put(root, sourceRel, normalized);
+  const observation = {schemaVersion: 2, kind: "youtube-performance-observation", channelId: doc.channelId, platformChannelId, videoId, publishedAt, observedAt, source: {kind: "youtube-studio-export", path: sourceRel, sha256: sha(fs.readFileSync(sourceFile)), ownership, raw}, metrics};
+  assert.equal(ingestChannelPerformance({root, observation}).inserted, true, "Studio CSV metrics must remain ingestible when exact raw bytes and owned UC provenance are retained");
   fs.rmSync(root, {recursive: true, force: true});
 }
 

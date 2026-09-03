@@ -1,36 +1,188 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Channel-attributed YouTube performance observation",
-  "description": "One evidence-bound observation. Metrics are accepted only when they exactly match a hash-bound normalized JSON analytics export and an exact ProfilePack channel identity.",
+  "description": "One evidence-bound observation. Metrics are accepted only when they exactly match a hash-bound normalization manifest whose values are revalidated against retained raw first-party YouTube Analytics/Reporting or Studio export bytes and an OAuth-owned UC channel capture.",
   "type": "object",
-  "required": ["schemaVersion", "kind", "channelId", "videoId", "publishedAt", "observedAt", "source", "metrics"],
+  "required": [
+    "schemaVersion",
+    "kind",
+    "channelId",
+    "platformChannelId",
+    "videoId",
+    "publishedAt",
+    "observedAt",
+    "source",
+    "metrics"
+  ],
   "properties": {
-    "schemaVersion": {"type": "integer", "enum": [1]},
-    "kind": {"type": "string", "enum": ["youtube-performance-observation"]},
-    "channelId": {"type": "string", "minLength": 3, "pattern": "^[A-Za-z0-9._-]+$"},
-    "videoId": {"type": "string", "minLength": 3},
-    "publishedAt": {"type": "string", "minLength": 10},
-    "observedAt": {"type": "string", "minLength": 10},
+    "schemaVersion": {
+      "type": "integer",
+      "enum": [
+        2
+      ]
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "youtube-performance-observation"
+      ]
+    },
+    "channelId": {
+      "type": "string",
+      "minLength": 3,
+      "pattern": "^[A-Za-z0-9._-]+$"
+    },
+    "platformChannelId": {
+      "type": "string",
+      "pattern": "^UC[A-Za-z0-9_-]{22}$"
+    },
+    "videoId": {
+      "type": "string",
+      "minLength": 3
+    },
+    "publishedAt": {
+      "type": "string",
+      "minLength": 10
+    },
+    "observedAt": {
+      "type": "string",
+      "minLength": 10
+    },
     "source": {
       "type": "object",
-      "required": ["kind", "path", "sha256"],
+      "required": [
+        "kind",
+        "path",
+        "sha256",
+        "ownership",
+        "raw"
+      ],
       "properties": {
-        "kind": {"type": "string", "enum": ["youtube-analytics-export", "youtube-studio-export"]},
-        "path": {"type": "string", "minLength": 1},
-        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+        "kind": {
+          "type": "string",
+          "enum": [
+            "youtube-analytics-export",
+            "youtube-studio-export"
+          ]
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "ownership": {
+          "type": "object",
+          "required": [
+            "kind",
+            "path",
+            "sha256",
+            "request"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "youtube-data-api-owned-channel-response"
+              ]
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "request": {
+              "type": "object",
+              "required": [
+                "mine"
+              ],
+              "properties": {
+                "mine": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "raw": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "kind",
+              "path",
+              "sha256"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "youtube-analytics-api-response",
+                  "youtube-reporting-api-export",
+                  "youtube-studio-export"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
       },
       "additionalProperties": false
     },
     "metrics": {
       "type": "object",
       "properties": {
-        "impressions": {"type": "integer", "minimum": 0},
-        "views": {"type": "integer", "minimum": 0},
-        "browseCtr": {"type": "number", "minimum": 0, "maximum": 1},
-        "averageViewDurationSec": {"type": "number", "minimum": 0},
-        "averagePercentageViewed": {"type": "number", "minimum": 0, "maximum": 5},
-        "retention30s": {"type": "number", "minimum": 0, "maximum": 1},
-        "retention60s": {"type": "number", "minimum": 0, "maximum": 1}
+        "impressions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "views": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "browseCtr": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "averageViewDurationSec": {
+          "type": "number",
+          "minimum": 0
+        },
+        "averagePercentageViewed": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "retention30s": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "retention60s": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
       },
       "additionalProperties": false
     }

@@ -33,6 +33,149 @@ function sourceFile(root, relative) {
   return file;
 }
 
+const YOUTUBE_UC_RE = /^UC[A-Za-z0-9_-]{22}$/;
+const headerKey = value => String(value || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
+
+function parseCsv(text) {
+  const rows = [], row = [];
+  let cell = "", quoted = false;
+  const input = String(text || "").replace(/^\uFEFF/, "");
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (quoted) {
+      if (ch === '"' && input[i + 1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+      continue;
+    }
+    if (ch === '"') { quoted = true; continue; }
+    if (ch === ",") { row.push(cell); cell = ""; continue; }
+    if (ch === "\n") { row.push(cell.replace(/\r$/, "")); rows.push(row.splice(0)); cell = ""; continue; }
+    cell += ch;
+  }
+  if (cell.length || row.length) { row.push(cell.replace(/\r$/, "")); rows.push(row); }
+  return rows.filter(fields => fields.some(value => String(value).trim() !== ""));
+}
+
+function numeric(value) {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  const cleaned = String(value ?? "").trim().replace(/,/g, "").replace(/%$/, "");
+  if (!cleaned) return null;
+  const parsed = Number(cleaned);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function percentFraction(value) {
+  const parsed = numeric(value);
+  if (parsed == null) return null;
+  return /%\s*$/.test(String(value ?? "").trim()) || parsed > 1 ? parsed / 100 : parsed;
+}
+
+function durationSeconds(value) {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  const text = String(value ?? "").trim();
+  if (!text) return null;
+  if (/^\d+(?:\.\d+)?$/.test(text)) return Number(text);
+  const parts = text.split(":").map(Number);
+  if ((parts.length === 2 || parts.length === 3) && parts.every(Number.isFinite)) {
+    return parts.length === 3 ? parts[0] * 3600 + parts[1] * 60 + parts[2] : parts[0] * 60 + parts[1];
+  }
+  return null;
+}
+
+const METRIC_ALIASES = {
+  impressions: ["impressions", "videothumbnailimpressions"],
+  views: ["views"],
+  browseCtr: ["browsectr", "impressionsclickthroughrate", "impressionsclickthroughratepercent", "videothumbnailimpressionsctr"],
+  averageViewDurationSec: ["averageviewduration", "averageviewdurationsec", "averageviewdurationseconds"],
+  averagePercentageViewed: ["averagepercentageviewed", "averagepercentageviewedpercent"],
+  retention30s: ["retention30s", "retention30seconds"],
+  retention60s: ["retention60s", "retention60seconds"],
+};
+
+function metricValue(metric, value) {
+  if (["browseCtr", "averagePercentageViewed", "retention30s", "retention60s"].includes(metric)) return percentFraction(value);
+  if (metric === "averageViewDurationSec") return durationSeconds(value);
+  return numeric(value);
+}
+
+function rowClaims(headers, row) {
+  const keyed = headers.map(headerKey), claims = {};
+  for (const [metric, aliases] of Object.entries(METRIC_ALIASES)) {
+    const index = keyed.findIndex(key => aliases.includes(key));
+    if (index < 0) continue;
+    const value = metricValue(metric, row[index]);
+    if (value != null) claims[metric] = value;
+  }
+  return claims;
+}
+
+function tabularClaims(headers, rows, videoId) {
+  const keyed = headers.map(headerKey);
+  const videoIndex = keyed.findIndex(key => ["video", "videoid", "content"].includes(key));
+  if (videoIndex < 0) throw new Error("raw YouTube metric provenance must include a video/video_id dimension");
+  const row = rows.find(fields => String(fields?.[videoIndex] ?? "").trim() === String(videoId));
+  if (!row) throw new Error(`raw YouTube metric provenance has no row for video ${videoId}`);
+  return rowClaims(headers, row);
+}
+
+function analyticsApiClaims(bytes, videoId) {
+  let doc;
+  try { doc = JSON.parse(bytes.toString("utf8").replace(/^\uFEFF/, "")); }
+  catch { throw new Error("youtube-analytics-api-response provenance must be JSON"); }
+  if (doc?.kind !== "youtube#resultTable" || !Array.isArray(doc?.columnHeaders) || !Array.isArray(doc?.rows)) throw new Error("youtube-analytics-api-response provenance has the wrong first-party result-table shape");
+  const headers = doc.columnHeaders.map(header => String(header?.name || ""));
+  return tabularClaims(headers, doc.rows, videoId);
+}
+
+function csvClaims(bytes, videoId, label) {
+  const rows = parseCsv(bytes.toString("utf8"));
+  if (rows.length < 2) throw new Error(`${label} provenance must contain a header and at least one data row`);
+  return tabularClaims(rows[0], rows.slice(1), videoId);
+}
+
+function studioClaims(bytes, videoId) {
+  const text = bytes.toString("utf8").replace(/^\uFEFF/, "").trim();
+  if (!text) throw new Error("youtube-studio-export provenance is empty");
+  if (text.startsWith("{") || text.startsWith("[")) {
+    let doc;
+    try { doc = JSON.parse(text); } catch { throw new Error("youtube-studio-export JSON provenance is malformed"); }
+    const rows = Array.isArray(doc) ? doc : Array.isArray(doc?.rows) ? doc.rows : [];
+    if (!rows.length || !rows.every(row => row && typeof row === "object" && !Array.isArray(row))) throw new Error("youtube-studio-export JSON provenance must contain object rows");
+    const row = rows.find(item => String(item.videoId ?? item.video ?? item.Video ?? item.content ?? item.Content ?? "").trim() === String(videoId));
+    if (!row) throw new Error(`youtube-studio-export provenance has no row for video ${videoId}`);
+    const headers = Object.keys(row), values = headers.map(key => row[key]);
+    return rowClaims(headers, values);
+  }
+  return csvClaims(bytes, videoId, "youtube-studio-export");
+}
+
+function rawClaims(kind, bytes, videoId) {
+  if (kind === "youtube-analytics-api-response") return analyticsApiClaims(bytes, videoId);
+  if (kind === "youtube-reporting-api-export") return csvClaims(bytes, videoId, "youtube-reporting-api-export");
+  if (kind === "youtube-studio-export") return studioClaims(bytes, videoId);
+  throw new Error(`unsupported raw YouTube provenance kind: ${kind}`);
+}
+
+function validateOwnedChannel(root, ownership, platformChannelId) {
+  if (!YOUTUBE_UC_RE.test(String(platformChannelId || ""))) throw new Error("performance platformChannelId must be an owned YouTube UC channel ID");
+  if (ownership?.kind !== "youtube-data-api-owned-channel-response" || ownership?.request?.mine !== true) throw new Error("performance ownership provenance must come from an authenticated YouTube Data API channels.list mine=true capture");
+  const file = sourceFile(root, ownership.path), bytes = fs.readFileSync(file), actual = sha(bytes);
+  if (actual !== String(ownership.sha256 || "").toLowerCase()) throw new Error("YouTube owned-channel provenance hash mismatch");
+  let doc;
+  try { doc = JSON.parse(bytes.toString("utf8").replace(/^\uFEFF/, "")); }
+  catch { throw new Error("YouTube owned-channel provenance must be the retained JSON response bytes"); }
+  if (doc?.kind !== "youtube#channelListResponse" || !Array.isArray(doc?.items)) throw new Error("YouTube owned-channel provenance has the wrong first-party channel-list response shape");
+  if (!doc.items.some(item => String(item?.id || "") === platformChannelId)) throw new Error("performance platformChannelId is not present in the retained OAuth-owned channel response");
+  return {file, sha256: actual};
+}
+
+function sameMetric(metric, observed, raw) {
+  if (raw == null || !Number.isFinite(Number(raw))) return false;
+  if (["impressions", "views"].includes(metric)) return Number(observed) === Number(raw);
+  return Math.abs(Number(observed) - Number(raw)) <= 1e-9;
+}
+
 function validateObservation(root, observation, receipt) {
   const schema = readJson(path.join(root, "build/schemas/channel_performance_observation.schema.json"));
   assertValid(observation, schema, "channel performance observation");
@@ -43,21 +186,49 @@ function validateObservation(root, observation, receipt) {
   if (!keys.length) throw new Error("performance observation must contain at least one measured metric");
   if (observation.metrics.browseCtr != null && observation.metrics.impressions == null) throw new Error("browseCtr requires measured impressions");
   if (["averageViewDurationSec", "averagePercentageViewed", "retention30s", "retention60s"].some(key => observation.metrics[key] != null) && observation.metrics.views == null) throw new Error("view-duration/retention metrics require measured views");
-  const file = sourceFile(root, observation.source.path);
-  const bytes = fs.readFileSync(file), actual = sha(bytes);
-  if (actual !== String(observation.source.sha256).toLowerCase()) throw new Error("performance source evidence hash mismatch; fabricated or stale metrics are inadmissible");
+
+  const ownership = validateOwnedChannel(root, observation.source.ownership, observation.platformChannelId);
+  const normalizedFile = sourceFile(root, observation.source.path), normalizedBytes = fs.readFileSync(normalizedFile), normalizedSha = sha(normalizedBytes);
+  if (normalizedSha !== String(observation.source.sha256).toLowerCase()) throw new Error("performance normalization manifest hash mismatch; fabricated or stale metrics are inadmissible");
+  const provenancePaths = new Set([String(observation.source.path).replaceAll("\\", "/"), String(observation.source.ownership.path).replaceAll("\\", "/")]);
+  const rawMetricValues = new Map();
+  const rawFiles = [];
+  for (const provenance of observation.source.raw || []) {
+    const relative = String(provenance.path || "").replaceAll("\\", "/");
+    if (provenancePaths.has(relative)) throw new Error("performance raw provenance paths must be distinct from the normalization/ownership evidence and from each other");
+    provenancePaths.add(relative);
+    const file = sourceFile(root, relative), bytes = fs.readFileSync(file), actual = sha(bytes);
+    if (actual !== String(provenance.sha256 || "").toLowerCase()) throw new Error(`performance raw provenance hash mismatch: ${relative}`);
+    const claims = rawClaims(provenance.kind, bytes, observation.videoId);
+    for (const [metric, value] of Object.entries(claims)) {
+      if (!rawMetricValues.has(metric)) rawMetricValues.set(metric, []);
+      rawMetricValues.get(metric).push(value);
+    }
+    rawFiles.push({file, path: relative, sha256: actual, kind: provenance.kind});
+  }
+  if (observation.source.kind === "youtube-studio-export" && !(observation.source.raw || []).some(row => row.kind === "youtube-studio-export")) throw new Error("youtube-studio-export normalization requires retained raw Studio export bytes");
+  if (observation.source.kind === "youtube-analytics-export" && !(observation.source.raw || []).some(row => ["youtube-analytics-api-response", "youtube-reporting-api-export"].includes(row.kind))) throw new Error("youtube-analytics-export normalization requires retained raw Analytics/Reporting API bytes");
+  for (const [metric, value] of Object.entries(observation.metrics || {})) {
+    const candidates = rawMetricValues.get(metric) || [];
+    if (!candidates.some(raw => sameMetric(metric, value, raw))) throw new Error(`performance metric ${metric} is not derivable from the retained raw first-party YouTube provenance`);
+  }
+
   let sourceDoc;
-  try { sourceDoc = JSON.parse(bytes.toString("utf8").replace(/^\uFEFF/, "")); }
-  catch { throw new Error("performance source evidence must be a normalized JSON export so measured values can be verified, not caller-asserted"); }
+  try { sourceDoc = JSON.parse(normalizedBytes.toString("utf8").replace(/^\uFEFF/, "")); }
+  catch { throw new Error("performance source evidence must be a normalized JSON manifest bound to raw first-party provenance"); }
   const expectedSource = stable({
+    schemaVersion: 1,
+    kind: "youtube-performance-normalization",
     channelId: observation.channelId,
+    platformChannelId: observation.platformChannelId,
     videoId: observation.videoId,
     publishedAt: observation.publishedAt,
     observedAt: observation.observedAt,
     metrics: observation.metrics,
+    provenance: {ownership: observation.source.ownership, raw: observation.source.raw},
   });
-  if (JSON.stringify(stable(sourceDoc)) !== JSON.stringify(expectedSource)) throw new Error("performance observation metrics/identity do not match the hash-bound source export");
-  return {file, sourceSha256: actual};
+  if (JSON.stringify(stable(sourceDoc)) !== JSON.stringify(expectedSource)) throw new Error("performance observation metrics/identity/provenance do not match the hash-bound normalization manifest");
+  return {file: normalizedFile, sourceSha256: normalizedSha, ownership, rawFiles};
 }
 
 export function ingestChannelPerformance({root = process.cwd(), observation} = {}) {
