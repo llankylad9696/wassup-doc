@@ -16,7 +16,7 @@ import { build1QualificationFixtureReasoningResult } from "./lib/build1_qualific
 import { consumeBuild1QualificationPackageFault } from "./lib/build1_qualification_faults.mjs";
 import { writeObservedHostStartEvidence } from "./lib/host_start_continuity.mjs";
 const fileHash=file=>fs.existsSync(file)?crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"):null;
-const preflightClassification=root=>{try{const result=JSON.parse(fs.readFileSync(path.join(root,"build","preflight_result.json"),"utf8"));return result?.status==="FAIL"&&["credential-blocked","maintenance-required","episode-repairable"].includes(result.classification)?result.classification:null;}catch{return null;}};
+export const preflightClassification=root=>{try{const result=JSON.parse(fs.readFileSync(path.join(root,"build","preflight_result.json"),"utf8"));return result?.status==="FAIL"&&["credential-blocked","maintenance-required","episode-repairable","host-resource-blocked"].includes(result.classification)?result.classification:null;}catch{return null;}};
 export function startupFingerprint({root,jobDir,job,policy,gate}) {
   const episode=job.episode,evidence={route:"prepare:episode",episode,jobId:job.jobId,productionMode:policy.productionMode,sourceAudio:fileHash(path.join(jobDir,job.inputs.audio)),sourceScript:fileHash(path.join(jobDir,job.inputs.script)),destinationAudio:fileHash(path.join(root,"assets","TH_Converted.mp3")),destinationScript:fileHash(path.join(root,"scripts",episode,"script.md")),destinationNarration:fileHash(path.join(root,"scripts",episode,"narration.txt")),intake:fileHash(path.join(root,"build","intake",`${episode}.json`)),binding:fileHash(path.join(root,"build","intake","current_input_binding.json")),bindingOwner:currentBindingOwnerEvidence(root),reservation:fileHash(path.join(root,"production","reservations",episode,"reservation.json")),gateManifest:fileHash(path.join(root,"build","gate_manifest.json")),gateOk:gate?.ok===true};
   return {fingerprint:crypto.createHash("sha256").update(JSON.stringify(evidence)).digest("hex"),evidence};
@@ -141,7 +141,7 @@ export function runBoundedCanary({supervisor, stopBefore=null, maxStages=Number.
 }
 export function watchDelayFor(result,{nowMs=Date.now()}={}) {
   if(result?.status==="progressed")return 0;
-  const due=Date.parse(result?.nextEligibleAt||result?.result?.nextEligibleAt||"");
+  const due=Date.parse(result?.nextEligibleAt||result?.nextProbeAt||result?.result?.nextEligibleAt||result?.result?.nextProbeAt||"");
   return Number.isFinite(due)?Math.min(15*60*1000,Math.max(1000,due-nowMs)):15000;
 }
 // A watch is the unattended production front door.  Parked/idle and provider-blocked

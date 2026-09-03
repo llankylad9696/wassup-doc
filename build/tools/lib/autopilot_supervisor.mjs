@@ -2847,6 +2847,7 @@ export function statusForFailure(classification) {
       "transmission-authorization-required",
       "budget-blocked",
       "blocked-recovery-evidence",
+      "host-resource-blocked",
     ].includes(classification)
   )
     return "blocked-infrastructure";
@@ -9033,6 +9034,7 @@ export class AutopilotSupervisor {
           }) || null;
         if (
           job.state?.startupFailure?.fingerprint &&
+          job.state.startupFailure.classification !== "host-resource-blocked" &&
           startupEvidence?.fingerprint === job.state.startupFailure.fingerprint
         )
           return {
@@ -9048,8 +9050,10 @@ export class AutopilotSupervisor {
         if (!start?.ok) {
           const classification = start?.classification || "engine-not-ready",
             status = statusForFailure(classification),
-            fingerprint =
-              start?.fingerprint || startupEvidence?.fingerprint || null;
+            fingerprint = start?.fingerprint || startupEvidence?.fingerprint || null,
+            hostResourceBlocked = classification === "host-resource-blocked",
+            priorHostBlock = job.state?.blockedExternal?.kind === "startup-host-resource" ? job.state.blockedExternal : null,
+            nextProbeAt = hostResourceBlocked ? new Date(this.now() + 15 * 60 * 1000).toISOString() : null;
           this.persist(dir, job, {
             status,
             failure: {
@@ -9063,8 +9067,19 @@ export class AutopilotSupervisor {
               classification,
               recordedAt: this.timestamp(),
             },
+            ...(hostResourceBlocked ? {
+              blockedExternal: {
+                kind: "startup-host-resource",
+                fingerprint: `startup-host-resource:${fingerprint || "unavailable"}`,
+                capability: "available-memory",
+                remediation: "Wait for at least 2 GiB of available memory, then let autopilot re-run S03 preflight.",
+                firstSeenAt: priorHostBlock?.firstSeenAt || this.timestamp(),
+                lastSeenAt: this.timestamp(),
+                nextProbeAt,
+              },
+            } : {blockedExternal: null}),
           });
-          return { status };
+          return { status, ...(nextProbeAt ? {nextProbeAt} : {}) };
         }
         // A successful startup contract means its canonical package phases all completed. The
         // production executor runs them S02 -> S03 -> S04. Persist each checkpoint separately so
@@ -9092,6 +9107,7 @@ export class AutopilotSupervisor {
           startupComplete: true,
           startupFailure: null,
           failure: null,
+          blockedExternal: null,
         });
         job = json(path.join(dir, "job.json"));
       }

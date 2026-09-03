@@ -327,7 +327,13 @@ for (const r of results) { if (!r.ok) fail++; console.log(`${r.ok ? "✔" : "✘
 // The supervisor consumes this machine-readable result rather than guessing from a generic npm
 // exit code. Keep categories deliberately small and operationally distinct.
 const failedChecks=results.filter(r=>!r.ok);
-const failureClassification=failedChecks.some(r=>/resolvable|provider suite reachable|authentication|credential|api key/i.test(`${r.name} ${r.detail}`))?"credential-blocked":failedChecks.some(r=>/skill|pinned\+installed|doctor|required provider contract|suite parity|node >=|ffmpeg|font|missing|freshness|capabilities/i.test(`${r.name} ${r.detail}`))?"maintenance-required":"episode-repairable";
+const memoryOnlyHostBlock = failedChecks.length === 1 &&
+  failedChecks[0].name === "hyperframes doctor (required checks)" &&
+  String(failedChecks[0].detail || "").trim() === "Memory";
+// Free RAM is a real render-safety requirement, but unlike a missing package/skill it can
+// recover without any source or configuration change. Preserve the 2 GiB gate and surface
+// this exact failure as a host-resource park so the supervisor can safely re-probe later.
+const failureClassification=memoryOnlyHostBlock?"host-resource-blocked":failedChecks.some(r=>/resolvable|provider suite reachable|authentication|credential|api key/i.test(`${r.name} ${r.detail}`))?"credential-blocked":failedChecks.some(r=>/skill|pinned\+installed|doctor|required provider contract|suite parity|node >=|ffmpeg|font|missing|freshness|capabilities/i.test(`${r.name} ${r.detail}`))?"maintenance-required":"episode-repairable";
 let modeEvidence=null;
 try { modeEvidence=JSON.parse(fs.readFileSync(path.join(ROOT,"build","production_mode.json"),"utf8")); } catch {}
 const preflightResult={schemaVersion:2,status:fail?"FAIL":"PASS",classification:fail?failureClassification:null,failedChecks:failedChecks.map(({name,detail})=>({name,detail})),checkedAt:new Date().toISOString(),...(modeEvidence?.episode?{episode:modeEvidence.episode,productionMode:modeEvidence.mode}:{}),...(qualificationContext?{qualification:{...qualificationContext,liveSecretsUsed:false,hostGlobalSkillMirrorsRequired:false}}:{})};
