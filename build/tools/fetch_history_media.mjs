@@ -23,7 +23,7 @@ import {episodeFrom} from "./lib/stage_journal.mjs";
 import {CANONICAL_ROOT, findMatches as libraryFindMatches, registerEntry as libraryRegisterEntry, tagsFor as libraryTagsFor, measureLibraryFile} from "./media_library.mjs";
 import {checkFaces} from "./lib/face_check.mjs";
 import {classifyExpansionRequest,EXPANSION_REQUEST_STATE} from "./lib/review_frontier.mjs";
-import {mediaObjectCachePaths} from "./lib/media_object_paths.mjs";
+import {mediaObjectCachePaths, nativeMediaReadPath} from "./lib/media_object_paths.mjs";
 import {validateS15DeficiencySourceRequest} from "./lib/s15_deficiency_successor.mjs";
 import {createSourceQueryTelemetry, sourceQueryDescriptor, validateSourceWorkItem, failSourceQueryContractIdentity} from "./lib/source_query_contract.mjs";
 
@@ -1511,7 +1511,7 @@ async function verifyMaterializedKind(file, expectedKind) {
     // exceed the legacy Win32 path limit). The bytes are already bounded by the materializer;
     // read them through Node's long-path-capable filesystem layer and validate the exact same
     // payload in-memory rather than weakening image verification or shortening trust identities.
-    if(expectedKind==="image") { const meta=await sharp(fs.readFileSync(file)).metadata(); return Boolean(meta?.width&&meta?.height); }
+    if(expectedKind==="image") { const meta=await sharp(nativeMediaReadPath(file)).metadata(); return Boolean(meta?.width&&meta?.height); }
     if(expectedKind==="document") {
       const head=fs.readFileSync(file).subarray(0,8).toString("ascii");
       if(head.startsWith("%PDF-"))return true;
