@@ -4341,6 +4341,55 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   // conflict analysis needs, and the materializer picks them up. Requesting is cheap and precise;
   // eagerly materializing every candidate would cost far more than the review calls it saves.
   const materializationRequests = [];
+  /* S15_ADAPTIVE_RESULT_GUARD_START */
+  function reconcileAdaptiveReviewPairResult({ name, prior, addition, summarize }) {
+    const scoredWithContext = (result) => Array.isArray(result?.results) &&
+      result.results.some((row) => row?.ok === true) &&
+      result?.context && Array.isArray(result.context.candidates);
+    const priorScored = scoredWithContext(prior);
+    const additionScored = scoredWithContext(addition);
+
+    // A result-bearing failure is still NO VERDICT. scoreBeatInternal deliberately preserves
+    // failed provider attempts in results[] for transport diagnostics, but those rows carry no
+    // semantic context and must never be summarized or merged as though they were scored evidence.
+    if (!additionScored) {
+      if (priorScored) return { status: "addition-no-verdict", result: prior, addedVerdict: false };
+      const gap = addition && typeof addition === "object" ? addition : (prior && typeof prior === "object" ? prior : {});
+      return {
+        status: "gap-no-verdict",
+        result: { ...gap, ok: false, name: gap.name || name, candidateVerdicts: [] },
+        addedVerdict: false,
+      };
+    }
+
+    // A failed/malformed prior cannot contribute rows or context to a successful expansion. The
+    // successful addition is already a complete summarizeBeat result, so use it directly.
+    if (!priorScored) return { status: "addition-only", result: addition, addedVerdict: true };
+
+    // Only two genuinely scored, context-bearing results may enter the merge. This is the sole path
+    // that dereferences context.candidates, so the undefined receiver from failed prior/addition
+    // shapes is structurally unreachable.
+    return {
+      status: "merged",
+      result: summarize({
+        name,
+        record: prior.record,
+        results: [...prior.results, ...addition.results],
+        context: {
+          candidates: [...prior.context.candidates, ...addition.context.candidates],
+          preclaimed: prior.context.preclaimed,
+          skipped: prior.context.skipped,
+          ineligible: prior.context.ineligible,
+          ineligibleReason: prior.context.ineligibleReason,
+          deferred: (prior.context.deferred || []).filter((candidate) => !addition.context.candidates.some((added) => added.id === candidate.id)),
+        },
+        costUsd: (prior.costUsd || 0) + (addition.costUsd || 0),
+      }),
+      addedVerdict: true,
+    };
+  }
+  /* S15_ADAPTIVE_RESULT_GUARD_END */
+
   const reviewPair = async (exposure) => {
     if (exposure.materializationRequired) {
       materializationRequests.push({ name: exposure.beat, candidateId: exposure.candidateId, relevance: exposure.relevance, why: exposure.relief });
@@ -4357,27 +4406,18 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
       console.error(`  ${exposure.beat}: ${exposure.candidateId} produced no verdict (${addition.error || addition.fallback || "no reason recorded"})`);
       return;
     }
+    const reconciled = reconcileAdaptiveReviewPairResult({ name: exposure.beat, prior, addition, summarize: summarizeBeat });
+    if (!reconciled.addedVerdict) {
+      markTransportRetry(exposure.beat, addition);
+      if (TRANSPORT_ONLY && !currentTransportFailure(addition)) transportRetryNames.delete(exposure.beat);
+      if (!prior && reconciled.result) beatState.set(exposure.beat, reconciled.result);
+      console.error(`  ${exposure.beat}: ${exposure.candidateId} produced no scored verdict (${addition.error || addition.fallback || addition.errorClass || "no reason recorded"})`);
+      return;
+    }
     if (TRANSPORT_ONLY) transportRetryNames.delete(exposure.beat);
-    // Merge, never replace: the prior rows are already-purchased evidence, and re-deriving the beat
-    // from the new row alone would both discard them and re-ask the tolerant-tier question against a
-    // pool of one.
-    const merged = prior?.results?.length
-      ? summarizeBeat({
-        name: exposure.beat,
-        record: prior.record,
-        results: [...prior.results, ...addition.results],
-        context: {
-          candidates: [...prior.context.candidates, ...addition.context.candidates],
-          preclaimed: prior.context.preclaimed,
-          skipped: prior.context.skipped,
-          ineligible: prior.context.ineligible,
-          ineligibleReason: prior.context.ineligibleReason,
-          // An expansion activates one deferred candidate; the rest stay deferred and unjudged.
-          deferred: (prior.context.deferred || []).filter((c) => !addition.context.candidates.some((a) => a.id === c.id)),
-        },
-        costUsd: (prior.costUsd || 0) + (addition.costUsd || 0),
-      })
-      : addition;
+    // Merge only when both sides contain genuine scored rows. A failed prior is not evidence and a
+    // successful addition is already a complete beat result, so the guard above uses it directly.
+    const merged = reconciled.result;
     beatState.set(exposure.beat, merged);
     if (merged.ok) scoredBeats.set(exposure.beat, merged); else scoredBeats.delete(exposure.beat);
     // RESCUING A BEAT MUST RETRACT ITS GAP. Expansion exists precisely to relieve a beat that
