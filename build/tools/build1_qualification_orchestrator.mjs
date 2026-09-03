@@ -13,6 +13,7 @@ import {
 } from "./lib/build1_qualification_faults.mjs";
 import { hashGateFiles } from "./lib/gate_integrity.mjs";
 import { requestJson } from "./lib/http.mjs";
+import { ytDlpSpec } from "./lib/media_toolchain.mjs";
 import { sweepExpiredProviderSearchCache } from "./lib/provider_clients.mjs";
 import {
   observeProviderResponse,
@@ -52,6 +53,57 @@ export function qualificationGitArgs(args, { platform = process.platform } = {})
   // address the destination. Keep this command-local: no global/system Git configuration is
   // changed, and hosted Linux/macOS runners retain their ordinary invocation shape.
   return platform === "win32" ? ["-c", "core.longpaths=true", ...values] : values;
+}
+
+function qualificationWorktreeRoots(root) {
+  const result = spawnSync("git", qualificationGitArgs(["worktree", "list", "--porcelain"]), {
+    cwd: root, encoding: "utf8", windowsHide: true, shell: false,
+  });
+  if (result.status !== 0) return [root];
+  const roots = String(result.stdout || "").split(/\r?\n/)
+    .filter(line => line.startsWith("worktree "))
+    .map(line => line.slice("worktree ".length).trim())
+    .filter(Boolean);
+  return [root, ...roots];
+}
+
+export function propagateQualificationYtDlp({
+  root = ROOT,
+  workspaceRoot,
+  platform = process.platform,
+  arch = process.arch,
+  env = process.env,
+  candidateFiles = null,
+} = {}) {
+  if (!workspaceRoot) throw new Error("qualification yt-dlp propagation requires a detached workspace root");
+  const target = ytDlpSpec(workspaceRoot, { platform, arch });
+  const runtimeName = path.basename(target.executable);
+  const discovered = candidateFiles || [
+    ...(env.YT_DLP_PATH ? [path.isAbsolute(env.YT_DLP_PATH) ? env.YT_DLP_PATH : path.resolve(root, env.YT_DLP_PATH)] : []),
+    ...qualificationWorktreeRoots(root).map(candidateRoot => path.join(candidateRoot, "build", "runtime", "bin", runtimeName)),
+  ];
+  const seen = new Set();
+  const candidates = discovered.map(file => path.resolve(String(file || ""))).filter(file => {
+    const key = platform === "win32" ? file.toLowerCase() : file;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  for (const source of candidates) {
+    if (!fs.existsSync(source) || !fs.statSync(source).isFile()) continue;
+    const actualSha256 = sha256Bytes(fs.readFileSync(source));
+    if (actualSha256 !== target.sha256) continue;
+    fs.mkdirSync(path.dirname(target.executable), { recursive: true });
+    fs.copyFileSync(source, target.executable, fs.constants.COPYFILE_EXCL);
+    if (platform !== "win32") fs.chmodSync(target.executable, 0o755);
+    const copiedSha256 = sha256Bytes(fs.readFileSync(target.executable));
+    if (copiedSha256 !== target.sha256) {
+      fs.rmSync(target.executable, { force: true });
+      throw new Error("qualification yt-dlp copy failed checksum verification");
+    }
+    return { installed: true, source, path: target.executable, sha256: copiedSha256, version: target.version };
+  }
+  throw new Error(`no checksum-pinned local yt-dlp is available for qualification (${target.sha256})`);
 }
 
 function gitCommitIsAncestor(root, ancestor, descendant) {
@@ -627,8 +679,10 @@ export function createGitQualificationWorkspace({ root = ROOT, head, runId, phas
   const result = spawnSync("git", qualificationGitArgs(["worktree", "add", "--detach", workspaceRoot, head]), { cwd: root, encoding: "utf8", windowsHide: true, shell: false });
   if (result.status !== 0) throw new Error(`cannot create isolated qualification worktree: ${String(result.stderr || result.stdout || result.error?.message || "unknown error").trim()}`);
   let gateBaseline;
+  let mediaToolchain;
   try {
     gateBaseline = installQualificationGateBaseline({ root, workspaceRoot, head });
+    mediaToolchain = propagateQualificationYtDlp({ root, workspaceRoot });
     const sourceModules = path.join(root, "node_modules"), targetModules = path.join(workspaceRoot, "node_modules");
     if (fs.existsSync(sourceModules) && !fs.existsSync(targetModules)) fs.symlinkSync(sourceModules, targetModules, process.platform === "win32" ? "junction" : "dir");
   } catch (error) {
@@ -643,6 +697,7 @@ export function createGitQualificationWorkspace({ root = ROOT, head, runId, phas
     root: workspaceRoot,
     dataDir,
     gateBaseline,
+    mediaToolchain,
     async cleanup() {
       if (cleaned) return;
       cleaned = true;

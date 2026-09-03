@@ -12,6 +12,7 @@ import {
   EP905_PACKAGE_FAULT_SEQUENCE,
   installQualificationGateBaseline,
   orchestratePhase1Qualification,
+  propagateQualificationYtDlp,
   qualificationGitArgs,
   qualificationTemporalOverlapProof,
   restartStopBefore,
@@ -122,6 +123,45 @@ assert.deepEqual(
   ["worktree", "remove", "--force", "/tmp/fixture"],
   "non-Windows qualification worktrees retain the normal Git invocation",
 );
+
+// Qualification preflight is deliberately zero-provisioning. Reuse only an already-local yt-dlp
+// whose bytes match the exact detached checkout's media-toolchain lock; never download a tool into
+// the child workspace and never trust a candidate merely because its filename looks correct.
+{
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-ytdlp-propagation-"));
+  const sourceRoot = path.join(tempRoot,"source"), workspaceRoot = path.join(tempRoot,"workspace"), badRoot = path.join(tempRoot,"bad");
+  const goodBytes = Buffer.from("checksum-pinned qualification yt-dlp fixture\n"), badBytes = Buffer.from("wrong yt-dlp bytes\n");
+  const expectedSha256 = crypto.createHash("sha256").update(goodBytes).digest("hex");
+  const lock = {schemaVersion:1,ytDlp:{version:"fixture-version",releaseBaseUrl:"https://example.invalid/never-used",downloadTimeoutMs:1,maxBytes:1024,artifacts:{"win32-x64":{file:"yt-dlp.exe",sha256:expectedSha256}}}};
+  fs.mkdirSync(path.join(workspaceRoot,"build","config"),{recursive:true});
+  fs.writeFileSync(path.join(workspaceRoot,"build","config","media_toolchain.json"),JSON.stringify(lock));
+  const goodSource = path.join(sourceRoot,"build","runtime","bin","yt-dlp.exe"), badSource = path.join(badRoot,"build","runtime","bin","yt-dlp.exe");
+  fs.mkdirSync(path.dirname(goodSource),{recursive:true}); fs.mkdirSync(path.dirname(badSource),{recursive:true});
+  fs.writeFileSync(goodSource,goodBytes); fs.writeFileSync(badSource,badBytes);
+  let fetchCalls = 0;
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async () => { fetchCalls += 1; throw new Error("network must not be used by qualification tool propagation"); };
+  try {
+    const propagated = propagateQualificationYtDlp({root:sourceRoot,workspaceRoot,platform:"win32",arch:"x64",candidateFiles:[badSource,goodSource]});
+    assert.equal(propagated.installed,true);
+    assert.equal(propagated.source,path.resolve(goodSource));
+    assert.equal(propagated.sha256,expectedSha256);
+    assert.deepEqual(fs.readFileSync(path.join(workspaceRoot,"build","runtime","bin","yt-dlp.exe")),goodBytes);
+    assert.equal(fetchCalls,0,"checksum-pinned local qualification propagation must perform zero network calls");
+
+    fs.rmSync(path.join(workspaceRoot,"build","runtime"),{recursive:true,force:true});
+    assert.throws(
+      ()=>propagateQualificationYtDlp({root:sourceRoot,workspaceRoot,platform:"win32",arch:"x64",candidateFiles:[badSource]}),
+      /no checksum-pinned local yt-dlp is available/,
+      "an unpinned or corrupt local binary must fail closed rather than be propagated",
+    );
+    assert.equal(fs.existsSync(path.join(workspaceRoot,"build","runtime","bin","yt-dlp.exe")),false);
+    assert.equal(fetchCalls,0,"failed qualification propagation must still perform zero network calls");
+  } finally {
+    globalThis.fetch = previousFetch;
+    fs.rmSync(tempRoot,{recursive:true,force:true});
+  }
+}
 
 // Hosted wiring keeps the historical EP901 job identity for the durable terminal-event relay, but
 // the job itself must execute the complete five-row orchestrator. Qualification identity is created
