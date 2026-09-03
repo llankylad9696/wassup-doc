@@ -4325,6 +4325,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
           (/^library:[0-9a-f]{8,64}$/i.test(String(candidate.id || "")) ? candidate.id : null),
       })),
       verdicts: selectionDoc.candidateVerdicts?.[name] || [],
+      attemptedNoVerdict: attemptedNoVerdictFor(name),
       ineligible,
       isMaterialized: hasArtifact,
     });
@@ -4341,6 +4342,24 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
   // conflict analysis needs, and the materializer picks them up. Requesting is cheap and precise;
   // eagerly materializing every candidate would cost far more than the review calls it saves.
   const materializationRequests = [];
+  // Run-local record of adaptive pairs that were genuinely attempted but yielded no scored row.
+  // It is deliberately not persisted as a semantic verdict: transport/no-verdict is not evidence
+  // that the media failed the semantic floor. Keeping it run-local prevents duplicate spend in the
+  // current frontier while preserving a later transport-only retry on a fresh invocation.
+  const adaptiveNoVerdictAttempts = new Map();
+  const attemptedNoVerdictFor = (name) => adaptiveNoVerdictAttempts.get(name) || new Set();
+  const markAdaptiveNoVerdictAttempt = (name, candidateId) => {
+    const ids = attemptedNoVerdictFor(name);
+    ids.add(candidateId);
+    adaptiveNoVerdictAttempts.set(name, ids);
+  };
+  const reviewedCountFor = (name) => {
+    const rows = beatState.get(name)?.results || [];
+    const represented = new Set(rows.map((row) => String(row?.candidate?.id || "")).filter(Boolean));
+    let count = rows.length;
+    for (const candidateId of attemptedNoVerdictFor(name)) if (!represented.has(String(candidateId))) count += 1;
+    return count;
+  };
   /* S15_ADAPTIVE_RESULT_GUARD_START */
   function reconcileAdaptiveReviewPairResult({ name, prior, addition, summarize }) {
     const scoredWithContext = (result) => Array.isArray(result?.results) &&
@@ -4408,6 +4427,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
     }
     const reconciled = reconcileAdaptiveReviewPairResult({ name: exposure.beat, prior, addition, summarize: summarizeBeat });
     if (!reconciled.addedVerdict) {
+      markAdaptiveNoVerdictAttempt(exposure.beat, exposure.candidateId);
       markTransportRetry(exposure.beat, addition);
       if (TRANSPORT_ONLY && !currentTransportFailure(addition)) transportRetryNames.delete(exposure.beat);
       if (!prior && reconciled.result) beatState.set(exposure.beat, reconciled.result);
@@ -4465,7 +4485,7 @@ if (TRANSPORT_ONLY && !reviewNames.length) {
     : await resolveByExpansion({
         solve,
         poolOf,
-        reviewedCountOf: (name) => (beatState.get(name)?.results || []).length,
+        reviewedCountOf: reviewedCountFor,
         reviewPair,
         onRound: announce,
         mode: "positive",

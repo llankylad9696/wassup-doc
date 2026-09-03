@@ -13,7 +13,7 @@ import { semanticPassGraph, assignGlobally } from "./lib/selection_graph.mjs";
 import {
   classifyCandidates, planExpansion, resolveByExpansion,
   contentIdentityContested,
-  CANDIDATE_STATE, FRONTIER_STATUS,
+  CANDIDATE_STATE, FRONTIER_STATUS, BUYABLE_STATES,
   MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS,
   classifyExpansionRequest, EXPANSION_REQUEST_STATE, sparseReviewScopeContains,
 } from "./lib/review_frontier.mjs";
@@ -106,6 +106,30 @@ await checkAsync("review-pair undefined receiver is surfaced as a typed exposure
     }),
     /adaptive review pair b1\/fresh failed: Cannot read properties of undefined \(reading 'candidates'\)/,
   );
+});
+
+await checkAsync("a paid no-verdict adaptive attempt becomes run-local non-buyable and is not purchased again", async () => {
+  const attemptedNoVerdict=new Set();
+  let calls=0;
+  const solve=()=>({
+    graph:[],schedulable:[],
+    assignment:{status:"SEMANTIC_PASS_GRAPH_INFEASIBLE",bindingBeats:[{beat:"b1",deadEndCount:1,contestedHashes:[]}]},
+  });
+  const poolOf=()=>classifyCandidates({
+    pool:[{id:"fresh",relevanceScore:90}],verdicts:[],attemptedNoVerdict,isMaterialized:()=>true,
+  });
+  const result=await resolveByExpansion({
+    solve,poolOf,reviewedCountOf:()=>attemptedNoVerdict.size,
+    reviewPair:async(exposure)=>{calls+=1;attemptedNoVerdict.add(exposure.candidateId);},
+    onRound:()=>{},
+  });
+  assert.equal(calls,1,"the same paid candidate/beat pair must not be re-bought in a later round");
+  assert.equal(result.judgments,1);
+  assert.equal(result.rounds,1);
+  assert.equal(result.frontier.status,FRONTIER_STATUS.EXHAUSTED);
+  const [state]=poolOf();
+  assert.equal(state.state,CANDIDATE_STATE.REVIEW_ATTEMPTED_NO_VERDICT);
+  assert.equal(BUYABLE_STATES.has(state.state),false,"no-verdict attempt is not a semantic pass and is not buyable again this run");
 });
 
 // ---------------------------------------------------------------- candidate states

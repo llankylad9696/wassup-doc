@@ -27,6 +27,7 @@
 export const CANDIDATE_STATE = {
   REVIEWED_PASS: "REVIEWED_PASS",
   REVIEWED_FAIL: "REVIEWED_FAIL",
+  REVIEW_ATTEMPTED_NO_VERDICT: "REVIEW_ATTEMPTED_NO_VERDICT",
   UNREVIEWED_ELIGIBLE: "UNREVIEWED_ELIGIBLE",
   // NOT THE SAME AS INELIGIBLE (2026-08-08). "No strip on disk" was classified as deterministic
   // ineligibility, which is circular: strips are only made for shortlisted candidates, so a
@@ -129,8 +130,10 @@ export function activatedVerdicts(verdicts = [], activatedIds) {
 
 /** Label each candidate in a beat's full deterministic pool. `verdicts` are the reviewer's own
  *  recorded judgements; `ineligible` is the model-free disqualification map (wrong media type, rights,
- *  no artifact, too short to cover the slot). A candidate is only buyable if neither applies. */
-export function classifyCandidates({ pool = [], verdicts = [], ineligible = new Map(), isMaterialized = () => true } = {}) {
+ *  no artifact, too short to cover the slot). `attemptedNoVerdict` is a run-local paid-attempt set: it
+ *  prevents buying the same pair twice in one run without pretending a transport/no-verdict result
+ *  was a semantic FAIL. A candidate is only buyable if none of those states applies. */
+export function classifyCandidates({ pool = [], verdicts = [], ineligible = new Map(), attemptedNoVerdict = new Set(), isMaterialized = () => true } = {}) {
   const byId = new Map(verdicts.map((v) => [v.id, v]));
   return pool.map((c) => {
     const verdict = byId.get(c.id);
@@ -146,6 +149,9 @@ export function classifyCandidates({ pool = [], verdicts = [], ineligible = new 
         planningIdentity: c.planningIdentity || c.id || null,
         weighted: verdict.weighted ?? null,
       };
+    }
+    if (attemptedNoVerdict?.has?.(c.id)) {
+      return { id: c.id, state: CANDIDATE_STATE.REVIEW_ATTEMPTED_NO_VERDICT, relevance, contentHash: null, contentIdentity: c.contentIdentity || null, planningIdentity: c.planningIdentity || c.id || null };
     }
     const reason = ineligible.get(c.id);
     if (reason) {
