@@ -127,7 +127,7 @@ export function updateProductionProof({root,job,nextState,timestamp,closeValidat
   let proof=prior ? JSON.parse(JSON.stringify(prior)) : {
     schemaVersion:PRODUCTION_PROOF_SCHEMA_VERSION,
     evidenceClass:"real-production-candidate",
-    truthBoundary:"Prospective per-episode machine evidence only. Build-1 final real-production eligibility is decided separately by the exact Grocery Verdict EP002 gate; synthetic qualification never counts.",
+    truthBoundary:"Prospective per-episode machine evidence only. Final real-production eligibility is decided separately by the project-specific promotion gate; synthetic qualification never counts.",
     episode:nextJob.episode,jobId:nextJob.jobId,s0ObservedAt:timestamp,
     policy:readPolicyIdentity(root),engine:null,context:null,
     stagesObserved:[],events:[],continuityBreaches:0,sourceDrift:false,contextDrift:false,
