@@ -8,6 +8,13 @@ import {fileURLToPath} from "node:url";
 export const WINDOWS_STARTUP_CONTRACT_VERSION = 1;
 export const EXPECTED_AUTOPILOT_SCRIPT = "node build/tools/stage_runner.mjs production-autopilot --next \"persistent supervisor reconciles the next job\" -- node build/tools/autopilot.mjs";
 const TASK_PREFIX = "WassupDoc-Autopilot";
+const SHA40 = /^[a-f0-9]{40}$/i;
+const SHA256 = /^[a-f0-9]{64}$/i;
+const RELEASE_WORKSPACE_RECEIPT = path.join("build", "runtime", "release_workspace_migration.json");
+const FINAL_ENGINE_AUTHORITY_PATHS = Object.freeze([
+  "build/gate_manifest.json",
+  "build/runtime/protected_validation_evidence.json",
+]);
 const REQUIRED_REPO_PATHS = [
   "package.json",
   "production/EXECUTION_MAP.json",
@@ -20,6 +27,69 @@ const REQUIRED_REPO_PATHS = [
 const stripDevicePrefix = value => String(value || "").replace(/^\\\\\?\\([A-Za-z]:\\)/, "$1");
 const trimWindowsPath = value => path.win32.normalize(stripDevicePrefix(value)).replace(/[\\/]+$/, "");
 export const sameWindowsPath = (a, b) => trimWindowsPath(a).toLowerCase() === trimWindowsPath(b).toLowerCase();
+const hashBytes = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
+
+function parseJsonFile(file, {existsSync = fs.existsSync, readFileSync = fs.readFileSync} = {}) {
+  if (!existsSync(file)) return null;
+  try { return JSON.parse(String(readFileSync(file, "utf8")).replace(/^\uFEFF/, "")); }
+  catch { return null; }
+}
+
+/**
+ * Detached exact-release worktrees are the supported deployment boundary for a migrated real
+ * channel workspace.  They may register startup only when the runtime-preserving migration receipt
+ * and both final-engine authority files still bind byte-for-byte to this exact HEAD.  This keeps a
+ * random detached worker checkout from bypassing the canonical Build-1-only install rule.
+ */
+export function validateRuntimePreservingReleaseWorkspace(root, {
+  head,
+  existsSync = fs.existsSync,
+  readFileSync = fs.readFileSync,
+} = {}) {
+  const exactHead = String(head || "").trim().toLowerCase();
+  const failures = [];
+  if (!SHA40.test(exactHead)) failures.push("release workspace exact HEAD is unavailable");
+  const receiptFile = path.join(root, RELEASE_WORKSPACE_RECEIPT);
+  const receipt = parseJsonFile(receiptFile, {existsSync, readFileSync});
+  if (!receipt || receipt.schemaVersion !== 1 || receipt.kind !== "runtime-preserving-release-workspace-plan" || receipt.mode !== "applied")
+    failures.push("runtime-preserving release workspace receipt is missing or invalid");
+  if (receipt && String(receipt.releaseSha || "").toLowerCase() !== exactHead) failures.push("release workspace receipt is not bound to current exact HEAD");
+  if (receipt && String(receipt.destinationHead || "").toLowerCase() !== exactHead) failures.push("release workspace destination HEAD is not exact release HEAD");
+  if (receipt && receipt.sourceUnchanged !== true) failures.push("release workspace did not prove the source runtime remained unchanged");
+  if (receipt && !SHA256.test(String(receipt.destinationPreservedStateDigest || ""))) failures.push("release workspace preserved-state digest is missing");
+  if (receipt && receipt.finalEngineAuthority?.ready !== true) failures.push("release workspace final-engine authority was not ready at migration");
+
+  const authority = new Map((receipt?.finalEngineAuthorityOverrides || []).map(row => [String(row?.path || "").replaceAll("\\", "/"), String(row?.sha256 || "").toLowerCase()]));
+  for (const relative of FINAL_ENGINE_AUTHORITY_PATHS) {
+    const file = path.join(root, ...relative.split("/"));
+    const expected = authority.get(relative);
+    if (!SHA256.test(expected || "") || !existsSync(file)) { failures.push(`release workspace authority binding is missing: ${relative}`); continue; }
+    const bytes = readFileSync(file);
+    if (hashBytes(bytes) !== expected) failures.push(`release workspace authority bytes changed after migration: ${relative}`);
+  }
+  const gate = parseJsonFile(path.join(root, "build", "gate_manifest.json"), {existsSync, readFileSync});
+  if (!gate || String(gate.commit || "").toLowerCase() !== exactHead) failures.push("release workspace gate manifest is not pinned to current exact HEAD");
+  const validation = parseJsonFile(path.join(root, "build", "runtime", "protected_validation_evidence.json"), {existsSync, readFileSync});
+  if (!validation || validation.status !== "passed" || String(validation.commit || "").toLowerCase() !== exactHead)
+    failures.push("release workspace protected validation is not passed on current exact HEAD");
+  const suites = Array.isArray(validation?.suites) ? validation.suites : [];
+  for (const mode of ["critical", "all", "stress"]) {
+    const row = suites.find(item => item?.mode === mode);
+    if (!row || row.status !== "passed" || Number(row.failed || 0) !== 0) failures.push(`release workspace protected ${mode} validation is not passed`);
+  }
+  return {ok: failures.length === 0, kind: failures.length ? null : "runtime-preserving-release", failures, receipt};
+}
+
+export function classifyWindowsAutopilotWorkspaceAuthority(root, {
+  branch,
+  head,
+  existsSync = fs.existsSync,
+  readFileSync = fs.readFileSync,
+} = {}) {
+  if (branch === "Build-1") return {ok:true, kind:"canonical-build1", failures:[]};
+  if (branch) return {ok:false, kind:null, failures:[`startup installation is allowed only from canonical Build-1 or an exact runtime-preserving release workspace; current branch is ${branch}`]};
+  return validateRuntimePreservingReleaseWorkspace(root, {head, existsSync, readFileSync});
+}
 
 export function assertSafeWindowsWorkspacePath(value) {
   const raw = String(value || "");
@@ -67,8 +137,11 @@ export function validateWindowsAutopilotWorkspace(root, {
   const top = stripDevicePrefix(git(canonical, ["rev-parse", "--show-toplevel"]));
   if (!sameWindowsPath(top, canonical)) throw new Error("workspace is not the Git top-level for this checkout");
   if (operation === "install") {
-    const branch = git(canonical, ["symbolic-ref", "--short", "HEAD"]);
-    if (branch !== "Build-1") throw new Error(`startup installation is allowed only from canonical Build-1; current branch is ${branch || "detached"}`);
+    let branch = null;
+    try { branch = git(canonical, ["symbolic-ref", "--short", "HEAD"]); } catch { /* detached release worktree */ }
+    const head = git(canonical, ["rev-parse", "HEAD"]);
+    const authority = classifyWindowsAutopilotWorkspaceAuthority(canonical, {branch, head, existsSync, readFileSync});
+    if (!authority.ok) throw new Error(authority.failures.join("; "));
   }
   return canonical;
 }

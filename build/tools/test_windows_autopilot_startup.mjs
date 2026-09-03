@@ -9,7 +9,9 @@ import {
   assertSafeWindowsWorkspacePath,
   buildWindowsStartupSpec,
   classifyStartupTaskSnapshot,
+  classifyWindowsAutopilotWorkspaceAuthority,
   schedulerInvocation,
+  validateRuntimePreservingReleaseWorkspace,
   validateWindowsAutopilotWorkspace,
   workspaceStartupId,
 } from "./windows_autopilot_startup.mjs";
@@ -69,11 +71,28 @@ for (const operation of ["install","status","uninstall"]) {
   const existsSync=file=>same(file,fake)||files.has(path.win32.normalize(file).toLowerCase());
   const readFileSync=file=>path.win32.basename(file).toLowerCase()==="package.json"?JSON.stringify({name:"wassup-doc",scripts:{autopilot:EXPECTED_AUTOPILOT_SCRIPT}}):"";
   const realpathSync=file=>file;
-  const git=(_root,args)=>args[0]==="rev-parse"?fake:"Build-1";
+  const head="a".repeat(40);
+  const git=(_root,args)=>args[0]==="rev-parse"&&args[1]==="--show-toplevel"?fake:args[0]==="rev-parse"&&args[1]==="HEAD"?head:"Build-1";
   const same=(a,b)=>path.win32.normalize(a).toLowerCase()===path.win32.normalize(b).toLowerCase();
   assert.equal(validateWindowsAutopilotWorkspace(fake,{platform:"win32",operation:"install",existsSync,readFileSync,realpathSync,git}),fake);
-  assert.throws(()=>validateWindowsAutopilotWorkspace(fake,{platform:"win32",operation:"install",existsSync,readFileSync,realpathSync,git:(_r,args)=>args[0]==="rev-parse"?fake:"codex/worker"}),/only from canonical Build-1/,"worker branches cannot register persistent startup against themselves");
+  const workerGit=(_root,args)=>args[0]==="rev-parse"&&args[1]==="--show-toplevel"?fake:args[0]==="rev-parse"&&args[1]==="HEAD"?head:"codex/worker";
+  assert.throws(()=>validateWindowsAutopilotWorkspace(fake,{platform:"win32",operation:"install",existsSync,readFileSync,realpathSync,git:workerGit}),/canonical Build-1 or an exact runtime-preserving release workspace/,"worker branches cannot register persistent startup against themselves");
   assert.throws(()=>validateWindowsAutopilotWorkspace(fake,{platform:"win32",operation:"install",existsSync,readFileSync,realpathSync:()=>"C:\\foreign\\target",git}),/symlink|junction|foreign/i,"reparse/foreign workspace resolution is refused");
+
+  const gateBytes=Buffer.from(`${JSON.stringify({commit:head,files:{}})}\n`);
+  const validationBytes=Buffer.from(`${JSON.stringify({schemaVersion:1,status:"passed",commit:head,suites:[{mode:"critical",status:"passed",failed:0},{mode:"all",status:"passed",failed:0},{mode:"stress",status:"passed",failed:0}]})}\n`);
+  const digest=bytes=>crypto.createHash("sha256").update(bytes).digest("hex");
+  const releaseReceipt={schemaVersion:1,kind:"runtime-preserving-release-workspace-plan",mode:"applied",releaseSha:head,destinationHead:head,sourceUnchanged:true,destinationPreservedStateDigest:"d".repeat(64),finalEngineAuthority:{ready:true},finalEngineAuthorityOverrides:[{path:"build/gate_manifest.json",sha256:digest(gateBytes)},{path:"build/runtime/protected_validation_evidence.json",sha256:digest(validationBytes)}]};
+  const releasePaths=new Map([["build/runtime/release_workspace_migration.json",Buffer.from(`${JSON.stringify(releaseReceipt)}\n`)],["build/gate_manifest.json",gateBytes],["build/runtime/protected_validation_evidence.json",validationBytes]].map(([rel,bytes])=>[path.win32.join(fake,rel).toLowerCase(),bytes]));
+  const releaseExists=file=>existsSync(file)||releasePaths.has(path.win32.normalize(file).toLowerCase());
+  const releaseRead=file=>releasePaths.get(path.win32.normalize(file).toLowerCase())??readFileSync(file);
+  const detachedGit=(_root,args)=>{if(args[0]==="rev-parse"&&args[1]==="--show-toplevel") return fake;if(args[0]==="rev-parse"&&args[1]==="HEAD") return head;if(args[0]==="symbolic-ref") throw new Error("detached");throw new Error(`unexpected git ${args.join(" ")}`);};
+  assert.equal(validateRuntimePreservingReleaseWorkspace(fake,{head,existsSync:releaseExists,readFileSync:releaseRead}).ok,true,"hash-bound exact-release migration is an approved detached deployment authority");
+  assert.equal(classifyWindowsAutopilotWorkspaceAuthority(fake,{branch:null,head,existsSync:releaseExists,readFileSync:releaseRead}).kind,"runtime-preserving-release");
+  assert.equal(validateWindowsAutopilotWorkspace(fake,{platform:"win32",operation:"install",existsSync:releaseExists,readFileSync:releaseRead,realpathSync,git:detachedGit}),fake,"detached runtime-preserving exact release may install its own user-scoped startup task");
+  const badReceipt={...releaseReceipt,releaseSha:"b".repeat(40)};
+  const badRead=file=>path.win32.normalize(file).toLowerCase()===path.win32.join(fake,"build/runtime/release_workspace_migration.json").toLowerCase()?Buffer.from(JSON.stringify(badReceipt)):releaseRead(file);
+  assert.equal(validateRuntimePreservingReleaseWorkspace(fake,{head,existsSync:releaseExists,readFileSync:badRead}).ok,false,"a detached checkout cannot self-authorize with a foreign release receipt");
   fs.rmSync(root,{recursive:true,force:true});
 }
 

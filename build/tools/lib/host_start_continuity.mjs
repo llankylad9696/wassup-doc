@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {runWindowsStartupOperation, workspaceStartupId} from "../windows_autopilot_startup.mjs";
+import {classifyWindowsAutopilotWorkspaceAuthority,runWindowsStartupOperation, workspaceStartupId} from "../windows_autopilot_startup.mjs";
 
 export const HOST_START_ACCEPTANCE_KIND = "host-start-continuity-proof";
 export const HOST_START_EVIDENCE_ROOT = path.join("build","runtime","host_start");
@@ -86,10 +86,11 @@ function latestEvidence(root){
   rows.sort((a,b)=>b.at-a.at||a.file.localeCompare(b.file));return rows[0]||null;
 }
 
-export function verifyHostStartContinuity({root=process.cwd(),platform=process.platform,startupStatus=()=>runWindowsStartupOperation({operation:"status",workspace:root}),nowMs=Date.now(),uptimeSeconds=os.uptime(),processAlive=alive,head=gitHead(root),branch=gitBranch(root),evidence=latestEvidence(root),sourceGuard=assertHostStartSourcesAtHead}={}){
+export function verifyHostStartContinuity({root=process.cwd(),platform=process.platform,startupStatus=()=>runWindowsStartupOperation({operation:"status",workspace:root}),nowMs=Date.now(),uptimeSeconds=os.uptime(),processAlive=alive,head=gitHead(root),branch=gitBranch(root),evidence=latestEvidence(root),sourceGuard=assertHostStartSourcesAtHead,workspaceAuthority=classifyWindowsAutopilotWorkspaceAuthority}={}){
   const failures=[];
   if(platform!=="win32") failures.push("host-start continuity acceptance is supported only on Windows");
-  if(branch!=="Build-1") failures.push("host-start continuity acceptance requires the canonical Build-1 checkout");
+  const authority=workspaceAuthority(root,{branch,head});
+  if(!authority?.ok) failures.push(...(authority?.failures||["host-start continuity requires canonical Build-1 or an exact runtime-preserving release workspace"]));
   let status=null;try{status=startupStatus();}catch(error){failures.push(`startup status failed: ${error.message}`);}
   const scheduler=status?.scheduler||{};
   if(!scheduler.installed||scheduler.owned!==true||scheduler.healthy!==true) failures.push("repo-owned Windows startup task is not installed and healthy");

@@ -39,6 +39,7 @@ try{
   assert.equal(verifyHostStartContinuity({...options,startupStatus:()=>({...startupStatus(),scheduler:{...startupStatus().scheduler,state:"Ready"}})}).ok,false,"healthy registration without a running watcher is insufficient");
   assert.equal(verifyHostStartContinuity({...options,head:"b".repeat(40)}).ok,false,"prior-HEAD launch evidence cannot satisfy exact-head acceptance");
   assert.equal(verifyHostStartContinuity({...options,branch:"codex/worker"}).ok,false,"a noncanonical worker checkout cannot mint host acceptance");
+  assert.equal(verifyHostStartContinuity({...options,branch:null,workspaceAuthority:()=>({ok:true,kind:"runtime-preserving-release",failures:[]})}).ok,true,"a validated detached runtime-preserving exact-release workspace may prove its own host-start continuity");
   assert.equal(verifyHostStartContinuity({...options,uptimeSeconds:60}).ok,false,"prior-boot launch evidence cannot satisfy current-host acceptance");
 }finally{fs.rmSync(root,{recursive:true,force:true});}
 
