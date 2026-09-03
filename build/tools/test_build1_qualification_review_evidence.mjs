@@ -69,7 +69,8 @@ try{
   ]) write(relative,`${relative} committed contract\n`);
   write(scenario,"scenario-current-head\n");
   write("build/fixtures/build1_qualification/evidence-case.channel_profile.json","profile-current-head\n");
-  run(["init"]);run(["config","core.autocrlf","false"]);run(["config","user.email","fixture@example.invalid"]);run(["config","user.name","fixture"]);
+  run(["init"]);run(["config","core.autocrlf","true"]);run(["config","user.email","fixture@example.invalid"]);run(["config","user.name","fixture"]);
+  write(".gitattributes","*.mjs text eol=lf\nbuild/fixtures/build1_qualification/*.semantic_reviews.json text eol=lf\n");
   run(["add","."]);run(["commit","-m","fixture contract"]);
   const reviewContractSha256=qualificationFixtureReviewContractSha256(root);
   assert.match(reviewContractSha256,/^[a-f0-9]{64}$/);
@@ -90,6 +91,14 @@ try{
     }],
   };
   write(evidenceFile,pack);run(["add",evidenceFile]);run(["commit","-m","freeze genuine review evidence"]);
+  // Re-materialize from Git under core.autocrlf=true. The semantic-review attribute must keep the
+  // byte-bound JSON at LF so a clean Windows detached checkout remains admissible as exact HEAD.
+  fs.rmSync(path.join(root,...evidenceFile.split("/")));
+  run(["checkout","--",evidenceFile]);
+  const rematerializedEvidence=fs.readFileSync(path.join(root,...evidenceFile.split("/")));
+  const committedEvidence=spawnSync("git",["show",`HEAD:${evidenceFile}`],{cwd:root,encoding:null,windowsHide:true,shell:false}).stdout;
+  assert.deepEqual(rematerializedEvidence,committedEvidence,"fresh Windows checkout must preserve exact committed semantic-review bytes");
+  assert.equal(rematerializedEvidence.toString("utf8").includes("\r\n"),false,"semantic-review fixture must remain LF under core.autocrlf=true");
   const afterCommitContract=qualificationFixtureReviewContractSha256(root);
   assert.equal(afterCommitContract,reviewContractSha256,"committing only the evidence pack must not change the review contract fingerprint");
   let loaded=loadBuild1QualificationFixtureReviewEvidence({root,context,record,candidate,sourceSha256:sourceSha,reviewArtifactSha256:artifactSha});
@@ -204,6 +213,17 @@ try{
     "profile binding drift must invalidate the carried verdict");
   assert.equal(loadBuild1QualificationFixtureReviewEvidence({root,context,record,candidate,sourceSha256:sourceSha,reviewArtifactSha256:"1".repeat(64)}),null,
     "S14 review artifact drift must invalidate the carried verdict");
+  const attributesSource=fs.readFileSync(path.join(process.cwd(),".gitattributes"),"utf8");
+  assert.match(attributesSource,/build\/fixtures\/build1_qualification\/\*\.semantic_reviews\.json text eol=lf/,
+    "current semantic-review packs must be materialized byte-identically on Windows detached worktrees");
+  const currentPackRelative="build/fixtures/build1_qualification/news-source-trace.semantic_reviews.json";
+  const currentPackFile=path.join(process.cwd(),...currentPackRelative.split("/"));
+  if(fs.existsSync(currentPackFile)){
+    const committedCurrentPack=spawnSync("git",["show",`HEAD:${currentPackRelative}`],{cwd:process.cwd(),encoding:null,windowsHide:true,shell:false,maxBuffer:16*1024*1024});
+    assert.equal(committedCurrentPack.status,0,"the EP901 semantic pack must exist in current HEAD");
+    assert.deepEqual(fs.readFileSync(currentPackFile),committedCurrentPack.stdout,
+      "the actual committed EP901 semantic pack must be byte-identical in the current checkout");
+  }
   const moduleSource=fs.readFileSync(path.join(process.cwd(),"build/tools/lib/build1_qualification_fixture_media_review.mjs"),"utf8");
   const exporterSource=fs.readFileSync(path.join(process.cwd(),"build/tools/export_build1_qualification_review_worklist.mjs"),"utf8");
   const importerSource=fs.readFileSync(path.join(process.cwd(),"build/tools/import_build1_qualification_review_responses.mjs"),"utf8");

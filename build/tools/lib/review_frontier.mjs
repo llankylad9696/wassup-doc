@@ -342,7 +342,12 @@ export async function resolveByExpansion({ solve, poolOf, reviewedCountOf, revie
 
     await onRound?.({ round: rounds + 1, frontier, judgmentsSpent: judgments });
     for (const exposure of frontier.exposures) {
-      await reviewPair(exposure);
+      try {
+        await reviewPair(exposure);
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        throw new Error(`adaptive review pair ${exposure.beat}/${exposure.candidateId} failed: ${detail}`, {cause: error});
+      }
       judgments += 1;
       beatsExpanded.add(exposure.beat);
     }

@@ -90,6 +90,24 @@ const world = (beats, oracle = () => true) => {
   };
 };
 
+await checkAsync("review-pair undefined receiver is surfaced as a typed exposure failure instead of an unclassified S15 crash", async () => {
+  const w=world([
+    {name:"b0",pool:[{id:"shared",hash:"sha256:A",relevance:100,verdict:"pass"}]},
+    {name:"b1",pool:[
+      {id:"shared",hash:"sha256:A",relevance:100,verdict:"pass"},
+      {id:"fresh",hash:"sha256:B",relevance:90},
+    ]},
+  ]);
+  await assert.rejects(
+    resolveByExpansion({
+      solve:w.solve,poolOf:w.poolOf,reviewedCountOf:w.reviewedCountOf,
+      reviewPair:async()=>{throw new TypeError("Cannot read properties of undefined (reading 'candidates')");},
+      onRound:()=>{},
+    }),
+    /adaptive review pair b1\/fresh failed: Cannot read properties of undefined \(reading 'candidates'\)/,
+  );
+});
+
 // ---------------------------------------------------------------- candidate states
 
 check("a candidate nobody judged is UNREVIEWED_ELIGIBLE, never a pass", () => {

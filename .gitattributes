@@ -13,3 +13,8 @@
 # Node regression tests inspect source text as part of contract verification. Keep module bytes LF
 # on Windows and Unix so source assertions do not change meaning with checkout configuration.
 *.mjs text eol=lf
+
+# Independently authored qualification review packs are byte-bound to the committed HEAD.
+# Keep their checkout bytes LF on Windows so exact-current evidence admission cannot be defeated
+# by core.autocrlf changing only line endings in an otherwise clean detached worktree.
+build/fixtures/build1_qualification/*.semantic_reviews.json text eol=lf
