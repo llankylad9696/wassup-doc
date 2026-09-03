@@ -15,6 +15,8 @@ import {buildS15RestoredResidualPlan} from "./lib/s15_restored_residual_plan.mjs
 import {buildReviewAdmissibilityManifest, buildReviewExecutionManifest, buildSelectionProjectionManifest, executionContractSha256, reviewAdmissibilityContractSha256, selectionProjectionSha256} from "./lib/review_contract_identity.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-restored-bridge-"));
+const priorDataDir = process.env.WASSUP_DOC_DATA_DIR;
+try {
 process.env.WASSUP_DOC_DATA_DIR = path.join(root, ".ledger");
 const ledgerDbPath = path.join(root, ".ledger", "media-knowledge", "ledger.sqlite3");
 const write = (relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value, null, 2)}\n`); return file; };
@@ -318,3 +320,9 @@ const mismatchedLedgerCli = spawnSync(process.execPath, [path.join(process.cwd()
 assert.notEqual(mismatchedLedgerCli.status, 0, "mismatched exact ledger row fails closed");
 assert.equal(hash(mismatchedSelectionFile), mismatchedSelectionsSha, "mismatched exact ledger row performs zero selection mutation");
 console.log("test_s15_restored_residual_execution_bridge: PASS");
+} finally {
+  try { closeLedger(root); } catch {}
+  if (priorDataDir === undefined) delete process.env.WASSUP_DOC_DATA_DIR;
+  else process.env.WASSUP_DOC_DATA_DIR = priorDataDir;
+  fs.rmSync(root, {recursive: true, force: true, maxRetries: 3, retryDelay: 25});
+}

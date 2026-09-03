@@ -19,6 +19,7 @@ import {
 } from "./lib/s15_recovery_continuation.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-exact-activation-"));
+try {
 const write = (relative, value) => {
   const file = path.join(root, relative);
   fs.mkdirSync(path.dirname(file), {recursive: true});
@@ -133,3 +134,6 @@ assert.equal(JSON.parse(fs.readFileSync(path.join(root, markers.actionFile), "ut
   fs.rmSync(refreshRoot, {recursive: true, force: true});
 }
 console.log(`test_s15_recovery_activation: PASS (${S15_EXACT_CONTINUATION_REASON})`);
+} finally {
+  fs.rmSync(root, {recursive: true, force: true, maxRetries: 3, retryDelay: 25});
+}
