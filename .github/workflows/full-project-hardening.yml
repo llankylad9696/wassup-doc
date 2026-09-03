@@ -157,6 +157,15 @@ jobs:
           echo "QUALIFICATION_HEAD=$actual"
           status="$(git status --porcelain=v1 --untracked-files=all)"
           test -z "$status"
+      - name: Provision pinned qualification yt-dlp outside checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          tool="$RUNNER_TEMP/build1-qualification-toolchain/yt-dlp"
+          node build/tools/build1_qualification_orchestrator.mjs provision-yt-dlp --output "$tool"
+          echo "BUILD1_QUALIFICATION_YT_DLP_SOURCE=$tool" >> "$GITHUB_ENV"
+          status="$(git status --porcelain=v1 --untracked-files=all)"
+          test -z "$status"
       - name: Provision approved exact-head gate baseline
         shell: bash
         env:

@@ -13,7 +13,7 @@ import {
 } from "./lib/build1_qualification_faults.mjs";
 import { hashGateFiles } from "./lib/gate_integrity.mjs";
 import { requestJson } from "./lib/http.mjs";
-import { ytDlpSpec } from "./lib/media_toolchain.mjs";
+import { ensureYtDlp, ytDlpSpec } from "./lib/media_toolchain.mjs";
 import { sweepExpiredProviderSearchCache } from "./lib/provider_clients.mjs";
 import {
   observeProviderResponse,
@@ -55,16 +55,14 @@ export function qualificationGitArgs(args, { platform = process.platform } = {})
   return platform === "win32" ? ["-c", "core.longpaths=true", ...values] : values;
 }
 
-function qualificationWorktreeRoots(root) {
-  const result = spawnSync("git", qualificationGitArgs(["worktree", "list", "--porcelain"]), {
-    cwd: root, encoding: "utf8", windowsHide: true, shell: false,
-  });
-  if (result.status !== 0) return [root];
-  const roots = String(result.stdout || "").split(/\r?\n/)
-    .filter(line => line.startsWith("worktree "))
-    .map(line => line.slice("worktree ".length).trim())
-    .filter(Boolean);
-  return [root, ...roots];
+function pathKey(value, { platform = process.platform } = {}) {
+  const resolved = path.resolve(value);
+  return platform === "win32" ? resolved.toLowerCase() : resolved;
+}
+
+function pathInside(parent, candidate, { platform = process.platform } = {}) {
+  const parentKey = pathKey(parent, { platform }), candidateKey = pathKey(candidate, { platform });
+  return candidateKey === parentKey || candidateKey.startsWith(`${parentKey}${path.sep}`);
 }
 
 export function propagateQualificationYtDlp({
@@ -73,37 +71,51 @@ export function propagateQualificationYtDlp({
   platform = process.platform,
   arch = process.arch,
   env = process.env,
-  candidateFiles = null,
 } = {}) {
   if (!workspaceRoot) throw new Error("qualification yt-dlp propagation requires a detached workspace root");
   const target = ytDlpSpec(workspaceRoot, { platform, arch });
   const runtimeName = path.basename(target.executable);
-  const discovered = candidateFiles || [
-    ...(env.YT_DLP_PATH ? [path.isAbsolute(env.YT_DLP_PATH) ? env.YT_DLP_PATH : path.resolve(root, env.YT_DLP_PATH)] : []),
-    ...qualificationWorktreeRoots(root).map(candidateRoot => path.join(candidateRoot, "build", "runtime", "bin", runtimeName)),
-  ];
-  const seen = new Set();
-  const candidates = discovered.map(file => path.resolve(String(file || ""))).filter(file => {
-    const key = platform === "win32" ? file.toLowerCase() : file;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-  for (const source of candidates) {
-    if (!fs.existsSync(source) || !fs.statSync(source).isFile()) continue;
-    const actualSha256 = sha256Bytes(fs.readFileSync(source));
-    if (actualSha256 !== target.sha256) continue;
-    fs.mkdirSync(path.dirname(target.executable), { recursive: true });
-    fs.copyFileSync(source, target.executable, fs.constants.COPYFILE_EXCL);
-    if (platform !== "win32") fs.chmodSync(target.executable, 0o755);
-    const copiedSha256 = sha256Bytes(fs.readFileSync(target.executable));
-    if (copiedSha256 !== target.sha256) {
-      fs.rmSync(target.executable, { force: true });
-      throw new Error("qualification yt-dlp copy failed checksum verification");
-    }
-    return { installed: true, source, path: target.executable, sha256: copiedSha256, version: target.version };
+  const localSource = path.join(root, "build", "runtime", "bin", runtimeName);
+  const configured = String(env.BUILD1_QUALIFICATION_YT_DLP_SOURCE || "").trim();
+  if (configured && !path.isAbsolute(configured)) {
+    throw new Error("BUILD1_QUALIFICATION_YT_DLP_SOURCE must be an absolute file path");
   }
-  throw new Error(`no checksum-pinned local yt-dlp is available for qualification (${target.sha256})`);
+  const source = path.resolve(configured || localSource);
+  if (configured && pathInside(root, source, { platform }) && pathKey(source, { platform }) !== pathKey(localSource, { platform })) {
+    throw new Error("BUILD1_QUALIFICATION_YT_DLP_SOURCE must be outside the repository unless it is the root-local pinned runtime artifact");
+  }
+  if (!fs.existsSync(source) || !fs.statSync(source).isFile()) {
+    throw new Error(`qualification yt-dlp source is missing: ${source}`);
+  }
+  const actualSha256 = sha256Bytes(fs.readFileSync(source));
+  if (actualSha256 !== target.sha256) {
+    throw new Error(`qualification yt-dlp source checksum mismatch (${actualSha256} != ${target.sha256})`);
+  }
+  fs.mkdirSync(path.dirname(target.executable), { recursive: true });
+  fs.copyFileSync(source, target.executable, fs.constants.COPYFILE_EXCL);
+  if (platform !== "win32") fs.chmodSync(target.executable, 0o755);
+  const copiedSha256 = sha256Bytes(fs.readFileSync(target.executable));
+  if (copiedSha256 !== target.sha256) {
+    fs.rmSync(target.executable, { force: true });
+    throw new Error("qualification yt-dlp copy failed checksum verification");
+  }
+  return { installed: true, source, path: target.executable, sha256: copiedSha256, version: target.version };
+}
+
+export async function provisionQualificationYtDlpSource({
+  root = ROOT,
+  outputPath,
+  platform = process.platform,
+  arch = process.arch,
+  fetchImpl = globalThis.fetch,
+  spawn,
+} = {}) {
+  if (!path.isAbsolute(String(outputPath || ""))) throw new Error("qualification yt-dlp provisioning requires an absolute output path");
+  const resolvedOutput = path.resolve(outputPath);
+  if (pathInside(root, resolvedOutput, { platform })) throw new Error("qualification yt-dlp provisioning output must be outside the repository");
+  const installed = await ensureYtDlp(root, { platform, arch, executablePath: resolvedOutput, fetchImpl, spawn });
+  if (!installed.ok) throw new Error(`qualification yt-dlp provisioning failed: ${installed.reason || "unknown error"}`);
+  return { path: installed.path, sha256: installed.sha256, version: installed.version, provisioned: installed.provisioned === true };
 }
 
 function gitCommitIsAncestor(root, ancestor, descendant) {
@@ -1041,7 +1053,17 @@ export async function orchestratePhase1Qualification({
 }
 
 async function main(argv = process.argv.slice(2)) {
-  if (argv.length && argv[0] !== "run") throw new Error("usage: node build/tools/build1_qualification_orchestrator.mjs [run]");
+  if (argv[0] === "provision-yt-dlp") {
+    const outputIndex = argv.indexOf("--output");
+    const outputPath = outputIndex >= 0 ? argv[outputIndex + 1] : "";
+    if (!outputPath || argv.length !== 3 || outputIndex !== 1) {
+      throw new Error("usage: node build/tools/build1_qualification_orchestrator.mjs provision-yt-dlp --output ABSOLUTE_PATH");
+    }
+    const result = await provisionQualificationYtDlpSource({ outputPath });
+    process.stdout.write(`${JSON.stringify({ ok: true, ...result }, null, 2)}\n`);
+    return;
+  }
+  if (argv.length && argv[0] !== "run") throw new Error("usage: node build/tools/build1_qualification_orchestrator.mjs [run] | provision-yt-dlp --output ABSOLUTE_PATH");
   const result = await orchestratePhase1Qualification();
   process.stdout.write(`${JSON.stringify({ ok: result.ok, runRoot: norm(result.runRoot), receipt: norm(result.receiptFile) }, null, 2)}\n`);
 }

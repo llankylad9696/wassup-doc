@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { ReadableStream } from "node:stream/web";
 import {
   parseQualificationCanaryOutcome,
   runCampaignEpisode,
@@ -13,6 +14,7 @@ import {
   installQualificationGateBaseline,
   orchestratePhase1Qualification,
   propagateQualificationYtDlp,
+  provisionQualificationYtDlpSource,
   qualificationGitArgs,
   qualificationTemporalOverlapProof,
   restartStopBefore,
@@ -124,39 +126,68 @@ assert.deepEqual(
   "non-Windows qualification worktrees retain the normal Git invocation",
 );
 
-// Qualification preflight is deliberately zero-provisioning. Reuse only an already-local yt-dlp
-// whose bytes match the exact detached checkout's media-toolchain lock; never download a tool into
-// the child workspace and never trust a candidate merely because its filename looks correct.
+// Qualification children are deliberately zero-provisioning. The parent must pass one explicit
+// absolute source path (or rely on its own root-local pinned runtime artifact), and the detached
+// checkout's lock remains authoritative for the exact bytes that may cross into the child.
 {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-ytdlp-propagation-"));
-  const sourceRoot = path.join(tempRoot,"source"), workspaceRoot = path.join(tempRoot,"workspace"), badRoot = path.join(tempRoot,"bad");
+  const sourceRoot = path.join(tempRoot,"source"), workspaceRoot = path.join(tempRoot,"workspace"), externalRoot = path.join(tempRoot,"external");
   const goodBytes = Buffer.from("checksum-pinned qualification yt-dlp fixture\n"), badBytes = Buffer.from("wrong yt-dlp bytes\n");
   const expectedSha256 = crypto.createHash("sha256").update(goodBytes).digest("hex");
   const lock = {schemaVersion:1,ytDlp:{version:"fixture-version",releaseBaseUrl:"https://example.invalid/never-used",downloadTimeoutMs:1,maxBytes:1024,artifacts:{"win32-x64":{file:"yt-dlp.exe",sha256:expectedSha256}}}};
+  fs.mkdirSync(path.join(sourceRoot,"build","config"),{recursive:true});
   fs.mkdirSync(path.join(workspaceRoot,"build","config"),{recursive:true});
+  fs.writeFileSync(path.join(sourceRoot,"build","config","media_toolchain.json"),JSON.stringify(lock));
   fs.writeFileSync(path.join(workspaceRoot,"build","config","media_toolchain.json"),JSON.stringify(lock));
-  const goodSource = path.join(sourceRoot,"build","runtime","bin","yt-dlp.exe"), badSource = path.join(badRoot,"build","runtime","bin","yt-dlp.exe");
-  fs.mkdirSync(path.dirname(goodSource),{recursive:true}); fs.mkdirSync(path.dirname(badSource),{recursive:true});
-  fs.writeFileSync(goodSource,goodBytes); fs.writeFileSync(badSource,badBytes);
+  const localSource = path.join(sourceRoot,"build","runtime","bin","yt-dlp.exe");
+  const explicitSource = path.join(externalRoot,"approved","yt-dlp.exe"), badSource = path.join(externalRoot,"bad","yt-dlp.exe");
+  for (const file of [localSource,explicitSource,badSource]) fs.mkdirSync(path.dirname(file),{recursive:true});
+  fs.writeFileSync(localSource,goodBytes); fs.writeFileSync(explicitSource,goodBytes); fs.writeFileSync(badSource,badBytes);
   let fetchCalls = 0;
   const previousFetch = globalThis.fetch;
   globalThis.fetch = async () => { fetchCalls += 1; throw new Error("network must not be used by qualification tool propagation"); };
   try {
-    const propagated = propagateQualificationYtDlp({root:sourceRoot,workspaceRoot,platform:"win32",arch:"x64",candidateFiles:[badSource,goodSource]});
+    assert.throws(
+      ()=>propagateQualificationYtDlp({root:sourceRoot,workspaceRoot,platform:"win32",arch:"x64",env:{BUILD1_QUALIFICATION_YT_DLP_SOURCE:"relative/yt-dlp.exe"}}),
+      /must be an absolute file path/,
+      "the explicit qualification tool-source contract must never reinterpret a relative path",
+    );
+    assert.throws(
+      ()=>propagateQualificationYtDlp({root:sourceRoot,workspaceRoot,platform:"win32",arch:"x64",env:{BUILD1_QUALIFICATION_YT_DLP_SOURCE:badSource}}),
+      /source checksum mismatch/,
+      "an explicit corrupt source must fail closed rather than silently fall back to another local file",
+    );
+    const propagated = propagateQualificationYtDlp({root:sourceRoot,workspaceRoot,platform:"win32",arch:"x64",env:{BUILD1_QUALIFICATION_YT_DLP_SOURCE:explicitSource}});
     assert.equal(propagated.installed,true);
-    assert.equal(propagated.source,path.resolve(goodSource));
+    assert.equal(propagated.source,path.resolve(explicitSource));
     assert.equal(propagated.sha256,expectedSha256);
     assert.deepEqual(fs.readFileSync(path.join(workspaceRoot,"build","runtime","bin","yt-dlp.exe")),goodBytes);
-    assert.equal(fetchCalls,0,"checksum-pinned local qualification propagation must perform zero network calls");
+    assert.equal(fetchCalls,0,"explicit checksum-pinned child propagation must perform zero network calls");
 
     fs.rmSync(path.join(workspaceRoot,"build","runtime"),{recursive:true,force:true});
-    assert.throws(
-      ()=>propagateQualificationYtDlp({root:sourceRoot,workspaceRoot,platform:"win32",arch:"x64",candidateFiles:[badSource]}),
-      /no checksum-pinned local yt-dlp is available/,
-      "an unpinned or corrupt local binary must fail closed rather than be propagated",
+    const rootLocal = propagateQualificationYtDlp({root:sourceRoot,workspaceRoot,platform:"win32",arch:"x64",env:{}});
+    assert.equal(rootLocal.source,path.resolve(localSource),"the only implicit fallback is the current root's pinned runtime artifact");
+    assert.equal(fetchCalls,0,"root-local child propagation must also remain zero-network");
+
+    const hostedOutput = path.join(externalRoot,"hosted-parent","yt-dlp.exe");
+    let parentFetchCalls = 0;
+    const parentProvision = await provisionQualificationYtDlpSource({
+      root:sourceRoot, outputPath:hostedOutput, platform:"win32", arch:"x64", spawn:()=>({status:0,stdout:"fixture-version\n",stderr:""}),
+      fetchImpl:async()=>{
+        parentFetchCalls+=1;
+        return {ok:true,status:200,headers:{get:()=>String(goodBytes.length)},body:new ReadableStream({start(controller){controller.enqueue(goodBytes);controller.close();}})};
+      },
+    });
+    assert.equal(parentProvision.path,path.resolve(hostedOutput));
+    assert.equal(parentProvision.sha256,expectedSha256);
+    assert.equal(parentProvision.provisioned,true,"hosted parent provisioning may fetch before no-egress child execution");
+    assert.equal(parentFetchCalls,1);
+    assert.deepEqual(fs.readFileSync(hostedOutput),goodBytes);
+    await assert.rejects(
+      ()=>provisionQualificationYtDlpSource({root:sourceRoot,outputPath:path.join(sourceRoot,"build","hosted-tool.exe"),platform:"win32",arch:"x64"}),
+      /output must be outside the repository/,
+      "hosted parent provisioning must not dirty the checkout",
     );
-    assert.equal(fs.existsSync(path.join(workspaceRoot,"build","runtime","bin","yt-dlp.exe")),false);
-    assert.equal(fetchCalls,0,"failed qualification propagation must still perform zero network calls");
   } finally {
     globalThis.fetch = previousFetch;
     fs.rmSync(tempRoot,{recursive:true,force:true});
@@ -179,6 +210,10 @@ assert.deepEqual(
   assert.match(workflow, /ref:\s*\$\{\{ github\.sha \}\}/);
   assert.match(workflow, /expected="\$EXPECTED_QUALIFICATION_HEAD"/);
   assert.match(workflow, /test "\$actual" = "\$expected"/);
+  assert.match(workflow, /Provision pinned qualification yt-dlp outside checkout/);
+  assert.match(workflow, /tool="\$RUNNER_TEMP\/build1-qualification-toolchain\/yt-dlp"/);
+  assert.match(workflow, /build1_qualification_orchestrator\.mjs provision-yt-dlp --output "\$tool"/);
+  assert.match(workflow, /BUILD1_QUALIFICATION_YT_DLP_SOURCE=\$tool/);
   assert.match(workflow, /BUILD1_HOSTED_GATE_BUNDLE:\s*\$\{\{ inputs\.gate_bundle \}\}/);
   assert.match(workflow, /hosted_exact_head_acceptance\.mjs gate-provision --episode EP901/);
   assert.match(workflow, /node build\/tools\/build1_qualification_orchestrator\.mjs run/);
