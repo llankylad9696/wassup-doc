@@ -8498,9 +8498,20 @@ export class AutopilotSupervisor {
     const materializationFollowupToken = !exactS15WorkflowMode && stage.id === "S15"
       ? materializationFollowupWorkflowToken({root: this.root, job, stage})
       : null;
+    const qualityGapRecovery = job.state?.qualityGapRecovery || null;
+    const qualityGapStageIds = Array.isArray(stage?.persistentSupervisor?.qualityGapRecovery?.stageIds)
+      ? stage.persistentSupervisor.qualityGapRecovery.stageIds.map(value => String(value || "").trim()).filter(Boolean)
+      : [];
+    const qualityGapIdentity = String(qualityGapRecovery?.fingerprint || qualityGapRecovery?.gapSha256 || "").toLowerCase();
+    const qualityGapCompletedStages = new Set(Array.isArray(qualityGapRecovery?.completedStageIds) ? qualityGapRecovery.completedStageIds.map(value => String(value || "").trim()) : []);
+    const qualityGapFollowupToken = !exactS15WorkflowMode && stage.id === "S15" && !materializationFollowupToken &&
+      qualityGapRecovery?.completedAt && qualityGapRecovery?.exhausted !== true && qualityGapRecovery?.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" &&
+      /^[a-f0-9]{64}$/.test(qualityGapIdentity) && qualityGapStageIds.length > 0 && qualityGapStageIds.every(stageId => qualityGapCompletedStages.has(stageId))
+      ? `s15-quality-gap-${Math.max(1, Number(qualityGapRecovery?.cycleCount || 1))}-${qualityGapIdentity}`
+      : null;
     const recoveryToken = exactWorkflowIdentity?.recoveryToken || (!exactS15WorkflowMode && stage.id === "S15" && job.state?.terminalRecovery?.authorityCommit && job.state?.terminalRecovery?.failureFingerprint
       ? `s15-recovery-${String(job.state.terminalRecovery.authorityCommit).slice(0, 16)}-${String(job.state.terminalRecovery.failureFingerprint).slice(0, 32)}`
-      : materializationFollowupToken);
+      : materializationFollowupToken || qualityGapFollowupToken);
     let workflowStore;
     try {
       workflowStore = this.withLeaseOwnership(dir, () => syncWorkflowWorkOrders({
@@ -11707,7 +11718,21 @@ export class AutopilotSupervisor {
               });
               return {status: "repair-required", reason: "quality-gap-recovery-map-missing"};
             }
-            const widened = this.executeWorkflow(recoveryStage, job, dir, policy);
+            // The ordinary S12-S14 work orders are already completed by the time S15 can emit a
+            // review-quality widening request. Reusing those stage identities would turn this
+            // bounded recovery into a false checkpoint hit and perform no widening at all. Bind
+            // every recovery stage to the exact gap request so a crash resumes the same replay,
+            // while a different gap document receives a new one-shot workflow generation.
+            const recoveryReplayIdentity = String(qualityRecovery.fingerprint || qualityRecovery.gapSha256 || "").toLowerCase();
+            if (!/^[a-f0-9]{64}$/.test(recoveryReplayIdentity)) {
+              this.persist(dir, job, {
+                status: "repair-required",
+                failure: {classification: "engine-not-ready", stage: before.id, message: "quality-gap recovery has no exact request identity", recordedAt: this.timestamp()},
+              });
+              return {status: "repair-required", reason: "quality-gap-recovery-identity-missing"};
+            }
+            const replayStage = {...recoveryStage, id: `${recoveryStage.id}-quality-gap-${recoveryReplayIdentity}`};
+            const widened = this.executeWorkflow(replayStage, job, dir, policy);
             const widenedDeferred = widened?.status === "deferred-rate-limit" || widened?.providerDeferred === true || widened?.result?.status === 75 || widened?.classification === "provider-retryable";
             if (widenedDeferred) {
               const deferredAt = widened.nextEligibleAt || nextProviderEligibleAt(this.root, {explicitAt: widened.nextEligibleAt, provider: widened.provider, nowMs: this.now()});

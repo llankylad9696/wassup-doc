@@ -2001,6 +2001,54 @@ assert.match(supervisorSource, /terminalRecoveryHistory: history/, "summary rebi
 // In particular it cannot mint a marker/seal from that historical completion.
 {const r=proofRoot();addAt(r,"materialization-replay-fails-after-completed-s14","EP002");const candidateId="library:fixture-source",fixture=installProductionMaterializationFixture(r,{episode:"EP002",allocationId:"beat_one",candidateId}),batchHash=fixture.batchHash,requestPath="assets/history/_review/frontier_expansion.json",s14={id:"S14",retryIdentity:"history-strips",persistentSupervisor:{workflow:[{id:"materialize",kind:"remote-producer",packageScript:"history:strips",args:[]}] }},s15={id:"S15",retryIdentity:"media-review",persistentSupervisor:{materializationRecovery:{stageId:"S14",requestFile:requestPath,maxAttempts:1},workflow:[{id:"review",kind:"remote-producer",packageScript:"media:review:llm",args:[]}]}};writeAt(r,"production/EXECUTION_MAP.json",{stages:[s14,s15]});writeAt(r,requestPath,{schemaVersion:1,episode:"EP002",batchHash,pairs:[{name:"beat_one",candidateId}],requestId:"pre-s15"});const calls=[];let resolveCalls=0,stripCalls=0;const executor={startup:()=>({ok:true}),resolve:()=>resolveCalls++===0?s14:s15,runPackage:call=>{calls.push(call.script);if(call.script==="history:strips"){stripCalls+=1;return stripCalls===1?{ok:true}:{ok:false,classification:"nonretryable",error:"fixture adaptive artifact materialization failed"};}if(call.script==="media:review:llm"){writeAt(r,requestPath,{schemaVersion:1,episode:"EP002",batchHash,pairs:[{name:"beat_one",candidateId}],requestId:"fresh-adaptive-frontier-failure"});return {ok:false,classification:"nonretryable",error:"fixture review requires adaptive materialization"};}return {ok:false,classification:"test-unexpected",error:call.script};}};const supervisor=new AutopilotSupervisor({root:r,executor,reasoningAdapter:{run:()=>({ok:true})}});assert.equal(supervisor.run().status,"progressed","ordinary S14 completes before the negative adaptive case");const recovered=supervisor.run(),state=jobAt(r,"materialization-replay-fails-after-completed-s14").state;assert.equal(recovered.reason,"materialization-recovery-failed","failed request-bound S14 replay remains an explicit materialization failure");assert.deepEqual(calls,["history:strips","media:review:llm","history:strips"],"failed adaptive replay still executes its own second history:strips rather than reusing ordinary S14");assert.notEqual(state.materializationRecovery?.reviewPending,true,"failed replay cannot mint a pending S15 continuation");assert.equal(fs.existsSync(path.join(r,"assets/history/_review/typed_frontier_review.json")),false,"failed replay cannot mint the materialization follow-up marker");fs.rmSync(r,{recursive:true,force:true});}
 
+// S15 quality-gap recovery is also a bounded replay after the ordinary S12-S14 work orders have
+// already completed. Every recovery stage must execute under a new deterministic identity, and
+// the subsequent S15 review must likewise get a fresh workflow token instead of inheriting the
+// failed pre-recovery S15 work order.
+{
+  const r=proofRoot(); addAt(r,"quality-gap-after-completed-prior-stages","EP002");
+  const batchHash="quality-gap-replay-batch".padEnd(64,"a").slice(0,64), gapPath="assets/history/_review/shortlist_gaps.json";
+  writeAt(r,"assets/history/_review/candidates.json",{schemaVersion:2,episode:"EP002",batchHash,items:{beat_one:{outcome:"selected",mediaType:"image",productionClass:"editorial",candidates:[{id:"library:fixture-source"}]}}});
+  const recoveryStage=id=>({id,retryIdentity:`${id.toLowerCase()}-fixture`,persistentSupervisor:{workflow:[{id:`${id.toLowerCase()}-step`,kind:"remote-producer",packageScript:`fixture:${id.toLowerCase()}`,args:[]}]}});
+  const s12=recoveryStage("S12"),s13=recoveryStage("S13"),s14=recoveryStage("S14"),s16={id:"S16",next:"S17"};
+  const s15={id:"S15",retryIdentity:"media-review",persistentSupervisor:{qualityGapRecovery:{stageIds:["S12","S13","S14"],gapFile:gapPath,maxEpisodeWideningCycles:2},workflow:[{id:"review",kind:"remote-producer",packageScript:"media:review:llm",args:[]}]}};
+  writeAt(r,"production/EXECUTION_MAP.json",{stages:[s12,s13,s14,s15,s16]});
+  let phase=0,reviewCalls=0; const calls=[];
+  const ordered=[s12,s13,s14,s15,s16];
+  const executor={
+    startup:()=>({ok:true}),
+    resolve:()=>ordered[Math.min(phase,ordered.length-1)],
+    runPackage:call=>{
+      calls.push({script:call.script,stage:call.stage?.id||null});
+      if(call.script==="media:review:llm"){
+        reviewCalls+=1;
+        if(reviewCalls===1){writeAt(r,gapPath,{schemaVersion:1,episode:"EP002",batchHash,gaps:[{name:"beat_one",source:"review-quality",reason:"semantic mismatch requires a wider candidate pool"}]});return {ok:false,classification:"nonretryable",error:"fixture semantic frontier incomplete"};}
+        phase=4; return {ok:true};
+      }
+      if(phase<3) phase+=1;
+      return {ok:true};
+    },
+  };
+  const supervisor=new AutopilotSupervisor({root:r,executor,reasoningAdapter:{run:()=>({ok:true})}});
+  assert.equal(supervisor.run().status,"progressed","ordinary S12 completes");
+  assert.equal(supervisor.run().status,"progressed","ordinary S13 completes");
+  assert.equal(supervisor.run().status,"progressed","ordinary S14 completes");
+  const recovery=supervisor.run();
+  assert.equal(recovery.status,"progressed","S15 failure completes one bounded quality-gap recovery cycle");
+  assert.equal(jobAt(r,"quality-gap-after-completed-prior-stages").state.qualityGapRecovery.completedStageIds.length,3,"quality-gap recovery records all three bounded stages");
+  const afterRecoveryCalls=calls.map(row=>row.script);
+  assert.deepEqual(afterRecoveryCalls,["fixture:s12","fixture:s13","fixture:s14","media:review:llm","fixture:s12","fixture:s13","fixture:s14"],"quality-gap recovery reruns S12-S14 instead of reusing their historical completed rows");
+  const resumed=supervisor.run();
+  assert.equal(resumed.status,"progressed","post-quality-gap S15 gets a fresh workflow identity and may advance");
+  assert.equal(reviewCalls,2,"S15 reviewer actually executes again after the bounded quality-gap replay");
+  const store=loadWorkOrderStore({root:r,episode:"EP002",jobId:"quality-gap-after-completed-prior-stages"});
+  const s15Rows=Object.values(store.orders).filter(order=>order.type==="RUN_STAGE_WORKFLOW"&&order.stage==="S15"&&order.inputs?.stepId==="review");
+  assert.equal(s15Rows.length,2,"pre-recovery and post-recovery S15 workflow rows have distinct durable identities");
+  assert.ok(s15Rows.some(order=>order.status===WorkOrderState.FAILED),"failed pre-recovery S15 work order remains historical");
+  assert.ok(s15Rows.some(order=>order.status===WorkOrderState.COMPLETED&&order.inputs?.recoveryToken),"post-recovery S15 completes under a fresh bounded recovery token");
+  fs.rmSync(r,{recursive:true,force:true});
+}
+
 // A nonretryable reviewer that nevertheless emitted and successfully materialized an exact
 // frontier leaves its original durable workflow row FAILED. The one-use materialization receipt
 // must create a new workflow identity on the fresh process; simply rerunning the old row is banned.
