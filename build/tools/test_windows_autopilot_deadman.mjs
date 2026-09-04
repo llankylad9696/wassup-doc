@@ -45,7 +45,7 @@ assert.equal(decide({}).action,"start-watch");assert.equal(decide({startupSchedu
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),"wassup-deadman-adversary-"));
 try{
   fs.mkdirSync(path.join(tmp,"production","jobs","job1",".supervisor-lease"),{recursive:true});fs.mkdirSync(path.join(tmp,"build"),{recursive:true});
-  fs.writeFileSync(path.join(tmp,"production","SUPERVISOR_POLICY.json"),JSON.stringify({activeRoot:"production/jobs",leaseTimeoutSeconds:900}));fs.writeFileSync(path.join(tmp,"production","jobs","job1","job.json"),JSON.stringify({jobId:"job1",episode:"EP002",state:{status:"claimed",updatedAt:"2026-09-03T11:59:59.000Z"}}));
+  fs.writeFileSync(path.join(tmp,"production","SUPERVISOR_POLICY.json"),JSON.stringify({activeRoot:"production/jobs",leaseTimeoutSeconds:900}));fs.writeFileSync(path.join(tmp,"production","jobs","job1","job.json"),JSON.stringify({jobId:"job1",episode:"EP-FIXTURE",state:{status:"claimed",updatedAt:"2026-09-03T11:59:59.000Z"}}));
   const now=Date.parse("2026-09-03T12:00:00.000Z");
   fs.writeFileSync(path.join(tmp,"build","stage_journal.json"),JSON.stringify({active:{outer:{runId:"outer",stage:"production-autopilot",status:"running",pid:7001,updatedAt:"2026-09-03T11:59:50.000Z"},child:{runId:"child",stage:"render",status:"running",pid:7003,updatedAt:"2026-09-03T11:59:45.000Z"}}}));
   fs.writeFileSync(path.join(tmp,"production","jobs","job1",".supervisor-lease","owner.json"),JSON.stringify({instanceId:"i1",leaseId:"l1",pid:7002,hostBootId:"boot-test",heartbeatAt:"2026-09-03T11:59:30.000Z"}));
