@@ -11323,11 +11323,25 @@ export class AutopilotSupervisor {
       // result.  A fresh materialization request above replaces it before returning; otherwise
       // consume it here so historical scope cannot hijack a later typed recovery.
       if (!dryRun && before.id === "S15" && job.state?.materializationRecovery?.reviewPending === true) {
+        const recovery = job.state.materializationRecovery;
         const markerPath = path.join(this.root, "assets", "history", "_review", "typed_frontier_review.json");
         const marker = (() => { try { return readJson(markerPath); } catch { return null; } })();
-        if (marker?.schemaVersion === 1 && marker.mode === "frontier" && marker.episode === job.episode && marker.batchHash === job.state.materializationRecovery.batchHash && marker.reviewScope === "materialization-follow-up") {
-          try { fs.rmSync(markerPath, {force: true}); } catch { /* marker cleanup is retried from durable job state */ }
-          this.persist(dir, job, {materializationRecovery: {...job.state.materializationRecovery, reviewPending: false, consumedAt: this.timestamp()}});
+        const dispatch = marker ? readS15MaterializationFollowupDispatch({root: this.root, marker, episode: job.episode, jobId: job.jobId, batchHash: recovery.batchHash}) : {ok: false};
+        const durablePairKeys = normalizeMaterializationPairSet(recovery.pairSet);
+        const markerMatchesRecovery = dispatch.ok && marker?.schemaVersion === 1 && marker.mode === "frontier" && marker.episode === job.episode &&
+          marker.jobId === job.jobId && marker.batchHash === recovery.batchHash && marker.reviewScope === "materialization-follow-up" && marker.hydrateLedger === false &&
+          marker.recoveryId === recovery.recoveryId && String(marker.frontierDigest || "").toLowerCase() === String(recovery.frontierDigest || "").toLowerCase() &&
+          String(marker.dispatchSummaryPath || "").replaceAll("\\", "/") === String(recovery.dispatchSummaryPath || "").replaceAll("\\", "/") &&
+          String(marker.dispatchSummarySha256 || "").toLowerCase() === String(recovery.dispatchSummarySha256 || "").toLowerCase() &&
+          dispatch.summary?.recoveryToken === recovery.recoveryToken && dispatch.summary?.materializationRequestSha256 === recovery.requestSha256;
+        const cleanupScope = markerMatchesRecovery && durablePairKeys
+          ? sealS15MissingReviewScope({summary: dispatch.summary, episode: job.episode, stage: "S15", batchHash: recovery.batchHash,
+            recoveryId: recovery.recoveryId, frontierDigest: recovery.frontierDigest, pairs: recovery.pairSet})
+          : null;
+        if (markerMatchesRecovery && cleanupScope?.ok && cleanupScope.activePairs.length === Number(recovery.pairs)) {
+          let markerRemoved = false;
+          try { fs.rmSync(markerPath, {force: true}); markerRemoved = !fs.existsSync(markerPath); } catch { /* marker cleanup is retried from durable job state */ }
+          if (markerRemoved) this.persist(dir, job, {materializationRecovery: {...recovery, reviewPending: false, consumedAt: this.timestamp()}});
         }
       }
       // A sparse typed frontier is single-use. If the subsequent S15 solve still reports
