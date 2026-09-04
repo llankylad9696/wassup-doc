@@ -115,6 +115,7 @@ export function runBoundedCanary({supervisor, stopBefore=null, maxStages=Number.
   const output = (status, before, reason, result=null, extra={}) => ({status, stagesProgressed:progressed, lastProgressStage, nextStage:before?.boundary?.id||null, stopBefore, reason, repairBrief:extra.repairBrief||null, ...extra, result});
   for (;;) {
     const before = boundary();
+    const beforeJobState = JSON.stringify(before?.job?.state ?? null);
     if (!before) return output("failed", before, "unsupported-supervisor-boundary", null, {repairBrief:brief("unsupported-supervisor-boundary", before, null)});
     if (before.boundary?.engineGate) return output("failed", before, "blocked-engine", null, {repairBrief:brief("blocked-engine", before, null)});
     const beforeIndex = order(before), stopIndex = before.map?.stages?.findIndex(x=>x.id===stopBefore) ?? -1;
@@ -138,6 +139,12 @@ export function runBoundedCanary({supervisor, stopBefore=null, maxStages=Number.
       return output("no-progress", completedAfter || after, "terminal-completion-not-persisted", completionResult, {repairBrief:brief("terminal-completion-not-persisted", after, completionResult)});
     }
     const afterIndex = order(after), advanced = after && after.boundary && (after.boundary.id !== before.boundary.id || afterIndex > beforeIndex);
+    const durableInternalProgress = !advanced && result?.status === "progressed" &&
+      beforeJobState !== JSON.stringify(after?.job?.state ?? null);
+    if (durableInternalProgress) {
+      lastProgressStage = result?.stage || lastProgressStage;
+      continue;
+    }
     if (!advanced) return output("no-progress", after || before, "unchanged-boundary", result, {repairBrief:brief("unchanged-boundary", before, result, {afterBoundary:after?.boundary||null})});
     progressed.push(before.boundary.id); lastProgressStage=before.boundary.id;
   }

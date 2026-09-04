@@ -56,6 +56,37 @@ s=makeSupervisor("S20"); canary=runBoundedCanary({supervisor:s.supervisor,stopBe
 s=makeSupervisor("S18"); const noAdvance=()=>runBoundedCanary({supervisor:s.supervisor,maxStages:20}); s.supervisor.executor.runRecoveryStep=()=>({ok:true}); assert.equal(noAdvance().reason,"unchanged-boundary"); assert.equal(s.calls,0);
 s=makeSupervisor("S18"); canary=runBoundedCanary({supervisor:s.supervisor,maxStages:1}); assert.equal(canary.reason,"max-stages"); assert.equal(canary.stagesProgressed.length,1); assert.equal(s.calls,1); assert.equal(s.supervisor.inspectBoundary().instanceId,"same-instance");
 
+// A bounded supervisor recovery can make durable progress while intentionally returning to the
+// same canonical stage (for example S15 -> bounded S12-S14 quality-gap recovery -> S15). The
+// canary must keep that same child process running instead of misclassifying the persisted
+// recovery as an unchanged boundary. A bare "progressed" claim with no durable state delta still
+// fails closed as no-progress.
+{
+  const stage15={id:"S15",next:"S16"}, stage16={id:"S16",next:"S17"}, map={stages:[stage15,stage16]};
+  const job={jobId:"job-internal-progress",episode:syntheticEpisode,state:{status:"claimed",recoveryGeneration:0}};
+  let boundary=stage15, calls=0;
+  const supervisor={
+    root:tmp,
+    inspectBoundary:()=>({boundary,stage:boundary,job:JSON.parse(JSON.stringify(job)),map}),
+    run:()=>{
+      calls++;
+      if(calls===1){job.state.recoveryGeneration=1;return {status:"progressed",stage:"S14",nextStage:"S15",qualityGapRecovery:true};}
+      boundary=stage16;return {status:"progressed",stage:"S15"};
+    },
+  };
+  const result=runBoundedCanary({supervisor,maxStages:1});
+  assert.equal(result.reason,"max-stages","durable same-boundary recovery must continue inside the same bounded child");
+  assert.deepEqual(result.stagesProgressed,["S15"],"only the canonical S15->S16 transition consumes the stage budget");
+  assert.equal(calls,2,"same-boundary recovery is followed immediately by the next canonical S15 pass in the same child");
+
+  const inertJob={jobId:"job-false-progress",episode:syntheticEpisode,state:{status:"claimed",recoveryGeneration:0}};
+  let inertCalls=0;
+  const inert={root:tmp,inspectBoundary:()=>({boundary:stage15,stage:stage15,job:JSON.parse(JSON.stringify(inertJob)),map}),run:()=>{inertCalls++;return {status:"progressed",stage:"S14",nextStage:"S15"};}};
+  const inertResult=runBoundedCanary({supervisor:inert,maxStages:20});
+  assert.equal(inertResult.reason,"unchanged-boundary","a progressed label without durable job-state change remains fail-closed");
+  assert.equal(inertCalls,1);
+}
+
 {
   const terminalRoot=fs.mkdtempSync(path.join(os.tmpdir(),"phase35-terminal-canary-"));
   const terminalStage={id:"S30",next:null,script:"project:close",unattended:{safe:true},recovery:{retrySafe:true},evidence:["build/project_close.json"]};
