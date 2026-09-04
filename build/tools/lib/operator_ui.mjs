@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import http from "node:http";
-import {executeOperatorCommand, projectOperatorState} from "./operator_control.mjs";
+import {executeOperatorCommand, OPERATOR_REAL_CHANNEL, OPERATOR_REAL_EPISODE, projectOperatorState} from "./operator_control.mjs";
 import {evaluateBuild1GoalCompletion} from "./build1_goal_completion.mjs";
 import {evaluateProfilePackRealCanary} from "./profile_pack.mjs";
 import {recordOperatorUiAdoption, validateOperatorUiAdoptionReceipt} from "./operator_ui_adoption.mjs";
@@ -128,7 +128,7 @@ function render() {
   const perf=state.performanceLearning||{}; text(byId("performance"), "Status: "+(perf.status||"NO_EVIDENCE")+(perf.sample?" · mature videos: "+(perf.sample.matureVideos||0):""));
   text(byId("actionStatus"), state.actions.enabled?"Actions enabled for the sole unfinished canonical job.":state.actions.reason);
   byId("runOnce").disabled=!state.actions.enabled; byId("refreshCursor").disabled=!state.actions.enabled; byId("adopt").disabled=${adoptionEnabled ? "false" : "true"};
-  text(byId("adoptionStatus"), ${adoptionEnabled ? '"Deterministic acceptance has armed this control."' : '"Interactive adoption is disabled. Run npm run operator:ui:accept after exact Grocery Verdict EP002 proof is complete."'});
+  text(byId("adoptionStatus"), ${adoptionEnabled ? '"Deterministic acceptance has armed this control."' : `"Interactive adoption is disabled. Run npm run operator:ui:accept after exact ${OPERATOR_REAL_CHANNEL} ${OPERATOR_REAL_EPISODE} proof is complete."`});
   document.body.dataset.snapshotSha256=state.snapshot.snapshotSha256;
   renderJobs(state.snapshot.jobs);
   const blockers=byId("blockers"); blockers.replaceChildren(); const ul=document.createElement("ul"); (state.goal.blockers||[]).forEach(row=>{const li=document.createElement("li");text(li,row.id+": "+row.detail);ul.append(li);}); blockers.append(ul);
@@ -213,7 +213,7 @@ export function createOperatorUiServer({
         return send(res, 200, commandExecutor({root, request}));
       }
       if (req.method === "POST" && url.pathname === "/api/adopt") {
-        if (!adoptionEnabled) return send(res, 409, {ok: false, error: "interactive adoption is disabled; run npm run operator:ui:accept after exact Grocery Verdict EP002 proof is complete"});
+        if (!adoptionEnabled) return send(res, 409, {ok: false, error: `interactive adoption is disabled; run npm run operator:ui:accept after exact ${OPERATOR_REAL_CHANNEL} ${OPERATOR_REAL_EPISODE} proof is complete`});
         const request = await readJsonBody(req);
         const receipt = adoptionRecorder({root, expectedSnapshotSha256: request.expectedSnapshotSha256, pageControlActivated: request.activated === true, serverInstanceId});
         return send(res, 200, {ok: true, receipt});

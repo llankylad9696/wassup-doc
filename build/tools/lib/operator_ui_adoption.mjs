@@ -180,7 +180,7 @@ export function recordOperatorUiAdoption({
   const evidence = evidenceBindings(root);
   const observedAt = now();
   if (!Number.isFinite(Date.parse(observedAt))) throw new Error("operator UI adoption clock returned an invalid timestamp");
-  if (Date.parse(prerequisiteVerifiedAt) > Date.parse(observedAt)) throw new Error("operator UI adoption clock regressed after real EP002 prerequisite verification");
+  if (Date.parse(prerequisiteVerifiedAt) > Date.parse(observedAt)) throw new Error(`operator UI adoption clock regressed after real ${OPERATOR_REAL_EPISODE} prerequisite verification`);
   const receipt = {
     schemaVersion: 1,
     kind: "operator-ui-usable-end-state",

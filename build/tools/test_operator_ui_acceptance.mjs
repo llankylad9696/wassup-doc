@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {resolveInstalledHyperframesChrome, runOperatorUiHeadlessAcceptance} from "./lib/operator_ui_acceptance.mjs";
+import {OPERATOR_REAL_CHANNEL, OPERATOR_REAL_EPISODE} from "./lib/operator_control.mjs";
 import {
   OPERATOR_UI_EVIDENCE_PATHS,
   OPERATOR_UI_HEADLESS_ACCEPTANCE_PROTOCOL,
@@ -28,7 +29,7 @@ assert.match(source, /\.cache["'],\s*["']hyperframes["'],\s*["']chrome/);
 assert.match(source, /page\.click\(["']#refresh["']\)/);
 assert.match(source, /page\.click\(["']#adopt["']\)/);
 assert.match(source, /adoptionEnabled:\s*true/, "headless acceptance explicitly arms the otherwise-disabled adoption control");
-assert.match(source, /evaluateOperatorRealAcceptance/, "headless acceptance must bind directly to exact real EP002 eligibility rather than guarded-action availability");
+assert.match(source, /evaluateOperatorRealAcceptance/, "headless acceptance must bind directly to exact configured real-episode eligibility rather than guarded-action availability");
 assert.doesNotMatch(source, /page\.click\(["']#runOnce["']\)/, "acceptance harness must never click run-once");
 assert.match(source, /setRequestInterception\(true\)/, "headless acceptance must prohibit non-loopback browser egress");
 assert.match(source, /ProfilePack \/ channel context/, "headless acceptance must match the Grocery-only operator UI heading");
@@ -39,10 +40,10 @@ assert.match(source, /firstState\.actions\?\.enabled/, "run-once state must be c
 await assert.rejects(
   () => runOperatorUiHeadlessAcceptance({
     root: process.cwd(),
-    realAcceptanceEvaluator: () => ({eligible: false, episode: "EP002", channel: "Grocery Verdict", passed: null}),
+    realAcceptanceEvaluator: () => ({eligible: false, episode: OPERATOR_REAL_EPISODE, channel: OPERATOR_REAL_CHANNEL, passed: null}),
   }),
-  /Grocery Verdict EP002 proof.*before browser acceptance/i,
-  "operator UI acceptance must refuse before browser work when exact EP002 proof has not already passed",
+  new RegExp(`${OPERATOR_REAL_CHANNEL} ${OPERATOR_REAL_EPISODE} proof.*before browser acceptance`, "i"),
+  "operator UI acceptance must refuse before browser work when the exact configured real-episode proof has not already passed",
 );
 
 const invalid = {
