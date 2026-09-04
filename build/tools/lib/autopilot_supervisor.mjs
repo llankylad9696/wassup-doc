@@ -4307,6 +4307,30 @@ export function reconcileSourceRefreshGapProjection({root, job, failure = job?.s
   }
 }
 
+const targetedSourcePairKey = (name, candidateId) => `${String(name || "")}\u0000${String(candidateId || "")}`;
+
+// Candidate ids are provider identities, not allocation identities. The same fetched asset (or
+// fixture row) can legitimately appear in several beat pools. Resolve an exact recovery pair only
+// inside the allocation that requested it; otherwise a cross-beat duplicate id can silently bind
+// the wrong query/relevance/materialization row. Within one allocation preserve the historical
+// artifact-bearing preference used by the reviewer.
+export function resolveTargetedSourceRefreshPairCandidates({candidateItems, pairs, hasArtifact = () => false} = {}) {
+  if (!candidateItems || typeof candidateItems !== "object" || Array.isArray(candidateItems) || !Array.isArray(pairs)) return null;
+  const resolved = new Map();
+  for (const pair of pairs) {
+    const name = String(pair?.name || ""), candidateId = String(pair?.candidateId || "");
+    if (!name || !candidateId) return null;
+    const rows = Array.isArray(candidateItems?.[name]?.candidates)
+      ? candidateItems[name].candidates.filter(candidate => String(candidate?.id || "") === candidateId)
+      : [];
+    if (!rows.length) return null;
+    let chosen = rows[0];
+    for (const row of rows.slice(1)) if (!hasArtifact(chosen) && hasArtifact(row)) chosen = row;
+    resolved.set(targetedSourcePairKey(name, candidateId), chosen);
+  }
+  return resolved;
+}
+
 // The targeted source-refresh producer publishes fresh candidates after the ordinary S14
 // shortlist/strip pass has already run. Merge only those new canonical ids into the current
 // shortlist so the existing strip producer can materialize them; accepted shortlist ids and
@@ -4380,8 +4404,7 @@ export function targetedSourceRefreshFollowupEligibility({root, job, failure = j
     const preservedByName = new Map((manifest.rows || []).map(row => [row.name, new Set(row.priorCandidateIds || [])]));
     const pairs = frontier.pairs.filter(pair => pair?.name && pair?.candidateId && preservedByName.has(pair.name) && !preservedByName.get(pair.name).has(pair.candidateId));
     if (!pairs.length || pairs.length !== Number(targeted.freshCandidateCount || 0)) return null;
-    const candidateIds = new Set(Object.values(candidates.items || {}).flatMap(record => (record?.candidates || []).map(candidate => candidate?.id).filter(Boolean)));
-    if (!pairs.every(pair => candidateIds.has(pair.candidateId))) return null;
+    if (!resolveTargetedSourceRefreshPairCandidates({candidateItems: candidates.items || {}, pairs})) return null;
     const names = [...new Set(pairs.map(pair => pair.name))].sort();
     if (JSON.stringify(names) !== JSON.stringify([...(targeted.freshNames || [])].sort())) return null;
     return {batchHash, names, pairs, manifest: path.relative(root, "assets/history/_review/targeted_source_refresh.json").replaceAll("\\", "/")};
@@ -10165,13 +10188,14 @@ export class AutopilotSupervisor {
         const candidatesFile = path.join(this.root, "assets/history/_review/candidates.json");
         const candidates = (() => { try { return readJson(candidatesFile); } catch { return null; } })();
          const candidateArtifactPath = candidate => candidate?.mediaType === "video" ? candidate.localStrip : candidate?.mediaType === "audio" ? candidate.localWaveform : candidate?.localPreview;
-         const candidatesById = new Map();
-         for (const candidate of Object.values(candidates?.items || {}).flatMap(record => record?.candidates || [])) {
-           if (!candidate?.id || !candidatesById.has(candidate.id) || (!candidateArtifactPath(candidatesById.get(candidate.id)) && candidateArtifactPath(candidate))) candidatesById.set(candidate.id, candidate);
-         }
+         const candidateByPair = resolveTargetedSourceRefreshPairCandidates({
+           candidateItems: candidates?.items || {},
+           pairs: followup.pairs,
+           hasArtifact: candidate => Boolean(candidateArtifactPath(candidate)),
+         });
         const freshByName = {};
         for (const pair of followup.pairs) {
-          const candidate = candidatesById.get(pair.candidateId);
+          const candidate = candidateByPair?.get(targetedSourcePairKey(pair.name, pair.candidateId));
           if (!candidate) continue;
           (freshByName[pair.name] ||= []).push(candidate);
         }
@@ -10198,11 +10222,12 @@ export class AutopilotSupervisor {
           return {status: deferred ? "deferred-rate-limit" : statusForFailure(classification), stage: "S14", reason: "targeted-source-refresh-followup-artifacts-failed", nextEligibleAt: deferredAt || null};
         }
          const owner = "autopilot-supervisor";
+         const requestedPairKeys = new Set(followup.pairs.map(pair => targetedSourcePairKey(pair.name, pair.candidateId)));
          const materializationOrders = Object.values(loadWorkOrderStore({root: this.root, episode: job.episode, jobId: job.jobId}).orders || {})
-           .filter(candidate => ["ready", "claimed"].includes(candidate.status) && (!candidate.claimedBy || candidate.claimedBy === owner) && candidate.type === "MATERIALIZE_CANDIDATE" && candidate.inputs?.batchHash === followup.batchHash && candidatesById.has(candidate.inputs?.candidateId));
+           .filter(candidate => ["ready", "claimed"].includes(candidate.status) && (!candidate.claimedBy || candidate.claimedBy === owner) && candidate.type === "MATERIALIZE_CANDIDATE" && candidate.inputs?.batchHash === followup.batchHash && requestedPairKeys.has(targetedSourcePairKey(candidate.inputs?.beat, candidate.inputs?.candidateId)));
          for (const order of materializationOrders) {
            if (order.status === "ready") claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner});
-           const candidate = candidatesById.get(order.inputs.candidateId);
+           const candidate = candidateByPair?.get(targetedSourcePairKey(order.inputs?.beat, order.inputs?.candidateId));
            const artifact = candidateArtifactPath(candidate);
            if (!artifact || !fs.existsSync(path.resolve(this.root, artifact))) {
              if (candidate?.reviewSkipped) {
