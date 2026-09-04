@@ -25,10 +25,16 @@ export async function runOperatorUiCli({root = process.cwd(), args = process.arg
   });
 }
 
+export function operatorUiCliExitCode(operation, result) {
+  return operation === "adoption-status" && result?.ok !== true ? 2 : 0;
+}
+
 async function main() {
   try {
-    const result = await runOperatorUiCli();
+    const args = process.argv.slice(2), operation = args[0] || "serve";
+    const result = await runOperatorUiCli({args});
     if (result && typeof result === "object" && result.status !== "CLOSED") process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    process.exitCode = operatorUiCliExitCode(operation, result);
   } catch (error) {
     console.error(error.message);
     process.exitCode = 2;

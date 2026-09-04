@@ -13,8 +13,16 @@ export function runOperatorControlCli({root = process.cwd(), args = process.argv
   return executeOperatorCommand({root, request: JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""))});
 }
 
+export function operatorControlCliExitCode(result) {
+  return result?.execution && result.execution.ok !== true ? 2 : 0;
+}
+
 function main() {
-  try { process.stdout.write(`${JSON.stringify(runOperatorControlCli(), null, 2)}\n`); }
+  try {
+    const result = runOperatorControlCli();
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    process.exitCode = operatorControlCliExitCode(result);
+  }
   catch (error) { console.error(error.message); process.exitCode = 2; }
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

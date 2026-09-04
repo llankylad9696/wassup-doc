@@ -2,7 +2,12 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {projectOperatorState} from "./operator_control.mjs";
+import {
+  evaluateOperatorRealAcceptance,
+  OPERATOR_REAL_CHANNEL,
+  OPERATOR_REAL_EPISODE,
+  projectOperatorState,
+} from "./operator_control.mjs";
 
 export const OPERATOR_UI_ACCEPTANCE_RECEIPT = "build/runtime/acceptance/build1-goal/operator-ui.json";
 export const OPERATOR_UI_ADOPTION_PROTOCOL = "loopback-http-ui-v1";
@@ -13,6 +18,7 @@ export const OPERATOR_UI_EVIDENCE_PATHS = Object.freeze([
   "build/tools/lib/operator_ui_acceptance.mjs",
   "build/tools/operator_ui.mjs",
   "build/tools/operator_ui_acceptance.mjs",
+  "build/tools/operator_control.mjs",
   "build/tools/lib/operator_control.mjs",
   "build/tools/lib/build1_goal_completion.mjs",
   "build/tools/test_operator_ui_acceptance.mjs",
@@ -24,6 +30,23 @@ const SHA256_RE = /^[a-f0-9]{64}$/i;
 const COMMIT_RE = /^[a-f0-9]{40}$/i;
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
 const json = file => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+
+function exactRealEp002Prerequisite(acceptance) {
+  const passed = acceptance?.passed;
+  if (acceptance?.eligible !== true || acceptance?.episode !== OPERATOR_REAL_EPISODE || acceptance?.channel !== OPERATOR_REAL_CHANNEL ||
+      !String(passed?.jobId || "").trim() || !SHA256_RE.test(String(passed?.contextId || "")) ||
+      passed?.channel !== OPERATOR_REAL_CHANNEL || !COMMIT_RE.test(String(passed?.engineCommit || "")) ||
+      !SHA256_RE.test(String(passed?.engineFingerprint || ""))) return null;
+  const identity = {
+    episode: OPERATOR_REAL_EPISODE,
+    channel: OPERATOR_REAL_CHANNEL,
+    jobId: String(passed.jobId),
+    contextId: String(passed.contextId).toLowerCase(),
+    engineCommit: String(passed.engineCommit).toLowerCase(),
+    engineFingerprint: String(passed.engineFingerprint).toLowerCase(),
+  };
+  return {...identity, proofBindingSha256: sha(JSON.stringify(identity))};
+}
 
 function atomicJson(file, value) {
   fs.mkdirSync(path.dirname(file), {recursive: true});
@@ -67,7 +90,10 @@ export function assertOperatorUiSourcesAtHead(root) {
   }
 }
 
-export function validateOperatorUiAdoptionReceipt({root = process.cwd(), receipt = null, head = null} = {}) {
+export function validateOperatorUiAdoptionReceipt({
+  root = process.cwd(), receipt = null, head = null,
+  realAcceptanceEvaluator = evaluateOperatorRealAcceptance,
+} = {}) {
   const file = path.join(root, ...OPERATOR_UI_ACCEPTANCE_RECEIPT.split("/"));
   let doc = receipt;
   if (!doc && fs.existsSync(file)) {
@@ -90,8 +116,26 @@ export function validateOperatorUiAdoptionReceipt({root = process.cwd(), receipt
   if (browser?.refreshRoundTrip !== true) failures.push("operator UI acceptance did not verify the Refresh HTTP round trip");
   if (browser?.adoptionHttpRoundTrip !== true) failures.push("operator UI acceptance did not verify the adoption-control HTTP round trip");
   if (browser?.runOnceClicked !== false) failures.push("operator UI acceptance must not click guarded run-once");
+  if (browser?.productionEligibleAtAcceptance !== true) failures.push(`operator UI acceptance requires ${OPERATOR_REAL_CHANNEL} ${OPERATOR_REAL_EPISODE} exact-engine proof before the browser acceptance run`);
   if (!SHA256_RE.test(String(browser?.browserExecutableSha256 || ""))) failures.push("operator UI acceptance is not bound to an installed browser executable");
   if (!String(browser?.browserVersion || "").trim()) failures.push("operator UI acceptance has no observed browser version");
+  let currentPrerequisite = null;
+  try { currentPrerequisite = exactRealEp002Prerequisite(realAcceptanceEvaluator({root})); }
+  catch (error) { failures.push(`operator UI adoption ${OPERATOR_REAL_EPISODE} prerequisite evaluation failed: ${error.message}`); }
+  if (!currentPrerequisite) failures.push(`operator UI adoption requires current completed ${OPERATOR_REAL_CHANNEL} ${OPERATOR_REAL_EPISODE} proof on the exact protected engine`);
+  const recordedPrerequisite = doc?.realEp002Prerequisite;
+  if (!recordedPrerequisite || !Number.isFinite(Date.parse(String(recordedPrerequisite?.verifiedAt || "")))) {
+    failures.push(`operator UI adoption is not ordered after verified ${OPERATOR_REAL_CHANNEL} ${OPERATOR_REAL_EPISODE} proof`);
+  } else if (Number.isFinite(Date.parse(String(doc?.adoption?.observedAt || ""))) && Date.parse(recordedPrerequisite.verifiedAt) > Date.parse(doc.adoption.observedAt)) {
+    failures.push(`operator UI adoption ${OPERATOR_REAL_EPISODE} prerequisite was verified after the adoption observation`);
+  }
+  if (currentPrerequisite) {
+    for (const key of ["episode", "channel", "jobId", "contextId", "engineCommit", "engineFingerprint", "proofBindingSha256"]) {
+      if (recordedPrerequisite?.[key] !== currentPrerequisite[key]) {
+        failures.push(`operator UI adoption ${OPERATOR_REAL_EPISODE} prerequisite does not match current exact production proof: ${key}`);
+      }
+    }
+  }
   const expectedPaths = [...OPERATOR_UI_EVIDENCE_PATHS].sort();
   const actualPaths = (doc?.evidence || []).map(row => String(row?.path || "").replaceAll("\\", "/")).sort();
   if (JSON.stringify(expectedPaths) !== JSON.stringify(actualPaths)) failures.push("operator UI adoption must bind exactly the protected UI/control evidence set");
@@ -115,14 +159,19 @@ export function recordOperatorUiAdoption({
   headlessAcceptance = null,
   now = () => new Date().toISOString(),
   snapshotProvider = projectOperatorState,
+  realAcceptanceEvaluator = evaluateOperatorRealAcceptance,
   head = null,
   requireHeadAlignment = true,
 } = {}) {
   if (pageControlActivated !== true) throw new Error("operator UI adoption requires the page adoption control to be activated");
-  if (headlessAcceptance?.protocol !== OPERATOR_UI_HEADLESS_ACCEPTANCE_PROTOCOL || headlessAcceptance?.renderedCanonicalSections !== true || headlessAcceptance?.refreshRoundTrip !== true || headlessAcceptance?.runOnceClicked !== false || !SHA256_RE.test(String(headlessAcceptance?.browserExecutableSha256 || "")) || !String(headlessAcceptance?.browserVersion || "").trim()) {
+  if (headlessAcceptance?.protocol !== OPERATOR_UI_HEADLESS_ACCEPTANCE_PROTOCOL || headlessAcceptance?.renderedCanonicalSections !== true || headlessAcceptance?.refreshRoundTrip !== true || headlessAcceptance?.runOnceClicked !== false || headlessAcceptance?.productionEligibleAtAcceptance !== true || !SHA256_RE.test(String(headlessAcceptance?.browserExecutableSha256 || "")) || !String(headlessAcceptance?.browserVersion || "").trim()) {
     throw new Error("operator UI adoption requires deterministic headless-browser acceptance evidence");
   }
   if (!String(serverInstanceId || "").match(/^[A-Za-z0-9._:-]{8,160}$/)) throw new Error("operator UI adoption requires a valid server instance identity");
+  const realEp002Prerequisite = exactRealEp002Prerequisite(realAcceptanceEvaluator({root}));
+  if (!realEp002Prerequisite) throw new Error(`operator UI adoption requires completed ${OPERATOR_REAL_CHANNEL} ${OPERATOR_REAL_EPISODE} proof on the exact current protected engine before acceptance`);
+  const prerequisiteVerifiedAt = now();
+  if (!Number.isFinite(Date.parse(prerequisiteVerifiedAt))) throw new Error("operator UI adoption prerequisite clock returned an invalid timestamp");
   const snapshot = snapshotProvider({root});
   if (!SHA256_RE.test(String(expectedSnapshotSha256 || "")) || expectedSnapshotSha256 !== snapshot.snapshotSha256) throw new Error("operator UI adoption refused because the optimistic snapshot hash is stale or unbound");
   const gitHead = String(head || currentOperatorUiGitHead(root) || "").toLowerCase();
@@ -131,6 +180,7 @@ export function recordOperatorUiAdoption({
   const evidence = evidenceBindings(root);
   const observedAt = now();
   if (!Number.isFinite(Date.parse(observedAt))) throw new Error("operator UI adoption clock returned an invalid timestamp");
+  if (Date.parse(prerequisiteVerifiedAt) > Date.parse(observedAt)) throw new Error("operator UI adoption clock regressed after real EP002 prerequisite verification");
   const receipt = {
     schemaVersion: 1,
     kind: "operator-ui-usable-end-state",
@@ -145,6 +195,7 @@ export function recordOperatorUiAdoption({
       {id: "guarded-command-surface-only", status: "PASS"},
     ],
     evidence,
+    realEp002Prerequisite: {...realEp002Prerequisite, verifiedAt: prerequisiteVerifiedAt},
     headlessAcceptance: {
       ...headlessAcceptance,
       adoptionHttpRoundTrip: true,
@@ -160,7 +211,7 @@ export function recordOperatorUiAdoption({
   };
   const file = path.join(root, ...OPERATOR_UI_ACCEPTANCE_RECEIPT.split("/"));
   atomicJson(file, receipt);
-  const checked = validateOperatorUiAdoptionReceipt({root, receipt, head: gitHead});
+  const checked = validateOperatorUiAdoptionReceipt({root, receipt, head: gitHead, realAcceptanceEvaluator});
   if (!checked.ok) throw new Error(`operator UI adoption receipt failed validation: ${checked.failures.join("; ")}`);
   return receipt;
 }

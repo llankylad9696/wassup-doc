@@ -64,7 +64,7 @@ export function projectOperatorUiState({
   };
 }
 
-export function operatorUiHtml() {
+export function operatorUiHtml({adoptionEnabled = false} = {}) {
   return String.raw`<!doctype html>
 <html lang="en">
 <head>
@@ -102,7 +102,7 @@ export function operatorUiHtml() {
     <section class="card"><h2>Goal</h2><div id="goal"></div></section>
     <section class="card"><h2>ProfilePack / channel context</h2><div id="profile"></div></section>
     <section class="card"><h2>Performance learning</h2><div id="performance"></div></section>
-    <section class="card"><h2>Guarded actions</h2><div id="actionStatus" class="muted"></div><div class="actions"><button id="runOnce">Run once</button><button id="refreshCursor">Refresh cursor</button><button id="adopt">Acknowledge UI adoption</button></div></section>
+    <section class="card"><h2>Guarded actions</h2><div id="actionStatus" class="muted"></div><div class="actions"><button id="runOnce">Run once</button><button id="refreshCursor">Refresh cursor</button><button id="adopt"${adoptionEnabled ? "" : " disabled"}>Record verified UI adoption</button></div><p id="adoptionStatus" class="muted"></p></section>
     <section class="card wide"><h2>Canonical jobs</h2><div id="jobs"></div></section>
     <section class="card wide"><h2>Blockers</h2><div id="blockers"></div></section>
     <section class="card wide"><h2>Last command</h2><pre id="output">No command sent.</pre></section>
@@ -127,7 +127,8 @@ function render() {
   const profile=state.profilePack||{}; text(byId("profile"), "Workspace: "+(profile.workspace&&profile.workspace.valid?"valid":"not initialized/invalid")+" · real canary: "+((profile.realCanary&&profile.realCanary.status)||"NOT_YET_PROVEN"));
   const perf=state.performanceLearning||{}; text(byId("performance"), "Status: "+(perf.status||"NO_EVIDENCE")+(perf.sample?" · mature videos: "+(perf.sample.matureVideos||0):""));
   text(byId("actionStatus"), state.actions.enabled?"Actions enabled for the sole unfinished canonical job.":state.actions.reason);
-  byId("runOnce").disabled=!state.actions.enabled; byId("refreshCursor").disabled=!state.actions.enabled; byId("adopt").disabled=false;
+  byId("runOnce").disabled=!state.actions.enabled; byId("refreshCursor").disabled=!state.actions.enabled; byId("adopt").disabled=${adoptionEnabled ? "false" : "true"};
+  text(byId("adoptionStatus"), ${adoptionEnabled ? '"Deterministic acceptance has armed this control."' : '"Interactive adoption is disabled. Run npm run operator:ui:accept after exact Grocery Verdict EP002 proof is complete."'});
   document.body.dataset.snapshotSha256=state.snapshot.snapshotSha256;
   renderJobs(state.snapshot.jobs);
   const blockers=byId("blockers"); blockers.replaceChildren(); const ul=document.createElement("ul"); (state.goal.blockers||[]).forEach(row=>{const li=document.createElement("li");text(li,row.id+": "+row.detail);ul.append(li);}); blockers.append(ul);
@@ -194,6 +195,7 @@ export function createOperatorUiServer({
   stateProvider = projectOperatorUiState,
   commandExecutor = executeOperatorCommand,
   adoptionRecorder = recordOperatorUiAdoption,
+  adoptionEnabled = false,
 } = {}) {
   if (!LOOPBACK_HOSTS.has(host)) throw new Error("operator UI may bind only to loopback");
   const serverInstanceId = `operator-ui-${crypto.randomUUID()}`;
@@ -203,7 +205,7 @@ export function createOperatorUiServer({
       const url = new URL(req.url || "/", `http://${req.headers.host}`);
       if (req.method === "GET" && url.pathname === "/") {
         res.writeHead(200, securityHeaders("text/html; charset=utf-8"));
-        return res.end(operatorUiHtml());
+        return res.end(operatorUiHtml({adoptionEnabled}));
       }
       if (req.method === "GET" && url.pathname === "/api/state") return send(res, 200, stateProvider({root}));
       if (req.method === "POST" && url.pathname === "/api/command") {
@@ -211,6 +213,7 @@ export function createOperatorUiServer({
         return send(res, 200, commandExecutor({root, request}));
       }
       if (req.method === "POST" && url.pathname === "/api/adopt") {
+        if (!adoptionEnabled) return send(res, 409, {ok: false, error: "interactive adoption is disabled; run npm run operator:ui:accept after exact Grocery Verdict EP002 proof is complete"});
         const request = await readJsonBody(req);
         const receipt = adoptionRecorder({root, expectedSnapshotSha256: request.expectedSnapshotSha256, pageControlActivated: request.activated === true, serverInstanceId});
         return send(res, 200, {ok: true, receipt});

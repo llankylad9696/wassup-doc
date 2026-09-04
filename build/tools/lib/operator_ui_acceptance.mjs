@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import puppeteer from "puppeteer-core";
 import {createOperatorUiServer} from "./operator_ui.mjs";
+import {evaluateOperatorRealAcceptance, OPERATOR_REAL_CHANNEL, OPERATOR_REAL_EPISODE} from "./operator_control.mjs";
 import {
   OPERATOR_UI_HEADLESS_ACCEPTANCE_PROTOCOL,
   currentOperatorUiGitHead,
@@ -52,18 +53,23 @@ export async function runOperatorUiHeadlessAcceptance({
   serverFactory = createOperatorUiServer,
   receiptValidator = validateOperatorUiAdoptionReceipt,
   adoptionRecorder = null,
+  realAcceptanceEvaluator = evaluateOperatorRealAcceptance,
 } = {}) {
   const head = currentOperatorUiGitHead(root);
   if (!head) throw new Error("operator UI acceptance requires a current Git HEAD");
+  const prerequisite = realAcceptanceEvaluator({root});
+  if (prerequisite?.eligible !== true || prerequisite?.episode !== OPERATOR_REAL_EPISODE || prerequisite?.channel !== OPERATOR_REAL_CHANNEL || !prerequisite?.passed) {
+    throw new Error(`operator UI acceptance requires completed ${OPERATOR_REAL_CHANNEL} ${OPERATOR_REAL_EPISODE} proof on the exact current protected engine before browser acceptance`);
+  }
   const resolved = browserExecutable ? {path: path.resolve(browserExecutable), source: "explicit-test"} : resolveInstalledHyperframesChrome();
   if (!fs.existsSync(resolved.path) || !fs.statSync(resolved.path).isFile()) throw new Error("operator UI acceptance browser executable is missing");
   const browserExecutableSha256 = sha(fs.readFileSync(resolved.path));
   let armedAcceptance = null;
   const recorder = adoptionRecorder || (args => {
     if (!armedAcceptance) throw new Error("operator UI acceptance control is not armed until canonical browser checks pass");
-    return recordOperatorUiAdoption({...args, headlessAcceptance: armedAcceptance});
+    return recordOperatorUiAdoption({...args, headlessAcceptance: armedAcceptance, realAcceptanceEvaluator});
   });
-  const runtime = serverFactory({root, host: "127.0.0.1", port: 0, adoptionRecorder: recorder});
+  const runtime = serverFactory({root, host: "127.0.0.1", port: 0, adoptionRecorder: recorder, adoptionEnabled: true});
   let browser = null;
   try {
     const listening = await runtime.listen();
@@ -117,7 +123,7 @@ export async function runOperatorUiHeadlessAcceptance({
       refreshRoundTrip: true,
       adoptionHttpRoundTrip: true,
       runOnceClicked: false,
-      productionEligibleAtAcceptance: refreshedState.actions?.enabled === true,
+      productionEligibleAtAcceptance: true,
       browserExecutableSha256,
       browserVersion,
       browserSource: resolved.source,
@@ -129,7 +135,7 @@ export async function runOperatorUiHeadlessAcceptance({
     if (adoptionResponse.status() !== 200) throw new Error(`operator UI adoption endpoint returned HTTP ${adoptionResponse.status()}`);
     const adoptionPayload = await adoptionResponse.json();
     if (adoptionPayload?.ok !== true || !adoptionPayload.receipt) throw new Error("operator UI adoption endpoint did not return a receipt through the page HTTP path");
-    const checked = receiptValidator({root, receipt: adoptionPayload.receipt, head});
+    const checked = receiptValidator({root, receipt: adoptionPayload.receipt, head, realAcceptanceEvaluator});
     if (!checked.ok) throw new Error(`operator UI headless acceptance receipt failed validation: ${checked.failures.join("; ")}`);
     return {
       schemaVersion: 1,

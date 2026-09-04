@@ -8,6 +8,7 @@ import {
   operatorUiHtml,
   projectOperatorUiState,
 } from "./lib/operator_ui.mjs";
+import {operatorUiCliExitCode} from "./operator_ui.mjs";
 import {
   OPERATOR_UI_ACCEPTANCE_RECEIPT,
   OPERATOR_UI_EVIDENCE_PATHS,
@@ -18,6 +19,16 @@ import {validateBuild1AcceptanceReceipt} from "./lib/build1_goal_completion.mjs"
 
 const SNAPSHOT = "1".repeat(64);
 const HEAD = "a".repeat(40);
+const REAL_EP002_ACCEPTANCE = {
+  schemaVersion: 1,
+  status: "GROCERY_EP002_EXACT_ENGINE_ELIGIBLE",
+  eligible: true,
+  episode: "EP002",
+  channel: "Grocery Verdict",
+  currentEngine: {manifestAligned: true, manifestCommit: HEAD, fingerprint: "e".repeat(64)},
+  passed: {jobId: "grocery-ep002", contextId: "c".repeat(64), channel: "Grocery Verdict", engineCommit: HEAD, engineFingerprint: "e".repeat(64)},
+  failures: [],
+};
 const TEST_EPISODE = ["EP", "101"].join("");
 const NEXT_TEST_EPISODE = ["EP", "102"].join("");
 const fakeOperatorSnapshot = {
@@ -63,6 +74,8 @@ const portableProjection = projectOperatorUiState({
 });
 assert.match(portableProjection.actions.reason, /Documentary Alpha EP101.*exact current protected engine/i, "reusable UI copy must project the configured canary identity instead of inheriting Grocery wording");
 assert.equal(composed.actions.expectedSnapshotSha256, SNAPSHOT, "guarded actions expose the optimistic canonical snapshot token");
+assert.equal(operatorUiCliExitCode("adoption-status", {ok: false}), 2, "adoption-status must fail at process level when deterministic adoption validation is false");
+assert.equal(operatorUiCliExitCode("adoption-status", {ok: true}), 0, "valid adoption-status remains shell-successful");
 
 const liveProjection = projectOperatorUiState({root: process.cwd()});
 assert.equal(liveProjection.kind, "operator-ui-canonical-projection", "real workspace must be projectable through the same UI composition path");
@@ -74,6 +87,9 @@ const html = operatorUiHtml();
 for (const required of ["Wassup Doc Operator", "Canonical jobs", "Blockers", "ProfilePack / channel context", "Performance learning", "Guarded actions", "/api/state", "/api/command", "/api/adopt", "expectedSnapshotSha256:state.snapshot.snapshotSha256"]) {
   assert.ok(html.includes(required), `operator HTML must expose ${required}`);
 }
+assert.match(html, /id="adopt" disabled/, "ordinary interactive UI must not advertise an adoption action that cannot satisfy deterministic acceptance");
+assert.match(html, /operator:ui:accept/, "ordinary UI must point to the verified acceptance command");
+assert.doesNotMatch(operatorUiHtml({adoptionEnabled: true}), /id="adopt" disabled/, "deterministic acceptance may explicitly arm the adoption control");
 assert.ok(!html.includes("localStorage") && !html.includes("indexedDB"), "browser UI must not create a shadow durable state store");
 
 let capturedCommand = null, capturedAdoption = null;
@@ -84,6 +100,7 @@ const runtime = createOperatorUiServer({
   stateProvider: () => composed,
   commandExecutor: ({request}) => { capturedCommand = request; return {ok: true, command: request.command, snapshotSha256: request.expectedSnapshotSha256}; },
   adoptionRecorder: args => { capturedAdoption = args; return {schemaVersion: 1, status: "PASS", adoption: {productionProven: false}}; },
+  adoptionEnabled: true,
 });
 try {
   const listening = await runtime.listen();
@@ -116,6 +133,22 @@ try {
 
 assert.throws(() => createOperatorUiServer({host: "0.0.0.0"}), /loopback/i, "operator UI may never bind to a LAN/WAN interface");
 
+const unarmedRuntime = createOperatorUiServer({
+  root: process.cwd(),
+  host: "127.0.0.1",
+  port: 0,
+  stateProvider: () => composed,
+  adoptionRecorder: () => { throw new Error("ordinary interactive adoption recorder must not be reached"); },
+});
+try {
+  const listening = await unarmedRuntime.listen();
+  const response = await fetch(`${listening.url}api/adopt`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({expectedSnapshotSha256: SNAPSHOT, activated: true})});
+  assert.equal(response.status, 409, "ordinary interactive server refuses the dead adoption path");
+  assert.match((await response.json()).error, /operator:ui:accept/, "dead-path refusal names the supported verified acceptance command");
+} finally {
+  await unarmedRuntime.close();
+}
+
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-operator-ui-adoption-"));
 try {
   for (const relative of OPERATOR_UI_EVIDENCE_PATHS) {
@@ -134,26 +167,34 @@ try {
       refreshRoundTrip: true,
       adoptionHttpRoundTrip: true,
       runOnceClicked: false,
-      productionEligibleAtAcceptance: false,
+      productionEligibleAtAcceptance: true,
       browserExecutableSha256: "3".repeat(64),
       browserVersion: "HeadlessChrome/152.0.0.0",
       browserSource: "unit-test",
     },
     now: () => "2026-09-02T19:50:00.000Z",
     snapshotProvider: () => ({snapshotSha256: SNAPSHOT}),
+    realAcceptanceEvaluator: () => REAL_EP002_ACCEPTANCE,
     head: HEAD,
     requireHeadAlignment: false,
   });
   assert.equal(receipt.adoption.productionProven, false, "adoption receipt must be structurally incapable of declaring production-proven state");
-  assert.equal(validateOperatorUiAdoptionReceipt({root: temp, receipt, head: HEAD}).ok, true);
-  assert.equal(validateBuild1AcceptanceReceipt(temp, OPERATOR_UI_ACCEPTANCE_RECEIPT, {kind: "operator-ui-usable-end-state", head: HEAD}).ok, true, "whole-goal gate may recognize a hash-bound adopted UI only through its registered deterministic verifier");
+  assert.equal(receipt.realEp002Prerequisite.jobId, REAL_EP002_ACCEPTANCE.passed.jobId, "adoption receipt must bind the exact completed EP002 job that made acceptance eligible");
+  assert.equal(receipt.realEp002Prerequisite.contextId, REAL_EP002_ACCEPTANCE.passed.contextId, "adoption receipt must bind the exact EP002 context identity");
+  assert.equal(receipt.realEp002Prerequisite.engineCommit, HEAD, "adoption receipt must bind the exact EP002 protected-engine commit");
+  assert.equal(validateOperatorUiAdoptionReceipt({root: temp, receipt, head: HEAD, realAcceptanceEvaluator: () => REAL_EP002_ACCEPTANCE}).ok, true);
+  assert.equal(validateBuild1AcceptanceReceipt(temp, OPERATOR_UI_ACCEPTANCE_RECEIPT, {kind: "operator-ui-usable-end-state", head: HEAD}).ok, false, "whole-goal verifier must not trust test-injected EP002 eligibility when no real completed proof exists in the workspace");
+
+  const foreignPrerequisite = JSON.parse(JSON.stringify(receipt));
+  foreignPrerequisite.realEp002Prerequisite.jobId = "other-job";
+  assert.equal(validateOperatorUiAdoptionReceipt({root: temp, receipt: foreignPrerequisite, head: HEAD, realAcceptanceEvaluator: () => REAL_EP002_ACCEPTANCE}).ok, false, "adoption must fail when its bound EP002 proof identity differs from current exact proof");
 
   const unitOnly = JSON.parse(JSON.stringify(receipt));
   delete unitOnly.adoption.protocol;
-  assert.equal(validateOperatorUiAdoptionReceipt({root: temp, receipt: unitOnly, head: HEAD}).ok, false, "generic PASS/check hashes without the runtime adoption protocol are not UI acceptance");
+  assert.equal(validateOperatorUiAdoptionReceipt({root: temp, receipt: unitOnly, head: HEAD, realAcceptanceEvaluator: () => REAL_EP002_ACCEPTANCE}).ok, false, "generic PASS/check hashes without the runtime adoption protocol are not UI acceptance");
   const falseProduction = JSON.parse(JSON.stringify(receipt));
   falseProduction.adoption.productionProven = true;
-  assert.equal(validateOperatorUiAdoptionReceipt({root: temp, receipt: falseProduction, head: HEAD}).ok, false, "unit or caller edits can never upgrade UI adoption to production-proven");
+  assert.equal(validateOperatorUiAdoptionReceipt({root: temp, receipt: falseProduction, head: HEAD, realAcceptanceEvaluator: () => REAL_EP002_ACCEPTANCE}).ok, false, "unit or caller edits can never upgrade UI adoption to production-proven");
 } finally {
   fs.rmSync(temp, {recursive: true, force: true});
 }

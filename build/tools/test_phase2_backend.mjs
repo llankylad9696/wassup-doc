@@ -8,6 +8,7 @@ import path from "node:path";
 import {evaluateProfilePackRealCanary, initializeProfilePackWorkspace, validateProfilePackReceipt} from "./lib/profile_pack.mjs";
 import {channelPerformanceDecisionContext, ingestChannelPerformance, reduceChannelPerformance} from "./lib/channel_performance_learning.mjs";
 import {executeOperatorCommand, planOperatorCommand, projectOperatorState} from "./lib/operator_control.mjs";
+import {operatorControlCliExitCode} from "./operator_control.mjs";
 
 const repo = process.cwd();
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -220,8 +221,12 @@ function pack(channelId = "phase2-channel", name = "Phase 2 Channel") {
   const launcher = {run: value => { calls.push(value); return {status: 0, stdout: "Authorization: Bearer top-secret-value", stderr: ""}; }};
   const result = executeOperatorCommand({root, request, realAcceptanceEvaluator: eligible, launcher});
   assert.equal(result.execution.ok, true);
+  assert.equal(operatorControlCliExitCode(result), 0, "successful delegated operator execution remains shell-successful");
   assert.equal(result.execution.stdout.includes("top-secret-value"), false, "operator command output must be secret-redacted before reaching a UI client");
   assert.deepEqual(calls, [{packageScript: "autopilot", argv: ["--once"]}], "guarded operator command delegates to the existing canonical package route");
+  const failed = executeOperatorCommand({root, request, realAcceptanceEvaluator: eligible, launcher: {run: () => ({status: 9, stdout: "", stderr: "failed"})}});
+  assert.equal(failed.execution.ok, false);
+  assert.equal(operatorControlCliExitCode(failed), 2, "delegated operator execution failure must be nonzero at the CLI boundary");
   assert.throws(() => planOperatorCommand({root, request: {...request, expectedSnapshotSha256: "0".repeat(64)}, realAcceptanceEvaluator: eligible}), /snapshot is stale/i);
   fs.rmSync(root, {recursive: true, force: true});
 }

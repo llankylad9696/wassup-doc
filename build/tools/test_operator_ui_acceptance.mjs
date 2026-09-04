@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
-import {resolveInstalledHyperframesChrome} from "./lib/operator_ui_acceptance.mjs";
+import {resolveInstalledHyperframesChrome, runOperatorUiHeadlessAcceptance} from "./lib/operator_ui_acceptance.mjs";
 import {
   OPERATOR_UI_EVIDENCE_PATHS,
   OPERATOR_UI_HEADLESS_ACCEPTANCE_PROTOCOL,
@@ -27,12 +27,23 @@ assert.match(source, /puppeteer-core/);
 assert.match(source, /\.cache["'],\s*["']hyperframes["'],\s*["']chrome/);
 assert.match(source, /page\.click\(["']#refresh["']\)/);
 assert.match(source, /page\.click\(["']#adopt["']\)/);
+assert.match(source, /adoptionEnabled:\s*true/, "headless acceptance explicitly arms the otherwise-disabled adoption control");
+assert.match(source, /evaluateOperatorRealAcceptance/, "headless acceptance must bind directly to exact real EP002 eligibility rather than guarded-action availability");
 assert.doesNotMatch(source, /page\.click\(["']#runOnce["']\)/, "acceptance harness must never click run-once");
 assert.match(source, /setRequestInterception\(true\)/, "headless acceptance must prohibit non-loopback browser egress");
 assert.match(source, /ProfilePack \/ channel context/, "headless acceptance must match the Grocery-only operator UI heading");
 assert.doesNotMatch(source, /ProfilePack \/ new channel/, "headless acceptance must not retain the retired new-real-channel wording");
 assert.doesNotMatch(source, /snapshot\.productionPromotion/, "headless acceptance must not depend on the retired three-real\/two-context production-promotion projection");
 assert.match(source, /firstState\.actions\?\.enabled/, "run-once state must be checked against canonical guarded actions");
+
+await assert.rejects(
+  () => runOperatorUiHeadlessAcceptance({
+    root: process.cwd(),
+    realAcceptanceEvaluator: () => ({eligible: false, episode: "EP002", channel: "Grocery Verdict", passed: null}),
+  }),
+  /Grocery Verdict EP002 proof.*before browser acceptance/i,
+  "operator UI acceptance must refuse before browser work when exact EP002 proof has not already passed",
+);
 
 const invalid = {
   schemaVersion: 1, kind: "operator-ui-usable-end-state", status: "PASS", gitHead: "a".repeat(40), checks: [{status: "PASS"}], evidence: [],
