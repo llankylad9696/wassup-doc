@@ -1081,7 +1081,21 @@ export const isGenericTypedManifestRecoveryReason = reason =>
  * missing artifacts are the only reason the stage cannot finish. This helper is intentionally
  * map-declared and hash/episode/pair bound: an old request, foreign episode, malformed pair, or
  * unrelated semantic failure must never trigger an automatic S14 download. */
-export function materializationRecoveryEligibility({root, episode, stage, beforeSha256 = null, alreadyRecovered = null} = {}) {
+export function materializationRecoveryGenerationId({job} = {}) {
+  const episode = String(job?.episode || "").trim().toUpperCase(), jobId = String(job?.jobId || "").trim();
+  if (!/^EP\d{3,}$/.test(episode) || !/^[a-z0-9][a-z0-9_-]{2,80}$/i.test(jobId)) return null;
+  const quality = job?.state?.qualityGapRecovery || {};
+  const completedStageIds = [...new Set((Array.isArray(quality.completedStageIds) ? quality.completedStageIds : [])
+    .map(value => String(value || "").trim()).filter(Boolean))].sort();
+  const recoveryIdentity = String(quality.fingerprint || quality.gapSha256 || "").trim().toLowerCase();
+  const completedQualityGeneration = Boolean(quality.completedAt) && /^[a-f0-9]{64}$/.test(recoveryIdentity) && completedStageIds.length > 0;
+  const identity = completedQualityGeneration
+    ? {kind: "post-quality-gap", episode, jobId, cycleCount: Math.max(0, Number(quality.cycleCount || 0)), recoveryIdentity, completedStageIds}
+    : {kind: "initial", episode, jobId};
+  return crypto.createHash("sha256").update(JSON.stringify(identity)).digest("hex");
+}
+
+export function materializationRecoveryEligibility({root, episode, stage, beforeSha256 = null, alreadyRecovered = null, generationId = null} = {}) {
   const meta = stage?.persistentSupervisor?.materializationRecovery;
   if (!meta?.stageId || !meta.requestFile) return null;
   const requestFile = path.join(root, String(meta.requestFile).replaceAll("EP###", episode));
@@ -1099,15 +1113,23 @@ export function materializationRecoveryEligibility({root, episode, stage, before
     // emitted request from the subsequent S15 solve is diagnostic evidence of low
     // yield and must fall through to the typed exhaustion/terminal policy.
     const maxAttempts = Math.max(1, Number(meta.maxAttempts || 1));
+    const normalizedGenerationId = /^[a-f0-9]{64}$/i.test(String(generationId || "")) ? String(generationId).toLowerCase() : null;
     const sameBatch = alreadyRecovered?.batchHash === candidates.batchHash;
-    const priorAttempts = Math.max(0, Number(alreadyRecovered?.attempts || (sameBatch && alreadyRecovered?.completedAt ? 1 : 0)));
-    if (sameBatch && priorAttempts >= maxAttempts) return null;
+    const priorGenerationId = /^[a-f0-9]{64}$/i.test(String(alreadyRecovered?.generationId || "")) ? String(alreadyRecovered.generationId).toLowerCase() : null;
+    // maxAttempts is scoped to one exact bounded materialization generation.  A completed
+    // S12-S14 quality-gap recovery creates a new generation even when the candidate batch and
+    // requested pair happen to hash identically.  Missing legacy generation provenance remains
+    // conservative and is treated as the same generation rather than reopening old receipts.
+    const sameGeneration = sameBatch && (!normalizedGenerationId || !priorGenerationId || normalizedGenerationId === priorGenerationId);
+    const priorAttempts = sameGeneration ? Math.max(0, Number(alreadyRecovered?.attempts || (alreadyRecovered?.completedAt ? 1 : 0))) : 0;
+    if (sameGeneration && priorAttempts >= maxAttempts) return null;
     if (!candidates.items || typeof candidates.items !== "object") return null;
     for (const pair of request.pairs) {
       const allocation = candidates.items[pair?.name];
       if (!allocation || !Array.isArray(allocation.candidates) || !allocation.candidates.some(candidate => candidate?.id === pair?.candidateId)) return null;
     }
-    return {requestFile, requestSha256, batchHash: candidates.batchHash, pairs: request.pairs, stageId: meta.stageId, attempts: priorAttempts + 1, maxAttempts};
+    return {requestFile, requestSha256, batchHash: candidates.batchHash, pairs: request.pairs, stageId: meta.stageId, attempts: priorAttempts + 1, maxAttempts,
+      ...(normalizedGenerationId ? {generationId: normalizedGenerationId} : {})};
   } catch { return null; }
 }
 
@@ -1149,6 +1171,8 @@ export function materializationFollowupWorkflowToken({root = process.cwd(), job,
     if (!names.length || marker?.schemaVersion !== 1 || marker?.mode !== "frontier" || marker?.episode !== job.episode ||
         marker?.jobId !== job.jobId || marker?.batchHash !== recovery.batchHash || marker?.reviewScope !== "materialization-follow-up" || marker?.hydrateLedger !== false ||
         !Array.isArray(marker.names) || marker.names.slice().sort().join("\u0000") !== names.join("\u0000")) return null;
+    const generationId = /^[a-f0-9]{64}$/i.test(String(recovery.generationId || "")) ? String(recovery.generationId).toLowerCase() : null;
+    if (generationId && marker?.materializationGenerationId !== generationId) return null;
     const identity = {
       episode: job.episode,
       jobId: job.jobId,
@@ -1158,6 +1182,7 @@ export function materializationFollowupWorkflowToken({root = process.cwd(), job,
       maxAttempts,
       pairs: Number(recovery.pairs),
       names,
+      ...(generationId ? {generationId} : {}),
     };
     const token = `s15-materialization-followup-${crypto.createHash("sha256").update(JSON.stringify(identity)).digest("hex").slice(0, 48)}`;
     // The distinct workflow identity exists only while the exact marker-selected child summary is
@@ -1315,8 +1340,10 @@ export function sealMaterializationFollowupDispatch({
       bound.push({pair, requirement, ...unique[0], contract, sourceWorkId, capability, modality, selectedRoute});
     }
     const names = [...new Set(pairs.map(row => row.name))].sort();
+    const generationId = /^[a-f0-9]{64}$/i.test(String(recovery.generationId || "")) ? String(recovery.generationId).toLowerCase() : null;
     const identity = {episode: job.episode, jobId: job.jobId, batchHash: recovery.batchHash, requestSha256: recovery.requestSha256,
-      attempts: Number(recovery.attempts || 1), maxAttempts: Number(recovery.maxAttempts || 1), pairs: pairs.length, names};
+      attempts: Number(recovery.attempts || 1), maxAttempts: Number(recovery.maxAttempts || 1), pairs: pairs.length, names,
+      ...(generationId ? {generationId} : {})};
     const recoveryToken = `s15-materialization-followup-${crypto.createHash("sha256").update(JSON.stringify(identity)).digest("hex").slice(0, 48)}`;
     const seed = crypto.createHash("sha256").update(JSON.stringify({kind: "s15-materialization-followup-read-only-v1", identity,
       artifacts: bound.map(row => ({name: row.pair.name, candidateId: row.pair.candidateId, artifactHash: row.artifactHash})).sort((a,b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))})).digest("hex");
@@ -1343,6 +1370,7 @@ export function sealMaterializationFollowupDispatch({
     }));
     const summary = {schemaVersion: 1, kind: "s15-materialization-followup-dispatch-summary-v1", status: "read-only-plan",
       episode: job.episode, jobId: job.jobId, stage: "S15", batchHash: recovery.batchHash, recoveryId, recoveryToken, frontierDigest,
+      ...(generationId ? {materializationGenerationId: generationId} : {}),
       candidateBatchPath: "assets/history/_review/candidates.json", candidateBatchSha256: sha(candidatesFile),
       materializationRequestPath: path.relative(root, requestFile).replaceAll("\\", "/"), materializationRequestSha256: recovery.requestSha256,
       ...(qualificationMode ? {} : {parentDispatchSummaryPath: parentSummaryRelative, parentDispatchSummarySha256: parentSummarySha256}),
@@ -8531,7 +8559,8 @@ export class AutopilotSupervisor {
     }
     const workflowStage = stage.id || stage.stageRunnerName || "workflow";
     const workflowOrders = new Map(Object.values(workflowStore.orders)
-      .filter(order => order.type === "RUN_STAGE_WORKFLOW" && order.stage === workflowStage)
+      .filter(order => order.type === "RUN_STAGE_WORKFLOW" && order.stage === workflowStage &&
+        (recoveryToken ? order.inputs?.recoveryToken === recoveryToken : !order.inputs?.recoveryToken))
       .map(order => [String(order.inputs?.stepId || ""), order]));
     const workflowOwner = `autopilot-supervisor-${this.processId}`;
     for (const step of contract.workflow) {
@@ -9757,7 +9786,8 @@ export class AutopilotSupervisor {
           const qualificationNoEgress = build1QualificationFixtureReviewNoEgressEligibility({root: this.root, episode: job.episode});
           const restoredSeal = sealMaterializationFollowupDispatch({root: this.root, job, stage: before,
             recovery: {stageId: "S14", batchHash: prior.batchHash, requestSha256: prior.requestSha256, pairs: prior.pairSet,
-              attempts: Number(prior.attempts || 1), maxAttempts: Number(prior.maxAttempts || materializationMeta?.maxAttempts || 1)},
+              attempts: Number(prior.attempts || 1), maxAttempts: Number(prior.maxAttempts || materializationMeta?.maxAttempts || 1),
+              ...(/^[a-f0-9]{64}$/i.test(String(prior.generationId || "")) ? {generationId: String(prior.generationId).toLowerCase()} : {})},
             ...(qualificationNoEgress.eligible ? {qualification: qualificationNoEgress} : {})});
           if (!restoredSeal) {
             this.persist(dir, job, {status: "repair-required", deferredWorker: null,
@@ -9766,6 +9796,7 @@ export class AutopilotSupervisor {
           }
           atomicJson(markerPath, {schemaVersion: 1, mode: "frontier", episode: job.episode, jobId: job.jobId, batchHash: candidates.batchHash, names: sparseNames,
             requestedAt: this.timestamp(), reviewScope: "materialization-follow-up", hydrateLedger: false, restoration: "exact completed materialization request",
+            ...(/^[a-f0-9]{64}$/i.test(String(prior.generationId || "")) ? {materializationGenerationId: String(prior.generationId).toLowerCase()} : {}),
             recoveryId: restoredSeal.recoveryId, frontierDigest: restoredSeal.frontierDigest,
             dispatchSummaryPath: restoredSeal.summaryPath, dispatchSummarySha256: restoredSeal.summarySha256});
           this.persist(dir, job, {materializationRecovery: {...prior, jobId: job.jobId, sparseReviewFile: path.relative(this.root, markerPath).replaceAll("\\", "/"), reviewPending: true,
@@ -11221,12 +11252,14 @@ export class AutopilotSupervisor {
       // the review provider; otherwise the next retry repeats S15 against the
       // same missing artifacts and the declared S14 recovery is stranded.
       if (!result?.ok && materializationMeta) {
+        const materializationGenerationId = materializationRecoveryGenerationId({job});
         const recovery = materializationRecoveryEligibility({
           root: this.root,
           episode: job.episode,
           stage: before,
           beforeSha256: materializationRequestBeforeSha,
           alreadyRecovered: job.state?.materializationRecovery || null,
+          generationId: materializationGenerationId,
         });
         const recoveryStage = recovery && map.stages?.find(candidate => candidate.id === recovery.stageId);
         if (recovery && recoveryStage) {
@@ -11236,9 +11269,11 @@ export class AutopilotSupervisor {
           // the newly emitted adaptive frontier. Give this exact request a deterministic,
           // one-shot workflow identity so crashes resume this bounded replay, while the original
           // S14 checkpoint remains historical and untouched.
+          const replayIdentity = crypto.createHash("sha256").update(JSON.stringify({requestSha256: recovery.requestSha256,
+            generationId: recovery.generationId || null})).digest("hex");
           const materializationReplayStage = {
             ...recoveryStage,
-            id: `${recoveryStage.id}-materialization-followup-${recovery.requestSha256}`,
+            id: `${recoveryStage.id}-materialization-followup-${replayIdentity}`,
           };
           const materialized = this.executeWorkflow(materializationReplayStage, job, dir, policy);
           const recoveryDeferred = materialized?.status === "deferred-rate-limit" || materialized?.providerDeferred === true || materialized?.result?.status === 75 || materialized?.classification === "provider-retryable";
@@ -11314,6 +11349,7 @@ export class AutopilotSupervisor {
               requestedAt: this.timestamp(),
               reviewScope: "materialization-follow-up",
               hydrateLedger: false,
+              ...(recovery.generationId ? {materializationGenerationId: recovery.generationId} : {}),
               recoveryId: followupSeal.recoveryId,
               frontierDigest: followupSeal.frontierDigest,
               dispatchSummaryPath: followupSeal.summaryPath,
@@ -11325,7 +11361,7 @@ export class AutopilotSupervisor {
               failure: null,
               deferredWorker: null,
               lastProgressStage: recoveryStage.id,
-              materializationRecovery: {stage: recoveryStage.id, jobId: job.jobId, batchHash: recovery.batchHash, pairs: recovery.pairs.length, pairSet: recovery.pairs.map(row => ({name: row.name, candidateId: row.candidateId})), requestSha256: recovery.requestSha256, attempts: recovery.attempts, maxAttempts: recovery.maxAttempts, sparseReviewFile: path.relative(this.root, sparseReviewFile).replaceAll("\\", "/"), reviewPending: true, completedAt: this.timestamp(),
+              materializationRecovery: {stage: recoveryStage.id, jobId: job.jobId, batchHash: recovery.batchHash, pairs: recovery.pairs.length, pairSet: recovery.pairs.map(row => ({name: row.name, candidateId: row.candidateId})), requestSha256: recovery.requestSha256, attempts: recovery.attempts, maxAttempts: recovery.maxAttempts, ...(recovery.generationId ? {generationId: recovery.generationId} : {}), sparseReviewFile: path.relative(this.root, sparseReviewFile).replaceAll("\\", "/"), reviewPending: true, completedAt: this.timestamp(),
                 recoveryId: followupSeal.recoveryId, recoveryToken: followupSeal.recoveryToken, frontierDigest: followupSeal.frontierDigest, dispatchSummaryPath: followupSeal.summaryPath, dispatchSummarySha256: followupSeal.summarySha256},
             });
             return {status: "progressed", stage: recoveryStage.id, nextStage: before.id, materializationRecovery: true, materializedPairs: recovery.pairs.length};
@@ -11351,6 +11387,7 @@ export class AutopilotSupervisor {
         const durablePairKeys = normalizeMaterializationPairSet(recovery.pairSet);
         const markerMatchesRecovery = dispatch.ok && marker?.schemaVersion === 1 && marker.mode === "frontier" && marker.episode === job.episode &&
           marker.jobId === job.jobId && marker.batchHash === recovery.batchHash && marker.reviewScope === "materialization-follow-up" && marker.hydrateLedger === false &&
+          (!recovery.generationId || (marker.materializationGenerationId === recovery.generationId && dispatch.summary?.materializationGenerationId === recovery.generationId)) &&
           marker.recoveryId === recovery.recoveryId && String(marker.frontierDigest || "").toLowerCase() === String(recovery.frontierDigest || "").toLowerCase() &&
           String(marker.dispatchSummaryPath || "").replaceAll("\\", "/") === String(recovery.dispatchSummaryPath || "").replaceAll("\\", "/") &&
           String(marker.dispatchSummarySha256 || "").toLowerCase() === String(recovery.dispatchSummarySha256 || "").toLowerCase() &&
