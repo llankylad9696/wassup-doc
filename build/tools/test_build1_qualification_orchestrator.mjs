@@ -9,6 +9,7 @@ import {
   parseQualificationCanaryOutcome,
   runCampaignEpisode,
 } from "./build1_qualification_campaign.mjs";
+import {runBoundedCanary} from "./autopilot.mjs";
 import {
   EP905_PACKAGE_FAULT_SEQUENCE,
   MAX_QUALIFICATION_MATERIALIZATION_GENERATIONS,
@@ -570,20 +571,35 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null, blockedInfrastruc
   return { timeline, workspaces, workspaceFactory, seedWorkspace, campaignRunner, maxConcurrent: () => maxConcurrent };
 }
 
-function fakeIncompleteMaterializationFollowup({workspace, row, processToken, processId}) {
+function fakeIncompleteMaterializationFollowup({workspace, row, processToken, processId, reason = "typed-review-frontier-exhausted", failureStage = "S15", failureClassification = "review-resourcing-exhausted"}) {
   const seed = JSON.parse(fs.readFileSync(path.join(workspace.root, QUAL_ROOT, row.id, "seed-receipt.json"), "utf8"));
   const jobFile = path.join(workspace.root, "production/jobs", seed.jobId, "job.json");
   const job = JSON.parse(fs.readFileSync(jobFile, "utf8"));
   assert.equal(job.state?.materializationRecovery?.reviewPending, true, "fixture incomplete follow-up starts from an exact pending materialization seal");
-  fs.rmSync(path.join(workspace.root, "assets/history/_review/typed_frontier_review.json"), {force: true});
-  job.state = {
-    ...job.state,
-    status: "failed-nonretryable",
-    lastProgressStage: "S14",
-    failure: {classification: "review-resourcing-exhausted", stage: "S15", message: "fixture exact sparse review remains incomplete"},
-    materializationRecovery: {...job.state.materializationRecovery, reviewPending: false, consumedAt: new Date().toISOString()},
+  const s15Stage = map.stages.find(stage => stage.id === "S15");
+  const supervisor = {
+    root: workspace.root,
+    inspectBoundary: () => ({boundary: s15Stage, stage: s15Stage, job: JSON.parse(JSON.stringify(job)), map}),
+    run: () => {
+      fs.rmSync(path.join(workspace.root, "assets/history/_review/typed_frontier_review.json"), {force: true});
+      job.state = {
+        ...job.state,
+        status: "failed-nonretryable",
+        lastProgressStage: "S14",
+        failure: {classification: failureClassification, stage: failureStage, message: "fixture exact sparse review remains incomplete"},
+        materializationRecovery: {...job.state.materializationRecovery, reviewPending: false, consumedAt: new Date().toISOString()},
+      };
+      writeJson(jobFile, job);
+      return {status: "failed-nonretryable", stage: failureStage, reason};
+    },
   };
-  writeJson(jobFile, job);
+  const canaryOutcome = runBoundedCanary({supervisor, maxStages: 30, materializationRecoveryHandoff: true});
+  assert.equal(canaryOutcome.status, "failed", "real bounded-canary semantics surface the terminal sparse outcome as failed");
+  assert.equal(canaryOutcome.reason, reason, "real bounded-canary semantics preserve the concrete supervisor reason");
+  assert.equal(canaryOutcome.nextStage, "S15", "the failed child remains bound to the canonical S15 boundary");
+  assert.equal(canaryOutcome.lastProgressStage, null, "terminal failure exits before bounded-canary mutates its local progress stage");
+  assert.deepEqual({status: canaryOutcome.result?.status, stage: canaryOutcome.result?.stage, reason: canaryOutcome.result?.reason},
+    {status: "failed-nonretryable", stage: failureStage, reason}, "the inner supervisor failure remains available for exact classification");
   const executionFile = path.join(workspace.root, QUAL_ROOT, row.id, "execution-receipt.json");
   writeJson(executionFile, {
     schemaVersion: 1,
@@ -594,7 +610,7 @@ function fakeIncompleteMaterializationFollowup({workspace, row, processToken, pr
     processId,
     exitCode: 1,
     status: "FAILED",
-    canaryOutcome: {status: "failed", reason: "failed-nonretryable", nextStage: "S15", lastProgressStage: "S14", result: {status: "failed-nonretryable", stage: "S15", nextStage: "S15"}},
+    canaryOutcome,
     terminalCompletion: {ok: false, reason: "runner-exit-nonzero"},
   });
   return {status: 1, signal: null, stdout: "exact sparse review consumed; full graph still incomplete", stderr: "", pid: processId, startedAtMs: Date.now(), finishedAtMs: Date.now()};
@@ -806,6 +822,31 @@ assert.throws(() => qualificationTemporalOverlapProof([
     const continuation = result.receipt.sequential[0].materializationContinuation;
     assert.equal(continuation.generations.length, 1);
     assert.notEqual(continuation.generations[0].continuationProcessToken, continuation.generations[0].ordinaryResumeProcessToken);
+  } finally { fs.rmSync(tempRoot, {recursive: true, force: true}); }
+}
+
+// The fresh ordinary-resume exception is narrow: it admits only the exact consumed sparse S15
+// review-exhaustion boundary. A non-S15 terminal failure and an unrelated S15 classification must
+// remain terminal even when they occur after the same otherwise-valid materialization seal.
+for (const variant of [
+  {label: "non-s15", failureStage: "S14", failureClassification: "review-resourcing-exhausted", reason: "fixture-non-s15-failure"},
+  {label: "unrelated-s15", failureStage: "S15", failureClassification: "provider-timeout", reason: "provider-timeout"},
+]) {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), `build1-orchestrator-materialization-${variant.label}-`));
+  const harness = fakeHarness(tempRoot, {materializationEpisode: "EP901"});
+  let ep901Runs = 0;
+  const runner = async args => {
+    if (args.row.canonicalEpisode === "EP901" && !args.stopBefore && !args.env.BUILD1_QUALIFICATION_FAULT) {
+      ep901Runs += 1;
+      if (ep901Runs === 2) return fakeIncompleteMaterializationFollowup({...args, ...variant, processId: variant.label === "non-s15" ? 8803 : 8804});
+    }
+    return harness.campaignRunner(args);
+  };
+  try {
+    await assert.rejects(() => orchestratePhase1Qualification({root: ROOT, campaign, map, runId: `unit-materialization-${variant.label}`,
+      outputRoot: path.join(tempRoot, "receipts"), resolveHead: () => "4".repeat(40), workspaceFactory: harness.workspaceFactory,
+      seedWorkspace: harness.seedWorkspace, campaignRunner: runner}), /materialization sparse follow-up (?:is not an exact incomplete S15 boundary|did not preserve the exact incomplete S15 job boundary)/);
+    assert.equal(ep901Runs, 2, `${variant.label} failure must be rejected before any fresh ordinary S15 resume child launches`);
   } finally { fs.rmSync(tempRoot, {recursive: true, force: true}); }
 }
 

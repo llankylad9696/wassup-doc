@@ -836,14 +836,18 @@ function validateQualificationMaterializationSealConsumed({workspace, row, gener
 }
 
 export function validateQualificationSparseMaterializationFollowupIncomplete({workspace, row, doc, processToken, generation} = {}) {
+  const outcome = doc?.canaryOutcome;
+  const result = outcome?.result;
+  const expectedReason = String(result?.reason || result?.status || "").trim();
   if (!generation || doc?.status !== "FAILED" || Number(doc?.exitCode) !== 1 || doc?.processToken !== processToken ||
       doc?.terminalCompletion?.ok !== false || doc?.terminalCompletion?.reason !== "runner-exit-nonzero" ||
-      doc?.canaryOutcome?.status !== "failed" || doc?.canaryOutcome?.reason !== "failed-nonretryable" ||
-      doc?.canaryOutcome?.nextStage !== "S15" || doc?.canaryOutcome?.lastProgressStage !== "S14") {
+      outcome?.status !== "failed" || !expectedReason || String(outcome?.reason || "").trim() !== expectedReason ||
+      outcome?.nextStage !== "S15" || result?.status !== "failed-nonretryable" || result?.stage !== "S15") {
     throw new Error(`${row.id} materialization sparse follow-up is not an exact incomplete S15 boundary`);
   }
   const {job, state, recovery} = validateQualificationMaterializationSealConsumed({workspace, row, generation});
-  if (state.status !== "failed-nonretryable" || state.lastProgressStage !== "S14" || state.failure?.stage !== "S15") {
+  if (state.status !== "failed-nonretryable" || state.lastProgressStage !== "S14" || state.failure?.stage !== "S15" ||
+      state.failure?.classification !== "review-resourcing-exhausted") {
     throw new Error(`${row.id} materialization sparse follow-up did not preserve the exact incomplete S15 job boundary`);
   }
   return {jobId: job.jobId, requestSha256: generation.requestSha256, pairSetSha256: generation.pairSetSha256, consumedAt: recovery.consumedAt};
