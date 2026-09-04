@@ -9,6 +9,7 @@ import {
   s15ReviewUnitKey,
 } from "./lib/s15_exact_review_scope.mjs";
 import {recordS15VerifierRejection} from "./lib/s15_verifier_exclusions.mjs";
+import {buildReviewAdmissibilityManifest, buildReviewExecutionManifest, buildSelectionProjectionManifest, executionContractSha256, reviewAdmissibilityContractSha256, selectionProjectionSha256} from "./lib/review_contract_identity.mjs";
 
 const hash = (char) => char.repeat(64);
 const episode = "fixture-episode";
@@ -195,6 +196,59 @@ assert.equal(admissibilityScope.pairs[0].allocationId, "invalid-winner");
 assert.equal(dispatchUnitMatchesSummary({summary: admissibilitySummary, seal, unit: admissibilityScope.pairs[0]}).ok, true, "invalid unit remains sealed to exact provider membership");
 assert.equal(dispatchUnitMatchesSummary({summary: admissibilitySummary, seal, unit: {...admissibilityPairs[0], reviewContract: units[0].reviewContract, artifactHash: units[0].artifactHash}}).ok, false, "valid loser cannot be dispatched as new work");
 
+
+// Rich materialization summaries already carry the frozen review consumer's complete semantic,
+// execution, and selection-projection identities. The exact scope layer must preserve those fields
+// verbatim into activePairs; dropping them makes the frozen consumer recompute against an incomplete
+// exactUnit and deterministically report review-contract-mismatch.
+{
+  const allocationId = "materialized-rich";
+  const candidateId = "candidate-materialized-rich";
+  const artifactHash = hash("9");
+  const reviewAdmissibilityManifest = buildReviewAdmissibilityManifest({
+    requirements: {mediaType: "image", visualIntent: "fixture materialization subject", mustShow: ["fixture subject"], mustAvoid: [], actionRequirement: {mode: "none"}},
+    candidate: {id: candidateId, mediaType: "image"},
+    mediaType: "image",
+    capability: "image-semantic",
+    reviewerCapability: "image-semantic",
+  });
+  const reviewExecutionManifest = buildReviewExecutionManifest({
+    execution: {episode, stage: "S15", allocationId, candidateId, artifactHash},
+    route: {provider: "fixture-local", model: "fixture-review"},
+    recovery: {recoveryId, frontierDigest},
+  });
+  const selectionProjectionManifest = buildSelectionProjectionManifest({
+    selection: {allocationId, candidateId, artifactHash},
+    assignment: {batchHash},
+    planner: {reviewContract: "media-review-v4"},
+  });
+  const richUnit = {
+    allocationIds: [allocationId], allocationId, candidateId, sourceWorkId: "fixture-rich", reviewContract: "media-review-v4",
+    artifactHash, capability: "image-semantic", modality: "image", evidenceSources: [],
+    evidenceValidation: {admissible: false, temporalProvenanceAdmissible: false, errors: ["fresh review required"]},
+    reviewAdmissibilityManifest,
+    reviewAdmissibilityContractSha256: reviewAdmissibilityContractSha256(reviewAdmissibilityManifest),
+    reviewExecutionManifest,
+    reviewExecutionContractSha256: executionContractSha256(reviewExecutionManifest),
+    selectionProjectionManifest,
+    selectionProjectionSha256: selectionProjectionSha256(selectionProjectionManifest),
+  };
+  const richSummary = {...summary, kind: "s15-materialization-followup-dispatch-summary-v1", units: [richUnit]};
+  const richPair = {name: allocationId, allocationId, candidateId, sourceWorkId: "fixture-rich"};
+  const richScope = sealS15MissingReviewScope({...seal, summary: richSummary, pairs: [richPair]});
+  assert.equal(richScope.ok, true);
+  assert.deepEqual(richScope.activePairs[0].reviewAdmissibilityManifest, reviewAdmissibilityManifest, "semantic manifest survives rich materialization scope normalization");
+  assert.equal(richScope.activePairs[0].reviewAdmissibilityContractSha256, richUnit.reviewAdmissibilityContractSha256);
+  assert.deepEqual(richScope.activePairs[0].reviewExecutionManifest, reviewExecutionManifest, "execution manifest survives rich materialization scope normalization");
+  assert.equal(richScope.activePairs[0].reviewExecutionContractSha256, richUnit.reviewExecutionContractSha256);
+  assert.deepEqual(richScope.activePairs[0].selectionProjectionManifest, selectionProjectionManifest, "selection projection survives rich materialization scope normalization");
+  assert.equal(richScope.activePairs[0].selectionProjectionSha256, richUnit.selectionProjectionSha256);
+
+  const missingIdentity = sealS15MissingReviewScope({...seal, summary: {...richSummary, units: [{...richUnit, reviewExecutionManifest: undefined}]}, pairs: [richPair]});
+  assert.equal(missingIdentity.ok, false, "rich materialization unit missing one required identity manifest fails closed");
+  const malformedIdentity = sealS15MissingReviewScope({...seal, summary: {...richSummary, units: [{...richUnit, selectionProjectionSha256: hash("0")}]}, pairs: [richPair]});
+  assert.equal(malformedIdentity.ok, false, "rich materialization unit with a mismatched identity hash fails closed");
+}
 // Exact continuations are sealed recovery work, not a semantic-frontier seed.  Keep a source-level
 // regression at the consumer boundary so a future refactor cannot accidentally send FRONTIER_ONLY
 // back through resolveByExpansion() and rediscover the full candidate reservoir.

@@ -478,6 +478,28 @@ assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.
         assert.equal(sealed.summary.networkRequests, 0);
         assert.deepEqual(sealed.summary.units.map(unit => [unit.allocationId, unit.candidateId, unit.artifactHash]), [[allocationId, candidateId, materializedArtifactSha]],
           "materialization dispatch seal contains only the exact newly materialized hash-bound pair");
+        const materializationSummaryUnit = sealed.summary.units[0], materializationActivePair = sealed.scope.activePairs[0];
+        assert.ok(materializationSummaryUnit.reviewAdmissibilityManifest && /^[a-f0-9]{64}$/.test(materializationSummaryUnit.reviewAdmissibilityContractSha256),
+          "materialization producer seals semantic review identity");
+        assert.ok(materializationSummaryUnit.reviewExecutionManifest && /^[a-f0-9]{64}$/.test(materializationSummaryUnit.reviewExecutionContractSha256),
+          "materialization producer seals review execution identity");
+        assert.ok(materializationSummaryUnit.selectionProjectionManifest && /^[a-f0-9]{64}$/.test(materializationSummaryUnit.selectionProjectionSha256),
+          "materialization producer seals selection projection identity");
+        assert.deepEqual({
+          reviewAdmissibilityManifest: materializationActivePair.reviewAdmissibilityManifest,
+          reviewAdmissibilityContractSha256: materializationActivePair.reviewAdmissibilityContractSha256,
+          reviewExecutionManifest: materializationActivePair.reviewExecutionManifest,
+          reviewExecutionContractSha256: materializationActivePair.reviewExecutionContractSha256,
+          selectionProjectionManifest: materializationActivePair.selectionProjectionManifest,
+          selectionProjectionSha256: materializationActivePair.selectionProjectionSha256,
+        }, {
+          reviewAdmissibilityManifest: materializationSummaryUnit.reviewAdmissibilityManifest,
+          reviewAdmissibilityContractSha256: materializationSummaryUnit.reviewAdmissibilityContractSha256,
+          reviewExecutionManifest: materializationSummaryUnit.reviewExecutionManifest,
+          reviewExecutionContractSha256: materializationSummaryUnit.reviewExecutionContractSha256,
+          selectionProjectionManifest: materializationSummaryUnit.selectionProjectionManifest,
+          selectionProjectionSha256: materializationSummaryUnit.selectionProjectionSha256,
+        }, "actual qualification materialization scope preserves the exact frozen-consumer identities");
         const markerPath = path.join(reviewDir, "typed_frontier_review.json");
         const marker = {schemaVersion: 1, mode: "frontier", episode, jobId: materializationJob.jobId, batchHash: candidateSheet.batchHash, names: [allocationId],
           reviewScope: "materialization-follow-up", hydrateLedger: false, recoveryId: sealed.recoveryId, frontierDigest: sealed.frontierDigest,

@@ -4,6 +4,7 @@
 // provider.  Keeping this boundary side-effect free makes the provider-dispatch guard testable.
 import { validateSelection } from "./review.mjs";
 import { isS15VerifierEdgeExcluded } from "./s15_verifier_exclusions.mjs";
+import { executionContractSha256, reviewAdmissibilityContractSha256, selectionProjectionSha256 } from "./review_contract_identity.mjs";
 
 const SHA256 = /^[a-f0-9]{64}$/i;
 
@@ -65,10 +66,44 @@ function normalizePair(pair) {
   };
 }
 
-function normalizeUnit(unit) {
+function reviewIdentityForUnit(unit, {required = false} = {}) {
+  const reviewAdmissibilityManifest = unit?.reviewAdmissibilityManifest && typeof unit.reviewAdmissibilityManifest === "object" ? unit.reviewAdmissibilityManifest : null;
+  const reviewAdmissibilityContractSha256Value = text(unit?.reviewAdmissibilityContractSha256).toLowerCase();
+  const reviewExecutionManifest = unit?.reviewExecutionManifest && typeof unit.reviewExecutionManifest === "object" ? unit.reviewExecutionManifest : null;
+  const reviewExecutionContractSha256Value = text(unit?.reviewExecutionContractSha256).toLowerCase();
+  const selectionProjectionManifest = unit?.selectionProjectionManifest && typeof unit.selectionProjectionManifest === "object" ? unit.selectionProjectionManifest : null;
+  const selectionProjectionSha256Value = text(unit?.selectionProjectionSha256).toLowerCase();
+  const present = Boolean(reviewAdmissibilityManifest || reviewAdmissibilityContractSha256Value || reviewExecutionManifest || reviewExecutionContractSha256Value || selectionProjectionManifest || selectionProjectionSha256Value);
+  if (!required && !present) return {ok: true, present: false};
+  if (!reviewAdmissibilityManifest || !SHA256.test(reviewAdmissibilityContractSha256Value)
+      || !reviewExecutionManifest || !SHA256.test(reviewExecutionContractSha256Value)
+      || !selectionProjectionManifest || !SHA256.test(selectionProjectionSha256Value)) {
+    return {ok: false, present: true, reason: "rich review identity is incomplete or malformed"};
+  }
+  try {
+    if (reviewAdmissibilityContractSha256(reviewAdmissibilityManifest) !== reviewAdmissibilityContractSha256Value) return {ok: false, present: true, reason: "review admissibility manifest/hash mismatch"};
+    if (executionContractSha256(reviewExecutionManifest) !== reviewExecutionContractSha256Value) return {ok: false, present: true, reason: "review execution manifest/hash mismatch"};
+    if (selectionProjectionSha256(selectionProjectionManifest) !== selectionProjectionSha256Value) return {ok: false, present: true, reason: "selection projection manifest/hash mismatch"};
+  } catch {
+    return {ok: false, present: true, reason: "rich review identity cannot be hashed deterministically"};
+  }
+  return {
+    ok: true,
+    present: true,
+    reviewAdmissibilityManifest,
+    reviewAdmissibilityContractSha256: reviewAdmissibilityContractSha256Value,
+    reviewExecutionManifest,
+    reviewExecutionContractSha256: reviewExecutionContractSha256Value,
+    selectionProjectionManifest,
+    selectionProjectionSha256: selectionProjectionSha256Value,
+  };
+}
+
+function normalizeUnit(unit, {requireReviewIdentity = false} = {}) {
   const allocationIds = Array.isArray(unit?.allocationIds)
     ? [...new Set(unit.allocationIds.map(text).filter(Boolean))]
     : [];
+  const reviewIdentity = reviewIdentityForUnit(unit, {required: requireReviewIdentity});
   const normalized = {
     candidateId: text(unit?.candidateId),
     sourceWorkId: text(unit?.sourceWorkId),
@@ -81,6 +116,15 @@ function normalizeUnit(unit) {
     evidenceValidation: unit?.evidenceValidation && typeof unit.evidenceValidation === "object"
       ? {admissible: unit.evidenceValidation.admissible === true, temporalProvenanceAdmissible: unit.evidenceValidation.temporalProvenanceAdmissible === true, errors: Array.isArray(unit.evidenceValidation.errors) ? unit.evidenceValidation.errors.map(text).filter(Boolean) : []}
       : null,
+    reviewIdentity,
+    ...(reviewIdentity.ok && reviewIdentity.present ? {
+      reviewAdmissibilityManifest: reviewIdentity.reviewAdmissibilityManifest,
+      reviewAdmissibilityContractSha256: reviewIdentity.reviewAdmissibilityContractSha256,
+      reviewExecutionManifest: reviewIdentity.reviewExecutionManifest,
+      reviewExecutionContractSha256: reviewIdentity.reviewExecutionContractSha256,
+      selectionProjectionManifest: reviewIdentity.selectionProjectionManifest,
+      selectionProjectionSha256: reviewIdentity.selectionProjectionSha256,
+    } : {}),
   };
   normalized.key = s15ReviewUnitKey({allocationId: allocationIds[0], ...normalized});
   return normalized;
@@ -110,8 +154,10 @@ export function sealS15MissingReviewScope({summary, episode, stage = "S15", batc
 
   const byPair = new Map();
   const byCandidate = new Map();
+  const requireReviewIdentity = text(summary.kind) === "s15-materialization-followup-dispatch-summary-v1";
   for (const raw of summary.units) {
-    const unit = normalizeUnit(raw);
+    const unit = normalizeUnit(raw, {requireReviewIdentity});
+    if (!unit.reviewIdentity?.ok) return invalidScope(unit.reviewIdentity?.reason || "summary contains malformed rich review identity", {unit: raw});
     // A unit is unusable if it is not fully hash-bound.  Do not silently drop it and then widen
     // around the malformed row; the continuation must stop with a typed scope failure.
     if (!unit.key || unit.allocationIds.length !== 1 || !unit.capability || !unit.modality) {
@@ -152,7 +198,7 @@ export function sealS15MissingReviewScope({summary, episode, stage = "S15", batc
       return invalidScope(matches.length ? "frontier pair maps to ambiguous review units" : "frontier pair is absent from the sealed summary", {pair: rawPair, matches: matches.length});
     }
     const unit = matches[0];
-    const sealed = {...pair, sourceWorkId: unit.sourceWorkId, reviewContract: unit.reviewContract, artifactHash: unit.artifactHash, capability: unit.capability, modality: unit.modality, evidenceSources: unit.evidenceSources, unitKey: s15ReviewUnitKey({allocationId: pair.allocationId, candidateId: pair.candidateId, sourceWorkId: unit.sourceWorkId, reviewContract: unit.reviewContract, artifactHash: unit.artifactHash})};
+    const sealed = {...pair, sourceWorkId: unit.sourceWorkId, reviewContract: unit.reviewContract, artifactHash: unit.artifactHash, capability: unit.capability, modality: unit.modality, evidenceSources: unit.evidenceSources, ...(unit.reviewIdentity?.present ? {reviewAdmissibilityManifest: unit.reviewAdmissibilityManifest, reviewAdmissibilityContractSha256: unit.reviewAdmissibilityContractSha256, reviewExecutionManifest: unit.reviewExecutionManifest, reviewExecutionContractSha256: unit.reviewExecutionContractSha256, selectionProjectionManifest: unit.selectionProjectionManifest, selectionProjectionSha256: unit.selectionProjectionSha256} : {}), unitKey: s15ReviewUnitKey({allocationId: pair.allocationId, candidateId: pair.candidateId, sourceWorkId: unit.sourceWorkId, reviewContract: unit.reviewContract, artifactHash: unit.artifactHash})};
     if (!sealed.unitKey || seen.has(sealed.unitKey)) continue;
     seen.add(sealed.unitKey);
     // Evidence sources are only skip-authoritative when the producer recorded a fresh structural
