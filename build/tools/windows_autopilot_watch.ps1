@@ -11,6 +11,7 @@ $ErrorActionPreference = 'Stop'
 $expectedAutopilot = 'node build/tools/stage_runner.mjs production-autopilot --next "persistent supervisor reconciles the next job" -- node build/tools/autopilot.mjs'
 function Fail([string]$Message) { [Console]::Error.WriteLine("Wassup Doc startup refused: $Message"); exit 78 }
 function Same-Path([string]$Left,[string]$Right) { if([string]::IsNullOrWhiteSpace($Left)-or[string]::IsNullOrWhiteSpace($Right)){return $false};try{return [string]::Equals([IO.Path]::GetFullPath($Left).TrimEnd('\'),[IO.Path]::GetFullPath($Right).TrimEnd('\'),[StringComparison]::OrdinalIgnoreCase)}catch{return $false} }
+function Event-Data([object]$Event) { [xml]$xml=$Event.ToXml();$map=@{};foreach($node in @($xml.Event.EventData.Data)){$map[[string]$node.Name]=[string]$node.InnerText};return $map }
 
 if ([string]::IsNullOrWhiteSpace($Workspace) -or $Workspace.StartsWith('\\')) { Fail 'workspace is not a local Windows path' }
 if (-not (Test-Path -LiteralPath $Workspace -PathType Container)) { Fail 'workspace is unavailable' }
@@ -55,12 +56,26 @@ if($LaunchKind -eq 'Deadman'){
   if($null-eq$currentLogon){Fail 'current interactive logon session is unavailable'}
   $launchedAt=[DateTimeOffset]::Now;$logonAt=[DateTimeOffset]$currentLogon.StartTime
   if($launchedAt-lt$logonAt-or($launchedAt-$logonAt).TotalMinutes -gt 10){Fail 'scheduled watcher launch is not within 10 minutes of the current interactive logon'}
+  $startupTaskName="WassupDoc-Autopilot-$($WorkspaceId.Substring(0,16))";$startupTaskPath="\$startupTaskName";$eventLog='Microsoft-Windows-TaskScheduler/Operational'
+  try{$events=@(Get-WinEvent -FilterHashtable @{LogName=$eventLog;Id=@(110,119,129);StartTime=$launchedAt.AddMinutes(-2).LocalDateTime} -ErrorAction Stop)}catch{Fail "Task Scheduler Operational provenance is unavailable: $($_.Exception.Message)"}
+  $processEvent=$null;$processData=$null
+  foreach($event in $events|Where-Object{$_.Id -eq 129}|Sort-Object TimeCreated -Descending){$data=Event-Data $event;if([string]::Equals([string]$data.TaskName,$startupTaskPath,[StringComparison]::OrdinalIgnoreCase)-and[int]$data.ProcessID -eq $PID){$processEvent=$event;$processData=$data;break}}
+  if($null-eq$processEvent){Fail 'Task Scheduler Event 129 does not bind this launcher PID to the repo-owned startup task'}
+  $instanceId=[string]$processData.Path;if([string]::IsNullOrWhiteSpace($instanceId)){Fail 'Task Scheduler Event 129 omitted the task instance identity'}
+  $triggerEvent=$null;$manualEvent=$null
+  foreach($event in $events|Sort-Object TimeCreated -Descending){$data=Event-Data $event;if(-not[string]::Equals([string]$data.TaskName,$startupTaskPath,[StringComparison]::OrdinalIgnoreCase)){continue};$eventInstance=if($event.Id -eq 119){[string]$data.InstanceId}elseif($event.Id -eq 110){[string]$data.InstanceId}else{''};if(-not[string]::Equals($eventInstance,$instanceId,[StringComparison]::OrdinalIgnoreCase)){continue};if($event.Id -eq 119){$triggerEvent=$event;break};if($event.Id -eq 110){$manualEvent=$event}}
+  if($null-eq$triggerEvent){if($null-ne$manualEvent){Fail 'on-demand/manual Task Scheduler launch (Event 110) cannot satisfy AtLogOn host-start continuity'};Fail 'Task Scheduler Event 119 does not prove this task instance was launched by user logon'}
+  if($triggerEvent.TimeCreated -gt $processEvent.TimeCreated -or ($launchedAt.LocalDateTime-$triggerEvent.TimeCreated).TotalMinutes -gt 2){Fail 'Task Scheduler AtLogOn trigger/process provenance timing is invalid or stale'}
   $env:WASSUP_DOC_HOST_START_LAUNCH_ID=[Guid]::NewGuid().ToString('D')
-  $env:WASSUP_DOC_HOST_START_TASK_NAME="WassupDoc-Autopilot-$($WorkspaceId.Substring(0,16))"
+  $env:WASSUP_DOC_HOST_START_TASK_NAME=$startupTaskName
   $env:WASSUP_DOC_HOST_START_WORKSPACE_ID=$WorkspaceId
   $env:WASSUP_DOC_HOST_START_LAUNCHED_AT=$launchedAt.ToString('o')
   $env:WASSUP_DOC_HOST_START_LOGON_SESSION_ID=[string]$currentLogon.LogonId
   $env:WASSUP_DOC_HOST_START_LOGON_AT=$logonAt.ToString('o')
+  $env:WASSUP_DOC_HOST_START_TRIGGER_EVENT_RECORD_ID=[string]$triggerEvent.RecordId
+  $env:WASSUP_DOC_HOST_START_PROCESS_EVENT_RECORD_ID=[string]$processEvent.RecordId
+  $env:WASSUP_DOC_HOST_START_TASK_INSTANCE_ID=$instanceId
+  $env:WASSUP_DOC_HOST_START_LAUNCHER_PROCESS_ID=[string]$PID
 }
 
 $claimArgs=@($deadmanScript,'claim-watch','--workspace',$resolvedWorkspace,'--workspace-id',$WorkspaceId,'--launch-kind',$LaunchKind,'--owner-pid',[string]$PID)

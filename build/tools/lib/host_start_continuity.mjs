@@ -9,6 +9,9 @@ export const HOST_START_ACCEPTANCE_KIND = "host-start-continuity-proof";
 export const HOST_START_EVIDENCE_ROOT = path.join("build","runtime","host_start");
 export const HOST_START_ACCEPTANCE_FILE = path.join("build","runtime","acceptance","build1-goal","host-start-continuity.json");
 export const HOST_START_MAX_LOGON_DELAY_MS = 10 * 60 * 1000;
+export const HOST_START_TASK_EVENT_LOG = "Microsoft-Windows-TaskScheduler/Operational";
+export const HOST_START_LOGON_TRIGGER_EVENT_ID = 119;
+export const HOST_START_PROCESS_EVENT_ID = 129;
 export const HOST_START_CONTROL_PATHS = Object.freeze([
   "package.json",
   "production/EXECUTION_MAP.json",
@@ -28,6 +31,35 @@ const norm=value=>String(value||"").replaceAll("\\","/");
 const readJson=file=>JSON.parse(fs.readFileSync(file,"utf8").replace(/^\uFEFF/,""));
 const atomic=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});const tmp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`;fs.writeFileSync(tmp,`${JSON.stringify(value,null,2)}\n`);fs.renameSync(tmp,file);};
 const git=(root,args)=>spawnSync("git",["-c",`safe.directory=${path.resolve(root)}`,...args],{cwd:root,encoding:"utf8",windowsHide:true,shell:false});
+const taskPath=value=>`\\${String(value||"").replace(/^\\+/,"")}`.toLowerCase();
+const guid=value=>String(value||"").trim().replace(/^\{|\}$/g,"").toLowerCase();
+const GUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+
+export function validateAtLogOnTaskRunProvenance({taskName,launcherProcessId,launchedAt,triggerEvent,processEvent}={}){
+  const failures=[], expectedTask=taskPath(taskName), launcherPid=Number(launcherProcessId), launchMs=Date.parse(launchedAt||"");
+  if(Number(triggerEvent?.id)!==HOST_START_LOGON_TRIGGER_EVENT_ID) failures.push(`Task Scheduler trigger provenance is not Event ${HOST_START_LOGON_TRIGGER_EVENT_ID} (user logon)`);
+  if(Number(processEvent?.id)!==HOST_START_PROCESS_EVENT_ID) failures.push(`Task Scheduler process provenance is not Event ${HOST_START_PROCESS_EVENT_ID}`);
+  if(taskPath(triggerEvent?.data?.TaskName)!==expectedTask) failures.push("Task Scheduler logon-trigger event belongs to a different task");
+  if(taskPath(processEvent?.data?.TaskName)!==expectedTask) failures.push("Task Scheduler process event belongs to a different task");
+  const triggerInstance=guid(triggerEvent?.data?.InstanceId), processInstance=guid(processEvent?.data?.Path);
+  if(!GUID.test(triggerInstance)||triggerInstance!==processInstance) failures.push("Task Scheduler trigger/process events do not bind the same task instance");
+  if(!Number.isInteger(launcherPid)||launcherPid<=0||Number(processEvent?.data?.ProcessID)!==launcherPid) failures.push("Task Scheduler process event is not bound to the launcher PID");
+  const triggerMs=Date.parse(triggerEvent?.timeCreated||""), processMs=Date.parse(processEvent?.timeCreated||"");
+  if(!Number.isFinite(triggerMs)||!Number.isFinite(processMs)||!Number.isFinite(launchMs)||processMs<triggerMs||launchMs<processMs||launchMs-triggerMs>120000)
+    failures.push("Task Scheduler logon-trigger/process provenance timing is invalid or stale");
+  return {ok:failures.length===0,failures,instanceId:triggerInstance||null,triggerRecordId:Number(triggerEvent?.recordId)||null,processRecordId:Number(processEvent?.recordId)||null};
+}
+
+export function readTaskSchedulerEventRecord(recordId,{platform=process.platform,spawn=spawnSync,systemRoot=process.env.SystemRoot||"C:\\Windows"}={}){
+  const id=Number(recordId);
+  if(platform!=="win32") throw new Error("Task Scheduler event provenance is supported only on Windows");
+  if(!Number.isInteger(id)||id<=0) throw new Error("Task Scheduler event record id is invalid");
+  const powershell=path.join(systemRoot,"System32","WindowsPowerShell","v1.0","powershell.exe");
+  const script=`$ErrorActionPreference='Stop';$e=Get-WinEvent -LogName '${HOST_START_TASK_EVENT_LOG}' -FilterXPath \"*[System[EventRecordID=${id}]]\" -ErrorAction Stop|Select-Object -First 1;if($null-eq$e){exit 3};[xml]$x=$e.ToXml();$d=[ordered]@{};foreach($n in @($x.Event.EventData.Data)){$d[[string]$n.Name]=[string]$n.InnerText};[ordered]@{id=[int]$e.Id;recordId=[long]$e.RecordId;timeCreated=$e.TimeCreated.ToUniversalTime().ToString('o');data=$d}|ConvertTo-Json -Depth 5 -Compress`;
+  const child=spawn(powershell,["-NoLogo","-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-Command",script],{encoding:"utf8",windowsHide:true,shell:false});
+  if(child.status!==0) throw new Error(`Task Scheduler event record ${id} is unavailable: ${String(child.stderr||child.stdout||child.error?.message||child.status).trim()}`);
+  try{return JSON.parse(String(child.stdout||"").trim());}catch{throw new Error(`Task Scheduler event record ${id} returned malformed JSON`);}
+}
 
 export function assertHostStartSourcesAtHead(root=process.cwd()){
   for(const relative of HOST_START_CONTROL_PATHS){
@@ -64,8 +96,11 @@ export function writeObservedHostStartEvidence({root=process.cwd(),env=process.e
   const launchedAt=String(env.WASSUP_DOC_HOST_START_LAUNCHED_AT||"").trim();
   const logonSessionId=String(env.WASSUP_DOC_HOST_START_LOGON_SESSION_ID||"").trim();
   const logonAt=String(env.WASSUP_DOC_HOST_START_LOGON_AT||"").trim();
+  const triggerRecordId=Number(env.WASSUP_DOC_HOST_START_TRIGGER_EVENT_RECORD_ID), processRecordId=Number(env.WASSUP_DOC_HOST_START_PROCESS_EVENT_RECORD_ID);
+  const launcherProcessId=Number(env.WASSUP_DOC_HOST_START_LAUNCHER_PROCESS_ID), taskInstanceId=guid(env.WASSUP_DOC_HOST_START_TASK_INSTANCE_ID);
   if(!/^[a-f0-9]{64}$/.test(workspaceId)||taskName!==`WassupDoc-Autopilot-${workspaceId.slice(0,16)}`||!Number.isFinite(Date.parse(launchedAt))) throw new Error("host-start launcher identity is incomplete or malformed");
   if(!/^\d{1,20}$/.test(logonSessionId)||!Number.isFinite(Date.parse(logonAt))) throw new Error("host-start launcher lacks current interactive logon-session provenance");
+  if(!Number.isInteger(triggerRecordId)||triggerRecordId<=0||!Number.isInteger(processRecordId)||processRecordId<=0||!Number.isInteger(launcherProcessId)||launcherProcessId<=0||!GUID.test(taskInstanceId)) throw new Error("host-start launcher lacks exact Task Scheduler AtLogOn run provenance");
   const launchMs=Date.parse(launchedAt),logonMs=Date.parse(logonAt),logonDelayMs=launchMs-logonMs;
   if(logonDelayMs<0||logonDelayMs>HOST_START_MAX_LOGON_DELAY_MS) throw new Error("host-start launch is not temporally bound to the current interactive logon session");
   if(workspaceId!==workspaceStartupId(path.resolve(root))) throw new Error("host-start launcher workspace identity does not match this checkout");
@@ -74,7 +109,7 @@ export function writeObservedHostStartEvidence({root=process.cwd(),env=process.e
   const relative=path.join(HOST_START_EVIDENCE_ROOT,`${safe(launchId)}.json`),file=path.join(root,relative);
   if(fs.existsSync(file)) throw new Error("host-start launch evidence id already exists");
   const currentHead=String(head||gitHead(root)).toLowerCase();
-  const receipt={schemaVersion:1,kind:"windows-autopilot-observed-launch",launchId,taskName,workspaceId,gitHead:currentHead,hostBootId:currentHostBootId({nowMs,uptimeSeconds}),processId:Number(processId),launchedAt,logonSessionId,logonAt,reconciledAt:new Date(nowMs).toISOString(),initialResult:{status:String(initialResult.status),jobId:initialResult.jobId||null,episode:initialResult.episode||null,stage:initialResult.stage||initialResult.boundary||null},truthBoundary:"Observed Windows AtLogOn launch evidence written by the real autopilot watcher only after its first canonical supervisor reconciliation returned; launch time is bound to the current interactive logon session and this is not synthetic qualification evidence."};
+  const receipt={schemaVersion:1,kind:"windows-autopilot-observed-launch",launchId,taskName,workspaceId,gitHead:currentHead,hostBootId:currentHostBootId({nowMs,uptimeSeconds}),processId:Number(processId),launchedAt,logonSessionId,logonAt,taskScheduler:{logName:HOST_START_TASK_EVENT_LOG,triggerEventId:HOST_START_LOGON_TRIGGER_EVENT_ID,triggerRecordId,processEventId:HOST_START_PROCESS_EVENT_ID,processRecordId,instanceId:taskInstanceId,launcherProcessId},reconciledAt:new Date(nowMs).toISOString(),initialResult:{status:String(initialResult.status),jobId:initialResult.jobId||null,episode:initialResult.episode||null,stage:initialResult.stage||initialResult.boundary||null},truthBoundary:"Observed Windows AtLogOn launch evidence written by the real autopilot watcher only after its first canonical supervisor reconciliation returned; acceptance revalidates Task Scheduler Event 119 logon-trigger provenance and the matching Event 129 launcher PID, so on-demand/manual task starts are not host-start proof."};
   atomic(file,receipt);
   return {file,relative:norm(relative),receipt};
 }
@@ -86,7 +121,7 @@ function latestEvidence(root){
   rows.sort((a,b)=>b.at-a.at||a.file.localeCompare(b.file));return rows[0]||null;
 }
 
-export function verifyHostStartContinuity({root=process.cwd(),platform=process.platform,startupStatus=()=>runWindowsStartupOperation({operation:"status",workspace:root}),nowMs=Date.now(),uptimeSeconds=os.uptime(),processAlive=alive,head=gitHead(root),branch=gitBranch(root),evidence=latestEvidence(root),sourceGuard=assertHostStartSourcesAtHead,workspaceAuthority=classifyWindowsAutopilotWorkspaceAuthority}={}){
+export function verifyHostStartContinuity({root=process.cwd(),platform=process.platform,startupStatus=()=>runWindowsStartupOperation({operation:"status",workspace:root}),nowMs=Date.now(),uptimeSeconds=os.uptime(),processAlive=alive,head=gitHead(root),branch=gitBranch(root),evidence=latestEvidence(root),sourceGuard=assertHostStartSourcesAtHead,workspaceAuthority=classifyWindowsAutopilotWorkspaceAuthority,taskEventReader=recordId=>readTaskSchedulerEventRecord(recordId,{platform})}={}){
   const failures=[];
   if(platform!=="win32") failures.push("host-start continuity acceptance is supported only on Windows");
   const authority=workspaceAuthority(root,{branch,head});
@@ -105,6 +140,16 @@ export function verifyHostStartContinuity({root=process.cwd(),platform=process.p
   if(doc&&doc.taskName!==status?.taskName) failures.push("observed host-start receipt belongs to a different scheduled task");
   if(doc&&String(doc.gitHead||"").toLowerCase()!==String(head||"").toLowerCase()) failures.push("observed host-start receipt is not bound to current exact HEAD");
   if(doc&&doc.hostBootId!==currentHostBootId({nowMs,uptimeSeconds})) failures.push("observed host-start receipt is from a prior host boot");
+  if(doc){
+    const provenance=doc.taskScheduler||{};
+    if(provenance.logName!==HOST_START_TASK_EVENT_LOG||Number(provenance.triggerEventId)!==HOST_START_LOGON_TRIGGER_EVENT_ID||Number(provenance.processEventId)!==HOST_START_PROCESS_EVENT_ID) failures.push("observed host-start receipt lacks canonical Task Scheduler logon-trigger provenance metadata");
+    else try{
+      const triggerEvent=taskEventReader(Number(provenance.triggerRecordId)), processEvent=taskEventReader(Number(provenance.processRecordId));
+      const proven=validateAtLogOnTaskRunProvenance({taskName:doc.taskName,launcherProcessId:provenance.launcherProcessId,launchedAt:doc.launchedAt,triggerEvent,processEvent});
+      if(!proven.ok) failures.push(...proven.failures.map(failure=>`host-start Task Scheduler provenance failed: ${failure}`));
+      if(guid(provenance.instanceId)!==proven.instanceId||Number(provenance.triggerRecordId)!==proven.triggerRecordId||Number(provenance.processRecordId)!==proven.processRecordId) failures.push("observed host-start receipt does not match the re-read Task Scheduler run identity");
+    }catch(error){failures.push(`host-start Task Scheduler provenance could not be revalidated: ${error.message}`);}
+  }
   const launched=Date.parse(doc?.launchedAt||""),reconciled=Date.parse(doc?.reconciledAt||"");
   const logonAt=Date.parse(doc?.logonAt||"");
   if(doc&&(!/^\d{1,20}$/.test(String(doc.logonSessionId||""))||!Number.isFinite(logonAt))) failures.push("observed host-start receipt lacks interactive logon-session provenance");
@@ -120,7 +165,7 @@ export function writeHostStartAcceptance({root=process.cwd(),...options}={}){
   if(!verified.ok) return {ok:false,failures:verified.failures,receipt:null};
   const file=path.join(root,HOST_START_ACCEPTANCE_FILE);
   const sourceEvidence=(options.sourceGuard||assertHostStartSourcesAtHead)(root);
-  const doc={schemaVersion:1,status:"PASS",kind:HOST_START_ACCEPTANCE_KIND,gitHead:verified.head,checks:[{id:"live-windows-startup-task",status:"PASS"},{id:"at-logon-trigger-observed",status:"PASS"},{id:"current-boot-observed-reconciliation",status:"PASS"},{id:"persistent-watcher-live",status:"PASS"},{id:"exact-head-startup-control",status:"PASS"}],evidence:[{path:verified.evidence.path,sha256:verified.evidence.sha256},...sourceEvidence],launchId:verified.evidence.doc.launchId,taskName:verified.status.taskName,hostBootId:verified.evidence.doc.hostBootId,logonSessionId:verified.evidence.doc.logonSessionId,logonAt:verified.evidence.doc.logonAt,acceptedAt:new Date().toISOString(),truthBoundary:"Real Windows AtLogOn host acceptance only. Synthetic/test receipts or manually started task runs outside the bounded logon window cannot satisfy this verifier."};
+  const doc={schemaVersion:1,status:"PASS",kind:HOST_START_ACCEPTANCE_KIND,gitHead:verified.head,checks:[{id:"live-windows-startup-task",status:"PASS"},{id:"at-logon-trigger-observed",status:"PASS"},{id:"task-scheduler-logon-trigger-provenance",status:"PASS"},{id:"current-boot-observed-reconciliation",status:"PASS"},{id:"persistent-watcher-live",status:"PASS"},{id:"exact-head-startup-control",status:"PASS"}],evidence:[{path:verified.evidence.path,sha256:verified.evidence.sha256},...sourceEvidence],launchId:verified.evidence.doc.launchId,taskName:verified.status.taskName,hostBootId:verified.evidence.doc.hostBootId,logonSessionId:verified.evidence.doc.logonSessionId,logonAt:verified.evidence.doc.logonAt,taskScheduler:verified.evidence.doc.taskScheduler,acceptedAt:new Date().toISOString(),truthBoundary:"Real Windows AtLogOn host acceptance only. Task Scheduler Event 119 plus matching Event 129 launcher-process provenance is required; on-demand/manual task starts are rejected even inside the logon window."};
   atomic(file,doc);return {ok:true,failures:[],receipt:doc,file:norm(path.relative(root,file))};
 }
 
@@ -135,8 +180,9 @@ export function verifyHostStartAcceptanceReceipt(root,{doc,head}={}){
   if(doc?.taskName!==live.status?.taskName) failures.push("acceptance receipt task identity does not match live Task Scheduler state");
   if(doc?.hostBootId!==live.evidence?.doc?.hostBootId) failures.push("acceptance receipt is not bound to the current host boot");
   if(doc?.logonSessionId!==live.evidence?.doc?.logonSessionId||doc?.logonAt!==live.evidence?.doc?.logonAt) failures.push("acceptance receipt is not bound to the observed interactive logon session");
+  if(JSON.stringify(doc?.taskScheduler||null)!==JSON.stringify(live.evidence?.doc?.taskScheduler||null)) failures.push("acceptance receipt is not bound to the revalidated Task Scheduler run provenance");
   const checkIds=new Set((doc?.checks||[]).filter(row=>row?.status==="PASS").map(row=>String(row.id||"")));
-  for(const required of ["live-windows-startup-task","at-logon-trigger-observed","current-boot-observed-reconciliation","persistent-watcher-live","exact-head-startup-control"])
+  for(const required of ["live-windows-startup-task","at-logon-trigger-observed","task-scheduler-logon-trigger-provenance","current-boot-observed-reconciliation","persistent-watcher-live","exact-head-startup-control"])
     if(!checkIds.has(required)) failures.push(`acceptance receipt is missing deterministic check ${required}`);
   return {ok:failures.length===0,failures};
 }
