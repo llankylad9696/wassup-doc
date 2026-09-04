@@ -2139,6 +2139,84 @@ assert.match(supervisorSource, /terminalRecoveryHistory: history/, "summary rebi
 // A review-quality failure widens the candidate pool through the canonical stages exactly once;
 // it does not re-run only S14 or loop on the same batch.
 {const r=proofRoot();addAt(r,"quality-gap-route","EP002");const batchHash="batch-quality",gapPath="assets/history/_review/shortlist_gaps.json",candidateId="library:fixture-source",s12={id:"S12",retryIdentity:"history-candidates",persistentSupervisor:{workflow:[{id:"refresh",kind:"provider-preflight",packageScript:"media:preflight:s12-refresh",args:[]},{id:"candidates",kind:"remote-producer",packageScript:"history:candidates",args:[]}] }},s13={id:"S13",retryIdentity:"media-shortlist",persistentSupervisor:{workflow:[{id:"shortlist",kind:"deterministic-producer",packageScript:"media:shortlist",args:[]}] }},s14={id:"S14",retryIdentity:"history-strips",persistentSupervisor:{workflow:[{id:"materialize",kind:"remote-producer",packageScript:"history:strips",args:[]}] }},s15={id:"S15",retryIdentity:"media-review",persistentSupervisor:{qualityGapRecovery:{stageIds:["S12","S13","S14"],gapFile:gapPath},workflow:[{id:"review",kind:"remote-producer",packageScript:"media:review:llm",args:[]}]}};writeAt(r,"production/EXECUTION_MAP.json",{stages:[s12,s13,s14,s15]});writeAt(r,"assets/history/_review/candidates.json",{schemaVersion:2,episode:"EP002",batchHash,items:{beat_one:{candidates:[{id:candidateId}]}}});writeAt(r,gapPath,{episode:"EP002",batchHash,gaps:[{name:"beat_one",source:"review-quality",reason:"semantic graph"}],generatedAt:"before"});const calls=[],executor={startup:()=>({ok:true}),resolve:()=>s15,runPackage:call=>{calls.push(call.script);if(call.script==="media:review:llm"){writeAt(r,gapPath,{episode:"EP002",batchHash,gaps:[{name:"beat_one",source:"review-quality",reason:"semantic graph"}],generatedAt:new Date().toISOString()});return {ok:false,classification:"nonretryable",error:"semantic graph"};}return {ok:true};}};const result=new AutopilotSupervisor({root:r,executor,reasoningAdapter:{run:()=>({ok:true})}}).run();assert.equal(result.status,"progressed","review-quality failure triggers bounded candidate widening");assert.deepEqual(calls,["media:review:llm","media:preflight:s12-refresh","history:candidates","media:shortlist","history:strips"],"quality widening runs S12, S13, and S14 once in canonical order");const state=jobAt(r,"quality-gap-route").state;assert.deepEqual(state.qualityGapRecovery.completedStageIds,["S12","S13","S14"],"quality widening checkpoint records every completed stage");assert.equal(state.lastProgressStage,"S14","quality widening returns the frontier to materialized S14");fs.rmSync(r,{recursive:true,force:true});}
+// S12 is allowed to replace the immutable candidate batch during the bounded quality-gap route.
+// The exact review-quality projection that authorized that route must then be rebound to the new
+// batch before S13 runs, otherwise the canonical shortlister correctly treats it as stale and never
+// widens beyond the original three reviewed edges. Rebinding changes only the batch seal: gap names
+// and reasons remain exact, and no provider/query authority is created by the handoff.
+{
+  const r=proofRoot(); addAt(r,"quality-gap-batch-rebind","EP002");
+  const oldBatch="a".repeat(64),newBatch="b".repeat(64),gapPath="assets/history/_review/shortlist_gaps.json",candidateId="library:fixture-source";
+  const s12={id:"S12",retryIdentity:"history-candidates",persistentSupervisor:{workflow:[{id:"refresh",kind:"provider-preflight",packageScript:"media:preflight:s12-refresh",args:[]},{id:"candidates",kind:"remote-producer",packageScript:"history:candidates",args:[]}]}};
+  const s13={id:"S13",retryIdentity:"media-shortlist",persistentSupervisor:{workflow:[{id:"shortlist",kind:"deterministic-producer",packageScript:"media:shortlist",args:[]}]}};
+  const s14={id:"S14",retryIdentity:"history-strips",persistentSupervisor:{workflow:[{id:"materialize",kind:"remote-producer",packageScript:"history:strips",args:[]}]}};
+  const s15={id:"S15",retryIdentity:"media-review",persistentSupervisor:{qualityGapRecovery:{stageIds:["S12","S13","S14"],gapFile:gapPath,maxEpisodeWideningCycles:2},workflow:[{id:"review",kind:"remote-producer",packageScript:"media:review:llm",args:[]}]}};
+  writeAt(r,"production/EXECUTION_MAP.json",{stages:[s12,s13,s14,s15]});
+  const candidateSheet=batchHash=>({schemaVersion:2,episode:"EP002",batchHash,items:{beat_one:{mediaType:"image",candidates:[{id:candidateId},{id:"library:fixture-two"},{id:"library:fixture-three"},{id:"library:fixture-four"},{id:"library:fixture-five"},{id:"library:fixture-six"}]}}});
+  writeAt(r,"assets/history/_review/candidates.json",candidateSheet(oldBatch));
+  writeAt(r,gapPath,{episode:"EP002",batchHash:oldBatch,gaps:[{name:"beat_one",source:"review-quality",reason:"semantic graph needs wider reviewed coverage"}],generatedAt:"before"});
+  const calls=[];
+  const executor={startup:()=>({ok:true}),resolve:()=>s15,runPackage:call=>{
+    calls.push(call.script);
+    if(call.script==="media:review:llm"){
+      writeAt(r,gapPath,{episode:"EP002",batchHash:oldBatch,gaps:[{name:"beat_one",source:"review-quality",reason:"semantic graph needs wider reviewed coverage"}],generatedAt:"after-review"});
+      return {ok:false,classification:"nonretryable",error:"semantic graph"};
+    }
+    if(call.script==="history:candidates"){
+      writeAt(r,"assets/history/_review/candidates.json",candidateSheet(newBatch));
+      return {ok:true};
+    }
+    if(call.script==="media:shortlist"){
+      const gaps=readAt(r,gapPath),candidates=readAt(r,"assets/history/_review/candidates.json");
+      if(gaps.batchHash!==candidates.batchHash)return {ok:false,classification:"episode-repairable",error:"quality-gap projection stayed on the pre-S12 batch"};
+      assert.deepEqual(gaps.gaps,[{name:"beat_one",source:"review-quality",reason:"semantic graph needs wider reviewed coverage"}],"S12->S13 rebind preserves the exact authorized gap rows");
+      writeAt(r,"assets/history/_review/shortlist.json",{episode:"EP002",batchHash:candidates.batchHash,items:{beat_one:candidates.items.beat_one.candidates.map(row=>row.id)}});
+      return {ok:true};
+    }
+    return {ok:true};
+  }};
+  const result=new AutopilotSupervisor({root:r,executor,reasoningAdapter:{run:()=>({ok:true})}}).run();
+  assert.equal(result.status,"progressed","bounded quality-gap recovery carries its exact projection across the S12 batch replacement");
+  assert.deepEqual(calls,["media:review:llm","media:preflight:s12-refresh","history:candidates","media:shortlist","history:strips"],"projection rebind adds no extra package/provider execution");
+  const gaps=readAt(r,gapPath),state=jobAt(r,"quality-gap-batch-rebind").state;
+  assert.equal(gaps.batchHash,newBatch,"S13 sees the review-quality request rebound to the exact new S12 candidate batch");
+  assert.equal(state.qualityGapRecovery.batchHash,newBatch,"durable recovery state advances to the new candidate batch identity");
+  assert.equal(state.qualityGapRecovery.gapProjection?.oldBatchHash,oldBatch,"durable recovery records the prior batch identity");
+  assert.equal(state.qualityGapRecovery.gapProjection?.newBatchHash,newBatch,"durable recovery records the rebound batch identity");
+  assert.equal(state.qualityGapRecovery.gapProjection?.providerQueries,0,"batch projection cannot grant provider-query authority");
+  fs.rmSync(r,{recursive:true,force:true});
+}
+{
+  const r=proofRoot(); addAt(r,"quality-gap-batch-rebind-tamper","EP002");
+  const oldBatch="c".repeat(64),newBatch="d".repeat(64),gapPath="assets/history/_review/shortlist_gaps.json";
+  const s12={id:"S12",retryIdentity:"history-candidates",persistentSupervisor:{workflow:[{id:"candidates",kind:"remote-producer",packageScript:"history:candidates",args:[]}]}};
+  const s13={id:"S13",retryIdentity:"media-shortlist",persistentSupervisor:{workflow:[{id:"shortlist",kind:"deterministic-producer",packageScript:"media:shortlist",args:[]}]}};
+  const s14={id:"S14",retryIdentity:"history-strips",persistentSupervisor:{workflow:[{id:"materialize",kind:"remote-producer",packageScript:"history:strips",args:[]}]}};
+  const s15={id:"S15",retryIdentity:"media-review",persistentSupervisor:{qualityGapRecovery:{stageIds:["S12","S13","S14"],gapFile:gapPath},workflow:[{id:"review",kind:"remote-producer",packageScript:"media:review:llm",args:[]}]}};
+  const sheet=batchHash=>({schemaVersion:2,episode:"EP002",batchHash,items:{beat_one:{mediaType:"image",candidates:[{id:"fixture:one"}]}}});
+  writeAt(r,"production/EXECUTION_MAP.json",{stages:[s12,s13,s14,s15]}); writeAt(r,"assets/history/_review/candidates.json",sheet(oldBatch));
+  writeAt(r,gapPath,{episode:"EP002",batchHash:oldBatch,gaps:[{name:"beat_one",source:"review-quality",reason:"sealed semantic gap"}]});
+  const calls=[],executor={startup:()=>({ok:true}),resolve:()=>s15,runPackage:call=>{
+    calls.push(call.script);
+    if(call.script==="media:review:llm"){
+      writeAt(r,gapPath,{episode:"EP002",batchHash:oldBatch,gaps:[{name:"beat_one",source:"review-quality",reason:"sealed semantic gap"}],generatedAt:"review"});
+      return {ok:false,classification:"nonretryable",error:"semantic graph"};
+    }
+    if(call.script==="history:candidates"){
+      writeAt(r,"assets/history/_review/candidates.json",sheet(newBatch));
+      writeAt(r,gapPath,{episode:"EP002",batchHash:oldBatch,gaps:[{name:"beat_one",source:"review-quality",reason:"tampered broader reason"}],generatedAt:"tampered"});
+      return {ok:true};
+    }
+    return {ok:true};
+  }};
+  const result=new AutopilotSupervisor({root:r,executor,reasoningAdapter:{run:()=>({ok:true})}}).run();
+  assert.equal(result.status,"repair-required","changed gap bytes after S12 fail closed instead of being rebound");
+  assert.equal(result.reason,"quality-gap-projection-rebind-invalid","projection tamper has a typed repair boundary");
+  assert.deepEqual(calls,["media:review:llm","history:candidates"],"a rejected projection cannot reach S13, S14, or any extra provider work");
+  assert.equal(readAt(r,gapPath).batchHash,oldBatch,"rejected projection is never rewritten onto the new batch");
+  assert.equal(jobAt(r,"quality-gap-batch-rebind-tamper").state.qualityGapRecovery.gapProjection.status,"rejected","projection refusal is durable diagnostic evidence");
+  fs.rmSync(r,{recursive:true,force:true});
+}
 {const r=proofRoot();addAt(r,"quality-gap-provider-defer","EP002");const batchHash="batch-quality-provider",gapPath="assets/history/_review/shortlist_gaps.json",candidateId="library:fixture-source",s12={id:"S12",retryIdentity:"history-candidates",persistentSupervisor:{workflow:[{id:"refresh",kind:"provider-preflight",packageScript:"media:preflight:s12-refresh",args:[]},{id:"candidates",kind:"remote-producer",packageScript:"history:candidates",args:[]}] }},s13={id:"S13",retryIdentity:"media-shortlist",persistentSupervisor:{workflow:[{id:"shortlist",kind:"deterministic-producer",packageScript:"media:shortlist",args:[]}] }},s14={id:"S14",retryIdentity:"history-strips",persistentSupervisor:{workflow:[{id:"materialize",kind:"remote-producer",packageScript:"history:strips",args:[]}] }},s15={id:"S15",retryIdentity:"media-review",persistentSupervisor:{qualityGapRecovery:{stageIds:["S12","S13","S14"],gapFile:gapPath},workflow:[{id:"review",kind:"remote-producer",packageScript:"media:review:llm",args:[]}]}};writeAt(r,"production/EXECUTION_MAP.json",{stages:[s12,s13,s14,s15]});writeAt(r,"assets/history/_review/candidates.json",{schemaVersion:2,episode:"EP002",batchHash,items:{beat_one:{candidates:[{id:candidateId}]}}});writeAt(r,gapPath,{episode:"EP002",batchHash,gaps:[{name:"beat_one",source:"review-quality",reason:"semantic graph"}],generatedAt:"before"});const calls=[],executor={startup:()=>({ok:true}),resolve:()=>s15,runPackage:call=>{calls.push(call.script);if(call.script==="media:review:llm"){writeAt(r,gapPath,{episode:"EP002",batchHash,gaps:[{name:"beat_one",source:"review-quality",reason:"semantic graph"}],generatedAt:new Date().toISOString()});return {ok:false,classification:"nonretryable",error:"semantic graph"};}if(call.script==="media:preflight:s12-refresh")return {ok:false,classification:"provider-retryable",error:"media:preflight:s12-refresh exit: exit 1",provider:"gemini"};return {ok:true};}};const result=new AutopilotSupervisor({root:r,executor,reasoningAdapter:{run:()=>({ok:true})}}).run();assert.equal(result.status,"deferred-rate-limit","provider-preflight widening failure is deferred instead of terminalized");assert.deepEqual(calls,["media:review:llm","media:preflight:s12-refresh"],"provider-preflight defer stops the widening cycle before later stages");const state=jobAt(r,"quality-gap-provider-defer").state;assert.equal(state.status,"claimed","provider-preflight defer leaves the job retryable");assert.equal(state.failure,null,"provider-preflight defer does not write a terminal failure");assert.equal(state.deferredWorker.status,"deferred-rate-limit","provider-preflight defer records cooldown state");fs.rmSync(r,{recursive:true,force:true});}
 // A typed S15 boundary is consumed before the review producer is invoked: one sparse S14
 // materialization pass is allowed, and the supervisor records the frontier state for the next S15.

@@ -2142,6 +2142,58 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
   } catch { return null; }
 }
 
+// A bounded S15 quality-gap recovery deliberately runs S12 before S13. S12 may replace the
+// immutable candidate batch while consuming the exact review-quality gap request that triggered
+// the recovery. The S13 shortlister is stricter (correctly): it only widens a gap projection whose
+// batchHash equals the CURRENT candidate batch. Carry that already-authorized projection across
+// the S12 boundary by changing only its batch seal. This is not a new recovery request and grants
+// no provider/query authority; names/reasons must remain byte-for-byte equivalent as data, every
+// named allocation must still exist, and any drift fails closed before S13 can run.
+export function rebindQualityGapProjectionAfterCandidateRefresh({root, episode, qualityRecovery} = {}) {
+  const normalizedEpisode = String(episode || "").trim().toUpperCase();
+  if (!root || !/^EP\d{3,}$/.test(normalizedEpisode) || !qualityRecovery || qualityRecovery.coverageIncomplete === true)
+    return {ok: false, error: "quality-gap projection rebind is outside the bounded semantic recovery scope"};
+  const gapReference = String(qualityRecovery.gapFile || "").replaceAll("\\", "/");
+  if (!gapReference) return {ok: false, error: "quality-gap projection rebind has no declared gap file"};
+  const base = path.resolve(root), gapFile = path.resolve(root, gapReference), candidatesFile = path.resolve(root, "assets/history/_review/candidates.json");
+  if (gapFile === base || !gapFile.startsWith(`${base}${path.sep}`) || candidatesFile === base || !candidatesFile.startsWith(`${base}${path.sep}`))
+    return {ok: false, error: "quality-gap projection rebind path escapes the workspace"};
+  if (![gapFile, candidatesFile].every(file => fs.existsSync(file) && fs.statSync(file).isFile()))
+    return {ok: false, error: "quality-gap projection rebind inputs are missing"};
+  try {
+    const gapsDoc = readJson(gapFile), candidates = readJson(candidatesFile);
+    const oldBatchHash = String(qualityRecovery.batchHash || ""), newBatchHash = String(candidates?.batchHash || "");
+    if (String(gapsDoc?.episode || "").toUpperCase() !== normalizedEpisode || String(candidates?.episode || "").toUpperCase() !== normalizedEpisode ||
+        gapsDoc?.batchHash !== oldBatchHash)
+      return {ok: false, error: "quality-gap projection rebind inputs are stale or foreign"};
+    // If S12 proved the same immutable batch, the original projection is already current. Preserve
+    // legacy/synthetic test batch labels here; strict SHA-shaped identity is required only when a
+    // real batch transition is being authorized.
+    if (newBatchHash === oldBatchHash) return {ok: true, changed: false, gapFile, oldBatchHash, newBatchHash, oldGapSha256: sha(gapFile), newGapSha256: sha(gapFile)};
+    if (!/^[a-f0-9]{64}$/i.test(oldBatchHash) || !/^[a-f0-9]{64}$/i.test(newBatchHash))
+      return {ok: false, error: "quality-gap projection rebind requires exact old/new batch hashes"};
+    const oldGapSha256 = sha(gapFile), expectedGapSha256 = String(qualityRecovery.gapSha256 || "").toLowerCase();
+    if (!/^[a-f0-9]{64}$/.test(expectedGapSha256) || oldGapSha256 !== expectedGapSha256)
+      return {ok: false, error: "quality-gap projection bytes changed after recovery eligibility was sealed"};
+    const documentRows = Array.isArray(gapsDoc.gaps) ? gapsDoc.gaps : [];
+    const authorizedRows = Array.isArray(qualityRecovery.gaps) ? qualityRecovery.gaps : [];
+    const normalize = rows => rows.map(row => ({name: String(row?.name || ""), source: String(row?.source || ""), reason: String(row?.reason || "")}))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source) || a.reason.localeCompare(b.reason));
+    const currentRows = normalize(documentRows), expectedRows = normalize(authorizedRows);
+    if (!currentRows.length || currentRows.length !== documentRows.length || currentRows.length !== expectedRows.length ||
+        currentRows.some(row => !row.name || row.source !== "review-quality") || JSON.stringify(currentRows) !== JSON.stringify(expectedRows))
+      return {ok: false, error: "quality-gap projection rows changed after the bounded request was sealed"};
+    const names = currentRows.map(row => row.name);
+    if (!candidates?.items || typeof candidates.items !== "object" || names.some(name => !candidates.items[name]))
+      return {ok: false, error: "quality-gap projection names are not all present in the refreshed candidate batch"};
+    atomicJson(gapFile, {...gapsDoc, batchHash: newBatchHash});
+    const newGapSha256 = sha(gapFile);
+    return {ok: true, changed: true, gapFile, oldBatchHash, newBatchHash, oldGapSha256, newGapSha256, gapCount: names.length, names};
+  } catch (error) {
+    return {ok: false, error: `quality-gap projection rebind failed: ${error.message}`};
+  }
+}
+
 // A completed quality-recovery route must close every one-shot sub-budget it consumed.
 // Coverage repair is otherwise mistaken for an available plan on the next S15 poll because
 // eligibility keys its budget to coverageRecovery.completedAt rather than to the parent receipt.
@@ -11790,6 +11842,35 @@ export class AutopilotSupervisor {
                 qualityGapRecovery: {...qualityRecovery, completedStageIds: [...completed], failedStage: recoveryStage.id},
               });
               return {status: statusForFailure(classification), stage: recoveryStage.id, reason: "quality-gap-recovery-failed"};
+            }
+            if (stageId === "S12" && qualityRecovery.stageIds?.[0] === "S12" && qualityRecovery.coverageIncomplete !== true) {
+              const projection = rebindQualityGapProjectionAfterCandidateRefresh({root: this.root, episode: job.episode, qualityRecovery});
+              if (!projection.ok) {
+                this.persist(dir, job, {
+                  status: "repair-required",
+                  deferredWorker: null,
+                  failure: {classification: "engine-not-ready", stage: recoveryStage.id, message: projection.error || "quality-gap projection could not be rebound after S12", recordedAt: this.timestamp()},
+                  qualityGapRecovery: {...qualityRecovery, completedStageIds: [...completed], gapProjection: {status: "rejected", error: projection.error || "projection rebind failed", rejectedAt: this.timestamp()}},
+                });
+                return {status: "repair-required", stage: recoveryStage.id, reason: "quality-gap-projection-rebind-invalid"};
+              }
+              if (projection.changed) {
+                Object.assign(qualityRecovery, {
+                  batchHash: projection.newBatchHash,
+                  gapSha256: projection.newGapSha256,
+                  gapProjection: {
+                    status: "applied",
+                    oldBatchHash: projection.oldBatchHash,
+                    newBatchHash: projection.newBatchHash,
+                    oldGapSha256: projection.oldGapSha256,
+                    newGapSha256: projection.newGapSha256,
+                    gapCount: projection.gapCount,
+                    names: projection.names,
+                    providerQueries: 0,
+                    appliedAt: this.timestamp(),
+                  },
+                });
+              }
             }
             completed.add(stageId);
             lastRecoveryStage = recoveryStage;
