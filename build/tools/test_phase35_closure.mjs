@@ -87,6 +87,45 @@ s=makeSupervisor("S18"); canary=runBoundedCanary({supervisor:s.supervisor,maxSta
   assert.equal(inertCalls,1);
 }
 
+// A materialization-recovery bridge is also durable same-boundary progress. Default/production
+// bounded-canary behavior must consume it in the same child. Qualification may explicitly request
+// a process handoff, but only after the durable S14 recovery result is actually persisted.
+{
+  const stage15={id:"S15",next:"S16"}, stage16={id:"S16",next:"S17"}, map={stages:[stage15,stage16]};
+  const makeMaterializationSupervisor=()=>{
+    const job={jobId:"job-materialization-progress",episode:syntheticEpisode,state:{status:"claimed"}};
+    let boundary=stage15,calls=0;
+    return {
+      supervisor:{
+        root:tmp,
+        inspectBoundary:()=>({boundary,stage:boundary,job:JSON.parse(JSON.stringify(job)),map}),
+        run:()=>{
+          calls++;
+          if(calls===1){job.state.materializationRecovery={stage:"S14",reviewPending:true,completedAt:"2026-09-04T00:00:00.000Z"};return {status:"progressed",stage:"S14",nextStage:"S15",materializationRecovery:true,materializedPairs:1};}
+          boundary=stage16;return {status:"progressed",stage:"S15"};
+        },
+      },
+      calls:()=>calls,
+    };
+  };
+  const ordinary=makeMaterializationSupervisor();
+  const ordinaryResult=runBoundedCanary({supervisor:ordinary.supervisor,maxStages:1});
+  assert.equal(ordinaryResult.reason,"max-stages","default bounded canary must continue durable S14 materialization recovery in the same child");
+  assert.deepEqual(ordinaryResult.stagesProgressed,["S15"]);
+  assert.equal(ordinary.calls(),2,"default materialization recovery must immediately re-enter S15 in the same child");
+
+  const qualification=makeMaterializationSupervisor();
+  const handoffResult=runBoundedCanary({supervisor:qualification.supervisor,maxStages:30,materializationRecoveryHandoff:true});
+  assert.equal(handoffResult.status,"no-progress","explicit qualification materialization handoff must terminate the current child nonzero");
+  assert.equal(handoffResult.reason,"unchanged-boundary");
+  assert.equal(handoffResult.nextStage,"S15");
+  assert.equal(handoffResult.result?.status,"progressed");
+  assert.equal(handoffResult.result?.stage,"S14");
+  assert.equal(handoffResult.result?.materializationRecovery,true);
+  assert.equal(handoffResult.result?.materializedPairs,1);
+  assert.equal(qualification.calls(),1,"qualification handoff must stop before same-child S15 re-entry so the orchestrator can mint a fresh PID/token");
+}
+
 {
   const terminalRoot=fs.mkdtempSync(path.join(os.tmpdir(),"phase35-terminal-canary-"));
   const terminalStage={id:"S30",next:null,script:"project:close",unattended:{safe:true},recovery:{retrySafe:true},evidence:["build/project_close.json"]};

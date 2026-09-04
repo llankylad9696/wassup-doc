@@ -267,10 +267,15 @@ assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.
     resolveGitHead: () => "c".repeat(40),
   };
   try {
+    const qualificationSpawns = [];
     const nonterminal = runCampaignEpisode({
       ...common,
+      spawn: (command, args, options) => { qualificationSpawns.push({command, args, options}); return successSpawn(); },
       terminalValidator: () => ({ ok: false, reason: "completed-job-missing", error: null }),
     });
+    assert.equal(qualificationSpawns.length, 2, "qualification episode runs mode normalization followed by bounded autopilot");
+    assert.equal(qualificationSpawns[1].args.includes("--qualification-materialization-handoff"), true,
+      "qualification campaign explicitly requests the materialization process-boundary handoff without changing the default autopilot contract");
     assert.equal(nonterminal.receipt.exitCode, 0);
     assert.equal(nonterminal.receipt.status, "NONTERMINAL", "exit 0 must not equal campaign completion");
     assert.equal(nonterminal.receipt.terminalCompletion.reason, "completed-job-missing");

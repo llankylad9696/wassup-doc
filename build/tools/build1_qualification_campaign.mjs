@@ -443,7 +443,7 @@ export function runCampaignEpisode({
   const head = resolveGitHead(root);
   const evidenceRelative = norm(path.join(QUALIFICATION_ROOT, row.id, "evidence-index.json"));
   const runner = qualificationPackageRunner();
-  const commandArgs = ["run", "autopilot", "--", "--canary", "--max-stages", String(maxStages)];
+  const commandArgs = ["run", "autopilot", "--", "--canary", "--max-stages", String(maxStages), "--qualification-materialization-handoff"];
   if (stopBefore) commandArgs.push("--stop-before", stopBefore);
   const command = [runner.command, ...runner.prefix, ...commandArgs];
   const recoveryCommand = command.join(" ");

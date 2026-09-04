@@ -103,7 +103,7 @@ export function createReasoningAdapter({root=process.cwd(),env={...process.env,P
 export function runAutopilotWithPreflight({supervisor, options = {}, authorityResolver = readTerminalRepairAuthority, prepare} = {}) {
   return runWithS15RestoredResidualPreflight({supervisor, options, authorityResolver, ...(typeof prepare === "function" ? {prepare} : {})});
 }
-export function runBoundedCanary({supervisor, stopBefore=null, maxStages=Number.MAX_SAFE_INTEGER, dryRun=false, episode=null, jobId=null}={}) {
+export function runBoundedCanary({supervisor, stopBefore=null, maxStages=Number.MAX_SAFE_INTEGER, dryRun=false, episode=null, jobId=null, materializationRecoveryHandoff=false}={}) {
   const progressed = [], limit = Math.max(1, Number(maxStages) || 1);
   let lastProgressStage = null, last = null;
   const brief = (kind, before, result, extra={}) => {
@@ -143,6 +143,12 @@ export function runBoundedCanary({supervisor, stopBefore=null, maxStages=Number.
       beforeJobState !== JSON.stringify(after?.job?.state ?? null);
     if (durableInternalProgress) {
       lastProgressStage = result?.stage || lastProgressStage;
+      // Default/production behavior intentionally keeps durable same-boundary recovery inside
+      // this child. Phase1 qualification may request a process boundary only after the supervisor
+      // has durably persisted an S14 materialization recovery while the canonical boundary stays S15.
+      if (materializationRecoveryHandoff === true && result?.materializationRecovery === true) {
+        return output("no-progress", after || before, "unchanged-boundary", result);
+      }
       continue;
     }
     if (!advanced) return output("no-progress", after || before, "unchanged-boundary", result, {repairBrief:brief("unchanged-boundary", before, result, {afterBoundary:after?.boundary||null})});
@@ -188,7 +194,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   if(watch&&!beatWatchFence()){releaseSelfFence();process.exitCode=78;}
   else {
     const supervisor=new AutopilotSupervisor({root,executor:createAutopilotExecutor({root}),reasoningAdapter:createReasoningAdapter({root}),watchFenceToken:watchFenceToken||null});
-    if(canary){const result=runBoundedCanary({supervisor,stopBefore:value("--stop-before"),maxStages:value("--max-stages")||Number.MAX_SAFE_INTEGER});console.log(JSON.stringify(result));process.exitCode=["failed","no-progress"].includes(result.status)?1:0;}
+    if(canary){const result=runBoundedCanary({supervisor,stopBefore:value("--stop-before"),maxStages:value("--max-stages")||Number.MAX_SAFE_INTEGER,materializationRecoveryHandoff:args.includes("--qualification-materialization-handoff")});console.log(JSON.stringify(result));process.exitCode=["failed","no-progress"].includes(result.status)?1:0;}
     else {
       let initialResult=runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}});
       if(watch)writeObservedHostStartEvidence({root,initialResult});

@@ -715,6 +715,7 @@ assert.throws(() => qualificationTemporalOverlapProof([
   assert.throws(() => validateMaterializationContinuationExecution({...base, canaryOutcome: {...base.canaryOutcome, result: {...base.canaryOutcome.result, materializedPairs: 0}}}, {row, campaignId: campaign.campaignId, processToken: token}), /not an exact typed S15 materialization continuation/, "zero-pair no-progress cannot be promoted into recovery");
   assert.throws(() => validateMaterializationContinuationExecution({...base, canaryOutcome: {...base.canaryOutcome, result: {status: "no-progress", stage: "S15", nextStage: "S15"}}}, {row, campaignId: campaign.campaignId, processToken: token}), /not an exact typed S15 materialization continuation/, "ordinary unchanged-boundary no-progress remains terminal to the parent");
   assert.throws(() => validateMaterializationContinuationExecution({...base, exitCode: 7}, {row, campaignId: campaign.campaignId, processToken: token}), /not an exact typed S15 materialization continuation/, "arbitrary nonzero exits are never accepted through the typed continuation path");
+  assert.throws(() => validateMaterializationContinuationExecution({...base, exitCode: 0, status: "NONTERMINAL"}, {row, campaignId: campaign.campaignId, processToken: token}), /not an exact typed S15 materialization continuation/, "a zero-exit same-boundary receipt cannot mint a fresh materialization child");
 }
 
 // Even a syntactically exact nonzero receipt cannot continue when the current sparse marker is
