@@ -122,10 +122,10 @@ for (const operation of ["install","status","uninstall"]) {
   const harness=path.join(root,"mock-startup-helper.ps1");
   fs.writeFileSync(harness,String.raw`param(
     [string]$Helper,[string]$Operation,[string]$TaskName,[string]$Description,[string]$Workspace,[string]$WorkspaceId,
-    [string]$LauncherPath,[string]$NodePath,[string]$NpmPath,[string]$PowerShellPath,[string]$ExpectedActionArguments,[string]$EventEnabled
+    [string]$LauncherPath,[string]$NodePath,[string]$NpmPath,[string]$PowerShellPath,[string]$ExpectedActionArguments,[string]$EventEnabled,[string]$SaveChangesAccessDenied='false'
   )
-  $global:MockEventConfig=[pscustomobject]@{IsEnabled=[string]::Equals($EventEnabled,'true',[StringComparison]::OrdinalIgnoreCase)}
-  $global:MockEventConfig|Add-Member -MemberType ScriptMethod -Name SaveChanges -Value { }
+  $global:MockPersistedEventEnabled=[string]::Equals($EventEnabled,'true',[StringComparison]::OrdinalIgnoreCase)
+  $global:MockSaveChangesAccessDenied=[string]::Equals($SaveChangesAccessDenied,'true',[StringComparison]::OrdinalIgnoreCase)
   $sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
   $trigger=[pscustomobject]@{UserId=$sid;CimClass=[pscustomobject]@{CimClassName='MSFT_TaskLogonTrigger'}}
   $global:MockTask=[pscustomobject]@{
@@ -139,13 +139,26 @@ for (const operation of ["install","status","uninstall"]) {
   function Get-ScheduledTask { param($TaskPath,$TaskName,$ErrorAction) return $global:MockTask }
   function Get-ScheduledTaskInfo { param($TaskPath,$TaskName,$ErrorAction) return [pscustomobject]@{LastRunTime=[datetime]'1999-11-30';LastTaskResult=267011;NextRunTime=[datetime]::MinValue;NumberOfMissedRuns=0} }
   function Unregister-ScheduledTask { param($TaskPath,$TaskName,[switch]$Confirm,$ErrorAction) $global:MockTask=$null }
-  function Get-WinEvent { param($ListLog,$ErrorAction) return $global:MockEventConfig }
-  & $Helper -Operation $Operation -TaskName $TaskName -Description $Description -Workspace $Workspace -WorkspaceId $WorkspaceId -LauncherPath $LauncherPath -NodePath $NodePath -NpmPath $NpmPath -PowerShellPath $PowerShellPath -ExpectedActionArguments $ExpectedActionArguments
+  function Get-WinEvent {
+    param($ListLog,$ErrorAction)
+    $config=[pscustomobject]@{IsEnabled=[bool]$global:MockPersistedEventEnabled}
+    $config|Add-Member -MemberType ScriptMethod -Name SaveChanges -Value {
+      if($global:MockSaveChangesAccessDenied){throw [System.UnauthorizedAccessException]::new('Access is denied')}
+      $global:MockPersistedEventEnabled=[bool]$this.IsEnabled
+    }
+    return $config
+  }
+  $beforeTask=$global:MockTask
+  try {
+    & $Helper -Operation $Operation -TaskName $TaskName -Description $Description -Workspace $Workspace -WorkspaceId $WorkspaceId -LauncherPath $LauncherPath -NodePath $NodePath -NpmPath $NpmPath -PowerShellPath $PowerShellPath -ExpectedActionArguments $ExpectedActionArguments
+  } catch {
+    [ordered]@{harnessError=$_.Exception.Message;eventEnabled=[bool]$global:MockPersistedEventEnabled;taskSame=[object]::ReferenceEquals($beforeTask,$global:MockTask);markerPresent=(Test-Path -LiteralPath (Join-Path $Workspace 'build\runtime\host_start_eventlog_ownership.json') -PathType Leaf)}|ConvertTo-Json -Compress
+  }
   `,"utf8");
-  const runMock=(operation,eventEnabled)=>{
+  const runMock=(operation,eventEnabled,{saveChangesAccessDenied=false}={})=>{
     const child=spawnSync(powershellPath,["-NoLogo","-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",harness,
       "-Helper",helperPath,"-Operation",operation,"-TaskName",mockSpec.taskName,"-Description",mockSpec.description,"-Workspace",root,"-WorkspaceId",mockSpec.workspaceId,
-      "-LauncherPath",launcherPath,"-NodePath",nodePath,"-NpmPath",npmPath,"-PowerShellPath",powershellPath,"-ExpectedActionArguments",mockSpec.action.arguments,"-EventEnabled",String(eventEnabled)],
+      "-LauncherPath",launcherPath,"-NodePath",nodePath,"-NpmPath",npmPath,"-PowerShellPath",powershellPath,"-ExpectedActionArguments",mockSpec.action.arguments,"-EventEnabled",String(eventEnabled),"-SaveChangesAccessDenied",String(saveChangesAccessDenied)],
       {encoding:"utf8",windowsHide:true,shell:false});
     assert.equal(child.status,0,`mock startup ${operation} failed: ${child.stderr||child.stdout}`);
     return JSON.parse(String(child.stdout||"").trim());
@@ -154,12 +167,30 @@ for (const operation of ["install","status","uninstall"]) {
   assert.equal(disabledStatus.healthy,false,"status fails closed when Task Scheduler Operational is disabled");
   assert.equal(disabledStatus.eventLog.enabled,false);
   assert.equal(disabledStatus.eventLog.ownershipPresent,false);
+  const ownershipFile=path.join(root,...WINDOWS_STARTUP_EVENT_LOG_OWNERSHIP.split("/"));
+  const deniedInstall=runMock("install",false,{saveChangesAccessDenied:true});
+  assert.match(deniedInstall.harnessError,/Access is denied/i,"SaveChanges access denial propagates as install failure");
+  assert.equal(deniedInstall.eventEnabled,false,"access-denied provisioning leaves the shared Operational channel disabled");
+  assert.equal(deniedInstall.markerPresent,false,"failed provisioning removes only the ownership marker created by this invocation");
+  assert.equal(deniedInstall.taskSame,true,"failed channel provisioning does not replace the existing repo-owned startup task");
+  assert.equal(fs.existsSync(ownershipFile),false,"no false ownership marker survives failed provisioning");
+  const postDeniedStatus=runMock("status",false);
+  assert.equal(postDeniedStatus.healthy,false,"status remains fail-closed after access-denied provisioning");
+  assert.equal(postDeniedStatus.eventLog.enabled,false);
+
+  const preexistingOwnership={schemaVersion:1,kind:"windows-task-scheduler-operational-log-ownership",workspaceId:mockSpec.workspaceId,taskName:mockSpec.taskName,eventLogName:WINDOWS_STARTUP_EVENT_LOG,previousEnabled:false};
+  fs.mkdirSync(path.dirname(ownershipFile),{recursive:true}); fs.writeFileSync(ownershipFile,`${JSON.stringify(preexistingOwnership)}\n`);
+  const deniedWithPreexistingMarker=runMock("install",false,{saveChangesAccessDenied:true});
+  assert.match(deniedWithPreexistingMarker.harnessError,/Access is denied/i);
+  assert.equal(deniedWithPreexistingMarker.markerPresent,true,"failed retry preserves a legitimate pre-existing ownership marker");
+  assert.equal(fs.existsSync(ownershipFile),true,"pre-existing ownership state is not erased by a later failed enable attempt");
+  fs.rmSync(ownershipFile,{force:true});
+
   const installed=runMock("install",false);
   assert.equal(installed.status,"already-installed","install repairs provenance channel in place without replacing the owned startup task");
   assert.equal(installed.healthy,true);
   assert.equal(installed.eventLog.enabled,true);
   assert.equal(installed.eventLog.ownedByStartup,true,"install records ownership only when it enabled a previously-disabled channel");
-  const ownershipFile=path.join(root,...WINDOWS_STARTUP_EVENT_LOG_OWNERSHIP.split("/"));
   assert.equal(fs.existsSync(ownershipFile),true,"reversible event-log ownership marker is persisted in runtime state");
   const ownership=JSON.parse(fs.readFileSync(ownershipFile,"utf8"));
   assert.equal(ownership.previousEnabled,false); assert.equal(ownership.eventLogName,WINDOWS_STARTUP_EVENT_LOG); assert.equal(ownership.taskName,mockSpec.taskName);
@@ -188,6 +219,7 @@ assert.match(helper,/Microsoft-Windows-TaskScheduler\/Operational/,"startup help
 assert.match(helper,/Get-WinEvent -ListLog \$eventLogName[\s\S]*IsEnabled[\s\S]*SaveChanges\(\)/,"startup install can provision a disabled Operational channel and verifies persisted state");
 assert.match(helper,/host_start_eventlog_ownership\.json/,"startup helper records reversible repo ownership when it enables the channel");
 assert.match(helper,/previousEnabled=\$false/,"ownership marker records that repo install changed a previously disabled channel");
+assert.match(helper,/\$markerCreatedHere = \$false[\s\S]*Write-EventLogOwnership; \$markerCreatedHere = \$true[\s\S]*catch \{[\s\S]*if \(\$markerCreatedHere\)/,"enable failure rolls back only an ownership marker created by the current install invocation");
 assert.match(helper,/Restore-StartupEventLogIfOwned[\s\S]*Set-StartupEventLogEnabled \$false/,"uninstall restores disabled state only through the ownership-aware cleanup path");
 
 const launcher=fs.readFileSync(path.join(process.cwd(),"build/tools/windows_autopilot_watch.ps1"),"utf8");

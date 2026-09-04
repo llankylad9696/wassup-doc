@@ -92,11 +92,11 @@ function Ensure-StartupEventLog {
   if (-not $snapshot.available) { throw 'Task Scheduler Operational event log is unavailable; startup provenance cannot be installed' }
   if (-not $snapshot.ownershipValid) { throw 'startup event-log ownership marker is invalid; refusing provenance-channel mutation' }
   if ($snapshot.enabled) { return Get-StartupEventLogSnapshot }
-  if (-not $snapshot.ownershipPresent) { Write-EventLogOwnership }
+  $markerCreatedHere = $false
+  if (-not $snapshot.ownershipPresent) { Write-EventLogOwnership; $markerCreatedHere = $true }
   try { Set-StartupEventLogEnabled $true }
   catch {
-    $ownership = Get-EventLogOwnership
-    if ($ownership.present -and $ownership.valid -and -not (Get-OwnedTask)) { Remove-Item -LiteralPath $ownershipMarker -Force -ErrorAction SilentlyContinue }
+    if ($markerCreatedHere) { Remove-Item -LiteralPath $ownershipMarker -Force -ErrorAction SilentlyContinue }
     throw
   }
   return Get-StartupEventLogSnapshot
