@@ -1448,7 +1448,7 @@ const VIDEO_FULL_FRAME_MIN_HEIGHT = 720;
 const FFMPEG_TIMEOUT_MS = 300000;
 
 function probeDuration(file) {
-  const result = spawnSync("ffprobe", ["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",file], {encoding:"utf8", timeout:PROBE_TIMEOUT_MS});
+  const result = spawnSync(process.env.FFPROBE_PATH || "ffprobe", ["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",nativeMediaReadPath(file)], {encoding:"utf8", timeout:PROBE_TIMEOUT_MS});
   if (result.status !== 0) throw new Error(`ffprobe failed for ${file}: ${result.stderr || result.error?.message || ""}`);
   return Math.max(1, Number(result.stdout.trim()) || 1);
 }
@@ -1456,12 +1456,12 @@ function probeDuration(file) {
 function makeStrip(file, dest) {
   const duration = probeDuration(file);
   const fps = Math.min(1, 6 / duration);
-  const result = spawnSync("ffmpeg", ["-y","-i",file,"-vf",`fps=${fps},scale=320:-2,tile=6x1:padding=4:margin=4`,`-frames:v`,`1`,dest], {encoding:"utf8", timeout:FFMPEG_TIMEOUT_MS});
+  const result = spawnSync(process.env.FFMPEG_PATH || "ffmpeg", ["-y","-i",nativeMediaReadPath(file),"-vf",`fps=${fps},scale=320:-2,tile=6x1:padding=4:margin=4`,`-frames:v`,`1`,nativeMediaReadPath(dest)], {encoding:"utf8", timeout:FFMPEG_TIMEOUT_MS});
   if (result.status !== 0) throw new Error(`ffmpeg strip failed for ${file}: ${(result.stderr || result.error?.message || "").slice(-800)}`);
 }
 
 function makeWaveform(file, dest) {
-  const result = spawnSync("ffmpeg", ["-y","-i",file,"-filter_complex","aformat=channel_layouts=mono,showwavespic=s=1200x240:colors=0xC6A15B","-frames:v","1",dest], {encoding:"utf8", timeout:FFMPEG_TIMEOUT_MS});
+  const result = spawnSync(process.env.FFMPEG_PATH || "ffmpeg", ["-y","-i",nativeMediaReadPath(file),"-filter_complex","aformat=channel_layouts=mono,showwavespic=s=1200x240:colors=0xC6A15B","-frames:v","1",nativeMediaReadPath(dest)], {encoding:"utf8", timeout:FFMPEG_TIMEOUT_MS});
   if (result.status !== 0) throw new Error(`ffmpeg waveform failed for ${file}: ${(result.stderr || result.error?.message || "").slice(-800)}`);
 }
 
@@ -1527,7 +1527,7 @@ async function verifyMaterializedKind(file, expectedKind) {
       if(head.startsWith("%PDF-"))return true;
       return true; // documents may be image evidence; the downloader already sniffed it.
     }
-    const probe=spawnSync("ffprobe",["-v","error","-show_entries","stream=codec_type","-of","json",file],{encoding:"utf8",timeout:PROBE_TIMEOUT_MS});
+    const probe=spawnSync(process.env.FFPROBE_PATH || "ffprobe",["-v","error","-show_entries","stream=codec_type","-of","json",nativeMediaReadPath(file)],{encoding:"utf8",timeout:PROBE_TIMEOUT_MS});
     if(probe.status!==0)return false;
     return (JSON.parse(probe.stdout||"{}").streams||[]).some(stream=>stream.codec_type===expectedKind);
   } catch { return false; }
