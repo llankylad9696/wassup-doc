@@ -11219,7 +11219,17 @@ export class AutopilotSupervisor {
         });
         const recoveryStage = recovery && map.stages?.find(candidate => candidate.id === recovery.stageId);
         if (recovery && recoveryStage) {
-          const materialized = this.executeWorkflow(recoveryStage, job, dir, policy);
+          // S15 is reached only after the ordinary S14 workflow has already completed. Reusing
+          // that stage identity here would make executeWorkflow treat those completed work
+          // orders as restart checkpoints and return success without running history:strips for
+          // the newly emitted adaptive frontier. Give this exact request a deterministic,
+          // one-shot workflow identity so crashes resume this bounded replay, while the original
+          // S14 checkpoint remains historical and untouched.
+          const materializationReplayStage = {
+            ...recoveryStage,
+            id: `${recoveryStage.id}-materialization-followup-${recovery.requestSha256}`,
+          };
+          const materialized = this.executeWorkflow(materializationReplayStage, job, dir, policy);
           const recoveryDeferred = materialized?.status === "deferred-rate-limit" || materialized?.providerDeferred === true || materialized?.result?.status === 75 || materialized?.classification === "provider-retryable";
           if (recoveryDeferred) {
             const deferredAt = materialized.nextEligibleAt || nextProviderEligibleAt(this.root, {
