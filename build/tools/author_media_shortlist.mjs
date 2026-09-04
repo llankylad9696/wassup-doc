@@ -25,7 +25,7 @@ import { MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX_LIKELY_MISS } from "./lib
 import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { ensureFreshRelevance, candidateRelevanceForRecord } from "./lib/relevance_derivation.mjs";
 import { computeBatchHash } from "./lib/batch_hash.mjs";
-import { REVIEW_FRONTIER_INTENT_FILE, reviewIntentCarryByAllocation, mergeReviewIntentShortlist } from "./lib/review_frontier.mjs";
+import { REVIEW_FRONTIER_INTENT_FILE, readReviewIntentJournal, reviewIntentCarryByAllocation, mergeReviewIntentShortlist } from "./lib/review_frontier.mjs";
 import { createLocalCandidateAnalyzer } from "./lib/local_candidate_analysis.mjs";
 import { GEMINI_EMBEDDING_MODEL, rankCandidates } from "./lib/gemini_embedding.mjs";
 
@@ -318,7 +318,7 @@ async function main() {
   const sheet = JSON.parse(fs.readFileSync(CANDIDATES, "utf8"));
   if (sheet.batchHash !== computeBatchHash(sheet)) throw new Error("candidates.json immutable batchHash is stale or tampered; rerun the canonical S12 producer");
   const reviewIntentFile=path.join(REVIEW_DIR,REVIEW_FRONTIER_INTENT_FILE);
-  const reviewIntentJournal=fs.existsSync(reviewIntentFile)?JSON.parse(fs.readFileSync(reviewIntentFile,"utf8")):null;
+  const reviewIntentJournal=readReviewIntentJournal(reviewIntentFile);
   const reviewIntentByBeat=reviewIntentCarryByAllocation({root:ROOT,sheet,journal:reviewIntentJournal});
   // FRESH RELEVANCE BEFORE ANYTHING RANKS ON IT (2026-08-08). relevanceScore is frozen into
   // candidates.json at fetch time and deliberately excluded from batchHash, so a corrected relevance

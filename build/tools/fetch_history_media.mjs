@@ -23,7 +23,7 @@ import {candidateMediaTypeCompatibilityError} from "./lib/candidate_eligibility.
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {CANONICAL_ROOT, findMatches as libraryFindMatches, registerEntry as libraryRegisterEntry, tagsFor as libraryTagsFor, measureLibraryFile} from "./media_library.mjs";
 import {checkFaces} from "./lib/face_check.mjs";
-import {classifyExpansionRequest,EXPANSION_REQUEST_STATE,buildReviewIntentJournalUpdate,REVIEW_FRONTIER_INTENT_FILE} from "./lib/review_frontier.mjs";
+import {classifyExpansionRequest,EXPANSION_REQUEST_STATE,buildReviewIntentJournalUpdate,readReviewIntentJournal,REVIEW_FRONTIER_INTENT_FILE} from "./lib/review_frontier.mjs";
 import {mediaObjectCachePaths, nativeMediaReadPath} from "./lib/media_object_paths.mjs";
 import {validateS15DeficiencySourceRequest} from "./lib/s15_deficiency_successor.mjs";
 import {createSourceQueryTelemetry, sourceQueryDescriptor, validateSourceWorkItem, failSourceQueryContractIdentity} from "./lib/source_query_contract.mjs";
@@ -996,7 +996,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
   const priorSelectionFile=path.join(REVIEW,"selections.json"),priorFrontierFile=path.join(REVIEW,"frontier_expansion.json");
   const priorSelections=fs.existsSync(priorSelectionFile)?(()=>{try{return readJson(priorSelectionFile);}catch{return null;}})():null;
   const priorFrontier=fs.existsSync(priorFrontierFile)?(()=>{try{return readJson(priorFrontierFile);}catch{return null;}})():null;
-  const priorReviewIntent=fs.existsSync(reviewIntentFile)?(()=>{try{return readJson(reviewIntentFile);}catch{return null;}})():null;
+  const priorReviewIntent=readReviewIntentJournal(reviewIntentFile);
   if(priorSheet&&/^[a-f0-9]{64}$/i.test(String(priorSheet.batchHash||""))&&(priorSelections||priorFrontier||priorReviewIntent)){
     const updatedIntent=buildReviewIntentJournalUpdate({root:ROOT,episode:plan.episode,sheet:priorSheet,selections:priorSelections,request:priorFrontier,journal:priorReviewIntent,now:timestamp()});
     writeJson(reviewIntentFile,updatedIntent);
@@ -1950,7 +1950,7 @@ async function materializeStrips() {
     const selectionFile=path.join(REVIEW,"selections.json"),frontierFile=path.join(REVIEW,"frontier_expansion.json"),intentFile=path.join(REVIEW,REVIEW_FRONTIER_INTENT_FILE);
     const selections=fs.existsSync(selectionFile)?(()=>{try{return readJson(selectionFile);}catch{return null;}})():null;
     const frontier=fs.existsSync(frontierFile)?(()=>{try{return readJson(frontierFile);}catch{return null;}})():null;
-    const journal=fs.existsSync(intentFile)?(()=>{try{return readJson(intentFile);}catch{return null;}})():null;
+    const journal=readReviewIntentJournal(intentFile);
     if(selections||frontier||journal){
       const updatedIntent=buildReviewIntentJournalUpdate({root:ROOT,episode:sheet.episode,sheet,selections,request:frontier,journal,now:timestamp()});
       writeJson(intentFile,updatedIntent);

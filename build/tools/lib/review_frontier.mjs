@@ -117,6 +117,7 @@ export const MAX_EXPANSION_ROUNDS = Number(process.env.REVIEW_FRONTIER_MAX_ROUND
 export const MAX_REVIEWED_PER_BEAT = Number(process.env.REVIEW_FRONTIER_MAX_PER_BEAT || POLICY.maxReviewedPerBeat);
 export const MAX_NEW_JUDGMENTS = Number(process.env.REVIEW_FRONTIER_MAX_JUDGMENTS || POLICY.maxNewJudgmentsPerRun);
 export const REVIEW_FRONTIER_INTENT_FILE = "review_frontier_intent.json";
+const REVIEW_FRONTIER_INTENT_KIND = "review-frontier-intent-journal-v1";
 const SHA256 = /^[a-f0-9]{64}$/i;
 const stableIntent = value => {
   if (Array.isArray(value)) return value.map(stableIntent);
@@ -128,6 +129,23 @@ const intentRowHash = row => { const {intentSha256: _ignored, ...rest} = row || 
 const cleanIntent = value => String(value || "").trim();
 const lowerIntent = value => cleanIntent(value).toLowerCase();
 const normIntent = value => String(value || "").replaceAll("\\", "/");
+export function validateReviewIntentJournalShape(journal, {allowMissing=true}={}) {
+  if (journal == null) {
+    if (allowMissing) return null;
+    throw new Error("review intent journal is structurally invalid: expected an object");
+  }
+  if (typeof journal !== "object" || Array.isArray(journal) || journal.schemaVersion !== 1 || journal.kind !== REVIEW_FRONTIER_INTENT_KIND || !Array.isArray(journal.entries)) {
+    throw new Error("review intent journal is structurally invalid: expected schemaVersion=1, kind=review-frontier-intent-journal-v1, entries=[]");
+  }
+  return journal;
+}
+export function readReviewIntentJournal(file) {
+  if (!fs.existsSync(file)) return null;
+  let journal;
+  try { journal = JSON.parse(fs.readFileSync(file, "utf8")); }
+  catch (error) { throw new Error(`review intent journal is unreadable: ${error.message}`); }
+  return validateReviewIntentJournalShape(journal, {allowMissing:false});
+}
 const recordIntentSnapshot = record => stableIntent({
   schemaVersion: 1,
   mediaType: cleanIntent(record?.mediaType).toLowerCase() || null,
@@ -201,7 +219,7 @@ function boundIntentPair({root, sheet, allocationId, candidateId, requireMateria
 export function buildReviewIntentJournalUpdate({root=process.cwd(), episode="", sheet={}, selections=null, request=null, journal=null, now=new Date().toISOString()}={}) {
   const normalizedEpisode = String(episode || sheet?.episode || "").toUpperCase();
   if (!/^EP\d{3,}$/.test(normalizedEpisode) || String(sheet?.episode || "").toUpperCase() !== normalizedEpisode || !SHA256.test(String(sheet?.batchHash || ""))) throw new Error("review intent journal requires an exact current episode/candidate batch");
-  const prior = journal && journal.schemaVersion === 1 && journal.kind === "review-frontier-intent-journal-v1" && Array.isArray(journal.entries) ? journal : {schemaVersion:1,kind:"review-frontier-intent-journal-v1",entries:[]};
+  const prior = validateReviewIntentJournalShape(journal) || {schemaVersion:1,kind:REVIEW_FRONTIER_INTENT_KIND,entries:[]};
   for (const row of prior.entries) if (!SHA256.test(String(row?.intentSha256 || "")) || intentRowHash(row) !== lowerIntent(row.intentSha256)) throw new Error("review intent journal entry integrity check failed");
   const requested = request ? classifyExpansionRequest({request,batchHash:sheet.batchHash,episode:normalizedEpisode}) : {state:EXPANSION_REQUEST_STATE.STALE};
   if (requested.state === EXPANSION_REQUEST_STATE.INVALID_CURRENT) throw new Error(`review intent journal refuses invalid current frontier: ${requested.reason || "invalid"}`);
@@ -242,9 +260,10 @@ export function buildReviewIntentJournalUpdate({root=process.cwd(), episode="", 
 }
 export function reviewIntentCarryByAllocation({root=process.cwd(),sheet={},journal=null}={}) {
   const result = new Map();
-  if (!journal || journal.schemaVersion !== 1 || journal.kind !== "review-frontier-intent-journal-v1" || !Array.isArray(journal.entries)) return result;
+  const currentJournal = validateReviewIntentJournalShape(journal);
+  if (!currentJournal) return result;
   const episode = String(sheet?.episode || "").toUpperCase();
-  for (const row of journal.entries) {
+  for (const row of currentJournal.entries) {
     if (!SHA256.test(String(row?.intentSha256 || "")) || intentRowHash(row) !== lowerIntent(row.intentSha256)) throw new Error("review intent journal entry integrity check failed");
     if (String(row?.episode || "").toUpperCase() !== episode || !row?.allocationId || !row?.candidateId) continue;
     const bound = boundIntentPair({root,sheet,allocationId:row.allocationId,candidateId:row.candidateId,requireMaterialized:false});

@@ -8,7 +8,7 @@ import { MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX, SHORTLIST_MAX_LIKELY_MIS
 // reviewed candidate that scored. Same single definition every downstream stage uses.
 import { disqualify } from './lib/candidate_eligibility.mjs';
 import { candidateRelevanceForRecord } from './lib/relevance_derivation.mjs';
-import { REVIEW_FRONTIER_INTENT_FILE, reviewIntentCarryByAllocation, mergeReviewIntentShortlist } from './lib/review_frontier.mjs';
+import { REVIEW_FRONTIER_INTENT_FILE, readReviewIntentJournal, reviewIntentCarryByAllocation, mergeReviewIntentShortlist } from './lib/review_frontier.mjs';
 const file='assets/history/_review/candidates.json';
 const out='assets/history/_review/shortlist.json';
 const gapsFile='assets/history/_review/shortlist_gaps.json';
@@ -29,7 +29,7 @@ if(fs.existsSync(triageFile)){
 }
 const data=JSON.parse(fs.readFileSync(file,'utf8')); const items={};
 const reviewIntentFile='assets/history/_review/'+REVIEW_FRONTIER_INTENT_FILE;
-const reviewIntentJournal=fs.existsSync(reviewIntentFile)?JSON.parse(fs.readFileSync(reviewIntentFile,'utf8')):null;
+const reviewIntentJournal=readReviewIntentJournal(reviewIntentFile);
 const reviewIntentByBeat=reviewIntentCarryByAllocation({root:process.cwd(),sheet:data,journal:reviewIntentJournal});
 // FIX (2026-07-29, user-directed -- "fix the convergence... dynamically"): the prior version only
 // deduped the PRIMARY pick across beats; comparison slots deliberately repeated the same top-ranked

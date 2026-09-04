@@ -20,7 +20,7 @@ import {
   CANDIDATE_STATE, FRONTIER_STATUS, BUYABLE_STATES,
   MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS,
   classifyExpansionRequest, EXPANSION_REQUEST_STATE, sparseReviewScopeContains,
-  buildReviewIntentJournalUpdate, reviewIntentCarryByAllocation, mergeReviewIntentShortlist,
+  buildReviewIntentJournalUpdate, readReviewIntentJournal, reviewIntentCarryByAllocation, mergeReviewIntentShortlist,
 } from "./lib/review_frontier.mjs";
 
 let failures = 0;
@@ -86,6 +86,40 @@ check("review-intent integrity and verdict artifact identity fail closed",()=>{
     assert.throws(()=>reviewIntentCarryByAllocation({root,sheet,journal:tampered}),/entry integrity check failed/);
     assert.throws(()=>buildReviewIntentJournalUpdate({root,episode:fixtureEpisode,sheet,journal:tampered}),/entry integrity check failed/);
   }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+check("an existing structurally invalid review-intent journal fails closed instead of becoming empty",()=>{
+  const sheet={schemaVersion:2,episode:fixtureEpisode,batchHash:"9".repeat(64),items:{}};
+  for(const journal of [{}, {schemaVersion:1,kind:"review-frontier-intent-journal-v1",entries:{}}, {schemaVersion:2,kind:"review-frontier-intent-journal-v1",entries:[]}]){
+    assert.throws(()=>buildReviewIntentJournalUpdate({episode:fixtureEpisode,sheet,journal}),/review intent journal .*invalid|malformed/i);
+    assert.throws(()=>reviewIntentCarryByAllocation({sheet,journal}),/review intent journal .*invalid|malformed/i);
+  }
+});
+check("review-intent file reader distinguishes missing from unreadable or invalid",()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"review-intent-read-"));
+  try{
+    const file=path.join(root,"review_frontier_intent.json");
+    assert.equal(readReviewIntentJournal(file),null,"a missing journal means no prior intent");
+    fs.writeFileSync(file,"{not-json");
+    assert.throws(()=>readReviewIntentJournal(file),/review intent journal is unreadable/i);
+    fs.writeFileSync(file,JSON.stringify({schemaVersion:1,kind:"review-frontier-intent-journal-v1",entries:{}}));
+    assert.throws(()=>readReviewIntentJournal(file),/review intent journal is structurally invalid/i);
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+check("journal validation is placed before S12 turnover and every S13/S14 journal consumer",()=>{
+  const fetch=fs.readFileSync(new URL("./fetch_history_media.mjs",import.meta.url),"utf8");
+  const turnoverRead=fetch.indexOf("const priorReviewIntent=readReviewIntentJournal(reviewIntentFile);");
+  const destructiveTurnover=fetch.indexOf("for(const stale of [\"shortlist.json\",\"selections.json\"");
+  assert.ok(turnoverRead>=0&&destructiveTurnover>turnoverRead,"S12 must validate an existing review-intent journal before deleting prior review state");
+  const s14Read=fetch.indexOf("const journal=readReviewIntentJournal(intentFile);");
+  const s14Update=fetch.indexOf("buildReviewIntentJournalUpdate({root:ROOT,episode:sheet.episode",s14Read);
+  assert.ok(s14Read>=0&&s14Update>s14Read,"S14 must validate the journal before updating it");
+  for(const producer of ["author_stock_shortlist.mjs","author_media_shortlist.mjs"]){
+    const source=fs.readFileSync(new URL(`./${producer}`,import.meta.url),"utf8");
+    const read=source.indexOf("readReviewIntentJournal(reviewIntentFile)");
+    const carry=source.indexOf("reviewIntentCarryByAllocation",read);
+    assert.ok(read>=0&&carry>read,`${producer} must validate the existing journal before S13 carry`);
+  }
 });
 
 check("a current frontier cannot be destroyed before its exact S14 binding exists",()=>{
