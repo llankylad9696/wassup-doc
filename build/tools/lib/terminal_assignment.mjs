@@ -4,7 +4,7 @@
 // for apply, but it stranded a now-solvable episode at S15.  This helper is deliberately pure:
 // it reruns the same exact global solver over the remaining reviewed verdicts and promotes rows
 // only when the solver proves feasibility and every chosen row has an evidence-carrying payload.
-import {assignGlobally, semanticPassGraph} from "./selection_graph.mjs";
+import {assignGlobally, buildReservedReuseOwners, semanticPassGraph} from "./selection_graph.mjs";
 import {dedupeRejectedEvidence} from "./review.mjs";
 
 // A sparse frontier can return a beat-level scored result that contains only newly activated
@@ -76,11 +76,16 @@ export function hydrateStoredSelectionEvidence({name, pick, provisionalSelection
   return {ok: true, selection, winner, derivedRejected: selection.rejected?.length || 0};
 }
 
-export function reconcileTerminalAssignment({candidateVerdicts = {}, provisionalSelections = {}, orderedNames = [], verifierExclusions = null, defaultReviewContract = "", reviewContractByName = {}} = {}) {
+export function reconcileTerminalAssignment({candidateVerdicts = {}, provisionalSelections = {}, orderedNames = [], verifierExclusions = null, defaultReviewContract = "", reviewContractByName = {}, historyManifestRows = []} = {}) {
   const names = [...new Set(orderedNames.map(String))];
   if (!names.length) return {promoted: true, items: {}, solverStatus: "SEMANTIC_PASS_GRAPH_FEASIBLE"};
   const graph = semanticPassGraph(candidateVerdicts, names, {verifierExclusions, defaultReviewContract, reviewContractByName});
-  const solved = assignGlobally(graph);
+  // Terminal conversion must solve against the same cross-batch reservation context as normal
+  // S15. At this point provisionalSelections is the rebased current checkpoint, so replacing those
+  // exact names mirrors llm_review_media's reviewedItemsForReuse semantics and preserves the frozen
+  // MAX_ASSET_REUSE/MIN_REUSE_GAP contract.
+  const reservedReuseOwners = buildReservedReuseOwners(historyManifestRows, Object.keys(provisionalSelections || {}));
+  const solved = assignGlobally(graph, {reservedReuseOwners});
   if (solved.status !== "SEMANTIC_PASS_GRAPH_FEASIBLE" || solved.selections.length !== names.length) {
     return {promoted: false, solverStatus: solved.status, reason: solved.reason || "remaining assignment is not proven feasible"};
   }

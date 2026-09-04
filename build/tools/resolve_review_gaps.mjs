@@ -48,6 +48,7 @@ const CANDIDATES_FILE = path.join(REVIEW, "candidates.json");
 const SHORTLIST_FILE = path.join(REVIEW, "shortlist.json");
 const MISSES_FILE = path.join(REVIEW, "misses.json");
 const SELECTIONS_FILE = path.join(REVIEW, "selections.json");
+const HISTORY_MANIFEST_FILE = path.join(ROOT, "assets", "history", "history_manifest.json");
 const PLAN_FILE = path.join(ROOT, "build", "media_plan.json");
 const read = (f, fallback) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return fallback; } };
 const fileSha256 = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -388,10 +389,15 @@ if (resolved.length) {
       // the exact global solver before leaving every survivor provisional; promote only when the
       // solver proves a complete assignment and every chosen row still has a full evidence payload.
       // A failed or incomplete proof remains the conservative INCOMPLETE checkpoint above.
+      const historyManifestDoc = read(HISTORY_MANIFEST_FILE, []);
+      const historyManifestRows = Array.isArray(historyManifestDoc)
+        ? historyManifestDoc
+        : (Array.isArray(historyManifestDoc?.assets) ? historyManifestDoc.assets : []);
       const reconciled = reconcileTerminalAssignment({
         candidateVerdicts: selectionsDoc.candidateVerdicts || {},
         provisionalSelections: rebased,
         orderedNames: selectedNames,
+        historyManifestRows,
       });
       if (reconciled.promoted) {
         selectionsDoc.items = reconciled.items;

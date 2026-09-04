@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {hydrateStoredSelectionEvidence, partialSelectionNeedsStoredHydration, reconcileTerminalAssignment} from "./lib/terminal_assignment.mjs";
+import {assignGlobally, buildReservedReuseOwners, semanticPassGraph} from "./lib/selection_graph.mjs";
 
 const verdict = (id, hash, score, selection = {}) => ({
   id,
@@ -104,6 +105,29 @@ const verdict = (id, hash, score, selection = {}) => ({
   });
   assert.equal(result.promoted, false, "an infeasible surviving graph remains provisional");
   assert.equal(result.solverStatus, "SEMANTIC_PASS_GRAPH_INFEASIBLE");
+}
+
+{
+  const orderedNames = ["beat-history-reserved"];
+  const candidateVerdicts = {
+    "beat-history-reserved": [verdict("shared", "sha256:reserved", 94)],
+  };
+  const historyManifestRows = [
+    {name: "old-a", candidateId: "old-a", fileSha256: "sha256:reserved"},
+    {name: "old-b", candidateId: "old-b", fileSha256: "sha256:reserved"},
+    {name: "old-c", candidateId: "old-c", fileSha256: "sha256:reserved"},
+  ];
+  const reservedReuseOwners = buildReservedReuseOwners(historyManifestRows, []);
+  const normal = assignGlobally(semanticPassGraph(candidateVerdicts, orderedNames), {reservedReuseOwners});
+  assert.equal(normal.status, "SEMANTIC_PASS_GRAPH_INFEASIBLE", "normal S15 assignment rejects a candidate whose content hash already has three history owners");
+  const terminal = reconcileTerminalAssignment({
+    orderedNames,
+    candidateVerdicts,
+    provisionalSelections: {"beat-history-reserved": {pick: "shared", candidateId: "shared"}},
+    historyManifestRows,
+  });
+  assert.equal(terminal.promoted, false, "terminal reconciliation must honor the same history-backed reserved reuse owners as normal S15");
+  assert.equal(terminal.solverStatus, "SEMANTIC_PASS_GRAPH_INFEASIBLE");
 }
 
 {
