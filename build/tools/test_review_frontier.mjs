@@ -9,6 +9,10 @@
 // expansion safe to run unattended: it spends ONLY on beats the solver genuinely dead-ended on, and
 // it never lets an unreviewed candidate act like a reviewed one.
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import crypto from "node:crypto";
 import { semanticPassGraph, assignGlobally } from "./lib/selection_graph.mjs";
 import {
   classifyCandidates, planExpansion, resolveByExpansion,
@@ -16,6 +20,7 @@ import {
   CANDIDATE_STATE, FRONTIER_STATUS, BUYABLE_STATES,
   MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS,
   classifyExpansionRequest, EXPANSION_REQUEST_STATE, sparseReviewScopeContains,
+  buildReviewIntentJournalUpdate, reviewIntentCarryByAllocation, mergeReviewIntentShortlist,
 } from "./lib/review_frontier.mjs";
 
 let failures = 0;
@@ -44,6 +49,88 @@ check("an exact sparse review scope never classifies an untouched beat as semant
   assert.equal(sparseReviewScopeContains("fresh", {frontierOnly:true, reviewNames:["fresh"]}), true);
   assert.equal(sparseReviewScopeContains("untouched", {frontierOnly:true, reviewNames:["fresh"]}), false);
   assert.equal(sparseReviewScopeContains("untouched", {frontierOnly:false, reviewNames:["fresh"]}), true);
+});
+check("exact review-intent journal preserves only hash-bound reachable pairs across candidate turnover",()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"review-intent-"));
+  try{
+    const source=path.join(root,"source.jpg"),artifact=path.join(root,"artifact.jpg");
+    fs.writeFileSync(source,"source-bytes");fs.writeFileSync(artifact,"artifact-bytes");
+    const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+    const batchHash="a".repeat(64);
+    const candidate={id:"fixture-local:one",provider:"fixture-local",providerId:"one",mediaType:"image",title:"one",downloadUrl:source,localPreview:path.relative(root,artifact),reviewEvidence:{batchHash,candidateId:"fixture-local:one",sourceSha256:sha(source),mediaSha256:sha(source),artifactSha256:sha(artifact)}};
+    const record={outcome:"selected",mediaType:"image",productionClass:"editorial",visualIntent:"one",mustShow:["one"],mustAvoid:["two"],candidates:[candidate]};
+    const sheet={schemaVersion:2,episode:fixtureEpisode,batchHash,items:{beat_one:record}};
+    const selections={batchHash,candidateVerdicts:{beat_one:[{id:candidate.id,contentHash:candidate.reviewEvidence.artifactSha256}]}};
+    const request={schemaVersion:1,episode:fixtureEpisode,batchHash,pairs:[{name:"beat_one",candidateId:candidate.id}]};
+    const journal=buildReviewIntentJournalUpdate({root,episode:fixtureEpisode,sheet,selections,request,now:"2026-09-05T00:00:00.000Z"});
+    assert.equal(journal.entries.length,1,"same allocation/candidate reached by verdict and frontier is journaled exactly once");
+    assert.deepEqual(journal.entries[0].capturedFrom,["candidate-verdict","frontier-request"]);
+    const carry=reviewIntentCarryByAllocation({root,sheet,journal});
+    assert.deepEqual(carry.get("beat_one"),[candidate.id]);
+    const foreign={...sheet,items:{beat_one:{...record,visualIntent:"changed",candidates:[candidate]}}};
+    assert.equal(reviewIntentCarryByAllocation({root,sheet:foreign,journal}).size,0,"semantic drift never carries prior review intent");
+    fs.writeFileSync(artifact,"drifted-artifact");
+    assert.equal(reviewIntentCarryByAllocation({root,sheet,journal}).size,0,"artifact byte drift never carries prior review intent");
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+check("review-intent integrity and verdict artifact identity fail closed",()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"review-intent-integrity-"));
+  try{
+    const source=path.join(root,"source.jpg"),artifact=path.join(root,"artifact.jpg");fs.writeFileSync(source,"s");fs.writeFileSync(artifact,"a");
+    const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),batchHash="e".repeat(64),candidateId="fixture-local:bound";
+    const candidate={id:candidateId,provider:"fixture-local",providerId:"bound",mediaType:"image",downloadUrl:source,localPreview:path.relative(root,artifact),reviewEvidence:{batchHash,candidateId,sourceSha256:sha(source),mediaSha256:sha(source),artifactSha256:sha(artifact)}};
+    const sheet={schemaVersion:2,episode:fixtureEpisode,batchHash,items:{beat:{outcome:"selected",mediaType:"image",visualIntent:"bound",mustShow:[],mustAvoid:[],candidates:[candidate]}}};
+    assert.throws(()=>buildReviewIntentJournalUpdate({root,episode:fixtureEpisode,sheet,selections:{batchHash,candidateVerdicts:{beat:[{id:candidateId,contentHash:"f".repeat(64)}]}}}),/stale verdict artifact identity/);
+    const journal=buildReviewIntentJournalUpdate({root,episode:fixtureEpisode,sheet,selections:{batchHash,candidateVerdicts:{beat:[{id:candidateId,contentHash:sha(artifact)}]}}});
+    const tampered=structuredClone(journal);tampered.entries[0].candidateId="fixture-local:forged";
+    assert.throws(()=>reviewIntentCarryByAllocation({root,sheet,journal:tampered}),/entry integrity check failed/);
+    assert.throws(()=>buildReviewIntentJournalUpdate({root,episode:fixtureEpisode,sheet,journal:tampered}),/entry integrity check failed/);
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+check("a current frontier cannot be destroyed before its exact S14 binding exists",()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"review-intent-unmaterialized-"));
+  try{
+    const batchHash="b".repeat(64),candidate={id:"fixture-local:missing",provider:"fixture-local",providerId:"missing",mediaType:"image"};
+    const sheet={schemaVersion:2,episode:fixtureEpisode,batchHash,items:{beat_one:{outcome:"selected",mediaType:"image",visualIntent:"missing",mustShow:[],mustAvoid:[],candidates:[candidate]}}};
+    const request={schemaVersion:1,episode:fixtureEpisode,batchHash,pairs:[{name:"beat_one",candidateId:candidate.id}]};
+    assert.throws(()=>buildReviewIntentJournalUpdate({root,episode:fixtureEpisode,sheet,request}),/MATERIALIZATION_REQUIRED beat_one\/fixture-local:missing/);
+    const stale={...request,batchHash:"c".repeat(64)};
+    assert.doesNotThrow(()=>buildReviewIntentJournalUpdate({root,episode:fixtureEpisode,sheet,request:stale}),"stale frontier is inert");
+    const foreign={...request,episode:foreignEpisode};
+    assert.throws(()=>buildReviewIntentJournalUpdate({root,episode:fixtureEpisode,sheet,request:foreign}),/invalid current frontier/);
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+check("the reproduced 50-pair boundary is 43 exact bound plus 7 materialization-gated, then all 50 are carryable",()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"review-intent-50-"));
+  try{
+    const source=path.join(root,"source.jpg"),artifact=path.join(root,"artifact.jpg");
+    fs.writeFileSync(source,"shared-source");fs.writeFileSync(artifact,"shared-artifact");
+    const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),batchHash="d".repeat(64);
+    const items={},candidateVerdicts={},frontierPairs=[];
+    for(let i=0;i<50;i+=1){
+      const allocationId=`beat_${String(i).padStart(2,"0")}`,candidateId=`fixture-local:c${i}`;
+      const candidate={id:candidateId,provider:"fixture-local",providerId:`c${i}`,mediaType:"image",title:`c${i}`,downloadUrl:source};
+      if(i<43){candidate.localPreview=path.relative(root,artifact);candidate.reviewEvidence={batchHash,candidateId,sourceSha256:sha(source),mediaSha256:sha(source),artifactSha256:sha(artifact)};candidateVerdicts[allocationId]=[{id:candidateId,contentHash:sha(artifact)}];}
+      else frontierPairs.push({name:allocationId,candidateId});
+      items[allocationId]={outcome:"selected",mediaType:"image",visualIntent:`intent ${i}`,mustShow:[`subject ${i}`],mustAvoid:[],candidates:[candidate]};
+    }
+    const sheet={schemaVersion:2,episode:fixtureEpisode,batchHash,items};
+    const first=buildReviewIntentJournalUpdate({root,episode:fixtureEpisode,sheet,selections:{batchHash,candidateVerdicts},now:"2026-09-05T00:00:00.000Z"});
+    assert.equal(first.entries.length,43,"the 43 exact source+artifact-bound pairs are persisted without inferred evidence");
+    const request={schemaVersion:1,episode:fixtureEpisode,batchHash,pairs:frontierPairs};
+    assert.throws(()=>buildReviewIntentJournalUpdate({root,episode:fixtureEpisode,sheet,request,journal:first}),/MATERIALIZATION_REQUIRED/,"the seven generation-only pairs cannot be invented before S14");
+    for(const {name,candidateId} of frontierPairs){const candidate=sheet.items[name].candidates[0];candidate.localPreview=path.relative(root,artifact);candidate.reviewEvidence={batchHash,candidateId,sourceSha256:sha(source),mediaSha256:sha(source),artifactSha256:sha(artifact)};}
+    const complete=buildReviewIntentJournalUpdate({root,episode:fixtureEpisode,sheet,request,journal:first,now:"2026-09-05T00:01:00.000Z"});
+    assert.equal(complete.entries.length,50,"after exact S14 bindings exist, the full reachable 50-pair union is persisted");
+    const carry=reviewIntentCarryByAllocation({root,sheet,journal:complete});
+    assert.equal([...carry.values()].reduce((sum,ids)=>sum+ids.length,0),50,"all 50 exact identities survive recandidate turnover without becoming verdicts");
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+check("bounded shortlist carry preserves the current initial frontier plus every exact intended pair without widening policy",()=>{
+  assert.deepEqual(mergeReviewIntentShortlist({baseIds:["a","b","c","d","e","f"],intendedIds:["c","g"],eligibleIds:["a","b","c","d","e","f","g"],maxWidth:7}),["a","b","c","g","d","e","f"]);
+  assert.throws(()=>mergeReviewIntentShortlist({baseIds:["a","b","c"],intendedIds:["d","e","f","g","h","i"],eligibleIds:["a","b","c","d","e","f","g","h","i"],maxWidth:7}),/exceeding the existing shortlist cap/);
 });
 
 // A miniature episode. Each beat carries its full candidate pool and whichever verdicts already
@@ -450,6 +537,32 @@ await checkAsync("a materialization-only round hands back instead of spinning, a
   assert.deepEqual(w.calls, ["materialize:b1<-u1"], "only the conflict-selected pair may be materialized");
   assert.equal(out.rounds, 0, "preparing bytes is not a completed semantic-review round");
   assert.equal(out.judgments, 0, "materialization-only exposure consumes no semantic-judgment budget");
+});
+
+await checkAsync("a mixed frontier hands off every selected unmaterialized pair before planning another generation", async () => {
+  let reviewedNow = false;
+  const calls = [];
+  const bindingBeats = [
+    {beat:"b1",deadEndCount:1,contestedHashes:[]},
+    {beat:"b2",deadEndCount:1,contestedHashes:[]},
+  ];
+  const solve = () => ({graph:[],schedulable:[],assignment:{status:"SEMANTIC_PASS_GRAPH_INFEASIBLE",bindingBeats}});
+  const poolOf = (name) => name === "b1"
+    ? [{id:"review-now",state:reviewedNow?CANDIDATE_STATE.REVIEWED_FAIL:CANDIDATE_STATE.UNREVIEWED_ELIGIBLE,relevance:80,contentIdentity:"sha256:B"}]
+    : [{id:"materialize-first",state:CANDIDATE_STATE.UNMATERIALIZED_ELIGIBLE,relevance:70,materializationRequired:true,contentIdentity:"sha256:C"}];
+  let planned = 0;
+  const out = await resolveByExpansion({
+    solve, poolOf, reviewedCountOf:(name)=>name==="b1"?(reviewedNow?4:3):3,
+    reviewPair:async(exposure)=>{
+      calls.push(`${exposure.materializationRequired?"materialize:":""}${exposure.beat}<-${exposure.candidateId}`);
+      if(!exposure.materializationRequired)reviewedNow=true;
+    },
+    onRound:()=>{planned+=1;},
+  });
+  assert.equal(planned,1,"a selected materialization request is a generation barrier");
+  assert.deepEqual(calls,["b1<-review-now","materialize:b2<-materialize-first"],"the materialized judgment may finish, but the pending pair is handed to S14 exactly once");
+  assert.equal(out.rounds,1,"the completed semantic judgment still counts against the existing bound");
+  assert.equal(out.judgments,1,"materialization itself still consumes no semantic budget");
 });
 
 await checkAsync("a deterministically ineligible candidate is never offered, however relevant it looks", async () => {

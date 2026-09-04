@@ -21,10 +21,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { requireStageContext } from "./lib/stage_context.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
-import { MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
+import { MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX_LIKELY_MISS } from "./lib/review.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { ensureFreshRelevance, candidateRelevanceForRecord } from "./lib/relevance_derivation.mjs";
 import { computeBatchHash } from "./lib/batch_hash.mjs";
+import { REVIEW_FRONTIER_INTENT_FILE, reviewIntentCarryByAllocation, mergeReviewIntentShortlist } from "./lib/review_frontier.mjs";
 import { createLocalCandidateAnalyzer } from "./lib/local_candidate_analysis.mjs";
 import { GEMINI_EMBEDDING_MODEL, rankCandidates } from "./lib/gemini_embedding.mjs";
 
@@ -196,7 +197,7 @@ function findAssignment(beats) {
   return { feasible: ok, assignment: assigned, blockers };
 }
 
-function shortlistFor(beats, backbone, embeddingByBeat = new Map()) {
+function shortlistFor(beats, backbone, embeddingByBeat = new Map(), reviewIntentByBeat = new Map()) {
   const exposure = new Map();
   const out = {};
   const detail = {};
@@ -266,6 +267,18 @@ function shortlistFor(beats, backbone, embeddingByBeat = new Map()) {
       add(entry, "alternative");
     }
 
+    const baseChosen = [...chosen];
+    const intendedIds = reviewIntentByBeat.get(beat.name) || [];
+    const eligibleIds = beat.eligible.map(candidate => candidate.id).filter(Boolean);
+    const mergedIds = mergeReviewIntentShortlist({baseIds:baseChosen.map(row=>row.candidate.id),intendedIds,eligibleIds,maxWidth:SHORTLIST_MAX_LIKELY_MISS});
+    const existingById = new Map(baseChosen.map(row => [row.candidate.id,row]));
+    const eligibleById = new Map(beat.eligible.map(candidate => [candidate.id,candidate]));
+    chosen.splice(0,chosen.length,...mergedIds.map(id => {
+      const existing = existingById.get(id); if(existing) return existing;
+      const candidate = eligibleById.get(id);
+      return {candidate,relevance:candidateRelevanceForRecord(beat.record,candidate),priorExposure:exposure.get(candidateAssetKey(candidate))||0,role:"preserved-review-intent"};
+    }));
+
     out[beat.name] = chosen.map((c) => c.candidate.id);
     detail[beat.name] = {
       mediaType: beat.record.mediaType,
@@ -282,7 +295,9 @@ function shortlistFor(beats, backbone, embeddingByBeat = new Map()) {
         embeddingScore: Number.isFinite(c.candidate.embeddingScore) ? c.candidate.embeddingScore : null,
         priorExposure: c.priorExposure,
         role: c.role,
-        reason: c.role === "feasible-backbone"
+        reason: c.role === "preserved-review-intent"
+          ? "exact current semantic/source/artifact identity was already scheduled for bounded review before candidate turnover"
+          : c.role === "feasible-backbone"
           ? "carries a globally feasible assignment through review -- reuse and gap are whole-video constraints that per-beat ranking cannot satisfy"
           : c.relevance > 0
             ? (c.priorExposure ? "subject match, already exposed elsewhere this episode" : "strong subject match")
@@ -302,6 +317,9 @@ async function main() {
   if (!fs.existsSync(CANDIDATES)) throw new Error(`no candidate sheet at ${rel(CANDIDATES)} -- run the candidates stage first.`);
   const sheet = JSON.parse(fs.readFileSync(CANDIDATES, "utf8"));
   if (sheet.batchHash !== computeBatchHash(sheet)) throw new Error("candidates.json immutable batchHash is stale or tampered; rerun the canonical S12 producer");
+  const reviewIntentFile=path.join(REVIEW_DIR,REVIEW_FRONTIER_INTENT_FILE);
+  const reviewIntentJournal=fs.existsSync(reviewIntentFile)?JSON.parse(fs.readFileSync(reviewIntentFile,"utf8")):null;
+  const reviewIntentByBeat=reviewIntentCarryByAllocation({root:ROOT,sheet,journal:reviewIntentJournal});
   // FRESH RELEVANCE BEFORE ANYTHING RANKS ON IT (2026-08-08). relevanceScore is frozen into
   // candidates.json at fetch time and deliberately excluded from batchHash, so a corrected relevance
   // ALGORITHM leaves the stored numbers untouched and this ranking would silently use the old ones.
@@ -343,7 +361,7 @@ async function main() {
     return;
   }
 
-  const { shortlist, detail, exposure } = shortlistFor(beats, assignment, embedding.byBeat);
+  const { shortlist, detail, exposure } = shortlistFor(beats, assignment, embedding.byBeat, reviewIntentByBeat);
   const perBeat = Object.values(shortlist).map((v) => v.length);
   const repeated = [...exposure.entries()].sort((a, b) => b[1] - a[1])[0];
   fs.writeFileSync(SHORTLIST, `${JSON.stringify({

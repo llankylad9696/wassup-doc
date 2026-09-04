@@ -8,6 +8,7 @@ import { MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX, SHORTLIST_MAX_LIKELY_MIS
 // reviewed candidate that scored. Same single definition every downstream stage uses.
 import { disqualify } from './lib/candidate_eligibility.mjs';
 import { candidateRelevanceForRecord } from './lib/relevance_derivation.mjs';
+import { REVIEW_FRONTIER_INTENT_FILE, reviewIntentCarryByAllocation, mergeReviewIntentShortlist } from './lib/review_frontier.mjs';
 const file='assets/history/_review/candidates.json';
 const out='assets/history/_review/shortlist.json';
 const gapsFile='assets/history/_review/shortlist_gaps.json';
@@ -27,6 +28,9 @@ if(fs.existsSync(triageFile)){
   }catch{/* ignore unreadable/stale triage file, fall back to untriaged ordering */}
 }
 const data=JSON.parse(fs.readFileSync(file,'utf8')); const items={};
+const reviewIntentFile='assets/history/_review/'+REVIEW_FRONTIER_INTENT_FILE;
+const reviewIntentJournal=fs.existsSync(reviewIntentFile)?JSON.parse(fs.readFileSync(reviewIntentFile,'utf8')):null;
+const reviewIntentByBeat=reviewIntentCarryByAllocation({root:process.cwd(),sheet:data,journal:reviewIntentJournal});
 // FIX (2026-07-29, user-directed -- "fix the convergence... dynamically"): the prior version only
 // deduped the PRIMARY pick across beats; comparison slots deliberately repeated the same top-ranked
 // generic candidates (comment: "applying uniqueness to every comparison exhausted the pool and
@@ -127,7 +131,11 @@ for(const [name,record] of Object.entries(data.items)){
   if(deduped.length && unclaimed.length < Math.min(limit, deduped.length)){
     gaps.push({name, distinctCandidates: deduped.length, unclaimedCandidates: unclaimed.length, needed: limit});
   }
-  const picks = pool.slice(0, limit).map(candidate=>candidate.id);
+  const basePicks = pool.slice(0, limit).map(candidate=>candidate.id);
+  const picks = mergeReviewIntentShortlist({
+    baseIds:basePicks, intendedIds:reviewIntentByBeat.get(name)||[], eligibleIds:deduped.map(candidate=>candidate.id),
+    maxWidth:likelyMiss?SHORTLIST_MAX_LIKELY_MISS:SHORTLIST_MAX,
+  });
   for(const id of picks) claimedOwners.set(id, [...(claimedOwners.get(id)||[]), {name, position}]);
   items[name]=picks;
   if(candidates.length&&items[name].length===0)throw new Error(`${name}: candidates exist but no stable candidate IDs can be shortlisted`);
