@@ -151,8 +151,12 @@ const providers = read("build/tools/lib/provider_clients.mjs");
 if (!providers.includes("word-coordinates-service") || !providers.includes("alto[_-]?xml")) {
   fail.push("Library of Congress adapter does not reject ALTO word-coordinate pseudo-images");
 }
-for (const token of ["selected.mediaType !== record.mediaType", "relevanceOverride", "does not cover the full"]) {
+for (const token of ["candidateMediaTypeCompatibilityError", "relevanceOverride", "does not cover the full"]) {
   if (!fetcher.includes(token)) fail.push(`media apply producer lacks ${token}`);
+}
+const candidateEligibility = read("build/tools/lib/candidate_eligibility.mjs");
+for (const token of ["fallback.scope === \"review-quality-gap\"", "mediaTypeFallbackLadder(required).includes(actual)", "-mediatype-fallback-${actual}"]) {
+  if (!candidateEligibility.includes(token)) fail.push(`media apply compatibility guard lacks exact bounded fallback token ${token}`);
 }
 // EPISODE NEUTRALITY SWEEP (2026-07-27, widened per task P3b). Every previous version of this
 // check only scanned 4 named files. A hardcoded EP001 literal anywhere in build/tools/**/*.mjs or
