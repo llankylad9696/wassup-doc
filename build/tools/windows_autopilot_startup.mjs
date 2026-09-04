@@ -6,6 +6,8 @@ import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 
 export const WINDOWS_STARTUP_CONTRACT_VERSION = 1;
+export const WINDOWS_STARTUP_EVENT_LOG = "Microsoft-Windows-TaskScheduler/Operational";
+export const WINDOWS_STARTUP_EVENT_LOG_OWNERSHIP = "build/runtime/host_start_eventlog_ownership.json";
 export const EXPECTED_AUTOPILOT_SCRIPT = "node build/tools/stage_runner.mjs production-autopilot --next \"persistent supervisor reconciles the next job\" -- node build/tools/autopilot.mjs";
 const TASK_PREFIX = "WassupDoc-Autopilot";
 const SHA40 = /^[a-f0-9]{40}$/i;
@@ -225,6 +227,7 @@ export function classifyStartupTaskSnapshot(spec, snapshot) {
   if (snapshot?.trigger?.kind !== "AtLogOn" || snapshot?.trigger?.userScoped !== true) drift.push("trigger");
   if (snapshot?.principal?.logonType !== "Interactive" || snapshot?.principal?.runLevel !== "Limited" || snapshot?.principal?.currentUser !== true) drift.push("principal");
   if (snapshot?.settings?.multipleInstances !== "IgnoreNew" || snapshot?.settings?.startWhenAvailable !== true || snapshot?.settings?.executionTimeLimit !== "PT0S" || snapshot?.settings?.disallowStartIfOnBatteries !== false || snapshot?.settings?.stopIfGoingOnBatteries !== false) drift.push("settings");
+  if (snapshot?.eventLog?.name !== WINDOWS_STARTUP_EVENT_LOG || snapshot?.eventLog?.available !== true || snapshot?.eventLog?.enabled !== true || snapshot?.eventLog?.ownershipValid === false) drift.push("eventLog");
   return {installed:true, owned, healthy:owned && drift.length === 0, drift};
 }
 

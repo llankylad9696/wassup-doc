@@ -16,6 +16,7 @@ $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
 $currentSid = $identity.User.Value
 $currentName = $identity.Name
 $taskPath = '\'
+$eventLogName = 'Microsoft-Windows-TaskScheduler/Operational'
 
 function Write-Result([object]$Value) {
   $Value | ConvertTo-Json -Depth 8 -Compress
@@ -47,9 +48,74 @@ function Quote-TaskArg([string]$Value) {
   return '"' + $Value + '"'
 }
 
+function Get-EventLogOwnership {
+  if (-not (Test-Path -LiteralPath $ownershipMarker -PathType Leaf)) { return [ordered]@{present=$false;valid=$true;doc=$null} }
+  try { $doc = Get-Content -LiteralPath $ownershipMarker -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
+  catch { return [ordered]@{present=$true;valid=$false;doc=$null} }
+  $valid = $doc.schemaVersion -eq 1 -and $doc.kind -eq 'windows-task-scheduler-operational-log-ownership' -and
+    [string]$doc.workspaceId -eq $WorkspaceId -and [string]$doc.taskName -eq $TaskName -and
+    [string]$doc.eventLogName -eq $eventLogName -and $doc.previousEnabled -eq $false
+  return [ordered]@{present=$true;valid=[bool]$valid;doc=$doc}
+}
+
+function Get-StartupEventLogSnapshot {
+  $ownership = Get-EventLogOwnership
+  $available = $false; $enabled = $false
+  try { $config = Get-WinEvent -ListLog $eventLogName -ErrorAction Stop; $available=$true; $enabled=[bool]$config.IsEnabled } catch {}
+  return [ordered]@{
+    name=$eventLogName; available=$available; enabled=$enabled
+    ownershipMarker=$ownershipMarker; ownershipPresent=[bool]$ownership.present; ownershipValid=[bool]$ownership.valid
+    ownedByStartup=([bool]$ownership.present -and [bool]$ownership.valid)
+  }
+}
+
+function Write-EventLogOwnership {
+  $parent = Split-Path -Parent $ownershipMarker
+  New-Item -ItemType Directory -Path $parent -Force | Out-Null
+  $doc = [ordered]@{schemaVersion=1;kind='windows-task-scheduler-operational-log-ownership';workspaceId=$WorkspaceId;taskName=$TaskName;eventLogName=$eventLogName;previousEnabled=$false}
+  $json = $doc | ConvertTo-Json -Depth 4 -Compress
+  $utf8 = New-Object System.Text.UTF8Encoding($false)
+  $stream = New-Object System.IO.FileStream($ownershipMarker,[System.IO.FileMode]::CreateNew,[System.IO.FileAccess]::Write,[System.IO.FileShare]::None)
+  try { $writer = New-Object System.IO.StreamWriter($stream,$utf8); try { $writer.Write($json); $writer.Write("`n"); $writer.Flush() } finally { $writer.Dispose() } } finally { if($null-ne$stream){$stream.Dispose()} }
+}
+
+function Set-StartupEventLogEnabled([bool]$Enabled) {
+  $config = Get-WinEvent -ListLog $eventLogName -ErrorAction Stop
+  $config.IsEnabled = $Enabled
+  $config.SaveChanges()
+  $verify = Get-WinEvent -ListLog $eventLogName -ErrorAction Stop
+  if ([bool]$verify.IsEnabled -ne $Enabled) { throw "Task Scheduler Operational event log state did not persist" }
+}
+
+function Ensure-StartupEventLog {
+  $snapshot = Get-StartupEventLogSnapshot
+  if (-not $snapshot.available) { throw 'Task Scheduler Operational event log is unavailable; startup provenance cannot be installed' }
+  if (-not $snapshot.ownershipValid) { throw 'startup event-log ownership marker is invalid; refusing provenance-channel mutation' }
+  if ($snapshot.enabled) { return Get-StartupEventLogSnapshot }
+  if (-not $snapshot.ownershipPresent) { Write-EventLogOwnership }
+  try { Set-StartupEventLogEnabled $true }
+  catch {
+    $ownership = Get-EventLogOwnership
+    if ($ownership.present -and $ownership.valid -and -not (Get-OwnedTask)) { Remove-Item -LiteralPath $ownershipMarker -Force -ErrorAction SilentlyContinue }
+    throw
+  }
+  return Get-StartupEventLogSnapshot
+}
+
+function Restore-StartupEventLogIfOwned {
+  $ownership = Get-EventLogOwnership
+  if (-not $ownership.valid) { throw 'startup event-log ownership marker is invalid; refusing provenance-channel cleanup' }
+  if (-not $ownership.present) { return Get-StartupEventLogSnapshot }
+  $snapshot = Get-StartupEventLogSnapshot
+  if ($snapshot.available -and $snapshot.enabled) { Set-StartupEventLogEnabled $false }
+  Remove-Item -LiteralPath $ownershipMarker -Force -ErrorAction Stop
+  return Get-StartupEventLogSnapshot
+}
+
 if ([string]::IsNullOrWhiteSpace($Workspace) -or $Workspace.StartsWith('\\') -or -not [IO.Path]::IsPathRooted($Workspace)) { throw 'startup workspace must be an absolute local Windows path' }
 if (-not (Test-Path -LiteralPath $Workspace -PathType Container)) { throw 'startup workspace does not exist' }
 $canonicalWorkspace = (Resolve-Path -LiteralPath $Workspace).Path.TrimEnd('\')
+$ownershipMarker = Join-Path $canonicalWorkspace 'build\runtime\host_start_eventlog_ownership.json'
 if (-not (Same-Path $canonicalWorkspace $Workspace)) { throw 'startup workspace resolves through a reparse/foreign path' }
 $sha = [Security.Cryptography.SHA256]::Create()
 try {
@@ -77,7 +143,7 @@ $reconstructedActionArguments = @(
 if ($ExpectedActionArguments -ne $reconstructedActionArguments) { throw 'scheduled action arguments do not match the canonical hidden launcher contract' }
 
 function Get-Snapshot([object]$Task) {
-  if ($null -eq $Task) { return [ordered]@{ installed = $false; taskName = $TaskName } }
+  if ($null -eq $Task) { return [ordered]@{ installed = $false; taskName = $TaskName; eventLog = (Get-StartupEventLogSnapshot) } }
   $actions = @($Task.Actions)
   $triggers = @($Task.Triggers)
   $action = if ($actions.Count -eq 1) { $actions[0] } else { $null }
@@ -112,10 +178,11 @@ function Get-Snapshot([object]$Task) {
     lastTaskResult = if ($null -ne $info) { $info.LastTaskResult } else { $null }
     nextRunTime = if ($null -ne $info -and $info.NextRunTime.Year -gt 1) { $info.NextRunTime.ToString('o') } else { $null }
     missedRuns = if ($null -ne $info) { $info.NumberOfMissedRuns } else { $null }
+    eventLog = Get-StartupEventLogSnapshot
   }
 }
 
-function Test-Healthy([object]$Snapshot) {
+function Test-TaskContractHealthy([object]$Snapshot) {
   if (-not $Snapshot.installed) { return $false }
   return $Snapshot.description -eq $Description -and
     $Snapshot.actionCount -eq 1 -and
@@ -129,6 +196,9 @@ function Test-Healthy([object]$Snapshot) {
     $Snapshot.settings.executionTimeLimit -eq 'PT0S' -and
     $Snapshot.settings.disallowStartIfOnBatteries -eq $false -and $Snapshot.settings.stopIfGoingOnBatteries -eq $false
 }
+function Test-Healthy([object]$Snapshot) {
+  return (Test-TaskContractHealthy $Snapshot) -and $Snapshot.eventLog.name -eq $eventLogName -and $Snapshot.eventLog.available -eq $true -and $Snapshot.eventLog.enabled -eq $true -and $Snapshot.eventLog.ownershipValid -eq $true
+}
 
 $existing = Get-OwnedTask
 $snapshot = Get-Snapshot $existing
@@ -141,26 +211,31 @@ if ($Operation -eq 'status') {
 }
 
 if ($Operation -eq 'uninstall') {
-  if (-not $snapshot.installed) { Write-Result ([ordered]@{installed=$false; status='not-installed'; taskName=$TaskName}); exit 0 }
-  if ($snapshot.description -ne $Description -or $snapshot.principal.currentUser -ne $true) {
-    throw "refusing to uninstall a foreign Task Scheduler entry named $TaskName"
+  $ownership = Get-EventLogOwnership
+  if (-not $ownership.valid) { throw 'startup event-log ownership marker is invalid; refusing uninstall cleanup' }
+  if ($snapshot.installed) {
+    if ($snapshot.description -ne $Description -or $snapshot.principal.currentUser -ne $true) { throw "refusing to uninstall a foreign Task Scheduler entry named $TaskName" }
+    $recheck = Get-Snapshot (Get-OwnedTask)
+    if (-not $recheck.installed -or $recheck.description -ne $Description -or $recheck.principal.currentUser -ne $true) { throw "startup task ownership changed during uninstall; refusing deletion" }
+    Unregister-ScheduledTask -TaskPath $taskPath -TaskName $TaskName -Confirm:$false -ErrorAction Stop
   }
-  $recheck = Get-Snapshot (Get-OwnedTask)
-  if (-not $recheck.installed -or $recheck.description -ne $Description -or $recheck.principal.currentUser -ne $true) {
-    throw "startup task ownership changed during uninstall; refusing deletion"
-  }
-  Unregister-ScheduledTask -TaskPath $taskPath -TaskName $TaskName -Confirm:$false -ErrorAction Stop
-  Write-Result ([ordered]@{installed=$false; status='uninstalled'; taskName=$TaskName})
+  $eventLog = Restore-StartupEventLogIfOwned
+  Write-Result ([ordered]@{installed=$false; status=if($snapshot.installed){'uninstalled'}else{'not-installed'}; taskName=$TaskName; eventLog=$eventLog})
   exit 0
 }
 
 if ($snapshot.installed) {
-  if (Test-Healthy $snapshot) { $snapshot['owned']=$true; $snapshot['healthy']=$true; $snapshot['status']='already-installed'; Write-Result $snapshot; exit 0 }
-  if ($snapshot.description -ne $Description -or $snapshot.principal.currentUser -ne $true) {
-    throw "refusing to overwrite a foreign Task Scheduler entry named $TaskName"
+  if (-not (Test-TaskContractHealthy $snapshot)) {
+    if ($snapshot.description -ne $Description -or $snapshot.principal.currentUser -ne $true) { throw "refusing to overwrite a foreign Task Scheduler entry named $TaskName" }
+    throw "repo-owned startup task exists but its contract drifted; inspect status and uninstall explicitly before reinstalling"
   }
-  throw "repo-owned startup task exists but its contract drifted; inspect status and uninstall explicitly before reinstalling"
+  Ensure-StartupEventLog | Out-Null
+  $snapshot = Get-Snapshot (Get-OwnedTask)
+  if (-not (Test-Healthy $snapshot)) { throw 'repo-owned startup task could not establish the required Task Scheduler Operational provenance channel' }
+  $snapshot['owned']=$true; $snapshot['healthy']=$true; $snapshot['status']='already-installed'; Write-Result $snapshot; exit 0
 }
+
+Ensure-StartupEventLog | Out-Null
 
 $action = New-ScheduledTaskAction -Execute $PowerShellPath -Argument $ExpectedActionArguments -WorkingDirectory $Workspace
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $currentSid
@@ -171,7 +246,12 @@ try {
   Register-ScheduledTask -TaskPath $taskPath -TaskName $TaskName -InputObject $definition -ErrorAction Stop | Out-Null
 } catch {
   $raced = Get-Snapshot (Get-OwnedTask)
-  if (Test-Healthy $raced) { $raced['owned']=$true; $raced['healthy']=$true; $raced['status']='already-installed'; Write-Result $raced; exit 0 }
+  if (Test-TaskContractHealthy $raced) {
+    Ensure-StartupEventLog | Out-Null
+    $raced = Get-Snapshot (Get-OwnedTask)
+    if (Test-Healthy $raced) { $raced['owned']=$true; $raced['healthy']=$true; $raced['status']='already-installed'; Write-Result $raced; exit 0 }
+  }
+  if (-not (Get-OwnedTask)) { try { Restore-StartupEventLogIfOwned | Out-Null } catch {} }
   throw
 }
 $created = Get-Snapshot (Get-OwnedTask)
