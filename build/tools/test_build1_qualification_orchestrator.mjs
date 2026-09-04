@@ -50,6 +50,47 @@ const writeJson = (file, value) => {
 
 assert.equal(MAX_QUALIFICATION_MATERIALIZATION_GENERATIONS, MAX_EXPANSION_ROUNDS, "Phase1 materialization generation bound must stay tied to the semantic frontier round bound");
 
+// After a sealed sparse materialization review is consumed, S15 may legitimately compile a
+// fresh exact successor DAG. Qualification must stop at that durable same-boundary rebind so the
+// successor runs in a fresh child; otherwise runBoundedCanary keeps executing in the same child
+// and can collapse the exact handoff into a later generic media-review failure.
+{
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-s15-successor-handoff-"));
+  try {
+    let calls = 0;
+    const state = {status: "claimed", lastProgressStage: "S14", marker: "before-successor"};
+    const stage = {id: "S15"};
+    const supervisor = {
+      root: tempRoot,
+      inspectBoundary: () => ({
+        boundary: stage,
+        stage,
+        job: {jobId: "fixture-successor", episode: "EP901", state: JSON.parse(JSON.stringify(state))},
+        map: {stages: [stage]},
+      }),
+      run: () => {
+        calls += 1;
+        if (calls === 1) {
+          state.marker = "successor-rebound";
+          state.terminalRecovery = {reason: "bounded S15 exact recovery continuation", recoveryContract: "s15-exact-recovery-continuation-v1", recoveryToken: "successor-token"};
+          return {status: "progressed", stage: "S15", nextStage: "S15", reason: "typed-review-successor-rebound", recoveryToken: "successor-token"};
+        }
+        state.status = "failed-nonretryable";
+        state.failure = {classification: "nonretryable", stage: "S15", message: "media:review:llm exit: exit 1"};
+        return {status: "failed-nonretryable"};
+      },
+    };
+    const result = runBoundedCanary({supervisor, maxStages: 30, materializationRecoveryHandoff: true});
+    assert.equal(result.status, "no-progress", "qualification successor rebound must become a process handoff, not a later generic failure");
+    assert.equal(result.reason, "unchanged-boundary");
+    assert.equal(result.result?.reason, "typed-review-successor-rebound");
+    assert.equal(result.result?.recoveryToken, "successor-token");
+    assert.equal(calls, 1, "qualification handoff must stop before the successor DAG is executed in the same child");
+  } finally {
+    fs.rmSync(tempRoot, {recursive: true, force: true});
+  }
+}
+
 assert.deepEqual(
   qualificationGitArgs(["worktree", "add", "--detach", "C:\\fixture", "a".repeat(40)], {platform:"win32"}),
   ["-c", "core.longpaths=true", "worktree", "add", "--detach", "C:\\fixture", "a".repeat(40)],
@@ -616,6 +657,79 @@ function fakeIncompleteMaterializationFollowup({workspace, row, processToken, pr
   return {status: 1, signal: null, stdout: "exact sparse review consumed; full graph still incomplete", stderr: "", pid: processId, startedAtMs: Date.now(), finishedAtMs: Date.now()};
 }
 
+function fakeSuccessorMaterializationFollowup({workspace, row, processToken, processId, recoveryToken = "successor-recovery-token", receiptRecoveryToken = recoveryToken}) {
+  const seed = JSON.parse(fs.readFileSync(path.join(workspace.root, QUAL_ROOT, row.id, "seed-receipt.json"), "utf8"));
+  const jobFile = path.join(workspace.root, "production/jobs", seed.jobId, "job.json");
+  const job = JSON.parse(fs.readFileSync(jobFile, "utf8"));
+  const materialization = job.state?.materializationRecovery;
+  assert.equal(materialization?.reviewPending, true, "successor fixture starts from the exact pending materialization seal");
+  fs.rmSync(path.join(workspace.root, "assets/history/_review/typed_frontier_review.json"), {force: true});
+  const batchHash = "9".repeat(64), recoveryId = "S15R-EP901-successor-fixture", frontierDigest = "8".repeat(64);
+  const manifestRel = "assets/history/_review/typed_review_gap_recovery.successor.json";
+  const manifestFile = writeJson(path.join(workspace.root, manifestRel), {
+    schemaVersion: 1,
+    kind: "s15-exact-recovery-continuation",
+    status: "prepared",
+    episode: row.canonicalEpisode,
+    stage: "S15",
+    recoveryId,
+    recoveryToken,
+    frontierDigest,
+    batchHash,
+  });
+  const manifestSha256 = sha(manifestFile), successorCompiledAt = new Date().toISOString();
+  const exhaustedFailure = {
+    classification: "review-resourcing-exhausted",
+    stage: "S15",
+    message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld",
+    batchHash,
+    recordedAt: successorCompiledAt,
+    engineContract: {commit: "a".repeat(40)},
+  };
+  const failureFingerprint = crypto.createHash("sha256").update(JSON.stringify(exhaustedFailure)).digest("hex");
+  job.state = {
+    ...job.state,
+    status: "claimed",
+    failure: null,
+    failureHistory: [exhaustedFailure],
+    lastProgressStage: "S14",
+    materializationRecovery: {...materialization, reviewPending: false, consumedAt: new Date().toISOString()},
+    terminalRecovery: {
+      attemptedAt: successorCompiledAt,
+      stage: "S15",
+      reason: "bounded S15 exact recovery continuation",
+      recoveryContract: "s15-exact-recovery-continuation-v1",
+      authorityCommit: "a".repeat(40),
+      failureEngineCommit: "a".repeat(40),
+      failureFingerprint,
+      manifestPath: manifestRel,
+      manifestSha256,
+      recoveryId,
+      recoveryToken,
+      frontierDigest,
+      batchHash,
+    },
+    terminalRecoveryProgress: {stage: "S15", successorCompiledAt, manifestPath: manifestRel, manifestSha256, recoveryId, recoveryToken, frontierDigest},
+  };
+  writeJson(jobFile, job);
+  const executionFile = path.join(workspace.root, QUAL_ROOT, row.id, "execution-receipt.json");
+  writeJson(executionFile, {
+    schemaVersion: 1,
+    campaignId: campaign.campaignId,
+    campaignEpisodeId: row.id,
+    canonicalEpisode: row.canonicalEpisode,
+    processToken,
+    processId,
+    gitHead: "a".repeat(40),
+    exitCode: 1,
+    status: "FAILED",
+    canaryOutcome: {status: "no-progress", lastProgressStage: "S15", nextStage: "S15", reason: "unchanged-boundary",
+      result: {status: "progressed", stage: "S15", nextStage: "S15", reason: "typed-review-successor-rebound", recoveryToken: receiptRecoveryToken}},
+    terminalCompletion: {ok: false, reason: "runner-exit-nonzero"},
+  });
+  return {status: 1, signal: null, stdout: "exact sparse review compiled a successor S15 DAG", stderr: "", pid: processId, startedAtMs: Date.now(), finishedAtMs: Date.now()};
+}
+
 function fakeMaterializationBoundary({workspace, row, processToken, processId, name, candidateId, requestedAt}) {
   const seed = JSON.parse(fs.readFileSync(path.join(workspace.root, QUAL_ROOT, row.id, "seed-receipt.json"), "utf8"));
   const jobFile = path.join(workspace.root, "production/jobs", seed.jobId, "job.json");
@@ -822,6 +936,55 @@ assert.throws(() => qualificationTemporalOverlapProof([
     const continuation = result.receipt.sequential[0].materializationContinuation;
     assert.equal(continuation.generations.length, 1);
     assert.notEqual(continuation.generations[0].continuationProcessToken, continuation.generations[0].ordinaryResumeProcessToken);
+  } finally { fs.rmSync(tempRoot, {recursive: true, force: true}); }
+}
+
+// A consumed sparse review can also compile a fresh exact S15 successor DAG instead of becoming
+// immediately failed-nonretryable. That durable rebound is itself the qualification process
+// boundary: the successor DAG must execute only in a third, ordinary fresh child.
+{
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-orchestrator-materialization-successor-resume-"));
+  const harness = fakeHarness(tempRoot, {materializationEpisode: "EP901"});
+  let ep901Runs = 0;
+  const tokens = [];
+  const runner = async args => {
+    if (args.row.canonicalEpisode === "EP901" && !args.stopBefore && !args.env.BUILD1_QUALIFICATION_FAULT) {
+      ep901Runs += 1;
+      tokens.push(args.processToken);
+      if (ep901Runs === 2) return fakeSuccessorMaterializationFollowup({...args, processId: 8892});
+    }
+    return harness.campaignRunner(args);
+  };
+  try {
+    const result = await orchestratePhase1Qualification({root: ROOT, campaign, map, runId: "unit-materialization-successor-resume", outputRoot: path.join(tempRoot, "receipts"),
+      resolveHead: () => "a".repeat(40), workspaceFactory: harness.workspaceFactory, seedWorkspace: harness.seedWorkspace, campaignRunner: runner});
+    assert.equal(result.receipt.status, "PASS");
+    assert.equal(ep901Runs, 3, "materialize -> exact successor rebound -> fresh ordinary S15 completion requires three distinct children");
+    assert.equal(new Set(tokens).size, 3, "successor rebound and ordinary resume must each receive a fresh process token");
+    const generation = result.receipt.sequential[0].materializationContinuation.generations[0];
+    assert.notEqual(generation.continuationProcessToken, generation.ordinaryResumeProcessToken);
+    assert.equal(generation.sparseIncompleteReceipt != null, true, "successor rebound receipt is immutably retained before ordinary resume overwrites it");
+  } finally { fs.rmSync(tempRoot, {recursive: true, force: true}); }
+}
+
+// The successor branch is not a reason-string exception. A receipt whose rebound token does not
+// match the durable exact continuation identity must fail closed before the ordinary child starts.
+{
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-orchestrator-materialization-successor-forged-"));
+  const harness = fakeHarness(tempRoot, {materializationEpisode: "EP901"});
+  let ep901Runs = 0;
+  const runner = async args => {
+    if (args.row.canonicalEpisode === "EP901" && !args.stopBefore && !args.env.BUILD1_QUALIFICATION_FAULT) {
+      ep901Runs += 1;
+      if (ep901Runs === 2) return fakeSuccessorMaterializationFollowup({...args, processId: 8893, receiptRecoveryToken: "forged-successor-token"});
+    }
+    return harness.campaignRunner(args);
+  };
+  try {
+    await assert.rejects(() => orchestratePhase1Qualification({root: ROOT, campaign, map, runId: "unit-materialization-successor-forged",
+      outputRoot: path.join(tempRoot, "receipts"), resolveHead: () => "a".repeat(40), workspaceFactory: harness.workspaceFactory,
+      seedWorkspace: harness.seedWorkspace, campaignRunner: runner}), /materialization sparse successor did not preserve the exact S15 continuation identity/);
+    assert.equal(ep901Runs, 2, "forged successor identity is rejected before an ordinary S15 resume child launches");
   } finally { fs.rmSync(tempRoot, {recursive: true, force: true}); }
 }
 

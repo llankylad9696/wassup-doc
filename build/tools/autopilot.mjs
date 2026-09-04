@@ -146,7 +146,9 @@ export function runBoundedCanary({supervisor, stopBefore=null, maxStages=Number.
       // Default/production behavior intentionally keeps durable same-boundary recovery inside
       // this child. Phase1 qualification may request a process boundary only after the supervisor
       // has durably persisted an S14 materialization recovery while the canonical boundary stays S15.
-      if (materializationRecoveryHandoff === true && result?.materializationRecovery === true) {
+      const exactS15SuccessorHandoff = result?.status === "progressed" && result?.stage === "S15" && result?.nextStage === "S15" &&
+        result?.reason === "typed-review-successor-rebound" && typeof result?.recoveryToken === "string" && result.recoveryToken.length > 0;
+      if (materializationRecoveryHandoff === true && (result?.materializationRecovery === true || exactS15SuccessorHandoff)) {
         return output("no-progress", after || before, "unchanged-boundary", result);
       }
       continue;

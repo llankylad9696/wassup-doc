@@ -26,6 +26,7 @@ import {
 import { reconcileWorkflowResumeCursor, WORKFLOW_RESUME_CHECKPOINT_KIND } from "./lib/workflow_resume_cursor.mjs";
 import { reconcileWorkOrders } from "./lib/work_orders.mjs";
 import { MAX_EXPANSION_ROUNDS } from "./lib/review_frontier.mjs";
+import { S15_EXACT_CONTINUATION_CONTRACT, S15_EXACT_CONTINUATION_REASON } from "./lib/s15_recovery_activation.mjs";
 
 const ROOT = process.cwd();
 const CAMPAIGN_FILE = "BUILD1_QUALIFICATION_CAMPAIGN.json";
@@ -839,18 +840,50 @@ export function validateQualificationSparseMaterializationFollowupIncomplete({wo
   const outcome = doc?.canaryOutcome;
   const result = outcome?.result;
   const expectedReason = String(result?.reason || result?.status || "").trim();
+  const terminalExhaustion = outcome?.status === "failed" && Boolean(expectedReason) &&
+    String(outcome?.reason || "").trim() === expectedReason && outcome?.nextStage === "S15" &&
+    result?.status === "failed-nonretryable" && result?.stage === "S15";
+  const successorRebound = outcome?.status === "no-progress" && outcome?.reason === "unchanged-boundary" && outcome?.nextStage === "S15" &&
+    result?.status === "progressed" && result?.stage === "S15" && result?.nextStage === "S15" &&
+    result?.reason === "typed-review-successor-rebound" && typeof result?.recoveryToken === "string" && result.recoveryToken.length > 0;
   if (!generation || doc?.status !== "FAILED" || Number(doc?.exitCode) !== 1 || doc?.processToken !== processToken ||
       doc?.terminalCompletion?.ok !== false || doc?.terminalCompletion?.reason !== "runner-exit-nonzero" ||
-      outcome?.status !== "failed" || !expectedReason || String(outcome?.reason || "").trim() !== expectedReason ||
-      outcome?.nextStage !== "S15" || result?.status !== "failed-nonretryable" || result?.stage !== "S15") {
+      (!terminalExhaustion && !successorRebound)) {
     throw new Error(`${row.id} materialization sparse follow-up is not an exact incomplete S15 boundary`);
   }
   const {job, state, recovery} = validateQualificationMaterializationSealConsumed({workspace, row, generation});
-  if (state.status !== "failed-nonretryable" || state.lastProgressStage !== "S14" || state.failure?.stage !== "S15" ||
-      state.failure?.classification !== "review-resourcing-exhausted") {
-    throw new Error(`${row.id} materialization sparse follow-up did not preserve the exact incomplete S15 job boundary`);
+  if (terminalExhaustion) {
+    if (state.status !== "failed-nonretryable" || state.lastProgressStage !== "S14" || state.failure?.stage !== "S15" ||
+        state.failure?.classification !== "review-resourcing-exhausted") {
+      throw new Error(`${row.id} materialization sparse follow-up did not preserve the exact incomplete S15 job boundary`);
+    }
+    return {jobId: job.jobId, requestSha256: generation.requestSha256, pairSetSha256: generation.pairSetSha256, consumedAt: recovery.consumedAt,
+      handoffKind: "terminal-exhaustion"};
   }
-  return {jobId: job.jobId, requestSha256: generation.requestSha256, pairSetSha256: generation.pairSetSha256, consumedAt: recovery.consumedAt};
+  const terminal = state.terminalRecovery || {}, progress = state.terminalRecoveryProgress || {};
+  const preservedFailure = [...(state.failureHistory || [])].reverse().find(entry => entry?.stage === "S15" &&
+    entry?.classification === "review-resourcing-exhausted" && entry?.message === "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld");
+  const failureForFingerprint = preservedFailure ? Object.fromEntries(Object.entries(preservedFailure).filter(([key]) => key !== "preservedAt")) : null;
+  const preservedFailureFingerprint = failureForFingerprint ? sha256Bytes(JSON.stringify(failureForFingerprint)) : null;
+  const manifestRel = norm(terminal.manifestPath || ""), manifestFile = manifestRel ? path.resolve(workspace.root, manifestRel) : null;
+  const manifest = manifestFile && pathInside(workspace.root, manifestFile) && fs.existsSync(manifestFile) && fs.statSync(manifestFile).isFile()
+    ? readJson(manifestFile) : null;
+  const manifestSha256 = manifestFile && manifest ? sha256Bytes(fs.readFileSync(manifestFile)) : null;
+  const exactIdentity = ["manifestPath", "manifestSha256", "recoveryId", "recoveryToken", "frontierDigest"].every(field =>
+    terminal[field] && terminal[field] === progress[field]);
+  if (state.status !== "claimed" || state.lastProgressStage !== "S14" || state.failure != null || !preservedFailure ||
+      terminal.stage !== "S15" || terminal.reason !== S15_EXACT_CONTINUATION_REASON || terminal.recoveryContract !== S15_EXACT_CONTINUATION_CONTRACT ||
+      progress.stage !== "S15" || !progress.successorCompiledAt || !exactIdentity || result.recoveryToken !== terminal.recoveryToken ||
+      !/^[a-f0-9]{40}$/i.test(String(doc?.gitHead || "")) || terminal.authorityCommit !== doc.gitHead || terminal.failureEngineCommit !== doc.gitHead ||
+      preservedFailure?.engineContract?.commit !== doc.gitHead || !preservedFailureFingerprint || terminal.failureFingerprint !== preservedFailureFingerprint ||
+      !manifest || manifestSha256 !== terminal.manifestSha256 ||
+      manifest.schemaVersion !== 1 || manifest.kind !== "s15-exact-recovery-continuation" || !["prepared", "activated"].includes(manifest.status) ||
+      manifest.episode !== row.canonicalEpisode || manifest.stage !== "S15" || manifest.recoveryId !== terminal.recoveryId ||
+      manifest.recoveryToken !== terminal.recoveryToken || manifest.frontierDigest !== terminal.frontierDigest || manifest.batchHash !== terminal.batchHash) {
+    throw new Error(`${row.id} materialization sparse successor did not preserve the exact S15 continuation identity`);
+  }
+  return {jobId: job.jobId, requestSha256: generation.requestSha256, pairSetSha256: generation.pairSetSha256, consumedAt: recovery.consumedAt,
+    handoffKind: "successor-rebound", successorRecoveryToken: terminal.recoveryToken, successorManifestPath: manifestRel, successorManifestSha256: manifestSha256};
 }
 
 function materializationContinuationSummary(generations) {
