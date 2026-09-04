@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
+import { visualSubjectForSlot } from "./lib/entity_manifest.mjs";
 
 const root = process.cwd();
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
@@ -70,6 +71,12 @@ assert.match(genericPlanner, /creativeContractSha256/);
 assert.match(genericPlanner, /cutsPerMinute/);
 assert.doesNotMatch(genericPlanner, /index\s*%\s*[23]|globalIndex\s*%/i, "generic media/provider selection must not be a modulo rotation disconnected from beat intent");
 assert.doesNotMatch(genericPlanner, /documentary_profile\.json/, "generic planner must not inherit the current channel's legacy documentary profile");
+const multiAnchorTopic = {subject:"primary subject", visualAnchors:["primary subject","secondary subject","tertiary subject"]};
+assert.equal(visualSubjectForSlot(multiAnchorTopic, 0), "primary subject", "the first split shot must retain the authored primary anchor");
+assert.equal(visualSubjectForSlot(multiAnchorTopic, 1), "secondary subject", "the second split shot must use the authored secondary anchor instead of silently repeating the first");
+assert.equal(visualSubjectForSlot(multiAnchorTopic, 2), "tertiary subject", "a third authored anchor must remain reachable");
+assert.equal(visualSubjectForSlot(multiAnchorTopic, 7), "tertiary subject", "shots beyond the authored anchor count may hold the final authored subject but must not invent a new one");
+assert.match(genericPlanner, /visualSubjectForSlot/, "generic media planning must consume the authored multi-anchor projection for split shots");
 
 const mediaDispatch = read("build/tools/author_grocery_media_plan.mjs");
 assert.match(mediaDispatch, /resolveDomainStrategy/);

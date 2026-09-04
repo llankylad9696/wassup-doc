@@ -1089,6 +1089,40 @@ check("the floor never touches video/audio, which have their own coverage rules"
   assert.equal(disqualify(videoBeat, { mediaType: "video", width: 640, height: 360, duration: 10, license: "cc0", downloadUrl: "x" }), null);
 });
 
+check("THE REGRESSION: a hash-bound bounded image-to-video fallback is eligible, while an unmarked media mismatch still fails closed", () => {
+  const fallbackVideo = {
+    id: "fixture-local:sports-drink",
+    provider: "fixture-local",
+    mediaType: "video",
+    width: 1280,
+    height: 720,
+    duration: 10,
+    license: "cc0",
+    downloadUrl: "file:///sports-drink.mp4",
+    queryPass: "3-mediatype-fallback-video",
+    mediaTypeFallback: { scope: "review-quality-gap", from: "image", to: "video" },
+  };
+  assert.equal(disqualify(imageBeat, fallbackVideo), null,
+    "the existing bounded image->video fallback contract must be usable once its exact producer provenance is present");
+  assert.match(disqualify(imageBeat, { ...fallbackVideo, mediaTypeFallback: undefined }) || "", /media type video cannot serve a image beat/,
+    "an ordinary cross-media candidate must remain ineligible");
+  assert.match(disqualify(imageBeat, { ...fallbackVideo, mediaTypeFallback: { scope: "review-quality-gap", from: "document", to: "video" } }) || "", /media type video cannot serve a image beat/,
+    "fallback provenance bound to a different authored type must not authorize this beat");
+  assert.match(disqualify(imageBeat, { ...fallbackVideo, mediaTypeFallback: { scope: "review-quality-gap", from: "image", to: "document" } }) || "", /media type video cannot serve a image beat/,
+    "fallback provenance must bind the exact candidate media type");
+});
+
+check("a bounded fallback video still has to cover the allocation duration", () => {
+  const fallbackVideo = {
+    mediaType: "video", duration: 2, license: "cc0", downloadUrl: "file:///short.mp4",
+    queryPass: "3-mediatype-fallback-video",
+    mediaTypeFallback: { scope: "review-quality-gap", from: "image", to: "video" },
+  };
+  const reason = disqualify({ ...imageBeat, timelineStartSec: 0, timelineEndSec: 3 }, fallbackVideo);
+  assert.match(reason || "", /duration 2s cannot cover the 3\.00s allocation/,
+    "alternate-media recovery must not bypass deterministic video coverage checks");
+});
+
 check("an unsplash candidate with no download_location is ineligible before selection", () => {
   // Same parity audit: apply hard-fails this after review has already been paid for.
   const base = { mediaType: "image", width: 2000, license: "cc0", downloadUrl: "https://images.unsplash.com/x" };
@@ -1104,6 +1138,18 @@ check("an authored minWidth invalidates the batch; the common no-override case d
     "emitting a null override would change every in-flight batchHash and force an unnecessary re-review");
   assert.notEqual(computeItemHash("beat", { items: { beat: { ...record, minWidth: 1800 } } }), unset,
     "a real authored floor changes which candidates are eligible, so it must invalidate the batch");
+});
+
+check("bounded media-type fallback provenance is part of the immutable candidate-batch identity", () => {
+  const baseCandidate = { id: "fixture-local:asset", provider: "fixture-local", providerId: "asset", mediaType: "video", queryPass: "3-mediatype-fallback-video" };
+  const record = { mediaType: "image", candidates: [baseCandidate] };
+  const plain = computeItemHash("beat", { items: { beat: record } });
+  const rebound = computeItemHash("beat", { items: { beat: { ...record, candidates: [{
+    ...baseCandidate,
+    mediaTypeFallback: { scope: "review-quality-gap", from: "image", to: "video" },
+  }] } } });
+  assert.notEqual(rebound, plain,
+    "adding or changing fallback authority must invalidate the candidate batch rather than riding an old batchHash");
 });
 
 console.log("\nREVIEW BUDGET: RESERVOIR WIDTH IS NOT PAID-REVIEW WIDTH");

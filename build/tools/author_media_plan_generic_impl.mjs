@@ -5,7 +5,7 @@ import path from "node:path";
 import { loadWords } from "./lib/transcript_cue.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import { applicableTiersFor, shortQuery } from "./lib/sourcing_policy.mjs";
-import { loadEntities } from "./lib/entity_manifest.mjs";
+import { loadEntities, visualSubjectForSlot } from "./lib/entity_manifest.mjs";
 import { resolveTranscript } from "./lib/transcript_path.mjs";
 import { actionRequirementFor } from "./lib/action_intent.mjs";
 import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
@@ -172,13 +172,15 @@ const items = [];
 for (const shot of shots) {
   if (!shot.topic.scriptBeatId) throw new Error(`generic media-plan lineage missing for ${shot.topic.section}`);
   const cue = wordsFor(shot.start, shot.end);
-  const cls = classify(shot, cue);
+  const shotTopic = {...shot.topic, subject:visualSubjectForSlot(shot.topic, shot.localIndex)};
+  const resolvedShot = {...shot, topic:shotTopic};
+  const cls = classify(resolvedShot, cue);
   const firstSection = shot.sectionIndex === 0;
   const sectionStemRaw = safeId(shot.topic.section);
   const sectionStem = firstSection && !/^hook(?:_|$)/.test(sectionStemRaw) ? `hook_${sectionStemRaw}` : sectionStemRaw;
   const beatId = `${sectionStem}_shot${String(shot.localIndex + 1).padStart(3, "0")}`;
   const allocationId = `${beatId}-primary`;
-  const searchPasses = cls.mediaType === "document" ? documentaryPasses(shot.topic, cue) : standardPasses(shot.topic, cue, cls.mediaType);
+  const searchPasses = cls.mediaType === "document" ? documentaryPasses(shotTopic, cue) : standardPasses(shotTopic, cue, cls.mediaType);
   const fallbackLadder = ladderFor(cls.tier, cls.mediaType);
   const alsoSearched = applicableTiersFor(cls.mediaType, registry);
   const excludedTierRationales = {};
@@ -187,7 +189,7 @@ for (const shot of shots) {
       ? "Generation is reserved for explicitly eligible residuals after applicable real-media routes are independently exhausted."
       : `${tier} is not the planned evidence class for this ${cls.productionClass} allocation; applicable compatible providers remain available through the shared sourcing pool.`;
   }
-  const subject = compact(shot.topic.subject || shot.topic.context || shot.topic.section);
+  const subject = compact(shotTopic.subject || shotTopic.context || shotTopic.section);
   const category = compact(strategy.profile.primary_niche || strategy.profile.format || "the episode subject");
   const framing = "clear editable 16:9 framing with no essential subject cropped";
   const mustShow = cls.mediaType === "document"

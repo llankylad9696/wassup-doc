@@ -57,6 +57,7 @@ function immutableItemPayload(record) {
       date: candidate.date, width: candidate.width, height: candidate.height, duration: candidate.duration,
       rawRights: candidate.rawRights, license: candidate.license, rightsStatus: candidate.rightsStatus,
       downloadLocation: candidate.downloadLocation,
+      ...(candidate.mediaTypeFallback == null ? {} : {mediaTypeFallback: candidate.mediaTypeFallback}),
     })),
   };
 }

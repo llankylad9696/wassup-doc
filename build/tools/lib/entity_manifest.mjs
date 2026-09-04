@@ -34,6 +34,21 @@ import path from "node:path";
 import { loadWords, findCue, tokenize } from "./transcript_cue.mjs";
 import { resolveTranscript } from "./transcript_path.mjs";
 
+// A beat may author several concrete visual anchors because one narration window can legitimately
+// require more than one shot.  Preserve that ordering when a planner splits the beat: the first
+// split gets the first anchor, the second split the second anchor, etc.  Once the authored list is
+// exhausted, hold the final authored subject rather than inventing a new subject or cycling back to
+// the first one.  This is purely an authored-input projection; it does not rank media or relax any
+// downstream semantic/reuse gate.
+export function visualSubjectForSlot(topic = {}, localIndex = 0) {
+  const anchors = Array.isArray(topic?.visualAnchors)
+    ? topic.visualAnchors.map(value => String(value || "").trim()).filter(Boolean)
+    : [];
+  if (!anchors.length) return String(topic?.subject || "").trim();
+  const index = Number.isInteger(Number(localIndex)) && Number(localIndex) >= 0 ? Number(localIndex) : 0;
+  return anchors[Math.min(index, anchors.length - 1)];
+}
+
 // Ordinal-list openers ("Number ten,", "Best option number 3.", "#4 -"). Stripping this prefix
 // off a beat's first sentence leaves the named entity, which is what the sourcing queries want.
 // Purely structural -- it encodes countdown/list grammar, not any particular niche's vocabulary.
@@ -252,6 +267,9 @@ export function loadEntities({ root, episode, transcript } = {}) {
       cue,
       startSec,
       subject: override.subject || derivedSubject,
+      // Preserve the authored proof-shot list for planners that split one narration beat into
+      // multiple visual allocations.  `subject` remains the compatibility primary anchor.
+      visualAnchors: anchors,
       // The proof-shot text: what must literally be on screen. The anchors ARE that list.
       exact: override.exact || anchors.slice(0, 3).join("; "),
       // The thematic/broadening text: what the beat is about when the literal thing is unavailable.

@@ -10,15 +10,38 @@
 // spend a review call on a candidate the shortlister had already refused on rights or duration, and
 // this repo's single most repeated failure is exactly that: two copies of a check drifting apart.
 import { licenseAllowed, imageWidthShortfall } from "./review.mjs";
+import { mediaTypeFallbackLadder } from "./sourcing_policy.mjs";
+
+export function candidateMediaTypeCompatibilityError(record, candidate) {
+  const required = String(record?.mediaType || "").trim();
+  const actual = String(candidate?.mediaType || "").trim();
+  if (required && actual === required) {
+    // A same-type candidate never needs alternate-media authority.  Refuse an unexpected marker so
+    // producer metadata cannot be repurposed as a generic bypass token later.
+    return candidate?.mediaTypeFallback == null
+      ? null
+      : `media type ${actual} carries unexpected fallback provenance for a ${required} beat`;
+  }
+  const fallback = candidate?.mediaTypeFallback;
+  const exactMarker = fallback && typeof fallback === "object" &&
+    fallback.scope === "review-quality-gap" &&
+    fallback.from === required &&
+    fallback.to === actual &&
+    mediaTypeFallbackLadder(required).includes(actual) &&
+    String(candidate?.queryPass || "").includes(`-mediatype-fallback-${actual}`);
+  if (required && actual && exactMarker) return null;
+  return `media type ${actual || "unknown"} cannot serve a ${required || "unknown"} beat`;
+}
 
 export function disqualify(record, candidate) {
-  if (record.mediaType && candidate.mediaType !== record.mediaType) return `media type ${candidate.mediaType} cannot serve a ${record.mediaType} beat`;
+  const mediaTypeError = candidateMediaTypeCompatibilityError(record, candidate);
+  if (mediaTypeError) return mediaTypeError;
   if (!licenseAllowed(candidate.license, candidate)) return `rights not usable: ${candidate.license || "none recorded"}`;
   if (!candidate.previewUrl && !candidate.downloadUrl) return "no retrievable media";
   // A video must be able to cover the slot it is being considered for. This is arithmetic, not
   // judgement: a 4s clip cannot fill a 9s allocation without looping.
   const required = Number(record.timelineEndSec) - Number(record.timelineStartSec);
-  if (record.mediaType === "video" && Number.isFinite(candidate.duration) && candidate.duration > 0
+  if (candidate.mediaType === "video" && Number.isFinite(candidate.duration) && candidate.duration > 0
       && Number.isFinite(required) && required > 0 && candidate.duration + 0.25 < required) {
     return `duration ${candidate.duration}s cannot cover the ${required.toFixed(2)}s allocation`;
   }

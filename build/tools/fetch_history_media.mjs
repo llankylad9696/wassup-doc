@@ -16,9 +16,10 @@ import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
-import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers, relevantProviders as sharedRelevantProviders, minimumComparisons as sharedMinimumComparisons, providerQueryJobs, mediaTypeFallbackLadder} from "./lib/sourcing_policy.mjs";
+import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers, relevantProviders as sharedRelevantProviders, minimumComparisons as sharedMinimumComparisons, providerQueryJobs, mediaTypeFallbackLadder, mediaTypeProviderEntries} from "./lib/sourcing_policy.mjs";
 import {assessProviderCoverage,coverageStampBinding,fixtureAcquisitionPreflightValid,providerQueryAuthorizedByPreflight,loadDegradedProviderIds} from "./lib/provider_essentiality.mjs";
 import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
+import {candidateMediaTypeCompatibilityError} from "./lib/candidate_eligibility.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {CANONICAL_ROOT, findMatches as libraryFindMatches, registerEntry as libraryRegisterEntry, tagsFor as libraryTagsFor, measureLibraryFile} from "./media_library.mjs";
 import {checkFaces} from "./lib/face_check.mjs";
@@ -1035,7 +1036,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
       }
       const {record, jobs, results, outcome} = entry;
       for (let index = 0; index < jobs.length; index += 1) {
-        const {provider, query, queryPass, queryRole} = jobs[index];
+        const {provider, query, queryPass, queryRole, searchMediaType} = jobs[index];
         const attempt = results[index];
         if (attempt.ok) {
           const result = attempt.value;
@@ -1044,7 +1045,14 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
             returnedCount: result.candidates.length, totalAvailable: result.totalAvailable,
             next: result.next || null, responseShape: result.responseShape, status: "ok",
           });
-          record.candidates.push(...result.candidates.map(candidate => ({...candidate, queryPass, queryRole})));
+          record.candidates.push(...result.candidates.map(candidate => ({
+            ...candidate,
+            queryPass,
+            queryRole,
+            ...(searchMediaType !== record.mediaType && candidate.mediaType === searchMediaType && mediaTypeFallbackLadder(record.mediaType).includes(searchMediaType)
+              ? {mediaTypeFallback: {scope:"review-quality-gap", from:record.mediaType, to:searchMediaType}}
+              : {}),
+          })));
         } else {
           const failure = {
             item: item.name, provider: provider.id, query, queryPass, queryRole,
@@ -1231,16 +1239,18 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         .filter(Boolean)
         .filter(provider => primaryProviders.some(candidate => candidate.id === provider.id))
       : null;
-    const fallbackProviderEntries = !exactSourceItem && !coverageRepair && !actionSourceRepair && !targetedSourceRefresh && gapNames.has(item.name)
-      ? mediaTypeFallbackLadder(item.mediaType).flatMap(fallbackMediaType =>
-          relevantProviders({...item, mediaType: fallbackMediaType})
-            .filter(provider => !primaryProviders.some(existing => existing.id === provider.id))
-            .map(provider => ({provider, fallbackMediaType})))
-      : [];
-    const providers = [
-      ...(targetedSourceRefreshProviders?.length ? targetedSourceRefreshProviders : actionSourceProviders?.length ? actionSourceProviders : primaryProviders).map(provider => ({provider, fallbackMediaType: null})),
-      ...fallbackProviderEntries,
-    ];
+    const selectedPrimaryProviders = targetedSourceRefreshProviders?.length
+      ? targetedSourceRefreshProviders
+      : actionSourceProviders?.length
+        ? actionSourceProviders
+        : primaryProviders;
+    const allowMediaTypeFallback = !exactSourceItem && !coverageRepair && !actionSourceRepair && !targetedSourceRefresh && gapNames.has(item.name);
+    const providers = mediaTypeProviderEntries({
+      itemMediaType: item.mediaType,
+      primaryProviders: selectedPrimaryProviders,
+      fallbackMediaTypes: allowMediaTypeFallback ? mediaTypeFallbackLadder(item.mediaType) : [],
+      providersForMediaType: fallbackMediaType => relevantProviders({...item, mediaType: fallbackMediaType}),
+    });
     const outcome = item.outcome || "selected";
     if (!["selected", "documented-miss"].includes(outcome))
       throw new Error(item.name + ": outcome must be selected or documented-miss");
@@ -1263,7 +1273,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
       brandName: item.brandName || undefined,
       expectedProviders: (repairBatchBound || actionSourceBatchBound || targetedSourceRefreshBatchBound) && Array.isArray(priorRecord.expectedProviders) && priorRecord.expectedProviders.length
         ? priorRecord.expectedProviders
-        : providers.map(({provider}) => provider.id),
+        : [...new Set(providers.map(({provider}) => provider.id))],
       providersAttempted: preservedAttempts,
       unavailableProviders: (repairBatchBound || actionSourceBatchBound || targetedSourceRefreshBatchBound) ? [...(priorRecord.unavailableProviders || [])] : [],
       candidates: preservedCandidates,
@@ -1956,7 +1966,8 @@ async function applySelections() {
     // Same reviewed-denominator rule the independent gate uses (lib/review.mjs minimumRejected).
     const semanticallyReviewedCount = (selectionDoc.candidateVerdicts?.[item.name] || []).length;
     const errors = validateSelection(selection, selected, record.candidates, {...record, semanticallyReviewedCount});
-    if (selected.mediaType !== record.mediaType) errors.push(`candidate media type ${selected.mediaType} does not match required ${record.mediaType}`);
+    const mediaTypeError = candidateMediaTypeCompatibilityError(record, selected);
+    if (mediaTypeError) errors.push(mediaTypeError);
     // REQUIREMENT PARITY (2026-08-08). validateSelection above enforces the resolution floor from
     // the RECORD's copy of the requirement. If that copy ever disagrees with the plan item apply
     // measures against below, the reviewer was answering a different question than the one being

@@ -9,6 +9,7 @@ import {pixabayRequestQuery,supportedProviderIds} from "./lib/provider_clients.m
 import {assessProviderCoverage,coverageStampBinding,fixtureAcquisitionPreflightValid,providerQueryAuthorizedByPreflight} from "./lib/provider_essentiality.mjs";
 import {FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
 import {makeScopedHealthStamp,parseProviderScope,selectProviderScope} from "./lib/provider_preflight_scope.mjs";
+import {mediaTypeProviderEntries} from "./lib/sourcing_policy.mjs";
 
 function assert(condition, message) { if (!condition) throw new Error(message); }
 
@@ -67,7 +68,19 @@ export function testProviderCoverageRegression() {
     "fixture-local acquisition must not be widened later by warm-library/entity candidate injection");
   assert(/fixtureIsolationVersion:1/.test(fetchSource),
     "fixture-only source isolation must invalidate pre-fix EP9xx candidate caches without churning real episode keys");
-  return {cases:21};
+  const multimodal={id:"multimodal",capabilities:["image","video"]};
+  const imageOnly={id:"image-only",capabilities:["image"]};
+  const entries=mediaTypeProviderEntries({
+    itemMediaType:"image",
+    primaryProviders:[multimodal,imageOnly],
+    fallbackMediaTypes:["video"],
+    providersForMediaType:mediaType=>mediaType==="video"?[multimodal]:[],
+  });
+  assert(entries.some(entry=>entry.provider.id==="multimodal"&&entry.fallbackMediaType===null),
+    "a multimodal provider must remain on the authored image route first");
+  assert(entries.some(entry=>entry.provider.id==="multimodal"&&entry.fallbackMediaType==="video"),
+    "bounded image-to-video recovery must query the same multimodal provider under the fallback media type instead of deduping it by provider id");
+  return {cases:23};
 }
 
 export function testScopedProviderPreflightRegression() {

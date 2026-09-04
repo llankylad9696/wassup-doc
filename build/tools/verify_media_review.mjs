@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {validateSelection, MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX_LIKELY_MISS, reuseAllowed, spacingAllowed} from "./lib/review.mjs";
 import {validateExhaustionAttestation} from "./lib/sourcing_policy.mjs";
+import {candidateMediaTypeCompatibilityError} from "./lib/candidate_eligibility.mjs";
 
 const ROOT = process.cwd();
 const REVIEW = path.join(ROOT, "assets", "history", "_review");
@@ -187,6 +188,8 @@ for (const [name, selection] of Object.entries(reviewedItems)) {
   // claim. Absent it, the batch-derived floor still applies.
   const semanticallyReviewedCount = (selectionDoc.candidateVerdicts?.[name] || []).length;
   errors.push(...validateSelection(selection, candidate, record.candidates, {...record, semanticallyReviewedCount}).map(error => `${name}: ${error}`));
+  const mediaTypeError = candidateMediaTypeCompatibilityError(record, candidate);
+  if (mediaTypeError) errors.push(`${name}: ${mediaTypeError}`);
 }
 if (completeAssignment) for (const [name, record] of Object.entries(sheet.items || {})) if (record.outcome === "selected" && !reviewedItems[name]) errors.push(`${name}: selected plan rung lacks a reviewed selection`);
 
