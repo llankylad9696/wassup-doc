@@ -40,6 +40,20 @@ export function buildReservedReuseOwners(manifestRows = [], replacedNames = []) 
   return {candidateIds, contentHashes};
 }
 
+// The solver consumes already-scored verdicts, but a numeric pass cannot override explicit hard
+// evidence recorded on that same verdict.  Keep this intentionally narrower than validateSelection:
+// score floors remain review.mjs-owned and the final verifier still checks exact mustShow/mustAvoid
+// coverage, rights, dimensions, and comparative evidence.  Here we only prevent a candidate from
+// entering any assignment graph when its own present hard-evidence array says a forbidden fact was
+// not verified absent, or when that array is structurally malformed.
+const candidateHardEvidenceAdmissible = (verdict) => {
+  const selection = verdict?.selection;
+  if (!selection || !Object.prototype.hasOwnProperty.call(selection, "mustAvoidEvidence")) return true;
+  const rows = selection.mustAvoidEvidence;
+  if (!Array.isArray(rows)) return false;
+  return rows.every((row) => row && typeof row === "object" && !Array.isArray(row) && row.verifiedAbsent === true);
+};
+
 // A candidate is eligible for the FINAL edit only if a reviewer genuinely passed it. The tolerant
 // tier counts -- it is a real, recorded review outcome with its own evidence requirements -- but
 // nothing below it does. This is the one place the semantic bar is read, never re-derived.
@@ -57,7 +71,7 @@ export function semanticPassGraph(candidateVerdicts, beatOrder, {verifierExclusi
   for (const name of beatOrder) {
     const verdicts = admissibleVerdicts?.[name] || [];
     const eligible = verdicts
-      .filter((v) => v.passesFloor || v.passesTolerance)
+      .filter((v) => (v.passesFloor || v.passesTolerance) && candidateHardEvidenceAdmissible(v))
       .map((v) => {
         // FAIL CLOSED ON MISSING CONTENT IDENTITY. Falling back to the id here would silently
         // restore the exact bug this key exists to prevent -- an alias slipping past the reuse cap.
@@ -173,7 +187,7 @@ export function assignGlobally(graph, {reservedReuseOwners = {}} = {}) {
   // where demand genuinely exceeds what the reuse cap can supply -- those are different problems
   // with different remedies, and only the second is ever a sourcing gap.
   const starved = graph.filter((b) => !b.eligible.length)
-    .map((b) => ({ beat: b.name, reviewed: b.reviewed, reason: b.reviewed ? "every reviewed candidate failed the semantic floors" : "no candidate was reviewed for this beat" }));
+    .map((b) => ({ beat: b.name, reviewed: b.reviewed, reason: b.reviewed ? "every reviewed candidate failed score or hard-evidence solver admissibility" : "no candidate was reviewed for this beat" }));
   const demand = new Map();
   for (const beat of graph) for (const c of beat.eligible) demand.set(c.contentHash, (demand.get(c.contentHash) || 0) + 1);
   const constrained = graph

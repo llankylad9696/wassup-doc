@@ -840,6 +840,56 @@ check("only reviewer-passed candidates enter the graph", () => {
   assert.equal(g[0].reviewed, 2, "the rejected candidate is still counted as reviewed, so a starved beat can say why");
 });
 
+check("THE REGRESSION: exact b38 tolerant offender with explicit mustAvoid failure never enters the S15 graph or partial assignment", () => {
+  const frozenPack = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build/fixtures/build1_qualification/news-source-trace.semantic_reviews.json"), "utf8"));
+  assert.equal(frozenPack.reviewContractSha256, "b38fdcb9d40d076211dd828fc9e02ef49cfc57144194b09df177d16c8a845523", "the regression must stay bound to frozen b38 evidence");
+  const evidence = frozenPack.entries.find((row) => row.allocationId === "context_pass_shot002_open-media" && row.candidateId === "fixture-local:stacked-tuna-tins");
+  assert.ok(evidence, "the exact b38 offender must remain present in the frozen evidence pack");
+  const score = scoreCandidate(evidence.selection.scorecard, evidence.mediaType);
+  assert.equal(score.passesFloor, false);
+  assert.equal(score.passesTolerance, true, "the blocker exists only because the numeric tolerant score passes");
+  assert.ok(evidence.selection.mustAvoidEvidence.some((row) => row.verifiedAbsent === false), "the same exact verdict carries a hard exclusion failure");
+  const offender = {
+    id: evidence.candidateId,
+    contentHash: evidence.reviewArtifactSha256,
+    weighted: score.weighted,
+    passesFloor: score.passesFloor,
+    passesTolerance: score.passesTolerance,
+    scorecard: evidence.selection.scorecard,
+    selection: evidence.selection,
+  };
+  const graph = semanticPassGraph({ "context_pass_shot002_open-media": [offender] }, ["context_pass_shot002_open-media"]);
+  assert.deepEqual(graph[0].eligible, [], "hard-inadmissible tolerant edge must be removed before assignment");
+  assert.deepEqual(assignPartial(graph).selections, [], "partial assignment must not resurrect a hard-inadmissible edge");
+  assert.deepEqual(assignPartial(graph).unresolved, ["context_pass_shot002_open-media"]);
+});
+
+check("malformed present mustAvoidEvidence fails closed while a genuine tolerant edge with verified absences stays eligible", () => {
+  const malformed = {
+    id: "malformed",
+    contentHash: "sha256:malformed",
+    weighted: 65,
+    passesFloor: false,
+    passesTolerance: true,
+    selection: { mustAvoidEvidence: { verifiedAbsent: true } },
+  };
+  const valid = {
+    id: "valid-tolerant",
+    contentHash: "sha256:valid-tolerant",
+    weighted: 65,
+    passesFloor: false,
+    passesTolerance: true,
+    selection: {
+      mustAvoidEvidence: [
+        { exclusion: "wrong subject", verifiedAbsent: true, evidence: "Direct review confirms the forbidden subject is absent." },
+      ],
+    },
+  };
+  const graph = semanticPassGraph({ beat: [malformed, valid] }, ["beat"]);
+  assert.deepEqual(graph[0].eligible.map((row) => row.id), ["valid-tolerant"]);
+  assert.equal(assignPartial(graph).selections[0].assetId, "valid-tolerant");
+});
+
 check("a beat with no verdicts at all is starved, not silently dropped", () => {
   const g = semanticPassGraph({}, ["a"]);
   const out = assignGlobally(g);
