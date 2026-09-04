@@ -3343,6 +3343,93 @@ export function readTerminalRepairAuthority(root, {gitHead} = {}) {
   return resolveTerminalRepairAuthority({root, manifest, head, gate});
 }
 
+// A materialization-follow-up child is deliberately narrower than an ordinary S15 solve: it may
+// consume only the exact marker-sealed units and cannot adaptively widen.  Once that one-use marker
+// is verified and removed, a truthful typed frontier stop must therefore hand back to one fresh
+// ordinary S15 process.  Reconstruct that handoff only from the durable consumed seal; never infer
+// it from a reason string alone and never grant provider/network authority here.
+function consumedMaterializationOrdinaryResumeEligibility({root, job, failure, authority} = {}) {
+  const state = job?.state || {}, recovery = state.materializationRecovery || {};
+  if (!root || !job?.jobId || failure?.stage !== "S15" || failure?.classification !== "review-resourcing-exhausted" ||
+      failure?.message !== S15_TYPED_FRONTIER_FAILURE_MESSAGE || state.lastProgressStage !== "S14" ||
+      state.qualityGapRecovery?.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" ||
+      state.qualityGapRecovery?.typedRecovery?.status !== "exhausted" || state.deferredWorker || state.qualityGapRecovery?.transportDeferred ||
+      Number(failure?.gapTaxonomy?.providerCoverageIncomplete || 0) !== 0 || Number(failure?.gapTaxonomy?.providerDeferred || 0) !== 0 ||
+      Number(failure?.gapTaxonomy?.reviewNotCompleted || 0) !== 0 ||
+      recovery.stage !== "S14" || recovery.jobId !== job.jobId || recovery.reviewPending !== false ||
+      recovery.batchHash !== failure.batchHash || !/^[a-f0-9]{64}$/i.test(String(recovery.requestSha256 || "")) ||
+      !/^[A-Za-z0-9._:-]{8,200}$/.test(String(recovery.recoveryId || "")) ||
+      !/^[A-Za-z0-9._:-]{8,200}$/.test(String(recovery.recoveryToken || "")) ||
+      !/^[a-f0-9]{64}$/i.test(String(recovery.frontierDigest || "")) ||
+      !/^[a-f0-9]{64}$/i.test(String(recovery.dispatchSummarySha256 || "")) ||
+      String(recovery.sparseReviewFile || "").replaceAll("\\", "/") !== "assets/history/_review/typed_frontier_review.json") return null;
+  const pairSet = Array.isArray(recovery.pairSet) ? recovery.pairSet : [];
+  const durablePairKeys = normalizeMaterializationPairSet(pairSet);
+  const pairCount = Number(recovery.pairs), attempts = Number(recovery.attempts), maxAttempts = Number(recovery.maxAttempts);
+  if (!durablePairKeys || !Number.isInteger(pairCount) || pairCount < 1 || pairCount > 32 || pairSet.length !== pairCount ||
+      !Number.isInteger(attempts) || !Number.isInteger(maxAttempts) || attempts < 1 || maxAttempts < 1 || attempts > maxAttempts) return null;
+  const completedAt = Date.parse(recovery.completedAt || 0), consumedAt = Date.parse(recovery.consumedAt || 0), failureAt = Date.parse(failure.recordedAt || 0);
+  if (!Number.isFinite(completedAt) || !Number.isFinite(consumedAt) || !Number.isFinite(failureAt) || consumedAt < completedAt || failureAt < consumedAt) return null;
+  const markerFile = path.join(root, "assets", "history", "_review", "typed_frontier_review.json");
+  if (fs.existsSync(markerFile)) return null;
+  const generationId = /^[a-f0-9]{64}$/i.test(String(recovery.generationId || "")) ? String(recovery.generationId).toLowerCase() : null;
+  const marker = {
+    schemaVersion: 1,
+    mode: "frontier",
+    episode: job.episode,
+    jobId: job.jobId,
+    batchHash: recovery.batchHash,
+    reviewScope: "materialization-follow-up",
+    hydrateLedger: false,
+    recoveryId: recovery.recoveryId,
+    frontierDigest: recovery.frontierDigest,
+    dispatchSummaryPath: recovery.dispatchSummaryPath,
+    dispatchSummarySha256: recovery.dispatchSummarySha256,
+    ...(generationId ? {materializationGenerationId: generationId} : {}),
+  };
+  const dispatch = readS15MaterializationFollowupDispatch({root, marker, episode: job.episode, jobId: job.jobId, batchHash: recovery.batchHash});
+  if (!dispatch.ok || dispatch.summary?.recoveryToken !== recovery.recoveryToken || dispatch.summary?.materializationRequestSha256 !== recovery.requestSha256 ||
+      (generationId ? dispatch.summary?.materializationGenerationId !== generationId : dispatch.summary?.materializationGenerationId != null)) return null;
+  const summaryPairKeys = normalizeMaterializationPairSet((dispatch.summary?.units || []).map(unit => ({name: unit?.allocationId, candidateId: unit?.candidateId})));
+  if (!summaryPairKeys || summaryPairKeys.join("\u0001") !== durablePairKeys.join("\u0001")) return null;
+  try {
+    const rootPath = path.resolve(root);
+    const requestRelative = String(dispatch.summary?.materializationRequestPath || "").replaceAll("\\", "/");
+    const requestFile = requestRelative ? path.resolve(root, requestRelative) : null;
+    if (!requestFile || requestFile === rootPath || !requestFile.startsWith(`${rootPath}${path.sep}`) || !fs.existsSync(requestFile) ||
+        !fs.statSync(requestFile).isFile() || sha(requestFile) !== recovery.requestSha256) return null;
+    const request = readJson(requestFile);
+    const requestPairKeys = normalizeMaterializationPairSet(request?.pairs);
+    if (request?.episode !== job.episode || request?.batchHash !== recovery.batchHash ||
+        classifyExpansionRequest({request, batchHash: recovery.batchHash, episode: job.episode}).state !== EXPANSION_REQUEST_STATE.CURRENT ||
+        !requestPairKeys || requestPairKeys.join("\u0001") !== durablePairKeys.join("\u0001")) return null;
+  } catch { return null; }
+  if (!authority?.ok || failure.engineContract?.commit !== authority.commit) return null;
+  const qualification = build1QualificationFixtureReviewNoEgressEligibility({root, episode: job.episode});
+  const qualificationNoEgress = qualification?.eligible === true && qualification.mode === "qualification-fixture-local" &&
+    qualification.networkAllowed === false && Number(qualification.providerCalls || 0) === 0 && qualification.canonicalEpisode === job.episode;
+  // This same-HEAD continuation exists only for the synthetic qualification harness. Production
+  // keeps the ordinary terminal-repair authority rule and therefore still requires a newer
+  // approved recovery contract after a terminal failure.
+  if (!qualificationNoEgress) return null;
+  const identity = {
+    recoveryId: recovery.recoveryId,
+    recoveryToken: recovery.recoveryToken,
+    frontierDigest: recovery.frontierDigest,
+    requestSha256: recovery.requestSha256,
+    batchHash: recovery.batchHash,
+    ...(generationId ? {generationId} : {}),
+  };
+  const alreadyConsumed = [...(state.terminalRecoveryHistory || []), ...(state.terminalRecovery ? [state.terminalRecovery] : [])].some(entry =>
+    entry?.reason === "bounded S15 consumed materialization ordinary resume" &&
+    entry?.consumedMaterializationRecovery?.recoveryToken === identity.recoveryToken &&
+    entry?.consumedMaterializationRecovery?.requestSha256 === identity.requestSha256 &&
+    entry?.consumedMaterializationRecovery?.batchHash === identity.batchHash &&
+    String(entry?.consumedMaterializationRecovery?.generationId || "") === String(identity.generationId || ""));
+  if (alreadyConsumed) return {eligible: false, reason: "consumed materialization ordinary resume already attempted for this recovery"};
+  return {eligible: true, reason: "bounded S15 consumed materialization ordinary resume", consumedMaterializationRecovery: identity};
+}
+
 function currentFrontierMaterializationContinuation({root, job, state} = {}) {
   if (!root || !job?.episode || !state?.materializationRecovery?.completedAt) return false;
   const requestFile = path.join(root, "assets", "history", "_review", "frontier_expansion.json");
@@ -4590,6 +4677,11 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     };
   }
   const failureFingerprint = crypto.createHash("sha256").update(JSON.stringify(failure)).digest("hex");
+  const consumedMaterializationResume = consumedMaterializationOrdinaryResumeEligibility({root: context.root, job, failure, authority});
+  if (consumedMaterializationResume) {
+    if (!consumedMaterializationResume.eligible) return consumedMaterializationResume;
+    return {...consumedMaterializationResume, failureFingerprint};
+  }
   // A current, exact continuation manifest is a distinct recovery contract. Validate it
   // before any legacy S15 branch so a sealed frontier cannot fall through to generic replay.
   // Transmission is deliberately checked later, immediately before the reviewer package;
@@ -8612,7 +8704,28 @@ export class AutopilotSupervisor {
       /^[a-f0-9]{64}$/.test(qualityGapIdentity) && qualityGapStageIds.length > 0 && qualityGapStageIds.every(stageId => qualityGapCompletedStages.has(stageId))
       ? `s15-quality-gap-${Math.max(1, Number(qualityGapRecovery?.cycleCount || 1))}-${qualityGapIdentity}`
       : null;
-    const recoveryToken = exactWorkflowIdentity?.recoveryToken || (!exactS15WorkflowMode && stage.id === "S15" && job.state?.terminalRecovery?.authorityCommit && job.state?.terminalRecovery?.failureFingerprint
+    const consumedMaterializationReceipt = job.state?.terminalRecovery || {};
+    const consumedMaterialization = !exactS15WorkflowMode && stage.id === "S15" && consumedMaterializationReceipt.reason === "bounded S15 consumed materialization ordinary resume"
+      ? consumedMaterializationReceipt.consumedMaterializationRecovery
+      : null;
+    const consumedMaterializationQualification = consumedMaterialization
+      ? build1QualificationFixtureReviewNoEgressEligibility({root: this.root, episode: job.episode})
+      : null;
+    const consumedMaterializationNoEgress = consumedMaterializationQualification?.eligible === true &&
+      consumedMaterializationQualification.mode === "qualification-fixture-local" && consumedMaterializationQualification.networkAllowed === false &&
+      Number(consumedMaterializationQualification.providerCalls || 0) === 0 && consumedMaterializationQualification.canonicalEpisode === job.episode;
+    const consumedMaterializationWorkflowIdentity = consumedMaterialization && consumedMaterializationNoEgress &&
+      /^[a-f0-9]{64}$/i.test(String(consumedMaterializationReceipt.failureFingerprint || "")) && /^[a-f0-9]{64}$/i.test(String(consumedMaterialization.batchHash || "")) &&
+      /^[a-f0-9]{64}$/i.test(String(consumedMaterialization.frontierDigest || "")) && String(consumedMaterialization.recoveryId || "") && String(consumedMaterialization.recoveryToken || "")
+      ? {
+          batchHash: consumedMaterialization.batchHash,
+          recoveryId: consumedMaterialization.recoveryId,
+          recoveryToken: `s15-qualification-materialization-resume-${crypto.createHash("sha256").update(JSON.stringify({consumedMaterialization, failureFingerprint: consumedMaterializationReceipt.failureFingerprint})).digest("hex").slice(0, 48)}`,
+          purpose: "qualification-ordinary-s15-resume",
+          frontierDigest: consumedMaterialization.frontierDigest,
+        }
+      : null;
+    const recoveryToken = exactWorkflowIdentity?.recoveryToken || consumedMaterializationWorkflowIdentity?.recoveryToken || (!exactS15WorkflowMode && stage.id === "S15" && job.state?.terminalRecovery?.authorityCommit && job.state?.terminalRecovery?.failureFingerprint
       ? `s15-recovery-${String(job.state.terminalRecovery.authorityCommit).slice(0, 16)}-${String(job.state.terminalRecovery.failureFingerprint).slice(0, 32)}`
       : materializationFollowupToken || qualityGapFollowupToken);
     let workflowStore;
@@ -8624,7 +8737,7 @@ export class AutopilotSupervisor {
         stage: stage.id || stage.stageRunnerName || "workflow",
         workflow: contract.workflow,
         recoveryToken,
-        recoveryIdentity: exactWorkflowIdentity,
+        recoveryIdentity: exactWorkflowIdentity || consumedMaterializationWorkflowIdentity,
         currentLeaseId: this.leaseId,
         at: this.now(),
       }));
@@ -9051,6 +9164,7 @@ export class AutopilotSupervisor {
               batchHash: eligibility.exactContinuation.manifest.batchHash,
             } : {}),
             postFrontierMaterialization: eligibility.postFrontierMaterialization || null,
+            consumedMaterializationRecovery: eligibility.consumedMaterializationRecovery || null,
             workflowClaimFailureCompatibility: workflowClaimFailureSeal,
           },
           // A prior one-shot recovery may have completed under an older failure fingerprint.
@@ -11520,7 +11634,8 @@ export class AutopilotSupervisor {
           const fallbackToken = `s15-frontier-${crypto.createHash("sha256").update(JSON.stringify({episode: job.episode, batchHash: activeBatchHash, gapSha256: (() => { try { return sha(qualityGapFile); } catch { return null; } })(), pairs: frontierPairs, reason: "typed-review-frontier-exhausted-v1"})).digest("hex").slice(0, 48)}`;
           const fallbackSealed = sealS15Frontier({root: this.root, episode: job.episode, jobId: job.jobId, batchHash: activeBatchHash, frontierToken: fallbackToken, reason: "typed-review-frontier-exhausted-v1", at: this.now()});
           atomicJson(recoveryPath, {schemaVersion: 1, episode: job.episode, batchHash: activeBatchHash, gapSha256: (() => { try { return sha(qualityGapFile); } catch { return null; } })(), source: "supervisor-issued-typed-review-boundary", exhaustedAt: this.timestamp(), queues: typedQueues, workOrders: {path: path.relative(this.root, path.join("production", "jobs", job.jobId, "work_orders.json")).replaceAll("\\", "/"), orderCount: Object.keys(fallbackSealed.orders || fallbackStore.orders || {}).length, readyCount: 0, frontierToken: fallbackToken, seal: fallbackSealed.frontierSeals?.at(-1) || null}});
-          this.persist(dir, job, {status: "failed-nonretryable", deferredWorker: null, failure: {classification: "review-resourcing-exhausted", stage: "S15", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash: activeBatchHash, gapFile: path.relative(this.root, qualityGapFile).replaceAll("\\", "/"), recoveryFile: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), workOrderFile: path.relative(this.root, path.join("production", "jobs", job.jobId, "work_orders.json")).replaceAll("\\", "/"), gapTaxonomy: taxonomy, recordedAt: this.timestamp(), engineContract: typedFailureAuthority?.manifest?.commit ? {commit: typedFailureAuthority.manifest.commit, gatePinnedAt: typedFailureAuthority.manifest.pinnedAt || null} : null}, qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), gapTaxonomy: taxonomy, typedQueues, typedRecovery: {status: "exhausted", manifest: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), recordedAt: this.timestamp()}, recoveryFile: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED", terminalMissRecovery: null}});
+          const gapRelative = path.relative(this.root, qualityGapFile).replaceAll("\\", "/");
+          this.persist(dir, job, {status: "failed-nonretryable", deferredWorker: null, failure: {classification: "review-resourcing-exhausted", stage: "S15", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash: activeBatchHash, gapFile: gapRelative, recoveryFile: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), workOrderFile: path.relative(this.root, path.join("production", "jobs", job.jobId, "work_orders.json")).replaceAll("\\", "/"), gapTaxonomy: taxonomy, recordedAt: this.timestamp(), engineContract: typedFailureAuthority?.manifest?.commit ? {commit: typedFailureAuthority.manifest.commit, gatePinnedAt: typedFailureAuthority.manifest.pinnedAt || null} : null}, qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), batchHash: activeBatchHash, gapFile: gapRelative, gapTaxonomy: taxonomy, typedQueues, typedRecovery: {status: "exhausted", manifest: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), recordedAt: this.timestamp()}, recoveryFile: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED", terminalMissRecovery: null}});
           const fallbackCursor = this.refreshCursorAfterTerminalFailure({dir, job, boundary: before, reason: "typed S15 frontier exhaustion"});
           if (!fallbackCursor.ok) return {status: "failed-nonretryable", stage: before.id, reason: fallbackCursor.reason, primaryReason: "typed-review-frontier-exhausted"};
           return {status: "failed-nonretryable", stage: "S15", reason: "typed-review-frontier-exhausted", gapTaxonomy: taxonomy};

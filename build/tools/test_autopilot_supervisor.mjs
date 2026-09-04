@@ -2119,9 +2119,11 @@ assert.match(supervisorSource, /terminalRecoveryHistory: history/, "summary rebi
 // the generic S12-S14 quality-gap widening loop.
 {
   const r = proofRoot();
-  addAt(r, "materialization-consumed-bounded", "EP002");
+  writeAt(r, "production/jobs/materialization-consumed-bounded/n.mp3", "audio-materialization-consumed-bounded");
+  writeAt(r, "production/jobs/materialization-consumed-bounded/s.md", "x".repeat(600));
+  writeAt(r, "production/jobs/materialization-consumed-bounded/job.json", {jobId: "materialization-consumed-bounded", episode: "EP901", inputs: {audio: "n.mp3", script: "s.md"}});
   const candidateId = "library:fixture-source";
-  const fixture = installProductionMaterializationFixture(r, {episode: "EP002", allocationId: "beat_one", candidateId});
+  const fixture = installProductionMaterializationFixture(r, {episode: "EP901", allocationId: "beat_one", candidateId});
   const batchHash = fixture.batchHash;
   const requestPath = "assets/history/_review/frontier_expansion.json";
   const gapPath = "assets/history/_review/shortlist_gaps.json";
@@ -2129,34 +2131,95 @@ assert.match(supervisorSource, /terminalRecoveryHistory: history/, "summary rebi
   const s12 = recoveryStage("S12"), s13 = recoveryStage("S13"), s14 = {id: "S14", retryIdentity: "history-strips", persistentSupervisor: {workflow: [{id: "materialize", kind: "remote-producer", packageScript: "history:strips", args: []}]}};
   const s15 = {id: "S15", retryIdentity: "media-review", persistentSupervisor: {materializationRecovery: {stageId: "S14", requestFile: requestPath, maxAttempts: 1}, qualityGapRecovery: {stageIds: ["S12", "S13", "S14"], gapFile: gapPath}, workflow: [{id: "review", kind: "remote-producer", packageScript: "media:review:llm", args: []}]}};
   writeAt(r, "production/EXECUTION_MAP.json", {stages: [s12, s13, s14, s15]});
-  writeAt(r, requestPath, {schemaVersion: 1, episode: "EP002", batchHash, pairs: [{name: "beat_one", candidateId}]});
+  const authorityCommit = "d".repeat(40);
+  writeAt(r, "build/gate_manifest.json", {reapproval: true, commit: authorityCommit, pinnedAt: "2026-09-04T20:00:00.000Z", pinnedBy: "agent", authority: "delegated-by-user", delegationId: "qualification-test-delegation", recoveryCapabilities: []});
+  const copyFixture = relative => {
+    const target = path.join(r, relative); fs.mkdirSync(path.dirname(target), {recursive: true}); fs.copyFileSync(path.join(process.cwd(), relative), target); return sha256File(r, relative);
+  };
+  copyFixture("BUILD1_QUALIFICATION_CAMPAIGN.json");
+  const scenarioRel = "build/fixtures/build1_qualification/news-source-trace.scenario.json", profileRel = "build/fixtures/build1_qualification/news-source-trace.channel_profile.json", manifestRel = "build/fixtures/EP901_manifest.json";
+  const scenarioSha = copyFixture(scenarioRel), profileSha = copyFixture(profileRel);
+  fs.mkdirSync(path.join(r, "build/intelligence"), {recursive: true}); fs.copyFileSync(path.join(r, profileRel), path.join(r, "build/intelligence/channel_profile.json"));
+  const scenario = readAt(r, scenarioRel), script = `${(scenario.narration || []).map(item => String(item?.text || "").trim()).filter(Boolean).join("\n\n")}\n`;
+  writeAt(r, manifestRel, {schemaVersion: 1, episode: "EP901", specId: scenario.id, specSha256: scenarioSha, mediaDir: "assets/fixtures/EP901"});
+  const manifestSha = sha256File(r, manifestRel);
+  writeAt(r, "production/jobs/materialization-consumed-bounded/script.md", script);
+  writeAt(r, "production/jobs/materialization-consumed-bounded/narration.mp3", "qualification-audio-fixture");
+  writeAt(r, "production/CHANNEL_PROFILE.md", "- Name: Qualification Fixture Channel\n");
+  writeAt(r, "build/production_mode.json", {episode: "EP901", mode: "codex-only"});
+  const scriptSha = sha256File(r, "production/jobs/materialization-consumed-bounded/script.md"), audioSha = sha256File(r, "production/jobs/materialization-consumed-bounded/narration.mp3"), protectedProfileSha = sha256File(r, "production/CHANNEL_PROFILE.md");
+  writeAt(r, "build/qualification/build1-multi-context-s0-s30-v1/B1Q-NEWS-001/seed-receipt.json", {
+    campaignId: "build1-multi-context-s0-s30-v1", campaignEpisodeId: "B1Q-NEWS-001", canonicalEpisode: "EP901", jobId: "materialization-consumed-bounded",
+    scenarioSha256: scenarioSha, channelIntelligenceSha256: profileSha, scriptSha256: scriptSha, audioSha256: audioSha, fixtureManifestSha256: manifestSha, channelProfileSha256: protectedProfileSha,
+    bindings: {scenario: {path: scenarioRel, sha256: scenarioSha}, profile: {sourcePath: profileRel, path: "build/intelligence/channel_profile.json", sha256: profileSha}, script: {path: "production/jobs/materialization-consumed-bounded/script.md", sha256: scriptSha}, audio: {path: "production/jobs/materialization-consumed-bounded/narration.mp3", sha256: audioSha}, manifest: {path: manifestRel, sha256: manifestSha}},
+    protectedChannelProfile: {path: "production/CHANNEL_PROFILE.md", sha256: protectedProfileSha},
+  });
+  writeAt(r, requestPath, {schemaVersion: 1, episode: "EP901", batchHash, pairs: [{name: "beat_one", candidateId}]});
+  const savedQualificationEnv = ["BUILD1_QUALIFICATION_CAMPAIGN_ID","BUILD1_QUALIFICATION_EPISODE_ID","BUILD1_QUALIFICATION_CANONICAL_EPISODE"].map(key => [key, process.env[key]]);
+  process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID = "build1-multi-context-s0-s30-v1";
+  process.env.BUILD1_QUALIFICATION_EPISODE_ID = "B1Q-NEWS-001";
+  process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE = "EP901";
   let reviewCalls = 0; const calls = [];
   const executor = {startup: () => ({ok: true}), resolve: () => s15, runPackage: call => {
     calls.push(call.script);
     if (call.script === "media:review:llm") {
       reviewCalls += 1;
       if (reviewCalls === 1) {
-        writeAt(r, requestPath, {schemaVersion: 1, episode: "EP002", batchHash, pairs: [{name: "beat_one", candidateId}], requestId: "fresh-consumed-frontier"});
+        writeAt(r, requestPath, {schemaVersion: 1, episode: "EP901", batchHash, pairs: [{name: "beat_one", candidateId}], requestId: "fresh-consumed-frontier"});
         return {ok: false, classification: "nonretryable", error: "fixture review requires exact materialization"};
       }
-      writeAt(r, gapPath, {schemaVersion: 1, episode: "EP002", batchHash, gaps: [{name: "beat_one", source: "review-quality", reason: "semantic mismatch remains after exact materialization"}], generatedAt: new Date().toISOString()});
+      writeAt(r, gapPath, {schemaVersion: 1, episode: "EP901", batchHash, gaps: [{name: "beat_one", source: "review-quality", reason: "semantic mismatch remains after exact materialization"}], generatedAt: new Date().toISOString()});
       return {ok: false, classification: "nonretryable", error: "fixture exact materialization review remains incomplete"};
     }
     if (call.script === "history:strips") { fixture.materialize(); return {ok: true}; }
     if (call.script.startsWith("fixture:")) return {ok: true};
     return {ok: false, classification: "test-unexpected", error: call.script};
   }};
-  const supervisor = new AutopilotSupervisor({root: r, executor, reasoningAdapter: {run: () => ({ok: true})}});
-  assert.equal(supervisor.run().status, "progressed", "first review materializes and seals the exact one-use S15 follow-up");
-  const second = supervisor.run();
-  assert.deepEqual({status: second.status, stage: second.stage, reason: second.reason}, {status: "failed-nonretryable", stage: "S15", reason: "typed-review-frontier-exhausted"}, "consumed materialization follow-up freezes an incomplete S15 as exact typed exhaustion");
-  assert.deepEqual(calls, ["media:review:llm", "history:strips", "media:review:llm"], "consumed exact S15 follow-up cannot reopen generic S12-S14 widening");
-  const state = jobAt(r, "materialization-consumed-bounded").state;
-  assert.equal(state.materializationRecovery.reviewPending, false, "exact one-use marker is durably consumed");
-  assert.ok(state.materializationRecovery.consumedAt, "exact one-use marker records consumption time");
-  assert.equal(state.failure?.classification, "review-resourcing-exhausted", "typed exhaustion remains the exact fail-closed S15 classification");
-  assert.equal(state.failure?.stage, "S15", "typed exhaustion remains at S15");
-  fs.rmSync(r, {recursive: true, force: true});
+  try {
+    const supervisor = new AutopilotSupervisor({root: r, executor, reasoningAdapter: {run: () => ({ok: true})}, gitHead: authorityCommit});
+    const first = supervisor.run();
+    assert.equal(first.status, "progressed", "first review materializes and seals the exact one-use S15 follow-up");
+    const second = supervisor.run();
+    assert.deepEqual({status: second.status, stage: second.stage, reason: second.reason}, {status: "failed-nonretryable", stage: "S15", reason: "typed-review-frontier-exhausted"}, "consumed materialization follow-up freezes an incomplete S15 as exact typed exhaustion");
+    assert.deepEqual(calls, ["media:review:llm", "history:strips", "media:review:llm"], "consumed exact S15 follow-up cannot reopen generic S12-S14 widening");
+    const state = jobAt(r, "materialization-consumed-bounded").state;
+    assert.equal(state.materializationRecovery.reviewPending, false, "exact one-use marker is durably consumed");
+    assert.ok(state.materializationRecovery.consumedAt, "exact one-use marker records consumption time");
+    assert.equal(state.failure?.classification, "review-resourcing-exhausted", "typed exhaustion remains the exact fail-closed S15 classification");
+    assert.equal(state.failure?.stage, "S15", "typed exhaustion remains at S15");
+    assert.equal(state.qualityGapRecovery.batchHash, batchHash, "consumed typed boundary retains the exact current batch identity");
+    assert.equal(state.qualityGapRecovery.gapFile, gapPath, "consumed typed boundary retains the exact current gap identity");
+    const beforeOrdinaryResume = JSON.parse(JSON.stringify(state));
+    const directAuthority = {ok: true, commit: authorityCommit, pinnedAt: Date.parse("2026-09-04T20:00:00.000Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "qualification-test-delegation", recoveryCapabilities: [], manifest: {commit: authorityCommit, pinnedAt: "2026-09-04T20:00:00.000Z"}};
+    const directEligibility = terminalRepairEligibility({jobId: "materialization-consumed-bounded", episode: "EP901", state: beforeOrdinaryResume}, directAuthority, {root: r});
+    assert.equal(directEligibility.eligible, true, "exact qualification no-egress state admits the consumed sparse boundary once");
+    const ordinaryResume = supervisor.run();
+    assert.equal(reviewCalls, 3, "the exact qualification consumed sparse boundary admits one fresh ordinary S15 solve under the same pinned engine");
+    assert.deepEqual(calls.slice(0, 4), ["media:review:llm", "history:strips", "media:review:llm", "media:review:llm"], "fresh ordinary qualification resume reaches S15 before any later quality-gap work");
+    assert.notEqual(ordinaryResume.reason, "reapproval predates terminal failure", "ordinary qualification resume is not misrouted through production reapproval");
+    const resumeOrder = Object.values(loadWorkOrderStore({root:r,episode:"EP901",jobId:"materialization-consumed-bounded"}).orders).find(order => order.type === "RUN_STAGE_WORKFLOW" && String(order.inputs?.recoveryToken || "").startsWith("s15-qualification-materialization-resume-"));
+    assert.ok(resumeOrder, "ordinary qualification resume receives a distinct one-shot workflow token");
+    assert.equal(resumeOrder.inputs.batchHash, batchHash, "ordinary resume workflow remains batch-bound");
+    assert.equal(resumeOrder.inputs.recoveryId, directEligibility.consumedMaterializationRecovery.recoveryId, "ordinary resume workflow remains bound to the consumed materialization recovery");
+    assert.equal(resumeOrder.inputs.frontierDigest, directEligibility.consumedMaterializationRecovery.frontierDigest, "ordinary resume workflow remains bound to the consumed frontier digest");
+    const replayJob = jobAt(r, "materialization-consumed-bounded");
+    replayJob.state = {...beforeOrdinaryResume, terminalRecoveryHistory: [], terminalRecovery: {
+      attemptedAt: new Date().toISOString(), stage: "S15", reason: directEligibility.reason, authorityCommit, authorityPinnedAt: "2026-09-04T20:00:00.000Z",
+      failureRecordedAt: beforeOrdinaryResume.failure.recordedAt, failureEngineCommit: authorityCommit, failureFingerprint: directEligibility.failureFingerprint,
+      consumedMaterializationRecovery: directEligibility.consumedMaterializationRecovery,
+    }};
+    writeAt(r, "production/jobs/materialization-consumed-bounded/job.json", replayJob);
+    const callsBeforeFourth = reviewCalls, fourth = supervisor.run();
+    assert.equal(reviewCalls, 3, "the same consumed materialization identity is one-shot and cannot buy a second ordinary S15 replay");
+    assert.equal(reviewCalls, callsBeforeFourth, "one-shot rejection happens before package execution");
+    assert.equal(fourth.reason, "consumed materialization ordinary resume already attempted for this recovery", "reusing the same consumed recovery fails closed before reviewer execution");
+    for (const key of ["BUILD1_QUALIFICATION_CAMPAIGN_ID","BUILD1_QUALIFICATION_EPISODE_ID","BUILD1_QUALIFICATION_CANONICAL_EPISODE"]) delete process.env[key];
+    const nonQualification = terminalRepairEligibility({jobId: "materialization-consumed-bounded", episode: "EP901", state: beforeOrdinaryResume}, {ok: true, commit: authorityCommit, pinnedAt: Date.parse("2026-09-04T20:00:00.000Z"), pinnedBy: "agent", authority: "delegated-by-user", delegationId: "qualification-test-delegation", recoveryCapabilities: []}, {root: r});
+    assert.deepEqual({eligible: nonQualification.eligible, reason: nonQualification.reason}, {eligible: false, reason: "reapproval predates terminal failure"}, "the same same-HEAD boundary remains ineligible outside exact qualification no-egress mode");
+  } finally {
+    for (const [key, value] of savedQualificationEnv) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
+    fs.rmSync(r, {recursive: true, force: true});
+  }
 }
 // The one-use cleanup is itself identity-bound. A marker swapped after the exact workflow token
 // was minted must remain fail-closed: do not delete the foreign marker and do not mark the current
