@@ -11456,6 +11456,7 @@ export class AutopilotSupervisor {
       // The one-use materialization marker has served its purpose once S15 returns a durable
       // result.  A fresh materialization request above replaces it before returning; otherwise
       // consume it here so historical scope cannot hijack a later typed recovery.
+      let exactMaterializationFollowupConsumed = false;
       if (!dryRun && before.id === "S15" && job.state?.materializationRecovery?.reviewPending === true) {
         const recovery = job.state.materializationRecovery;
         const markerPath = path.join(this.root, "assets", "history", "_review", "typed_frontier_review.json");
@@ -11476,13 +11477,16 @@ export class AutopilotSupervisor {
         if (markerMatchesRecovery && cleanupScope?.ok && cleanupScope.activePairs.length === Number(recovery.pairs)) {
           let markerRemoved = false;
           try { fs.rmSync(markerPath, {force: true}); markerRemoved = !fs.existsSync(markerPath); } catch { /* marker cleanup is retried from durable job state */ }
-          if (markerRemoved) this.persist(dir, job, {materializationRecovery: {...recovery, reviewPending: false, consumedAt: this.timestamp()}});
+          if (markerRemoved) {
+            this.persist(dir, job, {materializationRecovery: {...recovery, reviewPending: false, consumedAt: this.timestamp()}});
+            exactMaterializationFollowupConsumed = true;
+          }
         }
       }
       // A sparse typed frontier is single-use. If the subsequent S15 solve still reports
       // quality gaps, freeze the refreshed typed queues as bounded exhaustion; never widen back
       // into the generic S12/S13/S14 recovery loop or silently convert unresolved beats to S17.
-      const boundedTargetedFrontierConsumed = typedFrontierConsumed || result?.targetedSourceFrontierActive === true;
+      const boundedTargetedFrontierConsumed = typedFrontierConsumed || exactMaterializationFollowupConsumed || result?.targetedSourceFrontierActive === true;
       // An exact S15 continuation is already sealed to one recovery identity and one
       // provider frontier.  If its review result is rejected/deferred, the ordinary
       // quality-gap reducer must not rebuild a successor from the full shortlist gap

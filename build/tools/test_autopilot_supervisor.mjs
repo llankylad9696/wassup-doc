@@ -676,7 +676,7 @@ assert.match(supervisorSource, /bounded S15 targeted source refresh/, "targeted 
 assert.match(supervisorSource, /bounded S15 targeted source replenishment/, "consumed source coverage gets a distinct one-shot replenishment contract");
 assert.match(supervisorSource, /let exactTargetedFrontierActive = false/, "exact targeted frontier state survives through the post-review boundary");
 assert.match(supervisorSource, /targetedSourceFrontierActive: exactTargetedFrontierActive/, "exact targeted frontier state is carried across the workflow boundary");
-assert.match(supervisorSource, /const boundedTargetedFrontierConsumed = typedFrontierConsumed \|\| result\?\.targetedSourceFrontierActive === true/, "exact targeted frontier failure cannot fall through to generic S12-S14 widening");
+assert.match(supervisorSource, /const boundedTargetedFrontierConsumed = typedFrontierConsumed \|\| exactMaterializationFollowupConsumed \|\| result\?\.targetedSourceFrontierActive === true/, "exact targeted or materialization follow-up frontier failure cannot fall through to generic S12-S14 widening");
 assert.match(supervisorSource, /ACQUIRE_SOURCE_CANDIDATES/, "targeted source replenishment is represented as a durable source-acquisition work order");
 assert.match(sourcingSource, /targeted-source-refresh/, "targeted source rows carry a distinct non-replay query role");
 assert.match(sourcingSource, /targeted-source-replenishment/, "source replenishment rows use a distinct query role and manifest");
@@ -2114,6 +2114,50 @@ assert.match(supervisorSource, /terminalRecoveryHistory: history/, "summary rebi
 // must create a new workflow identity on the fresh process; simply rerunning the old row is banned.
 {const r=proofRoot();addAt(r,"materialization-failed-row","EP002");const candidateId="library:fixture-source",fixture=installProductionMaterializationFixture(r,{episode:"EP002",allocationId:"beat_one",candidateId}),batchHash=fixture.batchHash,requestPath="assets/history/_review/frontier_expansion.json",s14={id:"S14",retryIdentity:"history-strips",persistentSupervisor:{workflow:[{id:"materialize",kind:"remote-producer",packageScript:"history:strips",args:[]}] }},s15={id:"S15",retryIdentity:"media-review",persistentSupervisor:{materializationRecovery:{stageId:"S14",requestFile:requestPath,maxAttempts:1},workflow:[{id:"review",kind:"remote-producer",packageScript:"media:review:llm",args:[]}]}};writeAt(r,"production/EXECUTION_MAP.json",{stages:[s14,s15]});writeAt(r,requestPath,{schemaVersion:1,episode:"EP002",batchHash,pairs:[{name:"beat_one",candidateId}]});let reviewCalls=0;const executor={startup:()=>({ok:true}),resolve:()=>s15,runPackage:call=>{if(call.script==="media:review:llm"){reviewCalls+=1;if(reviewCalls===1){writeAt(r,requestPath,{schemaVersion:1,episode:"EP002",batchHash,pairs:[{name:"beat_one",candidateId}],requestId:"fresh-failed-frontier"});return {ok:false,classification:"nonretryable",error:"fixture review requires exact materialization"};}return {ok:true};}if(call.script==="history:strips"){fixture.materialize();return {ok:true};}return {ok:false,classification:"test-unexpected",error:call.script};}};const supervisor=new AutopilotSupervisor({root:r,executor,reasoningAdapter:{run:()=>({ok:true})}});assert.equal(supervisor.run().status,"progressed","nonretryable review may still make typed S14 materialization progress");const state=jobAt(r,"materialization-failed-row").state,job={episode:"EP002",jobId:"materialization-failed-row",state},token=materializationFollowupWorkflowToken({root:r,job,stage:s15}),before=loadWorkOrderStore({root:r,episode:"EP002",jobId:"materialization-failed-row"});assert.match(token,/^s15-materialization-followup-/);assert.ok(Object.values(before.orders).some(order=>order.type==="RUN_STAGE_WORKFLOW"&&order.inputs?.stepId==="review"&&order.status===WorkOrderState.FAILED),"real nonretryable materialization leaves the old reviewer row failed");assert.equal(supervisor.run().status,"no-progress","fresh process uses the exact continuation identity instead of failing on the old workflow row");const after=loadWorkOrderStore({root:r,episode:"EP002",jobId:"materialization-failed-row"});assert.ok(Object.values(after.orders).some(order=>order.type==="RUN_STAGE_WORKFLOW"&&order.inputs?.recoveryToken===token&&order.status===WorkOrderState.COMPLETED),"fresh materialization continuation completes under its own exact workflow token");assert.equal(reviewCalls,2,"failed reviewer is invoked exactly once before and once after materialization");fs.rmSync(r,{recursive:true,force:true});}
 
+// Regression: once an exact materialization-follow-up seal is consumed, a still-incomplete S15
+// review is a bounded typed frontier. It must terminalize/hand off inside S15 and must never reopen
+// the generic S12-S14 quality-gap widening loop.
+{
+  const r = proofRoot();
+  addAt(r, "materialization-consumed-bounded", "EP002");
+  const candidateId = "library:fixture-source";
+  const fixture = installProductionMaterializationFixture(r, {episode: "EP002", allocationId: "beat_one", candidateId});
+  const batchHash = fixture.batchHash;
+  const requestPath = "assets/history/_review/frontier_expansion.json";
+  const gapPath = "assets/history/_review/shortlist_gaps.json";
+  const recoveryStage = id => ({id, retryIdentity: `${id.toLowerCase()}-fixture`, persistentSupervisor: {workflow: [{id: `${id.toLowerCase()}-step`, kind: "remote-producer", packageScript: `fixture:${id.toLowerCase()}`, args: []}]}});
+  const s12 = recoveryStage("S12"), s13 = recoveryStage("S13"), s14 = {id: "S14", retryIdentity: "history-strips", persistentSupervisor: {workflow: [{id: "materialize", kind: "remote-producer", packageScript: "history:strips", args: []}]}};
+  const s15 = {id: "S15", retryIdentity: "media-review", persistentSupervisor: {materializationRecovery: {stageId: "S14", requestFile: requestPath, maxAttempts: 1}, qualityGapRecovery: {stageIds: ["S12", "S13", "S14"], gapFile: gapPath}, workflow: [{id: "review", kind: "remote-producer", packageScript: "media:review:llm", args: []}]}};
+  writeAt(r, "production/EXECUTION_MAP.json", {stages: [s12, s13, s14, s15]});
+  writeAt(r, requestPath, {schemaVersion: 1, episode: "EP002", batchHash, pairs: [{name: "beat_one", candidateId}]});
+  let reviewCalls = 0; const calls = [];
+  const executor = {startup: () => ({ok: true}), resolve: () => s15, runPackage: call => {
+    calls.push(call.script);
+    if (call.script === "media:review:llm") {
+      reviewCalls += 1;
+      if (reviewCalls === 1) {
+        writeAt(r, requestPath, {schemaVersion: 1, episode: "EP002", batchHash, pairs: [{name: "beat_one", candidateId}], requestId: "fresh-consumed-frontier"});
+        return {ok: false, classification: "nonretryable", error: "fixture review requires exact materialization"};
+      }
+      writeAt(r, gapPath, {schemaVersion: 1, episode: "EP002", batchHash, gaps: [{name: "beat_one", source: "review-quality", reason: "semantic mismatch remains after exact materialization"}], generatedAt: new Date().toISOString()});
+      return {ok: false, classification: "nonretryable", error: "fixture exact materialization review remains incomplete"};
+    }
+    if (call.script === "history:strips") { fixture.materialize(); return {ok: true}; }
+    if (call.script.startsWith("fixture:")) return {ok: true};
+    return {ok: false, classification: "test-unexpected", error: call.script};
+  }};
+  const supervisor = new AutopilotSupervisor({root: r, executor, reasoningAdapter: {run: () => ({ok: true})}});
+  assert.equal(supervisor.run().status, "progressed", "first review materializes and seals the exact one-use S15 follow-up");
+  const second = supervisor.run();
+  assert.deepEqual({status: second.status, stage: second.stage, reason: second.reason}, {status: "failed-nonretryable", stage: "S15", reason: "typed-review-frontier-exhausted"}, "consumed materialization follow-up freezes an incomplete S15 as exact typed exhaustion");
+  assert.deepEqual(calls, ["media:review:llm", "history:strips", "media:review:llm"], "consumed exact S15 follow-up cannot reopen generic S12-S14 widening");
+  const state = jobAt(r, "materialization-consumed-bounded").state;
+  assert.equal(state.materializationRecovery.reviewPending, false, "exact one-use marker is durably consumed");
+  assert.ok(state.materializationRecovery.consumedAt, "exact one-use marker records consumption time");
+  assert.equal(state.failure?.classification, "review-resourcing-exhausted", "typed exhaustion remains the exact fail-closed S15 classification");
+  assert.equal(state.failure?.stage, "S15", "typed exhaustion remains at S15");
+  fs.rmSync(r, {recursive: true, force: true});
+}
 // The one-use cleanup is itself identity-bound. A marker swapped after the exact workflow token
 // was minted must remain fail-closed: do not delete the foreign marker and do not mark the current
 // durable recovery consumed merely because episode/batch/scope still match.
