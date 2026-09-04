@@ -874,6 +874,7 @@ export function validateQualificationSparseMaterializationFollowupIncomplete({wo
   if (state.status !== "claimed" || state.lastProgressStage !== "S14" || state.failure != null || !preservedFailure ||
       terminal.stage !== "S15" || terminal.reason !== S15_EXACT_CONTINUATION_REASON || terminal.recoveryContract !== S15_EXACT_CONTINUATION_CONTRACT ||
       progress.stage !== "S15" || !progress.successorCompiledAt || !exactIdentity || result.recoveryToken !== terminal.recoveryToken ||
+      terminal.batchHash !== generation.batchHash || terminal.batchHash !== recovery.batchHash ||
       !/^[a-f0-9]{40}$/i.test(String(doc?.gitHead || "")) || terminal.authorityCommit !== doc.gitHead || terminal.failureEngineCommit !== doc.gitHead ||
       preservedFailure?.engineContract?.commit !== doc.gitHead || !preservedFailureFingerprint || terminal.failureFingerprint !== preservedFailureFingerprint ||
       !manifest || manifestSha256 !== terminal.manifestSha256 ||

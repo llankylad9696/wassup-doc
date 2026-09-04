@@ -657,14 +657,14 @@ function fakeIncompleteMaterializationFollowup({workspace, row, processToken, pr
   return {status: 1, signal: null, stdout: "exact sparse review consumed; full graph still incomplete", stderr: "", pid: processId, startedAtMs: Date.now(), finishedAtMs: Date.now()};
 }
 
-function fakeSuccessorMaterializationFollowup({workspace, row, processToken, processId, recoveryToken = "successor-recovery-token", receiptRecoveryToken = recoveryToken}) {
+function fakeSuccessorMaterializationFollowup({workspace, row, processToken, processId, recoveryToken = "successor-recovery-token", receiptRecoveryToken = recoveryToken, successorBatchHash = null}) {
   const seed = JSON.parse(fs.readFileSync(path.join(workspace.root, QUAL_ROOT, row.id, "seed-receipt.json"), "utf8"));
   const jobFile = path.join(workspace.root, "production/jobs", seed.jobId, "job.json");
   const job = JSON.parse(fs.readFileSync(jobFile, "utf8"));
   const materialization = job.state?.materializationRecovery;
   assert.equal(materialization?.reviewPending, true, "successor fixture starts from the exact pending materialization seal");
   fs.rmSync(path.join(workspace.root, "assets/history/_review/typed_frontier_review.json"), {force: true});
-  const batchHash = "9".repeat(64), recoveryId = "S15R-EP901-successor-fixture", frontierDigest = "8".repeat(64);
+  const batchHash = successorBatchHash || materialization.batchHash, recoveryId = "S15R-EP901-successor-fixture", frontierDigest = "8".repeat(64);
   const manifestRel = "assets/history/_review/typed_review_gap_recovery.successor.json";
   const manifestFile = writeJson(path.join(workspace.root, manifestRel), {
     schemaVersion: 1,
@@ -985,6 +985,28 @@ assert.throws(() => qualificationTemporalOverlapProof([
       outputRoot: path.join(tempRoot, "receipts"), resolveHead: () => "a".repeat(40), workspaceFactory: harness.workspaceFactory,
       seedWorkspace: harness.seedWorkspace, campaignRunner: runner}), /materialization sparse successor did not preserve the exact S15 continuation identity/);
     assert.equal(ep901Runs, 2, "forged successor identity is rejected before an ordinary S15 resume child launches");
+  } finally { fs.rmSync(tempRoot, {recursive: true, force: true}); }
+}
+
+// The successor continuation is not a separate self-consistent island: it must remain bound to
+// the exact candidate batch materialized by the preceding S14 handoff. A foreign successor batch
+// must fail before a third ordinary-resume child can launch.
+{
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-orchestrator-materialization-successor-foreign-batch-"));
+  const harness = fakeHarness(tempRoot, {materializationEpisode: "EP901"});
+  let ep901Runs = 0;
+  const runner = async args => {
+    if (args.row.canonicalEpisode === "EP901" && !args.stopBefore && !args.env.BUILD1_QUALIFICATION_FAULT) {
+      ep901Runs += 1;
+      if (ep901Runs === 2) return fakeSuccessorMaterializationFollowup({...args, processId: 8894, successorBatchHash: "9".repeat(64)});
+    }
+    return harness.campaignRunner(args);
+  };
+  try {
+    await assert.rejects(() => orchestratePhase1Qualification({root: ROOT, campaign, map, runId: "unit-materialization-successor-foreign-batch",
+      outputRoot: path.join(tempRoot, "receipts"), resolveHead: () => "a".repeat(40), workspaceFactory: harness.workspaceFactory,
+      seedWorkspace: harness.seedWorkspace, campaignRunner: runner}), /materialization sparse successor did not preserve the exact S15 continuation identity/);
+    assert.equal(ep901Runs, 2, "foreign successor batch is rejected before an ordinary S15 resume child launches");
   } finally { fs.rmSync(tempRoot, {recursive: true, force: true}); }
 }
 
