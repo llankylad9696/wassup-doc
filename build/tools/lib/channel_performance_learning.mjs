@@ -123,7 +123,7 @@ function analyticsApiClaims(bytes, videoId) {
   let doc;
   try { doc = JSON.parse(bytes.toString("utf8").replace(/^\uFEFF/, "")); }
   catch { throw new Error("youtube-analytics-api-response provenance must be JSON"); }
-  if (doc?.kind !== "youtube#resultTable" || !Array.isArray(doc?.columnHeaders) || !Array.isArray(doc?.rows)) throw new Error("youtube-analytics-api-response provenance has the wrong first-party result-table shape");
+  if (doc?.kind !== "youtubeAnalytics#resultTable" || !Array.isArray(doc?.columnHeaders) || !Array.isArray(doc?.rows)) throw new Error("youtube-analytics-api-response provenance has the wrong first-party result-table shape");
   const headers = doc.columnHeaders.map(header => String(header?.name || ""));
   return tabularClaims(headers, doc.rows, videoId);
 }

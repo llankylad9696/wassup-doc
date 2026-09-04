@@ -134,7 +134,7 @@ function pack(channelId = "phase2-channel", name = "Phase 2 Channel") {
       metrics: {impressions: 12000, views: 4000, browseCtr: 0.04, averageViewDurationSec: 240},
     };
     const analyticsRel = `production/analytics/raw/video-${index}-analytics.json`;
-    const analytics = put(root, analyticsRel, {kind: "youtube#resultTable", columnHeaders: [{name: "video"}, {name: "views"}, {name: "averageViewDuration"}], rows: [[base.videoId, base.metrics.views, base.metrics.averageViewDurationSec]]});
+    const analytics = put(root, analyticsRel, {kind: "youtubeAnalytics#resultTable", columnHeaders: [{name: "video"}, {name: "views"}, {name: "averageViewDuration"}], rows: [[base.videoId, base.metrics.views, base.metrics.averageViewDurationSec]]});
     const reachRel = `production/analytics/raw/video-${index}-reach.csv`;
     const reach = put(root, reachRel, `video_id,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n${base.videoId},${base.metrics.impressions},${base.metrics.browseCtr}\n`);
     const raw = [

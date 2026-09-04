@@ -36,7 +36,7 @@ function seedPerformance(root,doc,{platformChannelId="UCaaaaaaaaaaaaaaaaaaaaaa",
     const videoId=`video-${index}`, publishedAt="2026-08-01T00:00:00.000Z", observedAt="2026-08-10T00:00:00.000Z";
     const metrics={impressions:12000+index,views:5000+index,browseCtr:0.05+index/1000,averageViewDurationSec:180+index};
     const analyticsRelative=`production/analytics/imports/raw/${videoId}-analytics.json`;
-    const analyticsFile=put(root,analyticsRelative,{kind:"youtube#resultTable",columnHeaders:[{name:"video",columnType:"DIMENSION",dataType:"STRING"},{name:"views",columnType:"METRIC",dataType:"INTEGER"},{name:"averageViewDuration",columnType:"METRIC",dataType:"INTEGER"}],rows:[[videoId,metrics.views,metrics.averageViewDurationSec]]});
+    const analyticsFile=put(root,analyticsRelative,{kind:"youtubeAnalytics#resultTable",columnHeaders:[{name:"video",columnType:"DIMENSION",dataType:"STRING"},{name:"views",columnType:"METRIC",dataType:"INTEGER"},{name:"averageViewDuration",columnType:"METRIC",dataType:"INTEGER"}],rows:[[videoId,metrics.views,metrics.averageViewDurationSec]]});
     const reachRelative=`production/analytics/imports/raw/${videoId}-reach.csv`;
     const reachFile=put(root,reachRelative,`video_id,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n${videoId},${metrics.impressions},${metrics.browseCtr}\n`);
     const raw=[
