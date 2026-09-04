@@ -113,6 +113,9 @@ if(!hardcoded.has("build/tools/validate_credited_excerpts.mjs")||!hardcoded.has(
 if(!hardcoded.has("build/config/youtube_transformative_policy.json")||!hardcoded.has("build/tools/lib/review.mjs")||Number(youtubePolicy.maximumClipSeconds)!==9||youtubePolicy.faceCheck?.mandatory!==true||typeof youtubePolicy.perSourceBudgetFormula!=="string"||!/max\(1,\s*distinctYoutubeSourcesPlannedThisEpisode\)/.test(youtubePolicy.perSourceBudgetFormula)){
   fail("YOUTUBE-TRANSFORMATIVE-LANE-ESCAPE","The youtube-transformative lane is not hard-gated, nine-second capped, face-check-mandatory, and dynamically per-source-budgeted.","The policy and its consuming review logic must remain HARDCODED, and the per-source budget must stay a formula, never a flat constant.");
 }
+if(!hardcoded.has("build/tools/lib/s15_materialization_followup_dispatch.mjs")||!hardcoded.has("build/tools/test_s15_exact_review_execution.mjs")){
+  fail("S15-MATERIALIZATION-FOLLOWUP-UNPROTECTED","The exact materialization-follow-up dispatch authority or its principal real-consumer adversarial proof is outside the HARDCODED tier.","Both files must remain commit-bound with the protected S15 recovery/review authority.");
+}
 
 // For each node/python invocation in a script command, find the first build/-prefixed path
 // in the text that follows it — scanning past any interpreter flags in between, rather than

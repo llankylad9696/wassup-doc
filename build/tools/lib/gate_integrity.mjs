@@ -166,6 +166,11 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/s15_recovery_activation.mjs",
   "build/tools/test_s15_recovery_continuation.mjs",
   "build/tools/test_s15_recovery_activation.mjs",
+  // Materialization-follow-up dispatch is executable S15 recovery authority: it decides which
+  // marker-selected summary bytes may reach the reviewer and forbids global-summary fallback.
+  // Protect the boundary and its real-consumer adversarial proof together.
+  "build/tools/lib/s15_materialization_followup_dispatch.mjs",
+  "build/tools/test_s15_exact_review_execution.mjs",
   // Exact/current S15 restoration decides which historical evidence may become executable or
   // provider-dispatch authority. These helpers are direct trust boundaries, not AUTO producers.
   "build/tools/lib/s15_parent_assignment_snapshot.mjs",
