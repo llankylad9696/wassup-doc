@@ -31,6 +31,8 @@ import {
   consumeBuild1QualificationPackageFault,
 } from "./lib/build1_qualification_faults.mjs";
 import { validatePhase1GoalReceipt } from "./lib/build1_goal_completion.mjs";
+import {computeBatchHash} from "./lib/batch_hash.mjs";
+import {sealMaterializationFollowupDispatch} from "./lib/autopilot_supervisor.mjs";
 
 const ROOT = process.cwd();
 const campaign = JSON.parse(fs.readFileSync(path.join(ROOT, "BUILD1_QUALIFICATION_CAMPAIGN.json"), "utf8"));
@@ -482,12 +484,26 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null, blockedInfrastruc
       materializationRuns.set(workspace.root, count + 1);
       if (count === 0) {
         const seed = JSON.parse(fs.readFileSync(path.join(workspace.root, QUAL_ROOT, row.id, "seed-receipt.json"), "utf8"));
-        const batchHash = "a".repeat(64), requestRel = "assets/history/_review/frontier_expansion.json", markerRel = "assets/history/_review/typed_frontier_review.json";
-        writeJson(path.join(workspace.root, "production", "EXECUTION_MAP.json"), {stages: [{id: "S15", persistentSupervisor: {materializationRecovery: {stageId: "S14", requestFile: requestRel, maxAttempts: 1}, workflow: [{id: "review", packageScript: "media:review:llm"}]}}]});
-        writeJson(path.join(workspace.root, "assets/history/_review/candidates.json"), {schemaVersion: 2, episode: row.canonicalEpisode, batchHash, items: {beat_one: {candidates: [{id: "fixture:one"}]}}});
+        const requestRel = "assets/history/_review/frontier_expansion.json", markerRel = "assets/history/_review/typed_frontier_review.json";
+        const artifactRel = "assets/history/_review/orchestrator-materialization-fixture.png", artifactFile = path.join(workspace.root, artifactRel);
+        fs.mkdirSync(path.dirname(artifactFile), {recursive: true});
+        fs.writeFileSync(artifactFile, Buffer.from("orchestrator materialization fixture bytes\n"));
+        const artifactSha256 = sha(artifactFile), candidate = {id: "fixture:one", provider: "fixture-local", providerId: "one", mediaType: "image", localPreview: artifactRel, rawRights: "cc0", license: "cc0", rightsStatus: "usable"};
+        const candidateSheet = {schemaVersion: 2, episode: row.canonicalEpisode, producerAgent: "fixture", producerRunId: "orchestrator-materialization", plan: "fixture", planSha256: "f".repeat(64), items: {beat_one: {beatId: "beat_one", allocationId: "beat_one", outcome: "selected", mediaType: "image", mustShow: ["fixture subject"], mustAvoid: [], actionRequirement: {mode: "none"}, candidates: [candidate]}}};
+        candidateSheet.batchHash = computeBatchHash(candidateSheet);
+        candidate.reviewEvidence = {batchHash: candidateSheet.batchHash, candidateId: candidate.id, artifactSha256};
+        const batchHash = candidateSheet.batchHash;
+        const s15Stage = {id: "S15", persistentSupervisor: {materializationRecovery: {stageId: "S14", requestFile: requestRel, maxAttempts: 1}, workflow: [{id: "review", packageScript: "media:review:llm"}]}};
+        writeJson(path.join(workspace.root, "production", "EXECUTION_MAP.json"), {stages: [s15Stage]});
+        writeJson(path.join(workspace.root, "assets/history/_review/candidates.json"), candidateSheet);
         const requestFile = writeJson(path.join(workspace.root, requestRel), {schemaVersion: 1, episode: row.canonicalEpisode, batchHash, pairs: [{name: "beat_one", candidateId: "fixture:one"}]});
-        writeJson(path.join(workspace.root, markerRel), {schemaVersion: 1, mode: "frontier", episode: row.canonicalEpisode, batchHash, names: malformedMaterialization ? ["foreign-beat"] : ["beat_one"], requestedAt: new Date().toISOString(), reviewScope: "materialization-follow-up", hydrateLedger: false});
-        writeJson(path.join(workspace.root, "production/jobs", seed.jobId, "job.json"), {jobId: seed.jobId, episode: row.canonicalEpisode, state: {status: "claimed", lastProgressStage: "S14", materializationRecovery: {stage: "S14", batchHash, pairs: 1, requestSha256: sha(requestFile), attempts: 1, maxAttempts: 1, sparseReviewFile: markerRel, reviewPending: true, completedAt: new Date().toISOString()}}});
+        const recovery = {stageId: "S14", batchHash, pairs: [{name: "beat_one", candidateId: "fixture:one"}], requestSha256: sha(requestFile), attempts: 1, maxAttempts: 1};
+        const seal = sealMaterializationFollowupDispatch({root: workspace.root, job: {jobId: seed.jobId, episode: row.canonicalEpisode, state: {}}, stage: s15Stage, recovery,
+          qualification: {eligible: true, mode: "qualification-fixture-local", networkAllowed: false, providerCalls: 0, canonicalEpisode: row.canonicalEpisode, campaignId: campaign.campaignId, campaignEpisodeId: row.id}});
+        assert.ok(seal, "orchestrator fixture must establish the same exact marker-bound qualification child seal as the live supervisor");
+        writeJson(path.join(workspace.root, markerRel), {schemaVersion: 1, mode: "frontier", episode: row.canonicalEpisode, jobId: seed.jobId, batchHash, names: malformedMaterialization ? ["foreign-beat"] : ["beat_one"], requestedAt: new Date().toISOString(), reviewScope: "materialization-follow-up", hydrateLedger: false,
+          recoveryId: seal.recoveryId, frontierDigest: seal.frontierDigest, dispatchSummaryPath: seal.summaryPath, dispatchSummarySha256: seal.summarySha256});
+        writeJson(path.join(workspace.root, "production/jobs", seed.jobId, "job.json"), {jobId: seed.jobId, episode: row.canonicalEpisode, state: {status: "claimed", lastProgressStage: "S14", materializationRecovery: {stage: "S14", jobId: seed.jobId, batchHash, pairs: 1, pairSet: recovery.pairs, requestSha256: recovery.requestSha256, attempts: 1, maxAttempts: 1, sparseReviewFile: markerRel, reviewPending: true, completedAt: new Date().toISOString(), recoveryId: seal.recoveryId, recoveryToken: seal.recoveryToken, frontierDigest: seal.frontierDigest, dispatchSummaryPath: seal.summaryPath, dispatchSummarySha256: seal.summarySha256}}});
         writeJson(executionFile, {
           schemaVersion: 1,
           campaignId: campaign.campaignId,

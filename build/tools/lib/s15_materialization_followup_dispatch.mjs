@@ -17,18 +17,18 @@ export function s15MaterializationFollowupDispatchPath(recoveryId) {
 
 /**
  * Resolve only the dispatch summary explicitly sealed by a materialization-follow-up marker.
- * The ordinary global S15 summary is never a fallback: it is accepted only when the marker names
- * that exact canonical path (or a caller-supplied explicitly permitted in-root path) and SHA.
+ * The ordinary global S15 summary is never a fallback or child target. Only the deterministic
+ * per-recovery path (or a caller-supplied explicitly permitted in-root path) and SHA can enter.
  * Bytes are rehashed on every call so a workflow token cannot outlive summary drift.
  */
 export function readS15MaterializationFollowupDispatch({
-  root = process.cwd(), marker = null, episode = "", batchHash = "",
-  canonicalPath = "build/runtime/maintenance/s15_exact_dispatch_summary.json",
+  root = process.cwd(), marker = null, episode = "", jobId = "", batchHash = "",
   permittedPaths = [],
 } = {}) {
   if (marker?.schemaVersion !== 1 || marker?.mode !== "frontier" || marker?.reviewScope !== "materialization-follow-up")
     return fail("materialization follow-up marker is missing or malformed");
-  if (!episode || marker.episode !== episode || !batchHash || marker.batchHash !== batchHash)
+  const markerJobId = String(marker?.jobId || "").trim();
+  if (!episode || marker.episode !== episode || !markerJobId || (jobId && markerJobId !== jobId) || !batchHash || marker.batchHash !== batchHash)
     return fail("materialization follow-up marker is stale or foreign");
   const recoveryId = String(marker.recoveryId || "").trim();
   const frontierDigest = lower(marker.frontierDigest);
@@ -38,7 +38,9 @@ export function readS15MaterializationFollowupDispatch({
   if (!relative || !SHA256.test(expectedSha256)) return fail("materialization follow-up marker dispatch summary path/SHA is missing or malformed");
 
   const derivedPath = s15MaterializationFollowupDispatchPath(recoveryId);
-  const allowed = new Set([norm(canonicalPath), norm(derivedPath), ...(Array.isArray(permittedPaths) ? permittedPaths.map(norm) : [])].filter(Boolean));
+  // The mutable global S15 summary is a parent planning input only. It is never an admissible
+  // materialization-follow-up consumer target, even if forged with the child summary kind.
+  const allowed = new Set([norm(derivedPath), ...(Array.isArray(permittedPaths) ? permittedPaths.map(norm) : [])].filter(Boolean));
   if (!allowed.has(relative)) return fail("materialization follow-up dispatch summary path is not explicitly permitted");
   const base = path.resolve(root), file = path.resolve(root, relative);
   if (file === base || !file.startsWith(`${base}${path.sep}`)) return fail("materialization follow-up dispatch summary path escapes the workspace");
@@ -49,7 +51,7 @@ export function readS15MaterializationFollowupDispatch({
   try { summary = JSON.parse(fs.readFileSync(file, "utf8")); }
   catch { return fail("materialization follow-up dispatch summary is unreadable"); }
   if (summary?.kind !== "s15-materialization-followup-dispatch-summary-v1" || summary?.status !== "read-only-plan" ||
-      summary?.episode !== episode || summary?.stage !== "S15" || summary?.batchHash !== batchHash ||
+      summary?.episode !== episode || summary?.jobId !== markerJobId || summary?.stage !== "S15" || summary?.batchHash !== batchHash ||
       summary?.recoveryId !== recoveryId || lower(summary?.frontierDigest) !== frontierDigest)
     return fail("materialization follow-up dispatch summary identity is foreign or not a read-only plan");
   if (summary.transmissionOpened !== false || Number(summary.providerCalls || 0) !== 0 || Number(summary.networkRequests || 0) !== 0 ||

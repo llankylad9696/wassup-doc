@@ -117,6 +117,7 @@ function readMaterializationFollowupDispatch() {
     root: ROOT,
     marker: materializationFollowupMarker,
     episode: EP,
+    jobId: String(process.env.WASSUP_DOC_JOB_ID || "").trim(),
     batchHash: sheet?.batchHash,
   });
 }
