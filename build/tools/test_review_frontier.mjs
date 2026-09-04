@@ -448,8 +448,8 @@ await checkAsync("a materialization-only round hands back instead of spinning, a
   ]);
   const out = await resolveByExpansion(w);
   assert.deepEqual(w.calls, ["materialize:b1<-u1"], "only the conflict-selected pair may be materialized");
-  assert.equal(out.rounds, 1, "asking for media twice for the same unchanged conflict is wasted work");
-  assert.equal(out.judgments, 1);
+  assert.equal(out.rounds, 0, "preparing bytes is not a completed semantic-review round");
+  assert.equal(out.judgments, 0, "materialization-only exposure consumes no semantic-judgment budget");
 });
 
 await checkAsync("a deterministically ineligible candidate is never offered, however relevant it looks", async () => {

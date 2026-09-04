@@ -11,6 +11,7 @@ import {
 } from "./build1_qualification_campaign.mjs";
 import {
   EP905_PACKAGE_FAULT_SEQUENCE,
+  MAX_QUALIFICATION_MATERIALIZATION_GENERATIONS,
   installQualificationGateBaseline,
   orchestratePhase1Qualification,
   propagateQualificationYtDlp,
@@ -32,6 +33,7 @@ import {
 } from "./lib/build1_qualification_faults.mjs";
 import { validatePhase1GoalReceipt } from "./lib/build1_goal_completion.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
+import {MAX_EXPANSION_ROUNDS} from "./lib/review_frontier.mjs";
 import {sealMaterializationFollowupDispatch} from "./lib/autopilot_supervisor.mjs";
 
 const ROOT = process.cwd();
@@ -44,6 +46,8 @@ const writeJson = (file, value) => {
   fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
   return file;
 };
+
+assert.equal(MAX_QUALIFICATION_MATERIALIZATION_GENERATIONS, MAX_EXPANSION_ROUNDS, "Phase1 materialization generation bound must stay tied to the semantic frontier round bound");
 
 assert.deepEqual(
   qualificationGitArgs(["worktree", "add", "--detach", "C:\\fixture", "a".repeat(40)], {platform:"win32"}),
@@ -489,9 +493,16 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null, blockedInfrastruc
         fs.mkdirSync(path.dirname(artifactFile), {recursive: true});
         fs.writeFileSync(artifactFile, Buffer.from("orchestrator materialization fixture bytes\n"));
         const artifactSha256 = sha(artifactFile), candidate = {id: "fixture:one", provider: "fixture-local", providerId: "one", mediaType: "image", localPreview: artifactRel, rawRights: "cc0", license: "cc0", rightsStatus: "usable"};
-        const candidateSheet = {schemaVersion: 2, episode: row.canonicalEpisode, producerAgent: "fixture", producerRunId: "orchestrator-materialization", plan: "fixture", planSha256: "f".repeat(64), items: {beat_one: {beatId: "beat_one", allocationId: "beat_one", outcome: "selected", mediaType: "image", mustShow: ["fixture subject"], mustAvoid: [], actionRequirement: {mode: "none"}, candidates: [candidate]}}};
+        const artifactTwoRel = "assets/history/_review/orchestrator-materialization-fixture-two.png", artifactTwoFile = path.join(workspace.root, artifactTwoRel);
+        fs.writeFileSync(artifactTwoFile, Buffer.from("orchestrator materialization fixture two bytes\n"));
+        const artifactTwoSha256 = sha(artifactTwoFile), candidateTwo = {id: "fixture:two", provider: "fixture-local", providerId: "two", mediaType: "image", localPreview: artifactTwoRel, rawRights: "cc0", license: "cc0", rightsStatus: "usable"};
+        const candidateSheet = {schemaVersion: 2, episode: row.canonicalEpisode, producerAgent: "fixture", producerRunId: "orchestrator-materialization", plan: "fixture", planSha256: "f".repeat(64), items: {
+          beat_one: {beatId: "beat_one", allocationId: "beat_one", outcome: "selected", mediaType: "image", mustShow: ["fixture subject"], mustAvoid: [], actionRequirement: {mode: "none"}, candidates: [candidate]},
+          beat_two: {beatId: "beat_two", allocationId: "beat_two", outcome: "selected", mediaType: "image", mustShow: ["fixture subject two"], mustAvoid: [], actionRequirement: {mode: "none"}, candidates: [candidateTwo]},
+        }};
         candidateSheet.batchHash = computeBatchHash(candidateSheet);
         candidate.reviewEvidence = {batchHash: candidateSheet.batchHash, candidateId: candidate.id, artifactSha256};
+        candidateTwo.reviewEvidence = {batchHash: candidateSheet.batchHash, candidateId: candidateTwo.id, artifactSha256: artifactTwoSha256};
         const batchHash = candidateSheet.batchHash;
         const s15Stage = {id: "S15", persistentSupervisor: {materializationRecovery: {stageId: "S14", requestFile: requestRel, maxAttempts: 1}, workflow: [{id: "review", packageScript: "media:review:llm"}]}};
         writeJson(path.join(workspace.root, "production", "EXECUTION_MAP.json"), {stages: [s15Stage]});
@@ -520,6 +531,20 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null, blockedInfrastruc
         return {status: 1, signal: null, stdout: "typed materialization", stderr: "", pid, startedAtMs, finishedAtMs: Date.now()};
       }
     }
+    if (materializationEpisode === row.canonicalEpisode && !stopBefore) {
+      const seedFile = path.join(workspace.root, QUAL_ROOT, row.id, "seed-receipt.json");
+      if (fs.existsSync(seedFile)) {
+        const seed = JSON.parse(fs.readFileSync(seedFile, "utf8")), jobFile = path.join(workspace.root, "production/jobs", seed.jobId, "job.json");
+        if (fs.existsSync(jobFile)) {
+          const job = JSON.parse(fs.readFileSync(jobFile, "utf8"));
+          if (job.state?.materializationRecovery?.reviewPending === true) {
+            fs.rmSync(path.join(workspace.root, "assets/history/_review/typed_frontier_review.json"), {force: true});
+            job.state.materializationRecovery = {...job.state.materializationRecovery, reviewPending: false, consumedAt: new Date().toISOString()};
+            writeJson(jobFile, job);
+          }
+        }
+      }
+    }
     if (phase === "concurrency") {
       concurrentActive += 1;
       maxConcurrent = Math.max(maxConcurrent, concurrentActive);
@@ -543,6 +568,64 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null, blockedInfrastruc
     return { status: 0, signal: null, stdout: "complete", stderr: "", pid, startedAtMs, finishedAtMs: phase === "concurrency" ? Date.now() : startedAtMs };
   };
   return { timeline, workspaces, workspaceFactory, seedWorkspace, campaignRunner, maxConcurrent: () => maxConcurrent };
+}
+
+function fakeIncompleteMaterializationFollowup({workspace, row, processToken, processId}) {
+  const seed = JSON.parse(fs.readFileSync(path.join(workspace.root, QUAL_ROOT, row.id, "seed-receipt.json"), "utf8"));
+  const jobFile = path.join(workspace.root, "production/jobs", seed.jobId, "job.json");
+  const job = JSON.parse(fs.readFileSync(jobFile, "utf8"));
+  assert.equal(job.state?.materializationRecovery?.reviewPending, true, "fixture incomplete follow-up starts from an exact pending materialization seal");
+  fs.rmSync(path.join(workspace.root, "assets/history/_review/typed_frontier_review.json"), {force: true});
+  job.state = {
+    ...job.state,
+    status: "failed-nonretryable",
+    lastProgressStage: "S14",
+    failure: {classification: "review-resourcing-exhausted", stage: "S15", message: "fixture exact sparse review remains incomplete"},
+    materializationRecovery: {...job.state.materializationRecovery, reviewPending: false, consumedAt: new Date().toISOString()},
+  };
+  writeJson(jobFile, job);
+  const executionFile = path.join(workspace.root, QUAL_ROOT, row.id, "execution-receipt.json");
+  writeJson(executionFile, {
+    schemaVersion: 1,
+    campaignId: campaign.campaignId,
+    campaignEpisodeId: row.id,
+    canonicalEpisode: row.canonicalEpisode,
+    processToken,
+    processId,
+    exitCode: 1,
+    status: "FAILED",
+    canaryOutcome: {status: "failed", reason: "failed-nonretryable", nextStage: "S15", lastProgressStage: "S14", result: {status: "failed-nonretryable", stage: "S15", nextStage: "S15"}},
+    terminalCompletion: {ok: false, reason: "runner-exit-nonzero"},
+  });
+  return {status: 1, signal: null, stdout: "exact sparse review consumed; full graph still incomplete", stderr: "", pid: processId, startedAtMs: Date.now(), finishedAtMs: Date.now()};
+}
+
+function fakeMaterializationBoundary({workspace, row, processToken, processId, name, candidateId, requestedAt}) {
+  const seed = JSON.parse(fs.readFileSync(path.join(workspace.root, QUAL_ROOT, row.id, "seed-receipt.json"), "utf8"));
+  const jobFile = path.join(workspace.root, "production/jobs", seed.jobId, "job.json");
+  const job = JSON.parse(fs.readFileSync(jobFile, "utf8"));
+  const candidates = JSON.parse(fs.readFileSync(path.join(workspace.root, "assets/history/_review/candidates.json"), "utf8"));
+  const record = candidates.items?.[name], candidate = record?.candidates?.find(item => item.id === candidateId);
+  assert.ok(candidate?.reviewEvidence?.artifactSha256, "fixture next materialization generation must already carry the exact S14 artifact proof");
+  const requestRel = "assets/history/_review/frontier_expansion.json", markerRel = "assets/history/_review/typed_frontier_review.json";
+  const requestFile = writeJson(path.join(workspace.root, requestRel), {schemaVersion: 1, episode: row.canonicalEpisode, batchHash: candidates.batchHash, requestedAt, pairs: [{name, candidateId}]});
+  const recovery = {stageId: "S14", batchHash: candidates.batchHash, pairs: [{name, candidateId}], requestSha256: sha(requestFile), attempts: 1, maxAttempts: 1};
+  const s15Stage = JSON.parse(fs.readFileSync(path.join(workspace.root, "production/EXECUTION_MAP.json"), "utf8")).stages.find(stage => stage.id === "S15");
+  const seal = sealMaterializationFollowupDispatch({root: workspace.root, job, stage: s15Stage, recovery,
+    qualification: {eligible: true, mode: "qualification-fixture-local", networkAllowed: false, providerCalls: 0, canonicalEpisode: row.canonicalEpisode, campaignId: campaign.campaignId, campaignEpisodeId: row.id}});
+  assert.ok(seal, "fixture next generation must establish a new exact read-only materialization seal");
+  writeJson(path.join(workspace.root, markerRel), {schemaVersion: 1, mode: "frontier", episode: row.canonicalEpisode, jobId: seed.jobId, batchHash: candidates.batchHash, names: [name], requestedAt,
+    reviewScope: "materialization-follow-up", hydrateLedger: false, recoveryId: seal.recoveryId, frontierDigest: seal.frontierDigest, dispatchSummaryPath: seal.summaryPath, dispatchSummarySha256: seal.summarySha256});
+  job.state = {...job.state, status: "claimed", failure: null, lastProgressStage: "S14", materializationRecovery: {stage: "S14", jobId: seed.jobId, batchHash: candidates.batchHash, pairs: 1,
+    pairSet: recovery.pairs, requestSha256: recovery.requestSha256, attempts: 1, maxAttempts: 1, sparseReviewFile: markerRel, reviewPending: true, completedAt: new Date().toISOString(),
+    recoveryId: seal.recoveryId, recoveryToken: seal.recoveryToken, frontierDigest: seal.frontierDigest, dispatchSummaryPath: seal.summaryPath, dispatchSummarySha256: seal.summarySha256}};
+  writeJson(jobFile, job);
+  writeJson(path.join(workspace.root, QUAL_ROOT, row.id, "execution-receipt.json"), {
+    schemaVersion: 1, campaignId: campaign.campaignId, campaignEpisodeId: row.id, canonicalEpisode: row.canonicalEpisode, processToken, processId, exitCode: 1, status: "FAILED",
+    canaryOutcome: {status: "no-progress", reason: "unchanged-boundary", nextStage: "S15", result: {status: "progressed", stage: "S14", nextStage: "S15", materializationRecovery: true, materializedPairs: 1}},
+    terminalCompletion: {ok: false, reason: "runner-exit-nonzero"},
+  });
+  return {status: 1, signal: null, stdout: "typed materialization next generation", stderr: "", pid: processId, startedAtMs: Date.now(), finishedAtMs: Date.now()};
 }
 
 // Full parent simulation: exact five-row order, EP905 fault sequence, fresh-process restart proofs,
@@ -696,6 +779,85 @@ assert.throws(() => qualificationTemporalOverlapProof([
   } finally {
     fs.rmSync(tempRoot, {recursive: true, force: true});
   }
+}
+
+// Live-style materialization continuation: the sealed sparse child may truthfully consume its exact
+// unit(s) yet leave the global S15 graph incomplete. The parent must then launch a third, ordinary
+// bounded S15 child with a fresh process identity; it must not treat sparse incompleteness as terminal.
+{
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-orchestrator-materialization-normal-resume-"));
+  const harness = fakeHarness(tempRoot, {materializationEpisode: "EP901"});
+  let ep901Runs = 0;
+  const tokens = [];
+  const runner = async args => {
+    if (args.row.canonicalEpisode === "EP901" && !args.stopBefore && !args.env.BUILD1_QUALIFICATION_FAULT) {
+      ep901Runs += 1;
+      tokens.push(args.processToken);
+      if (ep901Runs === 2) return fakeIncompleteMaterializationFollowup({...args, processId: 8802});
+    }
+    return harness.campaignRunner(args);
+  };
+  try {
+    const result = await orchestratePhase1Qualification({root: ROOT, campaign, map, runId: "unit-materialization-normal-resume", outputRoot: path.join(tempRoot, "receipts"),
+      resolveHead: () => "1".repeat(40), workspaceFactory: harness.workspaceFactory, seedWorkspace: harness.seedWorkspace, campaignRunner: runner});
+    assert.equal(result.receipt.status, "PASS");
+    assert.equal(ep901Runs, 3, "materialize -> exact sparse review -> fresh ordinary S15 completion requires three distinct children");
+    assert.equal(new Set(tokens).size, 3, "every continuation boundary mints a fresh process token");
+    const continuation = result.receipt.sequential[0].materializationContinuation;
+    assert.equal(continuation.generations.length, 1);
+    assert.notEqual(continuation.generations[0].continuationProcessToken, continuation.generations[0].ordinaryResumeProcessToken);
+  } finally { fs.rmSync(tempRoot, {recursive: true, force: true}); }
+}
+
+// A fresh ordinary S15 solve may discover a second minimal materialization frontier, but only under
+// a new exact request/pair identity. Each generation is one-shot and the parent remains finitely bounded.
+{
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-orchestrator-materialization-two-generations-"));
+  const harness = fakeHarness(tempRoot, {materializationEpisode: "EP901"});
+  let ep901Runs = 0;
+  const tokens = [];
+  const runner = async args => {
+    if (args.row.canonicalEpisode === "EP901" && !args.stopBefore && !args.env.BUILD1_QUALIFICATION_FAULT) {
+      ep901Runs += 1;
+      tokens.push(args.processToken);
+      if (ep901Runs === 2) return fakeIncompleteMaterializationFollowup({...args, processId: 8812});
+      if (ep901Runs === 3) return fakeMaterializationBoundary({...args, processId: 8813, name: "beat_two", candidateId: "fixture:two", requestedAt: "2026-09-04T18:00:03.000Z"});
+      if (ep901Runs === 4) return fakeIncompleteMaterializationFollowup({...args, processId: 8814});
+    }
+    return harness.campaignRunner(args);
+  };
+  try {
+    const result = await orchestratePhase1Qualification({root: ROOT, campaign, map, runId: "unit-materialization-two-generations", outputRoot: path.join(tempRoot, "receipts"),
+      resolveHead: () => "2".repeat(40), workspaceFactory: harness.workspaceFactory, seedWorkspace: harness.seedWorkspace, campaignRunner: runner});
+    assert.equal(result.receipt.status, "PASS");
+    assert.equal(ep901Runs, 5, "two exact materialization generations each require sparse review plus a fresh ordinary resume");
+    assert.equal(new Set(tokens).size, 5);
+    const generations = result.receipt.sequential[0].materializationContinuation.generations;
+    assert.equal(generations.length, 2);
+    assert.notEqual(generations[0].requestSha256, generations[1].requestSha256, "materialization generations require new exact request bytes");
+    assert.notEqual(generations[0].pairSetSha256, generations[1].pairSetSha256, "materialization generations require a new exact pair set, not timestamp-only churn");
+  } finally { fs.rmSync(tempRoot, {recursive: true, force: true}); }
+}
+
+// Re-emitting the already-consumed pair under fresh timestamp bytes is stale graph state, not a new
+// materialization generation. The exact pair-set identity must fail closed before another sparse child.
+{
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-orchestrator-materialization-repeat-"));
+  const harness = fakeHarness(tempRoot, {materializationEpisode: "EP901"});
+  let ep901Runs = 0;
+  const runner = async args => {
+    if (args.row.canonicalEpisode === "EP901" && !args.stopBefore && !args.env.BUILD1_QUALIFICATION_FAULT) {
+      ep901Runs += 1;
+      if (ep901Runs === 2) return fakeIncompleteMaterializationFollowup({...args, processId: 8822});
+      if (ep901Runs === 3) return fakeMaterializationBoundary({...args, processId: 8823, name: "beat_one", candidateId: "fixture:one", requestedAt: "2026-09-04T18:00:13.000Z"});
+    }
+    return harness.campaignRunner(args);
+  };
+  try {
+    await assert.rejects(() => orchestratePhase1Qualification({root: ROOT, campaign, map, runId: "unit-materialization-repeat", outputRoot: path.join(tempRoot, "receipts"),
+      resolveHead: () => "3".repeat(40), workspaceFactory: harness.workspaceFactory, seedWorkspace: harness.seedWorkspace, campaignRunner: runner}), /repeated.*materialization.*pair|stale.*materialization/i);
+    assert.equal(ep901Runs, 3, "repeated pair-set is rejected before launching a second exact sparse reviewer");
+  } finally { fs.rmSync(tempRoot, {recursive: true, force: true}); }
 }
 
 {

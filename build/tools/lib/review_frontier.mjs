@@ -347,6 +347,7 @@ export async function resolveByExpansion({ solve, poolOf, reviewedCountOf, revie
     if (frontier.status !== FRONTIER_STATUS.EXPANDABLE) break;
 
     await onRound?.({ round: rounds + 1, frontier, judgmentsSpent: judgments });
+    let semanticAttemptsThisRound = 0;
     for (const exposure of frontier.exposures) {
       try {
         await reviewPair(exposure);
@@ -354,13 +355,21 @@ export async function resolveByExpansion({ solve, poolOf, reviewedCountOf, revie
         const detail = error instanceof Error ? error.message : String(error);
         throw new Error(`adaptive review pair ${exposure.beat}/${exposure.candidateId} failed: ${detail}`, {cause: error});
       }
-      judgments += 1;
-      beatsExpanded.add(exposure.beat);
+      // Materialization is preparation for a later semantic judgement, not a judgement itself.
+      // Charging it here consumed both the per-run judgement budget and a completed expansion round,
+      // then the exact S14->S15 sparse child froze widening before the newly produced bytes could
+      // participate in an ordinary full-graph solve. Transport/no-verdict attempts still count:
+      // they crossed the reviewer boundary and deliberately retain the existing accounting.
+      if (!exposure.materializationRequired) {
+        judgments += 1;
+        semanticAttemptsThisRound += 1;
+        beatsExpanded.add(exposure.beat);
+      }
     }
-    rounds += 1;
-    // A round that could only ASK for media produced no new verdict, so solving again would return
-    // the identical conflict and re-select the identical candidates until the round bound stopped
-    // it. Hand back instead, with the requests intact.
+    if (semanticAttemptsThisRound > 0) rounds += 1;
+    // A materialization-only frontier cannot change the graph inside this process. Hand the exact
+    // request back to S14 without spending semantic budget; a fresh ordinary S15 invocation may
+    // continue the bounded frontier only after the sealed sparse review consumes those bytes.
     if (frontier.exposures.every((e) => e.materializationRequired)) break;
     state = await solve();
   }
