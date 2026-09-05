@@ -212,13 +212,17 @@ function boundIntentPair({root, sheet, allocationId, candidateId, requireMateria
   const candidate = matches[0];
   const recordSha256 = reviewIntentRecordSha256(record);
   const candidateSha256 = reviewIntentCandidateSha256(candidate);
-  const evidence = candidate.reviewEvidence || {};
-  const sourceSha256 = lowerIntent(evidence.sourceSha256);
-  const artifactSha256 = lowerIntent(evidence.artifactSha256);
+  const evidencePresent = candidate.reviewEvidence != null;
+  const evidence = evidencePresent ? candidate.reviewEvidence : {};
+  const sourceSha256 = lowerIntent(evidence?.sourceSha256);
+  const artifactSha256 = lowerIntent(evidence?.artifactSha256);
   const artifactRelative = artifactRelativeForIntent(candidate);
-  const batchBound = lowerIntent(evidence.batchHash) === lowerIntent(sheet?.batchHash) && String(evidence.candidateId || "") === String(candidateId || "");
+  const reviewSkipped = cleanIntent(candidate?.reviewSkipped);
+  const batchBound = lowerIntent(evidence?.batchHash) === lowerIntent(sheet?.batchHash) && String(evidence?.candidateId || "") === String(candidateId || "");
   if (!batchBound || !SHA256.test(sourceSha256) || !SHA256.test(artifactSha256) || !artifactRelative) {
-    return requireMaterialized ? {ok:false, reason:"materialization-required", record, candidate, recordSha256, candidateSha256} : {ok:false, reason:"unmaterialized", record, candidate, recordSha256, candidateSha256};
+    const cleanUnmaterialized = !evidencePresent && !artifactRelative && !reviewSkipped;
+    const reason = cleanUnmaterialized ? (requireMaterialized ? "materialization-required" : "unmaterialized") : "incomplete-materialization-binding";
+    return {ok:false, reason, record, candidate, recordSha256, candidateSha256};
   }
   const base = path.resolve(root);
   const artifact = path.resolve(root, artifactRelative);
@@ -361,10 +365,11 @@ export function reviewIntentCarryByAllocation({root=process.cwd(),sheet={},journ
     const bound = boundIntentPair({root,sheet,allocationId:row.allocationId,candidateId:row.candidateId,requireMaterialized:false});
     if (!bound.record || !bound.candidate || bound.recordSha256 !== lowerIntent(row.recordSha256) || bound.candidateSha256 !== lowerIntent(row.candidateSha256)) continue;
     if (!bound.ok) {
-      if (bound.reason === "unmaterialized") throw new Error(`MATERIALIZATION_REQUIRED ${row.allocationId}/${row.candidateId}: carried review intent lost its exact S14 binding`);
-      continue;
-    }
-    if (bound.sourceSha256 !== lowerIntent(row.sourceSha256) || bound.artifactSha256 !== lowerIntent(row.artifactSha256)) continue;
+      // S12 regeneration intentionally drops current review bytes. A historically bound row with
+      // exact semantic identity may carry only the stable candidate ID when the current candidate
+      // is cleanly unmaterialized; S14 must create fresh current-batch artifact authority.
+      if (bound.reason !== "unmaterialized") continue;
+    } else if (bound.sourceSha256 !== lowerIntent(row.sourceSha256) || bound.artifactSha256 !== lowerIntent(row.artifactSha256)) continue;
     const ids = result.get(row.allocationId) || [];
     if (!ids.includes(row.candidateId)) ids.push(row.candidateId);
     result.set(row.allocationId, ids);

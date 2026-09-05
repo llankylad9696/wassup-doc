@@ -73,6 +73,34 @@ check("exact review-intent journal preserves only hash-bound reachable pairs acr
     assert.equal(reviewIntentCarryByAllocation({root,sheet,journal}).size,0,"artifact byte drift never carries prior review intent");
   }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+check("bound review intent carries across S12 only for a clean unmaterialized recandidate",()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"review-intent-s12-clean-carry-"));
+  try{
+    const source=path.join(root,"source.jpg"),artifact=path.join(root,"artifact.jpg"); fs.writeFileSync(source,"source"); fs.writeFileSync(artifact,"artifact");
+    const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),oldBatch="1".repeat(64),newBatch="2".repeat(64),candidateId="fixture-local:carry";
+    const candidate={id:candidateId,provider:"fixture-local",providerId:"carry",mediaType:"image",title:"carry",previewUrl:source,localPreview:path.relative(root,artifact),reviewEvidence:{batchHash:oldBatch,candidateId,sourceSha256:sha(source),mediaSha256:sha(source),artifactSha256:sha(artifact)}};
+    const record={outcome:"selected",mediaType:"image",visualIntent:"same semantic intent",mustShow:["subject"],mustAvoid:[],candidates:[candidate]};
+    const oldSheet={schemaVersion:2,episode:fixtureEpisode,batchHash:oldBatch,items:{beat_one:record}};
+    const journal=buildReviewIntentJournalUpdate({root,episode:fixtureEpisode,sheet:oldSheet,selections:{batchHash:oldBatch,candidateVerdicts:{beat_one:[{id:candidateId,contentHash:sha(artifact)}]}}});
+    const makeSheet=currentCandidate=>({schemaVersion:2,episode:fixtureEpisode,batchHash:newBatch,items:{beat_one:{...record,candidates:[currentCandidate]}}});
+    const clean={...candidate,localPreview:null,reviewEvidence:null,reviewSkipped:null};
+    assert.deepEqual(reviewIntentCarryByAllocation({root,sheet:makeSheet(clean),journal}).get("beat_one"),[candidateId],"clean exact-semantic recandidate must carry candidate ID only so S14 can rematerialize it");
+    const staleBatch={...candidate,reviewEvidence:{...candidate.reviewEvidence,batchHash:oldBatch}};
+    assert.equal(reviewIntentCarryByAllocation({root,sheet:makeSheet(staleBatch),journal}).size,0,"wrong-batch review evidence must never masquerade as clean recandidate carry");
+    const pathOnly={...clean,localPreview:path.relative(root,artifact)};
+    assert.equal(reviewIntentCarryByAllocation({root,sheet:makeSheet(pathOnly),journal}).size,0,"artifact path without exact current review evidence must not carry");
+    const missingHash={...candidate,reviewEvidence:{batchHash:newBatch,candidateId,sourceSha256:sha(source),artifactSha256:null}};
+    assert.equal(reviewIntentCarryByAllocation({root,sheet:makeSheet(missingHash),journal}).size,0,"partial current review evidence with a missing artifact hash must not carry");
+    const wrongCandidateBinding={...candidate,reviewEvidence:{...candidate.reviewEvidence,batchHash:newBatch,candidateId:"fixture-local:other"}};
+    assert.equal(reviewIntentCarryByAllocation({root,sheet:makeSheet(wrongCandidateBinding),journal}).size,0,"review evidence bound to another candidate must not carry");
+    const refused={...clean,reviewSkipped:"materialization failed"};
+    assert.equal(reviewIntentCarryByAllocation({root,sheet:makeSheet(refused),journal}).size,0,"a prior/current materialization refusal marker must not be treated as clean unmaterialized state");
+    const drifted=makeSheet({...clean}); drifted.items.beat_one={...drifted.items.beat_one,visualIntent:"different semantic intent"};
+    assert.equal(reviewIntentCarryByAllocation({root,sheet:drifted,journal}).size,0,"semantic drift cannot inherit prior bound intent");
+    const ambiguous=makeSheet(clean); ambiguous.items.beat_one.candidates=[clean,{...clean}];
+    assert.equal(reviewIntentCarryByAllocation({root,sheet:ambiguous,journal}).size,0,"duplicate candidate identity must fail closed from carry");
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
 check("review-intent integrity and verdict artifact identity fail closed",()=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),"review-intent-integrity-"));
   try{
