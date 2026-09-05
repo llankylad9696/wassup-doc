@@ -2814,14 +2814,31 @@ export function isProtectedPath(relative) {
 }
 const snapshotHashCache=new Map(), snapshotNestedRepositories=new Map();
 const statSignature=stat=>[stat.dev,stat.ino,stat.size,stat.mtimeNs,stat.ctimeNs].map(String).join(":");
+const snapshotPathDisappeared=error=>error?.code==="ENOENT";
 function stableSnapshotDigest(file,cacheKey) {
   for(let attempt=0;attempt<3;attempt++) {
-    const before=fs.statSync(file,{bigint:true}),signature=statSignature(before),cached=snapshotHashCache.get(cacheKey);
-    if(cached?.signature===signature)return cached.digest;
-    const digest=sha(file),afterSignature=statSignature(fs.statSync(file,{bigint:true}));
-    if(signature===afterSignature){snapshotHashCache.set(cacheKey,{signature,digest});return digest;}
+    try {
+      const before=fs.statSync(file,{bigint:true}),signature=statSignature(before),cached=snapshotHashCache.get(cacheKey);
+      if(cached?.signature===signature)return cached.digest;
+      const digest=sha(file),afterSignature=statSignature(fs.statSync(file,{bigint:true}));
+      if(signature===afterSignature){snapshotHashCache.set(cacheKey,{signature,digest});return digest;}
+    } catch(error) {
+      if(!snapshotPathDisappeared(error))throw error;
+      snapshotHashCache.delete(cacheKey);
+      if(attempt===2)return null;
+    }
   }
   throw new Error(`workspace file changed continuously during reasoning snapshot: ${file}`);
+}
+function snapshotDirectoryEntries(dir,{allowMissing=false}={}) {
+  for(let attempt=0;attempt<3;attempt++) {
+    try { return fs.readdirSync(dir,{withFileTypes:true}); }
+    catch(error) {
+      if(!snapshotPathDisappeared(error) || !allowMissing)throw error;
+      if(attempt===2)return null;
+    }
+  }
+  return null;
 }
 // Snapshot every mutable control-plane directory too. Heartbeats happen before the "before"
 // snapshot, so synchronous supervisor writes cannot be mistaken for a reasoning mutation.
@@ -2833,8 +2850,10 @@ export function snapshotFiles(root) {
     knownNested=snapshotNestedRepositories.get(rootKey) || new Set(),
     firstSnapshot=!snapshotNestedRepositories.has(rootKey),
     seenCacheKeys=new Set();
-  const walk = (dir) => {
-    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+  const walk = (dir,allowMissing=false) => {
+    const entries=snapshotDirectoryEntries(dir,{allowMissing});
+    if(!entries)return;
+    for (const ent of entries) {
       const full = path.join(dir, ent.name),
         rel = norm(path.relative(root, full));
       if (skipNames.has(ent.name) || skipRoots.has(rel)) continue;
@@ -2849,11 +2868,11 @@ export function snapshotFiles(root) {
           knownNested.delete(rel);
         }
         if (firstSnapshot && fs.existsSync(path.join(full,".git"))) { knownNested.add(rel); continue; }
-        walk(full);
+        walk(full,true);
       }
       else if (ent.isFile()) {
         const cacheKey=`${rootKey}\0${rel}`,digest=stableSnapshotDigest(full,cacheKey);
-        seenCacheKeys.add(cacheKey);out.set(rel,digest);
+        if(digest!==null){seenCacheKeys.add(cacheKey);out.set(rel,digest);}
       }
     }
   };
