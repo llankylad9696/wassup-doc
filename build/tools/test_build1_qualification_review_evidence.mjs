@@ -229,89 +229,75 @@ try{
     assert.deepEqual(fs.readFileSync(currentPackFile),committedCurrentPack.stdout,
       "the actual committed qualification semantic pack must be byte-identical in the current checkout");
 
-    const expectedSupplementalBindings=[
-    ["b71960bc5595087ec6dabc6718405014cbf186d6d11be71f07b474214c25cf9e","source_detail_shot001_open-media","fixture-local:stacked-tuna-tins","bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933","bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933","3a1a01838ced3d5feb66aaebbfba92b7b5911d48c599b7cb069357f9708b0195","bf612adbf781a1c33fc801caf005d41c701eb2265268b68c1b9514aaf7d32a54","087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea"],
-    ["7647e7b215d7fb7d132668792379388747181a1a455fdc7785efbb5d24f55982","source_detail_shot002_open-media","fixture-local:a-shopper-reaching-for","87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855","87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855","c7157b9cbb7e6c3b7701637de45f8322c39fa710b12abfa046d9b89e7c05aa4f","59637128961fabf43cfff9c79ce1bfd163b7be9da18928a29b6ac9bc6c4d899d","050f2b8b09910012bb46d7b46dd079b68b3af460e04a84e80c1b6ae367b19f25"],
-    ["5fbc8072456d1c0b0389b309f9926148f657218c0f9f1ce8e4d1fc2bcc406401","context_pass_shot001_open-media","fixture-local:shelf-wide","2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928","2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928","e51a9d15132b389bd5a5a281c35044ffa761cab0ad61ea9c62458994c26758cb","722f7eb934dd2a008c07c726f0bc53ee4f88be1195b2f2de7962d4a8da9a0d35","087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea"],
-    ["5f2bd266c5372843a2659dfd8f03bf823ce369b9ff209b9e819c154fee0ce3f3","context_pass_shot002_open-media","fixture-local:three-products-side-by","3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746","3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746","257f8deb20256d07ac4a0c28c62a1ac669f388adbdec997e32ca799220701298","51999a891d36832968450ccfe491026bf76fe72544937745be0d192496162fe7","087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea"],
-    ["65cd698bdc54a101a6d528b592bd55a78c267212bf3a556df2d8264398fa2116","context_detail_shot001_open-media","fixture-local:a-shopper-reaching-for","87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855","87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855","7703f018429059a64b83eaffeca7b681a400a7ef6444faba452215db9111f7c1","a809f8031004c7022fe3c68c649ce188d579514f91852c885e2b85347b1b782b","087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea"],
-    ["2521ee2a3f4b0048479748cf5db8f61946a7fabe9d8ef31ed09fe4f55574a839","context_detail_shot002_open-media","fixture-local:a-shopping-trolley-being","295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197","295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197","f35bf7bcc0c69e85ff016425e848673fed81d37da8730c5cdfc37ab1f96eb9e9","05f309083451909e8f65f249e4862e510db9f7ee33554aa7e4857040394de051","087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea"],
-    ["56a46dda7eb0e401ffebb5c8ef856b2e3029839166f72fb27922f6201f9bffd0","contrast_pass_shot001_open-media","fixture-local:a-shopping-trolley-being","295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197","295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197","98d9591d5ee4754cbffff59cbd4ab2b8b1306342dd606267b18ed1947cd2bb90","7d575287abeaf502a0e6e376ead58ac1ac8b0eab99d64a50def5a45f4782abdf","087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea"],
-    ["31080a0a7223b362617f17f05ec48aba96aa0aced15bfb699df2da8135f95c89","contrast_pass_shot002_open-media","fixture-local:stacked-tuna-tins","bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933","bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933","cf7a7700b667640f769a30dbc28bfddf7bac0b8bacb7b04fe89fb897fb313984","e380a96bf05c9f6f6859154cf411b5f629d7d0186b2e3eb7636d52d16ce96433","087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea"],
-    ["16321e83ce7d586d77ff8ddb43464e9af514ff3b4337f93fbf424de6ffc54a5d","contrast_detail_shot001_open-media","fixture-local:a-shopper-reaching-for","87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855","87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855","70320d01960893fdee5b9d2a4e660d3ff23b396ab89514fc1879246a6a117acc","d200b85d98f596f6d407cb2a06deef7909d53f63f1a7e05e43f384450af80f59","087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea"],
-    ["95d7816aa0c8dfdaed73213d363491885c83c847b3816ea3e0b50d414f956cfc","contrast_detail_shot002_open-media","fixture-local:shelf-wide","2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928","2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928","3b0dfada22e498adc3c07df8a00f674342ca34785d7cc17da54128eaf968f32f","cc0a05ef83a1a272764fb5573cfea152779f058b881c29e69b0f0b7180ce3565","087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea"],
-    ["0665bd3de4c0994bd49feee46e4649d30fc991e16affa03f50be0a7ee13ad2f2","source_detail_shot001_open-media","fixture-local:three-products-side-by","3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746","3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746","3a1a01838ced3d5feb66aaebbfba92b7b5911d48c599b7cb069357f9708b0195","01097723975b4a6c64a15283f20ffae285e26a651a707c821221f5efd28f7138","087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea"],
-    ["7bb5ade89fa39f0b22b41656c224591e20ed301dd54f6bc323b075e4920d21b1","source_detail_shot002_open-media","fixture-local:a-shopping-trolley-being","295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197","295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197","c7157b9cbb7e6c3b7701637de45f8322c39fa710b12abfa046d9b89e7c05aa4f","f1515180d7f89eae70fb202f35c136c6dcddb0f3e4687b2a5b12a29ce49bada1","087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea"],
-    ["b255dc639ab24c4743d0f554da9b91f14cdad1e50274348631c1adaf45ba73ad","context_pass_shot001_open-media","fixture-local:a-shopper-reaching-for","87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855","87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855","e51a9d15132b389bd5a5a281c35044ffa761cab0ad61ea9c62458994c26758cb","a809f8031004c7022fe3c68c649ce188d579514f91852c885e2b85347b1b782b","087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea"],
-    ["dafcd3406c19ad22c648b25905ae39dbd5c31406a48cf5a76908293571323374","context_pass_shot002_open-media","fixture-local:shelf-wide","2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928","2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928","257f8deb20256d07ac4a0c28c62a1ac669f388adbdec997e32ca799220701298","722f7eb934dd2a008c07c726f0bc53ee4f88be1195b2f2de7962d4a8da9a0d35","087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea"],
-    ["d66e0c5f022ce365b00227e461d90cd7df8d5428cd11ac7a1685eca0d8d1edb9","context_detail_shot001_open-media","fixture-local:stacked-tuna-tins","bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933","bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933","7703f018429059a64b83eaffeca7b681a400a7ef6444faba452215db9111f7c1","6c04e2a81d20f6a9226e932b3cc682746cdfcbf7d5b2cba04acfbd334363c1f1","087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea"],
-    ["d67283f92e7e8c5546da410bedd9cd2971a806f9c0c27ad1fa77d8c2b132cd18","context_detail_shot002_open-media","fixture-local:three-products-side-by","3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746","3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746","f35bf7bcc0c69e85ff016425e848673fed81d37da8730c5cdfc37ab1f96eb9e9","51999a891d36832968450ccfe491026bf76fe72544937745be0d192496162fe7","087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea"],
-    ["8d9b61661c2a3d23fd9fc91f50eaf17bb8f6269710554a918b3b0f7d3027b4a6","contrast_pass_shot001_open-media","fixture-local:shelf-wide","2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928","2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928","98d9591d5ee4754cbffff59cbd4ab2b8b1306342dd606267b18ed1947cd2bb90","cc0a05ef83a1a272764fb5573cfea152779f058b881c29e69b0f0b7180ce3565","087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea"],
-    ["6cd5c87b6743903d8ff3c880cc8881dceff5e0dcaf39da1ad177ca95ecdfde9f","contrast_pass_shot002_open-media","fixture-local:three-products-side-by","3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746","3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746","cf7a7700b667640f769a30dbc28bfddf7bac0b8bacb7b04fe89fb897fb313984","01a520d777d17f52a5eeaf6902c96e0dfaabb2248af165a94103f4b9dab3c854","087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea"],
-    ["e2894c6a5518f9e61be83f0513ea97d988a7981426283d7957ce2324d0d60ecd","contrast_detail_shot001_open-media","fixture-local:stacked-tuna-tins","bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933","bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933","70320d01960893fdee5b9d2a4e660d3ff23b396ab89514fc1879246a6a117acc","e380a96bf05c9f6f6859154cf411b5f629d7d0186b2e3eb7636d52d16ce96433","087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea"],
-    ["e9de3a2dda2a655463a985f8249ad4bb03fb82bc606043368495a5b66e58c8b3","contrast_detail_shot002_open-media","fixture-local:a-shopping-trolley-being","295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197","295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197","3b0dfada22e498adc3c07df8a00f674342ca34785d7cc17da54128eaf968f32f","7d575287abeaf502a0e6e376ead58ac1ac8b0eab99d64a50def5a45f4782abdf","087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea"],
-    ["2fbd701c80d1126801aab1972679d84bdf8f4480ae2c7f869c81e577a5fa40ce","source_detail_shot002_open-media","fixture-local:a-hand-lifting-a","95986ed615ea358b29e01c4d97e1ec46718f2768de3dcab2840fa4dfedd9b53a","3f3fa2cbc853a41725652f4ba88361fc31753ed6ebdf1e0aeb6de4209893df01","013aed30eebec8dc149fa26d90ec796929807fba503a7e7a90443ab25a74f5e0","14c5a3c647d459da7a8e3acceb5a8e65d87b09d03c53a6b70f6ed9f8132c6050","7e7cce4fda763a6a2f49bb66d6f77688242e34384c92f6f51707e66fb9cd538a"],
-    ["b1332c77508f54ea3abe594986a6ba29ce4debcf6efc4dd22924e6dd2fe9adad","context_detail_shot002_open-media","fixture-local:shelves-stacked-with-packaged","9eb50694368d7485ec7a09c6c10837667278f921df01935133f2887f955c2e99","2c70ae5c716d0f77db4655f29ea7c86ec45ef698cd7a6bd3a95e74f0c730f0f4","e0f0dbe1ccc10ce47308cf7ba07965cc711ad757606bc56707132fc7591c2b46","2aad7c89dee992907912e8f93fc17943b828145206c3946c812ae5e46188d90f","96e5e557862d620090b290c4760a1b911a973622a43a9e01387c5a5d3c4f5394"],
-    ["96357fa44fd3b8b1fa12e6f8f46bf78a61d80031c9d69e695cc4a7cfaf9a19e4","contrast_pass_shot001_open-media","fixture-local:sports-drink","90b000f35d0ce05ebb64731bf58155df5a0ae9dc329b81e72f661663929bc5b7","3b305615bc3cf9435947c7b9a36440837f3e4449d96619b1ba416fb20e437bb8","98d9591d5ee4754cbffff59cbd4ab2b8b1306342dd606267b18ed1947cd2bb90","23c97acc03a4834d525b4d115700d366c39caf37674772d15aea3a69cb4eaf52","d6f89c3258f47ea103f879d650d409e89213931c1e29df31e89eb8b42be57e30"],
-    ["ae7358e3273e5691c9791da7aa1a762235fc93b15f258da6872049605e0ba258","contrast_pass_shot002_open-media","fixture-local:water-tap","18178de045ba5e8d27e2e1281ee099ee5bd8b36a6e2419ee12bb9bc06ade44b8","04417a882693c2af2632b932b2a481a867b6e5979821b2e341440c659285a0a4","c711033a8f66674d776785e9d6423579debabe5371249247f5796b63791b6e84","2d9f0f4091da07d97237dacbe1bcf0d5d04cec47982fbf4645f6f05d7a157b53","d6f89c3258f47ea103f879d650d409e89213931c1e29df31e89eb8b42be57e30"],
-    ["fd9aaa216514e1566221c845583b05877bb1cdb57d321e41bdd86783b2310c72","contrast_detail_shot001_open-media","fixture-local:sports-drink","90b000f35d0ce05ebb64731bf58155df5a0ae9dc329b81e72f661663929bc5b7","3b305615bc3cf9435947c7b9a36440837f3e4449d96619b1ba416fb20e437bb8","70320d01960893fdee5b9d2a4e660d3ff23b396ab89514fc1879246a6a117acc","23c97acc03a4834d525b4d115700d366c39caf37674772d15aea3a69cb4eaf52","d6f89c3258f47ea103f879d650d409e89213931c1e29df31e89eb8b42be57e30"],
-    ["26cd409bb21fc4cc29c3359306a86a1ba783bd34b8729121e1a3b5599122ea44","contrast_detail_shot002_open-media","fixture-local:water-tap","18178de045ba5e8d27e2e1281ee099ee5bd8b36a6e2419ee12bb9bc06ade44b8","04417a882693c2af2632b932b2a481a867b6e5979821b2e341440c659285a0a4","a4a32058035cf064b1b901b28e8f1240c2ee98902804c3b5dcd1fc9c4a198274","2d9f0f4091da07d97237dacbe1bcf0d5d04cec47982fbf4645f6f05d7a157b53","d6f89c3258f47ea103f879d650d409e89213931c1e29df31e89eb8b42be57e30"],
-    ["f3ef074a015524458e81cf5276ad607969258c6e2ff028a9558a7a33b035c6ba","context_pass_shot002_open-media","fixture-local:a-hand-lifting-a","95986ed615ea358b29e01c4d97e1ec46718f2768de3dcab2840fa4dfedd9b53a","3f3fa2cbc853a41725652f4ba88361fc31753ed6ebdf1e0aeb6de4209893df01","5c2dfd1f2821b4424662bfa3bf18f91e6bd2f958442e74000a0ecf323fc3dbe1","81fef7acd49de75c3f99dbebd70bf0cac98dc8e30aa511546d231b27a3e14d9e","ff476f07e675ea54ea2f4c2568802a7cb33e205edb61cb45d41f6661ca6fb7c9"],
-    ];
-    const expectedSupplementalIds=expectedSupplementalBindings.map(row=>row[0]).sort();
-    assert.equal(hash(expectedSupplementalIds.join("\n")),"1f87ce878da611a66d843de772c2d79edc584baf41391422a8aee4fd2dfa8518",
-      "the exact 27-unit supplemental identity set must remain frozen");
     const currentPack=JSON.parse(fs.readFileSync(currentPackFile,"utf8"));
     assert.equal(currentPack.reviewContractSha256,"b38fdcb9d40d076211dd828fc9e02ef49cfc57144194b09df177d16c8a845523",
-      "supplemental semantic evidence must remain bound to exact b38");
-    assert.equal(currentPack.entries.length,78,"current qualification semantic evidence must contain the old 51 plus exactly 27 supplemental entries");
+      "current exact semantic evidence must remain bound to frozen b38");
+    assert.equal(hash(fs.readFileSync(currentPackFile)),"55f98442e6ce006974ae1bc1899cbc3b2af202a90188768cd93a6cb11d60da5f",
+      "the committed exact-current 51-response importer output must remain byte-identical");
+    const currentScenarioFile=path.join(process.cwd(),"build/fixtures/build1_qualification/news-source-trace.scenario.json");
+    const currentChannelFile=path.join(process.cwd(),"build/fixtures/build1_qualification/news-source-trace.channel_profile.json");
+    assert.equal(currentPack.scenarioSha256,hash(fs.readFileSync(currentScenarioFile)),
+      "semantic evidence must bind the exact current scenario bytes");
+    assert.equal(currentPack.scenarioSha256,"015de220a07e82a1b098266f4e890b4c227d17075f1fa064404dabec804bc8d1",
+      "the accepted canned-fish correction scenario identity must remain exact-current");
+    assert.equal(currentPack.channelIntelligenceSha256,hash(fs.readFileSync(currentChannelFile)),
+      "semantic evidence must bind the exact current channel-intelligence bytes");
+    assert.equal(currentPack.entries.length,51,
+      "current qualification semantic evidence must contain exactly the fresh 51 current worklist responses, never the stale 78-row union");
     const currentEntryIds=currentPack.entries.map(entry=>entry.worklistEntrySha256);
-    assert.equal(new Set(currentEntryIds).size,currentEntryIds.length,"semantic evidence must not contain duplicate worklistEntrySha256 values");
-    const currentByEntrySha=new Map(currentPack.entries.map(entry=>[entry.worklistEntrySha256,entry]));
-    for(const [worklistEntrySha256,allocationId,candidateId,sourceSha256,reviewArtifactSha256,recordSha256,candidateSha256,responseSchemaSha256] of expectedSupplementalBindings){
-      const entry=currentByEntrySha.get(worklistEntrySha256);
-      assert(entry,"missing exact supplemental semantic-review entry "+allocationId+"/"+candidateId);
-      assert.equal(entry.allocationId,allocationId,"supplemental allocation binding drifted for "+worklistEntrySha256);
-      assert.equal(entry.candidateId,candidateId,"supplemental candidate binding drifted for "+worklistEntrySha256);
-      assert.equal(entry.sourceSha256,sourceSha256,"supplemental source binding drifted for "+worklistEntrySha256);
-      assert.equal(entry.reviewArtifactSha256,reviewArtifactSha256,"supplemental S14 artifact binding drifted for "+worklistEntrySha256);
-      assert.equal(entry.recordSha256,recordSha256,"supplemental record binding drifted for "+worklistEntrySha256);
-      assert.equal(entry.candidateSha256,candidateSha256,"supplemental candidate snapshot binding drifted for "+worklistEntrySha256);
-      assert.equal(entry.responseSchemaSha256,responseSchemaSha256,"supplemental response-schema binding drifted for "+worklistEntrySha256);
-      assert.equal(entry.attestedSourceSha256,sourceSha256,"supplemental source attestation drifted for "+worklistEntrySha256);
-      assert.equal(entry.attestedReviewArtifactSha256,reviewArtifactSha256,"supplemental S14 attestation drifted for "+worklistEntrySha256);
-      assert.match(String(entry.candidateProducerRunId||""),/\S/,"supplemental producer provenance missing for "+worklistEntrySha256);
-      assert.match(String(entry.reviewerRunId||""),/\S/,"supplemental reviewer provenance missing for "+worklistEntrySha256);
-      assert.notEqual(entry.reviewerRunId,entry.candidateProducerRunId,"supplemental reviewer must be independent of producer for "+worklistEntrySha256);
-      assert.match(String(entry.authoredBy?.provider||""),/\S/,"supplemental reviewer provider missing for "+worklistEntrySha256);
-      assert.match(String(entry.authoredBy?.model||""),/\S/,"supplemental reviewer model missing for "+worklistEntrySha256);
-      assert.match(String(entry.authoredBy?.promptSha256||""),/^[a-f0-9]{64}$/i,"supplemental reviewer prompt binding missing for "+worklistEntrySha256);
-      assert.notEqual(String(entry.authoredBy.provider).toLowerCase(),"fixture-local","supplemental evidence cannot be fixture-local self-authored for "+worklistEntrySha256);
-      assert.notEqual(String(entry.authoredBy.model).toLowerCase(),"deterministic-synthetic-fixture-media-review-v1","supplemental evidence cannot use the synthetic fixture reviewer for "+worklistEntrySha256);
-      assert.notEqual(entry.authoredBy.syntheticQualification,true,"supplemental independent authorship cannot claim synthetic qualification authority for "+worklistEntrySha256);
-      assert.notEqual(entry.authoredBy.qualificationEvidenceReplay,true,"supplemental independent authorship cannot be evidence replay for "+worklistEntrySha256);
+    assert.equal(new Set(currentEntryIds).size,51,"semantic evidence must contain 51 unique worklistEntrySha256 values");
+    assert.ok(currentEntryIds.every(id=>/^[a-f0-9]{64}$/i.test(String(id||""))),"every current evidence row must carry an exact worklist hash");
+    assert.equal(hash([...currentEntryIds].sort().join("\n")),"8fdfb5fe2f24fabfe6aa32a9f6bbaa80f2ff8501ad1e8405d49262ecf1d1c5d2",
+      "the exact fresh 51-unit worklist identity set must remain frozen");
+    const staleSupplementalIds=new Set([
+      "b71960bc5595087ec6dabc6718405014cbf186d6d11be71f07b474214c25cf9e",
+      "7647e7b215d7fb7d132668792379388747181a1a455fdc7785efbb5d24f55982",
+      "5fbc8072456d1c0b0389b309f9926148f657218c0f9f1ce8e4d1fc2bcc406401",
+      "5f2bd266c5372843a2659dfd8f03bf823ce369b9ff209b9e819c154fee0ce3f3",
+      "65cd698bdc54a101a6d528b592bd55a78c267212bf3a556df2d8264398fa2116",
+      "2521ee2a3f4b0048479748cf5db8f61946a7fabe9d8ef31ed09fe4f55574a839",
+      "56a46dda7eb0e401ffebb5c8ef856b2e3029839166f72fb27922f6201f9bffd0",
+      "31080a0a7223b362617f17f05ec48aba96aa0aced15bfb699df2da8135f95c89",
+      "16321e83ce7d586d77ff8ddb43464e9af514ff3b4337f93fbf424de6ffc54a5d",
+      "95d7816aa0c8dfdaed73213d363491885c83c847b3816ea3e0b50d414f956cfc",
+      "0665bd3de4c0994bd49feee46e4649d30fc991e16affa03f50be0a7ee13ad2f2",
+      "7bb5ade89fa39f0b22b41656c224591e20ed301dd54f6bc323b075e4920d21b1",
+      "b255dc639ab24c4743d0f554da9b91f14cdad1e50274348631c1adaf45ba73ad",
+      "dafcd3406c19ad22c648b25905ae39dbd5c31406a48cf5a76908293571323374",
+      "d66e0c5f022ce365b00227e461d90cd7df8d5428cd11ac7a1685eca0d8d1edb9",
+      "d67283f92e7e8c5546da410bedd9cd2971a806f9c0c27ad1fa77d8c2b132cd18",
+      "8d9b61661c2a3d23fd9fc91f50eaf17bb8f6269710554a918b3b0f7d3027b4a6",
+      "6cd5c87b6743903d8ff3c880cc8881dceff5e0dcaf39da1ad177ca95ecdfde9f",
+      "e2894c6a5518f9e61be83f0513ea97d988a7981426283d7957ce2324d0d60ecd",
+      "e9de3a2dda2a655463a985f8249ad4bb03fb82bc606043368495a5b66e58c8b3",
+      "2fbd701c80d1126801aab1972679d84bdf8f4480ae2c7f869c81e577a5fa40ce",
+      "b1332c77508f54ea3abe594986a6ba29ce4debcf6efc4dd22924e6dd2fe9adad",
+      "96357fa44fd3b8b1fa12e6f8f46bf78a61d80031c9d69e695cc4a7cfaf9a19e4",
+      "ae7358e3273e5691c9791da7aa1a762235fc93b15f258da6872049605e0ba258",
+      "fd9aaa216514e1566221c845583b05877bb1cdb57d321e41bdd86783b2310c72",
+      "26cd409bb21fc4cc29c3359306a86a1ba783bd34b8729121e1a3b5599122ea44",
+      "f3ef074a015524458e81cf5276ad607969258c6e2ff028a9558a7a33b035c6ba",
+    ]);
+    assert.equal(currentEntryIds.filter(id=>staleSupplementalIds.has(id)).length,0,
+      "no stale supplemental worklist identity may be substituted into the fresh 51-row pack");
+    const reviewerRuns=new Set();
+    const producerRuns=new Set();
+    for(const entry of currentPack.entries){
+      assert.equal(entry.attestedSourceSha256,entry.sourceSha256,"current source attestation must equal its exact source binding");
+      assert.equal(entry.attestedReviewArtifactSha256,entry.reviewArtifactSha256,"current artifact attestation must equal its exact review binding");
+      assert.match(String(entry.candidateProducerRunId||""),/\S/,"current producer provenance is required");
+      assert.match(String(entry.reviewerRunId||""),/\S/,"current independent reviewer provenance is required");
+      assert.notEqual(entry.reviewerRunId,entry.candidateProducerRunId,"reviewer must remain independent of candidate producer");
+      assert.match(String(entry.authoredBy?.promptSha256||""),/^[a-f0-9]{64}$/i,"current reviewer prompt binding is required");
+      assert.match(String(entry.authoredBy?.provider||""),/\S/,"current reviewer provider is required");
+      assert.match(String(entry.authoredBy?.model||""),/\S/,"current reviewer model is required");
+      assert.notEqual(String(entry.authoredBy.provider).toLowerCase(),"fixture-local","current evidence cannot be fixture-local self-authored");
+      assert.notEqual(entry.authoredBy.syntheticQualification,true,"independent authorship cannot claim synthetic qualification authority");
+      assert.notEqual(entry.authoredBy.qualificationEvidenceReplay,true,"independent authorship cannot be evidence replay");
+      reviewerRuns.add(entry.reviewerRunId); producerRuns.add(entry.candidateProducerRunId);
     }
-    const supplementalIdSet=new Set(expectedSupplementalIds);
-    const exact417=spawnSync("git",["show","417bba4a5ad09e268b7680eb81cf167ea780b27d:"+currentPackRelative],{cwd:process.cwd(),encoding:"utf8",windowsHide:true,shell:false,maxBuffer:16*1024*1024});
-    assert.equal(exact417.status,0,"the exact pre-merge 417 semantic pack must remain addressable for regression provenance");
-    const preMergePack=JSON.parse(exact417.stdout);
-    assert.equal(preMergePack.entries.length,51,"exact 417 pre-merge authority must contain 51 entries");
-    assert.equal(preMergePack.entries.some(entry=>supplementalIdSet.has(entry.worklistEntrySha256)),false,
-      "pre-merge exact 417 must refuse the widened 27 identities because none had committed semantic authority");
-    const newEntries=currentPack.entries.filter(entry=>supplementalIdSet.has(entry.worklistEntrySha256)).sort((a,b)=>a.worklistEntrySha256.localeCompare(b.worklistEntrySha256));
-    assert.equal(newEntries.length,27,"post-merge coverage must admit exactly the imported 27 identities and no widened extras");
-    assert.equal(hash(newEntries.map(JSON.stringify).join("\n")),"1b084a62d3acb7e8a7f6b4c7473933c7b5be0a2ead0305472fca81ff8869d966",
-      "post-merge supplemental entries must be object-identical to strict importer output, regardless of truthful pass/fail verdicts");
-    const oldEntriesInOrder=currentPack.entries.filter(entry=>!supplementalIdSet.has(entry.worklistEntrySha256));
-    assert.equal(hash(JSON.stringify(oldEntriesInOrder)),"47d24f29d9bc26522ab7bf31db243f348a22b48aa6acae50542b6ab60dcde827",
-      "the original 51 semantic evidence objects and their order must remain exactly unchanged");
-    const oldEntries=[...oldEntriesInOrder].sort((a,b)=>a.worklistEntrySha256.localeCompare(b.worklistEntrySha256));
-    assert.equal(hash(oldEntries.map(JSON.stringify).join("\n")),"b9f83f7190e091fe78f1faf95a6ceead819dfb639df4562eff466c71a0526f26",
-      "the original 51 semantic evidence object set must remain exactly unchanged");
-    const oldEntryIds=currentEntryIds.filter(id=>!supplementalIdSet.has(id)).sort();
-    assert.equal(oldEntryIds.length,51,"excluding the exact 27 supplemental identities must preserve all 51 prior entries");
-    assert.equal(hash(oldEntryIds.join("\n")),"dc765461741cef21df0e1dd55006fcf4a747f712e9afe90d2070ec31383d1c7a",
-      "the pre-supplement 51-entry identity set must remain byte-for-byte stable");
+    assert.equal(reviewerRuns.size,1,"the imported current packet must retain one explicit independent reviewer run");
+    assert.equal(producerRuns.size,1,"the current worklist must retain one exact candidate producer run");
   }
   {
     const supervisorSource=fs.readFileSync(path.join(process.cwd(),"build/tools/lib/autopilot_supervisor.mjs"),"utf8");
