@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -199,7 +200,30 @@ try {
   fs.rmSync(temp, {recursive: true, force: true});
 }
 
+// Realistic read-only end-state quality projection: completed media + media-QA are existing authorities.
+const qualityTemp = fs.mkdtempSync(path.join("D:/temp", "wassup-operator-quality-"));
+try {
+  const finalRelative = ["videos", "EP002", "EP002_FINAL.mp4"].join("/");
+  const contactRelative = ["build", "media_qa", "EP002", "contact_sheet.jpg"].join("/");
+  const finalBytes = Buffer.from("deterministic-final-media");
+  const contactBytes = Buffer.from("deterministic-contact-sheet");
+  const hash = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
+  for (const [relative, bytes] of [[finalRelative, finalBytes], [contactRelative, contactBytes]]) {
+    const file = path.join(qualityTemp, ...relative.split("/")); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, bytes);
+  }
+  const qaFile = path.join(qualityTemp, "build", "media_qa", "EP002", "qa_packet.json"); fs.mkdirSync(path.dirname(qaFile), {recursive: true});
+  fs.writeFileSync(qaFile, `${JSON.stringify({schemaVersion:1,episode:"EP002",status:"PASS",final:{path:finalRelative,sha256:hash(finalBytes)},probe:{durationSeconds:91.25,formatName:"mov,mp4,m4a,3gp,3g2,mj2",videoStreamCount:1,audioStreamCount:1},audio:{clippingRisk:false,integratedLufs:-18.1,truePeakDbfs:-3.2},visualSamples:{strategy:"nine-evenly-spaced-frames",contactSheet:contactRelative,contactSheetSha256:hash(contactBytes)}}, null, 2)}\n`);
+  const completedSnapshot = {...fakeOperatorSnapshot, jobs:[{location:"completed",jobId:"grocery-quality",episode:"EP002",channel:"Grocery Verdict",status:"completed",lastProgressStage:"S30",failure:null,retries:{S15:{retries:1,noProgress:0}},lease:{state:"absent"},completion:{completedAt:"2026-09-05T10:00:00.000Z",finalMp4:finalRelative,finalMp4Sha256:hash(finalBytes)},productionProof:null}]};
+  const qualityProjection = projectOperatorUiState({root:qualityTemp,operatorProjector:()=>completedSnapshot,goalEvaluator:()=>({status:"INCOMPLETE",complete:false,firstUnmet:"operator-ui-usable-end-state",currentHead:HEAD,rows:[]}),profileCanaryEvaluator:()=>({status:"NOT_YET_PROVEN",eligible:false,failures:[]}),adoptionValidator:()=>({ok:false,failures:["adoption missing"]})});
+  assert.equal(qualityProjection.qualityByJob["grocery-quality"].status, "PASS", "operator end-state must expose the existing media-QA verdict");
+  assert.equal(qualityProjection.qualityByJob["grocery-quality"].final.path, finalRelative, "operator end-state must expose the bound final-media path");
+  assert.equal(qualityProjection.qualityByJob["grocery-quality"].contactSheet.path, contactRelative, "operator end-state must expose a hash-bound visual preview");
+  const qualityRuntime = createOperatorUiServer({root:qualityTemp,host:"127.0.0.1",port:0,stateProvider:()=>qualityProjection});
+  try { const listening=await qualityRuntime.listen(); const preview=await fetch(`${listening.url}api/quality-preview?jobId=grocery-quality`); assert.equal(preview.status,200,"hash-bound quality contact sheet must be previewable through loopback UI"); assert.deepEqual(Buffer.from(await preview.arrayBuffer()),contactBytes); fs.appendFileSync(path.join(qualityTemp,...contactRelative.split("/")),"stale"); const stalePreview=await fetch(`${listening.url}api/quality-preview?jobId=grocery-quality`); assert.equal(stalePreview.status,409,"changed preview bytes must fail closed rather than being served as current quality evidence"); }
+  finally { await qualityRuntime.close(); }
+} finally { fs.rmSync(qualityTemp, {recursive:true, force:true}); }
 const serverSource = fs.readFileSync(new URL("./lib/operator_ui.mjs", import.meta.url), "utf8");
+assert.match(serverSource, /failure.*stage|stage.*failure/s, "operator job rows must make the actual failed stage visible alongside last accepted progress");
 assert.doesNotMatch(serverSource, /writeFileSync|renameSync|production\/jobs|gate_manifest|productionProof\s*=/, "UI HTTP surface must not write canonical job/gate/proof state directly");
 const adoptionSource = fs.readFileSync(new URL("./lib/operator_ui_adoption.mjs", import.meta.url), "utf8");
 assert.doesNotMatch(adoptionSource, /production\/jobs|gate_manifest|state\.productionProof/, "adoption receipt mechanism may write only its acceptance envelope, never production authority");

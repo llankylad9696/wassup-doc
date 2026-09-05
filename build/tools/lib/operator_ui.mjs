@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
 import http from "node:http";
+import path from "node:path";
 import {executeOperatorCommand, OPERATOR_REAL_CHANNEL, OPERATOR_REAL_EPISODE, projectOperatorState} from "./operator_control.mjs";
 import {evaluateBuild1GoalCompletion} from "./build1_goal_completion.mjs";
 import {evaluateProfilePackRealCanary} from "./profile_pack.mjs";
@@ -7,6 +9,50 @@ import {recordOperatorUiAdoption, validateOperatorUiAdoptionReceipt} from "./ope
 
 const MAX_BODY_BYTES = 64 * 1024;
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
+const SHA256_RE = /^[a-f0-9]{64}$/i;
+const shaBytes = value => crypto.createHash("sha256").update(value).digest("hex");
+const safeRelativePath = value => {
+  const relative = String(value || "").trim().replaceAll("\\", "/");
+  if (!relative || path.isAbsolute(relative) || relative.split("/").includes("..")) return null;
+  return relative;
+};
+
+function projectJobQuality(root, job) {
+  const finalPath = safeRelativePath(job?.completion?.finalMp4);
+  const finalSha256 = String(job?.completion?.finalMp4Sha256 || "").toLowerCase();
+  const episode = String(job?.episode || "").trim();
+  if (!finalPath || !SHA256_RE.test(finalSha256) || !/^EP\d{3,}$/i.test(episode)) return null;
+  const base = {final: {path: finalPath, sha256: finalSha256}, status: "MISSING", packet: null, probe: null, audio: null, contactSheet: null, failures: []};
+  const packetRelative = `build/media_qa/${episode}/qa_packet.json`;
+  const packetFile = path.join(root, ...packetRelative.split("/"));
+  if (!fs.existsSync(packetFile) || !fs.statSync(packetFile).isFile()) return {...base, failures: ["media QA packet is missing"]};
+  let packet;
+  try { packet = JSON.parse(fs.readFileSync(packetFile, "utf8").replace(/^\uFEFF/, "")); }
+  catch { return {...base, status: "INVALID", failures: ["media QA packet is malformed"]}; }
+  const failures = [];
+  const packetFinalPath = safeRelativePath(packet?.final?.path), packetFinalSha256 = String(packet?.final?.sha256 || "").toLowerCase();
+  if (String(packet?.episode || "").toUpperCase() !== episode.toUpperCase()) failures.push("media QA episode is foreign");
+  if (packetFinalPath !== finalPath || packetFinalSha256 !== finalSha256) failures.push("media QA final binding does not match the completed job");
+  let contactSheet = null;
+  const contactPath = safeRelativePath(packet?.visualSamples?.contactSheet), contactSha256 = String(packet?.visualSamples?.contactSheetSha256 || "").toLowerCase();
+  if (contactPath || contactSha256) {
+    const ext = path.extname(contactPath || "").toLowerCase();
+    const contactFile = contactPath ? path.resolve(root, ...contactPath.split("/")) : null;
+    const rootPath = path.resolve(root);
+    if (!contactPath || !SHA256_RE.test(contactSha256) || ![".jpg", ".jpeg", ".png"].includes(ext) || !contactFile || (contactFile !== rootPath && !contactFile.startsWith(`${rootPath}${path.sep}`)) || !fs.existsSync(contactFile) || !fs.statSync(contactFile).isFile() || shaBytes(fs.readFileSync(contactFile)) !== contactSha256) {
+      failures.push("media QA contact sheet is missing, stale, or unsafe");
+    } else contactSheet = {path: contactPath, sha256: contactSha256};
+  }
+  return {
+    ...base,
+    status: failures.length ? "INVALID" : String(packet?.status || "UNKNOWN"),
+    packet: {path: packetRelative, sha256: shaBytes(fs.readFileSync(packetFile))},
+    probe: packet?.probe && typeof packet.probe === "object" ? {durationSeconds: Number.isFinite(Number(packet.probe.durationSeconds)) ? Number(packet.probe.durationSeconds) : null, formatName: packet.probe.formatName || null, videoStreamCount: Number(packet.probe.videoStreamCount ?? 0), audioStreamCount: Number(packet.probe.audioStreamCount ?? 0)} : null,
+    audio: packet?.audio && typeof packet.audio === "object" ? {clippingRisk: packet.audio.clippingRisk === true, integratedLufs: Number.isFinite(Number(packet.audio.integratedLufs)) ? Number(packet.audio.integratedLufs) : null, truePeakDbfs: Number.isFinite(Number(packet.audio.truePeakDbfs)) ? Number(packet.audio.truePeakDbfs) : null} : null,
+    contactSheet,
+    failures,
+  };
+}
 
 function unfinishedJobs(snapshot) {
   return (snapshot?.jobs || []).filter(job => job.location !== "completed" && job.status !== "completed");
@@ -24,6 +70,7 @@ export function projectOperatorUiState({
   const profileCanary = profileCanaryEvaluator({root});
   const adoption = adoptionValidator({root, head: goal.currentHead || null});
   const unfinished = unfinishedJobs(snapshot);
+  const qualityByJob = Object.fromEntries((snapshot?.jobs || []).filter(job => String(job?.jobId || "").trim()).map(job => [String(job.jobId), projectJobQuality(root, job)]));
   const mutable = snapshot.realProductionAcceptance?.eligible === true && unfinished.length === 1;
   const acceptanceChannel = String(snapshot.realProductionAcceptance?.channel || "configured real channel");
   const acceptanceEpisode = String(snapshot.realProductionAcceptance?.episode || "configured real episode");
@@ -56,6 +103,7 @@ export function projectOperatorUiState({
       realCanary: profileCanary,
     },
     performanceLearning: snapshot.channel?.performance || {status: "NO_EVIDENCE"},
+    qualityByJob,
     adoption: {
       accepted: adoption.ok === true,
       productionProven: false,
@@ -93,6 +141,8 @@ export function operatorUiHtml({adoptionEnabled = false} = {}) {
     button:disabled { opacity:.45; cursor:not-allowed; }
     .actions { display:flex; gap:8px; flex-wrap:wrap; }
     ul { margin:8px 0 0; padding-left:20px; }
+    .quality-preview { display:block; max-width:360px; max-height:180px; margin-top:8px; border:1px solid #2a3038; border-radius:6px; object-fit:contain; }
+    .quality-line { display:block; margin-bottom:4px; }
   </style>
 </head>
 <body>
@@ -115,8 +165,22 @@ const text = (node, value) => { node.textContent = value == null ? "—" : Strin
 function renderJobs(rows) {
   const host = byId("jobs"); host.replaceChildren();
   const table = document.createElement("table"), head = document.createElement("thead"), body = document.createElement("tbody");
-  const trh = document.createElement("tr"); ["Location","Job","Episode","Channel","Status","Stage","Failure","Lease"].forEach(label => { const th=document.createElement("th"); text(th,label); trh.append(th); }); head.append(trh);
-  (rows || []).forEach(row => { const tr=document.createElement("tr"); const values=[row.location,row.jobId,row.episode,row.channel,row.status,row.lastProgressStage,row.failure&&row.failure.classification,row.lease&&row.lease.state]; values.forEach(value=>{const td=document.createElement("td");text(td,value);tr.append(td);});body.append(tr); });
+  const trh = document.createElement("tr"); ["Location","Job","Episode","Channel","Status","Stage","Failure","Retries","Lease","Output / quality"].forEach(label => { const th=document.createElement("th"); text(th,label); trh.append(th); }); head.append(trh);
+  (rows || []).forEach(row => {
+    const tr=document.createElement("tr");
+    const failure=row.failure?(row.failure.classification+(row.failure.stage?" @ "+row.failure.stage:"")):null;
+    const retries=Object.entries(row.retries||{}).filter(([,value])=>Number(value?.retries||0)>0||Number(value?.noProgress||0)>0).map(([stage,value])=>stage+": "+Number(value?.retries||0)+"r/"+Number(value?.noProgress||0)+"np").join(", ")||null;
+    const values=[row.location,row.jobId,row.episode,row.channel,row.status,row.lastProgressStage,failure,retries,row.lease&&row.lease.state];
+    values.forEach(value=>{const td=document.createElement("td");text(td,value);tr.append(td);});
+    const qualityCell=document.createElement("td"), quality=(state.qualityByJob||{})[row.jobId];
+    if(row.completion?.finalMp4){const final=document.createElement("span");final.className="quality-line";text(final,"Final: "+row.completion.finalMp4);qualityCell.append(final);}
+    if(quality){
+      const qa=document.createElement("span");qa.className="quality-line";const parts=["QA: "+quality.status];if(quality.probe?.durationSeconds!=null)parts.push(quality.probe.durationSeconds+"s");if(quality.audio?.integratedLufs!=null)parts.push(quality.audio.integratedLufs+" LUFS");if(quality.audio?.truePeakDbfs!=null)parts.push(quality.audio.truePeakDbfs+" dBTP");if(quality.audio)parts.push("clipping "+(quality.audio.clippingRisk?"risk":"clear"));text(qa,parts.join(" · "));qualityCell.append(qa);
+      if(quality.failures?.length){const detail=document.createElement("span");detail.className="quality-line muted";text(detail,quality.failures.join("; "));qualityCell.append(detail);}
+      if(quality.contactSheet){const image=document.createElement("img");image.className="quality-preview";image.alt="Media QA contact sheet for "+String(row.episode||row.jobId||"job");image.loading="lazy";image.src="/api/quality-preview?jobId="+encodeURIComponent(row.jobId);qualityCell.append(image);}
+    }
+    if(!qualityCell.childNodes.length)text(qualityCell,null);tr.append(qualityCell);body.append(tr);
+  });
   table.append(head,body); host.append(table);
 }
 function render() {
@@ -164,6 +228,11 @@ function securityHeaders(contentType) {
   };
 }
 
+function sendBytes(res, status, bytes, contentType) {
+  res.writeHead(status, {...securityHeaders(contentType), "Content-Length": bytes.length});
+  res.end(bytes);
+}
+
 function send(res, status, value) {
   const json = `${JSON.stringify(value, null, 2)}\n`;
   res.writeHead(status, securityHeaders("application/json; charset=utf-8"));
@@ -208,6 +277,18 @@ export function createOperatorUiServer({
         return res.end(operatorUiHtml({adoptionEnabled}));
       }
       if (req.method === "GET" && url.pathname === "/api/state") return send(res, 200, stateProvider({root}));
+      if (req.method === "GET" && url.pathname === "/api/quality-preview") {
+        const jobId = String(url.searchParams.get("jobId") || "");
+        const binding = stateProvider({root})?.qualityByJob?.[jobId]?.contactSheet;
+        const relative = safeRelativePath(binding?.path), expectedSha256 = String(binding?.sha256 || "").toLowerCase();
+        if (!relative || !SHA256_RE.test(expectedSha256)) return send(res, 404, {ok: false, error: "quality preview is unavailable for this job"});
+        const target = path.resolve(root, ...relative.split("/")), rootPath = path.resolve(root);
+        if ((target !== rootPath && !target.startsWith(`${rootPath}${path.sep}`)) || !fs.existsSync(target) || !fs.statSync(target).isFile()) return send(res, 409, {ok: false, error: "quality preview binding is missing or unsafe"});
+        const bytes = fs.readFileSync(target);
+        if (shaBytes(bytes) !== expectedSha256) return send(res, 409, {ok: false, error: "quality preview bytes changed after media QA"});
+        const ext = path.extname(relative).toLowerCase(), type = ext === ".png" ? "image/png" : "image/jpeg";
+        return sendBytes(res, 200, bytes, type);
+      }
       if (req.method === "POST" && url.pathname === "/api/command") {
         const request = await readJsonBody(req);
         return send(res, 200, commandExecutor({root, request}));

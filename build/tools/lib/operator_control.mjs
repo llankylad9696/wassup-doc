@@ -15,6 +15,11 @@ const stable = value => Array.isArray(value) ? value.map(stable) : value && type
 const digest = value => crypto.createHash("sha256").update(JSON.stringify(stable(value))).digest("hex");
 const readJson = file => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 const maybeJson = file => { try { return fs.existsSync(file) ? readJson(file) : null; } catch { return null; } };
+const safeRelativePath = value => {
+  const relative = String(value || "").trim().replaceAll("\\", "/");
+  if (!relative || path.isAbsolute(relative) || relative.split("/").includes("..")) return null;
+  return relative;
+};
 
 function infrastructureOnlyJobNamespace(dir) {
   if (fs.existsSync(path.join(dir, "job.json"))) return false;
@@ -78,7 +83,7 @@ function safeJob(row) {
       active: row.lease?.active === true,
       owner: row.leaseOwner ? {instanceId: row.leaseOwner.instanceId || null, pid: row.leaseOwner.pid || null, heartbeatAt: row.leaseOwner.heartbeatAt || null} : null,
     },
-    completion: state.completion ? {completedAt: state.completion.completedAt || null, finalMp4Sha256: state.completion.finalMp4Sha256 || null} : null,
+    completion: state.completion ? {completedAt: state.completion.completedAt || null, finalMp4: safeRelativePath(state.completion.finalMp4), finalMp4Sha256: state.completion.finalMp4Sha256 || null} : null,
     productionProof: state.productionProof ? {evidenceClass: state.productionProof.evidenceClass || null, contextId: state.productionProof.context?.contextId || null, engineFingerprint: state.productionProof.engine?.universalFilesSha256 || null, sealSha256: state.productionProof.sealSha256 || null} : null,
   };
 }
