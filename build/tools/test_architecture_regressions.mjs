@@ -189,6 +189,12 @@ assert(/coverageRepairByName/.test(history)&&/requestBatchHash !== priorCandidat
 // dead end. The resolver is intentionally image-only because the residual producer creates stills;
 // S16's attestation must inspect the complete plan rather than the API-only sourceItems subset.
 const gapResolver=read("build/tools/resolve_review_gaps.mjs"),s15Stage=JSON.parse(read("production/EXECUTION_MAP.json")).stages.find(stage=>stage.id==="S15");
+const s14Stage=JSON.parse(read("production/EXECUTION_MAP.json")).stages.find(stage=>stage.id==="S14");
+assert.deepEqual(s14Stage?.persistentSupervisor?.workflow?.map(step=>[step.id,step.packageScript]),[["refresh-final-candidate-preflight","media:preflight:s14-refresh"],["materialize-review-artifacts","history:strips"]],"S14 completion must remain owned by history:strips after the initial exact-current preflight");
+const postStripRebindStart=history.indexOf("function rebindMaterializedCandidatePreflight");
+const ordinaryStripRebind=history.indexOf("rebindMaterializedCandidatePreflight();",postStripRebindStart);
+assert(postStripRebindStart>=0&&ordinaryStripRebind>postStripRebindStart,"ordinary S14 strip materialization must rebind the provider preflight after enriching candidates.json");
+assert(history.slice(postStripRebindStart,ordinaryStripRebind).includes("media:preflight:s14-refresh")&&history.slice(postStripRebindStart,ordinaryStripRebind).includes("npm_execpath")&&history.slice(postStripRebindStart,ordinaryStripRebind).includes("shell:false"),"post-strip preflight rebind must use the approved shell-free npm package route");
 assert(GATE_FILES_AUTO.includes("build/tools/resolve_review_gaps.mjs"),"bounded review-gap resolver must remain AUTO behind independent verification");
 assert(/record\.mediaType !== "image"/.test(gapResolver)&&/outcome: "generated-selected"/.test(gapResolver)&&/manifestName: item\.beatId/.test(gapResolver),"small-gap resolver must append an image generated-selected terminal with stable manifest identity");
 assert(/TERMINAL_MODE/.test(gapResolver)&&/gapSha256/.test(gapResolver)&&/terminal mode requires every attested image gap/.test(gapResolver),"terminal review-gap conversion must require a current supervisor proof and resolve all image gaps atomically");

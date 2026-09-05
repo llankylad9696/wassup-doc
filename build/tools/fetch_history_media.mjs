@@ -1629,6 +1629,28 @@ async function reviewArtifactObject(selected,shared) {
   } catch(error) { fs.rmSync(temp,{force:true});throw error; }
 }
 
+function rebindMaterializedCandidatePreflight() {
+  // S14 strip materialization enriches candidates.json with exact review-artifact bindings. The
+  // pre-strip current-batch preflight is therefore intentionally stale by raw file hash even
+  // though computeBatchHash remains unchanged. Re-run the existing approved preflight package
+  // route before S14 completes so S16 consumes a stamp bound to the exact enriched bytes.
+  const npmCandidates = [
+    process.env.npm_execpath,
+    path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js"),
+    path.resolve(path.dirname(process.execPath), "..", "lib", "node_modules", "npm", "bin", "npm-cli.js"),
+  ].filter(Boolean);
+  const npmExecpath = npmCandidates.find(file => fs.existsSync(file) && fs.statSync(file).isFile());
+  if (!npmExecpath) throw new Error("post-strip media preflight rebind requires a shell-free npm CLI entry point");
+  const result = spawnSync(process.execPath, [npmExecpath, "run", "media:preflight:s14-refresh"], {
+    cwd: ROOT,
+    env: {...process.env},
+    stdio: "inherit",
+    windowsHide: true,
+    shell:false,
+  });
+  if (result.status !== 0) throw new Error(`post-strip media preflight rebind failed with exit ${String(result.status ?? "unknown")}`);
+}
+
 async function materializeStrips() {
   const sheet = readJson(path.join(REVIEW, "candidates.json"));
   const batchHash = assertBatch(sheet);
@@ -1955,6 +1977,7 @@ async function materializeStrips() {
       const updated=buildReviewIntentStateUpdate({root:ROOT,episode:sheet.episode,sheet,selections,request:frontier,journal,pending,now:timestamp()});
       writeJson(intentFile,updated.journal); writeJson(pendingIntentFile,updated.pending);
     }
+    rebindMaterializedCandidatePreflight();
   }
   fs.rmSync(stripProgressFile,{force:true});
   log('NEXT: inspect every shortlisted preview/strip and write selections.json as {"batchHash":"...","reviewerRole":"independent-media-critic","items":{...}} with stable candidate IDs, scorecards, verifiedContent, rights evidence, and rejected[] records.');
