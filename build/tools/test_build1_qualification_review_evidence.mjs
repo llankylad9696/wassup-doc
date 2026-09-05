@@ -264,7 +264,7 @@ try{
     const currentPack=JSON.parse(fs.readFileSync(currentPackFile,"utf8"));
     assert.equal(currentPack.reviewContractSha256,"b38fdcb9d40d076211dd828fc9e02ef49cfc57144194b09df177d16c8a845523",
       "supplemental semantic evidence must remain bound to exact b38");
-    assert.equal(currentPack.entries.length,78,"current EP901 semantic evidence must contain the old 51 plus exactly 27 supplemental entries");
+    assert.equal(currentPack.entries.length,78,"current qualification semantic evidence must contain the old 51 plus exactly 27 supplemental entries");
     const currentEntryIds=currentPack.entries.map(entry=>entry.worklistEntrySha256);
     assert.equal(new Set(currentEntryIds).size,currentEntryIds.length,"semantic evidence must not contain duplicate worklistEntrySha256 values");
     const currentByEntrySha=new Map(currentPack.entries.map(entry=>[entry.worklistEntrySha256,entry]));
