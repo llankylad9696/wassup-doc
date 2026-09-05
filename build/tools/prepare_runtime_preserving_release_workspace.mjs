@@ -265,15 +265,47 @@ function readJson(file) {
   return JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 }
 
+function protectedFilesMatchHeadContent(root, rows) {
+  const paths = (rows || []).map(row => row.path);
+  for (let offset = 0; offset < paths.length; offset += 32) {
+    const result = runGit(root, ["diff", "--quiet", "HEAD", "--", ...paths.slice(offset, offset + 32)], {allowFailure: true});
+    if (result.status !== 0) return false;
+  }
+  return true;
+}
+
 export function finalEngineAuthority(engineRoot, releaseSha) {
   const gateFile = path.join(engineRoot, "build", "gate_manifest.json");
   const validationFile = path.join(engineRoot, "build", "runtime", "protected_validation_evidence.json");
   const failures = [];
   let gate = null, validation = null;
+  const protectedFiles = [];
   if (!fs.existsSync(gateFile)) failures.push("final engine gate manifest is missing");
   else {
     try { gate = readJson(gateFile); } catch { failures.push("final engine gate manifest is malformed"); }
     if (gate && String(gate.commit || "").toLowerCase() !== releaseSha) failures.push("final engine gate manifest is not pinned to release SHA");
+    if (gate && (!gate.files || typeof gate.files !== "object" || Array.isArray(gate.files))) failures.push("final engine gate manifest protected files are malformed");
+    else if (gate?.files) {
+      for (const [rawRelative, expectedRaw] of Object.entries(gate.files).sort(([a], [b]) => a.localeCompare(b))) {
+        const relative = normalize(rawRelative), expected = String(expectedRaw || "").toLowerCase();
+        if (!relative || path.isAbsolute(relative) || /^[A-Za-z]:\//.test(relative) || relative.split("/").some(part => !part || part === "." || part === "..") || !/^[a-f0-9]{64}$/i.test(expected)) {
+          failures.push(`final engine gate manifest contains malformed protected binding: ${rawRelative || "<empty>"}`);
+          continue;
+        }
+        const source = path.join(engineRoot, ...relative.split("/"));
+        if (!inside(engineRoot, source) || !fs.existsSync(source) || !fs.lstatSync(source).isFile()) {
+          failures.push(`final engine protected file is missing or unsupported: ${relative}`);
+          continue;
+        }
+        const actual = sha256(fs.readFileSync(source));
+        if (actual !== expected) {
+          failures.push(`final engine protected file does not match gate manifest: ${relative}`);
+          continue;
+        }
+        protectedFiles.push({path: relative, sha256: expected});
+      }
+    }
+    if (protectedFiles.length && !protectedFilesMatchHeadContent(engineRoot, protectedFiles)) failures.push("final engine gate-bound protected bytes are not content-equivalent to release HEAD");
   }
   if (!fs.existsSync(validationFile)) failures.push("final protected validation evidence is missing");
   else {
@@ -295,17 +327,42 @@ export function finalEngineAuthority(engineRoot, releaseSha) {
       fs.existsSync(gateFile) ? {path: "build/gate_manifest.json", sha256: sha256(fs.readFileSync(gateFile))} : null,
       fs.existsSync(validationFile) ? {path: "build/runtime/protected_validation_evidence.json", sha256: sha256(fs.readFileSync(validationFile))} : null,
     ].filter(Boolean),
+    protectedFiles,
   };
 }
 
-function overlayFinalEngineAuthority(engineRoot, destinationRoot, authority) {
-  for (const row of authority.files) {
+function overlayFinalEngineAuthority(engineRoot, destinationRoot, authority, {livePreserveRoots = []} = {}) {
+  // A detached checkout can be Git-clean while its physical bytes differ from the protected gate
+  // authority (for example after EOL normalization). Production proof compares live byte hashes,
+  // so restore gate-bound protected files from the already-validated engine workspace before
+  // publishing the release. In a non-fresh migration, however, explicitly live-preserved runtime or
+  // channel paths still belong to the legacy overlay and must not be replaced by the engine copy.
+  // Fresh-production has no such live overlay (except an explicitly opted-in .env), so its protected
+  // engine baseline is restored completely. This never widens authority: every source hash is checked.
+  const protectedFiles = (authority.protectedFiles || []).filter(row => !isPreserved(row.path, livePreserveRoots));
+  for (const row of protectedFiles) {
     const source = path.join(engineRoot, ...row.path.split("/"));
     const target = path.join(destinationRoot, ...row.path.split("/"));
+    if (!inside(destinationRoot, target)) throw new Error(`final engine authority path escaped release workspace: ${row.path}`);
     fs.mkdirSync(path.dirname(target), {recursive: true});
     fs.copyFileSync(source, target);
     if (sha256(fs.readFileSync(target)) !== row.sha256) throw new Error(`final engine authority file changed during copy: ${row.path}`);
   }
+  // Exact release identity still means HEAD-equivalent content. The raw-byte overlay may differ only
+  // by Git-normalized representation (the case that caused the production-proof mismatch). Running
+  // this comparison also refreshes Git's stat cache so normalization-only overlays do not look dirty.
+  if (protectedFiles.length && !protectedFilesMatchHeadContent(destinationRoot, protectedFiles)) throw new Error("final gate-bound protected bytes are not content-equivalent to release HEAD after copy");
+  const overlaid = [...protectedFiles];
+  for (const row of authority.files) {
+    const source = path.join(engineRoot, ...row.path.split("/"));
+    const target = path.join(destinationRoot, ...row.path.split("/"));
+    if (!inside(destinationRoot, target)) throw new Error(`final engine authority path escaped release workspace: ${row.path}`);
+    fs.mkdirSync(path.dirname(target), {recursive: true});
+    fs.copyFileSync(source, target);
+    if (sha256(fs.readFileSync(target)) !== row.sha256) throw new Error(`final engine authority file changed during copy: ${row.path}`);
+    overlaid.push(row);
+  }
+  return overlaid;
 }
 
 export function prepareRuntimePreservingReleaseWorkspace({
@@ -400,10 +457,10 @@ export function prepareRuntimePreservingReleaseWorkspace({
   if (freshProduction && legacySnapshot?.stateDigest !== sourceDigest) throw new Error("destination legacy snapshot digest does not equal source");
   // The final protected gate belongs to the final engine, not the legacy runtime. Restore it only
   // after proving the copied legacy state itself is byte-exact.
-  overlayFinalEngineAuthority(engineRoot, destinationRoot, authority);
+  const authorityOverrides = overlayFinalEngineAuthority(engineRoot, destinationRoot, authority, {livePreserveRoots: liveRoots});
 
   const destinationDirty = gitStatusRows(destinationRoot).map(row => row.path);
-  const authorityPaths = new Set(authority.files.map(row => row.path));
+  const authorityPaths = new Set(authorityOverrides.map(row => row.path));
   const escapedDirty = destinationDirty.filter(relative => !isPreserved(relative, roots) && !authorityPaths.has(relative)
     && !(freshProduction && (relative === LEGACY_SNAPSHOT_ROOT || relative.startsWith(`${LEGACY_SNAPSHOT_ROOT}/`))));
   if (escapedDirty.length) throw new Error(`release engine changed outside preserved state: ${escapedDirty.join(", ")}`);
@@ -418,7 +475,7 @@ export function prepareRuntimePreservingReleaseWorkspace({
     ...(freshProduction && assetBlobReferenceIndex ? {assetBlobReferenceIndex} : {}),
     ...(freshProduction ? {clearedLiveState} : {}),
     migrationReceiptExcludedFromCopiedStateDigest: true,
-    finalEngineAuthorityOverrides: authority.files,
+    finalEngineAuthorityOverrides: authorityOverrides,
     sourceUnchanged: true,
     destinationDirtyPaths: destinationDirty.sort(),
     copiedFiles: sourceBefore.map(row => row.path === ".env" ? {...row, secret: true} : row),

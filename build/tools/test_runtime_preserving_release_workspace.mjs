@@ -33,7 +33,9 @@ fs.mkdirSync(engine); fs.mkdirSync(legacy);
 
 try {
   git(engine, ["init"]); git(engine, ["config", "user.email", "fixture@example.invalid"]); git(engine, ["config", "user.name", "fixture"]);
+  put(engine, ".gitattributes", "build/config/protected.json text eol=lf\n");
   put(engine, "build/tools/engine.mjs", "export const engine='final';\n");
+  put(engine, "build/config/protected.json", "{\n  \"protected\": true\n}\n");
   put(engine, "production/CHANNEL_PROFILE.md", "- Name: Build-1 Qualification\n");
   put(engine, "build/intelligence/channel_profile.json", "{\"channel\":\"qualification\"}\n");
   put(engine, "build/stage_journal.json", `${JSON.stringify({episode:releaseFixtureEpisode,active:{S15:{status:"running"}}})}\n`);
@@ -43,7 +45,14 @@ try {
   put(engine, "production/inbox/README.md", "release inbox\n");
   git(engine, ["add", "."]); git(engine, ["commit", "-m", "final engine"]);
   const releaseSha = git(engine, ["rev-parse", "HEAD"]);
-  put(engine, "build/gate_manifest.json", `${JSON.stringify({commit: releaseSha, files: {}})}\n`);
+  const protectedProfileSha = sha(path.join(engine, "production/CHANNEL_PROFILE.md"));
+  // Gate authority binds live protected bytes, while Git considers EOL-only working-tree changes clean.
+  // A fresh detached worktree must therefore be made byte-identical to this protected authority, not
+  // merely Git-content-equivalent, or prospective S0 proof will immediately record source drift.
+  put(engine, "build/config/protected.json", "{\r\n  \"protected\": true\n}\r\n");
+  git(engine, ["diff", "--quiet", "HEAD", "--", "build/config/protected.json"]);
+  const protectedWorkingSha = sha(path.join(engine, "build/config/protected.json"));
+  put(engine, "build/gate_manifest.json", `${JSON.stringify({commit: releaseSha, files: {"build/config/protected.json": protectedWorkingSha, "production/CHANNEL_PROFILE.md": protectedProfileSha}})}\n`);
   put(engine, "build/runtime/protected_validation_evidence.json", `${JSON.stringify({schemaVersion:1,status:"passed",commit:releaseSha,suites:[{mode:"critical",status:"passed",failed:0},{mode:"all",status:"passed",failed:0},{mode:"stress",status:"passed",failed:0,rounds:5}]})}\n`);
 
   git(legacy, ["init"]); git(legacy, ["config", "user.email", "fixture@example.invalid"]); git(legacy, ["config", "user.name", "fixture"]);
@@ -51,6 +60,9 @@ try {
   put(legacy, "production/CHANNEL_PROFILE.md", "- Name: Grocery Verdict\n");
   put(legacy, "build/intelligence/channel_profile.json", "{\"channel\":\"grocery\"}\n");
   git(legacy, ["add", "."]); git(legacy, ["commit", "-m", "legacy"]);
+  const fakeSecret = "FAKE_ONLY_WORKER10_TOKEN=not-a-real-secret\n";
+  put(legacy, ".env", fakeSecret);
+  const fakeSecretSha = sha(path.join(legacy, ".env"));
   put(legacy, "build/tools/engine.mjs", "export const engine='dirty-legacy-repair';\n");
   put(legacy, "build/runtime/build_delegation.json", "{\"status\":\"active\"}\n");
   put(legacy, "build/runtime/protected_validation_evidence.json", "{\"status\":\"passed\",\"commit\":\"legacy\"}\n");
@@ -77,6 +89,8 @@ try {
 
   const plan = prepareRuntimePreservingReleaseWorkspace({engineRoot: engine, sourceRoot: legacy, destinationRoot: destination, releaseSha, episode: fixtureEpisode});
   assert.equal(plan.mode, "plan-only");
+  assert.equal(plan.finalEngineAuthority.ready, true, "plan must prove every gate-bound protected engine byte before release");
+  assert.deepEqual(plan.finalEngineAuthority.protectedFiles, [{path:"build/config/protected.json", sha256:protectedWorkingSha},{path:"production/CHANNEL_PROFILE.md",sha256:protectedProfileSha}], "plan binds the exact protected bytes that must survive detached checkout");
   assert.equal(fs.existsSync(destination), false, "plan-only mode must not create destination");
   assert(plan.dirtyLegacyEnginePaths.includes("build/tools/engine.mjs"), "dirty legacy engine source must be reported, not preserved");
 
@@ -88,6 +102,8 @@ try {
   assert.equal(sha(path.join(destination, "production/jobs/real/job.json")), legacyRuntimeSha, "runtime job must survive exactly");
   assert.equal(JSON.parse(fs.readFileSync(path.join(destination, "build/gate_manifest.json"))).commit, releaseSha, "final gate manifest must come from final engine authority");
   assert.equal(JSON.parse(fs.readFileSync(path.join(destination, "build/runtime/protected_validation_evidence.json"))).commit, releaseSha, "final validation evidence must override stale legacy runtime proof");
+  assert.equal(sha(path.join(destination, "build/config/protected.json")), protectedWorkingSha, "release destination protected bytes must exactly match the gate-bound final engine even when Git checkout EOL normalization would otherwise change them");
+  git(destination, ["diff", "--quiet", "HEAD", "--", "build/config/protected.json"]);
   assert.equal(sha(path.join(legacy, "build/tools/engine.mjs")), legacyEngineSha, "legacy workspace must remain untouched");
   assert.equal(fs.readFileSync(path.join(destination, `scripts/${fixtureEpisode}/script.md`), "utf8"), "real script\n");
   assert.equal(fs.existsSync(path.join(destination, "build/runtime/release_workspace_migration.json")), true);
@@ -114,6 +130,7 @@ try {
   git(freshDestination, ["diff", "--quiet", "HEAD", "--", "production/CHANNEL_PROFILE.md"]);
   git(freshDestination, ["diff", "--quiet", "HEAD", "--", "build/intelligence/channel_profile.json"]);
   assert.notEqual(sha(path.join(freshDestination, "production/CHANNEL_PROFILE.md")), legacyProfileSha, "fresh release must not overlay legacy channel profile before ProfilePack initialization");
+  assert.equal(sha(path.join(freshDestination, "production/CHANNEL_PROFILE.md")), protectedProfileSha, "fresh release restores the exact gate-bound engine profile before ProfilePack initialization");
   assert.equal(fs.existsSync(path.join(freshDestination, "build/intelligence/profile_pack_receipt.json")), false, "legacy ProfilePack receipt must not survive into the fresh release");
   assert.equal(fs.existsSync(path.join(freshDestination, "production/jobs/release-writer-lease")), false, "tracked release writer state must not look like live production work");
   assert.equal(fs.existsSync(path.join(freshDestination, "production/inbox")), false, "tracked release inbox baseline must not survive into a fresh production lifecycle");
@@ -139,6 +156,33 @@ try {
   assert.equal(blobIndex.entries[0].sha256, unselectedHistoryBlobSha, "non-copying history reference binds omitted bytes exactly");
   assert.equal(fs.existsSync(path.join(archive, `scripts/${fixtureEpisode}/script.md`)), true, "legacy episode outputs remain auditable in the historical snapshot");
   assert.equal(JSON.parse(fs.readFileSync(path.join(freshDestination, "build/runtime/protected_validation_evidence.json"))).commit, releaseSha, "fresh release keeps only final-engine runtime authority live");
+  assert.equal(sha(path.join(freshDestination, "build/config/protected.json")), protectedWorkingSha, "fresh release protected bytes must remain byte-identical to the exact gate-bound engine after detached checkout");
+  git(freshDestination, ["diff", "--quiet", "HEAD", "--", "build/config/protected.json"]);
+
+  const protectedBytes = fs.readFileSync(path.join(engine, "build/config/protected.json"));
+  put(engine, "build/config/protected.json", "{\n  \"protected\": false\n}\n");
+  const authorityMismatchDestination = path.join(base, "authority-mismatch-destination");
+  const authorityMismatchPlan = prepareRuntimePreservingReleaseWorkspace({engineRoot: engine, sourceRoot: legacy, destinationRoot: authorityMismatchDestination, releaseSha, episode: fixtureEpisode});
+  assert.equal(authorityMismatchPlan.finalEngineAuthority.ready, false, "plan refuses a gate-bound engine whose live protected bytes drift from the manifest");
+  assert.match(authorityMismatchPlan.finalEngineAuthority.failures.join("; "), /protected file does not match gate manifest/, "protected byte drift has an explicit fail-closed reason");
+  assert.equal(fs.existsSync(authorityMismatchDestination), false, "authority mismatch plan remains non-mutating");
+  fs.writeFileSync(path.join(engine, "build/config/protected.json"), protectedBytes);
+
+  const envDestination = path.join(base, "fresh-env-destination");
+  const envPlan = prepareRuntimePreservingReleaseWorkspace({engineRoot: engine, sourceRoot: legacy, destinationRoot: envDestination, releaseSha, episode: fixtureEpisode, freshProduction: true, preserveInputs:[preservedInput], copyEnv: true});
+  assert.equal(envPlan.copyEnv, true, "environment transport remains explicit opt-in");
+  assert.deepEqual(envPlan.livePreserveRoots, [".env"], "only explicit copy-env makes the environment file live");
+  assert.equal(fs.existsSync(envDestination), false, "copy-env plan remains non-mutating");
+  const envApplied = prepareRuntimePreservingReleaseWorkspace({engineRoot: engine, sourceRoot: legacy, destinationRoot: envDestination, releaseSha, episode: fixtureEpisode, freshProduction: true, preserveInputs:[preservedInput], copyEnv: true, apply: true});
+  assert.equal(sha(path.join(envDestination, ".env")), fakeSecretSha, "explicit copy-env transports environment bytes exactly");
+  assert.equal(sha(path.join(envDestination, "build/release_preserved_legacy_state/.env")), fakeSecretSha, "explicit copy-env retains the same bytes in the auditable legacy snapshot");
+  assert.equal(JSON.stringify(envApplied).includes("not-a-real-secret"), false, "migration receipt must never log secret values");
+  const secretRows = envApplied.copiedFiles.filter(row => row.path === ".env");
+  assert.equal(secretRows.length, 1, "copy-env receipt names the environment file exactly once");
+  assert.equal(secretRows[0].secret, true, "copy-env receipt marks the environment row as secret");
+  assert.equal(fs.existsSync(path.join(freshDestination, ".env")), false, "default fresh migration never copies .env live");
+  assert.equal(fs.existsSync(path.join(archive, ".env")), false, "default fresh migration never archives .env without opt-in");
+
 
   const occupied = path.join(base, "occupied"); fs.mkdirSync(occupied);
   assert.throws(() => prepareRuntimePreservingReleaseWorkspace({engineRoot: engine, sourceRoot: legacy, destinationRoot: occupied, releaseSha, episode: fixtureEpisode, apply: true}), /must not already exist/);
