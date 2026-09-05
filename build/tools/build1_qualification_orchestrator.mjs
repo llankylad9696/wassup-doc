@@ -1104,10 +1104,12 @@ async function runTerminalBaseline({ campaign, workspace, row, runId, phase, run
   return runToTerminalWithMaterializationContinuation({campaign, workspace, row, runId, phase, runRoot, campaignRunner, tokenSuffix: "terminal", snapshotLabel: "terminal-execution", expectedHead, priorProcessTokens, priorProcessIds});
 }
 
-async function runRestartedBaseline({ campaign, map, workspace, row, runId, phase, runRoot, campaignRunner, expectedHead }) {
+async function runRestartedBaseline({ campaign, map, workspace, row, runId, phase, runRoot, campaignRunner, expectedHead, priorProcessTokens = [], priorProcessIds = [] }) {
   const afterStage = row.restartInjection.afterStage;
   const stopBefore = restartStopBefore({ map, afterStage });
+  const priorTokens = new Set(priorProcessTokens), priorIds = new Set(priorProcessIds);
   const stopToken = processToken(runId, phase, row, `stop-after-${afterStage}`);
+  if (priorTokens.has(stopToken)) throw new Error(`${row.id} restart stop reused a prior qualification child process token`);
   const isolatedEnv = { ...process.env, WASSUP_DOC_DATA_DIR: workspace.dataDir };
   const stop = await campaignRunner({ workspace, row, env: isolatedEnv, stopBefore, processToken: stopToken });
   if (stop.timedOut) throw new Error(`${row.id} restart stop process timed out`);
@@ -1115,6 +1117,7 @@ async function runRestartedBaseline({ campaign, map, workspace, row, runId, phas
   const stopDoc = readJson(stopFile);
   validateStoppedExecution(stopDoc, { row, campaignId: campaign.campaignId, stopBefore, afterStage, processToken: stopToken, expectedHead });
   const stopPid = validateObservedChildProcess(stop, stopDoc, `${row.id} restart stop`);
+  if (priorIds.has(stopPid)) throw new Error(`${row.id} restart stop reused a prior qualification child PID`);
   const stopSnapshot = copyImmutableReceipt({ source: stopFile, destination: snapshotPath(runRoot, phase, row, `restart-stop-after-${afterStage}`), expected: parsed => validateStoppedExecution(parsed, { row, campaignId: campaign.campaignId, stopBefore, afterStage, processToken: stopToken, expectedHead }) });
 
   const resumed = await runToTerminalWithMaterializationContinuation({
@@ -1128,8 +1131,8 @@ async function runRestartedBaseline({ campaign, map, workspace, row, runId, phas
     tokenSuffix: `resume-after-${afterStage}`,
     snapshotLabel: `restart-resume-after-${afterStage}`,
     expectedHead,
-    priorProcessTokens: [stopToken],
-    priorProcessIds: [stopPid],
+    priorProcessTokens: [...priorTokens, stopToken],
+    priorProcessIds: [...priorIds, stopPid],
   });
   const resumeToken = resumed.token, resumedPid = resumed.pid, resumedSnapshot = resumed.receipt;
   if (resumeToken === stopToken) throw new Error("restart process tokens collided");
@@ -1173,9 +1176,11 @@ async function runRestartedBaseline({ campaign, map, workspace, row, runId, phas
 
 async function runEp905Faults({ campaign, workspace, row, runId, phase, runRoot, campaignRunner, expectedHead }) {
   const receipts = [];
+  const seenProcessTokens = new Set(), seenProcessIds = new Set();
   const mechanismRoot = path.join(workspace.dataDir, "build1-qualification-mechanism-proofs", safeName(runId));
   for (const type of EP905_PACKAGE_FAULT_SEQUENCE) {
     const token = processToken(runId, phase, row, `fault-process-${type}`);
+    if (seenProcessTokens.has(token)) throw new Error(`EP905 ${type} fault reused a prior process token`);
     const faultToken = safeName(`${runId}-${row.canonicalEpisode}-${type}`);
     const env = {
       ...process.env,
@@ -1193,6 +1198,9 @@ async function runEp905Faults({ campaign, workspace, row, runId, phase, runRoot,
     validateExecutionReceiptHead(execution, expectedHead, `EP905 ${type} fault`);
     if (execution.status === "COMPLETED" || execution.processToken !== token) throw new Error(`EP905 ${type} fault process produced an invalid execution boundary`);
     const pid = validateObservedChildProcess(result, execution, `EP905 ${type} fault`);
+    if (seenProcessIds.has(pid)) throw new Error(`EP905 ${type} fault reused a prior child PID`);
+    seenProcessTokens.add(token);
+    seenProcessIds.add(pid);
     const faultFile = build1QualificationFaultReceiptPath({ env, type, token: faultToken });
     const fault = readJson(faultFile);
     if (fault.type !== type || fault.token !== faultToken || fault.campaignEpisodeId !== row.id || fault.canonicalEpisode !== row.canonicalEpisode) {
@@ -1272,9 +1280,13 @@ export async function orchestratePhase1Qualification({
         const faultReceipts = row.canonicalEpisode === "EP905"
           ? await runEp905Faults({ campaign, workspace, row, runId, phase, runRoot, campaignRunner, expectedHead: head })
           : [];
+        const priorFaultProcessTokens = faultReceipts.map(receipt => receipt.processToken);
+        const priorFaultProcessIds = faultReceipts.map(receipt => receipt.pid);
         const baseline = row.restartInjection
-          ? await runRestartedBaseline({ campaign, map, workspace, row, runId, phase, runRoot, campaignRunner, expectedHead: head })
-          : await runTerminalBaseline({ campaign, workspace, row, runId, phase, runRoot, campaignRunner, expectedHead: head });
+          ? await runRestartedBaseline({ campaign, map, workspace, row, runId, phase, runRoot, campaignRunner, expectedHead: head,
+              priorProcessTokens: priorFaultProcessTokens, priorProcessIds: priorFaultProcessIds })
+          : await runTerminalBaseline({ campaign, workspace, row, runId, phase, runRoot, campaignRunner, expectedHead: head,
+              priorProcessTokens: priorFaultProcessTokens, priorProcessIds: priorFaultProcessIds });
         const recordedFaults = row.canonicalEpisode === "EP905"
           ? [...faultReceipts, {
               type: "worker-restart",

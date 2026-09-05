@@ -805,6 +805,15 @@ function fakeMaterializationBoundary({workspace, row, processToken, processId, n
     assert.deepEqual(degrade.faults.map(row => row.type), [...EP905_PACKAGE_FAULT_SEQUENCE, "worker-restart"]);
     assert.equal(degrade.restartProof != null, true, "EP905 worker-restart is proved by its S15 stop/fresh-process restart packet");
     assert.equal(degrade.faults.at(-1).restartProof.sha256, degrade.restartProof.sha256);
+    const faultProcesses = degrade.faults.slice(0, -1);
+    assert.equal(new Set(faultProcesses.map(row => row.pid)).size, faultProcesses.length, "every EP905 package fault must use a distinct child PID");
+    assert.equal(new Set(faultProcesses.map(row => row.processToken)).size, faultProcesses.length, "every EP905 package fault must use a distinct process token");
+    const degradeRestart = JSON.parse(fs.readFileSync(degrade.restartProof.path, "utf8"));
+    const faultPids = new Set(faultProcesses.map(row => row.pid)), faultTokens = new Set(faultProcesses.map(row => row.processToken));
+    assert.equal(faultPids.has(degradeRestart.stopProcess.pid), false, "EP905 restart-stop PID must be fresh relative to every package fault child");
+    assert.equal(faultTokens.has(degradeRestart.stopProcess.token), false, "EP905 restart-stop token must be fresh relative to every package fault child");
+    assert.equal(faultPids.has(degradeRestart.freshResumeProcess.pid), false, "EP905 restart baseline PID must be fresh relative to every package fault child");
+    assert.equal(faultTokens.has(degradeRestart.freshResumeProcess.token), false, "EP905 restart baseline token must be fresh relative to every package fault child");
     const expectedMechanisms = new Map([
       ["provider-429", "provider-rate-limit-ledger"],
       ["provider-timeout", "http-abort-controller"],
@@ -859,6 +868,56 @@ function fakeMaterializationBoundary({workspace, row, processToken, processId, n
     assert.equal(JSON.parse(fs.readFileSync(result.receiptFile, "utf8")).status, "PASS");
   } finally {
     fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+}
+
+// EP905 is one continuous child-identity generation. Package faults, restart-stop, and the fresh
+// restart baseline must never recycle a PID from any earlier fault child. Fault tokens are likewise
+// carried forward as prior identities even though the normal token generator should make collisions
+// impossible; admission must fail closed rather than depend on randomness for freshness.
+for (const variant of ["fault-fault", "fault-restart-stop", "fault-baseline"]) {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), `build1-orchestrator-ep905-identity-${variant}-`));
+  const harness = fakeHarness(tempRoot);
+  let firstFaultPid = null, faultCount = 0, mutated = false;
+  const runner = async args => {
+    const result = await harness.campaignRunner(args);
+    if (args.row.canonicalEpisode !== "EP905") return result;
+    const executionFile = path.join(args.workspace.root, QUAL_ROOT, args.row.id, "execution-receipt.json");
+    if (args.env.BUILD1_QUALIFICATION_FAULT) {
+      faultCount += 1;
+      if (faultCount === 1) firstFaultPid = Number(result.pid);
+      if (variant === "fault-fault" && faultCount === 2) {
+        const execution = JSON.parse(fs.readFileSync(executionFile, "utf8"));
+        execution.processId = firstFaultPid;
+        writeJson(executionFile, execution);
+        result.pid = firstFaultPid;
+        mutated = true;
+      }
+      return result;
+    }
+    if (firstFaultPid && variant === "fault-restart-stop" && args.stopBefore && !mutated) {
+      const execution = JSON.parse(fs.readFileSync(executionFile, "utf8"));
+      execution.processId = firstFaultPid;
+      writeJson(executionFile, execution);
+      result.pid = firstFaultPid;
+      mutated = true;
+    } else if (firstFaultPid && variant === "fault-baseline" && !args.stopBefore && !mutated) {
+      const execution = JSON.parse(fs.readFileSync(executionFile, "utf8"));
+      execution.processId = firstFaultPid;
+      writeJson(executionFile, execution);
+      result.pid = firstFaultPid;
+      mutated = true;
+    }
+    return result;
+  };
+  try {
+    await assert.rejects(() => orchestratePhase1Qualification({
+      root: ROOT, campaign, map, runId: `unit-ep905-identity-${variant}`, outputRoot: path.join(tempRoot, "receipts"),
+      resolveHead: () => "b".repeat(40), workspaceFactory: harness.workspaceFactory, seedWorkspace: harness.seedWorkspace, campaignRunner: runner,
+    }), /EP905.*(?:reused|distinct|fresh).*PID|restart stop reused a prior qualification child PID|reused a prior qualification child PID\/process token identity/i, `${variant} must fail closed when EP905 reuses an earlier fault child PID`);
+    assert.equal(mutated, true, `${variant} adversary must actually inject the duplicate PID`);
+  } finally {
+    fs.rmSync(tempRoot, {recursive: true, force: true});
   }
 }
 
