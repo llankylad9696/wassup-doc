@@ -29,6 +29,25 @@ const tempProjection = process.argv.includes("--temp-map-projection");
 const blueprint = read("PRODUCTION_EXECUTION_BLUEPRINT.md");
 const continueHere = read("CONTINUE_HERE.md");
 
+// Accepted-final reset is the cross-episode garbage-collection boundary for globally named
+// stage products. Anything here that survives can be mistaken for the next job because its path
+// carries no episode identity. Keep the assertion beside the execution-map architecture checks so
+// future S22-S30 outputs cannot silently escape the reset contract.
+const resetSource = read("build/tools/reset_episode.mjs");
+const resetBuildTargets = resetSource.match(/const buildTargets=\[(.*?)\n\s*\];/s)?.[1] || "";
+for (const artifact of [
+  "render_input.json",
+  "run_summary_identity.json",
+  "run_summary_route.json",
+  "delivery_verification.json",
+  "delivery_complete.json",
+  "project_close.json",
+]) {
+  if (!resetBuildTargets.includes(`"${artifact}"`)) fail.push(`accepted reset leaves globally named episode artifact build/${artifact}`);
+}
+if (!/rm\(path\.join\(ROOT,"build","media_qa",EP\),/.test(resetSource)) fail.push("accepted reset leaves episode media-QA directory build/media_qa/EP###");
+if (!resetSource.includes('rm(path.join(ROOT,"build","transcripts",`${EP}.json`),"episode delivery transcript")')) fail.push("accepted reset leaves episode delivery transcript under build/transcripts/EP###.json");
+
 // Before S22, build/data.mjs is legitimately absent; the declared production mode remains the
 // authoritative episode identity for pipeline contract checks during restart/recovery.
 const resolverFixture = mkdtempSync(resolve(os.tmpdir(), "blueprint-episode-resolver-"));

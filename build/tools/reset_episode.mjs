@@ -148,7 +148,10 @@ if(!DRY){
 // reset re-created the exact failure they were authored to fix: preflight hard-fails on their absence,
 // and an empty/regenerated stub makes five gates (readability, dwell, max-one-readable, TEXT OVERFLOW,
 // contrast) silently skip every card and report PASS. They change only when gen.mjs's card set changes.
-  const buildTargets=["data.mjs","media_plan.json","storyboard","storyboard_lock.json","storyboard_cycle_lock.json","storyboard_compiled.json","snap_report.json","media_preflight_pass.json","media_census.json","audit_pass.json","render_plan.json","semantic_qa_pass.json","visual_qa_pass.json","final_media_pass.json","youtube_meta_pass.json","RUN_SUMMARY.md","production_mode.json","BLOCKED.md","snapshot_probe",
+// 2026-09-05: globally named S22-S30 artifacts are still episode state. Leaving them behind lets
+// the next job observe a prior render/delivery/close identity even though the episode-scoped media
+// was removed, so reset must collect them alongside the older global build products.
+  const buildTargets=["data.mjs","media_plan.json","storyboard","storyboard_lock.json","storyboard_cycle_lock.json","storyboard_compiled.json","snap_report.json","media_preflight_pass.json","media_census.json","audit_pass.json","render_input.json","render_plan.json","semantic_qa_pass.json","visual_qa_pass.json","final_media_pass.json","youtube_meta_pass.json","RUN_SUMMARY.md","run_summary_identity.json","run_summary_route.json","delivery_verification.json","delivery_complete.json","project_close.json","production_mode.json","BLOCKED.md","snapshot_probe",
   // Added 2026-07-26 — every one of these survived reset and carried episode state into the next run.
   "episode_cursor.json","music_plan.json","sfx_generation_plan.json","slice_manifest.json","th_audio.json","th_audio.wav.json","final_acceptance_pending.json","reset_plan_preview.json","timing_correction_report.json","history_candidates_process.json","plan_supersessions.json","plan_supersessions","intake","image_prompts","analytics/episode_metrics.json",
   // REMOVED 2026-08-06: "approved_designed_assets.json". It is a USER-ONLY allowlist, HARDCODED in
@@ -190,6 +193,8 @@ if(fs.existsSync(intelligenceDir))for(const entry of fs.readdirSync(intelligence
   rm(path.join(intelligenceDir,entry.name),"episode-measured intelligence artifact");
 }
 rm(path.join(ROOT,"build","semantic_qa",EP),"episode semantic frame evidence");
+rm(path.join(ROOT,"build","media_qa",EP),"episode media QA evidence");
+rm(path.join(ROOT,"build","transcripts",`${EP}.json`),"episode delivery transcript");
 for(const entry of fs.existsSync(path.join(ROOT,"build"))?fs.readdirSync(path.join(ROOT,"build"),{withFileTypes:true}):[]){
   if(!entry.isFile())continue;const lower=entry.name.toLowerCase();
   // image_brief_*.json added 2026-08-06: these are per-shot generated-image briefs, episode-scoped by
