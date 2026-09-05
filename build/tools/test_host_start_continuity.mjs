@@ -6,6 +6,7 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {workspaceStartupId} from "./windows_autopilot_startup.mjs";
 import {HOST_START_CONTROL_PATHS,HOST_START_MAX_LOGON_DELAY_MS,assertHostStartSourcesAtHead,currentHostBootId,validateAtLogOnTaskRunProvenance,verifyHostStartContinuity,writeHostStartAcceptance,writeObservedHostStartEvidence} from "./lib/host_start_continuity.mjs";
+import {claimAutopilotWatchFence,heartbeatAutopilotWatchFence} from "./lib/autopilot_watch_fence.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"host-start-continuity-"));
 try{
@@ -21,8 +22,11 @@ try{
   assert.equal(manual.ok,false,"Event 110 on-demand/manual launch cannot satisfy AtLogOn provenance even inside the logon window");
   assert(manual.failures.some(failure=>/Event 119/.test(failure)),"manual launch rejection names the missing Event 119 logon trigger");
   const events=new Map([[triggerRecordId,triggerEvent],[processRecordId,processEvent]]),taskEventReader=recordId=>events.get(Number(recordId));
-  const env={WASSUP_DOC_HOST_START_LAUNCH_ID:"fixture-launch-001",WASSUP_DOC_HOST_START_TASK_NAME:taskName,WASSUP_DOC_HOST_START_WORKSPACE_ID:workspaceId,WASSUP_DOC_HOST_START_LAUNCHED_AT:launchedAt,WASSUP_DOC_HOST_START_LOGON_SESSION_ID:"12345",WASSUP_DOC_HOST_START_LOGON_AT:logonAt,WASSUP_DOC_HOST_START_TRIGGER_EVENT_RECORD_ID:String(triggerRecordId),WASSUP_DOC_HOST_START_PROCESS_EVENT_RECORD_ID:String(processRecordId),WASSUP_DOC_HOST_START_TASK_INSTANCE_ID:instanceId,WASSUP_DOC_HOST_START_LAUNCHER_PROCESS_ID:String(launcherProcessId)};
-  const observed=writeObservedHostStartEvidence({root,head,nowMs,uptimeSeconds,processId:4242,initialResult:{status:"idle"},sourceGuard,env});
+  const bootId=currentHostBootId({nowMs,uptimeSeconds}),watchToken="host-start-watch-generation-001",processAlive=pid=>[launcherProcessId,4242].includes(Number(pid));
+  const claimed=claimAutopilotWatchFence(root,{workspaceId,gitHead:head,hostBootId:bootId,launchKind:"AtLogOn",ownerPid:launcherProcessId,nowMs:nowMs-30000,processAlive,token:watchToken,allowTakeover:true});assert.equal(claimed.acquired,true);
+  assert.equal(heartbeatAutopilotWatchFence(root,{token:watchToken,watcherPid:4242,hostBootId:bootId,gitHead:head,integrityGuard:()=>({ok:true,head}),nowMs:nowMs-1000,processAlive}).ok,true);
+  const env={WASSUP_DOC_HOST_START_LAUNCH_ID:"fixture-launch-001",WASSUP_DOC_HOST_START_TASK_NAME:taskName,WASSUP_DOC_HOST_START_WORKSPACE_ID:workspaceId,WASSUP_DOC_HOST_START_LAUNCHED_AT:launchedAt,WASSUP_DOC_HOST_START_LOGON_SESSION_ID:"12345",WASSUP_DOC_HOST_START_LOGON_AT:logonAt,WASSUP_DOC_HOST_START_TRIGGER_EVENT_RECORD_ID:String(triggerRecordId),WASSUP_DOC_HOST_START_PROCESS_EVENT_RECORD_ID:String(processRecordId),WASSUP_DOC_HOST_START_TASK_INSTANCE_ID:instanceId,WASSUP_DOC_HOST_START_LAUNCHER_PROCESS_ID:String(launcherProcessId),WASSUP_DOC_WATCH_FENCE_TOKEN:watchToken,WASSUP_DOC_WATCH_FENCE_OWNER_PID:String(launcherProcessId)};
+  const observed=writeObservedHostStartEvidence({root,head,nowMs,uptimeSeconds,processId:4242,initialResult:{status:"idle"},sourceGuard,env,processAlive});
   assert.ok(observed?.file&&fs.existsSync(observed.file),"real watcher handshake writer persists an immutable launch receipt");
   assert.equal(observed.receipt.hostBootId,currentHostBootId({nowMs,uptimeSeconds}));
   assert.equal(observed.receipt.initialResult.status,"idle","receipt is written after an observed supervisor result exists");
@@ -30,13 +34,17 @@ try{
   assert.equal(observed.receipt.logonAt,logonAt);
   assert.equal(observed.receipt.taskScheduler.triggerRecordId,triggerRecordId);
   assert.equal(observed.receipt.taskScheduler.processRecordId,processRecordId);
+  assert.equal(observed.receipt.watchFence.token,watchToken);
+  assert.equal(observed.receipt.watchFence.ownerPid,launcherProcessId);
+  assert.equal(observed.receipt.watchFence.watcherPid,4242);
+  assert.throws(()=>writeObservedHostStartEvidence({root,head,nowMs,uptimeSeconds,processId:4242,initialResult:{status:"idle"},sourceGuard,processAlive,env:{...env,WASSUP_DOC_HOST_START_LAUNCH_ID:"fixture-launch-no-watch-generation",WASSUP_DOC_WATCH_FENCE_TOKEN:""}}),/watch-fence generation provenance/i,"host-start evidence cannot be minted without the launcher watch-fence generation token");
   assert.match(observed.receipt.truthBoundary,/Event 119/i);
-  assert.throws(()=>writeObservedHostStartEvidence({root,head,nowMs,uptimeSeconds,initialResult:{status:"idle"},sourceGuard,env}),/already exists/,"one launch id cannot be overwritten with a fabricated second observation");
+  assert.throws(()=>writeObservedHostStartEvidence({root,head,nowMs,uptimeSeconds,processId:4242,initialResult:{status:"idle"},sourceGuard,env,processAlive}),/already exists/,"one launch id cannot be overwritten with a fabricated second observation");
   assert.throws(()=>writeObservedHostStartEvidence({root,head,nowMs,uptimeSeconds,initialResult:{status:"idle"},sourceGuard,env:{...env,WASSUP_DOC_HOST_START_LAUNCH_ID:"fixture-launch-stale",WASSUP_DOC_HOST_START_LOGON_AT:new Date(Date.parse(launchedAt)-HOST_START_MAX_LOGON_DELAY_MS-1).toISOString()}}),/temporally bound/i,"a manually started scheduled task long after logon cannot fabricate AtLogOn continuity");
   assert.throws(()=>writeObservedHostStartEvidence({root,head,nowMs,uptimeSeconds,initialResult:{status:"idle"},sourceGuard,env:{...env,WASSUP_DOC_HOST_START_LAUNCH_ID:"fixture-launch-no-event",WASSUP_DOC_HOST_START_TRIGGER_EVENT_RECORD_ID:""}}),/Task Scheduler AtLogOn run provenance/i,"host-start evidence refuses missing Task Scheduler trigger provenance");
 
   const startupStatus=()=>({schemaVersion:1,operation:"status",workspace:path.resolve(root),taskName,scheduler:{installed:true,owned:true,healthy:true,state:"Running",lastRunTime:launchedAt,lastTaskResult:267009}});
-  const options={root,platform:"win32",branch:"Build-1",startupStatus,nowMs,uptimeSeconds,processAlive:pid=>pid===4242,head,evidence:{file:observed.file,doc:observed.receipt},sourceGuard,taskEventReader};
+  const options={root,platform:"win32",branch:"Build-1",startupStatus,nowMs,uptimeSeconds,processAlive,head,evidence:{file:observed.file,doc:observed.receipt},sourceGuard,taskEventReader};
   const verified=verifyHostStartContinuity(options);
   assert.equal(verified.ok,true,verified.failures.join("; "));
   const accepted=writeHostStartAcceptance(options);
@@ -47,6 +55,7 @@ try{
   assert.equal(accepted.receipt.logonSessionId,"12345");
   assert.equal(accepted.receipt.taskScheduler.instanceId,instanceId);
   assert(accepted.receipt.checks.some(row=>row.id==="task-scheduler-logon-trigger-provenance"&&row.status==="PASS"),"acceptance records the Event 119/129 provenance check");
+  assert(accepted.receipt.checks.some(row=>row.id==="watch-generation-bound"&&row.status==="PASS"),"acceptance records exact live watch-generation binding");
   assert(accepted.receipt.evidence.some(row=>row.path==="package.json"),"acceptance binds exact-HEAD startup control source alongside observed launch evidence");
   assert.match(accepted.receipt.truthBoundary,/on-demand\/manual task starts are rejected/i);
 
@@ -55,6 +64,9 @@ try{
   assert.equal(manualVerified.ok,false,"manual Start-ScheduledTask evidence cannot satisfy continuity even inside the valid logon window");
   assert(manualVerified.failures.some(failure=>/Event 119/.test(failure)),"manual Start-ScheduledTask rejection survives independent receipt revalidation");
   assert.equal(verifyHostStartContinuity({...options,processAlive:()=>false}).ok,false,"dead watcher PID cannot prove unattended continuity");
+  assert.equal(verifyHostStartContinuity({...options,watchFenceInspector:()=>({present:false,live:false,owner:null,reason:"absent"})}).ok,false,"an alive PID without the current watch-fence generation cannot prove host continuity");
+  assert.equal(verifyHostStartContinuity({...options,watchFenceInspector:()=>({present:true,live:true,owner:{...claimed.owner,watcherPid:9999},heartbeatAt:new Date(nowMs-1000).toISOString()})}).ok,false,"a different live watcher PID cannot satisfy an AtLogOn receipt by PID reuse");
+  assert.equal(verifyHostStartContinuity({...options,watchFenceInspector:()=>({present:true,live:true,owner:{...claimed.owner,token:"foreign-watch-generation",watcherPid:4242},heartbeatAt:new Date(nowMs-1000).toISOString()})}).ok,false,"a foreign watch-fence generation token cannot satisfy host continuity");
   assert.equal(verifyHostStartContinuity({...options,startupStatus:()=>({...startupStatus(),scheduler:{...startupStatus().scheduler,state:"Ready"}})}).ok,false,"healthy registration without a running watcher is insufficient");
   assert.equal(verifyHostStartContinuity({...options,head:"b".repeat(40)}).ok,false,"prior-HEAD launch evidence cannot satisfy exact-head acceptance");
   assert.equal(verifyHostStartContinuity({...options,branch:"codex/worker"}).ok,false,"a noncanonical worker checkout cannot mint host acceptance");

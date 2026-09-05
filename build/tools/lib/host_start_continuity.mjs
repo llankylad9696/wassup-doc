@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {classifyWindowsAutopilotWorkspaceAuthority,runWindowsStartupOperation, workspaceStartupId} from "../windows_autopilot_startup.mjs";
+import {inspectAutopilotWatchFence} from "./autopilot_watch_fence.mjs";
 
 export const HOST_START_ACCEPTANCE_KIND = "host-start-continuity-proof";
 export const HOST_START_EVIDENCE_ROOT = path.join("build","runtime","host_start");
@@ -23,6 +24,7 @@ export const HOST_START_CONTROL_PATHS = Object.freeze([
   "build/tools/windows_autopilot_startup.mjs",
   "build/tools/host_start_continuity.mjs",
   "build/tools/lib/host_start_continuity.mjs",
+  "build/tools/lib/autopilot_watch_fence.mjs",
 ]);
 
 const safe=value=>String(value||"").replace(/[^A-Za-z0-9._-]/g,"_");
@@ -87,7 +89,7 @@ export function gitBranch(root){
   return child.status===0?String(child.stdout||"").trim():null;
 }
 
-export function writeObservedHostStartEvidence({root=process.cwd(),env=process.env,initialResult,nowMs=Date.now(),uptimeSeconds=os.uptime(),processId=process.pid,head=null,sourceGuard=assertHostStartSourcesAtHead}={}){
+export function writeObservedHostStartEvidence({root=process.cwd(),env=process.env,initialResult,nowMs=Date.now(),uptimeSeconds=os.uptime(),processId=process.pid,head=null,sourceGuard=assertHostStartSourcesAtHead,watchFenceInspector=inspectAutopilotWatchFence,processAlive=alive}={}){
   const launchId=String(env.WASSUP_DOC_HOST_START_LAUNCH_ID||"").trim();
   if(!launchId) return null;
   if(!/^[A-Za-z0-9._-]{8,100}$/.test(launchId)) throw new Error("host-start launch id is malformed");
@@ -98,18 +100,22 @@ export function writeObservedHostStartEvidence({root=process.cwd(),env=process.e
   const logonAt=String(env.WASSUP_DOC_HOST_START_LOGON_AT||"").trim();
   const triggerRecordId=Number(env.WASSUP_DOC_HOST_START_TRIGGER_EVENT_RECORD_ID), processRecordId=Number(env.WASSUP_DOC_HOST_START_PROCESS_EVENT_RECORD_ID);
   const launcherProcessId=Number(env.WASSUP_DOC_HOST_START_LAUNCHER_PROCESS_ID), taskInstanceId=guid(env.WASSUP_DOC_HOST_START_TASK_INSTANCE_ID);
+  const watchFenceToken=String(env.WASSUP_DOC_WATCH_FENCE_TOKEN||"").trim(), watchFenceOwnerPid=Number(env.WASSUP_DOC_WATCH_FENCE_OWNER_PID);
   if(!/^[a-f0-9]{64}$/.test(workspaceId)||taskName!==`WassupDoc-Autopilot-${workspaceId.slice(0,16)}`||!Number.isFinite(Date.parse(launchedAt))) throw new Error("host-start launcher identity is incomplete or malformed");
   if(!/^\d{1,20}$/.test(logonSessionId)||!Number.isFinite(Date.parse(logonAt))) throw new Error("host-start launcher lacks current interactive logon-session provenance");
   if(!Number.isInteger(triggerRecordId)||triggerRecordId<=0||!Number.isInteger(processRecordId)||processRecordId<=0||!Number.isInteger(launcherProcessId)||launcherProcessId<=0||!GUID.test(taskInstanceId)) throw new Error("host-start launcher lacks exact Task Scheduler AtLogOn run provenance");
+  if(!/^[A-Za-z0-9._-]{16,160}$/.test(watchFenceToken)||!Number.isInteger(watchFenceOwnerPid)||watchFenceOwnerPid!==launcherProcessId) throw new Error("host-start launcher lacks exact watch-fence generation provenance");
   const launchMs=Date.parse(launchedAt),logonMs=Date.parse(logonAt),logonDelayMs=launchMs-logonMs;
   if(logonDelayMs<0||logonDelayMs>HOST_START_MAX_LOGON_DELAY_MS) throw new Error("host-start launch is not temporally bound to the current interactive logon session");
   if(workspaceId!==workspaceStartupId(path.resolve(root))) throw new Error("host-start launcher workspace identity does not match this checkout");
   if(!initialResult||typeof initialResult!=="object"||!String(initialResult.status||"").trim()) throw new Error("host-start evidence requires an observed supervisor reconciliation result");
   sourceGuard(root);
+  const currentHead=String(head||gitHead(root)).toLowerCase(), hostBootId=currentHostBootId({nowMs,uptimeSeconds});
+  const watchFence=watchFenceInspector(root,{hostBootId,nowMs,processAlive}), owner=watchFence?.owner||{};
+  if(watchFence?.live!==true||owner.token!==watchFenceToken||String(owner.workspaceId||"").toLowerCase()!==workspaceId||String(owner.gitHead||"").toLowerCase()!==currentHead||String(owner.hostBootId||"")!==hostBootId||owner.launchKind!=="AtLogOn"||Number(owner.ownerPid)!==launcherProcessId||Number(owner.watcherPid)!==Number(processId)) throw new Error("host-start observed watcher is not the live AtLogOn watch-fence generation bound to this launcher/process/head/boot");
   const relative=path.join(HOST_START_EVIDENCE_ROOT,`${safe(launchId)}.json`),file=path.join(root,relative);
   if(fs.existsSync(file)) throw new Error("host-start launch evidence id already exists");
-  const currentHead=String(head||gitHead(root)).toLowerCase();
-  const receipt={schemaVersion:1,kind:"windows-autopilot-observed-launch",launchId,taskName,workspaceId,gitHead:currentHead,hostBootId:currentHostBootId({nowMs,uptimeSeconds}),processId:Number(processId),launchedAt,logonSessionId,logonAt,taskScheduler:{logName:HOST_START_TASK_EVENT_LOG,triggerEventId:HOST_START_LOGON_TRIGGER_EVENT_ID,triggerRecordId,processEventId:HOST_START_PROCESS_EVENT_ID,processRecordId,instanceId:taskInstanceId,launcherProcessId},reconciledAt:new Date(nowMs).toISOString(),initialResult:{status:String(initialResult.status),jobId:initialResult.jobId||null,episode:initialResult.episode||null,stage:initialResult.stage||initialResult.boundary||null},truthBoundary:"Observed Windows AtLogOn launch evidence written by the real autopilot watcher only after its first canonical supervisor reconciliation returned; acceptance revalidates Task Scheduler Event 119 logon-trigger provenance and the matching Event 129 launcher PID, so on-demand/manual task starts are not host-start proof."};
+  const receipt={schemaVersion:1,kind:"windows-autopilot-observed-launch",launchId,taskName,workspaceId,gitHead:currentHead,hostBootId,processId:Number(processId),launchedAt,logonSessionId,logonAt,taskScheduler:{logName:HOST_START_TASK_EVENT_LOG,triggerEventId:HOST_START_LOGON_TRIGGER_EVENT_ID,triggerRecordId,processEventId:HOST_START_PROCESS_EVENT_ID,processRecordId,instanceId:taskInstanceId,launcherProcessId},watchFence:{token:watchFenceToken,ownerPid:launcherProcessId,watcherPid:Number(processId),launchKind:"AtLogOn",heartbeatAt:watchFence.heartbeatAt||owner.heartbeatAt||null},reconciledAt:new Date(nowMs).toISOString(),initialResult:{status:String(initialResult.status),jobId:initialResult.jobId||null,episode:initialResult.episode||null,stage:initialResult.stage||initialResult.boundary||null},truthBoundary:"Observed Windows AtLogOn launch evidence written by the real autopilot watcher only after its first canonical supervisor reconciliation returned; acceptance revalidates Task Scheduler Event 119, matching Event 129 launcher PID, and the same live boot/head-bound watch-fence generation, so on-demand/manual or unrelated live processes are not host-start proof."};
   atomic(file,receipt);
   return {file,relative:norm(relative),receipt};
 }
@@ -121,7 +127,7 @@ function latestEvidence(root){
   rows.sort((a,b)=>b.at-a.at||a.file.localeCompare(b.file));return rows[0]||null;
 }
 
-export function verifyHostStartContinuity({root=process.cwd(),platform=process.platform,startupStatus=()=>runWindowsStartupOperation({operation:"status",workspace:root}),nowMs=Date.now(),uptimeSeconds=os.uptime(),processAlive=alive,head=gitHead(root),branch=gitBranch(root),evidence=latestEvidence(root),sourceGuard=assertHostStartSourcesAtHead,workspaceAuthority=classifyWindowsAutopilotWorkspaceAuthority,taskEventReader=recordId=>readTaskSchedulerEventRecord(recordId,{platform})}={}){
+export function verifyHostStartContinuity({root=process.cwd(),platform=process.platform,startupStatus=()=>runWindowsStartupOperation({operation:"status",workspace:root}),nowMs=Date.now(),uptimeSeconds=os.uptime(),processAlive=alive,head=gitHead(root),branch=gitBranch(root),evidence=latestEvidence(root),sourceGuard=assertHostStartSourcesAtHead,workspaceAuthority=classifyWindowsAutopilotWorkspaceAuthority,taskEventReader=recordId=>readTaskSchedulerEventRecord(recordId,{platform}),watchFenceInspector=inspectAutopilotWatchFence}={}){
   const failures=[];
   if(platform!=="win32") failures.push("host-start continuity acceptance is supported only on Windows");
   const authority=workspaceAuthority(root,{branch,head});
@@ -139,7 +145,8 @@ export function verifyHostStartContinuity({root=process.cwd(),platform=process.p
   if(doc&&String(doc.workspaceId||"").toLowerCase()!==expectedWorkspaceId) failures.push("observed host-start receipt belongs to a different workspace");
   if(doc&&doc.taskName!==status?.taskName) failures.push("observed host-start receipt belongs to a different scheduled task");
   if(doc&&String(doc.gitHead||"").toLowerCase()!==String(head||"").toLowerCase()) failures.push("observed host-start receipt is not bound to current exact HEAD");
-  if(doc&&doc.hostBootId!==currentHostBootId({nowMs,uptimeSeconds})) failures.push("observed host-start receipt is from a prior host boot");
+  const hostBootId=currentHostBootId({nowMs,uptimeSeconds});
+  if(doc&&doc.hostBootId!==hostBootId) failures.push("observed host-start receipt is from a prior host boot");
   if(doc){
     const provenance=doc.taskScheduler||{};
     if(provenance.logName!==HOST_START_TASK_EVENT_LOG||Number(provenance.triggerEventId)!==HOST_START_LOGON_TRIGGER_EVENT_ID||Number(provenance.processEventId)!==HOST_START_PROCESS_EVENT_ID) failures.push("observed host-start receipt lacks canonical Task Scheduler logon-trigger provenance metadata");
@@ -157,6 +164,11 @@ export function verifyHostStartContinuity({root=process.cwd(),platform=process.p
   if(doc&&(!Number.isFinite(launched)||!Number.isFinite(reconciled)||reconciled<launched)) failures.push("observed host-start receipt has invalid launch/reconcile timing");
   if(doc&&Number.isFinite(lastRun)&&Number.isFinite(launched)&&Math.abs(lastRun-launched)>120000) failures.push("Task Scheduler last-run time does not match the observed host-start launch");
   if(doc&&(!Number.isInteger(Number(doc.processId))||Number(doc.processId)<=0||!processAlive(Number(doc.processId)))) failures.push("observed autopilot watcher process is not alive");
+  if(doc){
+    const recorded=doc.watchFence||{}, liveFence=watchFenceInspector(root,{hostBootId,nowMs,processAlive}), owner=liveFence?.owner||{};
+    if(liveFence?.live!==true) failures.push("current live autopilot watch-fence generation is unavailable");
+    else if(!/^[A-Za-z0-9._-]{16,160}$/.test(String(recorded.token||""))||recorded.token!==owner.token||Number(recorded.ownerPid)!==Number(owner.ownerPid)||Number(recorded.watcherPid)!==Number(doc.processId)||Number(recorded.watcherPid)!==Number(owner.watcherPid)||recorded.launchKind!=="AtLogOn"||owner.launchKind!=="AtLogOn"||Number(owner.ownerPid)!==Number(doc.taskScheduler?.launcherProcessId)||String(owner.workspaceId||"").toLowerCase()!==expectedWorkspaceId||String(owner.gitHead||"").toLowerCase()!==String(head||"").toLowerCase()||String(owner.hostBootId||"")!==hostBootId) failures.push("observed host-start receipt is not bound to the current AtLogOn watch-fence token/PID/head/boot generation");
+  }
   return {ok:failures.length===0,failures,status,evidence:evidence?{path:norm(path.relative(root,evidence.file)),sha256:sha(evidence.file),doc}:null,head};
 }
 
@@ -165,7 +177,7 @@ export function writeHostStartAcceptance({root=process.cwd(),...options}={}){
   if(!verified.ok) return {ok:false,failures:verified.failures,receipt:null};
   const file=path.join(root,HOST_START_ACCEPTANCE_FILE);
   const sourceEvidence=(options.sourceGuard||assertHostStartSourcesAtHead)(root);
-  const doc={schemaVersion:1,status:"PASS",kind:HOST_START_ACCEPTANCE_KIND,gitHead:verified.head,checks:[{id:"live-windows-startup-task",status:"PASS"},{id:"at-logon-trigger-observed",status:"PASS"},{id:"task-scheduler-logon-trigger-provenance",status:"PASS"},{id:"current-boot-observed-reconciliation",status:"PASS"},{id:"persistent-watcher-live",status:"PASS"},{id:"exact-head-startup-control",status:"PASS"}],evidence:[{path:verified.evidence.path,sha256:verified.evidence.sha256},...sourceEvidence],launchId:verified.evidence.doc.launchId,taskName:verified.status.taskName,hostBootId:verified.evidence.doc.hostBootId,logonSessionId:verified.evidence.doc.logonSessionId,logonAt:verified.evidence.doc.logonAt,taskScheduler:verified.evidence.doc.taskScheduler,acceptedAt:new Date().toISOString(),truthBoundary:"Real Windows AtLogOn host acceptance only. Task Scheduler Event 119 plus matching Event 129 launcher-process provenance is required; on-demand/manual task starts are rejected even inside the logon window."};
+  const doc={schemaVersion:1,status:"PASS",kind:HOST_START_ACCEPTANCE_KIND,gitHead:verified.head,checks:[{id:"live-windows-startup-task",status:"PASS"},{id:"at-logon-trigger-observed",status:"PASS"},{id:"task-scheduler-logon-trigger-provenance",status:"PASS"},{id:"current-boot-observed-reconciliation",status:"PASS"},{id:"persistent-watcher-live",status:"PASS"},{id:"watch-generation-bound",status:"PASS"},{id:"exact-head-startup-control",status:"PASS"}],evidence:[{path:verified.evidence.path,sha256:verified.evidence.sha256},...sourceEvidence],launchId:verified.evidence.doc.launchId,taskName:verified.status.taskName,hostBootId:verified.evidence.doc.hostBootId,logonSessionId:verified.evidence.doc.logonSessionId,logonAt:verified.evidence.doc.logonAt,taskScheduler:verified.evidence.doc.taskScheduler,watchFence:verified.evidence.doc.watchFence,acceptedAt:new Date().toISOString(),truthBoundary:"Real Windows AtLogOn host acceptance only. Task Scheduler Event 119 plus matching Event 129 launcher-process provenance and the same live boot/head-bound watch-fence generation are required; on-demand/manual task starts are rejected even inside the logon window."};
   atomic(file,doc);return {ok:true,failures:[],receipt:doc,file:norm(path.relative(root,file))};
 }
 
@@ -181,8 +193,9 @@ export function verifyHostStartAcceptanceReceipt(root,{doc,head}={}){
   if(doc?.hostBootId!==live.evidence?.doc?.hostBootId) failures.push("acceptance receipt is not bound to the current host boot");
   if(doc?.logonSessionId!==live.evidence?.doc?.logonSessionId||doc?.logonAt!==live.evidence?.doc?.logonAt) failures.push("acceptance receipt is not bound to the observed interactive logon session");
   if(JSON.stringify(doc?.taskScheduler||null)!==JSON.stringify(live.evidence?.doc?.taskScheduler||null)) failures.push("acceptance receipt is not bound to the revalidated Task Scheduler run provenance");
+  if(JSON.stringify(doc?.watchFence||null)!==JSON.stringify(live.evidence?.doc?.watchFence||null)) failures.push("acceptance receipt is not bound to the revalidated live watch-fence generation");
   const checkIds=new Set((doc?.checks||[]).filter(row=>row?.status==="PASS").map(row=>String(row.id||"")));
-  for(const required of ["live-windows-startup-task","at-logon-trigger-observed","task-scheduler-logon-trigger-provenance","current-boot-observed-reconciliation","persistent-watcher-live","exact-head-startup-control"])
+  for(const required of ["live-windows-startup-task","at-logon-trigger-observed","task-scheduler-logon-trigger-provenance","current-boot-observed-reconciliation","persistent-watcher-live","watch-generation-bound","exact-head-startup-control"])
     if(!checkIds.has(required)) failures.push(`acceptance receipt is missing deterministic check ${required}`);
   return {ok:failures.length===0,failures};
 }
