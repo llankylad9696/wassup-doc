@@ -218,6 +218,7 @@ function boundIntentPair({root, sheet, allocationId, candidateId, requireMateria
   const artifactSha256 = lowerIntent(evidence?.artifactSha256);
   const artifactRelative = artifactRelativeForIntent(candidate);
   const reviewSkipped = cleanIntent(candidate?.reviewSkipped);
+  if (reviewSkipped) return {ok:false, reason:"materialization-refused", record, candidate, recordSha256, candidateSha256};
   const batchBound = lowerIntent(evidence?.batchHash) === lowerIntent(sheet?.batchHash) && String(evidence?.candidateId || "") === String(candidateId || "");
   if (!batchBound || !SHA256.test(sourceSha256) || !SHA256.test(artifactSha256) || !artifactRelative) {
     const cleanUnmaterialized = !evidencePresent && !artifactRelative && !reviewSkipped;

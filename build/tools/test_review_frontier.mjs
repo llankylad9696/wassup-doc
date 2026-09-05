@@ -95,6 +95,8 @@ check("bound review intent carries across S12 only for a clean unmaterialized re
     assert.equal(reviewIntentCarryByAllocation({root,sheet:makeSheet(wrongCandidateBinding),journal}).size,0,"review evidence bound to another candidate must not carry");
     const refused={...clean,reviewSkipped:"materialization failed"};
     assert.equal(reviewIntentCarryByAllocation({root,sheet:makeSheet(refused),journal}).size,0,"a prior/current materialization refusal marker must not be treated as clean unmaterialized state");
+    const refusedBound={...candidate,reviewSkipped:"materialization failed",reviewEvidence:{...candidate.reviewEvidence,batchHash:newBatch}};
+    assert.equal(reviewIntentCarryByAllocation({root,sheet:makeSheet(refusedBound),journal}).size,0,"a fully current-bound candidate with a materialization refusal marker must not carry historical intent");
     const drifted=makeSheet({...clean}); drifted.items.beat_one={...drifted.items.beat_one,visualIntent:"different semantic intent"};
     assert.equal(reviewIntentCarryByAllocation({root,sheet:drifted,journal}).size,0,"semantic drift cannot inherit prior bound intent");
     const ambiguous=makeSheet(clean); ambiguous.items.beat_one.candidates=[clean,{...clean}];
