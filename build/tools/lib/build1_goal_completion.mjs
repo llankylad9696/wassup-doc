@@ -53,9 +53,60 @@ function gitHead(root){
 }
 function row(id,ok,detail,evidence={}){return {id,ok:ok===true,detail:String(detail||""),evidence:stable(evidence)};}
 function exactSet(values,expected){return JSON.stringify([...new Set(values)].sort())===JSON.stringify([...expected].sort());}
-function mechanismProofPass(fault){
-  if(fault?.type==="worker-restart") return Boolean(fault?.restartProof?.freshProcessProof===true);
-  return fault?.mechanismProof===true||fault?.mechanismProof?.status==="PASS"||fault?.mechanismProof?.status==="PROVEN";
+const exactIdentity=value=>norm(value).trim().toLowerCase();
+const validSha256=value=>SHA256_RE.test(String(value||""));
+const RESTART_BOUNDARIES=new Map([
+  [EXPECTED_FIXTURE_EPISODES[1],Object.freeze({afterStage:"S09",stopBefore:"S10"})],
+  [EXPECTED_FIXTURE_EPISODES[3],Object.freeze({afterStage:"S25",stopBefore:"S26"})],
+  [EXPECTED_FIXTURE_EPISODES[4],Object.freeze({afterStage:"S15",stopBefore:"S16"})],
+]);
+function restartProofPass(proof,episode){
+  const expected=RESTART_BOUNDARIES.get(episode);
+  return Boolean(expected&&proof?.status==="PASS"&&proof?.freshProcessProof===true&&proof?.afterStage===expected.afterStage&&proof?.stopBefore===expected.stopBefore&&
+    String(proof?.path||"").trim()&&validSha256(proof?.sha256));
+}
+function mechanismProofPass(fault,{restartProof=null}={}){
+  if(fault?.type==="worker-restart") return Boolean(restartProofPass(fault?.restartProof,DEGRADE_EPISODE)&&fault?.restartProof?.sha256===restartProof?.sha256&&fault?.restartProof?.path===restartProof?.path);
+  const proof=fault?.mechanismProof;
+  return Boolean((proof?.status==="PASS"||proof?.status==="PROVEN")&&String(proof?.path||"").trim()&&validSha256(proof?.sha256));
+}
+function validateConcurrencyPacket(concurrency,failures){
+  const canonicalEpisodes=Array.isArray(concurrency?.canonicalEpisodes)?concurrency.canonicalEpisodes.map(String):[];
+  if(concurrency?.status!=="PASS"||concurrency?.isolatedWorkspaceProof!==true||canonicalEpisodes.length!==2||!exactSet(canonicalEpisodes,CONCURRENT_EPISODES)) {
+    failures.push("reserved two-row isolated concurrency packet is incomplete");
+    return;
+  }
+  const workspaces=Array.isArray(concurrency?.workspaces)?concurrency.workspaces:[];
+  const roots=workspaces.map(row=>exactIdentity(row?.root)).filter(Boolean), dataDirs=workspaces.map(row=>exactIdentity(row?.dataDir)).filter(Boolean);
+  if(workspaces.length!==2||roots.length!==2||dataDirs.length!==2||new Set(roots).size!==2||new Set(dataDirs).size!==2) {
+    failures.push("reserved two-row concurrency workspace/dataDir isolation proof is incomplete");
+  }
+  const rows=Array.isArray(concurrency?.rows)?concurrency.rows:[];
+  const rowEpisodes=rows.map(row=>String(row?.canonicalEpisode||"").toUpperCase());
+  if(rows.length!==2||!exactSet(rowEpisodes,CONCURRENT_EPISODES)) failures.push("reserved two-row concurrency child identity packet is incomplete");
+  const overlap=concurrency?.temporalOverlapProof;
+  const overlapRows=Array.isArray(overlap?.rows)?overlap.rows:[];
+  const overlapEpisodes=overlapRows.map(row=>String(row?.canonicalEpisode||"").toUpperCase());
+  if(overlap?.status!=="PASS"||overlapRows.length!==2||!exactSet(overlapEpisodes,CONCURRENT_EPISODES)) {
+    failures.push("reserved two-row real temporal overlap is not machine-proven");
+    return;
+  }
+  const validWindow=row=>Number.isInteger(Number(row?.pid))&&Number(row.pid)>0&&String(row?.processToken||"").trim()&&row?.observedChildWindow===true&&
+    Number.isFinite(Number(row?.startedAtMs))&&Number.isFinite(Number(row?.finishedAtMs))&&Number(row.finishedAtMs)>Number(row.startedAtMs);
+  if(!overlapRows.every(validWindow)) failures.push("reserved concurrency child lifetime/process identity proof is malformed");
+  const pids=overlapRows.map(row=>Number(row.pid)), tokens=overlapRows.map(row=>String(row.processToken||""));
+  if(new Set(pids).size!==2||new Set(tokens).size!==2) failures.push("reserved concurrency children do not have distinct PID/processToken identities");
+  const recomputedOverlap=Math.min(...overlapRows.map(row=>Number(row.finishedAtMs)))-Math.max(...overlapRows.map(row=>Number(row.startedAtMs)));
+  if(!(recomputedOverlap>0)||Number(overlap?.overlapMs)!==recomputedOverlap) failures.push("reserved two-row overlapMs is zero, stale, or inconsistent with child lifetimes");
+  for(const episode of CONCURRENT_EPISODES){
+    const row=rows.find(candidate=>String(candidate?.canonicalEpisode||"").toUpperCase()===episode);
+    const proofRow=overlapRows.find(candidate=>String(candidate?.canonicalEpisode||"").toUpperCase()===episode);
+    const window=row?.processWindow;
+    if(!row||!proofRow||Number(row?.pid)!==Number(proofRow.pid)||String(row?.processToken||"")!==String(proofRow.processToken||"")||
+      window?.observedChildWindow!==true||Number(window?.startedAtMs)!==Number(proofRow.startedAtMs)||Number(window?.finishedAtMs)!==Number(proofRow.finishedAtMs)) {
+      failures.push(`${episode} concurrency row is stale or not bound to its observed final child process window`);
+    }
+  }
 }
 
 export function validatePhase1GoalReceipt(receipt,{head=null}={}){
@@ -68,22 +119,19 @@ export function validatePhase1GoalReceipt(receipt,{head=null}={}){
   if(sequential.length!==5||!exactSet(episodes,EXPECTED_FIXTURE_EPISODES)||sequential.some(entry=>entry?.status!=="PASS")) failures.push("reserved sequential full-five terminal packet is incomplete");
   for(const episode of RESTART_EPISODES){
     const entry=sequential.find(candidate=>String(candidate?.canonicalEpisode||"").toUpperCase()===episode);
-    if(!entry?.restartProof?.freshProcessProof) failures.push(`${episode} fresh-process restart proof is missing`);
+    if(!restartProofPass(entry?.restartProof,episode)) failures.push(`${episode} fresh-process restart proof is missing, stale, or malformed`);
   }
   const degrade=sequential.find(candidate=>String(candidate?.canonicalEpisode||"").toUpperCase()===DEGRADE_EPISODE);
   const faults=Array.isArray(degrade?.faults)?degrade.faults:[];
   const faultTypes=faults.map(fault=>String(fault?.type||""));
-  if(!exactSet(faultTypes,EXPECTED_FAULTS)) failures.push("degradation fixture complete five-fault matrix is missing");
+  if(faults.length!==EXPECTED_FAULTS.length||!exactSet(faultTypes,EXPECTED_FAULTS)) failures.push("degradation fixture complete five-fault matrix is missing or duplicated");
   for(const type of EXPECTED_FAULTS){
     const fault=faults.find(candidate=>candidate?.type===type);
-    if(!fault||!mechanismProofPass(fault)) failures.push(`degradation fixture ${type} mechanism/recovery proof is missing`);
+    if(!fault||!mechanismProofPass(fault,{restartProof:degrade?.restartProof})) failures.push(`degradation fixture ${type} mechanism/recovery proof is missing`);
   }
-  const concurrency=receipt?.concurrency;
-  if(concurrency?.status!=="PASS"||concurrency?.isolatedWorkspaceProof!==true||!exactSet((concurrency?.canonicalEpisodes||[]).map(String),CONCURRENT_EPISODES)) failures.push("reserved two-row isolated concurrency packet is incomplete");
-  if(concurrency?.temporalOverlapProof!==true&&concurrency?.temporalOverlapProof?.status!=="PASS") failures.push("reserved two-row real temporal overlap is not machine-proven");
+  validateConcurrencyPacket(receipt?.concurrency,failures);
   return {ok:failures.length===0,failures};
 }
-
 function phase1Receipt(root){
   const explicit=path.join(root,ACCEPTANCE_ROOT,"phase1-orchestration-receipt.json");
   if(fs.existsSync(explicit)) return {file:explicit,doc:readJson(explicit)};

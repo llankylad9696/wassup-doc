@@ -60,19 +60,65 @@ for(const retired of ["production-proof-3-real-2-contexts","profilepack-new-chan
 const fixtureEpisodes=Array.from({length:5},(_,index)=>`EP${String(901+index).padStart(3,"0")}`);
 const phaseFixture={schemaVersion:1,status:"PASS",gitHead:head,sequential:[
   {canonicalEpisode:fixtureEpisodes[0],status:"PASS",faults:[]},
-  {canonicalEpisode:fixtureEpisodes[1],status:"PASS",restartProof:{freshProcessProof:true},faults:[]},
+  {canonicalEpisode:fixtureEpisodes[1],status:"PASS",restartProof:{status:"PASS",freshProcessProof:true,afterStage:"S09",stopBefore:"S10",path:"proof/ep902-restart.json",sha256:"2".repeat(64)},faults:[]},
   {canonicalEpisode:fixtureEpisodes[2],status:"PASS",faults:[]},
-  {canonicalEpisode:fixtureEpisodes[3],status:"PASS",restartProof:{freshProcessProof:true},faults:[]},
-  {canonicalEpisode:fixtureEpisodes[4],status:"PASS",restartProof:{freshProcessProof:true},faults:[
-    {type:"provider-429"},{type:"provider-timeout"},{type:"stale-cache"},{type:"interrupted-checkpoint"},{type:"worker-restart",restartProof:{freshProcessProof:true}},
+  {canonicalEpisode:fixtureEpisodes[3],status:"PASS",restartProof:{status:"PASS",freshProcessProof:true,afterStage:"S25",stopBefore:"S26",path:"proof/ep904-restart.json",sha256:"4".repeat(64)},faults:[]},
+  {canonicalEpisode:fixtureEpisodes[4],status:"PASS",restartProof:{status:"PASS",freshProcessProof:true,afterStage:"S15",stopBefore:"S16",path:"proof/ep905-restart.json",sha256:"5".repeat(64)},faults:[
+    {type:"provider-429"},{type:"provider-timeout"},{type:"stale-cache"},{type:"interrupted-checkpoint"},{type:"worker-restart",restartProof:{status:"PASS",freshProcessProof:true,afterStage:"S15",stopBefore:"S16",path:"proof/ep905-restart.json",sha256:"5".repeat(64)}},
   ]},
 ],concurrency:{status:"PASS",canonicalEpisodes:[fixtureEpisodes[1],fixtureEpisodes[2]],isolatedWorkspaceProof:true}};
 let phase=validatePhase1GoalReceipt(phaseFixture,{head});
 assert.equal(phase.ok,false,"named synthetic faults without mechanism proofs and temporal overlap must not satisfy the user's fault/concurrency goal");
-phaseFixture.sequential.at(-1).faults=phaseFixture.sequential.at(-1).faults.map(fault=>fault.type==="worker-restart"?fault:{...fault,mechanismProof:{status:"PASS"}});
-phaseFixture.concurrency.temporalOverlapProof=true;
+phaseFixture.sequential.at(-1).faults=phaseFixture.sequential.at(-1).faults.map((fault,index)=>fault.type==="worker-restart"?fault:{...fault,mechanismProof:{status:"PASS",path:`proof/${fault.type}.json`,sha256:String(index+6).repeat(64)}});
+phaseFixture.concurrency.workspaces=[
+  {root:"C:/qualification/ep902",dataDir:"C:/qualification/ep902/.qualification-data"},
+  {root:"C:/qualification/ep903",dataDir:"C:/qualification/ep903/.qualification-data"},
+];
+phaseFixture.concurrency.rows=[
+  {canonicalEpisode:fixtureEpisodes[1],pid:9102,processToken:"ep902-process-token",processWindow:{startedAtMs:1000,finishedAtMs:3000,observedChildWindow:true}},
+  {canonicalEpisode:fixtureEpisodes[2],pid:9103,processToken:"ep903-process-token",processWindow:{startedAtMs:1500,finishedAtMs:2500,observedChildWindow:true}},
+];
+phaseFixture.concurrency.temporalOverlapProof={status:"PASS",overlapMs:1000,rows:[
+  {canonicalEpisode:fixtureEpisodes[1],pid:9102,processToken:"ep902-process-token",startedAtMs:1000,finishedAtMs:3000,observedChildWindow:true},
+  {canonicalEpisode:fixtureEpisodes[2],pid:9103,processToken:"ep903-process-token",startedAtMs:1500,finishedAtMs:2500,observedChildWindow:true},
+]};
 phase=validatePhase1GoalReceipt(phaseFixture,{head});
 assert.equal(phase.ok,true,phase.failures.join("; "));
+
+const phaseWrongHead=structuredClone(phaseFixture);
+phase=validatePhase1GoalReceipt(phaseWrongHead,{head:"b".repeat(40)});
+assert.equal(phase.ok,false,"Phase1 acceptance must reject a receipt from a different exact HEAD");
+
+const phaseDuplicateFault=structuredClone(phaseFixture);
+phaseDuplicateFault.sequential.at(-1).faults.push({type:"provider-429",mechanismProof:{status:"PASS"}});
+phase=validatePhase1GoalReceipt(phaseDuplicateFault,{head});
+assert.equal(phase.ok,false,"Phase1 acceptance must reject duplicate/extra degradation fault evidence rather than de-duplicate it");
+
+const phaseStaleRestart=structuredClone(phaseFixture);
+phaseStaleRestart.sequential.find(row=>row.canonicalEpisode===fixtureEpisodes[1]).restartProof.afterStage="S08";
+phase=validatePhase1GoalReceipt(phaseStaleRestart,{head});
+assert.equal(phase.ok,false,"Phase1 acceptance must reject stale restart evidence from the wrong canonical boundary");
+
+const phaseMalformedMechanism=structuredClone(phaseFixture);
+phaseMalformedMechanism.sequential.at(-1).faults.find(fault=>fault.type==="provider-429").mechanismProof.sha256="stale";
+phase=validatePhase1GoalReceipt(phaseMalformedMechanism,{head});
+assert.equal(phase.ok,false,"Phase1 acceptance must reject unbound/malformed degradation mechanism evidence");
+const phaseDuplicateProcess=structuredClone(phaseFixture);
+phaseDuplicateProcess.concurrency.temporalOverlapProof.rows[1].pid=phaseDuplicateProcess.concurrency.temporalOverlapProof.rows[0].pid;
+phaseDuplicateProcess.concurrency.temporalOverlapProof.rows[1].processToken=phaseDuplicateProcess.concurrency.temporalOverlapProof.rows[0].processToken;
+phase=validatePhase1GoalReceipt(phaseDuplicateProcess,{head});
+assert.equal(phase.ok,false,"reserved concurrency acceptance requires distinct observed child PIDs and process tokens");
+
+const phaseZeroOverlap=structuredClone(phaseFixture);
+phaseZeroOverlap.concurrency.temporalOverlapProof.overlapMs=0;
+phaseZeroOverlap.concurrency.temporalOverlapProof.rows[0].finishedAtMs=1500;
+phase=validatePhase1GoalReceipt(phaseZeroOverlap,{head});
+assert.equal(phase.ok,false,"reserved concurrency acceptance requires a strictly positive recomputed overlap interval");
+
+const phaseDuplicateWorkspace=structuredClone(phaseFixture);
+phaseDuplicateWorkspace.concurrency.workspaces[1]=structuredClone(phaseDuplicateWorkspace.concurrency.workspaces[0]);
+phase=validatePhase1GoalReceipt(phaseDuplicateWorkspace,{head});
+assert.equal(phase.ok,false,"reserved concurrency acceptance requires distinct workspace roots and data directories");
 
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),"build1-goal-receipt-"));
 try{

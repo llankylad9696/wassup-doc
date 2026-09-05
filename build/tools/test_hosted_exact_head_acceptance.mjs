@@ -23,19 +23,31 @@ import {validatePhase1GoalReceipt} from "./lib/build1_goal_completion.mjs";
 
 const head="a".repeat(40), repository="llankylad9696/wassup-doc", runId="123456789", artifactId="987654321";
 const fixtureEpisodes=Array.from({length:5},(_,index)=>`EP${String(901+index).padStart(3,"0")}`);
+const restartProof=(episode,afterStage,stopBefore,ch)=>({status:"PASS",freshProcessProof:true,afterStage,stopBefore,path:`proof/${episode}.json`,sha256:ch.repeat(64)});
+const mechanismProof=(type,ch)=>({status:"PASS",path:`proof/${type}.json`,sha256:ch.repeat(64)});
+const r902=restartProof(fixtureEpisodes[1],"S09","S10","2"),r904=restartProof(fixtureEpisodes[3],"S25","S26","4"),r905=restartProof(fixtureEpisodes[4],"S15","S16","5");
 const phase1={schemaVersion:1,status:"PASS",gitHead:head,sequential:[
   {canonicalEpisode:fixtureEpisodes[0],status:"PASS",faults:[]},
-  {canonicalEpisode:fixtureEpisodes[1],status:"PASS",restartProof:{freshProcessProof:true},faults:[]},
+  {canonicalEpisode:fixtureEpisodes[1],status:"PASS",restartProof:r902,faults:[]},
   {canonicalEpisode:fixtureEpisodes[2],status:"PASS",faults:[]},
-  {canonicalEpisode:fixtureEpisodes[3],status:"PASS",restartProof:{freshProcessProof:true},faults:[]},
-  {canonicalEpisode:fixtureEpisodes[4],status:"PASS",restartProof:{freshProcessProof:true},faults:[
-    {type:"provider-429",mechanismProof:{status:"PASS"}},
-    {type:"provider-timeout",mechanismProof:{status:"PASS"}},
-    {type:"stale-cache",mechanismProof:{status:"PASS"}},
-    {type:"interrupted-checkpoint",mechanismProof:{status:"PASS"}},
-    {type:"worker-restart",restartProof:{freshProcessProof:true}},
+  {canonicalEpisode:fixtureEpisodes[3],status:"PASS",restartProof:r904,faults:[]},
+  {canonicalEpisode:fixtureEpisodes[4],status:"PASS",restartProof:r905,faults:[
+    {type:"provider-429",mechanismProof:mechanismProof("provider-429","6")},
+    {type:"provider-timeout",mechanismProof:mechanismProof("provider-timeout","7")},
+    {type:"stale-cache",mechanismProof:mechanismProof("stale-cache","8")},
+    {type:"interrupted-checkpoint",mechanismProof:mechanismProof("interrupted-checkpoint","9")},
+    {type:"worker-restart",restartProof:r905},
   ]},
-],concurrency:{status:"PASS",canonicalEpisodes:[fixtureEpisodes[1],fixtureEpisodes[2]],isolatedWorkspaceProof:true,temporalOverlapProof:{status:"PASS"}}};
+],concurrency:{status:"PASS",canonicalEpisodes:[fixtureEpisodes[1],fixtureEpisodes[2]],isolatedWorkspaceProof:true,
+  workspaces:[{root:"C:/hosted-fixture/ep902",dataDir:"C:/hosted-fixture/ep902/data"},{root:"C:/hosted-fixture/ep903",dataDir:"C:/hosted-fixture/ep903/data"}],
+  rows:[
+    {canonicalEpisode:fixtureEpisodes[1],pid:9202,processToken:"hosted-ep902-token",processWindow:{startedAtMs:1000,finishedAtMs:3000,observedChildWindow:true}},
+    {canonicalEpisode:fixtureEpisodes[2],pid:9203,processToken:"hosted-ep903-token",processWindow:{startedAtMs:1500,finishedAtMs:2500,observedChildWindow:true}},
+  ],
+  temporalOverlapProof:{status:"PASS",overlapMs:1000,rows:[
+    {canonicalEpisode:fixtureEpisodes[1],pid:9202,processToken:"hosted-ep902-token",startedAtMs:1000,finishedAtMs:3000,observedChildWindow:true},
+    {canonicalEpisode:fixtureEpisodes[2],pid:9203,processToken:"hosted-ep903-token",startedAtMs:1500,finishedAtMs:2500,observedChildWindow:true},
+  ]}}};
 const phaseValidator=receipt=>validatePhase1GoalReceipt(receipt,{head});
 const digest=value=>crypto.createHash("sha256").update(value).digest("hex");
 
