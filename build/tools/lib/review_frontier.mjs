@@ -378,14 +378,25 @@ export function reviewIntentCarryByAllocation({root=process.cwd(),sheet={},journ
   for (const [allocationId, ids] of result) if (ids.length > MAX_REVIEWED_PER_BEAT) throw new Error(`review intent for ${allocationId} exceeds the existing ${MAX_REVIEWED_PER_BEAT}-candidate adaptive review ceiling`);
   return result;
 }
-export function mergeReviewIntentShortlist({baseIds=[],intendedIds=[],eligibleIds=[],maxWidth=7,initialBudget=INITIAL_REVIEW_BUDGET_PER_BEAT}={}) {
+export function mergeReviewIntentShortlist({baseIds=[],intendedIds=[],hardRequiredIds=[],eligibleIds=[],maxWidth=7,initialBudget=INITIAL_REVIEW_BUDGET_PER_BEAT}={}) {
   const eligible = new Set(eligibleIds.map(String));
   const base = [...new Set(baseIds.map(String).filter(id => eligible.has(id)))];
   const intended = [...new Set(intendedIds.map(String).filter(id => eligible.has(id)))];
+  const hardRequired = [...new Set(hardRequiredIds.map(String).filter(id => eligible.has(id)))];
   if (intended.length > MAX_REVIEWED_PER_BEAT) throw new Error(`review intent exceeds the existing ${MAX_REVIEWED_PER_BEAT}-candidate adaptive review ceiling`);
-  const required = [...new Set([...base.slice(0, initialBudget), ...intended])];
-  if (required.length > maxWidth) throw new Error(`review intent plus the current initial review frontier requires ${required.length} candidates, exceeding the existing shortlist cap ${maxWidth}`);
-  const merged = [...required];
+  const mandatory = [...new Set([...hardRequired, ...intended])];
+  if (mandatory.length > maxWidth) throw new Error(`mandatory review intent plus hard-required current evidence requires ${mandatory.length} candidates, exceeding the existing shortlist cap ${maxWidth}`);
+  const mandatorySet = new Set(mandatory);
+  const optionalInitial = [];
+  for (const id of base.slice(0, initialBudget)) {
+    if (mandatorySet.has(id)) continue;
+    if (optionalInitial.length >= maxWidth - mandatory.length) break;
+    optionalInitial.push(id);
+  }
+  const selectedInitial = new Set([...optionalInitial, ...base.slice(0, initialBudget).filter(id => mandatorySet.has(id))]);
+  const merged = [];
+  for (const id of base) if ((selectedInitial.has(id) || mandatorySet.has(id)) && !merged.includes(id)) merged.push(id);
+  for (const id of mandatory) if (!merged.includes(id)) merged.push(id);
   for (const id of base) if (!merged.includes(id) && merged.length < maxWidth) merged.push(id);
   return merged;
 }

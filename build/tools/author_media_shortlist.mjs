@@ -270,7 +270,7 @@ function shortlistFor(beats, backbone, embeddingByBeat = new Map(), reviewIntent
     const baseChosen = [...chosen];
     const intendedIds = reviewIntentByBeat.get(beat.name) || [];
     const eligibleIds = beat.eligible.map(candidate => candidate.id).filter(Boolean);
-    const mergedIds = mergeReviewIntentShortlist({baseIds:baseChosen.map(row=>row.candidate.id),intendedIds,eligibleIds,maxWidth:SHORTLIST_MAX_LIKELY_MISS});
+    const mergedIds = mergeReviewIntentShortlist({baseIds:baseChosen.map(row=>row.candidate.id),intendedIds,hardRequiredIds:backboneCandidate?.id?[backboneCandidate.id]:[],eligibleIds,maxWidth:SHORTLIST_MAX_LIKELY_MISS});
     const existingById = new Map(baseChosen.map(row => [row.candidate.id,row]));
     const eligibleById = new Map(beat.eligible.map(candidate => [candidate.id,candidate]));
     chosen.splice(0,chosen.length,...mergedIds.map(id => {

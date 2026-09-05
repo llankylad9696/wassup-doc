@@ -207,9 +207,25 @@ check("the reproduced 50-pair boundary is 43 exact bound plus 7 materialization-
   }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
 
-check("bounded shortlist carry preserves the current initial frontier plus every exact intended pair without widening policy",()=>{
-  assert.deepEqual(mergeReviewIntentShortlist({baseIds:["a","b","c","d","e","f"],intendedIds:["c","g"],eligibleIds:["a","b","c","d","e","f","g"],maxWidth:7}),["a","b","c","g","d","e","f"]);
-  assert.throws(()=>mergeReviewIntentShortlist({baseIds:["a","b","c"],intendedIds:["d","e","f","g","h","i"],eligibleIds:["a","b","c","d","e","f","g","h","i"],maxWidth:7}),/exceeding the existing shortlist cap/);
+check("bounded shortlist carry preserves mandatory evidence and trims only optional ranked initial evidence",()=>{
+  const merge=args=>mergeReviewIntentShortlist(args);
+  assert.deepEqual(merge({baseIds:["a","b","c","d","e","f"],intendedIds:["c","g"],eligibleIds:["a","b","c","d","e","f","g"],maxWidth:7}),["a","b","c","g","d","e","f"],"existing overlap behavior and reservoir fill stay stable");
+  assert.deepEqual(merge({baseIds:["a","b","c"],intendedIds:["d","e","f","g","h"],eligibleIds:["a","b","c","d","e","f","g","h"],maxWidth:7}),["a","b","d","e","f","g","h"],"8-vs-7 pressure keeps every carried intent and the highest-ranked two optional initial candidates");
+  assert.deepEqual(merge({baseIds:["a","b","c"],intendedIds:["c","g","h","i","j"],eligibleIds:["a","b","c","g","h","i","j"],maxWidth:7}),["a","b","c","g","h","i","j"],"an intended overlap consumes no extra slot and must keep its original initial rank");
+  assert.deepEqual(merge({baseIds:["a","b","c"],intendedIds:["d","e","f","g","h","i"],eligibleIds:["a","b","c","d","e","f","g","h","i"],maxWidth:7}),["a","d","e","f","g","h","i"],"six disjoint carried intents leave exactly one optional current-initial slot");
+  assert.deepEqual(merge({baseIds:["a","b","c"],intendedIds:["d","e","f","g","h"],eligibleIds:["a","b","c","d","e","f","g","h"],maxWidth:6}),["a","d","e","f","g","h"],"ordinary six-wide cap is unchanged and keeps only one optional current-initial candidate");
+  assert.throws(()=>merge({baseIds:["a"],intendedIds:["b","c","d","e","f","g","h"],eligibleIds:["a","b","c","d","e","f","g","h"],maxWidth:7}),/adaptive review ceiling/,"seven carried intents still fail the unchanged six-candidate adaptive review ceiling");
+  assert.throws(()=>merge({baseIds:["a"],intendedIds:["b","c","d","e","f","g"],eligibleIds:["a","b","c","d","e","f","g"],maxWidth:5}),/mandatory.*shortlist cap|exceeding the existing shortlist cap/,"six carried intents cannot force a five-wide shortlist to widen");
+  assert.deepEqual(merge({baseIds:["a","b","c","d"],intendedIds:["stale"],eligibleIds:["a","b","c","d"],maxWidth:4}),["a","b","c","d"],"stale or ineligible carry is inert and cannot displace current evidence");
+  assert.deepEqual(merge({baseIds:["a","b","b","c"],intendedIds:["b","d","d"],eligibleIds:["a","b","c","d"],maxWidth:4}),["a","b","c","d"],"base/carry duplicates consume one slot without reordering the ranked initial frontier");
+  assert.deepEqual(merge({baseIds:["a","b","c","d","e"],intendedIds:["x","y","z","u","v"],eligibleIds:["a","b","c","d","e","x","y","z","u","v"],maxWidth:7}),["a","b","x","y","z","u","v"],"cap pressure must never keep a lower-ranked optional initial candidate while dropping a higher-ranked one");
+  assert.deepEqual(merge({baseIds:["a","b","backbone"],intendedIds:["d","e","f","g","h"],hardRequiredIds:["backbone"],eligibleIds:["a","b","backbone","d","e","f","g","h"],maxWidth:7}),["a","backbone","d","e","f","g","h"],"five carried intents plus distinct feasible-backbone keep the backbone and only the highest-ranked optional initial candidate");
+  assert.deepEqual(merge({baseIds:["backbone","a"],intendedIds:["b","c","d","e","f","g"],hardRequiredIds:["backbone"],eligibleIds:["backbone","a","b","c","d","e","f","g"],maxWidth:7}),["backbone","b","c","d","e","f","g"],"six carried intents plus feasible-backbone consume the seven-wide cap with zero optional initial candidates");
+  assert.throws(()=>merge({baseIds:["backbone"],intendedIds:["b","c","d","e","f","g"],hardRequiredIds:["backbone"],eligibleIds:["backbone","b","c","d","e","f","g"],maxWidth:6}),/mandatory.*shortlist cap|exceeding the existing shortlist cap/,"six carried intents plus feasible-backbone fail closed under a six-wide cap");
+  assert.deepEqual(merge({baseIds:["a","b","c"],intendedIds:["b","d"],hardRequiredIds:["b"],eligibleIds:["a","b","c","d"],maxWidth:4}),["a","b","c","d"],"mandatory overlap with the ranked initial frontier must remain in its original rank, never be demoted by dedup");
+  assert.deepEqual(merge({baseIds:["a","b","c","d"],intendedIds:[],hardRequiredIds:["stale-backbone"],eligibleIds:["a","b","c","d"],maxWidth:4}),["a","b","c","d"],"stale or ineligible hard-required evidence is inert rather than fabricated");
+  const mediaProducer=fs.readFileSync(new URL("./author_media_shortlist.mjs",import.meta.url),"utf8");
+  assert.match(mediaProducer,/hardRequiredIds:backboneCandidate\?\.id\?\[backboneCandidate\.id\]:\[\]/,"author_media_shortlist must declare its feasible-backbone as hard-required current evidence before carry pressure trims optional base entries");
 });
 
 // A miniature episode. Each beat carries its full candidate pool and whichever verdicts already
