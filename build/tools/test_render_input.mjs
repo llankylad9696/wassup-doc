@@ -30,6 +30,7 @@ import {
 } from "./lib/render_input.mjs";
 import { ContractError } from "./lib/editorial_scenes.mjs";
 import { projectLegacyData, serializeLegacyDataModule } from "./lib/legacy_data_serializer.mjs";
+import { _resetPolicyCache, loadFramingPolicy, motionFitsFraming, resolveFraming } from "./lib/media_geometry.mjs";
 
 const ROOT = process.cwd();
 const POLICY = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "storyboard_intelligence.json"), "utf8")).editorialScenes;
@@ -126,6 +127,31 @@ const expectFail = (doc, needle, what) => {
 
 const cases = [];
 const test = (name, fn) => cases.push([name, fn]);
+
+test("measured framing rejects locked motion that depends on cropped off-frame pixels", () => {
+  _resetPolicyCache();
+  const framingPolicy = loadFramingPolicy(ROOT);
+  const portrait = resolveFraming({ width: 1080, height: 1920, mediaKind: "image", policy: framingPolicy });
+  assert.equal(portrait.framing, "pillarbox-blur");
+  assert.equal(
+    motionFitsFraming("lateral-drift", portrait.framing, framingPolicy).ok,
+    false,
+    "portrait containment must reject lateral drift that depends on off-frame cover pixels",
+  );
+  const tiny = resolveFraming({ width: 300, height: 302, mediaKind: "image", policy: framingPolicy });
+  assert.equal(tiny.framing, "inset-card");
+  assert.equal(
+    motionFitsFraming("lateral-drift", tiny.framing, framingPolicy).ok,
+    false,
+    "tiny inset media must reject cover-style lateral drift",
+  );
+  assert.equal(motionFitsFraming("slow-push", tiny.framing, framingPolicy).ok, true, "an allowed inset treatment remains usable");
+
+  const measure = fs.readFileSync(path.join(ROOT, "build", "tools", "measure_media_geometry.mjs"), "utf8");
+  assert.match(measure, /motionFitsFraming/, "geometry stage must consume the framing/motion compatibility contract instead of writing unused allowsMotion metadata");
+  assert.match(measure, /motionIncompatibilit/, "geometry stage must record incompatible beat/file motion rows for diagnosis");
+  assert.match(measure, /motionIncompatibilities\.length[\s\S]{0,300}process\.exit\(1\)/, "geometry stage must fail closed before generation when locked motion contradicts resolved framing");
+});
 
 // ---------------------------------------------------------------- schema + contract execution
 test("a complete contract-synthesized render input validates clean", () => {
