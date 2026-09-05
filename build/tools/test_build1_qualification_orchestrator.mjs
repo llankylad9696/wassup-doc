@@ -257,6 +257,11 @@ assert.deepEqual(
   assert.match(workflow, /workflow_dispatch:\s*\n\s+inputs:\s*\n\s+gate_bundle:/);
   assert.match(workflow, /if:\s*github\.event_name == 'workflow_dispatch' && github\.ref_name == 'Build-1'/);
   assert.match(workflow, /EXPECTED_QUALIFICATION_HEAD:\s*\$\{\{ github\.sha \}\}/);
+  assert.match(
+    workflow,
+    /build1-ep901-qualification:[\s\S]*?ONNXRUNTIME_NODE_INSTALL_CUDA:\s*skip[\s\S]*?Install locked dependencies[\s\S]*?run:\s*npm ci/,
+    "CPU-only hosted qualification must suppress onnxruntime-node's unchecksummed CUDA postinstall download",
+  );
   assert.match(workflow, /ref:\s*\$\{\{ github\.sha \}\}/);
   assert.match(workflow, /expected="\$EXPECTED_QUALIFICATION_HEAD"/);
   assert.match(workflow, /test "\$actual" = "\$expected"/);

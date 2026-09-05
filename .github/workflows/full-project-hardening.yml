@@ -132,6 +132,10 @@ jobs:
       CI: "1"
       PRODUCTION_AGENT: agent
       NODE_NO_WARNINGS: "1"
+      # GitHub's hosted Ubuntu runner has no CUDA device. onnxruntime-node otherwise executes a
+      # postinstall that downloads an additional CUDA 12 archive from GitHub outside npm's lockfile
+      # integrity boundary. Keep hosted qualification CPU-only and lockfile-contained.
+      ONNXRUNTIME_NODE_INSTALL_CUDA: skip
       EXPECTED_QUALIFICATION_HEAD: ${{ github.sha }}
     steps:
       - name: Checkout exact qualification head
