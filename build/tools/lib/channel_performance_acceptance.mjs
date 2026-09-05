@@ -91,7 +91,7 @@ export function evaluateChannelPerformanceAcceptance({root = process.cwd()} = {}
     })),
     reduction,
     decision,
-    truthBoundary: "Eligibility requires a hash-bound normalization that revalidates every submitted metric against retained raw first-party YouTube Analytics/Reporting or Studio bytes, one retained first-party YouTube video response binding each videoId/publishedAt to the owned UC, plus one retained OAuth-owned UC channel response across >=3 mature videos with CTR and AVD. The reducer remains advisory and channel-isolated.",
+    truthBoundary: "Eligibility requires a hash-bound normalization that revalidates every submitted metric against retained raw first-party YouTube Analytics/Reporting or Studio bytes on one shared date/day measurement window, one retained first-party YouTube video response binding each videoId/publishedAt to the owned UC, plus one retained OAuth-owned UC channel response across >=3 mature videos with CTR and AVD. The reducer remains advisory and channel-isolated.",
   };
 }
 
@@ -147,7 +147,7 @@ export function writeChannelPerformanceAcceptance({root = process.cwd(), head = 
     videoIds: live.videoIds,
     acceptedAt: now(),
     productionProven: false,
-    truthBoundary: "Real-input CTR/AVD learning integration acceptance only. Normalized metrics are admissible only when re-derived from retained raw first-party YouTube bytes, each videoId/publishedAt is bound by retained first-party YouTube video metadata to the OAuth-owned UC channel, and the owner response is retained; this receipt cannot cross channels, mutate creative authority, or mark the engine production-proven.",
+    truthBoundary: "Real-input CTR/AVD learning integration acceptance only. Normalized metrics are admissible only when re-derived from retained raw first-party YouTube bytes on one shared date/day measurement window, each videoId/publishedAt is bound by retained first-party YouTube video metadata to the OAuth-owned UC channel, and the owner response is retained; this receipt cannot cross channels, mutate creative authority, or mark the engine production-proven.",
   };
   const checked = verifyChannelPerformanceAcceptance(root, {doc: receipt, head: currentHead, evaluator});
   if (!checked.ok) return {ok: false, failures: checked.failures, receipt: null};

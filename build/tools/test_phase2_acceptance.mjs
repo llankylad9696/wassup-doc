@@ -34,11 +34,11 @@ function seedPerformance(root,doc,{platformChannelId="UCaaaaaaaaaaaaaaaaaaaaaa",
   const ownership={kind:"youtube-data-api-owned-channel-response",path:ownerRelative,sha256:sha(fs.readFileSync(ownerFile)),request:{mine:true}};
   for(let index=1;index<=3;index++){
     const videoId=`video-${index}`, publishedAt="2026-08-01T00:00:00.000Z", observedAt="2026-08-10T00:00:00.000Z";
-    const metrics={impressions:12000+index,views:5000+index,browseCtr:0.05+index/1000,averageViewDurationSec:180+index};
+    const metrics={impressions:5000+index,views:5000+index,browseCtr:0.05+index/1000,averageViewDurationSec:180+index};
     const videoRelative=`production/analytics/imports/raw/${videoId}-video.json`;
     const videoFile=put(root,videoRelative,{kind:"youtube#videoListResponse",etag:`fixture-video-list-${index}`,pageInfo:{totalResults:1,resultsPerPage:1},items:[{kind:"youtube#video",etag:`fixture-video-${index}`,id:videoId,snippet:{publishedAt:videoPublishedAt||publishedAt,channelId:videoChannelId,title:`Fixture video ${index}`,channelTitle:ownerTitle,liveBroadcastContent:"none"}}]});
     const analyticsRelative=`production/analytics/imports/raw/${videoId}-analytics.json`;
-    const analyticsFile=put(root,analyticsRelative,{kind:"youtubeAnalytics#resultTable",columnHeaders:[{name:"video",columnType:"DIMENSION",dataType:"STRING"},{name:"views",columnType:"METRIC",dataType:"INTEGER"},{name:"averageViewDuration",columnType:"METRIC",dataType:"INTEGER"}],rows:[[videoId,metrics.views,metrics.averageViewDurationSec]]});
+    const analyticsFile=put(root,analyticsRelative,{kind:"youtubeAnalytics#resultTable",columnHeaders:[{name:"video",columnType:"DIMENSION",dataType:"STRING"},{name:"day",columnType:"DIMENSION",dataType:"STRING"},{name:"views",columnType:"METRIC",dataType:"INTEGER"},{name:"averageViewDuration",columnType:"METRIC",dataType:"INTEGER"}],rows:[[videoId,observedAt.slice(0,10),metrics.views,metrics.averageViewDurationSec]]});
     const reachRelative=`production/analytics/imports/raw/${videoId}-reach.csv`;
     const reachFile=put(root,reachRelative,`date,channel_id,video_id,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n2026-08-10,${platformChannelId},${videoId},${metrics.impressions},${metrics.browseCtr}\n`);
     const raw=[
@@ -114,7 +114,7 @@ assert.equal(GATE_FILES_AUTO.includes("production/CHANNEL_PROFILE.md"),false,"ch
   let rejectedAtIngest=false;
   for(let index=1;index<=3;index++){
     const videoId=`legacy-video-${index}`, publishedAt="2026-08-01T00:00:00.000Z", observedAt="2026-08-10T00:00:00.000Z";
-    const metrics={impressions:12000+index,views:5000+index,browseCtr:0.05+index/1000,averageViewDurationSec:180+index};
+    const metrics={impressions:5000+index,views:5000+index,browseCtr:0.05+index/1000,averageViewDurationSec:180+index};
     const sourceDoc={channelId:doc.channelId,videoId,publishedAt,observedAt,metrics};
     const relative=`production/analytics/imports/${videoId}.json`,file=put(root,relative,sourceDoc),sourceSha=sha(fs.readFileSync(file));
     try {

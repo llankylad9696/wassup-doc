@@ -110,13 +110,22 @@ function rowClaims(headers, row) {
   return claims;
 }
 
+function measurementDate(headers, row) {
+  const keyed = headers.map(headerKey);
+  const index = keyed.findIndex(key => ["date", "day"].includes(key));
+  if (index < 0) return null;
+  const value = String(row?.[index] ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(`${value}T00:00:00.000Z`))) throw new Error("raw YouTube metric provenance has an invalid date/day measurement dimension");
+  return value;
+}
+
 function tabularClaims(headers, rows, videoId) {
   const keyed = headers.map(headerKey);
   const videoIndex = keyed.findIndex(key => ["video", "videoid", "content"].includes(key));
   if (videoIndex < 0) throw new Error("raw YouTube metric provenance must include a video/video_id dimension");
   const row = rows.find(fields => String(fields?.[videoIndex] ?? "").trim() === String(videoId));
   if (!row) throw new Error(`raw YouTube metric provenance has no row for video ${videoId}`);
-  return rowClaims(headers, row);
+  return {claims: rowClaims(headers, row), measurementDate: measurementDate(headers, row)};
 }
 
 function analyticsApiClaims(bytes, videoId) {
@@ -160,7 +169,7 @@ function studioClaims(bytes, videoId) {
     const row = rows.find(item => String(item.videoId ?? item.video ?? item.Video ?? item.content ?? item.Content ?? "").trim() === String(videoId));
     if (!row) throw new Error(`youtube-studio-export provenance has no row for video ${videoId}`);
     const headers = Object.keys(row), values = headers.map(key => row[key]);
-    return rowClaims(headers, values);
+    return {claims: rowClaims(headers, values), measurementDate: measurementDate(headers, values)};
   }
   return csvClaims(bytes, videoId, "youtube-studio-export");
 }
@@ -218,25 +227,32 @@ function validateObservation(root, observation, receipt) {
     provenancePaths.add(relative);
     const file = sourceFile(root, relative), bytes = fs.readFileSync(file), actual = sha(bytes);
     if (actual !== String(provenance.sha256 || "").toLowerCase()) throw new Error(`performance raw provenance hash mismatch: ${relative}`);
-    let claims;
+    let evidence;
     if (provenance.kind === "youtube-data-api-video-response") {
       videoApiIdentity(bytes, observation.videoId, observation.platformChannelId, observation.publishedAt);
       videoIdentityCount++;
-      claims = {};
-    } else claims = rawClaims(provenance.kind, bytes, observation.videoId);
-    for (const [metric, value] of Object.entries(claims)) {
+      evidence = {claims: {}, measurementDate: null};
+    } else evidence = rawClaims(provenance.kind, bytes, observation.videoId);
+    for (const [metric, value] of Object.entries(evidence.claims)) {
       if (!rawMetricValues.has(metric)) rawMetricValues.set(metric, []);
-      rawMetricValues.get(metric).push(value);
+      rawMetricValues.get(metric).push({value, measurementDate: evidence.measurementDate});
     }
     rawFiles.push({file, path: relative, sha256: actual, kind: provenance.kind});
   }
   if (videoIdentityCount !== 1) throw new Error("performance observation requires exactly one retained first-party YouTube Data API video response");
   if (observation.source.kind === "youtube-studio-export" && !(observation.source.raw || []).some(row => row.kind === "youtube-studio-export")) throw new Error("youtube-studio-export normalization requires retained raw Studio export bytes");
   if (observation.source.kind === "youtube-analytics-export" && !(observation.source.raw || []).some(row => ["youtube-analytics-api-response", "youtube-reporting-api-export"].includes(row.kind))) throw new Error("youtube-analytics-export normalization requires retained raw Analytics/Reporting API bytes");
+  const submittedObservedDate = String(observation.observedAt || "").slice(0, 10);
+  let commonMeasurementDates = null;
   for (const [metric, value] of Object.entries(observation.metrics || {})) {
     const candidates = rawMetricValues.get(metric) || [];
-    if (!candidates.some(raw => sameMetric(metric, value, raw))) throw new Error(`performance metric ${metric} is not derivable from the retained raw first-party YouTube provenance`);
+    const matchingDates = new Set(candidates.filter(candidate => candidate.measurementDate && sameMetric(metric, value, candidate.value)).map(candidate => candidate.measurementDate));
+    if (!matchingDates.size) throw new Error(`performance metric ${metric} is not derivable from retained raw first-party YouTube provenance with a date/day measurement dimension`);
+    commonMeasurementDates = commonMeasurementDates == null ? matchingDates : new Set([...commonMeasurementDates].filter(date => matchingDates.has(date)));
   }
+  if (!commonMeasurementDates?.size) throw new Error("performance submitted metrics do not share one retained first-party YouTube measurement date");
+  if (!commonMeasurementDates.has(submittedObservedDate)) throw new Error("performance observedAt does not match the retained first-party YouTube measurement date");
+  const boundMeasurementDate = submittedObservedDate;
 
   let sourceDoc;
   try { sourceDoc = JSON.parse(normalizedBytes.toString("utf8").replace(/^\uFEFF/, "")); }
@@ -253,12 +269,16 @@ function validateObservation(root, observation, receipt) {
     provenance: {ownership: observation.source.ownership, raw: observation.source.raw},
   });
   if (JSON.stringify(stable(sourceDoc)) !== JSON.stringify(expectedSource)) throw new Error("performance observation metrics/identity/provenance do not match the hash-bound normalization manifest");
-  return {file: normalizedFile, sourceSha256: normalizedSha, ownership, rawFiles};
+  return {file: normalizedFile, sourceSha256: normalizedSha, ownership, rawFiles, measurementDate: boundMeasurementDate};
 }
 
-export function ingestChannelPerformance({root = process.cwd(), observation} = {}) {
+export function ingestChannelPerformance({root = process.cwd(), observation, now = () => new Date().toISOString()} = {}) {
   const receipt = activeChannel(root);
-  validateObservation(root, observation, receipt);
+  const ingestedAt = String(now());
+  const ingestedMs = Date.parse(ingestedAt), observedMs = Date.parse(String(observation?.observedAt || ""));
+  if (!Number.isFinite(ingestedMs)) throw new Error("performance ingestion clock is invalid");
+  if (Number.isFinite(observedMs) && observedMs > ingestedMs) throw new Error("performance observedAt is in the future relative to the ingestion clock");
+  const validated = validateObservation(root, observation, receipt);
   const ledgerFile = path.join(root, ...CHANNEL_PERFORMANCE_LEDGER.split("/"));
   const ledger = fs.existsSync(ledgerFile) ? readJson(ledgerFile) : {
     schemaVersion: 1,
@@ -275,9 +295,10 @@ export function ingestChannelPerformance({root = process.cwd(), observation} = {
   const existing = ledger.observations.find(row => row.observationId === observationId);
   if (existing) {
     if (existing.observationSha256 !== observationSha256) throw new Error("performance observation identity already exists with different metrics");
+    if (existing.measurementDate !== validated.measurementDate) throw new Error("performance observation identity already exists without the current first-party measurement-date binding");
     return {inserted: false, observationId, ledger};
   }
-  ledger.observations.push({observationId, observationSha256, ...canonical});
+  ledger.observations.push({observationId, observationSha256, measurementDate: validated.measurementDate, ...canonical});
   ledger.observations.sort((a, b) => a.videoId.localeCompare(b.videoId) || Date.parse(a.observedAt) - Date.parse(b.observedAt) || a.observationId.localeCompare(b.observationId));
   atomicJson(ledgerFile, ledger);
   return {inserted: true, observationId, ledger};
@@ -293,9 +314,11 @@ export function validateChannelPerformanceEvidence({root = process.cwd(), channe
   if (ledger.channelId !== receipt.channelId || ledger.profilePackSha256 !== receipt.packSha256) failures.push("channel performance ledger channel/ProfilePack binding does not match the active channel");
   const seen = new Set();
   for (const row of ledger.observations || []) {
-    const {observationId, observationSha256, ...observation} = row;
-    try { validateObservation(root, observation, receipt); }
+    const {observationId, observationSha256, measurementDate, ...observation} = row;
+    let validated;
+    try { validated = validateObservation(root, observation, receipt); }
     catch (error) { failures.push(`${observation.videoId || "unknown-video"}: ${error.message}`); continue; }
+    if (measurementDate !== validated.measurementDate) failures.push(`${observation.videoId}: ledger measurement date does not match retained first-party metric provenance`);
     const canonical = stable(observation);
     const expectedSha = sha(JSON.stringify(canonical));
     const expectedId = sha(JSON.stringify({channelId: observation.channelId, videoId: observation.videoId, observedAt: observation.observedAt, sourceSha256: observation.source.sha256}));
@@ -303,7 +326,7 @@ export function validateChannelPerformanceEvidence({root = process.cwd(), channe
     if (observationId !== expectedId) failures.push(`${observation.videoId}: ledger observation identity does not match its typed fields/source`);
     if (seen.has(observationId)) failures.push(`${observation.videoId}: duplicate performance observation identity`);
     seen.add(observationId);
-    observations.push({observationId, observationSha256, ...observation});
+    observations.push({observationId, observationSha256, measurementDate, ...observation});
   }
   return {ok: failures.length === 0, failures, ledger, ledgerSha256: sha(fs.readFileSync(ledgerFile)), observations};
 }
@@ -328,8 +351,9 @@ function weighted(rows, metric, weight) {
 }
 
 function maturity(row) {
-  const ageMs = Date.parse(row.observedAt) - Date.parse(row.publishedAt);
-  return Number(row.metrics?.impressions || 0) >= 10000 || ageMs >= 7 * 24 * 60 * 60 * 1000;
+  const measurementMs = Date.parse(`${String(row.measurementDate || "")}T00:00:00.000Z`);
+  const ageMs = measurementMs - Date.parse(row.publishedAt);
+  return Number(row.metrics?.impressions || 0) >= 10000 || (Number.isFinite(measurementMs) && ageMs >= 7 * 24 * 60 * 60 * 1000);
 }
 
 function classify(value, {target, alert}) {
@@ -373,7 +397,7 @@ export function reduceChannelPerformance({root = process.cwd(), channelId = null
     profilePackSha256: receipt.packSha256,
     ledgerSha256: sha(fs.readFileSync(ledgerFile)),
     status: enoughPattern ? "MEASURED_SAMPLE" : "INSUFFICIENT_SAMPLE",
-    sample: {videos: rows.length, matureVideos: mature.length, maturityRule: "per-video impressions>=10000 OR observation age>=7d; pattern decisions require >=3 mature videos"},
+    sample: {videos: rows.length, matureVideos: mature.length, maturityRule: "per-video impressions>=10000 OR retained first-party measurement day>=7d after first-party publication; pattern decisions require >=3 mature videos"},
     signals,
     recommendations,
   };

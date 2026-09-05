@@ -127,18 +127,23 @@ function pack(channelId = "phase2-channel", name = "Phase 2 Channel") {
   const ownerRel = "production/analytics/raw/owned-channel.json";
   const ownerFile = put(root, ownerRel, {kind: "youtube#channelListResponse", items: [{kind: "youtube#channel", id: platformChannelId, snippet: {title: doc.channel.name}}]});
   const ownership = {kind: "youtube-data-api-owned-channel-response", path: ownerRel, sha256: sha(fs.readFileSync(ownerFile)), request: {mine: true}};
-  const observation = (index, overrides = {}) => {
+  const observation = (index, {publishedAt = "2026-08-01T00:00:00.000Z", observedAt = "2026-08-10T00:00:00.000Z", metrics = null, includeMeasurementDate = true, ...overrides} = {}) => {
+    const measurementDate = observedAt.slice(0, 10);
     const base = {
       schemaVersion: 2, kind: "youtube-performance-observation", channelId: doc.channelId, platformChannelId,
-      videoId: `video-${index}`, publishedAt: "2026-08-01T00:00:00.000Z", observedAt: "2026-08-10T00:00:00.000Z",
-      metrics: {impressions: 12000, views: 4000, browseCtr: 0.04, averageViewDurationSec: 240},
+      videoId: `video-${index}`, publishedAt, observedAt,
+      metrics: metrics || {impressions: 5000, views: 4000, browseCtr: 0.04, averageViewDurationSec: 240},
     };
     const videoRel = `production/analytics/raw/video-${index}-video.json`;
     const video = put(root, videoRel, {kind: "youtube#videoListResponse", pageInfo: {totalResults: 1, resultsPerPage: 1}, items: [{kind: "youtube#video", id: base.videoId, snippet: {publishedAt: base.publishedAt, channelId: platformChannelId, title: `Video ${index}`, channelTitle: doc.channel.name, liveBroadcastContent: "none"}}]});
     const analyticsRel = `production/analytics/raw/video-${index}-analytics.json`;
-    const analytics = put(root, analyticsRel, {kind: "youtubeAnalytics#resultTable", columnHeaders: [{name: "video"}, {name: "views"}, {name: "averageViewDuration"}], rows: [[base.videoId, base.metrics.views, base.metrics.averageViewDurationSec]]});
+    const analyticsHeaders = [{name: "video"}, ...(includeMeasurementDate ? [{name: "day"}] : []), {name: "views"}, {name: "averageViewDuration"}];
+    const analyticsRow = [base.videoId, ...(includeMeasurementDate ? [measurementDate] : []), base.metrics.views, base.metrics.averageViewDurationSec];
+    const analytics = put(root, analyticsRel, {kind: "youtubeAnalytics#resultTable", columnHeaders: analyticsHeaders, rows: [analyticsRow]});
     const reachRel = `production/analytics/raw/video-${index}-reach.csv`;
-    const reach = put(root, reachRel, `date,channel_id,video_id,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n2026-08-10,${platformChannelId},${base.videoId},${base.metrics.impressions},${base.metrics.browseCtr}\n`);
+    const reach = put(root, reachRel, includeMeasurementDate
+      ? `date,channel_id,video_id,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n${measurementDate},${platformChannelId},${base.videoId},${base.metrics.impressions},${base.metrics.browseCtr}\n`
+      : `channel_id,video_id,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n${platformChannelId},${base.videoId},${base.metrics.impressions},${base.metrics.browseCtr}\n`);
     const raw = [
       {kind: "youtube-data-api-video-response", path: videoRel, sha256: sha(fs.readFileSync(video))},
       {kind: "youtube-analytics-api-response", path: analyticsRel, sha256: sha(fs.readFileSync(analytics))},
@@ -159,6 +164,10 @@ function pack(channelId = "phase2-channel", name = "Phase 2 Channel") {
   const noVideoLifecycle = observation(8);
   noVideoLifecycle.source.raw = noVideoLifecycle.source.raw.filter(row => row.kind !== "youtube-data-api-video-response");
   assert.throws(() => ingestChannelPerformance({root, observation: noVideoLifecycle}), /requires exactly one retained first-party YouTube Data API video response/i, "metric rows without first-party video channel/publishedAt lifecycle provenance cannot enter the ledger");
+  const futureObservedAt = observation(9, {publishedAt: "2026-09-05T00:00:00.000Z", observedAt: "2099-09-12T00:00:00.000Z", metrics: {impressions: 100, views: 100, browseCtr: 0.05, averageViewDurationSec: 30}});
+  assert.throws(() => ingestChannelPerformance({root, observation: futureObservedAt, now: () => "2026-09-05T12:00:00.000Z"}), /observedAt.*future|future.*observedAt/i, "caller-supplied future observedAt cannot manufacture the seven-day maturity window");
+  const unprovableObservedAt = observation(10, {includeMeasurementDate: false});
+  assert.throws(() => ingestChannelPerformance({root, observation: unprovableObservedAt, now: () => "2026-09-05T12:00:00.000Z"}), /measurement.*date|date\/day measurement|observedAt.*first-party|first-party.*observedAt/i, "historical observedAt without a retained first-party measurement day cannot control maturity");
   const tampered = observation(6); fs.appendFileSync(path.join(root, tampered.source.raw[1].path), "tamper\n");
   assert.throws(() => ingestChannelPerformance({root, observation: tampered}), /raw provenance hash mismatch/i, "tampered raw first-party analytics cannot enter the ledger");
   const fabricated = observation(7); fabricated.metrics = {...fabricated.metrics, browseCtr: 0.9};
@@ -193,7 +202,7 @@ function pack(channelId = "phase2-channel", name = "Phase 2 Channel") {
   const videoRel = "production/analytics/raw/studio-video.json";
   const videoFile = put(root, videoRel, {kind: "youtube#videoListResponse", pageInfo: {totalResults: 1, resultsPerPage: 1}, items: [{kind: "youtube#video", id: videoId, snippet: {publishedAt, channelId: platformChannelId, title: "Studio video", channelTitle: doc.channel.name, liveBroadcastContent: "none"}}]});
   const rawRel = "production/analytics/raw/studio-export.csv";
-  const rawFile = put(root, rawRel, `Video,Impressions,Impressions click-through rate (%),Views,Average view duration\n${videoId},15000,5.5%,4200,03:15\n`);
+  const rawFile = put(root, rawRel, `Date,Video,Impressions,Impressions click-through rate (%),Views,Average view duration\n2026-08-10,${videoId},15000,5.5%,4200,03:15\n`);
   const raw = [{kind: "youtube-data-api-video-response", path: videoRel, sha256: sha(fs.readFileSync(videoFile))},{kind: "youtube-studio-export", path: rawRel, sha256: sha(fs.readFileSync(rawFile))}];
   const sourceRel = "production/analytics/raw/studio-normalized.json";
   const normalized = {schemaVersion: 1, kind: "youtube-performance-normalization", channelId: doc.channelId, platformChannelId, videoId, publishedAt, observedAt, metrics, provenance: {ownership, raw}};
