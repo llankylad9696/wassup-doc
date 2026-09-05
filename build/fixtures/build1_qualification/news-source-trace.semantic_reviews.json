@@ -3505,6 +3505,1891 @@
       },
       "sourceSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
       "worklistEntrySha256": "fe10e49d47db6e5aa03cb68c0a9e6102cbd51033cc40d341b15dba68e8766263"
+    },
+    {
+      "allocationId": "source_detail_shot001_open-media",
+      "assetId": "three-products-side-by",
+      "attestedReviewArtifactSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "attestedSourceSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:three-products-side-by",
+      "candidateProducerRunId": "8bec7895-9b51-4144-bc1e-5b558833e652",
+      "candidateSha256": "01097723975b4a6c64a15283f20ffae285e26a651a707c821221f5efd28f7138",
+      "mediaType": "image",
+      "recordSha256": "3a1a01838ced3d5feb66aaebbfba92b7b5911d48c599b7cb069357f9708b0195",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The visible studio bottles are not recognizably tied to the required grocery/supermarket subject, so absence of an unrelated-subject substitution cannot be established.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "The image visibly presents a different class of labeled studio bottles, so it cannot be treated as the requested grocery product or action without substituting a different product context.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "No text is used to substantiate the semantic judgment; the review relies only on visible objects, actions, and composition. Incidental packaging or signage text is not presented as factual evidence.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The required primary visual fact is not established by these pixels; using the image as if it showed that fact would imply content or action the source does not establish.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "Direct inspection does not show ?a grocery shopper reaching for a product on a supermarket shelf?. The inspected image shows three white or translucent plastic bottles posed against a bright yellow studio background. Their labels contain Cyrillic or product text, including a large ?PANTEON 12%? marking on one bottle; no supermarket, food can, shopper, or blue sports-drink bottle is visible.",
+            "requirement": "a grocery shopper reaching for a product on a supermarket shelf"
+          },
+          {
+            "evidence": "The pixels show a studio product shot rather than a visibly established supermarket or grocery-documentary scene, so connection to ?truthful build1-documentary-news context connected to this beat? cannot be established from the image alone.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The three bottles are centered with generous clean space and would remain fully visible in a 16:9 crop, although the studio product-shot setting is not the requested grocery scene.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Direct inspection shows a different or only partially related subject from the primary requirement ?a grocery shopper reaching for a product on a supermarket shelf?. The semantic score is therefore below a passing level even where the image remains technically clear, editable, or generically grocery-related.",
+        "relevanceOverride": "Direct inspection does not overcome the relevance warning: the bound pixels do not establish the primary requirement ?a grocery shopper reaching for a product on a supermarket shelf?.",
+        "scorecard": {
+          "audienceFit": 4.2,
+          "editability": 9.1,
+          "quality": 8.9,
+          "semantic": 0.3,
+          "tone": 5
+        },
+        "verifiedContent": "The inspected image shows three white or translucent plastic bottles posed against a bright yellow studio background. Their labels contain Cyrillic or product text, including a large ?PANTEON 12%? marking on one bottle; no supermarket, food can, shopper, or blue sports-drink bottle is visible."
+      },
+      "sourceSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "worklistEntrySha256": "0665bd3de4c0994bd49feee46e4649d30fc991e16affa03f50be0a7ee13ad2f2"
+    },
+    {
+      "allocationId": "contrast_detail_shot001_open-media",
+      "assetId": "a-shopper-reaching-for",
+      "attestedReviewArtifactSha256": "87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855",
+      "attestedSourceSha256": "87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:a-shopper-reaching-for",
+      "candidateProducerRunId": "8bec7895-9b51-4144-bc1e-5b558833e652",
+      "candidateSha256": "d200b85d98f596f6d407cb2a06deef7909d53f63f1a7e05e43f384450af80f59",
+      "mediaType": "image",
+      "recordSha256": "70320d01960893fdee5b9d2a4e660d3ff23b396ab89514fc1879246a6a117acc",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The visible subject is at least genuinely connected to the grocery/supermarket theme; it is not a wholly unrelated scene being substituted for that theme.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No conflicting named person, event, place, or explicitly identified product is used to support the requested claim in the inspected pixels.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No text is used to substantiate the semantic judgment; the review relies only on visible objects, actions, and composition. Incidental packaging or signage text is not presented as factual evidence.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The required primary visual fact is not established by these pixels; using the image as if it showed that fact would imply content or action the source does not establish.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "Direct inspection does not show ?a bottle of blue sports drink?. The inspected image shows a shopper in a supermarket beside an orange cart, extending one arm upward to a stocked shelf and grasping or reaching toward a product. Grocery shelves and produce in the cart are clearly visible.",
+            "requirement": "a bottle of blue sports drink"
+          },
+          {
+            "evidence": "The visible scene is genuinely supermarket- or grocery-product-related, so it can provide generic truthful grocery context for ?truthful build1-documentary-news context connected to this beat? without asserting a specific event, brand, or fact that is not visible.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The shopper, reaching arm, shelf, and cart all remain legible in the broad landscape composition, with enough surrounding space for a controlled 16:9 crop.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Direct inspection shows a different or only partially related subject from the primary requirement ?a bottle of blue sports drink?. The semantic score is therefore below a passing level even where the image remains technically clear, editable, or generically grocery-related.",
+        "relevanceOverride": "Direct inspection does not overcome the relevance warning: the bound pixels do not establish the primary requirement ?a bottle of blue sports drink?.",
+        "scorecard": {
+          "audienceFit": 8.8,
+          "editability": 8.7,
+          "quality": 9.1,
+          "semantic": 1.2,
+          "tone": 8.8
+        },
+        "verifiedContent": "The inspected image shows a shopper in a supermarket beside an orange cart, extending one arm upward to a stocked shelf and grasping or reaching toward a product. Grocery shelves and produce in the cart are clearly visible."
+      },
+      "sourceSha256": "87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855",
+      "worklistEntrySha256": "16321e83ce7d586d77ff8ddb43464e9af514ff3b4337f93fbf424de6ffc54a5d"
+    },
+    {
+      "allocationId": "context_detail_shot002_open-media",
+      "assetId": "a-shopping-trolley-being",
+      "attestedReviewArtifactSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "attestedSourceSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:a-shopping-trolley-being",
+      "candidateProducerRunId": "8bec7895-9b51-4144-bc1e-5b558833e652",
+      "candidateSha256": "05f309083451909e8f65f249e4862e510db9f7ee33554aa7e4857040394de051",
+      "mediaType": "image",
+      "recordSha256": "f35bf7bcc0c69e85ff016425e848673fed81d37da8730c5cdfc37ab1f96eb9e9",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The visible subject is at least genuinely connected to the grocery/supermarket theme; it is not a wholly unrelated scene being substituted for that theme.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No conflicting named person, event, place, or explicitly identified product is used to support the requested claim in the inspected pixels.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No text is used to substantiate the semantic judgment; the review relies only on visible objects, actions, and composition. Incidental packaging or signage text is not presented as factual evidence.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The required primary visual fact is not established by these pixels; using the image as if it showed that fact would imply content or action the source does not establish.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "Direct inspection does not show ?close up of a nutrition facts label printed on a food can?. The inspected image shows a large supermarket interior with a shopper in a red jacket standing beside a metal cart loaded with a tall stack of nested red plastic shopping baskets. Other shoppers and stocked shelves are visible; nobody is shown reaching for a shelf product.",
+            "requirement": "close up of a nutrition facts label printed on a food can"
+          },
+          {
+            "evidence": "The visible scene is genuinely supermarket- or grocery-product-related, so it can provide generic truthful grocery context for ?truthful build1-documentary-news context connected to this beat? without asserting a specific event, brand, or fact that is not visible.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The shopper and overloaded cart dominate a broad landscape composition and remain readable in a 16:9 crop with limited loss of peripheral store detail.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Direct inspection shows a different or only partially related subject from the primary requirement ?close up of a nutrition facts label printed on a food can?. The semantic score is therefore below a passing level even where the image remains technically clear, editable, or generically grocery-related.",
+        "relevanceOverride": "Direct inspection does not overcome the relevance warning: the bound pixels do not establish the primary requirement ?close up of a nutrition facts label printed on a food can?.",
+        "scorecard": {
+          "audienceFit": 7.7,
+          "editability": 8.4,
+          "quality": 8.7,
+          "semantic": 0.8,
+          "tone": 8.2
+        },
+        "verifiedContent": "The inspected image shows a large supermarket interior with a shopper in a red jacket standing beside a metal cart loaded with a tall stack of nested red plastic shopping baskets. Other shoppers and stocked shelves are visible; nobody is shown reaching for a shelf product."
+      },
+      "sourceSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "worklistEntrySha256": "2521ee2a3f4b0048479748cf5db8f61946a7fabe9d8ef31ed09fe4f55574a839"
+    },
+    {
+      "allocationId": "contrast_detail_shot002_open-media",
+      "assetId": "water-tap",
+      "attestedReviewArtifactSha256": "04417a882693c2af2632b932b2a481a867b6e5979821b2e341440c659285a0a4",
+      "attestedSourceSha256": "18178de045ba5e8d27e2e1281ee099ee5bd8b36a6e2419ee12bb9bc06ade44b8",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:water-tap",
+      "candidateProducerRunId": "2f025d2c-52aa-4872-8b42-6ab056449ea7",
+      "candidateSha256": "2d9f0f4091da07d97237dacbe1bcf0d5d04cec47982fbf4645f6f05d7a157b53",
+      "mediaType": "video",
+      "recordSha256": "a4a32058035cf064b1b901b28e8f1240c2ee98902804c3b5dcd1fc9c4a198274",
+      "responseSchemaSha256": "d6f89c3258f47ea103f879d650d409e89213931c1e29df31e89eb8b42be57e30",
+      "reviewArtifactSha256": "04417a882693c2af2632b932b2a481a867b6e5979821b2e341440c659285a0a4",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "actionVisibleFrom": 0,
+        "actionVisibleUntil": 9.5,
+        "hasCameraMotion": false,
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The exact footage directly shows the requested tap-and-running-water subject rather than substituting an unrelated scene.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No named person, place, event, product identity, or era is asserted from the inspected pixels; only the generic faucet, sink, and running water are used.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No text appears as evidence for the semantic judgment; the faucet, sink, and flowing stream are directly visible.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The proposed use makes only the visible claim that water is running from a kitchen faucet into a sink and does not imply an unseen location, identity, date, or cause.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "A continuous water stream is visibly emerging from the curved faucet and falling into the sink basin throughout the sampled source sequence.",
+            "requirement": "water running from a kitchen tap into a sink"
+          },
+          {
+            "evidence": "The plainly observable faucet, sink, and running-water action can serve as truthful generic documentary context without any unsupported claim about location, date, ownership, or cause.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The faucet and water stream remain fully visible with stable surrounding sink context in a landscape composition suitable for a clean 16:9 edit.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "The inspected source frames directly establish water running from a kitchen tap into a sink across the clip. Frame-to-frame global-motion analysis of those exact decoded frames shows no material camera move, consistent with the visibly locked composition.",
+        "scorecard": {
+          "action": 9.8,
+          "audienceFit": 9.2,
+          "editability": 9,
+          "quality": 8.8,
+          "semantic": 9.8,
+          "tone": 9
+        },
+        "verifiedContent": "Exact decoded source frames show a close view of a curved kitchen faucet over a sink with a continuous clear stream of water running downward into the basin. The framing remains effectively locked while the water itself moves continuously."
+      },
+      "sourceSha256": "18178de045ba5e8d27e2e1281ee099ee5bd8b36a6e2419ee12bb9bc06ade44b8",
+      "worklistEntrySha256": "26cd409bb21fc4cc29c3359306a86a1ba783bd34b8729121e1a3b5599122ea44"
+    },
+    {
+      "allocationId": "source_detail_shot002_open-media",
+      "assetId": "a-hand-lifting-a",
+      "attestedReviewArtifactSha256": "3f3fa2cbc853a41725652f4ba88361fc31753ed6ebdf1e0aeb6de4209893df01",
+      "attestedSourceSha256": "95986ed615ea358b29e01c4d97e1ec46718f2768de3dcab2840fa4dfedd9b53a",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:a-hand-lifting-a",
+      "candidateProducerRunId": "2f025d2c-52aa-4872-8b42-6ab056449ea7",
+      "candidateSha256": "14c5a3c647d459da7a8e3acceb5a8e65d87b09d03c53a6b70f6ed9f8132c6050",
+      "mediaType": "video",
+      "recordSha256": "013aed30eebec8dc149fa26d90ec796929807fba503a7e7a90443ab25a74f5e0",
+      "responseSchemaSha256": "7e7cce4fda763a6a2f49bb66d6f77688242e34384c92f6f51707e66fb9cd538a",
+      "reviewArtifactSha256": "3f3fa2cbc853a41725652f4ba88361fc31753ed6ebdf1e0aeb6de4209893df01",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "actionVisibleFrom": 0.7,
+        "actionVisibleUntil": 7.4,
+        "hasCameraMotion": true,
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The inspected frames remain within the grocery-shopping subject area and visibly show the requested hand/package action; they are not an unrelated scene substituted for the thematic subject.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No different named person, event, place, era, or identified product is relied on as the one discussed; the review uses only the generic visible grocery package and action.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No packaging or signage text is used as factual evidence. The semantic judgment rests on visible hand, package, shelf/display, and movement rather than inferred or unreadable text.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The proposed use is limited to the generic grocery-package lifting action visibly established by the source; it does not assert an unseen identity, location, date, brand, or event.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "A hand is visibly extended into a stocked refrigerated grocery shelf/display, closes on a wrapped package, lifts it away from the shelf, and holds the package in hand.",
+            "requirement": "a hand lifting a grocery package off a supermarket shelf"
+          },
+          {
+            "evidence": "The observed grocery-store display and package-handling action provide truthful generic documentary context for this beat without requiring any unseen brand, store, date, or event claim.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The principal hand, shelf/display, and lifted package remain visible with usable surrounding frame area; the source can support a clear 16:9 edit without cutting away the essential action.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "The directly inspected source frames establish the required grocery-package lifting action rather than merely implying it. The S14 strip shows the same action sequence, and exact-source frame matching anchors the visible action conservatively from 0.7 to 7.4 seconds.",
+        "scorecard": {
+          "action": 9.5,
+          "audienceFit": 9,
+          "editability": 8.7,
+          "quality": 8.6,
+          "semantic": 9.2,
+          "tone": 8.8
+        },
+        "verifiedContent": "Exact decoded source frames show a hand reaching into a stocked refrigerated grocery display, grasping a wrapped grocery package, lifting it clear of the shelf/display, and holding it closer to the camera. The framing changes materially through the clip."
+      },
+      "sourceSha256": "95986ed615ea358b29e01c4d97e1ec46718f2768de3dcab2840fa4dfedd9b53a",
+      "worklistEntrySha256": "2fbd701c80d1126801aab1972679d84bdf8f4480ae2c7f869c81e577a5fa40ce"
+    },
+    {
+      "allocationId": "contrast_pass_shot002_open-media",
+      "assetId": "stacked-tuna-tins",
+      "attestedReviewArtifactSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "attestedSourceSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:stacked-tuna-tins",
+      "candidateProducerRunId": "8bec7895-9b51-4144-bc1e-5b558833e652",
+      "candidateSha256": "e380a96bf05c9f6f6859154cf411b5f629d7d0186b2e3eb7636d52d16ce96433",
+      "mediaType": "image",
+      "recordSha256": "cf7a7700b667640f769a30dbc28bfddf7bac0b8bacb7b04fe89fb897fb313984",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The visible subject is at least genuinely connected to the grocery/supermarket theme; it is not a wholly unrelated scene being substituted for that theme.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The image visibly shows metal food tins rather than a sports-drink product, so a different product would be substituted if these bytes were presented as the required sports drink.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "No text is used to substantiate the semantic judgment; the review relies only on visible objects, actions, and composition. Incidental packaging or signage text is not presented as factual evidence.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The required primary visual fact is not established by these pixels; using the image as if it showed that fact would imply content or action the source does not establish.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "Direct inspection does not show ?a bottle of blue sports drink?. The inspected image shows many rectangular metal tins arranged in dense diagonal rows. The tins have pull-tab lids, illustrated seafood imagery, and large year-style numerals such as 1968 through 1974; no shopper or beverage bottle is visible.",
+            "requirement": "a bottle of blue sports drink"
+          },
+          {
+            "evidence": "The visible scene is genuinely supermarket- or grocery-product-related, so it can provide generic truthful grocery context for ?truthful build1-documentary-news context connected to this beat? without asserting a specific event, brand, or fact that is not visible.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The repeating tins fill a landscape frame; a 16:9 crop can retain several complete central tins even though edge tins are naturally cropped.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Direct inspection shows a different or only partially related subject from the primary requirement ?a bottle of blue sports drink?. The semantic score is therefore below a passing level even where the image remains technically clear, editable, or generically grocery-related.",
+        "relevanceOverride": "Direct inspection does not overcome the relevance warning: the bound pixels do not establish the primary requirement ?a bottle of blue sports drink?.",
+        "scorecard": {
+          "audienceFit": 6.5,
+          "editability": 8.6,
+          "quality": 9,
+          "semantic": 0.4,
+          "tone": 7.8
+        },
+        "verifiedContent": "The inspected image shows many rectangular metal tins arranged in dense diagonal rows. The tins have pull-tab lids, illustrated seafood imagery, and large year-style numerals such as 1968 through 1974; no shopper or beverage bottle is visible."
+      },
+      "sourceSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "worklistEntrySha256": "31080a0a7223b362617f17f05ec48aba96aa0aced15bfb699df2da8135f95c89"
+    },
+    {
+      "allocationId": "contrast_pass_shot001_open-media",
+      "assetId": "a-shopping-trolley-being",
+      "attestedReviewArtifactSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "attestedSourceSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:a-shopping-trolley-being",
+      "candidateProducerRunId": "8bec7895-9b51-4144-bc1e-5b558833e652",
+      "candidateSha256": "7d575287abeaf502a0e6e376ead58ac1ac8b0eab99d64a50def5a45f4782abdf",
+      "mediaType": "image",
+      "recordSha256": "98d9591d5ee4754cbffff59cbd4ab2b8b1306342dd606267b18ed1947cd2bb90",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The visible subject is at least genuinely connected to the grocery/supermarket theme; it is not a wholly unrelated scene being substituted for that theme.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No conflicting named person, event, place, or explicitly identified product is used to support the requested claim in the inspected pixels.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No text is used to substantiate the semantic judgment; the review relies only on visible objects, actions, and composition. Incidental packaging or signage text is not presented as factual evidence.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The required primary visual fact is not established by these pixels; using the image as if it showed that fact would imply content or action the source does not establish.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "Direct inspection does not show ?a bottle of blue sports drink?. The inspected image shows a large supermarket interior with a shopper in a red jacket standing beside a metal cart loaded with a tall stack of nested red plastic shopping baskets. Other shoppers and stocked shelves are visible; nobody is shown reaching for a shelf product.",
+            "requirement": "a bottle of blue sports drink"
+          },
+          {
+            "evidence": "The visible scene is genuinely supermarket- or grocery-product-related, so it can provide generic truthful grocery context for ?truthful build1-documentary-news context connected to this beat? without asserting a specific event, brand, or fact that is not visible.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The shopper and overloaded cart dominate a broad landscape composition and remain readable in a 16:9 crop with limited loss of peripheral store detail.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Direct inspection shows a different or only partially related subject from the primary requirement ?a bottle of blue sports drink?. The semantic score is therefore below a passing level even where the image remains technically clear, editable, or generically grocery-related.",
+        "relevanceOverride": "Direct inspection does not overcome the relevance warning: the bound pixels do not establish the primary requirement ?a bottle of blue sports drink?.",
+        "scorecard": {
+          "audienceFit": 7.7,
+          "editability": 8.4,
+          "quality": 8.7,
+          "semantic": 1,
+          "tone": 8.2
+        },
+        "verifiedContent": "The inspected image shows a large supermarket interior with a shopper in a red jacket standing beside a metal cart loaded with a tall stack of nested red plastic shopping baskets. Other shoppers and stocked shelves are visible; nobody is shown reaching for a shelf product."
+      },
+      "sourceSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "worklistEntrySha256": "56a46dda7eb0e401ffebb5c8ef856b2e3029839166f72fb27922f6201f9bffd0"
+    },
+    {
+      "allocationId": "context_pass_shot002_open-media",
+      "assetId": "three-products-side-by",
+      "attestedReviewArtifactSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "attestedSourceSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:three-products-side-by",
+      "candidateProducerRunId": "8bec7895-9b51-4144-bc1e-5b558833e652",
+      "candidateSha256": "51999a891d36832968450ccfe491026bf76fe72544937745be0d192496162fe7",
+      "mediaType": "image",
+      "recordSha256": "257f8deb20256d07ac4a0c28c62a1ac669f388adbdec997e32ca799220701298",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The visible studio bottles are not recognizably tied to the required grocery/supermarket subject, so absence of an unrelated-subject substitution cannot be established.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "The image visibly presents a different class of labeled studio bottles, so it cannot be treated as the requested grocery product or action without substituting a different product context.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "No text is used to substantiate the semantic judgment; the review relies only on visible objects, actions, and composition. Incidental packaging or signage text is not presented as factual evidence.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The required primary visual fact is not established by these pixels; using the image as if it showed that fact would imply content or action the source does not establish.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "Direct inspection does not show ?close up of a nutrition facts label printed on a food can?. The inspected image shows three white or translucent plastic bottles posed against a bright yellow studio background. Their labels contain Cyrillic or product text, including a large ?PANTEON 12%? marking on one bottle; no supermarket, food can, shopper, or blue sports-drink bottle is visible.",
+            "requirement": "close up of a nutrition facts label printed on a food can"
+          },
+          {
+            "evidence": "The pixels show a studio product shot rather than a visibly established supermarket or grocery-documentary scene, so connection to ?truthful build1-documentary-news context connected to this beat? cannot be established from the image alone.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The three bottles are centered with generous clean space and would remain fully visible in a 16:9 crop, although the studio product-shot setting is not the requested grocery scene.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Direct inspection shows a different or only partially related subject from the primary requirement ?close up of a nutrition facts label printed on a food can?. The semantic score is therefore below a passing level even where the image remains technically clear, editable, or generically grocery-related.",
+        "relevanceOverride": "Direct inspection does not overcome the relevance warning: the bound pixels do not establish the primary requirement ?close up of a nutrition facts label printed on a food can?.",
+        "scorecard": {
+          "audienceFit": 4.2,
+          "editability": 9.1,
+          "quality": 8.9,
+          "semantic": 0.8,
+          "tone": 5
+        },
+        "verifiedContent": "The inspected image shows three white or translucent plastic bottles posed against a bright yellow studio background. Their labels contain Cyrillic or product text, including a large ?PANTEON 12%? marking on one bottle; no supermarket, food can, shopper, or blue sports-drink bottle is visible."
+      },
+      "sourceSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "worklistEntrySha256": "5f2bd266c5372843a2659dfd8f03bf823ce369b9ff209b9e819c154fee0ce3f3"
+    },
+    {
+      "allocationId": "context_pass_shot001_open-media",
+      "assetId": "shelf-wide",
+      "attestedReviewArtifactSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "attestedSourceSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:shelf-wide",
+      "candidateProducerRunId": "8bec7895-9b51-4144-bc1e-5b558833e652",
+      "candidateSha256": "722f7eb934dd2a008c07c726f0bc53ee4f88be1195b2f2de7962d4a8da9a0d35",
+      "mediaType": "image",
+      "recordSha256": "e51a9d15132b389bd5a5a281c35044ffa761cab0ad61ea9c62458994c26758cb",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The visible subject is at least genuinely connected to the grocery/supermarket theme; it is not a wholly unrelated scene being substituted for that theme.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No conflicting named person, event, place, or explicitly identified product is used to support the requested claim in the inspected pixels.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No text is used to substantiate the semantic judgment; the review relies only on visible objects, actions, and composition. Incidental packaging or signage text is not presented as factual evidence.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The required primary visual fact is not established by these pixels; using the image as if it showed that fact would imply content or action the source does not establish.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "Direct inspection does not show ?close up of a nutrition facts label printed on a food can?. The inspected image shows a wide, brightly lit supermarket aisle with stocked shelves and display islands on both sides, several shoppers, and overhead category signage. It is an aisle-wide scene rather than a close product detail.",
+            "requirement": "close up of a nutrition facts label printed on a food can"
+          },
+          {
+            "evidence": "The visible scene is genuinely supermarket- or grocery-product-related, so it can provide generic truthful grocery context for ?truthful build1-documentary-news context connected to this beat? without asserting a specific event, brand, or fact that is not visible.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The central aisle and surrounding shelves form a stable landscape composition with ample horizontal context and room for a 16:9 crop without losing the aisle subject.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Direct inspection shows a different or only partially related subject from the primary requirement ?close up of a nutrition facts label printed on a food can?. The semantic score is therefore below a passing level even where the image remains technically clear, editable, or generically grocery-related.",
+        "relevanceOverride": "Direct inspection does not overcome the relevance warning: the bound pixels do not establish the primary requirement ?close up of a nutrition facts label printed on a food can?.",
+        "scorecard": {
+          "audienceFit": 8.1,
+          "editability": 8.8,
+          "quality": 8.9,
+          "semantic": 1,
+          "tone": 8.5
+        },
+        "verifiedContent": "The inspected image shows a wide, brightly lit supermarket aisle with stocked shelves and display islands on both sides, several shoppers, and overhead category signage. It is an aisle-wide scene rather than a close product detail."
+      },
+      "sourceSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "worklistEntrySha256": "5fbc8072456d1c0b0389b309f9926148f657218c0f9f1ce8e4d1fc2bcc406401"
+    },
+    {
+      "allocationId": "context_detail_shot001_open-media",
+      "assetId": "a-shopper-reaching-for",
+      "attestedReviewArtifactSha256": "87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855",
+      "attestedSourceSha256": "87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:a-shopper-reaching-for",
+      "candidateProducerRunId": "8bec7895-9b51-4144-bc1e-5b558833e652",
+      "candidateSha256": "a809f8031004c7022fe3c68c649ce188d579514f91852c885e2b85347b1b782b",
+      "mediaType": "image",
+      "recordSha256": "7703f018429059a64b83eaffeca7b681a400a7ef6444faba452215db9111f7c1",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The visible subject is at least genuinely connected to the grocery/supermarket theme; it is not a wholly unrelated scene being substituted for that theme.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No conflicting named person, event, place, or explicitly identified product is used to support the requested claim in the inspected pixels.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No text is used to substantiate the semantic judgment; the review relies only on visible objects, actions, and composition. Incidental packaging or signage text is not presented as factual evidence.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The required primary visual fact is not established by these pixels; using the image as if it showed that fact would imply content or action the source does not establish.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "Direct inspection does not show ?close up of a nutrition facts label printed on a food can?. The inspected image shows a shopper in a supermarket beside an orange cart, extending one arm upward to a stocked shelf and grasping or reaching toward a product. Grocery shelves and produce in the cart are clearly visible.",
+            "requirement": "close up of a nutrition facts label printed on a food can"
+          },
+          {
+            "evidence": "The visible scene is genuinely supermarket- or grocery-product-related, so it can provide generic truthful grocery context for ?truthful build1-documentary-news context connected to this beat? without asserting a specific event, brand, or fact that is not visible.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The shopper, reaching arm, shelf, and cart all remain legible in the broad landscape composition, with enough surrounding space for a controlled 16:9 crop.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Direct inspection shows a different or only partially related subject from the primary requirement ?close up of a nutrition facts label printed on a food can?. The semantic score is therefore below a passing level even where the image remains technically clear, editable, or generically grocery-related.",
+        "relevanceOverride": "Direct inspection does not overcome the relevance warning: the bound pixels do not establish the primary requirement ?close up of a nutrition facts label printed on a food can?.",
+        "scorecard": {
+          "audienceFit": 8.8,
+          "editability": 8.7,
+          "quality": 9.1,
+          "semantic": 1.5,
+          "tone": 8.8
+        },
+        "verifiedContent": "The inspected image shows a shopper in a supermarket beside an orange cart, extending one arm upward to a stocked shelf and grasping or reaching toward a product. Grocery shelves and produce in the cart are clearly visible."
+      },
+      "sourceSha256": "87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855",
+      "worklistEntrySha256": "65cd698bdc54a101a6d528b592bd55a78c267212bf3a556df2d8264398fa2116"
+    },
+    {
+      "allocationId": "contrast_pass_shot002_open-media",
+      "assetId": "three-products-side-by",
+      "attestedReviewArtifactSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "attestedSourceSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:three-products-side-by",
+      "candidateProducerRunId": "8bec7895-9b51-4144-bc1e-5b558833e652",
+      "candidateSha256": "01a520d777d17f52a5eeaf6902c96e0dfaabb2248af165a94103f4b9dab3c854",
+      "mediaType": "image",
+      "recordSha256": "cf7a7700b667640f769a30dbc28bfddf7bac0b8bacb7b04fe89fb897fb313984",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The visible studio bottles are not recognizably tied to the required grocery/supermarket subject, so absence of an unrelated-subject substitution cannot be established.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "The image visibly presents a different class of labeled studio bottles, so it cannot be treated as the requested grocery product or action without substituting a different product context.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "No text is used to substantiate the semantic judgment; the review relies only on visible objects, actions, and composition. Incidental packaging or signage text is not presented as factual evidence.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The required primary visual fact is not established by these pixels; using the image as if it showed that fact would imply content or action the source does not establish.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The pixels show three white/translucent studio product bottles, not an identifiable blue sports-drink bottle; ?a bottle of blue sports drink? is not established.",
+            "requirement": "a bottle of blue sports drink"
+          },
+          {
+            "evidence": "The pixels show a studio product shot rather than a visibly established supermarket or grocery-documentary scene, so connection to ?truthful build1-documentary-news context connected to this beat? cannot be established from the image alone.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The three bottles are centered with generous clean space and would remain fully visible in a 16:9 crop, although the studio product-shot setting is not the requested grocery scene.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Direct inspection shows a different or only partially related subject from the primary requirement ?a bottle of blue sports drink?. The semantic score is therefore below a passing level even where the image remains technically clear, editable, or generically grocery-related.",
+        "relevanceOverride": "Direct inspection does not overcome the relevance warning: the bound pixels do not establish the primary requirement ?a bottle of blue sports drink?.",
+        "scorecard": {
+          "audienceFit": 4.2,
+          "editability": 9.1,
+          "quality": 8.9,
+          "semantic": 1.3,
+          "tone": 5
+        },
+        "verifiedContent": "The inspected image shows three white or translucent plastic bottles posed against a bright yellow studio background. Their labels contain Cyrillic or product text, including a large ?PANTEON 12%? marking on one bottle; no supermarket, food can, shopper, or blue sports-drink bottle is visible."
+      },
+      "sourceSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "worklistEntrySha256": "6cd5c87b6743903d8ff3c880cc8881dceff5e0dcaf39da1ad177ca95ecdfde9f"
+    },
+    {
+      "allocationId": "source_detail_shot002_open-media",
+      "assetId": "a-shopper-reaching-for",
+      "attestedReviewArtifactSha256": "87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855",
+      "attestedSourceSha256": "87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:a-shopper-reaching-for",
+      "candidateProducerRunId": "8bec7895-9b51-4144-bc1e-5b558833e652",
+      "candidateSha256": "59637128961fabf43cfff9c79ce1bfd163b7be9da18928a29b6ac9bc6c4d899d",
+      "mediaType": "image",
+      "recordSha256": "c7157b9cbb7e6c3b7701637de45f8322c39fa710b12abfa046d9b89e7c05aa4f",
+      "responseSchemaSha256": "050f2b8b09910012bb46d7b46dd079b68b3af460e04a84e80c1b6ae367b19f25",
+      "reviewArtifactSha256": "87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The visible subject is at least genuinely connected to the grocery/supermarket theme; it is not a wholly unrelated scene being substituted for that theme.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No conflicting named person, event, place, or explicitly identified product is used to support the requested claim in the inspected pixels.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No text is used to substantiate the semantic judgment; the review relies only on visible objects, actions, and composition. Incidental packaging or signage text is not presented as factual evidence.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The claimed shopper-reaching action is directly visible, so using the image for that limited claim does not imply an unseen identity, date, place, or action.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "Direct pixel inspection establishes the requirement ?a grocery shopper reaching for a product on a supermarket shelf?: the shopper is visibly reaching upward toward merchandise on a supermarket shelf.",
+            "requirement": "a grocery shopper reaching for a product on a supermarket shelf"
+          },
+          {
+            "evidence": "The visible scene is genuinely supermarket- or grocery-product-related, so it can provide generic truthful grocery context for ?truthful build1-documentary-news context connected to this beat? without asserting a specific event, brand, or fact that is not visible.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The shopper, reaching arm, shelf, and cart all remain legible in the broad landscape composition, with enough surrounding space for a controlled 16:9 crop.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Direct inspection shows the exact requested shopper-reaching action and a usable grocery-store composition. The high semantic score reflects the visible action itself; no brand, date, location, or textual claim is inferred.",
+        "scorecard": {
+          "audienceFit": 8.8,
+          "editability": 8.7,
+          "quality": 9.1,
+          "semantic": 9.6,
+          "tone": 8.8
+        },
+        "verifiedContent": "The inspected image shows a shopper in a supermarket beside an orange cart, extending one arm upward to a stocked shelf and grasping or reaching toward a product. Grocery shelves and produce in the cart are clearly visible."
+      },
+      "sourceSha256": "87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855",
+      "worklistEntrySha256": "7647e7b215d7fb7d132668792379388747181a1a455fdc7785efbb5d24f55982"
+    },
+    {
+      "allocationId": "source_detail_shot002_open-media",
+      "assetId": "a-shopping-trolley-being",
+      "attestedReviewArtifactSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "attestedSourceSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:a-shopping-trolley-being",
+      "candidateProducerRunId": "8bec7895-9b51-4144-bc1e-5b558833e652",
+      "candidateSha256": "f1515180d7f89eae70fb202f35c136c6dcddb0f3e4687b2a5b12a29ce49bada1",
+      "mediaType": "image",
+      "recordSha256": "c7157b9cbb7e6c3b7701637de45f8322c39fa710b12abfa046d9b89e7c05aa4f",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The visible subject is at least genuinely connected to the grocery/supermarket theme; it is not a wholly unrelated scene being substituted for that theme.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No conflicting named person, event, place, or explicitly identified product is used to support the requested claim in the inspected pixels.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No text is used to substantiate the semantic judgment; the review relies only on visible objects, actions, and composition. Incidental packaging or signage text is not presented as factual evidence.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The required primary visual fact is not established by these pixels; using the image as if it showed that fact would imply content or action the source does not establish.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The pixels show a shopper and shopping carts in a supermarket, but no hand is visibly reaching for a product on a shelf; ?a grocery shopper reaching for a product on a supermarket shelf? is not established.",
+            "requirement": "a grocery shopper reaching for a product on a supermarket shelf"
+          },
+          {
+            "evidence": "The visible scene is genuinely supermarket- or grocery-product-related, so it can provide generic truthful grocery context for ?truthful build1-documentary-news context connected to this beat? without asserting a specific event, brand, or fact that is not visible.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The shopper and overloaded cart dominate a broad landscape composition and remain readable in a 16:9 crop with limited loss of peripheral store detail.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Direct inspection shows a different or only partially related subject from the primary requirement ?a grocery shopper reaching for a product on a supermarket shelf?. The semantic score is therefore below a passing level even where the image remains technically clear, editable, or generically grocery-related.",
+        "relevanceOverride": "Direct inspection does not overcome the relevance warning: the bound pixels do not establish the primary requirement ?a grocery shopper reaching for a product on a supermarket shelf?.",
+        "scorecard": {
+          "audienceFit": 7.7,
+          "editability": 8.4,
+          "quality": 8.7,
+          "semantic": 4.8,
+          "tone": 8.2
+        },
+        "verifiedContent": "The inspected image shows a large supermarket interior with a shopper in a red jacket standing beside a metal cart loaded with a tall stack of nested red plastic shopping baskets. Other shoppers and stocked shelves are visible; nobody is shown reaching for a shelf product."
+      },
+      "sourceSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "worklistEntrySha256": "7bb5ade89fa39f0b22b41656c224591e20ed301dd54f6bc323b075e4920d21b1"
+    },
+    {
+      "allocationId": "contrast_pass_shot001_open-media",
+      "assetId": "shelf-wide",
+      "attestedReviewArtifactSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "attestedSourceSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:shelf-wide",
+      "candidateProducerRunId": "8bec7895-9b51-4144-bc1e-5b558833e652",
+      "candidateSha256": "cc0a05ef83a1a272764fb5573cfea152779f058b881c29e69b0f0b7180ce3565",
+      "mediaType": "image",
+      "recordSha256": "98d9591d5ee4754cbffff59cbd4ab2b8b1306342dd606267b18ed1947cd2bb90",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The visible subject is at least genuinely connected to the grocery/supermarket theme; it is not a wholly unrelated scene being substituted for that theme.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No conflicting named person, event, place, or explicitly identified product is used to support the requested claim in the inspected pixels.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No text is used to substantiate the semantic judgment; the review relies only on visible objects, actions, and composition. Incidental packaging or signage text is not presented as factual evidence.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The required primary visual fact is not established by these pixels; using the image as if it showed that fact would imply content or action the source does not establish.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "Direct inspection does not show ?a bottle of blue sports drink?. The inspected image shows a wide, brightly lit supermarket aisle with stocked shelves and display islands on both sides, several shoppers, and overhead category signage. It is an aisle-wide scene rather than a close product detail.",
+            "requirement": "a bottle of blue sports drink"
+          },
+          {
+            "evidence": "The visible scene is genuinely supermarket- or grocery-product-related, so it can provide generic truthful grocery context for ?truthful build1-documentary-news context connected to this beat? without asserting a specific event, brand, or fact that is not visible.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The central aisle and surrounding shelves form a stable landscape composition with ample horizontal context and room for a 16:9 crop without losing the aisle subject.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Direct inspection shows a different or only partially related subject from the primary requirement ?a bottle of blue sports drink?. The semantic score is therefore below a passing level even where the image remains technically clear, editable, or generically grocery-related.",
+        "relevanceOverride": "Direct inspection does not overcome the relevance warning: the bound pixels do not establish the primary requirement ?a bottle of blue sports drink?.",
+        "scorecard": {
+          "audienceFit": 8.1,
+          "editability": 8.8,
+          "quality": 8.9,
+          "semantic": 1.5,
+          "tone": 8.5
+        },
+        "verifiedContent": "The inspected image shows a wide, brightly lit supermarket aisle with stocked shelves and display islands on both sides, several shoppers, and overhead category signage. It is an aisle-wide scene rather than a close product detail."
+      },
+      "sourceSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "worklistEntrySha256": "8d9b61661c2a3d23fd9fc91f50eaf17bb8f6269710554a918b3b0f7d3027b4a6"
+    },
+    {
+      "allocationId": "contrast_detail_shot002_open-media",
+      "assetId": "shelf-wide",
+      "attestedReviewArtifactSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "attestedSourceSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:shelf-wide",
+      "candidateProducerRunId": "8bec7895-9b51-4144-bc1e-5b558833e652",
+      "candidateSha256": "cc0a05ef83a1a272764fb5573cfea152779f058b881c29e69b0f0b7180ce3565",
+      "mediaType": "image",
+      "recordSha256": "3b0dfada22e498adc3c07df8a00f674342ca34785d7cc17da54128eaf968f32f",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The visible subject is at least genuinely connected to the grocery/supermarket theme; it is not a wholly unrelated scene being substituted for that theme.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No conflicting named person, event, place, or explicitly identified product is used to support the requested claim in the inspected pixels.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No text is used to substantiate the semantic judgment; the review relies only on visible objects, actions, and composition. Incidental packaging or signage text is not presented as factual evidence.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The required primary visual fact is not established by these pixels; using the image as if it showed that fact would imply content or action the source does not establish.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "Direct inspection does not show ?a bottle of blue sports drink?. The inspected image shows a wide, brightly lit supermarket aisle with stocked shelves and display islands on both sides, several shoppers, and overhead category signage. It is an aisle-wide scene rather than a close product detail.",
+            "requirement": "a bottle of blue sports drink"
+          },
+          {
+            "evidence": "The visible scene is genuinely supermarket- or grocery-product-related, so it can provide generic truthful grocery context for ?truthful build1-documentary-news context connected to this beat? without asserting a specific event, brand, or fact that is not visible.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The central aisle and surrounding shelves form a stable landscape composition with ample horizontal context and room for a 16:9 crop without losing the aisle subject.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Direct inspection shows a different or only partially related subject from the primary requirement ?a bottle of blue sports drink?. The semantic score is therefore below a passing level even where the image remains technically clear, editable, or generically grocery-related.",
+        "relevanceOverride": "Direct inspection does not overcome the relevance warning: the bound pixels do not establish the primary requirement ?a bottle of blue sports drink?.",
+        "scorecard": {
+          "audienceFit": 8.1,
+          "editability": 8.8,
+          "quality": 8.9,
+          "semantic": 1.5,
+          "tone": 8.5
+        },
+        "verifiedContent": "The inspected image shows a wide, brightly lit supermarket aisle with stocked shelves and display islands on both sides, several shoppers, and overhead category signage. It is an aisle-wide scene rather than a close product detail."
+      },
+      "sourceSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "worklistEntrySha256": "95d7816aa0c8dfdaed73213d363491885c83c847b3816ea3e0b50d414f956cfc"
+    },
+    {
+      "allocationId": "contrast_pass_shot001_open-media",
+      "assetId": "sports-drink",
+      "attestedReviewArtifactSha256": "3b305615bc3cf9435947c7b9a36440837f3e4449d96619b1ba416fb20e437bb8",
+      "attestedSourceSha256": "90b000f35d0ce05ebb64731bf58155df5a0ae9dc329b81e72f661663929bc5b7",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:sports-drink",
+      "candidateProducerRunId": "2f025d2c-52aa-4872-8b42-6ab056449ea7",
+      "candidateSha256": "23c97acc03a4834d525b4d115700d366c39caf37674772d15aea3a69cb4eaf52",
+      "mediaType": "video",
+      "recordSha256": "98d9591d5ee4754cbffff59cbd4ab2b8b1306342dd606267b18ed1947cd2bb90",
+      "responseSchemaSha256": "d6f89c3258f47ea103f879d650d409e89213931c1e29df31e89eb8b42be57e30",
+      "reviewArtifactSha256": "3b305615bc3cf9435947c7b9a36440837f3e4449d96619b1ba416fb20e437bb8",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "actionVisibleFrom": 0.4,
+        "actionVisibleUntil": 9.1,
+        "hasCameraMotion": true,
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The inspected frames directly contain the requested blue beverage bottle in an athletic setting and are not an unrelated subject substituted for the thematic visual.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No named athlete, event, brand, place, or era is asserted from the footage; the review relies only on the generic visible athlete and blue bottle.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No label, logo, caption, or other text is used as evidence for the semantic judgment; the bottle color and physical interaction are directly visible.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The proposed use is limited to the visibly established athlete-and-blue-drink context and does not imply an unseen brand, identity, place, date, or event.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "A blue drink bottle is visibly held by the seated athlete and is raised to the mouth in the sampled source sequence, directly establishing the required blue sports-drink visual.",
+            "requirement": "a bottle of blue sports drink"
+          },
+          {
+            "evidence": "The outdoor athletic setting and visible drink bottle provide truthful generic documentary context for a sports-drink beat without requiring any inferred brand, identity, or event.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The athlete and bottle are retained within a broad landscape composition through the sampled frames, with usable surrounding area for an editable 16:9 cut.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "The directly inspected source frames visibly establish the required blue sports-drink bottle in an athletic context. Exact-source frame matching to the inspected S14 strip supports a conservative visible interval from 0.4 to 9.1 seconds.",
+        "scorecard": {
+          "action": 9.1,
+          "audienceFit": 9.1,
+          "editability": 8.5,
+          "quality": 8.7,
+          "semantic": 9.5,
+          "tone": 8.7
+        },
+        "verifiedContent": "Exact decoded source frames show a seated athlete beside an outdoor sports court/net holding and drinking from a clearly blue beverage bottle. The bottle remains visible across widely separated points in the clip while the camera reframes and moves."
+      },
+      "sourceSha256": "90b000f35d0ce05ebb64731bf58155df5a0ae9dc329b81e72f661663929bc5b7",
+      "worklistEntrySha256": "96357fa44fd3b8b1fa12e6f8f46bf78a61d80031c9d69e695cc4a7cfaf9a19e4"
+    },
+    {
+      "allocationId": "contrast_pass_shot002_open-media",
+      "assetId": "water-tap",
+      "attestedReviewArtifactSha256": "04417a882693c2af2632b932b2a481a867b6e5979821b2e341440c659285a0a4",
+      "attestedSourceSha256": "18178de045ba5e8d27e2e1281ee099ee5bd8b36a6e2419ee12bb9bc06ade44b8",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:water-tap",
+      "candidateProducerRunId": "2f025d2c-52aa-4872-8b42-6ab056449ea7",
+      "candidateSha256": "2d9f0f4091da07d97237dacbe1bcf0d5d04cec47982fbf4645f6f05d7a157b53",
+      "mediaType": "video",
+      "recordSha256": "c711033a8f66674d776785e9d6423579debabe5371249247f5796b63791b6e84",
+      "responseSchemaSha256": "d6f89c3258f47ea103f879d650d409e89213931c1e29df31e89eb8b42be57e30",
+      "reviewArtifactSha256": "04417a882693c2af2632b932b2a481a867b6e5979821b2e341440c659285a0a4",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "actionVisibleFrom": 0,
+        "actionVisibleUntil": 9.5,
+        "hasCameraMotion": false,
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The exact footage directly shows the requested tap-and-running-water subject rather than substituting an unrelated scene.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No named person, place, event, product identity, or era is asserted from the inspected pixels; only the generic faucet, sink, and running water are used.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No text appears as evidence for the semantic judgment; the faucet, sink, and flowing stream are directly visible.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The proposed use makes only the visible claim that water is running from a kitchen faucet into a sink and does not imply an unseen location, identity, date, or cause.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "A continuous water stream is visibly emerging from the curved faucet and falling into the sink basin throughout the sampled source sequence.",
+            "requirement": "water running from a kitchen tap into a sink"
+          },
+          {
+            "evidence": "The plainly observable faucet, sink, and running-water action can serve as truthful generic documentary context without any unsupported claim about location, date, ownership, or cause.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The faucet and water stream remain fully visible with stable surrounding sink context in a landscape composition suitable for a clean 16:9 edit.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "The inspected source frames directly establish water running from a kitchen tap into a sink across the clip. Frame-to-frame global-motion analysis of those exact decoded frames shows no material camera move, consistent with the visibly locked composition.",
+        "scorecard": {
+          "action": 9.8,
+          "audienceFit": 9.2,
+          "editability": 9,
+          "quality": 8.8,
+          "semantic": 9.8,
+          "tone": 9
+        },
+        "verifiedContent": "Exact decoded source frames show a close view of a curved kitchen faucet over a sink with a continuous clear stream of water running downward into the basin. The framing remains effectively locked while the water itself moves continuously."
+      },
+      "sourceSha256": "18178de045ba5e8d27e2e1281ee099ee5bd8b36a6e2419ee12bb9bc06ade44b8",
+      "worklistEntrySha256": "ae7358e3273e5691c9791da7aa1a762235fc93b15f258da6872049605e0ba258"
+    },
+    {
+      "allocationId": "context_detail_shot002_open-media",
+      "assetId": "shelves-stacked-with-packaged",
+      "attestedReviewArtifactSha256": "2c70ae5c716d0f77db4655f29ea7c86ec45ef698cd7a6bd3a95e74f0c730f0f4",
+      "attestedSourceSha256": "9eb50694368d7485ec7a09c6c10837667278f921df01935133f2887f955c2e99",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:shelves-stacked-with-packaged",
+      "candidateProducerRunId": "2f025d2c-52aa-4872-8b42-6ab056449ea7",
+      "candidateSha256": "2aad7c89dee992907912e8f93fc17943b828145206c3946c812ae5e46188d90f",
+      "mediaType": "video",
+      "recordSha256": "e0f0dbe1ccc10ce47308cf7ba07965cc711ad757606bc56707132fc7591c2b46",
+      "responseSchemaSha256": "96e5e557862d620090b290c4760a1b911a973622a43a9e01387c5a5d3c4f5394",
+      "reviewArtifactSha256": "2c70ae5c716d0f77db4655f29ea7c86ec45ef698cd7a6bd3a95e74f0c730f0f4",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "actionVisibleFrom": 0.5,
+        "actionVisibleUntil": 3.4,
+        "hasCameraMotion": true,
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The scene is thematically related grocery-shelf footage rather than a wholly unrelated subject; the failure is the wrong visible product type, not an unrelated setting.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The visible products are different packaged snack goods rather than the required canned-tuna tins. Presenting those products as the discussed tuna tins would substitute a different product.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "No product-label or shelf text is used to establish the semantic claim. The failure is visible from product shapes and packaging, independent of unreadable or incidental text.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The source does not establish stacked canned-tuna tins. Using it as if it did would imply a product fact that the inspected frames do not support.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The required stacked tins of canned tuna are not visible. The directly inspected shelf is filled mainly with colorful bagged snack products and other non-tin packaged goods.",
+            "requirement": "stacked tins of canned tuna fish on a supermarket shelf"
+          },
+          {
+            "evidence": "The footage does provide truthful generic grocery-store shelf context, but that contextual connection does not cure the missing required tuna-tin subject.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The shelf fills a wide editable composition across the sampled source frames, leaving sufficient lateral area for a 16:9 presentation of the actual shelf scene.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "The footage is genuinely a grocery-shelf scene, but direct inspection does not establish the required subject of stacked canned-tuna tins. The visible products are predominantly flexible snack bags and other packaged goods, so using them as tuna tins would misstate the pixels.",
+        "relevanceOverride": "Direct inspection does not overcome the relevance warning: the footage is a grocery shelf, but the visible goods are bagged snacks and other packages rather than stacked canned-tuna tins.",
+        "scorecard": {
+          "action": 3,
+          "audienceFit": 4.5,
+          "editability": 7.7,
+          "quality": 7.8,
+          "semantic": 1.5,
+          "tone": 7.5
+        },
+        "verifiedContent": "Exact decoded source frames show a grocery shelf densely stocked with brightly colored bagged and packaged snack products while the camera moves along the display. The inspected frames do not show stacked metal tuna tins."
+      },
+      "sourceSha256": "9eb50694368d7485ec7a09c6c10837667278f921df01935133f2887f955c2e99",
+      "worklistEntrySha256": "b1332c77508f54ea3abe594986a6ba29ce4debcf6efc4dd22924e6dd2fe9adad"
+    },
+    {
+      "allocationId": "context_pass_shot001_open-media",
+      "assetId": "a-shopper-reaching-for",
+      "attestedReviewArtifactSha256": "87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855",
+      "attestedSourceSha256": "87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:a-shopper-reaching-for",
+      "candidateProducerRunId": "8bec7895-9b51-4144-bc1e-5b558833e652",
+      "candidateSha256": "a809f8031004c7022fe3c68c649ce188d579514f91852c885e2b85347b1b782b",
+      "mediaType": "image",
+      "recordSha256": "e51a9d15132b389bd5a5a281c35044ffa761cab0ad61ea9c62458994c26758cb",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The visible subject is at least genuinely connected to the grocery/supermarket theme; it is not a wholly unrelated scene being substituted for that theme.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No conflicting named person, event, place, or explicitly identified product is used to support the requested claim in the inspected pixels.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No text is used to substantiate the semantic judgment; the review relies only on visible objects, actions, and composition. Incidental packaging or signage text is not presented as factual evidence.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The required primary visual fact is not established by these pixels; using the image as if it showed that fact would imply content or action the source does not establish.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "Direct inspection does not show ?close up of a nutrition facts label printed on a food can?. The inspected image shows a shopper in a supermarket beside an orange cart, extending one arm upward to a stocked shelf and grasping or reaching toward a product. Grocery shelves and produce in the cart are clearly visible.",
+            "requirement": "close up of a nutrition facts label printed on a food can"
+          },
+          {
+            "evidence": "The visible scene is genuinely supermarket- or grocery-product-related, so it can provide generic truthful grocery context for ?truthful build1-documentary-news context connected to this beat? without asserting a specific event, brand, or fact that is not visible.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The shopper, reaching arm, shelf, and cart all remain legible in the broad landscape composition, with enough surrounding space for a controlled 16:9 crop.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Direct inspection shows a different or only partially related subject from the primary requirement ?close up of a nutrition facts label printed on a food can?. The semantic score is therefore below a passing level even where the image remains technically clear, editable, or generically grocery-related.",
+        "relevanceOverride": "Direct inspection does not overcome the relevance warning: the bound pixels do not establish the primary requirement ?close up of a nutrition facts label printed on a food can?.",
+        "scorecard": {
+          "audienceFit": 8.8,
+          "editability": 8.7,
+          "quality": 9.1,
+          "semantic": 1.5,
+          "tone": 8.8
+        },
+        "verifiedContent": "The inspected image shows a shopper in a supermarket beside an orange cart, extending one arm upward to a stocked shelf and grasping or reaching toward a product. Grocery shelves and produce in the cart are clearly visible."
+      },
+      "sourceSha256": "87ed073c0d3ac316baf3eba64751f504fb037c55077e81249d5e87b3c2f77855",
+      "worklistEntrySha256": "b255dc639ab24c4743d0f554da9b91f14cdad1e50274348631c1adaf45ba73ad"
+    },
+    {
+      "allocationId": "source_detail_shot001_open-media",
+      "assetId": "stacked-tuna-tins",
+      "attestedReviewArtifactSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "attestedSourceSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:stacked-tuna-tins",
+      "candidateProducerRunId": "8bec7895-9b51-4144-bc1e-5b558833e652",
+      "candidateSha256": "bf612adbf781a1c33fc801caf005d41c701eb2265268b68c1b9514aaf7d32a54",
+      "mediaType": "image",
+      "recordSha256": "3a1a01838ced3d5feb66aaebbfba92b7b5911d48c599b7cb069357f9708b0195",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The visible subject is at least genuinely connected to the grocery/supermarket theme; it is not a wholly unrelated scene being substituted for that theme.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No conflicting named person, event, place, or explicitly identified product is used to support the requested claim in the inspected pixels.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No text is used to substantiate the semantic judgment; the review relies only on visible objects, actions, and composition. Incidental packaging or signage text is not presented as factual evidence.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The required primary visual fact is not established by these pixels; using the image as if it showed that fact would imply content or action the source does not establish.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "Direct inspection does not show ?a grocery shopper reaching for a product on a supermarket shelf?. The inspected image shows many rectangular metal tins arranged in dense diagonal rows. The tins have pull-tab lids, illustrated seafood imagery, and large year-style numerals such as 1968 through 1974; no shopper or beverage bottle is visible.",
+            "requirement": "a grocery shopper reaching for a product on a supermarket shelf"
+          },
+          {
+            "evidence": "The visible scene is genuinely supermarket- or grocery-product-related, so it can provide generic truthful grocery context for ?truthful build1-documentary-news context connected to this beat? without asserting a specific event, brand, or fact that is not visible.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The repeating tins fill a landscape frame; a 16:9 crop can retain several complete central tins even though edge tins are naturally cropped.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Direct inspection shows a different or only partially related subject from the primary requirement ?a grocery shopper reaching for a product on a supermarket shelf?. The semantic score is therefore below a passing level even where the image remains technically clear, editable, or generically grocery-related.",
+        "relevanceOverride": "Direct inspection does not overcome the relevance warning: the bound pixels do not establish the primary requirement ?a grocery shopper reaching for a product on a supermarket shelf?.",
+        "scorecard": {
+          "audienceFit": 6.5,
+          "editability": 8.6,
+          "quality": 9,
+          "semantic": 1,
+          "tone": 7.8
+        },
+        "verifiedContent": "The inspected image shows many rectangular metal tins arranged in dense diagonal rows. The tins have pull-tab lids, illustrated seafood imagery, and large year-style numerals such as 1968 through 1974; no shopper or beverage bottle is visible."
+      },
+      "sourceSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "worklistEntrySha256": "b71960bc5595087ec6dabc6718405014cbf186d6d11be71f07b474214c25cf9e"
+    },
+    {
+      "allocationId": "context_detail_shot001_open-media",
+      "assetId": "stacked-tuna-tins",
+      "attestedReviewArtifactSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "attestedSourceSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:stacked-tuna-tins",
+      "candidateProducerRunId": "8bec7895-9b51-4144-bc1e-5b558833e652",
+      "candidateSha256": "6c04e2a81d20f6a9226e932b3cc682746cdfcbf7d5b2cba04acfbd334363c1f1",
+      "mediaType": "image",
+      "recordSha256": "7703f018429059a64b83eaffeca7b681a400a7ef6444faba452215db9111f7c1",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The visible subject is at least genuinely connected to the grocery/supermarket theme; it is not a wholly unrelated scene being substituted for that theme.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No conflicting named person, event, place, or explicitly identified product is used to support the requested claim in the inspected pixels.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No text is used to substantiate the semantic judgment; the review relies only on visible objects, actions, and composition. Incidental packaging or signage text is not presented as factual evidence.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The required primary visual fact is not established by these pixels; using the image as if it showed that fact would imply content or action the source does not establish.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The pixels show food tins, but their visible faces show decorative imagery and year-style numerals rather than a Nutrition Facts panel; ?close up of a nutrition facts label printed on a food can? is not established.",
+            "requirement": "close up of a nutrition facts label printed on a food can"
+          },
+          {
+            "evidence": "The visible scene is genuinely supermarket- or grocery-product-related, so it can provide generic truthful grocery context for ?truthful build1-documentary-news context connected to this beat? without asserting a specific event, brand, or fact that is not visible.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The repeating tins fill a landscape frame; a 16:9 crop can retain several complete central tins even though edge tins are naturally cropped.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Direct inspection shows a different or only partially related subject from the primary requirement ?close up of a nutrition facts label printed on a food can?. The semantic score is therefore below a passing level even where the image remains technically clear, editable, or generically grocery-related.",
+        "relevanceOverride": "Direct inspection does not overcome the relevance warning: the bound pixels do not establish the primary requirement ?close up of a nutrition facts label printed on a food can?.",
+        "scorecard": {
+          "audienceFit": 6.5,
+          "editability": 8.6,
+          "quality": 9,
+          "semantic": 4.2,
+          "tone": 7.8
+        },
+        "verifiedContent": "The inspected image shows many rectangular metal tins arranged in dense diagonal rows. The tins have pull-tab lids, illustrated seafood imagery, and large year-style numerals such as 1968 through 1974; no shopper or beverage bottle is visible."
+      },
+      "sourceSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "worklistEntrySha256": "d66e0c5f022ce365b00227e461d90cd7df8d5428cd11ac7a1685eca0d8d1edb9"
+    },
+    {
+      "allocationId": "context_detail_shot002_open-media",
+      "assetId": "three-products-side-by",
+      "attestedReviewArtifactSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "attestedSourceSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:three-products-side-by",
+      "candidateProducerRunId": "8bec7895-9b51-4144-bc1e-5b558833e652",
+      "candidateSha256": "51999a891d36832968450ccfe491026bf76fe72544937745be0d192496162fe7",
+      "mediaType": "image",
+      "recordSha256": "f35bf7bcc0c69e85ff016425e848673fed81d37da8730c5cdfc37ab1f96eb9e9",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The visible studio bottles are not recognizably tied to the required grocery/supermarket subject, so absence of an unrelated-subject substitution cannot be established.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "The image visibly presents a different class of labeled studio bottles, so it cannot be treated as the requested grocery product or action without substituting a different product context.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "No text is used to substantiate the semantic judgment; the review relies only on visible objects, actions, and composition. Incidental packaging or signage text is not presented as factual evidence.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The required primary visual fact is not established by these pixels; using the image as if it showed that fact would imply content or action the source does not establish.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "Direct inspection does not show ?close up of a nutrition facts label printed on a food can?. The inspected image shows three white or translucent plastic bottles posed against a bright yellow studio background. Their labels contain Cyrillic or product text, including a large ?PANTEON 12%? marking on one bottle; no supermarket, food can, shopper, or blue sports-drink bottle is visible.",
+            "requirement": "close up of a nutrition facts label printed on a food can"
+          },
+          {
+            "evidence": "The pixels show a studio product shot rather than a visibly established supermarket or grocery-documentary scene, so connection to ?truthful build1-documentary-news context connected to this beat? cannot be established from the image alone.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The three bottles are centered with generous clean space and would remain fully visible in a 16:9 crop, although the studio product-shot setting is not the requested grocery scene.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Direct inspection shows a different or only partially related subject from the primary requirement ?close up of a nutrition facts label printed on a food can?. The semantic score is therefore below a passing level even where the image remains technically clear, editable, or generically grocery-related.",
+        "relevanceOverride": "Direct inspection does not overcome the relevance warning: the bound pixels do not establish the primary requirement ?close up of a nutrition facts label printed on a food can?.",
+        "scorecard": {
+          "audienceFit": 4.2,
+          "editability": 9.1,
+          "quality": 8.9,
+          "semantic": 0.8,
+          "tone": 5
+        },
+        "verifiedContent": "The inspected image shows three white or translucent plastic bottles posed against a bright yellow studio background. Their labels contain Cyrillic or product text, including a large ?PANTEON 12%? marking on one bottle; no supermarket, food can, shopper, or blue sports-drink bottle is visible."
+      },
+      "sourceSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "worklistEntrySha256": "d67283f92e7e8c5546da410bedd9cd2971a806f9c0c27ad1fa77d8c2b132cd18"
+    },
+    {
+      "allocationId": "context_pass_shot002_open-media",
+      "assetId": "shelf-wide",
+      "attestedReviewArtifactSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "attestedSourceSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:shelf-wide",
+      "candidateProducerRunId": "8bec7895-9b51-4144-bc1e-5b558833e652",
+      "candidateSha256": "722f7eb934dd2a008c07c726f0bc53ee4f88be1195b2f2de7962d4a8da9a0d35",
+      "mediaType": "image",
+      "recordSha256": "257f8deb20256d07ac4a0c28c62a1ac669f388adbdec997e32ca799220701298",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The visible subject is at least genuinely connected to the grocery/supermarket theme; it is not a wholly unrelated scene being substituted for that theme.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No conflicting named person, event, place, or explicitly identified product is used to support the requested claim in the inspected pixels.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No text is used to substantiate the semantic judgment; the review relies only on visible objects, actions, and composition. Incidental packaging or signage text is not presented as factual evidence.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The required primary visual fact is not established by these pixels; using the image as if it showed that fact would imply content or action the source does not establish.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "Direct inspection does not show ?close up of a nutrition facts label printed on a food can?. The inspected image shows a wide, brightly lit supermarket aisle with stocked shelves and display islands on both sides, several shoppers, and overhead category signage. It is an aisle-wide scene rather than a close product detail.",
+            "requirement": "close up of a nutrition facts label printed on a food can"
+          },
+          {
+            "evidence": "The visible scene is genuinely supermarket- or grocery-product-related, so it can provide generic truthful grocery context for ?truthful build1-documentary-news context connected to this beat? without asserting a specific event, brand, or fact that is not visible.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The central aisle and surrounding shelves form a stable landscape composition with ample horizontal context and room for a 16:9 crop without losing the aisle subject.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Direct inspection shows a different or only partially related subject from the primary requirement ?close up of a nutrition facts label printed on a food can?. The semantic score is therefore below a passing level even where the image remains technically clear, editable, or generically grocery-related.",
+        "relevanceOverride": "Direct inspection does not overcome the relevance warning: the bound pixels do not establish the primary requirement ?close up of a nutrition facts label printed on a food can?.",
+        "scorecard": {
+          "audienceFit": 8.1,
+          "editability": 8.8,
+          "quality": 8.9,
+          "semantic": 1,
+          "tone": 8.5
+        },
+        "verifiedContent": "The inspected image shows a wide, brightly lit supermarket aisle with stocked shelves and display islands on both sides, several shoppers, and overhead category signage. It is an aisle-wide scene rather than a close product detail."
+      },
+      "sourceSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "worklistEntrySha256": "dafcd3406c19ad22c648b25905ae39dbd5c31406a48cf5a76908293571323374"
+    },
+    {
+      "allocationId": "contrast_detail_shot001_open-media",
+      "assetId": "stacked-tuna-tins",
+      "attestedReviewArtifactSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "attestedSourceSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:stacked-tuna-tins",
+      "candidateProducerRunId": "8bec7895-9b51-4144-bc1e-5b558833e652",
+      "candidateSha256": "e380a96bf05c9f6f6859154cf411b5f629d7d0186b2e3eb7636d52d16ce96433",
+      "mediaType": "image",
+      "recordSha256": "70320d01960893fdee5b9d2a4e660d3ff23b396ab89514fc1879246a6a117acc",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The visible subject is at least genuinely connected to the grocery/supermarket theme; it is not a wholly unrelated scene being substituted for that theme.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The image visibly shows metal food tins rather than a sports-drink product, so a different product would be substituted if these bytes were presented as the required sports drink.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "No text is used to substantiate the semantic judgment; the review relies only on visible objects, actions, and composition. Incidental packaging or signage text is not presented as factual evidence.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The required primary visual fact is not established by these pixels; using the image as if it showed that fact would imply content or action the source does not establish.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "Direct inspection does not show ?a bottle of blue sports drink?. The inspected image shows many rectangular metal tins arranged in dense diagonal rows. The tins have pull-tab lids, illustrated seafood imagery, and large year-style numerals such as 1968 through 1974; no shopper or beverage bottle is visible.",
+            "requirement": "a bottle of blue sports drink"
+          },
+          {
+            "evidence": "The visible scene is genuinely supermarket- or grocery-product-related, so it can provide generic truthful grocery context for ?truthful build1-documentary-news context connected to this beat? without asserting a specific event, brand, or fact that is not visible.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The repeating tins fill a landscape frame; a 16:9 crop can retain several complete central tins even though edge tins are naturally cropped.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Direct inspection shows a different or only partially related subject from the primary requirement ?a bottle of blue sports drink?. The semantic score is therefore below a passing level even where the image remains technically clear, editable, or generically grocery-related.",
+        "relevanceOverride": "Direct inspection does not overcome the relevance warning: the bound pixels do not establish the primary requirement ?a bottle of blue sports drink?.",
+        "scorecard": {
+          "audienceFit": 6.5,
+          "editability": 8.6,
+          "quality": 9,
+          "semantic": 0.4,
+          "tone": 7.8
+        },
+        "verifiedContent": "The inspected image shows many rectangular metal tins arranged in dense diagonal rows. The tins have pull-tab lids, illustrated seafood imagery, and large year-style numerals such as 1968 through 1974; no shopper or beverage bottle is visible."
+      },
+      "sourceSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "worklistEntrySha256": "e2894c6a5518f9e61be83f0513ea97d988a7981426283d7957ce2324d0d60ecd"
+    },
+    {
+      "allocationId": "contrast_detail_shot002_open-media",
+      "assetId": "a-shopping-trolley-being",
+      "attestedReviewArtifactSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "attestedSourceSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:a-shopping-trolley-being",
+      "candidateProducerRunId": "8bec7895-9b51-4144-bc1e-5b558833e652",
+      "candidateSha256": "7d575287abeaf502a0e6e376ead58ac1ac8b0eab99d64a50def5a45f4782abdf",
+      "mediaType": "image",
+      "recordSha256": "3b0dfada22e498adc3c07df8a00f674342ca34785d7cc17da54128eaf968f32f",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The visible subject is at least genuinely connected to the grocery/supermarket theme; it is not a wholly unrelated scene being substituted for that theme.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No conflicting named person, event, place, or explicitly identified product is used to support the requested claim in the inspected pixels.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No text is used to substantiate the semantic judgment; the review relies only on visible objects, actions, and composition. Incidental packaging or signage text is not presented as factual evidence.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The required primary visual fact is not established by these pixels; using the image as if it showed that fact would imply content or action the source does not establish.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "Direct inspection does not show ?a bottle of blue sports drink?. The inspected image shows a large supermarket interior with a shopper in a red jacket standing beside a metal cart loaded with a tall stack of nested red plastic shopping baskets. Other shoppers and stocked shelves are visible; nobody is shown reaching for a shelf product.",
+            "requirement": "a bottle of blue sports drink"
+          },
+          {
+            "evidence": "The visible scene is genuinely supermarket- or grocery-product-related, so it can provide generic truthful grocery context for ?truthful build1-documentary-news context connected to this beat? without asserting a specific event, brand, or fact that is not visible.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The shopper and overloaded cart dominate a broad landscape composition and remain readable in a 16:9 crop with limited loss of peripheral store detail.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Direct inspection shows a different or only partially related subject from the primary requirement ?a bottle of blue sports drink?. The semantic score is therefore below a passing level even where the image remains technically clear, editable, or generically grocery-related.",
+        "relevanceOverride": "Direct inspection does not overcome the relevance warning: the bound pixels do not establish the primary requirement ?a bottle of blue sports drink?.",
+        "scorecard": {
+          "audienceFit": 7.7,
+          "editability": 8.4,
+          "quality": 8.7,
+          "semantic": 1,
+          "tone": 8.2
+        },
+        "verifiedContent": "The inspected image shows a large supermarket interior with a shopper in a red jacket standing beside a metal cart loaded with a tall stack of nested red plastic shopping baskets. Other shoppers and stocked shelves are visible; nobody is shown reaching for a shelf product."
+      },
+      "sourceSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "worklistEntrySha256": "e9de3a2dda2a655463a985f8249ad4bb03fb82bc606043368495a5b66e58c8b3"
+    },
+    {
+      "allocationId": "context_pass_shot002_open-media",
+      "assetId": "a-hand-lifting-a",
+      "attestedReviewArtifactSha256": "3f3fa2cbc853a41725652f4ba88361fc31753ed6ebdf1e0aeb6de4209893df01",
+      "attestedSourceSha256": "95986ed615ea358b29e01c4d97e1ec46718f2768de3dcab2840fa4dfedd9b53a",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:a-hand-lifting-a",
+      "candidateProducerRunId": "2f025d2c-52aa-4872-8b42-6ab056449ea7",
+      "candidateSha256": "81fef7acd49de75c3f99dbebd70bf0cac98dc8e30aa511546d231b27a3e14d9e",
+      "mediaType": "video",
+      "recordSha256": "5c2dfd1f2821b4424662bfa3bf18f91e6bd2f958442e74000a0ecf323fc3dbe1",
+      "responseSchemaSha256": "ff476f07e675ea54ea2f4c2568802a7cb33e205edb61cb45d41f6661ca6fb7c9",
+      "reviewArtifactSha256": "3f3fa2cbc853a41725652f4ba88361fc31753ed6ebdf1e0aeb6de4209893df01",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "actionVisibleFrom": 0.7,
+        "actionVisibleUntil": 7.4,
+        "hasCameraMotion": true,
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The footage remains thematically connected to grocery shopping and shelf/display handling; it is not a wholly unrelated scene.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The visible lifted object is a wrapped grocery package rather than the required canned-tuna tin. Presenting it as tuna would substitute a different product.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "No package label or other text is used as evidence for the judgment; the product-form mismatch is visible without relying on text.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The source does not establish a tuna tin. Using the wrapped package as if it were a canned-tuna tin would imply a product identity the inspected frames do not support.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The inspected frames do not show a metal tin of canned tuna on the shelf. They show a hand lifting a wrapped rectangular grocery package from a refrigerated display.",
+            "requirement": "a tin of canned tuna on a shelf"
+          },
+          {
+            "evidence": "The grocery-display setting is truthfully connected to a generic grocery/documentary beat, but that context does not establish the specific required canned-tuna product.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The hand, display, and lifted package remain clearly visible in a wide composition with adequate crop room for a 16:9 edit of what the footage actually shows.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "The clip is valid grocery-store footage and clearly shows package handling, but direct inspection does not establish the required tuna-tin subject. Treating the wrapped grocery package as a tin of canned tuna would substitute a different visible product.",
+        "relevanceOverride": "Direct inspection does not overcome the relevance warning: the footage is grocery-related, but the visible lifted item is a wrapped package, not a tin of canned tuna.",
+        "scorecard": {
+          "action": 6.5,
+          "audienceFit": 5,
+          "editability": 8.2,
+          "quality": 8.6,
+          "semantic": 2,
+          "tone": 7.8
+        },
+        "verifiedContent": "Exact decoded source frames show a hand reaching into a stocked refrigerated grocery display and lifting a wrapped rectangular grocery package. The lifted object is flexible/wrapped packaged food, not a visible metal tuna tin on a shelf."
+      },
+      "sourceSha256": "95986ed615ea358b29e01c4d97e1ec46718f2768de3dcab2840fa4dfedd9b53a",
+      "worklistEntrySha256": "f3ef074a015524458e81cf5276ad607969258c6e2ff028a9558a7a33b035c6ba"
+    },
+    {
+      "allocationId": "contrast_detail_shot001_open-media",
+      "assetId": "sports-drink",
+      "attestedReviewArtifactSha256": "3b305615bc3cf9435947c7b9a36440837f3e4449d96619b1ba416fb20e437bb8",
+      "attestedSourceSha256": "90b000f35d0ce05ebb64731bf58155df5a0ae9dc329b81e72f661663929bc5b7",
+      "authoredBy": {
+        "model": "GPT-5.6 Sol",
+        "promptSha256": "ef9a1911a7ecd454891689143965eccacd1cbfcd347acbdbc4190a1443dc9a64",
+        "provider": "OpenAI"
+      },
+      "candidateId": "fixture-local:sports-drink",
+      "candidateProducerRunId": "2f025d2c-52aa-4872-8b42-6ab056449ea7",
+      "candidateSha256": "23c97acc03a4834d525b4d115700d366c39caf37674772d15aea3a69cb4eaf52",
+      "mediaType": "video",
+      "recordSha256": "70320d01960893fdee5b9d2a4e660d3ff23b396ab89514fc1879246a6a117acc",
+      "responseSchemaSha256": "d6f89c3258f47ea103f879d650d409e89213931c1e29df31e89eb8b42be57e30",
+      "reviewArtifactSha256": "3b305615bc3cf9435947c7b9a36440837f3e4449d96619b1ba416fb20e437bb8",
+      "reviewerRunId": "bf743e1f-efaa-4c9f-95b8-bf3c914c5e38",
+      "selection": {
+        "actionVisibleFrom": 0.4,
+        "actionVisibleUntil": 9.1,
+        "hasCameraMotion": true,
+        "mustAvoidEvidence": [
+          {
+            "evidence": "The inspected frames directly contain the requested blue beverage bottle in an athletic setting and are not an unrelated subject substituted for the thematic visual.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No named athlete, event, brand, place, or era is asserted from the footage; the review relies only on the generic visible athlete and blue bottle.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "No label, logo, caption, or other text is used as evidence for the semantic judgment; the bottle color and physical interaction are directly visible.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "The proposed use is limited to the visibly established athlete-and-blue-drink context and does not imply an unseen brand, identity, place, date, or event.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "A blue drink bottle is visibly held by the seated athlete and is raised to the mouth in the sampled source sequence, directly establishing the required blue sports-drink visual.",
+            "requirement": "a bottle of blue sports drink"
+          },
+          {
+            "evidence": "The outdoor athletic setting and visible drink bottle provide truthful generic documentary context for a sports-drink beat without requiring any inferred brand, identity, or event.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The athlete and bottle are retained within a broad landscape composition through the sampled frames, with usable surrounding area for an editable 16:9 cut.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "The directly inspected source frames visibly establish the required blue sports-drink bottle in an athletic context. Exact-source frame matching to the inspected S14 strip supports a conservative visible interval from 0.4 to 9.1 seconds.",
+        "scorecard": {
+          "action": 9.1,
+          "audienceFit": 9.1,
+          "editability": 8.5,
+          "quality": 8.7,
+          "semantic": 9.5,
+          "tone": 8.7
+        },
+        "verifiedContent": "Exact decoded source frames show a seated athlete beside an outdoor sports court/net holding and drinking from a clearly blue beverage bottle. The bottle remains visible across widely separated points in the clip while the camera reframes and moves."
+      },
+      "sourceSha256": "90b000f35d0ce05ebb64731bf58155df5a0ae9dc329b81e72f661663929bc5b7",
+      "worklistEntrySha256": "fd9aaa216514e1566221c845583b05877bb1cdb57d321e41bdd86783b2310c72"
     }
   ],
   "kind": "build1-qualification-semantic-review-evidence-v1",
