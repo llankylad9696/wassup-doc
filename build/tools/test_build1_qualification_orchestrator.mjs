@@ -440,14 +440,14 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null, blockedInfrastruc
   let maxConcurrent = 0;
   const materializationRuns = new Map();
   const phaseByRoot = new Map();
-  const workspaceFactory = async ({ phase, row, index }) => {
+  const workspaceFactory = async ({ phase, row, index, head }) => {
     timeline.push(`workspace:${phase}:${row.canonicalEpisode}`);
     const root = path.join(tempRoot, "workspaces", `${phase}-${index}-${row.canonicalEpisode}-${workspaces.length}`);
     const dataDir = path.join(tempRoot, "data", `${phase}-${index}-${row.canonicalEpisode}-${workspaces.length}`);
     fs.mkdirSync(root, { recursive: true });
     fs.mkdirSync(dataDir, { recursive: true });
     phaseByRoot.set(root, phase);
-    const workspace = { root, dataDir, cleaned: false, cleanup: async () => { workspace.cleaned = true; timeline.push(`cleanup:${phase}:${row.canonicalEpisode}`); } };
+    const workspace = { root, dataDir, head, cleaned: false, cleanup: async () => { workspace.cleaned = true; timeline.push(`cleanup:${phase}:${row.canonicalEpisode}`); } };
     workspaces.push(workspace);
     return workspace;
   };
@@ -486,6 +486,7 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null, blockedInfrastruc
         campaignId: campaign.campaignId,
         campaignEpisodeId: row.id,
         canonicalEpisode: row.canonicalEpisode,
+        gitHead: workspace.head,
         processToken,
         processId: ++pid,
         status: "FAILED",
@@ -501,6 +502,7 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null, blockedInfrastruc
         campaignId: campaign.campaignId,
         campaignEpisodeId: row.id,
         canonicalEpisode: row.canonicalEpisode,
+        gitHead: workspace.head,
         processToken,
         processId: ++pid,
         status: "STOPPED",
@@ -520,6 +522,7 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null, blockedInfrastruc
         campaignId: campaign.campaignId,
         campaignEpisodeId: row.id,
         canonicalEpisode: row.canonicalEpisode,
+        gitHead: workspace.head,
         processToken,
         processId: ++pid,
         exitCode: 1,
@@ -567,6 +570,7 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null, blockedInfrastruc
           campaignId: campaign.campaignId,
           campaignEpisodeId: row.id,
           canonicalEpisode: row.canonicalEpisode,
+          gitHead: workspace.head,
           processToken,
           processId: ++pid,
           exitCode: 1,
@@ -603,6 +607,7 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null, blockedInfrastruc
       campaignId: campaign.campaignId,
       campaignEpisodeId: row.id,
       canonicalEpisode: row.canonicalEpisode,
+      gitHead: workspace.head,
       processToken,
       processId: ++pid,
       status: "COMPLETED",
@@ -652,6 +657,7 @@ function fakeIncompleteMaterializationFollowup({workspace, row, processToken, pr
     campaignId: campaign.campaignId,
     campaignEpisodeId: row.id,
     canonicalEpisode: row.canonicalEpisode,
+    gitHead: workspace.head,
     processToken,
     processId,
     exitCode: 1,
@@ -689,7 +695,7 @@ function fakeSuccessorMaterializationFollowup({workspace, row, processToken, pro
     message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld",
     batchHash,
     recordedAt: successorCompiledAt,
-    engineContract: {commit: "a".repeat(40)},
+    engineContract: {commit: workspace.head},
   };
   const failureFingerprint = crypto.createHash("sha256").update(JSON.stringify(exhaustedFailure)).digest("hex");
   job.state = {
@@ -704,8 +710,8 @@ function fakeSuccessorMaterializationFollowup({workspace, row, processToken, pro
       stage: "S15",
       reason: "bounded S15 exact recovery continuation",
       recoveryContract: "s15-exact-recovery-continuation-v1",
-      authorityCommit: "a".repeat(40),
-      failureEngineCommit: "a".repeat(40),
+      authorityCommit: workspace.head,
+      failureEngineCommit: workspace.head,
       failureFingerprint,
       manifestPath: manifestRel,
       manifestSha256,
@@ -723,9 +729,9 @@ function fakeSuccessorMaterializationFollowup({workspace, row, processToken, pro
     campaignId: campaign.campaignId,
     campaignEpisodeId: row.id,
     canonicalEpisode: row.canonicalEpisode,
+    gitHead: workspace.head,
     processToken,
     processId,
-    gitHead: "a".repeat(40),
     exitCode: 1,
     status: "FAILED",
     canaryOutcome: {status: "no-progress", lastProgressStage: "S15", nextStage: "S15", reason: "unchanged-boundary",
@@ -756,7 +762,7 @@ function fakeMaterializationBoundary({workspace, row, processToken, processId, n
     recoveryId: seal.recoveryId, recoveryToken: seal.recoveryToken, frontierDigest: seal.frontierDigest, dispatchSummaryPath: seal.summaryPath, dispatchSummarySha256: seal.summarySha256}};
   writeJson(jobFile, job);
   writeJson(path.join(workspace.root, QUAL_ROOT, row.id, "execution-receipt.json"), {
-    schemaVersion: 1, campaignId: campaign.campaignId, campaignEpisodeId: row.id, canonicalEpisode: row.canonicalEpisode, processToken, processId, exitCode: 1, status: "FAILED",
+    schemaVersion: 1, campaignId: campaign.campaignId, campaignEpisodeId: row.id, canonicalEpisode: row.canonicalEpisode, gitHead: workspace.head, processToken, processId, exitCode: 1, status: "FAILED",
     canaryOutcome: {status: "no-progress", reason: "unchanged-boundary", nextStage: "S15", result: {status: "progressed", stage: "S14", nextStage: "S15", materializationRecovery: true, materializedPairs: 1}},
     terminalCompletion: {ok: false, reason: "runner-exit-nonzero"},
   });
@@ -863,7 +869,10 @@ assert.throws(() => qualificationTemporalOverlapProof([
 assert.throws(() => qualificationTemporalOverlapProof([
   {canonicalEpisode:"EP902",pid:9002,token:"wrapper-902",processWindow:{startedAtMs:1000,finishedAtMs:2200,observedChildWindow:false}},
   {canonicalEpisode:"EP903",pid:9003,token:"wrapper-903",processWindow:{startedAtMs:1100,finishedAtMs:2100,observedChildWindow:true}},
-]), /directly observed process lifetime window/, "parent wrapper timing is not accepted as proof of child-process overlap");
+]), /directly observed process lifetime window/, "parent wrapper timing is not accepted as proof of child-process overlap");assert.throws(() => qualificationTemporalOverlapProof([
+  {canonicalEpisode:"EP902",pid:9002,token:"same-token",processWindow:{startedAtMs:1000,finishedAtMs:2200,observedChildWindow:true}},
+  {canonicalEpisode:"EP903",pid:9002,token:"same-token",processWindow:{startedAtMs:1100,finishedAtMs:2100,observedChildWindow:true}},
+]), /distinct.*PID.*process token|distinct.*process.*identit/i, "overlap proof must reject duplicate child PID/processToken identity even when windows overlap");
 
 {
   const [ep902, ep903] = await Promise.all([
@@ -1097,6 +1106,7 @@ for (const variant of [
     campaignId: campaign.campaignId,
     campaignEpisodeId: row.id,
     canonicalEpisode: row.canonicalEpisode,
+    gitHead: "a".repeat(40),
     processToken: token,
     processId: 4001,
     exitCode: 1,
@@ -1104,11 +1114,11 @@ for (const variant of [
     canaryOutcome: {status: "no-progress", reason: "unchanged-boundary", nextStage: "S15", result: {status: "progressed", stage: "S14", nextStage: "S15", materializationRecovery: true, materializedPairs: 1}},
     terminalCompletion: {ok: false, reason: "runner-exit-nonzero"},
   };
-  assert.equal(validateMaterializationContinuationExecution(base, {row, campaignId: campaign.campaignId, processToken: token}).materializedPairs, 1);
-  assert.throws(() => validateMaterializationContinuationExecution({...base, canaryOutcome: {...base.canaryOutcome, result: {...base.canaryOutcome.result, materializedPairs: 0}}}, {row, campaignId: campaign.campaignId, processToken: token}), /not an exact typed S15 materialization continuation/, "zero-pair no-progress cannot be promoted into recovery");
-  assert.throws(() => validateMaterializationContinuationExecution({...base, canaryOutcome: {...base.canaryOutcome, result: {status: "no-progress", stage: "S15", nextStage: "S15"}}}, {row, campaignId: campaign.campaignId, processToken: token}), /not an exact typed S15 materialization continuation/, "ordinary unchanged-boundary no-progress remains terminal to the parent");
-  assert.throws(() => validateMaterializationContinuationExecution({...base, exitCode: 7}, {row, campaignId: campaign.campaignId, processToken: token}), /not an exact typed S15 materialization continuation/, "arbitrary nonzero exits are never accepted through the typed continuation path");
-  assert.throws(() => validateMaterializationContinuationExecution({...base, exitCode: 0, status: "NONTERMINAL"}, {row, campaignId: campaign.campaignId, processToken: token}), /not an exact typed S15 materialization continuation/, "a zero-exit same-boundary receipt cannot mint a fresh materialization child");
+  assert.equal(validateMaterializationContinuationExecution(base, {row, campaignId: campaign.campaignId, processToken: token, expectedHead: "a".repeat(40)}).materializedPairs, 1);
+  assert.throws(() => validateMaterializationContinuationExecution({...base, canaryOutcome: {...base.canaryOutcome, result: {...base.canaryOutcome.result, materializedPairs: 0}}}, {row, campaignId: campaign.campaignId, processToken: token, expectedHead: "a".repeat(40)}), /not an exact typed S15 materialization continuation/, "zero-pair no-progress cannot be promoted into recovery");
+  assert.throws(() => validateMaterializationContinuationExecution({...base, canaryOutcome: {...base.canaryOutcome, result: {status: "no-progress", stage: "S15", nextStage: "S15"}}}, {row, campaignId: campaign.campaignId, processToken: token, expectedHead: "a".repeat(40)}), /not an exact typed S15 materialization continuation/, "ordinary unchanged-boundary no-progress remains terminal to the parent");
+  assert.throws(() => validateMaterializationContinuationExecution({...base, exitCode: 7}, {row, campaignId: campaign.campaignId, processToken: token, expectedHead: "a".repeat(40)}), /not an exact typed S15 materialization continuation/, "arbitrary nonzero exits are never accepted through the typed continuation path");
+  assert.throws(() => validateMaterializationContinuationExecution({...base, exitCode: 0, status: "NONTERMINAL"}, {row, campaignId: campaign.campaignId, processToken: token, expectedHead: "a".repeat(40)}), /not an exact typed S15 materialization continuation/, "a zero-exit same-boundary receipt cannot mint a fresh materialization child");
 }
 
 // Even a syntactically exact nonzero receipt cannot continue when the current sparse marker is
@@ -1200,4 +1210,139 @@ for (const variant of [
   }
 }
 
+// The original generation is captured only when the live marker and durable recovery describe the
+// same exact seal; a foreign durable identity cannot be paired with an otherwise-valid marker.
+{
+  const tempRoot=fs.mkdtempSync(path.join(os.tmpdir(),"build1-orchestrator-live-marker-seal-drift-"));
+  const harness=fakeHarness(tempRoot,{materializationEpisode:"EP901"});
+  let ep901Runs=0;
+  const runner=async args=>{
+    const result=await harness.campaignRunner(args);
+    if(args.row.canonicalEpisode==="EP901"&&!args.stopBefore&&!args.env.BUILD1_QUALIFICATION_FAULT){
+      ep901Runs+=1;
+      if(ep901Runs===1){
+        const seed=JSON.parse(fs.readFileSync(path.join(args.workspace.root,QUAL_ROOT,args.row.id,"seed-receipt.json"),"utf8"));
+        const jobFile=path.join(args.workspace.root,"production/jobs",seed.jobId,"job.json"),job=JSON.parse(fs.readFileSync(jobFile,"utf8"));
+        job.state.materializationRecovery.recoveryId="S15R-EP901-foreign-durable-seal";
+        writeJson(jobFile,job);
+      }
+    }
+    return result;
+  };
+  try {
+    await assert.rejects(()=>orchestratePhase1Qualification({root:ROOT,campaign,map,runId:"unit-live-marker-seal-drift",outputRoot:path.join(tempRoot,"receipts"),
+      resolveHead:()=>"8".repeat(40),workspaceFactory:harness.workspaceFactory,seedWorkspace:harness.seedWorkspace,campaignRunner:runner}),
+      /request\/marker identity is stale or malformed|durable seal differs from the exact live marker seal|dispatch summary identity is stale or foreign/i);
+    assert.equal(ep901Runs,1,"foreign durable recovery seal is rejected before sparse S15 child launch");
+  } finally {fs.rmSync(tempRoot,{recursive:true,force:true});}
+}
+// A consumed sparse-materialization receipt is admissible only while every durable field still
+// names the exact original S14->S15 generation seal. Request/batch/pair equality alone is not enough.
+for (const variant of [
+  {label:"recovery-id", mutate:(recovery)=>{recovery.recoveryId="S15R-EP901-foreign-recovery";}},
+  {label:"recovery-token", mutate:(recovery)=>{recovery.recoveryToken="";}},
+  {label:"frontier-digest", mutate:(recovery)=>{recovery.frontierDigest="0".repeat(64);}},
+  {label:"dispatch-path", mutate:(recovery)=>{recovery.dispatchSummaryPath="build/runtime/maintenance/foreign-materialization-summary.json";}},
+  {label:"dispatch-sha", mutate:(recovery)=>{recovery.dispatchSummarySha256="0".repeat(64);}},
+  {label:"sparse-review-file", mutate:(recovery)=>{recovery.sparseReviewFile="assets/history/_review/foreign_frontier.json";}},
+  {label:"attempts", mutate:(recovery)=>{recovery.attempts=2;}},
+  {label:"max-attempts", mutate:(recovery)=>{recovery.maxAttempts=2;}},
+  {label:"pairs", mutate:(recovery)=>{recovery.pairs=2;}},
+  {label:"summary-bytes", mutate:(recovery,workspace)=>{fs.appendFileSync(path.join(workspace.root,recovery.dispatchSummaryPath),"\n");}},
+]) {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), `build1-orchestrator-consumed-seal-${variant.label}-`));
+  const harness = fakeHarness(tempRoot, {materializationEpisode:"EP901"});
+  let ep901Runs=0;
+  const runner=async args=>{
+    if(args.row.canonicalEpisode==="EP901"&&!args.stopBefore&&!args.env.BUILD1_QUALIFICATION_FAULT){
+      ep901Runs+=1;
+      if(ep901Runs===2){
+        const result=fakeIncompleteMaterializationFollowup({...args,processId:8700+variant.label.length});
+        const seed=JSON.parse(fs.readFileSync(path.join(args.workspace.root,QUAL_ROOT,args.row.id,"seed-receipt.json"),"utf8"));
+        const jobFile=path.join(args.workspace.root,"production/jobs",seed.jobId,"job.json"),job=JSON.parse(fs.readFileSync(jobFile,"utf8"));
+        variant.mutate(job.state.materializationRecovery,args.workspace);
+        writeJson(jobFile,job);
+        return result;
+      }
+    }
+    return harness.campaignRunner(args);
+  };
+  try {
+    await assert.rejects(()=>orchestratePhase1Qualification({root:ROOT,campaign,map,runId:`unit-consumed-seal-${variant.label}`,
+      outputRoot:path.join(tempRoot,"receipts"),resolveHead:()=>"7".repeat(40),workspaceFactory:harness.workspaceFactory,
+      seedWorkspace:harness.seedWorkspace,campaignRunner:runner}),/consume the exact sealed request|sealed materialization generation|materialization generation seal|dispatch summary bytes/i,
+      `${variant.label} drift must invalidate the consumed sparse-materialization generation`);
+    assert.equal(ep901Runs,2,`${variant.label} drift must fail before ordinary S15 resume`);
+  } finally { fs.rmSync(tempRoot,{recursive:true,force:true}); }
+}
+
+// The sparse child is a distinct OS process from the materialization-boundary child, and a later
+// ordinary resume may not recycle any PID/token already used by that generation.
+{
+  const tempRoot=fs.mkdtempSync(path.join(os.tmpdir(),"build1-orchestrator-sparse-pid-reuse-"));
+  const harness=fakeHarness(tempRoot,{materializationEpisode:"EP901"});
+  let runs=0,boundaryPid=null;
+  const runner=async args=>{
+    if(args.row.canonicalEpisode==="EP901"&&!args.stopBefore&&!args.env.BUILD1_QUALIFICATION_FAULT){
+      runs+=1;
+      if(runs===1){const result=await harness.campaignRunner(args);boundaryPid=result.pid;return result;}
+      if(runs===2)return fakeIncompleteMaterializationFollowup({...args,processId:boundaryPid});
+    }
+    return harness.campaignRunner(args);
+  };
+  try {
+    await assert.rejects(()=>orchestratePhase1Qualification({root:ROOT,campaign,map,runId:"unit-sparse-pid-reuse",outputRoot:path.join(tempRoot,"receipts"),
+      resolveHead:()=>"6".repeat(40),workspaceFactory:harness.workspaceFactory,seedWorkspace:harness.seedWorkspace,campaignRunner:runner}),/fresh.*process|reused.*PID|process identity/i);
+    assert.equal(runs,2,"reused sparse-child PID fails before ordinary resume");
+  } finally {fs.rmSync(tempRoot,{recursive:true,force:true});}
+}
+{
+  const tempRoot=fs.mkdtempSync(path.join(os.tmpdir(),"build1-orchestrator-ordinary-pid-reuse-"));
+  const harness=fakeHarness(tempRoot,{materializationEpisode:"EP901"});
+  let runs=0,boundaryPid=null;
+  const runner=async args=>{
+    if(args.row.canonicalEpisode==="EP901"&&!args.stopBefore&&!args.env.BUILD1_QUALIFICATION_FAULT){
+      runs+=1;
+      if(runs===1){const result=await harness.campaignRunner(args);boundaryPid=result.pid;return result;}
+      if(runs===2)return fakeIncompleteMaterializationFollowup({...args,processId:9902});
+      if(runs===3){
+        const result=await harness.campaignRunner(args),executionFile=path.join(args.workspace.root,QUAL_ROOT,args.row.id,"execution-receipt.json");
+        const doc=JSON.parse(fs.readFileSync(executionFile,"utf8"));doc.processId=boundaryPid;writeJson(executionFile,doc);
+        return {...result,pid:boundaryPid};
+      }
+    }
+    return harness.campaignRunner(args);
+  };
+  try {
+    await assert.rejects(()=>orchestratePhase1Qualification({root:ROOT,campaign,map,runId:"unit-ordinary-pid-reuse",outputRoot:path.join(tempRoot,"receipts"),
+      resolveHead:()=>"5".repeat(40),workspaceFactory:harness.workspaceFactory,seedWorkspace:harness.seedWorkspace,campaignRunner:runner}),/fresh.*process|reused.*PID|process identity/i);
+    assert.equal(runs,3,"ordinary resume PID reuse is rejected at the reused child");
+  } finally {fs.rmSync(tempRoot,{recursive:true,force:true});}
+}
+
+// Every execution child is exact-detached-HEAD evidence: ordinary terminal, restart-stop, fault,
+// and materialization boundaries all fail closed if the receipt advertises another commit.
+for(const variant of ["terminal","restart-stop","fault","materialization"]){
+  const tempRoot=fs.mkdtempSync(path.join(os.tmpdir(),`build1-orchestrator-wrong-head-${variant}-`));
+  const harness=fakeHarness(tempRoot,{...(variant==="materialization"?{materializationEpisode:"EP901"}:{})});
+  let changed=false;
+  const runner=async args=>{
+    const result=await harness.campaignRunner(args);
+    const isTarget=(variant==="terminal"&&args.row.canonicalEpisode==="EP903"&&!args.stopBefore&&!args.env.BUILD1_QUALIFICATION_FAULT)||
+      (variant==="restart-stop"&&args.row.canonicalEpisode==="EP902"&&Boolean(args.stopBefore))||
+      (variant==="fault"&&args.row.canonicalEpisode==="EP905"&&Boolean(args.env.BUILD1_QUALIFICATION_FAULT))||
+      (variant==="materialization"&&args.row.canonicalEpisode==="EP901"&&!args.stopBefore&&!args.env.BUILD1_QUALIFICATION_FAULT&&!changed);
+    if(isTarget){
+      const executionFile=path.join(args.workspace.root,QUAL_ROOT,args.row.id,"execution-receipt.json"),doc=JSON.parse(fs.readFileSync(executionFile,"utf8"));
+      doc.gitHead="f".repeat(40);writeJson(executionFile,doc);changed=true;
+    }
+    return result;
+  };
+  try {
+    await assert.rejects(()=>orchestratePhase1Qualification({root:ROOT,campaign,map,runId:`unit-wrong-head-${variant}`,outputRoot:path.join(tempRoot,"receipts"),
+      resolveHead:()=>"4".repeat(40),workspaceFactory:harness.workspaceFactory,seedWorkspace:harness.seedWorkspace,campaignRunner:runner}),/exact.*HEAD|HEAD.*mismatch/i,
+      `${variant} child with foreign gitHead must fail closed`);
+    assert.equal(changed,true,`${variant} wrong-head fixture reached its intended child`);
+  } finally {fs.rmSync(tempRoot,{recursive:true,force:true});}
+}
 console.log("build1 Phase1 qualification orchestrator tests passed");

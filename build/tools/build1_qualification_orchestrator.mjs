@@ -231,6 +231,15 @@ function validateReceiptIdentity(doc, row, campaignId) {
   }
 }
 
+function validateExecutionReceiptHead(doc, expectedHead, label = "qualification execution") {
+  const expected = String(expectedHead || "").trim().toLowerCase();
+  const actual = String(doc?.gitHead || "").trim().toLowerCase();
+  if (!/^[a-f0-9]{40}$/.test(expected) || actual !== expected) {
+    throw new Error(`${label} receipt is not bound to detached exact HEAD ${expected || "<missing>"}`);
+  }
+  return actual;
+}
+
 function processToken(runId, phase, row, suffix = "") {
   return safeName(`${runId}-${phase}-${row.canonicalEpisode}-${suffix}-${crypto.randomUUID()}`);
 }
@@ -543,6 +552,12 @@ export function qualificationTemporalOverlapProof(runs = []) {
       observedChildWindow: true,
     };
   });
+  const pids = rows.map(row => Number(row.pid));
+  const processTokens = rows.map(row => String(row.processToken || "").trim());
+  if (pids.some(pid => !Number.isInteger(pid) || pid <= 0) || processTokens.some(token => !token) ||
+      new Set(pids).size !== rows.length || new Set(processTokens).size !== rows.length) {
+    throw new Error("qualification concurrency requires distinct child PID/process token identities");
+  }
   const overlapStartedAtMs = Math.max(...rows.map(row => row.startedAtMs));
   const overlapFinishedAtMs = Math.min(...rows.map(row => row.finishedAtMs));
   const overlapMs = overlapFinishedAtMs - overlapStartedAtMs;
@@ -730,8 +745,9 @@ function snapshotPath(runRoot, phase, row, label) {
   return path.join(runRoot, safeName(phase), row.canonicalEpisode, `${safeName(label)}.json`);
 }
 
-function validateStoppedExecution(doc, { row, campaignId, stopBefore, afterStage, processToken: token }) {
+function validateStoppedExecution(doc, { row, campaignId, stopBefore, afterStage, processToken: token, expectedHead }) {
   validateReceiptIdentity(doc, row, campaignId);
+  validateExecutionReceiptHead(doc, expectedHead, `${row.id} restart stop`);
   if (doc.status !== "STOPPED" || doc.stopBefore !== stopBefore || doc.processToken !== token ||
       doc.canaryOutcome?.status !== "stopped" || doc.canaryOutcome?.reason !== "stop-before" ||
       doc.canaryOutcome?.nextStage !== stopBefore || doc.canaryOutcome?.lastProgressStage !== afterStage) {
@@ -739,8 +755,9 @@ function validateStoppedExecution(doc, { row, campaignId, stopBefore, afterStage
   }
 }
 
-function validateCompletedExecution(doc, { row, campaignId, processToken: token }) {
+function validateCompletedExecution(doc, { row, campaignId, processToken: token, expectedHead }) {
   validateReceiptIdentity(doc, row, campaignId);
+  validateExecutionReceiptHead(doc, expectedHead, `${row.id} terminal qualification`);
   if (doc.status !== "COMPLETED" || doc.processToken !== token || doc.terminalCompletion?.ok !== true ||
       doc.terminalCompletion?.reason !== "terminal-s30-complete") throw new Error(`${row.id} lacks terminal-aware S30 completion proof`);
 }
@@ -754,9 +771,10 @@ function validateObservedChildProcess(result, doc, label) {
   return observedPid;
 }
 
-function isExactTypedS15MaterializationContinuation(doc, { row, campaignId, processToken: token } = {}) {
+function isExactTypedS15MaterializationContinuation(doc, { row, campaignId, processToken: token, expectedHead } = {}) {
   try {
     validateReceiptIdentity(doc, row, campaignId);
+    validateExecutionReceiptHead(doc, expectedHead, `${row.id} materialization boundary`);
   } catch {
     return false;
   }
@@ -769,8 +787,8 @@ function isExactTypedS15MaterializationContinuation(doc, { row, campaignId, proc
       Number(result.materializedPairs) >= 1 && Number(result.materializedPairs) <= 32;
 }
 
-export function validateMaterializationContinuationExecution(doc, { row, campaignId, processToken: token } = {}) {
-  if (!isExactTypedS15MaterializationContinuation(doc, {row, campaignId, processToken: token})) {
+export function validateMaterializationContinuationExecution(doc, { row, campaignId, processToken: token, expectedHead } = {}) {
+  if (!isExactTypedS15MaterializationContinuation(doc, {row, campaignId, processToken: token, expectedHead})) {
     throw new Error(`${row.id} nonzero terminal receipt is not an exact typed S15 materialization continuation`);
   }
   const result = doc.canaryOutcome.result;
@@ -800,6 +818,43 @@ function materializationPairSetSha256(pairs = []) {
   return normalized ? sha256Bytes(JSON.stringify(normalized)) : null;
 }
 
+function validateRetainedMaterializationSummary({workspace, row, jobId, recovery, expected = null} = {}) {
+  const dispatchSummaryPath = norm(recovery?.dispatchSummaryPath || "");
+  const dispatchSummarySha256 = String(recovery?.dispatchSummarySha256 || "").trim().toLowerCase();
+  const recoveryId = String(recovery?.recoveryId || "").trim();
+  const recoveryToken = String(recovery?.recoveryToken || "").trim();
+  const frontierDigest = String(recovery?.frontierDigest || "").trim().toLowerCase();
+  if (!dispatchSummaryPath || path.isAbsolute(dispatchSummaryPath) || dispatchSummaryPath.split("/").includes("..") ||
+      !/^[a-f0-9]{64}$/.test(dispatchSummarySha256) || !recoveryId || !recoveryToken || !/^[a-f0-9]{64}$/.test(frontierDigest)) {
+    throw new Error(`${row.id} materialization generation seal is missing or malformed`);
+  }
+  if (expected && (dispatchSummaryPath !== expected.dispatchSummaryPath || dispatchSummarySha256 !== expected.dispatchSummarySha256 ||
+      recoveryId !== expected.recoveryId || recoveryToken !== expected.recoveryToken || frontierDigest !== expected.frontierDigest)) {
+    throw new Error(`${row.id} materialization sparse follow-up did not consume the exact sealed materialization generation`);
+  }
+  const summaryFile = path.resolve(workspace.root, ...dispatchSummaryPath.split("/"));
+  if (!pathInside(workspace.root, summaryFile) || !fs.existsSync(summaryFile) || !fs.statSync(summaryFile).isFile() ||
+      sha256Bytes(fs.readFileSync(summaryFile)).toLowerCase() !== dispatchSummarySha256) {
+    throw new Error(`${row.id} retained materialization dispatch summary bytes are missing or drifted`);
+  }
+  const summary = readJson(summaryFile);
+  if (summary?.schemaVersion !== 1 || summary?.kind !== "s15-materialization-followup-dispatch-summary-v1" || summary?.status !== "read-only-plan" ||
+      summary?.episode !== row.canonicalEpisode || summary?.jobId !== jobId || summary?.stage !== "S15" || summary?.batchHash !== recovery?.batchHash ||
+      summary?.recoveryId !== recoveryId || String(summary?.recoveryToken || "") !== recoveryToken ||
+      String(summary?.frontierDigest || "").toLowerCase() !== frontierDigest ||
+      String(summary?.materializationRequestSha256 || "").toLowerCase() !== String(recovery?.requestSha256 || "").toLowerCase() ||
+      summary?.transmissionOpened !== false || Number(summary?.providerCalls || 0) !== 0 || Number(summary?.networkRequests || 0) !== 0 ||
+      summary?.adaptiveWidening !== false || summary?.broadReplayForbidden !== true) {
+    throw new Error(`${row.id} retained materialization dispatch summary identity is stale or foreign`);
+  }
+  const generationId = /^[a-f0-9]{64}$/i.test(String(recovery?.generationId || "")) ? String(recovery.generationId).toLowerCase() : null;
+  if ((generationId && String(summary?.materializationGenerationId || "").toLowerCase() !== generationId) ||
+      (!generationId && summary?.materializationGenerationId != null)) {
+    throw new Error(`${row.id} retained materialization dispatch summary generation identity is stale or foreign`);
+  }
+  return {dispatchSummaryPath, dispatchSummarySha256, recoveryId, recoveryToken, frontierDigest, generationId};
+}
+
 export function validateQualificationMaterializationContinuation({ workspace, row, doc } = {}) {
   const seed = readJson(seedReceiptFile(workspace, row));
   validateReceiptIdentity(seed, row, "build1-multi-context-s0-s30-v1");
@@ -809,9 +864,11 @@ export function validateQualificationMaterializationContinuation({ workspace, ro
   const job = readJson(jobFile), state = job?.state || {}, recovery = state.materializationRecovery;
   const pairSet = normalizedMaterializationPairs(recovery?.pairSet);
   const pairSetSha256 = materializationPairSetSha256(pairSet);
+  const sparseReviewFile = norm(recovery?.sparseReviewFile || "");
   if (job.jobId !== seed.jobId || job.episode !== row.canonicalEpisode || state.status !== "claimed" || state.lastProgressStage !== "S14" ||
       recovery?.stage !== "S14" || recovery?.reviewPending !== true || Number(recovery?.pairs) !== Number(doc?.canaryOutcome?.result?.materializedPairs) ||
       Number(recovery?.attempts) !== 1 || Number(recovery?.maxAttempts) !== 1 || !/^[a-f0-9]{64}$/i.test(String(recovery?.requestSha256 || "")) ||
+      sparseReviewFile !== "assets/history/_review/typed_frontier_review.json" ||
       !pairSet || pairSet.length !== Number(recovery?.pairs) || !/^[a-f0-9]{64}$/i.test(String(pairSetSha256 || ""))) {
     throw new Error(`${row.id} typed S15 materialization state is not current and one-shot`);
   }
@@ -819,24 +876,40 @@ export function validateQualificationMaterializationContinuation({ workspace, ro
   const stage = map?.stages?.find(candidate => candidate?.id === "S15");
   const workflowToken = materializationFollowupWorkflowToken({root: workspace.root, job, stage});
   if (!workflowToken) throw new Error(`${row.id} typed S15 materialization request/marker identity is stale or malformed`);
+  const markerFile = path.resolve(workspace.root, ...sparseReviewFile.split("/"));
+  const marker = readJson(markerFile);
+  const seal = validateRetainedMaterializationSummary({workspace, row, jobId: seed.jobId, recovery});
+  if (String(marker?.recoveryId || "") !== seal.recoveryId ||
+      String(marker?.frontierDigest || "").trim().toLowerCase() !== seal.frontierDigest ||
+      norm(marker?.dispatchSummaryPath || "") !== seal.dispatchSummaryPath ||
+      String(marker?.dispatchSummarySha256 || "").trim().toLowerCase() !== seal.dispatchSummarySha256) {
+    throw new Error(`${row.id} typed S15 materialization durable seal differs from the exact live marker seal`);
+  }
+  if (seal.recoveryToken !== workflowToken) throw new Error(`${row.id} typed S15 materialization durable recovery token is foreign to the sealed workflow identity`);
   return {jobId: seed.jobId, workflowToken, requestSha256: String(recovery.requestSha256).toLowerCase(), batchHash: recovery.batchHash,
-    materializedPairs: Number(recovery.pairs), pairSet, pairSetSha256};
+    materializedPairs: Number(recovery.pairs), pairs: Number(recovery.pairs), attempts: Number(recovery.attempts), maxAttempts: Number(recovery.maxAttempts),
+    sparseReviewFile, pairSet, pairSetSha256, ...seal};
 }
 
 function validateQualificationMaterializationSealConsumed({workspace, row, generation} = {}) {
   const seed = readJson(seedReceiptFile(workspace, row));
   const jobFile = path.join(workspace.root, "production", "jobs", seed.jobId, "job.json");
   const job = readJson(jobFile), state = job?.state || {}, recovery = state.materializationRecovery || {};
-  const markerFile = path.join(workspace.root, "assets", "history", "_review", "typed_frontier_review.json");
-  if (!generation || job.jobId !== generation.jobId || job.episode !== row.canonicalEpisode || recovery.reviewPending !== false || !recovery.consumedAt || fs.existsSync(markerFile) ||
+  const markerRel = norm(generation?.sparseReviewFile || ""), markerFile = markerRel ? path.resolve(workspace.root, ...markerRel.split("/")) : null;
+  const currentGenerationId = /^[a-f0-9]{64}$/i.test(String(recovery?.generationId || "")) ? String(recovery.generationId).toLowerCase() : null;
+  if (!generation || job.jobId !== generation.jobId || job.episode !== row.canonicalEpisode || recovery.reviewPending !== false || !recovery.consumedAt ||
+      !markerRel || !markerFile || !pathInside(workspace.root, markerFile) || fs.existsSync(markerFile) ||
       String(recovery.requestSha256 || "").toLowerCase() !== generation.requestSha256 || recovery.batchHash !== generation.batchHash ||
+      norm(recovery.sparseReviewFile || "") !== markerRel || Number(recovery.attempts) !== generation.attempts || Number(recovery.maxAttempts) !== generation.maxAttempts ||
+      Number(recovery.pairs) !== generation.pairs || currentGenerationId !== (generation.generationId || null) ||
       materializationPairSetSha256(recovery.pairSet) !== generation.pairSetSha256) {
-    throw new Error(`${row.id} materialization sparse follow-up did not consume the exact sealed request`);
+    throw new Error(`${row.id} materialization sparse follow-up did not consume the exact sealed materialization generation`);
   }
+  validateRetainedMaterializationSummary({workspace, row, jobId: generation.jobId, recovery, expected: generation});
   return {job, state, recovery};
 }
-
-export function validateQualificationSparseMaterializationFollowupIncomplete({workspace, row, doc, processToken, generation} = {}) {
+export function validateQualificationSparseMaterializationFollowupIncomplete({workspace, row, doc, processToken, generation, expectedHead} = {}) {
+  validateExecutionReceiptHead(doc, expectedHead, `${row.id} sparse materialization follow-up`);
   const outcome = doc?.canaryOutcome;
   const result = outcome?.result;
   const expectedReason = String(result?.reason || result?.status || "").trim();
@@ -905,12 +978,13 @@ function materializationContinuationSummary(generations) {
   };
 }
 
-async function runToTerminalWithMaterializationContinuation({ campaign, workspace, row, runId, phase, runRoot, campaignRunner, tokenSuffix, snapshotLabel }) {
+async function runToTerminalWithMaterializationContinuation({ campaign, workspace, row, runId, phase, runRoot, campaignRunner, tokenSuffix, snapshotLabel, expectedHead, priorProcessTokens = [], priorProcessIds = [] }) {
   if (!Number.isInteger(MAX_QUALIFICATION_MATERIALIZATION_GENERATIONS) || MAX_QUALIFICATION_MATERIALIZATION_GENERATIONS < 1) {
     throw new Error("qualification materialization generation bound is invalid");
   }
   const generations = [];
   const seenRequests = new Set(), seenPairSets = new Set();
+  const seenProcessTokens = new Set(priorProcessTokens), seenProcessIds = new Set(priorProcessIds);
   let childSuffix = tokenSuffix;
   let pendingExactGeneration = null;
   let pendingOrdinaryResumeGeneration = null;
@@ -927,7 +1001,11 @@ async function runToTerminalWithMaterializationContinuation({ campaign, workspac
       throw new Error(`${row.id} terminal qualification process returned without an execution receipt`);
     }
     const doc = readJson(source);
+    validateExecutionReceiptHead(doc, expectedHead, `${row.id} terminal qualification`);
     const pid = validateObservedChildProcess(result, doc, `${row.id} terminal qualification`);
+    if (seenProcessTokens.has(token) || seenProcessIds.has(pid)) throw new Error(`${row.id} reused a prior qualification child PID/process token identity`);
+    seenProcessTokens.add(token);
+    seenProcessIds.add(pid);
 
     if (pendingOrdinaryResumeGeneration) {
       if (token === pendingOrdinaryResumeGeneration.continuationProcessToken || pid === pendingOrdinaryResumeGeneration.continuationProcessId) {
@@ -939,7 +1017,7 @@ async function runToTerminalWithMaterializationContinuation({ campaign, workspac
     }
 
     if (result.status === 0) {
-      validateCompletedExecution(doc, {row, campaignId: campaign.campaignId, processToken: token});
+      validateCompletedExecution(doc, {row, campaignId: campaign.campaignId, processToken: token, expectedHead});
       if (pendingExactGeneration) {
         validateQualificationMaterializationSealConsumed({workspace, row, generation: pendingExactGeneration});
         pendingExactGeneration.continuationProcessToken = token;
@@ -947,7 +1025,7 @@ async function runToTerminalWithMaterializationContinuation({ campaign, workspac
         pendingExactGeneration.completedTerminal = true;
         pendingExactGeneration = null;
       }
-      const snapshot = copyImmutableReceipt({source, destination: snapshotPath(runRoot, phase, row, snapshotLabel), expected: parsed => validateCompletedExecution(parsed, {row, campaignId: campaign.campaignId, processToken: token})});
+      const snapshot = copyImmutableReceipt({source, destination: snapshotPath(runRoot, phase, row, snapshotLabel), expected: parsed => validateCompletedExecution(parsed, {row, campaignId: campaign.campaignId, processToken: token, expectedHead})});
       const observedChildWindow = Number.isFinite(Number(result.startedAtMs)) && Number.isFinite(Number(result.finishedAtMs));
       const startedAtMs = observedChildWindow ? Number(result.startedAtMs) : invokedAtMs;
       const finishedAtMs = observedChildWindow ? Number(result.finishedAtMs) : returnedAtMs;
@@ -960,15 +1038,15 @@ async function runToTerminalWithMaterializationContinuation({ campaign, workspac
     if (Number(result.status) !== 1) throw terminalQualificationFailureError(row, result, doc);
 
     if (pendingExactGeneration) {
-      if (isExactTypedS15MaterializationContinuation(doc, {row, campaignId: campaign.campaignId, processToken: token})) {
+      if (isExactTypedS15MaterializationContinuation(doc, {row, campaignId: campaign.campaignId, processToken: token, expectedHead})) {
         throw new Error(`${row.id} exact sparse materialization child attempted to mint another materialization generation before returning to ordinary S15`);
       }
-      validateQualificationSparseMaterializationFollowupIncomplete({workspace, row, doc, processToken: token, generation: pendingExactGeneration});
+      validateQualificationSparseMaterializationFollowupIncomplete({workspace, row, doc, processToken: token, generation: pendingExactGeneration, expectedHead});
       pendingExactGeneration.continuationProcessToken = token;
       pendingExactGeneration.continuationProcessId = pid;
       pendingExactGeneration.sparseIncompleteReceipt = copyImmutableReceipt({source,
         destination: snapshotPath(runRoot, phase, row, `${snapshotLabel}-materialization-generation-${generations.length}-sparse-incomplete`),
-        expected: parsed => validateQualificationSparseMaterializationFollowupIncomplete({workspace, row, doc: parsed, processToken: token, generation: pendingExactGeneration}),
+        expected: parsed => validateQualificationSparseMaterializationFollowupIncomplete({workspace, row, doc: parsed, processToken: token, generation: pendingExactGeneration, expectedHead}),
       });
       pendingOrdinaryResumeGeneration = pendingExactGeneration;
       pendingExactGeneration = null;
@@ -976,10 +1054,10 @@ async function runToTerminalWithMaterializationContinuation({ campaign, workspac
       continue;
     }
 
-    if (!isExactTypedS15MaterializationContinuation(doc, {row, campaignId: campaign.campaignId, processToken: token})) {
+    if (!isExactTypedS15MaterializationContinuation(doc, {row, campaignId: campaign.campaignId, processToken: token, expectedHead})) {
       throw terminalQualificationFailureError(row, result, doc);
     }
-    validateMaterializationContinuationExecution(doc, {row, campaignId: campaign.campaignId, processToken: token});
+    validateMaterializationContinuationExecution(doc, {row, campaignId: campaign.campaignId, processToken: token, expectedHead});
     const continuation = validateQualificationMaterializationContinuation({workspace, row, doc});
     if (generations.length >= MAX_QUALIFICATION_MATERIALIZATION_GENERATIONS) {
       throw new Error(`${row.id} materialization generation bound exhausted (${MAX_QUALIFICATION_MATERIALIZATION_GENERATIONS})`);
@@ -990,7 +1068,7 @@ async function runToTerminalWithMaterializationContinuation({ campaign, workspac
     seenPairSets.add(continuation.pairSetSha256);
     const materializationSnapshot = copyImmutableReceipt({source,
       destination: snapshotPath(runRoot, phase, row, `${snapshotLabel}-materialization-generation-${generations.length + 1}-boundary`),
-      expected: parsed => validateMaterializationContinuationExecution(parsed, {row, campaignId: campaign.campaignId, processToken: token}),
+      expected: parsed => validateMaterializationContinuationExecution(parsed, {row, campaignId: campaign.campaignId, processToken: token, expectedHead}),
     });
     const generation = {
       schemaVersion: 1,
@@ -1004,6 +1082,16 @@ async function runToTerminalWithMaterializationContinuation({ campaign, workspac
       pairSet: continuation.pairSet,
       batchHash: continuation.batchHash,
       materializedPairs: continuation.materializedPairs,
+      pairs: continuation.pairs,
+      attempts: continuation.attempts,
+      maxAttempts: continuation.maxAttempts,
+      sparseReviewFile: continuation.sparseReviewFile,
+      recoveryId: continuation.recoveryId,
+      recoveryToken: continuation.recoveryToken,
+      frontierDigest: continuation.frontierDigest,
+      dispatchSummaryPath: continuation.dispatchSummaryPath,
+      dispatchSummarySha256: continuation.dispatchSummarySha256,
+      ...(continuation.generationId ? {generationId: continuation.generationId} : {}),
       receipt: materializationSnapshot,
     };
     generations.push(generation);
@@ -1012,11 +1100,11 @@ async function runToTerminalWithMaterializationContinuation({ campaign, workspac
   }
 }
 
-async function runTerminalBaseline({ campaign, workspace, row, runId, phase, runRoot, campaignRunner }) {
-  return runToTerminalWithMaterializationContinuation({campaign, workspace, row, runId, phase, runRoot, campaignRunner, tokenSuffix: "terminal", snapshotLabel: "terminal-execution"});
+async function runTerminalBaseline({ campaign, workspace, row, runId, phase, runRoot, campaignRunner, expectedHead, priorProcessTokens = [], priorProcessIds = [] }) {
+  return runToTerminalWithMaterializationContinuation({campaign, workspace, row, runId, phase, runRoot, campaignRunner, tokenSuffix: "terminal", snapshotLabel: "terminal-execution", expectedHead, priorProcessTokens, priorProcessIds});
 }
 
-async function runRestartedBaseline({ campaign, map, workspace, row, runId, phase, runRoot, campaignRunner }) {
+async function runRestartedBaseline({ campaign, map, workspace, row, runId, phase, runRoot, campaignRunner, expectedHead }) {
   const afterStage = row.restartInjection.afterStage;
   const stopBefore = restartStopBefore({ map, afterStage });
   const stopToken = processToken(runId, phase, row, `stop-after-${afterStage}`);
@@ -1025,9 +1113,9 @@ async function runRestartedBaseline({ campaign, map, workspace, row, runId, phas
   if (stop.timedOut) throw new Error(`${row.id} restart stop process timed out`);
   const stopFile = executionReceiptFile(workspace, row);
   const stopDoc = readJson(stopFile);
-  validateStoppedExecution(stopDoc, { row, campaignId: campaign.campaignId, stopBefore, afterStage, processToken: stopToken });
+  validateStoppedExecution(stopDoc, { row, campaignId: campaign.campaignId, stopBefore, afterStage, processToken: stopToken, expectedHead });
   const stopPid = validateObservedChildProcess(stop, stopDoc, `${row.id} restart stop`);
-  const stopSnapshot = copyImmutableReceipt({ source: stopFile, destination: snapshotPath(runRoot, phase, row, `restart-stop-after-${afterStage}`), expected: parsed => validateStoppedExecution(parsed, { row, campaignId: campaign.campaignId, stopBefore, afterStage, processToken: stopToken }) });
+  const stopSnapshot = copyImmutableReceipt({ source: stopFile, destination: snapshotPath(runRoot, phase, row, `restart-stop-after-${afterStage}`), expected: parsed => validateStoppedExecution(parsed, { row, campaignId: campaign.campaignId, stopBefore, afterStage, processToken: stopToken, expectedHead }) });
 
   const resumed = await runToTerminalWithMaterializationContinuation({
     campaign,
@@ -1039,6 +1127,9 @@ async function runRestartedBaseline({ campaign, map, workspace, row, runId, phas
     campaignRunner,
     tokenSuffix: `resume-after-${afterStage}`,
     snapshotLabel: `restart-resume-after-${afterStage}`,
+    expectedHead,
+    priorProcessTokens: [stopToken],
+    priorProcessIds: [stopPid],
   });
   const resumeToken = resumed.token, resumedPid = resumed.pid, resumedSnapshot = resumed.receipt;
   if (resumeToken === stopToken) throw new Error("restart process tokens collided");
@@ -1080,7 +1171,7 @@ async function runRestartedBaseline({ campaign, map, workspace, row, runId, phas
   };
 }
 
-async function runEp905Faults({ campaign, workspace, row, runId, phase, runRoot, campaignRunner }) {
+async function runEp905Faults({ campaign, workspace, row, runId, phase, runRoot, campaignRunner, expectedHead }) {
   const receipts = [];
   const mechanismRoot = path.join(workspace.dataDir, "build1-qualification-mechanism-proofs", safeName(runId));
   for (const type of EP905_PACKAGE_FAULT_SEQUENCE) {
@@ -1099,6 +1190,7 @@ async function runEp905Faults({ campaign, workspace, row, runId, phase, runRoot,
     const executionFile = executionReceiptFile(workspace, row);
     const execution = readJson(executionFile);
     validateReceiptIdentity(execution, row, campaign.campaignId);
+    validateExecutionReceiptHead(execution, expectedHead, `EP905 ${type} fault`);
     if (execution.status === "COMPLETED" || execution.processToken !== token) throw new Error(`EP905 ${type} fault process produced an invalid execution boundary`);
     const pid = validateObservedChildProcess(result, execution, `EP905 ${type} fault`);
     const faultFile = build1QualificationFaultReceiptPath({ env, type, token: faultToken });
@@ -1106,7 +1198,7 @@ async function runEp905Faults({ campaign, workspace, row, runId, phase, runRoot,
     if (fault.type !== type || fault.token !== faultToken || fault.campaignEpisodeId !== row.id || fault.canonicalEpisode !== row.canonicalEpisode) {
       throw new Error(`EP905 ${type} immutable fault receipt identity mismatch`);
     }
-    const executionSnapshot = copyImmutableReceipt({ source: executionFile, destination: snapshotPath(runRoot, phase, row, `fault-${type}-execution`) });
+    const executionSnapshot = copyImmutableReceipt({ source: executionFile, destination: snapshotPath(runRoot, phase, row, `fault-${type}-execution`), expected: parsed => { validateReceiptIdentity(parsed, row, campaign.campaignId); validateExecutionReceiptHead(parsed, expectedHead, `EP905 ${type} fault`); if (parsed.processToken !== token) throw new Error(`EP905 ${type} immutable execution token mismatch`); } });
     const faultSnapshot = copyImmutableReceipt({ source: faultFile, destination: snapshotPath(runRoot, phase, row, `fault-${type}-injection`) });
     const mechanism = await runEp905MechanismProof({type, proofRoot: mechanismRoot});
     const mechanismFile = snapshotPath(runRoot, phase, row, `fault-${type}-mechanism-proof`);
@@ -1178,11 +1270,11 @@ export async function orchestratePhase1Qualification({
         const seed = await seedWorkspace({ workspace, row, env: { ...process.env, WASSUP_DOC_DATA_DIR: workspace.dataDir } });
         const seedSnapshot = copyImmutableReceipt({ source: seed.file || seedReceiptFile(workspace, row), destination: snapshotPath(runRoot, phase, row, "seed"), expected: doc => validateReceiptIdentity(doc, row, campaign.campaignId) });
         const faultReceipts = row.canonicalEpisode === "EP905"
-          ? await runEp905Faults({ campaign, workspace, row, runId, phase, runRoot, campaignRunner })
+          ? await runEp905Faults({ campaign, workspace, row, runId, phase, runRoot, campaignRunner, expectedHead: head })
           : [];
         const baseline = row.restartInjection
-          ? await runRestartedBaseline({ campaign, map, workspace, row, runId, phase, runRoot, campaignRunner })
-          : await runTerminalBaseline({ campaign, workspace, row, runId, phase, runRoot, campaignRunner });
+          ? await runRestartedBaseline({ campaign, map, workspace, row, runId, phase, runRoot, campaignRunner, expectedHead: head })
+          : await runTerminalBaseline({ campaign, workspace, row, runId, phase, runRoot, campaignRunner, expectedHead: head });
         const recordedFaults = row.canonicalEpisode === "EP905"
           ? [...faultReceipts, {
               type: "worker-restart",
@@ -1235,6 +1327,7 @@ export async function orchestratePhase1Qualification({
         phase: "concurrency",
         runRoot,
         campaignRunner,
+        expectedHead: head,
       })));
       const failedTerminal = terminalSettled.find(result => result.status === "rejected");
       if (failedTerminal) throw failedTerminal.reason;
