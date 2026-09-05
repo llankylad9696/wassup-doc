@@ -134,6 +134,21 @@ function csvClaims(bytes, videoId, label) {
   return tabularClaims(rows[0], rows.slice(1), videoId);
 }
 
+function videoApiIdentity(bytes, videoId, platformChannelId, publishedAt) {
+  let doc;
+  try { doc = JSON.parse(bytes.toString("utf8").replace(/^\uFEFF/, "")); }
+  catch { throw new Error("youtube-data-api-video-response provenance must be JSON"); }
+  if (doc?.kind !== "youtube#videoListResponse" || !Array.isArray(doc?.items)) throw new Error("youtube-data-api-video-response provenance has the wrong first-party video-list response shape");
+  const matches = doc.items.filter(item => String(item?.id || "") === String(videoId));
+  if (matches.length !== 1) throw new Error(`first-party YouTube video provenance must contain exactly one item for video ${videoId}`);
+  const item = matches[0], snippet = item?.snippet || {};
+  if (String(item?.kind || "") !== "youtube#video") throw new Error("first-party YouTube video provenance has the wrong video resource shape");
+  if (String(snippet.channelId || "") !== String(platformChannelId || "")) throw new Error("first-party YouTube video channel does not match the OAuth-owned UC channel");
+  const firstPartyPublishedAt = Date.parse(String(snippet.publishedAt || "")), submittedPublishedAt = Date.parse(String(publishedAt || ""));
+  if (!Number.isFinite(firstPartyPublishedAt) || !Number.isFinite(submittedPublishedAt) || firstPartyPublishedAt !== submittedPublishedAt) throw new Error("performance publishedAt does not match retained first-party YouTube video metadata");
+  return {channelId: String(snippet.channelId), publishedAt: String(snippet.publishedAt)};
+}
+
 function studioClaims(bytes, videoId) {
   const text = bytes.toString("utf8").replace(/^\uFEFF/, "").trim();
   if (!text) throw new Error("youtube-studio-export provenance is empty");
@@ -196,19 +211,26 @@ function validateObservation(root, observation, receipt) {
   const provenancePaths = new Set([String(observation.source.path).replaceAll("\\", "/"), String(observation.source.ownership.path).replaceAll("\\", "/")]);
   const rawMetricValues = new Map();
   const rawFiles = [];
+  let videoIdentityCount = 0;
   for (const provenance of observation.source.raw || []) {
     const relative = String(provenance.path || "").replaceAll("\\", "/");
     if (provenancePaths.has(relative)) throw new Error("performance raw provenance paths must be distinct from the normalization/ownership evidence and from each other");
     provenancePaths.add(relative);
     const file = sourceFile(root, relative), bytes = fs.readFileSync(file), actual = sha(bytes);
     if (actual !== String(provenance.sha256 || "").toLowerCase()) throw new Error(`performance raw provenance hash mismatch: ${relative}`);
-    const claims = rawClaims(provenance.kind, bytes, observation.videoId);
+    let claims;
+    if (provenance.kind === "youtube-data-api-video-response") {
+      videoApiIdentity(bytes, observation.videoId, observation.platformChannelId, observation.publishedAt);
+      videoIdentityCount++;
+      claims = {};
+    } else claims = rawClaims(provenance.kind, bytes, observation.videoId);
     for (const [metric, value] of Object.entries(claims)) {
       if (!rawMetricValues.has(metric)) rawMetricValues.set(metric, []);
       rawMetricValues.get(metric).push(value);
     }
     rawFiles.push({file, path: relative, sha256: actual, kind: provenance.kind});
   }
+  if (videoIdentityCount !== 1) throw new Error("performance observation requires exactly one retained first-party YouTube Data API video response");
   if (observation.source.kind === "youtube-studio-export" && !(observation.source.raw || []).some(row => row.kind === "youtube-studio-export")) throw new Error("youtube-studio-export normalization requires retained raw Studio export bytes");
   if (observation.source.kind === "youtube-analytics-export" && !(observation.source.raw || []).some(row => ["youtube-analytics-api-response", "youtube-reporting-api-export"].includes(row.kind))) throw new Error("youtube-analytics-export normalization requires retained raw Analytics/Reporting API bytes");
   for (const [metric, value] of Object.entries(observation.metrics || {})) {

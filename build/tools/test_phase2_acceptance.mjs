@@ -28,18 +28,21 @@ function pack(channelId="real-new-channel", name="Real New Channel") {
   return {schemaVersion:1,kind:"wassup-doc-profile-pack",packId:`${channelId}-pack-v1`,channelId,channel:{name},profileMarkdown:`# Channel profile\n\n- Name: ${name}\n- Format: evidence-led explainer\n`,intelligence,evidence:["real channel evidence is externally supplied in production; this is a contract test only"]};
 }
 
-function seedPerformance(root,doc,{platformChannelId="UCaaaaaaaaaaaaaaaaaaaaaa",ownerTitle=doc.channel.name}={}) {
+function seedPerformance(root,doc,{platformChannelId="UCaaaaaaaaaaaaaaaaaaaaaa",ownerTitle=doc.channel.name,videoChannelId=platformChannelId,videoPublishedAt=null}={}) {
   const ownerRelative="production/analytics/imports/raw/owned-channel.json";
   const ownerFile=put(root,ownerRelative,{kind:"youtube#channelListResponse",etag:"fixture-owner-response",items:[{kind:"youtube#channel",id:platformChannelId,snippet:{title:ownerTitle}}]});
   const ownership={kind:"youtube-data-api-owned-channel-response",path:ownerRelative,sha256:sha(fs.readFileSync(ownerFile)),request:{mine:true}};
   for(let index=1;index<=3;index++){
     const videoId=`video-${index}`, publishedAt="2026-08-01T00:00:00.000Z", observedAt="2026-08-10T00:00:00.000Z";
     const metrics={impressions:12000+index,views:5000+index,browseCtr:0.05+index/1000,averageViewDurationSec:180+index};
+    const videoRelative=`production/analytics/imports/raw/${videoId}-video.json`;
+    const videoFile=put(root,videoRelative,{kind:"youtube#videoListResponse",etag:`fixture-video-list-${index}`,pageInfo:{totalResults:1,resultsPerPage:1},items:[{kind:"youtube#video",etag:`fixture-video-${index}`,id:videoId,snippet:{publishedAt:videoPublishedAt||publishedAt,channelId:videoChannelId,title:`Fixture video ${index}`,channelTitle:ownerTitle,liveBroadcastContent:"none"}}]});
     const analyticsRelative=`production/analytics/imports/raw/${videoId}-analytics.json`;
     const analyticsFile=put(root,analyticsRelative,{kind:"youtubeAnalytics#resultTable",columnHeaders:[{name:"video",columnType:"DIMENSION",dataType:"STRING"},{name:"views",columnType:"METRIC",dataType:"INTEGER"},{name:"averageViewDuration",columnType:"METRIC",dataType:"INTEGER"}],rows:[[videoId,metrics.views,metrics.averageViewDurationSec]]});
     const reachRelative=`production/analytics/imports/raw/${videoId}-reach.csv`;
-    const reachFile=put(root,reachRelative,`video_id,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n${videoId},${metrics.impressions},${metrics.browseCtr}\n`);
+    const reachFile=put(root,reachRelative,`date,channel_id,video_id,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n2026-08-10,${platformChannelId},${videoId},${metrics.impressions},${metrics.browseCtr}\n`);
     const raw=[
+      {kind:"youtube-data-api-video-response",path:videoRelative,sha256:sha(fs.readFileSync(videoFile))},
       {kind:"youtube-analytics-api-response",path:analyticsRelative,sha256:sha(fs.readFileSync(analyticsFile))},
       {kind:"youtube-reporting-api-export",path:reachRelative,sha256:sha(fs.readFileSync(reachFile))},
     ];
@@ -133,6 +136,18 @@ assert.equal(GATE_FILES_AUTO.includes("production/CHANNEL_PROFILE.md"),false,"ch
   fs.rmSync(root,{recursive:true,force:true});
 }
 
+// Every analytics video must itself be bound to the same owned UC and to its first-party publish timestamp.
+{
+  const root=gitBackedRoot(), doc=pack("grocery-verdict","Grocery Verdict"); initializeProfilePackWorkspace({root,pack:doc});
+  assert.throws(()=>seedPerformance(root,doc,{videoChannelId:"UCbbbbbbbbbbbbbbbbbbbbbb"}),/video.*channel.*owned|owned.*video.*channel/i,"metric bytes for a video outside the owned UC cannot satisfy Grocery Verdict acceptance");
+  fs.rmSync(root,{recursive:true,force:true});
+}
+{
+  const root=gitBackedRoot(), doc=pack("grocery-verdict","Grocery Verdict"); initializeProfilePackWorkspace({root,pack:doc});
+  assert.throws(()=>seedPerformance(root,doc,{videoPublishedAt:"2026-08-09T00:00:00.000Z"}),/publish.*first-party|first-party.*publish/i,"caller-supplied publishedAt cannot age a video beyond first-party YouTube lifecycle metadata");
+  fs.rmSync(root,{recursive:true,force:true});
+}
+
 // CTR/AVD acceptance consumes a hash-bound normalization plus retained raw first-party bytes,
 // requires one OAuth-owned UC channel across >=3 mature videos, and revalidates all of it at acceptance.
 {
@@ -149,6 +164,7 @@ assert.equal(GATE_FILES_AUTO.includes("production/CHANNEL_PROFILE.md"),false,"ch
   assert.equal(accepted.receipt.productionProven,false);
   assert.equal(accepted.receipt.platformChannelId,platformChannelId);
   assert.equal(accepted.receipt.evidence.some(row=>row.path===ownerRelative),true,"acceptance receipt retains the owned-channel first-party response hash");
+  assert.equal(accepted.receipt.evidence.some(row=>row.path.endsWith("video-1-video.json")),true,"acceptance receipt retains first-party video channel/publication lifecycle metadata");
   assert.equal(accepted.receipt.evidence.some(row=>row.path.endsWith("video-1-reach.csv")),true,"acceptance receipt retains raw metric provenance, not only normalized JSON");
   assert.equal(verifyChannelPerformanceAcceptance(root,{doc:accepted.receipt,head}).ok,true);
   assert.equal(validateBuild1AcceptanceReceipt(root,CHANNEL_PERFORMANCE_ACCEPTANCE_RELATIVE,{kind:"ctr-avd-learning-integration",head}).ok,true,"real-input performance evidence must be reachable by the whole-goal deterministic verifier");
