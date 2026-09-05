@@ -25,7 +25,7 @@ import { MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX_LIKELY_MISS } from "./lib
 import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { ensureFreshRelevance, candidateRelevanceForRecord } from "./lib/relevance_derivation.mjs";
 import { computeBatchHash } from "./lib/batch_hash.mjs";
-import { REVIEW_FRONTIER_INTENT_FILE, readReviewIntentJournal, reviewIntentCarryByAllocation, mergeReviewIntentShortlist } from "./lib/review_frontier.mjs";
+import { REVIEW_FRONTIER_INTENT_FILE, REVIEW_FRONTIER_PENDING_INTENT_FILE, readReviewIntentJournal, readReviewPendingIntent, reviewIntentCarryByAllocation, reviewPendingIntentCarryByAllocation, mergeReviewIntentShortlist } from "./lib/review_frontier.mjs";
 import { createLocalCandidateAnalyzer } from "./lib/local_candidate_analysis.mjs";
 import { GEMINI_EMBEDDING_MODEL, rankCandidates } from "./lib/gemini_embedding.mjs";
 
@@ -317,9 +317,10 @@ async function main() {
   if (!fs.existsSync(CANDIDATES)) throw new Error(`no candidate sheet at ${rel(CANDIDATES)} -- run the candidates stage first.`);
   const sheet = JSON.parse(fs.readFileSync(CANDIDATES, "utf8"));
   if (sheet.batchHash !== computeBatchHash(sheet)) throw new Error("candidates.json immutable batchHash is stale or tampered; rerun the canonical S12 producer");
-  const reviewIntentFile=path.join(REVIEW_DIR,REVIEW_FRONTIER_INTENT_FILE);
-  const reviewIntentJournal=readReviewIntentJournal(reviewIntentFile);
-  const reviewIntentByBeat=reviewIntentCarryByAllocation({root:ROOT,sheet,journal:reviewIntentJournal});
+  const reviewIntentFile=path.join(REVIEW_DIR,REVIEW_FRONTIER_INTENT_FILE),pendingIntentFile=path.join(REVIEW_DIR,REVIEW_FRONTIER_PENDING_INTENT_FILE);
+  const reviewIntentJournal=readReviewIntentJournal(reviewIntentFile),pendingIntent=readReviewPendingIntent(pendingIntentFile);
+  const reviewIntentByBeat=reviewIntentCarryByAllocation({root:ROOT,sheet,journal:reviewIntentJournal}),pendingIntentByBeat=reviewPendingIntentCarryByAllocation({root:ROOT,sheet,pending:pendingIntent});
+  for(const [name,ids] of pendingIntentByBeat){ const current=reviewIntentByBeat.get(name)||[]; reviewIntentByBeat.set(name,[...new Set([...current,...ids])]); }
   // FRESH RELEVANCE BEFORE ANYTHING RANKS ON IT (2026-08-08). relevanceScore is frozen into
   // candidates.json at fetch time and deliberately excluded from batchHash, so a corrected relevance
   // ALGORITHM leaves the stored numbers untouched and this ranking would silently use the old ones.

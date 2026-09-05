@@ -20,7 +20,7 @@ import {
   CANDIDATE_STATE, FRONTIER_STATUS, BUYABLE_STATES,
   MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS,
   classifyExpansionRequest, EXPANSION_REQUEST_STATE, sparseReviewScopeContains,
-  buildReviewIntentJournalUpdate, readReviewIntentJournal, reviewIntentCarryByAllocation, mergeReviewIntentShortlist,
+  buildReviewIntentJournalUpdate, buildReviewIntentStateUpdate, readReviewIntentJournal, readReviewPendingIntent, reviewIntentCarryByAllocation, reviewPendingIntentCarryByAllocation, mergeReviewIntentShortlist,
 } from "./lib/review_frontier.mjs";
 
 let failures = 0;
@@ -104,35 +104,49 @@ check("review-intent file reader distinguishes missing from unreadable or invali
     assert.throws(()=>readReviewIntentJournal(file),/review intent journal is unreadable/i);
     fs.writeFileSync(file,JSON.stringify({schemaVersion:1,kind:"review-frontier-intent-journal-v1",entries:{}}));
     assert.throws(()=>readReviewIntentJournal(file),/review intent journal is structurally invalid/i);
+    const pendingFile=path.join(root,"review_frontier_pending_intent.json"); assert.equal(readReviewPendingIntent(pendingFile),null); fs.writeFileSync(pendingFile,"{broken"); assert.throws(()=>readReviewPendingIntent(pendingFile),/review pending intent is unreadable/i);
   }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
 check("journal validation is placed before S12 turnover and every S13/S14 journal consumer",()=>{
   const fetch=fs.readFileSync(new URL("./fetch_history_media.mjs",import.meta.url),"utf8");
-  const turnoverRead=fetch.indexOf("const priorReviewIntent=readReviewIntentJournal(reviewIntentFile);");
+  const turnoverRead=fetch.indexOf("priorReviewIntent=readReviewIntentJournal(reviewIntentFile),priorPendingIntent=readReviewPendingIntent(reviewPendingIntentFile)");
   const destructiveTurnover=fetch.indexOf("for(const stale of [\"shortlist.json\",\"selections.json\"");
-  assert.ok(turnoverRead>=0&&destructiveTurnover>turnoverRead,"S12 must validate an existing review-intent journal before deleting prior review state");
-  const s14Read=fetch.indexOf("const journal=readReviewIntentJournal(intentFile);");
-  const s14Update=fetch.indexOf("buildReviewIntentJournalUpdate({root:ROOT,episode:sheet.episode",s14Read);
-  assert.ok(s14Read>=0&&s14Update>s14Read,"S14 must validate the journal before updating it");
+  assert.ok(turnoverRead>=0&&destructiveTurnover>turnoverRead,"S12 must validate bound and pending intent before deleting prior review state");
+  const s14Read=fetch.indexOf("journal=readReviewIntentJournal(intentFile),pending=readReviewPendingIntent(pendingIntentFile)");
+  const s14Update=fetch.indexOf("buildReviewIntentStateUpdate({root:ROOT,episode:sheet.episode",s14Read);
+  assert.ok(s14Read>=0&&s14Update>s14Read,"S14 must validate both intent files before promotion/update");
   for(const producer of ["author_stock_shortlist.mjs","author_media_shortlist.mjs"]){
     const source=fs.readFileSync(new URL(`./${producer}`,import.meta.url),"utf8");
-    const read=source.indexOf("readReviewIntentJournal(reviewIntentFile)");
-    const carry=source.indexOf("reviewIntentCarryByAllocation",read);
-    assert.ok(read>=0&&carry>read,`${producer} must validate the existing journal before S13 carry`);
+    const boundRead=source.indexOf("readReviewIntentJournal(reviewIntentFile)");
+    const pendingRead=source.indexOf("readReviewPendingIntent",boundRead);
+    const carry=source.indexOf("reviewIntentCarryByAllocation",pendingRead);
+    const pendingCarry=source.indexOf("reviewPendingIntentCarryByAllocation",pendingRead);
+    assert.ok(boundRead>=0&&pendingRead>boundRead&&carry>pendingRead&&pendingCarry>pendingRead,`${producer} must validate bound and pending intent before S13 carry`);
   }
 });
 
-check("a current frontier cannot be destroyed before its exact S14 binding exists",()=>{
+check("a current unmaterialized frontier is preserved only in the separate pending-intent file",()=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),"review-intent-unmaterialized-"));
   try{
-    const batchHash="b".repeat(64),candidate={id:"fixture-local:missing",provider:"fixture-local",providerId:"missing",mediaType:"image"};
-    const sheet={schemaVersion:2,episode:fixtureEpisode,batchHash,items:{beat_one:{outcome:"selected",mediaType:"image",visualIntent:"missing",mustShow:[],mustAvoid:[],candidates:[candidate]}}};
+    const batchHash="b".repeat(64),candidate={id:"fixture-local:missing",provider:"fixture-local",providerId:"missing",mediaType:"image",title:"missing"};
+    const record={outcome:"selected",mediaType:"image",visualIntent:"missing",mustShow:[],mustAvoid:[],candidates:[candidate]};
+    const sheet={schemaVersion:2,episode:fixtureEpisode,batchHash,items:{beat_one:record}};
     const request={schemaVersion:1,episode:fixtureEpisode,batchHash,pairs:[{name:"beat_one",candidateId:candidate.id}]};
-    assert.throws(()=>buildReviewIntentJournalUpdate({root,episode:fixtureEpisode,sheet,request}),/MATERIALIZATION_REQUIRED beat_one\/fixture-local:missing/);
-    const stale={...request,batchHash:"c".repeat(64)};
-    assert.doesNotThrow(()=>buildReviewIntentJournalUpdate({root,episode:fixtureEpisode,sheet,request:stale}),"stale frontier is inert");
-    const foreign={...request,episode:foreignEpisode};
-    assert.throws(()=>buildReviewIntentJournalUpdate({root,episode:fixtureEpisode,sheet,request:foreign}),/invalid current frontier/);
+    const first=buildReviewIntentStateUpdate({root,episode:fixtureEpisode,sheet,request,now:"2026-09-05T00:00:00.000Z"});
+    assert.equal(first.journal.entries.length,0,"bound journal must never contain an unmaterialized pair");
+    assert.equal(first.pending.entries.length,1); assert.equal(first.pending.entries[0].bindingState,"materialization-required"); assert.equal(first.pending.entries[0].sourceSha256,null); assert.equal(first.pending.entries[0].artifactSha256,null); assert.equal(first.pending.entries[0].artifactPath,null);
+    assert.deepEqual(reviewPendingIntentCarryByAllocation({root,sheet,pending:first.pending}).get("beat_one"),[candidate.id]);
+    const drift={...sheet,items:{beat_one:{...record,visualIntent:"changed",candidates:[candidate]}}};
+    assert.equal(reviewPendingIntentCarryByAllocation({root,sheet:drift,pending:first.pending}).size,0,"pending intent cannot survive semantic drift");
+    const previewSource=path.join(root,"preview-source.jpg"),downloadSource=path.join(root,"download-source.jpg"),artifact=path.join(root,"artifact.jpg"); fs.writeFileSync(previewSource,"preview-source"); fs.writeFileSync(downloadSource,"different-download-source"); fs.writeFileSync(artifact,"artifact"); const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+    candidate.previewUrl=previewSource; candidate.downloadUrl=downloadSource; candidate.localPreview=path.relative(root,artifact); candidate.reviewEvidence={batchHash,candidateId:candidate.id,sourceSha256:sha(previewSource),mediaSha256:sha(previewSource),artifactSha256:sha(artifact)};
+    fs.writeFileSync(previewSource,"preview-source-drift");
+    assert.throws(()=>buildReviewIntentStateUpdate({root,episode:fixtureEpisode,sheet,journal:first.journal,pending:first.pending,now:"2026-09-05T00:00:30.000Z"}),/exact binding failed.*source-drift/i,"source-byte drift must not erase a pending obligation");
+    fs.writeFileSync(previewSource,"preview-source"); fs.writeFileSync(artifact,"artifact-drift");
+    assert.throws(()=>buildReviewIntentStateUpdate({root,episode:fixtureEpisode,sheet,journal:first.journal,pending:first.pending,now:"2026-09-05T00:00:40.000Z"}),/exact binding failed.*artifact-drift/i,"artifact-byte drift must not erase a pending obligation");
+    fs.writeFileSync(artifact,"artifact");
+    const second=buildReviewIntentStateUpdate({root,episode:fixtureEpisode,sheet,journal:first.journal,pending:first.pending,now:"2026-09-05T00:01:00.000Z"});
+    assert.equal(second.pending.entries.length,0,"S14 promotion removes the pending identity"); assert.equal(second.journal.entries.length,1,"only the exact S14-bound row enters review_frontier_intent.json"); assert.equal(second.journal.entries[0].sourceSha256,sha(previewSource),"image/document promotion must bind the same preview-first source bytes S14 hashed");
   }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
 check("the reproduced 50-pair boundary is 43 exact bound plus 7 materialization-gated, then all 50 are carryable",()=>{
@@ -153,11 +167,12 @@ check("the reproduced 50-pair boundary is 43 exact bound plus 7 materialization-
     const first=buildReviewIntentJournalUpdate({root,episode:fixtureEpisode,sheet,selections:{batchHash,candidateVerdicts},now:"2026-09-05T00:00:00.000Z"});
     assert.equal(first.entries.length,43,"the 43 exact source+artifact-bound pairs are persisted without inferred evidence");
     const request={schemaVersion:1,episode:fixtureEpisode,batchHash,pairs:frontierPairs};
-    assert.throws(()=>buildReviewIntentJournalUpdate({root,episode:fixtureEpisode,sheet,request,journal:first}),/MATERIALIZATION_REQUIRED/,"the seven generation-only pairs cannot be invented before S14");
+    const pendingState=buildReviewIntentStateUpdate({root,episode:fixtureEpisode,sheet,request,journal:first,now:"2026-09-05T00:00:30.000Z"});
+    assert.equal(pendingState.journal.entries.length,43,"review_frontier_intent.json remains bound-only"); assert.equal(pendingState.pending.entries.length,7,"the seven generation-only identities live only in the pending-intent file");
     for(const {name,candidateId} of frontierPairs){const candidate=sheet.items[name].candidates[0];candidate.localPreview=path.relative(root,artifact);candidate.reviewEvidence={batchHash,candidateId,sourceSha256:sha(source),mediaSha256:sha(source),artifactSha256:sha(artifact)};}
-    const complete=buildReviewIntentJournalUpdate({root,episode:fixtureEpisode,sheet,request,journal:first,now:"2026-09-05T00:01:00.000Z"});
-    assert.equal(complete.entries.length,50,"after exact S14 bindings exist, the full reachable 50-pair union is persisted");
-    const carry=reviewIntentCarryByAllocation({root,sheet,journal:complete});
+    const completeState=buildReviewIntentStateUpdate({root,episode:fixtureEpisode,sheet,journal:pendingState.journal,pending:pendingState.pending,now:"2026-09-05T00:01:00.000Z"});
+    assert.equal(completeState.pending.entries.length,0); assert.equal(completeState.journal.entries.length,50,"after exact S14 bindings exist, the full reachable 50-pair union is bound");
+    const carry=reviewIntentCarryByAllocation({root,sheet,journal:completeState.journal});
     assert.equal([...carry.values()].reduce((sum,ids)=>sum+ids.length,0),50,"all 50 exact identities survive recandidate turnover without becoming verdicts");
   }finally{fs.rmSync(root,{recursive:true,force:true});}
 });

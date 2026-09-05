@@ -8,7 +8,7 @@ import { MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX, SHORTLIST_MAX_LIKELY_MIS
 // reviewed candidate that scored. Same single definition every downstream stage uses.
 import { disqualify } from './lib/candidate_eligibility.mjs';
 import { candidateRelevanceForRecord } from './lib/relevance_derivation.mjs';
-import { REVIEW_FRONTIER_INTENT_FILE, readReviewIntentJournal, reviewIntentCarryByAllocation, mergeReviewIntentShortlist } from './lib/review_frontier.mjs';
+import { REVIEW_FRONTIER_INTENT_FILE, REVIEW_FRONTIER_PENDING_INTENT_FILE, readReviewIntentJournal, readReviewPendingIntent, reviewIntentCarryByAllocation, reviewPendingIntentCarryByAllocation, mergeReviewIntentShortlist } from './lib/review_frontier.mjs';
 const file='assets/history/_review/candidates.json';
 const out='assets/history/_review/shortlist.json';
 const gapsFile='assets/history/_review/shortlist_gaps.json';
@@ -28,9 +28,9 @@ if(fs.existsSync(triageFile)){
   }catch{/* ignore unreadable/stale triage file, fall back to untriaged ordering */}
 }
 const data=JSON.parse(fs.readFileSync(file,'utf8')); const items={};
-const reviewIntentFile='assets/history/_review/'+REVIEW_FRONTIER_INTENT_FILE;
-const reviewIntentJournal=readReviewIntentJournal(reviewIntentFile);
-const reviewIntentByBeat=reviewIntentCarryByAllocation({root:process.cwd(),sheet:data,journal:reviewIntentJournal});
+const reviewIntentFile='assets/history/_review/'+REVIEW_FRONTIER_INTENT_FILE,pendingIntentFile='assets/history/_review/'+REVIEW_FRONTIER_PENDING_INTENT_FILE;
+const reviewIntentJournal=readReviewIntentJournal(reviewIntentFile),pendingIntent=readReviewPendingIntent(pendingIntentFile);
+const reviewIntentByBeat=reviewIntentCarryByAllocation({root:process.cwd(),sheet:data,journal:reviewIntentJournal}),pendingIntentByBeat=reviewPendingIntentCarryByAllocation({root:process.cwd(),sheet:data,pending:pendingIntent});
 // FIX (2026-07-29, user-directed -- "fix the convergence... dynamically"): the prior version only
 // deduped the PRIMARY pick across beats; comparison slots deliberately repeated the same top-ranked
 // generic candidates (comment: "applying uniqueness to every comparison exhausted the pool and
@@ -133,7 +133,7 @@ for(const [name,record] of Object.entries(data.items)){
   }
   const basePicks = pool.slice(0, limit).map(candidate=>candidate.id);
   const picks = mergeReviewIntentShortlist({
-    baseIds:basePicks, intendedIds:reviewIntentByBeat.get(name)||[], eligibleIds:deduped.map(candidate=>candidate.id),
+    baseIds:basePicks, intendedIds:[...new Set([...(reviewIntentByBeat.get(name)||[]),...(pendingIntentByBeat.get(name)||[])])], eligibleIds:deduped.map(candidate=>candidate.id),
     maxWidth:likelyMiss?SHORTLIST_MAX_LIKELY_MISS:SHORTLIST_MAX,
   });
   for(const id of picks) claimedOwners.set(id, [...(claimedOwners.get(id)||[]), {name, position}]);

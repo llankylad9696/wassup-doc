@@ -23,7 +23,7 @@ import {candidateMediaTypeCompatibilityError} from "./lib/candidate_eligibility.
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {CANONICAL_ROOT, findMatches as libraryFindMatches, registerEntry as libraryRegisterEntry, tagsFor as libraryTagsFor, measureLibraryFile} from "./media_library.mjs";
 import {checkFaces} from "./lib/face_check.mjs";
-import {classifyExpansionRequest,EXPANSION_REQUEST_STATE,buildReviewIntentJournalUpdate,readReviewIntentJournal,REVIEW_FRONTIER_INTENT_FILE} from "./lib/review_frontier.mjs";
+import {classifyExpansionRequest,EXPANSION_REQUEST_STATE,buildReviewIntentStateUpdate,readReviewIntentJournal,readReviewPendingIntent,REVIEW_FRONTIER_INTENT_FILE,REVIEW_FRONTIER_PENDING_INTENT_FILE} from "./lib/review_frontier.mjs";
 import {mediaObjectCachePaths, nativeMediaReadPath} from "./lib/media_object_paths.mjs";
 import {validateS15DeficiencySourceRequest} from "./lib/s15_deficiency_successor.mjs";
 import {createSourceQueryTelemetry, sourceQueryDescriptor, validateSourceWorkItem, failSourceQueryContractIdentity} from "./lib/source_query_contract.mjs";
@@ -992,14 +992,14 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
       return JSON.stringify(prior)===JSON.stringify(current);
     } catch { return false; }
   };
-  const reviewIntentFile=path.join(REVIEW,REVIEW_FRONTIER_INTENT_FILE);
+  const reviewIntentFile=path.join(REVIEW,REVIEW_FRONTIER_INTENT_FILE),reviewPendingIntentFile=path.join(REVIEW,REVIEW_FRONTIER_PENDING_INTENT_FILE);
   const priorSelectionFile=path.join(REVIEW,"selections.json"),priorFrontierFile=path.join(REVIEW,"frontier_expansion.json");
   const priorSelections=fs.existsSync(priorSelectionFile)?(()=>{try{return readJson(priorSelectionFile);}catch{return null;}})():null;
   const priorFrontier=fs.existsSync(priorFrontierFile)?(()=>{try{return readJson(priorFrontierFile);}catch{return null;}})():null;
-  const priorReviewIntent=readReviewIntentJournal(reviewIntentFile);
-  if(priorSheet&&/^[a-f0-9]{64}$/i.test(String(priorSheet.batchHash||""))&&(priorSelections||priorFrontier||priorReviewIntent)){
-    const updatedIntent=buildReviewIntentJournalUpdate({root:ROOT,episode:plan.episode,sheet:priorSheet,selections:priorSelections,request:priorFrontier,journal:priorReviewIntent,now:timestamp()});
-    writeJson(reviewIntentFile,updatedIntent);
+  const priorReviewIntent=readReviewIntentJournal(reviewIntentFile),priorPendingIntent=readReviewPendingIntent(reviewPendingIntentFile);
+  if(priorSheet&&/^[a-f0-9]{64}$/i.test(String(priorSheet.batchHash||""))&&(priorSelections||priorFrontier||priorReviewIntent||priorPendingIntent)){
+    const updated=buildReviewIntentStateUpdate({root:ROOT,episode:plan.episode,sheet:priorSheet,selections:priorSelections,request:priorFrontier,journal:priorReviewIntent,pending:priorPendingIntent,now:timestamp()});
+    writeJson(reviewIntentFile,updated.journal); writeJson(reviewPendingIntentFile,updated.pending);
   }
   for(const stale of ["shortlist.json","selections.json","misses.json","review_attestation.json","candidate_failure.json","strip_progress.json","frontier_expansion.json"])fs.rmSync(path.join(REVIEW,stale),{force:true});
   const progressFile=path.join(REVIEW,"candidate_progress.json");
@@ -1947,13 +1947,13 @@ async function materializeStrips() {
   },{globalConcurrency:STRIPS_CONCURRENCY,providerOf:group=>group.provider});
   writeJson(path.join(REVIEW,"candidates.json"), sheet);
   if(!exactMode){
-    const selectionFile=path.join(REVIEW,"selections.json"),frontierFile=path.join(REVIEW,"frontier_expansion.json"),intentFile=path.join(REVIEW,REVIEW_FRONTIER_INTENT_FILE);
+    const selectionFile=path.join(REVIEW,"selections.json"),frontierFile=path.join(REVIEW,"frontier_expansion.json"),intentFile=path.join(REVIEW,REVIEW_FRONTIER_INTENT_FILE),pendingIntentFile=path.join(REVIEW,REVIEW_FRONTIER_PENDING_INTENT_FILE);
     const selections=fs.existsSync(selectionFile)?(()=>{try{return readJson(selectionFile);}catch{return null;}})():null;
     const frontier=fs.existsSync(frontierFile)?(()=>{try{return readJson(frontierFile);}catch{return null;}})():null;
-    const journal=readReviewIntentJournal(intentFile);
-    if(selections||frontier||journal){
-      const updatedIntent=buildReviewIntentJournalUpdate({root:ROOT,episode:sheet.episode,sheet,selections,request:frontier,journal,now:timestamp()});
-      writeJson(intentFile,updatedIntent);
+    const journal=readReviewIntentJournal(intentFile),pending=readReviewPendingIntent(pendingIntentFile);
+    if(selections||frontier||journal||pending){
+      const updated=buildReviewIntentStateUpdate({root:ROOT,episode:sheet.episode,sheet,selections,request:frontier,journal,pending,now:timestamp()});
+      writeJson(intentFile,updated.journal); writeJson(pendingIntentFile,updated.pending);
     }
   }
   fs.rmSync(stripProgressFile,{force:true});

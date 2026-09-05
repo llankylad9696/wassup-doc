@@ -117,7 +117,9 @@ export const MAX_EXPANSION_ROUNDS = Number(process.env.REVIEW_FRONTIER_MAX_ROUND
 export const MAX_REVIEWED_PER_BEAT = Number(process.env.REVIEW_FRONTIER_MAX_PER_BEAT || POLICY.maxReviewedPerBeat);
 export const MAX_NEW_JUDGMENTS = Number(process.env.REVIEW_FRONTIER_MAX_JUDGMENTS || POLICY.maxNewJudgmentsPerRun);
 export const REVIEW_FRONTIER_INTENT_FILE = "review_frontier_intent.json";
+export const REVIEW_FRONTIER_PENDING_INTENT_FILE = "review_frontier_pending_intent.json";
 const REVIEW_FRONTIER_INTENT_KIND = "review-frontier-intent-journal-v1";
+const REVIEW_FRONTIER_PENDING_INTENT_KIND = "review-frontier-pending-intent-v1";
 const SHA256 = /^[a-f0-9]{64}$/i;
 const stableIntent = value => {
   if (Array.isArray(value)) return value.map(stableIntent);
@@ -145,6 +147,23 @@ export function readReviewIntentJournal(file) {
   try { journal = JSON.parse(fs.readFileSync(file, "utf8")); }
   catch (error) { throw new Error(`review intent journal is unreadable: ${error.message}`); }
   return validateReviewIntentJournalShape(journal, {allowMissing:false});
+}
+export function validateReviewPendingIntentShape(pending, {allowMissing=true}={}) {
+  if (pending == null) {
+    if (allowMissing) return null;
+    throw new Error("review pending intent is structurally invalid: expected an object");
+  }
+  if (typeof pending !== "object" || Array.isArray(pending) || pending.schemaVersion !== 1 || pending.kind !== REVIEW_FRONTIER_PENDING_INTENT_KIND || !Array.isArray(pending.entries)) {
+    throw new Error("review pending intent is structurally invalid: expected schemaVersion=1, kind=review-frontier-pending-intent-v1, entries=[]");
+  }
+  return pending;
+}
+export function readReviewPendingIntent(file) {
+  if (!fs.existsSync(file)) return null;
+  let pending;
+  try { pending = JSON.parse(fs.readFileSync(file, "utf8")); }
+  catch (error) { throw new Error(`review pending intent is unreadable: ${error.message}`); }
+  return validateReviewPendingIntentShape(pending, {allowMissing:false});
 }
 const recordIntentSnapshot = record => stableIntent({
   schemaVersion: 1,
@@ -206,7 +225,8 @@ function boundIntentPair({root, sheet, allocationId, candidateId, requireMateria
   if (artifact === base || !artifact.startsWith(`${base}${path.sep}`) || !fs.existsSync(artifact) || !fs.statSync(artifact).isFile() || fileSha256Intent(artifact) !== artifactSha256) {
     return {ok:false, reason:"artifact-drift", record, candidate, recordSha256, candidateSha256};
   }
-  const sourceCandidate = cleanIntent(candidate.downloadUrl || candidate.previewUrl);
+  const imageLike = new Set(["image","document"]).has(cleanIntent(candidate.mediaType).toLowerCase());
+  const sourceCandidate = cleanIntent(imageLike ? (candidate.previewUrl || candidate.downloadUrl) : (candidate.downloadUrl || candidate.previewUrl));
   if (sourceCandidate && !/^https?:/i.test(sourceCandidate)) {
     try {
       const sourcePath = sourceCandidate.startsWith("file:") ? new URL(sourceCandidate).pathname.replace(/^\/([A-Za-z]:)/, "$1") : sourceCandidate;
@@ -216,11 +236,25 @@ function boundIntentPair({root, sheet, allocationId, candidateId, requireMateria
   }
   return {ok:true, record, candidate, recordSha256, candidateSha256, sourceSha256, artifactSha256, artifactPath:normIntent(path.relative(root, artifact))};
 }
-export function buildReviewIntentJournalUpdate({root=process.cwd(), episode="", sheet={}, selections=null, request=null, journal=null, now=new Date().toISOString()}={}) {
+function validateBoundReviewIntentRow(row) {
+  if (!SHA256.test(String(row?.intentSha256 || "")) || intentRowHash(row) !== lowerIntent(row.intentSha256)) throw new Error("review intent journal entry integrity check failed");
+  if (!/^EP\d{3,}$/.test(String(row?.episode || "").toUpperCase()) || !cleanIntent(row?.allocationId) || !cleanIntent(row?.candidateId) || !SHA256.test(String(row?.recordSha256 || "")) || !SHA256.test(String(row?.candidateSha256 || "")) || !SHA256.test(String(row?.sourceSha256 || "")) || !SHA256.test(String(row?.artifactSha256 || "")) || !cleanIntent(row?.artifactPath) || !SHA256.test(String(row?.originBatchHash || ""))) throw new Error("review intent journal contains a non-bound entry");
+  if (row?.originRequestSha256 != null && !SHA256.test(String(row.originRequestSha256))) throw new Error("review intent journal request identity is invalid");
+  return row;
+}
+function validatePendingReviewIntentRow(row) {
+  if (!SHA256.test(String(row?.intentSha256 || "")) || intentRowHash(row) !== lowerIntent(row.intentSha256)) throw new Error("review pending intent entry integrity check failed");
+  if (row?.schemaVersion !== 1 || row?.bindingState !== "materialization-required" || !/^EP\d{3,}$/.test(String(row?.episode || "").toUpperCase()) || !cleanIntent(row?.allocationId) || !cleanIntent(row?.candidateId) || !SHA256.test(String(row?.recordSha256 || "")) || !SHA256.test(String(row?.candidateSha256 || "")) || !SHA256.test(String(row?.originBatchHash || "")) || !SHA256.test(String(row?.originRequestSha256 || ""))) throw new Error("review pending intent entry identity is invalid");
+  if (row?.sourceSha256 !== null || row?.artifactSha256 !== null || row?.artifactPath !== null) throw new Error("review pending intent must carry explicit null source/artifact bindings");
+  const allowed = new Set(["schemaVersion","bindingState","episode","allocationId","candidateId","recordSha256","candidateSha256","sourceSha256","artifactSha256","artifactPath","originBatchHash","originRequestSha256","capturedAt","intentSha256"]);
+  if (Object.keys(row || {}).some(key => !allowed.has(key))) throw new Error("review pending intent contains non-identity authority fields");
+  return row;
+}
+export function buildReviewIntentJournalUpdate({root=process.cwd(), episode="", sheet={}, selections=null, request=null, journal=null, now=new Date().toISOString(), skipUnmaterializedFrontier=false}={}) {
   const normalizedEpisode = String(episode || sheet?.episode || "").toUpperCase();
   if (!/^EP\d{3,}$/.test(normalizedEpisode) || String(sheet?.episode || "").toUpperCase() !== normalizedEpisode || !SHA256.test(String(sheet?.batchHash || ""))) throw new Error("review intent journal requires an exact current episode/candidate batch");
   const prior = validateReviewIntentJournalShape(journal) || {schemaVersion:1,kind:REVIEW_FRONTIER_INTENT_KIND,entries:[]};
-  for (const row of prior.entries) if (!SHA256.test(String(row?.intentSha256 || "")) || intentRowHash(row) !== lowerIntent(row.intentSha256)) throw new Error("review intent journal entry integrity check failed");
+  for (const row of prior.entries) validateBoundReviewIntentRow(row);
   const requested = request ? classifyExpansionRequest({request,batchHash:sheet.batchHash,episode:normalizedEpisode}) : {state:EXPANSION_REQUEST_STATE.STALE};
   if (requested.state === EXPANSION_REQUEST_STATE.INVALID_CURRENT) throw new Error(`review intent journal refuses invalid current frontier: ${requested.reason || "invalid"}`);
   const pairs = new Map();
@@ -246,6 +280,7 @@ export function buildReviewIntentJournalUpdate({root=process.cwd(), episode="", 
     const bound = boundIntentPair({root,sheet,allocationId:pair.allocationId,candidateId:pair.candidateId,requireMaterialized:true});
     if (bound.ok && pair.verdictArtifactHashes && [...pair.verdictArtifactHashes].some(hash => hash !== bound.artifactSha256)) throw new Error(`review intent journal refuses stale verdict artifact identity for ${pair.allocationId}/${pair.candidateId}`);
     if (!bound.ok) {
+      if (skipUnmaterializedFrontier && pair.sources.has("frontier-request") && bound.reason === "materialization-required" && bound.record && bound.candidate) continue;
       if (pair.sources.has("frontier-request") || bound.reason === "materialization-required") throw new Error(`MATERIALIZATION_REQUIRED ${pair.allocationId}/${pair.candidateId}: ${bound.reason}`);
       continue;
     }
@@ -258,13 +293,70 @@ export function buildReviewIntentJournalUpdate({root=process.cwd(), episode="", 
   for (const row of additions) if (!seen.has(row.intentSha256)) { seen.add(row.intentSha256); entries.push(row); }
   return stableIntent({...prior,schemaVersion:1,kind:"review-frontier-intent-journal-v1",entries,updatedAt:now});
 }
+export function buildReviewIntentStateUpdate({root=process.cwd(),episode="",sheet={},selections=null,request=null,journal=null,pending=null,now=new Date().toISOString()}={}) {
+  const normalizedEpisode=String(episode||sheet?.episode||"").toUpperCase();
+  if(!/^EP\d{3,}$/.test(normalizedEpisode)||String(sheet?.episode||"").toUpperCase()!==normalizedEpisode||!SHA256.test(String(sheet?.batchHash||""))) throw new Error("review intent state requires an exact current episode/candidate batch");
+  const priorPending=validateReviewPendingIntentShape(pending)||{schemaVersion:1,kind:REVIEW_FRONTIER_PENDING_INTENT_KIND,entries:[]};
+  for(const row of priorPending.entries) validatePendingReviewIntentRow(row);
+  const requested=request?classifyExpansionRequest({request,batchHash:sheet.batchHash,episode:normalizedEpisode}):{state:EXPANSION_REQUEST_STATE.STALE};
+  if(requested.state===EXPANSION_REQUEST_STATE.INVALID_CURRENT) throw new Error(`review pending intent refuses invalid current frontier: ${requested.reason||"invalid"}`);
+  const keepPending=[]; const promotions=[];
+  for(const row of priorPending.entries){
+    if(String(row.episode||"").toUpperCase()!==normalizedEpisode) continue;
+    const bound=boundIntentPair({root,sheet,allocationId:row.allocationId,candidateId:row.candidateId,requireMaterialized:false});
+    if(!bound.record||!bound.candidate||bound.recordSha256!==lowerIntent(row.recordSha256)||bound.candidateSha256!==lowerIntent(row.candidateSha256)) continue;
+    if(bound.ok) promotions.push({row,bound});
+    else if(bound.reason==="unmaterialized") keepPending.push(row);
+    else throw new Error(`review pending intent exact binding failed for ${row.allocationId}/${row.candidateId}: ${bound.reason}`);
+  }
+  if(requested.state===EXPANSION_REQUEST_STATE.CURRENT){
+    const requestSha256=intentHash(request);
+    const seenPairs=new Set();
+    for(const item of request.pairs){
+      const allocationId=cleanIntent(item?.name||item?.allocationId),candidateId=cleanIntent(item?.candidateId),key=`${allocationId}\u0000${candidateId}`;
+      if(!allocationId||!candidateId||seenPairs.has(key)) { if(!allocationId||!candidateId) throw new Error("review pending intent refuses malformed current frontier pair"); else continue; }
+      seenPairs.add(key);
+      const bound=boundIntentPair({root,sheet,allocationId,candidateId,requireMaterialized:false});
+      if(!bound.record||!bound.candidate) throw new Error(`review pending intent refuses foreign current frontier pair ${allocationId}/${candidateId}`);
+      if(bound.ok) continue;
+      if(bound.reason!=="unmaterialized") throw new Error(`review pending intent refuses ${allocationId}/${candidateId}: ${bound.reason}`);
+      const row=stableIntent({schemaVersion:1,bindingState:"materialization-required",episode:normalizedEpisode,allocationId,candidateId,recordSha256:bound.recordSha256,candidateSha256:bound.candidateSha256,sourceSha256:null,artifactSha256:null,artifactPath:null,originBatchHash:lowerIntent(sheet.batchHash),originRequestSha256:requestSha256,capturedAt:now});
+      row.intentSha256=intentRowHash(row); keepPending.push(row);
+    }
+  }
+  let updatedJournal=buildReviewIntentJournalUpdate({root,episode:normalizedEpisode,sheet,selections,request,journal,now,skipUnmaterializedFrontier:true});
+  const journalEntries=[...updatedJournal.entries];
+  const boundKeys=new Set(journalEntries.map(row=>`${row.allocationId}\u0000${row.candidateId}\u0000${lowerIntent(row.sourceSha256)}\u0000${lowerIntent(row.artifactSha256)}`));
+  for(const {row,bound} of promotions){
+    const key=`${row.allocationId}\u0000${row.candidateId}\u0000${bound.sourceSha256}\u0000${bound.artifactSha256}`; if(boundKeys.has(key)) continue;
+    const promoted=stableIntent({schemaVersion:1,episode:normalizedEpisode,allocationId:row.allocationId,candidateId:row.candidateId,recordSha256:bound.recordSha256,candidateSha256:bound.candidateSha256,sourceSha256:bound.sourceSha256,artifactSha256:bound.artifactSha256,artifactPath:bound.artifactPath,originBatchHash:lowerIntent(row.originBatchHash),originRequestSha256:lowerIntent(row.originRequestSha256),capturedFrom:["pending-intent"],capturedAt:now});
+    promoted.intentSha256=intentRowHash(promoted); journalEntries.push(promoted); boundKeys.add(key);
+  }
+  const pendingEntries=[]; const pendingSeen=new Set();
+  for(const row of keepPending){ const key=lowerIntent(row.intentSha256); if(!pendingSeen.has(key)){pendingSeen.add(key);pendingEntries.push(row);} }
+  updatedJournal=stableIntent({...updatedJournal,schemaVersion:1,kind:REVIEW_FRONTIER_INTENT_KIND,entries:journalEntries,updatedAt:now});
+  const updatedPending=stableIntent({schemaVersion:1,kind:REVIEW_FRONTIER_PENDING_INTENT_KIND,entries:pendingEntries,updatedAt:now});
+  return {journal:updatedJournal,pending:updatedPending};
+}
+export function reviewPendingIntentCarryByAllocation({root=process.cwd(),sheet={},pending=null}={}) {
+  const result=new Map(); const current=validateReviewPendingIntentShape(pending); if(!current) return result;
+  const episode=String(sheet?.episode||"").toUpperCase();
+  for(const row of current.entries){ validatePendingReviewIntentRow(row); if(String(row.episode||"").toUpperCase()!==episode) continue;
+    const bound=boundIntentPair({root,sheet,allocationId:row.allocationId,candidateId:row.candidateId,requireMaterialized:false});
+    if(!bound.record||!bound.candidate||bound.recordSha256!==lowerIntent(row.recordSha256)||bound.candidateSha256!==lowerIntent(row.candidateSha256)) continue;
+    if(!bound.ok&&bound.reason!=="unmaterialized") throw new Error(`pending review intent exact binding failed for ${row.allocationId}/${row.candidateId}: ${bound.reason}`);
+    const ids=result.get(row.allocationId)||[]; if(!ids.includes(row.candidateId)) ids.push(row.candidateId); result.set(row.allocationId,ids);
+  }
+  for(const [allocationId,ids] of result) if(ids.length>MAX_REVIEWED_PER_BEAT) throw new Error(`pending review intent for ${allocationId} exceeds the existing ${MAX_REVIEWED_PER_BEAT}-candidate adaptive review ceiling`);
+  return result;
+}
 export function reviewIntentCarryByAllocation({root=process.cwd(),sheet={},journal=null}={}) {
   const result = new Map();
   const currentJournal = validateReviewIntentJournalShape(journal);
   if (!currentJournal) return result;
   const episode = String(sheet?.episode || "").toUpperCase();
   for (const row of currentJournal.entries) {
-    if (!SHA256.test(String(row?.intentSha256 || "")) || intentRowHash(row) !== lowerIntent(row.intentSha256)) throw new Error("review intent journal entry integrity check failed");
+    validateBoundReviewIntentRow(row);
     if (String(row?.episode || "").toUpperCase() !== episode || !row?.allocationId || !row?.candidateId) continue;
     const bound = boundIntentPair({root,sheet,allocationId:row.allocationId,candidateId:row.candidateId,requireMaterialized:false});
     if (!bound.record || !bound.candidate || bound.recordSha256 !== lowerIntent(row.recordSha256) || bound.candidateSha256 !== lowerIntent(row.candidateSha256)) continue;
