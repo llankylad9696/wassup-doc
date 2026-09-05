@@ -1060,6 +1060,16 @@ check("cross-batch reuse cap is enforced before global assignment, with current 
   const replaced = buildReservedReuseOwners(prior, ["old_a", "old_b"]);
   assert.equal(assignGlobally(graph, { reservedReuseOwners: replaced }).status, "SEMANTIC_PASS_GRAPH_FEASIBLE",
     "owners represented by the current review checkpoint are excluded exactly as the verifier does");
+
+  const staleSelfReservation = buildReservedReuseOwners([
+    { name: "beat_00", candidateId: "shared", fileSha256: "sha256:reserved" },
+    { name: "old_a", candidateId: "old_a", fileSha256: "sha256:reserved" },
+    { name: "old_b", candidateId: "old_b", fileSha256: "sha256:reserved" },
+  ], []);
+  assert.equal(assignGlobally(graph, { reservedReuseOwners: staleSelfReservation }).status, "SEMANTIC_PASS_GRAPH_FEASIBLE",
+    "a historical row for the same current allocation is replaceable and must not consume a fourth reuse slot");
+  assert.equal(assignPartial(graph, { reservedReuseOwners: staleSelfReservation }).selections[0].assetId, "shared",
+    "partial assignment must apply the same current-owner replacement rule as the final solver");
 });
 
 check("the selected candidate's own tier is reported, not the beat pool's best", () => {
