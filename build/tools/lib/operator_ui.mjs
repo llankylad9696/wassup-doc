@@ -17,43 +17,89 @@ const safeRelativePath = value => {
   return relative;
 };
 
+function boundCurrentFile(root, relative, expectedSha256) {
+  const normalized = safeRelativePath(relative), expected = String(expectedSha256 || "").toLowerCase();
+  if (!normalized || !SHA256_RE.test(expected)) return {ok: false, path: normalized, reason: "binding is missing or malformed"};
+  try {
+    const rootReal = fs.realpathSync(path.resolve(root));
+    const target = path.resolve(root, ...normalized.split("/"));
+    const targetReal = fs.realpathSync(target);
+    if (targetReal !== rootReal && !targetReal.startsWith(`${rootReal}${path.sep}`)) return {ok: false, path: normalized, reason: "binding resolves outside the workspace"};
+    if (!fs.statSync(targetReal).isFile()) return {ok: false, path: normalized, reason: "bound path is not a file"};
+    const bytes = fs.readFileSync(targetReal), actual = shaBytes(bytes);
+    return {ok: actual === expected, path: normalized, expectedSha256: expected, actualSha256: actual, bytes, reason: actual === expected ? null : "bound bytes changed"};
+  } catch {
+    return {ok: false, path: normalized, reason: "bound file is missing or unreadable"};
+  }
+}
+
 function projectJobQuality(root, job) {
   const finalPath = safeRelativePath(job?.completion?.finalMp4);
   const finalSha256 = String(job?.completion?.finalMp4Sha256 || "").toLowerCase();
   const episode = String(job?.episode || "").trim();
   if (!finalPath || !SHA256_RE.test(finalSha256) || !/^EP\d{3,}$/i.test(episode)) return null;
   const base = {final: {path: finalPath, sha256: finalSha256}, status: "MISSING", packet: null, probe: null, audio: null, contactSheet: null, failures: []};
-  const packetRelative = `build/media_qa/${episode}/qa_packet.json`;
-  const packetFile = path.join(root, ...packetRelative.split("/"));
-  if (!fs.existsSync(packetFile) || !fs.statSync(packetFile).isFile()) return {...base, failures: ["media QA packet is missing"]};
-  let packet;
-  try { packet = JSON.parse(fs.readFileSync(packetFile, "utf8").replace(/^\uFEFF/, "")); }
-  catch { return {...base, status: "INVALID", failures: ["media QA packet is malformed"]}; }
+  const finalPassFile = path.join(root, "build", "final_media_pass.json");
+  if (!fs.existsSync(finalPassFile) || !fs.statSync(finalPassFile).isFile()) return {...base, failures: ["final media pass is missing"]};
+  let mediaPass;
+  try { mediaPass = JSON.parse(fs.readFileSync(finalPassFile, "utf8").replace(/^\uFEFF/, "")); }
+  catch { return {...base, status: "INVALID", failures: ["final media pass is malformed"]}; }
   const failures = [];
-  const packetFinalPath = safeRelativePath(packet?.final?.path), packetFinalSha256 = String(packet?.final?.sha256 || "").toLowerCase();
-  if (String(packet?.episode || "").toUpperCase() !== episode.toUpperCase()) failures.push("media QA episode is foreign");
-  if (packetFinalPath !== finalPath || packetFinalSha256 !== finalSha256) failures.push("media QA final binding does not match the completed job");
-  let contactSheet = null;
-  const contactPath = safeRelativePath(packet?.visualSamples?.contactSheet), contactSha256 = String(packet?.visualSamples?.contactSheetSha256 || "").toLowerCase();
-  if (contactPath || contactSha256) {
-    const ext = path.extname(contactPath || "").toLowerCase();
-    const contactFile = contactPath ? path.resolve(root, ...contactPath.split("/")) : null;
-    const rootPath = path.resolve(root);
-    if (!contactPath || !SHA256_RE.test(contactSha256) || ![".jpg", ".jpeg", ".png"].includes(ext) || !contactFile || (contactFile !== rootPath && !contactFile.startsWith(`${rootPath}${path.sep}`)) || !fs.existsSync(contactFile) || !fs.statSync(contactFile).isFile() || shaBytes(fs.readFileSync(contactFile)) !== contactSha256) {
-      failures.push("media QA contact sheet is missing, stale, or unsafe");
-    } else contactSheet = {path: contactPath, sha256: contactSha256};
+  const passFinalPath = safeRelativePath(mediaPass?.final), passFinalSha256 = String(mediaPass?.finalSha256 || "").toLowerCase();
+  if (mediaPass?.schemaVersion !== 1 || String(mediaPass?.episode || "").toUpperCase() !== episode.toUpperCase()) failures.push("final media pass is foreign or malformed");
+  if (passFinalPath !== finalPath || passFinalSha256 !== finalSha256) failures.push("final media pass does not match the completed job final binding");
+  const finalBinding = boundCurrentFile(root, passFinalPath, passFinalSha256);
+  if (!finalBinding.ok) failures.push(`current final media does not match final media pass: ${finalBinding.reason}`);
+
+  const packetPath = safeRelativePath(mediaPass?.mediaQa?.packet), packetSha256 = String(mediaPass?.mediaQa?.packetSha256 || "").toLowerCase();
+  const dashboardPath = safeRelativePath(mediaPass?.mediaQa?.dashboard), dashboardSha256 = String(mediaPass?.mediaQa?.dashboardSha256 || "").toLowerCase();
+  const contactPath = safeRelativePath(mediaPass?.mediaQa?.contactSheet), contactSha256 = String(mediaPass?.mediaQa?.contactSheetSha256 || "").toLowerCase();
+  const packetBinding = boundCurrentFile(root, packetPath, packetSha256);
+  const dashboardBinding = boundCurrentFile(root, dashboardPath, dashboardSha256);
+  const contactBinding = boundCurrentFile(root, contactPath, contactSha256);
+  if (!packetBinding.ok) failures.push(`media QA packet does not match final media pass: ${packetBinding.reason}`);
+  if (!dashboardBinding.ok) failures.push(`media QA dashboard does not match final media pass: ${dashboardBinding.reason}`);
+  if (!contactBinding.ok) failures.push(`media QA contact sheet does not match final media pass: ${contactBinding.reason}`);
+  const mixPath = safeRelativePath(mediaPass?.audio?.mixAttestation), mixSha256 = String(mediaPass?.audio?.mixAttestationSha256 || "").toLowerCase();
+  const musicPath = safeRelativePath(mediaPass?.audio?.musicManifest), musicSha256 = String(mediaPass?.audio?.musicManifestSha256 || "").toLowerCase();
+  const sfxPath = safeRelativePath(mediaPass?.audio?.sfxManifest), sfxSha256 = String(mediaPass?.audio?.sfxManifestSha256 || "").toLowerCase();
+  const mixBinding = boundCurrentFile(root, mixPath, mixSha256), musicBinding = boundCurrentFile(root, musicPath, musicSha256), sfxBinding = boundCurrentFile(root, sfxPath, sfxSha256);
+  if (!mixBinding.ok) failures.push(`audio mix attestation does not match final media pass: ${mixBinding.reason}`);
+  if (!musicBinding.ok) failures.push(`music manifest does not match final media pass: ${musicBinding.reason}`);
+  if (!sfxBinding.ok) failures.push(`SFX manifest does not match final media pass: ${sfxBinding.reason}`);
+  if (mixBinding.ok) {
+    try {
+      const mix = JSON.parse(mixBinding.bytes.toString("utf8").replace(/^\uFEFF/, ""));
+      if (mix.schemaVersion !== 1 || String(mix.episode || "").toUpperCase() !== episode.toUpperCase() || mix.outputSha256 !== passFinalSha256 || safeRelativePath(mix.musicManifest) !== musicPath || String(mix.musicManifestSha256 || "").toLowerCase() !== musicSha256 || safeRelativePath(mix.sfxManifest) !== sfxPath || String(mix.sfxManifestSha256 || "").toLowerCase() !== sfxSha256) failures.push("audio mix attestation does not bind the current final and manifests");
+      for (const row of Array.isArray(mix.files) ? mix.files : []) { const source = boundCurrentFile(root, row?.path, row?.sha256); if (!source.ok) failures.push(`audio source proof does not match mix attestation: ${source.reason}`); }
+    } catch { failures.push("audio mix attestation is malformed"); }
   }
+
+  let packet = null;
+  if (packetBinding.ok) {
+    try { packet = JSON.parse(packetBinding.bytes.toString("utf8").replace(/^\uFEFF/, "")); }
+    catch { failures.push("media QA packet is malformed"); }
+  }
+  if (packet) {
+    if (packet.schemaVersion !== 1 || packet.status !== "PASS" || String(packet.episode || "").toUpperCase() !== episode.toUpperCase()) failures.push("media QA packet status or episode is invalid");
+    if (mediaPass?.runId && packet.runId !== mediaPass.runId) failures.push("media QA packet run identity does not match final media pass");
+    const packetFinalPath = safeRelativePath(packet?.final?.path), packetFinalSha256 = String(packet?.final?.sha256 || "").toLowerCase();
+    if (packetFinalPath !== passFinalPath || packetFinalSha256 !== passFinalSha256) failures.push("media QA packet final binding does not match final media pass");
+    const packetContactPath = safeRelativePath(packet?.visualSamples?.contactSheet), packetContactSha256 = String(packet?.visualSamples?.contactSheetSha256 || "").toLowerCase();
+    if (packetContactPath !== contactPath || packetContactSha256 !== contactSha256) failures.push("media QA packet contact-sheet binding does not match final media pass");
+    if (packet?.audio?.clippingRisk !== false || !Number.isFinite(packet?.audio?.integratedLufs) || !Number.isFinite(packet?.audio?.truePeakDbfs)) failures.push("media QA audio proof is incomplete or clipped");
+  }
+  if (failures.length) return {...base, status: "INVALID", failures};
   return {
     ...base,
-    status: failures.length ? "INVALID" : String(packet?.status || "UNKNOWN"),
-    packet: {path: packetRelative, sha256: shaBytes(fs.readFileSync(packetFile))},
+    status: "PASS",
+    packet: {path: packetPath, sha256: packetSha256},
     probe: packet?.probe && typeof packet.probe === "object" ? {durationSeconds: Number.isFinite(Number(packet.probe.durationSeconds)) ? Number(packet.probe.durationSeconds) : null, formatName: packet.probe.formatName || null, videoStreamCount: Number(packet.probe.videoStreamCount ?? 0), audioStreamCount: Number(packet.probe.audioStreamCount ?? 0)} : null,
-    audio: packet?.audio && typeof packet.audio === "object" ? {clippingRisk: packet.audio.clippingRisk === true, integratedLufs: Number.isFinite(Number(packet.audio.integratedLufs)) ? Number(packet.audio.integratedLufs) : null, truePeakDbfs: Number.isFinite(Number(packet.audio.truePeakDbfs)) ? Number(packet.audio.truePeakDbfs) : null} : null,
-    contactSheet,
-    failures,
+    audio: {clippingRisk: false, integratedLufs: packet.audio.integratedLufs, truePeakDbfs: packet.audio.truePeakDbfs},
+    contactSheet: {path: contactPath, sha256: contactSha256},
+    failures: [],
   };
 }
-
 function unfinishedJobs(snapshot) {
   return (snapshot?.jobs || []).filter(job => job.location !== "completed" && job.status !== "completed");
 }
@@ -161,7 +207,7 @@ export function operatorUiHtml({adoptionEnabled = false} = {}) {
 <script>
 let state = null;
 const byId = id => document.getElementById(id);
-const text = (node, value) => { node.textContent = value == null ? "—" : String(value); };
+const text = (node, value) => { node.textContent = value == null ? "â€”" : String(value); };
 function renderJobs(rows) {
   const host = byId("jobs"); host.replaceChildren();
   const table = document.createElement("table"), head = document.createElement("thead"), body = document.createElement("tbody");
@@ -175,7 +221,7 @@ function renderJobs(rows) {
     const qualityCell=document.createElement("td"), quality=(state.qualityByJob||{})[row.jobId];
     if(row.completion?.finalMp4){const final=document.createElement("span");final.className="quality-line";text(final,"Final: "+row.completion.finalMp4);qualityCell.append(final);}
     if(quality){
-      const qa=document.createElement("span");qa.className="quality-line";const parts=["QA: "+quality.status];if(quality.probe?.durationSeconds!=null)parts.push(quality.probe.durationSeconds+"s");if(quality.audio?.integratedLufs!=null)parts.push(quality.audio.integratedLufs+" LUFS");if(quality.audio?.truePeakDbfs!=null)parts.push(quality.audio.truePeakDbfs+" dBTP");if(quality.audio)parts.push("clipping "+(quality.audio.clippingRisk?"risk":"clear"));text(qa,parts.join(" · "));qualityCell.append(qa);
+      const qa=document.createElement("span");qa.className="quality-line";const parts=["QA: "+quality.status];if(quality.probe?.durationSeconds!=null)parts.push(quality.probe.durationSeconds+"s");if(quality.audio?.integratedLufs!=null)parts.push(quality.audio.integratedLufs+" LUFS");if(quality.audio?.truePeakDbfs!=null)parts.push(quality.audio.truePeakDbfs+" dBTP");if(quality.audio)parts.push("clipping "+(quality.audio.clippingRisk?"risk":"clear"));text(qa,parts.join(" Â· "));qualityCell.append(qa);
       if(quality.failures?.length){const detail=document.createElement("span");detail.className="quality-line muted";text(detail,quality.failures.join("; "));qualityCell.append(detail);}
       if(quality.contactSheet){const image=document.createElement("img");image.className="quality-preview";image.alt="Media QA contact sheet for "+String(row.episode||row.jobId||"job");image.loading="lazy";image.src="/api/quality-preview?jobId="+encodeURIComponent(row.jobId);qualityCell.append(image);}
     }
@@ -188,8 +234,8 @@ function render() {
   const goal = byId("goal"); goal.replaceChildren();
   const badge=document.createElement("span"); badge.className="pill "+(state.goal.complete?"ok":"bad"); text(badge,state.goal.status); goal.append(badge);
   const p=document.createElement("p"); p.className="muted"; text(p,"First unmet: "+(state.goal.firstUnmet||"none")); goal.append(p);
-  const profile=state.profilePack||{}; text(byId("profile"), "Workspace: "+(profile.workspace&&profile.workspace.valid?"valid":"not initialized/invalid")+" · real canary: "+((profile.realCanary&&profile.realCanary.status)||"NOT_YET_PROVEN"));
-  const perf=state.performanceLearning||{}; text(byId("performance"), "Status: "+(perf.status||"NO_EVIDENCE")+(perf.sample?" · mature videos: "+(perf.sample.matureVideos||0):""));
+  const profile=state.profilePack||{}; text(byId("profile"), "Workspace: "+(profile.workspace&&profile.workspace.valid?"valid":"not initialized/invalid")+" Â· real canary: "+((profile.realCanary&&profile.realCanary.status)||"NOT_YET_PROVEN"));
+  const perf=state.performanceLearning||{}; text(byId("performance"), "Status: "+(perf.status||"NO_EVIDENCE")+(perf.sample?" Â· mature videos: "+(perf.sample.matureVideos||0):""));
   text(byId("actionStatus"), state.actions.enabled?"Actions enabled for the sole unfinished canonical job.":state.actions.reason);
   byId("runOnce").disabled=!state.actions.enabled; byId("refreshCursor").disabled=!state.actions.enabled; byId("adopt").disabled=${adoptionEnabled ? "false" : "true"};
   text(byId("adoptionStatus"), ${adoptionEnabled ? '"Deterministic acceptance has armed this control."' : `"Interactive adoption is disabled. Run npm run operator:ui:accept after exact ${OPERATOR_REAL_CHANNEL} ${OPERATOR_REAL_EPISODE} proof is complete."`});
