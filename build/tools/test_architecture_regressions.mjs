@@ -341,6 +341,7 @@ const excerptPolicy=JSON.parse(read("build/config/credited_excerpt_policy.json")
 assert.equal(excerptPolicy.maximumClipSeconds,6);assert.equal(excerptPolicy.discovery.automatedYouTubeAudiovisualDownload,false);
 assert(excerptPolicy.allowedRightsBasis.includes("legal-reviewed-editorial-excerpt")&&excerptPolicy.rightsBasisRequiringLegalReviewId.includes("legal-reviewed-editorial-excerpt"),"editorial excerpt can bypass an external legal-review record");
 for(const source of [excerptRegister,excerptGate,libraryReview])assert(/credit(?:Text|edExcerpt|EntireExcerpt|sourceCredit)/.test(source),"credited excerpt provenance/overlay contract is not end-to-end");
+assert(libraryReview.includes('reviewerRole:"independent-media-critic"'),"owned-library verified-miss evidence must stamp the independent-media-critic role consumed by media_census");
 
 const youtubePolicy=JSON.parse(read("build/config/youtube_transformative_policy.json"));
 assert.equal(youtubePolicy.maximumClipSeconds,9);
