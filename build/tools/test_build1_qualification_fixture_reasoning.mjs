@@ -207,10 +207,68 @@ assert.deepEqual(sfxPlan.cues, [], "qualification S20 must take the canonical ze
 assert.equal(validateSfxPlan(sfxPlan, root).cues, 0, "qualification S20 plan must validate with zero generated cues");
 assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S19", workflowStep: "author-generated-sfx-plan-if-needed", allowedArtifacts: ["build/sfx_generation_plan.json"], inputEvidence: s20Evidence}}), /outside the exact S20 fixture identity/, "S20 fixture authoring cannot be replayed under another stage");
 assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S20", workflowStep: "author-generated-sfx-plan-if-needed", allowedArtifacts: ["build/sfx_generation_plan.json"], inputEvidence: s20Evidence.map((row, index) => index === 1 ? {...row, sha256: "0".repeat(64)} : row)}}), /exact current S20 input-evidence binding/, "S20 fixture authoring must reject stale declared inputs");
+const storyboardScaffold = putJson("build/storyboard/outer_supervisor_scaffold.json", {
+  episode,
+  durationSec: 8,
+  beats: [
+    {id: "hook-shot", scriptBeatId: "hook", type: "stock", timelineStartSec: 0, timelineEndSec: 4},
+    {id: "detail-shot", scriptBeatId: "detail", type: "stock", timelineStartSec: 4, timelineEndSec: 8},
+  ],
+  audioAllocations: [],
+  pacingPlan: {source: "deterministic-scaffold"},
+});
+putJson("build/storyboard/outer_supervisor_editorial_scaffold.json", {schemaVersion: 1, kind: "editorial-authoring-scaffold", itemScenes: {itemNumbers: []}});
+putJson("build/media_plan.json", {schemaVersion: 1, episode});
+putJson("assets/history/history_manifest.json", {schemaVersion: 1, episode, assets: []});
+putJson("assets/audio/music/music_manifest.json", {schemaVersion: 2, episode, cues: [{id: "silence"}]});
+putJson("assets/audio/sfx/generated_sfx_manifest.json", {schemaVersion: 1, episode, cues: []});
+put("production/AUDIENCE_STYLE.md", "synthetic qualification audience style\n");
+put("production/BRAND_SYSTEM.md", "synthetic qualification brand system\n");
+putJson("production/FORMAT_DNA.json", {schemaVersion: 1, syntheticQualification: true});
+putJson("build/config/storyboard_intelligence.json", JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "storyboard_intelligence.json"), "utf8")));
+const s21Inputs = [
+  "build/storyboard/outer_supervisor_scaffold.json",
+  "build/storyboard/outer_supervisor_editorial_scaffold.json",
+  "build/storyboard/outer_supervisor_revision.json",
+  "build/storyboard/outer_supervisor_review.json",
+  "build/storyboard/media_census.json",
+  "build/media_plan.json",
+  "assets/history/history_manifest.json",
+  "assets/audio/music/music_manifest.json",
+  "assets/audio/sfx/generated_sfx_manifest.json",
+  `scripts/${episode}/beats.json`,
+  `videos/${episode}/build/transcript/audio.json`,
+  "build/intelligence/channel_profile.json",
+  "production/CHANNEL_PROFILE.md",
+  "production/AUDIENCE_STYLE.md",
+  "production/BRAND_SYSTEM.md",
+  "production/FORMAT_DNA.json",
+  "build/config/storyboard_intelligence.json",
+];
+const s21Evidence = s21Inputs.map(rel => {
+  const file = path.join(root, rel);
+  return fs.existsSync(file)
+    ? {path: rel, sha256: hash(file), exists: true}
+    : {path: rel, sha256: null, exists: false};
+});
+const storyboardResult = build1QualificationFixtureReasoningResult({
+  root, env,
+  task: {...base, stage: "S21", workflowStep: "author-storyboard-revision", allowedArtifacts: ["build/storyboard/outer_supervisor_revision.json"], inputEvidence: s21Evidence},
+});
+assert.equal(storyboardResult.ok, true, "exact first S21 qualification revision authoring must remain hermetic instead of falling through to normal reasoning");
+assert.equal(storyboardResult.launcher, "build1-qualification-fixture");
+assert.equal(storyboardResult.proposal.artifacts.length, 1);
+const storyboardRevision = JSON.parse(storyboardResult.proposal.artifacts[0].content);
+assert.deepEqual(storyboardRevision.storyboard, JSON.parse(fs.readFileSync(storyboardScaffold, "utf8")), "qualification S21 must wrap the exact deterministic scaffold without changing census-bound scene state");
+assert.deepEqual(storyboardRevision.skillsInvoked, ["hyperframes-core", "hyperframes-creative"]);
+assert.deepEqual(storyboardRevision.resolvesFindingIds, [], "first qualification S21 revision has no prior findings to invent");
+assert.match(storyboardRevision.revisionSummary, /deterministic storyboard scaffold/i);
+assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S20", workflowStep: "author-storyboard-revision", allowedArtifacts: ["build/storyboard/outer_supervisor_revision.json"], inputEvidence: s21Evidence}}), /outside the exact S21 fixture identity/, "S21 fixture authoring cannot be replayed under another stage");
+assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S21", workflowStep: "author-storyboard-revision", allowedArtifacts: ["build/storyboard/outer_supervisor_revision.json"], inputEvidence: s21Evidence.map((row, index) => index === 0 ? {...row, sha256: "0".repeat(64)} : row)}}), /exact current S21 input-evidence binding/, "S21 fixture authoring must reject stale deterministic scaffold evidence");
 assert.equal(isAuthorizedBuild1QualificationSyntheticSources({root, env, episode, sources}), true);
 assert.equal(isAuthorizedBuild1QualificationSyntheticSources({root, env: {}, episode, sources}), false, "fixture source protocol cannot escape explicit campaign identity");
 assert.equal(build1QualificationFixtureReasoningResult({root, env: {}, task: {...base, workflowStep: "author-grocery-research-queries", allowedArtifacts: ["x.json"]}}), null);
 assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S07", workflowStep: "author-grocery-research-queries", allowedArtifacts: ["x.json"]}}), /outside the exact S06 fixture identity/);
 
 fs.rmSync(root, {recursive: true, force: true});
-console.log("build1 qualification fixture reasoning: PASS (credential-free exact S06/S19/S20 authoring, synthetic authority boundary, production fail-closed)");
+console.log("build1 qualification fixture reasoning: PASS (credential-free exact S06/S19/S20/S21 authoring, synthetic authority boundary, production fail-closed)");

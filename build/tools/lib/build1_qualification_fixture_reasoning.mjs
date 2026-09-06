@@ -217,12 +217,93 @@ function sfxPlanProposal({ task }) {
   return [{ path: artifacts[0], content: `${JSON.stringify(doc, null, 2)}\n` }];
 }
 
+function qualificationS21ContextForTask({root = process.cwd(), env = process.env, task} = {}) {
+  const anyIdentity = [
+    env.BUILD1_QUALIFICATION_CAMPAIGN_ID,
+    env.BUILD1_QUALIFICATION_EPISODE_ID,
+    env.BUILD1_QUALIFICATION_CANONICAL_EPISODE,
+  ].some(value => String(value || "").trim());
+  if (!anyIdentity) return null;
+  const context = resolveQualificationPreflightContext({root, env});
+  if (!context) return null;
+  if (!task || task.episode !== context.canonicalEpisode || task.stage !== "S21" || task.workflowStep !== "author-storyboard-revision") {
+    throw new Error("Build-1 qualification reasoning task is outside the exact S21 fixture identity");
+  }
+  const artifacts = Array.isArray(task.allowedArtifacts) ? task.allowedArtifacts.map(norm) : [];
+  if (artifacts.length !== 1 || artifacts[0] !== "build/storyboard/outer_supervisor_revision.json") {
+    throw new Error("Build-1 qualification S21 may author only build/storyboard/outer_supervisor_revision.json");
+  }
+  const expectedInputs = [
+    "build/storyboard/outer_supervisor_scaffold.json",
+    "build/storyboard/outer_supervisor_editorial_scaffold.json",
+    "build/storyboard/outer_supervisor_revision.json",
+    "build/storyboard/outer_supervisor_review.json",
+    "build/storyboard/media_census.json",
+    "build/media_plan.json",
+    "assets/history/history_manifest.json",
+    "assets/audio/music/music_manifest.json",
+    "assets/audio/sfx/generated_sfx_manifest.json",
+    `scripts/${task.episode}/beats.json`,
+    `videos/${task.episode}/build/transcript/audio.json`,
+    "build/intelligence/channel_profile.json",
+    "production/CHANNEL_PROFILE.md",
+    "production/AUDIENCE_STYLE.md",
+    "production/BRAND_SYSTEM.md",
+    "production/FORMAT_DNA.json",
+    "build/config/storyboard_intelligence.json",
+  ];
+  const evidence = Array.isArray(task.inputEvidence) ? task.inputEvidence : [];
+  if (evidence.length !== expectedInputs.length) {
+    throw new Error("Build-1 qualification S21 requires exact current S21 input-evidence binding");
+  }
+  for (const relative of expectedInputs) {
+    const row = evidence.find(item => norm(item?.path) === relative);
+    const file = path.join(root, relative);
+    const exists = fs.existsSync(file);
+    const currentSha = exists && fs.statSync(file).isFile()
+      ? crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")
+      : exists
+        ? crypto.createHash("sha256").update(JSON.stringify(fs.readdirSync(file).sort())).digest("hex")
+        : null;
+    if (!row || row.exists !== exists || (exists && (!/^[a-f0-9]{64}$/i.test(String(row.sha256 || "")) || row.sha256 !== currentSha)) || (!exists && row.sha256 !== null)) {
+      throw new Error("Build-1 qualification S21 requires exact current S21 input-evidence binding");
+    }
+  }
+  const priorRevision = path.join(root, "build", "storyboard", "outer_supervisor_revision.json");
+  const priorReview = path.join(root, "build", "storyboard", "outer_supervisor_review.json");
+  if (fs.existsSync(priorRevision) || fs.existsSync(priorReview)) {
+    throw new Error("Build-1 qualification S21 hermetic fixture supports only the first storyboard revision; repair revisions require real reviewed findings");
+  }
+  return context;
+}
+
+function storyboardRevisionProposal({ root, task }) {
+  const scaffoldFile = path.join(root, "build", "storyboard", "outer_supervisor_scaffold.json");
+  const scaffold = readJson(scaffoldFile);
+  if (scaffold.episode !== task.episode || !Array.isArray(scaffold.beats) || !scaffold.beats.length) {
+    throw new Error("Build-1 qualification S21 requires the exact deterministic storyboard scaffold for the current episode");
+  }
+  const policy = readJson(path.join(root, "build", "config", "storyboard_intelligence.json"));
+  const requiredSkills = policy?.workflow?.requiredRevisionSkills;
+  if (!Array.isArray(requiredSkills) || !requiredSkills.length || requiredSkills.some(skill => typeof skill !== "string" || !skill.trim())) {
+    throw new Error("Build-1 qualification S21 requires explicit storyboard revision skills from policy");
+  }
+  const doc = {
+    revisionSummary: "Submit the exact deterministic storyboard scaffold for the hermetic Build-1 qualification without changing census-bound media, timing, or lineage.",
+    resolvesFindingIds: [],
+    skillsInvoked: [...requiredSkills],
+    storyboard: scaffold,
+  };
+  return [{ path: "build/storyboard/outer_supervisor_revision.json", content: `${JSON.stringify(doc, null, 2)}\n` }];
+}
+
 export function build1QualificationFixtureReasoningResult({ root = process.cwd(), env = process.env, task } = {}) {
   const stageByWorkflow = new Map([
     ["author-grocery-research-queries", "S06"],
     ["author-script-evidence", "S06"],
     ["author-music-plan", "S19"],
     ["author-generated-sfx-plan-if-needed", "S20"],
+    ["author-storyboard-revision", "S21"],
   ]);
   const expectedStage = stageByWorkflow.get(task?.workflowStep);
   if (!expectedStage) {
@@ -234,13 +315,16 @@ export function build1QualificationFixtureReasoningResult({ root = process.cwd()
     ? qualificationS19ContextForTask({root, env, task})
     : expectedStage === "S20"
       ? qualificationS20ContextForTask({root, env, task})
-      : build1QualificationContextForTask({root, env, task});
+      : expectedStage === "S21"
+        ? qualificationS21ContextForTask({root, env, task})
+        : build1QualificationContextForTask({root, env, task});
   if (!context) return null;
   let artifacts;
   if (task.workflowStep === "author-grocery-research-queries") artifacts = queryProposal({ root, task });
   else if (task.workflowStep === "author-script-evidence") artifacts = scriptEvidenceProposal({ root, task });
   else if (task.workflowStep === "author-music-plan") artifacts = musicPlanProposal({ root, task });
   else if (task.workflowStep === "author-generated-sfx-plan-if-needed") artifacts = sfxPlanProposal({ task });
+  else if (task.workflowStep === "author-storyboard-revision") artifacts = storyboardRevisionProposal({ root, task });
   else return null;
   return {
     ok: true,
