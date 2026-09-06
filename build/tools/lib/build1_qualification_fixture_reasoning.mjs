@@ -6,6 +6,7 @@ import { isSyntheticArtifact, stampSynthetic } from "./fixture_episode.mjs";
 
 const readJson = file => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 const norm = value => String(value || "").replaceAll("\\", "/");
+const hashObject = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
 export function build1QualificationContextForTask({ root = process.cwd(), env = process.env, task } = {}) {
   const anyIdentity = [
@@ -295,6 +296,105 @@ function storyboardRevisionProposal({ root, task }) {
     storyboard: scaffold,
   };
   return [{ path: "build/storyboard/outer_supervisor_revision.json", content: `${JSON.stringify(doc, null, 2)}\n` }];
+}
+
+const storyboardRevisionHashPayload = doc => ({
+  schemaVersion: doc.schemaVersion,
+  episode: doc.episode,
+  censusHash: doc.censusHash,
+  parentRevisionHash: doc.parentRevisionHash,
+  sceneGraphHash: doc.sceneGraphHash,
+  authorAgent: doc.authorAgent,
+  authorRunId: doc.authorRunId,
+  revisionSummary: doc.revisionSummary,
+  resolvesFindingIds: doc.resolvesFindingIds,
+  skillsInvoked: doc.skillsInvoked,
+  storyboard: doc.storyboard,
+});
+
+export function build1QualificationFixtureStoryboardReviewDraft({ root = process.cwd(), env = process.env } = {}) {
+  const anyIdentity = [
+    env.BUILD1_QUALIFICATION_CAMPAIGN_ID,
+    env.BUILD1_QUALIFICATION_EPISODE_ID,
+    env.BUILD1_QUALIFICATION_CANONICAL_EPISODE,
+  ].some(value => String(value || "").trim());
+  if (!anyIdentity) return null;
+  const context = resolveQualificationPreflightContext({root, env});
+  if (!context) return null;
+
+  const storyboardDir = path.join(root, "build", "storyboard"),
+    revisionDir = path.join(storyboardDir, "revisions"),
+    reviewDir = path.join(storyboardDir, "reviews"),
+    censusFile = path.join(storyboardDir, "media_census.json"),
+    policyFile = path.join(root, "build", "config", "storyboard_intelligence.json"),
+    numbered = dir => fs.existsSync(dir) ? fs.readdirSync(dir).filter(name => /^\d{3}\.json$/.test(name)).sort() : [],
+    revisionFiles = numbered(revisionDir),
+    reviewFiles = numbered(reviewDir);
+
+  if (revisionFiles.length !== 1) {
+    throw new Error("Build-1 qualification S21 review fixture requires exactly the first submitted storyboard revision");
+  }
+  if (reviewFiles.length) {
+    throw new Error("Build-1 qualification S21 revision already has an independent review; fixture replay is refused");
+  }
+  if (!fs.existsSync(censusFile) || !fs.existsSync(policyFile)) {
+    throw new Error("Build-1 qualification S21 review fixture requires the current census and storyboard policy");
+  }
+
+  const revision = readJson(path.join(revisionDir, revisionFiles[0])), census = readJson(censusFile), policy = readJson(policyFile);
+  if (census.schemaVersion !== 3 || census.status !== "ready" || census.episode !== context.canonicalEpisode || !(Number(census.durationSec) > 0) || !/^[a-f0-9]{64}$/i.test(String(census.censusHash || ""))) {
+    throw new Error("Build-1 qualification S21 review fixture requires the exact ready current-episode census");
+  }
+  if (revision.episode !== context.canonicalEpisode || revision.storyboard?.episode !== context.canonicalEpisode || revision.censusHash !== census.censusHash || revision.parentRevisionHash !== null) {
+    throw new Error("Build-1 qualification S21 review fixture revision/census identity mismatch");
+  }
+  if (!/^[a-f0-9]{64}$/i.test(String(revision.revisionHash || "")) || revision.revisionHash !== hashObject(storyboardRevisionHashPayload(revision))) {
+    throw new Error("Build-1 qualification S21 review fixture revision hash is stale or invalid");
+  }
+
+  const fixtureIds = new Set(fixtureBeats(root, context.canonicalEpisode).beats.map(beat => beat.id));
+  const beats = Array.isArray(revision.storyboard?.beats) ? revision.storyboard.beats : [];
+  const seen = new Set();
+  if (!beats.length) throw new Error("Build-1 qualification S21 review fixture refuses an empty storyboard");
+  for (const beat of beats) {
+    const id = String(beat?.id || "").trim(), scriptBeatId = String(beat?.scriptBeatId || "").trim(), start = Number(beat?.timelineStartSec), end = Number(beat?.timelineEndSec);
+    if (!id || seen.has(id) || !scriptBeatId || !fixtureIds.has(scriptBeatId) || !Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+      throw new Error("Build-1 qualification S21 review fixture requires unique, lineage-bound beats with positive finite timing windows");
+    }
+    seen.add(id);
+  }
+
+  const requiredSkills = policy?.workflow?.requiredReviewSkills;
+  if (!Array.isArray(requiredSkills) || !requiredSkills.length || requiredSkills.some(skill => typeof skill !== "string" || !skill.trim())) {
+    throw new Error("Build-1 qualification S21 review fixture requires explicit storyboard review skills from policy");
+  }
+
+  return {
+    revisionHash: revision.revisionHash,
+    reviewerRole: "independent-storyboard-critic",
+    skillsInvoked: [...requiredSkills],
+    verdict: "pass",
+    beatVerdicts: beats.map(beat => ({
+      beatId: beat.id,
+      status: "pass",
+      notes: "Synthetic qualification fixture confirms this beat remains lineage-bound with a positive census-timed storyboard window; this is workflow evidence, not production editorial evidence.",
+    })),
+    sequenceVerdict: "Synthetic qualification fixture confirms the submitted revision preserves a complete deterministic beat sequence for S21 workflow validation; this is not production editorial evidence.",
+    coverageVerdict: "Synthetic qualification fixture confirms every submitted fixture beat is represented in the reviewed storyboard revision for S21 workflow validation; this is not production editorial evidence.",
+    pacingVerdict: "Synthetic qualification fixture confirms every reviewed beat carries a positive finite census-timed window for S21 workflow validation; this is not production editorial evidence.",
+    findings: [],
+    authoredBy: {
+      source: "build1-qualification-fixture",
+      syntheticQualification: true,
+      qualificationEvidenceReplay: false,
+      provider: null,
+      model: null,
+      providerCalls: 0,
+      networkRequests: 0,
+    },
+    chunked: false,
+    chunkCount: 1,
+  };
 }
 
 export function build1QualificationFixtureReasoningResult({ root = process.cwd(), env = process.env, task } = {}) {

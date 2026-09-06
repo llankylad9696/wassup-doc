@@ -8,6 +8,7 @@ import {
   build1QualificationFixtureReasoningResult,
   isAuthorizedBuild1QualificationSyntheticSources,
 } from "./lib/build1_qualification_fixture_reasoning.mjs";
+import * as fixtureReasoningModule from "./lib/build1_qualification_fixture_reasoning.mjs";
 import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
 import { stampSynthetic } from "./lib/fixture_episode.mjs";
 import { validateMusicPlan } from "./validate_music_plan.mjs";
@@ -47,6 +48,7 @@ const put = (rel, value) => {
   return file;
 };
 const hash = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const objectHash = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 putJson("BUILD1_QUALIFICATION_CAMPAIGN.json", campaign);
 putJson("build/production_mode.json", {mode: "codex-only", episode});
 putJson("build/config/domain_strategies.json", {
@@ -265,6 +267,53 @@ assert.deepEqual(storyboardRevision.resolvesFindingIds, [], "first qualification
 assert.match(storyboardRevision.revisionSummary, /deterministic storyboard scaffold/i);
 assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S20", workflowStep: "author-storyboard-revision", allowedArtifacts: ["build/storyboard/outer_supervisor_revision.json"], inputEvidence: s21Evidence}}), /outside the exact S21 fixture identity/, "S21 fixture authoring cannot be replayed under another stage");
 assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S21", workflowStep: "author-storyboard-revision", allowedArtifacts: ["build/storyboard/outer_supervisor_revision.json"], inputEvidence: s21Evidence.map((row, index) => index === 0 ? {...row, sha256: "0".repeat(64)} : row)}}), /exact current S21 input-evidence binding/, "S21 fixture authoring must reject stale deterministic scaffold evidence");
+const reviewDraftFactory = fixtureReasoningModule.build1QualificationFixtureStoryboardReviewDraft;
+assert.equal(typeof reviewDraftFactory, "function", "S21 qualification must expose an explicit hermetic independent-review draft implementation");
+const reviewCensusPayload = {schemaVersion: 3, status: "ready", episode, durationSec: 8, allocations: []};
+const reviewCensus = {...reviewCensusPayload, censusHash: objectHash(reviewCensusPayload)};
+putJson("build/storyboard/media_census.json", reviewCensus);
+const revisionDoc = {
+  schemaVersion: 1,
+  episode,
+  censusHash: reviewCensus.censusHash,
+  parentRevisionHash: null,
+  sceneGraphHash: objectHash({episode, storyboard: storyboardRevision.storyboard}),
+  authorAgent: "agent",
+  authorRunId: "11111111-1111-4111-8111-111111111111",
+  revisionSummary: storyboardRevision.revisionSummary,
+  resolvesFindingIds: storyboardRevision.resolvesFindingIds,
+  skillsInvoked: storyboardRevision.skillsInvoked,
+  storyboard: storyboardRevision.storyboard,
+};
+revisionDoc.revisionHash = objectHash({
+  schemaVersion: revisionDoc.schemaVersion,
+  episode: revisionDoc.episode,
+  censusHash: revisionDoc.censusHash,
+  parentRevisionHash: revisionDoc.parentRevisionHash,
+  sceneGraphHash: revisionDoc.sceneGraphHash,
+  authorAgent: revisionDoc.authorAgent,
+  authorRunId: revisionDoc.authorRunId,
+  revisionSummary: revisionDoc.revisionSummary,
+  resolvesFindingIds: revisionDoc.resolvesFindingIds,
+  skillsInvoked: revisionDoc.skillsInvoked,
+  storyboard: revisionDoc.storyboard,
+});
+putJson("build/storyboard/revisions/001.json", revisionDoc);
+const qualificationReview = reviewDraftFactory({root, env});
+assert.equal(qualificationReview.revisionHash, revisionDoc.revisionHash, "qualification review must bind the exact submitted revision hash");
+assert.equal(qualificationReview.verdict, "pass");
+assert.deepEqual(qualificationReview.findings, []);
+assert.deepEqual(qualificationReview.skillsInvoked, ["hyperframes-core", "hyperframes-creative"]);
+assert.equal(qualificationReview.beatVerdicts.length, storyboardRevision.storyboard.beats.length, "qualification review must cover every current beat exactly once");
+assert(qualificationReview.beatVerdicts.every(row => row.status === "pass" && row.notes.length >= 20), "qualification review beat verdicts must remain validator-substantive");
+assert.equal(qualificationReview.authoredBy.syntheticQualification, true);
+assert.equal(qualificationReview.authoredBy.provider, null, "qualification review must not fabricate provider provenance");
+assert.equal(qualificationReview.authoredBy.model, null, "qualification review must not fabricate model provenance");
+assert.equal(reviewDraftFactory({root, env: {}}), null, "production/unseeded roots must not receive the qualification review shortcut");
+putJson("build/storyboard/reviews/001.json", {revisionHash: revisionDoc.revisionHash});
+assert.throws(() => reviewDraftFactory({root, env}), /already has an independent review/, "qualification review fixture cannot overwrite or replay a prior review");
+const storyboardReviewerSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "llm_draft_storyboard.mjs"), "utf8");
+assert.match(storyboardReviewerSource, /build1QualificationFixtureStoryboardReviewDraft/, "storyboard:review:llm must route exact seeded qualification through the hermetic review draft before provider calls");
 assert.equal(isAuthorizedBuild1QualificationSyntheticSources({root, env, episode, sources}), true);
 assert.equal(isAuthorizedBuild1QualificationSyntheticSources({root, env: {}, episode, sources}), false, "fixture source protocol cannot escape explicit campaign identity");
 assert.equal(build1QualificationFixtureReasoningResult({root, env: {}, task: {...base, workflowStep: "author-grocery-research-queries", allowedArtifacts: ["x.json"]}}), null);
