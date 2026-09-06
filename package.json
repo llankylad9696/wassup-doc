@@ -76,7 +76,7 @@
     "music:apply": "node build/tools/stage_runner.mjs music-selection --next \"author composition audio against locked timing\" --evidence build/music_plan.json --evidence assets/audio/music/_review/review_attestation.json --evidence assets/audio/music/music_manifest.json -- node build/tools/generate_music_ai33.mjs --apply-selections",
     "sfx:generate": "node build/tools/stage_runner.mjs generated-sfx --next \"audition and register the approved cue\" -- node build/tools/generate_sfx_ai33.mjs",
     "sfx:validate": "node build/tools/stage_runner.mjs sfx-plan-validation --next \"generate zero or more exact timed cues from the validated plan\" -- node build/tools/validate_sfx_plan.mjs",
-    "sfx:review": "node build/tools/stage_runner.mjs independent-sfx-review --next \"use only the attested approved cues\" -- node build/tools/verify_sfx_review.mjs",
+    "sfx:review": "node build/tools/stage_runner.mjs independent-sfx-review --next \"use only the attested approved cues\" --evidence build/sfx_generation_plan.json --evidence assets/audio/sfx/generated_sfx_manifest.json --evidence assets/audio/sfx/generated_sfx_review_attestation.json -- node build/tools/verify_sfx_review.mjs",
     "image:prepare": "node build/tools/stage_runner.mjs image-prompt --next \"generate through the declared GPT Image 2 route\" -- node build/tools/prepare_gpt_image_prompt.mjs",
     "image:generate:ai33": "node build/tools/stage_runner.mjs image-generation --next \"register and independently review generated image\" -- node build/tools/generate_image_ai33.mjs",
     "image:register": "node build/tools/stage_runner.mjs image-registration --next \"run independent generated-image review\" -- node build/tools/register_generated_image.mjs",
