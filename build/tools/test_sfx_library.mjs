@@ -61,14 +61,15 @@ const resolveRole = (role, profile) =>
   (profile === "_default" ? undefined : (bindings._perProfile?.[profile] || {})[role]) ?? (bindings._default || {})[role];
 
 // --- chapter-stinger keep-out authoring ------------------------------------------------------
-// Fresh Build-1 qualification deliberately places every required global editorial scene at
-// placement.start=0.  The live S23 failure proved that an unguarded ch0 hook accent therefore
-// reaches gen.mjs's hard scheduler as soft-whoosh@0.00 inside the mandatory head stinger window.
-// Reproduce that exact predicate from the real fixture/source/library contracts, then require the
-// three ch0/global accent call sites to suppress (never shift or invent) a redundant non-stinger
-// cue whenever the chapter stinger already owns that time.
+// Build-1 qualification used to place every required global editorial scene at start=0.  That
+// fixture defect is now forbidden: globals must be packed into positive, mutually disjoint free
+// timeline windows outside the scaffold's media beats.  The generator keep-out remains a separate
+// production safety invariant, so keep requiring the ch0/global accent call sites to suppress
+// (never shift or invent) a redundant non-stinger cue whenever a chapter stinger owns that time.
 const fixtureReasoning = fs.readFileSync(path.join(ROOT, "build", "tools", "lib", "build1_qualification_fixture_reasoning.mjs"), "utf8");
-assert.match(fixtureReasoning, /key\s*===\s*"start"\s*\?\s*0\s*:\s*span/, "qualification global fixture scenes must still begin at the deterministic chapter origin used by this regression");
+assert.match(fixtureReasoning, /qualificationFixtureGlobalPlacements/, "qualification global fixture scenes must use the deterministic free-window allocator");
+assert.match(fixtureReasoning, /insufficient free timeline space/, "qualification global placement must fail closed rather than overlap scaffold media");
+assert.doesNotMatch(fixtureReasoning, /key\s*===\s*"start"\s*\?\s*0\s*:\s*span/, "qualification globals must never regress to the all-at-zero placement that caused the S24 render-plan collision");
 const transitionCue = resolveRole("transition", "_default");
 assert.equal(transitionCue, "soft-whoosh", "the live qualification transition role must still resolve to the reviewed soft-whoosh cue");
 const liveKeepOutError = `gen sfx: ${transitionCue}@${(0).toFixed(2)} (ch0_fixture) is inside the mandatory stinger keep-out`;
@@ -80,32 +81,22 @@ for (const [pattern, label] of [
   [/if\s*\(chapterNonStingerSfxAllowed\(srcRel\)\)\s*sfx\(tlines,\s*srcRel,\s*cue\("reveal-stamp"\)\);/, "intro source reveal"],
 ]) if (!pattern.test(gen)) fail(`${label} must be suppressed at authoring time inside the chapter stinger keep-out; scheduler keep-out authority must not be weakened`);
 
-// The exact next Phase1 predicate came from the required outro global.  The qualification fixture
-// assigns required global placements to start=0, the legacy contract requires outro.start/end, and
-// gen.mjs quantizes the authored h.e+0.3 accent to the 25fps frame grid: Q(0.3) = 0.32.  That is the
-// authoritative soft-whoosh@0.32 failure, not a scheduler bug.  Require only this authoring call to
-// use the same keep-out predicate as the already-fixed ch0 global accents.
+// The required outro global still carries authored start/end timing.  Its exact qualification time
+// is no longer fixed at zero, so this regression must not hardcode a synthetic timestamp.  Instead
+// require the production authoring call itself to retain the same keep-out predicate.
 const legacyContract = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "legacy_data_contract.json"), "utf8"));
 assert.equal(legacyContract?.exports?.SPECIAL?.slots?.outro?.required, true, "qualification must still author the required outro global used by the live S23 predicate");
 assert.deepEqual(legacyContract.exports.SPECIAL.slots.outro.placement, ["start", "end"], "outro must remain placement-bound by start/end");
-const fpsMatch = gen.match(/const\s+FPS\s*=\s*([\d.]+)/);
-assert.ok(fpsMatch, "generator must expose the frame rate used by Q() for the live keep-out regression");
-const outroAccentAt = Math.round(0.3 * Number(fpsMatch[1])) / Number(fpsMatch[1]);
-assert.equal(outroAccentAt, 0.32, "required outro at fixture start=0 must quantize h.e+0.3 to the observed 0.32s predicate");
 if (/(?:^|\n)\s*sfx\(tlines,\s*h\.e\+0\.3,\s*cue\("transition"\)\);/.test(gen)) {
-  throw new Error(`gen sfx: ${transitionCue}@${outroAccentAt.toFixed(2)} (ch0_fixture) is inside the mandatory stinger keep-out`);
+  throw new Error("intro outro transition bypasses the mandatory chapter-stinger keep-out");
 }
 if (!/if\s*\(chapterNonStingerSfxAllowed\(h\.e\+0\.3\)\)\s*sfx\(tlines,\s*h\.e\+0\.3,\s*cue\("transition"\)\);/.test(gen)) {
   fail("intro outro transition must suppress only the redundant non-stinger accent when h.e+0.3 is inside the chapter stinger keep-out");
 }
 
-// The next live S23 failure is the first RECAP reveal.  Prove the exact 0.00 authoring chain from
-// the same production contracts instead of inferring it from the error text: recapWindow is a
-// required authored SPECIAL global, the qualification fixture puts required global start at 0,
-// render_input_producer derives RECAP[0].t directly from recapWindow.start, the opening fixture
-// chapter starts at 0, and gen.mjs converts that absolute recap time with rel() before resolving the
-// reveal-stamp role to evidence-tick.  Only that recap reveal call may be suppressed in the stinger
-// keep-out; the scheduler and the authored timing remain authoritative.
+// recapWindow remains a required authored SPECIAL global and render_input_producer still derives
+// RECAP[0].t directly from recapWindow.start.  Qualification now supplies a real free-window start,
+// so the regression checks the invariant wiring and keep-out guard without inventing an exact time.
 assert.equal(legacyContract?.exports?.SPECIAL?.recapWindow?.required, true, "qualification must still author the required recapWindow global used by the live S23 reveal predicate");
 assert.deepEqual(legacyContract.exports.SPECIAL.recapWindow.placement, ["start", "end"], "recapWindow must remain placement-bound by start/end");
 const renderInputProducer = fs.readFileSync(path.join(ROOT, "build", "tools", "lib", "render_input_producer.mjs"), "utf8");
@@ -115,9 +106,8 @@ assert.match(renderInputProducer, /return\s*\{\s*id:\s*chapter\.id,\s*membership
   "render-input producer must still derive the opening qualification chapter start as 0");
 const revealCue = resolveRole("reveal-stamp", "_default");
 assert.equal(revealCue, "evidence-tick", "the live qualification reveal-stamp role must still resolve to the reviewed evidence-tick cue");
-const firstRecapAt = 0;
 if (/(?:^|\n)\s*sfx\(tlines,\s*at,\s*cue\("reveal-stamp"\)\);/.test(gen)) {
-  throw new Error(`gen sfx: ${revealCue}@${firstRecapAt.toFixed(2)} (ch0_fixture) is inside the mandatory stinger keep-out`);
+  throw new Error("recap reveal-stamp bypasses the mandatory chapter-stinger keep-out");
 }
 if (!/if\s*\(chapterNonStingerSfxAllowed\(at\)\)\s*sfx\(tlines,\s*at,\s*cue\("reveal-stamp"\)\);/.test(gen)) {
   fail("recap reveal-stamp must suppress only the redundant non-stinger accent when its exact RECAP timestamp is inside the chapter stinger keep-out");
