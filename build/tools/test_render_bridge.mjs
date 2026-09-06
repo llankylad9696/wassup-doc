@@ -11,7 +11,8 @@ const row = (category, renderShape, renderRequired = true, extra = {}) => ({ cat
 const fields = {
   itemGroup: row("DETERMINISTIC_DERIVATION", "text"), displayRank: row("DETERMINISTIC_DERIVATION", "number"),
   n: row("DETERMINISTIC_DERIVATION", "number"), cue: row("EXISTING_UPSTREAM", "text"), announce: row("DETERMINISTIC_DERIVATION", "number"), end: row("DETERMINISTIC_DERIVATION", "number"),
-  name: row("EXISTING_UPSTREAM", "text"), img: row("DETERMINISTIC_DERIVATION", "path"), hold: row("CREATIVE_AUTHORED", "number", true, { source: "locked storyboard editorialScenes[] item decision" }),
+  name: row("EXISTING_UPSTREAM", "text"), img: row("DETERMINISTIC_DERIVATION", "path"),
+  sub: row("CREATIVE_AUTHORED", "text", false, { source: "editorialScenes[] item card copy" }), hold: row("CREATIVE_AUTHORED", "number", true, { source: "locked storyboard editorialScenes[] item decision" }),
   needsPlate: row("CREATIVE_AUTHORED", "boolean", true, { source: "locked storyboard editorialScenes[] item decision", editorialRequired: true }), stock: row("LEGACY_COMPATIBILITY_ONLY", "list", false, { emitFixed: [] }),
 };
 const slot = { required: true, copy: [], placement: ["start", "end"] };
@@ -32,7 +33,7 @@ const input = (needsPlate = false, { finalSection = false } = {}) => ({
   ], editorialScenes: [
     { kind: "global", slot: "recapWindow", copy: {}, placement: { start: 80, end: 100 } },
     { kind: "chapter", id: "ch0_open", memberItemNumbers: [] }, { kind: "chapter", id: "ch1_items", memberItemNumbers: [3, 2] },
-    { kind: "item", itemNumber: 3, copy: { hold: 3, needsPlate } }, { kind: "item", itemNumber: 2, copy: { hold: 3.5, needsPlate: !needsPlate } },
+    { kind: "item", itemNumber: 3, copy: { hold: 3, needsPlate } }, { kind: "item", itemNumber: 2, copy: { sub: "Optional authored subtitle", hold: 3.5, needsPlate: !needsPlate } },
   ] },
   storyboardCompiled: { mediaRows: [{ file: "assets/history/three.jpg" }, { file: "assets/history/two.jpg" }] },
   scriptBeats: [
@@ -64,6 +65,8 @@ assert.deepEqual(doc.items.map((item) => item.n), [3, 2], "ITEMS.n must come fro
 assert.deepEqual(doc.items.map((item) => item.displayRank), [3, 2], "displayRank remains the semantic display value");
 assert.deepEqual(doc.items.map((item) => item.needsPlate), [true, false], "authored needsPlate booleans must survive producer unchanged");
 assert.deepEqual(doc.items.map((item) => item.hold), [3, 3.5], "authored hold values must survive producer unchanged");
+assert.equal(Object.hasOwn(doc.items[0], "sub"), false, "an absent optional CREATIVE_AUTHORED field must stay absent rather than becoming a downstream authoring requirement");
+assert.equal(doc.items[1].sub, "Optional authored subtitle", "an authored optional CREATIVE_AUTHORED field must still pass through unchanged when present");
 assert.deepEqual(doc.items.map((item) => item.announce), [12, 55], "authoritative transcript word timing must resolve before serialization");
 assert.deepEqual(doc.items.map((item) => item.end), [55, 80], "the last ranked item must end at the next canonical non-item section boundary, never episode duration");
 const trueFinalSection = produceRenderInput(input(true, { finalSection: true }));

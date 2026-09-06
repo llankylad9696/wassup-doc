@@ -107,7 +107,9 @@ export function produceRenderInput({ episode, contract, policy, sources, storybo
     if (contract.groups.items.displayRank) base.displayRank = item.displayRank;
     for (const [key, row] of Object.entries(contract.groups.items)) {
       if (own(base, key)) continue;
-      if (row.category === "CREATIVE_AUTHORED") base[key] = creativeField({ row, scene, n, key });
+      if (row.category === "CREATIVE_AUTHORED") {
+        if (row.renderRequired || own(scene?.copy, key)) base[key] = creativeField({ row, scene, n, key });
+      }
       else if (key === "end" && row.category === "DETERMINISTIC_DERIVATION") continue;
       else if (row.category === "LEGACY_COMPATIBILITY_ONLY" && row.emitFixed !== undefined) base[key] = row.emitFixed;
       else if (row.renderRequired) fail(`ITEMS[${n}].${key}: no deterministic resolver is declared for required ${row.category} field (${row.source || "no source"})`);
