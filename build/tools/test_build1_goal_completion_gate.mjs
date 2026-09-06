@@ -14,10 +14,23 @@ import {
   validateBuild1AcceptanceReceipt,
   validatePhase1GoalReceipt,
 } from "./lib/build1_goal_completion.mjs";
-import {archiveCompletedAfterNotBefore} from "./lib/archive_atlas_portability_acceptance.mjs";
+import {ARCHIVE_ATLAS_ACCEPTANCE_KIND,ARCHIVE_ATLAS_CHANNEL,ARCHIVE_ATLAS_EPISODE,archiveCompletedAfterNotBefore,verifyArchiveAtlasPortabilityAcceptance} from "./lib/archive_atlas_portability_acceptance.mjs";
 
 const head="a".repeat(40);
 const completeRows=BUILD1_GOAL_REQUIRED_ROWS.map((id,index)=>({id,ok:true,detail:id,evidence:{sha256:String(index%10).repeat(64)}}));
+const originalSeven=[
+  "protected-engine-current",
+  "ep901-ep905-restart-fault-concurrency",
+  "hosted-exact-head-full-five",
+  "real-ep002-s0-s30",
+  "operator-ui-usable-end-state",
+  "ctr-avd-learning-integration",
+  "host-start-continuity",
+];
+assert.equal(BUILD1_GOAL_REQUIRED_ROWS.length,8,"Archive Atlas must be an eighth mandatory acceptance, not a replacement for an original Build-1 row");
+for(const id of originalSeven)assert(BUILD1_GOAL_REQUIRED_ROWS.includes(id),`original mandatory Build-1 row must remain required: ${id}`);
+assert(BUILD1_GOAL_REQUIRED_ROWS.includes("archive-atlas-ep777-portability"),"Archive Atlas EP777 must be the added eighth mandatory row");
+
 const completed=finalizeBuild1GoalCompletion(completeRows,{head});
 assert.equal(completed.complete,true);
 assert.match(completed.marker,new RegExp(`^${BUILD1_GOAL_COMPLETION_MARKER_PREFIX}[a-f0-9]{64}$`));
@@ -58,6 +71,20 @@ assert.match(real.checked[0].errors.join(" "),/different protected engine revisi
 real=evaluateBuild1RealEp002Proof([{...exactEp002,jobId:"wrong-channel-only",channel:"Other Channel"}],engine,{validator:proofResult});
 assert.equal(real.ok,false,"EP002 under another channel identity must not satisfy Grocery Verdict final acceptance");
 assert.match(real.checked[0].errors.join(" "),/Grocery Verdict/i);
+
+let prematureArchiveVerifierCalls=0;
+const beforeHost=evaluateBuild1GoalCompletion({root:process.cwd(),archiveAcceptanceVerifier:()=>{
+  prematureArchiveVerifierCalls+=1;
+  return {ok:true,failures:[],receipt:{archiveWorkspace:"C:/fabricated-archive"},archiveRoot:"C:/fabricated-archive"};
+}});
+assert.equal(beforeHost.rows.find(row=>row.id==="host-start-continuity")?.ok,false,"disposable workspace has no genuine AtLogOn host-start proof");
+assert.equal(prematureArchiveVerifierCalls,0,"manual/deadman/absent host-start evidence must not even authorize Archive verification");
+assert.equal(beforeHost.rows.find(row=>row.id==="archive-atlas-ep777-portability")?.ok,false,"Archive Atlas must remain fail-closed until genuine host-start is verified");
+
+const actualHead=(await import("node:child_process")).spawnSync("git",["rev-parse","HEAD"],{cwd:process.cwd(),encoding:"utf8"}).stdout.trim();
+const wrongHeadArchive=verifyArchiveAtlasPortabilityAcceptance(process.cwd(),{head:actualHead,doc:{schemaVersion:1,status:"PASS",kind:ARCHIVE_ATLAS_ACCEPTANCE_KIND,gitHead:"b".repeat(40),channelName:ARCHIVE_ATLAS_CHANNEL,episode:ARCHIVE_ATLAS_EPISODE,archiveWorkspace:path.join(os.tmpdir(),"nonexistent-archive-wrong-head")},notBefore:"2026-09-06T20:00:00.000Z"});
+assert.equal(wrongHeadArchive.ok,false,"Archive Atlas acceptance from a stale/wrong HEAD must fail closed");
+assert.ok(wrongHeadArchive.failures.some(reason=>/current exact HEAD/i.test(reason)),"wrong-head Archive rejection must name the exact-HEAD boundary");
 
 const current=evaluateBuild1GoalCompletion({root:process.cwd()});
 assert.equal(current.complete,false,"current Build-1 must remain incomplete until Grocery Verdict EP002/UI/learning evidence exists");

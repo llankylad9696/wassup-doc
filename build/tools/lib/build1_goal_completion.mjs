@@ -257,7 +257,8 @@ export function evaluateBuild1GoalCompletion({root=process.cwd(),archiveAcceptan
   rows.push(row("host-start-continuity",startupReceipt.ok,startupReceipt.ok?"installed startup path has an observed launch/reconcile proof":startupReceipt.failures.join("; ")));
 
   let archiveReceipt;
-  try{archiveReceipt=archiveAcceptanceVerifier(root,{head,notBefore:startupReceipt?.doc?.acceptedAt||null});}catch(error){archiveReceipt={ok:false,failures:[`Archive Atlas portability verifier failed: ${error.message}`]};}
+  if(!startupReceipt.ok) archiveReceipt={ok:false,failures:["Archive Atlas portability requires verified genuine host-start continuity first"]};
+  else try{archiveReceipt=archiveAcceptanceVerifier(root,{head,notBefore:startupReceipt.doc.acceptedAt});}catch(error){archiveReceipt={ok:false,failures:[`Archive Atlas portability verifier failed: ${error.message}`]};}
   const archiveFile=path.join(root,...ARCHIVE_ATLAS_ACCEPTANCE_RELATIVE.split("/"));
   rows.push(row("archive-atlas-ep777-portability",archiveReceipt?.ok===true,archiveReceipt?.ok===true?"fresh non-Grocery Archive Atlas EP777 ProfilePack canary is exact-HEAD/current-engine bound":(archiveReceipt?.failures||["Archive Atlas EP777 portability is not proven"]).join("; "),archiveReceipt?.ok===true&&fs.existsSync(archiveFile)?{receipt:ARCHIVE_ATLAS_ACCEPTANCE_RELATIVE,sha256:fileSha(archiveFile),workspace:norm(archiveReceipt.archiveRoot||archiveReceipt.receipt?.archiveWorkspace||"")} : {}));
 
