@@ -27,7 +27,7 @@ const REAL_EP002_ACCEPTANCE = {
   episode: "EP002",
   channel: "Grocery Verdict",
   currentEngine: {manifestAligned: true, manifestCommit: HEAD, fingerprint: "e".repeat(64)},
-  passed: {jobId: "grocery-ep002", contextId: "c".repeat(64), channel: "Grocery Verdict", engineCommit: HEAD, engineFingerprint: "e".repeat(64)},
+  passed: {jobId: "grocery-ep002", contextId: "c".repeat(64), channel: "Grocery Verdict", engineCommit: HEAD, engineFingerprint: "e".repeat(64), proofSealSha256: "9".repeat(64)},
   failures: [],
 };
 const TEST_EPISODE = ["EP", "101"].join("");
@@ -183,6 +183,7 @@ try {
   assert.equal(receipt.realEp002Prerequisite.jobId, REAL_EP002_ACCEPTANCE.passed.jobId, "adoption receipt must bind the exact completed EP002 job that made acceptance eligible");
   assert.equal(receipt.realEp002Prerequisite.contextId, REAL_EP002_ACCEPTANCE.passed.contextId, "adoption receipt must bind the exact EP002 context identity");
   assert.equal(receipt.realEp002Prerequisite.engineCommit, HEAD, "adoption receipt must bind the exact EP002 protected-engine commit");
+  assert.equal(receipt.realEp002Prerequisite.proofSealSha256, REAL_EP002_ACCEPTANCE.passed.proofSealSha256, "adoption receipt must bind the exact EP002 production-proof seal");
   assert.equal(validateOperatorUiAdoptionReceipt({root: temp, receipt, head: HEAD, realAcceptanceEvaluator: () => REAL_EP002_ACCEPTANCE}).ok, true);
   assert.equal(validateBuild1AcceptanceReceipt(temp, OPERATOR_UI_ACCEPTANCE_RECEIPT, {kind: "operator-ui-usable-end-state", head: HEAD}).ok, false, "whole-goal verifier must not trust test-injected EP002 eligibility when no real completed proof exists in the workspace");
 
