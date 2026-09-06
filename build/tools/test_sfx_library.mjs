@@ -14,6 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -58,6 +59,26 @@ const bindings = lib.roleBindings || {};
 const profiles = ["_default", ...Object.keys(bindings._perProfile || {}).filter((k) => !k.startsWith("_"))];
 const resolveRole = (role, profile) =>
   (profile === "_default" ? undefined : (bindings._perProfile?.[profile] || {})[role]) ?? (bindings._default || {})[role];
+
+// --- chapter-stinger keep-out authoring ------------------------------------------------------
+// Fresh Build-1 qualification deliberately places every required global editorial scene at
+// placement.start=0.  The live S23 failure proved that an unguarded ch0 hook accent therefore
+// reaches gen.mjs's hard scheduler as soft-whoosh@0.00 inside the mandatory head stinger window.
+// Reproduce that exact predicate from the real fixture/source/library contracts, then require the
+// three ch0/global accent call sites to suppress (never shift or invent) a redundant non-stinger
+// cue whenever the chapter stinger already owns that time.
+const fixtureReasoning = fs.readFileSync(path.join(ROOT, "build", "tools", "lib", "build1_qualification_fixture_reasoning.mjs"), "utf8");
+assert.match(fixtureReasoning, /key\s*===\s*"start"\s*\?\s*0\s*:\s*span/, "qualification global fixture scenes must still begin at the deterministic chapter origin used by this regression");
+const transitionCue = resolveRole("transition", "_default");
+assert.equal(transitionCue, "soft-whoosh", "the live qualification transition role must still resolve to the reviewed soft-whoosh cue");
+const liveKeepOutError = `gen sfx: ${transitionCue}@${(0).toFixed(2)} (ch0_fixture) is inside the mandatory stinger keep-out`;
+if (/(?:^|\n)\s*sfx\(tlines,\s*h\.e,\s*cue\("transition"\)\);/.test(gen)) throw new Error(liveKeepOutError);
+assert.match(gen, /const\s+chapterNonStingerSfxAllowed\s*=\s*\(t\)\s*=>\s*t\s*>=\s*0\.95\s*&&\s*t\s*<=\s*dur\s*-\s*0\.95/, "intro authoring guard must preserve the scheduler's exact 0.95s keep-out boundary");
+for (const [pattern, label] of [
+  [/if\s*\(chapterNonStingerSfxAllowed\(h\.e\+0\.2\)\)\s*sfx\(tlines,\s*h\.e\+0\.2,\s*cue\("transition"\)\);/, "intro title transition"],
+  [/if\s*\(chapterNonStingerSfxAllowed\(h\.e\)\)\s*sfx\(tlines,\s*h\.e,\s*cue\("transition"\)\);/, "intro hook transition"],
+  [/if\s*\(chapterNonStingerSfxAllowed\(srcRel\)\)\s*sfx\(tlines,\s*srcRel,\s*cue\("reveal-stamp"\)\);/, "intro source reveal"],
+]) if (!pattern.test(gen)) fail(`${label} must be suppressed at authoring time inside the chapter stinger keep-out; scheduler keep-out authority must not be weakened`);
 
 const rolesToCheck = [...new Set([...staticRoles, ...defaultRoles])];
 if (!rolesToCheck.length) fail("gen.mjs resolves no cue roles at all — the role indirection has been removed or renamed");

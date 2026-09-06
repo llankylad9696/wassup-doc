@@ -876,6 +876,11 @@ export function buildChapter(ch){
     tlines.push(`tl.set('${h.sel}',{opacity:0},${Q(h.e+h.d).toFixed(4)});`);
   }
   const A = (t)=>Q(t).toFixed(4); // absolute->rel already applied before calling
+  // Authoring-side mirror of the scheduler's mandatory chapter-stinger keep-out.  Opening
+  // qualification globals may legitimately begin at t=0; their non-stinger accents are redundant
+  // with the fixed chapter stinger there, so omit them rather than shift them or weaken the hard
+  // scheduler.  Equality at 0.95 / dur-0.95 remains legal, exactly matching the scheduler below.
+  const chapterNonStingerSfxAllowed = (t) => t >= 0.95 && t <= dur - 0.95;
 
   // ===== INTRO chapter =====
   if(isIntroChapter){
@@ -961,7 +966,7 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="h1"]',{y:50,opacity:0,duration:0.7,ease:'power3.out'},${A(h.e+0.5)});`);
       tlines.push(`tl.from('${h.csel} [data-el="h2"]',{y:50,opacity:0,duration:0.7,ease:'back.out(1.4)'},${A(h.e+0.8)});`);
       tlines.push(`tl.from('${h.csel} [data-el="sub"]',{y:24,opacity:0,duration:0.6,ease:'power2.out'},${A(h.e+1.3)});`);
-      sfx(tlines, h.e+0.2, cue("transition"));
+      if (chapterNonStingerSfxAllowed(h.e+0.2)) sfx(tlines, h.e+0.2, cue("transition"));
     }
     // hook stat
     {const s=SPECIAL.hookStat; const h=host("hook", rel(s.start), Q(s.end-s.start), {l:60,t:670,w:700,h:260}, `
@@ -975,7 +980,7 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="b"]',{opacity:0,y:10,duration:0.4},${A(h.e+0.25)});`);
       tlines.push(`tl.from('${h.csel} [data-el="l"]',{opacity:0,y:20,duration:0.5,ease:'power2.out'},${A(h.e+0.4)});`);
       tlines.push(`tl.from('${h.csel} [data-el="n"]',{opacity:0,duration:0.5},${A(h.e+0.8)});`);
-      sfx(tlines, h.e, cue("transition"));
+      if (chapterNonStingerSfxAllowed(h.e)) sfx(tlines, h.e, cue("transition"));
     }
     // intro teaser card (data-driven from SPECIAL.introTeaser)
     if(SPECIAL.introTeaser){ const it2=SPECIAL.introTeaser;
@@ -1031,7 +1036,7 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="b"]',{opacity:0,duration:0.3},${A(srcRel+0.15)});`);
       tlines.push(`tl.from('${h.csel} [data-el="o"]',{opacity:0,y:10,duration:0.4,ease:'power2.out'},${A(srcRel+0.2)});`);
       tlines.push(`tl.from('${h.csel} [data-el="d"]',{opacity:0,duration:0.4},${A(srcRel+0.35)});`);
-      sfx(tlines, srcRel, cue("reveal-stamp"));
+      if (chapterNonStingerSfxAllowed(srcRel)) sfx(tlines, srcRel, cue("reveal-stamp"));
     }
     // promises / open loops (data-driven from SPECIAL.promises.rows — no hardcoded content)
     {const s=SPECIAL.promises;
