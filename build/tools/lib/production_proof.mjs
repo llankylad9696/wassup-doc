@@ -180,13 +180,15 @@ export function updateProductionProof({root,job,nextState,timestamp,closeValidat
         status:"canonical-s30-validated",
         assemblyRunId:closeValidation.assemblyRunId||null,
         finalSha256:closeValidation.final?.sha256||null,
+        projectCloseSha256:closeValidation.projectCloseSha256||null,
+        deliveryCompleteSha256:closeValidation.deliveryCompleteSha256||null,
       };
     }
     event.eventSha256=eventDigest(event); proof.events.push(event);
   }
   proof.lastJobProjectionSha256=afterSha;
   if(closeValidation){
-    proof.closeValidation={status:"canonical-s30-validated",assemblyRunId:closeValidation.assemblyRunId||null,finalSha256:closeValidation.final?.sha256||null,validatedAt:timestamp};
+    proof.closeValidation={status:"canonical-s30-validated",assemblyRunId:closeValidation.assemblyRunId||null,finalSha256:closeValidation.final?.sha256||null,projectCloseSha256:closeValidation.projectCloseSha256||null,deliveryCompleteSha256:closeValidation.deliveryCompleteSha256||null,validatedAt:timestamp};
     proof.sealSha256=proofSealDigest(proof);
   }
   return proof;
@@ -214,8 +216,15 @@ export function validateProductionProofJob(job,{requirements={}}={}){
     const missingStages=PRODUCTION_PROOF_STAGE_IDS.filter(id=>!proof.stagesObserved?.includes(id));
     if(missingStages.length) errors.push(`stage proof is incomplete: ${missingStages.join(",")}`);
     if(proof.stageSequenceBreach||proof.acceptedProgressRegression||JSON.stringify(proof.stagesObserved||[])!==JSON.stringify(PRODUCTION_PROOF_STAGE_IDS)) errors.push("accepted production progress regressed or did not traverse S01-S30 in canonical order");
-    const completionFinalSha=job.state?.completion?.finalMp4Sha256;
-    if(proof.events?.at(-1)?.kind!=="S30-completion"||proof.closeValidation?.status!=="canonical-s30-validated"||!SHA256_RE.test(String(proof.closeValidation?.finalSha256||""))||proof.closeValidation?.finalSha256!==completionFinalSha||proof.events?.at(-1)?.closeValidation?.finalSha256!==completionFinalSha) errors.push("canonical S30 close validation is missing or does not match the immutable completion final");
+    const completionFinalSha=job.state?.completion?.finalMp4Sha256,
+      completionProjectCloseSha=job.state?.completion?.projectClose?.sha256,
+      completionDeliveryCompleteSha=job.state?.completion?.deliveryComplete?.sha256,
+      terminalClose=proof.events?.at(-1)?.closeValidation;
+    if(proof.events?.at(-1)?.kind!=="S30-completion"||proof.closeValidation?.status!=="canonical-s30-validated"||
+      !SHA256_RE.test(String(proof.closeValidation?.finalSha256||""))||proof.closeValidation?.finalSha256!==completionFinalSha||terminalClose?.finalSha256!==completionFinalSha||
+      !SHA256_RE.test(String(proof.closeValidation?.projectCloseSha256||""))||proof.closeValidation?.projectCloseSha256!==completionProjectCloseSha||terminalClose?.projectCloseSha256!==completionProjectCloseSha||
+      !SHA256_RE.test(String(proof.closeValidation?.deliveryCompleteSha256||""))||proof.closeValidation?.deliveryCompleteSha256!==completionDeliveryCompleteSha||terminalClose?.deliveryCompleteSha256!==completionDeliveryCompleteSha)
+      errors.push("canonical S30 close validation is missing or does not match the immutable completion final/project-close/delivery bindings");
     if(Number(proof.continuityBreaches||0)!==0) errors.push("manual-state continuity is not clean");
     if(proof.sourceDrift||proof.engine?.manifestAligned!==true||!COMMIT_RE.test(String(proof.engine?.manifestCommit||""))||!SHA256_RE.test(String(proof.engine?.universalFilesSha256||""))||!SHA256_RE.test(String(proof.engine?.manifestUniversalFilesSha256||""))) errors.push("universal engine/source identity is missing, unpinned, or drifted");
     if(proof.contextDrift||!proof.context?.contextId) errors.push("episode context identity is missing or drifted");

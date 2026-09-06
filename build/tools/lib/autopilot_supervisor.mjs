@@ -6,7 +6,7 @@ import path from "node:path";
 import os from "node:os";
 import {safeName} from "./files.mjs";
 import { commandFor } from "./recovery_resolver.mjs";
-import { validateClose } from "./delivery_integrity.mjs";
+import { validateProjectClose } from "./delivery_integrity.mjs";
 import { validateProfilePackReceipt } from "./profile_pack_receipt.mjs";
 import { isRealProductionProofCandidate, updateProductionProof } from "./production_proof.mjs";
 import { spawnSync } from "node:child_process";
@@ -9014,7 +9014,7 @@ export class AutopilotSupervisor {
   complete(dir, job, policy) {
     let complete;
     try {
-      complete = validateClose(this.root, job.episode);
+      complete = validateProjectClose(this.root, job.episode);
     } catch (error) {
       return {
         ok: false,

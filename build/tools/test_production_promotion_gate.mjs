@@ -36,7 +36,7 @@ function persist(root,job,patch,{closeValidation=null,at="2026-09-02T10:00:00.00
   if(proof) nextState.productionProof=proof;
   job={...job,state:nextState}; return job;
 }
-function completedJob(root,{jobId,episode,channel="Channel A",marker="a",commit="a".repeat(40),engineVariant="v1",stageCounters={}}={}){
+function completedJob(root,{jobId,episode,channel="Channel A",marker="a",commit="a".repeat(40),engineVariant="v1",stageCounters={},proofProjectCloseSha256=null,proofDeliveryCompleteSha256=null}={}){
   engine(root,commit,engineVariant); context(root,{episode,jobId,channel,marker});
   let job={schemaVersion:1,jobId,episode,channel,inputs:{audio:"narration.mp3",script:"script.md"}};
   job=persist(root,job,{status:"claimed",leaseOwner:{instanceId:"test",pid:1}});
@@ -47,7 +47,7 @@ function completedJob(root,{jobId,episode,channel="Channel A",marker="a",commit=
   }
   const finalSha=sha(`${episode}-final`),deliverySha=sha(`${episode}-delivery`),closeSha=sha(`${episode}-close`);
   const completion={jobId,episode,deliveryComplete:{path:"build/delivery_complete.json",sha256:deliverySha},projectClose:{path:"build/project_close.json",sha256:closeSha},finalMp4Sha256:finalSha};
-  job=persist(root,job,{status:"completed",completion},{closeValidation:{assemblyRunId:`assembly-${episode}`,final:{sha256:finalSha}}});
+  job=persist(root,job,{status:"completed",completion},{closeValidation:{assemblyRunId:`assembly-${episode}`,final:{sha256:finalSha},projectCloseSha256:proofProjectCloseSha256||closeSha,deliveryCompleteSha256:proofDeliveryCompleteSha256||deliverySha}});
   return job;
 }
 
@@ -76,6 +76,10 @@ function completedJob(root,{jobId,episode,channel="Channel A",marker="a",commit=
   assert.equal(accepted.counts.qualifyingEpisodes,1);
   assert.equal(accepted.qualifyingEpisodes[0].episode,"EP002");
   assert.equal(accepted.qualifyingEpisodes[0].channel,"Grocery Verdict");
+  put(root,"build/delivery_complete.json",{episode:"EP003",status:"production-delivery-complete",note:"later global delivery artifact"});
+  put(root,"build/project_close.json",{schemaVersion:2,episode:"EP003",status:"complete",note:"later global close artifact"});
+  const afterGlobalOverwrite=evaluateCurrentProductionPromotion({root});
+  assert.equal(afterGlobalOverwrite.eligible,true,"later episodes may overwrite global S30 artifacts without invalidating the hash-sealed completed EP002 job proof");
 
   const registryPath=path.join(root,"build/audit/production_readiness_registry.json");
   const widened={schemaVersion:1,pipeline:{requiredProofBeforeProductionProven:{...build1FinalRequirements,completeEpisodes:3,distinctContexts:2,channel:"Another Channel"}}};
@@ -112,6 +116,22 @@ function completedJob(root,{jobId,episode,channel="Channel A",marker="a",commit=
   job.state.productionProof.closeValidation.finalSha256=sha("foreign-final");
   const checked=validateProductionProofJob(job,{requirements});
   assert.equal(checked.ok,false,"a completion attestation cannot claim a different final than the durable S30 completion");
+  assert.match(checked.errors.join(" "),/S30 close validation/i);
+  fs.rmSync(root,{recursive:true,force:true});
+}
+
+{
+  const root=baseRoot(), job=completedJob(root,{jobId:"false-project-close-binding",episode:ep(124),channel:"A",marker:"a",proofProjectCloseSha256:sha("foreign-project-close")});
+  const checked=validateProductionProofJob(job,{requirements});
+  assert.equal(checked.ok,false,"a sealed S30 proof cannot bind a different project_close.json than the durable completion record");
+  assert.match(checked.errors.join(" "),/S30 close validation/i);
+  fs.rmSync(root,{recursive:true,force:true});
+}
+
+{
+  const root=baseRoot(), job=completedJob(root,{jobId:"false-delivery-close-binding",episode:ep(125),channel:"A",marker:"a",proofDeliveryCompleteSha256:sha("foreign-delivery-complete")});
+  const checked=validateProductionProofJob(job,{requirements});
+  assert.equal(checked.ok,false,"a sealed S30 proof cannot bind a different delivery_complete.json than the durable completion record");
   assert.match(checked.errors.join(" "),/S30 close validation/i);
   fs.rmSync(root,{recursive:true,force:true});
 }
@@ -161,7 +181,7 @@ function completedJob(root,{jobId,episode,channel="Channel A",marker="a",commit=
   job=persist(root,job,{status:"claimed",lastProgressStage:"S01"});
   for(let index=3;index<=30;index++) job=persist(root,job,{status:"claimed",lastProgressStage:`S${String(index).padStart(2,"0")}`});
   const finalSha=sha("progress-regression-final"),deliverySha=sha("progress-regression-delivery"),closeSha=sha("progress-regression-close");
-  job=persist(root,job,{status:"completed",completion:{jobId:job.jobId,episode:job.episode,deliveryComplete:{path:"build/delivery_complete.json",sha256:deliverySha},projectClose:{path:"build/project_close.json",sha256:closeSha},finalMp4Sha256:finalSha}},{closeValidation:{assemblyRunId:"assembly-progress-regression",final:{sha256:finalSha}}});
+  job=persist(root,job,{status:"completed",completion:{jobId:job.jobId,episode:job.episode,deliveryComplete:{path:"build/delivery_complete.json",sha256:deliverySha},projectClose:{path:"build/project_close.json",sha256:closeSha},finalMp4Sha256:finalSha}},{closeValidation:{assemblyRunId:"assembly-progress-regression",final:{sha256:finalSha},projectCloseSha256:closeSha,deliveryCompleteSha256:deliverySha}});
   const checked=validateProductionProofJob(job,{requirements});
   assert.equal(checked.ok,false,"accepted progress may not regress and later reconstruct a passing S01-S30 set");
   assert.match(checked.errors.join(" "),/progress regressed|canonical order/i);

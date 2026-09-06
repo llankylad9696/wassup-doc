@@ -2,6 +2,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {isDeepStrictEqual} from "node:util";
 import {assertInside} from "./files.mjs";
 
 export const DELIVERY_FILES = Object.freeze({
@@ -10,6 +11,9 @@ export const DELIVERY_FILES = Object.freeze({
   metadata:"build/youtube_meta_pass.json", verification:"build/delivery_verification.json", complete:"build/delivery_complete.json",
   map:"production/EXECUTION_MAP.json"
 });
+export const PROJECT_CLOSE_FILE = "build/project_close.json";
+const PROJECT_CLOSE_RETENTION_SCOPE = "episode inputs, fetched/generated media, review evidence, logs, and final output retained";
+const PROJECT_CLOSE_CLEANUP_AUTHORITY = "separate user-only final_acceptance two-message flow";
 const SHA256_RE=/^[a-f0-9]{64}$/i;
 export const sha256Buffer = value => crypto.createHash("sha256").update(value).digest("hex");
 export const fullPath = (root, relative) => {
@@ -112,4 +116,21 @@ export function validateClose(root, episode) {
   const verify=validateFinalization(root,episode);
   if(complete.assemblyRunId!==verify.assemblyRunId||complete.final?.path!==verify.final?.path||complete.final?.sha256!==verify.final?.sha256)throw new Error("delivery completion no longer matches the current verified delivery");
   return complete;
+}
+
+export function validateProjectClose(root, episode) {
+  const complete=validateClose(root,episode);
+  requireFile(root,PROJECT_CLOSE_FILE);
+  const close=readJson(root,PROJECT_CLOSE_FILE), deliveryComplete=binding(root,DELIVERY_FILES.complete);
+  if(close.schemaVersion!==2||close.episode!==episode||close.status!=="complete"||!Number.isFinite(Date.parse(close.closedAt||""))||close.assemblyRunId!==complete.assemblyRunId)
+    throw new Error("project close envelope is malformed or not bound to the current episode delivery");
+  if(close.deliveryComplete?.path!==DELIVERY_FILES.complete||close.deliveryComplete?.sha256!==deliveryComplete.sha256)
+    throw new Error("project close delivery binding is stale or malformed");
+  if(close.final?.path!==complete.final?.path||close.final?.sha256!==complete.final?.sha256)
+    throw new Error("project close final binding differs from the verified delivery");
+  if(!isDeepStrictEqual(close.metadata,complete.metadata))
+    throw new Error("project close metadata binding differs from the verified delivery");
+  if(close.retainedWorkingEvidenceScope!==PROJECT_CLOSE_RETENTION_SCOPE||close.eligibleForLaterCleanup!==true||close.cleanupAuthority!==PROJECT_CLOSE_CLEANUP_AUTHORITY)
+    throw new Error("project close does not preserve the canonical non-destructive retention/cleanup authority contract");
+  return {...close,projectCloseSha256:sha256File(root,PROJECT_CLOSE_FILE),deliveryCompleteSha256:deliveryComplete.sha256};
 }
