@@ -36,7 +36,7 @@ function exactRealEp002Prerequisite(acceptance) {
   if (acceptance?.eligible !== true || acceptance?.episode !== OPERATOR_REAL_EPISODE || acceptance?.channel !== OPERATOR_REAL_CHANNEL ||
       !String(passed?.jobId || "").trim() || !SHA256_RE.test(String(passed?.contextId || "")) ||
       passed?.channel !== OPERATOR_REAL_CHANNEL || !COMMIT_RE.test(String(passed?.engineCommit || "")) ||
-      !SHA256_RE.test(String(passed?.engineFingerprint || ""))) return null;
+      !SHA256_RE.test(String(passed?.engineFingerprint || "")) || !SHA256_RE.test(String(passed?.proofSealSha256 || ""))) return null;
   const identity = {
     episode: OPERATOR_REAL_EPISODE,
     channel: OPERATOR_REAL_CHANNEL,
@@ -44,6 +44,7 @@ function exactRealEp002Prerequisite(acceptance) {
     contextId: String(passed.contextId).toLowerCase(),
     engineCommit: String(passed.engineCommit).toLowerCase(),
     engineFingerprint: String(passed.engineFingerprint).toLowerCase(),
+    proofSealSha256: String(passed.proofSealSha256).toLowerCase(),
   };
   return {...identity, proofBindingSha256: sha(JSON.stringify(identity))};
 }
@@ -130,7 +131,7 @@ export function validateOperatorUiAdoptionReceipt({
     failures.push(`operator UI adoption ${OPERATOR_REAL_EPISODE} prerequisite was verified after the adoption observation`);
   }
   if (currentPrerequisite) {
-    for (const key of ["episode", "channel", "jobId", "contextId", "engineCommit", "engineFingerprint", "proofBindingSha256"]) {
+    for (const key of ["episode", "channel", "jobId", "contextId", "engineCommit", "engineFingerprint", "proofSealSha256", "proofBindingSha256"]) {
       if (recordedPrerequisite?.[key] !== currentPrerequisite[key]) {
         failures.push(`operator UI adoption ${OPERATOR_REAL_EPISODE} prerequisite does not match current exact production proof: ${key}`);
       }

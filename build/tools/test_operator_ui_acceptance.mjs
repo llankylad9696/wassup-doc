@@ -65,4 +65,16 @@ assert.throws(() => recordOperatorUiAdoption({root: process.cwd(), expectedSnaps
   fs.rmSync(repo,{recursive:true,force:true});
 }
 
+// The UI adoption prerequisite must be invalidated by a different valid EP002 production-proof seal,
+// even when job/context/channel/engine identity is unchanged.
+{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"operator-ui-proof-seal-"));
+  try {
+    for(const relative of OPERATOR_UI_EVIDENCE_PATHS){const file=path.join(root,...relative.split("/"));fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,`fixture ${relative}\n`);}
+    const head="a".repeat(40), snapshotSha256="b".repeat(64), observedAt="2026-09-06T18:00:00.000Z";
+    const accepted=proofSealSha256=>({eligible:true,episode:OPERATOR_REAL_EPISODE,channel:OPERATOR_REAL_CHANNEL,passed:{jobId:"grocery-ep002",contextId:"c".repeat(64),channel:OPERATOR_REAL_CHANNEL,engineCommit:head,engineFingerprint:"d".repeat(64),proofSealSha256}});
+    const receipt=recordOperatorUiAdoption({root,head,requireHeadAlignment:false,expectedSnapshotSha256:snapshotSha256,serverInstanceId:"operator-ui-proof-seal",pageControlActivated:true,headlessAcceptance:{protocol:OPERATOR_UI_HEADLESS_ACCEPTANCE_PROTOCOL,renderedCanonicalSections:true,refreshRoundTrip:true,adoptionHttpRoundTrip:true,runOnceClicked:false,productionEligibleAtAcceptance:true,browserExecutableSha256:"e".repeat(64),browserVersion:"HeadlessChrome/test"},snapshotProvider:()=>({snapshotSha256}),realAcceptanceEvaluator:()=>accepted("1".repeat(64)),now:()=>observedAt});
+    assert.equal(validateOperatorUiAdoptionReceipt({root,receipt,head,realAcceptanceEvaluator:()=>accepted("2".repeat(64))}).ok,false,"a different current EP002 production-proof seal must revoke an otherwise identical operator UI adoption receipt");
+  } finally { fs.rmSync(root,{recursive:true,force:true}); }
+}
 console.log("test_operator_ui_acceptance: PASS (HyperFrames browser resolver, no-network headless protocol, refresh/adoption controls, manual-ack rejection)");

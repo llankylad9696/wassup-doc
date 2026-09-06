@@ -89,22 +89,28 @@ function safeJob(row) {
 }
 
 export function evaluateOperatorRealAcceptance({root = process.cwd()} = {}) {
-  const currentEngine = readProductionEngineIdentity(root);
-  const proof = evaluateExactRealEpisodeProof(loadCompletedProductionJobs(root), currentEngine, {episode: OPERATOR_REAL_EPISODE, channelName: OPERATOR_REAL_CHANNEL});
-  const failures = proof.ok ? [] : proof.checked.length
-    ? proof.checked.flatMap(row => row.errors.map(error => `${row.jobId || OPERATOR_REAL_EPISODE}: ${error}`))
-    : [`no valid completed ${OPERATOR_REAL_CHANNEL} ${OPERATOR_REAL_EPISODE} proof exists on the exact current protected engine`];
+  const currentEngine = readProductionEngineIdentity(root), completedJobs = loadCompletedProductionJobs(root);
+  const proof = evaluateExactRealEpisodeProof(completedJobs, currentEngine, {episode: OPERATOR_REAL_EPISODE, channelName: OPERATOR_REAL_CHANNEL});
+  const selectedJobs = proof.ok && proof.passed?.jobId ? completedJobs.filter(job => job?.jobId === proof.passed.jobId && String(job?.episode || "").toUpperCase() === OPERATOR_REAL_EPISODE) : [];
+  const proofSealSha256 = selectedJobs.length === 1 && /^[a-f0-9]{64}$/i.test(String(selectedJobs[0]?.state?.productionProof?.sealSha256 || ""))
+    ? String(selectedJobs[0].state.productionProof.sealSha256).toLowerCase() : null;
+  const proofBound = proof.ok && proofSealSha256 !== null;
+  const failures = proofBound ? [] : proof.ok
+    ? ["completed Grocery Verdict EP002 proof is not uniquely bound to its production proof seal"]
+    : proof.checked.length
+      ? proof.checked.flatMap(row => row.errors.map(error => `${row.jobId || OPERATOR_REAL_EPISODE}: ${error}`))
+      : [`no valid completed ${OPERATOR_REAL_CHANNEL} ${OPERATOR_REAL_EPISODE} proof exists on the exact current protected engine`];
   return {
     schemaVersion: 1,
-    status: proof.ok ? "GROCERY_EP002_EXACT_ENGINE_ELIGIBLE" : "NOT_YET_PROVEN",
-    eligible: proof.ok,
+    status: proofBound ? "GROCERY_EP002_EXACT_ENGINE_ELIGIBLE" : "NOT_YET_PROVEN",
+    eligible: proofBound,
     episode: OPERATOR_REAL_EPISODE,
     channel: OPERATOR_REAL_CHANNEL,
     currentEngine: currentEngine ? {manifestAligned: currentEngine.manifestAligned === true, manifestCommit: currentEngine.manifestCommit || null, fingerprint: currentEngine.universalFilesSha256 || null} : null,
     checked: proof.checked,
-    passed: proof.passed,
+    passed: proof.passed ? {...proof.passed, proofSealSha256} : null,
     failures,
-    truthBoundary: "Operator mutation eligibility is bound only to completed Grocery Verdict EP002 prospective proof on the exact current protected engine. Synthetic portability qualification and other real channels never satisfy this activation gate.",
+    truthBoundary: "Operator mutation eligibility is bound only to completed Grocery Verdict EP002 prospective proof, including its exact production-proof seal, on the exact current protected engine. Synthetic portability qualification and other real channels never satisfy this activation gate.",
   };
 }
 
