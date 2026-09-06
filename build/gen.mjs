@@ -2066,7 +2066,7 @@ export function buildChapter(ch){
     tlines.push(`tl.from('${h.csel} [data-el="l"]',{y:30,opacity:0,duration:0.8,ease:'power3.out'},${A(h.e+0.5)});`);
     tlines.push(`tl.fromTo('${h.csel} [data-el="r"]',{scaleX:0},{scaleX:1,duration:0.6,ease:'power2.out'},${A(h.e+1.1)});`);
     tlines.push(`tl.from('${h.csel} [data-el="m"]',{opacity:0,x:20,duration:0.8,ease:'power2.out'},${A(h.e+1.3)});`);
-    sfx(tlines, h.e+0.3, cue("transition"));
+    if (chapterNonStingerSfxAllowed(h.e+0.3)) sfx(tlines, h.e+0.3, cue("transition"));
     }
   }
 

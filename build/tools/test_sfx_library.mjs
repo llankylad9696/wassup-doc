@@ -80,6 +80,25 @@ for (const [pattern, label] of [
   [/if\s*\(chapterNonStingerSfxAllowed\(srcRel\)\)\s*sfx\(tlines,\s*srcRel,\s*cue\("reveal-stamp"\)\);/, "intro source reveal"],
 ]) if (!pattern.test(gen)) fail(`${label} must be suppressed at authoring time inside the chapter stinger keep-out; scheduler keep-out authority must not be weakened`);
 
+// The exact next Phase1 predicate came from the required outro global.  The qualification fixture
+// assigns required global placements to start=0, the legacy contract requires outro.start/end, and
+// gen.mjs quantizes the authored h.e+0.3 accent to the 25fps frame grid: Q(0.3) = 0.32.  That is the
+// authoritative soft-whoosh@0.32 failure, not a scheduler bug.  Require only this authoring call to
+// use the same keep-out predicate as the already-fixed ch0 global accents.
+const legacyContract = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "legacy_data_contract.json"), "utf8"));
+assert.equal(legacyContract?.exports?.SPECIAL?.slots?.outro?.required, true, "qualification must still author the required outro global used by the live S23 predicate");
+assert.deepEqual(legacyContract.exports.SPECIAL.slots.outro.placement, ["start", "end"], "outro must remain placement-bound by start/end");
+const fpsMatch = gen.match(/const\s+FPS\s*=\s*([\d.]+)/);
+assert.ok(fpsMatch, "generator must expose the frame rate used by Q() for the live keep-out regression");
+const outroAccentAt = Math.round(0.3 * Number(fpsMatch[1])) / Number(fpsMatch[1]);
+assert.equal(outroAccentAt, 0.32, "required outro at fixture start=0 must quantize h.e+0.3 to the observed 0.32s predicate");
+if (/(?:^|\n)\s*sfx\(tlines,\s*h\.e\+0\.3,\s*cue\("transition"\)\);/.test(gen)) {
+  throw new Error(`gen sfx: ${transitionCue}@${outroAccentAt.toFixed(2)} (ch0_fixture) is inside the mandatory stinger keep-out`);
+}
+if (!/if\s*\(chapterNonStingerSfxAllowed\(h\.e\+0\.3\)\)\s*sfx\(tlines,\s*h\.e\+0\.3,\s*cue\("transition"\)\);/.test(gen)) {
+  fail("intro outro transition must suppress only the redundant non-stinger accent when h.e+0.3 is inside the chapter stinger keep-out");
+}
+
 const rolesToCheck = [...new Set([...staticRoles, ...defaultRoles])];
 if (!rolesToCheck.length) fail("gen.mjs resolves no cue roles at all — the role indirection has been removed or renamed");
 
