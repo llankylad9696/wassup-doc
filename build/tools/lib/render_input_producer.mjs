@@ -21,10 +21,14 @@ function editorialIndex(scenes) {
   return { globals, items, chapters };
 }
 
-function assetFor(manifest, beatId, n) {
+function assetFor(manifest, storyboard, scriptBeatId, n) {
+  const visualBeats = Array.isArray(storyboard?.beats) ? storyboard.beats : [];
+  const visualBeat = visualBeats.find((beat) => beat?.scriptBeatId === scriptBeatId);
+  if (!visualBeat?.id || !visualBeat?.media?.file) fail(`ITEMS[${n}].img: locked storyboard has no primary visual beat/file for script anchor beat "${scriptBeatId}"`);
   const assets = Array.isArray(manifest?.assets) ? manifest.assets : [];
-  const found = assets.find((asset) => asset?.beatId === beatId);
-  if (!found?.file) fail(`ITEMS[${n}].img: accepted media selection has no asset for script anchor beat "${beatId}" — expected mediaSelections.assets[].beatId/file`);
+  const found = assets.find((asset) => asset?.beatId === visualBeat.id);
+  if (!found?.file) fail(`ITEMS[${n}].img: accepted media selection has no asset for locked visual beat "${visualBeat.id}" (script anchor "${scriptBeatId}") — expected mediaSelections.assets[].beatId/file`);
+  if (String(found.file) !== String(visualBeat.media.file)) fail(`ITEMS[${n}].img: accepted media selection file disagrees with locked storyboard visual beat "${visualBeat.id}" — manifest=${JSON.stringify(found.file)} storyboard=${JSON.stringify(visualBeat.media.file)}`);
   return String(found.file).replaceAll("\\", "/");
 }
 
@@ -98,7 +102,7 @@ export function produceRenderInput({ episode, contract, policy, sources, storybo
 
   for (const item of structure.items) {
     const n = item.n, scene = editorial.items.get(n), entity = itemUpstream({ entitiesByBeat, item, n });
-    const base = { n, cue: entity.cue, announce: entity.startSec, name: entity.subject, img: assetFor(mediaSelections, item.anchorBeatId, n) };
+    const base = { n, cue: entity.cue, announce: entity.startSec, name: entity.subject, img: assetFor(mediaSelections, storyboardFinal, item.anchorBeatId, n) };
     if (contract.groups.items.itemGroup) base.itemGroup = item.itemGroup;
     if (contract.groups.items.displayRank) base.displayRank = item.displayRank;
     for (const [key, row] of Object.entries(contract.groups.items)) {
