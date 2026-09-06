@@ -35,7 +35,7 @@ try {
     legacyDataContract: path.join(ROOT, policy.contractFile),
     storyboardFinal: path.join(ROOT, "build/storyboard/final.json"),
     storyboardCompiled: path.join(ROOT, "build/storyboard_compiled.json"),
-    transcript: resolveTranscript(ROOT, episode, { explicit: value("--transcript") }),
+    transcript: resolveTranscript(ROOT, episode, { explicit: value("--transcript") }).path,
     scriptPackage: path.join(ROOT, "scripts", episode, "beats.json"),
     mediaSelections: path.join(ROOT, value("--media-selections", "assets/history/history_manifest.json")),
     mediaGeometry: path.join(ROOT, value("--media-geometry", "build/media_geometry.json")),
