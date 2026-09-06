@@ -156,6 +156,8 @@ try{
   assert.equal(validateHostedGithubMetadata({run:failedRun,artifact,head,repository,runId}).ok,false,"a hosted artifact cannot rescue a failed workflow result");
   const staleRun={...run,head_sha:"b".repeat(40)};
   assert.equal(validateHostedGithubMetadata({run:staleRun,artifact,head,repository,runId}).ok,false,"a successful run for another commit cannot satisfy exact-HEAD acceptance");
+  const prRun={...run,event:"pull_request"};
+  assert.equal(validateHostedGithubMetadata({run:prRun,artifact,head,repository,runId}).ok,false,"pull_request runs cannot satisfy the dispatch-only hosted full-five acceptance contract");
   const forged={...imported.receipt,runId:"555555555"};
   const forgedCheck=verifyHostedExactHeadAcceptanceReceipt(root,{doc:forged,head,repository,phase1Validator:phaseValidator,apiJsonSync:()=>{throw new Error("GitHub API has no such run")}});
   assert.equal(forgedCheck.ok,false,"locally rewriting PASS/run metadata cannot satisfy the live GitHub verifier");
@@ -165,6 +167,7 @@ try{
   assert.equal(digestDrift.ok,false,"local archive mutation is rejected by the GitHub artifact digest");
 
   assert.throws(()=>stageHostedQualificationArtifact({root,phase1File:phaseFile,outputDir:stageRoot,env:{...env,GITHUB_ACTIONS:"false"},phase1Validator:phaseValidator,head,repository}),/only inside GitHub Actions/,"local staging cannot pose as a hosted run");
+  assert.throws(()=>stageHostedQualificationArtifact({root,phase1File:phaseFile,outputDir:stageRoot,env:{...env,GITHUB_EVENT_NAME:"pull_request"},phase1Validator:phaseValidator,head,repository}),/workflow_dispatch/,"pull_request staging cannot pose as dispatch-only hosted full-five evidence");
 
   const workflow=fs.readFileSync(path.join(process.cwd(),".github/workflows/full-project-hardening.yml"),"utf8");
   assert.match(workflow,/workflow_dispatch:\s*\n\s+inputs:\s*\n\s+gate_bundle:/,"manual hosted qualification declares the serialized approved-gate input");

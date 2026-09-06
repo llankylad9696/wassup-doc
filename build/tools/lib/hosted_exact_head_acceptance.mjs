@@ -304,7 +304,7 @@ export function validateHostedGithubMetadata({run, artifact, head, repository, r
   if (String(run?.head_sha || "").toLowerCase() !== expectedHead) failures.push("GitHub Actions workflow run is not bound to current exact HEAD");
   if (String(run?.repository?.full_name || "").toLowerCase() !== repo.toLowerCase()) failures.push("GitHub Actions workflow run belongs to a different repository");
   if (workflowPath(run?.path) !== HOSTED_WORKFLOW_PATH) failures.push("GitHub Actions run did not execute the canonical full-project-hardening workflow");
-  if (!["pull_request", "workflow_dispatch"].includes(String(run?.event || ""))) failures.push("GitHub Actions run event is not an approved hosted qualification trigger");
+  if (String(run?.event || "") !== "workflow_dispatch") failures.push("GitHub Actions run event is not the required workflow_dispatch hosted qualification trigger");
   const runAttempt = Number(run?.run_attempt);
   if (!Number.isInteger(runAttempt) || runAttempt < 1) failures.push("GitHub Actions workflow run attempt is missing or invalid");
   const expectedName = `build1-phase1-${expectedHead}-attempt-${runAttempt}`;
@@ -399,7 +399,7 @@ export function stageHostedQualificationArtifact({root = process.cwd(), phase1Fi
   if (String(env.GITHUB_REPOSITORY || "").toLowerCase() !== repo.toLowerCase()) throw new Error("hosted Phase1 artifact staging repository differs from origin");
   if (workflowPath(env.GITHUB_WORKFLOW_REF) !== HOSTED_WORKFLOW_PATH) throw new Error("hosted Phase1 artifact staging did not run from the canonical workflow");
   const runId = String(env.GITHUB_RUN_ID || ""), runAttempt = Number(env.GITHUB_RUN_ATTEMPT), event = String(env.GITHUB_EVENT_NAME || "");
-  if (!RUN_ID_RE.test(runId) || !Number.isInteger(runAttempt) || runAttempt < 1 || !["pull_request","workflow_dispatch"].includes(event)) throw new Error("hosted Phase1 artifact staging lacks a valid GitHub run identity");
+  if (!RUN_ID_RE.test(runId) || !Number.isInteger(runAttempt) || runAttempt < 1 || event!=="workflow_dispatch") throw new Error("hosted Phase1 artifact staging requires a valid workflow_dispatch GitHub run identity");
   const phaseFile = path.resolve(String(phase1File || "")), out = path.resolve(String(outputDir || ""));
   const base = path.resolve(root), relOut = path.relative(base, out);
   if (!phaseFile || !fs.existsSync(phaseFile) || !fs.statSync(phaseFile).isFile()) throw new Error("hosted Phase1 orchestration receipt is missing");
