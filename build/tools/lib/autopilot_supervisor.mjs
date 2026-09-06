@@ -3108,8 +3108,14 @@ export function validateArtifactProposal({root,task,result}) {
   }
   if (seen.size!==allowed.size) return {ok:false,error:"structured artifact proposal does not cover the declared artifact set"};
   for (const evidence of task.inputEvidence||[]) {
-    const file=path.join(root,norm(evidence.path));
-    if (!evidence.path || path.isAbsolute(norm(evidence.path)) || norm(evidence.path).split("/").includes("..") || !fs.existsSync(file) || sha(file)!==evidence.sha256) return {ok:false,error:"structured artifact proposal authoritative input is stale or missing"};
+    const relative=norm(evidence.path), file=path.join(root,relative);
+    if (!evidence.path || path.isAbsolute(relative) || relative.split("/").includes("..")) return {ok:false,error:"structured artifact proposal authoritative input is stale or missing"};
+    const exists=fs.existsSync(file);
+    if (evidence.exists === false) {
+      if (evidence.sha256 !== null || exists) return {ok:false,error:"structured artifact proposal authoritative input is stale or missing"};
+      continue;
+    }
+    if (!exists || sha(file)!==evidence.sha256) return {ok:false,error:"structured artifact proposal authoritative input is stale or missing"};
   }
   for (const artifact of proposal.artifacts) atomicText(path.join(root,artifact.path),artifact.content);
   return {ok:true};
