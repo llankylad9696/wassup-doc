@@ -73,7 +73,7 @@
     "music": "node build/tools/stage_runner.mjs music-candidates --next \"audition and review generated score candidates\" -- node build/tools/generate_music_ai33.mjs",
     "music:validate": "node build/tools/stage_runner.mjs music-plan-validation --next \"generate or apply reviewed score candidates\" -- node build/tools/validate_music_plan.mjs",
     "music:review": "node build/tools/stage_runner.mjs independent-music-review --next \"apply only the attested current candidate batch\" -- node build/tools/verify_music_review.mjs",
-    "music:apply": "node build/tools/stage_runner.mjs music-selection --next \"author composition audio against locked timing\" -- node build/tools/generate_music_ai33.mjs --apply-selections",
+    "music:apply": "node build/tools/stage_runner.mjs music-selection --next \"author composition audio against locked timing\" --evidence build/music_plan.json --evidence assets/audio/music/_review/review_attestation.json --evidence assets/audio/music/music_manifest.json -- node build/tools/generate_music_ai33.mjs --apply-selections",
     "sfx:generate": "node build/tools/stage_runner.mjs generated-sfx --next \"audition and register the approved cue\" -- node build/tools/generate_sfx_ai33.mjs",
     "sfx:validate": "node build/tools/stage_runner.mjs sfx-plan-validation --next \"generate zero or more exact timed cues from the validated plan\" -- node build/tools/validate_sfx_plan.mjs",
     "sfx:review": "node build/tools/stage_runner.mjs independent-sfx-review --next \"use only the attested approved cues\" -- node build/tools/verify_sfx_review.mjs",
