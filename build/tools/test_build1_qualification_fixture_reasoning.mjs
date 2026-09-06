@@ -8,6 +8,7 @@ import {
   build1QualificationFixtureReasoningResult,
   build1QualificationFixtureSemanticFrameReviewDraft,
   isAuthorizedBuild1QualificationSyntheticSources,
+  qualificationFixtureGlobalPlacements,
 } from "./lib/build1_qualification_fixture_reasoning.mjs";
 import * as fixtureReasoningModule from "./lib/build1_qualification_fixture_reasoning.mjs";
 import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
@@ -219,8 +220,8 @@ const storyboardScaffold = putJson("build/storyboard/outer_supervisor_scaffold.j
   styleProfile: "news_analysis",
   durationSec: 8,
   beats: [
-    {id: "hook-shot", scriptBeatId: "hook", type: "stock", timelineStartSec: 0, timelineEndSec: 4, media: {mediaType: "image", file: "assets/history/hook.jpg", allocationId: "alloc-hook", selectedCandidateId: "candidate-hook", artifactHash: "a".repeat(64), motionTreatment: "layered-blur", motionRationale: "pre-authoring scaffold default"}, segments: [{id: "hook-segment", timelineStartSec: 0, timelineEndSec: 2, media: {mediaType: "image", file: "assets/history/hook-detail.jpg", allocationId: "alloc-hook-detail", selectedCandidateId: "candidate-hook-detail", artifactHash: "b".repeat(64), motionTreatment: "layered-blur", motionRationale: "pre-authoring segment default"}}]},
-    {id: "detail-shot", scriptBeatId: "detail", type: "stock", timelineStartSec: 4, timelineEndSec: 8, media: {mediaType: "image", file: "assets/history/detail.jpg", allocationId: "alloc-detail", selectedCandidateId: "candidate-detail", artifactHash: "c".repeat(64), motionTreatment: "layered-blur", motionRationale: "pre-authoring scaffold default"}},
+    {id: "hook-shot", scriptBeatId: "hook", type: "stock", timelineStartSec: 1, timelineEndSec: 3, media: {mediaType: "image", file: "assets/history/hook.jpg", allocationId: "alloc-hook", selectedCandidateId: "candidate-hook", artifactHash: "a".repeat(64), motionTreatment: "layered-blur", motionRationale: "pre-authoring scaffold default"}, segments: [{id: "hook-segment", timelineStartSec: 1, timelineEndSec: 2, media: {mediaType: "image", file: "assets/history/hook-detail.jpg", allocationId: "alloc-hook-detail", selectedCandidateId: "candidate-hook-detail", artifactHash: "b".repeat(64), motionTreatment: "layered-blur", motionRationale: "pre-authoring segment default"}}]},
+    {id: "detail-shot", scriptBeatId: "detail", type: "stock", timelineStartSec: 5, timelineEndSec: 7, media: {mediaType: "image", file: "assets/history/detail.jpg", allocationId: "alloc-detail", selectedCandidateId: "candidate-detail", artifactHash: "c".repeat(64), motionTreatment: "layered-blur", motionRationale: "pre-authoring scaffold default"}},
   ],
   audioAllocations: [],
   pacingPlan: {source: "deterministic-scaffold"},
@@ -274,6 +275,15 @@ const storyboardRevision = JSON.parse(storyboardResult.proposal.artifacts[0].con
 const rawStoryboardScaffold = JSON.parse(fs.readFileSync(storyboardScaffold, "utf8"));
 assert.equal(storyboardRevision.storyboard.episode, rawStoryboardScaffold.episode, "qualification S21 preserves scaffold episode identity");
 assert.equal(storyboardRevision.storyboard.durationSec, rawStoryboardScaffold.durationSec, "qualification S21 preserves census-bound duration");
+assert.equal(typeof qualificationFixtureGlobalPlacements, "function", "qualification S21 must expose its deterministic free-window allocator for direct regression coverage");
+const globalScenes = storyboardRevision.storyboard.editorialScenes.filter(scene => scene.kind === "global");
+const windowOf = scene => ({start: Number(scene.placement.start), end: Number(scene.placement.end ?? (Number(scene.placement.start) + Number(scene.placement.dur)))});
+const globalWindows = globalScenes.map(windowOf).sort((a, b) => a.start - b.start);
+for (let i = 1; i < globalWindows.length; i++) assert(globalWindows[i].start >= globalWindows[i - 1].end, "qualification S21 global editorial windows must never overlap each other");
+for (const window of globalWindows) for (const beat of rawStoryboardScaffold.beats) {
+  assert(window.end <= beat.timelineStartSec || window.start >= beat.timelineEndSec, "qualification S21 global editorial windows must occupy free scaffold time, never a media beat");
+}
+assert.throws(() => qualificationFixtureGlobalPlacements({duration: 2, beats: [{timelineStartSec: 0, timelineEndSec: 2}], slotSpecs: [{slot: "title", placement: ["start", "end"]}]}), /free timeline space/i, "qualification S21 must fail closed rather than overlap media when no free timeline space exists");
 assert.deepEqual(storyboardRevision.storyboard.beats.map(row => ({id: row.id, scriptBeatId: row.scriptBeatId, timelineStartSec: row.timelineStartSec, timelineEndSec: row.timelineEndSec})), rawStoryboardScaffold.beats.map(row => ({id: row.id, scriptBeatId: row.scriptBeatId, timelineStartSec: row.timelineStartSec, timelineEndSec: row.timelineEndSec})), "qualification S21 preserves census-bound beat lineage and timing");
 const withoutFixtureMotion = value => {
   const copy = JSON.parse(JSON.stringify(value));

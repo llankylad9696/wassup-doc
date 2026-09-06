@@ -282,6 +282,65 @@ function qualificationS21ContextForTask({root = process.cwd(), env = process.env
   return context;
 }
 
+export function qualificationFixtureGlobalPlacements({duration, beats = [], slotSpecs = []} = {}) {
+  const total = Number(duration);
+  if (!Number.isFinite(total) || total <= 0) throw new Error("Build-1 qualification S21 global placement requires a positive episode duration");
+  const specs = Array.isArray(slotSpecs) ? slotSpecs : [];
+  if (!specs.length) return [];
+
+  const occupied = [];
+  for (const beat of Array.isArray(beats) ? beats : []) {
+    const start = Math.max(0, Number(beat?.timelineStartSec));
+    const end = Math.min(total, Number(beat?.timelineEndSec));
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
+    occupied.push({start, end});
+  }
+  occupied.sort((a, b) => a.start - b.start || a.end - b.end);
+  const merged = [];
+  for (const row of occupied) {
+    const last = merged.at(-1);
+    if (last && row.start <= last.end) last.end = Math.max(last.end, row.end);
+    else merged.push({...row});
+  }
+
+  const free = [];
+  let cursor = 0;
+  for (const row of merged) {
+    if (row.start > cursor) free.push({start: cursor, end: row.start});
+    cursor = Math.max(cursor, row.end);
+  }
+  if (cursor < total) free.push({start: cursor, end: total});
+
+  const WINDOW_SEC = 0.25;
+  const EDGE_GAP_SEC = 0.02;
+  const windows = [];
+  for (const interval of free) {
+    let start = interval.start + EDGE_GAP_SEC;
+    const limit = interval.end - EDGE_GAP_SEC;
+    while (windows.length < specs.length && start + WINDOW_SEC <= limit + 1e-9) {
+      windows.push({start: Number(start.toFixed(3)), end: Number((start + WINDOW_SEC).toFixed(3))});
+      start += WINDOW_SEC + EDGE_GAP_SEC;
+    }
+    if (windows.length === specs.length) break;
+  }
+  if (windows.length !== specs.length) {
+    throw new Error(`Build-1 qualification S21 has insufficient free timeline space for ${specs.length} required global editorial slots without overlapping scaffold media`);
+  }
+
+  return specs.map((spec, index) => {
+    const placementKeys = Array.isArray(spec?.placement) ? spec.placement : [];
+    if (!placementKeys.includes("start") || (!placementKeys.includes("end") && !placementKeys.includes("dur"))) {
+      throw new Error(`Build-1 qualification S21 cannot safely fixture global slot ${spec?.slot || index}: placement must contain start plus end or dur`);
+    }
+    const {start, end} = windows[index];
+    return Object.fromEntries(placementKeys.map(key => {
+      if (key === "start") return [key, start];
+      if (key === "end") return [key, end];
+      if (key === "dur") return [key, Number((end - start).toFixed(3))];
+      throw new Error(`Build-1 qualification S21 cannot safely fixture unsupported placement key ${key} for global slot ${spec?.slot || index}`);
+    }));
+  });
+}
 function qualificationFixtureStoryboard({root, scaffold, policy}) {
   const storyboard = JSON.parse(JSON.stringify(scaffold));
   const editorialFile = path.join(root, "build", "storyboard", "outer_supervisor_editorial_scaffold.json"), editorial = readJson(editorialFile);
@@ -337,10 +396,8 @@ function qualificationFixtureStoryboard({root, scaffold, policy}) {
   }
   const duration = Number(storyboard.durationSec);
   if (!Number.isFinite(duration) || duration <= 0) throw new Error("Build-1 qualification S21 requires a positive storyboard duration before editorial fixture authoring");
-  const placementFor = keys => {
-    const span = Math.min(1, duration);
-    return Object.fromEntries((keys || []).map(key => [key, key === "start" ? 0 : span]));
-  };
+  const requiredGlobalSlots = editorial.globalSlots.filter(spec => spec?.required === true);
+  const globalPlacements = qualificationFixtureGlobalPlacements({duration, beats: storyboard.beats, slotSpecs: requiredGlobalSlots});
   const copyFor = (slot, spec) => Object.fromEntries((spec.copy || []).map(key => {
     if ((spec.arrayCopy || []).includes(key)) {
       const value = spec.rowCopy
@@ -350,8 +407,8 @@ function qualificationFixtureStoryboard({root, scaffold, policy}) {
     }
     return [key, `Synthetic qualification ${slot} ${key}`];
   }));
-  const scenes = editorial.globalSlots.filter(spec => spec?.required === true).map(spec => ({
-    kind: "global", slot: spec.slot, copy: copyFor(spec.slot, spec), placement: placementFor(spec.placement),
+  const scenes = requiredGlobalSlots.map((spec, index) => ({
+    kind: "global", slot: spec.slot, copy: copyFor(spec.slot, spec), placement: globalPlacements[index],
   }));
   scenes.push({kind: "chapter", id: "ch0_fixture", memberItemNumbers: itemNumbers});
   const fields = Array.isArray(editorial.itemScenes.authorableFields) ? editorial.itemScenes.authorableFields : [];
