@@ -5,6 +5,7 @@ import {spawnSync} from "node:child_process";
 import {PROFILE_PACK_ACCEPTANCE_KIND,PROFILE_PACK_ACCEPTANCE_RELATIVE,verifyProfilePackCanaryAcceptance} from "./profile_pack_acceptance.mjs";
 import {PROFILE_PACK_RECEIPT,validateProfilePackReceipt} from "./profile_pack.mjs";
 import {loadCompletedProductionJobs,readProductionEngineIdentity,validateProductionProofJob} from "./production_proof.mjs";
+import {HOST_START_ACCEPTANCE_FILE,verifyHostStartAcceptanceReceipt} from "./host_start_continuity.mjs";
 
 export const ARCHIVE_ATLAS_CHANNEL="Archive Atlas";
 export const ARCHIVE_ATLAS_EPISODE="EP777";
@@ -16,6 +17,13 @@ export function currentGitHead(root){const r=spawnSync("git",["-c",`safe.directo
 function evidenceOk(root,item){const rel=String(item?.path||""),want=String(item?.sha256||"").toLowerCase();if(!rel||path.isAbsolute(rel)||rel.split(/[\\/]+/).includes("..")||!SHA256_RE.test(want))return false;const f=path.join(root,...rel.split(/[\\/]+/));return fs.existsSync(f)&&fs.statSync(f).isFile()&&sha(fs.readFileSync(f))===want;}
 function completedJobFile(root,jobId){const parent=path.join(root,"production","completed"),out=[];if(!fs.existsSync(parent))return null;for(const e of fs.readdirSync(parent,{withFileTypes:true})){const f=path.join(parent,e.name,"job.json");try{if(e.isDirectory()&&fs.existsSync(f)&&readJson(f)?.jobId===jobId)out.push(f);}catch{}}return out.length===1?out[0]:null;}
 function readAcceptance(root){try{return readJson(path.join(root,...ARCHIVE_ATLAS_ACCEPTANCE_RELATIVE.split("/")));}catch{return null;}}
+function verifiedHostStartPrerequisite(root,head){
+ const file=path.join(root,HOST_START_ACCEPTANCE_FILE);let doc=null;try{doc=readJson(file);}catch{return{ok:false,failures:["genuine host-start acceptance is missing"],acceptedAt:null};}
+ const failures=[];if(doc?.schemaVersion!==1||doc?.status!=="PASS"||doc?.kind!=="host-start-continuity-proof"||String(doc?.gitHead||"").toLowerCase()!==String(head||"").toLowerCase())failures.push("genuine host-start acceptance is malformed, stale, or foreign");
+ const acceptedAt=String(doc?.acceptedAt||"");if(!Number.isFinite(Date.parse(acceptedAt)))failures.push("genuine host-start acceptance time is missing or invalid");
+ if(!failures.length){const checked=verifyHostStartAcceptanceReceipt(root,{doc,head});if(!checked?.ok)failures.push(...(checked?.failures||["genuine host-start acceptance could not be revalidated"]));}
+ return{ok:failures.length===0,failures,acceptedAt:failures.length?null:acceptedAt};
+}
 export function archiveCompletedAfterNotBefore(completedAt,notBefore){const completedMs=Date.parse(String(completedAt||"")),notBeforeMs=Date.parse(String(notBefore||""));return Number.isFinite(completedMs)&&Number.isFinite(notBeforeMs)&&completedMs>notBeforeMs;}
 
 export function verifyArchiveAtlasPortabilityAcceptance(canonicalRoot,{doc=null,head=null,notBefore=null}={}){
@@ -23,7 +31,8 @@ export function verifyArchiveAtlasPortabilityAcceptance(canonicalRoot,{doc=null,
  if(!receipt||receipt.schemaVersion!==1||receipt.status!=="PASS"||receipt.kind!==ARCHIVE_ATLAS_ACCEPTANCE_KIND)failures.push("Archive Atlas portability receipt is missing or malformed");
  if(!COMMIT_RE.test(canonicalHead)||String(receipt?.gitHead||"").toLowerCase()!==canonicalHead)failures.push("Archive Atlas portability receipt is not bound to current exact HEAD");
  if(receipt?.channelName!==ARCHIVE_ATLAS_CHANNEL||receipt?.episode!==ARCHIVE_ATLAS_EPISODE)failures.push("Archive Atlas portability receipt has foreign channel/episode identity");
- const notBeforeMs=Date.parse(String(notBefore||"")); if(notBefore&&!Number.isFinite(notBeforeMs))failures.push("Archive Atlas portability prerequisite time is invalid");
+ const hostStart=verifiedHostStartPrerequisite(canonicalRoot,canonicalHead);if(!hostStart.ok)failures.push(...hostStart.failures);
+ const verifiedNotBefore=hostStart.acceptedAt; if(notBefore&&String(notBefore)!==String(verifiedNotBefore||""))failures.push("Archive Atlas portability prerequisite time does not match verified host-start acceptance");
  const archiveRoot=receipt?.archiveWorkspace?path.resolve(receipt.archiveWorkspace):null;
  if(!archiveRoot||archiveRoot===path.resolve(canonicalRoot)||!fs.existsSync(archiveRoot))failures.push("Archive Atlas portability requires a separate existing workspace");
  if(failures.length)return{ok:false,failures,receipt};
@@ -33,7 +42,7 @@ export function verifyArchiveAtlasPortabilityAcceptance(canonicalRoot,{doc=null,
  const paFile=path.join(archiveRoot,...PROFILE_PACK_ACCEPTANCE_RELATIVE.split("/"));let pa=null;try{pa=readJson(paFile);}catch{failures.push("Archive Atlas ProfilePack canary acceptance is missing");}
  if(pa){if(pa.schemaVersion!==1||pa.status!=="PASS"||pa.kind!==PROFILE_PACK_ACCEPTANCE_KIND||String(pa.gitHead||"").toLowerCase()!==canonicalHead)failures.push("Archive Atlas ProfilePack canary receipt is stale or malformed");if(!Array.isArray(pa.checks)||!pa.checks.length||pa.checks.some(x=>x?.status!=="PASS")||!Array.isArray(pa.evidence)||!pa.evidence.length||pa.evidence.some(x=>!evidenceOk(archiveRoot,x)))failures.push("Archive Atlas ProfilePack canary evidence is stale or malformed");const c=verifyProfilePackCanaryAcceptance(archiveRoot,{doc:pa,head:canonicalHead});if(!c.ok)failures.push(...c.failures);}
  const jobId=String(receipt.qualifyingJob?.jobId||""),jobFile=completedJobFile(archiveRoot,jobId),job=jobFile?readJson(jobFile):null,proof=job?validateProductionProofJob(job):null;
- if(!proof?.ok)failures.push("Archive Atlas acceptance is not bound to one valid completed production proof");else{if(String(proof.episode).toUpperCase()!==ARCHIVE_ATLAS_EPISODE||proof.proof?.context?.channel!==ARCHIVE_ATLAS_CHANNEL)failures.push("Archive Atlas completed proof has foreign channel/episode identity");if(proof.engineCommit!==canonicalHead||proof.engineFingerprint!==engine?.universalFilesSha256)failures.push("Archive Atlas completed proof is stale for current protected engine");if(pa?.qualifyingJob?.jobId!==jobId||String(pa?.qualifyingJob?.episode||"").toUpperCase()!==ARCHIVE_ATLAS_EPISODE)failures.push("Archive Atlas handoff does not match live ProfilePack canary job"); if(notBefore&&!archiveCompletedAfterNotBefore(proof.completedAt,notBefore))failures.push("Archive Atlas EP777 production proof did not complete strictly after host-start acceptance");}
+ if(!proof?.ok)failures.push("Archive Atlas acceptance is not bound to one valid completed production proof");else{if(String(proof.episode).toUpperCase()!==ARCHIVE_ATLAS_EPISODE||proof.proof?.context?.channel!==ARCHIVE_ATLAS_CHANNEL)failures.push("Archive Atlas completed proof has foreign channel/episode identity");if(proof.engineCommit!==canonicalHead||proof.engineFingerprint!==engine?.universalFilesSha256)failures.push("Archive Atlas completed proof is stale for current protected engine");if(pa?.qualifyingJob?.jobId!==jobId||String(pa?.qualifyingJob?.episode||"").toUpperCase()!==ARCHIVE_ATLAS_EPISODE)failures.push("Archive Atlas handoff does not match live ProfilePack canary job"); if(!archiveCompletedAfterNotBefore(proof.completedAt,verifiedNotBefore))failures.push("Archive Atlas EP777 production proof did not complete strictly after verified host-start acceptance");}
  const prFile=path.join(archiveRoot,...PROFILE_PACK_RECEIPT.split("/")),actual={profilePackAcceptanceSha256:fs.existsSync(paFile)?sha(fs.readFileSync(paFile)):null,profilePackReceiptSha256:fs.existsSync(prFile)?sha(fs.readFileSync(prFile)):null,completedJobSha256:jobFile?sha(fs.readFileSync(jobFile)):null};
  for(const [k,v] of Object.entries(actual))if(!SHA256_RE.test(String(receipt.bindings?.[k]||""))||receipt.bindings[k]!==v)failures.push(`Archive Atlas binding is stale: ${k}`);
  return{ok:failures.length===0,failures,receipt,archiveRoot,qualifyingJob:job||null};
