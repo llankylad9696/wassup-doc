@@ -161,7 +161,7 @@ const ff = (args, label) => {
   const r = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...args], { cwd: ROOT, encoding: "utf8", windowsHide: true, shell: false });
   if (r.status !== 0) { console.error(`fixture: ffmpeg failed for ${label}:\n${r.stderr || r.error?.message || ""}`); process.exit(1); }
 };
-ff(["-f", "lavfi", "-i", `sine=frequency=180:duration=${durationSec}`, "-af", "volume=0.08", "-codec:a", "libmp3lame", "-q:a", "6", audioPath], "audio");
+ff(["-f", "lavfi", "-i", `sine=frequency=180:duration=${durationSec}`, "-af", "volume=0.08", "-ac", "1", "-ar", "48000", "-codec:a", "libmp3lame", "-b:a", "192k", audioPath], "audio");
 console.log(`  wrote ${rel(audioPath)} (${(fs.statSync(audioPath).size / 1024).toFixed(0)} KB)`);
 
 // ── 3. Media files the providers would have delivered ─────────────────────────
