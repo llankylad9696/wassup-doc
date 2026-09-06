@@ -14,6 +14,7 @@ import {
   validateBuild1AcceptanceReceipt,
   validatePhase1GoalReceipt,
 } from "./lib/build1_goal_completion.mjs";
+import {archiveCompletedAfterNotBefore} from "./lib/archive_atlas_portability_acceptance.mjs";
 
 const head="a".repeat(40);
 const completeRows=BUILD1_GOAL_REQUIRED_ROWS.map((id,index)=>({id,ok:true,detail:id,evidence:{sha256:String(index%10).repeat(64)}}));
@@ -24,6 +25,10 @@ assert.equal(finalizeBuild1GoalCompletion(completeRows.map((row,index)=>index===
 assert.equal(finalizeBuild1GoalCompletion(completeRows.slice(0,-1),{head}).marker,null,"an all-PASS subset may never mint the terminal marker");
 assert.equal(finalizeBuild1GoalCompletion(completeRows,{head:null}).marker,null,"the terminal marker requires an exact Git HEAD");
 assert.notEqual(finalizeBuild1GoalCompletion(completeRows,{head:"b".repeat(40)}).proofSha256,completed.proofSha256,"completion marker is exact-engine bound");
+
+assert.equal(archiveCompletedAfterNotBefore("2026-09-06T20:00:01.000Z","2026-09-06T20:00:00.000Z"),true,"Archive Atlas completion strictly after host-start is admissible");
+assert.equal(archiveCompletedAfterNotBefore("2026-09-06T20:00:00.000Z","2026-09-06T20:00:00.000Z"),false,"equal timestamps are not strictly downstream of host-start");
+assert.equal(archiveCompletedAfterNotBefore("2026-09-06T19:59:59.999Z","2026-09-06T20:00:00.000Z"),false,"pre-host-start completion is inadmissible");
 
 const engine={manifestAligned:true,manifestCommit:head,universalFilesSha256:"e".repeat(64)};
 const proofResult=job=>({
