@@ -642,6 +642,8 @@ assert.equal(stageRunnerIdentity(scripts["music:apply"]), stage("S19")?.stageRun
 assert.deepEqual(routeEvidence(scripts["music:apply"]), stage("S19")?.evidence, "music:apply must bind every canonical S19 evidence path into the completion journal");
 assert.equal(stageRunnerIdentity(scripts["sfx:review"]), stage("S20")?.stageRunnerName || stage("S20")?.name, "sfx:review must emit the canonical S20 stage-runner identity");
 assert.deepEqual(routeEvidence(scripts["sfx:review"]), stage("S20")?.evidence, "sfx:review must bind every canonical S20 evidence path into the completion journal");
+assert.equal(stageRunnerIdentity(scripts["storyboard:cycle"]), stage("S21")?.stageRunnerName || stage("S21")?.name, "storyboard:cycle must emit the canonical S21 stage-runner identity");
+assert.deepEqual(routeEvidence(scripts["storyboard:cycle"]), stage("S21")?.evidence, "storyboard:cycle must bind every canonical S21 evidence path into the completion journal");
 for (const step of [...outerWorkflow("S19"), ...outerWorkflow("S20"), ...outerWorkflow("S21")]) if (step.packageScript) assert(Object.hasOwn(scripts, step.packageScript), `outer workflow advertises missing package route ${step.packageScript}`);
 const musicProducer=read("build/tools/generate_music_ai33.mjs"),musicReview=read("build/tools/verify_music_review.mjs"),musicDraft=read("build/tools/llm_review_audio.mjs"),sfxProducer=read("build/tools/generate_sfx_ai33.mjs"),sfxReview=read("build/tools/verify_sfx_review.mjs"),storyboardCycle=read("build/tools/storyboard_cycle.mjs");
 assert(/value\("--plan"\)/.test(musicProducer) && /value\("--plan"\)/.test(musicReview) && /arg\("--plan"\)/.test(musicDraft), "every advertised S19 plan-bound route must accept --plan");
