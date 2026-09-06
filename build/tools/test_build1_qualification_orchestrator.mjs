@@ -15,6 +15,7 @@ import {
   MAX_QUALIFICATION_MATERIALIZATION_GENERATIONS,
   installQualificationGateBaseline,
   orchestratePhase1Qualification,
+  propagateQualificationProjectSkills,
   propagateQualificationYtDlp,
   provisionQualificationYtDlpSource,
   qualificationGitArgs,
@@ -244,6 +245,57 @@ assert.deepEqual(
   }
 }
 
+// Detached Git worktrees intentionally exclude .agents/skills. Qualification still executes the
+// real production preflight, so the parent must copy the exact locally-installed routed skills into
+// each child without network access, symlinks, or silently accepting partial trees.
+{
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-skill-propagation-"));
+  const sourceRoot = path.join(tempRoot, "source"), workspaceRoot = path.join(tempRoot, "workspace");
+  const routing = {schemaVersion:1, stages:{composition:["skill-a","skill-b:variant"], review:["skill-c"]}};
+  fs.mkdirSync(path.join(sourceRoot,"build","config"),{recursive:true});
+  fs.mkdirSync(path.join(workspaceRoot,"build","config"),{recursive:true});
+  fs.writeFileSync(path.join(sourceRoot,"build","config","skill_routing.json"),JSON.stringify(routing));
+  fs.writeFileSync(path.join(workspaceRoot,"build","config","skill_routing.json"),JSON.stringify(routing));
+  const putSkill = (name, files = {"SKILL.md":`# ${name}\n`,"assets/example.txt":`${name}-asset\n`}) => {
+    for (const [rel, content] of Object.entries(files)) {
+      const file = path.join(sourceRoot,".agents","skills",name,...rel.split("/"));
+      fs.mkdirSync(path.dirname(file),{recursive:true});
+      fs.writeFileSync(file,content);
+    }
+  };
+  putSkill("skill-a"); putSkill("skill-b"); putSkill("skill-c");
+  try {
+    const copied = propagateQualificationProjectSkills({root:sourceRoot,workspaceRoot});
+    assert.deepEqual(copied.skills.map(row=>row.name),["skill-a","skill-b","skill-c"]);
+    for (const row of copied.skills) {
+      assert.match(row.sha256,/^[a-f0-9]{64}$/);
+      assert.equal(row.source,path.join(sourceRoot,".agents","skills",row.name));
+      assert.equal(row.target,path.join(workspaceRoot,".agents","skills",row.name));
+      assert.deepEqual(
+        fs.readFileSync(path.join(row.target,"SKILL.md")),
+        fs.readFileSync(path.join(row.source,"SKILL.md")),
+        `${row.name} SKILL.md bytes must be copied exactly`,
+      );
+      assert.deepEqual(
+        fs.readFileSync(path.join(row.target,"assets","example.txt")),
+        fs.readFileSync(path.join(row.source,"assets","example.txt")),
+        `${row.name} nested asset bytes must be copied exactly`,
+      );
+    }
+    fs.rmSync(path.join(sourceRoot,".agents","skills","skill-c"),{recursive:true,force:true});
+    const missingWorkspace = path.join(tempRoot,"missing-workspace");
+    fs.mkdirSync(path.join(missingWorkspace,"build","config"),{recursive:true});
+    fs.writeFileSync(path.join(missingWorkspace,"build","config","skill_routing.json"),JSON.stringify(routing));
+    assert.throws(
+      ()=>propagateQualificationProjectSkills({root:sourceRoot,workspaceRoot:missingWorkspace}),
+      /qualification project skill is missing: skill-c/,
+      "a missing routed skill must fail closed rather than allowing production preflight to degrade later",
+    );
+  } finally {
+    fs.rmSync(tempRoot,{recursive:true,force:true});
+  }
+}
+
 // Hosted wiring keeps the historical EP901 job identity for the durable terminal-event relay, but
 // the job itself must execute the complete five-row orchestrator. Qualification identity is created
 // only inside seeded child workspaces; advertising one EP901 row at job scope would contaminate
@@ -440,6 +492,13 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null, blockedInfrastruc
   let maxConcurrent = 0;
   const materializationRuns = new Map();
   const phaseByRoot = new Map();
+  const projectSkills = {
+    routingSha256: "9".repeat(64),
+    skills: [
+      {name:"skill-a",sha256:"a".repeat(64),files:2,bytes:20},
+      {name:"skill-b",sha256:"b".repeat(64),files:3,bytes:30},
+    ],
+  };
   const workspaceFactory = async ({ phase, row, index, head }) => {
     timeline.push(`workspace:${phase}:${row.canonicalEpisode}`);
     const root = path.join(tempRoot, "workspaces", `${phase}-${index}-${row.canonicalEpisode}-${workspaces.length}`);
@@ -447,7 +506,7 @@ function fakeHarness(tempRoot, { failSequentialEpisode = null, blockedInfrastruc
     fs.mkdirSync(root, { recursive: true });
     fs.mkdirSync(dataDir, { recursive: true });
     phaseByRoot.set(root, phase);
-    const workspace = { root, dataDir, head, cleaned: false, cleanup: async () => { workspace.cleaned = true; timeline.push(`cleanup:${phase}:${row.canonicalEpisode}`); } };
+    const workspace = { root, dataDir, head, projectSkills, cleaned: false, cleanup: async () => { workspace.cleaned = true; timeline.push(`cleanup:${phase}:${row.canonicalEpisode}`); } };
     workspaces.push(workspace);
     return workspace;
   };
@@ -791,6 +850,10 @@ function fakeMaterializationBoundary({workspace, row, processToken, processId, n
     assert.equal(result.receipt.status, "PASS");
     assert.deepEqual(result.receipt.sequential.map(row => row.canonicalEpisode), ["EP901", "EP902", "EP903", "EP904", "EP905"]);
     assert.equal(result.receipt.sequential.length, 5);
+    for (const row of result.receipt.sequential) {
+      assert.equal(row.workspace.projectSkills.routingSha256,"9".repeat(64));
+      assert.deepEqual(row.workspace.projectSkills.skills.map(skill=>skill.name),["skill-a","skill-b"]);
+    }
     const restartRows = result.receipt.sequential.filter(row => row.restartProof);
     assert.deepEqual(restartRows.map(row => row.canonicalEpisode), ["EP902", "EP904", "EP905"]);
     for (const row of restartRows) {
@@ -851,6 +914,11 @@ function fakeMaterializationBoundary({workspace, row, processToken, processId, n
     assert.equal(result.receipt.concurrency.status, "PASS");
     assert.deepEqual(result.receipt.concurrency.canonicalEpisodes, ["EP902", "EP903"]);
     assert.equal(result.receipt.concurrency.isolatedWorkspaceProof, true);
+    assert.deepEqual(
+      result.receipt.concurrency.workspaces.map(workspace=>workspace.projectSkills.routingSha256),
+      ["9".repeat(64),"9".repeat(64)],
+      "concurrent workspaces must retain exact routed-skill provenance in the outer receipt",
+    );
     assert.equal(new Set(result.receipt.concurrency.workspaces.map(row => path.resolve(row.root).toLowerCase())).size, 2);
     assert.equal(new Set(result.receipt.concurrency.workspaces.map(row => path.resolve(row.dataDir).toLowerCase())).size, 2);
     assert.equal(harness.maxConcurrent(), 2, "both concurrency children must overlap rather than run serially");

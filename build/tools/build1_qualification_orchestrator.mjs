@@ -69,6 +69,66 @@ function pathInside(parent, candidate, { platform = process.platform } = {}) {
   return candidateKey === parentKey || candidateKey.startsWith(`${parentKey}${path.sep}`);
 }
 
+function qualificationSkillTree(directory) {
+  const root = path.resolve(directory), rows = [];
+  if (!fs.existsSync(root) || !fs.lstatSync(root).isDirectory() || fs.lstatSync(root).isSymbolicLink()) {
+    throw new Error(`qualification project skill is missing or not a real directory: ${root}`);
+  }
+  const walk = (current, relative = "") => {
+    for (const name of fs.readdirSync(current).sort()) {
+      const full = path.join(current, name), rel = norm(path.join(relative, name)), stat = fs.lstatSync(full);
+      if (stat.isSymbolicLink()) throw new Error(`qualification project skill may not contain symlinks: ${full}`);
+      if (stat.isDirectory()) walk(full, rel);
+      else if (stat.isFile()) {
+        const bytes = fs.readFileSync(full);
+        rows.push({path: rel, size: bytes.length, sha256: sha256Bytes(bytes)});
+      } else throw new Error(`qualification project skill contains unsupported filesystem entry: ${full}`);
+    }
+  };
+  walk(root);
+  if (!rows.some(row => row.path === "SKILL.md")) throw new Error(`qualification project skill is missing SKILL.md: ${root}`);
+  const digest = sha256Bytes(Buffer.from(`${rows.map(row => `${row.path}\t${row.size}\t${row.sha256}`).join("\n")}\n`, "utf8"));
+  return {rows, sha256: digest, files: rows.length, bytes: rows.reduce((sum, row) => sum + row.size, 0)};
+}
+
+export function propagateQualificationProjectSkills({ root = ROOT, workspaceRoot } = {}) {
+  if (!workspaceRoot) throw new Error("qualification project-skill propagation requires a detached workspace root");
+  const routingRel = path.join("build", "config", "skill_routing.json");
+  const sourceRouting = path.join(root, routingRel), workspaceRouting = path.join(workspaceRoot, routingRel);
+  if (!fs.existsSync(sourceRouting) || !fs.existsSync(workspaceRouting) ||
+      !fs.statSync(sourceRouting).isFile() || !fs.statSync(workspaceRouting).isFile()) {
+    throw new Error("qualification project-skill propagation requires current skill_routing.json in parent and detached workspace");
+  }
+  const sourceRoutingBytes = fs.readFileSync(sourceRouting), workspaceRoutingBytes = fs.readFileSync(workspaceRouting);
+  if (!sourceRoutingBytes.equals(workspaceRoutingBytes)) throw new Error("qualification skill routing bytes do not match the detached exact-head workspace");
+  const routing = JSON.parse(sourceRoutingBytes.toString("utf8").replace(/^\uFEFF/, ""));
+  const values = Object.values(routing?.stages || {}).flat();
+  if (!values.length || values.some(value => typeof value !== "string" || !value.trim())) {
+    throw new Error("qualification skill routing declares no usable routed project skills");
+  }
+  const names = [...new Set(values.map(value => value.split(":")[0]))].sort();
+  if (names.some(name => !/^[A-Za-z0-9._-]+$/.test(name))) throw new Error("qualification skill routing contains an unsafe skill name");
+  const skills = [];
+  for (const name of names) {
+    const source = path.join(root, ".agents", "skills", name), target = path.join(workspaceRoot, ".agents", "skills", name);
+    if (!fs.existsSync(source)) throw new Error(`qualification project skill is missing: ${name}`);
+    if (fs.existsSync(target)) throw new Error(`qualification project skill target already exists: ${name}`);
+    const before = qualificationSkillTree(source);
+    for (const row of before.rows) {
+      const sourceFile = path.join(source, ...row.path.split("/")), targetFile = path.join(target, ...row.path.split("/"));
+      fs.mkdirSync(path.dirname(targetFile), {recursive: true});
+      fs.copyFileSync(sourceFile, targetFile, fs.constants.COPYFILE_EXCL);
+      if (sha256Bytes(fs.readFileSync(targetFile)) !== row.sha256) throw new Error(`qualification project skill copy changed bytes: ${name}/${row.path}`);
+    }
+    const sourceAfter = qualificationSkillTree(source), copied = qualificationSkillTree(target);
+    if (sourceAfter.sha256 !== before.sha256 || copied.sha256 !== before.sha256 || copied.files !== before.files || copied.bytes !== before.bytes) {
+      throw new Error(`qualification project skill copy did not preserve exact stable bytes: ${name}`);
+    }
+    skills.push({name, source, target, sha256: copied.sha256, files: copied.files, bytes: copied.bytes});
+  }
+  return {routingSha256: sha256Bytes(sourceRoutingBytes), skills};
+}
+
 export function propagateQualificationYtDlp({
   root = ROOT,
   workspaceRoot,
@@ -711,8 +771,10 @@ export function createGitQualificationWorkspace({ root = ROOT, head, runId, phas
   if (result.status !== 0) throw new Error(`cannot create isolated qualification worktree: ${String(result.stderr || result.stdout || result.error?.message || "unknown error").trim()}`);
   let gateBaseline;
   let mediaToolchain;
+  let projectSkills;
   try {
     gateBaseline = installQualificationGateBaseline({ root, workspaceRoot, head });
+    projectSkills = propagateQualificationProjectSkills({ root, workspaceRoot });
     mediaToolchain = propagateQualificationYtDlp({ root, workspaceRoot });
     const sourceModules = path.join(root, "node_modules"), targetModules = path.join(workspaceRoot, "node_modules");
     if (fs.existsSync(sourceModules) && !fs.existsSync(targetModules)) fs.symlinkSync(sourceModules, targetModules, process.platform === "win32" ? "junction" : "dir");
@@ -729,6 +791,7 @@ export function createGitQualificationWorkspace({ root = ROOT, head, runId, phas
     dataDir,
     gateBaseline,
     mediaToolchain,
+    projectSkills,
     async cleanup() {
       if (cleaned) return;
       cleaned = true;
@@ -1224,7 +1287,16 @@ async function runEp905Faults({ campaign, workspace, row, runId, phase, runRoot,
 }
 
 function workspaceIdentity(workspace) {
-  return { root: path.resolve(workspace.root), dataDir: path.resolve(workspace.dataDir) };
+  const projectSkills = workspace.projectSkills ? {
+    routingSha256: workspace.projectSkills.routingSha256,
+    skills: (workspace.projectSkills.skills || []).map(row => ({
+      name: row.name,
+      sha256: row.sha256,
+      files: row.files,
+      bytes: row.bytes,
+    })),
+  } : null;
+  return { root: path.resolve(workspace.root), dataDir: path.resolve(workspace.dataDir), projectSkills };
 }
 
 export async function orchestratePhase1Qualification({
