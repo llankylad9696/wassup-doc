@@ -99,6 +99,30 @@ if (!/if\s*\(chapterNonStingerSfxAllowed\(h\.e\+0\.3\)\)\s*sfx\(tlines,\s*h\.e\+
   fail("intro outro transition must suppress only the redundant non-stinger accent when h.e+0.3 is inside the chapter stinger keep-out");
 }
 
+// The next live S23 failure is the first RECAP reveal.  Prove the exact 0.00 authoring chain from
+// the same production contracts instead of inferring it from the error text: recapWindow is a
+// required authored SPECIAL global, the qualification fixture puts required global start at 0,
+// render_input_producer derives RECAP[0].t directly from recapWindow.start, the opening fixture
+// chapter starts at 0, and gen.mjs converts that absolute recap time with rel() before resolving the
+// reveal-stamp role to evidence-tick.  Only that recap reveal call may be suppressed in the stinger
+// keep-out; the scheduler and the authored timing remain authoritative.
+assert.equal(legacyContract?.exports?.SPECIAL?.recapWindow?.required, true, "qualification must still author the required recapWindow global used by the live S23 reveal predicate");
+assert.deepEqual(legacyContract.exports.SPECIAL.recapWindow.placement, ["start", "end"], "recapWindow must remain placement-bound by start/end");
+const renderInputProducer = fs.readFileSync(path.join(ROOT, "build", "tools", "lib", "render_input_producer.mjs"), "utf8");
+assert.match(renderInputProducer, /const\s+recap\s*=\s*timedItems\.map\(\(item,\s*index\)\s*=>\s*\(\{[^}]*t:\s*recapWindow\.start\s*\+\s*\(span\s*\*\s*index\s*\/\s*timedItems\.length\)/s,
+  "render-input producer must still derive the first RECAP timestamp exactly from recapWindow.start");
+assert.match(renderInputProducer, /return\s*\{\s*id:\s*chapter\.id,\s*membership,\s*start:\s*i\s*===\s*0\s*\?\s*0\s*:/,
+  "render-input producer must still derive the opening qualification chapter start as 0");
+const revealCue = resolveRole("reveal-stamp", "_default");
+assert.equal(revealCue, "evidence-tick", "the live qualification reveal-stamp role must still resolve to the reviewed evidence-tick cue");
+const firstRecapAt = 0;
+if (/(?:^|\n)\s*sfx\(tlines,\s*at,\s*cue\("reveal-stamp"\)\);/.test(gen)) {
+  throw new Error(`gen sfx: ${revealCue}@${firstRecapAt.toFixed(2)} (ch0_fixture) is inside the mandatory stinger keep-out`);
+}
+if (!/if\s*\(chapterNonStingerSfxAllowed\(at\)\)\s*sfx\(tlines,\s*at,\s*cue\("reveal-stamp"\)\);/.test(gen)) {
+  fail("recap reveal-stamp must suppress only the redundant non-stinger accent when its exact RECAP timestamp is inside the chapter stinger keep-out");
+}
+
 const rolesToCheck = [...new Set([...staticRoles, ...defaultRoles])];
 if (!rolesToCheck.length) fail("gen.mjs resolves no cue roles at all — the role indirection has been removed or renamed");
 

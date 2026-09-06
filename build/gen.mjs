@@ -2039,7 +2039,7 @@ export function buildChapter(ch){
        // mid-fade on whichever recap-item is currently animating in; a shorter window reduces how
        // much of the reveal is spent at partial opacity for any future episode's sample points.
        tlines.push(`tl.fromTo('${h.csel} [data-el="ri${i}"]',{x:-20,opacity:0},{x:0,opacity:1,duration:0.22,ease:'back.out(1.4)'},${A(at)});`);
-       sfx(tlines, at, cue("reveal-stamp"));
+       if (chapterNonStingerSfxAllowed(at)) sfx(tlines, at, cue("reveal-stamp"));
      });
      const out=Q(h.e+h.d-0.45);
      tlines.push(`tl.to('${h.sel}',{opacity:0,duration:0.45,ease:'power2.in'},${out.toFixed(4)});`);
