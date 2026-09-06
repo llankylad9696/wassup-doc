@@ -7,6 +7,9 @@ const root = process.cwd();
 const sourceFile = path.join(root, "build", "tools", "slice_episode.mjs");
 assert(fs.existsSync(sourceFile), "S24 chapter slicer must exist");
 const source = fs.readFileSync(sourceFile, "utf8");
+const packageScripts = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).scripts || {};
+assert.match(packageScripts.audit || "", /--evidence\s+["']?videos\/EP###\/chapters["']?/, "S24 audit route must journal-bind the canonical chapter directory");
+assert.match(packageScripts.audit || "", /--evidence\s+["']?build\/audit_pass\.json["']?/, "S24 audit route must journal-bind the structural audit pass stamp");
 
 const requiredSourceContracts = [
   [/const sourceSha256\s*=\s*sha256\(TH\)/, "S24 binds every slice generation to the source bytes"],

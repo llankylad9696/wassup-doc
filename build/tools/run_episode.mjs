@@ -22,7 +22,7 @@ import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
-import { beginStage, REVIEW_YIELD_EXIT_CODE } from "./lib/stage_journal.mjs";
+import { beginStage } from "./lib/stage_journal.mjs";
 import { requireStageContext } from "./lib/stage_context.mjs";
 import { resolveBashExecutable, resolveNpmCli } from "./lib/platform_tool_resolver.mjs";
 // Chunked hasher: bounded memory on a multi-GB final MP4, same digest as a whole-file read.
@@ -269,15 +269,14 @@ function writeSummary(stoppedEarly) {
   } else parentTracker.complete({evidence:[summaryPath,finalMp4],summary:"all mandatory stages passed and a fresh final was produced",next:"route the current run summary through deterministic delivery verification"});
 }
 
-// H1 EXPLICIT SEMANTIC-REVIEW YIELD (GATE_HARDENING_AUDIT.md H1, approved 2026-07-27). Previously
+// H1 EXPLICIT SEMANTIC-REVIEW HANDOFF (GATE_HARDENING_AUDIT.md H1, approved 2026-07-27). Previously
 // this wrapper went straight from RENDER to VISUALQA, and VISUALQA's own internal semantic-frame
 // check (audit_visual.mjs -> audit_semantic_frames.mjs --verify) failed generically on a first run
 // with no reviewed sheet yet -- the agent had to infer from tail output that it needed to extract
-// frames, review them, and rerun the whole wrapper. This makes the yield explicit: after RENDER,
-// check whether current semantic evidence already verifies; if not, extract frames through a real
-// journaled child stage, then STOP before pixel VISUALQA/CONCAT with a distinct RUN_SUMMARY.md
-// classification (producer=SEMANTIC_REVIEW) instead of a generic failed-producer report.
-function writeSemanticReviewSummary(ep2, extractOk) {
+// frames, review them, and rerun the whole wrapper. S25 now has an explicit S26/S27 machine route,
+// so a successful extraction is a completed S25 handoff (exit 0), not a parked human-review exit.
+// A failed extraction remains an ordinary failed producer and never masquerades as review-ready.
+function writeSemanticReviewSummary(ep2) {
   let md = `# Run Summary — ${ep2}\n${new Date().toISOString()}\n\n`;
   for (const r of results) {
     md += `## ${r.label} — ${r.ok ? "PASS" : "FAIL"} (${r.dur}s)\n`;
@@ -289,19 +288,16 @@ function writeSemanticReviewSummary(ep2, extractOk) {
     md += "\n";
   }
   md += `## Semantic review required\n`;
-  md += extractOk
-    ? `Frames extracted for every beat. Review each against its bound intent (viewer_takeaway/must_show/avoid), then write build/semantic_qa_pass.json (see build/semantic_qa/${ep2}/review_sheet.json for the exact schema each frame needs).\n\n`
-    : `Frame extraction itself failed -- read the SEMANTIC_EXTRACT output above and fix the underlying defect (missing render, unresolvable cue window, etc.) before frames can even be reviewed.\n\n`;
+  md += `Frames extracted for every beat. Review each against its bound intent (viewer_takeaway/must_show/avoid), then write build/semantic_qa_pass.json (see build/semantic_qa/${ep2}/review_sheet.json for the exact schema each frame needs).\n\n`;
   md += `## Failure classification\nproducer=SEMANTIC_REVIEW\nnext=agent-review-current-semantic-sheet-then-rerun-wrapper\n\n`;
   md += `This is a deliberate review yield, not a generic producer failure. Visual QA and concat were not run.\n`;
   fs.writeFileSync(summaryPath, md);
   writeSummaryIdentity("semantic-review-required");
   fs.rmSync(HANDOFF_GRANT,{force:true});
   logStream.end();
-  console.log(`\nRUN_SUMMARY.md written (SEMANTIC_REVIEW yield) → ${summaryPath}`);
-  parentTracker.park("yielded for mandatory semantic-frame review before visual QA/concat",
-    {next:"independent outer-supervisor review of current semantic sheet, then guarded assembly rerun"});
-  process.exitCode = REVIEW_YIELD_EXIT_CODE;
+  console.log(`\nRUN_SUMMARY.md written (SEMANTIC_REVIEW handoff) → ${summaryPath}`);
+  parentTracker.complete({evidence:[summaryPath,summaryIdentityPath],summary:"semantic review handoff is ready for deterministic S26 routing",next:"independent outer-supervisor review of current semantic sheet, then guarded assembly rerun"});
+  process.exitCode = 0;
 }
 
 (async () => {
@@ -331,7 +327,8 @@ function writeSemanticReviewSummary(ep2, extractOk) {
       // generic failed producer in the summary; the dedicated SEMANTIC_REVIEW section covers it.
       results.pop();
       const extractOk = await runStep("SEMANTIC_EXTRACT", "node", [path.join(here, "audit_semantic_frames.mjs"), ep]);
-      return writeSemanticReviewSummary(ep, extractOk);
+      if (!extractOk) return writeSummary(true);
+      return writeSemanticReviewSummary(ep);
     }
     results.pop(); // already verified cleanly; no need to clutter the summary with a redundant PASS line
   }

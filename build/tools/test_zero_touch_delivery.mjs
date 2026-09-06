@@ -7,6 +7,7 @@ import {spawnSync} from "node:child_process";
 import {DELIVERY_FILES,assertNoDuplicateJsonKeys,atomicJson,binding,classifyRunSummary,sha256File,validateClose,validateDeliveryInputs,validateFinalization} from "./lib/delivery_integrity.mjs";
 
 const ep="EP900",root=process.cwd(),tmp=fs.mkdtempSync(path.join(os.tmpdir(),"tqp-delivery-"));
+const packageScripts=JSON.parse(fs.readFileSync(path.join(root,"package.json"),"utf8")).scripts||{},runEpisodeSource=fs.readFileSync(path.join(root,"build/tools/run_episode.mjs"),"utf8");
 const write=(relative,value)=>{const file=path.join(tmp,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"?value:JSON.stringify(value,null,2));};
 const expectFail=(fn,label)=>assert.throws(fn,undefined,label);
 const summary="# Run Summary — EP900\n\n## SLICE — PASS\n## AUDIT — PASS\n## RENDER — PASS\n## VISUALQA — PASS\n## CONCAT — PASS\n## YTMETA — PASS\n";
@@ -25,6 +26,13 @@ function makeComplete(){const v=validateFinalization(tmp,ep),c={schemaVersion:2,
 
 assert.deepEqual(classifyRunSummary("producer=SEMANTIC_REVIEW"),{classification:"semantic-review-required",next:"S27"});
 assert.deepEqual(classifyRunSummary("**STOPPED EARLY**\nproducer=RENDER"),{classification:"failed-producer",next:"repair-producing-artifact-then-S25",producer:"RENDER"});
+assert.deepEqual(classifyRunSummary("**STOPPED EARLY**\nproducer=SEMANTIC_EXTRACT"),{classification:"failed-producer",next:"repair-producing-artifact-then-S25",producer:"SEMANTIC_EXTRACT"});
+assert.match(packageScripts["run:episode"]||"",/--evidence\s+["']?build\/RUN_SUMMARY\.md["']?/,"S25 route journals the exact run summary it hands to S26");
+assert.match(packageScripts["run:episode"]||"",/--evidence\s+["']?build\/run_summary_identity\.json["']?/,"S25 route journals the exact S25 summary identity");
+assert.match(runEpisodeSource,/if\s*\(!extractOk\)\s*return\s+writeSummary\(true\)/,"failed semantic extraction must remain an ordinary failed producer");
+assert.match(runEpisodeSource,/return\s+writeSemanticReviewSummary\(ep\)/,"successful semantic extraction must enter the S25 machine-routable handoff");
+assert.match(runEpisodeSource,/writeSummaryIdentity\("semantic-review-required"\)[\s\S]{0,800}parentTracker\.complete\(\{evidence:\[summaryPath,summaryIdentityPath\]/,"successful semantic handoff must complete with bound S25 summary evidence");
+assert.match(runEpisodeSource,/parentTracker\.complete\(\{evidence:\[summaryPath,summaryIdentityPath\][\s\S]{0,600}process\.exitCode\s*=\s*0/,"successful semantic handoff must exit zero rather than using the human-review yield code");
 assert.deepEqual(classifyRunSummary(summary),{classification:"fresh-final-pass",next:"S28"});
 {const outside=fs.mkdtempSync(path.join(os.tmpdir(),"tqp-delivery-outside-"));try{fs.writeFileSync(path.join(outside,"external-final.mp4"),"external-final");const link=path.join(tmp,"delivery-outside-link");fs.symlinkSync(outside,link,"junction");expectFail(()=>binding(tmp,"delivery-outside-link/external-final.mp4"),"delivery binding rejects an in-repository junction that resolves outside the project");fs.unlinkSync(link);}finally{fs.rmSync(outside,{recursive:true,force:true});}}
 fixture({wrongSummaryEpisode:true});expectFail(()=>validateDeliveryInputs(tmp,ep),"wrong-episode RUN_SUMMARY identity rejected");fixture({wrongRun:true});expectFail(()=>validateDeliveryInputs(tmp,ep),"wrong assembly-run route rejected");
