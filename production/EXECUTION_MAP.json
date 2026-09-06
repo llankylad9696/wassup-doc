@@ -951,6 +951,7 @@
       ],
       "next": "S23",
       "recoveryValidator": "aggregate-bridge-v1",
+      "recovery": {"rebuildSafe": true},
       "unattended": {
         "safe": true,
         "reason": "all S22 child operations are local deterministic validators/serializers under one aggregate journal owner"
