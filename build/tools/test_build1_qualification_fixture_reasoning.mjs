@@ -162,10 +162,11 @@ assert.equal(sources.sources.length, 2);
 assert(sources.sources.every(row => row.evidenceAuthority === "synthetic-fixture-scenario-only"));
 assert(sources.sources.every(row => row.url.startsWith(`fixture://build1-qualification/${episode.toLowerCase()}/`)));
 assert(beats.beats.every(row => row.sourceIds.length === 1), "every synthetic beat must be explicitly bound to one fixture scenario source");
-putJson("build/storyboard/media_census.json", {schemaVersion: 3, status: "ready", episode, durationSec: 8, allocations: []});
+const censusFile = putJson("build/storyboard/media_census.json", {schemaVersion: 3, status: "ready", episode, durationSec: 8, allocations: []});
+const censusEvidence = [{path: "build/storyboard/media_census.json", sha256: hash(censusFile), exists: true}];
 const musicResult = build1QualificationFixtureReasoningResult({
   root, env,
-  task: {...base, stage: "S19", workflowStep: "author-music-plan", allowedArtifacts: ["build/music_plan.json"]},
+  task: {...base, stage: "S19", workflowStep: "author-music-plan", allowedArtifacts: ["build/music_plan.json"], inputEvidence: censusEvidence},
 });
 assert.equal(musicResult.ok, true, "exact S19 qualification authoring must remain hermetic instead of falling through to normal reasoning");
 assert.equal(musicResult.launcher, "build1-qualification-fixture");
@@ -177,7 +178,8 @@ assert.equal(musicPlan.cues[0].mode, "silence", "qualification S19 must make zer
 assert.equal(musicPlan.cues[0].startSec, 0);
 assert.equal(musicPlan.cues[0].endSec, 8);
 assert.equal(validateMusicPlan(musicPlan, root).generated, 0, "qualification S19 plan must validate with zero generated cues");
-assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S06", workflowStep: "author-music-plan", allowedArtifacts: ["build/music_plan.json"]}}), /outside the exact S19 fixture identity/, "S19 fixture authoring cannot be replayed under another stage");
+assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S06", workflowStep: "author-music-plan", allowedArtifacts: ["build/music_plan.json"], inputEvidence: censusEvidence}}), /outside the exact S19 fixture identity/, "S19 fixture authoring cannot be replayed under another stage");
+assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S19", workflowStep: "author-music-plan", allowedArtifacts: ["build/music_plan.json"], inputEvidence: [{...censusEvidence[0], sha256: "0".repeat(64)}]}}), /exact current S18 census input-evidence binding/, "S19 fixture authoring must reject stale census evidence");
 assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S20", workflowStep: "author-generated-sfx-plan-if-needed", allowedArtifacts: ["build/sfx_generation_plan.json"]}}), /no explicit hermetic fixture implementation/, "unsupported qualification reasoning must fail closed rather than fall through to network-capable reasoning");
 assert.equal(isAuthorizedBuild1QualificationSyntheticSources({root, env, episode, sources}), true);
 assert.equal(isAuthorizedBuild1QualificationSyntheticSources({root, env: {}, episode, sources}), false, "fixture source protocol cannot escape explicit campaign identity");

@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import crypto from "node:crypto";
 import path from "node:path";
 import { resolveQualificationPreflightContext } from "../build1_qualification_campaign.mjs";
 import { isSyntheticArtifact, stampSynthetic } from "./fixture_episode.mjs";
@@ -6,7 +7,7 @@ import { isSyntheticArtifact, stampSynthetic } from "./fixture_episode.mjs";
 const readJson = file => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 const norm = value => String(value || "").replaceAll("\\", "/");
 
-export function build1QualificationContextForTask({ root = process.cwd(), env = process.env, task, expectedStage = "S06" } = {}) {
+export function build1QualificationContextForTask({ root = process.cwd(), env = process.env, task } = {}) {
   const anyIdentity = [
     env.BUILD1_QUALIFICATION_CAMPAIGN_ID,
     env.BUILD1_QUALIFICATION_EPISODE_ID,
@@ -15,8 +16,8 @@ export function build1QualificationContextForTask({ root = process.cwd(), env = 
   if (!anyIdentity) return null;
   const context = resolveQualificationPreflightContext({ root, env });
   if (!context) return null;
-  if (!task || task.episode !== context.canonicalEpisode || task.stage !== expectedStage) {
-    throw new Error(`Build-1 qualification reasoning task is outside the exact ${expectedStage} fixture identity`);
+  if (!task || task.episode !== context.canonicalEpisode || task.stage !== "S06") {
+    throw new Error("Build-1 qualification reasoning task is outside the exact S06 fixture identity");
   }
   return context;
 }
@@ -93,6 +94,30 @@ function scriptEvidenceProposal({ root, task }) {
   });
 }
 
+function qualificationS19ContextForTask({root = process.cwd(), env = process.env, task} = {}) {
+  const anyIdentity = [
+    env.BUILD1_QUALIFICATION_CAMPAIGN_ID,
+    env.BUILD1_QUALIFICATION_EPISODE_ID,
+    env.BUILD1_QUALIFICATION_CANONICAL_EPISODE,
+  ].some(value => String(value || "").trim());
+  if (!anyIdentity) return null;
+  const context = resolveQualificationPreflightContext({root, env});
+  if (!context) return null;
+  if (!task || task.episode !== context.canonicalEpisode || task.stage !== "S19" || task.workflowStep !== "author-music-plan") {
+    throw new Error("Build-1 qualification reasoning task is outside the exact S19 fixture identity");
+  }
+  const censusRel = "build/storyboard/media_census.json";
+  const evidence = (task.inputEvidence || []).find(row => norm(row?.path) === censusRel);
+  const censusFile = path.join(root, censusRel);
+  const currentSha = fs.existsSync(censusFile) && fs.statSync(censusFile).isFile()
+    ? crypto.createHash("sha256").update(fs.readFileSync(censusFile)).digest("hex")
+    : null;
+  if (!evidence || evidence.exists !== true || !/^[a-f0-9]{64}$/i.test(String(evidence.sha256 || "")) || evidence.sha256 !== currentSha) {
+    throw new Error("Build-1 qualification S19 requires exact current S18 census input-evidence binding");
+  }
+  return context;
+}
+
 function musicPlanProposal({ root, task }) {
   const censusFile = path.join(root, "build", "storyboard", "media_census.json");
   const census = readJson(censusFile);
@@ -147,7 +172,9 @@ export function build1QualificationFixtureReasoningResult({ root = process.cwd()
     if (!anyIdentity || !resolveQualificationPreflightContext({root, env})) return null;
     throw new Error("Build-1 qualification reasoning workflow has no explicit hermetic fixture implementation");
   }
-  const context = build1QualificationContextForTask({ root, env, task, expectedStage });
+  const context = expectedStage === "S19"
+    ? qualificationS19ContextForTask({root, env, task})
+    : build1QualificationContextForTask({root, env, task});
   if (!context) return null;
   let artifacts;
   if (task.workflowStep === "author-grocery-research-queries") artifacts = queryProposal({ root, task });
