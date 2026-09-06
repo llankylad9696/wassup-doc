@@ -31,7 +31,7 @@ const proofResult=job=>({
   engineCommit:job.engineCommit,engineFingerprint:job.engineFingerprint,
   proof:{context:{channel:job.channel}},
 });
-const exactEp002={jobId:"exact-grocery",episode:"EP002",channel:BUILD1_REAL_CHANNEL_NAME,engineCommit:head,engineFingerprint:engine.universalFilesSha256};
+const exactEp002={jobId:"exact-grocery",episode:"EP002",channel:BUILD1_REAL_CHANNEL_NAME,engineCommit:head,engineFingerprint:engine.universalFilesSha256,state:{productionProof:{sealSha256:"1".repeat(64)}}};
 let real=evaluateBuild1RealEp002Proof([
   {...exactEp002,jobId:"old-engine",engineCommit:"b".repeat(40),engineFingerprint:"f".repeat(64)},
   {...exactEp002,jobId:"wrong-channel",channel:"Other Channel"},
@@ -40,6 +40,13 @@ let real=evaluateBuild1RealEp002Proof([
 ],engine,{validator:proofResult});
 assert.equal(real.ok,true,"only Grocery Verdict EP002 on the exact protected engine may satisfy the final real-production row");
 assert.equal(real.passed.jobId,"exact-grocery");
+assert.equal(real.passed.proofSealSha256,"1".repeat(64),"Build-1 EP002 projection must carry the exact validated production-proof seal into terminal row evidence");
+const sealOne=real;
+const sealTwo=evaluateBuild1RealEp002Proof([{...exactEp002,state:{productionProof:{sealSha256:"2".repeat(64)}}}],engine,{validator:proofResult});
+assert.equal(sealTwo.ok,true);
+assert.equal(sealTwo.passed.proofSealSha256,"2".repeat(64));
+const sealRows=value=>completeRows.map(row=>row.id==="real-ep002-s0-s30"?{...row,evidence:{passed:value.passed}}:row);
+assert.notEqual(finalizeBuild1GoalCompletion(sealRows(sealOne),{head}).proofSha256,finalizeBuild1GoalCompletion(sealRows(sealTwo),{head}).proofSha256,"distinct valid EP002 production-proof seals must produce distinct terminal goal proof digests");
 real=evaluateBuild1RealEp002Proof([{...exactEp002,jobId:"old-engine-only",engineCommit:"b".repeat(40)}],engine,{validator:proofResult});
 assert.equal(real.ok,false,"historically valid EP002 proof from an older engine revision must not satisfy final acceptance");
 assert.match(real.checked[0].errors.join(" "),/different protected engine revision/i);

@@ -199,7 +199,15 @@ function registryState(root){
 }
 function stateAtLeast(registry,id,allowed){return allowed.includes(String(registry?.capabilities?.[id]?.state||""));}
 export function evaluateBuild1RealEp002Proof(jobs,currentEngine,{validator,channelName=BUILD1_REAL_CHANNEL_NAME}={}){
-  return evaluateExactRealEpisodeProof(jobs,currentEngine,{episode:REAL_CANARY_EPISODE,channelName,...(validator?{validator}:{})});
+  const result=evaluateExactRealEpisodeProof(jobs,currentEngine,{episode:REAL_CANARY_EPISODE,channelName,...(validator?{validator}:{})});
+  if(!result.ok||!result.passed?.jobId)return result;
+  const selected=(jobs||[]).filter(job=>job?.jobId===result.passed.jobId&&String(job?.episode||"").toUpperCase()===REAL_CANARY_EPISODE);
+  const proofSealSha256=selected.length===1&&validSha256(selected[0]?.state?.productionProof?.sealSha256)?String(selected[0].state.productionProof.sealSha256).toLowerCase():null;
+  if(!proofSealSha256){
+    const checked=(result.checked||[]).map(row=>row.jobId===result.passed.jobId?{...row,errors:[...(row.errors||[]),"selected Grocery Verdict EP002 proof is not uniquely bound to a valid production-proof seal"]}:row);
+    return {...result,ok:false,checked,passed:null};
+  }
+  return {...result,passed:{...result.passed,proofSealSha256}};
 }
 
 export function finalizeBuild1GoalCompletion(rows,{head}={}){
