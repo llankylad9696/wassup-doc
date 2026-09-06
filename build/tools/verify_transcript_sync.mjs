@@ -43,10 +43,12 @@ try { transcriptPath = resolveTranscript(ROOT, EP).path; }
 catch (error) { die(error.message); }
 const { words, durationSec } = loadWords(transcriptPath);
 const scriptPath = path.join(ROOT, "scripts", EP, "beats.json");
-let structure;
+let structure, scriptBeats, scriptBeatIds;
 try {
   const scriptDoc = JSON.parse(fs.readFileSync(scriptPath, "utf8"));
-  structure = readItemStructure({ beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats, source: `scripts/${EP}/beats.json` });
+  scriptBeats = Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats;
+  structure = readItemStructure({ beats: scriptBeats, source: `scripts/${EP}/beats.json` });
+  scriptBeatIds = new Set(scriptBeats.map(beat => beat?.id).filter(Boolean));
 } catch (error) { die(`cannot read first-class item structure: ${error.message}`); }
 
 const dataMod = await import(pathToFileURL(dataPath).href + "?t=" + Date.now());
@@ -79,8 +81,8 @@ for (const it of ITEMS) {
 }
 
 // Cross-check the STORYBOARD's own beat timing, not just data.mjs's item-level summary. gen.mjs
-// places footage using build/storyboard/final.json's beats[], grouped by the item/safe prefix in
-// their beatId -- hook beats are deliberately NOT grouped here (the comment used to claim they
+// places footage using build/storyboard/final.json's beats[], grouped only through exact scriptBeatId
+// item structure -- hook/non-item beats are deliberately NOT grouped here (the comment used to claim they
 // were): the cross-check compares each group's first beat against data.mjs's ITEMS[].announce, and
 // data.mjs has no announce entry for the hook, so there is nothing transcript-verified to compare a
 // hook beat against. Hook timing is covered by the item-level cue checks above, not here
@@ -94,9 +96,12 @@ if (fs.existsSync(finalPath)) {
   const beats = (final.beats || []).slice().sort((a, b) => a.timelineStartSec - b.timelineStartSec);
   const groups = new Map(); // compatibility n -> beats[]; n is a stable join key, not display rank
   const structuralFor = (beat) => {
-    const exact = structure.byBeatId.get(beat.scriptBeatId);
-    if (!exact) errors.push(`storyboard beat ${beat.id || "(unnamed)"} has missing or unknown scriptBeatId`);
-    return exact;
+    const scriptBeatId = typeof beat?.scriptBeatId === "string" ? beat.scriptBeatId.trim() : "";
+    if (!scriptBeatId || !scriptBeatIds.has(scriptBeatId)) {
+      errors.push(`storyboard beat ${beat.id || "(unnamed)"} has missing or unknown scriptBeatId`);
+      return null;
+    }
+    return structure.byBeatId.get(scriptBeatId) || null;
   };
   for (const b of beats) {
     const structural = structuralFor(b);
