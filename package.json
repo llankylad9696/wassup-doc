@@ -184,7 +184,7 @@
     "storyboard:advisor": "node build/tools/stage_runner.mjs storyboard-advisor --next \"apply advice in a new reviewed revision\" -- node build/tools/storyboard_advisor.mjs",
     "storyboard:compile": "node build/tools/stage_runner.mjs storyboard-compile --next \"generate composition then audit\" -- node build/tools/compile_storyboard.mjs",
     "storyboard:bridge": "node build/tools/stage_runner.mjs storyboard-aggregate-bridge --evidence build/storyboard/final.json --evidence build/storyboard_lock.json --evidence build/storyboard_compiled.json --evidence build/media_geometry.json --evidence build/render_input.json --evidence build/data.mjs --evidence build/snap_report.json --next \"generate composition from aggregate-verified bridge\" -- node build/tools/run_render_bridge.mjs --aggregate",
-    "gen": "node build/tools/stage_runner.mjs composition-generation --next \"slice and run full audit\" -- node build/gen.mjs",
+    "gen": "node build/tools/stage_runner.mjs composition-generation --next \"slice and run full audit\" --evidence \"build/render_plan.json\" --evidence \"videos/EP###/chapters\" -- node build/gen.mjs",
     "audit:sequence": "node build/tools/stage_runner.mjs sequence-audit --next \"revise storyboard until sequence passes\" -- node build/tools/audit_sequence.mjs",
     "verify:pipeline": "node build/tools/stage_runner.mjs pipeline-contract-verify --next \"continue only when every required postcondition passes\" -- node build/tools/state.mjs verify",
     "audit:prose": "node build/tools/stage_runner.mjs prose-audit --next \"fix script package before storyboarding\" -- node build/tools/audit_prose.mjs",

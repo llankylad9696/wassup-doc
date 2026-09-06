@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {commandFor,decideResumeAction,invocationFor,RecoveryState,ResumeAction,resolveRecovery,runRecoveryController,validateOutcomeRebindCheckpoint} from "./lib/recovery_resolver.mjs";
-import {beginStage,readStageJournal,stageTrustworthy} from "./lib/stage_journal.mjs";
+import {beginStage,hashPath,readStageJournal,stageTrustworthy} from "./lib/stage_journal.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE,createOrResumeTargetedSourceReplenishmentRecovery,updateTargetedSourceReplenishmentRecovery} from "./lib/targeted_source_replenishment_recovery.mjs";
 const ROOT=process.cwd();
@@ -164,6 +164,29 @@ assert.equal(decideResumeAction({state:RecoveryState.COMPLETED_STALE},s22).actio
 }
 assert.equal(s25?.owner,"outer-supervisor","production S25 is outer-supervisor-owned");assert.equal(s19Decision.action,ResumeAction.STOP,"recovery must stop at S19");assert.match(s19Decision.reason,/OUTER_SUPERVISOR_BOUNDARY/,"S19 stop must be classified as an outer-supervisor boundary");assert.equal(commandFor(s19,ep),null,"recovery must not fabricate a one-line music apply command for the outer workflow");
 const s23=productionMap.stages.find(row=>row.id==="S23"),s24=productionMap.stages.find(row=>row.id==="S24");
+{
+  const scripts=JSON.parse(fs.readFileSync(path.join(ROOT,"package.json"),"utf8")).scripts;
+  assert.match(scripts.gen,/--evidence\s+"?build\/render_plan\.json"?/,
+    "S23 gen package route must journal-bind the canonical render plan");
+  assert.match(scripts.gen,/--evidence\s+"?videos\/EP###\/chapters"?/,
+    "S23 gen package route must journal-bind the generated chapter directory");
+  const s23Root=fs.mkdtempSync(path.join(os.tmpdir(),"recovery-s23-composition-evidence-"));
+  const put=(relative,value)=>{const file=path.join(s23Root,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);return file;};
+  const planFile=put("build/render_plan.json","{\"status\":\"ready\"}\n"),chapterFile=put(`videos/${ep}/chapters/ch0_fixture.html`,"<html>fixture</html>\n");
+  const s23Only={...s23,requires:[]},s23Journal={active:{},history:[{
+    stage:s23.stageRunnerName,event:"completed",episode:ep,updatedAt:"2027-04-01T00:00:00.000Z",
+    evidence:[
+      {path:"build/render_plan.json",exists:true,sha256:hashPath(planFile)},
+      {path:`videos/${ep}/chapters`,exists:true,sha256:hashPath(path.dirname(chapterFile))},
+    ],
+  }]};
+  let s23Recovery=resolveRecovery({root:s23Root,episode:ep,map:{stages:[s23Only]},journal:s23Journal,gateState:{ok:true}});
+  assert.equal(s23Recovery.stages[0].state,RecoveryState.COMPLETED_VALID,"S23 current render-plan + chapter-directory hashes must recover as completed-valid");
+  fs.writeFileSync(chapterFile,"<html>mutated</html>\n");
+  s23Recovery=resolveRecovery({root:s23Root,episode:ep,map:{stages:[s23Only]},journal:s23Journal,gateState:{ok:true}});
+  assert.equal(s23Recovery.stages[0].state,RecoveryState.COMPLETED_STALE,"S23 chapter-byte mutation must invalidate the completed journal binding");
+  fs.rmSync(s23Root,{recursive:true,force:true});
+}
 const s09=productionMap.stages.find(row=>row.id==="S09"),s09Workflow=s09.persistentSupervisor.workflow;
 assert.deepEqual(s09Workflow.map(step=>[step.packageScript,step.args]),[["media:plan:author",["EP###"]],["media:plan",[]]],"S09 authors through the canonical deterministic media-plan producer before validation");
 assert.equal(s09Workflow[0].kind,"deterministic-producer","S09 must not use generic reasoning to author the deterministic media plan");
