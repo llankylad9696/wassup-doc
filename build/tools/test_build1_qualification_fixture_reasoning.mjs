@@ -93,8 +93,8 @@ putJson(`build/qualification/${campaign.campaignId}/${id}/seed-receipt.json`, {
 putJson(`scripts/${episode}/beats.json`, stampSynthetic({
   episode,
   beats: [
-    {id: "hook", narration: "A sufficiently substantive synthetic qualification hook narration.", approxDurationSec: 4, visualAnchors: ["fixture subject", "fixture context"], queryFamilies: ["fixture subject", "fixture context"], sourceIds: []},
-    {id: "detail", narration: "A second sufficiently substantive synthetic qualification narration beat.", approxDurationSec: 4, visualAnchors: ["fixture detail", "fixture evidence"], queryFamilies: ["fixture detail", "fixture evidence"], sourceIds: []},
+    {id: "hook", role: "item", itemGroup: "fixture-list", displayRank: 2, narration: "A sufficiently substantive synthetic qualification hook narration.", approxDurationSec: 4, visualAnchors: ["fixture subject", "fixture context"], queryFamilies: ["fixture subject", "fixture context"], sourceIds: []},
+    {id: "detail", role: "item", itemGroup: "fixture-list", displayRank: 1, narration: "A second sufficiently substantive synthetic qualification narration beat.", approxDurationSec: 4, visualAnchors: ["fixture detail", "fixture evidence"], queryFamilies: ["fixture detail", "fixture evidence"], sourceIds: []},
   ],
 }, {episode, generator: "test_build1_qualification_fixture_reasoning.mjs"}));
 
@@ -293,6 +293,19 @@ assert.deepEqual(validateEditorialScenes({doc: storyboardRevision.storyboard, st
 const itemScenes = storyboardRevision.storyboard.editorialScenes.filter(scene => scene.kind === "item");
 assert.deepEqual(itemScenes.map(scene => scene.itemNumber).sort((a, b) => b - a), [2, 1], "qualification S21 must author every real qualification item exactly once");
 assert(itemScenes.every(scene => Number.isFinite(scene.copy?.hold) && typeof scene.copy?.needsPlate === "boolean"), "qualification S21 must make the required hold and needsPlate decisions for every item rather than relying on downstream defaults");
+const exactEditorialScaffoldBytes = fs.readFileSync(editorialScaffoldFile);
+putJson("build/storyboard/outer_supervisor_editorial_scaffold.json", {
+  ...buildEditorialScaffold({contract: editorialContract, itemNumbers: [2]}),
+  generatedFromSha256: hash(editorialContractFile),
+  styleProfile: {id: "news_analysis", sha256: hash(newsStyleFile)},
+});
+const mismatchedItemEvidence = s21Evidence.map(row => row.path === "build/storyboard/outer_supervisor_editorial_scaffold.json" ? {...row, sha256: hash(editorialScaffoldFile)} : row);
+assert.throws(
+  () => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S21", workflowStep: "author-storyboard-revision", allowedArtifacts: ["build/storyboard/outer_supervisor_revision.json"], inputEvidence: mismatchedItemEvidence}}),
+  /item set does not match the exact current script structure/,
+  "qualification S21 must derive the real non-empty item set from exact-bound beats.json and refuse an editorial scaffold with a different item set",
+);
+fs.writeFileSync(editorialScaffoldFile, exactEditorialScaffoldBytes);
 assert.deepEqual(storyboardRevision.skillsInvoked, ["hyperframes-core", "hyperframes-creative"]);
 assert.deepEqual(storyboardRevision.resolvesFindingIds, [], "first qualification S21 revision has no prior findings to invent");
 assert.match(storyboardRevision.revisionSummary, /deterministic storyboard scaffold/i);

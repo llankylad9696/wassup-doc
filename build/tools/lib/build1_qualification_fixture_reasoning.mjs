@@ -4,6 +4,7 @@ import path from "node:path";
 import { resolveQualificationPreflightContext } from "../build1_qualification_campaign.mjs";
 import { isSyntheticArtifact, stampSynthetic } from "./fixture_episode.mjs";
 import { loadEditorialContract, validateEditorialScenes, hasSubstance } from "./editorial_scenes.mjs";
+import { readItemStructure, legacyItemNumbers } from "./item_structure.mjs";
 
 const readJson = file => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 const norm = value => String(value || "").replaceAll("\\", "/");
@@ -304,6 +305,19 @@ function qualificationFixtureStoryboard({root, scaffold, policy}) {
     throw new Error("Build-1 qualification S21 editorial contract bytes drifted from the exact S21 scaffold binding");
   }
   const editorialContract = loadEditorialContract(root, contractRel);
+  const scriptRel = `scripts/${storyboard.episode}/beats.json`;
+  const scriptDoc = readJson(path.join(root, scriptRel));
+  const itemNumbers = legacyItemNumbers(readItemStructure({
+    beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats,
+    source: scriptRel,
+  })).sort((a, b) => b - a);
+  if (!itemNumbers.length) {
+    throw new Error("Build-1 qualification S21 requires a real non-empty item set from the exact current script structure");
+  }
+  const scaffoldItemNumbers = editorial.itemScenes.itemNumbers;
+  if (scaffoldItemNumbers.length !== itemNumbers.length || scaffoldItemNumbers.some((value, index) => value !== itemNumbers[index])) {
+    throw new Error("Build-1 qualification S21 editorial item set does not match the exact current script structure");
+  }
   const style = readJson(styleFile), allowed = Array.isArray(style?.motionGrammar?.treatments) ? style.motionGrammar.treatments : [];
   if (style?.id !== styleId) throw new Error("Build-1 qualification S21 style profile identity does not match the storyboard scaffold");
   const safeTreatment = ["detail-push", "lateral-drift", "crop-reveal"].find(value => allowed.includes(value));
@@ -337,7 +351,6 @@ function qualificationFixtureStoryboard({root, scaffold, policy}) {
   const scenes = editorial.globalSlots.filter(spec => spec?.required === true).map(spec => ({
     kind: "global", slot: spec.slot, copy: copyFor(spec.slot, spec), placement: placementFor(spec.placement),
   }));
-  const itemNumbers = [...new Set(editorial.itemScenes.itemNumbers)].filter(Number.isInteger);
   scenes.push({kind: "chapter", id: "ch0_fixture", memberItemNumbers: itemNumbers});
   const fields = Array.isArray(editorial.itemScenes.authorableFields) ? editorial.itemScenes.authorableFields : [];
   for (const itemNumber of itemNumbers) {
