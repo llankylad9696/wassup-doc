@@ -6,7 +6,7 @@ import { isSyntheticArtifact, stampSynthetic } from "./fixture_episode.mjs";
 const readJson = file => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 const norm = value => String(value || "").replaceAll("\\", "/");
 
-export function build1QualificationContextForTask({ root = process.cwd(), env = process.env, task } = {}) {
+export function build1QualificationContextForTask({ root = process.cwd(), env = process.env, task, expectedStage = "S06" } = {}) {
   const anyIdentity = [
     env.BUILD1_QUALIFICATION_CAMPAIGN_ID,
     env.BUILD1_QUALIFICATION_EPISODE_ID,
@@ -15,8 +15,8 @@ export function build1QualificationContextForTask({ root = process.cwd(), env = 
   if (!anyIdentity) return null;
   const context = resolveQualificationPreflightContext({ root, env });
   if (!context) return null;
-  if (!task || task.episode !== context.canonicalEpisode || task.stage !== "S06") {
-    throw new Error("Build-1 qualification reasoning task is outside the exact S06 fixture identity");
+  if (!task || task.episode !== context.canonicalEpisode || task.stage !== expectedStage) {
+    throw new Error(`Build-1 qualification reasoning task is outside the exact ${expectedStage} fixture identity`);
   }
   return context;
 }
@@ -93,12 +93,66 @@ function scriptEvidenceProposal({ root, task }) {
   });
 }
 
+function musicPlanProposal({ root, task }) {
+  const censusFile = path.join(root, "build", "storyboard", "media_census.json");
+  const census = readJson(censusFile);
+  if (census.schemaVersion !== 3 || census.status !== "ready" || census.episode !== task.episode || !(Number(census.durationSec) > 0)) {
+    throw new Error("Build-1 qualification S19 requires the exact ready S18 media census");
+  }
+  const beats = fixtureBeats(root, task.episode).beats;
+  const artifacts = Array.isArray(task.allowedArtifacts) ? task.allowedArtifacts.map(norm) : [];
+  if (artifacts.length !== 1 || artifacts[0] !== "build/music_plan.json") {
+    throw new Error("Build-1 qualification S19 may author only build/music_plan.json");
+  }
+  const doc = stampSynthetic({
+    episode: task.episode,
+    skillsInvoked: ["media-use", "premium-video-production"],
+    motifBible: {
+      primaryMotif: "Intentional silence preserves neutral documentary space for the hermetic qualification.",
+      palette: ["intentional silence", "narration-only fixture"],
+    },
+    cues: [{
+      id: "qualification-intentional-silence",
+      mode: "silence",
+      beatIds: beats.map(beat => beat.id),
+      startSec: 0,
+      endSec: Number(census.durationSec),
+      narrativeFunction: "Exercise the complete S19 music contract without introducing synthetic or external score audio.",
+      emotionalArc: "deliberately neutral and unscored throughout the qualification fixture",
+      intensity: {start: 0, peak: 0, end: 0},
+      motifId: "qualification-silence",
+      continuityGroup: "qualification-silence",
+      transitionIn: "intentional silence from picture start",
+      transitionOut: "intentional silence through picture end",
+      narrationDensity: "high",
+      reason: "Intentional silence keeps the hermetic Build-1 qualification provider-free while exercising S19 plan, attestation, and apply contracts.",
+    }],
+  }, {
+    episode: task.episode,
+    generator: "build1_qualification_fixture_reasoning.mjs",
+    note: "deterministic S19 intentional-silence plan for the no-egress Build-1 qualification only",
+  });
+  return [{ path: artifacts[0], content: `${JSON.stringify(doc, null, 2)}\n` }];
+}
+
 export function build1QualificationFixtureReasoningResult({ root = process.cwd(), env = process.env, task } = {}) {
-  const context = build1QualificationContextForTask({ root, env, task });
+  const stageByWorkflow = new Map([
+    ["author-grocery-research-queries", "S06"],
+    ["author-script-evidence", "S06"],
+    ["author-music-plan", "S19"],
+  ]);
+  const expectedStage = stageByWorkflow.get(task?.workflowStep);
+  if (!expectedStage) {
+    const anyIdentity = [env.BUILD1_QUALIFICATION_CAMPAIGN_ID, env.BUILD1_QUALIFICATION_EPISODE_ID, env.BUILD1_QUALIFICATION_CANONICAL_EPISODE].some(value => String(value || "").trim());
+    if (!anyIdentity || !resolveQualificationPreflightContext({root, env})) return null;
+    throw new Error("Build-1 qualification reasoning workflow has no explicit hermetic fixture implementation");
+  }
+  const context = build1QualificationContextForTask({ root, env, task, expectedStage });
   if (!context) return null;
   let artifacts;
   if (task.workflowStep === "author-grocery-research-queries") artifacts = queryProposal({ root, task });
   else if (task.workflowStep === "author-script-evidence") artifacts = scriptEvidenceProposal({ root, task });
+  else if (task.workflowStep === "author-music-plan") artifacts = musicPlanProposal({ root, task });
   else return null;
   return {
     ok: true,
