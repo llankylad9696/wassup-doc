@@ -75,6 +75,16 @@ assert.doesNotMatch(fixtureReasoning, /data-track-index|rendererTrack/, "qualifi
 assert.doesNotMatch(fixtureReasoning, /key\s*===\s*"start"\s*\?\s*0\s*:\s*span/, "qualification globals must never regress to the all-at-zero placement that caused the S24 render-plan collision");
 const transitionCue = resolveRole("transition", "_default");
 assert.equal(transitionCue, "soft-whoosh", "the live qualification transition role must still resolve to the reviewed soft-whoosh cue");
+// fullWash accepts a semantic ROLE and resolves it through cue(). Passing an approved cue name as
+// that parameter defeats the role/cue boundary: cue("soft-whoosh") is correctly unbound even though
+// roleBindings.transition resolves to that reviewed cue. Pin both production call sites that exposed
+// this defect so future refactors cannot reintroduce a concrete owned-cue name as an sfxRole.
+for (const [label, pattern] of [
+  ["commentQ", /fullWash\("commentq"[\s\S]{0,1600}\},\s*"soft-whoosh"\s*\);/],
+  ["poll2", /fullWash\("poll2"[\s\S]{0,1600}\},\s*"soft-whoosh"\s*\);/],
+]) {
+  assert.doesNotMatch(gen, pattern, `${label} fullWash must use the semantic transition role, never the concrete soft-whoosh cue name`);
+}
 const liveKeepOutError = `gen sfx: ${transitionCue}@${(0).toFixed(2)} (ch0_fixture) is inside the mandatory stinger keep-out`;
 if (/(?:^|\n)\s*sfx\(tlines,\s*h\.e,\s*cue\("transition"\)\);/.test(gen)) throw new Error(liveKeepOutError);
 assert.match(gen, /const\s+chapterNonStingerSfxAllowed\s*=\s*\(t\)\s*=>\s*t\s*>=\s*0\.95\s*&&\s*t\s*<=\s*dur\s*-\s*0\.95/, "intro authoring guard must preserve the scheduler's exact 0.95s keep-out boundary");

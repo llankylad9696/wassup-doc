@@ -1915,7 +1915,7 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="k"]',{y:-16,opacity:0,duration:0.4},${A(h.e+0.4)});`);
       tlines.push(`tl.from('${h.csel} [data-el="q"]',{y:30,opacity:0,duration:0.6,ease:'power3.out'},${A(h.e+0.55)});`);
       tlines.push(`tl.from('${h.csel} [data-el="f"]',{opacity:0,duration:0.5},${A(h.e+1.2)});`);
-    },"soft-whoosh");
+    });
   }
   // mid-roll like CTA — centered 960×200 card (not full-frame, avoids takeover-overlap gate
   // ON ITS OWN, but a full-screen itemTakeover covering the whole item window now still
@@ -2054,7 +2054,7 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="k"]',{y:-16,opacity:0,duration:0.4},${A(h.e+0.4)});`);
       tlines.push(`tl.from('${h.csel} [data-el="q"]',{y:30,opacity:0,duration:0.6,ease:'power3.out'},${A(h.e+0.6)});`);
       tlines.push(`tl.from('${h.csel} [data-el="f"]',{opacity:0,duration:0.5},${A(h.e+1.2)});`);
-    },"soft-whoosh");}
+    });}
     // outro
     {const s=SPECIAL.outro; const inner=`<div class="full outro-wrap"><div>
       <div class="outro-line" data-el="l">${esc(s.line)}</div>
