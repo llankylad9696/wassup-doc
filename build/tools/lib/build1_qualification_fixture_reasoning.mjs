@@ -160,11 +160,69 @@ function musicPlanProposal({ root, task }) {
   return [{ path: artifacts[0], content: `${JSON.stringify(doc, null, 2)}\n` }];
 }
 
+function qualificationS20ContextForTask({root = process.cwd(), env = process.env, task} = {}) {
+  const anyIdentity = [
+    env.BUILD1_QUALIFICATION_CAMPAIGN_ID,
+    env.BUILD1_QUALIFICATION_EPISODE_ID,
+    env.BUILD1_QUALIFICATION_CANONICAL_EPISODE,
+  ].some(value => String(value || "").trim());
+  if (!anyIdentity) return null;
+  const context = resolveQualificationPreflightContext({root, env});
+  if (!context) return null;
+  if (!task || task.episode !== context.canonicalEpisode || task.stage !== "S20" || task.workflowStep !== "author-generated-sfx-plan-if-needed") {
+    throw new Error("Build-1 qualification reasoning task is outside the exact S20 fixture identity");
+  }
+  const artifacts = Array.isArray(task.allowedArtifacts) ? task.allowedArtifacts.map(norm) : [];
+  if (artifacts.length !== 1 || artifacts[0] !== "build/sfx_generation_plan.json") {
+    throw new Error("Build-1 qualification S20 may author only build/sfx_generation_plan.json");
+  }
+  const expectedInputs = [
+    `scripts/${task.episode}/beats.json`,
+    `videos/${task.episode}/build/transcript/audio.json`,
+    "build/storyboard/media_census.json",
+    "assets/history/_review/review_attestation.json",
+    "production/OWNED_SFX_LIBRARY.json",
+    "build/music_plan.json",
+  ];
+  const evidence = Array.isArray(task.inputEvidence) ? task.inputEvidence : [];
+  if (evidence.length !== expectedInputs.length) {
+    throw new Error("Build-1 qualification S20 requires exact current S20 input-evidence binding");
+  }
+  for (const relative of expectedInputs) {
+    const row = evidence.find(item => norm(item?.path) === relative);
+    const file = path.join(root, relative);
+    const currentSha = fs.existsSync(file) && fs.statSync(file).isFile()
+      ? crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")
+      : null;
+    if (!row || row.exists !== true || !/^[a-f0-9]{64}$/i.test(String(row.sha256 || "")) || row.sha256 !== currentSha) {
+      throw new Error("Build-1 qualification S20 requires exact current S20 input-evidence binding");
+    }
+  }
+  return context;
+}
+
+function sfxPlanProposal({ task }) {
+  const artifacts = Array.isArray(task.allowedArtifacts) ? task.allowedArtifacts.map(norm) : [];
+  if (artifacts.length !== 1 || artifacts[0] !== "build/sfx_generation_plan.json") {
+    throw new Error("Build-1 qualification S20 may author only build/sfx_generation_plan.json");
+  }
+  const doc = stampSynthetic({
+    episode: task.episode,
+    cues: [],
+  }, {
+    episode: task.episode,
+    generator: "build1_qualification_fixture_reasoning.mjs",
+    note: "deterministic S20 zero-generation SFX plan for the no-egress Build-1 qualification only",
+  });
+  return [{ path: artifacts[0], content: `${JSON.stringify(doc, null, 2)}\n` }];
+}
+
 export function build1QualificationFixtureReasoningResult({ root = process.cwd(), env = process.env, task } = {}) {
   const stageByWorkflow = new Map([
     ["author-grocery-research-queries", "S06"],
     ["author-script-evidence", "S06"],
     ["author-music-plan", "S19"],
+    ["author-generated-sfx-plan-if-needed", "S20"],
   ]);
   const expectedStage = stageByWorkflow.get(task?.workflowStep);
   if (!expectedStage) {
@@ -174,12 +232,15 @@ export function build1QualificationFixtureReasoningResult({ root = process.cwd()
   }
   const context = expectedStage === "S19"
     ? qualificationS19ContextForTask({root, env, task})
-    : build1QualificationContextForTask({root, env, task});
+    : expectedStage === "S20"
+      ? qualificationS20ContextForTask({root, env, task})
+      : build1QualificationContextForTask({root, env, task});
   if (!context) return null;
   let artifacts;
   if (task.workflowStep === "author-grocery-research-queries") artifacts = queryProposal({ root, task });
   else if (task.workflowStep === "author-script-evidence") artifacts = scriptEvidenceProposal({ root, task });
   else if (task.workflowStep === "author-music-plan") artifacts = musicPlanProposal({ root, task });
+  else if (task.workflowStep === "author-generated-sfx-plan-if-needed") artifacts = sfxPlanProposal({ task });
   else return null;
   return {
     ok: true,

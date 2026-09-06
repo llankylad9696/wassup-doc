@@ -11,6 +11,7 @@ import {
 import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
 import { stampSynthetic } from "./lib/fixture_episode.mjs";
 import { validateMusicPlan } from "./validate_music_plan.mjs";
+import { validateSfxPlan } from "./validate_sfx_plan.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "build1-fixture-reasoning-"));
 const episode = ["EP", "977"].join("");
@@ -180,11 +181,36 @@ assert.equal(musicPlan.cues[0].endSec, 8);
 assert.equal(validateMusicPlan(musicPlan, root).generated, 0, "qualification S19 plan must validate with zero generated cues");
 assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S06", workflowStep: "author-music-plan", allowedArtifacts: ["build/music_plan.json"], inputEvidence: censusEvidence}}), /outside the exact S19 fixture identity/, "S19 fixture authoring cannot be replayed under another stage");
 assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S19", workflowStep: "author-music-plan", allowedArtifacts: ["build/music_plan.json"], inputEvidence: [{...censusEvidence[0], sha256: "0".repeat(64)}]}}), /exact current S18 census input-evidence binding/, "S19 fixture authoring must reject stale census evidence");
-assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S20", workflowStep: "author-generated-sfx-plan-if-needed", allowedArtifacts: ["build/sfx_generation_plan.json"]}}), /no explicit hermetic fixture implementation/, "unsupported qualification reasoning must fail closed rather than fall through to network-capable reasoning");
+put("build/music_plan.json", musicResult.proposal.artifacts[0].content);
+putJson(`videos/${episode}/build/transcript/audio.json`, {segments: [{start: 0, end: 8, text: "synthetic qualification transcript"}]});
+putJson("assets/history/_review/review_attestation.json", {schemaVersion: 1, syntheticQualification: true});
+putJson("production/OWNED_SFX_LIBRARY.json", {schemaVersion: 1, syntheticQualification: true, roles: {}});
+const s20Inputs = [
+  `scripts/${episode}/beats.json`,
+  `videos/${episode}/build/transcript/audio.json`,
+  "build/storyboard/media_census.json",
+  "assets/history/_review/review_attestation.json",
+  "production/OWNED_SFX_LIBRARY.json",
+  "build/music_plan.json",
+];
+const s20Evidence = s20Inputs.map(rel => ({path: rel, sha256: hash(path.join(root, rel)), exists: true}));
+const sfxResult = build1QualificationFixtureReasoningResult({
+  root, env,
+  task: {...base, stage: "S20", workflowStep: "author-generated-sfx-plan-if-needed", allowedArtifacts: ["build/sfx_generation_plan.json"], inputEvidence: s20Evidence},
+});
+assert.equal(sfxResult.ok, true, "exact S20 qualification authoring must remain hermetic instead of falling through to normal reasoning");
+assert.equal(sfxResult.launcher, "build1-qualification-fixture");
+assert.equal(sfxResult.proposal.artifacts.length, 1);
+const sfxPlan = JSON.parse(sfxResult.proposal.artifacts[0].content);
+assert.equal(sfxPlan.episode, episode);
+assert.deepEqual(sfxPlan.cues, [], "qualification S20 must take the canonical zero-generation path");
+assert.equal(validateSfxPlan(sfxPlan, root).cues, 0, "qualification S20 plan must validate with zero generated cues");
+assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S19", workflowStep: "author-generated-sfx-plan-if-needed", allowedArtifacts: ["build/sfx_generation_plan.json"], inputEvidence: s20Evidence}}), /outside the exact S20 fixture identity/, "S20 fixture authoring cannot be replayed under another stage");
+assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S20", workflowStep: "author-generated-sfx-plan-if-needed", allowedArtifacts: ["build/sfx_generation_plan.json"], inputEvidence: s20Evidence.map((row, index) => index === 1 ? {...row, sha256: "0".repeat(64)} : row)}}), /exact current S20 input-evidence binding/, "S20 fixture authoring must reject stale declared inputs");
 assert.equal(isAuthorizedBuild1QualificationSyntheticSources({root, env, episode, sources}), true);
 assert.equal(isAuthorizedBuild1QualificationSyntheticSources({root, env: {}, episode, sources}), false, "fixture source protocol cannot escape explicit campaign identity");
 assert.equal(build1QualificationFixtureReasoningResult({root, env: {}, task: {...base, workflowStep: "author-grocery-research-queries", allowedArtifacts: ["x.json"]}}), null);
 assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S07", workflowStep: "author-grocery-research-queries", allowedArtifacts: ["x.json"]}}), /outside the exact S06 fixture identity/);
 
 fs.rmSync(root, {recursive: true, force: true});
-console.log("build1 qualification fixture reasoning: PASS (credential-free exact S06 authoring, synthetic authority boundary, production fail-closed)");
+console.log("build1 qualification fixture reasoning: PASS (credential-free exact S06/S19/S20 authoring, synthetic authority boundary, production fail-closed)");
