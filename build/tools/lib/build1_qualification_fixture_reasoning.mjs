@@ -282,57 +282,134 @@ function qualificationS21ContextForTask({root = process.cwd(), env = process.env
   return context;
 }
 
-export function qualificationFixtureGlobalPlacements({duration, beats = [], slotSpecs = []} = {}) {
+export function qualificationFixtureGlobalPlacements({duration, beats = [], slotSpecs = [], itemCount = null} = {}) {
   const total = Number(duration);
   if (!Number.isFinite(total) || total <= 0) throw new Error("Build-1 qualification S21 global placement requires a positive episode duration");
   const specs = Array.isArray(slotSpecs) ? slotSpecs : [];
   if (!specs.length) return [];
 
-  const occupied = [];
-  for (const beat of Array.isArray(beats) ? beats : []) {
-    const start = Math.max(0, Number(beat?.timelineStartSec));
-    const end = Math.min(total, Number(beat?.timelineEndSec));
-    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
-    occupied.push({start, end});
-  }
-  occupied.sort((a, b) => a.start - b.start || a.end - b.end);
-  const merged = [];
-  for (const row of occupied) {
-    const last = merged.at(-1);
-    if (last && row.start <= last.end) last.end = Math.max(last.end, row.end);
-    else merged.push({...row});
-  }
-
-  const free = [];
-  let cursor = 0;
-  for (const row of merged) {
-    if (row.start > cursor) free.push({start: cursor, end: row.start});
-    cursor = Math.max(cursor, row.end);
-  }
-  if (cursor < total) free.push({start: cursor, end: total});
-
-  const WINDOW_SEC = 0.25;
-  const EDGE_GAP_SEC = 0.02;
-  const windows = [];
-  for (const interval of free) {
-    let start = interval.start + EDGE_GAP_SEC;
-    const limit = interval.end - EDGE_GAP_SEC;
-    while (windows.length < specs.length && start + WINDOW_SEC <= limit + 1e-9) {
-      windows.push({start: Number(start.toFixed(3)), end: Number((start + WINDOW_SEC).toFixed(3))});
-      start += WINDOW_SEC + EDGE_GAP_SEC;
+  // Qualification storyboard media can truthfully cover the entire narration with no gaps.  That
+  // does not make every global card illegal: gen.mjs owns the renderer's lane/overlay decisions,
+  // while S21 owns only editorial copy and WHEN each semantic card belongs.  The qualification
+  // fixture therefore schedules against the three script-owned semantic phases that every reserved
+  // campaign row carries (hook, recap, outro), rather than inventing a second rendering model here.
+  // In particular, recap beats are evidence/carry narration, not an item-rendering lane, and the
+  // outro evidence renderer explicitly yields to SPECIAL.summary.  This keeps the existing render
+  // overlap gate authoritative: if the real generator still produces an illegal overlap, S23/S24
+  // will fail instead of this fixture pre-emptively declaring every media second globally occupied.
+  const rows = (Array.isArray(beats) ? beats : []).map(beat => ({
+    id: String(beat?.id || ""),
+    scriptBeatId: String(beat?.scriptBeatId || "").trim(),
+    start: Number(beat?.timelineStartSec),
+    end: Number(beat?.timelineEndSec),
+  })).filter(row => Number.isFinite(row.start) && Number.isFinite(row.end) && row.end > row.start && row.start >= 0 && row.end <= total + 1e-6);
+  const phase = (scriptBeatId, label) => {
+    const matches = rows.filter(row => row.scriptBeatId === scriptBeatId).sort((a, b) => a.start - b.start || a.end - b.end);
+    if (!matches.length) throw new Error(`Build-1 qualification S21 semantic ${label} phase is missing from the exact scaffold`);
+    for (let index = 1; index < matches.length; index += 1) {
+      if (Math.abs(matches[index].start - matches[index - 1].end) > 1e-6) {
+        throw new Error(`Build-1 qualification S21 semantic ${label} phase is not contiguous in the exact scaffold`);
+      }
     }
-    if (windows.length === specs.length) break;
+    return {start: matches[0].start, end: matches.at(-1).end};
+  };
+  const hook = phase("hook", "hook"), recap = phase("recap", "recap"), close = phase("outro", "outro");
+  if (!(hook.start < hook.end && hook.end <= recap.start && recap.start < recap.end && recap.end <= close.start && close.start < close.end && close.end <= total + 1e-6)) {
+    throw new Error("Build-1 qualification S21 semantic hook/recap/outro phase order is invalid for deterministic global placement");
   }
-  if (windows.length !== specs.length) {
-    throw new Error(`Build-1 qualification S21 has insufficient free timeline space for ${specs.length} required global editorial slots without overlapping scaffold media`);
+
+  const specBySlot = new Map();
+  for (const [index, spec] of specs.entries()) {
+    const slot = String(spec?.slot || "").trim();
+    if (!slot || specBySlot.has(slot)) throw new Error(`Build-1 qualification S21 global slot identity is missing or duplicated at index ${index}`);
+    const placementKeys = Array.isArray(spec?.placement) ? spec.placement : [];
+    if (!placementKeys.includes("start") || (!placementKeys.includes("end") && !placementKeys.includes("dur"))) {
+      throw new Error(`Build-1 qualification S21 cannot safely fixture global slot ${slot}: placement must contain start plus end or dur`);
+    }
+    specBySlot.set(slot, spec);
+  }
+  const requiredSlots = ["title", "hookStat", "promises", "commentQ", "midLikeCTA", "summary", "disclaimer", "prescription", "poll2", "outro", "recapWindow"];
+  const unknownSlots = [...specBySlot.keys()].filter(slot => !requiredSlots.includes(slot));
+  if (unknownSlots.length) {
+    throw new Error(`Build-1 qualification S21 cannot safely fixture unknown required global slot(s): ${unknownSlots.join(", ")}`);
+  }
+
+  const MAX_WINDOW_SEC = 0.25;
+  // gen.mjs quantizes authored timing to 25fps.  Keep a gap wider than one 40ms frame so two
+  // distinct same-lane qualification cards cannot become overlapping after independent rounding.
+  const GAP_SEC = 0.05;
+  const MIN_WINDOW_SEC = 0.12;
+  const placements = new Map();
+  const round = value => Number(value.toFixed(3));
+  const putWindow = (slot, start, end) => {
+    const boundedStart = round(start), boundedEnd = round(end);
+    if (!Number.isFinite(boundedStart) || !Number.isFinite(boundedEnd) || boundedStart < 0 || boundedEnd > total + 1e-6 || boundedEnd <= boundedStart) {
+      throw new Error(`Build-1 qualification S21 semantic placement for ${slot} is outside the exact episode timeline`);
+    }
+    placements.set(slot, {start: boundedStart, end: boundedEnd});
+  };
+  const pack = (phaseBounds, slots, {reserveStart = 0} = {}) => {
+    if (!slots.length) return;
+    const first = phaseBounds.start + reserveStart;
+    const gapBudget = Math.max(0, slots.length - 1) * GAP_SEC;
+    const availableForWindows = phaseBounds.end - first - gapBudget;
+    const windowSec = Math.min(MAX_WINDOW_SEC, availableForWindows / slots.length);
+    if (!Number.isFinite(windowSec) || windowSec < MIN_WINDOW_SEC) {
+      throw new Error(`Build-1 qualification S21 semantic phase has insufficient deterministic space for ${slots.join(", ")}`);
+    }
+    let cursor = first;
+    for (const slot of slots) {
+      putWindow(slot, cursor, cursor + windowSec);
+      cursor += windowSec + GAP_SEC;
+    }
+  };
+
+  // The hook carries the three opening global cards.  The middle recap narration is the first
+  // semantic interval after all structural item beats, so it owns the two interlude cards that
+  // would otherwise collide with item takeovers.  Closing cards begin only after a positive slice
+  // of real outro evidence has been left visible.
+  pack(hook, ["title", "hookStat", "promises"].filter(slot => specBySlot.has(slot)));
+  pack(recap, ["commentQ", "midLikeCTA"].filter(slot => specBySlot.has(slot)));
+  const OUTRO_EVIDENCE_RESERVE_SEC = 0.25;
+  const closeLeadSlots = ["summary", "disclaimer", "prescription"].filter(slot => specBySlot.has(slot));
+  pack(close, closeLeadSlots, {reserveStart: OUTRO_EVIDENCE_RESERVE_SEC});
+
+  // recapWindow is not an independent renderer card.  Its authored interval is the exact source of
+  // RECAP[].t in render_input_producer.mjs.  The ownership contract declares the exact interval as
+  // prescription.end -> poll2.start, while gen.mjs deliberately stops the visible recap host 0.15s
+  // before poll2.  Reserve one additional 25fps frame per derived recap row so the final RECAP[].t
+  // remains inside the visible host rather than landing in that buffered tail.
+  const prescription = placements.get("prescription");
+  const needsClosingTail = ["recapWindow", "poll2", "outro"].some(slot => specBySlot.has(slot));
+  if (needsClosingTail) {
+    if (!prescription || !specBySlot.has("recapWindow") || !specBySlot.has("poll2") || !specBySlot.has("outro")) {
+      throw new Error("Build-1 qualification S21 semantic closing phase requires prescription, recapWindow, poll2, and outro together");
+    }
+    const count = Number(itemCount);
+    if (!Number.isInteger(count) || count <= 0) throw new Error("Build-1 qualification S21 semantic recap window requires the exact positive item count");
+    const RECAP_RENDER_TAIL_SEC = 0.15, FRAME_SEC = 1 / 25;
+    const recapSpan = round(count * (RECAP_RENDER_TAIL_SEC + FRAME_SEC));
+    const recapStart = prescription.end, pollStart = round(recapStart + recapSpan);
+    putWindow("recapWindow", recapStart, pollStart);
+    const postRecapAvailable = close.end - pollStart;
+    const tailWindowSec = Math.min(MAX_WINDOW_SEC, (postRecapAvailable - GAP_SEC) / 2);
+    if (!Number.isFinite(tailWindowSec) || tailWindowSec < MIN_WINDOW_SEC) {
+      throw new Error("Build-1 qualification S21 semantic outro phase has insufficient deterministic space after the authored recap window");
+    }
+    putWindow("poll2", pollStart, pollStart + tailWindowSec);
+    putWindow("outro", pollStart + tailWindowSec + GAP_SEC, pollStart + (2 * tailWindowSec) + GAP_SEC);
+  }
+
+  const ordered = [...placements.entries()].map(([slot, window]) => ({slot, ...window})).sort((a, b) => a.start - b.start || a.end - b.end);
+  for (let index = 1; index < ordered.length; index += 1) {
+    if (ordered[index].start < ordered[index - 1].end - 1e-9) {
+      throw new Error(`Build-1 qualification S21 semantic global placements overlap: ${ordered[index - 1].slot} and ${ordered[index].slot}`);
+    }
   }
 
   return specs.map((spec, index) => {
     const placementKeys = Array.isArray(spec?.placement) ? spec.placement : [];
-    if (!placementKeys.includes("start") || (!placementKeys.includes("end") && !placementKeys.includes("dur"))) {
-      throw new Error(`Build-1 qualification S21 cannot safely fixture global slot ${spec?.slot || index}: placement must contain start plus end or dur`);
-    }
-    const {start, end} = windows[index];
+    const {start, end} = placements.get(spec.slot) || {};
     return Object.fromEntries(placementKeys.map(key => {
       if (key === "start") return [key, start];
       if (key === "end") return [key, end];
@@ -397,7 +474,7 @@ function qualificationFixtureStoryboard({root, scaffold, policy}) {
   const duration = Number(storyboard.durationSec);
   if (!Number.isFinite(duration) || duration <= 0) throw new Error("Build-1 qualification S21 requires a positive storyboard duration before editorial fixture authoring");
   const requiredGlobalSlots = editorial.globalSlots.filter(spec => spec?.required === true);
-  const globalPlacements = qualificationFixtureGlobalPlacements({duration, beats: storyboard.beats, slotSpecs: requiredGlobalSlots});
+  const globalPlacements = qualificationFixtureGlobalPlacements({duration, beats: storyboard.beats, slotSpecs: requiredGlobalSlots, itemCount: itemNumbers.length});
   const copyFor = (slot, spec) => Object.fromEntries((spec.copy || []).map(key => {
     if ((spec.arrayCopy || []).includes(key)) {
       const value = spec.rowCopy

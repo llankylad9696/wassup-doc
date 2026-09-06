@@ -212,16 +212,29 @@ assert.deepEqual(sfxPlan.cues, [], "qualification S20 must take the canonical ze
 assert.equal(validateSfxPlan(sfxPlan, root).cues, 0, "qualification S20 plan must validate with zero generated cues");
 assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S19", workflowStep: "author-generated-sfx-plan-if-needed", allowedArtifacts: ["build/sfx_generation_plan.json"], inputEvidence: s20Evidence}}), /outside the exact S20 fixture identity/, "S20 fixture authoring cannot be replayed under another stage");
 assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S20", workflowStep: "author-generated-sfx-plan-if-needed", allowedArtifacts: ["build/sfx_generation_plan.json"], inputEvidence: s20Evidence.map((row, index) => index === 1 ? {...row, sha256: "0".repeat(64)} : row)}}), /exact current S20 input-evidence binding/, "S20 fixture authoring must reject stale declared inputs");
+putJson(`scripts/${episode}/beats.json`, stampSynthetic({
+  episode,
+  beats: [
+    {id: "hook", role: "hook", narration: "A sufficiently substantive synthetic qualification hook narration.", approxDurationSec: 1.5, visualAnchors: ["fixture subject", "fixture context"], queryFamilies: ["fixture subject", "fixture context"], sourceIds: ["fixture-hook"]},
+    {id: "source", role: "item", itemGroup: "fixture-list", displayRank: 2, narration: "A sufficiently substantive synthetic qualification source narration.", approxDurationSec: 1.5, visualAnchors: ["fixture source", "fixture evidence"], queryFamilies: ["fixture source", "fixture evidence"], sourceIds: ["fixture-source"]},
+    {id: "detail", role: "item", itemGroup: "fixture-list", displayRank: 1, narration: "A second sufficiently substantive synthetic qualification narration beat.", approxDurationSec: 1.5, visualAnchors: ["fixture detail", "fixture evidence"], queryFamilies: ["fixture detail", "fixture evidence"], sourceIds: ["fixture-detail"]},
+    {id: "recap", role: "recap", narration: "A sufficiently substantive synthetic qualification recap narration.", approxDurationSec: 2, visualAnchors: ["fixture recap"], queryFamilies: ["fixture recap"], sourceIds: ["fixture-recap"]},
+    {id: "outro", role: "outro", narration: "A sufficiently substantive synthetic qualification outro narration.", approxDurationSec: 1.5, visualAnchors: ["fixture outro"], queryFamilies: ["fixture outro"], sourceIds: ["fixture-outro"]},
+  ],
+}, {episode, generator: "test_build1_qualification_fixture_reasoning.mjs"}));
 const editorialContractFile = put("build/config/legacy_data_contract.json", fs.readFileSync(path.join(process.cwd(), "build", "config", "legacy_data_contract.json")));
 const newsStyleFile = put("build/style_profiles/news_analysis.json", fs.readFileSync(path.join(process.cwd(), "build", "style_profiles", "news_analysis.json")));
 put("production/FORMAT_DNA.json", fs.readFileSync(path.join(process.cwd(), "production", "FORMAT_DNA.json")));
 const storyboardScaffold = putJson("build/storyboard/outer_supervisor_scaffold.json", {
   episode,
   styleProfile: "news_analysis",
-  durationSec: 8,
+  durationSec: 9,
   beats: [
-    {id: "hook-shot", scriptBeatId: "hook", type: "stock", timelineStartSec: 1, timelineEndSec: 3, media: {mediaType: "image", file: "assets/history/hook.jpg", allocationId: "alloc-hook", selectedCandidateId: "candidate-hook", artifactHash: "a".repeat(64), motionTreatment: "layered-blur", motionRationale: "pre-authoring scaffold default"}, segments: [{id: "hook-segment", timelineStartSec: 1, timelineEndSec: 2, media: {mediaType: "image", file: "assets/history/hook-detail.jpg", allocationId: "alloc-hook-detail", selectedCandidateId: "candidate-hook-detail", artifactHash: "b".repeat(64), motionTreatment: "layered-blur", motionRationale: "pre-authoring segment default"}}]},
-    {id: "detail-shot", scriptBeatId: "detail", type: "stock", timelineStartSec: 5, timelineEndSec: 7, media: {mediaType: "image", file: "assets/history/detail.jpg", allocationId: "alloc-detail", selectedCandidateId: "candidate-detail", artifactHash: "c".repeat(64), motionTreatment: "layered-blur", motionRationale: "pre-authoring scaffold default"}},
+    {id: "hook-shot", scriptBeatId: "hook", type: "stock", timelineStartSec: 0, timelineEndSec: 1.5, media: {mediaType: "image", file: "assets/history/hook.jpg", allocationId: "alloc-hook", selectedCandidateId: "candidate-hook", artifactHash: "a".repeat(64), motionTreatment: "layered-blur", motionRationale: "pre-authoring scaffold default"}, segments: [{id: "hook-segment", timelineStartSec: 0, timelineEndSec: 1.5, media: {mediaType: "image", file: "assets/history/hook-detail.jpg", allocationId: "alloc-hook-detail", selectedCandidateId: "candidate-hook-detail", artifactHash: "b".repeat(64), motionTreatment: "layered-blur", motionRationale: "pre-authoring segment default"}}]},
+    {id: "source-shot", scriptBeatId: "source", type: "stock", timelineStartSec: 1.5, timelineEndSec: 3, media: {mediaType: "image", file: "assets/history/source.jpg", allocationId: "alloc-source", selectedCandidateId: "candidate-source", artifactHash: "c".repeat(64), motionTreatment: "layered-blur", motionRationale: "pre-authoring scaffold default"}},
+    {id: "detail-shot", scriptBeatId: "detail", type: "stock", timelineStartSec: 3, timelineEndSec: 4.5, media: {mediaType: "image", file: "assets/history/detail.jpg", allocationId: "alloc-detail", selectedCandidateId: "candidate-detail", artifactHash: "d".repeat(64), motionTreatment: "layered-blur", motionRationale: "pre-authoring scaffold default"}},
+    {id: "recap-shot", scriptBeatId: "recap", type: "stock", timelineStartSec: 4.5, timelineEndSec: 6.5, media: {mediaType: "image", file: "assets/history/recap.jpg", allocationId: "alloc-recap", selectedCandidateId: "candidate-recap", artifactHash: "e".repeat(64), motionTreatment: "layered-blur", motionRationale: "pre-authoring scaffold default"}},
+    {id: "outro-shot", scriptBeatId: "outro", type: "stock", timelineStartSec: 6.5, timelineEndSec: 9, media: {mediaType: "image", file: "assets/history/outro.jpg", allocationId: "alloc-outro", selectedCandidateId: "candidate-outro", artifactHash: "f".repeat(64), motionTreatment: "layered-blur", motionRationale: "pre-authoring scaffold default"}},
   ],
   audioAllocations: [],
   pacingPlan: {source: "deterministic-scaffold"},
@@ -264,6 +277,53 @@ const s21Evidence = s21Inputs.map(rel => {
     ? {path: rel, sha256: hash(file), exists: true}
     : {path: rel, sha256: null, exists: false};
 });
+const requiredGlobalSlotSpecs = JSON.parse(fs.readFileSync(editorialScaffoldFile, "utf8")).globalSlots.filter(spec => spec?.required === true);
+const realContinuousQualificationBeats = [
+  ["hook_shot001", "hook", 0, 3.861], ["hook_shot002", "hook", 3.861, 7.65],
+  ["source_pass_shot001", "source_pass", 7.65, 11.511], ["source_pass_shot002", "source_pass", 11.511, 14.2],
+  ["source_detail_shot001", "source_detail", 14.2, 20.141], ["source_detail_shot002", "source_detail", 20.141, 21.8],
+  ["context_pass_shot001", "context_pass", 21.8, 25.25], ["context_pass_shot002", "context_pass", 25.25, 28.7],
+  ["context_detail_shot001", "context_detail", 28.7, 32.32], ["context_detail_shot002", "context_detail", 32.32, 35.94],
+  ["contrast_pass_shot001", "contrast_pass", 35.94, 39.565], ["contrast_pass_shot002", "contrast_pass", 39.565, 43.19],
+  ["contrast_detail_shot001", "contrast_detail", 43.19, 49.131], ["contrast_detail_shot002", "contrast_detail", 49.131, 51.47],
+  ["recap_shot001", "recap", 51.47, 57.411], ["recap_shot002", "recap", 57.411, 59.06],
+  ["outro_shot001", "outro", 59.06, 64.904],
+].map(([id, scriptBeatId, timelineStartSec, timelineEndSec]) => ({id, scriptBeatId, timelineStartSec, timelineEndSec}));
+const realQualificationPlacements = qualificationFixtureGlobalPlacements({duration: 64.904, beats: realContinuousQualificationBeats, slotSpecs: requiredGlobalSlotSpecs, itemCount: 3});
+assert.equal(realQualificationPlacements.length, 11, "qualification S21 must schedule all eleven required globals on the real preserved contiguous qualification scaffold");
+assert.deepEqual(qualificationFixtureGlobalPlacements({duration: 64.904, beats: realContinuousQualificationBeats, slotSpecs: requiredGlobalSlotSpecs, itemCount: 3}), realQualificationPlacements,
+  "qualification S21 semantic-phase scheduling must be byte-deterministic for the exact same scaffold and slot contract");
+const realPlacementBySlot = new Map(requiredGlobalSlotSpecs.map((spec, index) => [spec.slot, realQualificationPlacements[index]]));
+const realWindow = slot => {
+  const row = realPlacementBySlot.get(slot);
+  return {start: Number(row.start), end: Number(row.end ?? (Number(row.start) + Number(row.dur)))};
+};
+const realOrderedWindows = [...realPlacementBySlot.keys()].map(slot => ({slot, ...realWindow(slot)})).sort((a, b) => a.start - b.start || a.end - b.end);
+for (let i = 1; i < realOrderedWindows.length; i++) assert(realOrderedWindows[i].start >= realOrderedWindows[i - 1].end,
+  `qualification S21 semantic-phase global windows must not overlap (${realOrderedWindows[i - 1].slot} -> ${realOrderedWindows[i].slot})`);
+const q25 = value => Math.round(Number(value) * 25) / 25;
+for (let i = 1; i < realOrderedWindows.length; i++) assert(q25(realOrderedWindows[i].start) >= q25(realOrderedWindows[i - 1].end),
+  `qualification S21 semantic-phase global windows must remain non-overlapping after gen.mjs 25fps quantization (${realOrderedWindows[i - 1].slot} -> ${realOrderedWindows[i].slot})`);
+for (const slot of ["title", "hookStat", "promises"]) {
+  const window = realWindow(slot);
+  assert(window.start >= 0 && window.end <= 7.65, `${slot} must stay inside the real preserved qualification hook phase`);
+}
+for (const slot of ["commentQ", "midLikeCTA"]) {
+  const window = realWindow(slot);
+  assert(window.start >= 51.47 && window.end <= 59.06, `${slot} must stay inside the real preserved qualification recap/interlude phase after the final item window`);
+}
+assert(realWindow("summary").start > 59.06, "qualification S21 must leave a positive real outro-evidence interval before summary begins");
+assert(realWindow("summary").end <= realWindow("disclaimer").start, "summary must finish before disclaimer");
+assert(realWindow("disclaimer").end <= realWindow("prescription").start, "disclaimer must finish before prescription");
+assert.equal(realWindow("recapWindow").start, realWindow("prescription").end, "recapWindow must begin exactly at prescription.end because gen.mjs begins the recap host there");
+assert.equal(realWindow("recapWindow").end, realWindow("poll2").start, "recapWindow must end exactly at poll2.start so the authored RECAP timing owner matches the compatibility contract");
+assert(q25(realWindow("prescription").end) < q25(realWindow("poll2").start - 0.15), "the rendered recap host must retain positive frame-quantized duration after gen.mjs's 0.15s poll2 buffer");
+const syntheticRecapTimes = [0, 1, 2].map(index => realWindow("recapWindow").start + ((realWindow("recapWindow").end - realWindow("recapWindow").start) * index / 3));
+assert(syntheticRecapTimes.every(value => value >= realWindow("recapWindow").start && q25(value) <= q25(realWindow("poll2").start - 0.15)), "every RECAP[].t derived by render_input_producer must remain inside the actual rendered recap host before its poll2 buffer");
+assert(realWindow("poll2").end <= realWindow("outro").start, "poll2 must finish before the closing outro card");
+assert(realWindow("outro").end <= 64.904, "closing outro card must remain inside the exact episode duration");
+assert.doesNotMatch(qualificationFixtureGlobalPlacements.toString(), /data-track-index|track\s*[:=]|rendererTrack/i,
+  "qualification S21 may use semantic slot/phase ownership but must not invent renderer track assignments; gen.mjs owns tracks");
 const storyboardResult = build1QualificationFixtureReasoningResult({
   root, env,
   task: {...base, stage: "S21", workflowStep: "author-storyboard-revision", allowedArtifacts: ["build/storyboard/outer_supervisor_revision.json"], inputEvidence: s21Evidence},
@@ -275,15 +335,13 @@ const storyboardRevision = JSON.parse(storyboardResult.proposal.artifacts[0].con
 const rawStoryboardScaffold = JSON.parse(fs.readFileSync(storyboardScaffold, "utf8"));
 assert.equal(storyboardRevision.storyboard.episode, rawStoryboardScaffold.episode, "qualification S21 preserves scaffold episode identity");
 assert.equal(storyboardRevision.storyboard.durationSec, rawStoryboardScaffold.durationSec, "qualification S21 preserves census-bound duration");
-assert.equal(typeof qualificationFixtureGlobalPlacements, "function", "qualification S21 must expose its deterministic free-window allocator for direct regression coverage");
+assert.equal(typeof qualificationFixtureGlobalPlacements, "function", "qualification S21 must expose its deterministic semantic-phase allocator for direct regression coverage");
 const globalScenes = storyboardRevision.storyboard.editorialScenes.filter(scene => scene.kind === "global");
 const windowOf = scene => ({start: Number(scene.placement.start), end: Number(scene.placement.end ?? (Number(scene.placement.start) + Number(scene.placement.dur)))});
 const globalWindows = globalScenes.map(windowOf).sort((a, b) => a.start - b.start);
 for (let i = 1; i < globalWindows.length; i++) assert(globalWindows[i].start >= globalWindows[i - 1].end, "qualification S21 global editorial windows must never overlap each other");
-for (const window of globalWindows) for (const beat of rawStoryboardScaffold.beats) {
-  assert(window.end <= beat.timelineStartSec || window.start >= beat.timelineEndSec, "qualification S21 global editorial windows must occupy free scaffold time, never a media beat");
-}
-assert.throws(() => qualificationFixtureGlobalPlacements({duration: 2, beats: [{timelineStartSec: 0, timelineEndSec: 2}], slotSpecs: [{slot: "title", placement: ["start", "end"]}]}), /free timeline space/i, "qualification S21 must fail closed rather than overlap media when no free timeline space exists");
+assert.throws(() => qualificationFixtureGlobalPlacements({duration: 2, beats: [{scriptBeatId: "hook", timelineStartSec: 0, timelineEndSec: 2}], slotSpecs: requiredGlobalSlotSpecs, itemCount: 3}), /semantic (?:recap|outro) phase/i,
+  "qualification S21 must fail closed when the qualification scaffold lacks the semantic recap/outro phases required by the renderer contract");
 assert.deepEqual(storyboardRevision.storyboard.beats.map(row => ({id: row.id, scriptBeatId: row.scriptBeatId, timelineStartSec: row.timelineStartSec, timelineEndSec: row.timelineEndSec})), rawStoryboardScaffold.beats.map(row => ({id: row.id, scriptBeatId: row.scriptBeatId, timelineStartSec: row.timelineStartSec, timelineEndSec: row.timelineEndSec})), "qualification S21 preserves census-bound beat lineage and timing");
 const withoutFixtureMotion = value => {
   const copy = JSON.parse(JSON.stringify(value));

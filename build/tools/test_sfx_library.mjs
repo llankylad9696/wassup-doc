@@ -62,13 +62,16 @@ const resolveRole = (role, profile) =>
 
 // --- chapter-stinger keep-out authoring ------------------------------------------------------
 // Build-1 qualification used to place every required global editorial scene at start=0.  That
-// fixture defect is now forbidden: globals must be packed into positive, mutually disjoint free
-// timeline windows outside the scaffold's media beats.  The generator keep-out remains a separate
-// production safety invariant, so keep requiring the ch0/global accent call sites to suppress
-// (never shift or invent) a redundant non-stinger cue whenever a chapter stinger owns that time.
+// fixture defect is now forbidden.  The qualification author must schedule the required globals
+// by their real hook/recap/outro semantic phases while leaving renderer track ownership here in
+// gen.mjs; it may not pretend a contiguous storyboard has globally-free media gaps.  The generator
+// keep-out remains a separate production safety invariant, so keep requiring the ch0/global accent
+// call sites to suppress (never shift or invent) a redundant non-stinger cue whenever a chapter
+// stinger owns that time.
 const fixtureReasoning = fs.readFileSync(path.join(ROOT, "build", "tools", "lib", "build1_qualification_fixture_reasoning.mjs"), "utf8");
-assert.match(fixtureReasoning, /qualificationFixtureGlobalPlacements/, "qualification global fixture scenes must use the deterministic free-window allocator");
-assert.match(fixtureReasoning, /insufficient free timeline space/, "qualification global placement must fail closed rather than overlap scaffold media");
+assert.match(fixtureReasoning, /qualificationFixtureGlobalPlacements/, "qualification global fixture scenes must use the deterministic semantic-phase allocator");
+assert.match(fixtureReasoning, /semantic hook\/recap\/outro phase order/i, "qualification global placement must bind to real fixture semantic phases rather than globally-free media time");
+assert.doesNotMatch(fixtureReasoning, /data-track-index|rendererTrack/, "qualification S21 must not duplicate gen.mjs renderer-track authority");
 assert.doesNotMatch(fixtureReasoning, /key\s*===\s*"start"\s*\?\s*0\s*:\s*span/, "qualification globals must never regress to the all-at-zero placement that caused the S24 render-plan collision");
 const transitionCue = resolveRole("transition", "_default");
 assert.equal(transitionCue, "soft-whoosh", "the live qualification transition role must still resolve to the reviewed soft-whoosh cue");
@@ -95,8 +98,10 @@ if (!/if\s*\(chapterNonStingerSfxAllowed\(h\.e\+0\.3\)\)\s*sfx\(tlines,\s*h\.e\+
 }
 
 // recapWindow remains a required authored SPECIAL global and render_input_producer still derives
-// RECAP[0].t directly from recapWindow.start.  Qualification now supplies a real free-window start,
-// so the regression checks the invariant wiring and keep-out guard without inventing an exact time.
+// RECAP[0].t directly from recapWindow.start.  Qualification now supplies the exact authored recap
+// interval prescription.end -> poll2.start while keeping every derived RECAP timestamp before
+// gen.mjs's buffered visible-host cutoff, so the regression checks the invariant wiring and keep-out
+// guard without inventing a renderer track in S21.
 assert.equal(legacyContract?.exports?.SPECIAL?.recapWindow?.required, true, "qualification must still author the required recapWindow global used by the live S23 reveal predicate");
 assert.deepEqual(legacyContract.exports.SPECIAL.recapWindow.placement, ["start", "end"], "recapWindow must remain placement-bound by start/end");
 const renderInputProducer = fs.readFileSync(path.join(ROOT, "build", "tools", "lib", "render_input_producer.mjs"), "utf8");
