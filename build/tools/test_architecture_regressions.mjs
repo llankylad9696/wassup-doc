@@ -7,12 +7,18 @@ import {pathToFileURL} from "node:url";
 import {GATE_FILES,GATE_FILES_AUTO,GATE_FILES_HARDCODED} from "./lib/gate_integrity.mjs";
 import {testProviderContracts} from "./test_provider_contracts.mjs";
 import {computeEssentialProviders} from "./lib/provider_essentiality.mjs";
-import {mediaObjectCachePaths} from "./lib/media_object_paths.mjs";
+import {mediaObjectCachePaths,nativeMediaReadPath} from "./lib/media_object_paths.mjs";
 
 const ROOT=process.cwd(),read=relative=>fs.readFileSync(path.join(ROOT,relative),"utf8");
 {
   const full="a".repeat(64),paths=mediaObjectCachePaths({root:ROOT,batchHash:full,sourceKey:"b".repeat(64),mediaSha256:"c".repeat(64),artifactType:"strip",ext:".mp4",pid:12345,nonce:"12345678-1234-4234-8234-123456789abc"});
-  for(const [name,value] of Object.entries(paths))assert(value.length<240,`Windows-safe media cache ${name} exceeds 239 characters: ${value.length}`);
+  for(const [name,value] of Object.entries(paths)){
+    const relative=path.relative(ROOT,value);
+    assert(relative.length<180,`Windows-safe media cache ${name} relative locator is not compact: ${relative.length}`);
+    const absolute=path.win32.resolve(value),native=nativeMediaReadPath(value,{platform:"win32"});
+    if(absolute.length>=240)assert(native.startsWith("\\\\?\\"),`Windows-long media cache ${name} must use the extended namespace for native readers`);
+    else assert.equal(native,value,`short Windows media cache ${name} must preserve the ordinary path`);
+  }
   assert(paths.objectDir.includes(path.join("build","runtime","media-cache","review")),"transient source objects must use the compact runtime cache, not long episode evidence paths");
 }
 assert.equal(GATE_FILES.length,new Set(GATE_FILES).size,"gate manifest list contains duplicates");
