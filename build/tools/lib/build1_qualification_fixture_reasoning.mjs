@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { resolveQualificationPreflightContext } from "../build1_qualification_campaign.mjs";
 import { isSyntheticArtifact, stampSynthetic } from "./fixture_episode.mjs";
+import { loadEditorialContract, validateEditorialScenes, hasSubstance } from "./editorial_scenes.mjs";
 
 const readJson = file => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 const norm = value => String(value || "").replaceAll("\\", "/");
@@ -278,11 +279,31 @@ function qualificationS21ContextForTask({root = process.cwd(), env = process.env
   return context;
 }
 
-function qualificationFixtureStoryboard({root, scaffold}) {
+function qualificationFixtureStoryboard({root, scaffold, policy}) {
   const storyboard = JSON.parse(JSON.stringify(scaffold));
+  const editorialFile = path.join(root, "build", "storyboard", "outer_supervisor_editorial_scaffold.json"), editorial = readJson(editorialFile);
+  if (editorial?.kind !== "editorial-authoring-scaffold" || !Array.isArray(editorial.globalSlots) || !Array.isArray(editorial?.itemScenes?.itemNumbers)) {
+    throw new Error("Build-1 qualification S21 requires the exact deterministic editorial authoring scaffold");
+  }
   const styleId = String(storyboard.styleProfile || "").trim();
   const styleFile = path.join(root, "build", "style_profiles", `${styleId}.json`);
-  if (!styleId || !fs.existsSync(styleFile)) throw new Error("Build-1 qualification S21 requires the scaffold's exact active style profile");
+  if (!styleId || !fs.existsSync(styleFile) || !fs.statSync(styleFile).isFile()) throw new Error("Build-1 qualification S21 requires the scaffold's exact active style profile");
+  const boundStyle = editorial.styleProfile;
+  const currentStyleSha256 = crypto.createHash("sha256").update(fs.readFileSync(styleFile)).digest("hex");
+  if (!boundStyle || boundStyle.id !== styleId || !/^[a-f0-9]{64}$/i.test(String(boundStyle.sha256 || "")) || String(boundStyle.sha256).toLowerCase() !== currentStyleSha256) {
+    throw new Error("Build-1 qualification S21 style profile bytes drifted from the exact S21 scaffold binding");
+  }
+  const contractRel = norm(policy?.editorialScenes?.contractFile);
+  const contractFile = contractRel ? path.resolve(root, contractRel) : null;
+  const rootAbs = path.resolve(root);
+  if (!contractRel || editorial.generatedFrom !== contractRel || !contractFile || (contractFile !== rootAbs && !contractFile.startsWith(`${rootAbs}${path.sep}`)) || !fs.existsSync(contractFile) || !fs.statSync(contractFile).isFile()) {
+    throw new Error("Build-1 qualification S21 editorial contract binding is missing or foreign");
+  }
+  const currentContractSha256 = crypto.createHash("sha256").update(fs.readFileSync(contractFile)).digest("hex");
+  if (!/^[a-f0-9]{64}$/i.test(String(editorial.generatedFromSha256 || "")) || String(editorial.generatedFromSha256).toLowerCase() !== currentContractSha256) {
+    throw new Error("Build-1 qualification S21 editorial contract bytes drifted from the exact S21 scaffold binding");
+  }
+  const editorialContract = loadEditorialContract(root, contractRel);
   const style = readJson(styleFile), allowed = Array.isArray(style?.motionGrammar?.treatments) ? style.motionGrammar.treatments : [];
   if (style?.id !== styleId) throw new Error("Build-1 qualification S21 style profile identity does not match the storyboard scaffold");
   const safeTreatment = ["detail-push", "lateral-drift", "crop-reveal"].find(value => allowed.includes(value));
@@ -297,10 +318,6 @@ function qualificationFixtureStoryboard({root, scaffold}) {
   for (const beat of storyboard.beats || []) {
     normalizeMedia(beat?.media);
     for (const segment of beat?.segments || []) normalizeMedia(segment?.media);
-  }
-  const editorialFile = path.join(root, "build", "storyboard", "outer_supervisor_editorial_scaffold.json"), editorial = readJson(editorialFile);
-  if (editorial?.kind !== "editorial-authoring-scaffold" || !Array.isArray(editorial.globalSlots) || !Array.isArray(editorial?.itemScenes?.itemNumbers)) {
-    throw new Error("Build-1 qualification S21 requires the exact deterministic editorial authoring scaffold");
   }
   const duration = Number(storyboard.durationSec);
   if (!Number.isFinite(duration) || duration <= 0) throw new Error("Build-1 qualification S21 requires a positive storyboard duration before editorial fixture authoring");
@@ -341,6 +358,19 @@ function qualificationFixtureStoryboard({root, scaffold}) {
     scenes.push({kind: "item", itemNumber, copy});
   }
   storyboard.editorialScenes = scenes;
+  const editorialErrors = validateEditorialScenes({
+    doc: storyboard,
+    stage: "final",
+    policy: policy?.editorialScenes,
+    contract: editorialContract,
+    durationSec: duration,
+    continuity: Number(policy?.timeline?.continuityToleranceSec || 0.05),
+    hasSubstance,
+    expectedItemNumbers: itemNumbers,
+  });
+  if (editorialErrors.length) {
+    throw new Error(`Build-1 qualification S21 final editorial fixture validation failed: ${editorialErrors.join(" | ")}`);
+  }
   return storyboard;
 }
 
@@ -355,7 +385,7 @@ function storyboardRevisionProposal({ root, task }) {
   if (!Array.isArray(requiredSkills) || !requiredSkills.length || requiredSkills.some(skill => typeof skill !== "string" || !skill.trim())) {
     throw new Error("Build-1 qualification S21 requires explicit storyboard revision skills from policy");
   }
-  const storyboard = qualificationFixtureStoryboard({root, scaffold});
+  const storyboard = qualificationFixtureStoryboard({root, scaffold, policy});
   const doc = {
     revisionSummary: "Submit the deterministic storyboard scaffold with only qualification-fixture editorial completion and style-valid still treatment normalization; preserve census-bound media, timing, and lineage.",
     resolvesFindingIds: [],

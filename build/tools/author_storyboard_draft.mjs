@@ -406,7 +406,17 @@ try { editorialContract = loadEditorialContract(ROOT, intel.editorialScenes?.con
 catch (e) { console.error(`author_storyboard_draft: ${e.message}`); process.exit(1); }
 
 if (editorialScaffoldOut) {
-  const scaffold = buildEditorialScaffold({ contract: editorialContract, itemNumbers });
+  const contractRel = String(intel.editorialScenes?.contractFile || "").replaceAll("\\", "/");
+  const contractFile = path.resolve(ROOT, contractRel);
+  if (!contractRel || !fs.existsSync(contractFile) || !fs.statSync(contractFile).isFile()) throw new Error("author_storyboard_draft: editorial contract file is missing before scaffold provenance binding");
+  const scaffold = {
+    ...buildEditorialScaffold({ contract: editorialContract, itemNumbers }),
+    generatedFromSha256: crypto.createHash("sha256").update(fs.readFileSync(contractFile)).digest("hex"),
+    styleProfile: {
+      id: styleProfileId,
+      sha256: crypto.createHash("sha256").update(fs.readFileSync(stylePath)).digest("hex"),
+    },
+  };
   const p = path.resolve(ROOT, editorialScaffoldOut);
   fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, `${JSON.stringify(scaffold, null, 2)}\n`);

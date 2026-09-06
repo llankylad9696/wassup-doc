@@ -210,29 +210,32 @@ assert.deepEqual(sfxPlan.cues, [], "qualification S20 must take the canonical ze
 assert.equal(validateSfxPlan(sfxPlan, root).cues, 0, "qualification S20 plan must validate with zero generated cues");
 assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S19", workflowStep: "author-generated-sfx-plan-if-needed", allowedArtifacts: ["build/sfx_generation_plan.json"], inputEvidence: s20Evidence}}), /outside the exact S20 fixture identity/, "S20 fixture authoring cannot be replayed under another stage");
 assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S20", workflowStep: "author-generated-sfx-plan-if-needed", allowedArtifacts: ["build/sfx_generation_plan.json"], inputEvidence: s20Evidence.map((row, index) => index === 1 ? {...row, sha256: "0".repeat(64)} : row)}}), /exact current S20 input-evidence binding/, "S20 fixture authoring must reject stale declared inputs");
-put("build/config/legacy_data_contract.json", fs.readFileSync(path.join(process.cwd(), "build", "config", "legacy_data_contract.json")));
-put("build/style_profiles/news_analysis.json", fs.readFileSync(path.join(process.cwd(), "build", "style_profiles", "news_analysis.json")));
+const editorialContractFile = put("build/config/legacy_data_contract.json", fs.readFileSync(path.join(process.cwd(), "build", "config", "legacy_data_contract.json")));
+const newsStyleFile = put("build/style_profiles/news_analysis.json", fs.readFileSync(path.join(process.cwd(), "build", "style_profiles", "news_analysis.json")));
 put("production/FORMAT_DNA.json", fs.readFileSync(path.join(process.cwd(), "production", "FORMAT_DNA.json")));
 const storyboardScaffold = putJson("build/storyboard/outer_supervisor_scaffold.json", {
   episode,
   styleProfile: "news_analysis",
   durationSec: 8,
   beats: [
-    {id: "hook-shot", scriptBeatId: "hook", type: "stock", timelineStartSec: 0, timelineEndSec: 4, media: {mediaType: "image", motionTreatment: "layered-blur"}},
-    {id: "detail-shot", scriptBeatId: "detail", type: "stock", timelineStartSec: 4, timelineEndSec: 8, media: {mediaType: "image", motionTreatment: "layered-blur"}},
+    {id: "hook-shot", scriptBeatId: "hook", type: "stock", timelineStartSec: 0, timelineEndSec: 4, media: {mediaType: "image", file: "assets/history/hook.jpg", allocationId: "alloc-hook", selectedCandidateId: "candidate-hook", artifactHash: "a".repeat(64), motionTreatment: "layered-blur", motionRationale: "pre-authoring scaffold default"}, segments: [{id: "hook-segment", timelineStartSec: 0, timelineEndSec: 2, media: {mediaType: "image", file: "assets/history/hook-detail.jpg", allocationId: "alloc-hook-detail", selectedCandidateId: "candidate-hook-detail", artifactHash: "b".repeat(64), motionTreatment: "layered-blur", motionRationale: "pre-authoring segment default"}}]},
+    {id: "detail-shot", scriptBeatId: "detail", type: "stock", timelineStartSec: 4, timelineEndSec: 8, media: {mediaType: "image", file: "assets/history/detail.jpg", allocationId: "alloc-detail", selectedCandidateId: "candidate-detail", artifactHash: "c".repeat(64), motionTreatment: "layered-blur", motionRationale: "pre-authoring scaffold default"}},
   ],
   audioAllocations: [],
   pacingPlan: {source: "deterministic-scaffold"},
 });
 const editorialContract = loadEditorialContract(root, "build/config/legacy_data_contract.json");
-putJson("build/storyboard/outer_supervisor_editorial_scaffold.json", buildEditorialScaffold({contract: editorialContract, itemNumbers: []}));
+const editorialScaffoldFile = putJson("build/storyboard/outer_supervisor_editorial_scaffold.json", {
+  ...buildEditorialScaffold({contract: editorialContract, itemNumbers: [2, 1]}),
+  generatedFromSha256: hash(editorialContractFile),
+  styleProfile: {id: "news_analysis", sha256: hash(newsStyleFile)},
+});
 putJson("build/media_plan.json", {schemaVersion: 1, episode});
 putJson("assets/history/history_manifest.json", {schemaVersion: 1, episode, assets: []});
 putJson("assets/audio/music/music_manifest.json", {schemaVersion: 2, episode, cues: [{id: "silence"}]});
 putJson("assets/audio/sfx/generated_sfx_manifest.json", {schemaVersion: 1, episode, cues: []});
 put("production/AUDIENCE_STYLE.md", "synthetic qualification audience style\n");
 put("production/BRAND_SYSTEM.md", "synthetic qualification brand system\n");
-putJson("production/FORMAT_DNA.json", {schemaVersion: 1, syntheticQualification: true});
 putJson("build/config/storyboard_intelligence.json", JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "storyboard_intelligence.json"), "utf8")));
 const s21Inputs = [
   "build/storyboard/outer_supervisor_scaffold.json",
@@ -271,15 +274,47 @@ const rawStoryboardScaffold = JSON.parse(fs.readFileSync(storyboardScaffold, "ut
 assert.equal(storyboardRevision.storyboard.episode, rawStoryboardScaffold.episode, "qualification S21 preserves scaffold episode identity");
 assert.equal(storyboardRevision.storyboard.durationSec, rawStoryboardScaffold.durationSec, "qualification S21 preserves census-bound duration");
 assert.deepEqual(storyboardRevision.storyboard.beats.map(row => ({id: row.id, scriptBeatId: row.scriptBeatId, timelineStartSec: row.timelineStartSec, timelineEndSec: row.timelineEndSec})), rawStoryboardScaffold.beats.map(row => ({id: row.id, scriptBeatId: row.scriptBeatId, timelineStartSec: row.timelineStartSec, timelineEndSec: row.timelineEndSec})), "qualification S21 preserves census-bound beat lineage and timing");
+const withoutFixtureMotion = value => {
+  const copy = JSON.parse(JSON.stringify(value));
+  for (const beat of copy.beats || []) {
+    for (const media of [beat?.media, ...(beat?.segments || []).map(segment => segment?.media)]) {
+      if (!media) continue;
+      delete media.motionTreatment;
+      delete media.motionRationale;
+    }
+  }
+  return copy;
+};
+assert.deepEqual(withoutFixtureMotion({beats: storyboardRevision.storyboard.beats}), withoutFixtureMotion({beats: rawStoryboardScaffold.beats}), "qualification S21 may change only invalid motionTreatment/motionRationale; allocation, file, artifact, selection, timing, lineage, and segment bindings stay byte-semantic exact");
 assert(storyboardRevision.storyboard.beats.every(row => row.media.motionTreatment === "detail-push"), "qualification S21 must replace a scaffold treatment that is illegal for the active style profile with a valid deterministic fixture treatment");
+assert.equal(storyboardRevision.storyboard.beats[0].segments[0].media.motionTreatment, "detail-push", "qualification S21 normalizes invalid segment-media treatment without changing segment binding");
 assert(Array.isArray(storyboardRevision.storyboard.editorialScenes) && storyboardRevision.storyboard.editorialScenes.length > 0, "qualification S21 must materialize a complete synthetic editorial layer rather than promoting the pre-authoring scaffold");
-assert.deepEqual(validateEditorialScenes({doc: storyboardRevision.storyboard, stage: "final", policy: JSON.parse(fs.readFileSync(path.join(root, "build/config/storyboard_intelligence.json"), "utf8")).editorialScenes, contract: editorialContract, durationSec: storyboardRevision.storyboard.durationSec, continuity: 0.05, hasSubstance, expectedItemNumbers: []}), [], "qualification S21 fixture editorial layer must satisfy the unchanged final storyboard contract");
+assert.deepEqual(validateEditorialScenes({doc: storyboardRevision.storyboard, stage: "final", policy: JSON.parse(fs.readFileSync(path.join(root, "build/config/storyboard_intelligence.json"), "utf8")).editorialScenes, contract: editorialContract, durationSec: storyboardRevision.storyboard.durationSec, continuity: 0.05, hasSubstance, expectedItemNumbers: [2, 1]}), [], "qualification S21 fixture editorial layer must satisfy the unchanged final storyboard contract for the real non-empty qualification item set");
+const itemScenes = storyboardRevision.storyboard.editorialScenes.filter(scene => scene.kind === "item");
+assert.deepEqual(itemScenes.map(scene => scene.itemNumber).sort((a, b) => b - a), [2, 1], "qualification S21 must author every real qualification item exactly once");
+assert(itemScenes.every(scene => Number.isFinite(scene.copy?.hold) && typeof scene.copy?.needsPlate === "boolean"), "qualification S21 must make the required hold and needsPlate decisions for every item rather than relying on downstream defaults");
 assert.deepEqual(storyboardRevision.skillsInvoked, ["hyperframes-core", "hyperframes-creative"]);
 assert.deepEqual(storyboardRevision.resolvesFindingIds, [], "first qualification S21 revision has no prior findings to invent");
 assert.match(storyboardRevision.revisionSummary, /deterministic storyboard scaffold/i);
-const newsStyleFile = path.join(root, "build/style_profiles/news_analysis.json"), newsStyleBytes = fs.readFileSync(newsStyleFile);
+const newsStyleBytes = fs.readFileSync(newsStyleFile);
+const currentStyle = JSON.parse(newsStyleBytes.toString("utf8"));
+putJson("build/style_profiles/news_analysis.json", {...currentStyle, qualificationDriftProbe: true});
+assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S21", workflowStep: "author-storyboard-revision", allowedArtifacts: ["build/storyboard/outer_supervisor_revision.json"], inputEvidence: s21Evidence}}), /style profile bytes drifted from the exact S21 scaffold binding/, "qualification S21 must refuse current style-profile bytes that differ from the exact hash carried by its already-bound editorial scaffold");
+fs.writeFileSync(newsStyleFile, newsStyleBytes);
+const editorialContractBytes = fs.readFileSync(editorialContractFile);
+fs.writeFileSync(editorialContractFile, Buffer.concat([editorialContractBytes, Buffer.from("\n")]));
+assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S21", workflowStep: "author-storyboard-revision", allowedArtifacts: ["build/storyboard/outer_supervisor_revision.json"], inputEvidence: s21Evidence}}), /editorial contract bytes drifted from the exact S21 scaffold binding/, "qualification S21 must refuse editorial-contract bytes that differ from the exact hash carried by its already-bound editorial scaffold");
+fs.writeFileSync(editorialContractFile, editorialContractBytes);
+const editorialScaffoldBytes = fs.readFileSync(editorialScaffoldFile);
+const incompleteEditorialScaffold = JSON.parse(editorialScaffoldBytes.toString("utf8"));
+const requiredSlot = incompleteEditorialScaffold.globalSlots.find(slot => slot.required === true)?.slot;
+incompleteEditorialScaffold.globalSlots = incompleteEditorialScaffold.globalSlots.filter(slot => slot.slot !== requiredSlot);
+putJson("build/storyboard/outer_supervisor_editorial_scaffold.json", incompleteEditorialScaffold);
+const incompleteEvidence = s21Evidence.map(row => row.path === "build/storyboard/outer_supervisor_editorial_scaffold.json" ? {...row, sha256: hash(editorialScaffoldFile)} : row);
+assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S21", workflowStep: "author-storyboard-revision", allowedArtifacts: ["build/storyboard/outer_supervisor_revision.json"], inputEvidence: incompleteEvidence}}), /final editorial fixture validation failed/, "qualification S21 producer must itself run the unchanged final editorial validator instead of relying on a later S22 failure");
+fs.writeFileSync(editorialScaffoldFile, editorialScaffoldBytes);
 putJson("build/style_profiles/news_analysis.json", {id: "news_analysis", motionGrammar: {treatments: ["hold"]}});
-assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S21", workflowStep: "author-storyboard-revision", allowedArtifacts: ["build/storyboard/outer_supervisor_revision.json"], inputEvidence: s21Evidence}}), /no deterministic non-special still treatment/, "qualification S21 must fail closed rather than invent a profile-invalid motion treatment");
+assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S21", workflowStep: "author-storyboard-revision", allowedArtifacts: ["build/storyboard/outer_supervisor_revision.json"], inputEvidence: s21Evidence}}), /style profile bytes drifted from the exact S21 scaffold binding|no deterministic non-special still treatment/, "qualification S21 must fail closed rather than invent a profile-invalid motion treatment");
 fs.writeFileSync(newsStyleFile, newsStyleBytes);
 assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S20", workflowStep: "author-storyboard-revision", allowedArtifacts: ["build/storyboard/outer_supervisor_revision.json"], inputEvidence: s21Evidence}}), /outside the exact S21 fixture identity/, "S21 fixture authoring cannot be replayed under another stage");
 assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S21", workflowStep: "author-storyboard-revision", allowedArtifacts: ["build/storyboard/outer_supervisor_revision.json"], inputEvidence: s21Evidence.map((row, index) => index === 0 ? {...row, sha256: "0".repeat(64)} : row)}}), /exact current S21 input-evidence binding/, "S21 fixture authoring must reject stale deterministic scaffold evidence");
