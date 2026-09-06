@@ -170,7 +170,7 @@
     "audit:visual": "node build/tools/stage_runner.mjs rendered-visual-qa --next \"concat only after every semantic and pixel verdict passes\" -- node build/tools/audit_visual.mjs",
     "ytmeta": "node build/tools/stage_runner.mjs youtube-metadata --next \"deliver final package for user acceptance\" -- node build/tools/youtube_meta.mjs",
     "render:ch": "node build/tools/stage_runner.mjs chapter-render --next \"run rendered visual and semantic QA\" -- node build/tools/render_chapter.mjs",
-    "slice": "node build/tools/stage_runner.mjs episode-slice --next \"run full audit\" -- node build/tools/slice_episode.mjs",
+    "slice": "node build/tools/stage_runner.mjs episode-slice --handoff-tool slice_episode.mjs --next \"run full audit\" -- node build/tools/slice_episode.mjs",
     "lambda:render": "node build/tools/stage_runner.mjs lambda-render --next \"run rendered visual and semantic QA\" -- node build/tools/lambda_render.mjs",
     "render:spot": "node build/tools/stage_runner.mjs spot-render --next \"review spot render before full render\" -- node build/tools/ec2_render.mjs",
     "transcribe": "node build/tools/stage_runner.mjs transcription --evidence videos/EP###/build/transcript/audio.json --next \"compile semantic beats and media plan\" -- node build/tools/transcribe_aai.mjs",
