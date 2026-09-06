@@ -32,6 +32,8 @@
     "profilepack:canary": "node build/tools/profile_pack.mjs canary",
     "profilepack:accept": "node build/tools/profile_pack_acceptance.mjs accept",
     "profilepack:accept:verify": "node build/tools/profile_pack_acceptance.mjs verify",
+    "archive:accept": "node build/tools/archive_atlas_portability_acceptance.mjs accept",
+    "archive:accept:verify": "node build/tools/archive_atlas_portability_acceptance.mjs verify",
     "performance:ingest": "node build/tools/channel_performance_learning.mjs ingest",
     "performance:reduce": "node build/tools/channel_performance_learning.mjs reduce",
     "performance:decision": "node build/tools/channel_performance_learning.mjs decision",

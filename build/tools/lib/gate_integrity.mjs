@@ -82,6 +82,8 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/test_runtime_preserving_release_workspace.mjs",
   "build/tools/lib/profile_pack_acceptance.mjs",
   "build/tools/profile_pack_acceptance.mjs",
+  "build/tools/lib/archive_atlas_portability_acceptance.mjs",
+  "build/tools/archive_atlas_portability_acceptance.mjs",
   "build/tools/lib/channel_performance_learning.mjs",
   "build/tools/channel_performance_learning.mjs",
   "build/tools/lib/channel_performance_acceptance.mjs",

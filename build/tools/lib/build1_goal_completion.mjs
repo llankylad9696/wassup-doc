@@ -7,6 +7,7 @@ import {verifyHostStartAcceptanceReceipt} from "./host_start_continuity.mjs";
 import {validateOperatorUiAdoptionReceipt} from "./operator_ui_adoption.mjs";
 import {verifyHostedExactHeadAcceptanceReceipt} from "./hosted_exact_head_acceptance.mjs";
 import {verifyChannelPerformanceAcceptance} from "./channel_performance_acceptance.mjs";
+import {ARCHIVE_ATLAS_ACCEPTANCE_RELATIVE,verifyArchiveAtlasPortabilityAcceptance} from "./archive_atlas_portability_acceptance.mjs";
 
 export const BUILD1_GOAL_COMPLETION_GATE = "build1-full-goal-completion-v1";
 export const BUILD1_GOAL_COMPLETION_GUARD = "BUILD1_GOAL_COMPLETION_GUARD_V1";
@@ -20,6 +21,16 @@ const CONCURRENT_EPISODES=Object.freeze([EXPECTED_FIXTURE_EPISODES[1],EXPECTED_F
 const DEGRADE_EPISODE=EXPECTED_FIXTURE_EPISODES.at(-1);
 const ACCEPTANCE_ROOT=path.join("build","runtime","acceptance","build1-goal");
 const REAL_CANARY_EPISODE=`EP${String(2).padStart(3,"0")}`;
+export const BUILD1_GOAL_REQUIRED_ROWS=Object.freeze([
+  "protected-engine-current",
+  "ep901-ep905-restart-fault-concurrency",
+  "hosted-exact-head-full-five",
+  "real-ep002-s0-s30",
+  "operator-ui-usable-end-state",
+  "host-start-continuity",
+  "archive-atlas-ep777-portability",
+  "ctr-avd-learning-integration",
+]);
 
 // Runtime receipts are evidence envelopes, not completion authority. A model or operator can write
 // JSON and hash arbitrary local files, so status/check strings inside such a receipt cannot prove
@@ -193,7 +204,9 @@ export function evaluateBuild1RealEp002Proof(jobs,currentEngine,{validator,chann
 
 export function finalizeBuild1GoalCompletion(rows,{head}={}){
   const normalized=rows.map(entry=>({id:String(entry.id),ok:entry.ok===true,detail:String(entry.detail||""),evidence:stable(entry.evidence||{})}));
-  const complete=normalized.length>0&&normalized.every(entry=>entry.ok);
+  const rowIds=normalized.map(entry=>entry.id), rowSetExact=JSON.stringify(rowIds)===JSON.stringify(BUILD1_GOAL_REQUIRED_ROWS);
+  const headExact=/^[a-f0-9]{40}$/i.test(String(head||""));
+  const complete=headExact&&rowSetExact&&normalized.every(entry=>entry.ok);
   const proof={gate:BUILD1_GOAL_COMPLETION_GATE,head:head||null,rows:normalized};
   const digest=sha(JSON.stringify(stable(proof)));
   return {
@@ -204,14 +217,14 @@ export function finalizeBuild1GoalCompletion(rows,{head}={}){
     complete,
     currentHead:head||null,
     marker:complete?`${BUILD1_GOAL_COMPLETION_MARKER_PREFIX}${digest}`:null,
-    firstUnmet:normalized.find(entry=>!entry.ok)?.id||null,
+    firstUnmet:normalized.find(entry=>!entry.ok)?.id||(!rowSetExact?BUILD1_GOAL_REQUIRED_ROWS.find((id,index)=>rowIds[index]!==id)||"goal-row-set-invalid":(!headExact?"protected-engine-current":null)),
     rows:normalized,
     proofSha256:digest,
     truthBoundary:"Only this deterministic all-row gate may authorize Chat On Steroids Goal Mode to stop the Wassup Doc Build-1 completion goal. Model NO_REPLY/goal-met output is never completion authority.",
   };
 }
 
-export function evaluateBuild1GoalCompletion({root=process.cwd()}={}){
+export function evaluateBuild1GoalCompletion({root=process.cwd(),archiveAcceptanceVerifier=verifyArchiveAtlasPortabilityAcceptance}={}){
   const head=gitHead(root);
   const rows=[];
   const engine=readProductionEngineIdentity(root);
@@ -232,12 +245,17 @@ export function evaluateBuild1GoalCompletion({root=process.cwd()}={}){
   const operatorState=stateAtLeast(registry,"operator-read-model-ui",["TESTED","PRODUCTION_PROVEN","MEASURED","CLOSED"]);
   rows.push(row("operator-ui-usable-end-state",operatorState&&operatorReceipt.ok,operatorState&&operatorReceipt.ok?"operator projection/guarded-command UI has deterministic acceptance evidence":`${operatorState?"":"operator-read-model-ui lifecycle is not TESTED or stronger; "}${operatorReceipt.ok?"":operatorReceipt.failures.join("; ")}`,{lifecycle:registry?.capabilities?.["operator-read-model-ui"]?.state||null}));
 
+  const startupReceipt=validateBuild1AcceptanceReceipt(root,norm(path.join(ACCEPTANCE_ROOT,"host-start-continuity.json")),{kind:"host-start-continuity-proof",head});
+  rows.push(row("host-start-continuity",startupReceipt.ok,startupReceipt.ok?"installed startup path has an observed launch/reconcile proof":startupReceipt.failures.join("; ")));
+
+  let archiveReceipt;
+  try{archiveReceipt=archiveAcceptanceVerifier(root,{head,notBefore:startupReceipt?.doc?.acceptedAt||null});}catch(error){archiveReceipt={ok:false,failures:[`Archive Atlas portability verifier failed: ${error.message}`]};}
+  const archiveFile=path.join(root,...ARCHIVE_ATLAS_ACCEPTANCE_RELATIVE.split("/"));
+  rows.push(row("archive-atlas-ep777-portability",archiveReceipt?.ok===true,archiveReceipt?.ok===true?"fresh non-Grocery Archive Atlas EP777 ProfilePack canary is exact-HEAD/current-engine bound":(archiveReceipt?.failures||["Archive Atlas EP777 portability is not proven"]).join("; "),archiveReceipt?.ok===true&&fs.existsSync(archiveFile)?{receipt:ARCHIVE_ATLAS_ACCEPTANCE_RELATIVE,sha256:fileSha(archiveFile),workspace:norm(archiveReceipt.archiveRoot||archiveReceipt.receipt?.archiveWorkspace||"")} : {}));
+
   const learningReceipt=validateBuild1AcceptanceReceipt(root,norm(path.join(ACCEPTANCE_ROOT,"ctr-avd-learning.json")),{kind:"ctr-avd-learning-integration",head});
   const learningState=stateAtLeast(registry,"adaptive-creative-director",["TESTED","PRODUCTION_PROVEN","MEASURED","CLOSED"]);
   rows.push(row("ctr-avd-learning-integration",learningState&&learningReceipt.ok,learningState&&learningReceipt.ok?`${BUILD1_REAL_CHANNEL_NAME} performance learning ingestion, attribution, durable reduction and future-decision consumption are accepted`:`${learningState?"":"adaptive-creative-director lifecycle is not TESTED or stronger; "}${learningReceipt.ok?"":learningReceipt.failures.join("; ")}`,{lifecycle:registry?.capabilities?.["adaptive-creative-director"]?.state||null,channel:learningReceipt.ok?BUILD1_REAL_CHANNEL_NAME:null}));
-
-  const startupReceipt=validateBuild1AcceptanceReceipt(root,norm(path.join(ACCEPTANCE_ROOT,"host-start-continuity.json")),{kind:"host-start-continuity-proof",head});
-  rows.push(row("host-start-continuity",startupReceipt.ok,startupReceipt.ok?"installed startup path has an observed launch/reconcile proof":startupReceipt.failures.join("; ")));
 
   return finalizeBuild1GoalCompletion(rows,{head});
 }

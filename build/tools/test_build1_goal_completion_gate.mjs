@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 import {
   BUILD1_REAL_CHANNEL_NAME,
   BUILD1_GOAL_COMPLETION_MARKER_PREFIX,
+  BUILD1_GOAL_REQUIRED_ROWS,
   evaluateBuild1RealEp002Proof,
   evaluateBuild1GoalCompletion,
   finalizeBuild1GoalCompletion,
@@ -15,14 +16,13 @@ import {
 } from "./lib/build1_goal_completion.mjs";
 
 const head="a".repeat(40);
-const completeRows=[
-  {id:"one",ok:true,detail:"one",evidence:{sha256:"1".repeat(64)}},
-  {id:"two",ok:true,detail:"two",evidence:{sha256:"2".repeat(64)}},
-];
+const completeRows=BUILD1_GOAL_REQUIRED_ROWS.map((id,index)=>({id,ok:true,detail:id,evidence:{sha256:String(index%10).repeat(64)}}));
 const completed=finalizeBuild1GoalCompletion(completeRows,{head});
 assert.equal(completed.complete,true);
 assert.match(completed.marker,new RegExp(`^${BUILD1_GOAL_COMPLETION_MARKER_PREFIX}[a-f0-9]{64}$`));
-assert.equal(finalizeBuild1GoalCompletion([...completeRows,{id:"three",ok:false,detail:"pending"}],{head}).marker,null,"one false mandatory row must revoke the terminal marker");
+assert.equal(finalizeBuild1GoalCompletion(completeRows.map((row,index)=>index===2?{...row,ok:false}:row),{head}).marker,null,"one false mandatory row must revoke the terminal marker");
+assert.equal(finalizeBuild1GoalCompletion(completeRows.slice(0,-1),{head}).marker,null,"an all-PASS subset may never mint the terminal marker");
+assert.equal(finalizeBuild1GoalCompletion(completeRows,{head:null}).marker,null,"the terminal marker requires an exact Git HEAD");
 assert.notEqual(finalizeBuild1GoalCompletion(completeRows,{head:"b".repeat(40)}).proofSha256,completed.proofSha256,"completion marker is exact-engine bound");
 
 const engine={manifestAligned:true,manifestCommit:head,universalFilesSha256:"e".repeat(64)};
@@ -50,9 +50,13 @@ assert.match(real.checked[0].errors.join(" "),/Grocery Verdict/i);
 const current=evaluateBuild1GoalCompletion({root:process.cwd()});
 assert.equal(current.complete,false,"current Build-1 must remain incomplete until Grocery Verdict EP002/UI/learning evidence exists");
 assert.equal(current.marker,null,"an incomplete live goal may never emit the Goal Mode stop marker");
-for(const required of ["ep901-ep905-restart-fault-concurrency","hosted-exact-head-full-five","real-ep002-s0-s30","operator-ui-usable-end-state","ctr-avd-learning-integration"]){
+for(const required of ["ep901-ep905-restart-fault-concurrency","hosted-exact-head-full-five","real-ep002-s0-s30","operator-ui-usable-end-state","host-start-continuity","archive-atlas-ep777-portability","ctr-avd-learning-integration"]){
   assert(current.rows.some(row=>row.id===required&&!row.ok),`${required} must remain visibly unmet on the current repository`);
 }
+const finalOrder=current.rows.map(row=>row.id);
+assert(finalOrder.indexOf("operator-ui-usable-end-state") < finalOrder.indexOf("host-start-continuity"),"host-start continuity must remain downstream of operator UI acceptance");
+assert(finalOrder.indexOf("host-start-continuity") < finalOrder.indexOf("archive-atlas-ep777-portability"),"fresh Archive Atlas EP777 portability must remain downstream of genuine host-start continuity");
+assert(finalOrder.indexOf("archive-atlas-ep777-portability") < finalOrder.indexOf("ctr-avd-learning-integration"),"CTR/AVD learning stays last and fail-closed until after the non-Grocery canary");
 for(const retired of ["production-proof-3-real-2-contexts","profilepack-new-channel-real-proof"]){
   assert.equal(current.rows.some(row=>row.id===retired),false,`${retired} must not remain a terminal Build-1 obligation after the Grocery Verdict-only user override`);
 }
