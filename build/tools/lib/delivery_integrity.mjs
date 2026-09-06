@@ -71,21 +71,22 @@ function validateSemantic(root, episode) {
   for(const frame of sheet.frames||[]){const verdict=byBeat.get(frame.beat);if(!verdict||verdict.verdict!=="PASS"||verdict.frame!==frame.frame||verdict.frameSha256!==frame.frameSha256||!fs.existsSync(fullPath(root,frame.frame))||sha256File(root,frame.frame)!==frame.frameSha256)throw new Error(`semantic QA is invalid for beat ${frame.beat}`);}
   return {pass,sheetFile};
 }
-function validateVisual(root, episode, semanticSha) {
-  const visual=readJson(root,DELIVERY_FILES.visual);if(visual.episode!==episode||visual.status!=="PASS"||visual.semanticEvidence?.passSha256!==semanticSha)throw new Error("visual QA is not a current PASS for this episode");
+function validateVisual(root, episode, semanticSha, reviewSheetSha) {
+  const visual=readJson(root,DELIVERY_FILES.visual);if(visual.schemaVersion!==2||visual.episode!==episode||visual.status!=="PASS"||visual.semanticEvidence?.passSha256!==semanticSha||visual.semanticEvidence?.reviewSheetSha256!==reviewSheetSha)throw new Error("visual QA is not a current schema-v2 PASS bound to this episode semantic evidence");
   for(const item of visual.renderHashes||[])if(!item.file||!item.sha256||!fs.existsSync(fullPath(root,item.file))||sha256File(root,item.file)!==item.sha256)throw new Error(`visual QA render is stale: ${item.file||"unknown"}`);
   if(!(visual.renderHashes||[]).length)throw new Error("visual QA has no current render fingerprints"); return visual;
 }
-function validateFinalMediaPass(root,episode){
+function validateFinalMediaPass(root,episode,assemblyRunId){
   const media=readJson(root,DELIVERY_FILES.media),final=String(media.final||"").replaceAll("\\","/");
-  if(media.episode!==episode||!final||!fs.existsSync(fullPath(root,final))||media.finalSha256!==sha256File(root,final))throw new Error("final_media_pass does not bind the current final MP4");
+  if(media.episode!==episode||media.runId!==assemblyRunId||!final||!fs.existsSync(fullPath(root,final))||media.finalSha256!==sha256File(root,final))throw new Error("final_media_pass does not bind the current S25 assembly run and final MP4");
+  const concat={path:media.concatManifest,sha256:media.concatManifestSha256};assertBinding(root,concat,"concat manifest");
   const mix={path:media.audio?.mixAttestation,sha256:media.audio?.mixAttestationSha256},music={path:media.audio?.musicManifest,sha256:media.audio?.musicManifestSha256},sfx={path:media.audio?.sfxManifest,sha256:media.audio?.sfxManifestSha256};assertBinding(root,mix,"audio mix attestation");assertBinding(root,music,"music manifest");assertBinding(root,sfx,"SFX manifest");
-  const attestation=readJson(root,mix.path);if(attestation.episode!==episode||attestation.outputSha256!==media.finalSha256||attestation.musicManifest!==music.path||attestation.musicManifestSha256!==music.sha256||attestation.sfxManifest!==sfx.path||attestation.sfxManifestSha256!==sfx.sha256)throw new Error("audio mix attestation does not bind the current final and audio manifests");
+  const attestation=readJson(root,mix.path);if(attestation.episode!==episode||attestation.runId!==assemblyRunId||attestation.outputSha256!==media.finalSha256||attestation.musicManifest!==music.path||attestation.musicManifestSha256!==music.sha256||attestation.sfxManifest!==sfx.path||attestation.sfxManifestSha256!==sfx.sha256)throw new Error("audio mix attestation does not bind the current final and audio manifests");
   for(const row of attestation.files||[])assertBinding(root,row,`audio source ${row.cueId||"unknown"}`);
   const packet={path:media.mediaQa?.packet,sha256:media.mediaQa?.packetSha256},dashboard={path:media.mediaQa?.dashboard,sha256:media.mediaQa?.dashboardSha256},contactSheet={path:media.mediaQa?.contactSheet,sha256:media.mediaQa?.contactSheetSha256};
   assertBinding(root,packet,"media QA packet");assertBinding(root,dashboard,"media QA dashboard");assertBinding(root,contactSheet,"media QA contact sheet");
   const qa=readJson(root,packet.path);
-  if(qa.schemaVersion!==1||qa.status!=="PASS"||qa.episode!==episode||qa.runId!==media.runId||qa.final?.path!==final||qa.final?.sha256!==media.finalSha256||qa.visualSamples?.contactSheet!==contactSheet.path||qa.visualSamples?.contactSheetSha256!==contactSheet.sha256||qa.audio?.clippingRisk!==false||!Number.isFinite(qa.audio?.integratedLufs)||!Number.isFinite(qa.audio?.truePeakDbfs))throw new Error("media QA packet is incomplete, stale, clipped, or not bound to the current final");
+  if(qa.schemaVersion!==1||qa.status!=="PASS"||qa.episode!==episode||qa.runId!==assemblyRunId||qa.runId!==media.runId||qa.final?.path!==final||qa.final?.sha256!==media.finalSha256||qa.visualSamples?.contactSheet!==contactSheet.path||qa.visualSamples?.contactSheetSha256!==contactSheet.sha256||qa.provenance?.concatManifest!==concat.path||qa.provenance?.concatManifestSha256!==concat.sha256||qa.provenance?.audioMix!==mix.path||qa.provenance?.audioMixSha256!==mix.sha256||qa.audio?.clippingRisk!==false||!Number.isFinite(qa.audio?.integratedLufs)||!Number.isFinite(qa.audio?.truePeakDbfs))throw new Error("media QA packet is incomplete, stale, clipped, or not bound to the current final/concat/audio evidence");
   return {media,final,attestation,mix,music,sfx};
 }
 function validateMetadataPackage(root,episode,finalSha256){
@@ -99,8 +100,8 @@ function validateMetadataPackage(root,episode,finalSha256){
 export function validateDeliveryInputs(root, episode) {
   const routed=validateRoute(root,episode);if(routed.route.classification!=="fresh-final-pass"||routed.route.next!=="S28")throw new Error("delivery verification requires fresh-final-pass -> S28 route");
   for(const f of [DELIVERY_FILES.media,DELIVERY_FILES.semantic,DELIVERY_FILES.visual,DELIVERY_FILES.metadata,DELIVERY_FILES.map])requireFile(root,f);
-  const finalMedia=validateFinalMediaPass(root,episode),{media,final}=finalMedia;
-  const semantic=validateSemantic(root,episode),semanticSha=sha256File(root,DELIVERY_FILES.semantic);const visual=validateVisual(root,episode,semanticSha);const metadata=validateMetadataPackage(root,episode,media.finalSha256);
+  const finalMedia=validateFinalMediaPass(root,episode,routed.identity.assemblyRunId),{media,final}=finalMedia;
+  const semantic=validateSemantic(root,episode),semanticSha=sha256File(root,DELIVERY_FILES.semantic),reviewSheetSha=sha256File(root,semantic.sheetFile);const visual=validateVisual(root,episode,semanticSha,reviewSheetSha);const metadata=validateMetadataPackage(root,episode,media.finalSha256);
   return {routed,media,semantic,visual,meta:metadata.meta,metadata,final,audioMix:finalMedia.mix,musicManifest:finalMedia.music,sfxManifest:finalMedia.sfx};
 }
 export function validateFinalization(root, episode) {
