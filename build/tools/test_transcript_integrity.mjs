@@ -7,6 +7,11 @@ import path from "node:path";
 import { atomicWriteJson, positiveDuration, transcriptIdentity, validateTranscriptEvidence } from "./lib/transcript_integrity.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "transcript-integrity-"));
+const auditSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "audit_all.mjs"), "utf8");
+assert.match(auditSource, /validateTranscriptEvidence/,
+  "audit_all must consume the shared transcript-integrity authority instead of restating engine rules");
+assert.doesNotMatch(auditSource, /t\.engine !== "assemblyai-v2"/,
+  "audit_all must not bypass the qualification-only synthetic transcript contract with a duplicate engine-only check");
 const episode = `EP${"777"}`, audio = path.join(root, "assets", "TH_Converted.mp3"), bindingFile = path.join(root, "build", "intake", "current_input_binding.json"), transcript = path.join(root, "videos", episode, "build", "transcript", "audio.json");
 fs.mkdirSync(path.dirname(audio), { recursive: true });
 fs.mkdirSync(path.dirname(bindingFile), { recursive: true });
