@@ -59,4 +59,22 @@ assert.match(transcriptSyncSource, /if\s*\(!group\s*\|\|\s*!group\.length\)[\s\S
   "item coverage must remain fail-closed");
 assert.match(transcriptSyncSource, /const drift = Math\.abs\(Number\(first\.timelineStartSec\) - Number\(it\.announce\)\)/,
   "storyboard-to-transcript timing authority must remain unchanged");
+
+// G. gen.mjs must consume the same first-class scriptBeatId/item structure as the rest of S21-S23.
+// Opaque allocation ids such as source_pass_shot001_historical are valid current storyboard ids;
+// renderer membership must never be recovered from old itemNN_/safeNN_ spelling. This repair is
+// deliberately identity-only: the existing stock/non-stock renderer split remains unchanged.
+const genSource = fs.readFileSync(new URL("../gen.mjs", import.meta.url), "utf8");
+assert.match(genSource, /readItemStructure/,
+  "gen must use the canonical first-class item-structure resolver");
+assert.match(genSource, /SCRIPT_BEAT_IDS\s*=\s*new Set\([\s\S]*?SCRIPT_BEATS[\s\S]*?beat\?\.id[\s\S]*?filter\(Boolean\)/,
+  "gen must retain the full canonical script id set for storyboard lineage validation");
+assert.match(genSource, /ITEM_STRUCTURE\.byBeatId\.get\(scriptBeatId\)/,
+  "gen must join item storyboard beats through exact scriptBeatId structure");
+assert.doesNotMatch(genSource, /\^item\(\\d\+\)_|\^safe\(\\d\+\)_/,
+  "gen must not infer item identity from storyboard beat-id spelling");
+assert.match(genSource, /filter\(b\s*=>\s*b\.media\?\.source\s*!==\s*["']stock["']\)/,
+  "the existing stock/non-stock renderer split must remain unchanged in this identity repair");
+assert.match(genSource, /no non-stock item beats/,
+  "the existing no-non-stock-beat fail-closed invariant must remain unchanged in this identity repair");
 console.log("script-beat lineage tests passed");

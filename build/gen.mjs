@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import {verifyGateIntegrity} from "./tools/lib/gate_integrity.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./tools/lib/episode_mode.mjs";
 import { resolveTranscript, CANONICAL_BASENAME } from "./tools/lib/transcript_path.mjs";
+import { readItemStructure } from "./tools/lib/item_structure.mjs";
 import { isTransparentImageArtifact, transparentArtifactCss } from "./tools/lib/image_artifacts.mjs";
 import { resolveMediaTool } from "./tools/lib/media_tool_resolver.mjs";
 import {loadTransitionPolicy,validateTransitionAccentSchedule} from "./tools/lib/transition_policy.mjs";
@@ -19,6 +20,11 @@ const { ITEMS, RECAP, SPECIAL, CHAPTERS, DURATION } =
 
 const __dir = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dir, "..");
+// EPISODE_ID is resolved (env or data.mjs header) and validated by guard_snap.mjs — no
+// hardcoded fallback. Resolve it before storyboard/script lineage so every renderer join uses
+// the same canonical episode identity.
+const EPISODE_ID = process.env.EPISODE_ID;
+if (!EPISODE_ID) { console.error("gen: EPISODE_ID unresolved — guard_snap should have set it"); process.exit(2); }
 // The locked storyboard is not merely a review artifact.  It is the source of the
 // item visual schedule.  Loading it here means a compile-valid plan cannot silently
 // degrade into the old single-card + one-clip generator path.
@@ -28,6 +34,16 @@ if (!fs.existsSync(STORYBOARD_FINAL)) {
   process.exit(2);
 }
 const STORYBOARD_BEATS = JSON.parse(fs.readFileSync(STORYBOARD_FINAL, "utf8")).beats || [];
+const SCRIPT_BEATS_FILE = path.join(ROOT, "scripts", EPISODE_ID, "beats.json");
+let SCRIPT_BEATS, SCRIPT_BEAT_IDS, ITEM_STRUCTURE;
+try {
+  const scriptDoc = JSON.parse(fs.readFileSync(SCRIPT_BEATS_FILE, "utf8"));
+  SCRIPT_BEATS = Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats;
+  ITEM_STRUCTURE = readItemStructure({ beats: SCRIPT_BEATS, source: `scripts/${EPISODE_ID}/beats.json` });
+  SCRIPT_BEAT_IDS = new Set(SCRIPT_BEATS.map(beat => beat?.id).filter(Boolean));
+} catch (error) {
+  throw new Error(`gen: cannot read canonical script/item structure for ${EPISODE_ID}: ${error.message}`);
+}
 // youtube-transformative source credit: history_manifest.json's per-asset `source`/`creator`
 // fields (already written by fetch_history_media.mjs's applySelections()) are the ONLY place
 // that carries real provider identity per file -- beat.media.source in the locked storyboard
@@ -254,27 +270,21 @@ function framingBackdrop({ id, asset, start, dur, track, zIndex }) {
     `<div style="position:absolute;inset:-48px;background:url('${esc(washSrc)}') center/cover no-repeat;filter:blur(26px) brightness(.5) saturate(.8);"></div>` +
     `<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,12,8,.18),rgba(20,12,8,.42));"></div></div>`;
 }
-// FLAT-BEAT-PER-ALLOCATION MODEL (2026-07-19, user-approved fix — see PIPELINE_STATE.md "S22
-// beat-consumption mismatch"). The current S12-S21 pipeline (media_census.mjs, storyboard_cycle.mjs,
-// storyboard.mjs) natively produces ONE beat per census allocation — an item's narration window is
-// therefore MANY top-level beats (item01_shot001, item01_shot002, ...), each with its own top-level
-// `media`, never `segments[]`. STORYBOARD_ITEMS used to be a Map<number, singleBeat> (last-wins on
-// key collision) written for an older one-beat-per-item-with-internal-segments convention; on the
-// current model that silently discarded every beat but the last for each item. It is now
-// Map<number, beat[]> — every beat for that item number, in chronological (already-locked) order —
-// and buildStoryboardSchedule/buildBrollChain below consume the whole array, each beat contributing
-// its own real, already-reviewed timelineStartSec/timelineEndSec rather than a synthesized
-// equal-division schedule.
-// "safeNN_" beats (this channel's independently-tested recommendation picks) are the same
-// ranked-item shape as "itemNN_" beats, just a second, later-in-episode ranked list -- offset
-// their number by 100 (safe01->101) so they occupy their own ITEMS `n` range with no collision.
+// FLAT-BEAT-PER-ALLOCATION MODEL. Current storyboard beat ids are opaque allocation identities
+// (for example source_pass_shot001_historical); item ownership lives only in exact scriptBeatId
+// lineage plus scripts/<EP>/beats.json itemGroup/displayRank. Validate every storyboard foreign key
+// against the FULL script id set first, then join item beats through the canonical item structure.
+// Valid hook/recap/outro beats remain ungrouped; missing/foreign lineage fails closed. This keeps
+// renderer item identity on the same authority used by S21/S22/S23 timing and render-input bridges.
 const STORYBOARD_ITEMS = new Map();
 for (const b of STORYBOARD_BEATS) {
-  const m = /^item(\d+)_/.exec(b.id || "") || /^safe(\d+)_/.exec(b.id || "");
-  if (!m) continue;
-  const n = /^item/.test(b.id) ? Number(m[1]) : 100 + Number(m[1]);
-  if (!STORYBOARD_ITEMS.has(n)) STORYBOARD_ITEMS.set(n, []);
-  STORYBOARD_ITEMS.get(n).push(b);
+  const scriptBeatId = typeof b?.scriptBeatId === "string" ? b.scriptBeatId.trim() : "";
+  if (!scriptBeatId || !SCRIPT_BEAT_IDS.has(scriptBeatId))
+    throw new Error(`gen: locked storyboard beat ${b?.id || "(unnamed)"} has missing or unknown scriptBeatId`);
+  const structural = ITEM_STRUCTURE.byBeatId.get(scriptBeatId);
+  if (!structural) continue;
+  if (!STORYBOARD_ITEMS.has(structural.n)) STORYBOARD_ITEMS.set(structural.n, []);
+  STORYBOARD_ITEMS.get(structural.n).push(b);
 }
 for (const beats of STORYBOARD_ITEMS.values()) beats.sort((a, b) => a.timelineStartSec - b.timelineStartSec);
 // B-roll windows must never exceed the source clip (frozen last frame + orphaned tint over
@@ -440,10 +450,6 @@ function stockEntryType(file){ return /\.(png|jpe?g)$/i.test(file) ? "image" : "
 const IMAGE_BEAT_DUR = 8; // fixed dwell for a still Ken-Burns plate inside a b-roll chain
 const BROLL_HOLD_MAX = 7.5; // Keep a safety margin below the 8s hard cap after timeline quantization.
 
-// EPISODE_ID is resolved (env or data.mjs header) and validated by guard_snap.mjs — no
-// hardcoded fallback (the stale "EP020" default was a confirmed desync vector).
-const EPISODE_ID = process.env.EPISODE_ID;
-if (!EPISODE_ID) { console.error("gen: EPISODE_ID unresolved — guard_snap should have set it"); process.exit(2); }
 const EPISODE_MODE = resolveEpisodeMode(ROOT).mode;
 if (EPISODE_MODE === "missing") { console.error("gen: no episode source found (assets/TH.mp4 or assets/TH_Converted.mp3)"); process.exit(2); }
 const SLICE_BASENAME = sliceBasename(EPISODE_MODE);
