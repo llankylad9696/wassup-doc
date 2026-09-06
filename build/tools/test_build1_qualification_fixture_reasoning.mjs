@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import {
   build1QualificationFixtureReasoningResult,
+  build1QualificationFixtureSemanticFrameReviewDraft,
   isAuthorizedBuild1QualificationSyntheticSources,
 } from "./lib/build1_qualification_fixture_reasoning.mjs";
 import * as fixtureReasoningModule from "./lib/build1_qualification_fixture_reasoning.mjs";
@@ -331,6 +332,12 @@ assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: 
 fs.writeFileSync(newsStyleFile, newsStyleBytes);
 assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S20", workflowStep: "author-storyboard-revision", allowedArtifacts: ["build/storyboard/outer_supervisor_revision.json"], inputEvidence: s21Evidence}}), /outside the exact S21 fixture identity/, "S21 fixture authoring cannot be replayed under another stage");
 assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S21", workflowStep: "author-storyboard-revision", allowedArtifacts: ["build/storyboard/outer_supervisor_revision.json"], inputEvidence: s21Evidence.map((row, index) => index === 0 ? {...row, sha256: "0".repeat(64)} : row)}}), /exact current S21 input-evidence binding/, "S21 fixture authoring must reject stale deterministic scaffold evidence");
+assert.equal(typeof build1QualificationFixtureSemanticFrameReviewDraft, "function", "S27 qualification must expose an explicit committed-independent-evidence replay implementation before any live multimodal route");
+const frameReviewerSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "llm_review_frames.mjs"), "utf8");
+assert.match(frameReviewerSource, /build1QualificationFixtureSemanticFrameReviewDraft/, "S27 reviewer must consult exact seeded qualification replay before live transport");
+assert.match(frameReviewerSource, /qualification-committed-review-evidence/, "S27 qualification replay must accept only the existing current-HEAD independent evidence class, never synthetic fallback evidence");
+assert(frameReviewerSource.indexOf("build1QualificationFixtureSemanticFrameReviewDraft") < frameReviewerSource.indexOf("runLlmTask(ROOT, \"semantic-frame-review\""), "qualification replay must be decided before the live semantic-frame provider call");
+assert.match(frameReviewerSource, /providerCalls:\s*0[\s\S]*networkRequests:\s*0/, "S27 qualification replay must record zero provider/network work");
 const reviewDraftFactory = fixtureReasoningModule.build1QualificationFixtureStoryboardReviewDraft;
 assert.equal(typeof reviewDraftFactory, "function", "S21 qualification must expose an explicit hermetic independent-review draft implementation");
 const reviewCensusPayload = {schemaVersion: 3, status: "ready", episode, durationSec: 8, allocations: []};

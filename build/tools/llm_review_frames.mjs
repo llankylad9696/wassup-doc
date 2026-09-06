@@ -16,6 +16,7 @@ verifyGateIntegrity("llm_review_frames.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
 import { loadEnv } from "./lib/env.mjs";
 import { configuredGeminiKeyCount, mediaReviewConcurrency, recentGeminiSharedScopeSignal, runWithConcurrency } from "./lib/llm_limits.mjs";
+import { build1QualificationFixtureSemanticFrameReviewDraft } from "./lib/build1_qualification_fixture_reasoning.mjs";
 
 const ROOT = process.cwd();
 const MEDIA_REVIEW_LANES = mediaReviewConcurrency({
@@ -91,6 +92,15 @@ const run = async () => {
     chapter:frame.chapter,
     prompt:promptFor(frame),
   }));
+  const qualificationReplay = build1QualificationFixtureSemanticFrameReviewDraft({root: ROOT, env: process.env, episode: EP, sheet, reviewerRunId});
+  if (qualificationReplay) {
+    const verdicts = qualificationReplay.verdicts.map((verdict, index) => ({...verdict, reviewInputSha256: inputHashFor(sheet.frames[index])}));
+    const temp=`${PASS}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+    fs.writeFileSync(temp,`${JSON.stringify({episode:EP,at:new Date().toISOString(),reviewerRunId,reviewSheetSha256,routingSha256,qualificationReplay:{source:"qualification-committed-review-evidence",providerCalls:0,networkRequests:0,transmissionOpened:false},verdicts},null,2)}\n`);
+    fs.renameSync(temp,PASS);
+    console.log(`\nllm_review_frames: replayed ${verdicts.length} exact independently committed qualification verdict(s); providerCalls=0 networkRequests=0 -> ${path.relative(ROOT, PASS)}`);
+    return;
+  }
   const verdicts = new Array((sheet.frames || []).length);
   let prior=null;
   try { prior=JSON.parse(fs.readFileSync(PASS,"utf8")); } catch { /* no resumable evidence */ }

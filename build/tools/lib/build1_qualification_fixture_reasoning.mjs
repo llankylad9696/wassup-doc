@@ -5,6 +5,8 @@ import { resolveQualificationPreflightContext } from "../build1_qualification_ca
 import { isSyntheticArtifact, stampSynthetic } from "./fixture_episode.mjs";
 import { loadEditorialContract, validateEditorialScenes, hasSubstance } from "./editorial_scenes.mjs";
 import { readItemStructure, legacyItemNumbers } from "./item_structure.mjs";
+import { build1QualificationFixtureReview } from "./build1_qualification_fixture_media_review.mjs";
+import { SEMANTIC_FRAME_EXTRACTION_CONTRACT, semanticFrameExtractionIdentity } from "./semantic_frame_cache.mjs";
 
 const readJson = file => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 const norm = value => String(value || "").replaceAll("\\", "/");
@@ -553,6 +555,204 @@ export function build1QualificationFixtureReasoningResult({ root = process.cwd()
     },
     infrastructureWrites: [],
   };
+}
+
+
+const sha256File = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const exactFile = (root, relative, label) => {
+  const normalized = norm(relative);
+  const absolute = path.resolve(root, ...normalized.split("/"));
+  const rootPrefix = `${path.resolve(root)}${path.sep}`;
+  if (!normalized || !absolute.startsWith(rootPrefix) || !fs.existsSync(absolute) || !fs.statSync(absolute).isFile()) {
+    throw new Error(`Build-1 qualification S27 ${label} is missing or outside the seeded root`);
+  }
+  return absolute;
+};
+const activeSemanticMedia = (beat, frame) => {
+  const midpoint = Number(frame?.midpoint);
+  const segments = Array.isArray(beat?.segments) ? beat.segments : [];
+  const segmentMedia = segments.map(segment => segment?.media).filter(media => {
+    const start = Number(media?.timelineStartSec), end = Number(media?.timelineEndSec);
+    return media && Number.isFinite(midpoint) && Number.isFinite(start) && Number.isFinite(end) && midpoint >= start && midpoint < end;
+  });
+  if (segmentMedia.length > 1) throw new Error(`Build-1 qualification S27 frame ${frame?.beat || "unknown"} maps to multiple active segment media rows`);
+  if (segmentMedia.length === 1) return segmentMedia[0];
+  const media = beat?.media;
+  const start = Number(media?.timelineStartSec), end = Number(media?.timelineEndSec);
+  if (!media || !Number.isFinite(midpoint) || !Number.isFinite(start) || !Number.isFinite(end) || midpoint < start || midpoint >= end) {
+    throw new Error(`Build-1 qualification S27 frame ${frame?.beat || "unknown"} has no exact active storyboard media binding`);
+  }
+  return media;
+};
+const semanticIntentText = intent => {
+  const mustShow = Array.isArray(intent?.must_show) ? intent.must_show.filter(Boolean).join("; ") : String(intent?.must_show || "").trim();
+  return [String(intent?.viewer_takeaway || "").trim(), mustShow, String(intent?.visual_intent || "").trim()].filter(Boolean).join(" / ") || "the exact bound semantic frame intent";
+};
+
+/**
+ * Qualification-only S27 reviewer. It never judges pixels itself and never opens transport.
+ * It projects only independently committed exact S15 review evidence for the current selected
+ * fixture candidate onto the current hash-bound rendered-frame integration checkpoint. Missing,
+ * stale, synthetic, replayed, or self-authored source evidence is refused by the existing frozen
+ * Build-1 fixture review authority; there is deliberately no deterministic semantic fallback here.
+ */
+export function build1QualificationFixtureSemanticFrameReviewDraft({
+  root = process.cwd(), env = process.env, episode = "", sheet = null, reviewerRunId = "",
+} = {}) {
+  const anyIdentity = [env.BUILD1_QUALIFICATION_CAMPAIGN_ID, env.BUILD1_QUALIFICATION_EPISODE_ID, env.BUILD1_QUALIFICATION_CANONICAL_EPISODE]
+    .some(value => String(value || "").trim());
+  if (!anyIdentity) return null;
+  const context = resolveQualificationPreflightContext({root, env});
+  if (!context) return null;
+  const ep = String(episode || "").toUpperCase();
+  if (!ep || ep !== context.canonicalEpisode || sheet?.episode !== ep || sheet?.schemaVersion !== 3 ||
+      sheet?.extractionContract !== SEMANTIC_FRAME_EXTRACTION_CONTRACT || !Array.isArray(sheet?.frames) || !sheet.frames.length) {
+    throw new Error("Build-1 qualification S27 requires the exact current schema-v3 semantic review sheet for the seeded episode");
+  }
+  const producerRunId = String(sheet.producerRunId || "").trim(), replayRunId = String(reviewerRunId || "").trim();
+  if (!producerRunId || !replayRunId || producerRunId === replayRunId) {
+    throw new Error("Build-1 qualification S27 independent replay must run separately from semantic-frame extraction");
+  }
+
+  const candidatesRel = "assets/history/_review/candidates.json", selectionsRel = "assets/history/_review/selections.json",
+    attestationRel = "assets/history/_review/review_attestation.json", storyboardRel = "build/storyboard/final.json",
+    censusRel = "build/storyboard/media_census.json", historyRel = "assets/history/history_manifest.json";
+  const candidatesFile = exactFile(root, candidatesRel, "candidate sheet"), selectionsFile = exactFile(root, selectionsRel, "selection sheet"),
+    attestationFile = exactFile(root, attestationRel, "independent S15 attestation"), storyboardFile = exactFile(root, storyboardRel, "final storyboard"),
+    censusFile = exactFile(root, censusRel, "storyboard media census"), historyFile = exactFile(root, historyRel, "applied history manifest");
+  const candidates = readJson(candidatesFile), selections = readJson(selectionsFile), attestation = readJson(attestationFile), storyboard = readJson(storyboardFile),
+    census = readJson(censusFile), history = readJson(historyFile);
+  if (candidates.episode !== ep || selections.batchHash !== candidates.batchHash || selections.reviewerRole !== "independent-media-critic" ||
+      !selections.reviewerRunId || !selections.candidateProducerRunId || selections.reviewerRunId === selections.candidateProducerRunId ||
+      selections.candidateProducerRunId !== candidates.producerRunId) {
+    throw new Error("Build-1 qualification S27 current S15 selection evidence lacks an independent exact-batch reviewer boundary");
+  }
+  if (attestation.batchHash !== candidates.batchHash || attestation.candidateFile !== candidatesRel || attestation.selectionFile !== selectionsRel ||
+      attestation.candidateFileSha256 !== sha256File(candidatesFile) || attestation.selectionFileSha256 !== sha256File(selectionsFile) ||
+      attestation.candidateProducerRunId !== candidates.producerRunId || attestation.draftReviewerRunId !== selections.reviewerRunId ||
+      !attestation.reviewerRunId || attestation.reviewerRunId === selections.reviewerRunId || attestation.reviewerRunId === candidates.producerRunId ||
+      !["COMPLETE", "COMPLETE_WITH_TERMINAL_MISSES"].includes(attestation.completionState)) {
+    throw new Error("Build-1 qualification S27 S15 attestation is stale, incomplete, or not independent of the current candidate/selection bytes");
+  }
+  if (storyboard.episode !== ep || !Array.isArray(storyboard.beats) || !storyboard.beats.length || census.episode !== ep || !Array.isArray(census.allocations) || !census.allocations.length) {
+    throw new Error("Build-1 qualification S27 final storyboard/media census is missing or belongs to another episode");
+  }
+  const historyRows = Array.isArray(history) ? history : Array.isArray(history.assets) ? history.assets : null;
+  if (!historyRows) throw new Error("Build-1 qualification S27 applied history manifest has an unsupported shape");
+  for (const [relative, expected] of Object.entries(sheet.sourceHashes || {})) {
+    const sourceFile = exactFile(root, relative, `semantic source ${relative}`);
+    if (!/^[a-f0-9]{64}$/.test(String(expected || "").toLowerCase()) || sha256File(sourceFile) !== String(expected).toLowerCase()) {
+      throw new Error(`Build-1 qualification S27 semantic source drifted after frame extraction: ${relative}`);
+    }
+  }
+  const storyboardByBeat = new Map(storyboard.beats.map(beat => [String(beat?.id || ""), beat]).filter(([id]) => id));
+  const verdicts = [];
+  for (const frame of sheet.frames) {
+    const frameFile = exactFile(root, frame?.frame, `extracted frame for ${frame?.beat || "unknown"}`);
+    const renderRel = `videos/${ep}/chapters/${String(frame?.chapter || "")}/render.mp4`;
+    const renderFile = exactFile(root, renderRel, `chapter render for ${frame?.beat || "unknown"}`);
+    const frameHash = sha256File(frameFile), renderHash = sha256File(renderFile);
+    if (frameHash !== String(frame?.frameSha256 || "").toLowerCase() || renderHash !== String(frame?.chapterRenderSha256 || "").toLowerCase()) {
+      throw new Error(`Build-1 qualification S27 frame ${frame?.beat || "unknown"} render/extracted bytes are stale`);
+    }
+    let extractionIdentity;
+    try {
+      extractionIdentity = semanticFrameExtractionIdentity({
+        beat: frame.beat, frame: frame.frame, chapter: frame.chapter, chapterRenderSha256: renderHash,
+        window: frame.window, midpoint: frame.midpoint, localTimestamp: frame.localTimestamp, intent: frame.intent,
+      });
+    } catch {
+      throw new Error(`Build-1 qualification S27 frame ${frame?.beat || "unknown"} extraction identity is malformed`);
+    }
+    if (extractionIdentity !== String(frame?.extractionInputSha256 || "").toLowerCase()) {
+      throw new Error(`Build-1 qualification S27 frame ${frame?.beat || "unknown"} extraction identity drifted`);
+    }
+    const beat = storyboardByBeat.get(String(frame?.beat || ""));
+    if (!beat || !String(frame?.scriptBeatId || "") || String(beat.scriptBeatId || "") !== String(frame.scriptBeatId)) {
+      throw new Error(`Build-1 qualification S27 frame ${frame?.beat || "unknown"} is not bound to the current storyboard/script lineage`);
+    }
+    const media = activeSemanticMedia(beat, frame), allocationId = String(media?.allocationId || "");
+    if (!allocationId || !String(media?.file || "").trim()) throw new Error(`Build-1 qualification S27 frame ${frame.beat} lacks an exact storyboard allocation/file binding`);
+    const censusMatches = census.allocations.filter(row => String(row?.allocationId || "") === allocationId);
+    if (censusMatches.length !== 1 || censusMatches[0].status !== "ready" ||
+        String(censusMatches[0].selectedFile || "").replaceAll("\\","/") !== String(media.file).replaceAll("\\","/") ||
+        String(censusMatches[0].selectedMediaType || "") !== String(media.mediaType || "")) {
+      throw new Error(`Build-1 qualification S27 frame ${frame.beat} storyboard media is stale or ambiguous against the current media census`);
+    }
+    const terminalName = String(censusMatches[0].terminalItem || ""), record = candidates.items?.[terminalName], selection = selections.items?.[terminalName],
+      candidateId = String(selection?.pick || ""), candidate = (record?.candidates || []).find(row => row?.id === candidateId);
+    if (!terminalName || !record || record.outcome !== "selected" || !selection || !candidate) {
+      throw new Error(`Build-1 qualification S27 frame ${frame.beat} does not map to the exact current independently verified S15 selection`);
+    }
+    const artifactHash = String(candidate.reviewEvidence?.artifactSha256 || "").toLowerCase();
+    if (!/^[a-f0-9]{64}$/.test(artifactHash)) throw new Error(`Build-1 qualification S27 frame ${frame.beat} current S15 artifact identity is malformed`);
+    if (media.selectedCandidateId && String(media.selectedCandidateId) !== candidateId) throw new Error(`Build-1 qualification S27 frame ${frame.beat} storyboard candidate identity drifted from current S15 evidence`);
+    if (media.artifactHash && String(media.artifactHash).toLowerCase() !== artifactHash) throw new Error(`Build-1 qualification S27 frame ${frame.beat} storyboard artifact identity drifted from current S15 evidence`);
+    const artifactRel = candidate.mediaType === "video" ? candidate.localStrip : candidate.mediaType === "audio" ? candidate.localWaveform : candidate.localPreview;
+    const historyMatches = historyRows.filter(row => row?.name === terminalName && row?.candidateId === candidateId);
+    const historyRow = historyMatches.length === 1 ? historyMatches[0] : null, mediaRel = String(media.file).replaceAll("\\","/");
+    const mediaFile = exactFile(root, mediaRel, `applied selected media for ${frame.beat}`), attestationSha256 = sha256File(attestationFile), selectionsSha256 = sha256File(selectionsFile);
+    if (!historyRow || String(historyRow.file || "").replaceAll("\\","/") !== mediaRel || historyRow.fileSha256 !== sha256File(mediaFile) ||
+        historyRow.candidateBatchHash !== candidates.batchHash || String(historyRow.selectionFile || "").replaceAll("\\","/") !== selectionsRel ||
+        historyRow.selectionFileSha256 !== selectionsSha256 || String(historyRow.reviewAttestationFile || "").replaceAll("\\","/") !== attestationRel ||
+        historyRow.reviewAttestationSha256 !== attestationSha256 || historyRow.candidateProducerRunId !== candidates.producerRunId ||
+        historyRow.reviewerRunId !== attestation.reviewerRunId || String(historyRow.reviewArtifact || "").replaceAll("\\","/") !== String(artifactRel || "").replaceAll("\\","/") ||
+        historyRow.reviewArtifactSha256 !== artifactHash) {
+      throw new Error(`Build-1 qualification S27 frame ${frame.beat} applied media/history provenance is stale or not bound to the current independent review`);
+    }
+    const artifactFile = exactFile(root, artifactRel, `review artifact for ${frame.beat}`);
+    if (sha256File(artifactFile) !== artifactHash) throw new Error(`Build-1 qualification S27 frame ${frame.beat} review artifact bytes are stale`);
+    const carried = build1QualificationFixtureReview({
+      root, env, episode: ep, sheetEpisode: candidates.episode, record, candidate,
+      resolvedArtifact: artifactFile, contentSha256: artifactHash,
+    });
+    if (!carried?.ok || carried.result?.cacheHit !== "qualification-committed-review-evidence" ||
+        !carried.result?.authoredBy?.provider || !carried.result?.authoredBy?.model || carried.result.authoredBy.qualificationEvidenceReplay !== true) {
+      throw new Error(`Build-1 qualification S27 frame ${frame.beat} has no exact independently committed review evidence; provider-free qualification refuses synthetic fallback`);
+    }
+    const visible = String(carried.parsed?.verifiedContent || "").trim();
+    if (visible.length < 20) throw new Error(`Build-1 qualification S27 frame ${frame.beat} committed evidence lacks substantive observed content`);
+    verdicts.push({
+      beat: frame.beat,
+      frame: frame.frame,
+      frameSha256: frame.frameSha256,
+      verdict: "PASS",
+      note: `shows: ${visible} | intent: ${semanticIntentText(frame.intent)} | verdict because: exact independently committed source review evidence is replayed only for this hash-bound synthetic qualification render; this is integration evidence, not production visual truth.`,
+      authoredBy: {
+        ...carried.result.authoredBy,
+        providerCalls: 0,
+        networkRequests: 0,
+        qualificationStage: "S27",
+      },
+    });
+  }
+  return {
+    episode: ep,
+    reviewerRunId: replayRunId,
+    verdicts,
+    providerCalls: 0,
+    networkRequests: 0,
+    transmissionOpened: false,
+    source: "qualification-committed-review-evidence",
+  };
+}
+
+export function validateBuild1QualificationFixtureSemanticFrameReplay({root = process.cwd(), env = process.env, episode = "", sheet = null, pass = null} = {}) {
+  if (!pass || !Array.isArray(pass.verdicts) || !pass.reviewerRunId) return false;
+  let expected;
+  try { expected = build1QualificationFixtureSemanticFrameReviewDraft({root, env, episode, sheet, reviewerRunId: pass.reviewerRunId}); }
+  catch { return false; }
+  if (!expected) return false;
+  const byBeat = new Map(expected.verdicts.map(row => [row.beat, row]));
+  if (byBeat.size !== pass.verdicts.length || pass.verdicts.length !== expected.verdicts.length) return false;
+  for (const actual of pass.verdicts) {
+    const target = byBeat.get(actual?.beat);
+    if (!target) return false;
+    const stripped = {...actual}; delete stripped.reviewInputSha256; delete stripped.reusedFromReviewerRunId;
+    if (JSON.stringify(stripped) !== JSON.stringify(target)) return false;
+  }
+  return pass.qualificationReplay?.source === expected.source && pass.qualificationReplay?.providerCalls === 0 &&
+    pass.qualificationReplay?.networkRequests === 0 && pass.qualificationReplay?.transmissionOpened === false;
 }
 
 export function isAuthorizedBuild1QualificationSyntheticSources({ root = process.cwd(), env = process.env, episode, sources } = {}) {

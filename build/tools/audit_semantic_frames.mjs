@@ -18,7 +18,7 @@ verifyGateIntegrity("audit_semantic_frames.mjs");
 const ROOT = process.cwd();
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CORE = path.join(HERE, "audit_semantic_frames_core.mjs");
-const CORE_GIT_BLOB_SHA = "9b4688fbd8d03737a90833be70ebf563ef605c54";
+const CORE_GIT_BLOB_SHA = "f1caf88f21870c5a7693f3483ed05a2a2106c3b4";
 const argv = process.argv.slice(2);
 const EP = (argv.find(value => /^EP\d{3}$/i.test(value)) || process.env.EPISODE_ID || "").toUpperCase();
 const QA_DIR = EP ? path.join(ROOT, "build", "semantic_qa", EP) : null;
@@ -185,8 +185,10 @@ try {
   if (!EP || !SHEET) {
     process.exitCode = runCore();
   } else if (argv.includes("--verify")) {
-    // The pinned core owns freshness verification and rejects a semantic_qa_pass.json that is
-    // OLDER than review_sheet.json; this wrapper deliberately delegates rather than duplicating it.
+    // Verification must bind the reviewed PNG back to the exact CURRENT chapter render and
+    // extraction identity. The pinned core still rejects a semantic_qa_pass.json that is OLDER than review_sheet.json
+    // and owns verdict/provenance/coverage semantics, but predates schema-v3 render fingerprints.
+    if (!exactCacheHit()) throw new Error("semantic frame verification requires exact current render/extraction lineage; re-extract and re-review the current rendered frames");
     process.exitCode = runCore();
   } else {
     const cached = exactCacheHit();

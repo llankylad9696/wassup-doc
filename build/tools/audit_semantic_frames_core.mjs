@@ -24,6 +24,7 @@ import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { loadWords, tokenize } from "./lib/transcript_cue.mjs";
 import { readItemStructure } from "./lib/item_structure.mjs";
+import { validateBuild1QualificationFixtureSemanticFrameReplay } from "./lib/build1_qualification_fixture_reasoning.mjs";
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -78,6 +79,15 @@ if (argv.includes("--verify")) {
   const verdicts = Array.isArray(pass.verdicts) ? pass.verdicts : [];
   const byBeat = new Map(verdicts.map(v => [v.beat, v]));
   const errs = [];
+  const qualificationReplayDeclared = pass?.qualificationReplay?.source === "qualification-committed-review-evidence" ||
+    verdicts.some(v => v?.authoredBy?.qualificationEvidenceReplay === true || v?.authoredBy?.syntheticQualification === true);
+  const qualificationNoEgress = process.env.BUILD1_QUALIFICATION_NO_EGRESS === "1" &&
+    [process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID, process.env.BUILD1_QUALIFICATION_EPISODE_ID, process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE].every(value => String(value || "").trim());
+  const qualificationReplayValid = qualificationReplayDeclared
+    ? validateBuild1QualificationFixtureSemanticFrameReplay({root: ROOT, env: process.env, episode: EP, sheet, pass})
+    : false;
+  if (qualificationNoEgress && !qualificationReplayDeclared) errs.push("seeded no-egress qualification requires exact committed independent S27 evidence replay; live or hand-authored semantic verdicts are forbidden");
+  if (qualificationReplayDeclared && !qualificationReplayValid) errs.push("qualification semantic replay is stale, synthetic/self-authored at source, or not exactly reconstructible from current committed evidence");
   if (sheet.episode !== EP) errs.push(`review sheet belongs to ${sheet.episode || "unknown"}, not ${EP}`);
   if (pass.reviewSheetSha256 !== sha256(SHEET)) errs.push("semantic pass is not bound to the exact current review_sheet.json hash");
   // ANTI-RUBBER-STAMP CONTROL #4 (producer != reviewer, 2026-07-26): this was the one review stage
@@ -105,7 +115,12 @@ if (argv.includes("--verify")) {
     if (!hasObservationFormat(v.note)) errs.push(`beat ${row.beat}: verdict note must follow "shows: <concrete elements visible> | intent: <bound intent> | verdict because: <reasoning>" — a model that did not look cannot produce this format`);
     // CONTROL #2: provenance required on every verdict.
     if (!v.authoredBy || typeof v.authoredBy !== "object") errs.push(`beat ${row.beat}: verdict missing authoredBy provenance {provider, model, ...}`);
-    else if (v.authoredBy.provider !== "claude" && !multimodalModels.has(v.authoredBy.model)) errs.push(`beat ${row.beat}: verdict authored by non-multimodal model "${v.authoredBy.model}" for a VISION-required stage -- structurally forbidden`);
+    else if (qualificationReplayDeclared) {
+      if (!qualificationReplayValid || v.authoredBy.qualificationEvidenceReplay !== true || v.authoredBy.syntheticQualification !== true ||
+          v.authoredBy.qualificationStage !== "S27" || Number(v.authoredBy.providerCalls) !== 0 || Number(v.authoredBy.networkRequests) !== 0) {
+        errs.push(`beat ${row.beat}: qualification replay provenance is not exact, provider-free, and independently committed`);
+      }
+    } else if (v.authoredBy.provider !== "claude" && !multimodalModels.has(v.authoredBy.model)) errs.push(`beat ${row.beat}: verdict authored by non-multimodal model "${v.authoredBy.model}" for a VISION-required stage -- structurally forbidden`);
   }
   // freshness: verdicts must postdate the frames they judge
   if (fs.existsSync(PASS) && fs.existsSync(SHEET) && fs.statSync(PASS).mtimeMs < fs.statSync(SHEET).mtimeMs)

@@ -12,6 +12,8 @@ import {
   qualificationFixtureReviewContractSha256,
   qualificationFixtureReviewWorklistEntryBinding,
 } from "./lib/build1_qualification_fixture_media_review.mjs";
+import {build1QualificationFixtureSemanticFrameReviewDraft,validateBuild1QualificationFixtureSemanticFrameReplay} from "./lib/build1_qualification_fixture_reasoning.mjs";
+import {SEMANTIC_FRAME_EXTRACTION_CONTRACT,semanticFrameExtractionIdentity} from "./lib/semantic_frame_cache.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"build1-qualification-review-evidence-"));
 const write=(relative,value)=>{
@@ -328,6 +330,81 @@ try{
       fs.statSync=(file,...args)=>{if(path.resolve(file)===path.resolve(hardFile)){const error=new Error("synthetic EIO");error.code="EIO";throw error;}return realStat.call(fs,file,...args);};
       assert.throws(()=>snapshotFilesUnderTest(raceRoot),error=>error?.code==="EIO","non-ENOENT snapshot failures remain fail-closed");
     }finally{fs.statSync=realStat;fs.rmSync(raceRoot,{recursive:true,force:true});}
+  }
+
+  // S27 qualification replay: a real-shape storyboard/census/history lineage may replay only
+  // independently committed exact S15 evidence. No source-evidence synthesis or transport fallback.
+  {
+    const s27Episode=`EP${String(900+48).padStart(3,"0")}`, s27EpisodeId="B1Q-S27-001", s27Scenario="build/fixtures/build1_qualification/s27-replay.scenario.json",
+      s27ProfileSource="build/fixtures/build1_qualification/s27-replay.channel_profile.json", s27Profile="source-heavy-news-documentary",
+      s27Context="build1-documentary-s27", s27Job="s27-fixture-job";
+    const otherProfiles=["evergreen-history-science","data-finance-technology","mixed-lifestyle-product-how-to","adversarial-provider-degradation"];
+    const campaignEpisodes=[{id:s27EpisodeId,canonicalEpisode:s27Episode,context:s27Context,profile:s27Profile,scenario:s27Scenario,channelIntelligence:s27ProfileSource},
+      ...otherProfiles.map((profile,index)=>({id:`B1Q-S27-00${index+2}`,canonicalEpisode:`EP95${index}`,context:index%2?"build1-finance-tech":"build1-documentary-news",profile,scenario:`build/fixtures/build1_qualification/s27-dummy-${index}.scenario.json`,channelIntelligence:`build/fixtures/build1_qualification/s27-dummy-${index}.channel_profile.json`}))];
+    write("BUILD1_QUALIFICATION_CAMPAIGN.json",{schemaVersion:1,campaignId:"build1-multi-context-s0-s30-v1",requiredContexts:2,episodes:campaignEpisodes,executionOrder:campaignEpisodes.map(row=>row.id)});
+    const scenarioDoc={schemaVersion:1,kind:"build1-qualification-scenario",campaignId:"build1-multi-context-s0-s30-v1",campaignEpisodeId:s27EpisodeId,context:s27Context,profile:s27Profile,id:"s27-replay",narration:[{id:"beat-one",text:"synthetic s27 exact evidence replay"}]};
+    const profileDoc={schemaVersion:1,channelName:"S27 Fixture",audience:{language:"English"},qualification:{synthetic:true,campaignId:"build1-multi-context-s0-s30-v1",campaignEpisodeId:s27EpisodeId,context:s27Context,profile:s27Profile}};
+    write(s27Scenario,scenarioDoc); write(s27ProfileSource,profileDoc); write("build/intelligence/channel_profile.json",profileDoc);
+    const scriptText="synthetic s27 exact evidence replay\n"; write(`production/jobs/${s27Job}/script.md`,scriptText); write(`production/jobs/${s27Job}/narration.mp3`,"fixture-audio");
+    write("production/CHANNEL_PROFILE.md","# S27 Fixture\n"); write("build/production_mode.json",{mode:"codex-only",episode:s27Episode});
+    const fixtureDir=`assets/fixtures/${s27Episode}`, sourceRel=`${fixtureDir}/asset-s27.jpg`, reviewRel="assets/history/_review/asset-s27-preview.jpg", appliedRel="assets/history/allocation-s27.jpg";
+    write(sourceRel,"s27-source-bytes"); write(reviewRel,"s27-review-bytes"); write(appliedRel,"s27-source-bytes");
+    const s27SourceSha=hash(fs.readFileSync(path.join(root,...sourceRel.split("/")))), s27ArtifactSha=hash(fs.readFileSync(path.join(root,...reviewRel.split("/")))), s27AppliedSha=hash(fs.readFileSync(path.join(root,...appliedRel.split("/"))));
+    write(`${fixtureDir}/history_manifest.json`,{episode:s27Episode,synthetic:"synthetic-fixture",syntheticEpisode:s27Episode,assets:[{id:"asset-s27",file:sourceRel,mediaType:"image",sha256:s27SourceSha,width:1600,height:900}]});
+    const scenarioSha=hash(fs.readFileSync(path.join(root,...s27Scenario.split("/")))), profileSha=hash(fs.readFileSync(path.join(root,...s27ProfileSource.split("/"))));
+    write(`build/fixtures/${s27Episode}_manifest.json`,{episode:s27Episode,specId:"s27-replay",specSha256:scenarioSha,mediaDir:fixtureDir});
+    const seedBinding=relative=>({path:relative,sha256:hash(fs.readFileSync(path.join(root,...relative.split("/"))))});
+    const seed={campaignId:"build1-multi-context-s0-s30-v1",campaignEpisodeId:s27EpisodeId,canonicalEpisode:s27Episode,jobId:s27Job,
+      scenarioSha256:scenarioSha,channelIntelligenceSha256:profileSha,scriptSha256:hash(Buffer.from(scriptText)),audioSha256:seedBinding(`production/jobs/${s27Job}/narration.mp3`).sha256,
+      fixtureManifestSha256:seedBinding(`build/fixtures/${s27Episode}_manifest.json`).sha256,channelProfileSha256:seedBinding("production/CHANNEL_PROFILE.md").sha256,
+      bindings:{scenario:seedBinding(s27Scenario),profile:{...seedBinding("build/intelligence/channel_profile.json"),sourcePath:s27ProfileSource},script:seedBinding(`production/jobs/${s27Job}/script.md`),audio:seedBinding(`production/jobs/${s27Job}/narration.mp3`),manifest:seedBinding(`build/fixtures/${s27Episode}_manifest.json`)},
+      protectedChannelProfile:seedBinding("production/CHANNEL_PROFILE.md")};
+    write(`build/qualification/build1-multi-context-s0-s30-v1/${s27EpisodeId}/seed-receipt.json`,seed);
+    const s27Env={BUILD1_QUALIFICATION_CAMPAIGN_ID:"build1-multi-context-s0-s30-v1",BUILD1_QUALIFICATION_EPISODE_ID:s27EpisodeId,BUILD1_QUALIFICATION_CANONICAL_EPISODE:s27Episode,BUILD1_QUALIFICATION_NO_EGRESS:"1"};
+    const s27Record={mediaType:"image",productionClass:"contextual-proof",visualIntent:"Show the exact S27 fixture subject.",intendedUse:"Use the independently reviewed S27 fixture subject.",narrativeContext:"Synthetic S27 qualification only.",mustShow:["the exact S27 fixture subject"],mustAvoid:["a competing S27 fixture subject"],actionRequirement:{mode:"none",ownerLayer:"beat",reason:"image"},timelineStartSec:0,timelineEndSec:4,outcome:"selected"};
+    const s27Candidate={id:"fixture-local:asset-s27",provider:"fixture-local",providerId:"asset-s27",mediaType:"image",width:1600,height:900,downloadUrl:path.join(root,...sourceRel.split("/")),previewUrl:path.join(root,...sourceRel.split("/")),localPreview:reviewRel,reviewEvidence:{batchHash:"c".repeat(64),sourceSha256:s27SourceSha,mediaSha256:s27SourceSha,artifactSha256:s27ArtifactSha}};
+    const candidates={episode:s27Episode,batchHash:"c".repeat(64),producerRunId:"s27-candidate-producer",items:{allocation_s27:{...s27Record,candidates:[s27Candidate]}}};
+    const selections={episode:s27Episode,batchHash:candidates.batchHash,reviewerRole:"independent-media-critic",reviewerRunId:"s27-selection-reviewer",candidateProducerRunId:candidates.producerRunId,items:{allocation_s27:{pick:s27Candidate.id}}};
+    write("assets/history/_review/candidates.json",candidates); write("assets/history/_review/selections.json",selections);
+    const attestation={schemaVersion:2,batchHash:candidates.batchHash,candidateFile:"assets/history/_review/candidates.json",candidateFileSha256:seedBinding("assets/history/_review/candidates.json").sha256,candidateProducerRunId:candidates.producerRunId,selectionFile:"assets/history/_review/selections.json",selectionFileSha256:seedBinding("assets/history/_review/selections.json").sha256,draftReviewerRunId:selections.reviewerRunId,reviewerRunId:"s27-s15-verifier",completionState:"COMPLETE"};
+    write("assets/history/_review/review_attestation.json",attestation);
+    const selectionSha=seedBinding("assets/history/_review/selections.json").sha256, attestationSha=seedBinding("assets/history/_review/review_attestation.json").sha256;
+    write("assets/history/history_manifest.json",{schemaVersion:2,episode:s27Episode,assets:[{name:"allocation_s27",file:appliedRel,fileSha256:s27AppliedSha,candidateId:s27Candidate.id,candidateBatchHash:candidates.batchHash,selectionFile:"assets/history/_review/selections.json",selectionFileSha256:selectionSha,reviewAttestationFile:"assets/history/_review/review_attestation.json",reviewAttestationSha256:attestationSha,candidateProducerRunId:candidates.producerRunId,reviewerRunId:attestation.reviewerRunId,reviewArtifact:reviewRel,reviewArtifactSha256:s27ArtifactSha}]});
+    write("build/storyboard/media_census.json",{schemaVersion:3,episode:s27Episode,status:"ready",durationSec:4,allocations:[{allocationId:"allocation_s27",beatId:"beat-one",scriptBeatId:"beat-one",selectedMediaType:"image",selectedFile:appliedRel,terminalItem:"allocation_s27",timelineStartSec:0,timelineEndSec:4,status:"ready",errors:[]} ]});
+    const storyboard={episode:s27Episode,durationSec:4,beats:[{id:"beat-one",scriptBeatId:"beat-one",timelineStartSec:0,timelineEndSec:4,media:{mediaType:"image",file:appliedRel,allocationId:"allocation_s27",timelineStartSec:0,timelineEndSec:4}}]}; write("build/storyboard/final.json",storyboard);
+    write(`scripts/${s27Episode}/beats.json`,[{id:"beat-one",role:"hook",cue:"synthetic s27",text:"synthetic s27 exact evidence replay"}]);
+    write("build/data.mjs","export const CHAPTERS=[{id:'ch0_intro',start:0,end:4}];\n"); write("build/storyboard_lock.json",{episode:s27Episode,status:"locked"});
+    const renderRel=`videos/${s27Episode}/chapters/ch0_intro/render.mp4`, frameRel=`build/semantic_qa/${s27Episode}/beat-one.png`; write(renderRel,"s27-render-current"); write(frameRel,"s27-frame-current");
+    const frameIntent={viewer_takeaway:"the exact S27 fixture subject",must_show:["the exact S27 fixture subject"],avoid:["a competing S27 fixture subject"],visual_intent:"Show the exact S27 fixture subject."};
+    const frameBase={beat:"beat-one",scriptBeatId:"beat-one",frame:frameRel,frameSha256:seedBinding(frameRel).sha256,chapter:"ch0_intro",chapterRenderSha256:seedBinding(renderRel).sha256,window:[0,4],midpoint:2,localTimestamp:2,intent:frameIntent};
+    const reviewSheet={schemaVersion:3,episode:s27Episode,producerRunId:"s27-frame-producer",extractionContract:SEMANTIC_FRAME_EXTRACTION_CONTRACT,sourceHashes:{"build/storyboard/final.json":seedBinding("build/storyboard/final.json").sha256,"build/data.mjs":seedBinding("build/data.mjs").sha256,"build/storyboard_lock.json":seedBinding("build/storyboard_lock.json").sha256},frames:[{...frameBase,extractionInputSha256:semanticFrameExtractionIdentity(frameBase)}]};
+    write(`build/semantic_qa/${s27Episode}/review_sheet.json`,reviewSheet);
+    for(const relative of ["build/tools/llm_review_media.mjs","build/tools/lib/review.mjs","build/tools/lib/review_contract_identity.mjs","build/tools/lib/action_intent.mjs","build/tools/lib/build1_qualification_fixture_media_review.mjs"]){
+      const source=path.join(process.cwd(),relative); if(fs.existsSync(source)) fs.copyFileSync(source,path.join(root,relative));
+    }
+    run(["add","."]); run(["commit","-m","seed S27 qualification replay fixture"]);
+    const s27Contract=qualificationFixtureReviewContractSha256(root), s27Binding=qualificationFixtureReviewWorklistEntryBinding({record:s27Record,candidate:s27Candidate,sourceSha256:s27SourceSha,reviewArtifactSha256:s27ArtifactSha,reviewContractSha256:s27Contract});
+    const s27Selection={verifiedContent:"The exact S27 fixture subject is visibly present in the independently reviewed source bytes.",scorecard:{semantic:9,tone:8,audienceFit:8,editability:9,quality:9},reason:"An independent visual reviewer approved these exact source and review-artifact bytes for the exact S27 allocation.",mustShowEvidence:[{requirement:s27Record.mustShow[0],evidence:"The exact S27 fixture subject is visibly present."}],mustAvoidEvidence:[{exclusion:s27Record.mustAvoid[0],verifiedAbsent:true,evidence:"The competing S27 fixture subject is not visible."}]};
+    const s27Evidence={schemaVersion:1,kind:"build1-qualification-semantic-review-evidence-v1",campaignId:"build1-multi-context-s0-s30-v1",campaignEpisodeId:s27EpisodeId,context:s27Context,profile:s27Profile,scenario:s27Scenario,scenarioSha256:scenarioSha,channelIntelligenceSha256:profileSha,reviewContractSha256:s27Contract,entries:[{assetId:s27Candidate.providerId,candidateId:s27Candidate.id,mediaType:"image",sourceSha256:s27SourceSha,reviewArtifactSha256:s27ArtifactSha,recordSha256:s27Binding.recordSha256,candidateSha256:s27Binding.candidateSha256,responseSchemaSha256:s27Binding.responseSchemaSha256,worklistEntrySha256:s27Binding.worklistEntrySha256,attestedSourceSha256:s27SourceSha,attestedReviewArtifactSha256:s27ArtifactSha,candidateProducerRunId:candidates.producerRunId,reviewerRunId:"external-independent-s27-reviewer",authoredBy:{provider:"OpenAI",model:"GPT-5.6 Sol",promptSha256:hash("s27-independent-review-prompt")},selection:s27Selection}]};
+    const s27EvidenceFile=s27Scenario.replace(/\.scenario\.json$/,".semantic_reviews.json"); write(s27EvidenceFile,s27Evidence); run(["add",s27EvidenceFile]); run(["commit","-m","commit independent S27 source evidence"]);
+    const draft=build1QualificationFixtureSemanticFrameReviewDraft({root,env:s27Env,episode:s27Episode,sheet:reviewSheet,reviewerRunId:"s27-frame-reviewer"});
+    assert.equal(draft.providerCalls,0); assert.equal(draft.networkRequests,0); assert.equal(draft.transmissionOpened,false); assert.equal(draft.source,"qualification-committed-review-evidence"); assert.equal(draft.verdicts.length,1);
+    assert.equal(draft.verdicts[0].authoredBy.provider,"OpenAI"); assert.equal(draft.verdicts[0].authoredBy.model,"GPT-5.6 Sol"); assert.equal(draft.verdicts[0].authoredBy.qualificationEvidenceReplay,true);
+    const replayPass={episode:s27Episode,reviewerRunId:"s27-frame-reviewer",qualificationReplay:{source:"qualification-committed-review-evidence",providerCalls:0,networkRequests:0,transmissionOpened:false},verdicts:draft.verdicts.map(row=>({...row,reviewInputSha256:hash("s27-review-input")}))};
+    assert.equal(validateBuild1QualificationFixtureSemanticFrameReplay({root,env:s27Env,episode:s27Episode,sheet:reviewSheet,pass:replayPass}),true,"S27 verifier must reconstruct the exact committed replay envelope through real storyboard/census/history lineage");
+    assert.throws(()=>build1QualificationFixtureSemanticFrameReviewDraft({root,env:s27Env,episode:s27Episode,sheet:reviewSheet,reviewerRunId:reviewSheet.producerRunId}),/separately from semantic-frame extraction/);
+    const appliedHistoryFile=path.join(root,"assets/history/history_manifest.json"), appliedHistoryBytes=fs.readFileSync(appliedHistoryFile);
+    const staleHistory=JSON.parse(appliedHistoryBytes.toString("utf8")); staleHistory.assets[0].selectionFile="assets/history/_review/foreign-selections.json"; write("assets/history/history_manifest.json",staleHistory);
+    assert.throws(()=>build1QualificationFixtureSemanticFrameReviewDraft({root,env:s27Env,episode:s27Episode,sheet:reviewSheet,reviewerRunId:"s27-frame-reviewer"}),/applied media\/history provenance is stale/,"S27 replay must independently re-bind current applied history paths even though the extraction sheet does not hash the history manifest"); fs.writeFileSync(appliedHistoryFile,appliedHistoryBytes);
+    fs.appendFileSync(path.join(root,reviewRel),"stale"); assert.throws(()=>build1QualificationFixtureSemanticFrameReviewDraft({root,env:s27Env,episode:s27Episode,sheet:reviewSheet,reviewerRunId:"s27-frame-reviewer"}),/review artifact bytes are stale|artifact bytes changed/); fs.writeFileSync(path.join(root,reviewRel),"s27-review-bytes");
+    fs.appendFileSync(path.join(root,renderRel),"stale"); assert.throws(()=>build1QualificationFixtureSemanticFrameReviewDraft({root,env:s27Env,episode:s27Episode,sheet:reviewSheet,reviewerRunId:"s27-frame-reviewer"}),/render\/extracted bytes are stale/); fs.writeFileSync(path.join(root,renderRel),"s27-render-current");
+    const s27GoodCommit=run(["rev-parse","HEAD"]), evidencePath=path.join(root,...s27EvidenceFile.split("/"));
+    write(s27EvidenceFile,{...s27Evidence,entries:[{...s27Evidence.entries[0],reviewerRunId:candidates.producerRunId}]}); run(["add",s27EvidenceFile]); run(["commit","-m","self-authored source evidence"]);
+    assert.throws(()=>build1QualificationFixtureSemanticFrameReviewDraft({root,env:s27Env,episode:s27Episode,sheet:reviewSheet,reviewerRunId:"s27-frame-reviewer"}),/no exact independently committed review evidence/); run(["reset","--hard",s27GoodCommit]);
+    write(s27EvidenceFile,{...s27Evidence,entries:[{...s27Evidence.entries[0],authoredBy:{...s27Evidence.entries[0].authoredBy,syntheticQualification:true}}]}); run(["add",s27EvidenceFile]); run(["commit","-m","synthetic source evidence"]);
+    assert.throws(()=>build1QualificationFixtureSemanticFrameReviewDraft({root,env:s27Env,episode:s27Episode,sheet:reviewSheet,reviewerRunId:"s27-frame-reviewer"}),/no exact independently committed review evidence/); run(["reset","--hard",s27GoodCommit]);
+    fs.appendFileSync(evidencePath,"tamper\n"); assert.throws(()=>build1QualificationFixtureSemanticFrameReviewDraft({root,env:s27Env,episode:s27Episode,sheet:reviewSheet,reviewerRunId:"s27-frame-reviewer"}),/no exact independently committed review evidence/); run(["checkout","--",s27EvidenceFile]);
+    assert.equal(build1QualificationFixtureSemanticFrameReviewDraft({root,env:{},episode:s27Episode,sheet:reviewSheet,reviewerRunId:"s27-frame-reviewer"}),null,"production/unseeded S27 remains on the ordinary live reviewer route");
   }
 
   const moduleSource=fs.readFileSync(path.join(process.cwd(),"build/tools/lib/build1_qualification_fixture_media_review.mjs"),"utf8");

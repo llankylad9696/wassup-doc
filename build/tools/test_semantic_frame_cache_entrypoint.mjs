@@ -17,6 +17,7 @@ assert.match(wrapper, /verifyGateIntegrity\("audit_semantic_frames\.mjs"\)/, "ca
 assert.match(wrapper, /exactCacheHit\(\)/, "cache check runs before extraction");
 assert.match(wrapper, /schemaVersion:\s*3/, "newly extracted sheets are upgraded to the cache-bound schema");
 assert.match(wrapper, /chapterRenderSha256/, "frame cache is bound to rendered chapter bytes");
+assert.match(wrapper, /argv\.includes\("--verify"\)[\s\S]{0,520}if\s*\(!exactCacheHit\(\)\)/, "S27 verify must reject a review sheet whose current render/extraction lineage no longer matches the sealed schema-v3 frame identity");
 assert.match(wrapper, /review sheet bytes preserved/, "cache hit preserves the review sheet hash and mtime");
 assert.doesNotMatch(wrapper, /provider|fetch\(|runLlmTask/, "frame reuse never opens a provider or network path");
 

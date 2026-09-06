@@ -506,6 +506,8 @@ assert(/const capabilityFile=path\.join\(root,d\.llmCapabilities\.statusFile\)/.
 const runEpisodeSrc=read("build/tools/run_episode.mjs"),stageJournalSrc=read("build/tools/lib/stage_journal.mjs"),stageRunnerSrc=read("build/tools/stage_runner.mjs");
 // 1. first guarded run with no semantic pass extracts the current sheet and yields the exact SEMANTIC_REVIEW classification
 assert(/SEMANTIC_EXTRACT/.test(runEpisodeSrc)&&/producer=SEMANTIC_REVIEW/.test(runEpisodeSrc),"run_episode.mjs must extract frames and yield the exact SEMANTIC_REVIEW classification on a first guarded run with no semantic pass");
+assert(/if\s*\(!extractOk\)[\s\S]*producer=SEMANTIC_EXTRACT[\s\S]*writeSummaryIdentity\("failed-producer"\)/.test(runEpisodeSrc),"failed semantic-frame extraction must be a failed-producer S25 result, never an S27 review yield");
+assert(/if\s*\(extractOk\)[\s\S]*producer=SEMANTIC_REVIEW[\s\S]*writeSummaryIdentity\("semantic-review-required"\)/.test(runEpisodeSrc),"successful semantic-frame extraction must retain the deliberate semantic-review-required S27 yield");
 // 2. current PASS evidence continues without re-extraction
 assert(/SEMANTIC_VERIFY/.test(runEpisodeSrc)&&/if\s*\(!semanticOk\)/.test(runEpisodeSrc),"run_episode.mjs must check existing semantic evidence (SEMANTIC_VERIFY) and skip extraction when it already verifies");
 // 3. stale/mismatched evidence yields review again (audit_semantic_frames.mjs's own --verify freshness check, invoked by SEMANTIC_VERIFY)
