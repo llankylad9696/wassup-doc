@@ -278,6 +278,72 @@ function qualificationS21ContextForTask({root = process.cwd(), env = process.env
   return context;
 }
 
+function qualificationFixtureStoryboard({root, scaffold}) {
+  const storyboard = JSON.parse(JSON.stringify(scaffold));
+  const styleId = String(storyboard.styleProfile || "").trim();
+  const styleFile = path.join(root, "build", "style_profiles", `${styleId}.json`);
+  if (!styleId || !fs.existsSync(styleFile)) throw new Error("Build-1 qualification S21 requires the scaffold's exact active style profile");
+  const style = readJson(styleFile), allowed = Array.isArray(style?.motionGrammar?.treatments) ? style.motionGrammar.treatments : [];
+  if (style?.id !== styleId) throw new Error("Build-1 qualification S21 style profile identity does not match the storyboard scaffold");
+  const safeTreatment = ["detail-push", "lateral-drift", "crop-reveal"].find(value => allowed.includes(value));
+  if (!safeTreatment) throw new Error("Build-1 qualification S21 active style profile has no deterministic non-special still treatment");
+  const normalizeMedia = media => {
+    if (!media || typeof media !== "object") return;
+    const isImage = media.mediaType === "image" || /\.(?:png|jpe?g|webp|gif|svg)$/i.test(String(media.file || ""));
+    if (!isImage || allowed.includes(media.motionTreatment)) return;
+    media.motionTreatment = safeTreatment;
+    media.motionRationale = `Synthetic Build-1 qualification fixture uses ${safeTreatment}, an allowed treatment in style profile ${styleId}; production creative judgment is not inferred.`;
+  };
+  for (const beat of storyboard.beats || []) {
+    normalizeMedia(beat?.media);
+    for (const segment of beat?.segments || []) normalizeMedia(segment?.media);
+  }
+  const editorialFile = path.join(root, "build", "storyboard", "outer_supervisor_editorial_scaffold.json"), editorial = readJson(editorialFile);
+  if (editorial?.kind !== "editorial-authoring-scaffold" || !Array.isArray(editorial.globalSlots) || !Array.isArray(editorial?.itemScenes?.itemNumbers)) {
+    throw new Error("Build-1 qualification S21 requires the exact deterministic editorial authoring scaffold");
+  }
+  const duration = Number(storyboard.durationSec);
+  if (!Number.isFinite(duration) || duration <= 0) throw new Error("Build-1 qualification S21 requires a positive storyboard duration before editorial fixture authoring");
+  const placementFor = keys => {
+    const span = Math.min(1, duration);
+    return Object.fromEntries((keys || []).map(key => [key, key === "start" ? 0 : span]));
+  };
+  const copyFor = (slot, spec) => Object.fromEntries((spec.copy || []).map(key => {
+    if ((spec.arrayCopy || []).includes(key)) {
+      const value = spec.rowCopy
+        ? [Object.fromEntries(spec.rowCopy.map(rowKey => [rowKey, `Synthetic qualification ${slot} ${rowKey}`]))]
+        : [`Synthetic qualification ${slot} ${key}`];
+      return [key, value];
+    }
+    return [key, `Synthetic qualification ${slot} ${key}`];
+  }));
+  const scenes = editorial.globalSlots.filter(spec => spec?.required === true).map(spec => ({
+    kind: "global", slot: spec.slot, copy: copyFor(spec.slot, spec), placement: placementFor(spec.placement),
+  }));
+  const itemNumbers = [...new Set(editorial.itemScenes.itemNumbers)].filter(Number.isInteger);
+  scenes.push({kind: "chapter", id: "ch0_fixture", memberItemNumbers: itemNumbers});
+  const fields = Array.isArray(editorial.itemScenes.authorableFields) ? editorial.itemScenes.authorableFields : [];
+  for (const itemNumber of itemNumbers) {
+    const copy = {};
+    for (const field of fields.filter(row => row?.required === true)) {
+      if (field.shape === "number") {
+        const range = field?.mustFallWithin?.range;
+        copy[field.key] = Array.isArray(range) && range.length === 2 ? (Number(range[0]) + Number(range[1])) / 2 : 1;
+      } else if (field.shape === "boolean") copy[field.key] = false;
+      else if (field.shape === "text") copy[field.key] = `Synthetic qualification ${field.key}`;
+      else throw new Error(`Build-1 qualification S21 cannot safely fixture required editorial field ${field.key} with shape ${field.shape}`);
+    }
+    if (!Object.keys(copy).length) {
+      const text = fields.find(row => row?.shape === "text");
+      if (!text) throw new Error(`Build-1 qualification S21 item ${itemNumber} has no safely fixtureable editorial field`);
+      copy[text.key] = `Synthetic qualification ${text.key}`;
+    }
+    scenes.push({kind: "item", itemNumber, copy});
+  }
+  storyboard.editorialScenes = scenes;
+  return storyboard;
+}
+
 function storyboardRevisionProposal({ root, task }) {
   const scaffoldFile = path.join(root, "build", "storyboard", "outer_supervisor_scaffold.json");
   const scaffold = readJson(scaffoldFile);
@@ -289,11 +355,12 @@ function storyboardRevisionProposal({ root, task }) {
   if (!Array.isArray(requiredSkills) || !requiredSkills.length || requiredSkills.some(skill => typeof skill !== "string" || !skill.trim())) {
     throw new Error("Build-1 qualification S21 requires explicit storyboard revision skills from policy");
   }
+  const storyboard = qualificationFixtureStoryboard({root, scaffold});
   const doc = {
-    revisionSummary: "Submit the exact deterministic storyboard scaffold for the hermetic Build-1 qualification without changing census-bound media, timing, or lineage.",
+    revisionSummary: "Submit the deterministic storyboard scaffold with only qualification-fixture editorial completion and style-valid still treatment normalization; preserve census-bound media, timing, and lineage.",
     resolvesFindingIds: [],
     skillsInvoked: [...requiredSkills],
-    storyboard: scaffold,
+    storyboard,
   };
   return [{ path: "build/storyboard/outer_supervisor_revision.json", content: `${JSON.stringify(doc, null, 2)}\n` }];
 }
