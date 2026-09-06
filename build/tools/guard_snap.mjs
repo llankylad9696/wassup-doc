@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { resolveTranscript } from "./lib/transcript_path.mjs";
 verifyGateIntegrity("guard_snap.mjs");
@@ -48,9 +49,7 @@ catch (error) { die(`${error.message}\n(master §2: transcript precedes gen, alw
 const reportPath = path.join(ROOT, "build", "snap_report.json");
 const liveHash = () => crypto.createHash("sha256").update(fs.readFileSync(transcriptPath)).digest("hex").slice(0, 16);
 
-const escapeRegExp = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-function reportValid() {
+async function reportValid() {
   if (!fs.existsSync(reportPath)) return "no build/snap_report.json";
   let rep;
   try { rep = JSON.parse(fs.readFileSync(reportPath, "utf8")); } catch { return "snap_report.json unreadable"; }
@@ -60,17 +59,26 @@ function reportValid() {
   if (!rep || typeof rep !== "object" || Array.isArray(rep)) return "snap_report.json is not a report object";
   if (rep.episode !== EP) return `snap_report is for ${rep.episode}, current episode is ${EP}`;
   if (rep.transcriptHash !== liveHash()) return "transcript changed since snap ran (hash mismatch)";
-  // Every reported announce must appear verbatim in data.mjs on its item's line
+  let data;
+  try {
+    const dataHash = crypto.createHash("sha256").update(fs.readFileSync(dataPath)).digest("hex");
+    data = await import(`${pathToFileURL(dataPath).href}?sha=${dataHash}`);
+  } catch {
+    return "data.mjs unreadable";
+  }
+  const dataItems = Array.isArray(data.ITEMS) ? data.ITEMS : [];
+  // Compare structured values, not serializer text layout. serialize_data_module.mjs emits
+  // pretty-printed JSON module syntax (quoted keys on separate lines), so a same-line regex can
+  // reject byte-correct generated data even though snap_timestamps verified these exact values.
   for (const it of rep.items || []) {
-    // item lines may carry flags between n: and announce: (e.g. `n: 10, fullStat: true, announce: …`)
-    const re = new RegExp(`\\bn:\\s*${it.n}\\b[^\\n]*?\\bannounce:\\s*${escapeRegExp(it.announce)}(?:\\b|$)`);
-    if (!re.test(dataSrc)) return `item ${it.n}: data.mjs announce differs from snap_report (${it.announce}) — data.mjs hand-edited after snap?`;
+    const actual = dataItems.find((row) => row?.n === it.n);
+    if (!actual || actual.announce !== it.announce) return `item ${it.n}: data.mjs announce differs from snap_report (${it.announce}) — data.mjs hand-edited after snap?`;
   }
   if (!(rep.items || []).length) return "snap_report has zero items";
   return null;
 }
 
-let why = reportValid();
+let why = await reportValid();
 const hasEstTags = /\/\/[^\n]*\[EST\]/.test(dataSrc.split("\n").filter(l => /\b(announce|start|end|t|src|dur)\s*:/.test(l)).join("\n"));
 if (why || hasEstTags) die(`timestamp verification required (${why || "[EST] tags present"}) — regenerate render_input, serialize data.mjs, then run npm run snap`);
 // INDEPENDENT TRANSCRIPT-TIMING TRUTH GATE (2026-07-19, EP001 timing-drift incident remediation

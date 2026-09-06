@@ -558,8 +558,10 @@ for (const profileFile of fs.readdirSync(path.join(ROOT, "build/style_profiles")
 
 // Phase 3 F/G: compatibility data is serialized once, then only verified. The two historical
 // renderer fallbacks were hidden creative decisions and must never return.
-const snapSource = read("build/tools/snap_timestamps.mjs"), authorRenderInputSource = read("build/tools/author_render_input.mjs"), producerSource = read("build/tools/lib/render_input_producer.mjs"), genSource = read("build/gen.mjs");
+const snapSource = read("build/tools/snap_timestamps.mjs"), guardSnapSource = read("build/tools/guard_snap.mjs"), authorRenderInputSource = read("build/tools/author_render_input.mjs"), producerSource = read("build/tools/lib/render_input_producer.mjs"), genSource = read("build/gen.mjs");
 assert(!/writeFileSync\(dataPath/.test(snapSource), "snap_timestamps.mjs must be a read-only verifier, never a data.mjs writer");
+assert(!/new RegExp\(`\\\\bn:/.test(guardSnapSource), "guard_snap.mjs must not infer serialized timing truth from data.mjs text layout");
+assert(/await import\(/.test(guardSnapSource) && /dataItems/.test(guardSnapSource), "guard_snap.mjs must compare snap_report timing against parsed data.mjs ITEMS values");
 assert(!/snap_report\.json/.test(authorRenderInputSource), "author_render_input.mjs must not write or attest snap_report.json");
 assert(!/end:\s*storyboardFinal\.durationSec/.test(producerSource), "render-input producer must not seed every final item end with unconditional storyboard duration");
 assert(/finalItemEndSeed/.test(producerSource) && /FIELD OWNERSHIP BLOCKER: final item following-section boundary/.test(producerSource), "final item end must use the canonical following-section owner and fail clearly if absent");
