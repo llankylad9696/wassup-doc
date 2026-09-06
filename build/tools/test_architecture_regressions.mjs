@@ -648,7 +648,7 @@ for (const step of [...outerWorkflow("S19"), ...outerWorkflow("S20"), ...outerWo
 const musicProducer=read("build/tools/generate_music_ai33.mjs"),musicReview=read("build/tools/verify_music_review.mjs"),musicDraft=read("build/tools/llm_review_audio.mjs"),sfxProducer=read("build/tools/generate_sfx_ai33.mjs"),sfxReview=read("build/tools/verify_sfx_review.mjs"),storyboardCycle=read("build/tools/storyboard_cycle.mjs");
 assert(/value\("--plan"\)/.test(musicProducer) && /value\("--plan"\)/.test(musicReview) && /arg\("--plan"\)/.test(musicDraft), "every advertised S19 plan-bound route must accept --plan");
 assert(/value\("--plan"\)/.test(sfxProducer) && /value\("--manifest"\)/.test(sfxReview) && /value\("--review"\)/.test(sfxReview), "generated SFX route forms must match their parsers");
-assert(/--submit-revision/.test(storyboardCycle) && /--submit-review/.test(storyboardCycle) && /--lock/.test(storyboardCycle), "S21 workflow must use only storyboard-cycle accepted argument forms");
+assert(/--submit-revision/.test(storyboardCycle) && /--submit-review/.test(storyboardCycle) && /--promote-final/.test(storyboardCycle) && /--lock/.test(storyboardCycle), "S21 workflow must use only storyboard-cycle accepted argument forms, including explicit reviewed-final promotion before lock");
 assert.equal(workflowStep("S20", "author-generated-sfx-plan-if-needed")?.artifact, "build/sfx_generation_plan.json", "S20 generated branch must declare its authored plan");
 assert(!Object.hasOwn(scripts,"sfx"),"the bare fetch_history_media SFX route has no valid mode and must not be advertised");
 assert(!workflowStep("S20","source-sfx-candidates"),"S20 must not call the retired mode-less sourcing route");
@@ -678,6 +678,12 @@ assert.equal(storyboardPolicy.workflow.minimumIndependentReviews,1,"storyboard p
 assert.equal(storyboardPolicy.workflow.maximumDistinctRevisions,3,"storyboard policy must cap revision attempts");
 assert.match(storyboardCycle,/previous review is already clean; lock the cycle instead of fabricating another revision/,"clean review must converge instead of forcing churn");
 assert.match(storyboardCycle,/later revision is forced churn/,"cycle lock must reject a revision appended after a clean review");
+const storyboardPromotion = workflowStep("S21", "promote-reviewed-storyboard-final");
+assert.deepEqual(storyboardPromotion, {id:"promote-reviewed-storyboard-final",kind:"deterministic-reviewed-promotion",packageScript:"storyboard:cycle",args:["--promote-final"],artifact:"build/storyboard/final.json"}, "S21 must explicitly promote only the clean independently reviewed revision to final.json before lock");
+const s21WorkflowIds=outerWorkflow("S21").map(step=>step.id);
+assert(s21WorkflowIds.indexOf("submit-independent-storyboard-review") < s21WorkflowIds.indexOf("promote-reviewed-storyboard-final") && s21WorkflowIds.indexOf("promote-reviewed-storyboard-final") < s21WorkflowIds.indexOf("cycle-finalization-lock"), "S21 reviewed-final promotion must occur strictly after review submission and before cycle lock");
+assert.match(storyboardCycle,/FINAL PROMOTION REFUSED/,"reviewed-final promotion must fail closed when current review/final state is not exact");
+assert.match(storyboardCycle,/existing final differs from the clean reviewed revision/,"reviewed-final promotion must never overwrite a foreign or stale final.json");
 const generator=read("build/gen.mjs"),renderSignatureAudit=read("build/tools/audit_render_signature.mjs"),brandSystem=read("production/BRAND_SYSTEM.md");
 assert(!/accentGlitch|accentWhipPan|ACCENT_ITEM_PICKS|accent-glitch/.test(generator),"renderer must not schedule policy-forbidden automatic glitch/whip accents");
 assert.match(renderSignatureAudit,/rendered a forbidden glitch\/whip transition accent/,"render audit must fail if forbidden accents reappear");

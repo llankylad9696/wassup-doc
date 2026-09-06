@@ -917,6 +917,13 @@
             ]
           },
           {
+            "id": "promote-reviewed-storyboard-final",
+            "kind": "deterministic-reviewed-promotion",
+            "packageScript": "storyboard:cycle",
+            "args": ["--promote-final"],
+            "artifact": "build/storyboard/final.json"
+          },
+          {
             "id": "cycle-finalization-lock",
             "kind": "cycle-finalization-lock",
             "packageScript": "storyboard:cycle",
