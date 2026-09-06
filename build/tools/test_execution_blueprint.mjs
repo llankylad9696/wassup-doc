@@ -294,6 +294,8 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/test_production_promotion_gate.mjs", // isolated final-canary acceptance fixture, including synthetic/foreign refusal cases
   "build/tools/test_production_readiness_registry.mjs", // registry assertions intentionally pin the one current real Build-1 canary while portability stays qualification-only
   "build/tools/test_s15_recovery_portability.mjs", // isolated EP777/foreign-EP002 fixtures prove derived cross-channel recovery identities and legacy Grocery isolation
+  "build/tools/lib/archive_atlas_portability_acceptance.mjs", // Build-1 terminal portability authority intentionally binds the required final non-Grocery Archive Atlas EP777 canary; this is an acceptance identity, not a reusable S01-S30 default
+  "build/tools/test_operator_ui_acceptance.mjs", // isolated operator-acceptance regression intentionally binds the one current real Build-1 canary EP002 while the reusable operator UI remains data-driven
   // NOT allow-listed (2026-08-06): the scene-kind files (lib/scene_router.mjs, lib/scene_bindings.mjs,
   // build/config/designed_scene_kinds.json) were briefly added here for prose citing the measurements
   // that motivated their guards. The measurements are worth keeping; naming the episode is not. They
