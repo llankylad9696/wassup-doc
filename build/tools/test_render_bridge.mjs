@@ -53,6 +53,12 @@ const input = (needsPlate = false, { finalSection = false } = {}) => ({
 });
 
 const doc = produceRenderInput(input(true));
+const openingOwnsItems = input(true);
+openingOwnsItems.storyboardFinal.editorialScenes[1].memberItemNumbers = [3];
+openingOwnsItems.storyboardFinal.editorialScenes[2].memberItemNumbers = [2];
+const openingOwnsItemsDoc = produceRenderInput(openingOwnsItems);
+assert.equal(openingOwnsItemsDoc.chapters[0].start, 0, "the opening chapter must derive start=0 even when its authored membership is non-empty");
+assert.equal(openingOwnsItemsDoc.chapters[1].start, 55, "a non-opening chapter must still derive its start from its first member item's resolved announce");
 assert.deepEqual(doc.items.map((item) => item.img), ["assets/history/three.jpg", "assets/history/two.jpg"], "ITEMS.img must resolve the first locked visual beat for each canonical script item, then bind that exact accepted history-manifest row");
 const mediaDrift = input(true);
 mediaDrift.mediaSelections.assets[0].file = "assets/history/three-drift.jpg";

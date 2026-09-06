@@ -125,7 +125,7 @@ export function produceRenderInput({ episode, contract, policy, sources, storybo
     if (!Array.isArray(membership)) fail(`CHAPTERS[${i}].membership: chapter "${chapter.id ?? "?"}" lacks authored memberItemNumbers[]`);
     const first = membership.length ? timedItems.find((item) => item.n === membership[0]) : null;
     if (membership.length && !first) fail(`CHAPTERS[${i}].start: chapter "${chapter.id}" first member ${membership[0]} is not a structural item`);
-    return { id: chapter.id, membership, start: first ? first.announce : 0, end: 0 };
+    return { id: chapter.id, membership, start: i === 0 ? 0 : first ? first.announce : 0, end: 0 };
   });
   if (!chapters.length) fail("CHAPTERS: locked storyboard editorialScenes[] declares no chapter decisions");
   for (let i = 0; i < chapters.length; i++) chapters[i].end = i + 1 < chapters.length ? chapters[i + 1].start : storyboardFinal.durationSec;
