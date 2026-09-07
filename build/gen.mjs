@@ -1381,10 +1381,11 @@ export function buildChapter(ch){
     // it as leaked production metadata. Every designed-scene beat is authored with a real
     // cardHeadline/cardClaim pair distinct from its narration line (see
     // build/storyboard/final.json beat.media.cardHeadline/cardClaim) -- use that intended card
-    // copy when present, falling back to the cue only for the rare beat that predates this field.
-    const bodyHtml = cardHeadline
-      ? `<div style="font-family:'Space Grotesk';font-weight:800;font-size:72px;line-height:1.1;color:var(--white);text-align:center;max-width:1500px;margin-bottom:28px;">${esc(cardHeadline)}</div>${cardClaim ? `<div style="font-family:'Space Grotesk';font-weight:500;font-size:38px;line-height:1.3;color:var(--white);opacity:.88;text-align:center;max-width:1300px;">${esc(cardClaim)}</div>` : ""}`
-      : `<div style="font-family:'Space Grotesk';font-weight:700;font-size:64px;line-height:1.15;color:var(--white);text-align:center;max-width:1500px;">${esc(cue)}</div>`;
+    // copy. A missing headline is not a compatibility case: the old raw-cue fallback is exactly
+    // how internal storyboard/review metadata reached viewer-visible HTML. Fail closed instead of
+    // manufacturing render copy from cue / visual_intent / rationale metadata.
+    if (!String(cardHeadline || "").trim()) throw new Error(`designed-scene beat ${beatId} is missing authored cardHeadline; refusing raw cue fallback`);
+    const bodyHtml = `<div style="font-family:'Space Grotesk';font-weight:800;font-size:72px;line-height:1.1;color:var(--white);text-align:center;max-width:1500px;margin-bottom:28px;">${esc(cardHeadline)}</div>${cardClaim ? `<div style="font-family:'Space Grotesk';font-weight:500;font-size:38px;line-height:1.3;color:var(--white);opacity:.88;text-align:center;max-width:1300px;">${esc(cardClaim)}</div>` : ""}`;
     // data-designed-scene="true" is the ONLY reliable signal that this card-host is a genuine
     // multi-element designed card, not a plain single image/video beat that happens to share
     // the sbmedia{n}_{i} id shape (buildStoryboardSchedule assigns that same shape to all three

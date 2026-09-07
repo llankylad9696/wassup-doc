@@ -445,8 +445,9 @@ function qualificationFixtureStoryboard({root, scaffold, policy}) {
   const editorialContract = loadEditorialContract(root, contractRel);
   const scriptRel = `scripts/${storyboard.episode}/beats.json`;
   const scriptDoc = readJson(path.join(root, scriptRel));
+  const scriptBeats = Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats;
   const itemNumbers = legacyItemNumbers(readItemStructure({
-    beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats,
+    beats: scriptBeats,
     source: scriptRel,
   })).sort((a, b) => b - a);
   if (!itemNumbers.length) {
@@ -460,6 +461,24 @@ function qualificationFixtureStoryboard({root, scaffold, policy}) {
   if (style?.id !== styleId) throw new Error("Build-1 qualification S21 style profile identity does not match the storyboard scaffold");
   const safeTreatment = ["detail-push", "lateral-drift", "crop-reveal"].find(value => allowed.includes(value));
   if (!safeTreatment) throw new Error("Build-1 qualification S21 active style profile has no deterministic non-special still treatment");
+  const qualificationDesignedSceneCopyByRole = Object.freeze({
+    hook: {cardHeadline: "Start with what is visible", cardClaim: "The opening view is a visual check, not a claim beyond the scene."},
+    item: {cardHeadline: "Check the visible evidence", cardClaim: "Use only the details that the scene itself can support."},
+    "item-detail": {cardHeadline: "Inspect the context closely", cardClaim: "Keep the interpretation tied to details that are actually visible."},
+    recap: {cardHeadline: "Review the evidence together", cardClaim: "Compare only the details that were shown before drawing a conclusion."},
+    outro: {cardHeadline: "Keep the conclusion bounded", cardClaim: "End with the evidence still limited to what the viewer could verify."},
+  });
+  const scriptBeatById = new Map((Array.isArray(scriptBeats) ? scriptBeats : []).map(beat => [String(beat?.id || ""), beat]));
+  const viewerText = value => String(value || "").replace(/\s+/g, " ").trim().toLowerCase();
+  const completeDesignedSceneCopy = (media, beat) => {
+    if (!media || typeof media !== "object" || media.sourceType !== "designed-scene") return;
+    const forbidden = new Set([viewerText(beat?.cue), viewerText(beat?.visual_intent)].filter(Boolean));
+    const role = String(scriptBeatById.get(String(beat?.scriptBeatId || ""))?.role || "").trim();
+    const authored = qualificationDesignedSceneCopyByRole[role];
+    if (!authored) throw new Error(`Build-1 qualification S21 has no source-authored designed-scene copy for script role ${role || "(missing)"}`);
+    if (!hasSubstance(media.cardHeadline) || forbidden.has(viewerText(media.cardHeadline))) media.cardHeadline = authored.cardHeadline;
+    if (!hasSubstance(media.cardClaim) || forbidden.has(viewerText(media.cardClaim))) media.cardClaim = authored.cardClaim;
+  };
   const normalizeMedia = media => {
     if (!media || typeof media !== "object") return;
     const isImage = media.mediaType === "image" || /\.(?:png|jpe?g|webp|gif|svg)$/i.test(String(media.file || ""));
@@ -468,8 +487,12 @@ function qualificationFixtureStoryboard({root, scaffold, policy}) {
     media.motionRationale = `Synthetic Build-1 qualification fixture uses ${safeTreatment}, an allowed treatment in style profile ${styleId}; production creative judgment is not inferred.`;
   };
   for (const beat of storyboard.beats || []) {
+    completeDesignedSceneCopy(beat?.media, beat);
     normalizeMedia(beat?.media);
-    for (const segment of beat?.segments || []) normalizeMedia(segment?.media);
+    for (const segment of beat?.segments || []) {
+      completeDesignedSceneCopy(segment?.media, beat);
+      normalizeMedia(segment?.media);
+    }
   }
   const duration = Number(storyboard.durationSec);
   if (!Number.isFinite(duration) || duration <= 0) throw new Error("Build-1 qualification S21 requires a positive storyboard duration before editorial fixture authoring");

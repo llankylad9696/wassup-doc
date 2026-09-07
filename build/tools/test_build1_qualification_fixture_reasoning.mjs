@@ -357,6 +357,52 @@ const withoutFixtureMotion = value => {
 assert.deepEqual(withoutFixtureMotion({beats: storyboardRevision.storyboard.beats}), withoutFixtureMotion({beats: rawStoryboardScaffold.beats}), "qualification S21 may change only invalid motionTreatment/motionRationale; allocation, file, artifact, selection, timing, lineage, and segment bindings stay byte-semantic exact");
 assert(storyboardRevision.storyboard.beats.every(row => row.media.motionTreatment === "detail-push"), "qualification S21 must replace a scaffold treatment that is illegal for the active style profile with a valid deterministic fixture treatment");
 assert.equal(storyboardRevision.storyboard.beats[0].segments[0].media.motionTreatment, "detail-push", "qualification S21 normalizes invalid segment-media treatment without changing segment binding");
+const exactStoryboardScaffoldBytes = fs.readFileSync(storyboardScaffold);
+const designedSceneScaffold = JSON.parse(exactStoryboardScaffoldBytes.toString("utf8"));
+designedSceneScaffold.beats[1] = {
+  ...designedSceneScaffold.beats[1],
+  cue: "a tin of canned tuna on a shelf",
+  visual_intent: "a tin of canned tuna on a shelf",
+  media: {
+    source: "own",
+    allocationId: designedSceneScaffold.beats[1].media.allocationId,
+    mediaType: "designed",
+    timelineStartSec: designedSceneScaffold.beats[1].timelineStartSec,
+    timelineEndSec: designedSceneScaffold.beats[1].timelineEndSec,
+    rationale: "No sourced fixture media is used for this deterministic designed-scene regression path.",
+    sourceType: "designed-scene",
+    designRationale: "Use a native designed scene for the exact qualification beat without presenting source metadata as viewer copy.",
+  },
+};
+putJson("build/storyboard/outer_supervisor_scaffold.json", designedSceneScaffold);
+const designedSceneEvidence = s21Evidence.map(row => row.path === "build/storyboard/outer_supervisor_scaffold.json" ? {...row, sha256: hash(storyboardScaffold)} : row);
+const designedSceneResult = build1QualificationFixtureReasoningResult({
+  root, env,
+  task: {...base, stage: "S21", workflowStep: "author-storyboard-revision", allowedArtifacts: ["build/storyboard/outer_supervisor_revision.json"], inputEvidence: designedSceneEvidence},
+});
+const designedSceneRevision = JSON.parse(designedSceneResult.proposal.artifacts[0].content);
+const designedSceneMedia = designedSceneRevision.storyboard.beats[1].media;
+assert(hasSubstance(designedSceneMedia.cardHeadline), "qualification S21 must author substantive viewer-safe cardHeadline for every designed-scene beat");
+assert(hasSubstance(designedSceneMedia.cardClaim), "qualification S21 must author substantive viewer-safe cardClaim for every designed-scene beat");
+assert.equal(designedSceneMedia.cardHeadline, "Check the visible evidence", "qualification S21 designed-scene copy is an explicit source-authored role fixture, not generated from metadata");
+assert.equal(designedSceneMedia.cardClaim, "Use only the details that the scene itself can support.", "qualification S21 designed-scene claim is an explicit source-authored role fixture");
+assert.notEqual(designedSceneMedia.cardHeadline, designedSceneRevision.storyboard.beats[1].cue, "designed-scene cardHeadline must never fall back to review-visible cue metadata");
+assert.notEqual(designedSceneMedia.cardClaim, designedSceneRevision.storyboard.beats[1].visual_intent, "designed-scene cardClaim must never copy review-visible visual_intent metadata");
+designedSceneScaffold.beats[1].media.cardHeadline = "Already authored evidence card";
+designedSceneScaffold.beats[1].media.cardClaim = "Already authored viewer copy remains byte-semantic exact.";
+putJson("build/storyboard/outer_supervisor_scaffold.json", designedSceneScaffold);
+const authoredCopyEvidence = s21Evidence.map(row => row.path === "build/storyboard/outer_supervisor_scaffold.json" ? {...row, sha256: hash(storyboardScaffold)} : row);
+const authoredCopyResult = build1QualificationFixtureReasoningResult({
+  root, env,
+  task: {...base, stage: "S21", workflowStep: "author-storyboard-revision", allowedArtifacts: ["build/storyboard/outer_supervisor_revision.json"], inputEvidence: authoredCopyEvidence},
+});
+const authoredCopyMedia = JSON.parse(authoredCopyResult.proposal.artifacts[0].content).storyboard.beats[1].media;
+assert.equal(authoredCopyMedia.cardHeadline, "Already authored evidence card", "qualification S21 preserves an already-authored designed-scene headline exactly");
+assert.equal(authoredCopyMedia.cardClaim, "Already authored viewer copy remains byte-semantic exact.", "qualification S21 preserves an already-authored designed-scene claim exactly");
+fs.writeFileSync(storyboardScaffold, exactStoryboardScaffoldBytes);
+const genSource = fs.readFileSync(path.join(process.cwd(), "build", "gen.mjs"), "utf8");
+assert.match(genSource, /missing authored cardHeadline; refusing raw cue fallback/, "renderer must fail closed when designed-scene viewer copy is absent");
+assert.doesNotMatch(genSource, /const bodyHtml = cardHeadline[\s\S]{0,1400}?esc\(cue\)/, "renderer must never reintroduce the raw designed-scene cue as viewer text");
 assert(Array.isArray(storyboardRevision.storyboard.editorialScenes) && storyboardRevision.storyboard.editorialScenes.length > 0, "qualification S21 must materialize a complete synthetic editorial layer rather than promoting the pre-authoring scaffold");
 assert.deepEqual(validateEditorialScenes({doc: storyboardRevision.storyboard, stage: "final", policy: JSON.parse(fs.readFileSync(path.join(root, "build/config/storyboard_intelligence.json"), "utf8")).editorialScenes, contract: editorialContract, durationSec: storyboardRevision.storyboard.durationSec, continuity: 0.05, hasSubstance, expectedItemNumbers: [2, 1]}), [], "qualification S21 fixture editorial layer must satisfy the unchanged final storyboard contract for the real non-empty qualification item set");
 const itemScenes = storyboardRevision.storyboard.editorialScenes.filter(scene => scene.kind === "item");
