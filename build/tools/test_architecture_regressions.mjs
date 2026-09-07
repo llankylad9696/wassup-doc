@@ -581,6 +581,12 @@ assert(/finalItemEndSeed/.test(producerSource) && /FIELD OWNERSHIP BLOCKER: fina
 assert(!genSource.includes('const imgUrl = `assets/${it.img}`'), "gen.mjs must not double-prefix canonical ITEMS.img asset paths");
 assert(!genSource.includes('const imgUrl2 = `assets/${it.img}`'), "gen.mjs alternate item renderer must not double-prefix canonical ITEMS.img asset paths");
 assert(/canonicalItemAssetUrl/.test(genSource) && /must be one canonical repo-relative assets\/\.\.\. path; refusing prefix repair/.test(genSource), "gen.mjs item images must fail closed on malformed/noncanonical asset paths instead of silently rewriting them");
+const legacyDataContract = JSON.parse(read("build/config/legacy_data_contract.json"));
+for (const key of ["sub", "org", "orgDetail"]) {
+  assert.equal(legacyDataContract.exports.ITEMS.fields[key].renderRequired, false, `ITEMS.${key} must remain optional under the frozen ownership contract`);
+}
+assert(/const itemSubHtml = hasRenderableItemText\(it\.sub\) \?/.test(genSource), "gen.mjs must conditionally emit optional ITEMS.sub instead of leaking undefined viewer text");
+assert(/const itemSourceHtml = hasRenderableItemText\(it\.org\) \|\| hasRenderableItemText\(it\.orgDetail\)/.test(genSource), "gen.mjs must conditionally emit optional ITEMS.org/orgDetail instead of leaking undefined viewer text");
 const snapReportWriters = [];
 const collectMjs = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
   const file = path.join(dir, entry.name);

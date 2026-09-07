@@ -811,6 +811,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 
 // ---------- helpers to emit a card-host + collect timeline JS ----------
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+const hasRenderableItemText = value => typeof value === "string" && value.trim().length > 0;
 
 const DESIGNED_HOLD_MAX = 12; // stays comfortably under audit_layout.mjs's 14s soft-WARN; module-scope so it's initialized before any per-chapter branch (e.g. ch0_intro's hook cards) can call emitDesignedCard
 
@@ -1624,6 +1625,10 @@ export function buildChapter(ch){
     const titleSize = it.name.length > 34 ? 52 : it.name.length > 24 ? 62 : 76;
     const storeText = it.store ? `STORE IT${it.store}` : "";
     const storeSize = storeText.length > 60 ? 24 : storeText.length > 45 ? 27 : 30;
+    const itemSubHtml = hasRenderableItemText(it.sub) ? `<div class="tko-sub">${esc(it.sub)}</div>` : "";
+    const itemSourceHtml = hasRenderableItemText(it.org) || hasRenderableItemText(it.orgDetail)
+      ? `<div class="tko-src" data-el="src"><span class="badge">SOURCE</span> ${[it.org, it.orgDetail].filter(hasRenderableItemText).map(esc).join(" — ")}</div>`
+      : "";
     const h=host(`tko${it.n}`, rel(winStart), holdA, {l:0,t:0,w:1920,h:1080}, `
       <div class="card" data-card-id="tko${it.n}"><div class="itemtko full clipwipe" data-el="bg">
         <div class="tko-wash"></div>
@@ -1632,15 +1637,13 @@ export function buildChapter(ch){
         <div class="tko-name" data-el="name">
           ${it.logo ? `<img class="tko-logo" src="assets/${esc(it.logo)}" alt="">` : ""}
           <div class="tko-title" style="font-size:${titleSize}px">${esc(it.name)}</div>
-          <div class="tko-sub">${esc(it.sub)}</div>
+          ${itemSubHtml}
         </div>
         ${hasStat ? `<div class="tko-stat" data-el="stat">
           <div class="num"><span class="pre">${esc(st.prefix||"")}</span><span data-el="statn">0</span><span class="suf">${esc(st.suffix||"")}</span></div>
           <div class="lbl">${esc(st.label)}</div>
         </div>` : it.store ? `<div class="tko-store" data-el="store" style="font-size:${storeSize}px"><b>STORE IT</b>${esc(it.store)}</div>` : ""}
-        <div class="tko-src" data-el="src">
-          <span class="badge">SOURCE</span> ${esc(it.org)} — ${esc(it.orgDetail)}
-        </div>
+        ${itemSourceHtml}
       </div></div>`);
     // BUG FIX (correction pass 2026-07-11): this block never animated the host's own opacity
     // from 0→1 — only a fade-OUT existed. The host's inline style starts at opacity:0 (see
