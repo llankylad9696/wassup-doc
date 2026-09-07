@@ -290,19 +290,35 @@ function checkpointMismatch(stored, current) {
   return null;
 }
 
-function durableWorkflowCompletionPrecedes(store, targetOrderId, successorOrderId) {
+function completionAtForCheckpointAdoption(store, order) {
+  const at = text(order?.updatedAt);
+  if (!Number.isFinite(Date.parse(at))) return null;
+  const matches = (Array.isArray(store?.history) ? store.history : [])
+    .filter(row => row?.event === "completed" && text(row?.orderId) === text(order?.id)
+      && text(row?.status) === "completed" && text(row?.at) === at);
+  return matches.length === 1 ? at : null;
+}
+
+function boundWorkflowCompletion(store, orderId, checkpoint) {
+  const completionAt = text(checkpoint?.completionAt), adoptionAt = text(checkpoint?.capturedAt);
+  const completionMs = Date.parse(completionAt), adoptionMs = Date.parse(adoptionAt);
+  if (!Number.isFinite(completionMs) || !Number.isFinite(adoptionMs) || completionMs >= adoptionMs) return null;
   const rows = Array.isArray(store?.history) ? store.history : [];
-  const completions = (orderId) => rows
-    .map((row, index) => ({row, index}))
-    .filter(({row}) => row?.event === "completed" && text(row?.orderId) === text(orderId) && text(row?.status) === "completed");
-  const target = completions(targetOrderId), successor = completions(successorOrderId);
-  // An older replay of the same order id makes causal attribution ambiguous. Fail closed rather
-  // than choosing a convenient historical completion.
-  if (target.length !== 1 || successor.length !== 1) return false;
-  const targetAt = Date.parse(text(target[0].row?.at));
-  const successorAt = Date.parse(text(successor[0].row?.at));
-  if (!Number.isFinite(targetAt) || !Number.isFinite(successorAt)) return false;
-  return target[0].index < successor[0].index && targetAt < successorAt;
+  const completion = rows.map((row, index) => ({row, index})).filter(({row}) =>
+    row?.event === "completed" && text(row?.orderId) === text(orderId) && text(row?.status) === "completed" && text(row?.at) === completionAt);
+  const adoption = rows.map((row, index) => ({row, index})).filter(({row}) =>
+    row?.event === "workflow-checkpoint-adopted" && text(row?.orderId) === text(orderId) && text(row?.at) === adoptionAt);
+  if (completion.length !== 1 || adoption.length !== 1 || completion[0].index >= adoption[0].index) return null;
+  if (rows.slice(completion[0].index + 1, adoption[0].index).some(row =>
+    row?.event === "completed" && text(row?.orderId) === text(orderId) && text(row?.status) === "completed")) return null;
+  return {index: completion[0].index, at: completionMs};
+}
+
+function durableWorkflowCompletionPrecedes(store, targetOrderId, successorOrderId, targetCheckpoint, successorCheckpoint) {
+  const target = boundWorkflowCompletion(store, targetOrderId, targetCheckpoint);
+  const successor = boundWorkflowCompletion(store, successorOrderId, successorCheckpoint);
+  if (!target || !successor) return false;
+  return target.index < successor.index && target.at < successor.at;
 }
 function checkpointSupersededByCurrentFeedbackReissue({root, store, map, episode, order, stage, step, stored, current, mismatch}) {
   // Only output-byte drift may be superseded. Contract/input/path drift remains ordinary fail-closed
@@ -348,7 +364,7 @@ function checkpointSupersededByCurrentFeedbackReissue({root, store, map, episode
     if (!Number.isFinite(successorCapturedAt) || successorCapturedAt === targetCapturedAt) continue;
     if (successorCapturedAt < targetCapturedAt) {
       if (text(stored?.adoption) !== "bounded-existing-completion" || text(successorStored?.adoption) !== "bounded-existing-completion") continue;
-      if (!durableWorkflowCompletionPrecedes(store, order.id, candidate.id)) continue;
+      if (!durableWorkflowCompletionPrecedes(store, order.id, candidate.id, stored, successorStored)) continue;
     }
 
     // The successor may own additional stage evidence, but every explicitly reissued target output
@@ -468,7 +484,8 @@ function processStore({root, store, map, episode, mutate}) {
       if (!state.ok) continue;
       const capturedAt = new Date().toISOString();
       order.result = order.result && typeof order.result === "object" && !Array.isArray(order.result) ? order.result : {value: order.result};
-      order.result.workflowCheckpoint = {...state.checkpoint, capturedAt, adoption: "bounded-existing-completion"};
+      const completionAt = completionAtForCheckpointAdoption(store, order);
+      order.result.workflowCheckpoint = {...state.checkpoint, capturedAt, adoption: "bounded-existing-completion", ...(completionAt ? {completionAt} : {})};
       order.updatedAt = capturedAt;
       store.history.push({at: capturedAt, event: "workflow-checkpoint-adopted", orderId: order.id, stage: order.stage, stepId: order.inputs?.stepId});
       report.adopted.push(order.id);

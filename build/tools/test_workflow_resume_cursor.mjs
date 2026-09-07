@@ -416,19 +416,29 @@ const writeStore = (root, episode, jobId, orders) => {
   try {
     write(root,summary,"semantic-review-required v1\n");
     write(root,identity,`${JSON.stringify({episode,stage:"S25",generation:1})}\n`);
+    let store=JSON.parse(fs.readFileSync(storeFile,"utf8"));
+    store.history.push({at:store.orders[s25.id].updatedAt,event:"completed",orderId:s25.id,status:"completed",owner:"fixture-s25-live"});
+    fs.writeFileSync(storeFile,`${JSON.stringify(store,null,2)}\n`);
     assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot,mutate:true}).adopted,[s25.id]);
+    store=JSON.parse(fs.readFileSync(storeFile,"utf8"));
+    assert.equal(store.orders[s25.id].result.workflowCheckpoint.completionAt,"2026-08-25T00:01:00.000Z","checkpoint adoption binds the exact durable completion generation");
 
     write(root,summary,"fresh-final-pass v2\n");
     write(root,identity,`${JSON.stringify({episode,stage:"S25",generation:2})}\n`);
-    let store=JSON.parse(fs.readFileSync(storeFile,"utf8"));
+    store=JSON.parse(fs.readFileSync(storeFile,"utf8"));
     store.orders[s27.id].status="completed";store.orders[s27.id].attempts=1;store.orders[s27.id].result={value:{ok:true},evidence:[]};
+    store.orders[s27.id].updatedAt="2026-08-25T00:02:00.000Z";
+    store.history.push({at:store.orders[s27.id].updatedAt,event:"completed",orderId:s27.id,status:"completed",owner:"fixture-s27-live"});
     fs.writeFileSync(storeFile,`${JSON.stringify(store,null,2)}\n`);
     const sealed=reconcileWorkflowResumeCursor({root,snapshot,mutate:true});
     assert.deepEqual(sealed.invalidated,[]);assert.deepEqual(sealed.adopted,[s27.id]);
     store=JSON.parse(fs.readFileSync(storeFile,"utf8"));
+    assert.equal(store.orders[s27.id].result.workflowCheckpoint.completionAt,"2026-08-25T00:02:00.000Z","successor adoption binds its own exact durable completion generation");
 
     const targetCheckpoint=store.orders[s25.id].result.workflowCheckpoint;
     const successorCheckpoint=store.orders[s27.id].result.workflowCheckpoint;
+    targetCheckpoint.completionAt="2026-09-07T00:01:00.000Z";
+    successorCheckpoint.completionAt="2026-09-07T00:02:00.000Z";
     targetCheckpoint.capturedAt="2026-09-07T00:04:00.000Z";
     successorCheckpoint.capturedAt="2026-09-07T00:03:00.000Z";
     store.orders[s25.id].updatedAt=targetCheckpoint.capturedAt;
@@ -445,7 +455,41 @@ const writeStore = (root, episode, jobId, orders) => {
     assert.deepEqual(current.invalidated,[],"durable target-before-successor completion history must override inverted bounded checkpoint-adoption chronology");
     assert.deepEqual(current.cascaded,[],"the exact pre-existing S27 return checkpoint remains reusable");
     assert.equal(current.valid,2);
+
+    const replayedGeneration=structuredClone(store);
+    replayedGeneration.orders[s25.id].result.workflowCheckpoint.completionAt="2026-09-07T00:01:00.000Z";
+    replayedGeneration.orders[s27.id].result.workflowCheckpoint.completionAt="2026-09-07T00:02:00.000Z";
+    replayedGeneration.history.unshift(
+      {at:"2026-09-06T23:58:00.000Z",event:"completed",orderId:s25.id,status:"completed",owner:"fixture-s25-prior"},
+      {at:"2026-09-06T23:59:00.000Z",event:"completed",orderId:s27.id,status:"completed",owner:"fixture-s27-prior"},
+    );
+    fs.writeFileSync(storeFile,`${JSON.stringify(replayedGeneration,null,2)}\n`);
+    const replayedCurrent=reconcileWorkflowResumeCursor({root,snapshot,mutate:false});
+    assert.deepEqual(replayedCurrent.invalidated,[],"older completion cycles for the same stable workflow order ids must not make the current checkpoint generation ambiguous");
+    assert.deepEqual(replayedCurrent.cascaded,[],"current-generation completion binding keeps the exact feedback successor reusable after stable-id replay");
+
     const productionShape=structuredClone(store);
+
+    const missingCompletionBinding=structuredClone(productionShape);
+    delete missingCompletionBinding.orders[s27.id].result.workflowCheckpoint.completionAt;
+    fs.writeFileSync(storeFile,`${JSON.stringify(missingCompletionBinding,null,2)}\n`);
+    assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot,mutate:false}).invalidated,[s25.id],"inverted adoption chronology requires an exact current-generation completion binding on both checkpoints");
+
+    const staleGenerationBinding=structuredClone(productionShape);
+    staleGenerationBinding.history.unshift({at:"2026-09-06T23:57:00.000Z",event:"completed",orderId:s25.id,status:"completed",owner:"fixture-s25-old-generation"});
+    staleGenerationBinding.orders[s25.id].result.workflowCheckpoint.completionAt="2026-09-06T23:57:00.000Z";
+    fs.writeFileSync(storeFile,`${JSON.stringify(staleGenerationBinding,null,2)}\n`);
+    assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot,mutate:false}).invalidated,[s25.id],"a checkpoint cannot bind an older completion when a later completion of the same stable order id occurred before adoption");
+
+    const duplicateBoundCompletion=structuredClone(productionShape);
+    duplicateBoundCompletion.history.splice(1,0,{at:productionShape.orders[s25.id].result.workflowCheckpoint.completionAt,event:"completed",orderId:s25.id,status:"completed",owner:"fixture-s25-duplicate-bound"});
+    fs.writeFileSync(storeFile,`${JSON.stringify(duplicateBoundCompletion,null,2)}\n`);
+    assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot,mutate:false}).invalidated,[s25.id],"duplicate rows for the exact bound completion timestamp remain ambiguous and fail closed");
+
+    const missingAdoptionEvent=structuredClone(productionShape);
+    missingAdoptionEvent.history=missingAdoptionEvent.history.filter(row=>!(row.event==="workflow-checkpoint-adopted"&&row.orderId===s27.id&&row.at===missingAdoptionEvent.orders[s27.id].result.workflowCheckpoint.capturedAt));
+    fs.writeFileSync(storeFile,`${JSON.stringify(missingAdoptionEvent,null,2)}\n`);
+    assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot,mutate:false}).invalidated,[s25.id],"completion-generation chronology requires the checkpoint's exact durable adoption event");
 
     const equalAdoption=structuredClone(productionShape);
     equalAdoption.orders[s25.id].result.workflowCheckpoint.capturedAt=equalAdoption.orders[s27.id].result.workflowCheckpoint.capturedAt;
