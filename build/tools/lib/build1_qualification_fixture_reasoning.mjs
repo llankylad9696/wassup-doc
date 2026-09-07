@@ -348,17 +348,25 @@ export function qualificationFixtureGlobalPlacements({duration, beats = [], slot
     }
     placements.set(slot, {start: boundedStart, end: boundedEnd});
   };
-  const pack = (phaseBounds, slots, {reserveStart = 0} = {}) => {
+  const pack = (phaseBounds, slots, {reserveStart = 0, windowSecBySlot = {}} = {}) => {
     if (!slots.length) return;
     const first = phaseBounds.start + reserveStart;
     const gapBudget = Math.max(0, slots.length - 1) * GAP_SEC;
-    const availableForWindows = phaseBounds.end - first - gapBudget;
-    const windowSec = Math.min(MAX_WINDOW_SEC, availableForWindows / slots.length);
-    if (!Number.isFinite(windowSec) || windowSec < MIN_WINDOW_SEC) {
+    const fixedWindowBudget = slots.reduce((sum, slot) => sum + (Number(windowSecBySlot?.[slot]) || 0), 0);
+    const flexibleSlots = slots.filter(slot => !(Number(windowSecBySlot?.[slot]) > 0));
+    const availableForFlexibleWindows = phaseBounds.end - first - gapBudget - fixedWindowBudget;
+    const flexibleWindowSec = flexibleSlots.length
+      ? Math.min(MAX_WINDOW_SEC, availableForFlexibleWindows / flexibleSlots.length)
+      : 0;
+    if (flexibleSlots.length && (!Number.isFinite(flexibleWindowSec) || flexibleWindowSec < MIN_WINDOW_SEC)) {
       throw new Error(`Build-1 qualification S21 semantic phase has insufficient deterministic space for ${slots.join(", ")}`);
     }
     let cursor = first;
     for (const slot of slots) {
+      const windowSec = Number(windowSecBySlot?.[slot]) > 0 ? Number(windowSecBySlot[slot]) : flexibleWindowSec;
+      if (!Number.isFinite(windowSec) || windowSec < MIN_WINDOW_SEC || cursor + windowSec > phaseBounds.end + 1e-6) {
+        throw new Error(`Build-1 qualification S21 semantic placement for ${slot} cannot satisfy its required deterministic window inside the semantic phase`);
+      }
       putWindow(slot, cursor, cursor + windowSec);
       cursor += windowSec + GAP_SEC;
     }
@@ -374,7 +382,21 @@ export function qualificationFixtureGlobalPlacements({duration, beats = [], slot
   // window from authored 0.30s -> 0.40s (and therefore 0.32s -> 0.40s after 25fps quantization)
   // without changing the renderer, the keep-out threshold, or any production placement policy.
   const HEAD_BRAND_WASH_RESERVE_SEC = 0.10;
-  pack(hook, ["title", "hookStat", "promises"].filter(slot => specBySlot.has(slot)), {reserveStart: HEAD_BRAND_WASH_RESERVE_SEC});
+  // The fixture's source-authored hookStat copy is 56 visible characters. audit_readability.mjs
+  // therefore requires 5.9s, with its existing 0.5s quantization tolerance allowing a 5.4s
+  // rendered window. Keep this qualification-only duration explicit and regression-bound; do not
+  // alter the readability constants or production timing policy to make the fixture pass.
+  const HOOKSTAT_READABLE_WINDOW_SEC = 5.40;
+  const hookSlots = ["title", "hookStat", "promises"].filter(slot => specBySlot.has(slot));
+  const hookGapBudget = Math.max(0, hookSlots.length - 1) * GAP_SEC;
+  const otherHookSlots = hookSlots.filter(slot => slot !== "hookStat").length;
+  const hookReadableWindowFits = hookSlots.includes("hookStat") &&
+    hook.end - (hook.start + HEAD_BRAND_WASH_RESERVE_SEC) - hookGapBudget >=
+      HOOKSTAT_READABLE_WINDOW_SEC + otherHookSlots * MIN_WINDOW_SEC;
+  pack(hook, hookSlots, {
+    reserveStart: HEAD_BRAND_WASH_RESERVE_SEC,
+    windowSecBySlot: hookReadableWindowFits ? {hookStat: HOOKSTAT_READABLE_WINDOW_SEC} : {},
+  });
   pack(recap, ["commentQ", "midLikeCTA"].filter(slot => specBySlot.has(slot)));
   const OUTRO_EVIDENCE_RESERVE_SEC = 0.25;
   const closeLeadSlots = ["summary", "disclaimer", "prescription"].filter(slot => specBySlot.has(slot));
