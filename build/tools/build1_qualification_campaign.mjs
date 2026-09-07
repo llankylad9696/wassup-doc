@@ -316,6 +316,36 @@ export function resolveQualificationPreflightContext({ root = ROOT, env = proces
   };
 }
 
+export function resolveQualificationItemNameAuthority({ root = ROOT, env = process.env } = {}) {
+  const context = resolveQualificationPreflightContext({ root, env });
+  if (!context) return null;
+  const scenarioFile = path.resolve(root, ...context.scenario.split("/"));
+  const manifestFile = path.resolve(root, "build", "fixtures", `${context.canonicalEpisode}_manifest.json`);
+  const scenario = readJson(scenarioFile);
+  const manifest = readJson(manifestFile);
+  const scenarioRows = Array.isArray(scenario?.items) ? scenario.items.map(row => ({
+    n: Number(row?.n),
+    name: typeof row?.name === "string" ? row.name.trim() : "",
+    cue: typeof row?.cue === "string" ? row.cue.trim() : "",
+  })) : [];
+  const manifestRows = Array.isArray(manifest?.expectedCues) ? manifest.expectedCues.map(row => ({
+    n: Number(row?.n),
+    name: typeof row?.name === "string" ? row.name.trim() : "",
+    cue: typeof row?.cue === "string" ? row.cue.trim() : "",
+  })) : [];
+  if (!scenarioRows.length || scenarioRows.some(row => !Number.isInteger(row.n) || row.n <= 0 || !row.name || !row.cue)) {
+    throw new Error("Build-1 qualification scenario has no complete authored item display-name authority");
+  }
+  if (JSON.stringify(manifestRows) !== JSON.stringify(scenarioRows)) {
+    throw new Error("Build-1 qualification fixture manifest expectedCues do not exactly match the bound scenario item display names/cues");
+  }
+  return {
+    kind: "build1-qualification-fixture-manifest",
+    canonicalEpisode: context.canonicalEpisode,
+    rows: scenarioRows.map(({ n, name }) => ({ n, name })),
+  };
+}
+
 export function qualificationNoEgressEnvironment({ root = ROOT, env = process.env, allowLoopback = true } = {}) {
   const context = resolveQualificationPreflightContext({ root, env });
   if (!context) return { active: false, context: null, env: { ...env }, guardFile: null };

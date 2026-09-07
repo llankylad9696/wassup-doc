@@ -67,6 +67,27 @@ assert.throws(
   /accepted media selection file disagrees with locked storyboard visual beat/,
   "ITEMS.img must fail closed when the accepted history-manifest file differs from the locked storyboard file for the resolved visual beat",
 );
+assert.deepEqual(doc.items.map((item) => item.name), ["Three", "Two"], "ordinary production ITEMS.name must remain the authoritative entity subject when no qualification display-name authority is present");
+const qualificationCopy = input(true);
+qualificationCopy.entities[1].subject = "a tin of canned tuna on a shelf";
+qualificationCopy.itemNameAuthority = {
+  kind: "build1-qualification-fixture-manifest",
+  canonicalEpisode: qualificationCopy.episode,
+  rows: [{n: 3, name: "scene observation"}, {n: 2, name: "evidence context"}],
+};
+const qualificationCopyDoc = produceRenderInput(qualificationCopy);
+assert.deepEqual(qualificationCopyDoc.items.map((item) => item.name), ["scene observation", "evidence context"], "qualification render input must use fixture-authored item display names instead of internal media-search subjects");
+assert.deepEqual(qualificationCopyDoc.recap.map((item) => item.name), ["scene observation", "evidence context"], "qualification recap must inherit the same fixture-authored display names and never repeat internal media-search subjects");
+assert(!JSON.stringify(qualificationCopyDoc).includes("a tin of canned tuna on a shelf"), "the exact S24 metadata-leak phrase must not reach qualification render-input viewer copy");
+const foreignQualificationCopy = structuredClone(qualificationCopy);
+foreignQualificationCopy.itemNameAuthority.canonicalEpisode = "EP999";
+assert.throws(() => produceRenderInput(foreignQualificationCopy), /qualification item-name authority is malformed, foreign, or outside the exact canonical episode/, "qualification display-copy authority must be bound to the exact canonical episode");
+const partialQualificationCopy = structuredClone(qualificationCopy);
+partialQualificationCopy.itemNameAuthority.rows.pop();
+assert.throws(() => produceRenderInput(partialQualificationCopy), /does not cover the exact structural item set/, "qualification display-copy authority must cover every structural item exactly once");
+const duplicateQualificationCopy = structuredClone(qualificationCopy);
+duplicateQualificationCopy.itemNameAuthority.rows.push({n: 2, name: "duplicate"});
+assert.throws(() => produceRenderInput(duplicateQualificationCopy), /contains a duplicate item/, "qualification display-copy authority must reject duplicate item rows instead of last-wins resolution");
 assert.deepEqual(doc.items.map((item) => item.n), [3, 2], "ITEMS.n must come from explicit itemGroup/displayRank, not opaque ids");
 assert.deepEqual(doc.items.map((item) => item.displayRank), [3, 2], "displayRank remains the semantic display value");
 assert.deepEqual(doc.items.map((item) => item.needsPlate), [true, false], "authored needsPlate booleans must survive producer unchanged");

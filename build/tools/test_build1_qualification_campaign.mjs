@@ -12,6 +12,7 @@ import {
   resolveDeclaredEvidence,
   qualificationModeArgs,
   qualificationNoEgressEnvironment,
+  resolveQualificationItemNameAuthority,
   resolveQualificationPreflightContext,
   runCampaignEpisode,
   validateQualificationTerminalCompletion,
@@ -337,6 +338,7 @@ assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.
         profile: row.profile,
         id: `preflight-scenario-${index + 1}`,
         narration: [{ text: `synthetic preflight script for row ${index + 1}` }],
+        items: [{ n: 1, name: `synthetic display label ${index + 1}`, cue: `synthetic cue ${index + 1}` }],
         media: [{id:"a"},{id:"b"},{id:"c"}],
       };
       const scenarioFile = write(row.scenario, scenario);
@@ -377,6 +379,7 @@ assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.
       });
       const manifestFile = write(`build/fixtures/${episode}_manifest.json`, {
         episode, specId: scenario.id, specSha256: scenarioHash, mediaDir: fixtureMediaDir,
+        expectedCues: scenario.items.map(item => ({ n: item.n, name: item.name, cue: item.cue, expectedAnnounceSec: 0 })),
       });
       write("build/production_mode.json", { mode: "codex-only", episode });
       const receipt = {
@@ -410,6 +413,11 @@ assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.
       assert.equal(context.providerRoute, "fixture-local");
       assert.equal(context.canonicalEpisode, episode);
       assert.equal(context.scenario, row.scenario);
+      assert.deepEqual(resolveQualificationItemNameAuthority({ root: qroot, env }), {
+        kind: "build1-qualification-fixture-manifest",
+        canonicalEpisode: episode,
+        rows: [{ n: 1, name: `synthetic display label ${index + 1}` }],
+      }, "qualification display-name authority must come from exact scenario rows cross-checked against the bound fixture manifest");
       if (index === 0) {
         const guarded = qualificationNoEgressEnvironment({ root: qroot, env, allowLoopback: true });
         assert.equal(guarded.active, true, "exact seeded qualification identity activates the process no-egress guard");
