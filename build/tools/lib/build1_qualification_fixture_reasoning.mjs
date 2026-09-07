@@ -884,7 +884,7 @@ export function build1QualificationFixtureSemanticFrameReviewDraft({
       selections.candidateProducerRunId !== candidates.producerRunId) {
     throw new Error("Build-1 qualification S27 current S15 selection evidence lacks an independent exact-batch reviewer boundary");
   }
-  if (attestation.batchHash !== candidates.batchHash || attestation.candidateFile !== candidatesRel || attestation.selectionFile !== selectionsRel ||
+  if (attestation.batchHash !== candidates.batchHash || norm(attestation.candidateFile) !== candidatesRel || norm(attestation.selectionFile) !== selectionsRel ||
       attestation.candidateFileSha256 !== sha256File(candidatesFile) || attestation.selectionFileSha256 !== sha256File(selectionsFile) ||
       attestation.candidateProducerRunId !== candidates.producerRunId || attestation.draftReviewerRunId !== selections.reviewerRunId ||
       !attestation.reviewerRunId || attestation.reviewerRunId === selections.reviewerRunId || attestation.reviewerRunId === candidates.producerRunId ||
