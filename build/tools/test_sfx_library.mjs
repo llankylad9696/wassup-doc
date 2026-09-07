@@ -16,6 +16,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
+import { qualificationFixtureGlobalPlacements } from "./lib/build1_qualification_fixture_reasoning.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const GEN = path.join(ROOT, "build", "gen.mjs");
@@ -124,9 +125,110 @@ assert.equal(revealCue, "evidence-tick", "the live qualification reveal-stamp ro
 if (/(?:^|\n)\s*sfx\(tlines,\s*at,\s*cue\("reveal-stamp"\)\);/.test(gen)) {
   throw new Error("recap reveal-stamp bypasses the mandatory chapter-stinger keep-out");
 }
-if (!/if\s*\(chapterNonStingerSfxAllowed\(at\)\)\s*sfx\(tlines,\s*at,\s*cue\("reveal-stamp"\)\);/.test(gen)) {
-  fail("recap reveal-stamp must suppress only the redundant non-stinger accent when its exact RECAP timestamp is inside the chapter stinger keep-out");
-}
+assert.doesNotMatch(gen, /recapRevealTimes\.filter\(chapterNonStingerSfxAllowed\)/,
+  "recap punctuation must scan the original ordered timestamps; filtering rejected entries would erase the required dense-run reset boundary");
+
+// Exact b10ae close-queue regression. Reconstruct the current 64.904s/17-beat qualification
+// scaffold, derive every required closing placement through the real S21 allocator, then run a local
+// mirror of gen.mjs's immutable priority/min-gap/later-shift scheduler. This prevents a narrow oracle
+// that merely checks recap siblings while ignoring the prescription/poll/outro/tail cues that make the
+// observed evidence-tick@60.36 failure real.
+const exactQualificationBeats = [
+  ["hook_shot001", "hook", 0, 3.825], ["hook_shot002", "hook", 3.825, 7.65],
+  ["source_pass_shot001", "source_pass", 7.65, 10.925], ["source_pass_shot002", "source_pass", 10.925, 14.2],
+  ["source_detail_shot001", "source_detail", 14.2, 18], ["source_detail_shot002", "source_detail", 18, 21.8],
+  ["context_pass_shot001", "context_pass", 21.8, 25.25], ["context_pass_shot002", "context_pass", 25.25, 28.7],
+  ["context_detail_shot001", "context_detail", 28.7, 32.32], ["context_detail_shot002", "context_detail", 32.32, 35.94],
+  ["contrast_pass_shot001", "contrast_pass", 35.94, 39.565], ["contrast_pass_shot002", "contrast_pass", 39.565, 43.19],
+  ["contrast_detail_shot001", "contrast_detail", 43.19, 49.131], ["contrast_detail_shot002", "contrast_detail", 49.131, 51.47],
+  ["recap_shot001", "recap", 51.47, 57.411], ["recap_shot002", "recap", 57.411, 59.06],
+  ["outro_shot001", "outro", 59.06, 64.904],
+].map(([id, scriptBeatId, timelineStartSec, timelineEndSec]) => ({id, scriptBeatId, timelineStartSec, timelineEndSec}));
+const requiredCloseSpecs = [
+  ...Object.entries(legacyContract.exports.SPECIAL.slots).filter(([, spec]) => spec.required === true).map(([slot, spec]) => ({slot, ...spec})),
+  {slot: "recapWindow", ...legacyContract.exports.SPECIAL.recapWindow},
+];
+const exactPlacements = qualificationFixtureGlobalPlacements({
+  duration: 64.904,
+  beats: exactQualificationBeats,
+  slotSpecs: requiredCloseSpecs,
+  itemCount: 3,
+});
+const exactPlacementBySlot = new Map(requiredCloseSpecs.map((spec, index) => [spec.slot, exactPlacements[index]]));
+const q25 = value => Math.round(Number(value) * 25) / 25;
+const cueAt = (slot, offset) => q25(q25(exactPlacementBySlot.get(slot).start) + offset);
+const recapWindow = exactPlacementBySlot.get("recapWindow");
+const exactRecapTimes = [0, 1, 2].map(index => q25(recapWindow.start + ((recapWindow.end - recapWindow.start) * index / 3)));
+assert.deepEqual(exactRecapTimes, [60.16, 60.36, 60.56], "exact qualification recap punctuation times must reproduce the live S23 cluster");
+const softWhoosh = (lib.cues || []).find(cueRow => cueRow.name === transitionCue);
+assert.equal(softWhoosh?.durationSec, 3.592, "full-close model must use the owned soft-whoosh duration that fixes the tail stinger position");
+const exactDuration = 64.904, exactMinGap = 0.35, exactMaxShift = 0.8;
+const exactCloseQueue = [
+  {id: "tail-stinger", t: q25(exactDuration - softWhoosh.durationSec - 0.05), prio: 3},
+  {id: "summary-transition", t: cueAt("summary", 0.1), prio: 2},
+  {id: "prescription-transition", t: cueAt("prescription", 0.1), prio: 2},
+  {id: "poll2-transition", t: cueAt("poll2", 0.1), prio: 2},
+  {id: "outro-transition", t: cueAt("outro", 0.3), prio: 2},
+  ...exactRecapTimes.map((t, index) => ({id: `recap-${index}`, t, prio: 1})),
+];
+assert.deepEqual(exactCloseQueue.map(({id, t, prio}) => [id, t, prio]), [
+  ["tail-stinger", 61.28, 3], ["summary-transition", 59.44, 2], ["prescription-transition", 60.04, 2],
+  ["poll2-transition", 60.84, 2], ["outro-transition", 61.36, 2],
+  ["recap-0", 60.16, 1], ["recap-1", 60.36, 1], ["recap-2", 60.56, 1],
+], "full-close queue must stay bound to the exact current fixture and renderer timing");
+const scheduleExactClose = queue => {
+  const accepted = [];
+  const clashes = t => accepted.some(row => Math.abs(row.t - t) < exactMinGap);
+  for (const cueRow of [...queue].sort((a, b) => (b.prio - a.prio) || (a.t - b.t))) {
+    if (cueRow.prio < 3 && (cueRow.t < 0.95 || cueRow.t > exactDuration - 0.95)) throw new Error(`keep-out:${cueRow.id}`);
+    let t = cueRow.t;
+    if (clashes(t)) {
+      let shifted = null;
+      for (let delta = 0.05; delta <= exactMaxShift + 1e-9; delta += 0.05) {
+        const candidate = q25(cueRow.t + delta);
+        if (candidate <= exactDuration - 0.95 && !clashes(candidate)) { shifted = candidate; break; }
+      }
+      if (shifted == null) throw new Error(`gen sfx: ${revealCue}@${cueRow.t.toFixed(2)} (ch0_fixture) collides (priority ${cueRow.prio}) and has no legal shift room`);
+      t = shifted;
+    }
+    accepted.push({...cueRow, t});
+  }
+  return accepted.sort((a, b) => a.t - b.t);
+};
+assert.throws(() => scheduleExactClose(exactCloseQueue), /evidence-tick@60\.36 \(ch0_fixture\) collides \(priority 1\) and has no legal shift room/,
+  "raw three-tick recap punctuation must reproduce the authoritative b10ae S23 failure against the full close queue");
+const coalesceRapidPunctuationForOracle = (times, allowed = () => true) => {
+  const heads = [];
+  let previousEligible = null;
+  for (const at of times) {
+    if (!allowed(at)) {
+      previousEligible = null;
+      continue;
+    }
+    if (previousEligible == null || at - previousEligible >= exactMinGap) heads.push(at);
+    previousEligible = at;
+  }
+  return heads;
+};
+const coalescedOracleTimes = coalesceRapidPunctuationForOracle(exactRecapTimes);
+assert.deepEqual(coalescedOracleTimes, [60.16], "rapid transitive recap cluster must coalesce to one retained punctuation cue, not disappear entirely");
+const resetProbeTimes = [1.00, 1.20, 1.40, 1.60].map(q25);
+const resetProbeHeads = coalesceRapidPunctuationForOracle(resetProbeTimes, at => at !== q25(1.40));
+assert.deepEqual(resetProbeHeads, [1.00, 1.60],
+  "a rejected ordered recap timestamp must terminate the current dense run; later eligible punctuation starts a new run even when filtering would have connected across the rejection");
+const coalescedCloseQueue = [
+  ...exactCloseQueue.filter(row => !row.id.startsWith("recap-")),
+  ...coalescedOracleTimes.map((t, index) => ({id: `recap-cluster-${index}`, t, prio: 1})),
+];
+assert.deepEqual(scheduleExactClose(coalescedCloseQueue).map(({id, t}) => [id, t]), [
+  ["summary-transition", 59.44], ["prescription-transition", 60.04], ["recap-cluster-0", 60.4],
+  ["poll2-transition", 60.84], ["tail-stinger", 61.28], ["outro-transition", 61.68],
+], "one retained recap cluster-head cue must make the exact full close queue schedulable without changing scheduler semantics");
+assert.match(gen, /coalesceRapidRecapPunctuation/, "gen.mjs must explicitly coalesce rapid low-priority recap punctuation instead of dropping every dense recap cue");
+assert.match(gen, /for\s*\(const at of times\)[\s\S]*if\s*\(!chapterNonStingerSfxAllowed\(at\)\)\s*\{[\s\S]*previousEligible\s*=\s*null;[\s\S]*continue;/,
+  "recap coalescing must scan original ordered timestamps and explicitly reset the dense run whenever keep-out rejects an entry");
+assert.match(gen, /coalescedRecapPunctuation[\s\S]*sfx\(tlines,\s*at,\s*cue\("reveal-stamp"\),\s*1\)/,
+  "gen.mjs must emit each retained recap cluster head explicitly as priority-1 owned reveal-stamp punctuation");
 
 const rolesToCheck = [...new Set([...staticRoles, ...defaultRoles])];
 if (!rolesToCheck.length) fail("gen.mjs resolves no cue roles at all — the role indirection has been removed or renamed");

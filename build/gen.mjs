@@ -820,6 +820,9 @@ export function buildChapter(ch){
   const { id, start, end } = ch;
   const dur = Q(end - start);
   const rel = (abs) => Q(Math.max(0, abs - start));
+  // Shared spacing authority: recap punctuation coalescing and the hard scheduler below must use
+  // the same immutable gap/shift values. This changes no scheduler policy.
+  const MIN_GAP = 0.35, MAX_SHIFT = 0.8;
   const hosts = [];   // html strings
   const tlines = [];  // timeline js lines
   let z = 10;
@@ -2034,13 +2037,33 @@ export function buildChapter(ch){
      tlines.push(`tl.set('${h.sel}',{opacity:1},${h.e.toFixed(4)});`);
      tlines.push(`tl.fromTo('${h.csel} [data-el="bg"]',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:0.5,ease:'power2.inOut'},${h.e.toFixed(4)});`);
      tlines.push(`tl.from('${h.csel} [data-el="t"]',{y:20,opacity:0,duration:0.5,ease:'power2.out'},${A(h.e+0.3)});`);
-     RECAP.forEach((r,i)=>{ const at=rel(r.t);
+     const recapRevealTimes = RECAP.map(r => rel(r.t));
+     RECAP.forEach((r,i)=>{ const at=recapRevealTimes[i];
        // Shortened from 0.35s (2026-07-20): a default-sampled contrast check timestamp can land
        // mid-fade on whichever recap-item is currently animating in; a shorter window reduces how
        // much of the reveal is spent at partial opacity for any future episode's sample points.
        tlines.push(`tl.fromTo('${h.csel} [data-el="ri${i}"]',{x:-20,opacity:0},{x:0,opacity:1,duration:0.22,ease:'back.out(1.4)'},${A(at)});`);
-       if (chapterNonStingerSfxAllowed(at)) sfx(tlines, at, cue("reveal-stamp"));
      });
+     // Rapid recap rows are one semantic burst. Scan the original ordered Q25 timestamps directly:
+     // a keep-out rejection terminates the current dense run and emits nothing, so a later eligible
+     // timestamp starts a fresh run rather than being connected across an erased rejected entry.
+     // Only consecutive eligible timestamps with delta < MIN_GAP coalesce. Every retained run head
+     // keeps the owned reveal-stamp role and is explicitly priority 1; visual timing never moves.
+     const coalesceRapidRecapPunctuation = times => {
+       const heads = [];
+       let previousEligible = null;
+       for (const at of times) {
+         if (!chapterNonStingerSfxAllowed(at)) {
+           previousEligible = null;
+           continue;
+         }
+         if (previousEligible == null || at - previousEligible >= MIN_GAP) heads.push(at);
+         previousEligible = at;
+       }
+       return heads;
+     };
+     const coalescedRecapPunctuation = coalesceRapidRecapPunctuation(recapRevealTimes);
+     coalescedRecapPunctuation.forEach(at => sfx(tlines, at, cue("reveal-stamp"), 1));
      const out=Q(h.e+h.d-0.45);
      tlines.push(`tl.to('${h.sel}',{opacity:0,duration:0.45,ease:'power2.in'},${out.toFixed(4)});`);
      tlines.push(`tl.set('${h.sel}',{opacity:0},${Q(h.e+h.d).toFixed(4)});`);
@@ -2144,7 +2167,6 @@ export function buildChapter(ch){
   //      fails so the authored cue plan is corrected rather than silently losing an element.
   //   3. STINGER KEEP-OUT: no non-stinger SFX inside the head [0, 0.95] or tail
   //      [dur-0.95, dur] wash windows.
-  const MIN_GAP = 0.35, MAX_SHIFT = 0.8;
   const byPrio = SFX_CLIPS.slice().sort((a,b)=> (b.prio-a.prio) || (a.t-b.t));
   const accepted = [];
   const clashes = (t)=> accepted.some(x=>Math.abs(x.t-t)<MIN_GAP);
