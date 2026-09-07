@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {assertInside} from "./files.mjs";
 import {redactSecrets} from "./secret_redaction.mjs";
+import {workflowOwnedEvidence} from "./stage_evidence_ownership.mjs";
 
 export const WORKFLOW_RESUME_CHECKPOINT_KIND = "workflow-resume-checkpoint-v1";
 export const WORKFLOW_RESUME_MIN_STAGE = 16;
@@ -32,8 +33,8 @@ const OUTPUT_HINTS = Object.freeze({
   "verify-independent-sfx-review": ["assets/audio/sfx/generated_sfx_review_attestation.json"],
   "draft-independent-storyboard-review": ["build/storyboard/outer_supervisor_review.json"],
   "cycle-finalization-lock": ["build/storyboard_cycle_lock.json"],
-  "generate-composition": ["build/render_plan.json"],
-  "slice-episode-before-audit": ["videos/EP###/chapters"],
+  "generate-composition": ["build/render_plan.json", "videos/EP###/chapters/manifest.json"],
+  "slice-episode-before-audit": ["build/chapter_slice_manifest_EP###.json"],
   "run-structural-audit": ["build/audit_pass.json"],
   "guarded-assembly": ["build/RUN_SUMMARY.md", "build/run_summary_identity.json"],
   "independent-semantic-review": ["build/semantic_qa_pass.json"],
@@ -138,8 +139,11 @@ function pathProjection(root, relative) {
   return {kind: "unsupported", unsafe: true};
 }
 
-function projectPaths(root, paths) {
-  return Object.fromEntries([...new Set(paths)].sort().map(relative => [relative, pathProjection(root, relative)]));
+function projectPaths(root, paths, semantic = {}) {
+  return Object.fromEntries([...new Set(paths)].sort().map(relative => {
+    const projected = pathProjection(root, relative), override = semantic?.[relative];
+    return [relative, override && projected.kind === "file" && !projected.unsafe ? override : projected];
+  }));
 }
 
 function stageWorkflow(stage) {
@@ -179,7 +183,8 @@ function declaredPaths(root, stage, step, order, episode) {
   const explicitInputs = Array.isArray(step?.inputs) ? step.inputs : [];
   const explicitOutputs = [step?.artifact, ...(Array.isArray(step?.artifacts) ? step.artifacts : [])].filter(Boolean);
   const args = argumentPaths(root, step?.args, episode);
-  const unsafe=[...args.unsafe];
+  const owned=workflowOwnedEvidence(root,episode,text(step?.id)), scoped=owned!==null;
+  const unsafe=[...args.unsafe,...(scoped&&!owned.ok?[`step-owned-evidence:${owned.reason}`]:[])];
   const normalizeDeclared=(values,label)=>values.map(value=>{
     const normalized=normalizeRepoPath(root,value,episode);
     if(!normalized && text(value)) unsafe.push(`${label}:${text(value)}`);
@@ -190,16 +195,18 @@ function declaredPaths(root, stage, step, order, episode) {
     ...args.inputs,
     ...normalizeDeclared(Object.keys(order?.inputHashes || {}),"input-hash"),
   ];
-  const evidencePaths=Array.isArray(order?.result?.evidence) ? order.result.evidence.map(row => row?.path).filter(Boolean) : [];
+  const evidencePaths=scoped?[]:(Array.isArray(order?.result?.evidence) ? order.result.evidence.map(row => row?.path).filter(Boolean) : []);
+  const staticHints=scoped?[]:(OUTPUT_HINTS[text(step?.id)] || []);
   const outputPaths = [
     ...normalizeDeclared(explicitOutputs,"output"),
     ...args.outputs,
-    ...normalizeDeclared(OUTPUT_HINTS[text(step?.id)] || [],"output-hint"),
+    ...normalizeDeclared(staticHints,"output-hint"),
     ...normalizeDeclared(evidencePaths,"evidence"),
+    ...normalizeDeclared(owned?.ok?owned.paths:[],"step-owned-evidence"),
   ];
   const workflow = stageWorkflow(stage);
   const stepIndex = workflow.findIndex(row => text(row?.id) === text(step?.id));
-  if (workflow.length === 1 || stepIndex === workflow.length - 1) {
+  if (!scoped && (workflow.length === 1 || stepIndex === workflow.length - 1)) {
     for (const value of Array.isArray(stage?.evidence) ? stage.evidence : []) {
       const relative = normalizeRepoPath(root, value, episode);
       if (!relative && text(value)) unsafe.push(`stage-evidence:${text(value)}`);
@@ -210,8 +217,9 @@ function declaredPaths(root, stage, step, order, episode) {
     inputs: [...new Set(inputPaths)].sort(),
     outputs: [...new Set(outputPaths)].sort(),
     unsafe: [...new Set(unsafe)].sort(),
-    requiredOutputs: [...new Set([...explicitOutputs, ...args.outputs, ...(OUTPUT_HINTS[text(step?.id)] || [])]
+    requiredOutputs: [...new Set([...explicitOutputs, ...args.outputs, ...(owned?.ok ? owned.paths : staticHints)]
       .map(value => normalizeRepoPath(root, value, episode)).filter(Boolean))].sort(),
+    outputSemantic: owned?.ok ? owned.semantic : {},
   };
 }
 
@@ -243,7 +251,7 @@ function currentCheckpointState({root, stage, step, order, episode}) {
   const paths = declaredPaths(root, stage, step, order, episode);
   if (paths.unsafe.length) return {ok: false, reason: `workflow checkpoint contains an unsafe or foreign declared path: ${paths.unsafe.join(", ")}`};
   const inputs = projectPaths(root, paths.inputs);
-  const outputs = projectPaths(root, paths.outputs);
+  const outputs = projectPaths(root, paths.outputs, paths.outputSemantic);
   const unsafeInput = Object.values(inputs).some(row => row.unsafe || row.kind === "foreign" || row.kind === "unsupported" || row.kind === "symlink");
   const unsafeOutput = Object.values(outputs).some(row => row.unsafe || row.kind === "foreign" || row.kind === "unsupported" || row.kind === "symlink");
   if (unsafeInput || unsafeOutput) return {ok: false, reason: "workflow checkpoint contains an unsafe or foreign path"};

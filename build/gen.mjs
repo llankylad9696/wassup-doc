@@ -10,6 +10,7 @@ import { readItemStructure } from "./tools/lib/item_structure.mjs";
 import { isTransparentImageArtifact, transparentArtifactCss } from "./tools/lib/image_artifacts.mjs";
 import { resolveMediaTool } from "./tools/lib/media_tool_resolver.mjs";
 import {loadTransitionPolicy,validateTransitionAccentSchedule} from "./tools/lib/transition_policy.mjs";
+import {sha256File} from "./tools/lib/files.mjs";
 // TIMING GUARD runs (and if needed auto-snaps data.mjs to the transcript) BEFORE data.mjs is
 // loaded. data.mjs MUST be a dynamic import: Node parses a static import graph before executing
 // any module, which would capture the pre-snap file — the exact desync this guard exists to kill.
@@ -2304,7 +2305,7 @@ function accentLightLeak(tlines, absRel){
 
 // ---- run ----
 const manifest=[];
-for(const ch of CHAPTERS){ manifest.push(buildChapter(ch)); }
+for(const ch of CHAPTERS){ const row=buildChapter(ch), indexFile=path.join(OUT,row.file); manifest.push({...row,outputSha256:sha256File(indexFile)}); }
 validateTransitionAccentSchedule({events:TRANSITION_ACCENTS,durationSeconds:DURATION,policy:TRANSITION_POLICY});
 fs.writeFileSync(path.join(OUT,"manifest.json"), JSON.stringify(manifest,null,2));
 fs.writeFileSync(path.join(ROOT,"build","render_plan.json"), JSON.stringify({

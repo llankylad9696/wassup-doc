@@ -9,6 +9,7 @@ import {beginStage,hashPath,readStageJournal,stageTrustworthy} from "./lib/stage
 import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE,createOrResumeTargetedSourceReplenishmentRecovery,updateTargetedSourceReplenishmentRecovery} from "./lib/targeted_source_replenishment_recovery.mjs";
 const ROOT=process.cwd();
+const wavBytes=(seconds,sampleRate=8000)=>{const samples=Math.max(1,Math.round(seconds*sampleRate)),dataBytes=samples*2,out=Buffer.alloc(44+dataBytes);out.write("RIFF",0);out.writeUInt32LE(36+dataBytes,4);out.write("WAVE",8);out.write("fmt ",12);out.writeUInt32LE(16,16);out.writeUInt16LE(1,20);out.writeUInt16LE(1,22);out.writeUInt32LE(sampleRate,24);out.writeUInt32LE(sampleRate*2,28);out.writeUInt16LE(2,32);out.writeUInt16LE(16,34);out.write("data",36);out.writeUInt32LE(dataBytes,40);return out;};
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"recovery-")),ep="EP742",journal={active:{},history:[]};
 const write=(p,x="{}")=>{const f=path.join(root,p);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,x);};
@@ -166,26 +167,53 @@ assert.equal(s25?.owner,"outer-supervisor","production S25 is outer-supervisor-o
 const s23=productionMap.stages.find(row=>row.id==="S23"),s24=productionMap.stages.find(row=>row.id==="S24");
 {
   const scripts=JSON.parse(fs.readFileSync(path.join(ROOT,"package.json"),"utf8")).scripts;
-  assert.match(scripts.gen,/--evidence\s+"?build\/render_plan\.json"?/,
-    "S23 gen package route must journal-bind the canonical render plan");
-  assert.match(scripts.gen,/--evidence\s+"?videos\/EP###\/chapters"?/,
-    "S23 gen package route must journal-bind the generated chapter directory");
-  const s23Root=fs.mkdtempSync(path.join(os.tmpdir(),"recovery-s23-composition-evidence-"));
-  const put=(relative,value)=>{const file=path.join(s23Root,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);return file;};
-  const planFile=put("build/render_plan.json","{\"status\":\"ready\"}\n"),chapterFile=put(`videos/${ep}/chapters/ch0_fixture.html`,"<html>fixture</html>\n");
-  const s23Only={...s23,requires:[]},s23Journal={active:{},history:[{
-    stage:s23.stageRunnerName,event:"completed",episode:ep,updatedAt:"2027-04-01T00:00:00.000Z",
-    evidence:[
-      {path:"build/render_plan.json",exists:true,sha256:hashPath(planFile)},
-      {path:`videos/${ep}/chapters`,exists:true,sha256:hashPath(path.dirname(chapterFile))},
-    ],
-  }]};
-  let s23Recovery=resolveRecovery({root:s23Root,episode:ep,map:{stages:[s23Only]},journal:s23Journal,gateState:{ok:true}});
-  assert.equal(s23Recovery.stages[0].state,RecoveryState.COMPLETED_VALID,"S23 current render-plan + chapter-directory hashes must recover as completed-valid");
-  fs.writeFileSync(chapterFile,"<html>mutated</html>\n");
-  s23Recovery=resolveRecovery({root:s23Root,episode:ep,map:{stages:[s23Only]},journal:s23Journal,gateState:{ok:true}});
-  assert.equal(s23Recovery.stages[0].state,RecoveryState.COMPLETED_STALE,"S23 chapter-byte mutation must invalidate the completed journal binding");
-  fs.rmSync(s23Root,{recursive:true,force:true});
+  assert.match(scripts.gen,/--evidence\s+"?build\/render_plan\.json"?/,"S23 gen package route journal-binds the canonical render plan");
+  assert.match(scripts.gen,/--evidence\s+"?videos\/EP###\/chapters\/manifest\.json"?/,"S23 gen package route journal-binds the composition manifest instead of the mutable chapter directory");
+  assert.doesNotMatch(scripts.gen,/--evidence\s+"?videos\/EP###\/chapters"?(?:\s|$)/,"S23 gen route must not recursively own the mutable chapters directory");
+  assert.match(scripts.audit,/--evidence\s+"?build\/chapter_slice_manifest_EP###\.json"?/,"S24 audit route journal-binds the slice manifest");
+  assert.match(scripts.audit,/--evidence\s+build\/audit_pass\.json/,"S24 audit route journal-binds audit PASS");
+  assert.doesNotMatch(scripts.audit,/--evidence\s+"?videos\/EP###\/chapters"?(?:\s|$)/,"S24 audit route must not recursively own audit-created junctions/render media");
+  assert.equal(s23.recoveryValidator,"composition-evidence-v2");
+  assert.equal(s24.recoveryValidator,"slice-audit-evidence-v2");
+
+  const s23Root=fs.mkdtempSync(path.join(os.tmpdir(),"recovery-s23-s24-owned-evidence-"));
+  const fixtureReasoner=fs.readFileSync(path.join(ROOT,"build/tools/lib/build1_qualification_fixture_reasoning.mjs"),"utf8"),chapterMatch=fixtureReasoner.match(/scenes\.push\(\{kind:\s*["']chapter["'],\s*id:\s*["']([^"']+)["']/);
+  assert.equal(chapterMatch?.[1],"ch0_fixture","recovery regression derives the real generated qualification chapter, not scenario.chapters");
+  const chapterId=chapterMatch[1],duration=64.904,q25=value=>Math.round(value*25)/25,chapters=`videos/${ep}/chapters`,indexRel=`${chapters}/${chapterId}/index.html`,manifestRel=`${chapters}/manifest.json`,sliceRel=`${chapters}/${chapterId}/input-audio.mp3`,sliceManifestRel=`build/chapter_slice_manifest_${ep}.json`,auditRel="build/audit_pass.json";
+  const put=(relative,value)=>{const file=path.join(s23Root,...relative.split("/"));fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"||Buffer.isBuffer(value)?value:`${JSON.stringify(value,null,2)}\n`);return file;};
+  const sha=relative=>crypto.createHash("sha256").update(fs.readFileSync(path.join(s23Root,...relative.split("/")))).digest("hex");
+  try {
+    put("build/data.mjs",`// ${ep}\nexport const CHAPTERS=[{id:'${chapterId}',start:0,end:${duration}}];\n`);
+    put("build/render_plan.json",{episode:ep,elements:[]});
+    put(indexRel,"<html>fixture</html>\n");
+    put(manifestRel,[{id:chapterId,dur:q25(duration),file:`${chapterId}/index.html`,elements:[],outputSha256:sha(indexRel)}]);
+    const genTracker=beginStage(s23.stageRunnerName,{root:s23Root,episode:ep,command:["npm","run","gen"]});
+    genTracker.complete({evidence:["build/render_plan.json",manifestRel],summary:"S23 fixture complete"});
+    let recovery=resolveRecovery({root:s23Root,episode:ep,map:{stages:[{...s23,requires:[]}]},journal:readStageJournal(s23Root),gateState:{ok:true}});
+    assert.equal(recovery.stages[0].state,RecoveryState.COMPLETED_VALID,"S23 manifest + exact current ch0_fixture index bytes recover as completed-valid");
+    put(sliceRel,"later slice bytes\n"); put(`${chapters}/${chapterId}/render.mp4`,"later render\n");
+    recovery=resolveRecovery({root:s23Root,episode:ep,map:{stages:[{...s23,requires:[]}]},journal:readStageJournal(s23Root),gateState:{ok:true}});
+    assert.equal(recovery.stages[0].state,RecoveryState.COMPLETED_VALID,"legitimate S24/S25 additions do not stale S23 immutable ownership");
+    put(indexRel,"mutated index\n");
+    recovery=resolveRecovery({root:s23Root,episode:ep,map:{stages:[{...s23,requires:[]}]},journal:readStageJournal(s23Root),gateState:{ok:true}});
+    assert.equal(recovery.stages[0].state,RecoveryState.COMPLETED_STALE,"S23 manifest-referenced index byte mutation invalidates recovery");
+    put(indexRel,"<html>fixture</html>\n"); put(manifestRel,[{id:chapterId,dur:q25(duration),file:`${chapterId}/index.html`,elements:[],outputSha256:sha(indexRel)}]);
+
+    put("assets/TH_Converted.mp3","source bytes\n"); put(sliceRel,wavBytes(duration));
+    const sliceDoc={schemaVersion:1,episode:ep,createdAt:"2026-09-07T01:00:00.000Z",runId:"s24",source:"assets/TH_Converted.mp3",sourceSha256:sha("assets/TH_Converted.mp3"),mode:"vo-only",entries:[{id:chapterId,start:0,end:duration,durationSeconds:duration,file:sliceRel,outputSha256:sha(sliceRel)}]};
+    put(sliceManifestRel,sliceDoc); put(auditRel,{episode:ep,status:"PASS",at:"2026-09-07T01:00:01.000Z",chaptersDir:chapters.replaceAll("/",path.sep)});
+    const auditTracker=beginStage(s24.stageRunnerName,{root:s23Root,episode:ep,command:["npm","run","audit"]});
+    auditTracker.complete({evidence:[sliceManifestRel,auditRel],summary:"S24 fixture complete"});
+    const s24Only={...s24,requires:[]};
+    recovery=resolveRecovery({root:s23Root,episode:ep,map:{stages:[s24Only]},journal:readStageJournal(s23Root),gateState:{ok:true}});
+    assert.equal(recovery.stages[0].state,RecoveryState.COMPLETED_VALID,"S24 exact live source/CHAPTERS/slice/audit ownership recovers as completed-valid");
+    put(sliceManifestRel,{...sliceDoc,createdAt:"2026-09-07T01:05:00.000Z",runId:"s25-rerun"}); put(auditRel,{episode:ep,status:"PASS",at:"2026-09-07T01:05:01.000Z",chaptersDir:path.join(s23Root,...chapters.split("/"))});
+    recovery=resolveRecovery({root:s23Root,episode:ep,map:{stages:[s24Only]},journal:readStageJournal(s23Root),gateState:{ok:true}});
+    assert.equal(recovery.stages[0].state,RecoveryState.COMPLETED_VALID,"S25 metadata-only slice/audit receipt reissue stays semantically valid");
+    put(sliceManifestRel,{...sliceDoc,createdAt:"2026-09-07T01:05:00.000Z",runId:"s25-rerun",sourceSha256:"0".repeat(64)});
+    recovery=resolveRecovery({root:s23Root,episode:ep,map:{stages:[s24Only]},journal:readStageJournal(s23Root),gateState:{ok:true}});
+    assert.equal(recovery.stages[0].state,RecoveryState.COMPLETED_STALE,"substantive S24 source binding drift remains stale");
+  } finally { fs.rmSync(s23Root,{recursive:true,force:true}); }
 }
 const s09=productionMap.stages.find(row=>row.id==="S09"),s09Workflow=s09.persistentSupervisor.workflow;
 assert.deepEqual(s09Workflow.map(step=>[step.packageScript,step.args]),[["media:plan:author",["EP###"]],["media:plan",[]]],"S09 authors through the canonical deterministic media-plan producer before validation");

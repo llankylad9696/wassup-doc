@@ -197,6 +197,8 @@ export const GATE_FILES_HARDCODED = [
   // Generic S16-S30 restart adoption mutates durable completion state. The cursor and its
   // preflight must be commit-bound so a restart cannot silently relax provenance checks.
   "build/tools/lib/workflow_resume_cursor.mjs",
+  "build/tools/lib/stage_evidence_ownership.mjs",
+  "build/tools/test_stage_evidence_ownership.mjs",
   "build/tools/lib/workflow_resume_preflight.mjs",
   "build/tools/test_workflow_resume_cursor.mjs",
   "build/tools/test_workflow_resume_preflight.mjs",

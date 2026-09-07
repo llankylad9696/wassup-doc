@@ -5,6 +5,7 @@ import { verifyCensusFresh } from "./census_integrity.mjs";
 import { computeBatchHash } from "./batch_hash.mjs";
 import { validateIntakeStartupEvidence } from "./episode_intake.mjs";
 import { hashPath, indexedTerminalEvent } from "./stage_journal.mjs";
+import { validateAuditPassEvidence, validateCompositionEvidence, validateJournalProof, validateSliceEvidence } from "./stage_evidence_ownership.mjs";
 import { resolveActiveTargetedSourceReviewOperation } from "./targeted_source_replenishment_recovery.mjs";
 import { validateBriefingAcknowledgement } from "./briefing_ack.mjs";
 import { validateTranscriptEvidence } from "./transcript_integrity.mjs";
@@ -417,6 +418,12 @@ const validators = Object.freeze({
   "briefing-startup-v1": (root, episode) => validateBriefingAcknowledgement(root, episode),
   "library-review-current-v2": (root, episode, evidence) => validateLibraryReviewEvidence(root, episode, evidence[0]),
   "media-review-current-v1": mediaReviewValidator,
+  "composition-evidence-v2": (root, episode) => validateCompositionEvidence(root, episode),
+  "slice-audit-evidence-v2": (root, episode) => {
+    const slice = validateSliceEvidence(root, episode);
+    if (!slice.ok) return slice;
+    return validateAuditPassEvidence(root, episode);
+  },
 });
 function validateDeclared(root, stage, episode, legacy = false) {
   const validator = validators[stage.recoveryValidator];
@@ -470,6 +477,22 @@ function bindingsMatch(root, event) {
   return { ok: true, reason: "journal evidence hashes match" };
 }
 
+function scopedEvidenceBindingsMatch(root, event, episode, stage) {
+  if (!["composition-evidence-v2", "slice-audit-evidence-v2"].includes(stage?.recoveryValidator)) return bindingsMatch(root, event);
+  if (!Array.isArray(event?.evidence) || !event.evidence.length)
+    return { ok:false, reason:"journal completion has no bound evidence hashes", missing:true };
+  for (const proof of event.evidence) {
+    if (path.isAbsolute(String(proof?.path || ""))) return {ok:false, reason:`journal binding is malformed absolute evidence: ${proof.path}`};
+    if (proof?.bindingKind) {
+      const checked = validateJournalProof(root, episode, proof, hashPath);
+      if (!checked.ok) return checked;
+    } else {
+      const ordinary = bindingsMatch(root, {evidence:[proof]});
+      if (!ordinary.ok) return ordinary;
+    }
+  }
+  return {ok:true, reason:"journal evidence hashes and scoped semantic receipts match"};
+}
 function validateDownstreamCandidateEnrichment(root, episode, stage, identityStage) {
   try {
     const candidateRel = evidenceFor(stage, episode)[0], shortlistRel = evidenceFor(identityStage, episode)[0];
@@ -625,7 +648,7 @@ export function resolveRecovery({
           : RecoveryState.RUNNING;
       reason = active.note || active.error || "active journal run";
     } else if (event?.event === "completed") {
-      const binding = bindingsMatch(root, event);
+      const binding = scopedEvidenceBindingsMatch(root, event, episode, stage);
       validator = stage.recoveryValidator
         ? validateDeclared(root, stage, episode, binding.missing)
         : null;

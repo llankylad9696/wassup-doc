@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import { stageLeaseTimeoutMs } from "./supervisor_policy.mjs";
 import { assertInside } from "./files.mjs";
 import { redactSecrets, redactSecretText } from "./secret_redaction.mjs";
+import { expandStageEvidenceProofs } from "./stage_evidence_ownership.mjs";
 
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms);
 const now = () => new Date().toISOString();
@@ -248,7 +249,9 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
     heartbeat(note="") { if (!finished) update("running",note ? {note:redact(note)} : {}); },
     complete({evidence=[],next:nextOverride="",summary="",details:more={}}={}) {
       if (finished) return; finished=true;
-      const proof=(evidence || []).map(value=>{const absolute=assertInside(root,path.resolve(root,value));return {path:path.relative(root,absolute),exists:fs.existsSync(absolute),sha256:hashPath(absolute)};});
+      const proof=(stage==="composition-generation" || stage==="structural-audit")
+        ? expandStageEvidenceProofs(root,base.episode,stage,evidence || [],hashPath)
+        : (evidence || []).map(value=>{const absolute=assertInside(root,path.resolve(root,value));return {path:path.relative(root,absolute),exists:fs.existsSync(absolute),sha256:hashPath(absolute)};});
       update("completed",{summary:redact(summary),next:redact(nextOverride || next),evidence:proof,details:redactSecrets({...details,...more})});
     },
     fail(error,{next:nextOverride="",details:more={}}={}) { if (finished) return; finished=true; update("failed",{error:redact(error?.message || error),next:redact(nextOverride || next),details:redactSecrets({...details,...more})}); },
