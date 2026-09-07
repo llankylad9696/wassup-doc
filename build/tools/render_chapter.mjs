@@ -17,6 +17,7 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import {chapterFingerprint,renderContractFingerprint,sha256File as sha256} from "./lib/render_fingerprint.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
 import { resolveMediaTool } from "./lib/media_tool_resolver.mjs";
+import { runPinnedHyperframesCli } from "./lib/hyperframes_cli.mjs";
 verifyGateIntegrity("render_chapter.mjs");
 
 const ROOT = process.cwd();
@@ -55,32 +56,17 @@ if (all && !fs.existsSync(target)) { console.error(`usage error: ${target} not f
   }
 }
 
-// BUG FIX (2026-07-20, same root cause and fix as audit_all.mjs's run()): spawnSync(executable,
-// args, {shell:false}) throws EINVAL for .cmd/.bat shims on Windows -- Node cannot exec a batch
-// file directly without a shell. Every `hyperframes check <chapter>` call here (cmd==="npx", the
-// only caller) was spawn-failing instantly with r.status===null and zero stdout, which this
-// function's caller then reported as a bare unexplained "HARD STOP: hyperframes check FAILED"
-// with no diagnostic output -- confirmed via EP001's RUN_LOG (0.8s, no check output at all,
-// despite the SAME chapters passing this exact check cleanly seconds earlier inside AUDIT).
-// shell:true is required for the .cmd shim, but shell:true with an args array is itself unsafe/
-// unquoted (Node's own DEP0190 warning) -- build a single, manually-quoted command-line string
-// instead so a path containing a space (e.g. "TQP hyper") still parses as one argument.
-// Quote EVERY argument, not only the ones containing whitespace: cmd.exe also acts on & | ^ ( ) ; ,
-// so an unquoted chapter path holding one of those would be parsed as a command separator rather
-// than as part of the path. A literal double quote cannot be neutralised inside a cmd string at
-// all, so refuse instead of shipping a half-escaped command line.
-const quoteShellArg = (s) => {
-  const value = String(s);
-  if (value.includes('"')) throw new Error(`refusing to shell-quote an argument containing a double quote: ${value}`);
-  return `"${value}"`;
-};
 const sh = (cmd, cmdArgs, opts = {}) => {
-  const isNpxShim = cmd === "npx" && process.platform === "win32";
-  const executable = cmd === "node" ? process.execPath : isNpxShim ? "npx.cmd" : cmd;
-  return isNpxShim
-    ? spawnSync([executable, ...cmdArgs].map(quoteShellArg).join(" "), { shell: true, encoding: "utf8", ...opts })
-    : spawnSync(executable, cmdArgs, { shell: false, encoding: "utf8", ...opts });
+  const executable = cmd === "node" ? process.execPath : cmd;
+  return spawnSync(executable, cmdArgs, { shell: false, encoding: "utf8", ...opts });
 };
+
+// S25 qualification must not depend on npm/npx shim discovery. Detached worktrees junction their
+// project node_modules to the protected canonical install; Windows npx.cmd can derive a detached
+// cwd prefix and look for a non-existent workspace-local node_modules/npm even while the pinned
+// HyperFrames package is valid. The helper resolves that package pin directly and grants no
+// package-install/network path.
+const hyperframes = (cmdArgs, opts = {}) => runPinnedHyperframesCli(cmdArgs, { root: ROOT, options: opts });
 const state = (kind, subject, status, note = "") =>
   sh("node", [path.join(here, "state.mjs"), kind, subject, "--status", status,
     ...(note ? ["--note", note] : []), ...(status === "done" ? ["--auto"] : [])], { stdio: "pipe",
@@ -192,9 +178,7 @@ function renderOne(chDir) {
   const encTimeout = process.env.FFMPEG_ENCODE_TIMEOUT_MS ||
     String(Math.max(900000, Math.round((expected || 600) * 5000)));
   console.log(`\n━━━ render ${chId} (--quality ${quality}, ${fps}fps, encTimeout=${encTimeout}ms) ━━━`);
-  // Uses the same sh() helper as the check step above (same EINVAL fix) rather than a second
-  // inline spawnSync -- this call would otherwise hit the identical Windows .cmd-shim crash.
-  const r = sh("npx", ["hyperframes", "render", chDir,
+  const r = hyperframes(["render", chDir,
     "-o", out, "--format", "mp4", "--quality", quality, "--fps", fps, "--gpu"],
     { stdio: "inherit", cwd: ROOT,
       env: { ...MEDIA_TOOL_ENV, FFMPEG_ENCODE_TIMEOUT_MS: encTimeout } });
@@ -282,7 +266,7 @@ for (const d of dirs) {
   state("step", `hyperframes ${label} ${epGuess}/${chId}`, "start");
   // capture (not inherit) so contrast lines can be scanned; still printed below so the
   // live terminal view is unchanged for the user watching locally.
-  const r = sh("npx", ["hyperframes", "check", d], { stdio: "pipe" });
+  const r = hyperframes(["check", d], { stdio: "pipe" });
   process.stdout.write(r.stdout || "");
   process.stderr.write(r.stderr || "");
   let hardFail = r.status !== 0;
