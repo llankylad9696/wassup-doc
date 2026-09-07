@@ -19,7 +19,7 @@ verifyGateIntegrity("audit_semantic_frames.mjs");
 const ROOT = process.cwd();
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CORE = path.join(HERE, "audit_semantic_frames_core.mjs");
-const CORE_GIT_BLOB_SHA = "3695d9de56db959865ad580f0d00682e167b0eeb";
+const CORE_GIT_BLOB_SHA = "edd338709caaafcd393c0330969046b0b90f831c";
 const argv = process.argv.slice(2);
 const EP = (argv.find(value => /^EP\d{3}$/i.test(value)) || process.env.EPISODE_ID || "").toUpperCase();
 const QA_DIR = EP ? path.join(ROOT, "build", "semantic_qa", EP) : null;

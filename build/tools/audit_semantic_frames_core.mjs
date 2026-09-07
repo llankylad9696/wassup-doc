@@ -140,16 +140,18 @@ const chapters = chapterState.rows;
 const items = [...dataSrc.matchAll(/\bn:\s*(\d+)\b[^\n]*?\bannounce:\s*([\d.]+)[^\n]*?\bend:\s*([\d.]+)/g)]
   .map(m => ({ n: +m[1], announce: +m[2], end: +m[3] }));
 const scriptPath = path.join(ROOT, "scripts", EP, "beats.json");
-let structure;
+let structure, scriptBeats, scriptBeatIds;
 try {
   const scriptDoc = JSON.parse(fs.readFileSync(scriptPath, "utf8"));
-  structure = readItemStructure({ beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats, source: `scripts/${EP}/beats.json` });
+  scriptBeats = Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats;
+  scriptBeatIds = new Set(scriptBeats.map(beat => beat?.id).filter(Boolean));
+  structure = readItemStructure({ beats: scriptBeats, source: `scripts/${EP}/beats.json` });
 } catch (error) { console.error(`✘ SEMANTIC QA: cannot read first-class item structure: ${error.message}`); process.exit(1); }
 const itemByN = new Map(items.map(item => [item.n, item]));
 const structuralFor = (beat) => {
-  const exact = structure.byBeatId.get(beat.scriptBeatId);
-  if (!exact) throw new Error(`SEMANTIC QA: storyboard beat ${beat.id || "(unnamed)"} has missing or unknown scriptBeatId`);
-  return exact;
+  const scriptBeatId = beat?.scriptBeatId;
+  if (typeof scriptBeatId !== "string" || !scriptBeatIds.has(scriptBeatId)) throw new Error(`SEMANTIC QA: storyboard beat ${beat.id || "(unnamed)"} has missing or unknown scriptBeatId`);
+  return structure.byBeatId.get(scriptBeatId) || null;
 };
 
 // word-level transcript for non-item beat anchoring

@@ -60,7 +60,21 @@ assert.match(transcriptSyncSource, /if\s*\(!group\s*\|\|\s*!group\.length\)[\s\S
 assert.match(transcriptSyncSource, /const drift = Math\.abs\(Number\(first\.timelineStartSec\) - Number\(it\.announce\)\)/,
   "storyboard-to-transcript timing authority must remain unchanged");
 
-// G. gen.mjs must consume the same first-class scriptBeatId/item structure as the rest of S21-S23.
+// G. Semantic-frame extraction must validate lineage against the FULL script beat set, then
+// use item structure only for item timing. Canonical non-item beats (hook/recap/outro) are absent
+// from readItemStructure().byBeatId by design and must fall through to cue/locked-timeline anchoring.
+const semanticCoreSource = fs.readFileSync(new URL("./audit_semantic_frames_core.mjs", import.meta.url), "utf8");
+assert.match(semanticCoreSource, /scriptBeatIds\s*=\s*new Set\([\s\S]*?scriptBeats[\s\S]*?beat\?\.id[\s\S]*?filter\(Boolean\)[\s\S]*?\)/,
+  "semantic-frame extraction must validate storyboard lineage against the full canonical script ID set");
+assert.match(semanticCoreSource, /typeof scriptBeatId\s*!==\s*["\']string["\']\s*\|\|\s*!scriptBeatIds\.has\(scriptBeatId\)/,
+  "semantic-frame extraction must still fail closed on non-string, missing, or foreign scriptBeatId values");
+assert.match(semanticCoreSource, /return structure\.byBeatId\.get\(scriptBeatId\)\s*\|\|\s*null/,
+  "semantic-frame extraction must use item structure only for item timing after lineage passes");
+assert.doesNotMatch(semanticCoreSource,
+  /const exact\s*=\s*structure\.byBeatId\.get\(beat\.scriptBeatId\);[\s\S]{0,180}?if\s*\(!exact\)\s*throw new Error\([^\n]*missing or unknown scriptBeatId/,
+  "valid non-item script beats must not be rejected merely because item structure omits them");
+
+// H. gen.mjs must consume the same first-class scriptBeatId/item structure as the rest of S21-S23.
 // Opaque allocation ids such as source_pass_shot001_historical are valid current storyboard ids;
 // renderer membership must never be recovered from old itemNN_/safeNN_ spelling. This repair is
 // deliberately identity-only: the existing stock/non-stock renderer split remains unchanged.
