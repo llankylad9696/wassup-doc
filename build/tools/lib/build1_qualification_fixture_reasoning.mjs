@@ -317,6 +317,10 @@ export function qualificationFixtureGlobalPlacements({duration, beats = [], slot
   if (!(hook.start < hook.end && hook.end <= recap.start && recap.start < recap.end && recap.end <= close.start && close.start < close.end && close.end <= total + 1e-6)) {
     throw new Error("Build-1 qualification S21 semantic hook/recap/outro phase order is invalid for deterministic global placement");
   }
+  const firstPostHookRow = rows
+    .filter(row => row.start >= hook.end - 1e-6 && row.end <= recap.start + 1e-6 && row.scriptBeatId && !["hook", "recap", "outro"].includes(row.scriptBeatId))
+    .sort((a, b) => a.start - b.start || a.end - b.end)[0] || null;
+  const firstPostHook = firstPostHookRow ? phase(firstPostHookRow.scriptBeatId, "first post-hook") : null;
 
   const specBySlot = new Map();
   for (const [index, spec] of specs.entries()) {
@@ -387,7 +391,18 @@ export function qualificationFixtureGlobalPlacements({duration, beats = [], slot
   // rendered window. Keep this qualification-only duration explicit and regression-bound; do not
   // alter the readability constants or production timing policy to make the fixture pass.
   const HOOKSTAT_READABLE_WINDOW_SEC = 5.40;
-  const hookSlots = ["title", "hookStat", "promises"].filter(slot => specBySlot.has(slot));
+  // promises/open loops are also readable. The exact qualification copy requires 6.8s, so the
+  // unchanged readability tolerance requires at least a 6.3s rendered window. Use 6.32s authored
+  // so gen.mjs 25fps quantization cannot round the boundary down to 6.28s. Two readable cards cannot
+  // both fit inside the real 7.65s hook phase. When the earliest contiguous post-hook script phase
+  // has enough semantic capacity, keep promises early in the program but move the whole authored
+  // window there. Shorter synthetic scaffolds retain the previous hook packing and therefore keep
+  // exercising the generic allocator rather than gaining an episode-specific exception.
+  const PROMISES_READABLE_WINDOW_SEC = 6.32;
+  const promisesCanUsePostHook = specBySlot.has("promises") && firstPostHook &&
+    firstPostHook.start >= hook.end - 1e-6 && firstPostHook.end <= recap.start + 1e-6 &&
+    firstPostHook.end - firstPostHook.start >= PROMISES_READABLE_WINDOW_SEC - 1e-6;
+  const hookSlots = ["title", "hookStat", ...(promisesCanUsePostHook ? [] : ["promises"])].filter(slot => specBySlot.has(slot));
   const hookGapBudget = Math.max(0, hookSlots.length - 1) * GAP_SEC;
   const otherHookSlots = hookSlots.filter(slot => slot !== "hookStat").length;
   const hookReadableWindowFits = hookSlots.includes("hookStat") &&
@@ -397,6 +412,9 @@ export function qualificationFixtureGlobalPlacements({duration, beats = [], slot
     reserveStart: HEAD_BRAND_WASH_RESERVE_SEC,
     windowSecBySlot: hookReadableWindowFits ? {hookStat: HOOKSTAT_READABLE_WINDOW_SEC} : {},
   });
+  if (promisesCanUsePostHook) {
+    putWindow("promises", firstPostHook.start, firstPostHook.start + PROMISES_READABLE_WINDOW_SEC);
+  }
   pack(recap, ["commentQ", "midLikeCTA"].filter(slot => specBySlot.has(slot)));
   const OUTRO_EVIDENCE_RESERVE_SEC = 0.25;
   const closeLeadSlots = ["summary", "disclaimer", "prescription"].filter(slot => specBySlot.has(slot));

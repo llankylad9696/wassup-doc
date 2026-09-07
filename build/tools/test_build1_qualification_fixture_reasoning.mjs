@@ -304,7 +304,7 @@ for (let i = 1; i < realOrderedWindows.length; i++) assert(realOrderedWindows[i]
 const q25 = value => Math.round(Number(value) * 25) / 25;
 for (let i = 1; i < realOrderedWindows.length; i++) assert(q25(realOrderedWindows[i].start) >= q25(realOrderedWindows[i - 1].end),
   `qualification S21 semantic-phase global windows must remain non-overlapping after gen.mjs 25fps quantization (${realOrderedWindows[i - 1].slot} -> ${realOrderedWindows[i].slot})`);
-for (const slot of ["title", "hookStat", "promises"]) {
+for (const slot of ["title", "hookStat"]) {
   const window = realWindow(slot);
   assert(window.start >= 0 && window.end <= 7.65, `${slot} must stay inside the real preserved qualification hook phase`);
 }
@@ -313,6 +313,11 @@ assert(q25(realWindow("hookStat").start) >= 0.4,
 const realHookRenderedDuration = q25(realWindow("hookStat").end - realWindow("hookStat").start);
 assert(realHookRenderedDuration >= 5.4,
   `qualification S21 real preserved hookStat dwell must satisfy the unchanged audit_readability.mjs requirement/tolerance after gen.mjs 25fps quantization (${realHookRenderedDuration.toFixed(2)}s < 5.40s)`);
+const realPromisesRenderedDuration = q25(realWindow("promises").end - realWindow("promises").start);
+assert(realWindow("promises").start >= 7.65 && realWindow("promises").end <= 14.2,
+  `qualification S21 promises/open-loop card must use the first contiguous post-hook semantic phase when that phase can satisfy unchanged readability (${realWindow("promises").start.toFixed(2)}-${realWindow("promises").end.toFixed(2)} not inside 7.65-14.20)`);
+assert(realPromisesRenderedDuration >= 6.3,
+  `qualification S21 promises dwell must satisfy the unchanged audit_readability.mjs requirement/tolerance after gen.mjs 25fps quantization (${realPromisesRenderedDuration.toFixed(2)}s < 6.30s)`);
 for (const slot of ["commentQ", "midLikeCTA"]) {
   const window = realWindow(slot);
   assert(window.start >= 51.47 && window.end <= 59.06, `${slot} must stay inside the real preserved qualification recap/interlude phase after the final item window`);
