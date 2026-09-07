@@ -113,7 +113,7 @@ for (const c of CHAPTERS) {
 }
 
 if(records.length!==CHAPTERS.length){console.error(`ERROR: slice evidence covers ${records.length}/${CHAPTERS.length} chapters`);process.exit(1);}
-const sliceDoc={schemaVersion:1,episode:EPISODE_ID.toUpperCase(),createdAt:new Date().toISOString(),runId:handoff.runId,source:path.relative(ROOT,TH).replaceAll("\\","/"),sourceSha256,mode,entries:records};
+const sliceDoc={schemaVersion:1,episode:EPISODE_ID.toUpperCase(),createdAt:new Date().toISOString(),runId:handoff.stageRunId,source:path.relative(ROOT,TH).replaceAll("\\","/"),sourceSha256,mode,entries:records};
 const sliceTemp=`${SLICE_MANIFEST}.${process.pid}.tmp`;fs.writeFileSync(sliceTemp,`${JSON.stringify(sliceDoc,null,2)}\n`,{flag:"wx"});fs.renameSync(sliceTemp,SLICE_MANIFEST);
 
 console.log(`=== All slices done for ${EPISODE_ID} ===`);
