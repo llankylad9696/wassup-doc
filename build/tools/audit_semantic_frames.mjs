@@ -7,6 +7,7 @@ import {fileURLToPath} from "node:url";
 
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {readItemStructure} from "./lib/item_structure.mjs";
+import {currentChapters} from "./lib/stage_journal.mjs";
 import {
   SEMANTIC_FRAME_EXTRACTION_CONTRACT,
   reusableSemanticFrameRow,
@@ -18,7 +19,7 @@ verifyGateIntegrity("audit_semantic_frames.mjs");
 const ROOT = process.cwd();
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CORE = path.join(HERE, "audit_semantic_frames_core.mjs");
-const CORE_GIT_BLOB_SHA = "f1caf88f21870c5a7693f3483ed05a2a2106c3b4";
+const CORE_GIT_BLOB_SHA = "3695d9de56db959865ad580f0d00682e167b0eeb";
 const argv = process.argv.slice(2);
 const EP = (argv.find(value => /^EP\d{3}$/i.test(value)) || process.env.EPISODE_ID || "").toUpperCase();
 const QA_DIR = EP ? path.join(ROOT, "build", "semantic_qa", EP) : null;
@@ -133,10 +134,9 @@ function exactCacheHit() {
 function augmentCurrentSheet() {
   const sheet = readJson(SHEET);
   const lineage = currentLineage();
-  const dataFile = path.join(ROOT, "build", "data.mjs");
-  const data = fs.readFileSync(dataFile, "utf8");
-  const chapterStarts = new Map([...data.matchAll(/id:\s*['"](ch[^'"]+)['"],\s*start:\s*([\d.]+),\s*end:\s*([\d.]+)/g)]
-    .map(match => [match[1], Number(match[2])]));
+  const chapterState = currentChapters(ROOT, EP);
+  if (!chapterState.ok) throw new Error(`semantic frame cache cannot bind current CHAPTERS: ${chapterState.reason}`);
+  const chapterStarts = new Map(chapterState.rows.map(row => [row.id, row.start]));
   const frames = (sheet.frames || []).map(row => {
     const chapter = String(row?.chapter || "");
     const chapterStart = chapterStarts.get(chapter);

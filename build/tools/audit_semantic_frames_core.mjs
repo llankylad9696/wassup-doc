@@ -24,6 +24,7 @@ import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { loadWords, tokenize } from "./lib/transcript_cue.mjs";
 import { readItemStructure } from "./lib/item_structure.mjs";
+import { currentChapters } from "./lib/stage_journal.mjs";
 import { validateBuild1QualificationFixtureSemanticFrameReplay } from "./lib/build1_qualification_fixture_reasoning.mjs";
 
 const ROOT = process.cwd();
@@ -133,14 +134,11 @@ if (argv.includes("--verify")) {
 // ---------- extraction ----------
 const dataP = path.join(ROOT, "build", "data.mjs");
 const dataSrc = fs.existsSync(dataP) ? fs.readFileSync(dataP, "utf8") : "";
-// QUOTE-STYLE FIX (2026-07-20, same bug and fix as pipeline.contract.mjs's identical regex):
-// data.mjs's CHAPTERS array is authored single-quoted (id: 'ch0_intro'); this regex hardcoded
-// double-quotes only and matched zero entries against a valid export. Accept either quote style.
-const chapters = [...dataSrc.matchAll(/id:\s*['"](ch[^'"]+)['"],\s*start:\s*([\d.]+),\s*end:\s*([\d.]+)/g)]
-  .map(m => ({ id: m[1], start: +m[2], end: +m[3] }));
+const chapterState = currentChapters(ROOT, EP);
+if (!chapterState.ok) { console.error(`${chapterState.reason} — semantic QA needs chapter boundaries`); process.exit(1); }
+const chapters = chapterState.rows;
 const items = [...dataSrc.matchAll(/\bn:\s*(\d+)\b[^\n]*?\bannounce:\s*([\d.]+)[^\n]*?\bend:\s*([\d.]+)/g)]
   .map(m => ({ n: +m[1], announce: +m[2], end: +m[3] }));
-if (!chapters.length) { console.error("cannot parse CHAPTERS from build/data.mjs — semantic QA needs chapter boundaries"); process.exit(1); }
 const scriptPath = path.join(ROOT, "scripts", EP, "beats.json");
 let structure;
 try {
