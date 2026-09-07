@@ -15,6 +15,13 @@ import {
   WORKFLOW_RESUME_MAX_STAGE,
   workflowStepContractSha256,
 } from "./lib/workflow_resume_cursor.mjs";
+import {
+  claimWorkOrder,
+  completeWorkOrder,
+  loadWorkOrderStore,
+  reconcileWorkOrders,
+  syncWorkflowWorkOrders,
+} from "./lib/work_orders.mjs";
 
 assert.equal(WORKFLOW_RESUME_MIN_STAGE, 16);
 assert.equal(WORKFLOW_RESUME_MAX_STAGE, 30);
@@ -47,6 +54,37 @@ const writeStore = (root, episode, jobId, orders) => {
   fs.writeFileSync(file, `${JSON.stringify({schemaVersion: 1, episode, jobId, updatedAt: "2026-08-25T00:01:00.000Z", orders, history: []}, null, 2)}\n`);
   return file;
 };
+
+// Production completion mutates a real durable work order and reconciliation is allowed to churn
+// order.updatedAt after the completed history row is appended. Checkpoint adoption must therefore
+// bind the current durable completion generation from history, not the mutable order.updatedAt.
+{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"workflow-resume-completion-generation-lifecycle-"));
+  const episode="EP901",jobId="workflow-resume-completion-generation-lifecycle";
+  const output="build/lifecycle-output.json";
+  const step={id:"lifecycle-producer",kind:"producer",packageScript:"fixture:lifecycle",args:[],artifact:output};
+  const map={stages:[{id:"S25",requires:["S24"],outerSupervisor:{workflow:[step]}}]};
+  try {
+    syncWorkflowWorkOrders({root,episode,jobId,stage:"S25",workflow:[step]});
+    let store=loadWorkOrderStore({root,episode,jobId});
+    const order=Object.values(store.orders)[0];
+    claimWorkOrder({root,episode,jobId,id:order.id,owner:"fixture-lifecycle"});
+    write(root,output,`${JSON.stringify({episode,stage:"S25",generation:1})}\n`);
+    completeWorkOrder({root,episode,jobId,id:order.id,owner:"fixture-lifecycle",result:{ok:true}});
+    store=loadWorkOrderStore({root,episode,jobId});
+    const completion=store.history.filter(row=>row.event==="completed"&&row.orderId===order.id&&row.status==="completed");
+    assert.equal(completion.length,1,"real completion emits one durable row for the current generation");
+    const completionAt=completion[0].at;
+    while(Date.now()<=Date.parse(store.orders[order.id].updatedAt)) {}
+    reconcileWorkOrders({root,episode,jobId});
+    store=loadWorkOrderStore({root,episode,jobId});
+    assert.notEqual(store.orders[order.id].updatedAt,completionAt,"later reconciliation churns mutable order.updatedAt after completion");
+    const sealed=reconcileWorkflowResumeCursor({root,snapshot:{job:{episode,jobId},map},mutate:true});
+    assert.deepEqual(sealed.adopted,[order.id]);
+    store=loadWorkOrderStore({root,episode,jobId});
+    assert.equal(store.orders[order.id].result.workflowCheckpoint.completionAt,completionAt,"checkpoint adoption binds the current durable completion generation despite updatedAt churn");
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
+}
 
 // A durable restart checkpoint cannot adopt bytes reached through an in-project junction to an
 // external workspace. Lexical containment alone previously treated this as a valid S16 input.

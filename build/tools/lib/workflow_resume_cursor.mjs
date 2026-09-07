@@ -291,12 +291,13 @@ function checkpointMismatch(stored, current) {
 }
 
 function completionAtForCheckpointAdoption(store, order) {
-  const at = text(order?.updatedAt);
-  if (!Number.isFinite(Date.parse(at))) return null;
-  const matches = (Array.isArray(store?.history) ? store.history : [])
+  const completions = (Array.isArray(store?.history) ? store.history : [])
     .filter(row => row?.event === "completed" && text(row?.orderId) === text(order?.id)
-      && text(row?.status) === "completed" && text(row?.at) === at);
-  return matches.length === 1 ? at : null;
+      && text(row?.status) === "completed");
+  if (!completions.length) return null;
+  const at = text(completions.at(-1)?.at);
+  if (!Number.isFinite(Date.parse(at))) return null;
+  return completions.filter(row => text(row?.at) === at).length === 1 ? at : null;
 }
 
 function boundWorkflowCompletion(store, orderId, checkpoint) {
