@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {assertInside} from "./files.mjs";
 import {redactSecrets} from "./secret_redaction.mjs";
-import {workflowOwnedEvidence} from "./stage_evidence_ownership.mjs";
+import {workflowOwnedEvidence} from "./stage_journal.mjs";
 
 export const WORKFLOW_RESUME_CHECKPOINT_KIND = "workflow-resume-checkpoint-v1";
 export const WORKFLOW_RESUME_MIN_STAGE = 16;
