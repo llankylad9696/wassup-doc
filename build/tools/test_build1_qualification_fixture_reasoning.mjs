@@ -337,6 +337,22 @@ assert.equal(storyboardRevision.storyboard.episode, rawStoryboardScaffold.episod
 assert.equal(storyboardRevision.storyboard.durationSec, rawStoryboardScaffold.durationSec, "qualification S21 preserves census-bound duration");
 assert.equal(typeof qualificationFixtureGlobalPlacements, "function", "qualification S21 must expose its deterministic semantic-phase allocator for direct regression coverage");
 const globalScenes = storyboardRevision.storyboard.editorialScenes.filter(scene => scene.kind === "global");
+const auditTextCaps = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "audit_geometry.json"), "utf8")).textCaps;
+const viewerCopyLength = value => {
+  const strings = [];
+  const visit = row => {
+    if (typeof row === "string" || typeof row === "number") strings.push(String(row));
+    else if (Array.isArray(row)) row.forEach(visit);
+    else if (row && typeof row === "object") Object.values(row).forEach(visit);
+  };
+  visit(value);
+  return strings.join(" ").replace(/\s+/g, " ").trim().length;
+};
+const globalBySlot = new Map(globalScenes.map(scene => [scene.slot, scene]));
+assert(viewerCopyLength(globalBySlot.get("hookStat")?.copy) <= auditTextCaps.hook,
+  `qualification S21 hook viewer copy must fit the unchanged audit hook cap (${viewerCopyLength(globalBySlot.get("hookStat")?.copy)} > ${auditTextCaps.hook})`);
+assert(viewerCopyLength(globalBySlot.get("promises")?.copy) <= auditTextCaps.prom,
+  `qualification S21 promises viewer copy must fit the unchanged audit promises cap (${viewerCopyLength(globalBySlot.get("promises")?.copy)} > ${auditTextCaps.prom})`);
 const windowOf = scene => ({start: Number(scene.placement.start), end: Number(scene.placement.end ?? (Number(scene.placement.start) + Number(scene.placement.dur)))});
 const globalWindows = globalScenes.map(windowOf).sort((a, b) => a.start - b.start);
 for (let i = 1; i < globalWindows.length; i++) assert(globalWindows[i].start >= globalWindows[i - 1].end, "qualification S21 global editorial windows must never overlap each other");

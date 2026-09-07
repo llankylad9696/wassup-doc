@@ -498,15 +498,47 @@ function qualificationFixtureStoryboard({root, scaffold, policy}) {
   if (!Number.isFinite(duration) || duration <= 0) throw new Error("Build-1 qualification S21 requires a positive storyboard duration before editorial fixture authoring");
   const requiredGlobalSlots = editorial.globalSlots.filter(spec => spec?.required === true);
   const globalPlacements = qualificationFixtureGlobalPlacements({duration, beats: storyboard.beats, slotSpecs: requiredGlobalSlots, itemCount: itemNumbers.length});
-  const copyFor = (slot, spec) => Object.fromEntries((spec.copy || []).map(key => {
-    if ((spec.arrayCopy || []).includes(key)) {
-      const value = spec.rowCopy
-        ? [Object.fromEntries(spec.rowCopy.map(rowKey => [rowKey, `Synthetic qualification ${slot} ${rowKey}`]))]
-        : [`Synthetic qualification ${slot} ${key}`];
-      return [key, value];
+  const qualificationGlobalCopyBySlot = Object.freeze({
+    title: {title: "Evidence overview", title2: "What scene shows", sub: "Workflow evidence"},
+    hookStat: {org: "Visual evidence", line: "Only visible facts", note: "No claim beyond scene"},
+    promises: {title: "Three key checks", foot: "Follow evidence", rows: [{k: "First check step", label: "Observe the scene"}]},
+    commentQ: {q: "What did you see?", foot: "Use visible details"},
+    midLikeCTA: {line: "Keep checking facts", foot: "Stay with the scene"},
+    summary: {kicker: "Evidence review", title: "What we verified", chips: ["Visible scene facts"]},
+    disclaimer: {line: "Workflow test only"},
+    prescription: {kicker: "Next evidence step", title: "Verify before claim", chips: ["Observe carefully"], foot: "Keep claims to evidence"},
+    poll2: {q: "Which detail matters?", foot: "Choose what was shown"},
+    outro: {line: "Verification done", wordmark: "Evidence review"},
+    recapWindow: {},
+  });
+  const exactKeys = value => Object.keys(value || {}).sort();
+  const copyFor = (slot, spec) => {
+    const authored = qualificationGlobalCopyBySlot[slot];
+    if (!authored) throw new Error(`Build-1 qualification S21 has no source-authored global viewer copy for slot ${slot}`);
+    const expectedKeys = [...(spec.copy || [])].sort();
+    if (JSON.stringify(exactKeys(authored)) !== JSON.stringify(expectedKeys)) {
+      throw new Error(`Build-1 qualification S21 source-authored global viewer copy shape drifted for slot ${slot}`);
     }
-    return [key, `Synthetic qualification ${slot} ${key}`];
-  }));
+    for (const key of expectedKeys) {
+      const value = authored[key];
+      if ((spec.arrayCopy || []).includes(key)) {
+        if (!Array.isArray(value) || !value.length) throw new Error(`Build-1 qualification S21 source-authored global viewer array is empty for ${slot}.${key}`);
+        if (Array.isArray(spec.rowCopy) && spec.rowCopy.length) {
+          for (const row of value) {
+            if (!row || typeof row !== "object" || JSON.stringify(exactKeys(row)) !== JSON.stringify([...spec.rowCopy].sort()) ||
+                spec.rowCopy.some(rowKey => !hasSubstance(row[rowKey]))) {
+              throw new Error(`Build-1 qualification S21 source-authored global viewer row shape drifted for ${slot}.${key}`);
+            }
+          }
+        } else if (value.some(row => !hasSubstance(row))) {
+          throw new Error(`Build-1 qualification S21 source-authored global viewer array lacks substantive copy for ${slot}.${key}`);
+        }
+      } else if (!hasSubstance(value)) {
+        throw new Error(`Build-1 qualification S21 source-authored global viewer copy is missing for ${slot}.${key}`);
+      }
+    }
+    return JSON.parse(JSON.stringify(authored));
+  };
   const scenes = requiredGlobalSlots.map((spec, index) => ({
     kind: "global", slot: spec.slot, copy: copyFor(spec.slot, spec), placement: globalPlacements[index],
   }));
