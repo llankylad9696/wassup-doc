@@ -5,8 +5,19 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { atomicWriteJson, positiveDuration, transcriptIdentity, validateTranscriptEvidence } from "./lib/transcript_integrity.mjs";
+import { STEPS as PIPELINE_STEPS } from "../pipeline.contract.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "transcript-integrity-"));
+const transcribeContractCheck = episodeId => {
+  const priorCwd = process.cwd(), priorEpisodeId = process.env.EPISODE_ID;
+  process.env.EPISODE_ID = episodeId;
+  process.chdir(root);
+  try { return PIPELINE_STEPS.find(step => step.id === "transcribe").check(); }
+  finally {
+    process.chdir(priorCwd);
+    if (priorEpisodeId === undefined) delete process.env.EPISODE_ID; else process.env.EPISODE_ID = priorEpisodeId;
+  }
+};
 const auditSource = fs.readFileSync(path.join(process.cwd(), "build", "tools", "audit_all.mjs"), "utf8");
 assert.match(auditSource, /validateTranscriptEvidence/,
   "audit_all must consume the shared transcript-integrity authority instead of restating engine rules");
@@ -29,6 +40,7 @@ fs.writeFileSync(bindingFile, JSON.stringify(binding));
 const identity = transcriptIdentity({ root, episode, audioPath: audio, providerLanguage: "en", providerJobId: "aai-job-1" });
 atomicWriteJson(transcript, { engine: "assemblyai-v2", segments: [{ start: 0, end: 1, text: "fixture", words: [{ start: 0, end: 1, word: " fixture" }] }], identity });
 assert.equal(validateTranscriptEvidence(root, episode, transcript).ok, true);
+assert.equal(transcribeContractCheck(episode), null, "S25 transcribe contract accepts the exact current ordinary transcript identity");
 const unrelatedQualificationEnv = {
   campaign: process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID,
   id: process.env.BUILD1_QUALIFICATION_EPISODE_ID,
@@ -49,11 +61,15 @@ assert.equal(fs.readdirSync(path.dirname(transcript)).some(name => name.includes
 
 fs.writeFileSync(audio, "mutated audio bytes");
 assert.match(validateTranscriptEvidence(root, episode, transcript).reason, /audio|intake/i, "changed source audio must invalidate transcript reuse");
+assert.match(transcribeContractCheck(episode) || "", /source audio or intake binding changed|intake identity no longer matches/i,
+  "S25 transcribe contract must fail closed on changed ordinary audio bytes through the shared identity authority");
 fs.writeFileSync(audio, "fixture audio bytes");
 
 const changedBinding = { ...binding, preparedAt: new Date(Date.now() + 1000).toISOString() };
 fs.writeFileSync(bindingFile, JSON.stringify(changedBinding));
 assert.match(validateTranscriptEvidence(root, episode, transcript).reason, /binding changed/i, "changed intake binding bytes must invalidate transcript reuse");
+assert.match(transcribeContractCheck(episode) || "", /source audio or intake binding changed/i,
+  "S25 transcribe contract must fail closed on changed intake-binding bytes through the shared identity authority");
 fs.writeFileSync(bindingFile, JSON.stringify(binding));
 
 assert.match(validateTranscriptEvidence(root, `EP${"778"}`, transcript).reason, /episode/i, "foreign-episode transcript must fail closed");
@@ -97,6 +113,20 @@ process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID = "build1-multi-context-s0-s30-v1";
 process.env.BUILD1_QUALIFICATION_EPISODE_ID = "B1Q-NEWS-001";
 process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE = qEpisode;
 assert.equal(validateTranscriptEvidence(root, qEpisode, qTranscript).ok, true, "explicit qualification route accepts its identity-bound deterministic fixture transcript");
+const newerAudioTime = new Date(fs.statSync(qTranscript).mtimeMs + 5000);
+fs.utimesSync(qAudio, newerAudioTime, newerAudioTime);
+assert.equal(validateTranscriptEvidence(root, qEpisode, qTranscript).ok, true,
+  "qualification transcript remains current when only source-audio mtime changes and exact bound bytes do not");
+assert.equal(transcribeContractCheck(qEpisode), null,
+  "S25 transcribe contract must accept an mtime-only qualification audio change when exact bound bytes remain current");
+fs.writeFileSync(qAudio, "drifted live qualification audio");
+const backdatedAudioTime = new Date(fs.statSync(qTranscript).mtimeMs - 5000);
+fs.utimesSync(qAudio, backdatedAudioTime, backdatedAudioTime);
+assert.match(transcribeContractCheck(qEpisode) || "", /live intake audio no longer matches|current bound intake audio/i,
+  "S25 transcribe contract must fail closed on changed live qualification audio bytes even when mtime is deliberately older than the transcript");
+assert.match(validateTranscriptEvidence(root, qEpisode, qTranscript).reason, /live intake audio no longer matches|current bound intake audio/i,
+  "shared qualification transcript authority must bind the live intake audio bytes, not only the committed fixture copy");
+fs.writeFileSync(qAudio, "qualification audio bytes");
 fs.writeFileSync(qFixtureAudio, "drifted qualification audio");
 assert.match(validateTranscriptEvidence(root, qEpisode, qTranscript).reason, /no longer matches/i, "fixture audio drift invalidates qualification transcript reuse");
 fs.writeFileSync(qFixtureAudio, "qualification audio bytes");
@@ -104,6 +134,8 @@ delete process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID;
 delete process.env.BUILD1_QUALIFICATION_EPISODE_ID;
 delete process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE;
 assert.equal(validateTranscriptEvidence(root, qEpisode, qTranscript).ok, false, "synthetic transcript is not valid outside explicit qualification identity");
+assert.match(transcribeContractCheck(qEpisode) || "", /contract or episode identity is stale|content or provenance is incomplete/i,
+  "S25 transcribe contract must reject synthetic transcript evidence outside the exact qualification identity");
 if (previousQualificationEnv.campaign !== undefined) process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID = previousQualificationEnv.campaign;
 if (previousQualificationEnv.id !== undefined) process.env.BUILD1_QUALIFICATION_EPISODE_ID = previousQualificationEnv.id;
 if (previousQualificationEnv.canonical !== undefined) process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE = previousQualificationEnv.canonical;

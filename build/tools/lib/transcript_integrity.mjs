@@ -63,6 +63,9 @@ function validateBuild1QualificationFixtureTranscript(root, episode, doc) {
   const binding = readCurrentInputBinding(root);
   if (!binding || binding.status !== "bound" || binding.episode !== normalizedEpisode || !validHash(binding.audio?.sha256))
     return { ok: false, reason: "Build-1 qualification transcript has no current bound intake audio identity" };
+  const liveAudio = path.join(root, ...normal(binding.audio.path).split("/"));
+  if (!fs.existsSync(liveAudio) || !fs.statSync(liveAudio).isFile() || sha256File(liveAudio) !== binding.audio.sha256)
+    return { ok: false, reason: "Build-1 qualification live intake audio no longer matches the current bound intake audio" };
   const fixtureAudio = path.join(root, "assets", "fixtures", `${normalizedEpisode}_audio.mp3`);
   if (!fs.existsSync(fixtureAudio) || !fs.statSync(fixtureAudio).isFile())
     return { ok: false, reason: "Build-1 qualification fixture audio is missing" };

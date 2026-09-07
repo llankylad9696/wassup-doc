@@ -13,6 +13,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync as _execFileSync } from "node:child_process";
 import { episodeFrom } from "./tools/lib/stage_journal.mjs";
+import { validateTranscriptEvidence } from "./tools/lib/transcript_integrity.mjs";
 const require_child = () => ({ execFileSync: _execFileSync });
 
 const R = (p) => path.join(process.cwd(), p);
@@ -73,12 +74,14 @@ export const STEPS = [
       // or was never actually reached in a real run.
       const p = R(`videos/${e}/build/transcript/audio.json`);
       if (!fs.existsSync(p)) return `missing ${p}`;
-      // freshness (2026-07-13, same fix class as gen/slice/render): a transcript that predates
-      // a re-recorded/replaced TH_Converted.mp3 is stale, not just "present". Existence alone
-      // was proven insufficient by the EP021 stale-render incident (SUITE_LESSONS.md 2026-07-13).
-      const audioP = R("assets/TH_Converted.mp3");
-      if (fs.existsSync(audioP) && fs.statSync(audioP).mtimeMs > fs.statSync(p).mtimeMs)
-        return "TH_Converted.mp3 is newer than the transcript — re-run transcribe_aai.mjs";
+      // Freshness is byte/identity authority, not filesystem timestamp authority. The shared
+      // transcript validator binds ordinary transcripts to the current intake/audio hashes and
+      // admits only the explicit, reserved Build-1 qualification fixture contract. A copied or
+      // touched-but-byte-identical audio file must not invalidate current evidence, while any
+      // source/intake byte drift still fails closed through the same validator used by recovery
+      // and structural audit.
+      const transcriptValidation = validateTranscriptEvidence(process.cwd(), e, p);
+      if (!transcriptValidation.ok) return transcriptValidation.reason;
       try {
         const t = JSON.parse(fs.readFileSync(p, "utf8"));
         if (!t.segments?.length || !t.segments[0]?.words?.length) return "transcript has no word-level data";
