@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {runBoundedCanary} from "./autopilot.mjs";
-import {MAX_CANARY_STAGES,STOP_BEFORE,REPAIR_MODELS,REPAIR_CONTRACTS,classifyRepair,commitAcceptedRepair,createAutonomousSupervisor,runAutonomous,repairSourceIsolated,resolveProtectedRepinRequest,runEngineeringRepair,validateProtectedCommitInCleanWorktree} from "./wassupdoc_autonomous.mjs";
+import {MAX_CANARY_STAGES,STOP_BEFORE,REPAIR_MODELS,REPAIR_CONTRACTS,classifyRepair,commitAcceptedRepair,createAutonomousSupervisor,runAutonomous,repairSourceIsolated,resolveProtectedRepinRequest,runEngineeringRepair,runProtectedValidationSuite,validateProtectedCommitInCleanWorktree} from "./wassupdoc_autonomous.mjs";
 
 const root=process.cwd(), episode="EP002";
 assert.equal(MAX_CANARY_STAGES,13); assert.equal(STOP_BEFORE,"S19");
@@ -19,6 +19,18 @@ assert.throws(()=>resolveProtectedRepinRequest({repair:{committed:{commit:exactR
 const controllerSource=fs.readFileSync(path.join(root,"build/tools/wassupdoc_autonomous.mjs"),"utf8");
 assert.match(controllerSource,/phase35_worker_bridge\.mjs/,"repair diagnosis uses the canonical OpenCode Go bridge");
 assert(!/spawnSync\(\s*["']opencode|OPENCODE_EXECUTABLE|powershell(?:\.exe)?/i.test(controllerSource),"controller introduces no OpenCode CLI or PowerShell wrapper");
+{
+  let capturedOptions=null;
+  const summary="HARDENING_SUMMARY mode=all executions=165 passed=165 failed=0 timedOut=0 skippedLive=1 totalSeconds=681.77\n";
+  const protectedAll=runProtectedValidationSuite({root,mode:"all",args:["--all"],spawn:(_command,_args,options)=>{
+    capturedOptions=options;
+    return {status:0,stdout:summary,stderr:"",signal:null,error:null};
+  }});
+  assert.equal(protectedAll.passed,165,"protected all wrapper preserves the hardening summary");
+  assert(capturedOptions?.timeout>=1_800_000,"aggregate protected suite receives >=30 minutes while each hardening child keeps its own stricter timeout");
+  const timeoutError=Object.assign(new Error("spawnSync timed out"),{code:"ETIMEDOUT"});
+  assert.throws(()=>runProtectedValidationSuite({root,mode:"all",args:["--all"],spawn:()=>({status:null,stdout:"partial hardening output",stderr:"",signal:"SIGTERM",error:timeoutError})}),/ETIMEDOUT[\s\S]*SIGTERM|SIGTERM[\s\S]*ETIMEDOUT/,"status-null protected validation must expose the spawn error and signal instead of opaque exit unknown");
+}
 const wiredSupervisor=createAutonomousSupervisor({root});
 assert.equal(typeof wiredSupervisor.reasoningAdapter?.run,"function","default autonomous supervisor must include the declared production reasoning adapter");
 assert.equal(typeof wiredSupervisor.executor?.runPackage,"function","default autonomous supervisor must retain its package executor");

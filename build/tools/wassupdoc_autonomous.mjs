@@ -17,6 +17,7 @@ export const MAX_CANARY_STAGES = 13;
 export const STOP_BEFORE = "S19";
 export const PRIMARY_REPAIR_MODEL = OX_PRIMARY_MODEL;
 export const REPAIR_MODELS = Object.freeze(["gpt-5.6-luna", "gpt-5.6-terra"]);
+export const PROTECTED_SUITE_TIMEOUT_MS = 1_800_000;
 // Repair is deliberately opt-in and narrowly scoped.  A production failure may enter this
 // path only after a deterministic caller has labelled it an engineering defect and supplied
 // these exact files; model or worker output never chooses a writable path.
@@ -30,9 +31,13 @@ const sha = file => fs.existsSync(file) ? crypto.createHash("sha256").update(fs.
 const atomicJson = (file, value) => { fs.mkdirSync(path.dirname(file), {recursive:true}); const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(temp, `${JSON.stringify(value,null,2)}\n`); fs.renameSync(temp,file); };
 
 export function runProtectedValidationSuite({root=process.cwd(),mode,args=[],spawn=spawnSync}={}) {
-  const result=spawn(process.execPath,[path.join(root,"build/tools/verify_project_hardening.mjs"),...args],{cwd:root,encoding:"utf8",windowsHide:true,shell:false,env:{...process.env,PRODUCTION_AGENT:"agent",CI:process.env.CI||"1",NODE_NO_WARNINGS:"1"},stdio:["ignore","pipe","pipe"],timeout:900000,killSignal:"SIGTERM"});
+  const result=spawn(process.execPath,[path.join(root,"build/tools/verify_project_hardening.mjs"),...args],{cwd:root,encoding:"utf8",windowsHide:true,shell:false,env:{...process.env,PRODUCTION_AGENT:"agent",CI:process.env.CI||"1",NODE_NO_WARNINGS:"1"},stdio:["ignore","pipe","pipe"],timeout:PROTECTED_SUITE_TIMEOUT_MS,killSignal:"SIGTERM"});
   const output=String(result.stdout||"")+"\n"+String(result.stderr||"");
-  if(result.status!==0) throw new Error("protected "+mode+" validation failed with exit "+String(result.status??"unknown"));
+  if(result.status!==0) {
+    const errorCode=String(result.error?.code||result.error?.message||"none");
+    const signal=String(result.signal||"none");
+    throw new Error("protected "+mode+" validation failed with exit "+String(result.status??"unknown")+" error="+errorCode+" signal="+signal);
+  }
   const match=output.match(new RegExp("HARDENING_SUMMARY mode="+mode+" executions=(\\d+) passed=(\\d+) failed=(\\d+) timedOut=(\\d+) skippedLive=(\\d+) totalSeconds=([0-9.]+)"));
   if(!match) throw new Error("protected "+mode+" validation did not emit a machine-readable summary");
   return {mode,status:"passed",executions:Number(match[1]),passed:Number(match[2]),failed:Number(match[3]),timedOut:Number(match[4]),skippedLive:Number(match[5]),totalSeconds:Number(match[6])};
