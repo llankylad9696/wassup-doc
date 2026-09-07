@@ -4,6 +4,7 @@ import os from "node:os";
 import { resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+import crypto from "node:crypto";
 import { canonicalExecutionMapText, executionMapSha256 } from "./lib/execution_map_identity.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
@@ -67,6 +68,43 @@ try {
     }
   } finally { process.chdir(priorCwd); }
 } finally { rmSync(resolverFixture, { recursive: true, force: true }); }
+
+// S25 slice postcondition must consume the canonical generated CHAPTERS shape, whose JSON
+// serializer sorts keys (end,id,membership,start). A text regex that assumes id,start,end
+// falsely rejects exact S24 output before it ever checks slice bytes.
+const sliceContractFixture = mkdtempSync(resolve(os.tmpdir(), "blueprint-s25-slice-contract-"));
+try {
+  const episode = "EP743";
+  const audio = resolve(sliceContractFixture, "assets/TH_Converted.mp3");
+  mkdirSync(resolve(sliceContractFixture, "assets"), { recursive: true });
+  mkdirSync(resolve(sliceContractFixture, `videos/${episode}/chapters/ch0_fixture`), { recursive: true });
+  mkdirSync(resolve(sliceContractFixture, "build"), { recursive: true });
+  writeFileSync(audio, "qualification-audio-bytes");
+  writeFileSync(resolve(sliceContractFixture, "build/production_mode.json"), JSON.stringify({
+    mode: "codex-only", episode, declaredAt: "2027-01-01T00:00:00.000Z",
+  }));
+  writeFileSync(resolve(sliceContractFixture, "build/data.mjs"),
+    `// GENERATED from render_input; do not edit. renderInputIdentity=${"a".repeat(64)}\n` +
+    `// ${episode}\nexport const CHAPTERS = ${JSON.stringify([{end:64.904,id:"ch0_fixture",membership:[3,2,1],start:0}], null, 2)};\n`);
+  const sourceSha256 = crypto.createHash("sha256").update(readFileSync(audio)).digest("hex");
+  writeFileSync(resolve(sliceContractFixture, `build/chapter_slice_manifest_${episode}.json`), JSON.stringify({
+    episode, sourceSha256, entries: [],
+  }));
+  const priorCwd = process.cwd();
+  const priorEpisodeId = process.env.EPISODE_ID;
+  process.chdir(sliceContractFixture);
+  process.env.EPISODE_ID = episode;
+  try {
+    const { STEPS } = await import(pathToFileURL(resolve(root, "build/pipeline.contract.mjs")).href);
+    const failure = STEPS.find(step => step.id === "slice").check();
+    if (!/slice\/boundary mismatch: ch0_fixture \(missing\)/.test(failure || "")) {
+      fail.push(`S25 slice contract did not parse canonical generated CHAPTERS before checking slice bytes: ${failure || "no failure"}`);
+    }
+  } finally {
+    process.chdir(priorCwd);
+    if (priorEpisodeId === undefined) delete process.env.EPISODE_ID; else process.env.EPISODE_ID = priorEpisodeId;
+  }
+} finally { rmSync(sliceContractFixture, { recursive: true, force: true }); }
 
 const ids = new Set();
 for (const stage of map.stages || []) {

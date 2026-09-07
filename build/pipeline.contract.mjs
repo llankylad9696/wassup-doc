@@ -12,7 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync as _execFileSync } from "node:child_process";
-import { episodeFrom } from "./tools/lib/stage_journal.mjs";
+import { episodeFrom, currentChapters } from "./tools/lib/stage_journal.mjs";
 import { validateTranscriptEvidence } from "./tools/lib/transcript_integrity.mjs";
 const require_child = () => ({ execFileSync: _execFileSync });
 
@@ -245,15 +245,14 @@ export const STEPS = [
       // content-based: probe each slice's real duration against the chapter window. This is
       // the property that actually matters (mtime proxies false-positive on no-op rewrites).
       const { execFileSync } = require_child();
-      // QUOTE-STYLE FIX (2026-07-20): data.mjs's CHAPTERS array is authored single-quoted
-      // (id: 'ch0_intro') but this regex hardcoded double-quotes only, so it silently matched
-      // zero entries against a perfectly valid CHAPTERS export -- gen.mjs and every other
-      // consumer import data.mjs as real JS and parse it fine; only this text-scraping check
-      // failed. Accept either quote style; the captured id/start/end values are unchanged.
-      const chMatches = [...fs.readFileSync(R("build/data.mjs"), "utf8")
-        .matchAll(/id:\s*['"](ch[^'"]+)['"],\s*start:\s*([\d.]+),\s*end:\s*([\d.]+)/g)]
-        .map(m => ({ id: m[1], start:+m[2], end:+m[3], want: +m[3] - +m[2] }));
-      if (!chMatches.length) return "cannot parse CHAPTERS from data.mjs";
+      // Generated build/data.mjs is canonical JSON, whose object keys are deliberately sorted
+      // by the serializer and therefore are not guaranteed to appear as id,start,end. Reuse the
+      // stage-journal CHAPTERS authority instead of scraping JavaScript text with another regex;
+      // it parses the generated JSON export, preserves the legacy authored-data fallback, binds
+      // the requested episode, and rejects malformed/duplicate/case-aliased chapter identities.
+      const chapterState = currentChapters(process.cwd(), e);
+      if (!chapterState.ok) return chapterState.reason;
+      const chMatches = chapterState.rows.map(c => ({ ...c, want: c.end - c.start }));
       const bad = [];
       for (const c of chMatches) {
         const iv = path.join(chRoot, c.id, sliceFile);
