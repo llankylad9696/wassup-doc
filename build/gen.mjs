@@ -66,6 +66,16 @@ function youtubeCreditFor(assetPath) {
   return entry.creator || entry.attribution?.replace(/^Source:\s*/i, "") || "YouTube";
 }
 
+function canonicalItemAssetUrl(value, label = "ITEMS.img") {
+  const url = String(value || "").replaceAll("\\", "/").trim();
+  const parts = url.split("/");
+  if (!url.startsWith("assets/") || url.startsWith("assets/assets/") || url.includes("//") ||
+      parts.some(part => !part || part === "." || part === "..") || /[\u0000-\u001f\u007f'"<>]/.test(url)) {
+    throw new Error(`gen: ${label} must be one canonical repo-relative assets/... path; refusing prefix repair for ${JSON.stringify(value)}`);
+  }
+  return url;
+}
+
 // A `story` prop is an ordinary secondary image unless its own artifact metadata proves that it
 // is a transparent cutout.  Do not label legacy opaque story assets as alpha artifacts merely
 // because they happen to use the same visual slot.  Registered generated-image metadata is the
@@ -1571,7 +1581,7 @@ export function buildChapter(ch){
     const winEnd = Math.min((it.exit ?? next) - 0.55, end - 0.15);
     const winStart = it.announce;
     const dur = Q(Math.max(3, winEnd - winStart));
-    const imgUrl = `assets/${it.img}`;
+    const imgUrl = canonicalItemAssetUrl(it.img, `ITEMS[${it.n}].img`);
     const hasStat = !!it.stat;
     const st = it.stat;
     const fmt = hasStat && st.fmt==="dec1" ? "dec1" : "int";
@@ -1751,7 +1761,7 @@ export function buildChapter(ch){
     const storeDur = hasStore ? Math.min(zbSlotDur, 5) : 0;
 
     // Product hero — Zone A (image) + Zone B (plate, timed slot)
-    {const imgUrl = `assets/${it.img}`;
+    {const imgUrl = canonicalItemAssetUrl(it.img, `ITEMS[${it.n}].img`);
      // When fullStat takeover is used, phero must exit before the stat starts (TAKEOVER OVERLAP gate)
      // Cap non-fullStat phero at 55s so section cards / primaryBroll have unclaimed windows
      const phVis = it.fullStat
@@ -1836,7 +1846,7 @@ export function buildChapter(ch){
       const ph2Start = storeStart + storeDur + 0.3;
       const ph2Dur = Q(Math.max(0, next - ph2Start - 0.5));
       if(ph2Dur >= 2){
-        const imgUrl2 = `assets/${it.img}`;
+        const imgUrl2 = canonicalItemAssetUrl(it.img, `ITEMS[${it.n}].img`);
         const h=host(`ph${it.n}b`, rel(ph2Start), ph2Dur, {l:0,t:0,w:900,h:1080}, `
         <div class="card" data-card-id="ph${it.n}b"><div class="phero" data-el="ph">
           <div class="pno">${it.displayRank}</div>

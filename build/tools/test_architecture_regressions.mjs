@@ -578,6 +578,9 @@ assert(/await import\(/.test(guardSnapSource) && /dataItems/.test(guardSnapSourc
 assert(!/snap_report\.json/.test(authorRenderInputSource), "author_render_input.mjs must not write or attest snap_report.json");
 assert(!/end:\s*storyboardFinal\.durationSec/.test(producerSource), "render-input producer must not seed every final item end with unconditional storyboard duration");
 assert(/finalItemEndSeed/.test(producerSource) && /FIELD OWNERSHIP BLOCKER: final item following-section boundary/.test(producerSource), "final item end must use the canonical following-section owner and fail clearly if absent");
+assert(!genSource.includes('const imgUrl = `assets/${it.img}`'), "gen.mjs must not double-prefix canonical ITEMS.img asset paths");
+assert(!genSource.includes('const imgUrl2 = `assets/${it.img}`'), "gen.mjs alternate item renderer must not double-prefix canonical ITEMS.img asset paths");
+assert(/canonicalItemAssetUrl/.test(genSource) && /must be one canonical repo-relative assets\/\.\.\. path; refusing prefix repair/.test(genSource), "gen.mjs item images must fail closed on malformed/noncanonical asset paths instead of silently rewriting them");
 const snapReportWriters = [];
 const collectMjs = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
   const file = path.join(dir, entry.name);
