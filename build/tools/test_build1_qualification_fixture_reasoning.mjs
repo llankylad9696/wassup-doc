@@ -456,6 +456,18 @@ assert.equal(authoredCopyMedia.cardHeadline, "Already authored evidence card", "
 assert.equal(authoredCopyMedia.cardClaim, "Already authored viewer copy remains byte-semantic exact.", "qualification S21 preserves an already-authored designed-scene claim exactly");
 fs.writeFileSync(storyboardScaffold, exactStoryboardScaffoldBytes);
 const genSource = fs.readFileSync(path.join(process.cwd(), "build", "gen.mjs"), "utf8");
+const realLastHookStartQ25 = q25(3.861);
+const realFirstItemAnnounceQ25 = q25(7.65);
+const independentlyQuantizedLastHookEndQ25 = q25(realLastHookStartQ25 + q25(7.65 - 3.861));
+assert(independentlyQuantizedLastHookEndQ25 > realFirstItemAnnounceQ25,
+  `qualification regression must preserve the real one-frame hook/takeover collision that motivated the fix (${independentlyQuantizedLastHookEndQ25.toFixed(2)} <= ${realFirstItemAnnounceQ25.toFixed(2)})`);
+const successorAnchoredHookDurationQ25 = q25(realFirstItemAnnounceQ25 - realLastHookStartQ25);
+assert.equal(q25(realLastHookStartQ25 + successorAnchoredHookDurationQ25), realFirstItemAnnounceQ25,
+  "qualification regression must prove successor-bound duration closes the real final-hook frame exactly at the takeover frame");
+assert.match(genSource, /const firstItemBoundary = Math\.min\(\.\.\.ITEMS[\s\S]{0,350}?it\.announce/,
+  "gen.mjs must derive the intro hook successor from the real first item announce instead of independently quantizing the final hook duration");
+assert.match(genSource, /const itemBoundaryContiguous = !nextB && Number\.isFinite\(firstItemBoundary\)[\s\S]{0,260}?const hookSuccessorStart = nextContiguous[\s\S]{0,220}?firstItemBoundary[\s\S]{0,220}?const hookDur = Number\.isFinite\(hookSuccessorStart\) \? Q\(rel\(hookSuccessorStart\) - hookCursor\) : Q\(rawEnd - rawStart\)/,
+  "gen.mjs final hook duration must actually consume the contiguous successor boundary; helper variables alone do not guard the Track 2 overlap");
 assert.match(genSource, /missing authored cardHeadline; refusing raw cue fallback/, "renderer must fail closed when designed-scene viewer copy is absent");
 assert.doesNotMatch(genSource, /const bodyHtml = cardHeadline[\s\S]{0,1400}?esc\(cue\)/, "renderer must never reintroduce the raw designed-scene cue as viewer text");
 assert(Array.isArray(storyboardRevision.storyboard.editorialScenes) && storyboardRevision.storyboard.editorialScenes.length > 0, "qualification S21 must materialize a complete synthetic editorial layer rather than promoting the pre-authoring scaffold");

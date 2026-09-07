@@ -915,6 +915,14 @@ export function buildChapter(ch){
     const hookVisualFiles = hookBeats.map(b => b.media?.file).filter(Boolean).map(f => String(f).replaceAll("\\", "/"));
     const repeatedHookVisuals = hookVisualFiles.filter((file, index) => hookVisualFiles.indexOf(file) !== index);
     if (repeatedHookVisuals.length) throw new Error(`hook storyboard repeats exact visual file(s): ${[...new Set(repeatedHookVisuals)].join(", ")}`);
+    // The hook and the first branded item takeover share Track 2. The final hook beat can be raw-
+    // contiguous with ITEMS[0].announce while their independently quantized start/duration values
+    // land on opposite sides of a half-frame boundary (real EP901: hook end 7.65 -> 7.68 by
+    // Q(start)+Q(duration), first takeover 7.65 -> 7.64). Anchor the last hook duration to the
+    // takeover's own quantized successor boundary when that raw boundary is genuinely contiguous.
+    const firstItemBoundary = Math.min(...ITEMS
+      .filter(it => Number.isFinite(Number(it?.announce)) && Number(it.announce) >= start - 0.05 && Number(it.announce) < end - 0.05)
+      .map(it => Number(it.announce)));
     for (const [i, b] of hookBeats.entries()) {
       const media = b.media || {};
       const rawStart = Number(b.timelineStartSec), rawEnd = Number(b.timelineEndSec);
@@ -935,7 +943,9 @@ export function buildChapter(ch){
       // last beat) fall back to the original Q(rawEnd-rawStart).
       const nextB = hookBeats[i + 1];
       const nextContiguous = nextB && Math.abs(Number(nextB.timelineStartSec) - rawEnd) < 1e-6;
-      const hookDur = nextContiguous ? Q(rel(Number(nextB.timelineStartSec)) - hookCursor) : Q(rawEnd - rawStart);
+      const itemBoundaryContiguous = !nextB && Number.isFinite(firstItemBoundary) && Math.abs(firstItemBoundary - rawEnd) < 1e-6;
+      const hookSuccessorStart = nextContiguous ? Number(nextB.timelineStartSec) : itemBoundaryContiguous ? firstItemBoundary : null;
+      const hookDur = Number.isFinite(hookSuccessorStart) ? Q(rel(hookSuccessorStart) - hookCursor) : Q(rawEnd - rawStart);
       if (hookDur < 0.3) continue;
       const id = `hookmedia_${i}`;
       if (media.sourceType === "designed-scene") {
