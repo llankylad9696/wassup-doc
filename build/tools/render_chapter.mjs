@@ -179,7 +179,7 @@ function renderOne(chDir) {
     String(Math.max(900000, Math.round((expected || 600) * 5000)));
   console.log(`\n━━━ render ${chId} (--quality ${quality}, ${fps}fps, encTimeout=${encTimeout}ms) ━━━`);
   const r = hyperframes(["render", chDir,
-    "-o", out, "--format", "mp4", "--quality", quality, "--fps", fps, "--gpu"],
+    "-o", out, "--format", "mp4", "--quality", quality, "--fps", String(fps), "--gpu"],
     { stdio: "inherit", cwd: ROOT,
       env: { ...MEDIA_TOOL_ENV, FFMPEG_ENCODE_TIMEOUT_MS: encTimeout } });
   if (r.status !== 0 || !fs.existsSync(out)) {

@@ -37,6 +37,7 @@ assert.doesNotMatch(
 assert.match(render, /runPinnedHyperframesCli/, "renderer must resolve and execute the installed HyperFrames CLI through the package-pinned helper");
 assert.match(render, /const r = hyperframes\(\["check", d\]/, "mandatory pre-render HyperFrames check must use the pinned CLI path");
 assert.match(render, /const r = hyperframes\(\["render",\s*chDir,/, "chapter render must use the same pinned CLI path");
+assert.ok(render.includes('"--fps", String(fps), "--gpu"'), "renderer must stringify numeric fps before the strict pinned HyperFrames CLI argument contract");
 
 {
   const temp=fs.mkdtempSync(path.join(os.tmpdir(),"render-hyperframes-cli-"));
