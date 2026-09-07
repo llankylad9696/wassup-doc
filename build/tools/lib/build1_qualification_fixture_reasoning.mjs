@@ -282,7 +282,7 @@ function qualificationS21ContextForTask({root = process.cwd(), env = process.env
   return context;
 }
 
-export function qualificationFixtureGlobalPlacements({duration, beats = [], slotSpecs = [], itemCount = null} = {}) {
+export function qualificationFixtureGlobalPlacements({duration, beats = [], scriptBeats = [], slotSpecs = [], itemCount = null} = {}) {
   const total = Number(duration);
   if (!Number.isFinite(total) || total <= 0) throw new Error("Build-1 qualification S21 global placement requires a positive episode duration");
   const specs = Array.isArray(slotSpecs) ? slotSpecs : [];
@@ -297,12 +297,20 @@ export function qualificationFixtureGlobalPlacements({duration, beats = [], slot
   // outro evidence renderer explicitly yields to SPECIAL.summary.  This keeps the existing render
   // overlap gate authoritative: if the real generator still produces an illegal overlap, S23/S24
   // will fail instead of this fixture pre-emptively declaring every media second globally occupied.
-  const rows = (Array.isArray(beats) ? beats : []).map(beat => ({
-    id: String(beat?.id || ""),
-    scriptBeatId: String(beat?.scriptBeatId || "").trim(),
-    start: Number(beat?.timelineStartSec),
-    end: Number(beat?.timelineEndSec),
-  })).filter(row => Number.isFinite(row.start) && Number.isFinite(row.end) && row.end > row.start && row.start >= 0 && row.end <= total + 1e-6);
+  const scriptRoleById = new Map((Array.isArray(scriptBeats) ? scriptBeats : []).map(beat => [
+    String(beat?.id || "").trim(),
+    String(beat?.role || "").trim(),
+  ]).filter(([id]) => id));
+  const rows = (Array.isArray(beats) ? beats : []).map(beat => {
+    const scriptBeatId = String(beat?.scriptBeatId || "").trim();
+    return {
+      id: String(beat?.id || ""),
+      scriptBeatId,
+      scriptRole: scriptRoleById.get(scriptBeatId) || "",
+      start: Number(beat?.timelineStartSec),
+      end: Number(beat?.timelineEndSec),
+    };
+  }).filter(row => Number.isFinite(row.start) && Number.isFinite(row.end) && row.end > row.start && row.start >= 0 && row.end <= total + 1e-6);
   const phase = (scriptBeatId, label) => {
     const matches = rows.filter(row => row.scriptBeatId === scriptBeatId).sort((a, b) => a.start - b.start || a.end - b.end);
     if (!matches.length) throw new Error(`Build-1 qualification S21 semantic ${label} phase is missing from the exact scaffold`);
@@ -317,10 +325,16 @@ export function qualificationFixtureGlobalPlacements({duration, beats = [], slot
   if (!(hook.start < hook.end && hook.end <= recap.start && recap.start < recap.end && recap.end <= close.start && close.start < close.end && close.end <= total + 1e-6)) {
     throw new Error("Build-1 qualification S21 semantic hook/recap/outro phase order is invalid for deterministic global placement");
   }
-  const firstPostHookRow = rows
+  const postHookRows = rows
     .filter(row => row.start >= hook.end - 1e-6 && row.end <= recap.start + 1e-6 && row.scriptBeatId && !["hook", "recap", "outro"].includes(row.scriptBeatId))
-    .sort((a, b) => a.start - b.start || a.end - b.end)[0] || null;
-  const firstPostHook = firstPostHookRow ? phase(firstPostHookRow.scriptBeatId, "first post-hook") : null;
+    .sort((a, b) => a.start - b.start || a.end - b.end);
+  const postHookPhaseIds = [...new Set(postHookRows.map(row => row.scriptBeatId))];
+  const postHookPhases = postHookPhaseIds.map(scriptBeatId => ({
+    scriptBeatId,
+    scriptRole: scriptRoleById.get(scriptBeatId) || "",
+    ...phase(scriptBeatId, `post-hook ${scriptBeatId}`),
+  }));
+  const firstPostHook = postHookPhases[0] || null;
 
   const specBySlot = new Map();
   for (const [index, spec] of specs.entries()) {
@@ -394,14 +408,18 @@ export function qualificationFixtureGlobalPlacements({duration, beats = [], slot
   // promises/open loops are also readable. The exact qualification copy requires 6.8s, so the
   // unchanged readability tolerance requires at least a 6.3s rendered window. Use 6.32s authored
   // so gen.mjs 25fps quantization cannot round the boundary down to 6.28s. Two readable cards cannot
-  // both fit inside the real 7.65s hook phase. When the earliest contiguous post-hook script phase
-  // has enough semantic capacity, keep promises early in the program but move the whole authored
-  // window there. Shorter synthetic scaffolds retain the previous hook packing and therefore keep
-  // exercising the generic allocator rather than gaining an episode-specific exception.
+  // both fit inside the real 7.65s hook phase. In the reserved qualification script contract an
+  // `item` phase begins the branded item takeover, while its following `item-detail` phase carries
+  // the same item's evidence after that takeover. Prefer the earliest item-detail phase with enough
+  // semantic capacity so the authored promises card cannot overlap the takeover. If script-role
+  // authority is absent, retain the earlier first-post-hook fallback for generic unit scaffolds.
   const PROMISES_READABLE_WINDOW_SEC = 6.32;
-  const promisesCanUsePostHook = specBySlot.has("promises") && firstPostHook &&
-    firstPostHook.start >= hook.end - 1e-6 && firstPostHook.end <= recap.start + 1e-6 &&
-    firstPostHook.end - firstPostHook.start >= PROMISES_READABLE_WINDOW_SEC - 1e-6;
+  const firstReadableItemDetail = postHookPhases.find(row => row.scriptRole === "item-detail" &&
+    row.end - row.start >= PROMISES_READABLE_WINDOW_SEC - 1e-6) || null;
+  const promisesPhase = firstReadableItemDetail || firstPostHook;
+  const promisesCanUsePostHook = specBySlot.has("promises") && promisesPhase &&
+    promisesPhase.start >= hook.end - 1e-6 && promisesPhase.end <= recap.start + 1e-6 &&
+    promisesPhase.end - promisesPhase.start >= PROMISES_READABLE_WINDOW_SEC - 1e-6;
   const hookSlots = ["title", "hookStat", ...(promisesCanUsePostHook ? [] : ["promises"])].filter(slot => specBySlot.has(slot));
   const hookGapBudget = Math.max(0, hookSlots.length - 1) * GAP_SEC;
   const otherHookSlots = hookSlots.filter(slot => slot !== "hookStat").length;
@@ -413,7 +431,7 @@ export function qualificationFixtureGlobalPlacements({duration, beats = [], slot
     windowSecBySlot: hookReadableWindowFits ? {hookStat: HOOKSTAT_READABLE_WINDOW_SEC} : {},
   });
   if (promisesCanUsePostHook) {
-    putWindow("promises", firstPostHook.start, firstPostHook.start + PROMISES_READABLE_WINDOW_SEC);
+    putWindow("promises", promisesPhase.start, promisesPhase.start + PROMISES_READABLE_WINDOW_SEC);
   }
   pack(recap, ["commentQ", "midLikeCTA"].filter(slot => specBySlot.has(slot)));
   const OUTRO_EVIDENCE_RESERVE_SEC = 0.25;
@@ -543,7 +561,7 @@ function qualificationFixtureStoryboard({root, scaffold, policy}) {
   const duration = Number(storyboard.durationSec);
   if (!Number.isFinite(duration) || duration <= 0) throw new Error("Build-1 qualification S21 requires a positive storyboard duration before editorial fixture authoring");
   const requiredGlobalSlots = editorial.globalSlots.filter(spec => spec?.required === true);
-  const globalPlacements = qualificationFixtureGlobalPlacements({duration, beats: storyboard.beats, slotSpecs: requiredGlobalSlots, itemCount: itemNumbers.length});
+  const globalPlacements = qualificationFixtureGlobalPlacements({duration, beats: storyboard.beats, scriptBeats, slotSpecs: requiredGlobalSlots, itemCount: itemNumbers.length});
   const qualificationGlobalCopyBySlot = Object.freeze({
     title: {title: "Evidence overview", title2: "What scene shows", sub: "Workflow evidence"},
     hookStat: {org: "Visual evidence", line: "Only visible facts", note: "No claim beyond scene"},

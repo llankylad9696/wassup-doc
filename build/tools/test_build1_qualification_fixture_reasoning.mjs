@@ -289,9 +289,16 @@ const realContinuousQualificationBeats = [
   ["recap_shot001", "recap", 51.47, 57.411], ["recap_shot002", "recap", 57.411, 59.06],
   ["outro_shot001", "outro", 59.06, 64.904],
 ].map(([id, scriptBeatId, timelineStartSec, timelineEndSec]) => ({id, scriptBeatId, timelineStartSec, timelineEndSec}));
-const realQualificationPlacements = qualificationFixtureGlobalPlacements({duration: 64.904, beats: realContinuousQualificationBeats, slotSpecs: requiredGlobalSlotSpecs, itemCount: 3});
+const realQualificationScriptBeats = [
+  ["hook", "hook"],
+  ["source_pass", "item"], ["source_detail", "item-detail"],
+  ["context_pass", "item"], ["context_detail", "item-detail"],
+  ["contrast_pass", "item"], ["contrast_detail", "item-detail"],
+  ["recap", "recap"], ["outro", "outro"],
+].map(([id, role]) => ({id, role}));
+const realQualificationPlacements = qualificationFixtureGlobalPlacements({duration: 64.904, beats: realContinuousQualificationBeats, scriptBeats: realQualificationScriptBeats, slotSpecs: requiredGlobalSlotSpecs, itemCount: 3});
 assert.equal(realQualificationPlacements.length, 11, "qualification S21 must schedule all eleven required globals on the real preserved contiguous qualification scaffold");
-assert.deepEqual(qualificationFixtureGlobalPlacements({duration: 64.904, beats: realContinuousQualificationBeats, slotSpecs: requiredGlobalSlotSpecs, itemCount: 3}), realQualificationPlacements,
+assert.deepEqual(qualificationFixtureGlobalPlacements({duration: 64.904, beats: realContinuousQualificationBeats, scriptBeats: realQualificationScriptBeats, slotSpecs: requiredGlobalSlotSpecs, itemCount: 3}), realQualificationPlacements,
   "qualification S21 semantic-phase scheduling must be byte-deterministic for the exact same scaffold and slot contract");
 const realPlacementBySlot = new Map(requiredGlobalSlotSpecs.map((spec, index) => [spec.slot, realQualificationPlacements[index]]));
 const realWindow = slot => {
@@ -314,8 +321,11 @@ const realHookRenderedDuration = q25(realWindow("hookStat").end - realWindow("ho
 assert(realHookRenderedDuration >= 5.4,
   `qualification S21 real preserved hookStat dwell must satisfy the unchanged audit_readability.mjs requirement/tolerance after gen.mjs 25fps quantization (${realHookRenderedDuration.toFixed(2)}s < 5.40s)`);
 const realPromisesRenderedDuration = q25(realWindow("promises").end - realWindow("promises").start);
-assert(realWindow("promises").start >= 7.65 && realWindow("promises").end <= 14.2,
-  `qualification S21 promises/open-loop card must use the first contiguous post-hook semantic phase when that phase can satisfy unchanged readability (${realWindow("promises").start.toFixed(2)}-${realWindow("promises").end.toFixed(2)} not inside 7.65-14.20)`);
+const firstItemTakeoverWindow = {start: q25(7.65), end: q25(7.65 + 3.5)};
+assert(realWindow("promises").end <= firstItemTakeoverWindow.start || realWindow("promises").start >= firstItemTakeoverWindow.end,
+  `TAKEOVER OVERLAP tko1 overlaps prom (${realWindow("promises").start.toFixed(2)}-${realWindow("promises").end.toFixed(2)} vs ${firstItemTakeoverWindow.start.toFixed(2)}-${firstItemTakeoverWindow.end.toFixed(2)})`);
+assert(realWindow("promises").start >= 14.2 && realWindow("promises").end <= 21.8,
+  `qualification S21 promises/open-loop card must use the earliest later contiguous post-hook semantic phase that clears the first item takeover while satisfying unchanged readability (${realWindow("promises").start.toFixed(2)}-${realWindow("promises").end.toFixed(2)} not inside 14.20-21.80)`);
 assert(realPromisesRenderedDuration >= 6.3,
   `qualification S21 promises dwell must satisfy the unchanged audit_readability.mjs requirement/tolerance after gen.mjs 25fps quantization (${realPromisesRenderedDuration.toFixed(2)}s < 6.30s)`);
 for (const slot of ["commentQ", "midLikeCTA"]) {
