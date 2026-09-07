@@ -103,6 +103,37 @@ function readJsonFile(root, relative) {
   catch (error) { return {ok:false, reason:`unreadable JSON ${relative}: ${error.message}`, doc:null}; }
 }
 
+function parseGeneratedJsonArrayExport(source, name) {
+  const matches = [...source.matchAll(new RegExp(`\\bexport\\s+const\\s+${name}\\s*=\\s*`, "g"))];
+  if (matches.length !== 1) return {ok:false, reason:`generated build/data.mjs must contain exactly one ${name} export`};
+  const start = Number(matches[0].index) + matches[0][0].length;
+  if (source[start] !== "[") return {ok:false, reason:`generated build/data.mjs ${name} export is not a JSON array`};
+  let depth = 0, inString = false, escaped = false, end = -1;
+  for (let index = start; index < source.length; index += 1) {
+    const char = source[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') { inString = true; continue; }
+    if (char === "[") depth += 1;
+    else if (char === "]") {
+      depth -= 1;
+      if (depth === 0) { end = index; break; }
+      if (depth < 0) break;
+    }
+  }
+  if (end < 0 || !/^\s*;/.test(source.slice(end + 1))) return {ok:false, reason:`generated build/data.mjs ${name} export is unterminated`};
+  try {
+    const value = JSON.parse(source.slice(start, end + 1));
+    return Array.isArray(value) ? {ok:true, value} : {ok:false, reason:`generated build/data.mjs ${name} export is not an array`};
+  } catch (error) {
+    return {ok:false, reason:`generated build/data.mjs ${name} export is invalid JSON: ${error.message}`};
+  }
+}
+
 export function currentChapters(root, episode) {
   const ep = String(episode || "").toUpperCase();
   if (!/^EP\d{3}$/.test(ep)) return {ok:false, reason:"chapter ownership requires EP### identity"};
@@ -113,8 +144,15 @@ export function currentChapters(root, episode) {
   if (episodeMentions.length > 1 || (episodeMentions.length === 1 && episodeMentions[0] !== ep)) {
     return {ok:false, reason:`build/data.mjs is not uniquely bound to ${ep}`};
   }
-  const rows = [...source.matchAll(/id:\s*['"](ch[^'"]+)['"],\s*start:\s*([\d.]+),\s*end:\s*([\d.]+)/g)]
-    .map(match => ({id:match[1], start:Number(match[2]), end:Number(match[3])}));
+  let rows;
+  if (source.startsWith("// GENERATED from render_input; do not edit.")) {
+    const parsed = parseGeneratedJsonArrayExport(source, "CHAPTERS");
+    if (!parsed.ok) return parsed;
+    rows = parsed.value.map(row => ({id:row?.id, start:Number(row?.start), end:Number(row?.end)}));
+  } else {
+    rows = [...source.matchAll(/id:\s*['"](ch[^'"]+)['"],\s*start:\s*([\d.]+),\s*end:\s*([\d.]+)/g)]
+      .map(match => ({id:match[1], start:Number(match[2]), end:Number(match[3])}));
+  }
   if (!rows.length) return {ok:false, reason:"cannot parse current CHAPTERS from build/data.mjs"};
   const seen = new Set();
   for (const [index, row] of rows.entries()) {

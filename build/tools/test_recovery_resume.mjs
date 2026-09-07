@@ -334,7 +334,7 @@ const write = (relative, value) => {
   return file;
 };
 const sha = relative => crypto.createHash("sha256").update(fs.readFileSync(path.join(root, ...String(relative).split("/")))).digest("hex");
-const dataBytes = () => `// ${episode} generated qualification render scaffold\nexport const CHAPTERS=[{id:'${realChapterId}',start:0,end:${duration}}];\n`;
+const dataBytes = () => `// GENERATED from render_input; do not edit. renderInputIdentity=${"a".repeat(64)}\n// ${episode} generated qualification render scaffold\nexport const CHAPTERS = ${JSON.stringify([{end:duration,id:realChapterId,membership:[3,2,1],start:0}], null, 2)};\n`;
 const indexRel = `${chapterRel}/index.html`, manifestRel = compositionManifestPath(episode), renderPlanRel = "build/render_plan.json";
 const sourceRel = "assets/TH_Converted.mp3", sliceRel = `${chapterRel}/input-audio.mp3`, sliceManifestRel = sliceManifestPath(episode), auditRel = "build/audit_pass.json";
 const canonicalComposition = () => [{id: realChapterId, dur: q25(duration), file: `${realChapterId}/index.html`, elements: [], outputSha256: sha(indexRel)}];
@@ -352,6 +352,14 @@ try {
   write(manifestRel, canonicalComposition());
 
   assert.equal(validateCompositionEvidence(root, episode).ok, true, "real ch0_fixture composition validates");
+  const exactGeneratedData = dataBytes();
+  write("build/data.mjs", `${exactGeneratedData}export const CHAPTERS = [];\n`);
+  assert.equal(validateCompositionEvidence(root, episode).ok, false, "generated data must reject duplicate CHAPTERS exports instead of choosing one");
+  write("build/data.mjs", `// GENERATED from render_input; do not edit. renderInputIdentity=${"b".repeat(64)}\n// ${episode}\nexport const CHAPTERS = [{id:'${realChapterId}',start:0,end:${duration}}];\n`);
+  assert.equal(validateCompositionEvidence(root, episode).ok, false, "generated data must remain strict JSON and never fall through to legacy text scraping");
+  write("build/data.mjs", `// ${episode} legacy authored data\nexport const CHAPTERS=[{id:'${realChapterId}',start:0,end:${duration}}];\n`);
+  assert.equal(validateCompositionEvidence(root, episode).ok, true, "legacy authored CHAPTERS syntax remains accepted by the unchanged compatibility parser");
+  write("build/data.mjs", exactGeneratedData);
   write(manifestRel,[{...canonicalComposition()[0],dur:q25(duration)+0.04}]);
   assert.equal(validateCompositionEvidence(root,episode).ok,false,"composition manifest dur must exactly bind gen Q25 current CHAPTERS span");
   write(manifestRel,canonicalComposition());
