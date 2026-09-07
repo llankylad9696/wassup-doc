@@ -328,6 +328,25 @@ assert(realWindow("promises").start >= 14.2 && realWindow("promises").end <= 21.
   `qualification S21 promises/open-loop card must use the earliest later contiguous post-hook semantic phase that clears the first item takeover while satisfying unchanged readability (${realWindow("promises").start.toFixed(2)}-${realWindow("promises").end.toFixed(2)} not inside 14.20-21.80)`);
 assert(realPromisesRenderedDuration >= 6.3,
   `qualification S21 promises dwell must satisfy the unchanged audit_readability.mjs requirement/tolerance after gen.mjs 25fps quantization (${realPromisesRenderedDuration.toFixed(2)}s < 6.30s)`);
+const insufficientAuthoritativePromisesBeats = [
+  ["hook_only", "hook", 0, 7.65],
+  ["item_start", "item_start", 7.65, 14.2],
+  ["detail_short", "detail_short", 14.2, 20.0],
+  ["item_rest", "item_rest", 20.0, 51.47],
+  ["recap_only", "recap", 51.47, 59.06],
+  ["outro_only", "outro", 59.06, 64.904],
+].map(([id, scriptBeatId, timelineStartSec, timelineEndSec]) => ({id, scriptBeatId, timelineStartSec, timelineEndSec}));
+const insufficientAuthoritativeScriptBeats = [
+  ["hook", "hook"], ["item_start", "item"], ["detail_short", "item-detail"], ["item_rest", "item"], ["recap", "recap"], ["outro", "outro"],
+].map(([id, role]) => ({id, role}));
+assert.throws(() => qualificationFixtureGlobalPlacements({
+  duration: 64.904,
+  beats: insufficientAuthoritativePromisesBeats,
+  scriptBeats: insufficientAuthoritativeScriptBeats,
+  slotSpecs: requiredGlobalSlotSpecs,
+  itemCount: 3,
+}), /authoritative item-detail phases have insufficient readable capacity for promises/,
+"qualification S21 must fail closed instead of falling back to the takeover-owned first post-hook phase when authoritative item-detail capacity is insufficient");
 for (const slot of ["commentQ", "midLikeCTA"]) {
   const window = realWindow(slot);
   assert(window.start >= 51.47 && window.end <= 59.06, `${slot} must stay inside the real preserved qualification recap/interlude phase after the final item window`);

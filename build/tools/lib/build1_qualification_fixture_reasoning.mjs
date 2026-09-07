@@ -416,7 +416,11 @@ export function qualificationFixtureGlobalPlacements({duration, beats = [], scri
   const PROMISES_READABLE_WINDOW_SEC = 6.32;
   const firstReadableItemDetail = postHookPhases.find(row => row.scriptRole === "item-detail" &&
     row.end - row.start >= PROMISES_READABLE_WINDOW_SEC - 1e-6) || null;
-  const promisesPhase = firstReadableItemDetail || firstPostHook;
+  const hasItemDetailRoleAuthority = [...scriptRoleById.values()].some(role => role === "item-detail");
+  if (specBySlot.has("promises") && hasItemDetailRoleAuthority && !firstReadableItemDetail) {
+    throw new Error("Build-1 qualification S21 authoritative item-detail phases have insufficient readable capacity for promises");
+  }
+  const promisesPhase = firstReadableItemDetail || (!hasItemDetailRoleAuthority ? firstPostHook : null);
   const promisesCanUsePostHook = specBySlot.has("promises") && promisesPhase &&
     promisesPhase.start >= hook.end - 1e-6 && promisesPhase.end <= recap.start + 1e-6 &&
     promisesPhase.end - promisesPhase.start >= PROMISES_READABLE_WINDOW_SEC - 1e-6;
