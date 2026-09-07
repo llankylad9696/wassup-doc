@@ -290,6 +290,58 @@ function checkpointMismatch(stored, current) {
   return null;
 }
 
+function checkpointSupersededByCurrentFeedbackReissue({root, store, map, episode, order, stage, step, stored, current, mismatch}) {
+  // Only output-byte drift may be superseded. Contract/input/path drift remains ordinary fail-closed
+  // checkpoint invalidation even when a later workflow step declares a feedback reissue.
+  if (mismatch !== "workflow checkpoint drift: outputProjectionSha256") return false;
+  const targetPaths = Array.isArray(current?.outputPaths) ? current.outputPaths : [];
+  if (!targetPaths.length) return false;
+  if (stable(stored?.inputPaths || []) !== stable(current?.inputPaths || [])) return false;
+  if (stable(stored?.outputPaths || []) !== stable(current?.outputPaths || [])) return false;
+  if (stable(stored?.inputProjection || {}) !== stable(current?.inputProjection || {})) return false;
+  const storedProjectionPaths = Object.keys(stored?.outputProjection || {}).sort();
+  if (stable(storedProjectionPaths) !== stable([...(stored?.outputPaths || [])].sort())) return false;
+  if (text(stored?.outputProjectionSha256) !== digest(stored?.outputProjection || {})) return false;
+  const targetCapturedAt = Date.parse(text(stored?.capturedAt));
+  if (!Number.isFinite(targetCapturedAt)) return false;
+
+  const stages = new Map((Array.isArray(map?.stages) ? map.stages : []).map(row => [text(row?.id), row]));
+  const dependentStages = transitiveDependentStages(map, [stage?.id]);
+  for (const candidate of Object.values(store?.orders || {})) {
+    if (candidate?.id === order?.id || candidate?.type !== "RUN_STAGE_WORKFLOW" || candidate?.status !== "completed" || !workflowStageEligible(candidate?.stage)) continue;
+    if (text(candidate?.episode) !== text(order?.episode) || text(candidate?.episode) !== text(episode)) continue;
+    if (text(candidate?.inputs?.jobId) !== text(order?.inputs?.jobId)) continue;
+    if (["recoveryToken", "batchHash", "recoveryId", "purpose", "frontierDigest"].some(field =>
+      text(candidate?.inputs?.[field]) !== text(order?.inputs?.[field]))) continue;
+    const successorStage = stages.get(text(candidate.stage));
+    const successorStep = findStep(successorStage, candidate?.inputs?.stepId, episode);
+    if (!dependentStages.has(text(successorStage?.id))) continue;
+    if (text(successorStage?.next) !== text(stage?.id)) continue;
+    const successorWorkflow = stageWorkflow(successorStage);
+    if (!successorWorkflow.length || text(successorWorkflow.at(-1)?.id) !== text(successorStep?.id)) continue;
+    if (text(step?.kind) !== "producer" || text(successorStep?.kind) !== "producer") continue;
+
+    // This policy is intentionally narrower than arbitrary producer supersession: the successor
+    // must be another invocation of the exact same package/argument contract as the target step.
+    if (text(successorStep?.packageScript) !== text(step?.packageScript)
+      || stable(successorStep?.args || []) !== stable(step?.args || [])) continue;
+
+    const successorState = currentCheckpointState({root, stage: successorStage, step: successorStep, order: candidate, episode});
+    if (!successorState.ok) continue;
+    const successorStored = candidate?.result?.workflowCheckpoint || null;
+    if (!successorStored || checkpointMismatch(successorStored, successorState.checkpoint)) continue;
+    const successorCapturedAt = Date.parse(text(successorStored?.capturedAt));
+    if (!Number.isFinite(successorCapturedAt) || successorCapturedAt <= targetCapturedAt) continue;
+
+    // The successor may own additional stage evidence, but every explicitly reissued target output
+    // must be bound to the same current projection in both checkpoints.
+    if (targetPaths.some(relative => !successorState.checkpoint.outputPaths.includes(relative)
+      || stable(successorState.checkpoint.outputProjection?.[relative]) !== stable(current.outputProjection?.[relative]))) continue;
+    return true;
+  }
+  return false;
+}
+
 function resetOrder(order) {
   order.status = "pending";
   order.attempts = 0;
@@ -382,7 +434,32 @@ function processStore({root, store, map, episode, mutate}) {
   const stages = new Map((Array.isArray(map?.stages) ? map.stages : []).map(stage => [text(stage?.id), stage]));
   const report = {checked: 0, valid: 0, adopted: [], invalidated: [], cascaded: [], changed: false};
   const invalidRoots = new Map();
-  for (const order of Object.values(store.orders || {}).sort((a, b) => text(a?.id).localeCompare(text(b?.id)))) {
+  const orders = Object.values(store.orders || {}).sort((a, b) => text(a?.id).localeCompare(text(b?.id)));
+  const adoptedThisPass = new Set();
+
+  // A stage workflow completion is sealed only after supervisor.run returns.  Adopt every exact
+  // current unsealed completion first so later historical-checkpoint validation is independent of
+  // work-order id ordering.  This is one reconciliation transaction: an unsealed successor never
+  // authorizes drift, but its newly persisted checkpoint may do so in the validation phase below.
+  if (mutate) {
+    for (const order of orders) {
+      if (order?.type !== "RUN_STAGE_WORKFLOW" || order.status !== "completed" || !workflowStageEligible(order.stage) || order?.result?.workflowCheckpoint) continue;
+      const stage = stages.get(text(order.stage));
+      const step = findStep(stage, order?.inputs?.stepId, episode);
+      const state = currentCheckpointState({root, stage, step, order, episode});
+      if (!state.ok) continue;
+      const capturedAt = new Date().toISOString();
+      order.result = order.result && typeof order.result === "object" && !Array.isArray(order.result) ? order.result : {value: order.result};
+      order.result.workflowCheckpoint = {...state.checkpoint, capturedAt, adoption: "bounded-existing-completion"};
+      order.updatedAt = capturedAt;
+      store.history.push({at: capturedAt, event: "workflow-checkpoint-adopted", orderId: order.id, stage: order.stage, stepId: order.inputs?.stepId});
+      report.adopted.push(order.id);
+      report.changed = true;
+      adoptedThisPass.add(order.id);
+    }
+  }
+
+  for (const order of orders) {
     if (order?.type !== "RUN_STAGE_WORKFLOW" || order.status !== "completed" || !workflowStageEligible(order.stage)) continue;
     report.checked += 1;
     const stage = stages.get(text(order.stage));
@@ -395,17 +472,11 @@ function processStore({root, store, map, episode, mutate}) {
     const stored = order?.result?.workflowCheckpoint || null;
     if (!stored) {
       report.adopted.push(order.id);
-      if (mutate) {
-        order.result = order.result && typeof order.result === "object" && !Array.isArray(order.result) ? order.result : {value: order.result};
-        order.result.workflowCheckpoint = {...state.checkpoint, capturedAt: new Date().toISOString(), adoption: "bounded-existing-completion"};
-        order.updatedAt = new Date().toISOString();
-        store.history.push({at: order.updatedAt, event: "workflow-checkpoint-adopted", orderId: order.id, stage: order.stage, stepId: order.inputs?.stepId});
-        report.changed = true;
-      }
       continue;
     }
+    if (adoptedThisPass.has(order.id)) continue;
     const mismatch = checkpointMismatch(stored, state.checkpoint);
-    if (mismatch) invalidRoots.set(order.id, mismatch);
+    if (mismatch && !checkpointSupersededByCurrentFeedbackReissue({root, store, map, episode, order, stage, step, stored, current: state.checkpoint, mismatch})) invalidRoots.set(order.id, mismatch);
     else report.valid += 1;
   }
   if (!invalidRoots.size) return report;

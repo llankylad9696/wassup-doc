@@ -6,6 +6,8 @@ import os from "node:os";
 import path from "node:path";
 
 const wavBytes=(seconds,sampleRate=8000)=>{const samples=Math.max(1,Math.round(seconds*sampleRate)),dataBytes=samples*2,out=Buffer.alloc(44+dataBytes);out.write("RIFF",0);out.writeUInt32LE(36+dataBytes,4);out.write("WAVE",8);out.write("fmt ",12);out.writeUInt32LE(16,16);out.writeUInt16LE(1,20);out.writeUInt16LE(1,22);out.writeUInt32LE(sampleRate,24);out.writeUInt32LE(sampleRate*2,28);out.writeUInt16LE(2,32);out.writeUInt16LE(16,34);out.write("data",36);out.writeUInt32LE(dataBytes,40);return out;};
+const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
+const digest=value=>crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
 import {
   reconcileWorkflowResumeCursor,
   WORKFLOW_RESUME_CHECKPOINT_KIND,
@@ -270,6 +272,126 @@ const writeStore = (root, episode, jobId, orders) => {
     assert.equal(reconcileWorkflowResumeCursor({root,snapshot,mutate:false}).valid,3);
     put(sliceRel,"slice drift\n");result=reconcileWorkflowResumeCursor({root,snapshot,mutate:false});
     assert.deepEqual(result.invalidated,["WO-S24-SLICE"]);assert.deepEqual(result.cascaded,["WO-S24-AUDIT"]);
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
+}
+
+// S27 deliberately returns through the guarded S25 assembly after semantic review. That exact
+// topology-declared feedback reissue owns the new RUN_SUMMARY bytes, so it must not make the
+// immediately preceding S25 checkpoint look like unexplained byte drift and recursively invalidate
+// the S27 cycle itself. Ordinary output drift remains fail-closed unless the current successor is
+// already durably checkpointed against the exact reissued bytes.
+{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"workflow-resume-s27-s25-reissue-"));
+  const episode="EP901",jobId="workflow-resume-s27-s25-reissue";
+  const summary="build/RUN_SUMMARY.md",identity="build/run_summary_identity.json";
+  const s25Step={id:"guarded-assembly",kind:"producer",packageScript:"run:episode",args:["EP###"]};
+  const s27Step={
+    id:"return-through-guarded-assembly",
+    kind:"producer",
+    packageScript:"run:episode",
+    args:["EP###"],
+  };
+  const map={stages:[
+    {id:"S25",requires:["S24"],evidence:[summary,identity],outerSupervisor:{workflow:[s25Step]}},
+    {id:"S26",requires:["S25"],evidence:[summary,identity,"build/run_summary_route.json"]},
+    {id:"S27",requires:["S26"],evidence:["build/semantic_qa_pass.json"],next:"S25",outerSupervisor:{workflow:[s27Step]}},
+  ]};
+  const s25=makeOrder({episode,id:"WO-S25",stage:"S25",stepId:s25Step.id,packageScript:s25Step.packageScript,args:s25Step.args});
+  const s27=makeOrder({episode,id:"WO-S27-RETURN",stage:"S27",stepId:s27Step.id,packageScript:s27Step.packageScript,args:s27Step.args,dependencies:["WO-S25"]});
+  s27.status="pending";s27.attempts=0;s27.result=null;s27.updatedAt="2026-09-07T00:02:00.000Z";
+  const storeFile=writeStore(root,episode,jobId,{"WO-S25":s25,"WO-S27-RETURN":s27}),snapshot={job:{episode,jobId},map};
+  try {
+    write(root,summary,"semantic-review-required v1\n");
+    write(root,identity,`${JSON.stringify({episode,stage:"S25",generation:1})}\n`);
+    let result=reconcileWorkflowResumeCursor({root,snapshot,mutate:true});
+    assert.deepEqual(result.adopted,["WO-S25"]);
+    assert.equal(reconcileWorkflowResumeCursor({root,snapshot,mutate:false}).valid,1);
+
+    // The real S27 return step reruns the same guarded assembly and reissues both S25-owned files.
+    write(root,summary,"fresh-final-pass v2\n");
+    write(root,identity,`${JSON.stringify({episode,stage:"S25",generation:2})}\n`);
+    let store=JSON.parse(fs.readFileSync(storeFile,"utf8"));
+    store.orders["WO-S27-RETURN"].status="completed";
+    store.orders["WO-S27-RETURN"].attempts=1;
+    store.orders["WO-S27-RETURN"].updatedAt=new Date(Date.parse(store.orders["WO-S25"].updatedAt)+1000).toISOString();
+    store.orders["WO-S27-RETURN"].result={value:{ok:true},evidence:[]};
+    fs.writeFileSync(storeFile,`${JSON.stringify(store,null,2)}\n`);
+
+    assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot,mutate:false}).invalidated,["WO-S25"],"an unsealed successor completion cannot authorize S25 output supersession");
+    let sealResult=reconcileWorkflowResumeCursor({root,snapshot,mutate:true});
+    assert.deepEqual(sealResult.adopted,["WO-S27-RETURN"],"the same reconciliation pass first seals the exact current successor");
+    assert.deepEqual(sealResult.invalidated,[],"two-phase sealing prevents order-dependent invalidation of the legitimate S25-to-S27 feedback cycle");
+    assert.deepEqual(sealResult.cascaded,[],"two-phase sealing does not reopen the already completed S27 cycle");
+    store=JSON.parse(fs.readFileSync(storeFile,"utf8"));
+
+    const olderCheckpointStore=structuredClone(store);
+    olderCheckpointStore.orders["WO-S27-RETURN"].result.workflowCheckpoint.capturedAt=olderCheckpointStore.orders["WO-S25"].result.workflowCheckpoint.capturedAt;
+    fs.writeFileSync(storeFile,`${JSON.stringify(olderCheckpointStore,null,2)}\n`);
+    assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot,mutate:false}).invalidated,["WO-S25"],"later reconciliation timestamps cannot substitute for durable successor checkpoint chronology");
+    fs.writeFileSync(storeFile,`${JSON.stringify(store,null,2)}\n`);
+    const tamperedTargetStore=structuredClone(store);
+    tamperedTargetStore.orders["WO-S25"].result.workflowCheckpoint.outputProjection[summary]={kind:"file",sha256:"0".repeat(64),size:1};
+    fs.writeFileSync(storeFile,`${JSON.stringify(tamperedTargetStore,null,2)}\n`);
+    assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot,mutate:false}).invalidated,["WO-S25"],"supersession requires the historical target projection to remain internally hash-consistent");
+    fs.writeFileSync(storeFile,`${JSON.stringify(store,null,2)}\n`);
+    const extraProjectionKeyStore=structuredClone(store);
+    extraProjectionKeyStore.orders["WO-S25"].result.workflowCheckpoint.outputProjection["build/foreign-extra.json"]={kind:"file",sha256:"1".repeat(64),size:1};
+    extraProjectionKeyStore.orders["WO-S25"].result.workflowCheckpoint.outputProjectionSha256=digest(extraProjectionKeyStore.orders["WO-S25"].result.workflowCheckpoint.outputProjection);
+    fs.writeFileSync(storeFile,`${JSON.stringify(extraProjectionKeyStore,null,2)}\n`);
+    assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot,mutate:false}).invalidated,["WO-S25"],"an extra historical projection key cannot be hidden behind a self-consistent projection digest");
+    fs.writeFileSync(storeFile,`${JSON.stringify(store,null,2)}\n`);
+    const missingProjectionKeyStore=structuredClone(store);
+    delete missingProjectionKeyStore.orders["WO-S25"].result.workflowCheckpoint.outputProjection[identity];
+    missingProjectionKeyStore.orders["WO-S25"].result.workflowCheckpoint.outputProjectionSha256=digest(missingProjectionKeyStore.orders["WO-S25"].result.workflowCheckpoint.outputProjection);
+    fs.writeFileSync(storeFile,`${JSON.stringify(missingProjectionKeyStore,null,2)}\n`);
+    assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot,mutate:false}).invalidated,["WO-S25"],"a missing historical projection key cannot be hidden behind a self-consistent projection digest");
+    fs.writeFileSync(storeFile,`${JSON.stringify(store,null,2)}\n`);
+
+    const wrongNext=structuredClone(map);
+    wrongNext.stages[2].next="S28";
+    assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot:{job:{episode,jobId},map:wrongNext},mutate:false}).invalidated,["WO-S25"],"a successor without the exact S27-to-S25 feedback edge cannot authorize output supersession");
+    const nonFinal=structuredClone(map);
+    nonFinal.stages[2].outerSupervisor.workflow.push({id:"later-step",kind:"deterministic-validator",packageScript:"fixture:later",args:[]});
+    assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot:{job:{episode,jobId},map:nonFinal},mutate:false}).invalidated,["WO-S25"],"a non-final successor step cannot authorize output supersession");
+    write(root,"build/s25-only.json","not reissued by S27\n");
+    const wrongOutputs=structuredClone(map);
+    wrongOutputs.stages[0].evidence.push("build/s25-only.json");
+    assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot:{job:{episode,jobId},map:wrongOutputs},mutate:false}).invalidated,["WO-S25"],"successor must bind every current target output path");
+    fs.rmSync(path.join(root,"build","s25-only.json"));
+    const wrongArgsMap=structuredClone(map),wrongArgsStore=structuredClone(store);
+    wrongArgsMap.stages[2].outerSupervisor.workflow[0].args=["EP###","--foreign"];
+    wrongArgsStore.orders["WO-S27-RETURN"].inputs.args=["EP###","--foreign"];
+    wrongArgsStore.orders["WO-S27-RETURN"].result.workflowCheckpoint=null;
+    fs.writeFileSync(storeFile,`${JSON.stringify(wrongArgsStore,null,2)}\n`);
+    assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot:{job:{episode,jobId},map:wrongArgsMap},mutate:false}).invalidated,["WO-S25"],"different successor arguments cannot authorize output supersession");
+    fs.writeFileSync(storeFile,`${JSON.stringify(store,null,2)}\n`);
+    const nonDependent=structuredClone(map);
+    nonDependent.stages[1].requires=[];
+    assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot:{job:{episode,jobId},map:nonDependent},mutate:false}).invalidated,["WO-S25"],"feedback must remain on the current transitive dependency lineage");
+    const foreignRecoveryStore=structuredClone(store);
+    foreignRecoveryStore.orders["WO-S27-RETURN"].inputs.recoveryToken="foreign-recovery-token";
+    fs.writeFileSync(storeFile,`${JSON.stringify(foreignRecoveryStore,null,2)}\n`);
+    assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot,mutate:false}).invalidated,["WO-S25"],"foreign recovery lineage cannot authorize output supersession");
+    fs.writeFileSync(storeFile,`${JSON.stringify(store,null,2)}\n`);
+    const foreignPackageMap=structuredClone(map),foreignPackageStore=structuredClone(store);
+    foreignPackageMap.stages[2].outerSupervisor.workflow[0].packageScript="fixture:foreign-assembly";
+    foreignPackageStore.orders["WO-S27-RETURN"].inputs.packageScript="fixture:foreign-assembly";
+    foreignPackageStore.orders["WO-S27-RETURN"].result.workflowCheckpoint=null;
+    fs.writeFileSync(storeFile,`${JSON.stringify(foreignPackageStore,null,2)}\n`);
+    assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot:{job:{episode,jobId},map:foreignPackageMap},mutate:false}).invalidated,["WO-S25"],"different successor package cannot authorize output supersession");
+    fs.writeFileSync(storeFile,`${JSON.stringify(store,null,2)}\n`);
+
+    result=reconcileWorkflowResumeCursor({root,snapshot,mutate:true});
+    assert.deepEqual(result.invalidated,[],"declared current S27 reissue does not invalidate the earlier S25 checkpoint");
+    assert.deepEqual(result.cascaded,[],"declared current S27 reissue does not invalidate its own completed cycle");
+    assert.deepEqual(result.adopted,[],"the exact successor reissue was already independently sealed to the new current bytes");
+    assert.equal(reconcileWorkflowResumeCursor({root,snapshot,mutate:false}).valid,2,"both the superseded S25 checkpoint and current S27 reissue remain restart-safe");
+
+    // Any later unexplained mutation must still invalidate the current reissue and its upstream
+    // superseded checkpoint; the declaration is not a generic byte-drift exemption.
+    write(root,summary,"unexplained drift v3\n");
+    result=reconcileWorkflowResumeCursor({root,snapshot,mutate:false});
+    assert.deepEqual(result.invalidated.sort(),["WO-S25","WO-S27-RETURN"].sort());
   } finally {fs.rmSync(root,{recursive:true,force:true});}
 }
 console.log("workflow resume cursor: PASS");
