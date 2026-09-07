@@ -368,7 +368,13 @@ export function qualificationFixtureGlobalPlacements({duration, beats = [], slot
   // semantic interval after all structural item beats, so it owns the two interlude cards that
   // would otherwise collide with item takeovers.  Closing cards begin only after a positive slice
   // of real outro evidence has been left visible.
-  pack(hook, ["title", "hookStat", "promises"].filter(slot => specBySlot.has(slot)));
+  // gen.mjs quantizes these authored starts to 25fps, and audit_layout.mjs reserves the first
+  // 0.40s of every chapter for the head brand wash.  The title is a full-frame opening card, but
+  // hookStat is not exempt from that keep-out.  Reserving 0.10s here moves the second packed
+  // window from authored 0.30s -> 0.40s (and therefore 0.32s -> 0.40s after 25fps quantization)
+  // without changing the renderer, the keep-out threshold, or any production placement policy.
+  const HEAD_BRAND_WASH_RESERVE_SEC = 0.10;
+  pack(hook, ["title", "hookStat", "promises"].filter(slot => specBySlot.has(slot)), {reserveStart: HEAD_BRAND_WASH_RESERVE_SEC});
   pack(recap, ["commentQ", "midLikeCTA"].filter(slot => specBySlot.has(slot)));
   const OUTRO_EVIDENCE_RESERVE_SEC = 0.25;
   const closeLeadSlots = ["summary", "disclaimer", "prescription"].filter(slot => specBySlot.has(slot));

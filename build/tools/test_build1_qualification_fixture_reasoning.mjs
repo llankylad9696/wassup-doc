@@ -308,6 +308,8 @@ for (const slot of ["title", "hookStat", "promises"]) {
   const window = realWindow(slot);
   assert(window.start >= 0 && window.end <= 7.65, `${slot} must stay inside the real preserved qualification hook phase`);
 }
+assert(q25(realWindow("hookStat").start) >= 0.4,
+  `qualification S21 hookStat must start outside the unchanged 0.4s chapter-head brand-wash keep-out after gen.mjs 25fps quantization (${q25(realWindow("hookStat").start).toFixed(2)} < 0.40)`);
 for (const slot of ["commentQ", "midLikeCTA"]) {
   const window = realWindow(slot);
   assert(window.start >= 51.47 && window.end <= 59.06, `${slot} must stay inside the real preserved qualification recap/interlude phase after the final item window`);
