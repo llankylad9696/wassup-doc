@@ -1050,6 +1050,7 @@
       },
       "next": "dynamic-by-classification",
       "owner": "deterministic-control-plane",
+      "recovery": {"rebuildSafe": true},
       "unattended": {
         "safe": true,
         "reason": "hash-bound local RUN_SUMMARY routing only"
