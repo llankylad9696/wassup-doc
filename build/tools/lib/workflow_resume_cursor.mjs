@@ -290,6 +290,20 @@ function checkpointMismatch(stored, current) {
   return null;
 }
 
+function durableWorkflowCompletionPrecedes(store, targetOrderId, successorOrderId) {
+  const rows = Array.isArray(store?.history) ? store.history : [];
+  const completions = (orderId) => rows
+    .map((row, index) => ({row, index}))
+    .filter(({row}) => row?.event === "completed" && text(row?.orderId) === text(orderId) && text(row?.status) === "completed");
+  const target = completions(targetOrderId), successor = completions(successorOrderId);
+  // An older replay of the same order id makes causal attribution ambiguous. Fail closed rather
+  // than choosing a convenient historical completion.
+  if (target.length !== 1 || successor.length !== 1) return false;
+  const targetAt = Date.parse(text(target[0].row?.at));
+  const successorAt = Date.parse(text(successor[0].row?.at));
+  if (!Number.isFinite(targetAt) || !Number.isFinite(successorAt)) return false;
+  return target[0].index < successor[0].index && targetAt < successorAt;
+}
 function checkpointSupersededByCurrentFeedbackReissue({root, store, map, episode, order, stage, step, stored, current, mismatch}) {
   // Only output-byte drift may be superseded. Contract/input/path drift remains ordinary fail-closed
   // checkpoint invalidation even when a later workflow step declares a feedback reissue.
@@ -331,7 +345,11 @@ function checkpointSupersededByCurrentFeedbackReissue({root, store, map, episode
     const successorStored = candidate?.result?.workflowCheckpoint || null;
     if (!successorStored || checkpointMismatch(successorStored, successorState.checkpoint)) continue;
     const successorCapturedAt = Date.parse(text(successorStored?.capturedAt));
-    if (!Number.isFinite(successorCapturedAt) || successorCapturedAt <= targetCapturedAt) continue;
+    if (!Number.isFinite(successorCapturedAt) || successorCapturedAt === targetCapturedAt) continue;
+    if (successorCapturedAt < targetCapturedAt) {
+      if (text(stored?.adoption) !== "bounded-existing-completion" || text(successorStored?.adoption) !== "bounded-existing-completion") continue;
+      if (!durableWorkflowCompletionPrecedes(store, order.id, candidate.id)) continue;
+    }
 
     // The successor may own additional stage evidence, but every explicitly reissued target output
     // must be bound to the same current projection in both checkpoints.

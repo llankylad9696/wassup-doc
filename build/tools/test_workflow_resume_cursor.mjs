@@ -394,4 +394,86 @@ const writeStore = (root, episode, jobId, orders) => {
     assert.deepEqual(result.invalidated.sort(),["WO-S25","WO-S27-RETURN"].sort());
   } finally {fs.rmSync(root,{recursive:true,force:true});}
 }
+
+// The cursor's capturedAt records checkpoint adoption, not producer execution. Reproduce the live
+// failure where the exact-current S27 return checkpoint was adopted before a historical S25 row,
+// while durable work-order completion history still proves S25 executed before S27 return.
+{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"workflow-resume-s27-history-chronology-"));
+  const episode="EP901",jobId="workflow-resume-s27-history-chronology";
+  const summary="build/RUN_SUMMARY.md",identity="build/run_summary_identity.json";
+  const s25Step={id:"guarded-assembly",kind:"producer",packageScript:"run:episode",args:["EP###"]};
+  const s27Step={id:"return-through-guarded-assembly",kind:"producer",packageScript:"run:episode",args:["EP###"]};
+  const map={stages:[
+    {id:"S25",requires:["S24"],evidence:[summary,identity],outerSupervisor:{workflow:[s25Step]}},
+    {id:"S26",requires:["S25"],evidence:[summary,identity,"build/run_summary_route.json"]},
+    {id:"S27",requires:["S26"],evidence:["build/semantic_qa_pass.json"],next:"S25",outerSupervisor:{workflow:[s27Step]}},
+  ]};
+  const s25=makeOrder({episode,id:"WO-S25-HISTORY",stage:"S25",stepId:s25Step.id,packageScript:s25Step.packageScript,args:s25Step.args});
+  const s27=makeOrder({episode,id:"WO-S27-HISTORY-RETURN",stage:"S27",stepId:s27Step.id,packageScript:s27Step.packageScript,args:s27Step.args,dependencies:[s25.id]});
+  s25.inputs.jobId=jobId;s27.inputs.jobId=jobId;s27.status="pending";s27.attempts=0;s27.result=null;
+  const storeFile=writeStore(root,episode,jobId,{[s25.id]:s25,[s27.id]:s27}),snapshot={job:{episode,jobId},map};
+  try {
+    write(root,summary,"semantic-review-required v1\n");
+    write(root,identity,`${JSON.stringify({episode,stage:"S25",generation:1})}\n`);
+    assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot,mutate:true}).adopted,[s25.id]);
+
+    write(root,summary,"fresh-final-pass v2\n");
+    write(root,identity,`${JSON.stringify({episode,stage:"S25",generation:2})}\n`);
+    let store=JSON.parse(fs.readFileSync(storeFile,"utf8"));
+    store.orders[s27.id].status="completed";store.orders[s27.id].attempts=1;store.orders[s27.id].result={value:{ok:true},evidence:[]};
+    fs.writeFileSync(storeFile,`${JSON.stringify(store,null,2)}\n`);
+    const sealed=reconcileWorkflowResumeCursor({root,snapshot,mutate:true});
+    assert.deepEqual(sealed.invalidated,[]);assert.deepEqual(sealed.adopted,[s27.id]);
+    store=JSON.parse(fs.readFileSync(storeFile,"utf8"));
+
+    const targetCheckpoint=store.orders[s25.id].result.workflowCheckpoint;
+    const successorCheckpoint=store.orders[s27.id].result.workflowCheckpoint;
+    targetCheckpoint.capturedAt="2026-09-07T00:04:00.000Z";
+    successorCheckpoint.capturedAt="2026-09-07T00:03:00.000Z";
+    store.orders[s25.id].updatedAt=targetCheckpoint.capturedAt;
+    store.orders[s27.id].updatedAt=successorCheckpoint.capturedAt;
+    store.history=[
+      {at:"2026-09-07T00:01:00.000Z",event:"completed",orderId:s25.id,status:"completed",owner:"fixture-s25"},
+      {at:"2026-09-07T00:02:00.000Z",event:"completed",orderId:s27.id,status:"completed",owner:"fixture-s27"},
+      {at:successorCheckpoint.capturedAt,event:"workflow-checkpoint-adopted",orderId:s27.id,stage:"S27",stepId:s27Step.id},
+      {at:targetCheckpoint.capturedAt,event:"workflow-checkpoint-adopted",orderId:s25.id,stage:"S25",stepId:s25Step.id},
+    ];
+    fs.writeFileSync(storeFile,`${JSON.stringify(store,null,2)}\n`);
+
+    const current=reconcileWorkflowResumeCursor({root,snapshot,mutate:false});
+    assert.deepEqual(current.invalidated,[],"durable target-before-successor completion history must override inverted bounded checkpoint-adoption chronology");
+    assert.deepEqual(current.cascaded,[],"the exact pre-existing S27 return checkpoint remains reusable");
+    assert.equal(current.valid,2);
+    const productionShape=structuredClone(store);
+
+    const equalAdoption=structuredClone(productionShape);
+    equalAdoption.orders[s25.id].result.workflowCheckpoint.capturedAt=equalAdoption.orders[s27.id].result.workflowCheckpoint.capturedAt;
+    fs.writeFileSync(storeFile,`${JSON.stringify(equalAdoption,null,2)}\n`);
+    assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot,mutate:false}).invalidated,[s25.id],"equal checkpoint-adoption timestamps remain fail-closed even when durable completion history is ordered");
+
+    const missingHistory=structuredClone(productionShape);
+    missingHistory.history=missingHistory.history.filter(row=>!(row.event==="completed"&&row.orderId===s27.id));
+    fs.writeFileSync(storeFile,`${JSON.stringify(missingHistory,null,2)}\n`);
+    assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot,mutate:false}).invalidated,[s25.id],"missing successor completion history cannot authorize inverted adoption chronology");
+
+    const ambiguousHistory=structuredClone(productionShape);
+    ambiguousHistory.history.splice(1,0,{at:"2026-09-07T00:01:30.000Z",event:"completed",orderId:s25.id,status:"completed",owner:"fixture-replay"});
+    fs.writeFileSync(storeFile,`${JSON.stringify(ambiguousHistory,null,2)}\n`);
+    assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot,mutate:false}).invalidated,[s25.id],"multiple target completion events are ambiguous and remain fail-closed");
+
+    const reversedHistory=structuredClone(productionShape);
+    reversedHistory.history[0]={at:"2026-09-07T00:02:00.000Z",event:"completed",orderId:s27.id,status:"completed",owner:"fixture-s27"};
+    reversedHistory.history[1]={at:"2026-09-07T00:03:00.000Z",event:"completed",orderId:s25.id,status:"completed",owner:"fixture-s25"};
+    fs.writeFileSync(storeFile,`${JSON.stringify(reversedHistory,null,2)}\n`);
+    assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot,mutate:false}).invalidated,[s25.id],"successor-before-target completion history cannot authorize inverted adoption chronology");
+
+    const missingAdoption=structuredClone(productionShape);
+    delete missingAdoption.orders[s27.id].result.workflowCheckpoint.adoption;
+    fs.writeFileSync(storeFile,`${JSON.stringify(missingAdoption,null,2)}\n`);
+    assert.deepEqual(reconcileWorkflowResumeCursor({root,snapshot,mutate:false}).invalidated,[s25.id],"inverted chronology requires bounded-existing-completion provenance on both checkpoints");
+
+    fs.writeFileSync(storeFile,`${JSON.stringify(productionShape,null,2)}\n`);
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
+}
 console.log("workflow resume cursor: PASS");
