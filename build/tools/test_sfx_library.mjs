@@ -59,7 +59,7 @@ assert.doesNotMatch(gen, /\.itemtko[^\n]*var\(--terra\)/,
   "itemtko must not retain an unaudited lower-contrast terra foreground");
 
 // --- S24 comment-question contrast ------------------------------------------------------------
-// The exact EP901 S24 structural-audit failure is commentq-wash. Its shared poll styles render the
+// The exact qualification S24 structural-audit failure is commentq-wash. Its shared poll styles render the
 // kick in terra and the foot in brownmid on the cream wash, so merely changing audit data would be
 // another false pass. The repair is commentQ-scoped: both non-brown foregrounds must be overridden
 // to brown while poll2 and the shared brand tokens remain untouched.
