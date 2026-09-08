@@ -66,6 +66,8 @@ Routine production and monitoring use deterministic project code first, then the
 - Sol is not a routine worker, reviewer, monitor or fallback. A named architecture/security/irreversible decision may use Sol only as an explicit bounded escalation outside ordinary production according to the product/model policy.
 - A provider credential or model catalog entry is not evidence that the route is qualified, funded, healthy or authoritative.
 
+For the explicitly delegated Build-1 build, Sol remains the primary architecture and important-decision authority. If the exact external Sol route is unavailable, a genuinely difficult decision may use the user's OmniRoute Claude subscription as a bounded secondary tier: Opus 5 for highest complexity or Sonnet 5 for a lighter decision, selected by task need and accepted only with complete live route telemetry. This is not routine production/review authority and never permits native/local Sol or a substitute worker to execute Build-1; independent deterministic/Luna work continues while Sol is deferred.
+
 BluesMinds, AgentRouter and OrcaRouter currently have qualification infrastructure; their production authority is governed by `build/config/review_gateway_policy.json` and live qualification state.
 
 ## 5. Continuous-work and provider defer behavior
