@@ -357,8 +357,13 @@ for (const slot of ["commentQ", "midLikeCTA"]) {
 const realCommentQRenderedDuration = q25(realWindow("commentQ").end - realWindow("commentQ").start);
 assert(realCommentQRenderedDuration >= 1.0,
   `qualification S21 commentQ window must keep the unchanged gen.mjs 0.50s fullWash reveal complete before its 0.45s fade-out so audit_visual samples an opaque midpoint (${realCommentQRenderedDuration.toFixed(2)}s < 1.00s)`);
-assert.deepEqual(realWindow("midLikeCTA"), {start: 51.77, end: 52.02},
-  "qualification S21 commentQ lifecycle repair must preserve the existing midLikeCTA authored window so the next independent visual-QA predicate remains at its original time");
+const realMidLikeCtaRenderedDuration = q25(realWindow("midLikeCTA").end - realWindow("midLikeCTA").start);
+assert(realMidLikeCtaRenderedDuration >= 0.92,
+  `qualification S21 midLikeCTA window must keep the unchanged gen.mjs life(0.4,0.4) reveal/fade lifecycle separated so audit_visual samples an opaque midpoint (${realMidLikeCtaRenderedDuration.toFixed(2)}s < 0.92s)`);
+assert.equal(realWindow("midLikeCTA").start, 51.77,
+  "qualification S21 likecta lifecycle repair must preserve the existing midLikeCTA authored start while extending only its host lifetime");
+assert(realWindow("commentQ").start >= realWindow("midLikeCTA").end + 0.05 - 1e-9,
+  "qualification S21 commentQ must remain after the repaired midLikeCTA lifetime with the existing frame-safe inter-card gap");
 assert(realWindow("summary").start > 59.06, "qualification S21 must leave a positive real outro-evidence interval before summary begins");
 assert(realWindow("summary").end <= realWindow("disclaimer").start, "summary must finish before disclaimer");
 assert(realWindow("disclaimer").end <= realWindow("prescription").start, "disclaimer must finish before prescription");

@@ -449,12 +449,26 @@ export function qualificationFixtureGlobalPlacements({duration, beats = [], scri
     putWindow("promises", promisesPhase.start, promisesPhase.start + PROMISES_READABLE_WINDOW_SEC);
   }
   const recapInterludeSlots = ["commentQ", "midLikeCTA"].filter(slot => specBySlot.has(slot));
-  // Preserve the existing flexible interlude placement first. In particular, midLikeCTA must keep
-  // its current authored window so its independent visual-QA predicate remains visible at the same
-  // timeline position. Only commentQ needs a longer qualification host for gen.mjs fullWash.
+  // Preserve the flexible placement as the preferred authored position, then lengthen only the
+  // qualification hosts whose unchanged renderer lifecycles need an opaque visual-QA midpoint.
+  // midLikeCTA uses life(0.4,0.4); 0.92s leaves a 0.12s (three 25fps frames) fully-opaque plateau.
+  // When a compact synthetic recap cannot retain the preferred CTA start plus both required hosts,
+  // move that CTA earlier inside the same recap phase rather than widening the phase or a gate.
+  const MIDLIKECTA_OPAQUE_MIDPOINT_WINDOW_SEC = 0.92;
+  const COMMENTQ_OPAQUE_MIDPOINT_WINDOW_SEC = 1.00;
   pack(recap, recapInterludeSlots);
+  if (specBySlot.has("midLikeCTA")) {
+    const preferredMidLikeCTA = placements.get("midLikeCTA");
+    const trailingCommentBudget = specBySlot.has("commentQ") ? GAP_SEC + COMMENTQ_OPAQUE_MIDPOINT_WINDOW_SEC : 0;
+    const latestMidLikeCTAStart = recap.end - MIDLIKECTA_OPAQUE_MIDPOINT_WINDOW_SEC - trailingCommentBudget;
+    const midLikeCTAStart = preferredMidLikeCTA.start <= latestMidLikeCTAStart + 1e-6 ? preferredMidLikeCTA.start : recap.start;
+    const midLikeCTAEnd = midLikeCTAStart + MIDLIKECTA_OPAQUE_MIDPOINT_WINDOW_SEC;
+    if (midLikeCTAEnd + trailingCommentBudget > recap.end + 1e-6) {
+      throw new Error("Build-1 qualification S21 semantic recap phase has insufficient deterministic space for midLikeCTA lifecycle fit");
+    }
+    putWindow("midLikeCTA", midLikeCTAStart, midLikeCTAEnd);
+  }
   if (specBySlot.has("commentQ")) {
-    const COMMENTQ_OPAQUE_MIDPOINT_WINDOW_SEC = 1.00;
     const preservedMidLikeCTA = placements.get("midLikeCTA") || null;
     const commentQStart = preservedMidLikeCTA ? preservedMidLikeCTA.end + GAP_SEC : recap.start;
     const commentQEnd = commentQStart + COMMENTQ_OPAQUE_MIDPOINT_WINDOW_SEC;
