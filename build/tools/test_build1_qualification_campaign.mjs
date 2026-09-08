@@ -55,6 +55,11 @@ import {readS15MaterializationFollowupDispatch} from "./lib/s15_materialization_
   assert.doesNotMatch(youtubeMetaSource, /if\s*\(doc\.engine\s*!==\s*[\"']assemblyai-v2[\"']\)/,
     "YouTube packaging must not bypass the shared qualification-aware transcript validator with a raw engine check");
 
+  const visualQaFile = path.join(process.cwd(), "build", "tools", "audit_visual.mjs");
+  const visualQaSource = fs.readFileSync(visualQaFile, "utf8");
+  assert.match(visualQaSource, /episodeRaw[\s\S]*String\(episodeRaw\)\.toUpperCase\(\)/,
+    "visual QA must stamp the canonical uppercase episode identity even when a runner inherits lowercase EPISODE_ID");
+
   const seedFile = path.join(process.cwd(), "build", "tools", "seed_build1_qualification_episode.mjs");
   const seedSource = fs.readFileSync(seedFile, "utf8");
   assert.match(seedSource, /make_fixture_episode\.mjs/);
