@@ -1125,6 +1125,9 @@
       "owner": "deterministic-control-plane",
       "script": "delivery:verify",
       "stageRunnerName": "delivery-verification",
+      "recovery": {
+        "rebuildSafe": true
+      },
       "unattended": {
         "safe": true,
         "reason": "local hash-bound verification of current final and independently produced QA evidence"
