@@ -318,6 +318,7 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/build1_qualification_orchestrator.mjs", // validates the exact reserved EP901-EP905 campaign set and refuses any other Phase1 fixture identity
   "build/tools/lib/build1_qualification_faults.mjs", // EP905-only typed fault injector; activation additionally requires qualification mode, seeded context, and one-shot token proof
   "build/tools/test_build1_qualification_orchestrator.mjs", // isolated synthetic qualification/orchestrator tests plus the preserved historical EP901 hosted-job relay identity,
+  "build/tools/test_build1_sol_authority.mjs", // isolated temporary-directory Build-1 authority fixture; EP742 is synthetic and never an ordinary production default
   "build/tools/test_workflow_resume_cursor.mjs", // isolated workflow-resume regression intentionally exercises reserved EP901 S23/S24 ownership
   // Added 2026-09-03 after Build-1 narrowed its final real canary to Grocery Verdict EP002.
   // These literals are current Build-1 terminal/control-plane policy or isolated fixtures; they are
