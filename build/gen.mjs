@@ -705,6 +705,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
   background:var(--white);border:3px solid var(--terra);border-radius:20px;padding:30px 60px;
   box-shadow:0 16px 40px rgba(44,24,16,0.14);}
 .poll-foot{font-family:'DM Sans';font-weight:400;font-size:34px;color:var(--brownmid);margin-top:54px;}
+.card-host[data-card-id="commentq"] .poll-kick{color:var(--brown);}
+.card-host[data-card-id="commentq"] .poll-foot{color:var(--brown);}
 
 /* recap */
 .recap-bg{background:linear-gradient(135deg,var(--cream) 0%,var(--cream2) 100%);}

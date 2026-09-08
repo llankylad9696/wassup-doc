@@ -58,6 +58,23 @@ assert.match(gen, /\.itemtko \.tko-store b\{[^}]*color:var\(--butter\);/,
 assert.doesNotMatch(gen, /\.itemtko[^\n]*var\(--terra\)/,
   "itemtko must not retain an unaudited lower-contrast terra foreground");
 
+// --- S24 comment-question contrast ------------------------------------------------------------
+// The exact EP901 S24 structural-audit failure is commentq-wash. Its shared poll styles render the
+// kick in terra and the foot in brownmid on the cream wash, so merely changing audit data would be
+// another false pass. The repair is commentQ-scoped: both non-brown foregrounds must be overridden
+// to brown while poll2 and the shared brand tokens remain untouched.
+const commentQContrast = contrast.types?.["commentq-wash"];
+assert.equal(commentQContrast?.fg, "#0E1626", "commentq-wash contrast declaration must match the repaired rendered commentQ foreground");
+assert.equal(commentQContrast?.bg, "#DCD8D1", "commentq-wash must retain the conservative darkest-wash bound used by S24/S27");
+assert.equal(commentQContrast?.threshold, 4.5, "commentq-wash must retain the unchanged normal-text contrast floor");
+assert(contrastRatio(commentQContrast.fg, commentQContrast.bg) >= commentQContrast.threshold,
+  "commentq-wash's declared real foreground must meet the unchanged 4.5:1 floor against its conservative backing");
+assert.match(gen, /\.card-host\[data-card-id="commentq"\] \.poll-kick\{[^}]*color:var\(--brown\);/,
+  "commentQ kick must override shared terra with the audited brown foreground");
+assert.match(gen, /\.card-host\[data-card-id="commentq"\] \.poll-foot\{[^}]*color:var\(--brown\);/,
+  "commentQ foot must override shared brownmid with the audited brown foreground");
+assert.match(gen, /fullWash\("commentq",\s*s,\s*"commentq-wash"/,
+  "commentQ renderer must remain bound to the commentq-wash audit type");
 // --- the two-key approval rule, mirroring gen.mjs approvedSfxNames() -------------------------
 const reviewed = new Set(lib.review?.reviewedCueNames || []);
 const approved = new Set();

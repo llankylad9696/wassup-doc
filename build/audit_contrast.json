@@ -10,7 +10,7 @@
     "sec-summ": { "fg": "#227A50", "bg": "#DCD8D1", "threshold": 3 },
     "sec-presc": { "fg": "#227A50", "bg": "#DCD8D1", "threshold": 3 },
     "poll-bg": { "fg": "#5B6472", "bg": "#DCD8D1", "threshold": 3 },
-    "commentq-wash": { "fg": "#5B6472", "bg": "#DCD8D1", "threshold": 4.5 },
+    "commentq-wash": { "fg": "#0E1626", "bg": "#DCD8D1", "threshold": 4.5 },
     "itemtko": { "fg": "#FFC53D", "bg": "#574741", "threshold": 4.5 },
     "like-cta-inline": { "fg": "#5B6472", "bg": "#FFFFFF", "threshold": 4.5 },
     "recap-bg": { "fg": "#A13036", "bg": "#F1F3F6", "threshold": 4.5 },
