@@ -48,6 +48,13 @@ import {readS15MaterializationFollowupDispatch} from "./lib/s15_materialization_
   assert.match(preflightSource, /memoryOnlyHostBlock[\s\S]*host-resource-blocked/,
     "ordinary Memory-only production failure must remain typed as a host-resource block");
 
+  const youtubeMetaFile = path.join(process.cwd(), "build", "tools", "youtube_meta.mjs");
+  const youtubeMetaSource = fs.readFileSync(youtubeMetaFile, "utf8");
+  assert.match(youtubeMetaSource, /validateTranscriptEvidence\(ROOT, EP, candidate\)/,
+    "YouTube packaging must consume the shared identity-bound transcript contract, including the exact Build-1 fixture exception");
+  assert.doesNotMatch(youtubeMetaSource, /if\s*\(doc\.engine\s*!==\s*[\"']assemblyai-v2[\"']\)/,
+    "YouTube packaging must not bypass the shared qualification-aware transcript validator with a raw engine check");
+
   const seedFile = path.join(process.cwd(), "build", "tools", "seed_build1_qualification_episode.mjs");
   const seedSource = fs.readFileSync(seedFile, "utf8");
   assert.match(seedSource, /make_fixture_episode\.mjs/);
