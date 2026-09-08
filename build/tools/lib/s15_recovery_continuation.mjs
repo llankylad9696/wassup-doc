@@ -423,18 +423,19 @@ function validateTypedQueueProjection({typedQueues, gaps, rows, queues, batchHas
   if (exactFrontier) validateExactFrontierProjection({exactFrontier, rows, batchHash, candidates});
 }
 
-function readInputs({root, episode, candidatesPath, gapsPath, typedRecoveryPath, selectionsPath, expectedBatchHash, expectedGapSha256}) {
+function readInputs({root, episode, candidatesPath, gapsPath, typedRecoveryPath, selectionsPath, expectedBatchHash, expectedGapSha256, requireTypedRecovery = true}) {
   const candidatesFile = assertInside(root, candidatesPath);
   const gapsFile = assertInside(root, gapsPath);
-  const typedFile = assertInside(root, typedRecoveryPath);
+  const typedFile = typedRecoveryPath ? assertInside(root, typedRecoveryPath) : null;
   const selectionsFile = selectionsPath ? assertInside(root, selectionsPath) : null;
   const candidates = readJson(candidatesFile);
   const gaps = readJson(gapsFile);
-  const typed = readJson(typedFile);
+  const typed = typedFile && fs.existsSync(typedFile) ? readJson(typedFile) : null;
   const selections = selectionsFile && fs.existsSync(selectionsFile) ? readJson(selectionsFile) : null;
-  if (String(candidates.episode || "").toUpperCase() !== episode || String(gaps.episode || "").toUpperCase() !== episode || String(typed.episode || "").toUpperCase() !== episode)
+  if (requireTypedRecovery && !typed) throw new Error("S15 continuation typed recovery input is unavailable");
+  if (String(candidates.episode || "").toUpperCase() !== episode || String(gaps.episode || "").toUpperCase() !== episode || (typed && String(typed.episode || "").toUpperCase() !== episode))
     throw new Error("S15 continuation inputs are not bound to the requested episode");
-  if (!candidates.batchHash || candidates.batchHash !== gaps.batchHash || candidates.batchHash !== typed.batchHash || (expectedBatchHash && candidates.batchHash !== expectedBatchHash))
+  if (!candidates.batchHash || candidates.batchHash !== gaps.batchHash || (typed && candidates.batchHash !== typed.batchHash) || (expectedBatchHash && candidates.batchHash !== expectedBatchHash))
     throw new Error("S15 continuation inputs do not share one current batch hash");
   const actualGapSha256 = sha256(fs.readFileSync(gapsFile));
   if (expectedGapSha256 && actualGapSha256 !== expectedGapSha256)
@@ -480,11 +481,11 @@ export function createS15RecoveryContinuation({
   if (!/^EP\d{3,}$/.test(normalizedEpisode)) throw new Error("S15 continuation producer requires an EP### episode identity");
   if (!jobId) throw new Error("S15 continuation producer requires the canonical job id");
   if (purpose !== S15_RECOVERY_CONTINUATION_PURPOSE) throw new Error("S15 continuation purpose is not candidate-review");
-  const input = readInputs({root, episode: normalizedEpisode, candidatesPath, gapsPath, typedRecoveryPath, selectionsPath, expectedBatchHash, expectedGapSha256});
-  const oldToken = String(input.typed.workOrders?.frontierToken || input.typed.workOrders?.seal?.token || "");
+  const hasExplicitProjection = typedQueues !== null && typedQueues !== undefined;
+  const input = readInputs({root, episode: normalizedEpisode, candidatesPath, gapsPath, typedRecoveryPath, selectionsPath, expectedBatchHash, expectedGapSha256, requireTypedRecovery: !hasExplicitProjection});
+  const oldToken = String(input.typed?.workOrders?.frontierToken || input.typed?.workOrders?.seal?.token || "");
   const recoveryToken = String(tokenFactory() || "").trim();
   if (!/^[A-Za-z0-9._:-]{8,200}$/.test(recoveryToken) || recoveryToken === oldToken) throw new Error("S15 continuation requires a fresh recovery token");
-  const hasExplicitProjection = typedQueues !== null && typedQueues !== undefined;
   if (hasExplicitProjection && (typeof typedQueues !== "object" || Array.isArray(typedQueues)))
     throw new Error("S15 continuation typed frontier projection must be an object");
   const queueProjection = hasExplicitProjection ? typedQueues : (input.typed.queues || {});
@@ -583,7 +584,7 @@ export function createS15RecoveryContinuation({
     frontierDigest,
     batchHash: input.candidates.batchHash,
     gapSha256: input.actualGapSha256,
-    source: {candidates: relative(root, input.candidatesFile), gaps: relative(root, input.gapsFile), priorRecovery: relative(root, input.typedFile)},
+    source: {candidates: relative(root, input.candidatesFile), gaps: relative(root, input.gapsFile), ...(input.typed ? {priorRecovery: relative(root, input.typedFile)} : {})},
     queues: normalizedQueues,
     provisionalResults,
     frontier: {allocationCount: rows.length, candidateCount: rows.reduce((total, row) => total + row.candidateIds.length, 0), pairCount: rows.reduce((total, row) => total + row.candidateIds.length, 0)},

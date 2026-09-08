@@ -96,6 +96,17 @@ assert.equal(full.manifest.queues.ambiguousReview.length + full.manifest.queues.
 assert.equal(JSON.stringify(full.manifest.queues).includes("assignment_gap"), false);
 assert.equal(JSON.stringify(full.manifest.queues).includes("semantic_gap"), false);
 
+// An exact supervisor projection may be compiled immediately after a materialization
+// boundary, before the legacy typed-recovery receipt exists. The current gap file plus the
+// explicit projection are sufficient; do not force a stale/absent prior receipt into the DAG.
+fs.rmSync(path.join(root, "assets/history/_review/typed_review_gap_recovery.json"));
+const projectedWithoutPrior = createS15RecoveryContinuation({
+  ...common,
+  tokenFactory: () => "s15-explicit-without-prior-token",
+  typedQueues: inferenceProjection,
+});
+assert.equal(projectedWithoutPrior.manifest.source.priorRecovery, undefined);
+
 // A sealed dispatch summary may be narrower than the current broad gap document, but
 // only when every exact summary unit is represented and the seal is explicit. This is
 // the restart/rebind path for a previously sealed S15 continuation; it must never be
