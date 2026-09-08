@@ -9431,8 +9431,13 @@ export class AutopilotSupervisor {
         this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: checked.reason, recordedAt: this.timestamp()}});
         return {status: "repair-required", stage: "S15", reason: "exact-s15-continuation-invalid"};
       }
-      const providerFree = !transmission.eligible && s15ExactProviderFreeContinuationEligibility({root: this.root, manifest: checked.manifest, checked}).eligible;
-      if (!transmission.eligible && !providerFree) {
+      // Hermetic Build-1 qualification reviews use the committed fixture oracle and must remain
+      // provider-free.  Treat that exact seeded lane as locally executable here, just as the
+      // ordinary typed-frontier path does; all real episodes still require explicit transmission
+      // authority unless their sealed exact frontier is independently drained provider-free.
+      const localNoEgress = !transmission.eligible && build1QualificationFixtureReviewNoEgressEligibility({root: this.root, episode: job.episode});
+      const providerFree = !transmission.eligible && !localNoEgress?.eligible && s15ExactProviderFreeContinuationEligibility({root: this.root, manifest: checked.manifest, checked}).eligible;
+      if (!transmission.eligible && !localNoEgress?.eligible && !providerFree) {
         const nextEligibleAt = new Date(this.now() + 5 * 60_000).toISOString();
         this.persist(dir, job, {
           status: "claimed",

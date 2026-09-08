@@ -1692,7 +1692,7 @@ const bindProtectedEngineFixture=r=>{writeAt(r,"package.json",JSON.stringify({na
   const denied = s15CandidateReviewTransmissionEligibility({root: r, episode: "EP002"});
   assert.equal(denied.eligible, false, "S15 transmission preflight denies a revoked scope before any worker can run");
 assert.match(supervisorSource, /deferred-transmission-authorization/, "unauthorized S15 frontier resumes use a typed transmission defer");
-assert.equal((supervisorSource.match(/const localNoEgress = !transmission\.eligible && build1QualificationFixtureReviewNoEgressEligibility/g) || []).length, 2,
+assert.equal((supervisorSource.match(/const localNoEgress = !transmission\.eligible && build1QualificationFixtureReviewNoEgressEligibility/g) || []).length, 3,
   "both generic S15 continuation/frontier transmission preflights must admit the exact seeded local/no-egress reviewer before parking for network authority");
 assert.match(supervisorSource, /workerCalls: 0/, "unauthorized S15 frontier resumes record zero worker calls");
 assert.match(supervisorSource, /workflow-order-not-ready/, "a failed prior S15 workflow order is reconstructed only through the typed continuation boundary");
