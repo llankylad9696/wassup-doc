@@ -1351,7 +1351,11 @@ export function sealMaterializationFollowupDispatch({
     const recoveryId = `S15R-${job.episode}-materialization-${seed.slice(0, 32)}`;
     const frontierDigest = crypto.createHash("sha256").update(JSON.stringify({kind: "s15-materialization-followup-frontier-v1", recoveryId, recoveryToken, seed})).digest("hex");
     const units = bound.map(({pair, requirement, candidate, artifactHash, artifactPath, contract, sourceWorkId, capability: parentCapability, modality: parentModality, selectedRoute}) => {
-      const mediaType = String(candidate?.mediaType || requirement?.mediaType || "image").trim().toLowerCase();
+      const sourceMediaType = String(candidate?.mediaType || requirement?.mediaType || "image").trim().toLowerCase();
+      // Source documents are materialized as image previews (for example, the fixture's
+      // source-note PNG). Preserve the candidate's document identity and artifact path above,
+      // but bind the review unit to the image-semantic contract consumed by S15.
+      const mediaType = sourceMediaType === "document" ? "image" : sourceMediaType;
       if (!["image", "video"].includes(mediaType)) throw new Error("unsupported materialization follow-up media type");
       const action = effectiveActionRequirement(requirement || {});
       const capability = parentCapability || (mediaType === "video" && action?.mode === "required" ? "temporal-video-review" : "image-semantic");
