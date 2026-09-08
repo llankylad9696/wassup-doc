@@ -107,6 +107,19 @@ const projectedWithoutPrior = createS15RecoveryContinuation({
 });
 assert.equal(projectedWithoutPrior.manifest.source.priorRecovery, undefined);
 
+// A source-document allocation must bind to the same image-semantic continuation even when
+// the typed projection itself already uses the normalized image review modality.
+const candidatesWithDocument = JSON.parse(fs.readFileSync(path.join(root, "assets/history/_review/candidates.json"), "utf8"));
+candidatesWithDocument.items.image_allocation.mediaType = "document";
+candidatesWithDocument.items.image_allocation.candidates[0].mediaType = "document";
+fs.writeFileSync(path.join(root, "assets/history/_review/candidates.json"), `${JSON.stringify(candidatesWithDocument, null, 2)}\n`);
+const documentProjection = createS15RecoveryContinuation({
+  ...common,
+  tokenFactory: () => "s15-document-preview-token",
+  typedQueues: inferenceProjection,
+});
+assert.equal(documentProjection.manifest.queues.ambiguousReview[0].mediaType, "image");
+
 // A sealed dispatch summary may be narrower than the current broad gap document, but
 // only when every exact summary unit is represented and the seal is explicit. This is
 // the restart/rebind path for a previously sealed S15 continuation; it must never be

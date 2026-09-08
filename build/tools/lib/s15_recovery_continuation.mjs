@@ -207,8 +207,13 @@ function normalizeQueue(root, queueName, rows, candidates, batchHash, providerRo
     if (!allocationId) throw new Error(`S15 continuation ${queueName} row requires an allocation id`);
     const item = candidates.items?.[allocationId];
     if (!item || typeof item !== "object") throw new Error(`S15 continuation allocation is missing from current candidates: ${allocationId}`);
-    const mediaType = String(row?.mediaType || item.mediaType || "").trim().toLowerCase();
-    if (!["image", "video"].includes(mediaType) || mediaType !== String(item.mediaType || "").toLowerCase()) throw new Error(`S15 continuation media type mismatch: ${allocationId}`);
+    const sourceMediaType = String(row?.mediaType || item.mediaType || "").trim().toLowerCase();
+    // Documentary source records are reviewed through their materialized image preview. Keep
+    // the source record's mediaType intact in candidates.json, but use the image modality for
+    // the provider-bound continuation contract.
+    const mediaType = sourceMediaType === "document" ? "image" : sourceMediaType;
+    const itemReviewMediaType = String(item.mediaType || "").trim().toLowerCase() === "document" ? "image" : String(item.mediaType || "").trim().toLowerCase();
+    if (!["image", "video"].includes(mediaType) || mediaType !== itemReviewMediaType) throw new Error(`S15 continuation media type mismatch: ${allocationId}`);
     if (queueName === "actionWindow" && mediaType !== "video") throw new Error(`S15 continuation action-window allocation must be video: ${allocationId}`);
     if (row?.batchHash && String(row.batchHash) !== batchHash) throw new Error(`S15 continuation allocation belongs to a different batch: ${allocationId}`);
     // A shortlist can contain the same provider identity more than once when distinct query
@@ -227,13 +232,15 @@ function normalizeQueue(root, queueName, rows, candidates, batchHash, providerRo
       const options = byId.get(candidateId) || [];
       if (!options.length) throw new Error(`S15 continuation candidate ${candidateId} is not in current allocation ${allocationId}`);
       const candidate = options.find(option => {
-        if (String(option.mediaType || "").toLowerCase() !== mediaType) return false;
+        const optionReviewMediaType = String(option.mediaType || "").toLowerCase() === "document" ? "image" : String(option.mediaType || "").toLowerCase();
+        if (optionReviewMediaType !== mediaType) return false;
         try {
           artifactForCandidate(root, {...option, __continuationBatchHash: batchHash});
           return true;
         } catch { return false; }
       }) || options[0];
-      if (String(candidate.mediaType || "").toLowerCase() !== mediaType) throw new Error(`S15 continuation candidate media type mismatch: ${candidateId}`);
+      const candidateReviewMediaType = String(candidate.mediaType || "").toLowerCase() === "document" ? "image" : String(candidate.mediaType || "").toLowerCase();
+      if (candidateReviewMediaType !== mediaType) throw new Error(`S15 continuation candidate media type mismatch: ${candidateId}`);
       const bound = {...candidate, __continuationBatchHash: batchHash};
       return {candidateId, ...artifactForCandidate(root, bound)};
     });
