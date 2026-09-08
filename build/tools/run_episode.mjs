@@ -85,9 +85,18 @@ const summaryIdentityPath = path.join(buildDir, "run_summary_identity.json");
 function writeSummaryIdentity(classification, completedAt = new Date().toISOString()) {
   // S26 must be able to prove that the bytes it classifies came from this exact S25 capability run.
   const bytes = fs.readFileSync(summaryPath);
+  // The final-media, audio-mix, and media-QA attestations are issued by the
+  // CONCAT child stage. Bind the S25 identity to that same verified run when
+  // it exists; otherwise retain the parent assembly identity for failed or
+  // early-stop summaries that have no final-media attestation.
+  let assemblyRunId = parentTracker.runId;
+  try {
+    const media = JSON.parse(fs.readFileSync(path.join(buildDir, "final_media_pass.json"), "utf8"));
+    if (media?.episode === ep && typeof media.runId === "string" && media.runId.trim()) assemblyRunId = media.runId.trim();
+  } catch { /* no final-media attestation on failed/early-stop runs */ }
   const identity = {
     schemaVersion: 2, episode: ep, stage: "S25", stageRunnerName: "outer-supervisor-guarded-assembly",
-    assemblyRunId: parentTracker.runId, completedAt, classification,
+    assemblyRunId, completedAt, classification,
     runSummary: {path: "build/RUN_SUMMARY.md", sha256: crypto.createHash("sha256").update(bytes).digest("hex")}
   };
   const temporary = `${summaryIdentityPath}.${process.pid}-${crypto.randomBytes(4).toString("hex")}.tmp`;
