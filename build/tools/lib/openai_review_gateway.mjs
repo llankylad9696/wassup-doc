@@ -57,6 +57,13 @@ export function gatewayConfig(root, gatewayId) {
 export function configuredGatewayCredential(root, gatewayId, env = null) {
   const {gateway} = gatewayConfig(root, gatewayId);
   const loaded = env || {...loadEnv(root), ...process.env};
+  // Build-1 names the newly provisioned direct AgentRouter credential
+  // AGENTROUTER_KEY. Prefer it when present; retain the historical
+  // AGENTROUTER_API_KEY alias for existing non-Build-1 gateway callers.
+  if (gatewayId === "agentrouter") {
+    const build1Key = credential(loaded, "AGENTROUTER_KEY");
+    if (build1Key) return build1Key;
+  }
   return credential(loaded, gateway.credentialEnv);
 }
 

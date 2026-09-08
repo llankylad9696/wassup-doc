@@ -190,3 +190,7 @@ A green fixture or CI run proves contracts, not a complete real S01-S30 episode.
 `build/audit/production_readiness_registry.json` is the truthfulness authority for promotion to `PRODUCTION_PROVEN`. Do not change that state from assertion. Complete real episodes/contexts must satisfy its no-manual-state/no-normal-source-edit/no-unbounded-retry/no-false-completion criteria.
 
 Until then, report the exact current boundary and next action rather than claiming the system is fully proven.
+
+## 16. Build-1 delegated authority override
+
+For the active Build-1 build, the user’s durable delegation makes external Sol the sole architecture and important-decision authority. OmniRoute is the first route (`OMNIROUTE_KEY`); direct AgentRouter is the authorized workaround (`AGENTROUTER_KEY`). Native/local Sol is forbidden and must never be invoked when Luna can continue. Luna/Luna-xhigh are execution-only workers and may act only on a current signature-verified Sol work order bound to the exact Build-1 target, repository, inputs, route telemetry, and expiry. Deterministic/local work remains model-free; safe independent preparation may run in parallel, while canonical integration and acceptance remain serialized. Other OmniRoute providers are permitted only when the current Sol-signed order names that exact route with complete telemetry. No Ox or substitute worker may execute Build-1 work.

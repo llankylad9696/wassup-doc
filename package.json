@@ -113,6 +113,7 @@
     "state": "node build/tools/stage_runner.mjs pipeline-state --next \"continue from the recorded next incomplete stage\" -- node build/tools/state.mjs",
     "test:providers": "node build/tools/test_provider_contracts.mjs",
     "test:work-orders": "node build/tools/test_work_orders.mjs",
+    "test:build1-authority": "node build/tools/stage_runner.mjs build1-authority-test --next \"resume Build-1 authority contract verification\" -- node build/tools/test_build1_sol_authority.mjs",
     "test:temporal-frame-packet": "node build/tools/stage_runner.mjs temporal-frame-packet-test --next \"resume the bounded temporal review validation\" -- node build/tools/test_temporal_frame_packet.mjs",
     "test:temporal-frame-verdict": "node build/tools/stage_runner.mjs temporal-frame-verdict-test --next \"resume the bounded temporal review validation\" -- node build/tools/test_temporal_frame_verdict.mjs",
     "test:gemini-flash-temporal": "node build/tools/stage_runner.mjs gemini-flash-temporal-test --next \"resume the bounded temporal review validation\" -- node build/tools/test_gemini_flash_temporal.mjs",

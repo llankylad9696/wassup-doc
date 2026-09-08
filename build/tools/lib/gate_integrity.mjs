@@ -127,6 +127,12 @@ export const GATE_FILES_HARDCODED = [
   // Phase 3.5 worker routing, cache identity, isolated review packets, and DAG reduction are
   // trust-bearing control-plane rules. Runtime catalogs and metrics remain outside this tier.
   "build/config/worker_orchestration.json",
+  // Build-1 Sol authority verification is a protected dispatch boundary: its signature, target,
+  // repository/input binding, route telemetry, and Luna-only worker contract must move together
+  // with the compatibility entry point and focused regression.
+  "build/tools/lib/build1_sol_authority.mjs",
+  "build/tools/lib/build1_authority.mjs",
+  "build/tools/test_build1_sol_authority.mjs",
   // Provider free-tier documentation is executable routing policy: it records the source and
   // quota scope used to keep discovered OmniRoute lanes disabled until individually qualified.
   "build/config/omniroute_free_lane_sources.json",

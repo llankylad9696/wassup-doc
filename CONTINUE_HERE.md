@@ -20,7 +20,11 @@ npm.cmd run autopilot -- --watch
 
 The watcher can reclaim durable work after a process restart, but process launch after a Windows reboot/logon is a separate host boundary. The repo-owned, opt-in Task Scheduler contract is documented in `docs/AUTOPILOT_STARTUP.md`; it is never installed implicitly. Linux/Codespaces currently have no repo-owned boot daemon and must not be described as reboot-autonomous merely because leases are recoverable.
 
-## OpenCode/Ox primary build director
+## Build-1 strict authority override
+
+For the active Build-1 build, Sol is the sole architecture and important-decision authority. Use the exact external `gpt-5.6-sol` route through OmniRoute first (`OMNIROUTE_KEY`); direct AgentRouter (`AGENTROUTER_KEY`) is the authorized workaround. Native/local Sol is forbidden, and it must never be invoked when Luna can continue. Luna/Luna-xhigh are execution-only and require a current signature-verified Sol work order bound to the exact target, repository, inputs, route telemetry, and expiry. Deterministic work remains model-free; safe preparation may run in parallel, while canonical integration and acceptance remain serialized. Other OmniRoute providers are permitted only when the current Sol order names that exact route with complete telemetry. No Ox or substitute worker may execute Build-1 work.
+
+## OpenCode/Ox primary build director (normal non-Build-1 production)
 
 Ox Alpha Free is wired through the existing direct OpenCode Go adapter as the primary integrating
 engineering writer and build director for architecture diagnosis, ordinary repairs, regression

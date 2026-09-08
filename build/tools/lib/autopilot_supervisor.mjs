@@ -53,6 +53,7 @@ import {
   reviewAdmissibilityContractSha256,
   selectionProjectionSha256,
 } from "./review_contract_identity.mjs";
+import { BUILD1_PARALLELISM_POLICY, BUILD1_SCOPE, isBuild1Scoped, isDeterministicWork, extractBuild1Authority, validateBuild1Task, build1ExecutionMetadata } from "./build1_sol_authority.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
 
@@ -3002,13 +3003,31 @@ export function validateReasoningSidecars({root = process.cwd(), task, result, c
   } catch { return {ok: false, paths: []}; }
   return {ok: true, paths: paths.filter(p => changedSet.has(p))};
 }
-export function taskFor(step, stage, job, jobDir, model) {
+export function taskFor(step, stage, job, jobDir, model, root = process.cwd()) {
   const artifacts = [
     ...(step.artifacts || []),
     ...(step.artifact ? [step.artifact] : []),
   ].map((x) => String(x).replaceAll("EP###", job.episode));
   const reviewer = /independent-review/.test(step.kind || "");
   const independentReview = reviewer || /triage|research|candidate|qa|semantic/i.test(`${step.id} ${step.kind || ""}`);
+  const build1Value = {
+    ...step,
+    buildScope: step.buildScope || stage?.buildScope || job?.buildScope || job?.inputs?.buildScope,
+    build1AuthorityRequired: step.build1AuthorityRequired ?? stage?.build1AuthorityRequired ?? job?.build1AuthorityRequired ?? job?.inputs?.build1AuthorityRequired,
+    build1Authority: step.build1Authority || stage?.build1Authority || job?.build1Authority || job?.inputs?.build1Authority,
+  };
+  const build1 = isBuild1Scoped(build1Value), deterministic = isDeterministicWork({...build1Value, operation: step.operation || step.kind || step.id});
+  const serialized = /lock|apply|merge|concat|final|advance|recovery|integrat|repin|phase.?1|hosted|acceptance|grocery|exact.?head/i.test(`${step.id} ${step.kind || ""} ${step.operation || ""}`);
+  const authority = build1Value.build1Authority || null;
+  const normalizedAuthority = authority ? extractBuild1Authority(authority) : null;
+  const build1InputHashes = normalizedAuthority?.input_hashes || null;
+  const build1Worker = build1Value.build1WorkerModel || build1Value.workerModel || build1Value.worker || build1Value.model || null;
+  const build1Check = build1 && !deterministic ? validateBuild1Task({root, task: {buildScope: BUILD1_SCOPE, build1AuthorityRequired: true, build1Authority: authority, ...(build1InputHashes ? {inputHashes: build1InputHashes} : {})}, authority, workerModel: build1Worker, requireWorker: true}) : null;
+  if (build1 && !deterministic && !build1Check?.ok) {
+    const error = new Error(build1Check?.reason || "Build-1 authority rejected");
+    error.code = build1Check?.code || "BUILD1_AUTHORITY_INVALID";
+    throw error;
+  }
   return {
     runId: `reasoning-${crypto.randomUUID()}`,
     kind: reviewer ? "independent-reviewer" : "producer",
@@ -3046,12 +3065,14 @@ export function taskFor(step, stage, job, jobDir, model) {
     workerOrchestration: {
       deterministicFirst: true,
       reviewWorkspace: reviewer ? "isolated-packet" : "declared-artifacts-only",
-      safeToParallelize: independentReview && !/lock|apply|merge|concat|final|advance|recovery/i.test(`${step.id} ${step.kind || ""}`),
+      safeToParallelize: build1 ? (!serialized && (deterministic || independentReview)) : independentReview && !/lock|apply|merge|concat|final|advance|recovery/i.test(`${step.id} ${step.kind || ""}`),
       canonicalReducer: independentReview ? "supervisor" : null,
-      canonicalWriter: "ox-alpha-free",
+      canonicalWriter: build1 ? "sol-authorized-luna-execution-only" : "ox-alpha-free",
       specialistBoundary: "isolated-worktree-only",
-      escalation: reviewer ? ["cheap-independent-families", "stronger-cheap", "dynamic-catalog-specialist", "luna"] : ["ox-canonical-writer", "dynamic-catalog-specialist", "luna-isolated-specialist"],
+      escalation: build1 ? ["luna", "luna-xhigh"] : (reviewer ? ["cheap-independent-families", "stronger-cheap", "dynamic-catalog-specialist", "luna"] : ["ox-canonical-writer", "dynamic-catalog-specialist", "luna-isolated-specialist"]),
+      ...(build1 ? {buildScope: BUILD1_SCOPE, authorityRequired: !deterministic, executionOnly: true, localSolForbidden: true, allowedWorkers: ["gpt-5.6-luna", "gpt-5.6-luna-xhigh"], parallelism: BUILD1_PARALLELISM_POLICY} : {}),
     },
+    ...(build1 ? {buildScope: BUILD1_SCOPE, build1AuthorityRequired: !deterministic, build1Authority: authority, build1AuthorityCheck: build1Check ? {ok: build1Check.ok, code: build1Check.code || null, reason: build1Check.reason || null} : null, executionOnly: true, localSolForbidden: true, allowedWorkers: ["gpt-5.6-luna", "gpt-5.6-luna-xhigh"]} : {}),
     restrictions: [
       "Never commit.",
       "Never reapprove gates.",
@@ -3062,6 +3083,7 @@ export function taskFor(step, stage, job, jobDir, model) {
       reviewer
         ? "Inspect the actual hash-bound media files supplied in inputEvidence; metadata-only approval is forbidden. Independently evaluate evidence; never simply approve a producer."
         : "",
+      ...(build1 ? ["Build-1 execution is permitted only with a current externally signed Sol authority and Luna/Luna-xhigh worker; native/local Sol is forbidden."] : []),
     ].filter(Boolean),
   };
 }
@@ -8930,7 +8952,7 @@ export class AutopilotSupervisor {
          stepOutcome = {ok: true, result: {kind: "workflow-package", step: stepId, packageScript: step.packageScript}};
          continue;
       }
-      const task = taskFor(step, stage, job, dir, model);
+      const task = taskFor(step, stage, job, dir, model, this.root);
       const inputEnvelope=inputEvidenceEnvelope(this.root,step.inputs || [],job.episode);
       task.inputEvidence=inputEnvelope.evidence;
       task.requiresFileAccess=inputEnvelope.requiresFileAccess;

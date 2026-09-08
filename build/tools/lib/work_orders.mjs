@@ -5,6 +5,7 @@ import { runWorkerDag } from "./worker_scheduler.mjs";
 import { selectFreeFirstRoute } from "./free_first_router.mjs";
 import { assertInside } from "./files.mjs";
 import { redactSecrets } from "./secret_redaction.mjs";
+import { validateBuild1WorkOrder, isBuild1Scoped, isDeterministicWork, BUILD1_SCOPE } from "./build1_sol_authority.mjs";
 
 export const WORK_ORDER_SCHEMA_VERSION = 1;
 export const WorkOrderState = Object.freeze({
@@ -192,6 +193,14 @@ function evidenceProof(root, evidence = []) {
     return {path: String(relative).replaceAll("\\", "/"), sha256: fileSha(file)};
   });
 }
+function build1OrderMetadata(root, order, inputHashes) {
+  const scoped = isBuild1Scoped(order), deterministic = isDeterministicWork({...order, inputHashes});
+  if (!scoped) return {scoped: false, deterministic, required: false, authority: null};
+  if (!deterministic && !String(order.id || "").trim()) throw new Error("Build-1 non-deterministic work orders require an explicit id bound by the Sol authority target");
+  const checked = validateBuild1WorkOrder({root, order: {...order, inputHashes}, requireWorker: false});
+  if (!checked.ok) throw new Error(`Build-1 work-order authority rejected: ${checked.reason}`);
+  return {scoped: true, deterministic, required: !deterministic, authority: checked.authority || null};
+}
 function orderCore(order) {
   return {
     episode: order.episode,
@@ -203,6 +212,10 @@ function orderCore(order) {
     allowedCapabilities: [...(order.allowedCapabilities || [])].sort(),
     completionContract: canonical(order.completionContract || {}),
     attemptPolicy: canonical(order.attemptPolicy || {}),
+    ...(order.buildScope ? {buildScope: order.buildScope} : {}),
+    ...(order.build1AuthorityRequired !== undefined ? {build1AuthorityRequired: order.build1AuthorityRequired === true} : {}),
+    ...(order.deterministic !== undefined ? {deterministic: order.deterministic === true} : {}),
+    ...(order.build1Authority ? {build1Authority: canonical(order.build1Authority)} : {}),
   };
 }
 function immutableKey(order) { return digest(orderCore(order)); }
@@ -210,7 +223,8 @@ function normalizeOrder(root, order) {
   const episode = assertEpisode(order.episode), type = String(order.type || "").trim(), stage = String(order.stage || "").trim();
   if (!stage || !type) throw new Error("work order requires stage and type");
   if (!Array.isArray(order.dependencies || [])) throw new Error(`work order ${order.id || type} dependencies must be an array`);
-  const inputHashes = inputBinding(root, order.inputHashes || {}), core = orderCore({...order, episode, stage, type, inputHashes});
+  const inputHashes = inputBinding(root, order.inputHashes || {}), build1 = build1OrderMetadata(root, {...order, episode, stage, type}, inputHashes), core = orderCore({...order, episode, stage, type, inputHashes,
+    ...(build1.scoped ? {buildScope: BUILD1_SCOPE, build1AuthorityRequired: build1.required, deterministic: build1.deterministic, ...(build1.authority ? {build1Authority: build1.authority} : {})} : {})});
   const id = order.id || `WO-${episode}-${safe(stage)}-${safe(type)}-${digest(core).slice(0, 16)}`;
   if (!/^WO-[A-Z0-9._-]+$/i.test(id)) throw new Error(`work order id is invalid: ${id}`);
   const at = now();
@@ -247,6 +261,26 @@ function maxAttemptsForOrder(order = {}) {
   // identity while granting the same bounded second claim as newly created exact rows.
   if (order?.stage === "S15" && order?.type === "REVIEW_S15_DEFICIENCY_NEW_ONLY" && order?.inputs?.newOnly === true) return 2;
   return 1;
+}
+
+// Revalidate Build-1 rows at every durable queue boundary. Invalid/expired
+// authority is terminally blocked; it is never retried as a generic worker task.
+function reconcileBuild1AuthorityRows(root, store) {
+  for (const order of Object.values(store.orders || {})) {
+    if (!isBuild1Scoped(order) || isDeterministicWork(order) || terminalWorkOrderStates.has(order.status)) continue;
+    const checked = validateBuild1WorkOrder({root, order, requireWorker: false});
+    if (checked.ok) continue;
+    order.status = WorkOrderState.BLOCKED;
+    order.claimedBy = null;
+    order.claimedAt = null;
+    order.claimedPid = null;
+    order.claimedLeaseId = null;
+    order.nextEligibleAt = null;
+    order.failure = {classification: "build1-authority-invalid", message: String(checked.reason || "Build-1 authority rejected")};
+    order.updatedAt = now();
+    store.history.push({at: order.updatedAt, event: "build1-authority-blocked", orderId: order.id, code: checked.code || "BUILD1_AUTHORITY_INVALID"});
+  }
+  return store;
 }
 
 function supersedePreSealWorkflows(store) {
@@ -494,6 +528,10 @@ function reclaimExactWorkflowRows(store, identities = []) {
 
 function reconcileRows(root, store, at = Date.now(), {activeBatchHash = null, recoveryToken = null, claimTtlMs = WORK_ORDER_CLAIM_TTL_MS, currentLeaseId = null} = {}) {
   assertDag(store.orders);
+  // Build-1 authority is a durable queue boundary: an expired, drifted, or
+  // otherwise invalid Sol envelope is terminally blocked before dependency
+  // projection can expose it as runnable work.
+  reconcileBuild1AuthorityRows(root, store);
   const partialExactSolver = (order, parents) => {
     if (order?.stage !== "S15" || order?.type !== "SOLVE_S15_DEFICIENCY_NEW_ONLY" || order?.inputs?.newOnly !== true || order?.completionContract?.reviewedEdgesOnly !== true) return false;
     const failed = parents.filter(parent => [WorkOrderState.FAILED, WorkOrderState.BLOCKED].includes(parent?.status));
@@ -729,6 +767,12 @@ function routeCapabilityTask(order = {}) {
  */
 export function planWorkOrderRoute({root = process.cwd(), order, availableLanes = [], laneResolver, now = Date.now(), cachedEvidence = false} = {}) {
   if (!order || typeof order !== "object") throw new Error("work-order route planning requires an order");
+  const scoped = isBuild1Scoped(order), deterministic = isDeterministicWork(order);
+  if (scoped && !deterministic) {
+    const checked = validateBuild1WorkOrder({root, order, requireWorker: false});
+    if (!checked.ok) return {schemaVersion: 1, workOrderId: order.id || null, task: routeCapabilityTask(order), route: null, authorityMinted: false, status: "build1-authority-invalid", classification: "build1-authority-invalid", code: checked.code || "BUILD1_AUTHORITY_INVALID", reason: checked.reason || "Build-1 authority rejected"};
+    return {schemaVersion: 1, workOrderId: order.id || null, task: routeCapabilityTask(order), route: null, authorityMinted: false, status: "build1-luna-dispatch-required", classification: "build1-authorized-execution", authority: checked.authority, routeAuthority: checked.route || checked.authority?.route || null};
+  }
   const lanes = typeof laneResolver === "function" ? (laneResolver(order) || []) : (Array.isArray(order.routingLanes) ? order.routingLanes : availableLanes);
   const route = selectFreeFirstRoute({root, task: routeCapabilityTask(order), availableLanes: lanes, now, cachedEvidence});
   return {schemaVersion: 1, workOrderId: order.id || null, task: routeCapabilityTask(order), route, authorityMinted: false};
@@ -754,13 +798,23 @@ function transition({root, episode, jobId, id, owner, leaseId = null, recoveryTo
     return store;
   });
 }
-export function claimWorkOrder({root = process.cwd(), episode, jobId, id, owner = `worker-${process.pid}`, leaseId = null, recoveryToken = null} = {}) {
+export function claimWorkOrder({root = process.cwd(), episode, jobId, id, owner = `worker-${process.pid}`, leaseId = null, recoveryToken = null, workerModel = null} = {}) {
   return withStoreLock(root, episode, jobId, store => {
     reconcileRows(root, store, Date.now(), {recoveryToken, currentLeaseId: leaseId});
     const order = store.orders[id];
     if (!order) throw new Error(`unknown work order: ${id}`);
     if (order.status !== WorkOrderState.READY) throw new Error(`work order ${id} is not ready`);
     if (order.attempts >= maxAttemptsForOrder(order)) throw new Error(`work order ${id} attempt ceiling reached`);
+    if (isBuild1Scoped(order) && !isDeterministicWork(order)) {
+      const checked = validateBuild1WorkOrder({root, order, requireWorker: true, workerModel: workerModel || order.workerModel || order.model || order.inputs?.workerModel || order.inputs?.worker});
+      if (!checked.ok) {
+        order.status = WorkOrderState.BLOCKED;
+        order.failure = {classification: "build1-authority-invalid", message: checked.reason, code: checked.code || "BUILD1_AUTHORITY_INVALID"};
+        order.updatedAt = now();
+        store.history.push({at: order.updatedAt, event: "build1-authority-blocked", orderId: order.id, code: checked.code || "BUILD1_AUTHORITY_INVALID"});
+        throw new Error(`Build-1 work-order authority rejected: ${checked.reason}`);
+      }
+    }
     order.status = WorkOrderState.CLAIMED; order.attempts += 1; order.claimedBy = owner; order.claimedPid = process.pid; order.claimedLeaseId = leaseId || null; order.claimedAt = now(); order.updatedAt = now();
     store.history.push({at: order.updatedAt, event: "claimed", orderId: id, attempt: order.attempts, owner, ...(leaseId ? {leaseId} : {})});
     return store;
