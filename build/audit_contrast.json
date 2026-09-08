@@ -1,5 +1,5 @@
 {
-  "_note": "New 2026-07-26. fg/bg/threshold read by audit_layout.mjs GATE 2D (~line 548, cc.fg/cc.bg/cc.threshold ?? 4.5) and audit_visual.mjs pixel-sampling gate (~line 128, same fields). Colors sourced from build/gen.mjs's :root token block and each card type's CSS rule; solid-plate types (rgba alpha >=0.96) treated as opaque. threshold 3 applied only where the type's own worst-case (lowest-contrast) text is genuinely WCAG 'large text' (>=24px, or >=18.66px bold) -- see per-entry comments below for the exact class/size that drove each fg pick. itemtko and broll-tint are intentionally omitted -- see bottom note.",
+  "_note": "New 2026-07-26. fg/bg/threshold read by audit_layout.mjs GATE 2D (~line 548, cc.fg/cc.bg/cc.threshold ?? 4.5) and audit_visual.mjs pixel-sampling gate (~line 128, same fields). Colors sourced from build/gen.mjs's :root token block and each card type's CSS rule; solid-plate types (rgba alpha >=0.96) treated as opaque. threshold 3 applies only to the pre-existing large-text card contracts. S27 coverage adds commentq-wash, itemtko, and like-cta-inline at the unchanged normal 4.5 floor. itemtko uses its lowest-contrast real text color (#A13036) against a conservative brightest-backing bound (#574741) so the single-foreground pixel sampler cannot false-pass the type. broll-tint remains omitted because it carries no text.",
   "_washNote": "sec-summ/sec-presc/poll-bg bg updated 2026-07-26 from #979590 to #DCD8D1. #979590 was the OLD 0.62 far gradient stop blended over black b-roll -- the source of the measured GATE 2D failures (1.77:1, 1.77:1, 2.00:1). gen.mjs raised the wash floor to 0.90, so the worst case over ANY footage is now 0.90 cream over black = #DCD8D1. This tracks a real render change; it is NOT a threshold relaxation. audit_visual.mjs samples actual rendered pixels and confirms it independently. Keep notes at this top level -- a string inside types{} breaks every consumer that iterates it.",
   "types": {
     "hook": { "fg": "#227A50", "bg": "#FFFFFF", "threshold": 4.5 },
@@ -10,6 +10,9 @@
     "sec-summ": { "fg": "#227A50", "bg": "#DCD8D1", "threshold": 3 },
     "sec-presc": { "fg": "#227A50", "bg": "#DCD8D1", "threshold": 3 },
     "poll-bg": { "fg": "#5B6472", "bg": "#DCD8D1", "threshold": 3 },
+    "commentq-wash": { "fg": "#5B6472", "bg": "#DCD8D1", "threshold": 4.5 },
+    "itemtko": { "fg": "#A13036", "bg": "#574741", "threshold": 4.5 },
+    "like-cta-inline": { "fg": "#5B6472", "bg": "#FFFFFF", "threshold": 4.5 },
     "recap-bg": { "fg": "#A13036", "bg": "#F1F3F6", "threshold": 4.5 },
     "outro-bg": { "fg": "#FFC53D", "bg": "#0E1626", "threshold": 4.5 },
     "disc": { "fg": "#FFFFFF", "bg": "#24140D", "threshold": 4.5 },
