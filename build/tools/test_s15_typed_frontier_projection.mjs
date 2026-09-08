@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {createS15RecoveryContinuation} from "./lib/s15_recovery_continuation.mjs";
+import {createS15RecoveryContinuation, validateS15RecoveryManifestIdentity} from "./lib/s15_recovery_continuation.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-typed-frontier-projection-"));
 const batchHash = "b".repeat(64);
@@ -116,9 +116,14 @@ fs.writeFileSync(path.join(root, "assets/history/_review/candidates.json"), `${J
 const documentProjection = createS15RecoveryContinuation({
   ...common,
   tokenFactory: () => "s15-document-preview-token",
-  typedQueues: inferenceProjection,
+  typedQueues: {
+    ...inferenceProjection,
+    ambiguousReview: [{...inferenceProjection.ambiguousReview[0], mediaType: "document"}],
+  },
 });
 assert.equal(documentProjection.manifest.queues.ambiguousReview[0].mediaType, "image");
+assert.equal(validateS15RecoveryManifestIdentity({root, job: {episode}, manifest: documentProjection.manifest}).ok, true,
+  "document source and image review modality must derive one stable continuation identity");
 
 // A sealed dispatch summary may be narrower than the current broad gap document, but
 // only when every exact summary unit is represented and the seal is explicit. This is

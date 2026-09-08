@@ -103,7 +103,12 @@ function recoveryQueueIdentity(queues = {}) {
   const project = (queueName, rows) => (Array.isArray(rows) ? rows : []).map(row => ({
     allocationId: String(row?.allocationId || row?.name || ""),
     candidateIds: [...new Set((row?.candidateIds || row?.shortlistCandidateIds || []).map(String))].sort(),
-    mediaType: String(row?.mediaType || ""),
+    // Source documents are reviewed through materialized image previews.  The identity must
+    // hash the provider-bound modality, not the source label, otherwise create() derives one
+    // frontier from `document` while the persisted manifest validates another from `image`.
+    mediaType: String(row?.mediaType || "").trim().toLowerCase() === "document"
+      ? "image"
+      : String(row?.mediaType || "").trim().toLowerCase(),
     normalizedReason: String(row?.normalizedReason || ""),
     actionRequired: queueName === "actionWindow",
   })).sort((a, b) => a.allocationId.localeCompare(b.allocationId));
