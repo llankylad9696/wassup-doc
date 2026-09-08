@@ -21,6 +21,7 @@ import { qualificationFixtureGlobalPlacements } from "./lib/build1_qualification
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const GEN = path.join(ROOT, "build", "gen.mjs");
 const LIB = path.join(ROOT, "production", "OWNED_SFX_LIBRARY.json");
+const CONTRAST = path.join(ROOT, "build", "audit_contrast.json");
 
 const failures = [];
 const fail = (msg) => failures.push(msg);
@@ -28,6 +29,34 @@ const fail = (msg) => failures.push(msg);
 if (!fs.existsSync(LIB)) { console.error(`SFX LIBRARY TEST FAIL: ${path.relative(ROOT, LIB)} is missing.`); process.exit(1); }
 const lib = JSON.parse(fs.readFileSync(LIB, "utf8"));
 const gen = fs.readFileSync(GEN, "utf8");
+const contrast = JSON.parse(fs.readFileSync(CONTRAST, "utf8"));
+
+// --- S24 item takeover contrast ---------------------------------------------------------------
+// The qualification fixture renders real terra text in item takeovers. Once S27 coverage began
+// declaring the true worst-case foreground, S24's structural audit correctly exposed that terra
+// is only ~1.26:1 against the conservative takeover backing. The repair must change the rendered
+// item-takeover accents too; changing only the declaration would recreate the false-pass candidate.
+const relativeLuminance = (hex) => {
+  const channels = String(hex).replace(/^#/, "").match(/../g).map((pair) => parseInt(pair, 16) / 255);
+  const linear = channels.map((c) => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+};
+const contrastRatio = (a, b) => {
+  const [hi, lo] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+const itemTakeoverContrast = contrast.types?.itemtko;
+assert.equal(itemTakeoverContrast?.fg, "#FFC53D", "itemtko contrast declaration must match its lowest-contrast rendered accent foreground");
+assert.equal(itemTakeoverContrast?.bg, "#574741", "itemtko must retain the conservative brightest-backing bound used by S24/S27");
+assert.equal(itemTakeoverContrast?.threshold, 4.5, "itemtko must retain the unchanged normal-text contrast floor");
+assert(contrastRatio(itemTakeoverContrast.fg, itemTakeoverContrast.bg) >= itemTakeoverContrast.threshold,
+  "itemtko's declared real foreground must meet the unchanged 4.5:1 floor against its conservative backing");
+assert.match(gen, /\.itemtko \.tko-stat \.num \.suf\{[^}]*color:var\(--butter\);/,
+  "itemtko stat suffix must render with the audited butter foreground");
+assert.match(gen, /\.itemtko \.tko-store b\{[^}]*color:var\(--butter\);/,
+  "itemtko STORE IT accent must render with the audited butter foreground");
+assert.doesNotMatch(gen, /\.itemtko[^\n]*var\(--terra\)/,
+  "itemtko must not retain an unaudited lower-contrast terra foreground");
 
 // --- the two-key approval rule, mirroring gen.mjs approvedSfxNames() -------------------------
 const reviewed = new Set(lib.review?.reviewedCueNames || []);

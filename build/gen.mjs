@@ -798,10 +798,10 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 .itemtko .tko-stat .num{font-family:'Space Grotesk';font-weight:900;font-size:150px;line-height:0.9;color:var(--white);
   -webkit-text-stroke:4px var(--brown);paint-order:stroke fill;font-variant-numeric:tabular-nums;}
 .itemtko .tko-stat .num .pre{font-size:80px;vertical-align:top;}
-.itemtko .tko-stat .num .suf{font-size:70px;vertical-align:top;color:var(--terra);}
+.itemtko .tko-stat .num .suf{font-size:70px;vertical-align:top;color:var(--butter);}
 .itemtko .tko-stat .lbl{font-family:'DM Sans';font-weight:500;font-size:30px;color:var(--cream);margin-top:14px;line-height:1.3;}
 .itemtko .tko-store{position:absolute;left:192px;bottom:200px;max-width:820px;background:var(--glass);border-radius:14px;padding:24px 32px;border-left:6px solid var(--butter);font-family:'DM Sans';font-weight:500;font-size:30px;color:var(--brown);}
-.itemtko .tko-store b{font-family:'Space Mono';font-weight:700;letter-spacing:2px;color:var(--terra);margin-right:12px;}
+.itemtko .tko-store b{font-family:'Space Mono';font-weight:700;letter-spacing:2px;color:var(--butter);margin-right:12px;}
 .itemtko .tko-src{position:absolute;left:192px;bottom:150px;font-family:'DM Sans';font-weight:400;font-size:24px;color:var(--cream);opacity:0.98;background:rgba(44,24,16,.78);padding:8px 14px;border-radius:8px;}
 .itemtko .tko-store{background:rgba(44,24,16,.78);padding:8px 14px;border-radius:8px;color:var(--cream);}
 .itemtko .tko-src .badge{font-family:'Space Mono';font-weight:700;font-size:18px;letter-spacing:3px;color:var(--butter);margin-right:10px;}
