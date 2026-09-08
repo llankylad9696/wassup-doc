@@ -27,6 +27,11 @@ assert.match(
   /_rendered\\\.mp4\$\/i\.test\(dirent\.name\).*discovered\.push/,
   "legacy flat renders should still be discovered and rejected as unplanned outputs",
 );
+assert.match(
+  concat,
+  /chapterFingerprint\(ROOT,path\.join\(chaptersRoot,chapter\.id\),provenance\.renderContract\)/,
+  "concat provenance verification must recompute the chapter fingerprint using the exact render contract recorded by the renderer",
+);
 assert.match(render, /const out = path\.join\(chDir, "render\.mp4"\);/, "renderer must write canonical render.mp4 inside the chapter directory");
 assert.match(render, /path\.join\(chDir,"render_provenance\.json"\)/, "renderer provenance must sit beside canonical render.mp4");
 assert.doesNotMatch(

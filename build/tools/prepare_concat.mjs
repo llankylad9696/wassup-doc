@@ -37,7 +37,7 @@ for(const chapter of CHAPTERS){
   // Hash the (multi-hundred-MB) render ONCE: this used to call sha(file) here and again in the
   // entries.push below, reading and digesting every chapter render twice per run for no benefit.
   const digest=sha(file);
-  if(provenance.outputSha256!==digest||provenance.inputFingerprint!==chapterFingerprint(ROOT,path.join(chaptersRoot,chapter.id)))throw new Error(`${chapter.id}: render output or inputs changed after the verified render`);
+  if(provenance.outputSha256!==digest||provenance.inputFingerprint!==chapterFingerprint(ROOT,path.join(chaptersRoot,chapter.id),provenance.renderContract))throw new Error(`${chapter.id}: render output or inputs changed after the verified render`);
   entries.push({id:chapter.id,file:path.relative(ROOT,file).replaceAll("\\","/"),sha256:digest,durationSeconds:duration,expectedSeconds:expected,width:video.width,height:video.height});
 }
 const known=new Set(entries.map(entry=>path.resolve(ROOT,entry.file)));
