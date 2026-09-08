@@ -354,6 +354,11 @@ for (const slot of ["commentQ", "midLikeCTA"]) {
   const window = realWindow(slot);
   assert(window.start >= 51.47 && window.end <= 59.06, `${slot} must stay inside the real preserved qualification recap/interlude phase after the final item window`);
 }
+const realCommentQRenderedDuration = q25(realWindow("commentQ").end - realWindow("commentQ").start);
+assert(realCommentQRenderedDuration >= 1.0,
+  `qualification S21 commentQ window must keep the unchanged gen.mjs 0.50s fullWash reveal complete before its 0.45s fade-out so audit_visual samples an opaque midpoint (${realCommentQRenderedDuration.toFixed(2)}s < 1.00s)`);
+assert.deepEqual(realWindow("midLikeCTA"), {start: 51.77, end: 52.02},
+  "qualification S21 commentQ lifecycle repair must preserve the existing midLikeCTA authored window so the next independent visual-QA predicate remains at its original time");
 assert(realWindow("summary").start > 59.06, "qualification S21 must leave a positive real outro-evidence interval before summary begins");
 assert(realWindow("summary").end <= realWindow("disclaimer").start, "summary must finish before disclaimer");
 assert(realWindow("disclaimer").end <= realWindow("prescription").start, "disclaimer must finish before prescription");

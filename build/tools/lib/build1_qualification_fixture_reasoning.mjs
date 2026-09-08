@@ -448,7 +448,21 @@ export function qualificationFixtureGlobalPlacements({duration, beats = [], scri
   if (promisesCanUsePostHook) {
     putWindow("promises", promisesPhase.start, promisesPhase.start + PROMISES_READABLE_WINDOW_SEC);
   }
-  pack(recap, ["commentQ", "midLikeCTA"].filter(slot => specBySlot.has(slot)));
+  const recapInterludeSlots = ["commentQ", "midLikeCTA"].filter(slot => specBySlot.has(slot));
+  // Preserve the existing flexible interlude placement first. In particular, midLikeCTA must keep
+  // its current authored window so its independent visual-QA predicate remains visible at the same
+  // timeline position. Only commentQ needs a longer qualification host for gen.mjs fullWash.
+  pack(recap, recapInterludeSlots);
+  if (specBySlot.has("commentQ")) {
+    const COMMENTQ_OPAQUE_MIDPOINT_WINDOW_SEC = 1.00;
+    const preservedMidLikeCTA = placements.get("midLikeCTA") || null;
+    const commentQStart = preservedMidLikeCTA ? preservedMidLikeCTA.end + GAP_SEC : recap.start;
+    const commentQEnd = commentQStart + COMMENTQ_OPAQUE_MIDPOINT_WINDOW_SEC;
+    if (commentQEnd > recap.end + 1e-6) {
+      throw new Error("Build-1 qualification S21 semantic recap phase has insufficient deterministic space for commentQ lifecycle fit");
+    }
+    putWindow("commentQ", commentQStart, commentQEnd);
+  }
   const OUTRO_EVIDENCE_RESERVE_SEC = 0.25;
   const closeLeadSlots = ["summary", "disclaimer", "prescription"].filter(slot => specBySlot.has(slot));
   pack(close, closeLeadSlots, {reserveStart: OUTRO_EVIDENCE_RESERVE_SEC});
