@@ -10,20 +10,5 @@
     "primaryWriter": "canonical-checkout",
     "specialistModels": ["gpt-5.6-luna", "gpt-5.6-terra"],
     "models": ["gpt-5.6-luna", "gpt-5.6-terra"]
-  },
-  "build1Authority": {
-    "schemaVersion": 1,
-    "scope": "Build-1",
-    "issuer": "Sol",
-    "requiredFor": "non-deterministic",
-    "localSolForbidden": true,
-    "allowedWorkers": ["gpt-5.6-luna", "gpt-5.6-luna-xhigh"],
-    "authorityContract": "build1-sol-ed25519-v1",
-    "authorityRoutes": ["omniroute", "agentrouter"],
-    "parallelism": {
-      "safe": ["deterministic-local", "read-only-inspection", "independent-preparation", "independent-review-packets"],
-      "serialized": ["canonical-integration", "protected-repin", "official-phase-1", "hosted-acceptance", "final-grocery-acceptance", "exact-head-acceptance"]
-    },
-    "rule": "Sol is the architecture and important-decision authority; Luna/Luna-xhigh execute only current valid Sol orders. No fallback or substitute model."
   }
 }
