@@ -300,6 +300,24 @@ function completionAtForCheckpointAdoption(store, order) {
   return completions.filter(row => text(row?.at) === at).length === 1 ? at : null;
 }
 
+function capturedAtForCheckpointAdoption(completionAt) {
+  let capturedAt = new Date().toISOString();
+  const completionMs = Date.parse(text(completionAt));
+  if (!Number.isFinite(completionMs)) return capturedAt;
+  // ISO timestamps have millisecond precision, so a legitimate immediate adoption can initially
+  // equal its durable completion row. Wait only for real wall time to become strictly later.
+  // Never manufacture chronology: a frozen/rolled-back clock or future-dated completion remains
+  // fail-closed after the bounded wait and no checkpoint is persisted by the caller.
+  for (let attempt = 0; attempt < 16 && Date.parse(capturedAt) <= completionMs; attempt += 1) {
+    sleep(1);
+    capturedAt = new Date().toISOString();
+  }
+  const capturedMs = Date.parse(capturedAt);
+  if (!Number.isFinite(capturedMs) || capturedMs <= completionMs)
+    throw new Error("workflow checkpoint adoption clock did not advance beyond durable completion");
+  return capturedAt;
+}
+
 function boundWorkflowCompletion(store, orderId, checkpoint) {
   const completionAt = text(checkpoint?.completionAt), adoptionAt = text(checkpoint?.capturedAt);
   const completionMs = Date.parse(completionAt), adoptionMs = Date.parse(adoptionAt);
@@ -483,9 +501,9 @@ function processStore({root, store, map, episode, mutate}) {
       const step = findStep(stage, order?.inputs?.stepId, episode);
       const state = currentCheckpointState({root, stage, step, order, episode});
       if (!state.ok) continue;
-      const capturedAt = new Date().toISOString();
       order.result = order.result && typeof order.result === "object" && !Array.isArray(order.result) ? order.result : {value: order.result};
       const completionAt = completionAtForCheckpointAdoption(store, order);
+      const capturedAt = capturedAtForCheckpointAdoption(completionAt);
       order.result.workflowCheckpoint = {...state.checkpoint, capturedAt, adoption: "bounded-existing-completion", ...(completionAt ? {completionAt} : {})};
       order.updatedAt = capturedAt;
       store.history.push({at: capturedAt, event: "workflow-checkpoint-adopted", orderId: order.id, stage: order.stage, stepId: order.inputs?.stepId});

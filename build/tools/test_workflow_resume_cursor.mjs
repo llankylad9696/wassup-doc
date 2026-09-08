@@ -86,6 +86,63 @@ const writeStore = (root, episode, jobId, orders) => {
   } finally {fs.rmSync(root,{recursive:true,force:true});}
 }
 
+// Checkpoint adoption is causally after the durable completion event. ISO serialization has only
+// millisecond precision, so an immediate adoption can initially equal the completion timestamp.
+// The writer must wait for real wall time to become strictly later; if the clock is frozen,
+// rolled back, or the durable completion is future-dated, reconciliation must fail closed rather
+// than persist a checkpoint whose own completionAt/capturedAt chronology is invalid.
+{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),"workflow-resume-adoption-clock-"));
+  const episode="EP901",jobId="workflow-resume-adoption-clock";
+  const output="build/adoption-clock-output.json";
+  const step={id:"clock-producer",kind:"producer",packageScript:"fixture:clock",args:[],artifact:output};
+  const map={stages:[{id:"S25",requires:["S24"],outerSupervisor:{workflow:[step]}}]};
+  const order=makeOrder({episode,id:"WO-CLOCK",stage:"S25",stepId:step.id,packageScript:step.packageScript,args:step.args});
+  order.inputs.jobId=jobId;
+  const storeFile=writeStore(root,episode,jobId,{[order.id]:order});
+  const RealDate=Date,completionMs=RealDate.parse("2026-09-07T00:00:00.000Z");
+  const persistCompletion=()=>{
+    const store=JSON.parse(fs.readFileSync(storeFile,"utf8"));
+    store.orders[order.id].result={value:{ok:true},evidence:[]};
+    store.history=[{at:new RealDate(completionMs).toISOString(),event:"completed",orderId:order.id,status:"completed",owner:"fixture-clock"}];
+    fs.writeFileSync(storeFile,`${JSON.stringify(store,null,2)}\n`);
+  };
+  try {
+    write(root,output,`${JSON.stringify({episode,stage:"S25",generation:1})}\n`);
+    persistCompletion();
+    let zeroArgDateCalls=0;
+    class EqualThenLaterDate extends RealDate {
+      constructor(...args){if(args.length) super(...args);else super(zeroArgDateCalls++===0?completionMs:completionMs+1);}
+      static now(){return zeroArgDateCalls===0?completionMs:completionMs+1;}
+    }
+    globalThis.Date=EqualThenLaterDate;
+    const sealed=reconcileWorkflowResumeCursor({root,snapshot:{job:{episode,jobId},map},mutate:true});
+    assert.deepEqual(sealed.adopted,[order.id]);
+    let adopted=JSON.parse(fs.readFileSync(storeFile,"utf8")).orders[order.id].result.workflowCheckpoint;
+    assert.equal(adopted.completionAt,new RealDate(completionMs).toISOString());
+    assert.equal(adopted.capturedAt,new RealDate(completionMs+1).toISOString(),"same-millisecond completion/adoption waits for a genuinely later capture timestamp");
+    assert(Date.parse(adopted.completionAt)<Date.parse(adopted.capturedAt));
+
+    // Restore an unsealed completed row and hold real wall time behind its durable completion.
+    const reset=JSON.parse(fs.readFileSync(storeFile,"utf8"));
+    reset.orders[order.id].result={value:{ok:true},evidence:[]};
+    reset.orders[order.id].updatedAt=new RealDate(completionMs-1).toISOString();
+    reset.history=[{at:new RealDate(completionMs).toISOString(),event:"completed",orderId:order.id,status:"completed",owner:"fixture-clock-rollback"}];
+    fs.writeFileSync(storeFile,`${JSON.stringify(reset,null,2)}\n`);
+    class RolledBackDate extends RealDate {
+      constructor(...args){if(args.length) super(...args);else super(completionMs-1);}
+      static now(){return completionMs-1;}
+    }
+    globalThis.Date=RolledBackDate;
+    assert.throws(()=>reconcileWorkflowResumeCursor({root,snapshot:{job:{episode,jobId},map},mutate:true}),/clock did not advance beyond durable completion/i,"clock rollback/future completion must fail closed before checkpoint persistence");
+    adopted=JSON.parse(fs.readFileSync(storeFile,"utf8")).orders[order.id].result.workflowCheckpoint;
+    assert.equal(adopted,undefined,"failed clock chronology cannot persist a bounded-completion checkpoint");
+  } finally {
+    globalThis.Date=RealDate;
+    fs.rmSync(root,{recursive:true,force:true});
+  }
+}
+
 // A durable restart checkpoint cannot adopt bytes reached through an in-project junction to an
 // external workspace. Lexical containment alone previously treated this as a valid S16 input.
 {
