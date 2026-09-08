@@ -315,6 +315,9 @@ for (const slot of ["title", "hookStat"]) {
   const window = realWindow(slot);
   assert(window.start >= 0 && window.end <= 7.65, `${slot} must stay inside the real preserved qualification hook phase`);
 }
+const realTitleRenderedDuration = q25(realWindow("title").end - realWindow("title").start);
+assert(realTitleRenderedDuration >= 1.0,
+  `qualification S21 title window must be at least the unchanged gen.mjs 0.5s fade-in plus 0.5s fade-out so audit_visual samples a fully opaque card midpoint (${realTitleRenderedDuration.toFixed(2)}s < 1.00s)`);
 assert(q25(realWindow("hookStat").start) >= 0.4,
   `qualification S21 hookStat must start outside the unchanged 0.4s chapter-head brand-wash keep-out after gen.mjs 25fps quantization (${q25(realWindow("hookStat").start).toFixed(2)} < 0.40)`);
 const realHookRenderedDuration = q25(realWindow("hookStat").end - realWindow("hookStat").start);

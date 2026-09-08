@@ -400,6 +400,13 @@ export function qualificationFixtureGlobalPlacements({duration, beats = [], scri
   // window from authored 0.30s -> 0.40s (and therefore 0.32s -> 0.40s after 25fps quantization)
   // without changing the renderer, the keep-out threshold, or any production placement policy.
   const HEAD_BRAND_WASH_RESERVE_SEC = 0.10;
+  // gen.mjs gives the title host a 0.5s fade-in and a 0.5s fade-out. A shorter authored
+  // window makes those lifecycle tweens overlap; audit_visual then samples the midpoint while
+  // the entire full-frame title card is still partially transparent. Keep the qualification
+  // fixture's title window at least one full fade-in+fade-out span so the midpoint represents
+  // the declared title background rather than the underlying hook media. This is qualification
+  // placement only; renderer timing and visual-QA thresholds remain unchanged.
+  const TITLE_OPAQUE_MIDPOINT_WINDOW_SEC = 1.00;
   // The fixture's source-authored hookStat copy is 56 visible characters. audit_readability.mjs
   // therefore requires 5.9s, with its existing 0.5s quantization tolerance allowing a 5.4s
   // rendered window. Keep this qualification-only duration explicit and regression-bound; do not
@@ -426,13 +433,17 @@ export function qualificationFixtureGlobalPlacements({duration, beats = [], scri
     promisesPhase.end - promisesPhase.start >= PROMISES_READABLE_WINDOW_SEC - 1e-6;
   const hookSlots = ["title", "hookStat", ...(promisesCanUsePostHook ? [] : ["promises"])].filter(slot => specBySlot.has(slot));
   const hookGapBudget = Math.max(0, hookSlots.length - 1) * GAP_SEC;
-  const otherHookSlots = hookSlots.filter(slot => slot !== "hookStat").length;
+  const titleWindowBudget = hookSlots.includes("title") ? TITLE_OPAQUE_MIDPOINT_WINDOW_SEC : 0;
+  const otherHookSlots = hookSlots.filter(slot => slot !== "hookStat" && slot !== "title").length;
   const hookReadableWindowFits = hookSlots.includes("hookStat") &&
     hook.end - (hook.start + HEAD_BRAND_WASH_RESERVE_SEC) - hookGapBudget >=
-      HOOKSTAT_READABLE_WINDOW_SEC + otherHookSlots * MIN_WINDOW_SEC;
+      HOOKSTAT_READABLE_WINDOW_SEC + titleWindowBudget + otherHookSlots * MIN_WINDOW_SEC;
   pack(hook, hookSlots, {
     reserveStart: HEAD_BRAND_WASH_RESERVE_SEC,
-    windowSecBySlot: hookReadableWindowFits ? {hookStat: HOOKSTAT_READABLE_WINDOW_SEC} : {},
+    windowSecBySlot: {
+      ...(hookSlots.includes("title") ? {title: TITLE_OPAQUE_MIDPOINT_WINDOW_SEC} : {}),
+      ...(hookReadableWindowFits ? {hookStat: HOOKSTAT_READABLE_WINDOW_SEC} : {}),
+    },
   });
   if (promisesCanUsePostHook) {
     putWindow("promises", promisesPhase.start, promisesPhase.start + PROMISES_READABLE_WINDOW_SEC);
