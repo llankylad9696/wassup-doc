@@ -160,6 +160,25 @@ const cueAt = (slot, offset) => q25(q25(exactPlacementBySlot.get(slot).start) + 
 const recapWindow = exactPlacementBySlot.get("recapWindow");
 const exactRecapTimes = [0, 1, 2].map(index => q25(recapWindow.start + ((recapWindow.end - recapWindow.start) * index / 3)));
 assert.deepEqual(exactRecapTimes, [60.16, 60.36, 60.56], "exact qualification recap punctuation times must reproduce the live S23 cluster");
+const recapLifecycleMatch = gen.match(/function\s+fitRecapLifecycle\(durationSec\)\s*\{[\s\S]*?\n\}/);
+assert(recapLifecycleMatch, "recap renderer must fit its visual reveal/fade lifecycle inside the exact host without moving authored recap/SFX timing");
+assert.match(gen, /const\s+recapLifecycle\s*=\s*fitRecapLifecycle\(h\.d\)/,
+  "the live recap host must consume the fitted lifecycle derived from its exact rendered duration");
+assert.match(gen, /duration:\$\{recapLifecycle\.bgRevealSec\}/,
+  "the recap background reveal must use the fitted lifecycle rather than a hardcoded duration that can cross the visual-QA midpoint");
+assert.match(gen, /h\.d-recapLifecycle\.fadeOutSec/,
+  "the recap host fade-out start must use the fitted lifecycle rather than beginning before the visual-QA midpoint");
+const fitRecapLifecycle = new Function("FPS", `${recapLifecycleMatch[0]}; return fitRecapLifecycle;`)(25);
+const exactRecapHostDuration = q25(recapWindow.end - recapWindow.start - 0.15);
+const exactRecapLifecycle = fitRecapLifecycle(exactRecapHostDuration);
+const exactRecapMidpoint = exactRecapHostDuration / 2;
+const exactFrame = 1 / 25;
+assert(exactRecapLifecycle.bgRevealSec <= exactRecapMidpoint - exactFrame,
+  `recap background reveal must complete at least one 25fps frame before audit_visual's exact host midpoint (${exactRecapLifecycle.bgRevealSec.toFixed(2)} > ${(exactRecapMidpoint - exactFrame).toFixed(2)})`);
+assert(exactRecapHostDuration - exactRecapLifecycle.fadeOutSec >= exactRecapMidpoint + exactFrame,
+  `recap host fade-out must begin at least one 25fps frame after audit_visual's exact host midpoint (${(exactRecapHostDuration - exactRecapLifecycle.fadeOutSec).toFixed(2)} < ${(exactRecapMidpoint + exactFrame).toFixed(2)})`);
+assert.deepEqual(fitRecapLifecycle(2), {bgRevealSec: 0.5, fadeOutSec: 0.45},
+  "ordinary recap hosts with sufficient lifecycle budget must preserve the established 0.50s reveal and 0.45s fade-out");
 const softWhoosh = (lib.cues || []).find(cueRow => cueRow.name === transitionCue);
 assert.equal(softWhoosh?.durationSec, 3.592, "full-close model must use the owned soft-whoosh duration that fixes the tail stinger position");
 const exactDuration = 64.904, exactMinGap = 0.35, exactMaxShift = 0.8;

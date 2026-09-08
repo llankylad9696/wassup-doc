@@ -525,6 +525,13 @@ const AP = "../../"; // asset prefix from chapters/<id>/index.html
 
 const FPS = 25;
 const Q = (t) => Math.round(t * FPS) / FPS; // quantize to frame grid
+function fitRecapLifecycle(durationSec) {
+  const frame = 1 / FPS;
+  const midpoint = Number(durationSec) / 2;
+  const maxPhaseSec = Math.floor(((midpoint - frame) * FPS) + 1e-9) / FPS;
+  if (!Number.isFinite(maxPhaseSec) || maxPhaseSec < frame) throw new Error(`gen: recap host ${durationSec}s is too short for a frame-safe visual lifecycle`);
+  return {bgRevealSec: Math.min(0.5, maxPhaseSec), fadeOutSec: Math.min(0.45, maxPhaseSec)};
+}
 // TRAIL_OUT (master §4): a card whose exit is snapped to a transcript word END gets +0.5s
 // of breathing room past the spoken word. This generator consumes absolute times from
 // data.mjs (already snapped via build/tools/snap_timestamps.mjs, which applies the trail to
@@ -2059,8 +2066,9 @@ export function buildChapter(ch){
      </div></div>`;
      const h=host("recap", rel(recapStart), Q(recapEnd-recapStart-0.15), {l:0,t:0,w:1920,h:1080}, `
        <div class="card" data-card-id="recap"><div class="recap-bg full clipwipe" data-el="bg"></div>${inner}</div>`);
+     const recapLifecycle=fitRecapLifecycle(h.d);
      tlines.push(`tl.set('${h.sel}',{opacity:1},${h.e.toFixed(4)});`);
-     tlines.push(`tl.fromTo('${h.csel} [data-el="bg"]',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:0.5,ease:'power2.inOut'},${h.e.toFixed(4)});`);
+     tlines.push(`tl.fromTo('${h.csel} [data-el="bg"]',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:${recapLifecycle.bgRevealSec},ease:'power2.inOut'},${h.e.toFixed(4)});`);
      tlines.push(`tl.from('${h.csel} [data-el="t"]',{y:20,opacity:0,duration:0.5,ease:'power2.out'},${A(h.e+0.3)});`);
      const recapRevealTimes = RECAP.map(r => rel(r.t));
      RECAP.forEach((r,i)=>{ const at=recapRevealTimes[i];
@@ -2089,8 +2097,8 @@ export function buildChapter(ch){
      };
      const coalescedRecapPunctuation = coalesceRapidRecapPunctuation(recapRevealTimes);
      coalescedRecapPunctuation.forEach(at => sfx(tlines, at, cue("reveal-stamp"), 1));
-     const out=Q(h.e+h.d-0.45);
-     tlines.push(`tl.to('${h.sel}',{opacity:0,duration:0.45,ease:'power2.in'},${out.toFixed(4)});`);
+     const out=Q(h.e+h.d-recapLifecycle.fadeOutSec);
+     tlines.push(`tl.to('${h.sel}',{opacity:0,duration:${recapLifecycle.fadeOutSec},ease:'power2.in'},${out.toFixed(4)});`);
      tlines.push(`tl.set('${h.sel}',{opacity:0},${Q(h.e+h.d).toFixed(4)});`);
     }
     // poll2
