@@ -12294,6 +12294,14 @@ export class AutopilotSupervisor {
       if (typedFrontierConsumed) {
         try { fs.rmSync(path.join(this.root, "assets", "history", "_review", "typed_frontier_review.json"), {force: true}); } catch { /* the marker is only a bounded review hint */ }
       }
+      // The consumed-materialization route temporarily rebinds a stale derived cursor to S15.
+      // Once the ordinary S15 workflow is complete and the resolver has projected the next
+      // canonical boundary (S16), persist a completion timestamp so a later canary turn does
+      // not rebind that already-consumed S15 handoff back to itself.  Do not set this marker when
+      // S15 is still current or when the resolver cannot prove the S16 boundary.
+      const consumedMaterializationS15Advanced = exactReviewContinuationRebound &&
+        terminalRecovery?.reason === "bounded S15 consumed materialization ordinary resume" &&
+        result?.ok === true && after?.id === "S16";
       this.persist(dir, job, {
         status: "claimed",
         unownedBoundary: null,
@@ -12301,6 +12309,9 @@ export class AutopilotSupervisor {
         failure: null,
         blockedExternal: null,
         lastProgressStage: advanced ? before.id : job.state?.lastProgressStage,
+        ...(consumedMaterializationS15Advanced
+          ? {terminalRecoveryProgress: {...(job.state?.terminalRecoveryProgress || {}), stage: "S15", completedAt: this.timestamp(), consumedMaterializationS15CompletedAt: this.timestamp()}}
+          : {}),
         reasoningRuns: [
           ...(job.state?.reasoningRuns || []),
           ...(result.reasoningRuns || []),

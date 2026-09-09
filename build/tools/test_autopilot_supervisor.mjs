@@ -502,6 +502,7 @@ assert.match(supervisorSource, /continuation compiler minted a fresh token[\s\S]
 assert.match(supervisorSource, /const continuationRecovery = !exactContinuation && \(/, "exact S15 continuation takes precedence over a completed targeted-source recovery record");
 assert.match(supervisorSource, /const exactTargetedFrontier = exactContinuation\s*\? \{active: false\}/, "exact S15 continuation bypasses implicit targeted-source marker rebinding");
 assert.match(supervisorSource, /recoveryProgressIsCurrent\s*=\s*terminalRecoveryProgress\.completedAt/, "terminal recovery progress is compared with the current attempt");
+assert.match(supervisorSource, /consumedMaterializationS15Advanced[\s\S]*after\?\.id === "S16"/, "consumed S15 rebind is durably marked complete only after the resolver proves S16");
 assert.match(supervisorSource, /marker\.reviewScope === "typed-frontier"/, "only an ordinary typed frontier may widen into broad ledger hydration; ledger-miss and assignment/action scopes stay exact");
 assert.match(supervisorSource, /names: sparseNames, hydrateLedger: false, narrowedAt:/, "narrowing a hydrated marker back to the exact frontier re-enables provider review for ledger misses");
 assert.match(supervisorSource, /marker\.reviewScope === "typed-frontier" && !marker\.hydrateLedger && !sparseNames\.length/, "an exact current frontier prevents broad ledger-hydration expansion");
