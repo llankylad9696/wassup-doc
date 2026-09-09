@@ -238,6 +238,11 @@ export function rebindExactS15SummarySeal({root = process.cwd(), manifest, candi
       return {ok: false, reason: "exact S15 summary rebind manifest is foreign"};
     const identity = validateS15RecoveryManifestIdentity({root, job: {episode: manifest.episode}, manifest});
     if (!identity.ok) return {ok: false, reason: identity.reason};
+    // Exact continuations compiled from the ordinary typed frontier do not carry a dispatch
+    // summary seal.  They still need the activation-time manifest refresh path, but there is no
+    // summary projection to rebind; treat this as an immutable no-op instead of dereferencing a
+    // null projection or manufacturing a seal.
+    if (!manifest.exactFrontier) return {ok: true, changed: false, manifest, projection: null};
     const candidatesDoc = candidates || readJson(inside(root, manifest.source?.candidates || "assets/history/_review/candidates.json"));
     const allocationRows = [...(manifest.queues?.ambiguousReview || []), ...(manifest.queues?.actionWindow || [])];
     const projection = validateExactFrontierSeal(root, manifest, allocationRows, candidatesDoc, {allowSummaryHashRefresh: true});

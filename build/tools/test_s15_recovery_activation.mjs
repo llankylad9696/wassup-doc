@@ -131,6 +131,11 @@ assert.equal(JSON.parse(fs.readFileSync(path.join(root, markers.actionFile), "ut
   writeRefresh(summaryPath, summary);
   const capabilityDrift = rebindExactS15SummarySeal({root: refreshRoot, manifest: refreshManifest});
   assert.equal(capabilityDrift.ok, false, "capability partition drift fails closed");
+  const noSealManifest = {...refreshManifest};
+  delete noSealManifest.exactFrontier;
+  const noSeal = rebindExactS15SummarySeal({root: refreshRoot, manifest: noSealManifest});
+  assert.equal(noSeal.ok, true, "typed continuations without a dispatch summary seal are a valid refresh no-op");
+  assert.equal(noSeal.changed, false, "a missing summary seal is not fabricated during refresh");
   fs.rmSync(refreshRoot, {recursive: true, force: true});
 }
 console.log(`test_s15_recovery_activation: PASS (${S15_EXACT_CONTINUATION_REASON})`);
