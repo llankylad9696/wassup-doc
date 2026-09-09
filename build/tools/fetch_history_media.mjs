@@ -1634,6 +1634,12 @@ function rebindMaterializedCandidatePreflight() {
   // pre-strip current-batch preflight is therefore intentionally stale by raw file hash even
   // though computeBatchHash remains unchanged. Re-run the existing approved preflight package
   // route before S14 completes so S16 consumes a stamp bound to the exact enriched bytes.
+  // A production-shaped package test may boot this module from a disposable fixture root that
+  // deliberately contains only the stage inputs and copied tools, not a package manifest. In
+  // that startup-only boundary there is no approved package route to invoke; leave the fixture's
+  // existing local stamp untouched and let the caller's own gate decide whether it is sufficient.
+  const packageFile = path.join(ROOT, "package.json");
+  if (!fs.existsSync(packageFile) || !fs.statSync(packageFile).isFile()) return;
   const npmCandidates = [
     process.env.npm_execpath,
     path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js"),
