@@ -860,6 +860,14 @@ export function resolveRecovery({
       }
     }
   }
+  // The consumed-materialization S15 projection is a separately validated, one-use bridge. It
+  // deliberately crosses stale S14 history without rewriting that diagnostic row. Treat only
+  // the projected S15 prerequisite as satisfied for downstream stages; leave S15's own state
+  // stale so the ordinary historical rows remain truthful and the bridge cannot authorize an
+  // unrelated or forged dependency.
+  const consumedMaterializationS15Projection = row =>
+    row?.id === "S15" && row?.event?.projectionSource === "active-supervisor-consumed-materialization-s15-progress";
+  const hasConsumedMaterializationS15Projection = rows.some(consumedMaterializationS15Projection);
   for (const row of rows)
     if (row.state === RecoveryState.COMPLETED_VALID) {
       const stage = (map.stages || []).find((x) => x.id === row.id);
@@ -869,8 +877,10 @@ export function resolveRecovery({
         .find(
           (id) => {
             const required = (map.stages || []).find((x) => x.id === id);
+            const consumedProjectionSatisfiesS15 = hasConsumedMaterializationS15Projection && id === "S15" && required?.id === "S15";
             return (
               required?.recoveryExcluded !== true &&
+              !consumedProjectionSatisfiesS15 &&
               rows.find((x) => x.id === id)?.state !==
                 RecoveryState.COMPLETED_VALID
             );
@@ -969,14 +979,22 @@ export function resolveRecovery({
   );
   if (consumedMaterializationProgressIndex >= 0) {
     const projectedProgress = rows[consumedMaterializationProgressIndex], next = rows[consumedMaterializationProgressIndex + 1], currentIndex = first ? rows.findIndex(row => row.id === first.id) : rows.length;
-    if (next && next.id === "S16" && next.state !== RecoveryState.COMPLETED_VALID && (currentIndex < 0 || currentIndex <= consumedMaterializationProgressIndex)) {
-      first = next;
-      last = {
-        ...projectedProgress,
-        state: RecoveryState.COMPLETED_VALID,
-        reason: "authoritative consumed-materialization S15 progress projected over stale journal rows",
-        projectionSource: projectedProgress.event.projectionSource,
-      };
+    if (next && next.id === "S16" && (currentIndex < 0 || currentIndex <= consumedMaterializationProgressIndex)) {
+      if (next.state === RecoveryState.COMPLETED_VALID) {
+        // S16 has its own current hash-bound completion. Ignore only the stale rows before the
+        // consumed bridge and continue the ordered frontier from the first unresolved successor.
+        const successorIndex = rows.findIndex((row, index) => index > consumedMaterializationProgressIndex + 1 && row.state !== RecoveryState.COMPLETED_VALID);
+        first = successorIndex >= 0 ? rows[successorIndex] : null;
+        last = successorIndex >= 0 ? rows[successorIndex - 1] || next : rows.at(-1) || next;
+      } else {
+        first = next;
+        last = {
+          ...projectedProgress,
+          state: RecoveryState.COMPLETED_VALID,
+          reason: "authoritative consumed-materialization S15 progress projected over stale journal rows",
+          projectionSource: projectedProgress.event.projectionSource,
+        };
+      }
       episodeEvidenceValid = true;
     }
   }
