@@ -78,9 +78,11 @@ function subjectClass(text) {
 function candidateClass(id, observation) {
   const text = `${id} ${observation}`;
   if (id.startsWith("source-note-")) return "document";
+  // The moving tuna-tins clip is a wide aisle/context shot, not a close literal tins match.
+  // Keep this branch before the generic tuna-tin prefix check so its direct observation wins.
+  if (id.includes("tuna-tins-video")) return "aisle";
   if (id.includes("tuna-label")) return "tuna-label";
   if (id.includes("tuna-tin") || id.includes("stacked-tuna")) return "tuna";
-  if (id.includes("tuna-tins-video")) return "aisle";
   if (id.includes("cereal-box")) return "cereal-box";
   if (id.includes("bowl-of-breakfast")) return "bowl";
   if (id.includes("sports-drink")) return "sports";
