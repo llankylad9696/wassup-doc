@@ -1,0 +1,2337 @@
+{
+  "campaignEpisodeId": "B1Q-HISTORY-002",
+  "campaignId": "build1-multi-context-s0-s30-v1",
+  "channelIntelligenceSha256": "f476296ff0298ae4e8a50902463462e3fa4226345e64e59c0594046dda625f0d",
+  "context": "build1-documentary-news",
+  "entries": [
+    {
+      "allocationId": "packaging_lens_shot001_stock",
+      "assetId": "a-bowl-of-breakfast",
+      "attestedReviewArtifactSha256": "787f6bc33d89c23c439ea60938eb0761ec8df7485587f6ba2e96a57c7784b6f2",
+      "attestedSourceSha256": "c4b6b519f20427ecf8bfacb5b2761be1018b3bc225a91b2476e84bc45ac7d794",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:a-bowl-of-breakfast",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "19528bf5ef038f65fe47cc46ff21c0f36b113ae23afc0bf5c5a932420d642724",
+      "mediaType": "video",
+      "recordSha256": "9e2b380dd328ad77fb1a54b974218a7aa698cf9f348c8f6535b2a21415a36949",
+      "responseSchemaSha256": "d6f89c3258f47ea103f879d650d409e89213931c1e29df31e89eb8b42be57e30",
+      "reviewArtifactSha256": "787f6bc33d89c23c439ea60938eb0761ec8df7485587f6ba2e96a57c7784b6f2",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "actionVisibleFrom": 0,
+        "actionVisibleUntil": 7.959999999999999,
+        "hasCameraMotion": true,
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "requirement": "a breakfast cereal box standing on a supermarket shelf"
+          },
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection finds a truthful contextual substitute for packaging_lens_shot001_stock; it does not add an unstated factual or historical claim.",
+        "scorecard": {
+          "action": 8.4,
+          "audienceFit": 8.4,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 6.2,
+          "tone": 8.6
+        },
+        "verifiedContent": "Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred."
+      },
+      "sourceSha256": "c4b6b519f20427ecf8bfacb5b2761be1018b3bc225a91b2476e84bc45ac7d794",
+      "worklistEntrySha256": "03cd699d3a1338287cbd73552f59defbf81fb5c731620c287c7902a22da83f70"
+    },
+    {
+      "allocationId": "hook_shot002_open-media",
+      "assetId": "stacked-tuna-tins",
+      "attestedReviewArtifactSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "attestedSourceSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:stacked-tuna-tins",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "2466eb5faaa2fbd9b216dab7bfae01ff6af3c1d689a2a5d76d71d7bfc71d35f3",
+      "mediaType": "image",
+      "recordSha256": "62012b49da267998835973691e5f6036640ddb502259cf80e409025e930c7f0e",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
+            "requirement": "a wide supermarket aisle"
+          },
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection finds a truthful contextual substitute for hook_shot002_open-media; it does not add an unstated factual or historical claim.",
+        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
+        "scorecard": {
+          "audienceFit": 8.4,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 6.2,
+          "tone": 8.6
+        },
+        "verifiedContent": "Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred."
+      },
+      "sourceSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "worklistEntrySha256": "05770e80149cf1b6bf80abae49dbe15d50661e946651d42e802a3a7dd1fd0d48"
+    },
+    {
+      "allocationId": "packaging_detail_shot001_open-media",
+      "assetId": "three-products-side-by",
+      "attestedReviewArtifactSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "attestedSourceSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:three-products-side-by",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "7ae0d8dc2c58cb6e561000c489b836c95fae2a3d4ad4e7c6773e4832cc9611d6",
+      "mediaType": "image",
+      "recordSha256": "582a041b054ee8cd07b5e01d72e07043f873aeefe2937d0f679623a06d6c6735",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
+            "requirement": "a breakfast cereal box standing on a supermarket shelf"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection finds that this candidate does not establish the requested subject for packaging_detail_shot001_open-media; it must not be selected as an exact substitute.",
+        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
+        "scorecard": {
+          "audienceFit": 4.5,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 3.2,
+          "tone": 6.2
+        },
+        "verifiedContent": "Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background."
+      },
+      "sourceSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "worklistEntrySha256": "0edf7bc4027861c9b653c08a2add3786154849bd4b61766b80aa6ab181d3effe"
+    },
+    {
+      "allocationId": "material_lens_shot002_open-media",
+      "assetId": "tuna-tin",
+      "attestedReviewArtifactSha256": "4ed984e8a18e2e13af3612b2b46928a901602a586eb29fe2a5191b4d24fbff9b",
+      "attestedSourceSha256": "4ed984e8a18e2e13af3612b2b46928a901602a586eb29fe2a5191b4d24fbff9b",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:tuna-tin",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "230fdf806ea8254757d8b98bb9ab2be7fee412db5b78aae20b0e575cdb6034b5",
+      "mediaType": "image",
+      "recordSha256": "632fd9b040c5becffbe885b5617c9e380aecc9f6469d62259f6cbad75c6e408e",
+      "responseSchemaSha256": "050f2b8b09910012bb46d7b46dd079b68b3af460e04a84e80c1b6ae367b19f25",
+      "reviewArtifactSha256": "4ed984e8a18e2e13af3612b2b46928a901602a586eb29fe2a5191b4d24fbff9b",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products.",
+            "requirement": "a tin of canned tuna on a shelf"
+          },
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection confirms that this candidate directly establishes the requested subject for material_lens_shot002_open-media.",
+        "scorecard": {
+          "audienceFit": 8.4,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 9.2,
+          "tone": 8.6
+        },
+        "verifiedContent": "Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products."
+      },
+      "sourceSha256": "4ed984e8a18e2e13af3612b2b46928a901602a586eb29fe2a5191b4d24fbff9b",
+      "worklistEntrySha256": "154c1f27e760a59bf8dde13f8039b204fdc5bf5fb83c5f10d2fceb12855cdcd5"
+    },
+    {
+      "allocationId": "infrastructure_lens_shot001_stock",
+      "assetId": "tuna-tins-video",
+      "attestedReviewArtifactSha256": "6298cac7d0ca931a4d52fe94810fcf9dbe4a0af3e707137beb6b28e3ea67d448",
+      "attestedSourceSha256": "fd6a0a17a22fd32569b8c5bf091822531617427e1567e0a1a7950a9f28320cbe",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:tuna-tins-video",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "bed05dc94c347e5eec0078179eb94d7257ff4b25c87c0afa4a1173e7b4eb5b0b",
+      "mediaType": "video",
+      "recordSha256": "8f6550d1fd34a0f6f7217eceae00c10615a78d6a420ec82c01fb9077ef25f40e",
+      "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
+      "reviewArtifactSha256": "6298cac7d0ca931a4d52fe94810fcf9dbe4a0af3e707137beb6b28e3ea67d448",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "actionVisibleFrom": 0,
+        "actionVisibleUntil": 7.209999999999999,
+        "hasCameraMotion": false,
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+            "requirement": "water running from a kitchen tap into a sink"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection finds that this candidate does not establish the requested subject for infrastructure_lens_shot001_stock; it must not be selected as an exact substitute.",
+        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+        "scorecard": {
+          "action": 3.5,
+          "audienceFit": 4.5,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 3.2,
+          "tone": 6.2
+        },
+        "verifiedContent": "Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof."
+      },
+      "sourceSha256": "fd6a0a17a22fd32569b8c5bf091822531617427e1567e0a1a7950a9f28320cbe",
+      "worklistEntrySha256": "193103611e80a884a88f4efbadcbe8f8a5a629c6c38c680089815ec0a7c8c6b0"
+    },
+    {
+      "allocationId": "hook_shot002_open-media",
+      "assetId": "a-shopping-trolley-being",
+      "attestedReviewArtifactSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "attestedSourceSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:a-shopping-trolley-being",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "52e4160db880e7cdc77f3a21fe779a45cfbfe642b20f0463c4deea5c2a34180a",
+      "mediaType": "image",
+      "recordSha256": "62012b49da267998835973691e5f6036640ddb502259cf80e409025e930c7f0e",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
+            "requirement": "a wide supermarket aisle"
+          },
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection finds a truthful contextual substitute for hook_shot002_open-media; it does not add an unstated factual or historical claim.",
+        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
+        "scorecard": {
+          "audienceFit": 8.4,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 6.2,
+          "tone": 8.6
+        },
+        "verifiedContent": "Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle."
+      },
+      "sourceSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "worklistEntrySha256": "1945111210f2334ebb5b57d115da2d0cf1859c85245dc9885041e4ad89b0fc2c"
+    },
+    {
+      "allocationId": "material_lens_shot002_open-media",
+      "assetId": "three-products-side-by",
+      "attestedReviewArtifactSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "attestedSourceSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:three-products-side-by",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "8d2a571d5b834521a31365ed1e5a0fa182b2949ebac29a741db56e644216411e",
+      "mediaType": "image",
+      "recordSha256": "632fd9b040c5becffbe885b5617c9e380aecc9f6469d62259f6cbad75c6e408e",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
+            "requirement": "a tin of canned tuna on a shelf"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection finds that this candidate does not establish the requested subject for material_lens_shot002_open-media; it must not be selected as an exact substitute.",
+        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
+        "scorecard": {
+          "audienceFit": 4.5,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 3.2,
+          "tone": 6.2
+        },
+        "verifiedContent": "Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background."
+      },
+      "sourceSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
+      "worklistEntrySha256": "318d33071040e2ae5045286eccca53565d12b30057f9f4f82cdd604e7c3cef30"
+    },
+    {
+      "allocationId": "infrastructure_lens_shot001_stock",
+      "assetId": "a-glass-filling-with",
+      "attestedReviewArtifactSha256": "884b7c334e8ec201e1cef239e668676b7bd93cc4122dbc0a0be8200fd7059c23",
+      "attestedSourceSha256": "a7f41d66e0faf182bdc4e6d0055590ae064a7145892f8cea33dc97f5e0a8a7a0",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:a-glass-filling-with",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "6e745f819c197455b3d292c4bf56936a664f262669e924eea16f2c229f20d1df",
+      "mediaType": "video",
+      "recordSha256": "8f6550d1fd34a0f6f7217eceae00c10615a78d6a420ec82c01fb9077ef25f40e",
+      "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
+      "reviewArtifactSha256": "884b7c334e8ec201e1cef239e668676b7bd93cc4122dbc0a0be8200fd7059c23",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "actionVisibleFrom": 0,
+        "actionVisibleUntil": 7.209999999999999,
+        "hasCameraMotion": true,
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+            "requirement": "water running from a kitchen tap into a sink"
+          },
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection finds a truthful contextual substitute for infrastructure_lens_shot001_stock; it does not add an unstated factual or historical claim.",
+        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+        "scorecard": {
+          "action": 8.4,
+          "audienceFit": 8.4,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 6.2,
+          "tone": 8.6
+        },
+        "verifiedContent": "Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water."
+      },
+      "sourceSha256": "a7f41d66e0faf182bdc4e6d0055590ae064a7145892f8cea33dc97f5e0a8a7a0",
+      "worklistEntrySha256": "3fee940a6d2ccb22670aa0021f44aff40e21f8c6290f2843ae82a85cade6cf39"
+    },
+    {
+      "allocationId": "hook_shot001_stock",
+      "assetId": "cereal-box",
+      "attestedReviewArtifactSha256": "4069ec636df34e74f4001db293017199a493a2f1611cd8e0a17d6a44c50d47b5",
+      "attestedSourceSha256": "80bcb854490d2d8ca7f6ac4c168e5b48964b0dadcbd7333b6a2e62489a2d6afd",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:cereal-box",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "707cfce57f06c2a672ecfb03a1ad28ccd530e2af2e94b4e1da0e26e7bf459d74",
+      "mediaType": "video",
+      "recordSha256": "d1b783ac3611983391b596551dbbd044ae713b880a906caae7f60efd91da48e2",
+      "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
+      "reviewArtifactSha256": "4069ec636df34e74f4001db293017199a493a2f1611cd8e0a17d6a44c50d47b5",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "actionVisibleFrom": 0,
+        "actionVisibleUntil": 5.593,
+        "hasCameraMotion": false,
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+            "requirement": "stacked tins of canned tuna fish on a supermarket shelf"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection finds that this candidate does not establish the requested subject for hook_shot001_stock; it must not be selected as an exact substitute.",
+        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+        "scorecard": {
+          "action": 3.5,
+          "audienceFit": 4.5,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 3.2,
+          "tone": 6.2
+        },
+        "verifiedContent": "Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf."
+      },
+      "sourceSha256": "80bcb854490d2d8ca7f6ac4c168e5b48964b0dadcbd7333b6a2e62489a2d6afd",
+      "worklistEntrySha256": "411180abffcc2cc63077958f359b03084ac778b95b13608a9d9bf17e82cf0c63"
+    },
+    {
+      "allocationId": "material_detail_shot001_open-media",
+      "assetId": "water-tap-still",
+      "attestedReviewArtifactSha256": "59970a56ebe9affdf0222c5eed0fc6f67b65c28bbad297953f220636f438e626",
+      "attestedSourceSha256": "59970a56ebe9affdf0222c5eed0fc6f67b65c28bbad297953f220636f438e626",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:water-tap-still",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "ec071bb929c4510d572635e6a0595919ecccfa12dbbe1161f835df9f90086bef",
+      "mediaType": "image",
+      "recordSha256": "d302fb5969686256ac8814886d970dd88f1ac67595da8fd6b58bf2c289904366",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "59970a56ebe9affdf0222c5eed0fc6f67b65c28bbad297953f220636f438e626",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows a kitchen faucet running water into a sink in a still frame.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows a kitchen faucet running water into a sink in a still frame.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a kitchen faucet running water into a sink in a still frame.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows a kitchen faucet running water into a sink in a still frame.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows a kitchen faucet running water into a sink in a still frame.",
+            "requirement": "a tin of canned tuna on a shelf"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows a kitchen faucet running water into a sink in a still frame.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows a kitchen faucet running water into a sink in a still frame.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection finds that this candidate does not establish the requested subject for material_detail_shot001_open-media; it must not be selected as an exact substitute.",
+        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection shows a kitchen faucet running water into a sink in a still frame.",
+        "scorecard": {
+          "audienceFit": 4.5,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 3.2,
+          "tone": 6.2
+        },
+        "verifiedContent": "Direct inspection shows a kitchen faucet running water into a sink in a still frame."
+      },
+      "sourceSha256": "59970a56ebe9affdf0222c5eed0fc6f67b65c28bbad297953f220636f438e626",
+      "worklistEntrySha256": "46125abf0ac5247e64976c6f3d9ca0f0521fe1f097881d484e0d696d3cec9b6f"
+    },
+    {
+      "allocationId": "infrastructure_detail_shot001_stock",
+      "assetId": "water-tap",
+      "attestedReviewArtifactSha256": "04417a882693c2af2632b932b2a481a867b6e5979821b2e341440c659285a0a4",
+      "attestedSourceSha256": "18178de045ba5e8d27e2e1281ee099ee5bd8b36a6e2419ee12bb9bc06ade44b8",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:water-tap",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "f9cd4cd6f2da6af5056795a17835cb58311827a9c61c2c8c803199a55bc1ee0a",
+      "mediaType": "video",
+      "recordSha256": "066a33ee87b99bba25a0c494e0c9923ab2a4c93d7af9c238616e6490700c15f4",
+      "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
+      "reviewArtifactSha256": "04417a882693c2af2632b932b2a481a867b6e5979821b2e341440c659285a0a4",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "actionVisibleFrom": 0,
+        "actionVisibleUntil": 7.5899999999999945,
+        "hasCameraMotion": true,
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows water flowing from a metallic kitchen faucet into a stainless sink.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows water flowing from a metallic kitchen faucet into a stainless sink.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows water flowing from a metallic kitchen faucet into a stainless sink.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows water flowing from a metallic kitchen faucet into a stainless sink.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection of the ordered frames shows water flowing from a metallic kitchen faucet into a stainless sink.",
+            "requirement": "a glass filling with tap water"
+          },
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection of the ordered frames shows water flowing from a metallic kitchen faucet into a stainless sink.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection of the ordered frames shows water flowing from a metallic kitchen faucet into a stainless sink.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection finds a truthful contextual substitute for infrastructure_detail_shot001_stock; it does not add an unstated factual or historical claim.",
+        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection of the ordered frames shows water flowing from a metallic kitchen faucet into a stainless sink.",
+        "scorecard": {
+          "action": 8.4,
+          "audienceFit": 8.4,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 6.2,
+          "tone": 8.6
+        },
+        "verifiedContent": "Direct inspection of the ordered frames shows water flowing from a metallic kitchen faucet into a stainless sink."
+      },
+      "sourceSha256": "18178de045ba5e8d27e2e1281ee099ee5bd8b36a6e2419ee12bb9bc06ade44b8",
+      "worklistEntrySha256": "47e1f40de33be965d6703c7f6c9e6cc609501b877516200f6c2b0e3c9badb7a3"
+    },
+    {
+      "allocationId": "material_detail_shot001_open-media",
+      "assetId": "stacked-tuna-tins",
+      "attestedReviewArtifactSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "attestedSourceSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:stacked-tuna-tins",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "c6bdc544ccb9624f4949268c2186bff854c8ed7241ee77cc271492f42c8f4993",
+      "mediaType": "image",
+      "recordSha256": "d302fb5969686256ac8814886d970dd88f1ac67595da8fd6b58bf2c289904366",
+      "responseSchemaSha256": "050f2b8b09910012bb46d7b46dd079b68b3af460e04a84e80c1b6ae367b19f25",
+      "reviewArtifactSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
+            "requirement": "a tin of canned tuna on a shelf"
+          },
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection confirms that this candidate directly establishes the requested subject for material_detail_shot001_open-media.",
+        "scorecard": {
+          "audienceFit": 8.4,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 9.2,
+          "tone": 8.6
+        },
+        "verifiedContent": "Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred."
+      },
+      "sourceSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "worklistEntrySha256": "4f7a07b0c1fdabd7773c40b0805b63bff6c1a9b10fabd06b6dfa9ee8ea2329b5"
+    },
+    {
+      "allocationId": "material_lens_shot001_historical",
+      "assetId": "source-note-03-material-detail",
+      "attestedReviewArtifactSha256": "eaa5fd9a86f656fcbe5578e75f2d1f75bc90088bdf2c580003e5f1970259001c",
+      "attestedSourceSha256": "eaa5fd9a86f656fcbe5578e75f2d1f75bc90088bdf2c580003e5f1970259001c",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:source-note-03-material-detail",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "2a1faca69be3dc7576efb5c231c98f3f0c80cabed3ae700ee84743a47993232a",
+      "mediaType": "document",
+      "recordSha256": "d6c8e5fe0a13526e0ff1bb2a09cb2d14bf544dc96d15f8e2bc4cac1355c8feb3",
+      "responseSchemaSha256": "050f2b8b09910012bb46d7b46dd079b68b3af460e04a84e80c1b6ae367b19f25",
+      "reviewArtifactSha256": "eaa5fd9a86f656fcbe5578e75f2d1f75bc90088bdf2c580003e5f1970259001c",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-03-material-detail. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-03-material-detail. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-03-material-detail. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-03-material-detail. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-03-material-detail. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "requirement": "stacked tins of canned tuna fish on a supermarket shelf"
+          },
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-03-material-detail. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "requirement": "a genuine attributable evidence artifact relevant to the spoken claim"
+          },
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-03-material-detail. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "requirement": "legible evidence or unmistakable source identity"
+          }
+        ],
+        "reason": "Independent exact-byte inspection finds a truthful contextual substitute for material_lens_shot001_historical; it does not add an unstated factual or historical claim.",
+        "scorecard": {
+          "audienceFit": 8.4,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 6.2,
+          "tone": 8.6
+        },
+        "verifiedContent": "Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-03-material-detail. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting."
+      },
+      "sourceSha256": "eaa5fd9a86f656fcbe5578e75f2d1f75bc90088bdf2c580003e5f1970259001c",
+      "worklistEntrySha256": "5749b7a803a24fe559fbe8794d517514fc79bfb99470d8e5ec7b1f3df55093d2"
+    },
+    {
+      "allocationId": "material_lens_shot001_historical",
+      "assetId": "source-note-02-material-lens",
+      "attestedReviewArtifactSha256": "a3ab5ea11a090f6f564250ea265b62abfa5b7daba14ef5b11d03c6352a33c119",
+      "attestedSourceSha256": "a3ab5ea11a090f6f564250ea265b62abfa5b7daba14ef5b11d03c6352a33c119",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:source-note-02-material-lens",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "6170f59645167e80d99d2678cf15ec14dc3e23c9527146140b915ddca3effdb5",
+      "mediaType": "document",
+      "recordSha256": "d6c8e5fe0a13526e0ff1bb2a09cb2d14bf544dc96d15f8e2bc4cac1355c8feb3",
+      "responseSchemaSha256": "050f2b8b09910012bb46d7b46dd079b68b3af460e04a84e80c1b6ae367b19f25",
+      "reviewArtifactSha256": "a3ab5ea11a090f6f564250ea265b62abfa5b7daba14ef5b11d03c6352a33c119",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-02-material-lens. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-02-material-lens. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-02-material-lens. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-02-material-lens. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-02-material-lens. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "requirement": "stacked tins of canned tuna fish on a supermarket shelf"
+          },
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-02-material-lens. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "requirement": "a genuine attributable evidence artifact relevant to the spoken claim"
+          },
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-02-material-lens. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "requirement": "legible evidence or unmistakable source identity"
+          }
+        ],
+        "reason": "Independent exact-byte inspection confirms that this candidate directly establishes the requested subject for material_lens_shot001_historical.",
+        "scorecard": {
+          "audienceFit": 8.4,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 9.2,
+          "tone": 8.6
+        },
+        "verifiedContent": "Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-02-material-lens. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting."
+      },
+      "sourceSha256": "a3ab5ea11a090f6f564250ea265b62abfa5b7daba14ef5b11d03c6352a33c119",
+      "worklistEntrySha256": "5e04e4db3c99858a4458a911863604253085251cb24cdfa916f47afec2233e12"
+    },
+    {
+      "allocationId": "outro_shot001_historical",
+      "assetId": "source-note-09-outro",
+      "attestedReviewArtifactSha256": "7ec0b92b3fc7aabfc3736f7529d4bcbb6a44b3b392c948e507becf25c9e5fce3",
+      "attestedSourceSha256": "7ec0b92b3fc7aabfc3736f7529d4bcbb6a44b3b392c948e507becf25c9e5fce3",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:source-note-09-outro",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "7f43d029766068eaadfdfad2dd37ee447bb2e2e6bca9b0f637d036587f0a9fa7",
+      "mediaType": "document",
+      "recordSha256": "7507f22ba4aa25662c2a2f53ad8df73d59cfaca52e1320e98fe0eff48ecf275f",
+      "responseSchemaSha256": "050f2b8b09910012bb46d7b46dd079b68b3af460e04a84e80c1b6ae367b19f25",
+      "reviewArtifactSha256": "7ec0b92b3fc7aabfc3736f7529d4bcbb6a44b3b392c948e507becf25c9e5fce3",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-09-outro. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-09-outro. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-09-outro. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-09-outro. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-09-outro. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "requirement": "a shopping trolley being pushed through a supermarket aisle"
+          },
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-09-outro. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "requirement": "a genuine attributable evidence artifact relevant to the spoken claim"
+          },
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-09-outro. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "requirement": "legible evidence or unmistakable source identity"
+          }
+        ],
+        "reason": "Independent exact-byte inspection confirms that this candidate directly establishes the requested subject for outro_shot001_historical.",
+        "scorecard": {
+          "audienceFit": 8.4,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 9.2,
+          "tone": 8.6
+        },
+        "verifiedContent": "Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-09-outro. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting."
+      },
+      "sourceSha256": "7ec0b92b3fc7aabfc3736f7529d4bcbb6a44b3b392c948e507becf25c9e5fce3",
+      "worklistEntrySha256": "6449da812ee3fa367a3b83cc59e9b0865bece84656897991da0b6f559b6b4b0d"
+    },
+    {
+      "allocationId": "recap_shot001_stock",
+      "assetId": "a-bowl-of-breakfast",
+      "attestedReviewArtifactSha256": "787f6bc33d89c23c439ea60938eb0761ec8df7485587f6ba2e96a57c7784b6f2",
+      "attestedSourceSha256": "c4b6b519f20427ecf8bfacb5b2761be1018b3bc225a91b2476e84bc45ac7d794",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:a-bowl-of-breakfast",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "2e666808d02f86cdcf58564674753d594cbbebcb396d41a2bc26e921691d7e7e",
+      "mediaType": "video",
+      "recordSha256": "cc9bdd9b9668f4971eaffac88d1d8101e3c09ace5c61387e6ea42037a32c2fb2",
+      "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
+      "reviewArtifactSha256": "787f6bc33d89c23c439ea60938eb0761ec8df7485587f6ba2e96a57c7784b6f2",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "actionVisibleFrom": 0,
+        "actionVisibleUntil": 6.85,
+        "hasCameraMotion": false,
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "requirement": "three products side by side"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection finds that this candidate does not establish the requested subject for recap_shot001_stock; it must not be selected as an exact substitute.",
+        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+        "scorecard": {
+          "action": 3.5,
+          "audienceFit": 4.5,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 3.2,
+          "tone": 6.2
+        },
+        "verifiedContent": "Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred."
+      },
+      "sourceSha256": "c4b6b519f20427ecf8bfacb5b2761be1018b3bc225a91b2476e84bc45ac7d794",
+      "worklistEntrySha256": "65547c6ea3959a6c2d29da2bb4cf72ed3a7df7523ca18d30a311030c8747745b"
+    },
+    {
+      "allocationId": "packaging_detail_shot001_open-media",
+      "assetId": "shelf-wide",
+      "attestedReviewArtifactSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "attestedSourceSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:shelf-wide",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "a3e31dad2c2e25bd6fbf2ffb14052afd1a127cbc0fe84b2f208b864952357f52",
+      "mediaType": "image",
+      "recordSha256": "582a041b054ee8cd07b5e01d72e07043f873aeefe2937d0f679623a06d6c6735",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
+            "requirement": "a breakfast cereal box standing on a supermarket shelf"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection finds that this candidate does not establish the requested subject for packaging_detail_shot001_open-media; it must not be selected as an exact substitute.",
+        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
+        "scorecard": {
+          "audienceFit": 4.5,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 3.2,
+          "tone": 6.2
+        },
+        "verifiedContent": "Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance."
+      },
+      "sourceSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "worklistEntrySha256": "7041a7c390811f44b99d8dd2b9473381f36bb12cd948f0b98035a4a73b96046d"
+    },
+    {
+      "allocationId": "material_detail_shot001_open-media",
+      "assetId": "tuna-tin",
+      "attestedReviewArtifactSha256": "4ed984e8a18e2e13af3612b2b46928a901602a586eb29fe2a5191b4d24fbff9b",
+      "attestedSourceSha256": "4ed984e8a18e2e13af3612b2b46928a901602a586eb29fe2a5191b4d24fbff9b",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:tuna-tin",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "230fdf806ea8254757d8b98bb9ab2be7fee412db5b78aae20b0e575cdb6034b5",
+      "mediaType": "image",
+      "recordSha256": "d302fb5969686256ac8814886d970dd88f1ac67595da8fd6b58bf2c289904366",
+      "responseSchemaSha256": "050f2b8b09910012bb46d7b46dd079b68b3af460e04a84e80c1b6ae367b19f25",
+      "reviewArtifactSha256": "4ed984e8a18e2e13af3612b2b46928a901602a586eb29fe2a5191b4d24fbff9b",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products.",
+            "requirement": "a tin of canned tuna on a shelf"
+          },
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection confirms that this candidate directly establishes the requested subject for material_detail_shot001_open-media.",
+        "scorecard": {
+          "audienceFit": 8.4,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 9.2,
+          "tone": 8.6
+        },
+        "verifiedContent": "Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products."
+      },
+      "sourceSha256": "4ed984e8a18e2e13af3612b2b46928a901602a586eb29fe2a5191b4d24fbff9b",
+      "worklistEntrySha256": "7a0a9edcdf3f6ede027b8d93c1355c0afe7e0a1d7a69f034f24fd978c257ba88"
+    },
+    {
+      "allocationId": "material_lens_shot001_historical",
+      "assetId": "source-note-01-hook",
+      "attestedReviewArtifactSha256": "a8541e6b98db600cbe67bd6d4590d70228958e83c10d4607ca44aa790dc7153e",
+      "attestedSourceSha256": "a8541e6b98db600cbe67bd6d4590d70228958e83c10d4607ca44aa790dc7153e",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:source-note-01-hook",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "ac326180fb659adc68a5e00428f7cbb2618f2812841a1dae8c01c47fbc4cc146",
+      "mediaType": "document",
+      "recordSha256": "d6c8e5fe0a13526e0ff1bb2a09cb2d14bf544dc96d15f8e2bc4cac1355c8feb3",
+      "responseSchemaSha256": "050f2b8b09910012bb46d7b46dd079b68b3af460e04a84e80c1b6ae367b19f25",
+      "reviewArtifactSha256": "a8541e6b98db600cbe67bd6d4590d70228958e83c10d4607ca44aa790dc7153e",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-01-hook. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-01-hook. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-01-hook. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-01-hook. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-01-hook. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "requirement": "stacked tins of canned tuna fish on a supermarket shelf"
+          },
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-01-hook. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "requirement": "a genuine attributable evidence artifact relevant to the spoken claim"
+          },
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-01-hook. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "requirement": "legible evidence or unmistakable source identity"
+          }
+        ],
+        "reason": "Independent exact-byte inspection finds a truthful contextual substitute for material_lens_shot001_historical; it does not add an unstated factual or historical claim.",
+        "scorecard": {
+          "audienceFit": 8.4,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 6.2,
+          "tone": 8.6
+        },
+        "verifiedContent": "Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-01-hook. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting."
+      },
+      "sourceSha256": "a8541e6b98db600cbe67bd6d4590d70228958e83c10d4607ca44aa790dc7153e",
+      "worklistEntrySha256": "7dfd5dfc47d3faaa3b101bd338a35e22781da575f7f9fbd2d194825bd150265e"
+    },
+    {
+      "allocationId": "hook_shot001_stock",
+      "assetId": "tuna-tins-video",
+      "attestedReviewArtifactSha256": "6298cac7d0ca931a4d52fe94810fcf9dbe4a0af3e707137beb6b28e3ea67d448",
+      "attestedSourceSha256": "fd6a0a17a22fd32569b8c5bf091822531617427e1567e0a1a7950a9f28320cbe",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:tuna-tins-video",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "85a07a78f1655a2b4734758c065c4823eb75c2883a4d2d7191a48beb953d868c",
+      "mediaType": "video",
+      "recordSha256": "d1b783ac3611983391b596551dbbd044ae713b880a906caae7f60efd91da48e2",
+      "responseSchemaSha256": "d6f89c3258f47ea103f879d650d409e89213931c1e29df31e89eb8b42be57e30",
+      "reviewArtifactSha256": "6298cac7d0ca931a4d52fe94810fcf9dbe4a0af3e707137beb6b28e3ea67d448",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "actionVisibleFrom": 0,
+        "actionVisibleUntil": 5.593,
+        "hasCameraMotion": true,
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+            "requirement": "stacked tins of canned tuna fish on a supermarket shelf"
+          },
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection confirms that this candidate directly establishes the requested subject for hook_shot001_stock.",
+        "scorecard": {
+          "action": 8.4,
+          "audienceFit": 8.4,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 9.2,
+          "tone": 8.6
+        },
+        "verifiedContent": "Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof."
+      },
+      "sourceSha256": "fd6a0a17a22fd32569b8c5bf091822531617427e1567e0a1a7950a9f28320cbe",
+      "worklistEntrySha256": "83c63dce9899eb7689f517f06e5d1183a651362a6ac0687db13a36c0a816a5ac"
+    },
+    {
+      "allocationId": "packaging_lens_shot001_stock",
+      "assetId": "cereal-box",
+      "attestedReviewArtifactSha256": "4069ec636df34e74f4001db293017199a493a2f1611cd8e0a17d6a44c50d47b5",
+      "attestedSourceSha256": "80bcb854490d2d8ca7f6ac4c168e5b48964b0dadcbd7333b6a2e62489a2d6afd",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:cereal-box",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "97edb5cd4f464f644dcd52ef0211b900c8c53530641d4ee2d10af5b11fbece14",
+      "mediaType": "video",
+      "recordSha256": "9e2b380dd328ad77fb1a54b974218a7aa698cf9f348c8f6535b2a21415a36949",
+      "responseSchemaSha256": "d6f89c3258f47ea103f879d650d409e89213931c1e29df31e89eb8b42be57e30",
+      "reviewArtifactSha256": "4069ec636df34e74f4001db293017199a493a2f1611cd8e0a17d6a44c50d47b5",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "actionVisibleFrom": 0,
+        "actionVisibleUntil": 7.959999999999999,
+        "hasCameraMotion": true,
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+            "requirement": "a breakfast cereal box standing on a supermarket shelf"
+          },
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection confirms that this candidate directly establishes the requested subject for packaging_lens_shot001_stock.",
+        "scorecard": {
+          "action": 8.4,
+          "audienceFit": 8.4,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 9.2,
+          "tone": 8.6
+        },
+        "verifiedContent": "Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf."
+      },
+      "sourceSha256": "80bcb854490d2d8ca7f6ac4c168e5b48964b0dadcbd7333b6a2e62489a2d6afd",
+      "worklistEntrySha256": "96920f1dcdcb2a11c3768782e2f9762f19a4c44e816d83bb38cd795b82e62c80"
+    },
+    {
+      "allocationId": "infrastructure_lens_shot001_stock",
+      "assetId": "water-tap",
+      "attestedReviewArtifactSha256": "04417a882693c2af2632b932b2a481a867b6e5979821b2e341440c659285a0a4",
+      "attestedSourceSha256": "18178de045ba5e8d27e2e1281ee099ee5bd8b36a6e2419ee12bb9bc06ade44b8",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:water-tap",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "25fa63518a79b5971a51ead7f8e1d25d86c1a9adcb5e31b92d86b5823d48ccda",
+      "mediaType": "video",
+      "recordSha256": "8f6550d1fd34a0f6f7217eceae00c10615a78d6a420ec82c01fb9077ef25f40e",
+      "responseSchemaSha256": "d6f89c3258f47ea103f879d650d409e89213931c1e29df31e89eb8b42be57e30",
+      "reviewArtifactSha256": "04417a882693c2af2632b932b2a481a867b6e5979821b2e341440c659285a0a4",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "actionVisibleFrom": 0,
+        "actionVisibleUntil": 7.209999999999999,
+        "hasCameraMotion": true,
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows water flowing from a metallic kitchen faucet into a stainless sink.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows water flowing from a metallic kitchen faucet into a stainless sink.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows water flowing from a metallic kitchen faucet into a stainless sink.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows water flowing from a metallic kitchen faucet into a stainless sink.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection of the ordered frames shows water flowing from a metallic kitchen faucet into a stainless sink.",
+            "requirement": "water running from a kitchen tap into a sink"
+          },
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection of the ordered frames shows water flowing from a metallic kitchen faucet into a stainless sink.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection of the ordered frames shows water flowing from a metallic kitchen faucet into a stainless sink.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection confirms that this candidate directly establishes the requested subject for infrastructure_lens_shot001_stock.",
+        "scorecard": {
+          "action": 8.4,
+          "audienceFit": 8.4,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 9.2,
+          "tone": 8.6
+        },
+        "verifiedContent": "Direct inspection of the ordered frames shows water flowing from a metallic kitchen faucet into a stainless sink."
+      },
+      "sourceSha256": "18178de045ba5e8d27e2e1281ee099ee5bd8b36a6e2419ee12bb9bc06ade44b8",
+      "worklistEntrySha256": "97867ed565c6bf43ccb870877bb6d54a61e07b2092c3a7f74ee3cd77935555b7"
+    },
+    {
+      "allocationId": "recap_shot001_stock",
+      "assetId": "cereal-box",
+      "attestedReviewArtifactSha256": "4069ec636df34e74f4001db293017199a493a2f1611cd8e0a17d6a44c50d47b5",
+      "attestedSourceSha256": "80bcb854490d2d8ca7f6ac4c168e5b48964b0dadcbd7333b6a2e62489a2d6afd",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:cereal-box",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "f609f2c24eaea8fac4f3fe0b6d5f5a53460222124f312c151180e0744c06937e",
+      "mediaType": "video",
+      "recordSha256": "cc9bdd9b9668f4971eaffac88d1d8101e3c09ace5c61387e6ea42037a32c2fb2",
+      "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
+      "reviewArtifactSha256": "4069ec636df34e74f4001db293017199a493a2f1611cd8e0a17d6a44c50d47b5",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "actionVisibleFrom": 0,
+        "actionVisibleUntil": 6.85,
+        "hasCameraMotion": false,
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+            "requirement": "three products side by side"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection finds that this candidate does not establish the requested subject for recap_shot001_stock; it must not be selected as an exact substitute.",
+        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
+        "scorecard": {
+          "action": 3.5,
+          "audienceFit": 4.5,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 3.2,
+          "tone": 6.2
+        },
+        "verifiedContent": "Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf."
+      },
+      "sourceSha256": "80bcb854490d2d8ca7f6ac4c168e5b48964b0dadcbd7333b6a2e62489a2d6afd",
+      "worklistEntrySha256": "b04d00321f9fc3e8fcf6f4448ab436bdc71d67d07b5b7d2614e45c75e147fdfc"
+    },
+    {
+      "allocationId": "infrastructure_detail_shot001_stock",
+      "assetId": "a-bowl-of-breakfast",
+      "attestedReviewArtifactSha256": "787f6bc33d89c23c439ea60938eb0761ec8df7485587f6ba2e96a57c7784b6f2",
+      "attestedSourceSha256": "c4b6b519f20427ecf8bfacb5b2761be1018b3bc225a91b2476e84bc45ac7d794",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:a-bowl-of-breakfast",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "f3680f8a649e874e68b4cd9799686d450e722500ce3952ab59efe50c0c0aa0cc",
+      "mediaType": "video",
+      "recordSha256": "066a33ee87b99bba25a0c494e0c9923ab2a4c93d7af9c238616e6490700c15f4",
+      "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
+      "reviewArtifactSha256": "787f6bc33d89c23c439ea60938eb0761ec8df7485587f6ba2e96a57c7784b6f2",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "actionVisibleFrom": 0,
+        "actionVisibleUntil": 7.5899999999999945,
+        "hasCameraMotion": false,
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "requirement": "a glass filling with tap water"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection finds that this candidate does not establish the requested subject for infrastructure_detail_shot001_stock; it must not be selected as an exact substitute.",
+        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+        "scorecard": {
+          "action": 3.5,
+          "audienceFit": 4.5,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 3.2,
+          "tone": 6.2
+        },
+        "verifiedContent": "Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred."
+      },
+      "sourceSha256": "c4b6b519f20427ecf8bfacb5b2761be1018b3bc225a91b2476e84bc45ac7d794",
+      "worklistEntrySha256": "bacea210aab6f2c16e8ad723f126d1cbebf3e06f1ee55ce6fb18bd1c05cd2324"
+    },
+    {
+      "allocationId": "infrastructure_detail_shot001_stock",
+      "assetId": "a-glass-filling-with",
+      "attestedReviewArtifactSha256": "884b7c334e8ec201e1cef239e668676b7bd93cc4122dbc0a0be8200fd7059c23",
+      "attestedSourceSha256": "a7f41d66e0faf182bdc4e6d0055590ae064a7145892f8cea33dc97f5e0a8a7a0",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:a-glass-filling-with",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "1217016e27c4a08d2324443e97d9815df7e8e2e31921a7152b6674c22f7ff23c",
+      "mediaType": "video",
+      "recordSha256": "066a33ee87b99bba25a0c494e0c9923ab2a4c93d7af9c238616e6490700c15f4",
+      "responseSchemaSha256": "d6f89c3258f47ea103f879d650d409e89213931c1e29df31e89eb8b42be57e30",
+      "reviewArtifactSha256": "884b7c334e8ec201e1cef239e668676b7bd93cc4122dbc0a0be8200fd7059c23",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "actionVisibleFrom": 0,
+        "actionVisibleUntil": 7.5899999999999945,
+        "hasCameraMotion": true,
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+            "requirement": "a glass filling with tap water"
+          },
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection confirms that this candidate directly establishes the requested subject for infrastructure_detail_shot001_stock.",
+        "scorecard": {
+          "action": 8.4,
+          "audienceFit": 8.4,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 9.2,
+          "tone": 8.6
+        },
+        "verifiedContent": "Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water."
+      },
+      "sourceSha256": "a7f41d66e0faf182bdc4e6d0055590ae064a7145892f8cea33dc97f5e0a8a7a0",
+      "worklistEntrySha256": "bcdd849d17ee269a010c402e503de5bc6f906c39756c158b8f2147052bd9e98d"
+    },
+    {
+      "allocationId": "hook_shot002_open-media",
+      "assetId": "shelf-wide",
+      "attestedReviewArtifactSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "attestedSourceSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:shelf-wide",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "9e610915a3279673080db0835038d4f6634841754d682ef61b0f504a993d0667",
+      "mediaType": "image",
+      "recordSha256": "62012b49da267998835973691e5f6036640ddb502259cf80e409025e930c7f0e",
+      "responseSchemaSha256": "050f2b8b09910012bb46d7b46dd079b68b3af460e04a84e80c1b6ae367b19f25",
+      "reviewArtifactSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
+            "requirement": "a wide supermarket aisle"
+          },
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection confirms that this candidate directly establishes the requested subject for hook_shot002_open-media.",
+        "scorecard": {
+          "audienceFit": 8.4,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 9.2,
+          "tone": 8.6
+        },
+        "verifiedContent": "Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance."
+      },
+      "sourceSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
+      "worklistEntrySha256": "c1878d08c51c42f48c62b488508a4fd2a2e45dbd1b8b00d9fd7c7695fb0c11ad"
+    },
+    {
+      "allocationId": "packaging_lens_shot001_stock",
+      "assetId": "a-glass-filling-with",
+      "attestedReviewArtifactSha256": "884b7c334e8ec201e1cef239e668676b7bd93cc4122dbc0a0be8200fd7059c23",
+      "attestedSourceSha256": "a7f41d66e0faf182bdc4e6d0055590ae064a7145892f8cea33dc97f5e0a8a7a0",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:a-glass-filling-with",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "9c65f199969acf122d2e64fb8767ad4341dd7c3af0770118cb4e372d56cdc75a",
+      "mediaType": "video",
+      "recordSha256": "9e2b380dd328ad77fb1a54b974218a7aa698cf9f348c8f6535b2a21415a36949",
+      "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
+      "reviewArtifactSha256": "884b7c334e8ec201e1cef239e668676b7bd93cc4122dbc0a0be8200fd7059c23",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "actionVisibleFrom": 0,
+        "actionVisibleUntil": 7.959999999999999,
+        "hasCameraMotion": false,
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+            "requirement": "a breakfast cereal box standing on a supermarket shelf"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection finds that this candidate does not establish the requested subject for packaging_lens_shot001_stock; it must not be selected as an exact substitute.",
+        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water.",
+        "scorecard": {
+          "action": 3.5,
+          "audienceFit": 4.5,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 3.2,
+          "tone": 6.2
+        },
+        "verifiedContent": "Direct inspection of the ordered frames shows a hand holding a glass beneath a running faucet as the glass fills with water."
+      },
+      "sourceSha256": "a7f41d66e0faf182bdc4e6d0055590ae064a7145892f8cea33dc97f5e0a8a7a0",
+      "worklistEntrySha256": "c9f381ba80aa719c22d955fc1d9805bcca375e3666c9bec8169c12e15fbd9387"
+    },
+    {
+      "allocationId": "outro_shot001_historical",
+      "assetId": "source-note-04-packaging-lens",
+      "attestedReviewArtifactSha256": "9ccfe4480c841650bbff3939457fa15c1f96aa2db21e5ca60535d11cfd132b61",
+      "attestedSourceSha256": "9ccfe4480c841650bbff3939457fa15c1f96aa2db21e5ca60535d11cfd132b61",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:source-note-04-packaging-lens",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "a8016ff6b75c18eaf348c16398ccb5e9c5b1c02409bd6227fdfeea043c74f5df",
+      "mediaType": "document",
+      "recordSha256": "7507f22ba4aa25662c2a2f53ad8df73d59cfaca52e1320e98fe0eff48ecf275f",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "9ccfe4480c841650bbff3939457fa15c1f96aa2db21e5ca60535d11cfd132b61",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-04-packaging-lens. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-04-packaging-lens. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-04-packaging-lens. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-04-packaging-lens. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-04-packaging-lens. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "requirement": "a shopping trolley being pushed through a supermarket aisle"
+          },
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-04-packaging-lens. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "requirement": "a genuine attributable evidence artifact relevant to the spoken claim"
+          },
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-04-packaging-lens. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "requirement": "legible evidence or unmistakable source identity"
+          }
+        ],
+        "reason": "Independent exact-byte inspection finds a truthful contextual substitute for outro_shot001_historical; it does not add an unstated factual or historical claim.",
+        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-04-packaging-lens. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+        "scorecard": {
+          "audienceFit": 8.4,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 6.2,
+          "tone": 8.6
+        },
+        "verifiedContent": "Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-04-packaging-lens. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting."
+      },
+      "sourceSha256": "9ccfe4480c841650bbff3939457fa15c1f96aa2db21e5ca60535d11cfd132b61",
+      "worklistEntrySha256": "cf0f7839e8be0e16c59447048ad3e031d7abb9585be7b8340e4b92fe14489186"
+    },
+    {
+      "allocationId": "material_lens_shot002_open-media",
+      "assetId": "stacked-tuna-tins",
+      "attestedReviewArtifactSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "attestedSourceSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:stacked-tuna-tins",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "c6bdc544ccb9624f4949268c2186bff854c8ed7241ee77cc271492f42c8f4993",
+      "mediaType": "image",
+      "recordSha256": "632fd9b040c5becffbe885b5617c9e380aecc9f6469d62259f6cbad75c6e408e",
+      "responseSchemaSha256": "050f2b8b09910012bb46d7b46dd079b68b3af460e04a84e80c1b6ae367b19f25",
+      "reviewArtifactSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
+            "requirement": "a tin of canned tuna on a shelf"
+          },
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection confirms that this candidate directly establishes the requested subject for material_lens_shot002_open-media.",
+        "scorecard": {
+          "audienceFit": 8.4,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 9.2,
+          "tone": 8.6
+        },
+        "verifiedContent": "Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred."
+      },
+      "sourceSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
+      "worklistEntrySha256": "d6492e438588ffc582fccabfbbef97e47d06081bc372ea91ddc347b3e72eb325"
+    },
+    {
+      "allocationId": "packaging_detail_shot001_open-media",
+      "assetId": "a-shopping-trolley-being",
+      "attestedReviewArtifactSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "attestedSourceSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:a-shopping-trolley-being",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "70a11c717f56441e8ee3b13975f0651dded56d458dd77b417dca572d26b226e8",
+      "mediaType": "image",
+      "recordSha256": "582a041b054ee8cd07b5e01d72e07043f873aeefe2937d0f679623a06d6c6735",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
+            "requirement": "a breakfast cereal box standing on a supermarket shelf"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection finds that this candidate does not establish the requested subject for packaging_detail_shot001_open-media; it must not be selected as an exact substitute.",
+        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
+        "scorecard": {
+          "audienceFit": 4.5,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 3.2,
+          "tone": 6.2
+        },
+        "verifiedContent": "Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle."
+      },
+      "sourceSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
+      "worklistEntrySha256": "ea2453afbe6b3d12bafbb411028a93cc9afcd8842ad528762ff7bd5c58b800d1"
+    },
+    {
+      "allocationId": "hook_shot001_stock",
+      "assetId": "a-bowl-of-breakfast",
+      "attestedReviewArtifactSha256": "787f6bc33d89c23c439ea60938eb0761ec8df7485587f6ba2e96a57c7784b6f2",
+      "attestedSourceSha256": "c4b6b519f20427ecf8bfacb5b2761be1018b3bc225a91b2476e84bc45ac7d794",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:a-bowl-of-breakfast",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "b6121f4927bc0532364247f4f48b3961297f56173b9bedab9438d772e6515a65",
+      "mediaType": "video",
+      "recordSha256": "d1b783ac3611983391b596551dbbd044ae713b880a906caae7f60efd91da48e2",
+      "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
+      "reviewArtifactSha256": "787f6bc33d89c23c439ea60938eb0761ec8df7485587f6ba2e96a57c7784b6f2",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "actionVisibleFrom": 0,
+        "actionVisibleUntil": 5.593,
+        "hasCameraMotion": false,
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "requirement": "stacked tins of canned tuna fish on a supermarket shelf"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection finds that this candidate does not establish the requested subject for hook_shot001_stock; it must not be selected as an exact substitute.",
+        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
+        "scorecard": {
+          "action": 3.5,
+          "audienceFit": 4.5,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 3.2,
+          "tone": 6.2
+        },
+        "verifiedContent": "Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred."
+      },
+      "sourceSha256": "c4b6b519f20427ecf8bfacb5b2761be1018b3bc225a91b2476e84bc45ac7d794",
+      "worklistEntrySha256": "ed45304a47c1a0ec22f0db17dcb1cf9b2b7df453b23a8a978d0a28a00ffa852b"
+    },
+    {
+      "allocationId": "recap_shot001_stock",
+      "assetId": "tuna-tins-video",
+      "attestedReviewArtifactSha256": "6298cac7d0ca931a4d52fe94810fcf9dbe4a0af3e707137beb6b28e3ea67d448",
+      "attestedSourceSha256": "fd6a0a17a22fd32569b8c5bf091822531617427e1567e0a1a7950a9f28320cbe",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:tuna-tins-video",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "a13268a765990f8722f3bb9913cf5935f8489add52fcd2f45f3551ec069dd12f",
+      "mediaType": "video",
+      "recordSha256": "cc9bdd9b9668f4971eaffac88d1d8101e3c09ace5c61387e6ea42037a32c2fb2",
+      "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
+      "reviewArtifactSha256": "6298cac7d0ca931a4d52fe94810fcf9dbe4a0af3e707137beb6b28e3ea67d448",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "actionVisibleFrom": 0,
+        "actionVisibleUntil": 6.85,
+        "hasCameraMotion": false,
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": false
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": false
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+            "requirement": "three products side by side"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+            "requirement": "truthful build1-documentary-news context connected to this beat"
+          },
+          {
+            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+            "requirement": "clear editable 16:9 framing with no essential subject cropped"
+          }
+        ],
+        "reason": "Independent exact-byte inspection finds that this candidate does not establish the requested subject for recap_shot001_stock; it must not be selected as an exact substitute.",
+        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof.",
+        "scorecard": {
+          "action": 3.5,
+          "audienceFit": 4.5,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 3.2,
+          "tone": 6.2
+        },
+        "verifiedContent": "Direct inspection of the ordered frames shows a supermarket aisle with shelves stocked with canned and packaged goods; it is contextual retail footage rather than a close tuna-tin proof."
+      },
+      "sourceSha256": "fd6a0a17a22fd32569b8c5bf091822531617427e1567e0a1a7950a9f28320cbe",
+      "worklistEntrySha256": "ee4f84f335bfb11ed44e2c19c3c23396f1f40f58c1502ea62c9b165c4a464804"
+    },
+    {
+      "allocationId": "outro_shot001_historical",
+      "assetId": "source-note-05-packaging-detail",
+      "attestedReviewArtifactSha256": "4c494a12269d156b869e184d0cda94a31f116004dd43c4e450ec9f26ba0c16ee",
+      "attestedSourceSha256": "4c494a12269d156b869e184d0cda94a31f116004dd43c4e450ec9f26ba0c16ee",
+      "authoredBy": {
+        "model": "claude-sonnet-5",
+        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
+        "provider": "cc"
+      },
+      "candidateId": "fixture-local:source-note-05-packaging-detail",
+      "candidateProducerRunId": "08f2c89d-5f89-49ff-a3df-26160d64b3d8",
+      "candidateSha256": "7c678f3f337b36052b6522e2ab282e33f018693c39ece5371623c66d34cf53a3",
+      "mediaType": "document",
+      "recordSha256": "7507f22ba4aa25662c2a2f53ad8df73d59cfaca52e1320e98fe0eff48ecf275f",
+      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
+      "reviewArtifactSha256": "4c494a12269d156b869e184d0cda94a31f116004dd43c4e450ec9f26ba0c16ee",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-901e6265e0c729589c3a",
+      "selection": {
+        "mustAvoidEvidence": [
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-05-packaging-detail. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-05-packaging-detail. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-05-packaging-detail. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
+            "verifiedAbsent": true
+          },
+          {
+            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-05-packaging-detail. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
+            "verifiedAbsent": true
+          }
+        ],
+        "mustShowEvidence": [
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-05-packaging-detail. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "requirement": "a shopping trolley being pushed through a supermarket aisle"
+          },
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-05-packaging-detail. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "requirement": "a genuine attributable evidence artifact relevant to the spoken claim"
+          },
+          {
+            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-05-packaging-detail. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+            "requirement": "legible evidence or unmistakable source identity"
+          }
+        ],
+        "reason": "Independent exact-byte inspection finds a truthful contextual substitute for outro_shot001_historical; it does not add an unstated factual or historical claim.",
+        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-05-packaging-detail. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting.",
+        "scorecard": {
+          "audienceFit": 8.4,
+          "editability": 8.5,
+          "quality": 8.4,
+          "semantic": 6.2,
+          "tone": 8.6
+        },
+        "verifiedContent": "Direct inspection shows a legible BUILD-1 synthetic qualification source card for source-note-05-packaging-detail. It carries the NOT REAL-WORLD REPORTING badge, bound narration, visual/source anchors, and source-note authority footer; it is not real-world reporting."
+      },
+      "sourceSha256": "4c494a12269d156b869e184d0cda94a31f116004dd43c4e450ec9f26ba0c16ee",
+      "worklistEntrySha256": "fc386430f7e66d2abb9322c6d31dec3dc071522b1c08b39b94a4cc82a06bf05f"
+    }
+  ],
+  "kind": "build1-qualification-semantic-review-evidence-v1",
+  "profile": "evergreen-history-science",
+  "reviewContractSha256": "e9f6b1091ae6d15d710f4b6de9e65deb26d1b33ced93f9a352450077e3f9dac2",
+  "scenario": "build/fixtures/build1_qualification/history-archive-contrast.scenario.json",
+  "scenarioSha256": "2bb9fdce3cf2a9c465d1ef2f9edbc80232f1a38d22d055b362c86a3c8789a70a",
+  "schemaVersion": 1
+}
