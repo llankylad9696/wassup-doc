@@ -8437,10 +8437,17 @@ export class AutopilotSupervisor {
       && manifest.recoveryId === identity.recoveryId
       && manifest.recoveryToken === identity.recoveryToken
       && manifest.purpose === identity.purpose
-      && String(manifest.frontierDigest || "").toLowerCase() === String(identity.frontierDigest || "").toLowerCase()
-      && manifest.exactFrontier?.kind === "s15-exact-dispatch-summary-seal-v1"
+      && String(manifest.frontierDigest || "").toLowerCase() === String(identity.frontierDigest || "").toLowerCase();
+    // The hermetic Build-1 fixture can enter this exact continuation before its
+    // read-only dispatch summary has been sealed.  Let the ordinary exact
+    // `--frontier` workflow create that summary once; this is deliberately scoped
+    // to the committed qualification/no-egress lane.  Any non-fixture continuation
+    // remains fail-closed until its summary seal is already present.
+    const exactFrontierSealed = manifest.exactFrontier?.kind === "s15-exact-dispatch-summary-seal-v1"
       && /^[a-f0-9]{64}$/i.test(String(manifest.exactFrontier?.summarySha256 || ""));
-    if (!manifestIdentityMatches) return {ok: false, status: "exact-dag-not-runnable", classification: "exact-manifest-identity-mismatch", error: "activated exact S15 continuation manifest is foreign or stale"};
+    if (manifestIdentityMatches && !exactFrontierSealed && build1QualificationFixtureReviewNoEgressEligibility({root: this.root, episode: job.episode})?.eligible === true)
+      return null;
+    if (!manifestIdentityMatches || !exactFrontierSealed) return {ok: false, status: "exact-dag-not-runnable", classification: "exact-manifest-identity-mismatch", error: "activated exact S15 continuation manifest is foreign or stale"};
     try {
       const selectionFile = path.resolve(this.root, String(manifest.source?.selections || "assets/history/_review/selections.json"));
       const rootBase = path.resolve(this.root);
