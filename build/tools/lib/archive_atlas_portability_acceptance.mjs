@@ -13,6 +13,12 @@ export const ARCHIVE_ATLAS_ACCEPTANCE_KIND="archive-atlas-ep777-portability";
 export const ARCHIVE_ATLAS_ACCEPTANCE_RELATIVE="build/runtime/acceptance/build1-goal/archive-atlas-ep777.json";
 const COMMIT_RE=/^[a-f0-9]{40}$/i,SHA256_RE=/^[a-f0-9]{64}$/i;
 const sha=v=>crypto.createHash("sha256").update(v).digest("hex"),readJson=f=>JSON.parse(fs.readFileSync(f,"utf8").replace(/^\uFEFF/,""));
+function workspaceIdentity(value){
+ const resolved=path.resolve(String(value||""));
+ let real=resolved;
+ try{real=fs.realpathSync.native(resolved);}catch{}
+ return process.platform==="win32"?real.toLowerCase():real;
+}
 export function currentGitHead(root){const r=spawnSync("git",["-c",`safe.directory=${path.resolve(root)}`,"-C",root,"rev-parse","HEAD"],{encoding:"utf8",windowsHide:true,shell:false}),h=r.status===0?String(r.stdout||"").trim().toLowerCase():null;return COMMIT_RE.test(String(h||""))?h:null;}
 function evidenceOk(root,item){const rel=String(item?.path||""),want=String(item?.sha256||"").toLowerCase();if(!rel||path.isAbsolute(rel)||rel.split(/[\\/]+/).includes("..")||!SHA256_RE.test(want))return false;const f=path.join(root,...rel.split(/[\\/]+/));return fs.existsSync(f)&&fs.statSync(f).isFile()&&sha(fs.readFileSync(f))===want;}
 function completedJobFile(root,jobId){const parent=path.join(root,"production","completed"),out=[];if(!fs.existsSync(parent))return null;for(const e of fs.readdirSync(parent,{withFileTypes:true})){const f=path.join(parent,e.name,"job.json");try{if(e.isDirectory()&&fs.existsSync(f)&&readJson(f)?.jobId===jobId)out.push(f);}catch{}}return out.length===1?out[0]:null;}
@@ -34,7 +40,7 @@ export function verifyArchiveAtlasPortabilityAcceptance(canonicalRoot,{doc=null,
  const hostStart=verifiedHostStartPrerequisite(canonicalRoot,canonicalHead);if(!hostStart.ok)failures.push(...hostStart.failures);
  const verifiedNotBefore=hostStart.acceptedAt; if(notBefore&&String(notBefore)!==String(verifiedNotBefore||""))failures.push("Archive Atlas portability prerequisite time does not match verified host-start acceptance");
  const archiveRoot=receipt?.archiveWorkspace?path.resolve(receipt.archiveWorkspace):null;
- if(!archiveRoot||archiveRoot===path.resolve(canonicalRoot)||!fs.existsSync(archiveRoot))failures.push("Archive Atlas portability requires a separate existing workspace");
+ if(!archiveRoot||workspaceIdentity(archiveRoot)===workspaceIdentity(canonicalRoot)||!fs.existsSync(archiveRoot)||!fs.statSync(archiveRoot).isDirectory())failures.push("Archive Atlas portability requires a separate existing workspace");
  if(failures.length)return{ok:false,failures,receipt};
  if(currentGitHead(archiveRoot)!==canonicalHead)failures.push("Archive Atlas workspace is not on current exact HEAD");
  const engine=readProductionEngineIdentity(archiveRoot);if(engine?.manifestAligned!==true||engine?.manifestCommit!==canonicalHead)failures.push("Archive Atlas protected engine is stale or unaligned");
@@ -49,7 +55,7 @@ export function verifyArchiveAtlasPortabilityAcceptance(canonicalRoot,{doc=null,
 }
 
 export function writeArchiveAtlasPortabilityAcceptance({canonicalRoot=process.cwd(),archiveWorkspace,now=()=>new Date().toISOString()}={}){
- const head=currentGitHead(canonicalRoot),archiveRoot=path.resolve(String(archiveWorkspace||""));if(!head||!archiveWorkspace||currentGitHead(archiveRoot)!==head)throw new Error("Archive Atlas workspace must exist on current canonical HEAD");
+ const head=currentGitHead(canonicalRoot),archiveRoot=path.resolve(String(archiveWorkspace||""));if(!head||!archiveWorkspace||workspaceIdentity(archiveRoot)===workspaceIdentity(canonicalRoot)||currentGitHead(archiveRoot)!==head)throw new Error("Archive Atlas workspace must exist as a separate workspace on current canonical HEAD");
  const profile=validateProfilePackReceipt(archiveRoot);if(!profile.ok||profile.receipt.channelName!==ARCHIVE_ATLAS_CHANNEL)throw new Error("Archive Atlas workspace requires a valid Archive Atlas ProfilePack");
  const paFile=path.join(archiveRoot,...PROFILE_PACK_ACCEPTANCE_RELATIVE.split("/"));if(!fs.existsSync(paFile))throw new Error("Archive Atlas ProfilePack canary acceptance is missing");const pa=readJson(paFile),checked=verifyProfilePackCanaryAcceptance(archiveRoot,{doc:pa,head});if(!checked.ok)throw new Error(checked.failures.join("; "));
  const qs=(checked.live?.qualifyingJobs||[]).filter(x=>String(x.episode).toUpperCase()===ARCHIVE_ATLAS_EPISODE&&String(x.engineCommit).toLowerCase()===head);if(qs.length!==1)throw new Error(`Archive Atlas acceptance requires exactly one current EP777 qualifying job; found ${qs.length}`);const q=qs[0],jobFile=completedJobFile(archiveRoot,q.jobId),prFile=path.join(archiveRoot,...PROFILE_PACK_RECEIPT.split("/"));
