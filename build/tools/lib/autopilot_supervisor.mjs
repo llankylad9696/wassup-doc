@@ -9459,7 +9459,7 @@ export class AutopilotSupervisor {
         status: "claimed",
         failure: null,
         deferredWorker: null,
-        terminalRecoveryProgress: {stage: "S15", activatedAt: this.timestamp(), manifestSha256: checked.manifestSha256, recoveryId: checked.manifest.recoveryId, recoveryToken: checked.manifest.recoveryToken, frontierDigest: checked.manifest.frontierDigest, markers},
+        terminalRecoveryProgress: {stage: "S15", activatedAt: this.timestamp(), manifestPath: checked.manifestPath, manifestSha256: checked.manifestSha256, recoveryId: checked.manifest.recoveryId, recoveryToken: checked.manifest.recoveryToken, frontierDigest: checked.manifest.frontierDigest, markers},
         qualityGapRecovery: {
           ...(job.state?.qualityGapRecovery || {}),
           batchHash: checked.manifest.batchHash,

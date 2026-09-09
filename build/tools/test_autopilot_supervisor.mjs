@@ -1699,6 +1699,7 @@ assert.match(supervisorSource, /workflow-order-not-ready/, "a failed prior S15 w
 assert.match(supervisorSource, /s15-recovery-/, "S15 recovery workflow identities carry an explicit recovery token");
 assert.match(supervisorSource, /rebindExactS15SummarySeal/, "activated exact S15 summaries use the canonical pair-bound seal refresh");
 assert.match(supervisorSource, /exact-s15-summary-seal-refresh-failed/, "summary seal drift remains a typed fail-closed boundary");
+assert.match(supervisorSource, /terminalRecoveryProgress: \{stage: "S15", activatedAt: this\.timestamp\(\), manifestPath: checked\.manifestPath,/, "activated exact S15 progress persists its current manifest path for restart identity");
 assert.match(supervisorSource, /terminalRecoveryHistory: history/, "summary rebind preserves the stale receipt before updating current identity");
   fs.rmSync(r, {recursive: true, force: true});
 }
