@@ -263,6 +263,12 @@ if (resolved.length) {
     // no real rung is ever discarded.
     const ladder = Array.isArray(item.fallbackLadder) ? item.fallbackLadder.slice() : [];
     if (!ladder.includes("generated-last")) ladder.push("generated-last");
+    // The fallback ladder is an allocation-level contract, not a property of only the
+    // exhausted rung.  When a later API rung is converted to a documented miss, every earlier
+    // rung in the same chain must carry the expanded ladder too; otherwise validate_media_plan
+    // sees a drifted chain and refuses the newly appended generated terminal on the next resume.
+    for (const rung of plan.items.filter(candidate => candidate.allocationId === item.allocationId))
+      rung.fallbackLadder = ladder.slice();
     item.fallbackLadder = ladder;
     item.rung = originalRung;
     item.tier = ladder[originalRung - 1];
