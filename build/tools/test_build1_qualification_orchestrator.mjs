@@ -164,6 +164,24 @@ assert.deepEqual(
     assert.throws(()=>installQualificationGateBaseline({root:sourceRoot,workspaceRoot,head,isAncestor:exactOnly}),/does not match detached exact-head checkout/,
       "semantic JSON drift must never be repaired by the line-ending compatibility path");
 
+    // Protected policy markdown can also materialize with different line endings between the
+    // canonical checkout and a detached Windows worktree. The compatibility path may restore
+    // only the already-approved markdown bytes; semantic policy drift remains fail-closed.
+    const mdEolFile="AGENTS.md";
+    const approvedMdEol=Buffer.from("# approved policy\r\n\r\nKeep the gate closed.\n","utf8");
+    const checkoutMdLf=Buffer.from("# approved policy\n\nKeep the gate closed.\n","utf8");
+    fs.writeFileSync(path.join(sourceRoot,mdEolFile),approvedMdEol);
+    fs.writeFileSync(path.join(workspaceRoot,mdEolFile),checkoutMdLf);
+    const mdLive=hashGateFiles(workspaceRoot), approvedMdHash=crypto.createHash("sha256").update(approvedMdEol).digest("hex");
+    writeJson(path.join(sourceRoot,"build","gate_manifest.json"),{...manifest,files:{...mdLive,[mdEolFile]:approvedMdHash}});
+    const mdEolInstalled=installQualificationGateBaseline({root:sourceRoot,workspaceRoot,head,isAncestor:exactOnly});
+    assert.deepEqual(mdEolInstalled.eolReconciled,[mdEolFile],"CRLF/LF-equivalent approved policy markdown may be restored into the detached checkout");
+    assert.deepEqual(fs.readFileSync(path.join(workspaceRoot,mdEolFile)),approvedMdEol);
+    fs.rmSync(mdEolInstalled.path,{force:true});
+    fs.writeFileSync(path.join(workspaceRoot,mdEolFile),Buffer.from("# altered policy\n\nKeep the gate closed.\n","utf8"));
+    assert.throws(()=>installQualificationGateBaseline({root:sourceRoot,workspaceRoot,head,isAncestor:exactOnly}),/does not match detached exact-head checkout/,
+      "semantic policy markdown drift must never be repaired by the line-ending compatibility path");
+
     fs.writeFileSync(path.join(workspaceRoot,eolFile),approvedEol);
     writeJson(path.join(sourceRoot,"build","gate_manifest.json"),{...manifest,commit:"e".repeat(40)});
     assert.throws(()=>installQualificationGateBaseline({root:sourceRoot,workspaceRoot,head,isAncestor:exactOnly}),/not an approved ancestor baseline of exact HEAD/);

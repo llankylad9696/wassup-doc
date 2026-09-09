@@ -668,11 +668,11 @@ export async function seedQualificationWorkspace({ workspace, row, env = process
 function reconcileApprovedTextEol({ root, workspaceRoot, file, expectedHash } = {}) {
   // Git's text/eol filters can materialize CRLF/LF-only differences between two clean Windows
   // worktrees, while the protected gate manifest intentionally hashes the exact bytes approved on
-  // the machine. Reproduce only already-approved UTF-8 source/config bytes for the narrow textual
+  // the machine. Reproduce only already-approved UTF-8 source/config/policy bytes for the narrow textual
   // file classes exercised by qualification. This is never a general source-copy path: the parent
   // bytes must already equal the manifest hash and both streams must become byte-identical after
   // CRLF->LF normalization. Semantic drift therefore still fails closed.
-  if (!new Set([".mjs", ".json"]).has(path.extname(String(file || "")).toLowerCase())) return false;
+  if (!new Set([".mjs", ".json", ".md"]).has(path.extname(String(file || "")).toLowerCase())) return false;
   const approvedFile = path.join(root, file), checkoutFile = path.join(workspaceRoot, file);
   if (!fs.existsSync(approvedFile) || !fs.existsSync(checkoutFile)) return false;
   const approvedStat = fs.lstatSync(approvedFile), checkoutStat = fs.lstatSync(checkoutFile);
