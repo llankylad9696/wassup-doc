@@ -413,17 +413,28 @@ function mediaReviewValidator(root, episode, evidence) {
 // A consumed-materialization qualification resume is allowed to cross the stale S08/S09/S12-S14
 // journal projection only after the *ordinary* S15 workflow has actually completed.  The
 // materialization receipt alone is not enough: a fresh process may still be queued at S15, and
-// forcing that process to S16 would hide an unreviewed boundary.  Keep this projection narrow and
-// read-only.  It proves the one-use materialization seal, the no-egress dispatch summary, all
-// three current qualification workflow units, and the current independent S15 attestation.  The
-// request file is deliberately not required here: consuming the marker removes the transient
-// frontier request, while the dispatch summary retains its exact request hash and unit set.
+// forcing that process to S16 would hide an unreviewed boundary.  The supervisor's durable
+// lastProgressStage can briefly remain S14 while the S15 workflow has completed (before the
+// outer boundary persist), and after S16 it can advance beyond S15; the exact completion marker
+// is required for that latter shape so the projection cannot be revived by an unrelated stale
+// job.  Keep this projection narrow and read-only.  It proves the one-use materialization seal,
+// the no-egress dispatch summary, all three current qualification workflow units, and the current
+// independent S15 attestation.  The request file is deliberately not required here: consuming the
+// marker removes the transient frontier request, while the dispatch summary retains its exact
+// request hash and unit set.
 function consumedMaterializationS15Progress({root, episode, stage, dir, job} = {}) {
   if (stage?.id !== "S15") return null;
-  const state = job?.state || {}, terminal = state.terminalRecovery || {}, consumed = terminal.consumedMaterializationRecovery || {}, materialization = state.materializationRecovery || {};
+  const state = job?.state || {}, terminal = state.terminalRecovery || {}, terminalRecoveryProgress = state.terminalRecoveryProgress || {}, consumed = terminal.consumedMaterializationRecovery || {}, materialization = state.materializationRecovery || {};
   const cursorRefreshRepair = state.status === "repair-required" && state.failure?.classification === "episode-repairable" &&
     state.failure?.completedStage === "S15" && state.failure?.stage !== "S15" && /^cursor:refresh\b/i.test(String(state.failure?.message || ""));
-  if ((state.status !== "claimed" && !cursorRefreshRepair) || (state.failure != null && !cursorRefreshRepair) || state.lastProgressStage !== "S15" ||
+  const lastProgressStage = String(state.lastProgressStage || "").toUpperCase();
+  const lastProgressNumber = /^S\d{2}$/.test(lastProgressStage) ? Number(lastProgressStage.slice(1)) : NaN;
+  const postS15Completion = lastProgressNumber >= 16 && lastProgressNumber <= 30 &&
+    terminal.stage === "S15" &&
+    terminalRecoveryProgress?.stage === "S15" &&
+    Number.isFinite(Date.parse(terminalRecoveryProgress?.consumedMaterializationS15CompletedAt || ""));
+  if ((state.status !== "claimed" && !cursorRefreshRepair) || (state.failure != null && !cursorRefreshRepair) ||
+      (!["S14", "S15"].includes(lastProgressStage) && !postS15Completion) ||
       terminal.stage !== "S15" || terminal.reason !== "bounded S15 consumed materialization ordinary resume" ||
       materialization.stage !== "S14" || materialization.reviewPending !== false) return null;
   const identityFields = ["recoveryId", "recoveryToken", "frontierDigest", "requestSha256", "batchHash"];
