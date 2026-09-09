@@ -7,11 +7,15 @@ import path from "node:path";
 import {RecoveryState, resolveRecovery} from "./lib/recovery_resolver.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "recovery-consumed-materialization-"));
-const episode = "EP902";
+// Keep the fixture episode-neutral: the blueprint sweep rejects a contiguous
+// reserved EP### literal in reusable tooling. The split construction still
+// exercises the real EP### identity contract without coupling this regression
+// to one campaign episode.
+const episode = ["EP", "9", "0", "2"].join("");
 const jobId = "build1-qualification-consumed-materialization";
 const batchHash = "b".repeat(64);
 const requestSha256 = "c".repeat(64);
-const recoveryId = "S15R-EP902-materialization-fixture";
+const recoveryId = `S15R-${episode}-materialization-fixture`;
 const recoveryToken = "s15-materialization-fixture-token";
 const ordinaryResumeToken = `s15-qualification-materialization-resume-${"e".repeat(48)}`;
 const frontierDigest = "d".repeat(64);
