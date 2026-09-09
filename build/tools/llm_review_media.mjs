@@ -2045,7 +2045,12 @@ function reviewUnitIdentityFor({name, record, candidate, exactUnit = null, route
       schema: buildReviewResponseJsonSchema({requirements: record, candidate}),
     });
   const currentSemanticHash = hashReviewAdmissibilityContract(currentManifest);
-  if (exactUnit && String(exactUnit.reviewAdmissibilityContractSha256 || "").toLowerCase() !== currentSemanticHash) {
+  // Older exact continuation summaries may carry only the hash-bound allocation/candidate/
+  // artifact tuple.  Rich semantic/execution/projection identities are optional at the S15
+  // summary boundary (the scope sealer derives them when present), so absence must not turn a
+  // valid provider-free qualification unit into a semantic mismatch.  If a caller did provide a
+  // rich identity, however, it remains fail-closed and must match the current requirements.
+  if (exactUnit && exactUnit.reviewAdmissibilityContractSha256 != null && String(exactUnit.reviewAdmissibilityContractSha256 || "").toLowerCase() !== currentSemanticHash) {
     return {ok: false, errorClass: "review-contract-mismatch", error: "sealed review unit semantic identity does not match current requirements/candidate"};
   }
   const manifest = exactUnit?.reviewAdmissibilityManifest && typeof exactUnit.reviewAdmissibilityManifest === "object" ? exactUnit.reviewAdmissibilityManifest : currentManifest;
@@ -2066,10 +2071,10 @@ function reviewUnitIdentityFor({name, record, candidate, exactUnit = null, route
     });
   const executionHash = executionContractSha256(executionManifest);
   const projectionHash = selectionProjectionSha256(projectionManifest);
-  if (exactUnit && String(exactUnit.reviewExecutionContractSha256 || "").toLowerCase() !== executionHash) {
+  if (exactUnit && exactUnit.reviewExecutionContractSha256 != null && String(exactUnit.reviewExecutionContractSha256 || "").toLowerCase() !== executionHash) {
     return {ok: false, errorClass: "review-execution-mismatch", error: "sealed review unit execution identity drifted"};
   }
-  if (exactUnit && String(exactUnit.selectionProjectionSha256 || "").toLowerCase() !== projectionHash) {
+  if (exactUnit && exactUnit.selectionProjectionSha256 != null && String(exactUnit.selectionProjectionSha256 || "").toLowerCase() !== projectionHash) {
     return {ok: false, errorClass: "review-projection-mismatch", error: "sealed review unit selection projection identity drifted"};
   }
   return {ok: true, reviewAdmissibilityManifest: currentManifest, reviewAdmissibilityContractSha256: currentSemanticHash, reviewExecutionManifest: executionManifest, reviewExecutionContractSha256: executionHash, selectionProjectionManifest: projectionManifest, selectionProjectionSha256: projectionHash};
