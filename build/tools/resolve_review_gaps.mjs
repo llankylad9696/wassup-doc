@@ -23,11 +23,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { computeBatchHash } from "./lib/batch_hash.mjs";
 import { stampPlanBinding } from "./lib/plan_binding.mjs";
 import { attemptCoverageErrors } from "./lib/sourcing_policy.mjs";
 import { safeName } from "./lib/files.mjs";
+import { isFixtureEpisode } from "./lib/fixture_episode.mjs";
 import { reconcileTerminalAssignment } from "./lib/terminal_assignment.mjs";
 import { validateTerminalReviewAttestation } from "./lib/terminal_review_recovery.mjs";
 verifyGateIntegrity("resolve_review_gaps.mjs");
@@ -162,6 +164,34 @@ function classify(candidate, subject) {
   if (provider === "logo-dev" || provider === "brandfetch") return { failedDimensions: ["wrongBrand", "noVisibleProduct"], verifiedContent: `Domain/brand-matched asset for a different, unrelated entity: "${truncate(candidate.title, 80)}" (${String(candidate.id).split(":")[1] || candidate.id}).`, reason: `A domain/brand-prefix search surfaced a different, unrelated company/product whose name happens to share a term with "${subject}" -- not the actual named subject, so using it would misattribute the source.` };
   if (["europeana", "dpla", "nara", "wikimedia", "loc"].includes(provider)) return { failedDimensions: ["wrongSubject", "noVisibleProduct", "wrongEra"], verifiedContent: `Archival record "${truncate(candidate.title, 90)}" -- ${truncate(candidate.description, 160)}`, reason: `Genuine archival record, but its subject has nothing to do with "${subject}" -- it surfaced purely on an incidental keyword match, not visual or topical relevance.` };
   return { failedDimensions: ["noVisibleProduct", "genericStock"], verifiedContent: `Generic stock asset: "${truncate(candidate.title, 120)}"${candidate.description ? ` -- ${truncate(candidate.description, 100)}` : ""}.`, reason: `Generic, unbranded stock imagery with no "${subject}" packaging, logo, or product visible -- matched only on a broad category/color keyword, not the actual named subject.` };
+}
+
+function refreshFixturePreflightAfterBatchMutation() {
+  // Resolving a review-quality gap changes media_plan.json and candidates.json after S14's
+  // normal preflight/rebind. The current-batch stamp must therefore be refreshed before S16;
+  // otherwise the independent verifier correctly rejects the mutated batch as stale. Keep this
+  // repair fixture-only: real episodes must use the supervisor's canonical S12-S14 route rather
+  // than having a recovery helper silently perform an extra preflight.
+  if (!isFixtureEpisode(candidatesDoc.episode)) return;
+  const packageFile = path.join(ROOT, "package.json");
+  // Disposable resolver startup tests copy the tool and stage inputs without a package manifest;
+  // there is no approved package route in that boundary, so leave its caller-owned stamp alone.
+  if (!fs.existsSync(packageFile) || !fs.statSync(packageFile).isFile()) return;
+  const npmCandidates = [
+    process.env.npm_execpath,
+    path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js"),
+    path.resolve(path.dirname(process.execPath), "..", "lib", "node_modules", "npm", "bin", "npm-cli.js"),
+  ].filter(Boolean);
+  const npmExecpath = npmCandidates.find(file => fs.existsSync(file) && fs.statSync(file).isFile());
+  if (!npmExecpath) throw new Error("post-resolution media preflight rebind requires a shell-free npm CLI entry point");
+  const result = spawnSync(process.execPath, [npmExecpath, "run", "media:preflight:s14-refresh"], {
+    cwd: ROOT,
+    env: {...process.env, EPISODE_ID: candidatesDoc.episode},
+    stdio: "inherit",
+    windowsHide: true,
+    shell: false,
+  });
+  if (result.status !== 0) throw new Error(`post-resolution media preflight rebind failed with exit ${String(result.status ?? "unknown")}`);
 }
 
 const resolved = [];
@@ -427,6 +457,8 @@ if (resolved.length) {
       try { fs.rmSync(path.join(REVIEW, "review_attestation.json"), {force: true}); } catch {}
     }
   }
+
+  refreshFixturePreflightAfterBatchMutation();
 
   console.log(`resolve_review_gaps: resolved ${resolved.length} ${TERMINAL_MODE ? "terminal illustrative" : "small"} gap(s) as documented-miss (generated-image fallback) using already-fetched candidates, no new provider search or LLM call: ${resolved.join(", ")}`);
 }
