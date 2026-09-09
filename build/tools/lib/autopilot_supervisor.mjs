@@ -9792,6 +9792,20 @@ export class AutopilotSupervisor {
         before = s15Boundary;
         exactReviewContinuationRebound = true;
       }
+      // The consumed materialization handoff is a fresh ordinary S15 attempt, but its
+      // one-use marker has already been removed. Rebind only this exact qualification receipt
+      // when the derived cursor still advertises an earlier stage; generic stale cursors remain
+      // fail-closed and never get forced forward.
+      if (!dryRun && before.id !== "S15" && terminalRecovery?.reason === "bounded S15 consumed materialization ordinary resume" &&
+          !recoveryProgressIsCurrent) {
+        const s15Boundary = map.stages?.find(candidate => candidate.id === "S15");
+        if (!s15Boundary) {
+          this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: "canonical S15 cursor rebinding is unavailable", recordedAt: this.timestamp()}});
+          return {status: "repair-required", stage: "S15", reason: "consumed-materialization-s15-cursor-rebind-unavailable"};
+        }
+        before = s15Boundary;
+        exactReviewContinuationRebound = true;
+      }
       // Reconcile a deterministic frontier that was materialized before the supervisor could
       // record its S14 receipt.  The receipt stores the exact request scope; the helper rechecks
       // every candidate artifact/hash and refuses any changed, reviewed, foreign, or missing row.

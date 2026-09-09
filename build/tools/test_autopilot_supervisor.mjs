@@ -2131,9 +2131,9 @@ assert.match(reviewSource, /ensureQualificationExactDispatchSummary/, "hermetic 
   const requestPath = "assets/history/_review/frontier_expansion.json";
   const gapPath = "assets/history/_review/shortlist_gaps.json";
   const recoveryStage = id => ({id, retryIdentity: `${id.toLowerCase()}-fixture`, persistentSupervisor: {workflow: [{id: `${id.toLowerCase()}-step`, kind: "remote-producer", packageScript: `fixture:${id.toLowerCase()}`, args: []}]}});
-  const s12 = recoveryStage("S12"), s13 = recoveryStage("S13"), s14 = {id: "S14", retryIdentity: "history-strips", persistentSupervisor: {workflow: [{id: "materialize", kind: "remote-producer", packageScript: "history:strips", args: []}]}};
+  const s08 = recoveryStage("S08"), s12 = recoveryStage("S12"), s13 = recoveryStage("S13"), s14 = {id: "S14", retryIdentity: "history-strips", persistentSupervisor: {workflow: [{id: "materialize", kind: "remote-producer", packageScript: "history:strips", args: []}]}};
   const s15 = {id: "S15", retryIdentity: "media-review", persistentSupervisor: {materializationRecovery: {stageId: "S14", requestFile: requestPath, maxAttempts: 1}, qualityGapRecovery: {stageIds: ["S12", "S13", "S14"], gapFile: gapPath}, workflow: [{id: "review", kind: "remote-producer", packageScript: "media:review:llm", args: []}]}};
-  writeAt(r, "production/EXECUTION_MAP.json", {stages: [s12, s13, s14, s15]});
+  writeAt(r, "production/EXECUTION_MAP.json", {stages: [s08, s12, s13, s14, s15]});
   const authorityCommit = "d".repeat(40);
   writeAt(r, "build/gate_manifest.json", {reapproval: true, commit: authorityCommit, pinnedAt: "2026-09-04T20:00:00.000Z", pinnedBy: "agent", authority: "delegated-by-user", delegationId: "qualification-test-delegation", recoveryCapabilities: []});
   const copyFixture = relative => {
@@ -2163,7 +2163,8 @@ assert.match(reviewSource, /ensureQualificationExactDispatchSummary/, "hermetic 
   process.env.BUILD1_QUALIFICATION_EPISODE_ID = "B1Q-NEWS-001";
   process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE = "EP901";
   let reviewCalls = 0; const calls = [];
-  const executor = {startup: () => ({ok: true}), resolve: () => s15, runPackage: call => {
+  let resolveCalls = 0;
+  const executor = {startup: () => ({ok: true}), resolve: () => { resolveCalls += 1; return resolveCalls >= 3 ? s08 : s15; }, runPackage: call => {
     calls.push(call.script);
     if (call.script === "media:review:llm") {
       reviewCalls += 1;
