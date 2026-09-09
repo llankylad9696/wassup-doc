@@ -842,7 +842,7 @@ check("only reviewer-passed candidates enter the graph", () => {
 
 check("THE REGRESSION: b38 tolerant mustAvoid offender never enters the S15 graph or partial assignment", () => {
   const frozenPack = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build/fixtures/build1_qualification/news-source-trace.semantic_reviews.json"), "utf8"));
-  assert.equal(frozenPack.reviewContractSha256, "b38fdcb9d40d076211dd828fc9e02ef49cfc57144194b09df177d16c8a845523", "the regression must stay bound to frozen b38 review semantics");
+  assert.equal(frozenPack.reviewContractSha256, "e9f6b1091ae6d15d710f4b6de9e65deb26d1b33ced93f9a352450077e3f9dac2", "the regression must stay bound to the current re-imported review semantics");
   const selection = {
     scorecard: { semantic: 6, tone: 6, audienceFit: 6, editability: 6, quality: 6 },
     mustAvoidEvidence: [

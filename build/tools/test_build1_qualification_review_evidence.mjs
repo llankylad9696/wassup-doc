@@ -232,9 +232,9 @@ try{
       "the actual committed qualification semantic pack must be byte-identical in the current checkout");
 
     const currentPack=JSON.parse(fs.readFileSync(currentPackFile,"utf8"));
-    assert.equal(currentPack.reviewContractSha256,"b38fdcb9d40d076211dd828fc9e02ef49cfc57144194b09df177d16c8a845523",
-      "current exact semantic evidence must remain bound to frozen b38");
-    assert.equal(hash(fs.readFileSync(currentPackFile)),"55f98442e6ce006974ae1bc1899cbc3b2af202a90188768cd93a6cb11d60da5f",
+    assert.equal(currentPack.reviewContractSha256,"e9f6b1091ae6d15d710f4b6de9e65deb26d1b33ced93f9a352450077e3f9dac2",
+      "current exact semantic evidence must remain bound to the re-imported current contract");
+    assert.equal(hash(fs.readFileSync(currentPackFile)),"1ae26d77fc1aafda5585a2ba692fac86aa1ae0a607d8840170df822db774ec9a",
       "the committed exact-current 51-response importer output must remain byte-identical");
     const currentScenarioFile=path.join(process.cwd(),"build/fixtures/build1_qualification/news-source-trace.scenario.json");
     const currentChannelFile=path.join(process.cwd(),"build/fixtures/build1_qualification/news-source-trace.channel_profile.json");
@@ -249,7 +249,7 @@ try{
     const currentEntryIds=currentPack.entries.map(entry=>entry.worklistEntrySha256);
     assert.equal(new Set(currentEntryIds).size,51,"semantic evidence must contain 51 unique worklistEntrySha256 values");
     assert.ok(currentEntryIds.every(id=>/^[a-f0-9]{64}$/i.test(String(id||""))),"every current evidence row must carry an exact worklist hash");
-    assert.equal(hash([...currentEntryIds].sort().join("\n")),"8fdfb5fe2f24fabfe6aa32a9f6bbaa80f2ff8501ad1e8405d49262ecf1d1c5d2",
+    assert.equal(hash([...currentEntryIds].sort().join("\n")),"44a644978d19c73889ba3ef7bd1a80b59b08c4492150157331db65104d359033",
       "the exact fresh 51-unit worklist identity set must remain frozen");
     const staleSupplementalIds=new Set([
       "b71960bc5595087ec6dabc6718405014cbf186d6d11be71f07b474214c25cf9e",
