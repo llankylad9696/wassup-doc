@@ -1968,7 +1968,13 @@ async function materializeStrips() {
     for(const job of group.jobs)await materializeOne(job,shared,canonical);
   },{globalConcurrency:STRIPS_CONCURRENCY,providerOf:group=>group.provider});
   writeJson(path.join(REVIEW,"candidates.json"), sheet);
-  if(!exactMode){
+  // Exact S15 materialization normally remains source-only and must not reopen a broad provider
+  // preflight. Reserved Build-1 fixture episodes are different: their exact successor review is
+  // fully local, and S16's apply consumer still requires a current-batch stamp bound to the
+  // enriched candidates bytes. Rebind that local stamp here so an exact fixture continuation can
+  // cross S15 -> S16 without treating the pre-materialization stamp as current (or opening any
+  // network/provider calls).
+  if(!exactMode || fixtureRun){
     const selectionFile=path.join(REVIEW,"selections.json"),frontierFile=path.join(REVIEW,"frontier_expansion.json"),intentFile=path.join(REVIEW,REVIEW_FRONTIER_INTENT_FILE),pendingIntentFile=path.join(REVIEW,REVIEW_FRONTIER_PENDING_INTENT_FILE);
     const selections=fs.existsSync(selectionFile)?(()=>{try{return readJson(selectionFile);}catch{return null;}})():null;
     const frontier=fs.existsSync(frontierFile)?(()=>{try{return readJson(frontierFile);}catch{return null;}})():null;

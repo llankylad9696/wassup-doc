@@ -200,6 +200,7 @@ assert.deepEqual(s14Stage?.persistentSupervisor?.workflow?.map(step=>[step.id,st
 const postStripRebindStart=history.indexOf("function rebindMaterializedCandidatePreflight");
 const ordinaryStripRebind=history.indexOf("rebindMaterializedCandidatePreflight();",postStripRebindStart);
 assert(postStripRebindStart>=0&&ordinaryStripRebind>postStripRebindStart,"ordinary S14 strip materialization must rebind the provider preflight after enriching candidates.json");
+assert(/if\(!exactMode \|\| fixtureRun\)/.test(history),"exact Build-1 fixture materialization must rebind its local current-batch preflight before S16");
 assert(history.slice(postStripRebindStart,ordinaryStripRebind).includes("media:preflight:s14-refresh")&&history.slice(postStripRebindStart,ordinaryStripRebind).includes("npm_execpath")&&history.slice(postStripRebindStart,ordinaryStripRebind).includes("shell:false"),"post-strip preflight rebind must use the approved shell-free npm package route");
 assert(GATE_FILES_AUTO.includes("build/tools/resolve_review_gaps.mjs"),"bounded review-gap resolver must remain AUTO behind independent verification");
 assert(/record\.mediaType !== "image"/.test(gapResolver)&&/outcome: "generated-selected"/.test(gapResolver)&&/manifestName: item\.beatId/.test(gapResolver),"small-gap resolver must append an image generated-selected terminal with stable manifest identity");
