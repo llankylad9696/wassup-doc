@@ -210,6 +210,67 @@ const sfxPlan = JSON.parse(sfxResult.proposal.artifacts[0].content);
 assert.equal(sfxPlan.episode, episode);
 assert.deepEqual(sfxPlan.cues, [], "qualification S20 must take the canonical zero-generation path");
 assert.equal(validateSfxPlan(sfxPlan, root).cues, 0, "qualification S20 plan must validate with zero generated cues");
+const s17HistoryFile = putJson("assets/history/history_manifest.json", {schemaVersion: 2, episode, assets: []});
+const s17PlanFile = putJson("build/media_plan.json", {
+  schemaVersion: 3,
+  episode,
+  items: [{
+    name: "fixture-residual",
+    allocationId: "alloc-residual",
+    beatId: "beat-residual",
+    manifestName: "beat-residual",
+    mediaType: "image",
+    outcome: "generated-selected",
+    intendedUse: "an abstract contextual qualification card",
+    narrativeContext: "synthetic contextual qualification beat",
+    visualIntent: "neutral geometric forms with a high-contrast explanatory layout",
+    evidenceIntent: "illustrative contextual treatment only; no factual source evidence",
+    mustShow: ["neutral geometric forms"],
+    mustAvoid: ["real-world factual claim"],
+  }],
+});
+const s17ReviewFile = path.join(root, "assets/history/_review/review_attestation.json");
+const s17AttestationFile = putJson("assets/history/_review/terminal_miss_attestation.json", {
+  schemaVersion: 1,
+  episode,
+  terminalMisses: [{name: "fixture-residual", allocationId: "alloc-residual", beatId: "beat-residual"}],
+  planSha256: hash(s17PlanFile),
+  bindings: {
+    "assets/history/history_manifest.json": hash(s17HistoryFile),
+    "assets/history/_review/review_attestation.json": hash(s17ReviewFile),
+  },
+});
+const s17Evidence = [
+  {path: "assets/history/history_manifest.json", sha256: hash(s17HistoryFile), exists: true},
+  {path: "assets/history/_review/review_attestation.json", sha256: hash(s17ReviewFile), exists: true},
+];
+const s17Result = build1QualificationFixtureReasoningResult({
+  root,
+  env,
+  task: {
+    ...base,
+    stage: "S17",
+    workflowStep: "author-generated-residual-prompts",
+    allowedArtifacts: ["build/generated_residual_plan.json"],
+    inputEvidence: s17Evidence,
+  },
+});
+assert.equal(s17Result.ok, true, "exact S17 qualification authoring must remain hermetic instead of falling through to normal reasoning");
+const s17Plan = JSON.parse(s17Result.proposal.artifacts[0].content);
+assert.equal(s17Plan.residuals.length, 1);
+assert.equal(s17Plan.residuals[0].beatId, "beat-residual");
+assert(s17Plan.residuals[0].prompt.length >= 80);
+assert(s17Plan.residuals[0].prompt.includes("NOT REAL-WORLD EVIDENCE"));
+assert.throws(() => build1QualificationFixtureReasoningResult({
+  root,
+  env,
+  task: {...base, stage: "S16", workflowStep: "author-generated-residual-prompts", allowedArtifacts: ["build/generated_residual_plan.json"], inputEvidence: s17Evidence},
+}), /outside the exact S17 fixture identity/, "S17 fixture authoring cannot be replayed under another stage");
+assert.throws(() => build1QualificationFixtureReasoningResult({
+  root,
+  env,
+  task: {...base, stage: "S17", workflowStep: "author-generated-residual-prompts", allowedArtifacts: ["build/generated_residual_plan.json"], inputEvidence: [{...s17Evidence[0], sha256: "0".repeat(64)}, s17Evidence[1]]},
+}), /exact current S17 input-evidence binding/, "S17 fixture authoring must reject stale declared inputs");
 assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S19", workflowStep: "author-generated-sfx-plan-if-needed", allowedArtifacts: ["build/sfx_generation_plan.json"], inputEvidence: s20Evidence}}), /outside the exact S20 fixture identity/, "S20 fixture authoring cannot be replayed under another stage");
 assert.throws(() => build1QualificationFixtureReasoningResult({root, env, task: {...base, stage: "S20", workflowStep: "author-generated-sfx-plan-if-needed", allowedArtifacts: ["build/sfx_generation_plan.json"], inputEvidence: s20Evidence.map((row, index) => index === 1 ? {...row, sha256: "0".repeat(64)} : row)}}), /exact current S20 input-evidence binding/, "S20 fixture authoring must reject stale declared inputs");
 putJson(`scripts/${episode}/beats.json`, stampSynthetic({

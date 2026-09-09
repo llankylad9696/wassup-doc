@@ -222,6 +222,127 @@ function sfxPlanProposal({ task }) {
   return [{ path: artifacts[0], content: `${JSON.stringify(doc, null, 2)}\n` }];
 }
 
+function qualificationS17ContextForTask({root = process.cwd(), env = process.env, task} = {}) {
+  const anyIdentity = [
+    env.BUILD1_QUALIFICATION_CAMPAIGN_ID,
+    env.BUILD1_QUALIFICATION_EPISODE_ID,
+    env.BUILD1_QUALIFICATION_CANONICAL_EPISODE,
+  ].some(value => String(value || "").trim());
+  if (!anyIdentity) return null;
+  const context = resolveQualificationPreflightContext({root, env});
+  if (!context) return null;
+  if (!task || task.episode !== context.canonicalEpisode || task.stage !== "S17" || task.workflowStep !== "author-generated-residual-prompts") {
+    throw new Error("Build-1 qualification reasoning task is outside the exact S17 fixture identity");
+  }
+  const artifacts = Array.isArray(task.allowedArtifacts) ? task.allowedArtifacts.map(norm) : [];
+  if (artifacts.length !== 1 || artifacts[0] !== "build/generated_residual_plan.json") {
+    throw new Error("Build-1 qualification S17 may author only build/generated_residual_plan.json");
+  }
+  const expectedInputs = [
+    "assets/history/history_manifest.json",
+    "assets/history/_review/review_attestation.json",
+  ];
+  const evidence = Array.isArray(task.inputEvidence) ? task.inputEvidence : [];
+  if (evidence.length !== expectedInputs.length) throw new Error("Build-1 qualification S17 requires exact current S17 input-evidence binding");
+  for (const relative of expectedInputs) {
+    const row = evidence.find(item => norm(item?.path) === relative);
+    const file = path.join(root, relative);
+    const currentSha = fs.existsSync(file) && fs.statSync(file).isFile() ? sha256File(file) : null;
+    if (!row || row.exists !== true || !/^[a-f0-9]{64}$/i.test(String(row.sha256 || "")) || row.sha256 !== currentSha) {
+      throw new Error("Build-1 qualification S17 requires exact current S17 input-evidence binding");
+    }
+  }
+  const planFile = path.join(root, "build", "media_plan.json");
+  const attestationFile = path.join(root, "assets", "history", "_review", "terminal_miss_attestation.json");
+  if (!fs.existsSync(planFile) || !fs.existsSync(attestationFile)) throw new Error("Build-1 qualification S17 requires the current media plan and terminal-miss attestation");
+  const plan = readJson(planFile), attestation = readJson(attestationFile);
+  if (plan.schemaVersion !== 3 || plan.episode !== task.episode || !Array.isArray(plan.items)) throw new Error("Build-1 qualification S17 media plan is malformed or stale");
+  if (attestation.schemaVersion !== 1 || attestation.episode !== task.episode || !Array.isArray(attestation.terminalMisses) || !attestation.terminalMisses.length) throw new Error("Build-1 qualification S17 terminal-miss attestation is malformed or empty");
+  const historyFile = path.join(root, "assets", "history", "history_manifest.json"), reviewFile = path.join(root, "assets", "history", "_review", "review_attestation.json");
+  if (attestation.planSha256 !== sha256File(planFile) || attestation.bindings?.["assets/history/history_manifest.json"] !== sha256File(historyFile) || attestation.bindings?.["assets/history/_review/review_attestation.json"] !== sha256File(reviewFile)) {
+    throw new Error("Build-1 qualification S17 terminal-miss attestation is not bound to the exact current plan and S15 inputs");
+  }
+  const identity = miss => [miss?.name, miss?.allocationId, miss?.beatId].map(value => String(value || "").trim());
+  const misses = attestation.terminalMisses.map(identity);
+  if (misses.some(row => row.some(value => !value)) || new Set(misses.map(row => row.join("\u0000"))).size !== misses.length) throw new Error("Build-1 qualification S17 terminal-miss attestation has missing or duplicate identities");
+  const generated = plan.items.filter(item => item?.outcome === "generated-selected");
+  if (generated.length !== misses.length) throw new Error("Build-1 qualification S17 generated-selected plan rows do not exactly cover terminal misses");
+  for (const miss of attestation.terminalMisses) {
+    const [name, allocationId, beatId] = identity(miss);
+    const row = generated.find(item => item.name === name && item.allocationId === allocationId && item.beatId === beatId);
+    if (!row || row.mediaType !== "image" || row.manifestName !== beatId) throw new Error(`Build-1 qualification S17 generated terminal ${name} is not exactly bound to the current illustrative image allocation`);
+    if (!Array.isArray(row.mustShow) || !row.mustShow.length) throw new Error(`Build-1 qualification S17 generated terminal ${name} has no declared mustShow contract`);
+  }
+  return context;
+}
+
+function generatedResidualPlanProposal({root, task}) {
+  const planFile = path.join(root, "build", "media_plan.json"), attestationFile = path.join(root, "assets", "history", "_review", "terminal_miss_attestation.json");
+  const plan = readJson(planFile), attestation = readJson(attestationFile);
+  const identity = miss => [String(miss?.name || "").trim(), String(miss?.allocationId || "").trim(), String(miss?.beatId || "").trim()];
+  const rowFor = miss => {
+    const [name, allocationId, beatId] = identity(miss);
+    return plan.items.find(item => item?.outcome === "generated-selected" && item.name === name && item.allocationId === allocationId && item.beatId === beatId);
+  };
+  const residuals = attestation.terminalMisses.map(miss => {
+    const item = rowFor(miss);
+    if (!item) throw new Error(`Build-1 qualification S17 cannot materialize a residual outside the exact terminal-miss plan: ${miss.name}`);
+    const mustShow = item.mustShow.map(value => String(value).trim()).filter(Boolean);
+    const mustAvoid = Array.isArray(item.mustAvoid) ? item.mustAvoid.map(value => String(value).trim()).filter(Boolean) : [];
+    const visualIntent = String(item.visualIntent || item.visual_intent || item.intendedUse || item.narrativeContext || "the declared contextual visual").replace(/\s+/g, " ").trim();
+    const prompt = `Create a clearly designed explanatory still for the synthetic Build-1 qualification residual ${item.beatId}. Depict only this declared contextual visual intent: ${visualIntent}. Show these declared visual elements as readable labels or simple abstract shapes: ${mustShow.join("; ")}. Keep the composition neutral and fixture-labeled, with no real brand, product, person, place, date, event, archival source, citation, or factual claim. Print an explicit SYNTHETIC QUALIFICATION and NOT REAL-WORLD EVIDENCE boundary on the image.`;
+    return {
+      episode: task.episode,
+      name: item.name,
+      allocationId: item.allocationId,
+      beatId: item.beatId,
+      manifestName: item.manifestName || item.beatId,
+      intendedUse: String(item.intendedUse || visualIntent).trim(),
+      narrativeContext: String(item.narrativeContext || "synthetic qualification context").trim(),
+      visualIntent,
+      evidenceIntent: String(item.evidenceIntent || "Illustrative contextual treatment only; no factual source evidence is claimed.").trim(),
+      mustShow,
+      mustAvoid,
+      prompt,
+      factualConstraints: [
+        "Synthetic Build-1 qualification fixture only; this image is not production evidence.",
+        "Do not depict or imply a real brand, product, person, place, date, event, archival source, citation, or factual claim.",
+        "The visible qualification boundary must remain explicit and readable at 1080p.",
+      ],
+      sourceNotes: [
+        `Exact terminal-miss attestation: assets/history/_review/terminal_miss_attestation.json (${sha256File(attestationFile)}).`,
+        `Exact current media plan: build/media_plan.json (${sha256File(planFile)}), allocation ${item.allocationId}.`,
+        "All source evidence is synthetic qualification material; no external provider or live media source is consulted.",
+      ],
+      priorMissEvidence: [
+        `Terminal miss ${item.name} was independently attested after the bounded source/review frontier was exhausted.`,
+        `The current plan classifies ${item.name} as generated-selected on its generated-last fallback rung.`,
+        `Terminal miss attestation identity is ${item.name} / ${item.allocationId} / ${item.beatId}.`,
+      ],
+    };
+  });
+  const doc = stampSynthetic({
+    schemaVersion: 1,
+    episode: task.episode,
+    planSource: "build/media_plan.json",
+    planSha256: sha256File(planFile),
+    terminalMissAttestation: "assets/history/_review/terminal_miss_attestation.json",
+    terminalMissAttestationSha256: sha256File(attestationFile),
+    inputBindings: {
+      "assets/history/history_manifest.json": sha256File(path.join(root, "assets", "history", "history_manifest.json")),
+      "assets/history/_review/review_attestation.json": sha256File(path.join(root, "assets", "history", "_review", "review_attestation.json")),
+    },
+    preparedBy: "build1-qualification-fixture",
+    preparedAt: new Date().toISOString(),
+    residuals,
+  }, {
+    episode: task.episode,
+    generator: "build1_qualification_fixture_reasoning.mjs",
+    note: "deterministic S17 residual prompt package for the no-egress Build-1 qualification only; it cannot stand in for production editorial judgment",
+  });
+  return [{path: "build/generated_residual_plan.json", content: `${JSON.stringify(doc, null, 2)}\n`}];
+}
+
 function qualificationS21ContextForTask({root = process.cwd(), env = process.env, task} = {}) {
   const anyIdentity = [
     env.BUILD1_QUALIFICATION_CAMPAIGN_ID,
@@ -811,6 +932,7 @@ export function build1QualificationFixtureReasoningResult({ root = process.cwd()
     ["author-script-evidence", "S06"],
     ["author-music-plan", "S19"],
     ["author-generated-sfx-plan-if-needed", "S20"],
+    ["author-generated-residual-prompts", "S17"],
     ["author-storyboard-revision", "S21"],
   ]);
   const expectedStage = stageByWorkflow.get(task?.workflowStep);
@@ -823,6 +945,8 @@ export function build1QualificationFixtureReasoningResult({ root = process.cwd()
     ? qualificationS19ContextForTask({root, env, task})
     : expectedStage === "S20"
       ? qualificationS20ContextForTask({root, env, task})
+      : expectedStage === "S17"
+        ? qualificationS17ContextForTask({root, env, task})
       : expectedStage === "S21"
         ? qualificationS21ContextForTask({root, env, task})
         : build1QualificationContextForTask({root, env, task});
@@ -832,6 +956,7 @@ export function build1QualificationFixtureReasoningResult({ root = process.cwd()
   else if (task.workflowStep === "author-script-evidence") artifacts = scriptEvidenceProposal({ root, task });
   else if (task.workflowStep === "author-music-plan") artifacts = musicPlanProposal({ root, task });
   else if (task.workflowStep === "author-generated-sfx-plan-if-needed") artifacts = sfxPlanProposal({ task });
+  else if (task.workflowStep === "author-generated-residual-prompts") artifacts = generatedResidualPlanProposal({ root, task });
   else if (task.workflowStep === "author-storyboard-revision") artifacts = storyboardRevisionProposal({ root, task });
   else return null;
   return {

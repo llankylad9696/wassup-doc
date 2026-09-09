@@ -6,6 +6,7 @@ import sharp from "sharp";
 import {readJson, writeJson, safeName, timestamp} from "./lib/files.mjs";
 import {assertAlphaPreserved, assertTransparentRaster, isTransparentImageArtifact, loadTransparentImagePolicy, transparentImageContract, transparentManifestFields} from "./lib/image_artifacts.mjs";
 import {requireProductionReady} from "./lib/production_ready.mjs";
+import {build1QualificationGeneratedMediaContext} from "./lib/build1_qualification_fixture_generated_media.mjs";
 
 const ROOT=process.cwd();
 requireProductionReady(ROOT,"full");
@@ -16,6 +17,9 @@ const packetFile=path.resolve(ROOT,value("--packet"));
 if(!value("--file")||!value("--packet")||!fs.existsSync(input)||!fs.existsSync(packetFile)) throw new Error("Usage: npm run image:register -- --file <generated image> --packet <prompt packet>");
 const packet=readJson(packetFile), profile=readJson(path.join(ROOT,"build","config","generated_image_profile.json")), transparentPolicy=loadTransparentImagePolicy(ROOT);
 if(packet.modelFamily!=="gpt-image-2"||packet.sourceType!=="ai-reconstruction"||!profile.routes[packet.generationRoute]) throw new Error("Only an approved GPT Image 2 route packet can register a documentary reconstruction");
+const qualificationContext=build1QualificationGeneratedMediaContext({root:ROOT,env:process.env,episode:packet.episode});
+if(packet.qualificationFixture===true&&!qualificationContext) throw new Error("Build-1 qualification fixture packet cannot register outside the exact no-egress seeded context");
+if(qualificationContext&&packet.qualificationFixture!==true) throw new Error("Build-1 qualification registration requires the exact synthetic route marker");
 const metadata=await sharp(input).metadata();
 const width=metadata.width||0,height=metadata.height||0;
 const transparentContract=isTransparentImageArtifact(packet)?transparentImageContract(packet,transparentPolicy):null;
@@ -59,6 +63,8 @@ if(transparentContract){
 const manifestFile=path.join(ROOT,"assets","generated","generated_image_manifest.json");
 const manifest=fs.existsSync(manifestFile)?readJson(manifestFile):{schemaVersion:1,assets:[]};
 const entry={name:packet.manifestName||packet.beatId,episode:packet.episode,beatId:packet.beatId,file:path.relative(ROOT,dest),fileSha256:crypto.createHash("sha256").update(fs.readFileSync(dest)).digest("hex"),engine:"gpt-image-2",modelFamily:"gpt-image-2",provider:profile.routes[packet.generationRoute].provider,generationRoute:packet.generationRoute,quality:packet.quality,prompt:packet.prompt,width,height,sourceType:"ai-reconstruction",promptPacket:path.relative(ROOT,packetFile),promptPacketSha256:crypto.createHash("sha256").update(fs.readFileSync(packetFile)).digest("hex"),promptSha256:crypto.createHash("sha256").update(packet.prompt).digest("hex"),historicalConstraints:packet.historicalConstraints,sourceNotes:packet.sourceNotes,priorMissEvidence:packet.priorMissEvidence,disclosure:profile.disclosure.required?"Recreated with AI":null,disclosureDuration:profile.disclosure.required?"entire beat":null,status:"intake-pending-schema-v3-registration",registeredAt:timestamp(),registeredBy:process.env.PRODUCTION_AGENT||"unknown",...(alphaAfter?transparentManifestFields(alphaAfter,transparentContract):{})};
+if(qualificationContext){entry.provider="build1-qualification-fixture";entry.qualificationFixture=true;entry.fixtureProvenance="deterministic-synthetic-qualification-raster";}
+if(process.env.STAGE_RUN_ID) entry.producerRunId=String(process.env.STAGE_RUN_ID);
 manifest.assets=manifest.assets.filter(asset=>!(asset.episode===entry.episode&&asset.beatId===entry.beatId));manifest.assets.push(entry);writeJson(manifestFile,manifest);
 console.log(`REGISTERED ${path.relative(ROOT,dest)} ${width}x${height}`);
 console.log("NEXT: bind this beat's build/media_plan.json item to this file (outcome generated-selected), then run media:generated-register and separate media:generated-review before media:census.");
