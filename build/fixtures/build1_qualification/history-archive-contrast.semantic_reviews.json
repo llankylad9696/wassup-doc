@@ -15,13 +15,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:a-bowl-of-breakfast",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "19528bf5ef038f65fe47cc46ff21c0f36b113ae23afc0bf5c5a932420d642724",
       "mediaType": "video",
       "recordSha256": "9e2b380dd328ad77fb1a54b974218a7aa698cf9f348c8f6535b2a21415a36949",
       "responseSchemaSha256": "d6f89c3258f47ea103f879d650d409e89213931c1e29df31e89eb8b42be57e30",
       "reviewArtifactSha256": "787f6bc33d89c23c439ea60938eb0761ec8df7485587f6ba2e96a57c7784b6f2",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "actionVisibleFrom": 0,
         "actionVisibleUntil": 7.959999999999999,
@@ -87,13 +87,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:stacked-tuna-tins",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "2466eb5faaa2fbd9b216dab7bfae01ff6af3c1d689a2a5d76d71d7bfc71d35f3",
       "mediaType": "image",
       "recordSha256": "62012b49da267998835973691e5f6036640ddb502259cf80e409025e930c7f0e",
       "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
       "reviewArtifactSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "mustAvoidEvidence": [
           {
@@ -146,75 +146,6 @@
       "worklistEntrySha256": "05770e80149cf1b6bf80abae49dbe15d50661e946651d42e802a3a7dd1fd0d48"
     },
     {
-      "allocationId": "packaging_detail_shot001_open-media",
-      "assetId": "three-products-side-by",
-      "attestedReviewArtifactSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
-      "attestedSourceSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
-      "authoredBy": {
-        "model": "claude-sonnet-5",
-        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
-        "provider": "cc"
-      },
-      "candidateId": "fixture-local:three-products-side-by",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
-      "candidateSha256": "7ae0d8dc2c58cb6e561000c489b836c95fae2a3d4ad4e7c6773e4832cc9611d6",
-      "mediaType": "image",
-      "recordSha256": "582a041b054ee8cd07b5e01d72e07043f873aeefe2937d0f679623a06d6c6735",
-      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
-      "reviewArtifactSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
-      "selection": {
-        "mustAvoidEvidence": [
-          {
-            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
-            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
-            "verifiedAbsent": false
-          },
-          {
-            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
-            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
-            "verifiedAbsent": false
-          },
-          {
-            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
-            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
-            "verifiedAbsent": true
-          },
-          {
-            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
-            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
-            "verifiedAbsent": false
-          }
-        ],
-        "mustShowEvidence": [
-          {
-            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
-            "requirement": "a breakfast cereal box standing on a supermarket shelf"
-          },
-          {
-            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
-            "requirement": "truthful build1-documentary-news context connected to this beat"
-          },
-          {
-            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
-            "requirement": "clear editable 16:9 framing with no essential subject cropped"
-          }
-        ],
-        "reason": "Independent exact-byte inspection finds that this candidate does not establish the requested subject for packaging_detail_shot001_open-media; it must not be selected as an exact substitute.",
-        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
-        "scorecard": {
-          "audienceFit": 4.5,
-          "editability": 8.5,
-          "quality": 8.4,
-          "semantic": 3.2,
-          "tone": 6.2
-        },
-        "verifiedContent": "Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background."
-      },
-      "sourceSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
-      "worklistEntrySha256": "0edf7bc4027861c9b653c08a2add3786154849bd4b61766b80aa6ab181d3effe"
-    },
-    {
       "allocationId": "material_lens_shot002_open-media",
       "assetId": "tuna-tin",
       "attestedReviewArtifactSha256": "4ed984e8a18e2e13af3612b2b46928a901602a586eb29fe2a5191b4d24fbff9b",
@@ -225,13 +156,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:tuna-tin",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "230fdf806ea8254757d8b98bb9ab2be7fee412db5b78aae20b0e575cdb6034b5",
       "mediaType": "image",
       "recordSha256": "632fd9b040c5becffbe885b5617c9e380aecc9f6469d62259f6cbad75c6e408e",
       "responseSchemaSha256": "050f2b8b09910012bb46d7b46dd079b68b3af460e04a84e80c1b6ae367b19f25",
       "reviewArtifactSha256": "4ed984e8a18e2e13af3612b2b46928a901602a586eb29fe2a5191b4d24fbff9b",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "mustAvoidEvidence": [
           {
@@ -283,78 +214,6 @@
       "worklistEntrySha256": "154c1f27e760a59bf8dde13f8039b204fdc5bf5fb83c5f10d2fceb12855cdcd5"
     },
     {
-      "allocationId": "packaging_detail_shot001_open-media",
-      "assetId": "cereal-box",
-      "attestedReviewArtifactSha256": "4069ec636df34e74f4001db293017199a493a2f1611cd8e0a17d6a44c50d47b5",
-      "attestedSourceSha256": "80bcb854490d2d8ca7f6ac4c168e5b48964b0dadcbd7333b6a2e62489a2d6afd",
-      "authoredBy": {
-        "model": "claude-sonnet-5",
-        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
-        "provider": "cc"
-      },
-      "candidateId": "fixture-local:cereal-box",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
-      "candidateSha256": "c4caec04a9f9e8db5d05fcd23fd1989d731da64a41a3c59ae7741dd5e52fdfeb",
-      "mediaType": "video",
-      "recordSha256": "582a041b054ee8cd07b5e01d72e07043f873aeefe2937d0f679623a06d6c6735",
-      "responseSchemaSha256": "d6f89c3258f47ea103f879d650d409e89213931c1e29df31e89eb8b42be57e30",
-      "reviewArtifactSha256": "4069ec636df34e74f4001db293017199a493a2f1611cd8e0a17d6a44c50d47b5",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
-      "selection": {
-        "actionVisibleFrom": 0,
-        "actionVisibleUntil": 8.330000000000004,
-        "hasCameraMotion": true,
-        "mustAvoidEvidence": [
-          {
-            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
-            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
-            "verifiedAbsent": true
-          },
-          {
-            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
-            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
-            "verifiedAbsent": true
-          },
-          {
-            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
-            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
-            "verifiedAbsent": true
-          },
-          {
-            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
-            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
-            "verifiedAbsent": true
-          }
-        ],
-        "mustShowEvidence": [
-          {
-            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
-            "requirement": "a breakfast cereal box standing on a supermarket shelf"
-          },
-          {
-            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
-            "requirement": "truthful build1-documentary-news context connected to this beat"
-          },
-          {
-            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf.",
-            "requirement": "clear editable 16:9 framing with no essential subject cropped"
-          }
-        ],
-        "reason": "Independent exact-byte inspection confirms that this candidate directly establishes the requested subject for packaging_detail_shot001_open-media.",
-        "scorecard": {
-          "action": 8.4,
-          "audienceFit": 8.4,
-          "editability": 8.5,
-          "quality": 8.4,
-          "semantic": 9.2,
-          "tone": 8.6
-        },
-        "verifiedContent": "Direct inspection of the ordered frames shows several rows of breakfast cereal boxes standing on a retail shelf."
-      },
-      "sourceSha256": "80bcb854490d2d8ca7f6ac4c168e5b48964b0dadcbd7333b6a2e62489a2d6afd",
-      "worklistEntrySha256": "1778d971f500f2bf44490f769e2dcc37b5412812ee2461af6b2f1707b5ac6949"
-    },
-    {
       "allocationId": "infrastructure_lens_shot001_stock",
       "assetId": "tuna-tins-video",
       "attestedReviewArtifactSha256": "6298cac7d0ca931a4d52fe94810fcf9dbe4a0af3e707137beb6b28e3ea67d448",
@@ -365,13 +224,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:tuna-tins-video",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "bed05dc94c347e5eec0078179eb94d7257ff4b25c87c0afa4a1173e7b4eb5b0b",
       "mediaType": "video",
       "recordSha256": "8f6550d1fd34a0f6f7217eceae00c10615a78d6a420ec82c01fb9077ef25f40e",
       "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
       "reviewArtifactSha256": "6298cac7d0ca931a4d52fe94810fcf9dbe4a0af3e707137beb6b28e3ea67d448",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "actionVisibleFrom": 0,
         "actionVisibleUntil": 7.209999999999999,
@@ -438,13 +297,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:a-shopping-trolley-being",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "52e4160db880e7cdc77f3a21fe779a45cfbfe642b20f0463c4deea5c2a34180a",
       "mediaType": "image",
       "recordSha256": "62012b49da267998835973691e5f6036640ddb502259cf80e409025e930c7f0e",
       "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
       "reviewArtifactSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "mustAvoidEvidence": [
           {
@@ -507,13 +366,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:three-products-side-by",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "8d2a571d5b834521a31365ed1e5a0fa182b2949ebac29a741db56e644216411e",
       "mediaType": "image",
       "recordSha256": "632fd9b040c5becffbe885b5617c9e380aecc9f6469d62259f6cbad75c6e408e",
       "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
       "reviewArtifactSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "mustAvoidEvidence": [
           {
@@ -566,75 +425,6 @@
       "worklistEntrySha256": "318d33071040e2ae5045286eccca53565d12b30057f9f4f82cdd604e7c3cef30"
     },
     {
-      "allocationId": "packaging_detail_shot001_open-media",
-      "assetId": "stacked-tuna-tins",
-      "attestedReviewArtifactSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
-      "attestedSourceSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
-      "authoredBy": {
-        "model": "claude-sonnet-5",
-        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
-        "provider": "cc"
-      },
-      "candidateId": "fixture-local:stacked-tuna-tins",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
-      "candidateSha256": "0bf22171bdb3b911b90ba03d35d18c133d9ba503d27ef3082ecfbcbe750cb98f",
-      "mediaType": "image",
-      "recordSha256": "582a041b054ee8cd07b5e01d72e07043f873aeefe2937d0f679623a06d6c6735",
-      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
-      "reviewArtifactSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
-      "selection": {
-        "mustAvoidEvidence": [
-          {
-            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
-            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
-            "verifiedAbsent": false
-          },
-          {
-            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
-            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
-            "verifiedAbsent": false
-          },
-          {
-            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
-            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
-            "verifiedAbsent": true
-          },
-          {
-            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
-            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
-            "verifiedAbsent": false
-          }
-        ],
-        "mustShowEvidence": [
-          {
-            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
-            "requirement": "a breakfast cereal box standing on a supermarket shelf"
-          },
-          {
-            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
-            "requirement": "truthful build1-documentary-news context connected to this beat"
-          },
-          {
-            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
-            "requirement": "clear editable 16:9 framing with no essential subject cropped"
-          }
-        ],
-        "reason": "Independent exact-byte inspection finds that this candidate does not establish the requested subject for packaging_detail_shot001_open-media; it must not be selected as an exact substitute.",
-        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred.",
-        "scorecard": {
-          "audienceFit": 4.5,
-          "editability": 8.5,
-          "quality": 8.4,
-          "semantic": 3.2,
-          "tone": 6.2
-        },
-        "verifiedContent": "Direct inspection shows numerous rectangular canned-fish tins arranged in neat rows on a shelf; no date or historical claim is inferred."
-      },
-      "sourceSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
-      "worklistEntrySha256": "3bddb405a7b832b8aadb80e6da8d7612e7f569f4a532c93250ebc4eaa5e973ea"
-    },
-    {
       "allocationId": "recap_shot001_stock",
       "assetId": "a-glass-filling-with",
       "attestedReviewArtifactSha256": "884b7c334e8ec201e1cef239e668676b7bd93cc4122dbc0a0be8200fd7059c23",
@@ -645,13 +435,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:a-glass-filling-with",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "f0a4f580ab8392fdbf781b1d91e6d457266d3986ceeed033998fb5ace9914f7b",
       "mediaType": "video",
       "recordSha256": "cc9bdd9b9668f4971eaffac88d1d8101e3c09ace5c61387e6ea42037a32c2fb2",
       "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
       "reviewArtifactSha256": "884b7c334e8ec201e1cef239e668676b7bd93cc4122dbc0a0be8200fd7059c23",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "actionVisibleFrom": 0,
         "actionVisibleUntil": 6.85,
@@ -718,13 +508,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:a-glass-filling-with",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "6e745f819c197455b3d292c4bf56936a664f262669e924eea16f2c229f20d1df",
       "mediaType": "video",
       "recordSha256": "8f6550d1fd34a0f6f7217eceae00c10615a78d6a420ec82c01fb9077ef25f40e",
       "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
       "reviewArtifactSha256": "884b7c334e8ec201e1cef239e668676b7bd93cc4122dbc0a0be8200fd7059c23",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "actionVisibleFrom": 0,
         "actionVisibleUntil": 7.209999999999999,
@@ -791,13 +581,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:cereal-box",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "707cfce57f06c2a672ecfb03a1ad28ccd530e2af2e94b4e1da0e26e7bf459d74",
       "mediaType": "video",
       "recordSha256": "d1b783ac3611983391b596551dbbd044ae713b880a906caae7f60efd91da48e2",
       "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
       "reviewArtifactSha256": "4069ec636df34e74f4001db293017199a493a2f1611cd8e0a17d6a44c50d47b5",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "actionVisibleFrom": 0,
         "actionVisibleUntil": 5.593,
@@ -864,13 +654,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:water-tap-still",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "ec071bb929c4510d572635e6a0595919ecccfa12dbbe1161f835df9f90086bef",
       "mediaType": "image",
       "recordSha256": "d302fb5969686256ac8814886d970dd88f1ac67595da8fd6b58bf2c289904366",
       "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
       "reviewArtifactSha256": "59970a56ebe9affdf0222c5eed0fc6f67b65c28bbad297953f220636f438e626",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "mustAvoidEvidence": [
           {
@@ -933,13 +723,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:water-tap",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "f9cd4cd6f2da6af5056795a17835cb58311827a9c61c2c8c803199a55bc1ee0a",
       "mediaType": "video",
       "recordSha256": "066a33ee87b99bba25a0c494e0c9923ab2a4c93d7af9c238616e6490700c15f4",
       "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
       "reviewArtifactSha256": "04417a882693c2af2632b932b2a481a867b6e5979821b2e341440c659285a0a4",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "actionVisibleFrom": 0,
         "actionVisibleUntil": 7.5899999999999945,
@@ -1006,13 +796,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:stacked-tuna-tins",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "c6bdc544ccb9624f4949268c2186bff854c8ed7241ee77cc271492f42c8f4993",
       "mediaType": "image",
       "recordSha256": "d302fb5969686256ac8814886d970dd88f1ac67595da8fd6b58bf2c289904366",
       "responseSchemaSha256": "050f2b8b09910012bb46d7b46dd079b68b3af460e04a84e80c1b6ae367b19f25",
       "reviewArtifactSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "mustAvoidEvidence": [
           {
@@ -1064,75 +854,6 @@
       "worklistEntrySha256": "4f7a07b0c1fdabd7773c40b0805b63bff6c1a9b10fabd06b6dfa9ee8ea2329b5"
     },
     {
-      "allocationId": "recap_shot001_stock",
-      "assetId": "water-tap-still",
-      "attestedReviewArtifactSha256": "59970a56ebe9affdf0222c5eed0fc6f67b65c28bbad297953f220636f438e626",
-      "attestedSourceSha256": "59970a56ebe9affdf0222c5eed0fc6f67b65c28bbad297953f220636f438e626",
-      "authoredBy": {
-        "model": "claude-sonnet-5",
-        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
-        "provider": "cc"
-      },
-      "candidateId": "fixture-local:water-tap-still",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
-      "candidateSha256": "355d83c89237311e27cfe2c2f5bddfe73312646cc426d44445c82602abaf921a",
-      "mediaType": "image",
-      "recordSha256": "cc9bdd9b9668f4971eaffac88d1d8101e3c09ace5c61387e6ea42037a32c2fb2",
-      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
-      "reviewArtifactSha256": "59970a56ebe9affdf0222c5eed0fc6f67b65c28bbad297953f220636f438e626",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
-      "selection": {
-        "mustAvoidEvidence": [
-          {
-            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows a kitchen faucet running water into a sink in a still frame.",
-            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
-            "verifiedAbsent": false
-          },
-          {
-            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows a kitchen faucet running water into a sink in a still frame.",
-            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
-            "verifiedAbsent": false
-          },
-          {
-            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a kitchen faucet running water into a sink in a still frame.",
-            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
-            "verifiedAbsent": true
-          },
-          {
-            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows a kitchen faucet running water into a sink in a still frame.",
-            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
-            "verifiedAbsent": false
-          }
-        ],
-        "mustShowEvidence": [
-          {
-            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows a kitchen faucet running water into a sink in a still frame.",
-            "requirement": "three products side by side"
-          },
-          {
-            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows a kitchen faucet running water into a sink in a still frame.",
-            "requirement": "truthful build1-documentary-news context connected to this beat"
-          },
-          {
-            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows a kitchen faucet running water into a sink in a still frame.",
-            "requirement": "clear editable 16:9 framing with no essential subject cropped"
-          }
-        ],
-        "reason": "Independent exact-byte inspection finds that this candidate does not establish the requested subject for recap_shot001_stock; it must not be selected as an exact substitute.",
-        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection shows a kitchen faucet running water into a sink in a still frame.",
-        "scorecard": {
-          "audienceFit": 4.5,
-          "editability": 8.5,
-          "quality": 8.4,
-          "semantic": 3.2,
-          "tone": 6.2
-        },
-        "verifiedContent": "Direct inspection shows a kitchen faucet running water into a sink in a still frame."
-      },
-      "sourceSha256": "59970a56ebe9affdf0222c5eed0fc6f67b65c28bbad297953f220636f438e626",
-      "worklistEntrySha256": "53417eef9e0a99223e04c7be16c12f59fd5bd8023aab2c74a48e9b6f19b8cf34"
-    },
-    {
       "allocationId": "material_lens_shot001_historical",
       "assetId": "source-note-03-material-detail",
       "attestedReviewArtifactSha256": "eaa5fd9a86f656fcbe5578e75f2d1f75bc90088bdf2c580003e5f1970259001c",
@@ -1143,13 +864,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:source-note-03-material-detail",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "2a1faca69be3dc7576efb5c231c98f3f0c80cabed3ae700ee84743a47993232a",
       "mediaType": "document",
       "recordSha256": "d6c8e5fe0a13526e0ff1bb2a09cb2d14bf544dc96d15f8e2bc4cac1355c8feb3",
       "responseSchemaSha256": "050f2b8b09910012bb46d7b46dd079b68b3af460e04a84e80c1b6ae367b19f25",
       "reviewArtifactSha256": "eaa5fd9a86f656fcbe5578e75f2d1f75bc90088bdf2c580003e5f1970259001c",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "mustAvoidEvidence": [
           {
@@ -1211,13 +932,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:source-note-02-material-lens",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "6170f59645167e80d99d2678cf15ec14dc3e23c9527146140b915ddca3effdb5",
       "mediaType": "document",
       "recordSha256": "d6c8e5fe0a13526e0ff1bb2a09cb2d14bf544dc96d15f8e2bc4cac1355c8feb3",
       "responseSchemaSha256": "050f2b8b09910012bb46d7b46dd079b68b3af460e04a84e80c1b6ae367b19f25",
       "reviewArtifactSha256": "a3ab5ea11a090f6f564250ea265b62abfa5b7daba14ef5b11d03c6352a33c119",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "mustAvoidEvidence": [
           {
@@ -1279,13 +1000,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:source-note-09-outro",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "7f43d029766068eaadfdfad2dd37ee447bb2e2e6bca9b0f637d036587f0a9fa7",
       "mediaType": "document",
       "recordSha256": "7507f22ba4aa25662c2a2f53ad8df73d59cfaca52e1320e98fe0eff48ecf275f",
       "responseSchemaSha256": "050f2b8b09910012bb46d7b46dd079b68b3af460e04a84e80c1b6ae367b19f25",
       "reviewArtifactSha256": "7ec0b92b3fc7aabfc3736f7529d4bcbb6a44b3b392c948e507becf25c9e5fce3",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "mustAvoidEvidence": [
           {
@@ -1347,13 +1068,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:a-bowl-of-breakfast",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "2e666808d02f86cdcf58564674753d594cbbebcb396d41a2bc26e921691d7e7e",
       "mediaType": "video",
       "recordSha256": "cc9bdd9b9668f4971eaffac88d1d8101e3c09ace5c61387e6ea42037a32c2fb2",
       "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
       "reviewArtifactSha256": "787f6bc33d89c23c439ea60938eb0761ec8df7485587f6ba2e96a57c7784b6f2",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "actionVisibleFrom": 0,
         "actionVisibleUntil": 6.85,
@@ -1410,75 +1131,6 @@
       "worklistEntrySha256": "65547c6ea3959a6c2d29da2bb4cf72ed3a7df7523ca18d30a311030c8747745b"
     },
     {
-      "allocationId": "packaging_detail_shot001_open-media",
-      "assetId": "shelf-wide",
-      "attestedReviewArtifactSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
-      "attestedSourceSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
-      "authoredBy": {
-        "model": "claude-sonnet-5",
-        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
-        "provider": "cc"
-      },
-      "candidateId": "fixture-local:shelf-wide",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
-      "candidateSha256": "a3e31dad2c2e25bd6fbf2ffb14052afd1a127cbc0fe84b2f208b864952357f52",
-      "mediaType": "image",
-      "recordSha256": "582a041b054ee8cd07b5e01d72e07043f873aeefe2937d0f679623a06d6c6735",
-      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
-      "reviewArtifactSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
-      "selection": {
-        "mustAvoidEvidence": [
-          {
-            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
-            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
-            "verifiedAbsent": false
-          },
-          {
-            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
-            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
-            "verifiedAbsent": false
-          },
-          {
-            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
-            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
-            "verifiedAbsent": true
-          },
-          {
-            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
-            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
-            "verifiedAbsent": false
-          }
-        ],
-        "mustShowEvidence": [
-          {
-            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
-            "requirement": "a breakfast cereal box standing on a supermarket shelf"
-          },
-          {
-            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
-            "requirement": "truthful build1-documentary-news context connected to this beat"
-          },
-          {
-            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
-            "requirement": "clear editable 16:9 framing with no essential subject cropped"
-          }
-        ],
-        "reason": "Independent exact-byte inspection finds that this candidate does not establish the requested subject for packaging_detail_shot001_open-media; it must not be selected as an exact substitute.",
-        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance.",
-        "scorecard": {
-          "audienceFit": 4.5,
-          "editability": 8.5,
-          "quality": 8.4,
-          "semantic": 3.2,
-          "tone": 6.2
-        },
-        "verifiedContent": "Direct inspection shows a broad supermarket aisle receding through the frame, with stocked shelves, overhead signs, and shoppers in the distance."
-      },
-      "sourceSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
-      "worklistEntrySha256": "7041a7c390811f44b99d8dd2b9473381f36bb12cd948f0b98035a4a73b96046d"
-    },
-    {
       "allocationId": "material_detail_shot001_open-media",
       "assetId": "tuna-tin",
       "attestedReviewArtifactSha256": "4ed984e8a18e2e13af3612b2b46928a901602a586eb29fe2a5191b4d24fbff9b",
@@ -1489,13 +1141,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:tuna-tin",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "230fdf806ea8254757d8b98bb9ab2be7fee412db5b78aae20b0e575cdb6034b5",
       "mediaType": "image",
       "recordSha256": "d302fb5969686256ac8814886d970dd88f1ac67595da8fd6b58bf2c289904366",
       "responseSchemaSha256": "050f2b8b09910012bb46d7b46dd079b68b3af460e04a84e80c1b6ae367b19f25",
       "reviewArtifactSha256": "4ed984e8a18e2e13af3612b2b46928a901602a586eb29fe2a5191b4d24fbff9b",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "mustAvoidEvidence": [
           {
@@ -1557,13 +1209,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:source-note-01-hook",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "ac326180fb659adc68a5e00428f7cbb2618f2812841a1dae8c01c47fbc4cc146",
       "mediaType": "document",
       "recordSha256": "d6c8e5fe0a13526e0ff1bb2a09cb2d14bf544dc96d15f8e2bc4cac1355c8feb3",
       "responseSchemaSha256": "050f2b8b09910012bb46d7b46dd079b68b3af460e04a84e80c1b6ae367b19f25",
       "reviewArtifactSha256": "a8541e6b98db600cbe67bd6d4590d70228958e83c10d4607ca44aa790dc7153e",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "mustAvoidEvidence": [
           {
@@ -1625,13 +1277,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:tuna-tins-video",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "85a07a78f1655a2b4734758c065c4823eb75c2883a4d2d7191a48beb953d868c",
       "mediaType": "video",
       "recordSha256": "d1b783ac3611983391b596551dbbd044ae713b880a906caae7f60efd91da48e2",
       "responseSchemaSha256": "d6f89c3258f47ea103f879d650d409e89213931c1e29df31e89eb8b42be57e30",
       "reviewArtifactSha256": "6298cac7d0ca931a4d52fe94810fcf9dbe4a0af3e707137beb6b28e3ea67d448",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "actionVisibleFrom": 0,
         "actionVisibleUntil": 5.593,
@@ -1697,13 +1349,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:cereal-box",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "97edb5cd4f464f644dcd52ef0211b900c8c53530641d4ee2d10af5b11fbece14",
       "mediaType": "video",
       "recordSha256": "9e2b380dd328ad77fb1a54b974218a7aa698cf9f348c8f6535b2a21415a36949",
       "responseSchemaSha256": "d6f89c3258f47ea103f879d650d409e89213931c1e29df31e89eb8b42be57e30",
       "reviewArtifactSha256": "4069ec636df34e74f4001db293017199a493a2f1611cd8e0a17d6a44c50d47b5",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "actionVisibleFrom": 0,
         "actionVisibleUntil": 7.959999999999999,
@@ -1769,13 +1421,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:water-tap",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "25fa63518a79b5971a51ead7f8e1d25d86c1a9adcb5e31b92d86b5823d48ccda",
       "mediaType": "video",
       "recordSha256": "8f6550d1fd34a0f6f7217eceae00c10615a78d6a420ec82c01fb9077ef25f40e",
       "responseSchemaSha256": "d6f89c3258f47ea103f879d650d409e89213931c1e29df31e89eb8b42be57e30",
       "reviewArtifactSha256": "04417a882693c2af2632b932b2a481a867b6e5979821b2e341440c659285a0a4",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "actionVisibleFrom": 0,
         "actionVisibleUntil": 7.209999999999999,
@@ -1832,215 +1484,6 @@
     },
     {
       "allocationId": "recap_shot001_stock",
-      "assetId": "three-products-side-by",
-      "attestedReviewArtifactSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
-      "attestedSourceSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
-      "authoredBy": {
-        "model": "claude-sonnet-5",
-        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
-        "provider": "cc"
-      },
-      "candidateId": "fixture-local:three-products-side-by",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
-      "candidateSha256": "6cefa4a5b4533b38bcb14d28a43931c90a73d16e02ce30be39e82e708eb3a1d1",
-      "mediaType": "image",
-      "recordSha256": "cc9bdd9b9668f4971eaffac88d1d8101e3c09ace5c61387e6ea42037a32c2fb2",
-      "responseSchemaSha256": "050f2b8b09910012bb46d7b46dd079b68b3af460e04a84e80c1b6ae367b19f25",
-      "reviewArtifactSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
-      "selection": {
-        "mustAvoidEvidence": [
-          {
-            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
-            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
-            "verifiedAbsent": true
-          },
-          {
-            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
-            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
-            "verifiedAbsent": true
-          },
-          {
-            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
-            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
-            "verifiedAbsent": true
-          },
-          {
-            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
-            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
-            "verifiedAbsent": true
-          }
-        ],
-        "mustShowEvidence": [
-          {
-            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
-            "requirement": "three products side by side"
-          },
-          {
-            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
-            "requirement": "truthful build1-documentary-news context connected to this beat"
-          },
-          {
-            "evidence": "The exact frozen bytes directly establish the required visual: Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background.",
-            "requirement": "clear editable 16:9 framing with no essential subject cropped"
-          }
-        ],
-        "reason": "Independent exact-byte inspection confirms that this candidate directly establishes the requested subject for recap_shot001_stock.",
-        "scorecard": {
-          "audienceFit": 8.4,
-          "editability": 8.5,
-          "quality": 8.4,
-          "semantic": 9.2,
-          "tone": 8.6
-        },
-        "verifiedContent": "Direct inspection shows three consumer-product bottles positioned side by side against a bright yellow background."
-      },
-      "sourceSha256": "3cbe3e4e32a35e6efd047990136a8e854c56041a7db961be9af38be28a2e0746",
-      "worklistEntrySha256": "9bdc6c43d46742687bdaa8920d969432fc6024f5959b8fcf59be6ff20aafc9c1"
-    },
-    {
-      "allocationId": "packaging_detail_shot001_open-media",
-      "assetId": "a-bowl-of-breakfast",
-      "attestedReviewArtifactSha256": "787f6bc33d89c23c439ea60938eb0761ec8df7485587f6ba2e96a57c7784b6f2",
-      "attestedSourceSha256": "c4b6b519f20427ecf8bfacb5b2761be1018b3bc225a91b2476e84bc45ac7d794",
-      "authoredBy": {
-        "model": "claude-sonnet-5",
-        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
-        "provider": "cc"
-      },
-      "candidateId": "fixture-local:a-bowl-of-breakfast",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
-      "candidateSha256": "0da3696fbca1b007ca16ef38f3bd333ad1125336c5f039c8b1204268a252e3b1",
-      "mediaType": "video",
-      "recordSha256": "582a041b054ee8cd07b5e01d72e07043f873aeefe2937d0f679623a06d6c6735",
-      "responseSchemaSha256": "d6f89c3258f47ea103f879d650d409e89213931c1e29df31e89eb8b42be57e30",
-      "reviewArtifactSha256": "787f6bc33d89c23c439ea60938eb0761ec8df7485587f6ba2e96a57c7784b6f2",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
-      "selection": {
-        "actionVisibleFrom": 0,
-        "actionVisibleUntil": 8.330000000000004,
-        "hasCameraMotion": true,
-        "mustAvoidEvidence": [
-          {
-            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
-            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
-            "verifiedAbsent": true
-          },
-          {
-            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
-            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
-            "verifiedAbsent": true
-          },
-          {
-            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
-            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
-            "verifiedAbsent": true
-          },
-          {
-            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
-            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
-            "verifiedAbsent": true
-          }
-        ],
-        "mustShowEvidence": [
-          {
-            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
-            "requirement": "a breakfast cereal box standing on a supermarket shelf"
-          },
-          {
-            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
-            "requirement": "truthful build1-documentary-news context connected to this beat"
-          },
-          {
-            "evidence": "The exact frozen bytes remain truthful synthetic retail context, but they do not establish the exact requested subject: Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred.",
-            "requirement": "clear editable 16:9 framing with no essential subject cropped"
-          }
-        ],
-        "reason": "Independent exact-byte inspection finds a truthful contextual substitute for packaging_detail_shot001_open-media; it does not add an unstated factual or historical claim.",
-        "scorecard": {
-          "action": 8.4,
-          "audienceFit": 8.4,
-          "editability": 8.5,
-          "quality": 8.4,
-          "semantic": 6.2,
-          "tone": 8.6
-        },
-        "verifiedContent": "Direct inspection of the ordered frames shows a white breakfast bowl and spoon with cereal being prepared; no health or nutrition claim is inferred."
-      },
-      "sourceSha256": "c4b6b519f20427ecf8bfacb5b2761be1018b3bc225a91b2476e84bc45ac7d794",
-      "worklistEntrySha256": "a37bd23af6c630cd35a648b11062451370097a319bc527816cc03e0cfc82af55"
-    },
-    {
-      "allocationId": "packaging_detail_shot001_open-media",
-      "assetId": "tuna-tin",
-      "attestedReviewArtifactSha256": "4ed984e8a18e2e13af3612b2b46928a901602a586eb29fe2a5191b4d24fbff9b",
-      "attestedSourceSha256": "4ed984e8a18e2e13af3612b2b46928a901602a586eb29fe2a5191b4d24fbff9b",
-      "authoredBy": {
-        "model": "claude-sonnet-5",
-        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
-        "provider": "cc"
-      },
-      "candidateId": "fixture-local:tuna-tin",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
-      "candidateSha256": "7691fb1aa7129d8818ff2d147700eab31d4cffae82b7107f895936a07b4ad7b8",
-      "mediaType": "image",
-      "recordSha256": "582a041b054ee8cd07b5e01d72e07043f873aeefe2937d0f679623a06d6c6735",
-      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
-      "reviewArtifactSha256": "4ed984e8a18e2e13af3612b2b46928a901602a586eb29fe2a5191b4d24fbff9b",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
-      "selection": {
-        "mustAvoidEvidence": [
-          {
-            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products.",
-            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
-            "verifiedAbsent": false
-          },
-          {
-            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products.",
-            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
-            "verifiedAbsent": false
-          },
-          {
-            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products.",
-            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
-            "verifiedAbsent": true
-          },
-          {
-            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products.",
-            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
-            "verifiedAbsent": false
-          }
-        ],
-        "mustShowEvidence": [
-          {
-            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products.",
-            "requirement": "a breakfast cereal box standing on a supermarket shelf"
-          },
-          {
-            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products.",
-            "requirement": "truthful build1-documentary-news context connected to this beat"
-          },
-          {
-            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products.",
-            "requirement": "clear editable 16:9 framing with no essential subject cropped"
-          }
-        ],
-        "reason": "Independent exact-byte inspection finds that this candidate does not establish the requested subject for packaging_detail_shot001_open-media; it must not be selected as an exact substitute.",
-        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products.",
-        "scorecard": {
-          "audienceFit": 4.5,
-          "editability": 8.5,
-          "quality": 8.4,
-          "semantic": 3.2,
-          "tone": 6.2
-        },
-        "verifiedContent": "Direct inspection shows a close shelf view of canned fish tins, including a single tuna tin among the products."
-      },
-      "sourceSha256": "4ed984e8a18e2e13af3612b2b46928a901602a586eb29fe2a5191b4d24fbff9b",
-      "worklistEntrySha256": "a3fac4c4e91d953fab62d89f65e6a7e97f9eed2a6c8246154c746f40555c0753"
-    },
-    {
-      "allocationId": "recap_shot001_stock",
       "assetId": "water-tap",
       "attestedReviewArtifactSha256": "04417a882693c2af2632b932b2a481a867b6e5979821b2e341440c659285a0a4",
       "attestedSourceSha256": "18178de045ba5e8d27e2e1281ee099ee5bd8b36a6e2419ee12bb9bc06ade44b8",
@@ -2050,13 +1493,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:water-tap",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "c4e7baad25cbe7ce5d394b8311b291adbcf87452408001fd373efb135dfc7ad9",
       "mediaType": "video",
       "recordSha256": "cc9bdd9b9668f4971eaffac88d1d8101e3c09ace5c61387e6ea42037a32c2fb2",
       "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
       "reviewArtifactSha256": "04417a882693c2af2632b932b2a481a867b6e5979821b2e341440c659285a0a4",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "actionVisibleFrom": 0,
         "actionVisibleUntil": 6.85,
@@ -2123,13 +1566,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:cereal-box",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "f609f2c24eaea8fac4f3fe0b6d5f5a53460222124f312c151180e0744c06937e",
       "mediaType": "video",
       "recordSha256": "cc9bdd9b9668f4971eaffac88d1d8101e3c09ace5c61387e6ea42037a32c2fb2",
       "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
       "reviewArtifactSha256": "4069ec636df34e74f4001db293017199a493a2f1611cd8e0a17d6a44c50d47b5",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "actionVisibleFrom": 0,
         "actionVisibleUntil": 6.85,
@@ -2196,13 +1639,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:a-bowl-of-breakfast",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "f3680f8a649e874e68b4cd9799686d450e722500ce3952ab59efe50c0c0aa0cc",
       "mediaType": "video",
       "recordSha256": "066a33ee87b99bba25a0c494e0c9923ab2a4c93d7af9c238616e6490700c15f4",
       "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
       "reviewArtifactSha256": "787f6bc33d89c23c439ea60938eb0761ec8df7485587f6ba2e96a57c7784b6f2",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "actionVisibleFrom": 0,
         "actionVisibleUntil": 7.5899999999999945,
@@ -2269,13 +1712,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:a-glass-filling-with",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "1217016e27c4a08d2324443e97d9815df7e8e2e31921a7152b6674c22f7ff23c",
       "mediaType": "video",
       "recordSha256": "066a33ee87b99bba25a0c494e0c9923ab2a4c93d7af9c238616e6490700c15f4",
       "responseSchemaSha256": "d6f89c3258f47ea103f879d650d409e89213931c1e29df31e89eb8b42be57e30",
       "reviewArtifactSha256": "884b7c334e8ec201e1cef239e668676b7bd93cc4122dbc0a0be8200fd7059c23",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "actionVisibleFrom": 0,
         "actionVisibleUntil": 7.5899999999999945,
@@ -2341,13 +1784,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:shelf-wide",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "9e610915a3279673080db0835038d4f6634841754d682ef61b0f504a993d0667",
       "mediaType": "image",
       "recordSha256": "62012b49da267998835973691e5f6036640ddb502259cf80e409025e930c7f0e",
       "responseSchemaSha256": "050f2b8b09910012bb46d7b46dd079b68b3af460e04a84e80c1b6ae367b19f25",
       "reviewArtifactSha256": "2becd8a54296362c6eb8f38f2927f7e650a09bc6215cfc0970574198aaba5928",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "mustAvoidEvidence": [
           {
@@ -2409,13 +1852,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:a-glass-filling-with",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "9c65f199969acf122d2e64fb8767ad4341dd7c3af0770118cb4e372d56cdc75a",
       "mediaType": "video",
       "recordSha256": "9e2b380dd328ad77fb1a54b974218a7aa698cf9f348c8f6535b2a21415a36949",
       "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
       "reviewArtifactSha256": "884b7c334e8ec201e1cef239e668676b7bd93cc4122dbc0a0be8200fd7059c23",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "actionVisibleFrom": 0,
         "actionVisibleUntil": 7.959999999999999,
@@ -2482,13 +1925,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:source-note-04-packaging-lens",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "a8016ff6b75c18eaf348c16398ccb5e9c5b1c02409bd6227fdfeea043c74f5df",
       "mediaType": "document",
       "recordSha256": "7507f22ba4aa25662c2a2f53ad8df73d59cfaca52e1320e98fe0eff48ecf275f",
       "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
       "reviewArtifactSha256": "9ccfe4480c841650bbff3939457fa15c1f96aa2db21e5ca60535d11cfd132b61",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "mustAvoidEvidence": [
           {
@@ -2551,13 +1994,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:stacked-tuna-tins",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "c6bdc544ccb9624f4949268c2186bff854c8ed7241ee77cc271492f42c8f4993",
       "mediaType": "image",
       "recordSha256": "632fd9b040c5becffbe885b5617c9e380aecc9f6469d62259f6cbad75c6e408e",
       "responseSchemaSha256": "050f2b8b09910012bb46d7b46dd079b68b3af460e04a84e80c1b6ae367b19f25",
       "reviewArtifactSha256": "bb7ec08c8640b747660c4ee0b1a5073554aac63aae832182adf71243e43a8933",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "mustAvoidEvidence": [
           {
@@ -2609,75 +2052,6 @@
       "worklistEntrySha256": "d6492e438588ffc582fccabfbbef97e47d06081bc372ea91ddc347b3e72eb325"
     },
     {
-      "allocationId": "packaging_detail_shot001_open-media",
-      "assetId": "a-shopping-trolley-being",
-      "attestedReviewArtifactSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
-      "attestedSourceSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
-      "authoredBy": {
-        "model": "claude-sonnet-5",
-        "promptSha256": "636f2b6269c263ee07b8029badb6fc80c745cf9ad339c50dd4e8cb403c3d1640",
-        "provider": "cc"
-      },
-      "candidateId": "fixture-local:a-shopping-trolley-being",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
-      "candidateSha256": "70a11c717f56441e8ee3b13975f0651dded56d458dd77b417dca572d26b226e8",
-      "mediaType": "image",
-      "recordSha256": "582a041b054ee8cd07b5e01d72e07043f873aeefe2937d0f679623a06d6c6735",
-      "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
-      "reviewArtifactSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
-      "selection": {
-        "mustAvoidEvidence": [
-          {
-            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
-            "exclusion": "an unrelated subject presented as if it were the named or thematic subject",
-            "verifiedAbsent": false
-          },
-          {
-            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
-            "exclusion": "a different named entity, event, product, place, or era presented as the one discussed",
-            "verifiedAbsent": false
-          },
-          {
-            "evidence": "Direct inspection found no such exclusion in the proposed synthetic use; the visible evidence is limited to: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
-            "exclusion": "fabricated, hallucinated, or unreadable text presented as evidence",
-            "verifiedAbsent": true
-          },
-          {
-            "evidence": "Direct inspection found a subject mismatch in these exact bytes: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
-            "exclusion": "misleading context that implies a fact, location, date, identity, or action the source does not establish",
-            "verifiedAbsent": false
-          }
-        ],
-        "mustShowEvidence": [
-          {
-            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
-            "requirement": "a breakfast cereal box standing on a supermarket shelf"
-          },
-          {
-            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
-            "requirement": "truthful build1-documentary-news context connected to this beat"
-          },
-          {
-            "evidence": "The exact frozen bytes do not establish this requirement; direct inspection instead found: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
-            "requirement": "clear editable 16:9 framing with no essential subject cropped"
-          }
-        ],
-        "reason": "Independent exact-byte inspection finds that this candidate does not establish the requested subject for packaging_detail_shot001_open-media; it must not be selected as an exact substitute.",
-        "relevanceOverride": "Independent inspection of the exact bytes resolves the lexical warning: Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle.",
-        "scorecard": {
-          "audienceFit": 4.5,
-          "editability": 8.5,
-          "quality": 8.4,
-          "semantic": 3.2,
-          "tone": 6.2
-        },
-        "verifiedContent": "Direct inspection shows a person in a red vest pushing a shopping trolley loaded with red baskets through a supermarket aisle."
-      },
-      "sourceSha256": "295a342da6bbc5fb6f04a68c143012a1390d2e5261f9cb01894c5d6b443a7197",
-      "worklistEntrySha256": "ea2453afbe6b3d12bafbb411028a93cc9afcd8842ad528762ff7bd5c58b800d1"
-    },
-    {
       "allocationId": "hook_shot001_stock",
       "assetId": "a-bowl-of-breakfast",
       "attestedReviewArtifactSha256": "787f6bc33d89c23c439ea60938eb0761ec8df7485587f6ba2e96a57c7784b6f2",
@@ -2688,13 +2062,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:a-bowl-of-breakfast",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "b6121f4927bc0532364247f4f48b3961297f56173b9bedab9438d772e6515a65",
       "mediaType": "video",
       "recordSha256": "d1b783ac3611983391b596551dbbd044ae713b880a906caae7f60efd91da48e2",
       "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
       "reviewArtifactSha256": "787f6bc33d89c23c439ea60938eb0761ec8df7485587f6ba2e96a57c7784b6f2",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "actionVisibleFrom": 0,
         "actionVisibleUntil": 5.593,
@@ -2761,13 +2135,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:tuna-tins-video",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "a13268a765990f8722f3bb9913cf5935f8489add52fcd2f45f3551ec069dd12f",
       "mediaType": "video",
       "recordSha256": "cc9bdd9b9668f4971eaffac88d1d8101e3c09ace5c61387e6ea42037a32c2fb2",
       "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
       "reviewArtifactSha256": "6298cac7d0ca931a4d52fe94810fcf9dbe4a0af3e707137beb6b28e3ea67d448",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "actionVisibleFrom": 0,
         "actionVisibleUntil": 6.85,
@@ -2834,13 +2208,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:tuna-tins-video",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "112ea75be6627815e1f2b94e7e5c9ce909377594312f34b93256790eb9c5f0cd",
       "mediaType": "video",
       "recordSha256": "066a33ee87b99bba25a0c494e0c9923ab2a4c93d7af9c238616e6490700c15f4",
       "responseSchemaSha256": "962358b3472700e900eabbd997e4cf544e0678a0b7e19fd23195717493911842",
       "reviewArtifactSha256": "6298cac7d0ca931a4d52fe94810fcf9dbe4a0af3e707137beb6b28e3ea67d448",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "actionVisibleFrom": 0,
         "actionVisibleUntil": 7.5899999999999945,
@@ -2907,13 +2281,13 @@
         "provider": "cc"
       },
       "candidateId": "fixture-local:source-note-05-packaging-detail",
-      "candidateProducerRunId": "66ff72be-b2ef-410f-82dc-12043471ae1d",
+      "candidateProducerRunId": "371582f0-d6cd-49a9-8857-1ff8fde8f201",
       "candidateSha256": "7c678f3f337b36052b6522e2ab282e33f018693c39ece5371623c66d34cf53a3",
       "mediaType": "document",
       "recordSha256": "7507f22ba4aa25662c2a2f53ad8df73d59cfaca52e1320e98fe0eff48ecf275f",
       "responseSchemaSha256": "087bfbd786aeb5c855dcd62c62f58c0066cef460c4866a8500274f8dee4b73ea",
       "reviewArtifactSha256": "4c494a12269d156b869e184d0cda94a31f116004dd43c4e450ec9f26ba0c16ee",
-      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-7f7b0574bdd1a42d1951",
+      "reviewerRunId": "cc-claude-sonnet-5-build1-fixture-da8c57522762708bb9a0",
       "selection": {
         "mustAvoidEvidence": [
           {
