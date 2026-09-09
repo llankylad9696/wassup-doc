@@ -264,6 +264,46 @@ const writeStore = (root, episode, jobId, orders) => {
   fs.rmSync(root, {recursive: true, force: true});
 }
 
+// Resume inspection must use the canonical execution map even when a caller's
+// boundary snapshot is stage-limited.  Otherwise a completed S17 residual
+// producer can be reused without its generated manifest and the next bind step
+// fails downstream with a misleading "manifest missing" error.
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "workflow-resume-s17-canonical-map-"));
+  const episode = "EP902";
+  const jobId = "workflow-resume-s17-canonical-map";
+  const canonicalMap = {
+    stages: [
+      {id: "S16", requires: [], outerSupervisor: {workflow: [{id: "apply-selection", kind: "deterministic-producer", packageScript: "fixture:apply", args: [], artifact: "build/applied.json"}]}},
+      {id: "S17", requires: ["S16"], persistentSupervisor: {workflow: [{
+        id: "execute-terminal-residuals",
+        kind: "remote-producer-if-needed",
+        packageScript: "image:generate:residuals",
+        args: ["--episode", "EP###", "--plan", "build/generated_residual_plan.json", "--attestation", "assets/history/_review/terminal_miss_attestation.json"],
+      }]}},
+    ],
+  };
+  try {
+    write(root, "production/EXECUTION_MAP.json", `${JSON.stringify(canonicalMap, null, 2)}\n`);
+    const order = makeOrder({
+      episode,
+      id: "WO-S17-EXECUTE",
+      stage: "S17",
+      stepId: "execute-terminal-residuals",
+      packageScript: "image:generate:residuals",
+      args: ["--episode", "EP###", "--plan", "build/generated_residual_plan.json", "--attestation", "assets/history/_review/terminal_miss_attestation.json"],
+    });
+    writeStore(root, episode, jobId, {[order.id]: order});
+    // Deliberately omit S17 from the snapshot to model a stage-limited boundary.
+    const snapshot = {job: {episode, jobId}, map: {stages: [canonicalMap.stages[0]]}};
+    const inspected = reconcileWorkflowResumeCursor({root, snapshot, mutate: false});
+    assert.deepEqual(inspected.invalidated, [order.id], "canonical map catches a missing S17 generated manifest despite a stage-limited snapshot");
+    assert.deepEqual(inspected.cascaded, []);
+  } finally {
+    fs.rmSync(root, {recursive: true, force: true});
+  }
+}
+
 // Branch-aware invalidation: S19 and S20 are independent parents of S21. Drifting S19 must replay
 // S21 and its descendants while preserving the still-valid S20 branch.
 {

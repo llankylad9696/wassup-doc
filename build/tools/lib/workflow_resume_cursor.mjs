@@ -557,9 +557,14 @@ function processStore({root, store, map, episode, mutate}) {
 }
 
 function loadMap(root, snapshot) {
-  if (snapshot?.map?.stages) return snapshot.map;
   const file = path.join(root, "production", "EXECUTION_MAP.json");
-  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
+  // The on-disk execution map is the canonical workflow contract.  A boundary
+  // snapshot is allowed as a fixture/fallback, but must not shadow the current
+  // map: supervisors may expose a stage-limited snapshot during resume, and
+  // using it here can silently skip a completed downstream producer (notably
+  // S17's generated-residual output guard).
+  if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, "utf8"));
+  return snapshot?.map?.stages ? snapshot.map : null;
 }
 
 function contextFor({root, supervisor, snapshot}) {
