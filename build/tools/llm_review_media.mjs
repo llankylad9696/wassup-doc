@@ -883,6 +883,57 @@ if (!EXACT_SUCCESSOR_BOUNDARY && !VERIFIER_REPAIR_ONLY_ARG && FRONTIER_ONLY && f
   } catch { /* malformed/stale action rows remain inert */ }
 }
 
+// The hermetic Build-1 fixture may be the first consumer of an exact continuation, before a
+// provider dispatch-summary artifact exists.  Materialize that summary from the already
+// hash-bound frontier marker so the normal --frontier reviewer can establish its exact scope.
+// This is intentionally qualification-only and refuses to overwrite a present summary whose
+// identity does not match the current episode/batch/recovery marker.
+function ensureQualificationExactDispatchSummary() {
+  if (!QUALIFICATION_FIXTURE_REVIEW_CONTEXT || !FRONTIER_ONLY || !exactFrontierPairs.length) return null;
+  const marker = exactFrontierMarker || {};
+  const recoveryId = String(marker.recoveryId || "").trim();
+  const frontierDigest = String(marker.frontierDigest || "").trim().toLowerCase();
+  if (!recoveryId || !/^[a-f0-9]{64}$/i.test(frontierDigest)) return null;
+  const summaryFile = S15_DISPATCH_SUMMARY_FILE;
+  if (fs.existsSync(summaryFile)) {
+    try {
+      const existing = read(summaryFile);
+      if (existing?.status === "read-only-plan" && existing?.episode === EP && existing?.stage === "S15" &&
+          existing?.batchHash === sheet.batchHash && existing?.recoveryId === recoveryId &&
+          String(existing?.frontierDigest || "").toLowerCase() === frontierDigest && Array.isArray(existing?.units)) return existing;
+    } catch { /* a malformed pre-existing summary remains a typed failure below */ }
+    return null;
+  }
+  const units = [];
+  for (const pair of exactFrontierPairs) {
+    const allocationId = String(pair?.allocationId || pair?.name || "").trim();
+    const candidateId = String(pair?.candidateId || "").trim();
+    const record = sheet.items?.[allocationId];
+    const candidate = record?.candidates?.find(row => String(row?.id || "") === candidateId);
+    const artifactPath = candidate?.mediaType === "video" ? candidate?.localStrip : candidate?.mediaType === "audio" ? candidate?.localWaveform : candidate?.localPreview;
+    const artifactFile = artifactPath ? path.resolve(ROOT, String(artifactPath).replaceAll("\\", "/")) : null;
+    if (!allocationId || !candidateId || !record || !candidate || !artifactFile || !fs.existsSync(artifactFile) || !fs.statSync(artifactFile).isFile()) return null;
+    const artifactHash = String(candidate.reviewEvidence?.artifactSha256 || "").toLowerCase();
+    if (!/^[a-f0-9]{64}$/.test(artifactHash) || sha256File(artifactFile).toLowerCase() !== artifactHash) return null;
+    const isTemporal = String(candidate.mediaType || record.mediaType || "").toLowerCase() === "video" && effectiveActionRequirement(record)?.mode === "required";
+    units.push({
+      allocationIds: [allocationId], allocationId, candidateId,
+      sourceWorkId: String(pair?.sourceWorkId || ""), artifactHash,
+      reviewContract: String(pair?.reviewContract || "media-review-v4"),
+      capability: isTemporal ? "temporal-video-review" : "image-semantic",
+      modality: isTemporal ? "video" : "image",
+    });
+  }
+  const unique = new Set(units.map(unit => `${unit.allocationId}\u0000${unit.candidateId}`));
+  if (!units.length || unique.size !== units.length) return null;
+  const summary = {schemaVersion: 1, kind: "s15-exact-dispatch-summary", status: "read-only-plan", episode: EP, stage: "S15", batchHash: sheet.batchHash, recoveryId, frontierDigest, transmissionOpened: false, providerCalls: 0, networkRequests: 0, adaptiveWidening: false, broadReplayForbidden: true, units};
+  fs.mkdirSync(path.dirname(summaryFile), {recursive: true});
+  const temp = `${summaryFile}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(summary, null, 2)}\n`);
+  try { fs.renameSync(temp, summaryFile); } catch (error) { try { fs.rmSync(temp, {force: true}); } catch {} throw error; }
+  return summary;
+}
+
 // REVIEWER IDENTITY IS RECORDED, NOT ASSUMED (2026-08-07). verify_media_review.mjs proves ITS own
 // stage is separate from candidate production, but the stage that actually drafts these verdicts --
 // this one -- recorded only a role string. "independent-media-critic" is a claim; without the run id
@@ -1542,7 +1593,7 @@ if (FRONTIER_ONLY) {
     ? restoredResidualExecution.summary
     : EXACT_SUCCESSOR_BOUNDARY
     ? {status: "read-only-plan", episode: EP, stage: "S15", batchHash: sheet.batchHash, units: exactFrontierPairs.map(pair => ({allocationIds: [pair.allocationId], allocationId: pair.allocationId, candidateId: pair.candidateId, sourceWorkId: pair.sourceWorkId, artifactHash: pair.artifactHash, reviewContract: pair.reviewContract, capability: "image-semantic", modality: "image"}))}
-    : readS15DispatchSummary();
+    : (readS15DispatchSummary() || ensureQualificationExactDispatchSummary());
   const marker = exactFrontierMarker;
   exactReviewScope = RESTORED_RESIDUAL_MODE
     ? (() => {

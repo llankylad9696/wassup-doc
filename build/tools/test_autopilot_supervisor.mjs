@@ -1701,6 +1701,7 @@ assert.match(supervisorSource, /rebindExactS15SummarySeal/, "activated exact S15
 assert.match(supervisorSource, /exact-s15-summary-seal-refresh-failed/, "summary seal drift remains a typed fail-closed boundary");
 assert.match(supervisorSource, /terminalRecoveryProgress: \{stage: "S15", activatedAt: this\.timestamp\(\), manifestPath: checked\.manifestPath,/, "activated exact S15 progress persists its current manifest path for restart identity");
 assert.match(supervisorSource, /terminalRecoveryHistory: history/, "summary rebind preserves the stale receipt before updating current identity");
+assert.match(reviewSource, /ensureQualificationExactDispatchSummary/, "hermetic qualification can seal an unsealed exact frontier before --frontier review without widening real continuations");
   fs.rmSync(r, {recursive: true, force: true});
 }
 // A legacy S15 claim-ceiling failure may be bridged only when the exact current
