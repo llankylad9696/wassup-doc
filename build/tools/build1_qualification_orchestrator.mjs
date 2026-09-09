@@ -783,7 +783,13 @@ export function createGitQualificationWorkspace({ root = ROOT, head, runId, phas
     const cleanup = removed.status === 0 ? "" : `; cleanup also failed: ${String(removed.stderr || removed.stdout || removed.error?.message || "unknown error").trim()}`;
     throw new Error(`${error.message}${cleanup}`);
   }
-  const dataDir = path.join(workspaceRoot, ".qualification-data", safeName(runId));
+  // Keep the isolated shared-data path short enough for Windows SQLite. The checkout path already
+  // carries the full campaign/run identity; duplicating that long identity beneath the checkout
+  // can push ledger.sqlite3 past MAX_PATH and turns a healthy cache miss into "unable to open
+  // database file" during a fresh-process restart. A per-run digest preserves isolation without
+  // copying the long run id into every path component.
+  const dataKey = crypto.createHash("sha256").update(String(runId)).digest("hex").slice(0, 16);
+  const dataDir = path.join(os.tmpdir(), "wdb1-data", dataKey, String(index));
   fs.mkdirSync(dataDir, { recursive: true });
   let cleaned = false;
   return {
@@ -800,6 +806,7 @@ export function createGitQualificationWorkspace({ root = ROOT, head, runId, phas
         spawnSync("git", qualificationGitArgs(["worktree", "prune"]), { cwd: root, encoding: "utf8", windowsHide: true, shell: false });
         throw new Error(`cannot remove qualification worktree ${workspaceRoot}: ${String(removed.stderr || removed.stdout || removed.error?.message || "unknown error").trim()}`);
       }
+      fs.rmSync(dataDir, { recursive: true, force: true });
     },
   };
 }
