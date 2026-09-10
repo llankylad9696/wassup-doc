@@ -232,7 +232,10 @@ function validateBeats(doc, stage) {
     if(!["single-hold","subcuts","rapid-montage","breathing-hold"].includes(decision.cutStrategy))errs.push(`pacing ${decision.beatId}: invalid cutStrategy`);
     if(!hasSubstance(decision.rationale,30))errs.push(`pacing ${decision.beatId}: substantive cut/pacing rationale required`);
     const range=pacingPolicy.shotRangesSec[decision.pacingClass]||[0,0],factor=pacingPolicy.densityAdjustment[decision.informationDensity]||1,min=range[0]*factor,max=range[1]*factor;
-    if(!(typeof decision.plannedShotSec==="number"&&decision.plannedShotSec>=min-0.05&&decision.plannedShotSec<=max+0.05))errs.push(`pacing ${decision.beatId}: plannedShotSec ${decision.plannedShotSec} outside adaptive ${min.toFixed(2)}-${max.toFixed(2)}s range`);
+    // Compare against a rounded tolerance boundary so a value exactly on the
+    // advertised edge is not rejected by binary floating-point representation.
+    const toleranceUpper = Number((max + 0.05).toFixed(2));
+    if(!(typeof decision.plannedShotSec==="number"&&decision.plannedShotSec>=min-0.05&&decision.plannedShotSec<=toleranceUpper))errs.push(`pacing ${decision.beatId}: plannedShotSec ${decision.plannedShotSec} outside adaptive ${min.toFixed(2)}-${max.toFixed(2)}s range`);
   }
   const durationSec=Number(doc.durationSec),continuity=Number(pacingPolicy.timeline.continuityToleranceSec||0.05);
   if(!Number.isFinite(durationSec)||durationSec<=0)errs.push(`${stage}: durationSec must be the positive transcript-bound episode duration`);

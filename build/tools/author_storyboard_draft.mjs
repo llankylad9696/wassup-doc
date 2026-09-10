@@ -213,7 +213,16 @@ function fitPacing(span, naturalClass) {
     for (const density of densities) {
       const factor = densityAdj[density];
       const min = range[0] * factor, max = range[1] * factor;
-      if (span >= min - 0.05 && span <= max + 0.05) return { pacingClass: cls, informationDensity: density, plannedShotSec: Number(span.toFixed(2)) };
+      if (span >= min - 0.05 && span <= max + 0.05) return {
+        pacingClass: cls,
+        informationDensity: density,
+        // Keep the emitted plan inside the declared adaptive range even when the
+        // transcript span lands on the tolerated upper edge.  Without the clamp,
+        // 6.65 (for a 6.60s max) can survive rounding here and then fail the same
+        // boundary in storyboard.mjs because 6.60 + 0.05 is represented slightly
+        // below 6.65 in IEEE-754 arithmetic.
+        plannedShotSec: Number(Math.min(span, max).toFixed(2)),
+      };
     }
   }
   const range = shotRanges[naturalClass] || [1, 3];
