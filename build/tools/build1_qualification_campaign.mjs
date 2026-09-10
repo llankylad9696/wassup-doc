@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { validateClose } from "./lib/delivery_integrity.mjs";
 import { isFixtureEpisode } from "./lib/fixture_episode.mjs";
+import { validateBuild1QualificationScenarioMedia } from "./lib/build1_qualification_scenario_guard.mjs";
 
 const ROOT = process.cwd();
 const CAMPAIGN_FILE = "BUILD1_QUALIFICATION_CAMPAIGN.json";
@@ -283,6 +284,10 @@ export function resolveQualificationPreflightContext({ root = ROOT, env = proces
     throw new Error("Build-1 qualification seed receipt compatibility hashes disagree with the canonical bindings");
   }
   const scenario = readJson(scenarioBinding.absolute);
+  const scenarioMedia = validateBuild1QualificationScenarioMedia({narration: scenario.narration, media: scenario.media});
+  if (!scenarioMedia.ok) {
+    throw new Error(`Build-1 qualification scenario media contract is invalid: ${scenarioMedia.errors.join("; ")}`);
+  }
   const profileDescriptor = readJson(profileSourceBinding.absolute);
   const identityMatches = doc => doc?.campaignId === campaignId && doc?.campaignEpisodeId === episodeId &&
     doc?.context === row.context && doc?.profile === row.profile;

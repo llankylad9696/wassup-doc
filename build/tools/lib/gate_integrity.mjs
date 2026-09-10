@@ -237,6 +237,7 @@ export const GATE_FILES_HARDCODED = [
   // the reserved fixture campaign. The campaign identity/guard, synthetic-authority reducer and its
   // regression are therefore trust-bearing control-plane code, not ordinary fixture producers.
   "build/tools/build1_qualification_campaign.mjs",
+  "build/tools/lib/build1_qualification_scenario_guard.mjs",
   "build/tools/lib/no_network_guard.cjs",
   // The Phase-1 orchestrator decides which exact commit is executed, installs the approved gate
   // baseline into isolated worktrees, injects the canonical restart/fault schedule, and proves

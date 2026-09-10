@@ -31,6 +31,44 @@ import { build1QualificationFixtureReview, build1QualificationFixtureReviewNoEgr
 import {materializationFollowupWorkflowToken, sealQualificationMaterializationFollowup} from "./lib/autopilot_supervisor.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {readS15MaterializationFollowupDispatch} from "./lib/s15_materialization_followup_dispatch.mjs";
+import {validateBuild1QualificationScenarioMedia} from "./lib/build1_qualification_scenario_guard.mjs";
+
+{
+  const beats = [
+    {id: "hook", role: "hook", text: "a hand reaches for a shelf", visualAnchors: ["shelf"], queryFamilies: ["shelf"]},
+    {id: "detail", role: "item-detail", text: "the package is shown", visualAnchors: ["package"], queryFamilies: ["package"]},
+  ];
+  const valid = validateBuild1QualificationScenarioMedia({narration: beats, media: [
+    {id: "shelf-still", kind: "image", for: "hook", subject: "shelf"},
+    {id: "package-clip", kind: "video", for: "detail", subject: "package"},
+  ]});
+  assert.equal(valid.ok, true, "valid authored image/video rows must pass the structural guard");
+  assert.equal(valid.checkedRows, 2);
+
+  const hookOnly = validateBuild1QualificationScenarioMedia({narration: beats, media: undefined});
+  assert.equal(hookOnly.ok, true, "a hook/image-only scenario with no authored media row remains valid");
+
+  const actionWordingOnly = validateBuild1QualificationScenarioMedia({
+    narration: [{id: "action", text: "a hand lifts the package", visualAnchors: ["package"]}],
+    media: undefined,
+  });
+  assert.equal(actionWordingOnly.ok, true, "lexical action wording without an authored marker must not invent a media requirement");
+
+  const unknownFor = validateBuild1QualificationScenarioMedia({narration: beats, media: [
+    {id: "orphan", kind: "image", for: "missing-beat", subject: "shelf"},
+  ]});
+  assert.equal(unknownFor.ok, false);
+  assert.match(unknownFor.errors.join("\n"), /unknown scenario beat/);
+
+  const malformed = validateBuild1QualificationScenarioMedia({narration: beats, media: [
+    {id: "duplicate", kind: "image", for: "hook", subject: "shelf"},
+    {id: "duplicate", kind: "audio", for: "detail", subject: ""},
+  ]});
+  assert.equal(malformed.ok, false);
+  assert.match(malformed.errors.join("\n"), /duplicates duplicate/);
+  assert.match(malformed.errors.join("\n"), /kind must be one of image or video/);
+  assert.match(malformed.errors.join("\n"), /subject must be a non-empty string/);
+}
 
 {
   const preflightFile = path.join(process.cwd(), "build", "tools", "preflight.mjs");
@@ -349,9 +387,13 @@ assert.throws(() => validateCampaign({ ...campaign, episodes: campaign.episodes.
         context: row.context,
         profile: row.profile,
         id: `preflight-scenario-${index + 1}`,
-        narration: [{ text: `synthetic preflight script for row ${index + 1}` }],
+        narration: [{ id: "hook", text: `synthetic preflight script for row ${index + 1}` }],
         items: [{ n: 1, name: `synthetic display label ${index + 1}`, cue: `synthetic cue ${index + 1}` }],
-        media: [{id:"a"},{id:"b"},{id:"c"}],
+        media: [
+          {id:"a", kind:"image", for:"hook", subject:"synthetic hook"},
+          {id:"b", kind:"image", for:"hook", subject:"synthetic hook detail"},
+          {id:"c", kind:"video", for:"hook", subject:"synthetic hook motion"},
+        ],
       };
       const scenarioFile = write(row.scenario, scenario);
       const scenarioHash = hashFile(scenarioFile);
