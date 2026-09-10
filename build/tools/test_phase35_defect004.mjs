@@ -11,6 +11,7 @@ import {AutopilotSupervisor} from "./lib/autopilot_supervisor.mjs";
 import {renameWithRetry,verifyInvocationLedger} from "./lib/invocation_log.mjs";
 import {resolveRecovery,RecoveryState} from "./lib/recovery_resolver.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
+import {workflowStepCheckpointState} from "./lib/workflow_resume_cursor.mjs";
 import {createAutopilotExecutor} from "./autopilot.mjs";
 import {buildResidualCommands,runResiduals,materializeResidualPackets} from "./run_generated_residuals.mjs";
 const sourceRoot=path.resolve(import.meta.dirname,"../.."),root=fs.mkdtempSync(path.join(os.tmpdir(),"phase35-d004-real-"));
@@ -39,7 +40,42 @@ const fixturePlanSha=crypto.createHash("sha256").update(fs.readFileSync(path.joi
 const fixtureCandidates={schemaVersion:1,episode:"EP777",producerAgent:"fixture",producerRunId:"fixture",plan:"build/media_plan.json",planSha256:fixturePlanSha,items:{}};
 fixtureCandidates.batchHash=computeBatchHash(fixtureCandidates);
 write("assets/history/_review/candidates.json",fixtureCandidates);
-let position=0;const packages=[],tasks=[];const executor={startup:()=>({ok:true}),resolve:()=>position<stages.length?stages[position]:map.stages.find(s=>s.id==="S19"),runPackage:({stage,step,script,args})=>{packages.push({stage:stage.id,step:step.id,script,args});if(stage.persistentSupervisor.workflow.filter(x=>x.packageScript).at(-1)?.id===step.id)position++;return{ok:true};}};const reasoningAdapter={run:t=>{tasks.push(t);for(const f of t.allowedArtifacts)write(f,{episode:t.episode});return{ok:true};}};const supervisor=new AutopilotSupervisor({root,executor,reasoningAdapter});for(const stage of stages)assert.equal(supervisor.run().status,"progressed",stage.id);assert.equal(position,stages.length);for(const stage of stages)for(const step of stage.persistentSupervisor.workflow.filter(x=>x.packageScript))assert(packages.some(x=>x.stage===stage.id&&x.step===step.id));
+// Keep the fake package executor honest at the same postcondition boundary as a real package:
+// every declared/argument/static output is materialized before the supervisor records success.
+// The output contract itself remains production-owned; this fixture only supplies deterministic
+// temporary files/directories so the test can exercise the supervisor without running providers.
+const fixtureOutputKind=({step,relative}={})=>{
+  const rawValues=[step?.artifact,...(Array.isArray(step?.artifacts)?step.artifacts:[])].filter(Boolean).map(value=>String(value).replaceAll("\\","/"));
+  const rawArgs=Array.isArray(step?.args)?step.args.map(value=>String(value).replaceAll("\\","/")):[];
+  for(let index=0;index<rawArgs.length-1;index++){
+    if(!["--out","--output","--output-dir","--output_dir","--emit-editorial-scaffold"].includes(rawArgs[index]))continue;
+    const raw=rawArgs[index+1];
+    if(raw.replaceAll("EP###","EP777").replaceAll("\\","/").replace(/\/$/,"")===relative)return raw.endsWith("/")||/output[-_]dir/i.test(rawArgs[index]);
+  }
+  const raw=rawValues.find(value=>value.replaceAll("EP###","EP777").replaceAll("\\","/").replace(/\/$/,"")===relative);
+  if(raw)return raw.endsWith("/")||!/[.]\w{1,12}$/.test(raw);
+  return !/[.]\w{1,12}$/.test(relative);
+};
+const materializeFixtureWorkflowOutputs=({stage,step,script,episode="EP777"}={})=>{
+  const order={id:`fixture-output-${stage?.id||"stage"}-${step?.id||"step"}`,inputs:{packageScript:script,args:step?.args||[]}};
+  const materialize=(relative)=>{
+    const absolute=path.join(root,...String(relative).split("/"));
+    if(fixtureOutputKind({step,relative}))fs.mkdirSync(absolute,{recursive:true});
+    else{fs.mkdirSync(path.dirname(absolute),{recursive:true});if(!fs.existsSync(absolute))fs.writeFileSync(absolute,`${JSON.stringify({episode,fixture:true,path:relative})}\n`);}
+  };
+  let state=workflowStepCheckpointState({root,stage,step,order,episode,requireOutputBinding:false});
+  for(let attempt=0;!state.ok&&attempt<2;attempt++){
+    const missing=/^workflow producer output is missing: (.+)$/.exec(String(state.reason||""));
+    if(!missing)throw new Error(`fixture package output contract could not be resolved: ${state.reason||"unknown failure"}`);
+    for(const relative of missing[1].split(/,\s*/))materialize(relative);
+    state=workflowStepCheckpointState({root,stage,step,order,episode,requireOutputBinding:false});
+  }
+  if(!state.ok)throw new Error(`fixture package output contract remains unsatisfied: ${state.reason||"unknown failure"}`);
+  for(const relative of state.checkpoint.outputPaths||[])materialize(relative);
+  const final=workflowStepCheckpointState({root,stage,step,order,episode,requireOutputBinding:false});
+  if(!final.ok)throw new Error(`fixture package output contract failed after materialization: ${final.reason||"unknown failure"}`);
+};
+let position=0;const packages=[],tasks=[];const executor={startup:()=>({ok:true}),resolve:()=>position<stages.length?stages[position]:map.stages.find(s=>s.id==="S19"),runPackage:({stage,step,script,args})=>{packages.push({stage:stage.id,step:step.id,script,args});materializeFixtureWorkflowOutputs({stage,step,script});if(stage.persistentSupervisor.workflow.filter(x=>x.packageScript).at(-1)?.id===step.id)position++;return{ok:true};}};const reasoningAdapter={run:t=>{tasks.push(t);for(const f of t.allowedArtifacts)write(f,{episode:t.episode});return{ok:true};}};const supervisor=new AutopilotSupervisor({root,executor,reasoningAdapter});for(const stage of stages)assert.equal(supervisor.run().status,"progressed",stage.id);assert.equal(position,stages.length);for(const stage of stages)for(const step of stage.persistentSupervisor.workflow.filter(x=>x.packageScript))assert(packages.some(x=>x.stage===stage.id&&x.step===step.id));
 const s11Packages=packages.filter(x=>x.stage==="S11");assert.deepEqual(s11Packages.map(x=>x.step),["draft-independent-library-review","verify-independent-library-review"],"S11 uses the deterministic author then verifier chain");assert.deepEqual(s11Packages.map(x=>x.script),["media:library:author-review","media:library-review"],"S11 package routes remain canonical");assert.equal(tasks.some(t=>t.stage==="S11"),false,"S11 deterministic review does not dispatch an LLM task");
 // S17-specific replacement: Codex only, stable packets, no duplicate paid commands.
 write("build/config/generated_image_profile.json",{schemaVersion:1,modelFamily:"gpt-image-2",routes:{"codex-in-house":{provider:"gpt-image-2-codex"}},quality:"high",target:{aspectRatio:"16:9",width:1920,height:1080},disclosure:{required:false}});const residuals=["b001","b002"].map((beatId,n)=>({allocationId:`a${n}`,beatId,prompt:`A substantive ${beatId} documentary reconstruction with named product, factual constraints, natural light, coherent geometry, and full-frame composition.`,intendedUse:beatId,factualConstraints:["fact"],sourceNotes:["source"],priorMissEvidence:[{provider:"library",outcome:"zero",evidenceFile:"evidence/one.json"}]}));write("evidence/one.json",{ok:true});write("build/generated_residual_plan.json",{schemaVersion:1,episode:"EP777",preparedAt:"2026-01-01T00:00:00.000Z",preparedBy:"fixture",residuals});write("assets/history/_review/terminal_miss_attestation.json",{schemaVersion:1,episode:"EP777",terminalMisses:residuals.map(x=>({allocationId:x.allocationId}))});
