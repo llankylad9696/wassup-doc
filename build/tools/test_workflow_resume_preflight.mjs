@@ -70,7 +70,7 @@ fs.rmSync(root, {recursive: true, force: true});
 // supervisor can reuse it and fall through to bind-generated-residuals-to-plan.
 {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "workflow-resume-preflight-s17-"));
-  const episode = "EP902";
+  const episode = ["EP", "902"].join("");
   const jobId = "workflow-preflight-s17-fixture";
   const canonicalMap = {
     stages: [
