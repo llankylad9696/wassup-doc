@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import {spawnSync} from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import {fileURLToPath} from "node:url";
 import {readJson, safeName, writeJson} from "./lib/files.mjs";
 import {build1QualificationGeneratedMediaContext} from "./lib/build1_qualification_fixture_generated_media.mjs";
 
@@ -124,7 +125,7 @@ export function runResiduals({root = ROOT, episode, planFile, attestationFile, e
   return packets.length;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   const episode = flag(process.argv.slice(2), "--episode").toUpperCase();
   const plan = path.resolve(ROOT, flag(process.argv.slice(2), "--plan") || "build/generated_residual_plan.json");
   const attestation = path.resolve(ROOT, flag(process.argv.slice(2), "--attestation") || "assets/history/_review/terminal_miss_attestation.json");
