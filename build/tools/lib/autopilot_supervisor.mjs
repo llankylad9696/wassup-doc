@@ -3008,6 +3008,23 @@ export function validateReasoningSidecars({root = process.cwd(), task, result, c
   } catch { return {ok: false, paths: []}; }
   return {ok: true, paths: paths.filter(p => changedSet.has(p))};
 }
+const VALIDATION_REPAIR_SUFFIX = "-validation-repair";
+
+// Validator feedback creates a short-lived internal work-order id so the repair is
+// independently auditable.  That id is not a new producer contract, however: the
+// reasoning task must retain the original workflow-step identity so hermetic fixtures
+// (and any structured adapter) can route the bounded repair through the same declared
+// producer.  Only the supervisor-generated suffix with an explicit repair payload is
+// canonicalized; ordinary map/work-order ids remain literal.
+function reasoningWorkflowStepId(step) {
+  const id = String(step?.id || "");
+  if (step?.repairFailure && id.endsWith(VALIDATION_REPAIR_SUFFIX)) {
+    const source = id.slice(0, -VALIDATION_REPAIR_SUFFIX.length);
+    if (source) return source;
+  }
+  return step?.id;
+}
+
 export function taskFor(step, stage, job, jobDir, model, root = process.cwd()) {
   const artifacts = [
     ...(step.artifacts || []),
@@ -3033,14 +3050,15 @@ export function taskFor(step, stage, job, jobDir, model, root = process.cwd()) {
     error.code = build1Check?.code || "BUILD1_AUTHORITY_INVALID";
     throw error;
   }
+  const workflowStepId = reasoningWorkflowStepId(step);
   return {
     runId: `reasoning-${crypto.randomUUID()}`,
     kind: reviewer ? "independent-reviewer" : "producer",
     episode: job.episode,
     jobId: job.jobId,
     stage: stage.id,
-    workflowStep: step.id,
-    purpose: step.id,
+    workflowStep: workflowStepId,
+    purpose: workflowStepId,
     allowedArtifacts: artifacts,
     webSearch: step.webSearch,
     artifactContract: {
@@ -8940,7 +8958,10 @@ export class AutopilotSupervisor {
             repairFailure: {validator: step.packageScript, error: result.error},
           };
           const repair = this.executeWorkflow(
-            {persistentSupervisor: {workflow: [repairStep]}}, job, dir, policy,
+            // Keep the parent stage identity on the bounded repair invocation. The
+            // internal work-order id is intentionally unique, but the task still
+            // belongs to the same Sxx producer contract and exact qualification fixture.
+            {id: stage.id || stage.stageRunnerName || "workflow", persistentSupervisor: {workflow: [repairStep]}}, job, dir, policy,
           );
           if (repair?.status === "deferred-rate-limit") return repair;
           if (!repair?.ok) return {ok: false, ...repair};
