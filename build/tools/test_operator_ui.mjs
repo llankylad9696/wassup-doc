@@ -202,7 +202,7 @@ try {
 }
 
 // Realistic read-only end-state quality projection: completed media + media-QA are existing authorities.
-const qualityTemp = fs.mkdtempSync(path.join("D:/temp", "wassup-operator-quality-"));
+const qualityTemp = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-operator-quality-"));
 try {
   const finalRelative = ["videos", "EP002", "EP002_FINAL.mp4"].join("/");
   const contactRelative = ["build", "media_qa", "EP002", "contact_sheet.jpg"].join("/");
