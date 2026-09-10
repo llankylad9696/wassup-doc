@@ -36,6 +36,7 @@ import {
   semanticReviewInputHash, finalSelectionInputHash, goldenFileFor,
   reviewFloorPolicyVersion, eligibilityPolicyVersion, frontierPolicyVersion, selectionPolicyVersion,
 } from "./lib/selection_identity.mjs";
+import { qualificationGeneratedMediaScorecard } from "./lib/build1_qualification_fixture_generated_media.mjs";
 
 let failures = 0;
 const check = (name, fn) => {
@@ -115,6 +116,15 @@ console.log("\nCOMPOSITE SCORE AND FLOORS");
 
 check("a perfect scorecard scores 100", () => {
   assert.equal(scoreCandidate(card({ semantic: 10, action: 10, tone: 10, audienceFit: 10, editability: 10, quality: 10 }), "video").weighted, 100);
+});
+
+check("Build-1 qualification generated-image reviews include every image score dimension", () => {
+  const scorecard = qualificationGeneratedMediaScorecard();
+  assert.deepEqual(Object.keys(scorecard).sort(), ["audienceFit", "editability", "quality", "semantic", "tone"],
+    "the synthetic image reviewer must provide every non-video scoring dimension");
+  const result = scoreCandidate(scorecard, "image");
+  assert.ok(result.weighted >= 75, `qualification image score must clear the strict floor; got ${result.weighted}`);
+  assert.equal(result.passesFloor, true, "the qualification image review must pass the unchanged strict floor");
 });
 
 check("action is skipped for non-video and the remaining weights renormalise", () => {

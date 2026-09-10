@@ -15,6 +15,22 @@ const truncate = (value, max = 150) => {
   return text.length > max ? `${text.slice(0, Math.max(1, max - 3))}...` : text;
 };
 
+// Keep the qualification reviewer on the same complete image scorecard consumed by
+// scoreCandidate.  Images omit only the video-only action dimension; a missing tone value is
+// treated as an invalid review input and, before this contract was explicit, lowered this fixture
+// to a misleading 70 weighted score despite every authored dimension being an 8.
+const QUALIFICATION_GENERATED_MEDIA_SCORECARD = Object.freeze({
+  semantic: 8,
+  tone: 8,
+  audienceFit: 8,
+  editability: 8,
+  quality: 8,
+});
+
+export function qualificationGeneratedMediaScorecard() {
+  return { ...QUALIFICATION_GENERATED_MEDIA_SCORECARD };
+}
+
 export function build1QualificationGeneratedMediaContext({ root = process.cwd(), env = process.env, episode = "" } = {}) {
   // The branch is intentionally gated by the no-egress marker produced by the qualification
   // launcher. Identity variables alone are not enough: a real production process may inherit
@@ -144,7 +160,7 @@ export async function reviewQualificationGeneratedMedia({ root = process.cwd(), 
   const visualEvidence = `The exact ${metadata.width}x${metadata.height} PNG hash matches the deterministic qualification renderer; its high-contrast card visibly carries the synthetic boundary and declared residual labels.`;
   return {
     verifiedContent: `Deterministic synthetic qualification card for ${item.name} visibly states the qualification-only boundary and presents the declared contextual visual labels without claiming real-world source evidence.`,
-    scorecard: { semantic: 8, audienceFit: 8, editability: 8, quality: 8 },
+    scorecard: qualificationGeneratedMediaScorecard(),
     reason: "The independently staged fixture reviewer checked the exact packet-bound raster bytes, dimensions, declared visual labels, and explicit no-real-world-claim boundary; this is qualification evidence only.",
     mustShowEvidence: mustShow.map(requirement => ({ requirement, evidence: `The bound deterministic card renders this declared requirement as visible fixture text; the exact raster hash and packet identity were checked.` })),
     mustAvoidEvidence: mustAvoid.map(exclusion => ({ exclusion, verifiedAbsent: true, evidence: `The deterministic card uses only bounded synthetic labels and an explicit no-real-world-evidence boundary; the exact raster bytes were checked.` })),
