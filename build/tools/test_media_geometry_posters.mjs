@@ -37,7 +37,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-poster-path-"));
 try {
   const assetsDir = path.join(tmp, "assets");
   const poster = path.join(assetsDir, "framing_posters", "poster.jpg");
-  const chapter = path.join(tmp, "videos", "EP904", "chapters", "ch01");
+  const chapter = path.join(tmp, "videos", "example", "chapters", "ch01");
   fs.mkdirSync(path.dirname(poster), { recursive: true });
   fs.mkdirSync(chapter, { recursive: true });
   fs.writeFileSync(poster, Buffer.from("poster-bytes"));
