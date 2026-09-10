@@ -2735,6 +2735,26 @@ assert.equal(statusForFailure("interrupted"),"claimed","interrupted package does
   const firstStore=loadWorkOrderStore({root:r,episode:"EP777",jobId:"workflow-lifecycle"}),firstOrders=Object.values(firstStore.orders);assert.equal(firstOrders.find(order=>order.inputs.stepId==="step-one").status,WorkOrderState.COMPLETED,"completed first step is durable before the defer");assert.equal(firstOrders.find(order=>order.inputs.stepId==="step-two").status,WorkOrderState.DEFERRED,"second step defer is durable");clock=Date.parse(first.nextEligibleAt)+1;
   const second=supervisor.executeWorkflow(stage,job,jobDir,policy);assert.equal(second.ok,true,"resume completes the deferred workflow step");assert.deepEqual(calls,["fixture:one","fixture:two","fixture:two"],"resume skips the completed first step and reruns only the deferred unit");
   const finalStore=loadWorkOrderStore({root:r,episode:"EP777",jobId:"workflow-lifecycle"});assert(Object.values(finalStore.orders).every(order=>order.status===WorkOrderState.COMPLETED),"workflow resume leaves every declared unit complete");fs.rmSync(r,{recursive:true,force:true});
+ }
+// A package cannot be marked completed merely because it exits zero. The same declared output
+// contract used by the resume cursor must be checked immediately before the durable transition;
+// otherwise S17 can advance to bind-generated-residuals-to-plan with no generated manifest.
+{
+  const r=proofRoot(),jobId="workflow-output-postcondition",jobDir=path.join(r,"production/jobs",jobId),policy=readAt(r,"production/SUPERVISOR_POLICY.json"),job={jobId,episode:"EP902"},stage={id:"S17",persistentSupervisor:{workflow:[{id:"execute-terminal-residuals",kind:"remote-producer-if-needed",packageScript:"fixture:generate",args:[]}]}};fs.mkdirSync(jobDir,{recursive:true});let calls=0;
+  const supervisor=new AutopilotSupervisor({root:r,executor:{runPackage:()=>{calls++;return {ok:true};}},reasoningAdapter:{run:()=>({ok:true})}});
+  assert.equal(supervisor.acquireLease(jobDir,job,policy),true,"missing-output fixture owns its supervisor lease");
+  const result=supervisor.executeWorkflow(stage,job,jobDir,policy);
+  assert.equal(result.ok,false,"zero-exit package without its declared manifest fails closed");assert.equal(result.classification,"workflow-output-missing");assert.equal(calls,1,"package is invoked once before its output postcondition is checked");assert.match(result.error,/generated_image_manifest\.json/);
+  const store=loadWorkOrderStore({root:r,episode:job.episode,jobId}),order=Object.values(store.orders)[0];assert.equal(order.status,WorkOrderState.FAILED,"missing output leaves the work order failed rather than completed");assert.match(order.failure.message,/generated_image_manifest\.json/);fs.rmSync(r,{recursive:true,force:true});
+}
+// A stale completed S17 execute order must not be reused when its required manifest has
+// disappeared. Direct executeWorkflow callers therefore fail closed even when outer preflight was
+// bypassed; normal autopilot preflight still invalidates the order for the next bounded resume.
+{
+  const r=proofRoot(),jobId="workflow-output-reuse",jobDir=path.join(r,"production/jobs",jobId),policy=readAt(r,"production/SUPERVISOR_POLICY.json"),job={jobId,episode:"EP902"},stage={id:"S17",persistentSupervisor:{workflow:[{id:"execute-terminal-residuals",kind:"remote-producer-if-needed",packageScript:"fixture:generate",args:[]}]}};fs.mkdirSync(jobDir,{recursive:true});
+  const supervisor=new AutopilotSupervisor({root:r,executor:{runPackage:()=>{throw new Error("stale completed output must not execute");}},reasoningAdapter:{run:()=>({ok:true})}});assert.equal(supervisor.acquireLease(jobDir,job,policy),true,"stale-output fixture owns its supervisor lease");
+  const seeded=syncWorkflowWorkOrders({root:r,episode:job.episode,jobId,stage:"S17",workflow:stage.persistentSupervisor.workflow});const order=Object.values(seeded.orders)[0],storeFile=path.join(jobDir,"work_orders.json"),store=loadWorkOrderStore({root:r,episode:job.episode,jobId});store.orders[order.id].status=WorkOrderState.COMPLETED;store.orders[order.id].attempts=1;store.orders[order.id].result={value:{ok:true},evidence:[]};store.history.push({at:new Date().toISOString(),event:"completed",orderId:order.id,status:WorkOrderState.COMPLETED});fs.writeFileSync(storeFile,`${JSON.stringify(store,null,2)}\n`);
+  const result=supervisor.executeWorkflow(stage,job,jobDir,policy);assert.equal(result.ok,false,"completed order with a missing manifest is not reusable");assert.equal(result.classification,"workflow-output-missing");fs.rmSync(r,{recursive:true,force:true});
 }
 fs.rmSync(raceRoot,{recursive:true,force:true});
 fs.rmSync(root,{recursive:true,force:true});console.log("test_autopilot_supervisor: PASS (synthetic leases, reservations, workflow, scope, routing)");

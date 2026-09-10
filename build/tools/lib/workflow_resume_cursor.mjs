@@ -239,7 +239,7 @@ export function workflowStepContractSha256({stage, step, episode} = {}) {
   });
 }
 
-function currentCheckpointState({root, stage, step, order, episode}) {
+function currentCheckpointState({root, stage, step, order, episode, requireOutputBinding = true}) {
   if (!step) return {ok: false, reason: "workflow step is absent from the current execution map"};
   const resolvedPackage = text(step.packageScript);
   const orderPackage = text(order?.inputs?.packageScript);
@@ -257,7 +257,7 @@ function currentCheckpointState({root, stage, step, order, episode}) {
   if (unsafeInput || unsafeOutput) return {ok: false, reason: "workflow checkpoint contains an unsafe or foreign path"};
   const missingRequired = paths.requiredOutputs.filter(relative => outputs[relative]?.kind === "missing");
   if (missingRequired.length) return {ok: false, reason: `workflow producer output is missing: ${missingRequired.join(", ")}`};
-  if (producerLike(step) && !paths.outputs.length) return {ok: false, reason: "workflow producer has no durable output binding"};
+  if (requireOutputBinding && producerLike(step) && !paths.outputs.length) return {ok: false, reason: "workflow producer has no durable output binding"};
   return {
     ok: true,
     checkpoint: {
@@ -276,6 +276,22 @@ function currentCheckpointState({root, stage, step, order, episode}) {
       outputProjectionSha256: digest(outputs),
     },
   };
+}
+
+// Expose the same declared-input/output contract used by resume reconciliation to the
+// supervisor's live workflow boundary. A package may exit successfully without publishing its
+// declared artifact; callers must validate that postcondition before treating the order as
+// durably complete or reusing an existing completion.
+export function workflowStepCheckpointState({root, stage, step, order, episode, requireOutputBinding = true} = {}) {
+  const normalizedEpisode = text(episode).toUpperCase();
+  // Direct supervisor callers may pass the persistent workflow contract rather than the full
+  // execution-map stage object. Preserve the same stable stage identity used by work-order
+  // synchronization so the checkpoint contract remains verifiable without weakening the map
+  // path. A truly absent stage still fails closed in currentCheckpointState.
+  const normalizedStage = stage && !text(stage.id)
+    ? {...stage, id: text(stage.stageRunnerName) || "workflow"}
+    : stage;
+  return currentCheckpointState({root, stage: normalizedStage, step: resolveEpisodeTokens(step, normalizedEpisode), order, episode: normalizedEpisode, requireOutputBinding});
 }
 
 function checkpointMismatch(stored, current) {

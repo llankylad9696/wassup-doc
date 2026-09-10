@@ -54,6 +54,7 @@ import {
   selectionProjectionSha256,
 } from "./review_contract_identity.mjs";
 import { BUILD1_PARALLELISM_POLICY, BUILD1_SCOPE, isBuild1Scoped, isDeterministicWork, extractBuild1Authority, validateBuild1Task, build1ExecutionMetadata } from "./build1_sol_authority.mjs";
+import { workflowStepCheckpointState } from "./workflow_resume_cursor.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
 
@@ -8818,6 +8819,16 @@ export class AutopilotSupervisor {
       // A durable completed unit is the restart checkpoint. Never rerun it merely because the
       // outer stage was interrupted after the package boundary.
       if (currentOrder.status === WorkOrderState.COMPLETED) {
+        let reusable = null;
+        try {
+          reusable = workflowStepCheckpointState({root: this.root, stage, step, order: currentOrder, episode: job.episode, requireOutputBinding: false});
+        } catch (error) {
+          reusable = {ok: false, reason: `workflow completion output validation failed: ${error.message}`};
+        }
+        if (!reusable?.ok) {
+          const error = `workflow completed order ${currentOrder.id} is not reusable: ${reusable?.reason || "declared output contract is not satisfied"}`;
+          return {ok: false, status: "workflow-output-missing", classification: "workflow-output-missing", error, step: stepId, orderId: currentOrder.id};
+        }
         if (step.kind === "producer" && step.artifact) lastArtifactAuthor = step;
         runs.push({kind: "workflow-reused", step: stepId, orderId: workflowOrder.id});
         continue;
@@ -8945,6 +8956,17 @@ export class AutopilotSupervisor {
           const leaseAfterRetry = revalidateLease();
           if (leaseAfterRetry) return leaseAfterRetry;
            if (!retry?.ok) return {ok: false, ...retry};
+           let retryCompletionState = null;
+           try {
+             retryCompletionState = workflowStepCheckpointState({root: this.root, stage, step, order: currentOrder, episode: job.episode, requireOutputBinding: false});
+           } catch (error) {
+             retryCompletionState = {ok: false, reason: `workflow validator-repair output validation failed: ${error.message}`};
+           }
+           if (!retryCompletionState?.ok) {
+             const error = `workflow validator repair ${stepId} reported success without satisfying its durable output contract: ${retryCompletionState?.reason || "declared output contract is not satisfied"}`;
+             stepOutcome = {ok: false, classification: "workflow-output-missing", error};
+             return {ok: false, status: "workflow-output-missing", classification: "workflow-output-missing", error, step: stepId, orderId: workflowOrder.id, targetedSourceFrontierActive: exactTargetedFrontierActive};
+           }
            runs.push({kind: "episode-artifact-repair", step: step.id, validator: step.packageScript, reasoningRuns: repair.reasoningRuns, changedFiles: changed});
            stepOutcome = {ok: true, result: {kind: "episode-artifact-repair", step: stepId, packageScript: step.packageScript, changedFiles: changed}};
            continue;
@@ -8953,15 +8975,26 @@ export class AutopilotSupervisor {
            if (result?.status === "deferred-rate-limit" || result?.classification === "provider-retryable") stepOutcome = {status: "deferred-rate-limit", nextEligibleAt: result.nextEligibleAt || nextProviderEligibleAt(this.root, {explicitAt: result.nextEligibleAt, provider: result.provider, nowMs: this.now(), providerlessAttempt: 1}), reason: result.reason || result.error};
            return { ok: false, ...result, targetedSourceFrontierActive: exactTargetedFrontierActive };
          }
-         runs.push({
-          kind: "package",
-          step: step.id,
-          runId: null,
-          args,
-           packageScript: step.packageScript,
-         });
-         stepOutcome = {ok: true, result: {kind: "workflow-package", step: stepId, packageScript: step.packageScript}};
-         continue;
+          let completionState = null;
+          try {
+            completionState = workflowStepCheckpointState({root: this.root, stage, step, order: currentOrder, episode: job.episode, requireOutputBinding: false});
+          } catch (error) {
+            completionState = {ok: false, reason: `workflow package output validation failed: ${error.message}`};
+          }
+          if (!completionState?.ok) {
+            const error = `workflow package ${stepId} reported success without satisfying its durable output contract: ${completionState?.reason || "declared output contract is not satisfied"}`;
+            stepOutcome = {ok: false, classification: "workflow-output-missing", error};
+            return {ok: false, status: "workflow-output-missing", classification: "workflow-output-missing", error, step: stepId, orderId: workflowOrder.id, targetedSourceFrontierActive: exactTargetedFrontierActive};
+          }
+          runs.push({
+           kind: "package",
+           step: step.id,
+           runId: null,
+           args,
+            packageScript: step.packageScript,
+          });
+          stepOutcome = {ok: true, result: {kind: "workflow-package", step: stepId, packageScript: step.packageScript}};
+          continue;
       }
       const task = taskFor(step, stage, job, dir, model, this.root);
       const inputEnvelope=inputEvidenceEnvelope(this.root,step.inputs || [],job.episode);
