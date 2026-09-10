@@ -111,7 +111,9 @@ if (!paths.length) {
 // exactly the kind of timing coupling that makes a deterministic capture flap. A single still
 // frame is cheaper, cannot drift, and is what the look actually calls for -- the backdrop is a
 // colour-and-shape wash, and animating it would fight the contained clip for attention.
-const POSTER_DIR = path.join(ROOT, "build", "framing_posters");
+// Generated posters are episode-scoped media, not build metadata. Keep them below assets/ so
+// chapter-local assets junctions expose the same URL on Windows, local HyperFrames, EC2 and Lambda.
+const POSTER_DIR = path.join(ROOT, "assets", "framing_posters");
 
 function extractPoster(absFile, rel, durationSec) {
   fs.mkdirSync(POSTER_DIR, { recursive: true });

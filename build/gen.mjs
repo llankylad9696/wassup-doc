@@ -227,6 +227,22 @@ function framingFor(assetPath) {
   return entry;
 }
 
+// A contained-video backdrop is emitted from a chapter/index.html, whose only shared media root
+// is the chapter-local `assets` junction. Geometry must therefore publish posterFile as an
+// assets-relative URL. Reject stale/foreign paths rather than emitting a URL that only works from
+// the repository root (for example the old build/framing_posters path).
+const POSTER_URL = /^assets\/framing_posters\/[A-Za-z0-9][A-Za-z0-9._-]*\.jpg$/i;
+function framingPosterUrl(value) {
+  const poster = String(value || "").replaceAll("\\", "/");
+  if (!POSTER_URL.test(poster)) {
+    throw new Error(`gen: invalid framing poster path ${JSON.stringify(value)} — expected assets/framing_posters/<hash>.jpg`);
+  }
+  if (!fs.existsSync(path.join(ROOT, poster))) {
+    throw new Error(`gen: framing poster is missing from the assets tree: ${poster} — re-run media geometry`);
+  }
+  return poster;
+}
+
 /**
  * Style for a full-frame media element, honouring the asset's measured framing. A contained
  * source is centred at its own aspect ratio instead of being cropped to fill.
@@ -276,7 +292,7 @@ function framingBackdrop({ id, asset, start, dur, track, zIndex }) {
     return `<div id="${id}_plate" class="clip" ${timing} style="${box}background:linear-gradient(135deg,#241610,#3a2419);">` +
       `<div style="position:absolute;inset:0;box-shadow:inset 0 0 180px 70px rgba(16,9,6,.6);"></div></div>`;
   }
-  const washSrc = geometry.posterFile || asset;
+  const washSrc = geometry.posterFile ? framingPosterUrl(geometry.posterFile) : asset;
   return `<div id="${id}_wash" class="clip" ${timing} style="${box}">` +
     `<div style="position:absolute;inset:-48px;background:url('${esc(washSrc)}') center/cover no-repeat;filter:blur(26px) brightness(.5) saturate(.8);"></div>` +
     `<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,12,8,.18),rgba(20,12,8,.42));"></div></div>`;

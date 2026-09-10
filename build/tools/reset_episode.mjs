@@ -173,6 +173,10 @@ if(!DRY){
   "media_geometry.json","framing_posters",
   ];
 for(const relative of buildTargets)rm(path.join(ROOT,"build",relative),"episode build state");
+// Generated contained-video posters live below the shared assets junction so local chapters and
+// cloud staging resolve the same URL. They are still episode-scoped and must not leak into the next
+// run. Keep the legacy build/framing_posters entry above for one-time cleanup of pre-fix artifacts.
+rm(path.join(ROOT,"assets","framing_posters"),"episode-generated framing posters");
 
 // build/intelligence/ (2026-08-06) is MIXED scope, so it is swept per-file rather than removed
 // wholesale. It holds episode-measured artifacts (script_shape.json, structure_plan.json — derived
