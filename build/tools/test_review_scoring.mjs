@@ -37,6 +37,7 @@ import {
   reviewFloorPolicyVersion, eligibilityPolicyVersion, frontierPolicyVersion, selectionPolicyVersion,
 } from "./lib/selection_identity.mjs";
 import { qualificationGeneratedMediaScorecard } from "./lib/build1_qualification_fixture_generated_media.mjs";
+import { qualificationFixtureReviewContractSha256 } from "./lib/build1_qualification_fixture_media_review.mjs";
 
 let failures = 0;
 const check = (name, fn) => {
@@ -897,7 +898,9 @@ check("only reviewer-passed candidates enter the graph", () => {
 
 check("THE REGRESSION: b38 tolerant mustAvoid offender never enters the S15 graph or partial assignment", () => {
   const frozenPack = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build/fixtures/build1_qualification/news-source-trace.semantic_reviews.json"), "utf8"));
-  assert.equal(frozenPack.reviewContractSha256, "e9f6b1091ae6d15d710f4b6de9e65deb26d1b33ced93f9a352450077e3f9dac2", "the regression must stay bound to the current re-imported review semantics");
+  const currentReviewContractSha256 = qualificationFixtureReviewContractSha256(process.cwd());
+  assert.match(currentReviewContractSha256, /^[a-f0-9]{64}$/, "current review contract fingerprint must be derivable from exact current HEAD bytes");
+  assert.equal(frozenPack.reviewContractSha256, currentReviewContractSha256, "the regression must stay bound to the current re-imported review semantics");
   const selection = {
     scorecard: { semantic: 6, tone: 6, audienceFit: 6, editability: 6, quality: 6 },
     mustAvoidEvidence: [
