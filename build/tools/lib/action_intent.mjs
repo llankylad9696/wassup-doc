@@ -30,13 +30,16 @@ const PHYSICAL_ACTION_VERBS = [
   "weigh", "wipe", "wrap",
 ];
 
-const DERIVATION_VERSION = 3;
+const DERIVATION_VERSION = 4;
 
 // A lexical verb is not enough when the cue uses it as an idiom or refers to an already-completed
-// abstract procedure. These two forms were production-proven false positives in the current canary: "hold up"
+// abstract procedure. These phrase forms were production-proven false positives in the current canary: "hold up"
 // means withstand scrutiny, and "do that test" refers to a certification practice rather than an
 // action the current shot must depict. Keep the exceptions phrase-bound; a literal "hold the bag"
-// or "test the loaf in a lab" remains action-required.
+// or "test the loaf in a lab" remains action-required. Version 4 adds the same guard for an
+// editorial comparison exercise ("synthetic history exercise compares how ...") and for the noun
+// phrase "display packaging". Those phrases describe editorial framing/category, not an on-screen
+// act; a literal "compare the products" or "package the item" remains required.
 const NON_VISUAL_ACTION_PHRASES = [
   {verb:"hold", pattern:/\bhold(?:s|ing|held)? up\b/i},
   {verb:"test", pattern:/\b(?:do|does|did|doing) (?:that|this|the) test\b/i},
@@ -50,6 +53,8 @@ const NON_VISUAL_ACTION_PHRASES = [
   {verb:"test", pattern:/\btest(?:s|ed|ing)? (?:a|an|the) (?:contrasting )?(?:visual|edit|context|claim|hypothesis|question)\b/i},
   {verb:"test", pattern:/\b(?:can|could|does|did|will|would)?\s*test(?:s|ed|ing)? whether\b/i},
   {verb:"inspect", pattern:/\binspect(?:s|ed|ing)? (?:the )?(?:evidence|claim|source record|record)\b/i},
+  {verb:"compare", pattern:/\b(?:(?:synthetic\s+history|history|comparison|comparative|editorial|visual)\s+)?exercise\s+compares?\s+how\b/i},
+  {verb:"package", pattern:/\bdisplay\s+packaging\b/i},
 ];
 
 function cueFromLegacyRecord(record) {
@@ -132,7 +137,7 @@ export function actionRequirementFor(mediaType, cue, subject) {
 }
 
 // Current plans carry a versioned typed decision. Older current-batch records predate that version
-// and may contain the two proven lexical false positives above. Re-derive only the recognizable
+// and may contain the phrase-bound lexical false positives above. Re-derive only the recognizable
 // legacy cue-verb shape; absent or externally-owned decisions remain fail-closed and untouched.
 export function effectiveActionRequirement(record) {
   const declared = record?.actionRequirement;

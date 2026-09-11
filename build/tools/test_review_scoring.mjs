@@ -658,6 +658,51 @@ check("editorial verification verbs do not invent on-screen action windows", () 
   }
 });
 
+check("EP902 editorial comparison/category phrases stay contextual without removing literal actions", () => {
+  const hook = actionRequirementFor("video",
+    "this synthetic history exercise compares how three kinds of retail images feel without assigning any real date or historical claim to them",
+    "stacked tins of canned tuna fish on a supermarket shelf");
+  const recap = actionRequirementFor("video",
+    "the three lenses are material display packaging and household infrastructure with every implied date deliberately left unclaimed",
+    "three products side by side");
+  assert.equal(hook.mode, "contextual", "the hook's editorial comparison is not a visible action");
+  assert.equal(recap.mode, "contextual", "the recap's display-packaging noun is not a visible action");
+  assert.equal(hook.derivationVersion, 4);
+  assert.equal(recap.derivationVersion, 4);
+  assert.equal(actionRequirementFor("video", "this comparison exercise compares how two visual eras feel", "the comparison").mode, "contextual");
+
+  // The exceptions are phrase-bound. Physical acts and an unrelated editorial "compare" remain
+  // action-required, preserving the fail-closed evidence floor for literal footage.
+  for (const narration of [
+    "the shopper compares the products side by side",
+    "the worker packages the item on the packing line",
+    "inspect the package before sealing",
+    "the edit can compare presentation without inventing a transition",
+  ]) {
+    assert.equal(actionRequirementFor("video", narration, "physical subject").mode, "required", narration);
+  }
+  assert.equal(actionRequirementFor("video", "the display packaging remains on the shelf", "retail display").mode, "contextual");
+
+  // S14 records written with v3 still carry the typed required decision. Compatibility derivation
+  // re-reads only their recognizable cue-verb shape, so the corrected v4 meaning is recovered
+  // without rewriting an externally-owned/custom decision.
+  const legacyRecord = (cue, action, subject) => ({
+    mediaType: "video",
+    narrativeContext: `At 0.0-5.0 seconds the narrator says "${cue}". The edit supports the claim.`,
+    actionRequirement: {
+      mode: "required", ownerLayer: "beat", derivation: "cue-verb", derivationVersion: 3,
+      reason: `narration verb(s) ${action} assert something physically happening on screen`,
+      description: `The narration states an action (${action}) concerning ${subject}; that action must be genuinely visible, not implied.`,
+    },
+  });
+  assert.equal(effectiveActionRequirement(legacyRecord(
+    "this synthetic history exercise compares how three kinds of retail images feel without assigning any real date or historical claim to them",
+    "compare", "stacked tins")).mode, "contextual");
+  assert.equal(effectiveActionRequirement(legacyRecord(
+    "the three lenses are material display packaging and household infrastructure with every implied date deliberately left unclaimed",
+    "package", "three products")).mode, "contextual");
+});
+
 check("only recognizable legacy cue-verb decisions are re-derived", () => {
   const legacy = {
     mediaType: "video",

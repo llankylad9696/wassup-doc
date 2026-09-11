@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {actionRequirementFor} from "./lib/action_intent.mjs";
 import {searchProvider} from "./lib/provider_clients.mjs";
 
 const repoRoot = process.cwd();
@@ -14,6 +15,26 @@ const corpus = JSON.parse(fs.readFileSync(path.join(repoRoot, "assets", "fixture
 const scenario = JSON.parse(fs.readFileSync(path.join(repoRoot, "build", "fixtures", "build1_qualification", "history-archive-contrast.scenario.json"), "utf8"));
 const EPISODE = "EP902";
 const QUERY = "breakfast cereal box standing supermarket editorial image";
+
+// The seeded S14 records that previously opened a semantic-6.2 action window are editorial/category
+// beats, not physical acts. Their scenario/corpus supply is still/context media, so the typed
+// planner decision must be contextual while literal physical comparison remains required elsewhere.
+const hookNarration = (scenario.narration || []).find(row => row.id === "hook");
+const recapNarration = (scenario.narration || []).find(row => row.id === "recap");
+assert(hookNarration && recapNarration, "EP902 scenario must retain hook and recap narration rows");
+const hookIntent = actionRequirementFor("video", hookNarration.text, hookNarration.visualAnchors?.[0]);
+const recapIntent = actionRequirementFor("video", recapNarration.text, recapNarration.visualAnchors?.[0]);
+assert.equal(hookIntent.mode, "contextual", "hook editorial comparison must not demand a temporal action window");
+assert.equal(recapIntent.mode, "contextual", "recap display-packaging category must not demand a temporal action window");
+assert.equal(hookIntent.derivationVersion, 4);
+assert.equal(recapIntent.derivationVersion, 4);
+
+const hookStill = (corpus.assets || []).find(row => row.fixtureId === "stacked-tuna-tins");
+assert(hookStill && hookStill.kind === "image" && hookStill.subject === hookNarration.visualAnchors?.[0],
+  "EP902 hook must retain an exact still/context corpus row for its authored anchor");
+const recapStills = (scenario.media || []).filter(row => row.for === "recap" && row.kind === "image");
+assert(recapStills.some(row => row.subject === recapNarration.visualAnchors?.[0]),
+  "EP902 recap must retain an authored still/context row for its first visual anchor");
 
 const authoredStill = (scenario.media || []).find(row => row.id === "cereal-box-still");
 assert.deepEqual(authoredStill && {kind: authoredStill.kind, for: authoredStill.for, subject: authoredStill.subject}, {
@@ -86,4 +107,4 @@ assert(after.candidates[0].relevanceScore > 0, "the exact packaged-food still mu
 assert.equal(after.candidates[0].relevanceWarning, false,
   "the exact packaged-food still must not carry a relevance warning");
 
-console.log("test_ep902_fixture_lineage: PASS (pre-fix stacked-tuna relevance 0; repaired packaging_detail selects cereal-box-still)");
+console.log(`test_ep902_fixture_lineage: PASS (hook_shot001_stock action=${hookIntent.mode} -> image/contextual-proof; recap_shot001_stock action=${recapIntent.mode} -> image/contextual-proof; pre-fix stacked-tuna relevance 0; repaired packaging_detail selects cereal-box-still)`);
