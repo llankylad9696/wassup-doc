@@ -21,6 +21,10 @@ assert.match(genSource, /const POSTER_URL = \/\^assets\\\/framing_posters\\\//,
   "chapter generation must constrain poster URLs to the shared assets tree");
 assert.ok(genSource.includes("framingPosterUrl(geometry.posterFile)"),
   "chapter generation must validate a poster path before emitting it");
+assert.match(genSource, /const backdropTrack\s*=\s*Number\(track\)\s*\+\s*100/,
+  "framing backdrop layers must use a disjoint track range from their foreground media");
+assert.match(genSource, /data-track-index=\"\$\{backdropTrack\}\"/,
+  "framing backdrop markup must bind the disjoint backdrop track");
 
 const resetSource = read("build/tools/reset_episode.mjs");
 assert.ok(resetSource.includes('"media_geometry.json","framing_posters"'),

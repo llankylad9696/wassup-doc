@@ -279,7 +279,13 @@ function framedFit(assetPath) {
 function framingBackdrop({ id, asset, start, dur, track, zIndex }) {
   const geometry = framingFor(asset);
   if (!CONTAINED_FRAMINGS.has(geometry.framing)) return "";
-  const timing = `data-start="${start.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="${track}"`;
+  // The wash and its foreground media are sibling clips with identical timing. They are
+  // separate visual layers (z-index controls compositing), so they must not share a framework
+  // track: same-track overlap is a render-plan failure even when the pixels are intentionally
+  // stacked. Keep existing foreground assignments stable and reserve a disjoint high range for
+  // backdrop siblings.
+  const backdropTrack = Number(track) + 100;
+  const timing = `data-start="${start.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="${backdropTrack}"`;
   const box = `position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;z-index:${zIndex};`;
 
   if (geometry.framing === "inset-card") {
