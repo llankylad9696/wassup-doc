@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "eventId": "gha-34552452549-1-ep901",
+  "kind": "terminal-job-event",
+  "sourceSha": "9fc82420171bee4fac9fac8256b2ec48bfc24810",
+  "workflow": "Build-1 EP901 qualification",
+  "runId": "34552452549",
+  "runAttempt": "1",
+  "episodeId": "B1Q-NEWS-001",
+  "canonicalEpisode": "EP901",
+  "stage": "S0-S30-qualification",
+  "status": "failure",
+  "emittedAt": "2026-09-11T01:54:29.045600+00:00",
+  "repairBriefGlobs": [
+    "build/repair_briefs/EP901-*.json"
+  ],
+  "evidencePaths": [
+    "build/qualification/build1-multi-context-s0-s30-v1/B1Q-NEWS-001/evidence-index.json",
+    "build/qualification/build1-multi-context-s0-s30-v1/B1Q-NEWS-001/execution-receipt.json"
+  ],
+  "nextAction": "classify terminal failure; reproduce -> root cause -> regression -> repair -> exact-SHA rerun -> resume",
+  "consumer": "Build-1 Fast Continuation",
+  "antiLoop": {
+    "signalOnly": true,
+    "sourceHeadMustMatch": true,
+    "qualificationWorkflowPathsIgnored": [
+      "build/recovery_events/**"
+    ]
+  }
+}
