@@ -658,7 +658,7 @@ check("editorial verification verbs do not invent on-screen action windows", () 
   }
 });
 
-check("EP902 editorial comparison/category phrases stay contextual without removing literal actions", () => {
+check("editorial comparison/category phrases stay contextual without removing literal actions", () => {
   const hook = actionRequirementFor("video",
     "this synthetic history exercise compares how three kinds of retail images feel without assigning any real date or historical claim to them",
     "stacked tins of canned tuna fish on a supermarket shelf");
