@@ -90,7 +90,7 @@
     "maxParallelByResource": {"cpu-light": 4, "network-retrieval": 3, "cheap-llm-text": 4, "image-triage": 2, "image-generation": 1, "heavy-ffmpeg-render": 1, "premium-model": 1, "local-cpu-vision": 2, "local-intel-gpu-vision": 1, "local-vlm": 1},
     "humanEscalation": {
       "automatic": false,
-      "models": ["gpt-5.6-sol"],
+      "models": ["gpt-6-astra"],
       "requireUserPause": true,
       "monitoringForbidden": true,
       "reasonRequired": true
@@ -99,28 +99,39 @@
   "build1Authority": {
     "schemaVersion": 1,
     "scope": "Build-1",
-    "issuer": "Sol",
+    "issuer": "Astra",
+    "authorityRole": "architecture-and-orchestration",
     "requiredFor": "non-deterministic",
     "localSolForbidden": true,
     "internalSolPlanning": {
-      "enabled": true,
-      "userDirected": true,
-      "activeUntil": "explicit-user-revocation",
-      "allowedScopes": ["project-analysis", "architecture-decision", "work-order-planning"],
+      "enabled": false,
+      "userDirected": false,
+      "activeUntil": "disabled-by-astra-takeover",
+      "allowedScopes": [],
       "executionForbidden": true
+    },
+    "agentSpace": {
+      "baseUrl": "https://api.agent.space/v1",
+      "wireApi": "responses",
+      "modelsUrl": "https://api.agent.space/v1/models",
+      "credential": "AGENT_SPACE_API_KEY",
+      "architectureModel": "gpt-6-astra",
+      "maxRetries": 0,
+      "discoveryRequired": true,
+      "requestHistoryReconciliationIsTyped": true,
+      "secondaryModels": ["claude-opus-5", "claude-sonnet-5", "deepseek-v4-pro", "glm-5.3-flash", "gpt-5.6-terra", "gpt-5.6-luna"]
     },
     "allowedWorkers": ["gpt-5.6-luna", "gpt-5.6-luna-xhigh"],
     "trustedPublicKeys": {},
     "authorityRoutes": [
-      {"provider": "omniroute", "route": "bluesminds/gpt-5.6-sol", "model": "gpt-5.6-sol", "credential": "OMNIROUTE_KEY"},
-      {"provider": "agentrouter", "route": "gpt-5.6-sol", "model": "gpt-5.6-sol", "credential": "AGENTROUTER_KEY"}
+      {"provider": "agent-space", "route": "gpt-6-astra", "model": "gpt-6-astra", "credential": "AGENT_SPACE_API_KEY", "preferred": true}
     ],
-    "alternateOmniRoutePolicy": {"enabled": true, "requiresSolAuthority": true, "requiresCompleteTelemetry": true, "model": "gpt-5.6-sol", "credential": "OMNIROUTE_KEY"},
+    "alternateAgentSpacePolicy": {"enabled": true, "requiresAstraAuthority": true, "requiresCompleteTelemetry": true, "architectureModel": "gpt-6-astra", "credential": "AGENT_SPACE_API_KEY", "allowedSecondaryModels": ["claude-opus-5", "claude-sonnet-5", "deepseek-v4-pro", "glm-5.3-flash", "gpt-5.6-terra", "gpt-5.6-luna"]},
     "parallelism": {
       "safe": ["deterministic-local", "read-only-inspection", "independent-preparation", "independent-review-packets"],
       "serialized": ["canonical-integration", "protected-repin", "official-phase-1", "hosted-acceptance", "final-grocery-acceptance", "exact-head-acceptance"]
     },
-    "rule": "Valid Sol authority is required for every non-deterministic Build-1 order; internal/native Sol is planning-only under internalSolPlanning and may not execute an order; no fallback or substitute model is allowed. Safe preparation may overlap, while canonical integration and release acceptance are serialized."
+    "rule": "Valid user-delegated Astra authority from Agent.Space gpt-6-astra is required for every non-deterministic Build-1 order; native/local Sol and legacy Sol authority are forbidden; secondary Agent.Space models may advise only when explicitly bounded by Astra and fully qualified. Safe preparation may overlap, while canonical integration and release acceptance are serialized."
   },
   "taskTypes": {
     "deterministic": {"deterministicFirst": true, "parallel": false},

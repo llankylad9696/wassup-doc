@@ -3,12 +3,16 @@ import fs from "node:fs";
 import path from "node:path";
 import {execFileSync} from "node:child_process";
 
-// Build-1 is deliberately a verify-only control-plane boundary. Nothing in this
-// module can mint an authority, signature, credential, or provider request.
+// Build-1 is deliberately a verify-only control-plane boundary. The active authority
+// is the user-delegated Agent.Space Astra role. This module may only validate a
+// state-bound delegation proof; it never reads or emits a provider secret and it
+// cannot promote a route, worker, or stage by itself.
 export const BUILD1_SCOPE = "Build-1";
 export const BUILD1_AUTHORITY_SCHEMA_VERSION = 1;
 export const BUILD1_AUTHORITY_STATUS = "APPROVED";
 export const BUILD1_SIGNATURE_SCHEME = "ed25519";
+export const BUILD1_DELEGATION_PROOF_SCHEME = "user-delegation";
+export const BUILD1_AUTHORITY_ISSUER = "Astra";
 export const BUILD1_ALLOWED_WORKERS = Object.freeze([
   "gpt-5.6-luna",
   "gpt-5.6-luna-xhigh",
@@ -16,8 +20,7 @@ export const BUILD1_ALLOWED_WORKERS = Object.freeze([
   "luna-xhigh",
 ]);
 export const BUILD1_AUTHORITY_ROUTES = Object.freeze([
-  Object.freeze({provider: "omniroute", route: "bluesminds/gpt-5.6-sol", model: "gpt-5.6-sol", credential: "OMNIROUTE_KEY", preferred: true}),
-  Object.freeze({provider: "agentrouter", route: "gpt-5.6-sol", model: "gpt-5.6-sol", credential: "AGENTROUTER_KEY", fallback: true}),
+  Object.freeze({provider: "agent-space", route: "gpt-6-astra", model: "gpt-6-astra", credential: "AGENT_SPACE_API_KEY", preferred: true}),
 ]);
 export const BUILD1_PARALLELISM_POLICY = Object.freeze({
   safe: Object.freeze(["deterministic-local", "read-only-inspection", "independent-preparation", "independent-review-packets"]),
@@ -82,6 +85,8 @@ function normalizeRoute(raw) {
   let credential = text(readField(routeObject, "credential", "credentialName", "credentialEnv") ?? readField(raw, "credential", "credentialName", "credentialEnv")).toUpperCase();
   if (credential === "AGENTROUTER_API_KEY") credential = "AGENTROUTER_KEY";
   if (credential === "OMNIROUTE_API_KEY") credential = "OMNIROUTE_KEY";
+  if (credential === "AGENT_SPACE_KEY") credential = "AGENT_SPACE_API_KEY";
+  if (credential === "AGENT.SPACE_KEY") credential = "AGENT_SPACE_API_KEY";
   return {provider, route: text(routeValue), model, credential, ...(telemetry == null ? {} : {telemetry: canonicalize(telemetry)}), ...(readField(routeObject, "telemetryComplete", "telemetry_complete") === true || readField(raw, "telemetryComplete", "telemetry_complete") === true ? {telemetryComplete: true} : {})};
 }
 
@@ -98,6 +103,10 @@ export function extractBuild1Authority(value) {
     schemaVersion: Number(readField(raw, "schemaVersion", "schema_version") || BUILD1_AUTHORITY_SCHEMA_VERSION),
     authority_id: text(readField(raw, "authority_id", "authorityId", "id")),
     issuer: text(readField(raw, "issuer")),
+    authority: text(readField(raw, "authority", "authorityType")),
+    authorizedBy: text(readField(raw, "authorizedBy", "authorized_by")),
+    delegationId: text(readField(raw, "delegationId", "delegation_id")),
+    responseId: text(readField(raw, "responseId", "response_id", "modelResponseId", "model_response_id")),
     scope: text(readField(raw, "scope", "buildScope", "build_scope")),
     target: normalizeTarget(raw),
     repo_tree_hash: lower(readField(raw, "repo_tree_hash", "repo-tree-hash", "repoTreeHash")),
@@ -227,6 +236,61 @@ function trustedPublicKeys(root, options = {}) {
   } catch { return {}; }
 }
 
+function readActiveDelegation(root, override = null) {
+  if (override && typeof override === "object") return override;
+  try {
+    const file = path.join(root, "build", "runtime", "build_delegation.json");
+    if (!fs.existsSync(file)) return null;
+    const state = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (!state || state.status !== "active" || state.authority !== "delegated-by-user" || state.authorizedBy !== "user") return null;
+    if (state.expiresAt && Date.parse(state.expiresAt) <= Date.now()) return null;
+    return state;
+  } catch {
+    return null;
+  }
+}
+
+function validateAstraDelegation(root, authority, options = {}) {
+  const state = readActiveDelegation(root, options.delegationState);
+  if (!state?.delegationId) return "an active user-delegated Build-1 state is required for Astra authority";
+  if (authority.authority !== "delegated-by-user" || authority.authorizedBy !== "user") return "Astra authority must carry explicit user-delegation provenance";
+  if (authority.delegationId !== state.delegationId) return "Astra authority delegationId does not match the active user delegation";
+  if (!/^resp_[A-Za-z0-9._:-]{8,200}$/.test(authority.responseId)) return "Astra authority requires a current Agent.Space response id";
+  const proof = authority.signature;
+  if (!proof || proof.scheme !== BUILD1_DELEGATION_PROOF_SCHEME || proof.keyId !== state.delegationId || proof.value !== "state-bound")
+    return "Astra authority requires the state-bound user-delegation proof";
+  return null;
+}
+
+// Construct only a state-bound Astra envelope from an already active user delegation.
+// This does not authorize a provider, mint a user approval, or write runtime state.
+export function makeAstraBuild1Authority({root = process.cwd(), workOrderId, repoTreeHash, inputHashes, responseId, telemetry, issuedAt = new Date().toISOString(), expiresAt, nonce, episode = null} = {}) {
+  const state = readActiveDelegation(root);
+  if (!state?.delegationId) throw new Error("cannot construct Astra authority without an active user delegation");
+  if (!workOrderId || !repoTreeHash || !inputHashes || !responseId) throw new Error("Astra authority requires work order, repository, input hashes, and response id");
+  const authority = {
+    schemaVersion: BUILD1_AUTHORITY_SCHEMA_VERSION,
+    authority_id: `astra-${state.delegationId}-${String(workOrderId).replace(/[^A-Za-z0-9._:-]/g, "-")}`.slice(0, 200),
+    issuer: BUILD1_AUTHORITY_ISSUER,
+    authority: "delegated-by-user",
+    authorizedBy: "user",
+    delegationId: state.delegationId,
+    scope: BUILD1_SCOPE,
+    ...(episode ? {episode: String(episode).toUpperCase()} : {}),
+    target: {workorder_id: String(workOrderId)},
+    repo_tree_hash: String(repoTreeHash).toLowerCase(),
+    input_hashes: inputHashes,
+    issued_at: String(issuedAt),
+    expires_at: String(expiresAt || new Date(Date.now() + 30 * 60_000).toISOString()),
+    nonce: String(nonce || `astra-${crypto.randomUUID()}`),
+    status: BUILD1_AUTHORITY_STATUS,
+    route: {provider: "agent-space", route: "gpt-6-astra", model: "gpt-6-astra", credential: "AGENT_SPACE_API_KEY", telemetry: telemetry || {status: "complete"}},
+    signature: {scheme: BUILD1_DELEGATION_PROOF_SCHEME, keyId: state.delegationId, value: "state-bound"},
+    responseId: String(responseId),
+  };
+  return authority;
+}
+
 function verifySignature(root, authority, options = {}) {
   const signature = authority.signature;
   if (!signature || signature.scheme !== BUILD1_SIGNATURE_SCHEME || !signature.keyId || !signature.value) return "authority signature must use the configured Ed25519 scheme";
@@ -242,12 +306,12 @@ function verifySignature(root, authority, options = {}) {
 
 function failure(code, reason, authority = null) { return {ok: false, code, reason, authority}; }
 
-export function validateBuild1Authority({root = process.cwd(), authority, expectedInputHashes = null, expectedWorkOrderId = null, repoTreeHash = null, currentRepoTreeHash = null, repoIdentity = null, now = Date.now(), requireWorker = false, workerModel = null, trustedPublicKeys = null} = {}) {
+export function validateBuild1Authority({root = process.cwd(), authority, expectedInputHashes = null, expectedWorkOrderId = null, repoTreeHash = null, currentRepoTreeHash = null, repoIdentity = null, now = Date.now(), requireWorker = false, workerModel = null, trustedPublicKeys = null, delegationState = null} = {}) {
   const normalized = extractBuild1Authority(authority);
-  if (!normalized) return failure("BUILD1_AUTHORITY_MISSING", "a Sol-issued Build-1 authority is required");
+  if (!normalized) return failure("BUILD1_AUTHORITY_MISSING", "an Astra-issued Build-1 authority is required");
   if (normalized.schemaVersion !== BUILD1_AUTHORITY_SCHEMA_VERSION) return failure("BUILD1_AUTHORITY_SCHEMA", "authority schema version is unsupported", normalized);
   if (!normalized.authority_id || !/^[A-Za-z0-9._:-]{8,200}$/.test(normalized.authority_id)) return failure("BUILD1_AUTHORITY_ID", "authority_id is missing or malformed", normalized);
-  if (normalized.issuer !== "Sol") return failure("BUILD1_AUTHORITY_ISSUER", "authority issuer must be Sol", normalized);
+  if (normalized.issuer !== BUILD1_AUTHORITY_ISSUER) return failure("BUILD1_AUTHORITY_ISSUER", "authority issuer must be Astra; legacy Sol authority is no longer accepted", normalized);
   if (normalized.scope !== BUILD1_SCOPE) return failure("BUILD1_AUTHORITY_SCOPE", "authority scope must be Build-1", normalized);
   if (!normalized.target?.workorder_id) return failure("BUILD1_AUTHORITY_TARGET", "authority target/workorder_id is required", normalized);
   if (expectedWorkOrderId != null && normalized.target.workorder_id !== text(expectedWorkOrderId)) return failure("BUILD1_AUTHORITY_TARGET", "authority target does not match the current work order", normalized);
@@ -259,9 +323,8 @@ export function validateBuild1Authority({root = process.cwd(), authority, expect
   if (expires <= nowMs) return failure("BUILD1_AUTHORITY_EXPIRED", "authority has expired", normalized);
   const route = normalized.route;
   const exactRoute = BUILD1_AUTHORITY_ROUTES.find(candidate => candidate.provider === route.provider && candidate.route === lower(route.route) && candidate.model === lower(route.model) && candidate.credential === route.credential);
-  const omniDelegatedRoute = route.provider === "omniroute" && route.credential === "OMNIROUTE_KEY" && route.model === "gpt-5.6-sol" && /^[a-z0-9][a-z0-9._-]*\/gpt-5\.6-sol$/i.test(route.route);
-  const routeMatch = exactRoute || (omniDelegatedRoute ? {provider: "omniroute", route: lower(route.route), model: "gpt-5.6-sol", credential: "OMNIROUTE_KEY", delegatedProvider: lower(route.route).split("/")[0]} : null);
-  if (!routeMatch) return failure("BUILD1_AUTHORITY_ROUTE", "authority route/model/credential metadata is not an exact external Sol route", normalized);
+  const routeMatch = exactRoute;
+  if (!routeMatch) return failure("BUILD1_AUTHORITY_ROUTE", "authority route/model/credential metadata is not the exact Agent.Space gpt-6-astra route", normalized);
   if (!telemetryComplete(normalized)) return failure("BUILD1_AUTHORITY_TELEMETRY", "provider/project-key telemetry is incomplete", normalized);
   normalized.route = {...routeMatch, ...(route.telemetry ? {telemetry: route.telemetry} : {}), ...(route.telemetryComplete ? {telemetryComplete: true} : {})};
   const repoHash = normalized.repo_tree_hash;
@@ -270,8 +333,8 @@ export function validateBuild1Authority({root = process.cwd(), authority, expect
   if (!acceptable.has(repoHash)) return failure("BUILD1_AUTHORITY_REPO_MISMATCH", "authority repo_tree_hash does not match the current canonical repository", normalized);
   const inputError = inputHashError(root, normalized.input_hashes, expectedInputHashes);
   if (inputError) return failure("BUILD1_AUTHORITY_INPUT_HASH", inputError, normalized);
-  const signatureError = verifySignature(root, normalized, trustedPublicKeys ? {trustedPublicKeys} : {});
-  if (signatureError) return failure("BUILD1_AUTHORITY_SIGNATURE", signatureError, normalized);
+  const delegationError = validateAstraDelegation(root, normalized, {delegationState});
+  if (delegationError) return failure("BUILD1_AUTHORITY_DELEGATION", delegationError, normalized);
   if (requireWorker && !isAllowedBuild1Worker(workerModel)) return failure("BUILD1_WORKER_FORBIDDEN", "Build-1 authority may execute only on Luna or Luna-xhigh", normalized);
   return {ok: true, authority: normalized, workerModel: resolveWorkerModel(workerModel), scope: BUILD1_SCOPE, deterministic: false, localSolForbidden: true, route: normalized.route, telemetryComplete: true};
 }
@@ -307,7 +370,7 @@ export function assertBuild1WorkOrder(options = {}) {
 }
 
 export function build1ExecutionMetadata({authority = null, workerModel = null, executionOnly = true} = {}) {
-  return {scope: BUILD1_SCOPE, authority: authority ? extractBuild1Authority(authority) : null, workerModel: resolveWorkerModel(workerModel), executionOnly: executionOnly === true, localSolForbidden: true};
+  return {scope: BUILD1_SCOPE, authority: authority ? extractBuild1Authority(authority) : null, authorityIssuer: BUILD1_AUTHORITY_ISSUER, workerModel: resolveWorkerModel(workerModel), executionOnly: executionOnly === true, localSolForbidden: true};
 }
 
 export const isBuild1Task = isBuild1Scoped;

@@ -90,9 +90,9 @@ During an explicitly user-authorized development build only, the canonical durab
 
 ## Provider/cost behavior
 
-Deterministic/local work first, then the cheapest qualified capable worker. Sol is not a routine production/review/monitoring model. Additional gateways (BluesMinds, AgentRouter, OrcaRouter) are not authoritative until their explicit models pass live qualification/benchmark policy.
+Deterministic/local work first, then the cheapest qualified capable worker. Agent.Space Astra (`gpt-6-astra`) is the active Build-1 architecture authority under the user's explicit takeover delegation; it is not a routine production/review/monitoring worker. Native/local Sol and legacy Sol authority are forbidden. Additional gateways (BluesMinds, AgentRouter, OrcaRouter) are not authoritative for Build-1 unless explicitly re-authorized by the user and requalified.
 
-While the user-directed Build-1 exception is active, internal/native Sol is permitted only for named project analysis, architecture and important decisions, planning, and Luna/Luna-xhigh work-order generation. It remains prohibited for routine production, monitoring, ordinary review, canonical execution, media transmission/egress, evidence fabrication, gate bypass, or replacing deterministic work. The exception ends when the user explicitly asks to revert to no local Sol; Build-1 execution remains Luna/Luna-xhigh-only under a current signature-verified Sol work order.
+Astra's Agent.Space response ID, live route telemetry, exact input/repository hashes, active user-delegation ID and expiry must bind each non-deterministic Build-1 work order. Claude Opus/Sonnet and other Agent.Space models are bounded secondary advice only when Astra names the purpose; they cannot become an implicit authority. Build-1 execution remains Luna/Luna-xhigh-only under a current state-bound Astra work order. A route defer pauses only dependent work and never the independent queue.
 
 A provider cooldown blocks only dependent work; continue unrelated ready work. Do not add arbitrary global sleeps or unchanged retries.
 

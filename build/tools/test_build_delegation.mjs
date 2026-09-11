@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {activateBuildDelegation,appendDelegatedApproval,assertNoActiveBuildDelegation,authorizeMediaReviewTransmission,autoRevokeOnBuildCompletion,mediaReviewTransmissionAuthority,readBuildDelegation,revokeMediaReviewTransmission,validateDelegatedValidationEvidence} from "./lib/build_delegation.mjs";
+import {activateBuildDelegation,appendDelegatedApproval,assertNoActiveBuildDelegation,authorizeMediaReviewTransmission,autoRevokeOnBuildCompletion,mediaReviewTransmissionAuthority,readBuildDelegation,revokeMediaReviewTransmission,updateBuildDelegation,validateDelegatedValidationEvidence} from "./lib/build_delegation.mjs";
 import {classifyDelegatedGateReapproval,delegatedProtectedFileHashes,resolveGateAuthority} from "./lib/gate_integrity.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 
@@ -33,6 +33,16 @@ try {
   const state=activateBuildDelegation({root,actor:"agent",authorizedBy:"user",episode,reason:"User explicitly delegates protected gate reapproval for the current development build.",capabilities:["protected-engineering-repair","protected-validation","protected-gate-repin","production-resume"]});
   assert.equal(state.authority,"delegated-by-user");
   assert.deepEqual(state.capabilities,["production-resume","protected-engineering-repair","protected-gate-repin","protected-validation"]);
+  const handoffRoot=fs.mkdtempSync(path.join(os.tmpdir(),"build-delegation-handoff-"));
+  try {
+    const handoff=activateBuildDelegation({root:handoffRoot,actor:"agent",authorizedBy:"user",episode,reason:"User delegates a scoped Build-1 handoff fixture for authority migration tests.",capabilities:["production-resume"]});
+    const updated=updateBuildDelegation({root:handoffRoot,actor:"agent",authorizedBy:"user",reason:"User explicitly transfers Build-1 architecture to Agent.Space Astra for the full project.",authorityRole:"Astra",episode:null,capabilities:["architecture-orchestration"]});
+    assert.equal(updated.authorityRole,"Astra");
+    assert.equal(updated.scope.episode,null,"Astra takeover must remove the old single-episode scope");
+    assert.equal(updated.completion.episode,null,"Astra takeover must remove the old single-episode completion trigger");
+    assert.deepEqual(updated.capabilities,["architecture-orchestration","production-resume"]);
+    assert.equal(updated.authorityHistory.at(-1).delegationId,handoff.delegationId);
+  } finally { fs.rmSync(handoffRoot,{recursive:true,force:true}); }
   assert.equal(mediaReviewTransmissionAuthority(root,{episode,purpose:"candidate-review",provider:"alibaba"}),null,"an active build delegation does not silently imply external transmission authority");
   assert.throws(()=>authorizeMediaReviewTransmission({root,actor:"agent",authorizedBy:"agent",reason:"Agent attempts to expand its own media transmission authority.",episodes:[episode],purposes:["candidate-review"],providers:["alibaba"]}),/explicit user authorization/);
   const transmission=authorizeMediaReviewTransmission({root,actor:"agent",authorizedBy:"user",reason:"User authorizes minimum-necessary project media review during the active build.",episodes:[episode],purposes:["candidate-review","semantic-visual-qa"],providers:["alibaba"]});

@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 
 const STATE_RELATIVE = "build/runtime/build_delegation.json";
 export const BUILD_DELEGATION_CAPABILITIES = Object.freeze([
+  "architecture-orchestration",
   "protected-engineering-repair",
   "protected-validation",
   "protected-gate-repin",
@@ -284,6 +285,52 @@ export function activateBuildDelegation({
       revokedBy: null,
       revokeReason: null,
     };
+    atomicWrite(stateFile(root), state);
+    return state;
+  });
+}
+
+// Update an already active user delegation without destroying its approval history.
+// This is the durable handoff used when the user changes the Build-1 architecture
+// authority (for example, from a prior Sol plan to Agent.Space Astra). It cannot
+// mint approval, expand media egress, or bypass the separate gate capabilities.
+export function updateBuildDelegation({
+  root = process.cwd(),
+  actor = process.env.PRODUCTION_AGENT || "",
+  authorizedBy = "user",
+  reason,
+  authorityRole = undefined,
+  episode = undefined,
+  capabilities = [],
+} = {}) {
+  if (String(actor).toLowerCase() !== "agent") throw new Error("build delegation update must be performed by the delegated agent");
+  if (authorizedBy !== "user") throw new Error("build delegation update requires explicit user authorization");
+  if (String(reason || "").trim().length < 20) throw new Error("build delegation update reason must be substantive (>=20 characters)");
+  const additions = normalizeCapabilities(capabilities);
+  if (additions.some(value => !BUILD_DELEGATION_CAPABILITIES.includes(value))) throw new Error("build delegation update contains an unknown capability");
+  return withLock(root, () => {
+    const state = readRaw(root);
+    if (!state || state.status !== "active") throw new Error("cannot update a non-active build delegation");
+    const before = {authorityRole: state.authorityRole || null, episode: state.scope?.episode || null, capabilities: normalizeCapabilities(state.capabilities || [])};
+    state.authorityRole = String(authorityRole ?? state.authorityRole ?? "").trim() || null;
+    const nextEpisode = episode !== undefined ? (episode ? String(episode).toUpperCase() : null) : undefined;
+    state.scope = {...(state.scope || {kind: "video-agent-development-build"}), ...(nextEpisode !== undefined ? {episode: nextEpisode} : {})};
+    // A broadened takeover must also broaden the completion trigger; otherwise
+    // auto-revocation would remain accidentally tied to the former canary episode.
+    if (nextEpisode !== undefined) state.completion = {...(state.completion || {trigger: "project-close", artifact: "build/project_close.json"}), episode: nextEpisode};
+    state.capabilities = normalizeCapabilities([...(state.capabilities || []), ...additions]);
+    state.reason = String(reason).trim();
+    state.authorityHistory = Array.isArray(state.authorityHistory) ? state.authorityHistory : [];
+    state.authorityHistory.push({
+      at: isoNow(),
+      actor: "agent",
+      authority: "delegated-by-user",
+      authorizedBy: "user",
+      delegationId: state.delegationId,
+      reason: state.reason,
+      before,
+      after: {authorityRole: state.authorityRole, episode: state.scope.episode || null, capabilities: [...state.capabilities]},
+    });
     atomicWrite(stateFile(root), state);
     return state;
   });

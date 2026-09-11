@@ -2,7 +2,7 @@
 // Build-only delegation maintenance. Activation is explicit and user-authorized in the
 // invocation arguments, but the actor remains "agent"; no path sets PRODUCTION_AGENT=user.
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
-import {activateBuildDelegation,authorizeMediaReviewTransmission,readBuildDelegation,revokeBuildDelegation,revokeMediaReviewTransmission} from "./lib/build_delegation.mjs";
+import {activateBuildDelegation,authorizeMediaReviewTransmission,readBuildDelegation,revokeBuildDelegation,revokeMediaReviewTransmission,updateBuildDelegation} from "./lib/build_delegation.mjs";
 
 const finish=autoLogInvocation("build_delegation.mjs",process.argv.slice(2));
 const argv=process.argv.slice(2),get=(flag, fallback="")=>{const i=argv.indexOf(flag);return i>=0?argv[i+1]||fallback:fallback;};
@@ -15,6 +15,13 @@ try {
     const state=activateBuildDelegation({actor,authorizedBy:"user",reason:get("--reason"),episode:get("--episode",null)||null,expiresAt:get("--expires-at",null)||null,capabilities});
     finish({tool:"build_delegation.mjs --activate",args:argv,exitCode:0,outputSummary:`build delegation ${state.delegationId} activated; authority=delegated-by-user`});
     console.log(`BUILD DELEGATION ACTIVE: ${state.delegationId}`); process.exit(0);
+  }
+  if (argv.includes("--update-authority")) {
+    if (!argv.includes("--user-authorized")) throw new Error("authority update requires the explicit --user-authorized decision");
+    const hasEpisode=argv.includes("--episode"), capabilities=get("--capabilities","").split(",").map(value=>value.trim()).filter(Boolean);
+    const state=updateBuildDelegation({actor,authorizedBy:"user",reason:get("--reason"),authorityRole:get("--authority-role","Astra"),...(hasEpisode ? {episode:get("--episode","")||null} : {}),capabilities});
+    finish({tool:"build_delegation.mjs --update-authority",args:argv,exitCode:0,outputSummary:`build delegation ${state.delegationId} updated; authorityRole=${state.authorityRole}`});
+    console.log(`BUILD DELEGATION UPDATED: ${state.delegationId} authorityRole=${state.authorityRole}`); process.exit(0);
   }
   if (argv.includes("--authorize-media-review")) {
     if (!argv.includes("--user-authorized")) throw new Error("media-review transmission authorization requires the explicit --user-authorized decision");
@@ -33,7 +40,7 @@ try {
     finish({tool:"build_delegation.mjs --revoke",args:argv,exitCode:0,outputSummary:`build delegation ${state?.delegationId||"none"} revoked`});
     console.log(`BUILD DELEGATION REVOKED: ${state?.delegationId||"none"}`); process.exit(0);
   }
-  throw new Error("usage: build_delegation.mjs --activate --user-authorized --reason \"...\" --capabilities protected-gate-repin,... [--episode EP###] | --authorize-media-review --user-authorized --reason \"...\" --episodes EP### --purposes candidate-review,... --providers alibaba,... | --revoke-media-review --reason \"...\" | --status | --revoke");
+  throw new Error("usage: build_delegation.mjs --activate --user-authorized --reason \"...\" --capabilities protected-gate-repin,... [--episode EP###] | --update-authority --user-authorized --reason \"...\" --authority-role Astra [--episode EP###] [--capabilities architecture-orchestration,...] | --authorize-media-review --user-authorized --reason \"...\" --episodes EP### --purposes candidate-review,... --providers alibaba,... | --revoke-media-review --reason \"...\" | --status | --revoke");
 } catch (error) {
   finish({tool:"build_delegation.mjs",args:argv,exitCode:1,outputSummary:`delegation operation refused: ${error.message}`});
   console.error(`BUILD DELEGATION REFUSED: ${error.message}`); process.exit(1);
