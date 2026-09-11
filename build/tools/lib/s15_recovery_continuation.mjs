@@ -3,14 +3,22 @@ import fs from "node:fs";
 import path from "node:path";
 import {syncS15WorkOrders} from "./work_orders.mjs";
 import {OMNIROUTE_CONTRACT, OMNIROUTE_LUNA_MODEL, OMNIROUTE_SOL_MODEL} from "./omniroute_client.mjs";
+import {assertInside as assertContainedPath} from "./files.mjs";
 
 export const S15_RECOVERY_CONTINUATION_SCHEMA_VERSION = 1;
 export const S15_RECOVERY_CONTINUATION_PATH = "assets/history/_review/typed_review_gap_recovery.continuation.json";
 export const S15_RECOVERY_CONTINUATION_PURPOSE = "candidate-review";
-export const S15_RECOVERY_CONTINUATION_ID = "S15R-EP002-bb48198d-8539db52-6ddc62bc";
+// Preserved one-off recovery identity for the current real production lane. These values are the
+// immutable identity of the already-issued Grocery Verdict EP002 recovery; restored-residual
+// compatibility adapters import them, while fresh episode/channel continuations derive their own
+// identity from current durable workspace state.
+export const S15_RECOVERY_CONTINUATION_EPISODE = "EP002";
+export const S15_RECOVERY_CONTINUATION_ID = `S15R-${S15_RECOVERY_CONTINUATION_EPISODE}-bb48198d-8539db52-6ddc62bc`;
 export const S15_RECOVERY_CONTINUATION_BATCH = "bb48198d7fac97753a44bdd61dbb61d84e628385943b3272360e65d325e114bc";
 export const S15_RECOVERY_CONTINUATION_GAP_SHA256 = "8539db52ac560dfe4ebfa8be45dea444a42c5bb59b3c7e238f4a5dd6d248eccc";
 export const S15_RECOVERY_CONTINUATION_FRONTIER = "6ddc62bcc3ef8b6d1ff6014f8f3c5b8e6c9da273f55a0f9fa79a2af64beb6688";
+export const S15_RECOVERY_IDENTITY_MODE_LEGACY_GROCERY_EP002 = "legacy-grocery-ep002-v1";
+export const S15_RECOVERY_IDENTITY_MODE_DERIVED = "derived-workspace-exact-v1";
 // The bounded successor route is deliberately explicit.  It is a free, qualified reviewer lane;
 // no Qwen/AgentRouter/Orca or paid provider is implied by an exact recovery order.
 export const S15_RECOVERY_PROVIDER_ROUTE = Object.freeze({
@@ -37,11 +45,139 @@ const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
 const objectSha256 = value => sha256(JSON.stringify(canonical(value)));
 const readJson = file => JSON.parse(fs.readFileSync(file, "utf8"));
 const relative = (root, file) => path.relative(root, file).replaceAll("\\", "/");
+
+function maybeJson(file) {
+  try { return fs.existsSync(file) && fs.statSync(file).isFile() ? readJson(file) : null; }
+  catch { return null; }
+}
+
+function channelNameFromMarkdown(file) {
+  try {
+    const match = fs.readFileSync(file, "utf8").match(/^[-*]\s*Name:\s*(.+?)\s*$/m);
+    return match ? String(match[1]).trim() : null;
+  } catch { return null; }
+}
+
+/**
+ * Channel/episode context is workspace-owned data, not a global runtime default.  Keep this
+ * projection deliberately small and deterministic so exact S15 recovery can bind one workspace
+ * without importing Grocery semantics into the generic work-order machinery.
+ */
+export function s15RecoveryWorkspaceContext(root = process.cwd(), episode = null) {
+  const normalizedEpisode = String(episode || "").toUpperCase();
+  const intake = normalizedEpisode ? maybeJson(path.join(root, "build", "intake", `${normalizedEpisode}.json`)) : null;
+  const intelligence = maybeJson(path.join(root, "build", "intelligence", "channel_profile.json"));
+  const profileChannel = channelNameFromMarkdown(path.join(root, "production", "CHANNEL_PROFILE.md"));
+  const intakeChannel = String(intake?.channel || intake?.profile?.channel || "").trim() || null;
+  return {
+    episode: normalizedEpisode || null,
+    channel: intakeChannel || profileChannel || null,
+    intakeChannel,
+    profileChannel,
+    nicheId: String(intelligence?.niche_id || "").trim() || null,
+    domainStrategy: intelligence?.domain_strategy == null ? null : (String(intelligence.domain_strategy).trim() || null),
+    profileSha256: String(intake?.profile?.sha256 || "").trim().toLowerCase() || null,
+  };
+}
+
+/**
+ * The fixed EP002 identity is a compatibility adapter for preserved Grocery Verdict evidence,
+ * not an episode-number feature flag.  A real workspace that declares another channel/domain may
+ * never inherit it merely because that channel also happens to be producing its EP002.
+ *
+ * Old low-level fixtures predate channel-context receipts and intentionally contain no channel
+ * data; keep those mechanical tests admissible while real initialized workspaces fail closed on
+ * an explicit foreign identity.
+ */
+export function legacyGroceryEp002RecoveryScopeEligible({root = process.cwd(), episode = null} = {}) {
+  if (String(episode || "").toUpperCase() !== S15_RECOVERY_CONTINUATION_EPISODE) return false;
+  const context = s15RecoveryWorkspaceContext(root, episode);
+  const explicitChannels = [context.intakeChannel, context.profileChannel].filter(Boolean);
+  if (explicitChannels.some(value => value !== "Grocery Verdict")) return false;
+  if (context.nicheId && context.nicheId !== "grocery-label-investigation") return false;
+  if (context.domainStrategy && context.domainStrategy !== "grocery-label-investigation") return false;
+  return explicitChannels.length > 0 || (!context.nicheId && !context.domainStrategy);
+}
+
+function recoveryQueueIdentity(queues = {}) {
+  const project = (queueName, rows) => (Array.isArray(rows) ? rows : []).map(row => ({
+    allocationId: String(row?.allocationId || row?.name || ""),
+    candidateIds: [...new Set((row?.candidateIds || row?.shortlistCandidateIds || []).map(String))].sort(),
+    // Source documents are reviewed through materialized image previews.  The identity must
+    // hash the provider-bound modality, not the source label, otherwise create() derives one
+    // frontier from `document` while the persisted manifest validates another from `image`.
+    mediaType: String(row?.mediaType || "").trim().toLowerCase() === "document"
+      ? "image"
+      : String(row?.mediaType || "").trim().toLowerCase(),
+    normalizedReason: String(row?.normalizedReason || ""),
+    actionRequired: queueName === "actionWindow",
+  })).sort((a, b) => a.allocationId.localeCompare(b.allocationId));
+  return {
+    ambiguousReview: project("ambiguousReview", queues.ambiguousReview),
+    actionWindow: project("actionWindow", queues.actionWindow),
+  };
+}
+
+/** Derive a fresh exact-S15 identity from current episode/batch/gap/workspace data. */
+export function deriveS15RecoveryIdentity({root = process.cwd(), episode, batchHash, gapSha256, purpose = S15_RECOVERY_CONTINUATION_PURPOSE, queues = {}} = {}) {
+  const normalizedEpisode = String(episode || "").toUpperCase();
+  const batch = String(batchHash || "").toLowerCase();
+  const gap = String(gapSha256 || "").toLowerCase();
+  if (!/^EP\d{3,}$/.test(normalizedEpisode) || !/^[a-f0-9]{64}$/.test(batch) || !/^[a-f0-9]{64}$/.test(gap))
+    throw new Error("derived S15 continuation identity requires EP### plus current batch/gap hashes");
+  const workspaceContext = s15RecoveryWorkspaceContext(root, normalizedEpisode);
+  const projection = {
+    schemaVersion: 1,
+    kind: S15_RECOVERY_IDENTITY_MODE_DERIVED,
+    episode: normalizedEpisode,
+    stage: "S15",
+    purpose,
+    batchHash: batch,
+    gapSha256: gap,
+    workspaceContext,
+    queues: recoveryQueueIdentity(queues),
+  };
+  const frontierDigest = objectSha256(projection);
+  return {
+    identityMode: S15_RECOVERY_IDENTITY_MODE_DERIVED,
+    recoveryId: `S15R-${normalizedEpisode}-${batch.slice(0, 8)}-${gap.slice(0, 8)}-${frontierDigest.slice(0, 8)}`,
+    frontierDigest,
+    workspaceContext,
+  };
+}
+
+export function isLegacyGroceryEp002RecoveryIdentity(manifest = {}) {
+  return manifest?.episode === "EP002" && manifest?.batchHash === S15_RECOVERY_CONTINUATION_BATCH &&
+    manifest?.recoveryId === S15_RECOVERY_CONTINUATION_ID && manifest?.frontierDigest === S15_RECOVERY_CONTINUATION_FRONTIER;
+}
+
+export function validateS15RecoveryManifestIdentity({root = process.cwd(), job = null, manifest = null} = {}) {
+  const episode = String(job?.episode || manifest?.episode || "").toUpperCase();
+  if (!manifest || manifest.episode !== episode) return {ok: false, reason: "S15 continuation episode identity is foreign"};
+  if (isLegacyGroceryEp002RecoveryIdentity(manifest)) {
+    if (!legacyGroceryEp002RecoveryScopeEligible({root, episode}))
+      return {ok: false, reason: "legacy Grocery Verdict EP002 continuation is foreign to this channel workspace"};
+    return {ok: true, mode: S15_RECOVERY_IDENTITY_MODE_LEGACY_GROCERY_EP002};
+  }
+  if (manifest.identityMode !== S15_RECOVERY_IDENTITY_MODE_DERIVED)
+    return {ok: false, reason: "S15 continuation has no recognized derived or legacy identity mode"};
+  let expected;
+  try {
+    expected = deriveS15RecoveryIdentity({root, episode, batchHash: manifest.batchHash, gapSha256: manifest.gapSha256, purpose: manifest.purpose, queues: manifest.queues});
+  } catch (error) { return {ok: false, reason: error.message}; }
+  if (manifest.recoveryId !== expected.recoveryId || String(manifest.frontierDigest || "").toLowerCase() !== expected.frontierDigest)
+    return {ok: false, reason: "derived S15 continuation identity does not match current episode/batch/gap/context scope"};
+  if (objectSha256(manifest.workspaceContext || {}) !== objectSha256(expected.workspaceContext || {}))
+    return {ok: false, reason: "derived S15 continuation workspace context changed"};
+  return {ok: true, mode: S15_RECOVERY_IDENTITY_MODE_DERIVED, expected};
+}
 const assertInside = (root, relativePath) => {
-  const base = path.resolve(root);
   const target = path.resolve(root, String(relativePath || ""));
-  if (target !== base && !target.startsWith(`${base}${path.sep}`)) throw new Error(`S15 continuation path escapes repository: ${relativePath}`);
-  return target;
+  try { return assertContainedPath(root, target); }
+  catch (error) {
+    if (/Path escapes project root/.test(String(error?.message || ""))) throw new Error(`S15 continuation path escapes repository: ${relativePath}`);
+    throw error;
+  }
 };
 
 function freshRecoveryToken() {
@@ -76,8 +212,13 @@ function normalizeQueue(root, queueName, rows, candidates, batchHash, providerRo
     if (!allocationId) throw new Error(`S15 continuation ${queueName} row requires an allocation id`);
     const item = candidates.items?.[allocationId];
     if (!item || typeof item !== "object") throw new Error(`S15 continuation allocation is missing from current candidates: ${allocationId}`);
-    const mediaType = String(row?.mediaType || item.mediaType || "").trim().toLowerCase();
-    if (!["image", "video"].includes(mediaType) || mediaType !== String(item.mediaType || "").toLowerCase()) throw new Error(`S15 continuation media type mismatch: ${allocationId}`);
+    const sourceMediaType = String(row?.mediaType || item.mediaType || "").trim().toLowerCase();
+    // Documentary source records are reviewed through their materialized image preview. Keep
+    // the source record's mediaType intact in candidates.json, but use the image modality for
+    // the provider-bound continuation contract.
+    const mediaType = sourceMediaType === "document" ? "image" : sourceMediaType;
+    const itemReviewMediaType = String(item.mediaType || "").trim().toLowerCase() === "document" ? "image" : String(item.mediaType || "").trim().toLowerCase();
+    if (!["image", "video"].includes(mediaType) || mediaType !== itemReviewMediaType) throw new Error(`S15 continuation media type mismatch: ${allocationId}`);
     if (queueName === "actionWindow" && mediaType !== "video") throw new Error(`S15 continuation action-window allocation must be video: ${allocationId}`);
     if (row?.batchHash && String(row.batchHash) !== batchHash) throw new Error(`S15 continuation allocation belongs to a different batch: ${allocationId}`);
     // A shortlist can contain the same provider identity more than once when distinct query
@@ -96,13 +237,15 @@ function normalizeQueue(root, queueName, rows, candidates, batchHash, providerRo
       const options = byId.get(candidateId) || [];
       if (!options.length) throw new Error(`S15 continuation candidate ${candidateId} is not in current allocation ${allocationId}`);
       const candidate = options.find(option => {
-        if (String(option.mediaType || "").toLowerCase() !== mediaType) return false;
+        const optionReviewMediaType = String(option.mediaType || "").toLowerCase() === "document" ? "image" : String(option.mediaType || "").toLowerCase();
+        if (optionReviewMediaType !== mediaType) return false;
         try {
           artifactForCandidate(root, {...option, __continuationBatchHash: batchHash});
           return true;
         } catch { return false; }
       }) || options[0];
-      if (String(candidate.mediaType || "").toLowerCase() !== mediaType) throw new Error(`S15 continuation candidate media type mismatch: ${candidateId}`);
+      const candidateReviewMediaType = String(candidate.mediaType || "").toLowerCase() === "document" ? "image" : String(candidate.mediaType || "").toLowerCase();
+      if (candidateReviewMediaType !== mediaType) throw new Error(`S15 continuation candidate media type mismatch: ${candidateId}`);
       const bound = {...candidate, __continuationBatchHash: batchHash};
       return {candidateId, ...artifactForCandidate(root, bound)};
     });
@@ -292,18 +435,19 @@ function validateTypedQueueProjection({typedQueues, gaps, rows, queues, batchHas
   if (exactFrontier) validateExactFrontierProjection({exactFrontier, rows, batchHash, candidates});
 }
 
-function readInputs({root, episode, candidatesPath, gapsPath, typedRecoveryPath, selectionsPath, expectedBatchHash, expectedGapSha256}) {
+function readInputs({root, episode, candidatesPath, gapsPath, typedRecoveryPath, selectionsPath, expectedBatchHash, expectedGapSha256, requireTypedRecovery = true}) {
   const candidatesFile = assertInside(root, candidatesPath);
   const gapsFile = assertInside(root, gapsPath);
-  const typedFile = assertInside(root, typedRecoveryPath);
+  const typedFile = typedRecoveryPath ? assertInside(root, typedRecoveryPath) : null;
   const selectionsFile = selectionsPath ? assertInside(root, selectionsPath) : null;
   const candidates = readJson(candidatesFile);
   const gaps = readJson(gapsFile);
-  const typed = readJson(typedFile);
+  const typed = typedFile && fs.existsSync(typedFile) ? readJson(typedFile) : null;
   const selections = selectionsFile && fs.existsSync(selectionsFile) ? readJson(selectionsFile) : null;
-  if (String(candidates.episode || "").toUpperCase() !== episode || String(gaps.episode || "").toUpperCase() !== episode || String(typed.episode || "").toUpperCase() !== episode)
+  if (requireTypedRecovery && !typed) throw new Error("S15 continuation typed recovery input is unavailable");
+  if (String(candidates.episode || "").toUpperCase() !== episode || String(gaps.episode || "").toUpperCase() !== episode || (typed && String(typed.episode || "").toUpperCase() !== episode))
     throw new Error("S15 continuation inputs are not bound to the requested episode");
-  if (!candidates.batchHash || candidates.batchHash !== gaps.batchHash || candidates.batchHash !== typed.batchHash || candidates.batchHash !== expectedBatchHash)
+  if (!candidates.batchHash || candidates.batchHash !== gaps.batchHash || (typed && candidates.batchHash !== typed.batchHash) || (expectedBatchHash && candidates.batchHash !== expectedBatchHash))
     throw new Error("S15 continuation inputs do not share one current batch hash");
   const actualGapSha256 = sha256(fs.readFileSync(gapsFile));
   if (expectedGapSha256 && actualGapSha256 !== expectedGapSha256)
@@ -318,17 +462,17 @@ function readInputs({root, episode, candidatesPath, gapsPath, typedRecoveryPath,
  */
 export function createS15RecoveryContinuation({
   root = process.cwd(),
-  episode = "EP002",
+  episode = S15_RECOVERY_CONTINUATION_EPISODE,
   jobId,
   candidatesPath = "assets/history/_review/candidates.json",
   gapsPath = "assets/history/_review/shortlist_gaps.json",
   typedRecoveryPath = "assets/history/_review/typed_review_gap_recovery.json",
   selectionsPath = "assets/history/_review/selections.json",
   manifestPath = S15_RECOVERY_CONTINUATION_PATH,
-  recoveryId = S15_RECOVERY_CONTINUATION_ID,
+  recoveryId = null,
   purpose = S15_RECOVERY_CONTINUATION_PURPOSE,
-  frontierDigest = S15_RECOVERY_CONTINUATION_FRONTIER,
-  expectedBatchHash = S15_RECOVERY_CONTINUATION_BATCH,
+  frontierDigest = null,
+  expectedBatchHash = null,
   expectedGapSha256 = null,
   // A stale successor manifest may carry an older typed queue projection even when the
   // current shortlist gap file is still the same exact S15 boundary.  Callers that have
@@ -346,19 +490,36 @@ export function createS15RecoveryContinuation({
   now = () => new Date().toISOString(),
 } = {}) {
   const normalizedEpisode = String(episode || "").toUpperCase();
-  if (normalizedEpisode !== "EP002") throw new Error("S15 continuation producer is currently scoped to EP002");
+  if (!/^EP\d{3,}$/.test(normalizedEpisode)) throw new Error("S15 continuation producer requires an EP### episode identity");
   if (!jobId) throw new Error("S15 continuation producer requires the canonical job id");
-  if (recoveryId !== S15_RECOVERY_CONTINUATION_ID || purpose !== S15_RECOVERY_CONTINUATION_PURPOSE || frontierDigest !== S15_RECOVERY_CONTINUATION_FRONTIER)
-    throw new Error("S15 continuation identity does not match the Sol-authorized exact EP002 frontier");
-  if (!/^[a-f0-9]{64}$/.test(String(frontierDigest))) throw new Error("S15 continuation frontier digest is malformed");
-  const input = readInputs({root, episode: normalizedEpisode, candidatesPath, gapsPath, typedRecoveryPath, selectionsPath, expectedBatchHash, expectedGapSha256});
-  const oldToken = String(input.typed.workOrders?.frontierToken || input.typed.workOrders?.seal?.token || "");
+  if (purpose !== S15_RECOVERY_CONTINUATION_PURPOSE) throw new Error("S15 continuation purpose is not candidate-review");
+  const hasExplicitProjection = typedQueues !== null && typedQueues !== undefined;
+  const input = readInputs({root, episode: normalizedEpisode, candidatesPath, gapsPath, typedRecoveryPath, selectionsPath, expectedBatchHash, expectedGapSha256, requireTypedRecovery: !hasExplicitProjection});
+  const oldToken = String(input.typed?.workOrders?.frontierToken || input.typed?.workOrders?.seal?.token || "");
   const recoveryToken = String(tokenFactory() || "").trim();
   if (!/^[A-Za-z0-9._:-]{8,200}$/.test(recoveryToken) || recoveryToken === oldToken) throw new Error("S15 continuation requires a fresh recovery token");
-  const hasExplicitProjection = typedQueues !== null && typedQueues !== undefined;
   if (hasExplicitProjection && (typeof typedQueues !== "object" || Array.isArray(typedQueues)))
     throw new Error("S15 continuation typed frontier projection must be an object");
   const queueProjection = hasExplicitProjection ? typedQueues : (input.typed.queues || {});
+  const explicitLegacyIdentity = recoveryId === S15_RECOVERY_CONTINUATION_ID && frontierDigest === S15_RECOVERY_CONTINUATION_FRONTIER;
+  const legacyScopeEligible = legacyGroceryEp002RecoveryScopeEligible({root, episode: normalizedEpisode});
+  if (explicitLegacyIdentity && !legacyScopeEligible)
+    throw new Error("legacy Grocery Verdict EP002 continuation identity is foreign to this channel workspace");
+  const implicitLegacyIdentity = legacyScopeEligible && recoveryId == null && frontierDigest == null && expectedBatchHash == null &&
+    normalizedEpisode === S15_RECOVERY_CONTINUATION_EPISODE && input.candidates.batchHash === S15_RECOVERY_CONTINUATION_BATCH;
+  const identity = explicitLegacyIdentity || implicitLegacyIdentity
+    ? {
+        identityMode: S15_RECOVERY_IDENTITY_MODE_LEGACY_GROCERY_EP002,
+        recoveryId: S15_RECOVERY_CONTINUATION_ID,
+        frontierDigest: S15_RECOVERY_CONTINUATION_FRONTIER,
+        workspaceContext: s15RecoveryWorkspaceContext(root, normalizedEpisode),
+      }
+    : deriveS15RecoveryIdentity({root, episode: normalizedEpisode, batchHash: input.candidates.batchHash, gapSha256: input.actualGapSha256, purpose, queues: queueProjection});
+  if ((recoveryId && recoveryId !== identity.recoveryId) || (frontierDigest && frontierDigest !== identity.frontierDigest))
+    throw new Error("S15 continuation explicit identity does not match the current derived or legacy scope");
+  recoveryId = identity.recoveryId;
+  frontierDigest = identity.frontierDigest;
+  if (!/^[a-f0-9]{64}$/.test(String(frontierDigest))) throw new Error("S15 continuation frontier digest is malformed");
   const queues = {
     ambiguousReview: normalizeQueue(root, "ambiguousReview", queueProjection.ambiguousReview, input.candidates, input.candidates.batchHash, providerRoute, {recoveryId, frontierDigest}),
     actionWindow: normalizeQueue(root, "actionWindow", queueProjection.actionWindow, input.candidates, input.candidates.batchHash, providerRoute, {recoveryId, frontierDigest}),
@@ -428,12 +589,14 @@ export function createS15RecoveryContinuation({
     episode: normalizedEpisode,
     stage: "S15",
     purpose,
+    identityMode: identity.identityMode,
+    workspaceContext: identity.workspaceContext,
     recoveryId,
     recoveryToken,
     frontierDigest,
     batchHash: input.candidates.batchHash,
     gapSha256: input.actualGapSha256,
-    source: {candidates: relative(root, input.candidatesFile), gaps: relative(root, input.gapsFile), priorRecovery: relative(root, input.typedFile)},
+    source: {candidates: relative(root, input.candidatesFile), gaps: relative(root, input.gapsFile), ...(input.typed ? {priorRecovery: relative(root, input.typedFile)} : {})},
     queues: normalizedQueues,
     provisionalResults,
     frontier: {allocationCount: rows.length, candidateCount: rows.reduce((total, row) => total + row.candidateIds.length, 0), pairCount: rows.reduce((total, row) => total + row.candidateIds.length, 0)},

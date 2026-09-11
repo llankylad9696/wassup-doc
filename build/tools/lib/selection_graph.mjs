@@ -40,6 +40,20 @@ export function buildReservedReuseOwners(manifestRows = [], replacedNames = []) 
   return {candidateIds, contentHashes};
 }
 
+// The solver consumes already-scored verdicts, but a numeric pass cannot override explicit hard
+// evidence recorded on that same verdict.  Keep this intentionally narrower than validateSelection:
+// score floors remain review.mjs-owned and the final verifier still checks exact mustShow/mustAvoid
+// coverage, rights, dimensions, and comparative evidence.  Here we only prevent a candidate from
+// entering any assignment graph when its own present hard-evidence array says a forbidden fact was
+// not verified absent, or when that array is structurally malformed.
+const candidateHardEvidenceAdmissible = (verdict) => {
+  const selection = verdict?.selection;
+  if (!selection || !Object.prototype.hasOwnProperty.call(selection, "mustAvoidEvidence")) return true;
+  const rows = selection.mustAvoidEvidence;
+  if (!Array.isArray(rows)) return false;
+  return rows.every((row) => row && typeof row === "object" && !Array.isArray(row) && row.verifiedAbsent === true);
+};
+
 // A candidate is eligible for the FINAL edit only if a reviewer genuinely passed it. The tolerant
 // tier counts -- it is a real, recorded review outcome with its own evidence requirements -- but
 // nothing below it does. This is the one place the semantic bar is read, never re-derived.
@@ -57,7 +71,7 @@ export function semanticPassGraph(candidateVerdicts, beatOrder, {verifierExclusi
   for (const name of beatOrder) {
     const verdicts = admissibleVerdicts?.[name] || [];
     const eligible = verdicts
-      .filter((v) => v.passesFloor || v.passesTolerance)
+      .filter((v) => (v.passesFloor || v.passesTolerance) && candidateHardEvidenceAdmissible(v))
       .map((v) => {
         // FAIL CLOSED ON MISSING CONTENT IDENTITY. Falling back to the id here would silently
         // restore the exact bug this key exists to prevent -- an alias slipping past the reuse cap.
@@ -78,9 +92,14 @@ export function semanticPassGraph(candidateVerdicts, beatOrder, {verifierExclusi
 // three. The independent verifier already counted by hash and refused the batch, correctly.
 const ownerLabel = (owner) => typeof owner === "string" ? owner : owner?.name;
 const ownerPosition = (owner) => typeof owner === "object" && Number.isFinite(owner?.position) ? owner.position : null;
-const violatesResource = (assignment, order, field, value, reservedOwners = []) => {
-  let uses = reservedOwners.length;
-  for (const owner of reservedOwners) {
+const currentAssignmentReservedOwners = (reservedOwners = [], currentAssignmentOwners = null) => {
+  if (!(currentAssignmentOwners instanceof Set) || !currentAssignmentOwners.size) return reservedOwners;
+  return reservedOwners.filter(owner => !currentAssignmentOwners.has(String(ownerLabel(owner) || "")));
+};
+const violatesResource = (assignment, order, field, value, reservedOwners = [], currentAssignmentOwners = null) => {
+  const effectiveReservedOwners = currentAssignmentReservedOwners(reservedOwners, currentAssignmentOwners);
+  let uses = effectiveReservedOwners.length;
+  for (const owner of effectiveReservedOwners) {
     const position = ownerPosition(owner);
     if (position != null && Math.abs(position - order) < MIN_REUSE_GAP) return `used ${Math.abs(position - order)} beats away, min gap ${MIN_REUSE_GAP}`;
   }
@@ -89,16 +108,16 @@ const violatesResource = (assignment, order, field, value, reservedOwners = []) 
     uses += 1;
     if (Math.abs(otherOrder - order) < MIN_REUSE_GAP) return `used ${Math.abs(otherOrder - order)} beats away, min gap ${MIN_REUSE_GAP}`;
   }
-  if (uses >= MAX_ASSET_REUSE) return `already used ${MAX_ASSET_REUSE}x${reservedOwners.length ? ` (${ownerLabel(reservedOwners[0]) || "reserved owner"})` : ""}`;
+  if (uses >= MAX_ASSET_REUSE) return `already used ${MAX_ASSET_REUSE}x${effectiveReservedOwners.length ? ` (${ownerLabel(effectiveReservedOwners[0]) || "reserved owner"})` : ""}`;
   return null;
 };
 
-const violates = (assignment, order, candidate, reservedReuseOwners = {}) => {
+const violates = (assignment, order, candidate, reservedReuseOwners = {}, currentAssignmentOwners = null) => {
   const reservedIds = reservedReuseOwners.candidateIds?.get(candidate.id) || [];
-  const idConflict = violatesResource(assignment, order, "id", candidate.id, reservedIds);
+  const idConflict = violatesResource(assignment, order, "id", candidate.id, reservedIds, currentAssignmentOwners);
   if (idConflict) return idConflict;
   const reservedHashes = reservedReuseOwners.contentHashes?.get(candidate.contentHash) || [];
-  return violatesResource(assignment, order, "contentHash", candidate.contentHash, reservedHashes);
+  return violatesResource(assignment, order, "contentHash", candidate.contentHash, reservedHashes, currentAssignmentOwners);
 };
 
 // Exhaustive with a bound: an infeasible graph must be PROVEN infeasible, not assumed after a
@@ -107,6 +126,10 @@ const violates = (assignment, order, candidate, reservedReuseOwners = {}) => {
 const MAX_SEARCH_STEPS = 2_000_000;
 
 export function assignGlobally(graph, {reservedReuseOwners = {}} = {}) {
+  // A history row for an allocation represented by this current graph is the row being replaced,
+  // exactly as verify_media_review.mjs treats current reviewed items. Keep different historical
+  // allocation owners reserved so cross-batch reuse still consumes the authoritative cap.
+  const currentAssignmentOwners = new Set(graph.map(beat => String(beat?.name || "")).filter(Boolean));
   // Hardest beats first: a beat with one eligible candidate dictates the solution, so deciding it
   // last means rediscovering the same contradiction down thousands of branches.
   const order = [...graph].sort((a, b) => a.eligible.length - b.eligible.length || a.order - b.order);
@@ -127,7 +150,7 @@ export function assignGlobally(graph, {reservedReuseOwners = {}} = {}) {
     const beat = order[depth];
     let placedAny = false;
     for (const candidate of beat.eligible) {
-      if (violates(assignment, beat.order, candidate, reservedReuseOwners)) {
+      if (violates(assignment, beat.order, candidate, reservedReuseOwners, currentAssignmentOwners)) {
         const hashes = blockedBy.get(beat.name) || new Map();
         hashes.set(candidate.contentHash, (hashes.get(candidate.contentHash) || 0) + 1);
         blockedBy.set(beat.name, hashes);
@@ -173,7 +196,7 @@ export function assignGlobally(graph, {reservedReuseOwners = {}} = {}) {
   // where demand genuinely exceeds what the reuse cap can supply -- those are different problems
   // with different remedies, and only the second is ever a sourcing gap.
   const starved = graph.filter((b) => !b.eligible.length)
-    .map((b) => ({ beat: b.name, reviewed: b.reviewed, reason: b.reviewed ? "every reviewed candidate failed the semantic floors" : "no candidate was reviewed for this beat" }));
+    .map((b) => ({ beat: b.name, reviewed: b.reviewed, reason: b.reviewed ? "every reviewed candidate failed score or hard-evidence solver admissibility" : "no candidate was reviewed for this beat" }));
   const demand = new Map();
   for (const beat of graph) for (const c of beat.eligible) demand.set(c.contentHash, (demand.get(c.contentHash) || 0) + 1);
   const constrained = graph
@@ -201,12 +224,13 @@ export function assignGlobally(graph, {reservedReuseOwners = {}} = {}) {
 // as the final solver; callers must persist the result outside the final `items` map and mark it
 // PROVISIONALLY_SELECTED so apply/attestation cannot mistake it for a complete assignment.
 export function assignPartial(graph, {reservedReuseOwners = {}} = {}) {
+  const currentAssignmentOwners = new Set(graph.map(beat => String(beat?.name || "")).filter(Boolean));
   const ordered = [...graph].sort((a, b) => a.order - b.order || String(a.name).localeCompare(String(b.name)));
   const assignment = new Map();
   const selections = [];
   const unresolved = [];
   for (const beat of ordered) {
-    const chosen = beat.eligible.find(candidate => !violates(assignment, beat.order, candidate, reservedReuseOwners));
+    const chosen = beat.eligible.find(candidate => !violates(assignment, beat.order, candidate, reservedReuseOwners, currentAssignmentOwners));
     if (!chosen) {
       unresolved.push(beat.name);
       continue;

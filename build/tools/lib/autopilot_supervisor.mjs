@@ -3,10 +3,15 @@ import {isDeepStrictEqual} from "node:util";
 import {renderStageStatus} from "./stage_journal.mjs";
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import {safeName} from "./files.mjs";
 import { commandFor } from "./recovery_resolver.mjs";
-import { validateClose } from "./delivery_integrity.mjs";
+import { validateProjectClose } from "./delivery_integrity.mjs";
+import { validateProfilePackReceipt } from "./profile_pack_receipt.mjs";
+import { isRealProductionProofCandidate, updateProductionProof } from "./production_proof.mjs";
 import { spawnSync } from "node:child_process";
+import { resolveCodexLauncher } from "./codex_launcher.mjs";
+export { resolveCodexLauncher } from "./codex_launcher.mjs";
 import { inspectGateIntegrity, GATE_FILES, GATE_FILES_AUTO } from "./gate_integrity.mjs";
 import { classifyExpansionRequest, EXPANSION_REQUEST_STATE } from "./review_frontier.mjs";
 import { probeHostCapabilities } from "./host_capabilities.mjs";
@@ -19,7 +24,7 @@ import { claimWorkOrder, completeWorkOrder, deferWorkOrder, ensureWorkOrders, fa
 import { mediaReviewTransmissionAuthority, PRODUCTION_RECOVERY_CAPABILITY } from "./build_delegation.mjs";
 import { TARGETED_SOURCE_REPLENISHMENT_CONTINUATION_FILE, claimTargetedSourceReplenishmentRecovery, createOrResumeTargetedSourceReplenishmentRecovery, readTargetedSourceReplenishmentRecovery, resolveActiveTargetedSourceReviewOperation, targetedSourceReplenishmentScopeFromRecovery, updateTargetedSourceReplenishmentRecovery } from "./targeted_source_replenishment_recovery.mjs";
 import { S15_EXACT_CONTINUATION_CONTRACT, S15_EXACT_CONTINUATION_REASON, activateExactS15ContinuationMarkers, rebindExactS15SummarySeal, validateExactS15Continuation } from "./s15_recovery_activation.mjs";
-import { S15_RECOVERY_CONTINUATION_BATCH, S15_RECOVERY_CONTINUATION_FRONTIER, S15_RECOVERY_CONTINUATION_ID, S15_RECOVERY_CONTINUATION_PATH, S15_RECOVERY_CONTINUATION_PURPOSE, S15_RECOVERY_PROVIDER_ROUTE, writeS15RecoveryContinuation } from "./s15_recovery_continuation.mjs";
+import { S15_RECOVERY_CONTINUATION_BATCH, S15_RECOVERY_CONTINUATION_EPISODE, S15_RECOVERY_CONTINUATION_FRONTIER, S15_RECOVERY_CONTINUATION_ID, S15_RECOVERY_CONTINUATION_PATH, S15_RECOVERY_CONTINUATION_PURPOSE, S15_RECOVERY_PROVIDER_ROUTE, legacyGroceryEp002RecoveryScopeEligible, validateS15RecoveryManifestIdentity, writeS15RecoveryContinuation } from "./s15_recovery_continuation.mjs";
 import { sealS15MissingReviewScope, sealedExactFrontierMayProceedProviderFree } from "./s15_exact_review_scope.mjs";
 import {
   S15_DEFICIENCY_SUCCESSOR_CONFLICT_HASH,
@@ -38,6 +43,8 @@ import { geminiBucketSetDigest, geminiConfiguredKeyBucketPairs } from "./llm_cli
 import { buildS15RestoredResidualPlan, persistS15RestoredResidualDispatchSummary } from "./s15_restored_residual_plan.mjs";
 import { prepareS15CurrentBatchContinuation } from "./s15_current_batch_continuation.mjs";
 import { lookupLedgerVerdictsByContent } from "./media_review_ledger.mjs";
+import { build1QualificationFixtureReviewNoEgressEligibility } from "./build1_qualification_fixture_media_review.mjs";
+import { readS15MaterializationFollowupDispatch, s15MaterializationFollowupDispatchPath } from "./s15_materialization_followup_dispatch.mjs";
 import {
   buildReviewAdmissibilityManifest,
   buildReviewExecutionManifest,
@@ -46,6 +53,8 @@ import {
   reviewAdmissibilityContractSha256,
   selectionProjectionSha256,
 } from "./review_contract_identity.mjs";
+import { BUILD1_PARALLELISM_POLICY, BUILD1_SCOPE, isBuild1Scoped, isDeterministicWork, extractBuild1Authority, validateBuild1Task, build1ExecutionMetadata } from "./build1_sol_authority.mjs";
+import { workflowStepCheckpointState } from "./workflow_resume_cursor.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
 
@@ -256,7 +265,8 @@ function s15RouteRowFields(route = {}) {
 // Once the exact continuation has been activated, terminalRecovery is historical receipt
 // evidence and may retain the hash from the pre-rebind manifest.  The activated progress record
 // is the current checkpoint, but it is trusted only after independently matching the current
-// manifest's immutable EP002/S15 identity.  This projection never widens or reconstructs a
+// manifest's immutable episode/S15 identity.  Legacy Grocery EP002 manifests keep their original
+// fixed identity; fresh continuations carry a derived workspace-bound identity. This projection never widens or reconstructs a
 // frontier; it only supplies the identity needed to bind the workflow wrapper to the already
 // validated exact DAG.  Foreign, malformed, or hash-drifting progress returns null so callers
 // can fail closed before synchronizing a generic RUN_STAGE_WORKFLOW row.
@@ -264,7 +274,7 @@ export function exactS15WorkflowIdentity({root = process.cwd(), job} = {}) {
   const state = job?.state || {};
   const receipt = state.terminalRecovery || {};
   const progress = state.terminalRecoveryProgress || {};
-  if (job?.episode !== "EP002" || receipt.reason !== S15_EXACT_CONTINUATION_REASON || !progress.activatedAt) return null;
+  if (!/^EP\d{3,}$/.test(String(job?.episode || "")) || receipt.reason !== S15_EXACT_CONTINUATION_REASON || !progress.activatedAt) return null;
   const receiptPath = String(receipt.manifestPath || "").replaceAll("\\", "/");
   const progressPath = String(progress.manifestPath || "").replaceAll("\\", "/");
   if (receiptPath && progressPath && receiptPath !== progressPath) return null;
@@ -295,11 +305,11 @@ export function exactS15WorkflowIdentity({root = process.cwd(), job} = {}) {
     // rejected because the old receipt/progress pair, exact summary seal, and a ready current
     // S15 order must all agree before this transition is accepted.
     if (String(progress.manifestSha256 || "").toLowerCase() !== manifestSha256 && !freshExactContinuation) return null;
+    const manifestIdentity = validateS15RecoveryManifestIdentity({root, job, manifest});
     if (manifest.schemaVersion !== 1 || manifest.kind !== "s15-exact-recovery-continuation" ||
-        !["prepared", "activated"].includes(manifest.status) || manifest.episode !== "EP002" ||
-        manifest.stage !== "S15" || manifest.purpose !== S15_RECOVERY_CONTINUATION_PURPOSE ||
-        manifest.batchHash !== S15_RECOVERY_CONTINUATION_BATCH ||
-        manifest.recoveryId !== S15_RECOVERY_CONTINUATION_ID || manifest.frontierDigest !== S15_RECOVERY_CONTINUATION_FRONTIER ||
+        !["prepared", "activated"].includes(manifest.status) || manifest.episode !== job.episode ||
+        manifest.stage !== "S15" || manifest.purpose !== S15_RECOVERY_CONTINUATION_PURPOSE || !manifestIdentity.ok ||
+        !/^[a-f0-9]{64}$/i.test(String(manifest.batchHash || "")) ||
         !/^[A-Za-z0-9._:-]{8,200}$/.test(String(manifest.recoveryToken || ""))) return null;
     const fields = ["batchHash", "recoveryId", "recoveryToken", "purpose", "frontierDigest"];
     for (const field of ["recoveryId", "frontierDigest"]) {
@@ -346,8 +356,9 @@ export function s15ExactProviderFreeContinuationEligibility({root = process.cwd(
       if (file !== base && !file.startsWith(`${base}${path.sep}`) || !fs.existsSync(file)) return null;
       return readJson(file);
     })();
-    if (!currentManifest || currentManifest.kind !== "s15-exact-recovery-continuation" || currentManifest.episode !== "EP002" || currentManifest.stage !== "S15" || currentManifest.purpose !== S15_RECOVERY_CONTINUATION_PURPOSE || currentManifest.batchHash !== S15_RECOVERY_CONTINUATION_BATCH || currentManifest.recoveryId !== S15_RECOVERY_CONTINUATION_ID || currentManifest.frontierDigest !== S15_RECOVERY_CONTINUATION_FRONTIER)
-      return {eligible: false, reason: "provider-free continuation requires the current exact EP002/S15 manifest"};
+    const manifestIdentity = validateS15RecoveryManifestIdentity({root, job: job || {episode: currentManifest?.episode}, manifest: currentManifest});
+    if (!currentManifest || currentManifest.kind !== "s15-exact-recovery-continuation" || !/^EP\d{3,}$/.test(String(currentManifest.episode || "")) || currentManifest.stage !== "S15" || currentManifest.purpose !== S15_RECOVERY_CONTINUATION_PURPOSE || !manifestIdentity.ok)
+      return {eligible: false, reason: "provider-free continuation requires the current exact episode/S15 manifest"};
     const seal = currentManifest.exactFrontier;
     if (!seal || seal.kind !== "s15-exact-dispatch-summary-seal-v1" || !/^[a-f0-9]{64}$/i.test(String(seal.summarySha256 || "")) || !seal.summaryPath)
       return {eligible: false, reason: "provider-free continuation requires a sealed exact dispatch summary"};
@@ -418,8 +429,9 @@ export function exactS15SolverResidualProjection({root = process.cwd(), manifest
       if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return null;
       return readJson(file);
     })();
-    if (!currentManifest || currentManifest.kind !== "s15-exact-recovery-continuation" || currentManifest.episode !== "EP002" || currentManifest.stage !== "S15" || currentManifest.purpose !== S15_RECOVERY_CONTINUATION_PURPOSE || currentManifest.batchHash !== S15_RECOVERY_CONTINUATION_BATCH || currentManifest.recoveryId !== S15_RECOVERY_CONTINUATION_ID || currentManifest.frontierDigest !== S15_RECOVERY_CONTINUATION_FRONTIER)
-      return {eligible: false, reason: "solver residual requires the current exact EP002/S15 continuation"};
+    const manifestIdentity = validateS15RecoveryManifestIdentity({root, job: job || {episode: currentManifest?.episode}, manifest: currentManifest});
+    if (!currentManifest || currentManifest.kind !== "s15-exact-recovery-continuation" || !/^EP\d{3,}$/.test(String(currentManifest.episode || "")) || currentManifest.stage !== "S15" || currentManifest.purpose !== S15_RECOVERY_CONTINUATION_PURPOSE || !manifestIdentity.ok)
+      return {eligible: false, reason: "solver residual requires the current exact episode/S15 continuation"};
     const selectionRelative = String(currentManifest.source?.selections || "assets/history/_review/selections.json");
     const base = path.resolve(root), selectionFile = path.resolve(root, selectionRelative);
     if (selectionFile !== base && !selectionFile.startsWith(`${base}${path.sep}`) || !fs.existsSync(selectionFile) || !fs.statSync(selectionFile).isFile())
@@ -878,7 +890,7 @@ export function compileS15SolverSourceDeficiencySuccessor({root = process.cwd(),
 // granted here.
 function activatedExactWorkflowResumeEligibility({root = process.cwd(), job, authority, failure} = {}) {
   const state = job?.state || {};
-  if (!root || !job?.jobId || job.episode !== "EP002" || state.status !== "failed-nonretryable" ||
+  if (!root || !job?.jobId || !/^EP\d{3,}$/.test(String(job.episode || "")) || state.status !== "failed-nonretryable" ||
       state.lastProgressStage !== "S14" || state.terminalRecovery?.reason !== S15_EXACT_CONTINUATION_REASON ||
       !state.terminalRecoveryProgress?.activatedAt || state.qualityGapRecovery?.typedRecovery?.status !== "frontier-materialized" ||
       failure?.stage !== "S15" || !["blocked-work-order", "workflow-order-not-ready"].includes(failure?.classification)) return null;
@@ -944,7 +956,7 @@ function activatedExactContinuationReviewFailureEligibility({root = process.cwd(
   const state = job?.state || {};
   const knownReviewFailure = failure?.stage === "S15" && failure?.classification === "nonretryable" &&
     ["media:review:llm exit: exit 1", "media:review:llm exit: exit 3", "media:review:llm exit: exit 4294967295"].includes(String(failure.message || ""));
-  const activated = job?.episode === "EP002" && state.status === "failed-nonretryable" &&
+  const activated = /^EP\d{3,}$/.test(String(job?.episode || "")) && state.status === "failed-nonretryable" &&
     state.lastProgressStage === "S14" && state.terminalRecovery?.reason === S15_EXACT_CONTINUATION_REASON &&
     state.terminalRecoveryProgress?.activatedAt && state.qualityGapRecovery?.typedRecovery?.status === "frontier-materialized";
   if (!activated || !knownReviewFailure) return null;
@@ -1071,7 +1083,21 @@ export const isGenericTypedManifestRecoveryReason = reason =>
  * missing artifacts are the only reason the stage cannot finish. This helper is intentionally
  * map-declared and hash/episode/pair bound: an old request, foreign episode, malformed pair, or
  * unrelated semantic failure must never trigger an automatic S14 download. */
-export function materializationRecoveryEligibility({root, episode, stage, beforeSha256 = null, alreadyRecovered = null} = {}) {
+export function materializationRecoveryGenerationId({job} = {}) {
+  const episode = String(job?.episode || "").trim().toUpperCase(), jobId = String(job?.jobId || "").trim();
+  if (!/^EP\d{3,}$/.test(episode) || !/^[a-z0-9][a-z0-9_-]{2,80}$/i.test(jobId)) return null;
+  const quality = job?.state?.qualityGapRecovery || {};
+  const completedStageIds = [...new Set((Array.isArray(quality.completedStageIds) ? quality.completedStageIds : [])
+    .map(value => String(value || "").trim()).filter(Boolean))].sort();
+  const recoveryIdentity = String(quality.fingerprint || quality.gapSha256 || "").trim().toLowerCase();
+  const completedQualityGeneration = Boolean(quality.completedAt) && /^[a-f0-9]{64}$/.test(recoveryIdentity) && completedStageIds.length > 0;
+  const identity = completedQualityGeneration
+    ? {kind: "post-quality-gap", episode, jobId, cycleCount: Math.max(0, Number(quality.cycleCount || 0)), recoveryIdentity, completedStageIds}
+    : {kind: "initial", episode, jobId};
+  return crypto.createHash("sha256").update(JSON.stringify(identity)).digest("hex");
+}
+
+export function materializationRecoveryEligibility({root, episode, stage, beforeSha256 = null, alreadyRecovered = null, generationId = null} = {}) {
   const meta = stage?.persistentSupervisor?.materializationRecovery;
   if (!meta?.stageId || !meta.requestFile) return null;
   const requestFile = path.join(root, String(meta.requestFile).replaceAll("EP###", episode));
@@ -1089,16 +1115,298 @@ export function materializationRecoveryEligibility({root, episode, stage, before
     // emitted request from the subsequent S15 solve is diagnostic evidence of low
     // yield and must fall through to the typed exhaustion/terminal policy.
     const maxAttempts = Math.max(1, Number(meta.maxAttempts || 1));
+    const normalizedGenerationId = /^[a-f0-9]{64}$/i.test(String(generationId || "")) ? String(generationId).toLowerCase() : null;
     const sameBatch = alreadyRecovered?.batchHash === candidates.batchHash;
-    const priorAttempts = Math.max(0, Number(alreadyRecovered?.attempts || (sameBatch && alreadyRecovered?.completedAt ? 1 : 0)));
-    if (sameBatch && priorAttempts >= maxAttempts) return null;
+    const priorGenerationId = /^[a-f0-9]{64}$/i.test(String(alreadyRecovered?.generationId || "")) ? String(alreadyRecovered.generationId).toLowerCase() : null;
+    // maxAttempts is scoped to one exact bounded materialization generation.  A completed
+    // S12-S14 quality-gap recovery creates a new generation even when the candidate batch and
+    // requested pair happen to hash identically.  Missing legacy generation provenance remains
+    // conservative and is treated as the same generation rather than reopening old receipts.
+    const sameGeneration = sameBatch && (!normalizedGenerationId || !priorGenerationId || normalizedGenerationId === priorGenerationId);
+    const priorAttempts = sameGeneration ? Math.max(0, Number(alreadyRecovered?.attempts || (alreadyRecovered?.completedAt ? 1 : 0))) : 0;
+    if (sameGeneration && priorAttempts >= maxAttempts) return null;
     if (!candidates.items || typeof candidates.items !== "object") return null;
     for (const pair of request.pairs) {
       const allocation = candidates.items[pair?.name];
       if (!allocation || !Array.isArray(allocation.candidates) || !allocation.candidates.some(candidate => candidate?.id === pair?.candidateId)) return null;
     }
-    return {requestFile, requestSha256, batchHash: candidates.batchHash, pairs: request.pairs, stageId: meta.stageId, attempts: priorAttempts + 1, maxAttempts};
+    return {requestFile, requestSha256, batchHash: candidates.batchHash, pairs: request.pairs, stageId: meta.stageId, attempts: priorAttempts + 1, maxAttempts,
+      ...(normalizedGenerationId ? {generationId: normalizedGenerationId} : {})};
   } catch { return null; }
+}
+
+// A successful S14 materialization is an explicit, one-use continuation inside the current S15
+// attempt contract. The reviewer workflow row that emitted the frontier is already FAILED, so a
+// later process must not blindly retry that row. Mint a distinct durable workflow identity only
+// while the exact current request, candidate batch and sparse follow-up marker still match the
+// supervisor's materialization receipt. This grants no provider/network authority and disappears
+// as soon as reviewPending is consumed.
+export function materializationFollowupWorkflowToken({root = process.cwd(), job, stage} = {}) {
+  const recovery = job?.state?.materializationRecovery;
+  const meta = stage?.persistentSupervisor?.materializationRecovery;
+  if (!root || stage?.id !== "S15" || !meta?.requestFile || !meta?.stageId || recovery?.reviewPending !== true ||
+      recovery?.stage !== meta.stageId || recovery?.stage !== "S14" || recovery?.jobId !== job?.jobId) return null;
+  const attempts = Number(recovery.attempts || 0), maxAttempts = Math.max(1, Number(meta.maxAttempts || 1));
+  if (!Number.isInteger(attempts) || attempts < 1 || attempts > maxAttempts || Number(recovery.maxAttempts || maxAttempts) !== maxAttempts ||
+      !Number.isInteger(Number(recovery.pairs)) || Number(recovery.pairs) < 1 || Number(recovery.pairs) > 32 ||
+      !/^[a-f0-9]{64}$/i.test(String(recovery.requestSha256 || ""))) return null;
+  try {
+    const requestFile = path.join(root, String(meta.requestFile).replaceAll("EP###", job.episode));
+    const candidatesFile = path.join(root, "assets", "history", "_review", "candidates.json");
+    const markerRel = String(recovery.sparseReviewFile || "").replaceAll("\\", "/");
+    if (markerRel !== "assets/history/_review/typed_frontier_review.json") return null;
+    const markerFile = path.join(root, markerRel), request = readJson(requestFile), candidates = readJson(candidatesFile), marker = readJson(markerFile);
+    const requestSha256 = sha(requestFile);
+    if (requestSha256 !== recovery.requestSha256 || candidates?.episode !== job.episode || request?.episode !== job.episode ||
+        candidates?.batchHash !== recovery.batchHash || request?.batchHash !== recovery.batchHash ||
+        classifyExpansionRequest({request, batchHash: candidates.batchHash, episode: job.episode}).state !== EXPANSION_REQUEST_STATE.CURRENT ||
+        !Array.isArray(request.pairs) || request.pairs.length !== Number(recovery.pairs)) return null;
+    const pairs = request.pairs.map(row => ({name: String(row?.name || ""), candidateId: String(row?.candidateId || "")}));
+    const pairKeys = new Set();
+    for (const pair of pairs) {
+      const key = `${pair.name}\u0000${pair.candidateId}`;
+      if (!pair.name || !pair.candidateId || pairKeys.has(key) ||
+          !(candidates?.items?.[pair.name]?.candidates || []).some(candidate => candidate?.id === pair.candidateId)) return null;
+      pairKeys.add(key);
+    }
+    const names = [...new Set(pairs.map(row => row.name))].sort();
+    if (!names.length || marker?.schemaVersion !== 1 || marker?.mode !== "frontier" || marker?.episode !== job.episode ||
+        marker?.jobId !== job.jobId || marker?.batchHash !== recovery.batchHash || marker?.reviewScope !== "materialization-follow-up" || marker?.hydrateLedger !== false ||
+        !Array.isArray(marker.names) || marker.names.slice().sort().join("\u0000") !== names.join("\u0000")) return null;
+    const generationId = /^[a-f0-9]{64}$/i.test(String(recovery.generationId || "")) ? String(recovery.generationId).toLowerCase() : null;
+    if (generationId && marker?.materializationGenerationId !== generationId) return null;
+    const identity = {
+      episode: job.episode,
+      jobId: job.jobId,
+      batchHash: recovery.batchHash,
+      requestSha256,
+      attempts,
+      maxAttempts,
+      pairs: Number(recovery.pairs),
+      names,
+      ...(generationId ? {generationId} : {}),
+    };
+    const token = `s15-materialization-followup-${crypto.createHash("sha256").update(JSON.stringify(identity)).digest("hex").slice(0, 48)}`;
+    // The distinct workflow identity exists only while the exact marker-selected child summary is
+    // still present and byte-identical.  This is deliberately independent of transmission
+    // authority: qualification remains provider-free and production still needs the ordinary
+    // candidate-review delegation before llm_review_media can transmit anything.
+    const dispatch = readS15MaterializationFollowupDispatch({root, marker, episode: job.episode, jobId: job.jobId, batchHash: recovery.batchHash});
+    if (!dispatch.ok) return null;
+    const summary = dispatch.summary;
+    if (summary?.recoveryToken !== token || summary?.recoveryId !== marker.recoveryId || summary?.frontierDigest !== marker.frontierDigest) return null;
+    const scope = sealS15MissingReviewScope({summary, episode: job.episode, stage: "S15", batchHash: recovery.batchHash,
+      recoveryId: marker.recoveryId, frontierDigest: marker.frontierDigest, pairs});
+    if (!scope.ok || scope.activePairs.length !== pairs.length) return null;
+    return token;
+  } catch { return null; }
+}
+
+const normalizeMaterializationPairSet = rows => {
+  const normalized = (Array.isArray(rows) ? rows : []).map(row => ({name: String(row?.name || ""), candidateId: String(row?.candidateId || "")}));
+  if (normalized.some(row => !row.name || !row.candidateId)) return null;
+  const keys = normalized.map(row => `${row.name}\u0000${row.candidateId}`).sort();
+  return new Set(keys).size === keys.length ? keys : null;
+};
+
+function selectedMaterializationRoute(root, route = null) {
+  if (!route || typeof route !== "object" || route.routeUnavailableReason) return null;
+  const enriched = s15EnrichQualifiedRoute(root, route);
+  const selected = String(enriched?.selected || "").trim();
+  if (!selected || selected === "unavailable") return null;
+  const adapter = selected.includes("direct") ? enriched.directQualifiedAdapter : enriched.omniRoute;
+  if (!adapter || typeof adapter !== "object") return null;
+  const provider = String(adapter.provider || (!selected.includes("direct") ? "omniroute" : enriched.requestedProvider || "")).trim().toLowerCase();
+  const model = String(adapter.model || adapter.requestedModel || enriched.requestedModel || "").trim();
+  const actualResolvedProvider = String(adapter.actualResolvedProvider || adapter.actualProvider || provider).trim().toLowerCase();
+  const actualResolvedModel = String(adapter.actualResolvedModel || adapter.actualModel || model).trim();
+  const qualificationFingerprint = String(adapter.actualQualificationFingerprint || adapter.qualificationFingerprint || enriched.qualificationFingerprint || "").trim();
+  const adapterContractVersion = String(adapter.adapterContractVersion || adapter.contract || enriched.contract || "").trim();
+  const providerProjectKeyBucket = String(adapter.actualProviderProjectKeyBucket || adapter.providerProjectKeyBucket || enriched.actualProviderProjectKeyBucket || enriched.providerProjectKeyBucket || "").trim();
+  if (!provider || !model || !actualResolvedProvider || !actualResolvedModel || !qualificationFingerprint || !adapterContractVersion) return null;
+  // The shared provider boundary requires a project/key bucket for every exact route. Direct
+  // Gemini routes obtain it only through the existing current-key-bucket enrichment helper; if
+  // that proof is unavailable, do not publish a child seal that would fail later at egress.
+  if (!providerProjectKeyBucket) return null;
+  return {
+    route: enriched,
+    row: {
+      inferenceProvider: provider,
+      inferenceModel: model,
+      inferenceRoute: String(adapter.route || selected || `${provider}/${model}`),
+      inferenceActualResolvedProvider: actualResolvedProvider,
+      inferenceActualResolvedModel: actualResolvedModel,
+      inferenceQualificationFingerprint: qualificationFingerprint,
+      inferenceActualQualificationFingerprint: qualificationFingerprint,
+      inferenceProviderProjectKeyBucket: providerProjectKeyBucket,
+      inferenceActualProviderProjectKeyBucket: providerProjectKeyBucket,
+      inferenceAllowedProviderProjectKeyBuckets: Array.isArray(adapter.allowedProviderProjectKeyBuckets)
+        ? adapter.allowedProviderProjectKeyBuckets.slice().sort()
+        : Array.isArray(enriched.allowedProviderProjectKeyBuckets) ? enriched.allowedProviderProjectKeyBuckets.slice().sort() : null,
+      inferenceAllowedProviderProjectKeyBucketsDigest: adapter.allowedProviderProjectKeyBucketsDigest || enriched.allowedProviderProjectKeyBucketsDigest || null,
+      inferenceRotationOwner: adapter.rotationOwner || enriched.rotationOwner || null,
+      inferenceAdapterContractVersion: adapterContractVersion,
+    },
+  };
+}
+
+/**
+ * Publish the one-use child dispatch seal for an exact S14->S15 materialization follow-up.
+ *
+ * Qualification is a local/no-egress special case and therefore carries no route. Production
+ * never derives a route from configuration here: it may only copy the exact current unit contract
+ * and selected qualified route from the existing canonical S15 read-only plan. In both modes the
+ * child summary itself grants zero transmission authority; production still passes through the
+ * ordinary mediaReviewTransmissionAuthority boundary inside llm_review_media.
+ */
+export function sealMaterializationFollowupDispatch({
+  root = process.cwd(), job, stage, recovery, qualification = null,
+  parentDispatchSummaryPath = "build/runtime/maintenance/s15_exact_dispatch_summary.json",
+} = {}) {
+  const discoveredQualification = qualification || build1QualificationFixtureReviewNoEgressEligibility({root, episode: job?.episode});
+  const qualificationMode = discoveredQualification?.eligible === true;
+  if (qualification && !qualificationMode) return null;
+  if (qualificationMode && (discoveredQualification.mode !== "qualification-fixture-local" || discoveredQualification.networkAllowed !== false ||
+      Number(discoveredQualification.providerCalls || 0) !== 0 || discoveredQualification.canonicalEpisode !== job?.episode)) return null;
+  if (stage?.id !== "S15" || !/^EP\d{3,}$/.test(String(job?.episode || "")) || !/^[a-z0-9][a-z0-9_-]{2,80}$/i.test(String(job?.jobId || ""))) return null;
+  const meta = stage?.persistentSupervisor?.materializationRecovery;
+  if (!meta?.requestFile || meta.stageId !== "S14" || recovery?.stageId !== "S14" ||
+      !/^[a-f0-9]{64}$/i.test(String(recovery?.requestSha256 || "")) || !Array.isArray(recovery?.pairs) ||
+      recovery.pairs.length < 1 || recovery.pairs.length > 32) return null;
+  try {
+    const requestFile = path.join(root, String(meta.requestFile).replaceAll("EP###", job.episode));
+    const candidatesFile = path.join(root, "assets", "history", "_review", "candidates.json");
+    if (!fs.existsSync(requestFile) || !fs.existsSync(candidatesFile) || sha(requestFile) !== recovery.requestSha256) return null;
+    const request = readJson(requestFile), candidates = readJson(candidatesFile);
+    if (!/^[a-f0-9]{64}$/i.test(String(recovery.batchHash || "")) || request?.episode !== job.episode || candidates?.episode !== job.episode || request?.batchHash !== recovery.batchHash ||
+        candidates?.batchHash !== recovery.batchHash || (qualificationMode && computeBatchHash(candidates).toLowerCase() !== String(recovery.batchHash).toLowerCase()) ||
+        classifyExpansionRequest({request, batchHash: candidates.batchHash, episode: job.episode}).state !== EXPANSION_REQUEST_STATE.CURRENT ||
+        !Array.isArray(request.pairs) || request.pairs.length !== recovery.pairs.length) return null;
+    const requestedPairKeys = normalizeMaterializationPairSet(request.pairs), recoveredPairKeys = normalizeMaterializationPairSet(recovery.pairs);
+    if (!requestedPairKeys || !recoveredPairKeys || requestedPairKeys.join("\u0001") !== recoveredPairKeys.join("\u0001")) return null;
+    const pairs = request.pairs.map(row => ({name: String(row?.name || ""), candidateId: String(row?.candidateId || "")}));
+    let parentSummary = null, parentSummarySha256 = null, parentSummaryRelative = null;
+    if (!qualificationMode) {
+      parentSummaryRelative = String(parentDispatchSummaryPath || "").replaceAll("\\", "/");
+      if (parentSummaryRelative !== "build/runtime/maintenance/s15_exact_dispatch_summary.json") return null;
+      const parentFile = path.resolve(root, parentSummaryRelative), rootPath = path.resolve(root);
+      if (parentFile === rootPath || !parentFile.startsWith(`${rootPath}${path.sep}`) || !fs.existsSync(parentFile) || !fs.statSync(parentFile).isFile()) return null;
+      parentSummarySha256 = sha(parentFile);
+      parentSummary = readJson(parentFile);
+      if (parentSummary?.kind !== "s15-exact-dispatch-summary" || parentSummary?.status !== "read-only-plan" || parentSummary?.episode !== job.episode ||
+          parentSummary?.stage !== "S15" || parentSummary?.batchHash !== recovery.batchHash || !Array.isArray(parentSummary.units) || !parentSummary.routing) return null;
+    }
+    const pairKeys = new Set();
+    const bound = [];
+    for (const pair of pairs) {
+      const pairKey = `${pair.name}\u0000${pair.candidateId}`;
+      if (!pair.name || !pair.candidateId || pairKeys.has(pairKey)) return null;
+      pairKeys.add(pairKey);
+      const requirement = candidates?.items?.[pair.name];
+      const options = (requirement?.candidates || []).filter(candidate => String(candidate?.id || "") === pair.candidateId);
+      const valid = [];
+      for (const candidate of options) {
+        const artifactHash = String(candidate?.reviewEvidence?.artifactSha256 || "").trim().toLowerCase();
+        if (!/^[a-f0-9]{64}$/.test(artifactHash) || String(candidate?.reviewEvidence?.batchHash || "") !== recovery.batchHash ||
+            String(candidate?.reviewEvidence?.candidateId || pair.candidateId) !== pair.candidateId) continue;
+        const artifactRelative = String(candidate.mediaType === "video"
+          ? (candidate.localStrip || candidate.localReviewMedia || candidate.localPreview || "")
+          : (candidate.localPreview || candidate.localStrip || candidate.localReviewMedia || "")).replaceAll("\\", "/");
+        const artifactFile = artifactRelative ? path.resolve(root, artifactRelative) : null;
+        const rootPath = path.resolve(root);
+        if (!artifactFile || artifactFile === rootPath || !artifactFile.startsWith(`${rootPath}${path.sep}`) || !fs.existsSync(artifactFile) || !fs.statSync(artifactFile).isFile() || sha(artifactFile) !== artifactHash) continue;
+        valid.push({candidate, artifactHash, artifactPath: path.relative(root, artifactFile).replaceAll("\\", "/")});
+      }
+      const unique = [...new Map(valid.map(row => [`${row.artifactHash}\u0000${row.artifactPath}`, row])).values()];
+      if (unique.length !== 1) return null;
+      let contract = null, sourceWorkId = String(unique[0].candidate?.sourceWorkId || ""), capability = null, modality = null, selectedRoute = null;
+      if (!qualificationMode) {
+        const parentUnits = parentSummary.units.filter(unit => String(unit?.candidateId || "") === pair.candidateId &&
+          (String(unit?.allocationId || "") === pair.name || (Array.isArray(unit?.allocationIds) && unit.allocationIds.map(String).includes(pair.name))));
+        if (parentUnits.length !== 1) return null;
+        const parentUnit = parentUnits[0];
+        contract = String(parentUnit.reviewContract || "").trim();
+        capability = String(parentUnit.capability || "").trim();
+        modality = String(parentUnit.modality || "").trim();
+        const currentMediaType = String(unique[0].candidate?.mediaType || requirement?.mediaType || "image").trim().toLowerCase();
+        const expectedCapability = currentMediaType === "video" && effectiveActionRequirement(requirement || {})?.mode === "required" ? "temporal-video-review" : "image-semantic";
+        if (!contract || capability !== expectedCapability || !["image", "video"].includes(modality)) return null;
+        const parentArtifactHash = String(parentUnit.artifactHash || "").trim().toLowerCase();
+        if (parentArtifactHash && (!/^[a-f0-9]{64}$/.test(parentArtifactHash) || parentArtifactHash !== unique[0].artifactHash)) return null;
+        const parentSourceWorkId = String(parentUnit.sourceWorkId || "").trim();
+        if (sourceWorkId && parentSourceWorkId && sourceWorkId !== parentSourceWorkId) return null;
+        sourceWorkId ||= parentSourceWorkId;
+        selectedRoute = selectedMaterializationRoute(root, parentSummary.routing?.[capability]);
+        if (!selectedRoute) return null;
+      }
+      bound.push({pair, requirement, ...unique[0], contract, sourceWorkId, capability, modality, selectedRoute});
+    }
+    const names = [...new Set(pairs.map(row => row.name))].sort();
+    const generationId = /^[a-f0-9]{64}$/i.test(String(recovery.generationId || "")) ? String(recovery.generationId).toLowerCase() : null;
+    const identity = {episode: job.episode, jobId: job.jobId, batchHash: recovery.batchHash, requestSha256: recovery.requestSha256,
+      attempts: Number(recovery.attempts || 1), maxAttempts: Number(recovery.maxAttempts || 1), pairs: pairs.length, names,
+      ...(generationId ? {generationId} : {})};
+    const recoveryToken = `s15-materialization-followup-${crypto.createHash("sha256").update(JSON.stringify(identity)).digest("hex").slice(0, 48)}`;
+    const seed = crypto.createHash("sha256").update(JSON.stringify({kind: "s15-materialization-followup-read-only-v1", identity,
+      artifacts: bound.map(row => ({name: row.pair.name, candidateId: row.pair.candidateId, artifactHash: row.artifactHash})).sort((a,b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))})).digest("hex");
+    const recoveryId = `S15R-${job.episode}-materialization-${seed.slice(0, 32)}`;
+    const frontierDigest = crypto.createHash("sha256").update(JSON.stringify({kind: "s15-materialization-followup-frontier-v1", recoveryId, recoveryToken, seed})).digest("hex");
+    const units = bound.map(({pair, requirement, candidate, artifactHash, artifactPath, contract, sourceWorkId, capability: parentCapability, modality: parentModality, selectedRoute}) => {
+      const sourceMediaType = String(candidate?.mediaType || requirement?.mediaType || "image").trim().toLowerCase();
+      // Source documents are materialized as image previews (for example, the fixture's
+      // source-note PNG). Preserve the candidate's document identity and artifact path above,
+      // but bind the review unit to the image-semantic contract consumed by S15.
+      const mediaType = sourceMediaType === "document" ? "image" : sourceMediaType;
+      if (!["image", "video"].includes(mediaType)) throw new Error("unsupported materialization follow-up media type");
+      const action = effectiveActionRequirement(requirement || {});
+      const capability = parentCapability || (mediaType === "video" && action?.mode === "required" ? "temporal-video-review" : "image-semantic");
+      const modality = parentModality || mediaType;
+      const reviewContract = contract || "media-review-v4";
+      const reviewIdentity = s15SuccessorReviewIdentity({episode: job.episode, batchHash: recovery.batchHash, recoveryId, frontierDigest,
+        row: {allocationId: pair.name, candidateId: pair.candidateId, artifactHash, reviewContract, requestedCapability: capability, ...(selectedRoute?.row || {})}, requirement, candidate});
+      return {allocationIds: [pair.name], allocationId: pair.name, candidateId: pair.candidateId, sourceWorkId, reviewContract,
+        artifactHash, artifactPath, capability, modality, evidenceSources: [],
+        evidenceValidation: {admissible: false, temporalProvenanceAdmissible: false, errors: ["fresh exact materialization follow-up review required"]},
+        ...reviewIdentity};
+    });
+    const routing = qualificationMode ? {} : Object.fromEntries([...new Set(bound.map(row => row.capability))].map(capability => {
+      const routes = bound.filter(row => row.capability === capability).map(row => row.selectedRoute?.route).filter(Boolean);
+      if (!routes.length || routes.some(route => canonicalJsonSha256(route) !== canonicalJsonSha256(routes[0]))) throw new Error("materialization follow-up route identity is ambiguous");
+      return [capability, routes[0]];
+    }));
+    const summary = {schemaVersion: 1, kind: "s15-materialization-followup-dispatch-summary-v1", status: "read-only-plan",
+      episode: job.episode, jobId: job.jobId, stage: "S15", batchHash: recovery.batchHash, recoveryId, recoveryToken, frontierDigest,
+      ...(generationId ? {materializationGenerationId: generationId} : {}),
+      candidateBatchPath: "assets/history/_review/candidates.json", candidateBatchSha256: sha(candidatesFile),
+      materializationRequestPath: path.relative(root, requestFile).replaceAll("\\", "/"), materializationRequestSha256: recovery.requestSha256,
+      ...(qualificationMode ? {} : {parentDispatchSummaryPath: parentSummaryRelative, parentDispatchSummarySha256: parentSummarySha256}),
+      units, routing, transmissionOpened: false, providerCalls: 0, networkRequests: 0, adaptiveWidening: false, broadReplayForbidden: true,
+      ...(qualificationMode ? {qualificationNoEgress: {campaignId: discoveredQualification.campaignId, campaignEpisodeId: discoveredQualification.campaignEpisodeId, canonicalEpisode: discoveredQualification.canonicalEpisode, networkAllowed: false, providerCalls: 0}} :
+        {productionTransmissionAuthority: {grantedBySeal: false, purpose: "candidate-review", authorityRequiredAtConsumer: true}})};
+    const scope = sealS15MissingReviewScope({summary, episode: job.episode, stage: "S15", batchHash: recovery.batchHash, recoveryId, frontierDigest, pairs});
+    if (!scope.ok || scope.activePairs.length !== pairs.length) return null;
+    const summaryRelative = s15MaterializationFollowupDispatchPath(recoveryId);
+    if (!summaryRelative) return null;
+    const summaryFile = path.join(root, ...summaryRelative.split("/"));
+    if (fs.existsSync(summaryFile)) {
+      const existing = readJson(summaryFile);
+      const sameIdentity = existing?.kind === summary.kind && existing?.episode === summary.episode && existing?.batchHash === summary.batchHash &&
+        existing?.recoveryId === recoveryId && existing?.frontierDigest === frontierDigest;
+      if (!sameIdentity || canonicalJsonSha256(existing) !== canonicalJsonSha256(summary)) return null;
+    }
+    atomicJson(summaryFile, summary);
+    const summarySha256 = sha(summaryFile);
+    return {recoveryId, recoveryToken, frontierDigest, summaryPath: path.relative(root, summaryFile).replaceAll("\\", "/"), summarySha256, summary, scope};
+  } catch { return null; }
+}
+
+// Compatibility wrapper retained for the qualification campaign tests/caller. It cannot fall
+// through to production because an explicitly supplied invalid qualification context is rejected
+// by sealMaterializationFollowupDispatch above.
+export function sealQualificationMaterializationFollowup({root = process.cwd(), job, stage, recovery, qualification = null} = {}) {
+  const noEgress = qualification || build1QualificationFixtureReviewNoEgressEligibility({root, episode: job?.episode});
+  if (!noEgress?.eligible) return null;
+  return sealMaterializationFollowupDispatch({root, job, stage, recovery, qualification: noEgress});
 }
 
 /**
@@ -1319,7 +1627,10 @@ export function buildTypedReviewGapQueues(gaps = [], candidateItems = {}) {
 export function exactS15SuccessorDagEligibility({root = process.cwd(), job, failure = job?.state?.failure} = {}) {
   const state = job?.state || {};
   const successorDAG = failure?.successorDAG && typeof failure.successorDAG === "object" ? failure.successorDAG : null;
-  const exactBoundary = root && job?.episode === "EP002" && state.status === "failed-nonretryable" &&
+  // Historical stale-successor rebinding is a Grocery EP002 compatibility repair. Fresh generic
+  // continuations derive a new identity from their current gap/context rather than rebinding this
+  // fixed legacy recovery generation.
+  const exactBoundary = root && job?.episode === S15_RECOVERY_CONTINUATION_EPISODE && legacyGroceryEp002RecoveryScopeEligible({root, episode: job.episode}) && state.status === "failed-nonretryable" &&
     state.lastProgressStage === "S14" && failure?.stage === "S15" &&
     failure?.classification === "review-resourcing-exhausted" &&
     failure?.message === S15_TYPED_FRONTIER_FAILURE_MESSAGE &&
@@ -1342,8 +1653,9 @@ export function exactS15SuccessorDagEligibility({root = process.cwd(), job, fail
     const receipt = state.terminalRecovery || {};
     if (String(successorDAG.manifestSha256 || "").toLowerCase() !== manifestSha256)
       return reject("exact S15 successor DAG manifest hash does not match its receipt");
-    if (manifest.schemaVersion !== 1 || manifest.kind !== "s15-exact-recovery-continuation" ||
-        !["prepared", "activated"].includes(manifest.status) || manifest.episode !== "EP002" ||
+    const manifestIdentity = validateS15RecoveryManifestIdentity({root, job, manifest});
+    if (manifest.schemaVersion !== 1 || manifest.kind !== "s15-exact-recovery-continuation" || !manifestIdentity.ok ||
+        !["prepared", "activated"].includes(manifest.status) || manifest.episode !== S15_RECOVERY_CONTINUATION_EPISODE ||
         manifest.stage !== "S15" || manifest.purpose !== S15_RECOVERY_CONTINUATION_PURPOSE ||
         manifest.recoveryId !== S15_RECOVERY_CONTINUATION_ID || manifest.frontierDigest !== S15_RECOVERY_CONTINUATION_FRONTIER ||
         successorDAG.recoveryId !== manifest.recoveryId || successorDAG.frontierDigest !== manifest.frontierDigest ||
@@ -1354,12 +1666,12 @@ export function exactS15SuccessorDagEligibility({root = process.cwd(), job, fail
         receipt.frontierDigest && receipt.frontierDigest !== manifest.frontierDigest ||
         receipt.batchHash && receipt.batchHash !== manifest.batchHash ||
         !/^[A-Za-z0-9._:-]{8,200}$/.test(String(manifest.recoveryToken || "")))
-      return reject("exact S15 successor DAG identity does not match the current EP002 frontier");
+      return reject(`exact S15 successor DAG identity does not match the current ${S15_RECOVERY_CONTINUATION_EPISODE} frontier`);
     const candidateFile = path.join(root, "assets", "history", "_review", "candidates.json");
     const gapFile = path.resolve(root, state.qualityGapRecovery?.gapFile || failure.gapFile || "assets/history/_review/shortlist_gaps.json");
     const candidates = readJson(candidateFile), gaps = readJson(gapFile);
-    if (candidates?.episode !== "EP002" || candidates?.batchHash !== failure.batchHash ||
-        gaps?.episode !== "EP002" || gaps?.batchHash !== failure.batchHash || !Array.isArray(gaps?.gaps))
+    if (candidates?.episode !== S15_RECOVERY_CONTINUATION_EPISODE || candidates?.batchHash !== failure.batchHash ||
+        gaps?.episode !== S15_RECOVERY_CONTINUATION_EPISODE || gaps?.batchHash !== failure.batchHash || !Array.isArray(gaps?.gaps))
       return reject("exact S15 successor DAG current batch evidence is foreign or unavailable");
     const exactFrontier = manifest.exactFrontier ? (() => {
       const sealPath = path.resolve(root, String(manifest.exactFrontier.summaryPath || ""));
@@ -1370,7 +1682,7 @@ export function exactS15SuccessorDagEligibility({root = process.cwd(), job, fail
       if (summarySha256 !== String(manifest.exactFrontier.summarySha256 || "").toLowerCase())
         throw new Error("exact S15 successor DAG dispatch summary changed");
       const summary = readJson(sealPath);
-      if (summary.status !== "read-only-plan" || summary.episode !== "EP002" || summary.stage !== "S15" || summary.batchHash !== failure.batchHash ||
+      if (summary.status !== "read-only-plan" || summary.episode !== S15_RECOVERY_CONTINUATION_EPISODE || summary.stage !== "S15" || summary.batchHash !== failure.batchHash ||
           summary.recoveryId !== manifest.recoveryId || summary.frontierDigest !== manifest.frontierDigest || !Array.isArray(summary.units))
         throw new Error("exact S15 successor DAG dispatch-summary seal is foreign");
       return {...manifest.exactFrontier, summaryPath: path.relative(root, sealPath).replaceAll("\\", "/"), summarySha256, summary};
@@ -1836,6 +2148,58 @@ export function qualityGapRecoveryEligibility({root, episode, stage, beforeSha25
   } catch { return null; }
 }
 
+// A bounded S15 quality-gap recovery deliberately runs S12 before S13. S12 may replace the
+// immutable candidate batch while consuming the exact review-quality gap request that triggered
+// the recovery. The S13 shortlister is stricter (correctly): it only widens a gap projection whose
+// batchHash equals the CURRENT candidate batch. Carry that already-authorized projection across
+// the S12 boundary by changing only its batch seal. This is not a new recovery request and grants
+// no provider/query authority; names/reasons must remain byte-for-byte equivalent as data, every
+// named allocation must still exist, and any drift fails closed before S13 can run.
+export function rebindQualityGapProjectionAfterCandidateRefresh({root, episode, qualityRecovery} = {}) {
+  const normalizedEpisode = String(episode || "").trim().toUpperCase();
+  if (!root || !/^EP\d{3,}$/.test(normalizedEpisode) || !qualityRecovery || qualityRecovery.coverageIncomplete === true)
+    return {ok: false, error: "quality-gap projection rebind is outside the bounded semantic recovery scope"};
+  const gapReference = String(qualityRecovery.gapFile || "").replaceAll("\\", "/");
+  if (!gapReference) return {ok: false, error: "quality-gap projection rebind has no declared gap file"};
+  const base = path.resolve(root), gapFile = path.resolve(root, gapReference), candidatesFile = path.resolve(root, "assets/history/_review/candidates.json");
+  if (gapFile === base || !gapFile.startsWith(`${base}${path.sep}`) || candidatesFile === base || !candidatesFile.startsWith(`${base}${path.sep}`))
+    return {ok: false, error: "quality-gap projection rebind path escapes the workspace"};
+  if (![gapFile, candidatesFile].every(file => fs.existsSync(file) && fs.statSync(file).isFile()))
+    return {ok: false, error: "quality-gap projection rebind inputs are missing"};
+  try {
+    const gapsDoc = readJson(gapFile), candidates = readJson(candidatesFile);
+    const oldBatchHash = String(qualityRecovery.batchHash || ""), newBatchHash = String(candidates?.batchHash || "");
+    if (String(gapsDoc?.episode || "").toUpperCase() !== normalizedEpisode || String(candidates?.episode || "").toUpperCase() !== normalizedEpisode ||
+        gapsDoc?.batchHash !== oldBatchHash)
+      return {ok: false, error: "quality-gap projection rebind inputs are stale or foreign"};
+    // If S12 proved the same immutable batch, the original projection is already current. Preserve
+    // legacy/synthetic test batch labels here; strict SHA-shaped identity is required only when a
+    // real batch transition is being authorized.
+    if (newBatchHash === oldBatchHash) return {ok: true, changed: false, gapFile, oldBatchHash, newBatchHash, oldGapSha256: sha(gapFile), newGapSha256: sha(gapFile)};
+    if (!/^[a-f0-9]{64}$/i.test(oldBatchHash) || !/^[a-f0-9]{64}$/i.test(newBatchHash))
+      return {ok: false, error: "quality-gap projection rebind requires exact old/new batch hashes"};
+    const oldGapSha256 = sha(gapFile), expectedGapSha256 = String(qualityRecovery.gapSha256 || "").toLowerCase();
+    if (!/^[a-f0-9]{64}$/.test(expectedGapSha256) || oldGapSha256 !== expectedGapSha256)
+      return {ok: false, error: "quality-gap projection bytes changed after recovery eligibility was sealed"};
+    const documentRows = Array.isArray(gapsDoc.gaps) ? gapsDoc.gaps : [];
+    const authorizedRows = Array.isArray(qualityRecovery.gaps) ? qualityRecovery.gaps : [];
+    const normalize = rows => rows.map(row => ({name: String(row?.name || ""), source: String(row?.source || ""), reason: String(row?.reason || "")}))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source) || a.reason.localeCompare(b.reason));
+    const currentRows = normalize(documentRows), expectedRows = normalize(authorizedRows);
+    if (!currentRows.length || currentRows.length !== documentRows.length || currentRows.length !== expectedRows.length ||
+        currentRows.some(row => !row.name || row.source !== "review-quality") || JSON.stringify(currentRows) !== JSON.stringify(expectedRows))
+      return {ok: false, error: "quality-gap projection rows changed after the bounded request was sealed"};
+    const names = currentRows.map(row => row.name);
+    if (!candidates?.items || typeof candidates.items !== "object" || names.some(name => !candidates.items[name]))
+      return {ok: false, error: "quality-gap projection names are not all present in the refreshed candidate batch"};
+    atomicJson(gapFile, {...gapsDoc, batchHash: newBatchHash});
+    const newGapSha256 = sha(gapFile);
+    return {ok: true, changed: true, gapFile, oldBatchHash, newBatchHash, oldGapSha256, newGapSha256, gapCount: names.length, names};
+  } catch (error) {
+    return {ok: false, error: `quality-gap projection rebind failed: ${error.message}`};
+  }
+}
+
 // A completed quality-recovery route must close every one-shot sub-budget it consumed.
 // Coverage repair is otherwise mistaken for an available plan on the next S15 poll because
 // eligibility keys its budget to coverageRecovery.completedAt rather than to the parent receipt.
@@ -2023,6 +2387,22 @@ const atomicJson = (file, value) => {
   const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
   fs.renameSync(temp, file);
+};
+const leaseGuardWaitArray = new Int32Array(new SharedArrayBuffer(4));
+const sleepSync = (ms) => Atomics.wait(leaseGuardWaitArray, 0, 0, ms);
+const osProcessAlive = (pid) => {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error?.code !== "ESRCH";
+  }
+};
+const supervisorLeaseLostError = (message = "canonical supervisor lease ownership was lost") => {
+  const error = new Error(message);
+  error.code = "SUPERVISOR_LEASE_LOST";
+  return error;
 };
 
 // Rebind the exact targeted-source review frontier to the current projected candidate batch.
@@ -2440,14 +2820,31 @@ export function isProtectedPath(relative) {
 }
 const snapshotHashCache=new Map(), snapshotNestedRepositories=new Map();
 const statSignature=stat=>[stat.dev,stat.ino,stat.size,stat.mtimeNs,stat.ctimeNs].map(String).join(":");
+const snapshotPathDisappeared=error=>error?.code==="ENOENT";
 function stableSnapshotDigest(file,cacheKey) {
   for(let attempt=0;attempt<3;attempt++) {
-    const before=fs.statSync(file,{bigint:true}),signature=statSignature(before),cached=snapshotHashCache.get(cacheKey);
-    if(cached?.signature===signature)return cached.digest;
-    const digest=sha(file),afterSignature=statSignature(fs.statSync(file,{bigint:true}));
-    if(signature===afterSignature){snapshotHashCache.set(cacheKey,{signature,digest});return digest;}
+    try {
+      const before=fs.statSync(file,{bigint:true}),signature=statSignature(before),cached=snapshotHashCache.get(cacheKey);
+      if(cached?.signature===signature)return cached.digest;
+      const digest=sha(file),afterSignature=statSignature(fs.statSync(file,{bigint:true}));
+      if(signature===afterSignature){snapshotHashCache.set(cacheKey,{signature,digest});return digest;}
+    } catch(error) {
+      if(!snapshotPathDisappeared(error))throw error;
+      snapshotHashCache.delete(cacheKey);
+      if(attempt===2)return null;
+    }
   }
   throw new Error(`workspace file changed continuously during reasoning snapshot: ${file}`);
+}
+function snapshotDirectoryEntries(dir,{allowMissing=false}={}) {
+  for(let attempt=0;attempt<3;attempt++) {
+    try { return fs.readdirSync(dir,{withFileTypes:true}); }
+    catch(error) {
+      if(!snapshotPathDisappeared(error) || !allowMissing)throw error;
+      if(attempt===2)return null;
+    }
+  }
+  return null;
 }
 // Snapshot every mutable control-plane directory too. Heartbeats happen before the "before"
 // snapshot, so synchronous supervisor writes cannot be mistaken for a reasoning mutation.
@@ -2459,8 +2856,10 @@ export function snapshotFiles(root) {
     knownNested=snapshotNestedRepositories.get(rootKey) || new Set(),
     firstSnapshot=!snapshotNestedRepositories.has(rootKey),
     seenCacheKeys=new Set();
-  const walk = (dir) => {
-    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+  const walk = (dir,allowMissing=false) => {
+    const entries=snapshotDirectoryEntries(dir,{allowMissing});
+    if(!entries)return;
+    for (const ent of entries) {
       const full = path.join(dir, ent.name),
         rel = norm(path.relative(root, full));
       if (skipNames.has(ent.name) || skipRoots.has(rel)) continue;
@@ -2468,13 +2867,18 @@ export function snapshotFiles(root) {
         // A pre-existing nested Git worktree is a separate ownership boundary, not part of this
         // project's reasoning mutation scope. Remember only repositories observed in the first
         // baseline: a worker-created directory containing `.git` is still traversed and detected.
-        if (knownNested.has(rel)) continue;
+        if (knownNested.has(rel)) {
+          if (fs.existsSync(path.join(full,".git"))) continue;
+          // A remembered nested worktree may later be removed/replaced. Never keep a stale
+          // exclusion that would make an ordinary directory invisible to mutation snapshots.
+          knownNested.delete(rel);
+        }
         if (firstSnapshot && fs.existsSync(path.join(full,".git"))) { knownNested.add(rel); continue; }
-        walk(full);
+        walk(full,true);
       }
       else if (ent.isFile()) {
         const cacheKey=`${rootKey}\0${rel}`,digest=stableSnapshotDigest(full,cacheKey);
-        seenCacheKeys.add(cacheKey);out.set(rel,digest);
+        if(digest!==null){seenCacheKeys.add(cacheKey);out.set(rel,digest);}
       }
     }
   };
@@ -2604,21 +3008,57 @@ export function validateReasoningSidecars({root = process.cwd(), task, result, c
   } catch { return {ok: false, paths: []}; }
   return {ok: true, paths: paths.filter(p => changedSet.has(p))};
 }
-export function taskFor(step, stage, job, jobDir, model) {
+const VALIDATION_REPAIR_SUFFIX = "-validation-repair";
+
+// Validator feedback creates a short-lived internal work-order id so the repair is
+// independently auditable.  That id is not a new producer contract, however: the
+// reasoning task must retain the original workflow-step identity so hermetic fixtures
+// (and any structured adapter) can route the bounded repair through the same declared
+// producer.  Only the supervisor-generated suffix with an explicit repair payload is
+// canonicalized; ordinary map/work-order ids remain literal.
+function reasoningWorkflowStepId(step) {
+  const id = String(step?.id || "");
+  if (step?.repairFailure && id.endsWith(VALIDATION_REPAIR_SUFFIX)) {
+    const source = id.slice(0, -VALIDATION_REPAIR_SUFFIX.length);
+    if (source) return source;
+  }
+  return step?.id;
+}
+
+export function taskFor(step, stage, job, jobDir, model, root = process.cwd()) {
   const artifacts = [
     ...(step.artifacts || []),
     ...(step.artifact ? [step.artifact] : []),
   ].map((x) => String(x).replaceAll("EP###", job.episode));
   const reviewer = /independent-review/.test(step.kind || "");
   const independentReview = reviewer || /triage|research|candidate|qa|semantic/i.test(`${step.id} ${step.kind || ""}`);
+  const build1Value = {
+    ...step,
+    buildScope: step.buildScope || stage?.buildScope || job?.buildScope || job?.inputs?.buildScope,
+    build1AuthorityRequired: step.build1AuthorityRequired ?? stage?.build1AuthorityRequired ?? job?.build1AuthorityRequired ?? job?.inputs?.build1AuthorityRequired,
+    build1Authority: step.build1Authority || stage?.build1Authority || job?.build1Authority || job?.inputs?.build1Authority,
+  };
+  const build1 = isBuild1Scoped(build1Value), deterministic = isDeterministicWork({...build1Value, operation: step.operation || step.kind || step.id});
+  const serialized = /lock|apply|merge|concat|final|advance|recovery|integrat|repin|phase.?1|hosted|acceptance|grocery|exact.?head/i.test(`${step.id} ${step.kind || ""} ${step.operation || ""}`);
+  const authority = build1Value.build1Authority || null;
+  const normalizedAuthority = authority ? extractBuild1Authority(authority) : null;
+  const build1InputHashes = normalizedAuthority?.input_hashes || null;
+  const build1Worker = build1Value.build1WorkerModel || build1Value.workerModel || build1Value.worker || build1Value.model || null;
+  const build1Check = build1 && !deterministic ? validateBuild1Task({root, task: {buildScope: BUILD1_SCOPE, build1AuthorityRequired: true, build1Authority: authority, ...(build1InputHashes ? {inputHashes: build1InputHashes} : {})}, authority, workerModel: build1Worker, requireWorker: true}) : null;
+  if (build1 && !deterministic && !build1Check?.ok) {
+    const error = new Error(build1Check?.reason || "Build-1 authority rejected");
+    error.code = build1Check?.code || "BUILD1_AUTHORITY_INVALID";
+    throw error;
+  }
+  const workflowStepId = reasoningWorkflowStepId(step);
   return {
     runId: `reasoning-${crypto.randomUUID()}`,
     kind: reviewer ? "independent-reviewer" : "producer",
     episode: job.episode,
     jobId: job.jobId,
     stage: stage.id,
-    workflowStep: step.id,
-    purpose: step.id,
+    workflowStep: workflowStepId,
+    purpose: workflowStepId,
     allowedArtifacts: artifacts,
     webSearch: step.webSearch,
     artifactContract: {
@@ -2648,12 +3088,14 @@ export function taskFor(step, stage, job, jobDir, model) {
     workerOrchestration: {
       deterministicFirst: true,
       reviewWorkspace: reviewer ? "isolated-packet" : "declared-artifacts-only",
-      safeToParallelize: independentReview && !/lock|apply|merge|concat|final|advance|recovery/i.test(`${step.id} ${step.kind || ""}`),
+      safeToParallelize: build1 ? (!serialized && (deterministic || independentReview)) : independentReview && !/lock|apply|merge|concat|final|advance|recovery/i.test(`${step.id} ${step.kind || ""}`),
       canonicalReducer: independentReview ? "supervisor" : null,
-      canonicalWriter: "ox-alpha-free",
+      canonicalWriter: build1 ? "sol-authorized-luna-execution-only" : "ox-alpha-free",
       specialistBoundary: "isolated-worktree-only",
-      escalation: reviewer ? ["cheap-independent-families", "stronger-cheap", "dynamic-catalog-specialist", "luna"] : ["ox-canonical-writer", "dynamic-catalog-specialist", "luna-isolated-specialist"],
+      escalation: build1 ? ["luna", "luna-xhigh"] : (reviewer ? ["cheap-independent-families", "stronger-cheap", "dynamic-catalog-specialist", "luna"] : ["ox-canonical-writer", "dynamic-catalog-specialist", "luna-isolated-specialist"]),
+      ...(build1 ? {buildScope: BUILD1_SCOPE, authorityRequired: !deterministic, executionOnly: true, localSolForbidden: true, allowedWorkers: ["gpt-5.6-luna", "gpt-5.6-luna-xhigh"], parallelism: BUILD1_PARALLELISM_POLICY} : {}),
     },
+    ...(build1 ? {buildScope: BUILD1_SCOPE, build1AuthorityRequired: !deterministic, build1Authority: authority, build1AuthorityCheck: build1Check ? {ok: build1Check.ok, code: build1Check.code || null, reason: build1Check.reason || null} : null, executionOnly: true, localSolForbidden: true, allowedWorkers: ["gpt-5.6-luna", "gpt-5.6-luna-xhigh"]} : {}),
     restrictions: [
       "Never commit.",
       "Never reapprove gates.",
@@ -2664,6 +3106,7 @@ export function taskFor(step, stage, job, jobDir, model) {
       reviewer
         ? "Inspect the actual hash-bound media files supplied in inputEvidence; metadata-only approval is forbidden. Independently evaluate evidence; never simply approve a producer."
         : "",
+      ...(build1 ? ["Build-1 execution is permitted only with a current externally signed Sol authority and Luna/Luna-xhigh worker; native/local Sol is forbidden."] : []),
     ].filter(Boolean),
   };
 }
@@ -2710,8 +3153,14 @@ export function validateArtifactProposal({root,task,result}) {
   }
   if (seen.size!==allowed.size) return {ok:false,error:"structured artifact proposal does not cover the declared artifact set"};
   for (const evidence of task.inputEvidence||[]) {
-    const file=path.join(root,norm(evidence.path));
-    if (!evidence.path || path.isAbsolute(norm(evidence.path)) || norm(evidence.path).split("/").includes("..") || !fs.existsSync(file) || sha(file)!==evidence.sha256) return {ok:false,error:"structured artifact proposal authoritative input is stale or missing"};
+    const relative=norm(evidence.path), file=path.join(root,relative);
+    if (!evidence.path || path.isAbsolute(relative) || relative.split("/").includes("..")) return {ok:false,error:"structured artifact proposal authoritative input is stale or missing"};
+    const exists=fs.existsSync(file);
+    if (evidence.exists === false) {
+      if (evidence.sha256 !== null || exists) return {ok:false,error:"structured artifact proposal authoritative input is stale or missing"};
+      continue;
+    }
+    if (!exists || sha(file)!==evidence.sha256) return {ok:false,error:"structured artifact proposal authoritative input is stale or missing"};
   }
   for (const artifact of proposal.artifacts) atomicText(path.join(root,artifact.path),artifact.content);
   return {ok:true};
@@ -2813,6 +3262,7 @@ export function statusForFailure(classification) {
       "transmission-authorization-required",
       "budget-blocked",
       "blocked-recovery-evidence",
+      "host-resource-blocked",
     ].includes(classification)
   )
     return "blocked-infrastructure";
@@ -2961,6 +3411,93 @@ export function readTerminalRepairAuthority(root, {gitHead} = {}) {
   let gate;
   try { gate = inspectGateIntegrity(root); } catch { gate = null; }
   return resolveTerminalRepairAuthority({root, manifest, head, gate});
+}
+
+// A materialization-follow-up child is deliberately narrower than an ordinary S15 solve: it may
+// consume only the exact marker-sealed units and cannot adaptively widen.  Once that one-use marker
+// is verified and removed, a truthful typed frontier stop must therefore hand back to one fresh
+// ordinary S15 process.  Reconstruct that handoff only from the durable consumed seal; never infer
+// it from a reason string alone and never grant provider/network authority here.
+function consumedMaterializationOrdinaryResumeEligibility({root, job, failure, authority} = {}) {
+  const state = job?.state || {}, recovery = state.materializationRecovery || {};
+  if (!root || !job?.jobId || failure?.stage !== "S15" || failure?.classification !== "review-resourcing-exhausted" ||
+      failure?.message !== S15_TYPED_FRONTIER_FAILURE_MESSAGE || state.lastProgressStage !== "S14" ||
+      state.qualityGapRecovery?.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" ||
+      state.qualityGapRecovery?.typedRecovery?.status !== "exhausted" || state.deferredWorker || state.qualityGapRecovery?.transportDeferred ||
+      Number(failure?.gapTaxonomy?.providerCoverageIncomplete || 0) !== 0 || Number(failure?.gapTaxonomy?.providerDeferred || 0) !== 0 ||
+      Number(failure?.gapTaxonomy?.reviewNotCompleted || 0) !== 0 ||
+      recovery.stage !== "S14" || recovery.jobId !== job.jobId || recovery.reviewPending !== false ||
+      recovery.batchHash !== failure.batchHash || !/^[a-f0-9]{64}$/i.test(String(recovery.requestSha256 || "")) ||
+      !/^[A-Za-z0-9._:-]{8,200}$/.test(String(recovery.recoveryId || "")) ||
+      !/^[A-Za-z0-9._:-]{8,200}$/.test(String(recovery.recoveryToken || "")) ||
+      !/^[a-f0-9]{64}$/i.test(String(recovery.frontierDigest || "")) ||
+      !/^[a-f0-9]{64}$/i.test(String(recovery.dispatchSummarySha256 || "")) ||
+      String(recovery.sparseReviewFile || "").replaceAll("\\", "/") !== "assets/history/_review/typed_frontier_review.json") return null;
+  const pairSet = Array.isArray(recovery.pairSet) ? recovery.pairSet : [];
+  const durablePairKeys = normalizeMaterializationPairSet(pairSet);
+  const pairCount = Number(recovery.pairs), attempts = Number(recovery.attempts), maxAttempts = Number(recovery.maxAttempts);
+  if (!durablePairKeys || !Number.isInteger(pairCount) || pairCount < 1 || pairCount > 32 || pairSet.length !== pairCount ||
+      !Number.isInteger(attempts) || !Number.isInteger(maxAttempts) || attempts < 1 || maxAttempts < 1 || attempts > maxAttempts) return null;
+  const completedAt = Date.parse(recovery.completedAt || 0), consumedAt = Date.parse(recovery.consumedAt || 0), failureAt = Date.parse(failure.recordedAt || 0);
+  if (!Number.isFinite(completedAt) || !Number.isFinite(consumedAt) || !Number.isFinite(failureAt) || consumedAt < completedAt || failureAt < consumedAt) return null;
+  const markerFile = path.join(root, "assets", "history", "_review", "typed_frontier_review.json");
+  if (fs.existsSync(markerFile)) return null;
+  const generationId = /^[a-f0-9]{64}$/i.test(String(recovery.generationId || "")) ? String(recovery.generationId).toLowerCase() : null;
+  const marker = {
+    schemaVersion: 1,
+    mode: "frontier",
+    episode: job.episode,
+    jobId: job.jobId,
+    batchHash: recovery.batchHash,
+    reviewScope: "materialization-follow-up",
+    hydrateLedger: false,
+    recoveryId: recovery.recoveryId,
+    frontierDigest: recovery.frontierDigest,
+    dispatchSummaryPath: recovery.dispatchSummaryPath,
+    dispatchSummarySha256: recovery.dispatchSummarySha256,
+    ...(generationId ? {materializationGenerationId: generationId} : {}),
+  };
+  const dispatch = readS15MaterializationFollowupDispatch({root, marker, episode: job.episode, jobId: job.jobId, batchHash: recovery.batchHash});
+  if (!dispatch.ok || dispatch.summary?.recoveryToken !== recovery.recoveryToken || dispatch.summary?.materializationRequestSha256 !== recovery.requestSha256 ||
+      (generationId ? dispatch.summary?.materializationGenerationId !== generationId : dispatch.summary?.materializationGenerationId != null)) return null;
+  const summaryPairKeys = normalizeMaterializationPairSet((dispatch.summary?.units || []).map(unit => ({name: unit?.allocationId, candidateId: unit?.candidateId})));
+  if (!summaryPairKeys || summaryPairKeys.join("\u0001") !== durablePairKeys.join("\u0001")) return null;
+  try {
+    const rootPath = path.resolve(root);
+    const requestRelative = String(dispatch.summary?.materializationRequestPath || "").replaceAll("\\", "/");
+    const requestFile = requestRelative ? path.resolve(root, requestRelative) : null;
+    if (!requestFile || requestFile === rootPath || !requestFile.startsWith(`${rootPath}${path.sep}`) || !fs.existsSync(requestFile) ||
+        !fs.statSync(requestFile).isFile() || sha(requestFile) !== recovery.requestSha256) return null;
+    const request = readJson(requestFile);
+    const requestPairKeys = normalizeMaterializationPairSet(request?.pairs);
+    if (request?.episode !== job.episode || request?.batchHash !== recovery.batchHash ||
+        classifyExpansionRequest({request, batchHash: recovery.batchHash, episode: job.episode}).state !== EXPANSION_REQUEST_STATE.CURRENT ||
+        !requestPairKeys || requestPairKeys.join("\u0001") !== durablePairKeys.join("\u0001")) return null;
+  } catch { return null; }
+  if (!authority?.ok || failure.engineContract?.commit !== authority.commit) return null;
+  const qualification = build1QualificationFixtureReviewNoEgressEligibility({root, episode: job.episode});
+  const qualificationNoEgress = qualification?.eligible === true && qualification.mode === "qualification-fixture-local" &&
+    qualification.networkAllowed === false && Number(qualification.providerCalls || 0) === 0 && qualification.canonicalEpisode === job.episode;
+  // This same-HEAD continuation exists only for the synthetic qualification harness. Production
+  // keeps the ordinary terminal-repair authority rule and therefore still requires a newer
+  // approved recovery contract after a terminal failure.
+  if (!qualificationNoEgress) return null;
+  const identity = {
+    recoveryId: recovery.recoveryId,
+    recoveryToken: recovery.recoveryToken,
+    frontierDigest: recovery.frontierDigest,
+    requestSha256: recovery.requestSha256,
+    batchHash: recovery.batchHash,
+    ...(generationId ? {generationId} : {}),
+  };
+  const alreadyConsumed = [...(state.terminalRecoveryHistory || []), ...(state.terminalRecovery ? [state.terminalRecovery] : [])].some(entry =>
+    entry?.reason === "bounded S15 consumed materialization ordinary resume" &&
+    entry?.consumedMaterializationRecovery?.recoveryToken === identity.recoveryToken &&
+    entry?.consumedMaterializationRecovery?.requestSha256 === identity.requestSha256 &&
+    entry?.consumedMaterializationRecovery?.batchHash === identity.batchHash &&
+    String(entry?.consumedMaterializationRecovery?.generationId || "") === String(identity.generationId || ""));
+  if (alreadyConsumed) return {eligible: false, reason: "consumed materialization ordinary resume already attempted for this recovery"};
+  return {eligible: true, reason: "bounded S15 consumed materialization ordinary resume", consumedMaterializationRecovery: identity};
 }
 
 function currentFrontierMaterializationContinuation({root, job, state} = {}) {
@@ -3927,6 +4464,30 @@ export function reconcileSourceRefreshGapProjection({root, job, failure = job?.s
   }
 }
 
+const targetedSourcePairKey = (name, candidateId) => `${String(name || "")}\u0000${String(candidateId || "")}`;
+
+// Candidate ids are provider identities, not allocation identities. The same fetched asset (or
+// fixture row) can legitimately appear in several beat pools. Resolve an exact recovery pair only
+// inside the allocation that requested it; otherwise a cross-beat duplicate id can silently bind
+// the wrong query/relevance/materialization row. Within one allocation preserve the historical
+// artifact-bearing preference used by the reviewer.
+export function resolveTargetedSourceRefreshPairCandidates({candidateItems, pairs, hasArtifact = () => false} = {}) {
+  if (!candidateItems || typeof candidateItems !== "object" || Array.isArray(candidateItems) || !Array.isArray(pairs)) return null;
+  const resolved = new Map();
+  for (const pair of pairs) {
+    const name = String(pair?.name || ""), candidateId = String(pair?.candidateId || "");
+    if (!name || !candidateId) return null;
+    const rows = Array.isArray(candidateItems?.[name]?.candidates)
+      ? candidateItems[name].candidates.filter(candidate => String(candidate?.id || "") === candidateId)
+      : [];
+    if (!rows.length) return null;
+    let chosen = rows[0];
+    for (const row of rows.slice(1)) if (!hasArtifact(chosen) && hasArtifact(row)) chosen = row;
+    resolved.set(targetedSourcePairKey(name, candidateId), chosen);
+  }
+  return resolved;
+}
+
 // The targeted source-refresh producer publishes fresh candidates after the ordinary S14
 // shortlist/strip pass has already run. Merge only those new canonical ids into the current
 // shortlist so the existing strip producer can materialize them; accepted shortlist ids and
@@ -4000,8 +4561,7 @@ export function targetedSourceRefreshFollowupEligibility({root, job, failure = j
     const preservedByName = new Map((manifest.rows || []).map(row => [row.name, new Set(row.priorCandidateIds || [])]));
     const pairs = frontier.pairs.filter(pair => pair?.name && pair?.candidateId && preservedByName.has(pair.name) && !preservedByName.get(pair.name).has(pair.candidateId));
     if (!pairs.length || pairs.length !== Number(targeted.freshCandidateCount || 0)) return null;
-    const candidateIds = new Set(Object.values(candidates.items || {}).flatMap(record => (record?.candidates || []).map(candidate => candidate?.id).filter(Boolean)));
-    if (!pairs.every(pair => candidateIds.has(pair.candidateId))) return null;
+    if (!resolveTargetedSourceRefreshPairCandidates({candidateItems: candidates.items || {}, pairs})) return null;
     const names = [...new Set(pairs.map(pair => pair.name))].sort();
     if (JSON.stringify(names) !== JSON.stringify([...(targeted.freshNames || [])].sort())) return null;
     return {batchHash, names, pairs, manifest: path.relative(root, "assets/history/_review/targeted_source_refresh.json").replaceAll("\\", "/")};
@@ -4187,6 +4747,11 @@ export function terminalRepairEligibility(job, authority, context = {}) {
     };
   }
   const failureFingerprint = crypto.createHash("sha256").update(JSON.stringify(failure)).digest("hex");
+  const consumedMaterializationResume = consumedMaterializationOrdinaryResumeEligibility({root: context.root, job, failure, authority});
+  if (consumedMaterializationResume) {
+    if (!consumedMaterializationResume.eligible) return consumedMaterializationResume;
+    return {...consumedMaterializationResume, failureFingerprint};
+  }
   // A current, exact continuation manifest is a distinct recovery contract. Validate it
   // before any legacy S15 branch so a sealed frontier cannot fall through to generic replay.
   // Transmission is deliberately checked later, immediately before the reviewer package;
@@ -5468,83 +6033,7 @@ export function terminalRepairEligibility(job, authority, context = {}) {
   return {eligible: true, reason: "newer committed engineering contract", failureFingerprint};
 }
 
-export function resolveCodexLauncher({
-  configuredPath = process.env.CODEX_CLI_PATH,
-  platform = process.platform,
-  exists = fs.existsSync,
-  where = (name) => spawnSync("where.exe", [name], { encoding: "utf8" }),
-} = {}) {
-  const unavailable = (error) => ({ found: false, runnable: false, error });
-  const pathApi = platform === "win32" ? path.win32 : path;
-  const describe = (launcher) => {
-    if (platform === "win32" && /\.ps1$/i.test(launcher))
-      return {
-        found: true,
-        runnable: true,
-        launcher,
-        executable: "powershell.exe",
-        prefixArgs: [
-          "-NoProfile",
-          "-NonInteractive",
-          "-ExecutionPolicy",
-          "Bypass",
-          "-File",
-          launcher,
-        ],
-      };
-    if (platform === "win32" && /\.exe$/i.test(launcher))
-      return {
-        found: true,
-        runnable: true,
-        launcher,
-        executable: launcher,
-        prefixArgs: [],
-      };
-    if (platform === "win32")
-      return {
-        found: true,
-        runnable: false,
-        launcher,
-        error:
-          "Codex CMD/BAT or unsupported launcher is not shell-safe; configure a resolved .exe or .ps1 launcher",
-      };
-    return {
-      found: true,
-      runnable: true,
-      launcher,
-      executable: launcher,
-      prefixArgs: [],
-    };
-  };
-  if (configuredPath) {
-    const launcher = pathApi.resolve(configuredPath);
-    return exists(launcher)
-      ? describe(launcher)
-      : unavailable(`Configured CODEX_CLI_PATH does not exist: ${launcher}`);
-  }
-  if (platform !== "win32")
-    return unavailable(
-      "Codex CLI is unavailable; configure the global reasoning adapter",
-    );
-  let unsafe = null;
-  for (const query of ["codex.exe", "codex.ps1", "codex.cmd", "codex.bat"]) {
-    const result = where(query);
-    if (result?.status !== 0) continue;
-    for (const line of String(result.stdout || "").split(/\r?\n/)) {
-      const launcher = line.trim().replace(/^"|"$/g, "");
-      if (!pathApi.isAbsolute(launcher) || !exists(launcher)) continue;
-      const resolved = describe(launcher);
-      if (resolved.runnable) return resolved;
-      unsafe ??= resolved;
-    }
-  }
-  return (
-    unsafe ||
-    unavailable(
-      "Codex CLI is unavailable; configure the global reasoning adapter",
-    )
-  );
-}
+const DEFAULT_HOST_BOOT_ID = `boot-${Math.round((Date.now() - os.uptime() * 1000) / 60_000)}`;
 
 export class AutopilotSupervisor {
   constructor({
@@ -5557,6 +6046,8 @@ export class AutopilotSupervisor {
     beforeReserveMkdir,
     isProcessAlive,
     processId = process.pid,
+    hostBootId = DEFAULT_HOST_BOOT_ID,
+    watchFenceToken = process.env.WASSUP_DOC_WATCH_FENCE_TOKEN || null,
     gitHead,
   }) {
     this.root = root;
@@ -5565,9 +6056,12 @@ export class AutopilotSupervisor {
     this.now = now;
     this.observeChanges = observeChanges;
     this.instanceId = instanceId || crypto.randomUUID();
+    this.leaseId = null;
     this.beforeReserveMkdir = beforeReserveMkdir;
     this.gitHead = gitHead;
     this.processId = processId;
+    this.hostBootId = String(hostBootId || DEFAULT_HOST_BOOT_ID);
+    this.watchFenceToken = String(watchFenceToken || "").trim() || null;
     this.isProcessAlive =
       isProcessAlive ||
       ((pid) => {
@@ -5594,14 +6088,113 @@ export class AutopilotSupervisor {
       reservations: path.join(this.root, "production/reservations"),
     };
   }
-  persist(dir, job, patch) {
-    job.state = {
+  leasePaths(dir) {
+    const lease = path.join(dir, ".supervisor-lease");
+    return {
+      lease,
+      ownerFile: path.join(lease, "owner.json"),
+      // Keep arbitration outside the lease directory and outside the job directory itself.
+      // Reclaim can therefore rename the lease, and S30 can move the job directory, without
+      // moving/deleting the mutex that fences those operations.
+      guard: `${dir}.supervisor-lease.lock`,
+    };
+  }
+  inspectLease(dir, policy) {
+    const paths = this.leasePaths(dir);
+    if (!fs.existsSync(paths.lease)) return {present:false, active:false, reclaimable:true, state:"absent", owner:null};
+    if (!fs.existsSync(paths.ownerFile)) return {present:true, active:false, reclaimable:true, state:"orphaned-unpublished", owner:null};
+    let owner;
+    try { owner = json(paths.ownerFile); }
+    catch (error) { return {present:true, active:true, reclaimable:false, state:"malformed", owner:null, error:error.message}; }
+    const released = owner?.released === true && owner?.release?.instanceId === owner.instanceId && owner?.release?.pid === owner.pid && (!owner?.leaseId || owner?.release?.leaseId === owner.leaseId) && ["engine-not-ready","terminal-repair-ineligible"].includes(owner?.release?.reason) && Number.isFinite(Date.parse(owner.release?.releasedAt || ""));
+    if (released) return {present:true, active:false, reclaimable:true, state:"released", owner};
+    if (owner?.released === true) return {present:true, active:true, reclaimable:false, state:"malformed-release", owner};
+    const heartbeat = Date.parse(owner?.heartbeatAt || ""), stale = !Number.isFinite(heartbeat) || this.now() - heartbeat > Number(policy?.leaseTimeoutSeconds || 900) * 1000;
+    const ownerAlive = this.isProcessAlive(owner?.pid), ownerBootId = String(owner?.hostBootId || "");
+    const active = Boolean(ownerAlive && ((ownerBootId && ownerBootId === this.hostBootId) || (!ownerBootId && !stale)));
+    return {present:true, active, reclaimable:!active, state:active?"active":ownerBootId && ownerBootId !== this.hostBootId?"prior-boot":ownerAlive?"expired-legacy":"dead-owner", owner, stale, ownerAlive};
+  }
+  withLeaseGuard(dir, callback, {timeoutMs = 500} = {}) {
+    const {guard} = this.leasePaths(dir), token = crypto.randomUUID(), deadline = Date.now() + Math.max(0, Number(timeoutMs || 0));
+    let acquired = false;
+    while (!acquired) {
+      try {
+        // The guard is a sibling file, not a directory, so active-job directory scans can never
+        // mistake an in-flight arbitration record for a production job. O_EXCL gives one winner.
+        const fd = fs.openSync(guard, "wx");
+        try {
+          fs.writeFileSync(fd, `${JSON.stringify({schemaVersion: 1, token, pid: process.pid, acquiredAt: new Date().toISOString()}, null, 2)}\n`);
+        } finally {
+          fs.closeSync(fd);
+        }
+        acquired = true;
+      } catch (error) {
+        if (error?.code !== "EEXIST") throw error;
+        let stale = false;
+        try {
+          const guardOwner = json(guard);
+          stale = !osProcessAlive(Number(guardOwner?.pid));
+        } catch {
+          try { stale = Date.now() - fs.statSync(guard).mtimeMs > 30_000; } catch { stale = true; }
+        }
+        if (stale) {
+          const tombstone = `${guard}.stale.${crypto.randomUUID()}`;
+          try {
+            fs.renameSync(guard, tombstone);
+            fs.rmSync(tombstone, {force: true});
+            continue;
+          } catch (renameError) {
+            if (!["ENOENT", "EEXIST", "EPERM", "EACCES"].includes(renameError?.code)) throw renameError;
+          }
+        }
+        if (Date.now() >= deadline) return {acquired: false, value: undefined};
+        sleepSync(5);
+      }
+    }
+    try {
+      return {acquired: true, value: callback()};
+    } finally {
+      try {
+        const guardOwner = json(guard);
+        if (guardOwner?.token === token && guardOwner?.pid === process.pid) fs.rmSync(guard, {force: true});
+      } catch { /* a replaced/removed guard is never deleted speculatively */ }
+    }
+  }
+  ownsLeaseValue(value) {
+    return Boolean(
+      this.leaseId &&
+      value &&
+      value.released !== true &&
+      value.instanceId === this.instanceId &&
+      value.pid === this.processId &&
+      value.leaseId === this.leaseId
+    );
+  }
+  withLeaseOwnership(dir, callback) {
+    const guarded = this.withLeaseGuard(dir, () => {
+      let owner;
+      try { owner = json(this.leasePaths(dir).ownerFile); } catch { throw supervisorLeaseLostError("canonical supervisor lease owner is unavailable"); }
+      if (!this.ownsLeaseValue(owner)) throw supervisorLeaseLostError();
+      return callback(owner);
+    });
+    if (!guarded.acquired) throw supervisorLeaseLostError("canonical supervisor lease ownership could not be revalidated");
+    return guarded.value;
+  }
+  persistOwned(dir, job, patch, {productionClose = null} = {}) {
+    const timestamp = this.timestamp(), nextState = {
       ...(job.state || {}),
       ...patch,
-      updatedAt: this.timestamp(),
-      heartbeatAt: this.timestamp(),
+      updatedAt: timestamp,
+      heartbeatAt: timestamp,
     };
-    atomicJson(path.join(dir, "job.json"), job);
+    const productionProof = updateProductionProof({root:this.root,job,nextState,timestamp,closeValidation:productionClose});
+    if (productionProof) nextState.productionProof = productionProof;
+    atomicJson(path.join(dir, "job.json"), {...job, state: nextState});
+    job.state = nextState;
+    return job;
+  }
+  persist(dir, job, patch) {
+    return this.withLeaseOwnership(dir, () => this.persistOwned(dir, job, patch));
   }
   refreshCursorAfterTerminalFailure({dir, job, boundary, reason = "terminal failure"} = {}) {
     if (typeof this.executor.refreshCursor !== "function") return {ok: true};
@@ -5709,7 +6302,7 @@ export class AutopilotSupervisor {
     // boundary and reports a generic engineering failure. Defer only that exact projection;
     // terminalRepairEligibility still validates the live batch, gap, authority and DAG before
     // any continuation is compiled. Unrelated terminal failures remain fail-closed here.
-    const typedS15Boundary = job?.episode === "EP002" &&
+    const typedS15Boundary = /^EP\d{3,}$/.test(String(job?.episode || "")) &&
       primary.stage === "S15" &&
       primary.classification === "review-resourcing-exhausted" &&
       primary.message === S15_TYPED_FRONTIER_FAILURE_MESSAGE &&
@@ -5755,18 +6348,35 @@ export class AutopilotSupervisor {
     });
     return json(path.join(dir, "job.json"));
   }
-  claim(policy) {
-    const p = this.paths(policy);
+  claim(policy, {episode = null, jobId = null} = {}) {
+    const p = this.paths(policy), requestedEpisode = episode ? String(episode).toUpperCase() : null, requestedJobId = jobId ? String(jobId) : null;
+    const matches = job => (!requestedEpisode || String(job?.episode || "").toUpperCase() === requestedEpisode) && (!requestedJobId || String(job?.jobId || "") === requestedJobId);
     for (const dir of [p.inbox, p.active])
       fs.mkdirSync(dir, { recursive: true });
+    const isActiveProductionCandidate = (entry) => {
+      const dir = path.join(p.active, entry.name), manifest = path.join(dir, "job.json");
+      if (fs.existsSync(manifest)) return true;
+      try {
+        const entries = fs.readdirSync(dir, {withFileTypes:true});
+        // Active production jobs always retain either their manifest or visible payload/evidence.
+        // Hidden-only directories are control-plane namespaces (for example the canonical
+        // engineering writer lease) and must never be claimed or rewritten as production jobs.
+        // Keep an empty directory fail-closed: it can be an interrupted inbox->active rename.
+        return entries.length === 0 || entries.some(child => !child.name.startsWith("."));
+      } catch {
+        // An unreadable active directory is an integrity anomaly, not something to silently skip.
+        return true;
+      }
+    };
     const active = fs
       .readdirSync(p.active, { withFileTypes: true })
-      .filter((x) => x.isDirectory())
+      .filter((x) => x.isDirectory() && isActiveProductionCandidate(x))
       .sort((a, b) => a.name.localeCompare(b.name))
       .find((x) => {
         try {
           const dir = path.join(p.active, x.name);
           let job = json(path.join(dir, "job.json"));
+          if (!matches(job)) return false;
           if (job.state?.blockedExternal?.nextProbeAt && Date.parse(job.state.blockedExternal.nextProbeAt) > this.now()) return false;
           if (job.state?.deferredWorker?.nextEligibleAt && Date.parse(job.state.deferredWorker.nextEligibleAt) > this.now() && !staleUnknownProviderDefer(this.root, job.state, this.now())) return false;
           if (job.state?.status === "failed-nonretryable") {
@@ -5782,8 +6392,8 @@ export class AutopilotSupervisor {
         }
       });
     if (active) return path.join(p.active, active.name);
-    const blocked = fs.readdirSync(p.active, {withFileTypes:true}).filter(x=>x.isDirectory()).sort((a,b)=>a.name.localeCompare(b.name)).map(x=>path.join(p.active,x.name)).map(dir=>{
-      try { const job=json(path.join(dir,"job.json")), state=job.state||{}, failure=state.failure||job.failure||{}; if(state.status==="completed" || failure.classification==="invalid-manifest") return null; let owner=null; try { owner=json(path.join(dir,".supervisor-lease","owner.json")); } catch {} if(owner?.released) owner=null; if(owner?.instanceId!==this.instanceId && owner?.pid && this.isProcessAlive(owner.pid)) return {status:"leased",jobId:job.jobId,episode:job.episode}; if(state.blockedExternal?.nextProbeAt && Date.parse(state.blockedExternal.nextProbeAt)>this.now()) return {status:"blocked-infrastructure",jobId:job.jobId,episode:job.episode,stage:failure.stage||state.lastProgressStage||null,nextProbeAt:state.blockedExternal.nextProbeAt,reason:state.blockedExternal.remediation||state.blockedExternal.reason||"host capability blocker"}; if(state.deferredWorker?.nextEligibleAt && Date.parse(state.deferredWorker.nextEligibleAt)>this.now()) return {status:"provider-deferred",jobId:job.jobId,episode:job.episode,stage:failure.stage||state.lastProgressStage||null,nextEligibleAt:state.deferredWorker.nextEligibleAt,reason:state.deferredWorker.reason||"provider cooldown"}; if(state.status==="failed-nonretryable") { const eligibility=terminalRepairEligibility(job,readTerminalRepairAuthority(this.root,{gitHead:this.gitHead}),{root:this.root}); if(!eligibility.eligible) return {status:"terminal-repair-ineligible",jobId:job.jobId,episode:job.episode,stage:failure.stage||null,reason:eligibility.reason}; } return null; } catch(error) { return {status:"repair-required",jobId:path.basename(dir),reason:error.message}; }
+    const blocked = fs.readdirSync(p.active, {withFileTypes:true}).filter(x=>x.isDirectory() && isActiveProductionCandidate(x)).sort((a,b)=>a.name.localeCompare(b.name)).map(x=>path.join(p.active,x.name)).map(dir=>{
+      try { const job=json(path.join(dir,"job.json")), state=job.state||{}, failure=state.failure||job.failure||{}; if(!matches(job)) return null; if(state.status==="completed" || failure.classification==="invalid-manifest") return null; const lease=this.inspectLease(dir,policy),owner=lease.owner; if(lease.active && owner?.instanceId!==this.instanceId) return {status:"leased",jobId:job.jobId,episode:job.episode,leaseState:lease.state}; if(state.blockedExternal?.nextProbeAt && Date.parse(state.blockedExternal.nextProbeAt)>this.now()) return {status:"blocked-infrastructure",jobId:job.jobId,episode:job.episode,stage:failure.stage||state.lastProgressStage||null,nextProbeAt:state.blockedExternal.nextProbeAt,reason:state.blockedExternal.remediation||state.blockedExternal.reason||"host capability blocker"}; if(state.deferredWorker?.nextEligibleAt && Date.parse(state.deferredWorker.nextEligibleAt)>this.now()) return {status:"provider-deferred",jobId:job.jobId,episode:job.episode,stage:failure.stage||state.lastProgressStage||null,nextEligibleAt:state.deferredWorker.nextEligibleAt,reason:state.deferredWorker.reason||"provider cooldown"}; if(state.status==="failed-nonretryable") { const eligibility=terminalRepairEligibility(job,readTerminalRepairAuthority(this.root,{gitHead:this.gitHead}),{root:this.root}); if(!eligibility.eligible) return {status:"terminal-repair-ineligible",jobId:job.jobId,episode:job.episode,stage:failure.stage||null,reason:eligibility.reason}; } return null; } catch(error) { return {status:"repair-required",jobId:path.basename(dir),reason:error.message}; }
     }).find(Boolean);
     if (blocked) return blocked;
     const incoming = fs
@@ -5793,10 +6403,12 @@ export class AutopilotSupervisor {
             x.isDirectory() && x.name !== ".gitkeep" && !x.name.startsWith("."),
         )
         .sort((a, b) => a.name.localeCompare(b.name)),
-      ready = incoming.filter((x) =>
-        fs.existsSync(path.join(p.inbox, x.name, "job.json")),
-      ),
-      incomplete = incoming.filter(
+      ready = incoming.filter((x) => {
+        const file = path.join(p.inbox, x.name, "job.json");
+        if (!fs.existsSync(file)) return false;
+        try { return matches(json(file)); } catch { return !requestedEpisode && !requestedJobId; }
+      }),
+      incomplete = requestedEpisode || requestedJobId ? [] : incoming.filter(
         (x) => !fs.existsSync(path.join(p.inbox, x.name, "job.json")),
       );
     if (!ready.length) {
@@ -5865,97 +6477,111 @@ export class AutopilotSupervisor {
     });
   }
   acquireLease(dir, job, policy) {
-    const lease = path.join(dir, ".supervisor-lease"),
-      ownerFile = path.join(lease, "owner.json"),
-      writeOwner = (reclaimed) =>
-        atomicJson(ownerFile, {
+    this.leaseId = null;
+    const paths = this.leasePaths(dir);
+    const guarded = this.withLeaseGuard(dir, () => {
+      const writeOwner = (reclaimed) => {
+        const leaseId = crypto.randomUUID();
+        atomicJson(paths.ownerFile, {
           instanceId: this.instanceId,
           pid: this.processId,
+          leaseId,
+          hostBootId: this.hostBootId,
+          ...(this.watchFenceToken ? {watchFenceToken: this.watchFenceToken} : {}),
           heartbeatAt: this.timestamp(),
-          ...(reclaimed ? { reclaimed: true } : {}),
+          ...(reclaimed ? {reclaimed: true} : {}),
         });
-    try {
-      fs.mkdirSync(lease);
-      writeOwner(false);
-      return true;
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error;
+        this.leaseId = leaseId;
+      };
+      const establish = (archive = null, {keepArchive = false} = {}) => {
+        if (archive) {
+          if (fs.existsSync(archive)) return false;
+          try { fs.renameSync(paths.lease, archive); } catch { return false; }
+        }
+        try {
+          fs.mkdirSync(paths.lease);
+          writeOwner(Boolean(archive));
+          if (archive && !keepArchive) fs.rmSync(archive, {recursive: true, force: true});
+          return true;
+        } catch {
+          try { if (fs.existsSync(paths.lease)) fs.rmSync(paths.lease, {recursive: true, force: true}); } catch {}
+          if (archive && fs.existsSync(archive) && !fs.existsSync(paths.lease)) {
+            try { fs.renameSync(archive, paths.lease); } catch {}
+          }
+          this.leaseId = null;
+          return false;
+        }
+      };
+      if (!fs.existsSync(paths.lease)) return establish();
+      if (!fs.existsSync(paths.ownerFile)) return establish(`${paths.lease}.orphan.${crypto.randomUUID()}`);
       let owner;
-      try {
-        owner = json(ownerFile);
-      } catch {
-        return false;
-      }
-      if (owner.instanceId === this.instanceId && owner.pid === this.processId && !owner.released)
+      try { owner = json(paths.ownerFile); } catch { return false; }
+      if (owner.instanceId === this.instanceId && owner.pid === this.processId && !owner.released) {
+        if (owner.leaseId) {
+          this.leaseId = owner.leaseId;
+          return true;
+        }
+        // Upgrade an exact legacy owner in place while the sibling guard prevents ABA.
+        const leaseId = crypto.randomUUID();
+        atomicJson(paths.ownerFile, {...owner, leaseId, hostBootId: owner.hostBootId || this.hostBootId});
+        this.leaseId = leaseId;
         return true;
-      // A handoff is valid only when the current owner recorded it itself.  A
-      // definitely dead owner may be reclaimed immediately; its last heartbeat
-      // cannot establish a live lease after the process has exited.
+      }
       const released =
         owner?.released === true &&
         owner?.release?.instanceId === owner.instanceId &&
         owner?.release?.pid === owner.pid &&
+        (!owner?.leaseId || owner?.release?.leaseId === owner.leaseId) &&
         ["engine-not-ready","terminal-repair-ineligible"].includes(owner?.release?.reason) &&
         Number.isFinite(Date.parse(owner.release?.releasedAt || ""));
-      if (released) {
-        try {
-          const archive = `${lease}.released.${owner.instanceId}`;
-          if (fs.existsSync(archive)) return false;
-          fs.renameSync(lease, archive);
-          fs.mkdirSync(lease);
-          writeOwner(true);
-          return true;
-        } catch {
-          return false;
-        }
-      }
-      // A malformed release record is not an ordinary dead lease: treating it
-      // as reclaimable would let forged handoff provenance bypass validation.
+      if (released) return establish(`${paths.lease}.released.${owner.instanceId}`, {keepArchive: true});
+      // A malformed release record is not an ordinary dead lease: treating it as reclaimable
+      // would let forged handoff provenance bypass validation.
       if (owner?.released === true) return false;
-      const stale =
-        this.now() - Date.parse(owner.heartbeatAt || 0) >
-        Number(policy.leaseTimeoutSeconds || 900) * 1000;
-      const ownerAlive = this.isProcessAlive(owner.pid);
-      if (ownerAlive ? (!stale || owner.reclaimed !== true) : false) return false;
-      try {
-        fs.rmSync(lease, { recursive: true, force: true });
-        fs.mkdirSync(lease);
-        writeOwner(true);
-        return true;
-      } catch {
-        return false;
-      }
-    }
+      const stale = this.now() - Date.parse(owner.heartbeatAt || 0) > Number(policy?.leaseTimeoutSeconds || 900) * 1000;
+      const ownerAlive = this.isProcessAlive(owner.pid), ownerBootId = String(owner?.hostBootId || "");
+      // Same-boot liveness alone is not an eternal veto. A watcher generation that has already
+      // been atomically superseded may reclaim its predecessor only after the predecessor lease
+      // heartbeat is stale. Fresh leases and legacy/tokenless owners retain the conservative rule;
+      // the outer dead-man admits a new watch generation only when no authoritative child stage
+      // or lease heartbeat remains fresh.
+      const ownerWatchFenceToken = String(owner?.watchFenceToken || "").trim();
+      const supersededWatchGeneration = Boolean(stale && this.watchFenceToken && ownerWatchFenceToken && ownerWatchFenceToken !== this.watchFenceToken);
+      if (ownerAlive && ownerBootId && ownerBootId === this.hostBootId && !supersededWatchGeneration) return false;
+      if (ownerAlive && !ownerBootId && !stale) return false;
+      const priorFence = String(owner?.leaseId || owner?.instanceId || "legacy").replace(/[^A-Za-z0-9._-]/g, "_");
+      return establish(`${paths.lease}.stale.${priorFence}.${crypto.randomUUID()}`);
+    });
+    return guarded.acquired && guarded.value === true;
   }
   heartbeat(dir) {
-    const owner = path.join(dir, ".supervisor-lease", "owner.json");
-    if (fs.existsSync(owner)) {
-      const value = json(owner);
-      if (value.instanceId === this.instanceId && value.pid === this.processId && !value.released)
-        atomicJson(owner, { ...value, heartbeatAt: this.timestamp() });
-    }
+    const guarded = this.withLeaseGuard(dir, () => {
+      let value;
+      try { value = json(this.leasePaths(dir).ownerFile); } catch { return false; }
+      if (!this.ownsLeaseValue(value)) return false;
+      atomicJson(this.leasePaths(dir).ownerFile, {...value, heartbeatAt: this.timestamp()});
+      return true;
+    });
+    return guarded.acquired && guarded.value === true;
   }
-  releaseLease(dir, reason) {
-    const owner = path.join(dir, ".supervisor-lease", "owner.json");
-    let value;
-    try {
-      value = json(owner);
-    } catch {
-      return null;
-    }
-    // No caller can release a peer's lease, including a live peer with a copied
-    // instance id.  Unknown/malformed ownership is intentionally fail-closed.
-    if (
-      value?.released ||
-      value?.instanceId !== this.instanceId ||
-      value?.pid !== this.processId ||
-      !["engine-not-ready","terminal-repair-ineligible"].includes(reason)
-    )
-      return null;
-    const releasedAt = this.timestamp();
-    const release = { instanceId: this.instanceId, pid: this.processId, reason, releasedAt };
-    atomicJson(owner, { ...value, released: true, release, heartbeatAt: releasedAt });
-    return release;
+  releaseLease(dir, reason, {job = null, recordJobState = false} = {}) {
+    const guarded = this.withLeaseGuard(dir, () => {
+      let value;
+      try { value = json(this.leasePaths(dir).ownerFile); } catch { return null; }
+      // No caller can release a peer's lease. Unknown/malformed ownership is fail-closed.
+      if (!this.ownsLeaseValue(value) || !["engine-not-ready","terminal-repair-ineligible"].includes(reason)) return null;
+      const releasedAt = this.timestamp();
+      const release = {instanceId: this.instanceId, pid: this.processId, leaseId: this.leaseId, reason, releasedAt};
+      atomicJson(this.leasePaths(dir).ownerFile, {...value, released: true, release, heartbeatAt: releasedAt});
+      if (job && recordJobState) {
+        this.persistOwned(dir, job, {
+          leaseRelease: {...release, recordedAt: this.timestamp(), handoff: "owner-controlled"},
+        });
+      }
+      this.leaseId = null;
+      return release;
+    });
+    return guarded.acquired ? guarded.value : null;
   }
   reserve(policy, job) {
     const p = this.paths(policy);
@@ -5965,7 +6591,37 @@ export class AutopilotSupervisor {
       fs.existsSync(path.join(this.root, "scripts", id)) ||
       fs.existsSync(path.join(this.root, "videos", id));
     const explicit = job.episode?.toUpperCase();
-    let candidate = explicit || `EP${String(1).padStart(3, "0")}`,
+    if (explicit) {
+      const dir = path.join(p.reservations, explicit), reservation = path.join(dir, "reservation.json");
+      const exactExisting = () => {
+        if (!fs.existsSync(dir)) return false;
+        if (!fs.statSync(dir).isDirectory() || !fs.existsSync(reservation) || !fs.statSync(reservation).isFile()) throw new Error(`episode reservation collision: ${explicit}`);
+        let existing;
+        try { existing = json(reservation); } catch { throw new Error(`episode reservation collision: ${explicit}`); }
+        if (existing?.episode === explicit && existing?.jobId === job.jobId) return true;
+        throw new Error(`episode reservation collision: ${explicit}`);
+      };
+      if (exactExisting()) return explicit;
+      // Pre-existing episode artifacts without this exact reservation belong to another/historical
+      // production namespace. Never adopt them into a fresh prospective job.
+      if (fs.existsSync(path.join(this.root, "scripts", explicit)) || fs.existsSync(path.join(this.root, "videos", explicit))) throw new Error(`episode reservation collision: ${explicit}`);
+      // Publish the complete reservation namespace atomically. A crash before rename leaves only a
+      // hidden sibling staging directory; restart can safely retry. A concurrent exact winner is
+      // accepted idempotently, while any foreign winner remains a collision.
+      const staging = path.join(p.reservations, `.reservation-${explicit}-${crypto.randomUUID()}`);
+      try {
+        fs.mkdirSync(staging);
+        atomicJson(path.join(staging, "reservation.json"), {episode: explicit, jobId: job.jobId, reservedAt: this.timestamp()});
+        fs.renameSync(staging, dir);
+        return explicit;
+      } catch (error) {
+        try { fs.rmSync(staging, {recursive:true,force:true}); } catch {}
+        if (fs.existsSync(dir) && exactExisting()) return explicit;
+        if (error?.code === "EEXIST" || error?.code === "EPERM" || error?.code === "ENOTEMPTY") throw new Error(`episode reservation collision: ${explicit}`);
+        throw error;
+      }
+    }
+    let candidate = `EP${String(1).padStart(3, "0")}`,
       n = 1;
     while (true) {
       if (used(candidate)) {
@@ -6022,7 +6678,7 @@ export class AutopilotSupervisor {
       providerCalls: 0,
       networkRequests: 0,
     });
-    if (job?.episode !== "EP002") return fail("episode-mismatch", "current-batch residual handoff is EP002-only");
+    if (job?.episode !== S15_RECOVERY_CONTINUATION_EPISODE) return fail("episode-mismatch", `current-batch residual handoff is ${S15_RECOVERY_CONTINUATION_EPISODE}-only`);
     let relativeManifest = String(manifestPath || job.state?.terminalRecoveryProgress?.sourceDeficiencySuccessorManifestPath || "").replaceAll("\\", "/");
     const base = path.resolve(this.root);
     const inside = relative => {
@@ -6041,7 +6697,7 @@ export class AutopilotSupervisor {
     const sourceSuccessorRecoveryId = String(manifest.recoveryId || "");
     const sourceSuccessorFrontierDigest = String(manifest.frontierDigest || "").toLowerCase();
     const execution = manifest?.execution || {};
-    if (manifest.kind !== "s15-exact-deficiency-successor" || manifest.sourceOnly !== true || manifest.episode !== "EP002" || manifest.stage !== "S15" || execution.newOnlyFrontierStatus !== "solver-complete" || manifest.transmission?.opened !== false || Number(manifest.transmission?.providerCalls) !== 0 || !/^S15R-EP002-[A-Za-z0-9._:-]{8,200}$/.test(String(manifest.recoveryId || "")) || !manifest.recoveryToken || !/^[a-f0-9]{64}$/i.test(String(manifest.frontierDigest || "")))
+    if (manifest.kind !== "s15-exact-deficiency-successor" || manifest.sourceOnly !== true || manifest.episode !== S15_RECOVERY_CONTINUATION_EPISODE || manifest.stage !== "S15" || execution.newOnlyFrontierStatus !== "solver-complete" || manifest.transmission?.opened !== false || Number(manifest.transmission?.providerCalls) !== 0 || !new RegExp(`^S15R-${S15_RECOVERY_CONTINUATION_EPISODE}-[A-Za-z0-9._:-]{8,200}$`).test(String(manifest.recoveryId || "")) || !manifest.recoveryToken || !/^[a-f0-9]{64}$/i.test(String(manifest.frontierDigest || "")))
       return fail("source-successor-identity-invalid", "source-successor is not a closed current solver-complete DAG");
     const expectedManifestSha = String(job.state?.terminalRecoveryProgress?.sourceDeficiencySuccessorManifestSha256 || "").toLowerCase();
     if (expectedManifestSha && sha(manifestFile.file).toLowerCase() !== expectedManifestSha) return fail("source-successor-manifest-drift", "source-successor manifest bytes drifted");
@@ -6116,7 +6772,7 @@ export class AutopilotSupervisor {
         try {
           const value = readJson(file);
           const version = Number(name.match(/\.v(\d+)\.json$/i)?.[1] || 0);
-          return value?.kind === "s15-parent-assignment-snapshot-v1" && value?.schemaVersion === 1 && value?.episode === "EP002" && String(value.currentBatchHash || "").toLowerCase() === currentBatch
+          return value?.kind === "s15-parent-assignment-snapshot-v1" && value?.schemaVersion === 1 && value?.episode === S15_RECOVERY_CONTINUATION_EPISODE && String(value.currentBatchHash || "").toLowerCase() === currentBatch
             ? {relative: path.relative(this.root, file).replaceAll("\\", "/"), file, value, version, sha256: sha(file).toLowerCase()}
             : null;
         } catch { return null; }
@@ -6291,7 +6947,7 @@ export class AutopilotSupervisor {
       if (!summaryFile || !/^[a-f0-9]{64}$/.test(String(priorHandoff.summarySha256 || "").toLowerCase())) return fail("residual-handoff-summary-drift", "persisted residual summary is missing or drifted");
       let summary;
       try { summary = readJson(summaryFile.file); } catch (error) { return fail("residual-handoff-summary-invalid", `persisted residual summary is unreadable: ${error.message}`); }
-      if (summary.kind !== "s15-restored-residual-dispatch-summary-v1" || summary.status !== "read-only-plan" || summary.episode !== "EP002" || summary.stage !== "S15" || String(summary.batchHash || "").toLowerCase() !== currentBatch || summary.transmissionOpened !== false || Number(summary.providerCalls) !== 0 || Number(summary.networkRequests) !== 0 || summary.adaptiveWidening !== false || summary.broadReplayForbidden !== true || String(summary.planIdentity || "") !== String(priorHandoff.planIdentity || "")) return fail("residual-handoff-summary-identity-mismatch", "persisted residual summary is not the sealed current-batch plan");
+      if (summary.kind !== "s15-restored-residual-dispatch-summary-v1" || summary.status !== "read-only-plan" || summary.episode !== S15_RECOVERY_CONTINUATION_EPISODE || summary.stage !== "S15" || String(summary.batchHash || "").toLowerCase() !== currentBatch || summary.transmissionOpened !== false || Number(summary.providerCalls) !== 0 || Number(summary.networkRequests) !== 0 || summary.adaptiveWidening !== false || summary.broadReplayForbidden !== true || String(summary.planIdentity || "") !== String(priorHandoff.planIdentity || "")) return fail("residual-handoff-summary-identity-mismatch", "persisted residual summary is not the sealed current-batch plan");
       const currentReviewContract = String(selectionsFile.value?.reviewContractSha256 || "").trim();
       const projectedRows = [
         ...(Array.isArray(summary.units) ? summary.units : []),
@@ -7781,7 +8437,7 @@ export class AutopilotSupervisor {
   // resolve-gaps, history:review, and generic S12-S14 recovery remain untouched until a complete
   // assignment is actually proven.
   executeExactS15ProviderFreeContinuation(stage, job, dir, identity) {
-    if (stage?.id !== "S15" || !identity || job?.episode !== "EP002") return null;
+    if (stage?.id !== "S15" || !identity || !/^EP\d{3,}$/.test(String(job?.episode || ""))) return null;
     let manifest = (() => {
       try {
         const relative = String(job?.state?.terminalRecoveryProgress?.manifestPath || job?.state?.terminalRecovery?.manifestPath || S15_RECOVERY_CONTINUATION_PATH).replaceAll("\\", "/");
@@ -7791,17 +8447,26 @@ export class AutopilotSupervisor {
       } catch { return null; }
     })();
     if (!manifest) return {ok: false, status: "exact-dag-not-runnable", classification: "exact-manifest-missing", error: "activated exact S15 continuation manifest is missing"};
+    const checkedManifestIdentity = validateS15RecoveryManifestIdentity({root: this.root, job, manifest});
     const manifestIdentityMatches = manifest.kind === "s15-exact-recovery-continuation"
-      && manifest.episode === "EP002"
+      && manifest.episode === job.episode
       && manifest.stage === "S15"
+      && checkedManifestIdentity.ok
       && manifest.batchHash === identity.batchHash
       && manifest.recoveryId === identity.recoveryId
       && manifest.recoveryToken === identity.recoveryToken
       && manifest.purpose === identity.purpose
-      && String(manifest.frontierDigest || "").toLowerCase() === String(identity.frontierDigest || "").toLowerCase()
-      && manifest.exactFrontier?.kind === "s15-exact-dispatch-summary-seal-v1"
+      && String(manifest.frontierDigest || "").toLowerCase() === String(identity.frontierDigest || "").toLowerCase();
+    // The hermetic Build-1 fixture can enter this exact continuation before its
+    // read-only dispatch summary has been sealed.  Let the ordinary exact
+    // `--frontier` workflow create that summary once; this is deliberately scoped
+    // to the committed qualification/no-egress lane.  Any non-fixture continuation
+    // remains fail-closed until its summary seal is already present.
+    const exactFrontierSealed = manifest.exactFrontier?.kind === "s15-exact-dispatch-summary-seal-v1"
       && /^[a-f0-9]{64}$/i.test(String(manifest.exactFrontier?.summarySha256 || ""));
-    if (!manifestIdentityMatches) return {ok: false, status: "exact-dag-not-runnable", classification: "exact-manifest-identity-mismatch", error: "activated exact S15 continuation manifest is foreign or stale"};
+    if (manifestIdentityMatches && !exactFrontierSealed && build1QualificationFixtureReviewNoEgressEligibility({root: this.root, episode: job.episode})?.eligible === true)
+      return null;
+    if (!manifestIdentityMatches || !exactFrontierSealed) return {ok: false, status: "exact-dag-not-runnable", classification: "exact-manifest-identity-mismatch", error: "activated exact S15 continuation manifest is foreign or stale"};
     try {
       const selectionFile = path.resolve(this.root, String(manifest.source?.selections || "assets/history/_review/selections.json"));
       const rootBase = path.resolve(this.root);
@@ -7831,7 +8496,7 @@ export class AutopilotSupervisor {
         if (summaryFile !== rootBase && !summaryFile.startsWith(`${rootBase}${path.sep}`)) throw new Error("exact review-binding rebind summary path is foreign");
         if (!seal || !fs.existsSync(summaryFile) || sha(summaryFile) !== String(seal.summarySha256 || "").toLowerCase()) throw new Error("exact review-binding rebind requires the current sealed summary");
         const summary = readJson(summaryFile);
-        if (summary.status !== "read-only-plan" || summary.episode !== "EP002" || summary.stage !== "S15" || summary.batchHash !== identity.batchHash || summary.recoveryId !== identity.recoveryId || String(summary.frontierDigest || "").toLowerCase() !== String(identity.frontierDigest || "").toLowerCase()) throw new Error("exact review-binding rebind summary identity is foreign");
+        if (summary.status !== "read-only-plan" || summary.episode !== job.episode || summary.stage !== "S15" || summary.batchHash !== identity.batchHash || summary.recoveryId !== identity.recoveryId || String(summary.frontierDigest || "").toLowerCase() !== String(identity.frontierDigest || "").toLowerCase()) throw new Error("exact review-binding rebind summary identity is foreign");
         const unitsByPair = new Map((summary.units || []).flatMap(unit => {
           const allocationIds = Array.isArray(unit?.allocationIds) && unit.allocationIds.length === 1 ? unit.allocationIds : [];
           const candidateId = String(unit?.candidateId || "").trim();
@@ -8066,6 +8731,21 @@ export class AutopilotSupervisor {
         ? json(profileFile)?.audience?.language
         : null;
     let lastArtifactAuthor = null;
+    const leaseLostResult = error => ({
+      ok: false,
+      status: "supervisor-lease-lost",
+      classification: "supervisor-lease-lost",
+      error: error?.message || "canonical supervisor lease ownership was lost",
+    });
+    const revalidateLease = () => {
+      try {
+        this.withLeaseOwnership(dir, () => true);
+        return null;
+      } catch (error) {
+        if (error?.code === "SUPERVISOR_LEASE_LOST") return leaseLostResult(error);
+        throw error;
+      }
+    };
     // Keep the exact targeted-source scope visible through the post-review boundary. A completed
     // source recovery may resume with legacy typed-recovery counters, but an active exact marker
     // still means this invocation is bounded and must not fall through to generic S12-S14 widening.
@@ -8087,22 +8767,65 @@ export class AutopilotSupervisor {
       const exactProviderFree = this.executeExactS15ProviderFreeContinuation(stage, job, dir, exactWorkflowIdentity);
       if (exactProviderFree) return exactProviderFree;
     }
-    const recoveryToken = exactWorkflowIdentity?.recoveryToken || (!exactS15WorkflowMode && stage.id === "S15" && job.state?.terminalRecovery?.authorityCommit && job.state?.terminalRecovery?.failureFingerprint
+    const materializationFollowupToken = !exactS15WorkflowMode && stage.id === "S15"
+      ? materializationFollowupWorkflowToken({root: this.root, job, stage})
+      : null;
+    const qualityGapRecovery = job.state?.qualityGapRecovery || null;
+    const qualityGapStageIds = Array.isArray(stage?.persistentSupervisor?.qualityGapRecovery?.stageIds)
+      ? stage.persistentSupervisor.qualityGapRecovery.stageIds.map(value => String(value || "").trim()).filter(Boolean)
+      : [];
+    const qualityGapIdentity = String(qualityGapRecovery?.fingerprint || qualityGapRecovery?.gapSha256 || "").toLowerCase();
+    const qualityGapCompletedStages = new Set(Array.isArray(qualityGapRecovery?.completedStageIds) ? qualityGapRecovery.completedStageIds.map(value => String(value || "").trim()) : []);
+    const qualityGapFollowupToken = !exactS15WorkflowMode && stage.id === "S15" && !materializationFollowupToken &&
+      qualityGapRecovery?.completedAt && qualityGapRecovery?.exhausted !== true && qualityGapRecovery?.aggregateBoundary !== "REVIEW_RESOURCE_EXHAUSTED" &&
+      /^[a-f0-9]{64}$/.test(qualityGapIdentity) && qualityGapStageIds.length > 0 && qualityGapStageIds.every(stageId => qualityGapCompletedStages.has(stageId))
+      ? `s15-quality-gap-${Math.max(1, Number(qualityGapRecovery?.cycleCount || 1))}-${qualityGapIdentity}`
+      : null;
+    const consumedMaterializationReceipt = job.state?.terminalRecovery || {};
+    const consumedMaterialization = !exactS15WorkflowMode && stage.id === "S15" && consumedMaterializationReceipt.reason === "bounded S15 consumed materialization ordinary resume"
+      ? consumedMaterializationReceipt.consumedMaterializationRecovery
+      : null;
+    const consumedMaterializationQualification = consumedMaterialization
+      ? build1QualificationFixtureReviewNoEgressEligibility({root: this.root, episode: job.episode})
+      : null;
+    const consumedMaterializationNoEgress = consumedMaterializationQualification?.eligible === true &&
+      consumedMaterializationQualification.mode === "qualification-fixture-local" && consumedMaterializationQualification.networkAllowed === false &&
+      Number(consumedMaterializationQualification.providerCalls || 0) === 0 && consumedMaterializationQualification.canonicalEpisode === job.episode;
+    const consumedMaterializationWorkflowIdentity = consumedMaterialization && consumedMaterializationNoEgress &&
+      /^[a-f0-9]{64}$/i.test(String(consumedMaterializationReceipt.failureFingerprint || "")) && /^[a-f0-9]{64}$/i.test(String(consumedMaterialization.batchHash || "")) &&
+      /^[a-f0-9]{64}$/i.test(String(consumedMaterialization.frontierDigest || "")) && String(consumedMaterialization.recoveryId || "") && String(consumedMaterialization.recoveryToken || "")
+      ? {
+          batchHash: consumedMaterialization.batchHash,
+          recoveryId: consumedMaterialization.recoveryId,
+          recoveryToken: `s15-qualification-materialization-resume-${crypto.createHash("sha256").update(JSON.stringify({consumedMaterialization, failureFingerprint: consumedMaterializationReceipt.failureFingerprint})).digest("hex").slice(0, 48)}`,
+          purpose: "qualification-ordinary-s15-resume",
+          frontierDigest: consumedMaterialization.frontierDigest,
+        }
+      : null;
+    const recoveryToken = exactWorkflowIdentity?.recoveryToken || consumedMaterializationWorkflowIdentity?.recoveryToken || (!exactS15WorkflowMode && stage.id === "S15" && job.state?.terminalRecovery?.authorityCommit && job.state?.terminalRecovery?.failureFingerprint
       ? `s15-recovery-${String(job.state.terminalRecovery.authorityCommit).slice(0, 16)}-${String(job.state.terminalRecovery.failureFingerprint).slice(0, 32)}`
-      : null);
-    const workflowStore = syncWorkflowWorkOrders({
-      root: this.root,
-      episode: job.episode,
-      jobId: job.jobId,
-      stage: stage.id || stage.stageRunnerName || "workflow",
-      workflow: contract.workflow,
-      recoveryToken,
-      recoveryIdentity: exactWorkflowIdentity,
-      at: this.now(),
-    });
+      : materializationFollowupToken || qualityGapFollowupToken);
+    let workflowStore;
+    try {
+      workflowStore = this.withLeaseOwnership(dir, () => syncWorkflowWorkOrders({
+        root: this.root,
+        episode: job.episode,
+        jobId: job.jobId,
+        stage: stage.id || stage.stageRunnerName || "workflow",
+        workflow: contract.workflow,
+        recoveryToken,
+        recoveryIdentity: exactWorkflowIdentity || consumedMaterializationWorkflowIdentity,
+        currentLeaseId: this.leaseId,
+        at: this.now(),
+      }));
+    } catch (error) {
+      if (error?.code === "SUPERVISOR_LEASE_LOST") return leaseLostResult(error);
+      throw error;
+    }
     const workflowStage = stage.id || stage.stageRunnerName || "workflow";
     const workflowOrders = new Map(Object.values(workflowStore.orders)
-      .filter(order => order.type === "RUN_STAGE_WORKFLOW" && order.stage === workflowStage)
+      .filter(order => order.type === "RUN_STAGE_WORKFLOW" && order.stage === workflowStage &&
+        (recoveryToken ? order.inputs?.recoveryToken === recoveryToken : !order.inputs?.recoveryToken))
       .map(order => [String(order.inputs?.stepId || ""), order]));
     const workflowOwner = `autopilot-supervisor-${this.processId}`;
     for (const step of contract.workflow) {
@@ -8114,6 +8837,16 @@ export class AutopilotSupervisor {
       // A durable completed unit is the restart checkpoint. Never rerun it merely because the
       // outer stage was interrupted after the package boundary.
       if (currentOrder.status === WorkOrderState.COMPLETED) {
+        let reusable = null;
+        try {
+          reusable = workflowStepCheckpointState({root: this.root, stage, step, order: currentOrder, episode: job.episode, requireOutputBinding: false});
+        } catch (error) {
+          reusable = {ok: false, reason: `workflow completion output validation failed: ${error.message}`};
+        }
+        if (!reusable?.ok) {
+          const error = `workflow completed order ${currentOrder.id} is not reusable: ${reusable?.reason || "declared output contract is not satisfied"}`;
+          return {ok: false, status: "workflow-output-missing", classification: "workflow-output-missing", error, step: stepId, orderId: currentOrder.id};
+        }
         if (step.kind === "producer" && step.artifact) lastArtifactAuthor = step;
         runs.push({kind: "workflow-reused", step: stepId, orderId: workflowOrder.id});
         continue;
@@ -8125,13 +8858,14 @@ export class AutopilotSupervisor {
         return {ok: false, classification: currentOrder.status === WorkOrderState.BLOCKED ? "blocked-work-order" : "workflow-order-not-ready", error: `workflow order ${workflowOrder.id} is ${currentOrder.status}`};
       }
       try {
-        claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner});
+        this.withLeaseOwnership(dir, () => claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, leaseId: this.leaseId}));
       } catch (error) {
+        if (error?.code === "SUPERVISOR_LEASE_LOST") return leaseLostResult(error);
         return {ok: false, classification: "workflow-order-claim-failed", error: error.message};
       }
       let stepOutcome = null;
       try {
-      this.heartbeat(dir);
+      if (!this.heartbeat(dir)) return leaseLostResult(supervisorLeaseLostError());
       let args, stepEnv;
       try {
         args = (step.args || []).map((x) =>
@@ -8159,6 +8893,7 @@ export class AutopilotSupervisor {
       }
       if (step.packageScript) {
         if (step.packageScript === "media:review:llm") {
+          stepEnv.WASSUP_DOC_JOB_ID = String(job.jobId || "");
           const exactContinuation = job.state?.terminalRecovery?.reason === S15_EXACT_CONTINUATION_REASON;
           const continuationRecovery = !exactContinuation && (["bounded S15 targeted source replenishment", "bounded S15 targeted source replenishment continuation", "bounded S15 targeted source review continuation"].includes(job.state?.terminalRecovery?.reason) ||
             job.state?.qualityGapRecovery?.targetedSourceReplenishmentContinuation?.status === "completed")
@@ -8194,6 +8929,8 @@ export class AutopilotSupervisor {
             return {ok: false, classification: "blocked-recovery-evidence", error: "S15 transport defer has no reconstructable current-batch sparse frontier; refusing ordinary review replay"};
           }
         }
+        const leaseBeforePackage = revalidateLease();
+        if (leaseBeforePackage) return leaseBeforePackage;
         let result = this.executor.runPackage({
           root: this.root,
           episode: job.episode,
@@ -8203,6 +8940,8 @@ export class AutopilotSupervisor {
           args,
           env: stepEnv,
         });
+        const leaseAfterPackage = revalidateLease();
+        if (leaseAfterPackage) return leaseAfterPackage;
         if (!result?.ok && result?.classification === "provider-retryable" && (result?.status === 75 || result?.exitCode === 75 || result?.result?.status === 75) && step.packageScript === "media:review:llm") {
           const defer = mediaReviewDeferEvidence(this.root, {episode: job.episode});
           if (defer) result = {...result, deferClass: defer.deferClass, transportRetryNames: defer.retryNames, transportBatchHash: defer.batchHash, frontierSha256: defer.frontierSha256};
@@ -8219,7 +8958,10 @@ export class AutopilotSupervisor {
             repairFailure: {validator: step.packageScript, error: result.error},
           };
           const repair = this.executeWorkflow(
-            {persistentSupervisor: {workflow: [repairStep]}}, job, dir, policy,
+            // Keep the parent stage identity on the bounded repair invocation. The
+            // internal work-order id is intentionally unique, but the task still
+            // belongs to the same Sxx producer contract and exact qualification fixture.
+            {id: stage.id || stage.stageRunnerName || "workflow", persistentSupervisor: {workflow: [repairStep]}}, job, dir, policy,
           );
           if (repair?.status === "deferred-rate-limit") return repair;
           if (!repair?.ok) return {ok: false, ...repair};
@@ -8227,10 +8969,25 @@ export class AutopilotSupervisor {
           if (!changed.length) {
             return {ok: false, classification: "episode-repairable", error: "validator repair made no declared artifact change"};
           }
+          const leaseBeforeRetry = revalidateLease();
+          if (leaseBeforeRetry) return leaseBeforeRetry;
           const retry = this.executor.runPackage({
             root: this.root, episode: job.episode, stage, step, script: step.packageScript, args, env: stepEnv,
           });
+          const leaseAfterRetry = revalidateLease();
+          if (leaseAfterRetry) return leaseAfterRetry;
            if (!retry?.ok) return {ok: false, ...retry};
+           let retryCompletionState = null;
+           try {
+             retryCompletionState = workflowStepCheckpointState({root: this.root, stage, step, order: currentOrder, episode: job.episode, requireOutputBinding: false});
+           } catch (error) {
+             retryCompletionState = {ok: false, reason: `workflow validator-repair output validation failed: ${error.message}`};
+           }
+           if (!retryCompletionState?.ok) {
+             const error = `workflow validator repair ${stepId} reported success without satisfying its durable output contract: ${retryCompletionState?.reason || "declared output contract is not satisfied"}`;
+             stepOutcome = {ok: false, classification: "workflow-output-missing", error};
+             return {ok: false, status: "workflow-output-missing", classification: "workflow-output-missing", error, step: stepId, orderId: workflowOrder.id, targetedSourceFrontierActive: exactTargetedFrontierActive};
+           }
            runs.push({kind: "episode-artifact-repair", step: step.id, validator: step.packageScript, reasoningRuns: repair.reasoningRuns, changedFiles: changed});
            stepOutcome = {ok: true, result: {kind: "episode-artifact-repair", step: stepId, packageScript: step.packageScript, changedFiles: changed}};
            continue;
@@ -8239,17 +8996,28 @@ export class AutopilotSupervisor {
            if (result?.status === "deferred-rate-limit" || result?.classification === "provider-retryable") stepOutcome = {status: "deferred-rate-limit", nextEligibleAt: result.nextEligibleAt || nextProviderEligibleAt(this.root, {explicitAt: result.nextEligibleAt, provider: result.provider, nowMs: this.now(), providerlessAttempt: 1}), reason: result.reason || result.error};
            return { ok: false, ...result, targetedSourceFrontierActive: exactTargetedFrontierActive };
          }
-         runs.push({
-          kind: "package",
-          step: step.id,
-          runId: null,
-          args,
-           packageScript: step.packageScript,
-         });
-         stepOutcome = {ok: true, result: {kind: "workflow-package", step: stepId, packageScript: step.packageScript}};
-         continue;
+          let completionState = null;
+          try {
+            completionState = workflowStepCheckpointState({root: this.root, stage, step, order: currentOrder, episode: job.episode, requireOutputBinding: false});
+          } catch (error) {
+            completionState = {ok: false, reason: `workflow package output validation failed: ${error.message}`};
+          }
+          if (!completionState?.ok) {
+            const error = `workflow package ${stepId} reported success without satisfying its durable output contract: ${completionState?.reason || "declared output contract is not satisfied"}`;
+            stepOutcome = {ok: false, classification: "workflow-output-missing", error};
+            return {ok: false, status: "workflow-output-missing", classification: "workflow-output-missing", error, step: stepId, orderId: workflowOrder.id, targetedSourceFrontierActive: exactTargetedFrontierActive};
+          }
+          runs.push({
+           kind: "package",
+           step: step.id,
+           runId: null,
+           args,
+            packageScript: step.packageScript,
+          });
+          stepOutcome = {ok: true, result: {kind: "workflow-package", step: stepId, packageScript: step.packageScript}};
+          continue;
       }
-      const task = taskFor(step, stage, job, dir, model);
+      const task = taskFor(step, stage, job, dir, model, this.root);
       const inputEnvelope=inputEvidenceEnvelope(this.root,step.inputs || [],job.episode);
       task.inputEvidence=inputEnvelope.evidence;
       task.requiresFileAccess=inputEnvelope.requiresFileAccess;
@@ -8259,8 +9027,12 @@ export class AutopilotSupervisor {
         controlBefore = isolateParentHeartbeat ? controlPlaneObservation(this.root,currentStageRunId) : null;
       if (isolateParentHeartbeat && !controlBefore) return {ok:false,classification:"engineering-repair-required",error:"current parent stage control-plane provenance cannot be observed",changedFiles:[]};
       const beforeObserved = this.observeChanges ? this.observeChanges("before", task) : snapshotFiles(this.root),
-        before = isolateParentHeartbeat ? snapshotReasoningFiles(this.root,currentStageRunId,controlBefore,beforeObserved) : beforeObserved,
-        result = this.reasoningAdapter.run(task);
+        before = isolateParentHeartbeat ? snapshotReasoningFiles(this.root,currentStageRunId,controlBefore,beforeObserved) : beforeObserved;
+      const leaseBeforeReasoning = revalidateLease();
+      if (leaseBeforeReasoning) return leaseBeforeReasoning;
+      const result = this.reasoningAdapter.run(task);
+      const leaseAfterReasoning = revalidateLease();
+      if (leaseAfterReasoning) return leaseAfterReasoning;
       const deferredResult = result?.status === "deferred-rate-limit";
       if (!result?.ok && !deferredResult) return { ok: false, ...result };
       const proposalCheck = deferredResult ? {ok:true} : (result?.proposal ? validateArtifactProposal({root:this.root,task,result}) : {ok:true});
@@ -8307,15 +9079,20 @@ export class AutopilotSupervisor {
       if (task.kind === "producer" && task.allowedArtifacts.length) lastArtifactAuthor = step;
       stepOutcome = {ok: true, result: {kind: "reasoning", step: stepId, runId: task.runId, changedFiles: changed}};
     } finally {
-        const current = loadWorkOrderStore({root: this.root, episode: job.episode, jobId: job.jobId}).orders[workflowOrder.id];
-        if (current?.status === WorkOrderState.CLAIMED) {
-          if (stepOutcome?.status === "deferred-rate-limit") {
-            deferWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, nextEligibleAt: stepOutcome.nextEligibleAt || new Date(this.now() + 5 * 60 * 1000).toISOString(), reason: stepOutcome.reason || "workflow step deferred"});
-          } else if (stepOutcome?.ok) {
-            completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, result: stepOutcome.result || {ok: true}, evidence: []});
-          } else {
-            failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, classification: stepOutcome?.classification || "workflow-step-failed", message: stepOutcome?.error || "workflow step exited before durable completion"});
-          }
+        try {
+          this.withLeaseOwnership(dir, () => {
+            const current = loadWorkOrderStore({root: this.root, episode: job.episode, jobId: job.jobId}).orders[workflowOrder.id];
+            if (current?.status !== WorkOrderState.CLAIMED) return;
+            if (stepOutcome?.status === "deferred-rate-limit") {
+              deferWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, leaseId: this.leaseId, nextEligibleAt: stepOutcome.nextEligibleAt || new Date(this.now() + 5 * 60 * 1000).toISOString(), reason: stepOutcome.reason || "workflow step deferred"});
+            } else if (stepOutcome?.ok) {
+              completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, leaseId: this.leaseId, result: stepOutcome.result || {ok: true}, evidence: []});
+            } else {
+              failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, leaseId: this.leaseId, classification: stepOutcome?.classification || "workflow-step-failed", message: stepOutcome?.error || "workflow step exited before durable completion"});
+            }
+          });
+        } catch (error) {
+          if (error?.code !== "SUPERVISOR_LEASE_LOST") throw error;
         }
       }
     }
@@ -8324,7 +9101,7 @@ export class AutopilotSupervisor {
   complete(dir, job, policy) {
     let complete;
     try {
-      complete = validateClose(this.root, job.episode);
+      complete = validateProjectClose(this.root, job.episode);
     } catch (error) {
       return {
         ok: false,
@@ -8358,31 +9135,52 @@ export class AutopilotSupervisor {
         providerCostQuota: job.state?.providerCostQuota || null,
         warnings: job.state?.warnings || [],
       };
-    this.persist(dir, job, { status: "completed", completion });
     const target = path.join(this.paths(policy).completed, path.basename(dir));
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    if (!fs.existsSync(target)) fs.renameSync(dir, target);
+    try {
+      this.withLeaseOwnership(dir, () => {
+        this.persistOwned(dir, job, { status: "completed", completion }, {productionClose: complete});
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        if (!fs.existsSync(target)) fs.renameSync(dir, target);
+        this.leaseId = null;
+      });
+    } catch (error) {
+      if (error?.code === "SUPERVISOR_LEASE_LOST") return {ok: false, error: error.message, classification: "supervisor-lease-lost"};
+      throw error;
+    }
     return { ok: true, completion };
   }
-  inspectBoundary() {
-    const policy = readPolicy(this.root), paths = this.paths(policy), candidates = [];
-    for (const base of [paths.active, paths.inbox]) {
+  inspectJobs({episode = null, jobId = null, includeCompleted = false} = {}) {
+    const policy = readPolicy(this.root), paths = this.paths(policy), requestedEpisode = episode ? String(episode).toUpperCase() : null, requestedJobId = jobId ? String(jobId) : null, jobs = [];
+    const roots = [["active", paths.active], ["inbox", paths.inbox], ...(includeCompleted ? [["completed", paths.completed]] : [])];
+    for (const [location, base] of roots) {
       if (!fs.existsSync(base)) continue;
-      for (const entry of fs.readdirSync(base, {withFileTypes:true}).filter(x => x.isDirectory() && !x.name.startsWith("."))) candidates.push(path.join(base, entry.name));
+      for (const entry of fs.readdirSync(base, {withFileTypes:true}).filter(x => x.isDirectory() && !x.name.startsWith(".")).sort((a,b)=>a.name.localeCompare(b.name))) {
+        const dir = path.join(base, entry.name);
+        try {
+          const job = json(path.join(dir, "job.json"));
+          if (!includeCompleted && job?.state?.status === "completed") continue;
+          if (requestedEpisode && String(job?.episode || "").toUpperCase() !== requestedEpisode) continue;
+          if (requestedJobId && String(job?.jobId || "") !== requestedJobId) continue;
+          const lease = this.inspectLease(dir, policy), leaseOwner = lease.owner || null;
+          jobs.push({location, jobDir:dir, job, leaseOwner, lease});
+        } catch {}
+      }
     }
-    const dir = candidates.find(candidate => {
-      try { return json(path.join(candidate, "job.json"))?.state?.status !== "completed"; } catch { return false; }
-    });
-    if (!dir) return {boundary:null, stage:null, job:null, jobDir:null, policy};
-    const job = json(path.join(dir, "job.json")), map = json(path.join(this.root, "production", "EXECUTION_MAP.json"));
-    const boundary = job.episode ? this.executor.resolve({root:this.root, episode:job.episode, map}) : null;
-    let leaseOwner = null;
-    try { leaseOwner = json(path.join(dir, ".supervisor-lease", "owner.json")); } catch {}
-    return {boundary, stage:boundary, job, jobDir:dir, policy, map, leaseOwner, instanceId:this.instanceId};
+    return {schemaVersion: 1, policy, jobs};
   }
-  run({ dryRun = false, stopBefore = null, relinquishOnEngineNotReady = false } = {}) {
+  inspectBoundary({episode = null, jobId = null} = {}) {
+    const inspection = this.inspectJobs({episode, jobId}), {policy} = inspection;
+    const candidates = inspection.jobs.filter(row => row.location !== "completed");
+    if ((episode || jobId) && candidates.length > 1) throw new Error(`multiple unfinished jobs match autonomous inspection scope ${jobId || String(episode).toUpperCase()}`);
+    const selected = candidates[0];
+    if (!selected) return {boundary:null, stage:null, job:null, jobDir:null, policy};
+    const {jobDir:dir, job, leaseOwner, lease} = selected, map = json(path.join(this.root, "production", "EXECUTION_MAP.json"));
+    const boundary = job.episode ? this.executor.resolve({root:this.root, episode:job.episode, map}) : null;
+    return {boundary, stage:boundary, job, jobDir:dir, policy, map, leaseOwner, lease, instanceId:this.instanceId};
+  }
+  run({ dryRun = false, stopBefore = null, relinquishOnEngineNotReady = false, episode = null, jobId = null } = {}) {
     const policy = readPolicy(this.root),
-      claim = this.claim(policy);
+      claim = this.claim(policy, {episode, jobId});
     if (!claim) return { status: "idle" };
     if (typeof claim !== "string") return claim;
     const dir = claim;
@@ -8478,6 +9276,7 @@ export class AutopilotSupervisor {
               batchHash: eligibility.exactContinuation.manifest.batchHash,
             } : {}),
             postFrontierMaterialization: eligibility.postFrontierMaterialization || null,
+            consumedMaterializationRecovery: eligibility.consumedMaterializationRecovery || null,
             workflowClaimFailureCompatibility: workflowClaimFailureSeal,
           },
           // A prior one-shot recovery may have completed under an older failure fingerprint.
@@ -8525,7 +9324,7 @@ export class AutopilotSupervisor {
     // A solver-circuit residual is a distinct exact source-deficiency boundary. Compile its
     // fresh per-recovery source DAG before any legacy successor/bootstrap path can inspect the
     // broad gap file. This control-plane transition performs no source/provider call.
-    if (!dryRun && job.episode === "EP002" && job.state?.lastProgressStage === "S14" &&
+    if (!dryRun && job.episode === S15_RECOVERY_CONTINUATION_EPISODE && legacyGroceryEp002RecoveryScopeEligible({root: this.root, episode: job.episode}) && job.state?.lastProgressStage === "S14" &&
         job.state?.deferredWorker?.status === "deferred-exact-solver-circuit" &&
         job.state?.qualityGapRecovery?.typedRecovery?.status === "solver-residual-circuit" &&
         !job.state?.terminalRecoveryProgress?.sourceDeficiencySuccessorCompiledAt) {
@@ -8596,6 +9395,10 @@ export class AutopilotSupervisor {
           episode: job.episode,
           jobId: job.jobId,
           manifestPath: successorManifestPath,
+          ...(exactSuccessorProjection?.manifest ? {
+            recoveryId: exactSuccessorProjection.manifest.recoveryId,
+            frontierDigest: exactSuccessorProjection.manifest.frontierDigest,
+          } : {}),
           expectedBatchHash: activeBatchHash,
            expectedGapSha256: currentGapSha256,
            typedQueues,
@@ -8689,8 +9492,13 @@ export class AutopilotSupervisor {
         this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: checked.reason, recordedAt: this.timestamp()}});
         return {status: "repair-required", stage: "S15", reason: "exact-s15-continuation-invalid"};
       }
-      const providerFree = !transmission.eligible && s15ExactProviderFreeContinuationEligibility({root: this.root, manifest: checked.manifest, checked}).eligible;
-      if (!transmission.eligible && !providerFree) {
+      // Hermetic Build-1 qualification reviews use the committed fixture oracle and must remain
+      // provider-free.  Treat that exact seeded lane as locally executable here, just as the
+      // ordinary typed-frontier path does; all real episodes still require explicit transmission
+      // authority unless their sealed exact frontier is independently drained provider-free.
+      const localNoEgress = !transmission.eligible && build1QualificationFixtureReviewNoEgressEligibility({root: this.root, episode: job.episode});
+      const providerFree = !transmission.eligible && !localNoEgress?.eligible && s15ExactProviderFreeContinuationEligibility({root: this.root, manifest: checked.manifest, checked}).eligible;
+      if (!transmission.eligible && !localNoEgress?.eligible && !providerFree) {
         const nextEligibleAt = new Date(this.now() + 5 * 60_000).toISOString();
         this.persist(dir, job, {
           status: "claimed",
@@ -8699,7 +9507,7 @@ export class AutopilotSupervisor {
             status: "deferred-transmission-authorization",
             nextEligibleAt,
             provider: null,
-            reason: "exact EP002/S15 candidate-review transmission authorization is required before consuming the continuation",
+            reason: `exact ${S15_RECOVERY_CONTINUATION_EPISODE}/S15 candidate-review transmission authorization is required before consuming the continuation`,
             authorizedProviders: transmission.authorizedProviders,
             recordedAt: this.timestamp(),
           },
@@ -8712,7 +9520,7 @@ export class AutopilotSupervisor {
         status: "claimed",
         failure: null,
         deferredWorker: null,
-        terminalRecoveryProgress: {stage: "S15", activatedAt: this.timestamp(), manifestSha256: checked.manifestSha256, recoveryId: checked.manifest.recoveryId, recoveryToken: checked.manifest.recoveryToken, frontierDigest: checked.manifest.frontierDigest, markers},
+        terminalRecoveryProgress: {stage: "S15", activatedAt: this.timestamp(), manifestPath: checked.manifestPath, manifestSha256: checked.manifestSha256, recoveryId: checked.manifest.recoveryId, recoveryToken: checked.manifest.recoveryToken, frontierDigest: checked.manifest.frontierDigest, markers},
         qualityGapRecovery: {
           ...(job.state?.qualityGapRecovery || {}),
           batchHash: checked.manifest.batchHash,
@@ -8800,11 +9608,42 @@ export class AutopilotSupervisor {
     }
     this.heartbeat(dir);
     try {
+      // Automatic episode assignment still owns its reservation before the first durable claim.
+      // An explicit episode already carries its identity in the validated manifest, so write the
+      // S0 claim/context first; only a genuinely prospective context-bound job needs the new
+      // explicit-reservation bridge. Legacy/test continuations therefore retain their historical
+      // behavior instead of being retroactively rejected for pre-existing episode artifacts.
       if (!job.episode) job.episode = this.reserve(policy, job);
       this.persist(dir, job, {
         status: "claimed",
         leaseOwner: { instanceId: this.instanceId, pid: process.pid },
       });
+      job = json(path.join(dir, "job.json"));
+      // Activate the new prospective bootstrap only when S0 has a trustworthy ProfilePack/intake
+      // context. Legacy/unit jobs without that context retain their existing supervisor behavior
+      // but can never pass final production-proof validation because context remains absent.
+      const proofAtClaim = job.state?.productionProof || null,
+        profileReceiptCheck = validateProfilePackReceipt(this.root),
+        profileReceiptOutputs = profileReceiptCheck.ok ? Object.fromEntries((profileReceiptCheck.receipt.outputs || []).map(row => [String(row.path || "").replaceAll("\\", "/"), String(row.sha256 || "").toLowerCase()])) : {},
+        observedAtClaim = Array.isArray(proofAtClaim?.stagesObserved) ? proofAtClaim.stagesObserved : [],
+        bootstrapOrder = ["S01","S02","S03","S04"],
+        bootstrapPrefix = observedAtClaim.length <= bootstrapOrder.length && observedAtClaim.every((stage,index) => stage === bootstrapOrder[index]),
+        contextMatchesProfilePack = profileReceiptCheck.ok && proofAtClaim?.context?.channel === profileReceiptCheck.receipt.channelName && proofAtClaim?.context?.intakeProfileSha256 === profileReceiptOutputs["production/CHANNEL_PROFILE.md"] && proofAtClaim?.context?.channelIntelligenceSha256 === profileReceiptOutputs["build/intelligence/channel_profile.json"],
+        freshProspective = isRealProductionProofCandidate(job) && contextMatchesProfilePack && proofAtClaim?.engine?.manifestAligned === true && proofAtClaim?.stageSequenceBreach !== true && bootstrapPrefix && (!job.state?.startupComplete || observedAtClaim.length === bootstrapOrder.length),
+        bootstrapContextId = proofAtClaim?.context?.contextId || null;
+      if (freshProspective && job.episode) this.reserve(policy, job);
+      if (freshProspective && !observedAtClaim.includes("S01")) {
+        // S01 is deliberately recoveryExcluded: it is a supervisor ownership/resume boundary,
+        // not a replayable package. Record it exactly once after manifest validation, reservation,
+        // lease acquisition, protected-engine binding and S0 context binding, before any S02+
+        // startup package executes.
+        this.persist(dir, job, {
+          status: "claimed",
+          lastProgressStage: "S01",
+          startupBootstrap: {...(job.state?.startupBootstrap || {}), s01ObservedAt:this.timestamp(), kind:"supervisor-fresh-production-resume-v1"},
+        });
+        job = json(path.join(dir, "job.json"));
+      }
       if (!job.state?.startupComplete) {
         if (dryRun) return { status: "planned", stage: "startup" };
         const startupEvidence =
@@ -8816,6 +9655,7 @@ export class AutopilotSupervisor {
           }) || null;
         if (
           job.state?.startupFailure?.fingerprint &&
+          job.state.startupFailure.classification !== "host-resource-blocked" &&
           startupEvidence?.fingerprint === job.state.startupFailure.fingerprint
         )
           return {
@@ -8831,8 +9671,10 @@ export class AutopilotSupervisor {
         if (!start?.ok) {
           const classification = start?.classification || "engine-not-ready",
             status = statusForFailure(classification),
-            fingerprint =
-              start?.fingerprint || startupEvidence?.fingerprint || null;
+            fingerprint = start?.fingerprint || startupEvidence?.fingerprint || null,
+            hostResourceBlocked = classification === "host-resource-blocked",
+            priorHostBlock = job.state?.blockedExternal?.kind === "startup-host-resource" ? job.state.blockedExternal : null,
+            nextProbeAt = hostResourceBlocked ? new Date(this.now() + 15 * 60 * 1000).toISOString() : null;
           this.persist(dir, job, {
             status,
             failure: {
@@ -8846,14 +9688,49 @@ export class AutopilotSupervisor {
               classification,
               recordedAt: this.timestamp(),
             },
+            ...(hostResourceBlocked ? {
+              blockedExternal: {
+                kind: "startup-host-resource",
+                fingerprint: `startup-host-resource:${fingerprint || "unavailable"}`,
+                capability: "available-memory",
+                remediation: "Wait for at least 2 GiB of available memory, then let autopilot re-run S03 preflight.",
+                firstSeenAt: priorHostBlock?.firstSeenAt || this.timestamp(),
+                lastSeenAt: this.timestamp(),
+                nextProbeAt,
+              },
+            } : {blockedExternal: null}),
           });
-          return { status };
+          return { status, ...(nextProbeAt ? {nextProbeAt} : {}) };
+        }
+        // A successful startup contract means its canonical package phases all completed. The
+        // production executor runs them S02 -> S03 -> S04. Persist each checkpoint separately so
+        // prospective proof is contiguous and restart-safe; a crash before startup returns success
+        // records none of these inferred checkpoints and simply reruns the idempotent startup.
+        if (freshProspective) {
+          const completedStartupStages = Array.isArray(start?.startupStages) ? start.startupStages : [];
+          if (JSON.stringify(completedStartupStages) !== JSON.stringify(["S02","S03","S04"])) {
+            this.persist(dir, job, {status:"repair-required", failure:{classification:"engine-not-ready",stage:"S02",message:"fresh production startup did not attest the exact successful S02-S04 package sequence",recordedAt:this.timestamp()}});
+            return {status:"repair-required",stage:"S02",reason:"fresh-startup-stage-attestation-missing"};
+          }
+          for (const stage of completedStartupStages) {
+            if (!(job.state?.productionProof?.stagesObserved || []).includes(stage)) {
+              this.persist(dir, job, {status:"claimed", lastProgressStage:stage, startupBootstrap:{...(job.state?.startupBootstrap || {}), [`${stage.toLowerCase()}ObservedAt`]:this.timestamp(), kind:"supervisor-fresh-production-resume-v1"}});
+              job = json(path.join(dir, "job.json"));
+            }
+          }
+          const startupProof = job.state?.productionProof || null;
+          if (startupProof?.contextDrift === true || startupProof?.sourceDrift === true || startupProof?.context?.contextId !== bootstrapContextId) {
+            this.persist(dir, job, {status:"repair-required", failure:{classification:"blocked-recovery-evidence",stage:"S04",message:"fresh production startup changed its protected engine or ProfilePack context before S04 intake reconciliation",recordedAt:this.timestamp()}});
+            return {status:"repair-required",stage:"S04",reason:"fresh-startup-context-drift"};
+          }
         }
         this.persist(dir, job, {
           startupComplete: true,
           startupFailure: null,
           failure: null,
+          blockedExternal: null,
         });
+        job = json(path.join(dir, "job.json"));
       }
       const map = json(path.join(this.root, "production/EXECUTION_MAP.json"));
       let before = this.executor.resolve({
@@ -8928,8 +9805,9 @@ export class AutopilotSupervisor {
         : null;
       if (!dryRun && exactContinuation && !recoveryProgressIsCurrent && job.state?.qualityGapRecovery?.typedRecovery?.status === "exhausted") {
         const transmission = s15CandidateReviewTransmissionEligibility({root: this.root, episode: job.episode});
-        const providerFree = !transmission.eligible && s15ExactProviderFreeContinuationEligibility({root: this.root, job}).eligible;
-        if (!transmission.eligible && !providerFree) {
+        const localNoEgress = !transmission.eligible && build1QualificationFixtureReviewNoEgressEligibility({root: this.root, episode: job.episode});
+        const providerFree = !transmission.eligible && !localNoEgress?.eligible && s15ExactProviderFreeContinuationEligibility({root: this.root, job}).eligible;
+        if (!transmission.eligible && !localNoEgress?.eligible && !providerFree) {
           const priorTyped = job.state?.qualityGapRecovery?.typedRecovery || {};
           this.persist(dir, job, {
             status: "claimed",
@@ -8964,6 +9842,20 @@ export class AutopilotSupervisor {
         if (!s15Boundary) {
           this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: "canonical S15 cursor rebinding is unavailable", recordedAt: this.timestamp()}});
           return {status: "repair-required", stage: "S15", reason: "exact-s15-continuation-cursor-rebind-unavailable"};
+        }
+        before = s15Boundary;
+        exactReviewContinuationRebound = true;
+      }
+      // The consumed materialization handoff is a fresh ordinary S15 attempt, but its
+      // one-use marker has already been removed. Rebind only this exact qualification receipt
+      // when the derived cursor still advertises an earlier stage; generic stale cursors remain
+      // fail-closed and never get forced forward.
+      if (!dryRun && before.id !== "S15" && terminalRecovery?.reason === "bounded S15 consumed materialization ordinary resume" &&
+          !recoveryProgressIsCurrent) {
+        const s15Boundary = map.stages?.find(candidate => candidate.id === "S15");
+        if (!s15Boundary) {
+          this.persist(dir, job, {status: "repair-required", failure: {classification: "engine-not-ready", stage: "S15", message: "canonical S15 cursor rebinding is unavailable", recordedAt: this.timestamp()}});
+          return {status: "repair-required", stage: "S15", reason: "consumed-materialization-s15-cursor-rebind-unavailable"};
         }
         before = s15Boundary;
         exactReviewContinuationRebound = true;
@@ -9048,18 +9940,40 @@ export class AutopilotSupervisor {
             ],
           });
         }
+        const priorMaterialization = job.state?.materializationRecovery || {};
+        const postFrontierSealRecovery = {
+          stageId: "S14",
+          batchHash: postFrontierRecovery.batchHash,
+          requestSha256: postFrontierRecovery.requestSha256,
+          pairs: postFrontierRecovery.pairs.map(row => ({name: row.name, candidateId: row.candidateId})),
+          attempts: Number(priorMaterialization.attempts || 0) + 1,
+          maxAttempts: Number(priorMaterialization.maxAttempts || before.persistentSupervisor?.materializationRecovery?.maxAttempts || 1),
+        };
+        const qualificationNoEgress = build1QualificationFixtureReviewNoEgressEligibility({root: this.root, episode: job.episode});
+        const followupSeal = sealMaterializationFollowupDispatch({root: this.root, job, stage: before, recovery: postFrontierSealRecovery,
+          ...(qualificationNoEgress.eligible ? {qualification: qualificationNoEgress} : {})});
+        if (!followupSeal) {
+          this.persist(dir, job, {status: "repair-required", deferredWorker: null,
+            failure: {classification: "engine-not-ready", stage: "S15", message: "post-frontier materialization could not establish the exact marker-bound S15 dispatch seal", recordedAt: this.timestamp()},
+            terminalRecoveryProgress: {failedStage: "post-frontier-materialization-dispatch-seal"}});
+          return {status: "repair-required", stage: "S15", reason: "materialization-followup-dispatch-seal-invalid"};
+        }
         atomicJson(markerPath, {
           schemaVersion: 1,
           mode: "frontier",
           episode: job.episode,
+          jobId: job.jobId,
           batchHash: postFrontierRecovery.batchHash,
           names: postFrontierRecovery.names,
           requestedAt: this.timestamp(),
           reviewScope: "materialization-follow-up",
           hydrateLedger: false,
           restoration: "supervisor-reconciled-post-frontier-materialization",
+          recoveryId: followupSeal.recoveryId,
+          frontierDigest: followupSeal.frontierDigest,
+          dispatchSummaryPath: followupSeal.summaryPath,
+          dispatchSummarySha256: followupSeal.summarySha256,
         });
-        const priorMaterialization = job.state?.materializationRecovery || {};
         this.persist(dir, job, {
           status: "claimed",
           failure: null,
@@ -9067,15 +9981,22 @@ export class AutopilotSupervisor {
           lastProgressStage: "S14",
           materializationRecovery: {
             stage: "S14",
+            jobId: job.jobId,
             batchHash: postFrontierRecovery.batchHash,
             pairs: postFrontierRecovery.pairs.length,
+            pairSet: postFrontierSealRecovery.pairs,
             requestSha256: postFrontierRecovery.requestSha256,
-            attempts: Number(priorMaterialization.attempts || 0) + 1,
-            maxAttempts: Number(priorMaterialization.maxAttempts || 1),
+            attempts: postFrontierSealRecovery.attempts,
+            maxAttempts: postFrontierSealRecovery.maxAttempts,
             sparseReviewFile: path.relative(this.root, markerPath).replaceAll("\\", "/"),
             reviewPending: true,
             completedAt: this.timestamp(),
             source: "supervisor-reconciled-post-frontier-materialization",
+            recoveryId: followupSeal.recoveryId,
+            recoveryToken: followupSeal.recoveryToken,
+            frontierDigest: followupSeal.frontierDigest,
+            dispatchSummaryPath: followupSeal.summaryPath,
+            dispatchSummarySha256: followupSeal.summarySha256,
           },
           terminalRecoveryProgress: {
             completedStageIds: ["S14"],
@@ -9174,18 +10095,37 @@ export class AutopilotSupervisor {
         const request = (() => { try { return materializationRequestFile ? readJson(materializationRequestFile) : null; } catch { return null; } })();
         const candidates = (() => { try { return readJson(path.join(this.root, "assets", "history", "_review", "candidates.json")); } catch { return null; } })();
         const classified = request && candidates ? classifyExpansionRequest({request, batchHash: candidates.batchHash, episode: job.episode}) : {state: EXPANSION_REQUEST_STATE.INVALID};
+        const requestedPairKeys = normalizeMaterializationPairSet(request?.pairs), durablePairKeys = normalizeMaterializationPairSet(prior.pairSet);
         const exactRequest = classified.state === EXPANSION_REQUEST_STATE.CURRENT &&
-          prior.batchHash === candidates?.batchHash && prior.requestSha256 === materializationRequestBeforeSha &&
-          Array.isArray(request?.pairs) && request.pairs.length === Number(prior.pairs || 0);
+          prior.jobId === job.jobId && prior.batchHash === candidates?.batchHash && prior.requestSha256 === materializationRequestBeforeSha &&
+          Array.isArray(request?.pairs) && request.pairs.length === Number(prior.pairs || 0) && requestedPairKeys && durablePairKeys &&
+          requestedPairKeys.join("\u0001") === durablePairKeys.join("\u0001");
         if (exactRequest) {
           const markerPath = path.join(this.root, "assets", "history", "_review", "typed_frontier_review.json");
           const sparseNames = [...new Set(request.pairs.map(row => row?.name).filter(name => typeof name === "string" && name))].sort();
-          const existing = (() => { try { return readJson(markerPath); } catch { return null; } })();
-          const currentMarker = existing?.schemaVersion === 1 && existing.mode === "frontier" && existing.episode === job.episode &&
-            existing.batchHash === candidates.batchHash && existing.reviewScope === "materialization-follow-up" &&
-            JSON.stringify(existing.names || []) === JSON.stringify(sparseNames);
-          if (!currentMarker) atomicJson(markerPath, {schemaVersion: 1, mode: "frontier", episode: job.episode, batchHash: candidates.batchHash, names: sparseNames, requestedAt: this.timestamp(), reviewScope: "materialization-follow-up", hydrateLedger: false, restoration: "exact completed materialization request"});
-          if (prior.reviewPending !== true) this.persist(dir, job, {materializationRecovery: {...prior, sparseReviewFile: path.relative(this.root, markerPath).replaceAll("\\", "/"), reviewPending: true, restoredAt: this.timestamp()}});
+          const qualificationNoEgress = build1QualificationFixtureReviewNoEgressEligibility({root: this.root, episode: job.episode});
+          const restoredSeal = sealMaterializationFollowupDispatch({root: this.root, job, stage: before,
+            recovery: {stageId: "S14", batchHash: prior.batchHash, requestSha256: prior.requestSha256, pairs: prior.pairSet,
+              attempts: Number(prior.attempts || 1), maxAttempts: Number(prior.maxAttempts || materializationMeta?.maxAttempts || 1),
+              ...(/^[a-f0-9]{64}$/i.test(String(prior.generationId || "")) ? {generationId: String(prior.generationId).toLowerCase()} : {})},
+            ...(qualificationNoEgress.eligible ? {qualification: qualificationNoEgress} : {})});
+          if (!restoredSeal) {
+            this.persist(dir, job, {status: "repair-required", deferredWorker: null,
+              failure: {classification: "engine-not-ready", stage: "S15", message: "completed materialization receipt cannot reconstruct its exact marker-bound dispatch seal", recordedAt: this.timestamp()}});
+            return {status: "repair-required", stage: "S15", reason: "materialization-followup-dispatch-seal-invalid"};
+          }
+          atomicJson(markerPath, {schemaVersion: 1, mode: "frontier", episode: job.episode, jobId: job.jobId, batchHash: candidates.batchHash, names: sparseNames,
+            requestedAt: this.timestamp(), reviewScope: "materialization-follow-up", hydrateLedger: false, restoration: "exact completed materialization request",
+            ...(/^[a-f0-9]{64}$/i.test(String(prior.generationId || "")) ? {materializationGenerationId: String(prior.generationId).toLowerCase()} : {}),
+            recoveryId: restoredSeal.recoveryId, frontierDigest: restoredSeal.frontierDigest,
+            dispatchSummaryPath: restoredSeal.summaryPath, dispatchSummarySha256: restoredSeal.summarySha256});
+          this.persist(dir, job, {materializationRecovery: {...prior, jobId: job.jobId, sparseReviewFile: path.relative(this.root, markerPath).replaceAll("\\", "/"), reviewPending: true,
+            recoveryId: restoredSeal.recoveryId, recoveryToken: restoredSeal.recoveryToken, frontierDigest: restoredSeal.frontierDigest,
+            dispatchSummaryPath: restoredSeal.summaryPath, dispatchSummarySha256: restoredSeal.summarySha256, restoredAt: this.timestamp()}});
+        } else {
+          this.persist(dir, job, {status: "repair-required", deferredWorker: null,
+            failure: {classification: "engine-not-ready", stage: "S15", message: "completed materialization receipt lacks an exact job-bound pair set for dispatch-seal reconstruction", recordedAt: this.timestamp()}});
+          return {status: "repair-required", stage: "S15", reason: "materialization-followup-durable-pair-set-invalid"};
         }
       }
       const qualityGapMeta = before.persistentSupervisor?.qualityGapRecovery || null;
@@ -9493,13 +10433,14 @@ export class AutopilotSupervisor {
         const candidatesFile = path.join(this.root, "assets/history/_review/candidates.json");
         const candidates = (() => { try { return readJson(candidatesFile); } catch { return null; } })();
          const candidateArtifactPath = candidate => candidate?.mediaType === "video" ? candidate.localStrip : candidate?.mediaType === "audio" ? candidate.localWaveform : candidate?.localPreview;
-         const candidatesById = new Map();
-         for (const candidate of Object.values(candidates?.items || {}).flatMap(record => record?.candidates || [])) {
-           if (!candidate?.id || !candidatesById.has(candidate.id) || (!candidateArtifactPath(candidatesById.get(candidate.id)) && candidateArtifactPath(candidate))) candidatesById.set(candidate.id, candidate);
-         }
+         const candidateByPair = resolveTargetedSourceRefreshPairCandidates({
+           candidateItems: candidates?.items || {},
+           pairs: followup.pairs,
+           hasArtifact: candidate => Boolean(candidateArtifactPath(candidate)),
+         });
         const freshByName = {};
         for (const pair of followup.pairs) {
-          const candidate = candidatesById.get(pair.candidateId);
+          const candidate = candidateByPair?.get(targetedSourcePairKey(pair.name, pair.candidateId));
           if (!candidate) continue;
           (freshByName[pair.name] ||= []).push(candidate);
         }
@@ -9526,11 +10467,12 @@ export class AutopilotSupervisor {
           return {status: deferred ? "deferred-rate-limit" : statusForFailure(classification), stage: "S14", reason: "targeted-source-refresh-followup-artifacts-failed", nextEligibleAt: deferredAt || null};
         }
          const owner = "autopilot-supervisor";
+         const requestedPairKeys = new Set(followup.pairs.map(pair => targetedSourcePairKey(pair.name, pair.candidateId)));
          const materializationOrders = Object.values(loadWorkOrderStore({root: this.root, episode: job.episode, jobId: job.jobId}).orders || {})
-           .filter(candidate => ["ready", "claimed"].includes(candidate.status) && (!candidate.claimedBy || candidate.claimedBy === owner) && candidate.type === "MATERIALIZE_CANDIDATE" && candidate.inputs?.batchHash === followup.batchHash && candidatesById.has(candidate.inputs?.candidateId));
+           .filter(candidate => ["ready", "claimed"].includes(candidate.status) && (!candidate.claimedBy || candidate.claimedBy === owner) && candidate.type === "MATERIALIZE_CANDIDATE" && candidate.inputs?.batchHash === followup.batchHash && requestedPairKeys.has(targetedSourcePairKey(candidate.inputs?.beat, candidate.inputs?.candidateId)));
          for (const order of materializationOrders) {
            if (order.status === "ready") claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: order.id, owner});
-           const candidate = candidatesById.get(order.inputs.candidateId);
+           const candidate = candidateByPair?.get(targetedSourcePairKey(order.inputs?.beat, order.inputs?.candidateId));
            const artifact = candidateArtifactPath(candidate);
            if (!artifact || !fs.existsSync(path.resolve(this.root, artifact))) {
              if (candidate?.reviewSkipped) {
@@ -10490,8 +11432,9 @@ export class AutopilotSupervisor {
       }
       if (!dryRun && typedFrontierConsumed) {
         const transmission = s15CandidateReviewTransmissionEligibility({root: this.root, episode: job.episode});
-        const providerFree = !transmission.eligible && s15ExactProviderFreeContinuationEligibility({root: this.root, job});
-        if (!transmission.eligible && !providerFree?.eligible) {
+        const localNoEgress = !transmission.eligible && build1QualificationFixtureReviewNoEgressEligibility({root: this.root, episode: job.episode});
+        const providerFree = !transmission.eligible && !localNoEgress?.eligible ? s15ExactProviderFreeContinuationEligibility({root: this.root, job}) : null;
+        if (!transmission.eligible && !localNoEgress?.eligible && !providerFree?.eligible) {
           const priorTyped = job.state?.qualityGapRecovery?.typedRecovery || typedRecoveryState || {};
           this.persist(dir, job, {
             status: "claimed",
@@ -10631,16 +11574,30 @@ export class AutopilotSupervisor {
       // the review provider; otherwise the next retry repeats S15 against the
       // same missing artifacts and the declared S14 recovery is stranded.
       if (!result?.ok && materializationMeta) {
+        const materializationGenerationId = materializationRecoveryGenerationId({job});
         const recovery = materializationRecoveryEligibility({
           root: this.root,
           episode: job.episode,
           stage: before,
           beforeSha256: materializationRequestBeforeSha,
           alreadyRecovered: job.state?.materializationRecovery || null,
+          generationId: materializationGenerationId,
         });
         const recoveryStage = recovery && map.stages?.find(candidate => candidate.id === recovery.stageId);
         if (recovery && recoveryStage) {
-          const materialized = this.executeWorkflow(recoveryStage, job, dir, policy);
+          // S15 is reached only after the ordinary S14 workflow has already completed. Reusing
+          // that stage identity here would make executeWorkflow treat those completed work
+          // orders as restart checkpoints and return success without running history:strips for
+          // the newly emitted adaptive frontier. Give this exact request a deterministic,
+          // one-shot workflow identity so crashes resume this bounded replay, while the original
+          // S14 checkpoint remains historical and untouched.
+          const replayIdentity = crypto.createHash("sha256").update(JSON.stringify({requestSha256: recovery.requestSha256,
+            generationId: recovery.generationId || null})).digest("hex");
+          const materializationReplayStage = {
+            ...recoveryStage,
+            id: `${recoveryStage.id}-materialization-followup-${replayIdentity}`,
+          };
+          const materialized = this.executeWorkflow(materializationReplayStage, job, dir, policy);
           const recoveryDeferred = materialized?.status === "deferred-rate-limit" || materialized?.providerDeferred === true || materialized?.result?.status === 75 || materialized?.classification === "provider-retryable";
           if (recoveryDeferred) {
             const deferredAt = materialized.nextEligibleAt || nextProviderEligibleAt(this.root, {
@@ -10687,15 +11644,38 @@ export class AutopilotSupervisor {
             // current-batch verdict, but it may buy new judgements only for this marker's names.
             const sparseReviewFile = path.join(this.root, "assets", "history", "_review", "typed_frontier_review.json");
             const sparseNames = [...new Set(recovery.pairs.map(row => row?.name).filter(name => typeof name === "string" && name))].sort();
+            const qualificationNoEgress = build1QualificationFixtureReviewNoEgressEligibility({root: this.root, episode: job.episode});
+            const followupSeal = sealMaterializationFollowupDispatch({
+              root: this.root,
+              job,
+              stage: before,
+              recovery,
+              ...(qualificationNoEgress.eligible ? {qualification: qualificationNoEgress} : {}),
+            });
+            if (!followupSeal) {
+              this.persist(dir, job, {
+                status: "repair-required",
+                failure: {classification: "engine-not-ready", stage: before.id, message: "materialization follow-up could not establish the exact marker-bound read-only S15 dispatch seal", recordedAt: this.timestamp()},
+                deferredWorker: null,
+                lastProgressStage: recoveryStage.id,
+              });
+              return {status: "repair-required", stage: before.id, reason: "materialization-followup-dispatch-seal-invalid"};
+            }
             atomicJson(sparseReviewFile, {
               schemaVersion: 1,
               mode: "frontier",
               episode: job.episode,
+              jobId: job.jobId,
               batchHash: recovery.batchHash,
               names: sparseNames,
               requestedAt: this.timestamp(),
               reviewScope: "materialization-follow-up",
               hydrateLedger: false,
+              ...(recovery.generationId ? {materializationGenerationId: recovery.generationId} : {}),
+              recoveryId: followupSeal.recoveryId,
+              frontierDigest: followupSeal.frontierDigest,
+              dispatchSummaryPath: followupSeal.summaryPath,
+              dispatchSummarySha256: followupSeal.summarySha256,
             });
             this.persist(dir, job, {
               status: "claimed",
@@ -10703,7 +11683,8 @@ export class AutopilotSupervisor {
               failure: null,
               deferredWorker: null,
               lastProgressStage: recoveryStage.id,
-              materializationRecovery: {stage: recoveryStage.id, batchHash: recovery.batchHash, pairs: recovery.pairs.length, requestSha256: recovery.requestSha256, attempts: recovery.attempts, maxAttempts: recovery.maxAttempts, sparseReviewFile: path.relative(this.root, sparseReviewFile).replaceAll("\\", "/"), reviewPending: true, completedAt: this.timestamp()},
+              materializationRecovery: {stage: recoveryStage.id, jobId: job.jobId, batchHash: recovery.batchHash, pairs: recovery.pairs.length, pairSet: recovery.pairs.map(row => ({name: row.name, candidateId: row.candidateId})), requestSha256: recovery.requestSha256, attempts: recovery.attempts, maxAttempts: recovery.maxAttempts, ...(recovery.generationId ? {generationId: recovery.generationId} : {}), sparseReviewFile: path.relative(this.root, sparseReviewFile).replaceAll("\\", "/"), reviewPending: true, completedAt: this.timestamp(),
+                recoveryId: followupSeal.recoveryId, recoveryToken: followupSeal.recoveryToken, frontierDigest: followupSeal.frontierDigest, dispatchSummaryPath: followupSeal.summaryPath, dispatchSummarySha256: followupSeal.summarySha256},
             });
             return {status: "progressed", stage: recoveryStage.id, nextStage: before.id, materializationRecovery: true, materializedPairs: recovery.pairs.length};
           }
@@ -10720,18 +11701,37 @@ export class AutopilotSupervisor {
       // The one-use materialization marker has served its purpose once S15 returns a durable
       // result.  A fresh materialization request above replaces it before returning; otherwise
       // consume it here so historical scope cannot hijack a later typed recovery.
+      let exactMaterializationFollowupConsumed = false;
       if (!dryRun && before.id === "S15" && job.state?.materializationRecovery?.reviewPending === true) {
+        const recovery = job.state.materializationRecovery;
         const markerPath = path.join(this.root, "assets", "history", "_review", "typed_frontier_review.json");
         const marker = (() => { try { return readJson(markerPath); } catch { return null; } })();
-        if (marker?.schemaVersion === 1 && marker.mode === "frontier" && marker.episode === job.episode && marker.batchHash === job.state.materializationRecovery.batchHash && marker.reviewScope === "materialization-follow-up") {
-          try { fs.rmSync(markerPath, {force: true}); } catch { /* marker cleanup is retried from durable job state */ }
-          this.persist(dir, job, {materializationRecovery: {...job.state.materializationRecovery, reviewPending: false, consumedAt: this.timestamp()}});
+        const dispatch = marker ? readS15MaterializationFollowupDispatch({root: this.root, marker, episode: job.episode, jobId: job.jobId, batchHash: recovery.batchHash}) : {ok: false};
+        const durablePairKeys = normalizeMaterializationPairSet(recovery.pairSet);
+        const markerMatchesRecovery = dispatch.ok && marker?.schemaVersion === 1 && marker.mode === "frontier" && marker.episode === job.episode &&
+          marker.jobId === job.jobId && marker.batchHash === recovery.batchHash && marker.reviewScope === "materialization-follow-up" && marker.hydrateLedger === false &&
+          (!recovery.generationId || (marker.materializationGenerationId === recovery.generationId && dispatch.summary?.materializationGenerationId === recovery.generationId)) &&
+          marker.recoveryId === recovery.recoveryId && String(marker.frontierDigest || "").toLowerCase() === String(recovery.frontierDigest || "").toLowerCase() &&
+          String(marker.dispatchSummaryPath || "").replaceAll("\\", "/") === String(recovery.dispatchSummaryPath || "").replaceAll("\\", "/") &&
+          String(marker.dispatchSummarySha256 || "").toLowerCase() === String(recovery.dispatchSummarySha256 || "").toLowerCase() &&
+          dispatch.summary?.recoveryToken === recovery.recoveryToken && dispatch.summary?.materializationRequestSha256 === recovery.requestSha256;
+        const cleanupScope = markerMatchesRecovery && durablePairKeys
+          ? sealS15MissingReviewScope({summary: dispatch.summary, episode: job.episode, stage: "S15", batchHash: recovery.batchHash,
+            recoveryId: recovery.recoveryId, frontierDigest: recovery.frontierDigest, pairs: recovery.pairSet})
+          : null;
+        if (markerMatchesRecovery && cleanupScope?.ok && cleanupScope.activePairs.length === Number(recovery.pairs)) {
+          let markerRemoved = false;
+          try { fs.rmSync(markerPath, {force: true}); markerRemoved = !fs.existsSync(markerPath); } catch { /* marker cleanup is retried from durable job state */ }
+          if (markerRemoved) {
+            this.persist(dir, job, {materializationRecovery: {...recovery, reviewPending: false, consumedAt: this.timestamp()}});
+            exactMaterializationFollowupConsumed = true;
+          }
         }
       }
       // A sparse typed frontier is single-use. If the subsequent S15 solve still reports
       // quality gaps, freeze the refreshed typed queues as bounded exhaustion; never widen back
       // into the generic S12/S13/S14 recovery loop or silently convert unresolved beats to S17.
-      const boundedTargetedFrontierConsumed = typedFrontierConsumed || result?.targetedSourceFrontierActive === true;
+      const boundedTargetedFrontierConsumed = typedFrontierConsumed || exactMaterializationFollowupConsumed || result?.targetedSourceFrontierActive === true;
       // An exact S15 continuation is already sealed to one recovery identity and one
       // provider frontier.  If its review result is rejected/deferred, the ordinary
       // quality-gap reducer must not rebuild a successor from the full shortlist gap
@@ -10765,7 +11765,8 @@ export class AutopilotSupervisor {
           const fallbackToken = `s15-frontier-${crypto.createHash("sha256").update(JSON.stringify({episode: job.episode, batchHash: activeBatchHash, gapSha256: (() => { try { return sha(qualityGapFile); } catch { return null; } })(), pairs: frontierPairs, reason: "typed-review-frontier-exhausted-v1"})).digest("hex").slice(0, 48)}`;
           const fallbackSealed = sealS15Frontier({root: this.root, episode: job.episode, jobId: job.jobId, batchHash: activeBatchHash, frontierToken: fallbackToken, reason: "typed-review-frontier-exhausted-v1", at: this.now()});
           atomicJson(recoveryPath, {schemaVersion: 1, episode: job.episode, batchHash: activeBatchHash, gapSha256: (() => { try { return sha(qualityGapFile); } catch { return null; } })(), source: "supervisor-issued-typed-review-boundary", exhaustedAt: this.timestamp(), queues: typedQueues, workOrders: {path: path.relative(this.root, path.join("production", "jobs", job.jobId, "work_orders.json")).replaceAll("\\", "/"), orderCount: Object.keys(fallbackSealed.orders || fallbackStore.orders || {}).length, readyCount: 0, frontierToken: fallbackToken, seal: fallbackSealed.frontierSeals?.at(-1) || null}});
-          this.persist(dir, job, {status: "failed-nonretryable", deferredWorker: null, failure: {classification: "review-resourcing-exhausted", stage: "S15", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash: activeBatchHash, gapFile: path.relative(this.root, qualityGapFile).replaceAll("\\", "/"), recoveryFile: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), workOrderFile: path.relative(this.root, path.join("production", "jobs", job.jobId, "work_orders.json")).replaceAll("\\", "/"), gapTaxonomy: taxonomy, recordedAt: this.timestamp(), engineContract: typedFailureAuthority?.manifest?.commit ? {commit: typedFailureAuthority.manifest.commit, gatePinnedAt: typedFailureAuthority.manifest.pinnedAt || null} : null}, qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), gapTaxonomy: taxonomy, typedQueues, typedRecovery: {status: "exhausted", manifest: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), recordedAt: this.timestamp()}, recoveryFile: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED", terminalMissRecovery: null}});
+          const gapRelative = path.relative(this.root, qualityGapFile).replaceAll("\\", "/");
+          this.persist(dir, job, {status: "failed-nonretryable", deferredWorker: null, failure: {classification: "review-resourcing-exhausted", stage: "S15", message: "typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld", batchHash: activeBatchHash, gapFile: gapRelative, recoveryFile: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), workOrderFile: path.relative(this.root, path.join("production", "jobs", job.jobId, "work_orders.json")).replaceAll("\\", "/"), gapTaxonomy: taxonomy, recordedAt: this.timestamp(), engineContract: typedFailureAuthority?.manifest?.commit ? {commit: typedFailureAuthority.manifest.commit, gatePinnedAt: typedFailureAuthority.manifest.pinnedAt || null} : null}, qualityGapRecovery: {...(job.state?.qualityGapRecovery || {}), batchHash: activeBatchHash, gapFile: gapRelative, gapTaxonomy: taxonomy, typedQueues, typedRecovery: {status: "exhausted", manifest: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), recordedAt: this.timestamp()}, recoveryFile: path.relative(this.root, recoveryPath).replaceAll("\\", "/"), aggregateBoundary: "REVIEW_RESOURCE_EXHAUSTED", terminalMissRecovery: null}});
           const fallbackCursor = this.refreshCursorAfterTerminalFailure({dir, job, boundary: before, reason: "typed S15 frontier exhaustion"});
           if (!fallbackCursor.ok) return {status: "failed-nonretryable", stage: before.id, reason: fallbackCursor.reason, primaryReason: "typed-review-frontier-exhausted"};
           return {status: "failed-nonretryable", stage: "S15", reason: "typed-review-frontier-exhausted", gapTaxonomy: taxonomy};
@@ -11081,7 +12082,21 @@ export class AutopilotSupervisor {
               });
               return {status: "repair-required", reason: "quality-gap-recovery-map-missing"};
             }
-            const widened = this.executeWorkflow(recoveryStage, job, dir, policy);
+            // The ordinary S12-S14 work orders are already completed by the time S15 can emit a
+            // review-quality widening request. Reusing those stage identities would turn this
+            // bounded recovery into a false checkpoint hit and perform no widening at all. Bind
+            // every recovery stage to the exact gap request so a crash resumes the same replay,
+            // while a different gap document receives a new one-shot workflow generation.
+            const recoveryReplayIdentity = String(qualityRecovery.fingerprint || qualityRecovery.gapSha256 || "").toLowerCase();
+            if (!/^[a-f0-9]{64}$/.test(recoveryReplayIdentity)) {
+              this.persist(dir, job, {
+                status: "repair-required",
+                failure: {classification: "engine-not-ready", stage: before.id, message: "quality-gap recovery has no exact request identity", recordedAt: this.timestamp()},
+              });
+              return {status: "repair-required", reason: "quality-gap-recovery-identity-missing"};
+            }
+            const replayStage = {...recoveryStage, id: `${recoveryStage.id}-quality-gap-${recoveryReplayIdentity}`};
+            const widened = this.executeWorkflow(replayStage, job, dir, policy);
             const widenedDeferred = widened?.status === "deferred-rate-limit" || widened?.providerDeferred === true || widened?.result?.status === 75 || widened?.classification === "provider-retryable";
             if (widenedDeferred) {
               const deferredAt = widened.nextEligibleAt || nextProviderEligibleAt(this.root, {explicitAt: widened.nextEligibleAt, provider: widened.provider, nowMs: this.now()});
@@ -11102,6 +12117,35 @@ export class AutopilotSupervisor {
                 qualityGapRecovery: {...qualityRecovery, completedStageIds: [...completed], failedStage: recoveryStage.id},
               });
               return {status: statusForFailure(classification), stage: recoveryStage.id, reason: "quality-gap-recovery-failed"};
+            }
+            if (stageId === "S12" && qualityRecovery.stageIds?.[0] === "S12" && qualityRecovery.coverageIncomplete !== true) {
+              const projection = rebindQualityGapProjectionAfterCandidateRefresh({root: this.root, episode: job.episode, qualityRecovery});
+              if (!projection.ok) {
+                this.persist(dir, job, {
+                  status: "repair-required",
+                  deferredWorker: null,
+                  failure: {classification: "engine-not-ready", stage: recoveryStage.id, message: projection.error || "quality-gap projection could not be rebound after S12", recordedAt: this.timestamp()},
+                  qualityGapRecovery: {...qualityRecovery, completedStageIds: [...completed], gapProjection: {status: "rejected", error: projection.error || "projection rebind failed", rejectedAt: this.timestamp()}},
+                });
+                return {status: "repair-required", stage: recoveryStage.id, reason: "quality-gap-projection-rebind-invalid"};
+              }
+              if (projection.changed) {
+                Object.assign(qualityRecovery, {
+                  batchHash: projection.newBatchHash,
+                  gapSha256: projection.newGapSha256,
+                  gapProjection: {
+                    status: "applied",
+                    oldBatchHash: projection.oldBatchHash,
+                    newBatchHash: projection.newBatchHash,
+                    oldGapSha256: projection.oldGapSha256,
+                    newGapSha256: projection.newGapSha256,
+                    gapCount: projection.gapCount,
+                    names: projection.names,
+                    providerQueries: 0,
+                    appliedAt: this.timestamp(),
+                  },
+                });
+              }
             }
             completed.add(stageId);
             lastRecoveryStage = recoveryStage;
@@ -11254,15 +12298,8 @@ export class AutopilotSupervisor {
           };
         }
         if (relinquishOnEngineNotReady && classification === "engine-not-ready") {
-          const release = this.releaseLease(dir, classification);
+          const release = this.releaseLease(dir, classification, {job, recordJobState: true});
           if (release) {
-            this.persist(dir, job, {
-              leaseRelease: {
-                ...release,
-                recordedAt: this.timestamp(),
-                handoff: "owner-controlled",
-              },
-            });
             return { status: "relinquished", reason: classification, release };
           }
         }
@@ -11311,6 +12348,14 @@ export class AutopilotSupervisor {
       if (typedFrontierConsumed) {
         try { fs.rmSync(path.join(this.root, "assets", "history", "_review", "typed_frontier_review.json"), {force: true}); } catch { /* the marker is only a bounded review hint */ }
       }
+      // The consumed-materialization route temporarily rebinds a stale derived cursor to S15.
+      // Once the ordinary S15 workflow is complete and the resolver has projected the next
+      // canonical boundary (S16), persist a completion timestamp so a later canary turn does
+      // not rebind that already-consumed S15 handoff back to itself.  Do not set this marker when
+      // S15 is still current or when the resolver cannot prove the S16 boundary.
+      const consumedMaterializationS15Advanced = exactReviewContinuationRebound &&
+        terminalRecovery?.reason === "bounded S15 consumed materialization ordinary resume" &&
+        result?.ok === true && after?.id === "S16";
       this.persist(dir, job, {
         status: "claimed",
         unownedBoundary: null,
@@ -11318,6 +12363,9 @@ export class AutopilotSupervisor {
         failure: null,
         blockedExternal: null,
         lastProgressStage: advanced ? before.id : job.state?.lastProgressStage,
+        ...(consumedMaterializationS15Advanced
+          ? {terminalRecoveryProgress: {...(job.state?.terminalRecoveryProgress || {}), stage: "S15", completedAt: this.timestamp(), consumedMaterializationS15CompletedAt: this.timestamp()}}
+          : {}),
         reasoningRuns: [
           ...(job.state?.reasoningRuns || []),
           ...(result.reasoningRuns || []),

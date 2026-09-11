@@ -30,6 +30,7 @@ import { loadEntities } from "./lib/entity_manifest.mjs";
 import { dominantStyleProfile, resolveMediaSemantics } from "./lib/channel_framing.mjs";
 import { resolveTranscript } from "./lib/transcript_path.mjs";
 import { actionRequirementFor } from "./lib/action_intent.mjs";
+import { atomicWriteJson } from "./lib/atomic_output.mjs";
 const REGISTRY = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "provider_registry.json"), "utf8"));
 const REGISTRY_POLICY = REGISTRY.policy;
 
@@ -600,7 +601,7 @@ const plan = {
   },
   items
 };
-fs.writeFileSync(OUT, `${JSON.stringify(plan, null, 2)}\n`, "utf8");
+atomicWriteJson(OUT,plan);
 const terminals = items.filter(item => item.outcome === "selected");
 const runtime = terminals.reduce((acc, item) => {
   acc[item.mediaType] = (acc[item.mediaType] || 0) + item.timelineEndSec - item.timelineStartSec;

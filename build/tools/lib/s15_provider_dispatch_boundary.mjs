@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {isS15VerifierEdgeExcluded} from "./s15_verifier_exclusions.mjs";
+import {assertInside} from "./files.mjs";
 
 const SHA256 = /^[a-f0-9]{64}$/i;
 const text = value => String(value ?? "").trim();
@@ -36,10 +37,10 @@ function fail(errorClass, reason, details = {}) {
 }
 
 function safeResolve(root, value) {
-  const base = path.resolve(root);
-  const resolved = path.resolve(base, String(value || "").replaceAll("\\", "/"));
-  if (resolved === base || !resolved.startsWith(`${base}${path.sep}`)) return null;
-  return resolved;
+  try {
+    const resolved=assertInside(root,path.resolve(root,String(value || "").replaceAll("\\", "/")));
+    return resolved===path.resolve(root)?null:resolved;
+  } catch { return null; }
 }
 
 function sha256File(file) {

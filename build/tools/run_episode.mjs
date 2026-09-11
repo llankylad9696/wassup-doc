@@ -22,8 +22,9 @@ import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
-import { beginStage, REVIEW_YIELD_EXIT_CODE } from "./lib/stage_journal.mjs";
+import { beginStage } from "./lib/stage_journal.mjs";
 import { requireStageContext } from "./lib/stage_context.mjs";
+import { resolveBashExecutable, resolveNpmCli } from "./lib/platform_tool_resolver.mjs";
 // Chunked hasher: bounded memory on a multi-GB final MP4, same digest as a whole-file read.
 import { sha256File } from "./lib/files.mjs";
 verifyGateIntegrity("run_episode.mjs");
@@ -84,9 +85,18 @@ const summaryIdentityPath = path.join(buildDir, "run_summary_identity.json");
 function writeSummaryIdentity(classification, completedAt = new Date().toISOString()) {
   // S26 must be able to prove that the bytes it classifies came from this exact S25 capability run.
   const bytes = fs.readFileSync(summaryPath);
+  // The final-media, audio-mix, and media-QA attestations are issued by the
+  // CONCAT child stage. Bind the S25 identity to that same verified run when
+  // it exists; otherwise retain the parent assembly identity for failed or
+  // early-stop summaries that have no final-media attestation.
+  let assemblyRunId = parentTracker.runId;
+  try {
+    const media = JSON.parse(fs.readFileSync(path.join(buildDir, "final_media_pass.json"), "utf8"));
+    if (media?.episode === ep && typeof media.runId === "string" && media.runId.trim()) assemblyRunId = media.runId.trim();
+  } catch { /* no final-media attestation on failed/early-stop runs */ }
   const identity = {
     schemaVersion: 2, episode: ep, stage: "S25", stageRunnerName: "outer-supervisor-guarded-assembly",
-    assemblyRunId: parentTracker.runId, completedAt, classification,
+    assemblyRunId, completedAt, classification,
     runSummary: {path: "build/RUN_SUMMARY.md", sha256: crypto.createHash("sha256").update(bytes).digest("hex")}
   };
   const temporary = `${summaryIdentityPath}.${process.pid}-${crypto.randomBytes(4).toString("hex")}.tmp`;
@@ -268,15 +278,14 @@ function writeSummary(stoppedEarly) {
   } else parentTracker.complete({evidence:[summaryPath,finalMp4],summary:"all mandatory stages passed and a fresh final was produced",next:"route the current run summary through deterministic delivery verification"});
 }
 
-// H1 EXPLICIT SEMANTIC-REVIEW YIELD (GATE_HARDENING_AUDIT.md H1, approved 2026-07-27). Previously
+// H1 EXPLICIT SEMANTIC-REVIEW HANDOFF (GATE_HARDENING_AUDIT.md H1, approved 2026-07-27). Previously
 // this wrapper went straight from RENDER to VISUALQA, and VISUALQA's own internal semantic-frame
 // check (audit_visual.mjs -> audit_semantic_frames.mjs --verify) failed generically on a first run
 // with no reviewed sheet yet -- the agent had to infer from tail output that it needed to extract
-// frames, review them, and rerun the whole wrapper. This makes the yield explicit: after RENDER,
-// check whether current semantic evidence already verifies; if not, extract frames through a real
-// journaled child stage, then STOP before pixel VISUALQA/CONCAT with a distinct RUN_SUMMARY.md
-// classification (producer=SEMANTIC_REVIEW) instead of a generic failed-producer report.
-function writeSemanticReviewSummary(ep2, extractOk) {
+// frames, review them, and rerun the whole wrapper. S25 now has an explicit S26/S27 machine route,
+// so a successful extraction is a completed S25 handoff (exit 0), not a parked human-review exit.
+// A failed extraction remains an ordinary failed producer and never masquerades as review-ready.
+function writeSemanticReviewSummary(ep2) {
   let md = `# Run Summary — ${ep2}\n${new Date().toISOString()}\n\n`;
   for (const r of results) {
     md += `## ${r.label} — ${r.ok ? "PASS" : "FAIL"} (${r.dur}s)\n`;
@@ -288,19 +297,16 @@ function writeSemanticReviewSummary(ep2, extractOk) {
     md += "\n";
   }
   md += `## Semantic review required\n`;
-  md += extractOk
-    ? `Frames extracted for every beat. Review each against its bound intent (viewer_takeaway/must_show/avoid), then write build/semantic_qa_pass.json (see build/semantic_qa/${ep2}/review_sheet.json for the exact schema each frame needs).\n\n`
-    : `Frame extraction itself failed -- read the SEMANTIC_EXTRACT output above and fix the underlying defect (missing render, unresolvable cue window, etc.) before frames can even be reviewed.\n\n`;
+  md += `Frames extracted for every beat. Review each against its bound intent (viewer_takeaway/must_show/avoid), then write build/semantic_qa_pass.json (see build/semantic_qa/${ep2}/review_sheet.json for the exact schema each frame needs).\n\n`;
   md += `## Failure classification\nproducer=SEMANTIC_REVIEW\nnext=agent-review-current-semantic-sheet-then-rerun-wrapper\n\n`;
   md += `This is a deliberate review yield, not a generic producer failure. Visual QA and concat were not run.\n`;
   fs.writeFileSync(summaryPath, md);
   writeSummaryIdentity("semantic-review-required");
   fs.rmSync(HANDOFF_GRANT,{force:true});
   logStream.end();
-  console.log(`\nRUN_SUMMARY.md written (SEMANTIC_REVIEW yield) → ${summaryPath}`);
-  parentTracker.park("yielded for mandatory semantic-frame review before visual QA/concat",
-    {next:"independent outer-supervisor review of current semantic sheet, then guarded assembly rerun"});
-  process.exitCode = REVIEW_YIELD_EXIT_CODE;
+  console.log(`\nRUN_SUMMARY.md written (SEMANTIC_REVIEW handoff) → ${summaryPath}`);
+  parentTracker.complete({evidence:[summaryPath,summaryIdentityPath],summary:"semantic review handoff is ready for deterministic S26 routing",next:"independent outer-supervisor review of current semantic sheet, then guarded assembly rerun"});
+  process.exitCode = 0;
 }
 
 (async () => {
@@ -330,7 +336,8 @@ function writeSemanticReviewSummary(ep2, extractOk) {
       // generic failed producer in the summary; the dedicated SEMANTIC_REVIEW section covers it.
       results.pop();
       const extractOk = await runStep("SEMANTIC_EXTRACT", "node", [path.join(here, "audit_semantic_frames.mjs"), ep]);
-      return writeSemanticReviewSummary(ep, extractOk);
+      if (!extractOk) return writeSummary(true);
+      return writeSemanticReviewSummary(ep);
     }
     results.pop(); // already verified cleanly; no need to clutter the summary with a redundant PASS line
   }
@@ -354,15 +361,9 @@ function writeSemanticReviewSummary(ep2, extractOk) {
     // Windows was installed somewhere else (a per-user install, a custom Program Files drive,
     // etc.) -- probe the common real locations plus GIT_BASH_PATH for an explicit override,
     // instead of hardcoding one machine's path into a HARDCODED-tier gate file.
-    const gitBashCandidates = [
-      process.env.GIT_BASH_PATH,
-      "C:\\Program Files\\Git\\bin\\bash.exe",
-      "C:\\Program Files (x86)\\Git\\bin\\bash.exe",
-      path.join(process.env.LOCALAPPDATA || "", "Programs", "Git", "bin", "bash.exe"),
-    ].filter(Boolean);
-    const gitBash = gitBashCandidates.find(candidate => fs.existsSync(candidate));
-    if (!gitBash) { console.error(`HARD STOP: required Git Bash not found (checked: ${gitBashCandidates.join(", ")}; set GIT_BASH_PATH to override); install or restore it before assembly`); return writeSummary(true); }
-    const bashExe = gitBash;
+    const bashResolution = resolveBashExecutable();
+    if (!bashResolution.executable) { console.error(`HARD STOP: required Bash not found (checked: ${bashResolution.checked.join(", ")}; set GIT_BASH_PATH to override); install or restore it before assembly`); return writeSummary(true); }
+    const bashExe = bashResolution.executable;
     if (!await runStep("CONCAT", bashExe, [path.join(ROOT, "build", "final_concat.sh")], { env: { ...process.env, EPISODE_ID: ep } })) return writeSummary(true);
   }
   {
@@ -373,13 +374,9 @@ function writeSemanticReviewSummary(ep2, extractOk) {
     // exact-three-filenames, per build/tools/CLAUDE.md), invoke npm's own JS entrypoint
     // (npm-cli.js) directly through node so this stays shell:false and still goes through the
     // real `npm run ytmeta` script (stage_runner still enforces the gate on the far end).
-    const npmCliCandidates = [
-      path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js"),
-      path.join(process.env.APPDATA || "", "npm", "node_modules", "npm", "bin", "npm-cli.js"),
-      path.join(process.env.ProgramFiles || "", "nodejs", "node_modules", "npm", "bin", "npm-cli.js"),
-    ].filter(Boolean);
-    const npmCli = npmCliCandidates.find(candidate => fs.existsSync(candidate));
-    if (!npmCli) { console.error(`HARD STOP: could not locate npm-cli.js (checked: ${npmCliCandidates.join(", ")}); cannot run npm without shell:true`); return writeSummary(true); }
+    const npmResolution = resolveNpmCli();
+    const npmCli = npmResolution.executable;
+    if (!npmCli) { console.error(`HARD STOP: could not locate npm-cli.js (checked: ${npmResolution.checked.join(", ")}); cannot run npm without shell:true`); return writeSummary(true); }
     if (!await runStep("YTMETA", "node", [npmCli, "run", "ytmeta", "--", ep])) return writeSummary(true);
   }
   writeSummary(false);

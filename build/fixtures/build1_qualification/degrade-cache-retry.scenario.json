@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "kind": "build1-qualification-scenario",
+  "campaignId": "build1-multi-context-s0-s30-v1",
+  "campaignEpisodeId": "B1Q-DEGRADE-005",
+  "context": "build1-finance-tech",
+  "profile": "adversarial-provider-degradation",
+  "id": "degrade-cache-retry",
+  "description": "Synthetic reliability scenario using near-neighbor video/still subjects to expose stale-cache, retry, and cross-episode identity bleed. It is not production resilience proof.",
+  "title": "Three Synthetic Retrieval Switches",
+  "wordsPerSecond": 3.0,
+  "gapAfterLineSec": 0.3,
+  "narration": [
+    {"id":"hook","role":"hook","text":"this synthetic reliability exercise switches between near neighbor media subjects so a retry cannot hide behind the right topic with the wrong bytes","visualAnchors":["a bottle of blue sports drink","water running from a kitchen tap into a sink"],"queryFamilies":["sports drink identity","tap water identity"]},
+    {"id":"drink_switch","role":"item","item":1,"text":"switch one requests the moving sports drink subject and records that exact identity before any simulated provider retry","visualAnchors":["a bottle of blue sports drink","bottles of sports drink standing in a refrigerated shop chiller"],"queryFamilies":["sports drink video","chilled drinks aisle"] ,"itemGroup":"retrieval-switch","displayRank":1},
+    {"id":"drink_retry","role":"item-detail","item":1,"text":"the nearby still depicts the same broad subject but it remains a different frozen asset and must never satisfy a stale video binding","visualAnchors":["a bottle of blue sports drink","a bottle of blue sports drink"],"queryFamilies":["sports drink still","sports drink retry identity"] ,"itemGroup":"retrieval-switch","displayRank":1},
+    {"id":"water_switch","role":"item","item":2,"text":"switch two changes to running tap water so cache keys and recovery state must move with the requested subject","visualAnchors":["water running from a kitchen tap into a sink","a glass filling with tap water"],"queryFamilies":["tap water video","glass filling video"] ,"itemGroup":"retrieval-switch","displayRank":2},
+    {"id":"water_retry","role":"item-detail","item":2,"text":"the tap still is again a valid nearby subject but it cannot inherit the hash or completion state of the moving source","visualAnchors":["water running from a kitchen tap","water running from a kitchen tap into a sink"],"queryFamilies":["tap water still","tap water moving source"] ,"itemGroup":"retrieval-switch","displayRank":2},
+    {"id":"aisle_switch","role":"item","item":3,"text":"switch three returns to a supermarket aisle after the two close subjects to expose any cross request or cross episode bleed","visualAnchors":["a wide supermarket aisle","shelves stacked with packaged food"],"queryFamilies":["supermarket overview image","packaged shelf video"] ,"itemGroup":"retrieval-switch","displayRank":3},
+    {"id":"aisle_retry","role":"item-detail","item":3,"text":"a shopper action is related to the aisle but remains a separate requested identity that a bounded retry must resolve explicitly","visualAnchors":["a grocery shopper reaching for a product on a supermarket shelf","a hand lifting a grocery package off a supermarket shelf"],"queryFamilies":["shopper shelf action","package lifting action"] ,"itemGroup":"retrieval-switch","displayRank":3},
+    {"id":"recap","role":"recap","text":"drink water and aisle are deliberately different retrieval states and every recovery path must preserve their exact scenario binding","visualAnchors":["three products side by side","a wide supermarket aisle"],"queryFamilies":["three state comparison","wide aisle recap"]},
+    {"id":"outro","role":"outro","text":"the degradation fixture ends here as controlled synthetic integration evidence and not as proof that a live provider will recover","visualAnchors":["a shopping trolley being pushed through a supermarket aisle","water running from a kitchen tap"],"queryFamilies":["trolley aisle close","tap water close"]}
+  ],
+  "items": [
+    {"n":1,"name":"drink retrieval switch","cue":"switch one","verdict":"identity-bound"},
+    {"n":2,"name":"water retrieval switch","cue":"switch two","verdict":"identity-bound"},
+    {"n":3,"name":"aisle retrieval switch","cue":"switch three","verdict":"identity-bound"}
+  ],
+  "chapters": [
+    {"id":"intro","opensOn":"hook"},{"id":"drink","opensOn":"drink_switch"},{"id":"water","opensOn":"water_switch"},{"id":"aisle","opensOn":"aisle_switch"},{"id":"summary","opensOn":"recap"}
+  ],
+  "media": [
+    {"id":"sports-drink","kind":"video","for":"drink_switch","subject":"a bottle of blue sports drink"},
+    {"id":"sports-drinks-in-a","kind":"video","for":"drink_switch","subject":"bottles of sports drink standing in a refrigerated shop chiller"},
+    {"id":"sports-drink-still","kind":"image","for":"drink_retry","subject":"a bottle of blue sports drink"},
+    {"id":"water-tap","kind":"video","for":"water_switch","subject":"water running from a kitchen tap into a sink"},
+    {"id":"a-glass-filling-with","kind":"video","for":"water_switch","subject":"a glass filling with tap water"},
+    {"id":"water-tap-still","kind":"image","for":"water_retry","subject":"water running from a kitchen tap"},
+    {"id":"shelf-wide","kind":"image","for":"aisle_switch","subject":"a wide supermarket aisle"},
+    {"id":"shelves-stacked-with-packaged","kind":"video","for":"aisle_switch","subject":"shelves stacked with packaged food"},
+    {"id":"a-shopper-reaching-for","kind":"image","for":"aisle_retry","subject":"a grocery shopper reaching for a product on a supermarket shelf"},
+    {"id":"a-hand-lifting-a","kind":"video","for":"aisle_retry","subject":"a hand lifting a grocery package off a supermarket shelf"},
+    {"id":"three-products-side-by","kind":"image","for":"recap","subject":"three products side by side"},
+    {"id":"a-shopping-trolley-being","kind":"image","for":"outro","subject":"a shopping trolley being pushed through a supermarket aisle"}
+  ]
+}

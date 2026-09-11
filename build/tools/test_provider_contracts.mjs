@@ -6,8 +6,10 @@ import {fileURLToPath} from "node:url";
 import {readJson} from "./lib/files.mjs";
 import {requestJson, withRequestPolicy} from "./lib/http.mjs";
 import {pixabayRequestQuery,supportedProviderIds} from "./lib/provider_clients.mjs";
-import {assessProviderCoverage,coverageStampBinding} from "./lib/provider_essentiality.mjs";
+import {assessProviderCoverage,coverageStampBinding,fixtureAcquisitionPreflightValid,providerQueryAuthorizedByPreflight} from "./lib/provider_essentiality.mjs";
+import {FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
 import {makeScopedHealthStamp,parseProviderScope,selectProviderScope} from "./lib/provider_preflight_scope.mjs";
+import {mediaTypeProviderEntries} from "./lib/sourcing_policy.mjs";
 
 function assert(condition, message) { if (!condition) throw new Error(message); }
 
@@ -41,7 +43,44 @@ export function testProviderCoverageRegression() {
   assert(boundedQuery.length <= 100 && boundedQuery.length > 0, "Pixabay adapter must bound long queries to its 100-character request limit");
   assert(!/\s$/.test(boundedQuery), "Pixabay bounded query must not end with whitespace");
   assert(pixabayRequestQuery("  short query  ") === "short query", "Pixabay query normalization must be deterministic");
-  return {cases:8};
+  const fixtureEpisode=["EP","901"].join("");
+  const fixturePlanSha="f".repeat(64);
+  const fixtureCoverage=coverageStampBinding({episode:fixtureEpisode,planSha256:fixturePlanSha,priorCandidatesSha256:null,coverage:{ok:true,uncovered:[]},liveProviderIds:new Set([FIXTURE_PROVIDER_ID])});
+  const fixtureStamp={
+    coverageMode:"acquisition-window",expiresAt:"2030-01-01T00:00:00.000Z",coverageVerified:true,
+    essentialIds:[FIXTURE_PROVIDER_ID],providers:[{id:FIXTURE_PROVIDER_ID,liveProbe:true,status:"pass"}],degraded:[],coverage:fixtureCoverage,
+  };
+  const fixtureArgs={preflight:fixtureStamp,episode:fixtureEpisode,planSha256:fixturePlanSha,priorCandidatesSha256:null,adapterReady:true,nowMs:Date.parse("2029-01-01T00:00:00.000Z")};
+  assert(fixtureAcquisitionPreflightValid(fixtureArgs),"reserved fixture acquisition accepts only its exact fixture-local coverage attestation after the local adapter re-check");
+  assert(!fixtureAcquisitionPreflightValid({...fixtureArgs,episode:["EP","123"].join("")}),"real episodes cannot use the fixture acquisition narrowing");
+  assert(!fixtureAcquisitionPreflightValid({...fixtureArgs,adapterReady:false}),"fixture acquisition fails closed when the local adapter/file re-check fails");
+  assert(!fixtureAcquisitionPreflightValid({...fixtureArgs,preflight:{...fixtureStamp,providers:[{id:"pexels",liveProbe:true,status:"pass"}]}}),"fixture acquisition rejects any provider other than fixture-local");
+  assert(!fixtureAcquisitionPreflightValid({...fixtureArgs,preflight:{...fixtureStamp,coverage:{...fixtureCoverage,liveProviderIds:[]}}}),"fixture acquisition rejects a coverage binding that does not name fixture-local");
+  assert(!fixtureAcquisitionPreflightValid({...fixtureArgs,nowMs:Date.parse("2031-01-01T00:00:00.000Z")}),"fixture acquisition rejects an expired stamp");
+  const acquisitionProviders=new Set(["pexels"]);
+  assert(providerQueryAuthorizedByPreflight({providerId:"pexels",acquisitionProviderIds:acquisitionProviders,episode:["EP","123"].join("")}),"ordinary provider queries remain authorized only by the acquisition-window provider set");
+  assert(!providerQueryAuthorizedByPreflight({providerId:"pixabay",acquisitionProviderIds:acquisitionProviders,episode:fixtureEpisode,fixtureAdapterReady:true}),"fixture status never authorizes an unrelated provider outside the acquisition-window provider set");
+  assert(providerQueryAuthorizedByPreflight({providerId:FIXTURE_PROVIDER_ID,acquisitionProviderIds:new Set(),episode:fixtureEpisode,fixtureAdapterReady:true}),"reserved fixture-local filesystem queries may refresh under current-batch after the local adapter/file re-check");
+  assert(!providerQueryAuthorizedByPreflight({providerId:FIXTURE_PROVIDER_ID,acquisitionProviderIds:new Set(),episode:["EP","123"].join(""),fixtureAdapterReady:true}),"real episodes cannot gain fixture-local query authority");
+  assert(!providerQueryAuthorizedByPreflight({providerId:FIXTURE_PROVIDER_ID,acquisitionProviderIds:new Set(),episode:fixtureEpisode,fixtureAdapterReady:false}),"fixture-local query authority fails closed without a current adapter/file re-check");
+  const fetchSource=readFileSync(path.join(process.cwd(),"build","tools","fetch_history_media.mjs"),"utf8");
+  assert(/if \(!FIXTURE_RUN && !coverageRepair && !actionSourceRepair && !targetedSourceRefresh\)/.test(fetchSource),
+    "fixture-local acquisition must not be widened later by warm-library/entity candidate injection");
+  assert(/fixtureIsolationVersion:1/.test(fetchSource),
+    "fixture-only source isolation must invalidate pre-fix EP9xx candidate caches without churning real episode keys");
+  const multimodal={id:"multimodal",capabilities:["image","video"]};
+  const imageOnly={id:"image-only",capabilities:["image"]};
+  const entries=mediaTypeProviderEntries({
+    itemMediaType:"image",
+    primaryProviders:[multimodal,imageOnly],
+    fallbackMediaTypes:["video"],
+    providersForMediaType:mediaType=>mediaType==="video"?[multimodal]:[],
+  });
+  assert(entries.some(entry=>entry.provider.id==="multimodal"&&entry.fallbackMediaType===null),
+    "a multimodal provider must remain on the authored image route first");
+  assert(entries.some(entry=>entry.provider.id==="multimodal"&&entry.fallbackMediaType==="video"),
+    "bounded image-to-video recovery must query the same multimodal provider under the fallback media type instead of deduping it by provider id");
+  return {cases:23};
 }
 
 export function testScopedProviderPreflightRegression() {
@@ -187,6 +226,8 @@ export async function testProviderProbeDeadlineRegression(root = process.cwd()) 
   const fetchSource = readFileSync(path.join(root, "build", "tools", "fetch_history_media.mjs"), "utf8");
   assert(fetchSource.includes("preflight.coverageBasis===\"live-providers-only\"?null:priorCandidates") && fetchSource.includes("preflight.degraded.every"),
     "candidate acquisition must bind to live-only coverage when widening and permit only explicitly degraded nonessential routes");
+  assert(fetchSource.includes("coverage=isFixtureEpisode(declaredEpisode)?{ok:liveProviderIds.has(FIXTURE_PROVIDER_ID),covered:[],uncovered:[]}:assessProviderCoverage"),
+    "the candidate consumer must mirror the producer's reserved fixture-only coverage rule without changing real-episode provider coverage");
   const server = http.createServer((_request, response) => {
     response.writeHead(429, {"content-type":"application/json", "retry-after":"60"});
     response.end(JSON.stringify({error:"rate limited"}));

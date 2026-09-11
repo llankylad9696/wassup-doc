@@ -19,6 +19,7 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
 import { verifyInvocationLedger } from "./lib/invocation_log.mjs";
 import { transcriptCandidates, findTranscript, canonicalTranscriptPath } from "./lib/transcript_path.mjs";
+import { validateTranscriptEvidence } from "./lib/transcript_integrity.mjs";
 import { validate } from "./lib/schema_check.mjs";
 verifyGateIntegrity("audit_all.mjs");
 try{verifyInvocationLedger();}catch(error){console.error(`TOOL LEDGER FAIL: ${error.message}`);process.exit(1);}
@@ -176,24 +177,15 @@ if (epMatch) {
     provenanceOk = false;
     console.error(`\n✘ PROVENANCE FAIL [TRANSCRIPT]: no transcript for ${ep} — run: node build/tools/transcribe_aai.mjs TH_Converted.mp3 --language <lang> (§2.2)`);
   } else {
-    // ENGINE ATTESTATION (2026-07-12): file existence alone proves nothing — a retired local
-    // tool once emitted the same shape, so a fallback transcript passed before `engine` existed.
-    // transcribe_fast.py is now a fail-closed tombstone. Legacy transcripts
-    // (pre-2026-07-12, no `engine` key) still fail closed — re-run transcribe_aai.mjs.
-    try {
-      const t = JSON.parse(fs.readFileSync(foundTranscript, "utf8"));
-      if (t.engine !== "assemblyai-v2") {
-        if (!t.engine) {
-          provenanceOk = false;
-          console.error(`\n✘ PROVENANCE FAIL [TRANSCRIPT ENGINE]: ${foundTranscript} has no engine attestation (pre-hardening transcript) — re-run: node build/tools/transcribe_aai.mjs TH_Converted.mp3 --language <lang> (§2.2)`);
-        } else {
-          provenanceOk = false;
-          console.error(`\n✘ PROVENANCE FAIL [TRANSCRIPT ENGINE]: ${foundTranscript} used "${t.engine}"; only assemblyai-v2 is accepted. Stop on key/quota errors and rerun the mandatory AssemblyAI stage after resolution.`);
-        }
-      }
-    } catch (e) {
+    // Transcript provenance has one protected authority. Ordinary production still requires the
+    // exact AssemblyAI v2 identity contract. The reserved Build-1 qualification lane may instead
+    // use its explicitly synthetic transcript only when campaign/episode identity, current intake,
+    // deterministic word timings, and fixture-audio bytes all match. Do not restate engine-only
+    // logic here or the audit will reject that legitimate qualification-only truth boundary.
+    const transcriptValidation = validateTranscriptEvidence(ROOT_DIR, epKey, foundTranscript);
+    if (!transcriptValidation.ok) {
       provenanceOk = false;
-      console.error(`\n✘ PROVENANCE FAIL [TRANSCRIPT]: ${foundTranscript} is not valid JSON (${e.message})`);
+      console.error(`\n✘ PROVENANCE FAIL [TRANSCRIPT]: ${foundTranscript} failed the protected transcript contract (${transcriptValidation.reason})`);
     }
   }
   // SNAP ATTESTATION (overhaul 2026-07-12, EP021 post-mortem): the transcript existing is NOT

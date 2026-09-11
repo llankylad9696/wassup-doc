@@ -28,6 +28,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { relevantProviders, minimumComparisons } from "./sourcing_policy.mjs";
+import { isFixtureEpisode, FIXTURE_PROVIDER_ID } from "./fixture_episode.mjs";
 
 function readJsonSafe(file) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
@@ -166,6 +167,64 @@ export function coverageStampBinding({ episode, planSha256 = null, priorCandidat
     coveredItemCount: coverage?.covered?.length || 0,
     uncoveredItemCount: coverage?.uncovered?.length || 0,
   };
+}
+
+/**
+ * Validate the acquisition-window portion of a reserved fixture episode's provider preflight.
+ *
+ * Fixture qualification intentionally routes through fixture-local even when the production media
+ * plan names ordinary API tiers. assessProviderCoverage() therefore cannot be used for this one
+ * trust boundary: its production-tier selector will (correctly) never consider fixture-local a
+ * production provider. The producer stamps a deliberately narrow zero-production-item coverage
+ * binding after a real local adapter probe; this consumer helper accepts exactly that shape and
+ * nothing broader. Real episodes can never enter this path because isFixtureEpisode() is the
+ * HARDCODED reserved-range guard, not an environment switch.
+ */
+export function fixtureAcquisitionPreflightValid({
+  preflight,
+  episode,
+  planSha256 = null,
+  priorCandidatesSha256 = null,
+  adapterReady = false,
+  nowMs = Date.now(),
+} = {}) {
+  if (!isFixtureEpisode(episode) || !adapterReady || !preflight || preflight.coverageMode === "current-batch") return false;
+  const providers = Array.isArray(preflight.providers) ? preflight.providers : [];
+  if (providers.length !== 1) return false;
+  const provider = providers[0];
+  if (provider?.id !== FIXTURE_PROVIDER_ID || provider.liveProbe !== true || provider.status !== "pass") return false;
+  if (!Array.isArray(preflight.essentialIds) || preflight.essentialIds.length !== 1 || preflight.essentialIds[0] !== FIXTURE_PROVIDER_ID) return false;
+  if (Array.isArray(preflight.degraded) && preflight.degraded.length !== 0) return false;
+  if (preflight.coverageVerified !== true || !(Number.isFinite(Number(nowMs)) && Number(nowMs) < Date.parse(preflight.expiresAt))) return false;
+  const expectedCoverage = coverageStampBinding({
+    episode,
+    planSha256,
+    priorCandidatesSha256,
+    coverage: { ok: true, uncovered: [] },
+    liveProviderIds: new Set([FIXTURE_PROVIDER_ID]),
+  });
+  return JSON.stringify(preflight.coverage) === JSON.stringify(expectedCoverage);
+}
+
+/**
+ * Decide whether a candidate-query job has authority to execute under the current preflight.
+ *
+ * Normal providers need an acquisition-window preflight and therefore must be present in
+ * acquisitionProviderIds. The only exception is the reserved fixture-local adapter: it is a
+ * filesystem-only adapter, it refuses non-fixture episodes itself, and the caller must have just
+ * re-proved that the local adapter returns an existing file. This permits a fixture corpus-key
+ * refresh under a current-batch stamp without turning that stamp into authority for any network
+ * provider.
+ */
+export function providerQueryAuthorizedByPreflight({
+  providerId,
+  acquisitionProviderIds = new Set(),
+  episode,
+  fixtureAdapterReady = false,
+} = {}) {
+  const id = String(providerId || "");
+  if (acquisitionProviderIds?.has?.(id)) return true;
+  return fixtureAdapterReady === true && id === FIXTURE_PROVIDER_ID && isFixtureEpisode(episode);
 }
 
 const STAMP = (root) => path.join(root, "build", "media_preflight_pass.json");

@@ -245,6 +245,7 @@ check("errors classify by status code before message text", () => {
   assert.equal(classifyLlmError({ status: 403, message: "Free quota exhausted; paid access is disabled" }), "quota-window-exhausted");
   assert.equal(classifyLlmError({ status: 403, responseBody: '{"error":{"code":"AllocationQuota.FreeTierOnly"}}' }), "quota-window-exhausted");
   assert.equal(classifyLlmError({ status: 503 }), "provider-unavailable");
+  assert.equal(classifyLlmError({ status: 400, message: "unknown_model: No endpoints found that can handle the requested parameters." }), "route-ineligible");
   assert.equal(classifyLlmError({ status: 400 }), "bad-request");
 });
 

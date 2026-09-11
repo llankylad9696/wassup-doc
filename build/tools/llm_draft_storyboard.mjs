@@ -19,6 +19,7 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_draft_storyboard.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
 import { chunkWithOverlap, runWithConcurrency } from "./lib/llm_limits.mjs";
+import { build1QualificationFixtureStoryboardReviewDraft } from "./lib/build1_qualification_fixture_reasoning.mjs";
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -119,6 +120,13 @@ Based on this aggregate, reply with ONLY a JSON object:
 }`;
 
 const run = async () => {
+  const qualificationDraft = build1QualificationFixtureStoryboardReviewDraft({root: ROOT, env: process.env});
+  if (qualificationDraft) {
+    fs.mkdirSync(path.dirname(OUT), { recursive: true });
+    fs.writeFileSync(OUT, `${JSON.stringify(qualificationDraft, null, 2)}\n`);
+    console.log(`llm_draft_storyboard: wrote ${path.relative(ROOT, OUT)} (verdict=${qualificationDraft.verdict}, ${qualificationDraft.findings.length} finding(s), hermetic Build-1 qualification review). This is a DRAFT -- run as a separate stage:\n  npm run storyboard:cycle -- --submit-review ${path.relative(ROOT, OUT)}`);
+    return;
+  }
   const chunks = chunkBeats(beatSummaries);
   const beatVerdictsById = new Map();
   const allFindings = [];

@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "kind": "qualification-recovery-packet",
+  "episodeId": "B1Q-NEWS-001",
+  "canonicalEpisode": "EP901",
+  "failureClass": "fixture-provider-coverage-consumer-drift",
+  "sourceEvent": "gha-33687369752-1-ep901",
+  "sourceHead": "73857f4f6f6b0822ea60bed2b2b8a82eb3b24ec5",
+  "observedFailure": "The exact-head run passed protected critical validation and seeding, then completed S03, S07, S08, S09, S10, and S11 before fetch_history_media.mjs rejected the fresh S12 fixture-local acquisition stamp as lacking collective production-provider coverage.",
+  "rootCause": "preflight_media_sources.mjs correctly narrows reserved fixture episodes to fixture-local and stamps fixture-only coverage, but fetch_history_media.mjs recomputed the stamp binding with the ordinary production provider matrix. The two sides therefore disagreed even though the exact local adapter probe passed.",
+  "repair": "For reserved fixture episodes only, make the candidate consumer mirror the producer's fixture-local coverage predicate and require fixture-local to be a passing live provider. Preserve the existing production-provider assessment unchanged for every non-fixture episode.",
+  "requiredProof": [
+    "test_provider_contracts.mjs asserts producer/consumer fixture coverage parity",
+    "critical/full/stress protected hardening pass",
+    "EP901 advances beyond S12 without contacting production providers",
+    "the next terminal event is consumed before further continuation"
+  ],
+  "forbiddenShortcuts": [
+    "treat a real episode as a fixture",
+    "accept fixture coverage without a passing fixture-local probe",
+    "weaken production-provider coverage",
+    "call synthetic qualification production proof"
+  ],
+  "consumedEvents": [
+    "gha-33687369752-1-ep901"
+  ],
+  "priorProgress": {
+    "completedStages": [
+      "S03",
+      "S07",
+      "S08",
+      "S09",
+      "S10",
+      "S11"
+    ],
+    "firstUnmet": "S12"
+  },
+  "truthBoundary": "EP901 is deterministic integration-readiness qualification only; it is not real EP002 and is not PRODUCTION_PROVEN.",
+  "status": "REPAIR_READY_FOR_EXACT_HEAD_VALIDATION"
+}

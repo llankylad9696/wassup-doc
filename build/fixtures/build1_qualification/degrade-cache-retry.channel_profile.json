@@ -1,0 +1,36 @@
+{
+  "primary_niche": "synthetic provider-recovery and media-identity systems analysis",
+  "niche_id": "build1-qualification-provider-degradation",
+  "domain_strategy": "generic",
+  "format": "verification-heavy technology reliability explainer",
+  "profile_mix": {
+    "science_tech": 0.75,
+    "explainer": 0.25
+  },
+  "audience": {
+    "age_range": "25-54",
+    "knowledge_level": "general technical viewer",
+    "region": "Global English",
+    "language": "en-US",
+    "reading_speed": "medium-fast",
+    "visual_sensitivity": "high; near-neighbor assets must remain distinguishable across retries"
+  },
+  "editorial": {
+    "authority_level": "diagnostic and explicit about state transitions",
+    "evidence_burden": "high; retry, cache, and fallback states must retain exact input identity",
+    "sensationalism": "none; failure behavior is described as a controlled synthetic exercise",
+    "visual_density": "high; repeated concepts intentionally switch between distinct frozen assets"
+  },
+  "confidence": 1,
+  "evidence": [
+    "Build-1 qualification scenario B1Q-DEGRADE-005 explicitly exercises near-neighbor media identity across retry and stale-cache conditions. This is synthetic fixture intent, not production audience research."
+  ],
+  "qualification": {
+    "campaignId": "build1-multi-context-s0-s30-v1",
+    "campaignEpisodeId": "B1Q-DEGRADE-005",
+    "context": "build1-finance-tech",
+    "profile": "adversarial-provider-degradation",
+    "synthetic": true,
+    "truthBoundary": "Integration-readiness descriptor only; never production proof."
+  }
+}

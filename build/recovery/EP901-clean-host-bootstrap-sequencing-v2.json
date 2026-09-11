@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "kind": "qualification-recovery-packet",
+  "episodeId": "B1Q-NEWS-001",
+  "canonicalEpisode": "EP901",
+  "failureClass": "clean-host-bootstrap-sequencing",
+  "sourceHead": "49bea183e96fbd1203d1388f18a5d80663477a81",
+  "observedFailure": "verify_project_hardening.mjs rejected the hosted checkout because activateBuildDelegation had already created untracked build/runtime/build_delegation.json before the clean-tree hardening suites executed.",
+  "invariant": "The hardening suite clean-repository precondition remains unchanged and must not be bypassed or weakened.",
+  "rootCause": "Delegated runtime authority was activated before clean validation, so the act of establishing authority dirtied the worktree that the validation contract requires to remain clean.",
+  "repair": {
+    "coordinationBranch": "Build-1-watch-base",
+    "workflowCommit": "6ec77f05b3fc66b74ce96f426d435f70ab47dfde",
+    "strategy": "Run critical/all/five-round stress validation on the untouched checkout first, hash protected files and persist commit-bound validation evidence, then activate user-delegated authority only for protected re-pin and production-mode operations.",
+    "forbiddenShortcuts": [
+      "ignore build/runtime/build_delegation.json",
+      "weaken clean-tree validation",
+      "bypass protected gate re-pin",
+      "hand-author stage completion"
+    ]
+  },
+  "requiredProof": [
+    "critical/all/five-round stress suites begin from a clean hosted checkout",
+    "delegation activation occurs only after those suites and commit-bound hash evidence are produced",
+    "protected re-pin still requires valid delegated authority and validation evidence",
+    "EP901 seeding executes after gate baseline establishment",
+    "canonical S0-S30 campaign runner executes without weakening gate integrity",
+    "terminal success/failure is emitted through the append-only event relay"
+  ],
+  "nextAction": "Run the exact current Build-1 head through the repaired hosted EP901 qualification workflow; classify any next terminal event immediately and continue repair/rerun/resume.",
+  "status": "REPAIR_COMMITTED_RERUN_REQUESTED"
+}

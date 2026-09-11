@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "episode": "EP901",
+  "campaignEpisodeId": "B1Q-NEWS-001",
+  "failure": {
+    "boundary": "ENGINE_GATE",
+    "reason": "blocked-engine",
+    "observedAtHead": "5d16767d17ee675c347b4aff68f34974f54a5dfd",
+    "workflowRunId": 33561757832,
+    "workflowJobId": 100035658917
+  },
+  "rootCause": {
+    "classification": "clean-host-runtime-baseline-missing",
+    "detail": "The hosted runner checked out a clean exact head and seeded EP901, but build/production_mode.json and build/gate_manifest.json are runtime artifacts and were absent. inspectGateIntegrity therefore returned engineGateReady=false before any canonical stage could advance.",
+    "securityBoundary": "Do not bypass gate integrity. Reconstruct a delegated, commit-bound hosted baseline only after critical/all/stress protected validation and then declare EP901 production mode normally."
+  },
+  "repair": {
+    "executionSurface": "Build-1-watch-base GitHub-hosted qualification workflow",
+    "workflowBaseCommit": "50696a8f3a45fbe02da301295bb274a0c46f5867",
+    "steps": [
+      "activate explicit user-delegated build authority for EP901 with protected validation/gate-repin/recovery scope",
+      "run critical, all, and five-round stress hardening suites on the exact Build-1 head",
+      "emit commit-bound protected-file hash evidence",
+      "re-pin gate baseline through the existing delegated gate-reapproval path",
+      "declare claude+codex mode for EP901",
+      "seed EP901 and rerun the canonical S0-S30 campaign runner"
+    ]
+  },
+  "recoveryCommand": "re-trigger PR #5 qualification at this Build-1 commit; the base workflow now performs delegated protected validation + gate bootstrap before EP901 execution",
+  "expectedEvidence": "GitHub Actions run for this commit plus build/qualification/build1-multi-context-s0-s30-v1/B1Q-NEWS-001/evidence-index.json",
+  "truthBoundary": "Dummy integration-readiness qualification only; not real EP002 and not PRODUCTION_PROVEN."
+}

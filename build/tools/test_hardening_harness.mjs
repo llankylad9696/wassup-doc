@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 
 const root = process.cwd();
 const workflowFile = path.join(root, ".github", "workflows", "full-project-hardening.yml");
@@ -11,6 +12,17 @@ assert(fs.existsSync(verifierFile), "the hardening verifier must exist");
 
 const workflow = fs.readFileSync(workflowFile, "utf8");
 const verifier = fs.readFileSync(verifierFile, "utf8");
+
+const gitIgnored = relative => {
+  const result = spawnSync("git", ["check-ignore", "-q", relative], {cwd:root, windowsHide:true, shell:false});
+  return result.status === 0;
+};
+assert.equal(gitIgnored("build/runtime/build_delegation.json"), true,
+  "tool-owned delegation runtime state must not make clean-source validation self-contradictory");
+assert.equal(gitIgnored("build/runtime/protected_validation_evidence.json"), true,
+  "tool-owned exact-head protected validation evidence must remain runtime-only");
+assert.equal(gitIgnored("build/tools/verify_project_hardening.mjs"), false,
+  "source-clean enforcement must still observe production hardening source");
 
 // Regression for the incident that motivated this branch: CI used to patch test source at runtime
 // and its exhaustive inventory was continue-on-error, so a green check could validate bytes that
@@ -56,6 +68,15 @@ assert.match(verifier, /--include-live/, "live tests require an explicit opt-in"
 assert.match(verifier, /TEST_TIMEOUT_MS\s*=\s*includeLive\s*\?\s*600_000\s*:\s*180_000/, "every regression child must have a finite timeout");
 assert.match(verifier, /timeout:\s*TEST_TIMEOUT_MS/, "the declared timeout must be applied to spawned tests");
 assert.match(verifier, /NODE_NO_WARNINGS:\s*"1"/, "known runtime warnings must not masquerade as child-process test failures");
+for (const key of [
+  "BUILD1_QUALIFICATION_CAMPAIGN_ID",
+  "BUILD1_QUALIFICATION_EPISODE_ID",
+  "BUILD1_QUALIFICATION_CANONICAL_EPISODE",
+]) {
+  assert.match(verifier, new RegExp(`["']${key}["']`), `hardening must explicitly isolate ${key}`);
+}
+assert.match(verifier, /for \(const key of QUALIFICATION_ENV_KEYS\) delete env\[key\]/, "ordinary regression children must not inherit an outer qualification fixture identity");
+assert.match(verifier, /env:\s*isolatedTestEnv\(\)/, "every hardening child must use the isolated environment");
 
 // Resume/doctrine docs are part of the executable control plane because every new agent is told to
 // read them before touching the job. A stale sentence can re-introduce waste even when code is fixed.

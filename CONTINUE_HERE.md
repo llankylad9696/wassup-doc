@@ -18,7 +18,29 @@ npm.cmd run autopilot -- --watch
 
 `--once` and `--dry-run` are diagnostic/testing modes. The manual commands in the legacy section below are engineering/recovery diagnostics, not normal per-project lifecycle instructions.
 
-## OpenCode/Ox primary build director
+The watcher can reclaim durable work after a process restart, but process launch after a Windows reboot/logon is a separate host boundary. The repo-owned, opt-in Task Scheduler contract is documented in `docs/AUTOPILOT_STARTUP.md`; it is never installed implicitly. Linux/Codespaces currently have no repo-owned boot daemon and must not be described as reboot-autonomous merely because leases are recoverable.
+
+## Build-1 strict authority override
+
+For the active Build-1 build, Sol is the sole architecture and important-decision authority. Use the exact external `gpt-5.6-sol` route through OmniRoute first (`OMNIROUTE_KEY`); direct AgentRouter (`AGENTROUTER_KEY`) is the authorized workaround. Native/local Sol is forbidden, and it must never be invoked when Luna can continue. Luna/Luna-xhigh are execution-only and require a current signature-verified Sol work order bound to the exact target, repository, inputs, route telemetry, and expiry. Deterministic work remains model-free; safe preparation may run in parallel, while canonical integration and acceptance remain serialized. Other OmniRoute providers are permitted only when the current Sol order names that exact route with complete telemetry. No Ox or substitute worker may execute Build-1 work.
+
+When Sol is unavailable because its provider batch or budget pool is exhausted, the build must continue with independent deterministic work and Luna/Luna-xhigh execution. For a genuinely difficult Build-1 decision that cannot safely wait for Sol, the authorized secondary decision tier is Claude through the user's OmniRoute subscription: choose Claude Opus 5 for the highest-complexity decision and Claude Sonnet 5 for a lighter bounded decision. Select an explicit non-opaque route (currently catalogued as `cc/claude-opus-5` / `cc/claude-sonnet-5`), require live route/provider telemetry before treating the result as authoritative, and never use this tier for routine production or to bypass Sol's authority. This secondary tier does not authorize native/local Sol or any substitute worker to execute Build-1.
+
+### Build-1 parallel execution and compaction rule
+
+Build-1 work must minimize wall-clock time through safe parallelism. Keep Luna/Luna-xhigh lanes
+active whenever independent work is ready; do not park every lane behind the current failing stage.
+Downstream gates, UI/operator preparation, host-start and analytics preparation, diagnostics, and
+isolated EPxxx lanes may proceed concurrently when their evidence contracts do not depend on the
+unresolved boundary. Use separate branches/worktrees for independent source or episode work and
+merge only reviewed, source-only changes through the canonical single-writer boundary. Runtime
+acceptance, protected-engine changes, and release evidence remain serialized and exact-head bound.
+After context compaction or an agent handoff, reconcile live owners, checkpoints, leases and work
+orders before dispatching new lanes; redirect or replace idle/finished lanes without duplicating a
+fresh owner. Provider calls are reserved for qualified, non-deterministic work: never blind-retry
+or spend a model call where deterministic/local work is sufficient.
+
+## OpenCode/Ox primary build director (normal non-Build-1 production)
 
 Ox Alpha Free is wired through the existing direct OpenCode Go adapter as the primary integrating
 engineering writer and build director for architecture diagnosis, ordinary repairs, regression

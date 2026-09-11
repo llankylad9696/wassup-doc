@@ -2,15 +2,14 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {
-  S15_RECOVERY_CONTINUATION_BATCH,
-  S15_RECOVERY_CONTINUATION_FRONTIER,
-  S15_RECOVERY_CONTINUATION_ID,
   S15_RECOVERY_CONTINUATION_PATH,
   S15_RECOVERY_CONTINUATION_PURPOSE,
   S15_RECOVERY_PROVIDER_ROUTE,
   S15_RECOVERY_TEMPORAL_PROVIDER_ROUTE,
+  validateS15RecoveryManifestIdentity,
 } from "./s15_recovery_continuation.mjs";
 import {loadWorkOrderStore, WorkOrderState} from "./work_orders.mjs";
+import {assertInside} from "./files.mjs";
 
 export const S15_EXACT_CONTINUATION_REASON = "bounded S15 exact recovery continuation";
 export const S15_EXACT_CONTINUATION_CONTRACT = "s15-exact-recovery-continuation-v1";
@@ -26,10 +25,12 @@ const fileSha = file => crypto.createHash("sha256").update(fs.readFileSync(file)
 const readJson = file => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 const relative = (root, file) => path.relative(root, file).replaceAll("\\", "/");
 const inside = (root, value) => {
-  const base = path.resolve(root);
   const target = path.resolve(root, String(value || ""));
-  if (target !== base && !target.startsWith(`${base}${path.sep}`)) throw new Error(`S15 continuation path escapes repository: ${value}`);
-  return target;
+  try { return assertInside(root, target); }
+  catch (error) {
+    if (/Path escapes project root/.test(String(error?.message || ""))) throw new Error(`S15 continuation path escapes repository: ${value}`);
+    throw error;
+  }
 };
 
 function failureMatches(job) {
@@ -38,7 +39,7 @@ function failureMatches(job) {
     ? currentFailure
     : [...(job?.state?.failureHistory || [])].reverse().find(entry => entry?.stage === "S15" && entry?.message === FAILURE_MESSAGE) || currentFailure;
   const terminalContinuation = job?.state?.terminalRecovery?.reason === S15_EXACT_CONTINUATION_REASON;
-  return job?.episode === "EP002" &&
+  return /^EP\d{3,}$/.test(String(job?.episode || "").toUpperCase()) &&
     (job?.state?.status === "failed-nonretryable" || (terminalContinuation && ["claimed", "repair-required"].includes(job?.state?.status))) &&
     job?.state?.lastProgressStage === "S14" &&
     failure.stage === "S15" &&
@@ -60,14 +61,15 @@ function manifestPathFor(root, value = S15_RECOVERY_CONTINUATION_PATH) {
   return file;
 }
 
-function validateManifestShape(manifest, job) {
+function validateManifestShape(root, manifest, job) {
   if (!manifest || manifest.schemaVersion !== 1 || manifest.kind !== "s15-exact-recovery-continuation") throw new Error("exact S15 continuation manifest schema is invalid");
   if (manifest.status !== "prepared" && manifest.status !== "activated") throw new Error("exact S15 continuation manifest is not activatable");
-  if (manifest.episode !== "EP002" || manifest.stage !== "S15" || manifest.purpose !== S15_RECOVERY_CONTINUATION_PURPOSE) throw new Error("exact S15 continuation manifest is foreign to EP002/S15 candidate review");
-  if (manifest.recoveryId !== S15_RECOVERY_CONTINUATION_ID || manifest.frontierDigest !== S15_RECOVERY_CONTINUATION_FRONTIER) throw new Error("exact S15 continuation identity is not Sol-authorized");
+  if (manifest.episode !== String(job?.episode || "").toUpperCase() || manifest.stage !== "S15" || manifest.purpose !== S15_RECOVERY_CONTINUATION_PURPOSE) throw new Error("exact S15 continuation manifest is foreign to the current episode/S15 candidate review");
+  const identity = validateS15RecoveryManifestIdentity({root, job, manifest});
+  if (!identity.ok) throw new Error(identity.reason);
   if (!/^[A-Za-z0-9._:-]{8,200}$/.test(String(manifest.recoveryToken || ""))) throw new Error("exact S15 continuation token is malformed");
   const currentBatch = (job?.state?.failure || job?.failure)?.batchHash || job?.state?.terminalRecovery?.batchHash;
-  if (manifest.batchHash !== S15_RECOVERY_CONTINUATION_BATCH || manifest.batchHash !== currentBatch) throw new Error("exact S15 continuation batch is not the current failed batch");
+  if (!/^[a-f0-9]{64}$/i.test(String(manifest.batchHash || "")) || manifest.batchHash !== currentBatch) throw new Error("exact S15 continuation batch is not the current failed batch");
   if (!/^[a-f0-9]{64}$/i.test(String(manifest.gapSha256 || ""))) throw new Error("exact S15 continuation gap hash is malformed");
   if (!/^[a-f0-9]{64}$/i.test(String(manifest.workOrders?.orderDigest || "")) || !Array.isArray(manifest.workOrders?.ids) || !manifest.workOrders.ids.length) throw new Error("exact S15 continuation work-order binding is incomplete");
   return manifest;
@@ -203,10 +205,10 @@ function validateDag(root, job, manifest) {
 
 export function validateExactS15Continuation({root = process.cwd(), job, authority, manifestPath = S15_RECOVERY_CONTINUATION_PATH, transmissionEligible = false, allowSummaryHashRefresh = false} = {}) {
   try {
-    if (!failureMatches(job)) return {eligible: false, reason: "exact S15 continuation requires the current failed-nonretryable EP002 S15 boundary"};
+    if (!failureMatches(job)) return {eligible: false, reason: "exact S15 continuation requires the current failed-nonretryable episode S15 boundary"};
     if (!authorityValid(authority)) return {eligible: false, reason: "exact S15 continuation requires active protected production-recovery authority"};
     const file = manifestPathFor(root, manifestPath);
-    const manifest = validateManifestShape(readJson(file), job);
+    const manifest = validateManifestShape(root, readJson(file), job);
     const evidence = validateCurrentEvidence(root, manifest, {allowSummaryHashRefresh});
     const dag = validateDag(root, job, manifest);
     return {
@@ -232,8 +234,15 @@ export function validateExactS15Continuation({root = process.cwd(), job, authori
 // current candidate artifact hashes.  No recovery token/frontier identity is minted or widened.
 export function rebindExactS15SummarySeal({root = process.cwd(), manifest, candidates = null} = {}) {
   try {
-    if (!manifest || manifest.kind !== "s15-exact-recovery-continuation" || manifest.episode !== "EP002" || manifest.stage !== "S15")
+    if (!manifest || manifest.kind !== "s15-exact-recovery-continuation" || !/^EP\d{3,}$/.test(String(manifest.episode || "")) || manifest.stage !== "S15")
       return {ok: false, reason: "exact S15 summary rebind manifest is foreign"};
+    const identity = validateS15RecoveryManifestIdentity({root, job: {episode: manifest.episode}, manifest});
+    if (!identity.ok) return {ok: false, reason: identity.reason};
+    // Exact continuations compiled from the ordinary typed frontier do not carry a dispatch
+    // summary seal.  They still need the activation-time manifest refresh path, but there is no
+    // summary projection to rebind; treat this as an immutable no-op instead of dereferencing a
+    // null projection or manufacturing a seal.
+    if (!manifest.exactFrontier) return {ok: true, changed: false, manifest, projection: null};
     const candidatesDoc = candidates || readJson(inside(root, manifest.source?.candidates || "assets/history/_review/candidates.json"));
     const allocationRows = [...(manifest.queues?.ambiguousReview || []), ...(manifest.queues?.actionWindow || [])];
     const projection = validateExactFrontierSeal(root, manifest, allocationRows, candidatesDoc, {allowSummaryHashRefresh: true});

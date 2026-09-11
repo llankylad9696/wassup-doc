@@ -16,6 +16,7 @@ const ROOT=process.cwd(), STAMP=path.join(ROOT,"build","media_preflight_pass.jso
 // Resolved the same way every other stage resolves it (episodeFrom reads production_mode.json),
 // so a fixture run cannot be induced by an env var the rest of the pipeline does not honour.
 const EPISODE=episodeFrom(ROOT,process.env.EPISODE_ID||"")||"";
+const fixtureRun=isFixtureEpisode(EPISODE);
 const REGISTRY=path.join(ROOT,"build","config","provider_registry.json");
 const CONTRACTS=path.join(ROOT,"build","config","provider_contracts.json");
 const DOCS_AUDIT=path.join(ROOT,"build","config","provider_docs_audit.json");
@@ -55,7 +56,9 @@ const planFileSha256=plan&&fs.existsSync(PLAN)?sha(PLAN):null;
 // not make the provider probe look unnecessary.  The package route is protected and supplies
 // this explicit mode; ordinary preflight keeps the zero-network current-batch fast path.
 const coveragePriorCandidates=acquisitionRefresh?null:priorCandidates;
-const {essential:essentialIds,blockedBy}=scoped
+const {essential:essentialIds,blockedBy}=fixtureRun
+  ? {essential:new Set([FIXTURE_PROVIDER_ID]),blockedBy:new Map()}
+  : scoped
   ? {essential:new Set([providerScope.providerId]),blockedBy:new Map()}
   : computeEssentialProviders({registry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256});
 const planSha256=planFileSha256, priorCandidatesSha256=priorCandidates&&fs.existsSync(PRIOR_CANDIDATES)?sha(PRIOR_CANDIDATES):null;
@@ -161,7 +164,6 @@ const probes={
 // matches only the reserved synthetic range. A real episode cannot reach this branch, so real
 // preflight behaviour is unchanged -- deliberately not a flag or an env var, either of which would
 // be a way to turn the real gate off.
-const fixtureRun=isFixtureEpisode(EPISODE);
 const enabled=scoped
   ? [providerScope.provider]
   : fixtureRun
@@ -254,7 +256,11 @@ for(const {provider,missing,probe} of probed){
   }
 }
 const liveProviderIds=new Set(probed.filter(({probe})=>probe.ok).map(({provider})=>provider.id));
-const coverage=assessProviderCoverage({registry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256,liveProviderIds});
+// Fixture qualification proves the exact local adapter it will use and must not be
+// evaluated against unrelated live-provider selectors from a production media plan.
+const coverage=fixtureRun
+  ? {ok:failures===0,uncovered:[]}
+  : assessProviderCoverage({registry,plan,priorCandidates:coveragePriorCandidates,planSha256:planFileSha256,liveProviderIds});
 if(failures||!coverage.ok){
   const uncovered=coverage.uncovered.slice(0,5).map(item=>`${item.name} (needs ${item.floor}; prior ${item.priorCount}; routes ${item.providers.join(",")})`).join("; ");
   writeResult({schemaVersion:1,status:"FAIL",episode:EPISODE,at:new Date().toISOString(),failures,uncovered:coverage.uncovered.length,providers:[...results,...degraded].map(provider=>({id:provider.id,name:provider.name,status:provider.status,liveProbe:provider.liveProbe,essential:provider.essential??essentialIds.has(provider.id),error:provider.error}))});

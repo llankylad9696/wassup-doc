@@ -1,11 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
+import {assertInside} from "./files.mjs";
 
 import {compileS15RestoredResidualContinuation} from "./s15_restored_residual_continuation.mjs";
 import {validateExactS15Continuation} from "./s15_recovery_activation.mjs";
 import {s15ExactProviderFreeContinuationEligibility} from "./autopilot_supervisor.mjs";
 import {
   S15_RECOVERY_CONTINUATION_BATCH,
+  S15_RECOVERY_CONTINUATION_EPISODE,
   S15_RECOVERY_CONTINUATION_FRONTIER,
   S15_RECOVERY_CONTINUATION_ID,
   S15_RECOVERY_CONTINUATION_PATH,
@@ -21,9 +23,10 @@ const lower = value => text(value).toLowerCase();
 const zeroEgress = Object.freeze({providerCalls: 0, networkRequests: 0, transmissionOpened: false});
 
 function inside(root, relativePath) {
-  const base = path.resolve(root);
-  const target = path.resolve(base, text(relativePath).replaceAll("\\", "/"));
-  return target !== base && target.startsWith(`${base}${path.sep}`) ? target : null;
+  try {
+    const target=assertInside(root,path.resolve(root,text(relativePath).replaceAll("\\", "/")));
+    return target===path.resolve(root)?null:target;
+  } catch { return null; }
 }
 
 function readJson(file) {
@@ -53,7 +56,7 @@ function exactBoundary({root, job, failure, snapshotPath}) {
   const snapshot = inside(root, snapshotPath);
   return Boolean(
     text(job?.jobId)
-      && job?.episode === "EP002"
+      && job?.episode === S15_RECOVERY_CONTINUATION_EPISODE
       && state.status === "failed-nonretryable"
       && state.lastProgressStage === "S14"
       && failure?.stage === "S15"
@@ -87,7 +90,7 @@ function canonicalState({root, job, authority, validateContinuation, providerFre
     const identityMatches = manifest?.schemaVersion === 1
       && manifest.kind === "s15-exact-recovery-continuation"
       && ["prepared", "activated"].includes(manifest.status)
-      && manifest.episode === "EP002"
+      && manifest.episode === S15_RECOVERY_CONTINUATION_EPISODE
       && manifest.stage === "S15"
       && manifest.purpose === S15_RECOVERY_CONTINUATION_PURPOSE
       && lower(manifest.batchHash) === S15_RECOVERY_CONTINUATION_BATCH
@@ -211,6 +214,8 @@ export function prepareS15RestoredResidualSupervisorHandoff({
   supervisor,
   authorityResolver,
   dryRun = false,
+  episode = null,
+  jobId = null,
   tokenFactory,
   now,
   compileContinuation = compileS15RestoredResidualSupervisorHandoff,
@@ -218,7 +223,7 @@ export function prepareS15RestoredResidualSupervisorHandoff({
   providerFreeEligibility = s15ExactProviderFreeContinuationEligibility,
 } = {}) {
   let boundary;
-  try { boundary = supervisor?.inspectBoundary?.() || null; }
+  try { boundary = supervisor?.inspectBoundary?.({episode, jobId}) || null; }
   catch (error) { return {ok: true, applicable: false, prepared: false, status: "restored-residual-boundary-unavailable", reason: error.message, ...zeroEgress}; }
   const job = boundary?.job;
   if (!job) return {ok: true, applicable: false, prepared: false, status: "restored-residual-no-active-job", ...zeroEgress};

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "kind": "qualification-recovery-packet",
+  "episodeId": "B1Q-NEWS-001",
+  "canonicalEpisode": "EP901",
+  "failureClass": "regression-assertion-escape",
+  "sourceEvent": "gha-33687144125-1-ep901",
+  "sourceHead": "af463815918ad288eca87671a15e7cdf901951e9",
+  "observedFailure": "The environment-isolation repair worked: test_domain_portability.mjs and test_autopilot_supervisor.mjs passed. The new harness assertion itself used doubled regex escapes, so it searched for a literal backslash instead of the verifier's NODE_NO_WARNINGS and isolation syntax.",
+  "rootCause": "The connector-generated regression source over-escaped regex literals during publication. Production and qualification behavior were unaffected; the protected harness correctly failed closed on its malformed assertion.",
+  "repair": "Correct only the three harness regex literals to match the committed verifier syntax. Retain the qualification environment scrub unchanged.",
+  "requiredProof": [
+    "test_hardening_harness.mjs passes",
+    "test_domain_portability.mjs remains passing under an outer qualification identity",
+    "test_autopilot_supervisor.mjs remains passing under an outer qualification identity",
+    "critical baseline advances to seeding and canonical EP901 execution"
+  ],
+  "consumedEvents": [
+    "gha-33687144125-1-ep901"
+  ],
+  "truthBoundary": "EP901 remains integration-readiness qualification only; not real production proof.",
+  "status": "REPAIR_READY_FOR_EXACT_HEAD_VALIDATION"
+}

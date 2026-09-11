@@ -59,6 +59,62 @@ assert.equal(plan.units.some(row => row.classification === "RAW_OBSERVATION_INCO
 // 1,060-pair expansion back into verifier repair.
 const reviewerSource = fs.readFileSync(new URL("./llm_review_media.mjs", import.meta.url), "utf8");
 const repairProducerSource = fs.readFileSync(new URL("./emit_s15_verifier_repair_work_order.mjs", import.meta.url), "utf8");
+
+// Execute the exact production reconciliation helper from llm_review_media.mjs without importing
+// that CLI (which intentionally runs on import). These shapes reproduce the historical receiver:
+// scoreBeatInternal can return nonempty failed results[] with no context, while reviewPair used to
+// dereference prior.context.candidates/addition.context.candidates solely because results[] existed.
+const guardMatch = reviewerSource.match(/\/\* S15_ADAPTIVE_RESULT_GUARD_START \*\/([\s\S]*?)\/\* S15_ADAPTIVE_RESULT_GUARD_END \*\//);
+assert.ok(guardMatch, "S15 adaptive result guard must remain directly testable in the production reviewer");
+const reconcileAdaptiveReviewPairResult = new Function(`${guardMatch[1]}; return reconcileAdaptiveReviewPairResult;`)();
+const failedResult = (label) => ({ok:false,name:"beat",error:label,results:[{ok:false,error:label}],candidateVerdicts:[],costUsd:0});
+const scoredResult = (id) => ({
+  ok:true,name:"beat",record:{semanticRequirement:"fixture"},costUsd:0,
+  results:[{ok:true,candidate:{id},selection:{scorecard:{semantic:9},reason:"scored"},weighted:90,passesFloor:true,passesTolerance:true}],
+  candidateVerdicts:[{id,weighted:90,passesFloor:true,passesTolerance:true}],
+  context:{candidates:[{id}],preclaimed:[],skipped:[],ineligible:[],ineligibleReason:new Map(),deferred:[]},
+});
+let summarizeCalls = 0;
+const summarize = (input) => { summarizeCalls += 1; return {ok:true,name:input.name,record:input.record,results:input.results,context:input.context,candidateVerdicts:input.results.filter(row=>row.ok).map(row=>({id:row.candidate.id}))}; };
+
+const failedFailed = reconcileAdaptiveReviewPairResult({name:"beat",prior:failedResult("prior failed"),addition:failedResult("addition failed"),summarize});
+assert.equal(failedFailed.status,"gap-no-verdict");
+assert.equal(failedFailed.addedVerdict,false);
+assert.equal(failedFailed.result.ok,false);
+assert.deepEqual(failedFailed.result.candidateVerdicts,[]);
+assert.equal(summarizeCalls,0,"failed+failed must not enter summarize or dereference missing context");
+
+const additionOnly = scoredResult("fresh");
+const failedThenSuccess = reconcileAdaptiveReviewPairResult({name:"beat",prior:failedResult("prior failed"),addition:additionOnly,summarize});
+assert.equal(failedThenSuccess.status,"addition-only");
+assert.equal(failedThenSuccess.result,additionOnly,"failed prior + successful addition uses the complete addition directly");
+assert.equal(summarizeCalls,0,"failed prior must not enter merge context");
+
+const priorOnly = scoredResult("prior");
+const successThenFailed = reconcileAdaptiveReviewPairResult({name:"beat",prior:priorOnly,addition:failedResult("addition failed"),summarize});
+assert.equal(successThenFailed.status,"addition-no-verdict");
+assert.equal(successThenFailed.result,priorOnly,"failed addition cannot replace previously scored evidence");
+assert.equal(successThenFailed.addedVerdict,false);
+assert.equal(summarizeCalls,0,"failed addition must not enter merge context");
+
+const malformedAddition = {...scoredResult("malformed")}; delete malformedAddition.context;
+const successThenMalformed = reconcileAdaptiveReviewPairResult({name:"beat",prior:priorOnly,addition:malformedAddition,summarize});
+assert.equal(successThenMalformed.status,"addition-no-verdict");
+assert.equal(successThenMalformed.result,priorOnly,"even an ok row without context is not mergeable evidence");
+assert.equal(summarizeCalls,0);
+
+const merged = reconcileAdaptiveReviewPairResult({name:"beat",prior:priorOnly,addition:scoredResult("fresh"),summarize});
+assert.equal(merged.status,"merged");
+assert.equal(merged.addedVerdict,true);
+assert.equal(summarizeCalls,1,"two scored context-bearing results merge exactly once");
+assert.deepEqual(merged.result.context.candidates.map(row=>row.id),["prior","fresh"]);
+
+const semanticGapPrior = {...scoredResult("prior-gap"),ok:false,needsResourcing:true,error:"scored rows missed the semantic floor"};
+const rescuedSemanticGap = reconcileAdaptiveReviewPairResult({name:"beat",prior:semanticGapPrior,addition:scoredResult("rescue"),summarize});
+assert.equal(rescuedSemanticGap.status,"merged","beat-level failure with real scored rows remains valid merge evidence");
+assert.equal(rescuedSemanticGap.addedVerdict,true);
+assert.equal(summarizeCalls,2);
+assert.deepEqual(rescuedSemanticGap.result.context.candidates.map(row=>row.id),["prior-gap","rescue"]);
 assert.match(reviewerSource, /VERIFIER_REPAIR_ONLY_ARG/);
 assert.match(reviewerSource, /!VERIFIER_REPAIR_ONLY_ARG && !TARGETED_SOURCE_REPLENISHMENT_ONLY && fs\.existsSync\(FRONTIER_REQUEST\)/);
 assert.match(reviewerSource, /!VERIFIER_REPAIR_ONLY_ARG && FRONTIER_ONLY && fs\.existsSync\(path\.join\(REVIEW_DIR, "action_window_recovery\.json"\)\)/);

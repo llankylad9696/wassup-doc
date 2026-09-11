@@ -24,6 +24,8 @@ import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { loadWords, tokenize } from "./lib/transcript_cue.mjs";
 import { readItemStructure } from "./lib/item_structure.mjs";
+import { currentChapters } from "./lib/stage_journal.mjs";
+import { validateBuild1QualificationFixtureSemanticFrameReplay } from "./lib/build1_qualification_fixture_reasoning.mjs";
 
 const ROOT = process.cwd();
 const argv = process.argv.slice(2);
@@ -78,6 +80,15 @@ if (argv.includes("--verify")) {
   const verdicts = Array.isArray(pass.verdicts) ? pass.verdicts : [];
   const byBeat = new Map(verdicts.map(v => [v.beat, v]));
   const errs = [];
+  const qualificationReplayDeclared = pass?.qualificationReplay?.source === "qualification-committed-review-evidence" ||
+    verdicts.some(v => v?.authoredBy?.qualificationEvidenceReplay === true || v?.authoredBy?.syntheticQualification === true);
+  const qualificationNoEgress = process.env.BUILD1_QUALIFICATION_NO_EGRESS === "1" &&
+    [process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID, process.env.BUILD1_QUALIFICATION_EPISODE_ID, process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE].every(value => String(value || "").trim());
+  const qualificationReplayValid = qualificationReplayDeclared
+    ? validateBuild1QualificationFixtureSemanticFrameReplay({root: ROOT, env: process.env, episode: EP, sheet, pass})
+    : false;
+  if (qualificationNoEgress && !qualificationReplayDeclared) errs.push("seeded no-egress qualification requires exact committed independent S27 evidence replay; live or hand-authored semantic verdicts are forbidden");
+  if (qualificationReplayDeclared && !qualificationReplayValid) errs.push("qualification semantic replay is stale, synthetic/self-authored at source, or not exactly reconstructible from current committed evidence");
   if (sheet.episode !== EP) errs.push(`review sheet belongs to ${sheet.episode || "unknown"}, not ${EP}`);
   if (pass.reviewSheetSha256 !== sha256(SHEET)) errs.push("semantic pass is not bound to the exact current review_sheet.json hash");
   // ANTI-RUBBER-STAMP CONTROL #4 (producer != reviewer, 2026-07-26): this was the one review stage
@@ -105,7 +116,12 @@ if (argv.includes("--verify")) {
     if (!hasObservationFormat(v.note)) errs.push(`beat ${row.beat}: verdict note must follow "shows: <concrete elements visible> | intent: <bound intent> | verdict because: <reasoning>" — a model that did not look cannot produce this format`);
     // CONTROL #2: provenance required on every verdict.
     if (!v.authoredBy || typeof v.authoredBy !== "object") errs.push(`beat ${row.beat}: verdict missing authoredBy provenance {provider, model, ...}`);
-    else if (v.authoredBy.provider !== "claude" && !multimodalModels.has(v.authoredBy.model)) errs.push(`beat ${row.beat}: verdict authored by non-multimodal model "${v.authoredBy.model}" for a VISION-required stage -- structurally forbidden`);
+    else if (qualificationReplayDeclared) {
+      if (!qualificationReplayValid || v.authoredBy.qualificationEvidenceReplay !== true || v.authoredBy.syntheticQualification !== true ||
+          v.authoredBy.qualificationStage !== "S27" || Number(v.authoredBy.providerCalls) !== 0 || Number(v.authoredBy.networkRequests) !== 0) {
+        errs.push(`beat ${row.beat}: qualification replay provenance is not exact, provider-free, and independently committed`);
+      }
+    } else if (v.authoredBy.provider !== "claude" && !multimodalModels.has(v.authoredBy.model)) errs.push(`beat ${row.beat}: verdict authored by non-multimodal model "${v.authoredBy.model}" for a VISION-required stage -- structurally forbidden`);
   }
   // freshness: verdicts must postdate the frames they judge
   if (fs.existsSync(PASS) && fs.existsSync(SHEET) && fs.statSync(PASS).mtimeMs < fs.statSync(SHEET).mtimeMs)
@@ -118,25 +134,24 @@ if (argv.includes("--verify")) {
 // ---------- extraction ----------
 const dataP = path.join(ROOT, "build", "data.mjs");
 const dataSrc = fs.existsSync(dataP) ? fs.readFileSync(dataP, "utf8") : "";
-// QUOTE-STYLE FIX (2026-07-20, same bug and fix as pipeline.contract.mjs's identical regex):
-// data.mjs's CHAPTERS array is authored single-quoted (id: 'ch0_intro'); this regex hardcoded
-// double-quotes only and matched zero entries against a valid export. Accept either quote style.
-const chapters = [...dataSrc.matchAll(/id:\s*['"](ch[^'"]+)['"],\s*start:\s*([\d.]+),\s*end:\s*([\d.]+)/g)]
-  .map(m => ({ id: m[1], start: +m[2], end: +m[3] }));
+const chapterState = currentChapters(ROOT, EP);
+if (!chapterState.ok) { console.error(`${chapterState.reason} — semantic QA needs chapter boundaries`); process.exit(1); }
+const chapters = chapterState.rows;
 const items = [...dataSrc.matchAll(/\bn:\s*(\d+)\b[^\n]*?\bannounce:\s*([\d.]+)[^\n]*?\bend:\s*([\d.]+)/g)]
   .map(m => ({ n: +m[1], announce: +m[2], end: +m[3] }));
-if (!chapters.length) { console.error("cannot parse CHAPTERS from build/data.mjs — semantic QA needs chapter boundaries"); process.exit(1); }
 const scriptPath = path.join(ROOT, "scripts", EP, "beats.json");
-let structure;
+let structure, scriptBeats, scriptBeatIds;
 try {
   const scriptDoc = JSON.parse(fs.readFileSync(scriptPath, "utf8"));
-  structure = readItemStructure({ beats: Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats, source: `scripts/${EP}/beats.json` });
+  scriptBeats = Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats;
+  scriptBeatIds = new Set(scriptBeats.map(beat => beat?.id).filter(Boolean));
+  structure = readItemStructure({ beats: scriptBeats, source: `scripts/${EP}/beats.json` });
 } catch (error) { console.error(`✘ SEMANTIC QA: cannot read first-class item structure: ${error.message}`); process.exit(1); }
 const itemByN = new Map(items.map(item => [item.n, item]));
 const structuralFor = (beat) => {
-  const exact = structure.byBeatId.get(beat.scriptBeatId);
-  if (!exact) throw new Error(`SEMANTIC QA: storyboard beat ${beat.id || "(unnamed)"} has missing or unknown scriptBeatId`);
-  return exact;
+  const scriptBeatId = beat?.scriptBeatId;
+  if (typeof scriptBeatId !== "string" || !scriptBeatIds.has(scriptBeatId)) throw new Error(`SEMANTIC QA: storyboard beat ${beat.id || "(unnamed)"} has missing or unknown scriptBeatId`);
+  return structure.byBeatId.get(scriptBeatId) || null;
 };
 
 // word-level transcript for non-item beat anchoring

@@ -1,10 +1,11 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {redactSecrets} from "./secret_redaction.mjs";
 
 const sha = value => crypto.createHash("sha256").update(String(value)).digest("hex");
 const asObject = value => value && typeof value === "object" ? value : {};
-export function sanitizeSerialized(value) { if (Array.isArray(value)) return value.map(sanitizeSerialized); if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k,v]) => [k, /(api[_-]?key|authorization|cookie|access[_-]?token|password|secret)/i.test(k) ? "[REDACTED]" : sanitizeSerialized(v)])); if (typeof value !== "string") return value; return value.replace(/(api[_-]?key|authorization|cookie|access[_-]?token|password|secret)(\s*[:=]\s*|\s+)([^\s,;}]*)/gi,"$1=[REDACTED]").replace(/Bearer\s+[^\s,;}]*/gi,"Bearer [REDACTED]"); }
+export function sanitizeSerialized(value) { return redactSecrets(value); }
 export const DEFAULT_FALLBACK = { baseMs: 1000, maxMs: 120000, maxAttempts: 5, jitterRatio: 0.2 };
 
 export function scopeIdHash(value) { return value == null || value === "" ? null : sha(value); }
@@ -262,6 +263,75 @@ function withStateLock(target, fn) {
     }
   }
   try { return fn(); } finally { try { fs.rmSync(lock, {recursive:true,force:true}); } catch {} }
+}
+
+// Persist a request admission before the network boundary so a crash, timeout, malformed response,
+// or provider 4xx/5xx cannot make the caller forget that it may already have consumed a provider
+// request. Windows are rolling/sliding rather than calendar buckets, which is conservative when a
+// provider documents only requests-per-minute/day ceilings. The state contains no credential or
+// account identifier unless the caller explicitly supplies a pre-hashed scope id.
+export function reserveProviderRequestBudget(root, {
+  provider,
+  endpoint = "*",
+  scope = "account-provider",
+  scopeIdHash = null,
+  windows = [],
+  nowMs = Date.now(),
+  source = "local-conservative-budget",
+  file = "build/runtime/provider_rate_limit_state.json",
+} = {}) {
+  const normalized = (Array.isArray(windows) ? windows : []).map((row, index) => ({
+    kind: String(row?.kind || `window-${index + 1}`),
+    limit: Math.floor(Number(row?.limit)),
+    windowMs: Math.floor(Number(row?.windowMs)),
+  })).filter(row => Number.isFinite(row.limit) && row.limit > 0 && Number.isFinite(row.windowMs) && row.windowMs > 0);
+  if (!normalized.length) throw new Error("provider request budget requires at least one positive window");
+  const target = path.join(root, file);
+  return withStateLock(target, () => {
+    const state = loadLimitState(root, file);
+    state.requestBudgets ||= {};
+    const providerId = String(provider || "generic").toLowerCase();
+    const budgetKey = canonicalScopeKey({provider: providerId, scope, scopeIdHash, model: "*", endpoint});
+    const prior = state.requestBudgets[budgetKey] || {};
+    const maxWindowMs = Math.max(...normalized.map(row => row.windowMs));
+    const cutoff = nowMs - maxWindowMs;
+    const attempts = (Array.isArray(prior.attempts) ? prior.attempts : [])
+      .map(row => ({reservationId:String(row?.reservationId || ""), reservedAt:Date.parse(String(row?.reservedAt || ""))}))
+      // Keep future-dated rows if the wall clock moves backward; dropping them would restore quota
+      // that may already have crossed the network. They conservatively expire after their window.
+      .filter(row => row.reservationId && Number.isFinite(row.reservedAt) && row.reservedAt > cutoff)
+      .sort((a, b) => a.reservedAt - b.reservedAt);
+    const saturation = [];
+    const telemetry = normalized.map(window => {
+      const recent = attempts.filter(row => row.reservedAt > nowMs - window.windowMs);
+      let eligibleAt = null;
+      if (recent.length >= window.limit) {
+        const releaseIndex = Math.max(0, recent.length - window.limit);
+        eligibleAt = recent[releaseIndex].reservedAt + window.windowMs;
+        saturation.push(eligibleAt);
+      }
+      return {kind:window.kind, limit:window.limit, used:recent.length, remaining:Math.max(0, window.limit - recent.length), windowMs:window.windowMs, eligibleAt:eligibleAt ? new Date(eligibleAt).toISOString() : null};
+    });
+    if (saturation.length) {
+      state.requestBudgets[budgetKey] = sanitizeSerialized({provider:providerId, scope, scopeIdHash:scopeIdHash || null, endpoint, source, attempts:attempts.map(row => ({reservationId:row.reservationId,reservedAt:new Date(row.reservedAt).toISOString()}))});
+      saveLimitState(root, state, file);
+      const eligibleAt = Math.max(...saturation);
+      return {acquired:false, reason:"request-budget-exhausted", eligibleAt:new Date(eligibleAt).toISOString(), source, windows:telemetry};
+    }
+    const reservation = {reservationId:crypto.randomUUID(), reservedAt:new Date(nowMs).toISOString()};
+    attempts.push({reservationId:reservation.reservationId, reservedAt:nowMs});
+    state.requestBudgets[budgetKey] = sanitizeSerialized({provider:providerId, scope, scopeIdHash:scopeIdHash || null, endpoint, source, attempts:attempts.map(row => ({reservationId:row.reservationId,reservedAt:new Date(row.reservedAt).toISOString()}))});
+    saveLimitState(root, state, file);
+    return {
+      acquired:true,
+      ...reservation,
+      source,
+      windows: normalized.map(window => {
+        const used = attempts.filter(row => row.reservedAt > nowMs - window.windowMs).length;
+        return {kind:window.kind, limit:window.limit, used, remaining:Math.max(0, window.limit - used), windowMs:window.windowMs, eligibleAt:null};
+      }),
+    };
+  });
 }
 
 // A provider observation is written after a response arrives.  That is sufficient for ordinary

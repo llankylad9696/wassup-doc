@@ -399,7 +399,8 @@ synced to every project. When any older paragraph in this doc conflicts, §0c wi
    music, characters, layouts). Proactively ASK the user for competitor URLs on a new niche.
 10. **NEW SOURCES** — see RESOURCES.md (synced): Internet Archive (`npm run archive`, Tier 4c,
    history/true-crime), Library of Congress (`--loc`), NASA (`npm run nasa`), Freesound
-   (`npm run sfx`), Wikimedia Enterprise research (`npm run wikidata`; user generates the token
+   (plan-driven through `npm run history:candidates`; there is no standalone SFX-sourcing command),
+   Wikimedia Enterprise research (`npm run wikidata`; user generates the token
    via `wm_login.mjs` — the agent never handles passwords), Klipy (documented, future channels),
    Unsplash (PENDING key). Per-beat source routing table lives in RESOURCES.md.
 11. **CAPABILITIES.md** (synced) is the plain-language capability sheet for niche selection —

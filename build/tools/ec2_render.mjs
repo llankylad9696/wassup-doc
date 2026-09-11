@@ -23,6 +23,7 @@ import { fileURLToPath } from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {chapterFingerprint,sha256File} from "./lib/render_fingerprint.mjs";
 import {resolveEpisodeMode,sliceBasename} from "./lib/episode_mode.mjs";
+import {assertSafeChapterAssetReferences, stagingRelativePath} from "./lib/render_asset_references.mjs";
 verifyGateIntegrity("ec2_render.mjs");
 
 const __dir = path.dirname(fileURLToPath(import.meta.url));
@@ -160,8 +161,11 @@ fi
 // paths, meaningless on the Linux worker) or, if dereferenced, the ENTIRE 1.3GB tree. Neither
 // is right; ship only what this one chapter uses.
 function stageChapter(chDir, stageDir) {
+  // Validate the complete local resource graph before creating any staging
+  // bytes. This follows external CSS/@import edges and binds every copied file
+  // to a SHA-256 so a hashless or changed source cannot enter the cloud payload.
+  const report = assertSafeChapterAssetReferences({ chapterDir: chDir, projectRoot: ROOT });
   fs.mkdirSync(stageDir, { recursive: true });
-  const html = fs.readFileSync(path.join(chDir, "index.html"), "utf8");
   fs.copyFileSync(path.join(chDir, "index.html"), path.join(stageDir, "index.html"));
   // The per-chapter slice is input-video.mp4 ONLY in talking-head mode; a vo-only episode (this
   // channel's documented default, see lib/episode_mode.mjs) slices to input-audio.mp3 instead.
@@ -170,14 +174,19 @@ function stageChapter(chDir, stageDir) {
   // shared helper — exactly the "duplicated check drifts" failure that lib exists to prevent.
   const sliceFile = sliceBasename(resolveEpisodeMode(ROOT).mode);
   fs.copyFileSync(path.join(chDir, sliceFile), path.join(stageDir, sliceFile));
-  const refs = new Set();
-  for (const m of html.matchAll(/(?:src|href)="((?:\.\.\/)*(?:assets|fonts|vendor)\/[^"]+)"|url\('?((?:\.\.\/)*(?:assets|fonts)\/[^')]+)'?\)/g))
-    refs.add((m[1] || m[2]).replace(/^(\.\.\/)+/, ""));
-  for (const rel of refs) {
-    const real = fs.realpathSync(path.join(chDir, rel)); // resolves through the symlink to the true file
+  const refs = new Map();
+  for (const row of report.references) {
+    const rel = stagingRelativePath({ row, chapterDir: chDir, projectRoot: ROOT });
+    const prior = refs.get(rel);
+    if (prior && prior.sha256 !== row.sha256) throw new Error("conflicting hashes for staged asset " + rel);
+    refs.set(rel, row);
+  }
+  for (const [rel, row] of refs) {
+    const real = row.resolved;
     const dest = path.join(stageDir, rel);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(real, dest);
+    if (sha256File(dest) !== row.sha256) throw new Error("staged asset hash changed during copy: " + rel);
   }
   console.log(`staged ${refs.size} referenced asset(s) + index.html + ${sliceFile}`);
 }

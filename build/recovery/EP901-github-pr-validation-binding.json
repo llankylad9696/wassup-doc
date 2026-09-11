@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "packetId": "EP901-github-pr-validation-binding",
+  "updatedAt": "2026-09-02T00:18:47.709Z",
+  "status": "REPAIR_COMMITTED_RERUN_REQUESTED",
+  "sourceHead": "76f9344bf73234db59c744d1f08802f8933860cc",
+  "signalHead": "cd7013618100ffbc9b6c2dc37c18bcff2d84a34d",
+  "campaignId": "build1-multi-context-s0-s30-v1",
+  "episodeId": "B1Q-NEWS-001",
+  "canonicalEpisode": "EP901",
+  "consumedEventIds": [
+    "gha-33574134581-1-ep901"
+  ],
+  "terminalRun": {
+    "workflowRunId": "33574134581",
+    "jobId": "100074263577",
+    "status": "failure",
+    "emittedAt": "2026-09-02T00:11:37.855416+00:00"
+  },
+  "relay": {
+    "status": "HEALTHY",
+    "appendOnly": true,
+    "replayProtected": true,
+    "pendingUnconsumedEvents": 0
+  },
+  "completedBeforeFailure": {
+    "executionBlueprint": "PASS",
+    "critical": "PASS",
+    "all": "PASS",
+    "stress": {
+      "status": "PASS",
+      "executions": 60,
+      "passed": 60,
+      "failed": 0
+    }
+  },
+  "failureClass": "github-pr-validation-evidence-binding",
+  "rootCause": "The hosted qualification checked out the exact Build-1 head but recorded GITHUB_SHA in delegated validation evidence. For pull_request workflows GITHUB_SHA is the synthetic merge commit, while the protected gate correctly requires the committed Build-1 head.",
+  "repair": [
+    "Keep exact commit equality as the default delegated-evidence rule.",
+    "Accept a synthetic merge SHA only inside GitHub Actions pull_request context when GITHUB_SHA equals the evidence commit and the immutable event payload binds the expected checkout commit, head ref, head repository, and event repository to the trusted runtime environment.",
+    "Normalize the persisted audit record to the exact checkout commit while retaining the workflow-context merge commit and binding kind.",
+    "Add fail-closed regression cases for wrong head SHA and wrong head ref."
+  ],
+  "expectedEvidence": [
+    "test_build_delegation.mjs passes exact, verified-PR, wrong-ref, wrong-head, and arbitrary-mismatch cases",
+    "critical/all/stress validation passes",
+    "EP901 resumes through the canonical campaign runner"
+  ],
+  "recoveryCommand": "Re-run the Build-1 EP901 qualification workflow for the exact repaired head; consume its append-only terminal event once by eventId."
+}

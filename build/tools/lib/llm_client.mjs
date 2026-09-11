@@ -366,6 +366,7 @@ function withSpendLedgerLock(root, fn) {
 export function classifyLlmError(error) {
   const status = Number(error?.status || 0);
   const message = String(error?.message || "");
+  const responseBody = String(error?.responseBody || "");
   if (String(error?.errorClass || "").trim()) return String(error.errorClass).trim();
   // A restricted worker token can be denied creation of the shared quota lock directory. This is
   // an infrastructure failure, not a provider response and not a reason to retry every item.
@@ -384,6 +385,12 @@ export function classifyLlmError(error) {
   if (status === 401 || status === 403) return "auth";
   if (status === 503 || status === 502 || status === 504) return "provider-unavailable";
   if (status >= 500) return "provider-error";
+  // OpenRouter and compatible routing gateways can reject a syntactically valid request when no
+  // backend currently supports the requested model/parameter combination. This is a route-level
+  // eligibility failure, not malformed semantic input and not a reason to strand the whole goal.
+  // Keep it distinct from generic 400s so callers can rotate once to another already-authorized
+  // compatible lane instead of retrying the same impossible route or terminalizing the stage.
+  if (/unknown_model|no endpoints found that can handle the requested parameters|no eligible (?:provider|endpoint)|provider routing/i.test(`${message} ${responseBody}`)) return "route-ineligible";
   if (status === 400) return "bad-request";
   if (/predicted over its rate limit|aggregate reservations were claimed|refusing an unreserved request/i.test(message)) return "rate-limit-predicted";
   // Node's undici fetch often surfaces a transport outage as the terse `fetch failed`

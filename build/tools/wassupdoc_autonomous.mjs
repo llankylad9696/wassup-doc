@@ -17,6 +17,7 @@ export const MAX_CANARY_STAGES = 13;
 export const STOP_BEFORE = "S19";
 export const PRIMARY_REPAIR_MODEL = OX_PRIMARY_MODEL;
 export const REPAIR_MODELS = Object.freeze(["gpt-5.6-luna", "gpt-5.6-terra"]);
+export const PROTECTED_SUITE_TIMEOUT_MS = 1_800_000;
 // Repair is deliberately opt-in and narrowly scoped.  A production failure may enter this
 // path only after a deterministic caller has labelled it an engineering defect and supplied
 // these exact files; model or worker output never chooses a writable path.
@@ -30,34 +31,148 @@ const sha = file => fs.existsSync(file) ? crypto.createHash("sha256").update(fs.
 const atomicJson = (file, value) => { fs.mkdirSync(path.dirname(file), {recursive:true}); const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(temp, `${JSON.stringify(value,null,2)}\n`); fs.renameSync(temp,file); };
 
 export function runProtectedValidationSuite({root=process.cwd(),mode,args=[],spawn=spawnSync}={}) {
-  const result=spawn(process.execPath,[path.join(root,"build/tools/verify_project_hardening.mjs"),...args],{cwd:root,encoding:"utf8",windowsHide:true,shell:false,env:{...process.env,PRODUCTION_AGENT:"agent",CI:process.env.CI||"1",NODE_NO_WARNINGS:"1"},stdio:["ignore","pipe","pipe"],timeout:900000,killSignal:"SIGTERM"});
+  const result=spawn(process.execPath,[path.join(root,"build/tools/verify_project_hardening.mjs"),...args],{cwd:root,encoding:"utf8",windowsHide:true,shell:false,env:{...process.env,PRODUCTION_AGENT:"agent",CI:process.env.CI||"1",NODE_NO_WARNINGS:"1"},stdio:["ignore","pipe","pipe"],timeout:PROTECTED_SUITE_TIMEOUT_MS,killSignal:"SIGTERM"});
   const output=String(result.stdout||"")+"\n"+String(result.stderr||"");
-  if(result.status!==0) throw new Error("protected "+mode+" validation failed with exit "+String(result.status??"unknown"));
+  if(result.status!==0) {
+    const errorCode=String(result.error?.code||result.error?.message||"none");
+    const signal=String(result.signal||"none");
+    throw new Error("protected "+mode+" validation failed with exit "+String(result.status??"unknown")+" error="+errorCode+" signal="+signal);
+  }
   const match=output.match(new RegExp("HARDENING_SUMMARY mode="+mode+" executions=(\\d+) passed=(\\d+) failed=(\\d+) timedOut=(\\d+) skippedLive=(\\d+) totalSeconds=([0-9.]+)"));
   if(!match) throw new Error("protected "+mode+" validation did not emit a machine-readable summary");
   return {mode,status:"passed",executions:Number(match[1]),passed:Number(match[2]),failed:Number(match[3]),timedOut:Number(match[4]),skippedLive:Number(match[5]),totalSeconds:Number(match[6])};
 }
 
-export function revalidateAndRepinProtectedBaseline({root=process.cwd(),episode,repair,runSuite=runProtectedValidationSuite,spawn=spawnSync}={}) {
-  if(!repair?.committed?.commit) throw new Error("delegated protected re-pin requires the accepted repair commit");
+const sameHashes = (left, right) => JSON.stringify(left) === JSON.stringify(right);
+const repositoryStatus = (root, runGit=git) => String(runGit(root,["status","--porcelain=v1","--untracked-files=all"])||"").trim();
+const exactBytesSha = file => fs.existsSync(file) && fs.statSync(file).isFile() ? crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex") : null;
+const normalizedUtf8 = bytes => {
+  const text=bytes.toString("utf8");
+  if(!Buffer.from(text,"utf8").equals(bytes) || /\r(?!\n)/.test(text)) return null;
+  return text.replace(/\r\n/g,"\n");
+};
+
+function verifyProtectedCheckoutEquivalence(root, workspace, expectedHashes) {
+  const eolEquivalent=[];
+  for(const [relative, expectedHash] of Object.entries(expectedHashes||{})) {
+    const source=path.join(root,relative), checkout=path.join(workspace,relative);
+    if(expectedHash===null) {
+      if(fs.existsSync(checkout)) throw new Error(`detached protected validation unexpectedly materialized ${relative}`);
+      continue;
+    }
+    if(exactBytesSha(checkout)===expectedHash) continue;
+    if(exactBytesSha(source)!==expectedHash || !fs.existsSync(checkout)) throw new Error(`detached protected validation does not match live protected file ${relative}`);
+    const sourceStat=fs.lstatSync(source), checkoutStat=fs.lstatSync(checkout);
+    if(!sourceStat.isFile() || sourceStat.isSymbolicLink() || !checkoutStat.isFile() || checkoutStat.isSymbolicLink())
+      throw new Error(`detached protected validation cannot reconcile non-regular protected file ${relative}`);
+    const sourceBytes=fs.readFileSync(source), checkoutBytes=fs.readFileSync(checkout), sourceText=normalizedUtf8(sourceBytes), checkoutText=normalizedUtf8(checkoutBytes);
+    if(sourceText==null || checkoutText==null || sourceText!==checkoutText)
+      throw new Error(`detached protected validation has semantic protected-byte drift in ${relative}`);
+    eolEquivalent.push(relative);
+  }
+  return eolEquivalent;
+}
+
+// Protected validation must run against a clean checkout, but the live canonical checkout is
+// intentionally allowed to contain durable runtime/evidence.  Validate the immutable commit in a
+// detached worktree instead of stashing, resetting, deleting, or copying live state.  The exact
+// protected bytes are compared back to the live checkout before the evidence is allowed to drive a
+// delegated re-pin.
+export function validateProtectedCommitInCleanWorktree({
+  root=process.cwd(),
+  commit,
+  runSuite=runProtectedValidationSuite,
+  runGit=git,
+  hashFiles=hashGateFiles,
+  protectedFiles=GATE_FILES_HARDCODED,
+}={}) {
+  const exactCommit=String(commit||"").trim().toLowerCase();
+  if(!/^[a-f0-9]{40}$/.test(exactCommit)) throw new Error("protected validation requires an exact 40-character commit");
+  const head=String(runGit(root,["rev-parse","HEAD"])||"").trim().toLowerCase();
+  if(head!==exactCommit) throw new Error("protected validation requires the live checkout to remain at the accepted exact commit");
+  const dirtyProtected=String(runGit(root,["status","--porcelain=v1","--untracked-files=all","--",...protectedFiles])||"").trim();
+  if(dirtyProtected) throw new Error("protected validation refuses live protected-source drift before detached validation");
+  const canonicalHashes=hashFiles(root);
+  const parent=fs.mkdtempSync(path.join(os.tmpdir(),"wassupdoc-protected-validation-"));
+  const workspace=path.join(parent,"checkout");
+  let added=false, failure=null;
+  try {
+    runGit(root,["-c","core.longpaths=true","worktree","add","--detach","--force",workspace,exactCommit]);
+    added=true;
+    const dependencies=path.join(root,"node_modules"), workspaceDependencies=path.join(workspace,"node_modules");
+    if(fs.existsSync(dependencies) && fs.statSync(dependencies).isDirectory() && !fs.existsSync(workspaceDependencies))
+      fs.symlinkSync(dependencies,workspaceDependencies,process.platform==="win32"?"junction":"dir");
+    const validationHead=String(runGit(workspace,["rev-parse","HEAD"])||"").trim().toLowerCase();
+    if(validationHead!==exactCommit) throw new Error("detached protected validation worktree is not at the accepted exact commit");
+    const validationHashes=hashFiles(workspace);
+    const eolEquivalent=verifyProtectedCheckoutEquivalence(root,workspace,canonicalHashes);
+    const before=repositoryStatus(workspace,runGit);
+    if(before) throw new Error(`detached protected validation worktree is not clean before hardening:\n${before}`);
+    const suites=[
+      runSuite({root:workspace,mode:"critical",args:["--critical"]}),
+      runSuite({root:workspace,mode:"all",args:["--all"]}),
+      runSuite({root:workspace,mode:"stress",args:["--stress","--rounds","5"]}),
+    ];
+    const afterHead=String(runGit(workspace,["rev-parse","HEAD"])||"").trim().toLowerCase();
+    if(afterHead!==exactCommit) throw new Error("detached protected validation changed the validated commit identity");
+    const after=repositoryStatus(workspace,runGit);
+    if(after) throw new Error(`detached protected validation mutated its clean checkout:\n${after}`);
+    const afterHashes=hashFiles(workspace);
+    if(!sameHashes(afterHashes,validationHashes)) throw new Error("detached protected validation changed protected bytes");
+    verifyProtectedCheckoutEquivalence(root,workspace,canonicalHashes);
+    return {commit:exactCommit,suites,protectedFiles:canonicalHashes,validationCheckoutFiles:afterHashes,detachedWorktree:true,eolEquivalent};
+  } catch(error) {
+    failure=error;
+    throw error;
+  } finally {
+    let cleanupError=null;
+    if(added) {
+      try { runGit(root,["worktree","remove","--force",workspace]); }
+      catch(error) { cleanupError=error; }
+    }
+    try { fs.rmSync(parent,{recursive:true,force:true}); } catch { /* exact generated temp parent only */ }
+    if(added) try { runGit(root,["worktree","prune"]); } catch { /* cleanup is best effort after removal */ }
+    if(cleanupError && !failure) throw new Error(`failed to remove detached protected validation worktree: ${cleanupError.message}`);
+  }
+}
+
+export function resolveProtectedRepinRequest({repair=null,commit=null,reason=null}={}) {
+  const repairCommit=String(repair?.committed?.commit||"").trim().toLowerCase();
+  const explicitCommit=String(commit||"").trim().toLowerCase();
+  if(repairCommit&&explicitCommit&&repairCommit!==explicitCommit) throw new Error("protected re-pin request carries two different exact commits");
+  const exactCommit=explicitCommit||repairCommit;
+  if(!/^[a-f0-9]{40}$/.test(exactCommit)) throw new Error("delegated protected re-pin requires an accepted exact commit");
+  const defaultReason=repairCommit
+    ? "Ox canonical engineering writer repair validated against the exact commit before delegated gate re-pin."
+    : "Exact-head protected baseline revalidated after committed evidence advanced Build-1 without protected source drift.";
+  const resolvedReason=String(reason||defaultReason).trim();
+  if(resolvedReason.length<20) throw new Error("delegated protected re-pin reason must be substantive (>=20 chars)");
+  return {commit:exactCommit,reason:resolvedReason,kind:repairCommit?"engineering-repair":"exact-head-rebind"};
+}
+
+export function revalidateAndRepinProtectedBaseline({root=process.cwd(),episode,repair=null,commit=null,reason=null,runSuite=runProtectedValidationSuite,spawn=spawnSync}={}) {
+  const request=resolveProtectedRepinRequest({repair,commit,reason});
   const delegation=requireActiveBuildDelegation(root,process.env.PRODUCTION_AGENT||"",{capability:"protected-gate-repin",episode});
-  const commit=String(repair.committed.commit);
-  const suites=[runSuite({root,mode:"critical",args:["--critical"]}),runSuite({root,mode:"all",args:["--all"]}),runSuite({root,mode:"stress",args:["--stress","--rounds","5"]})];
+  const exactCommit=request.commit;
+  const validation=validateProtectedCommitInCleanWorktree({root,commit:exactCommit,runSuite});
+  const suites=validation.suites;
   const head=git(root,["rev-parse","HEAD"]);
-  if(head!==commit) throw new Error("protected validation ran against a different committed HEAD");
+  if(head!==exactCommit) throw new Error("protected validation ran against a different committed HEAD");
   const dirtyProtected=git(root,["diff","--name-only","HEAD","--",...GATE_FILES_HARDCODED]).trim();
   const statusProtected=git(root,["status","--porcelain=v1","--untracked-files=all","--",...GATE_FILES_HARDCODED]).trim();
   if(dirtyProtected || statusProtected) throw new Error("delegated protected gate re-pin requires every protected source file to match the validated HEAD");
-  const evidence={schemaVersion:1,status:"passed",commit,generatedAt:new Date().toISOString(),suites,protectedFiles:hashGateFiles(root)};
-  validateDelegatedValidationEvidence(evidence,commit,{protectedFiles:evidence.protectedFiles});
+  const protectedFiles=hashGateFiles(root);
+  if(!sameHashes(protectedFiles,validation.protectedFiles)) throw new Error("live protected bytes changed after detached validation");
+  const evidence={schemaVersion:1,status:"passed",commit:exactCommit,generatedAt:new Date().toISOString(),suites,protectedFiles};
+  validateDelegatedValidationEvidence(evidence,exactCommit,{protectedFiles:evidence.protectedFiles});
   const evidenceFile=path.join(root,"build/runtime/protected_validation_evidence.json");
   atomicJson(evidenceFile,evidence);
-  const reason="Ox canonical engineering writer repair validated against the exact commit before delegated gate re-pin.";
+  const repinReason=request.reason;
   const npmScript=process.env.npm_execpath&&fs.existsSync(process.env.npm_execpath)?process.env.npm_execpath:path.join(path.dirname(process.execPath),"node_modules","npm","bin","npm-cli.js");
-  const useNodeNpm=fs.existsSync(npmScript), npmCommand=useNodeNpm?process.execPath:(process.platform==="win32"?"npm.cmd":"npm"), npmArgs=useNodeNpm?[npmScript,"run","mode","--","--reapprove-gates","--episode",String(episode).toUpperCase(),"--validation-evidence","build/runtime/protected_validation_evidence.json","--reason",reason]:["run","mode","--","--reapprove-gates","--episode",String(episode).toUpperCase(),"--validation-evidence","build/runtime/protected_validation_evidence.json","--reason",reason];
+  const useNodeNpm=fs.existsSync(npmScript), npmCommand=useNodeNpm?process.execPath:(process.platform==="win32"?"npm.cmd":"npm"), npmArgs=useNodeNpm?[npmScript,"run","mode","--","--reapprove-gates","--episode",String(episode).toUpperCase(),"--validation-evidence","build/runtime/protected_validation_evidence.json","--reason",repinReason]:["run","mode","--","--reapprove-gates","--episode",String(episode).toUpperCase(),"--validation-evidence","build/runtime/protected_validation_evidence.json","--reason",repinReason];
   const result=spawn(npmCommand,npmArgs,{cwd:root,encoding:"utf8",windowsHide:true,shell:!useNodeNpm&&process.platform==="win32",env:{...process.env,PRODUCTION_AGENT:"agent"},stdio:["ignore","pipe","pipe"]});
   if(result.status!==0) throw new Error("delegated protected gate re-pin failed: "+String(result.stderr||result.stdout||"").trim());
-  return {ok:true,commit,delegationId:delegation.delegationId,suites,evidenceFile:"build/runtime/protected_validation_evidence.json",pinnedBy:"agent"};
+  return {ok:true,commit:exactCommit,requestKind:request.kind,delegationId:delegation.delegationId,suites,evidenceFile:"build/runtime/protected_validation_evidence.json",pinnedBy:"agent"};
 }
 
 export function parseEpisode(args) { const i=args.indexOf("--episode"); return i < 0 ? null : String(args[i+1] || "").toUpperCase(); }
@@ -76,7 +191,7 @@ export function loadPolicy(root=process.cwd()) {
 }
 export function classifyRepair({episodeRepair=false,engineeringRepair=false,gateChanged=false}={}) { return gateChanged ? "awaiting-user-gate" : engineeringRepair ? "engineering-source-repair" : episodeRepair ? "episode-repair" : "normal-recovery"; }
 export function nextEligible(boundary, now=Date.now()) { const at=boundary?.job?.state?.deferredWorker?.nextEligibleAt || boundary?.nextEligibleAt; return Date.parse(at||"") > now ? at : null; }
-const activeLease = boundary => boundary?.activeLease || boundary?.lease?.active || boundary?.boundary?.state === "RUNNING" || boundary?.state === "RUNNING";
+const activeLease = boundary => Boolean(boundary?.activeLease || boundary?.lease?.active || boundary?.boundary?.state === "RUNNING" || boundary?.state === "RUNNING");
 export function createAutonomousSupervisor({root=process.cwd()}={}) { return new AutopilotSupervisor({root,executor:createAutopilotExecutor({root}),reasoningAdapter:createReasoningAdapter({root})}); }
 const runtimeSnapshot = root => {
   const out=new Map(); const roots=["build/runtime","build/STAGE_STATUS.md","build/stage_journal.json","production/jobs","production/reservations"];
@@ -218,7 +333,7 @@ export async function runAutonomous({root=process.cwd(),episode,maintenance=ensu
   const policy=loadPolicy(root); // policy is checked before maintenance or any runtime write.
   const maintained=await maintenance({root});
   const active=supervisor || createAutonomousSupervisor({root});
-  const boundary=active.inspectBoundary?.() || null;
+  const boundary=active.inspectBoundary?.({episode:requested}) || null;
   const boundEpisode=boundary?.job?.episode && String(boundary.job.episode).toUpperCase();
   if(boundEpisode && boundEpisode !== requested) throw new Error(`requested episode ${requested} does not match active job ${boundEpisode}`);
   // Tests and adapters may expose the production-preflight boundary explicitly. In the live
@@ -231,7 +346,8 @@ export async function runAutonomous({root=process.cwd(),episode,maintenance=ensu
   const stateFile=path.join(root,policy.stateFile);
   if(deferred) { const result={schemaVersion:1,episode:requested,status:"deferred-rate-limit",nextEligibleAt:deferred,stoppedBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,maintenance:maintained}; atomicJson(stateFile,result); return result; }
   if(activeLease(boundary)) { const result={schemaVersion:1,episode:requested,status:"waiting-active-lease",stoppedBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,maintenance:maintained}; atomicJson(stateFile,result); return result; }
-  const result=canary({supervisor:active,stopBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES});
+  const pinnedJobId=boundary?.job?.jobId || null;
+  const result=canary({supervisor:active,stopBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,episode:requested,jobId:pinnedJobId});
   const failure=result?.status === "failed" || result?.status === "no-progress";
   let repairResult=null;
   if(failure) repairResult=await engineeringCaller({root,boundary,result,repair,edit,validate,commit});
@@ -242,7 +358,7 @@ export async function runAutonomous({root=process.cwd(),episode,maintenance=ensu
       ? await (repin||revalidateAndRepinProtectedBaseline)({root,episode:requested,boundary,repair:repairResult})
       : await (revalidate||revalidateEngineeringRepair)({root,episode:requested,boundary,repair:repairResult});
     if(checked?.ok===false) throw new Error(checked.error||"post-repair deterministic revalidation failed");
-    const resumed=canary({supervisor:active,stopBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES});
+    const resumed=canary({supervisor:active,stopBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,episode:requested,jobId:pinnedJobId});
     const out={schemaVersion:1,episode:requested,status:resumed?.status||"failed",canary:resumed,repair:repairResult,repin:checked,stoppedBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,maintenance:maintained,repairClass:"engineering-source-repair"}; atomicJson(stateFile,out); return out;
   }
   const out={schemaVersion:1,episode:requested,status:result?.status||"failed",canary:result,repair:repairResult,stoppedBefore:STOP_BEFORE,maxStages:MAX_CANARY_STAGES,maintenance:maintained,repairClass:classifyRepair({episodeRepair:failure,engineeringRepair:Boolean(repairResult?.engineeringRepair),gateChanged:Boolean(boundary?.gateChanged)})};

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-02T06:08:33.173Z",
+  "status": "REPAIRED_RERUN_PENDING",
+  "episodeId": "B1Q-NEWS-001",
+  "canonicalEpisode": "EP901",
+  "stage": "S03",
+  "eventId": "gha-33576424349-1-ep901",
+  "sourceSha": "d20ece3a8e9432f3db9941a54763bdab36f6a1ef",
+  "observedHead": "0ce07c8d511a24170cff25dc1589b971984422ae",
+  "observation": "Hosted qualification passed protected and stress validation, then preflight.mjs failed syntax parsing before S03.",
+  "rootCause": "A JavaScript String.replace replacement string contained literal $&, which replacement semantics expanded to the entire matched provider block and injected source into a regular-expression template.",
+  "repair": [
+    "Restore only the bounded provider-secret/preflight section.",
+    "Add a node --check regression guard to the protected Build-1 qualification campaign test."
+  ],
+  "regression": [
+    "preflight.mjs must parse under the current Node executable",
+    "fixture qualification retains strict provider-route binding",
+    "ordinary production preflight retains live provider secret checks"
+  ],
+  "nextAction": "Run the protected exact-head EP901 hosted qualification and resume canonical S03-S30 from durable state.",
+  "truthBoundary": "Dummy qualification proves integration readiness only; it is not real EP002 or PRODUCTION_PROVEN."
+}

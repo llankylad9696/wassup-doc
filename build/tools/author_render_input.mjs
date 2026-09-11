@@ -10,6 +10,7 @@ import { loadEntities } from "./lib/entity_manifest.mjs";
 import { loadRenderContract, writeRenderInput, REQUIRED_SOURCE_KINDS } from "./lib/render_input.mjs";
 import { produceRenderInput } from "./lib/render_input_producer.mjs";
 import { loadWords } from "./lib/transcript_cue.mjs";
+import { resolveQualificationItemNameAuthority } from "./build1_qualification_campaign.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
@@ -35,7 +36,7 @@ try {
     legacyDataContract: path.join(ROOT, policy.contractFile),
     storyboardFinal: path.join(ROOT, "build/storyboard/final.json"),
     storyboardCompiled: path.join(ROOT, "build/storyboard_compiled.json"),
-    transcript: resolveTranscript(ROOT, episode, { explicit: value("--transcript") }),
+    transcript: resolveTranscript(ROOT, episode, { explicit: value("--transcript") }).path,
     scriptPackage: path.join(ROOT, "scripts", episode, "beats.json"),
     mediaSelections: path.join(ROOT, value("--media-selections", "assets/history/history_manifest.json")),
     mediaGeometry: path.join(ROOT, value("--media-geometry", "build/media_geometry.json")),
@@ -51,8 +52,10 @@ try {
   const transcript = readJson(files.transcript, "canonical transcript");
   const { words: transcriptWords } = loadWords(files.transcript);
   const entities = loadEntities({ root: ROOT, episode, transcript: files.transcript });
+  const itemNameAuthority = resolveQualificationItemNameAuthority({ root: ROOT, env: process.env });
+  if (itemNameAuthority && itemNameAuthority.canonicalEpisode !== episode) throw new Error("qualification render-input identity does not match the requested canonical episode");
   const corpus = `${JSON.stringify(script)}\n${JSON.stringify(transcript)}`;
-  const doc = produceRenderInput({ episode, contract, policy, sources, storyboardFinal, storyboardCompiled, scriptBeats: script.beats, entities, mediaSelections, transcriptWords, corpus });
+  const doc = produceRenderInput({ episode, contract, policy, sources, storyboardFinal, storyboardCompiled, scriptBeats: script.beats, entities, mediaSelections, transcriptWords, corpus, itemNameAuthority });
   const output = path.resolve(ROOT, value("--out", "build/render_input.json"));
   const identity = writeRenderInput(output, doc);
   console.log(`author_render_input: wrote ${path.relative(ROOT, output).replaceAll("\\", "/")} (${identity})`);

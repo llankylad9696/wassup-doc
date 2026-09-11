@@ -12,7 +12,8 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync as _execFileSync } from "node:child_process";
-import { episodeFrom } from "./tools/lib/stage_journal.mjs";
+import { episodeFrom, currentChapters } from "./tools/lib/stage_journal.mjs";
+import { validateTranscriptEvidence } from "./tools/lib/transcript_integrity.mjs";
 const require_child = () => ({ execFileSync: _execFileSync });
 
 const R = (p) => path.join(process.cwd(), p);
@@ -73,12 +74,14 @@ export const STEPS = [
       // or was never actually reached in a real run.
       const p = R(`videos/${e}/build/transcript/audio.json`);
       if (!fs.existsSync(p)) return `missing ${p}`;
-      // freshness (2026-07-13, same fix class as gen/slice/render): a transcript that predates
-      // a re-recorded/replaced TH_Converted.mp3 is stale, not just "present". Existence alone
-      // was proven insufficient by the EP021 stale-render incident (SUITE_LESSONS.md 2026-07-13).
-      const audioP = R("assets/TH_Converted.mp3");
-      if (fs.existsSync(audioP) && fs.statSync(audioP).mtimeMs > fs.statSync(p).mtimeMs)
-        return "TH_Converted.mp3 is newer than the transcript — re-run transcribe_aai.mjs";
+      // Freshness is byte/identity authority, not filesystem timestamp authority. The shared
+      // transcript validator binds ordinary transcripts to the current intake/audio hashes and
+      // admits only the explicit, reserved Build-1 qualification fixture contract. A copied or
+      // touched-but-byte-identical audio file must not invalidate current evidence, while any
+      // source/intake byte drift still fails closed through the same validator used by recovery
+      // and structural audit.
+      const transcriptValidation = validateTranscriptEvidence(process.cwd(), e, p);
+      if (!transcriptValidation.ok) return transcriptValidation.reason;
       try {
         const t = JSON.parse(fs.readFileSync(p, "utf8"));
         if (!t.segments?.length || !t.segments[0]?.words?.length) return "transcript has no word-level data";
@@ -242,15 +245,14 @@ export const STEPS = [
       // content-based: probe each slice's real duration against the chapter window. This is
       // the property that actually matters (mtime proxies false-positive on no-op rewrites).
       const { execFileSync } = require_child();
-      // QUOTE-STYLE FIX (2026-07-20): data.mjs's CHAPTERS array is authored single-quoted
-      // (id: 'ch0_intro') but this regex hardcoded double-quotes only, so it silently matched
-      // zero entries against a perfectly valid CHAPTERS export -- gen.mjs and every other
-      // consumer import data.mjs as real JS and parse it fine; only this text-scraping check
-      // failed. Accept either quote style; the captured id/start/end values are unchanged.
-      const chMatches = [...fs.readFileSync(R("build/data.mjs"), "utf8")
-        .matchAll(/id:\s*['"](ch[^'"]+)['"],\s*start:\s*([\d.]+),\s*end:\s*([\d.]+)/g)]
-        .map(m => ({ id: m[1], start:+m[2], end:+m[3], want: +m[3] - +m[2] }));
-      if (!chMatches.length) return "cannot parse CHAPTERS from data.mjs";
+      // Generated build/data.mjs is canonical JSON, whose object keys are deliberately sorted
+      // by the serializer and therefore are not guaranteed to appear as id,start,end. Reuse the
+      // stage-journal CHAPTERS authority instead of scraping JavaScript text with another regex;
+      // it parses the generated JSON export, preserves the legacy authored-data fallback, binds
+      // the requested episode, and rejects malformed/duplicate/case-aliased chapter identities.
+      const chapterState = currentChapters(process.cwd(), e);
+      if (!chapterState.ok) return chapterState.reason;
+      const chMatches = chapterState.rows.map(c => ({ ...c, want: c.end - c.start }));
       const bad = [];
       for (const c of chMatches) {
         const iv = path.join(chRoot, c.id, sliceFile);

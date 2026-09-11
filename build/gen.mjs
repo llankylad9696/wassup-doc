@@ -6,7 +6,11 @@ import { fileURLToPath } from "node:url";
 import {verifyGateIntegrity} from "./tools/lib/gate_integrity.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./tools/lib/episode_mode.mjs";
 import { resolveTranscript, CANONICAL_BASENAME } from "./tools/lib/transcript_path.mjs";
+import { readItemStructure } from "./tools/lib/item_structure.mjs";
 import { isTransparentImageArtifact, transparentArtifactCss } from "./tools/lib/image_artifacts.mjs";
+import { resolveMediaTool } from "./tools/lib/media_tool_resolver.mjs";
+import {loadTransitionPolicy,validateTransitionAccentSchedule} from "./tools/lib/transition_policy.mjs";
+import {sha256File} from "./tools/lib/files.mjs";
 // TIMING GUARD runs (and if needed auto-snaps data.mjs to the transcript) BEFORE data.mjs is
 // loaded. data.mjs MUST be a dynamic import: Node parses a static import graph before executing
 // any module, which would capture the pre-snap file — the exact desync this guard exists to kill.
@@ -17,6 +21,11 @@ const { ITEMS, RECAP, SPECIAL, CHAPTERS, DURATION } =
 
 const __dir = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dir, "..");
+// EPISODE_ID is resolved (env or data.mjs header) and validated by guard_snap.mjs — no
+// hardcoded fallback. Resolve it before storyboard/script lineage so every renderer join uses
+// the same canonical episode identity.
+const EPISODE_ID = process.env.EPISODE_ID;
+if (!EPISODE_ID) { console.error("gen: EPISODE_ID unresolved — guard_snap should have set it"); process.exit(2); }
 // The locked storyboard is not merely a review artifact.  It is the source of the
 // item visual schedule.  Loading it here means a compile-valid plan cannot silently
 // degrade into the old single-card + one-clip generator path.
@@ -26,6 +35,16 @@ if (!fs.existsSync(STORYBOARD_FINAL)) {
   process.exit(2);
 }
 const STORYBOARD_BEATS = JSON.parse(fs.readFileSync(STORYBOARD_FINAL, "utf8")).beats || [];
+const SCRIPT_BEATS_FILE = path.join(ROOT, "scripts", EPISODE_ID, "beats.json");
+let SCRIPT_BEATS, SCRIPT_BEAT_IDS, ITEM_STRUCTURE;
+try {
+  const scriptDoc = JSON.parse(fs.readFileSync(SCRIPT_BEATS_FILE, "utf8"));
+  SCRIPT_BEATS = Array.isArray(scriptDoc) ? scriptDoc : scriptDoc.beats;
+  ITEM_STRUCTURE = readItemStructure({ beats: SCRIPT_BEATS, source: `scripts/${EPISODE_ID}/beats.json` });
+  SCRIPT_BEAT_IDS = new Set(SCRIPT_BEATS.map(beat => beat?.id).filter(Boolean));
+} catch (error) {
+  throw new Error(`gen: cannot read canonical script/item structure for ${EPISODE_ID}: ${error.message}`);
+}
 // youtube-transformative source credit: history_manifest.json's per-asset `source`/`creator`
 // fields (already written by fetch_history_media.mjs's applySelections()) are the ONLY place
 // that carries real provider identity per file -- beat.media.source in the locked storyboard
@@ -45,6 +64,16 @@ function youtubeCreditFor(assetPath) {
   const entry = HISTORY_MANIFEST_BY_FILE.get(String(assetPath).replaceAll("\\", "/"));
   if (!entry || entry.source !== "youtube") return null;
   return entry.creator || entry.attribution?.replace(/^Source:\s*/i, "") || "YouTube";
+}
+
+function canonicalItemAssetUrl(value, label = "ITEMS.img") {
+  const url = String(value || "").replaceAll("\\", "/").trim();
+  const parts = url.split("/");
+  if (!url.startsWith("assets/") || url.startsWith("assets/assets/") || url.includes("//") ||
+      parts.some(part => !part || part === "." || part === "..") || /[\u0000-\u001f\u007f'"<>]/.test(url)) {
+    throw new Error(`gen: ${label} must be one canonical repo-relative assets/... path; refusing prefix repair for ${JSON.stringify(value)}`);
+  }
+  return url;
 }
 
 // A `story` prop is an ordinary secondary image unless its own artifact metadata proves that it
@@ -198,6 +227,22 @@ function framingFor(assetPath) {
   return entry;
 }
 
+// A contained-video backdrop is emitted from a chapter/index.html, whose only shared media root
+// is the chapter-local `assets` junction. Geometry must therefore publish posterFile as an
+// assets-relative URL. Reject stale/foreign paths rather than emitting a URL that only works from
+// the repository root (for example the old build/framing_posters path).
+const POSTER_URL = /^assets\/framing_posters\/[A-Za-z0-9][A-Za-z0-9._-]*\.jpg$/i;
+function framingPosterUrl(value) {
+  const poster = String(value || "").replaceAll("\\", "/");
+  if (!POSTER_URL.test(poster)) {
+    throw new Error(`gen: invalid framing poster path ${JSON.stringify(value)} — expected assets/framing_posters/<hash>.jpg`);
+  }
+  if (!fs.existsSync(path.join(ROOT, poster))) {
+    throw new Error(`gen: framing poster is missing from the assets tree: ${poster} — re-run media geometry`);
+  }
+  return poster;
+}
+
 /**
  * Style for a full-frame media element, honouring the asset's measured framing. A contained
  * source is centred at its own aspect ratio instead of being cropped to fill.
@@ -234,7 +279,13 @@ function framedFit(assetPath) {
 function framingBackdrop({ id, asset, start, dur, track, zIndex }) {
   const geometry = framingFor(asset);
   if (!CONTAINED_FRAMINGS.has(geometry.framing)) return "";
-  const timing = `data-start="${start.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="${track}"`;
+  // The wash and its foreground media are sibling clips with identical timing. They are
+  // separate visual layers (z-index controls compositing), so they must not share a framework
+  // track: same-track overlap is a render-plan failure even when the pixels are intentionally
+  // stacked. Keep existing foreground assignments stable and reserve a disjoint high range for
+  // backdrop siblings.
+  const backdropTrack = Number(track) + 100;
+  const timing = `data-start="${start.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="${backdropTrack}"`;
   const box = `position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;z-index:${zIndex};`;
 
   if (geometry.framing === "inset-card") {
@@ -247,41 +298,35 @@ function framingBackdrop({ id, asset, start, dur, track, zIndex }) {
     return `<div id="${id}_plate" class="clip" ${timing} style="${box}background:linear-gradient(135deg,#241610,#3a2419);">` +
       `<div style="position:absolute;inset:0;box-shadow:inset 0 0 180px 70px rgba(16,9,6,.6);"></div></div>`;
   }
-  const washSrc = geometry.posterFile || asset;
+  const washSrc = geometry.posterFile ? framingPosterUrl(geometry.posterFile) : asset;
   return `<div id="${id}_wash" class="clip" ${timing} style="${box}">` +
     `<div style="position:absolute;inset:-48px;background:url('${esc(washSrc)}') center/cover no-repeat;filter:blur(26px) brightness(.5) saturate(.8);"></div>` +
     `<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,12,8,.18),rgba(20,12,8,.42));"></div></div>`;
 }
-// FLAT-BEAT-PER-ALLOCATION MODEL (2026-07-19, user-approved fix — see PIPELINE_STATE.md "S22
-// beat-consumption mismatch"). The current S12-S21 pipeline (media_census.mjs, storyboard_cycle.mjs,
-// storyboard.mjs) natively produces ONE beat per census allocation — an item's narration window is
-// therefore MANY top-level beats (item01_shot001, item01_shot002, ...), each with its own top-level
-// `media`, never `segments[]`. STORYBOARD_ITEMS used to be a Map<number, singleBeat> (last-wins on
-// key collision) written for an older one-beat-per-item-with-internal-segments convention; on the
-// current model that silently discarded every beat but the last for each item. It is now
-// Map<number, beat[]> — every beat for that item number, in chronological (already-locked) order —
-// and buildStoryboardSchedule/buildBrollChain below consume the whole array, each beat contributing
-// its own real, already-reviewed timelineStartSec/timelineEndSec rather than a synthesized
-// equal-division schedule.
-// "safeNN_" beats (this channel's independently-tested recommendation picks) are the same
-// ranked-item shape as "itemNN_" beats, just a second, later-in-episode ranked list -- offset
-// their number by 100 (safe01->101) so they occupy their own ITEMS `n` range with no collision.
+// FLAT-BEAT-PER-ALLOCATION MODEL. Current storyboard beat ids are opaque allocation identities
+// (for example source_pass_shot001_historical); item ownership lives only in exact scriptBeatId
+// lineage plus scripts/<EP>/beats.json itemGroup/displayRank. Validate every storyboard foreign key
+// against the FULL script id set first, then join item beats through the canonical item structure.
+// Valid hook/recap/outro beats remain ungrouped; missing/foreign lineage fails closed. This keeps
+// renderer item identity on the same authority used by S21/S22/S23 timing and render-input bridges.
 const STORYBOARD_ITEMS = new Map();
 for (const b of STORYBOARD_BEATS) {
-  const m = /^item(\d+)_/.exec(b.id || "") || /^safe(\d+)_/.exec(b.id || "");
-  if (!m) continue;
-  const n = /^item/.test(b.id) ? Number(m[1]) : 100 + Number(m[1]);
-  if (!STORYBOARD_ITEMS.has(n)) STORYBOARD_ITEMS.set(n, []);
-  STORYBOARD_ITEMS.get(n).push(b);
+  const scriptBeatId = typeof b?.scriptBeatId === "string" ? b.scriptBeatId.trim() : "";
+  if (!scriptBeatId || !SCRIPT_BEAT_IDS.has(scriptBeatId))
+    throw new Error(`gen: locked storyboard beat ${b?.id || "(unnamed)"} has missing or unknown scriptBeatId`);
+  const structural = ITEM_STRUCTURE.byBeatId.get(scriptBeatId);
+  if (!structural) continue;
+  if (!STORYBOARD_ITEMS.has(structural.n)) STORYBOARD_ITEMS.set(structural.n, []);
+  STORYBOARD_ITEMS.get(structural.n).push(b);
 }
 for (const beats of STORYBOARD_ITEMS.values()) beats.sort((a, b) => a.timelineStartSec - b.timelineStartSec);
 // B-roll windows must never exceed the source clip (frozen last frame + orphaned tint over
 // the TH — Webber Ep005 lesson). Probe the clip and clamp at generation time.
 import { execFileSync } from "node:child_process";
-// Never rely on a shell PATH for media integrity.  The bundled probe travels
-// with node_modules, while FFPROBE_PATH supports a deliberately supplied system
-// binary on upgraded machines.
-const FFPROBE = process.env.FFPROBE_PATH || path.join(ROOT, "node_modules", "ffprobe-static", "bin", "win32", process.arch === "ia32" ? "ia32" : "x64", "ffprobe.exe");
+// Resolve through the shared cross-platform boundary: explicit override, installed static
+// package for this OS/architecture, then PATH. Never construct a Windows package path in the
+// generator; doing so made clean Linux/Codespaces generation fail before any media planning.
+const FFPROBE = resolveMediaTool("ffprobe").path;
 const _durCache = new Map();
 function stockDur(file){
   const normalized = String(file || "").replaceAll("\\", "/");
@@ -438,10 +483,6 @@ function stockEntryType(file){ return /\.(png|jpe?g)$/i.test(file) ? "image" : "
 const IMAGE_BEAT_DUR = 8; // fixed dwell for a still Ken-Burns plate inside a b-roll chain
 const BROLL_HOLD_MAX = 7.5; // Keep a safety margin below the 8s hard cap after timeline quantization.
 
-// EPISODE_ID is resolved (env or data.mjs header) and validated by guard_snap.mjs — no
-// hardcoded fallback (the stale "EP020" default was a confirmed desync vector).
-const EPISODE_ID = process.env.EPISODE_ID;
-if (!EPISODE_ID) { console.error("gen: EPISODE_ID unresolved — guard_snap should have set it"); process.exit(2); }
 const EPISODE_MODE = resolveEpisodeMode(ROOT).mode;
 if (EPISODE_MODE === "missing") { console.error("gen: no episode source found (assets/TH.mp4 or assets/TH_Converted.mp3)"); process.exit(2); }
 const SLICE_BASENAME = sliceBasename(EPISODE_MODE);
@@ -506,6 +547,13 @@ const AP = "../../"; // asset prefix from chapters/<id>/index.html
 
 const FPS = 25;
 const Q = (t) => Math.round(t * FPS) / FPS; // quantize to frame grid
+function fitRecapLifecycle(durationSec) {
+  const frame = 1 / FPS;
+  const midpoint = Number(durationSec) / 2;
+  const maxPhaseSec = Math.floor(((midpoint - frame) * FPS) + 1e-9) / FPS;
+  if (!Number.isFinite(maxPhaseSec) || maxPhaseSec < frame) throw new Error(`gen: recap host ${durationSec}s is too short for a frame-safe visual lifecycle`);
+  return {bgRevealSec: Math.min(0.5, maxPhaseSec), fadeOutSec: Math.min(0.45, maxPhaseSec)};
+}
 // TRAIL_OUT (master §4): a card whose exit is snapped to a transcript word END gets +0.5s
 // of breathing room past the spoken word. This generator consumes absolute times from
 // data.mjs (already snapped via build/tools/snap_timestamps.mjs, which applies the trail to
@@ -679,6 +727,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
   background:var(--white);border:3px solid var(--terra);border-radius:20px;padding:30px 60px;
   box-shadow:0 16px 40px rgba(44,24,16,0.14);}
 .poll-foot{font-family:'DM Sans';font-weight:400;font-size:34px;color:var(--brownmid);margin-top:54px;}
+.card-host[data-card-id="commentq"] .poll-kick{color:var(--brown);}
+.card-host[data-card-id="commentq"] .poll-foot{color:var(--brown);}
 
 /* recap */
 .recap-bg{background:linear-gradient(135deg,var(--cream) 0%,var(--cream2) 100%);}
@@ -772,10 +822,10 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 .itemtko .tko-stat .num{font-family:'Space Grotesk';font-weight:900;font-size:150px;line-height:0.9;color:var(--white);
   -webkit-text-stroke:4px var(--brown);paint-order:stroke fill;font-variant-numeric:tabular-nums;}
 .itemtko .tko-stat .num .pre{font-size:80px;vertical-align:top;}
-.itemtko .tko-stat .num .suf{font-size:70px;vertical-align:top;color:var(--terra);}
+.itemtko .tko-stat .num .suf{font-size:70px;vertical-align:top;color:var(--butter);}
 .itemtko .tko-stat .lbl{font-family:'DM Sans';font-weight:500;font-size:30px;color:var(--cream);margin-top:14px;line-height:1.3;}
 .itemtko .tko-store{position:absolute;left:192px;bottom:200px;max-width:820px;background:var(--glass);border-radius:14px;padding:24px 32px;border-left:6px solid var(--butter);font-family:'DM Sans';font-weight:500;font-size:30px;color:var(--brown);}
-.itemtko .tko-store b{font-family:'Space Mono';font-weight:700;letter-spacing:2px;color:var(--terra);margin-right:12px;}
+.itemtko .tko-store b{font-family:'Space Mono';font-weight:700;letter-spacing:2px;color:var(--butter);margin-right:12px;}
 .itemtko .tko-src{position:absolute;left:192px;bottom:150px;font-family:'DM Sans';font-weight:400;font-size:24px;color:var(--cream);opacity:0.98;background:rgba(44,24,16,.78);padding:8px 14px;border-radius:8px;}
 .itemtko .tko-store{background:rgba(44,24,16,.78);padding:8px 14px;border-radius:8px;color:var(--cream);}
 .itemtko .tko-src .badge{font-family:'Space Mono';font-weight:700;font-size:18px;letter-spacing:3px;color:var(--butter);margin-right:10px;}
@@ -792,6 +842,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 
 // ---------- helpers to emit a card-host + collect timeline JS ----------
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+const hasRenderableItemText = value => typeof value === "string" && value.trim().length > 0;
 
 const DESIGNED_HOLD_MAX = 12; // stays comfortably under audit_layout.mjs's 14s soft-WARN; module-scope so it's initialized before any per-chapter branch (e.g. ch0_intro's hook cards) can call emitDesignedCard
 
@@ -806,11 +857,15 @@ const DESIGNED_HOLD_MAX = 12; // stays comfortably under audit_layout.mjs's 14s 
 //     the first chapter after the intro that actually contains item content (cold-open -> product
 //     review). Same-section item-to-item chapter boundaries no longer fire it.
 const FIRST_ITEMS_CHAPTER_ID = CHAPTERS.find(c => !/^ch0(_|$)/.test(c.id) && !/_intro$/.test(c.id) && !/safe.?picks/i.test(c.id))?.id;
+const TRANSITION_POLICY=loadTransitionPolicy(ROOT),TRANSITION_ACCENTS=[];
 
 export function buildChapter(ch){
   const { id, start, end } = ch;
   const dur = Q(end - start);
   const rel = (abs) => Q(Math.max(0, abs - start));
+  // Shared spacing authority: recap punctuation coalescing and the hard scheduler below must use
+  // the same immutable gap/shift values. This changes no scheduler policy.
+  const MIN_GAP = 0.35, MAX_SHIFT = 0.8;
   const hosts = [];   // html strings
   const tlines = [];  // timeline js lines
   let z = 10;
@@ -867,6 +922,11 @@ export function buildChapter(ch){
     tlines.push(`tl.set('${h.sel}',{opacity:0},${Q(h.e+h.d).toFixed(4)});`);
   }
   const A = (t)=>Q(t).toFixed(4); // absolute->rel already applied before calling
+  // Authoring-side mirror of the scheduler's mandatory chapter-stinger keep-out.  Opening
+  // qualification globals may legitimately begin at t=0; their non-stinger accents are redundant
+  // with the fixed chapter stinger there, so omit them rather than shift them or weaken the hard
+  // scheduler.  Equality at 0.95 / dur-0.95 remains legal, exactly matching the scheduler below.
+  const chapterNonStingerSfxAllowed = (t) => t >= 0.95 && t <= dur - 0.95;
 
   // ===== INTRO chapter =====
   if(isIntroChapter){
@@ -886,6 +946,14 @@ export function buildChapter(ch){
     const hookVisualFiles = hookBeats.map(b => b.media?.file).filter(Boolean).map(f => String(f).replaceAll("\\", "/"));
     const repeatedHookVisuals = hookVisualFiles.filter((file, index) => hookVisualFiles.indexOf(file) !== index);
     if (repeatedHookVisuals.length) throw new Error(`hook storyboard repeats exact visual file(s): ${[...new Set(repeatedHookVisuals)].join(", ")}`);
+    // The hook and the first branded item takeover share Track 2. The final hook beat can be raw-
+    // contiguous with ITEMS[0].announce while their independently quantized start/duration values
+    // land on opposite sides of a half-frame boundary (real EP901: hook end 7.65 -> 7.68 by
+    // Q(start)+Q(duration), first takeover 7.65 -> 7.64). Anchor the last hook duration to the
+    // takeover's own quantized successor boundary when that raw boundary is genuinely contiguous.
+    const firstItemBoundary = Math.min(...ITEMS
+      .filter(it => Number.isFinite(Number(it?.announce)) && Number(it.announce) >= start - 0.05 && Number(it.announce) < end - 0.05)
+      .map(it => Number(it.announce)));
     for (const [i, b] of hookBeats.entries()) {
       const media = b.media || {};
       const rawStart = Number(b.timelineStartSec), rawEnd = Number(b.timelineEndSec);
@@ -906,7 +974,9 @@ export function buildChapter(ch){
       // last beat) fall back to the original Q(rawEnd-rawStart).
       const nextB = hookBeats[i + 1];
       const nextContiguous = nextB && Math.abs(Number(nextB.timelineStartSec) - rawEnd) < 1e-6;
-      const hookDur = nextContiguous ? Q(rel(Number(nextB.timelineStartSec)) - hookCursor) : Q(rawEnd - rawStart);
+      const itemBoundaryContiguous = !nextB && Number.isFinite(firstItemBoundary) && Math.abs(firstItemBoundary - rawEnd) < 1e-6;
+      const hookSuccessorStart = nextContiguous ? Number(nextB.timelineStartSec) : itemBoundaryContiguous ? firstItemBoundary : null;
+      const hookDur = Number.isFinite(hookSuccessorStart) ? Q(rel(hookSuccessorStart) - hookCursor) : Q(rawEnd - rawStart);
       if (hookDur < 0.3) continue;
       const id = `hookmedia_${i}`;
       if (media.sourceType === "designed-scene") {
@@ -952,7 +1022,7 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="h1"]',{y:50,opacity:0,duration:0.7,ease:'power3.out'},${A(h.e+0.5)});`);
       tlines.push(`tl.from('${h.csel} [data-el="h2"]',{y:50,opacity:0,duration:0.7,ease:'back.out(1.4)'},${A(h.e+0.8)});`);
       tlines.push(`tl.from('${h.csel} [data-el="sub"]',{y:24,opacity:0,duration:0.6,ease:'power2.out'},${A(h.e+1.3)});`);
-      sfx(tlines, h.e+0.2, cue("transition"));
+      if (chapterNonStingerSfxAllowed(h.e+0.2)) sfx(tlines, h.e+0.2, cue("transition"));
     }
     // hook stat
     {const s=SPECIAL.hookStat; const h=host("hook", rel(s.start), Q(s.end-s.start), {l:60,t:670,w:700,h:260}, `
@@ -966,7 +1036,7 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="b"]',{opacity:0,y:10,duration:0.4},${A(h.e+0.25)});`);
       tlines.push(`tl.from('${h.csel} [data-el="l"]',{opacity:0,y:20,duration:0.5,ease:'power2.out'},${A(h.e+0.4)});`);
       tlines.push(`tl.from('${h.csel} [data-el="n"]',{opacity:0,duration:0.5},${A(h.e+0.8)});`);
-      sfx(tlines, h.e, cue("transition"));
+      if (chapterNonStingerSfxAllowed(h.e)) sfx(tlines, h.e, cue("transition"));
     }
     // intro teaser card (data-driven from SPECIAL.introTeaser)
     if(SPECIAL.introTeaser){ const it2=SPECIAL.introTeaser;
@@ -1022,7 +1092,7 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="b"]',{opacity:0,duration:0.3},${A(srcRel+0.15)});`);
       tlines.push(`tl.from('${h.csel} [data-el="o"]',{opacity:0,y:10,duration:0.4,ease:'power2.out'},${A(srcRel+0.2)});`);
       tlines.push(`tl.from('${h.csel} [data-el="d"]',{opacity:0,duration:0.4},${A(srcRel+0.35)});`);
-      sfx(tlines, srcRel, cue("reveal-stamp"));
+      if (chapterNonStingerSfxAllowed(srcRel)) sfx(tlines, srcRel, cue("reveal-stamp"));
     }
     // promises / open loops (data-driven from SPECIAL.promises.rows — no hardcoded content)
     {const s=SPECIAL.promises;
@@ -1363,10 +1433,11 @@ export function buildChapter(ch){
     // it as leaked production metadata. Every designed-scene beat is authored with a real
     // cardHeadline/cardClaim pair distinct from its narration line (see
     // build/storyboard/final.json beat.media.cardHeadline/cardClaim) -- use that intended card
-    // copy when present, falling back to the cue only for the rare beat that predates this field.
-    const bodyHtml = cardHeadline
-      ? `<div style="font-family:'Space Grotesk';font-weight:800;font-size:72px;line-height:1.1;color:var(--white);text-align:center;max-width:1500px;margin-bottom:28px;">${esc(cardHeadline)}</div>${cardClaim ? `<div style="font-family:'Space Grotesk';font-weight:500;font-size:38px;line-height:1.3;color:var(--white);opacity:.88;text-align:center;max-width:1300px;">${esc(cardClaim)}</div>` : ""}`
-      : `<div style="font-family:'Space Grotesk';font-weight:700;font-size:64px;line-height:1.15;color:var(--white);text-align:center;max-width:1500px;">${esc(cue)}</div>`;
+    // copy. A missing headline is not a compatibility case: the old raw-cue fallback is exactly
+    // how internal storyboard/review metadata reached viewer-visible HTML. Fail closed instead of
+    // manufacturing render copy from cue / visual_intent / rationale metadata.
+    if (!String(cardHeadline || "").trim()) throw new Error(`designed-scene beat ${beatId} is missing authored cardHeadline; refusing raw cue fallback`);
+    const bodyHtml = `<div style="font-family:'Space Grotesk';font-weight:800;font-size:72px;line-height:1.1;color:var(--white);text-align:center;max-width:1500px;margin-bottom:28px;">${esc(cardHeadline)}</div>${cardClaim ? `<div style="font-family:'Space Grotesk';font-weight:500;font-size:38px;line-height:1.3;color:var(--white);opacity:.88;text-align:center;max-width:1300px;">${esc(cardClaim)}</div>` : ""}`;
     // data-designed-scene="true" is the ONLY reliable signal that this card-host is a genuine
     // multi-element designed card, not a plain single image/video beat that happens to share
     // the sbmedia{n}_{i} id shape (buildStoryboardSchedule assigns that same shape to all three
@@ -1552,7 +1623,7 @@ export function buildChapter(ch){
     const winEnd = Math.min((it.exit ?? next) - 0.55, end - 0.15);
     const winStart = it.announce;
     const dur = Q(Math.max(3, winEnd - winStart));
-    const imgUrl = `assets/${it.img}`;
+    const imgUrl = canonicalItemAssetUrl(it.img, `ITEMS[${it.n}].img`);
     const hasStat = !!it.stat;
     const st = it.stat;
     const fmt = hasStat && st.fmt==="dec1" ? "dec1" : "int";
@@ -1595,6 +1666,10 @@ export function buildChapter(ch){
     const titleSize = it.name.length > 34 ? 52 : it.name.length > 24 ? 62 : 76;
     const storeText = it.store ? `STORE IT${it.store}` : "";
     const storeSize = storeText.length > 60 ? 24 : storeText.length > 45 ? 27 : 30;
+    const itemSubHtml = hasRenderableItemText(it.sub) ? `<div class="tko-sub">${esc(it.sub)}</div>` : "";
+    const itemSourceHtml = hasRenderableItemText(it.org) || hasRenderableItemText(it.orgDetail)
+      ? `<div class="tko-src" data-el="src"><span class="badge">SOURCE</span> ${[it.org, it.orgDetail].filter(hasRenderableItemText).map(esc).join(" — ")}</div>`
+      : "";
     const h=host(`tko${it.n}`, rel(winStart), holdA, {l:0,t:0,w:1920,h:1080}, `
       <div class="card" data-card-id="tko${it.n}"><div class="itemtko full clipwipe" data-el="bg">
         <div class="tko-wash"></div>
@@ -1603,15 +1678,13 @@ export function buildChapter(ch){
         <div class="tko-name" data-el="name">
           ${it.logo ? `<img class="tko-logo" src="assets/${esc(it.logo)}" alt="">` : ""}
           <div class="tko-title" style="font-size:${titleSize}px">${esc(it.name)}</div>
-          <div class="tko-sub">${esc(it.sub)}</div>
+          ${itemSubHtml}
         </div>
         ${hasStat ? `<div class="tko-stat" data-el="stat">
           <div class="num"><span class="pre">${esc(st.prefix||"")}</span><span data-el="statn">0</span><span class="suf">${esc(st.suffix||"")}</span></div>
           <div class="lbl">${esc(st.label)}</div>
         </div>` : it.store ? `<div class="tko-store" data-el="store" style="font-size:${storeSize}px"><b>STORE IT</b>${esc(it.store)}</div>` : ""}
-        <div class="tko-src" data-el="src">
-          <span class="badge">SOURCE</span> ${esc(it.org)} — ${esc(it.orgDetail)}
-        </div>
+        ${itemSourceHtml}
       </div></div>`);
     // BUG FIX (correction pass 2026-07-11): this block never animated the host's own opacity
     // from 0→1 — only a fade-OUT existed. The host's inline style starts at opacity:0 (see
@@ -1732,7 +1805,7 @@ export function buildChapter(ch){
     const storeDur = hasStore ? Math.min(zbSlotDur, 5) : 0;
 
     // Product hero — Zone A (image) + Zone B (plate, timed slot)
-    {const imgUrl = `assets/${it.img}`;
+    {const imgUrl = canonicalItemAssetUrl(it.img, `ITEMS[${it.n}].img`);
      // When fullStat takeover is used, phero must exit before the stat starts (TAKEOVER OVERLAP gate)
      // Cap non-fullStat phero at 55s so section cards / primaryBroll have unclaimed windows
      const phVis = it.fullStat
@@ -1817,7 +1890,7 @@ export function buildChapter(ch){
       const ph2Start = storeStart + storeDur + 0.3;
       const ph2Dur = Q(Math.max(0, next - ph2Start - 0.5));
       if(ph2Dur >= 2){
-        const imgUrl2 = `assets/${it.img}`;
+        const imgUrl2 = canonicalItemAssetUrl(it.img, `ITEMS[${it.n}].img`);
         const h=host(`ph${it.n}b`, rel(ph2Start), ph2Dur, {l:0,t:0,w:900,h:1080}, `
         <div class="card" data-card-id="ph${it.n}b"><div class="phero" data-el="ph">
           <div class="pno">${it.displayRank}</div>
@@ -1901,7 +1974,7 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="k"]',{y:-16,opacity:0,duration:0.4},${A(h.e+0.4)});`);
       tlines.push(`tl.from('${h.csel} [data-el="q"]',{y:30,opacity:0,duration:0.6,ease:'power3.out'},${A(h.e+0.55)});`);
       tlines.push(`tl.from('${h.csel} [data-el="f"]',{opacity:0,duration:0.5},${A(h.e+1.2)});`);
-    },"soft-whoosh");
+    });
   }
   // mid-roll like CTA — centered 960×200 card (not full-frame, avoids takeover-overlap gate
   // ON ITS OWN, but a full-screen itemTakeover covering the whole item window now still
@@ -2017,18 +2090,39 @@ export function buildChapter(ch){
      </div></div>`;
      const h=host("recap", rel(recapStart), Q(recapEnd-recapStart-0.15), {l:0,t:0,w:1920,h:1080}, `
        <div class="card" data-card-id="recap"><div class="recap-bg full clipwipe" data-el="bg"></div>${inner}</div>`);
+     const recapLifecycle=fitRecapLifecycle(h.d);
      tlines.push(`tl.set('${h.sel}',{opacity:1},${h.e.toFixed(4)});`);
-     tlines.push(`tl.fromTo('${h.csel} [data-el="bg"]',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:0.5,ease:'power2.inOut'},${h.e.toFixed(4)});`);
+     tlines.push(`tl.fromTo('${h.csel} [data-el="bg"]',{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:${recapLifecycle.bgRevealSec},ease:'power2.inOut'},${h.e.toFixed(4)});`);
      tlines.push(`tl.from('${h.csel} [data-el="t"]',{y:20,opacity:0,duration:0.5,ease:'power2.out'},${A(h.e+0.3)});`);
-     RECAP.forEach((r,i)=>{ const at=rel(r.t);
+     const recapRevealTimes = RECAP.map(r => rel(r.t));
+     RECAP.forEach((r,i)=>{ const at=recapRevealTimes[i];
        // Shortened from 0.35s (2026-07-20): a default-sampled contrast check timestamp can land
        // mid-fade on whichever recap-item is currently animating in; a shorter window reduces how
        // much of the reveal is spent at partial opacity for any future episode's sample points.
        tlines.push(`tl.fromTo('${h.csel} [data-el="ri${i}"]',{x:-20,opacity:0},{x:0,opacity:1,duration:0.22,ease:'back.out(1.4)'},${A(at)});`);
-       sfx(tlines, at, cue("reveal-stamp"));
      });
-     const out=Q(h.e+h.d-0.45);
-     tlines.push(`tl.to('${h.sel}',{opacity:0,duration:0.45,ease:'power2.in'},${out.toFixed(4)});`);
+     // Rapid recap rows are one semantic burst. Scan the original ordered Q25 timestamps directly:
+     // a keep-out rejection terminates the current dense run and emits nothing, so a later eligible
+     // timestamp starts a fresh run rather than being connected across an erased rejected entry.
+     // Only consecutive eligible timestamps with delta < MIN_GAP coalesce. Every retained run head
+     // keeps the owned reveal-stamp role and is explicitly priority 1; visual timing never moves.
+     const coalesceRapidRecapPunctuation = times => {
+       const heads = [];
+       let previousEligible = null;
+       for (const at of times) {
+         if (!chapterNonStingerSfxAllowed(at)) {
+           previousEligible = null;
+           continue;
+         }
+         if (previousEligible == null || at - previousEligible >= MIN_GAP) heads.push(at);
+         previousEligible = at;
+       }
+       return heads;
+     };
+     const coalescedRecapPunctuation = coalesceRapidRecapPunctuation(recapRevealTimes);
+     coalescedRecapPunctuation.forEach(at => sfx(tlines, at, cue("reveal-stamp"), 1));
+     const out=Q(h.e+h.d-recapLifecycle.fadeOutSec);
+     tlines.push(`tl.to('${h.sel}',{opacity:0,duration:${recapLifecycle.fadeOutSec},ease:'power2.in'},${out.toFixed(4)});`);
      tlines.push(`tl.set('${h.sel}',{opacity:0},${Q(h.e+h.d).toFixed(4)});`);
     }
     // poll2
@@ -2040,7 +2134,7 @@ export function buildChapter(ch){
       tlines.push(`tl.from('${h.csel} [data-el="k"]',{y:-16,opacity:0,duration:0.4},${A(h.e+0.4)});`);
       tlines.push(`tl.from('${h.csel} [data-el="q"]',{y:30,opacity:0,duration:0.6,ease:'power3.out'},${A(h.e+0.6)});`);
       tlines.push(`tl.from('${h.csel} [data-el="f"]',{opacity:0,duration:0.5},${A(h.e+1.2)});`);
-    },"soft-whoosh");}
+    });}
     // outro
     {const s=SPECIAL.outro; const inner=`<div class="full outro-wrap"><div>
       <div class="outro-line" data-el="l">${esc(s.line)}</div>
@@ -2052,7 +2146,7 @@ export function buildChapter(ch){
     tlines.push(`tl.from('${h.csel} [data-el="l"]',{y:30,opacity:0,duration:0.8,ease:'power3.out'},${A(h.e+0.5)});`);
     tlines.push(`tl.fromTo('${h.csel} [data-el="r"]',{scaleX:0},{scaleX:1,duration:0.6,ease:'power2.out'},${A(h.e+1.1)});`);
     tlines.push(`tl.from('${h.csel} [data-el="m"]',{opacity:0,x:20,duration:0.8,ease:'power2.out'},${A(h.e+1.3)});`);
-    sfx(tlines, h.e+0.3, cue("transition"));
+    if (chapterNonStingerSfxAllowed(h.e+0.3)) sfx(tlines, h.e+0.3, cue("transition"));
     }
   }
 
@@ -2109,8 +2203,8 @@ export function buildChapter(ch){
   // shift this format has -- cold-open into the first item-review chapter -- not every chapter
   // head (2026-07-21 fix: firing it on every ch1/ch2/ch3... boundary was 6 firings for EP001
   // alone, none of them a real scene shift beyond the first; see FIRST_ITEMS_CHAPTER_ID above).
-  if (isSafePicksChapter) accentLightLeak(tlines, 0.05);
-  else if (isFirstItemsChapter) accentRadialBlur(tlines, 0.05);
+  if (isSafePicksChapter) { accentLightLeak(tlines, 0.05); TRANSITION_ACCENTS.push({family:"light-leak-accent",atSeconds:start+0.05}); }
+  else if (isFirstItemsChapter) { accentRadialBlur(tlines, 0.05); TRANSITION_ACCENTS.push({family:"radial-zoom-blur",atSeconds:start+0.05}); }
   // Tail position must account for the REAL sfx file duration, not a fixed 0.45s offset tuned
   // for the old short "whoosh-short" stinger sound. soft-whoosh.mp3 is 2.0s -- starting it at
   // dur-0.45 played its full length ~1.58s past every chapter's end (universal OVERRUN failure,
@@ -2130,7 +2224,6 @@ export function buildChapter(ch){
   //      fails so the authored cue plan is corrected rather than silently losing an element.
   //   3. STINGER KEEP-OUT: no non-stinger SFX inside the head [0, 0.95] or tail
   //      [dur-0.95, dur] wash windows.
-  const MIN_GAP = 0.35, MAX_SHIFT = 0.8;
   const byPrio = SFX_CLIPS.slice().sort((a,b)=> (b.prio-a.prio) || (a.t-b.t));
   const accepted = [];
   const clashes = (t)=> accepted.some(x=>Math.abs(x.t-t)<MIN_GAP);
@@ -2268,7 +2361,8 @@ function accentLightLeak(tlines, absRel){
 
 // ---- run ----
 const manifest=[];
-for(const ch of CHAPTERS){ manifest.push(buildChapter(ch)); }
+for(const ch of CHAPTERS){ const row=buildChapter(ch), indexFile=path.join(OUT,row.file); manifest.push({...row,outputSha256:sha256File(indexFile)}); }
+validateTransitionAccentSchedule({events:TRANSITION_ACCENTS,durationSeconds:DURATION,policy:TRANSITION_POLICY});
 fs.writeFileSync(path.join(OUT,"manifest.json"), JSON.stringify(manifest,null,2));
 fs.writeFileSync(path.join(ROOT,"build","render_plan.json"), JSON.stringify({
   episode: EPISODE_ID,

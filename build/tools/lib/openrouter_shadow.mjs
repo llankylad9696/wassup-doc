@@ -11,15 +11,25 @@ import {requestJson} from "./http.mjs";
 import {loadEnv, credential} from "./env.mjs";
 import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
 import {analysisIdentity, runAnalysis} from "./analysis_envelope.mjs";
+import {providerBackoffSnapshot, recordProviderBackoff, reserveProviderRequestBudget} from "./provider_rate_limits.mjs";
 
 export const OPENROUTER_SHADOW_PROVIDER = "openrouter";
-export const OPENROUTER_SHADOW_MODEL = "google/gemma-3-27b-it:free";
+export const OPENROUTER_SHADOW_MODEL = "google/gemma-4-31b-it:free";
 export const OPENROUTER_SHADOW_CONTRACT = "openrouter-free-multimodal-shadow-v1";
 export const OPENROUTER_SHADOW_PURPOSE = "candidate-review-shadow";
 export const OPENROUTER_SHADOW_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
 export const OPENROUTER_SHADOW_MAX_CASES = 20;
 export const OPENROUTER_SHADOW_MAX_MEDIA = 8;
 export const OPENROUTER_SHADOW_MAX_MEDIA_BYTES = 8 * 1024 * 1024;
+// OpenRouter's documented free-plan ceiling as of 2026-09-02. This is intentionally conservative:
+// account metadata is not treated as an unlimited/positive allowance unless a future adapter can
+// bind stronger explicit account-specific evidence. Failed provider requests can count, so each
+// admitted network boundary is durably reserved before transmission.
+export const OPENROUTER_SHADOW_REQUEST_BUDGET = Object.freeze([
+  Object.freeze({kind: "requests-minute", limit: 20, windowMs: 60_000}),
+  Object.freeze({kind: "requests-day", limit: 50, windowMs: 24 * 60 * 60 * 1000}),
+]);
+const OPENROUTER_SHADOW_RATE_ENDPOINT = "chat-completions";
 
 const IMAGE_MIME = /^image\/(?:jpeg|png|webp|gif)$/i;
 const text = value => String(value ?? "").trim();
@@ -30,7 +40,7 @@ function sha256(value) {
 
 function envValue(root, name) {
   const env = {...loadEnv(root), ...process.env};
-  return credential(env, name);
+  return credential(env, name, {caseInsensitive: true});
 }
 
 function numericHeader(value) {
@@ -38,19 +48,19 @@ function numericHeader(value) {
   return Number.isFinite(number) && number >= 0 ? number : null;
 }
 
-function retryAfterMs(value) {
+function retryAfterHeaderMs(value, now = Date.now()) {
   if (value == null || value === "") return null;
   const seconds = Number(value);
   if (Number.isFinite(seconds)) return Math.max(0, Math.round(seconds * 1000));
   const timestamp = Date.parse(String(value));
-  return Number.isFinite(timestamp) ? Math.max(0, timestamp - Date.now()) : null;
+  return Number.isFinite(timestamp) ? Math.max(0, timestamp - now) : null;
 }
 
 function quotaTelemetry(source = null, {error = null, usage = null} = {}) {
   // requestJson intentionally returns parsed JSON rather than response headers. Keep this
   // telemetry explicit instead of guessing a free-tier limit or claiming quota remaining.
   const headers = source?.headers || source?.rateLimit || source?.rate_limit || {};
-  const retry = retryAfterMs(headers["retry-after"] ?? headers.retryAfter ?? source?.retryAfter);
+  const retry = retryAfterHeaderMs(headers["retry-after"] ?? headers.retryAfter ?? source?.retryAfter);
   return {
     provider: OPENROUTER_SHADOW_PROVIDER,
     limit: numericHeader(headers["x-ratelimit-limit"] ?? headers.limit),
@@ -61,6 +71,7 @@ function quotaTelemetry(source = null, {error = null, usage = null} = {}) {
       promptTokens: Number.isFinite(Number(usage.prompt_tokens)) ? Number(usage.prompt_tokens) : null,
       completionTokens: Number.isFinite(Number(usage.completion_tokens)) ? Number(usage.completion_tokens) : null,
       totalTokens: Number.isFinite(Number(usage.total_tokens)) ? Number(usage.total_tokens) : null,
+      costUsd: Number.isFinite(Number(usage.cost)) ? Number(usage.cost) : null,
     } : null,
     source: headers && Object.keys(headers).length ? "provider-response" : "not-returned-by-request-client",
     errorClass: error?.classification || null,
@@ -70,26 +81,36 @@ function quotaTelemetry(source = null, {error = null, usage = null} = {}) {
 function classifyError(error) {
   const status = Number(error?.status || error?.cause?.status || 0);
   const message = text(error?.message || error);
-  if (error?.code === "OPENROUTER_CREDENTIAL_MISSING") return "credential-missing";
-  if (error?.code === "OPENROUTER_TRANSMISSION_AUTHORIZATION_REQUIRED") return "transmission-authorization-required";
-  if (error?.code === "OPENROUTER_CONCURRENCY_CAP" || /concurrency.*cap/i.test(message)) return "concurrency-cap";
+  const code = text(error?.code || error?.classification);
+  if (code === "OPENROUTER_CREDENTIAL_MISSING") return "credential-missing";
+  if (code === "OPENROUTER_TRANSMISSION_AUTHORIZATION_REQUIRED") return "transmission-authorization-required";
+  if (code === "OPENROUTER_PROVIDER_CIRCUIT") return "provider-circuit-active";
+  if (code === "OPENROUTER_LOCAL_REQUEST_BUDGET") return "local-request-budget-exhausted";
+  if (code === "OPENROUTER_CONCURRENCY_CAP" || /concurrency.*cap/i.test(message)) return "concurrency-cap";
   if (status === 401 || status === 403 || /^\s*(?:401|403)\b/.test(message) || /unauthori[sz]|invalid.*key|authentication/i.test(message)) return "auth-failed";
   if (status === 402 || /credit|payment|billing/i.test(message)) return "credit-exhausted";
   if (status === 429 || /^\s*429\b/.test(message) || /rate.?limit|quota|too many requests/i.test(message)) return "rate-limit";
   if (status === 408 || status === 425 || status >= 500 || /timeout|fetch failed|socket|network/i.test(message)) return "provider-unavailable";
   if (status === 413 || /too large|payload/i.test(message)) return "payload-too-large";
+  if (/unknown_model|no endpoints found that can handle the requested parameters|no eligible (?:provider|endpoint)|provider routing/i.test(message)) return "route-ineligible";
   if (status >= 400) return "request-invalid";
   return "provider-error";
 }
 
-function deferTelemetry(classification, error, now = Date.now()) {
-  const retry = retryAfterMs(error?.retryAfterMs);
+function deferTelemetry(classification, error, now = Date.now(), eligibleAt = null) {
+  const persistedAt = Date.parse(String(eligibleAt || ""));
+  const hintedMs = Number(error?.retryAfterMs ?? error?.cause?.retryAfterMs);
+  const retry = Number.isFinite(hintedMs)
+    ? Math.max(0, hintedMs)
+    : retryAfterHeaderMs(error?.headers?.["retry-after"] ?? error?.retryAfter, now);
   const bounded = retry == null ? null : Math.min(Math.max(retry, 1_000), 24 * 60 * 60 * 1000);
+  const boundedAt = bounded == null ? null : now + bounded;
+  const effectiveAt = Number.isFinite(persistedAt) ? Math.max(persistedAt, boundedAt || 0) : boundedAt;
   return {
     status: "deferred",
     classification,
-    eligibleAt: bounded == null ? null : new Date(now + bounded).toISOString(),
-    retryAfterMs: bounded,
+    eligibleAt: effectiveAt ? new Date(effectiveAt).toISOString() : null,
+    retryAfterMs: effectiveAt ? Math.max(0, effectiveAt - now) : null,
   };
 }
 
@@ -198,25 +219,76 @@ export async function runOpenRouterShadowAnalysis({
     const classification = classifyError(error);
     return {...base, ok: false, status: "deferred", errorClass: classification, error: error.message, quota: quotaTelemetry(null, {error: {classification}}), defer: deferTelemetry(classification, error, now)};
   }
+  const backoff = providerBackoffSnapshot(root, {
+    provider: OPENROUTER_SHADOW_PROVIDER,
+    model,
+    endpoint: OPENROUTER_SHADOW_RATE_ENDPOINT,
+    nowMs: now,
+  });
+  if (backoff.modelCooling || backoff.providerCooling) {
+    const eligibleAt = backoff.nextEligibleAt || backoff.modelEligibleAt || backoff.providerEligibleAt || null;
+    return {
+      ...base,
+      ok: false,
+      status: "deferred",
+      errorClass: "provider-circuit-active",
+      error: "OpenRouter shadow lane is cooling after an observed provider rate limit",
+      quota: quotaTelemetry(null, {error: {classification: "provider-circuit-active"}}),
+      defer: {status: "deferred", classification: "provider-circuit-active", eligibleAt, retryAfterMs: eligibleAt ? Math.max(0, Date.parse(eligibleAt) - now) : null},
+    };
+  }
   if (activeCalls >= 1) {
     const error = Object.assign(new Error("OpenRouter shadow lane concurrency is capped at one in-flight request"), {code: "OPENROUTER_CONCURRENCY_CAP"});
     const classification = classifyError(error);
     return {...base, ok: false, status: "deferred", errorClass: classification, error: error.message, quota: quotaTelemetry(null, {error: {classification}}), defer: deferTelemetry(classification, error, now)};
   }
+  let observedBackoff = null;
+  let localBudget = null;
   const invoke = async () => {
     if (activeCalls >= 1) throw Object.assign(new Error("OpenRouter shadow lane concurrency is capped at one in-flight request"), {code: "OPENROUTER_CONCURRENCY_CAP"});
+    localBudget = reserveProviderRequestBudget(root, {
+      provider: OPENROUTER_SHADOW_PROVIDER,
+      endpoint: OPENROUTER_SHADOW_RATE_ENDPOINT,
+      scope: "account-provider",
+      windows: OPENROUTER_SHADOW_REQUEST_BUDGET,
+      nowMs: now,
+      source: "openrouter-documented-free-plan-conservative",
+    });
+    if (!localBudget.acquired) {
+      throw Object.assign(new Error("OpenRouter shadow local request budget is exhausted"), {code: "OPENROUTER_LOCAL_REQUEST_BUDGET"});
+    }
     activeCalls += 1;
     try {
       const content = [{type: "text", text: text(prompt)}, ...prepared.map(item => ({type: "image_url", image_url: {url: `data:${item.mimeType};base64,${item.base64}`}}))];
-      const response = await requestJsonImpl(OPENROUTER_SHADOW_ENDPOINT, {
-        method: "POST",
-        headers: {authorization: `Bearer ${key}`, "content-type": "application/json", "x-title": "Wassup Doc shadow assist"},
-        body: JSON.stringify({model, messages: [{role: "user", content}], temperature: 0, max_tokens: Math.max(1, Number(maxTokens) || 800), response_format: {type: "json_object"}}),
-      }, timeoutMs, 1);
+      let response;
+      try {
+        response = await requestJsonImpl(OPENROUTER_SHADOW_ENDPOINT, {
+          method: "POST",
+          headers: {authorization: `Bearer ${key}`, "content-type": "application/json", "x-title": "Wassup Doc shadow assist"},
+          body: JSON.stringify({model, messages: [{role: "user", content}], temperature: 0, max_tokens: Math.max(1, Number(maxTokens) || 800), response_format: {type: "json_object"}, usage: {include: true}}),
+        }, timeoutMs, 1);
+      } catch (error) {
+        const classification = classifyError(error);
+        if (classification === "rate-limit") {
+          observedBackoff = recordProviderBackoff(root, {
+            provider: OPENROUTER_SHADOW_PROVIDER,
+            model,
+            endpoint: OPENROUTER_SHADOW_RATE_ENDPOINT,
+            scope: "account-model-variant",
+            classification: "rate-limit",
+            status: Number(error?.status || error?.cause?.status || 429),
+            retryAfterMs: Number(error?.retryAfterMs || error?.cause?.retryAfterMs || 0),
+            observedAt: new Date(now).toISOString(),
+            nowMs: now,
+            source: "openrouter-shadow-provider-response",
+          });
+        }
+        throw error;
+      }
       const responseText = parseContent(response);
       if (!responseText) throw Object.assign(new Error("OpenRouter shadow response contained no content"), {code: "OPENROUTER_RESPONSE_INVALID"});
       const usage = response?.usage || null;
-      return {observation: assertNoEvidenceClaims(parseStructured(responseText) || {text: responseText}), usage, actualModel: text(response?.model) || model, requestId: text(response?.id), quota: quotaTelemetry(response, {usage})};
+      return {observation: assertNoEvidenceClaims(parseStructured(responseText) || {text: responseText}), usage, actualModel: text(response?.model) || model, requestId: text(response?.id), actualCostUsd: Number.isFinite(Number(usage?.cost)) ? Number(usage.cost) : null, quota: {...quotaTelemetry(response, {usage}), localBudget}};
     } finally { activeCalls = Math.max(0, activeCalls - 1); }
   };
   const envelope = await runAnalysis({
@@ -229,10 +301,13 @@ export async function runOpenRouterShadowAnalysis({
   });
   if (envelope.ok) {
     const value = envelope.value || {};
-    return {...base, ...envelope, status: envelope.status, value: assertNoEvidenceClaims(value.observation || value), actualModel: value.actualModel || model, requestId: value.requestId || "", usage: value.usage || null, quota: value.quota || quotaTelemetry(null), defer: null};
+    return {...base, ...envelope, status: envelope.status, value: assertNoEvidenceClaims(value.observation || value), actualModel: value.actualModel || model, requestId: value.requestId || "", usage: value.usage || null, actualCostUsd: value.actualCostUsd ?? null, costKnown: value.actualCostUsd != null, quota: value.quota || {...quotaTelemetry(null), localBudget}, defer: null};
   }
   const classification = classifyError(envelope.error || {});
-  return {...base, ...envelope, status: envelope.status === "unavailable" ? "unavailable" : envelope.status, ok: false, errorClass: classification, quota: quotaTelemetry(null, {error: {classification}}), defer: ["rate-limit", "provider-unavailable", "credit-exhausted"].includes(classification) ? deferTelemetry(classification, envelope.error, now) : null};
+  const persistedEligibleAt = classification === "rate-limit"
+    ? observedBackoff?.providerEligibleAt || observedBackoff?.modelEligibleAt || null
+    : classification === "local-request-budget-exhausted" ? localBudget?.eligibleAt || null : null;
+  return {...base, ...envelope, status: classification === "local-request-budget-exhausted" ? "deferred" : classification === "route-ineligible" ? "unavailable" : envelope.status === "unavailable" ? "unavailable" : envelope.status, ok: false, errorClass: classification, quota: {...quotaTelemetry(null, {error: {classification}}), localBudget}, defer: ["rate-limit", "provider-unavailable", "credit-exhausted", "local-request-budget-exhausted"].includes(classification) ? deferTelemetry(classification, envelope.error, now, persistedEligibleAt) : null};
 }
 
 /**

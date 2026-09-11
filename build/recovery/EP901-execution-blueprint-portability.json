@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "kind": "qualification-recovery-packet",
+  "episodeId": "B1Q-NEWS-001",
+  "canonicalEpisode": "EP901",
+  "failureClass": "qualification-fixture-episode-portability",
+  "sourceHead": "60012978c7d94b4e7c092299cb7c3e0452868d1b",
+  "consumedEventIds": [
+    "gha-33564565010-1-ep901",
+    "gha-33564669151-1-ep901",
+    "gha-33565199470-1-ep901"
+  ],
+  "latestRunId": "33565199470",
+  "observedFailure": "Critical hardening rejected hardcoded production/canary episode literals in the new qualification runner, seeder, and regression fixture.",
+  "rootCause": "New Build-1 qualification tooling embedded concrete episode tokens in prose and test fixtures, violating the execution-blueprint portability gate before EP901 seeding could begin.",
+  "repair": "Remove production-episode names from qualification truth-boundary prose and construct the test-only canonical episode fixture without a repository-scanned hardcoded episode token. Keep the portability validator unchanged.",
+  "regression": [
+    "node build/tools/test_execution_blueprint.mjs",
+    "node build/tools/test_build1_qualification_campaign.mjs",
+    "node build/tools/verify_project_hardening.mjs --critical"
+  ],
+  "eventRelay": {
+    "status": "HEALTHY",
+    "appendOnly": true,
+    "replayKey": "eventId",
+    "pendingAfterThisPacket": 0
+  },
+  "nextAction": "Run exact-head focused and critical validation, then rerun the hosted EP901 qualification workflow and consume the next terminal event.",
+  "status": "REPAIR_COMMITTED_RERUN_REQUESTED",
+  "updatedAt": "2026-09-02T00:09:09.530Z",
+  "truthBoundary": "Dummy integration-readiness qualification only; not real production evidence."
+}

@@ -30,6 +30,26 @@ assert.deepEqual(registry.pipeline.expectedStageRange, [1, 30]);
 assert.equal(registry.pipeline.executionMapIsAuthority, true);
 assert.equal(registry.pipeline.offlineContractState, "TESTED");
 assert.equal(registry.pipeline.fullEpisodeProductionState, "NOT_YET_PROVEN", "offline tests must not be mislabeled as a completed real S01-S30 episode");
+assert.deepEqual(registry.pipeline.requiredProofBeforeProductionProven, {
+  completeEpisodes: 1,
+  episode: "EP002",
+  channel: "Grocery Verdict",
+  exactProtectedEngineRequired: true,
+  manualStateEdits: 0,
+  normalSourceEdits: 0,
+  unboundedRetries: 0,
+  falseCompletion: 0,
+  acceptedProgressRegression: 0,
+}, "final real threshold must remain Grocery Verdict EP002 on the exact protected engine with zero integrity exceptions");
+assert.deepEqual(registry.pipeline.promotionGate, {
+  command: "npm run goal:status",
+  requiredRow: "real-ep002-s0-s30",
+  evidenceRoot: "production/completed",
+  prospectiveEvidenceRequired: true,
+  syntheticQualificationAccepted: false,
+  mutatesLifecycleState: false,
+}, "final real gate must remain Grocery Verdict EP002-specific, prospective, synthetic-excluding, and observational");
+assert.equal(pkg.scripts?.["goal:status"], "node build/tools/build1_goal_completion_gate.mjs", "final real proof row must be package-reachable through the protected whole-goal evaluator");
 assert.equal(registry.capabilities["semantic-frame-qa-s27"].state, "TESTED", "S27 semantic QA is implemented/tested, not a deferred capability");
 
 // Portability foundations that are already code-backed must not be mislabeled as the future
@@ -38,8 +58,26 @@ assert.equal(registry.capabilities["semantic-frame-qa-s27"].state, "TESTED", "S2
 for (const id of ["domain-strategy-dispatch", "resolved-creative-contract", "style-profile-registry", "multilingual-language-routing", "spatial-visual-policy", "cross-context-portability"]) {
   assert.equal(registry.capabilities[id].state, "TESTED", `${id} is an installed/tested V1 foundation, not a merely declared future idea`);
 }
-assert.equal(registry.capabilities["adaptive-creative-director"].state, "DECLARED");
+assert.equal(registry.capabilities["cross-context-portability"].activation, "QUALIFICATION_ONLY_EP901_EP905", "generic multi-context portability must remain qualification-only rather than becoming another real-channel gate");
+assert.equal(registry.capabilities["cross-context-portability"].productionProven, false);
+assert.equal(registry.capabilities["profilepack-new-channel-bootstrap"].state, "TESTED");
+assert.equal(registry.capabilities["profilepack-new-channel-bootstrap"].activation, "GENERIC_MECHANISM_TESTED");
+assert.match(registry.capabilities["profilepack-new-channel-bootstrap"].note, /does not require a new real channel/i);
+assert.equal(registry.capabilities["channel-performance-learning"].state, "TESTED");
+assert.equal(registry.capabilities["channel-performance-learning"].activation, "REAL_ANALYTICS_INPUT_ACCEPTANCE_REQUIRED");
+assert.equal(registry.capabilities["adaptive-creative-director"].state, "TESTED");
 assert.equal(registry.capabilities["adaptive-creative-director"].activation, "POST_V1_MEASURED_CANARY_GATED");
+assert.equal(registry.capabilities["operator-control-backend"].state, "TESTED");
+assert.equal(registry.capabilities["operator-control-backend"].activation, "GROCERY_EP002_EXACT_ENGINE_GATED");
+assert.match(registry.capabilities["operator-control-backend"].note, /Grocery Verdict EP002.*exact current protected engine/i);
+assert.equal(registry.capabilities["operator-read-model-ui"].state, "TESTED", "operator UI contract is implemented/tested but live adoption remains a separate acceptance condition");
+assert.equal(registry.capabilities["operator-read-model-ui"].activation, "DETERMINISTIC_HEADLESS_BROWSER_ACCEPTANCE_REQUIRED");
+assert.equal(registry.capabilities["operator-read-model-ui"].productionProven, false, "unit/UI contract tests may never self-promote the operator surface");
+assert.equal(registry.capabilities["multi-channel-workspace-management"].state, "DECLARED", "a profile/channel registry must not pre-empt the current per-project channel boundary");
+assert.equal(registry.capabilities["multi-channel-workspace-management"].activation, "MEASURED_CONCURRENT_CHANNEL_NEED_REQUIRED");
+for (const script of ["operator:state","operator:command","operator:ui","operator:ui:adoption","operator:ui:accept","profilepack:validate","profilepack:init","profilepack:verify","profilepack:canary","profilepack:accept","profilepack:accept:verify","performance:ingest","performance:reduce","performance:decision","performance:accept:status","performance:accept","performance:accept:verify","test:phase2-backend","test:phase2-acceptance","test:operator-ui","test:operator-ui-acceptance"]) {
+  assert.ok(pkg.scripts?.[script], `${script} must be package-reachable`);
+}
 for (const id of ["transition-policy", "audio-event-policy", "narrative-intelligence-policy", "presenter-mode-policy"]) {
   assert.equal(registry.capabilities[id].state, "IMPLEMENTED", `${id} must be tracked truthfully as installed contract data until a production consumer proves more`);
   assert.equal(registry.capabilities[id].productionProven, false);
@@ -74,7 +112,11 @@ assert.match(migration, /TwelveLabs is \*\*not a current production route\*\*/i,
 assert.doesNotMatch(migration, /wired as tier-2 arbitration/i, "stale TwelveLabs production-wired wording must not return");
 
 const afterV1 = read("AFTER_AUTONOMY_V1.md");
-assert.match(afterV1, /Nothing here is in flight/i, "post-V1 roadmap must keep adoption-gated work out of the current production release");
+assert.match(afterV1, /explicitly activated the\s+smallest operator UI, reusable ProfilePack canary\/mechanism contract and channel performance-learning loop/i, "post-V1 roadmap must record the user's explicit Phase-2 whole-goal exception without reviving a new-real-channel final requirement");
 assert.match(afterV1, /No new architectural work without evidence from a failing fixture or a real canary/i, "deferred capabilities require a failing fixture or measured canary, not speculative installation");
+const phase2 = read("build/audit/PHASE2_OPERATOR_ARCHITECTURE.md");
+assert.match(phase2, /loopback-only HTTP\/browser projection/i, "Phase-2 UI must remain loopback-only rather than becoming a remote control plane");
+assert.match(phase2, /no\s+database, no second orchestration framework and no UI-owned production state/i, "Phase-2 UI must not create a parallel durable authority");
+assert.match(phase2, /one channel\s+context per workspace root/i, "Phase-2 channel management must preserve the current per-project profile boundary until measured concurrency need exists");
 
 console.log("test_production_readiness_registry: PASS (contiguous S01-S30 routes, truthful creative/portability lifecycle state, tooling-roadmap agreement, package reachability, external-gateway qualification boundary)");

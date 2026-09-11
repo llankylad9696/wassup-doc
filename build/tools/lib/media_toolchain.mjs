@@ -7,12 +7,13 @@ import {pipeline} from "node:stream/promises";
 
 const sha256File=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 
-export function ytDlpSpec(root,{platform=process.platform,arch=process.arch}={}){
+export function ytDlpSpec(root,{platform=process.platform,arch=process.arch,executablePath=null}={}){
   const lock=JSON.parse(fs.readFileSync(path.join(root,"build","config","media_toolchain.json"),"utf8"));
   if(lock.schemaVersion!==1||!lock.ytDlp?.version||!lock.ytDlp?.releaseBaseUrl)throw new Error("media_toolchain.json ytDlp lock is invalid");
   const artifact=lock.ytDlp.artifacts?.[`${platform}-${arch}`];
   if(!artifact?.file||!/^[a-f0-9]{64}$/.test(artifact.sha256||""))throw new Error(`yt-dlp has no pinned artifact for ${platform}-${arch}`);
-  const executable=path.join(root,"build","runtime","bin",platform==="win32"?"yt-dlp.exe":"yt-dlp");
+  const executable=executablePath===null?path.join(root,"build","runtime","bin",platform==="win32"?"yt-dlp.exe":"yt-dlp"):path.resolve(String(executablePath));
+  if(executablePath!==null&&!path.isAbsolute(String(executablePath)))throw new Error("yt-dlp executablePath override must be absolute");
   return {...artifact,version:lock.ytDlp.version,url:`${lock.ytDlp.releaseBaseUrl}/${artifact.file}`,downloadTimeoutMs:Number(lock.ytDlp.downloadTimeoutMs),maxBytes:Number(lock.ytDlp.maxBytes),executable};
 }
 
@@ -54,4 +55,10 @@ export async function ensureYtDlp(root,{fetchImpl=globalThis.fetch,...options}={
   const after=inspectYtDlp(root,options);
   if(!after.ok)throw new Error(`yt-dlp bootstrap produced an unusable tool: ${after.reason}`);
   return {...after,provisioned:true};
+}
+
+export async function resolveYtDlpForPreflight(root,{allowProvisioning=true,...options}={}){
+  if(allowProvisioning!==false)return ensureYtDlp(root,options);
+  const inspected=inspectYtDlp(root,options);
+  return{...inspected,provisioned:false,provisioningAllowed:false};
 }

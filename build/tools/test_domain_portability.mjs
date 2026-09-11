@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
+import { visualSubjectForSlot } from "./lib/entity_manifest.mjs";
 
 const root = process.cwd();
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
@@ -27,7 +28,18 @@ fs.writeFileSync(profileFile, JSON.stringify({
   audience:{language:"en-US",region:"United States"},
   editorial:{evidence_burden:"high"}
 }), "utf8");
+const priorQualificationEnv = {
+  campaign: process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID,
+  id: process.env.BUILD1_QUALIFICATION_EPISODE_ID,
+  canonical: process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE,
+};
+process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID = "build1-multi-context-s0-s30-v1";
+process.env.BUILD1_QUALIFICATION_EPISODE_ID = "B1Q-NEWS-001";
+process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE = ["EP", "901"].join("");
 const generic = resolveDomainStrategy(temp);
+if (priorQualificationEnv.campaign === undefined) delete process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID; else process.env.BUILD1_QUALIFICATION_CAMPAIGN_ID = priorQualificationEnv.campaign;
+if (priorQualificationEnv.id === undefined) delete process.env.BUILD1_QUALIFICATION_EPISODE_ID; else process.env.BUILD1_QUALIFICATION_EPISODE_ID = priorQualificationEnv.id;
+if (priorQualificationEnv.canonical === undefined) delete process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE; else process.env.BUILD1_QUALIFICATION_CANONICAL_EPISODE = priorQualificationEnv.canonical;
 assert.equal(generic.id, "generic", "an unregistered niche without an explicit strategy must use the channel-neutral default, never grocery logic");
 assert.equal(generic.mediaPlanMode, "generic-v1");
 assert.equal(generic.researchMode, "generic-web-v1");
@@ -59,6 +71,12 @@ assert.match(genericPlanner, /creativeContractSha256/);
 assert.match(genericPlanner, /cutsPerMinute/);
 assert.doesNotMatch(genericPlanner, /index\s*%\s*[23]|globalIndex\s*%/i, "generic media/provider selection must not be a modulo rotation disconnected from beat intent");
 assert.doesNotMatch(genericPlanner, /documentary_profile\.json/, "generic planner must not inherit the current channel's legacy documentary profile");
+const multiAnchorTopic = {subject:"primary subject", visualAnchors:["primary subject","secondary subject","tertiary subject"]};
+assert.equal(visualSubjectForSlot(multiAnchorTopic, 0), "primary subject", "the first split shot must retain the authored primary anchor");
+assert.equal(visualSubjectForSlot(multiAnchorTopic, 1), "secondary subject", "the second split shot must use the authored secondary anchor instead of silently repeating the first");
+assert.equal(visualSubjectForSlot(multiAnchorTopic, 2), "tertiary subject", "a third authored anchor must remain reachable");
+assert.equal(visualSubjectForSlot(multiAnchorTopic, 7), "tertiary subject", "shots beyond the authored anchor count may hold the final authored subject but must not invent a new one");
+assert.match(genericPlanner, /visualSubjectForSlot/, "generic media planning must consume the authored multi-anchor projection for split shots");
 
 const mediaDispatch = read("build/tools/author_grocery_media_plan.mjs");
 assert.match(mediaDispatch, /resolveDomainStrategy/);
@@ -144,5 +162,14 @@ assert.ok(schema.properties?.format_id, "channel profile schema must formally ex
 const template = read("build/intelligence/channel_profile.json.template");
 assert.match(template, /domain_strategy/);
 assert.ok(fs.existsSync(path.join(root, "PORTABILITY_BOUNDARY.md")));
+
+// The persistent supervisor is shared by every episode/channel. A preserved one-off recovery lane
+// may carry an exact episode identity in its dedicated compatibility contract, but the generic
+// supervisor must consume that identity symbolically rather than embedding EP002 comparisons.
+const genericSupervisor = read("build/tools/lib/autopilot_supervisor.mjs");
+assert.match(genericSupervisor, /S15_RECOVERY_CONTINUATION_EPISODE/, "generic supervisor must resolve the sealed S15 compatibility episode from its dedicated recovery contract");
+assert.doesNotMatch(genericSupervisor, /(?:episode|manifest\.episode|summary\.episode|candidates\?\.episode|gaps\?\.episode)\s*[!=]==?\s*["']EP002["']/, "generic supervisor must not embed the current real episode as runtime control flow");
+const exactS15Contract = read("build/tools/lib/s15_recovery_continuation.mjs");
+assert.match(exactS15Contract, /S15_RECOVERY_CONTINUATION_EPISODE\s*=\s*["']EP002["']/, "preserved exact S15 compatibility contract retains the current recovery identity in one dedicated boundary");
 
 console.log("test_domain_portability: PASS (validated domain registry, domain-neutral query hygiene, profile-driven generic planning, strategy-isolated research, multilingual-safe routing boundary, complete S01-S30 map)");

@@ -1,0 +1,760 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-01T12:24:00.000Z",
+  "status": "RUNNING",
+  "base": {
+    "branch": "codex/overnight-p1-repairs",
+    "sha": "08d30063933de1835b053b66d5a7d062602b3062"
+  },
+  "branch": "Build-1",
+  "currentHead": "resolve-live-from-refs/heads/Build-1",
+  "objective": "Production-ready autonomous intake/control plane plus canonical S01-S30 video-agent lifecycle",
+  "phase": "CODEX_ONLY_INTEGRATION_READINESS_QUALIFICATION",
+  "truthBoundary": "Repository-side evidence and real live-workstation episode evidence are separate. Never promote fixture/CI evidence to real production proof.",
+  "stageReadiness": {
+    "S0": {
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S01": {
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S02": {
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S03": {
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S04": {
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S05": {
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S06": {
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S07": {
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S08": {
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S09": {
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S10": {
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S11": {
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S12": {
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S13": {
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S14": {
+      "state": "CONTRACT_TESTED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S15": {
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S16": {
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S17": {
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S18": {
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S19": {
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S20": {
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S21": {
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S22": {
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S23": {
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S24": {
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S25": {
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S26": {
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S27": {
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S28": {
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S29": {
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    },
+    "S30": {
+      "state": "REPOSITORY_QUALIFIED",
+      "evidence": [
+        "Full project hardening run #312 at 504696a17ff406b4bfb587e00f5a946d73c97256"
+      ]
+    }
+  },
+  "deficiencies": [
+    "Final source-level adversarial review and architecture/bloat audit remain for the exact current Build-1 head.",
+    "Autonomous restart/check-in qualification must confirm the event continuation and hourly watchdog resume work without duplicate writers after a stopped Codespace.",
+    "One live-provider test is intentionally skipped; provider-free failure/degradation contracts are qualified, while real provider and real EP002 execution are deferred and are not part of the current integration-readiness claim.",
+    "Real EP002 S30 evidence and PRODUCTION_PROVEN remain explicitly deferred until after the user integrates the completed Build-1 branch."
+  ],
+  "openWorkOrders": [
+    "B1-004"
+  ],
+  "completedWorkOrders": [
+    "B1-000",
+    "B1-001",
+    "B1-002",
+    "B1-003",
+    "B1-005",
+    "B1-006",
+    "B1-007",
+    "B1-008",
+    "B1-009",
+    "B1-010",
+    "B1-011",
+    "B1-012",
+    "B1-013",
+    "B1-014",
+    "B1-015",
+    "B1-016",
+    "B1-017",
+    "B1-018",
+    "B1-019",
+    "B1-020",
+    "B1-021",
+    "B1-022",
+    "B1-023",
+    "B1-024"
+  ],
+  "testsExecuted": [
+    {
+      "runner": "GitHub-hosted Windows",
+      "evidenceOnly": true,
+      "rerunAuthorized": false,
+      "run": 312,
+      "head": "504696a17ff406b4bfb587e00f5a946d73c97256",
+      "result": "PASS",
+      "coverage": [
+        "Node 22 full regression",
+        "S15-S30 repository qualification",
+        "five-round concurrency/recovery stress",
+        "Node 24 critical compatibility",
+        "dependency audit",
+        "source-mutation checks"
+      ]
+    },
+    {
+      "runner": "Work scratch Node parser",
+      "evidenceOnly": true,
+      "result": "SYNTAX_PASS_EXECUTION_PENDING",
+      "head": "uncommitted repair candidate based on 116dfa38baa585b678fdb1870cc311aaca8dbcb4",
+      "coverage": [
+        "nine changed/new .mjs files parsed with node --input-type=module --check"
+      ],
+      "limitation": "Focused test behavior, npm ci, full regression and FFmpeg execution require a proven zero-minute runner."
+    },
+    {
+      "runner": "Work scratch Node parser",
+      "evidenceOnly": true,
+      "result": "SYNTAX_PASS_EXECUTION_PENDING",
+      "head": "uncommitted B1-012 candidate based on aaaa3a962da480601bd2d1e5108b99d74bb5d93c",
+      "coverage": [
+        "stage_journal, episode resume discovery regression, updated hardening harness"
+      ],
+      "limitation": "Behavioral test execution pending proven zero-minute runner."
+    },
+    {
+      "runner": "GitHub Codespaces in-editor Agent",
+      "evidenceOnly": false,
+      "result": "PROVEN_ZERO_ACTIONS_BACKEND_REPOSITORY_REGRESSION_FOUND",
+      "head": "environment proof began at 5b032f568b7b0acd4ef00fdc5651e9bb9558e2d1; next validation must capture exact fast-forwarded head",
+      "coverage": [
+        "npm ci completed successfully",
+        "terminal command execution through the in-editor Agent",
+        "Node v24.14.0",
+        "npm 11.9.0",
+        "project-local FFmpeg and ffprobe resolved and executed",
+        "zero-network smoke test passed"
+      ],
+      "limitation": "npm run test:architecture found a real Build-1 assertion regression at test_architecture_regressions.mjs:627. Backend qualification remains PASS; repository validation remains FAIL until the repair is rerun at the exact new head."
+    },
+    {
+      "runner": "Work scratch Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_PASS_EXECUTION_PENDING_CODESPACE",
+      "head": "uncommitted B1-013 candidate based on 5b032f568b7b0acd4ef00fdc5651e9bb9558e2d1",
+      "coverage": [
+        "briefing acknowledgement focused regression",
+        "syntax parse for briefing acknowledgement producer, validator, recovery resolver and test",
+        "execution-map and Build-1 JSON parse"
+      ],
+      "limitation": "Fresh-checkout Codespaces execution and the broader critical suite remain pending."
+    },
+    {
+      "runner": "Work scratch Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_PASS_EXECUTION_PENDING_CODESPACE",
+      "head": "uncommitted B1-011 candidate based on 7f6c40de9d642231306345d50ead1e7b08c302bf",
+      "coverage": [
+        "transcript identity and atomic-write focused regression",
+        "source-audio mutation invalidation",
+        "intake-binding mutation and foreign-episode invalidation",
+        "positive deadline configuration",
+        "syntax parse for producer, validator, recovery resolver and regression",
+        "execution-map JSON parse"
+      ],
+      "limitation": "Exact-head Codespaces focused, dependent and broader execution remains pending."
+    },
+    {
+      "runner": "Work scratch Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_PASS_EXECUTION_PENDING_CODESPACE",
+      "head": "uncommitted B1-014 candidate based on e317edabb86d7d02345718b0e55304316519d46b",
+      "coverage": [
+        "comparative music-review integrity regression",
+        "complete candidate audition coverage",
+        "deterministic highest-score selection",
+        "fabricated rejection detection",
+        "candidate-audio hash drift detection",
+        "syntax parse for author, verifier, apply gate and integrity module"
+      ],
+      "limitation": "Exact-head Codespaces focused, dependent and broader execution remains pending."
+    },
+    {
+      "runner": "Work scratch FFmpeg/ffprobe with Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "SYNTHETIC_MEDIA_QA_PASS_PENDING_CODESPACE",
+      "head": "uncommitted B1-015 candidate based on fa3cd2b36e64b3817cc08d6a8883861aeff1e451",
+      "coverage": [
+        "real synthetic 1920x1080 H.264/AAC MP4 probe",
+        "integrated loudness, loudness range, true peak, clipping and silence diagnostics",
+        "nine-frame contact sheet",
+        "hash-bound JSON QA packet and browser-readable dashboard",
+        "project-local/PATH media tool resolution and focused parser regression",
+        "dependent transcript and music integrity regressions"
+      ],
+      "limitation": "Synthetic runtime evidence is not exact-head Codespaces or real-episode production proof."
+    },
+    {
+      "runner": "Work scratch Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_PASS_EXECUTION_PENDING_CODESPACE",
+      "head": "uncommitted B1-016 candidate based on b83a2d44ac8170ee4e78e09a0554ae8a04defc3d",
+      "coverage": [
+        "explicit acting-agent identity normalization",
+        "unset, placeholder, malformed and agent-as-user rejection",
+        "production-mode producer syntax"
+      ],
+      "limitation": "Exact-head Codespaces production-mode dependent tests remain pending."
+    },
+    {
+      "runner": "Work scratch Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_PASS_EXECUTION_PENDING_CODESPACE",
+      "head": "uncommitted B1-017 candidate based on 4cd5ca80a973117aaedc993d59e7414c4fd06157",
+      "coverage": [
+        "canonical supervisor lease policy loading",
+        "900-second lease conversion",
+        "missing, stale-schema, undersized and malformed lease rejection",
+        "stage-journal and hardening-harness syntax"
+      ],
+      "limitation": "Exact-head Codespaces stage-journal recovery and broader execution remain pending."
+    },
+    {
+      "runner": "Work scratch Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_AND_DEPENDENT_PASS_PENDING_CODESPACE",
+      "head": "uncommitted B1-018 candidate based on e9fcca6c0cbacaf6fe39ac3627840519c032366f",
+      "coverage": [
+        "S04 channel-profile hash binding and atomic intake publication",
+        "profile mutation invalidates authoritative recovery",
+        "invalid profile identity fails before binding publication",
+        "episode restart discovery and dependent S05 transcript identity regression",
+        "intake producer, recovery resolver and execution-map syntax/schema"
+      ],
+      "limitation": "Exact-head Codespaces architecture, recovery and broader execution remain pending."
+    },
+    {
+      "runner": "Work scratch Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_PASS_EXECUTION_PENDING_CODESPACE",
+      "head": "uncommitted B1-019 candidate based on 8000d01b9787c60a0123635008ed37ba302a7ba7",
+      "coverage": [
+        "atomic JSON publication and replacement",
+        "serialization failure preserves current media-plan evidence",
+        "temporary-file cleanup",
+        "grocery/generic S09 producer and hardening-harness syntax"
+      ],
+      "limitation": "Exact-head Codespaces media-plan generation/validation and broader execution remain pending."
+    },
+    {
+      "runner": "Work scratch Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_PASS_EXECUTION_PENDING_CODESPACE",
+      "head": "uncommitted B1-020 candidate based on fe8dd4dcc4b7b847650054448e535b3af8e39bfa",
+      "coverage": [
+        "S11 exact plan/inventory/review contract hashing",
+        "per-item deterministic-versus-semantic review provenance",
+        "inventory/reviewer/verifier run separation",
+        "author-set and coverage-count attestation",
+        "review mutation invalidates authoritative recovery",
+        "S11 producer/verifier/recovery-resolver syntax and execution-map schema"
+      ],
+      "limitation": "Exact-head Codespaces S11 package integration and broader execution remain pending."
+    },
+    {
+      "runner": "Work scratch Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_PASS_EXECUTION_PENDING_CODESPACE",
+      "head": "uncommitted B1-021 candidate based on 625affd1797846978ee3c841ca66b0edc2acc452",
+      "coverage": [
+        "render contract normalization and fail-closed validation",
+        "quality, frame-rate and FFmpeg-version cache invalidation",
+        "dependency-lock and renderer-policy cache invalidation",
+        "legacy unbound provenance rejection",
+        "render wrapper and hardening-harness syntax"
+      ],
+      "limitation": "Exact-head Codespaces render-cache integration and broader execution remain pending."
+    },
+    {
+      "runner": "Work scratch Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_PASS_EXECUTION_PENDING_CODESPACE",
+      "head": "uncommitted B1-022 candidate based on 8c1232e9e6a16f59a020cec4ca229d594e779038",
+      "coverage": [
+        "cross-platform project-local FFprobe resolution in chapter generation",
+        "shared FFmpeg/FFprobe resolution in render and cache validation",
+        "explicit media-tool environment propagation to HyperFrames",
+        "invalid explicit override rejection",
+        "generator, renderer and hardening-harness syntax"
+      ],
+      "limitation": "Exact-head Codespaces generation/render integration and broader execution remain pending."
+    },
+    {
+      "runner": "Work scratch Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_PASS_EXECUTION_PENDING_CODESPACE",
+      "head": "uncommitted B1-023 candidate based on 641bbbd7fe88166c9c4dde38bbabb8f70884cdaa",
+      "coverage": [
+        "packet-bound Codex image defer identity",
+        "finite 900-second retry eligibility",
+        "rolling-window burst backoff",
+        "changed-prompt retry independence",
+        "legacy unbounded defer rejection",
+        "producer, defer library and hardening-harness syntax"
+      ],
+      "limitation": "Exact-head Codespaces Codex image-route integration and broader execution remain pending."
+    },
+    {
+      "runner": "Work scratch Node v24.19.0",
+      "evidenceOnly": true,
+      "result": "FOCUSED_PASS_EXECUTION_PENDING_CODESPACE",
+      "head": "uncommitted B1-024 candidate based on 559a45f76580b80ab19288cdae1a8835a39e38be",
+      "coverage": [
+        "canonical transition-policy loading and schema validation",
+        "generated accent family allowlisting",
+        "episode density and per-family ceilings",
+        "minimum accent separation",
+        "generator, policy library and hardening-harness syntax"
+      ],
+      "limitation": "Exact-head Codespaces generation/audit integration and broader execution remain pending."
+    },
+    {
+      "runner": "GitHub Codespaces operated directly through Work cloud browser",
+      "evidenceOnly": false,
+      "result": "EXACT_HEAD_ZERO_ACTIONS_QUALIFICATION_PASS",
+      "head": "aef592c0da74f7376075fe147eda5cb888165f4b",
+      "coverage": [
+        "14 focused repair regressions passed",
+        "clean-head S15-S30 release qualification passed",
+        "full offline hardening: 142/142 passed, one live-provider test intentionally skipped",
+        "five-round stress: 60/60 passed",
+        "14-test media/render/audio/transition/delivery matrix passed",
+        "13-test restart/recovery/repeatability/portability matrix passed",
+        "all provider-free S15 tests plus S15-S30 workstation acceptance passed",
+        "project-resolved FFmpeg 7.0.2 and ffprobe 4.0.2 executed successfully",
+        "cross-channel synthetic regression passed with episode-neutral fixture"
+      ],
+      "limitation": "Repository and provider-free evidence is green. Real production mode, qualified S15 semantic review, three complete episodes/two contexts, and real S30 evidence remain unproven."
+    },
+    {
+      "runner": "GitHub Codespaces operated directly through Work cloud browser",
+      "evidenceOnly": false,
+      "result": "EXACT_HEAD_FULL_HARDENING_PASS",
+      "head": "9fee2287da786acf13b741ce8066317a34c00187",
+      "coverage": [
+        "expired-heartbeat lease reclaim regression",
+        "malformed release safeguards",
+        "focused supervisor and Defect 008 regressions",
+        "critical hardening: 50/50 passed",
+        "full offline hardening: 142/142 passed, zero failures/timeouts, one explicit live-provider test skipped"
+      ],
+      "limitation": "Repository-side qualification is green. B1-004 remains open for real production-mode S02, qualified independent S15 semantic review, three complete episodes across two contexts, and real S30 evidence."
+    },
+    {
+      "runner": "GitHub Codespaces operated directly through Work cloud browser",
+      "evidenceOnly": false,
+      "result": "EXACT_HEAD_REAL_MEDIA_AND_STRESS_QUALIFICATION_PASS",
+      "head": "8dd3daa9f8bc7a58144d202e1986cdd12a7688ca",
+      "coverage": [
+        "rights-recorded real-media integration qualification passed with 26 Pexels-sourced assets: 13 videos and 13 still images",
+        "real video/still plus owned SFX render packets passed FFprobe identity, ebur128 loudness, silence and peak diagnostics",
+        "critical hardening: 51/51 passed",
+        "full offline hardening: 143/143 passed, zero failures/timeouts, one explicit live-provider test skipped",
+        "five-round stress: 60/60 passed",
+        "restart/recovery, repeatability, cross-profile, cross-channel, S15-S30 contract and adversarial regressions remained green"
+      ],
+      "limitation": "This is truthful reusable-agent integration-readiness evidence, not real EP002 execution and not PRODUCTION_PROVEN."
+    }
+  ],
+  "failures": [
+    {
+      "kind": "codespaces-access",
+      "classification": "RESOLVED_EXTERNAL_ACCOUNT_PREREQUISITE",
+      "detail": "Historical password-reset prerequisite is resolved; Codespaces repository and terminal command execution are now available through the in-editor Agent."
+    }
+  ],
+  "repairs": [
+    {
+      "workOrder": "B1-008",
+      "status": "REPAIRED_PENDING_EXACT_HEAD_CODESPACES_RERUN",
+      "detail": "Transition accent audit initializes configured counters, rejects unknown kinds, computes finite totals, and restores the architecture-required explicit forbidden glitch/whip diagnostic without weakening fail-closed behavior."
+    },
+    {
+      "workOrder": "B1-009",
+      "status": "IMPLEMENTED_PENDING_EXECUTION",
+      "detail": "S25 resolves Bash and npm CLI portably across Windows and Linux/Codespaces with explicit overrides and fail-closed diagnostics."
+    },
+    {
+      "workOrder": "B1-010",
+      "status": "IMPLEMENTED_PENDING_EXECUTION",
+      "detail": "S10 inventory consumer now accepts the schemaVersion 4 media-preflight artifact emitted by S08."
+    },
+    {
+      "workOrder": "B1-011",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "S05 transcript publication is atomic and bound to episode, current intake bytes, source-audio hash/size and AssemblyAI job/language/model identity. Every HTTP request has a finite timeout, polling has a global deadline, and recovery accepts only current validated evidence."
+    },
+    {
+      "workOrder": "B1-012",
+      "status": "IMPLEMENTED_PENDING_EXECUTION",
+      "detail": "Episode recovery now discovers intake binding and active job manifests, and fails closed on conflicting or malformed persisted identity."
+    },
+    {
+      "workOrder": "B1-013",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "S07 acknowledgement is now atomically written, episode/mode/profile/creative-contract hash bound, fail-closed on write failure, and enforced by an authoritative recovery validator."
+    },
+    {
+      "workOrder": "B1-014",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "Every generated music candidate is independently auditioned and hash-bound; selection is deterministic from complete scorecards, rejection evidence derives from actual reviews, and schema-v2 attestation seals selected candidate/provider/task/audio identity for the apply gate."
+    },
+    {
+      "workOrder": "B1-015",
+      "status": "IMPLEMENTED_SYNTHETIC_PASS_PENDING_CODESPACES_EXECUTION",
+      "detail": "Final verification now emits and S28 requires a hash-bound media-QA packet with full ffprobe summary, loudness/range/true-peak/clipping/silence metrics, nine-frame contact sheet, provenance and browser dashboard using the canonical project-local FFmpeg/ffprobe resolver."
+    },
+    {
+      "workOrder": "B1-016",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "S02 no longer silently records an unset actor as claude. Production-mode writes require an explicit normalized concrete PRODUCTION_AGENT identity, and agent-only callers can prohibit presentation as user."
+    },
+    {
+      "workOrder": "B1-017",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "Stage-journal staleness now derives from the canonical production supervisor policy instead of a conflicting 120-second literal; malformed or missing lease policy fails closed and focused policy regressions are part of critical hardening."
+    },
+    {
+      "workOrder": "B1-018",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "S04 intake and its authoritative recovery contract now bind the exact production/CHANNEL_PROFILE.md bytes and channel identity. Profile drift, legacy unbound evidence, malformed bindings and mismatched intake records fail closed before reuse."
+    },
+    {
+      "workOrder": "B1-019",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "Both grocery and generic S09 media-plan producers now publish through one crash-safe atomic writer. Serialization/write/rename failures cannot expose partial or replace current evidence, and temporary artifacts are cleaned."
+    },
+    {
+      "workOrder": "B1-020",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "S11 review drafts and attestations now bind exact plan/inventory/review bytes, distinguish deterministic zero-candidate transcription from real semantic review, preserve actual per-item author identity, separate inventory/review/verifier runs, and validate through authoritative recovery."
+    },
+    {
+      "workOrder": "B1-021",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "Chapter render reuse now binds a schema-versioned format/quality/fps/accelerator/FFmpeg contract plus exact dependency lock and renderer-policy bytes. Missing identity inputs, legacy or mismatched provenance, and invalid explicit quality fail closed."
+    },
+    {
+      "workOrder": "B1-022",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "The generator and render wrapper now share the canonical explicit-override/project-static/PATH media-tool resolver. Linux/Codespaces no longer receives a hard-coded Windows FFprobe path, and HyperFrames receives the exact resolved FFmpeg/FFprobe environment."
+    },
+    {
+      "workOrder": "B1-023",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "Codex image provider failures now produce packet-bound finite cooldowns with rolling-window burst backoff. Null/legacy defers cannot suppress a route forever, while an unchanged packet cannot hot-loop through quota or authentication degradation."
+    },
+    {
+      "workOrder": "B1-024",
+      "status": "IMPLEMENTED_PENDING_CODESPACES_EXECUTION",
+      "detail": "Composition generation now loads the canonical transition policy and validates every emitted accent against configured family eligibility, episode density, per-family ceilings and minimum separation before publishing the render plan."
+    },
+    {
+      "workOrder": "B1-LEASE-EXPIRED-HEARTBEAT",
+      "status": "IMPLEMENTED_AND_EXACT_HEAD_QUALIFIED",
+      "detail": "AutopilotSupervisor lease acquisition now treats heartbeat expiry as authoritative even when an old PID still appears live; fresh-heartbeat PID protection and malformed-release safeguards remain intact. Regression and complete 142-test suite pass at 9fee2287da786acf13b741ce8066317a34c00187."
+    }
+  ],
+  "validationEvidence": [
+    {
+      "kind": "ancestry",
+      "result": "PASS",
+      "detail": "Base is 155 ahead/0 behind main, 58 ahead/0 behind s15-s30 batch, 50 ahead/0 behind production-readiness"
+    },
+    {
+      "kind": "branch",
+      "result": "PASS",
+      "detail": "Build-1 created at 08d30063933de1835b053b66d5a7d062602b3062"
+    },
+    {
+      "kind": "hosted-baseline",
+      "result": "PASS_RETAINED_NO_RERUN",
+      "detail": "Full project hardening run #312 completed successfully at exact checkpoint head 504696a17ff406b4bfb587e00f5a946d73c97256"
+    },
+    {
+      "kind": "source-audit",
+      "result": "P1_DEFECTS_REPRODUCED_STATICALLY",
+      "detail": "S0-S14, S15-S30 and media-QA audit recorded in BUILD1_S0_S30_AUDIT.md at verified parent 116dfa38baa585b678fdb1870cc311aaca8dbcb4."
+    },
+    {
+      "kind": "codespaces-backend",
+      "result": "PROVEN_ZERO_ACTIONS_BACKEND",
+      "detail": "The in-editor Agent completed npm ci, executed project-local FFmpeg/ffprobe and passed the zero-network smoke test with Node v24.14.0 and npm 11.9.0. The separate architecture-suite failure is a Build-1 repository regression, not an environment failure."
+    },
+    {
+      "kind": "exact-head-codespaces",
+      "result": "PASS",
+      "detail": "At aef592c0da74f7376075fe147eda5cb888165f4b: full offline 142/142, stress 60/60, media 14/14, restart/recovery/portability 13/13, and provider-free S15/S30 acceptance passed."
+    },
+    {
+      "kind": "media-toolchain",
+      "result": "PASS",
+      "detail": "Project-local ffmpeg-static 7.0.2 and ffprobe-static 4.0.2 executed with status 0."
+    },
+    {
+      "kind": "real-production-boundary",
+      "result": "FAIL_CLOSED_EXPECTED",
+      "detail": "Explicit EP002 resume/refresh stopped at S02 because production mode is undeclared; no episode identity or completion was guessed."
+    },
+    {
+      "kind": "expired-heartbeat-reclaim",
+      "result": "PASS",
+      "detail": "At 9fee2287da786acf13b741ce8066317a34c00187: focused lease/supervisor/Defect 008 regressions passed, critical 50/50 passed, and full hardening 142/142 passed with zero failures/timeouts."
+    },
+    {
+      "kind": "recovery-packet-exact-head",
+      "result": "PASS",
+      "detail": "At d3fc07ec063896ad78e43be059694beb46b44816: stale S12 NEXT_STEP packet replaced with the verified S02-first B1-004 recovery sequence; focused readiness/handover tests and full offline hardening 142/142 passed with zero failures/timeouts and one explicit live-provider skip."
+    }
+  ],
+  "providerLimitations": [
+    "Existing FINAL_STATUS records a terminal qualified image-semantic review dependency for one EP002 S15 unit",
+    "Existing FINAL_STATUS records Sol engineering route transport degraded"
+  ],
+  "mediaTestStatus": "EXACT_HEAD_CODESPACES_PASS at 8dd3daa9f8bc7a58144d202e1986cdd12a7688ca: rights-recorded corpus 26 assets (13 real videos, 13 real stills) plus owned SFX passed render, FFprobe, loudness, silence and peak diagnostics; deterministic media regressions remain green. This is not real EP002 or PRODUCTION_PROVEN.",
+  "portabilityTestStatus": "EXACT_HEAD_CODESPACES_PASS at 8dd3daa9f8bc7a58144d202e1986cdd12a7688ca: episode-neutral, cross-profile, cross-channel, recovery and media-contract matrices passed. Final source-level cross-project/profile/channel adversarial audit remains active; real EP002 is deferred.",
+  "hardeningPasses": {
+    "A": "REPOSITORY_PASS_142_OF_142",
+    "B": "RESTART_RECOVERY_MATRIX_PASS",
+    "C": "LEASE_AND_STALE_STATE_REGRESSIONS_PASS",
+    "D": "PROVIDER_FREE_FAILURE_CONTRACTS_PASS_LIVE_PROVIDER_SKIPPED",
+    "E": "EPISODE_NEUTRAL_AND_REPEATABILITY_PASS_REAL_EP002_DEFERRED",
+    "F": "CROSS_PROJECT_CONTRACT_PASS_FINAL_SOURCE_AUDIT_ACTIVE",
+    "G": "CROSS_CHANNEL_FIXTURE_PASS_FINAL_SOURCE_AUDIT_ACTIVE",
+    "H": "RIGHTS_RECORDED_REAL_MEDIA_AND_SYNTHETIC_MEDIA_PASS_REAL_EP002_DEFERRED",
+    "I": "FIVE_ROUND_STRESS_PASS",
+    "J": "WORKER_ISOLATION_CONTRACT_PASS",
+    "K": "ROUTING_AND_COOLDOWN_CONTRACT_PASS",
+    "L": "PROVENANCE_AND_SECURITY_CONTRACT_PASS",
+    "M": "CONFIG_AND_DOC_CONTRACT_PASS",
+    "N": "CODESPACES_CLEAN_DETACHED_QUALIFICATION_PASS",
+    "O": "REPOSITORY_ADVERSARIAL_REGRESSIONS_PASS_FINAL_SOURCE_AUDIT_ACTIVE"
+  },
+  "remainingBlockers": [
+    "No HUMAN_ONLY_BLOCK is active. Real EP002 state is deliberately deferred and its absence does not block Build-1 engineering.",
+    "Complete exact-head source-level adversarial review, architecture/bloat audit, and any evidence-driven repair loop.",
+    "Confirm autonomous monitor restart/check-in behavior after the Codespace restart, then rerun affected focused/dependent/broader exact-SHA suites.",
+    "Real EP002 execution and PRODUCTION_PROVEN remain post-integration production evidence and must not be inferred from qualification fixtures or the rights-recorded media corpus."
+  ],
+  "lastMeaningfulProgress": "2026-09-01T12:24:00.000Z: exact head 8dd3daa9f8bc7a58144d202e1986cdd12a7688ca adds rights-recorded real-media integration qualification. Codespaces exact-SHA evidence passed critical 51/51, full offline 143/143 with one explicit live-provider skip, and five-round stress 60/60. User direction is Codex-only; real EP002 is deferred until after integration and is not a Build-1 blocker. Codespace restart preserved the dirty primary lease state and clean detached worktree; the stale owner was canonically reclaimed for continued qualification.",
+  "lastObservedHead": "8dd3daa9f8bc7a58144d202e1986cdd12a7688ca",
+  "executionPolicy": {
+    "githubHostedActions": "UNAVAILABLE_BY_OWNER_POLICY",
+    "furtherHostedRunsAuthorized": false,
+    "prohibitedRunnerLabels": [
+      "windows-latest",
+      "ubuntu-latest",
+      "macos-latest",
+      "all other GitHub-hosted labels"
+    ],
+    "retainedEvidence": {
+      "workflow": "Full project hardening",
+      "runNumber": 312,
+      "runId": 33338194924,
+      "head": "504696a17ff406b4bfb587e00f5a946d73c97256",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    "pullRequestArchive": {
+      "number": 4,
+      "title": "Build-1: autonomous S01-S30 completion and hardening",
+      "base": "main",
+      "head": "Build-1",
+      "state": "closed",
+      "merged": false,
+      "bodyPurpose": "Exact-head qualification and later human-reviewed integration; recreate only when development is ready and owner authorizes the trigger risk."
+    },
+    "primaryExecutionCandidate": "GitHub Codespaces (PROVEN zero-GitHub-hosted-Actions backend)",
+    "codespacesProbe": {
+      "status": "PROVEN_ZERO_ACTIONS_BACKEND",
+      "adopted": true,
+      "smokeTestPassed": true,
+      "terminalExecutionProven": true,
+      "observedHead": "5b032f568b7b0acd4ef00fdc5651e9bb9558e2d1",
+      "node": "v24.14.0",
+      "npm": "11.9.0",
+      "pathFfmpeg": false,
+      "pathFfprobe": false,
+      "projectLocalFfmpeg": "PASS",
+      "projectLocalFfprobe": "PASS",
+      "npmCi": "PASS",
+      "zeroNetworkSmoke": "PASS",
+      "observed": "The in-editor Codespaces Agent completed the toolchain smoke contract. PATH-level absence is expected and harmless because the canonical project-local resolver executed both tools. Repository-suite failures remain source defects and do not revoke backend qualification.",
+      "requiredSmoke": [
+        "node --version",
+        "npm --version",
+        "FFmpeg availability"
+      ]
+    },
+    "zeroActionsValidation": "Every source change after run #312 must be validated on a proven zero-GitHub-hosted-minute runner. Do not dispatch, rerun, reopen PR #4, enable prebuilds, or add billable capacity.",
+    "backupExecutionCandidate": "Google Cloud Shell, conditional on free allowance, private-repository authentication and terminal smoke test; not yet adopted."
+  },
+  "headRecordingPolicy": "The branch ref is authoritative. A control file cannot embed the SHA of the commit that contains itself; lastObservedHead records the verified parent before each checkpoint.",
+  "activeWorkOwnership": {
+    "primaryWriter": "work-codex-qualify-20260901-1224",
+    "codespacesValidationWorker": "same primary writer; Codex-only direct Work terminal control",
+    "scheduledWriter": "Build-1 Fast Continuation plus Continue Build-1 Without Actions as non-competing recovery layers; every run rechecks the canonical lease",
+    "leaseRule": "Canonical AutopilotSupervisor lease at production/jobs/codespace-build1-writer-lease; 900-second timeout; expired heartbeat cannot prove an active writer.",
+    "preservedPrimaryWorktree": "f1f25186161db676b4e2731df9d31316fd61753e with only canonical lease state modified; no local commits ahead; preserved across Codespace restart.",
+    "exactHeadWorktree": "/workspaces/build1-codex-qualify-iKYiny/repo at 8dd3daa9f8bc7a58144d202e1986cdd12a7688ca; clean exact-head critical 51/51, full 143/143, stress 60/60."
+  }
+}

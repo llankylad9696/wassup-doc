@@ -18,7 +18,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadFramingPolicy, probeGeometry, resolveFraming } from "./lib/media_geometry.mjs";
+import { loadFramingPolicy, motionFitsFraming, probeGeometry, resolveFraming } from "./lib/media_geometry.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -41,6 +41,7 @@ const OUT = path.join(ROOT, "build", "media_geometry.json");
 const finalPath = path.join(ROOT, "build", "storyboard", "final.json");
 const declaredKinds = new Map();
 const declaredRegions = new Set();
+const declaredMotion = new Map();
 if (fs.existsSync(finalPath)) {
   let doc;
   try { doc = JSON.parse(fs.readFileSync(finalPath, "utf8")); }
@@ -53,6 +54,11 @@ if (fs.existsSync(finalPath)) {
       declaredKinds.set(key, String(media.mediaKind || media.sourceKind || media.mediaType).toLowerCase());
     }
     if (media.region || media.labelRegion) declaredRegions.add(key);
+    if (media.motionTreatment) {
+      const rows = declaredMotion.get(key) || [];
+      rows.push({ beatId: String(beat?.id || "unknown"), motionTreatment: String(media.motionTreatment) });
+      declaredMotion.set(key, rows);
+    }
   }
 }
 
@@ -105,7 +111,9 @@ if (!paths.length) {
 // exactly the kind of timing coupling that makes a deterministic capture flap. A single still
 // frame is cheaper, cannot drift, and is what the look actually calls for -- the backdrop is a
 // colour-and-shape wash, and animating it would fight the contained clip for attention.
-const POSTER_DIR = path.join(ROOT, "build", "framing_posters");
+// Generated posters are episode-scoped media, not build metadata. Keep them below assets/ so
+// chapter-local assets junctions expose the same URL on Windows, local HyperFrames, EC2 and Lambda.
+const POSTER_DIR = path.join(ROOT, "assets", "framing_posters");
 
 function extractPoster(absFile, rel, durationSec) {
   fs.mkdirSync(POSTER_DIR, { recursive: true });
@@ -151,6 +159,7 @@ const unmeasured = [];
 const tally = {};
 const upscaleFails = [];
 const posterFailures = [];
+const motionIncompatibilities = [];
 
 for (const rel of paths) {
   const abs = path.join(ROOT, rel);
@@ -170,6 +179,17 @@ for (const rel of paths) {
   });
   tally[resolved.framing] = (tally[resolved.framing] || 0) + 1;
   if (resolved.upscale === "fail") upscaleFails.push({ file: rel, ratio: Number(resolved.upscaleRatio.toFixed(2)) });
+
+  // The locked storyboard authors motion before real pixel geometry is measured. Resolve that
+  // dependency here, at the first stage that knows both facts. Without this check a portrait or
+  // low-resolution still can declare lateral-drift while geometry requires containment/inset.
+  for (const row of declaredMotion.get(rel) || []) {
+    const verdict = motionFitsFraming(row.motionTreatment, resolved.framing, policy);
+    if (!verdict.ok) motionIncompatibilities.push({
+      file: rel, beatId: row.beatId, motionTreatment: row.motionTreatment,
+      framing: resolved.framing, reason: verdict.reason,
+    });
+  }
 
   // Only moving sources that will actually be contained need a poster; a still can blur a scaled
   // copy of itself directly in CSS with no extra file.
@@ -215,11 +235,13 @@ const document = {
     byFraming: tally,
     upscaleFails: upscaleFails.length,
     posterFailures: posterFailures.length,
+    motionIncompatibilities: motionIncompatibilities.length,
   },
   assets,
   unmeasured,
   upscaleFails,
   posterFailures,
+  motionIncompatibilities,
 };
 fs.writeFileSync(OUT, `${JSON.stringify(document, null, 2)}\n`);
 
@@ -232,6 +254,7 @@ else {
   }
   if (upscaleFails.length) console.log(`  ! ${upscaleFails.length} asset(s) exceed the upscale-fail ratio and may not be used full-frame`);
   if (unmeasured.length) console.log(`  ! ${unmeasured.length} asset(s) could not be measured; these must not render`);
+  if (motionIncompatibilities.length) console.log(`  ! ${motionIncompatibilities.length} locked motion treatment(s) contradict resolved framing`);
 }
 
 // Unmeasured assets are a hard failure: the whole point is that an unknown source may not be
@@ -242,4 +265,7 @@ else {
 if (posterFailures.length) {
   console.error(`  ! ${posterFailures.length} contained clip(s) have no backdrop poster; they cannot be framed without one`);
 }
-if (unmeasured.length || posterFailures.length) process.exit(1);
+if (motionIncompatibilities.length) {
+  for (const row of motionIncompatibilities) console.error(`  ! ${row.beatId}: ${row.file}: ${row.reason}`);
+}
+if (unmeasured.length || posterFailures.length || motionIncompatibilities.length) process.exit(1);

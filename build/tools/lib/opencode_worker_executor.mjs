@@ -3,13 +3,9 @@ import path from "node:path";
 import { loadEnv, credential } from "./env.mjs";
 import { requestJson } from "./http.mjs";
 import { observeProviderResponse } from "./provider_rate_limits.mjs";
+import { redactSecrets } from "./secret_redaction.mjs";
 
-export const sanitizeSerialized = value => {
-  if (Array.isArray(value)) return value.map(sanitizeSerialized);
-  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, /(api[_-]?key|authorization|cookie|access[_-]?token|password|secret)/i.test(k) ? "[REDACTED]" : sanitizeSerialized(v)]));
-  if (typeof value !== "string") return value;
-  return value.replace(/(api[_-]?key|authorization|cookie|access[_-]?token|password|secret)(\s*[:=]\s*|\s+)([^\s,;}]*)/gi, "$1=[REDACTED]").replace(/Bearer\s+[^\s,;}]*/gi, "Bearer [REDACTED]");
-};
+export const sanitizeSerialized = redactSecrets;
 const scrub = value => String(sanitizeSerialized(String(value ?? "")));
 const rawModelId = model => String(model || "").replace(/^opencode-go\//, "");
 const policy = root => JSON.parse(fs.readFileSync(path.join(root, "build", "config", "worker_orchestration.json"), "utf8"));

@@ -6,6 +6,7 @@ import path from "node:path";
 import { buildContactSheetObservation } from "./lib/contact_sheet_observation.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-contact-sheet-"));
+try {
 const file = (name, bytes) => { const target = path.join(root, name); fs.writeFileSync(target, bytes); return target; };
 const hash = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 const image = Buffer.from("image-artifact");
@@ -33,3 +34,6 @@ assert.throws(() => buildContactSheetObservation({ ...common, artifacts: [{ ...a
 assert.equal(first.selectionAllowed, false);
 assert.equal(first.finalVerdictRequired, true);
 console.log("test_contact_sheet_observation: PASS");
+} finally {
+  fs.rmSync(root, {recursive: true, force: true, maxRetries: 3, retryDelay: 25});
+}

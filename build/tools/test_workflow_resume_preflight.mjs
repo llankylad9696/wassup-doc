@@ -64,4 +64,64 @@ assert.equal(store.orders["WO-S16"].result.workflowCheckpoint.kind, "workflow-re
 assert.equal(store.orders["WO-S17"].status, "pending");
 
 fs.rmSync(root, {recursive: true, force: true});
+
+// A stage-limited supervisor snapshot must not hide the current S17 producer.  If its
+// completed order has no generated manifest, preflight must invalidate it before the
+// supervisor can reuse it and fall through to bind-generated-residuals-to-plan.
+{
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "workflow-resume-preflight-s17-"));
+  const episode = ["EP", "902"].join("");
+  const jobId = "workflow-preflight-s17-fixture";
+  const canonicalMap = {
+    stages: [
+      {id: "S16", requires: [], outerSupervisor: {workflow: [{id: "apply-selection", kind: "deterministic-producer", packageScript: "fixture:apply", args: [], artifact: "build/applied.json"}]}},
+      {id: "S17", requires: ["S16"], persistentSupervisor: {workflow: [{
+        id: "execute-terminal-residuals",
+        kind: "remote-producer-if-needed",
+        packageScript: "image:generate:residuals",
+        args: ["--episode", "EP###", "--plan", "build/generated_residual_plan.json", "--attestation", "assets/history/_review/terminal_miss_attestation.json"],
+      }]}},
+    ],
+  };
+  const orderId = "WO-S17-EXECUTE";
+  const args = ["--episode", "EP###", "--plan", "build/generated_residual_plan.json", "--attestation", "assets/history/_review/terminal_miss_attestation.json"];
+  const order = {
+    id: orderId,
+    schemaVersion: 1,
+    episode,
+    stage: "S17",
+    type: "RUN_STAGE_WORKFLOW",
+    inputs: {stepId: "execute-terminal-residuals", packageScript: "image:generate:residuals", args},
+    inputHashes: {},
+    dependencies: [],
+    status: "completed",
+    attempts: 1,
+    result: {value: {ok: true}, evidence: []},
+    failure: null,
+    createdAt: "2026-08-25T00:00:00.000Z",
+    updatedAt: "2026-08-25T00:01:00.000Z",
+  };
+  try {
+    const write2 = (relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, value); };
+    write2("production/EXECUTION_MAP.json", `${JSON.stringify(canonicalMap, null, 2)}\n`);
+    const storeFile = path.join(root, "production", "jobs", jobId, "work_orders.json");
+    fs.mkdirSync(path.dirname(storeFile), {recursive: true});
+    fs.writeFileSync(storeFile, `${JSON.stringify({schemaVersion: 1, episode, jobId, orders: {[orderId]: order}, history: [{at: order.updatedAt, event: "completed", orderId, status: "completed"}]}, null, 2)}\n`);
+    const snapshot = {job: {episode, jobId}, map: {stages: [canonicalMap.stages[0]]}};
+    const supervisor = {root, inspectBoundary: () => snapshot};
+
+    const planned = prepareWorkflowResumeCursor({root, supervisor, dryRun: true});
+    assert.equal(planned.wouldRepair, true);
+    assert.deepEqual(planned.invalidated, [orderId]);
+    assert.equal(JSON.parse(fs.readFileSync(storeFile)).orders[orderId].status, "completed", "dry-run leaves stale execute order untouched");
+
+    const prepared = prepareWorkflowResumeCursor({root, supervisor});
+    assert.equal(prepared.ok, true);
+    assert.deepEqual(prepared.invalidated, [orderId], "preflight sees S17 through the canonical map despite a stage-limited snapshot");
+    assert.equal(JSON.parse(fs.readFileSync(storeFile)).orders[orderId].status, "pending", "missing generated manifest forces execute rerun before bind");
+  } finally {
+    fs.rmSync(root, {recursive: true, force: true});
+  }
+}
+
 console.log("workflow resume preflight: PASS");

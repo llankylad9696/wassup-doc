@@ -106,6 +106,7 @@ const isOwnedSfx=(target)=>ownedSfxFiles.has(path.resolve(target));
 const permanentRelatives=[
   ...[...ownedSfxFiles].map(abs=>path.relative(ROOT,abs).replaceAll("\\","/")),
   "build/intelligence/channel_profile.json",
+  "build/intelligence/profile_pack_receipt.json",
   // A gate-manifest target: deleting it makes test_architecture_regressions.mjs fail outright.
   "build/approved_designed_assets.json",
 ].filter(relative=>fs.existsSync(path.join(ROOT,relative)));
@@ -147,7 +148,10 @@ if(!DRY){
 // reset re-created the exact failure they were authored to fix: preflight hard-fails on their absence,
 // and an empty/regenerated stub makes five gates (readability, dwell, max-one-readable, TEXT OVERFLOW,
 // contrast) silently skip every card and report PASS. They change only when gen.mjs's card set changes.
-  const buildTargets=["data.mjs","media_plan.json","storyboard","storyboard_lock.json","storyboard_cycle_lock.json","storyboard_compiled.json","snap_report.json","media_preflight_pass.json","media_census.json","audit_pass.json","render_plan.json","semantic_qa_pass.json","visual_qa_pass.json","final_media_pass.json","youtube_meta_pass.json","RUN_SUMMARY.md","production_mode.json","BLOCKED.md","snapshot_probe",
+// 2026-09-05: globally named S22-S30 artifacts are still episode state. Leaving them behind lets
+// the next job observe a prior render/delivery/close identity even though the episode-scoped media
+// was removed, so reset must collect them alongside the older global build products.
+  const buildTargets=["data.mjs","media_plan.json","storyboard","storyboard_lock.json","storyboard_cycle_lock.json","storyboard_compiled.json","snap_report.json","media_preflight_pass.json","media_census.json","audit_pass.json","render_input.json","render_plan.json","semantic_qa_pass.json","visual_qa_pass.json","final_media_pass.json","youtube_meta_pass.json","RUN_SUMMARY.md","run_summary_identity.json","run_summary_route.json","delivery_verification.json","delivery_complete.json","project_close.json","production_mode.json","BLOCKED.md","snapshot_probe",
   // Added 2026-07-26 — every one of these survived reset and carried episode state into the next run.
   "episode_cursor.json","music_plan.json","sfx_generation_plan.json","slice_manifest.json","th_audio.json","th_audio.wav.json","final_acceptance_pending.json","reset_plan_preview.json","timing_correction_report.json","history_candidates_process.json","plan_supersessions.json","plan_supersessions","intake","image_prompts","analytics/episode_metrics.json",
   // REMOVED 2026-08-06: "approved_designed_assets.json". It is a USER-ONLY allowlist, HARDCODED in
@@ -169,6 +173,10 @@ if(!DRY){
   "media_geometry.json","framing_posters",
   ];
 for(const relative of buildTargets)rm(path.join(ROOT,"build",relative),"episode build state");
+// Generated contained-video posters live below the shared assets junction so local chapters and
+// cloud staging resolve the same URL. They are still episode-scoped and must not leak into the next
+// run. Keep the legacy build/framing_posters entry above for one-time cleanup of pre-fix artifacts.
+rm(path.join(ROOT,"assets","framing_posters"),"episode-generated framing posters");
 
 // build/intelligence/ (2026-08-06) is MIXED scope, so it is swept per-file rather than removed
 // wholesale. It holds episode-measured artifacts (script_shape.json, structure_plan.json — derived
@@ -182,13 +190,15 @@ for(const relative of buildTargets)rm(path.join(ROOT,"build",relative),"episode 
 // FAIL-CLOSED: the keep-set is an explicit allow-list, so any FUTURE file written here is treated
 // as episode state and deleted. A new cross-episode artifact must be added below deliberately;
 // forgetting leaks nothing into the next episode, which is the safe direction to be wrong in.
-const INTELLIGENCE_KEEP=new Set(["channel_profile.json","channel_profile.json.template"]);
+const INTELLIGENCE_KEEP=new Set(["channel_profile.json","channel_profile.json.template","profile_pack_receipt.json"]);
 const intelligenceDir=path.join(ROOT,"build","intelligence");
 if(fs.existsSync(intelligenceDir))for(const entry of fs.readdirSync(intelligenceDir,{withFileTypes:true})){
   if(INTELLIGENCE_KEEP.has(entry.name))continue;
   rm(path.join(intelligenceDir,entry.name),"episode-measured intelligence artifact");
 }
 rm(path.join(ROOT,"build","semantic_qa",EP),"episode semantic frame evidence");
+rm(path.join(ROOT,"build","media_qa",EP),"episode media QA evidence");
+rm(path.join(ROOT,"build","transcripts",`${EP}.json`),"episode delivery transcript");
 for(const entry of fs.existsSync(path.join(ROOT,"build"))?fs.readdirSync(path.join(ROOT,"build"),{withFileTypes:true}):[]){
   if(!entry.isFile())continue;const lower=entry.name.toLowerCase();
   // image_brief_*.json added 2026-08-06: these are per-shot generated-image briefs, episode-scoped by

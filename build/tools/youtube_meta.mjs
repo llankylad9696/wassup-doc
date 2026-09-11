@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import { transcriptCandidates } from "./lib/transcript_path.mjs";
+import { validateTranscriptEvidence } from "./lib/transcript_integrity.mjs";
 verifyGateIntegrity("youtube_meta.mjs");
 
 const ROOT = process.cwd();
@@ -100,8 +101,10 @@ const tPathArg = argv.includes("--transcript") ? argv[argv.indexOf("--transcript
 // merely EXISTS and then hard-fail if it did not attest engine=assemblyai-v2 -- so a stale
 // non-AssemblyAI file earlier in the list (e.g. a leftover build/th_audio.wav.json from the retired
 // local-transcription path) shadowed a perfectly good AssemblyAI transcript further down and killed
-// the run. Pick the first candidate that actually SATISFIES the attestation; the attestation itself
-// is unchanged and still mandatory, and the per-candidate reasons are reported when none qualifies.
+// the run. Pick the first candidate that actually SATISFIES the shared transcript evidence contract;
+// the contract remains mandatory and includes the exact synthetic, identity-bound exception for the
+// explicit Build-1 qualification fixture. Production candidates still require the unchanged
+// identity-bound AssemblyAI provenance through validateTranscriptEvidence().
 // 2026-08-07: the per-episode entries were hand-built with TH_Converted.json first -- a name the
 // producer never writes -- ahead of the real audio.json. Sourced from the shared resolver now,
 // which always orders canonical before legacy. See lib/transcript_path.mjs.
@@ -115,14 +118,15 @@ for (const candidate of tCandidates) {
   let doc;
   try { doc = JSON.parse(fs.readFileSync(candidate, "utf8")); }
   catch (error) { tRejections.push(`${path.relative(ROOT, candidate)}: unreadable (${error.message})`); continue; }
-  if (doc.engine !== "assemblyai-v2") { tRejections.push(`${path.relative(ROOT, candidate)}: engine=${doc.engine || "(none)"} , not assemblyai-v2`); continue; }
+  const validation = validateTranscriptEvidence(ROOT, EP, candidate);
+  if (!validation.ok) { tRejections.push(`${path.relative(ROOT, candidate)}: ${validation.reason}`); continue; }
   if (!Array.isArray(doc.segments) || !doc.segments.length) { tRejections.push(`${path.relative(ROOT, candidate)}: no non-empty segments[]`); continue; }
   tPath = candidate; tDoc = doc; break;
 }
 if (!tPath) {
   // NO SILENT DEGRADATION (master §14): the SRT is a deliverable and the transcript is mandatory
   // at §2.2. An existing stale EP.srt is NOT a substitute -- it may describe different audio.
-  console.error(`✘ HARD FAIL: no attested AssemblyAI transcript for SRT generation. Run: npm run transcribe${tRejections.length ? `\n  candidates rejected:\n   - ${tRejections.join("\n   - ")}` : ""}`);
+  console.error(`✘ HARD FAIL: no identity-bound transcript for SRT generation. Run: npm run transcribe${tRejections.length ? `\n  candidates rejected:\n   - ${tRejections.join("\n   - ")}` : ""}`);
   process.exit(1);
 }
 {

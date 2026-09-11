@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
 import os from "node:os";
 import { resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+import crypto from "node:crypto";
+import { canonicalExecutionMapText, executionMapSha256 } from "./lib/execution_map_identity.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const read = (rel) => readFileSync(resolve(root, rel), "utf8");
@@ -29,6 +30,25 @@ const tempProjection = process.argv.includes("--temp-map-projection");
 const blueprint = read("PRODUCTION_EXECUTION_BLUEPRINT.md");
 const continueHere = read("CONTINUE_HERE.md");
 
+// Accepted-final reset is the cross-episode garbage-collection boundary for globally named
+// stage products. Anything here that survives can be mistaken for the next job because its path
+// carries no episode identity. Keep the assertion beside the execution-map architecture checks so
+// future S22-S30 outputs cannot silently escape the reset contract.
+const resetSource = read("build/tools/reset_episode.mjs");
+const resetBuildTargets = resetSource.match(/const buildTargets=\[(.*?)\n\s*\];/s)?.[1] || "";
+for (const artifact of [
+  "render_input.json",
+  "run_summary_identity.json",
+  "run_summary_route.json",
+  "delivery_verification.json",
+  "delivery_complete.json",
+  "project_close.json",
+]) {
+  if (!resetBuildTargets.includes(`"${artifact}"`)) fail.push(`accepted reset leaves globally named episode artifact build/${artifact}`);
+}
+if (!/rm\(path\.join\(ROOT,"build","media_qa",EP\),/.test(resetSource)) fail.push("accepted reset leaves episode media-QA directory build/media_qa/EP###");
+if (!resetSource.includes('rm(path.join(ROOT,"build","transcripts",`${EP}.json`),"episode delivery transcript")')) fail.push("accepted reset leaves episode delivery transcript under build/transcripts/EP###.json");
+
 // Before S22, build/data.mjs is legitimately absent; the declared production mode remains the
 // authoritative episode identity for pipeline contract checks during restart/recovery.
 const resolverFixture = mkdtempSync(resolve(os.tmpdir(), "blueprint-episode-resolver-"));
@@ -48,6 +68,43 @@ try {
     }
   } finally { process.chdir(priorCwd); }
 } finally { rmSync(resolverFixture, { recursive: true, force: true }); }
+
+// S25 slice postcondition must consume the canonical generated CHAPTERS shape, whose JSON
+// serializer sorts keys (end,id,membership,start). A text regex that assumes id,start,end
+// falsely rejects exact S24 output before it ever checks slice bytes.
+const sliceContractFixture = mkdtempSync(resolve(os.tmpdir(), "blueprint-s25-slice-contract-"));
+try {
+  const episode = "EP743";
+  const audio = resolve(sliceContractFixture, "assets/TH_Converted.mp3");
+  mkdirSync(resolve(sliceContractFixture, "assets"), { recursive: true });
+  mkdirSync(resolve(sliceContractFixture, `videos/${episode}/chapters/ch0_fixture`), { recursive: true });
+  mkdirSync(resolve(sliceContractFixture, "build"), { recursive: true });
+  writeFileSync(audio, "qualification-audio-bytes");
+  writeFileSync(resolve(sliceContractFixture, "build/production_mode.json"), JSON.stringify({
+    mode: "codex-only", episode, declaredAt: "2027-01-01T00:00:00.000Z",
+  }));
+  writeFileSync(resolve(sliceContractFixture, "build/data.mjs"),
+    `// GENERATED from render_input; do not edit. renderInputIdentity=${"a".repeat(64)}\n` +
+    `// ${episode}\nexport const CHAPTERS = ${JSON.stringify([{end:64.904,id:"ch0_fixture",membership:[3,2,1],start:0}], null, 2)};\n`);
+  const sourceSha256 = crypto.createHash("sha256").update(readFileSync(audio)).digest("hex");
+  writeFileSync(resolve(sliceContractFixture, `build/chapter_slice_manifest_${episode}.json`), JSON.stringify({
+    episode, sourceSha256, entries: [],
+  }));
+  const priorCwd = process.cwd();
+  const priorEpisodeId = process.env.EPISODE_ID;
+  process.chdir(sliceContractFixture);
+  process.env.EPISODE_ID = episode;
+  try {
+    const { STEPS } = await import(pathToFileURL(resolve(root, "build/pipeline.contract.mjs")).href);
+    const failure = STEPS.find(step => step.id === "slice").check();
+    if (!/slice\/boundary mismatch: ch0_fixture \(missing\)/.test(failure || "")) {
+      fail.push(`S25 slice contract did not parse canonical generated CHAPTERS before checking slice bytes: ${failure || "no failure"}`);
+    }
+  } finally {
+    process.chdir(priorCwd);
+    if (priorEpisodeId === undefined) delete process.env.EPISODE_ID; else process.env.EPISODE_ID = priorEpisodeId;
+  }
+} finally { rmSync(sliceContractFixture, { recursive: true, force: true }); }
 
 const ids = new Set();
 for (const stage of map.stages || []) {
@@ -106,7 +163,8 @@ for (const rel of map.resumeReadOrder || []) {
   const file = rel.split("#")[0];
   if (!existsSync(resolve(root, file))) fail.push(`resume file missing: ${file}`);
 }
-const mapSha = createHash("sha256").update(mapText).digest("hex");
+const mapSha = executionMapSha256(mapText);
+if (executionMapSha256(canonicalExecutionMapText(mapText).replaceAll("\n", "\r\n")) !== mapSha) fail.push("execution map identity changes across LF/CRLF checkout conventions");
 // Cursor-dependent assertions describe the CURRENT episode's plan. With no cursor there is no
 // current episode and nothing to assert; the "is it legitimately absent" question is already
 // answered above, so reaching here with cursor === null means the workspace is genuinely idle.
@@ -150,8 +208,12 @@ const providers = read("build/tools/lib/provider_clients.mjs");
 if (!providers.includes("word-coordinates-service") || !providers.includes("alto[_-]?xml")) {
   fail.push("Library of Congress adapter does not reject ALTO word-coordinate pseudo-images");
 }
-for (const token of ["selected.mediaType !== record.mediaType", "relevanceOverride", "does not cover the full"]) {
+for (const token of ["candidateMediaTypeCompatibilityError", "relevanceOverride", "does not cover the full"]) {
   if (!fetcher.includes(token)) fail.push(`media apply producer lacks ${token}`);
+}
+const candidateEligibility = read("build/tools/lib/candidate_eligibility.mjs");
+for (const token of ["fallback.scope === \"review-quality-gap\"", "mediaTypeFallbackLadder(required).includes(actual)", "-mediatype-fallback-${actual}"]) {
+  if (!candidateEligibility.includes(token)) fail.push(`media apply compatibility guard lacks exact bounded fallback token ${token}`);
 }
 // EPISODE NEUTRALITY SWEEP (2026-07-27, widened per task P3b). Every previous version of this
 // check only scanned 4 named files. A hardcoded EP001 literal anywhere in build/tools/**/*.mjs or
@@ -168,6 +230,7 @@ for (const token of ["selected.mediaType !== record.mediaType", "relevanceOverri
 // this list is not a blanket exemption -- any NEW file with an EP001 literal must be triaged the
 // same way (fix it if it's logic, allow-list it here with a reason if it's genuinely prose).
 const EPISODE_LITERAL_ALLOWLIST = new Set([
+  "build/tools/check_media_preflight.mjs", // synthetic schema-contract helper uses the neutral EP### placeholder, not a runtime episode decision
   "build/tools/guard_snap.mjs", // incident-remediation comment header
   "build/pipeline.contract.mjs", // comment citing what was confirmed during EP001's own run
   "build/tools/llm_draft_storyboard.mjs", // comment citing EP001's real 194-beat scale as the motivating case for chunking
@@ -208,9 +271,14 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/lib/editorial_scenes.mjs", // narrow historical pacing example in a fail-closed diagnostic
   "build/tools/lib/item_structure.mjs", // read-only historical oracle and migration documentation
   "build/tools/make_fixture_episode.mjs", // synthetic fixture migration note, not a production default
+  "build/tools/test_briefing_ack.mjs", // synthetic fixture exercise for the acknowledgement binding; EP321 is a temporary test identity only
+  "build/tools/test_codex_image_defer.mjs", // synthetic EP999 route guard for the codex image deferral contract
   "build/tools/test_editorial_scenes.mjs", // synthetic-test scope documentation
+  "build/tools/test_episode_resume_discovery.mjs", // synthetic EP321 discovery fixture; no runtime episode is selected
   "build/tools/test_item_structure.mjs", // read-only historical compatibility oracle
+  "build/tools/test_library_review_integrity.mjs", // synthetic EP777 library review identity used to validate the attestation contract
   "build/tools/test_render_bridge.mjs", // neutral synthetic episode identity used by the in-memory bridge
+  "build/tools/test_render_fingerprint.mjs", // synthetic EP999 render-fingerprint fixture with no production episode semantics
   "build/tools/test_render_input.mjs", // neutral synthetic episode identity and negative portability cases
   "build/tools/test_music_plan.mjs", // pure temporary-directory fixture; validates an authored plan without providers
   "build/tools/test_recovery_resume.mjs", // pure temporary-directory fixture; exercises recovery routing without a real episode
@@ -245,6 +313,29 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/test_semantic_frame_cache.mjs", // isolated semantic cache fixture
   "build/tools/test_sfx_generation_manifest.mjs", // isolated temporary-directory SFX checkpoint fixture
   "build/tools/test_source_query_propagation_offline.mjs", // isolated offline source-query fixture
+  // Added 2026-09-02 for the reserved Build-1 Phase1 qualification fixture range. These literals
+  // are deliberately fail-closed synthetic identities, never defaults for ordinary production.
+  "build/tools/build1_qualification_orchestrator.mjs", // validates the exact reserved EP901-EP905 campaign set and refuses any other Phase1 fixture identity
+  "build/tools/lib/build1_qualification_faults.mjs", // EP905-only typed fault injector; activation additionally requires qualification mode, seeded context, and one-shot token proof
+  "build/tools/test_build1_qualification_orchestrator.mjs", // isolated synthetic qualification/orchestrator tests plus the preserved historical EP901 hosted-job relay identity,
+  "build/tools/test_build1_sol_authority.mjs", // isolated temporary-directory Build-1 authority fixture; EP742 is synthetic and never an ordinary production default
+  "build/tools/test_workflow_resume_cursor.mjs", // isolated workflow-resume regression intentionally exercises reserved EP901 S23/S24 ownership
+  // Added 2026-09-03 after Build-1 narrowed its final real canary to Grocery Verdict EP002.
+  // These literals are current Build-1 terminal/control-plane policy or isolated fixtures; they are
+  // not defaults in the reusable S01-S30 engine. The reusable operator UI itself remains data-driven.
+  "build/tools/lib/build1_goal_completion.mjs", // deterministic Build-1 completion authority for the one current real canary
+  "build/tools/lib/operator_control.mjs", // Build-1 mutation authorization is intentionally gated by the current real canary, while generic job projection remains channel-neutral
+  "build/tools/lib/production_proof.mjs", // truth-boundary prose distinguishes generic per-episode proof from the separate Build-1 current-real gate
+  "build/tools/production_promotion_gate.mjs", // final Build-1 real-production promotion gate is intentionally the Grocery Verdict EP002 canary only
+  "build/tools/test_build1_goal_completion_gate.mjs", // isolated assertions for the deterministic Build-1 current-real canary row
+  "build/tools/test_domain_portability.mjs", // source-level negative regression verifies generic supervisor does not inherit the isolated EP002 compatibility contract
+  "build/tools/test_operator_ui.mjs", // isolated fixture verifies current Build-1 canary gating plus data-driven non-Grocery UI copy
+  "build/tools/test_phase2_backend.mjs", // isolated operator-control fixture for the current Build-1 canary authorization boundary
+  "build/tools/test_production_promotion_gate.mjs", // isolated final-canary acceptance fixture, including synthetic/foreign refusal cases
+  "build/tools/test_production_readiness_registry.mjs", // registry assertions intentionally pin the one current real Build-1 canary while portability stays qualification-only
+  "build/tools/test_s15_recovery_portability.mjs", // isolated EP777/foreign-EP002 fixtures prove derived cross-channel recovery identities and legacy Grocery isolation
+  "build/tools/lib/archive_atlas_portability_acceptance.mjs", // Build-1 terminal portability authority intentionally binds the required final non-Grocery Archive Atlas EP777 canary; this is an acceptance identity, not a reusable S01-S30 default
+  "build/tools/test_operator_ui_acceptance.mjs", // isolated operator-acceptance regression intentionally binds the one current real Build-1 canary EP002 while the reusable operator UI remains data-driven
   // NOT allow-listed (2026-08-06): the scene-kind files (lib/scene_router.mjs, lib/scene_bindings.mjs,
   // build/config/designed_scene_kinds.json) were briefly added here for prose citing the measurements
   // that motivated their guards. The measurements are worth keeping; naming the episode is not. They

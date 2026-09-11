@@ -260,7 +260,7 @@ export function validateSelection(selection, candidate, candidatesOrCount, requi
     // un-migrated or hand-edited plan cannot quietly drop the requirement.
     const actionRequirement = effectiveActionRequirement(requirements);
     const mode = actionRequirement?.mode;
-    const actionRequired = mode === undefined ? true : mode === "required";
+    const actionRequired = mode !== "contextual";
     const hasWindow = Number.isFinite(selection.actionVisibleFrom) && Number.isFinite(selection.actionVisibleUntil);
     if (actionRequired && (!hasWindow || selection.actionVisibleUntil <= selection.actionVisibleFrom)) {
       errors.push(`this beat's narration asserts a visible action, so a valid actionVisibleFrom/actionVisibleUntil interval is required${actionRequirement?.description ? ` (${actionRequirement.description})` : ""}`);

@@ -207,6 +207,7 @@ export const renderInputIdentity = (doc) => hashJson(materialPayload(doc));
 
 const isText = (v) => typeof v === "string" && v.trim().length > 0;
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
+const isWindowsAbsolutePath = (value) => typeof value === "string" && (/^\\\\/.test(value) || /^[a-zA-Z]:[\\/]/.test(value));
 
 /**
  * Validate one field against its contract row. `authored` selects the stricter reading applied to
@@ -238,7 +239,7 @@ function checkFieldValue({ errs, label, key, row, value, minCopy }) {
     case "path":
       if (!isText(value)) { errs.push(`${label}.${key} must be a non-empty media path (${row.category})`); break; }
       if (value.includes("\\")) errs.push(`${label}.${key} "${value}" uses backslashes — render-input paths are forward-slash relative so the artifact is identical on every platform`);
-      if (path.isAbsolute(value)) errs.push(`${label}.${key} "${value}" is an absolute path — an absolute path is machine state, not material identity`);
+      if (path.isAbsolute(value) || isWindowsAbsolutePath(value)) errs.push(`${label}.${key} "${value}" is an absolute path — an absolute path is machine state, not material identity`);
       break;
     case "list":
       if (!Array.isArray(value)) errs.push(`${label}.${key} must be an array (${row.category})`);
@@ -305,7 +306,7 @@ export function validateRenderInput({ doc, contract, policy }) {
     const src = doc.sources?.[kind];
     if (!src || typeof src !== "object") { errs.push(`sources.${kind} is missing — a render input that cannot say which ${kind} it was built from cannot be invalidated when that input moves`); continue; }
     if (!isText(src.file)) errs.push(`sources.${kind}.file must name the artifact it digested`);
-    else if (src.file.includes("\\") || path.isAbsolute(src.file)) errs.push(`sources.${kind}.file "${src.file}" must be a forward-slash repository-relative path`);
+    else if (src.file.includes("\\") || path.isAbsolute(src.file) || isWindowsAbsolutePath(src.file)) errs.push(`sources.${kind}.file "${src.file}" must be a forward-slash repository-relative path`);
     if (!SHA256_RE.test(String(src.sha256 || ""))) errs.push(`sources.${kind}.sha256 is not a sha256 digest`);
   }
   for (const kind of Object.keys(doc.sources || {}))
@@ -319,7 +320,7 @@ export function validateRenderInput({ doc, contract, policy }) {
   if (!Array.isArray(doc.lockedMediaPaths) || !doc.lockedMediaPaths.length) errs.push(`lockedMediaPaths must be a non-empty array in exact locked-storyboard order (${top.LOCKED_MEDIA_PATHS.source})`);
   else doc.lockedMediaPaths.forEach((p, i) => {
     if (!isText(p)) errs.push(`lockedMediaPaths[${i}] must be a non-empty path`);
-    else if (p.includes("\\") || path.isAbsolute(p)) errs.push(`lockedMediaPaths[${i}] "${p}" must be a forward-slash repository-relative path`);
+    else if (p.includes("\\") || path.isAbsolute(p) || isWindowsAbsolutePath(p)) errs.push(`lockedMediaPaths[${i}] "${p}" must be a forward-slash repository-relative path`);
   });
 
   // ITEMS.

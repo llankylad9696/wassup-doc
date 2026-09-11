@@ -96,6 +96,25 @@
       "reasonRequired": true
     }
   },
+  "build1Authority": {
+    "schemaVersion": 1,
+    "scope": "Build-1",
+    "issuer": "Sol",
+    "requiredFor": "non-deterministic",
+    "localSolForbidden": true,
+    "allowedWorkers": ["gpt-5.6-luna", "gpt-5.6-luna-xhigh"],
+    "trustedPublicKeys": {},
+    "authorityRoutes": [
+      {"provider": "omniroute", "route": "bluesminds/gpt-5.6-sol", "model": "gpt-5.6-sol", "credential": "OMNIROUTE_KEY"},
+      {"provider": "agentrouter", "route": "gpt-5.6-sol", "model": "gpt-5.6-sol", "credential": "AGENTROUTER_KEY"}
+    ],
+    "alternateOmniRoutePolicy": {"enabled": true, "requiresSolAuthority": true, "requiresCompleteTelemetry": true, "model": "gpt-5.6-sol", "credential": "OMNIROUTE_KEY"},
+    "parallelism": {
+      "safe": ["deterministic-local", "read-only-inspection", "independent-preparation", "independent-review-packets"],
+      "serialized": ["canonical-integration", "protected-repin", "official-phase-1", "hosted-acceptance", "final-grocery-acceptance", "exact-head-acceptance"]
+    },
+    "rule": "Valid Sol authority is required for every non-deterministic Build-1 order; no fallback or substitute model is allowed. Safe preparation may overlap, while canonical integration and release acceptance are serialized."
+  },
   "taskTypes": {
     "deterministic": {"deterministicFirst": true, "parallel": false},
     "text-review": {"deterministicFirst": true, "parallel": true},

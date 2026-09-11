@@ -36,6 +36,7 @@ import {
   semanticReviewInputHash, finalSelectionInputHash, goldenFileFor,
   reviewFloorPolicyVersion, eligibilityPolicyVersion, frontierPolicyVersion, selectionPolicyVersion,
 } from "./lib/selection_identity.mjs";
+import { qualificationGeneratedMediaScorecard } from "./lib/build1_qualification_fixture_generated_media.mjs";
 
 let failures = 0;
 const check = (name, fn) => {
@@ -115,6 +116,15 @@ console.log("\nCOMPOSITE SCORE AND FLOORS");
 
 check("a perfect scorecard scores 100", () => {
   assert.equal(scoreCandidate(card({ semantic: 10, action: 10, tone: 10, audienceFit: 10, editability: 10, quality: 10 }), "video").weighted, 100);
+});
+
+check("Build-1 qualification generated-image reviews include every image score dimension", () => {
+  const scorecard = qualificationGeneratedMediaScorecard();
+  assert.deepEqual(Object.keys(scorecard).sort(), ["audienceFit", "editability", "quality", "semantic", "tone"],
+    "the synthetic image reviewer must provide every non-video scoring dimension");
+  const result = scoreCandidate(scorecard, "image");
+  assert.ok(result.weighted >= 75, `qualification image score must clear the strict floor; got ${result.weighted}`);
+  assert.equal(result.passesFloor, true, "the qualification image review must pass the unchanged strict floor");
 });
 
 check("action is skipped for non-video and the remaining weights renormalise", () => {
@@ -562,11 +572,14 @@ check("contextual beat + fabricated 0/0 window -> treated as no action, not as e
   assert.deepEqual(errors, []);
 });
 
-check("an absent action decision fails closed", () => {
+check("an absent or unknown action decision fails closed", () => {
   // A plan predating typed action intent must not quietly lose the requirement.
   const errors = validateSelection(videoSelection({ actionVisibleFrom: 0, actionVisibleUntil: 0 }), videoCandidate, 1, {})
     .filter((e) => /actionVisible/i.test(e));
   assert.ok(errors.length, "no typed decision must behave as action-required, never as contextual");
+  const unknown = validateSelection(videoSelection({ actionVisibleFrom: 0, actionVisibleUntil: 0 }), videoCandidate, 1, { actionRequirement: { mode: "bogus" } })
+    .filter((e) => /actionVisible/i.test(e));
+  assert.ok(unknown.length, "an unknown action mode must never silently acquire contextual/no-window semantics");
 });
 
 check("a reported window must still be truthful on a contextual beat", () => {
@@ -622,6 +635,27 @@ check("idiomatic hold-up and abstract do-that-test cues stay contextual", () => 
   assert.equal(actionRequirementFor("video", "test the loaf in a lab", "the loaf").mode, "required");
   assert.equal(actionRequirementFor("video", "hold up, then cut the loaf", "the loaf").mode, "required",
     "an idiom suppresses only its own false-positive verb, not a separate literal action");
+});
+
+check("editorial verification verbs do not invent on-screen action windows", () => {
+  for (const narration of [
+    "the closer shopper view adds an action but it still cannot prove the product claim",
+    "verification pass two changes the question from the aisle to the package and asks for evidence",
+    "verification pass three tests a contrasting visual before the editor summarizes the story",
+    "the exercise can test whether context remains attached to the correct media",
+    "observe the scene, inspect the evidence, and keep the final contrast bound to its source",
+  ]) {
+    assert.equal(actionRequirementFor("video", narration, "qualification subject").mode, "contextual", narration);
+  }
+  // The exception is phrase-bound. Literal physical acts with the same verbs remain evidence-bearing.
+  for (const narration of [
+    "add the ingredient to the bowl",
+    "package the item on the packing line",
+    "test the loaf in a lab",
+    "inspect the package for visible damage",
+  ]) {
+    assert.equal(actionRequirementFor("video", narration, "physical subject").mode, "required", narration);
+  }
 });
 
 check("only recognizable legacy cue-verb decisions are re-derived", () => {
@@ -816,6 +850,59 @@ check("only reviewer-passed candidates enter the graph", () => {
   assert.equal(g[0].reviewed, 2, "the rejected candidate is still counted as reviewed, so a starved beat can say why");
 });
 
+check("THE REGRESSION: b38 tolerant mustAvoid offender never enters the S15 graph or partial assignment", () => {
+  const frozenPack = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build/fixtures/build1_qualification/news-source-trace.semantic_reviews.json"), "utf8"));
+  assert.equal(frozenPack.reviewContractSha256, "e9f6b1091ae6d15d710f4b6de9e65deb26d1b33ced93f9a352450077e3f9dac2", "the regression must stay bound to the current re-imported review semantics");
+  const selection = {
+    scorecard: { semantic: 6, tone: 6, audienceFit: 6, editability: 6, quality: 6 },
+    mustAvoidEvidence: [
+      { exclusion: "wrong subject", verifiedAbsent: false, evidence: "Exact review found the forbidden mismatch present." },
+    ],
+  };
+  const score = scoreCandidate(selection.scorecard, "image");
+  assert.equal(score.passesFloor, false);
+  assert.equal(score.passesTolerance, true, "the blocker exists only because the numeric tolerant score passes");
+  const offender = {
+    id: "b38-hard-exclusion-offender",
+    contentHash: "sha256:b38-hard-exclusion-offender",
+    weighted: score.weighted,
+    passesFloor: score.passesFloor,
+    passesTolerance: score.passesTolerance,
+    scorecard: selection.scorecard,
+    selection,
+  };
+  const graph = semanticPassGraph({ "context_pass_shot002_open-media": [offender] }, ["context_pass_shot002_open-media"]);
+  assert.deepEqual(graph[0].eligible, [], "hard-inadmissible tolerant edge must be removed before assignment");
+  assert.deepEqual(assignPartial(graph).selections, [], "partial assignment must not resurrect a hard-inadmissible edge");
+  assert.deepEqual(assignPartial(graph).unresolved, ["context_pass_shot002_open-media"]);
+});
+
+check("malformed present mustAvoidEvidence fails closed while a genuine tolerant edge with verified absences stays eligible", () => {
+  const malformed = {
+    id: "malformed",
+    contentHash: "sha256:malformed",
+    weighted: 65,
+    passesFloor: false,
+    passesTolerance: true,
+    selection: { mustAvoidEvidence: { verifiedAbsent: true } },
+  };
+  const valid = {
+    id: "valid-tolerant",
+    contentHash: "sha256:valid-tolerant",
+    weighted: 65,
+    passesFloor: false,
+    passesTolerance: true,
+    selection: {
+      mustAvoidEvidence: [
+        { exclusion: "wrong subject", verifiedAbsent: true, evidence: "Direct review confirms the forbidden subject is absent." },
+      ],
+    },
+  };
+  const graph = semanticPassGraph({ beat: [malformed, valid] }, ["beat"]);
+  assert.deepEqual(graph[0].eligible.map((row) => row.id), ["valid-tolerant"]);
+  assert.equal(assignPartial(graph).selections[0].assetId, "valid-tolerant");
+});
+
 check("a beat with no verdicts at all is starved, not silently dropped", () => {
   const g = semanticPassGraph({}, ["a"]);
   const out = assignGlobally(g);
@@ -986,6 +1073,16 @@ check("cross-batch reuse cap is enforced before global assignment, with current 
   const replaced = buildReservedReuseOwners(prior, ["old_a", "old_b"]);
   assert.equal(assignGlobally(graph, { reservedReuseOwners: replaced }).status, "SEMANTIC_PASS_GRAPH_FEASIBLE",
     "owners represented by the current review checkpoint are excluded exactly as the verifier does");
+
+  const staleSelfReservation = buildReservedReuseOwners([
+    { name: "beat_00", candidateId: "shared", fileSha256: "sha256:reserved" },
+    { name: "old_a", candidateId: "old_a", fileSha256: "sha256:reserved" },
+    { name: "old_b", candidateId: "old_b", fileSha256: "sha256:reserved" },
+  ], []);
+  assert.equal(assignGlobally(graph, { reservedReuseOwners: staleSelfReservation }).status, "SEMANTIC_PASS_GRAPH_FEASIBLE",
+    "a historical row for the same current allocation is replaceable and must not consume a fourth reuse slot");
+  assert.equal(assignPartial(graph, { reservedReuseOwners: staleSelfReservation }).selections[0].assetId, "shared",
+    "partial assignment must apply the same current-owner replacement rule as the final solver");
 });
 
 check("the selected candidate's own tier is reported, not the beat pool's best", () => {
@@ -1065,6 +1162,40 @@ check("the floor never touches video/audio, which have their own coverage rules"
   assert.equal(disqualify(videoBeat, { mediaType: "video", width: 640, height: 360, duration: 10, license: "cc0", downloadUrl: "x" }), null);
 });
 
+check("THE REGRESSION: a hash-bound bounded image-to-video fallback is eligible, while an unmarked media mismatch still fails closed", () => {
+  const fallbackVideo = {
+    id: "fixture-local:sports-drink",
+    provider: "fixture-local",
+    mediaType: "video",
+    width: 1280,
+    height: 720,
+    duration: 10,
+    license: "cc0",
+    downloadUrl: "file:///sports-drink.mp4",
+    queryPass: "3-mediatype-fallback-video",
+    mediaTypeFallback: { scope: "review-quality-gap", from: "image", to: "video" },
+  };
+  assert.equal(disqualify(imageBeat, fallbackVideo), null,
+    "the existing bounded image->video fallback contract must be usable once its exact producer provenance is present");
+  assert.match(disqualify(imageBeat, { ...fallbackVideo, mediaTypeFallback: undefined }) || "", /media type video cannot serve a image beat/,
+    "an ordinary cross-media candidate must remain ineligible");
+  assert.match(disqualify(imageBeat, { ...fallbackVideo, mediaTypeFallback: { scope: "review-quality-gap", from: "document", to: "video" } }) || "", /media type video cannot serve a image beat/,
+    "fallback provenance bound to a different authored type must not authorize this beat");
+  assert.match(disqualify(imageBeat, { ...fallbackVideo, mediaTypeFallback: { scope: "review-quality-gap", from: "image", to: "document" } }) || "", /media type video cannot serve a image beat/,
+    "fallback provenance must bind the exact candidate media type");
+});
+
+check("a bounded fallback video still has to cover the allocation duration", () => {
+  const fallbackVideo = {
+    mediaType: "video", duration: 2, license: "cc0", downloadUrl: "file:///short.mp4",
+    queryPass: "3-mediatype-fallback-video",
+    mediaTypeFallback: { scope: "review-quality-gap", from: "image", to: "video" },
+  };
+  const reason = disqualify({ ...imageBeat, timelineStartSec: 0, timelineEndSec: 3 }, fallbackVideo);
+  assert.match(reason || "", /duration 2s cannot cover the 3\.00s allocation/,
+    "alternate-media recovery must not bypass deterministic video coverage checks");
+});
+
 check("an unsplash candidate with no download_location is ineligible before selection", () => {
   // Same parity audit: apply hard-fails this after review has already been paid for.
   const base = { mediaType: "image", width: 2000, license: "cc0", downloadUrl: "https://images.unsplash.com/x" };
@@ -1080,6 +1211,18 @@ check("an authored minWidth invalidates the batch; the common no-override case d
     "emitting a null override would change every in-flight batchHash and force an unnecessary re-review");
   assert.notEqual(computeItemHash("beat", { items: { beat: { ...record, minWidth: 1800 } } }), unset,
     "a real authored floor changes which candidates are eligible, so it must invalidate the batch");
+});
+
+check("bounded media-type fallback provenance is part of the immutable candidate-batch identity", () => {
+  const baseCandidate = { id: "fixture-local:asset", provider: "fixture-local", providerId: "asset", mediaType: "video", queryPass: "3-mediatype-fallback-video" };
+  const record = { mediaType: "image", candidates: [baseCandidate] };
+  const plain = computeItemHash("beat", { items: { beat: record } });
+  const rebound = computeItemHash("beat", { items: { beat: { ...record, candidates: [{
+    ...baseCandidate,
+    mediaTypeFallback: { scope: "review-quality-gap", from: "image", to: "video" },
+  }] } } });
+  assert.notEqual(rebound, plain,
+    "adding or changing fallback authority must invalidate the candidate batch rather than riding an old batchHash");
 });
 
 console.log("\nREVIEW BUDGET: RESERVOIR WIDTH IS NOT PAID-REVIEW WIDTH");

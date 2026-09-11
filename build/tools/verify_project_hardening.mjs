@@ -18,9 +18,29 @@ if (!Number.isInteger(rounds) || rounds < 1 || rounds > 50) throw new Error("--r
 // the job's full 45-60 minute timeout. Explicit live/provider opt-in gets a wider but still finite
 // ceiling because remote services may legitimately take longer.
 const TEST_TIMEOUT_MS = includeLive ? 600_000 : 180_000;
+const QUALIFICATION_ENV_KEYS = Object.freeze([
+  "BUILD1_QUALIFICATION_CAMPAIGN_ID",
+  "BUILD1_QUALIFICATION_EPISODE_ID",
+  "BUILD1_QUALIFICATION_CANONICAL_EPISODE",
+]);
+
+// The protected regression baseline must be hermetic. A surrounding qualification
+// process may set fixture identity for the later canonical runner, but ordinary tests
+// must not inherit that identity before the isolated workspace has been seeded.
+function isolatedTestEnv() {
+  const env = {
+    ...process.env,
+    CI: process.env.CI || "1",
+    PRODUCTION_AGENT: process.env.PRODUCTION_AGENT || "agent",
+    NODE_NO_WARNINGS: "1",
+  };
+  for (const key of QUALIFICATION_ENV_KEYS) delete env[key];
+  return env;
+}
 
 const CRITICAL = [
   "test_provider_contracts.mjs",
+  "test_secret_redaction.mjs",
   "test_source_query_contract.mjs",
   "test_architecture_regressions.mjs",
   "test_hardening_harness.mjs",
@@ -37,7 +57,30 @@ const CRITICAL = [
   "test_worker_scheduler_failure.mjs",
   "test_review_scoring.mjs",
   "test_autopilot_supervisor.mjs",
+  "test_fresh_production_job_bootstrap.mjs",
+  "test_supervisor_lease_fencing.mjs",
+  "test_windows_autopilot_startup.mjs",
+  "test_host_start_continuity.mjs",
+  "test_hosted_exact_head_acceptance.mjs",
   "test_workflow_resume_cursor.mjs",
+  "test_episode_resume_discovery.mjs",
+  "test_episode_intake.mjs",
+  "test_briefing_ack.mjs",
+  "test_transcript_integrity.mjs",
+  "test_music_review_integrity.mjs",
+  "test_media_qa_metrics.mjs",
+  "test_real_media_integration_qualification.mjs",
+  "test_build1_qualification_campaign.mjs",
+  "test_build1_qualification_review_evidence.mjs",
+  "test_build1_qualification_orchestrator.mjs",
+  "test_build1_qualification_fixture_reasoning.mjs",
+  "test_agent_identity.mjs",
+  "test_supervisor_policy.mjs",
+  "test_atomic_output.mjs",
+  "test_library_review_integrity.mjs",
+  "test_render_fingerprint.mjs",
+  "test_gen_media_tool_resolution.mjs",
+  "test_codex_image_defer.mjs",
   "test_workflow_resume_preflight.mjs",
   "test_autopilot_workflow_resume_integration.mjs",
   "test_s15_restored_residual_continuation.mjs",
@@ -50,6 +93,10 @@ const CRITICAL = [
   "test_render_bridge.mjs",
   "test_render_input.mjs",
   "test_render_output_contract.mjs",
+  "test_transition_accent_audit.mjs",
+  "test_transition_policy.mjs",
+  "test_platform_tool_resolver.mjs",
+  "test_media_preflight_schema_contract.mjs",
   "test_zero_touch_delivery.mjs",
   "test_local_vision.mjs",
   "test_local_vision_model_acquisition.mjs",
@@ -62,12 +109,17 @@ const STRESS = [
   "test_worker_scheduler_failure.mjs",
   "test_review_scoring.mjs",
   "test_autopilot_supervisor.mjs",
+  "test_fresh_production_job_bootstrap.mjs",
+  "test_supervisor_lease_fencing.mjs",
   "test_workflow_resume_cursor.mjs",
   "test_workflow_resume_preflight.mjs",
   "test_autopilot_workflow_resume_integration.mjs",
   "test_recovery_resume.mjs",
   "test_startup_reconcile.mjs",
   "test_lease_pid_reuse.mjs",
+  "test_windows_autopilot_startup.mjs",
+  "test_host_start_continuity.mjs",
+  "test_hosted_exact_head_acceptance.mjs",
 ];
 
 const LIVE_TEST_PATTERNS = [
@@ -115,12 +167,7 @@ function runOne(name, round = null) {
   const started = performance.now();
   const result = spawnSync(process.execPath, [file, ...testArgs(name)], {
     cwd: ROOT,
-    env: {
-      ...process.env,
-      CI: process.env.CI || "1",
-      PRODUCTION_AGENT: process.env.PRODUCTION_AGENT || "agent",
-      NODE_NO_WARNINGS: "1",
-    },
+    env: isolatedTestEnv(),
     stdio: "inherit",
     timeout: TEST_TIMEOUT_MS,
     killSignal: "SIGTERM",

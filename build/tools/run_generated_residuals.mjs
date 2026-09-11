@@ -3,7 +3,9 @@ import crypto from "node:crypto";
 import {spawnSync} from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import {fileURLToPath} from "node:url";
 import {readJson, safeName, writeJson} from "./lib/files.mjs";
+import {build1QualificationGeneratedMediaContext} from "./lib/build1_qualification_fixture_generated_media.mjs";
 
 const ROOT = process.cwd();
 const MIN_PROMPT = 80;
@@ -27,6 +29,7 @@ function asArray(value, field) {
 
 export function materializeResidualPackets({root = ROOT, episode, planFile, attestationFile}) {
   const profile = readJson(path.join(root, "build", "config", "generated_image_profile.json"));
+  const qualificationFixture = Boolean(build1QualificationGeneratedMediaContext({root, env: process.env, episode}));
   const plan = readJson(planFile);
   const attestation = readJson(attestationFile);
   if (plan.schemaVersion !== 1 || clean(plan.episode) !== episode) throw new Error("generated residual plan is not schema-v1 or has the wrong episode");
@@ -60,6 +63,14 @@ export function materializeResidualPackets({root = ROOT, episode, planFile, atte
       episode,
       beatId: item.beatId,
       intendedUse: clean(item.intendedUse),
+      narrativeContext: clean(item.narrativeContext),
+      visualIntent: clean(item.visualIntent || item.visual_intent),
+      evidenceIntent: clean(item.evidenceIntent),
+      mustShow: Array.isArray(item.mustShow) ? item.mustShow : [],
+      mustAvoid: Array.isArray(item.mustAvoid) ? item.mustAvoid : [],
+      allocationId: clean(item.allocationId),
+      manifestName: clean(item.manifestName || item.beatId),
+      qualificationFixture,
       sourceType: "ai-reconstruction",
       historicalConstraints: item.factualConstraints,
       sourceNotes: item.sourceNotes,
@@ -91,10 +102,12 @@ function alreadyRegistered(root, packet, outputFile) {
 }
 
 export function buildResidualCommands({root = ROOT, packets, node = process.execPath}) {
-  const generate = path.join(root, "build", "tools", "generate_image_codex.mjs");
+  const episode = clean(packets?.[0]?.packet?.episode);
+  const qualification = Boolean(build1QualificationGeneratedMediaContext({root, env: process.env, episode}));
+  const generate = path.join(root, "build", "tools", qualification ? "generate_image_build1_fixture.mjs" : "generate_image_codex.mjs");
   const register = path.join(root, "build", "tools", "register_generated_image.mjs");
   return packets.flatMap(({packetFile, outputFile}) => [
-    {tool: "image:generate:codex", argv: [node, generate, "--packet", rel(root, packetFile)]},
+    {tool: qualification ? "image:generate:codex-fixture" : "image:generate:codex", argv: [node, generate, "--packet", rel(root, packetFile)]},
     {tool: "image:register", argv: [node, register, "--file", rel(root, outputFile), "--packet", rel(root, packetFile)]},
   ]);
 }
@@ -112,7 +125,7 @@ export function runResiduals({root = ROOT, episode, planFile, attestationFile, e
   return packets.length;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   const episode = flag(process.argv.slice(2), "--episode").toUpperCase();
   const plan = path.resolve(ROOT, flag(process.argv.slice(2), "--plan") || "build/generated_residual_plan.json");
   const attestation = path.resolve(ROOT, flag(process.argv.slice(2), "--attestation") || "assets/history/_review/terminal_miss_attestation.json");

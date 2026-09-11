@@ -31,6 +31,7 @@
       "review-attestations",
       "storyboard",
       "chapters",
+      "framing-posters",
       "run-summary",
       "acceptance-tokens"
     ]
@@ -132,7 +133,7 @@
       "script": "prepare:episode",
       "requires": ["S03"],
       "evidence": ["build/intake/EP###.json", "build/intake/current_input_binding.json"],
-      "recoveryValidator": "intake-startup-v1",
+      "recoveryValidator": "intake-startup-v2",
       "recoveryAuthoritativeCheckpoint": true,
       "next": "S05",
       "note": "S04 (narration-review) removed 2026-07-27 -- unsatisfiable: it required <audio.manifest.json>, the schemaVersion-2 manifest only tts_ai33.mjs's machine-generated-narration producer writes, but this project's narration_profile.json locks status to user-supplied MP3 with no TTS producer ever running. A reviewer stage with no producer that can ever feed it is dead weight, not a real gate. See PIPELINE_STATE.md P2f. narration:review/verify_narration_review.mjs remain available, unwired, for a hypothetical future TTS-narrated episode."
@@ -144,6 +145,8 @@
       "script": "transcribe",
       "requires": ["S04"],
       "evidence": ["videos/EP###/build/transcript/audio.json"],
+      "recoveryValidator": "transcript-startup-v1",
+      "recoveryAuthoritativeCheckpoint": true,
       "next": "S06",
       "persistentSupervisor": {
         "owner": "persistent-supervisor",
@@ -247,6 +250,8 @@
       "script": "briefing",
       "requires": ["S06"],
       "evidence": ["build/briefing_ack.json"],
+      "recoveryValidator": "briefing-startup-v1",
+      "recoveryAuthoritativeCheckpoint": true,
       "next": "S08",
       "persistentSupervisor": {
         "owner": "persistent-supervisor",
@@ -354,6 +359,7 @@
       "script": "media:library-review",
       "requires": ["S10"],
       "evidence": ["assets/history/_review/library_review_attestation.json"],
+      "recoveryValidator": "library-review-current-v2",
       "next": "S12",
       "independentReview": true,
       "persistentSupervisor": {
@@ -912,6 +918,13 @@
             ]
           },
           {
+            "id": "promote-reviewed-storyboard-final",
+            "kind": "deterministic-reviewed-promotion",
+            "packageScript": "storyboard:cycle",
+            "args": ["--promote-final"],
+            "artifact": "build/storyboard/final.json"
+          },
+          {
             "id": "cycle-finalization-lock",
             "kind": "cycle-finalization-lock",
             "packageScript": "storyboard:cycle",
@@ -939,6 +952,7 @@
       ],
       "next": "S23",
       "recoveryValidator": "aggregate-bridge-v1",
+      "recovery": {"rebuildSafe": true},
       "unattended": {
         "safe": true,
         "reason": "all S22 child operations are local deterministic validators/serializers under one aggregate journal owner"
@@ -953,7 +967,8 @@
       "command": "$env:EPISODE_ID='EP###'; npm.cmd run gen",
       "commandNote": "2026-07-19 correction: the prior bare `node build/gen.mjs` command was stale/never-worked -- gen.mjs imports guard_snap.mjs, which (like every other gated tool) hard-requires an active stage_runner wrapper context (STAGE_RUN_ID + token, direct-parent PID check); a bare invocation fails STAGE CONTEXT FAIL immediately. `npm run gen` (added this session; see PIPELINE_STATE.md) wraps it the same way every other stage is wrapped. Use the current episode's real id (see build/episode_cursor.json), same EP### convention as every other stage in this map.",
       "requires": ["S22"],
-      "evidence": ["build/render_plan.json", "videos/EP###/chapters"],
+      "evidence": ["build/render_plan.json", "videos/EP###/chapters/manifest.json"],
+      "recoveryValidator": "composition-evidence-v2",
       "next": "S24",
       "outerSupervisor": {
         "owner": "outer-supervisor",
@@ -976,7 +991,8 @@
       "stageRunnerName": "structural-audit",
       "script": "audit",
       "requires": ["S23", "slice"],
-      "evidence": ["videos/EP###/chapters", "build/audit_pass.json"],
+      "evidence": ["build/chapter_slice_manifest_EP###.json", "build/audit_pass.json"],
+      "recoveryValidator": "slice-audit-evidence-v2",
       "next": "S25",
       "outerSupervisor": {
         "owner": "outer-supervisor",
@@ -1035,6 +1051,7 @@
       },
       "next": "dynamic-by-classification",
       "owner": "deterministic-control-plane",
+      "recovery": {"rebuildSafe": true},
       "unattended": {
         "safe": true,
         "reason": "hash-bound local RUN_SUMMARY routing only"
@@ -1096,6 +1113,9 @@
         "build/run_summary_identity.json",
         "build/run_summary_route.json",
         "build/final_media_pass.json",
+        "build/media_qa/EP###/qa_packet.json",
+        "build/media_qa/EP###/contact_sheet.jpg",
+        "build/media_qa/EP###/index.html",
         "build/audio_mix_EP###.json",
         "build/semantic_qa_pass.json",
         "build/visual_qa_pass.json",
@@ -1106,6 +1126,9 @@
       "owner": "deterministic-control-plane",
       "script": "delivery:verify",
       "stageRunnerName": "delivery-verification",
+      "recovery": {
+        "rebuildSafe": true
+      },
       "unattended": {
         "safe": true,
         "reason": "local hash-bound verification of current final and independently produced QA evidence"

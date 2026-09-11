@@ -138,6 +138,36 @@ export function mediaTypeFallbackLadder(mediaType) {
   return MEDIA_TYPE_FALLBACK_LADDER[mediaType] || [];
 }
 
+// A provider can legitimately participate more than once in one bounded recovery when it supports
+// more than one media class.  Provider id alone is therefore not a sufficient dispatch identity:
+// image->video recovery through a multimodal provider is a different query from the provider's
+// primary image query.  Deduplicate by (provider, searched media type), preserving authored media
+// first and the fallback ladder order after it.  `providersForMediaType` is injected so reserved
+// fixture episodes keep their existing fixture-local-only provider selection and real episodes keep
+// the ordinary provider/preflight selection; this helper never broadens provider authority itself.
+export function mediaTypeProviderEntries({
+  itemMediaType,
+  primaryProviders = [],
+  fallbackMediaTypes = [],
+  providersForMediaType = () => [],
+} = {}) {
+  const entries = [];
+  const seen = new Set();
+  const add = (provider, fallbackMediaType) => {
+    if (!provider?.id) return;
+    const searchedMediaType = fallbackMediaType || itemMediaType;
+    const key = `${provider.id}\u0000${searchedMediaType}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    entries.push({ provider, fallbackMediaType: fallbackMediaType || null });
+  };
+  for (const provider of primaryProviders) add(provider, null);
+  for (const fallbackMediaType of fallbackMediaTypes) {
+    for (const provider of providersForMediaType(fallbackMediaType) || []) add(provider, fallbackMediaType);
+  }
+  return entries;
+}
+
 // Exact-domain logo routes normally yield one current identity from each of the two configured
 // brand providers -- a 4-candidate floor made a fully exhausted, genuinely comparative 2-provider
 // result impossible to select. Every other media class keeps the broader floor. Shared so

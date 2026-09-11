@@ -46,6 +46,59 @@ export const GATE_FILES_HARDCODED = [
   "package-lock.json",
   // S26-S30's shared verdict semantics bind the delivery object itself; it cannot be AUTO.
   "build/tools/lib/delivery_integrity.mjs",
+  // Build-1 exact Grocery Verdict EP002 production acceptance is a truth-bearing gate. Its
+  // prospective job evidence, evaluator and regressions may not be widened back into a retired
+  // multi-real-channel requirement or weakened to convert qualification into production proof.
+  "build/tools/lib/production_proof.mjs",
+  "build/tools/production_promotion_gate.mjs",
+  "build/tools/test_production_promotion_gate.mjs",
+  // Whole-project Goal Mode completion is a trust-bearing gate. A model may propose stopping,
+  // but only this deterministic all-row evaluator may emit the terminal completion marker.
+  "build/tools/lib/build1_goal_completion.mjs",
+  "build/tools/build1_goal_completion_gate.mjs",
+  "build/tools/test_build1_goal_completion_gate.mjs",
+  // Hosted exact-HEAD acceptance is completion authority only when the canonical workflow's
+  // immutable GitHub artifact revalidates against live Actions metadata and Phase1 semantics.
+  ".github/workflows/full-project-hardening.yml",
+  "build/tools/lib/hosted_exact_head_acceptance.mjs",
+  "build/tools/hosted_exact_head_acceptance.mjs",
+  "build/tools/test_hosted_exact_head_acceptance.mjs",
+  "build/audit/production_readiness_registry.json",
+  // Phase-2 backend contracts are allowed to exist before UI/canary activation, but their truth
+  // boundaries are protected: ProfilePack may not overwrite active channel state, performance
+  // learning may not fabricate/cross channels, and operator commands may not bypass promotion or
+  // canonical control-plane routes.
+  "build/schemas/profile_pack.schema.json",
+  "build/schemas/channel_performance_observation.schema.json",
+  "build/tools/lib/profile_pack.mjs",
+  "build/tools/lib/profile_pack_receipt.mjs",
+  "build/tools/profile_pack.mjs",
+  // A legacy real-production workspace may contain tracked channel identity plus untracked durable
+  // evidence while its engine commit is obsolete. This migration boundary is HARDCODED because it
+  // decides exactly which bytes may cross into a clean final-engine worktree; weakening it could
+  // silently copy old engine source or overwrite channel-owned evidence while still claiming an
+  // exact release SHA.
+  "build/tools/prepare_runtime_preserving_release_workspace.mjs",
+  "build/tools/test_runtime_preserving_release_workspace.mjs",
+  "build/tools/lib/profile_pack_acceptance.mjs",
+  "build/tools/profile_pack_acceptance.mjs",
+  "build/tools/lib/archive_atlas_portability_acceptance.mjs",
+  "build/tools/archive_atlas_portability_acceptance.mjs",
+  "build/tools/lib/channel_performance_learning.mjs",
+  "build/tools/channel_performance_learning.mjs",
+  "build/tools/lib/channel_performance_acceptance.mjs",
+  "build/tools/channel_performance_acceptance.mjs",
+  "build/tools/lib/operator_control.mjs",
+  "build/tools/operator_control.mjs",
+  "build/tools/test_phase2_backend.mjs",
+  "build/tools/test_phase2_acceptance.mjs",
+  "build/tools/lib/operator_ui_adoption.mjs",
+  "build/tools/lib/operator_ui.mjs",
+  "build/tools/lib/operator_ui_acceptance.mjs",
+  "build/tools/operator_ui.mjs",
+  "build/tools/operator_ui_acceptance.mjs",
+  "build/tools/test_operator_ui.mjs",
+  "build/tools/test_operator_ui_acceptance.mjs",
   "AGENTS.md",
   "CLAUDE.md",
   "PRODUCTION_MASTER.md",
@@ -66,9 +119,20 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/gate_integrity.mjs",
   "build/tools/lib/build_delegation.mjs",
   "build/tools/test_build_delegation.mjs",
+  "build/tools/lib/secret_redaction.mjs",
+  "build/tools/test_secret_redaction.mjs",
+  // Realpath-aware containment is a security primitive used by protected evidence, recovery and
+  // review-packet boundaries. It may not remain AUTO while HARDCODED callers trust its verdict.
+  "build/tools/lib/files.mjs",
   // Phase 3.5 worker routing, cache identity, isolated review packets, and DAG reduction are
   // trust-bearing control-plane rules. Runtime catalogs and metrics remain outside this tier.
   "build/config/worker_orchestration.json",
+  // Build-1 Sol authority verification is a protected dispatch boundary: its signature, target,
+  // repository/input binding, route telemetry, and Luna-only worker contract must move together
+  // with the compatibility entry point and focused regression.
+  "build/tools/lib/build1_sol_authority.mjs",
+  "build/tools/lib/build1_authority.mjs",
+  "build/tools/test_build1_sol_authority.mjs",
   // Provider free-tier documentation is executable routing policy: it records the source and
   // quota scope used to keep discovered OmniRoute lanes disabled until individually qualified.
   "build/config/omniroute_free_lane_sources.json",
@@ -110,11 +174,87 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/s15_recovery_activation.mjs",
   "build/tools/test_s15_recovery_continuation.mjs",
   "build/tools/test_s15_recovery_activation.mjs",
+  // Materialization-follow-up dispatch is executable S15 recovery authority: it decides which
+  // marker-selected summary bytes may reach the reviewer and forbids global-summary fallback.
+  // Protect the boundary and its real-consumer adversarial proof together.
+  "build/tools/lib/s15_materialization_followup_dispatch.mjs",
+  "build/tools/test_s15_exact_review_execution.mjs",
+  // Exact/current S15 restoration decides which historical evidence may become executable or
+  // provider-dispatch authority. These helpers are direct trust boundaries, not AUTO producers.
+  "build/tools/lib/s15_parent_assignment_snapshot.mjs",
+  "build/tools/lib/s15_current_batch_continuation.mjs",
+  "build/tools/lib/s15_restored_residual_plan.mjs",
+  "build/tools/lib/s15_restored_residual_continuation.mjs",
+  "build/tools/lib/s15_restored_residual_execution_bridge.mjs",
+  "build/tools/lib/s15_restored_residual_supervisor_handoff.mjs",
+  "build/tools/lib/s15_restored_residual_stable_compile.mjs",
+  "build/tools/test_s15_parent_assignment_snapshot.mjs",
+  "build/tools/test_s15_current_batch_continuation.mjs",
+  "build/tools/test_s15_restored_residual_plan.mjs",
+  "build/tools/test_s15_restored_residual_continuation.mjs",
+  "build/tools/test_s15_restored_residual_execution_bridge.mjs",
+  "build/tools/test_s15_restored_residual_supervisor_handoff.mjs",
+  "build/tools/test_s15_restored_residual_stable_compile.mjs",
+  // The exact S15 source-deficiency successor is imported directly by the protected supervisor
+  // and decides which canonical files and recovery generation may become executable authority.
+  "build/tools/lib/s15_deficiency_successor.mjs",
+  "build/tools/test_s15_deficiency_successor.mjs",
+  "build/tools/test_s15_source_deficiency_eligibility.mjs",
+  // Generic S16-S30 restart adoption mutates durable completion state. The cursor and its
+  // preflight must be commit-bound so a restart cannot silently relax provenance checks.
+  "build/tools/lib/workflow_resume_cursor.mjs",
+  "build/tools/lib/workflow_resume_preflight.mjs",
+  "build/tools/test_workflow_resume_cursor.mjs",
+  "build/tools/test_workflow_resume_preflight.mjs",
   // Phase 3.4 persistent job plane: this is executable authority over intake, leasing,
   // episode reservation, and outer-agent dispatch. It must fail closed on any change.
   "build/tools/autopilot.mjs",
   "build/tools/lib/autopilot_supervisor.mjs",
   "build/tools/test_autopilot_supervisor.mjs",
+  "build/tools/production_submit.mjs",
+  "build/tools/lib/production_job_submission.mjs",
+  "build/tools/test_fresh_production_job_bootstrap.mjs",
+  // Host-start continuation is a separate trust boundary from lease recovery. These files decide
+  // whether Windows may launch the canonical persistent supervisor after logon, what workspace and
+  // runtime it may execute, and whether a same-name scheduled task is repo-owned or foreign.
+  "build/tools/windows_autopilot_startup.mjs",
+  "build/tools/windows_autopilot_startup.ps1",
+  "build/tools/windows_autopilot_watch.ps1",
+  "build/tools/test_windows_autopilot_startup.mjs",
+  "build/tools/lib/host_start_continuity.mjs",
+  "build/tools/host_start_continuity.mjs",
+  "build/tools/test_host_start_continuity.mjs",
+  // Hourly continuity is intentionally separate from AtLogOn proof. These files decide whether a
+  // periodic scheduler run may launch the canonical watcher after a stall, so they are direct
+  // execution authority and must remain HARDCODED-protected with their deterministic regression.
+  "build/tools/lib/autopilot_watch_fence.mjs",
+  "build/tools/test_supervisor_lease_fencing.mjs",
+  "build/tools/windows_autopilot_deadman.mjs",
+  "build/tools/windows_autopilot_deadman.ps1",
+  "build/tools/windows_autopilot_deadman_watch.ps1",
+  "build/tools/test_windows_autopilot_deadman.mjs",
+  // Build-1 qualification is allowed to substitute deterministic synthetic S06 authors only inside
+  // the reserved fixture campaign. The campaign identity/guard, synthetic-authority reducer and its
+  // regression are therefore trust-bearing control-plane code, not ordinary fixture producers.
+  "build/tools/build1_qualification_campaign.mjs",
+  "build/tools/lib/build1_qualification_scenario_guard.mjs",
+  "build/tools/lib/no_network_guard.cjs",
+  // The Phase-1 orchestrator decides which exact commit is executed, installs the approved gate
+  // baseline into isolated worktrees, injects the canonical restart/fault schedule, and proves
+  // concurrency isolation. Those are execution-authority decisions, not fixture production, so the
+  // orchestrator and its regression must move with the protected campaign contract.
+  "build/tools/build1_qualification_orchestrator.mjs",
+  "build/tools/lib/build1_qualification_fixture_reasoning.mjs",
+  // Qualification S15 semantic-review replay/import is direct evidence authority. The carrier
+  // verifies current source/S14 bytes and committed review-contract identity; the importer is the
+  // only writer from explicit independent responses into scenario semantic-review packs. Both and
+  // their regression must therefore be protected, not merely imported by another protected file.
+  "build/tools/lib/build1_qualification_fixture_media_review.mjs",
+  "build/tools/import_build1_qualification_review_responses.mjs",
+  "build/tools/test_build1_qualification_review_evidence.mjs",
+  "build/tools/test_build1_qualification_campaign.mjs",
+  "build/tools/test_build1_qualification_orchestrator.mjs",
+  "build/tools/test_build1_qualification_fixture_reasoning.mjs",
   // Defect 004 proves persistent-supervisor authority against the real map. Removing it would
   // turn a correctness regression into an untested control-plane change.
   "build/tools/test_phase35_defect004.mjs",
@@ -128,6 +268,7 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/phase35_closure_audit.mjs",
   "build/tools/test_phase35_closure.mjs",
   "build/tools/lib/phase35_repair_brief.mjs",
+  "build/tools/phase35_closure.mjs",
   "scripts/phase35_closure.ps1",
   "build/tools/lib/assemblyai_language.mjs",
   "build/tools/lib/invocation_log.mjs",
@@ -305,6 +446,8 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/preflight_documentary.mjs",
   "build/tools/preflight.mjs",
   "build/tools/briefing.mjs",
+  "build/tools/lib/briefing_ack.mjs",
+  "build/tools/test_briefing_ack.mjs",
   "build/tools/youtube_meta.mjs",
   "build/tools/sync_suite.mjs",
   "build/tools/test_provider_contracts.mjs",
@@ -376,6 +519,7 @@ export const GATE_FILES_HARDCODED = [
   // synthetic stamp, and the check that rejects synthetic evidence in a real episode all live
   // here. The generator that calls it is AUTO -- see the note beside it in GATE_FILES_AUTO.
   "build/tools/lib/fixture_episode.mjs",
+  "build/tools/lib/fixture_source_documents.mjs",
   "build/tools/validate_architecture.mjs",
   "build/tools/prepare_grocery_episode.mjs",
   // Defect 003 intake ownership, its byte-safety proof, and startup no-repeat proof are
@@ -415,7 +559,6 @@ export const GATE_FILES_HARDCODED = [
   "build/config/credited_excerpt_policy.json",
   "build/config/youtube_transformative_policy.json",
   "build/config/grocery_evidence_sources.json",
-  "production/CHANNEL_PROFILE.md",
   "production/BRAND_SYSTEM.md",
   "production/AUDIENCE_STYLE.md",
   "production/DESIGN.md",
@@ -467,6 +610,8 @@ export const GATE_FILES_AUTO = [
   // that demands a human reapproval per iteration would push the work toward not using a fixture
   // at all, which is the outcome the fixture exists to prevent.
   "build/tools/make_fixture_episode.mjs",
+  "build/tools/seed_build1_qualification_episode.mjs",
+  "build/tools/research_evidence_build1_fixture.mjs",
   // Channel-scoped brand data, deliberately AUTO: re-skinning a new channel must not require a
   // gate reapproval, which is the whole point of keeping appearance out of build/config/. The
   // enforcement that matters -- the missing-file and unverified-licence refusals -- lives in
@@ -496,7 +641,6 @@ export const GATE_FILES_AUTO = [
   "build/tools/lib/opencode_worker_executor.mjs",
   "build/tools/qualify_opencode_workers.mjs",
   "build/tools/lib/env.mjs",
-  "build/tools/lib/files.mjs",
   "build/tools/lib/batch_hash.mjs",
   "build/tools/ec2_render.mjs",
   "build/tools/lambda_render.mjs",
@@ -590,6 +734,11 @@ export function hashGateFiles(root = process.cwd()) {
   return hashFiles(GATE_FILES, root);
 }
 
+export function delegatedProtectedFileHashes(affected = [], live = {}) {
+  const hardcoded = new Set(GATE_FILES_HARDCODED);
+  return Object.fromEntries(affected.filter(file => hardcoded.has(file)).map(file => [file, live[file]]));
+}
+
 // Read-only counterpart to verifyGateIntegrity(). Recovery diagnostics must report the real
 // baseline state without minting an approval, exiting a process, or AUTO-tier self-repinning.
 export function inspectGateIntegrity(root = process.cwd()) {
@@ -661,6 +810,28 @@ function gitOutput(args){
   }
   return String(result.stdout||"").trim();
 }
+function gitCommitIsAncestor(ancestor, descendant){
+  const worktree=gitWorktreeRoot();
+  const result=spawnSync("git",["-c",`safe.directory=${worktree}`,"merge-base","--is-ancestor",String(ancestor||""),String(descendant||"")],{cwd:process.cwd(),encoding:"utf8",windowsHide:true,shell:false});
+  if(result.status===0)return true;
+  if(result.status===1)return false;
+  const detail=[result.error?.message,result.stderr,result.stdout].filter(Boolean).join("\n").trim();
+  throw new Error(`git merge-base --is-ancestor failed: ${detail}`);
+}
+export function classifyDelegatedGateReapproval({priorCommit,commit,affectedGateState=[],priorIsAncestor=false}={}){
+  const prior=String(priorCommit||"").toLowerCase(),next=String(commit||"").toLowerCase();
+  if(!/^[a-f0-9]{40}$/.test(next)||prior===next) throw new Error("delegated gate approval requires a new committed exact HEAD");
+  if(!Array.isArray(affectedGateState)) throw new Error("delegated gate approval requires an affected gate-state array");
+  if(affectedGateState.length) return "protected-drift-repin";
+  // Qualification semantic packs and other truth-bearing evidence are intentionally committed but
+  // are not themselves gate code. They can therefore advance HEAD while every protected byte stays
+  // identical. Exact-head hosted/goal acceptance still needs the manifest commit to advance. This
+  // bounded rebind is not permission to invent drift: the old protected baseline must be a real
+  // ancestor and the caller separately validates the complete HARDCODED hash set at the new HEAD.
+  if(!/^[a-f0-9]{40}$/.test(prior)||priorIsAncestor!==true)
+    throw new Error("delegated exact-head rebind requires the prior protected baseline commit to be an ancestor of current HEAD");
+  return "exact-head-rebind";
+}
 function assertCommittedFiles(files,label){
   const status=gitOutput(["status","--porcelain=v1","--untracked-files=all","--",...files]);
   if(status)throw new Error(`${label} requires committed, clean files; commit and review these changes first:\n${status}`);
@@ -694,10 +865,22 @@ export function pinGateManifest({ reason, reapprove = false, validationEvidence 
   const commit=assertCommittedFiles(GATE_FILES_HARDCODED,reapprove?"gate reapproval":"initial gate baseline");
   const prior=fs.existsSync(MANIFEST())?JSON.parse(fs.readFileSync(MANIFEST(),"utf8")):null;
   const live=hashGateFiles(),affected=Object.keys(live).filter(file=>(prior?.files||{})[file]!==live[file]);
-  if(authority.kind==="delegated" && (!reapprove || prior?.commit===commit || !affected.length))
-    throw new Error("delegated gate approval requires a new committed protected baseline with actual drift");
+  const delegatedApprovalKind=authority.kind==="delegated"
+    ? classifyDelegatedGateReapproval({
+        priorCommit:prior?.commit,
+        commit,
+        affectedGateState:affected,
+        priorIsAncestor:affected.length===0&&/^[0-9a-f]{40}$/i.test(String(prior?.commit||""))
+          ? gitCommitIsAncestor(prior.commit,commit)
+          : false,
+      })
+    : null;
+  const delegatedExactHeadRebind=delegatedApprovalKind==="exact-head-rebind";
   if(authority.kind==="delegated") {
-    validateDelegatedValidationEvidence(validationEvidence,commit,{protectedFiles:Object.fromEntries(affected.map(file=>[file,live[file]]))});
+    const protectedFiles = delegatedExactHeadRebind
+      ? live
+      : delegatedProtectedFileHashes(affected,live);
+    validationEvidence=validateDelegatedValidationEvidence(validationEvidence,commit,{protectedFiles});
   }
   const delegatedRecord=authority.kind==="delegated"?{
     actor:"agent",
@@ -705,6 +888,8 @@ export function pinGateManifest({ reason, reapprove = false, validationEvidence 
     delegationId:authority.delegation.delegationId,
     episode:episode || authority.delegation.scope?.episode || null,
     commit,
+    approvalKind:delegatedApprovalKind,
+    ...(delegatedExactHeadRebind?{reboundFromCommit:String(prior.commit).toLowerCase()}:{}),
     reason:String(reason||"").trim(),
     timestamp:new Date().toISOString(),
     affectedProtectedState:affected.map(file=>({file,before:prior?.files?.[file]??null,after:live[file]})),
@@ -738,7 +923,9 @@ export function pinGateManifest({ reason, reapprove = false, validationEvidence 
       tool:"gate_integrity(delegated-repin)",
       args:["--reapprove-gates",...(reason?["--reason",reason]:[])],
       exitCode:0,
-      outputSummary:`delegated gate baseline re-pinned for ${affected.length} protected file(s)`,
+      outputSummary:delegatedExactHeadRebind
+        ? `delegated gate baseline rebound to exact HEAD with unchanged protected bytes from ${String(prior.commit).slice(0,12)}`
+        : `delegated gate baseline re-pinned for ${affected.length} protected file(s)`,
       metadata:delegatedRecord,
     });
   }

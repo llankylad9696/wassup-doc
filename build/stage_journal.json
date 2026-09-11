@@ -2,85 +2,52 @@
   "schemaVersion": 1,
   "project": "Wassup Doc",
   "episode": "EP001",
-  "updatedAt": "2026-08-08T20:21:36.509Z",
+  "updatedAt": "2026-09-02T10:47:56.032Z",
   "lastCompleted": {
-    "runId": "3a0ae417-9f47-4be8-918b-395405f4cb8f",
-    "stage": "media-census",
+    "runId": "1cb02828-ae2a-414b-879d-f6b36d2e322b",
+    "stage": "production-gate-reapproval",
     "status": "completed",
-    "agent": "claude",
-    "episode": "EP900",
-    "pid": 30512,
+    "agent": "agent",
+    "episode": null,
+    "pid": 21376,
     "parentRunId": null,
-    "startedAt": "2026-08-08T20:21:12.133Z",
-    "updatedAt": "2026-08-08T20:21:12.468Z",
-    "next": "submit storyboard revision one only after the census is ready",
+    "startedAt": "2026-09-02T10:47:44.681Z",
+    "updatedAt": "2026-09-02T10:47:56.032Z",
+    "next": "run production preflight",
     "command": [
       "node",
-      "build/tools/media_census.mjs"
+      "build/tools/production_mode.mjs",
+      "--reapprove-gates",
+      "--episode",
+      "EP901",
+      "--validation-evidence",
+      "build/runtime/ep901-gate-validation.json",
+      "--reason",
+      "Lease fencing and S28-S30 delivery currentness were committed and passed exact-head critical, full, and stress validation."
     ],
     "details": {
-      "internalTokenHash": "203f528c40d12be40eaaefb9af507f10ae7b9532b283d36ce161af0313afe98b",
-      "approvedScript": "media:census",
+      "internalTokenHash": "f58ddaa118eba0c72d6ad62f61a2b687913dad1daf649541d7160c2def45d413",
+      "approvedScript": "mode",
+      "declaredStage": "production-mode",
       "allowDescendants": true
     },
     "summary": "command exited 0",
-    "evidence": [],
-    "completedAt": "2026-08-08T20:21:12.468Z"
+    "evidence": [
+      {
+        "path": "build\\production_mode.json",
+        "exists": false,
+        "sha256": null
+      },
+      {
+        "path": "production\\SUPERVISOR_POLICY.json",
+        "exists": true,
+        "sha256": "51549c7584d24e3bffd961f4bc24771aa85c31479c5bc3034a4a904f466dff06"
+      }
+    ],
+    "completedAt": "2026-09-02T10:47:56.032Z"
   },
   "active": {},
   "history": [
-    {
-      "runId": "99e16f3c-799d-43ea-8bcd-4c5bbf712e4d",
-      "stage": "llm-media-review-draft",
-      "status": "running",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 132,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T20:27:01.674Z",
-      "updatedAt": "2026-08-07T20:32:01.868Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--all",
-        "--episode",
-        "EP900"
-      ],
-      "details": {
-        "internalTokenHash": "8d8daa11e5b7cf644658531da80052a95c9e3b1e3d2a24b8c7e178e5566e4cf3",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
-    {
-      "runId": "99e16f3c-799d-43ea-8bcd-4c5bbf712e4d",
-      "stage": "llm-media-review-draft",
-      "status": "running",
-      "agent": "claude",
-      "episode": "EP900",
-      "pid": 132,
-      "parentRunId": null,
-      "startedAt": "2026-08-07T20:27:01.674Z",
-      "updatedAt": "2026-08-07T20:32:16.888Z",
-      "next": "run history:review as a separate stage to independently verify this evidence",
-      "command": [
-        "node",
-        "build/tools/llm_review_media.mjs",
-        "--all",
-        "--episode",
-        "EP900"
-      ],
-      "details": {
-        "internalTokenHash": "8d8daa11e5b7cf644658531da80052a95c9e3b1e3d2a24b8c7e178e5566e4cf3",
-        "approvedScript": "media:review:llm",
-        "allowDescendants": true
-      },
-      "note": "child process still running",
-      "event": "running"
-    },
     {
       "runId": "99e16f3c-799d-43ea-8bcd-4c5bbf712e4d",
       "stage": "llm-media-review-draft",
@@ -11935,6 +11902,79 @@
       },
       "error": "command exited 1",
       "event": "failed"
+    },
+    {
+      "runId": "1cb02828-ae2a-414b-879d-f6b36d2e322b",
+      "stage": "production-gate-reapproval",
+      "status": "started",
+      "agent": "agent",
+      "episode": null,
+      "pid": 21376,
+      "parentRunId": null,
+      "startedAt": "2026-09-02T10:47:44.681Z",
+      "updatedAt": "2026-09-02T10:47:44.682Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--episode",
+        "EP901",
+        "--validation-evidence",
+        "build/runtime/ep901-gate-validation.json",
+        "--reason",
+        "Lease fencing and S28-S30 delivery currentness were committed and passed exact-head critical, full, and stress validation."
+      ],
+      "details": {
+        "internalTokenHash": "f58ddaa118eba0c72d6ad62f61a2b687913dad1daf649541d7160c2def45d413",
+        "approvedScript": "mode",
+        "declaredStage": "production-mode",
+        "allowDescendants": true
+      },
+      "event": "started"
+    },
+    {
+      "runId": "1cb02828-ae2a-414b-879d-f6b36d2e322b",
+      "stage": "production-gate-reapproval",
+      "status": "completed",
+      "agent": "agent",
+      "episode": null,
+      "pid": 21376,
+      "parentRunId": null,
+      "startedAt": "2026-09-02T10:47:44.681Z",
+      "updatedAt": "2026-09-02T10:47:56.032Z",
+      "next": "run production preflight",
+      "command": [
+        "node",
+        "build/tools/production_mode.mjs",
+        "--reapprove-gates",
+        "--episode",
+        "EP901",
+        "--validation-evidence",
+        "build/runtime/ep901-gate-validation.json",
+        "--reason",
+        "Lease fencing and S28-S30 delivery currentness were committed and passed exact-head critical, full, and stress validation."
+      ],
+      "details": {
+        "internalTokenHash": "f58ddaa118eba0c72d6ad62f61a2b687913dad1daf649541d7160c2def45d413",
+        "approvedScript": "mode",
+        "declaredStage": "production-mode",
+        "allowDescendants": true
+      },
+      "summary": "command exited 0",
+      "evidence": [
+        {
+          "path": "build\\production_mode.json",
+          "exists": false,
+          "sha256": null
+        },
+        {
+          "path": "production\\SUPERVISOR_POLICY.json",
+          "exists": true,
+          "sha256": "51549c7584d24e3bffd961f4bc24771aa85c31479c5bc3034a4a904f466dff06"
+        }
+      ],
+      "event": "completed"
     }
   ],
   "lastFailure": {
@@ -11960,5 +12000,426 @@
     },
     "error": "command exited 1",
     "failedAt": "2026-08-08T20:21:36.509Z"
+  },
+  "terminalIndex": {
+    "EP900": {
+      "llm-media-review-draft": {
+        "runId": "075471c8-08e6-4815-a13a-1019b65253ce",
+        "stage": "llm-media-review-draft",
+        "status": "completed",
+        "agent": "claude",
+        "episode": "EP900",
+        "pid": 29516,
+        "parentRunId": null,
+        "startedAt": "2026-08-08T18:20:18.055Z",
+        "updatedAt": "2026-08-08T18:20:41.080Z",
+        "next": "run history:review as a separate stage to independently verify this evidence",
+        "command": [
+          "node",
+          "build/tools/llm_review_media.mjs",
+          "--all"
+        ],
+        "details": {
+          "internalTokenHash": "8dc3713ff6897a57b05f1d68ace9fc6e9c3038983fec6c0bd92492d5f8540a46",
+          "approvedScript": "media:review:llm",
+          "allowDescendants": true
+        },
+        "note": "child process still running",
+        "summary": "command exited 0",
+        "evidence": [],
+        "event": "completed"
+      },
+      "media-shortlist": {
+        "runId": "812f8426-91be-412c-b6cb-8de629893a4e",
+        "stage": "media-shortlist",
+        "status": "completed",
+        "agent": "claude",
+        "episode": "EP900",
+        "pid": 30964,
+        "parentRunId": null,
+        "startedAt": "2026-08-08T11:01:13.286Z",
+        "updatedAt": "2026-08-08T11:01:13.539Z",
+        "next": "materialize review strips for the shortlisted candidates",
+        "command": [
+          "node",
+          "build/tools/author_media_shortlist.mjs",
+          "--feasibility"
+        ],
+        "details": {
+          "internalTokenHash": "5e240bc99742f73e5119ec8968ff73753ef1675f77385cace8823a6bc24c025b",
+          "approvedScript": "media:shortlist",
+          "allowDescendants": true
+        },
+        "summary": "command exited 0",
+        "evidence": [],
+        "event": "completed"
+      },
+      "production-mode": {
+        "runId": "22531409-115d-4305-af2f-b3dd194fcfb5",
+        "stage": "production-mode",
+        "status": "completed",
+        "agent": "user",
+        "episode": "EP900",
+        "pid": 13528,
+        "parentRunId": null,
+        "startedAt": "2026-08-08T19:12:20.243Z",
+        "updatedAt": "2026-08-08T19:12:28.016Z",
+        "next": "run production preflight",
+        "command": [
+          "node",
+          "build/tools/production_mode.mjs",
+          "--reapprove-gates",
+          "--reason",
+          "owned-library candidate generation treated media-kind compatibility as semantic plausibility. media_library_census.mjs filtered candidates with compatible(item.mediaType, row.kind) alone, so on the fixture all 13 video-typed evidence beats received all 14 files of the vendor backdrop collection -- abstract grid, HUD and wireframe motion loops -- while all 13 image-typed beats received none. A 13/13 split on media kind is a type filter standing in for retrieval, and it would have forced the independent critic to manufacture 182 mechanically identical rejection rows explaining that a decorative backdrop is not grocery evidence. Candidacy now separates technical kind compatibility from declared media-role compatibility. Role is declared per library root in media_library_roots.json schema 2 and resolved from the collection a file belongs to, never inferred from its filename, and an undeclared root fails closed rather than defaulting permissive. This is deliberately not a subject filter: lexical relevance was already proven non-predictive in this pipeline, where zero-scoring candidates were graded 96.3, 86.3 and 80.5 by the semantic reviewer, so role compatibility is coarse and permissive and refuses only what categorically cannot serve the slot. The independent critic remains the sole authority on whether any role-compatible asset actually satisfies mustShow, mustAvoid and beat intent. Deterministic role mismatches are recorded as deterministicExclusions[] with typed reasons, kept structurally separate from rejected[] critic verdicts, and media_census.mjs now requires that separation together with the inventoried, kind-compatible and role-compatible counts, so a zero-candidate documented miss is provable from inventory provenance instead of asserted. lib/media_role.mjs is registered HARDCODED because loosening it would readmit decorative collections to evidence candidacy and tightening it would silently withhold real media from review. Ten regressions cover both directions, including that a role-compatible asset with zero lexical overlap is retained."
+        ],
+        "details": {
+          "internalTokenHash": "d043be30c73d05e77a3a59fba87eab1706eef546ae3a48871fbffefede275aa3",
+          "approvedScript": "mode",
+          "allowDescendants": true
+        },
+        "summary": "command exited 0",
+        "evidence": [],
+        "event": "completed"
+      },
+      "history-review-artifacts": {
+        "runId": "0d0bfa23-5e17-4f27-83b3-e1c7e7a16902",
+        "stage": "history-review-artifacts",
+        "status": "completed",
+        "agent": "claude",
+        "episode": "EP900",
+        "pid": 13776,
+        "parentRunId": null,
+        "startedAt": "2026-08-08T17:30:07.809Z",
+        "updatedAt": "2026-08-08T17:30:09.936Z",
+        "next": "inspect every preview strip and waveform",
+        "command": [
+          "node",
+          "build/tools/fetch_history_media.mjs",
+          "--strips"
+        ],
+        "details": {
+          "internalTokenHash": "7217c32a549236006a37f94f2f89055dd33927ad300e46e815a450533b016dd5",
+          "approvedScript": "history:strips",
+          "allowDescendants": true
+        },
+        "summary": "command exited 0",
+        "evidence": [],
+        "event": "completed"
+      },
+      "fixture-episode": {
+        "runId": "a7b81f35-3960-411e-b70b-f50e4e25830c",
+        "stage": "fixture-episode",
+        "status": "completed",
+        "agent": "claude",
+        "episode": "EP900",
+        "pid": 19824,
+        "parentRunId": null,
+        "startedAt": "2026-08-07T21:55:43.047Z",
+        "updatedAt": "2026-08-07T21:55:43.632Z",
+        "next": "declare the fixture episode, then run the local stages against it",
+        "command": [
+          "node",
+          "build/tools/make_fixture_episode.mjs",
+          "--spec",
+          "build/fixtures/countdown_three.json",
+          "--force"
+        ],
+        "details": {
+          "internalTokenHash": "4b959d0f3c1ad97424d18d1de2d981df5cf843b4ee7cfa50dc883dd41910adc5",
+          "approvedScript": "fixture",
+          "allowDescendants": true
+        },
+        "summary": "command exited 0",
+        "evidence": [],
+        "event": "completed"
+      },
+      "history-candidates": {
+        "runId": "d6cd7f35-3b81-4158-8eb9-dc9736b35bbf",
+        "stage": "history-candidates",
+        "status": "completed",
+        "agent": "claude",
+        "episode": "EP900",
+        "pid": 17260,
+        "parentRunId": null,
+        "startedAt": "2026-08-08T17:21:07.769Z",
+        "updatedAt": "2026-08-08T17:21:08.673Z",
+        "next": "shortlist current immutable batch",
+        "command": [
+          "node",
+          "build/tools/fetch_history_media.mjs",
+          "--candidates"
+        ],
+        "details": {
+          "internalTokenHash": "64c7070cac47e853064ba5d9ee5402bc561a71f68dbdacb85c23a776f1fa1826",
+          "approvedScript": "history:candidates",
+          "allowDescendants": true
+        },
+        "summary": "command exited 0",
+        "evidence": [],
+        "event": "completed"
+      },
+      "independent-media-review": {
+        "runId": "ee6ec713-52ca-4fe4-b3e9-f097efe18394",
+        "stage": "independent-media-review",
+        "status": "completed",
+        "agent": "claude",
+        "episode": "EP900",
+        "pid": 24780,
+        "parentRunId": null,
+        "startedAt": "2026-08-08T18:21:06.138Z",
+        "updatedAt": "2026-08-08T18:21:06.386Z",
+        "next": "apply only this attested immutable selection batch",
+        "command": [
+          "node",
+          "build/tools/verify_media_review.mjs"
+        ],
+        "details": {
+          "internalTokenHash": "91746bbd2ca81510baad99f992c658b0a9b657b29bcce87998e99ce9a14ccdc1",
+          "approvedScript": "history:review",
+          "allowDescendants": true
+        },
+        "summary": "command exited 0",
+        "evidence": [],
+        "event": "completed"
+      },
+      "media-provider-preflight": {
+        "runId": "bd37859e-dd4d-466b-9b5d-54145f945ae2",
+        "stage": "media-provider-preflight",
+        "status": "completed",
+        "agent": "claude",
+        "episode": "EP900",
+        "pid": 15956,
+        "parentRunId": null,
+        "startedAt": "2026-08-08T20:21:04.938Z",
+        "updatedAt": "2026-08-08T20:21:05.337Z",
+        "next": "start media census only after all required routes pass",
+        "command": [
+          "node",
+          "build/tools/preflight_media_sources.mjs"
+        ],
+        "details": {
+          "internalTokenHash": "e78d16d845fa9767727eeef1447bb1cea6799427cd5df5383fe774db08871380",
+          "approvedScript": "media:preflight",
+          "allowDescendants": true
+        },
+        "summary": "command exited 0",
+        "evidence": [],
+        "event": "completed"
+      },
+      "history-selections": {
+        "runId": "6f727dee-0f91-4695-8ced-7913a4b01d6b",
+        "stage": "history-selections",
+        "status": "completed",
+        "agent": "claude",
+        "episode": "EP900",
+        "pid": 6560,
+        "parentRunId": null,
+        "startedAt": "2026-08-08T18:22:46.173Z",
+        "updatedAt": "2026-08-08T18:22:52.815Z",
+        "next": "run the immutable media census",
+        "command": [
+          "node",
+          "build/tools/fetch_history_media.mjs",
+          "--apply-selections"
+        ],
+        "details": {
+          "internalTokenHash": "bfc2727608772c0519f21a53811da295d720c1fa7866234ac56944be8d1913c4",
+          "approvedScript": "history:apply",
+          "allowDescendants": true
+        },
+        "summary": "command exited 0",
+        "evidence": [],
+        "event": "completed"
+      },
+      "history-shortlist": {
+        "runId": "3d7f657f-d770-4bd3-b848-44612f40d503",
+        "stage": "history-shortlist",
+        "status": "completed",
+        "agent": "claude",
+        "episode": "EP900",
+        "pid": 25232,
+        "parentRunId": null,
+        "startedAt": "2026-08-08T17:21:09.177Z",
+        "updatedAt": "2026-08-08T17:21:09.252Z",
+        "next": "materialize strips with history:strips",
+        "command": [
+          "node",
+          "build/tools/author_stock_shortlist.mjs"
+        ],
+        "details": {
+          "internalTokenHash": "c8c5e6f2fa685d76febf0e9e7dbd1442ac2c84a003702c3054a0808f65748e92",
+          "approvedScript": "history:shortlist",
+          "allowDescendants": true
+        },
+        "summary": "command exited 0",
+        "evidence": [],
+        "event": "completed"
+      },
+      "selection-golden": {
+        "runId": "37ad239c-c75a-438e-a896-19be5bf2957a",
+        "stage": "selection-golden",
+        "status": "completed",
+        "agent": "claude",
+        "episode": "EP900",
+        "pid": 21132,
+        "parentRunId": null,
+        "startedAt": "2026-08-08T18:21:06.952Z",
+        "updatedAt": "2026-08-08T18:21:07.168Z",
+        "next": "observational only -- no next pipeline step",
+        "command": [
+          "node",
+          "build/tools/selection_golden.mjs"
+        ],
+        "details": {
+          "internalTokenHash": "70d7d89673c04e7fb529fd26e10bd0e3bfd1c44b66d58ea2f7693e93d790f668",
+          "approvedScript": "golden:check",
+          "allowDescendants": true
+        },
+        "summary": "command exited 0",
+        "evidence": [],
+        "event": "completed"
+      },
+      "media-census": {
+        "runId": "3a0ae417-9f47-4be8-918b-395405f4cb8f",
+        "stage": "media-census",
+        "status": "completed",
+        "agent": "claude",
+        "episode": "EP900",
+        "pid": 30512,
+        "parentRunId": null,
+        "startedAt": "2026-08-08T20:21:12.133Z",
+        "updatedAt": "2026-08-08T20:21:12.468Z",
+        "next": "submit storyboard revision one only after the census is ready",
+        "command": [
+          "node",
+          "build/tools/media_census.mjs"
+        ],
+        "details": {
+          "internalTokenHash": "203f528c40d12be40eaaefb9af507f10ae7b9532b283d36ce161af0313afe98b",
+          "approvedScript": "media:census",
+          "allowDescendants": true
+        },
+        "summary": "command exited 0",
+        "evidence": [],
+        "event": "completed"
+      },
+      "owned-library-inventory": {
+        "runId": "29f3ba32-9af0-44b6-8d18-b466d41bf3c1",
+        "stage": "owned-library-inventory",
+        "status": "completed",
+        "agent": "claude",
+        "episode": "EP900",
+        "pid": 3648,
+        "parentRunId": null,
+        "startedAt": "2026-08-08T20:20:21.809Z",
+        "updatedAt": "2026-08-08T20:20:23.579Z",
+        "next": "independently review every applicable local candidate or attest the hash-bound miss",
+        "command": [
+          "node",
+          "build/tools/media_library_census.mjs"
+        ],
+        "details": {
+          "internalTokenHash": "e2f3ef2f5fdee66d066ccd391bdffbe8d75aa47a759e8ad92c19cd92aeb8fc42",
+          "approvedScript": "media:library",
+          "allowDescendants": true
+        },
+        "summary": "command exited 0",
+        "evidence": [],
+        "event": "completed"
+      },
+      "independent-owned-library-review": {
+        "runId": "ccf11be5-767d-42f6-9c36-5b2b0ace77a8",
+        "stage": "independent-owned-library-review",
+        "status": "completed",
+        "agent": "claude",
+        "episode": "EP900",
+        "pid": 13540,
+        "parentRunId": null,
+        "startedAt": "2026-08-08T20:20:43.045Z",
+        "updatedAt": "2026-08-08T20:20:43.218Z",
+        "next": "run the complete provider suite for every verified local miss",
+        "command": [
+          "node",
+          "build/tools/verify_library_review.mjs"
+        ],
+        "details": {
+          "internalTokenHash": "ddffa04c57fd42d199e3332a84e2a83f36302896a51cc33c3ea4320d8d1c15f8",
+          "approvedScript": "media:library-review",
+          "allowDescendants": true
+        },
+        "summary": "command exited 0",
+        "evidence": [],
+        "event": "completed"
+      },
+      "media-geometry": {
+        "runId": "a6587594-d5e4-423c-a13c-adb4a29fb1ec",
+        "stage": "media-geometry",
+        "status": "failed",
+        "agent": "claude",
+        "episode": "EP900",
+        "pid": 24756,
+        "parentRunId": null,
+        "startedAt": "2026-08-08T20:21:36.376Z",
+        "updatedAt": "2026-08-08T20:21:36.509Z",
+        "next": "generate the composition only after every asset has a measured framing",
+        "command": [
+          "node",
+          "build/tools/measure_media_geometry.mjs",
+          "EP900"
+        ],
+        "details": {
+          "internalTokenHash": "963f3434507a23612a086f1fea134f7141b104514ee5df79d2ae86075cb94eda",
+          "approvedScript": "media:geometry",
+          "allowDescendants": true
+        },
+        "error": "command exited 1",
+        "event": "failed"
+      }
+    },
+    "__GLOBAL__": {
+      "production-gate-reapproval": {
+        "runId": "1cb02828-ae2a-414b-879d-f6b36d2e322b",
+        "stage": "production-gate-reapproval",
+        "status": "completed",
+        "agent": "agent",
+        "episode": null,
+        "pid": 21376,
+        "parentRunId": null,
+        "startedAt": "2026-09-02T10:47:44.681Z",
+        "updatedAt": "2026-09-02T10:47:56.032Z",
+        "next": "run production preflight",
+        "command": [
+          "node",
+          "build/tools/production_mode.mjs",
+          "--reapprove-gates",
+          "--episode",
+          "EP901",
+          "--validation-evidence",
+          "build/runtime/ep901-gate-validation.json",
+          "--reason",
+          "Lease fencing and S28-S30 delivery currentness were committed and passed exact-head critical, full, and stress validation."
+        ],
+        "details": {
+          "internalTokenHash": "f58ddaa118eba0c72d6ad62f61a2b687913dad1daf649541d7160c2def45d413",
+          "approvedScript": "mode",
+          "declaredStage": "production-mode",
+          "allowDescendants": true
+        },
+        "summary": "command exited 0",
+        "evidence": [
+          {
+            "path": "build\\production_mode.json",
+            "exists": false,
+            "sha256": null
+          },
+          {
+            "path": "production\\SUPERVISOR_POLICY.json",
+            "exists": true,
+            "sha256": "51549c7584d24e3bffd961f4bc24771aa85c31479c5bc3034a4a904f466dff06"
+          }
+        ],
+        "event": "completed"
+      }
+    }
   }
 }

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "eventId": "gha-33576000401-1-ep901",
+  "consumedAt": "2026-09-02T00:43:00.000Z",
+  "sourceSha": "4f20fc3d8a8ebe66fe8b0dfcc36349225a685bd1",
+  "observedHead": "289ff3c42b1cbb2a0860d70af777728675153095",
+  "episodeId": "B1Q-NEWS-001",
+  "canonicalEpisode": "EP901",
+  "status": "REPAIRED",
+  "observed": "Codex-only normalization, intake, and canonical S03 preflight execution succeeded until production-only workstation and live-secret requirements were applied to the hermetic dummy campaign.",
+  "rootCause": "Production preflight had no fail-closed qualification identity contract. It required host-global skill mirrors, .env, and every live provider credential even for a reserved fixture episode, while the media preflight child was not explicitly bound to the canonical fixture identity.",
+  "repair": "Added a strict campaign/mode/seed-bound qualification context. Only reserved fixture episodes with exact Codex-only mode may substitute commit-bound project contracts for workstation mirrors and fixture-local provider health for live secrets. Production preflight behavior is unchanged.",
+  "regression": [
+    "partial or mismatched campaign identity fails closed",
+    "non-fixture canonical identities fail closed",
+    "non-Codex mode fails closed",
+    "fixture provider and seed receipt are exact-bound"
+  ],
+  "next": "Rerun EP901; require qualification preflight PASS and continue from S03 into canonical stage execution.",
+  "truthBoundary": "Dummy integration-readiness qualification only; not real EP002 and not PRODUCTION_PROVEN."
+}

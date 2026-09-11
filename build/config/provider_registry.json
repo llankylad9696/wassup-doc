@@ -488,12 +488,13 @@
       "route": "npm run fixture",
       "capabilities": [
         "video",
-        "image"
+        "image",
+        "document"
       ],
       "tier": "fixture",
       "priority": 999,
       "networkRequired": false,
-      "note": "Serves a synthetic episode's generated media from disk so the real sourcing, review and attestation stages can run with no network and no spend. The adapter in lib/provider_clients.mjs REFUSES any episode outside the reserved synthetic range: its assets carry no rights, so serving them into a real episode would put unlicensed media into a monetised upload. Lowest priority so it never outranks a real provider."
+      "note": "Serves only reserved synthetic episodes from disk so the real sourcing, review and attestation stages can run with no network and no spend. Frozen image/video assets retain their real provider rights; synthetic source-document artifacts are visibly fixture-labelled and CC0. The adapter in lib/provider_clients.mjs REFUSES every episode outside the reserved synthetic range. Lowest priority so it never outranks a real provider."
     }
   ]
 }

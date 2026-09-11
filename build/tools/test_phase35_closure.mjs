@@ -11,7 +11,7 @@ import { writePhase35RepairBrief } from "./lib/phase35_repair_brief.mjs";
 const root = process.cwd(), tmp = fs.mkdtempSync(path.join(os.tmpdir(), "phase35-closure-"));
 const syntheticEpisode = ["EP", "001"].join("");
 const copy = rel => { const src=path.join(root,rel), dst=path.join(tmp,rel); fs.mkdirSync(path.dirname(dst),{recursive:true}); fs.cpSync(src,dst,{recursive:true}); };
-for (const rel of ["package.json","production/EXECUTION_MAP.json","build/tools","build/config/autonomous_recovery.json","scripts/phase35_closure.ps1"]) copy(rel);
+for (const rel of ["package.json","production/EXECUTION_MAP.json","build/tools","build/config/autonomous_recovery.json","build/tools/phase35_closure.mjs"]) copy(rel);
 // The closure auditor intentionally reports the full protected-runtime union. Keep the test
 // harness bounded without truncating that evidence (the old default maxBuffer returned status
 // null/ENOBUFS on a healthy checkout, making the regression look like an audit failure).
@@ -56,27 +56,129 @@ s=makeSupervisor("S20"); canary=runBoundedCanary({supervisor:s.supervisor,stopBe
 s=makeSupervisor("S18"); const noAdvance=()=>runBoundedCanary({supervisor:s.supervisor,maxStages:20}); s.supervisor.executor.runRecoveryStep=()=>({ok:true}); assert.equal(noAdvance().reason,"unchanged-boundary"); assert.equal(s.calls,0);
 s=makeSupervisor("S18"); canary=runBoundedCanary({supervisor:s.supervisor,maxStages:1}); assert.equal(canary.reason,"max-stages"); assert.equal(canary.stagesProgressed.length,1); assert.equal(s.calls,1); assert.equal(s.supervisor.inspectBoundary().instanceId,"same-instance");
 
+// A bounded supervisor recovery can make durable progress while intentionally returning to the
+// same canonical stage (for example S15 -> bounded S12-S14 quality-gap recovery -> S15). The
+// canary must keep that same child process running instead of misclassifying the persisted
+// recovery as an unchanged boundary. A bare "progressed" claim with no durable state delta still
+// fails closed as no-progress.
+{
+  const stage15={id:"S15",next:"S16"}, stage16={id:"S16",next:"S17"}, map={stages:[stage15,stage16]};
+  const job={jobId:"job-internal-progress",episode:syntheticEpisode,state:{status:"claimed",recoveryGeneration:0}};
+  let boundary=stage15, calls=0;
+  const supervisor={
+    root:tmp,
+    inspectBoundary:()=>({boundary,stage:boundary,job:JSON.parse(JSON.stringify(job)),map}),
+    run:()=>{
+      calls++;
+      if(calls===1){job.state.recoveryGeneration=1;return {status:"progressed",stage:"S14",nextStage:"S15",qualityGapRecovery:true};}
+      boundary=stage16;return {status:"progressed",stage:"S15"};
+    },
+  };
+  const result=runBoundedCanary({supervisor,maxStages:1});
+  assert.equal(result.reason,"max-stages","durable same-boundary recovery must continue inside the same bounded child");
+  assert.deepEqual(result.stagesProgressed,["S15"],"only the canonical S15->S16 transition consumes the stage budget");
+  assert.equal(calls,2,"same-boundary recovery is followed immediately by the next canonical S15 pass in the same child");
+
+  const inertJob={jobId:"job-false-progress",episode:syntheticEpisode,state:{status:"claimed",recoveryGeneration:0}};
+  let inertCalls=0;
+  const inert={root:tmp,inspectBoundary:()=>({boundary:stage15,stage:stage15,job:JSON.parse(JSON.stringify(inertJob)),map}),run:()=>{inertCalls++;return {status:"progressed",stage:"S14",nextStage:"S15"};}};
+  const inertResult=runBoundedCanary({supervisor:inert,maxStages:20});
+  assert.equal(inertResult.reason,"unchanged-boundary","a progressed label without durable job-state change remains fail-closed");
+  assert.equal(inertCalls,1);
+}
+
+// A materialization-recovery bridge is also durable same-boundary progress. Default/production
+// bounded-canary behavior must consume it in the same child. Qualification may explicitly request
+// a process handoff, but only after the durable S14 recovery result is actually persisted.
+{
+  const stage15={id:"S15",next:"S16"}, stage16={id:"S16",next:"S17"}, map={stages:[stage15,stage16]};
+  const makeMaterializationSupervisor=()=>{
+    const job={jobId:"job-materialization-progress",episode:syntheticEpisode,state:{status:"claimed"}};
+    let boundary=stage15,calls=0;
+    return {
+      supervisor:{
+        root:tmp,
+        inspectBoundary:()=>({boundary,stage:boundary,job:JSON.parse(JSON.stringify(job)),map}),
+        run:()=>{
+          calls++;
+          if(calls===1){job.state.materializationRecovery={stage:"S14",reviewPending:true,completedAt:"2026-09-04T00:00:00.000Z"};return {status:"progressed",stage:"S14",nextStage:"S15",materializationRecovery:true,materializedPairs:1};}
+          boundary=stage16;return {status:"progressed",stage:"S15"};
+        },
+      },
+      calls:()=>calls,
+    };
+  };
+  const ordinary=makeMaterializationSupervisor();
+  const ordinaryResult=runBoundedCanary({supervisor:ordinary.supervisor,maxStages:1});
+  assert.equal(ordinaryResult.reason,"max-stages","default bounded canary must continue durable S14 materialization recovery in the same child");
+  assert.deepEqual(ordinaryResult.stagesProgressed,["S15"]);
+  assert.equal(ordinary.calls(),2,"default materialization recovery must immediately re-enter S15 in the same child");
+
+  const qualification=makeMaterializationSupervisor();
+  const handoffResult=runBoundedCanary({supervisor:qualification.supervisor,maxStages:30,materializationRecoveryHandoff:true});
+  assert.equal(handoffResult.status,"no-progress","explicit qualification materialization handoff must terminate the current child nonzero");
+  assert.equal(handoffResult.reason,"unchanged-boundary");
+  assert.equal(handoffResult.nextStage,"S15");
+  assert.equal(handoffResult.result?.status,"progressed");
+  assert.equal(handoffResult.result?.stage,"S14");
+  assert.equal(handoffResult.result?.materializationRecovery,true);
+  assert.equal(handoffResult.result?.materializedPairs,1);
+  assert.equal(qualification.calls(),1,"qualification handoff must stop before same-child S15 re-entry so the orchestrator can mint a fresh PID/token");
+}
+
+{
+  const terminalRoot=fs.mkdtempSync(path.join(os.tmpdir(),"phase35-terminal-canary-"));
+  const terminalStage={id:"S30",next:null,script:"project:close",unattended:{safe:true},recovery:{retrySafe:true},evidence:["build/project_close.json"]};
+  const terminalMap={stages:[terminalStage]};
+  const terminalJob={jobId:"job-terminal",episode:syntheticEpisode,state:{status:"claimed",startupComplete:true}};
+  let stageDone=false, completed=false, runCalls=0;
+  const terminalSupervisor={
+    root:terminalRoot,
+    inspectBoundary:()=>completed
+      ? {boundary:null,stage:null,job:null,map:terminalMap}
+      : stageDone
+        ? {boundary:null,stage:null,job:terminalJob,map:terminalMap}
+        : {boundary:terminalStage,stage:terminalStage,job:terminalJob,map:terminalMap},
+    run:()=>{
+      runCalls++;
+      if(!stageDone){stageDone=true;return {status:"progressed",stage:"S30"};}
+      completed=true;terminalJob.state.status="completed";return {status:"completed",episode:syntheticEpisode};
+    },
+  };
+  try {
+    const terminalCanary=runBoundedCanary({supervisor:terminalSupervisor,maxStages:1});
+    assert.equal(terminalCanary.status,"complete-to-boundary","final stage budget must include the supervisor's non-stage completion pass");
+    assert.deepEqual(terminalCanary.stagesProgressed,["S30"]);
+    assert.equal(runCalls,2,"S30 execution must be followed by exactly one canonical completion pass");
+    assert.equal(completed,true);
+  } finally {
+    fs.rmSync(terminalRoot,{recursive:true,force:true});
+  }
+}
+
 const briefRoot=fs.mkdtempSync(path.join(os.tmpdir(),"phase35-brief-")); const briefEpisode=["EP","002"].join(""); const briefFile=writePhase35RepairBrief({root:briefRoot,episode:briefEpisode,jobId:"job",stage:{id:"S06",evidence:["scripts/EP###/narration.txt"]},packageScript:"script:validate",args:["--token=TOPSECRET"],currentFailure:{message:"Authorization: Bearer TOPSECRET",nested:{apiKey:"TOPSECRET"}},journal:{history:[{episode:briefEpisode,event:"password=TOPSECRET"}]},gateReadiness:{secret:"TOPSECRET"}}); const serialized=fs.readFileSync(briefFile,"utf8"); assert(!serialized.includes("TOPSECRET"),"entire repair brief must be secret-free"); assert(serialized.includes("scripts/"+briefEpisode+"/narration.txt")&&!serialized.includes("scripts/"+["EP","EP","002"].join("")+"/"),"EP### expansion must produce "+briefEpisode+", never the doubled prefix");
 
-const dry=spawnSync("powershell",["-NoProfile","-ExecutionPolicy","Bypass","-File",path.join(root,"scripts/phase35_closure.ps1"),"-DryRun","-MaxIterations","1"],spawnOptions({cwd:root,env:process.env})); assert.equal(dry.status,0,`controller DryRun must pass: ${dry.stdout}\n${dry.stderr}`);
+const dry=spawnSync("node",[path.join(root,"build/tools/phase35_closure.mjs"),"--dry-run","--max-iterations=1"],spawnOptions({cwd:root,env:process.env})); assert.equal(dry.status,0,`controller DryRun must pass: ${dry.stdout}\n${dry.stderr}`);
 
 const controllerRoot = fs.mkdtempSync(path.join(os.tmpdir(),"phase35-controller-"));
 fs.cpSync(path.join(root,".git"),path.join(controllerRoot,".git"),{recursive:true});
-for (const rel of ["package.json","production/EXECUTION_MAP.json","build/tools","build/config/autonomous_recovery.json","scripts/phase35_closure.ps1"]) {
+for (const rel of ["package.json","production/EXECUTION_MAP.json","build/tools","build/config/autonomous_recovery.json","build/tools/phase35_closure.mjs"]) {
   const src=path.join(root,rel), dst=path.join(controllerRoot,rel); fs.mkdirSync(path.dirname(dst),{recursive:true}); fs.cpSync(src,dst,{recursive:true});
 }
 fs.mkdirSync(path.join(controllerRoot,"build/config"),{recursive:true}); fs.writeFileSync(path.join(controllerRoot,"build/STAGE_STATUS.md"),"synthetic protected runtime\n");
 fs.mkdirSync(path.join(controllerRoot,"production/jobs"),{recursive:true}); fs.writeFileSync(path.join(controllerRoot,"production/jobs/existing.txt"),"existing protected runtime\n");
 const controllerPackage=path.join(controllerRoot,"package.json");
 const makeAuditFailure = () => { const p=JSON.parse(fs.readFileSync(controllerPackage)); p.scripts["script:validate"]=p.scripts["script:validate"].replace("--evidence scripts/EP###/narration.txt ",""); fs.writeFileSync(controllerPackage,JSON.stringify(p,null,2)); };
-const fakePath=path.join(controllerRoot,"fake-codex.cmd"), fakeLog=path.join(controllerRoot,"fake-codex-calls.log");
-const writeFake = ({exit=0}={}) => fs.writeFileSync(fakePath,`@echo off\necho call>>"${fakeLog}"\nif /I "%FAKE_ACTION%"=="modify" echo changed>>"${path.join(controllerRoot,"build/STAGE_STATUS.md")}"\nif /I "%FAKE_ACTION%"=="create" echo created>"${path.join(controllerRoot,"production/jobs/new-protected.txt")}"\nif /I "%FAKE_ACTION%"=="delete" del /Q "${path.join(controllerRoot,"build/STAGE_STATUS.md")}"\nexit /b ${exit}\n`);
-const systemPowershellModules=path.join(process.env.SystemRoot||"C:\\Windows","System32","WindowsPowerShell","v1.0","Modules");
-const powershellEnv=env=>({...env,PSModulePath:[systemPowershellModules,env.PSModulePath].filter(Boolean).join(path.delimiter)});
+const fakePath=path.join(controllerRoot,process.platform==="win32"?"fake-codex.ps1":"fake-codex.sh"), fakeLog=path.join(controllerRoot,"fake-codex-calls.log");
+const psLiteral=value=>String(value).replaceAll("'","''");
+const writeFake = ({exit=0}={}) => fs.writeFileSync(fakePath,process.platform==="win32"
+  ? `Add-Content -LiteralPath '${psLiteral(fakeLog)}' -Value 'call'\nif ($env:FAKE_ACTION -eq 'modify') { Add-Content -LiteralPath '${psLiteral(path.join(controllerRoot,"build/STAGE_STATUS.md"))}' -Value 'changed' }\nif ($env:FAKE_ACTION -eq 'create') { Set-Content -LiteralPath '${psLiteral(path.join(controllerRoot,"production/jobs/new-protected.txt"))}' -Value 'created' }\nif ($env:FAKE_ACTION -eq 'delete') { Remove-Item -LiteralPath '${psLiteral(path.join(controllerRoot,"build/STAGE_STATUS.md"))}' -Force -ErrorAction SilentlyContinue }\nexit ${exit}\n`
+  : `#!/bin/bash\necho "call">>"${fakeLog}"\nif [[ "$FAKE_ACTION" == "modify" ]]; then echo "changed">>"${path.join(controllerRoot,"build/STAGE_STATUS.md")}"; fi\nif [[ "$FAKE_ACTION" == "create" ]]; then echo "created">"${path.join(controllerRoot,"production/jobs/new-protected.txt")}"; fi\nif [[ "$FAKE_ACTION" == "delete" ]]; then rm -f "${path.join(controllerRoot,"build/STAGE_STATUS.md")}"; fi\nexit ${exit}\n`);
 const runController = ({action="none",exit=0,max=1,dry=false,repair=false}={}) => {
   writeFake({exit}); if(fs.existsSync(fakeLog)) fs.rmSync(fakeLog); if(repair) makeAuditFailure();
-  const env={...process.env,PHASE35_CODEX_EXE:fakePath,FAKE_ACTION:action,CONTROLLER_PACKAGE:controllerPackage};
-  return spawnSync("powershell",["-NoProfile","-ExecutionPolicy","Bypass","-File",path.join(controllerRoot,"scripts/phase35_closure.ps1"),"-MaxIterations",String(max),...(dry?["-DryRun"]:[])],spawnOptions({cwd:controllerRoot,env:powershellEnv(env)}));
+  const env={...process.env,PHASE35_CODEX_EXE:fakePath,FAKE_ACTION:action};
+  if(process.platform!=="win32")fs.chmodSync(fakePath,0o755);
+  return spawnSync("node",[path.join(controllerRoot,"build/tools/phase35_closure.mjs"),...(dry?["--dry-run"]:[]),`--max-iterations=${max}`],spawnOptions({cwd:controllerRoot,env}));
 };
 const callCount=()=>fs.existsSync(fakeLog)?fs.readFileSync(fakeLog,"utf8").trim().split(/\r?\n/).filter(Boolean).length:0;
 const dryController=runController({dry:true}); assert.equal(dryController.status,0,`DryRun must pass: ${dryController.stdout}\n${dryController.stderr}`); assert.equal(callCount(),0,"DryRun must invoke fake Codex zero times");

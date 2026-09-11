@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {createS15RecoveryContinuation} from "./lib/s15_recovery_continuation.mjs";
+import {createS15RecoveryContinuation, validateS15RecoveryManifestIdentity} from "./lib/s15_recovery_continuation.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-typed-frontier-projection-"));
 const batchHash = "b".repeat(64);
@@ -95,6 +95,35 @@ const full = createS15RecoveryContinuation({...common, tokenFactory: () => "s15-
 assert.equal(full.manifest.queues.ambiguousReview.length + full.manifest.queues.actionWindow.length, 2);
 assert.equal(JSON.stringify(full.manifest.queues).includes("assignment_gap"), false);
 assert.equal(JSON.stringify(full.manifest.queues).includes("semantic_gap"), false);
+
+// An exact supervisor projection may be compiled immediately after a materialization
+// boundary, before the legacy typed-recovery receipt exists. The current gap file plus the
+// explicit projection are sufficient; do not force a stale/absent prior receipt into the DAG.
+fs.rmSync(path.join(root, "assets/history/_review/typed_review_gap_recovery.json"));
+const projectedWithoutPrior = createS15RecoveryContinuation({
+  ...common,
+  tokenFactory: () => "s15-explicit-without-prior-token",
+  typedQueues: inferenceProjection,
+});
+assert.equal(projectedWithoutPrior.manifest.source.priorRecovery, undefined);
+
+// A source-document allocation must bind to the same image-semantic continuation even when
+// the typed projection itself already uses the normalized image review modality.
+const candidatesWithDocument = JSON.parse(fs.readFileSync(path.join(root, "assets/history/_review/candidates.json"), "utf8"));
+candidatesWithDocument.items.image_allocation.mediaType = "document";
+candidatesWithDocument.items.image_allocation.candidates[0].mediaType = "document";
+fs.writeFileSync(path.join(root, "assets/history/_review/candidates.json"), `${JSON.stringify(candidatesWithDocument, null, 2)}\n`);
+const documentProjection = createS15RecoveryContinuation({
+  ...common,
+  tokenFactory: () => "s15-document-preview-token",
+  typedQueues: {
+    ...inferenceProjection,
+    ambiguousReview: [{...inferenceProjection.ambiguousReview[0], mediaType: "document"}],
+  },
+});
+assert.equal(documentProjection.manifest.queues.ambiguousReview[0].mediaType, "image");
+assert.equal(validateS15RecoveryManifestIdentity({root, job: {episode}, manifest: documentProjection.manifest}).ok, true,
+  "document source and image review modality must derive one stable continuation identity");
 
 // A sealed dispatch summary may be narrower than the current broad gap document, but
 // only when every exact summary unit is represented and the seal is explicit. This is

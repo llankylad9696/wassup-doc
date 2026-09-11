@@ -53,7 +53,7 @@ const registryFile = path.join(ROOT, "build", "config", "provider_registry.json"
 const contractsFile = path.join(ROOT, "build", "config", "provider_contracts.json");
 const docsAuditFile = path.join(ROOT, "build", "config", "provider_docs_audit.json");
 const preflightExpiresAtMs = Date.parse(preflight.expiresAt);
-if (preflight.schemaVersion !== 3 || preflight.status !== "PASS" || preflight.registrySha256 !== sha256File(registryFile) || preflight.contractsSha256 !== sha256File(contractsFile) || preflight.providerDocsAuditSha256 !== sha256File(docsAuditFile) || !Array.isArray(preflight.providers) || preflight.providers.some((p) => p.liveProbe !== true || p.status !== "pass") || Number.isNaN(preflightExpiresAtMs) || Date.now() >= preflightExpiresAtMs) {
+if (preflight.schemaVersion !== 4 || preflight.status !== "PASS" || preflight.registrySha256 !== sha256File(registryFile) || preflight.contractsSha256 !== sha256File(contractsFile) || preflight.providerDocsAuditSha256 !== sha256File(docsAuditFile) || !Array.isArray(preflight.providers) || preflight.providers.some((p) => p.liveProbe !== true || p.status !== "pass") || Number.isNaN(preflightExpiresAtMs) || Date.now() >= preflightExpiresAtMs) {
   throw new Error("media provider preflight is expired, incomplete, or stale for the current registry/contracts/docs audit");
 }
 

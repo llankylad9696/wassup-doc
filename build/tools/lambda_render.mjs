@@ -22,7 +22,7 @@ import { spawnSync, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {chapterFingerprint,sha256File} from "./lib/render_fingerprint.mjs";
-import {assertInside} from "./lib/files.mjs";
+import {assertSafeChapterAssetReferences, stagingRelativePath} from "./lib/render_asset_references.mjs";
 verifyGateIntegrity("lambda_render.mjs");
 
 const ROOT = process.cwd();
@@ -64,40 +64,34 @@ process.on("exit",()=>{if(stageDir)try{fs.rmSync(stageDir,{recursive:true,force:
   const os = await import("node:os");
   stageDir = fs.mkdtempSync(path.join(os.tmpdir(), "hf-lambda-stage-"));
   console.log(`→ staging referenced-assets-only copy → ${stageDir}`);
+  // Validate the complete local resource graph before creating any staging
+  // bytes. This follows external CSS/@import edges and binds every copied file
+  // to a SHA-256 so a hashless or changed source cannot enter the cloud payload.
+  const assetReport = assertSafeChapterAssetReferences({ chapterDir, projectRoot: ROOT });
   // chapter-local FILES (index.html, input-video.mp4, …) — junction DIRS are skipped
   for (const f of fs.readdirSync(chapterDir)) {
     const p = path.join(chapterDir, f);
     if (f === "render.mp4" || !fs.statSync(p).isFile()) continue;
     fs.copyFileSync(p, path.join(stageDir, f));
   }
-  // only the assets/fonts/vendor paths the chapter HTML actually references — resolved
-  // through the project root (the junction targets); keeps the upload ~10x smaller than
-  // shipping the whole library, which times out residential connections.
-  const chHtml = fs.readFileSync(path.join(chapterDir, "index.html"), "utf8");
-  const refs = new Set();
-  for (const rm of chHtml.matchAll(/(?:src|href)="((?:\.\.\/)*(?:assets|fonts|vendor)\/[^"?#]+)"|url\('?((?:\.\.\/)*(?:assets|fonts)\/[^')?#]+)'?\)/g))
-    refs.add((rm[1] || rm[2]).replace(/^(\.\.\/)+/, ""));
-  let staged = 0, missing = 0, bytes = 0;
-  for (const rel of refs) {
-    // Reject any reference whose resolved path escapes ROOT/chapterDir (source) or stageDir
-    // (destination) — the leading-"../" strip above only handles a prefix of dot-dot segments,
-    // not one embedded mid-path (e.g. "assets/../../secret"), which path.join would otherwise
-    // normalize straight through the project root.
-    const src = [ROOT, chapterDir].find(b => {
-      const p = path.join(b, rel);
-      try { assertInside(b, p); } catch { return false; }
-      return fs.existsSync(p) && fs.statSync(p).isFile();
-    });
-    const srcPath = src ? path.join(src, rel) : undefined;
-    if (!srcPath) { missing++; console.error(`  ! referenced but not found on disk (or escapes project root): ${rel}`); continue; }
-    const dst = path.join(stageDir, rel);
-    try { assertInside(stageDir, dst); } catch { missing++; console.error(`  ! referenced asset escapes staging dir: ${rel}`); continue; }
-    fs.mkdirSync(path.dirname(dst), { recursive: true });
-    fs.copyFileSync(src, dst);
-    staged++; bytes += fs.statSync(src).size;
+  // Only the assets/fonts/vendor paths the chapter resource graph references
+  // are copied. The graph includes URLs nested in external CSS/@import files;
+  // every destination is canonicalized and hash-checked before upload.
+  const refs = new Map();
+  for (const row of assetReport.references) {
+    const rel = stagingRelativePath({ row, chapterDir, projectRoot: ROOT });
+    const prior = refs.get(rel);
+    if (prior && prior.sha256 !== row.sha256) throw new Error("conflicting hashes for staged asset " + rel);
+    refs.set(rel, row);
   }
-  console.log(`  staged ${staged} referenced assets (${(bytes / 1024 / 1024).toFixed(1)} MiB)${missing ? `, ${missing} MISSING` : ""}`);
-  if (missing) { console.error("✘ missing referenced assets — fix before cloud render"); process.exit(1); }
+  let staged = 0, bytes = 0;
+  for (const [rel, row] of refs) {
+    const dst = path.join(stageDir, rel);
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.copyFileSync(row.resolved, dst);
+    if (sha256File(dst) !== row.sha256) throw new Error("staged asset hash changed during copy: " + rel);
+    staged++; bytes += fs.statSync(dst).size;
+  }
 
   // Lambda's Sparticuz Chromium has no H.264 decode (no proprietary codecs) — video elements
   // with .mp4 files hang forever during frame capture. Convert any staged .mp4 chapter video

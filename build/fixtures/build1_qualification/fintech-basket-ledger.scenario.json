@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "kind": "build1-qualification-scenario",
+  "campaignId": "build1-multi-context-s0-s30-v1",
+  "campaignEpisodeId": "B1Q-FINTECH-003",
+  "context": "build1-finance-tech",
+  "profile": "data-finance-technology",
+  "id": "fintech-basket-ledger",
+  "description": "Synthetic finance/data exercise that binds hypothetical ledger states to physical grocery media. No fixture number is a real price or financial recommendation.",
+  "title": "A Three-State Synthetic Basket Ledger",
+  "wordsPerSecond": 3.0,
+  "gapAfterLineSec": 0.3,
+  "narration": [
+    {"id":"hook","role":"hook","text":"this synthetic finance technology exercise turns a grocery basket into three hypothetical ledger states and none of the numbers represent real prices","visualAnchors":["a wide supermarket aisle","a grocery shopper reaching for a product on a supermarket shelf"],"queryFamilies":["grocery basket context","shopper selecting product"]},
+    {"id":"input_state","role":"item","item":1,"text":"state one is the input where a shopper selects a packaged item and the fixture records only a synthetic placeholder value","visualAnchors":["a hand lifting a grocery package off a supermarket shelf","shelves stacked with packaged food"],"queryFamilies":["package selection action","packaged shelf input"] ,"itemGroup":"ledger-state","displayRank":1},
+    {"id":"input_detail","role":"item-detail","item":1,"text":"the value belongs to the scenario data model and is never inferred from packaging text or the visible shelf","visualAnchors":["close up of a nutrition facts label printed on a food can","a hand lifting a grocery package off a supermarket shelf"],"queryFamilies":["package label detail","product selection closeup"],"itemGroup":"ledger-state","displayRank":1},
+    {"id":"compare_state","role":"item","item":2,"text":"state two compares two product categories so the edit must keep the hypothetical data layer separate from the real frozen media","visualAnchors":["a breakfast cereal box standing on a supermarket shelf","a bottle of blue sports drink"],"queryFamilies":["cereal retail product","sports drink retail product"] ,"itemGroup":"ledger-state","displayRank":2},
+    {"id":"compare_detail","role":"item-detail","item":2,"text":"the comparison is about binding and layout not about which product costs less or performs better in the real market","visualAnchors":["a bowl of breakfast cereal","a bottle of blue sports drink"],"queryFamilies":["breakfast cereal context","sports drink context"],"itemGroup":"ledger-state","displayRank":2},
+    {"id":"decision_state","role":"item","item":3,"text":"state three closes the synthetic ledger by linking one decision record to the exact physical subject selected for the sequence","visualAnchors":["three products side by side","a shopping trolley being pushed through a supermarket aisle"],"queryFamilies":["three product comparison","shopping trolley decision"] ,"itemGroup":"ledger-state","displayRank":3},
+    {"id":"decision_detail","role":"item-detail","item":3,"text":"a restart should reproduce the same subject binding instead of silently reusing a stale value from another qualification row","visualAnchors":["a shopping trolley being pushed through a supermarket aisle","a wide supermarket aisle"],"queryFamilies":["trolley aisle state","wide aisle state"] ,"itemGroup":"ledger-state","displayRank":3},
+    {"id":"recap","role":"recap","text":"the synthetic ledger therefore tests input comparison and decision identity while making no claim about actual money or consumer outcomes","visualAnchors":["three products side by side","shelves stacked with packaged food"],"queryFamilies":["three object comparison","packaged shelf overview"]},
+    {"id":"outro","role":"outro","text":"that completes the finance technology fixture as integration readiness evidence only and not financial guidance","visualAnchors":["a wide supermarket aisle","a shopping trolley being pushed through a supermarket aisle"],"queryFamilies":["supermarket overview","trolley retail close"]}
+  ],
+  "items": [
+    {"n":1,"name":"ledger input","cue":"state one","verdict":"bind"},
+    {"n":2,"name":"ledger comparison","cue":"state two","verdict":"compare"},
+    {"n":3,"name":"ledger decision","cue":"state three","verdict":"persist"}
+  ],
+  "chapters": [
+    {"id":"intro","opensOn":"hook"},{"id":"input","opensOn":"input_state"},{"id":"compare","opensOn":"compare_state"},{"id":"decision","opensOn":"decision_state"},{"id":"summary","opensOn":"recap"}
+  ],
+  "media": [
+    {"id":"shelf-wide","kind":"image","for":"hook","subject":"a wide supermarket aisle"},
+    {"id":"a-shopper-reaching-for","kind":"image","for":"hook","subject":"a grocery shopper reaching for a product on a supermarket shelf"},
+    {"id":"a-hand-lifting-a","kind":"video","for":"input_state","subject":"a hand lifting a grocery package off a supermarket shelf"},
+    {"id":"shelves-stacked-with-packaged","kind":"video","for":"input_state","subject":"shelves stacked with packaged food"},
+    {"id":"tuna-label","kind":"image","for":"input_detail","subject":"close up of a nutrition facts label printed on a food can"},
+    {"id":"cereal-box","kind":"video","for":"compare_state","subject":"a breakfast cereal box standing on a supermarket shelf"},
+    {"id":"a-bowl-of-breakfast","kind":"video","for":"compare_detail","subject":"a bowl of breakfast cereal"},
+    {"id":"sports-drink","kind":"video","for":"compare_state","subject":"a bottle of blue sports drink"},
+    {"id":"three-products-side-by","kind":"image","for":"decision_state","subject":"three products side by side"},
+    {"id":"a-shopping-trolley-being","kind":"image","for":"decision_detail","subject":"a shopping trolley being pushed through a supermarket aisle"}
+  ]
+}

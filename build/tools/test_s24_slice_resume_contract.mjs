@@ -7,6 +7,22 @@ const root = process.cwd();
 const sourceFile = path.join(root, "build", "tools", "slice_episode.mjs");
 assert(fs.existsSync(sourceFile), "S24 chapter slicer must exist");
 const source = fs.readFileSync(sourceFile, "utf8");
+const packageScripts = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).scripts || {};
+assert.match(packageScripts.audit || "", /--evidence\s+["']?build\/chapter_slice_manifest_EP###\.json["']?/, "S24 audit route must journal-bind the canonical slice manifest");
+assert.doesNotMatch(packageScripts.audit || "", /--evidence\s+["']?videos\/EP###\/chapters["']?(?:\s|$)/, "S24 audit route must not recursively journal-bind the mutable chapter directory");
+assert.match(packageScripts.audit || "", /--evidence\s+["']?build\/audit_pass\.json["']?/, "S24 audit route must journal-bind the structural audit pass stamp");
+assert.match(packageScripts.slice || "", /--handoff-tool\s+["']?slice_episode\.mjs["']?/, "S24 slice package route must acquire an exact token-bound slice_episode handoff before launching the guarded slicer");
+const stageRunnerSource = fs.readFileSync(path.join(root, "build", "tools", "stage_runner.mjs"), "utf8");
+assert.match(stageRunnerSource, /approvedScript\s*===\s*["']slice["'][\s\S]{0,500}handoffTool\s*===\s*["']slice_episode\.mjs["']/, "stage_runner may mint the slice handoff only for the approved slice package route");
+assert.match(stageRunnerSource, /allowedTools:\s*\[handoffTool\]/, "S24 handoff grant is one-tool scoped");
+assert.match(stageRunnerSource, /handoffTokenHash\s*=\s*crypto\.createHash\(["']sha256["']\)\.update\(handoffToken\)/, "S24 handoff grant derives a token hash before publication");
+assert.match(stageRunnerSource, /tokenHash:\s*handoffTokenHash/, "S24 handoff grant stores only the derived token hash");
+assert.match(stageRunnerSource, /stageRunId:\s*handoffTracker\.runId/, "S24 handoff grant publishes the exact stageRunId consumed by the guarded slicer");
+assert.match(stageRunnerSource, /childEnv\.HYPERFRAMES_HANDOFF_TOKEN\s*=\s*handoffToken/, "S24 guarded slicer receives the one-use bearer only in child environment");
+const handoffGuardSource = fs.readFileSync(path.join(root, "build", "tools", "lib", "handoff_guard.mjs"), "utf8");
+for (const invariant of [/sameHash\(actual/, /allowedTools\.includes\(scriptName\)/, /!usedTools\.includes\(scriptName\)/, /grant\?\.stageRunId===String\(process\.env\.STAGE_RUN_ID/, /grant\?\.parentRunId===String\(process\.env\.PARENT_STAGE_RUN_ID/, /grant\?\.orchestratorSha256===String\(process\.env\.HYPERFRAMES_ORCHESTRATOR_SHA256/, /process\.env\.HYPERFRAMES_RUN_EPISODE===["']1["']/]) {
+  assert.match(handoffGuardSource, invariant, "S24 repair must preserve the existing fail-closed handoff predicate");
+}
 
 const requiredSourceContracts = [
   [/const sourceSha256\s*=\s*sha256\(TH\)/, "S24 binds every slice generation to the source bytes"],
@@ -20,8 +36,10 @@ const requiredSourceContracts = [
   [/fs\.renameSync\(sliceTemp,\s*SLICE_MANIFEST\)/, "S24 publishes the completed manifest atomically"],
   [/path\.resolve\(out\)\s*===\s*path\.resolve\(TH\)/, "S24 refuses an output path equal to its source"],
   [/execFileSync\("ffmpeg",\s*args,\s*\{\s*stdio:\s*"inherit"\s*\}\)/, "S24 invokes ffmpeg without a shell"],
+  [/runId:\s*handoff\.stageRunId/, "S24 slice manifest binds runId to the exact consumed handoff stageRunId"],
 ];
 for (const [pattern, message] of requiredSourceContracts) assert.match(source, pattern, message);
+assert.doesNotMatch(source, /runId:\s*handoff\.runId/, "S24 slicer must not read nonexistent handoff.runId and silently omit manifest runId");
 assert.doesNotMatch(source, /exec(?:File)?Sync\([^)]*\{\s*[^}]*shell:\s*true/i, "S24 must never enable shell execution");
 
 function reusable({force = false, outputExists = true, actualDuration, chapter, prior, sourceSha256, outputSha256} = {}) {

@@ -54,7 +54,7 @@ export function runWithS15RestoredResidualPreflight({
   sealWorkflow = sealCurrentWorkflowResumeCursor,
 } = {}) {
   const root = supervisor?.root || process.cwd();
-  const workflow = prepareWorkflow({root, supervisor, dryRun: options?.dryRun === true});
+  const workflow = prepareWorkflow({root, supervisor, dryRun: options?.dryRun === true, episode: options?.episode || null, jobId: options?.jobId || null});
   if (workflow?.blocked || workflow?.ok === false) {
     return {
       status: "repair-required",
@@ -81,6 +81,8 @@ export function runWithS15RestoredResidualPreflight({
     authorityResolver,
     dryRun: options?.dryRun === true,
     compileContinuation: compileS15RestoredResidualStable,
+    episode: options?.episode || null,
+    jobId: options?.jobId || null,
   };
   if (typeof tokenFactory === "function") preflightOptions.tokenFactory = tokenFactory;
   if (typeof now === "function") preflightOptions.now = now;

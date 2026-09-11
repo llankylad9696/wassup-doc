@@ -2,6 +2,8 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {isDeepStrictEqual} from "node:util";
+import {assertInside} from "./files.mjs";
 
 export const DELIVERY_FILES = Object.freeze({
   summary:"build/RUN_SUMMARY.md", identity:"build/run_summary_identity.json", route:"build/run_summary_route.json",
@@ -9,17 +11,22 @@ export const DELIVERY_FILES = Object.freeze({
   metadata:"build/youtube_meta_pass.json", verification:"build/delivery_verification.json", complete:"build/delivery_complete.json",
   map:"production/EXECUTION_MAP.json"
 });
+export const PROJECT_CLOSE_FILE = "build/project_close.json";
+const PROJECT_CLOSE_RETENTION_SCOPE = "episode inputs, fetched/generated media, review evidence, logs, and final output retained";
+const PROJECT_CLOSE_CLEANUP_AUTHORITY = "separate user-only final_acceptance two-message flow";
+const SHA256_RE=/^[a-f0-9]{64}$/i;
 export const sha256Buffer = value => crypto.createHash("sha256").update(value).digest("hex");
 export const fullPath = (root, relative) => {
   if(typeof relative!=="string" || path.isAbsolute(relative) || relative.includes("..")) throw new Error(`unsafe evidence path: ${relative}`);
-  return path.join(root, relative);
+  try { return assertInside(root,path.join(root,relative)); }
+  catch { throw new Error(`unsafe evidence path: ${relative}`); }
 };
 export const sha256File = (root, relative) => sha256Buffer(fs.readFileSync(fullPath(root,relative)));
 export const readJson = (root, relative) => JSON.parse(fs.readFileSync(fullPath(root,relative),"utf8"));
 export const requireFile = (root, relative) => { if(!fs.existsSync(fullPath(root,relative))) throw new Error(`missing required evidence: ${relative}`); };
 export const binding = (root, relative) => ({path:relative,sha256:sha256File(root,relative)});
 export function assertBinding(root, value, label) {
-  if(!value?.path || !/^[a-f0-9]{64}$/i.test(String(value.sha256||""))) throw new Error(`${label} binding is malformed`);
+  if(!value?.path || !SHA256_RE.test(String(value.sha256||""))) throw new Error(`${label} binding is malformed`);
   requireFile(root,value.path);
   if(sha256File(root,value.path)!==value.sha256) throw new Error(`${label} changed after it was bound`);
 }
@@ -64,34 +71,67 @@ function validateSemantic(root, episode) {
   for(const frame of sheet.frames||[]){const verdict=byBeat.get(frame.beat);if(!verdict||verdict.verdict!=="PASS"||verdict.frame!==frame.frame||verdict.frameSha256!==frame.frameSha256||!fs.existsSync(fullPath(root,frame.frame))||sha256File(root,frame.frame)!==frame.frameSha256)throw new Error(`semantic QA is invalid for beat ${frame.beat}`);}
   return {pass,sheetFile};
 }
-function validateVisual(root, episode, semanticSha) {
-  const visual=readJson(root,DELIVERY_FILES.visual);if(visual.episode!==episode||visual.status!=="PASS"||visual.semanticEvidence?.passSha256!==semanticSha)throw new Error("visual QA is not a current PASS for this episode");
+function validateVisual(root, episode, semanticSha, reviewSheetSha) {
+  const visual=readJson(root,DELIVERY_FILES.visual);if(visual.schemaVersion!==2||visual.episode!==episode||visual.status!=="PASS"||visual.semanticEvidence?.passSha256!==semanticSha||visual.semanticEvidence?.reviewSheetSha256!==reviewSheetSha)throw new Error("visual QA is not a current schema-v2 PASS bound to this episode semantic evidence");
   for(const item of visual.renderHashes||[])if(!item.file||!item.sha256||!fs.existsSync(fullPath(root,item.file))||sha256File(root,item.file)!==item.sha256)throw new Error(`visual QA render is stale: ${item.file||"unknown"}`);
   if(!(visual.renderHashes||[]).length)throw new Error("visual QA has no current render fingerprints"); return visual;
 }
-function validateFinalMediaPass(root,episode){
+function validateFinalMediaPass(root,episode,assemblyRunId){
   const media=readJson(root,DELIVERY_FILES.media),final=String(media.final||"").replaceAll("\\","/");
-  if(media.episode!==episode||!final||!fs.existsSync(fullPath(root,final))||media.finalSha256!==sha256File(root,final))throw new Error("final_media_pass does not bind the current final MP4");
+  if(media.episode!==episode||media.runId!==assemblyRunId||!final||!fs.existsSync(fullPath(root,final))||media.finalSha256!==sha256File(root,final))throw new Error("final_media_pass does not bind the current S25 assembly run and final MP4");
+  const concat={path:media.concatManifest,sha256:media.concatManifestSha256};assertBinding(root,concat,"concat manifest");
   const mix={path:media.audio?.mixAttestation,sha256:media.audio?.mixAttestationSha256},music={path:media.audio?.musicManifest,sha256:media.audio?.musicManifestSha256},sfx={path:media.audio?.sfxManifest,sha256:media.audio?.sfxManifestSha256};assertBinding(root,mix,"audio mix attestation");assertBinding(root,music,"music manifest");assertBinding(root,sfx,"SFX manifest");
-  const attestation=readJson(root,mix.path);if(attestation.episode!==episode||attestation.outputSha256!==media.finalSha256||attestation.musicManifest!==music.path||attestation.musicManifestSha256!==music.sha256||attestation.sfxManifest!==sfx.path||attestation.sfxManifestSha256!==sfx.sha256)throw new Error("audio mix attestation does not bind the current final and audio manifests");
+  const attestation=readJson(root,mix.path);if(attestation.episode!==episode||attestation.runId!==assemblyRunId||attestation.outputSha256!==media.finalSha256||attestation.musicManifest!==music.path||attestation.musicManifestSha256!==music.sha256||attestation.sfxManifest!==sfx.path||attestation.sfxManifestSha256!==sfx.sha256)throw new Error("audio mix attestation does not bind the current final and audio manifests");
   for(const row of attestation.files||[])assertBinding(root,row,`audio source ${row.cueId||"unknown"}`);
+  const packet={path:media.mediaQa?.packet,sha256:media.mediaQa?.packetSha256},dashboard={path:media.mediaQa?.dashboard,sha256:media.mediaQa?.dashboardSha256},contactSheet={path:media.mediaQa?.contactSheet,sha256:media.mediaQa?.contactSheetSha256};
+  assertBinding(root,packet,"media QA packet");assertBinding(root,dashboard,"media QA dashboard");assertBinding(root,contactSheet,"media QA contact sheet");
+  const qa=readJson(root,packet.path);
+  if(qa.schemaVersion!==1||qa.status!=="PASS"||qa.episode!==episode||qa.runId!==assemblyRunId||qa.runId!==media.runId||qa.final?.path!==final||qa.final?.sha256!==media.finalSha256||qa.visualSamples?.contactSheet!==contactSheet.path||qa.visualSamples?.contactSheetSha256!==contactSheet.sha256||qa.provenance?.concatManifest!==concat.path||qa.provenance?.concatManifestSha256!==concat.sha256||qa.provenance?.audioMix!==mix.path||qa.provenance?.audioMixSha256!==mix.sha256||qa.audio?.clippingRisk!==false||!Number.isFinite(qa.audio?.integratedLufs)||!Number.isFinite(qa.audio?.truePeakDbfs))throw new Error("media QA packet is incomplete, stale, clipped, or not bound to the current final/concat/audio evidence");
   return {media,final,attestation,mix,music,sfx};
+}
+function validateMetadataPackage(root,episode,finalSha256){
+  const meta=readJson(root,DELIVERY_FILES.metadata),transcript=String(meta.transcript||"").trim(),youtube=`videos/${episode}/YOUTUBE.md`,srt=`videos/${episode}/${episode}.srt`;
+  if(meta.episode!==episode||meta.finalSha256!==finalSha256||!transcript)throw new Error("metadata package is failed, incomplete, or not bound to current final");
+  assertBinding(root,{path:transcript,sha256:meta.transcriptSha256},"metadata transcript");
+  assertBinding(root,{path:youtube,sha256:meta.youtubeSha256},"metadata YOUTUBE.md");
+  assertBinding(root,{path:srt,sha256:meta.srtSha256},"metadata SRT");
+  return {meta,transcript,youtube,srt};
 }
 export function validateDeliveryInputs(root, episode) {
   const routed=validateRoute(root,episode);if(routed.route.classification!=="fresh-final-pass"||routed.route.next!=="S28")throw new Error("delivery verification requires fresh-final-pass -> S28 route");
   for(const f of [DELIVERY_FILES.media,DELIVERY_FILES.semantic,DELIVERY_FILES.visual,DELIVERY_FILES.metadata,DELIVERY_FILES.map])requireFile(root,f);
-  const finalMedia=validateFinalMediaPass(root,episode),{media,final}=finalMedia;
-  const semantic=validateSemantic(root,episode),semanticSha=sha256File(root,DELIVERY_FILES.semantic);const visual=validateVisual(root,episode,semanticSha);const meta=readJson(root,DELIVERY_FILES.metadata);
-  if(meta.episode!==episode||meta.finalSha256!==media.finalSha256||!meta.transcriptSha256||!meta.youtubeSha256||!meta.srtSha256)throw new Error("metadata package is failed, incomplete, or not bound to current final");
-  return {routed,media,semantic,visual,meta,final,audioMix:finalMedia.mix,musicManifest:finalMedia.music,sfxManifest:finalMedia.sfx};
+  const finalMedia=validateFinalMediaPass(root,episode,routed.identity.assemblyRunId),{media,final}=finalMedia;
+  const semantic=validateSemantic(root,episode),semanticSha=sha256File(root,DELIVERY_FILES.semantic),reviewSheetSha=sha256File(root,semantic.sheetFile);const visual=validateVisual(root,episode,semanticSha,reviewSheetSha);const metadata=validateMetadataPackage(root,episode,media.finalSha256);
+  return {routed,media,semantic,visual,meta:metadata.meta,metadata,final,audioMix:finalMedia.mix,musicManifest:finalMedia.music,sfxManifest:finalMedia.sfx};
 }
 export function validateFinalization(root, episode) {
   const verify=readJson(root,DELIVERY_FILES.verification);if(verify.episode!==episode||verify.status!=="delivery-verified"||!verify.assemblyRunId)throw new Error("delivery verification is not valid for this episode");
   for(const [label,value] of Object.entries({route:verify.route,runSummary:verify.runSummary,runSummaryIdentity:verify.runSummaryIdentity,finalMediaPass:verify.finalMediaPass,semanticQa:verify.semanticQa,semanticReviewSheet:verify.semanticQa?.reviewSheet,visualQa:verify.visualQa,metadata:verify.metadata,final:verify.final,executionMap:verify.executionMap}))assertBinding(root,value,label);
-  validateFinalMediaPass(root,episode);return verify;
+  const current=validateDeliveryInputs(root,episode);
+  if(verify.assemblyRunId!==current.routed.identity.assemblyRunId||verify.final?.path!==current.final||verify.final?.sha256!==current.media.finalSha256)throw new Error("delivery verification no longer matches current canonical delivery inputs");
+  return verify;
 }
 export function validateClose(root, episode) {
   const complete=readJson(root,DELIVERY_FILES.complete);if(complete.episode!==episode||complete.status!=="production-delivery-complete"||!complete.assemblyRunId)throw new Error("delivery completion is not current for this episode");
   for(const [label,value] of Object.entries({deliveryVerification:complete.deliveryVerification,route:complete.route,runSummary:complete.runSummary,runSummaryIdentity:complete.runSummaryIdentity,finalMediaPass:complete.finalMediaPass,semanticQa:complete.semanticQa,semanticReviewSheet:complete.semanticQa?.reviewSheet,visualQa:complete.visualQa,metadata:complete.metadata,final:complete.final,executionMap:complete.executionMap}))assertBinding(root,value,label);
-  validateFinalMediaPass(root,episode);return complete;
+  const verify=validateFinalization(root,episode);
+  if(complete.assemblyRunId!==verify.assemblyRunId||complete.final?.path!==verify.final?.path||complete.final?.sha256!==verify.final?.sha256)throw new Error("delivery completion no longer matches the current verified delivery");
+  return complete;
+}
+
+export function validateProjectClose(root, episode) {
+  const complete=validateClose(root,episode);
+  requireFile(root,PROJECT_CLOSE_FILE);
+  const close=readJson(root,PROJECT_CLOSE_FILE), deliveryComplete=binding(root,DELIVERY_FILES.complete);
+  if(close.schemaVersion!==2||close.episode!==episode||close.status!=="complete"||!Number.isFinite(Date.parse(close.closedAt||""))||close.assemblyRunId!==complete.assemblyRunId)
+    throw new Error("project close envelope is malformed or not bound to the current episode delivery");
+  if(close.deliveryComplete?.path!==DELIVERY_FILES.complete||close.deliveryComplete?.sha256!==deliveryComplete.sha256)
+    throw new Error("project close delivery binding is stale or malformed");
+  if(close.final?.path!==complete.final?.path||close.final?.sha256!==complete.final?.sha256)
+    throw new Error("project close final binding differs from the verified delivery");
+  if(!isDeepStrictEqual(close.metadata,complete.metadata))
+    throw new Error("project close metadata binding differs from the verified delivery");
+  if(close.retainedWorkingEvidenceScope!==PROJECT_CLOSE_RETENTION_SCOPE||close.eligibleForLaterCleanup!==true||close.cleanupAuthority!==PROJECT_CLOSE_CLEANUP_AUTHORITY)
+    throw new Error("project close does not preserve the canonical non-destructive retention/cleanup authority contract");
+  return {...close,projectCloseSha256:sha256File(root,PROJECT_CLOSE_FILE),deliveryCompleteSha256:deliveryComplete.sha256};
 }

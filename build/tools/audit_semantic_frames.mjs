@@ -7,6 +7,7 @@ import {fileURLToPath} from "node:url";
 
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {readItemStructure} from "./lib/item_structure.mjs";
+import {currentChapters} from "./lib/stage_journal.mjs";
 import {
   SEMANTIC_FRAME_EXTRACTION_CONTRACT,
   reusableSemanticFrameRow,
@@ -18,7 +19,7 @@ verifyGateIntegrity("audit_semantic_frames.mjs");
 const ROOT = process.cwd();
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CORE = path.join(HERE, "audit_semantic_frames_core.mjs");
-const CORE_GIT_BLOB_SHA = "9b4688fbd8d03737a90833be70ebf563ef605c54";
+const CORE_GIT_BLOB_SHA = "edd338709caaafcd393c0330969046b0b90f831c";
 const argv = process.argv.slice(2);
 const EP = (argv.find(value => /^EP\d{3}$/i.test(value)) || process.env.EPISODE_ID || "").toUpperCase();
 const QA_DIR = EP ? path.join(ROOT, "build", "semantic_qa", EP) : null;
@@ -133,10 +134,9 @@ function exactCacheHit() {
 function augmentCurrentSheet() {
   const sheet = readJson(SHEET);
   const lineage = currentLineage();
-  const dataFile = path.join(ROOT, "build", "data.mjs");
-  const data = fs.readFileSync(dataFile, "utf8");
-  const chapterStarts = new Map([...data.matchAll(/id:\s*['"](ch[^'"]+)['"],\s*start:\s*([\d.]+),\s*end:\s*([\d.]+)/g)]
-    .map(match => [match[1], Number(match[2])]));
+  const chapterState = currentChapters(ROOT, EP);
+  if (!chapterState.ok) throw new Error(`semantic frame cache cannot bind current CHAPTERS: ${chapterState.reason}`);
+  const chapterStarts = new Map(chapterState.rows.map(row => [row.id, row.start]));
   const frames = (sheet.frames || []).map(row => {
     const chapter = String(row?.chapter || "");
     const chapterStart = chapterStarts.get(chapter);
@@ -185,8 +185,10 @@ try {
   if (!EP || !SHEET) {
     process.exitCode = runCore();
   } else if (argv.includes("--verify")) {
-    // The pinned core owns freshness verification and rejects a semantic_qa_pass.json that is
-    // OLDER than review_sheet.json; this wrapper deliberately delegates rather than duplicating it.
+    // Verification must bind the reviewed PNG back to the exact CURRENT chapter render and
+    // extraction identity. The pinned core still rejects a semantic_qa_pass.json that is OLDER than review_sheet.json
+    // and owns verdict/provenance/coverage semantics, but predates schema-v3 render fingerprints.
+    if (!exactCacheHit()) throw new Error("semantic frame verification requires exact current render/extraction lineage; re-extract and re-review the current rendered frames");
     process.exitCode = runCore();
   } else {
     const cached = exactCacheHit();

@@ -240,8 +240,13 @@ if (!applying) {
   if (!candidateCheck.ok) throw new Error(`Music candidates are stale or incomplete:\n- ${candidateCheck.errors.join("\n- ")}`);
   const selectionsDocument = readJson(selectionsFile);
   const attestation = readJson(attestationFile);
-  if (attestation.schemaVersion !== 1 || attestation.candidateFileSha256 !== sha256File(candidatesFile) || attestation.selectionFileSha256 !== sha256File(selectionsFile) || attestation.candidateProducerRunId !== candidateManifest.producerRunId || attestation.reviewerRunId === candidateManifest.producerRunId || attestation.reviewerRunId === runId) throw new Error("Music review attestation is stale, self-reviewed, or not separate from apply");
+  if (attestation.schemaVersion !== 2 || attestation.candidateFileSha256 !== sha256File(candidatesFile) || attestation.selectionFileSha256 !== sha256File(selectionsFile) || attestation.candidateProducerRunId !== candidateManifest.producerRunId || attestation.reviewerRunId === candidateManifest.producerRunId || attestation.reviewerRunId === runId) throw new Error("Music review attestation is stale, self-reviewed, or not separate from apply");
   const selections = selectionsDocument.selections || selectionsDocument;
+  for (const cue of generatedCues) {
+    const group = candidateManifest.candidates.find(item => item.cueId === cue.id), pick = group?.candidates?.find(item => item.candidateId === selections[cue.id]?.pick), binding = attestation.selectedCandidateBindings?.[cue.id];
+    if (!pick || !binding || binding.candidateId !== pick.candidateId || binding.fileSha256 !== pick.fileSha256 || binding.provider !== pick.provider || binding.taskId !== pick.taskId)
+      throw new Error(`Music review attestation selected binding is stale for ${cue.id}`);
+  }
   fs.mkdirSync(selectedDir, {recursive: true});
   const manifest = {schemaVersion: 2, episode: plan.episode, planFile: path.relative(ROOT, planFile), planSha256, candidateFileSha256: sha256File(candidatesFile), selectionFileSha256: sha256File(selectionsFile), reviewAttestation: path.relative(ROOT, attestationFile), reviewAttestationSha256: sha256File(attestationFile), candidateProducerRunId: candidateManifest.producerRunId, reviewerRunId: attestation.reviewerRunId, applyRunId: runId, selectedAt: timestamp(), selectedBy: process.env.PRODUCTION_AGENT || "unknown", cues: []};
   for (const cue of plan.cues) {

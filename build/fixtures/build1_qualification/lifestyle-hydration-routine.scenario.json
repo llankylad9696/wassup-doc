@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "kind": "build1-qualification-scenario",
+  "campaignId": "build1-multi-context-s0-s30-v1",
+  "campaignEpisodeId": "B1Q-LIFESTYLE-004",
+  "context": "build1-lifestyle-howto",
+  "profile": "mixed-lifestyle-product-how-to",
+  "id": "lifestyle-hydration-routine",
+  "description": "Synthetic household how-to sequence built around water and beverage actions. It makes no medical, nutrition, or product-superiority claim.",
+  "title": "A Three-Step Synthetic Drink Routine",
+  "wordsPerSecond": 2.8,
+  "gapAfterLineSec": 0.4,
+  "narration": [
+    {"id":"hook","role":"hook","text":"this synthetic lifestyle exercise follows three simple drink related actions to test how a practical sequence stays clear from shot to shot","visualAnchors":["water running from a kitchen tap into a sink","a glass filling with tap water"],"queryFamilies":["kitchen tap water","glass filling water"]},
+    {"id":"fill_step","role":"item","item":1,"text":"step one shows water running from a kitchen tap and asks the edit to preserve the action from source to destination","visualAnchors":["water running from a kitchen tap into a sink","a glass filling with tap water"],"queryFamilies":["tap water action","fill glass action"] ,"itemGroup":"routine-step","displayRank":1},
+    {"id":"fill_detail","role":"item-detail","item":1,"text":"the fixture checks continuity only and makes no statement about health safety taste or local water quality","visualAnchors":["a glass filling with tap water","water running from a kitchen tap"],"queryFamilies":["glass water detail","tap water still"] ,"itemGroup":"routine-step","displayRank":1},
+    {"id":"choose_step","role":"item","item":2,"text":"step two moves to a chilled drink shelf so the viewer can see a clear change from household action to product choice","visualAnchors":["bottles of sports drink standing in a refrigerated shop chiller","a bottle of blue sports drink"],"queryFamilies":["chilled beverage shelf","sports drink bottle"] ,"itemGroup":"routine-step","displayRank":2},
+    {"id":"choose_detail","role":"item-detail","item":2,"text":"the product is only a visible fixture subject and the sequence does not recommend it or compare its benefits with water","visualAnchors":["a bottle of blue sports drink","a bottle of blue sports drink"],"queryFamilies":["sports drink action","sports drink still"] ,"itemGroup":"routine-step","displayRank":2},
+    {"id":"shop_step","role":"item","item":3,"text":"step three widens to the shopper and trolley so the practical sequence ends with a clear retail context rather than another closeup","visualAnchors":["a grocery shopper reaching for a product on a supermarket shelf","a shopping trolley being pushed through a supermarket aisle"],"queryFamilies":["shopper shelf choice","trolley supermarket aisle"] ,"itemGroup":"routine-step","displayRank":3},
+    {"id":"shop_detail","role":"item-detail","item":3,"text":"the synthetic routine tests action ordering and context changes while leaving every real consumer decision to real evidence outside this fixture","visualAnchors":["a shopping trolley being pushed through a supermarket aisle","a wide supermarket aisle"],"queryFamilies":["shopping trolley aisle","wide supermarket context"] ,"itemGroup":"routine-step","displayRank":3},
+    {"id":"recap","role":"recap","text":"fill choose and widen are the three editorial actions tested here with no medical or product claim attached to them","visualAnchors":["a glass filling with tap water","three products side by side"],"queryFamilies":["glass water recap","three object recap"]},
+    {"id":"outro","role":"outro","text":"the household how to fixture now ends as synthetic integration readiness evidence only","visualAnchors":["a wide supermarket aisle","water running from a kitchen tap"],"queryFamilies":["retail overview","tap water close"]}
+  ],
+  "items": [
+    {"n":1,"name":"fill action","cue":"step one","verdict":"show"},
+    {"n":2,"name":"product context","cue":"step two","verdict":"show"},
+    {"n":3,"name":"shopping context","cue":"step three","verdict":"show"}
+  ],
+  "chapters": [
+    {"id":"intro","opensOn":"hook"},{"id":"fill","opensOn":"fill_step"},{"id":"choose","opensOn":"choose_step"},{"id":"shop","opensOn":"shop_step"},{"id":"summary","opensOn":"recap"}
+  ],
+  "media": [
+    {"id":"water-tap","kind":"video","for":"fill_step","subject":"water running from a kitchen tap into a sink"},
+    {"id":"a-glass-filling-with","kind":"video","for":"fill_detail","subject":"a glass filling with tap water"},
+    {"id":"water-tap-still","kind":"image","for":"fill_detail","subject":"water running from a kitchen tap"},
+    {"id":"sports-drinks-in-a","kind":"video","for":"choose_step","subject":"bottles of sports drink standing in a refrigerated shop chiller"},
+    {"id":"sports-drink","kind":"video","for":"choose_detail","subject":"a bottle of blue sports drink"},
+    {"id":"sports-drink-still","kind":"image","for":"choose_detail","subject":"a bottle of blue sports drink"},
+    {"id":"a-shopper-reaching-for","kind":"image","for":"shop_step","subject":"a grocery shopper reaching for a product on a supermarket shelf"},
+    {"id":"a-shopping-trolley-being","kind":"image","for":"shop_detail","subject":"a shopping trolley being pushed through a supermarket aisle"},
+    {"id":"shelf-wide","kind":"image","for":"outro","subject":"a wide supermarket aisle"},
+    {"id":"three-products-side-by","kind":"image","for":"recap","subject":"three products side by side"}
+  ]
+}

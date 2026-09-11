@@ -37,7 +37,7 @@ for(const chapter of CHAPTERS){
   // Hash the (multi-hundred-MB) render ONCE: this used to call sha(file) here and again in the
   // entries.push below, reading and digesting every chapter render twice per run for no benefit.
   const digest=sha(file);
-  if(provenance.outputSha256!==digest||provenance.inputFingerprint!==chapterFingerprint(ROOT,path.join(chaptersRoot,chapter.id)))throw new Error(`${chapter.id}: render output or inputs changed after the verified render`);
+  if(provenance.outputSha256!==digest||provenance.inputFingerprint!==chapterFingerprint(ROOT,path.join(chaptersRoot,chapter.id),provenance.renderContract))throw new Error(`${chapter.id}: render output or inputs changed after the verified render`);
   entries.push({id:chapter.id,file:path.relative(ROOT,file).replaceAll("\\","/"),sha256:digest,durationSeconds:duration,expectedSeconds:expected,width:video.width,height:video.height});
 }
 const known=new Set(entries.map(entry=>path.resolve(ROOT,entry.file)));
@@ -54,7 +54,7 @@ const extras=discovered.filter(file=>!known.has(path.resolve(file)));
 if(extras.length)throw new Error(`unplanned rendered chapter output(s): ${extras.map(file=>path.relative(ROOT,file)).join(", ")}`);
 const lines=entries.map(entry=>{const absolute=path.resolve(ROOT,entry.file).replaceAll("\\","/");if(absolute.includes("'"))throw new Error(`concat path contains unsupported apostrophe: ${absolute}`);return `file '${absolute}'`;});
 fs.writeFileSync(listFile,`${lines.join("\n")}\n`);
-const manifest={schemaVersion:1,episode:EP,createdAt:new Date().toISOString(),createdAtMs:Date.now(),runId:grant.runId,orderedChapterIds:entries.map(entry=>entry.id),totalExpectedSeconds:entries.reduce((sum,entry)=>sum+entry.expectedSeconds,0),totalRenderedSeconds:entries.reduce((sum,entry)=>sum+entry.durationSeconds,0),concatListSha256:sha(listFile),entries};
+const manifest={schemaVersion:1,episode:EP,createdAt:new Date().toISOString(),createdAtMs:Date.now(),runId:grant.stageRunId,orderedChapterIds:entries.map(entry=>entry.id),totalExpectedSeconds:entries.reduce((sum,entry)=>sum+entry.expectedSeconds,0),totalRenderedSeconds:entries.reduce((sum,entry)=>sum+entry.durationSeconds,0),concatListSha256:sha(listFile),entries};
 // Random suffix as well as the pid: a pid-only temp left behind by a killed run makes the next run
 // that reuses that pid die on an unhandled EEXIST from "wx" (same fix applied across the tree).
 const temp=`${manifestFile}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(manifest,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,manifestFile);

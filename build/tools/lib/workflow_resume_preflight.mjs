@@ -9,8 +9,8 @@ const now = () => new Date().toISOString();
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const zeroWork = Object.freeze({checked: 0, valid: 0, adopted: [], invalidated: [], cascaded: [], changed: false});
 
-function activeSnapshot(supervisor) {
-  try { return supervisor?.inspectBoundary?.() || null; }
+function activeSnapshot(supervisor, selector = {}) {
+  try { return supervisor?.inspectBoundary?.(selector) || null; }
   catch (error) { return {inspectionError: error.message}; }
 }
 
@@ -101,8 +101,8 @@ export function invalidateHistoricalWorkflowCompletions({root = process.cwd(), s
   }
 }
 
-export function prepareWorkflowResumeCursor({root = process.cwd(), supervisor, dryRun = false, reconcile = reconcileWorkflowResumeCursor, invalidate = invalidateHistoricalWorkflowCompletions} = {}) {
-  const snapshot = activeSnapshot(supervisor);
+export function prepareWorkflowResumeCursor({root = process.cwd(), supervisor, dryRun = false, episode = null, jobId = null, reconcile = reconcileWorkflowResumeCursor, invalidate = invalidateHistoricalWorkflowCompletions} = {}) {
+  const snapshot = activeSnapshot(supervisor, {episode, jobId});
   if (snapshot?.inspectionError) return {ok: false, blocked: true, status: "workflow-resume-cursor-inspection-failed", reason: snapshot.inspectionError, snapshot, ...zeroWork};
   const inspected = reconcile({root, supervisor, snapshot, mutate: false});
   if (inspected?.blocked) return {ok: false, blocked: true, status: "workflow-resume-cursor-blocked", reason: inspected.reason, snapshot, ...inspected};

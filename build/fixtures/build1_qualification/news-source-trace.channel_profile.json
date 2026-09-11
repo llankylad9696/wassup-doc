@@ -1,0 +1,36 @@
+{
+  "primary_niche": "synthetic current-affairs source verification",
+  "niche_id": "build1-qualification-news",
+  "domain_strategy": "generic",
+  "format": "evidence-led current-affairs documentary",
+  "profile_mix": {
+    "news_analysis": 0.7,
+    "documentary": 0.3
+  },
+  "audience": {
+    "age_range": "25-54",
+    "knowledge_level": "general viewer following a source trail",
+    "region": "United States",
+    "language": "en-US",
+    "reading_speed": "medium-fast",
+    "visual_sensitivity": "high; evidence transitions and source context must remain legible"
+  },
+  "editorial": {
+    "authority_level": "attributed and uncertainty-aware",
+    "evidence_burden": "high; separate observation, source context, and conclusion",
+    "sensationalism": "restrained; no synthetic scenario detail may be presented as a real-world event",
+    "visual_density": "medium-high; alternate overview, evidence detail, and contextual contrast"
+  },
+  "confidence": 1,
+  "evidence": [
+    "Build-1 qualification scenario B1Q-NEWS-001 explicitly exercises source-trace editorial grammar. This is synthetic fixture intent, not production audience research."
+  ],
+  "qualification": {
+    "campaignId": "build1-multi-context-s0-s30-v1",
+    "campaignEpisodeId": "B1Q-NEWS-001",
+    "context": "build1-documentary-news",
+    "profile": "source-heavy-news-documentary",
+    "synthetic": true,
+    "truthBoundary": "Integration-readiness descriptor only; never production proof."
+  }
+}

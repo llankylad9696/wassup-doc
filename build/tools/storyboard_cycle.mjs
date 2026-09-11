@@ -33,6 +33,14 @@ function submitReview(source){
   const doc={schemaVersion:1,episode:census.episode,censusHash:census.censusHash,revisionHash:rev.revisionHash,reviewerAgent,reviewerRunId,reviewerRole:input.reviewerRole,skillsInvoked:input.skillsInvoked,verdict:input.verdict,beatVerdicts,sequenceVerdict:input.sequenceVerdict,coverageVerdict:input.coverageVerdict,pacingVerdict:input.pacingVerdict,findings,submittedAt:new Date().toISOString()};doc.reviewHash=hash(reviewPayload(doc));fs.mkdirSync(REVIEWS,{recursive:true});const target=path.join(REVIEWS,`${String(revisions().length).padStart(3,"0")}.json`);fs.writeFileSync(target,`${JSON.stringify(doc,null,2)}\n`,{flag:"wx"});console.log(`INDEPENDENT REVIEW ${doc.verdict.toUpperCase()} ${doc.reviewHash} -> ${path.relative(ROOT,target)}`);
 }
 
+function promoteFinal(){
+  if(fs.existsSync(LOCK))throw new Error("storyboard cycle already locked");const census=assertCensus(),rs=revisions(),vs=reviews(),errors=[],last=rs.at(-1),lastReview=last&&vs.find(v=>v.revisionHash===last.revisionHash);
+  if(!last)errors.push("no reviewed revision exists to promote");if(!lastReview||lastReview.verdict!=="pass"||lastReview.findings.length)errors.push("current revision requires a clean independent PASS review before final promotion");if(last?.censusHash!==census.censusHash)errors.push("current revision is not bound to the current media census");if(last?.storyboard){errors.push(...censusErrors(last.storyboard,census),...lineageErrors(last.storyboard,census,last));}
+  if(errors.length)throw new Error(`FINAL PROMOTION REFUSED:\n- ${errors.join("\n- ")}`);
+  if(fs.existsSync(FINAL)){if(hash(read(FINAL))!==hash(last.storyboard))throw new Error("FINAL PROMOTION REFUSED:\n- existing final differs from the clean reviewed revision");console.log(`STORYBOARD FINAL ALREADY EXACT -> ${path.relative(ROOT,FINAL)}`);return;}
+  fs.mkdirSync(SB,{recursive:true});fs.writeFileSync(FINAL,`${JSON.stringify(last.storyboard,null,2)}\n`,{flag:"wx"});console.log(`STORYBOARD FINAL PROMOTED ${last.revisionHash} -> ${path.relative(ROOT,FINAL)}`);
+}
+
 function lock(){
   // 2026-07-18: a lock file whose censusHash no longer matches the CURRENT census is stale by
   // definition -- the underlying content has moved on since it was written (a new revision was
@@ -71,4 +79,4 @@ function lock(){
   const doc={schemaVersion:1,episode:census.episode,censusHash:census.censusHash,censusFile:path.relative(ROOT,CENSUS),censusFileSha256:sha(CENSUS),policyFile:path.relative(ROOT,POLICY),policyFileSha256:sha(POLICY),revisions:rs.map(r=>({file:path.relative(ROOT,r._file),fileSha256:sha(r._file),revisionHash:r.revisionHash,sceneGraphHash:r.sceneGraphHash})),reviews:vs.map(v=>({file:path.relative(ROOT,v._file),fileSha256:sha(v._file),reviewHash:v.reviewHash,revisionHash:v.revisionHash})),finalFile:path.relative(ROOT,FINAL),finalFileSha256:sha(FINAL),lockedAt:new Date().toISOString()};fs.writeFileSync(LOCK,`${JSON.stringify(doc,null,2)}\n`,{flag:"wx"});console.log(`STORYBOARD CYCLE LOCKED -> ${path.relative(ROOT,LOCK)}`);
 }
 
-if(args.includes("--submit-revision"))submitRevision(value("--submit-revision"));else if(args.includes("--submit-review"))submitReview(value("--submit-review"));else if(args.includes("--lock"))lock();else throw new Error("usage: storyboard_cycle.mjs --submit-revision <input.json> | --submit-review <input.json> | --lock");
+if(args.includes("--submit-revision"))submitRevision(value("--submit-revision"));else if(args.includes("--submit-review"))submitReview(value("--submit-review"));else if(args.includes("--promote-final"))promoteFinal();else if(args.includes("--lock"))lock();else throw new Error("usage: storyboard_cycle.mjs --submit-revision <input.json> | --submit-review <input.json> | --promote-final | --lock");

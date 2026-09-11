@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-02T06:15:45.552Z",
+  "status": "REPAIRED_RERUN_PENDING",
+  "episodeId": "B1Q-NEWS-001",
+  "canonicalEpisode": "EP901",
+  "stage": "S03",
+  "eventId": "gha-33597636452-1-ep901",
+  "sourceSha": "609a346649dc6fa6f62a434a63c11d8173cab981",
+  "observedHead": "0a616f8acced7b7fca9217c30f22bbd18dd00863",
+  "observation": "Protected, stress, gate-baseline, seed, syntax and fixture-route checks passed; S03 then failed because collective production-plan coverage reported 26 uncovered items.",
+  "rootCause": "The fixture adapter was probed successfully, but essentiality and collective coverage were still computed from unrelated production provider selectors. The qualification route therefore failed despite its only actual provider contract passing.",
+  "repair": [
+    "Bind fixture episode essentiality to fixture-local.",
+    "Treat a successful fixture adapter probe as complete route coverage only for reserved fixture episodes; retain ordinary production collective coverage unchanged.",
+    "Add protected source-contract regression assertions."
+  ],
+  "nextAction": "Run exact-head EP901 qualification and resume from S03.",
+  "truthBoundary": "Reserved dummy qualification only; never real EP002 or PRODUCTION_PROVEN."
+}

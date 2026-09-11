@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {createS15RecoveryContinuation, writeS15RecoveryContinuation} from "./lib/s15_recovery_continuation.mjs";
+import {S15_RECOVERY_IDENTITY_MODE_DERIVED, createS15RecoveryContinuation, writeS15RecoveryContinuation} from "./lib/s15_recovery_continuation.mjs";
 import {claimWorkOrder, completeWorkOrder, loadWorkOrderStore, readyWorkOrders} from "./lib/work_orders.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "s15-recovery-continuation-"));
@@ -62,7 +62,8 @@ const token = "s15-recovery-fresh-token-v1";
 const common = {root, episode, jobId, expectedBatchHash: batchHash, expectedGapSha256: gapsSha256, tokenFactory: () => token, now: () => "2026-08-23T00:00:00.000Z"};
 const preview = createS15RecoveryContinuation(common);
 assert.equal(preview.manifest.schemaVersion, 1);
-assert.equal(preview.manifest.recoveryId, "S15R-EP002-bb48198d-8539db52-6ddc62bc");
+assert.equal(preview.manifest.identityMode, S15_RECOVERY_IDENTITY_MODE_DERIVED, "an arbitrary EP002 batch is not the historical Grocery recovery generation");
+assert.match(preview.manifest.recoveryId, /^S15R-EP002-aaaaaaaa-[a-f0-9]{8}-[a-f0-9]{8}$/);
 assert.equal(preview.manifest.recoveryToken, token);
 assert.equal(preview.manifest.purpose, "candidate-review");
 assert.equal(preview.manifest.frontier.allocationCount, 2);
@@ -94,6 +95,8 @@ completeWorkOrder({root, episode, jobId, id: priorReconcile.id, owner: "fixture-
 const priorCompleted = loadWorkOrderStore({root, episode, jobId}).orders[priorReconcile.id];
 assert.equal(priorCompleted.status, "completed", "completed prior evidence is durable before replacement");
 const written = writeS15RecoveryContinuation({...common, tokenFactory: () => "s15-recovery-fresh-token-v2", now: () => "2026-08-23T00:01:00.000Z"});
+assert.equal(written.manifest.recoveryId, preview.manifest.recoveryId, "restart preserves the derived episode/batch/gap/workspace recovery id");
+assert.equal(written.manifest.frontierDigest, preview.manifest.frontierDigest, "restart preserves the derived exact frontier identity");
 assert.equal(fs.existsSync(path.join(root, written.manifestPath)), true);
 assert.equal(JSON.parse(fs.readFileSync(path.join(root, written.manifestPath))).transmission.authorized, false);
 const replacedStore = loadWorkOrderStore({root, episode, jobId});

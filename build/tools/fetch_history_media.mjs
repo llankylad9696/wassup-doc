@@ -16,14 +16,15 @@ import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
-import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers, relevantProviders as sharedRelevantProviders, minimumComparisons as sharedMinimumComparisons, providerQueryJobs, mediaTypeFallbackLadder} from "./lib/sourcing_policy.mjs";
-import {assessProviderCoverage,coverageStampBinding,loadDegradedProviderIds} from "./lib/provider_essentiality.mjs";
+import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers, relevantProviders as sharedRelevantProviders, minimumComparisons as sharedMinimumComparisons, providerQueryJobs, mediaTypeFallbackLadder, mediaTypeProviderEntries} from "./lib/sourcing_policy.mjs";
+import {assessProviderCoverage,coverageStampBinding,fixtureAcquisitionPreflightValid,providerQueryAuthorizedByPreflight,loadDegradedProviderIds} from "./lib/provider_essentiality.mjs";
 import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
+import {candidateMediaTypeCompatibilityError} from "./lib/candidate_eligibility.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {CANONICAL_ROOT, findMatches as libraryFindMatches, registerEntry as libraryRegisterEntry, tagsFor as libraryTagsFor, measureLibraryFile} from "./media_library.mjs";
 import {checkFaces} from "./lib/face_check.mjs";
-import {classifyExpansionRequest,EXPANSION_REQUEST_STATE} from "./lib/review_frontier.mjs";
-import {mediaObjectCachePaths} from "./lib/media_object_paths.mjs";
+import {classifyExpansionRequest,EXPANSION_REQUEST_STATE,buildReviewIntentStateUpdate,readReviewIntentJournal,readReviewPendingIntent,REVIEW_FRONTIER_INTENT_FILE,REVIEW_FRONTIER_PENDING_INTENT_FILE} from "./lib/review_frontier.mjs";
+import {mediaObjectCachePaths, nativeMediaReadPath} from "./lib/media_object_paths.mjs";
 import {validateS15DeficiencySourceRequest} from "./lib/s15_deficiency_successor.mjs";
 import {createSourceQueryTelemetry, sourceQueryDescriptor, validateSourceWorkItem, failSourceQueryContractIdentity} from "./lib/source_query_contract.mjs";
 
@@ -537,7 +538,7 @@ const deficiencyNames = new Set(deficiencyManifest ? deficiencyManifest.sourceQu
 if (deficiencyManifest && deficiencyNames.size !== 8) throw new Error("S15 deficiency manifest must bind exactly eight permitted source allocations across seven requirements");
 const API_TIERS=apiTiers(ROOT),sourceItems=plan.items.filter(item=>API_TIERS.has(item.tier));
 if(!sourceItems.length)throw new Error("Media plan has no active API sourcing rungs");
-const declaredEpisode=episodeFrom(ROOT,process.env.EPISODE_ID||"")||"",priorCandidates=fs.existsSync(path.join(ROOT,"assets","history","_review","candidates.json"))?readJson(path.join(ROOT,"assets","history","_review","candidates.json")):null,planSha256=sha256File(planFile),priorCandidatesSha256=priorCandidates?sha256File(path.join(ROOT,"assets","history","_review","candidates.json")):null,liveProviderIds=new Set((preflight.providers||[]).filter(p=>p.liveProbe===true&&p.status==="pass").map(p=>p.id)),coveragePriorCandidates=preflight.coverageBasis==="live-providers-only"?null:priorCandidates,coverage=assessProviderCoverage({registry,plan,priorCandidates:coveragePriorCandidates,planSha256,liveProviderIds}),coverageBinding=coverageStampBinding({episode:declaredEpisode,planSha256,priorCandidatesSha256,coverage,liveProviderIds});
+const declaredEpisode=episodeFrom(ROOT,process.env.EPISODE_ID||"")||"",priorCandidates=fs.existsSync(path.join(ROOT,"assets","history","_review","candidates.json"))?readJson(path.join(ROOT,"assets","history","_review","candidates.json")):null,planSha256=sha256File(planFile),priorCandidatesSha256=priorCandidates?sha256File(path.join(ROOT,"assets","history","_review","candidates.json")):null,liveProviderIds=new Set((preflight.providers||[]).filter(p=>p.liveProbe===true&&p.status==="pass").map(p=>p.id)),coveragePriorCandidates=preflight.coverageBasis==="live-providers-only"?null:priorCandidates,coverage=isFixtureEpisode(declaredEpisode)?{ok:liveProviderIds.has(FIXTURE_PROVIDER_ID),covered:[],uncovered:[]}:assessProviderCoverage({registry,plan,priorCandidates:coveragePriorCandidates,planSha256,liveProviderIds}),currentBatchCoverage=assessProviderCoverage({registry,plan,priorCandidates,planSha256,liveProviderIds:new Set()}),coverageBinding=coverageStampBinding({episode:declaredEpisode,planSha256,priorCandidatesSha256,coverage,liveProviderIds}),fixtureRun=isFixtureEpisode(declaredEpisode);
 const exactMaterializationMode = mode === "strips" && Boolean(process.env.S15_EXACT_FRONTIER_PATH || process.env.S15_EXACT_NEW_ONLY_FRONTIER);
 const exactMaterializationFrontier = (() => {
   if (!exactMaterializationMode || !deficiencyManifest?.sourceOnly || deficiencyManifest.execution?.kind !== "s15-source-only-successor-dag-v1") return false;
@@ -565,11 +566,26 @@ if (deficiencyManifest) {
       (sourceOnlySuccessor && fs.existsSync(selectionsFile) && sha256File(selectionsFile) !== deficiencyManifest.current.selectionsSha256))
     throw new Error("S15 deficiency manifest current batch/selection binding is stale or foreign");
 }
-const currentBatchPreflight=preflight.coverageMode==="current-batch"&&preflight.priorCandidatesSha256===priorCandidatesSha256&&JSON.stringify(preflight.coverage)===JSON.stringify(coverageStampBinding({episode:declaredEpisode,planSha256,priorCandidatesSha256,coverage,liveProviderIds:new Set()}))&&Array.isArray(preflight.providers)&&preflight.providers.every(p=>p.status==="skipped"&&p.liveProbe===false&&p.coveredByCurrentBatch===true)&&coverage.ok;
+// Mirror preflight_media_sources.mjs exactly for the zero-network current-batch fast path.
+// Fixture episodes are special only while ACQUIRING fixture-local media; once an exact current
+// candidate batch already covers the plan, both producer and consumer must validate that batch
+// through the ordinary hash/plan coverage contract rather than requiring a fresh live fixture probe.
+const currentBatchPreflight=preflight.coverageMode==="current-batch"&&preflight.priorCandidatesSha256===priorCandidatesSha256&&JSON.stringify(preflight.coverage)===JSON.stringify(coverageStampBinding({episode:declaredEpisode,planSha256,priorCandidatesSha256,coverage:currentBatchCoverage,liveProviderIds:new Set()}))&&Array.isArray(preflight.providers)&&preflight.providers.every(p=>p.status==="skipped"&&p.liveProbe===false&&p.coveredByCurrentBatch===true)&&currentBatchCoverage.ok;
 const acquisitionPreflight=preflight.coverageMode!=="current-batch"&&Array.isArray(preflight.providers)&&preflight.providers.length>0&&preflight.providers.every(p=>p.liveProbe===true&&p.status==="pass")&&(!Array.isArray(preflight.degraded)||preflight.degraded.every(p=>p.liveProbe===false&&p.status==="fail"&&p.essential===false))&&JSON.stringify(preflight.coverage)===JSON.stringify(coverageBinding)&&coverage.ok&&Date.now()<Date.parse(preflight.expiresAt);
 const exactMaterializationPreflight = exactMaterializationFrontier && preflight.coverageMode !== "current-batch" && Array.isArray(preflight.providers) && preflight.providers.length > 0 && preflight.providers.every(p => p.liveProbe === true && p.status === "pass") && (!Array.isArray(preflight.degraded) || preflight.degraded.every(p => p.liveProbe === false && p.status === "fail" && p.essential === false)) && preflight.coverageVerified === true && coverage.ok && Date.now() < Date.parse(preflight.expiresAt);
+const fixtureAdapterReady = fixtureRun && await (async () => {
+  try {
+    // This is the same local-only adapter path preflight_media_sources.mjs probes. Re-check the
+    // returned file at the consumer boundary so deleting/corrupting fixture media after the stamp
+    // cannot turn a stale PASS into S12 authority. searchProvider() cannot network for fixture-local.
+    const result = await searchProvider(FIXTURE_PROVIDER_ID, "fixture preflight probe", {limit:1});
+    const candidate = (result?.candidates || [])[0];
+    return Boolean(candidate?.downloadUrl && fs.existsSync(candidate.downloadUrl) && fs.statSync(candidate.downloadUrl).isFile());
+  } catch { return false; }
+})();
+const fixtureAcquisitionPreflight=fixtureAcquisitionPreflightValid({preflight,episode:declaredEpisode,planSha256,priorCandidatesSha256,adapterReady:fixtureAdapterReady});
 const acquisitionProviderIds=new Set(acquisitionPreflight?(preflight.providers||[]).filter(provider=>provider.liveProbe===true&&provider.status==="pass").map(provider=>provider.id):[]);
-if(preflight.schemaVersion!==4||preflight.status!=="PASS"||preflight.episode!==declaredEpisode||plan.episode!==declaredEpisode||preflight.registrySha256!==sha256File(registryFile)||preflight.contractsSha256!==sha256File(contractsFile)||preflight.providerDocsAuditSha256!==sha256File(docsAuditFile)||preflight.planSha256!==planSha256||(!exactMaterializationPreflight&&preflight.priorCandidatesSha256!==priorCandidatesSha256)||preflight.coverageVerified!==true||(!currentBatchPreflight&&!acquisitionPreflight&&!exactMaterializationPreflight)||!coverage.ok)throw new Error("media provider preflight is expired, incomplete, stale, or lacks collective coverage for the current episode/plan/providers");
+if(preflight.schemaVersion!==4||preflight.status!=="PASS"||preflight.episode!==declaredEpisode||plan.episode!==declaredEpisode||preflight.registrySha256!==sha256File(registryFile)||preflight.contractsSha256!==sha256File(contractsFile)||preflight.providerDocsAuditSha256!==sha256File(docsAuditFile)||preflight.planSha256!==planSha256||(!exactMaterializationPreflight&&preflight.priorCandidatesSha256!==priorCandidatesSha256)||preflight.coverageVerified!==true||(!currentBatchPreflight&&!acquisitionPreflight&&!exactMaterializationPreflight&&!fixtureAcquisitionPreflight)||(!currentBatchPreflight&&!fixtureAcquisitionPreflight&&!coverage.ok))throw new Error("media provider preflight is expired, incomplete, stale, or lacks collective coverage for the current episode/plan/providers");
 fs.mkdirSync(REVIEW, {recursive:true});
 
 const providerMap = new Map(registry.providers.map(item => [item.id, item]));
@@ -793,7 +809,7 @@ function recoveryContextualQuery(item = {}) {
 //
 // Scoped on isFixtureEpisode(), from the HARDCODED guard module, which matches only the reserved
 // synthetic range. A real episode cannot take this branch.
-const FIXTURE_RUN = isFixtureEpisode(plan.episode);
+const FIXTURE_RUN = fixtureRun;
 function relevantProviders(item) {
   if (FIXTURE_RUN) {
     const fixtureProvider = registry.providers.find(provider => provider.id === FIXTURE_PROVIDER_ID);
@@ -901,7 +917,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
       const value=readJson(checkpointFile);
       // The per-item __sourcingKey below is the real reuse boundary. A plan-wide hash
       // requirement would throw away hundreds of completed, byte-identical items when one
-      // allocation changes fallback class—the exact large-batch failure this checkpoint fixes.
+      // allocation changes fallback classâ€”the exact large-batch failure this checkpoint fixes.
       return value.status==="interrupted-not-usable"?value:null;
     } catch { return null; }
   })() : null;
@@ -936,7 +952,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     }
     return Object.keys(marks).length ? marks : null;
   };
-  const sourcingKeyOf = item => JSON.stringify({candidateRankingVersion:7,corpusFingerprint:corpusFingerprintOf(item),beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,
+  const sourcingKeyOf = item => JSON.stringify({candidateRankingVersion:7,...(FIXTURE_RUN?{fixtureIsolationVersion:1}:{}),corpusFingerprint:corpusFingerprintOf(item),beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,
     // Only present when the plan actually authors an override, so adding this field does not change
     // a single existing key (JSON.stringify omits an absent key) and therefore does not invalidate
     // any already-earned candidate batch -- while a future authored minWidth still forces the
@@ -976,6 +992,15 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
       return JSON.stringify(prior)===JSON.stringify(current);
     } catch { return false; }
   };
+  const reviewIntentFile=path.join(REVIEW,REVIEW_FRONTIER_INTENT_FILE),reviewPendingIntentFile=path.join(REVIEW,REVIEW_FRONTIER_PENDING_INTENT_FILE);
+  const priorSelectionFile=path.join(REVIEW,"selections.json"),priorFrontierFile=path.join(REVIEW,"frontier_expansion.json");
+  const priorSelections=fs.existsSync(priorSelectionFile)?(()=>{try{return readJson(priorSelectionFile);}catch{return null;}})():null;
+  const priorFrontier=fs.existsSync(priorFrontierFile)?(()=>{try{return readJson(priorFrontierFile);}catch{return null;}})():null;
+  const priorReviewIntent=readReviewIntentJournal(reviewIntentFile),priorPendingIntent=readReviewPendingIntent(reviewPendingIntentFile);
+  if(priorSheet&&/^[a-f0-9]{64}$/i.test(String(priorSheet.batchHash||""))&&(priorSelections||priorFrontier||priorReviewIntent||priorPendingIntent)){
+    const updated=buildReviewIntentStateUpdate({root:ROOT,episode:plan.episode,sheet:priorSheet,selections:priorSelections,request:priorFrontier,journal:priorReviewIntent,pending:priorPendingIntent,now:timestamp()});
+    writeJson(reviewIntentFile,updated.journal); writeJson(reviewPendingIntentFile,updated.pending);
+  }
   for(const stale of ["shortlist.json","selections.json","misses.json","review_attestation.json","candidate_failure.json","strip_progress.json","frontier_expansion.json"])fs.rmSync(path.join(REVIEW,stale),{force:true});
   const progressFile=path.join(REVIEW,"candidate_progress.json");
   const sheet = {schemaVersion:2, episode:plan.episode,producerAgent,producerRunId,plan:path.relative(ROOT, planFile), ...stampPlanBinding(planFile), generatedAt:timestamp(), items:{}, providerFailures:[]};
@@ -992,7 +1017,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     const entries = pendingEntries.splice(0);
     const freshEntries = entries.filter(entry => entry.kind === "fresh");
     const queryJobs = freshEntries.flatMap(entry => entry.jobs);
-    const unauthorizedProviders=[...new Set(queryJobs.filter(job=>!acquisitionProviderIds.has(job.provider.id)).map(job=>job.provider.id))];
+    const unauthorizedProviders=[...new Set(queryJobs.filter(job=>!providerQueryAuthorizedByPreflight({providerId:job.provider.id,acquisitionProviderIds,episode:declaredEpisode,fixtureAdapterReady})).map(job=>job.provider.id))];
     if(unauthorizedProviders.length)throw new Error(`current-batch preflight authorizes zero-network candidate reuse only; fresh provider query job(s) require a live acquisition-window preflight for: ${unauthorizedProviders.join(", ")}`);
     const queryResults = await runCandidateQueryScheduler(queryJobs, queryCaches);
     let resultCursor = 0;
@@ -1020,7 +1045,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
       }
       const {record, jobs, results, outcome} = entry;
       for (let index = 0; index < jobs.length; index += 1) {
-        const {provider, query, queryPass, queryRole} = jobs[index];
+        const {provider, query, queryPass, queryRole, searchMediaType} = jobs[index];
         const attempt = results[index];
         if (attempt.ok) {
           const result = attempt.value;
@@ -1029,7 +1054,14 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
             returnedCount: result.candidates.length, totalAvailable: result.totalAvailable,
             next: result.next || null, responseShape: result.responseShape, status: "ok",
           });
-          record.candidates.push(...result.candidates.map(candidate => ({...candidate, queryPass, queryRole})));
+          record.candidates.push(...result.candidates.map(candidate => ({
+            ...candidate,
+            queryPass,
+            queryRole,
+            ...(searchMediaType !== record.mediaType && candidate.mediaType === searchMediaType && mediaTypeFallbackLadder(record.mediaType).includes(searchMediaType)
+              ? {mediaTypeFallback: {scope:"review-quality-gap", from:record.mediaType, to:searchMediaType}}
+              : {}),
+          })));
         } else {
           const failure = {
             item: item.name, provider: provider.id, query, queryPass, queryRole,
@@ -1216,16 +1248,18 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         .filter(Boolean)
         .filter(provider => primaryProviders.some(candidate => candidate.id === provider.id))
       : null;
-    const fallbackProviderEntries = !exactSourceItem && !coverageRepair && !actionSourceRepair && !targetedSourceRefresh && gapNames.has(item.name)
-      ? mediaTypeFallbackLadder(item.mediaType).flatMap(fallbackMediaType =>
-          relevantProviders({...item, mediaType: fallbackMediaType})
-            .filter(provider => !primaryProviders.some(existing => existing.id === provider.id))
-            .map(provider => ({provider, fallbackMediaType})))
-      : [];
-    const providers = [
-      ...(targetedSourceRefreshProviders?.length ? targetedSourceRefreshProviders : actionSourceProviders?.length ? actionSourceProviders : primaryProviders).map(provider => ({provider, fallbackMediaType: null})),
-      ...fallbackProviderEntries,
-    ];
+    const selectedPrimaryProviders = targetedSourceRefreshProviders?.length
+      ? targetedSourceRefreshProviders
+      : actionSourceProviders?.length
+        ? actionSourceProviders
+        : primaryProviders;
+    const allowMediaTypeFallback = !exactSourceItem && !coverageRepair && !actionSourceRepair && !targetedSourceRefresh && gapNames.has(item.name);
+    const providers = mediaTypeProviderEntries({
+      itemMediaType: item.mediaType,
+      primaryProviders: selectedPrimaryProviders,
+      fallbackMediaTypes: allowMediaTypeFallback ? mediaTypeFallbackLadder(item.mediaType) : [],
+      providersForMediaType: fallbackMediaType => relevantProviders({...item, mediaType: fallbackMediaType}),
+    });
     const outcome = item.outcome || "selected";
     if (!["selected", "documented-miss"].includes(outcome))
       throw new Error(item.name + ": outcome must be selected or documented-miss");
@@ -1248,7 +1282,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
       brandName: item.brandName || undefined,
       expectedProviders: (repairBatchBound || actionSourceBatchBound || targetedSourceRefreshBatchBound) && Array.isArray(priorRecord.expectedProviders) && priorRecord.expectedProviders.length
         ? priorRecord.expectedProviders
-        : providers.map(({provider}) => provider.id),
+        : [...new Set(providers.map(({provider}) => provider.id))],
       providersAttempted: preservedAttempts,
       unavailableProviders: (repairBatchBound || actionSourceBatchBound || targetedSourceRefreshBatchBound) ? [...(priorRecord.unavailableProviders || [])] : [],
       candidates: preservedCandidates,
@@ -1256,7 +1290,14 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     // A sparse repair must not silently change the local/entity candidate universe while retrying
     // one missing remote tuple. Those candidates were already part of the bound batch or remain
     // intentionally absent; adding a new pool here would turn a one-shot repair into broad search.
-    if (!coverageRepair && !actionSourceRepair && !targetedSourceRefresh) {
+    // Reserved qualification episodes are explicitly fixture-local-only at provider preflight.
+    // Do not silently widen that source universe afterwards by merging the cross-project library
+    // or entity inventory.  That leak was observable in the first reserved fixture: several S15 shortlists contained
+    // only `library` rows even though the current acquisition authority named fixture-local alone.
+    // Real episodes retain the normal warm-library/entity merge.  The fixtureIsolationVersion in
+    // sourcingKeyOf above invalidates any pre-fix EP9xx candidate record exactly once so a restart
+    // cannot preserve those leaked rows through incremental reuse.
+    if (!FIXTURE_RUN && !coverageRepair && !actionSourceRepair && !targetedSourceRefresh) {
       const libraryTags = [...new Set([
         ...libraryTagsFor(item.beatId), ...libraryTagsFor(item.allocationId), ...libraryTagsFor(item.intendedUse),
       ])];
@@ -1410,13 +1451,13 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
 // leaves status !== 0, so the existing checks below turn it into a real failure.
 const PROBE_TIMEOUT_MS = 60000;
 // 720p: the lowest height that still resolves acceptably when scaled to the 1080p canvas (1.5x).
-// Below this a clip is routed to inset framing rather than shown full frame — see the note at the
+// Below this a clip is routed to inset framing rather than shown full frame â€” see the note at the
 // video probe below. This is a ranking/routing threshold, not an acceptance gate.
 const VIDEO_FULL_FRAME_MIN_HEIGHT = 720;
 const FFMPEG_TIMEOUT_MS = 300000;
 
 function probeDuration(file) {
-  const result = spawnSync("ffprobe", ["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",file], {encoding:"utf8", timeout:PROBE_TIMEOUT_MS});
+  const result = spawnSync(process.env.FFPROBE_PATH || "ffprobe", ["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",nativeMediaReadPath(file)], {encoding:"utf8", timeout:PROBE_TIMEOUT_MS});
   if (result.status !== 0) throw new Error(`ffprobe failed for ${file}: ${result.stderr || result.error?.message || ""}`);
   return Math.max(1, Number(result.stdout.trim()) || 1);
 }
@@ -1424,12 +1465,12 @@ function probeDuration(file) {
 function makeStrip(file, dest) {
   const duration = probeDuration(file);
   const fps = Math.min(1, 6 / duration);
-  const result = spawnSync("ffmpeg", ["-y","-i",file,"-vf",`fps=${fps},scale=320:-2,tile=6x1:padding=4:margin=4`,`-frames:v`,`1`,dest], {encoding:"utf8", timeout:FFMPEG_TIMEOUT_MS});
+  const result = spawnSync(process.env.FFMPEG_PATH || "ffmpeg", ["-y","-i",nativeMediaReadPath(file),"-vf",`fps=${fps},scale=320:-2,tile=6x1:padding=4:margin=4`,`-frames:v`,`1`,nativeMediaReadPath(dest)], {encoding:"utf8", timeout:FFMPEG_TIMEOUT_MS});
   if (result.status !== 0) throw new Error(`ffmpeg strip failed for ${file}: ${(result.stderr || result.error?.message || "").slice(-800)}`);
 }
 
 function makeWaveform(file, dest) {
-  const result = spawnSync("ffmpeg", ["-y","-i",file,"-filter_complex","aformat=channel_layouts=mono,showwavespic=s=1200x240:colors=0xC6A15B","-frames:v","1",dest], {encoding:"utf8", timeout:FFMPEG_TIMEOUT_MS});
+  const result = spawnSync(process.env.FFMPEG_PATH || "ffmpeg", ["-y","-i",nativeMediaReadPath(file),"-filter_complex","aformat=channel_layouts=mono,showwavespic=s=1200x240:colors=0xC6A15B","-frames:v","1",nativeMediaReadPath(dest)], {encoding:"utf8", timeout:FFMPEG_TIMEOUT_MS});
   if (result.status !== 0) throw new Error(`ffmpeg waveform failed for ${file}: ${(result.stderr || result.error?.message || "").slice(-800)}`);
 }
 
@@ -1484,13 +1525,18 @@ function materializeSourceIdentity(selected,sourceUrl=reviewUrlOf(selected)) {
 async function verifyMaterializedKind(file, expectedKind) {
   if(!fs.existsSync(file)||fs.statSync(file).size<=0)return false;
   try {
-    if(expectedKind==="image") { const meta=await sharp(file).metadata(); return Boolean(meta?.width&&meta?.height); }
+    // libvips/Sharp on Windows can fail to open an otherwise valid image when the native
+    // pathname is deeply nested (qualification worktrees + content-addressed review cache can
+    // exceed the legacy Win32 path limit). The bytes are already bounded by the materializer;
+    // read them through Node's long-path-capable filesystem layer and validate the exact same
+    // payload in-memory rather than weakening image verification or shortening trust identities.
+    if(expectedKind==="image") { const meta=await sharp(nativeMediaReadPath(file)).metadata(); return Boolean(meta?.width&&meta?.height); }
     if(expectedKind==="document") {
       const head=fs.readFileSync(file).subarray(0,8).toString("ascii");
       if(head.startsWith("%PDF-"))return true;
       return true; // documents may be image evidence; the downloader already sniffed it.
     }
-    const probe=spawnSync("ffprobe",["-v","error","-show_entries","stream=codec_type","-of","json",file],{encoding:"utf8",timeout:PROBE_TIMEOUT_MS});
+    const probe=spawnSync(process.env.FFPROBE_PATH || "ffprobe",["-v","error","-show_entries","stream=codec_type","-of","json",nativeMediaReadPath(file)],{encoding:"utf8",timeout:PROBE_TIMEOUT_MS});
     if(probe.status!==0)return false;
     return (JSON.parse(probe.stdout||"{}").streams||[]).some(stream=>stream.codec_type===expectedKind);
   } catch { return false; }
@@ -1581,6 +1627,34 @@ async function reviewArtifactObject(selected,shared) {
     writeJson(metadataFile,artifactMeta(file,artifactSha256));
     return {file,artifactSha256,artifactType,faceCheck};
   } catch(error) { fs.rmSync(temp,{force:true});throw error; }
+}
+
+function rebindMaterializedCandidatePreflight() {
+  // S14 strip materialization enriches candidates.json with exact review-artifact bindings. The
+  // pre-strip current-batch preflight is therefore intentionally stale by raw file hash even
+  // though computeBatchHash remains unchanged. Re-run the existing approved preflight package
+  // route before S14 completes so S16 consumes a stamp bound to the exact enriched bytes.
+  // A production-shaped package test may boot this module from a disposable fixture root that
+  // deliberately contains only the stage inputs and copied tools, not a package manifest. In
+  // that startup-only boundary there is no approved package route to invoke; leave the fixture's
+  // existing local stamp untouched and let the caller's own gate decide whether it is sufficient.
+  const packageFile = path.join(ROOT, "package.json");
+  if (!fs.existsSync(packageFile) || !fs.statSync(packageFile).isFile()) return;
+  const npmCandidates = [
+    process.env.npm_execpath,
+    path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js"),
+    path.resolve(path.dirname(process.execPath), "..", "lib", "node_modules", "npm", "bin", "npm-cli.js"),
+  ].filter(Boolean);
+  const npmExecpath = npmCandidates.find(file => fs.existsSync(file) && fs.statSync(file).isFile());
+  if (!npmExecpath) throw new Error("post-strip media preflight rebind requires a shell-free npm CLI entry point");
+  const result = spawnSync(process.execPath, [npmExecpath, "run", "media:preflight:s14-refresh"], {
+    cwd: ROOT,
+    env: {...process.env},
+    stdio: "inherit",
+    windowsHide: true,
+    shell:false,
+  });
+  if (result.status !== 0) throw new Error(`post-strip media preflight rebind failed with exit ${String(result.status ?? "unknown")}`);
 }
 
 async function materializeStrips() {
@@ -1900,6 +1974,23 @@ async function materializeStrips() {
     for(const job of group.jobs)await materializeOne(job,shared,canonical);
   },{globalConcurrency:STRIPS_CONCURRENCY,providerOf:group=>group.provider});
   writeJson(path.join(REVIEW,"candidates.json"), sheet);
+  // Exact S15 materialization normally remains source-only and must not reopen a broad provider
+  // preflight. Reserved Build-1 fixture episodes are different: their exact successor review is
+  // fully local, and S16's apply consumer still requires a current-batch stamp bound to the
+  // enriched candidates bytes. Rebind that local stamp here so an exact fixture continuation can
+  // cross S15 -> S16 without treating the pre-materialization stamp as current (or opening any
+  // network/provider calls).
+  if(!exactMode || fixtureRun){
+    const selectionFile=path.join(REVIEW,"selections.json"),frontierFile=path.join(REVIEW,"frontier_expansion.json"),intentFile=path.join(REVIEW,REVIEW_FRONTIER_INTENT_FILE),pendingIntentFile=path.join(REVIEW,REVIEW_FRONTIER_PENDING_INTENT_FILE);
+    const selections=fs.existsSync(selectionFile)?(()=>{try{return readJson(selectionFile);}catch{return null;}})():null;
+    const frontier=fs.existsSync(frontierFile)?(()=>{try{return readJson(frontierFile);}catch{return null;}})():null;
+    const journal=readReviewIntentJournal(intentFile),pending=readReviewPendingIntent(pendingIntentFile);
+    if(selections||frontier||journal||pending){
+      const updated=buildReviewIntentStateUpdate({root:ROOT,episode:sheet.episode,sheet,selections,request:frontier,journal,pending,now:timestamp()});
+      writeJson(intentFile,updated.journal); writeJson(pendingIntentFile,updated.pending);
+    }
+    rebindMaterializedCandidatePreflight();
+  }
   fs.rmSync(stripProgressFile,{force:true});
   log('NEXT: inspect every shortlisted preview/strip and write selections.json as {"batchHash":"...","reviewerRole":"independent-media-critic","items":{...}} with stable candidate IDs, scorecards, verifiedContent, rights evidence, and rejected[] records.');
 }
@@ -1929,7 +2020,8 @@ async function applySelections() {
     // Same reviewed-denominator rule the independent gate uses (lib/review.mjs minimumRejected).
     const semanticallyReviewedCount = (selectionDoc.candidateVerdicts?.[item.name] || []).length;
     const errors = validateSelection(selection, selected, record.candidates, {...record, semanticallyReviewedCount});
-    if (selected.mediaType !== record.mediaType) errors.push(`candidate media type ${selected.mediaType} does not match required ${record.mediaType}`);
+    const mediaTypeError = candidateMediaTypeCompatibilityError(record, selected);
+    if (mediaTypeError) errors.push(mediaTypeError);
     // REQUIREMENT PARITY (2026-08-08). validateSelection above enforces the resolution floor from
     // the RECORD's copy of the requirement. If that copy ever disagrees with the plan item apply
     // measures against below, the reviewer was answering a different question than the one being
@@ -1953,7 +2045,7 @@ async function applySelections() {
       // edit here, rather than a fact about an action nobody asked for.
       const requiredSeconds = Number(record.timelineEndSec) - Number(record.timelineStartSec);
       const mode = effectiveActionRequirement(record)?.mode;
-      const actionRequired = mode === undefined ? true : mode === "required"; // fail closed on an un-migrated plan
+      const actionRequired = mode !== "contextual"; // fail closed on missing, invalid, or un-migrated action intent
       if (actionRequired) {
         const usableSeconds = Number(selection.actionVisibleUntil) - Number(selection.actionVisibleFrom);
         if (!Number.isFinite(requiredSeconds) || requiredSeconds <= 0 || !Number.isFinite(usableSeconds) || usableSeconds + 0.25 < requiredSeconds) errors.push(`reviewed usable video ${Number.isFinite(usableSeconds) ? usableSeconds.toFixed(3) : "invalid"}s does not cover the full ${Number.isFinite(requiredSeconds) ? requiredSeconds.toFixed(3) : "invalid"}s allocation; choose a longer clip or revise/split this allocation before census`);
@@ -2047,14 +2139,15 @@ async function applySelections() {
       if (transfer.detectedKind === "image" && /\.pdf$/i.test(job.dest)) job.dest = job.dest.replace(/\.pdf$/i, ".jpg");
       let actualMedia = {};
       if (transfer.detectedKind === "image") {
-        const meta = await sharp(staged).metadata();
+        const stagedNative = nativeMediaReadPath(staged);
+        const meta = await sharp(stagedNative).metadata();
         if (!meta.width || !meta.height) throw new Error(`${job.item.name}: downloaded image has no decodable dimensions`);
         // DEFENSE IN DEPTH, DELIBERATELY RETAINED. The same floor is now enforced before selection
         // (lib/candidate_eligibility.mjs) and at review/apply validation from candidate metadata --
         // but metadata is the PROVIDER's claim about the file, and this is the only place the real
         // decoded pixels are measured. It uses the one shared definition so the two can never drift.
         const minimum=requiredImageMinWidth(job.item,job.selected);if(meta.width<minimum)throw new Error(`${job.item.name}: image width ${meta.width}px is below planned minimum ${minimum}px`);
-        const png=Boolean(meta.hasAlpha)||/svg|png|webp/i.test(meta.format||"");const normalized=`${staged}.normalized.${png?"png":"jpg"}`;let pipeline=sharp(staged).rotate();pipeline=png?pipeline.png({compressionLevel:9}):pipeline.jpeg({quality:94,mozjpeg:true});await pipeline.toFile(normalized);fs.rmSync(staged,{force:true});job.dest=job.dest.replace(/\.[^.]+$/,`.${png?"png":"jpg"}`);job.staged=normalized;actualMedia={kind:"image",width:meta.width,height:meta.height,format:png?"png":"jpeg"};
+        const png=Boolean(meta.hasAlpha)||/svg|png|webp/i.test(meta.format||"");const normalized=`${staged}.normalized.${png?"png":"jpg"}`;let pipeline=sharp(stagedNative).rotate();pipeline=png?pipeline.png({compressionLevel:9}):pipeline.jpeg({quality:94,mozjpeg:true});await pipeline.toFile(nativeMediaReadPath(normalized));fs.rmSync(staged,{force:true});job.dest=job.dest.replace(/\.[^.]+$/,`.${png?"png":"jpg"}`);job.staged=normalized;actualMedia={kind:"image",width:meta.width,height:meta.height,format:png?"png":"jpeg"};
       } else if (["video","audio"].includes(transfer.detectedKind)) {
         const probe = spawnSync("ffprobe",["-v","error","-show_entries","format=duration:stream=codec_type,codec_name,width,height","-of","json",staged],{encoding:"utf8", timeout:PROBE_TIMEOUT_MS});
         if (probe.status !== 0) throw new Error(`${job.item.name}: ffprobe rejected downloaded ${job.selected.mediaType}: ${(probe.stderr || probe.error?.message || "").slice(-400)}`);
@@ -2082,7 +2175,7 @@ async function applySelections() {
           const visual = (info.streams || []).find((s) => s.codec_type === "video" && Number(s.height) > 0);
           if (!visual) throw new Error(`${job.item.name}: downloaded video has no decodable visual stream`);
           if (Number(visual.height) < VIDEO_FULL_FRAME_MIN_HEIGHT) {
-            console.warn(`  note: ${job.item.name} is ${visual.width}x${visual.height} (under ${VIDEO_FULL_FRAME_MIN_HEIGHT}p) — it will be framed as an inset on a branded backdrop rather than shown full frame.`);
+            console.warn(`  note: ${job.item.name} is ${visual.width}x${visual.height} (under ${VIDEO_FULL_FRAME_MIN_HEIGHT}p) â€” it will be framed as an inset on a branded backdrop rather than shown full frame.`);
           }
         }
         actualMedia = {kind:transfer.detectedKind,duration,streams:info.streams};

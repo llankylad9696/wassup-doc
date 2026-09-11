@@ -77,6 +77,7 @@ fs.writeFileSync(path.join(root, "build", "runtime", "maintenance", "omniroute_f
   transmissionOpened: true,
   routingMutation: false,
   health: {status: "healthy"},
+  providerDocumentation: {retrievedAt: new Date().toISOString(), staleAfterSeconds: 604800, stale: false},
   freeCandidates: [
     {
       provider: "nvidia",
@@ -116,6 +117,14 @@ assert.ok(promotedFreeLane, "an explicitly promoted free inventory candidate ent
 assert.equal(promotedFreeLane.gatewayId, "omniroute");
 assert.equal(promotedFreeLane.model, "antigravity/gemini-3.5-flash-low");
 assert.equal(freeInventoryLanes.filter(lane => lane.freeInventory === true).length, 1, "unqualified/disabled inventory candidates remain closed");
+const inventoryFile = path.join(root, "build", "runtime", "maintenance", "omniroute_free_lane_inventory.json");
+const staleInventory = JSON.parse(fs.readFileSync(inventoryFile, "utf8"));
+staleInventory.providerDocumentation = {retrievedAt: "2000-01-01T00:00:00.000Z", staleAfterSeconds: 604800, stale: false};
+fs.writeFileSync(inventoryFile, JSON.stringify(staleInventory), "utf8");
+const staleFreeInventoryLanes = eligibleReviewGatewayLanes(root, {episode: "EPTEST", purpose: "candidate-review", media, capabilities, requireCurrentEvidence: false, transmissionAuthority: authority});
+assert.equal(staleFreeInventoryLanes.filter(lane => lane.freeInventory === true).length, 0, "expired provider documentation must close a previously promoted OmniRoute free lane even when its persisted stale bit is false");
+staleInventory.providerDocumentation = {retrievedAt: new Date().toISOString(), staleAfterSeconds: 604800, stale: false};
+fs.writeFileSync(inventoryFile, JSON.stringify(staleInventory), "utf8");
 
 const firstOrder = workConservingLaneOrder(lanes, "pool-test");
 const secondOrder = workConservingLaneOrder(lanes, "pool-test");

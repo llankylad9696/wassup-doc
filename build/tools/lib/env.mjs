@@ -51,9 +51,22 @@ export function loadEnv(root = process.cwd()) {
   return values;
 }
 
-export function credential(env, name) {
-  const value = String(env[name] || "").trim();
-  return value && !/^PENDING$/i.test(value) ? value : "";
+export function credential(env, name, {caseInsensitive = false} = {}) {
+  const usable = value => {
+    const normalized = String(value ?? "").trim();
+    return normalized && !/^PENDING$/i.test(normalized) ? normalized : "";
+  };
+  const exact = usable(env?.[name]);
+  if (exact || !caseInsensitive) return exact;
+  const wanted = String(name || "").toLowerCase();
+  const matches = Object.entries(env || {})
+    .filter(([key]) => String(key).toLowerCase() === wanted)
+    .map(([, value]) => usable(value))
+    .filter(Boolean);
+  const distinct = [...new Set(matches)];
+  // A unique case-only alias is backwards-compatible. Multiple conflicting aliases fail closed
+  // rather than guessing which credential should cross a provider boundary.
+  return distinct.length === 1 ? distinct[0] : "";
 }
 
 export function requireCredential(env, name) {
@@ -86,5 +99,4 @@ export function validateWikimediaAccessToken(env, nowSeconds = Math.floor(Date.n
   if (!claims.iss || claims.iss !== "https://meta.wikimedia.org") errors.push("Wikimedia access token issuer is missing or unexpected");
   return {ok: errors.length === 0, errors, claims: {aud: claims.aud, nbf: claims.nbf, exp: claims.exp, iss: claims.iss}};
 }
-
 

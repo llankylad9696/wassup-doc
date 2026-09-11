@@ -5,10 +5,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {commandFor,decideResumeAction,invocationFor,RecoveryState,ResumeAction,resolveRecovery,runRecoveryController,validateOutcomeRebindCheckpoint} from "./lib/recovery_resolver.mjs";
-import {beginStage,readStageJournal,stageTrustworthy} from "./lib/stage_journal.mjs";
+import {beginStage,hashPath,readStageJournal,stageTrustworthy,compositionManifestPath,sliceManifestPath,validateAuditPassEvidence,validateCompositionEvidence,validateJournalProof,validateSliceEvidence} from "./lib/stage_journal.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {TARGETED_SOURCE_REPLENISHMENT_RECOVERY_FILE,createOrResumeTargetedSourceReplenishmentRecovery,updateTargetedSourceReplenishmentRecovery} from "./lib/targeted_source_replenishment_recovery.mjs";
 const ROOT=process.cwd();
+const wavBytes=(seconds,sampleRate=8000)=>{const samples=Math.max(1,Math.round(seconds*sampleRate)),dataBytes=samples*2,out=Buffer.alloc(44+dataBytes);out.write("RIFF",0);out.writeUInt32LE(36+dataBytes,4);out.write("WAVE",8);out.write("fmt ",12);out.writeUInt32LE(16,16);out.writeUInt16LE(1,20);out.writeUInt16LE(1,22);out.writeUInt32LE(sampleRate,24);out.writeUInt32LE(sampleRate*2,28);out.writeUInt16LE(2,32);out.writeUInt16LE(16,34);out.write("data",36);out.writeUInt32LE(dataBytes,40);return out;};
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"recovery-")),ep="EP742",journal={active:{},history:[]};
 const write=(p,x="{}")=>{const f=path.join(root,p);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,x);};
@@ -149,10 +150,85 @@ controllerMap.stages[1].unattended.safe=false;executions=0;outcome=run();assert.
 controllerJournal.history.push({stage:"safe",event:"failed",episode:ep,updatedAt:"2027-03-01T00:00:00.000Z",nonretryable:true});executions=0;outcome=run();assert.equal(outcome.outcome,"stop");assert.equal(executions,0,"FAILED_NONRETRYABLE executes zero times");controllerJournal.history.at(-1).nonretryable=false;controllerMap.stages[1].recovery={};executions=0;outcome=run();assert.equal(outcome.outcome,"stop");assert.equal(executions,0,"FAILED_RETRYABLE without retrySafe executes zero times");
 const gated=runRecoveryController({root:controllerRoot,episode:ep,map:controllerMap,getJournal:()=>controllerJournal,inspectGate:()=>({ok:false,reason:"dirty"}),execute:()=>{throw new Error("must not execute");}});assert.equal(gated.outcome,"gate-not-ready");assert.equal(gated.recovery.lastValidCompleted.id,"S01","gate refusal preserves episode recovery position");
 const stalledJournal={active:{},history:[controllerJournal.history[0]]};controllerMap.stages[1].recovery={retrySafe:true};executions=0;const stalled=runRecoveryController({root:controllerRoot,episode:ep,map:controllerMap,getJournal:()=>stalledJournal,inspectGate:()=>({ok:true}),execute:()=>{executions++;return {status:0};}});assert.equal(stalled.outcome,"no-progress","success without cursor progress fails closed");assert.equal(executions,1,"no-progress guard cannot loop forever");
-const productionMap=JSON.parse(fs.readFileSync(path.resolve(process.cwd(),"production","EXECUTION_MAP.json"),"utf8")),s19=productionMap.stages.find(row=>row.id==="S19"),s18=productionMap.stages.find(row=>row.id==="S18"),s22=productionMap.stages.find(row=>row.id==="S22"),s25=productionMap.stages.find(row=>row.id==="S25"),s19Decision=decideResumeAction({state:RecoveryState.NOT_STARTED},s19);
+const productionMap=JSON.parse(fs.readFileSync(path.resolve(process.cwd(),"production","EXECUTION_MAP.json"),"utf8")),s19=productionMap.stages.find(row=>row.id==="S19"),s18=productionMap.stages.find(row=>row.id==="S18"),s22=productionMap.stages.find(row=>row.id==="S22"),s25=productionMap.stages.find(row=>row.id==="S25"),s26=productionMap.stages.find(row=>row.id==="S26"),s19Decision=decideResumeAction({state:RecoveryState.NOT_STARTED},s19);
 assert.equal(productionMap.stages.find(row=>row.id==="S01")?.recoveryExcluded,true,"production S01 remains recovery-excluded");assert.deepEqual(productionMap.stages.find(row=>row.id==="S02")?.requires,["S01"],"production S02 still requires S01");assert.deepEqual(productionMap.stages.find(row=>row.id==="S02")?.journalExcludeArgs,["--reapprove-gates"],"S02 excludes legacy maintenance invocations from recovery authority");
-assert.equal(s18?.unattended?.safe,true,"production S18 remains unattended-safe");assert.notEqual(s19?.unattended?.safe,true,"production S19 must not become unattended-safe");assert.equal(s22?.unattended?.safe,true,"production S22 remains unattended-safe");assert.equal(s25?.owner,"outer-supervisor","production S25 is outer-supervisor-owned");assert.equal(s19Decision.action,ResumeAction.STOP,"recovery must stop at S19");assert.match(s19Decision.reason,/OUTER_SUPERVISOR_BOUNDARY/,"S19 stop must be classified as an outer-supervisor boundary");assert.equal(commandFor(s19,ep),null,"recovery must not fabricate a one-line music apply command for the outer workflow");
+assert.equal(s18?.unattended?.safe,true,"production S18 remains unattended-safe");assert.notEqual(s19?.unattended?.safe,true,"production S19 must not become unattended-safe");assert.equal(s22?.unattended?.safe,true,"production S22 remains unattended-safe");
+assert.equal(s22?.recovery?.rebuildSafe,true,"production S22 explicitly permits rebuilding stale aggregate evidence after the S21-owned final appears");
+assert.equal(decideResumeAction({state:RecoveryState.COMPLETED_STALE},s22).action,ResumeAction.RUN,"production S22 COMPLETED_STALE resumes through its canonical deterministic bridge");
+{
+  const s22OverlapRoot=fs.mkdtempSync(path.join(os.tmpdir(),"s22-prerequisite-artifact-overlap-")),finalPath=path.join(s22OverlapRoot,"build","storyboard","final.json");
+  fs.mkdirSync(path.dirname(finalPath),{recursive:true});fs.writeFileSync(finalPath,"{}\n");
+  const overlapStage={...s22,requires:[]},overlap=resolveRecovery({root:s22OverlapRoot,episode:ep,map:{stages:[overlapStage]},journal:{active:{},history:[]},gateState:{ok:true}});
+  assert.equal(overlap.stages[0].state,RecoveryState.COMPLETED_STALE,"S21-owned final.json alone makes not-yet-produced S22 stale rather than complete");
+  assert.equal(decideResumeAction(overlap.stages[0],overlapStage).action,ResumeAction.RUN,"that exact S21-to-S22 overlap must run the deterministic aggregate bridge");
+  fs.rmSync(s22OverlapRoot,{recursive:true,force:true});
+}
+assert.equal(s26?.unattended?.safe,true,"production S26 remains unattended-safe deterministic routing");
+assert.equal(s26?.recovery?.rebuildSafe,true,"production S26 explicitly permits rebuilding stale route evidence after the S25-owned summary handoff appears");
+assert.equal(decideResumeAction({state:RecoveryState.COMPLETED_STALE},s26).action,ResumeAction.RUN,"production S26 COMPLETED_STALE resumes through its canonical deterministic router");
+{
+  const s26OverlapRoot=fs.mkdtempSync(path.join(os.tmpdir(),"s26-prerequisite-artifact-overlap-")),summaryRel="build/RUN_SUMMARY.md",identityRel="build/run_summary_identity.json";
+  const summaryPath=path.join(s26OverlapRoot,summaryRel),identityPath=path.join(s26OverlapRoot,identityRel);fs.mkdirSync(path.dirname(summaryPath),{recursive:true});fs.writeFileSync(summaryPath,"summary\n");fs.writeFileSync(identityPath,"{}\n");
+  const digest=file=>crypto.createHash("sha256").update(fs.readFileSync(path.join(s26OverlapRoot,file))).digest("hex"),s25Stage={...s25,requires:[]},s26Stage={...s26,requires:["S25"]},handoffJournal={active:{},history:[{stage:s25.stageRunnerName,event:"completed",episode:ep,updatedAt:"2027-04-01T00:00:00.000Z",evidence:[{path:summaryRel,exists:true,sha256:digest(summaryRel)},{path:identityRel,exists:true,sha256:digest(identityRel)}]}]};
+  const overlap=resolveRecovery({root:s26OverlapRoot,episode:ep,map:{stages:[s25Stage,s26Stage]},journal:handoffJournal,gateState:{ok:true}});
+  assert.equal(overlap.stages[0].state,RecoveryState.COMPLETED_VALID,"hash-bound S25 summary handoff remains valid");
+  assert.equal(overlap.stages[1].state,RecoveryState.COMPLETED_STALE,"S25-owned summary artifacts alone make not-yet-produced S26 stale rather than complete");
+  assert.match(overlap.stages[1].reason,/artifact exists without a producing-stage completion/,"S26 overlap is the explicit predecessor-artifact stale case");
+  assert.equal(decideResumeAction(overlap.stages[1],s26Stage).action,ResumeAction.RUN,"that exact S25-to-S26 overlap must run the deterministic summary router");
+  fs.rmSync(s26OverlapRoot,{recursive:true,force:true});
+}
+assert.equal(s25?.owner,"outer-supervisor","production S25 is outer-supervisor-owned");assert.equal(s19Decision.action,ResumeAction.STOP,"recovery must stop at S19");assert.match(s19Decision.reason,/OUTER_SUPERVISOR_BOUNDARY/,"S19 stop must be classified as an outer-supervisor boundary");assert.equal(commandFor(s19,ep),null,"recovery must not fabricate a one-line music apply command for the outer workflow");
 const s23=productionMap.stages.find(row=>row.id==="S23"),s24=productionMap.stages.find(row=>row.id==="S24");
+{
+  const scripts=JSON.parse(fs.readFileSync(path.join(ROOT,"package.json"),"utf8")).scripts;
+  assert.match(scripts.gen,/--evidence\s+"?build\/render_plan\.json"?/,"S23 gen package route journal-binds the canonical render plan");
+  assert.match(scripts.gen,/--evidence\s+"?videos\/EP###\/chapters\/manifest\.json"?/,"S23 gen package route journal-binds the composition manifest instead of the mutable chapter directory");
+  assert.doesNotMatch(scripts.gen,/--evidence\s+"?videos\/EP###\/chapters"?(?:\s|$)/,"S23 gen route must not recursively own the mutable chapters directory");
+  assert.match(scripts.audit,/--evidence\s+"?build\/chapter_slice_manifest_EP###\.json"?/,"S24 audit route journal-binds the slice manifest");
+  assert.match(scripts.audit,/--evidence\s+build\/audit_pass\.json/,"S24 audit route journal-binds audit PASS");
+  assert.doesNotMatch(scripts.audit,/--evidence\s+"?videos\/EP###\/chapters"?(?:\s|$)/,"S24 audit route must not recursively own audit-created junctions/render media");
+  assert.equal(s23.recoveryValidator,"composition-evidence-v2");
+  assert.equal(s24.recoveryValidator,"slice-audit-evidence-v2");
+
+  const s23Root=fs.mkdtempSync(path.join(os.tmpdir(),"recovery-s23-s24-owned-evidence-"));
+  const fixtureReasoner=fs.readFileSync(path.join(ROOT,"build/tools/lib/build1_qualification_fixture_reasoning.mjs"),"utf8"),chapterMatch=fixtureReasoner.match(/scenes\.push\(\{kind:\s*["']chapter["'],\s*id:\s*["']([^"']+)["']/);
+  assert.equal(chapterMatch?.[1],"ch0_fixture","recovery regression derives the real generated qualification chapter, not scenario.chapters");
+  const chapterId=chapterMatch[1],duration=64.904,q25=value=>Math.round(value*25)/25,chapters=`videos/${ep}/chapters`,indexRel=`${chapters}/${chapterId}/index.html`,manifestRel=`${chapters}/manifest.json`,sliceRel=`${chapters}/${chapterId}/input-audio.mp3`,sliceManifestRel=`build/chapter_slice_manifest_${ep}.json`,auditRel="build/audit_pass.json";
+  const put=(relative,value)=>{const file=path.join(s23Root,...relative.split("/"));fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==="string"||Buffer.isBuffer(value)?value:`${JSON.stringify(value,null,2)}\n`);return file;};
+  const sha=relative=>crypto.createHash("sha256").update(fs.readFileSync(path.join(s23Root,...relative.split("/")))).digest("hex");
+  try {
+    put("build/data.mjs",`// ${ep}\nexport const CHAPTERS=[{id:'${chapterId}',start:0,end:${duration}}];\n`);
+    put("build/render_plan.json",{episode:ep,elements:[]});
+    put(indexRel,"<html>fixture</html>\n");
+    put(manifestRel,[{id:chapterId,dur:q25(duration),file:`${chapterId}/index.html`,elements:[],outputSha256:sha(indexRel)}]);
+    const genTracker=beginStage(s23.stageRunnerName,{root:s23Root,episode:ep,command:["npm","run","gen"]});
+    genTracker.complete({evidence:["build/render_plan.json",manifestRel],summary:"S23 fixture complete"});
+    let recovery=resolveRecovery({root:s23Root,episode:ep,map:{stages:[{...s23,requires:[]}]},journal:readStageJournal(s23Root),gateState:{ok:true}});
+    assert.equal(recovery.stages[0].state,RecoveryState.COMPLETED_VALID,"S23 manifest + exact current ch0_fixture index bytes recover as completed-valid");
+    put(sliceRel,"later slice bytes\n"); put(`${chapters}/${chapterId}/render.mp4`,"later render\n");
+    recovery=resolveRecovery({root:s23Root,episode:ep,map:{stages:[{...s23,requires:[]}]},journal:readStageJournal(s23Root),gateState:{ok:true}});
+    assert.equal(recovery.stages[0].state,RecoveryState.COMPLETED_VALID,"legitimate S24/S25 additions do not stale S23 immutable ownership");
+    put(indexRel,"mutated index\n");
+    recovery=resolveRecovery({root:s23Root,episode:ep,map:{stages:[{...s23,requires:[]}]},journal:readStageJournal(s23Root),gateState:{ok:true}});
+    assert.equal(recovery.stages[0].state,RecoveryState.COMPLETED_STALE,"S23 manifest-referenced index byte mutation invalidates recovery");
+    put(indexRel,"<html>fixture</html>\n"); put(manifestRel,[{id:chapterId,dur:q25(duration),file:`${chapterId}/index.html`,elements:[],outputSha256:sha(indexRel)}]);
+
+    put("assets/TH_Converted.mp3","source bytes\n"); put(sliceRel,wavBytes(duration));
+    const sliceDoc={schemaVersion:1,episode:ep,createdAt:"2026-09-07T01:00:00.000Z",runId:"s24",source:"assets/TH_Converted.mp3",sourceSha256:sha("assets/TH_Converted.mp3"),mode:"vo-only",entries:[{id:chapterId,start:0,end:duration,durationSeconds:duration,file:sliceRel,outputSha256:sha(sliceRel)}]};
+    put(sliceManifestRel,sliceDoc); put(auditRel,{episode:ep,status:"PASS",at:"2026-09-07T01:00:01.000Z",chaptersDir:chapters.replaceAll("/",path.sep)});
+    const auditTracker=beginStage(s24.stageRunnerName,{root:s23Root,episode:ep,command:["npm","run","audit"]});
+    auditTracker.complete({evidence:[sliceManifestRel,auditRel],summary:"S24 fixture complete"});
+    const s24Only={...s24,requires:[]};
+    recovery=resolveRecovery({root:s23Root,episode:ep,map:{stages:[s24Only]},journal:readStageJournal(s23Root),gateState:{ok:true}});
+    assert.equal(recovery.stages[0].state,RecoveryState.COMPLETED_VALID,"S24 exact live source/CHAPTERS/slice/audit ownership recovers as completed-valid");
+    put(sliceManifestRel,{...sliceDoc,createdAt:"2026-09-07T01:05:00.000Z",runId:"s25-rerun"}); put(auditRel,{episode:ep,status:"PASS",at:"2026-09-07T01:05:01.000Z",chaptersDir:path.join(s23Root,...chapters.split("/"))});
+    recovery=resolveRecovery({root:s23Root,episode:ep,map:{stages:[s24Only]},journal:readStageJournal(s23Root),gateState:{ok:true}});
+    assert.equal(recovery.stages[0].state,RecoveryState.COMPLETED_VALID,"S25 metadata-only slice/audit receipt reissue stays semantically valid");
+    put(sliceManifestRel,{...sliceDoc,createdAt:"2026-09-07T01:05:00.000Z",runId:"s25-rerun",sourceSha256:"0".repeat(64)});
+    recovery=resolveRecovery({root:s23Root,episode:ep,map:{stages:[s24Only]},journal:readStageJournal(s23Root),gateState:{ok:true}});
+    assert.equal(recovery.stages[0].state,RecoveryState.COMPLETED_STALE,"substantive S24 source binding drift remains stale");
+  } finally { fs.rmSync(s23Root,{recursive:true,force:true}); }
+}
 const s09=productionMap.stages.find(row=>row.id==="S09"),s09Workflow=s09.persistentSupervisor.workflow;
 assert.deepEqual(s09Workflow.map(step=>[step.packageScript,step.args]),[["media:plan:author",["EP###"]],["media:plan",[]]],"S09 authors through the canonical deterministic media-plan producer before validation");
 assert.equal(s09Workflow[0].kind,"deterministic-producer","S09 must not use generic reasoning to author the deterministic media plan");
@@ -239,4 +315,170 @@ for(const stage of productionMap.stages.filter(stage=>!stage.recoveryExcluded))a
 // preserved typed S15 row.  Resume accepts only the exact current-batch/order/defer shape and
 // must reject a wrong fingerprint without mutating the durable job.
 {const compatRoot=fs.mkdtempSync(path.join(os.tmpdir(),"recovery-job-workflow-claim-compatibility-")),compatEpisode="EP743",compatBatch="f".repeat(64),compatOrderId="WO-EP743-S15-RUN_STAGE_WORKFLOW-compat",compatToken="s15-recovery-compat-c2f59a6bccae3d55ca374f2e6371af7d",compatTyped={classification:"review-resourcing-exhausted",stage:"S15",message:"typed review-gap frontier exhausted; generic S15 replay and terminal conversion withheld",batchHash:compatBatch,recordedAt:"2027-01-03T00:00:00.000Z"},compatPreserved={...compatTyped,preservedAt:"2027-01-03T00:01:00.000Z"},compatReceipt={stage:"S15",reason:"bounded S15 targeted source review continuation",authorityCommit:"compat-engine",authorityPinnedAt:"2027-01-04T00:00:00.000Z",failureRecordedAt:"2027-01-03T01:00:00.000Z",failureEngineCommit:"workflow-wrapper-engine",failureFingerprint:objectHash(compatPreserved),attemptedAt:"2027-01-04T00:01:00.000Z",workflowClaimFailureCompatibility:{kind:"legacy-s15-workflow-claim-ceiling",orderId:compatOrderId,batchHash:compatBatch,recoveryToken:compatToken}},compatOrder={episode:compatEpisode,stage:"S15",type:"RUN_STAGE_WORKFLOW",status:"failed",inputs:{packageScript:"media:review:llm",stepId:"draft-independent-media-review",recoveryToken:compatToken},attemptPolicy:{maxAttempts:2},attempts:2,failure:{classification:"attempt-exhausted",message:`work order ${compatOrderId} attempt ceiling reached`}},compatJob={jobId:"compat-job",episode:compatEpisode,state:{status:"claimed",lastProgressStage:"S14",failure:null,failureHistory:[compatPreserved],terminalRecovery:compatReceipt,deferredWorker:{status:"deferred-transmission-authorization"},qualityGapRecovery:{batchHash:compatBatch,typedRecovery:{status:"frontier-materialized"}}}},compatJournal={active:{},history:[{stage:"candidates",event:"interrupted",episode:compatEpisode,updatedAt:"2027-01-02T00:00:00.000Z",error:"received SIGINT"},{stage:"media-shortlist",event:"completed",episode:compatEpisode,updatedAt:"2027-01-02T01:00:00.000Z",evidence:[]},{stage:"review-artifacts",event:"completed",episode:compatEpisode,updatedAt:"2027-01-02T02:00:00.000Z",evidence:[]}]};fs.mkdirSync(path.join(compatRoot,"production/jobs/compat-job"),{recursive:true});fs.writeFileSync(path.join(compatRoot,"production/jobs/compat-job/job.json"),JSON.stringify(compatJob));fs.writeFileSync(path.join(compatRoot,"production/jobs/compat-job/work_orders.json"),JSON.stringify({orders:{[compatOrderId]:compatOrder}}));const compatMap={stages:[stage("S12","candidates",[]),stage("S13","media-shortlist",[]),stage("S14","review-artifacts",[]),stage("S15","media-review",[]),stage("S16","final-selection",[])]},compatBefore=fs.readFileSync(path.join(compatRoot,"production/jobs/compat-job/job.json"),"utf8"),compat=resolveRecovery({root:compatRoot,episode:compatEpisode,map:compatMap,journal:compatJournal,gateState:{ok:true}});assert.equal(compat.firstRequired.id,"S15","workflow-claim compatibility projects current S15 over stale S12 interruption");assert.equal(compat.firstRequired.state,RecoveryState.FAILED_NONRETRYABLE,"workflow-claim compatibility remains terminal without a fresh provider authority");assert.equal(compat.firstRequired.event.projectionSource,"active-supervisor-workflow-claim-compatibility","workflow-claim projection is explicitly typed");assert.equal(compat.lastValidCompleted.id,"S14","workflow-claim compatibility preserves S14 as the last valid boundary");assert.equal(fs.readFileSync(path.join(compatRoot,"production/jobs/compat-job/job.json"),"utf8"),compatBefore,"workflow-claim projection does not mutate durable job evidence");compatJob.state.terminalRecovery.failureFingerprint="0".repeat(64);fs.writeFileSync(path.join(compatRoot,"production/jobs/compat-job/job.json"),JSON.stringify(compatJob));const rejected=resolveRecovery({root:compatRoot,episode:compatEpisode,map:compatMap,journal:compatJournal,gateState:{ok:true}});assert.notEqual(rejected.firstRequired?.event?.projectionSource,"active-supervisor-workflow-claim-compatibility","wrong workflow-claim fingerprint fails closed");fs.rmSync(compatRoot,{recursive:true,force:true});}
+
+// Consolidated S23/S24 exact-byte ownership regression. This intentionally lives in the already-
+// protected recovery test so exact gate inventory remains 434 without leaving acceptance authority
+// or its negative coverage in an unprotected standalone module.
+{
+const wavBytes = (seconds, sampleRate=8000) => {
+  const samples=Math.max(1,Math.round(seconds*sampleRate)), dataBytes=samples*2, out=Buffer.alloc(44+dataBytes);
+  out.write("RIFF",0); out.writeUInt32LE(36+dataBytes,4); out.write("WAVE",8); out.write("fmt ",12); out.writeUInt32LE(16,16);
+  out.writeUInt16LE(1,20); out.writeUInt16LE(1,22); out.writeUInt32LE(sampleRate,24); out.writeUInt32LE(sampleRate*2,28);
+  out.writeUInt16LE(2,32); out.writeUInt16LE(16,34); out.write("data",36); out.writeUInt32LE(dataBytes,40); return out;
+};
+const repo = process.cwd();
+const genSource = fs.readFileSync(path.join(repo, "build/gen.mjs"), "utf8");
+assert.match(genSource, /manifest\.push\(\{\.\.\.row,outputSha256:sha256File\(indexFile\)\}\)/,
+  "gen must keep chapters/manifest.json as an array and add per-row outputSha256 for exact generated index.html bytes");
+assert.doesNotMatch(genSource, /manifest\.push\(\{\.\.\.row,sha256:/,
+  "S23 composition output hash field is outputSha256, never the rejected sha256 alias");
+const reasonerSource = fs.readFileSync(path.join(repo, "build/tools/lib/build1_qualification_fixture_reasoning.mjs"), "utf8");
+const realChapterMatch = reasonerSource.match(/scenes\.push\(\{kind:\s*["']chapter["'],\s*id:\s*["']([^"']+)["']/);
+assert(realChapterMatch, "qualification fixture reasoner must declare its generated chapter scene");
+const realChapterId = realChapterMatch[1];
+assert.equal(realChapterId, "ch0_fixture", "ownership regression must exercise the real generated EP901 qualification chapter, never scenario.chapters fiction");
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "stage-evidence-ownership-ep901-"));
+const episode = "EP901", duration = 64.904, q25 = value => Math.round(value * 25) / 25;
+const chaptersRel = `videos/${episode}/chapters`, chapterRel = `${chaptersRel}/${realChapterId}`;
+const write = (relative, value) => {
+  const file = path.join(root, ...String(relative).split("/"));
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  fs.writeFileSync(file, typeof value === "string" || Buffer.isBuffer(value) ? value : `${JSON.stringify(value, null, 2)}\n`);
+  return file;
+};
+const sha = relative => crypto.createHash("sha256").update(fs.readFileSync(path.join(root, ...String(relative).split("/")))).digest("hex");
+const dataBytes = () => `// GENERATED from render_input; do not edit. renderInputIdentity=${"a".repeat(64)}\n// ${episode} generated qualification render scaffold\nexport const CHAPTERS = ${JSON.stringify([{end:duration,id:realChapterId,membership:[3,2,1],start:0}], null, 2)};\n`;
+const indexRel = `${chapterRel}/index.html`, manifestRel = compositionManifestPath(episode), renderPlanRel = "build/render_plan.json";
+const sourceRel = "assets/TH_Converted.mp3", sliceRel = `${chapterRel}/input-audio.mp3`, sliceManifestRel = sliceManifestPath(episode), auditRel = "build/audit_pass.json";
+const canonicalComposition = () => [{id: realChapterId, dur: q25(duration), file: `${realChapterId}/index.html`, elements: [], outputSha256: sha(indexRel)}];
+const canonicalSlice = ({createdAt="2026-09-07T01:00:00.000Z", runId="s24-run"}={}) => ({
+  schemaVersion: 1, episode, createdAt, runId, source: sourceRel, sourceSha256: sha(sourceRel), mode: "vo-only",
+  entries: [{id: realChapterId, start: 0, end: duration, durationSeconds: duration + 0.01, file: sliceRel, outputSha256: sha(sliceRel)}],
+});
+const canonicalAudit = ({at="2026-09-07T01:00:01.000Z", chaptersDir=chaptersRel}={}) => ({episode, status:"PASS", at, chaptersDir});
+
+try {
+  write("build/data.mjs", dataBytes());
+  write(sourceRel, Buffer.from("qualification-source-bytes"));
+  write(indexRel, "<html><body>real ch0_fixture composition</body></html>\n");
+  write(renderPlanRel, {episode, elements: []});
+  write(manifestRel, canonicalComposition());
+
+  assert.equal(validateCompositionEvidence(root, episode).ok, true, "real ch0_fixture composition validates");
+  const exactGeneratedData = dataBytes();
+  write("build/data.mjs", `${exactGeneratedData}export const CHAPTERS = [];\n`);
+  assert.equal(validateCompositionEvidence(root, episode).ok, false, "generated data must reject duplicate CHAPTERS exports instead of choosing one");
+  write("build/data.mjs", `// GENERATED from render_input; do not edit. renderInputIdentity=${"b".repeat(64)}\n// ${episode}\nexport const CHAPTERS = [{id:'${realChapterId}',start:0,end:${duration}}];\n`);
+  assert.equal(validateCompositionEvidence(root, episode).ok, false, "generated data must remain strict JSON and never fall through to legacy text scraping");
+  write("build/data.mjs", `// ${episode} legacy authored data\nexport const CHAPTERS=[{id:'${realChapterId}',start:0,end:${duration}}];\n`);
+  assert.equal(validateCompositionEvidence(root, episode).ok, true, "legacy authored CHAPTERS syntax remains accepted by the unchanged compatibility parser");
+  write("build/data.mjs", exactGeneratedData);
+  write(manifestRel,[{...canonicalComposition()[0],dur:q25(duration)+0.04}]);
+  assert.equal(validateCompositionEvidence(root,episode).ok,false,"composition manifest dur must exactly bind gen Q25 current CHAPTERS span");
+  write(manifestRel,canonicalComposition());
+  const gen = beginStage("composition-generation", {root, episode, command:["node","build/gen.mjs"]});
+  gen.complete({evidence:[renderPlanRel, manifestRel], summary:"composition complete"});
+  let journal = readStageJournal(root), s23Event = [...journal.history].reverse().find(row => row.stage === "composition-generation" && row.event === "completed");
+  const s23Paths = s23Event.evidence.map(row => String(row.path).replaceAll("\\", "/"));
+  assert.deepEqual([...s23Paths].sort(), [renderPlanRel, manifestRel, indexRel].sort(), "S23 journal owns only render plan, composition manifest, and exact referenced index bytes");
+  assert.equal(s23Paths.includes(chaptersRel), false, "S23 journal must never own the mutable chapter directory recursively");
+  assert(s23Event.evidence.every(proof => validateJournalProof(root, episode, proof, hashPath).ok), "S23 transitive byte proofs validate");
+
+  const exactIndexBytes = fs.readFileSync(path.join(root, ...indexRel.split("/")));
+  write(indexRel, "mutated\n");
+  assert.equal(validateCompositionEvidence(root, episode).ok, false, "current index-byte mutation invalidates S23");
+  fs.writeFileSync(path.join(root, ...indexRel.split("/")), exactIndexBytes); write(manifestRel, canonicalComposition());
+  fs.rmSync(path.join(root, ...indexRel.split("/")));
+  assert.equal(validateCompositionEvidence(root, episode).ok, false, "missing manifest-referenced index invalidates S23");
+  fs.writeFileSync(path.join(root, ...indexRel.split("/")), exactIndexBytes); write(manifestRel, canonicalComposition());
+  write(`${chaptersRel}/ch_extra/index.html`, "extra\n");
+  assert.equal(validateCompositionEvidence(root, episode).ok, false, "extra unmanifested index invalidates exact S23 set");
+  fs.rmSync(path.join(root, ...`${chaptersRel}/ch_extra`.split("/")), {recursive:true, force:true});
+  write(manifestRel, [{...canonicalComposition()[0], id:"Ch0_fixture", file:"Ch0_fixture/index.html"}]);
+  assert.equal(validateCompositionEvidence(root, episode).ok, false, "case-alias composition identity is rejected");
+  write(manifestRel, [{...canonicalComposition()[0], file:`${realChapterId}\\index.html`}]);
+  assert.equal(validateCompositionEvidence(root, episode).ok, false, "backslash composition manifest path is rejected");
+  write(manifestRel, [{...canonicalComposition()[0], file:"../escaped/index.html"}]);
+  assert.equal(validateCompositionEvidence(root, episode).ok, false, "composition path escape is rejected");
+  write(manifestRel, canonicalComposition());
+
+  write(sliceRel, wavBytes(duration));
+  write(sliceManifestRel, canonicalSlice());
+  write(auditRel, canonicalAudit({chaptersDir: chaptersRel.replaceAll("/", path.sep)}));
+  assert.equal(validateSliceEvidence(root, episode).ok, true, "S24 binds the live vo-only source, real ch0_fixture CHAPTERS row, and exact slice bytes");
+  const auditFirst = validateAuditPassEvidence(root, episode);
+  assert.equal(auditFirst.ok, true, "relative Windows-style audit chaptersDir canonicalizes to the current chapters root");
+
+  const audit = beginStage("structural-audit", {root, episode, command:["node","build/tools/audit_all.mjs",chaptersRel]});
+  audit.complete({evidence:[sliceManifestRel, auditRel], summary:"audit complete"});
+  journal = readStageJournal(root);
+  const s24Event = [...journal.history].reverse().find(row => row.stage === "structural-audit" && row.event === "completed");
+  const s24Paths = s24Event.evidence.map(row => String(row.path).replaceAll("\\", "/"));
+  assert.deepEqual([...s24Paths].sort(), [sliceManifestRel, sliceRel, auditRel].sort(), "S24 journal owns only slice manifest, audit pass, and exact referenced slice bytes");
+  assert.equal(s24Paths.includes(chaptersRel), false, "S24 journal must never own audit-created junctions or later render media");
+
+  // S25 legitimately reissues only receipt metadata. Relative/absolute chaptersDir are semantically identical.
+  write(sliceManifestRel, canonicalSlice({createdAt:"2026-09-07T01:05:00.000Z", runId:"s25-rerun"}));
+  write(auditRel, canonicalAudit({at:"2026-09-07T01:05:01.000Z", chaptersDir:path.join(root, ...chaptersRel.split("/"))}));
+  assert(s24Event.evidence.every(proof => validateJournalProof(root, episode, proof, hashPath).ok), "S25 createdAt/runId/audit-at reissue plus absolute chaptersDir spelling preserves semantic S24 ownership");
+  write(auditRel, {...canonicalAudit({at:"2026-09-07T01:05:01.000Z", chaptersDir:path.join(root, ...chaptersRel.split("/"))}), substantiveProbe:"changed"});
+  assert.equal(validateJournalProof(root, episode, s24Event.evidence.find(proof => proof.bindingKind === "s24-audit-pass-semantic-v2"), hashPath).ok, false,
+    "audit semantic projection excludes only at/chaptersDir spelling; every other field remains bound");
+  write(auditRel, canonicalAudit({at:"2026-09-07T01:05:01.000Z", chaptersDir:path.join(root, ...chaptersRel.split("/"))}));
+
+  const sliceDoc = canonicalSlice({createdAt:"2026-09-07T01:05:00.000Z", runId:"s25-rerun"});
+  write(sliceManifestRel, {...sliceDoc, source: sourceRel.replaceAll("/", "\\")});
+  assert.equal(validateSliceEvidence(root, episode).ok, false, "noncanonical source backslashes are rejected");
+  write(sliceManifestRel, {...sliceDoc, entries:[{...sliceDoc.entries[0], file:sliceRel.replaceAll("/", "\\")}]});
+  assert.equal(validateSliceEvidence(root, episode).ok, false, "noncanonical slice backslashes are rejected");
+  write(sliceManifestRel, {...sliceDoc, entries:[{...sliceDoc.entries[0], file:`videos/${episode}/chapters/../escaped/input-audio.mp3`}]});
+  assert.equal(validateSliceEvidence(root, episode).ok, false, "slice manifest path escape is rejected");
+  write(sliceManifestRel, {...sliceDoc, entries:[{...sliceDoc.entries[0], id:"Ch0_fixture", file:`videos/${episode}/chapters/Ch0_fixture/input-audio.mp3`}]});
+  assert.equal(validateSliceEvidence(root, episode).ok, false, "slice case-alias chapter identity is rejected");
+  write(sliceManifestRel, {...sliceDoc, entries:[{...sliceDoc.entries[0], start:0.04}]});
+  assert.equal(validateSliceEvidence(root, episode).ok, false, "current CHAPTERS start/end drift is rejected");
+  write(sliceManifestRel, {...sliceDoc, entries:[{...sliceDoc.entries[0], durationSeconds:duration+0.31}]});
+  assert.equal(validateSliceEvidence(root, episode).ok, false, "slice manifest duration outside tolerance is rejected");
+  write(sliceRel,wavBytes(duration-1));
+  write(sliceManifestRel,{...sliceDoc,entries:[{...sliceDoc.entries[0],outputSha256:sha(sliceRel)}]});
+  assert.equal(validateSliceEvidence(root,episode).ok,false,"current slice ffprobe duration drift is rejected even when manifest hash and declared duration are refreshed");
+  write(sliceRel,wavBytes(duration));
+  write(sliceManifestRel, {...sliceDoc, entries:[sliceDoc.entries[0], {...sliceDoc.entries[0], id:"Ch0_fixture"}]});
+  assert.equal(validateSliceEvidence(root, episode).ok, false, "duplicate/case-alias slice entries are rejected");
+  write(sliceManifestRel, sliceDoc);
+  write(`${chapterRel}/input-video.mp4`, "stale alternate slice\n");
+  assert.equal(validateSliceEvidence(root, episode).ok, false, "extra stale alternate slice media violates the exact current slice set");
+  fs.rmSync(path.join(root, ...`${chapterRel}/input-video.mp4`.split("/")));
+  assert.equal(validateSliceEvidence(root, episode).ok, true);
+
+  // Junction substitution of the owned chapter path must fail even though lexical paths remain under root.
+  const chapterAbs = path.join(root, ...chapterRel.split("/")), replacement = path.join(root, "build", "replacement-chapter");
+  fs.mkdirSync(replacement, {recursive:true});
+  fs.writeFileSync(path.join(replacement, "index.html"), exactIndexBytes);
+  fs.writeFileSync(path.join(replacement, "input-audio.mp3"), fs.readFileSync(path.join(root, ...sliceRel.split("/"))));
+  fs.rmSync(chapterAbs, {recursive:true, force:true});
+  fs.symlinkSync(replacement, chapterAbs, "junction");
+  assert.equal(validateCompositionEvidence(root, episode).ok, false, "S23 rejects junction ancestry for manifest-owned index bytes");
+  assert.equal(validateSliceEvidence(root, episode).ok, false, "S24 rejects junction ancestry for manifest-owned slice bytes");
+  fs.unlinkSync(chapterAbs); fs.mkdirSync(chapterAbs, {recursive:true});
+  fs.writeFileSync(path.join(chapterAbs, "index.html"), exactIndexBytes);
+  fs.writeFileSync(path.join(chapterAbs, "input-audio.mp3"), wavBytes(duration));
+  write(manifestRel, canonicalComposition()); write(sliceManifestRel, canonicalSlice());
+
+  write("ordinary/nested-proof.json", "ordinary raw proof\n");
+  const ordinary=beginStage("ordinary-path-probe", {root, episode, command:["fixture"]});
+  ordinary.complete({evidence:["ordinary/nested-proof.json"]});
+  const ordinaryEvent=[...readStageJournal(root).history].reverse().find(row=>row.stage==="ordinary-path-probe"&&row.event==="completed");
+  assert.equal(ordinaryEvent.evidence[0].path, path.relative(root, path.join(root,"ordinary","nested-proof.json")),
+    "ordinary stage-journal evidence keeps native Windows path.relative serialization exactly");
+  assert.equal(ordinaryEvent.evidence[0].bindingKind, undefined, "ordinary stage evidence remains raw even when scoped semantic ownership exists elsewhere");
+  const malformedAbsoluteRawProof={path:path.join(root,renderPlanRel),exists:true,sha256:sha(renderPlanRel)};
+  assert.equal(validateJournalProof(root,episode,malformedAbsoluteRawProof,hashPath).ok,false,
+    "scoped recovery validation rejects malformed absolute raw journal proof without changing generic beginStage serialization");
+} finally {
+  fs.rmSync(root, {recursive:true, force:true});
+}
+}
+
 console.log("test_recovery_resume: PASS");

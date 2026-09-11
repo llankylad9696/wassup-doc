@@ -3,9 +3,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { verifyCensusFresh } from "./census_integrity.mjs";
 import { computeBatchHash } from "./batch_hash.mjs";
-import { validateCurrentInputBinding } from "./episode_intake.mjs";
-import { hashPath, indexedTerminalEvent } from "./stage_journal.mjs";
+import { validateIntakeStartupEvidence } from "./episode_intake.mjs";
+import { hashPath, indexedTerminalEvent, validateAuditPassEvidence, validateCompositionEvidence, validateJournalProof, validateSliceEvidence } from "./stage_journal.mjs";
 import { resolveActiveTargetedSourceReviewOperation } from "./targeted_source_replenishment_recovery.mjs";
+import { validateBriefingAcknowledgement } from "./briefing_ack.mjs";
+import { validateTranscriptEvidence } from "./transcript_integrity.mjs";
+import { validateLibraryReviewEvidence } from "./library_review_integrity.mjs";
+import { assertInside } from "./files.mjs";
 
 export const RecoveryState = Object.freeze({
   NOT_STARTED: "NOT_STARTED",
@@ -113,8 +117,9 @@ const exactS15ContinuationIdentity = ({root, state, failure}) => {
   const drift = reason => ({checked: true, ok: false, reason: `exact S15 continuation identity drift: ${reason}`});
   if (!manifestPath) return drift("manifest path is missing");
   try {
-    const base = path.resolve(root), target = path.resolve(root, String(manifestPath));
-    if (target !== base && !target.startsWith(`${base}${path.sep}`)) return drift("manifest path escapes repository");
+    let target;
+    try { target = assertInside(root, path.resolve(root, String(manifestPath))); }
+    catch (error) { if (/Path escapes project root/.test(String(error?.message || ""))) return drift("manifest path escapes repository"); throw error; }
     if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return drift("manifest is missing");
     const manifest = json(target), actualSha = hashPath(target);
     const compare = (owner, field, expected, actual) => {
@@ -181,17 +186,19 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
             entry?.batchHash === activeReviewOperation.batchHash
           ) || null
           : null;
+        const consumedMaterializationProgress = consumedMaterializationS15Progress({root, episode, stage, dir, job});
         // A bounded terminal-recovery route may clear the transient failure while it is making
         // deterministic progress. Prefer the exact fingerprinted history entry over the stale
         // intake envelope, and otherwise keep the normal state.failure-first legacy fallback.
         const failure = stateFailure || activeReviewFailure || recoveryFailure || workflowClaimCompatibilityFailureValue || job.failure;
         const exactIdentity = exactS15ContinuationIdentity({root, state, failure});
-        return { dir, job, failure, recoveryFailure, activeReviewFailure, exactIdentity, workflowClaimCompatibilityFailure: workflowClaimCompatibilityFailureValue };
+        return { dir, job, failure, recoveryFailure, activeReviewFailure, consumedMaterializationProgress, exactIdentity, workflowClaimCompatibilityFailure: workflowClaimCompatibilityFailureValue };
       }
       catch { return null; }
     })
     .filter(item => {
       if (item?.job?.episode !== episode) return false;
+      if (item?.consumedMaterializationProgress) return true;
       if (item.failure?.stage === stage.id) return true;
       // Targeted source-refresh completion advances the deterministic S14 boundary while
       // retaining the fingerprinted S15 failure as its recovery anchor.  Do not discard that
@@ -210,7 +217,7 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
         !state.terminalRecoveryProgress?.failedStage;
     });
   if (matches.length !== 1) return null;
-  const { dir, job, failure, recoveryFailure, activeReviewFailure, exactIdentity, workflowClaimCompatibilityFailure: workflowClaimCompatibilityFailureValue } = matches[0], status = String(job.state?.status || ""),
+  const { dir, job, failure, recoveryFailure, activeReviewFailure, consumedMaterializationProgress, exactIdentity, workflowClaimCompatibilityFailure: workflowClaimCompatibilityFailureValue } = matches[0], status = String(job.state?.status || ""),
     terminalRecoveryProjection = (status === "claimed" || status === "repair-required") &&
       job.state?.terminalRecovery?.stage === stage.id &&
       Boolean(job.state?.terminalRecovery?.authorityCommit) &&
@@ -227,6 +234,7 @@ const authoritativeJobFailureEvent = (root, episode, stage) => {
     Number(targeted.freshCandidateCount) >= targeted.freshNames.length &&
     Number.isFinite(Date.parse(targeted.completedAt || "")) &&
     !job.state?.terminalRecoveryProgress?.failedStage;
+  if (consumedMaterializationProgress) return consumedMaterializationProgress;
   if (status !== "failed-nonretryable" && status !== "failed-retryable" && !terminalRecoveryProjection && !targetedSourceRefreshProgress) return null;
   const updatedAt = targetedSourceRefreshProgress
     ? (job.state?.updatedAt || job.state?.heartbeatAt || targeted.completedAt)
@@ -386,20 +394,6 @@ function preflightStartupValidator(root, episode, evidence, legacy = false) {
   } catch (error) { return { ok: false, reason: `preflight validation failed: ${error.message}` }; }
 }
 
-function intakeStartupValidator(root, episode, evidence) {
-  const intakeFile = path.join(root, evidence[0]), bindingFile = path.join(root, evidence[1]);
-  try {
-    const intake = json(intakeFile), binding = validateCurrentInputBinding(json(bindingFile));
-    if (String(intake.episode).toUpperCase() !== episode || intake.schemaVersion !== 2 || !intake.supervisor?.jobId || intake.supervisor.binding !== "build/intake/current_input_binding.json" || binding.episode !== episode || binding.jobId !== intake.supervisor.jobId || binding.audio.sha256 !== intake.inputs?.audio?.sha256 || binding.script.sha256 !== intake.inputs?.script?.sha256)
-      return { ok: false, reason: "intake episode, supervisor job, or input binding mismatch" };
-    const jobsRoot = path.join(root, "production", "jobs"), matches = fs.existsSync(jobsRoot) ? fs.readdirSync(jobsRoot, { withFileTypes: true }).filter(x => x.isDirectory()).map(x => path.join(jobsRoot, x.name)).filter(dir => { try { return json(path.join(dir, "job.json")).jobId === binding.jobId; } catch { return false; } }) : [];
-    if (matches.length !== 1) return { ok: false, reason: "intake supervisor job identity is missing or ambiguous" };
-    const job = json(path.join(matches[0], "job.json")), audioSource = path.join(matches[0], job.inputs?.audio || ""), scriptSource = path.join(matches[0], job.inputs?.script || ""), reservationFile = path.join(root, binding.reservation), reservation = json(reservationFile);
-    if (job.episode !== episode || job.inputs?.audio !== binding.audio.source || job.inputs?.script !== binding.script.source || reservation.episode !== episode || reservation.jobId !== binding.jobId || !fs.existsSync(audioSource) || !fs.existsSync(scriptSource) || sha(audioSource) !== binding.audio.sha256 || sha(scriptSource) !== binding.script.sha256 || !sameFile(intake.inputs.audio.originalPath, audioSource) || !sameFile(intake.inputs.script.originalPath, scriptSource) || sha(path.join(root, binding.audio.path)) !== binding.audio.sha256 || sha(path.join(root, binding.script.path)) !== binding.script.sha256)
-      return { ok: false, reason: "intake source, reservation, job, or destination binding is stale or foreign" };
-    return { ok: true, reason: "episode intake, supervisor job/input, reservation, and canonical destinations validate" };
-  } catch (error) { return { ok: false, reason: `intake validation failed: ${error.message}` }; }
-}
 function mediaReviewValidator(root, episode, evidence) {
   try {
     const selectionsFile = path.join(root, evidence[0] || "assets/history/_review/selections.json");
@@ -415,13 +409,124 @@ function mediaReviewValidator(root, episode, evidence) {
     return { ok: true, reason: "complete hash-bound independent media review validates" };
   } catch (error) { return { ok: false, reason: `media review validation failed: ${error.message}` }; }
 }
+
+// A consumed-materialization qualification resume is allowed to cross the stale S08/S09/S12-S14
+// journal projection only after the *ordinary* S15 workflow has actually completed.  The
+// materialization receipt alone is not enough: a fresh process may still be queued at S15, and
+// forcing that process to S16 would hide an unreviewed boundary.  The supervisor's durable
+// lastProgressStage can briefly remain S14 while the S15 workflow has completed (before the
+// outer boundary persist), and after S16 it can advance beyond S15; the exact completion marker
+// is required for that latter shape so the projection cannot be revived by an unrelated stale
+// job.  Keep this projection narrow and read-only.  It proves the one-use materialization seal,
+// the no-egress dispatch summary, all three current qualification workflow units, and the current
+// independent S15 attestation.  The request file is deliberately not required here: consuming the
+// marker removes the transient frontier request, while the dispatch summary retains its exact
+// request hash and unit set.
+function consumedMaterializationS15Progress({root, episode, stage, dir, job} = {}) {
+  if (stage?.id !== "S15") return null;
+  const state = job?.state || {}, terminal = state.terminalRecovery || {}, terminalRecoveryProgress = state.terminalRecoveryProgress || {}, consumed = terminal.consumedMaterializationRecovery || {}, materialization = state.materializationRecovery || {};
+  const cursorRefreshRepair = state.status === "repair-required" && state.failure?.classification === "episode-repairable" &&
+    state.failure?.completedStage === "S15" && state.failure?.stage !== "S15" && /^cursor:refresh\b/i.test(String(state.failure?.message || ""));
+  const lastProgressStage = String(state.lastProgressStage || "").toUpperCase();
+  const lastProgressNumber = /^S\d{2}$/.test(lastProgressStage) ? Number(lastProgressStage.slice(1)) : NaN;
+  const postS15Completion = lastProgressNumber >= 16 && lastProgressNumber <= 30 &&
+    terminal.stage === "S15" &&
+    terminalRecoveryProgress?.stage === "S15" &&
+    Number.isFinite(Date.parse(terminalRecoveryProgress?.consumedMaterializationS15CompletedAt || ""));
+  if ((state.status !== "claimed" && !cursorRefreshRepair) || (state.failure != null && !cursorRefreshRepair) ||
+      (!["S14", "S15"].includes(lastProgressStage) && !postS15Completion) ||
+      terminal.stage !== "S15" || terminal.reason !== "bounded S15 consumed materialization ordinary resume" ||
+      materialization.stage !== "S14" || materialization.reviewPending !== false) return null;
+  const identityFields = ["recoveryId", "recoveryToken", "frontierDigest", "requestSha256", "batchHash"];
+  if (identityFields.some(field => !consumed[field] || String(consumed[field]) !== String(materialization[field])) ||
+      !/^[a-f0-9]{64}$/i.test(String(consumed.frontierDigest || "")) ||
+      !/^[a-f0-9]{64}$/i.test(String(consumed.requestSha256 || "")) ||
+      !/^[a-f0-9]{64}$/i.test(String(consumed.batchHash || "")) ||
+      !/^[a-f0-9]{64}$/i.test(String(consumed.dispatchSummarySha256 || materialization.dispatchSummarySha256 || ""))) return null;
+  const consumedAt = Date.parse(materialization.consumedAt || 0), updatedAt = Date.parse(state.updatedAt || state.heartbeatAt || 0);
+  if (!Number.isFinite(consumedAt) || !Number.isFinite(updatedAt) || updatedAt < consumedAt) return null;
+  try {
+    const summaryRelative = normal(materialization.dispatchSummaryPath || "");
+    if (!summaryRelative || summaryRelative.startsWith("../") || path.isAbsolute(summaryRelative)) return null;
+    const summaryFile = path.resolve(root, summaryRelative);
+    if (!fs.existsSync(summaryFile) || !fs.statSync(summaryFile).isFile() || sha(summaryFile) !== String(materialization.dispatchSummarySha256 || "").toLowerCase()) return null;
+    const summary = json(summaryFile);
+    if (summary?.schemaVersion !== 1 || summary?.kind !== "s15-materialization-followup-dispatch-summary-v1" ||
+        summary?.status !== "read-only-plan" || summary?.episode !== episode || summary?.jobId !== job.jobId ||
+        summary?.stage !== "S15" || summary?.batchHash !== consumed.batchHash || summary?.recoveryId !== consumed.recoveryId ||
+        summary?.recoveryToken !== consumed.recoveryToken || String(summary?.frontierDigest || "").toLowerCase() !== String(consumed.frontierDigest).toLowerCase() ||
+        String(summary?.materializationRequestSha256 || "").toLowerCase() !== String(consumed.requestSha256).toLowerCase() ||
+        (materialization.generationId != null && String(summary?.materializationGenerationId || "") !== String(materialization.generationId)) ||
+        summary?.transmissionOpened !== false || Number(summary?.providerCalls || 0) !== 0 || Number(summary?.networkRequests || 0) !== 0 ||
+        summary?.adaptiveWidening !== false || summary?.broadReplayForbidden !== true) return null;
+    const requestRelative = normal(summary.materializationRequestPath || "");
+    if (!requestRelative || requestRelative.startsWith("../") || path.isAbsolute(requestRelative)) return null;
+    const pairKeys = rows => {
+      const normalized = (Array.isArray(rows) ? rows : []).map(row => ({name: String(row?.name || ""), candidateId: String(row?.candidateId || "")}));
+      if (!normalized.length || normalized.some(row => !row.name || !row.candidateId)) return null;
+      const keys = normalized.map(row => `${row.name}\u0000${row.candidateId}`).sort();
+      return new Set(keys).size === keys.length ? keys : null;
+    };
+    const summaryPairKeys = pairKeys((summary.units || []).map(unit => ({name: unit?.allocationId, candidateId: unit?.candidateId})));
+    const materializationPairKeys = pairKeys(materialization.pairSet);
+    if (!summaryPairKeys || !materializationPairKeys || summaryPairKeys.join("\u0001") !== materializationPairKeys.join("\u0001")) return null;
+
+    const validator = mediaReviewValidator(root, episode, evidenceFor(stage, episode));
+    if (!validator.ok) return null;
+    const orderFile = path.join(dir, "work_orders.json");
+    if (!fs.existsSync(orderFile) || !fs.statSync(orderFile).isFile()) return null;
+    const store = json(orderFile), orders = Object.values(store?.orders || {});
+    const requiredSteps = ["draft-independent-media-review", "resolve-small-review-gaps", "verify-independent-media-review"];
+    const current = orders.filter(order => order?.episode === episode && order?.stage === "S15" && order?.type === "RUN_STAGE_WORKFLOW" &&
+      order?.status === "completed" && order?.inputs?.purpose === "qualification-ordinary-s15-resume" &&
+      order?.inputs?.jobId === job.jobId && order?.inputs?.recoveryId === consumed.recoveryId &&
+      String(order?.inputs?.frontierDigest || "").toLowerCase() === String(consumed.frontierDigest).toLowerCase() &&
+      order?.inputs?.batchHash === consumed.batchHash && /^s15-qualification-materialization-resume-[a-f0-9]{48}$/i.test(String(order?.inputs?.recoveryToken || "")) &&
+      requiredSteps.includes(String(order?.inputs?.stepId || "")));
+    const tokens = [...new Set(current.map(order => String(order.inputs.recoveryToken)))];
+    const token = tokens.find(value => requiredSteps.every(step => current.some(order => String(order.inputs.recoveryToken) === value && String(order.inputs.stepId) === step)));
+    if (!token) return null;
+    const evidence = evidenceFor(stage, episode).map(relative => {
+      const file = path.join(root, relative);
+      return {path: relative, exists: fs.existsSync(file), sha256: fs.existsSync(file) && fs.statSync(file).isFile() ? sha(file) : null};
+    });
+    const orderTimes = current.filter(order => String(order.inputs.recoveryToken) === token).map(order => Date.parse(order.updatedAt || order.createdAt || 0)).filter(Number.isFinite);
+    const eventTime = Math.max(updatedAt, consumedAt, ...orderTimes);
+    return {
+      stage: stage.stageRunnerName || stage.name,
+      event: "completed",
+      status: "completed",
+      episode,
+      updatedAt: new Date(eventTime).toISOString(),
+      evidence,
+      projectionSource: "active-supervisor-consumed-materialization-s15-progress",
+      jobId: job.jobId || path.basename(dir),
+      lastProgressStage: "S15",
+      terminalRecoveryStage: "S15",
+      terminalRecoveryReason: "bounded S15 consumed materialization ordinary resume",
+      consumedMaterializationBatchHash: consumed.batchHash,
+      ordinaryResumeRecoveryToken: token,
+      validator: validator.reason,
+    };
+  } catch { return null; }
+}
 const validators = Object.freeze({
   "media-census-current-v1": censusValidator,
   "aggregate-bridge-v1": aggregateBridgeValidator,
   "production-mode-startup-v1": productionModeStartupValidator,
   "preflight-startup-v1": preflightStartupValidator,
-  "intake-startup-v1": intakeStartupValidator,
+  "intake-startup-v1": validateIntakeStartupEvidence,
+  "intake-startup-v2": validateIntakeStartupEvidence,
+  "transcript-startup-v1": (root, episode, evidence) => validateTranscriptEvidence(root, episode, path.join(root, evidence[0])),
+  "briefing-startup-v1": (root, episode) => validateBriefingAcknowledgement(root, episode),
+  "library-review-current-v2": (root, episode, evidence) => validateLibraryReviewEvidence(root, episode, evidence[0]),
   "media-review-current-v1": mediaReviewValidator,
+  "composition-evidence-v2": (root, episode) => validateCompositionEvidence(root, episode),
+  "slice-audit-evidence-v2": (root, episode) => {
+    const slice = validateSliceEvidence(root, episode);
+    if (!slice.ok) return slice;
+    return validateAuditPassEvidence(root, episode);
+  },
 });
 function validateDeclared(root, stage, episode, legacy = false) {
   const validator = validators[stage.recoveryValidator];
@@ -475,6 +580,22 @@ function bindingsMatch(root, event) {
   return { ok: true, reason: "journal evidence hashes match" };
 }
 
+function scopedEvidenceBindingsMatch(root, event, episode, stage) {
+  if (!["composition-evidence-v2", "slice-audit-evidence-v2"].includes(stage?.recoveryValidator)) return bindingsMatch(root, event);
+  if (!Array.isArray(event?.evidence) || !event.evidence.length)
+    return { ok:false, reason:"journal completion has no bound evidence hashes", missing:true };
+  for (const proof of event.evidence) {
+    if (path.isAbsolute(String(proof?.path || ""))) return {ok:false, reason:`journal binding is malformed absolute evidence: ${proof.path}`};
+    if (proof?.bindingKind) {
+      const checked = validateJournalProof(root, episode, proof, hashPath);
+      if (!checked.ok) return checked;
+    } else {
+      const ordinary = bindingsMatch(root, {evidence:[proof]});
+      if (!ordinary.ok) return ordinary;
+    }
+  }
+  return {ok:true, reason:"journal evidence hashes and scoped semantic receipts match"};
+}
 function validateDownstreamCandidateEnrichment(root, episode, stage, identityStage) {
   try {
     const candidateRel = evidenceFor(stage, episode)[0], shortlistRel = evidenceFor(identityStage, episode)[0];
@@ -630,7 +751,7 @@ export function resolveRecovery({
           : RecoveryState.RUNNING;
       reason = active.note || active.error || "active journal run";
     } else if (event?.event === "completed") {
-      const binding = bindingsMatch(root, event);
+      const binding = scopedEvidenceBindingsMatch(root, event, episode, stage);
       validator = stage.recoveryValidator
         ? validateDeclared(root, stage, episode, binding.missing)
         : null;
@@ -750,6 +871,14 @@ export function resolveRecovery({
       }
     }
   }
+  // The consumed-materialization S15 projection is a separately validated, one-use bridge. It
+  // deliberately crosses stale S14 history without rewriting that diagnostic row. Treat only
+  // the projected S15 prerequisite as satisfied for downstream stages; leave S15's own state
+  // stale so the ordinary historical rows remain truthful and the bridge cannot authorize an
+  // unrelated or forged dependency.
+  const consumedMaterializationS15Projection = row =>
+    row?.id === "S15" && row?.event?.projectionSource === "active-supervisor-consumed-materialization-s15-progress";
+  const hasConsumedMaterializationS15Projection = rows.some(consumedMaterializationS15Projection);
   for (const row of rows)
     if (row.state === RecoveryState.COMPLETED_VALID) {
       const stage = (map.stages || []).find((x) => x.id === row.id);
@@ -759,8 +888,10 @@ export function resolveRecovery({
         .find(
           (id) => {
             const required = (map.stages || []).find((x) => x.id === id);
+            const consumedProjectionSatisfiesS15 = hasConsumedMaterializationS15Projection && id === "S15" && required?.id === "S15";
             return (
               required?.recoveryExcluded !== true &&
+              !consumedProjectionSatisfiesS15 &&
               rows.find((x) => x.id === id)?.state !==
                 RecoveryState.COMPLETED_VALID
             );
@@ -842,6 +973,39 @@ export function resolveRecovery({
         reason: "authoritative targeted source-refresh artifact progress projected over stale journal rows",
         projectionSource: projectedProgress.event.projectionSource,
       };
+      episodeEvidenceValid = true;
+    }
+  }
+  // A consumed-materialization qualification resume is the other narrowly scoped bridge that
+  // may cross stale pre-S15 journal hashes. Its progress event already proves the exact current
+  // S15 workflow and attestation; project only the immediately following S16 boundary and only
+  // while S16 itself is not valid. Generic stale rows remain visible in `stages` and are never
+  // treated as permission to skip an unproven stage.
+  const consumedMaterializationProgressIndex = rows.findIndex(row =>
+    row.id === "S15" &&
+    row.event?.event === "completed" &&
+    row.event?.projectionSource === "active-supervisor-consumed-materialization-s15-progress" &&
+    row.event?.lastProgressStage === "S15" &&
+    row.event?.terminalRecoveryReason === "bounded S15 consumed materialization ordinary resume"
+  );
+  if (consumedMaterializationProgressIndex >= 0) {
+    const projectedProgress = rows[consumedMaterializationProgressIndex], next = rows[consumedMaterializationProgressIndex + 1], currentIndex = first ? rows.findIndex(row => row.id === first.id) : rows.length;
+    if (next && next.id === "S16" && (currentIndex < 0 || currentIndex <= consumedMaterializationProgressIndex)) {
+      if (next.state === RecoveryState.COMPLETED_VALID) {
+        // S16 has its own current hash-bound completion. Ignore only the stale rows before the
+        // consumed bridge and continue the ordered frontier from the first unresolved successor.
+        const successorIndex = rows.findIndex((row, index) => index > consumedMaterializationProgressIndex + 1 && row.state !== RecoveryState.COMPLETED_VALID);
+        first = successorIndex >= 0 ? rows[successorIndex] : null;
+        last = successorIndex >= 0 ? rows[successorIndex - 1] || next : rows.at(-1) || next;
+      } else {
+        first = next;
+        last = {
+          ...projectedProgress,
+          state: RecoveryState.COMPLETED_VALID,
+          reason: "authoritative consumed-materialization S15 progress projected over stale journal rows",
+          projectionSource: projectedProgress.event.projectionSource,
+        };
+      }
       episodeEvidenceValid = true;
     }
   }

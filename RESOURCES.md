@@ -16,7 +16,7 @@ record; nothing without provenance reaches a composition (audit-enforced).
 | **Internet Archive** | `npm run archive -- "q" [--collection prelinger]` | `IA_ACCESS_KEY`/`IA_SECRET_KEY` (S3-style; reads work keyless, keys buy rate headroom) | PD newsreels, broadcasts, gov film, old radio | history, true-crime, documentary (Tier 4c) |
 | **Library of Congress** | `npm run archive -- "q" --loc` | keyless | primary-source photos/film/docs | history, true-crime |
 | **NASA Image & Video Library** | `npm run nasa -- "q"` | keyless | PD space/earth/weather/launches | science, nature, explainer |
-| **Freesound** | `npm run sfx -- "q"` | `FREESOUND_API_KEY` (token auth) | CC0/CC-BY SFX, foley, ambience | all — grows `assets/sfx` per channel SFX character |
+| **Freesound** | `npm run history:candidates` when the current media plan routes an SFX beat to Freesound (no standalone `sfx` command) | `FREESOUND_API_KEY` (token auth) | CC0/CC-BY SFX, foley, ambience | all — grows `assets/sfx` per channel SFX character |
 | Unsplash | (pending — wire into stock) | `UNSPLASH_ACCESS_KEY=PENDING` | photos | all |
 | NanoBanana Pro | prompt .md flow (master §7 Tier 5) | user-generated | AI cutouts/plates | gap-fill only, after stock |
 | **Klipy** | direct REST (no tool yet) | `KLIPY_API_KEY` in URL path: `api.klipy.com/api/v1/<KEY>/gifs/search?q=` | GIFs/stickers/memes/10s clips | NOT for senior channels; future meme/reaction/commentary channels. Free tier ~100 req/hr. Verified working 2026-07-12. Docs: docs.klipy.com |

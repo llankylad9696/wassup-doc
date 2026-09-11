@@ -173,6 +173,18 @@ export function isImageReviewMedia(media = []) {
   return Array.isArray(media) && media.length > 0 && media.every(item => /^image\/(?:jpeg|png|webp|gif)$/i.test(String(item?.mimeType || "")));
 }
 
+function omniRouteProviderDocumentationCurrent(inventory, at = Date.now()) {
+  const docs = inventory?.providerDocumentation;
+  if (!docs || docs.stale === true) return false;
+  const retrievedAt = Date.parse(String(docs.retrievedAt || ""));
+  const staleAfterMs = Number(docs.staleAfterSeconds || 0) * 1000;
+  return Number.isFinite(retrievedAt)
+    && retrievedAt <= at
+    && Number.isFinite(staleAfterMs)
+    && staleAfterMs > 0
+    && retrievedAt + staleAfterMs >= at;
+}
+
 /**
  * Project read-only OmniRoute free discovery into an executable image lane only after every
  * authority seam is already present. Discovery alone never opens a route: the inventory must be
@@ -182,9 +194,10 @@ export function isImageReviewMedia(media = []) {
 export function eligibleOmniRouteFreeImageLanes(root = process.cwd(), {
   gatewayStatus = null,
   contract = "s15-image-semantic-v1",
+  nowMs = Date.now(),
 } = {}) {
   const inventory = readJson(path.join(root, OMNIROUTE_FREE_INVENTORY_FILE), null);
-  if (!inventory || inventory.schemaVersion !== 2 || inventory.transmissionOpened !== true || inventory.routingMutation === true || inventory.health?.status !== "healthy") return [];
+  if (!inventory || inventory.schemaVersion !== 2 || inventory.transmissionOpened !== true || inventory.routingMutation === true || inventory.health?.status !== "healthy" || !omniRouteProviderDocumentationCurrent(inventory, nowMs)) return [];
   const selectedModel = String(gatewayStatus?.row?.selectedModel || "").trim();
   if (!selectedModel) return [];
   return (Array.isArray(inventory.freeCandidates) ? inventory.freeCandidates : [])

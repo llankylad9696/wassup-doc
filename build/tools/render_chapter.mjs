@@ -8,13 +8,16 @@
 //   node build/tools/render_chapter.mjs videos/EP018/chapters --all   (skips chapters already
 //                                                                      marked DONE in state)
 import fs from "node:fs";
+import crypto from "node:crypto";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { requireHandoffOrDeclare } from "./lib/handoff_guard.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
-import {chapterFingerprint,sha256File as sha256} from "./lib/render_fingerprint.mjs";
+import {chapterFingerprint,renderContractFingerprint,sha256File as sha256} from "./lib/render_fingerprint.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
+import { resolveMediaTool } from "./lib/media_tool_resolver.mjs";
+import { runPinnedHyperframesCli } from "./lib/hyperframes_cli.mjs";
 verifyGateIntegrity("render_chapter.mjs");
 
 const ROOT = process.cwd();
@@ -53,41 +56,52 @@ if (all && !fs.existsSync(target)) { console.error(`usage error: ${target} not f
   }
 }
 
-// BUG FIX (2026-07-20, same root cause and fix as audit_all.mjs's run()): spawnSync(executable,
-// args, {shell:false}) throws EINVAL for .cmd/.bat shims on Windows -- Node cannot exec a batch
-// file directly without a shell. Every `hyperframes check <chapter>` call here (cmd==="npx", the
-// only caller) was spawn-failing instantly with r.status===null and zero stdout, which this
-// function's caller then reported as a bare unexplained "HARD STOP: hyperframes check FAILED"
-// with no diagnostic output -- confirmed via EP001's RUN_LOG (0.8s, no check output at all,
-// despite the SAME chapters passing this exact check cleanly seconds earlier inside AUDIT).
-// shell:true is required for the .cmd shim, but shell:true with an args array is itself unsafe/
-// unquoted (Node's own DEP0190 warning) -- build a single, manually-quoted command-line string
-// instead so a path containing a space (e.g. "TQP hyper") still parses as one argument.
-// Quote EVERY argument, not only the ones containing whitespace: cmd.exe also acts on & | ^ ( ) ; ,
-// so an unquoted chapter path holding one of those would be parsed as a command separator rather
-// than as part of the path. A literal double quote cannot be neutralised inside a cmd string at
-// all, so refuse instead of shipping a half-escaped command line.
-const quoteShellArg = (s) => {
-  const value = String(s);
-  if (value.includes('"')) throw new Error(`refusing to shell-quote an argument containing a double quote: ${value}`);
-  return `"${value}"`;
-};
 const sh = (cmd, cmdArgs, opts = {}) => {
-  const isNpxShim = cmd === "npx" && process.platform === "win32";
-  const executable = cmd === "node" ? process.execPath : isNpxShim ? "npx.cmd" : cmd;
-  return isNpxShim
-    ? spawnSync([executable, ...cmdArgs].map(quoteShellArg).join(" "), { shell: true, encoding: "utf8", ...opts })
-    : spawnSync(executable, cmdArgs, { shell: false, encoding: "utf8", ...opts });
+  const executable = cmd === "node" ? process.execPath : cmd;
+  return spawnSync(executable, cmdArgs, { shell: false, encoding: "utf8", ...opts });
 };
+
+// S25 qualification must not depend on npm/npx shim discovery. Detached worktrees junction their
+// project node_modules to the protected canonical install; Windows npx.cmd can derive a detached
+// cwd prefix and look for a non-existent workspace-local node_modules/npm even while the pinned
+// HyperFrames package is valid. The helper resolves that package pin directly and grants no
+// package-install/network path.
+const hyperframes = (cmdArgs, opts = {}) => runPinnedHyperframesCli(cmdArgs, { root: ROOT, options: opts });
 const state = (kind, subject, status, note = "") =>
   sh("node", [path.join(here, "state.mjs"), kind, subject, "--status", status,
     ...(note ? ["--note", note] : []), ...(status === "done" ? ["--auto"] : [])], { stdio: "pipe",
     env: { ...process.env, PIPELINE_INTERNAL_CALL: "1" } });
 
+let FFMPEG,FFPROBE;
+try{FFMPEG=resolveMediaTool("ffmpeg");FFPROBE=resolveMediaTool("ffprobe");}
+catch(e){console.error(`HARD STOP: media tool resolution failed (${e.message})`);process.exit(2);}
+const MEDIA_TOOL_PATH=[path.dirname(FFMPEG.path),path.dirname(FFPROBE.path),process.env.PATH||""].filter(Boolean).join(path.delimiter);
+const MEDIA_TOOL_ENV={...process.env,PATH:MEDIA_TOOL_PATH,FFMPEG_PATH:FFMPEG.path,FFPROBE_PATH:FFPROBE.path};
+const ffmpegVersionResult=sh(FFMPEG.path,["-version"],{stdio:"pipe"});
+if(ffmpegVersionResult.status!==0){
+  console.error(`HARD STOP: FFmpeg identity cannot be resolved for render cache safety (${ffmpegVersionResult.stderr||ffmpegVersionResult.error?.message||ffmpegVersionResult.status})`);
+  process.exit(2);
+}
+const FFMPEG_VERSION_SHA256=crypto.createHash("sha256").update(String(ffmpegVersionResult.stdout||"").replaceAll("\r\n","\n")).digest("hex");
+
 // checklist keys are EPISODE-SCOPED (EpXXX/chId) — chapter names recur across episodes
 // (every episode has a ch0_intro); an unscoped DONE from a past episode must never skip
 // a new episode's render.
 const epOf = (chDir) => path.basename(path.dirname(path.dirname(chDir)));
+
+function chapterRenderSettings(chDir){
+  const chId=path.basename(chDir),manifestPath=path.join(path.dirname(chDir),"manifest.json");
+  const expected=JSON.parse(fs.readFileSync(manifestPath,"utf8")).find(c=>c.id===chId)?.dur??null;
+  if(!Number.isFinite(expected)||expected<=0)throw new Error(`${manifestPath} has no valid expected duration for ${chId}`);
+  const fpsMatch=fs.readFileSync(path.join(chDir,"index.html"),"utf8").match(/data-fps="(\d+)"/);
+  const fps=Number(fpsMatch?fpsMatch[1]:25);
+  if(!Number.isInteger(fps)||fps<1||fps>120)throw new Error(`${chId} has invalid render fps ${fps}`);
+  const validQualities=new Set(["draft","standard","high"]);
+  if(process.env.RENDER_QUALITY&&!validQualities.has(process.env.RENDER_QUALITY))throw new Error(`invalid RENDER_QUALITY: ${process.env.RENDER_QUALITY}`);
+  const quality=process.env.RENDER_QUALITY||(expected>130?"standard":"high");
+  const renderContract={schemaVersion:1,format:"mp4",quality,fps,accelerator:"gpu",ffmpegVersionSha256:FFMPEG_VERSION_SHA256};
+  return {expected,fps,quality,renderContract,renderContractSha256:renderContractFingerprint(renderContract)};
+}
 
 // CLI contract (0.7.26, verified empirically): the render DIR must itself contain
 // index.html (-c does NOT waive that), so each chapter dir is its own render root.
@@ -119,18 +133,14 @@ function renderOne(chDir) {
   const chId = path.basename(chDir);
   const key = `${epOf(chDir)}/${chId}`;
   const manifestPath = path.join(path.dirname(chDir), "manifest.json");
-  let expected = null;
-  try { expected = JSON.parse(fs.readFileSync(manifestPath, "utf8")).find(c => c.id === chId)?.dur ?? null; }
+  let settings = null;
+  try { settings = chapterRenderSettings(chDir); }
   catch (e) {
     console.error(`HARD STOP: ${manifestPath} is unreadable — render duration cannot be verified (${e.message})`);
     state("render", key, "fail", "chapter manifest unreadable");
     process.exit(1);
   }
-  if (!Number.isFinite(expected) || expected <= 0) {
-    console.error(`HARD STOP: ${manifestPath} has no valid expected duration for ${chId}`);
-    state("render", key, "fail", "chapter manifest missing duration");
-    process.exit(1);
-  }
+  const {expected,fps,quality,renderContract,renderContractSha256}=settings;
   // GATE: verify the slice file exists and is not the full unsliced source (slice missing)
   const inputVid = path.join(chDir, SLICE_BASENAME);
   if (!fs.existsSync(inputVid)) {
@@ -139,7 +149,7 @@ function renderOne(chDir) {
     process.exit(1);
   }
   if (expected != null) {
-    const ivR = sh("ffprobe", ["-v","error","-show_entries","format=duration","-of","csv=p=0", inputVid], { stdio: "pipe" });
+    const ivR = sh(FFPROBE.path, ["-v","error","-show_entries","format=duration","-of","csv=p=0", inputVid], { stdio: "pipe" });
     const ivDur = parseFloat(ivR.stdout || "0");
     if(ivR.status!==0||!Number.isFinite(ivDur)||ivDur<=0){console.error(`HARD STOP: ${chId}/${SLICE_BASENAME} cannot be probed`);state("render",key,"fail",`${SLICE_BASENAME} unprobeable`);process.exit(1);}
     if (Number.isFinite(ivDur) && ivDur > expected + 30) {
@@ -151,9 +161,6 @@ function renderOne(chDir) {
 
   state("render", key, "start");
   ensureChapterJunctions(chDir);
-  const idx = path.join(chDir, "index.html");
-  const fpsM = fs.readFileSync(idx, "utf8").match(/data-fps="(\d+)"/);
-  const fps = fpsM ? fpsM[1] : "25";
   const out = path.join(chDir, "render.mp4");
   // Quality selection (EP018 debug log, Issue 4): HyperFrames has a hardcoded 10-min ffmpeg
   // encode timeout; at "high" this machine encodes ~5-7fps, so chapters >130s time out
@@ -166,27 +173,22 @@ function renderOne(chDir) {
   // Proven Ep005: ch2_physio (499s) rendered at --quality high with it set to 3600000.)
   // Valid CLI tiers are draft|standard|high ("medium" is NOT accepted — the EP018 debug
   // log used the word loosely; the streaming-encode tier is "standard").
-  const autoQ = (expected ?? 999) > 130 ? "standard" : "high";
-  const validQualities = new Set(["draft", "standard", "high"]);
-  const quality = validQualities.has(process.env.RENDER_QUALITY) ? process.env.RENDER_QUALITY : autoQ;
   // Belt-and-braces: scale the encode timeout to 5× expected duration (floor 600s) so even
   // an explicit RENDER_QUALITY=high on a long chapter cannot hit the 10-min default kill.
   const encTimeout = process.env.FFMPEG_ENCODE_TIMEOUT_MS ||
     String(Math.max(900000, Math.round((expected || 600) * 5000)));
   console.log(`\n━━━ render ${chId} (--quality ${quality}, ${fps}fps, encTimeout=${encTimeout}ms) ━━━`);
-  // Uses the same sh() helper as the check step above (same EINVAL fix) rather than a second
-  // inline spawnSync -- this call would otherwise hit the identical Windows .cmd-shim crash.
-  const r = sh("npx", ["hyperframes", "render", chDir,
-    "-o", out, "--format", "mp4", "--quality", quality, "--fps", fps, "--gpu"],
+  const r = hyperframes(["render", chDir,
+    "-o", out, "--format", "mp4", "--quality", quality, "--fps", String(fps), "--gpu"],
     { stdio: "inherit", cwd: ROOT,
-      env: { ...process.env, FFMPEG_ENCODE_TIMEOUT_MS: encTimeout } });
+      env: { ...MEDIA_TOOL_ENV, FFMPEG_ENCODE_TIMEOUT_MS: encTimeout } });
   if (r.status !== 0 || !fs.existsSync(out)) {
     state("render", key, "fail", `exit=${r.status} output=${fs.existsSync(out) ? "present" : "MISSING"}`);
     console.error(`✘ ${chId} render FAILED`);
     return false;
   }
   const size = fs.statSync(out).size;
-  const dur = parseFloat(sh("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out]).stdout || "0");
+  const dur = parseFloat(sh(FFPROBE.path, ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out]).stdout || "0");
   const durOk = expected == null || Math.abs(dur - expected) <= 0.5;
   const minSize = Math.max(200_000, (expected || dur || 1) * 30_000); // ~30KB/s floor catches empty/black encodes
   if (size < minSize || !dur || !durOk) {
@@ -194,9 +196,9 @@ function renderOne(chDir) {
     console.error(`✘ ${chId} verification FAILED (size=${size}, dur=${dur.toFixed(2)}s vs ${expected}s)`);
     return false;
   }
-  const provenancePath=path.join(chDir,"render_provenance.json"),inputFingerprint=chapterFingerprint(ROOT,chDir);
+  const provenancePath=path.join(chDir,"render_provenance.json"),inputFingerprint=chapterFingerprint(ROOT,chDir,renderContract);
   if(!inputFingerprint){state("render",key,"fail","could not fingerprint render inputs");return false;}
-  const provenance={schemaVersion:1,episode:epOf(chDir).toUpperCase(),chapter:chId,renderedAt:new Date().toISOString(),inputFingerprint,outputSha256:sha256(out),bytes:size,durationSeconds:dur,quality,fps:Number(fps)};
+  const provenance={schemaVersion:2,episode:epOf(chDir).toUpperCase(),chapter:chId,renderedAt:new Date().toISOString(),inputFingerprint,renderContract,renderContractSha256,outputSha256:sha256(out),bytes:size,durationSeconds:dur,quality,fps:Number(fps)};
   const provenanceTemp=`${provenancePath}.${process.pid}.tmp`;fs.writeFileSync(provenanceTemp,`${JSON.stringify(provenance,null,2)}\n`,{flag:"wx"});fs.renameSync(provenanceTemp,provenancePath);
   state("render", key, "done", `${(size / 1e6).toFixed(0)}MB ${dur.toFixed(1)}s ${path.basename(out)}`);
   console.log(`✔ ${chId} rendered + verified (${dur.toFixed(1)}s, ${(size / 1e6).toFixed(0)}MB)`);
@@ -227,7 +229,12 @@ if (all) {
     const provenancePath=path.join(target,d,"render_provenance.json");
     if (!fs.existsSync(outPath)||!fs.existsSync(provenancePath)) return true;
     let provenance=null,currentFingerprint=null;
-    try{provenance=JSON.parse(fs.readFileSync(provenancePath,"utf8"));currentFingerprint=chapterFingerprint(ROOT,path.join(target,d));}catch{return true;}
+    try{
+      const settings=chapterRenderSettings(path.join(target,d));
+      provenance=JSON.parse(fs.readFileSync(provenancePath,"utf8"));
+      currentFingerprint=chapterFingerprint(ROOT,path.join(target,d),settings.renderContract);
+      if(provenance.schemaVersion!==2||provenance.renderContractSha256!==settings.renderContractSha256)throw new Error("legacy or mismatched render contract");
+    }catch{return true;}
     if(!currentFingerprint||provenance.inputFingerprint!==currentFingerprint||provenance.outputSha256!==sha256(outPath)){stale.push(d);return true;}
     return false;
   }).map(d => path.join(target, d));
@@ -259,7 +266,7 @@ for (const d of dirs) {
   state("step", `hyperframes ${label} ${epGuess}/${chId}`, "start");
   // capture (not inherit) so contrast lines can be scanned; still printed below so the
   // live terminal view is unchanged for the user watching locally.
-  const r = sh("npx", ["hyperframes", "check", d], { stdio: "pipe" });
+  const r = hyperframes(["check", d], { stdio: "pipe" });
   process.stdout.write(r.stdout || "");
   process.stderr.write(r.stderr || "");
   let hardFail = r.status !== 0;

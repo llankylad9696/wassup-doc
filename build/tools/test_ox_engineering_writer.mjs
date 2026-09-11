@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { parseOxWriterProposal, runOxCanonicalRepair } from "./lib/ox_engineering_writer.mjs";
+import { OX_WRITER_LEASE_TIMEOUT_MS, oxWriterLeasePath, parseOxWriterProposal, runOxCanonicalRepair } from "./lib/ox_engineering_writer.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "ox-writer-"));
 fs.mkdirSync(path.join(root, "build/config"), {recursive: true});
@@ -14,6 +14,10 @@ const file = "build/config/sample.json";
 const runGit = (_root, args) => args[0] === "status" ? "" : "";
 const authorityCheck = ({actor}) => assert.equal(actor, "agent");
 const commit = async ({files, model, hardcoded}) => ({commit: "0123456789012345678901234567890123456789", clean: true, files, model, hardcoded});
+const writerLease = oxWriterLeasePath(root);
+assert.equal(path.relative(root, writerLease).startsWith(".."), true, "engineering writer lease must live outside production/source namespaces");
+fs.mkdirSync(writerLease, {recursive:true});
+fs.writeFileSync(path.join(writerLease, "owner.json"), JSON.stringify({schemaVersion:1,instanceId:"crashed-writer",pid:999999,root,acquiredAt:new Date(0).toISOString(),heartbeatAt:new Date(Date.now()-OX_WRITER_LEASE_TIMEOUT_MS-1000).toISOString()}));
 
 const parsed = parseOxWriterProposal("{\"rationale\":\"bounded\",\"edits\":[{\"path\":\"build/config/sample.json\",\"content\":\"{\\\"after\\\":true}\\n\"}]}", [file]);
 assert.equal(parsed.edits[0].path, file);
@@ -35,7 +39,8 @@ assert.equal(success.model, "opencode-go/ox-alpha-free");
 assert.deepEqual(success.changed, [file]);
 assert.equal(fs.readFileSync(path.join(root, file), "utf8"), "{\"after\":true}\n");
 assert.equal(fs.readFileSync(path.join(root, "build/runtime/evidence.json"), "utf8"), "{\"immutable\":true}\n");
-assert(!fs.existsSync(path.join(root, "build/runtime/ox_engineering_writer.lock")), "writer lock must be removed after completion");
+assert(!fs.existsSync(path.join(root, "build/runtime/ox_engineering_writer.lock")), "writer lease must never occupy protected runtime state");
+assert(!fs.existsSync(writerLease), "crashed/stale external engineering lease is reclaimed and released");
 
 fs.writeFileSync(path.join(root, file), "{\"after\":true}\n");
 const beforeRollback = fs.readFileSync(path.join(root, file), "utf8");
@@ -52,4 +57,4 @@ await assert.rejects(() => runOxCanonicalRepair({
   validate: async () => ({ok:true}),
 }), /pre-existing dirty declared source file/, "dirty canonical source must fail closed");
 
-console.log("test_ox_engineering_writer: PASS (Ox model identity, source allowlist, delegated actor, runtime immutability, atomic rollback, canonical commit boundary)");
+console.log("test_ox_engineering_writer: PASS (Ox model identity, external crash-reclaiming writer lease, source allowlist, delegated actor, runtime immutability, atomic rollback, canonical commit boundary)");

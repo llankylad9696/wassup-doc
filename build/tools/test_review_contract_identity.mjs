@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import assert from "node:assert/strict";
+import { validate as validateJsonSchema } from "./lib/schema_check.mjs";
 
 import {
   buildReviewAdmissibilityManifest,
@@ -200,6 +201,30 @@ check("video schema carries action fields and candidate duration bound", () => {
   assert.equal(schema.properties.actionVisibleFrom.maximum, 12.75);
   assert.equal(schema.properties.actionVisibleUntil.maximum, 12.75);
   assert.equal(schema.properties.actionVisibleFrom.minimum, 0);
+});
+
+check("contextual video schema permits explicit null windows but required action does not", () => {
+  const videoCandidate = {...baseCandidate, mediaType: "video", duration: 12.5};
+  const contextual = buildReviewResponseJsonSchema({
+    requirements: {...baseRequirements, mediaType: "video", actionRequirement: {...baseRequirements.actionRequirement, mode: "contextual"}},
+    candidate: videoCandidate,
+  });
+  assert.deepEqual(contextual.properties.actionVisibleFrom.type, ["number", "null"]);
+  assert.deepEqual(contextual.properties.actionVisibleUntil.type, ["number", "null"]);
+  const required = buildReviewResponseJsonSchema({
+    requirements: {...baseRequirements, mediaType: "video", actionRequirement: {...baseRequirements.actionRequirement, mode: "required"}},
+    candidate: videoCandidate,
+  });
+  assert.equal(required.properties.actionVisibleFrom.type, "number");
+  assert.equal(required.properties.actionVisibleUntil.type, "number");
+  assert.equal(validateJsonSchema(null, contextual.properties.actionVisibleFrom).length, 0);
+  assert.ok(validateJsonSchema(null, required.properties.actionVisibleFrom).length > 0);
+  const unknown = buildReviewResponseJsonSchema({
+    requirements: {...baseRequirements, mediaType: "video", actionRequirement: {...baseRequirements.actionRequirement, mode: "bogus"}},
+    candidate: videoCandidate,
+  });
+  assert.equal(unknown.properties.actionVisibleFrom.type, "number", "unknown action modes must fail closed as action-required");
+  assert.ok(validateJsonSchema(null, unknown.properties.actionVisibleFrom).length > 0);
 });
 
 check("audio schema carries audition and audible-window fields", () => {

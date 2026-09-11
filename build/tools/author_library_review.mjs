@@ -16,7 +16,11 @@
 // it never invents an "owned-selected" pick).
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { episodeFrom } from "./lib/stage_journal.mjs";
+import { requireActingAgent } from "./lib/agent_identity.mjs";
+import { libraryReviewContractSha256, reviewProvenance } from "./lib/library_review_integrity.mjs";
+import { atomicWriteJson } from "./lib/atomic_output.mjs";
 
 const ROOT = process.cwd();
 const EPISODE = episodeFrom(ROOT, process.argv.find(arg => /^EP\d{3}$/i.test(arg)) || process.env.EPISODE_ID || "");
@@ -26,6 +30,10 @@ const REVIEW_ROOT = path.join(ROOT, "assets", "history", "_review");
 const PLAN = path.join(ROOT, "build", "media_plan.json");
 const INVENTORY = path.join(REVIEW_ROOT, "library_inventory.json");
 const OUT = path.join(REVIEW_ROOT, "library_review.json");
+const runId=String(process.env.STAGE_RUN_ID||"").trim();
+if(!runId)throw new Error("owned-library review author must run through stage_runner");
+const authorAgent=requireActingAgent(process.env,{allowUser:false});
+const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 
 const plan = JSON.parse(fs.readFileSync(PLAN, "utf8"));
 // The EPISODE argument used to be validated and then never used again -- build/media_plan.json is
@@ -69,6 +77,7 @@ for (const item of ownedItems) {
       // miss should state which one it is, with counts.
       reason: buildMissReason(item, record, inventory),
       reviewedCandidates: [],
+      reviewProvenance: reviewProvenance({kind:"deterministic-zero-candidate",agent:authorAgent,runId}),
     };
   } else {
     // Real candidates exist: this tool never auto-selects them. Leave for manual review.
@@ -108,11 +117,20 @@ const mergedItems = priorIsStale ? { ...existingItems, ...items } : { ...items, 
 if (priorIsStale && Object.keys(existingItems).length) console.error(`AUTHOR LIBRARY REVIEW: prior library_review.json was authored for batch ${priorBatchHash ?? "(none)"} but the inventory is batch ${inventory.batchHash} -- regenerating this tool's documented-miss verdicts over the stale ones.`);
 
 const document = {
-  schemaVersion: 1,
+  schemaVersion: 2,
+  episode: plan.episode,
+  plan: path.relative(ROOT,PLAN),
+  planSha256: sha(PLAN),
+  inventory: path.relative(ROOT,INVENTORY),
+  inventorySha256: sha(INVENTORY),
   batchHash: inventory.batchHash,
-  reviewerRole: "independent-media-critic",
+  reviewContractSha256: libraryReviewContractSha256({episode:plan.episode,planSha256:sha(PLAN),inventorySha256:sha(INVENTORY),inventoryBatchHash:inventory.batchHash}),
+  authorAgent,
+  authorRunId: runId,
+  authorRole: "review-draft-author",
+  authoredAt: new Date().toISOString(),
   items: mergedItems,
 };
 fs.mkdirSync(REVIEW_ROOT, { recursive: true });
-fs.writeFileSync(OUT, `${JSON.stringify(document, null, 2)}\n`, "utf8");
+atomicWriteJson(OUT,document);
 console.log(`OWNED LIBRARY REVIEW AUTHORED: ${Object.keys(items).length} documented-miss verdicts -> ${path.relative(ROOT, OUT)}`);

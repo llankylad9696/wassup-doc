@@ -1,9 +1,14 @@
 # After Autonomy V1 — deferred scope
 
-Standing north star, recorded 2026-08-07. **Nothing here is in flight.** It exists so that scope
-stops expanding faster than the system stabilises, and so the current work does not foreclose it.
+Standing north star, recorded 2026-08-07. Most optional work here remains deferred so scope stops
+expanding faster than the system stabilises. User direction on 2026-09-02 explicitly activated the
+smallest operator UI, reusable ProfilePack canary/mechanism contract and channel performance-learning loop
+as mandatory whole-goal end-state work; their truth/activation boundaries are tracked in
+`build/audit/production_readiness_registry.json`. That exception does not activate the rest of this
+roadmap.
 
-Nothing in this file may be started until all of the following have passed:
+Except for those explicitly user-activated whole-goal items, nothing else in this file may be started
+until all of the following have passed:
 
     autonomous completion
     cross-context portability
@@ -192,9 +197,11 @@ this, and it must not be dropped for being verbose.
 
 ## Explicitly deferred capability work
 
-UI, EditGraph, LanceDB, OR-Tools sequence optimisation, SAM 2, Depth Anything (Small only — the
-larger variants are CC-BY-NC and unusable on a monetised channel), PaddleOCR, C2PA, the
-analytics-learning loop, advanced research connectors, OpenTelemetry.
+EditGraph, LanceDB, OR-Tools sequence optimisation, SAM 2, Depth Anything (Small only — the larger
+variants are CC-BY-NC and unusable on a monetised channel), PaddleOCR, C2PA, advanced research
+connectors, OpenTelemetry. The operator UI and channel analytics-learning loop were removed from
+this deferred list only by the explicit 2026-09-02 whole-goal requirement; neither is production-
+proven merely because its contract is implemented/tested.
 
 Each still passes the Phase 7.0 adoption gate if and when it is picked up, and anything duplicating
 existing capability without measured improvement is rejected.

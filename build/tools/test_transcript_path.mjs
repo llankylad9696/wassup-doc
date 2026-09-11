@@ -139,6 +139,15 @@ check("an explicit path that does not exist throws instead of silently falling b
   );
 });
 
+check("author_render_input consumes the resolver's path field, not its metadata object", () => {
+  const source = fs.readFileSync(path.join(process.cwd(), "build/tools/author_render_input.mjs"), "utf8");
+  assert.match(
+    source,
+    /transcript:\s*resolveTranscript\([^\n]+\)\.path/,
+    "author_render_input must dereference resolveTranscript(...).path before passing the transcript into filesystem/path APIs",
+  );
+});
+
 // 7. REPO SCAN. No consumer may reconstruct the dead literal again.
 check("no tool constructs the legacy transcript filename any more", () => {
   const repoRoot = process.cwd();

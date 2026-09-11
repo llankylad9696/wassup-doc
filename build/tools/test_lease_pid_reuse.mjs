@@ -10,8 +10,11 @@ fs.mkdirSync(path.join(root,"production"),{recursive:true});
 fs.copyFileSync(path.join(process.cwd(),"production","SUPERVISOR_POLICY.json"),path.join(root,"production","SUPERVISOR_POLICY.json"));
 const dir=path.join(root,"production","jobs","job-reclaimed"); fs.mkdirSync(path.join(dir,".supervisor-lease"),{recursive:true});
 fs.writeFileSync(path.join(dir,"job.json"),JSON.stringify({jobId:"job-reclaimed",episode:syntheticEpisode,state:{status:"failed-nonretryable",failure:{stage:"S09"}}}));
-fs.writeFileSync(path.join(dir,".supervisor-lease","owner.json"),JSON.stringify({instanceId:"old",pid:process.pid,heartbeatAt:new Date(0).toISOString(),reclaimed:true}));
+fs.writeFileSync(path.join(dir,".supervisor-lease","owner.json"),JSON.stringify({instanceId:"old",pid:process.pid,heartbeatAt:new Date(0).toISOString()}));
 const supervisor=new AutopilotSupervisor({root,instanceId:"new",processId:process.pid,isProcessAlive:()=>true,now:()=>Date.now()});
+assert.equal(supervisor.acquireLease(dir,null,{leaseTimeoutSeconds:1}),true,"an expired heartbeat cannot be kept live by PID reuse");
+assert.equal(JSON.parse(fs.readFileSync(path.join(dir,".supervisor-lease","owner.json"))).instanceId,"new");
+fs.writeFileSync(path.join(dir,".supervisor-lease","owner.json"),JSON.stringify({instanceId:"old-reclaimed",pid:process.pid,heartbeatAt:new Date(0).toISOString(),reclaimed:true}));
 assert.equal(supervisor.acquireLease(dir,null,{leaseTimeoutSeconds:1}),true,"stale reclaimed lease survives PID reuse");
 assert.equal(JSON.parse(fs.readFileSync(path.join(dir,".supervisor-lease","owner.json"))).instanceId,"new");
 fs.mkdirSync(path.join(dir,".supervisor-lease"),{recursive:true});
@@ -20,4 +23,4 @@ const deadOwnerSupervisor=new AutopilotSupervisor({root,instanceId:"replacement"
 assert.equal(deadOwnerSupervisor.acquireLease(dir,null,{leaseTimeoutSeconds:900}),true,"a fresh heartbeat from a definitely dead owner is reclaimable");
 assert.equal(JSON.parse(fs.readFileSync(path.join(dir,".supervisor-lease","owner.json"))).instanceId,"replacement");
 fs.rmSync(root,{recursive:true,force:true});
-console.log("test_lease_pid_reuse: PASS (reused and definitely-dead lease owners are recoverable)");
+console.log("test_lease_pid_reuse: PASS (expired, reclaimed, and definitely-dead lease owners are recoverable)");

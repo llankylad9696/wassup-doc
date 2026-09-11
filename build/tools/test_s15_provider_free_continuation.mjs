@@ -65,6 +65,15 @@ function fixture({evidence = true, excluded = false, count = 0, mutateIdentity =
   return {root, manifest};
 }
 
+function leasedSupervisor(state, options = {}) {
+  const supervisor = new AutopilotSupervisor({root: state.root, ...options});
+  assert.equal(
+    supervisor.acquireLease(state.jobDir, state.job, {leaseTimeoutSeconds: 30}),
+    true,
+    "direct exact S15 fixture must own the canonical supervisor lease before mutating durable state",
+  );
+  return supervisor;
+}
 function exactDagFixture() {
   const base = fixture();
   const jobId = "s15-provider-free-dag-fixture";
@@ -158,7 +167,7 @@ function exactDagFixture() {
       return {ok: true};
     },
   };
-  const supervisor = new AutopilotSupervisor({root: state.root, executor, processId: "fixture-exact"});
+  const supervisor = leasedSupervisor(state, {executor, instanceId: "fixture-exact"});
   const first = supervisor.executeExactS15ProviderFreeContinuation({id: "S15"}, state.job, state.jobDir, state.identity);
   assert.equal(first.status, "deferred-exact-solver-residual", "incomplete exact solver parks a typed residual");
   assert.deepEqual(calls, ["media:review:llm"], "incomplete exact continuation makes one bounded solver call only");
@@ -191,7 +200,7 @@ function exactDagFixture() {
   oldReview.inputs.reviewBindings = [];
   write(state.root, `production/jobs/${state.jobId}/work_orders.json`, oldStore);
   const calls = [];
-  const supervisor = new AutopilotSupervisor({root: state.root, executor: {runPackage({script}) { calls.push(script); return {ok: false, error: "fixture stops after rebind"}; }}, processId: "fixture-rebind"});
+  const supervisor = leasedSupervisor(state, {executor: {runPackage({script}) { calls.push(script); return {ok: false, error: "fixture stops after rebind"}; }}, instanceId: "fixture-rebind"});
   const rebound = supervisor.executeExactS15ProviderFreeContinuation({id: "S15"}, state.job, state.jobDir, state.identity);
   assert.equal(rebound.status, "exact-dag-rebound", `legacy no-binding successor is canonically rebound: ${JSON.stringify(rebound)}`);
   assert.deepEqual(calls, [], "binding rebind is provider-free");
@@ -226,7 +235,7 @@ function exactDagFixture() {
     rebindSourceFrontierDigest: frontierDigest,
   };
   const calls = [];
-  const supervisor = new AutopilotSupervisor({root: state.root, executor: {runPackage({script}) { calls.push(script); return {ok: true}; }}, processId: "fixture-foreign-pending"});
+  const supervisor = leasedSupervisor(state, {executor: {runPackage({script}) { calls.push(script); return {ok: true}; }}, instanceId: "fixture-foreign-pending"});
   const result = supervisor.executeExactS15ProviderFreeContinuation({id: "S15"}, state.job, state.jobDir, state.identity);
   assert.equal(result.classification, "exact-review-binding-rebind-pending-invalid", "foreign pending marker fails closed");
   assert.deepEqual(calls, [], "foreign pending marker makes zero provider calls");
@@ -242,7 +251,7 @@ function exactDagFixture() {
   const foreign = {...state.manifest, recoveryId: "S15R-EP002-foreign-recovery"};
   write(state.root, state.manifestPath, foreign);
   const calls = [];
-  const supervisor = new AutopilotSupervisor({root: state.root, executor: {runPackage({script}) { calls.push(script); return {ok: true}; }}, processId: "fixture-foreign"});
+  const supervisor = leasedSupervisor(state, {executor: {runPackage({script}) { calls.push(script); return {ok: true}; }}, instanceId: "fixture-foreign"});
   const result = supervisor.executeExactS15ProviderFreeContinuation({id: "S15"}, state.job, state.jobDir, state.identity);
   assert.equal(result.status, "exact-dag-not-runnable", "foreign exact scope fails closed before DAG execution");
   assert.equal(result.classification, "exact-manifest-identity-mismatch", "foreign exact scope has a typed identity failure");
@@ -259,7 +268,7 @@ for (const mismatch of ["artifactHash", "reviewContract"]) {
   review.inputs.reviewBindings[0][mismatch] = mismatch === "artifactHash" ? "b".repeat(64) : "foreign-review-contract";
   write(state.root, `production/jobs/${state.jobId}/work_orders.json`, store);
   const calls = [];
-  const supervisor = new AutopilotSupervisor({root: state.root, executor: {runPackage({script}) { calls.push(script); return {ok: true}; }}, processId: `fixture-${mismatch}`});
+  const supervisor = leasedSupervisor(state, {executor: {runPackage({script}) { calls.push(script); return {ok: true}; }}, instanceId: `fixture-${mismatch}`});
   const result = supervisor.executeExactS15ProviderFreeContinuation({id: "S15"}, state.job, state.jobDir, state.identity);
   assert.equal(result.status, "exact-review-evidence-invalid", `${mismatch} mismatch fails closed at the exact review boundary`);
   assert.deepEqual(calls, [], `${mismatch} mismatch makes zero provider/verifier calls`);
@@ -270,7 +279,7 @@ for (const mismatch of ["artifactHash", "reviewContract"]) {
   const state = exactDagFixture();
   write(state.root, "assets/history/_review/previews/provider-free-fixture.jpg", "fixture-artifact-byte-drift");
   const calls = [];
-  const supervisor = new AutopilotSupervisor({root: state.root, executor: {runPackage({script}) { calls.push(script); return {ok: true}; }}, processId: "fixture-artifact-drift"});
+  const supervisor = leasedSupervisor(state, {executor: {runPackage({script}) { calls.push(script); return {ok: true}; }}, instanceId: "fixture-artifact-drift"});
   const result = supervisor.executeExactS15ProviderFreeContinuation({id: "S15"}, state.job, state.jobDir, state.identity);
   assert.equal(result.status, "exact-review-evidence-invalid", "artifact byte drift fails closed before provider-free reuse");
   assert.deepEqual(calls, [], "artifact byte drift makes zero provider/verifier calls");
@@ -287,7 +296,7 @@ for (const mismatch of ["artifactHash", "reviewContract"]) {
   assert.equal(projected.eligible, false, "foreign selection batch cannot project a solver residual");
   assert.match(projected.reason, /foreign candidate batch/, "foreign selection projection has a typed batch failure");
   const calls = [];
-  const supervisor = new AutopilotSupervisor({root: state.root, executor: {runPackage({script}) { calls.push(script); return {ok: true}; }}, processId: "fixture-foreign-selection"});
+  const supervisor = leasedSupervisor(state, {executor: {runPackage({script}) { calls.push(script); return {ok: true}; }}, instanceId: "fixture-foreign-selection"});
   const result = supervisor.executeExactS15ProviderFreeContinuation({id: "S15"}, state.job, state.jobDir, state.identity);
   assert.equal(result.classification, "exact-selection-batch-mismatch", "foreign selection checkpoint fails closed before the exact DAG");
   assert.deepEqual(calls, [], "foreign selection checkpoint makes zero provider/verifier calls");
@@ -308,7 +317,7 @@ for (const mismatch of ["artifactHash", "reviewContract"]) {
   state.job.state.terminalRecovery = {reason: "bounded S15 exact recovery continuation", manifestPath: state.manifestPath, batchHash, recoveryId, recoveryToken, purpose: "candidate-review", frontierDigest};
   state.job.state.terminalRecoveryProgress = {activatedAt: "2026-08-24T00:00:00.000Z", manifestPath: state.manifestPath, manifestSha256, batchHash, recoveryId, recoveryToken, purpose: "candidate-review", frontierDigest};
   const calls = [];
-  const supervisor = new AutopilotSupervisor({root: state.root, executor: {runPackage({script}) { calls.push(script); return {ok: true}; }}, processId: "fixture-stale-summary"});
+  const supervisor = leasedSupervisor(state, {executor: {runPackage({script}) { calls.push(script); return {ok: true}; }}, instanceId: "fixture-stale-summary"});
   const result = supervisor.executeWorkflow({id: "S15", persistentSupervisor: {workflow: [{id: "legacy-history", kind: "verifier", packageScript: "history:review"}]}}, state.job, state.jobDir, {costPolicy: "build/config/llm_routing.json", reasoning: {tier: "cheap", codexModel: "gpt-5.4"}});
   assert.equal(result.classification, "exact-continuation-not-drained", "stale sealed summary is typed before execution");
   assert.deepEqual(calls, [], "stale sealed summary makes zero provider/verifier calls");

@@ -2,6 +2,11 @@ name: Full project hardening
 
 on:
   workflow_dispatch:
+    inputs:
+      gate_bundle:
+        description: Exact-HEAD approved protected gate bundle; SHA-256 must match the repository secret seal
+        required: true
+        type: string
   pull_request:
     branches:
       - main
@@ -117,3 +122,110 @@ jobs:
             Write-Host $status
             throw 'Node 24 compatibility regression mutated or created repository source.'
           }
+
+  build1-ep901-qualification:
+    name: Build-1 full-five exact-head qualification
+    if: github.event_name == 'workflow_dispatch' && github.ref_name == 'Build-1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      CI: "1"
+      PRODUCTION_AGENT: agent
+      NODE_NO_WARNINGS: "1"
+      # GitHub's hosted Ubuntu runner has no CUDA device. onnxruntime-node otherwise executes a
+      # postinstall that downloads an additional CUDA 12 archive from GitHub outside npm's lockfile
+      # integrity boundary. Keep hosted qualification CPU-only and lockfile-contained.
+      ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+      EXPECTED_QUALIFICATION_HEAD: ${{ github.sha }}
+    steps:
+      - name: Checkout exact qualification head
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+      - name: Setup Node 24
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Record exact qualification head
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="$EXPECTED_QUALIFICATION_HEAD"
+          actual="$(git rev-parse HEAD)"
+          test "$actual" = "$expected"
+          echo "QUALIFICATION_HEAD=$actual" >> "$GITHUB_ENV"
+          echo "QUALIFICATION_HEAD=$actual"
+          status="$(git status --porcelain=v1 --untracked-files=all)"
+          test -z "$status"
+      - name: Provision approved exact-head gate baseline
+        shell: bash
+        env:
+          BUILD1_HOSTED_GATE_BUNDLE: ${{ inputs.gate_bundle }}
+          BUILD1_HOSTED_GATE_BUNDLE_SHA256: ${{ vars.BUILD1_HOSTED_GATE_BUNDLE_SHA256 }}
+        run: |
+          set -euo pipefail
+          node build/tools/hosted_exact_head_acceptance.mjs gate-provision --episode EP901
+      - name: Provision pinned qualification yt-dlp outside checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          tool="$RUNNER_TEMP/build1-qualification-toolchain/yt-dlp"
+          node build/tools/build1_qualification_orchestrator.mjs provision-yt-dlp --output "$tool"
+          echo "BUILD1_QUALIFICATION_YT_DLP_SOURCE=$tool" >> "$GITHUB_ENV"
+          status="$(git status --porcelain=v1 --untracked-files=all)"
+          test -z "$status"
+      - name: Run full-five Phase1 qualification orchestrator
+        id: ep901
+        shell: bash
+        env:
+          BUILD1_QUALIFICATION_OUTPUT_ROOT: ${{ runner.temp }}/build1-phase1-qualification
+        run: |
+          set -uo pipefail
+          node build/tools/build1_qualification_orchestrator.mjs run 2>&1 | tee /tmp/build1-phase1-run.log
+          status=${PIPESTATUS[0]}
+          echo "exit_code=$status" >> "$GITHUB_OUTPUT"
+          echo "--- Phase1 orchestration receipt ---"
+          cat "$BUILD1_QUALIFICATION_OUTPUT_ROOT/phase1-orchestration-receipt.json" 2>/dev/null || true
+          exit "$status"
+      - name: Print Phase1 qualification state on success or failure
+        if: always()
+        shell: bash
+        env:
+          BUILD1_QUALIFICATION_OUTPUT_ROOT: ${{ runner.temp }}/build1-phase1-qualification
+        run: |
+          set -uo pipefail
+          echo "Phase1 orchestrator exit code: ${{ steps.ep901.outputs.exit_code }}"
+          echo "--- Phase1 qualification receipt files ---"
+          find "$BUILD1_QUALIFICATION_OUTPUT_ROOT" -type f -print 2>/dev/null | sort || true
+          echo "--- Phase1 orchestration receipt ---"
+          cat "$BUILD1_QUALIFICATION_OUTPUT_ROOT/phase1-orchestration-receipt.json" 2>/dev/null || true
+          echo "--- final working tree ---"
+          status="$(git status --porcelain=v1 --untracked-files=all)"
+          if [[ -n "$status" ]]; then
+            echo "$status"
+            echo "Phase1 qualification mutated repository source; refusing hosted qualification evidence."
+            exit 1
+          fi
+      - name: Stage exact-head hosted acceptance artifact
+        if: success()
+        shell: bash
+        env:
+          BUILD1_QUALIFICATION_OUTPUT_ROOT: ${{ runner.temp }}/build1-phase1-qualification
+          HOSTED_ACCEPTANCE_STAGING_ROOT: ${{ runner.temp }}/build1-hosted-acceptance
+        run: |
+          set -euo pipefail
+          node build/tools/hosted_exact_head_acceptance.mjs stage \
+            --phase1 "$BUILD1_QUALIFICATION_OUTPUT_ROOT/phase1-orchestration-receipt.json" \
+            --output "$HOSTED_ACCEPTANCE_STAGING_ROOT"
+      - name: Upload exact-head hosted acceptance artifact
+        if: success()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: build1-phase1-${{ github.sha }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/build1-hosted-acceptance
+          if-no-files-found: error
+          retention-days: 30

@@ -213,7 +213,16 @@ function fitPacing(span, naturalClass) {
     for (const density of densities) {
       const factor = densityAdj[density];
       const min = range[0] * factor, max = range[1] * factor;
-      if (span >= min - 0.05 && span <= max + 0.05) return { pacingClass: cls, informationDensity: density, plannedShotSec: Number(span.toFixed(2)) };
+      if (span >= min - 0.05 && span <= max + 0.05) return {
+        pacingClass: cls,
+        informationDensity: density,
+        // Keep the emitted plan inside the declared adaptive range even when the
+        // transcript span lands on the tolerated upper edge.  Without the clamp,
+        // 6.65 (for a 6.60s max) can survive rounding here and then fail the same
+        // boundary in storyboard.mjs because 6.60 + 0.05 is represented slightly
+        // below 6.65 in IEEE-754 arithmetic.
+        plannedShotSec: Number(Math.min(span, max).toFixed(2)),
+      };
     }
   }
   const range = shotRanges[naturalClass] || [1, 3];
@@ -406,7 +415,17 @@ try { editorialContract = loadEditorialContract(ROOT, intel.editorialScenes?.con
 catch (e) { console.error(`author_storyboard_draft: ${e.message}`); process.exit(1); }
 
 if (editorialScaffoldOut) {
-  const scaffold = buildEditorialScaffold({ contract: editorialContract, itemNumbers });
+  const contractRel = String(intel.editorialScenes?.contractFile || "").replaceAll("\\", "/");
+  const contractFile = path.resolve(ROOT, contractRel);
+  if (!contractRel || !fs.existsSync(contractFile) || !fs.statSync(contractFile).isFile()) throw new Error("author_storyboard_draft: editorial contract file is missing before scaffold provenance binding");
+  const scaffold = {
+    ...buildEditorialScaffold({ contract: editorialContract, itemNumbers }),
+    generatedFromSha256: crypto.createHash("sha256").update(fs.readFileSync(contractFile)).digest("hex"),
+    styleProfile: {
+      id: styleProfileId,
+      sha256: crypto.createHash("sha256").update(fs.readFileSync(stylePath)).digest("hex"),
+    },
+  };
   const p = path.resolve(ROOT, editorialScaffoldOut);
   fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, `${JSON.stringify(scaffold, null, 2)}\n`);

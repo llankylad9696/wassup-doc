@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "campaignId": "build1-multi-context-s0-s30-v1",
+  "status": "RUNNING",
+  "truthBoundary": "Integration-readiness qualification only. Never label these runs real EP002 or PRODUCTION_PROVEN.",
+  "requiredContexts": 2,
+  "requiredEpisodes": 5,
+  "stageRange": [
+    "S0",
+    "S01",
+    "S30"
+  ],
+  "runner": {
+    "path": "build/tools/build1_qualification_campaign.mjs",
+    "test": "build/tools/test_build1_qualification_campaign.mjs",
+    "evidenceRoot": "build/qualification/build1-multi-context-s0-s30-v1",
+    "invocation": "node build/tools/build1_qualification_campaign.mjs run --episode-id <B1Q-ID> --canonical-episode <EP###> --max-stages 30",
+    "canonicalEngine": "npm run autopilot -- --canary --max-stages N",
+    "note": "The runner invokes the canonical autopilot engine and indexes declared S01-S30 evidence. It never hand-edits stage completion or production proof."
+  },
+  "sharedAcceptance": [
+    "unique episode and job identities",
+    "actual canonical stage contracts S0/S01-S30; no bypassed difficult stages",
+    "stage-to-stage provenance, artifact hashes, stage journal and checkpoint identity",
+    "source/media rights or generated/fixture provenance",
+    "narration, audio, captions, timing, render and final media QA",
+    "ffprobe, loudness, silence, peak, contact sheet/keyframes and subtitle diagnostics",
+    "delivery package, repeatability, stale-cache invalidation and cross-episode bleed checks",
+    "provider degradation/rate-limit behavior and bounded recovery",
+    "sequential runs plus safe concurrency isolation"
+  ],
+  "episodes": [
+    {
+      "id": "B1Q-NEWS-001",
+      "canonicalEpisode": "EP901",
+      "context": "build1-documentary-news",
+      "profile": "source-heavy-news-documentary",
+      "scenario": "build/fixtures/build1_qualification/news-source-trace.scenario.json",
+      "channelIntelligence": "build/fixtures/build1_qualification/news-source-trace.channel_profile.json",
+      "media": [
+        "rights-cleared-real",
+        "generated"
+      ],
+      "restartInjection": null,
+      "status": "RUNNING"
+    },
+    {
+      "id": "B1Q-HISTORY-002",
+      "canonicalEpisode": "EP902",
+      "context": "build1-documentary-news",
+      "profile": "evergreen-history-science",
+      "scenario": "build/fixtures/build1_qualification/history-archive-contrast.scenario.json",
+      "channelIntelligence": "build/fixtures/build1_qualification/history-archive-contrast.channel_profile.json",
+      "media": [
+        "public-domain-or-rights-cleared-real",
+        "generated"
+      ],
+      "restartInjection": {
+        "afterStage": "S09",
+        "proof": "resume exact unfinished media-plan work without duplicate publication"
+      },
+      "status": "PENDING"
+    },
+    {
+      "id": "B1Q-FINTECH-003",
+      "canonicalEpisode": "EP903",
+      "context": "build1-finance-tech",
+      "profile": "data-finance-technology",
+      "scenario": "build/fixtures/build1_qualification/fintech-basket-ledger.scenario.json",
+      "channelIntelligence": "build/fixtures/build1_qualification/fintech-basket-ledger.channel_profile.json",
+      "media": [
+        "deterministic-data-fixtures",
+        "generated",
+        "rights-cleared-real"
+      ],
+      "restartInjection": null,
+      "status": "PENDING"
+    },
+    {
+      "id": "B1Q-LIFESTYLE-004",
+      "canonicalEpisode": "EP904",
+      "context": "build1-lifestyle-howto",
+      "profile": "mixed-lifestyle-product-how-to",
+      "scenario": "build/fixtures/build1_qualification/lifestyle-hydration-routine.scenario.json",
+      "channelIntelligence": "build/fixtures/build1_qualification/lifestyle-hydration-routine.channel_profile.json",
+      "media": [
+        "rights-cleared-real",
+        "generated",
+        "owned-audio"
+      ],
+      "restartInjection": {
+        "afterStage": "S25",
+        "proof": "resume final assembly/QA without replay corruption or duplicate writer"
+      },
+      "status": "PENDING"
+    },
+    {
+      "id": "B1Q-DEGRADE-005",
+      "canonicalEpisode": "EP905",
+      "context": "build1-finance-tech",
+      "profile": "adversarial-provider-degradation",
+      "scenario": "build/fixtures/build1_qualification/degrade-cache-retry.scenario.json",
+      "channelIntelligence": "build/fixtures/build1_qualification/degrade-cache-retry.channel_profile.json",
+      "media": [
+        "deterministic-fixtures",
+        "safe-provider-mocks"
+      ],
+      "faults": [
+        "429 rate limit",
+        "provider timeout",
+        "stale cache",
+        "interrupted checkpoint",
+        "worker restart"
+      ],
+      "restartInjection": {
+        "afterStage": "S15",
+        "proof": "resume the exact semantic-review dependency with bounded backoff and no cross-episode bleed"
+      },
+      "status": "PENDING"
+    }
+  ],
+  "executionOrder": [
+    "B1Q-NEWS-001",
+    "B1Q-HISTORY-002",
+    "B1Q-FINTECH-003",
+    "B1Q-LIFESTYLE-004",
+    "B1Q-DEGRADE-005"
+  ],
+  "concurrencyPacket": {
+    "afterSequentialBaseline": [
+      "B1Q-HISTORY-002",
+      "B1Q-FINTECH-003"
+    ],
+    "require": "isolated workspaces, distinct jobs, canonical single-writer integration, no shared mutable episode artifacts"
+  },
+  "current": {
+    "stage": "EP901_EXECUTION_REQUESTED",
+    "activeEpisode": "B1Q-NEWS-001",
+    "canonicalEpisode": "EP901",
+    "executionRoute": "Build-1-watch-base pull-request GitHub-hosted qualification executor",
+    "next": "Run the seeded EP901 qualification workspace through the canonical S0-S30 campaign runner, retain the first real execution boundary/evidence, repair any defect, and advance the evidence index."
+  },
+  "historicalEvidence": {
+    "head": "0eb8c8fcbd35b641c29b5e276c1c7011785cc403",
+    "focusedPasses": [
+      "test_zero_touch_delivery.mjs",
+      "test_cross_channel_portability.mjs",
+      "test_recovery_resume.mjs"
+    ],
+    "note": "These exact-head passes are prerequisites only; they do not satisfy the front-to-back campaign."
+  }
+}

@@ -31,10 +31,12 @@ const finiteInt = (value, fallback, min) => {
 
 function insideRoot(rootDir, relativePath) {
   const root = path.resolve(rootDir || process.cwd());
-  const absolute = path.resolve(root, String(relativePath || ""));
-  const prefix = root.endsWith(path.sep) ? root : `${root}${path.sep}`;
-  if (absolute !== root && !absolute.startsWith(prefix)) throw new Error(`artifact path escapes review root: ${relativePath}`);
-  return absolute;
+  const raw = String(relativePath || "");
+  const normalized = raw.replace(/\\/g, "/");
+  const absolute = path.resolve(root, normalized);
+  const relative = path.relative(root, absolute);
+  if (relative === "" || (!relative.startsWith(".." + path.sep) && relative !== ".." && !path.isAbsolute(relative))) return absolute;
+  throw new Error(`artifact path escapes review root: ${raw}`);
 }
 
 function artifactPath(item) {

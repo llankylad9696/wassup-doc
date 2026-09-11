@@ -238,7 +238,11 @@ console.log(`\n${results.filter(r => r.status === "PASS").length}/${results.leng
 // final_concat.sh concatenated chapters — same failure class as the handoff/slice/audit gaps
 // closed earlier this pass. Write a stamp pipeline.contract.mjs's "visualqa" step can check.
 const epMatch = path.resolve(chaptersDir).match(/\b(EP\d{3})\b/i) || path.resolve(chaptersDir).match(/\b(Ep\d{3})\b/);
-const episode = process.env.EPISODE_ID || (epMatch ? epMatch[1] : null);
+// The pipeline contract binds every stamp to the canonical uppercase episode identity. A
+// qualification/host runner may inherit a lowercase EPISODE_ID from an older launcher, so
+// normalize the producer value here rather than emitting a stamp that the strict verifier rejects.
+const episodeRaw = process.env.EPISODE_ID || (epMatch ? epMatch[1] : null);
+const episode = episodeRaw ? String(episodeRaw).toUpperCase() : null;
 // SEMANTIC FRAME QA COVERAGE (2026-07-14, Fix 5 — MANDATORY): the visualqa stamp may not say
 // PASS unless every beat frame has been extracted, reviewed against its final.json intent, and
 // recorded with a substantive verdict in build/semantic_qa_pass.json (zero FAILs). This is the

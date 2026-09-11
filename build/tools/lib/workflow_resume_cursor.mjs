@@ -1,6 +1,9 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {assertInside} from "./files.mjs";
+import {redactSecrets} from "./secret_redaction.mjs";
+import {workflowOwnedEvidence} from "./stage_journal.mjs";
 
 export const WORKFLOW_RESUME_CHECKPOINT_KIND = "workflow-resume-checkpoint-v1";
 export const WORKFLOW_RESUME_MIN_STAGE = 16;
@@ -30,8 +33,8 @@ const OUTPUT_HINTS = Object.freeze({
   "verify-independent-sfx-review": ["assets/audio/sfx/generated_sfx_review_attestation.json"],
   "draft-independent-storyboard-review": ["build/storyboard/outer_supervisor_review.json"],
   "cycle-finalization-lock": ["build/storyboard_cycle_lock.json"],
-  "generate-composition": ["build/render_plan.json"],
-  "slice-episode-before-audit": ["videos/EP###/chapters"],
+  "generate-composition": ["build/render_plan.json", "videos/EP###/chapters/manifest.json"],
+  "slice-episode-before-audit": ["build/chapter_slice_manifest_EP###.json"],
   "run-structural-audit": ["build/audit_pass.json"],
   "guarded-assembly": ["build/RUN_SUMMARY.md", "build/run_summary_identity.json"],
   "independent-semantic-review": ["build/semantic_qa_pass.json"],
@@ -57,17 +60,7 @@ const canonical = value => {
 };
 const stable = value => JSON.stringify(canonical(value));
 const digest = value => crypto.createHash("sha256").update(typeof value === "string" ? value : stable(value)).digest("hex");
-const redact = (value, key = "") => {
-  if (/(?:api[_-]?key|access[_-]?token|auth(?:orization)?|bearer|cookie|password|secret)/i.test(key)) return "[REDACTED]";
-  if (Array.isArray(value)) return value.map(item => redact(item));
-  if (value && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, redact(item, name)]));
-  }
-  if (typeof value !== "string") return value;
-  return value
-    .replace(/((?:api[_-]?key|access[_-]?token|authorization|bearer|cookie|password|secret)\s*[=:]\s*)([^\s,;]+)/gi, "$1[REDACTED]")
-    .replace(/\b(?:sk|key|token|secret)[_-][A-Za-z0-9._~-]{12,}\b/gi, "[REDACTED]");
-};
+const redact = redactSecrets;
 
 function resolveEpisodeTokens(value, episode) {
   if (Array.isArray(value)) return value.map(item => resolveEpisodeTokens(item, episode));
@@ -78,17 +71,17 @@ function resolveEpisodeTokens(value, episode) {
 }
 
 function inside(root, relative) {
-  const base = path.resolve(root);
-  const target = path.resolve(base, relative);
-  return target === base || target.startsWith(`${base}${path.sep}`) ? target : null;
+  try { return assertInside(root,path.resolve(root,relative)); }
+  catch { return null; }
 }
 
 function normalizeRepoPath(root, raw, episode) {
   const value = text(resolveEpisodeTokens(raw, episode)).replaceAll("\\", "/");
   if (!value || /^https?:\/\//i.test(value) || value.startsWith("-") || /[{}]/.test(value)) return null;
-  const absolute = path.isAbsolute(value) ? path.resolve(value) : path.resolve(root, value);
+  let absolute;
+  try { absolute=assertInside(root,path.isAbsolute(value) ? path.resolve(value) : path.resolve(root,value)); }
+  catch { return null; }
   const base = path.resolve(root);
-  if (absolute !== base && !absolute.startsWith(`${base}${path.sep}`)) return null;
   const relative = path.relative(base, absolute).replaceAll("\\", "/");
   if (!relative || relative.startsWith("../")) return null;
   if (!relative.includes("/") && !/\.[A-Za-z0-9]{1,12}$/.test(relative)) return null;
@@ -146,8 +139,11 @@ function pathProjection(root, relative) {
   return {kind: "unsupported", unsafe: true};
 }
 
-function projectPaths(root, paths) {
-  return Object.fromEntries([...new Set(paths)].sort().map(relative => [relative, pathProjection(root, relative)]));
+function projectPaths(root, paths, semantic = {}) {
+  return Object.fromEntries([...new Set(paths)].sort().map(relative => {
+    const projected = pathProjection(root, relative), override = semantic?.[relative];
+    return [relative, override && projected.kind === "file" && !projected.unsafe ? override : projected];
+  }));
 }
 
 function stageWorkflow(stage) {
@@ -163,46 +159,67 @@ function findStep(stage, stepId, episode) {
 function argumentPaths(root, args, episode) {
   const inputs = [];
   const outputs = [];
+  const unsafe = [];
   const rows = Array.isArray(args) ? resolveEpisodeTokens(args, episode) : [];
   for (let index = 0; index < rows.length; index += 1) {
     const current = text(rows[index]);
     if (!current.startsWith("--")) continue;
-    const next = normalizeRepoPath(root, rows[index + 1], episode);
-    if (!next) continue;
+    const rawNext=text(resolveEpisodeTokens(rows[index + 1],episode)).replaceAll("\\","/");
+    const next = normalizeRepoPath(root, rawNext, episode);
+    if (!next) {
+      // Not every flag value is a path (`--mode strict`), but path-shaped values at a declared
+      // workflow boundary must not disappear merely because their real path escapes the project.
+      if (rawNext && !/^https?:\/\//i.test(rawNext) && !rawNext.startsWith("-") && !/[{}]/.test(rawNext)
+        && (rawNext.includes("/") || path.isAbsolute(rawNext) || /\.[A-Za-z0-9]{1,12}$/.test(rawNext))) unsafe.push(rawNext);
+      continue;
+    }
     (OUTPUT_FLAGS.has(current) ? outputs : inputs).push(next);
     index += 1;
   }
-  return {inputs, outputs};
+  return {inputs, outputs, unsafe};
 }
 
 function declaredPaths(root, stage, step, order, episode) {
   const explicitInputs = Array.isArray(step?.inputs) ? step.inputs : [];
   const explicitOutputs = [step?.artifact, ...(Array.isArray(step?.artifacts) ? step.artifacts : [])].filter(Boolean);
   const args = argumentPaths(root, step?.args, episode);
+  const owned=workflowOwnedEvidence(root,episode,text(step?.id)), scoped=owned!==null;
+  const unsafe=[...args.unsafe,...(scoped&&!owned.ok?[`step-owned-evidence:${owned.reason}`]:[])];
+  const normalizeDeclared=(values,label)=>values.map(value=>{
+    const normalized=normalizeRepoPath(root,value,episode);
+    if(!normalized && text(value)) unsafe.push(`${label}:${text(value)}`);
+    return normalized;
+  }).filter(Boolean);
   const inputPaths = [
-    ...explicitInputs,
+    ...normalizeDeclared(explicitInputs,"input"),
     ...args.inputs,
-    ...Object.keys(order?.inputHashes || {}),
-  ].map(value => normalizeRepoPath(root, value, episode)).filter(Boolean);
+    ...normalizeDeclared(Object.keys(order?.inputHashes || {}),"input-hash"),
+  ];
+  const evidencePaths=scoped?[]:(Array.isArray(order?.result?.evidence) ? order.result.evidence.map(row => row?.path).filter(Boolean) : []);
+  const staticHints=scoped?[]:(OUTPUT_HINTS[text(step?.id)] || []);
   const outputPaths = [
-    ...explicitOutputs,
+    ...normalizeDeclared(explicitOutputs,"output"),
     ...args.outputs,
-    ...(OUTPUT_HINTS[text(step?.id)] || []),
-    ...(Array.isArray(order?.result?.evidence) ? order.result.evidence.map(row => row?.path) : []),
-  ].map(value => normalizeRepoPath(root, value, episode)).filter(Boolean);
+    ...normalizeDeclared(staticHints,"output-hint"),
+    ...normalizeDeclared(evidencePaths,"evidence"),
+    ...normalizeDeclared(owned?.ok?owned.paths:[],"step-owned-evidence"),
+  ];
   const workflow = stageWorkflow(stage);
   const stepIndex = workflow.findIndex(row => text(row?.id) === text(step?.id));
-  if (workflow.length === 1 || stepIndex === workflow.length - 1) {
+  if (!scoped && (workflow.length === 1 || stepIndex === workflow.length - 1)) {
     for (const value of Array.isArray(stage?.evidence) ? stage.evidence : []) {
       const relative = normalizeRepoPath(root, value, episode);
-      if (relative && fs.existsSync(path.resolve(root, relative))) outputPaths.push(relative);
+      if (!relative && text(value)) unsafe.push(`stage-evidence:${text(value)}`);
+      else if (relative && fs.existsSync(path.resolve(root, relative))) outputPaths.push(relative);
     }
   }
   return {
     inputs: [...new Set(inputPaths)].sort(),
     outputs: [...new Set(outputPaths)].sort(),
-    requiredOutputs: [...new Set([...explicitOutputs, ...args.outputs, ...(OUTPUT_HINTS[text(step?.id)] || [])]
+    unsafe: [...new Set(unsafe)].sort(),
+    requiredOutputs: [...new Set([...explicitOutputs, ...args.outputs, ...(owned?.ok ? owned.paths : staticHints)]
       .map(value => normalizeRepoPath(root, value, episode)).filter(Boolean))].sort(),
+    outputSemantic: owned?.ok ? owned.semantic : {},
   };
 }
 
@@ -222,7 +239,7 @@ export function workflowStepContractSha256({stage, step, episode} = {}) {
   });
 }
 
-function currentCheckpointState({root, stage, step, order, episode}) {
+function currentCheckpointState({root, stage, step, order, episode, requireOutputBinding = true}) {
   if (!step) return {ok: false, reason: "workflow step is absent from the current execution map"};
   const resolvedPackage = text(step.packageScript);
   const orderPackage = text(order?.inputs?.packageScript);
@@ -232,14 +249,15 @@ function currentCheckpointState({root, stage, step, order, episode}) {
     return {ok: false, reason: "workflow package/arguments changed since the order was created"};
   }
   const paths = declaredPaths(root, stage, step, order, episode);
+  if (paths.unsafe.length) return {ok: false, reason: `workflow checkpoint contains an unsafe or foreign declared path: ${paths.unsafe.join(", ")}`};
   const inputs = projectPaths(root, paths.inputs);
-  const outputs = projectPaths(root, paths.outputs);
+  const outputs = projectPaths(root, paths.outputs, paths.outputSemantic);
   const unsafeInput = Object.values(inputs).some(row => row.unsafe || row.kind === "foreign" || row.kind === "unsupported" || row.kind === "symlink");
   const unsafeOutput = Object.values(outputs).some(row => row.unsafe || row.kind === "foreign" || row.kind === "unsupported" || row.kind === "symlink");
   if (unsafeInput || unsafeOutput) return {ok: false, reason: "workflow checkpoint contains an unsafe or foreign path"};
   const missingRequired = paths.requiredOutputs.filter(relative => outputs[relative]?.kind === "missing");
   if (missingRequired.length) return {ok: false, reason: `workflow producer output is missing: ${missingRequired.join(", ")}`};
-  if (producerLike(step) && !paths.outputs.length) return {ok: false, reason: "workflow producer has no durable output binding"};
+  if (requireOutputBinding && producerLike(step) && !paths.outputs.length) return {ok: false, reason: "workflow producer has no durable output binding"};
   return {
     ok: true,
     checkpoint: {
@@ -260,6 +278,22 @@ function currentCheckpointState({root, stage, step, order, episode}) {
   };
 }
 
+// Expose the same declared-input/output contract used by resume reconciliation to the
+// supervisor's live workflow boundary. A package may exit successfully without publishing its
+// declared artifact; callers must validate that postcondition before treating the order as
+// durably complete or reusing an existing completion.
+export function workflowStepCheckpointState({root, stage, step, order, episode, requireOutputBinding = true} = {}) {
+  const normalizedEpisode = text(episode).toUpperCase();
+  // Direct supervisor callers may pass the persistent workflow contract rather than the full
+  // execution-map stage object. Preserve the same stable stage identity used by work-order
+  // synchronization so the checkpoint contract remains verifiable without weakening the map
+  // path. A truly absent stage still fails closed in currentCheckpointState.
+  const normalizedStage = stage && !text(stage.id)
+    ? {...stage, id: text(stage.stageRunnerName) || "workflow"}
+    : stage;
+  return currentCheckpointState({root, stage: normalizedStage, step: resolveEpisodeTokens(step, normalizedEpisode), order, episode: normalizedEpisode, requireOutputBinding});
+}
+
 function checkpointMismatch(stored, current) {
   if (!stored || stored.kind !== WORKFLOW_RESUME_CHECKPOINT_KIND || Number(stored.schemaVersion) !== 1) return "workflow completion has no durable checkpoint";
   for (const field of ["episode", "stage", "stepId", "orderId", "stepContractSha256", "inputProjectionSha256", "outputProjectionSha256"]) {
@@ -270,6 +304,111 @@ function checkpointMismatch(stored, current) {
   if (stable(stored.inputProjection || {}) !== stable(current.inputProjection || {})) return "workflow checkpoint input bytes changed";
   if (stable(stored.outputProjection || {}) !== stable(current.outputProjection || {})) return "workflow checkpoint output bytes changed";
   return null;
+}
+
+function completionAtForCheckpointAdoption(store, order) {
+  const completions = (Array.isArray(store?.history) ? store.history : [])
+    .filter(row => row?.event === "completed" && text(row?.orderId) === text(order?.id)
+      && text(row?.status) === "completed");
+  if (!completions.length) return null;
+  const at = text(completions.at(-1)?.at);
+  if (!Number.isFinite(Date.parse(at))) return null;
+  return completions.filter(row => text(row?.at) === at).length === 1 ? at : null;
+}
+
+function capturedAtForCheckpointAdoption(completionAt) {
+  let capturedAt = new Date().toISOString();
+  const completionMs = Date.parse(text(completionAt));
+  if (!Number.isFinite(completionMs)) return capturedAt;
+  // ISO timestamps have millisecond precision, so a legitimate immediate adoption can initially
+  // equal its durable completion row. Wait only for real wall time to become strictly later.
+  // Never manufacture chronology: a frozen/rolled-back clock or future-dated completion remains
+  // fail-closed after the bounded wait and no checkpoint is persisted by the caller.
+  for (let attempt = 0; attempt < 16 && Date.parse(capturedAt) <= completionMs; attempt += 1) {
+    sleep(1);
+    capturedAt = new Date().toISOString();
+  }
+  const capturedMs = Date.parse(capturedAt);
+  if (!Number.isFinite(capturedMs) || capturedMs <= completionMs)
+    throw new Error("workflow checkpoint adoption clock did not advance beyond durable completion");
+  return capturedAt;
+}
+
+function boundWorkflowCompletion(store, orderId, checkpoint) {
+  const completionAt = text(checkpoint?.completionAt), adoptionAt = text(checkpoint?.capturedAt);
+  const completionMs = Date.parse(completionAt), adoptionMs = Date.parse(adoptionAt);
+  if (!Number.isFinite(completionMs) || !Number.isFinite(adoptionMs) || completionMs >= adoptionMs) return null;
+  const rows = Array.isArray(store?.history) ? store.history : [];
+  const completion = rows.map((row, index) => ({row, index})).filter(({row}) =>
+    row?.event === "completed" && text(row?.orderId) === text(orderId) && text(row?.status) === "completed" && text(row?.at) === completionAt);
+  const adoption = rows.map((row, index) => ({row, index})).filter(({row}) =>
+    row?.event === "workflow-checkpoint-adopted" && text(row?.orderId) === text(orderId) && text(row?.at) === adoptionAt);
+  if (completion.length !== 1 || adoption.length !== 1 || completion[0].index >= adoption[0].index) return null;
+  if (rows.slice(completion[0].index + 1, adoption[0].index).some(row =>
+    row?.event === "completed" && text(row?.orderId) === text(orderId) && text(row?.status) === "completed")) return null;
+  return {index: completion[0].index, at: completionMs};
+}
+
+function durableWorkflowCompletionPrecedes(store, targetOrderId, successorOrderId, targetCheckpoint, successorCheckpoint) {
+  const target = boundWorkflowCompletion(store, targetOrderId, targetCheckpoint);
+  const successor = boundWorkflowCompletion(store, successorOrderId, successorCheckpoint);
+  if (!target || !successor) return false;
+  return target.index < successor.index && target.at < successor.at;
+}
+function checkpointSupersededByCurrentFeedbackReissue({root, store, map, episode, order, stage, step, stored, current, mismatch}) {
+  // Only output-byte drift may be superseded. Contract/input/path drift remains ordinary fail-closed
+  // checkpoint invalidation even when a later workflow step declares a feedback reissue.
+  if (mismatch !== "workflow checkpoint drift: outputProjectionSha256") return false;
+  const targetPaths = Array.isArray(current?.outputPaths) ? current.outputPaths : [];
+  if (!targetPaths.length) return false;
+  if (stable(stored?.inputPaths || []) !== stable(current?.inputPaths || [])) return false;
+  if (stable(stored?.outputPaths || []) !== stable(current?.outputPaths || [])) return false;
+  if (stable(stored?.inputProjection || {}) !== stable(current?.inputProjection || {})) return false;
+  const storedProjectionPaths = Object.keys(stored?.outputProjection || {}).sort();
+  if (stable(storedProjectionPaths) !== stable([...(stored?.outputPaths || [])].sort())) return false;
+  if (text(stored?.outputProjectionSha256) !== digest(stored?.outputProjection || {})) return false;
+  const targetCapturedAt = Date.parse(text(stored?.capturedAt));
+  if (!Number.isFinite(targetCapturedAt)) return false;
+
+  const stages = new Map((Array.isArray(map?.stages) ? map.stages : []).map(row => [text(row?.id), row]));
+  const dependentStages = transitiveDependentStages(map, [stage?.id]);
+  for (const candidate of Object.values(store?.orders || {})) {
+    if (candidate?.id === order?.id || candidate?.type !== "RUN_STAGE_WORKFLOW" || candidate?.status !== "completed" || !workflowStageEligible(candidate?.stage)) continue;
+    if (text(candidate?.episode) !== text(order?.episode) || text(candidate?.episode) !== text(episode)) continue;
+    if (text(candidate?.inputs?.jobId) !== text(order?.inputs?.jobId)) continue;
+    if (["recoveryToken", "batchHash", "recoveryId", "purpose", "frontierDigest"].some(field =>
+      text(candidate?.inputs?.[field]) !== text(order?.inputs?.[field]))) continue;
+    const successorStage = stages.get(text(candidate.stage));
+    const successorStep = findStep(successorStage, candidate?.inputs?.stepId, episode);
+    if (!dependentStages.has(text(successorStage?.id))) continue;
+    if (text(successorStage?.next) !== text(stage?.id)) continue;
+    const successorWorkflow = stageWorkflow(successorStage);
+    if (!successorWorkflow.length || text(successorWorkflow.at(-1)?.id) !== text(successorStep?.id)) continue;
+    if (text(step?.kind) !== "producer" || text(successorStep?.kind) !== "producer") continue;
+
+    // This policy is intentionally narrower than arbitrary producer supersession: the successor
+    // must be another invocation of the exact same package/argument contract as the target step.
+    if (text(successorStep?.packageScript) !== text(step?.packageScript)
+      || stable(successorStep?.args || []) !== stable(step?.args || [])) continue;
+
+    const successorState = currentCheckpointState({root, stage: successorStage, step: successorStep, order: candidate, episode});
+    if (!successorState.ok) continue;
+    const successorStored = candidate?.result?.workflowCheckpoint || null;
+    if (!successorStored || checkpointMismatch(successorStored, successorState.checkpoint)) continue;
+    const successorCapturedAt = Date.parse(text(successorStored?.capturedAt));
+    if (!Number.isFinite(successorCapturedAt) || successorCapturedAt === targetCapturedAt) continue;
+    if (successorCapturedAt < targetCapturedAt) {
+      if (text(stored?.adoption) !== "bounded-existing-completion" || text(successorStored?.adoption) !== "bounded-existing-completion") continue;
+      if (!durableWorkflowCompletionPrecedes(store, order.id, candidate.id, stored, successorStored)) continue;
+    }
+
+    // The successor may own additional stage evidence, but every explicitly reissued target output
+    // must be bound to the same current projection in both checkpoints.
+    if (targetPaths.some(relative => !successorState.checkpoint.outputPaths.includes(relative)
+      || stable(successorState.checkpoint.outputProjection?.[relative]) !== stable(current.outputProjection?.[relative]))) continue;
+    return true;
+  }
+  return false;
 }
 
 function resetOrder(order) {
@@ -364,7 +503,33 @@ function processStore({root, store, map, episode, mutate}) {
   const stages = new Map((Array.isArray(map?.stages) ? map.stages : []).map(stage => [text(stage?.id), stage]));
   const report = {checked: 0, valid: 0, adopted: [], invalidated: [], cascaded: [], changed: false};
   const invalidRoots = new Map();
-  for (const order of Object.values(store.orders || {}).sort((a, b) => text(a?.id).localeCompare(text(b?.id)))) {
+  const orders = Object.values(store.orders || {}).sort((a, b) => text(a?.id).localeCompare(text(b?.id)));
+  const adoptedThisPass = new Set();
+
+  // A stage workflow completion is sealed only after supervisor.run returns.  Adopt every exact
+  // current unsealed completion first so later historical-checkpoint validation is independent of
+  // work-order id ordering.  This is one reconciliation transaction: an unsealed successor never
+  // authorizes drift, but its newly persisted checkpoint may do so in the validation phase below.
+  if (mutate) {
+    for (const order of orders) {
+      if (order?.type !== "RUN_STAGE_WORKFLOW" || order.status !== "completed" || !workflowStageEligible(order.stage) || order?.result?.workflowCheckpoint) continue;
+      const stage = stages.get(text(order.stage));
+      const step = findStep(stage, order?.inputs?.stepId, episode);
+      const state = currentCheckpointState({root, stage, step, order, episode});
+      if (!state.ok) continue;
+      order.result = order.result && typeof order.result === "object" && !Array.isArray(order.result) ? order.result : {value: order.result};
+      const completionAt = completionAtForCheckpointAdoption(store, order);
+      const capturedAt = capturedAtForCheckpointAdoption(completionAt);
+      order.result.workflowCheckpoint = {...state.checkpoint, capturedAt, adoption: "bounded-existing-completion", ...(completionAt ? {completionAt} : {})};
+      order.updatedAt = capturedAt;
+      store.history.push({at: capturedAt, event: "workflow-checkpoint-adopted", orderId: order.id, stage: order.stage, stepId: order.inputs?.stepId});
+      report.adopted.push(order.id);
+      report.changed = true;
+      adoptedThisPass.add(order.id);
+    }
+  }
+
+  for (const order of orders) {
     if (order?.type !== "RUN_STAGE_WORKFLOW" || order.status !== "completed" || !workflowStageEligible(order.stage)) continue;
     report.checked += 1;
     const stage = stages.get(text(order.stage));
@@ -377,17 +542,11 @@ function processStore({root, store, map, episode, mutate}) {
     const stored = order?.result?.workflowCheckpoint || null;
     if (!stored) {
       report.adopted.push(order.id);
-      if (mutate) {
-        order.result = order.result && typeof order.result === "object" && !Array.isArray(order.result) ? order.result : {value: order.result};
-        order.result.workflowCheckpoint = {...state.checkpoint, capturedAt: new Date().toISOString(), adoption: "bounded-existing-completion"};
-        order.updatedAt = new Date().toISOString();
-        store.history.push({at: order.updatedAt, event: "workflow-checkpoint-adopted", orderId: order.id, stage: order.stage, stepId: order.inputs?.stepId});
-        report.changed = true;
-      }
       continue;
     }
+    if (adoptedThisPass.has(order.id)) continue;
     const mismatch = checkpointMismatch(stored, state.checkpoint);
-    if (mismatch) invalidRoots.set(order.id, mismatch);
+    if (mismatch && !checkpointSupersededByCurrentFeedbackReissue({root, store, map, episode, order, stage, step, stored, current: state.checkpoint, mismatch})) invalidRoots.set(order.id, mismatch);
     else report.valid += 1;
   }
   if (!invalidRoots.size) return report;
@@ -414,9 +573,14 @@ function processStore({root, store, map, episode, mutate}) {
 }
 
 function loadMap(root, snapshot) {
-  if (snapshot?.map?.stages) return snapshot.map;
   const file = path.join(root, "production", "EXECUTION_MAP.json");
-  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
+  // The on-disk execution map is the canonical workflow contract.  A boundary
+  // snapshot is allowed as a fixture/fallback, but must not shadow the current
+  // map: supervisors may expose a stage-limited snapshot during resume, and
+  // using it here can silently skip a completed downstream producer (notably
+  // S17's generated-residual output guard).
+  if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, "utf8"));
+  return snapshot?.map?.stages ? snapshot.map : null;
 }
 
 function contextFor({root, supervisor, snapshot}) {

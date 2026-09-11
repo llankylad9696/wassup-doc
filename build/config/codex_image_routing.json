@@ -5,5 +5,10 @@
   "forbiddenAutomaticControllers": ["gpt-5.6-sol"],
   "route": "codex-in-house",
   "requiresPersistentThread": true,
-  "deferOnUnmaterializedEvent": true
+  "deferOnUnmaterializedEvent": true,
+  "retryPolicy": {
+    "cooldownSeconds": 900,
+    "maxDefersPerWindow": 3,
+    "windowSeconds": 3600
+  }
 }

@@ -23,11 +23,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { computeBatchHash } from "./lib/batch_hash.mjs";
 import { stampPlanBinding } from "./lib/plan_binding.mjs";
 import { attemptCoverageErrors } from "./lib/sourcing_policy.mjs";
 import { safeName } from "./lib/files.mjs";
+import { isFixtureEpisode } from "./lib/fixture_episode.mjs";
 import { reconcileTerminalAssignment } from "./lib/terminal_assignment.mjs";
 import { validateTerminalReviewAttestation } from "./lib/terminal_review_recovery.mjs";
 verifyGateIntegrity("resolve_review_gaps.mjs");
@@ -48,6 +50,7 @@ const CANDIDATES_FILE = path.join(REVIEW, "candidates.json");
 const SHORTLIST_FILE = path.join(REVIEW, "shortlist.json");
 const MISSES_FILE = path.join(REVIEW, "misses.json");
 const SELECTIONS_FILE = path.join(REVIEW, "selections.json");
+const HISTORY_MANIFEST_FILE = path.join(ROOT, "assets", "history", "history_manifest.json");
 const PLAN_FILE = path.join(ROOT, "build", "media_plan.json");
 const read = (f, fallback) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return fallback; } };
 const fileSha256 = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -163,6 +166,34 @@ function classify(candidate, subject) {
   return { failedDimensions: ["noVisibleProduct", "genericStock"], verifiedContent: `Generic stock asset: "${truncate(candidate.title, 120)}"${candidate.description ? ` -- ${truncate(candidate.description, 100)}` : ""}.`, reason: `Generic, unbranded stock imagery with no "${subject}" packaging, logo, or product visible -- matched only on a broad category/color keyword, not the actual named subject.` };
 }
 
+function refreshFixturePreflightAfterBatchMutation() {
+  // Resolving a review-quality gap changes media_plan.json and candidates.json after S14's
+  // normal preflight/rebind. The current-batch stamp must therefore be refreshed before S16;
+  // otherwise the independent verifier correctly rejects the mutated batch as stale. Keep this
+  // repair fixture-only: real episodes must use the supervisor's canonical S12-S14 route rather
+  // than having a recovery helper silently perform an extra preflight.
+  if (!isFixtureEpisode(candidatesDoc.episode)) return;
+  const packageFile = path.join(ROOT, "package.json");
+  // Disposable resolver startup tests copy the tool and stage inputs without a package manifest;
+  // there is no approved package route in that boundary, so leave its caller-owned stamp alone.
+  if (!fs.existsSync(packageFile) || !fs.statSync(packageFile).isFile()) return;
+  const npmCandidates = [
+    process.env.npm_execpath,
+    path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js"),
+    path.resolve(path.dirname(process.execPath), "..", "lib", "node_modules", "npm", "bin", "npm-cli.js"),
+  ].filter(Boolean);
+  const npmExecpath = npmCandidates.find(file => fs.existsSync(file) && fs.statSync(file).isFile());
+  if (!npmExecpath) throw new Error("post-resolution media preflight rebind requires a shell-free npm CLI entry point");
+  const result = spawnSync(process.execPath, [npmExecpath, "run", "media:preflight:s14-refresh"], {
+    cwd: ROOT,
+    env: {...process.env, EPISODE_ID: candidatesDoc.episode},
+    stdio: "inherit",
+    windowsHide: true,
+    shell: false,
+  });
+  if (result.status !== 0) throw new Error(`post-resolution media preflight rebind failed with exit ${String(result.status ?? "unknown")}`);
+}
+
 const resolved = [];
 const stillUnresolved = [];
 for (const gap of reviewQualityGaps) {
@@ -262,6 +293,12 @@ if (resolved.length) {
     // no real rung is ever discarded.
     const ladder = Array.isArray(item.fallbackLadder) ? item.fallbackLadder.slice() : [];
     if (!ladder.includes("generated-last")) ladder.push("generated-last");
+    // The fallback ladder is an allocation-level contract, not a property of only the
+    // exhausted rung.  When a later API rung is converted to a documented miss, every earlier
+    // rung in the same chain must carry the expanded ladder too; otherwise validate_media_plan
+    // sees a drifted chain and refuses the newly appended generated terminal on the next resume.
+    for (const rung of plan.items.filter(candidate => candidate.allocationId === item.allocationId))
+      rung.fallbackLadder = ladder.slice();
     item.fallbackLadder = ladder;
     item.rung = originalRung;
     item.tier = ladder[originalRung - 1];
@@ -388,10 +425,15 @@ if (resolved.length) {
       // the exact global solver before leaving every survivor provisional; promote only when the
       // solver proves a complete assignment and every chosen row still has a full evidence payload.
       // A failed or incomplete proof remains the conservative INCOMPLETE checkpoint above.
+      const historyManifestDoc = read(HISTORY_MANIFEST_FILE, []);
+      const historyManifestRows = Array.isArray(historyManifestDoc)
+        ? historyManifestDoc
+        : (Array.isArray(historyManifestDoc?.assets) ? historyManifestDoc.assets : []);
       const reconciled = reconcileTerminalAssignment({
         candidateVerdicts: selectionsDoc.candidateVerdicts || {},
         provisionalSelections: rebased,
         orderedNames: selectedNames,
+        historyManifestRows,
       });
       if (reconciled.promoted) {
         selectionsDoc.items = reconciled.items;
@@ -415,6 +457,8 @@ if (resolved.length) {
       try { fs.rmSync(path.join(REVIEW, "review_attestation.json"), {force: true}); } catch {}
     }
   }
+
+  refreshFixturePreflightAfterBatchMutation();
 
   console.log(`resolve_review_gaps: resolved ${resolved.length} ${TERMINAL_MODE ? "terminal illustrative" : "small"} gap(s) as documented-miss (generated-image fallback) using already-fetched candidates, no new provider search or LLM call: ${resolved.join(", ")}`);
 }

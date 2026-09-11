@@ -10,6 +10,8 @@ import {pathToFileURL} from "node:url";
 import {hashGateFiles} from "./lib/gate_integrity.mjs";
 import {s15ExactParentAssignmentSha256} from "./lib/s15_exact_assignment_merge.mjs";
 import {buildReviewAdmissibilityManifest, buildReviewResponseJsonSchema, buildReviewExecutionManifest, buildSelectionProjectionManifest, executionContractSha256, reviewAdmissibilityContractSha256 as hashReviewAdmissibilityContract, selectionProjectionSha256 as hashSelectionProjection} from "./lib/review_contract_identity.mjs";
+import {s15MaterializationFollowupDispatchPath} from "./lib/s15_materialization_followup_dispatch.mjs";
+import {sealMaterializationFollowupDispatch} from "./lib/autopilot_supervisor.mjs";
 
 const ROOT = process.cwd();
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -32,6 +34,10 @@ function fixtureRoot({semanticReject = false, transportFailure = false, differen
   copyTree(root, "build/intelligence");
   copyTree(root, "build/style_profiles");
   copyTree(root, "build/tools/llm_review_media.mjs");
+  // llm_review_media now imports the exact qualification-only fixture reviewer, whose
+  // activation resolver lives beside the campaign runner. Keep this disposable checkout
+  // module-complete even though the ordinary exact-review fixture is not qualification-active.
+  copyTree(root, "build/tools/build1_qualification_campaign.mjs");
   copyTree(root, "node_modules/undici");
   // The image-only fixture never enters Gemini Live. Keep the disposable runtime focused and avoid
   // pulling the Live SDK's transitive auth/WebSocket tree into each temporary copy.
@@ -396,6 +402,88 @@ function runFixture(options = {}) {
   return {fixture, result, selections, verdict, solverResult, reconstructionReceipt, env, admissibleExactSidecars: readAdmissibleExactSidecars(fixture)};
 }
 
+function runMaterializationFollowupConsumer({missingPath = false, missingSha = false, foreignIdentity = false, globalReplacement = false, driftSummary = false, noAuthority = false} = {}) {
+  const fixture = fixtureRoot();
+  const jobId = "materialization-production-fixture";
+  const canonicalSummaryRelative = "build/runtime/maintenance/s15_exact_dispatch_summary.json";
+  const successor = JSON.parse(fs.readFileSync(path.join(fixture.root, fixture.successorSummaryRelative), "utf8"));
+  const parentSummary = {
+    ...successor,
+    kind: "s15-exact-dispatch-summary",
+  };
+  writeJson(fixture.root, canonicalSummaryRelative, parentSummary);
+  writeJson(fixture.root, "assets/history/_review/frontier_expansion.json", {
+    schemaVersion: 1,
+    episode: fixture.episode,
+    batchHash: fixture.batchHash,
+    requestedAt: new Date().toISOString(),
+    pairs: [{name: fixture.allocationId, candidateId: fixture.candidateId}],
+  });
+  const requestSha256 = sha(fs.readFileSync(path.join(fixture.root, "assets/history/_review/frontier_expansion.json")));
+  const stage = {id: "S15", persistentSupervisor: {materializationRecovery: {stageId: "S14", requestFile: "assets/history/_review/frontier_expansion.json", maxAttempts: 1}}};
+  const recovery = {stageId: "S14", batchHash: fixture.batchHash, requestSha256, pairs: [{name: fixture.allocationId, candidateId: fixture.candidateId}], attempts: 1, maxAttempts: 1};
+  const sealed = sealMaterializationFollowupDispatch({root: fixture.root, job: {episode: fixture.episode, jobId, state: {}}, stage, recovery});
+  assert.ok(sealed, "real-production materialization producer must mint a marker-bound child seal from the canonical S15 route/contract plan");
+  const materializationSummaryRelative = sealed.summaryPath;
+  assert.equal(materializationSummaryRelative, s15MaterializationFollowupDispatchPath(sealed.recoveryId));
+  assert.equal(sealed.summary.jobId, jobId);
+  assert.equal(sealed.summary.transmissionOpened, false);
+  assert.equal(sealed.summary.providerCalls, 0);
+  assert.equal(sealed.summary.networkRequests, 0);
+  assert.equal(sealed.summary.productionTransmissionAuthority?.grantedBySeal, false, "production child seal never grants transmission authority");
+  const summarySha256 = sealed.summarySha256;
+  const marker = {
+    schemaVersion: 1,
+    mode: "frontier",
+    episode: fixture.episode,
+    jobId: foreignIdentity ? `${jobId}-foreign` : jobId,
+    batchHash: fixture.batchHash,
+    names: [fixture.allocationId],
+    reviewScope: "materialization-follow-up",
+    hydrateLedger: false,
+    recoveryId: sealed.recoveryId,
+    frontierDigest: sealed.frontierDigest,
+    dispatchSummaryPath: missingPath ? "" : (globalReplacement ? canonicalSummaryRelative : materializationSummaryRelative),
+    dispatchSummarySha256: missingSha ? "" : summarySha256,
+  };
+  if (globalReplacement) {
+    // Forge the GLOBAL file with the materialization child kind and exact child identities. The
+    // consumer must still reject it structurally because only the derived per-recovery path is
+    // admissible for a materialization-follow-up marker.
+    const forgedGlobal = {...sealed.summary};
+    writeJson(fixture.root, canonicalSummaryRelative, forgedGlobal);
+    marker.dispatchSummarySha256 = sha(fs.readFileSync(path.join(fixture.root, canonicalSummaryRelative)));
+  }
+  writeJson(fixture.root, "assets/history/_review/typed_frontier_review.json", marker);
+  if (driftSummary) fs.appendFileSync(path.join(fixture.root, materializationSummaryRelative), "\n");
+  if (noAuthority) {
+    const delegationPath = path.join(fixture.root, "build/runtime/build_delegation.json");
+    const delegation = JSON.parse(fs.readFileSync(delegationPath, "utf8"));
+    delegation.mediaReviewTransmission = {...delegation.mediaReviewTransmission, enabled: false};
+    fs.writeFileSync(delegationPath, `${JSON.stringify(delegation, null, 2)}\n`);
+  }
+  const env = {
+    ...process.env,
+    PRODUCTION_AGENT: "agent",
+    STAGE_RUN_ID: fixture.stageRunId,
+    PIPELINE_INTERNAL_TOKEN: fixture.stageToken,
+    PIPELINE_STAGE_OWNER_PID: String(process.pid),
+    EPISODE_ID: fixture.episode,
+    WASSUP_DOC_JOB_ID: jobId,
+    WASSUP_DOC_DATA_DIR: path.join(fixture.root, "data"),
+    GEMINI_API_KEY: "fixture-gemini-key",
+    GEMINI_API_KEY_QUOTA_GROUP: "fixture-gemini-project",
+    NODE_OPTIONS: `${process.env.NODE_OPTIONS || ""} --import=${pathToFileURL(fixture.preloadPath).href}`.trim(),
+  };
+  for (const key of Object.keys(env)) if (key.startsWith("S15_EXACT_")) delete env[key];
+  const result = spawnSync(process.execPath, [path.join(fixture.root, "build/tools/llm_review_media.mjs"), "--frontier", "--episode", fixture.episode], {
+    cwd: fixture.root, env, encoding: "utf8", timeout: 120000,
+  });
+  let providerCalls = 0;
+  try { providerCalls = Number(fs.readFileSync(fixture.providerCallCounterPath, "utf8")) || 0; } catch {}
+  return {fixture, result, providerCalls, sealed, recovery, stage, jobId};
+}
+
 const success = runFixture({expectedBucket: null});
 assert.equal(success.result.status, 0, `exact review with an incomplete legacy graph must succeed:\n${success.result.stderr}\n${success.result.stdout}`);
 assert.equal(success.verdict?.kind, "s15-deficiency-review-verdict-v1");
@@ -415,6 +503,39 @@ assert.equal(success.verdict.providerProjectKeyBucket, success.fixture.providerB
 assert.deepEqual(success.selections.items, success.fixture.priorItems, "exact review does not mutate global selectionDoc.items");
 assert.deepEqual(success.selections.assignmentState, success.fixture.priorAssignment, "exact review does not mutate assignmentState");
 assert.doesNotMatch(`${success.result.stdout}\n${success.result.stderr}`, /\bsolve\(\)|ADAPTIVE REVIEW FRONTIER|frontier_expansion\.json|shortlist_gaps\.json|unresolved gaps/i, "exact review does not enter global/adaptive work");
+
+const materializationConsumer = runMaterializationFollowupConsumer();
+assert.notEqual(materializationConsumer.result.status, 3, `real materialization-follow-up consumer must pass the marker-selected read-only summary boundary before any later solver residual:\n${materializationConsumer.result.stderr}\n${materializationConsumer.result.stdout}`);
+assert.match(`${materializationConsumer.result.stdout}\n${materializationConsumer.result.stderr}`, /sealed exact S15 scope 1 missing unit/i,
+  "actual consumer reports one admitted hash-bound materialization unit");
+assert.doesNotMatch(`${materializationConsumer.result.stdout}\n${materializationConsumer.result.stderr}`, /refusing global-summary fallback|unsealed exact S15 frontier/i,
+  "actual consumer does not fall back to or reject through the global summary when the marker seal is current");
+assert.equal(materializationConsumer.sealed.summary.parentDispatchSummaryPath, "build/runtime/maintenance/s15_exact_dispatch_summary.json",
+  "production child seal records its canonical parent route/contract plan without making that global path consumer authority");
+assert.equal(sealMaterializationFollowupDispatch({root: materializationConsumer.fixture.root,
+  job: {episode: materializationConsumer.fixture.episode, jobId: materializationConsumer.jobId, state: {}}, stage: materializationConsumer.stage,
+  recovery: {...materializationConsumer.recovery, pairs: [{name: materializationConsumer.fixture.allocationId, candidateId: "fixture:same-count-substitution"}]}}), null,
+  "real-production producer rejects same-count recovery pair substitution against the reread materialization request");
+for (const [label, options] of [
+  ["missing marker path", {missingPath: true}],
+  ["missing marker SHA", {missingSha: true}],
+  ["foreign marker identity", {foreignIdentity: true}],
+  ["summary bytes drift", {driftSummary: true}],
+  ["global-summary replacement", {globalReplacement: true}],
+]) {
+  const rejected = runMaterializationFollowupConsumer(options);
+  assert.equal(rejected.result.status, 3, `${label} must fail at the actual consumer seal boundary`);
+  assert.equal(rejected.providerCalls, 0, `${label} must fail before any provider review`);
+  assert.match(`${rejected.result.stdout}\n${rejected.result.stderr}`, /materialization follow-up dispatch seal invalid.*refusing global-summary fallback/i,
+    `${label} must report the typed no-fallback materialization boundary`);
+}
+const materializationNoAuthority = runMaterializationFollowupConsumer({noAuthority: true});
+assert.equal(materializationNoAuthority.result.status, 76, `valid production materialization seal without current candidate-review transmission authority must stop at authorization:\n${materializationNoAuthority.result.stderr}\n${materializationNoAuthority.result.stdout}`);
+assert.equal(materializationNoAuthority.providerCalls, 0, "no-authority production materialization follow-up performs zero provider/network review calls");
+assert.match(`${materializationNoAuthority.result.stdout}\n${materializationNoAuthority.result.stderr}`, /authorization-required/i,
+  "no-authority negative reaches the ordinary production transmission boundary after exact seal admission");
+assert.doesNotMatch(`${materializationNoAuthority.result.stdout}\n${materializationNoAuthority.result.stderr}`, /materialization follow-up dispatch seal invalid|refusing global-summary fallback/i,
+  "missing production transmission authority is not misclassified as a dispatch-seal failure");
 
 const rejection = runFixture({semanticReject: true});
 assert.notEqual(rejection.result.status, 0, "semantic rejection fails closed");
