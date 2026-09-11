@@ -13,6 +13,21 @@ Claude's permanent editorial ownership remains:
 
 Codex and Claude otherwise operate the same engine, state, gates, manifests and review contracts.
 
+## Build-1 authority and delegated execution
+
+For the active Build-1 completion build, Agent.Space Astra (`gpt-6-astra`) is the sole architecture
+and important-decision authority under the user's durable takeover delegation. Its route is
+`https://api.agent.space/v1` with the server-side `AGENT_SPACE_API_KEY`; model discovery at
+`/v1/models` and current response/request telemetry are required for route decisions. Each
+non-deterministic Astra order binds its exact repository/input hashes, delegation ID, and expiry.
+
+Claude Opus/Sonnet and other discovered models can provide secondary advice only for a bounded
+purpose named by Astra. Luna/Luna-xhigh remain execution-only and may act only on a current
+state-bound Astra work order. Native/local Sol, legacy Sol orders, and unqualified gateway output
+cannot authorize a repair, provider fallback, or gate change. Safe independent preparation may run
+in isolated worktrees; the persistent supervisor remains the single canonical writer for integration,
+protected validation and release.
+
 Unsupported health, legal, regulatory, recall, lawsuit, testing, ingredient, package, or product claims may not enter narration merely because a model finds them plausible.
 
 ## S06 evidence strategy
@@ -107,7 +122,12 @@ Use `CONTINUE_HERE.md` and `PRODUCTION_EXECUTION_BLUEPRINT.md` for the current s
 
 Use `CAPABILITIES.md`, the provider registries/policies, and live qualification state rather than old provider prose in this file.
 
-BluesMinds, AgentRouter and OrcaRouter currently have qualification infrastructure but remain unqualified for authoritative production review until their explicit models pass the live declared benchmark. Credential presence or account credit is not reviewer authority.
+BluesMinds, AgentRouter and OrcaRouter have qualification infrastructure but are not Build-1
+architecture authority. They remain unqualified for authoritative production review until an
+explicit model passes the live declared benchmark with provider/model/project-key telemetry and
+schema/vision evidence. Credential presence, catalog presence or account credit is not reviewer
+authority. A provider cooldown defers only its dependent work; independent deterministic and
+already-authorized Luna work continues.
 
 Likewise, a staged/installed package is not a production capability until it is wired, tested and—where claimed—production-proven.
 

@@ -24,6 +24,17 @@ git status --porcelain
 The qualification command requires a clean checkout. Run it in a detached clean worktree when the
 live runtime has legitimate untracked evidence.
 
+## Build-1 authority check
+
+For the active Build-1 build, Agent.Space Astra (`gpt-6-astra`) is the architecture and
+important-decision authority. Confirm the Codex/worker configuration resolves the Agent.Space route
+(`https://api.agent.space/v1`) and that `AGENT_SPACE_API_KEY` is present without printing or writing
+the secret. When a route decision is required, discover `https://api.agent.space/v1/models` first;
+retain the returned model/response identity and route telemetry with the bounded Astra work order.
+The key authenticates model calls; it does not itself create subagents. Luna/Luna-xhigh execution
+lanes are created by the Codex collaboration layer and must use isolated worktrees plus a current
+state-bound Astra order. Native/local Sol and legacy Sol orders are not valid Build-1 authority.
+
 ## Capability and credential checks
 
 ```powershell
@@ -35,6 +46,9 @@ omniroute.cmd health --output json
 These commands may report catalog presence, health or cooldown. Catalog presence is not
 qualification; authoritative media review requires a qualified exact model/contract with resolved
 provider, model and project/key-bucket telemetry.
+
+OmniRoute/BluesMinds/AgentRouter/OrcaRouter checks are supplementary provider qualification only;
+they do not replace the Astra authority check or authorize a fallback by themselves.
 
 ## EP002 backup and binding
 
@@ -82,6 +96,10 @@ npm.cmd run autopilot -- --watch
 Episode, profile, channel and project variation must be runtime/configuration input. Do not edit
 universal source for ordinary variation. Verify the new run identity, capability qualification,
 work-order cursor and source-cleanliness gate before enabling provider work.
+
+Independent preparation, qualification and UI lanes may proceed concurrently in isolated worktrees;
+canonical integration, protected validation/re-pin and release acceptance remain single-writer
+operations. A provider defer pauses only its dependent chain and must not idle unrelated ready work.
 
 ## Source cleanliness and close
 

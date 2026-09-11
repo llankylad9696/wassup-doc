@@ -1,5 +1,11 @@
 # S15-S30 verification
 
+> **Historical snapshot — 2026-08-27.** This report is intentionally retained as audit evidence for
+> the branch and commit named below; it is not the current Build-1 status or an authorization to
+> replay its provider decisions. Current Build-1 authority is Agent.Space Astra (`gpt-6-astra`),
+> and current gate/runtime evidence in `build/gate_manifest.json` and `build/runtime/` outranks this
+> snapshot. Native/local Sol and legacy Sol routes are not current authority.
+
 This report is bound to branch `codex/overnight-p1-repairs` at commit
 `1000d335056ca92b9726b47f2339b92b698f271f`. Repository fixtures and live EP002 evidence are
 kept separate.
@@ -89,9 +95,11 @@ because resolved provider/model telemetry was missing. Image probes then receive
 `build/runtime/maintenance/s15_image_lane_qualification_blocker.20260827.json`.
 
 The only authorized materially different qualification attempted
-`bluesminds / meta/llama-3.2-11b-vision-instruct` and also remained unqualified. Sol’s direct
-engineering route was attempted once for the bounded decision and recorded as unavailable at
+`bluesminds / meta/llama-3.2-11b-vision-instruct` and also remained unqualified. A legacy direct
+Sol engineering route was attempted once for that historical bounded decision and recorded as
+unavailable at
 `build/runtime/maintenance/sol_review_unavailable.EP002-S15-capability-blocker-20260827.json`.
+That event does not authorize Sol for the current Build-1 build.
 
 The exact model/contract lane is circuit-open. Do not replay it without a distinct
 provenance-complete qualified route. The deterministic projection strategy received GO and was

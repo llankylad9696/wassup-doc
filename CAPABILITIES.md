@@ -69,16 +69,25 @@ has already exercised S16-S30 in production.
 ## Model/provider execution
 
 - Deterministic/local project code runs before model work where possible.
-- Existing production model routes include DeepSeek text, Gemini/Gemma multimodal review, Alibaba
-  Qwen routes when explicitly authorized/eligible, and OpenCode Go worker routing.
+- For the active Build-1 build, Agent.Space Astra (`gpt-6-astra`) is the sole architecture and
+  important-decision authority under the user's durable takeover delegation. The configured route
+  is `https://api.agent.space/v1` with the server-side `AGENT_SPACE_API_KEY`; `/v1/models`
+  discovery and response/request telemetry are retained for every route decision.
+- Luna/Luna-xhigh workers execute bounded state-bound Astra work orders. Claude Opus/Sonnet,
+  DeepSeek/GLM, Terra, or another discovered model may provide secondary advice only for a purpose
+  Astra explicitly names; they cannot replace Astra, authorize a worker, or override a gate.
+- Existing deterministic and qualified provider routes (including Gemini/Gemma multimodal review,
+  Alibaba Qwen where explicitly eligible, and other configured text/media providers) remain usable
+  only under their live capability and contract stamps. The historical OpenCode/Ox worker route is
+  not Build-1 architecture authority.
 - Provider quota/cooldown state is shared, reservations are bounded, transport failures are kept
   separate from semantic misses, and an unavailable provider must not globally idle unrelated ready
   work.
-- Additional OpenAI-compatible gateways (BluesMinds, AgentRouter, OrcaRouter) now have a safe
-  discovery/qualification harness and explicit funding/qualification separation. They are **not
-  production-authoritative yet**: live key-bound catalog, vision/schema behavior, pricing/balance,
-  and real adjudicated benchmark evidence must qualify an explicit model before any S15/S27 wiring
-  is activated. Credential presence alone is never activation.
+- Additional OpenAI-compatible gateways (BluesMinds, AgentRouter, OrcaRouter) have discovery and
+  qualification harnesses but are **not Build-1 architecture authority**. Their live key-bound
+  catalog, schema/vision behavior, pricing/balance, and adjudicated benchmark evidence must qualify
+  an explicit model before any S15/S27 wiring is activated. Credential presence or account credit is
+  never qualification or funding proof.
 - Cost accounting distinguishes known free, known priced, and unknown/unpriced work; unknown is not
   reported as $0.
 
@@ -92,6 +101,9 @@ has already exercised S16-S30 in production.
   Windows Node 24, plus repeated concurrency/recovery stress.
 - Arbitrary process-wide sleep/delay is not orchestration. Provider-specific protocol backoff may
   wait that provider; independent ready work must continue.
+- Build-1 work is work-conserving: independent qualification, episode, UI and preparation lanes may
+  run in isolated worktrees at the same time. Integration, protected validation/re-pin and release
+  acceptance retain one canonical writer so parallel work cannot corrupt shared state.
 - No fake completion: a stage cannot become done merely because an agent says it is done.
 
 ## Portability

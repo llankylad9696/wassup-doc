@@ -2,6 +2,19 @@
 
 This playbook is for Claude, Codex, or another approved agent diagnosing a failed/interrupted production run. It is not a second execution map. `production/EXECUTION_MAP.json`, current schemas/gates, the stage journal, cursor and evidence identities remain authoritative.
 
+For the active Build-1 completion build, Agent.Space Astra (`gpt-6-astra`) is the sole architecture
+and important-decision authority. Its route is `https://api.agent.space/v1` with the server-side
+`AGENT_SPACE_API_KEY`; each non-deterministic work order must retain the live response/request
+identity, route telemetry, exact repository/input hashes, delegation ID and expiry. Luna/Luna-xhigh
+workers execute only those bounded state-bound orders. Claude Opus/Sonnet or another discovered
+model may give secondary advice only for an Astra-named purpose. Native/local Sol, legacy Sol
+orders, and unqualified provider responses cannot authorize a repair, gate bypass or fallback.
+
+Keep the persistent supervisor as the single canonical writer for integration and release. Safe
+independent work may continue in isolated worktrees while a dependency is deferred; never globally
+sleep, duplicate a fresh owner, or replay an unchanged failure. A repair is complete only when the
+current hash-bound evidence and real gate accept it.
+
 ## 1. First principles
 
 - Read `build/RUN_SUMMARY.md` for S25/S26 failures; do not start with the raw log unless the summary lacks the evidence needed to diagnose the producer.

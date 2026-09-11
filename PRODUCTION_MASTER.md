@@ -77,54 +77,65 @@ It writes START, 15-second heartbeat, PASS/FAIL/INTERRUPTED, command, actor, evi
 exact next action to `build/stage_journal.json` and `build/STAGE_STATUS.md`; either agent reads
 those immediately after `PIPELINE_STATE.md`, so a switch remains possible even mid-command.
 
+### Active Build-1 authority and execution boundary
+
+For the active Build-1 completion build, Agent.Space Astra (`gpt-6-astra`) is the sole architecture
+and important-decision authority under the user's durable takeover delegation. The configured route
+is `https://api.agent.space/v1` using the server-side `AGENT_SPACE_API_KEY`; model discovery at
+`/v1/models` is required before a route is used. Every non-deterministic Astra order retains its
+response/request identity, route telemetry, exact repository and input hashes, delegation ID, and
+expiry. Native/local Sol, legacy Sol orders, and unqualified external gateway responses are not
+Build-1 authority.
+
+Astra is not a routine stage worker or a replacement for the persistent supervisor. Deterministic
+work runs first; Luna/Luna-xhigh lanes execute only bounded, state-bound Astra work orders. Claude
+Opus/Sonnet and other discovered models may provide secondary advice only for a purpose Astra has
+explicitly bounded; they cannot authorize a substitute worker or override a gate. Independent
+episode/qualification/preparation work may run in isolated worktrees concurrently, while canonical
+integration, protected validation/re-pin, and release acceptance remain single-writer operations.
+Provider cooldowns defer only their dependent chain, and repeated unchanged failures circuit rather
+than creating a retry loop.
+
 ## 0. NORMAL PRODUCTION CONTRACT (hard rule)
 
 **Current Phase 3.4 production truth (supersedes the legacy per-episode instructions immediately below):** normal production is zero-touch persistent operation. A job appears in `production/inbox`; the persistent supervisor claims it, allocates the episode, prepares inputs, establishes the globally configured production mode, runs preflight, and drives S01â€“S30. The supported runtime front door is `npm.cmd run autopilot -- --watch`; `--once` and `--dry-run` are diagnostic/testing modes. No routine per-project user command or approval belongs to this lifecycle.
 
 The supervisor owns prepare, production mode, preflight, recovery, outer-supervisor workflow dispatch, guarded S25 assembly, repair loops, QA, delivery completion, and non-destructive project close. Individual package commands remain canonical internal stage routes and diagnostics, not the normal operator entrypoint. The optional final-acceptance/reset sequence remains user-only destructive maintenance, never a normal delivery requirement.
 
-An episode build has **four** intentional user-facing stops. The authoritative classification —
-including the conditional stops, the machine conditions that are *not* stops, and the code site
-enforcing each — is `build/audit/DOCTRINE_CONFLICTS.md` §B. Corrected 2026-08-07: this section
-said THREE, `AGENTS.md` said three, and `CAPABILITIES.md` said two. All three prose counts had
-drifted, which is why the count now lives in one place with code citations.
+There are no routine user-facing stops in persistent production. The supervisor establishes and
+records the configured production mode, runs preflight, and drives S01-S30 without waiting for a
+per-episode command or confirmation. A diagnostic mode change still uses the canonical mode route
+and must remain episode-bound; it is not a replacement for the normal watcher.
 
-The four: **mode declaration** (§0 below), **image-prompt handoff** (claude-only mode),
-**gate reapproval** whenever a HARDCODED gate file changes, and **final acceptance**, which is
-two separate user messages and is never combined or inferred.
+The only pauses that can legitimately require user action are policy gates: a required external
+image-prompt handoff when the selected profile explicitly needs user-supplied media, protected
+baseline approval when no valid build delegation exists, an explicitly recorded `BLOCKED.md`
+approval, and optional destructive final-acceptance/reset maintenance. Verify/refusal results are
+agent-repair signals, not user stops, and S30 delivery does not require destructive reset.
 
-Conditional, not counted: a `BLOCKED.md` pause needs recorded user approval when it fires.
-Explicitly NOT user stops: `verify_*` refusals (agent fixes and reruns) and the semantic-frame
-review yield at exit 42 (an agent review — `run_episode.mjs:283` is the only site in the repo
-that emits that code).
-0. **PRODUCTION MODE (FIRST, before any other work — 2026-07-13 dual-agent workflow).** ASK the
-   user which mode this production runs in, then record it: `npm run mode -- <claude-only|
-   codex-only|claude+codex> --episode EPxxx` → `build/production_mode.json`. This is a HARD
-   ARTIFACT GATE, not etiquette: briefing.mjs, guard_snap.mjs and pipeline.contract step "mode"
-   all refuse to run without it (and refuse a mode file whose episode doesn't match, or whose
-   declaredAt postdates the first pipeline artifact — mid-episode switches only via
-   `npm run mode -- <mode> --switch --reason "<substantive>"`, ledger-logged). See §0e.
-1. **AI image prompts** — write `nanobanana_prompts_EpXXX.md` to project root. In
-   **claude-only** mode: hand it over, wait for the user's generated images. In **codex-only /
-   claude+codex** modes: the same prompts file is generated by Codex's GPT Image 2.0 directly
-   (including alpha-transparent cutout-ready output) — this stop becomes machine-internal, BUT
-   every downstream verification gate (ffprobe rgba, cutout pipeline, Gate 2C, relevance
-   scorecard for AI-gen filler) applies IDENTICALLY. No trust-without-verification, no gate
-   relaxation in any mode.
-2. **Final render done** — the next message to the user after receiving images is "final MP4
-   ready" with the audit summary. Everything between (cutouts, slices, gen, lint, render,
-   concat) runs without commentary or confirmation.
+0. **PRODUCTION MODE.** The persistent supervisor records the episode-bound mode before dependent
+   stages. `npm.cmd run mode -- <mode> --episode EPxxx` remains the diagnostic/recovery route;
+   mid-episode switches require the existing ledger-logged `--switch --reason` contract.
+1. **MEDIA HANDOFF (conditional).** If the resolved profile requires external/user-generated
+   media, the prompt handoff is a typed dependency pause. Otherwise the configured deterministic
+   or approved provider route proceeds internally. Every path still receives identical ffprobe,
+   cutout, relevance, rights, and provenance checks.
+2. **DELIVERY.** S28-S30 complete verification, finalization, and non-destructive close from current
+   evidence. The user is informed after the verified delivery artifact exists; intermediate
+   renders, slices, and assembly do not require confirmation.
 Token/quota discipline is standing policy: caveman mode always on; when context usage nears
 ~15% remaining, compact aggressively — keep only the storyboard/data.mjs state, current phase,
 and unresolved issues (all durable state must already live in files, never only in chat).
 
-**MODEL-COST ESCALATION BOUNDARY (2026-08-15, user-directed):** deterministic code and the
-cheapest capable workers own routine production and monitoring. Sol is not a routine worker and
-must never monitor, poll, review ordinary batches, or silently receive an escalation. Sol may be
-used only for a named architecture/security/irreversible decision after the user is told the exact
-model/reasoning level and explicitly pauses the run for that escalation. If the active agent cannot
-switch models itself, it pauses and reports the required switch. This survives account/session
-changes and is pinned with the worker-orchestration policy and regression test.
+**MODEL-COST AND ESCALATION BOUNDARY (current Build-1 policy):** deterministic code and the
+cheapest qualified capable workers own routine production and monitoring. Astra through Agent.Space
+(`gpt-6-astra`) owns architecture and important Build-1 decisions; each order must retain its live
+response identity, route telemetry, exact input/repository hashes, delegation ID and expiry. Astra
+is not a routine worker, reviewer, monitor or deterministic substitute. Native/local Sol, legacy Sol
+orders and unqualified gateway responses are forbidden as Build-1 authority. Luna/Luna-xhigh are
+execution-only under state-bound Astra orders; Claude Opus/Sonnet and other models may advise only
+for a purpose Astra explicitly bounds. A provider defer pauses only its dependent chain, and an
+unchanged failure circuits rather than consuming repeated calls.
 Long operations (renders, installs, whisper) ALWAYS run in background. Offload parallel
 research/builds to subagents. Never re-read large files already encoded into data.mjs.
 

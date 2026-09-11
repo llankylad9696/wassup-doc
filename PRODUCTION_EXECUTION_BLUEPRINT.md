@@ -33,6 +33,24 @@ Process persistence and reboot launch are distinct. On Windows, `docs/AUTOPILOT_
 
 Manual mode, preflight, individual stage commands, `run:episode`, and destructive reset tools remain canonical diagnostics/maintenance routes. They are not the normal per-episode operator workflow.
 
+### Build-1 authority and wall-clock execution policy
+
+For the active Build-1 completion build, Agent.Space Astra (`gpt-6-astra`) is the sole architecture
+and important-decision authority under the user's durable takeover delegation. Use
+`https://api.agent.space/v1` with the server-side `AGENT_SPACE_API_KEY`; discover `/v1/models`
+before selecting a route. Retain the Astra response/request identity, route telemetry, exact
+repository/input hashes, delegation ID and expiry with each non-deterministic work order. Native or
+local Sol, legacy Sol orders, and unqualified gateway output are not Build-1 authority.
+
+The persistent supervisor remains the canonical writer and owns integration, protected validation,
+release acceptance and episode state. Deterministic work runs first. Luna/Luna-xhigh workers may
+execute only bounded, state-bound Astra orders; Claude Opus/Sonnet or other discovered models are
+secondary advice only when Astra names the purpose. Independent episode, qualification and UI/
+preparation lanes may run concurrently in isolated worktrees, but shared Git metadata, protected
+baseline changes and canonical runtime writes are serialized. A provider defer pauses only its
+dependent chain; the scheduler continues every independent ready task, and unchanged failures are
+circuit-stopped instead of retried.
+
 ### Universal rules
 
 - Set `PRODUCTION_AGENT` to the real acting agent for production tooling.
