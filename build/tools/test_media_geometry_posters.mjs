@@ -67,8 +67,10 @@ try {
   // EC2 and Lambda intentionally use the same referenced-assets-only contract. Simulate each
   // copier through the chapter junction; no cloud/provider call is needed for this parity proof.
   for (const [name, source] of [["ec2", read("build/tools/ec2_render.mjs")], ["lambda", read("build/tools/lambda_render.mjs")]]) {
-    assert.match(source, /(?:src\|href).*assets\|fonts\|vendor/,
-      `${name} staging must retain the assets/fonts/vendor reference matcher`);
+    assert.match(source, /assertSafeChapterAssetReferences/,
+      `${name} staging must run the recursive asset-reference preflight`);
+    assert.match(source, /stagingRelativePath/,
+      `${name} staging must preserve the canonical assets/fonts/vendor layout`);
     const stage = path.join(tmp, `${name}-stage`);
     fs.mkdirSync(stage, { recursive: true });
     for (const rel of refs) {

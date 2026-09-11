@@ -8,6 +8,7 @@
 // can run it before constructing an EC2/Lambda payload.
 import fs from "node:fs";
 import path from "node:path";
+import { sha256File } from "./files.mjs";
 
 const LOCAL_ASSET_EXT = /\.(?:avif|bmp|css|gif|html?|jpe?g|js|json|m4a|mp3|mp4|mov|ogg|png|svg|ttf|wav|webm|woff2?)(?:[?#]|$)/i;
 const ASSET_PREFIX = /^(?:\.\/|\.\.\/)*(?:assets|fonts|vendor)\//i;
@@ -42,6 +43,14 @@ function collectCssUrls(text, offsetBase = 0) {
     const raw = match[2].trim();
     if (!isAssetReference(raw)) continue;
     out.push({ raw, offset: offsetBase + match.index, kind: "css-url" });
+  }
+  // @import is a CSS resource edge just like url().  Keep media-query tails
+  // out of the path while retaining the source offset for diagnostics.
+  const importRe = /@import\s+(?:url\(\s*)?(["'])([^"']+)\1(?:\s*\))?/gi;
+  for (const match of text.matchAll(importRe)) {
+    const raw = match[2].trim();
+    if (!isAssetReference(raw)) continue;
+    out.push({ raw, offset: offsetBase + match.index, kind: "css-import" });
   }
   return out;
 }
@@ -97,6 +106,27 @@ function isInside(root, target) {
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
 }
 
+const SHARED_STAGE_ROOTS = new Set(["assets", "fonts", "vendor"]);
+function slash(value) { return String(value).replaceAll("\\", "/"); }
+
+/**
+ * Map a validated source file to the path used by the referenced-assets-only
+ * cloud staging layout. Shared junction targets retain their canonical
+ * assets/fonts/vendor prefix; chapter-local files retain their chapter-relative
+ * path. Anything else is refused instead of silently copying bytes under a
+ * path the generated HTML cannot resolve.
+ */
+export function stagingRelativePath({ row, chapterDir, projectRoot }) {
+  const root = path.resolve(projectRoot), chapter = path.resolve(chapterDir), resolved = path.resolve(row?.resolved || "");
+  const rootRel = slash(path.relative(root, resolved));
+  const rootParts = rootRel.split("/");
+  const sharedIndex = rootParts.findIndex(part => SHARED_STAGE_ROOTS.has(part.toLowerCase()));
+  if (sharedIndex >= 0 && !rootRel.startsWith("../") && !path.isAbsolute(rootRel)) return rootParts.slice(sharedIndex).join("/");
+  const chapterRel = slash(path.relative(chapter, resolved));
+  if (chapterRel && chapterRel !== ".." && !chapterRel.startsWith("../") && !path.isAbsolute(chapterRel)) return chapterRel;
+  throw new Error(`asset-reference preflight cannot map resolved file into staging layout: ${row?.reference || resolved}`);
+}
+
 function resolveLocalReference(reference, sourceFile, projectRoot) {
   const clean = withoutQueryOrFragment(reference);
   if (isExternalAssetReference(clean)) return { skipped: true };
@@ -112,6 +142,12 @@ function resolveLocalReference(reference, sourceFile, projectRoot) {
   if (!fs.existsSync(lexical)) {
     return { error: { code: "missing", reference: clean, message: "referenced local asset does not exist" } };
   }
+  let stat;
+  try { stat = fs.statSync(lexical); }
+  catch { return { error: { code: "unreadable", reference: clean, message: "referenced local asset cannot be inspected" } }; }
+  if (!stat.isFile()) {
+    return { error: { code: "missing", reference: clean, message: "referenced local asset is not a file" } };
+  }
   let real;
   try { real = fs.realpathSync(lexical); }
   catch { return { error: { code: "unreadable", reference: clean, message: "referenced local asset cannot be resolved" } };
@@ -119,7 +155,13 @@ function resolveLocalReference(reference, sourceFile, projectRoot) {
   if (!isInside(projectRoot, real)) {
     return { error: { code: "symlink-out-of-tree", reference: clean, message: "asset symlink resolves outside the project root" } };
   }
-  return { path: real };
+  let sha256;
+  try { sha256 = sha256File(real); }
+  catch { return { error: { code: "hashless", reference: clean, message: "referenced local asset has no readable SHA-256 identity" } }; }
+  if (!/^[a-f0-9]{64}$/i.test(String(sha256))) {
+    return { error: { code: "hashless", reference: clean, message: "referenced local asset has no valid SHA-256 identity" } };
+  }
+  return { path: real, sha256: String(sha256).toLowerCase() };
 }
 
 /**
@@ -156,7 +198,7 @@ export function scanChapterAssetReferences({ chapterDir, projectRoot }) {
         continue;
       }
       if (resolved.skipped) continue;
-      const row = { file: current.file, line: lineAt(text, found.offset), reference: found.raw, resolved: resolved.path, kind: found.kind };
+      const row = { file: current.file, line: lineAt(text, found.offset), reference: found.raw, resolved: resolved.path, sha256: resolved.sha256, kind: found.kind };
       references.push(row);
       if (/\.css$/i.test(resolved.path)) queue.push({ file: resolved.path, kind: "css" });
     }

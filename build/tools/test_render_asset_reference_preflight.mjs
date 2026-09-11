@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { scanChapterAssetReferences, assertSafeChapterAssetReferences } from "./lib/render_asset_references.mjs";
+import { scanChapterAssetReferences, assertSafeChapterAssetReferences, stagingRelativePath } from "./lib/render_asset_references.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "render-asset-preflight-"));
 try {
@@ -27,9 +27,11 @@ try {
   // The stylesheet is the important part of this fixture: both cloud wrappers
   // used to stage HTML references only, which missed URLs nested in external CSS.
   fs.writeFileSync(path.join(episodeAssets, "theme.css"), `
+    @import "./palette.css";
     .hero { background-image: url("./nested/hero.png"); }
     @font-face { font-family: Brand; src: url("../fonts/brand.woff2"); }
   `);
+  fs.writeFileSync(path.join(episodeAssets, "palette.css"), `.accent { background-image: url("./bg.png"); }`);
   fs.writeFileSync(path.join(chapterDir, "index.html"), `
     <link rel="stylesheet" href="../../assets/theme.css">
     <img src="../../assets/photo.png">
@@ -41,6 +43,10 @@ try {
   assert.ok(clean.filesScanned.some(file => file.endsWith(path.join("assets", "theme.css"))), "external CSS must be scanned recursively");
   assert.ok(clean.references.some(row => row.reference.includes("brand.woff2")), "font URL nested in CSS must be resolved");
   assert.ok(clean.references.some(row => row.reference.includes("nested/hero.png")), "nested image URL in CSS must be resolved");
+  assert.ok(clean.references.some(row => row.reference.includes("palette.css")), "@import stylesheet must be resolved recursively");
+  assert.ok(clean.references.every(row => /^[a-f0-9]{64}$/.test(row.sha256)), "every staged reference must carry a valid content hash");
+  const heroRow = clean.references.find(row => row.reference.includes("nested/hero.png"));
+  assert.equal(stagingRelativePath({ row: heroRow, chapterDir, projectRoot: root }).replaceAll("\\", "/"), "assets/nested/hero.png", "episode-local shared asset keeps the canonical assets/** staging path");
 
   fs.appendFileSync(path.join(episodeAssets, "theme.css"), `\n.root { background-image: url("/assets/bg.png"); }\n.escape { background-image: url("../../../../outside-css.png"); }\n`);
   const unsafeCss = scanChapterAssetReferences({ chapterDir, projectRoot: root });
