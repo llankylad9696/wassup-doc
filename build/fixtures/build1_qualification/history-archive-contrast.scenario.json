@@ -34,6 +34,7 @@
     {"id":"tuna-tin","kind":"image","for":"material_detail","subject":"a tin of canned tuna on a shelf"},
     {"id":"tuna-tins-video","kind":"video","for":"material_detail","subject":"canned food stacked on a supermarket shelf"},
     {"id":"cereal-box","kind":"video","for":"packaging_lens","subject":"a breakfast cereal box standing on a supermarket shelf"},
+    {"id":"cereal-box-still","kind":"image","for":"packaging_detail","subject":"a breakfast cereal box standing on a supermarket shelf"},
     {"id":"a-bowl-of-breakfast","kind":"video","for":"packaging_detail","subject":"a bowl of breakfast cereal"},
     {"id":"shelves-stacked-with-packaged","kind":"video","for":"packaging_detail","subject":"shelves stacked with packaged food"},
     {"id":"water-tap","kind":"video","for":"infrastructure_lens","subject":"water running from a kitchen tap into a sink"},

@@ -284,6 +284,37 @@
       }
     },
     {
+      "fixtureId": "cereal-box-still",
+      "subject": "a breakfast cereal box standing on a supermarket shelf",
+      "kind": "image",
+      "file": "assets/fixtures/corpus/cereal-box-still.jpg",
+      "contentHash": "sha256:6c3925bd4b0d6dace3424b135d9049beb472c4895d2efefdc1d9b416aa4a55b3",
+      "bytes": 216626,
+      "width": 1280,
+      "height": 853,
+      "orientationMatched": true,
+      "corpusTier": "core",
+      "sourceProvider": "pexels",
+      "sourceRecord": "https://www.pexels.com/photo/happy-shoppers-choosing-cereal-in-lagos-supermarket-30690404/",
+      "sourceId": 30690404,
+      "photographer": "Ninthgrid",
+      "photographerUrl": "https://www.pexels.com/@ninthgrid-2149521550",
+      "rightsSnapshot": "Pexels License — free to use, no attribution required, retrieved 2026-09-10T21:33:56.442Z",
+      "retrievedAt": "2026-09-10T21:33:56.442Z",
+      "intendedTestUse": [
+        "landscape",
+        "image",
+        "a-breakfast-cereal-box"
+      ],
+      "semanticVerification": {
+        "depicts": true,
+        "observed": "Two women with a red shopping cart stand in a supermarket aisle and point at shelves holding recognizable breakfast cereal boxes.",
+        "reason": "Several breakfast cereal boxes are visibly standing on supermarket shelves, matching the declared subject.",
+        "verifierModel": "cc/claude-opus-5",
+        "verifiedAt": "2026-09-10T21:33:56.442Z"
+      }
+    },
+    {
       "fixtureId": "a-bowl-of-breakfast",
       "subject": "a bowl of breakfast cereal",
       "kind": "video",
