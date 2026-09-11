@@ -3,6 +3,25 @@
   "campaignId": "build1-multi-context-s0-s30-v1",
   "status": "RUNNING",
   "truthBoundary": "Integration-readiness qualification only. Never label these runs real EP002 or PRODUCTION_PROVEN.",
+  "currentCheckpoint": {
+    "asOf": "2026-09-12",
+    "branch": "Build-1",
+    "head": "767bca548cc3308fdbfff10356258c33e685608f",
+    "authority": {
+      "provider": "Agent.Space",
+      "model": "gpt-6-astra",
+      "role": "Astra"
+    },
+    "execution": "Luna/Luna-xhigh bounded isolated preparation; canonical integration and protected validation remain single-writer",
+    "protectedValidation": {
+      "critical": "61/61",
+      "all": "171/171",
+      "stress": "85/85",
+      "skippedLive": 1
+    },
+    "campaignState": "EP901/EP902 evidence is retained; EP903-EP905 pack preparation is active or pending; five-context S0-S30 completion is not yet proven",
+    "historicalEvidenceNote": "The historicalEvidence object and older per-episode runtime directories are provenance only; they do not establish current completion or production readiness."
+  },
   "requiredContexts": 2,
   "requiredEpisodes": 5,
   "stageRange": [
@@ -137,8 +156,8 @@
     "stage": "EP901_EXECUTION_REQUESTED",
     "activeEpisode": "B1Q-NEWS-001",
     "canonicalEpisode": "EP901",
-    "executionRoute": "Build-1-watch-base pull-request GitHub-hosted qualification executor",
-    "next": "Run the seeded EP901 qualification workspace through the canonical S0-S30 campaign runner, retain the first real execution boundary/evidence, repair any defect, and advance the evidence index."
+    "executionRoute": "Build-1 canonical local supervisor with bounded isolated Luna/Luna-xhigh preparation lanes",
+    "next": "Complete the seeded EP901/EP902 evidence reconciliation, integrate any validated EP903-EP905 packs one writer at a time, then rerun the Phase-1 campaign at the exact current head."
   },
   "historicalEvidence": {
     "head": "0eb8c8fcbd35b641c29b5e276c1c7011785cc403",

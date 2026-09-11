@@ -2,14 +2,23 @@
 
 Build-1 is the isolated completion branch for the reusable Wassup Doc video agent.
 
+## Current build checkpoint (2026-09-12)
+
+- Canonical branch: `Build-1`; exact checked-out head: `767bca548cc3308fdbfff10356258c33e685608f`.
+- Architecture and important-decision authority: Agent.Space `gpt-6-astra` (Astra), through `https://api.agent.space/v1`. Native/local Sol and legacy external Sol are not Build-1 authorities.
+- Luna/Luna-xhigh lanes are bounded execution workers only. Independent preparation may run in isolated worktrees; canonical integration, protected validation/re-pin and release acceptance remain single-writer operations.
+- The exact-head protected validation evidence at this checkpoint passes critical `61/61`, full `171/171` (one explicitly skipped live-provider case) and stress `85/85`; this is not a claim of a complete real episode.
+- The five-context qualification campaign and real Grocery Verdict EP002 S01-S30 acceptance remain incomplete. Keep this goal active until the completion gate and production-readiness registry prove every required row.
+
 ## Objective
 
 Qualify the repository's canonical intake/control-plane boundary plus S01 through S30 for autonomous, restart-safe, episode-neutral operation across episodes, projects, and channels. Preserve provider, gate, provenance, transmission, and production safety boundaries.
 
 ## Source boundary
 
-- Base branch: `codex/overnight-p1-repairs`
-- Base SHA: `08d30063933de1835b053b66d5a7d062602b3062`
+- Historical base branch: `codex/overnight-p1-repairs`
+- Historical base SHA: `08d30063933de1835b053b66d5a7d062602b3062`
+- Current working branch/head are recorded above; historical base values must not be used as the current Build-1 head.
 - Main is not a build target and must not be modified or merged automatically.
 - The canonical execution map numbers production stages S01-S30. The requested S0 is tracked here as the persistent supervisor/intake/control-plane boundary, not invented as a duplicate mapped stage.
 

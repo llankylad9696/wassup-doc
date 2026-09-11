@@ -1,6 +1,16 @@
 # Build-1 S0-S30 and Media Audit
 
-Audit basis: Build-1 parent `116dfa38baa585b678fdb1870cc311aaca8dbcb4`. Historical run #312 remains valid only for `504696a17ff406b4bfb587e00f5a946d73c97256`. This audit does not manufacture live-provider or post-change execution evidence.
+## Current checkpoint (2026-09-12)
+
+- Current exact head: `767bca548cc3308fdbfff10356258c33e685608f` on `Build-1`.
+- Architecture authority: Agent.Space `gpt-6-astra` (Astra). Native/local Sol and legacy external Sol are not authorities for this build.
+- Protected validation at the current head is green: critical `61/61`, full `171/171` (one explicitly skipped live-provider case), and stress `85/85`.
+- EP903, EP904 and EP905 semantic-pack preparation is bounded isolated-lane work. The five-context S0-S30 campaign is not yet complete, and real Grocery Verdict EP002 S01-S30 proof remains outstanding.
+- No item below, and no historical green run, is a production-readiness claim. Current runtime evidence and the production-readiness registry outrank this audit.
+
+## Historical audit basis
+
+The priority findings below were originally audited against Build-1 parent `116dfa38baa585b678fdb1870cc311aaca8dbcb4`. Historical run #312 remains valid only for `504696a17ff406b4bfb587e00f5a946d73c97256`. This audit does not manufacture live-provider or post-change execution evidence.
 
 ## Priority work orders
 

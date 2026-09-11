@@ -1,10 +1,40 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-08-27T15:49:34.090Z",
+  "documentStatus": "CURRENT_CHECKPOINT_WITH_HISTORICAL_TELEMETRY",
+  "generatedAt": "2026-09-11T23:09:24.147Z",
+  "historicalSnapshot": {
+    "generatedAt": "2026-08-27T15:49:34.090Z",
+    "branch": "codex/overnight-p1-repairs",
+    "sourceRepairCommit": "1000d335056ca92b9726b47f2339b92b698f271f",
+    "note": "The legacy fields below preserve the original snapshot's telemetry. They are not current Build-1 evidence."
+  },
+  "currentCheckpoint": {
+    "asOf": "2026-09-12",
+    "repository": "Wassup Doc",
+    "branch": "Build-1",
+    "head": "767bca548cc3308fdbfff10356258c33e685608f",
+    "authority": {
+      "provider": "Agent.Space",
+      "model": "gpt-6-astra",
+      "role": "Astra",
+      "delegation": "build-386f45bb-c6d5-4ada-a60a-b931c87368dc"
+    },
+    "protectedValidation": {
+      "critical": "61/61",
+      "all": "171/171",
+      "stress": "85/85",
+      "skippedLive": 1,
+      "evidence": "build/runtime/protected_validation_evidence.json"
+    },
+    "qualification": "Five-context EP901-EP905 S0-S30 qualification is incomplete; EP903-EP905 semantic-pack preparation is bounded isolated-lane work.",
+    "production": "Real Grocery Verdict EP002 S01-S30 acceptance and BUILD1_GOAL_COMPLETION_CONFIRMED remain unproven.",
+    "legacyRootFieldsAreHistorical": true,
+    "historicalFieldScope": "Root booleans, blocker paths and provider notes retained below belong to the 2026-08-27 snapshot unless a currentCheckpoint field explicitly supersedes them."
+  },
   "repository": "Wassup Doc",
-  "branch": "codex/overnight-p1-repairs",
-  "sourceRepairCommit": "1000d335056ca92b9726b47f2339b92b698f271f",
-  "headVerification": "git rev-parse HEAD must equal git ls-remote origin refs/heads/codex/overnight-p1-repairs",
+  "branch": "Build-1",
+  "sourceRepairCommit": "767bca548cc3308fdbfff10356258c33e685608f",
+  "headVerification": "git rev-parse HEAD must equal 767bca548cc3308fdbfff10356258c33e685608f on the canonical Build-1 checkout",
   "repositoryHardened": false,
   "localCriticalPassed": true,
   "localFullPassed": true,
@@ -32,6 +62,7 @@
   "remainingExternalBlockers": [
     {
       "id": "s15-item10-image-review-terminal-external-blocker",
+      "historicalOnly": true,
       "stage": "S15",
       "type": "terminal-external-blocker",
       "requirement": "one qualified image-semantic review for item10_wonder_bread_shot016_stock / wikimedia:41911578",
@@ -47,6 +78,7 @@
     },
     {
       "id": "sol-engineering-route-unavailable",
+      "historicalOnly": true,
       "stage": "S15",
       "type": "engineering-route-unavailable",
       "route": "bluesminds/gpt-5.6-sol",
@@ -72,5 +104,6 @@
     "capabilityDecisionResolution": "build/runtime/maintenance/s15_capability_recovery_decision_resolution.S15R-EP002-f0bf554b343fd123ea8812e7fc5eb5eb.item10.json",
     "solReviewUnavailable": "build/runtime/maintenance/sol_review_unavailable.EP002-S15-capability-blocker-20260827.json"
   },
-  "truthBoundary": "Repository qualification is synthetic/provider-free; EP002 remains live-workstation acceptance pending a provenance-complete qualified image reviewer."
+  "historicalTruthBoundary": "Repository qualification is synthetic/provider-free; EP002 remains live-workstation acceptance pending a provenance-complete qualified image reviewer.",
+  "truthBoundary": "Current protected validation is contract evidence only. The five-context qualification campaign and real Grocery Verdict EP002 S01-S30 acceptance remain unproven; do not claim PRODUCTION_PROVEN from this file."
 }

@@ -1,16 +1,37 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-09-01T12:24:00.000Z",
+  "updatedAt": "2026-09-11T23:09:24.147Z",
   "status": "RUNNING",
   "base": {
     "branch": "codex/overnight-p1-repairs",
     "sha": "08d30063933de1835b053b66d5a7d062602b3062"
   },
+  "baseIsHistorical": true,
   "branch": "Build-1",
-  "currentHead": "resolve-live-from-refs/heads/Build-1",
+  "currentHead": "767bca548cc3308fdbfff10356258c33e685608f",
+  "currentCheckpoint": {
+    "asOf": "2026-09-12",
+    "branch": "Build-1",
+    "head": "767bca548cc3308fdbfff10356258c33e685608f",
+    "authority": {
+      "provider": "Agent.Space",
+      "model": "gpt-6-astra",
+      "role": "Astra",
+      "delegation": "build-386f45bb-c6d5-4ada-a60a-b931c87368dc"
+    },
+    "protectedValidation": {
+      "critical": "61/61",
+      "all": "171/171",
+      "stress": "85/85",
+      "skippedLive": 1
+    },
+    "qualification": "Five-context S0-S30 campaign remains incomplete; EP903-EP905 semantic-pack preparation is isolated-lane work.",
+    "productionBoundary": "Real Grocery Verdict EP002 S01-S30 and the BUILD1_GOAL_COMPLETION_CONFIRMED gate remain unproven."
+  },
   "objective": "Production-ready autonomous intake/control plane plus canonical S01-S30 video-agent lifecycle",
-  "phase": "CODEX_ONLY_INTEGRATION_READINESS_QUALIFICATION",
+  "phase": "ASTRA_CONTROLLED_INTEGRATION_READINESS_QUALIFICATION",
   "truthBoundary": "Repository-side evidence and real live-workstation episode evidence are separate. Never promote fixture/CI evidence to real production proof.",
+  "historicalEvidenceNote": "Entries under stageReadiness, testsExecuted, repairs, validationEvidence, providerLimitations, hardeningPasses, executionPolicy and activeWorkOwnership preserve earlier checkpoints. Use currentCheckpoint and live runtime/gate evidence for present status; do not treat older SHAs, runners, provider notes or pending/completed labels as current.",
   "stageReadiness": {
     "S0": {
       "state": "CONTRACT_TESTED",

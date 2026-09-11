@@ -1,5 +1,15 @@
 # Build-1 Ledger
 
+## 2026-09-12 — Current Build-1/Astra checkpoint
+
+Status: AUTHORITATIVE CURRENT SNAPSHOT
+
+- Canonical branch/head: `Build-1` at `767bca548cc3308fdbfff10356258c33e685608f`.
+- Agent.Space `gpt-6-astra` (Astra) is the delegated architecture and important-decision authority for the full Build-1 scope. Native/local Sol and legacy external Sol are not authorities. Luna/Luna-xhigh work remains bounded execution under state-bound orders.
+- Exact-head protected validation passed critical `61/61`, full `171/171` (one explicitly skipped live-provider case) and stress `85/85`; the evidence is protected-contract validation, not real-episode completion.
+- EP903-EP905 semantic-pack preparation is being performed in isolated lanes. The five-context qualification campaign, hosted acceptance, real Grocery Verdict EP002 S01-S30 run, and UI/host-start/delivery acceptance remain open.
+- Preserve historical entries below as provenance. Their branch names, SHAs, provider availability and “pending” language describe the checkpoint at their date, not the current head.
+
 ## 2026-09-03 — USER OVERRIDE — final real-production scope
 
 Status: AUTHORITATIVE CURRENT POLICY

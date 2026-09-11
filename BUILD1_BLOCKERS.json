@@ -1,26 +1,40 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-09-01T12:24:00.000Z",
+  "updatedAt": "2026-09-11T23:09:24.147Z",
   "status": "RUNNING",
+  "currentCheckpoint": {
+    "asOf": "2026-09-12",
+    "branch": "Build-1",
+    "head": "767bca548cc3308fdbfff10356258c33e685608f",
+    "authority": {
+      "provider": "Agent.Space",
+      "model": "gpt-6-astra",
+      "role": "Astra"
+    },
+    "protectedValidation": "critical 61/61, full 171/171 with one explicitly skipped live-provider case, stress 85/85",
+    "boundary": "Qualification and real EP002 S01-S30 acceptance are not complete; do not claim production readiness."
+  },
   "blockers": [
     {
       "id": "B1-QUAL-001",
       "severity": "P2",
       "scope": "final-integration-readiness",
       "kind": "qualification-gap",
-      "summary": "Final exact-head source-level adversarial review, architecture/bloat audit, and autonomous restart/check-in qualification remain before Build-1 can be marked COMPLETE.",
-      "sourceEvidence": "Exact-head Codespaces qualification at 8dd3daa9f8bc7a58144d202e1986cdd12a7688ca",
+      "summary": "Five-context qualification (including EP903-EP905 pack preparation), hosted acceptance, real Grocery Verdict EP002 S01-S30 acceptance, and final UI/host-start/delivery evidence remain before Build-1 can be marked COMPLETE.",
+      "sourceEvidence": "build/runtime/protected_validation_evidence.json (exact head 767bca548cc3308fdbfff10356258c33e685608f)",
+      "historicalSummary": "Final exact-head source-level adversarial review, architecture/bloat audit, and autonomous restart/check-in qualification remain before Build-1 can be marked COMPLETE.",
+      "historicalSourceEvidence": "Exact-head Codespaces qualification at 8dd3daa9f8bc7a58144d202e1986cdd12a7688ca",
       "autonomousNext": [
-        "Audit stage-to-stage, episode-to-episode, project/profile/channel portability and restart contracts against the exact current source",
-        "Create bounded work orders for genuine gaps and repair them with focused, dependent, broader and stress reruns",
-        "Prove the event continuation and hourly watchdog resume without duplicate writers after a stopped Codespace"
+        "Complete and reconcile the EP903-EP905 semantic-pack lanes without broad replay",
+        "Run the Phase-1 five-context campaign at the exact current head and repair only evidence-backed failures",
+        "Continue the exact EP002 S15 frontier, then advance through S16-S30 and UI/host-start/delivery acceptance"
       ],
       "humanOnly": false,
-      "currentEvidence": "Rights-recorded real-media qualification passed with 26 assets; critical 51/51, full offline 143/143 with one explicit live-provider skip, and five-round stress 60/60 passed at exact head."
+      "currentEvidence": "Protected validation at 767bca548cc3308fdbfff10356258c33e685608f passed critical 61/61, full 171/171 with one explicitly skipped live-provider case, and stress 85/85."
     }
   ],
   "deferredProductionEvidence": {
-    "realEP002": "Deferred until after the user integrates the completed Build-1 branch; absence is not a blocker.",
+    "realEP002": "Not yet proven; it is the required real-production acceptance lane after qualification and remains on the critical path.",
     "productionProven": "NOT_YET_PROVEN",
     "evidenceBoundary": "Fixture, generated, and rights-recorded real-media qualification may prove integration readiness but must never be labeled real EP002 or PRODUCTION_PROVEN."
   }
