@@ -10,9 +10,13 @@ import { scanChapterAssetReferences, assertSafeChapterAssetReferences, stagingRe
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "render-asset-preflight-"));
 try {
-  const chapterDir = path.join(root, "videos", "EP999", "chapters", "ch0_open");
-  const episodeAssets = path.join(root, "videos", "EP999", "assets");
-  const episodeFonts = path.join(root, "videos", "EP999", "fonts");
+  // This is an asset-graph fixture, not a qualification episode. Keep its
+  // directory identity episode-neutral so the blueprint sweep cannot mistake
+  // a readable synthetic path for a production default.
+  const fixtureEpisode = "asset-preflight-fixture";
+  const chapterDir = path.join(root, "videos", fixtureEpisode, "chapters", "ch0_open");
+  const episodeAssets = path.join(root, "videos", fixtureEpisode, "assets");
+  const episodeFonts = path.join(root, "videos", fixtureEpisode, "fonts");
   fs.mkdirSync(path.join(episodeAssets, "nested"), { recursive: true });
   fs.mkdirSync(episodeFonts, { recursive: true });
   fs.mkdirSync(chapterDir, { recursive: true });
