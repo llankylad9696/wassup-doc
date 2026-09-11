@@ -17,6 +17,12 @@ import {WorkOrderState, claimWorkOrder, ensureWorkOrders, makeWorkOrder, planWor
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "build1-sol-authority-"));
 fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
 fs.copyFileSync(path.join(process.cwd(), "build", "config", "free_first_routing.json"), path.join(root, "build", "config", "free_first_routing.json"));
+const workerPolicy = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "worker_orchestration.json"), "utf8"));
+assert.equal(workerPolicy.build1Authority?.localSolForbidden, true, "Build-1 execution must continue to refuse local/native Sol");
+assert.equal(workerPolicy.build1Authority?.internalSolPlanning?.enabled, true, "temporary internal Sol exception must be explicit");
+assert.equal(workerPolicy.build1Authority?.internalSolPlanning?.userDirected, true, "internal Sol planning must remain user-directed");
+assert.equal(workerPolicy.build1Authority?.internalSolPlanning?.executionForbidden, true, "internal Sol exception must never execute Build-1 orders");
+assert.deepEqual(workerPolicy.build1Authority?.internalSolPlanning?.allowedScopes, ["project-analysis", "architecture-decision", "work-order-planning"], "internal Sol exception must stay planning-scoped");
 const inputPath = path.join(root, "inputs", "task.json");
 fs.mkdirSync(path.dirname(inputPath), {recursive: true});
 fs.writeFileSync(inputPath, JSON.stringify({task: "current"}));

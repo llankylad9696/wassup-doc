@@ -92,6 +92,8 @@ During an explicitly user-authorized development build only, the canonical durab
 
 Deterministic/local work first, then the cheapest qualified capable worker. Sol is not a routine production/review/monitoring model. Additional gateways (BluesMinds, AgentRouter, OrcaRouter) are not authoritative until their explicit models pass live qualification/benchmark policy.
 
+While the user-directed Build-1 exception is active, internal/native Sol is permitted only for named project analysis, architecture and important decisions, planning, and Luna/Luna-xhigh work-order generation. It remains prohibited for routine production, monitoring, ordinary review, canonical execution, media transmission/egress, evidence fabrication, gate bypass, or replacing deterministic work. The exception ends when the user explicitly asks to revert to no local Sol; Build-1 execution remains Luna/Luna-xhigh-only under a current signature-verified Sol work order.
+
 A provider cooldown blocks only dependent work; continue unrelated ready work. Do not add arbitrary global sleeps or unchanged retries.
 
 ## Continuity and anti-fake-completion

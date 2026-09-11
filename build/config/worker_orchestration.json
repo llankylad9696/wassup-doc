@@ -102,6 +102,13 @@
     "issuer": "Sol",
     "requiredFor": "non-deterministic",
     "localSolForbidden": true,
+    "internalSolPlanning": {
+      "enabled": true,
+      "userDirected": true,
+      "activeUntil": "explicit-user-revocation",
+      "allowedScopes": ["project-analysis", "architecture-decision", "work-order-planning"],
+      "executionForbidden": true
+    },
     "allowedWorkers": ["gpt-5.6-luna", "gpt-5.6-luna-xhigh"],
     "trustedPublicKeys": {},
     "authorityRoutes": [
@@ -113,7 +120,7 @@
       "safe": ["deterministic-local", "read-only-inspection", "independent-preparation", "independent-review-packets"],
       "serialized": ["canonical-integration", "protected-repin", "official-phase-1", "hosted-acceptance", "final-grocery-acceptance", "exact-head-acceptance"]
     },
-    "rule": "Valid Sol authority is required for every non-deterministic Build-1 order; no fallback or substitute model is allowed. Safe preparation may overlap, while canonical integration and release acceptance are serialized."
+    "rule": "Valid Sol authority is required for every non-deterministic Build-1 order; internal/native Sol is planning-only under internalSolPlanning and may not execute an order; no fallback or substitute model is allowed. Safe preparation may overlap, while canonical integration and release acceptance are serialized."
   },
   "taskTypes": {
     "deterministic": {"deterministicFirst": true, "parallel": false},
