@@ -2,7 +2,17 @@
 
 This file owns only the volatile current handoff. It is intentionally short. Stable doctrine belongs to the canonical files listed below; historical engineering provenance belongs in Git history, `PIPELINE_STATE.md`'s dated log, `LESSONS.md`, and audit documents.
 
-## CURRENT RELEASE-CANDIDATE STATE
+## CURRENT BUILD-1 AUTHORITY (2026-09-11)
+
+- Agent.Space Astra (`gpt-6-astra`) is the sole Build-1 architecture and important-decision authority through `https://api.agent.space/v1` with `AGENT_SPACE_API_KEY`.
+- Native/local Sol, external Sol routes and legacy Sol-signed Build-1 orders are forbidden unless the user explicitly changes this rule.
+- Luna/Luna-xhigh are execution-only workers. They may run deterministic or bounded state-bound orders in isolated worktrees; they cannot change architecture authority, protected policy or release state.
+- Each Astra decision/work order must retain its exact response/model/route telemetry, input scope, repository/base SHA, user-delegation ID and expiry. The key authenticates model calls; it does not spawn subagents.
+- Safe independent preparation may run concurrently in path-owned worktrees. Canonical integration, protected validation/re-pin and release acceptance remain single-writer and serialized. Reconcile live owners, leases, checkpoints and exact-head evidence after restart or context compaction.
+
+The sections below are **historical snapshots** retained for provenance. They must not be treated as the current branch, runtime position or next command; live state and the canonical files decide those.
+
+## HISTORICAL RELEASE-CANDIDATE STATE (pre-Build-1 integration)
 
 - Repository: `llankylad9696/wassup-doc`
 - Hardening branch: `openai/full-project-hardening-20260819`
@@ -10,7 +20,7 @@ This file owns only the volatile current handoff. It is intentionally short. Sta
 - The branch contains the full-project hardening/portability release plus final documentation reconciliation. Before integration, always read the branch's live HEAD and require a successful hardening workflow for that exact SHA; never copy a stale SHA from chat or an older handoff.
 - `build/audit/production_readiness_registry.json` is the truthfulness boundary: the complete S01-S30 engine is offline-tested, but `fullEpisodeProductionState` remains `NOT_YET_PROVEN` until real production/repeatability evidence satisfies that registry.
 
-## EP002 COMMITTED POSITION
+## HISTORICAL EP002 COMMITTED POSITION
 
 The committed pre-integration project state is EP002 at the S15 terminal-quality boundary.
 
@@ -28,7 +38,21 @@ The committed pre-integration project state is EP002 at the S15 terminal-quality
 
 **Important:** the real workstation may contain newer uncommitted runtime evidence. After branch integration, the canonical local resolver/job/cursor/stage journal outrank the committed counts above. Never overwrite live local runtime truth with this document.
 
-## NEXT EXACT WORK AFTER WORKSTATION INTEGRATION
+## CURRENT NEXT-WORK RULE
+
+1. Query the live canonical branch/HEAD, gate manifest, cursor, leases and stage journal; never
+   copy a branch name, SHA or stage from the historical snapshot below.
+2. Run the mandatory resume/cursor reconciliation and read every current
+   `contextFiles.requiredNow` entry before dispatching work.
+3. Keep independent, path-owned deterministic/Luna preparation and qualification lanes moving in
+   isolated worktrees. Integrate only reviewed source changes through the canonical single writer.
+4. Run protected validation/re-pin only for the exact committed head and only through the valid
+   delegated change-control route. Do not hand-edit runtime evidence or weaken a gate.
+5. Resume the smallest current EP002 frontier and continue S16-S30 only from current hash-bound
+   evidence. Provider defers pause only dependent work; circuit unchanged failures and reconcile
+   when no explicit frontier remains.
+
+## HISTORICAL NEXT EXACT WORK AFTER WORKSTATION INTEGRATION
 
 1. Integrate the reviewed hardening branch coherently using `CODEX_MAIN_INTEGRATION.md`.
 2. Run all required workstation verification and canonical protected-baseline re-pin under the user's active delegated build authority if that durable authority is still valid.

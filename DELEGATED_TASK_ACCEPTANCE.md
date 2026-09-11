@@ -1,7 +1,10 @@
 # Delegated task acceptance
 
-Standing doctrine, 2026-08-07. Applies to every task an integrator hands to a cheaper agent
-(Sonnet/Haiku subagent, OpenCode Build, Codex) during remediation. Companion to `AGENTS.md`.
+Standing doctrine, 2026-08-07 (retained incident history; current role names below apply to
+Build-1). Applies to every bounded task an integrator hands to a Luna/Luna-xhigh execution worker
+or other explicitly qualified secondary. Agent.Space Astra (`gpt-6-astra`) remains the sole
+Build-1 architecture/important-decision authority; this checklist never grants a worker authority.
+Companion to `AGENTS.md`.
 
 This is not an orchestration framework and must not become one. It is a checklist the integrator
 applies before merging someone else's work.
@@ -62,11 +65,12 @@ work that was just delegated and destroys the entire economics.
 
 Target split:
 
-    expensive model   ~15% decomposition + ~10% acceptance
-    cheap model       ~65% implementation
-    deterministic     ~10% verification
+    Astra/integrator  bounded decomposition, architecture decisions and acceptance
+    Luna/Luna-xhigh   bounded implementation or review in an isolated worktree
+    deterministic     state reconciliation, hashing and contract verification wherever possible
 
-Not: cheap model implements, expensive model reads everything again and rebuilds it mentally.
+Do not spend a model call on deterministic work. Astra does not become a routine worker, and a
+secondary model never overrides an Astra order or changes protected/release authority.
 
 ## Task sizing
 
@@ -80,13 +84,17 @@ Git owns history.
 
 ## Constraints every packet must carry in this repo
 
-- forbidden files — above all, **nothing under `build/tools/`** may be created or modified by a
-  worker; it is gate-tracked and editing it forces a user reapproval cycle
+- protected files — a worker may not create or modify protected/gate-tracked files (including
+  `build/tools/`) unless an explicit state-bound Astra order names the exact paths and the
+  integrator will run the required exact-head validation/re-pin; never broaden that allow-list
+  implicitly
 - no new npm dependencies; ESM `.mjs` only
 - no `shell: true`
 - `node --check` after every edit
 - never print, log or commit credential values
-- **no git add / commit / push** — the integrator commits after acceptance
+- no push from a worker; an isolated worker may commit only its allow-listed source-only diff so
+  the integrator can inspect and cherry-pick it. The canonical checkout is single-writer and the
+  integrator owns final integration/commit after acceptance.
 
 ## Failure ratchet
 
