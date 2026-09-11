@@ -12,7 +12,7 @@ import { conservativeGeminiInputTokens, mediaReviewModelOrder } from "./lib/llm_
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"worker-orchestration-")); fs.mkdirSync(path.join(root,"build/config"),{recursive:true}); fs.mkdirSync(path.join(root,"build/runtime/review_packets"),{recursive:true}); fs.copyFileSync(path.join(process.cwd(),"build/config/worker_orchestration.json"),path.join(root,"build/config/worker_orchestration.json"));
 const workerPolicy=JSON.parse(fs.readFileSync(path.join(root,"build/config/worker_orchestration.json")));
-assert.deepEqual(workerPolicy.routing.humanEscalation,{automatic:false,models:["gpt-5.6-sol"],requireUserPause:true,monitoringForbidden:true,reasonRequired:true},"Sol must be an explicit user-paused escalation, never an automatic worker or monitor");
+assert.deepEqual(workerPolicy.routing.humanEscalation,{automatic:false,models:["gpt-6-astra"],requireUserPause:true,monitoringForbidden:true,reasonRequired:true},"Astra must be an explicit user-paused escalation, never an automatic worker or monitor");
 assert.equal(workerPolicy.director.canonicalWriter,true,"Ox must be the canonical engineering writer");
 assert.equal(workerPolicy.director.readOnly,false,"Ox must be allowed to integrate ordinary repairs through the guarded writer boundary");
 assert.equal(workerPolicy.director.directRepairDefault,true,"ordinary engineering repairs should default to Ox");
