@@ -15,6 +15,8 @@ import {
   MAX_QUALIFICATION_MATERIALIZATION_GENERATIONS,
   installQualificationGateBaseline,
   orchestratePhase1Qualification,
+  propagateQualificationCapabilityEvidence,
+  snapshotQualificationCapabilityEvidence,
   propagateQualificationProjectSkills,
   propagateQualificationYtDlp,
   provisionQualificationYtDlpSource,
@@ -97,6 +99,45 @@ assert.deepEqual(
   ["-c", "core.longpaths=true", "worktree", "add", "--detach", "C:\\fixture", "a".repeat(40)],
   "Windows qualification worktrees must opt into Git long-path checkout without changing global config",
 );
+
+// Qualification worktrees must receive one validated, byte-identical runtime capability snapshot.
+// The runtime file remains outside the protected gate manifest; its freshness and provenance are
+// recorded in generated qualification evidence instead of being hand-edited into policy.
+{
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "build1-capability-propagation-"));
+  const sourceRoot = path.join(tempRoot, "source"), workspaceRoot = path.join(tempRoot, "workspace");
+  const capability = {
+    schemaVersion: 1,
+    checkedAt: new Date().toISOString(),
+    maxAgeWarnDays: 7,
+    maxAgeFailDays: 30,
+    models: { fixture: { model: { usable: true, pricing: { inputCacheMiss: 0, inputCacheHit: 0, output: 0 } } } },
+    status: "PASS",
+  };
+  try {
+    fs.mkdirSync(path.join(sourceRoot, "build", "runtime", "maintenance"), {recursive: true});
+    fs.mkdirSync(path.join(sourceRoot, "build", "config"), {recursive: true});
+    fs.mkdirSync(path.join(workspaceRoot, "build", "config"), {recursive: true});
+    const sourceFile = path.join(sourceRoot, "build", "runtime", "maintenance", "llm_capabilities.json");
+    const sourceBytes = Buffer.from(`${JSON.stringify(capability, null, 2)}\n`, "utf8");
+    fs.writeFileSync(sourceFile, sourceBytes);
+    fs.writeFileSync(path.join(sourceRoot, "build", "config", "provider_capabilities.json"), JSON.stringify({checkedAt: "2020-01-01T00:00:00.000Z"}));
+    fs.writeFileSync(path.join(workspaceRoot, "build", "config", "provider_capabilities.json"), JSON.stringify({checkedAt: "2020-01-01T00:00:00.000Z"}));
+    const captured = snapshotQualificationCapabilityEvidence({root: sourceRoot});
+    const propagated = propagateQualificationCapabilityEvidence({root: sourceRoot, workspaceRoot, snapshot: captured});
+    assert.equal(propagated.sourceSha256, propagated.destinationSha256);
+    assert.equal(propagated.byteLength, sourceBytes.length);
+    assert.deepEqual(fs.readFileSync(path.join(workspaceRoot, "build", "runtime", "maintenance", "llm_capabilities.json")), sourceBytes);
+    assert.equal(propagated.freshness.status, "ok");
+    assert.throws(() => propagateQualificationCapabilityEvidence({root: sourceRoot, workspaceRoot, snapshot: captured}), /destination already exists/);
+    const otherWorkspace = path.join(tempRoot, "other-workspace");
+    fs.mkdirSync(otherWorkspace, {recursive: true});
+    fs.writeFileSync(sourceFile, Buffer.from(`${JSON.stringify({...capability, status: "DEGRADED"}, null, 2)}\n`, "utf8"));
+    assert.throws(() => propagateQualificationCapabilityEvidence({root: sourceRoot, workspaceRoot: otherWorkspace, snapshot: captured}), /changed during workspace fan-out/);
+  } finally {
+    fs.rmSync(tempRoot, {recursive: true, force: true});
+  }
+}
 
 // Isolated qualification starts from an immutable Git checkout, but gate approval is intentionally
 // runtime state. Copy only an exact-head manifest whose complete protected-file hash map matches the

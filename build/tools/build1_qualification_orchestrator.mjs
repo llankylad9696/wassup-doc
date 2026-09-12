@@ -15,6 +15,7 @@ import { hashGateFiles } from "./lib/gate_integrity.mjs";
 import { materializationFollowupWorkflowToken } from "./lib/autopilot_supervisor.mjs";
 import { requestJson } from "./lib/http.mjs";
 import { ensureYtDlp, ytDlpSpec } from "./lib/media_toolchain.mjs";
+import { checkFreshness } from "./refresh_capabilities.mjs";
 import { sweepExpiredProviderSearchCache } from "./lib/provider_clients.mjs";
 import {
   observeProviderResponse,
@@ -32,6 +33,7 @@ const ROOT = process.cwd();
 const CAMPAIGN_FILE = "BUILD1_QUALIFICATION_CAMPAIGN.json";
 const MAP_FILE = "production/EXECUTION_MAP.json";
 const QUALIFICATION_ROOT = "build/qualification/build1-multi-context-s0-s30-v1";
+const LLM_CAPABILITY_RELATIVE = path.join("build", "runtime", "maintenance", "llm_capabilities.json");
 const DEFAULT_PROCESS_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 const MAX_CAPTURE_BYTES = 1024 * 1024;
 export const MAX_QUALIFICATION_MATERIALIZATION_GENERATIONS = MAX_EXPANSION_ROUNDS;
@@ -127,6 +129,82 @@ export function propagateQualificationProjectSkills({ root = ROOT, workspaceRoot
     skills.push({name, source, target, sha256: copied.sha256, files: copied.files, bytes: copied.bytes});
   }
   return {routingSha256: sha256Bytes(sourceRoutingBytes), skills};
+}
+
+function capabilityFileMetadata(file, label) {
+  if (!fs.existsSync(file)) throw new Error(`${label} is missing: ${file}`);
+  const stat = fs.lstatSync(file);
+  if (!stat.isFile() || stat.isSymbolicLink()) throw new Error(`${label} must be a regular non-symlink file: ${file}`);
+  const bytes = fs.readFileSync(file);
+  let document;
+  try { document = JSON.parse(bytes.toString("utf8").replace(/^\uFEFF/, "")); }
+  catch (error) { throw new Error(`${label} is not valid JSON: ${error.message}`); }
+  if (!document || typeof document !== "object" || Array.isArray(document) || !document.checkedAt) {
+    throw new Error(`${label} has no checkedAt timestamp`);
+  }
+  return {bytes, sha256: sha256Bytes(bytes), byteLength: bytes.length, checkedAt: String(document.checkedAt)};
+}
+
+export function snapshotQualificationCapabilityEvidence({root = ROOT} = {}) {
+  const source = path.resolve(root, LLM_CAPABILITY_RELATIVE);
+  const first = capabilityFileMetadata(source, "qualification LLM capability evidence");
+  const freshness = checkFreshness(root);
+  if (freshness.status !== "ok") {
+    throw new Error(`qualification LLM capability evidence is not fresh (${freshness.status}${Number.isFinite(freshness.ageDays) ? `, ${freshness.ageDays.toFixed(3)}d old` : ""})`);
+  }
+  const second = capabilityFileMetadata(source, "qualification LLM capability evidence");
+  if (first.sha256 !== second.sha256 || first.byteLength !== second.byteLength) {
+    throw new Error("qualification LLM capability evidence changed while acquiring the snapshot");
+  }
+  return {
+    source,
+    relativePath: norm(LLM_CAPABILITY_RELATIVE),
+    bytes: first.bytes,
+    sha256: first.sha256,
+    byteLength: first.byteLength,
+    checkedAt: first.checkedAt,
+    freshness,
+  };
+}
+
+export function propagateQualificationCapabilityEvidence({root = ROOT, workspaceRoot, snapshot} = {}) {
+  if (!workspaceRoot) throw new Error("qualification capability propagation requires a detached workspace root");
+  const expectedSource = path.resolve(root, LLM_CAPABILITY_RELATIVE);
+  const stable = snapshot || snapshotQualificationCapabilityEvidence({root});
+  if (pathKey(stable.source) !== pathKey(expectedSource) || !Buffer.isBuffer(stable.bytes) || !/^[a-f0-9]{64}$/i.test(String(stable.sha256 || ""))) {
+    throw new Error("qualification capability snapshot has an invalid source or digest");
+  }
+  const current = capabilityFileMetadata(expectedSource, "qualification LLM capability evidence");
+  if (current.sha256 !== stable.sha256 || current.byteLength !== stable.byteLength || !current.bytes.equals(stable.bytes)) {
+    throw new Error("qualification LLM capability evidence changed during workspace fan-out");
+  }
+  const target = path.join(workspaceRoot, LLM_CAPABILITY_RELATIVE);
+  if (fs.existsSync(target)) throw new Error(`qualification LLM capability destination already exists: ${target}`);
+  fs.mkdirSync(path.dirname(target), {recursive: true});
+  const temporary = path.join(path.dirname(target), `.llm_capabilities.${crypto.randomUUID()}.tmp`);
+  try {
+    fs.writeFileSync(temporary, stable.bytes, {flag: "wx"});
+    fs.renameSync(temporary, target);
+  } catch (error) {
+    try { fs.rmSync(temporary, {force: true}); } catch { /* preserve the primary propagation error */ }
+    throw new Error(`qualification LLM capability propagation failed: ${error.message}`);
+  }
+  const copied = capabilityFileMetadata(target, "propagated qualification LLM capability evidence");
+  if (copied.sha256 !== stable.sha256 || copied.byteLength !== stable.byteLength || !copied.bytes.equals(stable.bytes)) {
+    throw new Error("propagated qualification LLM capability evidence failed byte verification");
+  }
+  const freshness = checkFreshness(workspaceRoot);
+  if (freshness.status !== "ok") throw new Error(`propagated qualification LLM capability evidence is not fresh (${freshness.status})`);
+  return {
+    source: stable.source,
+    destination: path.resolve(target),
+    relativePath: stable.relativePath,
+    sourceSha256: stable.sha256,
+    destinationSha256: copied.sha256,
+    byteLength: stable.byteLength,
+    checkedAt: stable.checkedAt,
+    freshness,
+  };
 }
 
 export function propagateQualificationYtDlp({
@@ -761,7 +839,7 @@ export async function runQualificationCampaignProcess({
   });
 }
 
-export function createGitQualificationWorkspace({ root = ROOT, head, runId, phase, row, index = 0 } = {}) {
+export function createGitQualificationWorkspace({ root = ROOT, head, runId, phase, row, index = 0, capabilitySnapshot = null } = {}) {
   if (!/^[a-f0-9]{40}$/i.test(String(head || ""))) throw new Error("workspace creation requires an exact commit SHA");
   const base = path.join(os.tmpdir(), "wassup-doc-build1-phase1", safeName(runId));
   fs.mkdirSync(base, { recursive: true });
@@ -772,10 +850,12 @@ export function createGitQualificationWorkspace({ root = ROOT, head, runId, phas
   let gateBaseline;
   let mediaToolchain;
   let projectSkills;
+  let capabilityEvidence;
   try {
     gateBaseline = installQualificationGateBaseline({ root, workspaceRoot, head });
     projectSkills = propagateQualificationProjectSkills({ root, workspaceRoot });
     mediaToolchain = propagateQualificationYtDlp({ root, workspaceRoot });
+    capabilityEvidence = propagateQualificationCapabilityEvidence({ root, workspaceRoot, snapshot: capabilitySnapshot });
     const sourceModules = path.join(root, "node_modules"), targetModules = path.join(workspaceRoot, "node_modules");
     if (fs.existsSync(sourceModules) && !fs.existsSync(targetModules)) fs.symlinkSync(sourceModules, targetModules, process.platform === "win32" ? "junction" : "dir");
   } catch (error) {
@@ -798,6 +878,7 @@ export function createGitQualificationWorkspace({ root = ROOT, head, runId, phas
     gateBaseline,
     mediaToolchain,
     projectSkills,
+    capabilityEvidence,
     async cleanup() {
       if (cleaned) return;
       cleaned = true;
@@ -1303,7 +1384,15 @@ function workspaceIdentity(workspace) {
       bytes: row.bytes,
     })),
   } : null;
-  return { root: path.resolve(workspace.root), dataDir: path.resolve(workspace.dataDir), projectSkills };
+  const capabilityEvidence = workspace.capabilityEvidence ? {
+    relativePath: workspace.capabilityEvidence.relativePath,
+    sourceSha256: workspace.capabilityEvidence.sourceSha256,
+    destinationSha256: workspace.capabilityEvidence.destinationSha256,
+    byteLength: workspace.capabilityEvidence.byteLength,
+    checkedAt: workspace.capabilityEvidence.checkedAt,
+    freshness: workspace.capabilityEvidence.freshness,
+  } : null;
+  return { root: path.resolve(workspace.root), dataDir: path.resolve(workspace.dataDir), projectSkills, capabilityEvidence };
 }
 
 export async function orchestratePhase1Qualification({
@@ -1319,6 +1408,7 @@ export async function orchestratePhase1Qualification({
 } = {}) {
   const plan = validatePhase1QualificationPlan({ campaign, map });
   const head = resolveHead(root);
+  const capabilitySnapshot = snapshotQualificationCapabilityEvidence({root});
   const runRoot = outputRoot || path.join(root, QUALIFICATION_ROOT, "phase1-orchestrator", safeName(runId));
   if (fs.existsSync(runRoot)) throw new Error(`Phase1 qualification run root already exists: ${runRoot}`);
   fs.mkdirSync(runRoot, { recursive: true });
@@ -1333,11 +1423,18 @@ export async function orchestratePhase1Qualification({
     sequential: [],
     concurrency: null,
     truthBoundary: "Synthetic five-episode Build-1 integration-readiness qualification only; never production proof.",
+    capabilityEvidence: {
+      relativePath: capabilitySnapshot.relativePath,
+      sourceSha256: capabilitySnapshot.sha256,
+      byteLength: capabilitySnapshot.byteLength,
+      checkedAt: capabilitySnapshot.checkedAt,
+      freshness: capabilitySnapshot.freshness,
+    },
   };
   const active = new Set();
   let finalReceiptFile = null;
   const makeWorkspace = async (phase, row, index) => {
-    const workspace = await workspaceFactory({ root, head, runId, phase, row, index });
+    const workspace = await workspaceFactory({ root, head, runId, phase, row, index, capabilitySnapshot });
     if (!workspace?.root || !workspace?.dataDir || typeof workspace.cleanup !== "function") throw new Error("qualification workspace factory returned an incomplete isolated workspace");
     active.add(workspace);
     return workspace;
@@ -1394,6 +1491,10 @@ export async function orchestratePhase1Qualification({
     // Concurrency is a second proof, never a shortcut around the full ordered baseline above.
     const concurrencyWorkspaces = await Promise.all(plan.concurrentRows.map((row, index) => makeWorkspace("concurrency", row, index)));
     try {
+      const currentCapability = capabilityFileMetadata(capabilitySnapshot.source, "qualification LLM capability evidence");
+      if (currentCapability.sha256 !== capabilitySnapshot.sha256 || currentCapability.byteLength !== capabilitySnapshot.byteLength || !currentCapability.bytes.equals(capabilitySnapshot.bytes)) {
+        throw new Error("qualification LLM capability evidence changed after workspace fan-out");
+      }
       const identities = concurrencyWorkspaces.map(workspaceIdentity);
       const roots = new Set(identities.map(value => process.platform === "win32" ? value.root.toLowerCase() : value.root));
       const dataDirs = new Set(identities.map(value => process.platform === "win32" ? value.dataDir.toLowerCase() : value.dataDir));
