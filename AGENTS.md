@@ -86,6 +86,13 @@ Provider-specific protocol backoff is allowed where required by the remote servi
 
 Repeated identical failures without new evidence must circuit/stop rather than loop forever.
 
+## 5a. Storage and temporary-output boundary
+
+- Monitor `C:\TEMP` and keep disposable output bounded; do not allow temporary qualification or render artifacts to consume the system volume unnecessarily.
+- Use `D:\` for large qualification, render, cache, or overflow output when the workflow permits it, preferably under a named disposable run directory such as `D:\WassupDoc-Build1-qualification`. Verify that `D:\` is mounted before starting a large run; the latest host audit found it unavailable, so do not silently fall back to unbounded C: output.
+- Preserve Chrome/Google data, Recycle Bin contents, games, CapCut projects, and Wassup Doc/TQP project artifacts. Do not perform broad cache or temporary-file deletion as a substitute for bounded output management.
+- Before removing a disposable directory, verify that no active process, worktree, lease, or evidence record still references it; retain authoritative receipts and current failure evidence.
+
 ## 6. State, checkpoint and anti-fake-completion rules
 
 Durable project state is the shared memory across agents.
