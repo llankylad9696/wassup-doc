@@ -161,12 +161,24 @@ const briefRoot=fs.mkdtempSync(path.join(os.tmpdir(),"phase35-brief-")); const b
 const dry=spawnSync("node",[path.join(root,"build/tools/phase35_closure.mjs"),"--dry-run","--max-iterations=1"],spawnOptions({cwd:root,env:process.env})); assert.equal(dry.status,0,`controller DryRun must pass: ${dry.stdout}\n${dry.stderr}`);
 
 const controllerRoot = fs.mkdtempSync(path.join(os.tmpdir(),"phase35-controller-"));
-fs.cpSync(path.join(root,".git"),path.join(controllerRoot,".git"),{recursive:true});
 for (const rel of ["package.json","production/EXECUTION_MAP.json","build/tools","build/config/autonomous_recovery.json","build/tools/phase35_closure.mjs"]) {
   const src=path.join(root,rel), dst=path.join(controllerRoot,rel); fs.mkdirSync(path.dirname(dst),{recursive:true}); fs.cpSync(src,dst,{recursive:true});
 }
 fs.mkdirSync(path.join(controllerRoot,"build/config"),{recursive:true}); fs.writeFileSync(path.join(controllerRoot,"build/STAGE_STATUS.md"),"synthetic protected runtime\n");
 fs.mkdirSync(path.join(controllerRoot,"production/jobs"),{recursive:true}); fs.writeFileSync(path.join(controllerRoot,"production/jobs/existing.txt"),"existing protected runtime\n");
+// Keep the controller assertions' git-diff semantics without copying the canonical repository
+// metadata. The real checkout currently contains multi-gigabyte loose-object/garbage state;
+// cloning it into every temporary fixture was the dominant source of the no-output timeout.
+const gitFixture = (args, label) => {
+  const result = spawnSync("git", args, {cwd:controllerRoot, encoding:"utf8", env:{...process.env, GIT_CONFIG_NOSYSTEM:"1"}});
+  assert.equal(result.status, 0, `${label} failed: ${result.stdout}\n${result.stderr}`);
+  return result;
+};
+gitFixture(["init"], "disposable git init");
+gitFixture(["add", "-A"], "disposable git add");
+gitFixture(["-c", "user.name=Phase35 Fixture", "-c", "user.email=phase35-fixture@example.invalid", "commit", "--no-gpg-sign", "-m", "baseline"], "disposable git baseline commit");
+const fixtureCount = gitFixture(["count-objects", "-v"], "disposable git count").stdout.match(/count:\s*(\d+)/i);
+assert(fixtureCount && Number(fixtureCount[1]) < 5000, `disposable git fixture is not bounded: ${gitFixture(["count-objects", "-v"], "disposable git recount").stdout}`);
 const controllerPackage=path.join(controllerRoot,"package.json");
 const makeAuditFailure = () => { const p=JSON.parse(fs.readFileSync(controllerPackage)); p.scripts["script:validate"]=p.scripts["script:validate"].replace("--evidence scripts/EP###/narration.txt ",""); fs.writeFileSync(controllerPackage,JSON.stringify(p,null,2)); };
 const fakePath=path.join(controllerRoot,process.platform==="win32"?"fake-codex.ps1":"fake-codex.sh"), fakeLog=path.join(controllerRoot,"fake-codex-calls.log");
