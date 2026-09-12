@@ -19,6 +19,12 @@ state.
 - Luna/Luna-xhigh are execution workers. They implement a current Astra order
   and return evidence; they do not redesign the architecture, change gates,
   widen scope, or authorize another worker.
+- The production episode and Phase-3.5 bridges dispatch non-deterministic
+  Build-1 worker orders through the client-native Agent.Space Responses lane.
+  They perform live `/v1/models` discovery, require the exact returned model ID
+  and `openai.responses`, issue one bounded request with retries disabled, and
+  record redacted request/model/usage telemetry. `gpt-5.6-luna-xhigh` is not
+  inferred when discovery does not advertise that exact ID.
 - Native/local Sol, legacy Sol orders, and an unqualified external gateway are
   not Build-1 authorities. Claude, DeepSeek, GLM, Terra, or another discovered
   model may provide secondary advice only for a purpose explicitly bounded by

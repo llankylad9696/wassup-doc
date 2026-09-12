@@ -142,4 +142,78 @@ export async function runModelTask({root=process.cwd(),task,callModel,determinis
   const first=failures[0]||{status:"worker-quorum-unmet",reason:"not every selected worker produced an admissible result"};
   return {ok:false,status:results.length?"worker-quorum-unmet":first.status||"worker-failed",results,selected,failures,agreement,provider:first.provider,model:first.model,nextEligibleAt:first.nextEligibleAt||null,error:first.error||first.reason||"selected worker lanes did not produce an admissible result",escalate:true};
 }
+
+// Build-1 workers use Agent.Space's client-native Responses route.  Keep this lane
+// separate from the historical OpenCode catalog: Agent.Space model IDs are exact
+// discovery IDs (for example `gpt-5.6-luna`), not `opencode-go/*` aliases, and the
+// existing OpenCode Luna refusal remains intentional.
+export async function runAgentSpaceModelTask({root=process.cwd(),task,callModel,deterministic,force=false}={}) {
+  validate(task);
+  if (typeof deterministic === "function") {
+    const value = await deterministic(task);
+    if (value !== undefined) return {ok:true,deterministic:true,value,modelCalls:0};
+  }
+  const p=loadWorkerPolicy(root), s=policyState(root,p), requested=task.preferredModels?.[0]||task.workerModel||task.model?.model||task.model;
+  const model=String(requested||"").trim();
+  const base=taskFingerprint(task,`agent-space:${model}`), dynamicPoolTask=task.dynamicPool===true||task.engineering===true;
+  if (!model || /\//.test(model) || /^(?:opencode-go|local|native|agent-space)[:/]/i.test(model)) return {ok:false,status:"provider-contract-invalid",provider:"agent-space",model:model||null,error:"Agent.Space requires an exact discovered model id without a provider prefix"};
+  if (!force && !dynamicPoolTask && s.taskFailures?.[base]) return {ok:false,degraded:true,error:"unchanged failed request is not retried",provider:"agent-space",model};
+  const file=cacheFile(root,p,base);
+  if (!force && usable(file,task)) return {...readJson(file,null),cacheHit:true,provider:"agent-space",model};
+  const stateKey=`agent-space/${model}`;
+  const row=s.models[stateKey] ||= {calls:0,failures:0,rateLimits:0,successRate:0,transportSuccesses:0,transportFailures:0,admissibleResponses:0,admissibilityFailures:0,admissibilityStatus:"unknown",contractHealthy:true};
+  let reservations=[];
+  try {
+    const limits=loadLimitState(root,p.rateLimitStateFile); reapExpiredReservations(limits);
+    const observations=matchingObservations(limits,{provider:"agent-space",scope:task.scope||"account-subscription",scopeIdHash:task.scopeIdHash,scopeId:task.scopeId,model,endpoint:task.endpoint||"https://api.agent.space/v1/responses"});
+    for (const observed of observations) {
+      const key=canonicalScopeKey(observed);
+      for (const kind of ["requests","tokens","concurrency"]) {
+        const dim=observed.dimensions?.find(x=>x.kind===kind), amount=kind==="tokens"?Number(task.estimatedTokens||task.estimatedTokensPerTask||0):1;
+        if (!dim || amount<=0 && kind==="tokens") continue;
+        const reservation=reserveQuota(limits,{scopeKey:key,kind,amount:amount||1});
+        if (!reservation) {
+          for (const held of reservations) releaseQuota(limits,held.reservationId);
+          saveLimitState(root,limits,p.rateLimitStateFile);
+          return {ok:false,status:"deferred-rate-limit",provider:"agent-space",model,reason:`${kind} quota reservation unavailable`,nextEligibleAt:observed.eligibleAt||null};
+        }
+        reservations.push(reservation);
+      }
+    }
+    saveLimitState(root,limits,p.rateLimitStateFile);
+    const value=await callModel({model,metadata:{id:model,provider:"agent-space",apiStyle:"responses",capabilities:["text"]},task});
+    row.transportSuccesses=(row.transportSuccesses||0)+1;
+    if (!outputAdmissible(value,task.outputSchema)) {
+      row.calls++; row.failures++; row.admissibilityFailures=(row.admissibilityFailures||0)+1;
+      const threshold=Math.max(1,Number(p.routing?.dynamicPool?.contractFailureThreshold||3));
+      row.admissibilityStatus=row.admissibilityFailures>=threshold?"unhealthy":"degraded"; row.contractHealthy=row.admissibilityFailures<threshold;
+      saveState(root,p,s);
+      return {ok:false,status:row.contractHealthy?"provider-contract-invalid":"provider-contract-unhealthy",provider:"agent-space",model,reason:"Agent.Space worker response failed the declared output schema"};
+    }
+    row.admissibleResponses=(row.admissibleResponses||0)+1; row.admissibilityStatus="healthy"; row.contractHealthy=true;
+    const out={ok:true,value,model,inputHashes:task.inputHashes||{},promptVersion:task.promptVersion,outputSchema:task.outputSchema,modelCalls:1,provider:"agent-space",apiStyle:"responses"};
+    atomic(file,out); row.calls++; row.successRate=(row.successRate||0)*.8+.2; saveState(root,p,s);
+    return out;
+  } catch(error) {
+    row.calls++; row.failures++; row.transportFailures=(row.transportFailures||0)+1;
+    const status=error.status||error.statusCode||(/429|rate.?limit|quota/i.test(String(error.message))?429:undefined), provider="agent-space";
+    const observation=observeProviderResponse({provider,model,endpoint:task.endpoint||"https://api.agent.space/v1/responses",scope:task.scope||"account-subscription",scopeId:task.scopeId,headers:error.headers||{},body:error.body||error.responseBody,status,message:error.message});
+    if (observation?.retryable) {
+      row.rateLimits++;
+      const e=observation.eligibleAt?{eligibleAt:observation.eligibleAt,source:observation.source,providerResetAt:null}:{...fallbackEligibility(row.rateLimits,now(),p.routing)};
+      if (e.terminal) {
+        s.taskFailures[base]={error:"retry-budget-exhausted",attemptCount:row.rateLimits,diagnostic:{provider,model,attempt:row.rateLimits}};
+        saveState(root,p,s);
+        return {ok:false,status:"retry-budget-exhausted",terminal:true,nextEligibleAt:null,provider,model,reason:"fallback retry budget exhausted"};
+      }
+      recordLimitObservation(root,{...observation,...e},{file:p.rateLimitStateFile});
+      saveState(root,p,s);
+      return {ok:false,status:"deferred-rate-limit",nextEligibleAt:e.eligibleAt,provider,model,reason:observation.classification};
+    }
+    s.taskFailures[base]={error:String(error.message||error)}; saveState(root,p,s);
+    return {ok:false,status:"worker-failed",provider,model,error:String(error.message||error)};
+  } finally {
+    if (reservations.length) { const limits=loadLimitState(root,p.rateLimitStateFile); for (const reservation of reservations) releaseQuota(limits,reservation.reservationId); saveLimitState(root,limits,p.rateLimitStateFile); }
+  }
+}
 export function createWorkerPoolStatus(root=process.cwd()){const p=loadWorkerPolicy(root),c=loadModelCatalog(root),s=policyState(root,p),dir=path.join(root,p.cacheRoot),metadata=new Map((c.modelMetadata||[]).map(x=>[x.id,x]));return sanitizeSerialized({discoveredModelIds:c.models||[],authoritative:c.authoritative===true,stale:c.stale===true,catalogCurrent:modelCatalogCurrent(c,p),refreshedAt:c.refreshedAt||null,metadataComplete:c.metadataComplete!==false,metadataMissingModelIds:c.metadataMissingModelIds||[],refreshError:c.refreshError||null,models:(c.models||[]).map(x=>{const m=typeof x==="string"?(metadata.get(x)||normalizeModelMetadata(x)):x;return{model:m.id,class:modelClass(m.id,p,m),inputCost:m.inputCost,outputCost:m.outputCost,costUnit:m.costUnit,apiStyle:m.apiStyle,enabled:modelClass(m.id,p,m)!=="unclassified",cooldownUntil:s.models?.[m.id]?.cooldownUntil||null};}),cacheStats:{entries:fs.existsSync(dir)?fs.readdirSync(dir).filter(x=>x.endsWith(".json")).length:0},concurrencyPolicy:p.routing.maxParallelByResource});}

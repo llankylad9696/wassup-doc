@@ -3043,7 +3043,10 @@ export function taskFor(step, stage, job, jobDir, model, root = process.cwd()) {
   const authority = build1Value.build1Authority || null;
   const normalizedAuthority = authority ? extractBuild1Authority(authority) : null;
   const build1InputHashes = normalizedAuthority?.input_hashes || null;
-  const build1Worker = build1Value.build1WorkerModel || build1Value.workerModel || build1Value.worker || build1Value.model || null;
+  // Build-1 execution has one explicit Agent.Space worker lane.  The authority
+  // envelope may override this with an exact discovered ID, but never leave the
+  // worker implicit (the old Ox model is not a valid Build-1 executor).
+  const build1Worker = build1Value.build1WorkerModel || build1Value.workerModel || build1Value.worker || build1Value.model || (build1 ? "gpt-5.6-luna" : null);
   const build1Check = build1 && !deterministic ? validateBuild1Task({root, task: {buildScope: BUILD1_SCOPE, build1AuthorityRequired: true, build1Authority: authority, ...(build1InputHashes ? {inputHashes: build1InputHashes} : {})}, authority, workerModel: build1Worker, requireWorker: true}) : null;
   if (build1 && !deterministic && !build1Check?.ok) {
     const error = new Error(build1Check?.reason || "Build-1 authority rejected");
@@ -3051,6 +3054,9 @@ export function taskFor(step, stage, job, jobDir, model, root = process.cwd()) {
     throw error;
   }
   const workflowStepId = reasoningWorkflowStepId(step);
+  const effectiveModel = build1 && !deterministic
+    ? {...(model || {}), adapter: "agent-space", provider: "agent-space", model: build1Worker}
+    : model;
   return {
     runId: `reasoning-${crypto.randomUUID()}`,
     kind: reviewer ? "independent-reviewer" : "producer",
@@ -3084,16 +3090,16 @@ export function taskFor(step, stage, job, jobDir, model, root = process.cwd()) {
         }
       : null,
     jobDir,
-    model,
+    model: effectiveModel,
     workerOrchestration: {
       deterministicFirst: true,
       reviewWorkspace: reviewer ? "isolated-packet" : "declared-artifacts-only",
       safeToParallelize: build1 ? (!serialized && (deterministic || independentReview)) : independentReview && !/lock|apply|merge|concat|final|advance|recovery/i.test(`${step.id} ${step.kind || ""}`),
       canonicalReducer: independentReview ? "supervisor" : null,
-      canonicalWriter: build1 ? "sol-authorized-luna-execution-only" : "ox-alpha-free",
+      canonicalWriter: build1 ? "astra-authorized-luna-execution-only" : "ox-alpha-free",
       specialistBoundary: "isolated-worktree-only",
       escalation: build1 ? ["luna", "luna-xhigh"] : (reviewer ? ["cheap-independent-families", "stronger-cheap", "dynamic-catalog-specialist", "luna"] : ["ox-canonical-writer", "dynamic-catalog-specialist", "luna-isolated-specialist"]),
-      ...(build1 ? {buildScope: BUILD1_SCOPE, authorityRequired: !deterministic, executionOnly: true, localSolForbidden: true, allowedWorkers: ["gpt-5.6-luna", "gpt-5.6-luna-xhigh"], parallelism: BUILD1_PARALLELISM_POLICY} : {}),
+      ...(build1 ? {buildScope: BUILD1_SCOPE, authorityRequired: !deterministic, executionOnly: true, localSolForbidden: true, provider: "agent-space", allowedWorkers: ["gpt-5.6-luna", "gpt-5.6-luna-xhigh"], parallelism: BUILD1_PARALLELISM_POLICY} : {}),
     },
     ...(build1 ? {buildScope: BUILD1_SCOPE, build1AuthorityRequired: !deterministic, build1Authority: authority, build1AuthorityCheck: build1Check ? {ok: build1Check.ok, code: build1Check.code || null, reason: build1Check.reason || null} : null, executionOnly: true, localSolForbidden: true, allowedWorkers: ["gpt-5.6-luna", "gpt-5.6-luna-xhigh"]} : {}),
     restrictions: [
@@ -3106,7 +3112,7 @@ export function taskFor(step, stage, job, jobDir, model, root = process.cwd()) {
       reviewer
         ? "Inspect the actual hash-bound media files supplied in inputEvidence; metadata-only approval is forbidden. Independently evaluate evidence; never simply approve a producer."
         : "",
-      ...(build1 ? ["Build-1 execution is permitted only with a current externally signed Sol authority and Luna/Luna-xhigh worker; native/local Sol is forbidden."] : []),
+      ...(build1 ? ["Build-1 execution is permitted only with a current externally signed Astra authority and Luna/Luna-xhigh worker; native/local Sol is forbidden."] : []),
     ].filter(Boolean),
   };
 }
