@@ -60,6 +60,11 @@ function observationFor(unit) {
 function subjectClass(text) {
   const value = lower(text);
   if (value.includes("nutrition") || value.includes("food can")) return "tuna-label";
+  // EP901's frozen contextual anchors use precise visual language rather than the shorter
+  // legacy phrases below. Keep these predicates exact so arbitrary mentions of canned food or
+  // shelves do not acquire a semantic class merely through lexical overlap.
+  if (value.includes("rows of rectangular pull-tab canned fish tins with seafood imagery")) return "tuna";
+  if (value.includes("forward-moving view past canned food on supermarket shelves")) return "aisle";
   if (value.includes("stacked tins") || value.includes("canned tuna")) return "tuna";
   if (value.includes("cereal box")) return "cereal-box";
   if (value.includes("bowl of breakfast") || value.includes("breakfast cereal")) return "bowl";
