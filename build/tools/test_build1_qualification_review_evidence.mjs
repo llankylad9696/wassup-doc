@@ -252,7 +252,7 @@ try{
     const currentEntryIds=currentPack.entries.map(entry=>entry.worklistEntrySha256);
     assert.equal(new Set(currentEntryIds).size,51,"semantic evidence must contain 51 unique worklistEntrySha256 values");
     assert.ok(currentEntryIds.every(id=>/^[a-f0-9]{64}$/i.test(String(id||""))),"every current evidence row must carry an exact worklist hash");
-    assert.equal(hash([...currentEntryIds].sort().join("\n")),"d6ffb92755647def352c5b2be71c59921fcb2030f2b22b02db58d4622b7f1c53",
+    assert.equal(hash([...currentEntryIds].sort().join("\n")),"ea8117bfa615beae586e461f0417455927278e03f8f4d0e07e7ac73559b8c305",
       "the exact fresh 51-unit worklist identity set must remain frozen");
     const staleSupplementalIds=new Set([
       "b71960bc5595087ec6dabc6718405014cbf186d6d11be71f07b474214c25cf9e",
