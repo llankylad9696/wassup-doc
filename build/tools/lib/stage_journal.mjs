@@ -534,8 +534,8 @@ export function episodeFrom(root,explicit="") {
   return episodes[0] || null;
 }
 
-function initial(root) {
-  return {schemaVersion:1,project:path.basename(root),episode:episodeFrom(root),updatedAt:now(),lastCompleted:null,active:{},terminalIndex:{},history:[]};
+function initial(root, explicitEpisode = "") {
+  return {schemaVersion:1,project:path.basename(root),episode:episodeFrom(root, explicitEpisode),updatedAt:now(),lastCompleted:null,active:{},terminalIndex:{},history:[]};
 }
 
 const terminalEvents=new Set(["completed","failed","interrupted","parked","superseded"]);
@@ -615,7 +615,7 @@ function replaceWithRetry(tmp,file) {
   throw last;
 }
 
-function mutate(root,fn) {
+function mutate(root,fn,initialEpisode = "") {
   const build=path.join(root,"build"),file=path.join(build,"stage_journal.json"),lock=`${file}.lock`;
   fs.mkdirSync(build,{recursive:true});
   let fd=null;
@@ -629,8 +629,13 @@ function mutate(root,fn) {
   }
   if (fd == null) throw new Error("stage journal lock timeout");
   try {
-    let journal=initial(root);
-    if(fs.existsSync(file)){try { journal=JSON.parse(fs.readFileSync(file,"utf8")); } catch(error) { throw new Error(`stage journal is corrupt; recover it from evidence before continuing: ${error.message}`); }}
+    let journal;
+    if(fs.existsSync(file)) {
+      try { journal=JSON.parse(fs.readFileSync(file,"utf8")); }
+      catch(error) { throw new Error(`stage journal is corrupt; recover it from evidence before continuing: ${error.message}`); }
+    } else {
+      journal=initial(root, initialEpisode);
+    }
     if(!journal||journal.schemaVersion!==1||typeof journal.active!=="object"||!Array.isArray(journal.history)||journal.terminalIndex!=null&&(typeof journal.terminalIndex!=="object"||Array.isArray(journal.terminalIndex)))throw new Error("stage journal has an unsupported shape; refusing to erase handoff history");
     // Upgrade every still-retained legacy terminal event before the rolling diagnostic history
     // is trimmed again. Already-evicted proof is recovered only by map-declared validators.
@@ -677,7 +682,7 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
     journal.active[runId]=base;
     journal.history.push({...base,event:"started"});
     return journal;
-  });
+  }, episode);
   let finished=false;
   const update=(status,payload={})=>mutate(root,journal=>{
     const current=journal.active?.[runId] || base;
@@ -689,7 +694,7 @@ export function beginStage(stage,{root=process.cwd(),episode="",next="",command=
     else if (status === "failed" || status === "interrupted") { event.failedAt=event.updatedAt; journal.lastFailure=event; delete journal.active[runId]; }
     else journal.active[runId]=event;
     return journal;
-  });
+  }, episode);
   return {
     runId,
     heartbeat(note="") { if (!finished) update("running",note ? {note:redact(note)} : {}); },

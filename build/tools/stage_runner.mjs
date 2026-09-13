@@ -89,7 +89,7 @@ const internalToken=crypto.randomBytes(32).toString("hex"),internalTokenHash=cry
 // An approved stage may launch a tightly bound helper (for example preflight's media-provider
 // probe). The helper receives the same unforgeable token and this owner PID; stage_context
 // accepts only that exact descendant relationship, never a copied run ID by itself.
-const tracker=beginStage(journalStage,{next,command:childArgv,details:{internalTokenHash,approvedScript,declaredStage:journalStage===stage?undefined:stage,allowDescendants:true}});
+const tracker=beginStage(journalStage,{episode:explicitEpisode || "",next,command:childArgv,details:{internalTokenHash,approvedScript,declaredStage:journalStage===stage?undefined:stage,allowDescendants:true}});
 childEnv.STAGE_RUN_ID=tracker.runId;childEnv.PIPELINE_INTERNAL_TOKEN=internalToken;
 let handoffTracker=null,handoffToken="",handoffTokenHash="",handoffGrantFile="";
 const clearHandoffGrant=()=>{
