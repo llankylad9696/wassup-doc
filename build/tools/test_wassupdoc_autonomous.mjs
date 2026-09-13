@@ -63,7 +63,9 @@ assert.equal(committedViaGit.commit,"synthetic-commit");assert.deepEqual(gitCall
     suiteRoots.push(workspace);
     const status=spawnSync("git",["status","--porcelain=v1","-z","--untracked-files=all"],{cwd:workspace,encoding:"utf8",windowsHide:true,shell:false});
     assert.equal(status.status,0);
-    assert.deepEqual(String(status.stdout||"").split("\0").filter(Boolean),["?? build/runtime/maintenance/llm_capabilities.json"],"hardening receives only the exact ephemeral capability snapshot");
+    assert.deepEqual(String(status.stdout||"").split("\0").filter(Boolean),[],"hardening receives a clean detached checkout with the capability snapshot ignored by exact path");
+    const ignored=spawnSync("git",["check-ignore","--no-index","--","build/runtime/maintenance/llm_capabilities.json"],{cwd:workspace,encoding:"utf8",windowsHide:true,shell:false});
+    assert.equal(ignored.status,0,"only the exact ephemeral capability snapshot is ignored");
     assert.equal(JSON.parse(fs.readFileSync(path.join(workspace,"build/runtime/maintenance/llm_capabilities.json"),"utf8")).status,"PASS");
     assert.equal(String(spawnSync("git",["rev-parse","HEAD"],{cwd:workspace,encoding:"utf8",windowsHide:true,shell:false}).stdout).trim().toLowerCase(),exact);
     assert.notEqual(path.resolve(workspace),path.resolve(validationRepo),"hardening never runs in the dirty canonical checkout");
@@ -74,6 +76,7 @@ assert.equal(committedViaGit.commit,"synthetic-commit");assert.deepEqual(gitCall
   assert.equal(validation.qualificationCapabilityEvidence.byteLength,fs.statSync(path.join(validationRepo,"build/runtime/maintenance/llm_capabilities.json")).size,"validation evidence retains the propagated byte length");
   assert.equal(validation.qualificationCapabilityEvidence.sourceSha256,validation.qualificationCapabilityEvidence.destinationSha256,"capability snapshot hashes match across the detached boundary");
   assert.equal(validation.qualificationCapabilityEvidence.freshness.status,"ok");
+  assert.equal(validation.qualificationCapabilityEvidence.sourceUnchanged,true,"capability source remains unchanged during all protected suites");
   assert(validation.eolEquivalent.includes("build/tools/protected.mjs"),"clean detached CRLF/LF materialization is recognized explicitly without mutating the validation checkout");
   assert.deepEqual(fs.readFileSync(path.join(validationRepo,"build/runtime/live-evidence.json")),sourceEvidence,"live runtime/evidence is preserved byte-for-byte during detached validation");
   assert.match(String(git("status","--porcelain=v1","--untracked-files=all").stdout),/build\/runtime\/live-evidence\.json/,"intentional live evidence remains dirty rather than being stashed or deleted");

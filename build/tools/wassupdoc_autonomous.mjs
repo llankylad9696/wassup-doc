@@ -57,6 +57,25 @@ const unexpectedRepositoryStatus = (root, runGit=git, allowed = []) => {
   const allowedSet = new Set(allowed);
   return repositoryStatusEntries(root, runGit).filter(entry => !allowedSet.has(entry));
 };
+function installTemporaryCapabilityExclude(parent) {
+  const excludeFile = path.join(parent, "capability-exclude");
+  fs.writeFileSync(excludeFile, `${QUALIFICATION_CAPABILITY_RELATIVE}\n`, {encoding: "utf8", flag: "wx"});
+  const saved = new Map(Object.keys(process.env)
+    .filter(key => /^GIT_CONFIG_(?:COUNT|KEY_\d+|VALUE_\d+)$/.test(key))
+    .map(key => [key, process.env[key]]));
+  for (const key of Object.keys(process.env)) {
+    if (/^GIT_CONFIG_(?:COUNT|KEY_\d+|VALUE_\d+)$/.test(key)) delete process.env[key];
+  }
+  process.env.GIT_CONFIG_COUNT = "1";
+  process.env.GIT_CONFIG_KEY_0 = "core.excludesFile";
+  process.env.GIT_CONFIG_VALUE_0 = excludeFile;
+  return () => {
+    for (const key of Object.keys(process.env)) {
+      if (/^GIT_CONFIG_(?:COUNT|KEY_\d+|VALUE_\d+)$/.test(key)) delete process.env[key];
+    }
+    for (const [key, value] of saved) process.env[key] = value;
+  };
+}
 const exactBytesSha = file => fs.existsSync(file) && fs.statSync(file).isFile() ? crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex") : null;
 const normalizedUtf8 = bytes => {
   const text=bytes.toString("utf8");
@@ -107,20 +126,21 @@ export function validateProtectedCommitInCleanWorktree({
   const canonicalHashes=hashFiles(root);
   const parent=fs.mkdtempSync(path.join(os.tmpdir(),"wassupdoc-protected-validation-"));
   const workspace=path.join(parent,"checkout");
-  let added=false, failure=null;
+  let added=false, failure=null, restoreCapabilityExclude=()=>{};
   try {
     runGit(root,["-c","core.longpaths=true","worktree","add","--detach","--force",workspace,exactCommit]);
     added=true;
     const dependencies=path.join(root,"node_modules"), workspaceDependencies=path.join(workspace,"node_modules");
     if(fs.existsSync(dependencies) && fs.statSync(dependencies).isDirectory() && !fs.existsSync(workspaceDependencies))
       fs.symlinkSync(dependencies,workspaceDependencies,process.platform==="win32"?"junction":"dir");
-    let qualificationCapabilityEvidence = null;
+    let qualificationCapabilityEvidence = null, capabilitySnapshot = null;
     const capabilitySource = path.join(root, QUALIFICATION_CAPABILITY_RELATIVE);
     if (fs.existsSync(capabilitySource)) {
       const tracked = String(runGit(workspace, ["ls-files", "--", QUALIFICATION_CAPABILITY_RELATIVE]) || "").trim();
       if (tracked) throw new Error(`protected validation runtime capability evidence must remain untracked: ${QUALIFICATION_CAPABILITY_RELATIVE}`);
-      const snapshot = snapshotQualificationCapabilityEvidence({root});
-      qualificationCapabilityEvidence = propagateQualificationCapabilityEvidence({root, workspaceRoot: workspace, snapshot});
+      capabilitySnapshot = snapshotQualificationCapabilityEvidence({root});
+      qualificationCapabilityEvidence = propagateQualificationCapabilityEvidence({root, workspaceRoot: workspace, snapshot: capabilitySnapshot});
+      restoreCapabilityExclude = installTemporaryCapabilityExclude(parent);
     }
     const validationHead=String(runGit(workspace,["rev-parse","HEAD"])||"").trim().toLowerCase();
     if(validationHead!==exactCommit) throw new Error("detached protected validation worktree is not at the accepted exact commit");
@@ -133,6 +153,17 @@ export function validateProtectedCommitInCleanWorktree({
       runSuite({root:workspace,mode:"all",args:["--all"]}),
       runSuite({root:workspace,mode:"stress",args:["--stress","--rounds","5"]}),
     ];
+    if (qualificationCapabilityEvidence) {
+      const finalSource = snapshotQualificationCapabilityEvidence({root});
+      const finalDestination = snapshotQualificationCapabilityEvidence({root: workspace});
+      if (finalSource.sha256 !== capabilitySnapshot.sha256 || finalSource.byteLength !== capabilitySnapshot.byteLength || !finalSource.bytes.equals(capabilitySnapshot.bytes)) {
+        throw new Error("protected validation coordinator capability evidence changed during detached validation");
+      }
+      if (finalDestination.sha256 !== capabilitySnapshot.sha256 || finalDestination.byteLength !== capabilitySnapshot.byteLength || !finalDestination.bytes.equals(capabilitySnapshot.bytes)) {
+        throw new Error("protected validation detached capability evidence changed during hardening");
+      }
+      qualificationCapabilityEvidence = {...qualificationCapabilityEvidence, sourceUnchanged: true};
+    }
     const afterHead=String(runGit(workspace,["rev-parse","HEAD"])||"").trim().toLowerCase();
     if(afterHead!==exactCommit) throw new Error("detached protected validation changed the validated commit identity");
     const after=unexpectedRepositoryStatus(workspace,runGit,qualificationCapabilityEvidence ? [`?? ${QUALIFICATION_CAPABILITY_RELATIVE}`] : []);
@@ -150,6 +181,7 @@ export function validateProtectedCommitInCleanWorktree({
       try { runGit(root,["worktree","remove","--force",workspace]); }
       catch(error) { cleanupError=error; }
     }
+    try { restoreCapabilityExclude(); } catch { /* preserve the primary validation result */ }
     try { fs.rmSync(parent,{recursive:true,force:true}); } catch { /* exact generated temp parent only */ }
     if(added) try { runGit(root,["worktree","prune"]); } catch { /* cleanup is best effort after removal */ }
     if(cleanupError && !failure) throw new Error(`failed to remove detached protected validation worktree: ${cleanupError.message}`);
