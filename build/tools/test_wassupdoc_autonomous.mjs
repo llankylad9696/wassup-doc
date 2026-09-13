@@ -55,18 +55,25 @@ assert.equal(committedViaGit.commit,"synthetic-commit");assert.deepEqual(gitCall
   assert.equal(git("add",".").status,0);assert.equal(git("commit","--quiet","-m","baseline").status,0);
   const exact=String(git("rev-parse","HEAD").stdout).trim().toLowerCase();
   writeFile(validationRepo,"build/runtime/live-evidence.json","{\"preserve\":true}\n");
+  writeFile(validationRepo,"build/runtime/maintenance/llm_capabilities.json",`${JSON.stringify({schemaVersion:1,checkedAt:new Date().toISOString(),maxAgeWarnDays:7,maxAgeFailDays:30,models:{fixture:{model:{usable:true}}},status:"PASS"},null,2)}\n`);
   const sourceEvidence=fs.readFileSync(path.join(validationRepo,"build/runtime/live-evidence.json"));
   const suiteRoots=[];
   const hashFiles=repo=>({"build/tools/protected.mjs":crypto.createHash("sha256").update(fs.readFileSync(path.join(repo,"build/tools/protected.mjs"))).digest("hex")});
   const validation=validateProtectedCommitInCleanWorktree({root:validationRepo,commit:exact,protectedFiles:["build/tools/protected.mjs"],hashFiles,runSuite:({root:workspace,mode})=>{
     suiteRoots.push(workspace);
-    const status=spawnSync("git",["status","--porcelain=v1","--untracked-files=all"],{cwd:workspace,encoding:"utf8",windowsHide:true,shell:false});
-    assert.equal(status.status,0);assert.equal(String(status.stdout||"").trim(),"","hardening receives a genuinely clean detached checkout");
+    const status=spawnSync("git",["status","--porcelain=v1","-z","--untracked-files=all"],{cwd:workspace,encoding:"utf8",windowsHide:true,shell:false});
+    assert.equal(status.status,0);
+    assert.deepEqual(String(status.stdout||"").split("\0").filter(Boolean),["?? build/runtime/maintenance/llm_capabilities.json"],"hardening receives only the exact ephemeral capability snapshot");
+    assert.equal(JSON.parse(fs.readFileSync(path.join(workspace,"build/runtime/maintenance/llm_capabilities.json"),"utf8")).status,"PASS");
     assert.equal(String(spawnSync("git",["rev-parse","HEAD"],{cwd:workspace,encoding:"utf8",windowsHide:true,shell:false}).stdout).trim().toLowerCase(),exact);
     assert.notEqual(path.resolve(workspace),path.resolve(validationRepo),"hardening never runs in the dirty canonical checkout");
     return {mode,status:"passed",executions:1,passed:1,failed:0,timedOut:0,skippedLive:0,totalSeconds:0};
   }});
   assert.equal(validation.detachedWorktree,true);assert.deepEqual(validation.suites.map(row=>row.mode),["critical","all","stress"]);assert.equal(new Set(suiteRoots).size,1,"all protected suites validate the same detached exact-HEAD checkout");
+  assert.equal(validation.qualificationCapabilityEvidence.relativePath,"build/runtime/maintenance/llm_capabilities.json","validation evidence names the exact ephemeral capability path");
+  assert.equal(validation.qualificationCapabilityEvidence.byteLength,fs.statSync(path.join(validationRepo,"build/runtime/maintenance/llm_capabilities.json")).size,"validation evidence retains the propagated byte length");
+  assert.equal(validation.qualificationCapabilityEvidence.sourceSha256,validation.qualificationCapabilityEvidence.destinationSha256,"capability snapshot hashes match across the detached boundary");
+  assert.equal(validation.qualificationCapabilityEvidence.freshness.status,"ok");
   assert(validation.eolEquivalent.includes("build/tools/protected.mjs"),"clean detached CRLF/LF materialization is recognized explicitly without mutating the validation checkout");
   assert.deepEqual(fs.readFileSync(path.join(validationRepo,"build/runtime/live-evidence.json")),sourceEvidence,"live runtime/evidence is preserved byte-for-byte during detached validation");
   assert.match(String(git("status","--porcelain=v1","--untracked-files=all").stdout),/build\/runtime\/live-evidence\.json/,"intentional live evidence remains dirty rather than being stashed or deleted");

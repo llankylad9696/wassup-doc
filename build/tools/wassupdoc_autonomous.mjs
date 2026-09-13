@@ -12,6 +12,10 @@ import { createAutopilotExecutor, createReasoningAdapter, runBoundedCanary } fro
 import { GATE_FILES_HARDCODED, hashGateFiles } from "./lib/gate_integrity.mjs";
 import { requireActiveBuildDelegation, validateDelegatedValidationEvidence } from "./lib/build_delegation.mjs";
 import { OX_PRIMARY_MODEL, runOxCanonicalRepair } from "./lib/ox_engineering_writer.mjs";
+import {
+  snapshotQualificationCapabilityEvidence,
+  propagateQualificationCapabilityEvidence,
+} from "./build1_qualification_orchestrator.mjs";
 
 export const MAX_CANARY_STAGES = 13;
 export const STOP_BEFORE = "S19";
@@ -44,7 +48,15 @@ export function runProtectedValidationSuite({root=process.cwd(),mode,args=[],spa
 }
 
 const sameHashes = (left, right) => JSON.stringify(left) === JSON.stringify(right);
-const repositoryStatus = (root, runGit=git) => String(runGit(root,["status","--porcelain=v1","--untracked-files=all"])||"").trim();
+const QUALIFICATION_CAPABILITY_RELATIVE = "build/runtime/maintenance/llm_capabilities.json";
+const repositoryStatusEntries = (root, runGit=git) => {
+  const raw = String(runGit(root, ["status", "--porcelain=v1", "-z", "--untracked-files=all"]) || "");
+  return raw.split("\0").filter(Boolean);
+};
+const unexpectedRepositoryStatus = (root, runGit=git, allowed = []) => {
+  const allowedSet = new Set(allowed);
+  return repositoryStatusEntries(root, runGit).filter(entry => !allowedSet.has(entry));
+};
 const exactBytesSha = file => fs.existsSync(file) && fs.statSync(file).isFile() ? crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex") : null;
 const normalizedUtf8 = bytes => {
   const text=bytes.toString("utf8");
@@ -102,12 +114,20 @@ export function validateProtectedCommitInCleanWorktree({
     const dependencies=path.join(root,"node_modules"), workspaceDependencies=path.join(workspace,"node_modules");
     if(fs.existsSync(dependencies) && fs.statSync(dependencies).isDirectory() && !fs.existsSync(workspaceDependencies))
       fs.symlinkSync(dependencies,workspaceDependencies,process.platform==="win32"?"junction":"dir");
+    let qualificationCapabilityEvidence = null;
+    const capabilitySource = path.join(root, QUALIFICATION_CAPABILITY_RELATIVE);
+    if (fs.existsSync(capabilitySource)) {
+      const tracked = String(runGit(workspace, ["ls-files", "--", QUALIFICATION_CAPABILITY_RELATIVE]) || "").trim();
+      if (tracked) throw new Error(`protected validation runtime capability evidence must remain untracked: ${QUALIFICATION_CAPABILITY_RELATIVE}`);
+      const snapshot = snapshotQualificationCapabilityEvidence({root});
+      qualificationCapabilityEvidence = propagateQualificationCapabilityEvidence({root, workspaceRoot: workspace, snapshot});
+    }
     const validationHead=String(runGit(workspace,["rev-parse","HEAD"])||"").trim().toLowerCase();
     if(validationHead!==exactCommit) throw new Error("detached protected validation worktree is not at the accepted exact commit");
     const validationHashes=hashFiles(workspace);
     const eolEquivalent=verifyProtectedCheckoutEquivalence(root,workspace,canonicalHashes);
-    const before=repositoryStatus(workspace,runGit);
-    if(before) throw new Error(`detached protected validation worktree is not clean before hardening:\n${before}`);
+    const before=unexpectedRepositoryStatus(workspace,runGit,qualificationCapabilityEvidence ? [`?? ${QUALIFICATION_CAPABILITY_RELATIVE}`] : []);
+    if(before.length) throw new Error(`detached protected validation worktree is not clean before hardening:\n${before.join("\n")}`);
     const suites=[
       runSuite({root:workspace,mode:"critical",args:["--critical"]}),
       runSuite({root:workspace,mode:"all",args:["--all"]}),
@@ -115,12 +135,12 @@ export function validateProtectedCommitInCleanWorktree({
     ];
     const afterHead=String(runGit(workspace,["rev-parse","HEAD"])||"").trim().toLowerCase();
     if(afterHead!==exactCommit) throw new Error("detached protected validation changed the validated commit identity");
-    const after=repositoryStatus(workspace,runGit);
-    if(after) throw new Error(`detached protected validation mutated its clean checkout:\n${after}`);
+    const after=unexpectedRepositoryStatus(workspace,runGit,qualificationCapabilityEvidence ? [`?? ${QUALIFICATION_CAPABILITY_RELATIVE}`] : []);
+    if(after.length) throw new Error(`detached protected validation mutated its clean checkout:\n${after.join("\n")}`);
     const afterHashes=hashFiles(workspace);
     if(!sameHashes(afterHashes,validationHashes)) throw new Error("detached protected validation changed protected bytes");
     verifyProtectedCheckoutEquivalence(root,workspace,canonicalHashes);
-    return {commit:exactCommit,suites,protectedFiles:canonicalHashes,validationCheckoutFiles:afterHashes,detachedWorktree:true,eolEquivalent};
+    return {commit:exactCommit,suites,protectedFiles:canonicalHashes,validationCheckoutFiles:afterHashes,detachedWorktree:true,eolEquivalent,qualificationCapabilityEvidence};
   } catch(error) {
     failure=error;
     throw error;
