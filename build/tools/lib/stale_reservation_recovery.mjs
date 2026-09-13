@@ -25,14 +25,17 @@ const fail = message => { throw new Error(message); };
 
 function atomicWriteNew(file, bytes) {
   fs.mkdirSync(path.dirname(file), {recursive: true});
-  const temp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  let fd;
   try {
-    fs.writeFileSync(temp, bytes, {flag: "wx"});
-    const fd = fs.openSync(temp, "r+");
-    try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-    fs.renameSync(temp, file);
+    // O_EXCL on the final path is intentional: two concurrent callers can never replace a
+    // previously sealed receipt, even on platforms where rename() replaces an existing file.
+    fd = fs.openSync(file, "wx");
+    fs.writeFileSync(fd, bytes);
+    fs.fsyncSync(fd);
   } finally {
-    try { fs.rmSync(temp, {force: true}); } catch {}
+    if (fd !== undefined) {
+      try { fs.closeSync(fd); } catch {}
+    }
   }
 }
 
@@ -132,6 +135,40 @@ function readReplayReceipt(file, identity) {
   return receipt;
 }
 
+function validateArchiveSet({root, identity, paths, receipt, requireComplete = false}) {
+  const liveJob = path.join(root, "production", "jobs", identity.jobId);
+  const liveReservation = path.join(root, "production", "reservations", identity.episode);
+  const jobArchiveFile = path.join(paths.jobArchive, "job.json");
+  const reservationArchiveFile = path.join(paths.reservationArchive, "reservation.json");
+  const ownerArchiveFile = path.join(paths.jobArchive, ".supervisor-lease", "owner.json");
+  const jobArchived = fs.existsSync(paths.jobArchive), reservationArchived = fs.existsSync(paths.reservationArchive);
+  if (requireComplete && (!jobArchived || !reservationArchived)) fail("stale reservation recovery receipt is incomplete");
+  if (jobArchived && fs.existsSync(liveJob)) fail("stale reservation recovery refuses a recreated live job target");
+  if (reservationArchived && fs.existsSync(liveReservation)) fail("stale reservation recovery refuses a recreated live reservation target");
+  if (jobArchived) {
+    if (!fs.existsSync(jobArchiveFile) || bytesSha256(jobArchiveFile) !== receipt.original?.job?.sha256 ||
+        !fs.existsSync(ownerArchiveFile) || bytesSha256(ownerArchiveFile) !== receipt.original?.lease?.sha256)
+      fail("stale reservation recovery archived job or lease bytes do not match the immutable receipt");
+    let archivedJob, archivedOwner;
+    try { archivedJob = readJson(jobArchiveFile); archivedOwner = readJson(ownerArchiveFile); } catch { fail("stale reservation recovery archived job or lease is malformed"); }
+    if (archivedJob.jobId !== identity.jobId || String(archivedJob.episode || "").toUpperCase() !== identity.episode ||
+        digest(archivedJob.state?.productionProof || null) !== digest(receipt.original?.job?.proof || null))
+      fail("stale reservation recovery archived job identity or proof differs from the immutable receipt");
+    if (archivedOwner.instanceId !== receipt.original?.lease?.instanceId || Number(archivedOwner.pid) !== Number(receipt.original?.lease?.pid) ||
+        archivedOwner.leaseId !== receipt.original?.lease?.leaseId || archivedOwner.hostBootId !== receipt.original?.lease?.hostBootId)
+      fail("stale reservation recovery archived lease fence differs from the immutable receipt");
+  }
+  if (reservationArchived) {
+    if (!fs.existsSync(reservationArchiveFile) || bytesSha256(reservationArchiveFile) !== receipt.original?.reservation?.sha256)
+      fail("stale reservation recovery archived reservation bytes do not match the immutable receipt");
+    let archivedReservation;
+    try { archivedReservation = readJson(reservationArchiveFile); } catch { fail("stale reservation recovery archived reservation is malformed"); }
+    if (archivedReservation.episode !== identity.episode || archivedReservation.jobId !== identity.jobId)
+      fail("stale reservation recovery archived reservation identity differs from the immutable receipt");
+  }
+  return {job: jobArchived, reservation: reservationArchived};
+}
+
 function sourceState({root, identity, isProcessAlive, now, policy}) {
   const jobDir = assertInside(root, path.join(root, "production", "jobs", identity.jobId), "job directory");
   const jobFile = assertInside(root, path.join(jobDir, "job.json"), "job manifest");
@@ -178,8 +215,8 @@ function buildPlan({root = process.cwd(), request, actor = process.env.PRODUCTIO
   const paths = receiptPaths(root, identity);
   const existingReceipt = readReplayReceipt(paths.receipt, identity);
   if (existingReceipt) {
-    const complete = fs.existsSync(paths.jobArchive) && fs.existsSync(paths.reservationArchive);
-    return {schemaVersion: 1, kind: "stale-reservation-recovery-plan", status: complete ? "already-recovered" : "recovery-pending", identity, paths: Object.fromEntries(Object.entries(paths).map(([key, value]) => [key, safeRel(root, value)])), receipt: existingReceipt, authority: {delegationId: delegation.delegationId, gateCommit: authority.commit}};
+    const complete = validateArchiveSet({root, identity, paths, receipt: existingReceipt, requireComplete: false});
+    return {schemaVersion: 1, kind: "stale-reservation-recovery-plan", status: complete.job && complete.reservation ? "already-recovered" : "recovery-pending", identity, paths: Object.fromEntries(Object.entries(paths).map(([key, value]) => [key, safeRel(root, value)])), receipt: existingReceipt, archivesPresent: complete, authority: {delegationId: delegation.delegationId, gateCommit: authority.commit}};
   }
   const {policy, policySha256} = policyFor(root);
   const source = sourceState({root, identity, isProcessAlive, now: typeof now === "function" ? now() : now, policy});
@@ -220,16 +257,18 @@ export function commitStaleReservationRecovery({root = process.cwd(), request, a
   const identity = requestIdentity(request, head), paths = receiptPaths(root, identity);
   // Authentication and gate authority are revalidated even for idempotent replay.
   const {delegation, authority} = authorityCheck({root, head, actor, authorityResolver, delegationResolver, episode: identity.episode});
-  const replay = readReplayReceipt(paths.receipt, identity);
-  if (replay && fs.existsSync(paths.jobArchive) && fs.existsSync(paths.reservationArchive)) {
-    return {schemaVersion: 1, kind: "stale-reservation-recovery", status: "already-recovered", identity, receipt: replay, authority: {delegationId: delegation.delegationId, gateCommit: authority.commit}, archivesPresent: {job: fs.existsSync(paths.jobArchive), reservation: fs.existsSync(paths.reservationArchive)}};
-  }
   const {policy, policySha256} = policyFor(root);
   const probe = buildPlan({root, request, actor, now, isProcessAlive, authorityResolver, delegationResolver, gitHeadResolver});
   const supervisor = new AutopilotSupervisor({root, now: typeof now === "function" ? now : () => now, isProcessAlive, executor: {}, reasoningAdapter: {}, instanceId: `stale-recovery-${paths.token.slice(0, 12)}`});
-  const guarded = supervisor.withLeaseGuard(probe.source ? path.join(root, probe.source.jobDir) : path.join(root, "production", "jobs", identity.jobId), () => {
+  const guarded = supervisor.withLeaseGuard(path.join(root, "production", "jobs", identity.jobId), () => {
     // Re-read all hashes and liveness predicates after winning the same sibling guard used by
     // AutopilotSupervisor, preventing a stale observation from racing a lease takeover.
+    const replay = readReplayReceipt(paths.receipt, identity);
+    if (replay) {
+      const archivesPresent = validateArchiveSet({root, identity, paths, receipt: replay, requireComplete: false});
+      if (archivesPresent.job && archivesPresent.reservation)
+        return {schemaVersion: 1, kind: "stale-reservation-recovery", status: "already-recovered", identity, receipt: replay, authority: {delegationId: delegation.delegationId, gateCommit: authority.commit}, archivesPresent};
+    }
     const sourceJobDir = path.join(root, "production", "jobs", identity.jobId);
     const source = fs.existsSync(sourceJobDir)
       ? sourceState({root, identity, isProcessAlive, now: typeof now === "function" ? now() : now, policy})
