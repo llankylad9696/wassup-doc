@@ -1077,7 +1077,7 @@ export function validateQualificationSparseMaterializationFollowupIncomplete({wo
   // request, pair set, batch and exact head.
   const materializationRecovery = outcome?.status === "no-progress" && outcome?.reason === "unchanged-boundary" && outcome?.nextStage === "S15" &&
     result?.status === "progressed" && result?.stage === "S14" && result?.nextStage === "S15" &&
-    result?.reason === "materializationRecovery" && Number(result?.materializedPairs) === 3 &&
+    result?.materializationRecovery === true && Number(result?.materializedPairs) === 3 &&
     Number(generation?.materializedPairs) === 3 && Number(generation?.pairs) === 3 &&
     Array.isArray(generation?.pairSet) && generation.pairSet.length === 3;
   if (!generation || doc?.status !== "FAILED" || Number(doc?.exitCode) !== 1 || doc?.processToken !== processToken ||
