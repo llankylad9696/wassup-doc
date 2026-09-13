@@ -88,6 +88,11 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/channel_performance_learning.mjs",
   "build/tools/lib/channel_performance_acceptance.mjs",
   "build/tools/channel_performance_acceptance.mjs",
+  // Stale reservation recovery is a protected control-plane mutation: its exact-head,
+  // delegated-capability, lease-fence and immutable-quarantine contract must move with its
+  // focused regressions rather than becoming an unpinned operator escape hatch.
+  "build/tools/lib/stale_reservation_recovery.mjs",
+  "build/tools/test_stale_reservation_recovery.mjs",
   "build/tools/lib/operator_control.mjs",
   "build/tools/operator_control.mjs",
   "build/tools/test_phase2_backend.mjs",
