@@ -40,6 +40,15 @@ orders before dispatching new lanes; redirect or replace idle/finished lanes wit
 fresh owner. Provider calls are reserved for qualified, non-deterministic work: never blind-retry
 or spend a model call where deterministic/local work is sufficient.
 
+**2026-09-13 lane-feeding rule:** Maintain explicit critical-path, independent, validation,
+and polish/hardening queues. When a bounded lane completes, record its result, interrupt/close
+the finished child, and immediately dispatch the next distinct path-owned task whenever meaningful
+work remains (including upstream, downstream, UI, portability, or observability work that is not
+blocked by the current gate). Astra must continuously rebalance these queues and may re-examine
+the existing architecture for a smaller, more reliable route to the finish line. Never leave a
+finished child running, create duplicate ownership, wait in line when safe work is ready, or
+generate busywork; retain one canonical writer and exact-head evidence for shared integration.
+
 ## OpenCode/Ox primary build director (normal non-Build-1 production)
 
 Ox Alpha Free is wired through the existing direct OpenCode Go adapter as the primary integrating

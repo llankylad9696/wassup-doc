@@ -49,6 +49,12 @@ state.
    local vector/VLM stack, or adaptive director) without the measured canary and
    adoption gate named by the migration documents.
 
+For fast non-mutating diagnosis, use `node build/tools/operator_control.mjs snapshot`
+and the current cursor/`build/STAGE_STATUS.md`; these outrank stale journal prose.
+An empty expected job directory is the typed `job-record-unreadable` condition and
+must be reconciled before recovery. Do not rerun S04 while the admitted real EP002
+script/audio pair and supervisor inputs are absent.
+
 ## Safe parallelism and the writer boundary
 
 - Each independent source or episode lane gets its own branch/worktree, exact

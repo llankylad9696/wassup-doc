@@ -1,5 +1,26 @@
 # PIPELINE STATE — Grocery Verdict
 
+## Live current position — 2026-09-13 (canonical Build-1 evidence)
+
+- **Canonical revision:** the Build-1 integrator checkout is on branch `Build-1` at exact
+  HEAD `3b13bab74d32c9dbaab07b7122582af0a7ef17e5`. This revision is the only source of truth
+  for the live position recorded here.
+- **EP902 / real EP002 intake:** S03 skills recovery and the exact preflight now pass. The
+  generated cursor has therefore moved to S04 intake, but S04 is `FAILED_RETRYABLE`: the
+  canonical checkout has no admitted real EP002 script/audio pair and no supervisor job id for
+  `prepare:episode`. The available `EP902_audio.mp3` and `EP902_manifest.json` are synthetic
+  fixtures and must not be substituted for real production inputs. Do not copy from the dirty
+  sibling checkout or hand-edit cursor, journal, lease, or intake evidence.
+- **Downstream boundary:** no current EP902 S04-S30 evidence exists yet. S05-S30 must remain
+  closed until supported intake succeeds and each stage produces current, hash-bound evidence.
+- **EP901 S15 qualification:** this is a separate continuation frontier. Existing provisional or
+  no-egress qualification records do not prove native temporal-review consumption or completion;
+  any continuation must use the bounded, exact-fixture route and preserve fail-closed review
+  semantics.
+- The pre-existing `## Current position` block immediately below is an older EP002 S15 snapshot
+  (dated 2026-08-19 and earlier). It is retained as historical telemetry only and must not
+  override the live revision, cursor, or evidence above.
+
 ## Current position
 
 - **Authoritative 2026-08-19 position:** EP002 is at the S15 terminal-quality boundary. The
