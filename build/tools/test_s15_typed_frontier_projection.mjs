@@ -266,5 +266,29 @@ assert.throws(
   );
 }
 
+// A video review_not_completed gap with durable usable-window evidence is normalized by
+// the supervisor to ACTION_WINDOW_MISSING. The continuation validator must honor that
+// explicit normalizedReason instead of re-deriving ambiguousReview from the raw gap.
+write("assets/history/_review/shortlist_gaps.json", {
+  episode,
+  batchHash,
+  gaps: [{
+    name: "action_allocation",
+    classification: "review_not_completed",
+    reason: "model usable window (1.759s) does not cover the full 2.689s timeline allocation",
+  }],
+});
+const normalizedWindow = createS15RecoveryContinuation({
+  ...common,
+  expectedGapSha256: null,
+  tokenFactory: () => "s15-normalized-action-window-token",
+  typedQueues: {
+    ambiguousReview: [],
+    actionWindow: [{name: "action_allocation", normalizedReason: "ACTION_WINDOW_MISSING", mediaType: "video", shortlistCandidateIds: ["vid:one"]}],
+  },
+});
+assert.deepEqual(normalizedWindow.manifest.queues.actionWindow.map(row => row.name), ["action_allocation"], "explicit normalized action-window reason survives continuation validation");
+assert.equal(normalizedWindow.manifest.queues.ambiguousReview.length, 0, "normalized action-window row is not misclassified as ambiguous review");
+
 fs.rmSync(root, {recursive: true, force: true});
 console.log("test_s15_typed_frontier_projection: PASS (mixed gaps, exact inference subset, taxonomy metadata, fail-closed foreign/extra rows)");

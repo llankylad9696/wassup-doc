@@ -287,6 +287,13 @@ function normalizeQueue(root, queueName, rows, candidates, batchHash, providerRo
 // remain solver/source work and must not be smuggled into a review queue merely
 // because they happen to be present in the current gap document.
 function inferenceQueueForGap(gap = {}) {
+  // The supervisor's typed projection is the authoritative normalization for the
+  // current gap. Honor it before re-deriving from the raw gap prose so a durable
+  // ACTION_WINDOW_MISSING classification cannot be collapsed back to the generic
+  // REVIEW_NOT_COMPLETED queue during continuation validation.
+  const normalizedReason = String(gap?.normalizedReason || "").trim().toUpperCase().replaceAll("-", "_");
+  if (normalizedReason === "ACTION_WINDOW_MISSING") return "actionWindow";
+  if (normalizedReason === "REVIEW_NOT_COMPLETED") return "ambiguousReview";
   const classification = typeof gap?.classification === "object"
     ? gap.classification?.kind
     : gap?.classification;
@@ -371,8 +378,24 @@ function validateTypedQueueProjection({typedQueues, gaps, rows, queues, batchHas
   const gapByName = new Map(gapRows
     .map(gap => [String(gap?.name || "").trim(), gap])
     .filter(([name]) => name));
+  const projectedByName = new Map(Object.values(typedQueues || {}).flatMap(queueRows =>
+    (Array.isArray(queueRows) ? queueRows : []).map(row => [String(row?.name || row?.allocationId || "").trim(), row])
+  ).filter(([name]) => name));
   const expected = new Map([...gapByName.entries()]
-    .map(([name, gap]) => [name, inferenceQueueForGap(gap)])
+    .map(([name, gap]) => {
+      const projection = projectedByName.get(name);
+      const rawQueue = inferenceQueueForGap(gap);
+      const projectedQueue = projection ? inferenceQueueForGap({...gap, ...projection}) : rawQueue;
+      // A typed projection may refine an otherwise ambiguous review_not_completed
+      // video into ACTION_WINDOW_MISSING when the durable row carries the explicit
+      // normalized reason. It may not override a conflicting authoritative gap type.
+      const validActionRefinement = rawQueue === "ambiguousReview" && projectedQueue === "actionWindow" &&
+        String(projection?.normalizedReason || "").trim().toUpperCase().replaceAll("-", "_") === "ACTION_WINDOW_MISSING" &&
+        String(projection?.mediaType || "").trim().toLowerCase() === "video";
+      if (projection && rawQueue && projectedQueue && rawQueue !== projectedQueue && !validActionRefinement)
+        throw new Error(`S15 continuation typed frontier projection conflicts with the current gap: ${name}`);
+      return [name, projectedQueue];
+    })
     .filter(([, queueName]) => queueName));
   // An exact dispatch-summary continuation is intentionally narrower than the
   // broad quality-gap document.  Its sealed units are the authority for the
