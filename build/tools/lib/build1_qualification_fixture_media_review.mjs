@@ -235,6 +235,113 @@ export function loadBuild1QualificationFixtureReviewEvidence({
   return {selection, authoredBy, evidencePack: relative, recordSha256, reviewContractSha256: currentContract};
 }
 
+// A candidate can be surfaced under a new allocation/record after the same exact media bytes have
+// already received an independent qualification review.  The allocation-bound replay above must
+// remain strict, but refusing to reuse the already-reviewed asset would buy duplicate review for a
+// deterministic fixture.  This fallback is deliberately narrower than ordinary semantic review:
+// it binds only the current committed pack, exact asset/source/review-artifact identity, and an
+// independently authored admissible record.  The caller still recomputes current mustShow support;
+// allocation-specific positive evidence is never carried across.
+export function loadBuild1QualificationFixtureReviewAssetEvidence({
+  root = process.cwd(), context = {}, record = {}, candidate = {}, sourceSha256 = "", reviewArtifactSha256 = "",
+} = {}) {
+  const relative = evidencePackRelative(context);
+  if (!relative) return null;
+  const pack = currentHeadJson(root, relative);
+  if (!pack || pack.schemaVersion !== 1 || pack.kind !== QUALIFICATION_REVIEW_EVIDENCE_KIND) return null;
+  if (pack.campaignId !== context.campaignId || pack.campaignEpisodeId !== context.episodeId ||
+      pack.context !== context.context || pack.profile !== context.profile || pack.scenario !== norm(context.scenario) ||
+      lower(pack.scenarioSha256) !== lower(context.scenarioSha256) ||
+      lower(pack.channelIntelligenceSha256) !== lower(context.channelIntelligenceSha256)) return null;
+  const currentContract = qualificationFixtureReviewContractSha256(root);
+  if (!currentContract || lower(pack.reviewContractSha256) !== lower(currentContract)) return null;
+  const mediaType = clean(candidate.mediaType).toLowerCase();
+  const isVideo = mediaType === "video";
+  const isAudio = mediaType === "audio";
+  const mustAvoid = Array.isArray(record.mustAvoid) ? record.mustAvoid : [];
+  const duration = Number(candidate.duration || 0);
+  const matches = (Array.isArray(pack.entries) ? pack.entries : []).filter(entry =>
+    entry?.assetId === candidate.providerId &&
+    entry?.candidateId === candidate.id &&
+    clean(entry?.mediaType).toLowerCase() === mediaType &&
+    lower(entry?.sourceSha256) === lower(sourceSha256) &&
+    lower(entry?.reviewArtifactSha256) === lower(reviewArtifactSha256) &&
+    lower(entry?.attestedSourceSha256) === lower(sourceSha256) &&
+    lower(entry?.attestedReviewArtifactSha256) === lower(reviewArtifactSha256));
+  const admissible = [];
+  for (const entry of matches) {
+    const authoredBy = entry.authoredBy || {};
+    if (!clean(authoredBy.provider) || !clean(authoredBy.model) || !HASH.test(clean(authoredBy.promptSha256)) ||
+        (authoredBy.syntheticQualification !== undefined && authoredBy.syntheticQualification !== false) || authoredBy.qualificationEvidenceReplay === true ||
+        lower(authoredBy.provider) === lower(FIXTURE_PROVIDER_ID) || lower(authoredBy.model) === lower(BUILD1_FIXTURE_REVIEW_MODEL) ||
+        !clean(entry.reviewerRunId) || !clean(entry.candidateProducerRunId) || entry.reviewerRunId === entry.candidateProducerRunId) continue;
+    const selection = entry.selection;
+    if (!selection || typeof selection !== "object" || Array.isArray(selection) ||
+        clean(selection.verifiedContent).length < 20 || clean(selection.reason).length < 20) continue;
+    const scorecard = currentScorecard({reviewScorecard: selection.scorecard}, {isVideo});
+    if (!scorecard) continue;
+    // Only a strict-floor semantic review can be reused as qualification evidence. A
+    // tolerant allocation-specific verdict is not portable to a new beat, even when its
+    // source bytes are identical.
+    if (Number(scorecard.semantic) < 8) continue;
+    const negativeEvidence = currentNegativeEvidence(selection, mustAvoid);
+    if (mustAvoid.length && negativeEvidence.some(row => !row)) continue;
+    if (isVideo) {
+      if (typeof selection.hasCameraMotion !== "boolean") continue;
+      const action = effectiveActionRequirement(record);
+      const actionRequired = action?.mode !== "contextual";
+      const from = Number(selection.actionVisibleFrom), until = Number(selection.actionVisibleUntil);
+      const present = Number.isFinite(from) && Number.isFinite(until) && until > from && from >= 0 &&
+        !(duration > 0 && until > duration + 0.25);
+      const absent = selection.actionVisibleFrom === null && selection.actionVisibleUntil === null;
+      if (actionRequired ? !present : !(absent || present)) continue;
+    }
+    if (isAudio && (selection.auditioned !== true || !Number.isFinite(Number(selection.audibleFrom)) ||
+        !Number.isFinite(Number(selection.audibleUntil)) || Number(selection.audibleUntil) <= Number(selection.audibleFrom))) continue;
+    admissible.push({entry, selection, authoredBy, scorecard});
+  }
+  if (!admissible.length) return null;
+  // Reuse only a consensus semantic record. Positive mustShow evidence is intentionally excluded
+  // from this fingerprint because it is allocation-specific and is recomputed by the caller.
+  const reusableFingerprint = row => JSON.stringify(stable({
+    verifiedContent: row.selection.verifiedContent,
+    scorecard: row.scorecard,
+    mustAvoidEvidence: row.selection.mustAvoidEvidence,
+    ...(isVideo ? {hasCameraMotion: row.selection.hasCameraMotion, actionVisibleFrom: row.selection.actionVisibleFrom, actionVisibleUntil: row.selection.actionVisibleUntil} : {}),
+    ...(isAudio ? {auditioned: row.selection.auditioned, audibleFrom: row.selection.audibleFrom, audibleUntil: row.selection.audibleUntil} : {}),
+  }));
+  if (new Set(admissible.map(reusableFingerprint)).size !== 1) return null;
+  // Stable allocation identity is only a tie-breaker after consensus has been established.
+  admissible.sort((a, b) => Number(b.scorecard.semantic) - Number(a.scorecard.semantic) ||
+    String(a.entry.allocationId || "").localeCompare(String(b.entry.allocationId || "")) ||
+    String(a.entry.worklistEntrySha256 || "").localeCompare(String(b.entry.worklistEntrySha256 || "")));
+  const chosen = admissible[0];
+  const selection = chosen.selection;
+  return {
+    selection,
+    authoredBy: chosen.authoredBy,
+    evidencePack: relative,
+    reviewContractSha256: currentContract,
+    sourceAllocationId: chosen.entry.allocationId || null,
+    semantic: {
+      depicts: true,
+      observed: clean(selection.verifiedContent),
+      reviewScorecard: chosen.scorecard,
+      mustAvoidEvidence: Array.isArray(selection.mustAvoidEvidence) ? selection.mustAvoidEvidence : [],
+      ...(isVideo ? {
+        hasCameraMotion: selection.hasCameraMotion,
+        actionVisibleFrom: selection.actionVisibleFrom,
+        actionVisibleUntil: selection.actionVisibleUntil,
+      } : {}),
+      ...(isAudio ? {
+        auditioned: selection.auditioned,
+        audibleFrom: selection.audibleFrom,
+        audibleUntil: selection.audibleUntil,
+      } : {}),
+    },
+  };
+}
+
 function reviewArtifactRelativeFor(candidate = {}) {
   if (candidate.mediaType === "video") return clean(candidate.localStrip);
   if (candidate.mediaType === "audio") return clean(candidate.localWaveform);
@@ -699,7 +806,10 @@ export function build1QualificationFixtureReview({
     };
   }
 
-  const semantic = currentCorpusEvidence(root, asset);
+  const assetCarried = loadBuild1QualificationFixtureReviewAssetEvidence({
+    root, context, record, candidate, sourceSha256: sourceHash, reviewArtifactSha256: lower(evidence.artifactSha256),
+  });
+  const semantic = assetCarried?.semantic || currentCorpusEvidence(root, asset);
   const mustShow = Array.isArray(record.mustShow) ? record.mustShow : [];
   const support = mustShow.map(requirement => requirementEvidence({requirement, asset, semantic, context, candidate}));
   const allShowSupported = support.length > 0 && support.every(row => row.supported);
@@ -771,15 +881,16 @@ export function build1QualificationFixtureReview({
     parsed,
     result: {
       authoredBy: {
-        provider: FIXTURE_PROVIDER_ID,
-        model: BUILD1_FIXTURE_REVIEW_MODEL,
+        ...(assetCarried?.authoredBy || {provider: FIXTURE_PROVIDER_ID, model: BUILD1_FIXTURE_REVIEW_MODEL}),
         syntheticQualification: true,
+        qualificationEvidenceReplay: Boolean(assetCarried),
         campaignId: context.campaignId,
         campaignEpisodeId: context.episodeId,
         canonicalEpisode: context.canonicalEpisode,
+        ...(assetCarried ? {evidencePack: assetCarried.evidencePack, reviewContractSha256: assetCarried.reviewContractSha256, sourceAllocationId: assetCarried.sourceAllocationId} : {}),
       },
       costUsd: 0,
-      cacheHit: "qualification-fixture-local",
+      cacheHit: assetCarried ? "qualification-committed-review-evidence-asset-reuse" : "qualification-fixture-local",
       rawResponseHash: crypto.createHash("sha256").update(JSON.stringify(parsed)).digest("hex"),
     },
   };
