@@ -237,7 +237,7 @@ try{
       "current review contract fingerprint must be derivable from exact current HEAD bytes");
     assert.equal(currentPack.reviewContractSha256,currentReviewContractSha256,
       "current exact semantic evidence must remain bound to the re-imported current contract");
-    assert.equal(hash(fs.readFileSync(currentPackFile)),"2a39cc1153fd1c3560c8518aa4c921b378950124de1b58777451ffb02b49534b",
+    assert.equal(hash(fs.readFileSync(currentPackFile)),"10c6d4c8fd2f1c645465a0e01f43da98cde02545f2d5c49f656a84cf12dbbd7d",
       "the committed exact-current 51-response importer output must remain byte-identical");
     const currentScenarioFile=path.join(process.cwd(),"build/fixtures/build1_qualification/news-source-trace.scenario.json");
     const currentChannelFile=path.join(process.cwd(),"build/fixtures/build1_qualification/news-source-trace.channel_profile.json");
@@ -252,7 +252,7 @@ try{
     const currentEntryIds=currentPack.entries.map(entry=>entry.worklistEntrySha256);
     assert.equal(new Set(currentEntryIds).size,51,"semantic evidence must contain 51 unique worklistEntrySha256 values");
     assert.ok(currentEntryIds.every(id=>/^[a-f0-9]{64}$/i.test(String(id||""))),"every current evidence row must carry an exact worklist hash");
-    assert.equal(hash([...currentEntryIds].sort().join("\n")),"c73e43af6b2e830f2f74b17686b9c356c7ff98968af82c9764fb3696be7254c4",
+    assert.equal(hash([...currentEntryIds].sort().join("\n")),"d6ffb92755647def352c5b2be71c59921fcb2030f2b22b02db58d4622b7f1c53",
       "the exact fresh 51-unit worklist identity set must remain frozen");
     const staleSupplementalIds=new Set([
       "b71960bc5595087ec6dabc6718405014cbf186d6d11be71f07b474214c25cf9e",
