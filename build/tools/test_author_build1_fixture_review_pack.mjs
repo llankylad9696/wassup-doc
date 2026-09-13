@@ -56,7 +56,7 @@ try {
   assert.equal(nearShelves.scorecard.semantic, 3.2, "generic shelves near miss must remain rejected");
   assert.match(exactTins.reason, /directly establishes the requested subject/);
   assert.match(exactAisle.reason, /directly establishes the requested subject/);
-  console.log("test_author_build1_fixture_review_pack: PASS (exact EP901 anchor families classify correctly; near misses remain fail-closed)");
+  console.log("test_author_build1_fixture_review_pack: PASS (exact anchor families classify correctly; near misses remain fail-closed)");
 } finally {
   fs.rmSync(temp, {recursive: true, force: true});
 }
