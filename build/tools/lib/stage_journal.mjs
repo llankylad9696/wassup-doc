@@ -641,7 +641,10 @@ function mutate(root,fn,initialEpisode = "") {
     // is trimmed again. Already-evicted proof is recovered only by map-declared validators.
     backfillTerminalIndex(journal);
     journal=fn(journal) || journal;
-    journal.updatedAt=now(); journal.episode=episodeFrom(root,journal.episode || "");
+    // An explicitly scoped stage operation is authoritative for the journal identity it writes.
+    // Without this precedence, a stale top-level episode from an older handoff could survive even
+    // though every event in the current operation was correctly bound to the explicit episode.
+    journal.updatedAt=now(); journal.episode=episodeFrom(root,initialEpisode || journal.episode || "");
     journal.history=(journal.history || []).slice(-499);
     const tmp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(tmp,`${JSON.stringify(journal,null,2)}\n`); replaceWithRetry(tmp,file);
     renderStatus(root,journal);
