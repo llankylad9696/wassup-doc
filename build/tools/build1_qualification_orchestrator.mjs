@@ -1070,9 +1070,19 @@ export function validateQualificationSparseMaterializationFollowupIncomplete({wo
   const successorRebound = outcome?.status === "no-progress" && outcome?.reason === "unchanged-boundary" && outcome?.nextStage === "S15" &&
     result?.status === "progressed" && result?.stage === "S15" && result?.nextStage === "S15" &&
     result?.reason === "typed-review-successor-rebound" && typeof result?.recoveryToken === "string" && result.recoveryToken.length > 0;
+  // A valid S15 consumer may finish the one-shot frontier materialization in the same bounded
+  // child that entered the continuation. Its canary reports a deterministic S14 -> S15 recovery
+  // as no-progress/unchanged-boundary rather than manufacturing a second terminal failure. Admit
+  // only this exact three-pair shape; the durable seal/consumption checks below still bind the
+  // request, pair set, batch and exact head.
+  const materializationRecovery = outcome?.status === "no-progress" && outcome?.reason === "unchanged-boundary" && outcome?.nextStage === "S15" &&
+    result?.status === "progressed" && result?.stage === "S14" && result?.nextStage === "S15" &&
+    result?.reason === "materializationRecovery" && Number(result?.materializedPairs) === 3 &&
+    Number(generation?.materializedPairs) === 3 && Number(generation?.pairs) === 3 &&
+    Array.isArray(generation?.pairSet) && generation.pairSet.length === 3;
   if (!generation || doc?.status !== "FAILED" || Number(doc?.exitCode) !== 1 || doc?.processToken !== processToken ||
       doc?.terminalCompletion?.ok !== false || doc?.terminalCompletion?.reason !== "runner-exit-nonzero" ||
-      (!terminalExhaustion && !successorRebound)) {
+      (!terminalExhaustion && !successorRebound && !materializationRecovery)) {
     throw new Error(`${row.id} materialization sparse follow-up is not an exact incomplete S15 boundary`);
   }
   const {job, state, recovery} = validateQualificationMaterializationSealConsumed({workspace, row, generation});
@@ -1083,6 +1093,10 @@ export function validateQualificationSparseMaterializationFollowupIncomplete({wo
     }
     return {jobId: job.jobId, requestSha256: generation.requestSha256, pairSetSha256: generation.pairSetSha256, consumedAt: recovery.consumedAt,
       handoffKind: "terminal-exhaustion"};
+  }
+  if (materializationRecovery) {
+    return {jobId: job.jobId, requestSha256: generation.requestSha256, pairSetSha256: generation.pairSetSha256, consumedAt: recovery.consumedAt,
+      handoffKind: "materialization-recovery", materializedPairs: generation.materializedPairs};
   }
   const terminal = state.terminalRecovery || {}, progress = state.terminalRecoveryProgress || {};
   const preservedFailure = [...(state.failureHistory || [])].reverse().find(entry => entry?.stage === "S15" &&
