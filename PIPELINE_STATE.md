@@ -3,7 +3,7 @@
 ## Live current position — 2026-09-13 (canonical Build-1 evidence)
 
 - **Canonical revision:** the Build-1 integrator checkout is on branch `Build-1` at exact
-  HEAD `3b13bab74d32c9dbaab07b7122582af0a7ef17e5`. This revision is the only source of truth
+  HEAD `b3c350aa8085e802027573797b4fcf2bdb551144`. This revision is the only source of truth
   for the live position recorded here.
 - **EP902 / real EP002 intake:** S03 skills recovery and the exact preflight now pass. The
   generated cursor has therefore moved to S04 intake, but S04 is `FAILED_RETRYABLE`: the

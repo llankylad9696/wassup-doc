@@ -4,7 +4,7 @@ This is the durable operating addendum for the active Build-1 goal. It is a cont
 
 ## Current exact-head live state — 2026-09-13
 
-- Canonical Build-1 integrator: branch `Build-1`, exact HEAD `3b13bab74d32c9dbaab07b7122582af0a7ef17e5`.
+- Canonical Build-1 integrator: branch `Build-1`, exact HEAD `b3c350aa8085e802027573797b4fcf2bdb551144`.
 - EP902 S03: current HyperFrames skills check and exact `preflight -- EP902` both pass; the cursor has advanced to S04.
 - EP902 S04: intake is `FAILED_RETRYABLE` on the input contract, because no admitted real EP002 profile pack/script/audio and no supervisor job id are present in the canonical integrator. Do not substitute the synthetic EP902 fixture or copy from the sibling checkout; obtain a genuine supported intake pair first.
 - EP901 S15: the native temporal-evidence continuation is absent. The retained qualification receipt still has unresolved temporal gaps and no current native dispatch/continuation evidence, so S15 (and downstream S17/S19-S30) remains unproven.
