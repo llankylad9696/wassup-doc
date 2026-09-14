@@ -1,22 +1,58 @@
 # PIPELINE STATE — Grocery Verdict
 
-## Live current position — 2026-09-13 (canonical Build-1 evidence)
+## Live current position — 2026-09-14 (canonical Build-1 evidence)
 
-- **Canonical revision:** the Build-1 integrator checkout is on branch `Build-1` at exact
-  HEAD `b3c350aa8085e802027573797b4fcf2bdb551144`. This revision is the only source of truth
-  for the live position recorded here.
-- **EP902 / real EP002 intake:** S03 skills recovery and the exact preflight now pass. The
-  generated cursor has therefore moved to S04 intake, but S04 is `FAILED_RETRYABLE`: the
-  canonical checkout has no admitted real EP002 script/audio pair and no supervisor job id for
-  `prepare:episode`. The available `EP902_audio.mp3` and `EP902_manifest.json` are synthetic
-  fixtures and must not be substituted for real production inputs. Do not copy from the dirty
-  sibling checkout or hand-edit cursor, journal, lease, or intake evidence.
-- **Downstream boundary:** no current EP902 S04-S30 evidence exists yet. S05-S30 must remain
-  closed until supported intake succeeds and each stage produces current, hash-bound evidence.
+- **Canonical revision:** the Build-1 integrator checkout is on branch `Build-1`; the live exact
+  HEAD is always obtained with `git rev-parse HEAD`. The protected engine baseline remains the
+  validated/re-pinned commit `d04a302e55c8690477538e3cc04bcdb4c4a3a34e`; only these non-protected
+  state/control documents advanced afterward, so the pin remains valid (`pinnedBy=agent`, `authority=delegated-by-user`,
+  delegation `build-386f45bb-c6d5-4ada-a60a-b931c87368dc`); critical 61/61, all 176/176
+  (one live skip), and stress 85/85 passed.
+- **EP002 approved inputs:** the user's exact script/audio pair is approved for use and has been
+  independently rehashed in the source checkout, canonical checkout, and staged job. The script
+  is `C:/Users/munya/Desktop/TQP hyper/Wassup Doc/scripts/EP002/script.md` with SHA256
+  `7b2166f33e878cdcd142a4f794b4082db0320b324c99d4d160fd531754c7044a`; the audio is
+  `C:/Users/munya/Desktop/TQP hyper/Wassup Doc/assets/TH_Converted.mp3` with SHA256
+  `78a03e4fb828bbef1487d16fb9b7f3e32ea5d127a817b0a4504cb0ba39d59b43` (14,063,095 bytes).
+  Supported intake generated `build/intake/EP002.json` and
+  `build/intake/current_input_binding.json` for job `grocery-ep002-build1-20260914`.
+- **EP002 lifecycle boundary:** the approved intake evidence is valid, but the existing job's
+  immutable proof was initially claimed under engine `9ad8440114e82e038195a227dd3392ed6fd0dada`.
+  The repaired current engine is `d04a302e55c8690477538e3cc04bcdb4c4a3a34e`; the proof therefore
+  correctly records `sourceDrift=true` and the supervisor stopped fail-closed at S04 with
+  `blocked-recovery-evidence/fresh-startup-context-drift`. No ordinary retry or state surgery is
+  allowed. Astra's current decision (`resp_08d01a4fcffa9a52016aa74542e5b487d2bb712f083e1bd1c4`)
+  is to preserve this historical job/proof and use a verified existing successor/handoff route
+  before creating a new lifecycle identity.
+- **EP002 recovery history:** the prior job `grocery-ep002-build1-20260913` and its reservation
+  remain preserved byte-for-byte under recovery token
+  `96a7b30a794d468eb48d084d9746d08698f219b80281e93a460795016b469205`, with immutable receipt
+  digest `79e29339b6a626adb7e8b0a4c5cdcee40a25c253e1d391935b827e208c3147d6`. The approved,
+  currently bound `EP002` input is not quarantine-eligible merely because its job drifted.
+- **Downstream boundary:** no current EP002 S05-S30 evidence exists. Continue only after a
+  supported fresh EP002 lifecycle establishes current S01-S04 evidence; never substitute the
+  synthetic `EP902_audio.mp3` or `EP902_manifest.json` fixtures.
+- **Astra input-admission decision (2026-09-14, Agent.Space request `resp_057a7afd9c42f062016aa72d7ff09087d1bb8c3d6a6fb20d92`):** the user-supplied EP002 script `C:/Users/munya/Desktop/TQP hyper/Wassup Doc/scripts/EP002/script.md` (SHA256 `7b2166f33e878cdcd142a4f794b4082db0320b324c99d4d160fd531754c7044a`) and audio `C:/Users/munya/Desktop/TQP hyper/Wassup Doc/assets/TH_Converted.mp3` (SHA256 `78a03e4fb828bbef1487d16fb9b7f3e32ea5d127a817b0a4504cb0ba39d59b43`) are admitted as the authoritative EP002 input pair on the user's explicit authority. This is content approval only, not an active binding or lifecycle transition. Astra authorizes only the isolated, bounded owner-controlled stale-reservation recovery implementation already in progress; after review and successor exact-head validation/re-pin, the required sequence is one dry-run recovery plan, fenced recovery commit with immutable receipt, then one fresh atomic production-inbox submission with these re-verified hashes. Do not overwrite/relabel the old job, proof, reservation, or manually write intake state.
+- **Local input verification (2026-09-14):** the same source files were rehashed immediately before/after the Astra decision; the script is 13,281 trimmed characters with zero unresolved placeholder matches, and `ffprobe` reports the audio as MP3, 44.1 kHz, stereo, 878.915918 seconds. The old job's staged `narration.mp3` and `script.md` also match the admitted hashes. This verifies bytes and basic shape only; it does not activate the lifecycle.
 - **EP901 S15 qualification:** this is a separate continuation frontier. Existing provisional or
   no-egress qualification records do not prove native temporal-review consumption or completion;
   any continuation must use the bounded, exact-fixture route and preserve fail-closed review
   semantics.
+- **EP901 fresh requalification probe (2026-09-14):** an isolated disposable run at exact HEAD
+  `a03639f151a01a88ffd34ea6bbaf5f5627734773` confirmed the repaired fixture-anchor classifier and
+  then failed closed at S03 before S15 because the pinned `yt-dlp` executable was unavailable and
+  the LLM capability evidence was 32 days stale. Receipt SHA256
+  `d3c276f486d16dfc0b4966569dc1fdef017ba269e92288738a4b3b7ebb70ce70`; canonical checkout was
+  not modified. This is an environment/qualification-evidence hold, not an EP002 input failure.
+- **EP002 release-workspace adjudication (2026-09-14):** Astra Agent.Space request
+  `resp_0ac277a1e1eda379016aa72bf32ae087d285a9bd545e9a4b75` rejected using
+  `prepare_runtime_preserving_release_workspace.mjs --fresh-production` as an activation route.
+  It may prepare an isolated snapshot, but it does not establish ownership isolation from the
+  existing EP002 reservation; activating a fresh workspace would still risk duplicate ownership.
+  The old job/proof/reservation remain untouched. A supported ownership-safe recovery mechanism is
+  still required before a new EP002 lifecycle can be created.
+- **Astra recovery-patch review (2026-09-14, Agent.Space request `resp_01325e7c42c7c58c016aa72fc2c51087d0b00b0d057c15dfe1`):** HOLD on worker commit `18b966f49ebdcc0d17cfb8814fcd570b32b8848b` pending source review/corrections. The design is consistent in principle, but the current CLI has no distinct read-only dry-run path, receipt creation/replay must be re-read and made immutable under the guard, and replay must verify archived bytes/proof and reject live recreation or archive tampering. The focused recovery/bootstrap/phase2/lease tests pass; architecture regressions fail before assertions because the old gate manifest lacks the new protected files. Do not cherry-pick, regenerate a manifest, execute recovery, or submit a replacement until the worker revision satisfies those invariants and Astra reviews the complete diff.
+- **Astra revised recovery-patch decision (2026-09-14, Agent.Space request `resp_02b48181b8677213016aa731aa44d887d0abe8a3ef0d26b17b`):** conditionally accepts worker commit `9ea565fdcfdaea6d45cc5227fe1c21f0775b7bc2` for source integration only, subject to a final exact-scope/ancestry audit. The allowed scope is the stale-reservation recovery module, operator-control routing/plan CLI, its focused tests, the protected-file allowlist update, and the normally regenerated gate manifest. The revised patch adds a distinct read-only plan path, guarded immutable receipt creation/replay, archive/proof byte verification, and rejection of live recreation/tampering. Canonical HEAD remains `a03639f...`; the patch has not been integrated and no recovery has executed. After cherry-pick, focused regressions and full exact-head protected validation must pass before delegated re-pin. Only then may a read-only EP002 plan be reviewed, followed by one fenced recovery and one fresh atomic inbox submission using the admitted script/audio hashes. Any scope drift, manifest mismatch, regression, fence/digest/archive anomaly, or re-pin failure is an immediate stop.
 - The pre-existing `## Current position` block immediately below is an older EP002 S15 snapshot
   (dated 2026-08-19 and earlier). It is retained as historical telemetry only and must not
   override the live revision, cursor, or evidence above.

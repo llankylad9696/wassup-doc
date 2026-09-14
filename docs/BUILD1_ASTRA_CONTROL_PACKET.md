@@ -2,13 +2,61 @@
 
 This is the durable operating addendum for the active Build-1 goal. It is a control record, not a completion claim.
 
-## Current exact-head live state — 2026-09-13
+## Current exact-head live state — 2026-09-14
 
-- Canonical Build-1 integrator: branch `Build-1`, exact HEAD `b3c350aa8085e802027573797b4fcf2bdb551144`.
-- EP902 S03: current HyperFrames skills check and exact `preflight -- EP902` both pass; the cursor has advanced to S04.
-- EP902 S04: intake is `FAILED_RETRYABLE` on the input contract, because no admitted real EP002 profile pack/script/audio and no supervisor job id are present in the canonical integrator. Do not substitute the synthetic EP902 fixture or copy from the sibling checkout; obtain a genuine supported intake pair first.
+- Canonical Build-1 integrator: branch `Build-1`; obtain the live exact HEAD with `git rev-parse HEAD`.
+  The protected engine baseline remains the validated/re-pinned commit
+  `d04a302e55c8690477538e3cc04bcdb4c4a3a34e`; only these non-protected state/control documents
+  advanced afterward, so the pin remains valid (`pinnedBy=agent`,
+  `authority=delegated-by-user`, delegation `build-386f45bb-c6d5-4ada-a60a-b931c87368dc`).
+  Protected validation passed critical 61/61, all 176/176 (one live skip), and stress 85/85.
+- EP002 inputs are approved for use: the user-supplied script and audio match the exact hashes
+  `7b2166f33e878cdcd142a4f794b4082db0320b324c99d4d160fd531754c7044a` and
+  `78a03e4fb828bbef1487d16fb9b7f3e32ea5d127a817b0a4504cb0ba39d59b43` in the source checkout,
+  canonical checkout, and staged job. Supported intake generated current `EP002.json` and
+  `current_input_binding.json` for `grocery-ep002-build1-20260914`.
+- EP002 lifecycle: the job's immutable proof was initially claimed under engine `9ad8440114e82e038195a227dd3392ed6fd0dada`; after the repaired engine `d04a302e55c8690477538e3cc04bcdb4c4a3a34e` was installed, the supervisor correctly stopped at S04 with `sourceDrift=true` and `blocked-recovery-evidence/fresh-startup-context-drift`. Astra's latest decision (`resp_08d01a4fcffa9a52016aa74542e5b487d2bb712f083e1bd1c4`) preserves that historical proof and requires a verified successor/handoff route before a fresh lifecycle; no retry or state surgery is allowed.
 - EP901 S15: the native temporal-evidence continuation is absent. The retained qualification receipt still has unresolved temporal gaps and no current native dispatch/continuation evidence, so S15 (and downstream S17/S19-S30) remains unproven.
-- The current completion gate is `INCOMPLETE`; this live state is not a production-readiness claim. The authority, parallelism, and evidence rules below remain in force, while the head/status details in the following section are historical context.
+- Fresh phase-1 qualification at exact HEAD `a03639f...` is retained at
+  `build/qualification/build1-multi-context-s0-s30-v1/phase1-orchestrator/phase1-1789337103000-9bad82dc-f272-4f88-93d4-39f18934ffdd/phase1-orchestration-receipt.json` and fails closed at EP901/S15 with four temporal units missing, three unresolved beats, and `SEMANTIC_PASS_GRAPH_INFEASIBLE`. Astra has authorized one read-only satisfiability audit only; no unchanged retry or bound relaxation is authorized.
+- A fresh isolated EP901 requalification probe at the same exact HEAD confirmed the repaired
+  fixture-anchor classifier, then stopped fail-closed at S03 before S15 because pinned `yt-dlp`
+  was unavailable and LLM capability evidence was 32 days stale. Its receipt is retained outside
+  the canonical checkout (SHA256 `d3c276f486d16dfc0b4966569dc1fdef017ba269e92288738a4b3b7ebb70ce70`);
+  this is an environment/evidence hold, not an EP002 input failure.
+- Astra's current EP002 route decision (`resp_0ac277a1e1eda379016aa72bf32ae087d285a9bd545e9a4b75`)
+  rejects activating a `freshProduction` release workspace as a substitute for ownership recovery:
+  it isolates files but does not prove that the existing EP002 reservation is no longer in scope.
+  The preparer remains suitable for a snapshot only; no fresh EP002 lifecycle may be activated until
+  an owner-controlled, non-conflicting recovery mechanism exists.
+- Astra's recovery-patch review (`resp_01325e7c42c7c58c016aa72fc2c51087d0b00b0d057c15dfe1`,
+  2026-09-14) is **HOLD** on worker commit `18b966f49ebdcc0d17cfb8814fcd570b32b8848b` pending
+  source review/corrections: a distinct read-only dry-run CLI path, guarded immutable receipt
+  creation/replay, and archived-byte/proof verification with live-recreation/tamper rejection.
+  Focused recovery/bootstrap/phase2/lease tests passed, but architecture regressions failed before
+  assertions because the old gate manifest lacks the new protected files. Do not cherry-pick,
+  regenerate a manifest, execute recovery, or submit a replacement until a revised worker diff
+  satisfies these invariants and Astra reviews the complete diff.
+- Astra's revised recovery-patch decision (`resp_02b48181b8677213016aa731aa44d887d0abe8a3ef0d26b17b`,
+  2026-09-14) conditionally accepts worker commit `9ea565fdcfdaea6d45cc5227fe1c21f0775b7bc2` for
+  source integration only, pending final exact-scope/ancestry audit. Its permitted scope is the
+  stale-reservation recovery module, operator-control routing and read-only plan CLI, focused tests,
+  protected-file allowlist update, and normally regenerated gate manifest. The revised patch adds
+  guarded immutable receipt creation/replay, archive/proof byte verification, and live-recreation /
+  tamper rejection. It is not yet in canonical HEAD and no recovery has run. After integration,
+  focused regressions plus full exact-head protected validation and delegated re-pin are mandatory;
+  only then may a read-only EP002 plan be reviewed, followed by one fenced recovery and one fresh
+  atomic inbox submission using the admitted script/audio hashes. Any scope drift, manifest mismatch,
+  regression, fence/digest/archive anomaly, or re-pin failure stops the route.
+- The current completion gate is `INCOMPLETE`; this live state is not a production-readiness claim. The authority, parallelism, and evidence rules below remain in force, while older head/status details in the following section are historical context.
+
+## Astra S15 continuation boundary — current exact head
+
+- The retained EP901 S15 receipt is diagnostic and stale (`gitHead=3b13bab...`); it must not be consumed as current-head qualification evidence.
+- A materially new continuation must create a fresh `8e115063...` S15 workspace and bind the current manifest, candidate batch, selections, frontier digest, dispatch seal, candidate/artifact hashes, and route authority to one episode/job.
+- Review only the named residual frontier: one semantic/image gap, one assignment conflict, and one action-window/temporal gap. Use one bounded qualified native temporal review, then deterministic solver-only reassignment over reviewed edges.
+- Stop before dispatch on any head, batch, frontier, artifact, route, capability, provenance, or reviewer-independence mismatch; stop after one unchanged/contract-rejected attempt. Never widen the frontier, replay S08/S12-S14, edit old receipts/cache, or apply provisional selections.
+- S16 remains closed until current evidence proves zero unresolved gaps and zero provisional selections. This is a continuation work order, not a completion claim.
 
 ## Authority and exact state (historical snapshot)
 
@@ -20,6 +68,8 @@ This is the durable operating addendum for the active Build-1 goal. It is a cont
 - EP901 repair: Astra-authorized isolated boundary `D:\WassupDoc-Build1-qualification\EP901-repair-001` completed S10-S14 with current EP901 plan/candidate/shortlist/preflight bindings and 15 materialized strips. Its cleaned job/frontier/dispatch state is not resumable by current S15 tooling, so it is an evidence snapshot rather than a live S15 job. The original failure receipt remains immutable and all repair outputs are external to the canonical checkout; a fresh Astra-authorized exact-head S15 workspace is required.
 - EP902 qualification fixture: the canonical S03 preflight has current `COMPLETED_VALID` evidence, but no current qualification seed is accepted; `build/intake/EP902.json` must not be fabricated.
 - Real EP002: no current S01-S30 completion exists. A real intake requires explicit operator audio and script paths before `prepare:episode` can run.
+- **Astra input-admission decision (2026-09-14, Agent.Space request `resp_057a7afd9c42f062016aa72d7ff09087d1bb8c3d6a6fb20d92`):** the user-supplied EP002 script `C:/Users/munya/Desktop/TQP hyper/Wassup Doc/scripts/EP002/script.md` (SHA256 `7b2166f33e878cdcd142a4f794b4082db0320b324c99d4d160fd531754c7044a`) and audio `C:/Users/munya/Desktop/TQP hyper/Wassup Doc/assets/TH_Converted.mp3` (SHA256 `78a03e4fb828bbef1487d16fb9b7f3e32ea5d127a817b0a4504cb0ba39d59b43`) are admitted as the authoritative EP002 input pair on the user's explicit authority. This is content approval only, not an active binding or lifecycle transition. Astra authorizes only the isolated, bounded owner-controlled stale-reservation recovery implementation already in progress; after review and successor exact-head validation/re-pin, the required sequence is one dry-run recovery plan, fenced recovery commit with immutable receipt, then one fresh atomic production-inbox submission with these re-verified hashes. Do not overwrite/relabel the old job, proof, reservation, or manually write intake state.
+- **Local input verification (2026-09-14):** the same source files were rehashed immediately before/after the Astra decision; the script is 13,281 trimmed characters with zero unresolved placeholder matches, and `ffprobe` reports the audio as MP3, 44.1 kHz, stereo, 878.915918 seconds. The old job's staged `narration.mp3` and `script.md` also match the admitted hashes. This verifies bytes and basic shape only; it does not activate the lifecycle.
 - EP902 S04 diagnosis (Astra-verified): the recorded intake command omitted required `--audio` and `--script` flags; no `build/intake/EP902.json` or `current_input_binding.json` exists, and `scripts/EP902` has no accepted script file. This is an input-contract hold, not a provider retry condition. Do not replay S04 until a genuine script and authorized matching audio are available and hash-bound through normal intake machinery.
 - Latest Astra completion forecast (Agent.Space response `resp_08fdea1210d2f16f016aa50bab1db487d0be796c2b01bb4bfb`, request `246fa264-f35d-409c-bde6-2772e447109d`, 2026-09-12): measured from valid intake availability, best case `12-20 hours` (low confidence), likely `24-48 hours` (low-moderate confidence), risk-adjusted `48-96 hours` (low confidence). Add any input-wait time; re-estimate after accepted intake and the first fresh S15 dispatch.
 - Astra effort verification (Agent.Space live probes, 2026-09-12): model discovery reports `gpt-6-astra` with the `openai.responses` protocol. An explicit `reasoning.effort=xhigh` request returned HTTP 200 with response metadata `effort=xhigh`; `reasoning.effort=max` also returned HTTP 200 with `effort=max`; `reasoning.effort=ultra` returned HTTP 400 as unsupported. Therefore `max` is the highest supported Astra effort. The earlier direct consultations that omitted `reasoning` defaulted to `medium`; they remain valid advisory evidence but must not be represented as max-effort decisions. All future consequential Astra architecture calls must pass an explicit `reasoning` override (use `max`); routine bounded work stays deterministic or uses the cheapest qualified worker.
@@ -39,10 +89,10 @@ This is the durable operating addendum for the active Build-1 goal. It is a cont
 
 ## Astra critical path
 
-1. Obtain a genuine, authorized EP902 audio/script pair and run the supported S04 intake command; do not replay the missing-input invocation or fabricate a seed.
-2. Advance EP902 through S05-S14, then obtain a fresh exact-head S15 workspace/frontier/materialization/dispatch; do not launch against the EP901 D: snapshot because it is not resumable.
-3. Prove the five-context qualification matrix on the accepted pinned head and preserve exact revision evidence.
-4. Prepare the real EP002 intake only after explicit audio/script inputs exist, then continue one canonical stage at a time through S30.
+1. Obtain a supported fresh EP002 lifecycle identity at exact head `a03639f...`, preserving the old blocked job/proof and using the already admitted script/audio hashes.
+2. Advance the fresh EP002 lifecycle from S01/S04 through S30 only through the persistent supervisor; never relabel, reuse, or hand-edit the old proof.
+3. Resolve the fresh EP901/S15 qualification failure through the Astra-authorized read-only satisfiability audit before any repair or retry; preserve the immutable failed receipt.
+4. Re-run the five-context qualification only after a causal, minimally tested repair is authorized, and bind all evidence to the exact resulting head.
 5. Keep UI/host-start, release, and other preparation lanes isolated and non-blocking; integrate only evidence-backed source/test changes.
 
 ## Astra wall-clock findings and controls
@@ -50,8 +100,8 @@ This is the durable operating addendum for the active Build-1 goal. It is a cont
 - Avoidable loss: replaying a command with missing required inputs, retrying unchanged failures, and treating stale or snapshot-only evidence as a resumable live frontier. Control: validate input contracts and evidence identity before one bounded retry; circuit unchanged failures.
 - Avoidable loss: serializing independent preparation behind the critical episode. Control: keep intake diagnosis, downstream contract mapping, qualification-fixture preparation, UI/release audits, and isolated source investigations in separate path-owned worktrees while the canonical writer handles state transitions.
 - Avoidable loss: rework caused by revision drift. Control: pin every result to an exact SHA, keep one canonical integration writer, and rerun protected validation after any protected-source commit.
-- Current hard dependency: EP902/EP002 needs a genuine authorized script/audio pair; no accepted seed may be inferred from `beats.json`. Current engineering dependency: the committed Agent.Space executor/bridge successor must complete exact-head validation and delegated re-pin before its new qualification evidence can be trusted.
-- Current non-work state: no live job owner/lease is confirmed, so no episode execution is advancing. The project remains fail-closed rather than spending time on blind downstream retries.
+- Current hard dependency: EP002 needs a supported fresh lifecycle identity at the repaired exact head; its approved script/audio bytes are already admitted and current S03 preflight passes. No accepted seed may be inferred from fixtures or stale proof.
+- Current non-work state: the old EP002 owner is dead and no live owner/lease is confirmed. The project remains fail-closed rather than spending time on blind downstream retries.
 - Time controls: Astra uses a 60-90 minute diagnostic window, stage checkpoints, D: for large disposable outputs, and a fresh forecast after accepted intake plus the first S15 dispatch. The post-input forecast is 12-20 hours best case, 24-48 hours likely, and 48-96 hours risk-adjusted.
 
 ## Active work orders
@@ -59,7 +109,8 @@ This is the durable operating addendum for the active Build-1 goal. It is a cont
 | Order | Owner | Bound | Required result |
 |---|---|---:|---|
 | EP901 isolated repair | Isolated Luna-xhigh qualification lane on D: | S10-S14 complete; snapshot only; fresh S15 workspace pending Astra | Current plan/candidate/shortlist/preflight bindings and 15 strips; no canonical writes |
-| EP902 qualification seed | Astra-gated lane (hold pending genuine inputs) | bounded | Accepted audio/script provenance, then normal intake records and exact hashes; no fabricated seed or canonical writes |
+| EP002 lifecycle recovery | Astra-gated lane (hold pending fresh identity) | bounded | Create a supported fresh EP002 S01 identity at `a03639f...` while preserving the old blocked proof; no relabel, reset, or state surgery |
+| EP901/S15 satisfiability audit | Isolated read-only lane | bounded | Distinguish fixture/contract infeasibility from solver implementation defect; no edits or retries |
 | EP902 provenance/head audit | Isolated read-only lane | bounded | Fixture provenance and canonical-head/gate stability evidence |
 | Five-context qualification | Isolated Luna-xhigh qualification lane | bounded | Five independent context records and aggregate pass/fail matrix |
 | Real EP002 S01-S30 | One canonical writer after explicit intake | 30 min per stage maximum | Exact predecessor/successor hashes and complete S30 manifest |
@@ -81,11 +132,12 @@ This is the durable operating addendum for the active Build-1 goal. It is a cont
 ## Reconciliation checklist
 
 - [x] Astra Agent.Space route live and identified.
-- [ ] Exact-head protected suites pass for the current committed successor and the 438-file gate is re-pinned; historical re-pin evidence is not valid for this source successor.
+- [x] Exact-head protected suites pass for the current committed successor and the 438-file gate is re-pinned at `a03639f...`.
 - [x] Authority/handoff/operations/history documentation refreshed.
-- [x] EP902 S03 preflight recovered with current hash-bound evidence.
+- [x] EP002 S03 preflight recovered with current hash-bound evidence.
 - [x] EP901 repair boundary retained as an isolated S10-S14 snapshot; it is not resumable, and D: must pass a responsive health check before any future use.
-- [ ] Genuine EP902 audio/script pair supplied and corrected S04 intake accepted through normal hash-bound machinery.
+- [x] User-approved EP002 audio/script pair supplied and admitted with exact hash-bound provenance.
+- [ ] Fresh EP002 lifecycle identity created at the repaired exact head; old blocked S01 proof must remain preserved.
 - [ ] Fresh exact-head live S15 job/frontier/dispatch state created and independently reviewed; D: S10-S14 snapshot alone is not resumable.
 - [ ] EP902 qualification seed and current S0-S30 evidence accepted.
 - [ ] Real EP002 explicit intake and complete current S01-S30 chain.
