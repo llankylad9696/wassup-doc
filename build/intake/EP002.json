@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 3,
+  "channel": "Grocery Verdict",
+  "profile": {
+    "path": "production/CHANNEL_PROFILE.md",
+    "sha256": "944298d325d76337a7a66d6ff4f0ba79730524bdf4b8a3b9c81836cfef0a5ee6",
+    "channel": "Grocery Verdict"
+  },
+  "episode": "EP002",
+  "preparedAt": "2026-09-14T00:48:33.444Z",
+  "inputs": {
+    "audio": {
+      "originalPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc-Build1-integrator\\production\\jobs\\grocery-ep002-build1-20260914\\narration.mp3",
+      "file": "assets/TH_Converted.mp3",
+      "bytes": 14063095,
+      "sha256": "78a03e4fb828bbef1487d16fb9b7f3e32ea5d127a817b0a4504cb0ba39d59b43"
+    },
+    "script": {
+      "originalPath": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc-Build1-integrator\\production\\jobs\\grocery-ep002-build1-20260914\\script.md",
+      "file": "scripts/EP002/script.md",
+      "narrationFile": "scripts/EP002/narration.txt",
+      "bytes": 13290,
+      "characters": 13281,
+      "sha256": "7b2166f33e878cdcd142a4f794b4082db0320b324c99d4d160fd531754c7044a"
+    }
+  },
+  "supervisor": {
+    "jobId": "grocery-ep002-build1-20260914",
+    "binding": "build/intake/current_input_binding.json"
+  },
+  "unboundInputQuarantine": {
+    "status": "unbound",
+    "operationStatus": "released",
+    "originalPath": "assets/TH_Converted.mp3",
+    "archivePath": "build/intake/quarantine/unbound-inputs/assets%2FTH_Converted.mp3--76647020dbf01138de88395ff2ad155c67b3000e33752fef5973bc995c4ec98c.bin",
+    "evidencePath": "build/intake/quarantine/unbound-inputs/assets%2FTH_Converted.mp3--76647020dbf01138de88395ff2ad155c67b3000e33752fef5973bc995c4ec98c.bin.json",
+    "sha256": "76647020dbf01138de88395ff2ad155c67b3000e33752fef5973bc995c4ec98c",
+    "bytes": 1573677
+  },
+  "allowedModes": [
+    "claude-only",
+    "codex-only",
+    "claude+codex"
+  ],
+  "suggestedMode": "claude+codex",
+  "status": "staged-not-declared"
+}

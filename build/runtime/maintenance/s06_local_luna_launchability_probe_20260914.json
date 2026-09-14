@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "kind": "s06-local-luna-launchability-probe",
+  "recordedAt": "2026-09-14T08:48:40.753Z",
+  "launcher": {
+    "found": true,
+    "runnable": true,
+    "launcher": "C:\\Users\\munya\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin\\codex.exe",
+    "executable": "C:\\Users\\munya\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin\\codex.exe",
+    "prefixArgs": []
+  },
+  "result": {
+    "schemaVersion": 1,
+    "contract": "s06-local-luna-worker-v1",
+    "ok": false,
+    "status": "unqualified",
+    "provider": "local-luna",
+    "model": "gpt-5.6-luna",
+    "local": {
+      "schemaVersion": 1,
+      "ok": false,
+      "status": "unqualified",
+      "provider": "local-luna",
+      "providerId": "local-luna",
+      "adapter": "local-luna",
+      "model": "gpt-5.6-luna",
+      "contract": "s06-local-luna-worker-v1",
+      "reason": "effective Codex provider is a remote or forbidden route, not a local Luna provider",
+      "classification": "LOCAL_LUNA_PROVIDER_REMOTE",
+      "nextEligibleAt": null,
+      "providerCalls": 0,
+      "networkRequests": 0,
+      "admission": {
+        "schemaVersion": 1,
+        "provider": "local-luna",
+        "model": "gpt-5.6-luna",
+        "contract": "s06-local-luna-worker-v1",
+        "adapter": "local-luna",
+        "status": "qualified",
+        "available": true,
+        "healthy": true,
+        "capabilities": [
+          "text"
+        ],
+        "source": "supplied"
+      }
+    },
+    "fallback": {
+      "eligible": true,
+      "provider": "agent-space",
+      "requiresAstraAuthority": true,
+      "requiresCurrentDiscovery": true,
+      "requiresQualifiedModel": true,
+      "invoked": false,
+      "reason": "effective Codex provider is a remote or forbidden route, not a local Luna provider"
+    },
+    "providerCalls": 0,
+    "networkRequests": 0
+  }
+}

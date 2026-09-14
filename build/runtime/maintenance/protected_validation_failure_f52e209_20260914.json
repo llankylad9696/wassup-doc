@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "kind": "protected-validation-failure",
+  "status": "failed",
+  "generatedAt": "2026-09-14T15:27:59.271Z",
+  "commit": "f52e2095eba4f131b29eab2b2c72d5b773ac9c21",
+  "mode": "critical",
+  "execution": "clean-detached-worktree-with-canonical-node_modules-junction",
+  "result": {
+    "executions": 61,
+    "passed": 60,
+    "failed": 1,
+    "timedOut": 1,
+    "totalSeconds": 277.84,
+    "failedTests": [
+      {
+        "name": "test_windows_autopilot_startup.mjs",
+        "classification": "environment-or-host-startup-timeout",
+        "timeoutMs": 180000
+      }
+    ]
+  },
+  "observations": [
+    "The same startup test hangs in the canonical checkout before producing output.",
+    "A minimal powershell.exe -NoLogo -NoProfile -NonInteractive -Command Write-Output ok probe also produced no output within the bounded command window.",
+    "No source mutation or protected-byte drift was observed in the clean detached run.",
+    "This evidence does not authorize weakening the startup contract or re-pinning the protected gate."
+  ],
+  "nextAction": "Diagnose the host PowerShell/Task Scheduler execution condition with bounded read-only checks; preserve the fail-closed gate until the exact-head critical suite passes."
+}

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "kind": "agent-space-astra-protected-validation-failure-decision",
+  "authority": "Agent.Space Astra",
+  "provider": "agent-space",
+  "model": "gpt-6-astra",
+  "apiStyle": "responses",
+  "endpoint": "https://api.agent.space/v1/responses",
+  "requestId": "resp_048d05257186ebc3016aa81436bf0087d081ed163db64e2cfd",
+  "exactHead": "f52e2095eba4f131b29eab2b2c72d5b773ac9c21",
+  "classification": "environment/host PowerShell or process-capacity condition",
+  "reasoning": "The startup-specific test times out while the broader hardening run passes 60 tests, and the same test hangs in the canonical checkout before producing output. The independent minimal non-interactive PowerShell probe also produces no output within the bounded window. With no source mutation or protected-byte drift observed, correlated PowerShell/process behavior is stronger evidence than a source defect, though it is not yet proof.",
+  "nextAction": "Perform a read-only, bounded host diagnosis: verify PowerShell executable resolution and version, launch a minimal non-interactive child process with explicit stdout/stderr capture, inspect for hung descendant processes and available process/handle resources, and record exit codes, timestamps, and captured output.",
+  "timeboxMinutes": 15,
+  "retryEvidence": "Retry protected validation only after a clean host-level probe completes successfully with captured output and a normal exit, no unexplained PowerShell or descendant-process hangs remain, and the startup test can be run in the unchanged exact checkout with bounded completion. Preserve the existing 180000 ms child-test bound and require the full protected validation result to pass.",
+  "forbiddenActions": [
+    "weaken, skip, or extend tests",
+    "change startup semantics",
+    "relabel the timeout as passed",
+    "activate production routing",
+    "mutate the EP002 parent",
+    "modify protected bytes or source files",
+    "bypass exact-head or protected validation gates"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 2,
+  "status": "bound",
+  "episode": "EP002",
+  "jobId": "grocery-ep002-build1-20260914",
+  "profile": {
+    "path": "production/CHANNEL_PROFILE.md",
+    "sha256": "944298d325d76337a7a66d6ff4f0ba79730524bdf4b8a3b9c81836cfef0a5ee6",
+    "channel": "Grocery Verdict"
+  },
+  "audio": {
+    "path": "assets/TH_Converted.mp3",
+    "sha256": "78a03e4fb828bbef1487d16fb9b7f3e32ea5d127a817b0a4504cb0ba39d59b43",
+    "source": "narration.mp3"
+  },
+  "script": {
+    "path": "scripts/EP002/script.md",
+    "sha256": "7b2166f33e878cdcd142a4f794b4082db0320b324c99d4d160fd531754c7044a",
+    "source": "script.md"
+  },
+  "reservation": "production/reservations/EP002/reservation.json",
+  "preparedAt": "2026-09-14T03:34:18.570Z",
+  "engineIdentity": "30d343f244f6714ae63b0e6b39f911502b843d293ad23df18ff2f29e84d3dcc1"
+}
