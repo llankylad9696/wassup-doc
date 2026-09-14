@@ -527,6 +527,9 @@ export const GATE_FILES_HARDCODED = [
   "build/tools/lib/fixture_source_documents.mjs",
   "build/tools/validate_architecture.mjs",
   "build/tools/prepare_grocery_episode.mjs",
+  // The channel-neutral intake CLI carries the explicit unbound-input quarantine switch. Keep it
+  // protected with the wrapper so the supported archive route cannot be widened silently.
+  "build/tools/prepare_episode.mjs",
   // Defect 003 intake ownership, its byte-safety proof, and startup no-repeat proof are
   // control-plane correctness code: changing any of them must fail closed.
   "build/tools/lib/episode_intake.mjs",
