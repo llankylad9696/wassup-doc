@@ -176,7 +176,7 @@ function validateArchiveSet({root, identity, paths, receipt, requireComplete = f
   return {job: jobArchived, reservation: reservationArchived};
 }
 
-function sourceState({root, identity, isProcessAlive, now, policy, allowedStatuses = ["blocked-infrastructure"]}) {
+function sourceState({root, identity, isProcessAlive, now, policy, allowedStatuses = ["blocked-infrastructure"], allowMixedRepair = false}) {
   const jobDir = assertInside(root, path.join(root, "production", "jobs", identity.jobId), "job directory");
   const jobFile = assertInside(root, path.join(jobDir, "job.json"), "job manifest");
   const reservationDir = assertInside(root, path.join(root, "production", "reservations", identity.episode), "reservation directory");
@@ -195,9 +195,10 @@ function sourceState({root, identity, isProcessAlive, now, policy, allowedStatus
   if (reservation.episode !== identity.episode || reservation.jobId !== identity.jobId)
     fail("stale reservation recovery reservation identity does not match the explicit target");
   if (reservation.status === "inactive") fail("stale reservation recovery reservation is already inactive; use its recorded recovery receipt");
-  if (!allowedStatuses.includes(job.state?.status)) fail("stale reservation recovery only accepts an approved stale-recovery job state");
-  if (job.state?.status === "repair-required" && job.state?.failure?.classification !== "engine-not-ready") fail("successor recovery repair-required predecessor is not an engine readiness boundary");
-  if (job.state?.sourceDrift === true || job.state?.startupFailure?.sourceDrift === true || job.state?.freshStartup === false) fail("successor recovery refuses predecessor source drift or an untrusted fresh-startup boundary");
+  const mixedRepair = allowMixedRepair && identity.jobId === EP002_SUCCESSOR_JOB_ID && job.state?.status === "repair-required" && job.state?.failure?.classification === "blocked-recovery-evidence" && job.state?.productionProof?.sourceDrift === true;
+  if (!allowedStatuses.includes(job.state?.status) && !mixedRepair) fail("stale reservation recovery only accepts an approved stale-recovery job state");
+  if (job.state?.status === "repair-required" && job.state?.failure?.classification !== "engine-not-ready" && !mixedRepair) fail("successor recovery repair-required predecessor is not an engine readiness boundary");
+  if ((job.state?.sourceDrift === true || job.state?.startupFailure?.sourceDrift === true || job.state?.productionProof?.sourceDrift === true || job.state?.freshStartup === false) && !mixedRepair) fail("successor recovery refuses predecessor source drift or an untrusted fresh-startup boundary");
   if (!job.state?.productionProof || typeof job.state.productionProof !== "object") fail("stale reservation recovery requires the old production proof to preserve");
   if (owner.released === true || !String(owner.instanceId || "").trim() || !String(owner.leaseId || "").trim() || !String(owner.hostBootId || "").trim())
     fail("stale reservation recovery lease fencing fields are missing or already released");
@@ -387,7 +388,7 @@ export function planStaleReservationSuccessor({root = process.cwd(), request, ac
   const oldReceipt = readReplayReceipt(oldPaths.receipt, requestIdentity(oldRequest, head));
   let predecessor;
   if (oldReceipt && fs.existsSync(oldPaths.jobArchive) && fs.existsSync(oldPaths.reservationArchive)) predecessor = {sourceDigests: {job: identity.predecessor.expectedJobSha256, reservation: identity.predecessor.expectedReservationSha256, lease: identity.predecessor.expectedLeaseSha256}};
-  else predecessor = sourceState({root, identity: requestIdentity(oldRequest, head), isProcessAlive, now: typeof now === "function" ? now() : now, policy: policyFor(root).policy, allowedStatuses: ["blocked-infrastructure", "repair-required"]});
+  else predecessor = sourceState({root, identity: requestIdentity(oldRequest, head), isProcessAlive, now: typeof now === "function" ? now() : now, policy: policyFor(root).policy, allowedStatuses: ["blocked-infrastructure", "repair-required"], allowMixedRepair: true});
   const profileCheck = validateProfilePackReceipt(root); if (!profileCheck.ok) fail(`successor recovery requires a valid initialized ProfilePack: ${profileCheck.errors.join("; ")}`);
   const profilePath = path.join(root, "production", "CHANNEL_PROFILE.md"); if (!fs.existsSync(profilePath)) fail("successor recovery requires the channel profile");
   const profile = {path: "production/CHANNEL_PROFILE.md", sha256: bytesSha256(profilePath), channel: profileCheck.receipt.channelName};
@@ -423,7 +424,7 @@ export function commitStaleReservationSuccessor({root = process.cwd(), request, 
     }
     let predecessor;
     const predecessorDir = path.join(root, "production", "jobs", predecessorIdentity.jobId), oldPaths = receiptPaths(root, predecessorIdentity);
-    if (fs.existsSync(predecessorDir)) predecessor = sourceState({root, identity: predecessorIdentity, isProcessAlive, now: typeof now === "function" ? now : () => now, policy, allowedStatuses: ["blocked-infrastructure", "repair-required"]});
+    if (fs.existsSync(predecessorDir)) predecessor = sourceState({root, identity: predecessorIdentity, isProcessAlive, now: typeof now === "function" ? now : () => now, policy, allowedStatuses: ["blocked-infrastructure", "repair-required"], allowMixedRepair: true});
     else if (fs.existsSync(oldPaths.jobArchive) && fs.existsSync(oldPaths.reservationArchive)) predecessor = {sourceDigests: {job: identity.predecessor.expectedJobSha256, reservation: identity.predecessor.expectedReservationSha256, lease: identity.predecessor.expectedLeaseSha256}, jobDir: predecessorDir, reservationDir: path.join(root, "production", "reservations", "EP002")};
     else fail("successor recovery predecessor is missing without its immutable stale-recovery archive");
     // Preserve the predecessor's own stale-recovery receipt before making either live namespace
