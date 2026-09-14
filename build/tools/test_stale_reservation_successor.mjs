@@ -37,6 +37,12 @@ const clean = root => fs.rmSync(root,{recursive:true,force:true});
   assert.throws(() => commitStaleReservationSuccessor(crashed), /simulated crash/);
   const resumed = commitStaleReservationSuccessor({...f.options,request:f.request}); assert.equal(resumed.status,"recovered");
   const replay = commitStaleReservationSuccessor({...f.options,request:f.request}); assert.equal(replay.status,"already-recovered");
+  // Previously observed partial state: receipt + active payload survived, but lease/reservation/
+  // binding publication was interrupted. Replay must reacquire the guard-held lease and finish.
+  fs.rmSync(path.join(f.root,"production/reservations/EP002"), {recursive:true,force:true});
+  fs.rmSync(path.join(f.root,"build/intake/current_input_binding.json"), {force:true});
+  fs.rmSync(path.join(f.root,"production/jobs/grocery-ep002-build1-20260914/.supervisor-lease"), {recursive:true,force:true});
+  const partialReplay = commitStaleReservationSuccessor({...f.options,request:f.request}); assert.equal(partialReplay.status,"recovered");
   fs.appendFileSync(path.join(f.root,"production/jobs/grocery-ep002-build1-20260914/narration.mp3"),"tamper");
   assert.throws(() => commitStaleReservationSuccessor({...f.options,request:f.request}), /payload drifted/i);
   clean(f.root);

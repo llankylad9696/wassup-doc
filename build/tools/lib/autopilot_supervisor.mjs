@@ -6482,10 +6482,10 @@ export class AutopilotSupervisor {
       },
     });
   }
-  acquireLease(dir, job, policy) {
+  acquireLease(dir, job, policy, {guardHeld = false} = {}) {
     this.leaseId = null;
     const paths = this.leasePaths(dir);
-    const guarded = this.withLeaseGuard(dir, () => {
+    const establishLease = () => {
       const writeOwner = (reclaimed) => {
         const leaseId = crypto.randomUUID();
         atomicJson(paths.ownerFile, {
@@ -6557,7 +6557,12 @@ export class AutopilotSupervisor {
       if (ownerAlive && !ownerBootId && !stale) return false;
       const priorFence = String(owner?.leaseId || owner?.instanceId || "legacy").replace(/[^A-Za-z0-9._-]/g, "_");
       return establish(`${paths.lease}.stale.${priorFence}.${crypto.randomUUID()}`);
-    });
+    };
+    // Successor handoff already holds the predecessor/successor sibling guard while atomically
+    // moving ownership.  Re-entering withLeaseGuard on the same path would self-deadlock and
+    // falsely report a leased successor; ordinary callers retain the guarded path by default.
+    if (guardHeld) return establishLease() === true;
+    const guarded = this.withLeaseGuard(dir, establishLease);
     return guarded.acquired && guarded.value === true;
   }
   heartbeat(dir) {
@@ -6589,7 +6594,7 @@ export class AutopilotSupervisor {
     });
     return guarded.acquired ? guarded.value : null;
   }
-  reserve(policy, job) {
+  reserve(policy, job, {allowExistingArtifacts = false} = {}) {
     const p = this.paths(policy);
     fs.mkdirSync(p.reservations, { recursive: true });
     const used = (id) =>
@@ -6610,7 +6615,7 @@ export class AutopilotSupervisor {
       if (exactExisting()) return explicit;
       // Pre-existing episode artifacts without this exact reservation belong to another/historical
       // production namespace. Never adopt them into a fresh prospective job.
-      if (fs.existsSync(path.join(this.root, "scripts", explicit)) || fs.existsSync(path.join(this.root, "videos", explicit))) throw new Error(`episode reservation collision: ${explicit}`);
+      if (!allowExistingArtifacts && (fs.existsSync(path.join(this.root, "scripts", explicit)) || fs.existsSync(path.join(this.root, "videos", explicit)))) throw new Error(`episode reservation collision: ${explicit}`);
       // Publish the complete reservation namespace atomically. A crash before rename leaves only a
       // hidden sibling staging directory; restart can safely retry. A concurrent exact winner is
       // accepted idempotently, while any foreign winner remains a collision.
