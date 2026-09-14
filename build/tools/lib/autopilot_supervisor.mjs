@@ -53,7 +53,7 @@ import {
   reviewAdmissibilityContractSha256,
   selectionProjectionSha256,
 } from "./review_contract_identity.mjs";
-import { BUILD1_PARALLELISM_POLICY, BUILD1_SCOPE, isBuild1Scoped, isDeterministicWork, extractBuild1Authority, validateBuild1Task, build1ExecutionMetadata } from "./build1_sol_authority.mjs";
+import { BUILD1_PARALLELISM_POLICY, BUILD1_SCOPE, build1InheritanceConflict, normalizeBuild1Envelope, isBuild1LikeTask, isBuild1Scoped, isDeterministicWork, extractBuild1Authority, validateBuild1Task, build1ExecutionMetadata, isAllowedBuild1Worker } from "./build1_sol_authority.mjs";
 import { workflowStepCheckpointState } from "./workflow_resume_cursor.mjs";
 
 export {resolveActiveTargetedSourceReviewOperation};
@@ -3032,13 +3032,77 @@ export function taskFor(step, stage, job, jobDir, model, root = process.cwd()) {
   ].map((x) => String(x).replaceAll("EP###", job.episode));
   const reviewer = /independent-review/.test(step.kind || "");
   const independentReview = reviewer || /triage|research|candidate|qa|semantic/i.test(`${step.id} ${step.kind || ""}`);
+  const stepBuild1 = normalizeBuild1Envelope(step || {}), stageBuild1 = normalizeBuild1Envelope(stage || {}), jobBuild1 = normalizeBuild1Envelope(job || {});
+  const envelopeBuild1Semantics = [step, stage, job].some(level => isBuild1LikeTask(level || {}) || isBuild1Scoped(level || {}));
+  if (envelopeBuild1Semantics && (stepBuild1.workOrderIdConflict || stageBuild1.workOrderIdConflict || jobBuild1.workOrderIdConflict)) {
+    const error = new Error("Build-1 envelope declares conflicting work-order id aliases");
+    error.code = "BUILD1_AUTHORITY_TARGET";
+    throw error;
+  }
+  // Job metadata is the outer authority envelope; a stage may refine it but
+  // cannot downgrade scope or disable Astra authority requirements.
+  const levelConflict = build1InheritanceConflict(job || {}, stage || {});
+  if (levelConflict) {
+    const error = new Error(levelConflict);
+    error.code = /forbidden worker/i.test(levelConflict) ? "BUILD1_WORKER_FORBIDDEN" : "BUILD1_SCOPE_CONFLICT";
+    throw error;
+  }
+  const parentEnvelope = {
+    ...(stage && typeof stage === "object" ? stage : {}),
+    ...(job || {}),
+    ...((stage?.inputs || job?.inputs) ? {inputs: {...(stage?.inputs || {}), ...(job?.inputs || {})}} : {}),
+  };
+  const inheritedMarker = [stage, job].some(level => isBuild1LikeTask(level || {}) && !isBuild1Scoped(level || {}));
+  const anyBuild1Semantics = [step, stage, job].some(level => isBuild1LikeTask(level || {}) || isBuild1Scoped(level || {}));
+  if (anyBuild1Semantics && [stepBuild1, stageBuild1, jobBuild1].some(envelope => envelope.workOrderIdMalformed)) {
+    const error = new Error("Build-1 envelope declares a malformed work-order id alias");
+    error.code = "BUILD1_AUTHORITY_TARGET";
+    throw error;
+  }
+  const declaredWorkers = [stepBuild1, stageBuild1, jobBuild1]
+    .flatMap(envelope => envelope.workerAliases || [envelope.effectiveWorkerModel || envelope.build1WorkerModel].filter(Boolean));
+  if (anyBuild1Semantics && declaredWorkers.some(worker => !isAllowedBuild1Worker(worker))) {
+    const error = new Error("Build-1 envelope declares a forbidden worker model");
+    error.code = "BUILD1_WORKER_FORBIDDEN";
+    throw error;
+  }
+  if (anyBuild1Semantics && [stepBuild1, stageBuild1, jobBuild1].some(envelope => envelope.buildScopeConflict || envelope.buildScopeEmpty || envelope.buildScopeMalformed || envelope.build1AuthorityRequiredMalformed || envelope.build1AuthorityRequiredConflict || envelope.build1AuthorityMalformed || envelope.build1AuthorityConflict || envelope.build1WorkerModelMalformed || envelope.build1WorkerModelConflict || envelope.providerMalformed || envelope.providerConflict || envelope.workOrderIdMalformed || envelope.providerAliases.some(value => value !== "agent-space"))) {
+    const error = new Error("Build-1 envelope declares conflicting scope, authority, requirement, or worker aliases");
+    error.code = "BUILD1_SCOPE_CONFLICT";
+    throw error;
+  }
+  const inheritanceConflict = build1InheritanceConflict(parentEnvelope, step);
+  if (inheritanceConflict) {
+    const error = new Error(inheritanceConflict);
+    error.code = "BUILD1_SCOPE_CONFLICT";
+    throw error;
+  }
+  const hasStepScope = Object.prototype.hasOwnProperty.call(stepBuild1, "buildScope");
+  const hasStageScope = Object.prototype.hasOwnProperty.call(stageBuild1, "buildScope");
+  const hasJobScope = Object.prototype.hasOwnProperty.call(jobBuild1, "buildScope");
+  const hasStepAuthorityRequired = Object.prototype.hasOwnProperty.call(stepBuild1, "build1AuthorityRequired");
+  const hasStageAuthorityRequired = Object.prototype.hasOwnProperty.call(stageBuild1, "build1AuthorityRequired");
+  const hasJobAuthorityRequired = Object.prototype.hasOwnProperty.call(jobBuild1, "build1AuthorityRequired");
+  const hasStepAuthority = Object.prototype.hasOwnProperty.call(stepBuild1, "build1Authority");
+  const hasStageAuthority = Object.prototype.hasOwnProperty.call(stageBuild1, "build1Authority");
+  const hasJobAuthority = Object.prototype.hasOwnProperty.call(jobBuild1, "build1Authority");
+  const hasStepWorker = Object.prototype.hasOwnProperty.call(stepBuild1, "workerModel");
+  const hasStageWorker = Object.prototype.hasOwnProperty.call(stageBuild1, "workerModel");
+  const hasJobWorker = Object.prototype.hasOwnProperty.call(jobBuild1, "workerModel");
   const build1Value = {
     ...step,
-    buildScope: step.buildScope || stage?.buildScope || job?.buildScope || job?.inputs?.buildScope,
-    build1AuthorityRequired: step.build1AuthorityRequired ?? stage?.build1AuthorityRequired ?? job?.build1AuthorityRequired ?? job?.inputs?.build1AuthorityRequired,
-    build1Authority: step.build1Authority || stage?.build1Authority || job?.build1Authority || job?.inputs?.build1Authority,
+    ...((hasStepScope ? stepBuild1.buildScope : (hasStageScope ? stageBuild1.buildScope : (hasJobScope ? jobBuild1.buildScope : undefined))) !== undefined ? {buildScope: hasStepScope ? stepBuild1.buildScope : (hasStageScope ? stageBuild1.buildScope : jobBuild1.buildScope)} : {}),
+    ...((hasStepAuthorityRequired ? stepBuild1.build1AuthorityRequired : (hasStageAuthorityRequired ? stageBuild1.build1AuthorityRequired : (hasJobAuthorityRequired ? jobBuild1.build1AuthorityRequired : undefined))) !== undefined ? {build1AuthorityRequired: hasStepAuthorityRequired ? stepBuild1.build1AuthorityRequired : (hasStageAuthorityRequired ? stageBuild1.build1AuthorityRequired : jobBuild1.build1AuthorityRequired)} : {}),
+    ...((hasStepAuthority ? stepBuild1.build1Authority : (hasStageAuthority ? stageBuild1.build1Authority : (hasJobAuthority ? jobBuild1.build1Authority : undefined))) !== undefined ? {build1Authority: hasStepAuthority ? stepBuild1.build1Authority : (hasStageAuthority ? stageBuild1.build1Authority : jobBuild1.build1Authority)} : {}),
+    ...((hasStepWorker ? stepBuild1.workerModel : (hasStageWorker ? stageBuild1.workerModel : (hasJobWorker ? jobBuild1.workerModel : undefined))) !== undefined ? {build1WorkerModel: hasStepWorker ? stepBuild1.workerModel : (hasStageWorker ? stageBuild1.workerModel : jobBuild1.workerModel)} : {}),
+    ...(inheritedMarker ? {executionOnly: true} : {}),
   };
-  const build1 = isBuild1Scoped(build1Value), deterministic = isDeterministicWork({...build1Value, operation: step.operation || step.kind || step.id});
+  const build1Like = isBuild1LikeTask({...build1Value, ...(inheritedMarker ? {executionOnly: true} : {})}), build1 = isBuild1Scoped(build1Value), deterministic = isDeterministicWork({...build1Value, operation: step.operation || step.kind || step.id});
+  if (build1Like && !build1) {
+    const error = new Error("Build-1 execution marker requires explicit scope and Astra authority");
+    error.code = "BUILD1_AUTHORITY_MISSING";
+    throw error;
+  }
   const serialized = /lock|apply|merge|concat|final|advance|recovery|integrat|repin|phase.?1|hosted|acceptance|grocery|exact.?head/i.test(`${step.id} ${step.kind || ""} ${step.operation || ""}`);
   const authority = build1Value.build1Authority || null;
   const normalizedAuthority = authority ? extractBuild1Authority(authority) : null;
@@ -3047,7 +3111,20 @@ export function taskFor(step, stage, job, jobDir, model, root = process.cwd()) {
   // envelope may override this with an exact discovered ID, but never leave the
   // worker implicit (the old Ox model is not a valid Build-1 executor).
   const build1Worker = build1Value.build1WorkerModel || build1Value.workerModel || build1Value.worker || build1Value.model || (build1 ? "gpt-5.6-luna" : null);
-  const build1Check = build1 && !deterministic ? validateBuild1Task({root, task: {buildScope: BUILD1_SCOPE, build1AuthorityRequired: true, build1Authority: authority, ...(build1InputHashes ? {inputHashes: build1InputHashes} : {})}, authority, workerModel: build1Worker, requireWorker: true}) : null;
+  const declaredWorkOrderIds = [...stepBuild1.workOrderIdAliases, ...stageBuild1.workOrderIdAliases, ...jobBuild1.workOrderIdAliases];
+  const uniqueDeclaredWorkOrderIds = [...new Set(declaredWorkOrderIds)];
+  if (build1Like && uniqueDeclaredWorkOrderIds.length > 1) {
+    const error = new Error("Build-1 envelope declares competing work-order ids");
+    error.code = "BUILD1_AUTHORITY_TARGET";
+    throw error;
+  }
+  const expectedWorkOrderId = build1Like ? (uniqueDeclaredWorkOrderIds[0] || null) : null;
+  if (build1 && !deterministic && !expectedWorkOrderId) {
+    const error = new Error("Build-1 reasoning task requires an explicit durable work-order id");
+    error.code = "BUILD1_AUTHORITY_TARGET";
+    throw error;
+  }
+  const build1Check = build1 && !deterministic ? validateBuild1Task({root, task: {buildScope: BUILD1_SCOPE, build1AuthorityRequired: true, build1Authority: authority, ...(build1InputHashes ? {inputHashes: build1InputHashes} : {})}, authority, expectedWorkOrderId, workerModel: build1Worker, requireWorker: true}) : null;
   if (build1 && !deterministic && !build1Check?.ok) {
     const error = new Error(build1Check?.reason || "Build-1 authority rejected");
     error.code = build1Check?.code || "BUILD1_AUTHORITY_INVALID";
@@ -3101,7 +3178,7 @@ export function taskFor(step, stage, job, jobDir, model, root = process.cwd()) {
       escalation: build1 ? ["luna", "luna-xhigh"] : (reviewer ? ["cheap-independent-families", "stronger-cheap", "dynamic-catalog-specialist", "luna"] : ["ox-canonical-writer", "dynamic-catalog-specialist", "luna-isolated-specialist"]),
       ...(build1 ? {buildScope: BUILD1_SCOPE, authorityRequired: !deterministic, executionOnly: true, localSolForbidden: true, provider: "agent-space", allowedWorkers: ["gpt-5.6-luna", "gpt-5.6-luna-xhigh"], parallelism: BUILD1_PARALLELISM_POLICY} : {}),
     },
-    ...(build1 ? {buildScope: BUILD1_SCOPE, build1AuthorityRequired: !deterministic, build1Authority: authority, build1AuthorityCheck: build1Check ? {ok: build1Check.ok, code: build1Check.code || null, reason: build1Check.reason || null} : null, executionOnly: true, localSolForbidden: true, allowedWorkers: ["gpt-5.6-luna", "gpt-5.6-luna-xhigh"]} : {}),
+    ...(build1 ? {buildScope: BUILD1_SCOPE, build1AuthorityRequired: !deterministic, build1Authority: authority, ...(expectedWorkOrderId ? {workOrderId: expectedWorkOrderId} : {}), build1AuthorityCheck: build1Check ? {ok: build1Check.ok, code: build1Check.code || null, reason: build1Check.reason || null} : null, executionOnly: true, localSolForbidden: true, allowedWorkers: ["gpt-5.6-luna", "gpt-5.6-luna-xhigh"]} : {}),
     restrictions: [
       "Never commit.",
       "Never reapprove gates.",
@@ -3116,6 +3193,21 @@ export function taskFor(step, stage, job, jobDir, model, root = process.cwd()) {
     ].filter(Boolean),
   };
 }
+
+// Duplicate durable rows are an authority-target ambiguity only when at least
+// one row explicitly carries Build-1 semantics. Legacy recovery/migration rows
+// may legitimately share a step id and retain their historical reconciliation.
+export function hasDuplicateBuild1WorkflowRows(rows = []) {
+  const byStep = new Map();
+  for (const row of rows) {
+    const stepId = String(row?.inputs?.stepId || "");
+    const bucket = byStep.get(stepId) || [];
+    bucket.push(row);
+    byStep.set(stepId, bucket);
+  }
+  return [...byStep.values()].some(bucket => bucket.length > 1 && bucket.some(row => isBuild1LikeTask(row || {}) || isBuild1Scoped(row || {})));
+}
+
 export function resolveReasoningModel(root, policy) {
   const routing = json(
     path.join(root, policy.costPolicy || "build/config/llm_routing.json"),
@@ -8822,6 +8914,43 @@ export class AutopilotSupervisor {
     const recoveryToken = exactWorkflowIdentity?.recoveryToken || consumedMaterializationWorkflowIdentity?.recoveryToken || (!exactS15WorkflowMode && stage.id === "S15" && job.state?.terminalRecovery?.authorityCommit && job.state?.terminalRecovery?.failureFingerprint
       ? `s15-recovery-${String(job.state.terminalRecovery.authorityCommit).slice(0, 16)}-${String(job.state.terminalRecovery.failureFingerprint).slice(0, 32)}`
       : materializationFollowupToken || qualityGapFollowupToken);
+    // Build-1 metadata is explicit and inherited only from the current stage/job
+    // envelope. Legacy jobs remain unscoped; a caller that declares Build-1
+    // execution must carry the corresponding Astra authority into every child
+    // workflow order before any reasoning adapter can be reached.
+    const build1Envelope = {
+      ...(stage && typeof stage === "object" ? stage : {}),
+      ...(job || {}),
+      stage: stage?.id || stage?.stage || stage || null,
+      ...((stage?.inputs || job?.inputs) ? {inputs: {...(stage?.inputs || {}), ...(job?.inputs || {})}} : {}),
+    };
+    const stageBuild1 = normalizeBuild1Envelope(stage || {}), jobBuild1 = normalizeBuild1Envelope(job || {});
+    const anyBuild1Semantics = [stage, job].some(level => isBuild1LikeTask(level || {}) || isBuild1Scoped(level || {}));
+    if (anyBuild1Semantics && [stageBuild1, jobBuild1].some(envelope => envelope.workOrderIdMalformed)) {
+      return {ok: false, classification: "build1-authority-invalid", code: "BUILD1_AUTHORITY_TARGET", providerCalls: 0, error: "Build-1 envelope declares a malformed work-order id alias"};
+    }
+    const declaredWorkers = [stageBuild1, jobBuild1]
+      .flatMap(envelope => envelope.workerAliases || [envelope.effectiveWorkerModel || envelope.build1WorkerModel].filter(Boolean));
+    if (anyBuild1Semantics && declaredWorkers.some(worker => !isAllowedBuild1Worker(worker))) {
+      return {ok: false, classification: "build1-authority-invalid", code: "BUILD1_WORKER_FORBIDDEN", providerCalls: 0, error: "Build-1 envelope declares a forbidden worker model"};
+    }
+    if (anyBuild1Semantics && [stageBuild1, jobBuild1].some(envelope => envelope.workOrderIdConflict || envelope.buildScopeConflict || envelope.buildScopeEmpty || envelope.buildScopeMalformed || envelope.build1AuthorityRequiredMalformed || envelope.build1AuthorityRequiredConflict || envelope.build1AuthorityMalformed || envelope.build1AuthorityConflict || envelope.build1WorkerModelMalformed || envelope.build1WorkerModelConflict || envelope.providerMalformed || envelope.providerConflict || envelope.workOrderIdMalformed || envelope.providerAliases.some(value => value !== "agent-space"))) {
+      return {ok: false, classification: "build1-authority-invalid", code: "BUILD1_SCOPE_CONFLICT", providerCalls: 0, error: "Build-1 stage/job envelope declares conflicting aliases"};
+    }
+    // Validate the real job -> stage hierarchy before projecting or claiming
+    // any child work order.  Stage-first selection must not erase a scoped job.
+    const levelConflict = build1InheritanceConflict(job || {}, stage || {});
+    if (levelConflict) return {ok: false, classification: "build1-authority-invalid", code: /forbidden worker/i.test(levelConflict) ? "BUILD1_WORKER_FORBIDDEN" : "BUILD1_SCOPE_CONFLICT", providerCalls: 0, error: levelConflict};
+    const build1ParentLike = [stage, job].some(level => isBuild1LikeTask(level || {}));
+    const build1Marker = [stage, job].some(level => isBuild1LikeTask(level || {}) && !isBuild1Scoped(level || {}));
+    const build1Context = {
+      buildScope: stageBuild1.buildScope ?? jobBuild1.buildScope,
+      build1AuthorityRequired: stageBuild1.build1AuthorityRequired ?? jobBuild1.build1AuthorityRequired,
+      build1Authority: stageBuild1.build1Authority ?? jobBuild1.build1Authority,
+      build1WorkerModel: stageBuild1.build1WorkerModel ?? jobBuild1.build1WorkerModel,
+      inputHashes: stageBuild1.inputHashes ?? jobBuild1.inputHashes,
+      build1Marker: build1Marker || (build1ParentLike && !isBuild1Scoped(build1Envelope)),
+    };
     let workflowStore;
     try {
       workflowStore = this.withLeaseOwnership(dir, () => syncWorkflowWorkOrders({
@@ -8832,18 +8961,42 @@ export class AutopilotSupervisor {
         workflow: contract.workflow,
         recoveryToken,
         recoveryIdentity: exactWorkflowIdentity || consumedMaterializationWorkflowIdentity,
+        ...build1Context,
         currentLeaseId: this.leaseId,
         at: this.now(),
       }));
     } catch (error) {
       if (error?.code === "SUPERVISOR_LEASE_LOST") return leaseLostResult(error);
+      if (String(error?.code || "").startsWith("BUILD1_")) {
+        // Planning/synchronization rejects before a durable row exists. Return the
+        // original typed authority code so the outer supervisor can persist the
+        // parent failed-nonretryable boundary without creating a misleading order.
+        return {
+          ok: false,
+          classification: "build1-authority-invalid",
+          code: error.code,
+          error: error.message,
+          providerCalls: 0,
+        };
+      }
       throw error;
     }
     const workflowStage = stage.id || stage.stageRunnerName || "workflow";
-    const workflowOrders = new Map(Object.values(workflowStore.orders)
+    const workflowRows = Object.values(workflowStore.orders)
       .filter(order => order.type === "RUN_STAGE_WORKFLOW" && order.stage === workflowStage &&
-        (recoveryToken ? order.inputs?.recoveryToken === recoveryToken : !order.inputs?.recoveryToken))
-      .map(order => [String(order.inputs?.stepId || ""), order]));
+        (recoveryToken ? order.inputs?.recoveryToken === recoveryToken : !order.inputs?.recoveryToken));
+    const rowsByStep = new Map();
+    for (const row of workflowRows) {
+      const key = String(row.inputs?.stepId || "");
+      const rows = rowsByStep.get(key) || [];
+      rows.push(row);
+      rowsByStep.set(key, rows);
+    }
+    const duplicateBuild1Rows = hasDuplicateBuild1WorkflowRows(workflowRows);
+    if (duplicateBuild1Rows) {
+      return {ok: false, classification: "build1-authority-invalid", code: "BUILD1_AUTHORITY_TARGET", providerCalls: 0, error: "Build-1 workflow has duplicate durable rows for one step; refusing ambiguous authority-target mixing"};
+    }
+    const workflowOrders = new Map(workflowRows.map(order => [String(order.inputs?.stepId || ""), order]));
     const workflowOwner = `autopilot-supervisor-${this.processId}`;
     for (const step of contract.workflow) {
       const stepId = step.id || `step-${contract.workflow.indexOf(step) + 1}`;
@@ -8851,6 +9004,33 @@ export class AutopilotSupervisor {
       if (!workflowOrder) return {ok: false, classification: "engineering-repair-required", error: `workflow order missing for ${stepId}`};
       const currentOrder = loadWorkOrderStore({root: this.root, episode: job.episode, jobId: job.jobId}).orders[workflowOrder.id];
       if (!currentOrder) return {ok: false, classification: "engineering-repair-required", error: `workflow order disappeared for ${stepId}`};
+      const inheritanceConflict = build1InheritanceConflict(build1Envelope, step) || build1InheritanceConflict(currentOrder, step);
+      if (inheritanceConflict) return {ok: false, classification: "build1-authority-invalid", code: "BUILD1_SCOPE_CONFLICT", providerCalls: 0, error: inheritanceConflict, step: stepId, orderId: currentOrder.id};
+      const declaredStepBuild1 = normalizeBuild1Envelope(step);
+      const declaredCurrentBuild1 = normalizeBuild1Envelope(currentOrder);
+      const build1WorkflowPath = [step, build1Envelope, currentOrder].some(level => isBuild1LikeTask(level || {}) || isBuild1Scoped(level || {}));
+      if (build1WorkflowPath && (declaredStepBuild1.workOrderIdConflict || declaredCurrentBuild1.workOrderIdConflict)) {
+        return {ok: false, classification: "build1-authority-invalid", code: "BUILD1_AUTHORITY_TARGET", providerCalls: 0, error: "workflow work-order id aliases conflict", step: stepId, orderId: currentOrder.id};
+      }
+      const declaredOrderIds = [...declaredStepBuild1.workOrderIdAliases, ...declaredCurrentBuild1.workOrderIdAliases];
+      if (build1WorkflowPath && declaredOrderIds.some(value => value !== String(currentOrder.id))) {
+        return {ok: false, classification: "build1-authority-invalid", code: "BUILD1_AUTHORITY_TARGET", providerCalls: 0, error: "declared workflow work-order id does not match the durable current row", step: stepId, orderId: currentOrder.id};
+      }
+      const effectiveStep = {
+        ...step,
+        ...(step.buildScope === undefined && currentOrder.buildScope !== undefined ? {buildScope: currentOrder.buildScope} : {}),
+        ...(step.build1AuthorityRequired === undefined && currentOrder.build1AuthorityRequired !== undefined ? {build1AuthorityRequired: currentOrder.build1AuthorityRequired} : {}),
+        ...(step.build1Authority === undefined && currentOrder.build1Authority ? {build1Authority: currentOrder.build1Authority} : {}),
+        ...(step.build1WorkerModel === undefined && currentOrder.build1WorkerModel ? {build1WorkerModel: currentOrder.build1WorkerModel} : {}),
+        ...(step.inputHashes === undefined && currentOrder.inputHashes && Object.keys(currentOrder.inputHashes).length ? {inputHashes: currentOrder.inputHashes} : {}),
+        ...(step.executionOnly === undefined && (currentOrder.executionOnly === true || currentOrder.inputs?.executionOnly === true) ? {executionOnly: true} : {}),
+        ...(step.localSolForbidden === undefined && (currentOrder.localSolForbidden === true || currentOrder.inputs?.localSolForbidden === true) ? {localSolForbidden: true} : {}),
+        ...(step.provider === undefined && currentOrder.provider !== undefined ? {provider: currentOrder.provider} : {}),
+        ...(step.adapter === undefined && currentOrder.adapter !== undefined ? {adapter: currentOrder.adapter} : {}),
+        ...(step.workerOrchestration === undefined && currentOrder.workerOrchestration ? {workerOrchestration: currentOrder.workerOrchestration} : {}),
+        ...(step.model === undefined && currentOrder.model !== undefined ? {model: currentOrder.model} : {}),
+        workOrderId: currentOrder.id,
+      };
       // A durable completed unit is the restart checkpoint. Never rerun it merely because the
       // outer stage was interrupted after the package boundary.
       if (currentOrder.status === WorkOrderState.COMPLETED) {
@@ -8864,7 +9044,7 @@ export class AutopilotSupervisor {
           const error = `workflow completed order ${currentOrder.id} is not reusable: ${reusable?.reason || "declared output contract is not satisfied"}`;
           return {ok: false, status: "workflow-output-missing", classification: "workflow-output-missing", error, step: stepId, orderId: currentOrder.id};
         }
-        if (step.kind === "producer" && step.artifact) lastArtifactAuthor = step;
+        if (effectiveStep.kind === "producer" && effectiveStep.artifact) lastArtifactAuthor = effectiveStep;
         runs.push({kind: "workflow-reused", step: stepId, orderId: workflowOrder.id});
         continue;
       }
@@ -8878,6 +9058,21 @@ export class AutopilotSupervisor {
         this.withLeaseOwnership(dir, () => claimWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, leaseId: this.leaseId}));
       } catch (error) {
         if (error?.code === "SUPERVISOR_LEASE_LOST") return leaseLostResult(error);
+        if (String(error?.code || "").startsWith("BUILD1_")) {
+          // claimWorkOrder durably records an invalid Build-1 row as BLOCKED before
+          // throwing. Convert that controlled rejection into a typed workflow result so
+          // the outer supervisor persists the parent failed-nonretryable boundary rather
+          // than leaking an exception that can strand the run or trigger a blind retry.
+          return {
+            ok: false,
+            classification: "build1-authority-invalid",
+            code: error.code,
+            error: error.message,
+            providerCalls: 0,
+            step: stepId,
+            orderId: workflowOrder.id,
+          };
+        }
         return {ok: false, classification: "workflow-order-claim-failed", error: error.message};
       }
       let stepOutcome = null;
@@ -9034,7 +9229,23 @@ export class AutopilotSupervisor {
           stepOutcome = {ok: true, result: {kind: "workflow-package", step: stepId, packageScript: step.packageScript}};
           continue;
       }
-      const task = taskFor(step, stage, job, dir, model, this.root);
+      let task;
+      try {
+        task = taskFor(effectiveStep, stage, job, dir, model, this.root);
+      } catch (error) {
+        if (!String(error?.code || "").startsWith("BUILD1_")) throw error;
+        // Authority rejection is a typed pre-provider stop.  Preserve its code
+        // through the work-order failure record and never allow the generic
+        // OpenCode route or an automatic retry to substitute for Build-1.
+        stepOutcome = {
+          ok: false,
+          classification: "build1-authority-invalid",
+          code: error?.code || "BUILD1_AUTHORITY_INVALID",
+          error: error?.message || "Build-1 authority rejected",
+          providerCalls: 0,
+        };
+        return {ok: false, classification: stepOutcome.classification, code: stepOutcome.code, error: stepOutcome.error, providerCalls: 0, step: stepId, orderId: workflowOrder.id};
+      }
       const inputEnvelope=inputEvidenceEnvelope(this.root,step.inputs || [],job.episode);
       task.inputEvidence=inputEnvelope.evidence;
       task.requiresFileAccess=inputEnvelope.requiresFileAccess;
@@ -9105,7 +9316,8 @@ export class AutopilotSupervisor {
             } else if (stepOutcome?.ok) {
               completeWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, leaseId: this.leaseId, result: stepOutcome.result || {ok: true}, evidence: []});
             } else {
-              failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, leaseId: this.leaseId, classification: stepOutcome?.classification || "workflow-step-failed", message: stepOutcome?.error || "workflow step exited before durable completion"});
+              const failureCode = stepOutcome?.code ? `${stepOutcome.code}: ` : "";
+              failWorkOrder({root: this.root, episode: job.episode, jobId: job.jobId, id: workflowOrder.id, owner: workflowOwner, leaseId: this.leaseId, classification: stepOutcome?.classification || "workflow-step-failed", message: `${failureCode}${stepOutcome?.error || "workflow step exited before durable completion"}`});
             }
           });
         } catch (error) {
@@ -12292,6 +12504,7 @@ export class AutopilotSupervisor {
           failure: {
             classification,
             stage: before.id,
+            code: result.code || null,
             message: result.error,
             recordedAt: this.timestamp(),
             engineContract: authority.manifest?.commit

@@ -168,6 +168,7 @@ if (executionMapSha256(canonicalExecutionMapText(mapText).replaceAll("\n", "\r\n
 // Cursor-dependent assertions describe the CURRENT episode's plan. With no cursor there is no
 // current episode and nothing to assert; the "is it legitimately absent" question is already
 // answered above, so reaching here with cursor === null means the workspace is genuinely idle.
+let cursorVerification = cursor ? "live cursor/map hash" : "no episode in flight (cursor checks not applicable)";
 if (cursor) {
   for (const required of [
     "contextFiles",
@@ -183,6 +184,7 @@ if (cursor) {
     if (!tempProjection) fail.push("cursor is stale against execution map");
     else {
       // Test-only projection: the active cursor is runtime evidence and must remain untouched.
+      cursorVerification = "temporary cursor projection only (live cursor untouched)";
       const fixture=mkdtempSync(resolve(os.tmpdir(),"blueprint-cursor-"));
       try { const projected={...cursor,executionMapSha256:mapSha};writeFileSync(resolve(fixture,"episode_cursor.json"),JSON.stringify(projected));const reread=JSON.parse(readFileSync(resolve(fixture,"episode_cursor.json"),"utf8"));if(reread.executionMapSha256!==mapSha)fail.push("temp cursor projection did not bind current execution map"); }
       finally { rmSync(fixture,{recursive:true,force:true}); }
@@ -319,6 +321,7 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/lib/build1_qualification_faults.mjs", // EP905-only typed fault injector; activation additionally requires qualification mode, seeded context, and one-shot token proof
   "build/tools/test_build1_qualification_orchestrator.mjs", // isolated synthetic qualification/orchestrator tests plus the preserved historical EP901 hosted-job relay identity,
   "build/tools/test_build1_sol_authority.mjs", // isolated temporary-directory Build-1 authority fixture; EP742 is synthetic and never an ordinary production default
+  "build/tools/test_build1_route_guard.mjs", // isolated temporary-directory Build-1 route fixtures; EP742/EP743 are synthetic and never ordinary production defaults
   "build/tools/test_ep902_fixture_lineage.mjs", // isolated EP902 fixture-contract regression; it intentionally binds the reserved qualification fixture and never selects a production default
   "build/tools/test_workflow_resume_cursor.mjs", // isolated workflow-resume regression intentionally exercises reserved EP901 S23/S24 ownership
   // Added 2026-09-03 after Build-1 narrowed its final real canary to Grocery Verdict EP002.
@@ -388,6 +391,6 @@ if (fail.length) {
 console.log(
   // Do not claim the cursor was verified when there was no cursor to verify -- a test that overstates
   // what it checked is how a green suite starts meaning nothing.
-  `EXECUTION BLUEPRINT TEST PASS: ${map.stages.length} linked stages, ${cursor ? "live cursor/map hash" : "no episode in flight (cursor checks not applicable)"}, ` +
+  `EXECUTION BLUEPRINT TEST PASS: ${map.stages.length} linked stages, ${cursorVerification}, ` +
     "episode-neutral entry files, acquisition budget, and recovery policy verified.",
 );

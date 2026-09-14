@@ -6,7 +6,7 @@ import crypto from "node:crypto";
 import { createReviewPacket, runAgentSpaceModelTask, runModelTask } from "./lib/model_worker_pool.mjs";
 import { executeOpenCodeWorker } from "./lib/opencode_worker_executor.mjs";
 import { executeAgentSpaceWorker } from "./lib/agent_space_worker_executor.mjs";
-import { build1ExecutionMetadata, isBuild1Scoped, isDeterministicWork, resolveWorkerModel, validateBuild1Task } from "./lib/build1_sol_authority.mjs";
+import { build1ExecutionMetadata, isBuild1LikeTask, isBuild1Scoped, isDeterministicWork, normalizeBuild1Envelope, resolveWorkerModel, validateBuild1Task } from "./lib/build1_sol_authority.mjs";
 import { normalizeWorkerPromptVersion } from "./lib/worker_prompt_identity.mjs";
 
 const args=process.argv.slice(2), value=n=>{const i=args.indexOf(n);return i<0?null:args[i+1]}, taskFile=value("--task"), output=value("--output");
@@ -14,9 +14,36 @@ if(!taskFile||!output) throw new Error("episode_worker_bridge requires --task an
 const task=JSON.parse(fs.readFileSync(taskFile,"utf8"));
 const root=process.cwd(), workerPolicy=JSON.parse(fs.readFileSync(path.join(root,"build/config/worker_orchestration.json"),"utf8"));
 const digest=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-const build1Scoped=isBuild1Scoped(task), build1Deterministic=build1Scoped&&isDeterministicWork(task), build1Worker=resolveWorkerModel(task.build1WorkerModel||task.workerModel||task.worker||task.model), build1InputHashes=Object.fromEntries((task.inputEvidence||[]).map(row=>[String(row?.path||"").replaceAll("\\","/"),row?.sha256]).filter(([key,value])=>key&&value));
-const build1Check=build1Scoped ? validateBuild1Task({root,task,expectedInputHashes:build1InputHashes,workerModel:build1Worker,requireWorker:!build1Deterministic}) : null;
-if(build1Scoped && !build1Check.ok){
+const normalizedBuild1Task=normalizeBuild1Envelope(task), build1Like=isBuild1LikeTask(task), build1Scoped=isBuild1Scoped(task), build1Deterministic=build1Scoped&&isDeterministicWork(task), build1Worker=resolveWorkerModel(task.build1WorkerModel||task.workerModel||task.worker||task.model||normalizedBuild1Task.build1WorkerModel), build1WorkOrderId=normalizedBuild1Task.workOrderId||task.workOrderId||task.workorderId||task.workorder_id||task.orderId||null;
+const inputEvidenceRows = task.inputEvidence == null ? [] : task.inputEvidence;
+const inputEvidenceStructurallyValid = Array.isArray(inputEvidenceRows) && inputEvidenceRows.every(row => row && typeof row === "object" && typeof row.path === "string" && typeof row.sha256 === "string");
+const inputEvidencePathKeys = inputEvidenceStructurallyValid ? inputEvidenceRows.map(row => row.path.replaceAll("\\", "/")) : [];
+const inputEvidenceMalformed = !inputEvidenceStructurallyValid || new Set(inputEvidencePathKeys).size !== inputEvidencePathKeys.length;
+const build1InputHashes=Object.fromEntries((Array.isArray(inputEvidenceRows) ? inputEvidenceRows : []).map(row=>[String(row?.path||"").replaceAll("\\","/"),row?.sha256]).filter(([key,value])=>key&&value));
+let build1Check = null;
+const build1Rejection = (code, error) => { fs.mkdirSync(path.dirname(output),{recursive:true}); fs.writeFileSync(output,`${JSON.stringify({ok:false,classification:"build1-authority-invalid",code,error,build1Authority:task.build1Authority||task.authority||null,build1:build1ExecutionMetadata({authority:task.build1Authority||task.authority||null,workerModel:build1Worker}),providerCalls:0,networkRequests:0,infrastructureWrites:[]},null,2)}\n`); process.exitCode=2; };
+const evaluateBuild1Check = () => build1Scoped
+  ? (build1Deterministic
+    ? validateBuild1Task({root,task,expectedInputHashes:build1InputHashes,workerModel:build1Worker,requireWorker:false})
+    : !build1WorkOrderId
+      ? {ok:false,code:"BUILD1_AUTHORITY_TARGET",reason:"Build-1 task requires an explicit durable work-order id bound to the Astra authority",authority:task.build1Authority||task.authority||null}
+      : validateBuild1Task({root,task,expectedInputHashes:build1InputHashes,expectedWorkOrderId:build1WorkOrderId,workerModel:build1Worker,requireWorker:true}))
+  : null;
+if(build1Like && inputEvidenceMalformed){
+  build1Rejection("BUILD1_INPUT_EVIDENCE", "Build-1 task inputEvidence must be an array of {path, sha256} entries");
+} else {
+const build1ConflictCode = normalizedBuild1Task.workOrderIdConflict || normalizedBuild1Task.workOrderIdMalformed
+  ? "BUILD1_AUTHORITY_TARGET"
+  : (normalizedBuild1Task.buildScopeConflict || normalizedBuild1Task.buildScopeEmpty || normalizedBuild1Task.buildScopeMalformed || normalizedBuild1Task.build1AuthorityRequiredMalformed || normalizedBuild1Task.build1AuthorityRequiredConflict || normalizedBuild1Task.build1AuthorityMalformed || normalizedBuild1Task.build1AuthorityConflict || normalizedBuild1Task.build1WorkerModelMalformed || normalizedBuild1Task.build1WorkerModelConflict || normalizedBuild1Task.providerMalformed || normalizedBuild1Task.providerConflict || normalizedBuild1Task.workOrderIdMalformed || normalizedBuild1Task.providerAliases.some(value => value !== "agent-space") ? "BUILD1_SCOPE_CONFLICT" : null);
+if(build1Like && !build1Scoped){
+  fs.mkdirSync(path.dirname(output),{recursive:true});
+  fs.writeFileSync(output,`${JSON.stringify({ok:false,classification:"build1-authority-invalid",code:"BUILD1_AUTHORITY_MISSING",error:"Build-1 execution marker requires explicit scope and Astra authority",build1Authority:task.build1Authority||task.authority||null,build1:build1ExecutionMetadata({authority:task.build1Authority||task.authority||null,workerModel:build1Worker}),providerCalls:0,networkRequests:0,infrastructureWrites:[]},null,2)}\n`);
+  process.exitCode=2;
+} else if(build1Like && build1ConflictCode){
+  fs.mkdirSync(path.dirname(output),{recursive:true});
+  fs.writeFileSync(output,`${JSON.stringify({ok:false,classification:"build1-authority-invalid",code:build1ConflictCode,error:build1ConflictCode === "BUILD1_AUTHORITY_TARGET" ? "Build-1 task declares conflicting work-order id aliases" : "Build-1 task declares conflicting scope, authority, requirement, or worker aliases",build1Authority:task.build1Authority||task.authority||null,build1:build1ExecutionMetadata({authority:task.build1Authority||task.authority||null,workerModel:build1Worker}),providerCalls:0,networkRequests:0,infrastructureWrites:[]},null,2)}\n`);
+  process.exitCode=2;
+} else if(build1Scoped && ((build1Check = evaluateBuild1Check()), !build1Check.ok)){
   fs.mkdirSync(path.dirname(output),{recursive:true});
   fs.writeFileSync(output,`${JSON.stringify({ok:false,classification:"build1-authority-invalid",code:build1Check.code||"BUILD1_AUTHORITY_INVALID",error:build1Check.reason||"Build-1 authority rejected",build1Authority:build1Check.authority||task.build1Authority||null,build1:build1ExecutionMetadata({authority:build1Check.authority||task.build1Authority||null,workerModel:build1Worker}),providerCalls:0,networkRequests:0,infrastructureWrites:[]},null,2)}\n`);
   process.exitCode=2;
@@ -52,4 +79,5 @@ result.infrastructureWrites=infrastructureWrites;
 if(workerTelemetry) result.workerTelemetry=workerTelemetry;
 if(build1Scoped) result.build1=build1ExecutionMetadata({authority:build1Check.authority,workerModel:build1Worker});
 fs.mkdirSync(path.dirname(output),{recursive:true}); fs.writeFileSync(output,`${JSON.stringify(result,null,2)}\n`);
+}
 }

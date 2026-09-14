@@ -5,7 +5,7 @@ import { runWorkerDag } from "./worker_scheduler.mjs";
 import { selectFreeFirstRoute } from "./free_first_router.mjs";
 import { assertInside } from "./files.mjs";
 import { redactSecrets } from "./secret_redaction.mjs";
-import { validateBuild1WorkOrder, isBuild1Scoped, isDeterministicWork, BUILD1_SCOPE } from "./build1_sol_authority.mjs";
+import { validateBuild1WorkOrder, build1InheritanceConflict, normalizeBuild1Envelope, isBuild1Scoped, isBuild1LikeTask, isDeterministicWork, BUILD1_SCOPE, extractBuild1Authority, canonicalize, resolveWorkerModel, isAllowedBuild1Worker } from "./build1_sol_authority.mjs";
 
 export const WORK_ORDER_SCHEMA_VERSION = 1;
 export const WorkOrderState = Object.freeze({
@@ -215,6 +215,7 @@ function orderCore(order) {
     ...(order.buildScope ? {buildScope: order.buildScope} : {}),
     ...(order.build1AuthorityRequired !== undefined ? {build1AuthorityRequired: order.build1AuthorityRequired === true} : {}),
     ...(order.deterministic !== undefined ? {deterministic: order.deterministic === true} : {}),
+    ...(order.build1WorkerModel ? {build1WorkerModel: String(order.build1WorkerModel)} : {}),
     ...(order.build1Authority ? {build1Authority: canonical(order.build1Authority)} : {}),
   };
 }
@@ -799,26 +800,37 @@ function transition({root, episode, jobId, id, owner, leaseId = null, recoveryTo
   });
 }
 export function claimWorkOrder({root = process.cwd(), episode, jobId, id, owner = `worker-${process.pid}`, leaseId = null, recoveryToken = null, workerModel = null} = {}) {
-  return withStoreLock(root, episode, jobId, store => {
+  let authorityError = null;
+  const result = withStoreLock(root, episode, jobId, store => {
     reconcileRows(root, store, Date.now(), {recoveryToken, currentLeaseId: leaseId});
     const order = store.orders[id];
     if (!order) throw new Error(`unknown work order: ${id}`);
     if (order.status !== WorkOrderState.READY) throw new Error(`work order ${id} is not ready`);
     if (order.attempts >= maxAttemptsForOrder(order)) throw new Error(`work order ${id} attempt ceiling reached`);
     if (isBuild1Scoped(order) && !isDeterministicWork(order)) {
-      const checked = validateBuild1WorkOrder({root, order, requireWorker: true, workerModel: workerModel || order.workerModel || order.model || order.inputs?.workerModel || order.inputs?.worker});
+      const checked = validateBuild1WorkOrder({root, order, requireWorker: true, workerModel: workerModel || order.build1WorkerModel || order.build1_worker_model || order.workerModel || order.model || order.inputs?.build1WorkerModel || order.inputs?.build1_worker_model || order.inputs?.workerModel || order.inputs?.worker});
       if (!checked.ok) {
         order.status = WorkOrderState.BLOCKED;
         order.failure = {classification: "build1-authority-invalid", message: checked.reason, code: checked.code || "BUILD1_AUTHORITY_INVALID"};
         order.updatedAt = now();
         store.history.push({at: order.updatedAt, event: "build1-authority-blocked", orderId: order.id, code: checked.code || "BUILD1_AUTHORITY_INVALID"});
-        throw new Error(`Build-1 work-order authority rejected: ${checked.reason}`);
+        const error = new Error(`Build-1 work-order authority rejected: ${checked.reason}`);
+        error.code = checked.code || "BUILD1_AUTHORITY_INVALID";
+        error.classification = "build1-authority-invalid";
+        error.providerCalls = 0;
+        error.orderId = order.id;
+        // Return the mutated store so withStoreLock validates and atomically publishes
+        // the BLOCKED checkpoint before the typed error is surfaced to the supervisor.
+        authorityError = error;
+        return store;
       }
     }
     order.status = WorkOrderState.CLAIMED; order.attempts += 1; order.claimedBy = owner; order.claimedPid = process.pid; order.claimedLeaseId = leaseId || null; order.claimedAt = now(); order.updatedAt = now();
     store.history.push({at: order.updatedAt, event: "claimed", orderId: id, attempt: order.attempts, owner, ...(leaseId ? {leaseId} : {})});
     return store;
   });
+  if (authorityError) throw authorityError;
+  return result;
 }
 export function completeWorkOrder({root = process.cwd(), episode, jobId, id, owner, leaseId = null, recoveryToken = null, result = {}, evidence = []} = {}) {
   return transition({root, episode, jobId, id, owner, leaseId, recoveryToken, next: {from: WorkOrderState.CLAIMED, event: "completed"}, mutate: (order) => { order.status = WorkOrderState.COMPLETED; order.result = {value: redact(result), evidence: evidenceProof(root, evidence)}; order.claimedBy = null; order.claimedPid = null; order.claimedLeaseId = null; order.claimedAt = null; }});
@@ -1260,10 +1272,155 @@ export function sealS15Frontier({root = process.cwd(), episode, jobId, batchHash
     return store;
   });
 }
-export function workflowWorkOrderPlan({episode, stage, jobId, workflow = [], recoveryToken = null, recoveryIdentity = null} = {}) {
+export function workflowWorkOrderPlan({root = process.cwd(), episode, stage, jobId, workflow = [], recoveryToken = null, recoveryIdentity = null,
+  buildScope = undefined, build_scope = undefined, build1AuthorityRequired = undefined, build1_authority_required = undefined, build1Authority = undefined, build1_authority = undefined, build1WorkerModel = undefined, build1_worker_model = undefined, inputHashes = {}, input_hashes = null, build1Marker = false} = {}) {
+  const parentScopeDeclared = buildScope !== undefined || build_scope !== undefined;
+  const rawBuildScope = buildScope, rawBuild_scope = build_scope,
+    rawAuthorityRequired = build1AuthorityRequired, raw_authority_required = build1_authority_required,
+    rawAuthority = build1Authority, raw_authority = build1_authority,
+    rawWorkerModel = build1WorkerModel, raw_worker_model = build1_worker_model;
+  const parentScopeRaw = [buildScope, build_scope].filter(value => value !== undefined);
+  const parentRequiredRaw = [build1AuthorityRequired, build1_authority_required].filter(value => value !== undefined);
+  const parentAuthorityRaw = [build1Authority, build1_authority].filter(value => value !== undefined);
+  const parentWorkerRaw = [build1WorkerModel, build1_worker_model].filter(value => value !== undefined);
+  const parentScopeAliases = parentScopeRaw.map(value => value == null ? "" : String(value).trim()).filter(Boolean);
+  const parentRequiredAliases = parentRequiredRaw;
+  const parentAuthorityAliases = parentAuthorityRaw;
+  const parentWorkerAliases = parentWorkerRaw;
+  const parentBuild1Declared = parentScopeDeclared || parentRequiredAliases.length > 0 || parentAuthorityAliases.length > 0 || parentWorkerAliases.length > 0 || build1Marker === true;
+  if (parentBuild1Declared && parentScopeDeclared && parentScopeAliases.length === 0) { const error = new Error("Build-1 parent declares an empty scope"); error.code = "BUILD1_SCOPE_CONFLICT"; throw error; }
+  if (parentBuild1Declared && new Set(parentScopeAliases.map(value => value.toLowerCase())).size > 1) { const error = new Error("Build-1 parent declares conflicting scope aliases"); error.code = "BUILD1_SCOPE_CONFLICT"; throw error; }
+  if (parentBuild1Declared && new Set(parentRequiredAliases).size > 1) { const error = new Error("Build-1 parent declares conflicting authority requirement aliases"); error.code = "BUILD1_SCOPE_CONFLICT"; throw error; }
+  if (parentBuild1Declared && new Set(parentAuthorityAliases.map(value => JSON.stringify(canonicalize(value)))).size > 1) { const error = new Error("Build-1 parent declares competing authority aliases"); error.code = "BUILD1_SCOPE_CONFLICT"; throw error; }
+  if (parentBuild1Declared && new Set(parentWorkerAliases.map(value => String(resolveWorkerModel(value) || value).toLowerCase())).size > 1) { const error = new Error("Build-1 parent declares competing worker aliases"); error.code = "BUILD1_SCOPE_CONFLICT"; throw error; }
+  buildScope = buildScope ?? build_scope ?? null;
+  build1AuthorityRequired = build1AuthorityRequired ?? build1_authority_required;
+  build1Authority = build1Authority ?? build1_authority ?? null;
+  build1WorkerModel = build1WorkerModel ?? build1_worker_model ?? null;
+  inputHashes = inputHashes && Object.keys(inputHashes).length ? inputHashes : (input_hashes || {});
+  const parentRaw = {
+    ...(rawBuildScope !== undefined ? {buildScope: rawBuildScope} : {}),
+    ...(rawBuild_scope !== undefined ? {build_scope: rawBuild_scope} : {}),
+    ...(rawAuthorityRequired !== undefined ? {build1AuthorityRequired: rawAuthorityRequired} : {}),
+    ...(raw_authority_required !== undefined ? {build1_authority_required: raw_authority_required} : {}),
+    ...(rawAuthority !== undefined ? {build1Authority: rawAuthority} : {}),
+    ...(raw_authority !== undefined ? {build1_authority: raw_authority} : {}),
+    ...(rawWorkerModel !== undefined ? {build1WorkerModel: rawWorkerModel} : {}),
+    ...(raw_worker_model !== undefined ? {build1_worker_model: raw_worker_model} : {}),
+    ...(build1Marker === true ? {executionOnly: true} : {}),
+  };
+  const parentNormalized = normalizeBuild1Envelope(parentRaw);
+  const parentMalformed = parentNormalized.buildScopeMalformed || parentNormalized.build1AuthorityRequiredMalformed || parentNormalized.build1AuthorityMalformed || parentNormalized.build1WorkerModelMalformed || parentNormalized.providerMalformed || parentNormalized.workOrderIdMalformed;
+  if (parentBuild1Declared && parentMalformed) {
+    const error = new Error("Build-1 parent declares a malformed scope, authority, worker, provider, or work-order-id alias");
+    error.code = parentNormalized.workOrderIdMalformed ? "BUILD1_AUTHORITY_TARGET" : "BUILD1_SCOPE_CONFLICT";
+    throw error;
+  }
+  if (parentBuild1Declared && (parentNormalized.workerAliases || []).some(worker => !isAllowedBuild1Worker(worker))) {
+    const error = new Error("Build-1 parent declares a forbidden worker model");
+    error.code = "BUILD1_WORKER_FORBIDDEN";
+    throw error;
+  }
+  if (workflow.length > 1 && build1Authority != null) {
+    const error = new Error(buildScope == null
+      ? "multi-step Build-1 workflow requires an explicit scope on the parent or each step"
+      : "multi-step Build-1 workflows cannot inherit one target-bound parent authority; provide independent per-step authorities");
+    error.code = buildScope == null ? "BUILD1_AUTHORITY_MISSING" : "BUILD1_AUTHORITY_TARGET";
+    throw error;
+  }
   const orders = [];
+  const parentContext = {stage, ...(buildScope != null ? {buildScope} : {}), ...(build1AuthorityRequired !== undefined ? {build1AuthorityRequired} : {}), ...(build1Authority !== undefined && build1Authority !== null ? {build1Authority} : {}), ...(build1WorkerModel !== undefined && build1WorkerModel !== null ? {build1WorkerModel} : {}), ...(build1Marker === true ? {executionOnly: true} : {})};
   for (const [index, step] of workflow.entries()) {
     const prior = orders.at(-1)?.id;
+    const inheritanceConflict = build1InheritanceConflict(parentContext, step);
+    if (inheritanceConflict) {
+      const error = new Error(inheritanceConflict);
+      error.code = "BUILD1_SCOPE_CONFLICT";
+      throw error;
+    }
+    const rawStepBuild1 = normalizeBuild1Envelope(step);
+    if ((rawStepBuild1.workerAliases || []).some(worker => !isAllowedBuild1Worker(worker)) && (isBuild1LikeTask(step) || isBuild1Scoped(parentContext) || build1Marker === true)) {
+      const error = new Error("Build-1 workflow step declares a forbidden worker model");
+      error.code = "BUILD1_WORKER_FORBIDDEN";
+      throw error;
+    }
+    if ((rawStepBuild1.workOrderIdConflict || rawStepBuild1.workOrderIdMalformed) && (isBuild1LikeTask(step) || isBuild1Scoped(parentContext) || build1Marker === true)) {
+      const error = new Error("workflow step declares conflicting work-order id aliases");
+      error.code = "BUILD1_AUTHORITY_TARGET";
+      throw error;
+    }
+    if ((rawStepBuild1.buildScopeConflict || rawStepBuild1.buildScopeEmpty || rawStepBuild1.buildScopeMalformed || rawStepBuild1.build1AuthorityRequiredMalformed || rawStepBuild1.build1AuthorityRequiredConflict || rawStepBuild1.build1AuthorityMalformed || rawStepBuild1.build1AuthorityConflict || rawStepBuild1.build1WorkerModelMalformed || rawStepBuild1.build1WorkerModelConflict || rawStepBuild1.providerMalformed || rawStepBuild1.providerConflict || rawStepBuild1.workOrderIdMalformed || rawStepBuild1.providerAliases.some(value => value !== "agent-space")) &&
+        (isBuild1LikeTask(step) || isBuild1Scoped(parentContext) || build1Marker === true)) {
+      const error = new Error("workflow step declares conflicting Build-1 scope or authority requirement aliases");
+      error.code = "BUILD1_SCOPE_CONFLICT";
+      throw error;
+    }
+    const parentAuthorityForStep = workflow.length === 1 ? build1Authority : null;
+    const parentWorkerForStep = build1WorkerModel;
+    const hasStepScope = Object.prototype.hasOwnProperty.call(rawStepBuild1, "buildScope");
+    const hasStepAuthorityRequired = Object.prototype.hasOwnProperty.call(rawStepBuild1, "build1AuthorityRequired");
+    const hasStepAuthority = Object.prototype.hasOwnProperty.call(rawStepBuild1, "build1Authority");
+    const hasStepWorker = Object.prototype.hasOwnProperty.call(rawStepBuild1, "build1WorkerModel");
+    const stepBuild1Value = {
+      stage,
+      ...step,
+      ...(!hasStepScope && buildScope != null ? {buildScope} : {}),
+      ...(!hasStepAuthorityRequired && build1AuthorityRequired !== undefined ? {build1AuthorityRequired} : {}),
+      ...(!hasStepAuthority && parentAuthorityForStep !== undefined && parentAuthorityForStep !== null ? {build1Authority: parentAuthorityForStep} : {}),
+      ...(!hasStepWorker && parentWorkerForStep !== undefined && parentWorkerForStep !== null ? {build1WorkerModel: parentWorkerForStep} : {}),
+      ...(build1Marker === true ? {executionOnly: true} : {}),
+    };
+    const parentBuild1Declaration = build1Authority != null || build1AuthorityRequired === true || buildScope != null || build1Marker === true;
+    const classificationValue = stepBuild1Value;
+    const normalizedStep = normalizeBuild1Envelope(stepBuild1Value);
+    const stepBuild1Like = isBuild1LikeTask(classificationValue);
+    const stepBuild1Scoped = isBuild1Scoped(classificationValue);
+    if (workflow.length > 1 && parentBuild1Declaration && !Object.prototype.hasOwnProperty.call(rawStepBuild1, "buildScope") && buildScope == null) {
+      const error = new Error("multi-step Build-1 workflow requires an explicit scope on the parent or each step");
+      error.code = "BUILD1_AUTHORITY_MISSING";
+      throw error;
+    }
+    if (stepBuild1Like && !stepBuild1Scoped) {
+      const error = new Error("Build-1 execution marker requires explicit scope and Astra authority");
+      error.code = "BUILD1_AUTHORITY_MISSING";
+      throw error;
+    }
+    const effectiveBuildScope = Object.prototype.hasOwnProperty.call(normalizedStep, "buildScope")
+      ? normalizedStep.buildScope
+      : (buildScope ?? (stepBuild1Like ? BUILD1_SCOPE : undefined));
+    const effectiveAuthorityRequired = Object.prototype.hasOwnProperty.call(normalizedStep, "build1AuthorityRequired")
+      ? normalizedStep.build1AuthorityRequired
+      : (build1AuthorityRequired ?? (stepBuild1Like ? true : undefined));
+    // Astra envelopes are target-bound to one immutable work-order id.  A
+    // stage/job-level envelope therefore may only be inherited by a single-step
+    // workflow; multi-step workflows must carry one matching envelope per step.
+    const inheritedAuthority = workflow.length === 1 ? build1Authority : null;
+    const effectiveAuthority = Object.prototype.hasOwnProperty.call(normalizedStep, "build1Authority")
+      ? normalizedStep.build1Authority
+      : (inheritedAuthority ?? null);
+    const normalizedAuthority = effectiveAuthority ? extractBuild1Authority(effectiveAuthority) : null;
+    const inheritedInputHashes = workflow.length === 1 ? inputHashes : {};
+    const effectiveInputHashes = Object.prototype.hasOwnProperty.call(normalizedStep, "inputHashes")
+      ? normalizedStep.inputHashes
+      : (Object.keys(inheritedInputHashes || {}).length ? inheritedInputHashes : (normalizedAuthority?.input_hashes || {}));
+    const authorityTarget = normalizedAuthority?.target?.workorder_id || effectiveAuthority?.target?.workorder_id || effectiveAuthority?.targetWorkOrderId || null;
+    const build1Targeted = stepBuild1Like || stepBuild1Scoped;
+    const explicitWorkOrderId = build1Targeted ? (normalizedStep.workOrderId || authorityTarget || null) : null;
+    if (authorityTarget && explicitWorkOrderId && authorityTarget !== explicitWorkOrderId) {
+      const error = new Error("Astra authority target does not match the declared work-order id");
+      error.code = "BUILD1_AUTHORITY_TARGET";
+      throw error;
+    }
+    if (explicitWorkOrderId && orders.some(order => order.id === explicitWorkOrderId)) {
+      const error = new Error("Astra authority target/work-order id is reused by multiple workflow steps");
+      error.code = "BUILD1_AUTHORITY_TARGET";
+      throw error;
+    }
+    if (effectiveBuildScope && effectiveAuthorityRequired === true && !effectiveAuthority && !isDeterministicWork({...step, stage, buildScope: effectiveBuildScope})) {
+      const error = new Error("Build-1 work order requires an explicit Astra authority before dispatch");
+      error.code = "BUILD1_AUTHORITY_MISSING";
+      throw error;
+    }
     const identity = recoveryIdentity && typeof recoveryIdentity === "object"
       ? {
           batchHash: recoveryIdentity.batchHash,
@@ -1273,10 +1430,16 @@ export function workflowWorkOrderPlan({episode, stage, jobId, workflow = [], rec
           frontierDigest: recoveryIdentity.frontierDigest,
         }
       : null;
-    orders.push(makeWorkOrder({
+    orders.push(makeWorkOrder({root,
       episode,
       stage,
       type: "RUN_STAGE_WORKFLOW",
+      ...(explicitWorkOrderId ? {id: explicitWorkOrderId} : {}),
+      ...(effectiveBuildScope ? {buildScope: effectiveBuildScope} : {}),
+      ...(effectiveAuthorityRequired !== undefined ? {build1AuthorityRequired: effectiveAuthorityRequired} : {}),
+      ...(effectiveAuthority ? {build1Authority: effectiveAuthority} : {}),
+      ...((normalizedStep.build1WorkerModel ?? build1WorkerModel) ? {build1WorkerModel: normalizedStep.build1WorkerModel ?? build1WorkerModel} : {}),
+      ...(effectiveInputHashes && Object.keys(effectiveInputHashes).length ? {inputHashes: effectiveInputHashes} : {}),
       inputs: {
         jobId,
         ...(recoveryToken ? {recoveryToken} : {}),
@@ -1293,8 +1456,17 @@ export function workflowWorkOrderPlan({episode, stage, jobId, workflow = [], rec
   }
   return orders;
 }
-export function syncWorkflowWorkOrders({root = process.cwd(), episode, jobId, stage, workflow, recoveryToken = null, recoveryIdentity = null, currentLeaseId = null, at = Date.now()} = {}) {
-  return ensureWorkOrders({root, episode, jobId, at, recoveryToken, currentLeaseId, orders: workflowWorkOrderPlan({episode, stage, jobId, workflow, recoveryToken, recoveryIdentity})});
+export function syncWorkflowWorkOrders({root = process.cwd(), episode, jobId, stage, workflow, recoveryToken = null, recoveryIdentity = null,
+  buildScope = undefined, build_scope = undefined, build1AuthorityRequired = undefined, build1_authority_required = undefined, build1Authority = undefined, build1_authority = undefined, build1WorkerModel = undefined, build1_worker_model = undefined, inputHashes = {}, input_hashes = null, build1Marker = false, currentLeaseId = null, at = Date.now()} = {}) {
+  const plannedOrders = workflowWorkOrderPlan({
+    root, episode, stage, jobId, workflow, recoveryToken, recoveryIdentity,
+    buildScope, build_scope,
+    build1AuthorityRequired, build1_authority_required,
+    build1Authority, build1_authority,
+    build1WorkerModel, build1_worker_model,
+    inputHashes, input_hashes, build1Marker,
+  });
+  return ensureWorkOrders({root, episode, jobId, at, recoveryToken, currentLeaseId, orders: plannedOrders});
 }
 export async function runReadyWorkOrders({root = process.cwd(), episode, jobId, policy, resourceClass = "cheap-llm-text", owner = `worker-${process.pid}`, worker, availableLanes = [], laneResolver, routeNow = Date.now, activeBatchHash = null} = {}) {
   if (typeof worker !== "function") throw new Error("runReadyWorkOrders requires a worker callback");

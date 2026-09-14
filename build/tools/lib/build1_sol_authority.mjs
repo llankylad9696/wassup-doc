@@ -129,6 +129,193 @@ export function isBuild1Scoped(value) {
   return value.build1AuthorityRequired === true || value.build1_authority_required === true || inputs.build1AuthorityRequired === true || inputs.build1_authority_required === true || lower(scope) === lower(BUILD1_SCOPE);
 }
 
+// A Build-1 marker must be explicit.  In particular, episode names, job ids and
+// stage numbers are intentionally not enough to reclassify a legacy production
+// row.  This predicate is used at the bridge boundary to prevent a caller that
+// claims Build-1 execution semantics (Agent.Space/execution-only/local-Sol
+// forbidden) from silently falling through to the generic OpenCode route while
+// still preserving ordinary unscoped compatibility workflows.
+export function isBuild1LikeTask(value) {
+  if (!value || typeof value !== "object") return false;
+  if (isBuild1Scoped(value)) return true;
+  const inputs = value.inputs && typeof value.inputs === "object" ? value.inputs : {};
+  const authority = authorityCandidate(value);
+  const orchestration = value.workerOrchestration && typeof value.workerOrchestration === "object" ? value.workerOrchestration : {};
+  const model = value.model && typeof value.model === "object" ? value.model : {};
+  const inputModel = inputs.model && typeof inputs.model === "object" ? inputs.model : {};
+  const explicit = [
+    value.build1 === true,
+    value.build1Job === true,
+    value.build1Task === true,
+    value.executionOnly === true,
+    value.localSolForbidden === true,
+    value.build1WorkerModel !== undefined,
+    value.build1_worker_model !== undefined,
+    inputs.build1 === true,
+    inputs.build1Job === true,
+    inputs.build1Task === true,
+    inputs.executionOnly === true,
+    inputs.localSolForbidden === true,
+    inputs.build1WorkerModel !== undefined,
+    inputs.build1_worker_model !== undefined,
+    orchestration.build1WorkerModel !== undefined,
+    orchestration.build1_worker_model !== undefined,
+    orchestration.executionOnly === true,
+    orchestration.localSolForbidden === true,
+    lower(orchestration.provider) === "agent-space",
+    lower(orchestration.adapter) === "agent-space",
+    lower(value.provider) === "agent-space",
+    lower(value.adapter) === "agent-space",
+    lower(model.provider) === "agent-space",
+    lower(model.adapter) === "agent-space",
+    lower(inputs.provider) === "agent-space",
+    lower(inputs.adapter) === "agent-space",
+    lower(inputModel.provider) === "agent-space",
+    lower(inputModel.adapter) === "agent-space",
+    lower(readField(value, "authorityIssuer", "authority_issuer")) === "astra",
+    lower(readField(inputs, "authorityIssuer", "authority_issuer")) === "astra",
+    lower(readField(authority, "issuer")) === "astra",
+  ];
+  return explicit.some(Boolean);
+}
+
+// Normalize the supported Build-1 declarations once at each boundary.  The
+// returned values are additive metadata only; no authority is minted here.
+export function normalizeBuild1Envelope(value = {}) {
+  const source = value && typeof value === "object" ? value : {};
+  const inputs = source.inputs && typeof source.inputs === "object" ? source.inputs : {};
+  const orchestration = source.workerOrchestration && typeof source.workerOrchestration === "object" ? source.workerOrchestration : {};
+  const containers = [{name: "task", value: source}, {name: "inputs", value: inputs}];
+  const entries = (keys, extra = []) => [
+    ...containers.flatMap(({name, value: container}) => keys.filter(key => Object.prototype.hasOwnProperty.call(container, key)).map(key => ({name: `${name}.${key}`, value: container[key]}))),
+    ...extra,
+  ];
+  const declaredValues = (...keys) => entries(keys).map(entry => entry.value);
+  const firstDeclared = (...keys) => declaredValues(...keys)[0];
+  const scopeEntries = entries(["buildScope", "build_scope"]);
+  const authorityRequiredEntries = entries(["build1AuthorityRequired", "build1_authority_required"]);
+  const authorityEntries = entries(["build1Authority", "build1_authority", "authority"]);
+  const scopeMalformed = scopeEntries.filter(({value: entryValue}) => typeof entryValue !== "string" || !entryValue.trim());
+  const authorityRequiredMalformed = authorityRequiredEntries.filter(({value: entryValue}) => typeof entryValue !== "boolean");
+  const authorityMalformed = authorityEntries.filter(({value: entryValue}) => !entryValue || typeof entryValue !== "object" || Array.isArray(entryValue));
+  const buildScopeValues = scopeEntries.map(({value: entryValue}) => text(entryValue)).filter(Boolean);
+  const authorityRequiredValues = authorityRequiredEntries.map(({value: entryValue}) => entryValue).filter(entryValue => typeof entryValue === "boolean");
+  const buildScope = firstDeclared("buildScope", "build_scope");
+  const build1AuthorityRequired = firstDeclared("build1AuthorityRequired", "build1_authority_required");
+  const authorityValues = authorityEntries.map(entry => entry.value);
+  const build1Authority = authorityValues.length ? authorityValues[0] : undefined;
+  const dedicatedWorkerEntries = entries(["build1WorkerModel", "build1_worker_model"], [
+    ...["build1WorkerModel", "build1_worker_model"].filter(key => Object.prototype.hasOwnProperty.call(orchestration, key)).map(key => ({name: `workerOrchestration.${key}`, value: orchestration[key]})),
+  ]);
+  const genericWorkerEntries = entries(["workerModel", "worker"], [
+    ...["workerModel", "worker"].filter(key => Object.prototype.hasOwnProperty.call(orchestration, key)).map(key => ({name: `workerOrchestration.${key}`, value: orchestration[key]})),
+  ]);
+  const modelEntries = [{name: "task.model", value: source.model}, {name: "inputs.model", value: inputs.model}].filter(({value: entryValue}) => entryValue !== undefined);
+  const workerEntries = [...dedicatedWorkerEntries, ...genericWorkerEntries, ...modelEntries.flatMap(({name, value: entryValue}) => {
+    if (typeof entryValue === "string") return [{name, value: entryValue}];
+    if (entryValue && typeof entryValue === "object" && !Array.isArray(entryValue)) return ["model", "modelId", "workerModel", "worker"].filter(key => Object.prototype.hasOwnProperty.call(entryValue, key)).map(key => ({name: `${name}.${key}`, value: entryValue[key]}));
+    return [{name, value: entryValue}];
+  })];
+  const malformedWorker = workerEntries.filter(({value: entryValue}) => {
+    if (typeof entryValue === "string") return !entryValue.trim();
+    if (!entryValue || typeof entryValue !== "object" || Array.isArray(entryValue)) return true;
+    return !resolveWorkerModel(entryValue);
+  });
+  const workerValues = workerEntries.map(({value: entryValue}) => entryValue).filter(entryValue => !malformedWorker.some(entry => entry.value === entryValue));
+  const providerEntries = [
+    ...entries(["provider", "adapter"]),
+    ...["provider", "adapter"].filter(key => Object.prototype.hasOwnProperty.call(orchestration, key)).map(key => ({name: `workerOrchestration.${key}`, value: orchestration[key]})),
+    ...modelEntries.flatMap(({name, value: entryValue}) => entryValue && typeof entryValue === "object" && !Array.isArray(entryValue)
+      ? ["provider", "adapter"].filter(key => Object.prototype.hasOwnProperty.call(entryValue, key)).map(key => ({name: `${name}.${key}`, value: entryValue[key]}))
+      : []),
+  ];
+  const malformedProvider = providerEntries.filter(({value: entryValue}) => typeof entryValue !== "string" || !entryValue.trim());
+  const providerValues = providerEntries.map(({value: entryValue}) => lower(entryValue)).filter(Boolean);
+  const uniqueProviders = [...new Set(providerValues)];
+  const uniqueWorkers = [...new Set(workerValues.map(entryValue => lower(resolveWorkerModel(entryValue) || entryValue)).filter(Boolean))];
+  // Dedicated Build-1 aliases take precedence when present, but generic worker
+  // aliases are still part of the effective envelope and are never discarded.
+  // This makes an explicitly forbidden generic worker fail closed instead of
+  // being silently replaced by the Luna default.
+  const effectiveWorkerEntry = workerEntries.find(({name, value: entryValue}) => !malformedWorker.some(entry => entry.name === name) && resolveWorkerModel(entryValue));
+  const effectiveWorkerModel = effectiveWorkerEntry ? resolveWorkerModel(effectiveWorkerEntry.value) : undefined;
+  const directInputHashes = source.inputHashes ?? source.input_hashes;
+  const nestedInputHashes = inputs.inputHashes ?? inputs.input_hashes;
+  const inputHashes = directInputHashes && typeof directInputHashes === "object" && Object.keys(directInputHashes).length ? directInputHashes : (nestedInputHashes || directInputHashes || null);
+  const workOrderIdEntries = entries(["workOrderId", "workorderId", "workorder_id", "orderId"]);
+  const malformedWorkOrderId = workOrderIdEntries.filter(({value: entryValue}) => typeof entryValue !== "string" || !entryValue.trim());
+  const workOrderIdValues = workOrderIdEntries.map(({value: entryValue}) => text(entryValue)).filter(Boolean);
+  const uniqueWorkOrderIds = [...new Set(workOrderIdValues)];
+  const workOrderId = uniqueWorkOrderIds[0] || null;
+  const buildScopeDeclared = scopeEntries.length > 0;
+  const malformedAliases = {
+    scope: scopeMalformed.map(entry => entry.name),
+    authorityRequired: authorityRequiredMalformed.map(entry => entry.name),
+    authority: authorityMalformed.map(entry => entry.name),
+    worker: malformedWorker.map(entry => entry.name),
+    provider: malformedProvider.map(entry => entry.name),
+    workOrderId: malformedWorkOrderId.map(entry => entry.name),
+  };
+  return {
+    ...(buildScope !== undefined ? {buildScope} : {}),
+    ...(build1AuthorityRequired !== undefined ? {build1AuthorityRequired} : {}),
+    ...(build1Authority !== undefined ? {build1Authority} : {}),
+    ...(effectiveWorkerModel !== undefined ? {build1WorkerModel: effectiveWorkerModel, workerModel: effectiveWorkerModel} : {}),
+    ...(inputHashes ? {inputHashes} : {}),
+    ...(workOrderId ? {workOrderId} : {}),
+    workOrderIdAliases: uniqueWorkOrderIds,
+    workOrderIdConflict: uniqueWorkOrderIds.length > 1,
+    buildScopeEmpty: buildScopeDeclared && scopeEntries.some(({value: entryValue}) => entryValue == null || (typeof entryValue === "string" && !entryValue.trim())),
+    buildScopeMalformed: scopeMalformed.length > 0,
+    build1AuthorityRequiredMalformed: authorityRequiredMalformed.length > 0,
+    build1AuthorityMalformed: authorityMalformed.length > 0,
+    build1WorkerModelMalformed: malformedWorker.length > 0,
+    providerMalformed: malformedProvider.length > 0,
+    workOrderIdMalformed: malformedWorkOrderId.length > 0,
+    malformedAliases,
+    buildScopeConflict: [...new Set(buildScopeValues.map(lower))].length > 1,
+    build1AuthorityRequiredConflict: [...new Set(authorityRequiredValues)].length > 1,
+    build1AuthorityConflict: authorityValues.length > 1 && new Set(authorityValues.map(entryValue => JSON.stringify(canonicalize(entryValue)))).size > 1,
+    build1WorkerModelConflict: uniqueWorkers.length > 1,
+    providerAliases: uniqueProviders,
+    providerConflict: uniqueProviders.length > 1,
+    workerAliases: uniqueWorkers,
+    effectiveWorkerModel: effectiveWorkerModel || null,
+    build1Like: isBuild1LikeTask(source),
+  };
+}
+
+// Child workflow metadata may refine a legacy unscoped row, but it may never
+// downgrade an already-declared Build-1 parent.  Keep this check shared by the
+// planner and supervisor so scope/authority precedence cannot drift between
+// durable projection and provider dispatch.
+export function build1InheritanceConflict(parent, child) {
+  if (!isBuild1Scoped(parent || {})) return null;
+  const normalizedParent = normalizeBuild1Envelope(parent || {});
+  const normalizedChild = normalizeBuild1Envelope(child || {});
+  const childScope = normalizedChild.buildScope;
+  if (normalizedParent.buildScopeMalformed || normalizedParent.build1AuthorityRequiredMalformed || normalizedParent.build1AuthorityMalformed || normalizedParent.build1WorkerModelMalformed || normalizedParent.providerMalformed || normalizedParent.workOrderIdMalformed ||
+      normalizedChild.buildScopeMalformed || normalizedChild.build1AuthorityRequiredMalformed || normalizedChild.build1AuthorityMalformed || normalizedChild.build1WorkerModelMalformed || normalizedChild.providerMalformed || normalizedChild.workOrderIdMalformed)
+    return "Build-1 envelope contains malformed scope, authority, worker, provider, or work-order-id declarations";
+  if (normalizedChild.buildScopeConflict || normalizedChild.buildScopeEmpty || (childScope != null && text(childScope) && lower(childScope) !== lower(BUILD1_SCOPE))) return "Build-1 parent scope cannot be downgraded by a child";
+  if (normalizedChild.build1AuthorityRequiredConflict || normalizedChild.build1AuthorityRequired === false) return "Build-1 parent authority requirement cannot be disabled by a child";
+  const parentWorkers = normalizedParent.workerAliases?.length ? normalizedParent.workerAliases : [normalizedParent.effectiveWorkerModel || normalizedParent.build1WorkerModel].filter(Boolean);
+  const childWorkers = normalizedChild.workerAliases?.length ? normalizedChild.workerAliases : [normalizedChild.effectiveWorkerModel || normalizedChild.build1WorkerModel].filter(Boolean);
+  if (parentWorkers.some(worker => !isAllowedBuild1Worker(worker))) return "Build-1 parent declares a forbidden worker model";
+  if (childWorkers.some(worker => !isAllowedBuild1Worker(worker))) return "Build-1 child declares a forbidden worker model";
+  if (normalizedParent.buildScopeConflict || normalizedParent.build1AuthorityRequiredConflict || normalizedParent.build1AuthorityConflict || normalizedParent.build1WorkerModelConflict)
+    return "Build-1 parent envelope declares conflicting scope, authority, requirement, or worker aliases";
+  if (normalizedChild.build1AuthorityConflict || normalizedChild.build1WorkerModelConflict)
+    return "Build-1 child envelope declares competing authority or worker aliases";
+  const parentAuthority = normalizedParent.build1Authority, childAuthority = normalizedChild.build1Authority;
+  if (parentAuthority && childAuthority) {
+    const parentNorm = extractBuild1Authority(parentAuthority), childNorm = extractBuild1Authority(childAuthority);
+    if (JSON.stringify(canonicalize(parentNorm)) !== JSON.stringify(canonicalize(childNorm)))
+      return "Build-1 parent authority cannot be replaced by a competing child authority";
+  }
+  return null;
+}
+
 export function isDeterministicWork(value) {
   if (!value || typeof value !== "object") return false;
   const inputs = value.inputs && typeof value.inputs === "object" ? value.inputs : {};
