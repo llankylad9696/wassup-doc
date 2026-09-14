@@ -5,11 +5,10 @@ This is the durable operating addendum for the active Build-1 goal. It is a cont
 ## Current exact-head live state — 2026-09-14
 
 - Canonical Build-1 integrator: branch `Build-1`; obtain the live exact HEAD with `git rev-parse HEAD`.
-  The protected engine baseline remains the validated/re-pinned commit
-  `d04a302e55c8690477538e3cc04bcdb4c4a3a34e`; only these non-protected state/control documents
-  advanced afterward, so the pin remains valid (`pinnedBy=agent`,
-  `authority=delegated-by-user`, delegation `build-386f45bb-c6d5-4ada-a60a-b931c87368dc`).
-  Protected validation passed critical 61/61, all 176/176 (one live skip), and stress 85/85.
+  The protected gate manifest is revalidated and re-pinned to that exact committed head through
+  the delegated route (`pinnedBy=agent`, `authority=delegated-by-user`, delegation
+  `build-386f45bb-c6d5-4ada-a60a-b931c87368dc`). The latest exact-head protected validation
+  passed critical 61/61, all 176/176 (one live skip), and stress 85/85.
 - EP002 inputs are approved for use: the user-supplied script and audio match the exact hashes
   `7b2166f33e878cdcd142a4f794b4082db0320b324c99d4d160fd531754c7044a` and
   `78a03e4fb828bbef1487d16fb9b7f3e32ea5d127a817b0a4504cb0ba39d59b43` in the source checkout,
@@ -53,7 +52,7 @@ This is the durable operating addendum for the active Build-1 goal. It is a cont
 ## Astra S15 continuation boundary — current exact head
 
 - The retained EP901 S15 receipt is diagnostic and stale (`gitHead=3b13bab...`); it must not be consumed as current-head qualification evidence.
-- A materially new continuation must create a fresh `8e115063...` S15 workspace and bind the current manifest, candidate batch, selections, frontier digest, dispatch seal, candidate/artifact hashes, and route authority to one episode/job.
+- A materially new continuation must create a fresh workspace at the live exact HEAD and bind the current manifest, candidate batch, selections, frontier digest, dispatch seal, candidate/artifact hashes, and route authority to one episode/job.
 - Review only the named residual frontier: one semantic/image gap, one assignment conflict, and one action-window/temporal gap. Use one bounded qualified native temporal review, then deterministic solver-only reassignment over reviewed edges.
 - Stop before dispatch on any head, batch, frontier, artifact, route, capability, provenance, or reviewer-independence mismatch; stop after one unchanged/contract-rejected attempt. Never widen the frontier, replay S08/S12-S14, edit old receipts/cache, or apply provisional selections.
 - S16 remains closed until current evidence proves zero unresolved gaps and zero provisional selections. This is a continuation work order, not a completion claim.
@@ -89,7 +88,7 @@ This is the durable operating addendum for the active Build-1 goal. It is a cont
 
 ## Astra critical path
 
-1. Obtain a supported fresh EP002 lifecycle identity at exact head `a03639f...`, preserving the old blocked job/proof and using the already admitted script/audio hashes.
+1. Obtain a supported fresh EP002 lifecycle identity at the live exact protected head, preserving the old blocked job/proof and using the already admitted script/audio hashes.
 2. Advance the fresh EP002 lifecycle from S01/S04 through S30 only through the persistent supervisor; never relabel, reuse, or hand-edit the old proof.
 3. Resolve the fresh EP901/S15 qualification failure through the Astra-authorized read-only satisfiability audit before any repair or retry; preserve the immutable failed receipt.
 4. Re-run the five-context qualification only after a causal, minimally tested repair is authorized, and bind all evidence to the exact resulting head.

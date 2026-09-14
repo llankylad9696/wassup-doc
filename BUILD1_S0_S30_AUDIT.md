@@ -1,10 +1,11 @@
 # Build-1 S0-S30 and Media Audit
 
-## Current checkpoint (2026-09-13)
+## Current checkpoint (2026-09-14)
 
-- Current exact head: `b3c350aa8085e802027573797b4fcf2bdb551144` on `Build-1`.
+- Current exact head is obtained with `git rev-parse HEAD` on `Build-1`; the protected gate manifest is revalidated and re-pinned to that committed head before gated work.
 - Architecture authority: Agent.Space `gpt-6-astra` (Astra). Native/local Sol and legacy external Sol are not authorities for this build.
-- Protected validation at the current head is green: critical `61/61`, full `173/173` (one explicitly skipped live-provider case), and stress `85/85`.
+- Latest exact-head protected validation is green: critical `61/61`, full `176/176` (one explicitly skipped live-provider case), and stress `85/85`.
+- EP002's exact user-provided script/audio pair is approved and hash-bound by the canonical intake artifacts. Its existing job remains held at S04 because immutable proof spans engine revisions; this is a provenance boundary, not an input-content failure.
 - The completion gate is `INCOMPLETE`, first unmet `ep901-ep905-restart-fault-concurrency`. The five-context S0-S30 campaign is not yet complete, and real Grocery Verdict EP002 S01-S30 proof remains outstanding.
 - No item below, and no historical green run, is a production-readiness claim. Current runtime evidence and the production-readiness registry outrank this audit.
 

@@ -1,12 +1,13 @@
 # Build-1 Ledger
 
-## 2026-09-13 — Current Build-1/Astra checkpoint
+## 2026-09-14 — Current Build-1/Astra checkpoint
 
 Status: AUTHORITATIVE CURRENT SNAPSHOT
 
-- Canonical branch/head: `Build-1` at `b3c350aa8085e802027573797b4fcf2bdb551144`.
+- Canonical branch: `Build-1`; the exact current head is obtained with `git rev-parse HEAD`, and the protected gate manifest is revalidated/re-pinned to that committed head before gated work.
 - Agent.Space `gpt-6-astra` (Astra) is the delegated architecture and important-decision authority for the full Build-1 scope. Native/local Sol and legacy external Sol are not authorities. Luna/Luna-xhigh work remains bounded execution under state-bound orders.
-- Exact-head protected validation passed critical `61/61`, full `173/173` (one explicitly skipped live-provider case) and stress `85/85`; the evidence is protected-contract validation, not real-episode completion.
+- Latest exact-head protected validation passed critical `61/61`, full `176/176` (one explicitly skipped live-provider case) and stress `85/85`; the evidence is protected-contract validation, not real-episode completion.
+- EP002's user-approved script/audio pair is hash-bound in `build/intake/EP002.json` and `build/intake/current_input_binding.json`. The current job is held at S04 with immutable mixed-engine proof (`sourceDrift=true`); the old job/proof/reservation are preserved and no state surgery is permitted.
 - The completion gate is `INCOMPLETE`, first unmet `ep901-ep905-restart-fault-concurrency`. The five-context qualification campaign, hosted acceptance, real Grocery Verdict EP002 S01-S30 run, and UI/host-start/delivery acceptance remain open.
 - Preserve historical entries below as provenance. Their branch names, SHAs, provider availability and “pending” language describe the checkpoint at their date, not the current head.
 
