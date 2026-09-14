@@ -6063,6 +6063,9 @@ export class AutopilotSupervisor {
     this.observeChanges = observeChanges;
     this.instanceId = instanceId || crypto.randomUUID();
     this.leaseId = null;
+    // Internal ownership marker for the narrow guard-held lease path.  This is process-local and
+    // cannot be asserted by a caller merely by passing {guardHeld:true}.
+    this.heldLeaseGuards = new Set();
     this.beforeReserveMkdir = beforeReserveMkdir;
     this.gitHead = gitHead;
     this.processId = processId;
@@ -6157,9 +6160,11 @@ export class AutopilotSupervisor {
         sleepSync(5);
       }
     }
+    this.heldLeaseGuards.add(guard);
     try {
       return {acquired: true, value: callback()};
     } finally {
+      this.heldLeaseGuards.delete(guard);
       try {
         const guardOwner = json(guard);
         if (guardOwner?.token === token && guardOwner?.pid === process.pid) fs.rmSync(guard, {force: true});
@@ -6485,6 +6490,7 @@ export class AutopilotSupervisor {
   acquireLease(dir, job, policy, {guardHeld = false} = {}) {
     this.leaseId = null;
     const paths = this.leasePaths(dir);
+    if (guardHeld && !this.heldLeaseGuards.has(paths.guard)) return false;
     const establishLease = () => {
       const writeOwner = (reclaimed) => {
         const leaseId = crypto.randomUUID();

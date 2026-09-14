@@ -35,6 +35,18 @@ const runChild=(root,id)=>new Promise((resolve,reject)=>{
   child.on("error",reject);child.on("exit",code=>code===0?resolve(JSON.parse(stdout.trim().split(/\r?\n/).at(-1))):reject(new Error(`claimer ${id} exited ${code}: ${stderr}`)));
 });
 
+// The successor handoff's guard-held optimization is private ownership, not a caller-supplied
+// locking bypass.  A direct acquire must fail until this exact supervisor owns the sibling guard.
+{
+  const root=prepareRoot("guard-held"),{dir,job}=prepareJob(root,"guard-held-job");
+  const supervisor=new AutopilotSupervisor({root,instanceId:"guard-held-owner",processId:63001,now:()=>0,isProcessAlive:()=>false,executor:{},reasoningAdapter:{}});
+  assert.equal(supervisor.acquireLease(dir,job,policy,{guardHeld:true}),false,"guard-held lease requires actual sibling-guard ownership");
+  const guarded=supervisor.withLeaseGuard(dir,()=>supervisor.acquireLease(dir,job,policy,{guardHeld:true}));
+  assert.equal(guarded.acquired,true,"guard-held lease runs only inside the owned sibling guard");
+  assert.equal(guarded.value,true,"guard-held lease establishes one fenced owner");
+  fs.rmSync(root,{recursive:true,force:true});
+}
+
 // Two processes can observe the same stale lease, but the sibling mkdir guard serializes the
 // decisive re-read and replacement. Only one may publish a fresh generation.
 {

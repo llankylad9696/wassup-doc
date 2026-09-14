@@ -58,4 +58,46 @@ const clean = root => fs.rmSync(root,{recursive:true,force:true});
   assert.throws(() => planStaleReservationSuccessor(unrelated.options), /missing|job digest|job identity|stale-recovery job state/i);
   clean(unrelated.root);
 }
+
+// Cross-head replay fixture: the old handoff was sealed at bbde639, then the protected engine was
+// revalidated at the current descendant.  Planning must be read-only and must bind the new plan to
+// the immutable old receipt/archive plus the exact approved active payload and prior input binding.
+{
+  const canonical = process.env.WASSUP_DOC_CANONICAL_ROOT || "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc-Build1-integrator";
+  const sourceRoot = process.env.WASSUP_DOC_SOURCE_ROOT || "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc";
+  const sourceScript = path.join(sourceRoot, "scripts", "EP002", "script.md"), sourceAudio = path.join(sourceRoot, "assets", "TH_Converted.mp3");
+  assert.ok(fs.existsSync(sourceScript) && fs.existsSync(sourceAudio), "cross-head fixture requires the approved EP002 source inputs");
+  const cross = () => {
+    const root = tmp(), currentHead = "1d87836d1a8094b0b2a92c101d0bc79553859f87", oldRoot = path.join(canonical, "production", "recovery");
+    for (const rel of ["production/SUPERVISOR_POLICY.json", "production/CHANNEL_PROFILE.md", "build/intelligence/channel_profile.json", "build/intelligence/profile_pack_receipt.json", "build/intake/current_input_binding.json"])
+      fs.mkdirSync(path.dirname(path.join(root, rel)), {recursive:true}), fs.copyFileSync(path.join(canonical, rel), path.join(root, rel));
+    fs.cpSync(path.join(oldRoot, "stale-reservations", "47ca6d72ff5ad67513e0e7f83f0d39512e722fd87db5e6c9df6bf9ba6fc97b3a"), path.join(root, "production/recovery/stale-reservations/47ca6d72ff5ad67513e0e7f83f0d39512e722fd87db5e6c9df6bf9ba6fc97b3a"), {recursive:true});
+    fs.cpSync(path.join(oldRoot, "stale-reservation-successors", "45ac1987d12c8ab4d98ed8c341894adff7e2062377941e63095e3411035f303d"), path.join(root, "production/recovery/stale-reservation-successors/45ac1987d12c8ab4d98ed8c341894adff7e2062377941e63095e3411035f303d"), {recursive:true});
+    fs.cpSync(path.join(canonical, "production/jobs/grocery-ep002-build1-20260914"), path.join(root, "production/jobs/grocery-ep002-build1-20260914"), {recursive:true});
+    const oldReceipt = JSON.parse(fs.readFileSync(path.join(root, "production/recovery/stale-reservation-successors/45ac1987d12c8ab4d98ed8c341894adff7e2062377941e63095e3411035f303d/handoff-receipt.json"), "utf8"));
+    const predecessor = oldReceipt.identity.predecessor;
+    const request = {schemaVersion:1, command:STALE_RESERVATION_SUCCESSOR_COMMAND, expectedHead:currentHead, episode:"EP002", predecessor, successor:{episode:"EP002", jobId:"grocery-ep002-build1-20260914", audio:sourceAudio, script:sourceScript, expectedAudioSha256:"78a03e4fb828bbef1487d16fb9b7f3e32ea5d127a817b0a4504cb0ba39d59b43", expectedScriptSha256:"7b2166f33e878cdcd142a4f794b4082db0320b324c99d4d160fd531754c7044a"}};
+    const authority = {ok:true, head:currentHead, commit:currentHead, recoveryCapabilities:["production-recovery"], delegationId:"delegation-test", manifest:{commit:currentHead}};
+    const options = {root, request, actor:"agent", now:() => Date.parse("2026-09-14T04:00:00.000Z"), isProcessAlive:() => false, gitHeadResolver:() => currentHead, gitLineageResolver:() => true, authorityResolver:() => authority, delegationResolver:() => delegation, lockTimeoutMs:1000};
+    return {root, request, options};
+  };
+  const f = cross(), oldReceiptFile = path.join(f.root, "production/recovery/stale-reservation-successors/45ac1987d12c8ab4d98ed8c341894adff7e2062377941e63095e3411035f303d/handoff-receipt.json"), oldArchiveJob = path.join(f.root, "production/recovery/stale-reservations/47ca6d72ff5ad67513e0e7f83f0d39512e722fd87db5e6c9df6bf9ba6fc97b3a/job/job.json");
+  const before = `${sha(fs.readFileSync(oldReceiptFile))}:${sha(fs.readFileSync(oldArchiveJob))}`;
+  const plan = planStaleReservationSuccessor(f.options);
+  assert.equal(plan.status, "ready"); assert.equal(plan.identity.head, "1d87836d1a8094b0b2a92c101d0bc79553859f87");
+  assert.equal(plan.crossHead.priorHead, "bbde6394b7153b41ff1c16166e190401cd334a96"); assert.equal(plan.crossHead.priorReceiptToken, "45ac1987d12c8ab4d98ed8c341894adff7e2062377941e63095e3411035f303d");
+  assert.equal(plan.crossHead.priorArchiveToken, "47ca6d72ff5ad67513e0e7f83f0d39512e722fd87db5e6c9df6bf9ba6fc97b3a"); assert.equal(`${sha(fs.readFileSync(oldReceiptFile))}:${sha(fs.readFileSync(oldArchiveJob))}`, before);
+  clean(f.root);
+
+  for (const mutate of [
+    f => { f.request.predecessor.expectedJobSha256 = "0".repeat(64); },
+    f => { f.options.gitLineageResolver = () => false; },
+    f => { fs.appendFileSync(path.join(f.root, "production/recovery/stale-reservation-successors/45ac1987d12c8ab4d98ed8c341894adff7e2062377941e63095e3411035f303d/handoff-receipt.json"), "tamper"); },
+    f => { fs.mkdirSync(path.join(f.root, "production/reservations/EP002"), {recursive:true}); },
+    f => { fs.writeFileSync(path.join(f.root, "build/intake/current_input_binding.json"), "{}\n"); },
+  ]) {
+    const t = cross(); mutate(t); assert.throws(() => planStaleReservationSuccessor(t.options)); clean(t.root);
+  }
+  const ambiguous = cross(); const duplicate = path.join(ambiguous.root, "production/recovery/stale-reservation-successors/duplicate"); fs.mkdirSync(duplicate, {recursive:true}); fs.copyFileSync(path.join(ambiguous.root, "production/recovery/stale-reservation-successors/45ac1987d12c8ab4d98ed8c341894adff7e2062377941e63095e3411035f303d/handoff-receipt.json"), path.join(duplicate, "handoff-receipt.json")); assert.throws(() => planStaleReservationSuccessor(ambiguous.options), /ambiguous/i); clean(ambiguous.root);
+}
 console.log("test_stale_reservation_successor: PASS (exact plan/record binding, crash resume, replay and tamper rejection)");

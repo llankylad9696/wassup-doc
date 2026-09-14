@@ -17,6 +17,21 @@ export const STALE_RESERVATION_RECOVERY_COMMAND = "recover-stale-reservation";
 // route; this exact target is the only Build-1 recovery currently authorised by Astra.
 export const STALE_RESERVATION_SUCCESSOR_COMMAND = "recover-stale-reservation-successor";
 const EP002_SUCCESSOR_JOB_ID = ["grocery", "ep002", "build1", "20260914"].join("-");
+// Astra-authorized one-time bridge for the already-published EP002 handoff.  These values are
+// deliberately immutable: a cross-head replay is not a general ancestor search or a second
+// recovery route.  The receipt/archive directory tokens are the sealed identity digests; the
+// receiptDigest/fileSha256 values additionally pin their bytes.
+const EP002_CROSS_HEAD_HANDOFF_HEAD = "bbde6394b7153b41ff1c16166e190401cd334a96";
+const EP002_CROSS_HEAD_RECEIPT_TOKEN = "45ac1987d12c8ab4d98ed8c341894adff7e2062377941e63095e3411035f303d";
+const EP002_CROSS_HEAD_ARCHIVE_TOKEN = "47ca6d72ff5ad67513e0e7f83f0d39512e722fd87db5e6c9df6bf9ba6fc97b3a";
+const EP002_CROSS_HEAD_RECEIPT_FILE_SHA256 = "6358ed6760deb5f5646e4549f3187165a9fff6388dbe1d6c146f181aaa86df7a";
+const EP002_CROSS_HEAD_RECEIPT_DIGEST = "4c262888045b0f87180d36f36c1b1a32bcc3ca5d4bf4ab46097d5878d0333a10";
+const EP002_CROSS_HEAD_PREDECESSOR_RECEIPT_DIGEST = "2c6a7773d946b2d54356eafe73617eb4b3ccff4843435b624adf68d42ecf9db6";
+const EP002_CROSS_HEAD_PLAN_DIGEST = "fb9f3126b1e1ddd06bcd9a32feda5e4f37f1dcad5632e61228a6f89164fce072";
+const EP002_CROSS_HEAD_RECORD_DIGEST = "9a54ab7a80d9f8eaed7943182496802415f248931da4b8b761bb5445594086de";
+const EP002_CROSS_HEAD_SCRIPT_SHA256 = "7b2166f33e878cdcd142a4f794b4082db0320b324c99d4d160fd531754c7044a";
+const EP002_CROSS_HEAD_AUDIO_SHA256 = "78a03e4fb828bbef1487d16fb9b7f3e32ea5d127a817b0a4504cb0ba39d59b43";
+const EP002_CROSS_HEAD_BINDING_SHA256 = "8e2a93925ebe751f08530444c35ae02d949137617f73d095b284481816072051";
 const SHA256_RE = /^[a-f0-9]{64}$/i;
 const COMMIT_RE = /^[a-f0-9]{40}$/i;
 const EPISODE_RE = /^EP\d{3,}$/i;
@@ -52,6 +67,12 @@ function currentHead(root) {
   const head = String(result.stdout || "").trim().toLowerCase();
   if (!COMMIT_RE.test(head)) fail("stale reservation recovery resolved an invalid git HEAD");
   return head;
+}
+
+function isExactProtectedDescendant(root, priorHead, current, resolver = null) {
+  if (typeof resolver === "function") return resolver(root, priorHead, current) === true;
+  const result = spawnSync("git", ["merge-base", "--is-ancestor", priorHead, current], {cwd: root, encoding: "utf8", windowsHide: true, shell: false});
+  return result.status === 0;
 }
 
 function policyFor(root) {
@@ -142,7 +163,7 @@ function readReplayReceipt(file, identity) {
   return receipt;
 }
 
-function validateArchiveSet({root, identity, paths, receipt, requireComplete = false}) {
+function validateArchiveSet({root, identity, paths, receipt, requireComplete = false, allowLiveJob = false}) {
   const liveJob = path.join(root, "production", "jobs", identity.jobId);
   const liveReservation = path.join(root, "production", "reservations", identity.episode);
   const jobArchiveFile = path.join(paths.jobArchive, "job.json");
@@ -150,7 +171,7 @@ function validateArchiveSet({root, identity, paths, receipt, requireComplete = f
   const ownerArchiveFile = path.join(paths.jobArchive, ".supervisor-lease", "owner.json");
   const jobArchived = fs.existsSync(paths.jobArchive), reservationArchived = fs.existsSync(paths.reservationArchive);
   if (requireComplete && (!jobArchived || !reservationArchived)) fail("stale reservation recovery receipt is incomplete");
-  if (jobArchived && fs.existsSync(liveJob)) fail("stale reservation recovery refuses a recreated live job target");
+  if (jobArchived && fs.existsSync(liveJob) && !allowLiveJob) fail("stale reservation recovery refuses a recreated live job target");
   if (reservationArchived && fs.existsSync(liveReservation)) fail("stale reservation recovery refuses a recreated live reservation target");
   if (jobArchived) {
     if (!fs.existsSync(jobArchiveFile) || bytesSha256(jobArchiveFile) !== receipt.original?.job?.sha256 ||
@@ -379,34 +400,133 @@ function sourceInput(identity) {
   return {audioBytes: fs.statSync(identity.successor.audio).size, scriptBytes: fs.statSync(identity.successor.script).size};
 }
 
-export function planStaleReservationSuccessor({root = process.cwd(), request, actor = process.env.PRODUCTION_AGENT || "", now = Date.now(), isProcessAlive = defaultAlive, authorityResolver = readTerminalRepairAuthority, delegationResolver = requireActiveBuildDelegation, gitHeadResolver = currentHead} = {}) {
+const withoutHead = value => { const copy = {...value}; delete copy.head; return copy; };
+
+// Inspect the one Astra-authorized partial handoff that crossed a protected engine re-pin.  This
+// is intentionally read-only and is called again under the commit fence before any publication.
+// It never searches for arbitrary ancestors: the old receipt, archive token, and old handoff head
+// are all fixed to the exact sealed evidence from the interrupted EP002 operation.
+function inspectCrossHeadPartial({root, request, identity, head, authority, gitLineageResolver = null}) {
+  if (head === EP002_CROSS_HEAD_HANDOFF_HEAD) return null;
+  const sealedPriorRoot = path.join(root, "production", "recovery", "stale-reservation-successors", EP002_CROSS_HEAD_RECEIPT_TOKEN);
+  // Ordinary successor fixtures/routes have no sealed cross-head evidence and retain their
+  // existing behavior.  Once the one-time evidence root is present, every mismatch below fails
+  // closed rather than falling through to a generic recovery path.
+  if (!fs.existsSync(sealedPriorRoot)) return null;
+  if (identity.episode !== "EP002" || identity.successor.jobId !== EP002_SUCCESSOR_JOB_ID ||
+      identity.successor.expectedAudioSha256 !== EP002_CROSS_HEAD_AUDIO_SHA256 || identity.successor.expectedScriptSha256 !== EP002_CROSS_HEAD_SCRIPT_SHA256)
+    fail("successor recovery cross-head replay is restricted to the approved EP002 input identity");
+  if (!authority?.ok || String(authority.head || "").toLowerCase() !== head || String(authority.commit || "").toLowerCase() !== head ||
+      (authority.manifest?.commit && String(authority.manifest.commit).toLowerCase() !== head))
+    fail("successor recovery cross-head replay requires a protected revalidated current HEAD");
+  if (!isExactProtectedDescendant(root, EP002_CROSS_HEAD_HANDOFF_HEAD, head, gitLineageResolver))
+    fail("successor recovery cross-head replay requires the exact protected handoff head to be an ancestor");
+
+  const priorIdentity = successorIdentity(request, EP002_CROSS_HEAD_HANDOFF_HEAD), priorPaths = successorPaths(root, priorIdentity);
+  // The path token is itself a sealed identity digest.  Requiring it prevents a request with a
+  // changed non-head field from selecting another receipt that happens to be present locally.
+  if (priorPaths.token !== EP002_CROSS_HEAD_RECEIPT_TOKEN) fail("successor recovery cross-head replay prior receipt identity differs");
+  const priorRoot = path.join(root, "production", "recovery", "stale-reservation-successors");
+  if (fs.existsSync(priorRoot)) {
+    const matches = [];
+    for (const entry of fs.readdirSync(priorRoot, {withFileTypes: true})) {
+      if (!entry.isDirectory()) continue;
+      const candidate = path.join(priorRoot, entry.name, "handoff-receipt.json");
+      if (!fs.existsSync(candidate)) continue;
+      try {
+        const value = readJson(candidate);
+        if (value?.command === STALE_RESERVATION_SUCCESSOR_COMMAND && value.identity?.head === EP002_CROSS_HEAD_HANDOFF_HEAD &&
+            digest(withoutHead(value.identity)) === digest(withoutHead(priorIdentity))) matches.push(candidate);
+      } catch { /* the fixed candidate below reports malformed evidence; unrelated receipts are ignored */ }
+    }
+    if (matches.length > 1) fail("successor recovery cross-head replay found ambiguous sealed receipts");
+  }
+  if (!fs.existsSync(priorPaths.receipt)) {
+    if (fs.existsSync(priorPaths.operationRoot)) fail("successor recovery cross-head replay prior receipt is missing");
+    return null;
+  }
+  if (bytesSha256(priorPaths.receipt) !== EP002_CROSS_HEAD_RECEIPT_FILE_SHA256)
+    fail("successor recovery cross-head replay prior receipt bytes differ");
+  const priorReceipt = readSuccessorReceipt(priorPaths.receipt, priorIdentity);
+  if (priorReceipt.receiptDigest !== EP002_CROSS_HEAD_RECEIPT_DIGEST || priorReceipt.planDigest !== EP002_CROSS_HEAD_PLAN_DIGEST ||
+      priorReceipt.recordDigest !== EP002_CROSS_HEAD_RECORD_DIGEST || priorReceipt.identity.head !== EP002_CROSS_HEAD_HANDOFF_HEAD)
+    fail("successor recovery cross-head replay prior receipt is not the sealed handoff");
+  if (digest(withoutHead(priorReceipt.identity)) !== digest(withoutHead(identity)))
+    fail("successor recovery cross-head replay non-head identity differs from the sealed handoff");
+
+  const predecessorRequest = {schemaVersion: 1, command: STALE_RESERVATION_RECOVERY_COMMAND, expectedHead: EP002_CROSS_HEAD_HANDOFF_HEAD,
+    episode: identity.predecessor.episode, jobId: identity.predecessor.jobId, expectedJobSha256: identity.predecessor.expectedJobSha256,
+    expectedReservationSha256: identity.predecessor.expectedReservationSha256, expectedLeaseSha256: identity.predecessor.expectedLeaseSha256};
+  const predecessorIdentity = requestIdentity(predecessorRequest, EP002_CROSS_HEAD_HANDOFF_HEAD), predecessorPaths = receiptPaths(root, predecessorIdentity);
+  if (predecessorPaths.token !== EP002_CROSS_HEAD_ARCHIVE_TOKEN || priorReceipt.predecessor?.archive !== safeRel(root, predecessorPaths.operationRoot))
+    fail("successor recovery cross-head replay predecessor archive identity differs");
+  const predecessorReceipt = readReplayReceipt(predecessorPaths.receipt, predecessorIdentity);
+  if (predecessorReceipt.receiptDigest !== EP002_CROSS_HEAD_PREDECESSOR_RECEIPT_DIGEST || predecessorReceipt.identity.head !== EP002_CROSS_HEAD_HANDOFF_HEAD ||
+      predecessorReceipt.original?.job?.proof?.sourceDrift !== true)
+    fail("successor recovery cross-head replay predecessor proof is not the sealed source-drift archive");
+  const archive = validateArchiveSet({root, identity: predecessorIdentity, paths: predecessorPaths, receipt: predecessorReceipt, requireComplete: true, allowLiveJob: true});
+  if (!archive.job || !archive.reservation) fail("successor recovery cross-head replay predecessor archive is incomplete");
+  const archivedJobDir = path.join(predecessorPaths.jobArchive), archivedJobFile = path.join(archivedJobDir, "job.json");
+  let archivedJob;
+  try { archivedJob = readJson(archivedJobFile); } catch { fail("successor recovery cross-head replay archived predecessor job is malformed"); }
+  const archivedAudio = path.join(archivedJobDir, "narration.mp3"), archivedScript = path.join(archivedJobDir, "script.md");
+  if (archivedJob.state?.productionProof?.sourceDrift !== true || !fs.existsSync(archivedAudio) || !fs.existsSync(archivedScript) ||
+      bytesSha256(archivedAudio) !== EP002_CROSS_HEAD_AUDIO_SHA256 || bytesSha256(archivedScript) !== EP002_CROSS_HEAD_SCRIPT_SHA256)
+    fail("successor recovery cross-head replay archived predecessor proof or payload differs");
+
+  const active = path.join(root, "production", "jobs", identity.successor.jobId), activeJobFile = path.join(active, "job.json"),
+    activeAudio = path.join(active, "narration.mp3"), activeScript = path.join(active, "script.md"), reservationDir = path.join(root, "production", "reservations", "EP002"),
+    inbox = path.join(root, "production", "inbox", identity.successor.jobId), bindingFile = path.join(root, "build", "intake", "current_input_binding.json");
+  if (!fs.existsSync(activeJobFile) || !fs.existsSync(activeAudio) || !fs.existsSync(activeScript)) fail("successor recovery cross-head replay active successor payload is incomplete");
+  let activeJob, binding;
+  try { activeJob = readJson(activeJobFile); } catch { fail("successor recovery cross-head replay active successor job is malformed"); }
+  if (activeJob.jobId !== EP002_SUCCESSOR_JOB_ID || String(activeJob.episode || "").toUpperCase() !== "EP002" || bytesSha256(activeAudio) !== EP002_CROSS_HEAD_AUDIO_SHA256 ||
+      bytesSha256(activeScript) !== EP002_CROSS_HEAD_SCRIPT_SHA256) fail("successor recovery cross-head replay active successor identity or payload differs");
+  if (fs.existsSync(path.join(active, ".supervisor-lease")) || fs.existsSync(reservationDir) || fs.existsSync(inbox))
+    fail("successor recovery cross-head replay partial state has an unexpected lease, reservation, or inbox");
+  if (!fs.existsSync(bindingFile) || bytesSha256(bindingFile) !== EP002_CROSS_HEAD_BINDING_SHA256) fail("successor recovery cross-head replay supported binding differs");
+  try { binding = readJson(bindingFile); } catch { fail("successor recovery cross-head replay supported binding is malformed"); }
+  if (binding.status !== "bound" || String(binding.episode || "").toUpperCase() !== "EP002" || binding.jobId !== EP002_SUCCESSOR_JOB_ID ||
+      binding.audio?.path !== "assets/TH_Converted.mp3" || binding.audio?.sha256 !== EP002_CROSS_HEAD_AUDIO_SHA256 || binding.audio?.source !== "narration.mp3" ||
+      binding.script?.path !== "scripts/EP002/script.md" || binding.script?.sha256 !== EP002_CROSS_HEAD_SCRIPT_SHA256 || binding.script?.source !== "script.md" ||
+      binding.reservation !== "production/reservations/EP002/reservation.json") fail("successor recovery cross-head replay supported binding fields differ");
+  return {priorHead: EP002_CROSS_HEAD_HANDOFF_HEAD, priorIdentity, priorPaths, priorReceipt, predecessorIdentity, predecessorPaths, predecessorReceipt,
+    priorBindingSha256: EP002_CROSS_HEAD_BINDING_SHA256, active: safeRel(root, active), archiveToken: predecessorPaths.token, receiptToken: priorPaths.token};
+}
+
+export function planStaleReservationSuccessor({root = process.cwd(), request, actor = process.env.PRODUCTION_AGENT || "", now = Date.now(), isProcessAlive = defaultAlive, authorityResolver = readTerminalRepairAuthority, delegationResolver = requireActiveBuildDelegation, gitHeadResolver = currentHead, gitLineageResolver = null} = {}) {
   successorRequest(request);
   const head = String(gitHeadResolver(root)).trim().toLowerCase(); if (head !== String(request.expectedHead).toLowerCase()) fail("successor recovery expectedHead does not match the exact current HEAD");
   const identity = successorIdentity(request, head), {delegation, authority} = authorityCheck({root, head, actor, authorityResolver, delegationResolver, episode: "EP002"});
-  const oldRequest = {schemaVersion: 1, command: STALE_RESERVATION_RECOVERY_COMMAND, expectedHead: head, episode: identity.predecessor.episode, jobId: identity.predecessor.jobId, expectedJobSha256: identity.predecessor.expectedJobSha256, expectedReservationSha256: identity.predecessor.expectedReservationSha256, expectedLeaseSha256: identity.predecessor.expectedLeaseSha256};
-  const oldPaths = receiptPaths(root, requestIdentity(oldRequest, head));
-  const oldReceipt = readReplayReceipt(oldPaths.receipt, requestIdentity(oldRequest, head));
+  const crossHead = inspectCrossHeadPartial({root, request, identity, head, authority, gitLineageResolver});
+  const oldHead = crossHead?.priorHead || head;
+  const oldRequest = {schemaVersion: 1, command: STALE_RESERVATION_RECOVERY_COMMAND, expectedHead: oldHead, episode: identity.predecessor.episode, jobId: identity.predecessor.jobId, expectedJobSha256: identity.predecessor.expectedJobSha256, expectedReservationSha256: identity.predecessor.expectedReservationSha256, expectedLeaseSha256: identity.predecessor.expectedLeaseSha256};
+  const oldPaths = crossHead?.predecessorPaths || receiptPaths(root, requestIdentity(oldRequest, oldHead));
+  const oldReceipt = crossHead?.predecessorReceipt || readReplayReceipt(oldPaths.receipt, requestIdentity(oldRequest, oldHead));
   let predecessor;
-  if (oldReceipt && fs.existsSync(oldPaths.jobArchive) && fs.existsSync(oldPaths.reservationArchive)) predecessor = {sourceDigests: {job: identity.predecessor.expectedJobSha256, reservation: identity.predecessor.expectedReservationSha256, lease: identity.predecessor.expectedLeaseSha256}};
-  else predecessor = sourceState({root, identity: requestIdentity(oldRequest, head), isProcessAlive, now: typeof now === "function" ? now() : now, policy: policyFor(root).policy, allowedStatuses: ["blocked-infrastructure", "repair-required"], allowMixedRepair: true});
+  if (crossHead) predecessor = {sourceDigests: {job: identity.predecessor.expectedJobSha256, reservation: identity.predecessor.expectedReservationSha256, lease: identity.predecessor.expectedLeaseSha256}};
+  else if (oldReceipt && fs.existsSync(oldPaths.jobArchive) && fs.existsSync(oldPaths.reservationArchive)) predecessor = {sourceDigests: {job: identity.predecessor.expectedJobSha256, reservation: identity.predecessor.expectedReservationSha256, lease: identity.predecessor.expectedLeaseSha256}};
+  else predecessor = sourceState({root, identity: requestIdentity(oldRequest, oldHead), isProcessAlive, now: typeof now === "function" ? now() : now, policy: policyFor(root).policy, allowedStatuses: ["blocked-infrastructure", "repair-required"], allowMixedRepair: true});
   const profileCheck = validateProfilePackReceipt(root); if (!profileCheck.ok) fail(`successor recovery requires a valid initialized ProfilePack: ${profileCheck.errors.join("; ")}`);
   const profilePath = path.join(root, "production", "CHANNEL_PROFILE.md"); if (!fs.existsSync(profilePath)) fail("successor recovery requires the channel profile");
   const profile = {path: "production/CHANNEL_PROFILE.md", sha256: bytesSha256(profilePath), channel: profileCheck.receipt.channelName};
   const input = sourceInput(identity), recordDigest = successorRecordDigest(identity, predecessor, profile), paths = successorPaths(root, identity), existing = readSuccessorReceipt(paths.receipt, identity);
-  if (existing) return {schemaVersion: 1, kind: "stale-reservation-successor-plan", status: "replay", identity, recordDigest, planDigest: existing.planDigest || null, paths: {receipt: safeRel(root, paths.receipt), completion: safeRel(root, paths.completion)}, receipt: existing, authority: {delegationId: delegation.delegationId, gateCommit: authority.commit}};
-  const core = {schemaVersion: 1, kind: "stale-reservation-successor-plan", identity, predecessor: {digests: predecessor.sourceDigests}, successor: {input, profile}, recordDigest, authority: {delegationId: delegation.delegationId, gateCommit: authority.commit}};
+  if (existing) return {schemaVersion: 1, kind: "stale-reservation-successor-plan", status: "replay", identity, recordDigest, planDigest: existing.planDigest || null, paths: {receipt: safeRel(root, paths.receipt), completion: safeRel(root, paths.completion)}, receipt: existing, authority: {delegationId: delegation.delegationId, gateCommit: authority.commit}, ...(crossHead ? {crossHead: {priorHead: crossHead.priorHead, priorReceiptToken: crossHead.receiptToken, priorReceiptSha256: EP002_CROSS_HEAD_RECEIPT_FILE_SHA256, priorReceiptDigest: crossHead.priorReceipt.receiptDigest, priorArchiveToken: crossHead.archiveToken, priorPredecessorReceiptDigest: crossHead.predecessorReceipt.receiptDigest, priorPlanDigest: crossHead.priorReceipt.planDigest, priorRecordDigest: crossHead.priorReceipt.recordDigest, priorBindingSha256: crossHead.priorBindingSha256}} : {})};
+  const core = {schemaVersion: 1, kind: "stale-reservation-successor-plan", identity, predecessor: {digests: predecessor.sourceDigests}, successor: {input, profile}, recordDigest, authority: {delegationId: delegation.delegationId, gateCommit: authority.commit}, ...(crossHead ? {crossHead: {priorHead: crossHead.priorHead, priorReceiptToken: crossHead.receiptToken, priorReceiptSha256: EP002_CROSS_HEAD_RECEIPT_FILE_SHA256, priorReceiptDigest: crossHead.priorReceipt.receiptDigest, priorArchiveToken: crossHead.archiveToken, priorPredecessorReceiptDigest: crossHead.predecessorReceipt.receiptDigest, priorPlanDigest: crossHead.priorReceipt.planDigest, priorRecordDigest: crossHead.priorReceipt.recordDigest, priorBindingSha256: crossHead.priorBindingSha256}} : {})};
   const planDigest = digest(core);
   return {...core, status: "ready", planDigest, paths: {receipt: safeRel(root, paths.receipt), operationRoot: safeRel(root, paths.operationRoot)}, sideEffects: ["preserve predecessor immutable recovery receipt and archives", "publish one exact successor inbox job", "claim successor and acquire its fenced lease", "create exact successor reservation and intake binding", "never execute provider or production stages"]};
 }
 
-export function commitStaleReservationSuccessor({root = process.cwd(), request, actor = process.env.PRODUCTION_AGENT || "", now = Date.now(), isProcessAlive = defaultAlive, authorityResolver = readTerminalRepairAuthority, delegationResolver = requireActiveBuildDelegation, gitHeadResolver = currentHead, lockTimeoutMs = 1500, _afterArchive = null} = {}) {
+export function commitStaleReservationSuccessor({root = process.cwd(), request, actor = process.env.PRODUCTION_AGENT || "", now = Date.now(), isProcessAlive = defaultAlive, authorityResolver = readTerminalRepairAuthority, delegationResolver = requireActiveBuildDelegation, gitHeadResolver = currentHead, gitLineageResolver = null, lockTimeoutMs = 1500, _afterArchive = null} = {}) {
   successorRequest(request, {requireDigests: true});
   const head = String(gitHeadResolver(root)).trim().toLowerCase(); if (head !== String(request.expectedHead).toLowerCase()) fail("successor recovery expectedHead does not match the exact current HEAD");
-  const identity = successorIdentity(request, head), paths = successorPaths(root, identity), plan = planStaleReservationSuccessor({root, request, actor, now, isProcessAlive, authorityResolver, delegationResolver, gitHeadResolver});
+  const identity = successorIdentity(request, head), paths = successorPaths(root, identity), plan = planStaleReservationSuccessor({root, request, actor, now, isProcessAlive, authorityResolver, delegationResolver, gitHeadResolver, gitLineageResolver});
   if (String(request.expectedPlanDigest).toLowerCase() !== String(plan.planDigest || "").toLowerCase()) fail("successor recovery plan digest does not match the exact planned record");
   if (String(request.expectedRecordDigest).toLowerCase() !== String(plan.recordDigest).toLowerCase()) fail("successor recovery record digest does not match the exact predecessor/input record");
   const {delegation, authority} = authorityCheck({root, head, actor, authorityResolver, delegationResolver, episode: "EP002"}), policy = policyFor(root).policy;
-  const predecessorIdentity = requestIdentity({schemaVersion: 1, command: STALE_RESERVATION_RECOVERY_COMMAND, expectedHead: head, episode: identity.predecessor.episode, jobId: identity.predecessor.jobId, expectedJobSha256: identity.predecessor.expectedJobSha256, expectedReservationSha256: identity.predecessor.expectedReservationSha256, expectedLeaseSha256: identity.predecessor.expectedLeaseSha256}, head);
+  const crossHead = plan.crossHead || null;
+  const predecessorHead = crossHead?.priorHead || head;
+  const predecessorIdentity = requestIdentity({schemaVersion: 1, command: STALE_RESERVATION_RECOVERY_COMMAND, expectedHead: predecessorHead, episode: identity.predecessor.episode, jobId: identity.predecessor.jobId, expectedJobSha256: identity.predecessor.expectedJobSha256, expectedReservationSha256: identity.predecessor.expectedReservationSha256, expectedLeaseSha256: identity.predecessor.expectedLeaseSha256}, predecessorHead);
   const supervisor = new AutopilotSupervisor({root, now: typeof now === "function" ? now : () => now, isProcessAlive, executor: {}, reasoningAdapter: {}, instanceId: `successor-recovery-${paths.token.slice(0, 12)}`});
   const guarded = supervisor.withLeaseGuard(path.join(root, "production", "jobs", predecessorIdentity.jobId), () => {
     const replay = readSuccessorReceipt(paths.receipt, identity);
@@ -424,8 +544,14 @@ export function commitStaleReservationSuccessor({root = process.cwd(), request, 
     }
     let predecessor;
     const predecessorDir = path.join(root, "production", "jobs", predecessorIdentity.jobId), oldPaths = receiptPaths(root, predecessorIdentity), successorActiveTarget = path.join(root, "production", "jobs", identity.successor.jobId);
-    const replayActive = Boolean(replay && fs.existsSync(successorActiveTarget));
-    if (replayActive) predecessor = {sourceDigests: {job: identity.predecessor.expectedJobSha256, reservation: identity.predecessor.expectedReservationSha256, lease: identity.predecessor.expectedLeaseSha256}};
+    const replayActive = Boolean((replay || crossHead) && fs.existsSync(successorActiveTarget));
+    if (crossHead) {
+      // Recheck the complete cross-head entry condition inside the single-writer guard.  The
+      // read-only plan is not operational authority and may have raced a local state change.
+      const checked = inspectCrossHeadPartial({root, request, identity, head, authority, gitLineageResolver});
+      if (!checked) fail("successor recovery cross-head replay evidence is no longer available");
+      predecessor = {sourceDigests: {job: identity.predecessor.expectedJobSha256, reservation: identity.predecessor.expectedReservationSha256, lease: identity.predecessor.expectedLeaseSha256}, jobDir: predecessorDir, reservationDir: path.join(root, "production", "reservations", "EP002")};
+    } else if (replayActive) predecessor = {sourceDigests: {job: identity.predecessor.expectedJobSha256, reservation: identity.predecessor.expectedReservationSha256, lease: identity.predecessor.expectedLeaseSha256}};
     else if (fs.existsSync(predecessorDir)) predecessor = sourceState({root, identity: predecessorIdentity, isProcessAlive, now: typeof now === "function" ? now : () => now, policy, allowedStatuses: ["blocked-infrastructure", "repair-required"], allowMixedRepair: true});
     else if (fs.existsSync(oldPaths.jobArchive) && fs.existsSync(oldPaths.reservationArchive)) predecessor = {sourceDigests: {job: identity.predecessor.expectedJobSha256, reservation: identity.predecessor.expectedReservationSha256, lease: identity.predecessor.expectedLeaseSha256}, jobDir: predecessorDir, reservationDir: path.join(root, "production", "reservations", "EP002")};
     else fail("successor recovery predecessor is missing without its immutable stale-recovery archive");
