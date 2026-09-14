@@ -56,6 +56,70 @@ docs-only or missing-checkout description supplied from another environment.
   that no Git metadata or implementation exists is stale for this checkout. Reconcile the live
   filesystem and Git state before accepting such a report.
 
+## HANDOFF TRANSPORT ASSUMPTIONS (MUST TRAVEL WITH THE SUMMARY)
+
+These assumptions are part of the handoff payload, not optional commentary:
+
+- The handoff summary is authoritative because the receiving Astra environment does not mount
+  the full Windows checkout or the user's `C:` drive. It must not claim to have inspected local
+  files, processes, leases, credentials, or media that are not included in this payload.
+- `b5ddb9e30ebe20ac0715b04680f99500b6e58702` supersedes the older `0667ae6` checkpoint. It is
+  the commit that added this handoff update; the receiving agent must resolve the final pickup
+  SHA with `git rev-parse HEAD` if a checkout becomes available.
+- Astra is the receiving architecture/build agent and may execute only within the authority
+  rules recorded in `AGENTS.md`, `CONTINUE_HERE.md`, this handoff, and the exact evidence listed
+  below. It is the decision-maker; Codex/Luna workers must not invent or broaden authority.
+- The receiving agent must treat all unverified local facts as `unknown`, preserve fail-closed
+  boundaries, and request a fresh live reconciliation when a filesystem-backed action is needed.
+  A summary, model catalog, credential, or old render is not proof of current qualification.
+- This handoff intentionally carries the current work performed so far: branch/HEAD lineage,
+  route-selector and dispatch changes, branch-cleanup evidence, Astra decisions, protected-
+  validation result, EP002 lifecycle boundary, worktree condition, tests, and the next safe
+  actions. Do not discard those details during context compaction or replace them with a shorter
+  generic project description.
+
+## SELF-CONTAINED CURRENT CONTEXT FOR ASTRA
+
+Use this section when the receiving environment cannot read the repository. It is a bounded
+status capsule, not permission to mutate state:
+
+- **Product:** Wassup Doc / Grocery Verdict Build-1, a reusable autonomous video-agent pipeline
+  intended to drive intake and S01-S30 across episodes, projects, profiles and channels.
+- **Current authority:** Agent.Space Astra (`gpt-6-astra`) is the sole architecture and
+  important-decision authority for this Build-1 effort. Native/local Sol and legacy external Sol
+  orders are not authorities. Luna/Luna-xhigh are execution-only and must use isolated,
+  path-owned work when delegated.
+- **Integrated source work:** the local-luna/OmniRoute/direct-provider worker selector and the
+  bounded production-worker dispatch boundary are source-tested. Direct-provider provenance is
+  normalized. These changes do not by themselves qualify a provider or authorize episode-data
+  transmission.
+- **Astra direct-Gemini decision:** the read-only static-preparation record authorizes no canary
+  and has `routeAdmission=false`; no runtime wiring or episode transmission occurred. Its exact
+  evidence is `build/runtime/maintenance/astra_direct_gemini_static_preparation_20260914.json`.
+- **Protected validation:** exact-head critical validation for
+  `f52e2095eba4f131b29eab2b2c72d5b773ac9c21` produced 60/61 passes, with one bounded
+  `test_windows_autopilot_startup.mjs` timeout. The recorded classification is host
+  PowerShell/Task Scheduler execution; no source mutation or protected-byte drift was observed.
+  Preserve the fail-closed gate. Evidence:
+  `build/runtime/maintenance/protected_validation_failure_f52e209_20260914.json`.
+- **EP002:** the user's admitted script/audio pair is hash-bound (script SHA256
+  `7b2166f33e878cdcd142a4f794b4082db0320b324c99d4d160fd531754c7044a`; audio SHA256
+  `78a03e4fb828bbef1487d16fb9b7f3e32ea5d127a817b0a4504cb0ba39d59b43`). The prior lifecycle
+  stopped fail-closed at S04 because its proof was created under a different engine. There is
+  no current EP002 S05-S30 evidence; do not substitute synthetic fixtures or hand-edit state.
+- **Branch maintenance:** safely merged, unowned local branches were deleted individually and
+  recorded in `build/runtime/maintenance/branch_cleanup_inventory_20260914.json`. Uncertain
+  branches/worktrees remain intentionally retained.
+- **Current operating point:** the Build-1 work was paused for handoff. The working tree contains
+  pre-existing runtime/state/evidence and temporary files. No broad cleanup, reset, or push is
+  authorized. On resume, reconcile live owners/checkpoints/leases first, then run the mandatory
+  startup sequence and obtain any needed Astra work order before dispatch.
+- **Immediate next safe actions:** (1) resolve the host PowerShell/Task Scheduler startup issue
+  and rerun protected validation at the exact committed head; (2) review the supported,
+  ownership-safe EP002 stale-reservation recovery path; (3) only after exact-head evidence and
+  re-pin, create the one fresh atomic EP002 inbox lifecycle; (4) continue the smallest proven
+  S01-S30 frontier. Do not use a provider outage or missing C: drive as a reason to weaken gates.
+
 The sections below are **historical snapshots** retained for provenance. They must not be treated as the current branch, runtime position or next command; live state and the canonical files decide those.
 
 ## HISTORICAL RELEASE-CANDIDATE STATE (pre-Build-1 integration)
