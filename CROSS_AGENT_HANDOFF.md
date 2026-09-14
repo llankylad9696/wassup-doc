@@ -63,9 +63,10 @@ These assumptions are part of the handoff payload, not optional commentary:
 - The handoff summary is authoritative because the receiving Astra environment does not mount
   the full Windows checkout or the user's `C:` drive. It must not claim to have inspected local
   files, processes, leases, credentials, or media that are not included in this payload.
-- `b5ddb9e30ebe20ac0715b04680f99500b6e58702` supersedes the older `0667ae6` checkpoint. It is
-  the commit that added this handoff update; the receiving agent must resolve the final pickup
-  SHA with `git rev-parse HEAD` if a checkout becomes available.
+- `b5ddb9e30ebe20ac0715b04680f99500b6e58702` supersedes the older `0667ae6` checkpoint. The
+  self-contained handoff expansion is committed at `22a28048727863b54d661a2393e2e5d8ef0b0a0f`
+  and supersedes both; the receiving agent must resolve the final pickup SHA with
+  `git rev-parse HEAD` if a checkout becomes available.
 - Astra is the receiving architecture/build agent and may execute only within the authority
   rules recorded in `AGENTS.md`, `CONTINUE_HERE.md`, this handoff, and the exact evidence listed
   below. It is the decision-maker; Codex/Luna workers must not invent or broaden authority.
