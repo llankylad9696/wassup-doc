@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "kind": "agent-space-astra-direct-gemini-static-preparation",
+  "authority": "Agent.Space Astra",
+  "authorityRequestId": "resp_0f15cdfcf17baf23016aa81a35032487d09df4ee69aa96516b",
+  "exactHead": "f52e2095eba4f131b29eab2b2c72d5b773ac9c21",
+  "decision": "authorize_read_only_static_preparation",
+  "routeAdmission": false,
+  "candidateClass": "direct_provider_key_adapter",
+  "candidate": {
+    "provider": "gemini",
+    "model": "gemini-3.5-flash-lite",
+    "redactedKeyBucket": "bucket:a95caaa883281b67709f7120",
+    "keyName": "GEMINI_API_KEY",
+    "selectionBasis": "first current live key record; secret value never persisted or printed"
+  },
+  "adapter": {
+    "module": "build/tools/lib/llm_client.mjs",
+    "endpointTemplate": "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+    "routeScope": "project-model-endpoint",
+    "sourceHash": "df2b31e29278f3d8bf9abbb9326c85e5fc55cb2a",
+    "modelMapping": "build/config/llm_routing.json tasks{} -> gemini-3.5-flash-lite",
+    "taskAllowlist": [
+      "narration-review",
+      "owned-library-review",
+      "media-review",
+      "music-review",
+      "sfx-review",
+      "temporal-frame-verdict-review"
+    ]
+  },
+  "evidence": {
+    "keyInventory": "build/runtime/maintenance/gemini_key_capabilities.json",
+    "keyInventoryHash": "72a7cba90d7884ff7e1ea69eecfd05256e866552",
+    "keyInventoryRecordedAt": "2026-09-13T23:58:24.084Z",
+    "liveKeyCount": 19,
+    "currentExpiryOrRotationEvidence": false,
+    "currentTransmissionAuthority": false,
+    "s06EpisodeArtifactTaskQualification": false,
+    "qualificationFingerprint": null,
+    "qualificationReceipt": null,
+    "notes": [
+      "The existing Gemini inventory proves only prior per-key generateContent probes; it does not prove current production route qualification.",
+      "The current S06 Build-1 bridge requires an Astra-authorized episode-artifact worker and has no direct Gemini episode-artifact task contract.",
+      "A live key count cannot be promoted to a production candidate without endpoint, authority, expiry, task-contract and redacted telemetry evidence."
+    ]
+  },
+  "canarySpecification": {
+    "authorized": false,
+    "maxRequests": 0,
+    "maxDurationSeconds": 0,
+    "mutations": "none",
+    "telemetry": "If later authorized, persist only request correlation id, provider/model, redacted key bucket, endpoint template, elapsed time, response classification and provider/network counts."
+  },
+  "nextGate": "Obtain a separate explicit bounded-canary authorization and a task-specific direct-provider contract; keep production admission closed and run exact-head protected validation before any runtime wiring or EP002 successor.",
+  "sourceHashes": {
+    "build/config/llm_routing.json": "defbe65882588c6935ede26dc95b311dc59fe3b7",
+    "build/config/provider_registry.json": "6de62d68d296fafb3ab5042aa3f733307aa65914"
+  }
+}

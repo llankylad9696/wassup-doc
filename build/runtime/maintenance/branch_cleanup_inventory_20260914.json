@@ -1,0 +1,3255 @@
+{
+  "schemaVersion": 1,
+  "kind": "build1-branch-cleanup-inventory",
+  "generatedAt": "2026-09-14T16:04:47.504Z",
+  "root": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc-Build1-integrator",
+  "branch": "Build-1",
+  "head": "f52e2095eba4f131b29eab2b2c72d5b773ac9c21",
+  "policy": "retain all branches/worktrees unless individually proven merged, unattached, unreferenced, and not the sole locator for evidence; no broad prune",
+  "counts": {
+    "branches": 320,
+    "mergedIntoBuild1": 145,
+    "attachedBranches": 175,
+    "mergedUnattached": 46
+  },
+  "rows": [
+    {
+      "name": "Build-1",
+      "sha": "f52e2095eba4f131b29eab2b2c72d5b773ac9c21",
+      "committedAt": "2026-09-14T16:35:40+02:00",
+      "subject": "Add-bounded-production-worker-dispatch-boundary",
+      "current": true,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-integrator"
+    },
+    {
+      "name": "astra/ep901-fixture-849-v2",
+      "sha": "d7ee8de20396bbe7e00582d82f71227486f2f48b",
+      "committedAt": "2026-09-05T23:45:18+02:00",
+      "subject": "fix(qualification): expand EP901 fixture capacity",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-astra-ep901-849-v2"
+    },
+    {
+      "name": "automation/s27-contrast-safe-28b",
+      "sha": "a529daa21741b29fb94d2018d3316e85419cfa23",
+      "committedAt": "2026-09-08T06:45:28+02:00",
+      "subject": "Audit S27 interlude contrast coverage",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-auto-s27-contrast-safe-28b"
+    },
+    {
+      "name": "codex/asset-reference-preflight-20260911",
+      "sha": "d7c2513b4754ce3801789145a34220b1d532237d",
+      "committedAt": "2026-09-11T03:27:40+02:00",
+      "subject": "fix(render): preflight recursive staged asset references",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/astra",
+      "sha": "08d30063933de1835b053b66d5a7d062602b3062",
+      "committedAt": "2026-08-28T10:39:28+02:00",
+      "subject": "test(s15): keep scoped preflight fixture episode-neutral",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc"
+    },
+    {
+      "name": "codex/build1-operator-ui-temp-v1",
+      "sha": "96b90efd72243eb1d4f8f38a28ec11ab5e26025c",
+      "committedAt": "2026-09-10T21:30:39+02:00",
+      "subject": "test(operator): use portable temporary directory",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/build1-scenario-guard-v1",
+      "sha": "7129563b341f5525eb055ef10c8b999f930c49c1",
+      "committedAt": "2026-09-10T21:14:43+02:00",
+      "subject": "fix-build1-scenario-media-contract-guard",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/docs-skills-current-form",
+      "sha": "c3ce297bf523b2a206c21242d0835bb31816e509",
+      "committedAt": "2026-09-12T01:08:26+02:00",
+      "subject": "docs: add Build-1 agent workflow overlay",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/ep002-live-cursor-projection",
+      "sha": "6a7fdf8825621e9ecad52d331e197c037543c9cf",
+      "committedAt": "2026-08-22T17:34:33+02:00",
+      "subject": "fix(supervisor): resume materialized frontier after wrapper",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/ep002-profile-v3",
+      "sha": "7ec1147c435bf4be002628d50051f966771944a0",
+      "committedAt": "2026-09-09T23:19:43Z",
+      "subject": "signal(build): terminal EP901 qualification event gha-34416336877-1-ep901",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/.codex/worktrees/wassup-doc-ep002-profile-v3"
+    },
+    {
+      "name": "codex/ep002-proof-prep-8f574",
+      "sha": "8f574817ea8fd2d3c680836f53099aade863c524",
+      "committedAt": "2026-09-10T02:29:35+02:00",
+      "subject": "Merge remote-tracking branch 'origin/Build-1' into Build-1",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-ep002-proof-prep-8f574"
+    },
+    {
+      "name": "codex/ep902-cereal-still-test",
+      "sha": "17ae45c1d336e2fa23b111cea65b85534ba81d00",
+      "committedAt": "2026-09-10T23:44:10+02:00",
+      "subject": "fix(qualification): add truthful cereal-box still fixture",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/ep902-fixture-repair-v2",
+      "sha": "7c24e68faebbac49eaadf243106089c9aeb02e74",
+      "committedAt": "2026-09-10T16:28:25+02:00",
+      "subject": "test: bind fresh history fixture review pack",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/ep902-fixture-repair-v3",
+      "sha": "7c24e68faebbac49eaadf243106089c9aeb02e74",
+      "committedAt": "2026-09-10T16:28:25+02:00",
+      "subject": "test: bind fresh history fixture review pack",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/ep902-pacing-reauthor-proposal",
+      "sha": "91ca621b43e21ce6153617484b23c9467bcf917c",
+      "committedAt": "2026-09-11T03:25:33+02:00",
+      "subject": "docs(build1): bound EP902 pacing reauthor proposal",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/ep902-restart-proof-20260911",
+      "sha": "fc9e8c597a7fbf9f706293fdfff3994c55551365",
+      "committedAt": "2026-09-11T01:40:56+02:00",
+      "subject": "Merge remote-tracking branch 'origin/Build-1' into Build-1",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/ep902-restart-proof-clean-20260911",
+      "sha": "fc9e8c597a7fbf9f706293fdfff3994c55551365",
+      "committedAt": "2026-09-11T01:40:56+02:00",
+      "subject": "Merge remote-tracking branch 'origin/Build-1' into Build-1",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/ep902-s15-qualification-repair",
+      "sha": "4fe26789e8e76db3a9ba07b6d21fea4731b5633c",
+      "committedAt": "2026-09-11T13:19:22+02:00",
+      "subject": "test: allow reserved EP902 fixture regression",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/ep902-s18-repair-20260911",
+      "sha": "7282eff0293cdc1f9a47225933408013c100f5cd",
+      "committedAt": "2026-09-11T02:31:57+02:00",
+      "subject": "fix(render): isolate framing backdrop tracks",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/ep902-s22-intent-supply-repair",
+      "sha": "b2e30e73b5754db8ef7658eed7d8decc02c6352d",
+      "committedAt": "2026-09-11T16:55:36+02:00",
+      "subject": "fix(qualification): bind EP902 editorial action intent",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/ep902-s24-producer-fix-20260911",
+      "sha": "1e450b8c4313cc070a35a90c464eb38028d6f223",
+      "committedAt": "2026-09-11T00:37:12+02:00",
+      "subject": "fix(render): isolate framing backdrop tracks",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/ep902-test9",
+      "sha": "69a927dda910af0261bd40ff48cf5284a8d72d3b",
+      "committedAt": "2026-09-10T15:19:24+02:00",
+      "subject": "test: bind fresh history fixture review pack",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/ep903-fixture-review-pack",
+      "sha": "a1553747e9826591ced42b29f5722e22002b7fd2",
+      "committedAt": "2026-09-11T00:29:21+02:00",
+      "subject": "test(build1): add existing EP903 fixture media rows",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/ep903-fresh-replay",
+      "sha": "6bdca85f9bae41027d1b6ad3891edc3095656585",
+      "committedAt": "2026-09-11T00:57:24+02:00",
+      "subject": "test(build1): bind EP903 materialization review frontier",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/ep903-fresh2-replay",
+      "sha": "6bdca85f9bae41027d1b6ad3891edc3095656585",
+      "committedAt": "2026-09-11T00:57:24+02:00",
+      "subject": "test(build1): bind EP903 materialization review frontier",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/ep903-semantic-pack-20260911",
+      "sha": "767bca548cc3308fdbfff10356258c33e685608f",
+      "committedAt": "2026-09-11T20:49:29+02:00",
+      "subject": "test: bind scoring regression to current review contract",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/ep903-semantic-pack2-20260911",
+      "sha": "767bca548cc3308fdbfff10356258c33e685608f",
+      "committedAt": "2026-09-11T20:49:29+02:00",
+      "subject": "test: bind scoring regression to current review contract",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/ep904-restart-packet",
+      "sha": "fc9e8c597a7fbf9f706293fdfff3994c55551365",
+      "committedAt": "2026-09-11T01:40:56+02:00",
+      "subject": "Merge remote-tracking branch 'origin/Build-1' into Build-1",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/ep904-reviewpack-20260911",
+      "sha": "f219cd83379a60a91a0aa8f977ef5a0ce8b8aed3",
+      "committedAt": "2026-09-11T00:18:21+02:00",
+      "subject": "test(build1): bind EP904 fixture review pack",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/ep904-semantic-pack-v2",
+      "sha": "ec2184e7c21fa0c75fa2c3fef642735c04247700",
+      "committedAt": "2026-09-12T01:12:47+02:00",
+      "subject": "docs: refresh Build-1 current status and Astra boundary",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/AppData/Local/Temp/ep904-semantic-pack-v2"
+    },
+    {
+      "name": "codex/ep904-ui-host-start",
+      "sha": "f2c404b5a5b78a77bff3e6bfae516a3262f6fe26",
+      "committedAt": "2026-09-12T01:41:46+02:00",
+      "subject": "fix: bind qualification fault env per package run",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/AppData/Local/Temp/ep904-ui-host-start"
+    },
+    {
+      "name": "codex/ep905-fault-concurrency-20260911",
+      "sha": "3dacdd750d4c5c02fa0cc6938071eda9214753b1",
+      "committedAt": "2026-09-11T02:14:39+02:00",
+      "subject": "fix(build1): bind EP905 packet to isolated HEAD",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/future-fixture-pack-lane-20260911",
+      "sha": "9a182cfc62900fccea5a73e1b22a50d0b7b94fc4",
+      "committedAt": "2026-09-11T19:14:37+02:00",
+      "subject": "refresh_fixture_review_packs",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/harden-autonomous-video-agent",
+      "sha": "eb7275dd4e2afe99bcb67d26197615ddc51fea64",
+      "committedAt": "2026-08-19T17:51:05+02:00",
+      "subject": "fix(s15): add bounded action-source repair",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/host-start-acceptance-prep-v1",
+      "sha": "8f574817ea8fd2d3c680836f53099aade863c524",
+      "committedAt": "2026-09-10T02:29:35+02:00",
+      "subject": "Merge remote-tracking branch 'origin/Build-1' into Build-1",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/host-start-diagnosis-20260911",
+      "sha": "e5c823ecdf54da58afe9d0d04668f1c10762058c",
+      "committedAt": "2026-09-11T12:19:01+02:00",
+      "subject": "Merge remote-tracking branch 'origin/Build-1' into Build-1",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/legacy-s15-provenance",
+      "sha": "91e16d27ec92bb19215f8b7d8201346f86fb77c3",
+      "committedAt": "2026-08-20T21:34:42+02:00",
+      "subject": "fix: authorize legacy S15 provenance recovery",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/local-luna-route-owner",
+      "sha": "1cabf1b41ff271def072ee8e70be94c2006efbbc",
+      "committedAt": "2026-09-14T16:19:03+02:00",
+      "subject": "Normalize_direct_provider_provenance",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-local-luna-route-owner"
+    },
+    {
+      "name": "codex/local-vision-qualification",
+      "sha": "8b23488ca63e7a938524d17deb4bf0a4a6a9fe8b",
+      "committedAt": "2026-08-22T20:28:04+02:00",
+      "subject": "feat: add qualification-only local vision lane",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/luna-deficiency-successor",
+      "sha": "9a270f2781f89399a3c0b677507719a4b9ec0baf",
+      "committedAt": "2026-08-24T15:22:16+02:00",
+      "subject": "Close S15 resolved provenance and egress checks",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/luna-ep002-supervisor-precedence",
+      "sha": "eb08ed1a72c311f717536c1cc0d7b0dab7bf62cd",
+      "committedAt": "2026-08-22T15:40:40+02:00",
+      "subject": "fix(supervisor): prefer exact source review continuation",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/luna-free-image-qualification",
+      "sha": "04df35350ed9c96f312c18cf0b955fa212aee1e9",
+      "committedAt": "2026-08-24T01:13:34+02:00",
+      "subject": "test free image lane qualification gating",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/luna-free-image-qualification"
+    },
+    {
+      "name": "codex/luna-free-lane-registry-update",
+      "sha": "c2d5d243065aca15b1c3f74c096d1a5b4e4f3e0e",
+      "committedAt": "2026-08-24T02:04:50+02:00",
+      "subject": "docs: refresh official free-lane inventory examples",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/luna-route-provenance-qualification",
+      "sha": "00d85cdd0e567f9ea59c12d5b3bd1814e0656a35",
+      "committedAt": "2026-08-24T02:11:13+02:00",
+      "subject": "persist redacted qualification route provenance",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/luna-s15-recovery-generation",
+      "sha": "520c2904c7d823f8e191cb3c48c4c3e8edff8c77",
+      "committedAt": "2026-08-23T09:48:44+02:00",
+      "subject": "fix(s15): add exact recovery continuation producer",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/luna-s15-stale-successor-rebind",
+      "sha": "58dc1656f710c8b7743187750bff283013394ecd",
+      "committedAt": "2026-08-24T01:13:51+02:00",
+      "subject": "fix S15 stale successor DAG rebind",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/luna-s15-supervisor-activation",
+      "sha": "1395bd2efec1c40d0c9b09baafbb54241248e2da",
+      "committedAt": "2026-08-23T10:01:05+02:00",
+      "subject": "fix(s15): activate exact recovery continuation",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/luna-s15-typed-frontier-coverage",
+      "sha": "d183ef4f3895c016858bd2684be96654113034ca",
+      "committedAt": "2026-08-24T01:47:37+02:00",
+      "subject": "fix downstream S15 successor projection binding",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/luna-temporal-frame-qualification",
+      "sha": "8128c347c3d9b193f88b6af8c3557b9f55888940",
+      "committedAt": "2026-08-23T15:54:32+02:00",
+      "subject": "fix: rebind exact S15 cursor boundary",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/luna-temporal-frame-qualification"
+    },
+    {
+      "name": "codex/overnight-p1-repairs",
+      "sha": "08d30063933de1835b053b66d5a7d062602b3062",
+      "committedAt": "2026-08-28T10:39:28+02:00",
+      "subject": "test(s15): keep scoped preflight fixture episode-neutral",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [
+          "BUILD1_GOAL.md",
+          "BUILD1_LEDGER.md",
+          "BUILD1_STATE.json",
+          "FINAL_STATUS.json",
+          "HANDOVER_README.md",
+          "INTEGRATION_NOTES.md",
+          "S15_S30_VERIFICATION.md"
+        ],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/phase1-anchor-intent",
+      "sha": "9602b7048329f89713723ccce9d05b30b9d48850",
+      "committedAt": "2026-09-04T16:19:36+02:00",
+      "subject": "fix(media-plan): preserve ordered visual anchors",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-anchor-intent-fix"
+    },
+    {
+      "name": "codex/phase1-terminal-packet-20260911",
+      "sha": "fc9e8c597a7fbf9f706293fdfff3994c55551365",
+      "committedAt": "2026-09-11T01:40:56+02:00",
+      "subject": "Merge remote-tracking branch 'origin/Build-1' into Build-1",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/phase35-output-contract-fixture-v1",
+      "sha": "45b868c820a534979205873f30666fa27935910d",
+      "committedAt": "2026-09-10T10:44:00+02:00",
+      "subject": "test(build1): honor workflow output contracts in phase35 fixture",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/policy-consistency-20260911",
+      "sha": "38243caf14e551ac795ffea069ea5f86050feb13",
+      "committedAt": "2026-09-11T13:03:14+02:00",
+      "subject": "policy: align temporary internal Sol planning exception",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/poster-path-fix-20260911",
+      "sha": "c9ffc90f0776a18ba8bb07ba064fef1b7387bd11",
+      "committedAt": "2026-09-11T01:16:45+02:00",
+      "subject": "fix(render): place framing posters under shared assets",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/pre-reconcile-db629b8",
+      "sha": "db629b8e7458f6b8a0427ccf0d6a9a8530542b8c",
+      "committedAt": "2026-09-02T12:55:10+02:00",
+      "subject": "feat(build): orchestrate Phase1 qualification",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/prime-blueprint-hygiene",
+      "sha": "b1c2688ac13ea0e810961483d8fac5188072a0e5",
+      "committedAt": "2026-09-03T12:22:25+02:00",
+      "subject": "fix(portability): data-drive operator canary copy",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/prime-canary-internal-progress",
+      "sha": "8960d5db666547d1a8f59fd4aa31992b537d388c",
+      "committedAt": "2026-09-04T15:49:08+02:00",
+      "subject": "fix(build1): carry review gaps across S12 refresh",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-canary-progress-fix"
+    },
+    {
+      "name": "codex/prime-context-drift-fix",
+      "sha": "6983f1c83d90ea7db5ea135eda3d74610f4b3dc5",
+      "committedAt": "2026-09-03T14:07:42+02:00",
+      "subject": "fix(portability): keep production proof project-neutral",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/prime-fallback-provider-fix",
+      "sha": "ed4e941de22feea47511a8747197130102ea7f58",
+      "committedAt": "2026-09-04T17:19:13+02:00",
+      "subject": "test(build1): align blueprint with fallback guard",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-fallback-provider-fix"
+    },
+    {
+      "name": "codex/prime-final-source-hoststart",
+      "sha": "bc45b111c9c4c75fcfaf918f3025d9182e784b1a",
+      "committedAt": "2026-09-04T11:57:55+02:00",
+      "subject": "test(deadman): keep continuity fixture episode-neutral",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-final-source-compose"
+    },
+    {
+      "name": "codex/prime-fresh-bootstrap-fix",
+      "sha": "85750ce9d4c51bc50e1a65555c6d6da2da13f797",
+      "committedAt": "2026-09-03T13:56:40+02:00",
+      "subject": "fix(production): prove fresh startup bootstrap",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/prime-longpath-image-verify",
+      "sha": "c9420a02495192878b4ae5e802175dbf38baed89",
+      "committedAt": "2026-09-03T15:35:15+02:00",
+      "subject": "fix(media): verify long-path images by bytes",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/prime-materialization-replay",
+      "sha": "fb03f424ce07022913adf98fba9805170efb5a69",
+      "committedAt": "2026-09-04T13:48:59+02:00",
+      "subject": "fix(build1): rerun adaptive S14 materialization",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-materialization-fix"
+    },
+    {
+      "name": "codex/prime-memory-qualification",
+      "sha": "3a4829a3e41b44e12b475c78ce47da84c07a5297",
+      "committedAt": "2026-09-03T22:51:27+02:00",
+      "subject": "fix(qualification): ignore transient memory floor",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-prime-memory-qualification"
+    },
+    {
+      "name": "codex/prime-phase1-bounded-consumed",
+      "sha": "d0cecbfb0404d8b241f660fd084eba61049fdca4",
+      "committedAt": "2026-09-04T23:11:03+02:00",
+      "subject": "fix(phase1): bound consumed materialization followup",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/prime-phase1-combined",
+      "sha": "b524c381bc73053c3e9229f3b60bf0ebd44aa033",
+      "committedAt": "2026-09-04T19:45:24+02:00",
+      "subject": "fix(phase1): resume S15 after sparse materialization",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-prime-phase1-combined"
+    },
+    {
+      "name": "codex/prime-preflight-consumer-fix",
+      "sha": "1d857709df024a08d51d0db4ea356946b18cc248",
+      "committedAt": "2026-09-03T13:00:07+02:00",
+      "subject": "fix(media): accept exact current-batch fixture preflight",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/prime-prephase1-freeze-347c4d94",
+      "sha": "31f3fe1d638ad502c4849e97834b23f9adf1a546",
+      "committedAt": "2026-09-04T22:03:24+02:00",
+      "subject": "fix(performance): accept YouTube Analytics result kind",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/prime-s14-longpath-fix",
+      "sha": "85754f9954a94cb25d371891de87e283afa9196a",
+      "committedAt": "2026-09-04T18:07:42+02:00",
+      "subject": "fix(build1): materialize review media on long paths",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-s14-longpath-fix"
+    },
+    {
+      "name": "codex/prime-s15-successor-handoff",
+      "sha": "f72d0f6659132a48c230c9a9fb79de9f019f3ab7",
+      "committedAt": "2026-09-04T21:16:50+02:00",
+      "subject": "fix(s15): preserve materialization review identities",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-prime-s15-successor"
+    },
+    {
+      "name": "codex/prime-s26-route-ed061",
+      "sha": "8d652b53786a636a75485e0adcda12670348a1b3",
+      "committedAt": "2026-09-07T19:19:52+02:00",
+      "subject": "fix(delivery): bind S26 route evidence",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s26-route-ed061"
+    },
+    {
+      "name": "codex/prime-semantic-evidence-85754f9",
+      "sha": "ef74436aae4b22891ca6c4d52a3e13fcff0bf8d9",
+      "committedAt": "2026-09-04T18:48:13+02:00",
+      "subject": "evidence(build1): refresh qualification semantic review",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-semantic-evidence-85754f9"
+    },
+    {
+      "name": "codex/prime-source-stage",
+      "sha": "784876778b09ad00349d38e5c4484dc99c4b131d",
+      "committedAt": "2026-09-03T22:56:03+02:00",
+      "subject": "fix(qualification): ignore transient memory floor",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-prime-source-stage"
+    },
+    {
+      "name": "codex/production-route-dispatch",
+      "sha": "8e2dd45769419d84531ade6418ce398d3395dc62",
+      "committedAt": "2026-09-14T16:35:15+02:00",
+      "subject": "Add-bounded-production-worker-dispatch-boundary",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-integrator/.worktrees/prodroute"
+    },
+    {
+      "name": "codex/qualification-packet-today",
+      "sha": "9fc82420171bee4fac9fac8256b2ec48bfc24810",
+      "committedAt": "2026-09-11T03:36:47+02:00",
+      "subject": "test: keep asset preflight fixture episode-neutral",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-qualification-packet-today"
+    },
+    {
+      "name": "codex/qualification-review-contract-20260911",
+      "sha": "3bd4b63671dd9da9ddc6b4d8bc02525452f36b49",
+      "committedAt": "2026-09-11T20:28:46+02:00",
+      "subject": "test: bind fixture evidence to current review contract",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/readiness-downstream-20260910",
+      "sha": "0de3fa22dfd173474d1e69f7ebc43cb3bbb09d0c",
+      "committedAt": "2026-09-10T23:47:13+02:00",
+      "subject": "docs: record downstream Build-1 readiness boundary",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/review-scoring-contract-20260911",
+      "sha": "2bb648b563155672181c8f695c9d8cd7d14a3126",
+      "committedAt": "2026-09-11T20:48:56+02:00",
+      "subject": "test: bind scoring regression to current review contract",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/s08-fixture-repair-v1",
+      "sha": "56019136a175c057736bbc6c509d62fc23fc0a48",
+      "committedAt": "2026-09-10T10:46:42+02:00",
+      "subject": "merge: retain qualification failure signal",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/s15-coverage-recovery-receipt",
+      "sha": "aa942fdbf91b224e74e7ae0a6d14cd80e2d6fbce",
+      "committedAt": "2026-08-20T21:36:08+02:00",
+      "subject": "Merge branch 'codex/legacy-s15-provenance'",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/s15-deadman-compose",
+      "sha": "1dacef79ecb0abada8563b06d19c116d324bd9f7",
+      "committedAt": "2026-09-04T11:16:43+02:00",
+      "subject": "fix(s15): bind materialization marker cleanup",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-s15-deadman-compose"
+    },
+    {
+      "name": "codex/s15-flashlite-replay-guard",
+      "sha": "371a9f2c34b930586a722b76357c3dbacae5dedf",
+      "committedAt": "2026-08-23T22:32:36+02:00",
+      "subject": "supersede stale generic S15 workflows",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/s15-parent-snapshot",
+      "sha": "d28f36de82b1f74914021402d4a66cf36e9ba01d",
+      "committedAt": "2026-08-25T05:00:22+02:00",
+      "subject": "fix(s15): recover exact ledger evidence across prompt drift",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/s15-provenance-repair",
+      "sha": "72136ca1a63448d8038eaf88810d833e902bcad3",
+      "committedAt": "2026-08-23T16:21:39+02:00",
+      "subject": "fix: bind S15 media dispatch to exact route provenance",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/s15-targeted-source-resolver",
+      "sha": "808f59e55e7613b82384be09b015c46479633e7a",
+      "committedAt": "2026-08-22T16:55:47+02:00",
+      "subject": "fix(supervisor): resolve exact targeted review operation",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/s17-generated-media-tone-fix-v1",
+      "sha": "7f5a2b3b655c95a41dc4bc94bac86202a02c0c2f",
+      "committedAt": "2026-09-10T10:18:37+02:00",
+      "subject": "fix: complete qualification generated media scorecard",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/s22-segment-consumer",
+      "sha": "9fc82420171bee4fac9fac8256b2ec48bfc24810",
+      "committedAt": "2026-09-11T03:36:47+02:00",
+      "subject": "test: keep asset preflight fixture episode-neutral",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/s23-global-lineage-8221a84",
+      "sha": "a9bcba0a06a2fc16654581d1edf8ef5f3c5a84f5",
+      "committedAt": "2026-09-06T17:40:12+02:00",
+      "subject": "fix(timing): distinguish global script lineage",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-s23-lineage-8221a84"
+    },
+    {
+      "name": "codex/s23-timing-15154c5",
+      "sha": "8221a84b9488c4885a4ec2610b736f39ec9d7acf",
+      "committedAt": "2026-09-06T17:02:37+02:00",
+      "subject": "fix(timing): verify snap against parsed data",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-s23-timing-15154c5"
+    },
+    {
+      "name": "codex/sol-route-binding",
+      "sha": "c482cafba5389ba0b8d0abe318443322fea4628f",
+      "committedAt": "2026-08-23T16:18:33+02:00",
+      "subject": "fix: parse OmniRoute Sol SSE identity metadata",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/temporal-circuit-concurrency",
+      "sha": "e6a1578caf271bd074f432687b9796513667d725",
+      "committedAt": "2026-08-23T17:21:39+02:00",
+      "subject": "fix: circuit temporal dispatch concurrency",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/temporal-route-qualification",
+      "sha": "083e30b5b743bb2c8e32233ca3c5bcee1e57772a",
+      "committedAt": "2026-08-23T16:29:19+02:00",
+      "subject": "qualify explicit OmniRoute temporal routes",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc/.worktrees/temporal-route-qualification"
+    },
+    {
+      "name": "codex/ui-host-acceptance-today",
+      "sha": "9fc82420171bee4fac9fac8256b2ec48bfc24810",
+      "committedAt": "2026-09-11T03:36:47+02:00",
+      "subject": "test: keep asset preflight fixture episode-neutral",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-ui-host-acceptance-today"
+    },
+    {
+      "name": "codex/worker1-hosted-phase1",
+      "sha": "804b82f8419925442d9a74fda92517f373f0247b",
+      "committedAt": "2026-09-02T13:19:26+02:00",
+      "subject": "ci(build): run full Phase1 qualification",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker1-materialization-consumed-frontier",
+      "sha": "eb8c5146f08b6b80468d3411bb5f448e2d30df77",
+      "committedAt": "2026-09-04T23:13:06+02:00",
+      "subject": "fix(phase1): classify consumed materialization frontier",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker1-performance-provenance",
+      "sha": "d1b01c6950f6f2c941eec13e7f1259b0df6aefa5",
+      "committedAt": "2026-09-03T11:06:35+02:00",
+      "subject": "fix(performance): bind acceptance to raw YouTube provenance",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker1-phase1-handoff",
+      "sha": "c03f5fec4265b8cff47081535580c2d38a2da5fd",
+      "committedAt": "2026-09-04T19:22:40+02:00",
+      "subject": "fix(phase1): hand off S14 materialization recovery",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker1-phase1-handoff"
+    },
+    {
+      "name": "codex/worker1-profilepack-hygiene",
+      "sha": "fa59aea584a5c9dea10bd3e5b97802c094b45050",
+      "committedAt": "2026-09-03T11:59:20+02:00",
+      "subject": "fix(profilepack): retire new-channel proof identity",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker1-proof-neutrality",
+      "sha": "85119d6cc4d30e478a98774a8ef1516f54511b47",
+      "committedAt": "2026-09-03T16:24:25+02:00",
+      "subject": "test(production): lock generic proof provenance",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker1-s15-scope-identity",
+      "sha": "8e802cc7843298b1e6bf42728e2a2af6bf2c2a01",
+      "committedAt": "2026-09-04T21:11:51+02:00",
+      "subject": "fix(s15): preserve materialization review identities",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker1-s15-scope-identity"
+    },
+    {
+      "name": "codex/worker1-s15-successor-lineage",
+      "sha": "cad61b348a9024167a8237829e2b2b7c1cd3ceea",
+      "committedAt": "2026-09-04T21:54:46+02:00",
+      "subject": "fix(phase1): bind successor to materialized batch",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker1-s15-successor-lineage"
+    },
+    {
+      "name": "codex/worker1-stale-real-audit",
+      "sha": "5017273c28db5fb95a34b1d3e90fa05c4a596204",
+      "committedAt": "2026-09-03T11:52:51+02:00",
+      "subject": "fix(production): retire multi-real final proof gate",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker1-stale-real-current",
+      "sha": "6917974fd2b1b276c7c439e6b1f3e50a0807cb9b",
+      "committedAt": "2026-09-03T11:56:12+02:00",
+      "subject": "fix(production): isolate Grocery-only final proof",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker1-terminal-parity",
+      "sha": "09f18758313dff5ec1421056196e950bf6ac3b23",
+      "committedAt": "2026-09-04T19:32:41+02:00",
+      "subject": "fix(s15): preserve terminal assignment reuse parity",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker1-terminal-parity"
+    },
+    {
+      "name": "codex/worker10-release-fresh",
+      "sha": "41a9b1083221459b836f7534a7f87925e38e6414",
+      "committedAt": "2026-09-03T14:55:41+02:00",
+      "subject": "fix(release): avoid duplicating bulk history media",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker11-production-proof-distinct-episodes",
+      "sha": "df3d8f126d397daacd9bbb2887f008eb825265a0",
+      "committedAt": "2026-09-03T00:47:43+02:00",
+      "subject": "fix(build): require distinct production proof episodes",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker11-protected-eol-integrity",
+      "sha": "62ccf3199242ecfba583269cd2e040fbeb7b3256",
+      "committedAt": "2026-09-03T18:55:28+02:00",
+      "subject": "fix(gates): bound protected EOL equivalence",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker11-protected-eol-integrity"
+    },
+    {
+      "name": "codex/worker12-phase2-acceptance",
+      "sha": "35bca7ca3ac02b0820b2104911d83bdc0823ea1a",
+      "committedAt": "2026-09-03T00:35:16+02:00",
+      "subject": "test(build): keep release migration episode-neutral",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/worker13-compose",
+      "sha": "822005839d2a7812ea2e8316f0632684957e8978",
+      "committedAt": "2026-09-04T10:23:23+02:00",
+      "subject": "fix(host-start): provision scheduler provenance log",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker13-compose"
+    },
+    {
+      "name": "codex/worker13-deadman-v2",
+      "sha": "37f5941234a08701d64899e74175ebd30480f8b7",
+      "committedAt": "2026-09-03T23:42:22+02:00",
+      "subject": "fix(autonomy): harden hourly dead-man recovery",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker13-deadman-v2"
+    },
+    {
+      "name": "codex/worker13-goal-multiworkspace",
+      "sha": "8c6b7f7e095d3f8e5608b126e20d14d31e802e79",
+      "committedAt": "2026-09-03T00:47:06+02:00",
+      "subject": "fix(build): admit multi-workspace goal evidence",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker14-attr-only",
+      "sha": "4e33383a07c663d7f68ddb055f0f658d180788bb",
+      "committedAt": "2026-09-03T19:09:33+02:00",
+      "subject": "fix(qualification): keep semantic reviews LF",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker14-attr-only"
+    },
+    {
+      "name": "codex/worker14-s15-guard",
+      "sha": "3493ba8488ea15c57f2b9ef44dde7e08c4d61f5f",
+      "committedAt": "2026-09-03T20:03:28+02:00",
+      "subject": "fix(review): prevent adaptive no-verdict rebuy",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker14-s15-guard"
+    },
+    {
+      "name": "codex/worker14-semantic-eol",
+      "sha": "91b001615f0805772ae97ecf2b7e0d5bde232752",
+      "committedAt": "2026-09-03T19:03:29+02:00",
+      "subject": "fix(qualification): admit clean checkout JSON blobs",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker14-semantic-eol"
+    },
+    {
+      "name": "codex/worker14-storage-hygiene",
+      "sha": "352560e58d2cd09cb3e47d0541af789dd919c782",
+      "committedAt": "2026-09-03T10:42:59+02:00",
+      "subject": "test: clean temporary fixture roots",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker15-finalapply-longpath",
+      "sha": "2811213f026a5f61f3ae1457fdb9ca8fb55ac555",
+      "committedAt": "2026-09-03T16:21:56+02:00",
+      "subject": "fix(media): normalize long-path images safely",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker16-hoststart-provenance",
+      "sha": "4c1c720d72b1ee9d49de06185f0ec416c2ee2ae7",
+      "committedAt": "2026-09-04T10:25:45+02:00",
+      "subject": "fix(host-start): rollback failed eventlog ownership",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker16-hoststart-provenance"
+    },
+    {
+      "name": "codex/worker2-autonomy-control",
+      "sha": "1cdc3e35f8e50f72e75d3c1b4e88c0e4ff405ffc",
+      "committedAt": "2026-09-02T22:33:11+02:00",
+      "subject": "feat(build): verify hosted exact-head acceptance",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker2-ep002-engine-migration",
+      "sha": "d2b76b8e5ba8227d5c56b5d4ad972742c70897b6",
+      "committedAt": "2026-09-02T23:53:20+02:00",
+      "subject": "fix(build): stage real runtime on final engine",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker2-generic-runtime-portability",
+      "sha": "7dbeb04ea1f3645a8af7e35e233f6f1488a4d61b",
+      "committedAt": "2026-09-03T12:04:50+02:00",
+      "subject": "fix(autonomy): isolate exact episode recovery identity",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker2-qualification-memory",
+      "sha": "64b09981a02124abc5b1013da05be7dd1482867b",
+      "committedAt": "2026-09-03T16:17:52+02:00",
+      "subject": "fix(qualification): ignore transient memory floor",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker20-exit1-classification",
+      "sha": "074a9abf0d4ac1e081f4c390e02024556ec355a9",
+      "committedAt": "2026-09-03T22:42:43+02:00",
+      "subject": "fix(qualification): preserve ordinary exit-1 failures",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker20-terminal-recovery"
+    },
+    {
+      "name": "codex/worker20-s15-seal",
+      "sha": "a837fd235bcb68f3ba2bdff0ebb0c90b579360f8",
+      "committedAt": "2026-09-04T11:09:48+02:00",
+      "subject": "fix(s15): bind materialization marker cleanup",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker20-s15-seal"
+    },
+    {
+      "name": "codex/worker20-terminal-recovery",
+      "sha": "cc7911ca2f08ec5a593c65498699aad038753210",
+      "committedAt": "2026-09-03T22:16:57+02:00",
+      "subject": "fix(qualification): continue typed S15 materialization",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/worker21-blueprint-ep002",
+      "sha": "79ea90fe35316b4cdaab1a612ee95e5484c6e007",
+      "committedAt": "2026-09-04T22:15:04+02:00",
+      "subject": "fix(operator): derive current real episode identity",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker21-blueprint-ep002"
+    },
+    {
+      "name": "codex/worker21-operator-8ca",
+      "sha": "8ca6204540de8df5137df8e688003035cd3e7865",
+      "committedAt": "2026-09-05T11:41:33+02:00",
+      "subject": "Reject refused review intent carry",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/worker21-operator-quality-8ca",
+      "sha": "6b9bd909635af3870e42f74bbd08ce45d0c6ce9a",
+      "committedAt": "2026-09-05T12:33:10+02:00",
+      "subject": "fix(operator-ui): surface bound media quality",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker21-operator-ship",
+      "sha": "96cf50717850dd3aa1069816a58bbe16f9d9dd6e",
+      "committedAt": "2026-09-04T22:00:18+02:00",
+      "subject": "fix(operator): enforce acceptance ordering",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker21-operator-ship"
+    },
+    {
+      "name": "codex/worker21-s23-evidence-tick-d62",
+      "sha": "1addc85a4bceb66b44b07aac369cc5ff22fda400",
+      "committedAt": "2026-09-06T19:59:15+02:00",
+      "subject": "fix(gen): guard recap reveal stinger accent",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker21-s23-evidence-tick-d62"
+    },
+    {
+      "name": "codex/worker21-s23-keepout-53c8",
+      "sha": "d62f54cbc1cc4f81400b8e86e4ac14cb343fad9b",
+      "committedAt": "2026-09-06T19:37:36+02:00",
+      "subject": "fix(gen): guard outro stinger accent",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker21-s23-keepout-53c8"
+    },
+    {
+      "name": "codex/worker21-s23-stale-1add",
+      "sha": "5899a0749192057464823872d997fecea969fc40",
+      "committedAt": "2026-09-06T20:20:40+02:00",
+      "subject": "fix(recovery): bind S23 composition evidence",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker21-s23-stale-1add"
+    },
+    {
+      "name": "codex/worker21-s24-s25-5899",
+      "sha": "76d8fb8656acc6cec5a75fcfdfb6021f65e7b531",
+      "committedAt": "2026-09-06T20:59:05+02:00",
+      "subject": "fix(recovery): authorize guarded S24 slice",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker21-s24-s25-5899"
+    },
+    {
+      "name": "codex/worker21-s24-s25-8221",
+      "sha": "eaf21c145be71a110fd4a61474e6bc97f7c74f36",
+      "committedAt": "2026-09-06T17:50:12+02:00",
+      "subject": "fix(recovery): bind S24 S25 handoff evidence",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker21-s24-s25-8221"
+    },
+    {
+      "name": "codex/worker21-s24-s25-split-797",
+      "sha": "df2fc2441377d5ac66ac1a6e816fb5954b6658b5",
+      "committedAt": "2026-09-06T18:26:06+02:00",
+      "subject": "fix(recovery): route S25 semantic handoff",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker21-s24-s25-split-797"
+    },
+    {
+      "name": "codex/worker21-ui-truth-4b63",
+      "sha": "7fd8f275ba16a8d5455faa1a5a48764108c079ae",
+      "committedAt": "2026-09-05T13:36:08+02:00",
+      "subject": "fix(operator-ui): bind quality to final media pass",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker21-ux",
+      "sha": "24ea8d6c85324785afd6a9068fb3389373b7a0f4",
+      "committedAt": "2026-09-04T12:26:47+02:00",
+      "subject": "fix(operator): clarify guarded UX and release inputs",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker21-ux"
+    },
+    {
+      "name": "codex/worker21-ux-f72",
+      "sha": "308191f4f58cbfe91f3bf1828ce5cebce94d780a",
+      "committedAt": "2026-09-04T21:45:40+02:00",
+      "subject": "fix(operator-ui): remove dead adoption path",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker21-ux-f72"
+    },
+    {
+      "name": "codex/worker23-portability",
+      "sha": "79b2150e564812cf093bfb83826db78b6dce87ca",
+      "committedAt": "2026-09-04T21:57:18+02:00",
+      "subject": "fix(s15): bind source-refresh pairs by allocation",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker23-portability"
+    },
+    {
+      "name": "codex/worker23-s15-hard-admiss",
+      "sha": "3f77e844b70bd7862b9a4b9e906661522c0adc72",
+      "committedAt": "2026-09-04T19:36:53+02:00",
+      "subject": "fix(s15): enforce hard evidence in selection graph",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker23-s15-admiss"
+    },
+    {
+      "name": "codex/worker23-test-audit",
+      "sha": "8c3dfa1c73ed9f8dd8274200354034edabdf3bc5",
+      "committedAt": "2026-09-04T12:29:41+02:00",
+      "subject": "test: harden Build-1 acceptance boundaries",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker23-test-audit"
+    },
+    {
+      "name": "codex/worker3-fresh-ep-bootstrap",
+      "sha": "4714b767ef164272dcff968d5cf05ca173fde842",
+      "committedAt": "2026-09-03T13:37:42+02:00",
+      "subject": "fix(production): bootstrap fresh explicit episodes",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker3-grocery-only-goal",
+      "sha": "ace1c6fe2bdeebe499ee5e779152c88c35a0acca",
+      "committedAt": "2026-09-03T11:07:52+02:00",
+      "subject": "fix(build): align operator with Grocery EP002 proof",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker3-grocery-release-hoststart",
+      "sha": "7368d5ec8757949ad1adcc12e5bbbbfdeb91db67",
+      "committedAt": "2026-09-03T11:47:24+02:00",
+      "subject": "fix(build): allow exact-release host startup",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker3-provider-routing",
+      "sha": "12e1c482103b7b7bb363eb00e784f75324bb3d88",
+      "committedAt": "2026-09-02T22:27:26+02:00",
+      "subject": "Merge commit '37ae974e3654c28912a503aef99eee91bc67cdfa' into codex/worker3-provider-routing",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker3-supervisor-lease-fence",
+      "sha": "61bf463151ab14b796768536f33c58feacf18ee3",
+      "committedAt": "2026-09-02T12:21:58+02:00",
+      "subject": "Fence supervisor lease ownership",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker32-final-gate",
+      "sha": "5e5e18ff521b0e9a44f14a0a900d75fc0df628f5",
+      "committedAt": "2026-09-06T20:58:25+02:00",
+      "subject": "fix(build): require Archive Atlas final canary",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker32-final-gate"
+    },
+    {
+      "name": "codex/worker4-fresh-production-bootstrap",
+      "sha": "3df115110de5f0b1a05a7c961c89c55fee85e522",
+      "committedAt": "2026-09-03T13:47:37+02:00",
+      "subject": "fix(production): require ProfilePack before submit",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker4-phase1-gate-rebind",
+      "sha": "5f41a1ac1f12e91ea1debf2cabf299931fbbbab1",
+      "committedAt": "2026-09-03T10:56:38+02:00",
+      "subject": "fix(build): allow validated exact-head gate rebind",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker4-security-integrity",
+      "sha": "0e0f601d192427e7ba422c961dea1c60acc6e14b",
+      "committedAt": "2026-09-02T22:26:26+02:00",
+      "subject": "feat(security): import exact qualification review evidence",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker5-goal-audit",
+      "sha": "3568e8c6d6ddfe2f881b95dc555970ea5798874d",
+      "committedAt": "2026-09-03T11:50:28+02:00",
+      "subject": "fix(build): remove stale production proof authority",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker5-hosted-qualification-env",
+      "sha": "b09ce25abd81bae31126647dc44914c9563d0252",
+      "committedAt": "2026-09-02T13:00:37+02:00",
+      "subject": "fix(build): scope qualification env to seeded roots",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker5-hourly-deadman",
+      "sha": "edd52d95f22226e384d2f397806a1bd9c67756ff",
+      "committedAt": "2026-09-03T22:44:07+02:00",
+      "subject": "fix(autonomy): add hourly dead-man continuity task",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker5-hourly-deadman"
+    },
+    {
+      "name": "codex/worker5-production-proof-phase2",
+      "sha": "8f2c41247116e84e09167bc02e1b770f8737a9f3",
+      "committedAt": "2026-09-03T00:02:35+02:00",
+      "subject": "fix(build): harden exact-head startup acceptance",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker5-runtime-portability",
+      "sha": "ba0f17765e7927fa0a9e8259074746f6511c0b59",
+      "committedAt": "2026-09-03T12:22:33+02:00",
+      "subject": "fix(autonomy): derive portable S15 recovery identity",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker5-terminal-aware-s30",
+      "sha": "4c220a2a99f0b3ed837daa945f494137d113a10f",
+      "committedAt": "2026-09-02T12:07:21+02:00",
+      "subject": "fix(build): require terminal S30 qualification completion",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker6-hosted-gate-final",
+      "sha": "dd4b35ac0367a4203e070e91983f4495ca9854ec",
+      "committedAt": "2026-09-02T23:36:39+02:00",
+      "subject": "fix(build): provision hosted gate baseline",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker6-hosted-gate-provision",
+      "sha": "404aed42dad999fa326371708062019d96d2d442",
+      "committedAt": "2026-09-02T23:29:17+02:00",
+      "subject": "fix(autonomy): validate repins in clean worktree",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker6-hosted-gate-v2",
+      "sha": "693da3c3a238e29ccd947ac7181ec960ff3b9d82",
+      "committedAt": "2026-09-02T23:04:49+02:00",
+      "subject": "feat(build): verify phase2 real acceptance inputs",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/worker6-phase1-execution",
+      "sha": "f0500a5730968ad1625a946872fef495f44e2ecd",
+      "committedAt": "2026-09-02T22:55:11+02:00",
+      "subject": "fix(build): admit phase1 restart proofs",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker6-semantic-evidence",
+      "sha": "96d87f6cdbb0f6c828ff592509a8da9b33c04d66",
+      "committedAt": "2026-09-02T12:16:02+02:00",
+      "subject": "fix(build): revalidate delivery evidence through S30",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker7-longpath-review-kind",
+      "sha": "03d2bf419a70a6c03328c9c180b2a5691ec02be2",
+      "committedAt": "2026-09-03T15:38:28+02:00",
+      "subject": "fix(media): support long Windows review paths",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker7-memory-contract",
+      "sha": "a6f1d7804a9e1edac3652bfb1caf439874973693",
+      "committedAt": "2026-09-03T16:39:45+02:00",
+      "subject": "fix(qualification): retry transient memory preflight",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker7-profile-diversity",
+      "sha": "9c5637a772d7b583c4fb30551f15ef9fb22144fd",
+      "committedAt": "2026-09-02T12:45:09+02:00",
+      "subject": "fix(build): diversify qualification profiles",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker7-real-context-bootstrap",
+      "sha": "cf447421808f7a44f6bd7fa6069a277e0855c4ac",
+      "committedAt": "2026-09-02T22:53:44+02:00",
+      "subject": "fix(profilepack): bootstrap pristine real contexts",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker7-s15-admission",
+      "sha": "13567d463db6174d5b00e72f93069dc610f1ce5b",
+      "committedAt": "2026-09-03T19:03:34+02:00",
+      "subject": "fix(qualification): preserve semantic review checkout",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker7-s15-admission"
+    },
+    {
+      "name": "codex/worker8-phase1-orchestrator",
+      "sha": "2aeb8a95e022ff609149cf44bf40f192bcc7a1e0",
+      "committedAt": "2026-09-02T12:52:02+02:00",
+      "subject": "feat(build): orchestrate Phase1 qualification",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "codex/worker9-phase1-execution",
+      "sha": "3d4af51197459fd5bd98439d4728dc02d51db3c9",
+      "committedAt": "2026-09-03T00:14:47+02:00",
+      "subject": "Merge remote-tracking branch 'origin/Build-1' into Build-1",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "codex/worker9-phase1-sparse-reason-fix",
+      "sha": "578225f41df92433a8a0f320e3480b5ee3a9adf3",
+      "committedAt": "2026-09-04T20:09:29+02:00",
+      "subject": "fix(phase1): accept typed sparse S15 terminal handoff",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker9-phase1-reason-fix"
+    },
+    {
+      "name": "codex/worker9-qualification-ytdlp-propagation",
+      "sha": "f03793538da9478179d0ff87ba93135866a7ff00",
+      "committedAt": "2026-09-03T14:51:04+02:00",
+      "subject": "fix(qualification): validate hosted gate before tool fetch",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "main",
+      "sha": "d24742cee623d46dcb805b766f4bb25170427ee6",
+      "committedAt": "2026-08-22T22:37:56+02:00",
+      "subject": "Add deterministic free-first multimodal routing",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [
+          ".claude/agents/gv-verifier.md",
+          ".claude/agents/gv-worker.md",
+          ".engineering-repair/compute_s15_counterfactual_priority.mjs",
+          ".engineering-repair/compute_s15_dispatch_summary.mjs",
+          ".engineering-repair/emit_s15_restart_reconcile_proof.mjs",
+          ".engineering-repair/emit_s15_zero_transmission_proof.mjs",
+          ".github/workflows/full-project-hardening.yml",
+          ".gitignore",
+          "AFTER_AUTONOMY_V1.md",
+          "AGENTS.md",
+          "API_PROVIDER_CONTRACTS.md",
+          "ARCHITECTURE_AUDIT_CONTEXT.md",
+          "AWS_GUIDE.md",
+          "BRIEF.md",
+          "BUILD1_BLOCKERS.json",
+          "BUILD1_GOAL.md",
+          "BUILD1_LEDGER.md",
+          "BUILD1_QUALIFICATION_CAMPAIGN.json",
+          "BUILD1_S0_S30_AUDIT.md",
+          "BUILD1_STATE.json",
+          "CAPABILITIES.md",
+          "CAPABILITIES_FOR_CLAUDE.md",
+          "CLAUDE.md",
+          "CODEX_HANDOVER_S15_S30.md",
+          "CODEX_MAIN_INTEGRATION.md",
+          "CONTINUE_HERE.md",
+          "CREDENTIALS.md",
+          "CROSS_AGENT_HANDOFF.md",
+          "DELEGATED_TASK_ACCEPTANCE.md",
+          "FINAL_STATUS.json",
+          "HANDOVER_README.md",
+          "INTEGRATION_NOTES.md",
+          "MIGRATION_ROADMAP.md",
+          "PIPELINE_STATE.md",
+          "PORTABILITY_BOUNDARY.md",
+          "PRODUCTION_EXECUTION_BLUEPRINT.md",
+          "PRODUCTION_MASTER.md",
+          "REPAIR_LEDGER.md",
+          "RUN_FAILURE_PLAYBOOK.md",
+          "S15_S30_RELEASE_QUALIFICATION.md",
+          "S15_S30_VERIFICATION.md",
+          "SCRIPT_RESEARCH_CONTRACT.md",
+          "SESSION_START_PROMPT.md",
+          "STORYBOARD_WORKFLOW.md",
+          "STRUCTURE_INTELLIGENCE.md",
+          "TEST_RESULTS.md",
+          "TOOLING_DECISIONS.md",
+          "WORKSTATION_ACCEPTANCE.md",
+          "assets/history/history_manifest.json",
+          "assets/history/media_review_ledger.json"
+        ],
+        "untracked": [],
+        "truncated": true
+      }
+    },
+    {
+      "name": "prime/434-baf",
+      "sha": "9be2d86490cdeeeae5c02211a246126b0ddb4614",
+      "committedAt": "2026-09-07T04:23:07+02:00",
+      "subject": "fix(gates): preserve S23 S24 authority at 434",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-434-baf"
+    },
+    {
+      "name": "prime/compose-8ca-20260905T103559Z",
+      "sha": "8ca6204540de8df5137df8e688003035cd3e7865",
+      "committedAt": "2026-09-05T11:41:33+02:00",
+      "subject": "Reject refused review intent carry",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "prime/downstream-compose-5899",
+      "sha": "699143c0de1ca4ec10b2f57abe9057789414b95c",
+      "committedAt": "2026-09-06T21:22:05+02:00",
+      "subject": "test(build): preserve S25 machine routing invariant",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-prime-downstream-compose-5899"
+    },
+    {
+      "name": "prime/final-prephase1-20260905",
+      "sha": "2445ed37a101dd5f2e4401dad995782c4b96f222",
+      "committedAt": "2026-09-05T13:46:11+02:00",
+      "subject": "Harden EP905 child identity lineage",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-final-prephase1-20260905"
+    },
+    {
+      "name": "prime/protected-wrapper-b65",
+      "sha": "265e95ce738c7584e89167508bc1de388914bcc7",
+      "committedAt": "2026-09-07T14:53:24+02:00",
+      "subject": "fix(protected): bound aggregate validation runtime",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-protected-wrapper-b65"
+    },
+    {
+      "name": "prime/s13-carry",
+      "sha": "514896ef41ab447c824f27b5d12222f363bafe6d",
+      "committedAt": "2026-09-05T11:15:11+02:00",
+      "subject": "Carry bound review intent only from clean S12 regeneration",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "prime/s13-refusal",
+      "sha": "8ca6204540de8df5137df8e688003035cd3e7865",
+      "committedAt": "2026-09-05T11:41:33+02:00",
+      "subject": "Reject refused review intent carry",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "prime/s23-chapters-9be2",
+      "sha": "aafd17fb960b12875e68a414d739afa7a7cef4f8",
+      "committedAt": "2026-09-07T05:04:11+02:00",
+      "subject": "fix(recovery): parse generated chapter evidence",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s23-chapters-9be2"
+    },
+    {
+      "name": "prime/s24-assetpath-ffec",
+      "sha": "63c9617669ac75c1f23131072ba5c8219e8c45c9",
+      "committedAt": "2026-09-07T07:28:22+02:00",
+      "subject": "fix(render): preserve canonical item asset paths",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-assetpath-ffec"
+    },
+    {
+      "name": "prime/s24-frame-v2-e039",
+      "sha": "87e469b98f77f063ec392dfc79ea5d4ffa727eb0",
+      "committedAt": "2026-09-07T12:12:19+02:00",
+      "subject": "fix(render): bind hook to takeover frame",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-frame-v2-e039"
+    },
+    {
+      "name": "prime/s24-globalcopy-4f5c",
+      "sha": "ffec80a9e4773d8e8c18f7ff94469de3f5f3d883",
+      "committedAt": "2026-09-07T06:56:18+02:00",
+      "subject": "fix(qualification): bound global viewer copy",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-globalcopy-4f5c"
+    },
+    {
+      "name": "prime/s24-hookdwell-65e",
+      "sha": "08f5810d7b3f2c968308fd6e703259ea5d8c63c0",
+      "committedAt": "2026-09-07T09:06:48+02:00",
+      "subject": "fix(qualification): satisfy hook readability dwell",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-hookdwell-65e"
+    },
+    {
+      "name": "prime/s24-itemcopy-b030",
+      "sha": "4f5c0427818f1744d8ca63ae88a89e3433b4e415",
+      "committedAt": "2026-09-07T06:21:47+02:00",
+      "subject": "fix(render): bind qualification item display copy",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-itemcopy-b030"
+    },
+    {
+      "name": "prime/s24-keepout-281c",
+      "sha": "65e93d6033dfe5ddbf6eb311e493c2046215b6ef",
+      "committedAt": "2026-09-07T08:37:26+02:00",
+      "subject": "fix(qualification): respect chapter head keep-out",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-keepout-281c"
+    },
+    {
+      "name": "prime/s24-next-08f",
+      "sha": "08f5810d7b3f2c968308fd6e703259ea5d8c63c0",
+      "committedAt": "2026-09-07T09:06:48+02:00",
+      "subject": "fix(qualification): satisfy hook readability dwell",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-next-08f"
+    },
+    {
+      "name": "prime/s24-next-281c",
+      "sha": "281c07c7b3bfbd0bdd857776398857708f88f783",
+      "committedAt": "2026-09-07T08:06:25+02:00",
+      "subject": "fix(render): omit absent optional item copy",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-next-281c"
+    },
+    {
+      "name": "prime/s24-next-4f5c",
+      "sha": "4f5c0427818f1744d8ca63ae88a89e3433b4e415",
+      "committedAt": "2026-09-07T06:21:47+02:00",
+      "subject": "fix(render): bind qualification item display copy",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-next-4f5c"
+    },
+    {
+      "name": "prime/s24-next-63c",
+      "sha": "63c9617669ac75c1f23131072ba5c8219e8c45c9",
+      "committedAt": "2026-09-07T07:28:22+02:00",
+      "subject": "fix(render): preserve canonical item asset paths",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-next-63c"
+    },
+    {
+      "name": "prime/s24-next-65e",
+      "sha": "65e93d6033dfe5ddbf6eb311e493c2046215b6ef",
+      "committedAt": "2026-09-07T08:37:26+02:00",
+      "subject": "fix(qualification): respect chapter head keep-out",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-next-65e"
+    },
+    {
+      "name": "prime/s24-next-9a4",
+      "sha": "9a4cc34d74a944c3f040d450bc89fbc08cabf081",
+      "committedAt": "2026-09-07T09:35:01+02:00",
+      "subject": "fix(qualification): satisfy promises readability dwell",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-next-9a4"
+    },
+    {
+      "name": "prime/s24-next-e039",
+      "sha": "d1e27d3e889cb825f6c8a38b626dd08e4a14173f",
+      "committedAt": "2026-09-07T12:08:34+02:00",
+      "subject": "fix(render): align hook takeover frame boundary",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-next-e039"
+    },
+    {
+      "name": "prime/s24-next-ffec",
+      "sha": "ffec80a9e4773d8e8c18f7ff94469de3f5f3d883",
+      "committedAt": "2026-09-07T06:56:18+02:00",
+      "subject": "fix(qualification): bound global viewer copy",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-next-ffec"
+    },
+    {
+      "name": "prime/s24-optionalcopy-63c",
+      "sha": "281c07c7b3bfbd0bdd857776398857708f88f783",
+      "committedAt": "2026-09-07T08:06:25+02:00",
+      "subject": "fix(render): omit absent optional item copy",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-optionalcopy-63c"
+    },
+    {
+      "name": "prime/s24-prom-tko-9a4",
+      "sha": "e8bc27028476b12648c4fc81be6b52997e69b42d",
+      "committedAt": "2026-09-07T10:22:13+02:00",
+      "subject": "fix(qualification): avoid item takeover overlap for promises",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-prom-tko-9a4"
+    },
+    {
+      "name": "prime/s24-promises-dwell-08f",
+      "sha": "9a4cc34d74a944c3f040d450bc89fbc08cabf081",
+      "committedAt": "2026-09-07T09:35:01+02:00",
+      "subject": "fix(qualification): satisfy promises readability dwell",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-promises-08f"
+    },
+    {
+      "name": "prime/s24-prose-aafd",
+      "sha": "b0306b18e8d5e956bd55473ae1f56d76696f54db",
+      "committedAt": "2026-09-07T05:41:21+02:00",
+      "subject": "fix(render): prevent designed-scene metadata leaks",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-prose-aafd"
+    },
+    {
+      "name": "prime/s24-repro2-4f5c",
+      "sha": "4f5c0427818f1744d8ca63ae88a89e3433b4e415",
+      "committedAt": "2026-09-07T06:21:47+02:00",
+      "subject": "fix(render): bind qualification item display copy",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-repro2-4f5c"
+    },
+    {
+      "name": "prime/s24-repro3-ffec",
+      "sha": "ffec80a9e4773d8e8c18f7ff94469de3f5f3d883",
+      "committedAt": "2026-09-07T06:56:18+02:00",
+      "subject": "fix(qualification): bound global viewer copy",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-repro3-ffec"
+    },
+    {
+      "name": "prime/s24-slice-meta-87e",
+      "sha": "abfc757b3bb7eb44b18252040a5f655180dbfcd0",
+      "committedAt": "2026-09-07T12:40:25+02:00",
+      "subject": "fix(slice): bind manifest run identity",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-slice-meta-87e"
+    },
+    {
+      "name": "prime/s24-tko-9a4",
+      "sha": "e74e414717592c07b11d5e0d38faf56118c6c9ae",
+      "committedAt": "2026-09-07T10:25:37+02:00",
+      "subject": "fix(qualification): avoid promises takeover overlap",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-tko-9a4"
+    },
+    {
+      "name": "prime/s24-tko-failclosed-e74",
+      "sha": "e0399a45181b6c3d629e670cda4e25b817f70d24",
+      "committedAt": "2026-09-07T11:16:10+02:00",
+      "subject": "fix(qualification): fail closed on promises takeover capacity",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-tko-failclosed-e74"
+    },
+    {
+      "name": "prime/s24-tko-failclosed-e74e",
+      "sha": "e74e414717592c07b11d5e0d38faf56118c6c9ae",
+      "committedAt": "2026-09-07T10:25:37+02:00",
+      "subject": "fix(qualification): avoid promises takeover overlap",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-tko-failclosed-e74e"
+    },
+    {
+      "name": "prime/s25-fps-23c5",
+      "sha": "1989eb73cbd6f2122ce81bc0679894aa4cd9cf4a",
+      "committedAt": "2026-09-07T16:47:18+02:00",
+      "subject": "fix(render): stringify HyperFrames fps argument",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s25-fps-23c5"
+    },
+    {
+      "name": "prime/s25-hyperframes-265e",
+      "sha": "23c5abb785e5afa57903f47c5ac6dc5d9a572493",
+      "committedAt": "2026-09-07T15:57:13+02:00",
+      "subject": "fix(render): invoke pinned HyperFrames CLI directly",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s25-hyperframes-265e"
+    },
+    {
+      "name": "prime/s25-semantic-chapters-1989",
+      "sha": "7c210c76adf525d5a1b9c1cff171c787aa799c8b",
+      "committedAt": "2026-09-07T17:33:02+02:00",
+      "subject": "fix(semantic-qa): parse canonical chapter exports",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s25-semantic-chapters-1989"
+    },
+    {
+      "name": "prime/s25-semantic-nonitem-7c210",
+      "sha": "ed06133a23d24d62099a732807dd4355ef5fff21",
+      "committedAt": "2026-09-07T18:21:06+02:00",
+      "subject": "fix(semantic-qa): allow canonical non-item lineage",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s25-semantic-nonitem-7c210"
+    },
+    {
+      "name": "prime/s25-slice-d30e",
+      "sha": "b65a5335e7dca98aa8e06d58464dde443d383888",
+      "committedAt": "2026-09-07T14:04:33+02:00",
+      "subject": "fix(pipeline): parse generated chapter contract",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s25-slice-d30e"
+    },
+    {
+      "name": "prime/s25-transcript-abfc",
+      "sha": "ce941181cbb2436270c5391be10e716b838a73f9",
+      "committedAt": "2026-09-07T13:22:35+02:00",
+      "subject": "fix(transcript): bind freshness to evidence identity",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s25-transcript-abfc"
+    },
+    {
+      "name": "prime/s25-transcript-abfc-v2",
+      "sha": "b1ea94cc97ac8e52e9cf5a26a1e7b637ee359dd6",
+      "committedAt": "2026-09-07T13:27:23+02:00",
+      "subject": "fix(transcript): bind freshness to evidence identity",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s25-transcript-abfc-v2"
+    },
+    {
+      "name": "prime/s25-transcript-abfc-v3",
+      "sha": "d30e9ebba48b31e96a13cd9abb31dee6e8243201",
+      "committedAt": "2026-09-07T13:38:04+02:00",
+      "subject": "fix(transcript): bind freshness to live evidence",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s25-transcript-abfc-v3"
+    },
+    {
+      "name": "prime/s26-rebuild-8d652",
+      "sha": "e44090db0d195acc3b5444db748cf8bb11e33ef6",
+      "committedAt": "2026-09-07T20:15:33+02:00",
+      "subject": "fix(recovery): rebuild deterministic S26 handoff",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s26-rebuild-8d652"
+    },
+    {
+      "name": "prime/s27-cycle-2efc",
+      "sha": "a3fad67982a3b4965ea3b18481facdc8ed7a601d",
+      "committedAt": "2026-09-07T21:55:31+02:00",
+      "subject": "Fix workflow cursor feedback reissue reconciliation",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s27-cycle-2efc"
+    },
+    {
+      "name": "prime/s27-generation-1501",
+      "sha": "a36bcb16710e5540e9acb1b13047f50ecc566fe0",
+      "committedAt": "2026-09-08T00:08:03+02:00",
+      "subject": "Bind workflow chronology to current completion generation",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s27-generation-1501"
+    },
+    {
+      "name": "prime/s27-history-a3fad",
+      "sha": "657c505b6bcf6594bece7a1ebc4fcb22548a873a",
+      "committedAt": "2026-09-07T23:01:49+02:00",
+      "subject": "Use durable workflow completion chronology",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s27-history-a3fad"
+    },
+    {
+      "name": "prime/s27-history2-a3fad",
+      "sha": "1501c59f7d7c112150e1ff597ccd8d97967d3a1b",
+      "committedAt": "2026-09-07T23:14:56+02:00",
+      "subject": "Use durable completion order for inverted checkpoint adoption",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s27-history2-a3fad"
+    },
+    {
+      "name": "prime/s27-path-e440",
+      "sha": "2efceda48bd57048b909d68eec29c48ddc7a4627",
+      "committedAt": "2026-09-07T20:52:37+02:00",
+      "subject": "fix(qualification): normalize S27 attestation paths",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s27-path-e440"
+    },
+    {
+      "name": "prime/s27-preexisting-a3fad",
+      "sha": "edff06628b7ce6789497bf7ef7f27a0f5d10c791",
+      "committedAt": "2026-09-07T22:55:08+02:00",
+      "subject": "Fix workflow cursor historical adoption chronology",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s27-preexisting-a3fad"
+    },
+    {
+      "name": "prime/shortlist-overflow",
+      "sha": "360ec861350aaf6b23c4f8c06098ae1ac908292c",
+      "committedAt": "2026-09-05T12:17:30+02:00",
+      "subject": "Preserve carried review intent within shortlist cap",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "sol/ep901-fixture-849-v3-correct",
+      "sha": "6284e61e63fbc5024760cbcde1edbf378a167f30",
+      "committedAt": "2026-09-06T00:22:23+02:00",
+      "subject": "fix(qualification): refresh EP901 semantic evidence",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "sol/ep901-reservation-6284",
+      "sha": "524d27a32d238e41840ab10466db230bc9a3e6d3",
+      "committedAt": "2026-09-06T00:35:54+02:00",
+      "subject": "fix(review): replace current allocation history owners",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "sol/ep901-s15-livefix-849",
+      "sha": "4e45a4c80afca0159eaca4427f6dcf57e9b1f7b4",
+      "committedAt": "2026-09-05T22:17:26+02:00",
+      "subject": "fix(build1): make EP901 fixture graph feasible",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-EP901-S15-livefix-849"
+    },
+    {
+      "name": "sol/ep901-s15-one-shot-849-20260905T203033Z",
+      "sha": "d4252d4baa41979c8b1c26601bce50e90219009d",
+      "committedAt": "2026-09-05T23:07:39+02:00",
+      "subject": "fix(build1): align EP901 context detail media slots",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "sol/ep901-testfix-524d",
+      "sha": "00ea29fda9a909ccdc271923957401b17e4967d6",
+      "committedAt": "2026-09-06T00:47:59+02:00",
+      "subject": "test(qualification): require fresh 51-row evidence",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "sol/qualification-skills-9783aa8",
+      "sha": "44cfab7c2932348d8bef8beb8128dbc7353c7e0e",
+      "committedAt": "2026-09-06T02:41:25+02:00",
+      "subject": "fix(qualification): propagate routed project skills",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-skillfix-9783aa8"
+    },
+    {
+      "name": "sol/s16-preflight-rebind-00ea",
+      "sha": "747086119772ea012e670ad0059a3d85ca26d572",
+      "committedAt": "2026-09-06T01:14:50+02:00",
+      "subject": "fix(media): rebind S14 preflight after strips",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-s16-preflight-00ea"
+    },
+    {
+      "name": "sol/s18-library-role-7470861",
+      "sha": "1a2ae10e7dc63825f0ff3bcd878fe0b0a5545d85",
+      "committedAt": "2026-09-06T01:45:11+02:00",
+      "subject": "fix(media): stamp owned-library reviewer role",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "sol/s19-evidence-44cfab7",
+      "sha": "cc5f57f8bbc4b6d46629a8a107e3b6c4a9f5b949",
+      "committedAt": "2026-09-06T03:14:09+02:00",
+      "subject": "fix(music): bind S19 completion evidence",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-s19fix-44cfab7"
+    },
+    {
+      "name": "sol/s19-fixture-1a2ae10",
+      "sha": "9783aa8690bc98f049a77c281e71c24b3b1a8ab8",
+      "committedAt": "2026-09-06T02:14:19+02:00",
+      "subject": "harden(qualification): bind S19 fixture census",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "sol/s20-evidence-450f1d8",
+      "sha": "1d81cc1656d116ff173b8fa78c7e41a0c63527bc",
+      "committedAt": "2026-09-06T04:15:36+02:00",
+      "subject": "fix(sfx): bind S20 completion evidence",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-s20evidence-450f1d8"
+    },
+    {
+      "name": "sol/s20-fixture-cc5f57f",
+      "sha": "450f1d8a5fdbd29400cb7d8e529e8865a446205b",
+      "committedAt": "2026-09-06T03:49:24+02:00",
+      "subject": "fix(qualification): add hermetic S20 sfx plan",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-s20fix-cc5f57f"
+    },
+    {
+      "name": "sol/s21-absence-87b4275",
+      "sha": "f44437eb754ce6b15134c0bb6693e497d03821e6",
+      "committedAt": "2026-09-06T05:52:23+02:00",
+      "subject": "fix(supervisor): preserve bound input absence",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-s21-absence-87b4275"
+    },
+    {
+      "name": "sol/s21-evidence-2cde1e8",
+      "sha": "87b4275b6c39182c98526e81d1c518b6caad61bf",
+      "committedAt": "2026-09-06T05:16:46+02:00",
+      "subject": "fix(storyboard): bind S21 completion evidence",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-s21evidence-2cde1e8"
+    },
+    {
+      "name": "sol/s21-fixture-1d81cc1",
+      "sha": "2cde1e8d1799cf45caf0cb80676bcde80155494b",
+      "committedAt": "2026-09-06T04:48:38+02:00",
+      "subject": "fix(qualification): add hermetic S21 revision authoring",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-s21fix-1d81cc1"
+    },
+    {
+      "name": "sol/s21-placement-c2a",
+      "sha": "77ae947efb9837ba6b097002bc0f44be69a3435e",
+      "committedAt": "2026-09-07T00:47:40+02:00",
+      "subject": "fix(qualification): schedule S21 globals by semantic phase",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-s21-placement-c2a"
+    },
+    {
+      "name": "sol/s21-promote-d59bdeb",
+      "sha": "d5280e91b7247bc1973801f38e46f68ab5778e7b",
+      "committedAt": "2026-09-06T06:57:49+02:00",
+      "subject": "fix(storyboard): promote reviewed S21 final",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-s21-promote-d59bdeb"
+    },
+    {
+      "name": "sol/s21-review-f44437e",
+      "sha": "d59bdeb483de2ad973845829dc213a6ee2b2d6e4",
+      "committedAt": "2026-09-06T06:23:21+02:00",
+      "subject": "fix(qualification): hermetic S21 storyboard review",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-s21-review-f44437e"
+    },
+    {
+      "name": "sol/s22-chapter-start-45192d4",
+      "sha": "15154c5bed02dbc97a0b25586aaef26c45474a08",
+      "committedAt": "2026-09-06T16:10:03+02:00",
+      "subject": "fix(render): anchor opening chapter at zero",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-s22-chapter-start-45192d4"
+    },
+    {
+      "name": "sol/s22-final-fixture-ddaafd",
+      "sha": "5d5c5c8da378ebdbf443327682f10acc8027bb77",
+      "committedAt": "2026-09-06T12:58:22+02:00",
+      "subject": "fix(qualification): bind final storyboard fixture provenance",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-s22-final-fixture-ddaafd"
+    },
+    {
+      "name": "sol/s22-item-bind-5d5c5c8",
+      "sha": "30bc132d86bdef50269e2ce1681fbe81fa22efce",
+      "committedAt": "2026-09-06T13:12:13+02:00",
+      "subject": "fix(qualification): bind S21 items to script structure",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-s22-item-bind-5d5c5c8"
+    },
+    {
+      "name": "sol/s22-media-lineage-868af01",
+      "sha": "3af6eebe582c9ab8e5563216225aa5aca97e3151",
+      "committedAt": "2026-09-06T14:34:02+02:00",
+      "subject": "fix(render): bind item media through storyboard lineage",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-s22-media-lineage-868af01"
+    },
+    {
+      "name": "sol/s22-optional-editorial-3af6eeb",
+      "sha": "45192d41c09898a8df3ff8213b96ff3c5e8ac3ea",
+      "committedAt": "2026-09-06T15:29:16+02:00",
+      "subject": "fix(render): preserve optional authored item copy",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-s22-optional-editorial-3af6eeb"
+    },
+    {
+      "name": "sol/s22-rebuild-d528",
+      "sha": "ddaafd56d07628ee60bcff1a7ec40f3fd8b8d6c7",
+      "committedAt": "2026-09-06T11:49:44+02:00",
+      "subject": "fix(recovery): resume stale S22 aggregate bridge",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-s22-rebuild-d528"
+    },
+    {
+      "name": "sol/s22-render-input-30bc132",
+      "sha": "868af016c92c580898eac4b1a89d39e673f530c3",
+      "committedAt": "2026-09-06T13:57:11+02:00",
+      "subject": "fix(render): dereference transcript path",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-s22-render-input-30bc132"
+    },
+    {
+      "name": "sol/s24-audio-floor-ed16",
+      "sha": "8ab452e773bfe9cb6de8113d377dee909e130114",
+      "committedAt": "2026-09-06T22:26:25+02:00",
+      "subject": "fix(qualification): keep fixture audio above S24 floor",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-s24-audio-ed16"
+    },
+    {
+      "name": "sol/s24-transcript-8ab",
+      "sha": "c2a4a9ab0c685db482ae4991dcae8f496f873133",
+      "committedAt": "2026-09-06T22:56:04+02:00",
+      "subject": "fix(audit): use shared transcript provenance authority",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-s24-transcript-8ab"
+    },
+    {
+      "name": "worker-24-hotpath",
+      "sha": "e1ac7170fd8e4fe4bfe0ee98c8bf2da9ce422784",
+      "committedAt": "2026-09-04T12:27:52+02:00",
+      "subject": "perf(operator): reuse goal proof within UI refresh",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker24-hotpath"
+    },
+    {
+      "name": "worker-26-supplychain",
+      "sha": "528547846346a3c78964052fd61611c22f7ae042",
+      "committedAt": "2026-09-04T12:30:52+02:00",
+      "subject": "ci: suppress unpinned ONNX CUDA install",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker26-supplychain"
+    },
+    {
+      "name": "worker-prime-s24-commentq-d96",
+      "sha": "0a96c67cd04bb20e4f275d6151e0d49abdf98e86",
+      "committedAt": "2026-09-08T09:07:32+02:00",
+      "subject": "Make S24 contrast regression episode-neutral",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-commentq-d96"
+    },
+    {
+      "name": "worker-prime-s24-itemtko-e0c",
+      "sha": "d96a4660525833c22746ca5f25c4dac45b2a8993",
+      "committedAt": "2026-09-08T07:45:51+02:00",
+      "subject": "Fix item takeover contrast",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-itemtko-e0c"
+    },
+    {
+      "name": "worker-prime-s27-commentq-life-0a96",
+      "sha": "fb2fbdf32a41384255032f40cb214b2108415129",
+      "committedAt": "2026-09-08T10:14:13+02:00",
+      "subject": "Keep qualification comment question opaque",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s27-commentq-life-0a96"
+    },
+    {
+      "name": "worker-prime-s27-commentq-life-v2-0a96",
+      "sha": "63229c1f607c80ae1d13617c776fb9f7dfa312f7",
+      "committedAt": "2026-09-08T10:21:01+02:00",
+      "subject": "Preserve like CTA timing in qualification",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s27-commentq-life-v2-0a96"
+    },
+    {
+      "name": "worker-prime-s27-completiongen-a36",
+      "sha": "cd3313b6c80a208dfc4b610e37ade3dea32b44e7",
+      "committedAt": "2026-09-08T01:00:21+02:00",
+      "subject": "Bind checkpoint adoption to durable completion generation",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s27-completiongen-a36"
+    },
+    {
+      "name": "worker-prime/audio-stageid-284",
+      "sha": "ad10ed656ffd5c364e0d3117c525c9f170ef5e2e",
+      "committedAt": "2026-09-08T14:29:45+02:00",
+      "subject": "Bind final media to handoff stage run",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "worker-prime/s24-contrast-e0c",
+      "sha": "e0c858ce72701cee84c82901fdf46b2ca41423c5",
+      "committedAt": "2026-09-08T06:52:30+02:00",
+      "subject": "Fail closed on all live S27 card contrast",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s24-contrast-e0c"
+    },
+    {
+      "name": "worker-prime/s27-adoptionstrict-cd3313",
+      "sha": "36ea702dd6de88d1445db484000f91df003b64a9",
+      "committedAt": "2026-09-08T02:13:59+02:00",
+      "subject": "Fail closed on invalid checkpoint adoption clock",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s27-adoptionstrict-cd3313"
+    },
+    {
+      "name": "worker-prime/s27-adoptiontime-cd3313",
+      "sha": "9545fd6800ed031afb93b946bb22ad0ab5efcbb4",
+      "committedAt": "2026-09-08T02:02:07+02:00",
+      "subject": "Preserve strict checkpoint adoption chronology",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s27-adoptiontime-cd3313"
+    },
+    {
+      "name": "worker-prime/s27-adoptionuniq-36ea",
+      "sha": "85be614e41e8acdbff04a078803a6e32575afb6d",
+      "committedAt": "2026-09-08T02:55:38+02:00",
+      "subject": "Avoid workflow checkpoint adoption timestamp collisions",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s27-adoptionuniq-36ea"
+    },
+    {
+      "name": "worker-prime/s27-contrast-coverage-28b",
+      "sha": "413d276602bdeba5f402d91e7d87dd8fb529e70b",
+      "committedAt": "2026-09-08T06:22:52+02:00",
+      "subject": "Bind live S27 card contrast authority",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s27-contrast-coverage-28b"
+    },
+    {
+      "name": "worker-prime/s27-contrast-coverage-28b130f",
+      "sha": "114a1ca513d73e271dc3e2829adc7c22b85497bb",
+      "committedAt": "2026-09-08T06:24:47+02:00",
+      "subject": "Audit all rendered S27 card types",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s27-contrast-coverage-28b130f"
+    },
+    {
+      "name": "worker-prime/s27-contrast-lifecycle-28b130f",
+      "sha": "9e731a342d356c27e5c9af725876061740d007c3",
+      "committedAt": "2026-09-08T06:35:53+02:00",
+      "subject": "Audit S27 interlude contrast coverage",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s27-contrast-lifecycle-28b130f"
+    },
+    {
+      "name": "worker-prime/s27-contrast-only-28b130f",
+      "sha": "824dcec143e7db0270607f38e551ef9c4b9eeada",
+      "committedAt": "2026-09-08T06:46:58+02:00",
+      "subject": "Audit all live S27 card types at 4.5",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s27-contrast-only-28b130f"
+    },
+    {
+      "name": "worker-prime/s27-contrast-worstfg-28b130f",
+      "sha": "e0c858ce72701cee84c82901fdf46b2ca41423c5",
+      "committedAt": "2026-09-08T06:52:30+02:00",
+      "subject": "Fail closed on all live S27 card contrast",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s27-contrast-worstfg-28b130f"
+    },
+    {
+      "name": "worker-prime/s27-recap-contrast-30616c",
+      "sha": "00e4d9ab5b610e0a5ef4801c626642c4cffe6da5",
+      "committedAt": "2026-09-08T05:01:33+02:00",
+      "subject": "Give qualification recap an opaque midpoint window",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s27-recap-contrast-30616c"
+    },
+    {
+      "name": "worker-prime/s27-recap-lifecycle-30616c",
+      "sha": "28b130f55bc7f9b2a40d534816966526eb8b1dee",
+      "committedAt": "2026-09-08T05:23:19+02:00",
+      "subject": "Fit recap visual lifecycle inside short hosts",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s27-recap-lifecycle-30616c"
+    },
+    {
+      "name": "worker-prime/s27-title-dwell-36ea",
+      "sha": "30616c010a5fed08357dec7087096bc6f0d05878",
+      "committedAt": "2026-09-08T03:26:45+02:00",
+      "subject": "Give qualification title a non-overlapping fade window",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-prime-s27-title-dwell-36ea"
+    },
+    {
+      "name": "worker18/ep905-identity",
+      "sha": "92d96385315214309526c3931317514acf193436",
+      "committedAt": "2026-09-05T13:39:22+02:00",
+      "subject": "Harden EP905 child identity lineage",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "worker18/orchestrator-identity",
+      "sha": "9401242d3f7a7e3907eceaac26d2c66d808b4939",
+      "committedAt": "2026-09-05T13:17:13+02:00",
+      "subject": "Harden Phase1 child identity and seal binding",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "worker18/phase1-acceptance-hardening",
+      "sha": "d49feb3bffe730076d2b2fd33b4c30cf824168f0",
+      "committedAt": "2026-09-05T12:37:29+02:00",
+      "subject": "Harden Phase1 acceptance packet identity",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "worker19/d0ce-sparse-resume",
+      "sha": "4ef48b0efac280221f9119d1ee722f18c5f1a0cb",
+      "committedAt": "2026-09-05T00:08:14+02:00",
+      "subject": "Fix qualification consumed materialization resume",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker19-d0ce"
+    },
+    {
+      "name": "worker22-dep-trim-bc45b111",
+      "sha": "7ead4da3ab9955fc0b07040fb5caefd1d2fcae8d",
+      "committedAt": "2026-09-04T12:27:09+02:00",
+      "subject": "chore: trim unused d3 type dependency",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-worker22-deps"
+    },
+    {
+      "name": "worker22/media-quality-8ca6204",
+      "sha": "a35512181b44b7c649db8a480bb30d7c102958d9",
+      "committedAt": "2026-09-05T13:01:00+02:00",
+      "subject": "Fail closed on incompatible media motion framing",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "worker22/media-quality-8ca6204-replacement",
+      "sha": "18a91722f52fa7adbfc86493f669926db0799e9e",
+      "committedAt": "2026-09-05T13:05:43+02:00",
+      "subject": "Enforce media motion framing compatibility",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker22-media-quality-replacement"
+    },
+    {
+      "name": "worker22/media-quality-8ca6204-v2",
+      "sha": "8ca6204540de8df5137df8e688003035cd3e7865",
+      "committedAt": "2026-09-05T11:41:33+02:00",
+      "subject": "Reject refused review intent carry",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "worker22/s26-s27-5899",
+      "sha": "49fe3c66bcf97a2daad9354a940bacf30d11a787",
+      "committedAt": "2026-09-06T21:00:12+02:00",
+      "subject": "Repair qualification S26 S27 semantics",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker22-s26-s27-5899"
+    },
+    {
+      "name": "worker22/s26-s27-8221a84",
+      "sha": "8221a84b9488c4885a4ec2610b736f39ec9d7acf",
+      "committedAt": "2026-09-06T17:02:37+02:00",
+      "subject": "fix(timing): verify snap against parsed data",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "worker22/s26-s27-8221a84-c",
+      "sha": "8221a84b9488c4885a4ec2610b736f39ec9d7acf",
+      "committedAt": "2026-09-06T17:02:37+02:00",
+      "subject": "fix(timing): verify snap against parsed data",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker22-s26-s27-8221a84"
+    },
+    {
+      "name": "worker22/semantic-supplement-417",
+      "sha": "849590f6c6380d1cb2ccb8b5810219debf6433d7",
+      "committedAt": "2026-09-05T18:48:27+02:00",
+      "subject": "Remove episode-specific semantic test prose",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "worker24/frontier-cont-c03f5f",
+      "sha": "d1cd7a1f31411d5d809df96532b3e44dd4038c0f",
+      "committedAt": "2026-09-04T19:44:28+02:00",
+      "subject": "fix(phase1): resume S15 after sparse materialization",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker24-frontier-cont-c03f5f"
+    },
+    {
+      "name": "worker25/hygiene-docs",
+      "sha": "55e68028e43db527ddaa947f363ddc8ef7c3cea2",
+      "committedAt": "2026-09-04T12:25:14+02:00",
+      "subject": "docs: remove stale Freesound command",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker25-hygiene"
+    },
+    {
+      "name": "worker26/goalproof-5899",
+      "sha": "1e5a295e22749b19701fac5b853edccbde3809ef",
+      "committedAt": "2026-09-06T21:14:12+02:00",
+      "subject": "fix(build): bind terminal EP002 proof identity",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker26-goalproof-5899"
+    },
+    {
+      "name": "worker26/goalproof-compose",
+      "sha": "17f755cea4b0fedc3bcda49ddac188b42d447ed5",
+      "committedAt": "2026-09-06T21:15:07+02:00",
+      "subject": "fix(build): bind terminal EP002 proof identity",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker26-goalproof-compose"
+    },
+    {
+      "name": "worker26/onnx-hosted-8ca",
+      "sha": "8ca6204540de8df5137df8e688003035cd3e7865",
+      "committedAt": "2026-09-05T11:41:33+02:00",
+      "subject": "Reject refused review intent carry",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "worker26/onnx-hosted-8ca-c",
+      "sha": "d6d9446d633bffc10d6b7c2a12e765df4cdb59e8",
+      "committedAt": "2026-09-05T13:02:58+02:00",
+      "subject": "ci: suppress unpinned ONNX CUDA install",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker26-onnx-8ca"
+    },
+    {
+      "name": "worker26/s23-coalesce-b10",
+      "sha": "852bb292bc7ff406b76d746d396ff93d7702791a",
+      "committedAt": "2026-09-07T02:10:35+02:00",
+      "subject": "fix(render): coalesce rapid recap SFX",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker26-s23-coalesce-b10"
+    },
+    {
+      "name": "worker26/s23-coalesce-reset-b10",
+      "sha": "e1df4ee0228da27ed03dc2d812b41ccf0fe8a967",
+      "committedAt": "2026-09-07T02:19:17+02:00",
+      "subject": "fix(render): reset recap SFX coalescing runs",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker26-s23-coalesce-reset-b10"
+    },
+    {
+      "name": "worker26/s23-role-77ae",
+      "sha": "b10ae6206295051a5b01da9eba51f556082aa980",
+      "committedAt": "2026-09-07T01:19:27+02:00",
+      "subject": "fix(render): preserve SFX semantic role authority",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker26-s23-77ae"
+    },
+    {
+      "name": "worker26/s23-tail-b10ae",
+      "sha": "9568f9a24a766ad9fe146cce8637fd37ead7b5fe",
+      "committedAt": "2026-09-07T01:52:44+02:00",
+      "subject": "fix(render): suppress dense recap SFX accents",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker26-s23-tail-b10ae"
+    },
+    {
+      "name": "worker26/s30-proof-5899",
+      "sha": "5899a0749192057464823872d997fecea969fc40",
+      "committedAt": "2026-09-06T20:20:40+02:00",
+      "subject": "fix(recovery): bind S23 composition evidence",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "worker26/s30-proof-5899-c",
+      "sha": "ae915ea383f6b23d5ea6b67e19ac5421b5d71245",
+      "committedAt": "2026-09-06T20:51:56+02:00",
+      "subject": "fix(delivery): seal semantic S30 close",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker26-s30-5899-c"
+    },
+    {
+      "name": "worker26/s30-proof-8221",
+      "sha": "cc73045067bbdf5172dd7ca7ed424a776c1e6fbf",
+      "committedAt": "2026-09-06T17:52:18+02:00",
+      "subject": "fix(delivery): seal semantic S30 close",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker26-s30-proof-8221"
+    },
+    {
+      "name": "worker27/hoststart-fence-bind-8ca",
+      "sha": "8af860865727b4bfa78b0f1d81f56297386845c0",
+      "committedAt": "2026-09-05T12:39:48+02:00",
+      "subject": "fix(host-start): bind proof to watch generation",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "worker29/ep901-evidence",
+      "sha": "2db5b8c40351047b3348b9f88d7f4fb58ed8ef73",
+      "committedAt": "2026-09-05T12:36:47+02:00",
+      "subject": "Preserve mandatory review intent within shortlist cap",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "worker30-ep002-proof-integrity",
+      "sha": "b3dd537fe28a955e19050e9a42f755bc7ea54297",
+      "committedAt": "2026-09-06T20:57:36+02:00",
+      "subject": "fix(proof): bind S30 close artifacts",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "worker30/ad29-pre-hardening",
+      "sha": "ad29f273cfd0e8a20023459235e8b56fb0e446ae",
+      "committedAt": "2026-09-07T03:54:36+02:00",
+      "subject": "fix(recovery): bind S23 S24 owned bytes",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "worker30/archive-host-prereq",
+      "sha": "f6a4fdf1d1efc6cd63e91be45b0ad02be84f7d82",
+      "committedAt": "2026-09-06T21:02:15+02:00",
+      "subject": "fix(build): require Archive Atlas strictly after host start",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "worker30/archive-host-prereq-2",
+      "sha": "acdec5fbc596c92d7cdab58d800da468e5b88781",
+      "committedAt": "2026-09-06T21:21:32+02:00",
+      "subject": "fix(build): require verified host start before Archive",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker30-archive-host-prereq"
+    },
+    {
+      "name": "worker30/s23s24-e1df",
+      "sha": "bafcea27ba8e4b15edb11b9641830fa60cf628e6",
+      "committedAt": "2026-09-07T03:59:29+02:00",
+      "subject": "fix(recovery): bind S23 S24 immutable evidence",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker30-s23s24-e1df"
+    },
+    {
+      "name": "worker4/archive-order-681",
+      "sha": "18dc77ceb85e115018fcf333495287efe3df33c9",
+      "committedAt": "2026-09-06T20:58:40+02:00",
+      "subject": "fix(build): order Archive Atlas after host start",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-worker4-archive-order-681"
+    },
+    {
+      "name": "worker4/archive-strict-5e5",
+      "sha": "f6a4fdf1d1efc6cd63e91be45b0ad02be84f7d82",
+      "committedAt": "2026-09-06T21:02:15+02:00",
+      "subject": "fix(build): require Archive Atlas strictly after host start",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-worker4-archive-strict-5e5"
+    },
+    {
+      "name": "worker4/delivery-ae915",
+      "sha": "240d41c38a456f6f128ccac0478ee63e7f4526cf",
+      "committedAt": "2026-09-06T21:08:41+02:00",
+      "subject": "fix(build): require Archive Atlas strictly after host start",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-worker4-delivery-ae915"
+    },
+    {
+      "name": "worker4/hosted-dispatch-5899",
+      "sha": "9fdc6e3833c3cdc6c0b657e25a75b802a9a36d8f",
+      "committedAt": "2026-09-06T20:53:20+02:00",
+      "subject": "fix(hosted): require dispatch-only acceptance",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-worker4-hosted-dispatch-5899"
+    },
+    {
+      "name": "worker4/s28s29-delivery-8221",
+      "sha": "8221a84b9488c4885a4ec2610b736f39ec9d7acf",
+      "committedAt": "2026-09-06T17:02:37+02:00",
+      "subject": "fix(timing): verify snap against parsed data",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "worker4/s28s29-delivery-8221c",
+      "sha": "2fe073255255d7c327cf1045550229f6ed6e472a",
+      "committedAt": "2026-09-06T17:46:25+02:00",
+      "subject": "Harden delivery evidence identity",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-worker4-s28s29-8221"
+    },
+    {
+      "name": "worker6/analytics-result-kind",
+      "sha": "f3b2f28c559c693476babb8ecfb34c0d575b248b",
+      "committedAt": "2026-09-04T21:59:19+02:00",
+      "subject": "fix(performance): accept YouTube Analytics result kind",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker6-analytics-kind"
+    },
+    {
+      "name": "worker6/ctr-title-bind",
+      "sha": "bc411a0e622cf6caf4fab476bf99275976326a9b",
+      "committedAt": "2026-09-03T16:26:43+02:00",
+      "subject": "fix(performance): bind owned channel title",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "worker6/downstream-compose-check",
+      "sha": "c5c5bb1b133a84da3a9b62aeb4871ab35cc2da35",
+      "committedAt": "2026-09-06T21:11:47+02:00",
+      "subject": "fix(build): bind goal digest to EP002 proof seal",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker6-downstream-compose-check"
+    },
+    {
+      "name": "worker6/goal-ep002-proof-seal",
+      "sha": "b44c961866c7ca43fc2bb345c68292b03bb04836",
+      "committedAt": "2026-09-06T21:11:15+02:00",
+      "subject": "fix(build): bind goal digest to EP002 proof seal",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker6-goal-ep002-proof-seal"
+    },
+    {
+      "name": "worker6/operator-proof-seal-5899",
+      "sha": "bc08a6abb98c5e674141023939437dc55aa48e8a",
+      "committedAt": "2026-09-06T21:07:04+02:00",
+      "subject": "fix(operator): bind adoption to EP002 proof seal",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker6-operator-proof-seal-5899"
+    },
+    {
+      "name": "worker6/performance-observedat-bound",
+      "sha": "9b6c4f42431a1b07a9e757abe95076cb7266ea57",
+      "committedAt": "2026-09-05T13:35:37+02:00",
+      "subject": "fix(performance): bind maturity to measurement day",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "worker6/performance-video-lifecycle",
+      "sha": "5d373425aa51f99ae7fdf0c665dd462208f6de1e",
+      "committedAt": "2026-09-05T12:36:20+02:00",
+      "subject": "fix(performance): bind analytics video lifecycle",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "worker6/s23-s24-evidence-e1df",
+      "sha": "c0c0f571b27f0b6bac995bf2b9c1d766da4f352a",
+      "committedAt": "2026-09-07T03:03:57+02:00",
+      "subject": "fix(build): scope S23 S24 resume evidence ownership",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker6-evidence-e1df"
+    },
+    {
+      "name": "worker6/s23-s24-evidence-replacement-e1df",
+      "sha": "887cf49c64970d361c208d985f129798992c724e",
+      "committedAt": "2026-09-07T03:31:33+02:00",
+      "subject": "fix(build): bind S23 S24 manifest evidence",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker6-evidence-replacement-e1df"
+    },
+    {
+      "name": "worker8/s23-lineage-8221a84",
+      "sha": "797eeb180eb97635bd66617fcd30d73cde55643e",
+      "committedAt": "2026-09-06T17:48:39+02:00",
+      "subject": "fix(timing): validate full script lineage before item grouping",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-worker8-s23-lineage-8221a84"
+    },
+    {
+      "name": "worker8/s23-stock-797eeb",
+      "sha": "53c8e4458a3ac74be722a2c3d0f67671916f4bf5",
+      "committedAt": "2026-09-06T18:34:25+02:00",
+      "subject": "fix(gen): bind item schedule to script lineage",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-worker8-s23-stock-797eeb"
+    },
+    {
+      "name": "worker8/snapshot-race-2445",
+      "sha": "2439b5bd4bbbf68bd9e840cafb906b648e395470",
+      "committedAt": "2026-09-05T15:06:15+02:00",
+      "subject": "Fix transient reasoning snapshot disappearance race",
+      "current": false,
+      "mergedIntoBuild1": false,
+      "attachedWorktree": null
+    },
+    {
+      "name": "worker8/snapshot-race-replacement-2445",
+      "sha": "417bba4a5ad09e268b7680eb81cf167ea780b27d",
+      "committedAt": "2026-09-05T15:13:40+02:00",
+      "subject": "Fix bounded reasoning snapshot disappearance race",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "worktree-agent-a941456d1ee9459c8",
+      "sha": "d0f3a632489988d11181bf6f231ca7bee81c68b2",
+      "committedAt": "2026-08-05T16:26:29+02:00",
+      "subject": "fix(opencode-sweep): recover glm-5.2 (reasoning_content fallback), benchmark-tier + quota-share concurrency",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "worktree-agent-ad4054db246ce134d",
+      "sha": "d0f3a632489988d11181bf6f231ca7bee81c68b2",
+      "committedAt": "2026-08-05T16:26:29+02:00",
+      "subject": "fix(opencode-sweep): recover glm-5.2 (reasoning_content fallback), benchmark-tier + quota-share concurrency",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    },
+    {
+      "name": "worktree-agent-ad53237f6d7498495",
+      "sha": "7a45f00934f7fd0c97d773d46d72f4d224778570",
+      "committedAt": "2026-07-27T00:38:40+02:00",
+      "subject": "feat(llm): shared provider limits/chunking lib + weekly refresh for provider docs and skills",
+      "current": false,
+      "mergedIntoBuild1": true,
+      "attachedWorktree": null,
+      "references": {
+        "tracked": [],
+        "untracked": [],
+        "truncated": false
+      }
+    }
+  ],
+  "referenceCheck": {
+    "checkedAt": "2026-09-14T16:05:46.036Z",
+    "scope": "tracked files plus build/runtime/maintenance and production, excluding media/cache/qualification bulk"
+  },
+  "cleanup": {
+    "completedAt": "2026-09-14T16:07:27.573Z",
+    "deleted": [
+      "codex/ep002-live-cursor-projection",
+      "codex/ep902-restart-proof-20260911",
+      "codex/ep902-restart-proof-clean-20260911",
+      "codex/ep902-s15-qualification-repair",
+      "codex/ep903-semantic-pack-20260911",
+      "codex/ep903-semantic-pack2-20260911",
+      "codex/ep904-restart-packet",
+      "codex/future-fixture-pack-lane-20260911",
+      "codex/harden-autonomous-video-agent",
+      "codex/host-start-acceptance-prep-v1",
+      "codex/host-start-diagnosis-20260911",
+      "codex/legacy-s15-provenance",
+      "codex/phase1-terminal-packet-20260911",
+      "codex/prime-phase1-bounded-consumed",
+      "codex/prime-prephase1-freeze-347c4d94",
+      "codex/s08-fixture-repair-v1",
+      "codex/s15-coverage-recovery-receipt",
+      "codex/s15-parent-snapshot",
+      "codex/s22-segment-consumer",
+      "codex/worker12-phase2-acceptance",
+      "codex/worker20-terminal-recovery",
+      "codex/worker21-operator-8ca",
+      "codex/worker6-hosted-gate-v2",
+      "codex/worker9-phase1-execution",
+      "prime/compose-8ca-20260905T103559Z",
+      "prime/s13-carry",
+      "prime/s13-refusal",
+      "sol/ep901-fixture-849-v3-correct",
+      "sol/ep901-reservation-6284",
+      "sol/ep901-testfix-524d",
+      "sol/s18-library-role-7470861",
+      "sol/s19-fixture-1a2ae10",
+      "worker-prime/audio-stageid-284",
+      "worker22/media-quality-8ca6204-v2",
+      "worker22/s26-s27-8221a84",
+      "worker22/semantic-supplement-417",
+      "worker26/onnx-hosted-8ca",
+      "worker26/s30-proof-5899",
+      "worker29/ep901-evidence",
+      "worker4/s28s29-delivery-8221",
+      "worker8/snapshot-race-replacement-2445",
+      "worktree-agent-a941456d1ee9459c8",
+      "worktree-agent-ad4054db246ce134d",
+      "worktree-agent-ad53237f6d7498495"
+    ],
+    "deletionMode": "git branch -d (merged-only, individually named)",
+    "stillPresent": [],
+    "attachedDeleted": [],
+    "postCounts": {
+      "branches": 276,
+      "worktreeRegistrations": 211
+    },
+    "retainedReferencedOrUncertain": [
+      "codex/overnight-p1-repairs",
+      "main"
+    ],
+    "notes": [
+      "No worktree registrations were removed.",
+      "No branch with a worktree attachment was deleted.",
+      "Branches were deleted only after merged-into-Build-1 and limited tracked/runtime reference checks."
+    ]
+  }
+}
