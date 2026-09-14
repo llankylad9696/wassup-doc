@@ -231,7 +231,7 @@
                                                         "research/EP###/grocery_queries.json",
                                                         "research/EP###/grocery_evidence.json"
                                                       ],
-                                                      "webSearch": "live",
+                                                      "webSearch": "off",
                                                       "noFabrication": true
                                                   },
           {

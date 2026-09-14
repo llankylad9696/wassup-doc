@@ -55,6 +55,28 @@ const second = await runAgentSpaceModelTask({ root, task, callModel: async () =>
 assert.equal(second.cacheHit, true, "Agent.Space worker results are reusable by exact provider-qualified identity");
 assert.equal(callsToWorker, 1, "a cached Agent.Space result does not duplicate the request");
 
+const bridgeCalls = [];
+const nonLiveTask = {
+  runId: "agent-space-non-live",
+  jobDir: root,
+  model: { adapter: "agent-space", model: "gpt-5.6-luna" },
+  webSearch: "off",
+};
+const nonLive = createReasoningAdapter({
+  root,
+  spawn: (_executable, args) => {
+    bridgeCalls.push(args);
+    const resultFile = args[args.indexOf("--output") + 1];
+    fs.writeFileSync(resultFile, JSON.stringify({ ok: true, model: "gpt-5.6-luna", proposal: { artifacts: [] } }));
+    return { status: 0, stdout: "", stderr: "" };
+  },
+}).run(nonLiveTask);
+assert.equal(nonLive.ok, true, "non-live Agent.Space S06 routing uses the supported worker bridge");
+assert.equal(nonLive.launcher, "agent-space-direct", "non-live Agent.Space routing stays on the direct bridge");
+assert.equal(bridgeCalls.length, 1, "non-live Agent.Space routing launches exactly one bridge");
+assert.equal(bridgeCalls[0].includes("--search"), false, "non-live S06 routing never requests live search");
+assert.match(bridgeCalls[0][0], /episode_worker_bridge\.mjs$/, "non-live Agent.Space routing does not fall back to local Codex");
+
 const liveWeb = createReasoningAdapter({ root, resolveLauncher: () => ({ found: false, runnable: false, error: "not used" }) }).run({
   runId: "agent-space-live-web",
   model: { adapter: "agent-space", model: "gpt-5.6-luna" },
