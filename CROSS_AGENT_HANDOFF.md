@@ -27,6 +27,11 @@ docs-only or missing-checkout description supplied from another environment.
   snapshot; the receiving agent must run `git rev-parse HEAD` for the final pickup SHA.
   `origin/Build-1` is divergent (`63` commits ahead locally, `1` commit ahead remotely);
   no push has been performed.
+- **Agent.Space continuation branch:** `codex/agent-space-build1-handoff-20260914` is the
+  published review branch for direct Astra continuation. It includes the committed Build-1 tree,
+  the source-only local-Luna/Agent.Space adapter overlay, the bounded current evidence capsule,
+  the EP002 script/narration text, and `AGENT_SPACE_BUILD1_HANDOFF_SCOPE.md`. Its receiving agent
+  must still reconcile the cloned revision before editing; this branch is not production proof.
 - **Worktree:** intentionally dirty from existing runtime/state/evidence and temporary files.
   Do not reset, broad-clean, or delete worktrees. Any later cleanup must first reconcile active
   processes, leases, owners and evidence references and must be explicitly scoped.
