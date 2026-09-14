@@ -234,9 +234,13 @@ function capacityState(route) {
 
 function provenanceFor(route, provider, model, qualification) {
   const provenance = route?.routeProvenance || route?.route_provenance || route?.provenance || {};
-  const actualProvider = firstText(route?.actualProvider, route?.actual_provider, route?.resolvedProvider, route?.resolved_provider, provenance.actualProvider, provenance.provider);
-  const actualModel = firstText(route?.actualModel, route?.actual_model, route?.resolvedModel, route?.resolved_model, provenance.actualModel, provenance.model);
-  const providerProjectKeyBucket = firstText(route?.providerProjectKeyBucket, route?.provider_project_key_bucket, route?.actualProviderProjectKeyBucket, route?.actual_provider_project_key_bucket, route?.projectKeyBucket, route?.project_key_bucket, route?.keyBucket, route?.key_bucket, route?.credentialBucket, route?.credential_bucket, provenance.providerProjectKeyBucket, provenance.provider_project_key_bucket, provenance.actualProviderProjectKeyBucket, provenance.actual_provider_project_key_bucket, provenance.projectKeyBucket, provenance.project_key_bucket, provenance.keyBucket, provenance.key_bucket);
+  // Direct adapters (notably Gemini Live/Flash) use the explicit `actualResolved*`
+  // vocabulary at their dispatch boundary.  Normalize both spellings here so a valid
+  // direct-key qualification cannot be rejected merely because its provenance was emitted
+  // by the adapter's resolved-identity contract rather than the generic selector shape.
+  const actualProvider = firstText(route?.actualProvider, route?.actual_provider, route?.resolvedProvider, route?.resolved_provider, route?.actualResolvedProvider, route?.actual_resolved_provider, provenance.actualProvider, provenance.provider, provenance.actualResolvedProvider, provenance.actual_resolved_provider);
+  const actualModel = firstText(route?.actualModel, route?.actual_model, route?.resolvedModel, route?.resolved_model, route?.actualResolvedModel, route?.actual_resolved_model, provenance.actualModel, provenance.model, provenance.actualResolvedModel, provenance.actual_resolved_model);
+  const providerProjectKeyBucket = firstText(route?.providerProjectKeyBucket, route?.provider_project_key_bucket, route?.actualProviderProjectKeyBucket, route?.actual_provider_project_key_bucket, route?.actualResolvedProviderProjectKeyBucket, route?.actual_resolved_provider_project_key_bucket, route?.projectKeyBucket, route?.project_key_bucket, route?.keyBucket, route?.key_bucket, route?.credentialBucket, route?.credential_bucket, provenance.providerProjectKeyBucket, provenance.provider_project_key_bucket, provenance.actualProviderProjectKeyBucket, provenance.actual_provider_project_key_bucket, provenance.actualResolvedProviderProjectKeyBucket, provenance.actual_resolved_provider_project_key_bucket, provenance.projectKeyBucket, provenance.project_key_bucket, provenance.keyBucket, provenance.key_bucket);
   const transmissionAuthorized = route?.transmissionAuthorized === true
     || route?.transmission_authorized === true
     || route?.transmissionAuthority === true

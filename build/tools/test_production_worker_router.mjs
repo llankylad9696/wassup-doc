@@ -104,6 +104,25 @@ assert.equal(decision.route.provenance.providerProjectKeyBucket, "gemini-project
 assert.equal(inspectProductionWorkerRoute(direct({qualification: {status: "qualified", source: "fixture", contract: "direct-provider-worker-v1", taskTypes: ["other-task"]}}), {task: {...task, taskType: "episode-artifact"}}).code, "DIRECT_TASK_NOT_QUALIFIED", "direct provider qualification is task-specific");
 assert.equal(inspectProductionWorkerRoute(direct({providerProjectKeyBucket: null, qualification: {status: "qualified", source: "fixture", contract: "direct-provider-worker-v1", taskTypes: ["all"], transmissionAuthorized: true}}), {task: {...task, taskType: "episode-artifact"}}).code, "DIRECT_KEY_BUCKET_MISSING", "direct provider routes require a stable key bucket");
 
+// Gemini Live/Flash emit resolved identity under actualResolved* fields.  The selector must
+// preserve that adapter contract instead of requiring a second, lossy provenance translation.
+const resolvedDirect = direct({
+  actualProvider: undefined,
+  actualModel: undefined,
+  providerProjectKeyBucket: undefined,
+  actualResolvedProvider: "gemini",
+  actualResolvedModel: "gemini-3.5-flash-lite",
+  actualResolvedProviderProjectKeyBucket: "gemini-project/key-1",
+  routeProvenance: {
+    requestedProvider: "gemini",
+    requestedModel: "gemini-3.5-flash-lite",
+    actualResolvedProvider: "gemini",
+    actualResolvedModel: "gemini-3.5-flash-lite",
+    actualResolvedProviderProjectKeyBucket: "gemini-project/key-1",
+  },
+});
+assert.equal(inspectProductionWorkerRoute(resolvedDirect, {task: {...task, taskType: "episode-artifact"}}).ok, true, "direct adapter actualResolved provenance is normalized");
+
 decision = selectProductionWorkerRoute({task, routes: [local({healthy: false}), omni({transmissionAuthorized: false})]});
 assert.equal(decision.ok, false, "no healthy/authorized candidate fails closed");
 assert.equal(decision.status, "no-qualified-production-route");
