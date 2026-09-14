@@ -93,6 +93,7 @@ export const GATE_FILES_HARDCODED = [
   // focused regressions rather than becoming an unpinned operator escape hatch.
   "build/tools/lib/stale_reservation_recovery.mjs",
   "build/tools/test_stale_reservation_recovery.mjs",
+  "build/tools/test_stale_reservation_successor.mjs",
   "build/tools/lib/operator_control.mjs",
   "build/tools/operator_control.mjs",
   "build/tools/test_phase2_backend.mjs",

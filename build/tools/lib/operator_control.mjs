@@ -6,7 +6,7 @@ import {evaluateExactRealEpisodeProof, loadCompletedProductionJobs, readProducti
 import {validateProfilePackReceipt} from "./profile_pack.mjs";
 import {channelPerformanceDecisionContext, CHANNEL_PERFORMANCE_LEDGER} from "./channel_performance_learning.mjs";
 import {redactSecretText} from "./secret_redaction.mjs";
-import {planStaleReservationRecovery, commitStaleReservationRecovery, STALE_RESERVATION_RECOVERY_COMMAND} from "./stale_reservation_recovery.mjs";
+import {planStaleReservationRecovery, commitStaleReservationRecovery, STALE_RESERVATION_RECOVERY_COMMAND, planStaleReservationSuccessor, commitStaleReservationSuccessor, STALE_RESERVATION_SUCCESSOR_COMMAND} from "./stale_reservation_recovery.mjs";
 
 export const OPERATOR_REAL_EPISODE = "EP002";
 export const OPERATOR_REAL_CHANNEL = "Grocery Verdict";
@@ -166,8 +166,9 @@ function unfinished(snapshot) {
 }
 
 export function planOperatorCommand({root = process.cwd(), request, realAcceptanceEvaluator = evaluateOperatorRealAcceptance} = {}) {
-  if (!request || request.schemaVersion !== 1 || (!MUTATING_OPERATOR_COMMANDS.includes(request.command) && request.command !== STALE_RESERVATION_RECOVERY_COMMAND)) throw new Error("operator command must be schemaVersion=1 and command run-once|refresh-cursor|recover-stale-reservation");
+  if (!request || request.schemaVersion !== 1 || (!MUTATING_OPERATOR_COMMANDS.includes(request.command) && request.command !== STALE_RESERVATION_RECOVERY_COMMAND && request.command !== STALE_RESERVATION_SUCCESSOR_COMMAND)) throw new Error("operator command must be schemaVersion=1 and command run-once|refresh-cursor|recover-stale-reservation|recover-stale-reservation-successor");
   if (request.command === STALE_RESERVATION_RECOVERY_COMMAND) return planStaleReservationRecovery({root, request});
+  if (request.command === STALE_RESERVATION_SUCCESSOR_COMMAND) return planStaleReservationSuccessor({root, request});
   const snapshot = projectOperatorState({root, realAcceptanceEvaluator});
   if (!/^[a-f0-9]{64}$/i.test(String(request.expectedSnapshotSha256 || "")) || request.expectedSnapshotSha256 !== snapshot.snapshotSha256) throw new Error("operator command refused because the durable-state snapshot is stale or unbound");
   if (snapshot.realProductionAcceptance.eligible !== true) throw new Error(`operator mutating commands remain disabled until ${OPERATOR_REAL_CHANNEL} ${OPERATOR_REAL_EPISODE} is proven on the exact current protected engine`);
@@ -194,6 +195,10 @@ export function planOperatorCommand({root = process.cwd(), request, realAcceptan
 export function executeOperatorCommand({root = process.cwd(), request, realAcceptanceEvaluator = evaluateOperatorRealAcceptance, launcher = null} = {}) {
   if (request?.command === STALE_RESERVATION_RECOVERY_COMMAND) {
     const result = commitStaleReservationRecovery({root, request});
+    return {...result, execution: {status: 0, ok: true, stdout: "", stderr: ""}};
+  }
+  if (request?.command === STALE_RESERVATION_SUCCESSOR_COMMAND) {
+    const result = commitStaleReservationSuccessor({root, request});
     return {...result, execution: {status: 0, ok: true, stdout: "", stderr: ""}};
   }
   const plan = planOperatorCommand({root, request, realAcceptanceEvaluator});
