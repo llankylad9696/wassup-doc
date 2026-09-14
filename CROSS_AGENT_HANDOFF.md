@@ -2,13 +2,59 @@
 
 This file owns only the volatile current handoff. It is intentionally short. Stable doctrine belongs to the canonical files listed below; historical engineering provenance belongs in Git history, `PIPELINE_STATE.md`'s dated log, `LESSONS.md`, and audit documents.
 
-## CURRENT BUILD-1 AUTHORITY (2026-09-11)
+## CURRENT BUILD-1 AUTHORITY (2026-09-14)
 
 - Agent.Space Astra (`gpt-6-astra`) is the sole Build-1 architecture and important-decision authority through `https://api.agent.space/v1` with `AGENT_SPACE_API_KEY`.
 - Native/local Sol, external Sol routes and legacy Sol-signed Build-1 orders are forbidden unless the user explicitly changes this rule.
 - Luna/Luna-xhigh are execution-only workers. They may run deterministic or bounded state-bound orders in isolated worktrees; they cannot change architecture authority, protected policy or release state.
 - Each Astra decision/work order must retain its exact response/model/route telemetry, input scope, repository/base SHA, user-delegation ID and expiry. The key authenticates model calls; it does not spawn subagents.
 - Safe independent preparation may run concurrently in path-owned worktrees. Canonical integration, protected validation/re-pin and release acceptance remain single-writer and serialized. Reconcile live owners, leases, checkpoints and exact-head evidence after restart or context compaction.
+
+## LIVE HANDOFF SNAPSHOT (2026-09-14)
+
+This snapshot is the handoff authority for the paused Build-1 session. It supersedes any
+docs-only or missing-checkout description supplied from another environment.
+
+- **Canonical checkout:** `C:/Users/munya/Desktop/TQP hyper/Wassup Doc-Build1-integrator`.
+  The full Git checkout and implementation are present; `.git` and the remote-tracking ref are
+  available here. Do not substitute the similarly named source checkout
+  `C:/Users/munya/Desktop/TQP hyper/Wassup Doc`.
+- **Branch and exact head at snapshot creation:** local branch `Build-1`, HEAD
+  `0667ae6891eaa0c61c5f36a27a3c4654d9afd1f6`, commit
+  `Build1_route_qualification_and_branch_cleanup_evidence` (2026-09-14 18:08 +02:00).
+  This is the newest local branch head and contains the reviewed route selector/dispatch
+  evidence plus the branch-cleanup inventory. The handoff-document commit follows this
+  snapshot; the receiving agent must run `git rev-parse HEAD` for the final pickup SHA.
+  `origin/Build-1` is divergent (`63` commits ahead locally, `1` commit ahead remotely);
+  no push has been performed.
+- **Worktree:** intentionally dirty from existing runtime/state/evidence and temporary files.
+  Do not reset, broad-clean, or delete worktrees. Any later cleanup must first reconcile active
+  processes, leases, owners and evidence references and must be explicitly scoped.
+- **Execution state:** work is paused at the user's requested handoff point. No collaboration
+  child is currently active. Resume only after the mandatory startup/reconcile sequence below;
+  do not infer a stage from this prose.
+- **Protected validation:** the exact-head critical run for `f52e2095eba4f131b29eab2b2c72d5b773ac9c21`
+  recorded 60/61 passing with one bounded `test_windows_autopilot_startup.mjs` timeout. The
+  failure is classified as host PowerShell/Task Scheduler execution, with no source mutation or
+  protected-byte drift. Evidence: `build/runtime/maintenance/protected_validation_failure_f52e209_20260914.json`.
+  Preserve the fail-closed gate; the next safe action is bounded host diagnosis/restart followed
+  by an exact-head rerun.
+- **EP002 boundary:** the user's script/audio pair is admitted and hash-bound, but the prior
+  lifecycle stopped fail-closed at S04 because its proof was created under a different engine.
+  No current S05-S30 evidence exists. Do not substitute synthetic fixtures, hand-edit state, or
+  launch S16-S30 until a supported successor lifecycle establishes current S01-S04 evidence.
+- **Route work:** the local-luna/OmniRoute/direct-provider selector and bounded dispatch boundary
+  are source-tested, but production route admission is still qualification-gated and not a
+  license to transmit episode data. The Astra direct-Gemini preparation is read-only and
+  explicitly `routeAdmission=false`; evidence is
+  `build/runtime/maintenance/astra_direct_gemini_static_preparation_20260914.json`.
+- **Recent maintenance:** local branches that were safely merged into `Build-1` were deleted
+  individually and recorded in
+  `build/runtime/maintenance/branch_cleanup_inventory_20260914.json`. Remaining branches are
+  retained when their ownership or integration status is uncertain.
+- **Handoff warning:** a report claiming that only 18 documentation/state files are mounted and
+  that no Git metadata or implementation exists is stale for this checkout. Reconcile the live
+  filesystem and Git state before accepting such a report.
 
 The sections below are **historical snapshots** retained for provenance. They must not be treated as the current branch, runtime position or next command; live state and the canonical files decide those.
 
