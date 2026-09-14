@@ -26,6 +26,7 @@ import {classifyExpansionRequest,EXPANSION_REQUEST_STATE} from "./lib/review_fro
 import {mediaObjectCachePaths} from "./lib/media_object_paths.mjs";
 import {validateS15DeficiencySourceRequest} from "./lib/s15_deficiency_successor.mjs";
 import {createSourceQueryTelemetry, sourceQueryDescriptor, validateSourceWorkItem, failSourceQueryContractIdentity} from "./lib/source_query_contract.mjs";
+import {validateAcquisitionProofForRequest} from "./lib/acquisition_proof.mjs";
 
 // BOUNDED HASH MEMO (2026-08-17): a shared source may fan out to dozens of beat aliases. The
 // materializer used to hash that same source/object/artifact once per alias, even though this
@@ -222,6 +223,20 @@ const selectedModes=[["--candidates","candidates"],["--strips","strips"],["--app
 const deficiencyManifestPathArg = String(argValue("--s15-deficiency-manifest") || "").replaceAll("\\", "/");
 const deficiencyManifestFile = deficiencyManifestPathArg ? path.resolve(ROOT, deficiencyManifestPathArg) : null;
 const deficiencyManifestExpectedShaArg = String(argValue("--s15-deficiency-manifest-sha256") || argValue("--expected-manifest-sha256") || "").trim().toLowerCase();
+// An ITEM10 scoped health proof is never discovered by filename.  The exact
+// S15 source-successor caller must seal both its path and bytes hash (plus the
+// zero-side-effect telemetry) in the handoff environment before this gate can
+// authorize a provider query.
+const scopedAcquisitionProofPathArg = String(process.env.S15_EXACT_ACQUISITION_PROOF_PATH || "").replaceAll("\\", "/").trim();
+const scopedAcquisitionProofExpectedShaArg = String(process.env.S15_EXACT_ACQUISITION_PROOF_SHA256 || "").trim().toLowerCase();
+const scopedAcquisitionProofSideEffectsRaw = String(process.env.S15_EXACT_ACQUISITION_PROOF_SIDE_EFFECTS || "").trim();
+const scopedAcquisitionAllocationId = String(process.env.S15_EXACT_ALLOCATION_ID || "").trim();
+const scopedAcquisitionProofBindingRequested = Boolean(scopedAcquisitionProofPathArg || scopedAcquisitionProofExpectedShaArg || scopedAcquisitionProofSideEffectsRaw);
+let scopedAcquisitionProofSideEffects = null;
+if (scopedAcquisitionProofSideEffectsRaw) {
+  try { scopedAcquisitionProofSideEffects = JSON.parse(scopedAcquisitionProofSideEffectsRaw); }
+  catch { throw new Error("S15 exact acquisition-proof side-effect telemetry is malformed"); }
+}
 const exactHashForSource = value => /^[a-f0-9]{64}$/i.test(String(value || ""));
 let deficiencyManifest = null;
 if (deficiencyManifestFile) {
@@ -265,7 +280,7 @@ const env = loadEnv(ROOT);
 // self-identify; reuse the already-configured DOCUMENTARY_USER_AGENT for every provider call,
 // not only Wikimedia (which sets it explicitly). See provider_docs_audit.json internet-archive entry.
 setDefaultUserAgent(credential(env, "DOCUMENTARY_USER_AGENT") || "TQP-hyper-media-pipeline/1.0 (automated media sourcing)");
-if(planFile!==ROOT&&!planFile.startsWith(`${ROOT}${path.sep}`))throw new Error("media plan must stay inside the project");const preflightFile=path.join(ROOT,"build","media_preflight_pass.json");if(!fs.existsSync(preflightFile))throw new Error("current full media provider preflight stamp is required");const preflight=readJson(preflightFile),registryFile=path.join(ROOT,"build","config","provider_registry.json"),contractsFile=path.join(ROOT,"build","config","provider_contracts.json"),docsAuditFile=path.join(ROOT,"build","config","provider_docs_audit.json");
+ if(planFile!==ROOT&&!planFile.startsWith(`${ROOT}${path.sep}`))throw new Error("media plan must stay inside the project");const preflightFile=path.join(ROOT,"build","media_preflight_pass.json");if(!fs.existsSync(preflightFile)&&!scopedAcquisitionProofBindingRequested)throw new Error("current full media provider preflight stamp is required");const preflight=fs.existsSync(preflightFile)?readJson(preflightFile):{},registryFile=path.join(ROOT,"build","config","provider_registry.json"),contractsFile=path.join(ROOT,"build","config","provider_contracts.json"),docsAuditFile=path.join(ROOT,"build","config","provider_docs_audit.json");
 const SEARCH_CONCURRENCY = 6;
 // STRIPS_CONCURRENCY (2026-07-30, user-directed: "is there no way we can leverage our current setup
 // to speed up stripping etc"). --strips's materialization loop (download + ffmpeg per shortlisted
@@ -429,6 +444,17 @@ async function runCandidateQueryScheduler(jobs, caches = {}) {
         active += 1;
         activeByProvider.set(selectedProvider, activeByProvider.get(selectedProvider) + 1);
         const validateDeficiencyJob = () => {
+          // The module-level gate proves the sealed proof before scheduling.  A
+          // second read here is required because this job may sit behind cache
+          // or in-flight work while the proof/configuration bytes or expiry
+          // change.  The same function is called again immediately before a
+          // new adapter invocation below.
+          if (scopedAcquisitionProofRequest) {
+            const scopedCheck = validateAcquisitionProofForRequest(scopedAcquisitionProofRequest);
+            if (!scopedCheck.ok) throw new Error(`scoped acquisition proof changed before provider execution: ${scopedCheck.reason.code}: ${scopedCheck.reason.message}`);
+            if (job.provider.id !== "unsplash" || job.item?.name !== scopedCheck.authorization.scope?.allocationId)
+              throw new Error("scoped acquisition proof provider/item binding changed before provider execution");
+          }
           const request = job.deficiencyGuard?.request || null;
           if (request) {
             const identityFields = ["sourceWorkId", "requirementId", "provider", "query", "queryKind", "operation", "endpoint", "recoveryId", "recoveryToken", "strategyFingerprint", "strategy", "cycle", "mediaType", "maxResults", "queryHash", "workOrderHash"];
@@ -565,11 +591,63 @@ if (deficiencyManifest) {
       (sourceOnlySuccessor && fs.existsSync(selectionsFile) && sha256File(selectionsFile) !== deficiencyManifest.current.selectionsSha256))
     throw new Error("S15 deficiency manifest current batch/selection binding is stale or foreign");
 }
+let scopedAcquisitionProofRequest = null;
+const scopedAcquisitionAuthorization = scopedAcquisitionProofBindingRequested ? (() => {
+  if (mode !== "candidates") throw new Error("scoped acquisition proof authorizes only the exact S15 source-candidate query");
+  if (!deficiencyManifest || deficiencyManifest.sourceOnly !== true || deficiencyManifest.execution?.kind !== "s15-source-only-successor-dag-v1")
+    throw new Error("scoped acquisition proof requires an exact S15 source-successor handoff");
+  if (!scopedAcquisitionAllocationId || !/^item10(?:[-_]|$)/i.test(scopedAcquisitionAllocationId))
+    throw new Error("scoped acquisition proof requires the sealed ITEM10 allocation binding");
+  const scopedRows = deficiencyManifest.sourceQueries.filter(row => String(row?.allocationId || "").trim() === scopedAcquisitionAllocationId);
+  if (scopedRows.length !== 1 || String(scopedRows[0]?.provider || "").toLowerCase() !== "unsplash")
+    throw new Error("scoped acquisition proof allocation is not exactly one Unsplash source query");
+  const scopedRequest = {
+    root: ROOT,
+    episode: declaredEpisode,
+    capability: "source-acquisition",
+    purpose: "targeted-source-replenishment",
+    provider: "unsplash",
+    route: "npm run history",
+    operation: "photo-search",
+    endpoint: String(scopedRows[0].endpoint || ""),
+    responseShape: "results[]+total+total_pages",
+    registrySha256: sha256File(registryFile),
+    contractsSha256: sha256File(contractsFile),
+    providerDocsAuditSha256: sha256File(docsAuditFile),
+    planSha256,
+    planPath: planFile,
+    proofPath: scopedAcquisitionProofPathArg,
+    expectedProofSha256: scopedAcquisitionProofExpectedShaArg,
+    proofSideEffectTelemetry: scopedAcquisitionProofSideEffects,
+    sealedScope: {
+      item: "ITEM10",
+      allocationId: scopedAcquisitionAllocationId,
+      provider: "unsplash",
+      capability: "source-acquisition",
+      purpose: "targeted-source-replenishment",
+      route: "npm run history",
+      operation: "photo-search",
+      sourceWorkId: scopedRows[0].sourceWorkId,
+      requirementId: scopedRows[0].requirementId,
+    },
+    // Only the exact row sealed by S15 is part of the scoped request.  Any
+    // sibling rows that later become executable jobs are checked again by the
+    // immediate pre-scheduler guard below and cannot cross this provider/item
+    // boundary.
+    sourceQueries: scopedRows,
+  };
+  const result = validateAcquisitionProofForRequest(scopedRequest);
+  if (!result.ok) throw new Error(`${result.reason.code}: ${result.reason.message}`);
+  scopedAcquisitionProofRequest = scopedRequest;
+  return result.authorization;
+})() : null;
 const currentBatchPreflight=preflight.coverageMode==="current-batch"&&preflight.priorCandidatesSha256===priorCandidatesSha256&&JSON.stringify(preflight.coverage)===JSON.stringify(coverageStampBinding({episode:declaredEpisode,planSha256,priorCandidatesSha256,coverage,liveProviderIds:new Set()}))&&Array.isArray(preflight.providers)&&preflight.providers.every(p=>p.status==="skipped"&&p.liveProbe===false&&p.coveredByCurrentBatch===true)&&coverage.ok;
 const acquisitionPreflight=preflight.coverageMode!=="current-batch"&&Array.isArray(preflight.providers)&&preflight.providers.length>0&&preflight.providers.every(p=>p.liveProbe===true&&p.status==="pass")&&(!Array.isArray(preflight.degraded)||preflight.degraded.every(p=>p.liveProbe===false&&p.status==="fail"&&p.essential===false))&&JSON.stringify(preflight.coverage)===JSON.stringify(coverageBinding)&&coverage.ok&&Date.now()<Date.parse(preflight.expiresAt);
 const exactMaterializationPreflight = exactMaterializationFrontier && preflight.coverageMode !== "current-batch" && Array.isArray(preflight.providers) && preflight.providers.length > 0 && preflight.providers.every(p => p.liveProbe === true && p.status === "pass") && (!Array.isArray(preflight.degraded) || preflight.degraded.every(p => p.liveProbe === false && p.status === "fail" && p.essential === false)) && preflight.coverageVerified === true && coverage.ok && Date.now() < Date.parse(preflight.expiresAt);
-const acquisitionProviderIds=new Set(acquisitionPreflight?(preflight.providers||[]).filter(provider=>provider.liveProbe===true&&provider.status==="pass").map(provider=>provider.id):[]);
-if(preflight.schemaVersion!==4||preflight.status!=="PASS"||preflight.episode!==declaredEpisode||plan.episode!==declaredEpisode||preflight.registrySha256!==sha256File(registryFile)||preflight.contractsSha256!==sha256File(contractsFile)||preflight.providerDocsAuditSha256!==sha256File(docsAuditFile)||preflight.planSha256!==planSha256||(!exactMaterializationPreflight&&preflight.priorCandidatesSha256!==priorCandidatesSha256)||preflight.coverageVerified!==true||(!currentBatchPreflight&&!acquisitionPreflight&&!exactMaterializationPreflight)||!coverage.ok)throw new Error("media provider preflight is expired, incomplete, stale, or lacks collective coverage for the current episode/plan/providers");
+const collectiveAcquisitionProviderIds=new Set(acquisitionPreflight?(preflight.providers||[]).filter(provider=>provider.liveProbe===true&&provider.status==="pass").map(provider=>provider.id):[]);
+const acquisitionProviderIds=new Set(scopedAcquisitionAuthorization?.acquisitionProviderIds || collectiveAcquisitionProviderIds);
+const acquisitionAuthorizationActive = Boolean(scopedAcquisitionAuthorization || acquisitionPreflight);
+if (!scopedAcquisitionAuthorization && (preflight.schemaVersion!==4||preflight.status!=="PASS"||preflight.episode!==declaredEpisode||plan.episode!==declaredEpisode||preflight.registrySha256!==sha256File(registryFile)||preflight.contractsSha256!==sha256File(contractsFile)||preflight.providerDocsAuditSha256!==sha256File(docsAuditFile)||preflight.planSha256!==planSha256||(!exactMaterializationPreflight&&preflight.priorCandidatesSha256!==priorCandidatesSha256)||preflight.coverageVerified!==true||(!currentBatchPreflight&&!acquisitionPreflight&&!exactMaterializationPreflight)||!coverage.ok)) throw new Error("media provider preflight is expired, incomplete, stale, or lacks collective coverage for the current episode/plan/providers");
 fs.mkdirSync(REVIEW, {recursive:true});
 
 const providerMap = new Map(registry.providers.map(item => [item.id, item]));
@@ -821,7 +899,8 @@ function relevantProvidersReal(item) {
     // query jobs and turn an otherwise valid partial-provider run into a hard failure. The
     // current-batch/no-network path deliberately keeps the full set so its flush guard still
     // fails closed if a stale gap tries to trigger fresh work without a live acquisition stamp.
-    .filter(provider => !acquisitionPreflight || acquisitionProviderIds.has(provider.id))
+    .filter(provider => !acquisitionAuthorizationActive || acquisitionProviderIds.has(provider.id))
+    .filter(provider => !scopedAcquisitionAuthorization || item.name === scopedAcquisitionAuthorization.scope?.allocationId)
     // The fixture adapter is registered so reserved synthetic episodes can exercise the real
     // pipeline, but it is not a production provider. Leaving it in a real episode made its
     // intentionally unavailable local corpus fingerprint invalidate every reusable candidate
@@ -993,7 +1072,11 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     const freshEntries = entries.filter(entry => entry.kind === "fresh");
     const queryJobs = freshEntries.flatMap(entry => entry.jobs);
     const unauthorizedProviders=[...new Set(queryJobs.filter(job=>!acquisitionProviderIds.has(job.provider.id)).map(job=>job.provider.id))];
-    if(unauthorizedProviders.length)throw new Error(`current-batch preflight authorizes zero-network candidate reuse only; fresh provider query job(s) require a live acquisition-window preflight for: ${unauthorizedProviders.join(", ")}`);
+    const unauthorizedScopedItems=[...new Set(queryJobs.filter(job=>scopedAcquisitionAuthorization && job.item?.name !== scopedAcquisitionAuthorization.scope?.allocationId).map(job=>job.item?.name || "unknown"))];
+    if(unauthorizedProviders.length || unauthorizedScopedItems.length) {
+      if (scopedAcquisitionAuthorization) throw new Error(`scoped acquisition proof authorizes only Unsplash for ${scopedAcquisitionAuthorization.scope?.allocationId || "the sealed ITEM10 allocation"}; unauthorized provider/item query job(s): ${[...unauthorizedProviders, ...unauthorizedScopedItems].join(", ")}`);
+      throw new Error(`current-batch preflight authorizes zero-network candidate reuse only; fresh provider query job(s) require a live acquisition-window preflight for: ${unauthorizedProviders.join(", ")}`);
+    }
     const queryResults = await runCandidateQueryScheduler(queryJobs, queryCaches);
     let resultCursor = 0;
     for (const entry of freshEntries) {
@@ -1153,6 +1236,16 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         ? {...priorRecord, outcome: item.outcome || "selected", __sourcingKey: currentSourcingKey}
         : priorRecord;
       pendingEntries.push({kind: "reuse", item, priorRecord: normalizedPriorRecord, currentSourcingKey});
+      if (pendingEntries.length >= QUERY_WINDOW_ITEMS) await flushCandidateWindow();
+      continue;
+    }
+    // A scoped ITEM10 authorization is allowed to open exactly one fresh
+    // source row.  Exact successor manifests still carry the complete
+    // seven-row frontier; every sibling must reuse its current record so it
+    // cannot become an out-of-scope provider job at the flush boundary.
+    if (scopedAcquisitionAuthorization && item.name !== scopedAcquisitionAuthorization.scope?.allocationId) {
+      if (!priorRecord) throw new Error(`scoped acquisition proof cannot preserve an out-of-scope allocation without a current record: ${item.name}`);
+      pendingEntries.push({kind: "reuse", item, priorRecord, currentSourcingKey});
       if (pendingEntries.length >= QUERY_WINDOW_ITEMS) await flushCandidateWindow();
       continue;
     }

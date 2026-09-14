@@ -218,6 +218,8 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/test_work_orders.mjs", // pure temporary-directory durable work-order fixture; uses explicit readable synthetic episode IDs only
   "build/tools/test_review_provider_pool.mjs", // isolated provider-bound S15 fixture; EP900 appears only in a recovery-token boundary assertion
   "build/tools/test_s15_deficiency_successor.mjs", // isolated bounded EP002 source-successor fixture; no production episode is invoked
+  "build/tools/test_s15_scoped_acquisition_proof.mjs", // isolated mkdtemp S15 proof fixture; EP002/EP999 are explicit test identities, never production defaults
+  "build/tools/test_s15_solver_continuation_identity.mjs", // isolated mkdtemp S15 recovery fixture; EP900 is a schema-valid synthetic identity, never a production default
   "build/tools/test_s15_source_deficiency_eligibility.mjs", // isolated EP900 source-successor fixture; exact incident identity is temporary and fail-closed
   "build/tools/test_phase35_defect004.mjs", // pure temporary-directory real-map fixture; no production episode is invoked
   "build/tools/test_zero_touch_delivery.mjs", // pure temporary-directory S26-S30 fixture; EP900 is never invoked
