@@ -6,6 +6,10 @@ branch and it does not promote any provider, bypass a gate, or claim EP002 produ
 ## Source of truth
 
 - Base project: local `Build-1` at the handoff checkpoint recorded in `CROSS_AGENT_HANDOFF.md`.
+- Published Agent.Space continuation branch: `codex/agent-space-build1-handoff-20260914`.
+- Expected export revision: `1578e48ca3b9f981677d15df783fd5b2a4b7cb40`. If the receiving
+  Workspace is a source snapshot without `.git`, treat this branch/revision pair as the supplied
+  export identity; do not claim live Git verification until a real checkout is attached.
 - The receiving Workspace must use the branch revision it actually clones; it must not infer a
   revision from an old transcript or from `origin/Build-1`.
 - `CROSS_AGENT_HANDOFF.md` is the authority capsule when the receiving Runtime cannot access the
