@@ -69,11 +69,33 @@ const clean = root => fs.rmSync(root,{recursive:true,force:true});
   assert.ok(fs.existsSync(sourceScript) && fs.existsSync(sourceAudio), "cross-head fixture requires the approved EP002 source inputs");
   const cross = () => {
     const root = tmp(), currentHead = "1d87836d1a8094b0b2a92c101d0bc79553859f87", oldRoot = path.join(canonical, "production", "recovery");
-    for (const rel of ["production/SUPERVISOR_POLICY.json", "production/CHANNEL_PROFILE.md", "build/intelligence/channel_profile.json", "build/intelligence/profile_pack_receipt.json", "build/intake/current_input_binding.json"])
+    for (const rel of ["production/SUPERVISOR_POLICY.json", "production/CHANNEL_PROFILE.md", "build/intelligence/channel_profile.json", "build/intelligence/profile_pack_receipt.json"])
       fs.mkdirSync(path.dirname(path.join(root, rel)), {recursive:true}), fs.copyFileSync(path.join(canonical, rel), path.join(root, rel));
+    const sealedBinding = {
+      schemaVersion: 2,
+      status: "bound",
+      episode: "EP002",
+      jobId: "grocery-ep002-build1-20260914",
+      profile: {path: "production/CHANNEL_PROFILE.md", sha256: "944298d325d76337a7a66d6ff4f0ba79730524bdf4b8a3b9c81836cfef0a5ee6", channel: "Grocery Verdict"},
+      audio: {path: "assets/TH_Converted.mp3", sha256: "78a03e4fb828bbef1487d16fb9b7f3e32ea5d127a817b0a4504cb0ba39d59b43", source: "narration.mp3"},
+      script: {path: "scripts/EP002/script.md", sha256: "7b2166f33e878cdcd142a4f794b4082db0320b324c99d4d160fd531754c7044a", source: "script.md"},
+      reservation: "production/reservations/EP002/reservation.json",
+      preparedAt: "2026-09-14T00:49:42.436Z",
+      engineIdentity: "292b0b7c37119097ac5156f31be9b1ba9573322a92e9253772ebf18857d1ea4a",
+    };
+    const sealedBindingBytes = `${JSON.stringify(sealedBinding, null, 2)}\n`;
+    assert.equal(sha(Buffer.from(sealedBindingBytes)), "8e2a93925ebe751f08530444c35ae02d949137617f73d095b284481816072051", "cross-head fixture sealed binding digest must remain pinned");
+    fs.mkdirSync(path.join(root, "build/intake"), {recursive:true});
+    fs.writeFileSync(path.join(root, "build/intake/current_input_binding.json"), sealedBindingBytes);
     fs.cpSync(path.join(oldRoot, "stale-reservations", "47ca6d72ff5ad67513e0e7f83f0d39512e722fd87db5e6c9df6bf9ba6fc97b3a"), path.join(root, "production/recovery/stale-reservations/47ca6d72ff5ad67513e0e7f83f0d39512e722fd87db5e6c9df6bf9ba6fc97b3a"), {recursive:true});
     fs.cpSync(path.join(oldRoot, "stale-reservation-successors", "45ac1987d12c8ab4d98ed8c341894adff7e2062377941e63095e3411035f303d"), path.join(root, "production/recovery/stale-reservation-successors/45ac1987d12c8ab4d98ed8c341894adff7e2062377941e63095e3411035f303d"), {recursive:true});
-    fs.cpSync(path.join(canonical, "production/jobs/grocery-ep002-build1-20260914"), path.join(root, "production/jobs/grocery-ep002-build1-20260914"), {recursive:true});
+    const sourceActiveJob = path.join(canonical, "production/jobs/grocery-ep002-build1-20260914"), targetActiveJob = path.join(root, "production/jobs/grocery-ep002-build1-20260914");
+    fs.mkdirSync(targetActiveJob, {recursive:true});
+    for (const file of ["job.json", "narration.mp3", "script.md"]) {
+      const source = path.join(sourceActiveJob, file);
+      if (!fs.existsSync(source) || !fs.statSync(source).isFile()) throw new Error(`cross-head fixture requires active payload file: ${source}`);
+      fs.copyFileSync(source, path.join(targetActiveJob, file));
+    }
     const oldReceipt = JSON.parse(fs.readFileSync(path.join(root, "production/recovery/stale-reservation-successors/45ac1987d12c8ab4d98ed8c341894adff7e2062377941e63095e3411035f303d/handoff-receipt.json"), "utf8"));
     const predecessor = oldReceipt.identity.predecessor;
     const request = {schemaVersion:1, command:STALE_RESERVATION_SUCCESSOR_COMMAND, expectedHead:currentHead, episode:"EP002", predecessor, successor:{episode:"EP002", jobId:"grocery-ep002-build1-20260914", audio:sourceAudio, script:sourceScript, expectedAudioSha256:"78a03e4fb828bbef1487d16fb9b7f3e32ea5d127a817b0a4504cb0ba39d59b43", expectedScriptSha256:"7b2166f33e878cdcd142a4f794b4082db0320b324c99d4d160fd531754c7044a"}};
