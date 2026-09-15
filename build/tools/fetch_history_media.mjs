@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
+import {pathToFileURL} from "node:url";
 import os from "node:os";
 import crypto from "node:crypto";
 import sharp from "sharp";
@@ -198,6 +199,28 @@ function libraryCandidate(entry, item) {
   };
 }
 
+// Keep the episode-scoped identity seam import-safe. The CLI below is deliberately
+// direct-entry-only so offline callers can exercise these pure helpers without gate,
+// invocation-log, provider, or media side effects.
+export function sourcingKeyOf(item = {}, {episode = item?.episode || "", corpusFingerprint = null} = {}) {
+  return JSON.stringify({candidateRankingVersion:7,episode,corpusFingerprint,beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,
+    ...(item.minWidth == null ? {} : {minWidth: item.minWidth}),
+    timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,mustShow:item.mustShow,mustAvoid:item.mustAvoid,narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,searchPasses:item.searchPasses,fallbackLadder:item.fallbackLadder,outcome:item.outcome||"selected"});
+}
+
+// A prior candidate row is reusable only when it is an object carrying an explicit, exact
+// episode string. Missing, malformed, and foreign-episode rows are all ineligible; callers must
+// fall through to a fresh current-episode record rather than inferring identity from filenames or
+// allocation names.
+export function priorRecordMatchesEpisode(rawPriorRecord, episode) {
+  return Boolean(rawPriorRecord && typeof rawPriorRecord === "object" && !Array.isArray(rawPriorRecord) &&
+    typeof rawPriorRecord.episode === "string" && rawPriorRecord.episode === episode);
+}
+
+const directInvocation = process.argv[1]
+  ? import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
+  : false;
+if (directInvocation) {
 const ROOT = process.cwd();
 verifyGateIntegrity("fetch_history_media.mjs");autoLogInvocation("fetch_history_media.mjs",process.argv.slice(2));
 // A detached Windows parent/terminal may close the child output pipe while
@@ -237,6 +260,7 @@ if (scopedAcquisitionProofSideEffectsRaw) {
   try { scopedAcquisitionProofSideEffects = JSON.parse(scopedAcquisitionProofSideEffectsRaw); }
   catch { throw new Error("S15 exact acquisition-proof side-effect telemetry is malformed"); }
 }
+
 const exactHashForSource = value => /^[a-f0-9]{64}$/i.test(String(value || ""));
 let deficiencyManifest = null;
 if (deficiencyManifestFile) {
@@ -1015,13 +1039,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
     }
     return Object.keys(marks).length ? marks : null;
   };
-  const sourcingKeyOf = item => JSON.stringify({candidateRankingVersion:7,corpusFingerprint:corpusFingerprintOf(item),beatId:item.beatId,allocationId:item.allocationId,rung:item.rung,tier:item.tier,lane:item.lane,productionClass:item.productionClass,mediaType:item.mediaType,
-    // Only present when the plan actually authors an override, so adding this field does not change
-    // a single existing key (JSON.stringify omits an absent key) and therefore does not invalidate
-    // any already-earned candidate batch -- while a future authored minWidth still forces the
-    // re-search it genuinely requires. Same rule applied to the batch hash in lib/batch_hash.mjs.
-    ...(item.minWidth == null ? {} : {minWidth: item.minWidth}),
-    timelineStartSec:item.timelineStartSec,timelineEndSec:item.timelineEndSec,mustShow:item.mustShow,mustAvoid:item.mustAvoid,narrativeContext:item.narrativeContext,visualIntent:item.visualIntent||item.intendedUse,searchPasses:item.searchPasses,fallbackLadder:item.fallbackLadder,outcome:item.outcome||"selected"});
+  const sourcingKeyForItem = (item) => sourcingKeyOf(item, {episode: plan.episode, corpusFingerprint: corpusFingerprintOf(item)});
   // Outcome is part of the immutable batch identity, but a bounded terminal-gap conversion can
   // change only that field on an otherwise complete candidate record before the canonical plan is
   // regenerated.  Reusing the record verbatim then hides a now-selected API rung from review (the
@@ -1180,8 +1198,21 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
   for (const item of sourceItems) {
     // The interrupted checkpoint is newer than the last immutable completed batch. Prefer it so
     // a stale full-batch row cannot shadow work durably completed by the most recent resumable run.
-    const priorRecord = priorCheckpoint?.items?.[item.name] || priorSheet?.items?.[item.name];
-    const currentSourcingKey = sourcingKeyOf(item);
+    const checkpointPriorRecord = priorCheckpoint?.items?.[item.name];
+    const sheetPriorRecord = priorSheet?.items?.[item.name];
+    const rawPriorRecord = priorRecordMatchesEpisode(checkpointPriorRecord, plan.episode)
+      ? checkpointPriorRecord
+      : priorRecordMatchesEpisode(sheetPriorRecord, plan.episode)
+        ? sheetPriorRecord
+        : undefined;
+    // Candidate records are episode-scoped evidence. Reuse is valid only when the record
+    // explicitly carries the current plan episode; never infer identity from an allocation name,
+    // filename, path, title, index, or provider metadata. Legacy/malformed/mismatched records
+    // are rejected from every reuse path and fall through to a fresh, current-episode record.
+    const priorRecord = priorRecordMatchesEpisode(rawPriorRecord, plan.episode) ? rawPriorRecord : null;
+    if (rawPriorRecord && !priorRecord)
+      log(item.name + ": prior candidate record has missing, malformed, or mismatched episode; re-searching instead of reusing it");
+    const currentSourcingKey = sourcingKeyForItem(item);
     // An explicit current targeted-source recovery is the canonical scope for its named beats.
     // Stale generic coverage/action projections may coexist after a terminal restart; they
     // must not turn the exact continuation into an overlap failure or broaden its producer.
@@ -1327,6 +1358,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
       ? (priorRecord.providersAttempted || []).filter(attempt => !retryKeys.has(attemptKey(attempt)))
       : [];
     const record = {
+      episode: plan.episode,
       beatId: item.beatId, allocationId: item.allocationId, rung: Number(item.rung), tier: item.tier,
       lane: item.lane, productionClass: item.productionClass,
       sourcingProfile: item.sourcingProfile || "contextual-default",
@@ -2271,3 +2303,4 @@ async function applySelections() {
 if (mode === "candidates") await buildCandidates();
 else if (mode === "strips") await materializeStrips();
 else await applySelections();
+}
