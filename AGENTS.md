@@ -190,3 +190,13 @@ A green fixture or CI run proves contracts, not a complete real S01-S30 episode.
 `build/audit/production_readiness_registry.json` is the truthfulness authority for promotion to `PRODUCTION_PROVEN`. Do not change that state from assertion. Complete real episodes/contexts must satisfy its no-manual-state/no-normal-source-edit/no-unbounded-retry/no-false-completion criteria.
 
 Until then, report the exact current boundary and next action rather than claiming the system is fully proven.
+
+## Build-1 authority and continuity amendment
+
+Within this Build-1 workflow, GPT Astra is the sole architecture, engineering, orchestration, policy, and consequential-decision authority. Codex is only an execution/integration host. Local Luna-xhigh lanes execute only bounded Astra work orders; they do not make architecture or policy decisions, expand scope, or authorize consequential actions.
+
+This role boundary applies at every step, including after compaction, handoff, restart, or agent switching. Before resuming work, the execution host and lanes must reload and preserve this boundary and the latest Astra-approved scope. Missing, ambiguous, or conflicting authority instructions must be escalated to Astra; they are not permission to proceed.
+
+For current Build-1 role attribution only, this amendment supersedes legacy language assigning decision authority to Sol, Codex, or execution lanes. Historical Sol references remain historical; they confer no current decision authority. All existing production rules, restrictions, gates, evidence requirements, and approval prerequisites remain unchanged. Any ambiguity beyond role attribution must be escalated to Astra.
+
+This governance amendment grants no authorization for runtime changes, recovery, providers, network activity, operational CLI execution, or production-state mutation.
