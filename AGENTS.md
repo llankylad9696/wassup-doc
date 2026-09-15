@@ -54,6 +54,12 @@ Gate integrity is **change control**, not routine run control.
 - An agent may not mint its own user authorization, expand delegation scope, weaken validators, or carry build delegation into normal/final production.
 - Final preflight/project close must refuse an improperly active build delegation.
 
+**Build-1 delegated approval scope.** The user has explicitly granted standing approval authority for Build-1, including modifying protected gates and approving or re-pinning gates whose default approval authority is user-only. This authority is exercised only through an active, durable, user-authorized build delegation; this paragraph does not itself create or activate a delegation. Within that delegation's scope, repeated user approval is not required.
+
+Protected engineering repairs require the explicit `protected-engineering-repair` capability. Protected gate approval or re-pinning requires the explicit `protected-gate-repin` capability. Each operation must remain within the delegation's authorized episode scope. Agent gate reapproval must use `PRODUCTION_AGENT=agent`, an explicit `EPxxx`, and `--validation-evidence` bound to the exact commit being approved. Evidence for an earlier commit must not be reused after modifications. Gate pins must retain agent and delegation attribution.
+
+This exception does not authorize editing, bypassing, or weakening delegation, authorization, or validation-evidence validators. It does not authorize changes to those validators indirectly through gate modifications. Existing enforcement remains mandatory. Authority ends when the delegation expires or is revoked, and in all cases no later than the end of Build-1; it does not carry into another build.
+
 Runtime episode variation is not protected-engine drift. If a new episode/channel requires editing universal protected source merely to represent ordinary runtime choices, that is an architectural defect.
 
 ## 4. Model-cost and escalation boundary
