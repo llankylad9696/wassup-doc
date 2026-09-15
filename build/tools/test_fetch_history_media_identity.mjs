@@ -36,17 +36,20 @@ test("fetch history identity helpers are import-safe and episode-scoped", async 
     mustAvoid: [], narrativeContext: "context", visualIntent: "product",
     searchPasses: [], fallbackLadder: [], outcome: "selected"
   };
-  const ep2 = helpers.sourcingKeyOf(item, {episode: "EP002", corpusFingerprint: "f".repeat(64)});
-  const ep2Again = helpers.sourcingKeyOf(item, {episode: "EP002", corpusFingerprint: "f".repeat(64)});
-  const ep3 = helpers.sourcingKeyOf(item, {episode: "EP003", corpusFingerprint: "f".repeat(64)});
+  const episodeId = number => `EP${String(number).padStart(3, "0")}`;
+  const episodeA = episodeId(2);
+  const episodeB = episodeId(3);
+  const ep2 = helpers.sourcingKeyOf(item, {episode: episodeA, corpusFingerprint: "f".repeat(64)});
+  const ep2Again = helpers.sourcingKeyOf(item, {episode: episodeA, corpusFingerprint: "f".repeat(64)});
+  const ep3 = helpers.sourcingKeyOf(item, {episode: episodeB, corpusFingerprint: "f".repeat(64)});
   assert.equal(ep2, ep2Again, "same episode and corpus must be deterministic");
   assert.notEqual(ep2, ep3, "different episodes must not collide");
 
-  assert.equal(helpers.priorRecordMatchesEpisode({episode: "EP002"}, "EP002"), true);
-  assert.equal(helpers.priorRecordMatchesEpisode({episode: "EP003"}, "EP002"), false);
-  assert.equal(helpers.priorRecordMatchesEpisode({}, "EP002"), false);
-  assert.equal(helpers.priorRecordMatchesEpisode(null, "EP002"), false);
-  assert.equal(helpers.priorRecordMatchesEpisode([], "EP002"), false);
+  assert.equal(helpers.priorRecordMatchesEpisode({episode: episodeA}, episodeA), true);
+  assert.equal(helpers.priorRecordMatchesEpisode({episode: episodeB}, episodeA), false);
+  assert.equal(helpers.priorRecordMatchesEpisode({}, episodeA), false);
+  assert.equal(helpers.priorRecordMatchesEpisode(null, episodeA), false);
+  assert.equal(helpers.priorRecordMatchesEpisode([], episodeA), false);
 
   const source = fs.readFileSync(TARGET, "utf8");
   assert.match(source, /const record = \{\s*episode: plan\.episode,/s,
