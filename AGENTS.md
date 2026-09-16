@@ -34,6 +34,12 @@ On every new session, restart, crash recovery or agent switch:
 
 Never infer the current stage from chat, filenames, an old final render or a remembered prior run.
 
+Before any execution or delegation, also read `.codex/control-packet.json`. Require its
+`current_revision_sha` to match the live `git rev-parse HEAD`, and reconcile its `next_action`,
+worker checkpoints, leases and evidence against live state. If the field is missing or does not
+match, perform a read-only identity refresh and checkpoint update before doing work; do not
+resume from remembered conversation context.
+
 Authority order is executable gate/schema + live machine state > `production/EXECUTION_MAP.json` > current master override > human blueprint > channel prose/history.
 
 ## 3. Agent identity and authority
@@ -93,6 +99,17 @@ Repeated identical failures without new evidence must circuit/stop rather than l
 ## 6. State, checkpoint and anti-fake-completion rules
 
 Durable project state is the shared memory across agents.
+
+- Conversation context is disposable: compaction can remove uncheckpointed chat and cannot be
+  disabled or reconstructed by repository code. The packet and worker checkpoints are therefore
+  the recovery source of truth, not a suggestion.
+- Every delegated lane must carry the packet path, its bounded Astra work-order id, exact source
+  revision and evidence paths in its start message, then write a checkpoint before compaction,
+  handoff or closure. A lane without a current checkpoint is `continuity=unknown` and may not be
+  silently restarted or treated as active.
+- After compaction/restart the host must acknowledge a successful packet/order reload before
+  spawning or resuming any lane. Completed lanes are explicitly closed/interrupted and removed
+  from the active set; remaining independent work is then rebalanced.
 
 - Do not duplicate a fresh active owner.
 - A stale heartbeat does not authorize restart-from-zero; inspect the owner/checkpoint and resume the smallest idempotent current unit.
