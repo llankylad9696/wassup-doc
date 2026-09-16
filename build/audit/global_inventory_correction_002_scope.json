@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "scanId": "corrected-002-da1a44dc-48d2-49c5-8813-f5c9d334f063",
+  "observedAt": "2026-09-15T15:52:37.129Z",
+  "root": "C:/Users/munya/Desktop/TQP hyper",
+  "activeRepo": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc",
+  "counts": {
+    "topLevelEntries": 219,
+    "files": 476795,
+    "bytes": 67410587001,
+    "refs": 289,
+    "branches": 277,
+    "worktrees": 221,
+    "dirtyWorktrees": 39,
+    "skippedReparse": 1,
+    "errors": 0
+  },
+  "measurements": {
+    "correctedMetadata": {
+      "files": 476795,
+      "bytes": 67410587001
+    },
+    "priorNode": {
+      "files": 476792,
+      "bytes": 67410354627
+    },
+    "earlierLane": {
+      "files": 477705,
+      "bytes": 67472538167
+    }
+  },
+  "reparse": {
+    "skipped": [
+      "C:/Users/munya/Desktop/TQP hyper/_worker22-s26-s27-8221a84"
+    ],
+    "followExternalLinks": false
+  },
+  "exclusions": [
+    "D: traversal",
+    "network/provider calls",
+    "cleanup mutations"
+  ],
+  "limitations": [
+    "Counts differ by traversal semantics and are retained verbatim",
+    "Registered worktrees outside root are metadata-covered only",
+    "No cleanup row approved"
+  ],
+  "disposition": "corrected metadata reconciliation only; all cleanup rows UNAPPROVED",
+  "priorArtifactSha256": "7424FA38D82EC95DE1FC8E79BA27EC8BCCDC008A56C148A4B565033A1CD66162"
+}

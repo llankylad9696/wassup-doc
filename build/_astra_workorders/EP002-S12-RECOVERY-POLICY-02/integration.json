@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "workOrder": "EP002-S12-RECOVERY-POLICY-02",
+  "recordedAt": "2026-09-15",
+  "sourceIdentity": {
+    "branch": "codex/astra",
+    "headBefore": "634129064a5b86ad8f9e196abe67bce7561442d6",
+    "headAfter": "634129064a5b86ad8f9e196abe67bce7561442d6",
+    "canonicalWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc",
+    "preExistingDirtyFilesPreserved": true
+  },
+  "authorizedChange": {
+    "file": "build/tools/fetch_history_media.mjs",
+    "baseBlobSha256": "5699f6a307aecacc63a5f83e9f9bfbfd48547e0b",
+    "workingSha256": "98ceb390e5b9c086cbc8ff56ebcbe381fadbbdab8868736466d2f63ce313c02d",
+    "changeSummary": [
+      "Include plan.episode as a distinct sourcingKeyOf identity field.",
+      "Persist episode on newly published candidate records.",
+      "Require raw prior candidate records to be objects with an explicit string episode equal to plan.episode before reuse; reject missing, malformed, and mismatched records.",
+      "No changes to recovery enablement, EXECUTION_MAP.json, provider behavior, retry limits, deletion/checkpoint/failure semantics, or output schema beyond the new episode field."
+    ]
+  },
+  "laneEvidence": {
+    "implementation": {
+      "lane": "L1",
+      "worktree": "C:/Users/munya/Desktop/TQP hyper/astra-ep002-fetch-repair",
+      "result": "PATCH_READY",
+      "nodeCheck": "PASS",
+      "diffCheck": "PASS",
+      "changedFiles": ["build/tools/fetch_history_media.mjs"]
+    },
+    "testDiscovery": {
+      "lane": "L2",
+      "result": "FOCUSED_OFFLINE_TEST_ADDED",
+      "finding": "Astra-authorized pure helper seam and offline assertions now exercise same-episode eligibility, rejection of missing/malformed/mismatched records, and episode-separated sourcing keys without importing the production CLI.",
+      "testFile": "build/tools/tests/astra_recovery_policy.test.mjs",
+      "testFileSha256": "979a4f4893c27e719b42d63cdeaf5ca774790a33ef232123dbad6ae53576a9e2",
+      "providerCalls": 0,
+      "networkRequests": 0
+    },
+    "staticAudit": {
+      "lane": "L3",
+      "worktree": "C:/Users/munya/Desktop/TQP hyper/astra-ep002-static-02",
+      "reportSha256": "69929da5d45afd73da1351e65a910375d3af7bb6ae913f4e7ac49171b24901da",
+      "baseVerdict": "SAFE_FOR_BASE_INVARIANTS",
+      "proposalStatus": "NOT_PROVEN_UNTIL_DIFF_REVIEW",
+      "keyFinding": "Base invariants show no unintended provider/gate/deletion/checkpoint changes; the source target is correctly fetch_history_media.mjs."
+    }
+  },
+  "validation": [
+    {
+      "command": "node --check build\\tools\\fetch_history_media.mjs",
+      "exitCode": 0,
+      "result": "PASS"
+    },
+    {
+      "command": "node --test build\\tools\\tests\\astra_recovery_policy.test.mjs",
+      "exitCode": 0,
+      "result": "15/15 PASS",
+      "providerCalls": 0,
+      "networkRequests": 0
+    },
+    {
+      "command": "git diff --check",
+      "exitCode": 0,
+      "result": "clean; line-ending warnings only"
+    },
+    {
+      "command": "git diff --name-only -- production/EXECUTION_MAP.json build/tools/lib/recovery_resolver.mjs",
+      "exitCode": 0,
+      "result": "no changes"
+    }
+  ],
+  "canonicalChangedFiles": [
+    "build/tools/fetch_history_media.mjs",
+    "build/tools/tests/astra_recovery_policy.test.mjs",
+    "build/_astra_workorders/EP002-S12-RECOVERY-POLICY-01/integration.json",
+    "build/_astra_workorders/EP002-S12-RECOVERY-POLICY-02/integration.json"
+  ],
+  "sourceConfigRuntimeChanges": [],
+  "productionExecution": false,
+  "providerCalls": 0,
+  "networkRequests": 0,
+  "recoveryPolicyEnabled": false,
+  "currentBoundary": "EP002 remains at S12 COMPLETED_STALE; no recovery or S15 production execution was attempted.",
+  "evidenceGap": "The episode-binding helpers now have direct offline behavior evidence, but the full S12 CLI remains unqualified and the recovery resolver still requires explicit rebuildSafe. Provider/network behavior, checkpoint writes, and production recovery remain untested.",
+  "nextAstraDecisionRequired": "Review the integrated exact-head source/test evidence and decide whether to authorize the next bounded S12 boundary audit. Do not enable rebuildSafe or run production recovery from this report.",
+  "claimsNotMade": [
+    "S12 recovery was not run.",
+    "rebuildSafe was not enabled.",
+    "Provider or network behavior was not qualified.",
+    "S15 and downstream stages were not advanced.",
+    "The episode-binding patch has focused helper-level behavior evidence, but is not a production recovery qualification."
+  ]
+}

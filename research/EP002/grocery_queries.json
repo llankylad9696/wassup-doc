@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "episode": "EP002",
+  "items": [
+    {
+      "id": "wonder-bread-classic-white",
+      "brand": "Wonder Bread",
+      "product": "Classic White",
+      "query": "Wonder Bread Classic White"
+    },
+    {
+      "id": "natures-own-honey-wheat",
+      "brand": "Nature's Own",
+      "product": "Honey Wheat",
+      "query": "Nature's Own Honey Wheat"
+    },
+    {
+      "id": "sara-lee-soft-and-smooth",
+      "brand": "Sara Lee",
+      "product": "Soft and Smooth",
+      "query": "Sara Lee Soft and Smooth"
+    },
+    {
+      "id": "arnold-country-white",
+      "brand": "Arnold",
+      "product": "Country White",
+      "query": "Arnold Country White"
+    },
+    {
+      "id": "thomas-original-english-muffins",
+      "brand": "Thomas'",
+      "product": "Original English Muffins",
+      "query": "Thomas' Original English Muffins"
+    },
+    {
+      "id": "pepperidge-farm-farmhouse-soft-white",
+      "brand": "Pepperidge Farm",
+      "product": "Farmhouse Soft White",
+      "query": "Pepperidge Farm Farmhouse Soft White"
+    },
+    {
+      "id": "oroweat-whole-wheat",
+      "brand": "Oroweat",
+      "product": "Whole Wheat",
+      "query": "Oroweat Whole Wheat"
+    },
+    {
+      "id": "daves-killer-bread",
+      "brand": "Dave's Killer Bread",
+      "product": "Organic 21 Whole Grains and Seeds",
+      "query": "Dave's Killer Bread Organic 21 Whole Grains and Seeds"
+    },
+    {
+      "id": "martins-potato-bread",
+      "brand": "Martin's",
+      "product": "Potato Bread",
+      "query": "Martin's Potato Bread"
+    },
+    {
+      "id": "food-for-life-ezekiel-bread",
+      "brand": "Food for Life",
+      "product": "Ezekiel bread",
+      "query": "Food for Life Ezekiel bread"
+    },
+    {
+      "id": "one-degree-organics",
+      "brand": "One Degree Organics",
+      "product": "Bread",
+      "query": "One Degree Organics bread"
+    },
+    {
+      "id": "silver-hills-sprouted-bakery",
+      "brand": "Silver Hills Sprouted Bakery",
+      "product": "Everyday sandwich loaf",
+      "query": "Silver Hills Sprouted Bakery everyday sandwich loaf"
+    }
+  ]
+}

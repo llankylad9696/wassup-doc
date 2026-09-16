@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-08-15T13:18:51.485Z",
+  "episode": "EP002",
+  "jobId": "phase35-canary-20260809-225535",
+  "currentStage": "S02",
+  "recoveryState": "FAILED_RETRYABLE",
+  "recoveryClassification": "command exited 1",
+  "workflowStep": null,
+  "packageScript": "mode",
+  "args": [],
+  "command": "npm run mode",
+  "canonicalEvidence": [
+    {
+      "path": "build/production_mode.json",
+      "exists": true,
+      "sha256": "474862c28d10c1e012077b21a9c9f0e67ab9e9e52accc33199a68a78ac988f53"
+    },
+    {
+      "path": "production/SUPERVISOR_POLICY.json",
+      "exists": true,
+      "sha256": "2b9b58c9fda90445efb0f7049c86f5ede81e6e8bd7e86175d06acaed3bf9d72c"
+    }
+  ],
+  "latestJournalEvent": {
+    "runId": "d2412ead-0956-4a15-a2e9-2a0a9aca0769",
+    "stage": "episode-cursor-refresh",
+    "status": "completed",
+    "agent": "codex-supervisor",
+    "episode": "EP002",
+    "pid": 14452,
+    "parentRunId": null,
+    "startedAt": "2026-08-15T13:18:51.005Z",
+    "updatedAt": "2026-08-15T13:18:51.287Z",
+    "next": "observational only -- no next pipeline step",
+    "command": [
+      "node",
+      "build/tools/refresh_episode_cursor.mjs",
+      "EP002"
+    ],
+    "details": {
+      "internalTokenHash": "[REDACTED]",
+      "approvedScript": "cursor:refresh",
+      "allowDescendants": true
+    },
+    "summary": "command exited 0",
+    "evidence": [],
+    "event": "completed"
+  },
+  "currentFailure": {
+    "kind": "repair-required",
+    "result": {
+      "status": "repair-required",
+      "reason": "unowned-boundary"
+    }
+  },
+  "retryNoProgressCounters": {
+    "S05": {
+      "retries": 0,
+      "noProgress": 0
+    },
+    "S06": {
+      "retries": 0,
+      "noProgress": 0
+    },
+    "S07": {
+      "retries": 0,
+      "noProgress": 0
+    },
+    "S08": {
+      "retries": 0,
+      "noProgress": 0,
+      "retryIdentity": "media-provider-preflight-s08"
+    },
+    "S09": {
+      "retries": 0,
+      "noProgress": 0
+    },
+    "S10": {
+      "retries": 0,
+      "noProgress": 0
+    },
+    "S11": {
+      "retries": 0,
+      "noProgress": 0
+    },
+    "S12": {
+      "retries": 0,
+      "noProgress": 0,
+      "retryIdentity": "history-candidates-with-s12-preflight-refresh"
+    },
+    "S13": {
+      "retries": 0,
+      "noProgress": 0
+    }
+  },
+  "gateReadiness": "ready",
+  "expectedNextStage": "S03",
+  "likelyRelevantSourceFiles": [
+    "production/EXECUTION_MAP.json",
+    "build/tools/lib/recovery_resolver.mjs",
+    "build/tools/lib/stage_journal.mjs",
+    "build/tools/lib/autopilot_supervisor.mjs"
+  ],
+  "safety": [
+    "do not weaken gate",
+    "do not rerun unchanged failed stage"
+  ]
+}

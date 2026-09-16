@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "workOrder": "EP002-S12-RECOVERY-POLICY-01",
+  "recordedAt": "2026-09-14",
+  "sourceIdentity": {
+    "branch": "codex/astra",
+    "head": "634129064a5b86ad8f9e196abe67bce7561442d6",
+    "canonicalWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc",
+    "targetFilesWereCleanAgainstHEAD": true,
+    "preExistingDirtyFilesPreserved": true
+  },
+  "preflight": {
+    "branch": "codex/astra",
+    "head": "634129064a5b86ad8f9e196abe67bce7561442d6",
+    "authorizedImplementationOverlapBeforeIntegration": [],
+    "executionMapJsonValid": true,
+    "executionMapSha256": "a3499b4bc813296bd064caef7f28e76014c9fe1f2ba05e921b11251ec6b79c60",
+    "recoveryResolverSha256": "3541403534258dbde02e2c50b630659030ac7d45eff34c52abec5c8a3d4f6471"
+  },
+  "laneReports": {
+    "recoveryAudit": {
+      "path": "C:/Users/munya/Desktop/TQP hyper/astra-ep002-recovery-audit/build/_astra_workorders/EP002-S12-RECOVERY-POLICY-01/recovery-audit.json",
+      "sha256": "c30885f088286a879eea5b6402bbe390e4bab8ce40742e5fe2b634f6b5ef87e6",
+      "verdict": "NOT_PROVEN",
+      "keyFindings": [
+        "S12 canonical workflow is provider/network-coupled and has no explicit provider-free single-stage route.",
+        "The current resolver correctly fails closed without both literal unattended.safe and recovery.rebuildSafe.",
+        "Prior candidate reuse does not explicitly prove priorSheet.episode === plan.episode; cross-episode isolation is NOT_PROVEN.",
+        "A startup-reconcile test was blocked before execution because undici is absent; no install was attempted."
+      ]
+    },
+    "offlineTests": {
+      "testPath": "build/tools/tests/astra_recovery_policy.test.mjs",
+      "testSha256": "50db9f3b0f45257a6552d2b296bb05772bb941be5232999d037c3ab24ae43147",
+      "reportPath": "C:/Users/munya/Desktop/TQP hyper/astra-ep002-offline-tests/build/_astra_workorders/EP002-S12-RECOVERY-POLICY-01/test-report.json",
+      "reportSha256": "d95021d840a4ec28f0d5a58ab80d1de92a52c1fed37f706d396b4160d147d3d7",
+      "status": "PASS",
+      "total": 7,
+      "passed": 7,
+      "failed": 0,
+      "providerCalls": 0,
+      "networkRequests": 0
+    },
+    "s15Audit": {
+      "path": "C:/Users/munya/Desktop/TQP hyper/astra-ep002-s15-audit/build/_astra_workorders/EP002-S12-RECOVERY-POLICY-01/s15-audit.json",
+      "sha256": "1b7ed3623be25896f61ff63494f5fca1f31f3022aa2f312679643f39f94b23cf",
+      "currentWinnerStatus": "not-currently-verifiable",
+      "smallestEligibleFutureImageBatch": 0,
+      "temporalQualification": "not-qualified"
+    }
+  },
+  "canonicalIntegration": {
+    "changedFiles": [
+      "build/tools/tests/astra_recovery_policy.test.mjs",
+      "build/_astra_workorders/EP002-S12-RECOVERY-POLICY-01/integration.json"
+    ],
+    "sourceOrConfigPolicyChanges": [],
+    "resolverChanges": [],
+    "runtimeStateChanges": [],
+    "candidateJournalAllocationChanges": [],
+    "productionExecution": false,
+    "providerCalls": 0,
+    "networkRequests": 0
+  },
+  "validation": [
+    {
+      "command": "node build\\tools\\tests\\astra_recovery_policy.test.mjs",
+      "exitCode": 0,
+      "result": "7/7 PASS"
+    },
+    {
+      "command": "node -p require('./production/EXECUTION_MAP.json').schemaVersion",
+      "exitCode": 0,
+      "result": "1"
+    },
+    {
+      "command": "git diff --check",
+      "exitCode": 0,
+      "result": "clean; only line-ending warnings"
+    },
+    {
+      "command": "git diff -- production/EXECUTION_MAP.json build/tools/lib/recovery_resolver.mjs",
+      "exitCode": 0,
+      "result": "no changes"
+    }
+  ],
+  "decision": "NO_REBUILDSAFE_POLICY_CHANGE",
+  "decisionBasis": [
+    "Offline resolver tests prove the two-flag gate, not the safety of S12 replay itself.",
+    "The recovery audit found provider/network work and destructive cleanup on the S12 path.",
+    "Cross-episode candidate reuse isolation is not proven, so a global S12 rebuildSafe policy would be unsafe to enable.",
+    "The current S15 evidence is historical/static in the detached lanes and cannot authorize provider work or downstream stages."
+  ],
+  "currentBoundary": "EP002 remains stopped at S12 COMPLETED_STALE; S15 remains a provider-free read-only plan; S16-S30 are not authorized.",
+  "nextAstraDecisionRequired": "Authorize a separate, narrowly scoped source-repair work order for candidate reuse episode binding and a verified provider-free S12-only recovery boundary, or explicitly retain the stop. No existing order permits editing fetch_history_media.mjs or running production recovery.",
+  "claimsNotMade": [
+    "S12 recovery was not run.",
+    "S15 was not completed.",
+    "No production episode proof was created.",
+    "No provider route was qualified or invoked."
+  ]
+}

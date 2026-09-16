@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "workOrder": "EP002-S12-RECOVERY-POLICY-03",
+  "recordedAt": "2026-09-15",
+  "sourceIdentity": {
+    "branch": "codex/astra",
+    "head": "634129064a5b86ad8f9e196abe67bce7561442d6",
+    "canonicalWorktree": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc",
+    "preExistingDirtyFilesPreserved": true
+  },
+  "authorizedScope": {
+    "testFiles": ["build/tools/tests/astra_recovery_policy.test.mjs"],
+    "productionSource": "read-only; no source edits",
+    "integrationWriter": "canonical execution host",
+    "worker": "Luna-xhigh",
+    "decisionAuthority": "Agent.Space gpt-6-astra"
+  },
+  "productionSourceEvidence": {
+    "file": "build/tools/fetch_history_media.mjs",
+    "workingSha256": "98ceb390e5b9c086cbc8ff56ebcbe381fadbbdab8868736466d2f63ce313c02d",
+    "headBlobSha1": "5699f6a307aecacc63a5f83e9f9bfbfd48547e0b",
+    "nodeCheck": "PASS",
+    "sourceChangedByPolicy03": false
+  },
+  "testLaneEvidence": {
+    "file": "build/tools/tests/astra_recovery_policy.test.mjs",
+    "workingSha256": "8da6e86dd3d9c0540095165fcdc0c614758d78ecb53703c640991c800ab84282",
+    "sourceLaneHash": "99567adf4205d068f21774d0e054e99a3ed003cc6b7ef72e34127de9c0ad7099",
+    "sourceLaneResult": "14 tests: 13 pass, 1 expected defect failure",
+    "canonicalResult": "21 tests: 20 pass, 1 fail",
+    "changedFiles": ["build/tools/tests/astra_recovery_policy.test.mjs"],
+    "providerCalls": 0,
+    "networkRequests": 0,
+    "syntheticDispatches": "distinguished from provider/network counters"
+  },
+  "failure": {
+    "test": "an ineligible checkpoint does not block an eligible sheet row",
+    "expected": "reusedRows=1 and syntheticFreshDispatches=0",
+    "actual": "reusedRows=0 and syntheticFreshDispatches=1",
+    "sourceReference": "build/tools/fetch_history_media.mjs:1196",
+    "cause": "truthy checkpoint row is selected with || before episode eligibility is evaluated, so a foreign/malformed checkpoint shadows an eligible same-episode sheet row; the predicate at the subsequent branch rejects it without falling back to the sheet",
+    "severity": "S12 recovery correctness defect",
+    "productionSourceRepairAuthorized": false
+  },
+  "validation": [
+    {"command": "node --check build/tools/fetch_history_media.mjs", "exitCode": 0, "result": "PASS"},
+    {"command": "node --check build/tools/tests/astra_recovery_policy.test.mjs", "exitCode": 0, "result": "PASS"},
+    {"command": "node --test build/tools/tests/astra_recovery_policy.test.mjs", "exitCode": 1, "result": "FAIL 20/21; one Astra-directed regression exposes the production checkpoint-shadow defect"},
+    {"command": "git diff --check", "exitCode": 0, "result": "clean; line-ending warnings only"},
+    {"command": "git diff --name-only -- production/EXECUTION_MAP.json build/tools/lib/recovery_resolver.mjs", "exitCode": 0, "result": "no changes"},
+    {"command": "git branch --show-current && git rev-parse HEAD", "result": "codex/astra; 634129064a5b86ad8f9e196abe67bce7561442d6"}
+  ],
+  "runtime": {
+    "productionExecution": false,
+    "recoveryRun": false,
+    "rebuildSafeEnabled": false,
+    "journalCursorLeaseStateMutated": false,
+    "s15OrDownstreamAdvanced": false
+  },
+  "currentBoundary": "EP002 remains at S12 COMPLETED_STALE. The policy-03 test result prevents treating episode-binding recovery as qualified.",
+  "nextAstraDecisionRequired": "Authorize or reject the minimal source repair that selects an eligible same-episode sheet row when a checkpoint row exists but is episode-ineligible. Any repair must preserve fail-closed behavior, checkpoint precedence for eligible rows, no provider/network execution in tests, and exact-head evidence.",
+  "claimsNotMade": [
+    "No S12 recovery was run.",
+    "No rebuildSafe policy was enabled.",
+    "No provider or network route was qualified.",
+    "No S15-S30 stage was advanced.",
+    "Build-1 is not production-ready from this result."
+  ]
+}

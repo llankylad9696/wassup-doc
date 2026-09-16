@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-08-17T17:27:14.094Z",
+  "episode": "EP002",
+  "jobId": "phase35-canary-20260809-225535",
+  "currentStage": "ENGINE_GATE",
+  "recoveryState": null,
+  "recoveryClassification": null,
+  "workflowStep": null,
+  "packageScript": null,
+  "args": [],
+  "command": "npm run ",
+  "canonicalEvidence": [],
+  "latestJournalEvent": {
+    "runId": "509bf5ee-079f-4f94-8494-87cd673722e4",
+    "stage": "production-autopilot",
+    "status": "started",
+    "agent": "codex",
+    "episode": "EP002",
+    "pid": 28460,
+    "parentRunId": null,
+    "startedAt": "2026-08-17T17:27:11.905Z",
+    "updatedAt": "2026-08-17T17:27:11.906Z",
+    "next": "persistent supervisor reconciles the next job",
+    "command": [
+      "node",
+      "build/tools/autopilot.mjs",
+      "--canary",
+      "--stop-before",
+      "S16",
+      "--max-stages",
+      "1"
+    ],
+    "details": {
+      "internalTokenHash": "[REDACTED]",
+      "approvedScript": "autopilot",
+      "allowDescendants": true
+    },
+    "event": "started"
+  },
+  "currentFailure": {
+    "kind": "blocked-engine",
+    "result": null
+  },
+  "retryNoProgressCounters": {
+    "S05": {
+      "retries": 0,
+      "noProgress": 0
+    },
+    "S06": {
+      "retries": 0,
+      "noProgress": 0
+    },
+    "S07": {
+      "retries": 0,
+      "noProgress": 0
+    },
+    "S08": {
+      "retries": 0,
+      "noProgress": 0,
+      "retryIdentity": "media-provider-preflight-s08"
+    },
+    "S09": {
+      "retries": 0,
+      "noProgress": 0
+    },
+    "S10": {
+      "retries": 0,
+      "noProgress": 0
+    },
+    "S11": {
+      "retries": 0,
+      "noProgress": 0
+    },
+    "S12": {
+      "retries": 0,
+      "noProgress": 0,
+      "retryIdentity": "history-candidates-with-s12-preflight-refresh"
+    },
+    "S13": {
+      "retries": 0,
+      "noProgress": 0
+    },
+    "S14": {
+      "retries": 0,
+      "noProgress": 0,
+      "retryIdentity": null
+    },
+    "S15": {
+      "retries": 0,
+      "noProgress": 0
+    }
+  },
+  "gateReadiness": "not-ready",
+  "expectedNextStage": null,
+  "likelyRelevantSourceFiles": [
+    "production/EXECUTION_MAP.json",
+    "build/tools/lib/recovery_resolver.mjs",
+    "build/tools/lib/stage_journal.mjs",
+    "build/tools/lib/autopilot_supervisor.mjs"
+  ],
+  "safety": [
+    "do not weaken gate",
+    "do not rerun unchanged failed stage"
+  ]
+}

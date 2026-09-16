@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "scanId": "0609c85b-068a-4ef9-97bb-cffb5b78f714",
+  "observedAt": "2026-09-15T15:27:54.434Z",
+  "root": "C:/Users/munya/Desktop/TQP hyper",
+  "activeRepo": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc",
+  "counts": {
+    "topLevelEntries": 219,
+    "files": 476792,
+    "bytes": 67410354627,
+    "refs": 289,
+    "branches": 277,
+    "worktrees": 221,
+    "dirtyWorktrees": 39,
+    "ownerLeaseNamedEntries": 76
+  },
+  "reparse": {
+    "skippedCount": 0,
+    "externalTargets": []
+  },
+  "exclusions": [
+    "D: traversal",
+    "network/provider calls",
+    "file-content search outside selected metadata",
+    "mutations outside authorized audit artifacts"
+  ],
+  "limitations": [
+    "Worktree paths outside workspace root are metadata-covered but not recursively scanned",
+    "No cleanup row is approved",
+    "Separate repositories remain separate scopes"
+  ],
+  "disposition": "inventory-only; all cleanup rows UNAPPROVED"
+}

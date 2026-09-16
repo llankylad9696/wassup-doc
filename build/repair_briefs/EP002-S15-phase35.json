@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-08-17T18:17:36.647Z",
+  "episode": "EP002",
+  "jobId": "phase35-canary-20260809-225535",
+  "currentStage": "S15",
+  "recoveryState": "COMPLETED_STALE",
+  "recoveryClassification": "artifact exists without a producing-stage completion",
+  "workflowStep": null,
+  "packageScript": "history:review",
+  "args": [],
+  "command": "npm run history:review",
+  "canonicalEvidence": [
+    {
+      "path": "assets/history/_review/selections.json",
+      "exists": false,
+      "sha256": null
+    },
+    {
+      "path": "assets/history/_review/review_attestation.json",
+      "exists": false,
+      "sha256": null
+    }
+  ],
+  "latestJournalEvent": {
+    "runId": "5aecea70-6412-48c1-9e50-cdadfdbaed06",
+    "stage": "episode-cursor-refresh",
+    "status": "completed",
+    "agent": "codex-supervisor",
+    "episode": "EP002",
+    "pid": 31676,
+    "parentRunId": null,
+    "startedAt": "2026-08-17T18:17:33.522Z",
+    "updatedAt": "2026-08-17T18:17:35.228Z",
+    "next": "observational only -- no next pipeline step",
+    "command": [
+      "node",
+      "build/tools/refresh_episode_cursor.mjs",
+      "EP002"
+    ],
+    "details": {
+      "internalTokenHash": "[REDACTED]",
+      "approvedScript": "cursor:refresh",
+      "allowDescendants": true
+    },
+    "summary": "command exited 0",
+    "evidence": [],
+    "event": "completed"
+  },
+  "currentFailure": {
+    "kind": "unchanged-boundary",
+    "result": {
+      "status": "progressed",
+      "stage": "S14",
+      "nextStage": "S15",
+      "qualityGapRecovery": true,
+      "widenedGaps": 81
+    },
+    "afterBoundary": {
+      "id": "S15",
+      "name": "media-review",
+      "stageRunnerName": "independent-media-review",
+      "script": "history:review",
+      "requires": [
+        "S14"
+      ],
+      "evidence": [
+        "assets/history/_review/selections.json",
+        "assets/history/_review/review_attestation.json"
+      ],
+      "next": "S16",
+      "independentReview": true,
+      "persistentSupervisor": {
+        "owner": "persistent-supervisor",
+        "classification": "persistent-supervisor-owned-stage",
+        "reason": "Media selections are independently drafted against hash-bound candidates and canonically verified.",
+        "materializationRecovery": {
+          "stageId": "S14",
+          "requestFile": "assets/history/_review/frontier_expansion.json",
+          "reason": "A current conflict-directed frontier request is materialized by the canonical S14 workflow before S15 is retried."
+        },
+        "qualityGapRecovery": {
+          "stageIds": [
+            "S12",
+            "S13",
+            "S14"
+          ],
+          "gapFile": "assets/history/_review/shortlist_gaps.json",
+          "maxEpisodeWideningCycles": 2,
+          "source": "review-quality",
+          "reason": "A current semantic-quality gap gets at most two bounded canonical candidate-widening cycles per episode; each candidate batch runs once, and any remaining gap becomes a truthful resourcing stop instead of an unbounded S12-S14 loop."
+        },
+        "terminalRecovery": {
+          "stageIds": [
+            "S13",
+            "S14"
+          ],
+          "reason": "bounded S15 review-quality recovery",
+          "maxAttempts": 1,
+          "source": "review-quality",
+          "description": "After a newer protected ranking/review contract, refresh only the deterministic shortlist and its materialized artifacts once before retrying S15; prior widening history remains preserved."
+        },
+        "workflow": [
+          {
+            "id": "draft-independent-media-review",
+            "kind": "independent-review-draft",
+            "artifact": "assets/history/_review/selections.json",
+            "inputs": [
+              "assets/history/_review/candidates.json",
+              "assets/history/_review/shortlist.json"
+            ],
+            "packageScript": "media:review:llm",
+            "args": [
+              "--all",
+              "--episode",
+              "EP###"
+            ]
+          },
+          {
+            "id": "verify-independent-media-review",
+            "kind": "deterministic-review-verifier",
+            "packageScript": "history:review",
+            "args": []
+          }
+        ]
+      },
+      "state": "NOT_STARTED",
+      "reason": "no valid producer completion",
+      "event": null,
+      "validator": {
+        "ok": false,
+        "reason": "no explicit recovery validator"
+      }
+    }
+  },
+  "retryNoProgressCounters": {
+    "S05": {
+      "retries": 0,
+      "noProgress": 0
+    },
+    "S06": {
+      "retries": 0,
+      "noProgress": 0
+    },
+    "S07": {
+      "retries": 0,
+      "noProgress": 0
+    },
+    "S08": {
+      "retries": 0,
+      "noProgress": 0,
+      "retryIdentity": "media-provider-preflight-s08"
+    },
+    "S09": {
+      "retries": 0,
+      "noProgress": 0
+    },
+    "S10": {
+      "retries": 0,
+      "noProgress": 0
+    },
+    "S11": {
+      "retries": 0,
+      "noProgress": 0
+    },
+    "S12": {
+      "retries": 0,
+      "noProgress": 0,
+      "retryIdentity": "history-candidates-with-s12-preflight-refresh"
+    },
+    "S13": {
+      "retries": 0,
+      "noProgress": 0
+    },
+    "S14": {
+      "retries": 0,
+      "noProgress": 0,
+      "retryIdentity": null
+    },
+    "S15": {
+      "retries": 0,
+      "noProgress": 0
+    }
+  },
+  "gateReadiness": "ready",
+  "expectedNextStage": "S16",
+  "likelyRelevantSourceFiles": [
+    "production/EXECUTION_MAP.json",
+    "build/tools/lib/recovery_resolver.mjs",
+    "build/tools/lib/stage_journal.mjs",
+    "build/tools/lib/autopilot_supervisor.mjs"
+  ],
+  "safety": [
+    "do not weaken gate",
+    "do not rerun unchanged failed stage"
+  ]
+}
