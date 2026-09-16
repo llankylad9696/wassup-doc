@@ -248,3 +248,16 @@ returned `EPERM`/`-4048`; the process is Medium Mandatory, non-admin, lacks
 `SeCreateSymbolicLinkPrivilege`, and the Developer Mode registry value is absent. Astra's exact runner
 requirement therefore stands: elevated Administrator/`SeCreateSymbolicLinkPrivilege` or Developer Mode
 followed by a fresh process/session. No source or system mutation was used to bypass this condition.
+
+## Active execution-route migration (2026-09-16)
+
+The active Build-1 repair/director path is now the Astra-authorized local Codex Router executor:
+`codex-router` with `gpt-5.6-luna` at host `xhigh` effort. The deprecated `opencode-go/ox-alpha-free`
+director and canonical-writer selection are disabled and explicitly excluded from optional catalog
+selection. The phase35 review bridge and autonomous primary repair use the same isolated local Luna
+executor, then the canonical single-writer commit path. The legacy OpenCode/Ox writer and catalog
+transport remain only for historical/optional compatibility evidence and are not active authority.
+
+Migration commits: `6eef1ad` and `01cc7fc`. Focused architecture, worker-orchestration,
+autonomous-repair, and phase35-closure tests pass at the current exact head. This routing change does
+not release the symlink-capability hold, alter EP002 state, weaken gates, or constitute production proof.
