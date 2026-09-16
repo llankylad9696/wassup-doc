@@ -4,7 +4,9 @@ This recovery is intentionally local and provider-free. Do not open a pull reque
 
 ## Preconditions
 
-- Checkout `codex/s15-s30-production-readiness`.
+- Historical branch reference: codex/s15-s30-production-readiness was the checkout
+  named by this recovery procedure. This reference is not a current checkout
+  instruction and does not establish a current recovery branch or authorize recovery.
 - Use the workstation containing the current untracked `production/jobs/<job-id>` runtime state.
 - Confirm the paid verdict has already been hydrated into `assets/history/_review/selections.json` under the exact allocation/candidate/source-work/artifact identity.
 - Keep provider transmission closed. Every successful preflight and compile result must report `providerCalls: 0`, `networkRequests: 0`, and `transmissionOpened: false`.

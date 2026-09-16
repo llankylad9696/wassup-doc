@@ -1,6 +1,25 @@
 # PIPELINE STATE — Grocery Verdict
 
-## Current position
+## Current Astra control
+
+Build-1 architecture and final-readiness decisions are owned by Agent.Space `gpt-6-astra`;
+the current bounded decision and work-order scope are recorded in
+`docs/ASTRA_DECISION_DEC-ASTRA-001.md`. Codex is the execution/integration host. Luna/Luna-xhigh
+lanes are path-owned and bounded, while canonical integration, protected validation, and release
+evidence remain single-writer. When a lane closes, reconcile its exact result/revision and
+ownership state, close the finished worker, and dispatch the next distinct safe lane if meaningful
+work remains; do not duplicate ownership or create busywork. CapCut MCP and ChatCut remain
+deferred, non-blocking optional post-export integrations rather than S01-S30 dependencies.
+
+## Historical position (2026-08-19)
+
+The Aug-19 S15 position recorded below is historical telemetry, not current
+operational authority. Its embedded "Authoritative" label applies only to that
+historical record. The later Build-1 governance-only status amendment records the
+current operational status as EP002 S12 COMPLETED_STALE and the next operational
+action as S12 stale journal binding for assets/history/_review/candidates.json.
+That action remains recorded, not authorized by this documentation clarification;
+rebuildSafe remains disabled.
 
 - **Authoritative 2026-08-19 position:** EP002 is at the S15 terminal-quality boundary. The
   persistent job is `failed-nonretryable`, with the exact typed failure
@@ -95,3 +114,12 @@
 - [2026-08-18 22:17] FIX [agent]: EP002 canonical sparse transport retry completed on the reconstructed three-row frontier: two Qwen requests succeeded, the transport marker was consumed, and the residual is now 22 semantic-exhausted plus 14 global-assignment-conflict gaps. No active owner remains; S16 is correctly blocked until a globally valid final assignment exists.
 - [2026-08-19 09:17] FIX [agent]: EP002 one-shot ledger-miss scope correction and transport reconciliation completed without semantic widening or acquisition replay. The current batch has 149 provisional selections and 45 typed residuals (28 semantic, 15 assignment, 2 action-window); no provider/transport/ledger-miss gaps remain, and S16/S17 remain correctly blocked until a valid final assignment or named residual-class resolution exists.
 - [2026-08-19 13:27] FIX [agent]: EP002 assignment/action residual recovery completed under 4b52f40 without broad replay. The current batch has 151 provisional selections and 43 typed residuals (32 semantic, 9 assignment, 2 action-window); no provider/transport/ledger-miss gaps remain. The deterministic terminal resolver found zero eligible illustrative/designed image residuals, so no cards or generated terminals were fabricated; S16/S17 remain blocked until a valid final assignment or separately approved residual-class treatment exists.
+- [2026-08-19 15:12] FIX [agent]: EP002 S15 bounded existing-pool action recovery committed cf7bb4e and re-pinned under delegated authority. S14 reused 575 aliases and materialized only pexels:8180540; S15 produced 153 provisional selections and 41 typed residuals (32 semantic, 8 assignment, 1 action-window), with no provider/transport gaps. S16 remains blocked on final assignment.
+- [2026-08-20 19:11] ERROR [codex]: EP002 resume blocked at S15: persistent supervisor returned terminal-repair-ineligible because the preserved current typed review-gap failure has no failure.engineContract.commit; current merged main 65ed9050 cannot be inferred as a repair witness. No job, cursor, journal, lease, candidate, or review artifact was hand-edited; no generic replay or S16-S30 launch.
+## Build-1 governance-only status amendment
+
+Authority: GPT Astra alone makes Build-1 architecture, engineering, orchestration, policy, and consequential decisions. Codex hosts execution/integration only. Luna-xhigh lanes execute bounded Astra work orders only. This boundary persists across compaction, handoffs, restarts, and agent switching. Legacy Sol decision-authority language is superseded only for current role attribution; existing production rules, gates, and approval prerequisites are unchanged.
+
+Qualification status: Policy-04 is accepted as a scoped source repair based on the supplied L2 call-path PASS, L3 protected-hash PASS, syntax-check PASS, focused-suite 25/25 PASS, and git diff --check PASS. These results do not prove full CLI persistence, provider, or recovery qualification.
+
+Operational status is unchanged: EP002 S12 COMPLETED_STALE; recorded next operational action is S12 stale journal binding for assets/history/_review/candidates.json; rebuildSafe remains disabled. No operational action is authorized by this amendment.

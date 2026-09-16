@@ -17,10 +17,10 @@ const episode = "EP002";
 const jobDir = path.join(root, "production", "jobs", jobId);
 const priorManifestPath = String(process.env.S15_SOURCE_PARENT_MANIFEST || "assets/history/_review/s15_deficiency_successor.S15R-EP002-ff62530bbe652466d2aed85ba43b6f52.json").replaceAll("\\", "/");
 const priorReceiptPath = String(process.env.S15_SOURCE_PARENT_RECEIPT || "assets/history/_review/s15_deficiency_source_receipt.S15R-EP002-ff62530bbe652466d2aed85ba43b6f52.json").replaceAll("\\", "/");
-const alternateProvider = String(process.env.S15_SOURCE_PROVIDER || "brandfetch").trim().toLowerCase();
-const alternateStrategy = String(process.env.S15_SOURCE_STRATEGY || "free-first-brandfetch-official-domain-assets").trim();
+const alternateProvider = String(process.env.S15_SOURCE_PROVIDER || "pixabay").trim().toLowerCase();
+const alternateStrategy = String(process.env.S15_SOURCE_STRATEGY || "free-first-pixabay-independent-visual-family-after-openverse-review-no-yield").trim();
 const alternateCycle = Number(process.env.S15_SOURCE_CYCLE || 2);
-const lineageReason = String(process.env.S15_SOURCE_LINEAGE_REASON || "materially-different-Brandfetch-official-domain-asset-family-after-proven-Logo.dev-no-yield").trim();
+const lineageReason = String(process.env.S15_SOURCE_LINEAGE_REASON || "materially-different-Pixabay-visual-source-family-after-Openverse-review-no-yield").trim();
 const candidatesPath = "assets/history/_review/candidates.json";
 const readJson = relative => JSON.parse(fs.readFileSync(path.resolve(root, relative), "utf8"));
 const sha = relative => crypto.createHash("sha256").update(fs.readFileSync(path.resolve(root, relative))).digest("hex");
@@ -28,27 +28,58 @@ const deepClone = value => JSON.parse(JSON.stringify(value));
 const now = new Date().toISOString();
 
 const priorManifest = readJson(priorManifestPath);
-const priorReceipt = readJson(priorReceiptPath);
+const priorReceiptFile = path.resolve(root, priorReceiptPath);
+const priorReceipt = fs.existsSync(priorReceiptFile) ? readJson(priorReceiptPath) : null;
+const selectionsPath = String(priorManifest.current?.selectionsPath || "assets/history/_review/selections.json").replaceAll("\\\\", "/");
 const candidates = readJson(candidatesPath);
 const candidatesSha256 = sha(candidatesPath);
 if (String(candidates.batchHash || "").length !== 64) throw new Error("current candidates batch hash is malformed");
-if (candidatesSha256 !== String(priorReceipt.resultingCandidatesSha256 || "").toLowerCase())
-  throw new Error("current candidates bytes do not match the completed prior source receipt");
+const priorResultingCandidatesSha256 = String(
+  priorReceipt?.resultingCandidatesSha256
+  || priorManifest.execution?.resultingCandidatesSha256
+  || priorManifest.sourceAcquisition?.resultingCandidatesSha256
+  || priorManifest.resultingCandidatesSha256
+  || priorManifest.current?.candidatesSha256
+  || "",
+).toLowerCase();
+// A completed source generation is an immutable lineage parent even when the
+// canonical candidate batch has since advanced.  This opt-in rebase binds the
+// successor to the current batch/proof below while preserving the old bytes.
+const allowCurrentBatchRebase = process.env.S15_SOURCE_ALLOW_CURRENT_BATCH_REBASE === "1";
+if (!/^[a-f0-9]{64}$/.test(priorResultingCandidatesSha256) || (!allowCurrentBatchRebase && candidatesSha256 !== priorResultingCandidatesSha256))
+  throw new Error("current candidates bytes do not match the immutable prior source checkpoint");
 const priorSourceStatus = String(priorManifest.sourceAcquisition?.status || "");
 const priorNoYield = priorSourceStatus === "no-yield-circuited" &&
   (!Array.isArray(priorManifest.sourceAcquisition?.freshRows) || priorManifest.sourceAcquisition.freshRows.length === 0);
+const priorCompletedSource = priorSourceStatus === "completed" &&
+  priorManifest.sourceAcquisition?.transmissionOpened === true &&
+  Number(priorManifest.sourceAcquisition?.providerCalls || 0) > 0 &&
+  Array.isArray(priorManifest.sourceAcquisition?.freshRows) &&
+  priorManifest.sourceAcquisition.freshRows.length > 0;
 const priorWorkOrderStore = readJson(path.join("production", "jobs", jobId, "work_orders.json"));
 const priorSourceOrderIds = Array.isArray(priorManifest.workOrders?.ids)
   ? priorManifest.workOrders.ids.filter(id => priorWorkOrderStore.orders?.[id]?.type === "ACQUIRE_SOURCE_CANDIDATES")
   : [];
 const priorPreEgressFailure = priorSourceStatus === "pending" &&
   priorManifest.sourceAcquisition?.transmissionOpened === false &&
-  Number(priorManifest.sourceAcquisition?.providerCalls) === 0 &&
-  priorSourceOrderIds.length === 7 &&
-  priorSourceOrderIds.every(id => priorWorkOrderStore.orders?.[id]?.status === "failed" &&
+    Number(priorManifest.sourceAcquisition?.providerCalls) === 0 &&
+    priorSourceOrderIds.length === 7 &&
+    priorSourceOrderIds.every(id => priorWorkOrderStore.orders?.[id]?.status === "failed" &&
     Number(priorWorkOrderStore.orders?.[id]?.attempts || 0) === 1);
-if (!priorNoYield && !priorPreEgressFailure)
-  throw new Error("prior source generation is neither an immutable no-yield circuit nor a typed pre-egress work-order failure");
+if (!priorReceipt && !priorPreEgressFailure && !priorCompletedSource)
+  throw new Error("prior source receipt is missing outside a typed pre-egress source failure");
+const priorReviewOrderIds = Array.isArray(priorManifest.execution?.reviewOrderIds)
+  ? priorManifest.execution.reviewOrderIds.filter(Boolean)
+  : [];
+const priorReviewNoYield = priorSourceStatus === "completed" &&
+  priorManifest.execution?.newOnlyFrontierStatus === "solver-pending" &&
+  !String(priorManifest.execution?.solverResultSha256 || "").trim() &&
+  Array.isArray(priorManifest.execution?.materializedRows) && priorManifest.execution.materializedRows.length > 0 &&
+  priorReviewOrderIds.length > 0 &&
+  priorReviewOrderIds.every(id => ["failed", "blocked"].includes(String(priorWorkOrderStore.orders?.[id]?.status || ""))) &&
+  (!Array.isArray(priorManifest.reviewedRows) || priorManifest.reviewedRows.length === 0);
+if (!priorNoYield && !priorPreEgressFailure && !priorReviewNoYield && !priorCompletedSource)
+  throw new Error("prior source generation is neither an immutable source/review no-yield circuit nor a typed pre-egress work-order failure");
 
 const parentManifestSha256 = sha(priorManifestPath);
 const parent = {
@@ -70,12 +101,12 @@ const current = {
   stage: "S15",
   batchHash: candidates.batchHash,
   candidatesSha256,
-  selectionsSha256: priorManifest.current.selectionsSha256,
+  selectionsSha256: sha(selectionsPath),
   residualFingerprint: priorManifest.current.residualFingerprint,
   solverGraphSha256: priorManifest.current.solverGraphSha256,
   outOfScopeNames: priorManifest.current.outOfScopeNames,
   candidatesPath,
-  selectionsPath: priorManifest.current.selectionsPath,
+  selectionsPath,
   solverGraphPath: "",
 };
 const proof = {
@@ -86,19 +117,58 @@ const proof = {
 };
 
 let preparation = prepareS15DeficiencySuccessor({root, parent, current, proof, candidates, sourceOnly: true, now: () => now});
-const queryByRequirement = {
-  "conflict:any-of": "bimbo.com",
-  "singleton:item04_pepperidge_farm_shot003_open-media": "pepperidgefarm.com",
-  "singleton:item06_thomas_shot011_stock": "thomasbreads.com",
-  "singleton:item08_sara_lee_shot012_open-media": "saraleebread.com",
-  "singleton:outro_shot004_open-media": "silverhillsbakery.com",
-  "singleton:ownership_structure_shot005_open-media": "flowersfoods.com",
-  "singleton:ownership_structure_shot012_stock": "bimbo.com",
+const querySets = {
+  brandfetch: {
+    "conflict:any-of": "bimbo.com",
+    "singleton:item04_pepperidge_farm_shot003_open-media": "pepperidgefarm.com",
+    "singleton:item06_thomas_shot011_stock": "thomasbreads.com",
+    "singleton:item08_sara_lee_shot012_open-media": "saraleebread.com",
+    "singleton:outro_shot004_open-media": "silverhillsbakery.com",
+    "singleton:ownership_structure_shot005_open-media": "flowersfoods.com",
+    "singleton:ownership_structure_shot012_stock": "bimbo.com",
+  },
+  openverse: {
+    "conflict:any-of": "bread shelves supermarket",
+    "singleton:item04_pepperidge_farm_shot003_open-media": "white bread bakery package",
+    "singleton:item06_thomas_shot011_stock": "toasted english muffin",
+    "singleton:item08_sara_lee_shot012_open-media": "sliced sandwich loaf",
+    "singleton:outro_shot004_open-media": "bread label ingredients",
+    "singleton:ownership_structure_shot005_open-media": "grocery store bread aisle",
+    "singleton:ownership_structure_shot012_stock": "bread factory conveyor",
+  },
+  unsplash: {
+    "conflict:any-of": "bread aisle grocery store shelves",
+    "singleton:item04_pepperidge_farm_shot003_open-media": "artisan bread bakery package label",
+    "singleton:item06_thomas_shot011_stock": "english muffin toasted breakfast",
+    "singleton:item08_sara_lee_shot012_open-media": "sandwich bread slices kitchen",
+    "singleton:outro_shot004_open-media": "bread nutrition label closeup",
+    "singleton:ownership_structure_shot005_open-media": "supermarket bakery aisle",
+    "singleton:ownership_structure_shot012_stock": "commercial bakery conveyor bread",
+  },
+  pixabay: {
+    "conflict:any-of": "grocery aisle bread section sealed loaves shelf labels overhead",
+    "singleton:item04_pepperidge_farm_shot003_open-media": "white sandwich loaf wrapper back ingredients panel closeup",
+    "singleton:item06_thomas_shot011_stock": "toasted English muffin ceramic breakfast plate",
+    "singleton:item08_sara_lee_shot012_open-media": "sliced packaged sandwich loaf kitchen counter",
+    "singleton:outro_shot004_open-media": "bread wrapper ingredients panel handheld closeup",
+    "singleton:ownership_structure_shot005_open-media": "retail bakery bread display aisle refrigerated shelf",
+    "singleton:ownership_structure_shot012_stock": "industrial bakery oven conveyor loaves factory floor",
+  },
+  wikimedia: {
+    "conflict:any-of": "packaged bread loaves supermarket shelf",
+    "singleton:item04_pepperidge_farm_shot003_open-media": "white bread package nutrition label",
+    "singleton:item06_thomas_shot011_stock": "toasted English muffin breakfast plate",
+    "singleton:item08_sara_lee_shot012_open-media": "sliced sandwich bread kitchen table",
+    "singleton:outro_shot004_open-media": "bread package ingredient label closeup",
+    "singleton:ownership_structure_shot005_open-media": "supermarket bakery bread shelves",
+    "singleton:ownership_structure_shot012_stock": "industrial bakery bread production conveyor",
+  },
 };
+const queryByRequirement = querySets[alternateProvider] || querySets.openverse;
 const conflictAllocationIds = [...preparation.requirements.find(row => row.requirementId === "conflict:any-of").allocationIds];
 const sourceRequirements = preparation.sourceRequirements.map(requirement => ({
   ...requirement,
-  providers: ["brandfetch"],
+  providers: [alternateProvider],
   strategy: alternateStrategy,
   cycle: alternateCycle,
   query: queryByRequirement[requirement.allocationId === "ownership_structure_shot003_stock" ? "conflict:any-of" : `singleton:${requirement.allocationId}`],
@@ -151,8 +221,8 @@ const generationDigest = s15DeficiencyDigest({
   kind: "s15-alternate-source-generation-v1",
   episode,
   priorRecoveryId: priorManifest.recoveryId,
-  priorReceiptPath,
-  priorReceiptSha256: sha(priorReceiptPath),
+  priorReceiptPath: priorReceipt ? priorReceiptPath : null,
+  priorReceiptSha256: priorReceipt ? sha(priorReceiptPath) : null,
   parent,
   current,
   sourceOrderDigest,
@@ -260,10 +330,10 @@ preparation = {
     priorRecoveryToken: priorManifest.recoveryToken,
     priorManifestPath,
     priorManifestSha256: parentManifestSha256,
-    priorReceiptPath,
-    priorReceiptSha256: sha(priorReceiptPath),
-    priorStatus: priorNoYield ? "no-yield-circuited" : "pre-egress-work-order-failed",
-    priorFreshRows: 0,
+    priorReceiptPath: priorReceipt ? priorReceiptPath : null,
+    priorReceiptSha256: priorReceipt ? sha(priorReceiptPath) : null,
+    priorStatus: priorNoYield ? "no-yield-circuited" : priorReviewNoYield ? "review-no-yield-circuited" : priorCompletedSource ? "completed-source-generation" : "pre-egress-work-order-failed",
+    priorFreshRows: Array.isArray(priorManifest.sourceAcquisition?.freshRows) ? priorManifest.sourceAcquisition.freshRows.length : 0,
     priorProvider: String(priorManifest.sourceQueries?.[0]?.provider || "unknown"),
     priorStrategy: priorManifest.sourceQueries?.[0]?.strategy || "free-first-bounded-diversified",
     priorCycle: Number(priorManifest.sourceQueries?.[0]?.cycle || 2),
@@ -281,7 +351,7 @@ preparation = {
     noYieldCount: 0,
     stopped: false,
     lastYieldFingerprint: null,
-    providerQueryCircuit: priorNoYield
+    providerQueryCircuit: (priorNoYield || priorReviewNoYield)
       ? {lane: [String(priorManifest.sourceQueries?.[0]?.provider || "unknown")], reason: "no-admissible-new-edge", cycle: Number(priorManifest.sourceQueries?.[0]?.cycle || alternateCycle)}
       : {lane: [], reason: "pre-egress-work-order-failed", cycle: Number(priorManifest.sourceQueries?.[0]?.cycle || alternateCycle)},
     strategyChanged: true,

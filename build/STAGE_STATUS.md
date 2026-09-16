@@ -1,11 +1,11 @@
 # STAGE STATUS — Wassup Doc
-Updated: 2026-08-08T20:21:36.509Z
+Updated: 2026-09-16T12:40:15.236Z
 
 This is the immediate operational checkpoint written by tools. It does not replace committed evidence in PIPELINE_STATE.md.
 
 ## Last completed
-- media-census by claude at 2026-08-08T20:21:12.468Z
-- Next: submit storyboard revision one only after the census is ready
+- episode-cursor-refresh by codex at 2026-09-16T12:40:15.236Z
+- Next: observational only -- no next pipeline step
 
 ## Active or interrupted work
 - none
