@@ -2650,9 +2650,9 @@ export function taskFor(step, stage, job, jobDir, model) {
       reviewWorkspace: reviewer ? "isolated-packet" : "declared-artifacts-only",
       safeToParallelize: independentReview && !/lock|apply|merge|concat|final|advance|recovery/i.test(`${step.id} ${step.kind || ""}`),
       canonicalReducer: independentReview ? "supervisor" : null,
-      canonicalWriter: "ox-alpha-free",
+      canonicalWriter: "local-luna-xhigh",
       specialistBoundary: "isolated-worktree-only",
-      escalation: reviewer ? ["cheap-independent-families", "stronger-cheap", "dynamic-catalog-specialist", "luna"] : ["ox-canonical-writer", "dynamic-catalog-specialist", "luna-isolated-specialist"],
+      escalation: reviewer ? ["cheap-independent-families", "stronger-cheap", "dynamic-catalog-specialist", "luna"] : ["astra-authorized-local-luna-xhigh", "dynamic-catalog-specialist"],
     },
     restrictions: [
       "Never commit.",
@@ -2685,9 +2685,10 @@ export function resolveReasoningModel(root, policy) {
     throw new Error(
       "normal autopilot reasoning may not select an above-ceiling model",
     );
-  if (policy.reasoningAdapter === "opencode-go") return {adapter:"opencode-go",model:reasoning.codexModel||null,tier:"cheap",ceiling,escalated:false};
+  if (policy.reasoningAdapter === "opencode-go") throw new Error("legacy OpenCode reasoning adapter is disabled; use the Codex Router local executor");
   if (typeof reasoning.codexModel !== "string" || !reasoning.codexModel.trim()) throw new Error("explicit cheap-tier Codex CLI model identifier is required");
   return {
+    adapter: policy.reasoningAdapter || "codex-router",
     model: reasoning.codexModel,
     tier: "cheap",
     ceiling,

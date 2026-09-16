@@ -18,7 +18,7 @@ assert.equal(typeof wiredSupervisor.reasoningAdapter?.run,"function","default au
 assert.equal(typeof wiredSupervisor.executor?.runPackage,"function","default autonomous supervisor must retain its package executor");
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),"wassupdoc-auto-test-"));
 const write=(rel,value)=>{const file=path.join(temp,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);};
-write("build/config/autonomous_recovery.json",JSON.stringify({schemaVersion:1,stateFile:"build/runtime/autonomous_recovery.json",canary:{stopBefore:"S19",maxStages:13},repair:{primaryModel:"opencode-go/ox-alpha-free",primaryWriter:"canonical-checkout",specialistModels:REPAIR_MODELS,models:REPAIR_MODELS}}));
+write("build/config/autonomous_recovery.json",JSON.stringify({schemaVersion:1,stateFile:"build/runtime/autonomous_recovery.json",canary:{stopBefore:"S19",maxStages:13},repair:{primaryModel:"gpt-5.6-luna",primaryWriter:"canonical-checkout",specialistModels:REPAIR_MODELS,models:REPAIR_MODELS}}));
 write("build/tools/sample.mjs","old\n"); write("build/tools/wassupdoc_autonomous.mjs","old controller\n"); write("build/tools/test_wassupdoc_autonomous.mjs","old test\n");
 write("build/runtime/protected.json","runtime\n"); write("production/jobs/existing.json","job\n"); write("production/reservations/existing.json","reservation\n");
 const committed=async()=>({commit:"synthetic-commit",clean:true});

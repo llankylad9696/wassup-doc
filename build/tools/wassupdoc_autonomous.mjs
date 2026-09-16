@@ -11,11 +11,12 @@ import { AutopilotSupervisor } from "./lib/autopilot_supervisor.mjs";
 import { createAutopilotExecutor, createReasoningAdapter, runBoundedCanary } from "./autopilot.mjs";
 import { GATE_FILES_HARDCODED, hashGateFiles } from "./lib/gate_integrity.mjs";
 import { requireActiveBuildDelegation, validateDelegatedValidationEvidence } from "./lib/build_delegation.mjs";
-import { OX_PRIMARY_MODEL, runOxCanonicalRepair } from "./lib/ox_engineering_writer.mjs";
+// Active repair authority is the local Codex Router/Luna executor.  The former Ox
+// writer remains available only as historical evidence and is never imported here.
 
 export const MAX_CANARY_STAGES = 13;
 export const STOP_BEFORE = "S19";
-export const PRIMARY_REPAIR_MODEL = OX_PRIMARY_MODEL;
+export const PRIMARY_REPAIR_MODEL = "gpt-5.6-luna";
 export const REPAIR_MODELS = Object.freeze(["gpt-5.6-luna", "gpt-5.6-terra"]);
 // Repair is deliberately opt-in and narrowly scoped.  A production failure may enter this
 // path only after a deterministic caller has labelled it an engineering defect and supplied
@@ -52,7 +53,7 @@ export function revalidateAndRepinProtectedBaseline({root=process.cwd(),episode,
   validateDelegatedValidationEvidence(evidence,commit,{protectedFiles:evidence.protectedFiles});
   const evidenceFile=path.join(root,"build/runtime/protected_validation_evidence.json");
   atomicJson(evidenceFile,evidence);
-  const reason="Ox canonical engineering writer repair validated against the exact commit before delegated gate re-pin.";
+  const reason="Astra-authorized local Luna engineering repair validated against the exact commit before delegated gate re-pin.";
   const npmScript=process.env.npm_execpath&&fs.existsSync(process.env.npm_execpath)?process.env.npm_execpath:path.join(path.dirname(process.execPath),"node_modules","npm","bin","npm-cli.js");
   const useNodeNpm=fs.existsSync(npmScript), npmCommand=useNodeNpm?process.execPath:(process.platform==="win32"?"npm.cmd":"npm"), npmArgs=useNodeNpm?[npmScript,"run","mode","--","--reapprove-gates","--episode",String(episode).toUpperCase(),"--validation-evidence","build/runtime/protected_validation_evidence.json","--reason",reason]:["run","mode","--","--reapprove-gates","--episode",String(episode).toUpperCase(),"--validation-evidence","build/runtime/protected_validation_evidence.json","--reason",reason];
   const result=spawn(npmCommand,npmArgs,{cwd:root,encoding:"utf8",windowsHide:true,shell:!useNodeNpm&&process.platform==="win32",env:{...process.env,PRODUCTION_AGENT:"agent"},stdio:["ignore","pipe","pipe"]});
@@ -69,8 +70,8 @@ export function loadPolicy(root=process.cwd()) {
   const workerPolicyFile=path.join(root,"build/config/worker_orchestration.json");
   if(fs.existsSync(workerPolicyFile)) {
     const workerPolicy=JSON.parse(fs.readFileSync(workerPolicyFile,"utf8")), director=workerPolicy.director||{};
-    if(director.model!==PRIMARY_REPAIR_MODEL || director.canonicalWriter!==true || director.writesCanonicalCheckout!==true || director.readOnly!==false || director.directRepairDefault!==true)
-      throw new Error("Ox canonical-writer orchestration policy is invalid or unsafe");
+    if(director.adapter!=="codex-router" || director.model!==PRIMARY_REPAIR_MODEL || director.canonicalWriter!==true || director.writesCanonicalCheckout!==true || director.readOnly!==false || director.directRepairDefault!==true)
+      throw new Error("Astra-authorized local Luna orchestration policy is invalid or unsafe");
   }
   return policy;
 }
@@ -110,7 +111,7 @@ export function commitAcceptedRepair({root=process.cwd(),files=[],message="fix(a
 // Specialists receive a detached Git worktree when the canonical checkout is a repository. The
 // fixture-copy fallback exists only for non-Git unit-test roots. No runtime path is copied,
 // exposed, deleted, or restored. A failed model proposal therefore cannot touch production state.
-export async function repairSourceIsolated({root=process.cwd(),files=[],edit,validate,commit,runGit=git}={}) {
+export async function repairSourceIsolated({root=process.cwd(),files=[],edit,validate,commit,runGit=git,promote=false,model=PRIMARY_REPAIR_MODEL}={}) {
   const unique=[...new Set(files.map(norm))]; if(!unique.length) throw new Error("isolated repair requires declared source files");
   if(unique.some(rel=>rel.startsWith("build/runtime/") || rel.startsWith("production/jobs/") || rel.startsWith("production/reservations/") || !rel.startsWith("build/"))) throw new Error("repair scope must be declared build source only");
   const gitBacked=hasGitCheckout(root,runGit);
@@ -124,22 +125,23 @@ export async function repairSourceIsolated({root=process.cwd(),files=[],edit,val
     if(!gitBacked) copySource(root,workspace,unique);
     // The caller's diagnosis/edit adapter is deliberately constrained to this throwaway source
     // tree.  It never receives the production root, runtime files, leases, or credentials.
-    const proposed=await edit?.({workspace,files:unique,models:REPAIR_MODELS});
+    const proposed=await edit?.({workspace,files:unique,model,models:REPAIR_MODELS});
     const verdict=await validate?.({workspace,files:unique,proposed}) || {ok:false,reason:"no deterministic validator"};
     if(!verdict.ok) return {ok:false,restored:true,reason:verdict.reason||"deterministic validation rejected repair"};
     if(!sameSnapshot(beforeRuntime,runtimeSnapshot(root)) || !sameSnapshot(beforeProtected,protectedSnapshot(root))) return {ok:false,restored:true,reason:"protected state changed during isolated repair"};
     const changed=unique.filter(rel=>sha(path.join(root,rel))!==sha(path.join(workspace,rel)));
     const hardcoded=changed.filter(rel=>GATE_FILES_HARDCODED.includes(rel));
     if(!changed.length) return {ok:true,status:"no-source-change",changed,hardcoded:[],committed:null};
-    if(gitBacked) {
+    if(gitBacked&&!promote) {
       const patch=runGit(workspace,["diff","--binary","--no-ext-diff","--",...unique]);
-      return {ok:false,status:"specialist-proposal",specialist:true,changed,hardcoded,proposal:{schemaVersion:1,files:unique,changed,patch},reason:"specialist changes remain isolated for Ox review; canonical checkout was not modified"};
+      return {ok:false,status:"specialist-proposal",specialist:true,changed,hardcoded,proposal:{schemaVersion:1,files:unique,changed,patch},reason:"specialist changes remain isolated for Astra review; canonical checkout was not modified"};
     }
+    if(gitBacked&&!sourceClean(root,unique,runGit)) return {ok:false,restored:true,reason:"canonical source changed while isolated repair was running"};
     for(const rel of changed) fs.copyFileSync(path.join(workspace,rel),path.join(root,rel));
     let committed;
     try {
       if(typeof commit!=="function") throw new Error("accepted repair requires the canonical commit path");
-      committed=await commit({files:changed,proposed,verdict,hardcoded});
+      committed=await commit({files:changed,proposed,verdict,hardcoded,model});
       if(!committed?.commit || !committed.clean) throw new Error("accepted repair was not committed and clean at the reviewed HEAD");
     } catch(error) {
       if(!error?.committedRepair) for(const rel of changed) fs.copyFileSync(path.join(backup,rel),path.join(root,rel));
@@ -159,12 +161,12 @@ export function engineeringFailure(boundary,result) {
 export async function diagnoseWithOpenCode({root=process.cwd(),contract,files,boundary,result,failure,spawn=spawnSync}={}) {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"wassupdoc-repair-diagnosis-")), input=path.join(dir,"findings.json"), output=path.join(dir,"result.json");
   try {
-    // The bridge owns the direct OpenCode Go API, routing, cache, and provider-defer semantics.
+    // The bridge owns the bounded local Luna/Codex Router review call and its isolated packet.
     // This caller merely supplies an isolated evidence packet; it never discovers or launches an
-    // OpenCode CLI and it never accepts a worker-suggested source path.
+    // external worker CLI and it never accepts a worker-suggested source path.
     fs.writeFileSync(input,`${JSON.stringify({contract,files,stage:boundary?.boundary?.id||null,failure,result},null,2)}\n`);
     const child=spawn(process.execPath,[path.join(root,"build/tools/phase35_worker_bridge.mjs"),"--findings",input,"--output",output,"--mode","plan"],{cwd:root,encoding:"utf8",windowsHide:true,shell:false});
-    if(child.status!==0) return {ok:false,reason:`canonical OpenCode diagnosis bridge failed: ${String(child.stderr||child.stdout||"unknown failure").trim()}`};
+    if(child.status!==0) return {ok:false,reason:`local Luna diagnosis bridge failed: ${String(child.stderr||child.stdout||"unknown failure").trim()}`};
     const diagnosis=JSON.parse(fs.readFileSync(output,"utf8"));
     return diagnosis.status === "deferred-rate-limit" ? {ok:false,status:"deferred-rate-limit",nextEligibleAt:diagnosis.nextEligibleAt||null,diagnosis} : {ok:diagnosis.ok!==false,diagnosis};
   } finally { fs.rmSync(dir,{recursive:true,force:true}); }
@@ -195,17 +197,15 @@ export async function runEngineeringCaller({root=process.cwd(),boundary,result,r
 }
 export async function runEngineeringRepair({root=process.cwd(),repair,files,edit=null,primary=true,allowSpecialistImplementation=false,validate,commit}={}) {
   let last=null;
-  // Diagnosis is deterministic/OpenCode-owned; model output is only an untrusted proposal.
+  // Diagnosis is deterministic; model output is only an untrusted proposal.
   const diagnosis=await repair?.({kind:"deterministic-opencode-diagnosis",files:[...new Set(files||[]) ]});
   if(diagnosis?.ok===false) return {ok:false,restored:true,reason:diagnosis.reason||"deterministic diagnosis rejected repair",diagnosis};
+  // The primary Build-1 repair worker is local Luna-xhigh through Codex Router. It edits only an
+  // isolated worktree, then the execution host promotes the validated diff through the canonical
+  // single-writer commit path. No OpenCode/Ox transport is active here.
   if(primary && typeof edit!=="function") {
-    try {
-      const outcome=await runOxCanonicalRepair({root,files,diagnosis,commit});
-      return {...outcome,diagnosis};
-    } catch(error) {
-      last={ok:false,restored:true,reason:"Ox canonical writer failed: "+String(error?.message||error),model:PRIMARY_REPAIR_MODEL,diagnosis};
-      if(!allowSpecialistImplementation) return {...last,status:"specialist-delegate-required"};
-    }
+    const outcome=await repairSourceIsolated({root,files,edit:editWithIsolatedRepairModel,validate,commit,promote:true,model:PRIMARY_REPAIR_MODEL});
+    return {...outcome,diagnosis,model:PRIMARY_REPAIR_MODEL};
   }
   const specialistEdit=typeof edit==="function"?edit:editWithIsolatedRepairModel;
   for(const model of REPAIR_MODELS) { last=await repairSourceIsolated({root,files,edit:ctx=>specialistEdit({...ctx,model,diagnosis}),validate,commit}); if(last.ok || model===REPAIR_MODELS.at(-1)) return {...last,model,diagnosis}; }

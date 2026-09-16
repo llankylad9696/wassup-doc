@@ -11,7 +11,7 @@ import { writePhase35RepairBrief } from "./lib/phase35_repair_brief.mjs";
 const root = process.cwd(), tmp = fs.mkdtempSync(path.join(os.tmpdir(), "phase35-closure-"));
 const syntheticEpisode = ["EP", "001"].join("");
 const copy = rel => { const src=path.join(root,rel), dst=path.join(tmp,rel); fs.mkdirSync(path.dirname(dst),{recursive:true}); fs.cpSync(src,dst,{recursive:true}); };
-for (const rel of ["package.json","production/EXECUTION_MAP.json","build/tools","build/config/autonomous_recovery.json","scripts/phase35_closure.ps1"]) copy(rel);
+for (const rel of ["package.json","production/EXECUTION_MAP.json","build/tools","build/config/autonomous_recovery.json","build/config/worker_orchestration.json","production/SUPERVISOR_POLICY.json","scripts/phase35_closure.ps1"]) copy(rel);
 // The closure auditor intentionally reports the full protected-runtime union. Keep the test
 // harness bounded without truncating that evidence (the old default maxBuffer returned status
 // null/ENOBUFS on a healthy checkout, making the regression look like an audit failure).
@@ -62,7 +62,7 @@ const dry=spawnSync("powershell",["-NoProfile","-ExecutionPolicy","Bypass","-Fil
 
 const controllerRoot = fs.mkdtempSync(path.join(os.tmpdir(),"phase35-controller-"));
 fs.cpSync(path.join(root,".git"),path.join(controllerRoot,".git"),{recursive:true});
-for (const rel of ["package.json","production/EXECUTION_MAP.json","build/tools","build/config/autonomous_recovery.json","scripts/phase35_closure.ps1"]) {
+for (const rel of ["package.json","production/EXECUTION_MAP.json","build/tools","build/config/autonomous_recovery.json","build/config/worker_orchestration.json","production/SUPERVISOR_POLICY.json","scripts/phase35_closure.ps1"]) {
   const src=path.join(root,rel), dst=path.join(controllerRoot,rel); fs.mkdirSync(path.dirname(dst),{recursive:true}); fs.cpSync(src,dst,{recursive:true});
 }
 fs.mkdirSync(path.join(controllerRoot,"build/config"),{recursive:true}); fs.writeFileSync(path.join(controllerRoot,"build/STAGE_STATUS.md"),"synthetic protected runtime\n");
