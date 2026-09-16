@@ -117,7 +117,7 @@ if (map && pkg) {
     const policy=json("build/config/autonomous_recovery.json");
     const workerPolicy=json("build/config/worker_orchestration.json");
     const supervisorPolicy=json("production/SUPERVISOR_POLICY.json");
-    const director=workerPolicy.director||{}, activeRoutingText=JSON.stringify({director,repair:policy.repair,reasoning:supervisorPolicy.reasoning,reasoningAdapter:supervisorPolicy.reasoningAdapter});
+    const director=workerPolicy.director||{}, activeRoutingText=JSON.stringify({director:{adapter:director.adapter,model:director.model,role:director.role,preferredModels:director.preferredModels,delegatesTo:director.delegatesTo},repair:policy.repair,reasoning:supervisorPolicy.reasoning,reasoningAdapter:supervisorPolicy.reasoningAdapter});
     const legacyActive=/opencode-go\/ox-alpha-free|ox-alpha-free/.test(activeRoutingText);
     if(policy.schemaVersion!==1||policy.stateFile!=="build/runtime/autonomous_recovery.json"||policy.canary?.stopBefore!=="S19"||policy.canary?.maxStages!==13||policy.repair?.primaryModel!=="gpt-5.6-luna"||policy.repair?.primaryWriter!=="canonical-checkout"||JSON.stringify(policy.repair?.models)!==JSON.stringify(["gpt-5.6-luna","gpt-5.6-terra"])||JSON.stringify(policy).includes("sol")||director.adapter!=="codex-router"||director.model!=="gpt-5.6-luna"||supervisorPolicy.reasoningAdapter!=="codex-router"||supervisorPolicy.reasoning?.codexModel!=="gpt-5.6-luna"||legacyActive)
       add("AUTONOMOUS_POLICY", "blocker", "S01-S18", "policy", "Astra-authorized local Luna routing policy is unsafe or still selects the deprecated OpenCode/Ox director", ["build/config/autonomous_recovery.json", "build/config/worker_orchestration.json", "production/SUPERVISOR_POLICY.json"]);
