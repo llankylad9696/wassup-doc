@@ -42,6 +42,35 @@ function catalogCostClass(meta={}){const input=meta.inputCost,output=meta.output
 function isIncludedSubscriptionModel(meta={}){return meta.includedSubscription===true||meta.billingClass==="included"||meta.billingClass==="subscription"||meta.costClass==="included";}
 export function selectWorkers({root=process.cwd(),task}={}){validate(task);const p=loadWorkerPolicy(root),c=loadModelCatalog(root),s=policyState(root,p),q=qualificationState(root,p),limits=loadLimitState(root,p.rateLimitStateFile),allowed=task.allowedModelClasses||["bulk-cheap","stronger-cheap","luna"],preferred=task.preferredFamilies||p.routing.defaultBulkFamilies,preferredModels=(task.preferredModels||[]).map(normalizeModelId).filter(Boolean),required=new Set(task.requiredCapabilities||[]),excluded=new Set([...(p.routing?.excludedModels||[]),...(p.routing?.dynamicPool?.excludedModels||[]),...(task.excludedModels||[])].map(normalizeModelId).filter(Boolean)),dynamicPool=task.dynamicPool===true||task.engineering===true,requireQualification=task.requireQualification===true||(dynamicPool&&p.routing?.dynamicPool?.qualificationRequired===true),catalogReady=!requireQualification||c.authoritative===true&&c.stale!==true,preferZeroCost=task.preferZeroCost===true||p.routing?.dynamicPool?.preferZeroCost===true,allowPaid=task.allowPaidCatalogModels===true||(dynamicPool&&p.routing?.dynamicPool?.allowPaidCatalogModels===true),allowIncluded=task.allowIncludedSubscription!==false&&((dynamicPool&&p.routing?.dynamicPool?.allowIncludedSubscription!==false)||task.allowIncludedSubscription===true),candidates=[],metadata=new Map((c.modelMetadata||[]).map(x=>[x.id,x]));for(const meta0 of c.models||[]){const meta=typeof meta0==="string"?(metadata.get(meta0)||normalizeModelMetadata(meta0)):meta,model=meta.id,cls=modelClass(model,p,meta),row=s.models[model]||{},qualification=q.models?.[model]||{},capabilities=new Set(meta.capabilities||[]),capable=[...required].every(cap=>capabilities.has(cap)),cost=combinedUsdPerMillion(meta),costClass=catalogCostClass(meta),freeOnly=task.freeOnly===true,allowedCost=!dynamicPool||costClass==="zero-cost"||(allowIncluded&&isIncludedSubscriptionModel(meta))||(allowPaid&&costClass==="paid"),healthy=row.contractHealthy!==false&&row.admissibilityStatus!=="unhealthy",qualified=!requireQualification||qualification.status==="qualified";const blocked=matchingObservations(limits,{provider:"opencode-go",scope:task.scope||"account-subscription",scopeIdHash:task.scopeIdHash,model,endpoint:task.endpoint||"*"}).some(x=>x.eligibleAt&&Date.parse(x.eligibleAt)>now());if(!catalogReady||isLocalOnlyModel(model,p)||excluded.has(model)||!allowed.includes(cls)||!capable||!qualified||!healthy||freeOnly&&cost!==0||!allowedCost||row.cooldownUntil>now()||blocked)continue;const modelIndex=preferredModels.indexOf(model),ai=preferred.indexOf(modelFamily(model));candidates.push({model,class:cls,family:modelFamily(model),metadata:meta,classRank:p.classes[cls]?.rank||99,costClass,costUsdPerMillion:cost??Number.POSITIVE_INFINITY,zeroCostRank:preferZeroCost&&costClass==="zero-cost"?0:1,affinity:modelIndex>=0?modelIndex:(preferredModels.length?100+Math.max(0,ai):ai<0?50:ai),successRate:row.successRate||0});}candidates.sort((a,b)=>a.classRank-b.classRank||a.zeroCostRank-b.zeroCostRank||a.affinity-b.affinity||a.costUsdPerMillion-b.costUsdPerMillion||b.successRate-a.successRate||a.model.localeCompare(b.model));const count=task.risk==="high"||task.risk==="ambiguous"?Math.min(p.routing.highRiskIndependentWorkers,candidates.length):1;return{catalog:c,selected:candidates.slice(0,count),candidates,reason:candidates.length?"capability-cost-availability-history":!catalogReady?"catalog-not-authoritative":"no-qualified-capable-available-worker"};}
 function outputAdmissible(value,schema={}){if(schema?.type==="object"&&(!value||typeof value!=="object"||Array.isArray(value)))return false;return(schema?.required||[]).every(key=>value&&Object.prototype.hasOwnProperty.call(value,key));}
+function workerFailureEnvelope(error,{provider="opencode-go",model=null}={}) {
+  const stableCode=String(error?.code||error?.errorClass||"worker-provider-failure").trim()||"worker-provider-failure";
+  const stableReason=String(error?.reason||error?.message||stableCode);
+  const resolvedProvider=String(error?.provider||provider||"").trim()||null;
+  const resolvedModel=String(error?.model||model||"").trim()||null;
+  const completionStatus=String(error?.completionStatus||"non-authoritative");
+  const completionTelemetry=error?.completionTelemetry&&typeof error.completionTelemetry==="object"
+    ? sanitizeSerialized({available:false,status:"unavailable",completionStatus,...error.completionTelemetry})
+    : {available:false,status:"unavailable",requestId:null,responseId:null,finishReason:null,usage:{available:false,promptTokens:null,completionTokens:null,totalTokens:null},completionStatus,failure:stableCode};
+  const availability=error?.availability&&typeof error.availability==="object"
+    ? sanitizeSerialized({...error.availability,available:false,status:"unavailable",provider:resolvedProvider,model:resolvedModel,reason:stableCode})
+    : {available:false,status:"unavailable",provider:resolvedProvider,model:resolvedModel,reason:stableCode};
+  return {
+    ok:false,
+    code:stableCode,
+    errorClass:stableCode,
+    error:sanitizeSerialized(stableReason),
+    reason:sanitizeSerialized(stableReason),
+    provider:resolvedProvider,
+    model:resolvedModel,
+    authoritative:false,
+    quarantined:true,
+    completionStatus,
+    available:false,
+    availability,
+    outputBudget:error?.outputBudget||null,
+    completionTelemetry,
+  };
+}
 export async function runModelTask({root=process.cwd(),task,callModel,deterministic,force=false}={}) {
   validate(task);
   if (typeof deterministic === "function") {
@@ -89,7 +118,8 @@ export async function runModelTask({root=process.cwd(),task,callModel,determinis
         const contractFailureThreshold=Math.max(1,Number(p.routing?.dynamicPool?.contractFailureThreshold||3));
         row.admissibilityStatus=row.admissibilityFailures>=contractFailureThreshold?"unhealthy":"degraded"; row.contractHealthy=row.admissibilityFailures<contractFailureThreshold;
         saveState(root,p,s);
-        failures.push({ok:false,status:row.contractHealthy?"provider-contract-invalid":"provider-contract-unhealthy",provider:"opencode-go",model:pick.model,reason:"worker response failed the declared output schema"});
+        const contract=workerFailureEnvelope({code:row.contractHealthy?"provider-contract-invalid":"provider-contract-unhealthy",message:"worker response failed the declared output schema"},{provider:"opencode-go",model:pick.model});
+        failures.push({...contract,status:contract.code,reason:"worker response failed the declared output schema"});
         continue;
       }
       row.admissibleResponses=(row.admissibleResponses||0)+1; row.admissibilityStatus="healthy"; row.contractHealthy=true;
@@ -100,23 +130,25 @@ export async function runModelTask({root=process.cwd(),task,callModel,determinis
       const status=error.status||error.statusCode||(/429|rate.?limit|quota/i.test(String(error.message))?429:undefined), provider="opencode-go";
       const observation=observeProviderResponse({provider,model:pick.model,endpoint:task.endpoint,scope:task.scope||"account-subscription",scopeId:task.scopeId,headers:error.headers||{},body:error.body,status,message:error.message});
       if (observation?.retryable) {
+        const envelope=workerFailureEnvelope(error,{provider,model:pick.model});
         row.rateLimits++;
         const e=observation.eligibleAt?{eligibleAt:observation.eligibleAt,source:observation.source,providerResetAt:null}:{...fallbackEligibility(row.rateLimits,now(),p.routing)};
         if (e.terminal) {
           const key=dynamicPoolTask?taskFingerprint(task,pick.model):base;
           s.taskFailures[key]={error:"retry-budget-exhausted",attemptCount:row.rateLimits,diagnostic:{provider,model:pick.model,attempt:row.rateLimits}};
-          failures.push({ok:false,status:"retry-budget-exhausted",terminal:true,nextEligibleAt:null,provider,model:pick.model,reason:"fallback retry budget exhausted"});
+          failures.push({...envelope,status:"retry-budget-exhausted",terminal:true,nextEligibleAt:null,reason:"fallback retry budget exhausted"});
           saveState(root,p,s);
           continue;
         }
         recordLimitObservation(root,{...observation,...e},{file:p.rateLimitStateFile});
-        failures.push({ok:false,status:"deferred-rate-limit",nextEligibleAt:e.eligibleAt,provider,model:pick.model,reason:observation.classification});
+        failures.push({...envelope,status:"deferred-rate-limit",nextEligibleAt:e.eligibleAt,reason:observation.classification});
         saveState(root,p,s);
         continue;
       }
       const key=dynamicPoolTask?taskFingerprint(task,pick.model):base;
-      s.taskFailures[key]={error:String(error.message)};
-      failures.push({ok:false,error:String(error.message),provider,model:pick.model});
+      const envelope=workerFailureEnvelope(error,{provider,model:pick.model});
+      s.taskFailures[key]={error:envelope.error,code:envelope.code,errorClass:envelope.errorClass,authoritative:envelope.authoritative,quarantined:envelope.quarantined,completionStatus:envelope.completionStatus,outputBudget:envelope.outputBudget,completionTelemetry:envelope.completionTelemetry};
+      failures.push(envelope);
       saveState(root,p,s);
     } finally {
       if (reservations.length) { const limits=loadLimitState(root,p.rateLimitStateFile); for (const reservation of reservations) releaseQuota(limits,reservation.reservationId); saveLimitState(root,limits,p.rateLimitStateFile); }
@@ -128,6 +160,6 @@ export async function runModelTask({root=process.cwd(),task,callModel,determinis
   if (results.length===selected.length && agreementRequired && !agreement) return {ok:false,status:"worker-disagreement",results,selected,failures,agreement:false,reason:"independent worker results disagree; no result was reduced arbitrarily",escalate:true};
   if (results.length===selected.length) return {ok:true,results,selected,failures,agreement,escalate:false};
   const first=failures[0]||{status:"worker-quorum-unmet",reason:"not every selected worker produced an admissible result"};
-  return {ok:false,status:results.length?"worker-quorum-unmet":first.status||"worker-failed",results,selected,failures,agreement,provider:first.provider,model:first.model,nextEligibleAt:first.nextEligibleAt||null,error:first.error||first.reason||"selected worker lanes did not produce an admissible result",escalate:true};
+  return {ok:false,status:results.length?"worker-quorum-unmet":first.status||"worker-failed",results,selected,failures,agreement,provider:first.provider,model:first.model,nextEligibleAt:first.nextEligibleAt||null,error:first.error||first.reason||"selected worker lanes did not produce an admissible result",code:first.code||null,errorClass:first.errorClass||null,authoritative:first.authoritative??false,quarantined:first.quarantined??true,completionStatus:first.completionStatus||"non-authoritative",available:first.available??false,availability:first.availability||null,outputBudget:first.outputBudget||null,completionTelemetry:first.completionTelemetry||null,escalate:true};
 }
 export function createWorkerPoolStatus(root=process.cwd()){const p=loadWorkerPolicy(root),c=loadModelCatalog(root),s=policyState(root,p),dir=path.join(root,p.cacheRoot),metadata=new Map((c.modelMetadata||[]).map(x=>[x.id,x]));return sanitizeSerialized({discoveredModelIds:c.models||[],authoritative:c.authoritative===true,stale:c.stale===true,metadataComplete:c.metadataComplete!==false,metadataMissingModelIds:c.metadataMissingModelIds||[],refreshError:c.refreshError||null,models:(c.models||[]).map(x=>{const m=typeof x==="string"?(metadata.get(x)||normalizeModelMetadata(x)):x;return{model:m.id,class:modelClass(m.id,p,m),inputCost:m.inputCost,outputCost:m.outputCost,costUnit:m.costUnit,apiStyle:m.apiStyle,enabled:modelClass(m.id,p,m)!=="unclassified",cooldownUntil:s.models?.[m.id]?.cooldownUntil||null};}),cacheStats:{entries:fs.existsSync(dir)?fs.readdirSync(dir).filter(x=>x.endsWith(".json")).length:0},concurrencyPolicy:p.routing.maxParallelByResource});}

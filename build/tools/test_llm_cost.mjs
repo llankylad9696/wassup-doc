@@ -16,6 +16,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { ALIBABA_DEFAULT_QUOTA_HOLD_MS, ALIBABA_MAX_INLINE_MEDIA_BYTES, alibabaContentRequiresStreaming, alibabaMediaContent, alibabaQuotaEligibleAt, alibabaResponseFormat, appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, geminiGenerationConfig, mediaFingerprintOf, mediaTransmissionDecision, parseAlibabaStream, resolveModelRate, runLlmTask } from "./lib/llm_client.mjs";
+import { runModelTask } from "./lib/model_worker_pool.mjs";
+import { executeOpenCodeWorker } from "./lib/opencode_worker_executor.mjs";
 import { closeLedger, flushLedgerReuse, ledgerStats, lookupLedgerVerdict, markLedgerReused, recordLedgerVerdict } from "./lib/media_review_ledger.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 import { matchesRequiredJsonSchema, matchesRequiredJsonShape, runJsonShapeEscalation } from "./lib/review_schema.mjs";
@@ -24,6 +26,10 @@ const ROOT = process.cwd();
 let failures = 0;
 const check = (name, fn) => {
   try { fn(); console.log(`  ok   ${name}`); }
+  catch (error) { failures += 1; console.error(`  FAIL ${name}\n       ${error.message}`); }
+};
+const checkAsync = async (name, fn) => {
+  try { await fn(); console.log(`  ok   ${name}`); }
   catch (error) { failures += 1; console.error(`  FAIL ${name}\n       ${error.message}`); }
 };
 
@@ -111,15 +117,18 @@ check("a free tier is PRICED at zero, which is a different fact from unpriced", 
   assert.equal(priced, true, "an explicit zero rate is knowledge, not absence of knowledge");
 });
 
-check("Gemini JSON-mode requests carry the native S15 response schema without changing non-JSON calls", () => {
+check("Gemini structured contracts carry native schema fields independently of legacy jsonMode", () => {
   const schema = {type: "object", required: ["actionVisibleFrom", "actionVisibleUntil"]};
   assert.deepEqual(geminiGenerationConfig({jsonMode: true, maxTokens: 1200, responseJsonSchema: schema}), {
     maxOutputTokens: 1200,
     responseMimeType: "application/json",
     responseJsonSchema: schema,
   });
-  assert.deepEqual(geminiGenerationConfig({jsonMode: false, maxTokens: 1200, responseJsonSchema: schema}), {maxOutputTokens: 1200},
-    "a schema must not silently change a text-mode request");
+  assert.deepEqual(geminiGenerationConfig({jsonMode: false, maxTokens: 1200, responseJsonSchema: schema}), {
+    maxOutputTokens: 1200,
+    responseMimeType: "application/json",
+    responseJsonSchema: schema,
+  }, "an explicit responseJsonSchema is authoritative even when jsonMode is false");
 });
 
 check("Alibaba forwards the exact schema through native json_schema and preserves the json_object fallback without network calls", () => {
@@ -129,7 +138,10 @@ check("Alibaba forwards the exact schema through native json_schema and preserve
     json_schema: {name: "s15_media_review", strict: true, schema},
   });
   assert.deepEqual(alibabaResponseFormat({jsonMode: true}), {type: "json_object"});
-  assert.equal(alibabaResponseFormat({jsonMode: false, responseJsonSchema: schema}), null);
+  assert.deepEqual(alibabaResponseFormat({jsonMode: false, responseJsonSchema: schema}), {
+    type: "json_schema",
+    json_schema: {name: "s15_media_review", strict: true, schema},
+  });
   const source = fs.readFileSync(path.join(ROOT, "build", "tools", "lib", "llm_client.mjs"), "utf8");
   assert.match(source, /async function callAlibaba\(\{[^}]*responseJsonSchema/,
     "Alibaba adapter must accept the caller's schema");
@@ -415,6 +427,7 @@ try {
     jsonMode: true,
     episode: ["EP", "742"].join(""),
     transmissionPurpose: "candidate-review",
+    providerMaxOutputTokens: 6000,
     disableCache: true,
   });
   assert.equal(denied.authorizationRequired, true, "media-review without scoped authority fails before provider dispatch");
@@ -422,6 +435,130 @@ try {
   assert.equal(denied.costUsd, 0);
   assert.equal(fs.existsSync(path.join(dispatchRoot, "build", "analytics", "llm_spend.jsonl")), false, "authorization denial does not create a spend receipt");
 } finally { fs.rmSync(dispatchRoot, {recursive: true, force: true}); }
+
+await checkAsync("runModelTask preserves typed completion failures and blocks an unchanged retry", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "worker-typed-failure-"));
+  try {
+    fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
+    fs.mkdirSync(path.join(root, "build", "runtime"), {recursive: true});
+    fs.copyFileSync(path.join(ROOT, "build", "config", "worker_orchestration.json"), path.join(root, "build", "config", "worker_orchestration.json"));
+    fs.writeFileSync(path.join(root, ".env"), "OPENCODE_API_KEY=offline-fixture-key\n");
+    const model = "opencode-go/deepseek-v4-flash";
+    fs.writeFileSync(path.join(root, "build", "runtime", "opencode_go_models.json"), JSON.stringify({
+      authoritative: true,
+      models: [model],
+      modelMetadata: [{id: model, inputCost: 0, outputCost: 0, costUnit: "usd-per-million-tokens", apiStyle: "chat-completions", maxOutputTokens: 135, contextWindow: 4096, capabilities: ["text"]}],
+    }));
+    fs.writeFileSync(path.join(root, "build", "runtime", "opencode_go_qualification.json"), JSON.stringify({schemaVersion: 1, models: {}}));
+    const task = {taskId: "typed-completion", role: "review", risk: "low", modality: "text", inputs: [], inputHashes: {source: "typed-completion"}, dependencies: [], requiredCapabilities: ["text"], allowedModelClasses: ["bulk-cheap"], preferredFamilies: ["deepseek"], outputSchema: {type: "object", required: ["ok"]}, promptVersion: "v1"};
+    let calls = 0;
+    const callModel = ({model: selectedModel, metadata}) => {
+      calls += 1;
+      return executeOpenCodeWorker({
+        root,
+        model: selectedModel,
+        metadata,
+        prompt: "return a complete JSON object",
+        maxTokens: 100,
+        providerMaxOutputTokens: 135,
+        requestJsonImpl: async () => ({choices: [{message: {content: '{\"ok\":true}'}}]}),
+      });
+    };
+    const result = await runModelTask({root, task, callModel});
+    assert.equal(result.ok, false);
+    assert.equal(result.status, "worker-failed");
+    assert.equal(result.code, "missing-termination");
+    assert.equal(result.errorClass, "missing-termination");
+    assert.equal(result.authoritative, false);
+    assert.equal(result.quarantined, true);
+    assert.equal(result.completionStatus, "non-authoritative");
+    assert.equal(result.available, false);
+    assert.equal(result.availability.available, false);
+    assert.equal(result.completionTelemetry.available, false);
+    assert.equal(result.outputBudget.requestedOutputTokens, 100);
+    assert.equal(calls, 1, "the first completion failure must make exactly one physical call");
+    const unchanged = await runModelTask({root, task, callModel});
+    assert.equal(unchanged.degraded, true, "an unchanged failed task must remain quarantined");
+    assert.equal(calls, 1, "an unchanged completion failure must not trigger an automatic retry");
+  } finally { fs.rmSync(root, {recursive: true, force: true}); }
+});
+
+await checkAsync("direct runLlmTask offline matrix keeps strict completion and reservation boundaries", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "llm-direct-matrix-"));
+  const previousKey = process.env.DEEPSEEK_API_KEY;
+  const previousFetch = globalThis.fetch;
+  const schema = {type: "object", required: ["ok"], additionalProperties: false, properties: {ok: {type: "boolean"}}};
+  const baseInput = (name, extra = {}) => ({
+    userText: `offline direct matrix ${name}`,
+    jsonMode: false,
+    responseJsonSchema: schema,
+    requestedOutputTokens: 100,
+    providerMaxOutputTokens: 135,
+    disableCache: true,
+    ...extra,
+  });
+  const matrix = [
+    {name: "valid", body: {id: "direct-valid", choices: [{message: {content: '{\"ok\":true}'}, finish_reason: "stop"}], usage: {prompt_tokens: 2, completion_tokens: 3, total_tokens: 5}}, expect: "ok"},
+    {name: "malformed", body: {id: "direct-malformed", choices: [{message: {content: "not-json"}, finish_reason: "stop"}]}, expect: "invalid-structured-completion"},
+    {name: "wrong-shape", body: {id: "direct-wrong-shape", choices: [{message: {content: '{\"wrong\":true}'}, finish_reason: "stop"}]}, expect: "invalid-structured-completion"},
+    {name: "trailing", body: {id: "direct-trailing", choices: [{message: {content: '{\"ok\":true} trailing'}, finish_reason: "stop"}]}, expect: "invalid-structured-completion"},
+    {name: "empty", body: {id: "direct-empty", choices: [{message: {content: ""}, finish_reason: "stop"}]}, expect: "empty-completion"},
+    {name: "incomplete", body: {id: "direct-incomplete", choices: [{message: {content: '{\"ok\":true}'}}]}, expect: "missing-termination"},
+    {name: "truncated", body: {id: "direct-truncated", choices: [{message: {content: '{\"ok\":true}'}, finish_reason: "length"}]}, expect: "truncated-completion"},
+    {name: "missing-metadata", body: {choices: [{message: {content: '{\"ok\":true}'}, finish_reason: "stop"}]}, expect: "ok"},
+    {name: "transport", error: new Error("offline injected transport"), expect: "unknown"},
+  ];
+  try {
+    fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
+    fs.copyFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), path.join(root, "build", "config", "llm_routing.json"));
+    fs.writeFileSync(path.join(root, ".env"), "DEEPSEEK_API_KEY=offline-fixture-key\n");
+    process.env.DEEPSEEK_API_KEY = "offline-fixture-key";
+    let fetchCalls = 0;
+    const requestBodies = [];
+    globalThis.fetch = async (_url, options = {}) => {
+      fetchCalls += 1;
+      const request = JSON.parse(options.body || "{}");
+      requestBodies.push(request);
+      const name = String(request.messages?.at(-1)?.content || "").match(/\[([^\]]+)\]$/)?.[1] || "";
+      const selected = matrix.find(candidate => candidate.name === name) || matrix[0];
+      if (selected.error) throw selected.error;
+      return new Response(JSON.stringify(selected.body), {status: 200, headers: {"content-type": "application/json"}});
+    };
+    for (const row of matrix) {
+      const input = baseInput(row.name);
+      input.userText += ` [${row.name}]`;
+      const beforeCalls = fetchCalls;
+      const result = await runLlmTask(root, "media-triage-metadata", input);
+      assert.equal(fetchCalls, beforeCalls + 1, `${row.name} must perform exactly one injected provider attempt`);
+      if (row.expect === "ok") {
+        assert.equal(result.text, '{"ok":true}', `${row.name} must expose the strict JSON text`);
+        if (row.name === "missing-metadata") assert.equal(result.completionTelemetry.requestId, null, "missing request metadata must remain explicitly unavailable");
+      } else {
+        assert.equal(result.errorClass, row.expect, `${row.name} must retain its typed completion failure`);
+        assert.equal(result.authoritative, false);
+        assert.equal(result.quarantined, true);
+        assert.equal(result.completionStatus, "non-authoritative");
+        assert.equal(result.completionTelemetry.completionStatus, "non-authoritative");
+        assert.ok(result.completionTelemetry.failure, `${row.name} must retain a terminal failure reason`);
+      }
+      if (row.name === "valid") {
+        assert.equal(requestBodies.at(-1).max_tokens, 135, "the direct adapter must dispatch the reserved provider ceiling");
+        assert.deepEqual(requestBodies.at(-1).response_format, {type: "json_schema", json_schema: {name: "structured_output", strict: true, schema}});
+      }
+    }
+    const beforeUnsupported = fetchCalls;
+    const unsupported = await runLlmTask(root, "media-triage-metadata", baseInput("unsupported-reservation", {providerMaxOutputTokens: 134}));
+    assert.equal(unsupported.errorClass, "output-budget-rejected");
+    assert.equal(unsupported.completionStatus, "rejected-before-dispatch");
+    assert.equal(unsupported.quarantined, true);
+    assert.equal(fetchCalls, beforeUnsupported, "an unsupported provider reservation must fail before dispatch");
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousKey === undefined) delete process.env.DEEPSEEK_API_KEY;
+    else process.env.DEEPSEEK_API_KEY = previousKey;
+    fs.rmSync(root, {recursive: true, force: true});
+  }
+});
 
 
 if (failures) {
