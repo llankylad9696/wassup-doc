@@ -4,13 +4,17 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createReviewPacket, discoverOpenCodeGo, isLocalOnlyModel, modelClass, normalizeModelMetadata, refreshModelCatalog, runModelTask, selectWorkers } from "./lib/model_worker_pool.mjs";
-import { executeOpenCodeWorker } from "./lib/opencode_worker_executor.mjs";
+import { executeOpenCodeWorker as rawExecuteOpenCodeWorker } from "./lib/opencode_worker_executor.mjs";
 import { runWorkerDag } from "./lib/worker_scheduler.mjs";
 import { recordCall, recordCooldown, checkAvailability, reserveIfAvailable, releaseReservation, quotaBucketId, bindLegacyKeyBuckets } from "./lib/llm_rate_tracker.mjs";
 import { configuredGeminiKeyCount, mediaReviewConcurrency } from "./lib/llm_limits.mjs";
 import { conservativeGeminiInputTokens, mediaReviewModelOrder } from "./lib/llm_client.mjs";
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"worker-orchestration-")); fs.mkdirSync(path.join(root,"build/config"),{recursive:true}); fs.mkdirSync(path.join(root,"build/runtime/review_packets"),{recursive:true}); fs.copyFileSync(path.join(process.cwd(),"build/config/worker_orchestration.json"),path.join(root,"build/config/worker_orchestration.json"));
+// Successful offline fixtures carry an explicit model hard capacity.  The production adapter
+// rejects a missing capacity before dispatch; this wrapper keeps the existing fixture matrix
+// focused on transport/orchestration while the raw probe below pins the fail-closed boundary.
+const executeOpenCodeWorker = (options = {}) => rawExecuteOpenCodeWorker({...options, metadata: {maxOutputTokens: 22000, ...(options.metadata || {})}});
 const workerPolicy=JSON.parse(fs.readFileSync(path.join(root,"build/config/worker_orchestration.json")));
 assert.deepEqual(workerPolicy.routing.humanEscalation,{automatic:false,models:["gpt-5.6-sol"],requireUserPause:true,monitoringForbidden:true,reasonRequired:true},"Sol must be an explicit user-paused escalation, never an automatic worker or monitor");
 assert.equal(workerPolicy.director.adapter,"codex-router","the active director must run through the Codex Router execution host");
@@ -52,16 +56,24 @@ assert.equal(modelClass("opencode-go/gpt-5.6-luna",JSON.parse(fs.readFileSync(pa
 assert.equal(isLocalOnlyModel("opencode-go/gpt-5.6-luna"),true,"Luna local-only policy must be explicit at the model identity boundary");
 assert.equal(isLocalOnlyModel("opencode-go/mimo-v2.5"),false,"external MiMo must remain eligible for OpenCode Go");
 await assert.rejects(()=>executeOpenCodeWorker({root,model:"opencode-go/gpt-5.6-luna",metadata:{apiStyle:"chat-completions"},prompt:"must not dispatch",requestJsonImpl:async()=>{throw new Error("network must not be called");}}),/local-subscription-only/);
+await assert.rejects(()=>rawExecuteOpenCodeWorker({root,model:"opencode-go/deepseek-v4-flash",metadata:{apiStyle:"chat-completions"},prompt:"capacity required",requestJsonImpl:async()=>{throw new Error("network must not be called");}}),error=>error.code === "output-budget-rejected" && error.quarantined === true,"missing provider capacity must fail closed before dispatch");
 
 let transportCall=null;
-let transport=await executeOpenCodeWorker({root,model:"opencode-go/deepseek-v4-flash",metadata:{apiStyle:"chat-completions"},prompt:"return JSON",requestJsonImpl:async(url,options)=>{transportCall={url,options};return{choices:[{message:{content:'{"findings":[],"recommendation":"ok"}'}}]};}});
+let transport=await executeOpenCodeWorker({root,model:"opencode-go/deepseek-v4-flash",metadata:{apiStyle:"chat-completions"},prompt:"return JSON",requestJsonImpl:async(url,options)=>{transportCall={url,options};return{choices:[{message:{content:'{"findings":[],"recommendation":"ok"}'},finish_reason:"stop"}]};}});
 assert.equal(transport.value,'{"findings":[],"recommendation":"ok"}'); assert(transportCall.url.endsWith("/chat/completions")); assert.equal(JSON.parse(transportCall.options.body).model,"deepseek-v4-flash"); assert.equal(transportCall.options.headers.authorization,"Bearer test-go-key");
 const proposalResponseFormat={type:"json_schema",json_schema:{name:"bounded_repair",strict:true,schema:{type:"object",additionalProperties:false,required:["rationale","edits"],properties:{rationale:{type:"string"},edits:{type:"array"}}}}};
-await executeOpenCodeWorker({root,model:"opencode-go/deepseek-v4-flash",metadata:{apiStyle:"chat-completions"},prompt:"return a bounded repair",responseFormat:proposalResponseFormat,requestJsonImpl:async(url,options)=>{transportCall={url,options};return{choices:[{message:{content:'{"rationale":"ok","edits":[]}'}}]};}});
+await executeOpenCodeWorker({root,model:"opencode-go/deepseek-v4-flash",metadata:{apiStyle:"chat-completions"},prompt:"return a bounded repair",responseFormat:proposalResponseFormat,requestJsonImpl:async(url,options)=>{transportCall={url,options};return{choices:[{message:{content:'{"rationale":"ok","edits":[]}'},finish_reason:"stop"}]};}});
 assert.deepEqual(JSON.parse(transportCall.options.body).response_format,proposalResponseFormat,"validated chat-completions workers must receive the declared native structured-output contract");
-transport=await executeOpenCodeWorker({root,model:"opencode-go/qwen3.7-max",metadata:{apiStyle:"messages"},prompt:"return JSON",requestJsonImpl:async(url,options)=>{transportCall={url,options};return{content:[{type:"text",text:'{"findings":[],"recommendation":"ok"}'}]};}});
+let malformedCalls=0;
+await assert.rejects(
+  () => executeOpenCodeWorker({root,model:"opencode-go/deepseek-v4-flash",metadata:{apiStyle:"chat-completions"},prompt:"malformed",requestJsonImpl:async()=>{malformedCalls++;return{choices:[{message:{content:'{"ok":true}'}}]};}}),
+  error => error.code === "missing-termination" && error.quarantined === true && error.completionStatus === "non-authoritative",
+  "missing terminal metadata must propagate a typed quarantined failure",
+);
+assert.equal(malformedCalls,1,"terminal completion failure must not trigger an automatic retry");
+transport=await executeOpenCodeWorker({root,model:"opencode-go/qwen3.7-max",metadata:{apiStyle:"messages"},prompt:"return JSON",requestJsonImpl:async(url,options)=>{transportCall={url,options};return{content:[{type:"text",text:'{"findings":[],"recommendation":"ok"}'}],stop_reason:"end_turn"};}});
 assert(transportCall.url.endsWith("/messages")); assert.equal(JSON.parse(transportCall.options.body).model,"qwen3.7-max"); assert.equal(transportCall.options.headers["x-api-key"],"test-go-key"); assert.equal(transportCall.options.headers["anthropic-version"],"2023-06-01");
-transport=await executeOpenCodeWorker({root,model:"opencode-go/mimo-v2.5",metadata:{apiStyle:"chat-completions"},prompt:"describe this image",media:[{mimeType:"image/png",base64:"iVBORw0KGgo="}],requestJsonImpl:async(url,options)=>{transportCall={url,options};return{choices:[{message:{content:"pixel"}}]};}});
+transport=await executeOpenCodeWorker({root,model:"opencode-go/mimo-v2.5",metadata:{apiStyle:"chat-completions"},prompt:"describe this image",media:[{mimeType:"image/png",base64:"iVBORw0KGgo="}],requestJsonImpl:async(url,options)=>{transportCall={url,options};return{choices:[{message:{content:"pixel"},finish_reason:"stop"}]};}});
 const imageBody=JSON.parse(transportCall.options.body); assert.equal(imageBody.messages[0].content[0].type,"text"); assert.equal(imageBody.messages[0].content[1].type,"image_url"); assert(imageBody.messages[0].content[1].image_url.url.startsWith("data:image/png;base64,"));
 await assert.rejects(()=>executeOpenCodeWorker({root,model:"opencode-go/qwen3.7-max",metadata:{apiStyle:"messages"},prompt:"image",media:[{mimeType:"image/png",base64:"iVBORw0KGgo="}],requestJsonImpl:async()=>({})}),/chat-completions model/);
 const rateError=new Error("429 quota"); rateError.status=429; rateError.retryAfterMs=7000; await assert.rejects(()=>executeOpenCodeWorker({root,model:"opencode-go/deepseek-v4-flash",metadata:{apiStyle:"chat-completions"},prompt:"x",requestJsonImpl:async()=>{throw rateError;}}),error=>error.status===429&&error.headers["retry-after"]==="7"&&!error.message.includes("test-go-key"));

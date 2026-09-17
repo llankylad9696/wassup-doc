@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {buildGatewayMessages, callReviewGateway, classifyGatewayError, discoverGatewayModels, gatewayConfig, loadReviewGatewayPolicy, parseGatewayCatalog, parseGatewayModels} from "./lib/openai_review_gateway.mjs";
+import {buildGatewayMessages, callReviewGateway as rawCallReviewGateway, classifyGatewayError, discoverGatewayModels, gatewayConfig, loadReviewGatewayPolicy, parseGatewayCatalog, parseGatewayModels} from "./lib/openai_review_gateway.mjs";
 
 const sourceRoot = process.cwd();
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "review-gateway-contract-"));
@@ -49,6 +49,9 @@ assert.deepEqual(parseGatewayCatalog({data:[{id:"m",owned_by:"proxy",capabilitie
 
 const calls = [];
 const env = {BLUESMINDS_API_KEY:"test-secret-that-must-not-leak"};
+// Every successful fixture declares a provider/model hard capacity.  The adapter must not infer
+// this from the logical request ceiling; missing capacity is a typed pre-dispatch refusal.
+const callReviewGateway = (options = {}) => rawCallReviewGateway({providerMaxOutputTokens: 6000, ...options});
 const discovery = await discoverGatewayModels({
   root,
   gatewayId:"bluesminds",
@@ -100,7 +103,7 @@ const response = await callReviewGateway({
     body = JSON.parse(options.body);
     assert(url.endsWith("/chat/completions"));
     assert.equal(options.headers.authorization, "Bearer test-secret-that-must-not-leak");
-    return {id:"req-1",model:"served-model-v2",choices:[{message:{content:'{"pass":true}'}}],usage:{prompt_tokens:100,completion_tokens:10,total_tokens:110},cost_usd:0.002};
+    return {id:"req-1",model:"served-model-v2",choices:[{message:{content:'{"pass":true}'},finish_reason:"stop"}],usage:{prompt_tokens:100,completion_tokens:10,total_tokens:110},cost_usd:0.002};
   },
 });
 assert.equal(body.model, "vision-qualified-candidate");
@@ -112,6 +115,13 @@ assert.equal(response.requestId, "req-1");
 assert.deepEqual(response.usage, {inputTokens:100,outputTokens:10,totalTokens:110});
 assert.equal(response.actualCostUsd, 0.002);
 assert.equal(JSON.stringify(response).includes("test-secret-that-must-not-leak"), false);
+const wrongShape = await callReviewGateway({root, gatewayId:"bluesminds", model:"vision-qualified-candidate", userText:"strict JSON", responseFormat:{type:"json_schema", json_schema:{name:"contract", strict:true, schema:{type:"object", additionalProperties:false, required:["pass"], properties:{pass:{type:"boolean"}}}}}, env, requestJsonImpl:async()=>({id:"req-wrong", choices:[{message:{content:'{"other":true}'},finish_reason:"stop"}]})});
+assert.equal(wrongShape.ok, false);
+assert.equal(wrongShape.errorClass, "invalid-structured-completion");
+assert.equal(wrongShape.quarantined, true);
+const trailing = await callReviewGateway({root, gatewayId:"bluesminds", model:"vision-qualified-candidate", userText:"strict JSON", responseFormat:{type:"json_object"}, env, requestJsonImpl:async()=>({id:"req-trailing", choices:[{message:{content:'{"pass":true} trailing'},finish_reason:"stop"}]})});
+assert.equal(trailing.errorClass, "invalid-structured-completion");
+assert.equal(trailing.quarantined, true);
 
 const auto = await callReviewGateway({root,gatewayId:"bluesminds",model:"auto",userText:"x",env,requestJsonImpl:async()=>{throw new Error("must not dispatch");}});
 assert.equal(auto.errorClass, "UNQUALIFIED");
@@ -136,7 +146,7 @@ assert.equal(parsedTelemetry.routeProvenance.inputTokens, 2);
 assert.equal(parsedTelemetry.routeProvenance.outputTokens, 3);
 assert.equal(parsedTelemetry.routeProvenance.providerProjectKeyBucket, null, "missing OmniRoute project/key telemetry must remain explicit");
 let omniBody = null;
-const omni = await callReviewGateway({root,gatewayId:"omniroute",model:"aug/gpt5.6-sol",userText:"strict JSON",env:{OMNIROUTE_KEY:"test-omni-secret"},requestJsonImpl:async(url, options) => { omniBody = JSON.parse(options.body); assert(url.endsWith("/chat/completions")); return {id:"omni-req",model:"gemini-default",routeProvenance:{gateway:"omniroute",provider:"aug",model:"gpt5.6-sol",providerProjectKeyBucket:"omni-project/key-1",responseCostUsd:0,requestId:"omni-req"},choices:[{message:{content:'{"ok":true}'}}],usage:{prompt_tokens:1,completion_tokens:1,total_tokens:2}}; }});
+const omni = await callReviewGateway({root,gatewayId:"omniroute",model:"aug/gpt5.6-sol",userText:"strict JSON",env:{OMNIROUTE_KEY:"test-omni-secret"},requestJsonImpl:async(url, options) => { omniBody = JSON.parse(options.body); assert(url.endsWith("/chat/completions")); return {id:"omni-req",model:"gemini-default",routeProvenance:{gateway:"omniroute",provider:"aug",model:"gpt5.6-sol",providerProjectKeyBucket:"omni-project/key-1",responseCostUsd:0,requestId:"omni-req"},choices:[{message:{content:'{"ok":true}'},finish_reason:"stop"}],usage:{prompt_tokens:1,completion_tokens:1,total_tokens:2}}; }});
 assert.equal(omni.ok, true);
 assert.equal(omniBody.model, "aug/gpt5.6-sol");
 assert.equal(omni.actualModel, "gpt5.6-sol");
@@ -178,7 +188,7 @@ const orca = await callReviewGateway({
   requestJsonImpl:async (url, options) => {
     orcaBody = JSON.parse(options.body);
     assert.equal(options.headers["x-orcarouter-include-cost"], "true", "OrcaRouter calls must request provider cost telemetry");
-    return {id:"orca-req-1",model:"google/gemini-2.5-flash",choices:[{message:{content:'{"probe":true}'}}],usage:{prompt_tokens:4,completion_tokens:2,total_tokens:6,cost_usd:0.0001}};
+    return {id:"orca-req-1",model:"google/gemini-2.5-flash",choices:[{message:{content:'{"probe":true}'},finish_reason:"stop"}],usage:{prompt_tokens:4,completion_tokens:2,total_tokens:6,cost_usd:0.0001}};
   },
 });
 assert.equal(orca.ok, true);

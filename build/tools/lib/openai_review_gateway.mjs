@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {credential, loadEnv} from "./env.mjs";
 import {redactSensitiveText, request, requestJson} from "./http.mjs";
+import {admitOutputBudget, normalizeStructuredContract, typedFailure, validateLlmCompletion} from "./llm_limits.mjs";
 
 const POLICY_FILE = path.join("build", "config", "review_gateway_policy.json");
 
@@ -259,7 +260,7 @@ export function parseOmniRouteSse(raw) {
       keepaliveId,
     }
     : null;
-  return {id, model, choices:[{index:0, message:{role:"assistant", content}, finish_reason:finishReason || "stop"}], ...(usage ? {usage} : {}), ...(routeProvenance ? {routeProvenance} : {})};
+  return {id, model, choices:[{index:0, message:{role:"assistant", content}, finish_reason:finishReason}], ...(usage ? {usage} : {}), ...(routeProvenance ? {routeProvenance} : {})};
 }
 
 async function requestOmniRoute({url, options, timeoutMs, requestJsonImpl}) {
@@ -333,24 +334,43 @@ export async function callReviewGateway({
   temperature = 0,
   maxTokens = 4096,
   responseFormat = null,
+  responseJsonSchema = null,
+  providerMaxOutputTokens = null,
+  modelMetadata = null,
   requestJsonImpl = requestJson,
   env = null,
 } = {}) {
   const {policy, gateway} = gatewayConfig(root, gatewayId);
   const key = configuredGatewayCredential(root, gatewayId, env);
-  if (!key) return {ok: false, fallback: true, gatewayId, errorClass: "AUTH_FAILED", error: `${gateway.credentialEnv} is missing or PENDING`};
+  if (!key) return typedFailure({errorClass: "AUTH_FAILED", reason: `${gateway.credentialEnv} is missing or PENDING`, provider: gatewayId, model, gatewayId});
   if (!String(model || "").trim() || isOpaqueModelId(model)) {
-    return {ok: false, fallback: true, gatewayId, errorClass: "UNQUALIFIED", error: "an explicit non-auto model id is required for authoritative review identity"};
+    return typedFailure({errorClass: "UNQUALIFIED", reason: "an explicit non-auto model id is required for authoritative review identity", provider: gatewayId, model, gatewayId});
   }
-  const body = {
-    model: String(model),
-    messages: buildGatewayMessages({root, gatewayId, systemText, userText, media}),
-    temperature: Number.isFinite(Number(temperature)) ? Number(temperature) : 0,
-    max_tokens: Math.max(1, Math.floor(Number(maxTokens) || 4096)),
-    ...(responseFormat ? {response_format: responseFormat} : {}),
-  };
+  const structured = normalizeStructuredContract({jsonMode: responseFormat != null || responseJsonSchema != null, responseFormat, responseJsonSchema});
+  if (!structured.ok) {
+    return typedFailure({errorClass: structured.errorClass, reason: structured.reason, completionStatus: "rejected-before-dispatch", provider: gatewayId, model, gatewayId, requestedModel: String(model), latencyMs: 0});
+  }
+  const outputBudget = admitOutputBudget({
+    requestedOutputTokens: maxTokens,
+    providerMaxOutputTokens: providerMaxOutputTokens ?? modelMetadata?.maxOutputTokens ?? null,
+    contextWindow: modelMetadata?.contextWindow ?? modelMetadata?.context ?? null,
+    provider: gatewayId,
+    model,
+    reservationControl: "max_tokens",
+    capacitySource: providerMaxOutputTokens != null ? "caller-authoritative" : modelMetadata?.maxOutputTokens != null ? "catalog-metadata" : null,
+  });
+  if (!outputBudget.ok) {
+    return typedFailure({errorClass: outputBudget.errorClass, reason: outputBudget.reason, completionStatus: "rejected-before-dispatch", provider: gatewayId, model, gatewayId, requestedModel: String(model), outputBudget: outputBudget.budget, latencyMs: 0});
+  }
   const started = Date.now();
   try {
+    const body = {
+      model: String(model),
+      messages: buildGatewayMessages({root, gatewayId, systemText, userText, media}),
+      temperature: Number.isFinite(Number(temperature)) ? Number(temperature) : 0,
+      max_tokens: outputBudget.providerOutputTokens,
+      ...(structured.responseFormat ? {response_format: structured.responseFormat} : {}),
+    };
     const requestOptions = {
       method: "POST",
       headers: authHeaders(key, {gatewayId, includeCost: gatewayId === "orcarouter"}),
@@ -371,16 +391,26 @@ export async function callReviewGateway({
     if (gatewayId === "omniroute") {
       const expected = requestedOmniIdentity(requestedModel);
       if (!actualProvider || !routeModel) {
-        return {ok: false, fallback: true, gatewayId, requestedModel, actualProvider, actualModel: routeModel, resolvedModel, requestId, routeProvenance: route, errorClass: "resolved-provider-metadata-missing", error: "OmniRoute response omitted authoritative provider/model telemetry", latencyMs: Date.now() - started};
+        return typedFailure({errorClass: "resolved-provider-metadata-missing", reason: "OmniRoute response omitted authoritative provider/model telemetry", provider: gatewayId, model: requestedModel, gatewayId, requestedModel, actualProvider, actualModel: routeModel, resolvedModel, requestId, routeProvenance: route, outputBudget: outputBudget.budget, latencyMs: Date.now() - started});
       }
       if (!expected.provider || actualProvider !== expected.provider || routeModel !== expected.model) {
-        return {ok: false, fallback: true, gatewayId, requestedModel, actualProvider, actualModel: routeModel, resolvedModel, requestId, routeProvenance: route, errorClass: "resolved-provider-mismatch", error: `OmniRoute resolved ${resolvedModel} for requested ${requestedModel}`, latencyMs: Date.now() - started};
+        return typedFailure({errorClass: "resolved-provider-mismatch", reason: `OmniRoute resolved ${resolvedModel} for requested ${requestedModel}`, provider: gatewayId, model: requestedModel, gatewayId, requestedModel, actualProvider, actualModel: routeModel, resolvedModel, requestId, routeProvenance: route, outputBudget: outputBudget.budget, latencyMs: Date.now() - started});
       }
       if (!providerProjectKeyBucket) {
-        return {ok: false, fallback: true, gatewayId, requestedModel, actualProvider, actualModel: routeModel, resolvedModel, providerProjectKeyBucket: null, requestId, routeProvenance: route, errorClass: "resolved-provider-project-key-bucket-missing", error: "OmniRoute response omitted the provider project/key bucket required for authoritative evidence", latencyMs: Date.now() - started};
+        return typedFailure({errorClass: "resolved-provider-project-key-bucket-missing", reason: "OmniRoute response omitted the provider project/key bucket required for authoritative evidence", provider: gatewayId, model: requestedModel, gatewayId, requestedModel, actualProvider, actualModel: routeModel, resolvedModel, providerProjectKeyBucket: null, requestId, routeProvenance: route, outputBudget: outputBudget.budget, latencyMs: Date.now() - started});
       }
     }
-    if (!text) return {ok: false, fallback: true, gatewayId, requestedModel, actualProvider, actualModel, resolvedModel, requestId, routeProvenance: route, errorClass: "EMPTY_RESPONSE", error: "gateway returned no assistant text", latencyMs: Date.now() - started};
+    const completion = validateLlmCompletion({
+      response: {...doc, text, requestId, responseId: doc?.id},
+      provider: actualProvider || gatewayId,
+      model: actualModel,
+      budget: outputBudget.budget,
+      strictJson: Boolean(structured.responseFormat),
+      responseFormat: structured.responseFormat,
+    });
+    if (!completion.ok) {
+      return typedFailure({errorClass: completion.errorClass, reason: completion.reason, provider: gatewayId, model: requestedModel, gatewayId, requestedModel, actualProvider, actualModel, resolvedModel, requestId, routeProvenance: route, outputBudget: completion.telemetry.budget, completionTelemetry: completion.telemetry, latencyMs: Date.now() - started});
+    }
     return {
       ok: true,
       fallback: false,
@@ -392,23 +422,16 @@ export async function callReviewGateway({
       providerProjectKeyBucket,
       requestId,
       routeProvenance: route,
-      text,
+      text: completion.text,
+      finishReason: completion.finishReason,
+      responseId: completion.responseId,
       usage: usageOf(doc),
+      outputBudget: outputBudget.budget,
+      completionTelemetry: completion.telemetry,
       actualCostUsd: costOf(doc),
       latencyMs: Date.now() - started,
     };
   } catch (error) {
-    return {
-      ok: false,
-      fallback: true,
-      gatewayId,
-      requestedModel: String(model),
-      actualModel: null,
-      requestId: null,
-      errorClass: classifyGatewayError(error),
-      error: safeError(error),
-      retryAfterMs: Number(error?.retryAfterMs || 0) || null,
-      latencyMs: Date.now() - started,
-    };
+    return typedFailure({errorClass: classifyGatewayError(error), reason: safeError(error), provider: gatewayId, model, gatewayId, requestedModel: String(model), actualModel: null, requestId: null, outputBudget: outputBudget.budget, completionTelemetry: error?.completionTelemetry || null, retryAfterMs: Number(error?.retryAfterMs || 0) || null, latencyMs: Date.now() - started});
   }
 }

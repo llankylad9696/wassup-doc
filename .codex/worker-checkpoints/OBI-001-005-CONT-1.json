@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "orderId": "OBI-001-005-CONT-1",
+  "owner": "local-luna-xhigh:output-integrity-correction-continuation",
+  "authority": "Astra",
+  "status": "blocked",
+  "identity": {
+    "repoRoot": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc",
+    "branch": "codex/astra",
+    "head": "15d3215accd166bdd90a6ceee0d0ecd559f3bd69",
+    "packetHead": "15d3215accd166bdd90a6ceee0d0ecd559f3bd69",
+    "parent": "15d3215accd166bdd90a6ceee0d0ecd559f3bd69"
+  },
+  "scope": {
+    "findings": ["OBI-001", "OBI-002", "OBI-003", "OBI-004", "OBI-005"],
+    "changedPaths": [
+      "build/tools/lib/llm_limits.mjs",
+      "build/tools/lib/llm_client.mjs",
+      "build/tools/lib/openai_review_gateway.mjs",
+      "build/tools/lib/review_provider_pool.mjs",
+      "build/tools/lib/opencode_worker_executor.mjs",
+      "build/tools/lib/openrouter_shadow.mjs",
+      "build/tools/test_llm_output_budget.mjs",
+      "build/tools/test_review_gateway_contracts.mjs",
+      "build/tools/test_review_provider_pool.mjs",
+      "build/tools/test_openrouter_shadow.mjs",
+      "build/tools/test_worker_orchestration.mjs"
+    ],
+    "forbiddenPathsUntouched": ["build/tools/lib/model_worker_pool.mjs"],
+    "ep002Untouched": true,
+    "providerNetworkProductionActions": false
+  },
+  "sourceTestHashes": {
+    "build/tools/lib/llm_limits.mjs": "a025434638431801690dd7eed45fc5cdaf04d12ab2efd68b5c2329a8a79dd26b",
+    "build/tools/lib/llm_client.mjs": "7499c58bcefc35d3f3bc219132a7a24270a4e80bd7c884d7bf44ac42ca73e8cd",
+    "build/tools/lib/openai_review_gateway.mjs": "2e04ecadbc231e73b5f88c286147baec3f6dd2e40a241989748063fa694e441e",
+    "build/tools/lib/review_provider_pool.mjs": "40614a29529a9ec8e232dad9b0985f031acef66468d60fad9c329a1ee66d1636",
+    "build/tools/lib/opencode_worker_executor.mjs": "3a72ab0c62c5f2a840a276c5c2198d62ecc09b21353ceac14ec4ceab48a3ce2e",
+    "build/tools/lib/openrouter_shadow.mjs": "5e03911cc3f9b0a5dec26195766ca0dedcc02b485bfb233351e80533e86016a7",
+    "build/tools/test_llm_output_budget.mjs": "4738fa51cd7b7981e7be5d0b55d5753901ed0aab3419c57fd9597c1097ba9ea9",
+    "build/tools/test_review_gateway_contracts.mjs": "3a3ccd62934304fd69eccb6efbb3f9b5daef91658471bc01a26d84b0d1a84ffa",
+    "build/tools/test_review_provider_pool.mjs": "6261c453c5b2d838d96e2427a0dcf3cd81e36769a05bc7ffc208f6cfc8bd7724",
+    "build/tools/test_openrouter_shadow.mjs": "8c146af88635e53d69f8c2707ddddf5f52a75bafda42b893a3bb608c70e76b12",
+    "build/tools/test_worker_orchestration.mjs": "656096daf4ade8bc9e71aaf69fb98f12d909702c6b26b759c6dd7a91f4bdbebb"
+  },
+  "forbiddenBoundaryEvidence": {
+    "path": "build/tools/lib/model_worker_pool.mjs",
+    "sha256": "fc174f2670fa593976f58b59de04fea8cefbd2d0cc7c18da92959b5114730d03",
+    "runStatus": "worker-failed",
+    "adapterCode": "missing-termination",
+    "poolCode": null,
+    "poolError": "provider completion omitted a terminal finish reason",
+    "typedFieldsLost": true,
+    "cause": "pool catch retains only error.message, provider, and model"
+  },
+  "tests": [
+    {"command": "node --check <allowlisted source/test paths>", "exitCode": 0},
+    {"command": "git diff --check -- <allowlisted source/test paths>", "exitCode": 0},
+    {"command": "node build/tools/test_llm_output_budget.mjs", "exitCode": 0},
+    {"command": "node build/tools/test_llm_cost.mjs", "exitCode": 0},
+    {"command": "node build/tools/test_review_gateway_contracts.mjs", "exitCode": 0},
+    {"command": "node build/tools/test_review_provider_pool.mjs", "exitCode": 0},
+    {"command": "node build/tools/test_openrouter_shadow.mjs", "exitCode": 0},
+    {"command": "node build/tools/test_worker_orchestration.mjs", "exitCode": 0},
+    {"command": "node build/tools/test_opencode_bridge_sidecar.mjs", "exitCode": 0},
+    {"command": "node build/tools/test_provider_rate_limits.mjs", "exitCode": 0}
+  ],
+  "telemetry": {
+    "max_output_tokens": 4096,
+    "reservedHeadroomPercent": 35,
+    "requestedModel": "local-luna-xhigh",
+    "returnedModel": "local-luna-xhigh",
+    "requestedEffort": "xhigh",
+    "returnedEffort": "xhigh",
+    "requestId": "unavailable-local-execution",
+    "responseId": "unavailable-local-execution",
+    "usage": "unavailable-local-execution",
+    "completionStatus": "blocked",
+    "truncated": false,
+    "empty": false,
+    "noText": false
+  },
+  "unresolvedBlockers": [
+    "OBI-004 remains unresolved at the forbidden/unowned build/tools/lib/model_worker_pool.mjs boundary; typed completion fields are discarded by its catch block.",
+    "No completion or promotion claim is made; canonical integration and fresh independent review remain pending.",
+    "No provider, network, production, EP002, gate, or destructive action was performed."
+  ],
+  "nextPermittedAction": "Astra authorization for the smallest model_worker_pool typed-failure propagation seam, followed by fresh independent exact-head review; do not integrate or promote this blocked lane."
+}

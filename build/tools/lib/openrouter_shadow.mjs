@@ -11,6 +11,7 @@ import {requestJson} from "./http.mjs";
 import {loadEnv, credential} from "./env.mjs";
 import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
 import {analysisIdentity, runAnalysis} from "./analysis_envelope.mjs";
+import {admitOutputBudget, typedFailure, validateLlmCompletion} from "./llm_limits.mjs";
 
 export const OPENROUTER_SHADOW_PROVIDER = "openrouter";
 export const OPENROUTER_SHADOW_MODEL = "google/gemma-3-27b-it:free";
@@ -127,7 +128,7 @@ function parseContent(response) {
 }
 
 function parseStructured(textValue) {
-  const stripped = textValue.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+  const stripped = String(textValue || "").trim();
   if (!stripped) return null;
   try {
     const parsed = JSON.parse(stripped);
@@ -163,6 +164,8 @@ export async function runOpenRouterShadowAnalysis({
   model = OPENROUTER_SHADOW_MODEL,
   timeoutMs = 45_000,
   maxTokens = 800,
+  providerMaxOutputTokens = null,
+  providerContextWindow = null,
   requestJsonImpl = requestJson,
   authorityResolver = mediaReviewTransmissionAuthority,
   now = Date.now(),
@@ -171,7 +174,7 @@ export async function runOpenRouterShadowAnalysis({
   try { prepared = normalizedMedia(media, {root}); }
   catch (error) {
     const classification = classifyError(error);
-    return {ok: false, status: "unavailable", errorClass: classification, error: text(error.message), shadow: true, reviewerQuorumEligible: false, canPruneFrontier: false, quota: quotaTelemetry(null, {error: {classification}}), defer: null};
+    return {ok: false, status: "unavailable", errorClass: classification, code: classification, error: text(error.message), shadow: true, authoritative: false, quarantined: true, completionStatus: "rejected-before-dispatch", available: false, availability: {available: false, status: "unavailable", provider: OPENROUTER_SHADOW_PROVIDER, reason: classification}, reviewerQuorumEligible: false, canPruneFrontier: false, quota: quotaTelemetry(null, {error: {classification}}), defer: null};
   }
   const artifacts = prepared.map(item => ({index: item.index, mimeType: item.mimeType, bytes: item.bytes, artifactHash: item.artifactHash}));
   const identity = analysisIdentity({
@@ -184,24 +187,34 @@ export async function runOpenRouterShadowAnalysis({
     backend: "openrouter-chat-completions",
     contract: {id: OPENROUTER_SHADOW_CONTRACT, maxTokens: Math.max(1, Number(maxTokens) || 800), mediaCount: prepared.length},
   });
-  const base = {identity, shadow: true, authoritative: false, evidenceAdmission: false, reviewerQuorumEligible: false, canPruneFrontier: false, provider: OPENROUTER_SHADOW_PROVIDER, model};
+  const outputBudget = admitOutputBudget({
+    requestedOutputTokens: maxTokens,
+    providerMaxOutputTokens,
+    contextWindow: providerContextWindow,
+    provider: OPENROUTER_SHADOW_PROVIDER,
+    model,
+    reservationControl: "max_tokens",
+    capacitySource: providerMaxOutputTokens != null ? "caller-authoritative" : null,
+  });
+  const base = {identity, shadow: true, authoritative: false, evidenceAdmission: false, reviewerQuorumEligible: false, canPruneFrontier: false, provider: OPENROUTER_SHADOW_PROVIDER, model, outputBudget: outputBudget.budget};
+  if (!outputBudget.ok) return {...base, ok: false, status: "unavailable", errorClass: outputBudget.errorClass, code: outputBudget.errorClass, error: outputBudget.reason, authoritative: false, quarantined: true, completionStatus: "rejected-before-dispatch", available: false, availability: {available: false, status: "unavailable", provider: OPENROUTER_SHADOW_PROVIDER, reason: outputBudget.errorClass}, quota: quotaTelemetry(null, {error: {classification: outputBudget.errorClass}}), defer: null};
   const key = envValue(root, "OPENROUTER_API_KEY");
   if (!key) {
     const error = Object.assign(new Error("OPENROUTER_API_KEY is missing or PENDING"), {code: "OPENROUTER_CREDENTIAL_MISSING"});
     const classification = classifyError(error);
-    return {...base, ok: false, status: "unavailable", errorClass: classification, error: error.message, quota: quotaTelemetry(null, {error: {classification}}), defer: null};
+    return {...base, ok: false, status: "unavailable", errorClass: classification, code: classification, error: error.message, authoritative: false, quarantined: true, completionStatus: "rejected-before-dispatch", available: false, availability: {available: false, status: "unavailable", provider: OPENROUTER_SHADOW_PROVIDER, reason: classification}, quota: quotaTelemetry(null, {error: {classification}}), defer: null};
   }
   let authority = null;
   try { authority = authorityResolver(root, {episode, purpose, provider: OPENROUTER_SHADOW_PROVIDER}); } catch { authority = null; }
   if (!authority) {
     const error = Object.assign(new Error("OpenRouter shadow media transmission requires exact episode/purpose/provider authority"), {code: "OPENROUTER_TRANSMISSION_AUTHORIZATION_REQUIRED"});
     const classification = classifyError(error);
-    return {...base, ok: false, status: "deferred", errorClass: classification, error: error.message, quota: quotaTelemetry(null, {error: {classification}}), defer: deferTelemetry(classification, error, now)};
+    return {...base, ok: false, status: "deferred", errorClass: classification, code: classification, error: error.message, authoritative: false, quarantined: true, completionStatus: "rejected-before-dispatch", available: false, availability: {available: false, status: "deferred", provider: OPENROUTER_SHADOW_PROVIDER, reason: classification}, quota: quotaTelemetry(null, {error: {classification}}), defer: deferTelemetry(classification, error, now)};
   }
   if (activeCalls >= 1) {
     const error = Object.assign(new Error("OpenRouter shadow lane concurrency is capped at one in-flight request"), {code: "OPENROUTER_CONCURRENCY_CAP"});
     const classification = classifyError(error);
-    return {...base, ok: false, status: "deferred", errorClass: classification, error: error.message, quota: quotaTelemetry(null, {error: {classification}}), defer: deferTelemetry(classification, error, now)};
+    return {...base, ok: false, status: "deferred", errorClass: classification, code: classification, error: error.message, authoritative: false, quarantined: true, completionStatus: "rejected-before-dispatch", available: false, availability: {available: false, status: "deferred", provider: OPENROUTER_SHADOW_PROVIDER, reason: classification}, quota: quotaTelemetry(null, {error: {classification}}), defer: deferTelemetry(classification, error, now)};
   }
   const invoke = async () => {
     if (activeCalls >= 1) throw Object.assign(new Error("OpenRouter shadow lane concurrency is capped at one in-flight request"), {code: "OPENROUTER_CONCURRENCY_CAP"});
@@ -211,12 +224,22 @@ export async function runOpenRouterShadowAnalysis({
       const response = await requestJsonImpl(OPENROUTER_SHADOW_ENDPOINT, {
         method: "POST",
         headers: {authorization: `Bearer ${key}`, "content-type": "application/json", "x-title": "Wassup Doc shadow assist"},
-        body: JSON.stringify({model, messages: [{role: "user", content}], temperature: 0, max_tokens: Math.max(1, Number(maxTokens) || 800), response_format: {type: "json_object"}}),
+        body: JSON.stringify({model, messages: [{role: "user", content}], temperature: 0, max_tokens: outputBudget.providerOutputTokens, response_format: {type: "json_object"}}),
       }, timeoutMs, 1);
       const responseText = parseContent(response);
       if (!responseText) throw Object.assign(new Error("OpenRouter shadow response contained no content"), {code: "OPENROUTER_RESPONSE_INVALID"});
+      const completion = validateLlmCompletion({
+        response: {...response, text: responseText, finishReason: response?.choices?.[0]?.finish_reason, requestId: response?.id, responseId: response?.id},
+        provider: OPENROUTER_SHADOW_PROVIDER,
+        model: text(response?.model) || model,
+        budget: outputBudget.budget,
+        strictJson: true,
+      });
+      if (!completion.ok) {
+        throw Object.assign(new Error(completion.reason), {code: completion.errorClass, completionTelemetry: completion.telemetry, outputBudget: outputBudget.budget, quarantined: true, completionStatus: "non-authoritative"});
+      }
       const usage = response?.usage || null;
-      return {observation: assertNoEvidenceClaims(parseStructured(responseText) || {text: responseText}), usage, actualModel: text(response?.model) || model, requestId: text(response?.id), quota: quotaTelemetry(response, {usage})};
+      return {observation: assertNoEvidenceClaims(parseStructured(completion.text) || {text: completion.text}), usage, actualModel: text(response?.model) || model, requestId: text(response?.id), responseId: completion.responseId, finishReason: completion.finishReason, outputBudget: outputBudget.budget, completionTelemetry: completion.telemetry, quota: quotaTelemetry(response, {usage})};
     } finally { activeCalls = Math.max(0, activeCalls - 1); }
   };
   const envelope = await runAnalysis({
@@ -229,10 +252,10 @@ export async function runOpenRouterShadowAnalysis({
   });
   if (envelope.ok) {
     const value = envelope.value || {};
-    return {...base, ...envelope, status: envelope.status, value: assertNoEvidenceClaims(value.observation || value), actualModel: value.actualModel || model, requestId: value.requestId || "", usage: value.usage || null, quota: value.quota || quotaTelemetry(null), defer: null};
+    return {...base, ...envelope, status: envelope.status, value: assertNoEvidenceClaims(value.observation || value), actualModel: value.actualModel || model, requestId: value.requestId || "", responseId: value.responseId || null, finishReason: value.finishReason || null, usage: value.usage || null, outputBudget: value.outputBudget || outputBudget.budget, completionTelemetry: value.completionTelemetry || null, quota: value.quota || quotaTelemetry(null), defer: null};
   }
   const classification = classifyError(envelope.error || {});
-  return {...base, ...envelope, status: envelope.status === "unavailable" ? "unavailable" : envelope.status, ok: false, errorClass: classification, quota: quotaTelemetry(null, {error: {classification}}), defer: ["rate-limit", "provider-unavailable", "credit-exhausted"].includes(classification) ? deferTelemetry(classification, envelope.error, now) : null};
+  return {...base, ...envelope, status: envelope.status === "unavailable" ? "unavailable" : envelope.status, ok: false, errorClass: classification, code: classification, authoritative: false, quarantined: true, completionStatus: "non-authoritative", available: false, availability: {available: false, status: envelope.status || "unavailable", provider: OPENROUTER_SHADOW_PROVIDER, reason: classification}, quota: quotaTelemetry(null, {error: {classification}}), defer: ["rate-limit", "provider-unavailable", "credit-exhausted"].includes(classification) ? deferTelemetry(classification, envelope.error, now) : null};
 }
 
 /**

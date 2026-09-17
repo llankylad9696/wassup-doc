@@ -18,6 +18,7 @@ import {selectFreeFirstRoute} from "./free_first_router.mjs";
 import {dispatchUnitMatchesSummary} from "./s15_exact_review_scope.mjs";
 import {validateS15ProviderDispatchBoundary} from "./s15_provider_dispatch_boundary.mjs";
 import {TEMPORAL_SCORECARD_COMPANION_ROLE, temporalAuthoritativeProvenanceValid, validateSealedReviewCapability} from "./s15_temporal_provenance.mjs";
+import {admitOutputBudget, normalizeStructuredContract, typedFailure, validateLlmCompletion} from "./llm_limits.mjs";
 export {TEMPORAL_SCORECARD_COMPANION_ROLE, temporalAuthoritativeProvenanceValid, validateSealedReviewCapability};
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // provider responses are deterministic-ish text/JSON; keep 30d
@@ -77,6 +78,11 @@ export function resolveDispatchRoute({taskName = "", spec = {}, routing = {}, in
       : supplied?.allowedProviderProjectKeyBucket == null ? [] : [supplied.allowedProviderProjectKeyBucket])
       .map(value => String(value || "").trim()).filter(Boolean))].sort(),
     allowedProviderProjectKeyBucketsDigest: String(supplied?.allowedProviderProjectKeyBucketsDigest || supplied?.allowedProviderProjectKeyBucketDigest || "").trim() || null,
+    // Output capacity is an authoritative provider/model capability, not the task's logical
+    // ceiling.  Preserve it only when the sealed route or caller supplies a concrete value;
+    // runLlmTask fails closed when neither boundary can establish one.
+    providerMaxOutputTokens: supplied?.providerMaxOutputTokens ?? supplied?.maxOutputTokens ?? null,
+    providerContextWindow: supplied?.providerContextWindow ?? supplied?.contextWindow ?? null,
     rotationOwner: String(supplied?.rotationOwner || "").trim() || null,
     directBypassReason: supplied?.directBypassReason || supplied?.bypassReason || null,
     // A temporal unit may have a deliberately non-authoritative image scorecard companion,
@@ -114,21 +120,18 @@ export function resolveDispatchRoute({taskName = "", spec = {}, routing = {}, in
 }
 
 export function resolvedProviderMismatch({expected = {}, actual = {}, reason = "resolved provider/model differs from the exact dispatch route"} = {}) {
-  return {
-    fallback: true,
-    retryable: false,
+  return typedFailure({
     errorClass: "resolved-provider-mismatch",
     reason,
-    text: "",
-    usage: {},
-    costUsd: 0,
+    provider: actual.provider || expected.requestedProvider || expected.provider || null,
+    model: actual.model || expected.requestedModel || expected.model || null,
     routeProvenance: {
       ...expected,
       actualResolvedProvider: actual.provider || null,
       actualResolvedModel: actual.model || null,
       providerProjectKeyBucket: actual.providerProjectKeyBucket || null,
     },
-  };
+  });
 }
 
 // Native Gemini Live is only an admissible temporal lane when the exact plan names its Live
@@ -169,8 +172,18 @@ export function mediaFingerprintOf(media) {
   return crypto.createHash("sha256").update(media.map((m) => `${m?.mimeType || ""}:${m?.base64 || ""}`).join("|")).digest("hex");
 }
 
-export function cacheFile(root, task, model, promptText, schemaVersion, maxTokens, jsonMode, mediaFingerprint = "") {
-  const key = JSON.stringify({ task, model, promptText, mediaFingerprint, schemaVersion: schemaVersion || 1, maxTokens: maxTokens || 0, jsonMode: !!jsonMode });
+export function cacheFile(root, task, model, promptText, schemaVersion, maxTokens, jsonMode, mediaFingerprint = "", responseFormat = null, responseJsonSchema = null) {
+  const key = JSON.stringify({
+    task,
+    model,
+    promptText,
+    mediaFingerprint,
+    schemaVersion: schemaVersion || 1,
+    maxTokens: maxTokens || 0,
+    jsonMode: !!jsonMode,
+    responseFormat: responseFormat || null,
+    responseJsonSchema: responseJsonSchema || null,
+  });
   const hash = crypto.createHash("sha256").update(key).digest("hex");
   // Production checkouts share exact LLM responses through LocalAppData so a repeated prompt+
   // media payload in another episode/channel/project does not spend another free-tier call. Test
@@ -309,19 +322,10 @@ function writeCache(file, result) {
   } catch { /* cache cleanup is advisory; a cache miss remains safe */ }
 }
 
-// Gemini (unlike DeepSeek) has no native response_format:json_object -- it frequently wraps JSON in
-// a markdown code fence even when explicitly asked for "ONLY a JSON object". Strip that fence before
-// the caller attempts JSON.parse, or every jsonMode caller has to reimplement this defensively.
-// Verified live 2026-07-26: a real Gemini media-review response came back as "```json\n{...}\n```".
+// Structured responses are parsed strictly by validateLlmCompletion.  Preserve the exact text here;
+// markdown fences or trailing material are non-authoritative and must never be repaired downstream.
 function stripJsonFence(text) {
-  const trimmed = String(text || "").trim();
-  // Qwen's structured-output endpoint can append a closing markdown fence even when it omits the
-  // opening fence (observed in a live multimodal probe). Remove either side independently, then let
-  // JSON.parse remain the authority; never coerce prose into an object.
-  return trimmed
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/i, "")
-    .trim();
+  return String(text || "").trim();
 }
 
 // LOCKED READ-MODIFY-WRITE (2026-08-05): this ledger is a shared budget-ceiling record read by
@@ -492,7 +496,7 @@ export function episodeSpendTotal(root, episode) {
 // Text-only. Reject any caller that hands us image/audio/video content -- catching that here is
 // cheap insurance against a caller silently degrading to a hollow "trust me" text description
 // instead of failing loud when a vision/audio task was misrouted to a text-only provider.
-async function callDeepseek({ env, model, systemText, userText, jsonMode, maxTokens, thinking }) {
+async function callDeepseek({ env, model, systemText, userText, jsonMode, responseFormat = null, responseJsonSchema = null, maxTokens, thinking }) {
   const key = credential(env, "DEEPSEEK_API_KEY");
   if (!key) throw new Error("llm_client: DEEPSEEK_API_KEY is missing or PENDING in .env");
   const base = String(env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").replace(/\/$/, "");
@@ -505,7 +509,8 @@ async function callDeepseek({ env, model, systemText, userText, jsonMode, maxTok
     thinking: { type: thinking ? "enabled" : "disabled" },
     max_tokens: maxTokens || 2000,
   };
-  if (jsonMode) body.response_format = { type: "json_object" };
+  const nativeResponseFormat = responseFormat || alibabaResponseFormat({jsonMode, responseJsonSchema});
+  if (nativeResponseFormat) body.response_format = nativeResponseFormat;
   const json = await requestJson(`${base}/chat/completions`, {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
@@ -793,8 +798,9 @@ export function alibabaContentRequiresStreaming(content = []) {
 
 /** Build Alibaba's OpenAI-compatible structured-output request format.  A concrete schema
  * takes the native strict path; legacy JSON callers retain the provider's object-mode fallback. */
-export function alibabaResponseFormat({jsonMode = false, responseJsonSchema = null} = {}) {
-  if (!jsonMode) return null;
+export function alibabaResponseFormat({jsonMode = false, responseFormat = null, responseJsonSchema = null} = {}) {
+  if (responseFormat != null) return responseFormat;
+  if (!jsonMode && responseJsonSchema == null) return null;
   if (responseJsonSchema && typeof responseJsonSchema === "object" && !Array.isArray(responseJsonSchema)) {
     return {type: "json_schema", json_schema: {name: "s15_media_review", strict: true, schema: responseJsonSchema}};
   }
@@ -805,12 +811,13 @@ export function alibabaResponseFormat({jsonMode = false, responseJsonSchema = nu
  * structured output through prompt wording alone.  responseJsonSchema is optional because some
  * legacy JSON callers only need the provider's object-mode guarantee; S15 passes its exact
  * response schema when the repository can describe the contract. */
-export function geminiGenerationConfig({jsonMode = false, maxTokens = 2000, responseJsonSchema = null} = {}) {
+export function geminiGenerationConfig({jsonMode = false, maxTokens = 2000, responseFormat = null, responseJsonSchema = null} = {}) {
   const generationConfig = {maxOutputTokens: maxTokens || 2000};
-  if (jsonMode) {
+  const structured = normalizeStructuredContract({jsonMode, responseFormat, responseJsonSchema});
+  if (structured.ok && structured.responseFormat) {
     generationConfig.responseMimeType = "application/json";
-    if (responseJsonSchema && typeof responseJsonSchema === "object" && !Array.isArray(responseJsonSchema)) {
-      generationConfig.responseJsonSchema = responseJsonSchema;
+    if (structured.responseFormat.type === "json_schema") {
+      generationConfig.responseJsonSchema = structured.responseFormat.json_schema.schema;
     }
   }
   return generationConfig;
@@ -821,8 +828,7 @@ export function parseAlibabaStream(text) {
     .filter((line) => line.startsWith("data:"))
     .map((line) => line.slice(5).trim())
     .filter((line) => line && line !== "[DONE]")
-    .map((line) => { try { return JSON.parse(line); } catch { return null; } })
-    .filter(Boolean);
+    .map((line) => { try { return JSON.parse(line); } catch { throw new Error("Alibaba streaming response contained malformed JSON"); } });
   const lastChoice = chunks.findLast((chunk) => chunk.choices?.[0])?.choices?.[0] || {};
   return {
     text: chunks.map((chunk) => chunk.choices?.[0]?.delta?.content || "").join(""),
@@ -861,7 +867,7 @@ async function requestAlibabaStream(url, options, timeoutMs = 120_000) {
   }
 }
 
-async function callAlibaba({ root, env, model, systemText, userText, media = [], jsonMode, responseJsonSchema, maxTokens, thinking, limits }) {
+async function callAlibaba({ root, env, model, systemText, userText, media = [], jsonMode, responseFormat = null, responseJsonSchema, maxTokens, thinking, limits }) {
   const key = credential(env, "ALIBABA_KEY") || credential(env, "ALIBABA_DASHSCOPE_API_KEY");
   if (!key) throw new Error("llm_client: ALIBABA_KEY or ALIBABA_DASHSCOPE_API_KEY is missing or PENDING in .env");
   const freeQuotaOnly = String(env.ALIBABA_FREE_QUOTA_ONLY || "true").toLowerCase() === "true";
@@ -878,7 +884,8 @@ async function callAlibaba({ root, env, model, systemText, userText, media = [],
   const body = { model, messages, max_tokens: maxTokens || 2000 };
   // Qwen3.5-Omni-Plus must run in non-thinking mode per the current Model Studio contract.
   body.enable_thinking = thinking === undefined ? false : !!thinking;
-  if (jsonMode) body.response_format = alibabaResponseFormat({jsonMode, responseJsonSchema});
+  const nativeResponseFormat = alibabaResponseFormat({jsonMode, responseFormat, responseJsonSchema});
+  if (nativeResponseFormat) body.response_format = nativeResponseFormat;
   // Model Studio requires streamed responses for Omni video as well as audio. A non-streaming
   // video request is rejected even though the input content shape is otherwise valid.
   if (requiresStreaming) {
@@ -1100,7 +1107,7 @@ async function waitForDispatchSlot(handle) {
 // and semantic QA), but high-volume media-review is pinned to Lite so a review batch cannot burn
 // the small flagship pool before reaching the models sized for the workload. Iterate model-major,
 // key-minor and never bypass the persisted bucket/cooldown checks.
-async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, responseJsonSchema, attemptCap, maxPhysicalAttempts, allowedProviderProjectKeyBuckets = [] }) {
+async function callGemini({ root, env, models, userText, media, maxTokens, geminiModelLimits, jsonMode, responseFormat = null, responseJsonSchema, attemptCap, maxPhysicalAttempts, allowedProviderProjectKeyBuckets = [] }) {
   const configuredPairs = geminiConfiguredKeyBucketPairs(env);
   if (!configuredPairs.length) throw new Error("llm_client: GEMINI_API_KEY is missing or PENDING in .env");
   const sealedBuckets = [...new Set((Array.isArray(allowedProviderProjectKeyBuckets)
@@ -1133,7 +1140,7 @@ async function callGemini({ root, env, models, userText, media, maxTokens, gemin
   // not, producing near-constant "response did not parse as JSON" retries. responseMimeType and
   // responseJsonSchema are Gemini's native structured-output fields; use the schema when the
   // caller has a concrete contract instead of leaving shape enforcement to prompt wording.
-  const generationConfig = geminiGenerationConfig({jsonMode, maxTokens, responseJsonSchema});
+  const generationConfig = geminiGenerationConfig({jsonMode, maxTokens, responseFormat, responseJsonSchema});
   const body = { contents: [{ parts }], generationConfig };
 
   const allCombos = [];
@@ -1544,22 +1551,22 @@ export async function runLlmTask(root, taskName, input = {}) {
     const resolvedSummaryPath = path.resolve(root, summaryPath);
     const resolvedRoot = path.resolve(root);
     if (resolvedSummaryPath === resolvedRoot || !resolvedSummaryPath.startsWith(`${resolvedRoot}${path.sep}`)) {
-      return {fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", reason: "exact S15 dispatch summary path escapes the repository root", text: "", usage: {}, costUsd: 0, routeProvenance: resolvedRoute};
+      return typedFailure({errorClass: "s15-review-scope-invalid", reason: "exact S15 dispatch summary path escapes the repository root", provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, routeProvenance: resolvedRoute});
     }
     try { summary = JSON.parse(fs.readFileSync(resolvedSummaryPath, "utf8")); } catch { /* typed below */ }
     const units = Array.isArray(resolvedRoute.reviewUnits) ? resolvedRoute.reviewUnits : [];
     if (!units.length) {
-      return {fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", reason: "exact S15 dispatch seal carries no review units", text: "", usage: {}, costUsd: 0, routeProvenance: resolvedRoute};
+      return typedFailure({errorClass: "s15-review-scope-invalid", reason: "exact S15 dispatch seal carries no review units", provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, routeProvenance: resolvedRoute});
     }
     for (const unit of units) {
       const check = dispatchUnitMatchesSummary({summary, seal: resolvedRoute.dispatchSeal, unit, verifierExclusions: resolvedRoute.verifierExclusions || null});
       if (!check.ok) {
-        return {fallback: true, retryable: false, errorClass: "s15-review-scope-invalid", reason: check.reason, text: "", usage: {}, costUsd: 0, routeProvenance: {...resolvedRoute, scopeError: check.reason}};
+        return typedFailure({errorClass: "s15-review-scope-invalid", reason: check.reason, provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, routeProvenance: {...resolvedRoute, scopeError: check.reason}});
       }
     }
     const lowerBoundary = validateS15ProviderDispatchBoundary({root, routeProvenance: resolvedRoute});
     if (!lowerBoundary.ok) {
-      return {fallback: true, retryable: false, errorClass: lowerBoundary.errorClass, reason: lowerBoundary.reason, text: "", usage: {}, costUsd: 0, routeProvenance: {...resolvedRoute, scopeError: lowerBoundary.reason}};
+      return typedFailure({errorClass: lowerBoundary.errorClass, reason: lowerBoundary.reason, provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, routeProvenance: {...resolvedRoute, scopeError: lowerBoundary.reason}});
     }
   }
   // Keep transport latency in the append-only spend receipt. This is diagnostic only: it does
@@ -1567,11 +1574,41 @@ export async function runLlmTask(root, taskName, input = {}) {
   // the review postmortem separate provider time from local queue/cooldown time without retaining
   // prompts, media, or response bodies.
   const dispatchStartedAt = Date.now();
+  const outputBudget = admitOutputBudget({
+    requestedOutputTokens: input.requestedOutputTokens ?? spec.maxTokens,
+    providerMaxOutputTokens: input.providerMaxOutputTokens ?? resolvedRoute.providerMaxOutputTokens ?? null,
+    contextWindow: input.providerContextWindow ?? input.contextWindow ?? resolvedRoute.providerContextWindow ?? null,
+    inputTokens: input.inputTokens ?? input.providerInputTokens ?? 0,
+    provider: resolvedRoute.requestedProvider,
+    model: resolvedRoute.requestedModel,
+    reservationControl: resolvedRoute.requestedProvider === "gemini" ? "maxOutputTokens" : "max_tokens",
+    capacitySource: input.providerMaxOutputTokens != null
+      ? "caller-authoritative"
+      : resolvedRoute.providerMaxOutputTokens != null
+        ? "sealed-route-authoritative"
+        : null,
+  });
+  if (!outputBudget.ok) {
+    return typedFailure({errorClass: outputBudget.errorClass, reason: outputBudget.reason, completionStatus: "rejected-before-dispatch", provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, outputBudget: outputBudget.budget, routeProvenance: resolvedRoute});
+  }
+
+  const structured = normalizeStructuredContract({
+    jsonMode: Boolean(input.jsonMode),
+    responseFormat: input.responseFormat,
+    responseJsonSchema: input.responseJsonSchema,
+  });
+  if (!structured.ok) {
+    return typedFailure({errorClass: structured.errorClass, reason: structured.reason, completionStatus: "rejected-before-dispatch", provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, outputBudget: outputBudget.budget, routeProvenance: resolvedRoute});
+  }
 
   if (spec.requiresVision || spec.requiresAudio) {
     const multimodal = new Set(routing.multimodalModels || []);
-    if (!multimodal.has(spec.model)) throw new Error(`llm_client: task "${taskName}" requires ${spec.requiresVision ? "vision" : "audio"} but is routed to non-multimodal model "${spec.model}" -- this is a mechanical safety check, fix llm_routing.json`);
-    if (spec.provider === "deepseek") throw new Error(`llm_client: task "${taskName}" requires ${spec.requiresVision ? "vision" : "audio"} but is routed to DeepSeek, which is text-only`);
+    const preflightReason = !multimodal.has(spec.model)
+      ? `llm_client: task "${taskName}" requires ${spec.requiresVision ? "vision" : "audio"} but is routed to non-multimodal model "${spec.model}"`
+      : spec.provider === "deepseek"
+        ? `llm_client: task "${taskName}" requires ${spec.requiresVision ? "vision" : "audio"} but is routed to DeepSeek, which is text-only`
+        : null;
+    if (preflightReason) return typedFailure({errorClass: "preflight-rejected", reason: preflightReason, completionStatus: "rejected-before-dispatch", provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, outputBudget: outputBudget.budget, routeProvenance: resolvedRoute});
   }
 
   const episode = input.episode || "";
@@ -1593,7 +1630,7 @@ export async function runLlmTask(root, taskName, input = {}) {
       }
     }
     if (spentSoFar >= ceilingUsd) {
-      return { fallback: true, reason: `episode ${episode} LLM spend $${spentSoFar.toFixed(4)} has reached the $${ceilingUsd} ceiling`, text: "", usage: {}, costUsd: 0 };
+      return typedFailure({errorClass: "episode-spend-ceiling", reason: `episode ${episode} LLM spend $${spentSoFar.toFixed(4)} has reached the $${ceilingUsd} ceiling`, completionStatus: "rejected-before-dispatch", provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel, outputBudget: outputBudget.budget, routeProvenance: resolvedRoute});
     }
   }
 
@@ -1601,7 +1638,7 @@ export async function runLlmTask(root, taskName, input = {}) {
   const mediaFingerprint = mediaFingerprintOf(input.media);
   // Route identity participates in the cache key.  A cached Gemma answer must never satisfy a
   // summary that explicitly selected direct Flash-Lite (or vice versa).
-  const file = cacheFile(root, taskName, resolvedRoute.requestedModel, promptText, spec.schemaVersion || 1, spec.maxTokens || 2000, input.jsonMode, mediaFingerprint);
+  const file = cacheFile(root, taskName, resolvedRoute.requestedModel, promptText, spec.schemaVersion || 1, spec.maxTokens || 2000, input.jsonMode, mediaFingerprint, structured.responseFormat, structured.schema);
   // A caller may disable the response cache when the cached answer cannot safely carry a
   // typed evidence contract (notably action-required video windows).  This is deliberately
   // per-call: the shared cache remains useful for ordinary contextual/image work, while a
@@ -1624,7 +1661,16 @@ export async function runLlmTask(root, taskName, input = {}) {
       // resolved identity and fails closed on any real substitution.
       console.error(`llm_client: ignoring stale exact-route cache identity ${cachedAuthored.provider || "unknown"}/${cachedAuthored.model || "unknown"}; requesting fresh ${resolvedRoute.requestedProvider}/${resolvedRoute.requestedModel}`);
     } else {
-      return { ...cached, cacheHit: true };
+      const cachedCompletion = validateLlmCompletion({
+        response: cached,
+        provider: cachedAuthored.provider || resolvedRoute.requestedProvider,
+        model: cachedAuthored.model || resolvedRoute.requestedModel,
+        budget: cached.outputBudget || outputBudget.budget,
+        strictJson: Boolean(structured.responseFormat),
+        responseFormat: structured.responseFormat,
+      });
+      if (cachedCompletion.ok) return {...cached, text: cachedCompletion.text, finishReason: cachedCompletion.finishReason, requestId: cachedCompletion.requestId || cached.requestId || "", outputBudget: cached.outputBudget || outputBudget.budget, completionTelemetry: cached.completionTelemetry || cachedCompletion.telemetry, cacheHit: true};
+      console.error(`llm_client: ignoring non-authoritative cache completion (${cachedCompletion.errorClass}); requesting a fresh provider response`);
     }
   }
 
@@ -1636,19 +1682,16 @@ export async function runLlmTask(root, taskName, input = {}) {
     media: input.media,
   });
   if (!transmission.allowed) {
-    return {
-      fallback: true,
-      authorizationRequired: true,
+    return typedFailure({
       errorClass: "authorization-required",
-      retryable: false,
+      reason: `${spec.provider} media dispatch denied: ${transmission.reason}`,
+      completionStatus: "rejected-before-dispatch",
       provider: resolvedRoute.requestedProvider,
       model: resolvedRoute.requestedModel,
-      reason: `${spec.provider} media dispatch denied: ${transmission.reason}`,
-      text: "",
-      usage: {},
-      costUsd: 0,
+      outputBudget: outputBudget.budget,
+      authorizationRequired: true,
       routeProvenance: {...resolvedRoute, actualResolvedProvider: null, actualResolvedModel: null, providerProjectKeyBucket: null},
-    };
+    });
   }
 
   let result;
@@ -1657,14 +1700,15 @@ export async function runLlmTask(root, taskName, input = {}) {
       result = await callDeepseek({
         env, model: resolvedRoute.requestedModel,
         systemText: input.systemText, userText: input.userText,
-        jsonMode: input.jsonMode, maxTokens: spec.maxTokens, thinking: spec.thinking,
+        jsonMode: input.jsonMode, responseFormat: structured.responseFormat, responseJsonSchema: input.responseJsonSchema,
+        maxTokens: outputBudget.providerOutputTokens, thinking: spec.thinking,
       });
     } else if (spec.provider === "alibaba") {
       result = await callAlibaba({
         root, env, model: resolvedRoute.requestedModel, limits: routing.alibabaModelLimits?.[resolvedRoute.requestedModel],
         systemText: input.systemText, userText: input.userText,
-        media: input.media, jsonMode: input.jsonMode, responseJsonSchema: input.responseJsonSchema,
-        maxTokens: spec.maxTokens, thinking: spec.thinking,
+        media: input.media, jsonMode: input.jsonMode, responseFormat: structured.responseFormat, responseJsonSchema: input.responseJsonSchema,
+        maxTokens: outputBudget.providerOutputTokens, thinking: spec.thinking,
       });
     } else {
       // Task's own configured model is tried first, then the shared quota-ordered fallback list
@@ -1717,8 +1761,8 @@ export async function runLlmTask(root, taskName, input = {}) {
         : models;
       result = await callGemini({
         root, env, models: mediaReviewModels,
-        userText: input.userText, media: input.media, maxTokens: spec.maxTokens,
-        geminiModelLimits: routing.geminiModelLimits, jsonMode: input.jsonMode,
+        userText: input.userText, media: input.media, maxTokens: outputBudget.providerOutputTokens,
+        geminiModelLimits: routing.geminiModelLimits, jsonMode: input.jsonMode, responseFormat: structured.responseFormat,
         responseJsonSchema: input.responseJsonSchema,
         allowedProviderProjectKeyBuckets: resolvedRoute.allowedProviderProjectKeyBuckets.length
           ? resolvedRoute.allowedProviderProjectKeyBuckets
@@ -1749,13 +1793,61 @@ export async function runLlmTask(root, taskName, input = {}) {
       durationMs: Date.now() - dispatchStartedAt,
       promptSha256: crypto.createHash("sha256").update(promptText).digest("hex"),
       outcome: "error", errorClass: classifyLlmError(error),
+      outputBudget: error?.outputBudget || outputBudget.budget,
+      completionTelemetry: error?.completionTelemetry || null,
     });
     const errorClass = classifyLlmError(error);
-    const out = { fallback: true, reason: `${spec.provider} call failed: ${error.message}`, errorClass, retryable: Boolean(error?.retryable || ["network", "provider-unavailable", "provider-error"].includes(errorClass) || [429, 403, 502, 503, 504].includes(Number(error?.status || 0))), text: "", usage: {}, costUsd: 0, routeProvenance: {...resolvedRoute, actualResolvedProvider: null, actualResolvedModel: null, providerProjectKeyBucket: null} };
+    const out = typedFailure({
+      errorClass,
+      reason: `${spec.provider} call failed: ${error?.message || errorClass}`,
+      retryable: Boolean(error?.retryable || ["network", "provider-unavailable", "provider-error"].includes(errorClass) || [429, 403, 502, 503, 504].includes(Number(error?.status || 0))),
+      provider: resolvedRoute.requestedProvider,
+      model: resolvedRoute.requestedModel,
+      outputBudget: error?.outputBudget || outputBudget.budget,
+      completionTelemetry: error?.completionTelemetry || null,
+      routeProvenance: {...resolvedRoute, actualResolvedProvider: null, actualResolvedModel: null, providerProjectKeyBucket: null},
+    });
     if (error.retryAfterMs !== undefined) { out.retryAfterMs = error.retryAfterMs; out.retryAfterAt = error.retryAfterAt; }
     return out;
   }
 
+  const completion = validateLlmCompletion({
+    response: result,
+    provider: spec.provider,
+    model: result.modelUsed || resolvedRoute.requestedModel,
+    budget: outputBudget.budget,
+    strictJson: Boolean(structured.responseFormat),
+    responseFormat: structured.responseFormat,
+  });
+  if (!completion.ok) {
+    const errorClass = completion.errorClass;
+    const failure = typedFailure({
+      errorClass,
+      reason: completion.reason,
+      provider: resolvedRoute.requestedProvider,
+      model: resolvedRoute.requestedModel,
+      outputBudget: outputBudget.budget,
+      completionTelemetry: completion.telemetry,
+      usage: result?.usage || {},
+      routeProvenance: {...resolvedRoute, actualResolvedProvider: null, actualResolvedModel: null, providerProjectKeyBucket: null},
+    });
+    appendSpendLedger(root, {
+      at: new Date().toISOString(), task: taskName, episode: episode || null,
+      provider: resolvedRoute.requestedProvider, model: resolvedRoute.requestedModel,
+      requestedModel: resolvedRoute.requestedModel, promptTokens: result?.usage?.promptTokens || 0,
+      completionTokens: result?.usage?.completionTokens || 0, cachedTokens: result?.usage?.cachedTokens || 0,
+      costUsd: 0, priced: false, rateSource: "none", attempts: Number(result?.attempts || 1),
+      durationMs: Date.now() - dispatchStartedAt, outcome: "quarantined", errorClass,
+      outputBudget: outputBudget.budget, completionTelemetry: completion.telemetry,
+    });
+    return failure;
+  }
+  result.text = completion.text;
+  result.finishReason = completion.finishReason;
+  result.requestId = completion.requestId || result.requestId || "";
+  result.responseId = completion.responseId || result.responseId || "";
+  result.outputBudget = outputBudget.budget;
+  result.completionTelemetry = completion.telemetry;
   const modelUsed = result.modelUsed || resolvedRoute.requestedModel;
   const actualProvider = String(spec.provider || "").trim().toLowerCase();
   if (dispatch.explicit && (actualProvider !== resolvedRoute.requestedProvider || modelUsed !== resolvedRoute.requestedModel)) {
@@ -1798,7 +1890,7 @@ export async function runLlmTask(root, taskName, input = {}) {
     actualResolvedModel: modelUsed,
     providerProjectKeyBucket: result.providerProjectKeyBucket || null,
   };
-  const out = { text: outText, finishReason: result.finishReason, usage: result.usage, costUsd, authoredBy, routeProvenance, cacheHit: false };
+  const out = { text: outText, finishReason: result.finishReason, usage: result.usage, costUsd, authoredBy, routeProvenance, cacheHit: false, outputBudget: result.outputBudget || outputBudget.budget, completionTelemetry: result.completionTelemetry || null };
 
   appendSpendLedger(root, {
     at: new Date().toISOString(), task: taskName, episode: episode || null,
@@ -1826,6 +1918,8 @@ export async function runLlmTask(root, taskName, input = {}) {
     priced, rateSource, attempts: Number(result.attempts || 1), promptSha256,
     durationMs: Date.now() - dispatchStartedAt,
     outcome: "ok", errorClass: null,
+    outputBudget: result.outputBudget || outputBudget.budget,
+    completionTelemetry: result.completionTelemetry || null,
   });
   // Never cache an unparseable jsonMode response (2026-07-29): confirmed live -- a single
   // malformed-JSON reply from Gemini (a trailing comma before an array close) got cached

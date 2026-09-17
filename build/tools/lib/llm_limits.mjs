@@ -44,6 +44,317 @@ export const DEEPSEEK_CONCURRENCY = { "deepseek-v4-flash": 2500, "deepseek-v4-pr
 export const DEFAULT_CHUNK_SIZE = 25;
 export const DEFAULT_CHUNK_OVERLAP = 3;
 
+// OUTPUT-BUDGET CONTRACT (Build-1/GAP-001).  Every provider adapter must perform this
+// admission before it dispatches a request and must validate the returned completion through
+// `validateLlmCompletion` before exposing text to a caller.  The provider's max token field is
+// intentionally kept separate from the requested logical ceiling: the difference is reserved
+// headroom for a complete terminating envelope and is recorded in telemetry, never guessed away.
+export const OUTPUT_BUDGET_SCHEMA_VERSION = 1;
+export const OUTPUT_HEADROOM_RATIO = 0.35;
+export const OUTPUT_BUDGET_FAILURE = "output-budget-rejected";
+export const STRUCTURED_OUTPUT_FAILURE = "structured-output-rejected";
+
+/**
+ * Stable terminal envelope shared by every provider-facing adapter.  The envelope deliberately
+ * carries both `errorClass` and `code`: older callers group on errorClass while newer orchestration
+ * records use code as the machine-readable discriminator.  `availability` is explicit so a
+ * credential/transport/preflight refusal cannot be mistaken for a successful zero-cost result.
+ */
+export function typedFailure({
+  errorClass = "provider-error",
+  reason = "provider operation failed",
+  completionStatus = "non-authoritative",
+  retryable = false,
+  provider = null,
+  model = null,
+  outputBudget = null,
+  completionTelemetry = null,
+  usage = {},
+  ...extra
+} = {}) {
+  const stable = String(errorClass || "provider-error").trim() || "provider-error";
+  const message = String(reason || stable);
+  const availability = {
+    available: false,
+    status: "unavailable",
+    provider: provider || null,
+    model: model || null,
+    reason: stable,
+  };
+  const terminalTelemetry = completionTelemetry && typeof completionTelemetry === "object"
+    ? completionTelemetry
+    : {
+      available: false,
+      status: "unavailable",
+      requestId: null,
+      responseId: null,
+      finishReason: null,
+      usage: {available: false, promptTokens: null, completionTokens: null, totalTokens: null},
+      completionStatus,
+      failure: stable,
+    };
+  return {
+    ok: false,
+    fallback: true,
+    retryable: Boolean(retryable),
+    errorClass: stable,
+    code: stable,
+    reason: message,
+    error: message,
+    text: "",
+    usage: usage && typeof usage === "object" ? usage : {},
+    costUsd: 0,
+    authoritative: false,
+    quarantined: true,
+    completionStatus,
+    available: false,
+    availability,
+    ...(outputBudget ? {outputBudget} : {}),
+    completionTelemetry: terminalTelemetry,
+    ...extra,
+  };
+}
+
+const integer = (value, fallback = 0) => {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.max(0, Math.floor(number)) : fallback;
+};
+
+/**
+ * Admit one output budget without performing I/O.  `requestedOutputTokens` is the logical
+ * contract.  `providerMaxOutputTokens` is the provider ceiling and must not be smaller than the
+ * logical contract.  A separate reservation is retained so context/quota schedulers can account
+ * for the required >=35% response headroom without increasing a caller's logical answer size.
+ */
+export function admitOutputBudget({
+  requestedOutputTokens,
+  maxOutputTokens,
+  maxTokens,
+  inputTokens = 0,
+  contextWindow = null,
+  headroomRatio = OUTPUT_HEADROOM_RATIO,
+  provider = null,
+  model = null,
+  requestId = null,
+  // Every supported adapter must expose a native output-limit field.  This is deliberately
+  // explicit: merely mentioning a reservation in telemetry is not an admission.
+  reservationControl = "max_tokens",
+  supportsOutputReservation = true,
+  providerMaxOutputTokens = null,
+  capacitySource = null,
+} = {}) {
+  const requested = integer(requestedOutputTokens ?? maxTokens ?? maxOutputTokens);
+  const hasProviderCapacity = providerMaxOutputTokens != null || maxOutputTokens != null;
+  const providerMax = integer(providerMaxOutputTokens ?? maxOutputTokens);
+  const ratio = Math.max(OUTPUT_HEADROOM_RATIO, Number.isFinite(Number(headroomRatio)) ? Number(headroomRatio) : OUTPUT_HEADROOM_RATIO);
+  const headroom = Math.max(1, Math.ceil(requested * ratio));
+  const reserved = requested + headroom;
+  const telemetry = {
+    schemaVersion: OUTPUT_BUDGET_SCHEMA_VERSION,
+    requestedOutputTokens: requested,
+    providerMaxOutputTokens: providerMax,
+    providerOutputTokens: reserved,
+    dispatchOutputTokens: reserved,
+    reservedOutputTokens: reserved,
+    reservedHeadroomTokens: headroom,
+    headroomRatio: requested > 0 ? headroom / requested : ratio,
+    minimumHeadroomRatio: OUTPUT_HEADROOM_RATIO,
+    inputTokens: integer(inputTokens),
+    provider: provider || null,
+    model: model || null,
+    requestId: requestId || null,
+    reservationControl: reservationControl || null,
+    reservationSupported: supportsOutputReservation === true,
+    capacitySource: capacitySource || (providerMaxOutputTokens != null ? "explicit-provider-model" : maxOutputTokens != null ? "caller-ceiling" : null),
+    capacityVerified: hasProviderCapacity && providerMax > 0,
+    admitted: false,
+    failure: null,
+  };
+  const fail = reason => ({ok: false, reason, errorClass: OUTPUT_BUDGET_FAILURE, budget: telemetry});
+  if (requested < 1) return fail("requested output token ceiling must be a positive integer");
+  if (!hasProviderCapacity || providerMax < 1) return fail("provider output capacity is missing or unverifiable");
+  if (providerMax < requested) return fail("provider output ceiling is below the requested logical ceiling");
+  if (!supportsOutputReservation || !["max_tokens", "max_output_tokens", "maxOutputTokens"].includes(String(reservationControl || "")))
+    return fail("provider does not expose a supported native output reservation control");
+  if (telemetry.reservedHeadroomTokens / requested < OUTPUT_HEADROOM_RATIO)
+    return fail("provider output budget does not reserve the required 35% response headroom");
+  if (reserved > providerMax) return fail(`provider output ceiling cannot reserve requested output plus 35% headroom (${reserved} > ${providerMax})`);
+  const context = contextWindow == null ? null : integer(contextWindow);
+  if (context != null && telemetry.inputTokens + reserved > context) {
+    return fail(`input plus output reservation exceeds provider context window (${telemetry.inputTokens + reserved} > ${context})`);
+  }
+  telemetry.admitted = true;
+  return {
+    ok: true,
+    requestedOutputTokens: requested,
+    providerMaxOutputTokens: providerMax,
+    reservedOutputTokens: reserved,
+    providerOutputTokens: reserved,
+    dispatchOutputTokens: reserved,
+    reservedHeadroomTokens: headroom,
+    headroomRatio: telemetry.headroomRatio,
+    budget: telemetry,
+  };
+}
+
+const TERMINAL_FINISH_REASONS = new Set(["stop", "end_turn", "tool_calls", "eos", "completed"]);
+
+const SUPPORTED_SCHEMA_KEYS = new Set([
+  "type", "properties", "required", "additionalProperties", "items", "enum", "const",
+  "minLength", "maxLength", "minimum", "maximum", "minItems", "maxItems",
+]);
+
+function plainObject(value) {
+  return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+
+/** Validate only the JSON-schema subset the adapters can verify locally.  Unknown keywords,
+ * references and combinators are rejected before dispatch rather than advertised as strict. */
+export function validateStructuredSchema(schema, pathName = "schema") {
+  if (!plainObject(schema)) return {ok: false, reason: `${pathName} must be a JSON object`};
+  for (const key of Object.keys(schema)) {
+    if (!SUPPORTED_SCHEMA_KEYS.has(key)) return {ok: false, reason: `${pathName} uses unsupported or unverifiable keyword ${key}`};
+  }
+  const types = schema.type == null ? [] : (Array.isArray(schema.type) ? schema.type : [schema.type]);
+  const allowedTypes = new Set(["object", "array", "string", "number", "integer", "boolean", "null"]);
+  if (types.length && types.some(type => !allowedTypes.has(type))) return {ok: false, reason: `${pathName}.type is unsupported`};
+  if (schema.properties != null) {
+    if (!plainObject(schema.properties)) return {ok: false, reason: `${pathName}.properties must be an object`};
+    for (const [key, child] of Object.entries(schema.properties)) {
+      const checked = validateStructuredSchema(child, `${pathName}.properties.${key}`);
+      if (!checked.ok) return checked;
+    }
+  }
+  if (schema.items != null) {
+    const checked = validateStructuredSchema(schema.items, `${pathName}.items`);
+    if (!checked.ok) return checked;
+  }
+  if (schema.required != null && (!Array.isArray(schema.required) || schema.required.some(key => typeof key !== "string")))
+    return {ok: false, reason: `${pathName}.required must be an array of strings`};
+  if (schema.additionalProperties != null && typeof schema.additionalProperties !== "boolean")
+    return {ok: false, reason: `${pathName}.additionalProperties must be boolean`};
+  for (const key of ["minLength", "maxLength", "minimum", "maximum", "minItems", "maxItems"]) {
+    if (schema[key] != null && (!Number.isInteger(schema[key]) || schema[key] < 0) && ["minLength", "maxLength", "minItems", "maxItems"].includes(key))
+      return {ok: false, reason: `${pathName}.${key} must be a non-negative integer`};
+    if (schema[key] != null && !Number.isFinite(Number(schema[key]))) return {ok: false, reason: `${pathName}.${key} must be numeric`};
+  }
+  if (schema.enum != null && (!Array.isArray(schema.enum) || !schema.enum.length)) return {ok: false, reason: `${pathName}.enum must be a non-empty array`};
+  return {ok: true};
+}
+
+function schemaTypeMatches(value, type) {
+  if (type === "null") return value === null;
+  if (type === "object") return plainObject(value);
+  if (type === "array") return Array.isArray(value);
+  if (type === "string") return typeof value === "string";
+  if (type === "number") return typeof value === "number" && Number.isFinite(value);
+  if (type === "integer") return Number.isInteger(value);
+  if (type === "boolean") return typeof value === "boolean";
+  return true;
+}
+
+export function validateStructuredValue(value, schema, pathName = "response") {
+  const checked = validateStructuredSchema(schema);
+  if (!checked.ok) return checked;
+  const types = schema.type == null ? [] : (Array.isArray(schema.type) ? schema.type : [schema.type]);
+  if (types.length && !types.some(type => schemaTypeMatches(value, type))) return {ok: false, reason: `${pathName} has the wrong JSON type`};
+  if (schema.enum && !schema.enum.some(candidate => JSON.stringify(candidate) === JSON.stringify(value))) return {ok: false, reason: `${pathName} is not in enum`};
+  if (schema.const !== undefined && JSON.stringify(schema.const) !== JSON.stringify(value)) return {ok: false, reason: `${pathName} does not match const`};
+  if (typeof value === "string") {
+    if (schema.minLength != null && value.length < schema.minLength) return {ok: false, reason: `${pathName} is shorter than minLength`};
+    if (schema.maxLength != null && value.length > schema.maxLength) return {ok: false, reason: `${pathName} exceeds maxLength`};
+  }
+  if (typeof value === "number") {
+    if (schema.minimum != null && value < schema.minimum) return {ok: false, reason: `${pathName} is below minimum`};
+    if (schema.maximum != null && value > schema.maximum) return {ok: false, reason: `${pathName} exceeds maximum`};
+  }
+  if (Array.isArray(value)) {
+    if (schema.minItems != null && value.length < schema.minItems) return {ok: false, reason: `${pathName} has fewer than minItems`};
+    if (schema.maxItems != null && value.length > schema.maxItems) return {ok: false, reason: `${pathName} exceeds maxItems`};
+    if (schema.items) for (let i = 0; i < value.length; i++) {
+      const child = validateStructuredValue(value[i], schema.items, `${pathName}[${i}]`);
+      if (!child.ok) return child;
+    }
+  }
+  if (plainObject(value)) {
+    for (const key of schema.required || []) if (!Object.prototype.hasOwnProperty.call(value, key)) return {ok: false, reason: `${pathName} is missing required property ${key}`};
+    const properties = plainObject(schema.properties) ? schema.properties : {};
+    if (schema.additionalProperties === false) for (const key of Object.keys(value)) if (!Object.prototype.hasOwnProperty.call(properties, key)) return {ok: false, reason: `${pathName} contains unsupported property ${key}`};
+    for (const [key, childSchema] of Object.entries(properties)) if (Object.prototype.hasOwnProperty.call(value, key)) {
+      const child = validateStructuredValue(value[key], childSchema, `${pathName}.${key}`);
+      if (!child.ok) return child;
+    }
+  }
+  return {ok: true};
+}
+
+export function normalizeStructuredContract({jsonMode = false, responseFormat = null, responseJsonSchema = null} = {}) {
+  if (!jsonMode && responseFormat == null && responseJsonSchema == null) return {ok: true, strictJson: false, schema: null, responseFormat: null};
+  const format = responseFormat || (responseJsonSchema ? {type: "json_schema", json_schema: {name: "structured_output", strict: true, schema: responseJsonSchema}} : {type: "json_object"});
+  if (!plainObject(format) || !["json_object", "json_schema"].includes(format.type)) return {ok: false, errorClass: STRUCTURED_OUTPUT_FAILURE, reason: "unsupported response_format type"};
+  if (format.type === "json_object") return {ok: true, strictJson: true, schema: {type: "object"}, responseFormat: {type: "json_object"}};
+  const descriptor = format.json_schema;
+  if (!plainObject(descriptor) || descriptor.strict !== true || typeof descriptor.name !== "string" || !descriptor.name.trim()) return {ok: false, errorClass: STRUCTURED_OUTPUT_FAILURE, reason: "json_schema requires a named strict schema"};
+  const checked = validateStructuredSchema(descriptor.schema, "response_format.json_schema.schema");
+  if (!checked.ok) return {ok: false, errorClass: STRUCTURED_OUTPUT_FAILURE, reason: checked.reason};
+  return {ok: true, strictJson: true, schema: descriptor.schema, responseFormat: {type: "json_schema", json_schema: {...descriptor, strict: true}}};
+}
+
+function normalizeUsage(usage) {
+  if (!usage || typeof usage !== "object") return {promptTokens: null, completionTokens: null, totalTokens: null, available: false};
+  const pick = (...keys) => {
+    for (const key of keys) {
+      const number = Number(usage[key]);
+      if (Number.isFinite(number) && number >= 0) return number;
+    }
+    return null;
+  };
+  const promptTokens = pick("promptTokens", "prompt_tokens", "inputTokens", "input_tokens");
+  const completionTokens = pick("completionTokens", "completion_tokens", "outputTokens", "output_tokens");
+  const totalTokens = pick("totalTokens", "total_tokens");
+  return {promptTokens, completionTokens, totalTokens, available: promptTokens != null || completionTokens != null || totalTokens != null};
+}
+
+/**
+ * Validate one provider completion envelope.  A response that is truncated, has no terminal
+ * reason, has no assistant text, or is not a complete structured envelope is non-authoritative.
+ * This function is pure and intentionally does not retry or write a new telemetry sink.
+ */
+export function validateLlmCompletion({response, provider = null, model = null, budget = null, strictJson = false, responseFormat = null, responseJsonSchema = null} = {}) {
+  const base = {
+    provider: provider || null,
+    model: model || null,
+    requestId: response?.requestId || response?.responseId || response?.id || null,
+    responseId: response?.responseId || response?.id || null,
+    budget: budget || null,
+    usage: normalizeUsage(response?.usage),
+    completionStatus: "invalid",
+  };
+  const fail = (reason, errorClass = "incomplete-completion") => ({ok: false, errorClass, reason, telemetry: {...base, completionStatus: "non-authoritative", failure: reason}});
+  if (!response || typeof response !== "object") return fail("provider returned no completion envelope");
+  const finishRaw = response.finishReason ?? response.finish_reason ?? response.choices?.[0]?.finish_reason ?? response.stop_reason;
+  const finishReason = String(finishRaw ?? "").trim().toLowerCase();
+  if (!finishReason) return fail("provider completion omitted a terminal finish reason", "missing-termination");
+  if (["length", "max_tokens", "content_filter", "cancelled", "canceled", "timeout", "truncated"].includes(finishReason)) return fail(`provider completion terminated non-authoritatively (${finishReason})`, "truncated-completion");
+  if (!TERMINAL_FINISH_REASONS.has(finishReason)) return fail(`provider completion has unknown terminal reason (${finishReason})`, "incomplete-completion");
+  let text = response.text;
+  if (text == null && response.choices?.[0]?.message) text = response.choices[0].message.content;
+  if (Array.isArray(text)) text = text.map(item => typeof item === "string" ? item : item?.text || item?.content || "").join("");
+  text = String(text ?? "").trim();
+  if (!text) return fail("provider completion contained no assistant text", "empty-completion");
+  if (strictJson || responseFormat || responseJsonSchema) {
+    const contract = normalizeStructuredContract({jsonMode: true, responseFormat, responseJsonSchema});
+    if (!contract.ok) return fail(contract.reason, contract.errorClass || STRUCTURED_OUTPUT_FAILURE);
+    let parsed;
+    try { parsed = JSON.parse(text); }
+    catch { return fail("strict structured completion is not valid JSON", "invalid-structured-completion"); }
+    const shape = validateStructuredValue(parsed, contract.schema);
+    if (!shape.ok) return fail(shape.reason, "invalid-structured-completion");
+  }
+  const telemetry = {...base, completionStatus: "complete", finishReason, failure: null};
+  return {ok: true, text, finishReason, usage: telemetry.usage, requestId: telemetry.requestId, responseId: telemetry.responseId, telemetry};
+}
+
 /**
  * Split a list into overlapping windows so no item is judged with zero context of its neighbors,
  * while guaranteeing every item appears in at least one chunk (verified against a real 194-item

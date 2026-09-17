@@ -1,0 +1,114 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import {admitOutputBudget, normalizeStructuredContract, OUTPUT_HEADROOM_RATIO, validateLlmCompletion} from "./lib/llm_limits.mjs";
+import {callReviewGateway} from "./lib/openai_review_gateway.mjs";
+import {executeOpenCodeWorker} from "./lib/opencode_worker_executor.mjs";
+import {runOpenRouterShadowAnalysis} from "./lib/openrouter_shadow.mjs";
+
+const root = process.cwd();
+const source = fs.readFileSync("build/tools/lib/llm_client.mjs", "utf8");
+assert.match(source, /admitOutputBudget/, "direct LLM adapter must use shared output admission");
+assert.match(source, /validateLlmCompletion/, "direct LLM adapter must validate complete termination");
+
+const admitted = admitOutputBudget({requestedOutputTokens: 100, providerMaxOutputTokens: 200, provider: "fixture", model: "fixture-model"});
+assert.equal(admitted.ok, true);
+assert.equal(admitted.budget.admitted, true);
+assert(admitted.budget.headroomRatio >= OUTPUT_HEADROOM_RATIO);
+assert.equal(admitted.providerMaxOutputTokens, 200);
+assert(admitted.reservedOutputTokens <= admitted.providerMaxOutputTokens, "reservation must fit inside the authoritative provider ceiling");
+assert.equal(admitOutputBudget({requestedOutputTokens: 120, providerMaxOutputTokens: 100}).ok, false);
+assert.equal(admitOutputBudget({requestedOutputTokens: 100, providerMaxOutputTokens: 250, inputTokens: 95, contextWindow: 200}).errorClass, "output-budget-rejected");
+assert.equal(admitOutputBudget({requestedOutputTokens: 100, providerMaxOutputTokens: 200, supportsOutputReservation: false}).ok, false, "unsupported native reservation must fail closed before dispatch");
+assert.equal(admitOutputBudget({requestedOutputTokens: 20, providerMaxOutputTokens: 27}).providerOutputTokens, 27, "reservation boundary rounds up to at least 35 percent");
+assert.equal(admitOutputBudget({requestedOutputTokens: 100}).errorClass, "output-budget-rejected", "missing provider capacity must fail closed");
+
+const valid = validateLlmCompletion({response: {id: "r1", text: "answer", finishReason: "stop", usage: {completion_tokens: 4}}, budget: admitted.budget});
+assert.equal(valid.ok, true);
+assert.equal(valid.finishReason, "stop");
+assert.equal(valid.requestId, "r1");
+for (const [response, expected] of [
+  [{text: "answer"}, "missing-termination"],
+  [{text: "partial", finishReason: "length"}, "truncated-completion"],
+  [{text: "", finishReason: "stop"}, "empty-completion"],
+  [{text: "not-json", finishReason: "stop"}, "invalid-structured-completion"],
+]) assert.equal(validateLlmCompletion({response, budget: admitted.budget, strictJson: expected === "invalid-structured-completion"}).errorClass, expected);
+const strictSchema = {type: "object", additionalProperties: false, required: ["verdict"], properties: {verdict: {type: "string", minLength: 2}}};
+assert.equal(normalizeStructuredContract({jsonMode: true, responseJsonSchema: strictSchema}).ok, true);
+for (const [text, expected] of [
+  ['{"verdict":"ok"}', true],
+  ['```json\n{"verdict":"ok"}\n```', false],
+  ['{"verdict":"ok"} trailing', false],
+  ['{"wrong":"ok"}', false],
+  ['{"verdict":""}', false],
+]) assert.equal(validateLlmCompletion({response: {text, finishReason: "stop"}, budget: admitted.budget, responseJsonSchema: strictSchema}).ok, expected, `strict schema case ${text}`);
+assert.equal(normalizeStructuredContract({jsonMode: true, responseFormat: {type: "json_schema", json_schema: {name: "bad", strict: false, schema: strictSchema}}}).ok, false, "unverifiable non-strict schema must be rejected");
+
+let gatewayBody = null;
+const gateway = await callReviewGateway({
+  root,
+  gatewayId: "bluesminds",
+  model: "fixture-model",
+  modelMetadata: {maxOutputTokens: 6000},
+  env: {BLUESMINDS_API_KEY: "fixture-secret"},
+  userText: "budget",
+  requestJsonImpl: async (_url, options) => {
+    gatewayBody = JSON.parse(options.body);
+    return {id: "gateway-r1", model: "fixture-model", choices: [{message: {content: "ok"}, finish_reason: "stop"}], usage: {prompt_tokens: 2, completion_tokens: 1}};
+  },
+});
+assert.equal(gateway.ok, true);
+assert.equal(gateway.finishReason, "stop");
+assert.equal(gateway.outputBudget.admitted, true);
+  assert.equal(gatewayBody.max_tokens, gateway.outputBudget.providerOutputTokens);
+  assert(gatewayBody.max_tokens >= Math.ceil(4096 * 1.35), "gateway must reserve provider-side final-output headroom");
+const gatewayMissing = await callReviewGateway({
+  root,
+  gatewayId: "bluesminds",
+  model: "fixture-model",
+  modelMetadata: {maxOutputTokens: 6000},
+  env: {BLUESMINDS_API_KEY: "fixture-secret"},
+  userText: "budget",
+  requestJsonImpl: async () => ({id: "gateway-r2", choices: [{message: {content: "missing terminal"}}]}),
+});
+assert.equal(gatewayMissing.ok, false);
+assert.equal(gatewayMissing.errorClass, "missing-termination");
+
+const priorOpenCodeKey = process.env.OPENCODE_API_KEY;
+process.env.OPENCODE_API_KEY = "fixture-opencode-secret";
+try {
+  const openCode = await executeOpenCodeWorker({
+    root,
+    model: "mimo-v2-flash",
+    metadata: {apiStyle: "chat-completions", maxOutputTokens: 22000},
+    prompt: "budget",
+    requestJsonImpl: async (_url, options) => {
+      const body = JSON.parse(options.body);
+      assert.equal(body.max_tokens, Math.ceil(16000 * 1.35));
+      assert(body.max_tokens >= Math.ceil(16000 * 1.35), "OpenCode must reserve provider-side final-output headroom");
+      return {id: "opencode-r1", choices: [{message: {content: "ok"}, finish_reason: "stop"}], usage: {prompt_tokens: 2, completion_tokens: 1}};
+    },
+  });
+  assert.equal(openCode.finishReason, "stop");
+  assert.equal(openCode.outputBudget.admitted, true);
+} finally {
+  if (priorOpenCodeKey === undefined) delete process.env.OPENCODE_API_KEY;
+  else process.env.OPENCODE_API_KEY = priorOpenCodeKey;
+}
+
+const media = [{mimeType: "image/png", base64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="}];
+const shadow = await runOpenRouterShadowAnalysis({
+  root,
+  episode: "EP-FIXTURE",
+  prompt: "budget",
+  media,
+  providerMaxOutputTokens: 1200,
+  authorityResolver: () => ({authority: "fixture", provider: "openrouter", purpose: "candidate-review-shadow"}),
+  requestJsonImpl: async () => ({id: "shadow-r1", model: "fixture", choices: [{message: {content: '{"ok":true}'}, finish_reason: "stop"}], usage: {prompt_tokens: 2, completion_tokens: 1}}),
+});
+// No credential is required to prove the local admission path; the adapter must remain truthful
+// when the runtime key is absent and never claim an authoritative success.
+assert.equal(shadow.authoritative, false);
+assert.equal(shadow.outputBudget.admitted, true);
+
+console.log("test_llm_output_budget: PASS (shared admission, 35% headroom, complete termination, strict failure, and route telemetry)");

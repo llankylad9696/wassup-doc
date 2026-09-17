@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {callReviewGateway, classifyGatewayError, isOpaqueModelId} from "./openai_review_gateway.mjs";
+import {admitOutputBudget, normalizeStructuredContract, typedFailure, validateLlmCompletion} from "./llm_limits.mjs";
 import {benchmarkEvidenceIsCurrent} from "./review_gateway_qualification.mjs";
 import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
 import {validateS15ProviderDispatchBoundary, validateS15ResolvedProvider} from "./s15_provider_dispatch_boundary.mjs";
@@ -200,6 +201,8 @@ export function eligibleOmniRouteFreeImageLanes(root = process.cwd(), {
       gatewayId: "omniroute",
       model: String(candidate.modelId),
       actualModel: String(candidate.actualResolvedModel || candidate.modelId),
+      providerMaxOutputTokens: candidate.providerMaxOutputTokens ?? candidate.maxOutputTokens ?? null,
+      providerContextWindow: candidate.providerContextWindow ?? candidate.contextWindow ?? candidate.context ?? null,
       freeInventory: true,
       freeInventoryGeneratedAt: inventory.generatedAt || null,
       freeTier: candidate.claimedFreeTier || null,
@@ -236,6 +239,8 @@ export function eligibleReviewGatewayLanes(root = process.cwd(), {
       gatewayId,
       model: status.row.selectedModel,
       actualModel: status.row.actualModel,
+      providerMaxOutputTokens: status.row.providerMaxOutputTokens ?? status.row.maxOutputTokens ?? null,
+      providerContextWindow: status.row.providerContextWindow ?? status.row.contextWindow ?? status.row.context ?? null,
       fundingState: status.row.fundingState || null,
       authority,
       health: currentHealth,
@@ -474,12 +479,15 @@ export function recordReviewGatewayAdmissibility(root = process.cwd(), laneOrRes
 }
 
 function stripJsonFence(text) {
-  return String(text || "").trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+  // Structured output is parsed strictly at the provider boundary.  Do not repair fences or
+  // extract a JSON substring after validation; doing so would make malformed/trailing material
+  // appear authoritative downstream.
+  return String(text || "").trim();
 }
 
 function rawJsonObject(text) {
   try {
-    const value = JSON.parse(stripJsonFence(text));
+    const value = JSON.parse(String(text || ""));
     return Boolean(value && typeof value === "object" && !Array.isArray(value));
   } catch { return false; }
 }
@@ -493,13 +501,14 @@ export async function dispatchReviewGatewayLane({
   userText = "",
   media = [],
   jsonMode = true,
+  responseFormat = null,
   responseJsonSchema = null,
   maxTokens = 4000,
   routeProvenance = null,
   transmissionAuthority = mediaReviewTransmissionAuthority,
   callReviewGatewayImpl = callReviewGateway,
 } = {}) {
-  if (!lane?.gatewayId || !lane?.model) throw new Error("review gateway lane requires gatewayId and explicit model");
+  if (!lane?.gatewayId || !lane?.model) return typedFailure({errorClass: "lane-invalid", reason: "review gateway lane requires gatewayId and explicit model", completionStatus: "rejected-before-dispatch"});
   let authority = null;
   try { authority = transmissionAuthority(root, {episode, purpose, provider: lane.gatewayId}); } catch { authority = null; }
   if (!authority) {
@@ -513,17 +522,15 @@ export async function dispatchReviewGatewayLane({
       costUsd: 0,
       costKnown: true,
     });
-    return {
-      fallback: true,
-      authorizationRequired: true,
+    return typedFailure({
       errorClass: "authorization-required",
-      retryable: false,
       reason: `${lane.gatewayId} media transmission denied for the exact episode, purpose, and provider scope`,
+      completionStatus: "rejected-before-dispatch",
+      provider: lane.gatewayId,
+      model: lane.model,
+      authorizationRequired: true,
       reviewLane: {laneId: lane.laneId, gatewayId: lane.gatewayId, model: lane.model},
-      text: "",
-      usage: {},
-      costUsd: 0,
-    };
+    });
   }
   // This is deliberately after the scoped authority check and immediately before the
   // gateway/cache/provider boundary.  The summary, candidate bytes, selected route and
@@ -531,46 +538,87 @@ export async function dispatchReviewGatewayLane({
   // may race a restart or another materializer.
   const dispatchBoundary = validateS15ProviderDispatchBoundary({root, routeProvenance});
   if (!dispatchBoundary.ok) {
-    return {
-      fallback: true,
-      retryable: false,
-      errorClass: dispatchBoundary.errorClass,
-      reason: dispatchBoundary.reason,
-      reviewLane: {laneId: lane.laneId, gatewayId: lane.gatewayId, model: lane.model},
-      text: "",
-      usage: {},
-      costUsd: 0,
-    };
+    return typedFailure({errorClass: dispatchBoundary.errorClass, reason: dispatchBoundary.reason, provider: lane.gatewayId, model: lane.model, reviewLane: {laneId: lane.laneId, gatewayId: lane.gatewayId, model: lane.model}});
   }
-  const responseFormat = jsonMode
+  const requestedResponseFormat = responseFormat || (jsonMode
     ? (responseJsonSchema && typeof responseJsonSchema === "object"
       ? {type: "json_schema", json_schema: {name: "s15_media_review", strict: true, schema: responseJsonSchema}}
       : {type: "json_object"})
-    : null;
-  const response = await callReviewGatewayImpl({
-    root,
-    gatewayId: lane.gatewayId,
+    : null);
+  const structured = normalizeStructuredContract({jsonMode, responseFormat: requestedResponseFormat, responseJsonSchema});
+  if (!structured.ok) {
+    return typedFailure({errorClass: structured.errorClass, reason: structured.reason, provider: lane.gatewayId, model: lane.model, reviewLane: {laneId: lane.laneId, gatewayId: lane.gatewayId, model: lane.model}});
+  }
+  const outputBudget = admitOutputBudget({
+    requestedOutputTokens: maxTokens,
+    providerMaxOutputTokens: lane.providerMaxOutputTokens || routeProvenance?.providerMaxOutputTokens || null,
+    contextWindow: lane.providerContextWindow || routeProvenance?.providerContextWindow || null,
+    provider: lane.gatewayId,
     model: lane.model,
-    systemText,
-    userText,
-    media,
-    temperature: 0,
-    maxTokens,
-    responseFormat,
+    reservationControl: "max_tokens",
+    capacitySource: lane.providerMaxOutputTokens != null
+      ? "lane-metadata"
+      : routeProvenance?.providerMaxOutputTokens != null
+        ? "sealed-route-authoritative"
+        : null,
   });
+  if (!outputBudget.ok) {
+    return typedFailure({errorClass: outputBudget.errorClass, reason: outputBudget.reason, completionStatus: "rejected-before-dispatch", provider: lane.gatewayId, model: lane.model, outputBudget: outputBudget.budget, reviewLane: {laneId: lane.laneId, gatewayId: lane.gatewayId, model: lane.model}});
+  }
+  let response;
+  try {
+    response = await callReviewGatewayImpl({
+      root,
+      gatewayId: lane.gatewayId,
+      model: lane.model,
+      systemText,
+      userText,
+      media,
+      temperature: 0,
+      maxTokens: outputBudget.providerOutputTokens,
+      responseFormat: structured.responseFormat,
+      responseJsonSchema: structured.schema,
+      providerMaxOutputTokens: outputBudget.providerMaxOutputTokens,
+    });
+  } catch (error) {
+    response = {
+      ok: false,
+      errorClass: error?.errorClass || error?.code || classifyGatewayError(error),
+      error: String(error?.message || error || "review gateway request failed"),
+      retryAfterMs: error?.retryAfterMs || null,
+      outputBudget: outputBudget.budget,
+      completionTelemetry: error?.completionTelemetry || null,
+    };
+  }
   recordReviewGatewayTransport(root, lane, response);
   if (!response?.ok) {
-    return {
-      fallback: true,
+    return typedFailure({
       reason: `${lane.gatewayId} call failed`,
       errorClass: normalizedGatewayError(response?.errorClass),
       retryable: !["AUTH_FAILED", "CREDIT_EXHAUSTED"].includes(String(response?.errorClass || "").toUpperCase()),
+      provider: lane.gatewayId,
+      model: lane.model,
       retryAfterMs: response?.retryAfterMs || undefined,
       reviewLane: {laneId: lane.laneId, gatewayId: lane.gatewayId, model: lane.model},
-      text: "",
-      usage: {},
-      costUsd: 0,
-    };
+      outputBudget: response?.outputBudget || outputBudget.budget,
+      completionTelemetry: response?.completionTelemetry || null,
+    });
+  }
+  const completion = validateLlmCompletion({
+    response,
+    provider: response.actualResolvedProvider || response.actualProvider || lane.gatewayId,
+    model: response.actualResolvedModel || response.actualModel || lane.model,
+    budget: response.outputBudget || outputBudget.budget,
+    strictJson: Boolean(structured.responseFormat),
+    responseFormat: structured.responseFormat,
+  });
+  if (!completion.ok) {
+    const rejected = {reviewLane: {laneId: lane.laneId, gatewayId: lane.gatewayId, model: lane.model}};
+    const sealedUnit = Array.isArray(routeProvenance?.reviewUnits) && routeProvenance.reviewUnits.length === 1
+      ? routeProvenance.reviewUnits[0]
+      : routeProvenance?.reviewUnit || null;
+    recordReviewGatewayAdmissibility(root, rejected, {admissible: false, reason: completion.errorClass, failureClass: completion.errorClass, reviewUnit: sealedUnit});
+    return typedFailure({errorClass: completion.errorClass, reason: completion.reason, provider: lane.gatewayId, model: lane.model, outputBudget: completion.telemetry.budget, completionTelemetry: completion.telemetry, reviewLane: {laneId: lane.laneId, gatewayId: lane.gatewayId, model: lane.model}});
   }
   // Preserve the requested gateway/combo separately from resolved telemetry.  OmniRoute may
   // resolve to a provider/model behind the selected combo; authored evidence must never relabel
@@ -602,20 +650,11 @@ export async function dispatchReviewGatewayLane({
     },
   });
   if (!resolved.ok) {
-    return {
-      fallback: true,
-      retryable: false,
-      errorClass: resolved.errorClass,
-      reason: resolved.reason,
-      reviewLane: {laneId: lane.laneId, gatewayId: lane.gatewayId, model: lane.model},
-      text: "",
-      usage: {},
-      costUsd: 0,
-    };
+    return typedFailure({errorClass: resolved.errorClass, reason: resolved.reason, provider: lane.gatewayId, model: lane.model, reviewLane: {laneId: lane.laneId, gatewayId: lane.gatewayId, model: lane.model}});
   }
   const result = {
-    text: stripJsonFence(response.text),
-    finishReason: "stop",
+    text: stripJsonFence(completion.text),
+    finishReason: completion.finishReason,
     usage: response.usage || {},
     costUsd: response.actualCostUsd == null ? 0 : Number(response.actualCostUsd || 0),
     authoredBy: {
@@ -650,11 +689,15 @@ export async function dispatchReviewGatewayLane({
       requestId: response.requestId || "",
       priced: response.actualCostUsd != null,
       transmissionAuthority: authority,
+      outputBudget: completion.telemetry.budget,
+      completionTelemetry: completion.telemetry,
     },
     cacheHit: false,
+    outputBudget: completion.telemetry.budget,
+    completionTelemetry: completion.telemetry,
     reviewLane: {laneId: lane.laneId, gatewayId: lane.gatewayId, model: lane.model, actualModel},
   };
-  if (jsonMode && !rawJsonObject(result.text)) {
+  if (structured.schema?.type === "object" && !rawJsonObject(result.text)) {
     const sealedUnit = Array.isArray(routeProvenance?.reviewUnits) && routeProvenance.reviewUnits.length === 1
       ? routeProvenance.reviewUnits[0]
       : routeProvenance?.reviewUnit || null;
