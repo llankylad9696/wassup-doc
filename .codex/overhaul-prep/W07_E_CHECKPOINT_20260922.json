@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "checkpointType": "worker-checkpoint",
+  "orderId": "W07-E",
+  "status": "complete",
+  "exactHead": "a01d1801e12a9681d388d124cdacc1d9901a5525",
+  "reportPath": ".codex/overhaul-prep/W07_E_COMPLETION_20260922.json",
+  "authorityResponseId": "resp_04b31c0645d5ca4a016ab2a36db33c87d1998e1fb2788d72b3",
+  "ownedPaths": ["engine/stages/S23/**","engine/stages/S24/**","engine/stages/S25/**","engine/stages/S26/**","engine/stages/S27/**","engine/stages/S28/**","engine/stages/S29/**","engine/stages/S30/**","engine/tests/test_w07_e_s23_s26.mjs","engine/tests/test_w07_e_s27_s30.mjs"],
+  "nextPermittedAction": "Astra-authorized canonical integration and registry/runtime verification only; no EP002 or production activity."
+}

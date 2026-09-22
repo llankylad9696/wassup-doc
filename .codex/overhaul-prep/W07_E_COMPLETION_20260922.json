@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "reportType": "bounded-worker-completion",
+  "orderId": "W07-E",
+  "authorityResponseId": "resp_04b31c0645d5ca4a016ab2a36db33c87d1998e1fb2788d72b3",
+  "exactHead": "a01d1801e12a9681d388d124cdacc1d9901a5525",
+  "branch": "codex/astra",
+  "authorityMode": "astra-primary",
+  "scope": {"newFilesOnly": true, "existingFileEdits": false, "integration": false, "prototypeReadOnly": true, "ep002Activity": false, "providerActivity": false, "networkActivity": false, "mediaActivity": false, "deployment": false},
+  "lanes": [
+    {"laneId":"W07-E-S23-S26","servedModel":"gpt-5.6-luna","servedEffort":"xhigh","route":"http://127.0.0.1:4202","router":"codex-router","usage":"unavailable-local-worker","stages":["S23","S24","S25","S26"],"test":"node engine/tests/test_w07_e_s23_s26.mjs","testResult":"passed"},
+    {"laneId":"W07-E-S27-S30","servedModel":"gpt-5.6-luna","servedEffort":"xhigh","route":"http://127.0.0.1:4202","router":"codex-router","usage":"unavailable-local-worker","stages":["S27","S28","S29","S30"],"test":"node engine/tests/test_w07_e_s27_s30.mjs","testResult":"passed"}
+  ],
+  "changedPaths": [
+    "engine/stages/S23/**","engine/stages/S24/**","engine/stages/S25/**","engine/stages/S26/**",
+    "engine/stages/S27/**","engine/stages/S28/**","engine/stages/S29/**","engine/stages/S30/**",
+    "engine/tests/test_w07_e_s23_s26.mjs","engine/tests/test_w07_e_s27_s30.mjs"
+  ],
+  "acceptance": {"allS23S30TestsPassed": true, "allS01S22RegressionTestsPassed": true, "deterministic": true, "noEgress": true, "headUnchanged": true, "trackedCollision": false},
+  "nextAction": "Reconcile W07-E evidence, then obtain a fresh bounded Astra order for canonical registry/runtime integration; do not integrate from this worker report alone.",
+  "completionStatus": "complete",
+  "truncationClassification": "not-truncated"
+}
