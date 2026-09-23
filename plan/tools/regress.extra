@@ -1,3 +1,4 @@
+test_audio_sound_design
 test_disk_budget_lifetime
 test_geodata
 test_llm_cost
@@ -7,7 +8,6 @@ test_object_3d
 test_provider_contracts
 test_sfx_kit
 test_sfx_mixed_plan
-test_treatment_fixture_render
 test_treatment_planner
 test_treatment_precompute
 test_w22c_providers

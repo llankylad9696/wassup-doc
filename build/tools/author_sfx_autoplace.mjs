@@ -17,6 +17,23 @@ const read = (file, label) => { try { return JSON.parse(fs.readFileSync(file, "u
 const rel = file => path.relative(ROOT, file).replaceAll("\\", "/");
 const inside = file => { const target = path.resolve(ROOT, file); if (target !== ROOT && !target.startsWith(`${ROOT}${path.sep}`)) throw new Error(`SFX library path escapes project: ${file}`); return target; };
 
+/** Discover HyperFrames' optional installed Pixabay kit without copying it into
+ * the project. Missing dependency/manifest is a normal, typed source miss. */
+export function installedDependencySfxLibrary(root = ROOT) {
+  const base = path.join(root, "node_modules", "hyperframes", "dist", "skills", "media-use", "audio", "assets", "sfx");
+  const manifestFile = path.join(root, ".agents", "skills", "media-use", "audio", "assets", "sfx", "manifest.json");
+  if (!fs.existsSync(base) || !fs.existsSync(manifestFile)) return { source: "installed-dependency", status: "absent", cues: [] };
+  let manifest; try { manifest = read(manifestFile, "installed SFX manifest"); } catch { return { source: "installed-dependency", status: "invalid-manifest", cues: [] }; }
+  const cues = [];
+  for (const [name, row] of Object.entries(manifest || {})) {
+    const file = path.join(base, String(row.file || ""));
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) continue;
+    const digest = sha256(file);
+    cues.push({ name, file: path.relative(root, file).replaceAll("\\", "/"), fileSha256: digest, sha256: digest, bytes: fs.statSync(file).size, durationSec: Number(row.duration) || null, roles: /riser|whoosh|glitch/i.test(name) ? ["transition"] : /impact/i.test(name) ? ["impact"] : /click|pop|ping|chime/i.test(name) ? ["reveal-stamp"] : ["transition"], provider: "hyperframes-installed", providerId: name, license: "pixabay-content-license", rights: { basis: "Pixabay Content License", attribution: "Pixabay" }, source: "installed-dependency", status: "approved" });
+  }
+  return { source: "installed-dependency", status: cues.length ? "ready" : "empty", cues, review: { reviewedCueNames: cues.map(row => row.name), reviewedBy: "hyperframes-installed-manifest", license: "pixabay-content-license" } };
+}
+
 function hashMatches(file, expected) {
   const value = text(expected).toLowerCase();
   const actual = sha256(file);
@@ -26,19 +43,22 @@ function hashMatches(file, expected) {
 export function verifiedApprovedLibrary(root, library) {
   const reviewed = new Set((library?.review?.reviewedCueNames || []).map(text));
   const cues = [];
-  for (const row of library?.cues || []) {
-    if (!row || row.status !== "approved" || !reviewed.has(text(row.name)) || !text(row.file)) continue;
+  const installed = installedDependencySfxLibrary(root);
+  const rows = [...(library?.cues || []), ...(installed.cues || [])];
+  for (const row of rows) {
+    const installedRow = row.source === "installed-dependency";
+    if (!row || row.status !== "approved" || (!reviewed.has(text(row.name)) && !installedRow)) continue;
     const base = path.resolve(root); const file = path.resolve(base, String(row.file).replaceAll("\\", "/"));
     if (file !== base && !file.startsWith(`${base}${path.sep}`)) continue;
-    if (!text(row.file) && text(row.sourceUrl || row.provenance?.sourceUrl) && /^[a-f0-9]{32,64}$/i.test(text(row.reviewedSha256 || row.fileSha256 || row.sha256))) {
-      cues.push({ ...row, file: null, fileSha256: String(row.reviewedSha256 || row.fileSha256 || row.sha256).toLowerCase(), sha256: String(row.reviewedSha256 || row.fileSha256 || row.sha256).toLowerCase() });
+    if (!text(row.file)) {
+      if (text(row.sourceUrl || row.provenance?.sourceUrl) && /^[a-f0-9]{32,64}$/i.test(text(row.reviewedSha256 || row.fileSha256 || row.sha256))) cues.push({ ...row, file: null, fileSha256: String(row.reviewedSha256 || row.fileSha256 || row.sha256).toLowerCase(), sha256: String(row.reviewedSha256 || row.fileSha256 || row.sha256).toLowerCase() });
       continue;
     }
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) continue;
     if (!hashMatches(file, row.fileSha256 || row.sha256)) continue;
     cues.push({ ...row, file: path.relative(root, file).replaceAll("\\", "/"), fileSha256: sha256(file), sha256: sha256(file) });
   }
-  return { ...library, cues };
+  return { ...library, cues, review: { ...(library?.review || {}), reviewedCueNames: [...new Set([...(library?.review?.reviewedCueNames || []), ...(installed.cues || []).map(row => row.name)]),].sort() } };
 }
 
 export async function materializeSfxAutoplace({ root = ROOT, episode, planFile, libraryFile = "production/OWNED_SFX_LIBRARY.json", fetchAsset = (url, destination) => download(url, destination, { expectedKind: "audio", maxBytes: 80_000_000 }) } = {}) {

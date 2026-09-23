@@ -41,7 +41,7 @@ Geodata requests use the existing `http.mjs` deadline policy and provider-rate-l
 - Poly Haven: query the public `assets` indexes for models, HDRIs and textures, resolve shortlisted files through each asset's `info` response, and admit only CC0 assets. HDRI/texture rows retain their supporting asset type while using the `model3d` media class for the 3D treatment lane.
 - Smithsonian 3D: accept only explicit CC0 Open Access glTF/GLB/STL media; Open Access without CC0 remains ineligible for the model3d lane.
 - Internet Archive: search returns identifiers; usable files come from each identifier's metadata file list. Collection names alone do not prove rights.
-- Openverse: image and audio routes exist, not video. Preserve the foreign landing page and returned license/version.
+- Openverse: image and audio routes exist, not video. For ambience audio query `/v1/audio/` with `license=cc0,pdm` by default; preserve the foreign landing page and returned license/version, and fail closed on any other rights value.
 - DPLA: `docs[]` aggregates partner records. `hasView.isShownBy`/`object` may provide media, while rights remain item-specific and review-required.
 - Pexels/Pixabay: record creator and source provenance. For Pixabay video, try the largest non-empty variant and descend only to the next supplied variant.
 - Unsplash: still images only. Search with the public `Client-ID` access key, `content_filter=high`, and the requested orientation. Preserve `user`, `links.html`, and the hotlinked `urls` fields; when a reviewed photo is applied, trigger its exact `links.download_location` and retain photographer/Unsplash attribution.

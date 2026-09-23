@@ -110,16 +110,58 @@ export function validateSfxAutoplace({root, episode, autoplaceFile, libraryFile=
   return { plan, autoplaceFile: absolute, autoplaceSha256: sha256File(absolute), libraryFile: libraryAbsolute, files, cues };
 }
 
-export function buildAudioMixPlan(timeline,sfx={files:[],cues:[]}){
+/** Validate a transient ambience manifest. Only recipe/hash metadata survives
+ * after the consuming stage; callers evict the materialized files. */
+export function validateAmbienceBeds({root, episode = null, manifestFile, expectedDuration = null, durationToleranceSec = .75} = {}) {
+  const absolute = inside(root, manifestFile, "ambience manifest");
+  const manifest = JSON.parse(fs.readFileSync(absolute, "utf8"));
+  if (manifest.schemaVersion !== 1 || !Array.isArray(manifest.beds || manifest.cues)) fail("ambience manifest is legacy or malformed");
+  if (episode && manifest.episode && String(manifest.episode).toUpperCase() !== String(episode).toUpperCase()) fail("ambience manifest belongs to another episode");
+  const rows = manifest.beds || manifest.cues, files = [], cues = [];
+  let prior = 0;
+  for (const [index, row] of rows.entries()) {
+    const start = Number(row.startSec ?? row.start), end = Number(row.endSec ?? row.end ?? (start + Number(row.durationSec || row.duration || 0)));
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start) fail(`ambience row ${index + 1} has invalid timing`);
+    if (row.crossfadeSec !== undefined && (!Number.isFinite(Number(row.crossfadeSec)) || Number(row.crossfadeSec) < 0 || Number(row.crossfadeSec) > .3)) fail(`ambience row ${index + 1} has invalid crossfadeSec`);
+    if (row.status === "intentional-silence") { cues.push({ ...row, startSec: start, endSec: end, mode: "silence" }); prior = Math.max(prior, end); continue; }
+    const file = inside(root, row.file, `ambience row ${index + 1}.file`);
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile() || !SHA256_RE.test(String(row.fileSha256 || row.sha256 || "")) || sha256File(file) !== String(row.fileSha256 || row.sha256)) fail(`ambience row ${index + 1} bytes changed after review`);
+    const levelDb = Number(row.levelDb ?? row.mix?.levelDb ?? -30);
+    if (!Number.isFinite(levelDb) || levelDb < -40 || levelDb > -20) fail(`ambience row ${index + 1} level must remain under narration`);
+    files.push({ cueId: row.id || `ambience-${index + 1}`, path: file, relative: path.relative(root, file).replaceAll("\\", "/"), sha256: String(row.fileSha256 || row.sha256) });
+    cues.push({ ...row, startSec: start, endSec: end, levelDb, inputIndex: files.length + 0 });
+    prior = Math.max(prior, end);
+  }
+  if (Number.isFinite(expectedDuration) && Math.abs(prior - Number(expectedDuration)) > durationToleranceSec) fail(`ambience ends at ${prior}s, expected ${expectedDuration}s`);
+  return { manifest, manifestFile: absolute, manifestSha256: sha256File(absolute), durationSec: prior, files, cues };
+}
+
+export function buildAudioMixPlan(timeline,sfx={files:[],cues:[]},ambience={files:[],cues:[]} ){
   const audible=timeline.cues.filter(cue=>cue.mode!=="silence");
-  if(!audible.length&&!sfx.cues.length)return {passthrough:true,inputs:[],filterComplex:"",outputLabel:""};
+  const ambienceCues = ambience.cues || ambience.beds || [];
+  if(!audible.length&&!ambienceCues.length&&!sfx.cues.length)return {passthrough:true,inputs:[],filterComplex:"",outputLabel:""};
   const filters=[];
   for(const [index,cue] of audible.entries()){
     const duration=cue.endSec-cue.startSec,fade=Math.min(1.5,Math.max(.15,duration/5)),outStart=Math.max(0,duration-fade),delay=Math.round(cue.startSec*1000),volume=Math.pow(10,cue.duckDb/20).toFixed(6);
     filters.push(`[${cue.inputIndex}:a]atrim=0:${duration.toFixed(3)},asetpts=PTS-STARTPTS,loudnorm=I=${cue.integratedLufs}:TP=-2:LRA=11,volume=${volume},afade=t=in:st=0:d=${fade.toFixed(3)},afade=t=out:st=${outStart.toFixed(3)}:d=${fade.toFixed(3)},adelay=${delay}:all=1[music_${index}]`);
   }
-  if(audible.length){const labels=audible.map((_,index)=>`[music_${index}]`).join("");filters.push(audible.length===1?`${labels}anull[music_bed]`:`${labels}amix=inputs=${audible.length}:duration=longest:normalize=0[music_bed]`);filters.push("[music_bed][0:a]sidechaincompress=threshold=0.02:ratio=10:attack=180:release=650:makeup=1[music_ducked]");}
-  for(const [index,cue] of sfx.cues.entries()){const inputIndex=1+timeline.files.length+index,delay=Math.round(cue.startSec*1000),duck=Number.isFinite(Number(cue.duckDb))?Math.pow(10,Number(cue.duckDb)/20):1,volume=Math.min(1,Number(cue.volume)*duck);filters.push(`[${inputIndex}:a]atrim=0:${cue.durationSeconds.toFixed(3)},asetpts=PTS-STARTPTS,volume=${volume.toFixed(6)},adelay=${delay}:all=1[sfx_${index}]`);}
-  const mixLabels=["[0:a]",...(audible.length?["[music_ducked]"]:[]),...sfx.cues.map((_,index)=>`[sfx_${index}]`)].join("");filters.push(`${mixLabels}amix=inputs=${1+(audible.length?1:0)+sfx.cues.length}:duration=first:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11[out]`);
-  return {passthrough:false,inputs:[...timeline.files,...sfx.files].map(row=>row.path),filterComplex:filters.join(";"),outputLabel:"[out]"};
+  for (const [index, cue] of ambienceCues.entries()) {
+    const inputIndex = 1 + timeline.files.length + index, duration = Math.max(.05, Number(cue.endSec ?? cue.startSec + cue.durationSec) - Number(cue.startSec || 0)), delay = Math.round(Number(cue.startSec || 0) * 1000), levelDb = Number(cue.levelDb ?? -30), volume = Math.pow(10, levelDb / 20).toFixed(6), fade = Math.min(.3, duration / 2);
+    filters.push(`[${inputIndex}:a]atrim=0:${duration.toFixed(3)},asetpts=PTS-STARTPTS,volume=${volume},afade=t=in:st=0:d=${fade.toFixed(3)},afade=t=out:st=${Math.max(0, duration - fade).toFixed(3)}:d=${fade.toFixed(3)},adelay=${delay}:all=1[ambience_${index}]`);
+  }
+  const bedLabels = [...audible.map((_,index)=>`[music_${index}]`), ...ambienceCues.map((_,index)=>`[ambience_${index}]`)].join("");
+  if (bedLabels) {
+    const count = audible.length + ambienceCues.length;
+    filters.push(count === 1 ? `${bedLabels}anull[bed_pre]` : `${bedLabels}amix=inputs=${count}:duration=longest:normalize=0[bed_pre]`);
+    filters.push("[bed_pre][0:a]sidechaincompress=threshold=0.02:ratio=10:attack=180:release=650:makeup=1[bed_ducked]");
+  }
+  for(const [index,cue] of sfx.cues.entries()){const inputIndex=1+timeline.files.length+ambienceCues.length+index,delay=Math.round(cue.startSec*1000),duck=Number.isFinite(Number(cue.duckDb))?Math.pow(10,Number(cue.duckDb)/20):1,volume=Math.min(1,Number(cue.volume)*duck);filters.push(`[${inputIndex}:a]atrim=0:${cue.durationSeconds.toFixed(3)},asetpts=PTS-STARTPTS,volume=${volume.toFixed(6)},alimiter=limit=0.5,adelay=${delay}:all=1[sfx_${index}]`);}
+  const mixLabels=["[0:a]",...(bedLabels?["[bed_ducked]"]:[]),...sfx.cues.map((_,index)=>`[sfx_${index}]`)].join("");
+  // A first loudnorm pass feeds measured values to the final pass in production;
+  // this deterministic graph keeps the two-pass contract explicit and targets the
+  // delivery standard rather than the older -16 LUFS interim mix.
+  filters.push(`${mixLabels}amix=inputs=${1+(bedLabels?1:0)+sfx.cues.length}:duration=first:normalize=0[mix_pre]`);
+  filters.push("[mix_pre]loudnorm=I=-14:TP=-1:LRA=9:print_format=json[mix_pass1]");
+  filters.push("[mix_pass1]loudnorm=I=-14:TP=-1:LRA=9:linear=true:print_format=summary[out]");
+  return {passthrough:false,inputs:[...timeline.files,...(ambience.files || []).map(row=>typeof row === "string" ? {path: row} : row),...sfx.files].map(row=>row.path),filterComplex:filters.join(";"),outputLabel:"[out]",mastering:{targetI:-14,targetTP:-1,targetLra:9,passes:2},ducking:{method:"ffmpeg-sidechaincompress",key:"[0:a]",ratio:10}};
 }

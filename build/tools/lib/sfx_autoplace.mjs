@@ -7,7 +7,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { DEFAULT_CUE_RULES, normalizeCues, deriveDefaultCues, CUE_KINDS } from "./sfx_cues.mjs";
+import { DEFAULT_CUE_RULES, normalizeCues, deriveDefaultCues, CUE_KINDS, transitionCueRule } from "./sfx_cues.mjs";
 
 export const DEFAULT_SFX_POLICY = Object.freeze({
   minGapSec: 0.6,
@@ -156,6 +156,20 @@ function cueInputFor(beat, index, renderCues) {
   return { declared: false, cues: [] };
 }
 
+function transitionCuesFor(beat, durationSec) {
+  const transitions = Array.isArray(beat?.transitions) ? beat.transitions : beat?.transition ? [beat.transition] : [];
+  const rows = [];
+  for (const transition of transitions) {
+    const rule = transitionCueRule(transition, { allowHardCutImpact: transition?.allowImpact !== false });
+    if (!rule.kind) continue;
+    const reveal = Number(transition?.revealAtSec ?? transition?.landingAtSec ?? transition?.atSec ?? transition?.timeSec ?? 0);
+    const peakOffset = Number(transition?.peakOffsetSec ?? transition?.measuredPeakOffsetSec ?? (rule.kind === "riser" ? transition?.durationSec : 0));
+    const atSec = Number.isFinite(reveal) ? reveal - (Number.isFinite(peakOffset) && peakOffset > 0 ? peakOffset : 0) : 0;
+    if (Number.isFinite(atSec) && atSec >= 0 && atSec <= Number(durationSec) + .001) rows.push({ atSec, kind: rule.kind, intensity: Number(transition?.intensity ?? .55), anchor: transition?.anchor || rule.reason });
+  }
+  return rows;
+}
+
 function selectDensity(rows, { durationSec, minGapSec, maxPerMinute }) {
   const accepted = [];
   for (const row of rows.sort((a, b) => a.startSec - b.startSec || a.beatId.localeCompare(b.beatId) || a.kind.localeCompare(b.kind))) {
@@ -247,7 +261,8 @@ export function autoPlaceSfx({ episode = "", beats = [], cuesByBeat = null, rend
     const normalized = beatCueInput.declared || renderDeclared
       ? normalizeCues(beatCueInput.declared ? beatCues : renderOutput.cues, { durationSec: timing.duration || undefined })
       : deriveDefaultCues({ treatmentId: beat?.treatmentId || beat?.treatment, renderOutput, beat, durationSec: timing.duration });
-    for (const cue of normalized) {
+    const transitionRows = transitionCuesFor(beat, timing.duration);
+    for (const cue of normalizeCues([...normalized, ...transitionRows], { durationSec: timing.duration || undefined })) {
       if (!KIND_SET.has(cue.kind)) continue;
       const desired = timing.start + cue.atSec;
       const shifted = shiftFromNarration(desired, intervals, policy);

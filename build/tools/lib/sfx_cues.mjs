@@ -36,6 +36,24 @@ export const DEFAULT_CUE_RULES = Object.freeze({
 });
 export const TREATMENT_CUE_RULES = DEFAULT_CUE_RULES;
 
+/** Map a locked render transition to a conservative, density-capped sound role. */
+export function transitionCueRule(transition = {}, { allowHardCutImpact = true } = {}) {
+  const type = String(transition?.type || transition?.kind || transition?.transitionType || "hard-cut").toLowerCase().replaceAll("_", "-");
+  if (type.includes("slice") || type.includes("glitch")) return { kind: "whoosh", assetRole: "glitch-whoosh", peakOffsetSec: 0, reason: "slice/glitch-cut" };
+  if (type.includes("map") || type.includes("camera") || type.includes("pan") || type.includes("route")) return { kind: "whoosh", assetRole: "low-pass-whoosh", peakOffsetSec: 0, reason: "map/camera-move" };
+  if (type.includes("ui") || type.includes("click") || type.includes("reveal")) return { kind: "pop", assetRole: "ui-click-pop", peakOffsetSec: 0, reason: "ui-reveal" };
+  if (type === "hard-cut" || type === "hard" || type === "cut") return allowHardCutImpact ? { kind: "impact", assetRole: "sub-bass-impact", peakOffsetSec: 0, reason: "hard-cut-impact" } : { kind: null, assetRole: null, peakOffsetSec: 0, reason: "hard-cut-silent" };
+  return { kind: null, assetRole: null, peakOffsetSec: 0, reason: "unmapped-transition" };
+}
+
+/** Place a riser by measured peak offset, then land the impact on the reveal. */
+export function alignPeakCue({ revealAtSec, durationSec, peakOffsetSec = null, kind = "riser", cueId = null } = {}) {
+  const reveal = Number(revealAtSec), duration = Number(durationSec), peak = Number(peakOffsetSec);
+  if (!Number.isFinite(reveal) || reveal < 0 || !Number.isFinite(duration) || duration <= 0) throw new Error("peak cue requires finite revealAtSec and durationSec");
+  const offset = peakOffsetSec !== null && peakOffsetSec !== undefined && Number.isFinite(peak) && peak >= 0 ? peak : duration;
+  return { cueId, kind, startSec: Number(Math.max(0, reveal - offset).toFixed(4)), peakAtSec: Number(reveal.toFixed(4)), durationSec: Number(Math.min(offset, duration).toFixed(4)), alignment: "measured-peak-to-reveal" };
+}
+
 const text = value => String(value ?? "").trim();
 const finite = value => Number.isFinite(Number(value));
 const round = value => Number(Number(value).toFixed(4));

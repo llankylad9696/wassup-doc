@@ -157,8 +157,8 @@
       ],
       "responseShape": "results[] + result_count + next",
       "pagination": "follow next or page/page_size",
-      "directMedia": "result.url/original_url; foreign_landing_url is provenance",
-      "rightsPolicy": "query only by/by-sa/cc0/pdm and verify returned license/version"
+      "directMedia": "audio result.url/original_url; foreign_landing_url is provenance; materialize only after review",
+      "rightsPolicy": "audio ambience defaults to CC0/PDM only; verify returned license and version per item; BY/BY-SA remain ineligible unless an explicit attribution policy is active"
     },
     "nara": {
       "endpoint": "https://catalog.archives.gov/api/v2/records/search",
