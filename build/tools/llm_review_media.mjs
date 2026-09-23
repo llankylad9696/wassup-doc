@@ -1850,6 +1850,7 @@ function buildReview(record, candidate, {actionRequiredOverride = null} = {}) {
   // or over the inline cap so review coverage never depends on file size.
   const isVideo = candidate.mediaType === "video";
   const isAudio = candidate.mediaType === "audio";
+  const isModel3d = candidate.mediaType === "model3d";
   const actionRequired = actionRequiredOverride == null ? actionRequiredFor(record) : Boolean(actionRequiredOverride);
   // Only a beat that asserts a temporal action needs native video. Context/category beats are
   // judged from the already hash-bound six-frame strip: it contains the visual evidence this
@@ -1862,10 +1863,10 @@ function buildReview(record, candidate, {actionRequiredOverride = null} = {}) {
     resolvedArtifact = realMediaPath;
     mimeType = mimeFromExt(realMediaPath) || (isVideo ? "video/mp4" : "audio/mpeg");
   } else {
-    const artifactPath = isVideo ? candidate.localStrip : isAudio ? candidate.localWaveform : candidate.localPreview;
+    const artifactPath = isVideo ? candidate.localStrip : isAudio ? candidate.localWaveform : isModel3d ? candidate.localTurntableContactSheet : candidate.localPreview;
     if (artifactPath && fs.existsSync(path.resolve(ROOT, artifactPath))) {
       resolvedArtifact = path.resolve(ROOT, artifactPath);
-      mimeType = mimeFromExt(resolvedArtifact) || "image/jpeg";
+      mimeType = mimeFromExt(resolvedArtifact) || (isModel3d ? "image/png" : "image/jpeg");
     }
   }
   if (!resolvedArtifact) {
@@ -1877,11 +1878,16 @@ function buildReview(record, candidate, {actionRequiredOverride = null} = {}) {
   }
   const mustShow = Array.isArray(record.mustShow) ? record.mustShow : [];
   const mustAvoid = Array.isArray(record.mustAvoid) ? record.mustAvoid : [];
+  const nasaRightsGuard = isModel3d && (String(candidate.provider || "").toLowerCase() === "nasa-3d" || candidate.rights?.endorsementRestriction === true || candidate.rights?.endorsementRestrictionNote);
+  const model3dReviewContext = isModel3d ? `
+This is a deterministic turntable contact sheet generated from a local glTF/GLB model. Judge only what is visibly present in the attached angles; do not infer unseen geometry, provenance, or dimensions. A broken/empty/partially loaded angle is a technical failure. ${nasaRightsGuard ? "NASA rights guard: NASA does not endorse commercial products or services. Treat any NASA insignia, identifier, emblem, logo, or composition that implies NASA endorsement as a rights failure; explicitly mention whether the contact sheet is free of such misuse in your reason." : "Check the contact sheet for visible logos, endorsement claims, or other rights-risking marks and score the candidate down when present."}
+` : "";
 
   const prompt = `You are an independent media critic reviewing ONE candidate asset for a documentary beat.
 Beat context: ${record.intendedUse || record.narrativeContext || "(no context recorded)"}
 Query used to find this candidate: "${candidate.query || ""}"
 Candidate title/description: "${candidate.title || candidate.description || ""}"
+${model3dReviewContext}
 
 Requirements this candidate MUST show (list each with concrete visual/audible evidence, or say it is absent):
 ${mustShow.map((r, i) => `${i + 1}. ${r}`).join("\n") || "(none specified)"}

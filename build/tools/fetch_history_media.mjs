@@ -30,6 +30,7 @@ import {validateS15DeficiencySourceRequest} from "./lib/s15_deficiency_successor
 import {createSourceQueryTelemetry, sourceQueryDescriptor, validateSourceWorkItem, failSourceQueryContractIdentity} from "./lib/source_query_contract.mjs";
 import {validateAcquisitionProofForRequest} from "./lib/acquisition_proof.mjs";
 import {isModel3dFormat, model3dReviewArtifact, MODEL3D_REVIEW_ARTIFACT} from "./lib/model3d_asset_class.mjs";
+import {renderTurntableContactSheet} from "./lib/model3d_turntable.mjs";
 
 // BOUNDED HASH MEMO (2026-08-17): a shared source may fan out to dozens of beat aliases. The
 // materializer used to hash that same source/object/artifact once per alias, even though this
@@ -1716,7 +1717,7 @@ async function reviewArtifactObject(selected,shared) {
   } catch { /* corrupt/missing cache metadata is regenerated */ }
   let faceCheck=prior?.faceCheck&&typeof prior.faceCheck==="object"?prior.faceCheck:null;
   if(selected.provider==="youtube"&&!faceCheck)faceCheck=rejectIfClipHasFace(shared.file);
-  const artifactMeta=(file,artifactSha256)=>({schemaVersion:1,sourceKey:shared.sourceKey,mediaSha256:shared.mediaSha256,mediaType:selected.mediaType,artifactType,file:file?path.basename(file):null,artifactSha256:artifactSha256||null,faceCheck:faceCheck||null,updatedAt:timestamp()});
+  const artifactMeta=(file,artifactSha256,extra={})=>({schemaVersion:1,sourceKey:shared.sourceKey,mediaSha256:shared.mediaSha256,mediaType:selected.mediaType,artifactType,file:file?path.basename(file):null,artifactSha256:artifactSha256||null,faceCheck:faceCheck||null,...extra,updatedAt:timestamp()});
   if(selected.provider==="youtube"&&faceCheck?.hasFace) {
     writeJson(metadataFile,artifactMeta(null,null));
     throw new Error(`youtube-transformative candidate rejected: presenter-style face detected in downloaded clip (checked ${faceCheck.checked} sampled frames, maxFaceAreaFraction=${Number(faceCheck.maxFaceAreaFraction||0).toFixed(3)} exceeds ${faceCheck.threshold}) -- this rejects a YouTuber/reviewer talking to camera, not incidental faces`);
@@ -1729,8 +1730,23 @@ async function reviewArtifactObject(selected,shared) {
   };
   const cached=await reusable();if(cached)return cached;
   if (artifactType === MODEL3D_REVIEW_ARTIFACT) {
-    const hook = model3dReviewArtifact(selected);
-    throw new Error(`${selected.id || "model3d candidate"}: ${hook.status}; W17 must render a turntable contact sheet before model3d review can proceed`);
+    const temp=artifactPaths.reviewTemporaryFile;
+    const file=artifactPaths.reviewFile;
+    try {
+      const contact = await renderTurntableContactSheet({
+        modelFile: shared.file,
+        outputFile: temp,
+        root: ROOT,
+        angles: Number(selected.turntableAngles || selected.reviewAngles || 8),
+        downscaleTextures: selected.downscaleTextures === true || selected.treatmentParams?.downscaleTextures === true,
+      });
+      if (!(await verifyMaterializedKind(temp, "image"))) throw new Error("canonical turntable contact sheet failed image verification");
+      const artifactSha256=memoizedSha256File(temp);
+      if (fs.existsSync(file) && memoizedSha256File(file)===artifactSha256 && await verifyMaterializedKind(file,"image")) fs.rmSync(temp,{force:true});
+      else { fs.rmSync(file,{force:true}); fs.renameSync(temp,file); }
+      writeJson(metadataFile,artifactMeta(file,artifactSha256,{contactSheet:{width:contact.width,height:contact.height,angles:contact.angles,columns:contact.columns,triangles:contact.triangles,maxTextureDimension:contact.maxTextureDimension,browser:contact.browser}}));
+      return {file,artifactSha256,artifactType,faceCheck};
+    } catch(error) { fs.rmSync(temp,{force:true}); throw error; }
   }
   if(artifactType==="preview") {
     const artifactSha256=shared.mediaSha256;

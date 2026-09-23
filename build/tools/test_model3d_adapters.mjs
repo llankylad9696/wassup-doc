@@ -97,5 +97,5 @@ assert.equal(credential({UNSPLASH_ACCESS_KEY: "canonical", UNSPLASH_APPLICATION_
 assert.equal(credential({UNSPLASH_APPLICATION_ID: "legacy-id", UNSPLASH_SECRET_KEY: "secret-only"}, "UNSPLASH_ACCESS_KEY"), "legacy-id", "Unsplash application id is the supported legacy alias");
 assert.equal(credential({UNSPLASH_SECRET_KEY: "secret-only"}, "UNSPLASH_ACCESS_KEY"), "", "Unsplash secret is not interchangeable with the access key");
 
-assert.deepEqual(model3dReviewArtifact({mediaType: "model3d"}), {artifactType: "turntable-contact-sheet", file: null, status: "TODO_W17_TURNTABLE_CONTACT_SHEET"});
+assert.deepEqual(model3dReviewArtifact({mediaType: "model3d"}), {artifactType: "turntable-contact-sheet", file: null, status: "contact-sheet-missing"});
 console.log("MODEL3D ADAPTER TEST PASS: NASA tree/index/rights, Poly Haven CC0 filtering, Smithsonian CC0 filtering, candidate identity, review hook, and credential aliases.");

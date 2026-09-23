@@ -10,16 +10,13 @@ export function isModel3dFormat(formatOrPath = "") {
   return MODEL3D_FORMATS.includes(value);
 }
 
-/**
- * W17 owns the renderer. Until then, review must name the required artifact rather than silently
- * treating a model file or a still thumbnail as a completed visual review.
- */
+/** Review must name the required artifact rather than silently accepting a raw model as proof. */
 export function model3dReviewArtifact(candidate = {}) {
   const file = candidate.localTurntableContactSheet || candidate.turntableContactSheet || null;
   return {
     artifactType: MODEL3D_REVIEW_ARTIFACT,
     file,
-    status: file ? "available" : "TODO_W17_TURNTABLE_CONTACT_SHEET",
+    status: file ? "available" : "contact-sheet-missing",
   };
 }
 
