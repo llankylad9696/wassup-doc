@@ -12,3 +12,4 @@ test_treatment_planner
 test_treatment_precompute
 test_w22c_providers
 test_w23_cv
+test_w23_i_integration

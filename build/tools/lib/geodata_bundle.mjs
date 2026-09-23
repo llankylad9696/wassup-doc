@@ -121,8 +121,9 @@ export async function assembleGeodataBundle({
     const textureFile = path.join(bundleDir, "natural-earth-land.png");
     atomicWrite(textureFile, raster.bytes);
     atomicWrite(path.join(bundleDir, "regions.geojson"), jsonBytes(admin));
-    const landAsset = { ...registerGeodataAsset(root, textureFile, "natural-earth-land-texture", NATURAL_EARTH_RIGHTS), sourceUrl: naturalEarthSourceUrl("land"), sourceSha256: raster.sourceSha256 };
-    const regionsAsset = { ...registerGeodataAsset(root, path.join(bundleDir, "regions.geojson"), "natural-earth-regions", NATURAL_EARTH_RIGHTS), sourceUrl: naturalEarthSourceUrl(adminLayer), sourceSha256: sha256(jsonBytes(admin)) };
+    const lifetimeClass = "selected-asset";
+    const landAsset = { ...registerGeodataAsset(root, textureFile, "natural-earth-land-texture", NATURAL_EARTH_RIGHTS), sourceUrl: naturalEarthSourceUrl("land"), sourceSha256: raster.sourceSha256, lifetimeClass };
+    const regionsAsset = { ...registerGeodataAsset(root, path.join(bundleDir, "regions.geojson"), "natural-earth-regions", NATURAL_EARTH_RIGHTS), sourceUrl: naturalEarthSourceUrl(adminLayer), sourceSha256: sha256(jsonBytes(admin)), lifetimeClass };
     const assets = [
       landAsset,
       regionsAsset,
@@ -133,8 +134,8 @@ export async function assembleGeodataBundle({
         root, episode: episodeId, bundleId: "tiles", assetDir: bundleRelative,
         params: mapTileParams, fetchTile, fontBytes, recordInvocation: fetchTile == null,
       });
-      for (const asset of mapTiles.manifest.assets) assets.push({ ...asset, rights: { ...(asset.rights || {}) } });
-      assets.push({ role: "map-tile-manifest", file: mapTiles.manifestFile, sha256: sha256(jsonBytes(mapTiles.manifest)), bytes: jsonBytes(mapTiles.manifest).length, rights: { ...(mapTiles.manifest.rights || {}) } });
+      for (const asset of mapTiles.manifest.assets) assets.push({ ...asset, rights: { ...(asset.rights || {}) }, lifetimeClass });
+      assets.push({ role: "map-tile-manifest", file: mapTiles.manifestFile, sha256: sha256(jsonBytes(mapTiles.manifest)), bytes: jsonBytes(mapTiles.manifest).length, rights: { ...(mapTiles.manifest.rights || {}) }, lifetimeClass });
     }
     const manifestFile = `${bundleRelative}/manifest.json`.replaceAll("\\", "/");
     const beatsOut = beats.map(beat => mapBeat({ ...beat, textureFile: "" }, admin, mapTiles));
@@ -159,6 +160,7 @@ export async function assembleGeodataBundle({
     const manifest = {
       schemaVersion: 1,
       kind: "registered-geodata-bundle",
+      lifetimeClass: "selected-asset",
       episode: episodeId,
       bundleId: id,
       attribution,

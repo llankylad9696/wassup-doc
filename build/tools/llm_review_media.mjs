@@ -19,6 +19,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import os from "node:os";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_review_media.mjs");
@@ -67,6 +69,7 @@ import {
   reviewAdmissibilityContractSha256 as hashReviewAdmissibilityContract,
   selectionProjectionSha256,
 } from "./lib/review_contract_identity.mjs";
+import { recipeAwareHashStatus, hasRefetchRecipe } from "./lib/disk_budget.mjs";
 
 // TYPED ACTION INTENT (2026-08-07). Fail closed on an absent decision: a plan predating typed
 // action intent, or one hand-edited to drop it, must not quietly lose the requirement.
@@ -1756,10 +1759,119 @@ const claim = (name, candidate) => {
 const EXT_MIME = { ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".mkv": "video/x-matroska", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png" };
 const mimeFromExt = (file) => EXT_MIME[path.extname(file).toLowerCase()] || null;
 
-const hasArtifact = (c) => {
-  if (!c) return false;
-  const p = c.mediaType === "video" ? c.localStrip : c.mediaType === "audio" ? c.localWaveform : c.localPreview;
-  return !!p && fs.existsSync(path.resolve(ROOT, p));
+const recipeMaterializationFailures = new WeakSet();
+const artifactPathFor = (c) => c?.mediaType === "video" ? c.localStrip
+  : c?.mediaType === "audio" ? c.localWaveform
+  : c?.mediaType === "model3d" ? c.localTurntableContactSheet
+  : c?.localPreview;
+const artifactExpectedHashFor = c => String(c?.reviewEvidence?.artifactSha256 || c?.artifactHash || c?.contentHash || "").toLowerCase();
+const artifactStatusFor = (c, root = ROOT) => {
+  const relative = artifactPathFor(c);
+  if (!relative) return { ok: false, status: "missing" };
+  const expectedSha256 = artifactExpectedHashFor(c);
+  if (!/^[a-f0-9]{64}$/.test(expectedSha256)) return fs.existsSync(path.resolve(root, relative))
+    ? { ok: true, status: "present" }
+    : { ok: false, status: "missing" };
+  const direct = recipeAwareHashStatus({
+    root,
+    file: relative,
+    expectedSha256,
+    evidence: c?.reviewEvidence || c,
+  });
+  if (direct.status !== "missing") return direct;
+  // S14's compact eviction recipe records the source-object hash (`sha256`) while a video
+  // strip/waveform is a derived artifact with its own hash. Reconcile both identities without
+  // weakening the final artifact check: the source recipe only authorizes re-materialization;
+  // rematerializeRecipeArtifact still requires the derived bytes to equal expectedSha256.
+  const sourceSha = String(c?.reviewEvidence?.sourceSha256 || c?.reviewEvidence?.mediaSha256 || c?.sourceSha256 || c?.mediaSha256 || "").toLowerCase();
+  if (/^[a-f0-9]{64}$/.test(sourceSha) && sourceSha !== expectedSha256) {
+    const sourceEvidence = { ...(c?.reviewEvidence || c), artifactSha256: sourceSha };
+    const sourceStatus = recipeAwareHashStatus({ root, file: relative, expectedSha256: sourceSha, evidence: sourceEvidence });
+    if (sourceStatus.status === "evicted-with-recipe") return { ...sourceStatus, artifactSha256: expectedSha256 };
+  }
+  return direct;
+};
+
+/**
+ * Re-materialize one evicted S14 review artifact from its recorded recipe.  This is deliberately
+ * injectable so fixture tests can provide bytes without network access.  Source bytes are held
+ * only in a process temporary file and removed immediately after the strip/preview is written;
+ * the durable candidate row remains bound to the original artifact SHA-256.
+ */
+export async function rematerializeRecipeArtifact({ root = ROOT, candidate, fetchImpl = globalThis.fetch, ffmpeg = "ffmpeg", ffprobe = "ffprobe", artifactWriter = null } = {}) {
+  const relative = artifactPathFor(candidate);
+  const expectedArtifactSha = artifactExpectedHashFor(candidate);
+  const status = artifactStatusFor(candidate, root);
+  if (status.status !== "evicted-with-recipe") return status;
+  if (!hasRefetchRecipe(status.recipe) || !relative || !/^[a-f0-9]{64}$/.test(expectedArtifactSha)) {
+    throw new Error("recipe_rematerialization_invalid: evicted artifact lacks a hash-bound refetch recipe");
+  }
+  const recipe = status.recipe || {};
+  const sourceUrl = String(recipe.sourceUrl || recipe.downloadUrl || recipe.recordUrl || recipe.url || recipe.provenance?.sourceUrl || "").trim();
+  if (!sourceUrl) throw new Error("recipe_rematerialization_source_missing: refetch recipe has no source URL");
+  const sourceExpectedSha = String(recipe.sourceSha256 || recipe.mediaSha256 || recipe.sha256 || recipe.fileSha256 || "").toLowerCase();
+  let bytes;
+  if (/^file:\/\//i.test(sourceUrl)) bytes = fs.readFileSync(new URL(sourceUrl));
+  else if (!/^https?:\/\//i.test(sourceUrl) && fs.existsSync(path.resolve(root, sourceUrl))) bytes = fs.readFileSync(path.resolve(root, sourceUrl));
+  else {
+    if (typeof fetchImpl !== "function") throw new Error("recipe_rematerialization_fetch_unavailable: no fetch implementation");
+    const response = await fetchImpl(sourceUrl);
+    if (!response?.ok) throw new Error(`recipe_rematerialization_fetch_failed: HTTP ${response?.status || "unknown"}`);
+    bytes = Buffer.from(await response.arrayBuffer());
+  }
+  const sourceSha = crypto.createHash("sha256").update(bytes).digest("hex");
+  if (sourceExpectedSha && sourceSha !== sourceExpectedSha) throw new Error(`recipe_rematerialization_source_hash_mismatch: expected ${sourceExpectedSha}, got ${sourceSha}`);
+  const absolute = path.resolve(root, relative);
+  if (absolute !== root && !absolute.startsWith(`${path.resolve(root)}${path.sep}`)) throw new Error("recipe_rematerialization_path_invalid: artifact escapes project root");
+  fs.mkdirSync(path.dirname(absolute), { recursive: true });
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "s14-re-materialize-"));
+  const sourceFile = path.join(tempDir, `source-${process.pid}` + (candidate.mediaType === "video" ? ".mp4" : candidate.mediaType === "audio" ? ".mp3" : ".bin"));
+  const outputFile = path.join(tempDir, "artifact");
+  try {
+    fs.writeFileSync(sourceFile, bytes);
+    if (typeof artifactWriter === "function") {
+      await artifactWriter({ sourceFile, outputFile, candidate, sourceBytes: bytes });
+    } else if (candidate.mediaType === "video") {
+      const probe = spawnSync(ffprobe, ["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", sourceFile], { encoding: "utf8", timeout: 60000 });
+      if (probe.status !== 0) throw new Error("recipe_rematerialization_probe_failed");
+      const duration = Math.max(0.01, Number(probe.stdout.trim()) || 0.01);
+      const fps = Math.min(1, 6 / duration);
+      const result = spawnSync(ffmpeg, ["-y", "-i", sourceFile, "-vf", `fps=${fps},scale=320:-2,tile=6x1:padding=4:margin=4`, "-frames:v", "1", outputFile], { encoding: "utf8", timeout: 300000 });
+      if (result.status !== 0) throw new Error("recipe_rematerialization_strip_failed");
+    } else if (candidate.mediaType === "audio") {
+      const result = spawnSync(ffmpeg, ["-y", "-i", sourceFile, "-filter_complex", "aformat=channel_layouts=mono,showwavespic=s=1200x240:colors=0xC6A15B", "-frames:v", "1", outputFile], { encoding: "utf8", timeout: 300000 });
+      if (result.status !== 0) throw new Error("recipe_rematerialization_waveform_failed");
+    } else {
+      fs.copyFileSync(sourceFile, outputFile);
+    }
+    const actualArtifactSha = crypto.createHash("sha256").update(fs.readFileSync(outputFile)).digest("hex");
+    if (actualArtifactSha !== expectedArtifactSha) throw new Error(`recipe_rematerialization_artifact_hash_mismatch: expected ${expectedArtifactSha}, got ${actualArtifactSha}`);
+    const committed = `${absolute}.${process.pid}.tmp`;
+    fs.copyFileSync(outputFile, committed);
+    fs.renameSync(committed, absolute);
+    return { ok: true, status: "present", artifactSha256: actualArtifactSha, sourceSha256: sourceSha, path: relative };
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
+async function rematerializeRecipeArtifacts(name) {
+  const record = sheet.items?.[name];
+  const activeIds = new Set(Array.isArray(shortlistByName[name]) ? shortlistByName[name] : (record?.candidates || []).map(candidate => candidate.id));
+  for (const candidate of (record?.candidates || []).filter(row => activeIds.has(row.id))) {
+    const status = artifactStatusFor(candidate);
+    if (status.status !== "evicted-with-recipe") continue;
+    try { await rematerializeRecipeArtifact({ root: ROOT, candidate }); }
+    catch (error) {
+      recipeMaterializationFailures.add(candidate);
+      candidate.reviewSkipped = String(error.message || error).slice(0, 300);
+    }
+  }
+}
+
+export const hasArtifact = (c) => {
+  if (!c || recipeMaterializationFailures.has(c)) return false;
+  return artifactStatusFor(c).ok === true;
 };
 
 // Every genuinely reviewable candidate for a named item, in shortlist order. FIX (2026-07-29,
@@ -2674,6 +2786,11 @@ async function comparativeAttempts(name, record, candidates) {
 // clears review.mjs's floor (or the best-scoring one overall, if none does -- an honest miss).
 // rejected[] is now built from candidates this tool actually opened and scored, not fabricated.
 async function scoreBeatInternal(name, onlyIds = null) {
+  // S14 may have evicted review bytes while retaining a hash-bound source recipe. Rehydrate that
+  // exact artifact before candidate classification; an already-recorded verdict remains eligible
+  // for the checkpoint path below and therefore is never re-reviewed merely because bytes were
+  // temporarily evicted.
+  await rematerializeRecipeArtifacts(name);
   const resolved = reviewableCandidates(name, onlyIds);
   if (resolved.error) return { ok: false, name, error: resolved.error };
   const { record, candidates, skipped, ineligible, ineligibleReason } = resolved;

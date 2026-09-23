@@ -41,6 +41,8 @@ import {
 } from "./lib/editorial_scenes.mjs";
 import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
 import { hasTreatmentPlannerSignals, planTreatment } from "./lib/treatment_planner.mjs";
+import { GeodataError } from "./lib/geodata_adapters.mjs";
+import { prepareGeodataForBeat } from "./lib/geodata_acquisition.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
@@ -136,10 +138,34 @@ function plannerInputFor(item, allocation, manifestEntry) {
   return hasTreatmentPlannerSignals(signalSource) || Object.keys(source).length ? candidate : null;
 }
 
-function applyPlannedTreatment(media, item, allocation, manifestEntry) {
+async function applyPlannedTreatment(media, item, allocation, manifestEntry) {
   if (!treatmentRegistry) return null;
-  const input = plannerInputFor(item, allocation, manifestEntry);
+  let input = plannerInputFor(item, allocation, manifestEntry);
   if (!input) return null;
+  const mapIntent = ["map-locator", "map-route", "map-choropleth", "globe-corridor"].includes(String(input.treatmentId || input.desiredTreatment || input.mapKind || ""))
+    || Boolean(input.geodataBinding || input.geodata || input.tileBundle)
+    || [input.coordinates, input.places, input.locations, input.geoPoints, input.regions, input.s06EvidenceRows].some(value => Array.isArray(value) && value.length);
+  if (mapIntent) {
+    try {
+      input = await prepareGeodataForBeat({
+        root: ROOT,
+        episode: census.episode,
+        allocationId: allocation.allocationId,
+        input,
+        assetDir: `assets/${census.episode}/maps`,
+      });
+      media.geodataBinding = structuredClone(input.geodataBinding);
+      media.geodataPlaces = structuredClone(input.places || []);
+      media.geodataCoordinates = structuredClone(input.coordinates || []);
+    } catch (error) {
+      if (!(error instanceof GeodataError)) throw error;
+      if (error.code !== "geodata_ambiguous") throw error;
+      // Do not widen or guess a place. The planner sees no geodata binding and therefore marks
+      // every map rung ineligible; the next truthful ladder rung remains selectable.
+      media.geodataError = { code: error.code, message: error.message, details: error.details || {} };
+      input = { ...input, geodataBinding: null, geodata: null, tileBundle: null };
+    }
+  }
   const result = planTreatment(input, {
     registry: treatmentRegistry,
     strategy: plannerStrategy(),
@@ -292,7 +318,8 @@ function fitPacing(span, naturalClass) {
 const allocations = [...census.allocations].sort((a, b) => a.timelineStartSec - b.timelineStartSec);
 const plannerHistory = [];
 
-const beats = allocations.map((allocation, index) => {
+const beats = [];
+for (const [index, allocation] of allocations.entries()) {
   const item = planByName.get(allocation.terminalItem);
   if (typeof allocation.scriptBeatId !== "string" || !allocation.scriptBeatId || item?.scriptBeatId !== allocation.scriptBeatId)
     throw new Error(`storyboard draft lineage missing or drifted for allocation ${allocation.allocationId} — refuse to infer from opaque storyboard beat id`);
@@ -355,11 +382,11 @@ const beats = allocations.map((allocation, index) => {
     }
   }
 
-  applyPlannedTreatment(media, item, allocation, manifestEntry);
+  await applyPlannedTreatment(media, item, allocation, manifestEntry);
 
   const pacing = fitPacing(span, allocation.productionClass);
 
-  return {
+  beats.push({
     id: allocation.beatId,
     scriptBeatId: allocation.scriptBeatId,
     cue,
@@ -379,8 +406,8 @@ const beats = allocations.map((allocation, index) => {
     transition: transitionDefault,
     _pacing: pacing,
     _productionClass: allocation.productionClass,
-  };
-});
+  });
+}
 
 // Hero-moment cadence: 1-4 per 5-minute window (intel.timeline.heroMomentsPerFiveMinutes).
 const durationSec = census.durationSec;
