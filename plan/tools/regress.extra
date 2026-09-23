@@ -1,5 +1,7 @@
+test_ambience_generation
 test_audio_sound_design
 test_channel_projects
+test_delivery_integrity_audio_qa
 test_disk_budget_lifetime
 test_geodata
 test_llm_cost

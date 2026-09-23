@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import {createAi33Client} from "./lib/ai33_client.mjs";
+import {createAi33MusicClient} from "./lib/ai33_music_client.mjs";
 import {readJson, writeJson, safeName, timestamp, sha256File} from "./lib/files.mjs";
 import {requireProductionReady} from "./lib/production_ready.mjs";
 import {validateMusicPlan} from "./validate_music_plan.mjs";
@@ -171,19 +171,17 @@ if (!applying) {
   flush();
 
   const pendingRequests = manifest.candidates.reduce((total, group) => total + requested - group.completedRequestIndexes.length, 0);
-  const client = pendingRequests ? createAi33Client(ROOT) : null;
+  const client = pendingRequests ? createAi33MusicClient(ROOT) : null;
   for (const cue of generatedCues) {
     const prompt = cuePrompt(cue);
     const group = manifest.candidates.find(item => item.cueId === cue.id);
     for (let index = 1; index <= requested; index += 1) {
       if (group.completedRequestIndexes.includes(index)) continue;
       group.candidates = group.candidates.filter(row => Number(row.requestIndex) !== index);
-      const created = await client.postJson("/v1s/task/music-generation", {create_mode: "simple", gpt_description_prompt: prompt, make_instrumental: true});
-      const complete = await client.poll(created, {timeoutMs: 45 * 60 * 1000});
-      const urls = client.outputUrls(complete.task);
-      if (!urls.length) throw new Error(`Music task ${complete.taskId} completed without audio URL`);
-      const generatedAt = complete.task?.generatedAt || complete.task?.createdAt || complete.task?.created_at || null;
-      const model = complete.task?.model || complete.task?.modelId || complete.task?.model_id || null;
+      const complete = await client.generateInstrumental({prompt, timeoutMs: 45 * 60 * 1000});
+      const urls = complete.urls;
+      const generatedAt = complete.generatedAt || null;
+      const model = complete.model || null;
       const generationProvenanceReason = [
         !model ? "AI33 music task response did not expose a model identity" : null,
         !generatedAt ? "AI33 music task response did not expose generatedAt" : null

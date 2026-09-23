@@ -14,7 +14,7 @@ assert.equal(chooseAmbienceRole({ location: "deep sea trench" }), "ocean-deep-se
 assert.equal(chooseAmbienceRole({ location: "steam factory" }), "machinery-industrial");
 const bed = planAmbienceBed({ id: "scene-a", startSec: 0, durationSec: 4, location: "river valley" });
 assert.equal(bed.role, "river");
-assert.deepEqual(bed.sourceChain, ["approved-channel-kit", "installed-dependency-pixabay", "openverse-audio-cc0-pdm", "freesound-cc0", "ai33-reviewed-generated"]);
+assert.deepEqual(bed.sourceChain, ["ai33-reviewed-generated", "approved-channel-kit", "installed-dependency-pixabay", "openverse-audio-cc0-pdm", "freesound-cc0"]);
 assert(bed.levelDb >= -32 && bed.levelDb <= -28);
 assert.equal(planAmbienceBeds([{ id: "a", durationSec: 2 }, { id: "b", durationSec: 2 }]).beds.length, 2);
 
@@ -25,7 +25,7 @@ const openverse = await searchOpenverseAudio("deep sea", {
 assert.equal(requested.pathname, "/v1/audio/");
 assert.equal(requested.searchParams.get("license"), "cc0,pdm");
 assert.deepEqual(openverse.results.map(row => row.license), ["cc0"]);
-const source = await resolveAmbienceSource(bed, { channelKit: async () => null, openverse: async () => ({ providerId: "x", license: "cc0", sha256: "a".repeat(64) }) });
+const source = await resolveAmbienceSource(bed, { generated: async () => null, channelKit: async () => null, openverse: async () => ({ providerId: "x", license: "cc0", sha256: "a".repeat(64), approved: true }) });
 assert.equal(source.source, "openverse-audio-cc0-pdm");
 
 assert.equal(transitionCueRule({ type: "slice-glitch" }).assetRole, "glitch-whoosh");

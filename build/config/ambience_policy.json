@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "maxGenerationsPerRole": 2,
+  "maxGenerationsPerEpisode": 8,
+  "lifetime": "transient-candidate",
+  "reviewTask": "music-review",
+  "reviewerRole": "independent-ambience-critic",
+  "commercialUseNote": "verify AI33/Suno commercial terms on the user's account"
+}

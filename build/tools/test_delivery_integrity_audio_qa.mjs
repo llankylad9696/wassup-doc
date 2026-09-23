@@ -1,0 +1,38 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { DELIVERY_FILES, binding, sha256File, validateDeliveryInputs } from "./lib/delivery_integrity.mjs";
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "delivery-audio-qa-"));
+const ep = ["EP", "904"].join("");
+const write = (relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof value === "string" ? value : JSON.stringify(value)); return file; };
+write("production/EXECUTION_MAP.json", "{\"stages\":[]}");
+write(`videos/${ep}/${ep}_FINAL.mp4`, "final");
+write(`videos/${ep}/chapters/ch01.mp4`, "chapter");
+write(DELIVERY_FILES.summary, "## SLICE — PASS\n## AUDIT — PASS\n## RENDER — PASS\n## VISUALQA — PASS\n## CONCAT — PASS\n## YTMETA — PASS\n");
+write(DELIVERY_FILES.identity, { episode: ep, stage: "S25", stageRunnerName: "outer-supervisor-guarded-assembly", assemblyRunId: "run", classification: "fresh-final-pass", runSummary: binding(root, DELIVERY_FILES.summary) });
+write(`build/semantic_qa/${ep}/review_sheet.json`, { episode: ep, producerRunId: "producer", sourceHashes: {}, frames: [] });
+write(DELIVERY_FILES.semantic, { episode: ep, reviewSheetSha256: sha256File(root, `build/semantic_qa/${ep}/review_sheet.json`), reviewerRunId: "reviewer", verdicts: [] });
+write(DELIVERY_FILES.visual, { episode: ep, status: "PASS", semanticEvidence: { passSha256: sha256File(root, DELIVERY_FILES.semantic) }, renderHashes: [{ file: `videos/${ep}/chapters/ch01.mp4`, sha256: sha256File(root, `videos/${ep}/chapters/ch01.mp4`) }] });
+write("assets/audio/music/music_manifest.json", { schemaVersion: 2, episode: ep, cues: [] });
+write("assets/audio/sfx/generated_sfx_manifest.json", { schemaVersion: 2, episode: ep, cues: [] });
+const finalSha = sha256File(root, `videos/${ep}/${ep}_FINAL.mp4`), musicSha = sha256File(root, "assets/audio/music/music_manifest.json"), sfxSha = sha256File(root, "assets/audio/sfx/generated_sfx_manifest.json");
+const audioQa = write("build/audio_qa.json", { integratedLufs: -14, truePeakDbtp: -1.1, clipping: false });
+const mix = write(`build/audio_mix_${ep}.json`, { schemaVersion: 1, episode: ep, outputSha256: finalSha, musicManifest: "assets/audio/music/music_manifest.json", musicManifestSha256: musicSha, sfxManifest: "assets/audio/sfx/generated_sfx_manifest.json", sfxManifestSha256: sfxSha, audioQa: { path: "build/audio_qa.json", sha256: sha256File(root, "build/audio_qa.json") }, files: [] });
+write(DELIVERY_FILES.media, { episode: ep, final: `videos/${ep}/${ep}_FINAL.mp4`, finalSha256: finalSha, audio: { mixAttestation: `build/audio_mix_${ep}.json`, mixAttestationSha256: sha256File(root, `build/audio_mix_${ep}.json`), musicManifest: "assets/audio/music/music_manifest.json", musicManifestSha256: musicSha, sfxManifest: "assets/audio/sfx/generated_sfx_manifest.json", sfxManifestSha256: sfxSha } });
+write(DELIVERY_FILES.metadata, { episode: ep, finalSha256: finalSha, transcriptSha256: "a", youtubeSha256: "b", srtSha256: "c" });
+write(DELIVERY_FILES.route, { episode: ep, assemblyRunId: "run", runSummary: binding(root, DELIVERY_FILES.summary), runSummaryIdentity: binding(root, DELIVERY_FILES.identity), classification: "fresh-final-pass", next: "S28" });
+assert.doesNotThrow(() => validateDeliveryInputs(root, ep));
+fs.writeFileSync(audioQa, JSON.stringify({ integratedLufs: -9, truePeakDbtp: -1, clipping: false }));
+const refreshedMix = JSON.parse(fs.readFileSync(mix, "utf8"));
+refreshedMix.audioQa.sha256 = sha256File(root, "build/audio_qa.json");
+fs.writeFileSync(mix, JSON.stringify(refreshedMix));
+const refreshedMedia = JSON.parse(fs.readFileSync(path.join(root, DELIVERY_FILES.media), "utf8"));
+refreshedMedia.audio.mixAttestationSha256 = sha256File(root, `build/audio_mix_${ep}.json`);
+fs.writeFileSync(path.join(root, DELIVERY_FILES.media), JSON.stringify(refreshedMedia));
+assert.throws(() => validateDeliveryInputs(root, ep), error => error.code === "audio-qa-loudness");
+fs.rmSync(root, { recursive: true, force: true });
+console.log("test_delivery_integrity_audio_qa: PASS");

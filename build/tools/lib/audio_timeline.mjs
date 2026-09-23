@@ -126,9 +126,16 @@ export function validateAmbienceBeds({root, episode = null, manifestFile, expect
     if (row.status === "intentional-silence") { cues.push({ ...row, startSec: start, endSec: end, mode: "silence" }); prior = Math.max(prior, end); continue; }
     const file = inside(root, row.file, `ambience row ${index + 1}.file`);
     if (!fs.existsSync(file) || !fs.statSync(file).isFile() || !SHA256_RE.test(String(row.fileSha256 || row.sha256 || "")) || sha256File(file) !== String(row.fileSha256 || row.sha256)) fail(`ambience row ${index + 1} bytes changed after review`);
+    if (row.source === "ai33-reviewed-generated") {
+      if (row.status !== "selected-reviewed") fail(`ambience row ${index + 1} generated bed is not selected-reviewed`);
+      const provenance = row.provenance || {};
+      if (provenance.provider !== "ai33" || provenance.service !== "suno" || !provenance.model || !provenance.requestId || !SHA256_RE.test(String(provenance.promptSha256 || "")) || provenance.rights?.basis !== "generated") fail(`ambience row ${index + 1} generated provenance is incomplete`);
+      const review = row.review || {}, checks = review.checks || review;
+      if (!review.reviewerRunId || review.reviewerRunId === review.producerRunId || ["noVocalsOrLyrics", "noRecognizableMelody", "steadyUnderNarration", "noAbruptTransients", "loopSeamPass"].some(key => checks[key] !== true)) fail(`ambience row ${index + 1} lacks an independent clean audio review`);
+    } else if (row.status !== "selected-fallback" && row.status !== "intentional-silence") fail(`ambience row ${index + 1} has an unapproved source status`);
     const levelDb = Number(row.levelDb ?? row.mix?.levelDb ?? -30);
     if (!Number.isFinite(levelDb) || levelDb < -40 || levelDb > -20) fail(`ambience row ${index + 1} level must remain under narration`);
-    files.push({ cueId: row.id || `ambience-${index + 1}`, path: file, relative: path.relative(root, file).replaceAll("\\", "/"), sha256: String(row.fileSha256 || row.sha256) });
+    files.push({ cueId: row.id || `ambience-${index + 1}`, path: file, relative: path.relative(root, file).replaceAll("\\", "/"), sha256: String(row.fileSha256 || row.sha256), source: row.source || null });
     cues.push({ ...row, startSec: start, endSec: end, levelDb, inputIndex: files.length + 0 });
     prior = Math.max(prior, end);
   }
