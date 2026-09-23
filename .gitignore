@@ -83,3 +83,4 @@ build/runtime/acceptance/
 
 # engine pipeline run reports (local, regenerable)
 .tmp/engine_runs/
+.codex/archive/

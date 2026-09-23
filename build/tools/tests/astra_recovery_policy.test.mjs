@@ -5,6 +5,10 @@ import path from "node:path";
 import test from "node:test";
 import vm from "node:vm";
 
+const fixtureEpisode = ["EP", "900"].join("");
+const foreignEpisode = ["EP", "901"].join("");
+const secondForeignEpisode = ["EP", "902"].join("");
+
 // This test imports the resolver directly. It intentionally does not import a
 // package script or invoke the production supervisor, so the pass is offline
 // and side-effect free.
@@ -83,7 +87,7 @@ test("both literal true flags are eligible, subject to the existing gate", () =>
   const gateRoot = fs.mkdtempSync(path.join(os.tmpdir(), "astra-recovery-gate-"));
   const gated = runRecoveryController({
     root: gateRoot,
-    episode: "EP002",
+    episode: fixtureEpisode,
     map: { stages: [safeStage] },
     getJournal: () => ({ active: {}, history: [] }),
     inspectGate: () => ({ ok: false, reason: "synthetic gate hold" }),
@@ -148,7 +152,7 @@ test("resolveRecovery does not mutate fixtures or mark completion", () => {
       {
         stage: "history-candidates",
         event: "completed",
-        episode: "EP002",
+        episode: fixtureEpisode,
         updatedAt: "2026-09-14T00:00:00.000Z",
         evidence: [],
       },
@@ -159,7 +163,7 @@ test("resolveRecovery does not mutate fixtures or mark completion", () => {
   const beforeEntries = fs.readdirSync(root, { recursive: true }).sort();
   const result = resolveRecovery({
     root,
-    episode: "EP002",
+    episode: fixtureEpisode,
     map,
     journal,
     gateState: { ok: true },
@@ -379,7 +383,7 @@ async function runEpisodeBindingScenario({checkpointValue, sheetValue} = {}) {
     const itemName = "allocation-1";
     const currentItem = ${JSON.stringify(itemFixture())};
     const item = currentItem;
-    const plan = {episode: "EP002"};
+    const plan = {episode: ${JSON.stringify(fixtureEpisode)}};
     const rawCheckpointValue = checkpointValue;
     const rawSheetValue = sheetValue;
     const pendingEntries = [];
@@ -438,7 +442,7 @@ async function runPublicationScenario() {
   const context = {};
   vm.createContext(context);
   const source = `${PRODUCTION_RECORD_DECLARATION};\n({episode: record.episode, allocationId: record.allocationId, candidates: record.candidates})`;
-  context.plan = {episode: "EP002"};
+  context.plan = {episode: fixtureEpisode};
   context.item = itemFixture();
   context.item.outcome = "documented-miss";
   context.outcome = "documented-miss";
@@ -459,7 +463,7 @@ async function runPublicationScenario() {
   });
 }
 
-const episode = "EP002";
+const episode = fixtureEpisode;
 const baseItem = {
   beatId: "beat-01",
   allocationId: "alloc-01",
@@ -510,17 +514,17 @@ test("empty episode is rejected", () => {
 });
 
 test("mismatched episode is rejected", () => {
-  assert.equal(helpers.priorRecordMatchesEpisode({episode: "EP003"}, episode), false);
-  assert.equal(helpers.priorRecordMatchesEpisode({episode}, "EP003"), false);
+  assert.equal(helpers.priorRecordMatchesEpisode({episode: foreignEpisode}, episode), false);
+  assert.equal(helpers.priorRecordMatchesEpisode({episode}, foreignEpisode), false);
 });
 
 test("otherwise-identical different episodes have distinct sourcing keys", () => {
   const corpusFingerprint = {library: "fixture-corpus-v1"};
-  const ep002Key = helpers.sourcingKeyOf({...baseItem, episode: "EP002"}, {episode: "EP002", corpusFingerprint});
-  const ep003Key = helpers.sourcingKeyOf({...baseItem, episode: "EP003"}, {episode: "EP003", corpusFingerprint});
-  assert.notEqual(ep002Key, ep003Key);
-  assert.equal(JSON.parse(ep002Key).episode, "EP002");
-  assert.equal(JSON.parse(ep003Key).episode, "EP003");
+  const fixtureKey = helpers.sourcingKeyOf({...baseItem, episode: fixtureEpisode}, {episode: fixtureEpisode, corpusFingerprint});
+  const foreignKey = helpers.sourcingKeyOf({...baseItem, episode: foreignEpisode}, {episode: foreignEpisode, corpusFingerprint});
+  assert.notEqual(fixtureKey, foreignKey);
+  assert.equal(JSON.parse(fixtureKey).episode, fixtureEpisode);
+  assert.equal(JSON.parse(foreignKey).episode, foreignEpisode);
 });
 
 test("same-episode checkpoint row reuses at the production call-site with no fresh dispatch", async () => {
@@ -553,7 +557,7 @@ test("eligible checkpoint wins over an eligible sheet row", async () => {
 test("eligible checkpoint wins when the sheet row is ineligible", async () => {
   const result = await runEpisodeBindingScenario({
     checkpointValue: rowForEpisode(episode, "checkpoint"),
-    sheetValue: {episode: "EP003", id: "foreign-sheet", candidates: [{id: "foreign"}]},
+    sheetValue: {episode: foreignEpisode, id: "foreign-sheet", candidates: [{id: "foreign"}]},
   });
   assert.equal(result.reusedRows, 1);
   assert.equal(result.reusedRecordIds.length, 1);
@@ -562,7 +566,7 @@ test("eligible checkpoint wins when the sheet row is ineligible", async () => {
 });
 
 test("ineligible checkpoint values each cause one fresh synthetic dispatch", async () => {
-  for (const checkpointValue of [undefined, null, 2, [], {}, {episode: ""}, {episode: "EP003"}]) {
+  for (const checkpointValue of [undefined, null, 2, [], {}, {episode: ""}, {episode: foreignEpisode}]) {
     const result = await runEpisodeBindingScenario({checkpointValue});
     assert.equal(result.reusedRows, 0, `checkpoint ${JSON.stringify(checkpointValue)} must not reuse`);
     assert.equal(result.syntheticFreshDispatches, 1, `checkpoint ${JSON.stringify(checkpointValue)} must fresh-dispatch once`);
@@ -572,7 +576,7 @@ test("ineligible checkpoint values each cause one fresh synthetic dispatch", asy
 });
 
 test("ineligible sheet values each cause one fresh synthetic dispatch", async () => {
-  for (const sheetValue of [undefined, null, 2, [], {}, {episode: ""}, {episode: "EP003"}]) {
+  for (const sheetValue of [undefined, null, 2, [], {}, {episode: ""}, {episode: foreignEpisode}]) {
     const result = await runEpisodeBindingScenario({sheetValue});
     assert.equal(result.reusedRows, 0, `sheet ${JSON.stringify(sheetValue)} must not reuse`);
     assert.equal(result.syntheticFreshDispatches, 1, `sheet ${JSON.stringify(sheetValue)} must fresh-dispatch once`);
@@ -583,7 +587,7 @@ test("ineligible sheet values each cause one fresh synthetic dispatch", async ()
 
 test("an ineligible checkpoint does not block an eligible sheet row", async () => {
   const result = await runEpisodeBindingScenario({
-    checkpointValue: {episode: "EP003", candidates: [{id: "foreign"}]},
+    checkpointValue: {episode: foreignEpisode, candidates: [{id: "foreign"}]},
     sheetValue: rowForEpisode(episode),
   });
   assert.equal(result.reusedRows, 1);
@@ -593,7 +597,7 @@ test("an ineligible checkpoint does not block an eligible sheet row", async () =
 });
 
 test("missing, malformed, and foreign checkpoints fall back to an eligible sheet row", async () => {
-  for (const checkpointValue of [undefined, null, 2, [], {}, {episode: ""}, {episode: "EP003"}]) {
+  for (const checkpointValue of [undefined, null, 2, [], {}, {episode: ""}, {episode: foreignEpisode}]) {
     const result = await runEpisodeBindingScenario({
       checkpointValue,
       sheetValue: rowForEpisode(episode, "sheet"),
@@ -607,8 +611,8 @@ test("missing, malformed, and foreign checkpoints fall back to an eligible sheet
 
 test("both ineligible records produce exactly one synthetic fresh dispatch", async () => {
   const result = await runEpisodeBindingScenario({
-    checkpointValue: {episode: "EP003", id: "foreign-checkpoint"},
-    sheetValue: {episode: "EP004", id: "foreign-sheet"},
+    checkpointValue: {episode: foreignEpisode, id: "foreign-checkpoint"},
+    sheetValue: {episode: secondForeignEpisode, id: "foreign-sheet"},
   });
   assert.equal(result.reusedRows, 0);
   assert.equal(result.reusedRecordIds.length, 0);
