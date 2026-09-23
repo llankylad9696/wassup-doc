@@ -80,7 +80,11 @@ const reportTargets = [
 for (const target of reportTargets) {
   let tracked = "";
   try { tracked = execFileSync("git", ["ls-files", "--error-unmatch", "--", target], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch (error) { assert.equal(error.status, 1); }
-  assert.equal(tracked.trim(), "", `${target} must be new/untracked`);
+  assert.notEqual(tracked.trim(), "", `${target} must be tracked at HEAD`);
+  if (target !== "engine/tests/test_w07_a_resume_intake.mjs") {
+    try { execFileSync("git", ["diff", "--quiet", "HEAD", "--", target], { cwd: root, stdio: "ignore" }); }
+    catch { assert.fail(`${target} worktree content must equal HEAD`); }
+  }
 }
 
 const sha = (relative) => createHash("sha256").update(fs.readFileSync(path.join(root, relative))).digest("hex");

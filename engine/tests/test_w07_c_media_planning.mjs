@@ -96,7 +96,11 @@ for (const relative of relativeFiles) {
   execFileSync(process.execPath, ["--check", relative], { cwd: root, stdio: "pipe" });
   let tracked = "";
   try { tracked = execFileSync("git", ["ls-files", "--error-unmatch", "--", relative], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch (error) { assert.equal(error.status, 1); }
-  assert.equal(tracked.trim(), "", `${relative} must be new/untracked`);
+  assert.notEqual(tracked.trim(), "", `${relative} must be tracked at HEAD`);
+  if (relative !== "engine/tests/test_w07_c_media_planning.mjs") {
+    try { execFileSync("git", ["diff", "--quiet", "HEAD", "--", relative], { cwd: root, stdio: "ignore" }); }
+    catch { assert.fail(`${relative} worktree content must equal HEAD`); }
+  }
 }
 
 console.log(JSON.stringify({ status: "passed", stageIds: ["S08", "S09", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18"], deterministic: true, exactHead, exactHeadSource, noEgress: true, tests: { providerPreflight: "passed", mediaPlan: "passed", ownedLibrary: "passed", candidates: "passed", shortlist: "passed", reviewArtifacts: "passed", mediaReview: "passed", applySelections: "passed", generatedResiduals: "passed", mediaCensus: "passed", syntax: "passed" }, newFilesOnly: true }));

@@ -64,7 +64,11 @@ for (const relative of relativeFiles) {
   execFileSync(process.execPath, ["--check", relative], { cwd: root, stdio: "pipe" });
   let tracked = "";
   try { tracked = execFileSync("git", ["ls-files", "--error-unmatch", "--", relative], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch (error) { assert.equal(error.status, 1); }
-  assert.equal(tracked.trim(), "", `${relative} must remain new/untracked`);
+  assert.notEqual(tracked.trim(), "", `${relative} must be tracked at HEAD`);
+  if (relative !== "engine/tests/test_w07_d_storyboard_audio_bridge.mjs") {
+    try { execFileSync("git", ["diff", "--quiet", "HEAD", "--", relative], { cwd: root, stdio: "ignore" }); }
+    catch { assert.fail(`${relative} worktree content must equal HEAD`); }
+  }
 }
 
 console.log(JSON.stringify({ status: "passed", stageIds: ["S19", "S20", "S21", "S22"], deterministic: true, exactHead, exactHeadSource, noEgress: true, tests: { music: "passed", sfx: "passed", storyboard: "passed", bridge: "passed", syntax: "passed" }, newFilesOnly: true }));
