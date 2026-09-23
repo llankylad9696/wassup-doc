@@ -27,12 +27,21 @@ const first = trackSubject({ video, startTime: 0, endTime: 2, bbox, fps: 15, cac
 assert.equal(first.cacheHit, false);
 assert.ok(first.keyframes.length >= 29 && first.keyframes.length <= 31);
 assert.ok(first.keyframes.every(row => row.x >= 0 && row.x <= 1 && row.y >= 0 && row.y <= 1));
+assert.equal(first.keyframes[0].frameIndex, 0);
+assert.ok(first.keyframes.every((row, index) => row.frameIndex === Math.round(index * 2)), "composition samples must bind to source frame indices");
+assert.equal(first.smoothing, "centred-savitzky-golay; offline zero-phase");
+assert.ok(first.keyframes.every(row => Array.isArray(row.rawBoxPx) && Array.isArray(row.smoothedBoxPx)));
 const expectedAtEnd = (20 + 80 * 1.9) / 320;
 assert.ok(Math.abs(first.keyframes.at(-1).x - expectedAtEnd) < 0.12, `tracker x=${first.keyframes.at(-1).x}, expected=${expectedAtEnd}`);
 
 const second = trackSubject({ video, startTime: 0, endTime: 2, bbox, fps: 15, cacheDir: cache });
 assert.equal(second.cacheHit, true, "second identical request must hit cache");
 assert.equal(first.cacheKey, second.cacheKey);
+
+const rawMotion = first.keyframes.map(row => row.rawBoxPx[0]);
+const smoothedMotion = first.keyframes.map(row => row.smoothedBoxPx[0]);
+assert.deepEqual(smoothedMotion, first.keyframes.map(row => row.smoothedBoxPx[0]), "zero-phase smoothing must be deterministic");
+assert.ok(Math.abs(smoothedMotion[1] - rawMotion[1]) < 20, "centred smoothing must not introduce causal one-frame lag");
 
 assert.throws(() => trackSubject({ video, startTime: 0, endTime: 3, bbox, fps: 15, cacheDir: cache }), error => {
   assert.ok(error instanceof SubjectTrackingError);

@@ -8,6 +8,7 @@ const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT = path.resolve(MODULE_DIR, "..", "track_subject.py");
 const DEFAULT_CACHE_RELATIVE = path.join("build", "runtime", "media-cache", "subject-tracking");
 const PYTHON_MISSING = "PYTHON_OPENCV_MISSING";
+const TRACKING_ALGORITHM = "w25-zero-phase-v2";
 
 export class SubjectTrackingError extends Error {
   constructor(code, message, details = {}) {
@@ -55,7 +56,7 @@ function normalizeFps(fps) {
 }
 
 export function cacheKey({ videoSha256, startTime, endTime, bbox, fps }) {
-  const identity = JSON.stringify({ videoSha256, startTime, endTime, bbox, fps });
+  const identity = JSON.stringify({ algorithm: TRACKING_ALGORITHM, videoSha256, startTime, endTime, bbox, fps });
   return crypto.createHash("sha256").update(identity).digest("hex");
 }
 
@@ -65,7 +66,7 @@ function jsonFile(file) {
 }
 
 function validResult(value) {
-  if (!value || value.ok !== true || !Array.isArray(value.keyframes) || !value.keyframes.length || !value.provenance?.interpreter || !value.provenance?.opencv) return false;
+  if (!value || value.ok !== true || value.schemaVersion < 2 || value.algorithm !== TRACKING_ALGORITHM || !Array.isArray(value.keyframes) || !value.keyframes.length || !value.provenance?.interpreter || !value.provenance?.opencv) return false;
   return value.keyframes.every(row => ["t", "x", "y", "w", "h", "confidence"].every(key => finite(Number(row[key]))));
 }
 
