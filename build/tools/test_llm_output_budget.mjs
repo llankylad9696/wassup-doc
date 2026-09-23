@@ -27,6 +27,16 @@ const valid = validateLlmCompletion({response: {id: "r1", text: "answer", finish
 assert.equal(valid.ok, true);
 assert.equal(valid.finishReason, "stop");
 assert.equal(valid.requestId, "r1");
+const completeUsageOverage = validateLlmCompletion({
+  response: {id: "r-over", text: "complete answer", finishReason: "stop", usage: {completion_tokens: 205}},
+  budget: admitted.budget,
+});
+assert.equal(completeUsageOverage.ok, true, "a complete response is inspected before usage-overage classification");
+assert.equal(completeUsageOverage.telemetry.usage.completionTokens, 205);
+assert.equal(completeUsageOverage.telemetry.completionStatus, "complete_with_usage_overage");
+assert.equal(completeUsageOverage.telemetry.usageOverage, true);
+assert.equal(completeUsageOverage.telemetry.requestedOutputTokens, admitted.budget.requestedOutputTokens);
+assert.equal(completeUsageOverage.telemetry.returnedCompletionTokens, 205);
 for (const [response, expected] of [
   [{text: "answer"}, "missing-termination"],
   [{text: "partial", finishReason: "length"}, "truncated-completion"],

@@ -1,5 +1,4 @@
 # AGENTS.md — universal agent contract
-
 This file binds every production agent (Claude Code, OpenAI Codex CLI, or another approved agent) to the same engine, evidence and change-control rules. Channel/project deltas belong in `CLAUDE.md` / approved profiles; they do not fork the universal production engine.
 
 ## 1. Current normal-production contract
@@ -216,10 +215,41 @@ Until then, report the exact current boundary and next action rather than claimi
 
 ## Build-1 authority and continuity amendment
 
-Within this Build-1 workflow, GPT Astra is the sole architecture, engineering, orchestration, policy, and consequential-decision authority. Codex is only an execution/integration host. Local Luna-xhigh lanes execute only bounded Astra work orders; they do not make architecture or policy decisions, expand scope, or authorize consequential actions.
+Within this Build-1 workflow, GPT Astra is the primary architecture, engineering, orchestration, policy, and consequential-decision authority. If Astra is unavailable under the typed fallback conditions below, the authenticated Claude subscription `claude-opus-5-5` route may become the active fallback authority with the same Build-1 decision scope. Astra and Opus are never concurrent authorities. Codex is only an execution/integration host. Local Luna-xhigh lanes execute only bounded work orders from the currently active authority; they do not make architecture or policy decisions, expand scope, or authorize consequential actions.
 
-This role boundary applies at every step, including after compaction, handoff, restart, or agent switching. Before resuming work, the execution host and lanes must reload and preserve this boundary and the latest Astra-approved scope. Missing, ambiguous, or conflicting authority instructions must be escalated to Astra; they are not permission to proceed.
+This role boundary applies at every step, including after compaction, handoff, restart, or agent switching. Before resuming work, the execution host and lanes must reload the active authority mode and its latest approved scope. Opus fallback requires a durable typed Astra-unavailable record, an attested `claude-opus-5-5` response from the authenticated Claude subscription, and explicit fallback-mode telemetry; it must be disabled as soon as an attested Astra response is available. Missing, ambiguous, or conflicting authority instructions remain a hold.
 
-For current Build-1 role attribution only, this amendment supersedes legacy language assigning decision authority to Sol, Codex, or execution lanes. Historical Sol references remain historical; they confer no current decision authority. All existing production rules, restrictions, gates, evidence requirements, and approval prerequisites remain unchanged. Any ambiguity beyond role attribution must be escalated to Astra.
+For current Build-1 role attribution only, this amendment supersedes legacy language assigning decision authority to Sol, Codex, or execution lanes. Historical Sol references remain historical; they confer no current decision authority. All existing production rules, restrictions, gates, evidence requirements, and approval prerequisites remain unchanged. If neither Astra nor the typed Opus fallback is attested, work remains held.
 
 This governance amendment grants no authorization for runtime changes, recovery, providers, network activity, operational CLI execution, or production-state mutation.
+
+### Build-1 Opus fallback mode
+
+Opus fallback may activate only when the host records a fresh, typed Astra-unavailable condition such as a returned-model mismatch, confirmed transport failure, reconciled provider outage, or terminal request-history failure. A catalog listing alone is not unavailability proof. The fallback record must bind the repository root, branch, exact HEAD, delegation ID, failed Astra request/response telemetry, and the fallback request purpose. The Opus response must attest `claude-opus-5-5` through the authenticated Claude subscription/Claude Code route, satisfy the strict-JSON/output-ceiling contract, and name `authorityMode=opus-fallback`. While that mode is active, Opus has the same Build-1 authority capabilities as Astra—architecture, engineering, orchestration, policy, work-order authorization, and the user-authorized full-overhaul scope—subject to the same exact-head, evidence, fail-closed, checkpoint, gate and truthful-completion rules. It is not audit-only. An Opus response without that mode, with missing telemetry, or with any truncation/ceiling exhaustion is non-authoritative and audit-only. When an attested Astra response becomes available, no new Opus orders may be issued and the host must return to Astra mode after reconciling active work.
+
+## Build-1 C0 control-plane foundation
+
+The C0 authority record is a discriminated schema-v2 record bound to the exact
+repository root, `codex/astra` branch, and approved source revision. The only
+writer for C0 state is `build/tools/control_plane_writer.mjs`; it accepts the
+exact C0 allow-list, verifies every preimage hash and live binding, and uses the
+exclusive `C0.pending.json` checkpoint as its transaction lock. Consumers must
+fail closed whenever a pending/inconsistent checkpoint exists or the committed
+checkpoint, authority record, proof, or binding is missing or mismatched.
+
+C0's `control-plane.foundation.v1` capability is limited to the Build-1
+foundation. It does not authorize EP002 mutation, production/provider/network
+activity, destructive cleanup, gate re-pin, scope escalation, or bypass of the
+ canonical writer. Workers execute only the exact order from the active authority
+ (Astra or an attested Opus fallback) and report compact checkpoint/proof evidence
+before receiving another order.
+
+## Build-1 user-authorized full-overhaul scope and worker output contract
+
+The user has explicitly authorized Astra, or the attested Opus fallback when Astra is unavailable, to redesign or replace any project architecture or mechanism required for the finished engine, including gates, validators, AGENTS.md, CLAUDE.md, documentation, folders, setup, adapters, and runtime contracts. This is standing scope for the active Build-1 delegation and does not require repeated user approval. The active authority must still preserve exact-head evidence, fail-closed behavior, durable checkpoints, and truthful completion; Luna workers may not self-expand this scope.
+
+The active authority performs the project-wide read-only diagnosis and decides the complete dependency-aware work order before dispatch. Do not waste wall clock on serial "go read" / "I read" handoffs. Dispatch bounded path-owned Luna/Luna-xhigh work in parallel when independent, with one canonical writer for protected integration. A worker returns one compact completion or typed-blocker report; it does not emit progress chatter or make architecture decisions. No automatic retry follows a blocker or transport failure without a new active-authority decision.
+
+Routing is a hard boundary: `gpt-6-astra` may use the direct Agent.Space Responses authority route, and `claude-opus-5-5` may use the authenticated Claude Code subscription route only while an explicit Opus-fallback mode is active. `gpt-5.6-luna` and Luna-xhigh execution must use the local Codex Router loopback route with the `codex-router` adapter; any Agent.Space Luna dispatch is a routing-policy violation, must be rejected before transport, and must not be counted as worker completion. The project routing contract in `build/config/worker_orchestration.json` and the local adapter guard are authoritative after compaction, restart, handoff, and future active-authority orders.
+
+Every Astra or Opus-authority request and every Luna work order must declare max_output_tokens, reserve at least 35% of that ceiling for the final response, and require strict compact JSON only. The report must include requested and returned model/effort, protocol, authority mode, request and response identifiers when available, exact usage or explicit unavailable status, completion status, changed paths, tests, evidence hashes, unresolved blockers, and the next permitted action. A usage count that is slightly above the requested logical ceiling is an evidence condition, not an automatic quarantine decision: first inspect the complete transport envelope, terminal finish reason, non-empty text, strict JSON/schema validity, identifiers, usage telemetry (or explicit unavailable status), and every required report field. Record the requested-versus-returned counts and classify the result as `complete_with_usage_overage` when those checks pass; the active authority must record its disposition before promotion. Quarantine only actual truncation/ceiling termination, incomplete or empty/no-text output, malformed or schema-invalid output, missing termination, payload-ceiling breach, or unverifiable evidence. These output-ceiling rules apply to every subagent, every provider route, every overnight lane, and every future authority order.

@@ -351,8 +351,37 @@ export function validateLlmCompletion({response, provider = null, model = null, 
     const shape = validateStructuredValue(parsed, contract.schema);
     if (!shape.ok) return fail(shape.reason, "invalid-structured-completion");
   }
-  const telemetry = {...base, completionStatus: "complete", finishReason, failure: null};
-  return {ok: true, text, finishReason, usage: telemetry.usage, requestId: telemetry.requestId, responseId: telemetry.responseId, telemetry};
+  // Usage is evidence to inspect, not a standalone rejection condition.  Providers may report
+  // completion/reasoning accounting that is a few tokens above the caller's logical answer
+  // ceiling even when the transport terminated normally and the payload is complete.  Preserve
+  // both counts so the active authority can disposition the overage without silently treating it
+  // as truncation.  Actual truncation was rejected above from the terminal finish reason.
+  const requestedOutputTokens = Number.isFinite(Number(budget?.requestedOutputTokens))
+    ? Number(budget.requestedOutputTokens)
+    : null;
+  const returnedCompletionTokens = base.usage.completionTokens;
+  const usageOverage = requestedOutputTokens != null
+    && returnedCompletionTokens != null
+    && returnedCompletionTokens > requestedOutputTokens;
+  const completionStatus = usageOverage ? "complete_with_usage_overage" : "complete";
+  const completeTelemetry = {
+    ...base,
+    completionStatus,
+    finishReason,
+    failure: null,
+    usageOverage,
+    requestedOutputTokens,
+    returnedCompletionTokens,
+  };
+  return {
+    ok: true,
+    text,
+    finishReason,
+    usage: completeTelemetry.usage,
+    requestId: completeTelemetry.requestId,
+    responseId: completeTelemetry.responseId,
+    telemetry: completeTelemetry,
+  };
 }
 
 /**

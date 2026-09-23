@@ -30,13 +30,49 @@ const norm = value => String(value || "").replaceAll("\\", "/");
 const sha = file => fs.existsSync(file) ? crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex") : null;
 const atomicJson = (file, value) => { fs.mkdirSync(path.dirname(file), {recursive:true}); const temp=`${file}.${process.pid}.${crypto.randomUUID()}.tmp`; fs.writeFileSync(temp, `${JSON.stringify(value,null,2)}\n`); fs.renameSync(temp,file); };
 
+// Validation children are synchronous by contract, so spawnSync drains both pipes before it
+// returns. Retain only a bounded diagnostic prefix from each pipe while keeping an explicit marker
+// when bytes were discarded. Parsing still uses the complete drained strings so a late summary is
+// not lost merely because diagnostics were noisy.
+export const PROTECTED_VALIDATION_OUTPUT_LIMIT_BYTES = 16_384;
+function retainValidationOutput(value, label, limit = PROTECTED_VALIDATION_OUTPUT_LIMIT_BYTES) {
+  const text = Buffer.isBuffer(value) ? value.toString("utf8") : String(value ?? "");
+  const bytes = Buffer.byteLength(text, "utf8");
+  if (bytes <= limit) return {text, bytes, truncated:false};
+  const marker = `\n[${label} truncated after ${limit} bytes; full child stream was drained]\n`;
+  const room = Math.max(0, limit - Buffer.byteLength(marker, "utf8"));
+  const prefix = Buffer.from(text, "utf8").subarray(0, room).toString("utf8");
+  return {text:prefix + marker, bytes, truncated:true};
+}
+function protectedValidationError(mode, args, result, streams, message) {
+  const error = new Error(message);
+  Object.assign(error, {
+    mode,
+    args:[...args],
+    status:Number.isInteger(result?.status) ? result.status : null,
+    signal:result?.signal || null,
+    timedOut:result?.error?.code === "ETIMEDOUT",
+    spawnError:result?.error?.message || null,
+    stdout:streams.stdout.text,
+    stderr:streams.stderr.text,
+    stdoutBytes:streams.stdout.bytes,
+    stderrBytes:streams.stderr.bytes,
+    stdoutTruncated:streams.stdout.truncated,
+    stderrTruncated:streams.stderr.truncated,
+    failure:true,
+  });
+  return error;
+}
 export function runProtectedValidationSuite({root=process.cwd(),mode,args=[],spawn=spawnSync}={}) {
   const result=spawn(process.execPath,[path.join(root,"build/tools/verify_project_hardening.mjs"),...args],{cwd:root,encoding:"utf8",windowsHide:true,shell:false,env:{...process.env,PRODUCTION_AGENT:"agent",CI:process.env.CI||"1",NODE_NO_WARNINGS:"1"},stdio:["ignore","pipe","pipe"],timeout:900000,killSignal:"SIGTERM"});
-  const output=String(result.stdout||"")+"\n"+String(result.stderr||"");
-  if(result.status!==0) throw new Error("protected "+mode+" validation failed with exit "+String(result.status??"unknown"));
+  const rawStdout = Buffer.isBuffer(result?.stdout) ? result.stdout.toString("utf8") : String(result?.stdout ?? "");
+  const rawStderr = Buffer.isBuffer(result?.stderr) ? result.stderr.toString("utf8") : String(result?.stderr ?? "");
+  const output=rawStdout+"\n"+rawStderr;
+  const streams={stdout:retainValidationOutput(rawStdout,"stdout"),stderr:retainValidationOutput(rawStderr,"stderr")};
+  if(result.status!==0) throw protectedValidationError(mode,args,result,streams,"protected "+mode+" validation failed with exit "+String(result.status??"unknown"));
   const match=output.match(new RegExp("HARDENING_SUMMARY mode="+mode+" executions=(\\d+) passed=(\\d+) failed=(\\d+) timedOut=(\\d+) skippedLive=(\\d+) totalSeconds=([0-9.]+)"));
-  if(!match) throw new Error("protected "+mode+" validation did not emit a machine-readable summary");
-  return {mode,status:"passed",executions:Number(match[1]),passed:Number(match[2]),failed:Number(match[3]),timedOut:Number(match[4]),skippedLive:Number(match[5]),totalSeconds:Number(match[6])};
+  if(!match) throw protectedValidationError(mode,args,result,streams,"protected "+mode+" validation did not emit a machine-readable summary");
+  return {mode,status:"passed",executions:Number(match[1]),passed:Number(match[2]),failed:Number(match[3]),timedOut:Number(match[4]),skippedLive:Number(match[5]),totalSeconds:Number(match[6]),stdout:streams.stdout.text,stderr:streams.stderr.text,stdoutBytes:streams.stdout.bytes,stderrBytes:streams.stderr.bytes,stdoutTruncated:streams.stdout.truncated,stderrTruncated:streams.stderr.truncated};
 }
 
 export function revalidateAndRepinProtectedBaseline({root=process.cwd(),episode,repair,runSuite=runProtectedValidationSuite,spawn=spawnSync}={}) {

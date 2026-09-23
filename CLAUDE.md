@@ -82,6 +82,16 @@ S25 guarded assembly is supervisor-owned. S26 routes the current run. S27 is a r
 
 S28-S30 verify/finalize/close the real current delivery non-destructively. Optional destructive final-acceptance/reset maintenance remains separate and user-only; it is not required before a normal S30 delivery is complete.
 
+## Build-1 C0 control-plane boundary
+
+The C0 foundation is represented by the active schema-v2 authority record in
+`build/runtime/build1_authority.json`. It is exact-head and branch bound, and
+`build/tools/control_plane_writer.mjs` is the exclusive writer for the listed
+control-plane paths. A pending or inconsistent C0 transaction is fail-closed;
+no consumer may infer readiness from a partial write. The C0 capability is not
+production recovery, provider egress, EP002 mutation, gate re-pin, cleanup, or
+any other scope escalation.
+
 ## Gate and delegated-build authority
 
 Never impersonate the user. Normal production verifies the approved protected baseline; it does not reapprove itself.
@@ -101,3 +111,9 @@ A provider cooldown blocks only dependent work; continue unrelated ready work. D
 - Never mark a stage done from prose/chat alone.
 - Fix the producer/source when a gate fails; do not weaken the gate.
 - A green fixture/CI run is not a full real-episode production proof. Use `build/audit/production_readiness_registry.json` for the production-proven boundary.
+
+## Build-1 Astra full-overhaul and output-ceiling contract
+
+The user has explicitly authorized Astra to redesign or replace any architecture, gate, validator, document, agent instruction, folder, setup or mechanism required to finish the engine. Astra is the primary architecture/orchestration authority. If a typed Astra-unavailable record is active, authenticated Claude subscription Opus 5.5 may operate as the single fallback authority with the same Build-1 authority capabilities and bounded full-overhaul scope until Astra returns; Astra and Opus are never concurrent authorities. Luna-xhigh workers execute only the exact bounded order from the active authority and never self-expand scope.
+
+Every Astra/Opus-authority/Luna request declares `max_output_tokens`, reserves at least 35% final-response headroom, and requires strict compact JSON with authority mode, protocol, effort/request/response/usage telemetry, exact changed paths/tests/evidence, blockers and next action. A token-count overage is inspected before classification: if the envelope terminates normally, contains complete non-empty text, passes strict JSON/schema validation, and includes the required telemetry/report fields, record `complete_with_usage_overage` with the requested and returned counts and obtain the active authority's disposition. Do not quarantine solely because usage is a few tokens over the logical request ceiling. Actual truncation/ceiling termination, incomplete/empty/no-text output, malformed/schema-invalid output, missing termination, payload-ceiling breach, or unverifiable evidence remains non-authoritative and is quarantined. The active authority should diagnose once project-wide, dispatch dependency-aware independent lanes in parallel, and receive one compact completion/blocker report rather than serial read-and-report chatter.

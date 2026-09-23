@@ -61,7 +61,13 @@ const runPackage=(script,argv,step,extraEnv={})=>{const result=npmLauncher.run({
   runPackage: ({script,args,step,env:extraEnv}) => runPackage(script,args,step,extraEnv)
 };
 }
+const isLunaModel = model => /(?:^|[-./])gpt-5\.6-luna(?:$|[-./])/i.test(String(model || ""));
+const isAstraModel = model => /(?:^|[-./])gpt-6-astra(?:$|[-./])/i.test(String(model || ""));
 export function createReasoningAdapter({root=process.cwd(),env={...process.env,PRODUCTION_AGENT:"codex-supervisor"},resolveLauncher=resolveCodexLauncher,spawn=spawnSync}={}) { return { run(task) {
+  const modelName=task.model?.model;
+  const localLuna=isLunaModel(modelName);
+  if (isAstraModel(modelName)) return {ok:false,classification:"routing-policy-violation",error:"Astra authority calls must use Agent.Space; the local Codex worker cannot dispatch gpt-6-astra"};
+  if (localLuna && task.model?.adapter && task.model.adapter !== "codex-router") return {ok:false,classification:"routing-policy-violation",error:"gpt-5.6-luna is local-only and must use the codex-router adapter"};
   if (task.model?.adapter === "opencode-go" && task.webSearch !== "live" && task.requiresFileAccess !== true) {
     const runDir=path.join(task.jobDir,"reasoning-runs");fs.mkdirSync(runDir,{recursive:true});
     const taskFile=path.join(runDir,`${task.runId}.task.json`),resultFile=path.join(runDir,`${task.runId}.result.json`);
@@ -87,7 +93,8 @@ export function createReasoningAdapter({root=process.cwd(),env={...process.env,P
   if (!codex.runnable) return {ok:false,classification:"engine-not-ready",error:codex.error};
   const runDir=path.join(task.jobDir,"reasoning-runs");fs.mkdirSync(runDir,{recursive:true});const taskFile=path.join(runDir,`${task.runId}.task.json`),resultFile=path.join(runDir,`${task.runId}.result.json`);fs.writeFileSync(taskFile,`${JSON.stringify(task,null,2)}\n`);
   // Routing is explicit: normal production uses the protected cheap tier, never an inherited default.
-  const child=spawn(codex.executable,[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),"exec","--model",task.model.model,JSON.stringify(task)],{cwd:root,encoding:"utf8",env});
+  const routeOverrides=localLuna?["-c",'model_provider="codex-router"']:[];
+  const child=spawn(codex.executable,[...codex.prefixArgs,...(task.webSearch === "live"?["--search"]:[]),...routeOverrides,"exec","--model",task.model.model,JSON.stringify(task)],{cwd:root,encoding:"utf8",env});
   const launchError=child.status===null&&child.error;const result={ok:child.status===0,classification:launchError?"engine-not-ready":child.status===0?null:"nonretryable",runId:task.runId,exitCode:child.status,launcher:codex.launcher,stdout:child.stdout||"",stderr:child.stderr||"",error:launchError?`Codex launcher failed [${child.error.code||"unknown"}]: ${child.error.message}`:undefined,taskFile:path.relative(root,taskFile).replaceAll("\\","/"),resultFile:path.relative(root,resultFile).replaceAll("\\","/")};fs.writeFileSync(resultFile,`${JSON.stringify(result,null,2)}\n`);return result;
 } }; }
 export function runAutopilotWithPreflight({supervisor, options = {}, authorityResolver = readTerminalRepairAuthority, prepare} = {}) {

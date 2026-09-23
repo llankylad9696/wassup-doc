@@ -20,26 +20,36 @@ npm.cmd run autopilot -- --watch
 
 ## Agent.Space Astra project authority
 
-For Build-1, Agent.Space `gpt-6-astra` is the principal architect, coordinator, and final
-decision-maker. Astra owns project-wide prioritization, consequential architecture decisions,
-work-order allocation, conflict resolution, integration decisions, and readiness judgment. The
-live authority record and current scope are in `docs/ASTRA_DECISION_DEC-ASTRA-001.md`.
+For Build-1, Agent.Space `gpt-6-astra` is the primary architect, coordinator, and final
+decision-maker. If Astra is unavailable under the typed fallback conditions in `AGENTS.md`,
+authenticated Claude subscription `claude-opus-5-5` may become the active fallback authority with the same
+Build-1 authority capabilities and full-overhaul scope. Astra and Opus are never concurrent authorities. The active authority
+mode and scope are durable evidence, not chat state.
 
 The local Codex execution host is configured separately through the existing `codex-router`
 provider as `gpt-5.6-luna` with `xhigh` effort. A fresh Codex session must load and verify those
 defaults; an already-running session must not be assumed to have adopted an edited config. This
-does not change Astra's authority: Astra remains the decision-maker through its verified
-Agent.Space Responses route. Direct route probes accept high, xhigh and max reasoning effort;
+When Astra is available, it remains the decision-maker through its verified Agent.Space Responses
+route. Opus fallback requires a typed Astra-unavailable record and an attested Claude Code subscription
+response before it can authorize work. Direct route probes accept high, xhigh and max reasoning effort;
 ultra is rejected. max is the highest currently accepted effort: use it for consequential
 architecture decisions and xhigh for bounded latency-sensitive decisions. The catalog still
 omits an effort enumeration, so each Astra call must log requested/returned effort, response id,
 status and reasoning-token telemetry and must not silently downgrade.
 
-Codex is the execution and integration host: it performs Astra-authored work orders, preserves
+Codex is the execution and integration host: it performs work orders from the currently active
+attested authority, preserves
 exact revision/evidence, and keeps canonical integration, protected validation, and release
 operations single-writer. Luna/Luna-xhigh lanes are bounded, path-owned workers in isolated
-scope; they may investigate, implement, test, or audit, but they do not replace Astra's final
+scope; they may investigate, implement, test, or audit, but they do not replace the active
 judgment or concurrently write the canonical checkout.
+
+Hard routing invariant: Agent.Space authority calls may use `gpt-6-astra` Responses only. Authenticated
+Claude Code subscription calls may use `claude-opus-5-5` only in the typed Opus-fallback mode. Luna and
+Luna-xhigh execution are local Codex work only, pinned to the loopback `codex-router` adapter; an
+Agent.Space Luna record is a rejected routing-policy violation, not valid worker evidence. The
+checked-in routing contract and local adapter guard must be reloaded after compaction, restart,
+handoff, or agent switching.
 
 ### Compaction continuity contract
 
@@ -157,7 +167,17 @@ review attestations, and the current execution-map transition decide what is com
 
 ## Build-1 authority and next-step amendment
 
-GPT Astra remains the sole Build-1 architecture, engineering, orchestration, policy, and consequential-decision authority. Codex is only the execution/integration host; local Luna-xhigh lanes execute bounded Astra work orders and make no architecture or policy decisions. This boundary must be reloaded and preserved after compaction, handoff, restart, or agent switching. Legacy Sol authority language is superseded only for current role attribution; all existing production rules and approval prerequisites remain in force.
+GPT Astra remains the primary Build-1 architecture, engineering, orchestration, policy, and consequential-decision authority. When the typed Opus-fallback mode is active, authenticated Claude subscription Opus 5.5 has the same Build-1 authority capabilities and full user-authorized overhaul scope until Astra returns; Astra and Opus are never concurrent authorities. Codex is only the execution/integration host; local Luna-xhigh lanes execute bounded orders from the active authority and make no architecture or policy decisions. This boundary must be reloaded and preserved after compaction, handoff, restart, or agent switching. Legacy Sol authority language is superseded only for current role attribution; all existing production rules and approval prerequisites remain in force.
+
+Opus fallback activates only after a fresh typed Astra-unavailable record (for example a returned-model mismatch, terminal transport failure, or reconciled provider outage) binds the repository root, branch, exact HEAD, delegation ID and failed-request telemetry. The fallback response must attest `claude-opus-5-5` through the authenticated Claude Code subscription, declare `authorityMode=opus-fallback`, satisfy the strict-JSON/output-ceiling contract, and stop when an attested Astra response returns. An attested fallback response is a full peer authority for Build-1, not audit-only; only missing-mode, mismatched, truncated, incomplete or ceiling-exhausted Opus output is audit-only.
+
+Live route state on 2026-09-22: the fresh Astra probe requested `gpt-6-astra` but returned
+`gpt-5.6-luna` and is therefore non-authoritative; evidence is recorded in
+`.codex/overhaul-prep/ASTRA_ROUTE_PROBE_FRESH_20260922_resp_0c05037de327c5ee016ab2586aa54487d1aeb7a80789066b75.json`.
+The attested Fable fallback response remains `msg_011CfJHWNfr41HVhHpM5pgND` with
+`authorityMode=fable-fallback` at the same exact HEAD, so the updated parity contract is eligible
+for fallback use. This does not authorize EP002, production, deployment, provider egress beyond
+the authority call, or bypass of the canonical writer.
 
 Policy-04 is accepted only as a scoped source repair on the supplied L2/L3 PASS evidence. Full CLI persistence, provider, and recovery qualification is not proven. rebuildSafe remains disabled.
 
@@ -169,6 +189,18 @@ After governance integration, the next authorized work is read-only preparation 
 
 The current bounded Astra order supersedes the historical offline-preparation note above while
 preserving its safety holds. From candidate `cf54ec9`, run three independent isolated lanes:
+
+## C0 control-plane foundation
+
+Before any further Build-1 lane starts, reload `.codex/control-packet.json`,
+verify its current revision against live `git rev-parse HEAD`, and inspect the
+schema-v2 authority record plus `.codex/worker-checkpoints/C0.json`. The C0
+writer enforces exact paths, preimages, branch/revision binding and exclusive
+ownership. If `.codex/worker-checkpoints/C0.pending.json` exists, or the
+checkpoint/proof/authority binding is inconsistent, stop and escalate to Astra;
+do not replay or repair from conversation context. C0 authority remains
+foundation-only and cannot authorize EP002, provider, production, cleanup or
+gate actions.
 
 1. Assemble rooted-reader commit `ec8669ed3b249b896d3df934920a364f0fa38b3e` followed by hygiene
    commit `afa2d0769b52731d5c53179dcded31a550cd5471`; restore locked dependencies and run the
@@ -241,4 +273,22 @@ production-readiness claim or EP002 S30 proof is allowed until that and final re
 Lane O completed the bounded read-only audit of the current Windows host's symlink capability and minimum
 runner requirement. No registry, permission, source, runtime, provider or network mutation occurred. The
 pinned M+N test remains held until a runner that permits actual file-symlink creation is available.
+
+## Permanent Astra overhaul and worker output rules
+
+The user has granted Astra, or the attested Fable fallback when Astra is unavailable, full Build-1 authority to
+overhaul architecture, gates, validators, AGENTS.md, CLAUDE.md, docs, folders, setup and mechanisms wherever
+required for the finished engine. Luna-xhigh workers remain bounded executors and may not make architecture
+decisions or expand scope. The active authority performs the complete
+read-only diagnosis before dispatch; independent lanes may run in parallel and workers return one compact
+completion or typed-blocker report without serial "go read" chatter.
+
+Every Astra/Luna order must declare `max_output_tokens`, reserve at least 35% response headroom, and require
+strict compact JSON with model/effort/request/response/usage telemetry, exact paths/tests/evidence, blockers and
+next action. A token-count overage is checked before quarantine: a normally terminated, non-empty, strict-JSON/schema-valid
+response with complete telemetry is recorded as `complete_with_usage_overage` with requested-versus-returned counts and
+sent to the active authority for disposition. Usage overage alone never triggers quarantine. Actual truncation/ceiling
+termination, incomplete/empty/no-text output, malformed/schema-invalid output, missing termination, payload-ceiling
+breach, or unverifiable evidence remains non-authoritative and is quarantined. These rules survive compaction through
+this file, the control packet and worker checkpoints.
 

@@ -15,6 +15,31 @@ export const BUILD_DELEGATION_CAPABILITIES = Object.freeze([
 ]);
 export const GATE_REPIN_CAPABILITY = "protected-gate-repin";
 export const PRODUCTION_RECOVERY_CAPABILITY = "production-recovery";
+// Build-1 control-plane authority is deliberately orthogonal to the legacy
+// EP002 build delegation below.  It grants only the C0 foundation writer and
+// must never be treated as production recovery, provider, or gate authority.
+export const BUILD1_CONTROL_PLANE_CAPABILITY = "control-plane.foundation.v1";
+export const BUILD1_CONTROL_PLANE_DELEGATION_ID = "01a0abc9-c477-79d1-afb4-f18f3c98e260-build1-authority-v1";
+
+export function validateBuild1ControlPlaneAuthority(authority, {path: requestedPath = null, action = null} = {}) {
+  if (!authority || typeof authority !== "object" || Array.isArray(authority))
+    throw new Error("Build-1 control-plane authority is malformed");
+  if (authority.schemaVersion !== 2 || authority.recordType !== "build1-authority")
+    throw new Error("Build-1 control-plane authority has an unsupported schema");
+  if (authority.status !== "active" || authority.principal !== "Astra" || authority.owner !== "Luna-xhigh" || authority.authorityScope !== "Build-1" || authority.orderId !== "C0")
+    throw new Error("Build-1 control-plane authority has invalid identity or scope");
+  if (authority.delegationId !== BUILD1_CONTROL_PLANE_DELEGATION_ID ||
+      !Array.isArray(authority.capabilities) || authority.capabilities.length !== 1 || authority.capabilities[0] !== BUILD1_CONTROL_PLANE_CAPABILITY)
+    throw new Error("Build-1 control-plane authority contains an unknown capability or delegation");
+  if (!Array.isArray(authority.allowedPaths) || !Array.isArray(authority.forbiddenActions) ||
+      authority.ownership?.mode !== "exclusive" || authority.ownership?.writer !== "build/tools/control_plane_writer.mjs")
+    throw new Error("Build-1 control-plane authority is not an exclusive C0 writer scope");
+  if (requestedPath && !authority.allowedPaths.includes(String(requestedPath).replaceAll("\\", "/")))
+    throw new Error(`Build-1 control-plane path is outside the authority allow-list: ${requestedPath}`);
+  if (action && authority.forbiddenActions.includes(String(action)))
+    throw new Error(`Build-1 control-plane action is forbidden: ${action}`);
+  return authority;
+}
 const stateFile = root => path.join(root || process.cwd(), STATE_RELATIVE);
 const lockFile = root => `${stateFile(root)}.lock`;
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
