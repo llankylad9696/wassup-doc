@@ -521,6 +521,8 @@ export const GATE_FILES_AUTO = [
   // Channel SFX kit stocking: a producer like generate_sfx_ai33 -- it only writes pending-review
   // rows; promotion to approved stays with the HARDCODED verify_sfx_review path.
   "build/tools/stock_sfx_kit.mjs",
+  // Isolated OpenCV contrib venv setup (build/runtime/venv-cv): environment producer, not a judge.
+  "build/tools/setup_cv_env.mjs",
   "build/tools/prepare_gpt_image_prompt.mjs",
   "build/tools/register_generated_image.mjs",
   "build/tools/tts_ai33.mjs",

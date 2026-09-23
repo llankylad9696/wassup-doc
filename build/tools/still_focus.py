@@ -49,9 +49,14 @@ def detect_faces(image: np.ndarray) -> list[dict[str, float]]:
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     gray = cv2.equalizeHist(gray)
     cascade_dir = Path(cv2.data.haarcascades)
+    # The contrib wheel omits Haar XML data; missing cascades are a normal
+    # typed no-face result, not a process failure or stderr contract violation.
     detections: list[tuple[int, int, int, int]] = []
     for filename, mirrored in (("haarcascade_frontalface_default.xml", False), ("haarcascade_profileface.xml", False), ("haarcascade_profileface.xml", True)):
-        cascade = cv2.CascadeClassifier(str(cascade_dir / filename))
+        cascade_file = cascade_dir / filename
+        if not cascade_file.is_file():
+            continue
+        cascade = cv2.CascadeClassifier(str(cascade_file))
         if cascade.empty():
             continue
         source = cv2.flip(gray, 1) if mirrored else gray
@@ -75,12 +80,35 @@ def normalize_map(value: np.ndarray) -> np.ndarray:
     return (value - lo) / (hi - lo)
 
 
-def saliency_proxy(image: np.ndarray) -> tuple[dict[str, float], float]:
+def opencv_saliency_map(image: np.ndarray) -> tuple[np.ndarray | None, str]:
+    """Use contrib saliency when healthy; retain the deterministic numpy path."""
+    if os.environ.get("W23_CV_DISABLE_CONTRIB", "").strip().lower() in {"1", "true", "yes"}:
+        return None, "numpy-spectral-residual"
+    module = getattr(cv2, "saliency", None)
+    if module is None:
+        return None, "numpy-spectral-residual"
+    factories = (("StaticSaliencySpectralResidual", "spectral-residual"), ("StaticSaliencyFineGrained", "fine-grained"))
+    for class_name, label in factories:
+        factory = getattr(module, f"{class_name}_create", None)
+        if not callable(factory):
+            continue
+        try:
+            detector = factory()
+            ok, saliency = detector.computeSaliency(image)
+            if ok and saliency is not None and np.size(saliency):
+                return normalize_map(np.asarray(saliency, dtype=np.float32)), f"opencv-{label}"
+        except Exception:
+            continue
+    return None, "numpy-spectral-residual"
+
+
+def saliency_proxy(image: np.ndarray) -> tuple[dict[str, float], float, str]:
     height, width = image.shape[:2]
     scale = min(1.0, 512.0 / max(width, height))
     small_w, small_h = max(32, int(round(width * scale))), max(32, int(round(height * scale)))
     small = cv2.resize(image, (small_w, small_h), interpolation=cv2.INTER_AREA)
     gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY).astype(np.float32) / 255.0
+    contrib_map, saliency_backend = opencv_saliency_map(small)
 
     # Spectral residual saliency (Hou & Zhang), with fixed kernels and no RNG.
     spectrum = np.fft.fft2(gray)
@@ -100,7 +128,11 @@ def saliency_proxy(image: np.ndarray) -> tuple[dict[str, float], float]:
     gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
     gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
     edges = cv2.GaussianBlur(normalize_map(cv2.magnitude(gx, gy)), (0, 0), 2.0)
-    saliency = normalize_map(0.55 * contrast + 0.30 * spectral + 0.15 * edges)
+    if contrib_map is not None:
+        saliency = normalize_map(cv2.resize(contrib_map, (small_w, small_h), interpolation=cv2.INTER_AREA))
+    else:
+        saliency_backend = "numpy-spectral-residual"
+        saliency = normalize_map(0.55 * contrast + 0.30 * spectral + 0.15 * edges)
     # Avoid a one-pixel boundary winning solely because of resize artefacts.
     margin = max(2, int(round(min(small_w, small_h) * 0.025)))
     saliency[:margin, :] *= 0.72
@@ -126,7 +158,7 @@ def saliency_proxy(image: np.ndarray) -> tuple[dict[str, float], float]:
     x, y, w, h, _ = selected
     box = bbox_from_xyxy(int(x / scale), int(y / scale), int((x + w) / scale), int((y + h) / scale), width, height)
     confidence = clamp(0.42 + float(peak) * 0.44 + min(0.12, selected[4] / (small_w * small_h) * 1.5), 0.40, 0.86)
-    return expand_box(box, width, height), round(confidence, 4)
+    return expand_box(box, width, height), round(confidence, 4), saliency_backend
 
 
 def face_focus(faces: list[dict[str, float]], width: int, height: int) -> dict[str, float]:
@@ -191,15 +223,26 @@ def main() -> int:
         focus = face_focus(faces, width, height)
         method, confidence = "haar-face", round(min(0.98, max(face["confidence"] for face in faces)), 4)
     else:
-        focus, confidence = saliency_proxy(image)
+        focus, confidence, saliency_backend = saliency_proxy(image)
+        # Keep the public method label stable for existing treatment consumers;
+        # the precise implementation is recorded in backend/provenance.
         method = "spectral-residual-colour-contrast"
     output: dict[str, object] = {
         "ok": True,
         "focus": focus,
         "faces": faces,
         "method": method,
+        "backend": saliency_backend if not faces else method,
         "confidence": confidence,
         "image": {"width": width, "height": height},
+        "provenance": {
+            "interpreter": os.path.abspath(sys.executable),
+            "pythonVersion": sys.version.split()[0],
+            "opencv": str(getattr(cv2, "__version__", "unknown")),
+            "numpy": str(getattr(np, "__version__", "unknown")),
+            "contrib": bool(getattr(cv2, "saliency", None) is not None),
+            "backend": saliency_backend if not faces else method,
+        },
         "safeFrame": {"x": 0.08, "y": 0.10, "w": 0.84, "h": 0.80, "ruleOfThirds": [[0.333333, 0.333333], [0.666667, 0.333333], [0.333333, 0.666667], [0.666667, 0.666667]]},
     }
     if args.parallax and args.mask_output and float(confidence) >= 0.55:

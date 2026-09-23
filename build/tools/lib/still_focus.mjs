@@ -27,9 +27,11 @@ function sha256File(file) {
   catch (error) { throw new StillFocusError("IMAGE_UNREADABLE", `Cannot read reviewed still: ${error.message}`, { file }); }
 }
 
-function candidatePythonCommands() {
+function candidatePythonCommands(root = process.cwd()) {
   const configured = text(process.env.STILL_FOCUS_PYTHON || process.env.SUBJECT_TRACKING_PYTHON);
   const rows = [];
+  const venv = path.resolve(root, "build", "runtime", "venv-cv", process.platform === "win32" ? "Scripts" : "bin", process.platform === "win32" ? "python.exe" : "python");
+  if (fs.existsSync(venv)) rows.push({ executable: venv, prefix: [], isolatedVenv: true });
   if (configured) rows.push({ executable: configured, prefix: [] });
   if (process.platform === "win32") {
     rows.push({ executable: "py", prefix: ["-3.14"] });
@@ -41,20 +43,20 @@ function candidatePythonCommands() {
 
 function probePython(command) {
   try {
-    const result = spawnSync(command.executable, [...command.prefix, "-c", "import cv2,numpy,sys; sys.stdout.write(cv2.__version__)"], {
+    const result = spawnSync(command.executable, [...command.prefix, "-c", "import cv2,numpy,sys,json; sys.stdout.write(json.dumps({'opencv':cv2.__version__,'numpy':numpy.__version__,'saliency':hasattr(cv2,'saliency')}))"], {
       encoding: "utf8", windowsHide: true, shell: false, timeout: 15000, maxBuffer: 1024 * 1024,
     });
-    if (result.status === 0 && text(result.stdout)) return { ...command, version: text(result.stdout) };
+    if (result.status === 0 && text(result.stdout)) return { ...command, version: JSON.parse(text(result.stdout)).opencv, build: JSON.parse(text(result.stdout)) };
   } catch { /* try next interpreter */ }
   return null;
 }
 
-export function resolvePython() {
-  for (const command of candidatePythonCommands()) {
+export function resolvePython({ root = process.cwd() } = {}) {
+  for (const command of candidatePythonCommands(root)) {
     const found = probePython(command);
     if (found) return found;
   }
-  throw new StillFocusError(PYTHON_MISSING, "Python with importable OpenCV and numpy is unavailable; install Python 3.14 + OpenCV or set STILL_FOCUS_PYTHON", { script: SCRIPT });
+  throw new StillFocusError(PYTHON_MISSING, "Python with importable OpenCV and numpy is unavailable; run setup:cv-env or set STILL_FOCUS_PYTHON", { script: SCRIPT });
 }
 
 function canonicalOptions(options = {}) {
@@ -84,7 +86,7 @@ function writeJsonAtomic(file, value) {
 }
 
 function validResult(value) {
-  if (!value || value.ok !== true || !value.focus || !finite(value.confidence) || !text(value.method)) return false;
+  if (!value || value.ok !== true || !value.focus || !finite(value.confidence) || !text(value.method) || !value.provenance?.interpreter || !value.provenance?.opencv) return false;
   return ["x", "y", "w", "h"].every(key => finite(value.focus[key])) &&
     Number(value.focus.x) >= 0 && Number(value.focus.y) >= 0 && Number(value.focus.w) > 0 && Number(value.focus.h) > 0 &&
     Number(value.focus.x) + Number(value.focus.w) <= 1.000001 && Number(value.focus.y) + Number(value.focus.h) <= 1.000001 &&
@@ -115,7 +117,7 @@ export function analyzeStill({ image, root = process.cwd(), cacheDir, options = 
   const executionOptions = normalizedOptions.parallax && !normalizedOptions.maskOutput
     ? { ...normalizedOptions, maskOutput: path.join(directory, `${key}.png`) }
     : normalizedOptions;
-  const command = pythonCommand ? (typeof pythonCommand === "string" ? { executable: pythonCommand, prefix: [] } : pythonCommand) : resolvePython();
+  const command = pythonCommand ? (typeof pythonCommand === "string" ? { executable: pythonCommand, prefix: [] } : pythonCommand) : resolvePython({ root });
   const args = [...(command.prefix || []), SCRIPT, "--image", imageFile];
   if (executionOptions.parallax) {
     args.push("--parallax");
@@ -128,7 +130,7 @@ export function analyzeStill({ image, root = process.cwd(), cacheDir, options = 
     const code = parsed?.error?.code || "FOCUS_FAILED";
     throw new StillFocusError(code, parsed?.error?.message || text(result.stderr) || "still focus analysis failed", { command, status: result.status, stderr: result.stderr, stdout: result.stdout });
   }
-  const output = { ...parsed, image: imageFile, imageSha256, cacheKey: key, cacheHit: false, cacheFile, options: normalizedOptions, python: command };
+  const output = { ...parsed, image: imageFile, imageSha256, cacheKey: key, cacheHit: false, cacheFile, options: normalizedOptions, python: command, provenance: { ...(parsed.provenance || {}), interpreter: command.executable, cv2: parsed.provenance?.opencv || command.version || null, build: parsed.provenance || command.build || null } };
   writeJsonAtomic(cacheFile, output);
   return output;
 }

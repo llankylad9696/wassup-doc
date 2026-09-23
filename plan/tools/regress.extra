@@ -11,3 +11,4 @@ test_sfx_mixed_plan
 test_treatment_planner
 test_treatment_precompute
 test_w22c_providers
+test_w23_cv

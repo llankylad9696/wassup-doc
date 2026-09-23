@@ -49,24 +49,46 @@ def parse_bbox(value: str) -> dict[str, float]:
     return bbox
 
 
-def make_tracker() -> tuple[Any | None, str]:
-    """Return the best available OpenCV tracker factory and its name."""
-    factories = []
-    for owner, prefix in ((cv2, ""), (getattr(cv2, "legacy", None), "legacy.")):
-        if owner is None:
+def cv_provenance(backend: str | None = None) -> dict[str, Any]:
+    """Return stable build/interpreter evidence for every successful result."""
+    return {
+        "interpreter": os.path.abspath(sys.executable),
+        "pythonVersion": sys.version.split()[0],
+        "opencv": str(getattr(cv2, "__version__", "unknown")),
+        "numpy": str(getattr(np, "__version__", "unknown")),
+        "contrib": bool(hasattr(cv2, "saliency") or hasattr(cv2, "legacy")),
+        "backend": backend,
+    }
+
+
+def _factory(owner: Any, name: str) -> Any | None:
+    if owner is None:
+        return None
+    for attribute in (f"Tracker{name}_create", f"Tracker{name}"):
+        candidate = getattr(owner, attribute, None)
+        if not callable(candidate):
             continue
-        factories.extend(
-            (
-                (getattr(owner, "TrackerCSRT_create", None), f"{prefix}CSRT"),
-                (getattr(owner, "TrackerKCF_create", None), f"{prefix}KCF"),
-            )
-        )
-    for factory, name in factories:
-        if callable(factory):
-            try:
-                return factory(), name
-            except Exception:
-                continue
+        try:
+            return candidate() if attribute.endswith("_create") else candidate.create()
+        except Exception:
+            continue
+    return None
+
+
+def make_tracker() -> tuple[Any | None, str]:
+    """Return CSRT, then KCF, then the deterministic template fallback."""
+    disable_contrib = os.environ.get("W23_CV_DISABLE_CONTRIB", "").strip().lower() in {"1", "true", "yes"}
+    owners = [] if disable_contrib else [
+        (cv2, "contrib"),
+        (getattr(cv2, "legacy", None), "contrib-legacy"),
+    ]
+    factories = []
+    for owner, prefix in owners:
+        factories.extend(((owner, "CSRT", prefix), (owner, "KCF", prefix)))
+    for owner, name, prefix in factories:
+        tracker = _factory(owner, name)
+        if tracker is not None:
+            return tracker, f"{name.lower()}-{prefix}"
     return None, "template-match"
 
 
@@ -174,7 +196,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     tracker, tracker_name = make_tracker()
     if tracker is not None:
         try:
-            tracker.init(first, tuple(float(v) for v in initial))
+            tracker.init(first, tuple(int(round(v)) for v in initial))
         except Exception:
             tracker, tracker_name = None, "template-match"
     rows: list[dict[str, Any]] = []
@@ -196,7 +218,9 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             if current_time + (0.5 / source_fps) < desired_time:
                 frame_index += 1
                 continue
-            if tracker is not None:
+            if frame_index == start_frame:
+                candidate, tracker_signal = initial, 1.0
+            elif tracker is not None:
                 ok, raw = tracker.update(frame)
                 candidate = tuple(float(value) for value in raw) if ok else previous
                 tracker_signal = 1.0 if ok else 0.0
@@ -237,6 +261,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         "ok": True,
         "schemaVersion": 1,
         "tracker": tracker_name,
+        "backend": tracker_name,
         "startTime": float(args.start_time),
         "endTime": float(args.end_time),
         "fps": float(args.fps),
@@ -246,6 +271,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         "lostTrack": bool(lost_fraction > 0.0),
         "lostFraction": round(float(lost_fraction), 8),
         "lostCount": lost_count,
+        "provenance": cv_provenance(tracker_name),
     }
 
 

@@ -52,6 +52,7 @@
     "music:validate": "node build/tools/stage_runner.mjs music-plan-validation --next \"generate or apply reviewed score candidates\" -- node build/tools/validate_music_plan.mjs",
     "music:review": "node build/tools/stage_runner.mjs independent-music-review --next \"apply only the attested current candidate batch\" -- node build/tools/verify_music_review.mjs",
     "music:apply": "node build/tools/stage_runner.mjs music-selection --next \"author composition audio against locked timing\" -- node build/tools/generate_music_ai33.mjs --apply-selections",
+    "cv:setup": "node build/tools/stage_runner.mjs cv-env-setup --next \"use the isolated OpenCV contrib environment\" -- node build/tools/setup_cv_env.mjs",
     "maintenance:daily": "node build/tools/maintenance_daily.mjs",
     "sfx:kit": "node build/tools/stage_runner.mjs sfx-kit --next \"review and approve the channel SFX kit\" -- node build/tools/stock_sfx_kit.mjs",
     "sfx:generate": "node build/tools/stage_runner.mjs generated-sfx --next \"audition and register the approved cue\" -- node build/tools/generate_sfx_ai33.mjs",

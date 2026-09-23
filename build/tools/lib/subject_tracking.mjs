@@ -65,7 +65,7 @@ function jsonFile(file) {
 }
 
 function validResult(value) {
-  if (!value || value.ok !== true || !Array.isArray(value.keyframes) || !value.keyframes.length) return false;
+  if (!value || value.ok !== true || !Array.isArray(value.keyframes) || !value.keyframes.length || !value.provenance?.interpreter || !value.provenance?.opencv) return false;
   return value.keyframes.every(row => ["t", "x", "y", "w", "h", "confidence"].every(key => finite(Number(row[key]))));
 }
 
@@ -75,9 +75,11 @@ function lostFraction(value) {
   return rows.length ? rows.filter(row => row.lost === true || Number(row.confidence) < 0.43).length / rows.length : 1;
 }
 
-function candidatePythonCommands() {
+function candidatePythonCommands(root = process.cwd()) {
   const configured = text(process.env.SUBJECT_TRACKING_PYTHON);
   const rows = [];
+  const venv = path.resolve(root, "build", "runtime", "venv-cv", process.platform === "win32" ? "Scripts" : "bin", process.platform === "win32" ? "python.exe" : "python");
+  if (fs.existsSync(venv)) rows.push({ executable: venv, prefix: [], isolatedVenv: true });
   if (configured) rows.push({ executable: configured, prefix: [] });
   if (process.platform === "win32") {
     rows.push({ executable: "py", prefix: ["-3.14"] });
@@ -89,21 +91,24 @@ function candidatePythonCommands() {
 
 function probePython(command) {
   try {
-    const result = spawnSync(command.executable, [...command.prefix, "-c", "import cv2,sys; sys.stdout.write(cv2.__version__)"], {
+    const result = spawnSync(command.executable, [...command.prefix, "-c", "import cv2,numpy,sys,json; sys.stdout.write(json.dumps({'opencv':cv2.__version__,'numpy':numpy.__version__,'csrt':hasattr(cv2,'TrackerCSRT_create') or hasattr(getattr(cv2,'legacy',None),'TrackerCSRT_create'),'saliency':hasattr(cv2,'saliency')}))"], {
       encoding: "utf8", windowsHide: true, shell: false, timeout: 15000, maxBuffer: 1024 * 1024,
     });
-    if (result.status === 0 && /^4\.13(?:\.|$)/.test(String(result.stdout || "").trim())) return { ...command, version: String(result.stdout).trim() };
-    if (result.status === 0 && String(result.stdout || "").trim()) return { ...command, version: String(result.stdout).trim() };
+    if (result.status === 0 && String(result.stdout || "").trim()) {
+      const build = JSON.parse(String(result.stdout).trim());
+      if (!build.opencv || !build.numpy) return null;
+      return { ...command, version: build.opencv, build };
+    }
   } catch { /* try next interpreter */ }
   return null;
 }
 
-export function resolvePython() {
-  for (const command of candidatePythonCommands()) {
+export function resolvePython({ root = process.cwd() } = {}) {
+  for (const command of candidatePythonCommands(root)) {
     const found = probePython(command);
     if (found) return found;
   }
-  throw new SubjectTrackingError(PYTHON_MISSING, "Python with importable OpenCV is unavailable; install Python 3.14 + OpenCV 4.13 or set SUBJECT_TRACKING_PYTHON", { script: SCRIPT });
+  throw new SubjectTrackingError(PYTHON_MISSING, "Python with importable OpenCV is unavailable; run setup:cv-env or set SUBJECT_TRACKING_PYTHON", { script: SCRIPT });
 }
 
 function ensureCacheDir(root, cacheDir) {
@@ -143,7 +148,7 @@ export function trackSubject({ video, startTime, endTime, window, bbox, fps, roo
     if (fraction > 0.2) throw new SubjectTrackingError("TRACK_LOST", `Subject track lost for ${(fraction * 100).toFixed(1)}% of the window`, { ...cached, cacheHit: true, cacheFile });
     return { ...cached, videoSha256, cacheKey: key, cacheHit: true, cacheFile };
   }
-  const command = pythonCommand ? (typeof pythonCommand === "string" ? { executable: pythonCommand, prefix: [] } : pythonCommand) : resolvePython();
+  const command = pythonCommand ? (typeof pythonCommand === "string" ? { executable: pythonCommand, prefix: [] } : pythonCommand) : resolvePython({ root });
   const result = spawnSync(command.executable, [...(command.prefix || []), SCRIPT, "--video", videoFile, "--start-time", String(timing.startTime), "--end-time", String(timing.endTime), "--bbox-json", JSON.stringify(normalizedBbox), "--fps", String(normalizedFps)], {
     encoding: "utf8", windowsHide: true, shell: false, timeout: 10 * 60 * 1000, maxBuffer: 16 * 1024 * 1024,
   });
@@ -153,7 +158,7 @@ export function trackSubject({ video, startTime, endTime, window, bbox, fps, roo
     const code = parsedError?.error?.code === PYTHON_MISSING ? PYTHON_MISSING : "TRACKING_FAILED";
     throw new SubjectTrackingError(code, parsedError?.error?.message || String(result.stderr || "tracking process failed").trim(), { command, status: result.status, stderr: result.stderr });
   }
-  const output = { ...parsedError, video: videoFile, videoSha256, cacheKey: key, cacheHit: false, cacheFile, input: { ...timing, bbox: normalizedBbox, fps: normalizedFps, python: command.executable } };
+  const output = { ...parsedError, video: videoFile, videoSha256, cacheKey: key, cacheHit: false, cacheFile, input: { ...timing, bbox: normalizedBbox, fps: normalizedFps, python: command.executable }, provenance: { ...(parsedError.provenance || {}), interpreter: command.executable, cv2: parsedError.provenance?.opencv || command.version || null, build: parsedError.provenance || command.build || null } };
   writeJsonAtomic(cacheFile, output);
   const fraction = lostFraction(output);
   if (fraction > 0.2) throw new SubjectTrackingError("TRACK_LOST", `Subject track lost for ${(fraction * 100).toFixed(1)}% of the window`, output);
