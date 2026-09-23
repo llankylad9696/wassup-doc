@@ -13,10 +13,10 @@ const config = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/domain_s
 const soundPolicy = JSON.parse(fs.readFileSync(path.join(ROOT, "build/config/section_sound_policy.json"), "utf8"));
 const ids = ["engineering-megaprojects", "earth-ocean-science", "lost-local-history", "military-engineering-history"];
 const expected = {
-  "engineering-megaprojects": { providers: ["nara", "loc", "internet-archive", "wikimedia", "pexels", "pixabay"], sound: "driving-industrial", grade: "industrial-blueprint-cool" },
-  "earth-ocean-science": { providers: ["noaa-photo", "usgs", "nasa", "wikimedia", "pexels", "pixabay"], sound: "deep-aqueous-spatial", grade: "deep-teal-abyss" },
-  "lost-local-history": { providers: ["loc", "nara", "dpla", "internet-archive", "wikimedia"], sound: "warm-analog-room", grade: "sepia-archival-place" },
-  "military-engineering-history": { providers: ["nara", "internet-archive", "loc", "wikimedia"], sound: "dark-low-tense", grade: "dark-low-archival-steel" },
+  "engineering-megaprojects": { providers: ["nara", "commons-agency", "internet-archive", "wikimedia", "pexels", "pixabay"], sound: "driving-industrial", grade: "industrial-blueprint-cool" },
+  "earth-ocean-science": { providers: ["commons-agency", "nasa", "wikimedia", "pexels", "pixabay"], sound: "deep-aqueous-spatial", grade: "deep-teal-abyss" },
+  "lost-local-history": { providers: ["commons-agency", "nara", "dpla", "internet-archive", "wikimedia"], sound: "warm-analog-room", grade: "sepia-archival-place" },
+  "military-engineering-history": { providers: ["nara", "internet-archive", "commons-agency", "wikimedia"], sound: "dark-low-tense", grade: "dark-low-archival-steel" },
 };
 
 assert.deepEqual(Object.keys(expected).sort(), ids.slice().sort());
