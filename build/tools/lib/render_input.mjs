@@ -335,6 +335,18 @@ export function validateRenderInput({ doc, contract, policy }) {
       }
       if (row.treatmentParamsHash !== undefined && row.treatmentParamsHash !== null && !/^[a-f0-9]{64}$/i.test(row.treatmentParamsHash)) errs.push(`${label}.treatmentParamsHash must be a sha256 digest`);
       if (row.treatmentParams !== undefined && (!row.treatmentParams || typeof row.treatmentParams !== "object" || Array.isArray(row.treatmentParams))) errs.push(`${label}.treatmentParams must be an object`);
+      if (row.treatmentLadder !== undefined) {
+        if (!Array.isArray(row.treatmentLadder)) errs.push(`${label}.treatmentLadder must be an array`);
+        else row.treatmentLadder.forEach((decision, j) => {
+          const dlabel = `${label}.treatmentLadder[${j}]`;
+          if (!decision || typeof decision !== "object" || Array.isArray(decision)) { errs.push(`${dlabel} must be an object`); return; }
+          if (typeof decision.treatmentId !== "string" || !decision.treatmentId.trim()) errs.push(`${dlabel}.treatmentId must be a non-empty string`);
+          if (!["selected", "ineligible", "failed"].includes(decision.status)) errs.push(`${dlabel}.status must be selected|ineligible|failed`);
+          if (typeof decision.reason !== "string" || !decision.reason.trim()) errs.push(`${dlabel}.reason must be a non-empty string`);
+          if (decision.params !== undefined && (!decision.params || typeof decision.params !== "object" || Array.isArray(decision.params))) errs.push(`${dlabel}.params must be an object when supplied`);
+        });
+      }
+      if (row.precompute !== undefined && (!row.precompute || typeof row.precompute !== "object" || Array.isArray(row.precompute))) errs.push(`${label}.precompute must be an object when supplied`);
     });
   }
 

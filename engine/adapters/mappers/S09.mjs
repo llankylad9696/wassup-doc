@@ -59,6 +59,7 @@ export function mapInput(ctx) {
       ,rightsPolicyId: item.rightsPolicyId ?? treatment.rightsPolicy
       ,qaProfileId: item.qaProfileId ?? treatment.qaProfile
       ,treatmentRationale: item.treatmentRationale ?? item.visualIntent ?? item.intendedUse ?? ""
+      ,...(item.treatmentLadder !== undefined ? { treatmentLadder: structuredClone(item.treatmentLadder) } : {})
     };
     const seen = byId.get(id);
     if (!seen) byId.set(id, allocation);

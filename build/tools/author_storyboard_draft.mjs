@@ -39,6 +39,8 @@ import {
   loadEditorialContract, buildEditorialScaffold, validateEditorialScenes,
   checkStatTraceability, hasSubstance,
 } from "./lib/editorial_scenes.mjs";
+import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
+import { hasTreatmentPlannerSignals, planTreatment } from "./lib/treatment_planner.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
@@ -61,6 +63,11 @@ const intel = readJson(intelPath);
 const documentaryProfile = readJson(documentaryProfilePath);
 const transitionDefault = documentaryProfile.shotRules?.transitionDefault || "hard-cut";
 const channelProfile = readJson(channelProfilePath);
+
+const treatmentRegistryPath = path.resolve(ROOT, "build", "config", "treatment_registry.json");
+const treatmentRegistry = fs.existsSync(treatmentRegistryPath) ? readJson(treatmentRegistryPath) : null;
+let treatmentStrategy = null;
+const plannerStrategy = () => treatmentStrategy || (treatmentStrategy = resolveDomainStrategy(ROOT));
 
 // STYLE PROFILE IS CHANNEL-DERIVED, NOT A CLI DEFAULT (2026-08-05). This file already computed the
 // dominant profile from channel_profile.json's weighted profile_mix -- but only to write the
@@ -100,6 +107,61 @@ function rationaleFor(item, manifestEntry) {
   if (manifestEntry?.relevance?.reason) return manifestEntry.relevance.reason;
   if (item?.designNote) return item.designNote;
   return item?.visualIntent || "Selected per the independently reviewed media plan for this allocation.";
+}
+
+// Planner input is opt-in. Existing S09/S15 plans do not carry these fields, so legacy
+// storyboard bytes remain unchanged; a newer author may add one of the explicit planner signals
+// once its S06 evidence/review grounding is bound.
+function plannerInputFor(item, allocation, manifestEntry) {
+  const explicit = item?.treatmentPlanner || item?.plannerSignals || allocation?.treatmentPlanner || allocation?.plannerSignals;
+  const source = explicit && typeof explicit === "object" && !Array.isArray(explicit) ? explicit : {};
+  const candidate = {
+    ...source,
+    ...(item || {}),
+    mediaType: allocation?.selectedMediaType || item?.mediaType,
+    assetClass: item?.assetClass || allocation?.mediaClass || allocation?.selectedMediaType,
+    assignment: {
+      ...(allocation || {}),
+      ...(source.assignment || {}),
+      ...(manifestEntry ? { reviewGrounding: manifestEntry.reviewGrounding || manifestEntry.grounding || manifestEntry.targetBox } : {}),
+    },
+    reviewedMediaCandidates: source.reviewedMediaCandidates || allocation?.reviewedMediaCandidates || (manifestEntry ? [manifestEntry] : []),
+  };
+  const signalSource = { ...source, ...item, ...allocation };
+  return hasTreatmentPlannerSignals(signalSource) || Object.keys(source).length ? candidate : null;
+}
+
+function applyPlannedTreatment(media, item, allocation, manifestEntry) {
+  if (!treatmentRegistry) return null;
+  const input = plannerInputFor(item, allocation, manifestEntry);
+  if (!input) return null;
+  const result = planTreatment(input, {
+    registry: treatmentRegistry,
+    strategy: plannerStrategy(),
+    look: plannerStrategy().lookProfile || style,
+    history: plannerHistory.map(row => ({
+      treatmentId: row.media?.treatmentId,
+      timelineStartSec: row.timelineStartSec,
+    })),
+  });
+  if (!result.selected) {
+    media.treatmentLadder = result.treatmentLadder;
+    plannerHistory.push({ media, timelineStartSec: allocation?.timelineStartSec });
+    return result;
+  }
+  // A designed evidence card has a separate, hash-bound spec and cannot be created by this
+  // bridge from a planner skeleton. Keep the existing authored card unless its spec is present.
+  if (result.treatmentId === "evidence-card" && !(allocation?.evidenceCardSpec || item?.evidenceCardSpec)) {
+    media.treatmentLadder = result.treatmentLadder;
+    plannerHistory.push({ media, timelineStartSec: allocation?.timelineStartSec });
+    return result;
+  }
+  media.treatmentId = result.treatmentId;
+  media.treatmentParams = structuredClone(result.treatmentParams || {});
+  media.treatmentRationale = result.rationale;
+  media.treatmentLadder = result.treatmentLadder;
+  plannerHistory.push({ media, timelineStartSec: allocation?.timelineStartSec });
+  return result;
 }
 
 // REAL SELECTION-ORDER MOTION TREATMENT (2026-07-20 fix, replaces the 2026-07-19 revision-2
@@ -223,6 +285,7 @@ function fitPacing(span, naturalClass) {
 }
 
 const allocations = [...census.allocations].sort((a, b) => a.timelineStartSec - b.timelineStartSec);
+const plannerHistory = [];
 
 const beats = allocations.map((allocation, index) => {
   const item = planByName.get(allocation.terminalItem);
@@ -286,6 +349,8 @@ const beats = allocations.map((allocation, index) => {
         : `Restrained alternate (${pick.treatment}) per profile "${style.id}"'s "lateral-drift or detail-push for restrained alternates" rule, rotated in to avoid a monotone treatment across this beat's run of consecutive ${allocation.productionClass} stills.`;
     }
   }
+
+  applyPlannedTreatment(media, item, allocation, manifestEntry);
 
   const pacing = fitPacing(span, allocation.productionClass);
 

@@ -24,9 +24,10 @@ function scene(beat, file) {
     rightsPolicyId: item.rightsPolicyId ?? null,
     qaProfileId: item.qaProfileId ?? null,
     treatmentRationale: item.treatmentRationale ?? item.rationale ?? null,
+    ...(item.treatmentLadder !== undefined ? { treatmentLadder: structuredClone(item.treatmentLadder) } : {}),
   }));
   const first = treatmentRows[0] || {};
-  return { sceneId: beat.id, startMs: secToMs(beat.timelineStartSec), endMs: secToMs(beat.timelineEndSec), allocationIds: media.map((item) => item.allocationId).filter((id) => typeof id === "string" && id.trim()), transition: beat.transition, visualIntent: beat.visual_intent ?? beat.visualIntent, text: beat.cue, treatmentId: first.treatmentId ?? null, treatmentParams: first.treatmentParams || {}, assetClass: first.assetClass ?? null, rightsPolicyId: first.rightsPolicyId ?? null, qaProfileId: first.qaProfileId ?? null, treatmentRationale: first.treatmentRationale ?? null, treatments: treatmentRows };
+  return { sceneId: beat.id, startMs: secToMs(beat.timelineStartSec), endMs: secToMs(beat.timelineEndSec), allocationIds: media.map((item) => item.allocationId).filter((id) => typeof id === "string" && id.trim()), transition: beat.transition, visualIntent: beat.visual_intent ?? beat.visualIntent, text: beat.cue, treatmentId: first.treatmentId ?? null, treatmentParams: first.treatmentParams || {}, assetClass: first.assetClass ?? null, rightsPolicyId: first.rightsPolicyId ?? null, qaProfileId: first.qaProfileId ?? null, treatmentRationale: first.treatmentRationale ?? null, ...(first.treatmentLadder !== undefined ? { treatmentLadder: structuredClone(first.treatmentLadder) } : {}), treatments: treatmentRows };
 }
 
 export function mapInput(ctx) {

@@ -12,7 +12,9 @@
         "minShotSec": 1.5
       },
       "treatments": {
-        "enabledTreatments": ["still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "map-locator", "map-route", "map-choropleth", "atmosphere-overlay"]
+        "enabledTreatments": ["still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "stat-callout", "comparison", "diagram", "tracked-annotation", "map-locator", "map-route", "map-choropleth", "atmosphere-overlay"],
+        "preference": ["map-route", "map-locator", "map-choropleth", "chart", "stat-callout", "comparison", "diagram", "tracked-annotation", "object-3d", "video", "still-motion", "evidence-card"],
+        "pacing": {"maxConsecutiveHeavy": 2, "maxHeavyPerMinute": 4}
       },
       "lookProfile": {
         "brand": "Channel Documentary",
@@ -81,7 +83,9 @@
       "mediaPlanMode": "grocery-v1",
       "description": "Compatibility strategy for the current Grocery Verdict evidence workflow. Domain-specific regulatory lookup and media heuristics live behind the strategy boundary rather than in the universal dispatcher.",
       "treatments": {
-        "enabledTreatments": ["still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "map-locator", "atmosphere-overlay"]
+        "enabledTreatments": ["still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "stat-callout", "comparison", "diagram", "tracked-annotation", "map-locator", "atmosphere-overlay"],
+        "preference": ["chart", "stat-callout", "comparison", "diagram", "video", "still-motion", "evidence-card"],
+        "pacing": {"maxConsecutiveHeavy": 2, "maxHeavyPerMinute": 3}
       },
       "lookProfile": {
         "brand": "Grocery Verdict",
@@ -160,7 +164,9 @@
       "mediaPlanMode": "generic-v1",
       "description": "Evidence-led space and astronomy documentary strategy favoring public-domain agency imagery and attributable archival records.",
       "treatments": {
-        "enabledTreatments": ["still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "map-locator", "map-route", "map-choropleth", "globe-corridor", "atmosphere-overlay"]
+        "enabledTreatments": ["still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "stat-callout", "comparison", "diagram", "tracked-annotation", "map-locator", "map-route", "map-choropleth", "globe-corridor", "atmosphere-overlay"],
+        "preference": ["globe-corridor", "map-route", "map-locator", "map-choropleth", "diagram", "chart", "stat-callout", "comparison", "video", "still-motion", "evidence-card"],
+        "pacing": {"maxConsecutiveHeavy": 2, "maxHeavyPerMinute": 4}
       },
       "lookProfile": {
         "brand": "Space Explainer",
@@ -235,7 +241,9 @@
       "mediaPlanMode": "generic-v1",
       "description": "Archival-heavy landmark history strategy favoring Wikimedia, Library of Congress, Europeana and DPLA records with map-friendly context.",
       "treatments": {
-        "enabledTreatments": ["still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "map-locator", "map-route", "map-choropleth", "atmosphere-overlay"]
+        "enabledTreatments": ["still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "stat-callout", "comparison", "diagram", "tracked-annotation", "map-locator", "map-route", "map-choropleth", "atmosphere-overlay"],
+        "preference": ["map-locator", "map-route", "diagram", "chart", "stat-callout", "comparison", "video", "still-motion", "evidence-card"],
+        "pacing": {"maxConsecutiveHeavy": 2, "maxHeavyPerMinute": 3}
       },
       "lookProfile": {
         "brand": "Landmark History",
