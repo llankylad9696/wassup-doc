@@ -17,6 +17,180 @@ const normalized = value => text(value).toLowerCase();
 const htmlAttr = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 const parameterHash = value => crypto.createHash("sha256").update(JSON.stringify(value && typeof value === "object" ? value : {})).digest("hex");
 const MODULE_SPECIFIER = /^(build\/[a-z0-9_./-]+\.mjs)(?:#([A-Za-z0-9_$-]+))?$/;
+const sha256Buffer = value => crypto.createHash("sha256").update(value).digest("hex");
+const slash = value => String(value ?? "").replaceAll("\\", "/");
+
+const TREATMENT_VENDOR_GROUPS = Object.freeze([
+  Object.freeze({
+    id: "maplibre-gl",
+    files: Object.freeze([
+      ["node_modules/maplibre-gl/dist/maplibre-gl.mjs", "maplibre-gl.mjs"],
+      ["node_modules/maplibre-gl/dist/maplibre-gl-shared.mjs", "maplibre-gl-shared.mjs"],
+      ["node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs", "maplibre-gl-worker.mjs"],
+      ["node_modules/maplibre-gl/dist/maplibre-gl.css", "maplibre-gl.css"],
+    ]),
+  }),
+  Object.freeze({ id: "pmtiles", files: Object.freeze([["node_modules/pmtiles/dist/pmtiles.js", "pmtiles.js"]]) }),
+  Object.freeze({
+    id: "three",
+    files: Object.freeze([
+      ["node_modules/three/build/three.module.min.js", "three.module.min.js"],
+      ["node_modules/three/build/three.core.min.js", "three.core.min.js"],
+      ["node_modules/three/examples/jsm/loaders/GLTFLoader.js", "addons/loaders/GLTFLoader.js"],
+      ["node_modules/three/examples/jsm/loaders/RGBELoader.js", "addons/loaders/RGBELoader.js"],
+      ["node_modules/three/examples/jsm/loaders/HDRLoader.js", "addons/loaders/HDRLoader.js"],
+      ["node_modules/three/examples/jsm/utils/BufferGeometryUtils.js", "addons/utils/BufferGeometryUtils.js"],
+      ["node_modules/three/examples/jsm/utils/SkeletonUtils.js", "addons/utils/SkeletonUtils.js"],
+    ]),
+  }),
+  Object.freeze({ id: "d3", files: Object.freeze([["node_modules/d3/dist/d3.min.js", "d3.min.js"]]) }),
+]);
+
+function resolveInside(base, relative, label) {
+  const normalized = slash(relative);
+  if (!normalized || path.isAbsolute(normalized) || normalized.split("/").includes("..")) {
+    throw new Error(`treatment_registry: ${label} must be a safe relative path`);
+  }
+  const resolvedBase = path.resolve(base);
+  const target = path.resolve(resolvedBase, ...normalized.split("/"));
+  if (target === resolvedBase || !target.startsWith(`${resolvedBase}${path.sep}`)) {
+    throw new Error(`treatment_registry: ${label} escapes its root`);
+  }
+  return target;
+}
+
+function copyVerified(source, destination, expectedSha256) {
+  const bytes = fs.readFileSync(source);
+  const observed = sha256Buffer(bytes);
+  if (expectedSha256 && observed !== expectedSha256) throw new Error(`treatment_registry: source changed while staging ${source}`);
+  fs.mkdirSync(path.dirname(destination), { recursive: true });
+  if (fs.existsSync(destination)) {
+    const existing = sha256Buffer(fs.readFileSync(destination));
+    if (existing !== observed) throw new Error(`treatment_registry: staged asset collision at ${destination}`);
+    return { sha256: observed, bytes: bytes.length, copied: false };
+  }
+  fs.copyFileSync(source, destination, fs.constants.COPYFILE_EXCL);
+  if (sha256Buffer(fs.readFileSync(destination)) !== observed) throw new Error(`treatment_registry: staged copy hash mismatch at ${destination}`);
+  return { sha256: observed, bytes: bytes.length, copied: true };
+}
+
+/**
+ * Copy the exact browser builds used by module-backed treatments into a composition-local,
+ * content-addressed directory. MapLibre's main/shared/worker files and Three's addon imports keep
+ * their package-relative layout, while the group directory itself carries the aggregate hash.
+ */
+export function stageTreatmentVendors(root, compositionDir) {
+  const rows = [];
+  const urls = {};
+  for (const group of TREATMENT_VENDOR_GROUPS) {
+    const sources = group.files.map(([relative, destination]) => {
+      const source = resolveInside(root, relative, `${group.id} vendor source`);
+      if (!fs.existsSync(source) || !fs.statSync(source).isFile()) throw new Error(`treatment_registry: missing treatment vendor ${relative}`);
+      const bytes = fs.readFileSync(source);
+      return { relative, destination, source, sha256: sha256Buffer(bytes), bytes: bytes.length };
+    });
+    const groupHash = sha256Buffer(Buffer.from(sources.map(row => `${row.relative}:${row.sha256}`).join("\n"))).slice(0, 16);
+    const groupRelative = `assets/vendor/${group.id}-${groupHash}`;
+    for (const source of sources) {
+      const relative = `${groupRelative}/${slash(source.destination)}`;
+      const destination = resolveInside(compositionDir, relative, `${group.id} vendor destination`);
+      const copied = copyVerified(source.source, destination, source.sha256);
+      rows.push({ id: group.id, source: source.relative, file: relative, sha256: copied.sha256, bytes: copied.bytes, copied: copied.copied });
+    }
+    if (group.id === "maplibre-gl") {
+      urls.maplibre = `./${groupRelative}/maplibre-gl.mjs`;
+      urls.maplibreCss = `./${groupRelative}/maplibre-gl.css`;
+      urls.maplibreWorker = `./${groupRelative}/maplibre-gl-worker.mjs`;
+    } else if (group.id === "pmtiles") urls.pmtiles = `./${groupRelative}/pmtiles.js`;
+    else if (group.id === "three") {
+      urls.three = `./${groupRelative}/three.module.min.js`;
+      urls.threeAddons = `./${groupRelative}/addons/`;
+    } else if (group.id === "d3") urls.d3 = `./${groupRelative}/d3.min.js`;
+  }
+  const manifest = { schemaVersion: 1, urls, assets: rows.map(({ copied: _copied, ...row }) => row) };
+  const manifestFile = resolveInside(compositionDir, "assets/vendor/manifest.json", "vendor manifest");
+  fs.mkdirSync(path.dirname(manifestFile), { recursive: true });
+  const serialized = `${JSON.stringify(manifest, null, 2)}\n`;
+  if (fs.existsSync(manifestFile) && fs.readFileSync(manifestFile, "utf8") !== serialized) {
+    throw new Error("treatment_registry: composition vendor manifest conflicts with staged vendors");
+  }
+  if (!fs.existsSync(manifestFile)) fs.writeFileSync(manifestFile, serialized, { flag: "wx" });
+  return { ...manifest, manifestFile: "assets/vendor/manifest.json" };
+}
+
+export function treatmentVendorHead(staged) {
+  const urls = staged?.urls || {};
+  for (const key of ["maplibre", "maplibreCss", "maplibreWorker", "pmtiles", "three", "threeAddons"]) {
+    if (!text(urls[key])) throw new Error(`treatment_registry: staged vendor URL ${key} is missing`);
+  }
+  const browserUrls = JSON.stringify({ maplibre: urls.maplibre, maplibreWorker: urls.maplibreWorker, three: urls.three });
+  const importMap = JSON.stringify({ imports: { three: urls.three, "three/addons/": urls.threeAddons } });
+  return `<link rel="stylesheet" href="${htmlAttr(urls.maplibreCss)}" data-treatment-vendor="maplibre-gl">\n` +
+    `<script>window.__WD_TREATMENT_VENDOR_URLS=${browserUrls};</script>\n` +
+    `<script src="${htmlAttr(urls.pmtiles)}" data-treatment-vendor="pmtiles"></script>\n` +
+    `<script type="importmap" data-treatment-vendor="three">${importMap}</script>`;
+}
+
+function stagedLeaf(asset, used) {
+  const role = normalized(asset.role).replace(/[^a-z0-9_-]+/g, "-") || "asset";
+  const original = path.posix.basename(slash(asset.file));
+  const extension = path.posix.extname(original);
+  let leaf = original.replace(/[^A-Za-z0-9._-]+/g, "-") || `${role}${extension}`;
+  if (role === "pmtiles") leaf = "basemap.pmtiles";
+  else if (role === "style") leaf = "style.json";
+  else if (role === "sprite-json") leaf = "sprite.json";
+  else if (role === "sprite-image") leaf = "sprite.png";
+  else if (role === "glyph-font") leaf = "glyphs/LabelFont.woff2";
+  else if (role === "regions-geojson") leaf = "regions.geojson";
+  if (!used.has(leaf)) { used.add(leaf); return leaf; }
+  const stem = extension ? leaf.slice(0, -extension.length) : leaf;
+  const alternate = `${stem}-${String(asset.sha256).slice(0, 10)}${extension}`;
+  used.add(alternate);
+  return alternate;
+}
+
+function replaceAssetReference(source, original, replacement) {
+  let output = String(source ?? "");
+  const normalizedOriginal = slash(original).replace(/^\.\//, "");
+  for (const candidate of [`../../../../${normalizedOriginal}`, `../../../${normalizedOriginal}`, `../../${normalizedOriginal}`, `../${normalizedOriginal}`, normalizedOriginal, original]) {
+    if (candidate) output = output.split(candidate).join(replacement);
+  }
+  return output;
+}
+
+/** Stage hash-verified fragment assets and rewrite every emitted reference to local URLs. */
+export function stageTreatmentFragmentAssets(root, compositionDir, treatmentId, fragment) {
+  if (!object(fragment) || !Array.isArray(fragment.assets)) throw new Error("treatment_registry: fragment assets are required for staging");
+  if (!fragment.assets.length) return { ...fragment, assets: [] };
+  const verified = fragment.assets.map(asset => {
+    const relative = slash(asset.file);
+    const source = resolveInside(root, relative, `${treatmentId} treatment asset`);
+    if (!fs.existsSync(source) || !fs.statSync(source).isFile()) throw new Error(`treatment_registry: missing treatment asset ${relative}`);
+    const bytes = fs.readFileSync(source);
+    const observed = sha256Buffer(bytes);
+    if (asset.sha256 && (!/^[a-f0-9]{64}$/i.test(asset.sha256) || observed !== asset.sha256.toLowerCase())) {
+      throw new Error(`treatment_registry: treatment asset hash mismatch ${relative}`);
+    }
+    return { ...asset, file: relative, sha256: observed, bytes: bytes.length, source };
+  });
+  const bundleHash = sha256Buffer(Buffer.from(verified.map(asset => `${asset.file}:${asset.sha256}`).sort().join("\n"))).slice(0, 16);
+  const safeId = normalized(treatmentId).replace(/[^a-z0-9_-]+/g, "-") || "treatment";
+  const base = `assets/treatments/${safeId}/${bundleHash}`;
+  const used = new Set();
+  const replacements = [];
+  const assets = verified.map(asset => {
+    const relative = `${base}/${stagedLeaf(asset, used)}`;
+    const destination = resolveInside(compositionDir, relative, `${treatmentId} staged asset`);
+    copyVerified(asset.source, destination, asset.sha256);
+    replacements.push([asset.file, relative]);
+    return { role: asset.role, file: relative, sha256: asset.sha256 };
+  });
+  const rewritten = { ...fragment, assets };
+  for (const field of ["html", "css", "timeline"]) {
+    for (const [original, replacement] of replacements) rewritten[field] = replaceAssetReference(rewritten[field], original, replacement);
+  }
+  return rewritten;
+}
 
 function validateParamsSchema(schema, label, errors) {
   if (!object(schema)) { errors.push(`${label} must be an object`); return; }
@@ -44,7 +218,17 @@ export function validateTreatmentRegistry(registry) {
     if (!text(treatment.rightsPolicy) || !text(treatment.qaProfile) || !text(treatment.costClass) || !text(treatment.hardwareClass)) errors.push(`${label} requires rightsPolicy, qaProfile, costClass and hardwareClass`);
     if (!object(treatment.renderer) || !["inline", "subcomposition"].includes(treatment.renderer.kind) || !text(treatment.renderer.module)) errors.push(`${label}.renderer must declare kind inline|subcomposition and module`);
     else if (!MODULE_SPECIFIER.test(treatment.renderer.module)) errors.push(`${label}.renderer.module must be a project-relative .mjs path with an optional #export`);
+    else {
+      if (treatment.renderer.legacyRenderer !== undefined && !MODULE_SPECIFIER.test(text(treatment.renderer.legacyRenderer))) errors.push(`${label}.renderer.legacyRenderer must be a project-relative .mjs path with an optional #export`);
+      if (treatment.renderer.active !== undefined && !["module", "legacy"].includes(treatment.renderer.active)) errors.push(`${label}.renderer.active must be module|legacy`);
+    }
     if (typeof treatment.enabledByDefault !== "boolean") errors.push(`${label}.enabledByDefault must be boolean`);
+  }
+  if (registry?.aliases !== undefined && !object(registry.aliases)) errors.push("aliases must be an object");
+  for (const [alias, target] of Object.entries(object(registry?.aliases) || {})) {
+    if (normalized(alias) !== alias || !alias) errors.push(`alias ${JSON.stringify(alias)} must be normalized and non-empty`);
+    if (ids.has(alias)) errors.push(`alias ${alias} conflicts with a treatment id`);
+    if (!ids.has(normalized(target))) errors.push(`alias ${alias} references unknown treatment ${target}`);
   }
   if (registry?.defaultTreatment && !ids.has(normalized(registry.defaultTreatment))) errors.push("defaultTreatment must reference a registered treatment");
   return errors;
@@ -77,7 +261,8 @@ function enabledIds(registry, strategy) {
     throw new Error("treatment_registry: domain strategy treatments.enabledTreatments must be an array of ids");
   }
   const registered = new Set(registry.treatments.map(item => item.id));
-  const ids = configured ? new Set(configured.map(normalized)) : new Set(registry.treatments.filter(item => item.enabledByDefault).map(item => item.id));
+  const canonical = value => normalized(registry.aliases?.[normalized(value)] || value);
+  const ids = configured ? new Set(configured.map(canonical)) : new Set(registry.treatments.filter(item => item.enabledByDefault).map(item => item.id));
   const unknown = [...ids].filter(id => !registered.has(id));
   if (unknown.length) throw new Error(`treatment_registry: channel ${strategy?.id || "unknown"} enables unknown treatments: ${unknown.join(", ")}`);
   const disabled = new Set((strategy?.treatments?.disabledTreatments || []).map(normalized));
@@ -114,7 +299,9 @@ export function pickTreatmentCandidates(root = process.cwd(), beat = {}, options
 }
 
 export function resolveTreatment(root = process.cwd(), id, beat = {}) {
-  const normalizedId = normalized(id);
+  const registry = loadTreatmentRegistry(root);
+  const requestedId = normalized(id);
+  const normalizedId = normalized(registry.aliases?.[requestedId] || requestedId);
   const enabled = resolveEnabledTreatments(root, beat.channel);
   // An explicit id is an authored decision. It must resolve against the channel's enabled set,
   // not against the intent scorer: a valid chart/card may intentionally serve a less literal beat.

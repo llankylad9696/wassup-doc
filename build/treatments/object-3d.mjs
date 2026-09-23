@@ -58,8 +58,7 @@ const paletteValue = (palette, keys, fallback) => {
 const chapterAssetUrl = (file) => {
   const normalized = text(file).replaceAll("\\", "/");
   if (!normalized || /^(?:https?:|data:|blob:)/i.test(normalized)) return normalized;
-  if (normalized.startsWith("../../")) return normalized;
-  return `../../../../${normalized.replace(/^\.\//, "")}`;
+  return normalized.replace(/^\.\//, "");
 };
 
 function statsOf(params) {
@@ -164,8 +163,7 @@ function sceneScript({ beat, params, media, canvas, id, modelFile, environmentFi
     environmentFile: chapterAssetUrl(environmentFile),
     rightsGuard,
   };
-  return `<script type="importmap" data-object3d-importmap>{"imports":{"three":"../../../../node_modules/three/build/three.module.js","three/addons/":"../../../../node_modules/three/examples/jsm/"}}</script>
-<script type="module">
+  return `<script type="module">
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";

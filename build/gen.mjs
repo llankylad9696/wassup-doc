@@ -10,7 +10,17 @@ import { resolveTranscript, CANONICAL_BASENAME } from "./tools/lib/transcript_pa
 import { isTransparentImageArtifact, transparentArtifactCss } from "./tools/lib/image_artifacts.mjs";
 import { validateEvidenceCardSpec } from "./tools/lib/evidence_card.mjs";
 import { resolveCreativeContract } from "./tools/lib/creative_director.mjs";
-import { loadTreatmentRenderer, renderTreatmentFragment, resolveTreatment, treatmentMarkupAttributes } from "./tools/lib/treatment_registry.mjs";
+import {
+  loadTreatmentRegistry,
+  loadTreatmentRenderer,
+  renderTreatmentFragment,
+  resolveTreatment,
+  stageTreatmentFragmentAssets,
+  stageTreatmentVendors,
+  treatmentMarkupAttributes,
+  treatmentVendorHead,
+} from "./tools/lib/treatment_registry.mjs";
+import { resolveLookLayer } from "./tools/lib/look_layer.mjs";
 // TIMING GUARD runs (and if needed auto-snaps data.mjs to the transcript) BEFORE data.mjs is
 // loaded. data.mjs MUST be a dynamic import: Node parses a static import graph before executing
 // any module, which would capture the pre-snap file — the exact desync this guard exists to kill.
@@ -493,6 +503,10 @@ function adaptLegacyTreatment({ treatment, namespace, exportName }) {
 }
 
 const SUBCOMPOSITION_RENDERERS = new Map();
+const TREATMENT_REGISTRY = loadTreatmentRegistry(ROOT);
+const ATMOSPHERE_TREATMENT = TREATMENT_REGISTRY.treatments.find(treatment => treatment.id === "atmosphere");
+if (!ATMOSPHERE_TREATMENT) throw new Error("gen: treatment registry is missing atmosphere");
+const ATMOSPHERE_RENDERER = await loadTreatmentRenderer(ROOT, ATMOSPHERE_TREATMENT);
 for (const beat of STORYBOARD_BEATS) {
   const treatmentId = treatmentIdForMedia(beat?.media);
   if (!treatmentId || SUBCOMPOSITION_RENDERERS.has(treatmentId)) continue;
@@ -502,6 +516,7 @@ for (const beat of STORYBOARD_BEATS) {
     assetClass: beat?.media?.assetClass || beat?.media?.mediaType,
   });
   if (treatment.renderer.kind !== "subcomposition") continue;
+  if (treatment.renderer.active === "legacy") continue;
   if (treatment.renderer.module.startsWith("build/gen.mjs#")) {
     throw new Error(`gen: treatment ${treatment.id} still points at a future legacy renderer (${treatment.renderer.module})`);
   }
@@ -902,9 +917,21 @@ export function buildChapter(ch){
   const { id, start, end } = ch;
   const dur = Q(end - start);
   const rel = (abs) => Q(Math.max(0, abs - start));
+  const chDir = path.join(OUT, id);
+  fs.mkdirSync(chDir, { recursive: true });
   const hosts = [];   // html strings
   const tlines = [];  // timeline js lines
   const treatmentCss = [];
+  let stagedTreatmentVendors = null;
+  let treatmentHead = "";
+  const emittedLookLayers = new Set();
+  const ensureTreatmentVendors = () => {
+    if (!stagedTreatmentVendors) {
+      stagedTreatmentVendors = stageTreatmentVendors(ROOT, chDir);
+      treatmentHead = treatmentVendorHead(stagedTreatmentVendors);
+    }
+    return stagedTreatmentVendors;
+  };
   let z = 10;
   // Bounded so per-card z-index never climbs into fixed chrome z-bands (.cc-bar=45, .grain=50,
   // .stinger=60) — an unbounded counter across a long chapter (many cards) previously exceeded
@@ -960,7 +987,51 @@ export function buildChapter(ch){
   }
   const A = (t)=>Q(t).toFixed(4); // absolute->rel already applied before calling
 
+  function emitBeatLookLayer({ id: hostId, beat, media = {}, cursor, dur: beatDur, track = 70 }) {
+    const beatId = String(beat?.id || hostId);
+    if (emittedLookLayers.has(beatId)) return;
+    emittedLookLayers.add(beatId);
+    const treatmentId = treatmentIdForMedia(media);
+    const params = media?.sourceType === "evidence-card" ? media.evidenceCardSpec || {} : media?.treatmentParams || {};
+    const beatInput = {
+      id: beatId,
+      startSec: cursor,
+      endSec: Q(cursor + beatDur),
+      durationSec: beatDur,
+      narrationText: String(beat?.narrationText || beat?.cue || beat?.visual_intent || ""),
+      treatmentId,
+      productionClass: media?.productionClass,
+      mediaType: media?.mediaType,
+      sourceType: media?.sourceType,
+      intent: media?.treatmentRationale || beat?.visual_intent,
+    };
+    const layer = resolveLookLayer(LOOK, beatInput, {}, params);
+    const beatSelector = `.storyboard-media[data-storyboard-beat="${cssAttr(beatId)}"]`;
+    if (layer.grade) {
+      treatmentCss.push(`${beatSelector}:not([data-designed-scene="true"]){filter:${layer.grade}}${beatSelector} :is(img,video,canvas,[data-role="background"],[data-role="map"]){filter:${layer.grade}}`);
+    }
+    if (!layer.effects.length) return;
+    const effectParams = {
+      seed: beatId,
+      effects: Object.fromEntries(layer.effects.map(effect => [effect.id, effect.intensity])),
+      particleCount: layer.effects.find(effect => effect.id === "particles")?.params?.count || 7,
+    };
+    const fragment = renderTreatmentFragment(ATMOSPHERE_RENDERER, {
+      params: effectParams,
+      look: LOOK,
+      media,
+      beat: beatInput,
+      canvas: { width: CANVAS_WIDTH, height: CANVAS_HEIGHT, fps: FPS },
+    });
+    if (fragment.css.trim()) treatmentCss.push(fragment.css);
+    const textFirst = new Set(["evidence-card", "callout", "chart", "stat-callout", "comparison", "diagram", "designed-scene"]);
+    const layerZ = textFirst.has(treatmentId) ? 5 : 7;
+    hosts.push(`<div id="${hostId}_atmosphere" class="clip treatment-atmosphere" data-atmosphere-for="${esc(beatId)}" data-start="${cursor.toFixed(4)}" data-duration="${beatDur.toFixed(4)}" data-track-index="${track}" style="position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;z-index:${layerZ};pointer-events:none;">${fragment.html}</div>`);
+    tlines.push(`{const t0=${cursor.toFixed(4)};${fragment.timeline}\n}`);
+  }
+
   function emitRegisteredSubcomposition({ id, beat, media, cursor, dur, track = 2 }) {
+    emitBeatLookLayer({ id, beat, media, cursor, dur, track: 70 + track });
     const treatmentId = treatmentIdForMedia(media);
     if (!treatmentId) return false;
     const registered = resolveTreatment(ROOT, treatmentId, {
@@ -969,6 +1040,7 @@ export function buildChapter(ch){
       assetClass: media?.assetClass || media?.mediaType,
     });
     if (registered.renderer.kind !== "subcomposition") return false;
+    if (registered.renderer.active === "legacy") return false;
     const loaded = SUBCOMPOSITION_RENDERERS.get(registered.id);
     if (!loaded) throw new Error(`gen: treatment ${registered.id} beat ${beat?.id || "unknown"} has no loaded renderer`);
     if (media?.qaProfileId && media.qaProfileId !== registered.qaProfile) {
@@ -982,8 +1054,12 @@ export function buildChapter(ch){
       durationSec: dur,
       narrationText: String(beat?.narrationText || beat?.cue || beat?.visual_intent || ""),
     };
-    const fragment = renderTreatmentFragment(loaded, { params, look: LOOK, media, beat: beatInput, canvas: { width: CANVAS_WIDTH, height: CANVAS_HEIGHT, fps: FPS } });
+    let fragment = renderTreatmentFragment(loaded, { params, look: LOOK, media, beat: beatInput, canvas: { width: CANVAS_WIDTH, height: CANVAS_HEIGHT, fps: FPS } });
     fragment.assets = verifyTreatmentAssets(fragment, { treatmentId: registered.id, beatId: beatInput.id, params, media });
+    if (registered.id !== "evidence-card") {
+      ensureTreatmentVendors();
+      fragment = stageTreatmentFragmentAssets(ROOT, chDir, registered.id, fragment);
+    }
     const treatmentAttrs = treatmentMarkupAttributes(registered, LOOK, {
       ...media,
       qaProfileId: registered.qaProfile,
@@ -2308,7 +2384,7 @@ export function buildChapter(ch){
       <video id="bg-video" src="${SLICE_BASENAME}" muted playsinline data-start="0" data-duration="${dur.toFixed(4)}" data-track-index="1"></video>
     </div>`;
 
-  const html = `<!doctype html><html lang="en"><head>${HEAD}${treatmentCss.length ? `<style data-treatment-styles="true">${treatmentCss.join("\n")}</style>` : ""}</head><body>
+  const html = `<!doctype html><html lang="en"><head>${HEAD}${treatmentHead}${treatmentCss.length ? `<style data-treatment-styles="true">${treatmentCss.join("\n")}</style>` : ""}</head><body>
   <div id="stage" data-composition-id="${id}" data-start="0" data-duration="${dur.toFixed(4)}" data-fps="${FPS}" data-width="${CANVAS_WIDTH}" data-height="${CANVAS_HEIGHT}" data-look-brand="${esc(LOOK.brand)}" data-look-grade="${esc(LOOK.grade)}" data-look-texture="${esc(LOOK.textureOverlay)}">
     ${bgVideo}
     ${railHtml}
@@ -2331,8 +2407,6 @@ export function buildChapter(ch){
     })();
     </script>
   </div></body></html>`.replaceAll("1920px", `${CANVAS_WIDTH}px`).replaceAll("1080px", `${CANVAS_HEIGHT}px`);
-  const chDir = path.join(OUT, id);
-  fs.mkdirSync(chDir, { recursive: true });
   fs.writeFileSync(path.join(chDir, "index.html"), html);
   // Structured render plan: preserve the real timed DOM intervals for audit, rather than
   // letting a generator silently fall back to HTML-regex-only checks.

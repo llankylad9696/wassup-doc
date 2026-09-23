@@ -52,7 +52,8 @@ const staticRoles = [...gen.matchAll(/\bcue\("([a-z-]+)"\)/g)].map((m) => m[1]);
 // Dynamic call sites — cue(someVariable) — cannot be read statically. Their possible values come
 // from parameter defaults, which are checked separately below.
 const dynamicRoles = [...gen.matchAll(/\bcue\(([A-Za-z_$][\w$]*)\)/g)].map((m) => m[1]);
-const defaultRoles = [...gen.matchAll(/\b(?:sfxRole|role)\s*=\s*"([a-z-]+)"/g)].map((m) => m[1]);
+// (?<![-\w]) keeps HTML attribute selectors such as [data-role="map"] from reading as SFX roles.
+const defaultRoles = [...gen.matchAll(/(?<![-\w])(?:sfxRole|role)\s*=\s*"([a-z-]+)"/g)].map((m) => m[1]);
 
 const bindings = lib.roleBindings || {};
 const profiles = ["_default", ...Object.keys(bindings._perProfile || {}).filter((k) => !k.startsWith("_"))];

@@ -58,8 +58,10 @@ assert.match(fragment.html, /data-role="tracked-target"/);
 assert.deepEqual(fragment.qa.expectText, ["Moving square"]);
 assert.deepEqual(fragment.qa.expectElements, ["tracked-target"]);
 assert.equal(fragment.assets.length, 1);
-assert.match(fragment.html, /class="clip tracked-video"/);
-assert.match(fragment.html, /data-start="0" data-duration="2\.0000"/);
+assert.match(fragment.html, /class="tracked-video"/);
+assert.doesNotMatch(fragment.html, /<video[^>]+data-start=/, "nested video timing is driven by hf-seek, not a conflicting timed child");
+assert.match(fragment.timeline, /hf-seek/);
+assert.match(fragment.timeline, /waitUntil/);
 assert.doesNotThrow(() => new Function("tl", "t0", "document", fragment.timeline));
 assert.ok(!/Math\.random|Date\.now/.test(fragment.timeline));
 for (const style of ["ring", "bracket", "label-follow", "spotlight"]) {

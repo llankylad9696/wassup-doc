@@ -29,6 +29,44 @@
         "Chart axes and category labels match the treatment parameters.",
         "Every visible chart value matches the treatment parameters."
       ]
+    },
+    "map-v1": {
+      "checks": [
+        "Map attribution is visible and readable throughout the sampled frames.",
+        "The named place, route endpoints, or choropleth regions match the treatment parameters.",
+        "The map canvas contains rendered geographic detail rather than the page background."
+      ]
+    },
+    "globe-v1": {
+      "checks": [
+        "The globe surface, every authored corridor, and every region marker render without black or missing geometry.",
+        "Texture attribution and corridor labels are visible and match the treatment parameters."
+      ]
+    },
+    "object-3d-v1": {
+      "checks": [
+        "The complete model remains inside the frame at all sampled times.",
+        "The WebGL render is neither black nor broken, and authored labels remain readable."
+      ]
+    },
+    "tracked-annotation-v1": {
+      "checks": [
+        "The annotation label stays anchored to the intended moving subject across sampled frames.",
+        "The annotation never leaves the visible frame or obscures required captions."
+      ]
+    },
+    "still-motion-v1": {
+      "checks": [
+        "No image edge or page background is revealed during the move.",
+        "The authored focus or subject remains inside the frame across sampled frames."
+      ]
+    },
+    "atmosphere-v1": {
+      "checks": [
+        "Atmosphere effects remain above media but below text, captions, and chrome.",
+        "Text and caption legibility is unaffected at every sampled frame.",
+        "The resolved grade affects media only and does not recolor text or evidence cards."
+      ]
     }
   }
 }

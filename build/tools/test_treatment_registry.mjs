@@ -10,7 +10,10 @@ import {
   pickTreatmentCandidates,
   resolveEnabledTreatments,
   resolveTreatmentRenderer,
+  stageTreatmentFragmentAssets,
+  stageTreatmentVendors,
   treatmentMarkupAttributes,
+  treatmentVendorHead,
   validateTreatmentRegistry,
 } from "./lib/treatment_registry.mjs";
 import { resolveLookProfile } from "./lib/creative_director.mjs";
@@ -29,20 +32,40 @@ for (const treatment of registry.treatments) {
   assert.doesNotMatch(markup, /data-composition-src=/);
 }
 const expectedModules = {
+  "still-motion": "build/treatments/still-motion.mjs",
   callout: "build/treatments/callout.mjs",
   chart: "build/treatments/chart.mjs",
   "stat-callout": "build/treatments/stat-callout.mjs",
   comparison: "build/treatments/comparison.mjs",
   diagram: "build/treatments/diagram.mjs",
+  "map-locator": "build/treatments/map-locator.mjs",
+  "map-route": "build/treatments/map-route.mjs",
+  "map-choropleth": "build/treatments/map-choropleth.mjs",
+  "globe-corridor": "build/treatments/globe-corridor.mjs",
+  atmosphere: "build/treatments/atmosphere.mjs",
+  "tracked-annotation": "build/treatments/tracked-annotation.mjs",
+  "object-3d": "build/treatments/object-3d.mjs",
 };
 for (const [id, module] of Object.entries(expectedModules)) {
   const treatment = registry.treatments.find(row => row.id === id);
   const renderer = await import(pathToFileURL(path.join(ROOT, ...module.split("/"))).href);
   assert.equal(treatment?.renderer?.kind, "subcomposition", `${id} must use generic dispatch`);
   assert.equal(treatment?.renderer?.module, module);
-  assert.equal(treatment?.enabledByDefault, true);
   assert.deepEqual(treatment.paramsSchema, renderer.PARAMS_SCHEMA, `${id} registry and renderer schemas must match`);
 }
+for (const id of ["still-motion", "callout", "chart", "stat-callout", "comparison", "diagram", "map-locator", "map-route", "map-choropleth", "atmosphere", "tracked-annotation", "object-3d"]) {
+  const row = registry.treatments.find(candidate => candidate.id === id);
+  // A director visual-review hold overrides the automated fixture proof: a held treatment must be
+  // off by default and must say why; everything else that passed stays enabled.
+  if (row?.hold) {
+    assert.equal(row.enabledByDefault, false, `${id} is under a director hold and must be opt-in`);
+    assert.ok(String(row.hold.reason || "").length > 10, `${id} hold must record its reason`);
+  } else assert.equal(row?.enabledByDefault, true, `${id} passed the fixture proof and must be enabled by default`);
+}
+assert.equal(registry.treatments.find(row => row.id === "globe-corridor")?.enabledByDefault, false, "placeholder-texture globe must remain opt-in");
+assert.equal(registry.aliases["atmosphere-overlay"], "atmosphere");
+assert.equal(registry.treatments.find(row => row.id === "still-motion")?.renderer?.legacyRenderer, "build/gen.mjs");
+assert.equal(registry.treatments.find(row => row.id === "still-motion")?.renderer?.active, "module", "fixture-approved still-motion must use the module renderer");
 assert.deepEqual(registry.treatments.find(row => row.id === "callout").paramsSchema.required, ["variant", "target"]);
 assert.deepEqual(registry.treatments.find(row => row.id === "chart").paramsSchema.required, ["variant", "series", "source"]);
 for (const id of ["stat-callout", "comparison", "diagram"]) {
@@ -78,6 +101,26 @@ assert.equal(pickTreatmentCandidates(ROOT, { intent: "numeric chart comparison",
 assert.equal(pickTreatmentCandidates(ROOT, { intent: "route geography movement", assetClass: "map-data" }, { channel: "landmark-history" })[0].id, "map-route");
 assert.equal(resolveTreatmentRenderer(ROOT, "evidence-card", { productionClass: "evidence-card" }).kind, "subcomposition");
 assert.equal(resolveTreatmentRenderer(ROOT, "evidence-card", { productionClass: "evidence-card" }).qaProfile, "evidence-card-v1");
+
+const stagedRoot = fs.mkdtempSync(path.join(process.env.TEMP || process.cwd(), "treatment-registry-stage-"));
+try {
+  const vendors = stageTreatmentVendors(ROOT, stagedRoot);
+  assert.ok(vendors.assets.length >= 10);
+  assert.match(treatmentVendorHead(vendors), /data-treatment-vendor="maplibre-gl"/);
+  const source = "build/fixtures/model3d/tiny-triangle.glb";
+  const staged = stageTreatmentFragmentAssets(ROOT, stagedRoot, "object-3d", {
+    html: `<div data-treatment="object-3d"><script>const model=${JSON.stringify(source)}</script></div>`,
+    css: "",
+    timeline: "",
+    assets: [{ role: "model", file: source }],
+    qa: { expectText: [], expectElements: [] },
+  });
+  assert.notEqual(staged.assets[0].file, source);
+  assert.ok(fs.existsSync(path.join(stagedRoot, ...staged.assets[0].file.split("/"))));
+  assert.match(staged.html, /assets\/treatments\/object-3d\//);
+} finally {
+  fs.rmSync(stagedRoot, { recursive: true, force: true });
+}
 
 const looks = [
   resolveLookProfile(ROOT, {domain_strategy: "grocery-label-investigation"}),

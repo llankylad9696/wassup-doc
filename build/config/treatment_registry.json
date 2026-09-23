@@ -1,14 +1,32 @@
 {
   "schemaVersion": 1,
   "defaultTreatment": "still-motion",
+  "aliases": {
+    "atmosphere-overlay": "atmosphere"
+  },
   "treatments": [
     {
       "id": "still-motion",
       "serves": ["contextual-proof", "source-document", "product-proof", "image", "still"],
       "assetClasses": ["image", "document", "photo"],
-      "paramsSchema": {"type": "object", "properties": {"motionTreatment": {"type": "string"}}, "additionalProperties": true},
+      "paramsSchema": {
+        "type": "object",
+        "required": [],
+        "additionalProperties": true,
+        "properties": {
+          "variant": {"type": "string", "enum": ["push-in", "pull-out", "pan", "parallax"]},
+          "motionTreatment": {"type": "string", "enum": ["push-in", "pull-out", "pan", "parallax", "slow-push", "detail-push", "lateral-drift", "parallax-2.5d"]},
+          "focus": {"type": "object"},
+          "foregroundFile": {"type": "string", "maxLength": 2048},
+          "maskFile": {"type": "string", "maxLength": 2048},
+          "maskConfidence": {"type": "number", "minimum": 0, "maximum": 1},
+          "intensity": {"type": "number", "minimum": 0, "maximum": 1},
+          "imageWidth": {"type": "number", "minimum": 1, "maximum": 100000},
+          "imageHeight": {"type": "number", "minimum": 1, "maximum": 100000}
+        }
+      },
       "rightsPolicy": "reviewed-media",
-      "renderer": {"kind": "inline", "module": "build/gen.mjs"},
+      "renderer": {"kind": "subcomposition", "module": "build/treatments/still-motion.mjs", "legacyRenderer": "build/gen.mjs", "active": "module"},
       "qaProfile": "still-motion-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
@@ -264,73 +282,225 @@
       "id": "map-locator",
       "serves": ["map", "location", "region"],
       "assetClasses": ["map-data", "image", "svg"],
-      "paramsSchema": {"type": "object", "additionalProperties": true},
+      "paramsSchema": {
+        "type": "object",
+        "required": ["pmtilesFile", "styleFile", "spriteJsonFile", "spritePngFile", "glyphFontFile", "attribution", "label", "wideCamera", "targetCamera"],
+        "properties": {
+          "pmtilesFile": {"type": "string", "minLength": 1},
+          "styleFile": {"type": "string", "minLength": 1},
+          "spriteJsonFile": {"type": "string", "minLength": 1},
+          "spritePngFile": {"type": "string", "minLength": 1},
+          "glyphFontFile": {"type": "string", "minLength": 1},
+          "attribution": {"type": "string", "minLength": 1, "maxLength": 180},
+          "title": {"type": "string", "maxLength": 120},
+          "label": {"type": "string", "minLength": 1, "maxLength": 80},
+          "wideCamera": {"type": "object"},
+          "targetCamera": {"type": "object"},
+          "regionRing": {"type": "array", "minItems": 4, "maxItems": 256}
+        },
+        "additionalProperties": true
+      },
       "rightsPolicy": "bound-geodata",
-      "renderer": {"kind": "subcomposition", "module": "build/gen.mjs#map-locator"},
+      "renderer": {"kind": "subcomposition", "module": "build/treatments/map-locator.mjs"},
       "qaProfile": "map-v1",
       "costClass": "medium",
       "hardwareClass": "webgl-light",
-      "enabledByDefault": true
+      "enabledByDefault": false,
+      "hold": {"reason": "director visual review of the W20-A fixture render failed; see plan/orders/W20/W20-A2.md", "since": "2026-09-23"}
     },
     {
       "id": "map-route",
       "serves": ["route", "movement", "geography"],
       "assetClasses": ["map-data", "svg"],
-      "paramsSchema": {"type": "object", "additionalProperties": true},
+      "paramsSchema": {
+        "type": "object",
+        "required": ["pmtilesFile", "styleFile", "spriteJsonFile", "spritePngFile", "glyphFontFile", "attribution", "coordinates", "startLabel", "endLabel", "zoom"],
+        "properties": {
+          "pmtilesFile": {"type": "string", "minLength": 1},
+          "styleFile": {"type": "string", "minLength": 1},
+          "spriteJsonFile": {"type": "string", "minLength": 1},
+          "spritePngFile": {"type": "string", "minLength": 1},
+          "glyphFontFile": {"type": "string", "minLength": 1},
+          "attribution": {"type": "string", "minLength": 1, "maxLength": 180},
+          "title": {"type": "string", "maxLength": 120},
+          "coordinates": {"type": "array", "minItems": 2, "maxItems": 128},
+          "startLabel": {"type": "string", "minLength": 1, "maxLength": 60},
+          "endLabel": {"type": "string", "minLength": 1, "maxLength": 60},
+          "waypoints": {"type": "array", "maxItems": 24},
+          "zoom": {"type": "number", "minimum": 0, "maximum": 16},
+          "pitch": {"type": "number", "minimum": 0, "maximum": 70}
+        },
+        "additionalProperties": true
+      },
       "rightsPolicy": "bound-geodata",
-      "renderer": {"kind": "subcomposition", "module": "build/gen.mjs#map-route"},
+      "renderer": {"kind": "subcomposition", "module": "build/treatments/map-route.mjs"},
       "qaProfile": "map-v1",
       "costClass": "medium",
       "hardwareClass": "webgl-light",
-      "enabledByDefault": true
+      "enabledByDefault": false,
+      "hold": {"reason": "director visual review of the W20-A fixture render failed; see plan/orders/W20/W20-A2.md", "since": "2026-09-23"}
     },
     {
       "id": "map-choropleth",
       "serves": ["choropleth", "spread", "region-comparison"],
       "assetClasses": ["map-data", "svg", "data"],
-      "paramsSchema": {"type": "object", "additionalProperties": true},
+      "paramsSchema": {
+        "type": "object",
+        "required": ["pmtilesFile", "styleFile", "spriteJsonFile", "spritePngFile", "glyphFontFile", "attribution", "regionsGeoJsonFile", "regionIdProperty", "regions", "legendTitle", "sourceLine", "wideCamera", "targetCamera"],
+        "properties": {
+          "pmtilesFile": {"type": "string", "minLength": 1},
+          "styleFile": {"type": "string", "minLength": 1},
+          "spriteJsonFile": {"type": "string", "minLength": 1},
+          "spritePngFile": {"type": "string", "minLength": 1},
+          "glyphFontFile": {"type": "string", "minLength": 1},
+          "attribution": {"type": "string", "minLength": 1, "maxLength": 180},
+          "title": {"type": "string", "maxLength": 120},
+          "regionsGeoJsonFile": {"type": "string", "minLength": 1},
+          "regionIdProperty": {"type": "string", "minLength": 1, "maxLength": 80},
+          "regions": {"type": "array", "minItems": 1, "maxItems": 96},
+          "legendTitle": {"type": "string", "minLength": 1, "maxLength": 100},
+          "sourceLine": {"type": "string", "minLength": 1, "maxLength": 240},
+          "wideCamera": {"type": "object"},
+          "targetCamera": {"type": "object"}
+        },
+        "additionalProperties": true
+      },
       "rightsPolicy": "bound-geodata",
-      "renderer": {"kind": "subcomposition", "module": "build/gen.mjs#map-choropleth"},
+      "renderer": {"kind": "subcomposition", "module": "build/treatments/map-choropleth.mjs"},
       "qaProfile": "map-v1",
       "costClass": "medium",
       "hardwareClass": "webgl-light",
-      "enabledByDefault": true
+      "enabledByDefault": false,
+      "hold": {"reason": "director visual review of the W20-A fixture render failed; see plan/orders/W20/W20-A2.md", "since": "2026-09-23"}
     },
     {
       "id": "globe-corridor",
       "serves": ["global-scale", "corridor", "globe"],
       "assetClasses": ["map-data", "3d"],
-      "paramsSchema": {"type": "object", "additionalProperties": true},
+      "paramsSchema": {
+        "type": "object",
+        "required": ["textureFile", "textureAttribution", "title", "arcs"],
+        "properties": {
+          "textureFile": {"type": "string", "minLength": 1},
+          "textureAttribution": {"type": "string", "minLength": 1, "maxLength": 180},
+          "title": {"type": "string", "minLength": 1, "maxLength": 120},
+          "arcs": {
+            "type": "array", "minItems": 1, "maxItems": 16,
+            "items": {
+              "type": "object", "required": ["from", "to", "label"],
+              "properties": {
+                "from": {"type": "array", "minItems": 2, "maxItems": 2},
+                "to": {"type": "array", "minItems": 2, "maxItems": 2},
+                "label": {"type": "string", "minLength": 1, "maxLength": 100},
+                "altitude": {"type": "number", "minimum": 0.05, "maximum": 0.8},
+                "width": {"type": "number", "minimum": 0.004, "maximum": 0.03}
+              }
+            }
+          },
+          "regions": {
+            "type": "array", "maxItems": 24,
+            "items": {
+              "type": "object", "required": ["coordinate", "label"],
+              "properties": {
+                "coordinate": {"type": "array", "minItems": 2, "maxItems": 2},
+                "label": {"type": "string", "minLength": 1, "maxLength": 80},
+                "radius": {"type": "number", "minimum": 0.03, "maximum": 0.2}
+              }
+            }
+          },
+          "rotationStartDeg": {"type": "number"},
+          "rotationEndDeg": {"type": "number"},
+          "cameraDistance": {"type": "number", "minimum": 3.2, "maximum": 8}
+        },
+        "additionalProperties": true
+      },
       "rightsPolicy": "bound-geodata",
-      "renderer": {"kind": "subcomposition", "module": "build/gen.mjs#globe-corridor"},
+      "renderer": {"kind": "subcomposition", "module": "build/treatments/globe-corridor.mjs"},
       "qaProfile": "globe-v1",
       "costClass": "medium",
       "hardwareClass": "webgl-light",
       "enabledByDefault": false
     },
     {
-      "id": "atmosphere-overlay",
+      "id": "atmosphere",
       "serves": ["atmosphere", "mood", "era"],
       "assetClasses": ["procedural", "overlay"],
-      "paramsSchema": {"type": "object", "additionalProperties": true},
+      "paramsSchema": {
+        "type": "object",
+        "required": ["seed"],
+        "properties": {
+          "seed": {"type": ["string", "number"]},
+          "effects": {"type": "object"},
+          "era": {"type": "string", "maxLength": 48},
+          "style": {"type": "string", "maxLength": 48},
+          "particleCount": {"type": "integer", "minimum": 1, "maximum": 12},
+          "density": {"type": "number", "minimum": 0, "maximum": 1}
+        },
+        "additionalProperties": true
+      },
       "rightsPolicy": "project-procedural",
-      "renderer": {"kind": "inline", "module": "build/gen.mjs#atmosphere-overlay"},
-      "qaProfile": "overlay-v1",
-      "costClass": "low",
-      "hardwareClass": "cpu-light",
+      "renderer": {"kind": "subcomposition", "module": "build/treatments/atmosphere.mjs"},
+      "qaProfile": "atmosphere-v1",
+      "costClass": "zero",
+      "hardwareClass": "light",
       "enabledByDefault": true
     },
     {
       "id": "tracked-annotation",
       "serves": ["tracked-annotation", "moving-subject"],
       "assetClasses": ["video", "tracking-data", "svg"],
-      "paramsSchema": {"type": "object", "additionalProperties": true},
+      "paramsSchema": {
+        "type": "object",
+        "required": ["keyframes", "label", "style"],
+        "additionalProperties": true,
+        "properties": {
+          "keyframes": {"type": "array", "minItems": 1, "items": {"type": "object"}},
+          "label": {"type": "string", "maxLength": 40},
+          "style": {"type": "string", "enum": ["ring", "bracket", "label-follow", "spotlight"]}
+        }
+      },
       "rightsPolicy": "reviewed-video-bound",
-      "renderer": {"kind": "subcomposition", "module": "build/gen.mjs#tracked-annotation"},
+      "renderer": {"kind": "subcomposition", "module": "build/treatments/tracked-annotation.mjs"},
       "qaProfile": "tracked-annotation-v1",
       "costClass": "medium",
       "hardwareClass": "cpu",
-      "enabledByDefault": false
+      "enabledByDefault": false,
+      "hold": {"reason": "director visual review of the W20-A fixture render failed; see plan/orders/W20/W20-A2.md", "since": "2026-09-23"}
+    },
+    {
+      "id": "object-3d",
+      "serves": ["object-3d", "turntable", "model", "scale", "3d"],
+      "assetClasses": ["3d", "model", "glb", "gltf"],
+      "paramsSchema": {
+        "type": "object",
+        "required": ["variant"],
+        "properties": {
+          "variant": {"type": "string", "enum": ["turntable", "reveal", "callouts", "scale"]},
+          "modelFile": {"type": "string", "minLength": 1, "maxLength": 2048},
+          "environmentFile": {"type": "string", "minLength": 1, "maxLength": 2048},
+          "title": {"type": "string", "maxLength": 180},
+          "subtitle": {"type": "string", "maxLength": 280},
+          "startAngle": {"type": "number", "minimum": -6.283185307179586, "maximum": 6.283185307179586},
+          "turntableTurns": {"type": "number", "minimum": 0, "maximum": 4},
+          "elevationDegrees": {"type": "number", "minimum": -75, "maximum": 75},
+          "detailDistance": {"type": "number", "exclusiveMinimum": 0},
+          "wholeDistance": {"type": "number", "exclusiveMinimum": 0},
+          "modelDimensions": {"type": "object"},
+          "referenceHeightMeters": {"type": "number", "exclusiveMinimum": 0},
+          "referenceLabel": {"type": "string", "maxLength": 80},
+          "downscaleTextures": {"type": "boolean", "description": "Allow deterministic pre-upload downscaling of source textures above 2048px; otherwise validation fails closed."},
+          "assetStats": {"type": "object"},
+          "callouts": {"type": "array", "maxItems": 4}
+        },
+        "additionalProperties": true
+      },
+      "rightsPolicy": "bound-reviewed-model",
+      "renderer": {"kind": "subcomposition", "module": "build/treatments/object-3d.mjs"},
+      "qaProfile": "object-3d-v1",
+      "costClass": "medium",
+      "hardwareClass": "webgl-medium",
+      "enabledByDefault": false,
+      "hold": {"reason": "director visual review of the W20-A fixture render failed; see plan/orders/W20/W20-A2.md", "since": "2026-09-23"}
     }
   ]
 }

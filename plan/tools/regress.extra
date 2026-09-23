@@ -7,6 +7,7 @@ test_object_3d
 test_provider_contracts
 test_sfx_kit
 test_sfx_mixed_plan
+test_treatment_fixture_render
 test_treatment_planner
 test_treatment_precompute
 test_w22c_providers

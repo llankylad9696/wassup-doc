@@ -20,6 +20,9 @@ assert.match(source, /resolveTreatment\(/);
 assert.match(source, /treatmentMarkupAttributes\(/);
 assert.match(source, /loadTreatmentRenderer\(/);
 assert.match(source, /renderTreatmentFragment\(/);
+assert.match(source, /stageTreatmentVendors\(/);
+assert.match(source, /stageTreatmentFragmentAssets\(/);
+assert.match(source, /resolveLookLayer\(/);
 assert.match(source, /treatmentCss\.push\(fragment\.css\)/);
 assert.match(source, /\{const t0=\$\{cursor\.toFixed\(4\)\}/);
 assert.match(source, /treatmentQa: fragment\.qa/);
@@ -66,12 +69,15 @@ const bound = treatmentMarkupAttributes(fixtureTreatment, {}, {
 assert.deepEqual(JSON.parse(decodeURIComponent(bound.match(/data-treatment-assets="([^"]+)"/)[1])), fragment.assets);
 assert.deepEqual(JSON.parse(decodeURIComponent(bound.match(/data-treatment-qa-binding="([^"]+)"/)[1])), fragment.qa);
 
-const inline = registry.treatments.find(treatment => treatment.id === "still-motion");
-await assert.rejects(() => loadTreatmentRenderer(root, inline), /only subcomposition renderers can be dispatched/);
-assert.match(source, /registered\.renderer\.kind !== "subcomposition"\) return false/, "inline grocery rendering remains on its existing path");
+const still = registry.treatments.find(treatment => treatment.id === "still-motion");
+const stillRenderer = await loadTreatmentRenderer(root, still);
+assert.equal(stillRenderer.renderer.TREATMENT_ID, "still-motion");
+assert.equal(still.renderer.legacyRenderer, "build/gen.mjs");
+assert.ok(["module", "legacy"].includes(still.renderer.active));
+assert.match(source, /registered\.renderer\.active === "legacy"\) return false/, "registry switch retains the legacy Ken Burns fallback");
 
 const qaProfiles = JSON.parse(fs.readFileSync(path.join(root, "build", "config", "treatment_qa_profiles.json"), "utf8"));
-for (const id of ["annotation-v1", "stat-callout-v1", "comparison-v1", "diagram-v1", "chart-v1"]) {
+for (const id of ["annotation-v1", "stat-callout-v1", "comparison-v1", "diagram-v1", "chart-v1", "map-v1", "globe-v1", "object-3d-v1", "tracked-annotation-v1", "still-motion-v1", "atmosphere-v1"]) {
   assert.ok(qaProfiles.profiles[id]?.checks?.length, `${id} must add S27 checks`);
 }
 const semanticCore = fs.readFileSync(path.join(root, "build", "tools", "audit_semantic_frames_core.mjs"), "utf8");
