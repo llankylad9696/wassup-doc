@@ -1,0 +1,92 @@
+import {
+  baseMapCss, beatDuration, cssAttr, escapeHtml, interpolateCamera, mapAssets, mapRootMarkup,
+  mapRuntimeTimeline, mapTheme, resolvedCanvas, slug, stringValue, text, validateMapAssets,
+  validCoordinate,
+} from "./map-common.mjs";
+
+export const TREATMENT_ID = "map-choropleth";
+export const PARAMS_SCHEMA = {
+  type: "object",
+  required: ["pmtilesFile", "styleFile", "spriteJsonFile", "spritePngFile", "glyphFontFile", "attribution", "regionsGeoJsonFile", "regionIdProperty", "regions", "legendTitle", "sourceLine", "wideCamera", "targetCamera"],
+  properties: {
+    pmtilesFile: { type: "string", minLength: 1 }, styleFile: { type: "string", minLength: 1 },
+    spriteJsonFile: { type: "string", minLength: 1 }, spritePngFile: { type: "string", minLength: 1 }, glyphFontFile: { type: "string", minLength: 1 },
+    attribution: { type: "string", minLength: 1, maxLength: 180 }, title: { type: "string", maxLength: 120 },
+    regionsGeoJsonFile: { type: "string", minLength: 1 }, regionIdProperty: { type: "string", minLength: 1, maxLength: 80 },
+    regions: { type: "array", minItems: 1, maxItems: 96 }, legendTitle: { type: "string", minLength: 1, maxLength: 100 }, sourceLine: { type: "string", minLength: 1, maxLength: 240 },
+    wideCamera: { type: "object" }, targetCamera: { type: "object" },
+  },
+  additionalProperties: true,
+};
+
+function validateCamera(camera, label, errors) {
+  if (!camera || typeof camera !== "object" || Array.isArray(camera)) { errors.push(`${label} must be an object`); return; }
+  validCoordinate(camera.center, `${label}.center`, errors);
+  const zoom = Number(camera.zoom), pitch = Number(camera.pitch ?? 0);
+  if (!Number.isFinite(zoom) || zoom < 0 || zoom > 16) errors.push(`${label}.zoom must be within [0,16]`);
+  if (!Number.isFinite(pitch) || pitch < 0 || pitch > 70) errors.push(`${label}.pitch must be within [0,70]`);
+}
+
+export function validateParams(params) {
+  const errors = [];
+  if (!params || typeof params !== "object" || Array.isArray(params)) return { valid: false, errors: ["params must be an object"] };
+  validateMapAssets(params, errors);
+  stringValue(params.attribution, "attribution", errors, 180);
+  stringValue(params.regionIdProperty, "regionIdProperty", errors, 80);
+  stringValue(params.legendTitle, "legendTitle", errors, 100);
+  stringValue(params.sourceLine, "sourceLine", errors, 240);
+  if (params.title !== undefined && String(params.title).length > 120) errors.push("title must be at most 120 characters");
+  const file = text(params.regionsGeoJsonFile);
+  if (!file) errors.push("regionsGeoJsonFile is required");
+  else if (/^(?:[a-z]+:|\/|\\)/i.test(file) || file.split(/[\\/]/).includes("..")) errors.push("regionsGeoJsonFile must be a safe project-relative file");
+  if (!Array.isArray(params.regions) || params.regions.length < 1 || params.regions.length > 96) errors.push("regions must contain 1-96 rows");
+  else {
+    const ids = new Set();
+    params.regions.forEach((row, index) => {
+      const id = text(row?.id);
+      if (!id) errors.push(`regions[${index}].id is required`);
+      else if (ids.has(id)) errors.push(`regions[${index}].id is duplicated`);
+      ids.add(id);
+      stringValue(row?.label, `regions[${index}].label`, errors, 80);
+      if (!Number.isFinite(Number(row?.value))) errors.push(`regions[${index}].value must be finite`);
+    });
+  }
+  validateCamera(params.wideCamera, "wideCamera", errors);
+  validateCamera(params.targetCamera, "targetCamera", errors);
+  return { valid: errors.length === 0, errors };
+}
+
+export function choroplethCameraAt(params, progress) {
+  return interpolateCamera(params.wideCamera, params.targetCamera, progress);
+}
+
+export function render({ params, look = {}, beat = {}, canvas = {} } = {}) {
+  const checked = validateParams(params);
+  if (!checked.valid) throw new Error(`map-choropleth: invalid params: ${checked.errors.join("; ")}`);
+  const duration = beatDuration(beat), beatId = text(beat.id) || "beat", key = slug(beatId), rootId = `map-choropleth-${key}`;
+  const size = resolvedCanvas(look, canvas), theme = mapTheme(look), selector = `.tr-map-choropleth[data-beat="${cssAttr(beatId)}"]`;
+  const sorted = [...params.regions].sort((a, b) => Number(b.value) - Number(a.value) || String(a.id).localeCompare(String(b.id)));
+  const values = sorted.map((row) => Number(row.value)), low = Math.min(...values), high = Math.max(...values);
+  const swatchStyle = (value) => {
+    const ratio = high === low ? 1 : (Number(value) - low) / (high - low), upper = ratio > .5;
+    return `--legend-a:${upper ? theme.accent : theme.land};--legend-b:${upper ? theme.accent2 : theme.accent};--legend-mix:${((upper ? ratio - .5 : ratio) * 200).toFixed(2)}%`;
+  };
+  const body = `<div data-role="choropleth-legend"><div data-role="legend-title">${escapeHtml(params.legendTitle)}</div>${sorted.map((row, index) => `<div data-role="legend-row" data-index="${index}"><span data-role="legend-swatch" style="${swatchStyle(row.value)}"></span><span>${escapeHtml(row.label)}</span><strong>${escapeHtml(row.value)}</strong></div>`).join("")}<div data-role="source-line">${escapeHtml(params.sourceLine)}</div></div>`;
+  const html = mapRootMarkup({ treatmentId: TREATMENT_ID, beatId, rootId, title: params.title, attribution: params.attribution, width: size.width, height: size.height, body });
+  const extraCss = `${selector} [data-role="choropleth-legend"]{position:absolute;right:64px;top:64px;width:430px;padding:26px 28px;background:${theme.panel}f0;border-top:7px solid ${theme.accent};color:${theme.text};z-index:8;box-shadow:0 20px 55px #0008}` +
+    `${selector} [data-role="legend-title"]{font-family:${theme.displayFont};font-size:31px;font-weight:820;line-height:1.08;margin-bottom:18px}` +
+    `${selector} [data-role="legend-row"]{display:grid;grid-template-columns:18px 1fr auto;align-items:center;gap:13px;min-height:38px;font-size:22px}` +
+    `${selector} [data-role="legend-swatch"]{display:block;width:16px;height:16px;border-radius:3px;background:color-mix(in srgb,var(--legend-a) calc(100% - var(--legend-mix)),var(--legend-b) var(--legend-mix));box-shadow:0 0 0 1px ${theme.text}55}` +
+    `${selector} [data-role="legend-row"] strong{font-family:${theme.displayFont};font-weight:800;color:${theme.accent}}` +
+    `${selector} [data-role="source-line"]{margin-top:18px;padding-top:15px;border-top:1px solid ${theme.muted}77;color:${theme.muted};font-size:18px;line-height:1.25}`;
+  const reveal = Math.min(.35, Math.max(.01, duration * .1), duration * .4);
+  const timeline = `tl.fromTo(${JSON.stringify(`${selector} [data-role="choropleth-legend"]`)},{opacity:0,x:42},{opacity:1,x:0,duration:${Math.min(.5, duration * .18).toFixed(4)},ease:"power3.out"},t0+${Math.min(.18, duration * .08).toFixed(4)});` + sorted.map((_, index) => `tl.fromTo(${JSON.stringify(`${selector} [data-role="legend-row"][data-index="${index}"]`)},{opacity:0,x:18},{opacity:1,x:0,duration:${reveal.toFixed(4)},ease:"power3.out"},t0+${Math.min(.34 + index * .07, Math.max(0, duration - reveal)).toFixed(4)});`).join("") +
+    mapRuntimeTimeline({ selector, rootId, mode: "choropleth", duration, params, theme });
+  return {
+    html,
+    css: baseMapCss({ selector, theme, width: size.width, height: size.height }) + extraCss,
+    timeline,
+    assets: mapAssets(params, [["regions-geojson", params.regionsGeoJsonFile, params.regionsGeoJsonSha256]]),
+    qa: { expectText: [...new Set([params.title, params.legendTitle, params.sourceLine, ...params.regions.flatMap((row) => [String(row.label), String(row.value)]), params.attribution].filter(Boolean))], expectElements: ["map", "choropleth-legend", "legend-row", "source-line", "map-attribution"] },
+  };
+}

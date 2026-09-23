@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="512" viewBox="0 0 1024 512">
+  <metadata>
+    PLACEHOLDER: hand-simplified land silhouettes for offline tests only. Not survey-accurate and not
+    derived programmatically from Natural Earth. globe-corridor must not be enabled for production until
+    this is replaced by real Natural Earth 1:110m land geometry (public domain).
+  </metadata>
+  <g fill="#fff">
+    <path d="M35 93L73 59 124 41 174 51 206 72 245 75 274 98 301 104 322 128 312 151 283 163 267 187 237 194 218 218 186 215 166 189 136 183 115 155 77 144 53 122Z"/>
+    <path d="M282 209L311 220 332 247 337 280 326 315 313 351 291 391 273 408 259 380 250 342 235 312 235 277 250 245Z"/>
+    <path d="M289 48L323 23 361 28 376 51 359 76 323 83 298 70Z"/>
+    <path d="M482 83L522 64 570 68 608 54 658 61 707 54 759 72 803 65 852 81 902 86 957 105 1000 128 1017 157 1001 180 958 180 927 199 895 190 855 207 818 198 785 180 744 184 712 163 680 163 647 143 615 149 586 132 553 144 522 128 499 137 474 119Z"/>
+    <path d="M470 159L507 151 548 167 574 196 579 232 565 268 548 302 525 335 500 326 481 298 466 263 450 232 452 196Z"/>
+    <path d="M792 307L824 289 869 293 901 313 895 344 866 364 826 360 797 342Z"/>
+    <path d="M642 232L655 224 666 243 660 269 647 279 638 260Z"/>
+    <path d="M944 226L953 215 962 230 957 248 947 246Z"/>
+    <path d="M0 448L58 435 129 442 197 432 268 441 341 428 421 439 505 427 590 438 671 425 748 440 825 430 903 443 976 433 1024 445 1024 512 0 512Z"/>
+  </g>
+</svg>

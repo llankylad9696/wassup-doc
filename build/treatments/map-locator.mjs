@@ -1,0 +1,70 @@
+import {
+  baseMapCss, beatDuration, cssAttr, escapeHtml, interpolateCamera, mapAssets, mapRootMarkup,
+  mapRuntimeTimeline, mapTheme, resolvedCanvas, slug, stringValue, validateMapAssets, validCoordinate,
+} from "./map-common.mjs";
+
+export const TREATMENT_ID = "map-locator";
+export const PARAMS_SCHEMA = {
+  type: "object",
+  required: ["pmtilesFile", "styleFile", "spriteJsonFile", "spritePngFile", "glyphFontFile", "attribution", "label", "wideCamera", "targetCamera"],
+  properties: {
+    pmtilesFile: { type: "string", minLength: 1 }, styleFile: { type: "string", minLength: 1 },
+    spriteJsonFile: { type: "string", minLength: 1 }, spritePngFile: { type: "string", minLength: 1 }, glyphFontFile: { type: "string", minLength: 1 },
+    attribution: { type: "string", minLength: 1, maxLength: 180 }, title: { type: "string", maxLength: 120 }, label: { type: "string", minLength: 1, maxLength: 80 },
+    wideCamera: { type: "object" }, targetCamera: { type: "object" }, regionRing: { type: "array", minItems: 4, maxItems: 256 },
+  },
+  additionalProperties: true,
+};
+
+function validateCamera(camera, label, errors) {
+  if (!camera || typeof camera !== "object" || Array.isArray(camera)) { errors.push(`${label} must be an object`); return; }
+  validCoordinate(camera.center, `${label}.center`, errors);
+  const zoom = Number(camera.zoom);
+  if (!Number.isFinite(zoom) || zoom < 0 || zoom > 16) errors.push(`${label}.zoom must be within [0,16]`);
+  for (const key of ["bearing", "pitch"]) if (camera[key] !== undefined && !Number.isFinite(Number(camera[key]))) errors.push(`${label}.${key} must be finite`);
+  if (camera.pitch !== undefined && (Number(camera.pitch) < 0 || Number(camera.pitch) > 70)) errors.push(`${label}.pitch must be within [0,70]`);
+}
+
+export function validateParams(params) {
+  const errors = [];
+  if (!params || typeof params !== "object" || Array.isArray(params)) return { valid: false, errors: ["params must be an object"] };
+  validateMapAssets(params, errors);
+  stringValue(params.attribution, "attribution", errors, 180);
+  stringValue(params.label, "label", errors, 80);
+  if (params.title !== undefined && String(params.title).length > 120) errors.push("title must be at most 120 characters");
+  validateCamera(params.wideCamera, "wideCamera", errors);
+  validateCamera(params.targetCamera, "targetCamera", errors);
+  if (params.regionRing !== undefined) {
+    if (!Array.isArray(params.regionRing) || params.regionRing.length < 4 || params.regionRing.length > 256) errors.push("regionRing must contain 4-256 coordinates");
+    else {
+      params.regionRing.forEach((coordinate, index) => validCoordinate(coordinate, `regionRing[${index}]`, errors));
+      const first = params.regionRing[0], last = params.regionRing.at(-1);
+      if (Array.isArray(first) && Array.isArray(last) && (Number(first[0]) !== Number(last[0]) || Number(first[1]) !== Number(last[1]))) errors.push("regionRing must be closed");
+    }
+  }
+  return { valid: errors.length === 0, errors };
+}
+
+export function locatorCameraAt(params, progress) {
+  return interpolateCamera(params.wideCamera, params.targetCamera, progress);
+}
+
+export function render({ params, look = {}, beat = {}, canvas = {} } = {}) {
+  const checked = validateParams(params);
+  if (!checked.valid) throw new Error(`map-locator: invalid params: ${checked.errors.join("; ")}`);
+  const duration = beatDuration(beat), beatId = String(beat.id || "beat"), key = slug(beatId), rootId = `map-locator-${key}`;
+  const size = resolvedCanvas(look, canvas), theme = mapTheme(look), selector = `.tr-map-locator[data-beat="${cssAttr(beatId)}"]`;
+  const body = `<div data-role="map-pin" aria-hidden="true"></div><div data-role="map-label">${escapeHtml(params.label)}</div>`;
+  const html = mapRootMarkup({ treatmentId: TREATMENT_ID, beatId, rootId, title: params.title, attribution: params.attribution, width: size.width, height: size.height, body });
+  const reveal = Math.min(.5, Math.max(.01, duration * .18), duration * .5);
+  const timeline = `tl.fromTo(${JSON.stringify(`${selector} [data-role="map-pin"]`)},{opacity:0,scale:.45},{opacity:1,scale:1,duration:${reveal.toFixed(4)},ease:"back.out(1.5)"},t0+${Math.min(.24, duration * .12).toFixed(4)});` +
+    `tl.fromTo(${JSON.stringify(`${selector} [data-role="map-label"]`)},{opacity:0,x:18},{opacity:1,x:0,duration:${reveal.toFixed(4)},ease:"power3.out"},t0+${Math.min(.34, duration * .16).toFixed(4)});` +
+    mapRuntimeTimeline({ selector, rootId, mode: "locator", duration, params, theme });
+  return {
+    html,
+    css: baseMapCss({ selector, theme, width: size.width, height: size.height }),
+    timeline,
+    assets: mapAssets(params),
+    qa: { expectText: [...new Set([params.title, params.label, params.attribution].filter(Boolean).map(String))], expectElements: ["map", "map-pin", "map-label", "map-attribution"] },
+  };
+}
