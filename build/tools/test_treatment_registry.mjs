@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   loadTreatmentRegistry,
   pickTreatmentCandidates,
@@ -26,7 +26,30 @@ for (const treatment of registry.treatments) {
   const markup = treatmentMarkupAttributes(treatment, {grade: "fixture-grade", textureOverlay: "fixture-texture"});
   assert.match(markup, new RegExp(`data-treatment-id=\\"${treatment.id}\\"`));
   assert.match(markup, /data-look-grade="fixture-grade"/);
-  if (treatment.renderer.kind === "subcomposition") assert.match(markup, /data-composition-src=/);
+  assert.doesNotMatch(markup, /data-composition-src=/);
+}
+const expectedModules = {
+  callout: "build/treatments/callout.mjs",
+  chart: "build/treatments/chart.mjs",
+  "stat-callout": "build/treatments/stat-callout.mjs",
+  comparison: "build/treatments/comparison.mjs",
+  diagram: "build/treatments/diagram.mjs",
+};
+for (const [id, module] of Object.entries(expectedModules)) {
+  const treatment = registry.treatments.find(row => row.id === id);
+  const renderer = await import(pathToFileURL(path.join(ROOT, ...module.split("/"))).href);
+  assert.equal(treatment?.renderer?.kind, "subcomposition", `${id} must use generic dispatch`);
+  assert.equal(treatment?.renderer?.module, module);
+  assert.equal(treatment?.enabledByDefault, true);
+  assert.deepEqual(treatment.paramsSchema, renderer.PARAMS_SCHEMA, `${id} registry and renderer schemas must match`);
+}
+assert.deepEqual(registry.treatments.find(row => row.id === "callout").paramsSchema.required, ["variant", "target"]);
+assert.deepEqual(registry.treatments.find(row => row.id === "chart").paramsSchema.required, ["variant", "series", "source"]);
+for (const id of ["stat-callout", "comparison", "diagram"]) {
+  const treatment = registry.treatments.find(row => row.id === id);
+  assert.equal(treatment.costClass, "zero");
+  assert.equal(treatment.hardwareClass, "light");
+  assert.ok(["project-designed", "reviewed-media"].includes(treatment.rightsPolicy));
 }
 const typedMarkup = treatmentMarkupAttributes(registry.treatments[0], {}, {
   assetClass: "image",

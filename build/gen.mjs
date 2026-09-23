@@ -2,14 +2,15 @@
 // Each chapter embeds its own video slice (relative times) + a synchronous GSAP timeline.
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import {verifyGateIntegrity} from "./tools/lib/gate_integrity.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./tools/lib/episode_mode.mjs";
 import { resolveTranscript, CANONICAL_BASENAME } from "./tools/lib/transcript_path.mjs";
 import { isTransparentImageArtifact, transparentArtifactCss } from "./tools/lib/image_artifacts.mjs";
-import { renderEvidenceCardHtml, validateEvidenceCardSpec } from "./tools/lib/evidence_card.mjs";
+import { validateEvidenceCardSpec } from "./tools/lib/evidence_card.mjs";
 import { resolveCreativeContract } from "./tools/lib/creative_director.mjs";
-import { resolveTreatment, treatmentMarkupAttributes } from "./tools/lib/treatment_registry.mjs";
+import { loadTreatmentRenderer, renderTreatmentFragment, resolveTreatment, treatmentMarkupAttributes } from "./tools/lib/treatment_registry.mjs";
 // TIMING GUARD runs (and if needed auto-snaps data.mjs to the transcript) BEFORE data.mjs is
 // loaded. data.mjs MUST be a dynamic import: Node parses a static import graph before executing
 // any module, which would capture the pre-snap file — the exact desync this guard exists to kill.
@@ -453,6 +454,60 @@ const BROLL_HOLD_MAX = 7.5; // Keep a safety margin below the 8s hard cap after 
 // hardcoded fallback (the stale "EP020" default was a confirmed desync vector).
 const EPISODE_ID = process.env.EPISODE_ID;
 if (!EPISODE_ID) { console.error("gen: EPISODE_ID unresolved — guard_snap should have set it"); process.exit(2); }
+const treatmentIdForMedia = media => media?.treatmentId || (media?.sourceType === "evidence-card" ? "evidence-card" : null);
+const cssAttr = value => String(value ?? "").replaceAll("\\", "\\\\").replaceAll('"', '\\"');
+const htmlAttr = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+
+function adaptLegacyTreatment({ treatment, namespace, exportName }) {
+  if (treatment.id !== "evidence-card" || exportName !== "renderEvidenceCardHtml" || typeof namespace[exportName] !== "function") return null;
+  return {
+    TREATMENT_ID: treatment.id,
+    PARAMS_SCHEMA: treatment.paramsSchema,
+    validateParams(params) {
+      const errors = validateEvidenceCardSpec(params, { episode: EPISODE_ID, root: ROOT });
+      return { valid: errors.length === 0, errors };
+    },
+    render({ params, look, beat, canvas }) {
+      const beatId = String(beat?.id || "beat");
+      const duration = Math.max(0.1, Number(beat?.durationSec) || 0.1);
+      const enterDuration = Math.min(0.48, duration * 0.35);
+      const exitDuration = Math.min(0.32, duration * 0.3);
+      const selector = `.tr-evidence-card[data-beat="${cssAttr(beatId)}"]`;
+      const body = namespace[exportName]({ ...params, lookProfile: look }, { id: `evidence-${beatId.replace(/[^a-zA-Z0-9_-]/g, "-")}` });
+      const assets = [["still", params?.optionalAssets?.still], ["logo", params?.optionalAssets?.logo]].filter(([, asset]) => asset).map(([role, asset]) => ({
+        role,
+        file: String(asset.file || "").replaceAll("\\", "/"),
+        ...(asset.fileSha256 ? { sha256: String(asset.fileSha256) } : {}),
+      }));
+      const source = params?.source || params?.sources?.[0] || {};
+      const sourceText = [source.name, source.publisher, source.date].map(value => String(value || "").trim()).filter(Boolean);
+      return {
+        html: `<div class="tr-evidence-card" data-treatment="evidence-card" data-beat="${htmlAttr(beatId)}" style="position:absolute;inset:0;width:${Number(canvas?.width) || 1920}px;height:${Number(canvas?.height) || 1080}px;overflow:hidden">${body}</div>`,
+        css: `${selector}{position:absolute;inset:0;overflow:hidden}`,
+        timeline: `tl.fromTo(${JSON.stringify(selector)},{opacity:0,scale:.96,y:18},{opacity:1,scale:1,y:0,duration:${enterDuration.toFixed(4)},ease:'power3.out'},t0);tl.to(${JSON.stringify(selector)},{opacity:0,duration:${exitDuration.toFixed(4)},ease:'power2.in'},t0+${Math.max(0, duration - exitDuration).toFixed(4)});`,
+        assets,
+        qa: { expectText: [...new Set([String(params.claimText || "").trim(), ...sourceText].filter(Boolean))], expectElements: ["evidence-card", "claim", "source"] },
+      };
+    },
+  };
+}
+
+const SUBCOMPOSITION_RENDERERS = new Map();
+for (const beat of STORYBOARD_BEATS) {
+  const treatmentId = treatmentIdForMedia(beat?.media);
+  if (!treatmentId || SUBCOMPOSITION_RENDERERS.has(treatmentId)) continue;
+  const treatment = resolveTreatment(ROOT, treatmentId, {
+    intent: beat?.media?.treatmentRationale || beat?.visual_intent,
+    productionClass: beat?.media?.productionClass,
+    assetClass: beat?.media?.assetClass || beat?.media?.mediaType,
+  });
+  if (treatment.renderer.kind !== "subcomposition") continue;
+  if (treatment.renderer.module.startsWith("build/gen.mjs#")) {
+    throw new Error(`gen: treatment ${treatment.id} still points at a future legacy renderer (${treatment.renderer.module})`);
+  }
+  SUBCOMPOSITION_RENDERERS.set(treatment.id, await loadTreatmentRenderer(ROOT, treatment, { adaptLegacy: adaptLegacyTreatment }));
+}
+
 const EPISODE_MODE = resolveEpisodeMode(ROOT).mode;
 if (EPISODE_MODE === "missing") { console.error("gen: no episode source found (assets/TH.mp4 or assets/TH_Converted.mp3)"); process.exit(2); }
 const SLICE_BASENAME = sliceBasename(EPISODE_MODE);
@@ -808,6 +863,29 @@ function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").repl
 
 const DESIGNED_HOLD_MAX = 12; // stays comfortably under audit_layout.mjs's 14s soft-WARN; module-scope so it's initialized before any per-chapter branch (e.g. ch0_intro's hook cards) can call emitDesignedCard
 
+function declaredTreatmentStrings(value, into = new Set()) {
+  if (typeof value === "string" && value.trim()) into.add(value.trim().replaceAll("\\", "/"));
+  else if (Array.isArray(value)) value.forEach(item => declaredTreatmentStrings(item, into));
+  else if (value && typeof value === "object") Object.values(value).forEach(item => declaredTreatmentStrings(item, into));
+  return into;
+}
+
+function verifyTreatmentAssets(fragment, { treatmentId, beatId, params, media }) {
+  const declared = declaredTreatmentStrings([params, media]);
+  return fragment.assets.map(asset => {
+    const relative = String(asset.file || "").replaceAll("\\", "/");
+    if (!declared.has(relative)) throw new Error(`gen: treatment ${treatmentId} beat ${beatId} returned undeclared asset ${relative}`);
+    if (!relative || path.isAbsolute(relative) || relative.split("/").includes("..")) throw new Error(`gen: treatment ${treatmentId} beat ${beatId} returned unsafe asset ${relative}`);
+    const file = path.resolve(ROOT, ...relative.split("/"));
+    if (!file.startsWith(`${ROOT}${path.sep}`) || !fs.existsSync(file) || !fs.statSync(file).isFile()) throw new Error(`gen: treatment ${treatmentId} beat ${beatId} asset is missing: ${relative}`);
+    if (asset.sha256) {
+      const observed = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+      if (!/^[a-f0-9]{64}$/i.test(asset.sha256) || observed !== asset.sha256.toLowerCase()) throw new Error(`gen: treatment ${treatmentId} beat ${beatId} asset hash mismatch: ${relative}`);
+    }
+    return { ...asset, file: relative };
+  });
+}
+
 // ADAPTIVE TRANSITION-ACCENT FREQUENCY BUDGET (2026-07-21 fix, see production/BRAND_SYSTEM.md's
 // "Competitor-derived contract": approved accents are used sparingly at structural changes.
 // episode total"). Previously radial-blur fired on EVERY non-intro/non-safe-picks chapter head --
@@ -826,6 +904,7 @@ export function buildChapter(ch){
   const rel = (abs) => Q(Math.max(0, abs - start));
   const hosts = [];   // html strings
   const tlines = [];  // timeline js lines
+  const treatmentCss = [];
   let z = 10;
   // Bounded so per-card z-index never climbs into fixed chrome z-bands (.cc-bar=45, .grain=50,
   // .stinger=60) — an unbounded counter across a long chapter (many cards) previously exceeded
@@ -881,6 +960,43 @@ export function buildChapter(ch){
   }
   const A = (t)=>Q(t).toFixed(4); // absolute->rel already applied before calling
 
+  function emitRegisteredSubcomposition({ id, beat, media, cursor, dur, track = 2 }) {
+    const treatmentId = treatmentIdForMedia(media);
+    if (!treatmentId) return false;
+    const registered = resolveTreatment(ROOT, treatmentId, {
+      intent: media?.treatmentRationale || beat?.visual_intent,
+      productionClass: media?.productionClass,
+      assetClass: media?.assetClass || media?.mediaType,
+    });
+    if (registered.renderer.kind !== "subcomposition") return false;
+    const loaded = SUBCOMPOSITION_RENDERERS.get(registered.id);
+    if (!loaded) throw new Error(`gen: treatment ${registered.id} beat ${beat?.id || "unknown"} has no loaded renderer`);
+    if (media?.qaProfileId && media.qaProfileId !== registered.qaProfile) {
+      throw new Error(`gen: treatment ${registered.id} beat ${beat?.id || "unknown"} qaProfileId ${media.qaProfileId} does not match registry ${registered.qaProfile}`);
+    }
+    const params = media?.sourceType === "evidence-card" ? media.evidenceCardSpec : (media?.treatmentParams || {});
+    const beatInput = {
+      id: String(beat?.id || id),
+      startSec: cursor,
+      endSec: Q(cursor + dur),
+      durationSec: dur,
+      narrationText: String(beat?.narrationText || beat?.cue || beat?.visual_intent || ""),
+    };
+    const fragment = renderTreatmentFragment(loaded, { params, look: LOOK, media, beat: beatInput, canvas: { width: CANVAS_WIDTH, height: CANVAS_HEIGHT, fps: FPS } });
+    fragment.assets = verifyTreatmentAssets(fragment, { treatmentId: registered.id, beatId: beatInput.id, params, media });
+    const treatmentAttrs = treatmentMarkupAttributes(registered, LOOK, {
+      ...media,
+      qaProfileId: registered.qaProfile,
+      treatmentParams: params,
+      treatmentAssets: fragment.assets,
+      treatmentQa: fragment.qa,
+    });
+    if (fragment.css.trim()) treatmentCss.push(fragment.css);
+    hosts.push(`<div id="${id}" class="card-host clip storyboard-media" data-card-id="${id}" data-storyboard-media="true" data-designed-scene="true" data-storyboard-beat="${esc(beatInput.id)}" ${treatmentAttrs} data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="${track}" style="position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;z-index:6;">${fragment.html}</div>`);
+    tlines.push(`{const t0=${cursor.toFixed(4)};${fragment.timeline}\n}`);
+    return true;
+  }
+
   // ===== INTRO chapter =====
   if(isIntroChapter){
     // Hook delivery follows the same asset-only contract as item delivery.  The
@@ -922,10 +1038,7 @@ export function buildChapter(ch){
       const hookDur = nextContiguous ? Q(rel(Number(nextB.timelineStartSec)) - hookCursor) : Q(rawEnd - rawStart);
       if (hookDur < 0.3) continue;
       const id = `hookmedia_${i}`;
-      if (media.sourceType === "evidence-card") {
-        emitEvidenceCard({id, beatId:b.id, cursor:hookCursor, dur:hookDur, spec:media.evidenceCardSpec});
-        continue;
-      }
+      if (emitRegisteredSubcomposition({ id, beat: b, media, cursor: hookCursor, dur: hookDur })) continue;
       if (media.sourceType === "designed-scene") {
         emitDesignedCard({id, beatId:b.id, media, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cardHeadline:media.cardHeadline, cardClaim:media.cardClaim, cursor:hookCursor, dur:hookDur});
         continue;
@@ -1424,48 +1537,6 @@ export function buildChapter(ch){
     }
   }
 
-  // Evidence-card scene: a sourced claim and attribution, never a product/document imitation.
-  // The spec is hash-bound upstream; this renderer only lays out its exact text and optional
-  // already-reviewed assets.  No provider/network path exists here.
-  function emitEvidenceCardSegment({id, beatId, cursor, dur, spec}){
-    const specErrors = validateEvidenceCardSpec(spec, {episode: EPISODE_ID, root: ROOT});
-    if (specErrors.length) throw new Error(`gen: evidence-card ${beatId} is invalid: ${specErrors.join("; ")}`);
-    for (const asset of [spec.optionalAssets?.logo, spec.optionalAssets?.still].filter(Boolean)) {
-      const rel = String(asset.file || "").replaceAll("\\", "/");
-      if (!rel || path.isAbsolute(rel) || rel.includes("..") || !fs.existsSync(path.join(ROOT, rel)))
-        throw new Error(`gen: evidence-card ${beatId} optional asset is missing or unsafe: ${asset.file}`);
-    }
-    const stageId = `${id}_evidence_stage`;
-    const registered = resolveTreatment(ROOT, "evidence-card", { productionClass: "evidence-card", assetClass: "evidence" });
-    const treatmentAttrs = treatmentMarkupAttributes(registered, LOOK, {
-      assetClass: "evidence",
-      rightsPolicyId: registered.rightsPolicy,
-      qaProfileId: registered.qaProfile,
-      treatmentParams: {},
-      treatmentRationale: "Hash-bound evidence-card renderer",
-    });
-    const bodyHtml = renderEvidenceCardHtml({ ...spec, lookProfile: LOOK }, {id});
-    hosts.push(`<div id="${id}" class="card-host clip storyboard-media" data-card-id="${id}" data-storyboard-media="true" data-designed-scene="true" data-evidence-card="true" data-assignment-resolution="evidence-card" ${treatmentAttrs} data-storyboard-beat="${esc(beatId)}" data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:6;">
-      <div id="${stageId}" class="card evidence-card" data-card-id="${id}" style="position:absolute;inset:0;opacity:0;overflow:hidden;">${bodyHtml}</div>
-    </div>`);
-    tlines.push(`tl.fromTo('#${stageId}',{opacity:0,scale:.96,y:18},{opacity:1,scale:1,y:0,duration:.48,ease:'power3.out'},${cursor.toFixed(4)});`);
-    tlines.push(`tl.to('#${stageId}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);
-    tlines.push(`tl.set('#${stageId}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);
-  }
-  function emitEvidenceCard({id, beatId, cursor, dur, spec}){
-    if (dur <= DESIGNED_HOLD_MAX) {
-      emitEvidenceCardSegment({id, beatId, cursor, dur, spec});
-      return;
-    }
-    const segCount = Math.ceil(dur / DESIGNED_HOLD_MAX);
-    const segLen = Q(dur / segCount);
-    for (let i = 0; i < segCount; i++) {
-      const segCursor = Q(cursor + i * segLen);
-      const segDur = i === segCount - 1 ? Q(dur - segLen * (segCount - 1)) : segLen;
-      emitEvidenceCardSegment({id: i === 0 ? id : `${id}s${i}`, beatId, cursor: segCursor, dur: segDur, spec});
-    }
-  }
-
   // FLAT-BEAT-PER-ALLOCATION SCHEDULE (2026-07-19, replaces the old single-beat/segments[]
   // equal-division model — see STORYBOARD_ITEMS comment above and PIPELINE_STATE.md "S22
   // beat-consumption mismatch"). Every beat this item owns already carries its own exact,
@@ -1509,10 +1580,7 @@ export function buildChapter(ch){
         }
       }
       const id = `sbmedia${it.n}_${i}`;
-      if (media.sourceType === "evidence-card") {
-        emitEvidenceCard({id, beatId:b.id, cursor, dur, spec:media.evidenceCardSpec});
-        continue;
-      }
+      if (emitRegisteredSubcomposition({ id, beat: b, media, cursor, dur })) continue;
       if (media.sourceType === "designed-scene") {
         emitDesignedCard({id, beatId:b.id, media, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cardHeadline:media.cardHeadline, cardClaim:media.cardClaim, cursor, dur});
         continue;
@@ -1573,10 +1641,7 @@ export function buildChapter(ch){
         }
       }
       const id = `${idPrefix}_${i}`;
-      if (media.sourceType === "evidence-card") {
-        emitEvidenceCard({id, beatId:b.id, cursor, dur, spec:media.evidenceCardSpec});
-        continue;
-      }
+      if (emitRegisteredSubcomposition({ id, beat: b, media, cursor, dur })) continue;
       if (media.sourceType === "designed-scene") {
         emitDesignedCard({id, beatId:b.id, media, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cardHeadline:media.cardHeadline, cardClaim:media.cardClaim, cursor, dur});
         continue;
@@ -2243,7 +2308,7 @@ export function buildChapter(ch){
       <video id="bg-video" src="${SLICE_BASENAME}" muted playsinline data-start="0" data-duration="${dur.toFixed(4)}" data-track-index="1"></video>
     </div>`;
 
-  const html = `<!doctype html><html lang="en"><head>${HEAD}</head><body>
+  const html = `<!doctype html><html lang="en"><head>${HEAD}${treatmentCss.length ? `<style data-treatment-styles="true">${treatmentCss.join("\n")}</style>` : ""}</head><body>
   <div id="stage" data-composition-id="${id}" data-start="0" data-duration="${dur.toFixed(4)}" data-fps="${FPS}" data-width="${CANVAS_WIDTH}" data-height="${CANVAS_HEIGHT}" data-look-brand="${esc(LOOK.brand)}" data-look-grade="${esc(LOOK.grade)}" data-look-texture="${esc(LOOK.textureOverlay)}">
     ${bgVideo}
     ${railHtml}
@@ -2282,8 +2347,16 @@ export function buildChapter(ch){
       try { treatmentParams = JSON.parse(decodeURIComponent(attrs["data-treatment-params"])); }
       catch { throw new Error(`gen: element ${attrs.id || tag[1]} carries malformed treatmentParams`); }
     }
+    const decodeTreatmentBinding = (name, fallback) => {
+      if (!attrs[name]) return fallback;
+      try { return JSON.parse(decodeURIComponent(attrs[name])); }
+      catch { throw new Error(`gen: element ${attrs.id || tag[1]} carries malformed ${name}`); }
+    };
+    const treatmentAssets = decodeTreatmentBinding("data-treatment-assets", []);
+    const treatmentQa = decodeTreatmentBinding("data-treatment-qa-binding", null);
     elements.push({
       element_id: attrs.id || `${id}_${tag[1]}_${ordinal++}`,
+      ...(attrs["data-storyboard-beat"] ? { beat_id: attrs["data-storyboard-beat"] } : {}),
       chapter: id,
       timeline_start: Q(start + ts),
       timeline_end: Q(start + ts + td),
@@ -2295,6 +2368,8 @@ export function buildChapter(ch){
       rightsPolicyId: attrs["data-treatment-rights"] || null,
       qaProfileId: attrs["data-treatment-qa-profile"] || attrs["data-treatment-qa"] || null,
       treatmentRationale: attrs["data-treatment-rationale"] || null,
+      assets: treatmentAssets,
+      qa: treatmentQa,
       renderer: attrs["data-treatment-renderer"] ? {
         id: attrs["data-treatment-id"] || "",
         kind: attrs["data-treatment-kind"] || "inline",

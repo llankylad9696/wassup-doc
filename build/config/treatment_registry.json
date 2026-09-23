@@ -54,9 +54,66 @@
       "id": "callout",
       "serves": ["callout", "annotation", "pointer", "stat", "date"],
       "assetClasses": ["image", "document", "svg", "data"],
-      "paramsSchema": {"type": "object", "additionalProperties": true},
+      "paramsSchema": {
+        "type": "object",
+        "required": ["variant", "target"],
+        "additionalProperties": true,
+        "properties": {
+          "variant": {"type": "string", "enum": ["highlight", "underline", "circle", "arrow", "dim-surround"]},
+          "target": {
+            "type": "object",
+            "required": ["x", "y", "w", "h"],
+            "additionalProperties": false,
+            "properties": {
+              "x": {"type": "number", "minimum": 0, "maximum": 1},
+              "y": {"type": "number", "minimum": 0, "maximum": 1},
+              "w": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+              "h": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}
+            }
+          },
+          "label": {"type": "string", "maxLength": 60},
+          "sequence": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "required": ["x", "y", "w", "h"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "x": {"type": "number", "minimum": 0, "maximum": 1},
+                    "y": {"type": "number", "minimum": 0, "maximum": 1},
+                    "w": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+                    "h": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": ["target"],
+                  "properties": {
+                    "target": {
+                      "type": "object",
+                      "required": ["x", "y", "w", "h"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "x": {"type": "number", "minimum": 0, "maximum": 1},
+                        "y": {"type": "number", "minimum": 0, "maximum": 1},
+                        "w": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+                        "h": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}
+                      }
+                    },
+                    "label": {"type": "string", "maxLength": 60}
+                  }
+                }
+              ]
+            }
+          },
+          "colorRole": {"type": "string", "maxLength": 32}
+        }
+      },
       "rightsPolicy": "bound-source-or-designed",
-      "renderer": {"kind": "subcomposition", "module": "build/gen.mjs#callout"},
+      "renderer": {"kind": "subcomposition", "module": "build/treatments/callout.mjs"},
       "qaProfile": "annotation-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
@@ -66,12 +123,141 @@
       "id": "chart",
       "serves": ["chart", "comparison", "ranking", "data"],
       "assetClasses": ["data", "svg", "designed-html"],
-      "paramsSchema": {"type": "object", "additionalProperties": true},
+      "paramsSchema": {
+        "type": "object",
+        "required": ["variant", "series", "source"],
+        "properties": {
+          "variant": {"type": "string", "enum": ["bar", "line", "donut", "stacked-bar"]},
+          "series": {"type": "array", "minItems": 1, "maxItems": 48},
+          "source": {"type": "string", "minLength": 1, "maxLength": 280},
+          "sourceLine": {"type": "string", "minLength": 1, "maxLength": 280},
+          "title": {"type": "string", "maxLength": 180},
+          "units": {"type": "string", "maxLength": 32},
+          "highlightIndex": {"type": "integer", "minimum": 0}
+        },
+        "additionalProperties": true
+      },
       "rightsPolicy": "bound-data",
-      "renderer": {"kind": "subcomposition", "module": "build/gen.mjs#chart"},
+      "renderer": {"kind": "subcomposition", "module": "build/treatments/chart.mjs"},
       "qaProfile": "chart-v1",
       "costClass": "low",
       "hardwareClass": "cpu-light",
+      "enabledByDefault": true
+    },
+    {
+      "id": "stat-callout",
+      "serves": ["stat", "date", "number", "quote", "lower-third", "rank", "verdict"],
+      "assetClasses": ["data", "designed-html", "image"],
+      "paramsSchema": {
+        "type": "object",
+        "required": ["variant"],
+        "additionalProperties": true,
+        "properties": {
+          "variant": {"type": "string", "enum": ["number", "date", "quote", "lower-third", "countdown-rank", "verdict"]},
+          "value": {"type": "number", "minimum": -1000000000000000, "maximum": 1000000000000000},
+          "prefix": {"type": "string", "maxLength": 32},
+          "suffix": {"type": "string", "maxLength": 96},
+          "unit": {"type": "string", "maxLength": 32},
+          "locale": {"type": "string", "maxLength": 32},
+          "decimals": {"type": "number", "minimum": 0, "maximum": 6},
+          "minimumFractionDigits": {"type": "number", "minimum": 0, "maximum": 6},
+          "maximumFractionDigits": {"type": "number", "minimum": 0, "maximum": 6},
+          "useGrouping": {"type": "boolean"},
+          "currency": {"type": "string", "maxLength": 8},
+          "numberLocale": {"type": "string", "maxLength": 32},
+          "date": {"type": "string", "maxLength": 64},
+          "dateText": {"type": "string", "maxLength": 128},
+          "year": {"type": "number", "integer": true, "minimum": 1, "maximum": 9999},
+          "month": {"type": "number", "integer": true, "minimum": 1, "maximum": 12},
+          "day": {"type": "number", "integer": true, "minimum": 1, "maximum": 31},
+          "text": {"type": "string", "maxLength": 1200},
+          "quote": {"type": "string", "maxLength": 1200},
+          "quoteText": {"type": "string", "maxLength": 1200},
+          "attribution": {"type": "string", "maxLength": 240},
+          "author": {"type": "string", "maxLength": 240},
+          "name": {"type": "string", "maxLength": 160},
+          "title": {"type": "string", "maxLength": 240},
+          "itemTitle": {"type": "string", "maxLength": 240},
+          "label": {"type": "string", "maxLength": 240},
+          "source": {"type": "string", "maxLength": 240},
+          "sourceLabel": {"type": "string", "maxLength": 240},
+          "rank": {"type": "number", "integer": true, "minimum": 1, "maximum": 999},
+          "tone": {"type": "string", "enum": ["safe", "positive", "danger", "negative", "warning", "caution", "neutral", "signal"]},
+          "asset": {"type": "object"},
+          "backgroundAsset": {"type": "object"}
+        }
+      },
+      "rightsPolicy": "project-designed",
+      "renderer": {"kind": "subcomposition", "module": "build/treatments/stat-callout.mjs"},
+      "qaProfile": "stat-callout-v1",
+      "costClass": "zero",
+      "hardwareClass": "light",
+      "enabledByDefault": true
+    },
+    {
+      "id": "comparison",
+      "serves": ["comparison", "before-after", "ranking", "product-grid", "split-screen"],
+      "assetClasses": ["image", "photo", "reviewed-media", "designed-html"],
+      "paramsSchema": {
+        "type": "object",
+        "required": ["variant", "items"],
+        "additionalProperties": true,
+        "properties": {
+          "variant": {"type": "string", "enum": ["split", "grid", "before-after", "ranked-strip"]},
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "required": ["label", "media"],
+              "properties": {
+                "label": {"type": "string", "minLength": 1, "maxLength": 56},
+                "media": {"description": "Reviewed media reference; either a file string or {file, sha256?}.", "type": ["string", "object"]},
+                "facts": {"type": "array", "maxItems": 3, "items": {"type": "string", "minLength": 1, "maxLength": 72}},
+                "tone": {"type": "string", "maxLength": 24},
+                "year": {"type": ["string", "number"], "maxLength": 24}
+              }
+            }
+          },
+          "highlightIndex": {"type": "integer", "minimum": 0, "maximum": 11},
+          "currentIndex": {"type": "integer", "minimum": 0, "maximum": 11},
+          "transition": {"type": "string", "enum": ["wipe", "arrow"]}
+        }
+      },
+      "rightsPolicy": "reviewed-media",
+      "renderer": {"kind": "subcomposition", "module": "build/treatments/comparison.mjs"},
+      "qaProfile": "comparison-v1",
+      "costClass": "zero",
+      "hardwareClass": "light",
+      "enabledByDefault": true
+    },
+    {
+      "id": "diagram",
+      "serves": ["diagram", "timeline", "scale", "size-comparison", "cross-section"],
+      "assetClasses": ["data", "svg", "designed-html", "image"],
+      "paramsSchema": {
+        "type": "object",
+        "required": ["variant"],
+        "properties": {
+          "variant": {"type": "string", "enum": ["depth-scale", "scale-ladder", "size-compare", "timeline"]},
+          "title": {"type": "string", "maxLength": 180},
+          "items": {"type": "array", "minItems": 1, "maxItems": 48},
+          "zones": {"type": "array", "minItems": 1, "maxItems": 32},
+          "markers": {"type": "array", "maxItems": 48},
+          "events": {"type": "array", "minItems": 1, "maxItems": 48},
+          "scale": {"type": "string", "enum": ["linear", "log"]},
+          "unit": {"type": "string", "maxLength": 32},
+          "baseUnit": {"type": "string", "maxLength": 32},
+          "reference": {"type": "object"}
+        },
+        "additionalProperties": true
+      },
+      "rightsPolicy": "project-designed",
+      "renderer": {"kind": "subcomposition", "module": "build/treatments/diagram.mjs"},
+      "qaProfile": "diagram-v1",
+      "costClass": "zero",
+      "hardwareClass": "light",
       "enabledByDefault": true
     },
     {

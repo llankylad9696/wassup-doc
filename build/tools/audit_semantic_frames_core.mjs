@@ -76,6 +76,63 @@ const finalP = path.join(ROOT, "build", "storyboard", "final.json");
 if (!fs.existsSync(finalP)) { console.error("no build/storyboard/final.json — semantic QA needs the locked plan"); process.exit(1); }
 const finalDoc = JSON.parse(fs.readFileSync(finalP, "utf8"));
 const beats = finalDoc.beats || [];
+const treatmentQaProfilesP = path.join(ROOT, "build", "config", "treatment_qa_profiles.json");
+const renderPlanP = path.join(ROOT, "build", "render_plan.json");
+
+function readTreatmentQaProfiles() {
+  if (!fs.existsSync(treatmentQaProfilesP)) throw new Error("SEMANTIC QA: build/config/treatment_qa_profiles.json is missing");
+  const doc = JSON.parse(fs.readFileSync(treatmentQaProfilesP, "utf8"));
+  if (doc?.schemaVersion !== 1 || !doc.profiles || typeof doc.profiles !== "object" || Array.isArray(doc.profiles)) throw new Error("SEMANTIC QA: treatment QA profiles are invalid");
+  for (const [id, profile] of Object.entries(doc.profiles)) {
+    if (!profile || !Array.isArray(profile.checks) || !profile.checks.length || profile.checks.some(check => typeof check !== "string" || !check.trim())) {
+      throw new Error(`SEMANTIC QA: treatment QA profile ${id} must declare non-empty checks`);
+    }
+  }
+  return doc.profiles;
+}
+
+function treatmentQaBindings(profiles) {
+  if (!fs.existsSync(renderPlanP)) return new Map();
+  const plan = JSON.parse(fs.readFileSync(renderPlanP, "utf8"));
+  const byBeat = new Map();
+  for (const row of Array.isArray(plan?.elements) ? plan.elements : []) {
+    const beatId = String(row?.beat_id || "").trim();
+    if (!beatId || !row?.qa || typeof row.qa !== "object") continue;
+    if (!Array.isArray(row.qa.expectText) || !Array.isArray(row.qa.expectElements) ||
+        row.qa.expectText.some(value => typeof value !== "string" || !value.trim()) ||
+        row.qa.expectElements.some(value => typeof value !== "string" || !value.trim())) {
+      throw new Error(`SEMANTIC QA: beat ${beatId} has malformed dispatcher QA expectations`);
+    }
+    const current = byBeat.get(beatId) || { profileId: null, treatmentId: null, params: {}, checks: [], expectText: [], expectElements: [] };
+    const profileId = String(row.qaProfileId || "").trim() || null;
+    if (current.profileId && profileId && current.profileId !== profileId) throw new Error(`SEMANTIC QA: beat ${beatId} has conflicting treatment QA profiles`);
+    current.profileId ||= profileId;
+    current.treatmentId ||= String(row.treatmentId || "").trim() || null;
+    current.params = row.treatmentParams && typeof row.treatmentParams === "object" && !Array.isArray(row.treatmentParams) ? row.treatmentParams : current.params;
+    current.checks = [...new Set([...(current.checks || []), ...(profiles[profileId]?.checks || [])])];
+    current.expectText = [...new Set([...(current.expectText || []), ...(Array.isArray(row.qa.expectText) ? row.qa.expectText : [])].map(String).filter(Boolean))];
+    current.expectElements = [...new Set([...(current.expectElements || []), ...(Array.isArray(row.qa.expectElements) ? row.qa.expectElements : [])].map(String).filter(Boolean))];
+    byBeat.set(beatId, current);
+  }
+  return byBeat;
+}
+
+let treatmentQaProfiles, treatmentQaByBeat;
+try {
+  treatmentQaProfiles = readTreatmentQaProfiles();
+  treatmentQaByBeat = treatmentQaBindings(treatmentQaProfiles);
+  for (const beat of beats) {
+    const profileId = String(beat?.media?.qaProfileId || "").trim();
+    if (profileId && treatmentQaProfiles[profileId]) {
+      const binding = treatmentQaByBeat.get(String(beat.id || ""));
+      if (!binding) throw new Error(`SEMANTIC QA: beat ${beat.id || "(unnamed)"} uses ${profileId} but render_plan.json has no dispatcher QA binding`);
+      if (binding.profileId !== profileId) throw new Error(`SEMANTIC QA: beat ${beat.id || "(unnamed)"} expected ${profileId}, render plan binds ${binding.profileId || "none"}`);
+    }
+  }
+} catch (error) {
+  console.error(`SEMANTIC QA: ${error.message}`);
+  process.exit(1);
+}
 
 if (argv.includes("--verify")) {
   if (!fs.existsSync(SHEET)) { console.error(`✘ SEMANTIC QA: no ${path.relative(ROOT, SHEET)} — run audit_semantic_frames.mjs ${EP} first (extract frames), then review them`); process.exit(1); }
@@ -211,7 +268,13 @@ for (let i = 0; i < beats.length; i++) {
     }
   }
   windows.push({ beat: b.id || `beat${i}`, start, end,
-    intent: { viewer_takeaway: b.viewer_takeaway, must_show: b.must_show, avoid: b.avoid, visual_intent: b.visual_intent } });
+    intent: {
+      viewer_takeaway: b.viewer_takeaway,
+      must_show: b.must_show,
+      avoid: b.avoid,
+      visual_intent: b.visual_intent,
+      treatment_qa: treatmentQaByBeat.get(String(b.id || "")) || null,
+    } });
 }
 const unresolved = windows.filter(w => w.start == null);
 if (unresolved.length) {
@@ -260,7 +323,7 @@ const sourceHashes = {};
 // WINDOW is derived from it by cue search, so a transcript edited after extraction silently moves
 // the windows the reviewer's verdicts were bound to, while --verify -- which only hashed
 // final.json/data.mjs/storyboard_lock.json -- still reported the sources unchanged.
-for (const file of [finalP, dataP, path.join(ROOT, "build", "storyboard_lock.json"), trP]) if (fs.existsSync(file)) sourceHashes[path.relative(ROOT, file)] = sha256(file);
+for (const file of [finalP, dataP, path.join(ROOT, "build", "storyboard_lock.json"), trP, renderPlanP, treatmentQaProfilesP]) if (fs.existsSync(file)) sourceHashes[path.relative(ROOT, file)] = sha256(file);
 // producerRunId (CONTROL #4): this is the extraction/producer half's stage identity. --verify below
 // refuses if the reviewer's STAGE_RUN_ID matches this one.
 const producerRunId = String(process.env.STAGE_RUN_ID || "");

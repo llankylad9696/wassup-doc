@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "profiles": {
+    "annotation-v1": {
+      "checks": [
+        "The highlight or arrow is visibly anchored to the intended target region.",
+        "Every parameter-bound annotation label is present and readable."
+      ]
+    },
+    "stat-callout-v1": {
+      "checks": [
+        "The exact parameter-bound number or date text is present and readable."
+      ]
+    },
+    "comparison-v1": {
+      "checks": [
+        "All parameter-bound comparison items are visible.",
+        "Every visible comparison label exactly matches its parameter value."
+      ]
+    },
+    "diagram-v1": {
+      "checks": [
+        "All parameter-bound diagram labels are present.",
+        "Every visible diagram value matches the treatment parameters."
+      ]
+    },
+    "chart-v1": {
+      "checks": [
+        "Chart axes and category labels match the treatment parameters.",
+        "Every visible chart value matches the treatment parameters."
+      ]
+    }
+  }
+}

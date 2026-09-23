@@ -12,6 +12,11 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), "treatment-carrythrough-"));
 const sha = (c) => c.repeat(64);
 const head = "a".repeat(40);
 const episode = `EP${String.fromCharCode(57)}01`;
+const chartParams = {
+  variant: "bar",
+  series: [{ label: "Fixture", value: 42 }],
+  source: "Bound fixture evidence",
+};
 try {
   fs.mkdirSync(path.join(root, "build"), { recursive: true });
   fs.cpSync(path.join(process.cwd(), "build/config"), path.join(root, "build/config"), { recursive: true });
@@ -20,14 +25,14 @@ try {
   fs.writeFileSync(path.join(root, "build", "media_plan.json"), JSON.stringify({ episode, durationSec: 4, items: [{
     lane: "visual-primary", allocationId: "a1", timelineStartSec: 0, timelineEndSec: 4,
     visualIntent: "numeric chart comparison", productionClass: "data", mediaType: "data",
-    treatmentId: "chart", treatmentParams: { series: "bound-series" }, assetClass: "data",
+    treatmentId: "chart", treatmentParams: chartParams, assetClass: "data",
     rightsPolicyId: "bound-data", qaProfileId: "chart-v1", treatmentRationale: "Sourced numeric comparison"
   }] }));
   const identity = { runIdentity: "treatment-fixture", projectIdentity: "fixture", episodeIdentity: episode };
   const ctx = createEvidenceContext({ root, episode, head, identity, prior: { S08: { status: "succeeded" } } });
   const mapped = S09.mapInput(ctx);
   assert.equal(mapped.allocations[0].treatmentId, "chart");
-  assert.deepEqual(mapped.allocations[0].treatmentParams, { series: "bound-series" });
+  assert.deepEqual(mapped.allocations[0].treatmentParams, chartParams);
   // The generic engine S21/S22 contracts intentionally remain geometry-only. The canonical
   // source-side lock compiler and render-input producer are the compatible typed sidecar seam;
   // assert both owning producers carry every field without mutating build/data.mjs.
