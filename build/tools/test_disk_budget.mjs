@@ -11,6 +11,9 @@ import {
   loadDiskBudgetConfig,
   measureDiskBudget,
   probeFreeSpace,
+  estimateAssemblyBytes,
+  estimateProjectedNeed,
+  ensureStageDiskBudget,
 } from "./lib/disk_budget.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-disk-budget-"));
@@ -18,6 +21,12 @@ const closedEpisode = `EP${String(1).padStart(3, "0")}`;
 const activeEpisode = `EP${String(2).padStart(3, "0")}`;
 const write = (relative, bytes = 128, value = "x") => {
   const file = path.join(root, relative);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, typeof value === "string" ? value.repeat(Math.max(1, bytes)) : Buffer.alloc(bytes));
+  return file;
+};
+const writeAt = (base, relative, bytes = 128, value = "x") => {
+  const file = path.join(base, relative);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, typeof value === "string" ? value.repeat(Math.max(1, bytes)) : Buffer.alloc(bytes));
   return file;
@@ -33,6 +42,7 @@ try {
   const closedCache = write(`videos/${closedEpisode}/chapters/chapter.mp4`, 4096, "c");
   write(`videos/${closedEpisode}/${closedEpisode}_FINAL.mp4`, 1, "f");
   const activeCache = write(`videos/${activeEpisode}/chapters/chapter.mp4`, 4096, "a");
+  const frozenLease = write("production/jobs/frozen/.supervisor-lease/owner.json", 64, "l");
   const unknown = write(".codex/sessions/keep.json", 64, "u");
 
   const measured = measureDiskBudget({ root });
@@ -58,6 +68,7 @@ try {
   assert.equal(postClose.ok, true);
   assert(!fs.existsSync(closedCache), "post-close eviction should remove only the closed episode cache");
   assert(fs.existsSync(activeCache), "active episode cache is not evictable");
+  assert(fs.existsSync(frozenLease), "lease files are never evictable");
   assert(fs.existsSync(canonical), "canonical evidence must survive eviction");
 
   const otherFirst = ensureDiskBudget({ root, floorBytes: free + 1, excludeEpisode: closedEpisode, preferOtherEpisodes: true, dryRun: true });
@@ -70,6 +81,26 @@ try {
   assert.equal(typeof impossible.bytesAvailable, "number");
   assert.equal(typeof impossible.bytesEvictable, "number");
   assert.equal(formatDiskBudgetReport(postClose).status, "PASS");
+
+  assert.equal(estimateProjectedNeed({stage: "S14", candidateCount: 3, config: {estimators: {reviewPreviewBytesPerCandidate: 100}}}), 300, "S14 estimator is deterministic");
+  assert.equal(estimateProjectedNeed({stage: "S23", durationsSeconds: [2, 3], config: {estimators: {renderBytesPerSecond: 100}}}), 500, "S23 estimator is duration-based");
+  assert.equal(estimateAssemblyBytes({chapterBytes: [100, 200], config: {estimators: {assemblyOverheadFactor: 1.1}}}), 330, "S25 estimator applies assembly overhead");
+
+  const projectedRoot = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-disk-budget-projected-"));
+  try {
+    const projectedClosedEpisode = `EP${String(3).padStart(3, "0")}`;
+    const projectedActiveEpisode = `EP${String(4).padStart(3, "0")}`;
+    const projectedConfig = {...loadDiskBudgetConfig(projectedRoot), hardFloorBytes: 100, estimators: {reviewPreviewBytesPerCandidate: 100}};
+    writeAt(projectedRoot, `videos/${projectedClosedEpisode}/${projectedClosedEpisode}_FINAL.mp4`, 1, "f");
+    writeAt(projectedRoot, `videos/${projectedClosedEpisode}/chapters/cache.bin`, 300, "c");
+    const projectedFree = () => ({availableBytes: fs.existsSync(path.join(projectedRoot, `videos/${projectedClosedEpisode}/chapters/cache.bin`)) ? 0 : 400});
+    const passesAfterEviction = ensureStageDiskBudget({root: projectedRoot, stage: "S14", episode: projectedActiveEpisode, config: projectedConfig, freeSpaceProbe: projectedFree, candidateCount: 1});
+    assert.equal(passesAfterEviction.ok, true, "projected need evicts closed sibling cache before retry");
+    assert.equal(fs.existsSync(path.join(projectedRoot, `videos/${projectedClosedEpisode}/chapters/cache.bin`)), false, "projected eviction removes only closed sibling cache");
+    const impossibleProjected = ensureStageDiskBudget({root: projectedRoot, stage: "S14", episode: projectedActiveEpisode, config: projectedConfig, freeSpaceProbe: () => ({availableBytes: 0}), candidateCount: 2, floorBytes: 500});
+    assert.equal(impossibleProjected.ok, false, "projected need remains typed when no safe cache can meet it");
+    assert.equal(impossibleProjected.classification, "disk_budget_insufficient", "projected shortfall is typed");
+  } finally { fs.rmSync(projectedRoot, {recursive: true, force: true}); }
   console.log("disk budget tests: all passed");
 } finally {
   fs.rmSync(root, { recursive: true, force: true });

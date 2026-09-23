@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 
 const DAY = 24 * 60 * 60 * 1000;
 const DEFAULT_CONFIG = path.resolve(process.cwd(), "build/config/disk_budget.json");
@@ -27,6 +28,67 @@ export function loadDiskBudgetConfig(root = process.cwd(), configFile = null) {
   const config = JSON.parse(fs.readFileSync(file, "utf8"));
   if (config.schemaVersion !== 1) throw new Error(`unsupported disk budget schema: ${config.schemaVersion}`);
   return { ...config, file };
+}
+
+export function estimateReviewPreviewBytes({ candidateCount = 0, perCandidateBytes = null, config = null } = {}) {
+  const each = parseBytes(perCandidateBytes ?? config?.estimators?.reviewPreviewBytesPerCandidate ?? 0);
+  return Math.max(0, Math.ceil(Number(candidateCount) || 0) * each);
+}
+
+export function estimateRenderBytes({ durationsSeconds = [], durationSeconds = null, bytesPerSecond = null, config = null } = {}) {
+  const durations = Array.isArray(durationsSeconds) ? durationsSeconds : [durationSeconds];
+  const totalSeconds = durations.reduce((sum, value) => {
+    const seconds = Number(value);
+    return sum + (Number.isFinite(seconds) && seconds > 0 ? seconds : 0);
+  }, 0);
+  const rate = Number(bytesPerSecond ?? config?.estimators?.renderBytesPerSecond ?? 0);
+  return Math.max(0, Math.ceil(totalSeconds * (Number.isFinite(rate) && rate >= 0 ? rate : 0)));
+}
+
+export function estimateAssemblyBytes({ chapterBytes = [], overheadFactor = null, config = null } = {}) {
+  const total = (Array.isArray(chapterBytes) ? chapterBytes : [chapterBytes]).reduce((sum, value) => {
+    const bytes = Number(value);
+    return sum + (Number.isFinite(bytes) && bytes > 0 ? bytes : 0);
+  }, 0);
+  const factor = Number(overheadFactor ?? config?.estimators?.assemblyOverheadFactor ?? 1.1);
+  return Math.ceil(total * (Number.isFinite(factor) && factor >= 1 ? factor : 1.1));
+}
+
+export function estimateProjectedNeed({ stage, candidateCount = 0, durationsSeconds = [], chapterBytes = [], config = null } = {}) {
+  const id = String(stage || "").toUpperCase();
+  if (id === "S14") return estimateReviewPreviewBytes({ candidateCount, config });
+  if (id === "S23") return estimateRenderBytes({ durationsSeconds, config });
+  if (id === "S25") return estimateAssemblyBytes({ chapterBytes, config });
+  return parseBytes(config?.defaultProjectedNeedBytes || 0);
+}
+
+export function stageProjectedNeed({ root = process.cwd(), stage, episode = null, config = loadDiskBudgetConfig(root) } = {}) {
+  const read = relative => { try { return JSON.parse(fs.readFileSync(path.join(rootPath(root), relative), "utf8")); } catch { return null; } };
+  if (String(stage).toUpperCase() === "S14") {
+    const items = Object.values(read("assets/history/_review/shortlist.json")?.items || {});
+    return estimateProjectedNeed({ stage, candidateCount: items.reduce((sum, value) => sum + (Array.isArray(value) ? value.length : 0), 0), config });
+  }
+  let chapters = read(episode ? `videos/${episode}/chapters/manifest.json` : "") || read("build/render_input.json")?.chapters || [];
+  const durations = chapters.map(chapter => Number(chapter.dur ?? chapter.duration ?? ((Number(chapter.end) || 0) - (Number(chapter.start) || 0))));
+  if (String(stage).toUpperCase() === "S23") return estimateProjectedNeed({ stage, durationsSeconds: durations, config });
+  const chapterBytes = [];
+  if (episode) {
+    try {
+      for (const name of fs.readdirSync(path.join(rootPath(root), "videos", episode, "chapters"))) {
+        const file = path.join(rootPath(root), "videos", episode, "chapters", name, "render.mp4");
+        if (fs.existsSync(file)) chapterBytes.push(fs.statSync(file).size);
+      }
+    } catch {}
+  }
+  return chapterBytes.length ? estimateProjectedNeed({ stage, chapterBytes, config }) : estimateAssemblyBytes({ chapterBytes: estimateRenderBytes({ durationsSeconds: durations, config }), config });
+}
+
+export function ensureStageDiskBudget({ root = process.cwd(), stage, episode = null, config = loadDiskBudgetConfig(root), candidateCount = 0, durationsSeconds = [], chapterBytes = [], ...options } = {}) {
+  const hasExplicitEstimateInputs = candidateCount > 0 || durationsSeconds.length > 0 || chapterBytes.length > 0;
+  const projectedBytes = options.projectedBytes ?? (hasExplicitEstimateInputs
+    ? estimateProjectedNeed({ stage, candidateCount, durationsSeconds, chapterBytes, config })
+    : stageProjectedNeed({ root, stage, episode, config }));
+  return ensureDiskBudget({ root, config, projectedBytes, excludeEpisode: episode, preferOtherEpisodes: true, allowSharedCaches: false, ...options });
 }
 
 function rootPath(root) { return path.resolve(root || process.cwd()); }
@@ -95,6 +157,22 @@ function selectedPaths(root) {
   return out;
 }
 
+function liveJournalBoundPaths(root) {
+  const file = path.join(rootPath(root), "build", "stage_journal.json");
+  const out = new Set();
+  try {
+    const journal = JSON.parse(fs.readFileSync(file, "utf8"));
+    const rows = [...Object.values(journal.active || {}), ...(journal.history || []).filter(row => ["started", "running"].includes(row?.status) || ["started", "running"].includes(row?.event))];
+    const visit = value => {
+      if (!value || typeof value !== "object") return;
+      if (typeof value.path === "string" && (value.sha256 || value.hash || value.exists !== undefined)) out.add(normalizeBoundPath(root, value.path));
+      for (const child of Object.values(value)) visit(child);
+    };
+    for (const row of rows) visit(row?.evidence || row);
+  } catch { /* no journal means no additional bound paths */ }
+  return out;
+}
+
 function cacheRootMatch(relative, config) {
   const rel = normalizeRel(relative).toLowerCase();
   return (config.cacheRoots || []).some(root => {
@@ -121,6 +199,11 @@ function cacheEntryEpisode(relative, config) {
   // final selection exists; never pretend that a shared cache belongs to the current episode.
   const review = normalizeRel(relative).match(/^assets\/history\/\_review\/(?:media|previews|strips|contact-sheets|contact_sheets)\//i);
   return review ? null : null;
+}
+
+function isProtectedControlPath(relative) {
+  const rel = normalizeRel(relative).toLowerCase();
+  return rel === "production/jobs" || rel.startsWith("production/jobs/") || rel === "production/reservations" || rel.startsWith("production/reservations/");
 }
 
 export function classifyPath(file, { root = process.cwd(), config = loadDiskBudgetConfig(root), closedEpisodes = null, selected = null } = {}) {
@@ -164,13 +247,22 @@ function walkFiles(root) {
 
 export function measureDiskBudget({ root = process.cwd(), config = loadDiskBudgetConfig(root), closedEpisodes = null } = {}) {
   const selected = selectedPaths(root);
-  const entries = walkFiles(root).map(item => ({ ...item, ...classifyPath(item.file, { root, config, closedEpisodes, selected }) }));
+  const liveBound = liveJournalBoundPaths(root);
+  const entries = walkFiles(root).map(item => ({ ...item, ...classifyPath(item.file, { root, config, closedEpisodes, selected }), liveJournalBound: liveBound.has(normalizeRel(relPath(root, item.file))) }));
   const totals = { canonical: 0, cache: 0, unknown: 0 };
   for (const entry of entries) totals[entry.class] += entry.size;
   return { root: rootPath(root), entries, totals, fileCount: entries.length };
 }
 
-export function probeFreeSpace(root = process.cwd()) {
+export function probeFreeSpace(root = process.cwd(), freeSpaceProbe = null) {
+  if (typeof freeSpaceProbe === "function") {
+    try {
+      const value = freeSpaceProbe(root);
+      const availableBytes = Number(value?.availableBytes ?? value);
+      if (!Number.isSafeInteger(availableBytes) || availableBytes < 0) throw new Error("free-space probe returned an invalid value");
+      return { ok: true, availableBytes, source: "injected" };
+    } catch (error) { return { ok: false, availableBytes: null, source: "injected", error: error.message }; }
+  }
   try {
     const stat = fs.statfsSync(rootPath(root));
     const availableBytes = Number(stat.bavail) * Number(stat.bsize);
@@ -181,17 +273,17 @@ export function probeFreeSpace(root = process.cwd()) {
   }
 }
 
-function eligibleEntries(measurement, { config, episode = null, excludeEpisode = null, preferOtherEpisodes = false, allowSharedCaches = config.retention?.cache?.allowSharedCaches === true, nowMs = Date.now() } = {}) {
+function eligibleEntries(measurement, { config, episode = null, excludeEpisode = null, preferOtherEpisodes = false, allowSharedCaches = config.retention?.cache?.allowSharedCaches === true, closedEpisodes = null, nowMs = Date.now() } = {}) {
   const minimumAgeDays = number(config.retention?.cache?.minimumAgeDays, 0);
   const minimumAgeMs = minimumAgeDays * DAY;
   return measurement.entries.filter(entry => {
-    if (entry.class !== "cache" || !entry.size || !inside(measurement.root, entry.absolute)) return false;
+    if (entry.class !== "cache" || !entry.size || !inside(measurement.root, entry.absolute) || entry.liveJournalBound || isProtectedControlPath(entry.relative)) return false;
     // An episode-scoped close is deliberately narrow: shared review/provider caches have no
     // trustworthy episode identity and must not be removed by a post-close cleanup for EP###.
     if (episode && entry.episode !== String(episode).toUpperCase()) return false;
     if (excludeEpisode && entry.episode === String(excludeEpisode).toUpperCase()) return false;
     if (config.retention?.cache?.closedEpisodesOnly &&
-      (entry.episode ? !isEpisodeClosed(measurement.root, entry.episode, config) : !allowSharedCaches)) return false;
+      (entry.episode ? !isEpisodeClosed(measurement.root, entry.episode, config, closedEpisodes) : !allowSharedCaches)) return false;
     if (minimumAgeMs && nowMs - entry.mtimeMs < minimumAgeMs) return false;
     return true;
   }).sort((a, b) => {
@@ -201,13 +293,13 @@ function eligibleEntries(measurement, { config, episode = null, excludeEpisode =
   });
 }
 
-export function planEviction({ root = process.cwd(), config = loadDiskBudgetConfig(root), projectedBytes = 0, floorBytes = null, episode = null, excludeEpisode = null, preferOtherEpisodes = false, allowSharedCaches = config.retention?.cache?.allowSharedCaches === true, evictAllEligible = false, closedEpisodes = null } = {}) {
+export function planEviction({ root = process.cwd(), config = loadDiskBudgetConfig(root), projectedBytes = 0, floorBytes = null, episode = null, excludeEpisode = null, preferOtherEpisodes = false, allowSharedCaches = config.retention?.cache?.allowSharedCaches === true, evictAllEligible = false, closedEpisodes = null, freeSpaceProbe = null } = {}) {
   const measurement = measureDiskBudget({ root, config, closedEpisodes });
-  const probe = probeFreeSpace(root);
+  const probe = probeFreeSpace(root, freeSpaceProbe);
   const floor = parseBytes(floorBytes ?? config.hardFloorBytes, 0), projected = parseBytes(projectedBytes, config.defaultProjectedNeedBytes || 0);
   const targetBytes = floor + projected, availableBytes = probe.availableBytes ?? 0;
   const requiredBytes = Math.max(0, targetBytes - availableBytes);
-  const candidates = eligibleEntries(measurement, { config, episode, excludeEpisode, preferOtherEpisodes, allowSharedCaches });
+  const candidates = eligibleEntries(measurement, { config, episode, excludeEpisode, preferOtherEpisodes, allowSharedCaches, closedEpisodes });
   const selected = [];
   let plannedBytes = 0;
   if (evictAllEligible || requiredBytes > 0) for (const entry of candidates) {
@@ -216,12 +308,15 @@ export function planEviction({ root = process.cwd(), config = loadDiskBudgetConf
     if (plannedBytes >= requiredBytes) break;
   }
   return {
+    config,
+    closedEpisodes,
     ...measurement,
     probe,
     floorBytes: floor,
     projectedBytes: projected,
     targetBytes,
     availableBytes,
+    freeSpaceProbe,
     requiredBytes,
     candidatesBytes: candidates.reduce((sum, entry) => sum + entry.size, 0),
     plannedBytes,
@@ -235,14 +330,14 @@ export function evictPlanned(plan, { dryRun = false } = {}) {
   const evicted = [], failures = [];
   if (!dryRun) for (const entry of plan.plannedEntries || []) {
     try {
-      const current = classifyPath(entry.absolute, { root: plan.root, config: loadDiskBudgetConfig(plan.root) });
-      if (current.class !== "cache" || current.absolute !== entry.absolute) throw new Error("entry no longer classifies as safe cache");
+      const current = classifyPath(entry.absolute, { root: plan.root, config: plan.config || loadDiskBudgetConfig(plan.root), closedEpisodes: plan.closedEpisodes });
+      if (current.class !== "cache" || current.absolute !== entry.absolute || isProtectedControlPath(entry.relative)) throw new Error("entry no longer classifies as safe cache");
       if (!inside(plan.root, entry.absolute)) throw new Error("entry escaped root");
       fs.rmSync(entry.absolute, { force: true });
       evicted.push({ path: entry.relative, bytes: entry.size, episode: entry.episode });
     } catch (error) { failures.push({ path: entry.relative, bytes: entry.size, error: error.message }); }
   }
-  const afterProbe = dryRun ? null : probeFreeSpace(plan.root);
+  const afterProbe = dryRun ? null : probeFreeSpace(plan.root, plan.freeSpaceProbe);
   const freedBytes = evicted.reduce((sum, entry) => sum + entry.bytes, 0);
   return { dryRun, evicted, failures, freedBytes, afterProbe, ok: failures.length === 0 && (dryRun ? plan.canMeetFloor : Boolean(afterProbe.ok && afterProbe.availableBytes >= plan.targetBytes)) };
 }
@@ -272,6 +367,19 @@ export function ensureDiskBudget(options = {}) {
 export function diskBudgetPreflight(options = {}) {
   const result = ensureDiskBudget({ ...options, dryRun: options.dryRun ?? false });
   return { ok: result.ok, classification: result.ok ? null : "disk_budget_insufficient", ...result.detail, result };
+}
+
+export function recordDiskBudgetLedger(root, entry, config = loadDiskBudgetConfig(root)) {
+  const relative = normalizeRel(config.ledgerPath || "build/disk_budget_ledger.jsonl");
+  const file = path.resolve(rootPath(root), relative);
+  if (!inside(root, file)) throw new Error("disk budget ledger must stay inside root");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.appendFileSync(file, `${JSON.stringify({ schemaVersion: 1, kind: "disk-budget-eviction", recordedAt: new Date().toISOString(), ...entry })}\n`);
+  return { path: relative, sha256: cryptoHashFile(file) };
+}
+
+function cryptoHashFile(file) {
+  return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 }
 
 export function formatDiskBudgetReport(result) {

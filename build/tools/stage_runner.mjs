@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {beginStage,episodeFrom,readStageJournal,REVIEW_YIELD_EXIT_CODE,TERMINAL_RESET_STAGE} from "./lib/stage_journal.mjs";
 import {applyEngineGateDecision,engineStageForRunner,evaluateEngineGate,readEngineGateMode} from "./lib/engine_gate.mjs";
+import {ensureStageDiskBudget,loadDiskBudgetConfig,recordDiskBudgetLedger} from "./lib/disk_budget.mjs";
 
 const args=process.argv.slice(2),separator=args.indexOf("--");
 if (separator < 1) throw new Error("Usage: stage_runner.mjs <stage> [--next text] [--evidence path] -- <command> [args...]");
@@ -45,6 +46,19 @@ function approvedInvocation(){
   return lifecycle;
 }
 const approvedScript=approvedInvocation();
+const diskStage = approvedScript === "history:strips" ? "S14" : approvedScript === "gen" ? "S23" : approvedScript === "run:episode" ? "S25" : null;
+if (diskStage) {
+  try {
+    const episode = (childArgv.find(value => /^EP\d{3}$/i.test(value)) || process.env.EPISODE_ID || "").toUpperCase() || null;
+    const config = loadDiskBudgetConfig(process.cwd());
+    const budget = ensureStageDiskBudget({root: process.cwd(), stage: diskStage, episode, config});
+    if (budget.evicted?.length || budget.freedBytes) recordDiskBudgetLedger(process.cwd(), {operation: "pre-stage-eviction", stage: diskStage, episode, projectedBytes: budget.projectedBytes, targetBytes: budget.targetBytes, availableBytes: budget.availableBytes, freedBytes: budget.freedBytes, evicted: budget.evicted});
+    if (!budget.ok) throw new Error(`disk_budget_insufficient class=C stage=${diskStage} episode=${episode || "unknown"} needed=${budget.detail?.bytesNeeded ?? budget.requiredBytes} free=${budget.detail?.bytesAvailable ?? budget.availableBytes} reserve=${budget.floorBytes} evictable=${budget.detail?.bytesEvictable ?? budget.candidatesBytes}`);
+  } catch (error) {
+    if (/disk_budget_insufficient/.test(String(error?.message || error))) { console.error(error.message); process.exit(78); }
+    throw error;
+  }
+}
 // Gate reapproval is maintenance/change-control, not the S02 production-mode producer.  The
 // public npm route stays user-compatible, but its journal identity must never complete or fail
 // an episode stage merely because it shares the same package entry point.

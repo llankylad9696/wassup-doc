@@ -2,6 +2,12 @@
   "schemaVersion": 1,
   "hardFloorBytes": 8589934592,
   "defaultProjectedNeedBytes": 0,
+  "estimators": {
+    "reviewPreviewBytesPerCandidate": 12582912,
+    "renderBytesPerSecond": 2097152,
+    "assemblyOverheadFactor": 1.1
+  },
+  "ledgerPath": "build/disk_budget_ledger.jsonl",
   "completedJobsRoot": "production/completed",
   "classPolicies": {
     "canonical": { "action": "retain", "reason": "hash-bound evidence and delivery outputs" },
@@ -56,6 +62,7 @@
     "(^|[/\\\\])assets/history/history_manifest\\.json$",
     "(^|[/\\\\])assets/history/_review/[^/]+\\.(json|jsonl|sqlite3?)$",
     "(^|[/\\\\])assets/history/.*(manifest|attestation|ledger).*\\.(json|jsonl|sqlite3?)$",
+    "(^|[/\\\\])build/.*disk[_-]?budget.*ledger.*\\.(json|jsonl)$",
     "(^|[/\\\\])videos/EP[0-9]{3}/.*_FINAL\\.(mp4|mov|mkv)$",
     "(^|[/\\\\])(build|videos)/.*(manifest|attestation|review[_-]?ledger|delivery[_-]?complete|project[_-]?close).*\\.(json|jsonl|md|sqlite3?)$"
   ]

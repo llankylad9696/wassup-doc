@@ -6,6 +6,7 @@ import path from "node:path";
 import {safeName} from "./files.mjs";
 import { commandFor } from "./recovery_resolver.mjs";
 import { validateClose } from "./delivery_integrity.mjs";
+import { ensureDiskBudget, loadDiskBudgetConfig, recordDiskBudgetLedger } from "./disk_budget.mjs";
 import { spawnSync } from "node:child_process";
 import { inspectGateIntegrity, GATE_FILES, GATE_FILES_AUTO } from "./gate_integrity.mjs";
 import { classifyExpansionRequest, EXPANSION_REQUEST_STATE } from "./review_frontier.mjs";
@@ -2837,6 +2838,7 @@ export function classifyPackageFailure(result, step) {
   if (interrupted) return "interrupted";
   if (result?.status === 74 && step?.packageScript === "media:review:llm") return "quota-blocked";
   if (result?.status === 76 && step?.packageScript === "media:review:llm") return "transmission-authorization-required";
+  if (result?.status === 78) return "disk_budget_insufficient";
   if (result?.status === 75 && step?.packageScript === "media:review:llm") return "provider-retryable";
   if (step?.kind === "startup-mode") return "engine-not-ready";
   if (step?.kind === "provider-preflight") return "provider-retryable";
@@ -2918,6 +2920,7 @@ export function statusForFailure(classification) {
       "quota-blocked",
       "transmission-authorization-required",
       "budget-blocked",
+      "disk_budget_insufficient",
       "blocked-recovery-evidence",
     ].includes(classification)
   )
@@ -8622,7 +8625,18 @@ export class AutopilotSupervisor {
         providerCostQuota: job.state?.providerCostQuota || null,
         warnings: job.state?.warnings || [],
       };
-    this.persist(dir, job, { status: "completed", completion });
+    // Post-close eviction is cleanup of re-derivable caches; it must never flip a delivered job
+    // away from completed, so any failure is recorded and completion proceeds.
+    let diskBudget;
+    try {
+      const config = loadDiskBudgetConfig(this.root);
+      const eviction = ensureDiskBudget({root: this.root, config, episode: job.episode, closedEpisodes: [job.episode], floorBytes: 0, evictAllEligible: true, allowSharedCaches: false, dryRun: false});
+      recordDiskBudgetLedger(this.root, {operation: "post-close-eviction", episode: job.episode, jobId: job.jobId, status: eviction.ok ? "completed" : "blocked", classification: eviction.classification || null, freedBytes: eviction.freedBytes, evicted: eviction.evicted, failures: eviction.failures});
+      diskBudget = {evictedBytes: eviction.freedBytes, ledgerPath: config.ledgerPath || "build/disk_budget_ledger.jsonl"};
+    } catch (error) {
+      diskBudget = {evictedBytes: 0, error: String(error?.message || error).slice(0, 500)};
+    }
+    this.persist(dir, job, { status: "completed", completion: {...completion, diskBudget} });
     const target = path.join(this.paths(policy).completed, path.basename(dir));
     fs.mkdirSync(path.dirname(target), { recursive: true });
     if (!fs.existsSync(target)) fs.renameSync(dir, target);
