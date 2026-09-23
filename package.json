@@ -157,6 +157,8 @@
     "media:geometry": "node build/tools/stage_runner.mjs media-geometry --next \"generate the composition only after every asset has a measured framing\" -- node build/tools/measure_media_geometry.mjs",
     "script:shape": "node build/tools/stage_runner.mjs script-shape --next \"plan structure against the measured shape\" -- node build/tools/measure_script_shape.mjs",
     "structure:plan": "node build/tools/stage_runner.mjs structure-planning --next \"draft the storyboard against the derived structure, not a fixed template\" -- node build/tools/plan_structure.mjs",
+    "engine:run": "node engine/cli/engine_run.mjs",
+    "test:engine": "node --test engine/tests/*.mjs engine-tests/test_engine_foundation.mjs engine-tests/test_l3_ownership_guard.mjs engine-tests/run_w06_l4_bound.mjs",
     "test:corpus": "node build/tools/test_corpus_identity.mjs",
     "test:frontier": "node build/tools/test_review_frontier.mjs",
     "test:lexical": "node build/tools/test_lexical_relevance.mjs"

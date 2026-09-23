@@ -16,7 +16,7 @@ export const BUILD_DELEGATION_CAPABILITIES = Object.freeze([
 export const GATE_REPIN_CAPABILITY = "protected-gate-repin";
 export const PRODUCTION_RECOVERY_CAPABILITY = "production-recovery";
 // Build-1 control-plane authority is deliberately orthogonal to the legacy
-// EP002 build delegation below.  It grants only the C0 foundation writer and
+// per-episode build delegation below.  It grants only the C0 foundation writer and
 // must never be treated as production recovery, provider, or gate authority.
 export const BUILD1_CONTROL_PLANE_CAPABILITY = "control-plane.foundation.v1";
 export const BUILD1_CONTROL_PLANE_DELEGATION_ID = "01a0abc9-c477-79d1-afb4-f18f3c98e260-build1-authority-v1";

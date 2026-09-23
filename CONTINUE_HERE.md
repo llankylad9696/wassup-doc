@@ -176,12 +176,12 @@ Live route state on 2026-09-22: the fresh Astra probe requested `gpt-6-astra` bu
 `.codex/overhaul-prep/ASTRA_ROUTE_PROBE_FRESH_20260922_resp_0c05037de327c5ee016ab2586aa54487d1aeb7a80789066b75.json`.
 The attested Fable fallback response remains `msg_011CfJHWNfr41HVhHpM5pgND` with
 `authorityMode=fable-fallback` at the same exact HEAD, so the updated parity contract is eligible
-for fallback use. This does not authorize EP002, production, deployment, provider egress beyond
+for fallback use. This does not authorize acceptance-episode, production, deployment, provider egress beyond
 the authority call, or bypass of the canonical writer.
 
 Policy-04 is accepted only as a scoped source repair on the supplied L2/L3 PASS evidence. Full CLI persistence, provider, and recovery qualification is not proven. rebuildSafe remains disabled.
 
-The current live cursor remains EP002 S12 COMPLETED_STALE. Its recorded next operational action remains S12 stale journal binding for assets/history/_review/candidates.json; recording that action does not authorize its execution.
+The current live cursor remains the acceptance episode at S12 COMPLETED_STALE. Its recorded next operational action remains S12 stale journal binding for assets/history/_review/candidates.json; recording that action does not authorize its execution.
 
 After governance integration, the next authorized work is read-only preparation of an offline qualification plan for CLI persistence and stale-binding behavior. Recovery, providers, operational CLI execution, and production-state mutation require a separate Astra decision.
 
@@ -199,7 +199,7 @@ writer enforces exact paths, preimages, branch/revision binding and exclusive
 ownership. If `.codex/worker-checkpoints/C0.pending.json` exists, or the
 checkpoint/proof/authority binding is inconsistent, stop and escalate to Astra;
 do not replay or repair from conversation context. C0 authority remains
-foundation-only and cannot authorize EP002, provider, production, cleanup or
+foundation-only and cannot authorize acceptance-episode, provider, production, cleanup or
 gate actions.
 
 1. Assemble rooted-reader commit `ec8669ed3b249b896d3df934920a364f0fa38b3e` followed by hygiene
@@ -212,7 +212,7 @@ gate actions.
 
 These lanes are authorized by Astra response `resp_0843140e6c0750fa016aaa6a0d99548197b42768493c8cc5c0`
 and recorded in `.codex/control-packet.json` as `ASTRA-AF-ASSEMBLY-20260916`,
-`ASTRA-DRYRUN-ORPHAN-20260916`, and `ASTRA-S18-CLASSIFICATION-20260916`. Do not run EP002 or
+`ASTRA-DRYRUN-ORPHAN-20260916`, and `ASTRA-S18-CLASSIFICATION-20260916`. Do not run acceptance-episode or
 state-touching resume/reclaim/dry-run commands; canonical `codex/astra` remains the single-writer
 frozen checkout. Only Astra may decide candidate promotion after complete evidence and independent
 security review.
@@ -222,13 +222,13 @@ The latest independent security review found downstream pathname-reopen risks an
 lanes from reviewed candidate `69c1d1dfd50c7caa1878be07f9f606b57090df75`: manifest hashing without
 pathname reopen, race-safe lambda rooted writes plus staged-HTML rooted reads, and reject-only
 Windows drive-relative/ADS namespace hardening. Promotion remains held; every lane must checkpoint
-exact SHAs/evidence and never run EP002 or mutate canonical `codex/astra`.
+exact SHAs/evidence and never run acceptance-episode or mutate canonical `codex/astra`.
 
 Lane H's orphan repair candidate is now `6c084368065e291939233d1fccda7526eae71b78` from
 dry-run candidate `24c2da1d`; Astra response `resp_010fe582a44fbc00016aaa6c7d22a08196a8d55af285614d87`
 holds acceptance pending combined A->F lineage/digest verification and the full matrix. The
 active-orphan result must remain typed `repair-required` with an explicit missing-job reason; do
-not accept `undefined`, initialize state in dry-run, or release the EP002/gate-drift holds.
+not accept `undefined`, initialize state in dry-run, or release the acceptance-episode/gate-drift holds.
 
 J, K and L remediation candidates are now complete and conditionally held for final combined review:
 manifest immutable-buffer hashing (`1b96af5`), rooted lambda I/O (`2f76b1d`) and Windows namespace
@@ -239,7 +239,7 @@ rejection (`9c350416`). Lane M completed the isolated composition at exact HEAD
 tests passing and no dependency drift. Astra decision `ASTRA-M-c4cd819abdd5-01` holds promotion only
 for one targeted actual Windows file-symlink creation regression and focused-suite rerun; the missing
 test is a validation gap, not a demonstrated defect. A new isolated local Luna-xhigh lane owns that
-bounded order. No canonical or EP002 action is authorized.
+bounded order. No canonical or acceptance-episode action is authorized.
 
 Lane N completed the bounded symlink regression from M candidate `c4cd819` at commit
 `7f7357050b1812b29dd01bd330742581266574e2` (tree `4fb6135e98b77f92157a1aaa1b70313e69641eb4`,
@@ -248,7 +248,7 @@ returned `EPERM`; the test records typed unsupported evidence with assertions ra
 the focused rooted-reader/Lambda/architecture/syntax/diff/offline-install checks pass. Astra final
 decision `ASTRA-B1-JKL-MN-HOLD-001` says this closes the genuine-attempt/fail-closed check but not the
 successful symlink path. The next order is to run the pinned M and N objects unchanged on a Windows
-runner permitting file-symlink creation. No canonical or EP002 action is authorized while that capability
+runner permitting file-symlink creation. No canonical or acceptance-episode action is authorized while that capability
 is unavailable.
 
 Lane O's read-only capability audit found one disposable `fs.symlink` probe failing with `EPERM`/`-4048`.
@@ -268,7 +268,7 @@ by unsupported Astra effort: direct probes accepted high/xhigh/max and rejected 
 `gpt-6-astra` at xhigh with telemetry. Wall-clock waste remains unquantified but is concentrated in
 serial rediscovery, the hidden dry-run side effect, missing isolated dependencies and compaction
 rediscovery. The next exact action is the symlink-permitting Windows runner for pinned M+N; no ETA,
-production-readiness claim or EP002 S30 proof is allowed until that and final review pass.
+production-readiness claim or acceptance-episode S30 proof is allowed until that and final review pass.
 
 Lane O completed the bounded read-only audit of the current Windows host's symlink capability and minimum
 runner requirement. No registry, permission, source, runtime, provider or network mutation occurred. The
