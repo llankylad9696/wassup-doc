@@ -1,5 +1,6 @@
 export const TRANSCRIPTION_SCHEMA_VERSION = 1;
 export const TRANSCRIPTION_STATUS = Object.freeze({ SUCCEEDED: "succeeded", DEFERRED: "deferred", BLOCKED: "blocked" });
+export const MAX_EDGE_SILENCE_MS = 2000;
 
 const SHA1 = /^[a-f0-9]{40}$/i;
 const SHA256 = /^[a-f0-9]{64}$/i;
@@ -49,10 +50,14 @@ export function validateTranscript(transcript = {}, { durationMs } = {}) {
     priorEnd = Math.max(priorEnd, Number(segment.endMs) || 0);
   }
   if (transcript.segments?.length) {
+    // Real voiceovers carry a breath or room tone at the edges: speech segments may start after 0 ms
+    // and end before the audio does, but only within MAX_EDGE_SILENCE_MS. Beyond that the transcript
+    // is treated as not covering the bound audio (truncated file or missed speech).
     const first = transcript.segments[0];
     const last = transcript.segments[transcript.segments.length - 1];
-    if (first.startMs !== 0) errors.push("transcript must start at 0ms to cover the bound audio");
-    if (durationMs !== undefined && last.endMs !== durationMs) errors.push("transcript must end at the bound audio duration");
+    if (!(first.startMs <= MAX_EDGE_SILENCE_MS)) errors.push(`transcript must start within ${MAX_EDGE_SILENCE_MS}ms of the bound audio start`);
+    if (durationMs !== undefined && last.endMs > durationMs) errors.push("transcript must not extend past the bound audio duration");
+    if (durationMs !== undefined && !(durationMs - last.endMs <= MAX_EDGE_SILENCE_MS)) errors.push(`transcript must end within ${MAX_EDGE_SILENCE_MS}ms of the bound audio duration`);
   }
   return { valid: errors.length === 0, errors };
 }
