@@ -21,6 +21,7 @@ import { runMediaShortlist } from "../stages/S13/media-shortlist/shortlist_stage
 import { runReviewArtifacts } from "../stages/S14/review-artifacts/review_artifacts_stage.mjs";
 import { runMediaReview } from "../stages/S15/media-review/media_review_stage.mjs";
 import { runApplySelections } from "../stages/S16/apply-selections/apply_selections_stage.mjs";
+import { candidateIdentitySha256 } from "../../build/tools/lib/candidate_identity.mjs";
 
 const EPISODE = "EP900";
 const HEAD = "a".repeat(40);
@@ -50,7 +51,7 @@ async function fixture() {
     schemaVersion: 1,
     episode: EPISODE,
     producerRunId: "owned-producer-run",
-    files: [{ id: "lib-c1", file: "assets/library/c1.jpg", fileSha256: sha("5"), kind: "image", role: "subject-media", durationSec: 1 }],
+    files: [{ id: "lib-c1", file: "assets/library/c1.jpg", fileSha256: sha("5"), kind: "image", role: "subject-media", rights: { license: "user-owned", rightsStatus: "approved", rawRights: "fixture owned media" }, durationSec: 1 }],
     batchHash: inventoryBatchHash
   });
   writeJson(root, "assets/history/_review/library_review.json", {
@@ -65,7 +66,8 @@ async function fixture() {
     inventoryBatchHash,
     producerRunId: "owned-producer-run",
     reviewerRunId: "owned-review-run",
-    reviewerRole: "independent-media-critic"
+    reviewerRole: "independent-media-critic",
+    policy: { schemaVersion: 1, policy: "media-review-cost-policy", initialReviewBudgetPerBeat: 3, maxExpansionRounds: 3, maxReviewedPerBeat: 6, maxNewJudgmentsPerRun: 48 }
   });
   writeJson(root, "assets/history/_review/candidates.json", {
     schemaVersion: 2,
@@ -77,12 +79,13 @@ async function fixture() {
         allocationId: "a1",
         candidates: [{
           id: "c1",
-          sha256: sha("1"),
+          identitySha256: candidateIdentitySha256({ provider: "fixture", providerId: "c1", sourceUrl: "https://example.test/c1", mediaType: "image" }),
+          provider: "fixture",
+          providerId: "c1",
+          sourceUrl: "https://example.test/c1",
+          recordUrl: "https://example.test/c1",
           mediaType: "image",
-          license: "user-owned",
-          rightsStatus: "approved",
-          rawRights: "fixture owned media",
-          attribution: "fixture",
+          rights: { license: "user-owned", rightsStatus: "approved", rawRights: "fixture owned media", attribution: "fixture" },
           reviewEvidence: { mediaSha256: sha("1"), artifactSha256: sha("2") },
           localPreview: "assets/history/_review/strips/c1.jpg"
         }]
@@ -128,7 +131,18 @@ test("S10 mapper feeds owned-library engine", async () => {
   const fx = await fixture();
   const mapped = mapS10(context(fx.root, { S09: fx.plan }));
   assert.equal(mapped.library[0].sha256, sha("5"));
+  assert.equal(mapped.library[0].rights.license, "user-owned");
+  assert.equal(mapped.library[0].rights.role, "subject-media");
   assert.equal(runOwnedLibrary({ ...base, ...mapped }).status, "succeeded");
+});
+
+test("S10 mapper rejects an inventory file without recorded rights", async () => {
+  const fx = await fixture();
+  const inventory = JSON.parse(fs.readFileSync(path.join(fx.root, "assets/history/_review/library_inventory.json"), "utf8"));
+  inventory.files[0].rights = null;
+  inventory.files[0].rightsReason = "no matching rights record";
+  writeJson(fx.root, "assets/history/_review/library_inventory.json", inventory);
+  await rejectsEvidence(() => mapS10(context(fx.root, { S09: fx.plan })));
 });
 
 test("S10 mapper rejects missing inventory evidence", async () => {
@@ -141,7 +155,16 @@ test("S11 mapper feeds independent owned-library review", async () => {
   const fx = await fixture();
   const mapped = mapS11(context(fx.root, { S10: fx.s10 }));
   assert.equal(mapped.reviews[0].decision, "rejected");
+  assert.equal(mapped.policy.initialReviewBudgetPerBeat, 3);
   assert.equal(runOwnedLibraryReview({ ...base, ...mapped }).status, "succeeded");
+});
+
+test("S11 mapper rejects an attestation without the review policy", async () => {
+  const fx = await fixture();
+  const attestation = JSON.parse(fs.readFileSync(path.join(fx.root, "assets/history/_review/library_review_attestation.json"), "utf8"));
+  delete attestation.policy;
+  writeJson(fx.root, "assets/history/_review/library_review_attestation.json", attestation);
+  await rejectsEvidence(() => mapS11(context(fx.root, { S10: fx.s10 })));
 });
 
 test("S11 mapper rejects malformed review evidence", async () => {
@@ -153,8 +176,35 @@ test("S11 mapper rejects malformed review evidence", async () => {
 test("S12 mapper feeds supplied candidates without egress", async () => {
   const fx = await fixture();
   const mapped = mapS12(context(fx.root, { S08: fx.preflight, S09: fx.plan, S11: fx.s11 }));
-  assert.equal(mapped.candidates[0].sha256, sha("1"));
+  assert.equal(mapped.candidates[0].sha256, candidateIdentitySha256({ provider: "fixture", providerId: "c1", sourceUrl: "https://example.test/c1", mediaType: "image" }));
+  assert.equal(mapped.candidates[0].rights.license, "user-owned");
   assert.equal(runCandidates({ ...base, ...mapped }).status, "succeeded");
+});
+
+test("S12 mapper derives the identity hash for legacy candidates", async () => {
+  const fx = await fixture();
+  const candidates = JSON.parse(fs.readFileSync(path.join(fx.root, "assets/history/_review/candidates.json"), "utf8"));
+  const candidate = candidates.items.a1.candidates[0];
+  delete candidate.identitySha256;
+  candidate.sha256 = sha("legacy-content-hash");
+  writeJson(fx.root, "assets/history/_review/candidates.json", candidates);
+  const mapped = mapS12(context(fx.root, { S08: fx.preflight, S09: fx.plan, S11: fx.s11 }));
+  assert.equal(mapped.candidates[0].sha256, candidateIdentitySha256(candidate));
+  assert.equal(mapped.candidates[0].derivedFrom, "candidate-identity-fields");
+});
+
+test("S12 mapper rejects candidates without rights metadata", async () => {
+  const fx = await fixture();
+  const candidates = JSON.parse(fs.readFileSync(path.join(fx.root, "assets/history/_review/candidates.json"), "utf8"));
+  const candidate = candidates.items.a1.candidates[0];
+  delete candidate.rights;
+  delete candidate.license;
+  delete candidate.rightsStatus;
+  delete candidate.rawRights;
+  delete candidate.attribution;
+  candidate.rightsReason = "provider did not record rights";
+  writeJson(fx.root, "assets/history/_review/candidates.json", candidates);
+  await rejectsEvidence(() => mapS12(context(fx.root, { S08: fx.preflight, S09: fx.plan, S11: fx.s11 })));
 });
 
 test("S12 mapper rejects malformed candidate evidence", async () => {

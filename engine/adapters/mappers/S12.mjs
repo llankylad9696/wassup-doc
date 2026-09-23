@@ -1,4 +1,5 @@
 import { EvidenceError, secToMs } from "../evidence_context.mjs";
+import { candidateIdentitySha256 } from "../../../build/tools/lib/candidate_identity.mjs";
 
 const CANDIDATES = "assets/history/_review/candidates.json";
 
@@ -33,15 +34,25 @@ export function mapInput(ctx) {
     for (const [index, candidate] of item.candidates.entries()) {
       if (!candidate || typeof candidate !== "object") throw new EvidenceError("evidence_malformed", [`${CANDIDATES} items.${itemName}.candidates[${index}] must be an object`]);
       if (typeof candidate.id !== "string" || !candidate.id.trim()) throw new EvidenceError("contract_producer_mismatch", [`${CANDIDATES} items.${itemName}.candidates[${index}].id is required`]);
-      const sha256 = candidate.sha256 ?? candidate.mediaSha256 ?? candidate.reviewEvidence?.mediaSha256;
-      if (!sha256) throw new EvidenceError("contract_producer_mismatch", [`${CANDIDATES} items.${itemName}.candidates[${index}] has no sha256/mediaSha256/reviewEvidence.mediaSha256; S12 input requires a hash`]);
-      const rights = {
+      if (typeof candidate.provider !== "string" || !candidate.provider.trim() || typeof candidate.mediaType !== "string" || !candidate.mediaType.trim()) throw new EvidenceError("contract_producer_mismatch", [`${CANDIDATES} items.${itemName}.candidates[${index}] provider and mediaType are required to derive candidate identity`]);
+      const hasIdentityHash = Object.prototype.hasOwnProperty.call(candidate, "identitySha256");
+      const sha256 = hasIdentityHash
+        ? hash(candidate.identitySha256, `${CANDIDATES} items.${itemName}.candidates[${index}].identitySha256`)
+        : hash(candidateIdentitySha256(candidate), `${CANDIDATES} items.${itemName}.candidates[${index}] candidate identity`);
+      const derivedFrom = hasIdentityHash ? undefined : "candidate-identity-fields";
+      const suppliedRights = candidate.rights;
+      const legacyRights = {
         license: candidate.license ?? null,
         rightsStatus: candidate.rightsStatus ?? null,
         rawRights: candidate.rawRights ?? null,
-        attribution: candidate.attribution ?? null
+        attribution: candidate.attribution ?? null,
       };
-      if (!rights.license && !rights.rightsStatus && !rights.rawRights) throw new EvidenceError("contract_producer_mismatch", [`${CANDIDATES} items.${itemName}.candidates[${index}] has no rights metadata`]);
+      const rights = suppliedRights && typeof suppliedRights === "object" && !Array.isArray(suppliedRights)
+        ? suppliedRights
+        : Object.values(legacyRights).some(value => value != null && String(value).trim() !== "")
+          ? {...legacyRights, derivedFrom: "candidate-rights-fields"}
+          : null;
+      if (!rights || !Object.entries(rights).some(([key, value]) => !["derivedFrom", "provider", "providerId", "recordUrl", "sourceUrl"].includes(key) && value != null && String(value).trim() !== "")) throw new EvidenceError("contract_producer_mismatch", [`${CANDIDATES} items.${itemName}.candidates[${index}] has no rights metadata; ${candidate.rightsReason || "the producer did not record a rights basis"}`]);
       const normalized = {
         candidateId: candidate.id,
         sha256: hash(sha256, `${CANDIDATES} items.${itemName}.candidates[${index}]`),
@@ -52,9 +63,11 @@ export function mapInput(ctx) {
         provenance: {
           provider: candidate.provider ?? null,
           providerId: candidate.providerId ?? null,
+          sourceUrl: candidate.sourceUrl ?? candidate.recordUrl ?? null,
           recordUrl: candidate.recordUrl ?? null,
           source: candidate.downloadLocation ?? null
-        }
+        },
+        ...(derivedFrom ? {derivedFrom} : {})
       };
       const existing = byId.get(normalized.candidateId);
       if (!existing) byId.set(normalized.candidateId, normalized);

@@ -15,6 +15,7 @@ const INVENTORY = path.join(REVIEW_ROOT, "library_inventory.json");
 const REVIEW = path.join(REVIEW_ROOT, "library_review.json");
 const OUT = path.join(REVIEW_ROOT, "library_review_attestation.json");
 const MANIFEST = path.join(ROOT, "assets", "library", "library_manifest.json");
+const REVIEW_POLICY = path.join(ROOT, "build", "config", "media_review_policy.json");
 const runId = String(process.env.STAGE_RUN_ID || "");
 const agent = String(process.env.PRODUCTION_AGENT || "unknown").toLowerCase();
 const read = file => JSON.parse(fs.readFileSync(file, "utf8"));
@@ -24,8 +25,9 @@ const safe = input => String(input).replace(/[^a-z0-9_-]+/gi, "_").replace(/^_+|
 
 verifyGateIntegrity("verify_library_review.mjs");
 if (!runId) throw new Error("owned-library review must run through stage_runner");
-for (const file of [PLAN, INVENTORY, REVIEW]) if (!fs.existsSync(file)) throw new Error(`missing ${path.relative(ROOT, file)}`);
-const plan = read(PLAN), inventory = read(INVENTORY), review = read(REVIEW);
+for (const file of [PLAN, INVENTORY, REVIEW, REVIEW_POLICY]) if (!fs.existsSync(file)) throw new Error(`missing ${path.relative(ROOT, file)}`);
+const plan = read(PLAN), inventory = read(INVENTORY), review = read(REVIEW), reviewPolicy = read(REVIEW_POLICY);
+if (!reviewPolicy || typeof reviewPolicy !== "object" || Array.isArray(reviewPolicy)) throw new Error("media_review_policy.json must contain a policy object");
 if (inventory.schemaVersion !== 1 || !planBindingValid(inventory, PLAN) || !inventory.batchHash || !inventory.producerRunId) throw new Error("owned-library inventory is stale or malformed");
 if (runId === inventory.producerRunId) throw new Error("owned-library review must be a separate machine-issued stage from inventory generation");
 if (review.schemaVersion !== 1 || review.batchHash !== inventory.batchHash || review.reviewerRole !== "independent-media-critic" || !review.items) throw new Error("library_review.json must bind the current inventory and declare independent-media-critic");
@@ -84,7 +86,7 @@ const noLongerSelectedNames = new Set(plan.items.filter(entry => entry.tier === 
 const existing = fs.existsSync(MANIFEST) ? read(MANIFEST) : {schemaVersion: 1, assets: []};
 const manifestChanged = (existing.assets || []).some(entry => noLongerSelectedNames.has(entry.name));
 const manifest = {schemaVersion: 1, assets: [...(existing.assets || []).filter(entry => !selectedEntries.some(selected => selected.name === entry.name) && !noLongerSelectedNames.has(entry.name)), ...selectedEntries]};
-const attestation = {schemaVersion: 1, episode: plan.episode, plan: PLAN_REL, ...PLAN_BINDING, inventory: INVENTORY_REL, inventorySha256: INVENTORY_SHA, inventoryBatchHash: inventory.batchHash, inventoryProducerRunId: inventory.producerRunId, review: path.relative(ROOT, REVIEW), reviewSha256: sha(REVIEW), reviewerAgent: agent, reviewerRunId: runId, reviewerRole: "independent-media-critic", verifiedMissCount: evidenceWrites.length, selectedCount: selectedEntries.length, reviewedAt: new Date().toISOString()};
+const attestation = {schemaVersion: 1, episode: plan.episode, plan: PLAN_REL, ...PLAN_BINDING, inventory: INVENTORY_REL, inventorySha256: INVENTORY_SHA, inventoryBatchHash: inventory.batchHash, inventoryProducerRunId: inventory.producerRunId, review: path.relative(ROOT, REVIEW), reviewSha256: sha(REVIEW), reviewerAgent: agent, reviewerRunId: runId, reviewerRole: "independent-media-critic", policy: reviewPolicy, verifiedMissCount: evidenceWrites.length, selectedCount: selectedEntries.length, reviewedAt: new Date().toISOString()};
 const writes = [...evidenceWrites, ...(selectedEntries.length || manifestChanged ? [{file: MANIFEST, document: manifest}] : []), {file: OUT, document: attestation}];
 for (const write of writes) fs.mkdirSync(path.dirname(write.file), {recursive: true});
 for (const write of writes) fs.rmSync(`${write.file}.${process.pid}.tmp`, {force: true});

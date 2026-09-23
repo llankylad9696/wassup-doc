@@ -15,6 +15,7 @@ import {validateSelection, requiredImageMinWidth} from "./lib/review.mjs";
 import {effectiveActionRequirement} from "./lib/action_intent.mjs";
 import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
+import {candidateIdentitySha256} from "./lib/candidate_identity.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {autoLogInvocation} from "./lib/invocation_log.mjs";
 import {flattenedQueries, normalizeSearchPasses, validateSearchPasses, apiTiers, relevantProviders as sharedRelevantProviders, minimumComparisons as sharedMinimumComparisons, providerQueryJobs, mediaTypeFallbackLadder} from "./lib/sourcing_policy.mjs";
@@ -186,16 +187,52 @@ function libraryCandidate(entry, item) {
     title: `Library reuse: ${(entry.verifiedContent || entry.intendedUse || "previously verified").slice(0, 80)}`,
     description: entry.verifiedContent || "", mediaType: entry.mediaType,
     previewUrl: absolute, downloadUrl: absolute, recordUrl: entry.recordUrl || "",
+    sourceUrl: entry.recordUrl || null,
     creator: "Media library reuse", date: "",
     width: geometry.width, height: geometry.height, duration: geometry.duration,
     rawRights: entry.license, license: entry.license,
-    rightsStatus: "machine-recognized", attribution: "", downloadLocation: "",
+    rightsStatus: entry.rightsStatus ?? (entry.license ? "machine-recognized" : null), attribution: entry.attribution ?? "", downloadLocation: "",
     fetchedAt: new Date().toISOString(),
     relevanceQueryTerms: relevance.queryTerms, relevanceMatchedTerms: relevance.matchedTerms,
     relevanceNormalizedMatches: relevance.normalizedMatches, relevanceTermCount: relevance.queryTerms.length,
     relevanceMatchedTermCount: relevance.matchedTerms.length, relevanceCoverage: relevance.relevanceCoverage,
     relevanceScore: relevance.relevanceScore, relevanceWarning: relevance.relevanceWarning,
     libraryMatch: true, libraryEntryId: entry.id, libraryMatchScore: entry.matchScore,
+  };
+}
+
+function hasRightsValue(value) {
+  return value && typeof value === "object" && !Array.isArray(value) &&
+    Object.entries(value).some(([key, entry]) =>
+      !["provider", "providerId", "recordUrl", "sourceUrl"].includes(key) && entry != null && String(entry).trim() !== "");
+}
+
+// Keep the provider's real rights fields intact while giving the stage mapper one explicit object
+// to consume. Missing rights are represented as null with a reason; they are never upgraded to a
+// guessed license or a generic pass value.
+function enrichCandidate(candidate = {}) {
+  const sourceUrl = candidate.sourceUrl ?? candidate.recordUrl ?? null;
+  let rights = hasRightsValue(candidate.rights) ? candidate.rights : null;
+  let rightsReason = candidate.rightsReason ?? null;
+  if (!rights) {
+    const legacyRights = {
+      provider: candidate.provider ?? null,
+      providerId: candidate.providerId ?? null,
+      recordUrl: candidate.recordUrl ?? sourceUrl,
+      license: candidate.license ?? null,
+      rightsStatus: candidate.rightsStatus ?? null,
+      rawRights: candidate.rawRights ?? null,
+      attribution: candidate.attribution ?? null,
+    };
+    if (hasRightsValue(legacyRights)) rights = legacyRights;
+    else rightsReason = rightsReason || "candidate provider response did not include rights or license metadata";
+  }
+  return {
+    ...candidate,
+    sourceUrl,
+    identitySha256: candidateIdentitySha256({...candidate, sourceUrl}),
+    rights,
+    rightsReason,
   };
 }
 
@@ -1110,10 +1147,10 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
           ...entry.priorRecord,
           __sourcingKey: currentSourcingKey,
           actionRequirement: item.actionRequirement,
-          candidates: (entry.priorRecord.candidates || []).map(candidate =>
+          candidates: (entry.priorRecord.candidates || []).map(candidate => enrichCandidate(
             candidate.provider === "library" && !(Number(candidate.width) > 0)
               ? {...candidate, ...refreshLibraryGeometry(candidate)}
-              : candidate),
+              : candidate)),
         };
         reusedNames.add(item.name);
         reusedCount++;
@@ -1153,7 +1190,7 @@ const gapNames = (targetedSourceRefreshByName.size || targetedSourceReplenishmen
         Number(b.relevanceCoverage || 0) - Number(a.relevanceCoverage || 0)
       );
       record.candidates = balancedCandidates(uniqueCandidates, 80)
-        .map((candidate, index) => ({...candidate, reviewIndex: index}));
+        .map((candidate, index) => ({...enrichCandidate(candidate), reviewIndex: index}));
       const minimumComparisons = sharedMinimumComparisons(item);
       const belowFloor = outcome === "selected" && record.candidates.length < minimumComparisons;
       if (belowFloor) {

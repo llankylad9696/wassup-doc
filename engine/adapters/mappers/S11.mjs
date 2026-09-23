@@ -22,6 +22,8 @@ export function mapInput(ctx) {
   const review = ctx.readJson(REVIEW);
   const attestation = ctx.readJson(ATTESTATION);
   ctx.requireEpisode(attestation.episode, ATTESTATION);
+  const policy = attestation.policy ?? attestation.reviewPolicy;
+  if (!policy || typeof policy !== "object" || Array.isArray(policy)) throw new EvidenceError("contract_producer_mismatch", [`${ATTESTATION} policy is required; the review policy cannot be reconstructed from legacy attestation fields`]);
   if (!review || typeof review !== "object" || !review.items || typeof review.items !== "object" || Array.isArray(review.items)) {
     throw new EvidenceError("evidence_malformed", [`${REVIEW} items must be an object`]);
   }
@@ -48,5 +50,5 @@ export function mapInput(ctx) {
     };
   });
 
-  return { inventory: prior(ctx, "S10"), policy: { reviewerRole: attestation.reviewerRole ?? null }, producerId, reviewerId, reviews };
+  return { inventory: prior(ctx, "S10"), policy, producerId, reviewerId, reviews };
 }

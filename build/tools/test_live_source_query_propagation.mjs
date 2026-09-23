@@ -48,6 +48,7 @@ try {
   copyTracked(root, tempRoot);
   for (const relative of [
     "build/tools/fetch_history_media.mjs",
+    "build/tools/lib/candidate_identity.mjs",
     "build/tools/lib/provider_clients.mjs",
     "build/tools/lib/source_query_contract.mjs",
     "build/tools/lib/autopilot_supervisor.mjs",
@@ -69,6 +70,13 @@ try {
   // validate against the bytes in this temporary root, not mutable live state.
   const isolatedCandidatesFile = path.join(tempRoot, "assets/history/_review/candidates.json");
   const isolatedCandidates = readJson(isolatedCandidatesFile);
+  // Legacy candidate batches bind the episode at the sheet level. The current
+  // producer's episode-scoped reuse contract is per record, so normalize this
+  // isolated fixture without changing the production artifact.
+  for (const record of Object.values(isolatedCandidates.items || {})) {
+    if (record && typeof record === "object" && !record.episode) record.episode = isolatedCandidates.episode;
+  }
+  writeJson(isolatedCandidatesFile, isolatedCandidates);
   const isolatedManifestFile = path.join(tempRoot, manifestRelative);
   const isolatedManifest = readJson(isolatedManifestFile);
   const isolatedCandidatesSha = sha256(fs.readFileSync(isolatedCandidatesFile));

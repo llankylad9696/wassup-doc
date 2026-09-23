@@ -18,11 +18,13 @@ const value = flag => {
 };
 const PLAN = path.resolve(ROOT, value("--plan") || "build/media_plan.json");
 const CONFIG = path.join(ROOT, "build", "config", "media_library_roots.json");
+const LIBRARY_INDEX = path.join(ROOT, "build", "media_library", "index.json");
 const CREDITED_MANIFEST = path.join(ROOT, "assets", "credited_excerpts", "manifest.json");
 const OUT = path.join(ROOT, "assets", "history", "_review", "library_inventory.json");
 const runId = String(process.env.STAGE_RUN_ID || "");
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const hash = input => crypto.createHash("sha256").update(JSON.stringify(input)).digest("hex");
+const normalizeRelative = value => path.normalize(String(value || "")).replaceAll("\\", "/").toLowerCase();
 const mediaKind = file => {
   const extension = path.extname(file).toLowerCase();
   if (/\.(mp4|mov|webm|m4v|avi|mkv)$/.test(extension)) return "video";
@@ -83,6 +85,17 @@ const searchedRoots = [];
 for (const declaration of declarations) { const root = inside(declaration.path); searchedRoots.push({root: path.relative(ROOT, root), exists: fs.existsSync(root), role: declaration.role}); walk(root); }
 
 const inventory = [];
+const libraryRecords = fs.existsSync(LIBRARY_INDEX)
+  ? JSON.parse(fs.readFileSync(LIBRARY_INDEX, "utf8"))
+  : {entries: []};
+if (!libraryRecords || !Array.isArray(libraryRecords.entries)) throw new Error("media library index entries must be an array");
+const recordsBySha = new Map();
+const recordsByPath = new Map();
+for (const record of libraryRecords.entries) {
+  if (!record || typeof record !== "object") continue;
+  if (typeof record.fileSha256 === "string") recordsBySha.set(record.fileSha256.toLowerCase(), record);
+  if (typeof record.localFile === "string" && record.localFile.trim()) recordsByPath.set(normalizeRelative(record.localFile), record);
+}
 const creditedManifestAssets = fs.existsSync(CREDITED_MANIFEST) ? JSON.parse(fs.readFileSync(CREDITED_MANIFEST, "utf8")).assets : undefined;
 if (creditedManifestAssets !== undefined && !Array.isArray(creditedManifestAssets)) throw new Error("credited excerpts manifest.assets must be an array");
 const creditedAssets = creditedManifestAssets || [];
@@ -94,6 +107,36 @@ for (const file of files.sort()) {
   row.id = hash({file: row.file, fileSha256: row.fileSha256});
   const credited = creditedAssets.find(entry => path.resolve(ROOT, entry.file || "") === file && entry.fileSha256 === row.fileSha256);
   if (credited) row.creditedExcerpt = credited;
+  const record = recordsBySha.get(row.fileSha256.toLowerCase()) || recordsByPath.get(normalizeRelative(row.file));
+  const recordedRights = record ? {
+    provider: record.provider ?? null,
+    providerId: record.providerId ?? null,
+    recordUrl: record.recordUrl ?? null,
+    license: record.license ?? null,
+    rightsStatus: record.rightsStatus ?? null,
+    rawRights: record.rawRights ?? null,
+    attribution: record.attribution ?? null,
+  } : null;
+  const creditedRights = credited ? {
+    rightsBasis: credited.rightsBasis ?? null,
+    rightsEvidence: credited.rightsEvidence ?? null,
+    legalReviewId: credited.legalReviewId ?? null,
+    sourceUrl: credited.sourceUrl ?? null,
+  } : null;
+  const hasRights = value => value && Object.entries(value).some(([key, entry]) =>
+    !["provider", "providerId", "recordUrl", "sourceUrl"].includes(key) && entry != null && String(entry).trim() !== "");
+  if (hasRights(recordedRights)) {
+    row.rights = recordedRights;
+    row.rightsReason = null;
+  } else if (hasRights(creditedRights)) {
+    row.rights = creditedRights;
+    row.rightsReason = null;
+  } else {
+    row.rights = null;
+    row.rightsReason = record
+      ? "matching library record has no recorded license or rights evidence"
+      : "no matching rights record in build/media_library/index.json or credited excerpt manifest";
+  }
   if (kind === "image") {
     try { const metadata = await sharp(file).metadata(); row.width = metadata.width || null; row.height = metadata.height || null; row.format = metadata.format || null; }
     catch (error) { row.probeError = `image probe failed: ${error.message}`; }
