@@ -7,11 +7,12 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { DEFAULT_CUE_RULES, normalizeCues, deriveDefaultCues, CUE_KINDS, transitionCueRule } from "./sfx_cues.mjs";
+import { DEFAULT_CUE_RULES, normalizeCues, deriveDefaultCues, deriveSemanticCues, CUE_KINDS, transitionCueRule } from "./sfx_cues.mjs";
 
 export const DEFAULT_SFX_POLICY = Object.freeze({
   minGapSec: 0.6,
   maxPerMinute: 1.5,
+  minTransientGapSec: 0.4,
   narrationStressSec: 0.15,
   narrationShiftSec: 0.12,
   defaultDuckDb: -8,
@@ -100,6 +101,8 @@ function approvedEntries(library) {
 }
 
 function roleForKind(kind) {
+  if (["map-ping", "sonar-ping", "telemetry-blip", "register-beep"].includes(kind)) return "semantic-ping";
+  if (["paper-rustle", "radio-static", "archival-projector"].includes(kind)) return "semantic-foley";
   if (kind === "whoosh" || kind === "riser" || kind === "swell") return "transition";
   if (kind === "hit" || kind === "tick" || kind === "pop") return "reveal-stamp";
   return "impact";
@@ -122,6 +125,8 @@ function findOwned(kind, look, library) {
   const entries = approvedEntries(library), names = paletteNames(look, kind), role = roleForKind(kind);
   const byName = new Map(entries.map(row => [text(row.name).toLowerCase(), row]));
   for (const name of names) if (byName.has(name.toLowerCase())) return byName.get(name.toLowerCase());
+  const exact = entries.find(row => text(row.kind).toLowerCase() === text(kind).toLowerCase() || (Array.isArray(row.roles) && row.roles.includes(kind)));
+  if (exact) return exact;
   const binding = library?.roleBindings?._default?.[role];
   if (binding && byName.has(text(binding).toLowerCase())) return byName.get(text(binding).toLowerCase());
   return entries.find(row => Array.isArray(row.roles) && row.roles.includes(role)) || null;
@@ -135,12 +140,23 @@ const SEARCH_TERMS = Object.freeze({
   pop: "short soft pop reveal sound effect",
   swell: "short warm cinematic swell sound effect",
   impact: "deep restrained impact hit sound effect",
+  "map-ping": "short subtle map location ping sound effect",
+  "sonar-ping": "short distant sonar ping sound effect",
+  "paper-rustle": "short subtle paper rustle sound effect",
+  "radio-static": "short restrained archival radio static sound effect",
+  "register-beep": "short clean retail register beep sound effect",
+  "telemetry-blip": "short clean spacecraft telemetry blip sound effect",
+  "archival-projector": "short restrained archival projector sound effect",
 });
 
 function maxPerMinuteFrom(look, options) {
   const palette = look?.sfxPalette;
-  const values = [options?.maxPerMinute, look?.maxSfxPerMinute, look?.sfxMaxPerMinute, palette?.maxPerMinute, palette?.maxCuesPerMinute].map(Number).filter(Number.isFinite);
-  return Math.max(0, values.length ? values[0] : DEFAULT_SFX_POLICY.maxPerMinute);
+  const identity = look?.sonicIdentity || {};
+  const values = [options?.maxPerMinute, look?.maxSfxPerMinute, look?.sfxMaxPerMinute, identity.densityCap, palette?.maxPerMinute, palette?.maxCuesPerMinute].map(Number).filter(Number.isFinite);
+  const base = Math.max(0, values.length ? values[0] : DEFAULT_SFX_POLICY.maxPerMinute);
+  const intensity = Number.isFinite(Number(identity.intensity)) ? Math.max(.35, Math.min(1, Number(identity.intensity) * 2.2)) : 1;
+  const sectionFactor = Number.isFinite(Number(options?.sectionDensityFactor)) ? clamp(Number(options.sectionDensityFactor), 0, 1.5) : 1;
+  return Math.max(0, Math.min(base, base * intensity * sectionFactor));
 }
 
 function durationOf(beats, explicit) {
@@ -176,6 +192,11 @@ function selectDensity(rows, { durationSec, minGapSec, maxPerMinute }) {
     if (accepted.some(prev => Math.abs(row.startSec - prev.startSec) < minGapSec)) continue;
     const rolling = accepted.filter(prev => row.startSec - prev.startSec < 60 && row.startSec >= prev.startSec).length;
     if (rolling >= Math.ceil(maxPerMinute)) continue;
+    const factor = Number(row.sectionDensityFactor);
+    if (Number.isFinite(factor)) {
+      const sectionRolling = accepted.filter(prev => prev.sectionRole === row.sectionRole && row.startSec - prev.startSec < 60 && row.startSec >= prev.startSec).length;
+      if (sectionRolling >= Math.ceil(Math.max(0.1, maxPerMinute * factor))) continue;
+    }
     if (row.startSec < 0 || row.startSec >= durationSec) continue;
     accepted.push(row);
   }
@@ -246,7 +267,7 @@ function generatedRow(cue, beat, query, duckDb) {
 }
 
 /** Build a validator-compatible deterministic S20 plan from beat-relative cues. */
-export function autoPlaceSfx({ episode = "", beats = [], cuesByBeat = null, renderOutputs = null, transcript = null, narration = null, look = {}, library = null, ownedLibrary = null, root = process.cwd(), durationSec = null, ...options } = {}) {
+export function autoPlaceSfx({ episode = "", beats = [], cuesByBeat = null, renderOutputs = null, transcript = null, narration = null, look = {}, library = null, ownedLibrary = null, root = process.cwd(), durationSec = null, sectionEmotionPlan = null, ...options } = {}) {
   const rows = Array.isArray(beats) ? beats : [];
   const resolvedLibrary = library || ownedLibrary || (() => { try { return JSON.parse(fs.readFileSync(path.join(root, "production", "OWNED_SFX_LIBRARY.json"), "utf8")); } catch { return null; } })();
   const sfxEnabled = options.sfxEnabled !== false && look?.sfxEnabled !== false && !(Array.isArray(look?.sfxPalette) && look.sfxPalette.length === 0);
@@ -261,16 +282,20 @@ export function autoPlaceSfx({ episode = "", beats = [], cuesByBeat = null, rend
     const normalized = beatCueInput.declared || renderDeclared
       ? normalizeCues(beatCueInput.declared ? beatCues : renderOutput.cues, { durationSec: timing.duration || undefined })
       : deriveDefaultCues({ treatmentId: beat?.treatmentId || beat?.treatment, renderOutput, beat, durationSec: timing.duration });
+    const semantic = deriveSemanticCues({ beat, durationSec: timing.duration || 1 });
     const transitionRows = transitionCuesFor(beat, timing.duration);
-    for (const cue of normalizeCues([...normalized, ...transitionRows], { durationSec: timing.duration || undefined })) {
+    for (const cue of normalizeCues([...normalized, ...transitionRows, ...semantic], { durationSec: timing.duration || undefined })) {
       if (!KIND_SET.has(cue.kind)) continue;
       const desired = timing.start + cue.atSec;
       const shifted = shiftFromNarration(desired, intervals, policy);
       if (shifted.dropped) continue;
-      candidates.push({ cue, beat: { ...beat, id: timing.id }, startSec: shifted.atSec, shiftReason: shifted.reason });
+      const absoluteSec = shifted.atSec;
+      const sectionRows = Array.isArray(sectionEmotionPlan) ? sectionEmotionPlan : sectionEmotionPlan?.sections;
+      const section = sectionRows?.find(item => absoluteSec >= Number(item.startSec || 0) && absoluteSec < Number(item.endSec || Infinity));
+      candidates.push({ cue, beat: { ...beat, id: timing.id }, startSec: shifted.atSec, shiftReason: shifted.reason, sectionRole: section?.role || null, sectionDensityFactor: Number(section?.sfxDensityFactor ?? 1), sectionArousal: Number(section?.arousal ?? 5) });
     }
   });
-  const shaped = selectDensity(candidates.map(row => ({ ...row, startSec: row.startSec })), { durationSec: total, minGapSec: Number(policy.minGapSec), maxPerMinute: maxPerMinuteFrom(look, options) });
+  const shaped = selectDensity(candidates.filter(row => row.sectionDensityFactor > 0.08 || !row.sectionRole).map(row => ({ ...row, startSec: row.startSec })), { durationSec: total, minGapSec: Math.max(Number(policy.minGapSec), Number(policy.minTransientGapSec ?? .4)), maxPerMinute: maxPerMinuteFrom(look, { ...options, sectionDensityFactor: candidates.length ? Math.max(...candidates.map(row => row.sectionDensityFactor || 1)) : 1 }) });
   const duckDb = Number.isFinite(Number(options.duckDb)) ? Number(options.duckDb) : Number.isFinite(Number(look?.sfxDuckDb)) ? Number(look.sfxDuckDb) : DEFAULT_SFX_POLICY.defaultDuckDb;
   const dropped = [];
   const cues = shaped.flatMap(row => {
@@ -281,7 +306,13 @@ export function autoPlaceSfx({ episode = "", beats = [], cuesByBeat = null, rend
       dropped.push({ beatId: row.beat.id, kind: cue.kind, startSec: round(row.startSec), reason: "no-approved-owned-kit-cue" });
       return [];
     }
+    const semanticOnly = ["sonar-ping", "paper-rustle", "radio-static", "register-beep", "telemetry-blip", "map-ping", "archival-projector"].includes(cue.kind);
     const output = owned ? libraryRow(cue, row.beat, owned, duckDb, total) : (options.allowProviderCandidates === false ? generatedRow(cue, row.beat, query, duckDb) : candidateRow(cue, row.beat, query, duckDb));
+    output.semantic = semanticOnly;
+    output.sectionRole = row.sectionRole;
+    output.sectionArousal = row.sectionArousal;
+    output.sectionDensityFactor = row.sectionDensityFactor;
+    output.sonicIdentity = look?.sonicIdentity ? { id: look.sonicIdentity.id || null, character: look.sonicIdentity.sfxCharacter || null } : null;
     return [{ ...output, ...(row.shiftReason && row.shiftReason !== "gap-or-no-word" ? { timingNote: row.shiftReason } : {}) }];
   });
   cues.sort((a, b) => a.startSec - b.startSec || a.name.localeCompare(b.name));

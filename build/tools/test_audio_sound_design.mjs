@@ -39,7 +39,7 @@ assert.match(mix.filterComplex, /sidechaincompress/);
 assert.match(mix.filterComplex, /loudnorm=I=-14:TP=-1:LRA=9/);
 assert.equal(mix.mastering.targetI, -14);
 
-assert.doesNotThrow(() => validateAudioMetrics({ integratedLufs: -14.2, truePeakDbtp: -1.1, clipping: false, windows: [{ voDominanceDb: 8 }], maxSilenceGapSec: .5 }));
+assert.doesNotThrow(() => validateAudioMetrics({ integratedLufs: -14.2, truePeakDbtp: -1.1, clipping: false, windows: [{ voDominanceDb: 12, bedUnderVoDb: 20, sfxUnderVoPeakDb: 6 }], maxSilenceGapSec: .5 }));
 assert.throws(() => validateAudioMetrics({ integratedLufs: -11, truePeakDbtp: -1.1 }), error => error instanceof AudioQaError && error.code === "audio-qa-loudness");
 assert.throws(() => validateAudioMetrics({ integratedLufs: -14, truePeakDbtp: -.2 }), error => error instanceof AudioQaError && error.code === "audio-qa-true-peak");
 assert.throws(() => validateAudioMetrics({ integratedLufs: -14, truePeakDbtp: -1, windows: [{ voDominanceDb: 2 }] }), error => error instanceof AudioQaError && error.code === "audio-qa-vo-masked");

@@ -99,6 +99,8 @@ export function validateMusicPlan(plan, root = ROOT) {
       if (!Array.isArray(cue.avoid) || !cue.avoid.some(value => /vocal|lyric/i.test(value))) errors.push(`${label}: avoid[] must explicitly prohibit vocals/lyrics`);
       if (cue.makeInstrumental === false) errors.push(`${label}: vocals are prohibited`);
     }
+    if (cue.preRevealDropoutSec !== undefined && (!Number.isFinite(Number(cue.preRevealDropoutSec)) || Number(cue.preRevealDropoutSec) < 0.5 || Number(cue.preRevealDropoutSec) > 1.5)) errors.push(`${label}: preRevealDropoutSec must be 0.5-1.5 seconds`);
+    if (cue.revealAtSec !== undefined && (!Number.isFinite(Number(cue.revealAtSec)) || Number(cue.revealAtSec) < cue.startSec || Number(cue.revealAtSec) > cue.endSec)) errors.push(`${label}: revealAtSec must be inside the cue`);
     if (cue.mode === "owned-library") {
       if (!cue.file || !fs.existsSync(path.resolve(root, cue.file))) errors.push(`${label}: owned-library file is missing`);
       if (String(cue.rightsEvidence || "").length < 12) errors.push(`${label}: owned-library rightsEvidence is missing`);

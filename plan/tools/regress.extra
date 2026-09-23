@@ -7,6 +7,7 @@ test_geodata
 test_llm_cost
 test_maintenance_daily
 test_model3d_adapters
+test_music_plan
 test_object_3d
 test_provider_contracts
 test_sfx_kit
@@ -16,3 +17,5 @@ test_treatment_precompute
 test_w22c_providers
 test_w23_cv
 test_w23_i_integration
+test_w27_section_sound
+test_w27_sound_design

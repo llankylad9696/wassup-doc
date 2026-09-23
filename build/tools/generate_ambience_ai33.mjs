@@ -31,21 +31,37 @@ const text = value => String(value ?? "").trim();
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
 const sha256File = file => sha256(fs.readFileSync(file));
 const SAFE = Object.freeze({
-  textures: ["deep", "diffuse", "low", "distant", "subtle", "soft", "granular", "hollow", "airy", "organic", "metallic", "aqueous", "wooden", "urban", "spatial", "room", "industrial", "evolving", "steady", "continuous"],
-  instrumentation: ["sub-bass drone", "deep sub-bass drone", "low rumble", "distant low rumble", "slow evolving pads", "distant air", "filtered noise", "soft water movement", "distant machinery", "muted city wash", "low bowed texture", "wide granular bed", "room tone", "dark low frequency layer"],
-  moods: ["calm", "tense", "mysterious", "watchful", "vast", "quiet", "documentary", "neutral", "meditative", "somber", "suspended"],
+  textures: ["deep", "diffuse", "low", "distant", "subtle", "soft", "granular", "hollow", "airy", "organic", "metallic", "aqueous", "wooden", "urban", "spatial", "room", "industrial", "evolving", "steady", "continuous", "warm", "analog", "bright", "clean", "synthetic", "filtered", "digital", "archival", "dark", "restrained", "sparse", "wooden", "mechanical", "ceramic", "frozen", "windy", "rainy", "crowded", "sacred", "historical"],
+  instrumentation: ["sub-bass drone", "deep sub-bass drone", "low rumble", "distant low rumble", "slow evolving pads", "distant air", "filtered noise", "soft water movement", "distant machinery", "muted city wash", "low bowed texture", "wide granular bed", "room tone", "dark low frequency layer", "soft wind", "ice resonance", "soft rain wash", "quiet fire crackle", "cave water drops", "distant crowd murmur", "cathedral air", "distant town wash", "distant battlefield air", "hospital room tone", "office room tone", "retail air conditioning", "quiet kitchen room tone", "aircraft cabin hum", "server fan wash", "filtered synthetic air", "deep ocean pressure", "river movement", "forest air", "industrial motor wash"],
+  moods: ["calm", "tense", "mysterious", "watchful", "vast", "quiet", "documentary", "neutral", "meditative", "somber", "suspended", "focused", "clinical", "consumer", "historical", "unsettled"],
   adjustments: ["more diffuse", "lower variation", "softer attack"],
   safety: ["no percussion", "no vocals", "no lyrics", "no lead melody", "no hook", "no abrupt transients", "speech frequencies clear", "loopable with a gentle crossfade"],
 });
 const CONTROLLED = new Set(Object.values(SAFE).flatMap(values => values.map(value => value.toLowerCase())));
 const ROLES = Object.freeze({
-  "sub-bass-drone": ["deep", "sub-bass drone", "low rumble", "mysterious"],
-  "ocean-deep-sea": ["deep", "aqueous", "soft water movement", "vast"],
-  river: ["aqueous", "soft water movement", "organic", "calm"],
-  forest: ["organic", "distant air", "wide granular bed", "watchful"],
+  "desert-wind": ["airy", "soft wind", "distant air", "vast"],
+  "arctic-ice": ["frozen", "ice resonance", "hollow", "vast"],
+  "rain-storm": ["rainy", "soft rain wash", "diffuse", "watchful"],
+  "fire-crackle": ["organic", "quiet fire crackle", "warm", "steady"],
+  "cave-drip": ["hollow", "cave water drops", "aqueous", "distant"],
+  "night-insects-countryside": ["organic", "distant air", "quiet", "watchful"],
+  "market-crowd-murmur": ["crowded", "distant crowd murmur", "urban", "steady"],
+  "cathedral-temple-air": ["sacred", "cathedral air", "hollow", "suspended"],
+  "medieval-town": ["historical", "distant town wash", "organic", "warm"],
+  "battlefield-distant": ["distant battlefield air", "low rumble", "somber", "no percussion"],
+  "hospital-lab": ["clinical", "hospital room tone", "steady", "neutral"],
+  "office-courtroom": ["focused", "office room tone", "room", "neutral"],
+  "retail-store-hum": ["clean", "retail air conditioning", "bright", "steady"],
+  kitchen: ["warm", "quiet kitchen room tone", "organic", "steady"],
+  "aircraft-cabin": ["mechanical", "aircraft cabin hum", "steady", "distant"],
+  "server-room-digital": ["digital", "server fan wash", "synthetic", "steady"],
+  "space-room-tone": ["spatial", "filtered synthetic air", "filtered noise", "vast"],
+  "ocean-deep-sea": ["deep", "deep ocean pressure", "aqueous", "vast"],
+  river: ["aqueous", "river movement", "organic", "calm"],
+  forest: ["organic", "forest air", "wide granular bed", "watchful"],
   city: ["urban", "muted city wash", "distant air", "watchful"],
-  "machinery-industrial": ["industrial", "distant machinery", "metallic", "tense"],
-  "space-room-tone": ["spatial", "room tone", "filtered noise", "vast"],
+  "machinery-industrial": ["industrial", "industrial motor wash", "metallic", "tense"],
+  "sub-bass-drone": ["deep", "sub-bass drone", "low rumble", "mysterious"],
 });
 const DENYLIST = [
   "lyrics", "lyric", "vocal", "vocals", "singer", "verse", "chorus", "song", "artist", "band", "performer", "cover", "remix", "soundalike", "sound alike", "in the style of", "imitate", "imitation", "copyright", "melody-forward", "lead melody", "recognizable melody", "hook", "brand", "film", "movie", "game", "person", "celebrity", "famous",
@@ -79,10 +95,12 @@ function descriptorWords(descriptors) {
   return list.map(text).filter(Boolean);
 }
 
-export function buildAmbiencePrompt({ role, durationSec, descriptors = null, adjustment = false } = {}) {
+export function buildAmbiencePrompt({ role, durationSec, descriptors = null, sonicIdentity = null, adjustment = false } = {}) {
   const normalizedRole = text(role).toLowerCase();
   if (!ROLES[normalizedRole]) throw new AmbiencePromptSafetyError("prompt-role-not-controlled", `ambience role is not controlled: ${role}`);
-  const selected = descriptorWords(descriptors || ROLES[normalizedRole]);
+  const identityDescriptors = sonicIdentity?.descriptors || sonicIdentity?.promptDescriptors || [];
+  const baseDescriptors = Array.isArray(descriptors) ? descriptors : descriptors ? text(descriptors).split(",").map(value => value.trim()).filter(Boolean) : ROLES[normalizedRole];
+  const selected = descriptorWords([...new Set([...baseDescriptors, ...identityDescriptors].map(text).filter(Boolean))]);
   const duration = Number(durationSec);
   if (!Number.isFinite(duration) || duration <= 0) throw new AmbiencePromptSafetyError("prompt-duration-invalid", "ambience prompt requires a positive role duration");
   const prompt = [
@@ -104,8 +122,9 @@ function roleRows(plan = []) {
     const role = text(row.role || row.ambienceRole).toLowerCase();
     if (!ROLES[role]) throw new AmbienceGenerationError("ambience-role-invalid", `planner emitted an unsupported ambience role: ${role}`);
     const duration = Number(row.durationSec ?? (Number(row.endSec) - Number(row.startSec)));
-    const group = groups.get(role) || { role, durationSec: 0, rows: [] };
+    const group = groups.get(role) || { role, durationSec: 0, rows: [], sonicIdentity: row.sonicIdentity || null };
     group.durationSec = Math.max(group.durationSec, Number.isFinite(duration) ? duration : 0);
+    group.sonicIdentity ||= row.sonicIdentity || null;
     group.rows.push(row);
     groups.set(role, group);
   }
@@ -168,12 +187,12 @@ export async function generateAmbienceBeds({ root = process.cwd(), episode, plan
   let attempts = 0;
   try {
     for (const group of groups) {
-      const initial = buildAmbiencePrompt({ role: group.role, durationSec: group.durationSec });
+      const initial = buildAmbiencePrompt({ role: group.role, durationSec: group.durationSec, sonicIdentity: group.sonicIdentity });
       let accepted = null, lastFailure = null;
       for (let attempt = 1; attempt <= maxPerRole; attempt += 1) {
         if (attempts >= maxEpisode) { lastFailure = { code: "ambience-generation-cap", maxEpisode }; break; }
         attempts += 1;
-        const prompt = attempt === 1 ? initial : buildAmbiencePrompt({ role: group.role, durationSec: group.durationSec, adjustment: true });
+        const prompt = attempt === 1 ? initial : buildAmbiencePrompt({ role: group.role, durationSec: group.durationSec, sonicIdentity: group.sonicIdentity, adjustment: true });
         let generated;
         try { generated = await client.generateInstrumental({ prompt, durationSec: group.durationSec, includeDuration: true }); }
         catch (error) { lastFailure = { code: "ai33-unavailable", message: error.message }; break; }

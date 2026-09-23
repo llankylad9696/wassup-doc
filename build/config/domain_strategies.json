@@ -45,7 +45,8 @@
         "transitionPalette": ["hard-cut", "restrained-dissolve"],
         "captionStyle": "burned-in-bottom-pill",
         "aslTargetBand": [1.5, 3.5],
-        "sfxPalette": ["hit", "whoosh", "riser", "ambience"]
+        "sfxPalette": ["hit", "whoosh", "riser", "ambience"],
+        "sonicIdentity": {"id":"documentary-neutral","descriptors":["warm","analog","room","soft","filtered"],"sfxCharacter":"restrained-documentary","density":"sparse","densityCap":3,"intensity":0.32,"preferredRoles":["office-courtroom","city","sub-bass-drone"]}
       },
       "sourcing": {
         "queryStopwords": ["about", "after", "again", "against", "before", "between", "close", "context", "contextual", "during", "evidence", "food", "foods", "footage", "from", "image", "images", "into", "kitchen", "more", "other", "photo", "photos", "product", "products", "scene", "shot", "shots", "stock", "that", "their", "these", "this", "those", "video", "videos", "visual", "with"],
@@ -126,7 +127,8 @@
         "transitionPalette": ["hard-cut", "restrained-dissolve", "warm-light-leak"],
         "captionStyle": "burned-in-bottom-pill",
         "aslTargetBand": [1.5, 3.5],
-        "sfxPalette": ["hit", "whoosh", "riser", "ambience"]
+        "sfxPalette": ["hit", "whoosh", "riser", "ambience"],
+        "sonicIdentity": {"id":"clean-bright-retail","descriptors":["clean","bright","retail air conditioning","soft","filtered"],"sfxCharacter":"clean-bright-consumer","density":"sparse","densityCap":3,"intensity":0.28,"preferredRoles":["retail-store-hum","kitchen","market-crowd-murmur"]}
       },
       "sourcing": {
         "queryStopwords": ["about", "after", "again", "against", "before", "between", "close", "context", "contextual", "during", "evidence", "food", "foods", "footage", "from", "image", "images", "into", "kitchen", "more", "other", "photo", "photos", "product", "products", "scene", "shot", "shots", "stock", "that", "their", "these", "this", "those", "video", "videos", "visual", "with"],
@@ -197,7 +199,8 @@
         "transitionPalette": ["hard-cut", "star-dissolve", "teal-whoosh"],
         "captionStyle": "quiet-lower-third",
         "aslTargetBand": [3.5, 3.5],
-        "sfxPalette": ["soft-hit", "spatial-whoosh", "riser", "deep-ambience"]
+        "sfxPalette": ["soft-hit", "spatial-whoosh", "riser", "deep-ambience"],
+        "sonicIdentity": {"id":"airy-filtered-synthetic","descriptors":["airy","synthetic","filtered","spatial","soft"],"sfxCharacter":"filtered-spatial","density":"sparse","densityCap":2,"intensity":0.25,"preferredRoles":["space-room-tone","server-room-digital","ocean-deep-sea"]}
       },
       "sourcing": {
         "queryStopwords": ["about", "after", "again", "against", "before", "between", "close", "context", "contextual", "during", "evidence", "footage", "from", "image", "images", "into", "more", "other", "photo", "photos", "scene", "shot", "shots", "stock", "that", "their", "these", "this", "those", "video", "videos", "visual", "with"],
@@ -274,7 +277,8 @@
         "transitionPalette": ["hard-cut", "archival-dissolve", "paper-wipe"],
         "captionStyle": "archival-source-strip",
         "aslTargetBand": [2.5, 2.5],
-        "sfxPalette": ["paper-hit", "page-whoosh", "riser", "room-ambience"]
+        "sfxPalette": ["paper-hit", "page-whoosh", "riser", "room-ambience"],
+        "sonicIdentity": {"id":"warm-archival-room","descriptors":["warm","analog","archival","room","dark"],"sfxCharacter":"warm-archival","density":"sparse","densityCap":2,"intensity":0.3,"preferredRoles":["office-courtroom","cathedral-temple-air","medieval-town"]}
       },
       "sourcing": {
         "queryStopwords": ["about", "after", "again", "against", "before", "between", "close", "context", "contextual", "during", "evidence", "footage", "from", "image", "images", "into", "more", "other", "photo", "photos", "scene", "shot", "shots", "stock", "that", "their", "these", "this", "those", "video", "videos", "visual", "with"],

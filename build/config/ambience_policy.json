@@ -1,9 +1,18 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "maxGenerationsPerRole": 2,
   "maxGenerationsPerEpisode": 8,
   "lifetime": "transient-candidate",
   "reviewTask": "music-review",
   "reviewerRole": "independent-ambience-critic",
+  "minimumBedSpanSec": 8,
+  "hysteresisMargin": 3,
+  "speechBand": [1000, 4000],
+  "speechBandCarveDb": -6,
+  "voBedUnderDb": 20,
+  "minVoBedUnderDb": 18,
+  "sfxOverlapUnderVoPeakDb": 6,
+  "maxRemediationIterations": 3,
+  "measurement": "ffmpeg-bandpass-ebur128",
   "commercialUseNote": "verify AI33/Suno commercial terms on the user's account"
 }

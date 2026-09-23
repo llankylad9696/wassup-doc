@@ -15,7 +15,10 @@
  * the normal S20 owned/provider/generated review gates still apply.
  */
 
-export const CUE_KINDS = Object.freeze(["hit", "whoosh", "riser", "tick", "pop", "swell", "impact"]);
+export const CUE_KINDS = Object.freeze([
+  "hit", "whoosh", "riser", "tick", "pop", "swell", "impact",
+  "map-ping", "sonar-ping", "paper-rustle", "radio-static", "register-beep", "telemetry-blip", "archival-projector",
+]);
 const KIND_SET = new Set(CUE_KINDS);
 
 /** Default, exported for the registry/director without editing treatment modules. */
@@ -30,11 +33,26 @@ export const DEFAULT_CUE_RULES = Object.freeze({
   "globe-corridor": Object.freeze({ kind: "whoosh", anchor: "globe-camera", max: 1, strategy: "reveal" }),
   "object-3d": Object.freeze({ kind: "swell", anchor: "object-reveal", max: 1, strategy: "reveal" }),
   "stat-callout": Object.freeze({ kind: "hit", anchor: "stat-number", max: 1, strategy: "reveal" }),
+  "text-reveal": Object.freeze({ kind: "pop", anchor: "text-reveal", max: 1, strategy: "reveal" }),
+  "number-reveal": Object.freeze({ kind: "tick", anchor: "number-reveal", max: 1, strategy: "reveal" }),
+  "document-stamp": Object.freeze({ kind: "paper-rustle", anchor: "document-stamp", max: 1, strategy: "reveal" }),
+  document: Object.freeze({ kind: "paper-rustle", anchor: "document", max: 1, strategy: "reveal" }),
+  "archival-film": Object.freeze({ kind: "radio-static", anchor: "archival-film", max: 1, strategy: "reveal" }),
+  "3d-rotate": Object.freeze({ kind: "swell", anchor: "object-rotate", max: 1, strategy: "reveal" }),
   "tracked-annotation": Object.freeze({ kind: "hit", anchor: "tracked-target", max: 1, strategy: "reveal" }),
   atmosphere: Object.freeze({ kind: "swell", anchor: "atmosphere-entry", max: 1, strategy: "reveal" }),
   "still-motion": Object.freeze({ kind: "swell", anchor: "still-motion-entry", max: 1, strategy: "reveal" }),
 });
 export const TREATMENT_CUE_RULES = DEFAULT_CUE_RULES;
+
+const SEMANTIC_RULES = Object.freeze([
+  { kinds: ["ocean-deep-sea", "underwater", "marine", "sonar", "submarine", "deep sea"], cue: { kind: "sonar-ping", anchor: "deep-sea-semantic" } },
+  { kinds: ["document", "paper", "filing", "report", "label", "courtroom", "stamp"], cue: { kind: "paper-rustle", anchor: "document-semantic" } },
+  { kinds: ["archival", "archive", "radio", "broadcast", "film reel", "newsreel"], cue: { kind: "radio-static", anchor: "archival-semantic" } },
+  { kinds: ["retail", "store", "supermarket", "grocery", "checkout", "register", "cashier"], cue: { kind: "register-beep", anchor: "retail-semantic" } },
+  { kinds: ["space", "orbit", "telemetry", "mission control", "satellite", "probe"], cue: { kind: "telemetry-blip", anchor: "space-semantic" } },
+  { kinds: ["map", "route", "location", "globe", "locator"], cue: { kind: "map-ping", anchor: "map-semantic" } },
+]);
 
 /** Map a locked render transition to a conservative, density-capped sound role. */
 export function transitionCueRule(transition = {}, { allowHardCutImpact = true } = {}) {
@@ -62,6 +80,21 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 function ruleFor(treatmentId) {
   return DEFAULT_CUE_RULES[text(treatmentId)] || null;
 }
+
+function semanticText(beat = {}) {
+  return [beat.subject, beat.entity, beat.entities, beat.location, beat.era, beat.chapter, beat.text, beat.narration, beat.description, beat.intent, beat.mediaSubject, beat.treatmentId, beat.treatment].flat().filter(value => value !== undefined && value !== null).join(" ").toLowerCase();
+}
+
+/** Derive one conservative, scene-semantic cue from the visible/narrated
+ * subject. Explicit treatment cues remain higher priority in autoplace. */
+export function deriveSemanticCues({ beat = {}, durationSec = 1 } = {}) {
+  const haystack = semanticText(beat);
+  const found = SEMANTIC_RULES.find(rule => rule.kinds.some(term => haystack.includes(term)));
+  if (!found) return [];
+  return normalizeCues([{ ...found.cue, atSec: Math.max(0, Math.min(Number(durationSec) * 0.35, Number(durationSec) - 0.001)), intensity: 0.35 }], { durationSec });
+}
+
+export const sceneSemanticCues = deriveSemanticCues;
 
 /** Normalize one contract row, throwing on an untrustworthy kind/time. */
 export function normalizeCue(cue = {}, { durationSec = null } = {}) {
