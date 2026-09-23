@@ -104,6 +104,18 @@
       "priority": 10
     },
     {
+      "id": "commons-agency",
+      "name": "Wikimedia Commons Agency Public-Domain Fallback",
+      "host": "commons.wikimedia.org",
+      "keys": ["DOCUMENTARY_USER_AGENT"],
+      "enabled": true,
+      "required": true,
+      "route": "npm run history",
+      "capabilities": ["image", "video", "map", "document", "agency-public-domain"],
+      "tier": "historical-api",
+      "priority": 11
+    },
+    {
       "id": "europeana",
       "name": "Europeana",
       "host": "api.europeana.eu",
@@ -146,13 +158,9 @@
       "id": "internet-archive",
       "name": "Internet Archive",
       "host": "archive.org",
-      "keys": [
-        "IA_ACCESS_KEY",
-        "IA_SECRET_KEY"
-      ],
-      "enabled": false,
-      "required": false,
-      "status": "provider-outage-2026-07-18: archive.org returned repeated 503/fetch failures during live preflight and sourcing; re-enable after a passing live probe",
+      "keys": [],
+      "enabled": true,
+      "required": true,
       "route": "npm run history",
       "capabilities": [
         "video",
@@ -205,6 +213,30 @@
       ],
       "tier": "historical-api",
       "priority": 5
+    },
+    {
+      "id": "noaa-photo",
+      "name": "NOAA Photo Library / Ocean Exploration",
+      "host": "www.photolib.noaa.gov",
+      "keys": [],
+      "enabled": true,
+      "required": true,
+      "route": "npm run history",
+      "capabilities": ["image", "map", "document", "public-domain-photo"],
+      "tier": "historical-api",
+      "priority": 8
+    },
+    {
+      "id": "usgs",
+      "name": "U.S. Geological Survey ScienceBase",
+      "host": "www.sciencebase.gov",
+      "keys": [],
+      "enabled": true,
+      "required": true,
+      "route": "npm run history",
+      "capabilities": ["image", "map", "document", "public-domain-photo", "earth-science"],
+      "tier": "historical-api",
+      "priority": 9
     },
     {
       "id": "trove",

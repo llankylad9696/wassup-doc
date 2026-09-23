@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "nara": {
+    "body": {"hits": {"total": {"value": 2}, "hits": [
+      {"_id": "123", "_source": {"record": {"naId": "123", "title": "Hoover Dam construction photograph", "digitalObjects": [{"objectUrl": "https://example.test/nara/hoover.jpg", "objectType": "JPG"}], "useRestriction": {"status": "Unrestricted"}, "creatingOrganizationName": "National Archives"}}},
+      {"_id": "124", "_source": {"record": {"naId": "124", "title": "Restricted record", "digitalObjects": [{"objectUrl": "https://example.test/nara/restricted.jpg", "objectType": "JPG"}], "useRestriction": {"status": "Restricted - Possibly"}}}}
+    ]}}
+  },
+  "loc": {
+    "search": {"pagination": {"total": 1, "next": null}, "results": [{"id": "https://www.loc.gov/item/loc-1/", "title": "1906 San Francisco earthquake photograph", "image_url": ["https://tile.loc.gov/storage-services/service/pnp/abc/abc123.jpg"]}]},
+    "detail": {"title": "1906 San Francisco earthquake photograph", "rights_advisory": "http://rightsstatements.org/vocab/NoC-US/1.0/", "resources": [{"url": "https://tile.loc.gov/storage-services/service/pnp/abc/abc123.jpg"}]}
+  },
+  "dpla": {"count": 25, "start": 0, "limit": 25, "docs": [
+    {"id": "dpla-1", "object": "https://example.test/dpla/map-thumb.jpg", "isShownAt": "https://example.test/dpla/1", "sourceResource": {"title": ["Public domain map"], "type": "image", "rights": ["http://rightsstatements.org/vocab/NoC-US/1.0/"]}, "hasView": [{"@id": "https://example.test/dpla/map-full.jpg"}]},
+    {"id": "dpla-2", "object": "https://example.test/dpla/restricted-thumb.jpg", "isShownAt": "https://example.test/dpla/2", "sourceResource": {"title": ["Restricted photo"], "type": "image", "rights": ["http://rightsstatements.org/vocab/InC/1.0/"]}, "hasView": [{"@id": "https://example.test/dpla/restricted.jpg"}]},
+    {"id": "dpla-3", "object": "https://example.test/dpla/preview-only.jpg", "isShownAt": "https://example.test/dpla/3", "sourceResource": {"title": ["Preview-only public domain photo"], "type": "image", "rights": ["http://creativecommons.org/publicdomain/mark/1.0/"]}},
+    {"id": "dpla-4", "object": "https://example.test/dpla/iiif-thumb.jpg", "isShownAt": "https://example.test/dpla/4", "iiifManifest": {"items": [{"items": [{"items": [{"body": {"id": "https://example.test/iiif/service", "width": 2400, "height": 1600}}]}]}]}, "sourceResource": {"title": ["IIIF public domain photo"], "type": "image", "rights": ["http://creativecommons.org/publicdomain/mark/1.0/"]}}
+  ]},
+  "internet-archive": {
+    "search": {"response": {"numFound": 1, "docs": [{"identifier": "prelinger-hoover", "title": "Hoover Dam construction", "collection": ["prelinger", "publicdomain"], "mediatype": "movies", "licenseurl": null}]}},
+    "metadata": {"metadata": {"title": "Hoover Dam construction", "collection": ["prelinger"], "licenseurl": "https://creativecommons.org/publicdomain/mark/1.0/"}, "files": [{"name": "hoover.mp4", "format": "MPEG4", "length": "12"}, {"name": "__ia_thumb.jpg", "format": "Item Image"}]},
+    "error": {"error": {"message": "invalid Lucene query"}}
+  },
+  "noaa-photo": {"results": [{"id": "noaa-1", "title": "Deep sea submersible", "url": "https://oceanexplorer.noaa.gov/image/noaa-1", "image": "https://oceanexplorer.noaa.gov/images/noaa-1.jpg", "credit": "NOAA Ocean Exploration"}]},
+  "usgs": {"items": [{"id": "usgs-1", "title": "1906 San Francisco earthquake", "webLink": "https://www.sciencebase.gov/catalog/item/usgs-1", "files": [{"url": "https://www.usgs.gov/media/images/earthquake.jpg"}], "credits": "U.S. Geological Survey"}]},
+  "commons-agency": {
+    "search": {"query": {"searchinfo": {"totalhits": 1}, "search": [{"title": "File:NOAA submersible.jpg"}]}},
+    "info": {"query": {"pages": {"1": {"pageid": 1, "title": "File:NOAA submersible.jpg", "imageinfo": [{"url": "https://upload.wikimedia.org/noaa-submersible.jpg", "thumburl": "https://upload.wikimedia.org/thumb/noaa-submersible.jpg", "mime": "image/jpeg", "width": 1200, "height": 800, "descriptionurl": "https://commons.wikimedia.org/wiki/File:NOAA_submersible.jpg", "extmetadata": {"LicenseShortName": {"value": "PD-USGov-NOAA"}, "UsageTerms": {"value": "Public domain"}, "Artist": {"value": "NOAA"}}}]}}}}
+  }
+}

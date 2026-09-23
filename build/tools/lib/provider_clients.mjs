@@ -12,6 +12,7 @@ import {normalizeToken, DEFAULT_LANGUAGE} from "./lexical_normalization.mjs";
 import {dispatchSourceQuery, sourceQueryDescriptor} from "./source_query_contract.mjs";
 import {resolveDomainStrategy} from "./domain_strategy.mjs";
 import {searchNASA3D, searchPolyHaven, mapSmithsonianModel3d} from "./model3d_adapters.mjs";
+import {archivalProviderAdapters} from "./providers/archival_sources.mjs";
 
 const stripHtml = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const first = value => Array.isArray(value) ? value[0] : value;
@@ -1012,7 +1013,7 @@ function fixtureLicenceToken(asset) {
   });
 }
 
-const clients = {wikimedia, loc, europeana, smithsonian, "internet-archive":internetArchive, openverse, nara, dpla, trove, pexels, pixabay, unsplash, freesound, nasa, "nasa-3d":nasa3d, polyhaven, "logo-dev":logoDev, brandfetch, klipy, youtube, "fixture-local":fixtureLocal};
+const clients = {wikimedia, "commons-agency":archivalProviderAdapters["commons-agency"], loc:archivalProviderAdapters.loc, europeana, smithsonian, "internet-archive":archivalProviderAdapters["internet-archive"], openverse, nara:archivalProviderAdapters.nara, dpla:archivalProviderAdapters.dpla, "noaa-photo":archivalProviderAdapters["noaa-photo"], usgs:archivalProviderAdapters.usgs, trove, pexels, pixabay, unsplash, freesound, nasa, "nasa-3d":nasa3d, polyhaven, "logo-dev":logoDev, brandfetch, klipy, youtube, "fixture-local":fixtureLocal};
 
 // CORPUS FINGERPRINT (2026-08-07). Candidate reuse is keyed on the PLAN, so a cached batch survives
 // any change to what the providers can actually return. That was fine while every provider was a

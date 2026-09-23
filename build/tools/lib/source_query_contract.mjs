@@ -20,6 +20,7 @@ const contract = (queryKinds, operation, endpoint) => Object.freeze({
 // exception list.  Adding an adapter requires declaring its supported kind here.
 export const SOURCE_QUERY_CONTRACTS = Object.freeze({
   wikimedia: contract(["keyword"], "commons-search", "https://commons.wikimedia.org/w/api.php"),
+  "commons-agency": contract(["keyword"], "commons-agency-search", "https://commons.wikimedia.org/w/api.php"),
   loc: contract(["keyword"], "catalog-search", "https://www.loc.gov/{segment}/"),
   europeana: contract(["keyword"], "record-search", "https://api.europeana.eu/record/v2/search.json"),
   smithsonian: contract(["keyword"], "openaccess-search", "https://api.si.edu/openaccess/api/v1.0/search"),
@@ -27,6 +28,8 @@ export const SOURCE_QUERY_CONTRACTS = Object.freeze({
   openverse: contract(["keyword"], "media-search", "https://api.openverse.org/v1/{images|audio}/"),
   nara: contract(["keyword"], "records-search", "https://catalog.archives.gov/api/v2/records/search"),
   dpla: contract(["keyword"], "items-search", "https://api.dp.la/v2/items"),
+  "noaa-photo": contract(["keyword"], "photo-search", "https://www.photolib.noaa.gov/search"),
+  usgs: contract(["keyword"], "sciencebase-search", "https://www.sciencebase.gov/catalog/items"),
   trove: contract(["keyword"], "result-search", "https://api.trove.nla.gov.au/v3/result"),
   pexels: contract(["keyword"], "media-search", "https://api.pexels.com/v1/{search|videos/search}"),
   pixabay: contract(["keyword"], "media-search", "https://pixabay.com/api/{|videos/}"),

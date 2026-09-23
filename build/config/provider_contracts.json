@@ -68,6 +68,19 @@
       "directMedia": "imageinfo.url; imageinfo.thumburl is review-only",
       "rightsPolicy": "extmetadata license fields; only allow the registry license list after review"
     },
+    "commons-agency": {
+      "endpoint": "https://commons.wikimedia.org/w/api.php",
+      "officialDocs": [
+        "https://www.mediawiki.org/wiki/API:Search",
+        "https://www.mediawiki.org/wiki/API:Imageinfo"
+      ],
+      "auth": "keyless public API read with descriptive User-Agent",
+      "mediaTypes": ["image", "video", "map", "document", "agency-public-domain"],
+      "responseShape": "query.search[] filtered by PD-USGov agency template, then query.pages[].imageinfo[]",
+      "pagination": "continue.sroffset until bounded acquisition limit",
+      "directMedia": "imageinfo.url; descriptionurl is the Commons file page",
+      "rightsPolicy": "only agency public-domain template evidence is accepted; retain originating agency, Commons file page and license template; no blanket Commons assumption"
+    },
     "loc": {
       "endpoint": "https://www.loc.gov/{format}/?fo=json",
       "officialDocs": [
@@ -177,8 +190,8 @@
         "primary-source-photograph"
       ],
       "responseShape": "body.hits.hits[] or hits.hits[] with total",
-      "pagination": "limit/offset; default key allowance is 10,000 calls/month, so query families are batched deliberately and never retried unchanged",
-      "directMedia": "digitalObjects/objects URLs after live schema validation",
+      "pagination": "limit 25-50 with page/searchAfter semantics; up to 3 bounded pages; default key allowance is 10,000 calls/month, so query families are batched deliberately and never retried unchanged",
+      "directMedia": "digitalObjects/objects URLs after live schema validation; sourceIncludes requests only required fields",
       "rightsPolicy": "U.S. federal provenance is not automatic public-domain proof; review item restrictions, preserve source record, do not imply NARA endorsement, and include the required Catalog API attribution notice"
     },
     "dpla": {
@@ -194,8 +207,28 @@
       ],
       "responseShape": "docs[] + count/start/limit",
       "pagination": "page/page_size over count",
-      "directMedia": "hasView.isShownBy or object; isShownAt is provenance",
+      "directMedia": "hasView.@id/isShownBy full media, with media-bearing isShownAt fallback; object is thumbnail-only; isShownAt is source-page provenance",
       "rightsPolicy": "aggregated rights are review-required unless an allowed license is explicit"
+    },
+    "noaa-photo": {
+      "endpoint": "https://www.photolib.noaa.gov/search",
+      "officialDocs": ["https://www.photolib.noaa.gov/"],
+      "auth": "keyless public read; descriptive User-Agent",
+      "mediaTypes": ["image", "map", "document", "public-domain-photo"],
+      "responseShape": "search results/items[] with direct image URL",
+      "pagination": "page/items_per_page; bounded by acquisition limit",
+      "directMedia": "item image/original URL; retain record page separately",
+      "rightsPolicy": "NOAA/U.S. government imagery maps to public-domain; preserve item credit and reject contradictory third-party restrictions"
+    },
+    "usgs": {
+      "endpoint": "https://www.sciencebase.gov/catalog/items",
+      "officialDocs": ["https://www.sciencebase.gov/catalog/"],
+      "auth": "keyless public read; descriptive User-Agent",
+      "mediaTypes": ["image", "map", "document", "public-domain-photo", "earth-science"],
+      "responseShape": "ScienceBase catalog items[] with multimedia links",
+      "pagination": "max/offset-style bounded catalog search",
+      "directMedia": "item previewImage/image/files/onlineResources media URL",
+      "rightsPolicy": "USGS/U.S. government works map to public-domain; preserve credits and reject contradictory third-party restrictions"
     },
     "trove": {
       "endpoint": "https://api.trove.nla.gov.au/v3/result",

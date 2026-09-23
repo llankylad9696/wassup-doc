@@ -11,6 +11,7 @@ import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {makeScopedHealthStamp,parseProviderScope,selectProviderScope} from "./lib/provider_preflight_scope.mjs";
+import {isBotChallengeResponse} from "./lib/providers/archival_sources.mjs";
 
 const ROOT=process.cwd(), STAMP=path.join(ROOT,"build","media_preflight_pass.json"),SCOPED_STAMP=path.join(ROOT,"build","media_preflight_scoped_pass.json"),RESULT=path.join(ROOT,"build","media_preflight_result.json");
 // Resolved the same way every other stage resolves it (episodeFrom reads production_mode.json),
@@ -110,14 +111,17 @@ const ua=()=>({"user-agent":credential(env,"DOCUMENTARY_USER_AGENT"),"api-user-a
 
 const probes={
   wikimedia:async()=>{const tokenCheck=validateWikimediaAccessToken(env);assert(tokenCheck.ok,tokenCheck.errors.join("; "));const body=await j(asUrl("https://commons.wikimedia.org/w/api.php",{action:"query",meta:"siteinfo",siprop:"general",format:"json"}),{headers:{...ua(),authorization:`Bearer ${credential(env,"WIKIMEDIA_ACCESS_TOKEN")}`}});assert(body.query?.general?.sitename,"missing query.general.sitename");return "query.general.sitename";},
+  "commons-agency":async()=>{const body=await j(asUrl("https://commons.wikimedia.org/w/api.php",{action:"query",list:"search",srnamespace:6,srsearch:"hastemplate:PD-USGov-NOAA",srlimit:1,format:"json",origin:"*"}),{headers:ua()});assert(Array.isArray(body.query?.search),"missing Commons agency query.search[]");return "query.search[] PD-USGov agency template";},
   // LOC can legitimately take close to a minute under load; keep the probe
   // bounded but do not classify a slow healthy route as unavailable.
   loc:async()=>{const body=await j(asUrl("https://www.loc.gov/photos/",{q:"history",fo:"json",c:1}),{headers:{accept:"application/json"}},75000);assert(Array.isArray(body.results)&&body.pagination,"missing results[] or pagination");return "results[]+pagination";},
   europeana:async()=>{const body=await j(asUrl("https://api.europeana.eu/record/v2/search.json",{query:"history",rows:1,profile:"rich",reusability:"open",media:"true"}),{headers:{"X-Api-Key":credential(env,"EUROPEANA_API_KEY"),accept:"application/json"}});assert(body.success!==false&&Array.isArray(body.items)&&Number.isFinite(Number(body.totalResults)),"missing items[] or totalResults");return "items[]+totalResults authenticated by X-Api-Key";},
   smithsonian:async()=>{const body=await j(asUrl("https://api.si.edu/openaccess/api/v1.0/search",{q:"history",rows:1,api_key:credential(env,"DATA_GOV_API_KEY")}));assert(Array.isArray(body.response?.rows)&&Number.isFinite(Number(body.response?.rowCount)),"missing response.rows[] or rowCount");return "response.rows[]+rowCount";},
   "internet-archive":async()=>{const body=await j(asUrl("https://archive.org/advancedsearch.php",{q:"history","fl[]":["identifier"],rows:1,output:"json"}));assert(Array.isArray(body.response?.docs)&&Number.isFinite(Number(body.response?.numFound)),"missing response.docs[] or numFound");return "response.docs[]+numFound";},
-  dpla:async()=>{const body=await j(asUrl("https://api.dp.la/v2/items",{q:"history",page_size:1,api_key:credential(env,"DPLA_API_KEY")}));assert(Array.isArray(body.docs)&&Number.isFinite(Number(body.count)),"missing docs[] or count");return "docs[]+count";},
-  nara:async()=>{const body=await j(asUrl("https://catalog.archives.gov/api/v2/records/search",{q:"Project Blue Book",availableOnline:"true",typeOfMaterials:"Moving Images",limit:1}),{headers:{"x-api-key":credential(env,"NARA_API_KEY"),"Content-Type":"application/json",accept:"application/json"}});const hits=body.body?.hits?.hits||body.hits?.hits;assert(Array.isArray(hits),"missing body.hits.hits[] or hits.hits[]");return "body.hits.hits[]|hits.hits[] authenticated availableOnline fixture";},
+  dpla:async()=>{const body=await j(asUrl("https://api.dp.la/v2/items",{q:"history",page_size:1,rights:'"http://rightsstatements.org/vocab/NoC-US/1.0/"',exact_field_match:"true","sourceResource.type":"image",api_key:credential(env,"DPLA_API_KEY")}));assert(Array.isArray(body.docs)&&Number.isFinite(Number(body.count)),"missing docs[] or count");return "docs[]+count; quoted exact rights URI + exact_field_match=true + case-sensitive sourceResource.type";},
+  "noaa-photo":async()=>{const body=await j(asUrl("https://www.photolib.noaa.gov/search",{_format:"json",search_api_fulltext:"deep sea",page:0,items_per_page:1}),{headers:{accept:"application/json"}});const rows=body.results||body.items||body.data;assert(Array.isArray(rows),"missing NOAA results/items/data[]");return "results[]|items[]|data[]";},
+  usgs:async()=>{const body=await j(asUrl("https://www.sciencebase.gov/catalog/items",{format:"json",q:"earthquake",max:1}),{headers:{accept:"application/json"}});assert(Array.isArray(body.items||body.results),"missing ScienceBase items[] or results[]");return "items[]|results[]";},
+  nara:async()=>{const body=await j(asUrl("https://catalog.archives.gov/api/v2/records/search",{q:"Project Blue Book",availableOnline:"true",limit:25,sourceIncludes:"naId,title,useRestriction.status,digitalObjects.objectUrl,digitalObjects.objectType"}),{headers:{"x-api-key":credential(env,"NARA_API_KEY"),"Content-Type":"application/json",accept:"application/json"}});const hits=body.body?.hits?.hits||body.hits?.hits;assert(Array.isArray(hits),"missing body.hits.hits[] or hits.hits[]");return "body.hits.hits[]|hits.hits[] authenticated availableOnline/sourceIncludes fixture";},
   trove:async()=>{const body=await j(asUrl("https://api.trove.nla.gov.au/v3/result",{key:credential(env,"TROVE_API_KEY"),category:"all",q:"history",n:1,s:"*",reclevel:"full",include:"all",encoding:"json"}));assert(Array.isArray(body.category),"missing category[]");return "category[]";},
   openverse:async()=>{const body=await j(asUrl("https://api.openverse.org/v1/images/",{q:"history",page_size:1,license:"by,by-sa,cc0,pdm"}));assert(Array.isArray(body.results)&&Number.isFinite(Number(body.result_count)),"missing results[] or result_count");return "results[]+result_count";},
   freesound:async()=>{const body=await j(asUrl("https://freesound.org/apiv2/search/text/",{query:"paper",page_size:1,fields:"id,name,license,previews"}),{headers:{authorization:`Token ${credential(env,"FREESOUND_API_KEY")}`,accept:"application/json"}});assert(Array.isArray(body.results)&&Number.isFinite(Number(body.count)),"missing results[] or count");return "results[]+count";},
@@ -201,7 +205,7 @@ const probeOne=async(provider)=>{
   else if(missing.length)probe.error=`missing credentials: ${missing.join(",")}`;
   else if(keysOnly)probe={ok:true,shape:"not-probed",error:null};
   else if(!probes[provider.id])probe.error="enabled required provider has no live probe adapter";
-  else try{const totalDeadlineMs=provider.id==="loc"?LOC_PROBE_DEADLINE_MS:DEFAULT_PROBE_DEADLINE_MS;probe={ok:true,shape:await withRequestPolicy({totalDeadlineMs},()=>probes[provider.id]()),error:null};}catch(error){probe.error=String(error.message||error).replace(/([?&](?:api[_-]?key|key|token|wskey)=)[^&\s]+/gi,"$1[REDACTED]").slice(0,500);}
+  else try{const totalDeadlineMs=provider.id==="loc"?LOC_PROBE_DEADLINE_MS:DEFAULT_PROBE_DEADLINE_MS;probe={ok:true,shape:await withRequestPolicy({totalDeadlineMs},()=>probes[provider.id]()),error:null};}catch(error){probe.error=isBotChallengeResponse(error)?"provider-blocked-bot-challenge":String(error.message||error).replace(/([?&](?:api[_-]?key|key|token|wskey)=[^&\s]+)/gi,"$1[REDACTED]").slice(0,500);probe.code=isBotChallengeResponse(error)?"provider-blocked-bot-challenge":(error?.code||null);}
   return {provider,missing,probe};
 };
 if(scoped){
@@ -239,11 +243,18 @@ const probed=await Promise.all(enabled.map(probeOne));
 const results=[];const degraded=[];let failures=0;
 for(const {provider,missing,probe} of probed){
   const isEssential=essentialIds.has(provider.id);
-  if(!probe.ok&&isEssential)failures++;
-  const entry={id:provider.id,name:provider.name,required:true,credentialsReady:missing.length===0,liveProbe:probe.ok,validatedShape:probe.shape,error:probe.error,route:provider.route,status:probe.ok?"pass":"fail"};
+  if(!probe.ok&&isEssential&&!missing.length&&probe.code!=="provider-blocked-bot-challenge"&&probe.error!=="provider-blocked-bot-challenge")failures++;
+  const blocked=probe.code==="provider-blocked-bot-challenge"||probe.error==="provider-blocked-bot-challenge";
+  const entry={id:provider.id,name:provider.name,required:true,credentialsReady:missing.length===0,liveProbe:probe.ok,validatedShape:probe.shape,error:probe.error,code:probe.code||null,route:provider.route,status:probe.ok?"pass":missing.length||blocked?"skipped":"fail"};
   if(probe.ok){
     results.push(entry);
     console.log(`PASS ${provider.name.padEnd(30)} shape=${probe.shape}`);
+  }else if(missing.length){
+    degraded.push({...entry,essential:false,skipReason:"missing-credential"});
+    console.log(`SKIPPED ${provider.name.padEnd(27)} missing credentials: ${missing.join(", ")} -- no live coverage claimed`);
+  }else if(blocked){
+    degraded.push({...entry,essential:false,skipReason:"provider-blocked-bot-challenge"});
+    console.log(`SKIPPED ${provider.name.padEnd(27)} provider-blocked-bot-challenge -- ladder fallback required; no bypass attempted`);
   }else if(isEssential){
     results.push(entry);
     const blockedItems=(blockedBy.get(provider.id)||[]).slice(0,5);

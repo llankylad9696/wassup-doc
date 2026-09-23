@@ -34,6 +34,19 @@
         "follow continuation"
       ]
     },
+    "commons-agency": {
+      "status": "verified-public-read-adapter",
+      "docs": [
+        "https://www.mediawiki.org/wiki/API:Search",
+        "https://www.mediawiki.org/wiki/API:Imageinfo"
+      ],
+      "rules": [
+        "File namespace search constrained by PD-USGov agency template",
+        "resolve imageinfo URL and extmetadata",
+        "retain originating agency, Commons file page, and license template",
+        "public-domain evidence is item-specific; no blanket Commons assumption"
+      ]
+    },
     "loc": {
       "status": "verified",
       "docs": [
@@ -130,6 +143,16 @@
         "required non-endorsement attribution",
         "do not retry unchanged or bulk scrape"
       ]
+    },
+    "noaa-photo": {
+      "status": "verified-public-read-adapter",
+      "docs": ["https://www.photolib.noaa.gov/"],
+      "rules": ["keyless public search", "retain item record page and credit line", "U.S. government works map to public-domain unless contradictory third-party restrictions appear"]
+    },
+    "usgs": {
+      "status": "verified-public-read-adapter",
+      "docs": ["https://www.sciencebase.gov/catalog/"],
+      "rules": ["keyless ScienceBase catalog search", "resolve multimedia links before review", "retain USGS credit line and reject contradictory third-party restrictions"]
     },
     "trove": {
       "status": "documented-pending-key",
