@@ -34,6 +34,16 @@ function validateConfig(config) {
       throw new Error(`domain_strategy: strategy ${key} must declare researchMode and mediaPlanMode`);
     }
   }
+  const overlays = config.formatOverlays && typeof config.formatOverlays === "object" && !Array.isArray(config.formatOverlays) ? config.formatOverlays : {};
+  for (const [key, overlay] of Object.entries(overlays)) {
+    if (normalize(key) !== key || !overlay || typeof overlay !== "object" || Array.isArray(overlay)) {
+      throw new Error(`domain_strategy: format overlay ${JSON.stringify(key)} is malformed`);
+    }
+    if (overlay.id && normalize(overlay.id) !== key) throw new Error(`domain_strategy: format overlay ${key} declares mismatched id ${JSON.stringify(overlay.id)}`);
+    if (overlay.durationSec !== undefined && (!Array.isArray(overlay.durationSec) || overlay.durationSec.length !== 2 || overlay.durationSec.some(value => !(Number(value) > 0)))) {
+      throw new Error(`domain_strategy: format overlay ${key} durationSec must be [min,max]`);
+    }
+  }
   const aliases = config.aliases && typeof config.aliases === "object" && !Array.isArray(config.aliases) ? config.aliases : {};
   for (const [rawAlias, rawTarget] of Object.entries(aliases)) {
     const alias = normalize(rawAlias);
@@ -51,11 +61,34 @@ function validateConfig(config) {
   return {aliases, defaultId};
 }
 
-export function resolveDomainStrategy(root = process.cwd()) {
+function mergeLook(base, override) {
+  if (!override || typeof override !== "object" || Array.isArray(override)) return {...(base || {})};
+  const nested = ["palette", "typography", "canvas", "sonicIdentity"];
+  const result = {...(base || {}), ...override};
+  for (const key of nested) if (base?.[key] || override[key]) result[key] = {...(base?.[key] || {}), ...(override[key] || {})};
+  return result;
+}
+
+function mergeStrategy(strategy, overlay, overlayId) {
+  if (!overlay) return {...strategy, formatOverlay: null, formatOverlayId: null};
+  return {
+    ...strategy,
+    mediaPlan: {...(strategy.mediaPlan || {}), ...(overlay.mediaPlan || {})},
+    treatments: {
+      ...(strategy.treatments || {}), ...(overlay.treatments || {}),
+      pacing: {...(strategy.treatments?.pacing || {}), ...(overlay.treatments?.pacing || {})},
+    },
+    lookProfile: mergeLook(strategy.lookProfile, overlay.lookProfile),
+    formatOverlay: overlay,
+    formatOverlayId: overlayId,
+  };
+}
+
+export function resolveDomainStrategy(root = process.cwd(), options = {}) {
   const configFile = path.join(root, CONFIG_PATH);
   const profileFile = path.join(root, PROFILE_PATH);
   const config = readJson(configFile, CONFIG_PATH);
-  const profile = readJson(profileFile, PROFILE_PATH);
+  const profile = options.channelProfile || readJson(profileFile, PROFILE_PATH);
   const {aliases, defaultId} = validateConfig(config);
 
   const explicit = normalize(profile.domain_strategy);
@@ -78,8 +111,12 @@ export function resolveDomainStrategy(root = process.cwd()) {
     source = "defaultStrategy";
   }
 
-  const strategy = config.strategies[requested];
-  if (!strategy) throw new Error(`domain_strategy: resolved strategy ${JSON.stringify(requested)} is not registered`);
+  const baseStrategy = config.strategies[requested];
+  if (!baseStrategy) throw new Error(`domain_strategy: resolved strategy ${JSON.stringify(requested)} is not registered`);
+  const requestedOverlay = normalize(profile.format_overlay || profile.formatOverlay);
+  const overlay = requestedOverlay ? config.formatOverlays?.[requestedOverlay] : null;
+  if (requestedOverlay && !overlay) throw new Error(`domain_strategy: explicit format overlay ${JSON.stringify(profile.format_overlay || profile.formatOverlay)} is not registered`);
+  const strategy = mergeStrategy(baseStrategy, overlay, requestedOverlay || null);
 
   return {
     id: requested,
@@ -94,6 +131,9 @@ export function resolveDomainStrategy(root = process.cwd()) {
     sourcing: strategy.sourcing || {},
     review: strategy.review || {},
     evidenceClassVocabulary: strategy.evidenceClassVocabulary || {},
+    sourceLadder: strategy.sourcing?.sourceLadder || strategy.mediaPlan?.sourceLadder || [],
+    formatOverlay: strategy.formatOverlay || null,
+    formatOverlayId: strategy.formatOverlayId || null,
     description: strategy.description || "",
     profile: {
       primary_niche: profile.primary_niche || null,

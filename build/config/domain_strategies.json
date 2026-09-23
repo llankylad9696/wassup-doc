@@ -315,7 +315,180 @@
           "targetBandPct": null
         }
       }
+    },
+    "engineering-megaprojects": {
+      "id": "engineering-megaprojects",
+      "researchMode": "generic-web-v1",
+      "mediaPlanMode": "generic-v1",
+      "description": "Evidence-led engineering and megaproject explainers built around maps, satellite context, diagrams, scale, cost and archival construction records.",
+      "treatments": {
+        "enabledTreatments": ["still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "stat-callout", "comparison", "diagram", "tracked-annotation", "map-locator", "map-route", "map-choropleth", "globe-corridor", "object-3d", "atmosphere-overlay"],
+        "preference": ["map-route", "map-locator", "globe-corridor", "diagram", "object-3d", "chart", "stat-callout", "comparison", "tracked-annotation", "video", "still-motion", "evidence-card"],
+        "pacing": {"maxConsecutiveHeavy": 2, "maxHeavyPerMinute": 3}
+      },
+      "lookProfile": {
+        "brand": "Engineering Megaprojects",
+        "palette": {"ink": "#071A2B", "paper": "#E7F2F5", "signal": "#F2A900", "muted": "#6B8794", "danger": "#C64B3C", "safe": "#4E9B79"},
+        "typography": {"display": "IBM Plex Sans", "body": "Inter", "mono": "IBM Plex Mono", "title": "Barlow Condensed"},
+        "canvas": {"width": 1920, "height": 1080, "fps": 25, "aspect": "16:9"},
+        "grade": "industrial-blueprint-cool",
+        "grain": 0.02,
+        "vignette": false,
+        "textureOverlay": "blueprint-grid",
+        "transitionPalette": ["hard-cut", "blueprint-wipe", "technical-dissolve"],
+        "captionStyle": "technical-lower-third",
+        "aslTargetBand": [3.5, 5.5],
+        "sfxPalette": ["mechanical-hit", "blueprint-whoosh", "riser", "construction-ambience"],
+        "sonicIdentity": {"id": "driving-industrial", "descriptors": ["driving", "industrial", "focused", "low", "pulse"], "sfxCharacter": "driving-industrial", "density": "focused", "densityCap": 3, "intensity": 0.55, "preferredRoles": ["machinery-industrial", "city", "sub-bass-drone"]}
+      },
+      "sourcing": {
+        "queryStopwords": ["about", "after", "again", "against", "before", "between", "close", "context", "contextual", "during", "evidence", "footage", "from", "image", "images", "into", "more", "other", "photo", "photos", "scene", "shot", "shots", "stock", "that", "their", "these", "this", "those", "video", "videos", "visual", "with"],
+        "queryFiller": ["and", "the", "a", "an", "in", "on", "at", "for", "of", "to", "is", "are", "was", "were", "showing", "editorial", "still", "narration", "supporting"],
+        "sourceLadder": ["nara", "loc", "internet-archive", "wikimedia", "pexels", "pixabay"]
+      },
+      "review": {
+        "contextEvidenceRule": "Maps, satellite views, globes and diagrams may explain geography, mechanism or scale but may not impersonate the named project, construction phase or cost record.",
+        "namedEvidenceTerms": ["project", "plan", "contract", "report", "record", "cost", "budget", "map", "satellite", "diagram", "archive", "photograph", "source", "citation", "date"],
+        "treatmentRules": {"contextual": "review project identity, geography, mechanism and scale relationship", "evidence": "review agency/archive attribution, date, legibility and exact cost or measurement support"}
+      },
+      "evidenceClassVocabulary": {"productionClassTerms": ["evidence", "claim", "proof", "document", "plan", "contract", "report", "map", "chart", "source", "citation", "measurement"], "sourceTerms": ["source", "record", "report", "plan", "contract", "document", "citation", "archive"]},
+      "relevance": {"stopwords": ["close", "up", "shot", "shots", "view", "photo", "photos", "image", "images", "video", "videos", "background", "footage", "clip", "clips", "stock", "editorial", "context", "comparing", "detail", "details"]},
+      "mediaPlan": {"minShotSec": 3, "maxShotSec": 14, "preferredTiers": ["historical-api", "open-media-api", "stock-api"], "preferredProviders": ["nara", "loc", "internet-archive", "wikimedia", "pexels", "pixabay"]},
+      "metrics": {"evidenceShare": {"outputKey": "evidenceShareMix", "metricKey": "evidenceSharePct", "evidenceCountKey": "evidenceAssets", "displayLabel": "engineering record evidence", "productionClasses": ["source-document", "contextual-proof"], "targetBandPct": null}}
+    },
+    "earth-ocean-science": {
+      "id": "earth-ocean-science",
+      "researchMode": "generic-web-v1",
+      "mediaPlanMode": "generic-v1",
+      "description": "Deep-ocean, geology, prehistoric-Earth and climate documentaries grounded in agency, observatory and geological records with truthful 4K context.",
+      "treatments": {
+        "enabledTreatments": ["still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "stat-callout", "comparison", "diagram", "tracked-annotation", "map-locator", "map-route", "map-choropleth", "globe-corridor", "object-3d", "atmosphere-overlay"],
+        "preference": ["globe-corridor", "map-choropleth", "map-route", "diagram", "object-3d", "chart", "stat-callout", "comparison", "map-locator", "video", "still-motion", "evidence-card"],
+        "pacing": {"maxConsecutiveHeavy": 2, "maxHeavyPerMinute": 3}
+      },
+      "lookProfile": {
+        "brand": "Earth Ocean Science",
+        "palette": {"ink": "#031C27", "paper": "#DDF4F2", "signal": "#35D0C4", "muted": "#6C9EA4", "danger": "#D76B58", "safe": "#70C9A3"},
+        "typography": {"display": "Source Serif 4", "body": "Inter", "mono": "IBM Plex Mono", "title": "Source Serif 4"},
+        "canvas": {"width": 1920, "height": 1080, "fps": 25, "aspect": "16:9"},
+        "grade": "deep-teal-abyss",
+        "grain": 0.018,
+        "vignette": true,
+        "textureOverlay": "water-column-particles",
+        "transitionPalette": ["hard-cut", "abyss-dissolve", "current-whoosh"],
+        "captionStyle": "quiet-science-lower-third",
+        "aslTargetBand": [4, 6],
+        "sfxPalette": ["deep-impact", "subsea-whoosh", "riser", "water-column-ambience"],
+        "sonicIdentity": {"id": "deep-aqueous-spatial", "descriptors": ["deep", "aqueous", "spatial", "vast", "suspended"], "sfxCharacter": "deep-aqueous-spatial", "density": "sparse", "densityCap": 2, "intensity": 0.3, "preferredRoles": ["ocean-deep-sea", "sub-bass-drone", "arctic-ice"]}
+      },
+      "sourcing": {
+        "queryStopwords": ["about", "after", "again", "against", "before", "between", "close", "context", "contextual", "during", "evidence", "footage", "from", "image", "images", "into", "more", "other", "photo", "photos", "scene", "shot", "shots", "stock", "that", "their", "these", "this", "those", "video", "videos", "visual", "with"],
+        "queryFiller": ["and", "the", "a", "an", "in", "on", "at", "for", "of", "to", "is", "are", "was", "were", "showing", "editorial", "still", "narration", "supporting"],
+        "sourceLadder": ["noaa-photo", "usgs", "nasa", "wikimedia", "pexels", "pixabay"]
+      },
+      "review": {
+        "contextEvidenceRule": "Ocean, geology, climate and prehistoric-Earth context may explain a mechanism or environment but may not impersonate a named expedition, specimen, observation or measurement.",
+        "namedEvidenceTerms": ["expedition", "observatory", "mission", "specimen", "fossil", "core", "study", "paper", "report", "record", "map", "chart", "measurement", "source", "citation", "agency"],
+        "treatmentRules": {"contextual": "review scientific subject, environment and mechanism relationship", "evidence": "review agency attribution, date, instrument or specimen identity and readable measurement"}
+      },
+      "evidenceClassVocabulary": {"productionClassTerms": ["evidence", "claim", "proof", "document", "study", "paper", "specimen", "measurement", "source", "citation", "mission"], "sourceTerms": ["source", "record", "report", "paper", "study", "specimen", "measurement", "citation"]},
+      "relevance": {"stopwords": ["close", "up", "shot", "shots", "view", "photo", "photos", "image", "images", "video", "videos", "background", "footage", "clip", "clips", "stock", "editorial", "context", "comparing", "detail", "details"]},
+      "mediaPlan": {"minShotSec": 4, "maxShotSec": 18, "preferredTiers": ["open-media-api", "historical-api", "stock-api"], "preferredProviders": ["noaa-photo", "usgs", "nasa", "wikimedia", "pexels", "pixabay"]},
+      "metrics": {"evidenceShare": {"outputKey": "evidenceShareMix", "metricKey": "evidenceSharePct", "evidenceCountKey": "evidenceAssets", "displayLabel": "scientific agency evidence", "productionClasses": ["source-document", "contextual-proof"], "targetBandPct": null}}
+    },
+    "lost-local-history": {
+      "id": "lost-local-history",
+      "researchMode": "generic-web-v1",
+      "mediaPlanMode": "generic-v1",
+      "description": "Local and lost-history documentaries using maps, then-and-now comparisons, newspapers and attributable archival records to recover places and communities.",
+      "treatments": {
+        "enabledTreatments": ["still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "stat-callout", "comparison", "diagram", "tracked-annotation", "map-locator", "map-route", "map-choropleth", "atmosphere-overlay"],
+        "preference": ["map-locator", "map-route", "comparison", "diagram", "evidence-card", "video", "still-motion", "chart", "stat-callout"],
+        "pacing": {"maxConsecutiveHeavy": 2, "maxHeavyPerMinute": 3}
+      },
+      "lookProfile": {
+        "brand": "Lost Local History",
+        "palette": {"ink": "#241B16", "paper": "#F1E5D0", "signal": "#A86F3D", "muted": "#8A7868", "danger": "#8D4035", "safe": "#667454"},
+        "typography": {"display": "Cormorant Garamond", "body": "Source Sans 3", "mono": "IBM Plex Mono", "title": "Special Elite"},
+        "canvas": {"width": 1920, "height": 1080, "fps": 25, "aspect": "16:9"},
+        "grade": "sepia-archival-place",
+        "grain": 0.07,
+        "vignette": true,
+        "textureOverlay": "film-grain-paper",
+        "transitionPalette": ["hard-cut", "archival-dissolve", "paper-wipe"],
+        "captionStyle": "archival-source-strip",
+        "aslTargetBand": [3, 5],
+        "sfxPalette": ["paper-hit", "page-whoosh", "riser", "room-ambience"],
+        "sonicIdentity": {"id": "warm-analog-room", "descriptors": ["warm", "analog", "archival", "historical", "room"], "sfxCharacter": "warm-analog-room", "density": "sparse", "densityCap": 2, "intensity": 0.3, "preferredRoles": ["office-courtroom", "medieval-town", "cathedral-temple-air"]}
+      },
+      "sourcing": {
+        "queryStopwords": ["about", "after", "again", "against", "before", "between", "close", "context", "contextual", "during", "evidence", "footage", "from", "image", "images", "into", "more", "other", "photo", "photos", "scene", "shot", "shots", "stock", "that", "their", "these", "this", "those", "video", "videos", "visual", "with"],
+        "queryFiller": ["and", "the", "a", "an", "in", "on", "at", "for", "of", "to", "is", "are", "was", "were", "showing", "editorial", "still", "narration", "supporting"],
+        "sourceLadder": ["loc", "nara", "dpla", "internet-archive", "wikimedia"]
+      },
+      "review": {
+        "contextEvidenceRule": "Modern place views and generic streetscapes may establish geography or change but may not impersonate an undocumented historical moment or named place record.",
+        "namedEvidenceTerms": ["newspaper", "article", "photograph", "postcard", "map", "census", "directory", "record", "archive", "date", "place", "source", "citation"],
+        "treatmentRules": {"contextual": "review place identity, geography, period and then-and-now relationship", "evidence": "review newspaper/archive provenance, date, place identity and legibility"}
+      },
+      "evidenceClassVocabulary": {"productionClassTerms": ["evidence", "claim", "proof", "document", "newspaper", "photograph", "map", "archive", "record", "source", "citation"], "sourceTerms": ["source", "record", "newspaper", "article", "photograph", "map", "archive", "citation"]},
+      "relevance": {"stopwords": ["close", "up", "shot", "shots", "view", "photo", "photos", "image", "images", "video", "videos", "background", "footage", "clip", "clips", "stock", "editorial", "context", "comparing", "detail", "details"]},
+      "mediaPlan": {"minShotSec": 4, "maxShotSec": 16, "preferredTiers": ["historical-api", "open-media-api"], "preferredProviders": ["loc", "nara", "dpla", "internet-archive", "wikimedia"]},
+      "metrics": {"evidenceShare": {"outputKey": "evidenceShareMix", "metricKey": "evidenceSharePct", "evidenceCountKey": "evidenceAssets", "displayLabel": "local archive evidence", "productionClasses": ["source-document", "contextual-proof"], "targetBandPct": null}}
+    },
+    "military-engineering-history": {
+      "id": "military-engineering-history",
+      "researchMode": "generic-web-v1",
+      "mediaPlanMode": "generic-v1",
+      "description": "WWII and military-engineering history explainers centered on naval systems, logistics, fortifications, diagrams, archival film and attributable records.",
+      "treatments": {
+        "enabledTreatments": ["still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "stat-callout", "comparison", "diagram", "tracked-annotation", "map-locator", "map-route", "map-choropleth", "object-3d", "atmosphere-overlay"],
+        "preference": ["map-route", "diagram", "object-3d", "comparison", "chart", "stat-callout", "map-locator", "video", "still-motion", "evidence-card"],
+        "pacing": {"maxConsecutiveHeavy": 2, "maxHeavyPerMinute": 3}
+      },
+      "lookProfile": {
+        "brand": "Military Engineering History",
+        "palette": {"ink": "#111820", "paper": "#D9D6C7", "signal": "#B48A4A", "muted": "#788087", "danger": "#A7443C", "safe": "#6B8B70"},
+        "typography": {"display": "Roboto Condensed", "body": "Inter", "mono": "IBM Plex Mono", "title": "Roboto Slab"},
+        "canvas": {"width": 1920, "height": 1080, "fps": 25, "aspect": "16:9"},
+        "grade": "dark-low-archival-steel",
+        "grain": 0.045,
+        "vignette": true,
+        "textureOverlay": "steel-film-grain",
+        "transitionPalette": ["hard-cut", "map-fold", "dark-dissolve"],
+        "captionStyle": "military-source-strip",
+        "aslTargetBand": [3, 5],
+        "sfxPalette": ["low-impact", "mechanical-hit", "riser", "dark-room-tone"],
+        "sonicIdentity": {"id": "dark-low-tense", "descriptors": ["dark", "low", "tense", "sparse", "focused"], "sfxCharacter": "dark-low-tense", "density": "sparse", "densityCap": 2, "intensity": 0.42, "preferredRoles": ["sub-bass-drone", "machinery-industrial", "ocean-deep-sea"]}
+      },
+      "sourcing": {
+        "queryStopwords": ["about", "after", "again", "against", "before", "between", "close", "context", "contextual", "during", "evidence", "footage", "from", "image", "images", "into", "more", "other", "photo", "photos", "scene", "shot", "shots", "stock", "that", "their", "these", "this", "those", "video", "videos", "visual", "with"],
+        "queryFiller": ["and", "the", "a", "an", "in", "on", "at", "for", "of", "to", "is", "are", "was", "were", "showing", "editorial", "still", "narration", "supporting"],
+        "sourceLadder": ["nara", "internet-archive", "loc", "wikimedia"]
+      },
+      "review": {
+        "contextEvidenceRule": "Generic military, naval or industrial media may explain a mechanism but may not impersonate a named vessel, unit, battle, operation, date or loss.",
+        "namedEvidenceTerms": ["vessel", "ship", "unit", "operation", "battle", "plan", "blueprint", "report", "log", "film", "photograph", "archive", "date", "source", "citation"],
+        "treatmentRules": {"contextual": "review equipment, era, geography and mechanism relationship", "evidence": "review archival provenance, named entity, date, readable plan or film attribution"}
+      },
+      "evidenceClassVocabulary": {"productionClassTerms": ["evidence", "claim", "proof", "document", "plan", "blueprint", "report", "log", "film", "archive", "source", "citation"], "sourceTerms": ["source", "record", "report", "log", "plan", "blueprint", "film", "archive", "citation"]},
+      "relevance": {"stopwords": ["close", "up", "shot", "shots", "view", "photo", "photos", "image", "images", "video", "videos", "background", "footage", "clip", "clips", "stock", "editorial", "context", "comparing", "detail", "details"]},
+      "mediaPlan": {"minShotSec": 3, "maxShotSec": 14, "preferredTiers": ["historical-api", "open-media-api"], "preferredProviders": ["nara", "internet-archive", "loc", "wikimedia"]},
+      "metrics": {"evidenceShare": {"outputKey": "evidenceShareMix", "metricKey": "evidenceSharePct", "evidenceCountKey": "evidenceAssets", "displayLabel": "military archive evidence", "productionClasses": ["source-document", "contextual-proof"], "targetBandPct": null}}
     }
+  },
+  "formatOverlays": {
+    "ambient-longform": {
+      "id": "ambient-longform",
+      "durationSec": [3600, 10800],
+      "description": "A 60-180 minute long-form format overlay with slower visual rhythm, calm narration, chapter cards and continuous ambience.",
+      "mediaPlan": {"minShotSec": 8, "maxShotSec": 30, "bodyTargetSec": 12, "openingTargetSec": 10, "openingWindowSec": 45},
+      "treatments": {"preference": ["still-motion", "video", "map-locator", "map-route", "globe-corridor", "diagram", "evidence-card", "chart", "stat-callout"], "pacing": {"maxConsecutiveHeavy": 1, "maxHeavyPerMinute": 1}},
+      "lookProfile": {"aslTargetBand": [8, 12]},
+      "sound": {"sfxDensity": "low", "continuousAmbience": true, "narrationDensity": "calm", "chapterCards": true, "heavyTreatmentsPerMinute": 1}
+    }
+  },
+  "aliases": {
   },
   "aliases": {
     "grocery": "grocery-label-investigation",

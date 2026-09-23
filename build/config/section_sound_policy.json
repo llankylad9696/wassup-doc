@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "hysteresis": { "scoreMargin": 4, "minimumSectionSpanSec": 4, "noEvidenceFallbackRole": "setup-context", "highArousalThreshold": 7, "openingHookPrior": 12, "openingHookMaxSec": 45 },
   "controlledVocabulary": {
-    "descriptors": ["warm", "analog", "airy", "synthetic", "filtered", "bright", "clean", "dark", "low", "sparse", "focused", "tense", "driving", "suspended", "somber", "vast", "soft", "restrained", "historical", "archival", "room", "spatial", "orchestral", "piano", "strings", "pads", "pulse", "percussion", "impact", "riser", "resolve"],
+    "descriptors": ["warm", "analog", "airy", "synthetic", "filtered", "bright", "clean", "dark", "low", "sparse", "focused", "tense", "driving", "industrial", "deep", "aqueous", "suspended", "somber", "vast", "soft", "restrained", "historical", "archival", "room", "spatial", "orchestral", "piano", "strings", "pads", "pulse", "percussion", "impact", "riser", "resolve"],
     "instrumentation": ["felt piano", "soft strings", "low strings", "warm strings", "sparse piano", "airy pads", "filtered synth", "soft pulse", "tense pulse", "driving low percussion", "low percussion", "muted bass", "soft mallets", "room tone", "impact texture", "riser texture", "warm analog pad", "orchestral swell"]
   },
   "identities": {
@@ -10,7 +10,11 @@
     "warm-archival-room": { "aliases": ["history-documentary", "historical", "history", "biography"], "descriptors": ["warm", "analog", "historical", "archival"], "instrumentationModifiers": ["warm strings", "warm analog pad"], "sfxCharacter": "warm-archival", "densityMultiplier": 0.85 },
     "airy-filtered-synthetic": { "aliases": ["space-explainer", "space", "science-tech", "science_tech", "technology"], "descriptors": ["airy", "synthetic", "filtered", "spatial", "vast"], "instrumentationModifiers": ["airy pads", "filtered synth"], "sfxCharacter": "filtered-spatial", "densityMultiplier": 0.8 },
     "clean-bright-retail": { "aliases": ["grocery", "consumer", "consumer-investigation", "consumer_investigation", "retail"], "descriptors": ["clean", "bright", "focused", "restrained"], "instrumentationModifiers": ["soft pulse", "soft mallets"], "sfxCharacter": "clean-bright-consumer", "densityMultiplier": 0.9 },
-    "dark-low-mystery": { "aliases": ["true-crime", "true_crime", "mystery", "mystery-unsolved", "mystery_unsolved"], "descriptors": ["dark", "low", "tense", "sparse"], "instrumentationModifiers": ["muted bass", "low strings"], "sfxCharacter": "dark-low", "densityMultiplier": 0.75 }
+    "dark-low-mystery": { "aliases": ["true-crime", "true_crime", "mystery", "mystery-unsolved", "mystery_unsolved"], "descriptors": ["dark", "low", "tense", "sparse"], "instrumentationModifiers": ["muted bass", "low strings"], "sfxCharacter": "dark-low", "densityMultiplier": 0.75 },
+    "driving-industrial": { "aliases": ["engineering-megaprojects", "industrial", "megaproject"], "descriptors": ["driving", "focused", "low", "pulse"], "instrumentationModifiers": ["driving low percussion", "muted bass"], "sfxCharacter": "driving-industrial", "densityMultiplier": 1 },
+    "deep-aqueous-spatial": { "aliases": ["earth-ocean-science", "deep-ocean", "earth-science"], "descriptors": ["spatial", "vast", "suspended", "soft"], "instrumentationModifiers": ["airy pads", "low strings"], "sfxCharacter": "deep-aqueous-spatial", "densityMultiplier": 0.75 },
+    "warm-analog-room": { "aliases": ["lost-local-history", "local-history", "warm-analog"], "descriptors": ["warm", "analog", "archival", "historical", "room"], "instrumentationModifiers": ["warm strings", "warm analog pad"], "sfxCharacter": "warm-analog-room", "densityMultiplier": 0.85 },
+    "dark-low-tense": { "aliases": ["military-engineering-history", "military-history", "dark-tense"], "descriptors": ["dark", "low", "tense", "sparse", "focused"], "instrumentationModifiers": ["muted bass", "low strings"], "sfxCharacter": "dark-low-tense", "densityMultiplier": 0.75 }
   },
   "roleProfiles": {
     "hook": { "valence": 4, "arousal": 7, "tempoBpm": { "min": 90, "target": 100, "max": 110 }, "intensity": { "start": 6, "peak": 7, "end": 5 }, "instrumentation": ["tense pulse", "muted bass"], "narrativeFunction": "Open a question with immediate focused momentum.", "transitionIn": "cold open", "transitionOut": "riser into first reveal", "sfxDensityFactor": 0.8, "ambienceGain": 0.65 },

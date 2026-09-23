@@ -8,6 +8,7 @@ test_llm_cost
 test_maintenance_daily
 test_model3d_adapters
 test_music_plan
+test_niche_presets
 test_object_3d
 test_provider_contracts
 test_sfx_kit

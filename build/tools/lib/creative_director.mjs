@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { resolveDomainStrategy } from "./domain_strategy.mjs";
 
 const json = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 const sha256File = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -182,9 +183,17 @@ export function resolveLookProfile(root = process.cwd(), channelProfile = null) 
   const aliases = strategies.aliases || {};
   const requested = normalizeAliasToken(profile.domain_strategy || profile.niche_id || strategies.defaultStrategy || "generic");
   const strategyId = aliases[requested] || requested;
-  const strategy = strategies.strategies?.[strategyId];
-  if (!strategy) throw new Error(`creative-director: no domain strategy ${strategyId} for look profile`);
-  const look = profile.lookProfile || profile.look || strategy.lookProfile;
+  const domain = resolveDomainStrategy(root, { channelProfile: profile });
+  const baseLook = profile.lookProfile || profile.look || domain.lookProfile;
+  const overlayLook = domain.formatOverlay?.lookProfile;
+  const look = {
+    ...baseLook,
+    ...(overlayLook || {}),
+    ...(baseLook?.palette || overlayLook?.palette ? { palette: { ...(baseLook?.palette || {}), ...(overlayLook?.palette || {}) } } : {}),
+    ...(baseLook?.typography || overlayLook?.typography ? { typography: { ...(baseLook?.typography || {}), ...(overlayLook?.typography || {}) } } : {}),
+    ...(baseLook?.canvas || overlayLook?.canvas ? { canvas: { ...(baseLook?.canvas || {}), ...(overlayLook?.canvas || {}) } } : {}),
+    ...(baseLook?.sonicIdentity || overlayLook?.sonicIdentity ? { sonicIdentity: { ...(baseLook?.sonicIdentity || {}), ...(overlayLook?.sonicIdentity || {}) } } : {}),
+  };
   if (!look || typeof look !== "object") throw new Error(`creative-director: domain strategy ${strategyId} has no lookProfile`);
   const canvas = look.canvas || {};
   for (const key of ["width", "height", "fps"]) if (!(Number(canvas[key]) > 0)) throw new Error(`creative-director: lookProfile.canvas.${key} must be positive`);
@@ -203,7 +212,8 @@ export function resolveLookProfile(root = process.cwd(), channelProfile = null) 
     textureOverlay: String(look.textureOverlay), transitionPalette: [...look.transitionPalette],
     captionStyle: String(look.captionStyle), aslTargetBand: [Number(look.aslTargetBand[0]), Number(look.aslTargetBand[1])],
     sfxPalette: Array.isArray(look.sfxPalette) ? [...look.sfxPalette] : [],
-    source: `domain_strategies.${strategyId}.lookProfile`,
+    sonicIdentity: look.sonicIdentity && typeof look.sonicIdentity === "object" ? { ...look.sonicIdentity, descriptors: Array.isArray(look.sonicIdentity.descriptors) ? [...look.sonicIdentity.descriptors] : [] } : null,
+    source: `domain_strategies.${strategyId}.lookProfile${domain.formatOverlayId ? `+formatOverlays.${domain.formatOverlayId}.lookProfile` : ""}`,
   };
 }
 
@@ -223,6 +233,7 @@ export function resolveCreativeContract(root = process.cwd(), options = {}) {
 
   const entries = normalizeMix(root, channelProfile, registry);
   const look = resolveLookProfile(root, channelProfile);
+  const domain = resolveDomainStrategy(root, { channelProfile });
   const dominant = [...entries].sort((a, b) => b.weight - a.weight || a.id.localeCompare(b.id))[0];
   const excerptPolicyFile = path.join(root, "build", "config", "credited_excerpt_policy.json");
   const excerptPolicy = fs.existsSync(excerptPolicyFile) ? json(excerptPolicyFile) : null;
@@ -240,6 +251,13 @@ export function resolveCreativeContract(root = process.cwd(), options = {}) {
       audience: channelProfile.audience || null,
       editorial: channelProfile.editorial || null,
     },
+    formatOverlay: domain.formatOverlay ? {
+      id: domain.formatOverlayId,
+      durationSec: domain.formatOverlay.durationSec || null,
+      chapterCards: domain.formatOverlay.chapterCards || null,
+      sound: domain.formatOverlay.sound || null,
+      pacing: domain.formatOverlay.pacing || null,
+    } : null,
     look,
     profiles: {
       dominant: dominant.id,

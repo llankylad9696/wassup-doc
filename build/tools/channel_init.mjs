@@ -100,6 +100,15 @@ function canonicalDomain(engineRoot, requested) {
   return { id: canonical, strategy: config.strategies[canonical] };
 }
 
+function canonicalFormat(engineRoot, requested) {
+  const config = readJson(path.join(engineRoot, "build", "config", "domain_strategies.json"), "domain strategies");
+  const normalized = text(requested).toLowerCase();
+  if (!normalized) return { id: null, overlay: null };
+  const overlay = config.formatOverlays?.[normalized];
+  if (!overlay) throw new Error(`unknown format overlay ${JSON.stringify(requested)}; registered overlays: ${Object.keys(config.formatOverlays || {}).sort().join(", ")}`);
+  return { id: normalized, overlay };
+}
+
 function styleMix(domainId) {
   if (domainId === "space-explainer") return { science_tech: 0.7, documentary: 0.3 };
   if (domainId === "landmark-history") return { documentary: 1 };
@@ -107,7 +116,7 @@ function styleMix(domainId) {
   return { documentary: 1 };
 }
 
-function channelProfile({ slug, name, domainId, strategy }) {
+function channelProfile({ slug, name, domainId, strategy, formatOverlayId = null }) {
   const look = strategy.lookProfile;
   if (!look || typeof look !== "object") throw new Error(`domain strategy ${domainId} has no complete lookProfile`);
   return {
@@ -116,8 +125,9 @@ function channelProfile({ slug, name, domainId, strategy }) {
     primary_niche: strategy.description || domainId,
     niche_id: domainId,
     domain_strategy: domainId,
-    format: `${name} evidence-led explainer`,
+    format: `${name}${formatOverlayId ? ` ${formatOverlayId}` : ""} evidence-led explainer`,
     format_id: Object.keys(styleMix(domainId))[0],
+    format_overlay: formatOverlayId,
     profile_mix: styleMix(domainId),
     lookProfile: { ...look, brand: name },
     audience: { age_range: "to be selected", knowledge_level: "to be selected", region: "to be selected", language: "en-US", reading_speed: "medium", visual_sensitivity: "to be selected" },
@@ -127,15 +137,15 @@ function channelProfile({ slug, name, domainId, strategy }) {
   };
 }
 
-function writeChannelOwnedFiles(root, { slug, name, domainId, strategy, engineRoot }) {
-  const profile = channelProfile({ slug, name, domainId, strategy });
+function writeChannelOwnedFiles(root, { slug, name, domainId, strategy, formatOverlayId, engineRoot }) {
+  const profile = channelProfile({ slug, name, domainId, strategy, formatOverlayId });
   writeJsonAtomic(path.join(root, "build", "intelligence", "channel_profile.json"), profile);
   writeJsonAtomic(path.join(root, "build", "config", "narration_profile.json"), {
     schemaVersion: 1, status: "unlocked", voiceId: null, voiceName: null, language: "en-US",
     source: "channel bootstrap", notes: "Select and independently lock the channel voice before production.",
   });
   writeJsonAtomic(path.join(root, "build", "channel_project.json"), {
-    schemaVersion: 1, slug, name, domainStrategy: domainId, engineRoot: path.resolve(engineRoot),
+    schemaVersion: 1, slug, name, domainStrategy: domainId, formatOverlay: formatOverlayId, engineRoot: path.resolve(engineRoot),
     envFile: path.join(path.resolve(engineRoot), ".env"), envPolicy: "read-through-no-copy",
   });
   writeText(path.join(root, "production", "CHANNEL_PROFILE.md"), `# ${name}\n\n- Name: ${name}\n- Primary audience: to be selected\n- Domain strategy: ${domainId}\n- Bootstrap status: evidence and voice selection required\n`);
@@ -200,6 +210,7 @@ function main() {
   const name = requireValue("--name");
   const requestedDomain = requireValue("--domain");
   const domain = canonicalDomain(engineRoot, requestedDomain);
+  const format = canonicalFormat(engineRoot, value("--format"));
   const sourceBranch = text(value("--from-branch")) || "codex/astra";
   const sourceHead = resolveBranch(engineRoot, sourceBranch);
   const parent = path.dirname(engineRoot);
@@ -213,9 +224,9 @@ function main() {
   git(engineRoot, ["worktree", "add", "-b", branch, target, sourceBranch]);
   try {
     clearCopiedState(target);
-    writeChannelOwnedFiles(target, { slug, name, domainId: domain.id, strategy: domain.strategy, engineRoot });
+    writeChannelOwnedFiles(target, { slug, name, domainId: domain.id, strategy: domain.strategy, formatOverlayId: format.id, engineRoot });
     const record = {
-      slug, name, branch, root: target, engineBranch: sourceBranch, domainStrategy: domain.id, engineRoot: path.resolve(engineRoot), sourceHead,
+      slug, name, branch, root: target, engineBranch: sourceBranch, domainStrategy: domain.id, formatOverlay: format.id, engineRoot: path.resolve(engineRoot), sourceHead,
       channelHead: gitHead(target), registeredAt: new Date().toISOString(), bootstrapStatus: "awaiting-channel-commit", envPolicy: "read-through-no-copy",
     };
     const next = { ...registry, engine: { root: path.resolve(engineRoot), branch: gitBranch(engineRoot), head: gitHead(engineRoot) }, channels: { ...registry.channels, [slug]: record } };
