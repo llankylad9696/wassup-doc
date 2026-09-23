@@ -80,3 +80,6 @@ build/_review_*
 # Generated provider-free S15-S30 qualification evidence; source mutation checks
 # must ignore this runtime-only report while preserving all other untracked paths.
 build/runtime/acceptance/
+
+# engine pipeline run reports (local, regenerable)
+.tmp/engine_runs/
