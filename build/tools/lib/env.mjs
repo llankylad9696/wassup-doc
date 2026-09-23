@@ -6,10 +6,28 @@ import path from "node:path";
 const isQuoted = (value) =>
   value.length >= 2 && ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")));
 
+export function resolveEnvFile(root = process.cwd()) {
+  const local = path.join(root, ".env");
+  if (fs.existsSync(local)) return local;
+  const configured = String(process.env.ENGINE_ENV_FILE || "").trim();
+  if (configured) return path.resolve(configured);
+  const pointerFile = path.join(root, "build", "channel_project.json");
+  if (fs.existsSync(pointerFile)) {
+    try {
+      const pointer = JSON.parse(fs.readFileSync(pointerFile, "utf8"));
+      if (pointer?.schemaVersion === 1 && typeof pointer.envFile === "string" && pointer.envFile.trim()) return path.resolve(pointer.envFile);
+    } catch {
+      // A malformed optional pointer is treated as no inherited environment; callers still get a
+      // deterministic empty object rather than accidentally reading a guessed secret file.
+    }
+  }
+  return null;
+}
+
 export function loadEnv(root = process.cwd()) {
   const values = {};
-  const file = path.join(root, ".env");
-  if (!fs.existsSync(file)) return values;
+  const file = resolveEnvFile(root);
+  if (!file || !fs.existsSync(file)) return values;
   const rawLines = fs.readFileSync(file, "utf8").split(/\r?\n/);
   // Join continuation lines for a value that opens a quote but does not close it on the same
   // line (e.g. a multi-line PEM PRIVATE_KEY="-----BEGIN...\n...\n-----END...-----"), so such

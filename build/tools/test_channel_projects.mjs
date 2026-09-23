@@ -1,0 +1,129 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { resolveProjectIdentity } from "../../engine/runtime/engine_pipeline.mjs";
+import { resolveLookProfile } from "./lib/creative_director.mjs";
+import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
+import { loadEnv } from "./lib/env.mjs";
+import { runDaily } from "./maintenance_daily.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const INIT = path.join(ROOT, "build", "tools", "channel_init.mjs");
+const STATUS = path.join(ROOT, "build", "tools", "channel_status.mjs");
+const SYNC = path.join(ROOT, "build", "tools", "channel_sync.mjs");
+
+function run(cwd, executable, args, { env = process.env } = {}) {
+  const result = spawnSync(executable, args, { cwd, env, encoding: "utf8", shell: false, windowsHide: true });
+  if (result.error || result.status !== 0) throw new Error(`${path.basename(executable)} ${args.join(" ")} failed: ${result.stderr || result.stdout || result.error?.message || result.status}`);
+  return String(result.stdout || "").trim();
+}
+
+function git(cwd, args) { return run(cwd, "git", args); }
+function write(file, content) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, content, "utf8"); }
+function writeJson(file, value) { write(file, `${JSON.stringify(value, null, 2)}\n`); }
+function copy(source, target) { fs.mkdirSync(path.dirname(target), { recursive: true }); fs.copyFileSync(source, target); }
+
+function fixtureRepo() {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), "channel-projects-"));
+  const root = path.join(parent, "engine");
+  fs.mkdirSync(root, { recursive: true });
+  run(root, "git", ["init", "--initial-branch", "codex/astra"]);
+  run(root, "git", ["config", "user.email", "channel-test@example.invalid"]);
+  run(root, "git", ["config", "user.name", "Channel test"]);
+  copy(path.join(ROOT, "build", "config", "domain_strategies.json"), path.join(root, "build", "config", "domain_strategies.json"));
+  copy(path.join(ROOT, "build", "config", "style_profile_registry.json"), path.join(root, "build", "config", "style_profile_registry.json"));
+  copy(path.join(ROOT, "build", "config", "disk_budget.json"), path.join(root, "build", "config", "disk_budget.json"));
+  for (const file of fs.readdirSync(path.join(ROOT, "build", "style_profiles"))) copy(path.join(ROOT, "build", "style_profiles", file), path.join(root, "build", "style_profiles", file));
+  write(path.join(root, ".env"), "TEST_CHANNEL_KEY=secret-fixture\n");
+  write(path.join(root, "build", "runtime", "build_delegation.json"), JSON.stringify({ schemaVersion: 1, fixture: true }) + "\n");
+  write(path.join(root, "build", "intelligence", "channel_profile.json"), JSON.stringify({ channel_id: "grocery-verdict", domain_strategy: "grocery-label-investigation", niche_id: "grocery-label-investigation", profile_mix: { consumer_investigation: 1 }, audience: { age_range: "30-65", language: "en-US" }, editorial: {}, confidence: 1, evidence: ["fixture"] }) + "\n");
+  write(path.join(root, "production", "inbox", "README.md"), "fixture inbox\n");
+  write(path.join(root, "production", "NEXT_STEP.md"), "Grocery Verdict legacy recovery\n");
+  write(path.join(root, "research", "COMPETITOR_AUDIT.md"), "Grocery Verdict legacy competitor notes\n");
+  write(path.join(root, "research", "VIDIQ_SNAPSHOT.md"), "Grocery Verdict legacy snapshot\n");
+  git(root, ["add", "."]);
+  git(root, ["commit", "-m", "fixture engine baseline"]);
+  return { parent, root };
+}
+
+const fixture = fixtureRepo();
+try {
+  const channelDir = path.join(fixture.parent, "channels", "space-explainer");
+  const init = JSON.parse(run(ROOT, process.execPath, [INIT, "--engine-root", fixture.root, "--channel", "space-explainer", "--name", "Space Explainer", "--domain", "space-explainer", "--dir", channelDir, "--from-branch", "codex/astra"]));
+  assert.equal(init.status, "created");
+  assert.equal(init.branch, "channel/space-explainer");
+  assert.equal(init.domainStrategy, "space-explainer");
+  assert.equal(fs.existsSync(path.join(channelDir, ".env")), false, "channel must not copy .env");
+  assert.equal(fs.existsSync(path.join(channelDir, "build", "runtime", "build_delegation.json")), true, "tracked engine control evidence must survive bootstrap");
+
+  assert.equal(resolveProjectIdentity(channelDir), "space-explainer");
+  const domain = resolveDomainStrategy(channelDir);
+  const look = resolveLookProfile(channelDir);
+  const groceryDomain = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "domain_strategies.json"), "utf8")).strategies["grocery-label-investigation"];
+  assert.equal(domain.id, "space-explainer");
+  assert.notEqual(domain.id, "grocery-label-investigation");
+  assert.notEqual(look.brand, groceryDomain.lookProfile.brand);
+  assert.notEqual(look.grade, groceryDomain.lookProfile.grade);
+  assert.equal(look.canvas.width, 1920);
+
+  const profile = JSON.parse(fs.readFileSync(path.join(channelDir, "build", "intelligence", "channel_profile.json"), "utf8"));
+  assert.equal(profile.channel_id, "space-explainer");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(channelDir, "build", "config", "narration_profile.json"), "utf8")).status, "unlocked");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(channelDir, "build", "episode_cursor.json"), "utf8")).episode, null);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(channelDir, "build", "stage_journal.json"), "utf8")).episode, null);
+  for (const relative of ["production/NEXT_STEP.md", "research/README.md"]) {
+    const text = fs.readFileSync(path.join(channelDir, relative), "utf8");
+    assert.doesNotMatch(text, /Grocery Verdict|legacy/i, `${relative} must not carry prior channel lineage`);
+  }
+  for (const relative of ["research/COMPETITOR_AUDIT.md", "research/VIDIQ_SNAPSHOT.md"]) {
+    assert.equal(fs.existsSync(path.join(channelDir, relative)), false, `${relative} must not carry prior competitor snapshot`);
+  }
+  assert.deepEqual(fs.readdirSync(path.join(channelDir, "production", "jobs")), []);
+  assert.equal(fs.readdirSync(path.join(channelDir, "scripts")).some(name => /^EP\d+$/i.test(name)), false, "episode script directories must start empty");
+  assert.equal(loadEnv(channelDir).TEST_CHANNEL_KEY, "secret-fixture");
+  assert.equal(fs.existsSync(path.join(channelDir, ".env")), false, "env resolver must read through the parent pointer");
+  const diskReport = JSON.parse(run(channelDir, process.execPath, [path.join(ROOT, "build", "tools", "disk_evict.mjs"), "--dry-run", "--json"]));
+  assert.equal(path.resolve(diskReport.root), path.resolve(channelDir), "disk budget must scope to the channel cwd");
+  writeJson(path.join(channelDir, "build", "config", "llm_routing.json"), { schemaVersion: 1, tasks: {} });
+  const maintenance = await runDaily({
+    root: channelDir,
+    now: new Date("2026-09-23T04:00:00Z"),
+    refresh: async () => ({ schemaVersion: 1, checkedAt: "2026-09-23T04:00:00.000Z", providers: {} }),
+    routeInspector: async () => ({ schemaVersion: 1, health: [], findings: [], changes: [] }),
+    dependencyCollector: () => ({ schemaVersion: 1, failures: [], upgradeProposals: [], npmAuditProduction: { metadata: { vulnerabilities: { high: 0 } } } }),
+  });
+  assert.equal(maintenance.status, "PASS");
+  assert.equal(fs.existsSync(path.join(channelDir, "build", "runtime", "maintenance", "daily_report.json")), true, "daily maintenance must write inside the channel project");
+
+  const registry = JSON.parse(fs.readFileSync(path.join(fixture.parent, "channels", "registry.json"), "utf8"));
+  assert.equal(registry.channels["space-explainer"].root, channelDir);
+  assert.equal(registry.channels["space-explainer"].envPolicy, "read-through-no-copy");
+
+  const initialStatus = JSON.parse(run(ROOT, process.execPath, [STATUS, "--engine-root", fixture.root, "--json"]));
+  assert.equal(initialStatus.channels[0].clean, false, "uncommitted bootstrap must be visible to status");
+  git(channelDir, ["add", "."]);
+  git(channelDir, ["commit", "-m", "bootstrap space explainer channel"]);
+  const cleanStatus = JSON.parse(run(ROOT, process.execPath, [STATUS, "--engine-root", fixture.root, "--json"]));
+  assert.equal(cleanStatus.channels[0].clean, true);
+  assert.equal(cleanStatus.channels[0].pendingEngineUpdates, 0);
+
+  write(path.join(fixture.root, "engine-shared-change.txt"), "engine update\n");
+  git(fixture.root, ["add", "engine-shared-change.txt"]);
+  git(fixture.root, ["commit", "-m", "engine update"]);
+  const sync = JSON.parse(run(ROOT, process.execPath, [SYNC, "--engine-root", fixture.root, "--channel", "space-explainer", "--from-branch", "codex/astra", "--json"]));
+  assert.equal(sync.status, "synced-merge");
+  assert.equal(fs.readFileSync(path.join(channelDir, "engine-shared-change.txt"), "utf8").replaceAll("\r\n", "\n"), "engine update\n");
+  assert.equal(git(channelDir, ["log", "-1", "--pretty=%P"]).split(/\s+/).length, 2, "sync should create a merge commit for a divergent channel branch");
+  const finalStatus = JSON.parse(run(ROOT, process.execPath, [STATUS, "--engine-root", fixture.root, "--json"]));
+  assert.equal(finalStatus.channels[0].pendingEngineUpdates, 0);
+  assert.equal(finalStatus.channels[0].clean, true);
+  assert.equal(finalStatus.channels[0].episode.status, "idle");
+
+  console.log("test_channel_projects: PASS (bootstrap isolation, env pointer, registry, merge sync, and status)");
+} finally {
+  fs.rmSync(fixture.parent, { recursive: true, force: true });
+}

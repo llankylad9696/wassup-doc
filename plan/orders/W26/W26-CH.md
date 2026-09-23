@@ -1,0 +1,22 @@
+# Work order W26-CH — one-command channel/project bootstrap (project to project, channel to channel)
+
+Director: Claude Opus 5.5 (Build-1 architect, opus-fallback). Worker: you (via Codex). Repo: C:\Users\munya\Desktop\TQP hyper\Wassup Doc, branch codex/astra. Today is 2026-09-23.
+
+## Authorization
+Authorized and recorded active in .codex/control-packet.json (work_orders id "W26-CH", exact_head 4cea5f9f9b47f68cf87076da9766edc79625680c). Continuity satisfied - proceed; HEAD may advance while you work (concurrent integration) — expected. Gate drift does not block you. Do NOT run `npm run resume`, cursor refresh, autopilot, npm stage scripts, real episode renders, or anything writing real episode/runtime state of THIS repo. No git commits/pushes in this repo (read-only git + `git worktree add/remove` inside your temp test dirs only). No network, no installs.
+Concurrent lanes — do NOT edit: W24-A (package.json/lock, gen.mjs, render_chapter.mjs, build/treatments/*, treatment configs, fixture render tools, .agents/skills), W23-SND2 (audio files), W25-TRK (tracking files). If you need a package script or gate-tier entry, give the exact patch in your final message.
+
+## Goal
+The user runs several YouTube channels/projects. Starting a new one must be a single command that produces an isolated, fully working project for that channel, sharing the engine code and API keys but never sharing episode state, channel brand/voice, SFX kit or outputs — and engine upgrades must flow to every channel project.
+
+## Task
+1. Find every channel-/project-specific input the engine reads today: build/intelligence/channel_profile.json (resolveProjectIdentity in engine/runtime/engine_pipeline.mjs), domain strategy selection (build/config/domain_strategies.json), look/brand (creative_director.resolveLookProfile, production/BRAND_SYSTEM.md, style_profile_registry.json), narration_profile.json, production/OWNED_SFX_LIBRARY.json channel kits, production/ inbox/jobs, supervisor policy, videos/, scripts/, assets/, build runtime state, .env. Write the inventory into docs/CHANNELS.md (engine-shared vs channel-owned vs episode-owned).
+2. build/tools/channel_init.mjs: `node build/tools/channel_init.mjs --channel <slug> --name "<Channel Name>" --domain <strategyId> [--dir <path>] [--from-branch codex/astra]` creates a git worktree on a new branch `channel/<slug>` (default dir: <parent of repo>/channels/<slug>), writes that project's channel_profile.json / narration profile placeholder (status "unlocked" until the user picks a voice) / look selection / empty channel SFX kit manifest / empty inbox, clears any copied episode state (cursor/journal/STAGE_STATUS/build outputs must start fresh and valid for a new channel — reuse the existing reset/fixture tooling semantics, never EP002 lineage), links API keys by pointing the env resolver at the main repo's .env (add an ENGINE_ENV_FILE/parent-env fallback in lib/env.mjs only if needed — no copying secrets), and records the project in a small registry (e.g. <parent>/channels/registry.json or build/config/channel_projects.json) — choose and justify.
+3. `channel_status.mjs`: list channel projects, their branch/HEAD vs engine HEAD, pending engine updates, last episode status; `channel_sync.mjs`: merge engine updates from the engine branch into a channel branch (fast-forward/merge only when the channel tree is clean; conflicts reported, never auto-resolved).
+4. Zero-retention and daily maintenance must work per project (disk_budget, maintenance_daily run from each project root).
+5. Tests in a temp directory: create a small throwaway git repo fixture (or a temp clone of this repo via `git worktree add` into a temp dir — then remove it), run channel_init for a synthetic `space-explainer` channel, assert: identity resolves to the new channel, domain strategy + look differ from grocery, no episode state carried over, env keys resolve without copying .env, registry updated, channel_sync merges an engine commit, channel_status reports correctly. Run test_channel_portability, test_domain_portability, test_architecture_regressions, test_execution_blueprint --temp-map-projection.
+## Allowed writes
+build/tools/channel_init.mjs, channel_status.mjs, channel_sync.mjs (new), build/tools/lib/channel_projects.mjs (new), build/tools/lib/env.mjs (parent-env fallback only), docs/CHANNELS.md (new), new tests under build/tools/.
+
+## Final message (<400 words)
+Design, inventory summary, exact package scripts + gate tiers needed, tests + results, limitations.
