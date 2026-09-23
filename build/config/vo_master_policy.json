@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "enabled": true,
+  "defaultVoice": "default",
+  "targetSampleRate": 48000,
+  "filters": {
+    "highPassHz": 75,
+    "mudCut": { "frequencyHz": 300, "q": 0.9, "gainDb": -2 },
+    "presenceLift": { "frequencyHz": 4200, "q": 0.8, "gainDb": 2 },
+    "deEsser": { "intensity": 0.35, "max": 0.5, "frequency": 0.5 },
+    "compressor": {
+      "thresholdDb": -9,
+      "ratio": 2.8,
+      "attackMs": 20,
+      "releaseMs": 180,
+      "knee": 3,
+      "maxGainReductionDb": 6
+    },
+    "clickReduction": { "enabled": true, "window": 55, "overlap": 75, "threshold": 2 },
+    "noiseReduction": { "enabled": true, "reductionDb": 4, "noiseFloorDb": -50, "trackNoise": true },
+    "limiter": { "limitDbtp": -1, "attackMs": 5, "releaseMs": 50 }
+  },
+  "measurement": {
+    "sibilanceBandHz": [5000, 9000],
+    "noiseFloorPercentile": 10,
+    "maxTruePeakDbtp": -1,
+    "maxSilenceGapSec": 1.25
+  },
+  "pauseNormalization": {
+    "maxMidSentencePauseSec": 0.9,
+    "sectionBoundaryBreathPauseSec": 0.35,
+    "applyOnlyWhenTimingsRecomputed": true
+  },
+  "voices": {}
+}

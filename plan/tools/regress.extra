@@ -11,10 +11,12 @@ test_music_plan
 test_niche_presets
 test_object_3d
 test_provider_contracts
+test_retention_thumbnail
 test_sfx_kit
 test_sfx_mixed_plan
 test_treatment_planner
 test_treatment_precompute
+test_vo_master
 test_w22c_providers
 test_w23_cv
 test_w23_i_integration

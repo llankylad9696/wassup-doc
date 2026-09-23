@@ -41,7 +41,7 @@ assert.equal(JSON.parse(textCall.options.body).model, "gpt-6-astra");
 const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("fixture")]);
 const image = await generateAgentSpaceImage({apiKey: "test-key", prompt: "fixture", requestJsonImpl: async () => ({id: "img-1", data: [{b64_json: png.toString("base64")}], usage: {input_tokens: 1, output_tokens: 1}})});
 assert(image.bytes.equals(png));
-assert.equal(image.modelUsed, "gpt-image-2.5");
+assert.equal(image.modelUsed, "gpt-image-2.5-flare");
 
 let critiqueCalls = 0, revisionCalls = 0;
 const fixtureEpisode = ["EP", "001"].join("");

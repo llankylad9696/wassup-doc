@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { buildVoMasterFilter, loadVoMasterPolicy } from "./vo_master.mjs";
 
 const SHA256_RE=/^[0-9a-f]{64}$/i;
 const sha256File=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -50,7 +51,7 @@ export function validateMusicTimeline({root,episode,manifestFile,expectedDuratio
 }
 
 export function buildMusicMixPlan(timeline){
-  return buildAudioMixPlan(timeline,{files:[],cues:[]});
+  return buildAudioMixPlan(timeline,{files:[],cues:[]},{files:[],cues:[]},{masterVoice:false});
 }
 
 export function validateSfxOverlays({root,episode,manifestFile,autoplaceFile=null,libraryFile="production/OWNED_SFX_LIBRARY.json"}){
@@ -150,8 +151,11 @@ export function buildAudioMixPlan(timeline,sfx={files:[],cues:[]},ambience={file
   const ambienceCues = ambience.cues || ambience.beds || [];
   const gains = options.elementGains || {};
   const droppedSfx = new Set((options.droppedSfx || []).map(Number));
-  if(!audible.length&&!ambienceCues.length&&!sfx.cues.length)return {passthrough:true,inputs:[],filterComplex:"",outputLabel:""};
-  const filters=[];
+  const hasElements = audible.length || ambienceCues.length || sfx.cues.length;
+  if(!hasElements && options.masterVoice === false)return {passthrough:true,inputs:[],filterComplex:"",outputLabel:""};
+  const voMaster = buildVoMasterFilter({ policy: options.voPolicy || loadVoMasterPolicy(options.root || process.cwd()), voiceId: options.voiceId || null });
+  const filters=[`[0:a]${voMaster}[vo_master]`];
+  if(!hasElements) return {passthrough:false,inputs:[],filterComplex:"[0:a]" + voMaster + ",loudnorm=I=-14:TP=-1:LRA=9:linear=true:print_format=summary[out]",outputLabel:"[out]",mastering:{targetI:-14,targetTP:-1,targetLra:9,passes:2},ducking:null,voiceFirst:{speechBand:[1000,4000],bedSpeechBandCarveDb:-6,bedUnderVoDb:20,sfxOverlapUnderVoPeakDb:6,maxRemediationIterations:3,measurement:"ffmpeg-bandpass-ebur128",voMaster:true}};
   for(const [index,cue] of audible.entries()){
     const duration=cue.endSec-cue.startSec,fadeIn=Math.min(1.5,Math.max(.15,Number(cue.mix?.fadeInSec ?? duration/5))),fadeOut=Math.min(1.5,Math.max(.15,Number(cue.mix?.fadeOutSec ?? duration/5))),outStart=Math.max(0,duration-fadeOut),delay=Math.round(cue.startSec*1000),volume=Math.pow(10,cue.duckDb/20).toFixed(6);
     const gain = Number.isFinite(Number(gains.music?.[index])) ? Number(gains.music[index]) : 1;
@@ -177,7 +181,7 @@ export function buildAudioMixPlan(timeline,sfx={files:[],cues:[]},ambience={file
     const inputIndex=1+timeline.files.length+ambienceCues.length+index,delay=Math.round(cue.startSec*1000),duck=Number.isFinite(Number(cue.duckDb))?Math.pow(10,Number(cue.duckDb)/20):1,gain=Number.isFinite(Number(gains.sfx?.[index]))?Number(gains.sfx[index]):1,volume=Math.min(1,Number(cue.volume)*duck*gain);
     filters.push(`[${inputIndex}:a]atrim=0:${cue.durationSeconds.toFixed(3)},asetpts=PTS-STARTPTS,volume=${volume.toFixed(6)},alimiter=limit=0.5,adelay=${delay}:all=1[sfx_raw_${index}]`);filters.push(`[sfx_raw_${index}][0:a]sidechaincompress=threshold=0.02:ratio=4:attack=5:release=180:makeup=1[sfx_${index}]`);
   }
-  const mixLabels=["[0:a]",...(bedLabels?["[bed_ducked]"]:[]),...sfx.cues.map((_,index)=>droppedSfx.has(index)?null:`[sfx_${index}]`).filter(Boolean)].join("");
+  const mixLabels=["[vo_master]",...(bedLabels?["[bed_ducked]"]:[]),...sfx.cues.map((_,index)=>droppedSfx.has(index)?null:`[sfx_${index}]`).filter(Boolean)].join("");
   // A first loudnorm pass feeds measured values to the final pass in production;
   // this deterministic graph keeps the two-pass contract explicit and targets the
   // delivery standard rather than the older -16 LUFS interim mix.
@@ -195,8 +199,9 @@ export function buildAudioStemPlan(timeline, sfx = { files: [], cues: [] }, ambi
   const audible = timeline.cues.filter(cue => cue.mode !== "silence");
   const ambienceCues = ambience.cues || ambience.beds || [];
   const gains = options.elementGains || {}, droppedSfx = new Set((options.droppedSfx || []).map(Number)), filters = [];
+  const voMaster = buildVoMasterFilter({ policy: options.voPolicy || loadVoMasterPolicy(options.root || process.cwd()), voiceId: options.voiceId || null });
   const music = [], ambienceLabels = [], sfxLabels = [];
-  filters.push(`[0:a]atrim=0:${duration.toFixed(3)},asetpts=PTS-STARTPTS[vo_stem]`);
+  filters.push(`[0:a]atrim=0:${duration.toFixed(3)},asetpts=PTS-STARTPTS,${voMaster}[vo_stem]`);
   for (const [index, cue] of audible.entries()) {
     const cueDuration = cue.endSec - cue.startSec, delay = Math.round(cue.startSec * 1000), volume = Math.pow(10, cue.duckDb / 20) * (Number(gains.music?.[index]) || 1), dropout = Number(cue.preRevealDropoutSec), revealLocal = Number(cue.revealAtSec) - cue.startSec;
     const dropoutFilter = Number.isFinite(dropout) && dropout > 0 && Number.isFinite(revealLocal) && revealLocal > dropout
@@ -214,13 +219,13 @@ export function buildAudioStemPlan(timeline, sfx = { files: [], cues: [] }, ambi
   if (bedLabels) {
     const count = music.length + ambienceLabels.length;
     filters.push(count === 1 ? `${bedLabels}anull[stem_bed_pre]` : `${bedLabels}amix=inputs=${count}:duration=longest:normalize=0[stem_bed_pre]`);
-    filters.push(`[stem_bed_pre][vo_stem]sidechaincompress=threshold=0.02:ratio=10:attack=180:release=650:makeup=1[stem_bed]`);
+    filters.push(`[stem_bed_pre][0:a]sidechaincompress=threshold=0.02:ratio=10:attack=180:release=650:makeup=1[stem_bed]`);
   }
   for (const [index, cue] of sfx.cues.entries()) {
     if (droppedSfx.has(index)) continue;
     const inputIndex = 1 + timeline.files.length + ambienceCues.length + index, delay = Math.round(cue.startSec * 1000), duck = Number.isFinite(Number(cue.duckDb)) ? Math.pow(10, Number(cue.duckDb) / 20) : 1, gain = Number(gains.sfx?.[index]) || 1, volume = Math.min(1, Number(cue.volume) * duck * gain);
     filters.push(`[${inputIndex}:a]atrim=0:${cue.durationSeconds.toFixed(3)},asetpts=PTS-STARTPTS,volume=${volume.toFixed(6)},alimiter=limit=0.5,adelay=${delay}:all=1[stem_sfx_raw_${index}]`);
-    filters.push(`[stem_sfx_raw_${index}][vo_stem]sidechaincompress=threshold=0.02:ratio=4:attack=5:release=180:makeup=1[stem_sfx_${index}]`);
+    filters.push(`[stem_sfx_raw_${index}][0:a]sidechaincompress=threshold=0.02:ratio=4:attack=5:release=180:makeup=1[stem_sfx_${index}]`);
     sfxLabels.push({ id: `sfx-${index}`, label: `[stem_sfx_${index}]` });
   }
   const labels = { vo: "[vo_stem]", bed: bedLabels ? "[stem_bed]" : null, music, ambience: ambienceLabels, sfx: sfxLabels };

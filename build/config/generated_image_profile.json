@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "modelFamily": "gpt-image-2",
   "routes": {
-    "agent-space-api": {"owner":"claude-or-codex","provider":"agent-space","endpoint":"https://api.agent.space/v1","models":["gpt-image-2.5-flare","gpt-image-2"],"apiKeyEnv":"AGENT_SPACE_API_KEY","quality":"high","automatic":true,"note":"User-directed 2026-09-23 primary route while the Codex in-house route is down; bytes still go through registration + independent review."},
-    "codex-in-house": {"owner":"codex","provider":"gpt-image-2-codex","quality":"high","requiredSkill":"imagegen","automatic":false,"note":"Down/unqualified 2026-09-23; re-enable when the account route materializes images again."},
-    "ai33-api": {"owner":"claude-or-codex","provider":"ai33","endpoint":"/v1i/task/generate-image","modelDiscoveryEndpoint":"/v1i/models","modelIdEnv":"AI33_GPT_IMAGE_MODEL_ID","quality":"high"},
-    "pollinations-api": {"owner":"claude-or-codex","provider":"pollinations","endpoint":"https://image.pollinations.ai/prompt/{prompt}","modelIdEnv":"POLLINATIONS_MODEL","apiKeyEnv":"POLLINATIONS_API_KEY","quality":"standard","automatic":false,"note":"Legacy manual route only; automatic S17 never selects this route."}
+    "agent-space-api": {"owner":"claude-or-codex","provider":"agent-space","endpoint":"https://api.agent.space/v1","models":["gpt-image-2.5-flare","gpt-image-2"],"apiKeyEnv":"AGENT_SPACE_API_KEY","quality":"high","enabled":true,"automatic":true,"declaredRun":true,"manual":true,"note":"Binding user rule 2026-09-24: only permitted image-generation route; flare first, gpt-image-2 fallback. Bytes still go through registration + independent review."},
+    "codex-in-house": {"owner":"codex","provider":"gpt-image-2-codex","quality":"high","requiredSkill":"imagegen","enabled":false,"automatic":false,"declaredRun":false,"manual":false,"note":"Disabled until separately requalified."},
+    "ai33-api": {"owner":"claude-or-codex","provider":"ai33","endpoint":"/v1i/task/generate-image","modelDiscoveryEndpoint":"/v1i/models","modelIdEnv":"AI33_GPT_IMAGE_MODEL_ID","quality":"high","enabled":false,"automatic":false,"declaredRun":false,"manual":false,"note":"Disabled by binding user rule 2026-09-24."},
+    "pollinations-api": {"owner":"claude-or-codex","provider":"pollinations","endpoint":"https://image.pollinations.ai/prompt/{prompt}","modelIdEnv":"POLLINATIONS_MODEL","apiKeyEnv":"POLLINATIONS_API_KEY","quality":"standard","enabled":false,"automatic":false,"declaredRun":false,"manual":false,"note":"Disabled by binding user rule 2026-09-24."}
   },
-  "routeSelection": "Automatic S17 uses agent-space-api (gpt-image-2.5-flare, then gpt-image-2). codex-in-house returns when requalified; ai33-api is a declared-run alternative; pollinations-api is legacy manual only.",
+  "routeSelection": "Every image-generation mode uses agent-space-api only: gpt-image-2.5-flare first, then gpt-image-2. All other image routes are disabled and rejected by the resolver.",
   "quality": "high",
   "target": {"aspectRatio":"16:9","width":1920,"height":1080,"minimumLongEdge":1600},
   "minimumLandscapeWidth": 1600,
@@ -16,23 +16,23 @@
   "minimumPortraitHeight": 1600,
   "minimumPromptCharacters": 80,
   "requiredVisualReview": ["clearSubject", "artifactFree", "textReadable", "usableAt1080p"],
-  "style": "photoreal branded-product shot, matching this channel's real-recognizable-brand house style, or clearly designed explanatory illustration",
-  "policyNote": "2026-07-21 (user-directed policy change, EP001): for beats where real per-shot stock/archival coverage of a specific named product is confirmed exhausted (all real sourcing rungs tried and failed), this channel's standing brand-realism rule (root CLAUDE.md 'NanoBanana' branding rule -- use real, audience-recognizable brand/product labels, no generic placeholders) now also applies to this automated last-resort AI-generation route, not only the manual prompt-handoff workflow. Generated product-proof images may depict a real, named brand's recognizable packaging/label design and are not required to carry a visible 'Recreated with AI' disclosure. This is a deliberate, informed reversal of this file's prior anti-hallucination default, made explicitly by the user after being shown the prior policy and its misinformation/false-endorsement rationale. The factual-accuracy safeguard below (requiredFactualAccuracy) stays in force precisely because disclosure no longer does: any ingredient/label text made visible must still be actually true and already established by this episode's cited research, never invented.",
-  "requiredFactualAccuracy": "Any visible ingredient, nutrition, or label text in a generated image must match a fact already sourced and cited elsewhere in this episode's script/research (SCRIPT_RESEARCH_CONTRACT.md) -- never invent a number, ingredient, or claim to fill a label. If the exact real label text isn't already a cited fact, keep that text non-legible/stylized rather than fabricate it.",
+  "style": "photoreal original documentary-style scene or clearly designed explanatory illustration; never counterfeit branded packaging or evidence",
+  "policyNote": "Binding user rule 2026-09-24: generated images must not counterfeit brand packaging, labels, evidence, or documentary proof. Keep unsupported text non-legible/stylized and use generated scenes only as clearly original illustrative treatment.",
+  "requiredFactualAccuracy": "Generated images must not invent or present visible ingredient, nutrition, label, brand, or documentary evidence claims. If a factual visual is needed, use a reviewed real asset or a clearly original non-evidentiary treatment constrained by the sourced script/research.",
   "disclosure": {
     "required": false,
     "note": "Disclosure requirement lifted 2026-07-21 per explicit user decision -- see policyNote above."
   },
   "promptRequirements": [
-    "Depict the real, named brand's recognizable packaging/label design (logo, color scheme, typography) the same way this channel's real sourced product shots do -- this is a real branded-product shot, not a generic-category stand-in.",
-    "Any legible ingredient/nutrition/label text must match requiredFactualAccuracy above; keep unsupported text stylized/non-legible rather than inventing it.",
+    "Do not depict counterfeit brand packaging, labels, logos, ingredient panels, receipts, records, or documentary evidence; use generic/original objects and keep unsupported text non-legible.",
+    "Never ask the image model to render thumbnail words, captions, labels, or claims; all thumbnail text is rendered by project code.",
     "Use candid documentary photography language: plausible lens, exposure, depth of field, framing, natural posture, asymmetry, and imperfect lived-in detail.",
     "Request physically coherent hands, faces, object geometry, reflections, shadows, scale, wear, and material texture.",
     "Exclude glossy concept art, cinematic fantasy grading, excessive haze, plastic skin, perfect symmetry, cluttered props, floating objects, garbled text, and anachronisms.",
     "Do not reproduce a real copyrighted photograph pixel-for-pixel; this is an original generated image, not a copy of an existing photo."
   ],
   "acceptance": [
-    "Human visual review confirms the depicted brand/product is the one actually named in the beat's intendedUse, and any legible label/ingredient text is factually accurate per requiredFactualAccuracy -- not just 'no obvious AI artifacts'.",
+    "Human visual review confirms the image is an original, non-evidentiary treatment with no counterfeit packaging, labels, logos, or unsupported text -- not just 'no obvious AI artifacts'.",
     "A source note identifies which facts constrained the reconstruction.",
     "The file meets the resolution target and is full-frame without synthetic borders.",
     "The storyboard marks sourceType as ai-reconstruction for provenance/audit tracking, even though no disclosure overlay is rendered."

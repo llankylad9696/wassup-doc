@@ -7,11 +7,12 @@ import {generateAgentSpaceImage} from "./lib/agent_space_client.mjs";
 import {readJson, safeName, timestamp} from "./lib/files.mjs";
 import {isTransparentImageArtifact} from "./lib/image_artifacts.mjs";
 import {requireProductionReady} from "./lib/production_ready.mjs";
+import {assertApprovedImageRoute} from "./lib/generated_image_route_policy.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
 const value = flag => { const i = args.indexOf(flag); return i >= 0 ? args[i + 1] : ""; };
-const ROUTES = new Set(["agent-space-api", "agentspace-api", "agent-space"]);
+const ROUTES = new Set(["agent-space-api"]);
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 export function validateAgentSpaceImageBytes(bytes) {
@@ -24,6 +25,8 @@ export function validateAgentSpaceImageBytes(bytes) {
 
 export async function generateAgentSpaceImageFile({root = ROOT, packetFile, outputFile, generate = generateAgentSpaceImage} = {}) {
   const packet = readJson(path.resolve(root, packetFile));
+  const profile = readJson(path.join(root, "build", "config", "generated_image_profile.json"));
+  assertApprovedImageRoute({ profile, routeId: packet.generationRoute, mode: "automatic" });
   if (!ROUTES.has(String(packet.generationRoute || "")) || packet.modelFamily !== "gpt-image-2") {
     throw new Error("Prompt packet is not approved for the Agent.Space GPT Image 2 route");
   }

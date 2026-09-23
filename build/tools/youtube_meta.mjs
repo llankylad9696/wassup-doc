@@ -8,6 +8,7 @@ import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
+import { buildTitleVariants } from "./lib/thumbnail_compose.mjs";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import { transcriptCandidates } from "./lib/transcript_path.mjs";
 verifyGateIntegrity("youtube_meta.mjs");
@@ -20,6 +21,16 @@ const BASE = path.join(ROOT, "videos", EP);
 const CH = path.join(BASE, "chapters");
 const manifest = JSON.parse(fs.readFileSync(path.join(CH, "manifest.json"), "utf8"));
 if (!Array.isArray(manifest) || !manifest.length) { console.error("HARD FAIL: chapters/manifest.json is empty or malformed"); process.exit(1); }
+
+// Packaging authority: existing metadata drafts may supply five bounded title options.
+// This is deterministic validation only; it never invents unsupported claims or calls a provider.
+const metadataDraftFile = path.join(ROOT, "build", "drafts", "youtube_metadata_draft.json");
+let titleVariants = [];
+if (fs.existsSync(metadataDraftFile)) {
+  const metadataDraft = JSON.parse(fs.readFileSync(metadataDraftFile, "utf8"));
+  titleVariants = buildTitleVariants({ titleOptions: metadataDraft.titleOptions || [], description: metadataDraft.description });
+  if (titleVariants.length < 5) throw new Error("YouTube metadata draft must yield five supported title variants at <=60 characters");
+}
 
 const probe = (f) => {
   try {
@@ -91,7 +102,7 @@ if(fs.existsSync(historyManifest)){
   if(used.length)attrib+="\n## Historical and archival media credits\n"+used.map(m=>`${m.creator||"Unknown creator"} — ${m.title||m.name} — ${m.license||m.rightsVerdict||"rights recorded in manifest"} — ${m.sourceUrl||m.recordUrl||"source recorded in manifest"}`).join("\n")+"\n";
 }
 fs.writeFileSync(path.join(BASE, "YOUTUBE.md"),
-  `# ${EP} — YouTube packaging\n\n## Chapters (paste into description)\n${lines.join("\n")}\n${attrib}`);
+  `# ${EP} — YouTube packaging\n\n${titleVariants.length ? `## Title variants (Test & Compare)\n${titleVariants.map((title, index) => `${index + 1}. ${title}`).join("\n")}\n\n` : ""}## Chapters (paste into description)\n${lines.join("\n")}\n${attrib}`);
 console.log(`YOUTUBE.md written (${lines.length} chapters, total ${hhmmss(t)})`);
 
 // SRT from the attested AssemblyAI transcript

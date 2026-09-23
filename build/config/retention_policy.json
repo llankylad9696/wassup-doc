@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "advisoryOnly": true,
+  "wordsPerMinute": 150,
+  "hookWindowSec": 15,
+  "deadZoneSec": 60,
+  "frontLoadedPayoffWindowSec": 60,
+  "ctaMinSec": 60,
+  "sentence": { "maxWords": 30, "varianceFloor": 4 },
+  "readingLevel": { "minGrade": 5, "maxGrade": 13 },
+  "loop": { "minQuestionWords": 3, "maxPayoffDistanceSec": 180 },
+  "chapterRehookWindowSec": 12,
+  "scores": { "hook": 25, "loops": 20, "rehooks": 15, "momentum": 15, "clarity": 15, "cta": 10 }
+}

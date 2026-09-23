@@ -1,35 +1,22 @@
-Implemented W29-VO in the allowed paths.
+Implemented and verified.
 
-- VO mastering: policy-backed high-pass, de-mud EQ, presence lift, de-esser, click/noise reduction, bounded compression, limiter, pause normalization, and measured stem integration.
-- Synthetic metrics: −27.7 → −28.9 LUFS; crest 5.834 → 5.850 dB; sibilance −48.912 → −49.493 dB; noise floor −26.972 → −28.206 dB. No clipping.
-- Retention checker: hook, loops, re-hooks, dead zones, sentence variance, reading level, early payoff, CTA timing. Advisory report is persisted by script validation.
-- Thumbnail pipeline: reviewed-hero fallback, code-rendered text, 3× 1280×720 JPEGs, <2 MB and 168×94 legibility checks.
-- Titles: deterministic five-variant generation, all ≤60 characters; current draft max is 46 characters.
+- Fixed `WHO OWNS THIS` spacing with explicit word gaps; added typed text-vs-graphic bbox validation.
+- Shortening now prefers `shortHook`, selects meaningful noun/number-bearing spans, rejects fragments like `WHAT IS`.
+- Preserved A/B/C layouts and regenerated six review thumbnails:
+  [contact-sheet.jpg](C:/Users/munya/Desktop/TQP%20hyper/Wassup%20Doc/.tmp/thumbs_review/contact-sheet.jpg)
+- All outputs are valid 1280×720 JPGs under 2 MB, with subject/text overlap false and key-word contrast ≥4.5:1.
+- Added Agent.Space-only image routing: `gpt-image-2.5-flare` → `gpt-image-2`.
+- Disabled and fail-closed AI33, Pollinations, and Codex image routes across resolver, preparation, generation, registration, and residual dispatch call sites.
+- Generated thumbnail backgrounds require canonical registration plus independent-review attestation before use; mocked HTTP coverage added.
 
-New files include:
+Passing:
 
-`build/tools/lib/vo_master.mjs`, `build/config/vo_master_policy.json`, `build/tools/lib/retention_check.mjs`, `build/config/retention_policy.json`, `build/tools/script_retention_check.mjs`, `lib/thumbnail_compose.mjs`, `build/tools/package_thumbnails.mjs`, and focused tests.
-
-Tests passed:
-
-- VO mastering synthetic test
-- Retention/thumbnail test
+- `test_retention_thumbnail`
+- `test_vo_master`
 - `test_audio_sound_design`
 - `test_w27_section_sound`
-- `test_music_plan`
-- `test_audio_timeline`
-- `test_w27_sound_design`
-- `test_sfx_mixed_plan`
-- Mapper tests
-- Syntax and `git diff --check`
+- `test_w23_i_integration`
+- `test_w22c_providers`
+- `test_codex_image_route`
 
-`test_architecture_regressions` is blocked by unrelated concurrent drift: `commons-agency: executable adapter has no registry entry`.
-
-Package script handoff for W24-A:
-
-```json
-"script:retention": "node build/tools/stage_runner.mjs script-retention-advisory --evidence scripts/EP###/retention_advisory.json --next \"revise script from advisory notes\" -- node build/tools/script_retention_check.mjs",
-"package:thumbnails": "node build/tools/stage_runner.mjs thumbnail-packaging --evidence videos/EP###/thumbnails/package.json --next \"review thumbnail and title variants\" -- node build/tools/package_thumbnails.mjs"
-```
-
-No Git writes, installs, network calls, paid calls, or real episode renders were performed.
+`test_architecture_regressions` remains blocked by unrelated concurrent drift: `channel:init=node build/tools/channel_init.mjs` is not atomic-stage wrapped. No live generation, network calls, installs, Git writes, or production-state commands were used.

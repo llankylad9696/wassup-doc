@@ -7,6 +7,7 @@ import {readJson, writeJson, safeName, timestamp} from "./lib/files.mjs";
 import {assertAlphaPreserved, assertTransparentRaster, isTransparentImageArtifact, loadTransparentImagePolicy, transparentImageContract, transparentManifestFields} from "./lib/image_artifacts.mjs";
 import {requireProductionReady} from "./lib/production_ready.mjs";
 import {readGenerationRecord, readTerminalEligibility, sha256File} from "./lib/producer_provenance.mjs";
+import {assertApprovedImageRoute} from "./lib/generated_image_route_policy.mjs";
 
 const ROOT=process.cwd();
 requireProductionReady(ROOT,"full");
@@ -16,6 +17,7 @@ const input=path.resolve(ROOT,value("--file"));
 const packetFile=path.resolve(ROOT,value("--packet"));
 if(!value("--file")||!value("--packet")||!fs.existsSync(input)||!fs.existsSync(packetFile)) throw new Error("Usage: npm run image:register -- --file <generated image> --packet <prompt packet>");
 const packet=readJson(packetFile), profile=readJson(path.join(ROOT,"build","config","generated_image_profile.json")), transparentPolicy=loadTransparentImagePolicy(ROOT);
+assertApprovedImageRoute({profile, routeId: packet.generationRoute, mode: "automatic"});
 if(packet.modelFamily!=="gpt-image-2"||packet.sourceType!=="ai-reconstruction"||!profile.routes[packet.generationRoute]) throw new Error("Only an approved GPT Image 2 route packet can register a documentary reconstruction");
 const metadata=await sharp(input).metadata();
 const width=metadata.width||0,height=metadata.height||0;

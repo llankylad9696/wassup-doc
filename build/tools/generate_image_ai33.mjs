@@ -6,12 +6,14 @@ import {loadEnv, credential} from "./lib/env.mjs";
 import {readJson,writeJson,safeName,timestamp} from "./lib/files.mjs";
 import {isTransparentImageArtifact} from "./lib/image_artifacts.mjs";
 import {requireProductionReady} from "./lib/production_ready.mjs";
+import {assertApprovedImageRoute} from "./lib/generated_image_route_policy.mjs";
 
 const ROOT=process.cwd();requireProductionReady(ROOT,"full");
 const args=process.argv.slice(2),value=name=>{const i=args.indexOf(name);return i>=0?args[i+1]:"";};
 const packetFile=path.resolve(ROOT,value("--packet"));
 if(!value("--packet")||!fs.existsSync(packetFile)) throw new Error("Usage: npm.cmd run image:generate:ai33 -- --packet build/image_prompts/EP001_b001.json");
 const packet=readJson(packetFile);
+assertApprovedImageRoute({profile: readJson(path.join(ROOT, "build", "config", "generated_image_profile.json")), routeId: packet.generationRoute, mode: "automatic"});
 if(packet.generationRoute!=="ai33-api"||packet.modelFamily!=="gpt-image-2") throw new Error("Prompt packet is not approved for the AI33 GPT Image 2 route");
 const client=createAi33Client(ROOT),env=loadEnv(ROOT);
 

@@ -1,0 +1,135 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { buildTitleVariants, chooseReviewedHero, composeThumbnail } from "./lib/thumbnail_compose.mjs";
+import { generateAgentSpaceImage, imageRequestSha256 } from "./lib/agent_space_client.mjs";
+import { selectApprovedImageRoute } from "./lib/generated_image_route_policy.mjs";
+
+const clean = value => String(value ?? "").trim();
+const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
+const valueOf = (args, flag) => { const index = args.indexOf(flag); return index >= 0 ? String(args[index + 1] || "") : ""; };
+
+export class ThumbnailBackgroundRouteError extends Error {
+  constructor(code, message, details = {}) {
+    super(message);
+    this.name = "ThumbnailBackgroundRouteError";
+    this.code = code;
+    this.details = details;
+  }
+}
+
+export function buildThumbnailGenerationPrompt({ episode, title, hook, look, reviewedHero } = {}) {
+  return [
+    "Use case: faceless documentary YouTube thumbnail background scene.",
+    `Episode: ${clean(episode) || "unspecified"}.`,
+    `Title or central hook: ${clean(title) || clean(hook) || "specific documentary question"}.`,
+    `Hook guidance: ${clean(hook) || "show one clear, intriguing subject with negative space for code-rendered text"}.`,
+    `Look palette: background ${clean(look?.background) || "deep blue"}, accent ${clean(look?.accent) || "warm yellow"}, danger ${clean(look?.danger) || "red"}.`,
+    reviewedHero ? "Use the reviewed hero only as subject, crop, lighting, and colour guidance; preserve no logos or readable labels." : "Create an original scene with a clear focal subject and usable negative space.",
+    "Create no words, captions, logos, labels, counterfeit packaging, fake evidence, watermarks, or readable brand marks in the image. All thumbnail text will be rendered by code.",
+    "Photoreal, high-contrast, editorial, original composition, 16:9-safe crop with the focal subject to the right and a clean text-safe side.",
+  ].join(" ");
+}
+
+function ensureInside(root, file) {
+  const absolute = path.resolve(root, file);
+  const base = path.resolve(root);
+  if (absolute === base || !absolute.startsWith(`${base}${path.sep}`)) throw new ThumbnailBackgroundRouteError("THUMBNAIL_PATH_UNSAFE", `thumbnail background escapes project: ${file}`);
+  return absolute;
+}
+
+function readJson(file) { return JSON.parse(fs.readFileSync(file, "utf8")); }
+
+/**
+ * Generate a transient thumbnail background through the existing Agent.Space image client.
+ * The returned bytes are deliberately not usable until the existing generated-image
+ * registration and independent-review path attests the registered file.
+ */
+export async function generateThumbnailBackground({ root = process.cwd(), episode, title, hook, look, reviewedHero = null, outputFile, profile, apiKey = null, requestJsonImpl, requestImpl } = {}) {
+  const selected = selectApprovedImageRoute(profile, { mode: "automatic" });
+  const prompt = buildThumbnailGenerationPrompt({ episode, title, hook, look, reviewedHero });
+  const result = await generateAgentSpaceImage({ apiKey, prompt, models: selected.models, size: "1536x1024", quality: "high", requestJsonImpl, requestImpl });
+  if (!result?.bytes?.length) throw new ThumbnailBackgroundRouteError("THUMBNAIL_AGENT_SPACE_EMPTY", "Agent.Space returned no thumbnail background bytes");
+  const file = ensureInside(root, outputFile || path.join(".tmp", "thumbnail_generated", `${clean(episode).toLowerCase() || "thumbnail"}.png`));
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, result.bytes);
+  return {
+    file: path.relative(root, file).replaceAll("\\", "/"),
+    prompt,
+    promptSha256: sha256(prompt),
+    requestId: result.requestId || result.responseId || null,
+    responseId: result.responseId || null,
+    model: result.modelUsed || selected.models[0],
+    route: selected.id,
+    routeModels: selected.models,
+    requestSha256: imageRequestSha256({ prompt, model: result.modelUsed || selected.models[0], size: "1536x1024", quality: "high" }),
+    bytes: result.bytes.length,
+    transient: true,
+  };
+}
+
+function approvedGeneratedBackground({ root, packageData, generated }) {
+  const approval = packageData.generatedBackgroundApproval;
+  if (!approval || !approval.registeredFile || !approval.reviewAttestation) {
+    throw new ThumbnailBackgroundRouteError("THUMBNAIL_GENERATED_REVIEW_REQUIRED", "generated thumbnail background cannot be used before existing registration and independent review attest it", { generated });
+  }
+  const registeredFile = ensureInside(root, approval.registeredFile);
+  const reviewFile = ensureInside(root, approval.reviewAttestation);
+  if (!fs.existsSync(registeredFile) || !fs.existsSync(reviewFile)) throw new ThumbnailBackgroundRouteError("THUMBNAIL_GENERATED_REVIEW_MISSING", "registered thumbnail background or independent review attestation is missing", { registeredFile, reviewFile });
+  const manifestFile = ensureInside(root, approval.generatedManifest || "assets/generated/generated_image_manifest.json");
+  if (!fs.existsSync(manifestFile)) throw new ThumbnailBackgroundRouteError("THUMBNAIL_GENERATED_REGISTRATION_MISSING", "generated background is missing the canonical generated-image manifest");
+  const manifest = readJson(manifestFile);
+  const relativeFile = path.relative(root, registeredFile).replaceAll("\\", "/");
+  const entry = (manifest.assets || []).find(row => row.file === relativeFile || path.resolve(root, row.file || "") === registeredFile);
+  if (!entry || entry.status !== "approved" || entry.fileSha256 !== sha256(fs.readFileSync(registeredFile))) throw new ThumbnailBackgroundRouteError("THUMBNAIL_GENERATED_REGISTRATION_INVALID", "registered generated background is not current and approved in the canonical manifest", { registeredFile });
+  const review = readJson(reviewFile);
+  if (review.manifest && path.resolve(root, review.manifest) !== manifestFile) throw new ThumbnailBackgroundRouteError("THUMBNAIL_GENERATED_REVIEW_STALE", "independent review attestation is bound to a different generated-image manifest", { reviewFile });
+  if (!review.reviewedAt || (Array.isArray(review.itemNames) && !review.itemNames.includes(entry.name))) throw new ThumbnailBackgroundRouteError("THUMBNAIL_GENERATED_REVIEW_STALE", "independent generated-media review attestation does not bind the thumbnail background", { reviewFile, entry: entry.name });
+  return { file: path.relative(root, registeredFile).replaceAll("\\", "/"), registeredFile: approval.registeredFile, reviewAttestation: approval.reviewAttestation };
+}
+
+export async function packageThumbnails({ root = process.cwd(), episode, packageData, outputDir, source, generateBackground = false, apiKey = null, requestJsonImpl, requestImpl } = {}) {
+  let background = source || packageData.heroAsset || packageData.background || chooseReviewedHero({ root, preferredNames: packageData.heroAssetNames || [] });
+  let generatedBackground = null;
+  if (generateBackground) {
+    const profile = readJson(path.join(root, "build", "config", "generated_image_profile.json"));
+    const generatedOutput = path.join(".tmp", "thumbnail_generated", `${episode.toLowerCase()}.png`);
+    let generated;
+    try {
+      generated = await generateThumbnailBackground({ root, episode, title: packageData.title || packageData.titleOptions?.[0], hook: packageData.hook || packageData.thumbnailHook, look: packageData.look, reviewedHero: background, profile, apiKey, requestJsonImpl, requestImpl, outputFile: generatedOutput });
+      const approved = approvedGeneratedBackground({ root, packageData, generated });
+      background = approved.file;
+      generatedBackground = { ...generated, ...approved, transient: false };
+    } catch (error) {
+      try { fs.rmSync(ensureInside(root, generatedOutput), { force: true }); } catch { /* cleanup is best effort; the generated bytes remain unusable */ }
+      throw error;
+    }
+  }
+  const copy = (packageData.thumbnailCopy || packageData.thumbnailTexts || []).slice(0, 3);
+  if (copy.length !== 3) throw new Error("thumbnail package requires exactly three thumbnailCopy strings");
+  if (!background) throw new ThumbnailBackgroundRouteError("THUMBNAIL_BACKGROUND_MISSING", "thumbnail package requires a reviewed hero, approved generated background, or --background");
+  const look = packageData.look || { background: "#12202b", accent: "#f3c969", danger: "#ff304f", text: "#ffffff", shadow: "#071016" };
+  const variants = [];
+  for (let index = 0; index < copy.length; index += 1) variants.push(await composeThumbnail({ root, background, text: copy[index], shortHook: packageData.shortHook || packageData.thumbnailHook, output: path.join(outputDir, `${episode.toLowerCase()}-thumbnail-${index + 1}.jpg`), look, variant: index }));
+  const titles = packageData.titleVariants?.length >= 5 ? packageData.titleVariants.slice(0, 5) : buildTitleVariants({ titleOptions: packageData.titleOptions || packageData.titles || [], description: packageData.description });
+  if (titles.length < 5) throw new Error("package requires five supported title variants at <=60 characters");
+  return { schemaVersion: 1, episode, source: background, generatedMediaPolicy: "reviewed-hero-or-Agent.Space-generated-background; registration-and-independent-review-required; no counterfeit labels", thumbnails: variants, titleVariants: titles, ...(generatedBackground ? { generatedBackground } : {}) };
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const root = process.cwd();
+  const episode = clean(valueOf(args, "--episode") || process.env.EPISODE_ID).toUpperCase();
+  if (!/^EP\d{3,4}$/.test(episode)) throw new Error("usage: node build/tools/package_thumbnails.mjs --episode EP### --input package.json [--outdir videos/EP###/thumbnails]");
+  const input = valueOf(args, "--input") || "build/drafts/youtube_metadata_draft.json";
+  const packageData = readJson(path.resolve(root, input));
+  const outputDir = valueOf(args, "--outdir") || path.join("videos", episode, "thumbnails");
+  const manifest = await packageThumbnails({ root, episode, packageData, outputDir, source: valueOf(args, "--background") || null, generateBackground: args.includes("--generate-background") });
+  const manifestFile = path.resolve(root, outputDir, "package.json");
+  fs.mkdirSync(path.dirname(manifestFile), { recursive: true });
+  fs.writeFileSync(manifestFile, `${JSON.stringify({ ...manifest, createdAt: new Date().toISOString() }, null, 2)}\n`);
+  console.log(JSON.stringify(manifest, null, 2));
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) await main();
