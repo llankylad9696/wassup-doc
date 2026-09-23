@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "enabled": true,
+  "derivatives": {
+    "root": "build/runtime/media-cache/media-enhancement",
+    "lifetimeClass": "cache",
+    "evictAfter": "render",
+    "disclosure": "ai-upscaled",
+    "sidecar": true
+  },
+  "upscale": {
+    "enabled": true,
+    "minRatioExclusive": 1.25,
+    "maxRatioInclusive": 4,
+    "model": "realesrgan-x4plus",
+    "toolVersion": "0.2.5.0-20220424",
+    "tileSize": 128,
+    "cpuTileSize": 64,
+    "gpuId": 0,
+    "cpuGpuId": -1,
+    "documentMaxRatioInclusive": 2,
+    "rejectGenerated": true
+  },
+  "filmRestore": {
+    "enabled": true,
+    "denoise": "hqdn3d=1.5:1.5:6:6",
+    "deflicker": "deflicker=mode=am",
+    "sharpen": "unsharp=5:5:0.35:5:5:0",
+    "minterpolateWhenSourceFpsBelow": 20,
+    "minterpolateMotion": "moderate",
+    "qualityGradientFloor": 0.82
+  },
+  "depth": {
+    "enabled": true,
+    "model": "depth-anything-v2-small",
+    "modelFile": "build/runtime/tools/depth-anything-v2-small.onnx",
+    "threshold": 0.55,
+    "focusWeight": 0.35,
+    "edgeInpaintMarginPx": 12
+  },
+  "grade": {
+    "enabled": true,
+    "strength": 0.7,
+    "lutDirectory": "build/config/look_luts",
+    "skipKinds": ["document", "screenshot", "label", "evidence", "newspaper", "chart", "blueprint"]
+  }
+}

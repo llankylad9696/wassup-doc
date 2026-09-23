@@ -19,6 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadFramingPolicy, probeGeometry, resolveFraming } from "./lib/media_geometry.mjs";
+import { enhanceStillSync, loadMediaEnhancePolicy } from "./lib/media_enhance.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -33,6 +34,7 @@ if (!episode) {
 verifyGateIntegrity("measure_media_geometry.mjs");
 
 const policy = loadFramingPolicy(ROOT);
+const enhancementPolicy = loadMediaEnhancePolicy(ROOT);
 const OUT = path.join(ROOT, "build", "media_geometry.json");
 
 // Media kind is resolved from the storyboard's own declaration where it exists, because a scanned
@@ -146,11 +148,27 @@ function meanLuminance(absFile, isVideo, durationSec) {
   return Number((run.stdout[0] / 255).toFixed(3));
 }
 
+function isBlackAndWhiteStill(absFile) {
+  const sample = spawnSync(
+    process.env.FFMPEG_PATH || "ffmpeg",
+    ["-v", "error", "-i", absFile, "-vf", "scale=8:8,format=rgb24", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+    { encoding: "buffer", maxBuffer: 4096 },
+  );
+  if (sample.status !== 0 || !sample.stdout?.length || sample.stdout.length < 3) return false;
+  let difference = 0, pixels = 0;
+  for (let index = 0; index + 2 < sample.stdout.length; index += 3) {
+    difference += Math.abs(sample.stdout[index] - sample.stdout[index + 1]) + Math.abs(sample.stdout[index + 1] - sample.stdout[index + 2]);
+    pixels += 2;
+  }
+  return pixels > 0 && difference / pixels <= 2;
+}
+
 const assets = {};
 const unmeasured = [];
 const tally = {};
 const upscaleFails = [];
 const posterFailures = [];
+const enhancementFailures = [];
 
 for (const rel of paths) {
   const abs = path.join(ROOT, rel);
@@ -168,6 +186,49 @@ for (const rel of paths) {
     hasRegion: declaredRegions.has(rel),
     policy,
   });
+  let measuredFile = abs;
+  let enhancement;
+  const isStill = !VIDEO_EXT.test(rel);
+  const enhancementRatio = Number(resolved.upscaleRatio);
+  const enhancementEligible = isStill && enhancementPolicy.enabled === true && enhancementPolicy.upscale?.enabled === true && enhancementRatio > Number(enhancementPolicy.upscale.minRatioExclusive ?? 1.25) && enhancementRatio <= Number(enhancementPolicy.upscale.maxRatioInclusive ?? 4) && !/generated|ai-generated|synthetic/i.test(`${rel} ${mediaKind}`);
+  if (enhancementEligible) {
+    const needsScale = declaredKinds.get(rel) && /document|scan|screenshot|label|newspaper|chart|map|blueprint|transcript/i.test(mediaKind)
+      ? Math.min(policy.canvas.width / probe.width, policy.canvas.height / probe.height)
+      : Math.max(policy.canvas.width / probe.width, policy.canvas.height / probe.height);
+    const enhancementStartedAt = Date.now();
+    const blackAndWhite = isBlackAndWhiteStill(abs);
+    enhancement = enhanceStillSync({
+      sourceFile: abs,
+      sourceWidth: probe.width,
+      sourceHeight: probe.height,
+      targetWidth: Math.ceil(probe.width * needsScale),
+      targetHeight: Math.ceil(probe.height * needsScale),
+      upscaleRatio: enhancementRatio,
+      mediaKind,
+      generated: false,
+      // This flag is supplied by an upstream media row when an archival still was measured as
+      // B&W. Geometry itself does not infer editorial colour intent from pixels.
+      blackAndWhite,
+      root: ROOT,
+      policy: enhancementPolicy,
+      outputFile: path.join(ROOT, "build", "runtime", "media-cache", "media-enhancement", `${createHash("sha256").update(`${rel}:${probe.width}x${probe.height}:${Math.ceil(probe.width * needsScale)}x${Math.ceil(probe.height * needsScale)}`).digest("hex")}.png`),
+      originalRights: null,
+    });
+    enhancement.runtimeMs = enhancement.runtimeMs ?? (Date.now() - enhancementStartedAt);
+    if (enhancement.status === "enhanced") {
+      measuredFile = path.join(ROOT, enhancement.renderFile);
+      const derivativeProbe = probeGeometry(measuredFile);
+      if (derivativeProbe.error) {
+        enhancementFailures.push({ file: rel, reason: `enhanced derivative could not be probed: ${derivativeProbe.error}` });
+      } else {
+        const derivativeResolved = resolveFraming({ width: derivativeProbe.width, height: derivativeProbe.height, mediaKind, hasRegion: declaredRegions.has(rel), policy });
+        Object.assign(resolved, derivativeResolved);
+        enhancement.measuredDerivative = { width: derivativeProbe.width, height: derivativeProbe.height, file: enhancement.renderFile };
+      }
+    } else if (["unavailable", "rejected", "outside-supported-range"].includes(enhancement.status)) {
+      enhancementFailures.push({ file: rel, reason: enhancement.reason || enhancement.status });
+    }
+  }
   tally[resolved.framing] = (tally[resolved.framing] || 0) + 1;
   if (resolved.upscale === "fail") upscaleFails.push({ file: rel, ratio: Number(resolved.upscaleRatio.toFixed(2)) });
 
@@ -200,6 +261,16 @@ for (const rel of paths) {
     meanLuminance: resolved.framing === "inset-card"
       ? meanLuminance(abs, VIDEO_EXT.test(rel), probe.durationSec)
       : undefined,
+    ...(enhancement ? {
+      enhancement: {
+        status: enhancement.status,
+        sourceFile: rel,
+        sourceSha256: enhancement.sourceSha256,
+        ...(enhancement.derivativeFile ? { derivativeFile: enhancement.derivativeFile, derivativeSha256: enhancement.derivativeSha256, renderFile: enhancement.renderFile } : {}),
+        ...(enhancement.provenance ? { provenance: enhancement.provenance } : {}),
+        evaluatedFile: path.relative(ROOT, measuredFile).replaceAll("\\", "/"),
+      },
+    } : {}),
   };
 }
 
@@ -215,11 +286,13 @@ const document = {
     byFraming: tally,
     upscaleFails: upscaleFails.length,
     posterFailures: posterFailures.length,
+    enhancementFailures: enhancementFailures.length,
   },
   assets,
   unmeasured,
   upscaleFails,
   posterFailures,
+  enhancementFailures,
 };
 fs.writeFileSync(OUT, `${JSON.stringify(document, null, 2)}\n`);
 
@@ -242,4 +315,5 @@ else {
 if (posterFailures.length) {
   console.error(`  ! ${posterFailures.length} contained clip(s) have no backdrop poster; they cannot be framed without one`);
 }
+if (enhancementFailures.length) console.error(`  ! ${enhancementFailures.length} still enhancement(s) were eligible but unavailable or rejected; the original remains bound and cannot be silently promoted`);
 if (unmeasured.length || posterFailures.length) process.exit(1);
