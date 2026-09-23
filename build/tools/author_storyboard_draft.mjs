@@ -230,9 +230,11 @@ const beats = allocations.map((allocation, index) => {
     throw new Error(`storyboard draft lineage missing or drifted for allocation ${allocation.allocationId} — refuse to infer from opaque storyboard beat id`);
   const span = allocation.timelineEndSec - allocation.timelineStartSec;
   const cue = extractCue(item);
-  const isDesigned = allocation.selectedMediaType === "designed";
+  const isEvidenceCard = allocation.selectedMediaType === "evidence-card" || allocation.assignmentResolution === "evidence-card" || item?.assignmentResolution === "evidence-card";
+  const isDesigned = allocation.selectedMediaType === "designed" || isEvidenceCard;
   const manifestEntry = isDesigned ? null : (manifestByBasename.get(path.basename(String(allocation.selectedFile || ""))) || manifestByName.get(allocation.terminalItem));
   const rationale = rationaleFor(item, manifestEntry);
+  let evidenceSpec = null;
 
   const media = {
     source: isDesigned ? "own" : "stock-api",
@@ -243,8 +245,20 @@ const beats = allocations.map((allocation, index) => {
     rationale,
   };
   if (isDesigned) {
-    media.sourceType = "designed-scene";
+    media.sourceType = isEvidenceCard ? "evidence-card" : "designed-scene";
     media.designRationale = item?.designNote || rationale;
+    if (isEvidenceCard) {
+      const spec = allocation.evidenceCardSpec || item?.evidenceCardSpec;
+      if (!spec?.claimText || !spec?.source?.name) throw new Error(`storyboard draft: evidence-card ${allocation.allocationId} lacks its hash-bound claim/source spec`);
+      evidenceSpec = spec;
+      media.assignmentResolution = "evidence-card";
+      media.evidenceCardSpec = spec;
+      media.cardHeadline = spec.claimText;
+      media.cardClaim = spec.claimText;
+      media.evidenceSource = spec.source;
+      media.evidenceSources = spec.sources;
+      media.optionalAssets = spec.optionalAssets || {logo: null, still: null};
+    }
   } else {
     media.file = allocation.selectedFile;
     if (allocation.selectedMediaType === "image") {
@@ -273,7 +287,14 @@ const beats = allocations.map((allocation, index) => {
     id: allocation.beatId,
     scriptBeatId: allocation.scriptBeatId,
     cue,
-    visual_intent: item?.visualIntent || rationale,
+    visual_intent: isEvidenceCard
+      ? `Show the exact sourced claim text on a deterministic evidence card, with the source name ${evidenceSpec.source.name} visible for independent frame review; never imitate the product or document.`
+      : item?.visualIntent || rationale,
+    ...(isEvidenceCard ? {
+      viewer_takeaway: `The viewer can read the sourced claim exactly as written and identify its source: ${evidenceSpec.source.name}.`,
+      must_show: [evidenceSpec.claimText, `Source: ${evidenceSpec.source.name}`],
+      avoid: ["fabricated packaging, labels, documents, certifications, or screenshots", "unattributed or altered claim text"],
+    } : {}),
     narrativeRole: allocation.productionClass,
     media,
     timelineStartSec: allocation.timelineStartSec,

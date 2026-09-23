@@ -10,6 +10,7 @@ import {checkFaces} from "./face_check.mjs";
 import {assertFixtureEpisode, FIXTURE_PROVIDER_ID} from "./fixture_episode.mjs";
 import {normalizeToken, DEFAULT_LANGUAGE} from "./lexical_normalization.mjs";
 import {dispatchSourceQuery, sourceQueryDescriptor} from "./source_query_contract.mjs";
+import {resolveDomainStrategy} from "./domain_strategy.mjs";
 
 const stripHtml = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const first = value => Array.isArray(value) ? value[0] : value;
@@ -43,6 +44,8 @@ function providerConfigFingerprint(providerId) {
     const contractsFile = path.join(configRoot, "provider_contracts.json");
     const docsAuditFile = path.join(configRoot, "provider_docs_audit.json");
     const youtubePolicyFile = path.join(configRoot, "youtube_transformative_policy.json");
+    const domainStrategiesFile = path.join(configRoot, "domain_strategies.json");
+    const channelProfileFile = path.join(process.cwd(), "build", "intelligence", "channel_profile.json");
     const registry = JSON.parse(fs.readFileSync(registryFile, "utf8"));
     const contracts = JSON.parse(fs.readFileSync(contractsFile, "utf8"));
     const payload = canonicalize({
@@ -56,6 +59,8 @@ function providerConfigFingerprint(providerId) {
       // accidentally reuse a result produced under the previous discovery contract.
       docsAuditSha256: crypto.createHash("sha256").update(fs.readFileSync(docsAuditFile)).digest("hex"),
       youtubePolicySha256: crypto.createHash("sha256").update(fs.readFileSync(youtubePolicyFile)).digest("hex"),
+      domainStrategiesSha256: crypto.createHash("sha256").update(fs.readFileSync(domainStrategiesFile)).digest("hex"),
+      channelProfileSha256: crypto.createHash("sha256").update(fs.readFileSync(channelProfileFile)).digest("hex"),
     });
     fingerprint = crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
   } catch { /* a missing policy must force a cache miss, not bless stale results */ }
@@ -189,32 +194,44 @@ export function sweepExpiredProviderSearchCache({
 }
 
 // Generic scene/photography words that describe *how* a shot looks rather than *what* it
-// depicts. Query text is full of these ("close up", "jar", "pantry"); keyword-search
+// depicts. Query text is full of these ("close up", "background", "editorial"); keyword-search
 // providers with thin libraries (observed: Pixabay) will happily return a completely
-// unrelated result that only shares one of these words and call it a top match (e.g. a
-// lipstick video surfacing for "bouillon cubes kitchen close up" because both mention
-// "close up"). Excluding them from the relevance check keeps it anchored to the actual
+// unrelated result that only shares one of these words and call it a top match. Excluding
+// them from the relevance check keeps it anchored to the actual
 // subject instead of the generic framing words around it.
-const RELEVANCE_STOPWORDS = new Set([
-  "close","up","shot","shots","view","photo","photos","image","images","video","videos",
-  "kitchen","pantry","home","jar","jars","bottle","bottles","tin","tins","bowl","bowls",
-  "container","containers","texture","background","closeup","clean","plating","hand","hands",
-  "holding","pouring","scene","setting","indoor","indoors","table","counter","surface",
-  "macro","footage","clip","clips","stock","product","products","food","foods","fresh",
-  "american","shopper","shoppers","shopping","grocery","groceries","aisle","aisles","store",
-  "stores","supermarket","supermarkets","editorial","context","consumer","consumers",
-  "comparing","reading","package","packages","packaged","label","labels","evidence","detail",
-  "details","category","categories","major","company","companies","record","records",
+const RELEVANCE_MINIMUM_TERM_LENGTH = 4;
+
+// Relevance vocabulary is a domain-strategy input. The historical Grocery list remains in the
+// grocery-label-investigation strategy, while generic/synthetic channels receive only production
+// framing words. A missing or malformed active profile fails closed to the neutral list rather than
+// silently inheriting one channel's subject vocabulary.
+const NEUTRAL_RELEVANCE_STOPWORDS = Object.freeze([
+  "close", "up", "shot", "shots", "view", "photo", "photos", "image", "images", "video", "videos",
+  "texture", "background", "closeup", "clean", "holding", "pouring", "scene", "setting", "indoor", "indoors",
+  "table", "counter", "surface", "macro", "footage", "clip", "clips", "stock", "editorial", "context",
+  "comparing", "detail", "details"
 ]);
 
-const RELEVANCE_MINIMUM_TERM_LENGTH = 4;
+function relevanceStopwords(root = process.cwd()) {
+  try {
+    const configured = resolveDomainStrategy(root).relevance?.stopwords;
+    if (Array.isArray(configured) && configured.length && configured.every(value => typeof value === "string" && value.trim())) {
+      return new Set(configured.map(value => value.trim().toLowerCase()));
+    }
+  } catch {
+    // A caller that is only using the lexical helper may not have an active channel profile yet.
+    // Keep the neutral, subject-preserving behavior in that diagnostic context.
+  }
+  return new Set(NEUTRAL_RELEVANCE_STOPWORDS);
+}
 
 /** The definitional inputs of relevance derivation, exposed so lib/relevance_derivation.mjs can
  *  fingerprint the algorithm without importing its internals or duplicating them. */
-export const relevanceDerivationInputs = () => ({ stopwords: RELEVANCE_STOPWORDS, minimumTermLength: RELEVANCE_MINIMUM_TERM_LENGTH });
+export const relevanceDerivationInputs = ({root = process.cwd()} = {}) => ({ stopwords: relevanceStopwords(root), minimumTermLength: RELEVANCE_MINIMUM_TERM_LENGTH });
 
-export function relevanceTerms(query) {
-  return [...new Set(String(query || "").toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length >= RELEVANCE_MINIMUM_TERM_LENGTH && !RELEVANCE_STOPWORDS.has(term)))];
+export function relevanceTerms(query, {root = process.cwd()} = {}) {
+  const stopwords = relevanceStopwords(root);
+  return [...new Set(String(query || "").toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length >= RELEVANCE_MINIMUM_TERM_LENGTH && !stopwords.has(term)))];
 }
 
 // LEXICAL EQUIVALENCE IS A LANGUAGE QUESTION, NOT A NICHE ONE (2026-08-08). This compared whole
@@ -227,8 +244,8 @@ export function relevanceTerms(query) {
 // what gets recorded as evidence, an exact match still counts exactly as it did, and nothing here
 // touches the provider query, the source metadata, mustShow/mustAvoid, or the reviewer prompt.
 // All morphology lives behind lib/lexical_normalization.mjs, owned per language.
-export function assessCandidateRelevance(query, values = [], { language = DEFAULT_LANGUAGE } = {}) {
-  const queryTerms = relevanceTerms(query);
+export function assessCandidateRelevance(query, values = [], { language = DEFAULT_LANGUAGE, root = process.cwd() } = {}) {
+  const queryTerms = relevanceTerms(query, {root});
   const haystack = values.map(value => String(value || "")).join(" ").toLowerCase();
   const haystackTerms = new Set(haystack.split(/[^a-z0-9]+/).filter(Boolean));
   const normalizedHaystack = new Set([...haystackTerms].map(term => normalizeToken(term, { language })));

@@ -1,0 +1,11 @@
+{
+  "episode": "EP902",
+  "verifyBeforeProduction": true,
+  "sources": [
+    {"id":"eiffel-history","title":"History of the Eiffel Tower","publisher":"Eiffel Tower official site","url":"https://www.toureiffel.paris/en/the-tower/history","accessedAt":"2026-09-23T00:00:00Z","claimText":"The official Eiffel Tower history describes the tower's construction and changing status after the 1889 exposition.","rights":"verify page text and exact media rights before production","verifyBeforeProduction":true},
+    {"id":"wikimedia-eiffel","title":"Eiffel Tower","publisher":"Wikimedia Commons","url":"https://commons.wikimedia.org/wiki/Eiffel_Tower","accessedAt":"2026-09-23T00:00:00Z","claimText":"Wikimedia Commons provides an attributable collection page for Eiffel Tower images and media.","rights":"verify each file license and attribution before production","verifyBeforeProduction":true},
+    {"id":"loc-eiffel-search","title":"Eiffel Tower images and records search","publisher":"Library of Congress","url":"https://www.loc.gov/pictures/search/?q=Eiffel%20Tower","accessedAt":"2026-09-23T00:00:00Z","claimText":"The Library of Congress search exposes attributable historic images and records for Eiffel Tower research.","rights":"verify item-level rights and source metadata before production","verifyBeforeProduction":true},
+    {"id":"europeana-eiffel","title":"Eiffel Tower search","publisher":"Europeana","url":"https://www.europeana.eu/en/search?query=Eiffel%20Tower","accessedAt":"2026-09-23T00:00:00Z","claimText":"Europeana provides a public collection search for Eiffel Tower archival material.","rights":"verify item-level reuse and attribution before production","verifyBeforeProduction":true},
+    {"id":"dpla-eiffel","title":"Eiffel Tower search","publisher":"Digital Public Library of America","url":"https://dp.la/search?q=Eiffel%20Tower","accessedAt":"2026-09-23T00:00:00Z","claimText":"DPLA provides a public collection search for attributable historic place records.","rights":"verify item-level rights and collection provenance before production","verifyBeforeProduction":true}
+  ]
+}

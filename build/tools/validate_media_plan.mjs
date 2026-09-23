@@ -3,7 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
-import {flattenedQueries, validateSearchPasses, apiTiers} from "./lib/sourcing_policy.mjs";
+import {flattenedQueries, validateSearchPasses, apiTiers, sourcingTierOrder} from "./lib/sourcing_policy.mjs";
+import {EVIDENCE_CARD_TIER, evidenceCardEligibility} from "./lib/evidence_card.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
@@ -48,15 +49,23 @@ for (const item of plan.items || []) {
   if (API_TIERS.has(item.tier)) errors.push(...validateSearchPasses(item, label));
   if (API_TIERS.has(item.tier) && JSON.stringify(queries) !== JSON.stringify(item.queryFamilies || [])) errors.push(`${label}: queryFamilies must exactly flatten searchPasses in pass order`);
   if (!Array.isArray(item.fallbackLadder) || !item.fallbackLadder.length || new Set(item.fallbackLadder).size !== item.fallbackLadder.length || item.fallbackLadder[Number(item.rung) - 1] !== item.tier) errors.push(`${label}: tier must occupy its exact unique fallbackLadder rung`);
+  if (item.planningError?.code === "S09_EVIDENCE_SOURCE_MISSING") errors.push(`${label}: S09_EVIDENCE_SOURCE_MISSING — evidence-bearing beats must bind a cited source record with non-empty claim text before S15`);
+  if (item.evidenceBearing === true && evidenceCardEligibility(item).reason === "no-source-record" && item.planningError?.code !== "S09_EVIDENCE_SOURCE_MISSING") errors.push(`${label}: S09_EVIDENCE_SOURCE_MISSING — evidence-bearing beats must bind a cited source record with non-empty claim text before S15`);
   if (item.treatmentClass === "credited-commentary-excerpt") {
     if (item.tier !== "owned-library" || item.outcome !== "owned-selected" || item.mediaType !== "video" || !substantive(item.excerptId, 3)) errors.push(`${label}: credited commentary excerpts must be registered owned-library video selections with excerptId`);
     if (Number(item.timelineEndSec) - Number(item.timelineStartSec) > 6.05) errors.push(`${label}: credited commentary excerpt exceeds the 6s editorial cap`);
   }
   if (API_TIERS.has(item.tier) && !["selected", "documented-miss"].includes(item.outcome)) errors.push(`${label}: API outcome must be selected or documented-miss`);
   if (!API_TIERS.has(item.tier) && !["documented-miss", "generated-selected", "designed-selected", "owned-selected"].includes(item.outcome)) errors.push(`${label}: non-API outcome is invalid`);
+  if (item.tier === EVIDENCE_CARD_TIER) {
+    const eligibility = evidenceCardEligibility(item);
+    if (!eligibility.eligible) errors.push(`${label}: evidence-card rung is not eligible (${eligibility.reason})`);
+    if (item.assignmentResolution && item.assignmentResolution !== "evidence-card") errors.push(`${label}: evidence-card rung must declare assignmentResolution=evidence-card`);
+    if (!Array.isArray(item.evidenceSources) || !item.evidenceSources.length) errors.push(`${label}: evidence-card rung requires bound source records`);
+  }
 }
 
-const order = registry.policy?.fallbackOrder || [];
+const order = sourcingTierOrder(registry);
 for (const allocationId of [...new Set((plan.items || []).map(item => item.allocationId))]) {
   const chain = plan.items.filter(item => item.allocationId === allocationId).sort((a, b) => Number(a.rung) - Number(b.rung));
   const prefix = `${allocationId}:`;

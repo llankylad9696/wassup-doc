@@ -4,7 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { loadWords } from "./lib/transcript_cue.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
-import { applicableTiersFor, shortQuery } from "./lib/sourcing_policy.mjs";
+import { applicableTiersFor, shortQuery, sourcingTierOrder } from "./lib/sourcing_policy.mjs";
+import { evidenceCardEligibility, EVIDENCE_CARD_TIER } from "./lib/evidence_card.mjs";
 import { loadEntities } from "./lib/entity_manifest.mjs";
 import { resolveTranscript } from "./lib/transcript_path.mjs";
 import { actionRequirementFor } from "./lib/action_intent.mjs";
@@ -20,7 +21,7 @@ if (strategy.mediaPlanMode !== "generic-v1") throw new Error(`author_media_plan_
 const creativeContract = resolveCreativeContract(ROOT);
 
 const registry = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "provider_registry.json"), "utf8"));
-const registryOrder = registry.policy?.fallbackOrder || [];
+const registryOrder = sourcingTierOrder(registry);
 const transcript = resolveTranscript(ROOT, EPISODE).path;
 const { words, durationSec } = loadWords(transcript);
 if (!(durationSec > 0)) throw new Error(`${EPISODE} transcript is incomplete`);
@@ -28,6 +29,28 @@ const topics = loadEntities({root:ROOT, episode:EPISODE, transcript});
 if (!topics.length) throw new Error(`${EPISODE} has no canonical beat/entity projection`);
 const styleProfile = creativeContract.profiles.dominant;
 const planProfile = `domain:${strategy.id};style:${styleProfile}`;
+const scriptBeats = (() => {
+  const file = path.join(ROOT, "scripts", EPISODE, "beats.json");
+  const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+  return new Map((Array.isArray(doc) ? doc : doc.beats || []).map((beat) => [beat.id, beat]));
+})();
+const sourceRecords = (() => {
+  const file = path.join(ROOT, "scripts", EPISODE, "sources.json");
+  if (!fs.existsSync(file)) return new Map();
+  const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+  return new Map((doc.sources || []).map((source) => [source.id, source]));
+})();
+function evidenceSourcesFor(topic) {
+  const beat = scriptBeats.get(topic.section) || {};
+  return (Array.isArray(beat.sourceIds) ? beat.sourceIds : []).map((id) => sourceRecords.get(id)).filter(Boolean).map((source) => ({
+    id: source.id,
+    claimText: source.claimText || source.claim || (Array.isArray(source.supports) ? source.supports.join(" ") : source.supports),
+    name: source.title || source.name || source.publisher || source.id,
+    publisher: source.publisher || source.creator || source.organization || source.title,
+    date: source.date || source.publishedAt || source.accessedAt,
+    url: source.url,
+  }));
+}
 
 const round = value => Number(Number(value).toFixed(3));
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -178,11 +201,26 @@ for (const shot of shots) {
   const beatId = `${sectionStem}_shot${String(shot.localIndex + 1).padStart(3, "0")}`;
   const allocationId = `${beatId}-primary`;
   const searchPasses = cls.mediaType === "document" ? documentaryPasses(shot.topic, cue) : standardPasses(shot.topic, cue, cls.mediaType);
+  const evidenceSources = evidenceSourcesFor(shot.topic);
+  const actionIsEvidence = scriptBeats.get(shot.topic.section)?.actionIsEvidence === true || shot.topic.actionIsEvidence === true;
+  const evidenceCard = evidenceCardEligibility({
+    mediaType: cls.mediaType,
+    productionClass: cls.productionClass,
+    evidenceBearing: cls.productionClass === "source-document" || cls.productionClass === "product-proof" || cls.mediaType === "document",
+    actionRequirement: cls.actionRequirement,
+    actionIsEvidence,
+    evidenceSources,
+  });
   const fallbackLadder = ladderFor(cls.tier, cls.mediaType);
+  if (evidenceCard.eligible && !fallbackLadder.includes(EVIDENCE_CARD_TIER)) fallbackLadder.push(EVIDENCE_CARD_TIER);
   const alsoSearched = applicableTiersFor(cls.mediaType, registry);
   const excludedTierRationales = {};
   for (const tier of registryOrder.filter(value => !fallbackLadder.includes(value) && !alsoSearched.includes(value))) {
-    excludedTierRationales[tier] = tier === "generated-last"
+    excludedTierRationales[tier] = tier === EVIDENCE_CARD_TIER && evidenceCard.reason === "no-source-record"
+      ? "This evidence-bearing beat has no cited S06 source record with non-empty claim text; S09 reports S09_EVIDENCE_SOURCE_MISSING before S15."
+      : tier === EVIDENCE_CARD_TIER && evidenceCard.reason === "action-is-evidence"
+        ? "The action itself is the evidence and requires a temporal proof window; a static evidence card would be misleading."
+        : tier === "generated-last"
       ? "Generation is reserved for explicitly eligible residuals after applicable real-media routes are independently exhausted."
       : `${tier} is not the planned evidence class for this ${cls.productionClass} allocation; applicable compatible providers remain available through the shared sourcing pool.`;
   }
@@ -203,6 +241,10 @@ for (const shot of shots) {
     timelineEndSec: shot.end,
     fallbackLadder,
     excludedTierRationales,
+    evidenceBearing: evidenceCard.eligible || cls.productionClass === "source-document" || cls.productionClass === "product-proof" || cls.mediaType === "document",
+    evidenceSources,
+    evidenceCardEligibility: { eligible: evidenceCard.eligible, reason: evidenceCard.reason, typedError: evidenceCard.typedError || null, actionIsEvidence },
+    ...(evidenceCard.reason === "no-source-record" ? { planningError: { code: "S09_EVIDENCE_SOURCE_MISSING", beatId, message: "evidence-bearing beat has no cited source record with non-empty claim text" } } : {}),
     intendedUse: `A ${cls.productionClass} visual supporting this exact narration window: ${cue || subject}.`,
     narrativeContext: `At ${shot.start.toFixed(1)}-${shot.end.toFixed(1)} seconds the narrator says "${cue || subject}". The edit must advance the current episode claim with concrete, truthful media selected under domain strategy ${strategy.id}.`,
     visualIntent: cls.mediaType === "document"

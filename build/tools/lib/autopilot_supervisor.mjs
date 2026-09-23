@@ -12,6 +12,7 @@ import { classifyExpansionRequest, EXPANSION_REQUEST_STATE } from "./review_fron
 import { probeHostCapabilities } from "./host_capabilities.mjs";
 import { terminalPartialRecoveryEligibility } from "./terminal_review_recovery.mjs";
 import { attemptCoverageErrors, expectedAttempts, minimumComparisons } from "./sourcing_policy.mjs";
+import { EVIDENCE_CARD_TIER, evidenceCardEligibility } from "./evidence_card.mjs";
 import { computeBatchHash } from "./batch_hash.mjs";
 import { assignGlobally, semanticPassGraph } from "./selection_graph.mjs";
 import { effectiveActionRequirement } from "./action_intent.mjs";
@@ -1626,6 +1627,10 @@ export function terminalReviewGapEligibility({gap = {}, record = {}} = {}) {
   const classification = classifyReviewGap({gap: neutralGap, record});
   const productionClass = String(record?.productionClass || "").trim().toLowerCase();
   const fallbackLadder = Array.isArray(record?.fallbackLadder) ? record.fallbackLadder.map(value => String(value).trim().toLowerCase()) : [];
+  const evidenceCard = evidenceCardEligibility(record);
+  if (evidenceCard.eligible && fallbackLadder.includes(EVIDENCE_CARD_TIER)) {
+    return {eligible: true, kind: "evidence-card", assignmentResolution: "evidence-card", evidenceSources: evidenceCard.sources};
+  }
   const generatedResidualAuthorized = ["illustrative", "illustrative-context", "contextual"].includes(productionClass) &&
     fallbackLadder.includes("generated-last") &&
     record?.evidenceBearing !== true &&
@@ -1635,6 +1640,16 @@ export function terminalReviewGapEligibility({gap = {}, record = {}} = {}) {
   return {
     eligible: record?.mediaType === "image" && classification.kind === "illustrative-terminal" && generatedResidualAuthorized,
     kind: classification.kind,
+  };
+}
+
+function terminalGapResolutionRow({gap = {}, record = {}} = {}) {
+  const resolution = terminalReviewGapEligibility({gap, record});
+  if (!resolution.eligible) return null;
+  return {
+    ...gap,
+    ...(resolution.assignmentResolution ? {assignmentResolution: resolution.assignmentResolution} : {}),
+    ...(resolution.kind ? {resolutionKind: resolution.kind} : {}),
   };
 }
 
@@ -5642,7 +5657,7 @@ export class AutopilotSupervisor {
       episode: job.episode,
       batchHash: qualityRecovery.batchHash,
       gapSha256: qualityRecovery.gapSha256,
-      gaps: terminalGapRows.map(gap => ({name: gap.name, source: gap.source, reason: gap.reason})),
+      gaps: terminalGapRows.map(gap => ({name: gap.name, source: gap.source, reason: gap.reason, ...(gap.assignmentResolution ? {assignmentResolution: gap.assignmentResolution} : {})})),
       preservedGapNames: preservedGapNames.slice().sort(),
       proof: {
         exhausted: true,
@@ -10051,10 +10066,14 @@ export class AutopilotSupervisor {
           try { return readJson(path.join(this.root, "assets/history/_review/candidates.json"))?.items || {}; }
           catch { return {}; }
         })();
-        const terminalGapRows = (selectiveQuality?.gaps || []).filter(gap => terminalReviewGapEligibility({
+        const terminalPlanRows = (() => {
+          try { return Object.fromEntries((readJson(path.join(this.root, "build", "media_plan.json"))?.items || []).map((item) => [item.name, item])); }
+          catch { return {}; }
+        })();
+        const terminalGapRows = (selectiveQuality?.gaps || []).map(gap => terminalGapResolutionRow({
           gap,
-          record: {...(candidateRows[gap.name] || {}), name: gap.name},
-        }).eligible);
+          record: {...(candidateRows[gap.name] || {}), ...(terminalPlanRows[gap.name] || {}), name: gap.name},
+        })).filter(Boolean);
         const preservedGapNames = (selectiveQuality?.gaps || []).filter(gap => !terminalGapRows.some(candidate => candidate.name === gap.name)).map(gap => gap.name).sort();
         if (!selectiveQuality?.exhausted || !terminalGapRows.length || !before.persistentSupervisor?.terminalMissRecovery) {
           this.persist(dir, job, {
@@ -10936,10 +10955,14 @@ export class AutopilotSupervisor {
             try { return readJson(path.join(this.root, "assets/history/_review/candidates.json"))?.items || {}; }
             catch { return {}; }
           })();
-          const terminalGapRows = qualityRecovery.gaps.filter((gap) => terminalReviewGapEligibility({
+          const terminalPlanRows = (() => {
+            try { return Object.fromEntries((readJson(path.join(this.root, "build", "media_plan.json"))?.items || []).map((item) => [item.name, item])); }
+            catch { return {}; }
+          })();
+          const terminalGapRows = qualityRecovery.gaps.map((gap) => terminalGapResolutionRow({
             gap,
-            record: {...(terminalCandidateRows[gap.name] || {}), name: gap.name},
-          }).eligible);
+            record: {...(terminalCandidateRows[gap.name] || {}), ...(terminalPlanRows[gap.name] || {}), name: gap.name},
+          })).filter(Boolean);
           const terminalEligible = terminalGapRows.length > 0;
           const preservedTerminalGapNames = qualityRecovery.gaps
             .filter(gap => !terminalGapRows.some(candidate => candidate.name === gap.name))

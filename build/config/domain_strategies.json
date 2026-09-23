@@ -10,13 +10,104 @@
       "description": "Channel-neutral fallback. It structures evidence queries without fabricating research and authors a source-first media plan from the canonical script beats, transcript, provider registry, channel profile, and resolved creative contract.",
       "mediaPlan": {
         "minShotSec": 1.5
+      },
+      "relevance": {
+        "stopwords": [
+          "close", "up", "shot", "shots", "view", "photo", "photos", "image", "images",
+          "video", "videos", "texture", "background", "closeup", "clean", "holding", "pouring",
+          "scene", "setting", "indoor", "indoors", "table", "counter", "surface", "macro",
+          "footage", "clip", "clips", "stock", "editorial", "context", "comparing", "detail", "details"
+        ]
+      },
+      "metrics": {
+        "evidenceShare": {
+          "outputKey": "evidenceShareMix",
+          "metricKey": "evidenceSharePct",
+          "evidenceCountKey": "evidenceAssets",
+          "displayLabel": "source/document evidence",
+          "productionClasses": ["source-document", "contextual-proof"],
+          "targetBandPct": null
+        }
       }
     },
     "grocery-label-investigation": {
       "id": "grocery-label-investigation",
       "researchMode": "grocery-regulatory-v1",
       "mediaPlanMode": "grocery-v1",
-      "description": "Compatibility strategy for the current Grocery Verdict evidence workflow. Domain-specific regulatory lookup and media heuristics live behind the strategy boundary rather than in the universal dispatcher."
+      "description": "Compatibility strategy for the current Grocery Verdict evidence workflow. Domain-specific regulatory lookup and media heuristics live behind the strategy boundary rather than in the universal dispatcher.",
+      "relevance": {
+        "stopwords": [
+          "close", "up", "shot", "shots", "view", "photo", "photos", "image", "images", "video", "videos",
+          "kitchen", "pantry", "home", "jar", "jars", "bottle", "bottles", "tin", "tins", "bowl", "bowls",
+          "container", "containers", "texture", "background", "closeup", "clean", "plating", "hand", "hands",
+          "holding", "pouring", "scene", "setting", "indoor", "indoors", "table", "counter", "surface", "macro",
+          "footage", "clip", "clips", "stock", "product", "products", "food", "foods", "fresh", "american",
+          "shopper", "shoppers", "shopping", "grocery", "groceries", "aisle", "aisles", "store", "stores",
+          "supermarket", "supermarkets", "editorial", "context", "consumer", "consumers", "comparing", "reading",
+          "package", "packages", "packaged", "label", "labels", "evidence", "detail", "details", "category",
+          "categories", "major", "company", "companies", "record", "records"
+        ]
+      },
+      "metrics": {
+        "evidenceShare": {
+          "outputKey": "realBrandFootageMix",
+          "metricKey": "realBrandFootageSharePct",
+          "evidenceCountKey": "brandEvidenceAssets",
+          "displayLabel": "real brand/product evidence",
+          "productionClasses": ["product-proof", "source-document"],
+          "targetBandPct": [40, 60]
+        }
+      }
+    },
+    "space-explainer": {
+      "id": "space-explainer",
+      "researchMode": "generic-web-v1",
+      "mediaPlanMode": "generic-v1",
+      "description": "Evidence-led space and astronomy documentary strategy favoring public-domain agency imagery and attributable archival records.",
+      "mediaPlan": {
+        "minShotSec": 3,
+        "maxShotSec": 12,
+        "preferredTiers": ["open-media-api", "historical-api"],
+        "preferredProviders": ["nasa", "wikimedia", "nara", "loc", "europeana", "dpla"]
+      },
+      "relevance": {
+        "stopwords": ["close", "up", "shot", "shots", "view", "photo", "photos", "image", "images", "video", "videos", "background", "footage", "clip", "clips", "stock", "editorial", "context", "comparing", "detail", "details"]
+      },
+      "metrics": {
+        "evidenceShare": {
+          "outputKey": "evidenceShareMix",
+          "metricKey": "evidenceSharePct",
+          "evidenceCountKey": "evidenceAssets",
+          "displayLabel": "agency/archive evidence",
+          "productionClasses": ["source-document", "contextual-proof"],
+          "targetBandPct": null
+        }
+      }
+    },
+    "landmark-history": {
+      "id": "landmark-history",
+      "researchMode": "generic-web-v1",
+      "mediaPlanMode": "generic-v1",
+      "description": "Archival-heavy landmark history strategy favoring Wikimedia, Library of Congress, Europeana and DPLA records with map-friendly context.",
+      "mediaPlan": {
+        "minShotSec": 4,
+        "maxShotSec": 14,
+        "preferredTiers": ["historical-api", "open-media-api"],
+        "preferredProviders": ["wikimedia", "loc", "europeana", "dpla", "nara"]
+      },
+      "relevance": {
+        "stopwords": ["close", "up", "shot", "shots", "view", "photo", "photos", "image", "images", "video", "videos", "background", "footage", "clip", "clips", "stock", "editorial", "context", "comparing", "detail", "details"]
+      },
+      "metrics": {
+        "evidenceShare": {
+          "outputKey": "evidenceShareMix",
+          "metricKey": "evidenceSharePct",
+          "evidenceCountKey": "evidenceAssets",
+          "displayLabel": "archive evidence",
+          "productionClasses": ["source-document", "contextual-proof"],
+          "targetBandPct": null
+        }
+      }
     }
   },
   "aliases": {
@@ -26,6 +117,10 @@
     "generic-documentary": "generic",
     "documentary": "generic",
     "explainer": "generic",
-    "true-crime": "generic"
+    "true-crime": "generic",
+    "space": "space-explainer",
+    "astronomy": "space-explainer",
+    "landmarks": "landmark-history",
+    "place-history": "landmark-history"
   }
 }

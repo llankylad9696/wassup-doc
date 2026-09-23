@@ -7,6 +7,7 @@ import {verifyGateIntegrity} from "./tools/lib/gate_integrity.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./tools/lib/episode_mode.mjs";
 import { resolveTranscript, CANONICAL_BASENAME } from "./tools/lib/transcript_path.mjs";
 import { isTransparentImageArtifact, transparentArtifactCss } from "./tools/lib/image_artifacts.mjs";
+import { renderEvidenceCardHtml, validateEvidenceCardSpec } from "./tools/lib/evidence_card.mjs";
 // TIMING GUARD runs (and if needed auto-snaps data.mjs to the transcript) BEFORE data.mjs is
 // loaded. data.mjs MUST be a dynamic import: Node parses a static import graph before executing
 // any module, which would capture the pre-snap file — the exact desync this guard exists to kill.
@@ -909,6 +910,10 @@ export function buildChapter(ch){
       const hookDur = nextContiguous ? Q(rel(Number(nextB.timelineStartSec)) - hookCursor) : Q(rawEnd - rawStart);
       if (hookDur < 0.3) continue;
       const id = `hookmedia_${i}`;
+      if (media.sourceType === "evidence-card") {
+        emitEvidenceCard({id, beatId:b.id, cursor:hookCursor, dur:hookDur, spec:media.evidenceCardSpec});
+        continue;
+      }
       if (media.sourceType === "designed-scene") {
         emitDesignedCard({id, beatId:b.id, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cardHeadline:media.cardHeadline, cardClaim:media.cardClaim, cursor:hookCursor, dur:hookDur});
         continue;
@@ -1403,6 +1408,40 @@ export function buildChapter(ch){
     }
   }
 
+  // Evidence-card scene: a sourced claim and attribution, never a product/document imitation.
+  // The spec is hash-bound upstream; this renderer only lays out its exact text and optional
+  // already-reviewed assets.  No provider/network path exists here.
+  function emitEvidenceCardSegment({id, beatId, cursor, dur, spec}){
+    const specErrors = validateEvidenceCardSpec(spec, {episode: EPISODE_ID, root: ROOT});
+    if (specErrors.length) throw new Error(`gen: evidence-card ${beatId} is invalid: ${specErrors.join("; ")}`);
+    for (const asset of [spec.optionalAssets?.logo, spec.optionalAssets?.still].filter(Boolean)) {
+      const rel = String(asset.file || "").replaceAll("\\", "/");
+      if (!rel || path.isAbsolute(rel) || rel.includes("..") || !fs.existsSync(path.join(ROOT, rel)))
+        throw new Error(`gen: evidence-card ${beatId} optional asset is missing or unsafe: ${asset.file}`);
+    }
+    const stageId = `${id}_evidence_stage`;
+    const bodyHtml = renderEvidenceCardHtml(spec, {id});
+    hosts.push(`<div id="${id}" class="card-host clip storyboard-media" data-card-id="${id}" data-storyboard-media="true" data-designed-scene="true" data-evidence-card="true" data-assignment-resolution="evidence-card" data-storyboard-beat="${esc(beatId)}" data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:6;">
+      <div id="${stageId}" class="card evidence-card" data-card-id="${id}" style="position:absolute;inset:0;opacity:0;overflow:hidden;">${bodyHtml}</div>
+    </div>`);
+    tlines.push(`tl.fromTo('#${stageId}',{opacity:0,scale:.96,y:18},{opacity:1,scale:1,y:0,duration:.48,ease:'power3.out'},${cursor.toFixed(4)});`);
+    tlines.push(`tl.to('#${stageId}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);
+    tlines.push(`tl.set('#${stageId}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);
+  }
+  function emitEvidenceCard({id, beatId, cursor, dur, spec}){
+    if (dur <= DESIGNED_HOLD_MAX) {
+      emitEvidenceCardSegment({id, beatId, cursor, dur, spec});
+      return;
+    }
+    const segCount = Math.ceil(dur / DESIGNED_HOLD_MAX);
+    const segLen = Q(dur / segCount);
+    for (let i = 0; i < segCount; i++) {
+      const segCursor = Q(cursor + i * segLen);
+      const segDur = i === segCount - 1 ? Q(dur - segLen * (segCount - 1)) : segLen;
+      emitEvidenceCardSegment({id: i === 0 ? id : `${id}s${i}`, beatId, cursor: segCursor, dur: segDur, spec});
+    }
+  }
+
   // FLAT-BEAT-PER-ALLOCATION SCHEDULE (2026-07-19, replaces the old single-beat/segments[]
   // equal-division model — see STORYBOARD_ITEMS comment above and PIPELINE_STATE.md "S22
   // beat-consumption mismatch"). Every beat this item owns already carries its own exact,
@@ -1446,6 +1485,10 @@ export function buildChapter(ch){
         }
       }
       const id = `sbmedia${it.n}_${i}`;
+      if (media.sourceType === "evidence-card") {
+        emitEvidenceCard({id, beatId:b.id, cursor, dur, spec:media.evidenceCardSpec});
+        continue;
+      }
       if (media.sourceType === "designed-scene") {
         emitDesignedCard({id, beatId:b.id, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cardHeadline:media.cardHeadline, cardClaim:media.cardClaim, cursor, dur});
         continue;
@@ -1504,6 +1547,10 @@ export function buildChapter(ch){
         }
       }
       const id = `${idPrefix}_${i}`;
+      if (media.sourceType === "evidence-card") {
+        emitEvidenceCard({id, beatId:b.id, cursor, dur, spec:media.evidenceCardSpec});
+        continue;
+      }
       if (media.sourceType === "designed-scene") {
         emitDesignedCard({id, beatId:b.id, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cardHeadline:media.cardHeadline, cardClaim:media.cardClaim, cursor, dur});
         continue;

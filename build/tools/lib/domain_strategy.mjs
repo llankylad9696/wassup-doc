@@ -87,6 +87,8 @@ export function resolveDomainStrategy(root = process.cwd()) {
     researchMode: strategy.researchMode,
     mediaPlanMode: strategy.mediaPlanMode,
     options: strategy.mediaPlan || {},
+    relevance: strategy.relevance || {},
+    metrics: strategy.metrics || {},
     description: strategy.description || "",
     profile: {
       primary_niche: profile.primary_niche || null,

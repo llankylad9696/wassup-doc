@@ -12,6 +12,24 @@
         "generic food-industry process or supply-chain b-roll",
         "category stock imagery"
       ]
+    },
+    "space-explainer": {
+      "label": "space and astronomy documentary",
+      "categoryLabel": "Space-and-astronomy",
+      "categoryContextPhrase": "truthful astronomical scale, mission and observatory context",
+      "genericCoverageExamples": [
+        "public-domain agency imagery",
+        "attributable archival mission diagrams and observatory records"
+      ]
+    },
+    "landmark-history": {
+      "label": "landmark and place history documentary",
+      "categoryLabel": "Landmark-history",
+      "categoryContextPhrase": "truthful architectural, civic and geographic context for the named place",
+      "genericCoverageExamples": [
+        "archival photographs and postcards",
+        "map or city-context records from public collections"
+      ]
     }
   }
 }

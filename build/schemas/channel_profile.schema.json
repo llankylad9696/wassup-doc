@@ -5,6 +5,7 @@
   "type": "object",
   "required": ["profile_mix", "audience", "editorial", "confidence", "evidence"],
   "properties": {
+    "channel_id": { "type": "string", "description": "Stable channel/project identity used by engine contracts when no explicit project identity is supplied." },
     "primary_niche": { "type": "string" },
     "niche_id": { "type": "string", "description": "Stable project/channel niche identifier. It may match a registered niche/domain strategy, but an unregistered niche is valid and uses the channel-neutral domain strategy unless domain_strategy explicitly selects a registered adapter." },
     "domain_strategy": { "type": ["string", "null"], "description": "Optional explicit key/alias from build/config/domain_strategies.json. When absent/null, a registered niche_id is used; otherwise the channel-neutral default applies. Explicit unknown values fail closed." },

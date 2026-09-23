@@ -1,5 +1,6 @@
 {
   "_template": "AGENT: complete every field from REAL project/channel evidence, rename to channel_profile.json. S07 resolves this into build/creative_contract.json and downstream gates refuse an unusable profile. Schema: build/schemas/channel_profile.schema.json",
+  "channel_id": null,
   "primary_niche": null,
   "_niche_id": "AGENT: stable data identifier for this channel/niche. Reuse a registered niche/domain-strategy key when one exists; otherwise use a project-owned identifier and the generic domain strategy until a specialized adapter is intentionally registered.",
   "niche_id": null,

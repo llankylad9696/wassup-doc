@@ -84,3 +84,8 @@ build/runtime/acceptance/
 # engine pipeline run reports (local, regenerable)
 .tmp/engine_runs/
 .codex/archive/
+# Codex-era order evidence kept locally (large, not source)
+plan/orders/W01/
+plan/orders/W02/
+plan/orders/W03/
+plan/orders/W04/

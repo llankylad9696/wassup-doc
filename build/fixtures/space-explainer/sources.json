@@ -1,0 +1,11 @@
+{
+  "episode": "EP901",
+  "verifyBeforeProduction": true,
+  "sources": [
+    {"id":"nasa-earth-space","title":"NASA Earth and space science","publisher":"NASA","url":"https://www.nasa.gov/earth/","accessedAt":"2026-09-23T00:00:00Z","claimText":"NASA presents Earth and space science missions and public information.","rights":"verify NASA media rights and exact asset provenance before production","verifyBeforeProduction":true},
+    {"id":"nasa-webb","title":"James Webb Space Telescope mission","publisher":"NASA","url":"https://science.nasa.gov/mission/webb/","accessedAt":"2026-09-23T00:00:00Z","claimText":"NASA documents the Webb mission and its infrared astronomy purpose.","rights":"verify NASA media rights and exact asset provenance before production","verifyBeforeProduction":true},
+    {"id":"nasa-universe","title":"NASA universe science","publisher":"NASA Science","url":"https://science.nasa.gov/universe/","accessedAt":"2026-09-23T00:00:00Z","claimText":"NASA Science provides public explanations and mission context for the universe.","rights":"verify NASA media rights and exact asset provenance before production","verifyBeforeProduction":true},
+    {"id":"nasa-mars","title":"Mars overview","publisher":"NASA Solar System Exploration","url":"https://solarsystem.nasa.gov/planets/mars/overview/","accessedAt":"2026-09-23T00:00:00Z","claimText":"NASA describes Mars and the missions that study its surface and environment.","rights":"verify NASA media rights and exact asset provenance before production","verifyBeforeProduction":true},
+    {"id":"esa-space-science","title":"ESA space science","publisher":"European Space Agency","url":"https://www.esa.int/Science_Exploration/Space_Science","accessedAt":"2026-09-23T00:00:00Z","claimText":"ESA lists space-science missions and research, including astronomy observations.","rights":"verify ESA media rights and exact asset provenance before production","verifyBeforeProduction":true}
+  ]
+}

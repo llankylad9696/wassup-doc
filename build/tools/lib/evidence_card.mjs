@@ -1,0 +1,205 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+
+export const EVIDENCE_CARD_TIER = "evidence-card";
+export const EVIDENCE_CARD_ASSIGNMENT = "evidence-card";
+export const EVIDENCE_CARD_MANIFEST = "assets/history/_review/evidence_cards.json";
+
+const compact = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
+const sha256 = (value) => crypto.createHash("sha256").update(Buffer.isBuffer(value) ? value : (typeof value === "string" ? value : JSON.stringify(value))).digest("hex");
+const nonEmpty = (value) => compact(value).length > 0;
+
+function sourceClaimText(source = {}) {
+  if (nonEmpty(source.claimText)) return compact(source.claimText);
+  if (nonEmpty(source.claim)) return compact(source.claim);
+  if (Array.isArray(source.supports)) return source.supports.map(compact).filter(Boolean).join(" ");
+  return compact(source.supports);
+}
+
+export function normalizeEvidenceSources(sources = []) {
+  return (Array.isArray(sources) ? sources : []).map((source) => ({
+    id: compact(source?.id || source?.sourceId),
+    claimText: sourceClaimText(source),
+    name: compact(source?.name || source?.title || source?.publisher),
+    publisher: compact(source?.publisher || source?.creator || source?.organization || source?.name),
+    date: compact(source?.date || source?.publishedAt || source?.accessedAt),
+    url: compact(source?.url || source?.locator),
+  })).filter((source) => source.id && source.claimText);
+}
+
+function evidenceBearing(record = {}) {
+  if (record.evidenceBearing === true || record.claimBearing === true) return true;
+  const productionClass = compact(record.productionClass).toLowerCase();
+  return record.mediaType === "document" || Boolean(record.evidenceIntent) ||
+    /(?:evidence|claim|proof|document|product|label|source|citation)/.test(productionClass);
+}
+
+/**
+ * Resolve the evidence-card rung without reading episode files or making a provider call.
+ * A source must carry its own non-empty claim text; a source URL/title alone is attribution,
+ * not evidence that can truthfully be shown on screen.
+ */
+export function evidenceCardEligibility(record = {}) {
+  const sources = normalizeEvidenceSources(record.evidenceSources || record.sourceBindings || record.sources);
+  const action = record.actionRequirement || {};
+  const actionIsEvidence = record.actionIsEvidence === true || action.actionIsEvidence === true ||
+    action.evidenceRole === "action";
+  if (!evidenceBearing(record)) return { eligible: false, reason: "not-evidence-bearing", sources, actionIsEvidence };
+  if (!sources.length) return { eligible: false, reason: "no-source-record", typedError: "S09_EVIDENCE_SOURCE_MISSING", sources, actionIsEvidence };
+  if (actionIsEvidence) return { eligible: false, reason: "action-is-evidence", typedError: "ACTION_EVIDENCE_REQUIRES_TEMPORAL_MEDIA", sources, actionIsEvidence };
+  return { eligible: true, reason: "sourced-claim", sources, actionIsEvidence };
+}
+
+function canonicalSpec(spec) {
+  if (Array.isArray(spec)) return spec.map(canonicalSpec);
+  if (spec && typeof spec === "object") {
+    return Object.fromEntries(Object.keys(spec).sort().map((key) => [key, canonicalSpec(spec[key])]));
+  }
+  return spec;
+}
+
+export function evidenceCardSpecHash(spec) {
+  const { specSha256: _ignored, ...material } = spec || {};
+  return sha256(canonicalSpec(material));
+}
+
+/** Build the render-time designed asset. All visible claim/source copy comes from S06 evidence. */
+export function createEvidenceCardSpec({
+  episode,
+  beatId,
+  scriptBeatId = beatId,
+  allocationId,
+  timelineStartSec,
+  timelineEndSec,
+  sources = [],
+  claimText = "",
+  logo = null,
+  still = null,
+} = {}) {
+  const normalized = normalizeEvidenceSources(sources);
+  const claims = compact(claimText) || normalized.map((source) => source.claimText).join(" ");
+  if (!/^EP\d{3}$/i.test(String(episode || ""))) throw new Error("evidence-card spec requires an EP### episode");
+  if (!nonEmpty(beatId) || !nonEmpty(allocationId)) throw new Error("evidence-card spec requires beatId and allocationId");
+  if (!nonEmpty(claims) || !normalized.length) throw new Error("evidence-card spec requires non-empty sourced claim text and at least one source");
+  const primary = normalized[0];
+  const optionalAsset = (asset) => {
+    if (!asset) return undefined;
+    const file = compact(asset.file || asset.path);
+    if (!file) return undefined;
+    // Supporting logos/stills are optional; one without a rights record is dropped, never shown.
+    if (!asset.rights || typeof asset.rights !== "object") return undefined;
+    return { file, fileSha256: compact(asset.fileSha256), kind: compact(asset.kind || "image"), rights: asset.rights || null };
+  };
+  const material = {
+    schemaVersion: 1,
+    kind: "evidence-card",
+    episode: String(episode).toUpperCase(),
+    beatId: compact(beatId),
+    scriptBeatId: compact(scriptBeatId),
+    allocationId: compact(allocationId),
+    timelineStartSec: Number(timelineStartSec),
+    timelineEndSec: Number(timelineEndSec),
+    claimText: claims,
+    source: {
+      id: primary.id,
+      name: primary.name || primary.id,
+      publisher: primary.publisher || primary.name || primary.id,
+      date: primary.date || null,
+      url: primary.url || null,
+    },
+    sources: normalized,
+    optionalAssets: {
+      logo: optionalAsset(logo) || null,
+      still: optionalAsset(still) || null,
+    },
+    rights: {
+      basis: "project-designed",
+      sources: normalized.map((source) => source.url || source.id),
+    },
+    assignmentResolution: EVIDENCE_CARD_ASSIGNMENT,
+  };
+  return { ...material, specSha256: evidenceCardSpecHash(material) };
+}
+
+export function validateEvidenceCardSpec(spec, { episode, root = process.cwd(), checkAssets = false } = {}) {
+  const errors = [];
+  const eligibility = evidenceCardEligibility({
+    evidenceBearing: true,
+    productionClass: "evidence-card",
+    evidenceSources: spec?.sources,
+  });
+  if (!spec || spec.kind !== "evidence-card") errors.push("spec.kind must be evidence-card");
+  if (episode && String(spec?.episode || "").toUpperCase() !== String(episode).toUpperCase()) errors.push("spec episode mismatch");
+  if (!nonEmpty(spec?.claimText)) errors.push("spec claimText is required");
+  if (!eligibility.sources.length) errors.push("spec sources must contain non-empty claim text");
+  if (!spec?.rights || spec.rights.basis !== "project-designed" || !Array.isArray(spec.rights.sources) || !spec.rights.sources.length) errors.push("spec rights must be project-designed and bind source ids/urls");
+  if (!/^[a-f0-9]{64}$/i.test(String(spec?.specSha256 || "")) || evidenceCardSpecHash(spec) !== spec.specSha256) errors.push("specSha256 does not match canonical spec bytes");
+  if (checkAssets) {
+    for (const asset of [spec?.optionalAssets?.logo, spec?.optionalAssets?.still].filter(Boolean)) {
+      const file = path.resolve(root, String(asset.file || ""));
+      if (file === path.resolve(root) || !file.startsWith(`${path.resolve(root)}${path.sep}`)) errors.push(`optional asset path is outside the project: ${asset.file}`);
+      if (!fs.existsSync(file)) errors.push(`optional asset is missing: ${asset.file}`);
+      if (!/^[a-f0-9]{64}$/i.test(String(asset.fileSha256 || ""))) errors.push(`optional asset is not hash-bound: ${asset.file}`);
+      else if (fs.existsSync(file) && sha256(fs.readFileSync(file)) !== String(asset.fileSha256).toLowerCase()) errors.push(`optional asset hash does not match its bytes: ${asset.file}`);
+      if (!asset.rights || typeof asset.rights !== "object" || !String(asset.rights.basis || "").trim()) errors.push(`optional asset rights are missing: ${asset.file}`);
+    }
+  }
+  return errors;
+}
+
+export function registerEvidenceCardSpecs({ root = process.cwd(), episode, specs = [], out = EVIDENCE_CARD_MANIFEST } = {}) {
+  const rows = (Array.isArray(specs) ? specs : []).map((spec) => {
+    const errors = validateEvidenceCardSpec(spec, { episode, root, checkAssets: true });
+    if (errors.length) throw new Error(`evidence-card ${spec?.beatId || "unknown"} is invalid: ${errors.join("; ")}`);
+    return {
+      name: spec.beatId,
+      episode: spec.episode,
+      beatId: spec.beatId,
+      allocationId: spec.allocationId,
+      specSha256: spec.specSha256,
+      spec,
+      rights: spec.rights,
+      sourceBindings: spec.sources.map((source) => source.id),
+    };
+  });
+  const manifest = { schemaVersion: 1, kind: "evidence-card-registry", episode: String(episode).toUpperCase(), assets: rows };
+  const file = path.resolve(root, out);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+  return { file: out.replaceAll("\\", "/"), sha256: sha256(fs.readFileSync(file)), manifest };
+}
+
+export function evidenceCardManifestEntry(manifest, name) {
+  return (Array.isArray(manifest?.assets) ? manifest.assets : []).find((entry) => entry?.name === name || entry?.beatId === name) || null;
+}
+
+/**
+ * Render-safe body markup for the deterministic HyperFrames evidence-card scene.
+ * This helper deliberately accepts only the already validated spec: it never fetches a URL,
+ * resolves a provider asset, or invents attribution/copy.  The scene wrapper/timeline lives in
+ * build/gen.mjs; keeping this body pure makes the renderer smoke-testable without a browser.
+ */
+export function renderEvidenceCardHtml(spec, { id = "evidence-card" } = {}) {
+  const errors = validateEvidenceCardSpec(spec);
+  if (errors.length) throw new Error(`cannot render invalid evidence-card: ${errors.join("; ")}`);
+  const esc = (value) => String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+  const source = spec.source || spec.sources?.[0] || {};
+  const sourceLine = [source.name, source.publisher, source.date].filter(nonEmpty).join(" · ");
+  const asset = (spec.optionalAssets?.still || spec.optionalAssets?.logo)?.file;
+  const assetTag = asset
+    ? `<img id="${esc(id)}_asset" alt="" src="${esc(String(asset).replaceAll("\\", "/"))}" style="position:absolute;right:110px;top:128px;width:420px;height:300px;object-fit:contain;opacity:.9;" />`
+    : "";
+  const logo = spec.optionalAssets?.logo?.file && spec.optionalAssets?.still?.file
+    ? `<img id="${esc(id)}_logo" alt="" src="${esc(String(spec.optionalAssets.logo.file).replaceAll("\\", "/"))}" style="position:absolute;right:150px;bottom:122px;width:240px;height:90px;object-fit:contain;opacity:.88;" />`
+    : "";
+  return `<div id="${esc(id)}_plate" style="position:absolute;inset:0;background:linear-gradient(135deg,#111827,#26384d);"></div>
+    <div id="${esc(id)}_rule" style="position:absolute;left:120px;top:150px;width:10px;height:650px;background:#f4c56c;"></div>
+    ${assetTag}${logo}
+    <div id="${esc(id)}_claim" style="position:absolute;left:190px;right:${asset ? 600 : 150}px;top:185px;font-family:'Space Grotesk';font-weight:800;font-size:58px;line-height:1.12;color:#fff;">${esc(spec.claimText)}</div>
+    <div id="${esc(id)}_source" style="position:absolute;left:190px;right:150px;bottom:155px;font-family:'Space Grotesk';font-weight:500;font-size:28px;line-height:1.25;color:#d7e0ea;">Source: ${esc(sourceLine)}</div>`;
+}

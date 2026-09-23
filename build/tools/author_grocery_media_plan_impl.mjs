@@ -25,7 +25,8 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { loadWords, resolveOrderedCues } from "./lib/transcript_cue.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
-import { applicableTiersFor, shortQuery } from "./lib/sourcing_policy.mjs";
+import { applicableTiersFor, shortQuery, sourcingTierOrder } from "./lib/sourcing_policy.mjs";
+import { evidenceCardEligibility, EVIDENCE_CARD_TIER } from "./lib/evidence_card.mjs";
 import { loadEntities } from "./lib/entity_manifest.mjs";
 import { dominantStyleProfile, resolveMediaSemantics } from "./lib/channel_framing.mjs";
 import { resolveTranscript } from "./lib/transcript_path.mjs";
@@ -61,6 +62,27 @@ if (!(durationSec > 0)) throw new Error(`${EPISODE} transcript is incomplete`);
 // episode from scripts/<EP>/beats.json + sources.json (see lib/entity_manifest.mjs); no niche,
 // brand, or channel string survives in this file's inputs.
 const TOPICS = loadEntities({ root: ROOT, episode: EPISODE, transcript: TRANSCRIPT });
+const SCRIPT_BEATS = (() => {
+  const doc = JSON.parse(fs.readFileSync(path.join(ROOT, "scripts", EPISODE, "beats.json"), "utf8"));
+  return new Map((Array.isArray(doc) ? doc : doc.beats || []).map((beat) => [beat.id, beat]));
+})();
+const SOURCE_RECORDS = (() => {
+  const file = path.join(ROOT, "scripts", EPISODE, "sources.json");
+  if (!fs.existsSync(file)) return new Map();
+  const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+  return new Map((doc.sources || []).map((source) => [source.id, source]));
+})();
+function evidenceSourcesFor(topic) {
+  const beat = SCRIPT_BEATS.get(topic.section) || {};
+  return (Array.isArray(beat.sourceIds) ? beat.sourceIds : []).map((id) => SOURCE_RECORDS.get(id)).filter(Boolean).map((source) => ({
+    id: source.id,
+    claimText: source.claimText || source.claim || (Array.isArray(source.supports) ? source.supports.join(" ") : source.supports),
+    name: source.title || source.name || source.publisher || source.id,
+    publisher: source.publisher || source.creator || source.organization || source.title,
+    date: source.date || source.publishedAt || source.accessedAt,
+    url: source.url,
+  }));
+}
 
 // Every section after the first MUST carry a cue and MUST resolve against the live transcript,
 // in order -- a cue that fails to match is a hard failure (bad cue text or genuine re-timing
@@ -326,7 +348,7 @@ function thinForVideo(section) {
   return (counts.video || 0) < MIN_CANDIDATES_BEFORE_BROADENING && (counts.image || 0) >= MIN_CANDIDATES_BEFORE_BROADENING;
 }
 
-const registryOrder = REGISTRY_POLICY.fallbackOrder;
+const registryOrder = sourcingTierOrder(REGISTRY_POLICY);
 function ladderFor(tier, mediaType) {
   const primary = ["historical-api", "logo-api", "open-media-api"].includes(tier) ? tier : "stock-api";
   const ladder = ["owned-library", primary];
@@ -387,7 +409,18 @@ for (const [globalIndex, shot] of shots.entries()) {
     }
     seenQuerySignatures.set(sigKey, priorCount + 1);
   }
+  const evidenceSources = evidenceSourcesFor(shot.topic);
+  const actionIsEvidence = (SCRIPT_BEATS.get(shot.topic.section)?.actionIsEvidence === true) || shot.topic.actionIsEvidence === true;
+  const evidenceCard = evidenceCardEligibility({
+    mediaType: cls.mediaType,
+    productionClass: cls.productionClass,
+    evidenceBearing: cls.productionClass === "product-proof" || cls.productionClass === "source-document" || cls.mediaType === "document",
+    actionRequirement: { mode: actionMode },
+    actionIsEvidence,
+    evidenceSources,
+  });
   const fallbackLadder = ladderFor(cls.tier, cls.mediaType);
+  if (evidenceCard.eligible && !fallbackLadder.includes(EVIDENCE_CARD_TIER)) fallbackLadder.push(EVIDENCE_CARD_TIER);
   // Tiers actually queried at the primary rung, even though only one is the "official" ladder
   // tier -- see lib/sourcing_policy.mjs's applicableTiersFor / relevantProviders (user-directed
   // 2026-07-29: don't pre-exclude a compatible provider because it might not hit; fetch it and let
@@ -398,7 +431,11 @@ for (const [globalIndex, shot] of shots.entries()) {
   const alsoSearched = applicableTiersFor(cls.mediaType, REGISTRY);
   const excludedTierRationales = {};
   for (const tier of registryOrder.filter(value => !fallbackLadder.includes(value) && !alsoSearched.includes(value))) {
-    excludedTierRationales[tier] = tier === "generated-last"
+    excludedTierRationales[tier] = tier === EVIDENCE_CARD_TIER && evidenceCard.reason === "no-source-record"
+      ? "This beat has no cited S06 source record with non-empty claim text; S09 reports S09_EVIDENCE_SOURCE_MISSING and must not defer the defect to S15."
+      : tier === EVIDENCE_CARD_TIER && evidenceCard.reason === "action-is-evidence"
+        ? "The visible action itself is the evidence and requires temporal proof; a static evidence card would not establish that action."
+        : tier === "generated-last"
       ? "Generation cannot safely recreate current package text or evidence and remains unavailable until every applicable real-media rung is independently exhausted."
       : `The ${tier} route is not the correct evidence class for this ${cls.productionClass} shot; the planned ${cls.tier} route is materially better matched and earlier applicable routes are recorded explicitly.`;
   }
@@ -463,6 +500,10 @@ for (const [globalIndex, shot] of shots.entries()) {
     timelineEndSec: shot.end,
     fallbackLadder,
     excludedTierRationales,
+    evidenceBearing: evidenceCard.eligible || cls.productionClass === "product-proof" || cls.productionClass === "source-document" || cls.mediaType === "document",
+    evidenceSources,
+    evidenceCardEligibility: { eligible: evidenceCard.eligible, reason: evidenceCard.reason, typedError: evidenceCard.typedError || null, actionIsEvidence },
+    ...(evidenceCard.reason === "no-source-record" ? { planningError: { code: "S09_EVIDENCE_SOURCE_MISSING", beatId, message: "evidence-bearing beat has no cited source record with non-empty claim text" } } : {}),
     intendedUse: `A ${cls.productionClass} shot supporting: ${cue || shot.topic.subject}.`,
     narrativeContext: `At ${shot.start.toFixed(1)}-${shot.end.toFixed(1)} seconds the narrator says "${cue || shot.topic.subject}". The edit must advance the Grocery Verdict claim with concrete, truthful media.`,
     // PER-BEAT visualIntent (P2, 2026-08-05): appends this shot's own cue keywords (when the beat

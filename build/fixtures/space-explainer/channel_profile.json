@@ -1,0 +1,31 @@
+{
+  "channel_id": "space-explainer",
+  "primary_niche": "space and astronomy documentary",
+  "niche_id": "space-explainer",
+  "domain_strategy": "space-explainer",
+  "format": "16:9 long-form evidence-led space documentary",
+  "profile_mix": {
+    "science_tech": 0.7,
+    "documentary": 0.3
+  },
+  "audience": {
+    "age_range": "18-70+",
+    "knowledge_level": "general adult audience curious about astronomy",
+    "region": "global",
+    "language": "en-US",
+    "reading_speed": "medium",
+    "visual_sensitivity": "medium; scale and labels must remain legible"
+  },
+  "editorial": {
+    "authority_level": "calm and source-transparent",
+    "evidence_burden": "high; mission, measurement and scale claims require an attributable agency or research source",
+    "sensationalism": "restrained; uncertainty is named rather than dramatized",
+    "visual_density": "moderate; diagrams and archival holds have room to breathe"
+  },
+  "confidence": 0.9,
+  "evidence": [
+    "Synthetic W14-C fixture brief: public-source space and astronomy documentary.",
+    "Profile mix uses the registered science_tech and documentary styles.",
+    "Domain strategy declares agency/open-media and archival preference."
+  ]
+}

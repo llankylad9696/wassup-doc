@@ -1,0 +1,31 @@
+{
+  "channel_id": "landmark-history",
+  "primary_niche": "history of famous landmarks and places",
+  "niche_id": "landmark-history",
+  "domain_strategy": "landmark-history",
+  "format": "16:9 long-form archival landmark history documentary",
+  "profile_mix": {
+    "documentary": 0.8,
+    "travel_geography": 0.2
+  },
+  "audience": {
+    "age_range": "18-75+",
+    "knowledge_level": "general adult audience interested in place and history",
+    "region": "global",
+    "language": "en-US",
+    "reading_speed": "medium",
+    "visual_sensitivity": "medium; archival captions and maps must remain legible"
+  },
+  "editorial": {
+    "authority_level": "calm, archival and source-transparent",
+    "evidence_burden": "high; dates, design claims and civic history require attributable records",
+    "sensationalism": "restrained; distinguish documented history from legend",
+    "visual_density": "moderate; archival stills, maps and documents receive readable holds"
+  },
+  "confidence": 0.9,
+  "evidence": [
+    "Synthetic W14-C fixture brief: archival-heavy landmark history.",
+    "Profile mix uses the registered documentary and travel_geography styles.",
+    "Domain strategy declares Wikimedia, Library of Congress, Europeana and DPLA preference."
+  ]
+}

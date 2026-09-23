@@ -38,6 +38,19 @@ function producerScripts(root) {
   return Object.fromEntries(map.stages.map((stage) => [stage.id, stage.script ?? null]));
 }
 
+/** Resolve the project identity from channel data when the caller does not supply one. */
+export function resolveProjectIdentity(root) {
+  const profileFile = path.join(root, "build", "intelligence", "channel_profile.json");
+  try {
+    const profile = JSON.parse(fs.readFileSync(profileFile, "utf8"));
+    const value = profile.channel_id || profile.channelId || profile.domain_strategy || profile.niche_id;
+    if (typeof value === "string" && value.trim()) return value.trim();
+  } catch {
+    // The engine can still validate a caller-supplied project identity in a minimal fixture root.
+  }
+  return "channel-config";
+}
+
 /** Default producer: the stage's existing npm route, scoped to the episode. */
 export function npmProducer({ root, episode, script, args = [], env = {} }) {
   const npm = process.platform === "win32" ? "npm.cmd" : "npm";
@@ -69,14 +82,14 @@ export async function runPipeline({
   from,
   to,
   runIdentity = `engine-${episode}-${Date.now()}`,
-  projectIdentity = "grocery-verdict",
+  projectIdentity,
   producer = npmProducer,
   producerArgs = {},
   log = () => {}
 }) {
   if (!/^EP\d{3,}$/.test(episode ?? "")) throw new TypeError("episode must look like EP###");
   if (!/^[0-9a-f]{40}$/.test(head ?? "")) throw new TypeError("head must be a 40-character commit SHA");
-  const identity = { runIdentity, projectIdentity, episodeIdentity: episode };
+  const identity = { runIdentity, projectIdentity: projectIdentity || resolveProjectIdentity(root), episodeIdentity: episode };
   const runner = new DagRunner({ registry: STAGE_REGISTRY, ...identity });
   const scripts = producerScripts(root);
   const order = runner.graph.topologicalOrder;

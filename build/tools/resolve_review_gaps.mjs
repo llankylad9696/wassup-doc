@@ -30,6 +30,7 @@ import { attemptCoverageErrors } from "./lib/sourcing_policy.mjs";
 import { safeName } from "./lib/files.mjs";
 import { reconcileTerminalAssignment } from "./lib/terminal_assignment.mjs";
 import { validateTerminalReviewAttestation } from "./lib/terminal_review_recovery.mjs";
+import { EVIDENCE_CARD_TIER, EVIDENCE_CARD_MANIFEST, createEvidenceCardSpec, evidenceCardEligibility, registerEvidenceCardSpecs } from "./lib/evidence_card.mjs";
 verifyGateIntegrity("resolve_review_gaps.mjs");
 
 const ROOT = process.cwd();
@@ -66,6 +67,8 @@ if (!TERMINAL_MODE && reviewQualityGaps.length > MAX_AUTO_RESOLVE) {
 }
 
 const candidatesDoc = read(CANDIDATES_FILE);
+const plan = read(PLAN_FILE, null);
+const planByName = new Map((plan?.items || []).map((item) => [item.name, item]));
 if (!candidatesDoc) { console.error(`resolve_review_gaps: missing ${path.relative(ROOT, CANDIDATES_FILE)}`); process.exit(1); }
 let terminalProof = null;
 if (TERMINAL_MODE) {
@@ -88,8 +91,12 @@ if (TERMINAL_MODE) {
     console.error("resolve_review_gaps: terminal proof names no current residuals");
     process.exit(1);
   }
-  if (reviewQualityGaps.some(g => !candidatesDoc.items?.[g.name] || candidatesDoc.items[g.name].mediaType !== "image")) {
-    console.error("resolve_review_gaps: terminal review-quality recovery is image-only; non-image gaps remain fail-closed");
+  if (reviewQualityGaps.some(g => {
+    const record = candidatesDoc.items?.[g.name];
+    const authored = planByName.get(g.name) || {};
+    return !record || (record.mediaType !== "image" && !evidenceCardEligibility({...record, ...authored}).eligible);
+  })) {
+    console.error("resolve_review_gaps: terminal review-quality recovery permits only image generated residuals or eligible evidence-card resolutions; other non-image gaps remain fail-closed");
     process.exit(1);
   }
 }
@@ -97,11 +104,12 @@ if (TERMINAL_MODE) {
 // Refuse before mutating any in-memory miss/candidate records when the plan is absent, malformed,
 // or bound to another episode; otherwise a partial gap conversion could leave candidates.json
 // claiming a terminal that the next producer cannot discover or validate.
-const plan = read(PLAN_FILE, null);
 if (!plan || !Array.isArray(plan.items) || !plan.episode || (candidatesDoc.episode && plan.episode !== candidatesDoc.episode)) {
   console.error(`resolve_review_gaps: missing, malformed, or episode-mismatched ${path.relative(ROOT, PLAN_FILE)} -- refusing to mutate review gaps.`);
   process.exit(1);
 }
+const evidenceCardSpecs = [];
+const evidenceCardNames = new Set();
 const shortlistDoc = read(SHORTLIST_FILE, { schemaVersion: 1, batchHash: candidatesDoc.batchHash, items: {} });
 // PRESERVE PRIOR MISS EVIDENCE ACROSS A batchHash CHANGE (2026-07-31, stale-state incident
 // remediation): batchHash is a hash of the WHOLE batch, so it changes any time even one unrelated
@@ -168,6 +176,48 @@ const stillUnresolved = [];
 for (const gap of reviewQualityGaps) {
   const name = gap.name;
   const record = candidatesDoc.items?.[name];
+  const authored = planByName.get(name) || {};
+  const cardEligibility = evidenceCardEligibility({...record, ...authored, evidenceSources: authored.evidenceSources || record?.evidenceSources});
+  const cardEligible = Boolean(cardEligibility.eligible && authored.fallbackLadder?.includes(EVIDENCE_CARD_TIER));
+  if (cardEligible) {
+    const primarySource = cardEligibility.sources[0];
+    try {
+      const spec = createEvidenceCardSpec({
+        episode: plan.episode,
+        beatId: authored.beatId,
+        scriptBeatId: authored.scriptBeatId,
+        allocationId: authored.allocationId,
+        timelineStartSec: authored.timelineStartSec,
+        timelineEndSec: authored.timelineEndSec,
+        sources: cardEligibility.sources,
+        claimText: authored.claimText || primarySource.claimText,
+        logo: authored.evidenceCardAssets?.logo,
+        still: authored.evidenceCardAssets?.still,
+      });
+      evidenceCardSpecs.push(spec);
+      evidenceCardNames.add(name);
+      missesDoc.items[name] = {
+        status: "verified-miss",
+        reason: `${gap.reason || "No reviewed real-media candidate cleared the evidence-bearing beat."} Real candidates were exhausted without a truthful source asset; the sourced claim is preserved as a deterministic evidence-card treatment instead of being generated or imitated.`,
+        nextRung: Number(record?.rung || authored.rung) + 1,
+        reviewedCandidates: [],
+        exhaustion: { allConfiguredProvidersAttempted: true, noRelevantCandidateAfterAllPasses: true, passReviews: { "literal-subject": true, "visible-action": true, "contextual-substitute": true } },
+        contextualSubstituteRationale: "Evidence card is a project-designed attribution treatment; it shows the sourced claim and source identity without fabricating the product, document, label, certification, or action.",
+        gapClass: "evidence-card",
+        generationEligibility: "not-generatable",
+        verifiedZeroResult: !(record?.candidates || []).length,
+        evidenceHash: crypto.createHash("sha256").update(JSON.stringify({batchHash: candidatesDoc.batchHash,name,claimText: spec.claimText,sources: spec.sources})).digest("hex"),
+      };
+      shortlistDoc.items[name] = (record?.candidates || []).map((candidate) => candidate.id).slice(0, 5);
+      if (record) record.outcome = "documented-miss";
+      resolved.push(name);
+      continue;
+    } catch (error) {
+      console.log(`resolve_review_gaps: ${name} evidence-card spec failed (${error.message}) -- leaving it unresolved.`);
+      stillUnresolved.push(gap);
+      continue;
+    }
+  }
   // The residual branch currently produces still images. Video/audio gaps stay in the bounded
   // provider-resourcing path; changing their media type here would make the later census lie
   // about what was reviewed and what the renderer will consume.
@@ -255,6 +305,34 @@ if (resolved.length) {
     if (!item) throw new Error(`${name}: current media plan has no matching allocation`);
     const originalRung = Number(item.rung);
     item.outcome = "documented-miss";
+    if (evidenceCardNames.has(name)) {
+      const ladder = Array.isArray(item.fallbackLadder) ? item.fallbackLadder.slice() : [];
+      if (!ladder.includes(EVIDENCE_CARD_TIER)) ladder.push(EVIDENCE_CARD_TIER);
+      item.fallbackLadder = ladder;
+      item.rung = originalRung;
+      item.tier = ladder[originalRung - 1];
+      const spec = evidenceCardSpecs.find((candidate) => candidate.beatId === item.beatId);
+      const cardName = `${item.name}_evidence_card`;
+      const card = {
+        ...item,
+        name: cardName,
+        rung: originalRung + 1,
+        tier: EVIDENCE_CARD_TIER,
+        outcome: "designed-selected",
+        assignmentResolution: "evidence-card",
+        manifest: EVIDENCE_CARD_MANIFEST,
+        manifestName: spec?.beatId || item.beatId,
+        file: null,
+        evidenceCardSpecSha256: spec?.specSha256 || null,
+        evidenceCardSpec: spec || null,
+        evidenceSources: spec?.sources || item.evidenceSources || [],
+      };
+      const priorCard = plan.items.find((candidate) => candidate.name === cardName);
+      if (priorCard) {
+        if (JSON.stringify(priorCard) !== JSON.stringify(card)) throw new Error(`${cardName}: existing evidence-card terminal does not match the current sourced claim`);
+      } else plan.items.push(card);
+      continue;
+    }
     // Preserve the exhausted API rung and append a real generated terminal rung. The previous
     // implementation bumped this same item into generated-last without changing its outcome,
     // leaving an allocation with no terminal selection; media:census then failed and S17 could
@@ -284,6 +362,7 @@ if (resolved.length) {
       plan.items.push(generated);
     }
   }
+  if (evidenceCardSpecs.length) registerEvidenceCardSpecs({root: ROOT, episode: plan.episode, specs: evidenceCardSpecs, out: EVIDENCE_CARD_MANIFEST});
   fs.writeFileSync(PLAN_FILE, `${JSON.stringify(plan, null, 2)}\n`);
 
   // RE-STAMP PLAN BINDING + BATCH HASH (2026-07-31, stale-state incident fix): mutating either

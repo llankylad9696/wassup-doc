@@ -1,0 +1,12 @@
+{
+  "episode": "EP901",
+  "verifyBeforeProduction": true,
+  "beats": [
+    {"id":"opening-sky","narration":"The night sky looks still, but every point of light is a measurement in motion.","approxDurationSec":7,"visualAnchors":["star field with measured points of light","observatory archive frame"],"queryFamilies":["night sky astronomy archive","observatory star field public domain"],"sourceIds":["nasa-earth-space"]},
+    {"id":"webb-window","narration":"The James Webb Space Telescope reads infrared light so distant galaxies can be studied through a different window.","approxDurationSec":9,"visualAnchors":["James Webb Space Telescope mission image","infrared galaxy field"],"queryFamilies":["James Webb infrared galaxies NASA","JWST mission public domain image"],"sourceIds":["nasa-webb"]},
+    {"id":"planet-formation","narration":"Planet formation is a long sequence of dust, gravity and collisions, not a single instant captured in a picture.","approxDurationSec":9,"visualAnchors":["protoplanetary disk illustration","dust and planet formation diagram"],"queryFamilies":["planet formation NASA diagram","protoplanetary disk agency archive"],"sourceIds":["nasa-universe"]},
+    {"id":"mars-record","narration":"Mars missions turn a faraway world into a place with maps, rocks, weather records and carefully bounded questions.","approxDurationSec":9,"visualAnchors":["Mars surface panorama","Mars rover mission map"],"queryFamilies":["Mars rover NASA public domain","JPL Mars mission map archive"],"sourceIds":["nasa-mars"]},
+    {"id":"gaia-map","narration":"The Gaia mission measures stellar positions and motion so the Milky Way can be modeled as a changing structure.","approxDurationSec":9,"visualAnchors":["Gaia Milky Way map","stellar motion visualization"],"queryFamilies":["ESA Gaia Milky Way map","Gaia stellar motion archive"],"sourceIds":["esa-space-science"]},
+    {"id":"evidence-close","narration":"The useful conclusion is modest: agency archives make space stories testable when each image, number and scale claim keeps its source.","approxDurationSec":8,"visualAnchors":["NASA source record with image credit","archive citation card beside astronomy visual"],"queryFamilies":["NASA image archive citation","space science source record"],"sourceIds":["nasa-earth-space","esa-space-science"]}
+  ]
+}

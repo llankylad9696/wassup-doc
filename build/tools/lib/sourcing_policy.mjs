@@ -12,6 +12,23 @@ export function apiTiers(root = process.cwd()) {
   return new Set(registry.providers.map(p => p.tier).filter(tier => tier && tier !== "generated-last"));
 }
 
+// Evidence cards are a project-designed terminal treatment, not a provider tier. Keep the
+// provider registry's real-media order intact and insert this zero-egress rung immediately before
+// the older designed/generated terminal classes. Consumers that validate ladder ordering must use
+// this projection rather than treating an evidence-card as an API provider.
+export const EVIDENCE_CARD_TIER = "evidence-card";
+export function sourcingTierOrder(registryOrOrder = []) {
+  const configured = Array.isArray(registryOrOrder)
+    ? registryOrOrder
+    : (registryOrOrder?.policy?.fallbackOrder || []);
+  const order = [...configured];
+  if (!order.includes(EVIDENCE_CARD_TIER)) {
+    const generatedIndex = order.indexOf("generated-last");
+    order.splice(generatedIndex >= 0 ? generatedIndex : order.length, 0, EVIDENCE_CARD_TIER);
+  }
+  return order;
+}
+
 export const REQUIRED_SEARCH_ROLES = Object.freeze(["literal-subject", "visible-action", "contextual-substitute"]);
 export const DOCUMENTARY_SEARCH_ROLES = Object.freeze(["literal-subject", "named-entity", "date-era", "location", "primary-source-artifact", "archival-audiovisual", "contextual-substitute"]);
 export const MIN_QUERIES_PER_PASS = 2;

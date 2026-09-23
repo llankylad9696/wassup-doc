@@ -173,5 +173,8 @@ export function bindingsForBeat({ beat, context, brandAssets = {} }) {
     attribution: str(claims.attribution),
     cardHeadline: str(beat?.media?.cardHeadline),
     cardClaim: str(beat?.media?.cardClaim),
+    evidenceCard: beat?.media?.sourceType === "evidence-card" ? beat.media.evidenceCardSpec : undefined,
+    evidenceClaimText: beat?.media?.sourceType === "evidence-card" ? str(beat.media.evidenceCardSpec?.claimText || beat.media.cardClaim) : undefined,
+    evidenceSourceName: beat?.media?.sourceType === "evidence-card" ? str(beat.media.evidenceSource?.name || beat.media.evidenceCardSpec?.source?.name) : undefined,
   };
 }
