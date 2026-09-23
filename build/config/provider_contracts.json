@@ -303,7 +303,7 @@
       "rightsPolicy": "NASA provenance is not blanket proof for every item; item credits and third-party restrictions require human review"
     },
     "nasa-3d": {
-      "endpoint": "https://api.github.com/repos/nasa/NASA-3D-Resources/git/trees/main",
+      "endpoint": "https://api.github.com/repos/nasa/NASA-3D-Resources/git/trees/{default_branch}",
       "officialDocs": [
         "https://docs.github.com/en/rest/git/trees",
         "https://github.com/nasa/NASA-3D-Resources",

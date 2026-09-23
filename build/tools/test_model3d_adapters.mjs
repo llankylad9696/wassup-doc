@@ -29,7 +29,7 @@ assert.equal(nasa[0].mediaType, "model3d");
 assert.equal(nasa[0].format, "glb");
 assert.equal(nasa[0].provider, "nasa-3d");
 assert.equal(nasa[0].providerAssetId, "NASA-3D-Resources:spacecraft/Orion/orion.glb");
-assert.equal(nasa[0].sourceUrl, "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/main/spacecraft/Orion/orion.glb");
+assert.equal(nasa[0].sourceUrl, "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/master/spacecraft/Orion/orion.glb");
 assert.equal(nasa[0].rights.license, "NASA media usage guidelines / public domain");
 assert.equal(nasa[0].rights.attribution, "NASA");
 assert.equal(nasa[0].rights.commercialUse, true);

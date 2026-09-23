@@ -16,8 +16,6 @@ export const CC0_RIGHTS = Object.freeze({
   commercialUse: true,
 });
 
-const NASA_RAW_ROOT = "https://raw.githubusercontent.com/nasa/NASA-3D-Resources/main";
-const NASA_REPO_ROOT = "https://github.com/nasa/NASA-3D-Resources/blob/main";
 const MODEL_EXTENSIONS = new Set([".gltf", ".glb", ".stl"]);
 const POLYHAVEN_TYPES = Object.freeze(["models", "hdris", "textures"]);
 
@@ -69,7 +67,7 @@ function model3dCandidate({provider, providerAssetId, title, description = "", s
 }
 
 /** Build the local NASA model index from a GitHub git-tree response. */
-export function buildNASA3DIndex(treeDocument, {branch = "main"} = {}) {
+export function buildNASA3DIndex(treeDocument, {branch = "master"} = {}) {
   if (treeDocument?.truncated === true) {
     throw new Error("NASA 3D Resources GitHub tree is truncated; refusing an incomplete model index");
   }
@@ -119,7 +117,20 @@ let nasaRuntimeIndex = null;
 let nasaRuntimeIndexKey = null;
 
 /** Runtime-only fetch. The caller's provider dispatch wraps this in request/rate-limit telemetry. */
-export async function searchNASA3D(query, {limit = 30, branch = "main", requestJsonImpl = requestJson} = {}) {
+let nasaDefaultBranch = null;
+
+/** The repository has renamed its default branch before (main -> master 404); resolve it live. */
+async function resolveNASA3DBranch(requestJsonImpl) {
+  if (nasaDefaultBranch) return nasaDefaultBranch;
+  const repo = await requestJsonImpl("https://api.github.com/repos/nasa/NASA-3D-Resources", {headers: {accept: "application/vnd.github+json", "user-agent": "TQP-hyper-media-pipeline/1.0"}});
+  const branch = text(repo?.default_branch);
+  if (!branch) throw new Error("NASA 3D Resources: GitHub repository metadata has no default_branch");
+  nasaDefaultBranch = branch;
+  return branch;
+}
+
+export async function searchNASA3D(query, {limit = 30, branch = null, requestJsonImpl = requestJson} = {}) {
+  branch = text(branch) || await resolveNASA3DBranch(requestJsonImpl);
   const key = `${branch}`;
   if (!nasaRuntimeIndex || nasaRuntimeIndexKey !== key) {
     const encodedBranch = String(branch).split("/").map(encodeURIComponent).join("/");
