@@ -143,13 +143,17 @@ export async function stockSfxKit({
       const fileSha256 = sha256File(output);
       const row = {
         name, channelId: resolvedChannel, kind: request.kind, roles: [request.kind === "whoosh" || request.kind === "riser" || request.kind === "swell" ? "transition" : request.kind === "impact" ? "impact" : "reveal-stamp"],
-        file: path.relative(root, output).replaceAll("\\", "/"), fileSha256, sha256: fileSha256, bytes: fs.statSync(output).size,
+        // The reviewed bytes are a remote manifest entry, not a permanent local asset. The
+        // normalized file is consumed only for hashing/probing and is evicted before return.
+        file: null, fileSha256: null, sha256: null, reviewedSha256: fileSha256, bytes: fs.statSync(output).size,
         durationSec: probeDuration(output), provider: "freesound", providerId: text(candidate.providerId || candidate.id), license: rights.license,
+        sourceUrl: candidate.sourceUrl || candidate.downloadUrl || candidate.previewUrl || null,
         rights: { basis: "freesound", license: rights.license, attribution: rights.attribution || null, recordUrl: candidate.recordUrl || null },
         provenance: { provider: "freesound", providerId: text(candidate.providerId || candidate.id), query: request.query, recordUrl: candidate.recordUrl || null, previewUrl: candidate.previewUrl || null, sourceUrl: candidate.sourceUrl || candidate.downloadUrl || null, producerRunId: runId },
         status: "pending-review",
       };
       library.cues.push(row); kit.cueNames.push(name); seen.add(`${request.kind}:${row.providerId}`); added.push(row);
+      fs.rmSync(output, { force: true });
     }
     kit.cueNames = [...new Set(kit.cueNames)].sort(); kit.misses = kit.misses.slice(-resolvedKinds.length * resolvedVariants); kit.kinds = resolvedKinds; kit.variants = resolvedVariants; kit.librarySource = "production/OWNED_SFX_LIBRARY.json"; kit.producerRunId = runId; library.channelKits[resolvedChannel] = kit;
     library.kitProducerRunId = runId;

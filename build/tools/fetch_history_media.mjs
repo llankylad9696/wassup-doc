@@ -23,6 +23,7 @@ import {assessProviderCoverage,coverageStampBinding,loadDegradedProviderIds} fro
 import {isFixtureEpisode, FIXTURE_PROVIDER_ID} from "./lib/fixture_episode.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {CANONICAL_ROOT, findMatches as libraryFindMatches, registerEntry as libraryRegisterEntry, tagsFor as libraryTagsFor, measureLibraryFile} from "./media_library.mjs";
+import {consumeThenEvict, recipeAwareHashStatus} from "./lib/disk_budget.mjs";
 import {checkFaces} from "./lib/face_check.mjs";
 import {classifyExpansionRequest,EXPANSION_REQUEST_STATE} from "./lib/review_frontier.mjs";
 import {mediaObjectCachePaths} from "./lib/media_object_paths.mjs";
@@ -2116,7 +2117,8 @@ async function applySelections() {
     const selected = record?.candidates.find(entry => entry.id === selection?.pick);
     if (!selected) { error(`FAIL ${item.name}: selection pick missing/not found`); failures++; continue; }
     const artifact = selected.mediaType === "video" ? selected.localStrip : selected.mediaType === "audio" ? selected.localWaveform : selected.mediaType === "model3d" ? model3dReviewArtifact(selected).file : selected.localPreview;
-    if (!artifact || !selected.reviewEvidence || selected.reviewEvidence.batchHash !== batchHash || selected.reviewEvidence.candidateId !== selected.id || !fs.existsSync(path.resolve(ROOT,artifact)) || sha256File(path.resolve(ROOT,artifact)) !== selected.reviewEvidence.artifactSha256) { error(`FAIL ${item.name}: current-batch review artifact is missing, stale, or changed; rerun --strips and inspect the current artifact`); failures++; continue; }
+    const artifactStatus = artifact && selected.reviewEvidence ? recipeAwareHashStatus({root: ROOT, file: artifact, expectedSha256: selected.reviewEvidence.artifactSha256, evidence: selected.reviewEvidence}) : {ok: false, status: "missing"};
+    if (!artifact || !selected.reviewEvidence || selected.reviewEvidence.batchHash !== batchHash || selected.reviewEvidence.candidateId !== selected.id || (!artifactStatus.ok && artifactStatus.status !== "evicted-with-recipe")) { error(`FAIL ${item.name}: current-batch review artifact is ${artifactStatus.status}; rerun --strips and inspect the current artifact`); failures++; continue; }
     // Same reviewed-denominator rule the independent gate uses (lib/review.mjs minimumRejected).
     const semanticallyReviewedCount = (selectionDoc.candidateVerdicts?.[item.name] || []).length;
     const errors = validateSelection(selection, selected, record.candidates, {...record, semanticallyReviewedCount});
@@ -2342,6 +2344,14 @@ async function applySelections() {
     const terminalMisses=plan.items.filter(item=>item.outcome==="generated-selected").map(item=>({name:item.name,allocationId:item.allocationId,beatId:item.beatId}));
     const terminalAttestation={schemaVersion:1,episode:plan.episode,terminalMisses,planSha256:sha256File(planFile),bindings:{"assets/history/history_manifest.json":sha256File(manifestFile),"assets/history/_review/review_attestation.json":attestationSha256},producedAt:timestamp(),producerRunId:String(process.env.STAGE_RUN_ID||"")};
     writeJson(terminalAttestationFile,terminalAttestation);
+    // The review verdict and hashes are now durable. Candidate media/preview bytes are no longer
+    // needed by S16; keep only their provider+sha recipe so an exact repair can re-fetch them.
+    try {
+      consumeThenEvict({root: ROOT, config: loadDiskBudgetConfig(ROOT), lifetime: ["transient-candidate"], stage: "S15-review-apply", episode: plan.episode, recipeByPath: relative => {
+        const row = plan.items.flatMap(item => sheet.items?.[item.name]?.candidates || []).find(candidate => [candidate.localPreview, candidate.localStrip, candidate.localWaveform, candidate.localTurntableContactSheet].some(value => String(value || "").replaceAll("\\", "/") === relative));
+        return row ? {provider: row.provider, sourceUrl: row.downloadUrl || row.previewUrl || row.recordUrl, sha256: row.contentHash || row.reviewEvidence?.mediaSha256 || row.reviewEvidence?.artifactSha256} : null;
+      }});
+    } catch (error) { log(`candidate consume-then-evict deferred: ${error.message}`); }
     for (const job of prepared) {
       log(`SELECTED ${job.item.name} <- ${job.selected.id}`);
       // Remember a genuinely applied, independently-reviewed selection for future reuse -- both

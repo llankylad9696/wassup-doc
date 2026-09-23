@@ -2,11 +2,12 @@
   "schemaVersion": 1,
   "modelFamily": "gpt-image-2",
   "routes": {
-    "codex-in-house": {"owner":"codex","provider":"gpt-image-2-codex","quality":"high","requiredSkill":"imagegen","automatic":true},
+    "agent-space-api": {"owner":"claude-or-codex","provider":"agent-space","endpoint":"https://api.agent.space/v1","models":["gpt-image-2.5-flare","gpt-image-2"],"apiKeyEnv":"AGENT_SPACE_API_KEY","quality":"high","automatic":true,"note":"User-directed 2026-09-23 primary route while the Codex in-house route is down; bytes still go through registration + independent review."},
+    "codex-in-house": {"owner":"codex","provider":"gpt-image-2-codex","quality":"high","requiredSkill":"imagegen","automatic":false,"note":"Down/unqualified 2026-09-23; re-enable when the account route materializes images again."},
     "ai33-api": {"owner":"claude-or-codex","provider":"ai33","endpoint":"/v1i/task/generate-image","modelDiscoveryEndpoint":"/v1i/models","modelIdEnv":"AI33_GPT_IMAGE_MODEL_ID","quality":"high"},
     "pollinations-api": {"owner":"claude-or-codex","provider":"pollinations","endpoint":"https://image.pollinations.ai/prompt/{prompt}","modelIdEnv":"POLLINATIONS_MODEL","apiKeyEnv":"POLLINATIONS_API_KEY","quality":"standard","automatic":false,"note":"Legacy manual route only; automatic S17 never selects this route."}
   },
-  "routeSelection": "The agent that owns storyboard fulfillment writes the prompt. Codex normally uses codex-in-house; Claude normally uses ai33-api or pollinations-api depending on batch size (see pollinations-api route note). Either agent may use ai33-api or pollinations-api when that is the declared run route.",
+  "routeSelection": "Automatic S17 uses agent-space-api (gpt-image-2.5-flare, then gpt-image-2). codex-in-house returns when requalified; ai33-api is a declared-run alternative; pollinations-api is legacy manual only.",
   "quality": "high",
   "target": {"aspectRatio":"16:9","width":1920,"height":1080,"minimumLongEdge":1600},
   "minimumLandscapeWidth": 1600,

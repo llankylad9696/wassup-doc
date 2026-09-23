@@ -69,8 +69,13 @@ has already exercised S16-S30 in production.
 ## Model/provider execution
 
 - Deterministic/local project code runs before model work where possible.
-- Existing production model routes include DeepSeek text, Gemini/Gemma multimodal review, Alibaba
-  Qwen routes when explicitly authorized/eligible, and OpenCode Go worker routing.
+- Current routing policy uses Gemini free-tier Gemma/Flash per-key pools for media review, local
+  Claude Opus 5.5 for script/storyboard/metadata/document drafts, and Agent.Space GPT Astra for
+  script critique and generated images. DeepSeek and Alibaba/Qwen are deprecated and disabled;
+  any remaining task/fallback reference is a typed `provider-deprecated` failure.
+- Gemini quotas are keyed by independent `GEMINI_API_KEY(_N)` project pools, reset at midnight
+  America/Los_Angeles, and capped at 80% of the supplied RPM/TPM/RPD ceilings. Daily model/catalog
+  refresh is automatic; media requests are capped to keep Gemma well below 16K TPM/key/minute.
 - Provider quota/cooldown state is shared, reservations are bounded, transport failures are kept
   separate from semantic misses, and an unavailable provider must not globally idle unrelated ready
   work.

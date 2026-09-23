@@ -42,6 +42,10 @@ import {appendDelegatedApproval,GATE_REPIN_CAPABILITY,PRODUCTION_RECOVERY_CAPABI
 // this list is itself in the
 // list, so it cannot be quietly expanded or shrunk without the same human review.
 export const GATE_FILES_HARDCODED = [
+  // Daily maintenance applies qualified free routing replacements to llm_routing.json and judges
+  // route health, so both the tool and its route policy are change-controlled.
+  "build/tools/maintenance_daily.mjs",
+  "build/tools/lib/maintenance_routes.mjs",
   "package.json",
   "package-lock.json",
   // S26-S30's shared verdict semantics bind the delivery object itself; it cannot be AUTO.
@@ -452,6 +456,7 @@ export const GATE_FILES_AUTO = [
   // permanent credential-invalid classification; all other probe outcomes remain eligible.
   "build/tools/probe_gemini_keys.mjs",
   "build/tools/generate_image_codex.mjs",
+  "build/tools/generate_image_agentspace.mjs",
   // Runtime model discovery writes an untrusted availability snapshot; the routing policy and
   // parser are HARDCODED, while this refresh producer is independently consumed and checked.
   "build/tools/refresh_opencode_go_models.mjs",

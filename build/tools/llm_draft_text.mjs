@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// LLM TEXT DRAFTING (2026-07-27). DeepSeek drafts text-only artifacts that Claude then edits and
+// LLM TEXT DRAFTING (2026-07-27). Claude-local drafts text-only artifacts that the bounded
+// Opus/Astra script loop and deterministic validators then review and sign;
 // signs -- CLAUDE.md's two permanent editorial ownership areas (final script, YouTube metadata)
 // are unchanged: this tool never writes into the actual script or metadata files, only into a
 // _drafts/ sibling for Claude to read, revise, and author for real. There is no "accept" path here;
@@ -21,7 +22,7 @@ const arg = (flag, fallback = "") => { const i = argv.indexOf(flag); return i >=
 const TYPE = arg("--type");
 
 const callDraft = async (taskName, promptText, episode) => {
-  const result = await runLlmTask(ROOT, taskName, { userText: promptText, episode });
+  const result = await runLlmTask(ROOT, taskName, { userText: promptText, episode, providerMaxOutputTokens: 9000 });
   if (result.fallback) { console.error(`llm_draft_text: ${result.reason} -- falling back to Claude drafting this directly`); process.exit(3); }
   return result;
 };
@@ -42,7 +43,7 @@ ${(brief.sourcedFacts || []).map((f, i) => `${i + 1}. ${f}`).join("\n") || "(non
 Target length: ${brief.targetWords || 120} words.
 
 Write the section as plain narration text, no headers, no stage directions. End with a line "SOURCEABLE ENTITIES: <comma-separated list of entities/dates/places/documents/objects from your draft that need citation>".`;
-  const result = await callDraft("script-section-draft", prompt, brief.episode);
+  const result = await callDraft("script-draft", prompt, brief.episode);
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, `${result.text.trim()}\n`);
   console.log(`llm_draft_text: wrote DRAFT ${path.relative(ROOT, outFile)} (cost $${result.costUsd.toFixed(6)}). This is unsourced/unedited text -- Claude must verify every claim against real sources before it enters the script.`);

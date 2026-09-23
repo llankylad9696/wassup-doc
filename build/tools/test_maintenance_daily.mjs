@@ -1,0 +1,89 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { refreshGemini, refreshAgentSpace, refreshAi33, refreshAssemblyAi, credentialNames } from "./lib/maintenance_catalogs.mjs";
+import { inspectRoutes } from "./lib/maintenance_routes.mjs";
+import { collectDependencies } from "./lib/maintenance_dependencies.mjs";
+import { applyRoutingChanges, runDaily } from "./maintenance_daily.mjs";
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "maintenance-daily-"));
+const write = (rel, value) => { const file = path.join(root, rel); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value)}\n`); return file; };
+write(".env", "GEMINI_API_KEY=gemini-secret-value-1234567890\nGEMINI_API_KEY_2=disabled-secret-value-1234567890\nAGENT_SPACE_API_KEY=agent-secret-value-1234567890\nAI33_API_KEY=ai33-secret-value-1234567890\nASSEMBLYAI_API_KEY=assembly-secret-value-1234567890\n");
+write("build/config/llm_routing.json", { schemaVersion: 1, tasks: { "media-review": { provider: "gemini", model: "gemini-old", fallback: ["gemini-new"] }, "paid-task": { provider: "agentspace", model: "paid-old", fallback: ["paid-new"] }, "legacy-task": { provider: "deepseek", model: "deepseek-v4" } }, geminiModelFallback: [], gemmaModelFallback: [], geminiModelLimits: { "gemini-old": { rpm: 4, rpd: 16 } } });
+write("package.json", { name: "fixture", type: "module" });
+
+assert.deepEqual(credentialNames({ GEMINI_API_KEY: "a", GEMINI_API_KEY_2: "b", GEMINI_API_KEY_3: "PENDING" }), ["GEMINI_API_KEY", "GEMINI_API_KEY_2"]);
+const calls = [];
+const fetchImpl = async (url, options = {}) => {
+  calls.push({ url, options });
+  if (url.endsWith("/v1beta/models")) {
+    const key = options.headers["x-goog-api-key"];
+    return new Response(key.startsWith("disabled") ? JSON.stringify({ error: { message: "API key invalid" } }) : JSON.stringify({ models: [{ name: "models/gemini-new" }] }), { status: key.startsWith("disabled") ? 401 : 200, headers: { "x-ratelimit-limit-requests": "4" } });
+  }
+  if (url.includes("generateContent")) return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "OK" }] } }] }), { status: 200 });
+  if (url.includes("agent.space")) return new Response(JSON.stringify({ data: [{ id: "gpt-image-2" }] }), { status: 200 });
+  if (url.includes("ai33")) return new Response(JSON.stringify({ data: [{ id: "voice-a" }] }), { status: url.endsWith("/v1/voices") ? 200 : 404 });
+  if (url.includes("assemblyai")) return new Response(JSON.stringify({ models: [{ id: "universal-3" }] }), { status: 200 });
+  return new Response(JSON.stringify({ data: [{ id: "unknown" }] }), { status: 200 });
+};
+const gemini = await refreshGemini({ root, fetchImpl, now: new Date("2026-09-23T04:00:00Z") });
+assert.equal(gemini.keyCount, 2);
+assert.equal(gemini.liveKeyCount, 1);
+assert.equal(gemini.keys[1].invalidOrDisabled, true);
+assert.equal(gemini.keys[0].models[0], "gemini-new");
+const agentSpace = await refreshAgentSpace({ root, fetchImpl });
+assert.deepEqual(agentSpace.models, ["gpt-image-2"]);
+const ai33 = await refreshAi33({ root, fetchImpl });
+assert.equal(ai33.listings["/v1/voices"].status, "ok");
+const assembly = await refreshAssemblyAi({ root, fetchImpl });
+assert.deepEqual(assembly.models, ["universal-3"]);
+
+const catalogs = { providers: { gemini: { status: "ok", keys: [{ status: "ok", models: ["gemini-new"] }] }, agentspace: { models: ["paid-new"] } } };
+let qualified = 0;
+const replacement = await inspectRoutes({ routing: { tasks: { t: { provider: "gemini", model: "gemini-old", fallback: ["gemini-new"] } } }, catalogs, qualifier: async () => { qualified++; return { ok: true }; }, autoApply: true });
+assert.equal(qualified, 1);
+assert.equal(replacement.changes[0].toModel, "gemini-new");
+assert.equal(replacement.changes[0].autoApplied, false, "W22-R owns checked-in routing integration");
+assert.equal(replacement.findings[0].type, "qualified-replacement-pending-owner");
+const paid = await inspectRoutes({ routing: { tasks: { t: { provider: "agentspace", model: "paid-old", fallback: ["paid-new"] } } }, catalogs, qualifier: async () => ({ ok: true }), autoApply: true });
+assert.equal(paid.changes.length, 0, "paid route changes never auto-apply");
+assert.equal(paid.findings[0].type, "paid-route-change-requires-director");
+const deprecated = await inspectRoutes({ routing: { tasks: { t: { provider: "deepseek", model: "deepseek-v4" } } }, catalogs });
+assert.equal(deprecated.findings[0].type, "provider-deprecated");
+
+const fakeSpawn = (_command, args) => ({ status: args.includes("outdated") ? 1 : 0, stdout: args.includes("outdated") ? JSON.stringify({ three: { current: "1.0.0", latest: "2.0.0" } }) : JSON.stringify({ metadata: { vulnerabilities: { high: 0 } } }), stderr: "" });
+const deps = collectDependencies({ root, spawn: fakeSpawn, env: {} });
+assert.equal(deps.upgradeProposals[0].name, "three");
+assert.equal(deps.upgradeProposals[0].autoApplied, false);
+
+const report = await runDaily({ root, now: new Date("2026-09-23T04:00:00Z"), fetchImpl, autoApply: true, dependencyCollector: () => deps });
+assert.equal(report.status, "FINDINGS");
+const reportText = fs.readFileSync(path.join(root, "build/runtime/maintenance/daily_report.json"), "utf8");
+assert(!/gemini-secret|disabled-secret|agent-secret|ai33-secret|assembly-secret/.test(reportText));
+const first = reportText;
+const report2 = await runDaily({ root, now: new Date("2026-09-23T04:00:00Z"), fetchImpl, autoApply: true, dependencyCollector: () => deps });
+assert.equal(fs.readFileSync(path.join(root, "build/runtime/maintenance/daily_report.json"), "utf8").includes("gemini-secret"), false);
+assert.equal(report2.routeHealth.changes.length, report.routeHealth.changes.length, "re-running is idempotent for the same catalog");
+assert.notEqual(first.length, 0);
+fs.rmSync(root, { recursive: true, force: true });
+// Qualified free replacements are applied in place (one task line); paid/unqualified never are.
+const applyRoot = fs.mkdtempSync(path.join(os.tmpdir(), "maint-apply-"));
+fs.mkdirSync(path.join(applyRoot, "build", "config"), { recursive: true });
+const routingText = ["{", "  \"tasks\": {", "    \"media-review\": {\"provider\": \"gemini\", \"model\": \"gone-model\", \"fallbackModels\": [\"lite-b\"]},", "    \"script-critique\": {\"provider\": \"agent-space\", \"model\": \"old-paid\"}", "  }", "}", ""].join("\r\n");
+fs.writeFileSync(path.join(applyRoot, "build", "config", "llm_routing.json"), routingText);
+const applied = applyRoutingChanges(applyRoot, [
+  { task: "media-review", fromModel: "gone-model", toModel: "new-model", paid: false, qualification: { ok: true } },
+  { task: "script-critique", fromModel: "old-paid", toModel: "new-paid", paid: true, qualification: { ok: true } },
+  { task: "media-review", fromModel: "lite-b", toModel: "unqualified", paid: false, qualification: { ok: false } },
+], { now: new Date("2026-09-23T04:10:00Z") });
+assert.equal(applied.length, 1);
+const appliedText = fs.readFileSync(path.join(applyRoot, "build", "config", "llm_routing.json"), "utf8");
+assert.match(appliedText, /"model": "new-model"/);
+assert.match(appliedText, /"old-paid"/);
+assert.match(appliedText, /"lite-b"/);
+assert.ok(appliedText.includes("\r\n"), "line endings preserved");
+assert.equal(JSON.parse(appliedText).tasks["media-review"].model, "new-model");
+assert.equal(fs.readFileSync(path.join(applyRoot, "build", "runtime", "maintenance", "routing_changes.jsonl"), "utf8").trim().split("\n").length, 1);
+fs.rmSync(applyRoot, { recursive: true, force: true });
+console.log("test_maintenance_daily: PASS (mocked catalogs, key status, route replacement, paid-route hold, deprecated providers, dependency proposal, idempotence, redaction, qualified free auto-apply)");

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -126,6 +126,23 @@ export function runBoundedCanary({supervisor, stopBefore=null, maxStages=Number.
     progressed.push(before.boundary.id); lastProgressStage=before.boundary.id;
   }
 }
+// DAILY MAINTENANCE (2026-09-23, user-directed automatic daily model/API/routing updates): the
+// watch loop launches build/tools/maintenance_daily.mjs once per local day after 04:00 as a
+// detached child so production never waits on it; the tool itself defers while a render or
+// delivery stage is active and only auto-applies qualified free routing replacements.
+let dailyMaintenanceRunning=false;
+const localDay=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+export function dailyMaintenanceDue(root,now=new Date()){
+  if(now.getHours()<4)return false;
+  try{const report=JSON.parse(fs.readFileSync(path.join(root,"build","runtime","maintenance","daily_report.json"),"utf8"));if(report?.checkedAt&&localDay(new Date(report.checkedAt))===localDay(now))return false;}catch{}
+  return true;
+}
+function maybeRunDailyMaintenance(root,now=new Date()){
+  if(dailyMaintenanceRunning||!dailyMaintenanceDue(root,now))return;
+  dailyMaintenanceRunning=true;
+  try{const child=spawn(process.execPath,[path.join(root,"build","tools","maintenance_daily.mjs")],{cwd:root,stdio:"ignore",windowsHide:true,shell:false});child.on("exit",()=>{dailyMaintenanceRunning=false;});child.on("error",()=>{dailyMaintenanceRunning=false;});}
+  catch(error){dailyMaintenanceRunning=false;console.error(`daily maintenance launch failed: ${error.message}`);}
+}
 export function watchDelayFor(result,{nowMs=Date.now()}={}) {
   if(result?.status==="progressed")return 0;
   const due=Date.parse(result?.nextEligibleAt||result?.result?.nextEligibleAt||"");
@@ -143,6 +160,6 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   if(canary){ const result=runBoundedCanary({supervisor,stopBefore:value("--stop-before"),maxStages:value("--max-stages")||Number.MAX_SAFE_INTEGER}); console.log(JSON.stringify(result)); process.exitCode=["failed","no-progress"].includes(result.status)?1:0; }
   else {
   let initialResult; do { initialResult=runAutopilotWithPreflight({supervisor,options:{dryRun,relinquishOnEngineNotReady:watch}}); console.log(JSON.stringify(initialResult)); if(!watch||WATCH_STOP_STATUSES.includes(initialResult.status))break; } while(false);
-  if(watch&&!WATCH_STOP_STATUSES.includes(initialResult?.status)){ const schedule=(delay=15000)=>setTimeout(()=>{let result;try{result=runAutopilotWithPreflight({supervisor,options:{dryRun:false,relinquishOnEngineNotReady:true}});console.log(JSON.stringify(result));}catch(error){console.error(error.message);result={status:"watch-error"};}if(WATCH_STOP_STATUSES.includes(result?.status))return;schedule(watchDelayFor(result));},delay); schedule(watchDelayFor(initialResult)); }
+  if(watch&&!WATCH_STOP_STATUSES.includes(initialResult?.status)){ const schedule=(delay=15000)=>setTimeout(()=>{let result;try{maybeRunDailyMaintenance(root);result=runAutopilotWithPreflight({supervisor,options:{dryRun:false,relinquishOnEngineNotReady:true}});console.log(JSON.stringify(result));}catch(error){console.error(error.message);result={status:"watch-error"};}if(WATCH_STOP_STATUSES.includes(result?.status))return;schedule(watchDelayFor(result));},delay); schedule(watchDelayFor(initialResult)); }
   }
 }

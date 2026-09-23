@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
-import { ensureDiskBudget, formatDiskBudgetReport, loadDiskBudgetConfig, parseBytes } from "./lib/disk_budget.mjs";
+import { consumeThenEvict, ensureDiskBudget, formatDiskBudgetReport, loadDiskBudgetConfig, parseBytes } from "./lib/disk_budget.mjs";
 
 // The approved npm route runs this module through node --input-type=module -e so stage_runner
 // can keep the package target inside its integrity-tier policy. In that form argv[1] is the first
@@ -19,6 +19,14 @@ if (!episode && args.includes("--apply") && !args.includes("--all-closed-episode
 }
 const projectedBytes = parseBytes(value("--projected-bytes") || process.env.DISK_BUDGET_PROJECTED_BYTES || 0);
 const floorBytes = parseBytes(value("--floor-bytes") || process.env.DISK_BUDGET_FLOOR_BYTES || config.hardFloorBytes);
+const lifetime = args.filter((arg, index) => arg === "--lifetime" ? args[index + 1] : null).filter(Boolean);
+if (lifetime.length) {
+  const result = consumeThenEvict({root, config, lifetime, stage: value("--stage") || "disk:evict", episode, dryRun, retainDeliverable: !args.includes("--evict-deliverable")});
+  if (args.includes("--json")) console.log(JSON.stringify(result));
+  else console.log(`lifetime eviction ${result.ok ? "PASS" : "FAIL"} freed=${result.freedBytes} dryRun=${dryRun}`);
+  process.exitCode = result.ok ? 0 : 1;
+  process.exit();
+}
 const scopedEpisode = episode && !args.includes("--all-closed-episodes") ? episode : null;
 const result = ensureDiskBudget({
   root, config, episode: scopedEpisode, excludeEpisode,

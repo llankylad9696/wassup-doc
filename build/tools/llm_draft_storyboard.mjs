@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// LLM STORYBOARD REVIEW DRAFT (2026-07-27). DeepSeek critiques the LATEST submitted storyboard
+// LLM STORYBOARD REVIEW DRAFT (2026-07-27). A fresh local Claude Opus session critiques the LATEST submitted storyboard
 // revision against its bound media census and writes a review_draft.json in the exact shape
 // storyboard_cycle.mjs --submit-review expects. This tool never authors a revision itself --
 // scene-graph authorship (beats/media/timing) must exactly match build/storyboard/media_census.json
@@ -15,6 +15,7 @@
 // Usage: node build/tools/llm_draft_storyboard.mjs [--out <path>]
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("llm_draft_storyboard.mjs");
 import { runLlmTask } from "./lib/llm_client.mjs";
@@ -24,6 +25,7 @@ const ROOT = process.cwd();
 const argv = process.argv.slice(2);
 const arg = (flag, fallback = "") => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : fallback; };
 const read = (f) => JSON.parse(fs.readFileSync(f, "utf8"));
+const sha256 = (value) => crypto.createHash("sha256").update(String(value ?? "")).digest("hex");
 
 const SB = path.join(ROOT, "build", "storyboard");
 const REV = path.join(SB, "revisions");
@@ -129,13 +131,15 @@ const run = async () => {
   // runLlmTask's exact task/model/prompt cache makes an interrupted retry pay only for unfinished
   // chunks, while the synthesis still waits for complete, gap-free beat coverage.
   const chunkResults=await runWithConcurrency(chunks,async (chunk,i)=>{
-    const result = await runLlmTask(ROOT, "storyboard-review-draft", { userText: chunkPrompt(chunks[i], i, chunks.length), jsonMode: true, episode: rev.episode });
-    if(result.fallback){const error=new Error(`chunk ${i+1}/${chunks.length}: ${result.reason} -- falling back to Claude/manual review`);error.exitCode=3;throw error;}
+    const prompt = chunkPrompt(chunks[i], i, chunks.length);
+    const result = await runLlmTask(ROOT, "storyboard-review-draft", { userText: prompt, jsonMode: true, episode: rev.episode, providerMaxOutputTokens: 9000, disableCache: true });
+    if(result.fallback){const error=new Error(`chunk ${i+1}/${chunks.length}: ${result.reason} -- independent Claude review unavailable`);error.exitCode=3;throw error;}
+    if(result.authoredBy?.provider !== "claude-local") { const error=new Error(`chunk ${i+1}/${chunks.length}: review provider must be claude-local`); error.exitCode=3; throw error; }
     let parsed;
     try { parsed = JSON.parse(result.text); }
     catch(error){throw new Error(`chunk ${i+1}/${chunks.length}: model did not return valid JSON: ${error.message}\n${result.text.slice(0,400)}`);}
     console.log(`  chunk ${i + 1}/${chunks.length}: ${(parsed.beatVerdicts || []).length} beat verdict(s), ${(parsed.findings || []).length} finding(s)`);
-    return {parsed,authoredBy:result.authoredBy};
+    return {parsed,authoredBy:result.authoredBy,promptSha256:sha256(prompt),outputSha256:sha256(result.text),completionTelemetry:result.completionTelemetry||null};
   },Math.min(4,chunks.length));
 
   for(let i=0;i<chunkResults.length;i+=1){
@@ -151,11 +155,13 @@ const run = async () => {
   const passCount = beatVerdicts.filter((v) => v.status === "pass").length;
   const failCount = beatVerdicts.filter((v) => v.status === "fail").length;
 
+  const synthPrompt = synthesisPrompt({ chunkCount: chunks.length, totalBeats: beatSummaries.length, passCount, failCount, findingCount: allFindings.length });
   const synthResult = await runLlmTask(ROOT, "storyboard-review-draft", {
-    userText: synthesisPrompt({ chunkCount: chunks.length, totalBeats: beatSummaries.length, passCount, failCount, findingCount: allFindings.length }),
-    jsonMode: true, episode: rev.episode,
+    userText: synthPrompt,
+    jsonMode: true, episode: rev.episode, providerMaxOutputTokens: 9000, disableCache: true,
   });
-  if (synthResult.fallback) { console.error(`llm_draft_storyboard: synthesis: ${synthResult.reason} -- falling back to Claude/manual review`); process.exit(3); }
+  if (synthResult.fallback) { console.error(`llm_draft_storyboard: synthesis: ${synthResult.reason} -- independent Claude review unavailable`); process.exit(3); }
+  if (synthResult.authoredBy?.provider !== "claude-local") { console.error("llm_draft_storyboard: synthesis provider must be claude-local"); process.exit(3); }
   let synthParsed;
   try { synthParsed = JSON.parse(synthResult.text); }
   catch (error) { console.error(`llm_draft_storyboard: synthesis: model did not return valid JSON: ${error.message}\n${synthResult.text.slice(0, 400)}`); process.exit(1); }
@@ -174,6 +180,12 @@ const run = async () => {
     authoredBy: authoredBySample,
     chunked: chunks.length > 1,
     chunkCount: chunks.length,
+    reviewEvidence: {
+      schemaVersion: 1,
+      isolation: "fresh-claude-local-session-per-review-call",
+      chunks: chunkResults.map((row, index) => ({index, promptSha256: row.promptSha256, outputSha256: row.outputSha256, completionTelemetry: row.completionTelemetry})),
+      synthesis: {promptSha256: sha256(synthPrompt), outputSha256: sha256(synthResult.text), completionTelemetry: synthResult.completionTelemetry || null},
+    },
   };
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, `${JSON.stringify(draft, null, 2)}\n`);

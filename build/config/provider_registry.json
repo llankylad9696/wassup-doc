@@ -441,8 +441,9 @@
       "name": "GPT Image 2 via Codex",
       "host": "agent-integrated",
       "keys": [],
-      "enabled": true,
+      "enabled": false,
       "required": false,
+      "status": "provider-down-unqualified-2026-09-23: Codex in-house image route is down; do not route generated images here",
       "route": "Codex imagegen skill",
       "capabilities": [
         "generated-image",
@@ -481,15 +482,55 @@
       "keys": [
         "DEEPSEEK_API_KEY"
       ],
-      "enabled": true,
-      "required": true,
-      "route": "build/tools/lib/llm_client.mjs -- text drafting/triage tasks in build/config/llm_routing.json",
+      "enabled": false,
+      "required": false,
+      "status": "provider-deprecated: user decision 2026-09-23; any remaining route reference must fail closed",
+      "route": "disabled",
       "capabilities": [
         "text-draft",
         "text-triage"
       ],
       "tier": "generated-last",
       "priority": 96
+    },
+    {
+      "id": "alibaba",
+      "name": "Alibaba/Qwen (deprecated)",
+      "host": "api.dashscope.com",
+      "keys": ["ALIBABA_KEY", "ALIBABA_DASHSCOPE_API_KEY"],
+      "enabled": false,
+      "required": false,
+      "status": "provider-deprecated: user decision 2026-09-23; any remaining route reference must fail closed",
+      "route": "disabled",
+      "capabilities": ["text-draft", "vision-review", "audio-review", "video-review"],
+      "tier": "deprecated",
+      "priority": 999
+    },
+    {
+      "id": "claude-local",
+      "name": "Claude Opus 5.5 local subscription",
+      "host": "local-claude-code",
+      "keys": [],
+      "enabled": true,
+      "required": true,
+      "route": "local Claude Code CLI subscription",
+      "capabilities": ["text", "image", "script", "storyboard", "metadata", "documentation"],
+      "tier": "authoring",
+      "priority": 10,
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "agent-space",
+      "name": "Agent.Space GPT Astra",
+      "host": "api.agent.space",
+      "keys": ["AGENT_SPACE_API_KEY"],
+      "enabled": true,
+      "required": true,
+      "route": "https://api.agent.space/v1",
+      "capabilities": ["text", "image", "script-critique", "generated-image"],
+      "tier": "authoring",
+      "priority": 20,
+      "models": ["gpt-6-astra", "gpt-image-2.5-flare", "gpt-image-2"]
     },
     {
       "id": "gemini",

@@ -249,6 +249,7 @@ const EPISODE_LITERAL_ALLOWLIST = new Set([
   "build/tools/test_maps_globe_treatments.mjs", // isolated synthetic map bundle paths; mocked tiles, no real episode state
   "build/tools/test_sfx_autoplace.mjs", // isolated synthetic transcript/plan fixture in a temporary directory
   "build/tools/test_geodata.mjs", // isolated synthetic geodata bundle in a temporary root; authored fixtures, no network
+  "build/tools/test_llm_cost.mjs", // pure in-memory transmission-decision fixture ("/fixture" root); no episode state
   "build/tools/test_source_query_propagation_offline.mjs", // isolated offline source-query fixture
   // NOT allow-listed (2026-08-06): the scene-kind files (lib/scene_router.mjs, lib/scene_bindings.mjs,
   // build/config/designed_scene_kinds.json) were briefly added here for prose citing the measurements

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "hardFloorBytes": 8589934592,
   "defaultProjectedNeedBytes": 0,
   "estimators": {
@@ -12,7 +12,22 @@
   "classPolicies": {
     "canonical": { "action": "retain", "reason": "hash-bound evidence and delivery outputs" },
     "cache": { "action": "evict", "strategy": "lru-age", "closedEpisodesOnly": true },
-    "unknown": { "action": "retain", "reason": "unclassified paths require explicit review" }
+    "unknown": { "action": "retain", "reason": "unclassified paths require explicit review" },
+    "evidence": { "action": "retain", "reason": "small JSON manifests, hashes, attestations, ledgers and text" },
+    "transient-candidate": { "action": "evict", "lifetime": "after-review-verdict" },
+    "selected-asset": { "action": "evict", "lifetime": "after-S28-verification" },
+    "render-intermediate": { "action": "evict", "lifetime": "after-consuming-stage" },
+    "deliverable": { "action": "retain", "lifetime": "until-S30-upload", "retainFinalUntilUpload": true }
+  },
+  "lifetimePolicies": {
+    "transient-candidate": { "evictAfter": "review-verdict", "recipeRequiredForLiveJournal": true },
+    "selected-asset": { "evictAfter": "S28-verification", "recipeRequiredForLiveJournal": true },
+    "render-intermediate": { "evictAfter": "consuming-stage", "recipeRequiredForLiveJournal": false },
+    "deliverable": { "evictAfter": "S30-upload", "retainFinalUntilUpload": true },
+    "evidence": { "evictAfter": null },
+    "canonical": { "evictAfter": null },
+    "unknown": { "evictAfter": null },
+    "cache": { "evictAfter": "pressure-or-close" }
   },
   "retention": {
     "cache": {
@@ -65,5 +80,29 @@
     "(^|[/\\\\])build/.*disk[_-]?budget.*ledger.*\\.(json|jsonl)$",
     "(^|[/\\\\])videos/EP[0-9]{3}/.*_FINAL\\.(mp4|mov|mkv)$",
     "(^|[/\\\\])(build|videos)/.*(manifest|attestation|review[_-]?ledger|delivery[_-]?complete|project[_-]?close).*\\.(json|jsonl|md|sqlite3?)$"
+  ],
+  "evidencePathPatterns": [
+    "(^|[/\\\\])(?:build|production)/.*\\.(json|jsonl|md|sqlite3?)$",
+    "(^|[/\\\\])assets/history/.*\\.(json|jsonl|sqlite3?)$",
+    "(^|[/\\\\])assets/generated/.*_manifest\\.(json|jsonl)$",
+    "(^|[/\\\\])videos/EP[0-9]{3}/.*(?:provenance|qa|summary|metadata|close).*\\.(json|jsonl|md)$"
+  ],
+  "transientCandidatePathPatterns": [
+    "(^|[/\\\\])assets/history/_review/(?:media|previews?|strips|contact[-_]sheets?|waveforms|provider[-_]cache|provider_cache)(?:[/\\\\]|$)",
+    "(^|[/\\\\])build/runtime/(?:media-cache|provider-cache|provider_cache|search-cache|search_cache)(?:[/\\\\]|$)",
+    "(^|[/\\\\])(?:tmp|\\.tmp)(?:[/\\\\]|$)"
+  ],
+  "selectedAssetPathPatterns": [
+    "(^|[/\\\\])assets/history/(?:selected|applied)(?:[/\\\\]|$)",
+    "(^|[/\\\\])assets/history/[^/\\\\]+\\.(?:mp3|wav|ogg|m4a|mp4|mov|webm|jpg|jpeg|png|webp|glb|gltf)$"
+  ],
+  "renderIntermediatePathPatterns": [
+    "(^|[/\\\\])videos/EP[0-9]{3}/(?:renders|chapters|build)(?:[/\\\\]|$)",
+    "(^|[/\\\\])videos/EP[0-9]{3}/.*(?:frame|qa|stem|slice|render|sfx|audio)(?:[/\\\\]|$)",
+    "(^|[/\\\\])assets/audio/(?:music|sfx|narration)/(?:_review/)?(?:candidates|stems|materialized)(?:[/\\\\]|$)"
+  ],
+  "deliverablePathPatterns": [
+    "(^|[/\\\\])videos/EP[0-9]{3}/EP[0-9]{3}_FINAL\\.(?:mp4|mov|mkv)$",
+    "(^|[/\\\\])videos/EP[0-9]{3}/.*(?:thumbnail|thumb)\\.(?:jpg|jpeg|png|webp)$"
   ]
 }

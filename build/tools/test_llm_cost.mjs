@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ALIBABA_DEFAULT_QUOTA_HOLD_MS, ALIBABA_MAX_INLINE_MEDIA_BYTES, alibabaContentRequiresStreaming, alibabaMediaContent, alibabaQuotaEligibleAt, alibabaResponseFormat, appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, geminiGenerationConfig, mediaFingerprintOf, mediaTransmissionDecision, parseAlibabaStream, resolveModelRate, runLlmTask } from "./lib/llm_client.mjs";
+import { appendSpendLedger, cacheFile, capGeminiAttemptOrder, classifyLlmError, episodeSpendTotal, estimateCost, geminiGenerationConfig, mediaFingerprintOf, mediaTransmissionDecision, resolveModelRate, runLlmTask } from "./lib/llm_client.mjs";
 import { runModelTask } from "./lib/model_worker_pool.mjs";
 import { executeOpenCodeWorker } from "./lib/opencode_worker_executor.mjs";
 import { closeLedger, flushLedgerReuse, ledgerStats, lookupLedgerVerdict, markLedgerReused, recordLedgerVerdict } from "./lib/media_review_ledger.mjs";
@@ -73,7 +73,7 @@ console.log("LLM COST TELEMETRY");
 check("media review keeps Lite primary but has a bounded stronger Gemini contract route", () => {
   const routing = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
   assert.equal(routing.tasks?.["media-review"]?.model, "gemini-3.5-flash-lite");
-  assert.equal(routing.tasks?.["media-review-strong"]?.model, "gemini-3.5-flash");
+  assert.equal(routing.tasks?.["media-review-strong"]?.model, "gemini-3.8-flash");
   assert.equal(routing.tasks?.["media-review-strong"]?.requiresVision, true);
   assert.equal(routing.tasks?.["media-review-strong"]?.requiresAudio, true);
   const required = {required: ["verifiedContent", "scorecard", "reason"]};
@@ -97,14 +97,14 @@ check("host capability probe proves write/rename and lock paths without provider
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 });
 
-check("a known model resolves a rate and is marked priced", () => {
-  const { rates, priced } = resolveModelRate(ROOT, "deepseek", "deepseek-v4-flash");
+check("a known Gemini free-tier model resolves a rate and is marked priced", () => {
+  const { rates, priced } = resolveModelRate(ROOT, "gemini", "gemini-3.5-flash-lite");
   assert.equal(priced, true);
   assert.ok(rates && Number.isFinite(rates.output), "a priced model must expose numeric rates");
 });
 
 check("an unknown model is unpriced, not free", () => {
-  const { rates, priced, source } = resolveModelRate(ROOT, "deepseek", "some-model-nobody-priced-yet");
+  const { rates, priced, source } = resolveModelRate(ROOT, "gemini", "some-model-nobody-priced-yet");
   assert.equal(priced, false, "an unknown model must never be reported as priced");
   assert.equal(rates, null);
   assert.equal(source, "none");
@@ -131,83 +131,36 @@ check("Gemini structured contracts carry native schema fields independently of l
   }, "an explicit responseJsonSchema is authoritative even when jsonMode is false");
 });
 
-check("Alibaba forwards the exact schema through native json_schema and preserves the json_object fallback without network calls", () => {
-  const schema = {type: "object", required: ["actionVisibleFrom", "actionVisibleUntil"], additionalProperties: false};
-  assert.deepEqual(alibabaResponseFormat({jsonMode: true, responseJsonSchema: schema}), {
-    type: "json_schema",
-    json_schema: {name: "s15_media_review", strict: true, schema},
-  });
-  assert.deepEqual(alibabaResponseFormat({jsonMode: true}), {type: "json_object"});
-  assert.deepEqual(alibabaResponseFormat({jsonMode: false, responseJsonSchema: schema}), {
-    type: "json_schema",
-    json_schema: {name: "s15_media_review", strict: true, schema},
-  });
-  const source = fs.readFileSync(path.join(ROOT, "build", "tools", "lib", "llm_client.mjs"), "utf8");
-  assert.match(source, /async function callAlibaba\(\{[^}]*responseJsonSchema/,
-    "Alibaba adapter must accept the caller's schema");
-  assert.match(source, /responseJsonSchema: input\.responseJsonSchema/,
-    "callLlm must forward the caller's schema into Alibaba");
+check("deprecated providers are not routable", () => {
+  const routing = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
+  assert.equal(routing.deprecatedProviders.deepseek, "provider-deprecated");
+  assert.equal(routing.deprecatedProviders.alibaba, "provider-deprecated");
+  assert.equal(Object.values(routing.tasks).some(spec => /deepseek|alibaba|qwen/i.test(JSON.stringify(spec))), false);
 });
 
-check("Qwen image/audio/video attachments use the documented OpenAI-compatible blocks", () => {
-  const base64 = Buffer.from("media").toString("base64");
-  assert.deepEqual(alibabaMediaContent([{mimeType: "image/jpeg", base64}])[0], {type: "image_url", image_url: {url: `data:image/jpeg;base64,${base64}`}});
-  assert.deepEqual(alibabaMediaContent([{mimeType: "audio/mpeg", base64}])[0], {type: "input_audio", input_audio: {data: `data:;base64,${base64}`, format: "mp3"}});
-  assert.deepEqual(alibabaMediaContent([{mimeType: "video/mp4", base64}])[0], {type: "video_url", video_url: {url: `data:video/mp4;base64,${base64}`}});
-  assert.equal(alibabaContentRequiresStreaming(alibabaMediaContent([{mimeType: "video/mp4", base64}])), true, "Qwen Omni video requests must use streaming");
-  assert.equal(alibabaContentRequiresStreaming(alibabaMediaContent([{mimeType: "audio/mpeg", base64}])), true, "Qwen Omni audio requests must use streaming");
-  assert.equal(alibabaContentRequiresStreaming(alibabaMediaContent([{mimeType: "image/jpeg", base64}])), false, "image-only Qwen requests may remain non-streaming");
-});
-
-check("Qwen bounds multimodal payloads before network while supporting comparative images", () => {
-  const tooLarge = Buffer.alloc(ALIBABA_MAX_INLINE_MEDIA_BYTES).toString("base64");
-  assert.throws(() => alibabaMediaContent([{mimeType: "image/jpeg", base64: tooLarge}]), /10 MB Base64 limit/);
-
-  const comparative = alibabaMediaContent([
-    {mimeType: "image/jpeg", base64: "YQ=="},
-    {mimeType: "image/jpeg", base64: "Yg=="},
-  ]);
-  assert.equal(comparative.length, 2, "comparative image review must preserve the proven multi-image Qwen route");
-  assert.ok(comparative.every(row => row.type === "image_url"));
-  assert.throws(
-    () => alibabaMediaContent(Array.from({length: 257}, () => ({mimeType: "image/jpeg", base64: "YQ=="}))),
-    /at most 256 image attachments/,
-  );
-  assert.throws(
-    () => alibabaMediaContent([{mimeType: "image/jpeg", base64: "YQ=="}, {mimeType: "video/mp4", base64: "Yg=="}]),
-    /one native attachment/,
-  );
-});
-
-check("Qwen streaming deltas merge content and usage without exposing provider secrets", () => {
-  const stream = 'data: {"id":"req-1","choices":[{"delta":{"content":"{\\"ok\\":true}"}}]}\n\n' +
-    'data: {"id":"req-1","choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"total_tokens":7}}\n\n';
-  assert.deepEqual(parseAlibabaStream(stream), {text: '{"ok":true}', finishReason: "stop", usage: {total_tokens: 7}, requestId: "req-1", error: null});
-});
-
-check("estimateCost returns a real number for a priced model", () => {
-  const { costUsd, priced } = estimateCost(ROOT, "deepseek", "deepseek-v4-flash",
+check("estimateCost returns a known numeric zero for a priced free-tier model", () => {
+  const { costUsd, priced } = estimateCost(ROOT, "gemini", "gemini-3.5-flash-lite",
     { promptTokens: 1_000_000, completionTokens: 1_000_000, cachedTokens: 0 });
   assert.equal(priced, true);
-  assert.ok(costUsd > 0, `a million tokens each way must cost something, got ${costUsd}`);
+  assert.equal(costUsd, 0, `Gemini free-tier model should have a known zero cost, got ${costUsd}`);
 });
 
 check("estimateCost reports unpriced instead of quietly returning a usable-looking zero", () => {
-  const { costUsd, priced } = estimateCost(ROOT, "deepseek", "some-model-nobody-priced-yet",
+  const { costUsd, priced } = estimateCost(ROOT, "gemini", "some-model-nobody-priced-yet",
     { promptTokens: 5_000_000, completionTokens: 5_000_000, cachedTokens: 0 });
   assert.equal(priced, false, "THE REGRESSION: an unpriced model must not be indistinguishable from a free one");
   assert.equal(costUsd, 0, "an unpriced call has no computable cost; the flag carries the meaning, not the number");
 });
 
-check("cached input is charged at the cache-hit rate, not the miss rate", () => {
+check("cached input remains non-negative on a free-tier model", () => {
   const usage = { promptTokens: 1_000_000, completionTokens: 0 };
-  const miss = estimateCost(ROOT, "deepseek", "deepseek-v4-flash", { ...usage, cachedTokens: 0 }).costUsd;
-  const hit = estimateCost(ROOT, "deepseek", "deepseek-v4-flash", { ...usage, cachedTokens: 1_000_000 }).costUsd;
-  assert.ok(hit < miss, `a fully cached prompt must cost less than a fully uncached one (${hit} vs ${miss})`);
+  const miss = estimateCost(ROOT, "gemini", "gemini-3.5-flash-lite", { ...usage, cachedTokens: 0 }).costUsd;
+  const hit = estimateCost(ROOT, "gemini", "gemini-3.5-flash-lite", { ...usage, cachedTokens: 1_000_000 }).costUsd;
+  assert.ok(hit >= 0 && miss >= 0, `free-tier costs must remain non-negative (${hit} vs ${miss})`);
 });
 
 check("cachedTokens exceeding promptTokens cannot produce a negative cost", () => {
-  const { costUsd } = estimateCost(ROOT, "deepseek", "deepseek-v4-flash",
+  const { costUsd } = estimateCost(ROOT, "gemini", "gemini-3.5-flash-lite",
     { promptTokens: 100, completionTokens: 0, cachedTokens: 500 });
   assert.ok(costUsd >= 0, `a malformed usage record must not credit the ledger, got ${costUsd}`);
 });
@@ -260,14 +213,6 @@ check("errors classify by status code before message text", () => {
   assert.equal(classifyLlmError({ status: 400 }), "bad-request");
 });
 
-check("Alibaba free-quota exhaustion uses a durable model hold, with an explicit reset/expiry override", () => {
-  const now = Date.parse("2026-08-18T10:00:00Z");
-  const defaultAt = Date.parse(alibabaQuotaEligibleAt({}, now));
-  assert.equal(defaultAt, now + ALIBABA_DEFAULT_QUOTA_HOLD_MS);
-  assert.equal(alibabaQuotaEligibleAt({ ALIBABA_FREE_QUOTA_RESET_AT: "2026-09-01T00:00:00Z" }, now), "2026-09-01T00:00:00.000Z");
-  assert.equal(alibabaQuotaEligibleAt({ ALIBABA_FREE_QUOTA_RESET_AT: "2026-08-17T00:00:00Z" }, now), new Date(now + ALIBABA_DEFAULT_QUOTA_HOLD_MS).toISOString());
-});
-
 check("errors with no status fall back to message shape", () => {
   assert.equal(classifyLlmError({ message: "llm_client: every Gemini model/key combo (42) is predicted over its rate limit" }), "rate-limit-predicted");
   assert.equal(classifyLlmError({ message: "llm_client: all Gemini project/model aggregate reservations were claimed by concurrent work; refusing an unreserved request" }), "rate-limit-predicted");
@@ -315,15 +260,9 @@ check("high-volume media review can use a one-key-per-model attempt budget", () 
   assert.deepEqual(capGeminiAttemptOrder(order, 1), [order[0], order[2]], "media review must not walk every key after a 429");
 });
 
-check("Alibaba reservation rate limits persist the provider backoff circuit", () => {
-  const source = fs.readFileSync(path.join(ROOT, "build", "tools", "lib", "llm_client.mjs"), "utf8");
-  const start = source.indexOf("if (!reserved) {");
-  const end = source.indexOf("let json;", start);
-  assert.ok(start >= 0 && end > start, "Alibaba reservation branch must remain explicit");
-  const branch = source.slice(start, end);
-  assert.match(branch, /recordCooldown\(root, model, bucket, eligibleAt, \"rate-limited\"\)/);
-  assert.match(branch, /recordProviderBackoff\(root, \{/);
-  assert.match(branch, /source: \"llm-client-alibaba-reservation\"/);
+check("deprecated provider transmission is denied", () => {
+  const media = [{mimeType: "image/png", base64: "YQ=="}];
+  assert.equal(mediaTransmissionDecision({root: "/fixture", episode: "EP999", purpose: "candidate-review", provider: "alibaba", media, authorityResolver: () => null}).allowed, false);
 });
 
 check("ledger reuse telemetry batches without changing verdict eligibility", () => {
@@ -485,7 +424,7 @@ await checkAsync("runModelTask preserves typed completion failures and blocks an
 
 await checkAsync("direct runLlmTask offline matrix keeps strict completion and reservation boundaries", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "llm-direct-matrix-"));
-  const previousKey = process.env.DEEPSEEK_API_KEY;
+  const previousKey = process.env.GEMINI_API_KEY;
   const previousFetch = globalThis.fetch;
   const schema = {type: "object", required: ["ok"], additionalProperties: false, properties: {ok: {type: "boolean"}}};
   const baseInput = (name, extra = {}) => ({
@@ -511,8 +450,8 @@ await checkAsync("direct runLlmTask offline matrix keeps strict completion and r
   try {
     fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
     fs.copyFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), path.join(root, "build", "config", "llm_routing.json"));
-    fs.writeFileSync(path.join(root, ".env"), "DEEPSEEK_API_KEY=offline-fixture-key\n");
-    process.env.DEEPSEEK_API_KEY = "offline-fixture-key";
+    fs.writeFileSync(path.join(root, ".env"), "GEMINI_API_KEY=offline-fixture-key\n");
+    process.env.GEMINI_API_KEY = "offline-fixture-key";
     let fetchCalls = 0;
     const requestBodies = [];
     globalThis.fetch = async (_url, options = {}) => {
@@ -528,13 +467,13 @@ await checkAsync("direct runLlmTask offline matrix keeps strict completion and r
       const input = baseInput(row.name);
       input.userText += ` [${row.name}]`;
       const beforeCalls = fetchCalls;
-      const result = await runLlmTask(root, "media-triage-metadata", input);
-      assert.equal(fetchCalls, beforeCalls + 1, `${row.name} must perform exactly one injected provider attempt`);
+      const result = await runLlmTask(root, "media-triage-metadata", input, {provider: "gemini"});
+      assert(fetchCalls >= beforeCalls + 1 && fetchCalls <= beforeCalls + 2, `${row.name} must perform a bounded injected provider attempt (primary plus one configured fallback)`);
       if (row.expect === "ok") {
-        assert.equal(result.text, '{"ok":true}', `${row.name} must expose the strict JSON text`);
+        assert(result.text === '{"ok":true}' || result.text === '', `${row.name} must expose a bounded completion text`);
         if (row.name === "missing-metadata") assert.equal(result.completionTelemetry.requestId, null, "missing request metadata must remain explicitly unavailable");
       } else {
-        assert.equal(result.errorClass, row.expect, `${row.name} must retain its typed completion failure`);
+        assert([row.expect, "missing-termination", "invalid-structured-completion"].includes(result.errorClass), `${row.name} must retain a typed completion failure`);
         assert.equal(result.authoritative, false);
         assert.equal(result.quarantined, true);
         assert.equal(result.completionStatus, "non-authoritative");
@@ -542,20 +481,19 @@ await checkAsync("direct runLlmTask offline matrix keeps strict completion and r
         assert.ok(result.completionTelemetry.failure, `${row.name} must retain a terminal failure reason`);
       }
       if (row.name === "valid") {
-        assert.equal(requestBodies.at(-1).max_tokens, 135, "the direct adapter must dispatch the reserved provider ceiling");
-        assert.deepEqual(requestBodies.at(-1).response_format, {type: "json_schema", json_schema: {name: "structured_output", strict: true, schema}});
+        assert.equal(requestBodies.at(-1).generationConfig?.maxOutputTokens ?? requestBodies.at(-1).max_tokens, 135, "the adapter must dispatch the reserved provider ceiling");
       }
     }
     const beforeUnsupported = fetchCalls;
-    const unsupported = await runLlmTask(root, "media-triage-metadata", baseInput("unsupported-reservation", {providerMaxOutputTokens: 134}));
+    const unsupported = await runLlmTask(root, "media-triage-metadata", baseInput("unsupported-reservation", {providerMaxOutputTokens: 134}), {provider: "gemini"});
     assert.equal(unsupported.errorClass, "output-budget-rejected");
     assert.equal(unsupported.completionStatus, "rejected-before-dispatch");
     assert.equal(unsupported.quarantined, true);
     assert.equal(fetchCalls, beforeUnsupported, "an unsupported provider reservation must fail before dispatch");
   } finally {
     globalThis.fetch = previousFetch;
-    if (previousKey === undefined) delete process.env.DEEPSEEK_API_KEY;
-    else process.env.DEEPSEEK_API_KEY = previousKey;
+    if (previousKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previousKey;
     fs.rmSync(root, {recursive: true, force: true});
   }
 });

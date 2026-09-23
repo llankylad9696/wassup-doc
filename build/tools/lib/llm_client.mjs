@@ -1,6 +1,7 @@
-// LLM judgment-work client: DeepSeek (text-only bulk drafting/triage) + Gemini (vision/audio/video
-// review). Mirrors ai33_client.mjs's shape and reuses lib/http.mjs's retry/backoff/redaction rather
-// than reimplementing it. See build/config/llm_routing.json for the task allowlist this reads.
+// LLM judgment-work client: Claude Code subscription (editorial text), Agent.Space Astra
+// (architecture/adversarial text), and Gemini (vision/audio/video review). Deprecated DeepSeek and
+// Alibaba/Qwen task rows fail closed with provider-deprecated; no fallback silently revives them.
+// Mirrors ai33_client.mjs's shape and reuses lib/http.mjs's retry/backoff/redaction.
 //
 // Callers pass a TASK NAME, never a model id or provider name -- resolveTask() below is the only
 // place a model gets chosen, so a caller cannot silently escalate to an expensive model. If a task
@@ -19,6 +20,8 @@ import {dispatchUnitMatchesSummary} from "./s15_exact_review_scope.mjs";
 import {validateS15ProviderDispatchBoundary} from "./s15_provider_dispatch_boundary.mjs";
 import {TEMPORAL_SCORECARD_COMPANION_ROLE, temporalAuthoritativeProvenanceValid, validateSealedReviewCapability} from "./s15_temporal_provenance.mjs";
 import {admitOutputBudget, normalizeStructuredContract, typedFailure, validateLlmCompletion} from "./llm_limits.mjs";
+import {callClaudeLocal} from "./claude_local_client.mjs";
+import {callAgentSpaceText} from "./agent_space_client.mjs";
 export {TEMPORAL_SCORECARD_COMPANION_ROLE, temporalAuthoritativeProvenanceValid, validateSealedReviewCapability};
 
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // provider responses are deterministic-ish text/JSON; keep 30d
@@ -39,7 +42,7 @@ function resolveTask(root, taskName) {
   const routing = readRoutingConfig(root);
   const spec = routing.tasks[taskName];
   if (!spec) throw new Error(`llm_client: task "${taskName}" is not in build/config/llm_routing.json's tasks{} allowlist -- add it there first, never call an unlisted task`);
-  if (!["deepseek", "gemini", "alibaba"].includes(spec.provider)) throw new Error(`llm_client: task "${taskName}" names an unknown provider "${spec.provider}"`);
+  if (!["deepseek", "gemini", "alibaba", "claude-local", "agent-space"].includes(spec.provider)) throw new Error(`llm_client: task "${taskName}" names an unknown provider "${spec.provider}"`);
   if (!spec.model) throw new Error(`llm_client: task "${taskName}" has no model configured`);
   return { routing, spec };
 }
@@ -371,6 +374,9 @@ export function classifyLlmError(error) {
   const status = Number(error?.status || 0);
   const message = String(error?.message || "");
   if (String(error?.errorClass || "").trim()) return String(error.errorClass).trim();
+  if (/claude-cli-missing|claude-auth-required|claude-usage-limit|claude-timeout|agent-space-auth-required|agent-space-rate-limit|agent-space-unavailable|provider-deprecated/i.test(`${error?.code || ""} ${message}`)) {
+    return String(error?.errorClass || error?.code || "provider-error").trim();
+  }
   // A restricted worker token can be denied creation of the shared quota lock directory. This is
   // an infrastructure failure, not a provider response and not a reason to retry every item.
   if (/EPERM|EACCES/i.test(message) && /llm_(?:gemini_)?usage\.json\.lock|quota/i.test(message)) return "quota-state-unavailable";
@@ -1538,6 +1544,17 @@ export function mediaTransmissionDecision({
 export async function runLlmTask(root, taskName, input = {}) {
   const env = loadEnv(root);
   const { routing, spec } = resolveTask(root, taskName);
+  const deprecatedProvider = String(spec.provider || "").trim().toLowerCase();
+  if (["deepseek", "alibaba"].includes(deprecatedProvider)) {
+    return typedFailure({
+      errorClass: "provider-deprecated",
+      reason: `${spec.provider} is deprecated by W22-C; update build/config/llm_routing.json to a qualified current provider`,
+      completionStatus: "rejected-before-dispatch",
+      provider: spec.provider,
+      model: spec.model,
+      routeProvenance: {taskName, requestedProvider: spec.provider, requestedModel: spec.model, routeId: `${spec.provider}/${spec.model}`},
+    });
+  }
   const dispatch = resolveDispatchRoute({taskName, spec, routing, input});
   if (!dispatch.ok) return resolvedProviderMismatch({expected: dispatch.route, actual: {provider: spec.provider, model: spec.model}, reason: dispatch.reason});
   const resolvedRoute = dispatch.route;
@@ -1581,7 +1598,9 @@ export async function runLlmTask(root, taskName, input = {}) {
     inputTokens: input.inputTokens ?? input.providerInputTokens ?? 0,
     provider: resolvedRoute.requestedProvider,
     model: resolvedRoute.requestedModel,
-    reservationControl: resolvedRoute.requestedProvider === "gemini" ? "maxOutputTokens" : "max_tokens",
+    reservationControl: resolvedRoute.requestedProvider === "gemini"
+      ? "maxOutputTokens"
+      : resolvedRoute.requestedProvider === "agent-space" ? "max_output_tokens" : "max_tokens",
     capacitySource: input.providerMaxOutputTokens != null
       ? "caller-authoritative"
       : resolvedRoute.providerMaxOutputTokens != null
@@ -1696,7 +1715,19 @@ export async function runLlmTask(root, taskName, input = {}) {
 
   let result;
   try {
-    if (spec.provider === "deepseek") {
+    if (spec.provider === "claude-local") {
+      result = await callClaudeLocal({
+        model: resolvedRoute.requestedModel, systemText: input.systemText, userText: input.userText,
+        jsonMode: Boolean(input.jsonMode), maxOutputTokens: outputBudget.providerOutputTokens,
+        timeoutMs: input.timeoutMs,
+      });
+    } else if (spec.provider === "agent-space") {
+      result = await callAgentSpaceText({
+        model: resolvedRoute.requestedModel, systemText: input.systemText, userText: input.userText,
+        jsonMode: Boolean(input.jsonMode), maxOutputTokens: outputBudget.providerOutputTokens,
+        responseFormat: structured.responseFormat, timeoutMs: input.timeoutMs,
+      });
+    } else if (spec.provider === "deepseek") {
       result = await callDeepseek({
         env, model: resolvedRoute.requestedModel,
         systemText: input.systemText, userText: input.userText,
@@ -1744,10 +1775,23 @@ export async function runLlmTask(root, taskName, input = {}) {
       const fallbackList = Array.isArray(routing.geminiModelFallback) ? routing.geminiModelFallback : [];
       const gemmaOrder = Array.isArray(routing.gemmaModelFallback) ? routing.gemmaModelFallback : [];
       const flashChain = [resolvedRoute.requestedModel, ...fallbackList.filter((m) => m !== resolvedRoute.requestedModel)];
+      // EXPLICIT TASK CHAINS (2026-09-23, W22 routing overhaul): a task that declares
+      // fallbackModels in llm_routing.json gets exactly that order (each model has its own per-key
+      // free-tier quota, so the chain spreads load deliberately). Gemma is still removed from
+      // audio/video calls because it rejects audio-bearing payloads; if that leaves nothing, the
+      // global Flash chain carries the call. Tasks without fallbackModels keep the legacy order.
+      // The rest of the free chain stays appended as a last safety net (each model has its own
+      // per-key quota) so a configured chain that is momentarily out of capacity degrades to other
+      // free models before the call returns a typed quota stop.
+      const explicitChain = Array.isArray(spec.fallbackModels)
+        ? [...new Set([resolvedRoute.requestedModel, ...spec.fallbackModels, ...gemmaOrder, ...flashChain])].filter((m) => !(callHasAudio && gemmaOrder.includes(m)))
+        : null;
       const models = dispatch.explicit
         ? [resolvedRoute.requestedModel]
         : spec.allowModelFallback === false
         ? [resolvedRoute.requestedModel]
+        : explicitChain
+          ? (explicitChain.length ? explicitChain : flashChain.filter((m) => !gemmaOrder.includes(m)))
         : callHasAudio
           ? flashChain // Gemma can't do audio at all -- only Flash can carry this call
           : [...gemmaOrder, ...flashChain.filter((m) => !gemmaOrder.includes(m))]; // Gemma first, Flash as the safety net once Gemma is genuinely exhausted
@@ -1755,8 +1799,9 @@ export async function runLlmTask(root, taskName, input = {}) {
       // free Gemma lane; native audio and video go to Flash because Gemma rejects audio-bearing
       // payloads. Lite remains ahead of low-RPM flagship Flash in the audio/video chain. The
       // provider's quota ledger and per-call model order still circuit on observed capacity; this
-      // route does not silently turn a cooldown into a different semantic authority.
-      const mediaReviewModels = taskName === "media-review"
+      // route does not silently turn a cooldown into a different semantic authority. An explicit
+      // task chain is already the configured order, so it is not re-sorted.
+      const mediaReviewModels = taskName === "media-review" && !explicitChain
         ? mediaReviewModelOrder(models, gemmaOrder, { callHasAudio })
         : models;
       result = await callGemini({

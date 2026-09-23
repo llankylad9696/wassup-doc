@@ -1,7 +1,7 @@
 ---
 name: gv-scribe
 description: Writes Grocery Verdict script sections and YouTube metadata (titles, description, chapters, thumbnail copy, tags, pinned comment) against the project's sourcing contract. Use for S06 script/evidence authoring and the metadata stage.
-model: sonnet
+model: claude-opus-5-5
 tools: Read, Glob, Grep, Write, WebSearch, WebFetch
 ---
 

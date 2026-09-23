@@ -1,151 +1,35 @@
 {
-  "schemaVersion": 1,
-  "checkedAt": "2026-08-13T10:36:19.807Z",
+  "schemaVersion": 2,
+  "checkedAt": "2026-09-23T00:00:00.000Z",
   "maxAgeWarnDays": 7,
   "maxAgeFailDays": 30,
+  "catalogEvidence": {
+    "geminiModelsEndpoint": "https://generativelanguage.googleapis.com/v1beta/models",
+    "agentSpaceModelsEndpoint": "https://api.agent.space/v1/models",
+    "verifiedAt": "2026-09-23"
+  },
   "models": {
     "gemini": {
-      "gemini-3.6-flash": {
-        "usable": true,
-        "checkedAt": "2026-08-13T10:36:16.638Z",
-        "pricing": {
-          "inputCacheMiss": 0,
-          "inputCacheHit": 0,
-          "output": 0
-        },
-        "pricingKnown": true
-      },
-      "gemini-3.5-flash": {"usable": true, "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0}, "pricingKnown": true},
-      "gemini-3-flash-preview": {"usable": true, "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0}, "pricingKnown": true},
+      "gemma-4-26b-a4b-it": {"usable": true, "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0}, "pricingKnown": true},
+      "gemma-4-31b-it": {"usable": true, "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0}, "pricingKnown": true},
       "gemini-3.1-flash-lite": {"usable": true, "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0}, "pricingKnown": true},
       "gemini-3.5-flash-lite": {"usable": true, "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0}, "pricingKnown": true},
-      "gemma-4-26b-a4b-it": {"usable": true, "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0}, "pricingKnown": true},
-      "gemma-4-31b-it": {
-        "usable": true,
-        "checkedAt": "2026-08-13T10:36:18.641Z",
-        "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0},
-        "pricingKnown": true
-      }
+      "gemini-3-flash-preview": {"usable": true, "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0}, "pricingKnown": true},
+      "gemini-3.5-flash": {"usable": true, "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0}, "pricingKnown": true},
+      "gemini-3.6-flash": {"usable": true, "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0}, "pricingKnown": true},
+      "gemini-3.7-flash": {"usable": true, "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0}, "pricingKnown": true},
+      "gemini-3.8-flash": {"usable": true, "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0}, "pricingKnown": true},
+      "gemini-embedding-2": {"usable": true, "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0}, "pricingKnown": true},
+      "gemini-3.5-transcribe": {"usable": true, "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0}, "pricingKnown": true}
     },
-    "deepseek": {
-      "deepseek-v4-flash": {
-        "usable": true,
-        "checkedAt": "2026-08-13T10:36:17.892Z",
-        "pricing": {
-          "inputCacheMiss": 0.14,
-          "inputCacheHit": 0.0028,
-          "output": 0.28
-        },
-        "pricingKnown": true
-      },
-      "deepseek-v4-pro": {
-        "usable": true,
-        "checkedAt": "2026-08-13T10:36:19.807Z",
-        "pricing": {
-          "inputCacheMiss": 0.435,
-          "inputCacheHit": 0.003625,
-          "output": 0.87
-        },
-        "pricingKnown": true
-      }
+    "claude-local": {"claude-opus-5-5": {"usable": false, "qualificationStatus": "UNQUALIFIED", "pricingKnown": false}},
+    "agent-space": {
+      "gpt-6-astra": {"usable": false, "qualificationStatus": "UNQUALIFIED", "pricingKnown": false},
+      "gpt-image-2.5-flare": {"usable": false, "qualificationStatus": "UNQUALIFIED", "pricingKnown": false},
+      "gpt-image-2": {"usable": false, "qualificationStatus": "UNQUALIFIED", "pricingKnown": false}
     },
-    "alibaba": {
-      "qwen3.6-flash": {
-        "usable": true,
-        "checkedAt": "2026-08-18T19:14:00.000Z",
-        "capabilities": {"text": true, "vision": true, "audio": false, "video": false},
-        "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0},
-        "pricingKnown": true,
-        "freeQuota": {"tokens": 1000000, "scope": "Singapore/international new-user real-time inference", "freeQuotaOnlyRequired": true, "probe": "live image-understanding probe 2026-08-18"}
-      },
-      "qwen3.7-flash": {
-        "usable": true,
-        "checkedAt": "2026-08-18T19:14:00.000Z",
-        "capabilities": {"text": true, "vision": true, "audio": false, "video": false},
-        "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0},
-        "pricingKnown": true,
-        "freeQuota": {"tokens": 1000000, "scope": "Singapore/international new-user real-time inference", "freeQuotaOnlyRequired": true, "probe": "live image-understanding probe 2026-08-18"}
-      },
-      "qwen3.6-plus": {
-        "usable": true,
-        "checkedAt": "2026-08-18T19:14:00.000Z",
-        "capabilities": {"text": true, "vision": true, "audio": false, "video": false},
-        "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0},
-        "pricingKnown": true,
-        "freeQuota": {"tokens": 1000000, "scope": "Singapore/international new-user real-time inference", "freeQuotaOnlyRequired": true, "probe": "live image-understanding probe 2026-08-18"}
-      },
-      "qwen3.7-plus": {
-        "usable": true,
-        "checkedAt": "2026-08-15T00:00:00.000Z",
-        "capabilities": {"text": true, "vision": true, "audio": false, "video": true},
-        "pricing": {"inputCacheMiss": 0.4, "inputCacheHit": 0.1, "output": 1.6},
-        "pricingKnown": true,
-        "freeQuota": {"tokens": 1000000, "scope": "Singapore/international new-user real-time inference", "freeQuotaOnlyRequired": true}
-      },
-      "qwen3.5-omni-plus": {
-        "usable": true,
-        "checkedAt": "2026-08-16T00:00:00.000Z",
-        "capabilities": {"text": true, "vision": true, "audio": true, "video": true},
-        "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0},
-        "pricingKnown": true,
-        "freeQuota": {"tokens": 1000000, "scope": "Singapore/international new-user real-time inference", "freeQuotaOnlyRequired": true, "probe": "live image and audio transport probes 2026-08-15"}
-      },
-      "qwen3-vl-flash": {
-        "usable": true,
-        "checkedAt": "2026-08-16T00:00:00.000Z",
-        "capabilities": {"text": true, "vision": true, "audio": false, "video": false},
-        "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0},
-        "pricingKnown": true,
-        "freeQuota": {"tokens": 1000000, "scope": "Singapore/international new-user real-time inference", "freeQuotaOnlyRequired": true, "probe": "live image transport probe 2026-08-16"}
-      },
-      "qwen3-vl-plus": {
-        "usable": true,
-        "checkedAt": "2026-08-16T00:00:00.000Z",
-        "capabilities": {"text": true, "vision": true, "audio": false, "video": false},
-        "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0},
-        "pricingKnown": true,
-        "freeQuota": {"tokens": 1000000, "scope": "Singapore/international new-user real-time inference", "freeQuotaOnlyRequired": true, "probe": "live image transport probe 2026-08-16"}
-      },
-      "qwen3-vl-32b-instruct": {
-        "usable": true,
-        "checkedAt": "2026-08-16T00:00:00.000Z",
-        "capabilities": {"text": true, "vision": true, "audio": false, "video": false},
-        "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0},
-        "pricingKnown": true,
-        "freeQuota": {"tokens": 1000000, "scope": "Singapore/international new-user real-time inference", "freeQuotaOnlyRequired": true, "probe": "live image transport probe 2026-08-16"}
-      },
-      "qwen3-vl-30b-a3b-instruct": {
-        "usable": true,
-        "checkedAt": "2026-08-17T00:00:00.000Z",
-        "capabilities": {"text": true, "vision": true, "audio": false, "video": false},
-        "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0},
-        "pricingKnown": true,
-        "freeQuota": {"tokens": 1000000, "scope": "Singapore/international new-user real-time inference", "freeQuotaOnlyRequired": true, "probe": "live image transport probe 2026-08-17"}
-      },
-      "qwen3-vl-8b-instruct": {
-        "usable": true,
-        "checkedAt": "2026-08-17T00:00:00.000Z",
-        "capabilities": {"text": true, "vision": true, "audio": false, "video": false},
-        "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0},
-        "pricingKnown": true,
-        "freeQuota": {"tokens": 1000000, "scope": "Singapore/international new-user real-time inference", "freeQuotaOnlyRequired": true, "probe": "live image transport probe 2026-08-17"}
-      },
-      "qwen3-vl-235b-a22b-instruct": {
-        "usable": true,
-        "checkedAt": "2026-08-17T00:00:00.000Z",
-        "capabilities": {"text": true, "vision": true, "audio": false, "video": false},
-        "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0},
-        "pricingKnown": true,
-        "freeQuota": {"tokens": 1000000, "scope": "Singapore/international new-user real-time inference", "freeQuotaOnlyRequired": true, "probe": "live image transport probe 2026-08-17"}
-      },
-      "qwen3-vl-235b-a22b-thinking": {
-        "usable": true,
-        "checkedAt": "2026-08-17T00:00:00.000Z",
-        "capabilities": {"text": true, "vision": true, "audio": false, "video": false},
-        "pricing": {"inputCacheMiss": 0, "inputCacheHit": 0, "output": 0},
-        "pricingKnown": true,
-        "freeQuota": {"tokens": 1000000, "scope": "Singapore/international new-user real-time inference", "freeQuotaOnlyRequired": true, "probe": "live image transport probe 2026-08-17"}
-      }
-    }
-  }
+    "deepseek": {"deprecated": true, "status": "provider-deprecated"},
+    "alibaba": {"deprecated": true, "status": "provider-deprecated"}
+  },
+  "deprecatedProviders": {"deepseek": "provider-deprecated", "alibaba": "provider-deprecated"}
 }

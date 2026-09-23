@@ -110,11 +110,16 @@ export function testProviderContracts(root = process.cwd()) {
   const contracts = readJson(path.join(root,"build","config","provider_contracts.json"));
   const errors = [];
   const requiredFields = ["endpoint","officialDocs","auth","mediaTypes","responseShape","pagination","directMedia","rightsPolicy"];
-  const sourceProviders = registry.providers.filter(provider => provider.enabled && provider.tier !== "generated-last");
+  const sourceProviders = registry.providers.filter(provider => provider.enabled && provider.tier !== "generated-last" && provider.tier !== "authoring" && provider.tier !== "deprecated");
   const registryIds = new Set(registry.providers.map(provider => provider.id));
   const adapters = new Set(supportedProviderIds);
 
   for (const provider of registry.providers) {
+    // LLM authoring/review routes and explicitly deprecated rows are governed by
+    // build/config/llm_routing.json and provider capability policy, not media-search
+    // provider_contracts.json adapters. They must still be present in the registry,
+    // but do not require a media-search contract or provider_clients adapter.
+    if (provider.tier === "authoring" || provider.tier === "deprecated" || provider.enabled === false) continue;
     const contract = contracts.providers?.[provider.id];
     if (!contract) { errors.push(`${provider.id}: missing provider contract`); continue; }
     for (const field of requiredFields) { const v = contract[field]; if (v == null || v === "" || (Array.isArray(v) && !v.length) || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length)) errors.push(`${provider.id}: contract.${field} missing`); }

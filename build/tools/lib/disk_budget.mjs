@@ -26,7 +26,7 @@ export function loadDiskBudgetConfig(root = process.cwd(), configFile = null) {
   // the checked-in policy as the read-only default rather than silently inventing retention rules.
   const file = fs.existsSync(requested) ? requested : DEFAULT_CONFIG;
   const config = JSON.parse(fs.readFileSync(file, "utf8"));
-  if (config.schemaVersion !== 1) throw new Error(`unsupported disk budget schema: ${config.schemaVersion}`);
+  if (![1, 2].includes(config.schemaVersion)) throw new Error(`unsupported disk budget schema: ${config.schemaVersion}`);
   return { ...config, file };
 }
 
@@ -206,6 +206,71 @@ function isProtectedControlPath(relative) {
   return rel === "production/jobs" || rel.startsWith("production/jobs/") || rel === "production/reservations" || rel.startsWith("production/reservations/");
 }
 
+function patternMatch(relative, config, key) {
+  return matchesAny(relative, regexes(config?.[key] || []));
+}
+
+function isEvidencePath(relative, config) {
+  const rel = normalizeRel(relative);
+  return patternMatch(rel, config, "evidencePathPatterns") ||
+    /(^|\/)(?:manifest|attestation|ledger|receipt|proof|summary|status|metadata|qa|close)[^/]*\.(?:json|jsonl|md|sqlite3?)$/i.test(rel);
+}
+
+function isDeliverablePath(relative, config) { return patternMatch(normalizeRel(relative), config, "deliverablePathPatterns"); }
+
+function refetchRecipe(value) {
+  const seen = new Set();
+  const walk = item => {
+    if (!item || typeof item !== "object" || seen.has(item)) return false;
+    seen.add(item);
+    const provider = item.provider || item.sourceProvider || item.provenance?.provider;
+    const url = item.sourceUrl || item.downloadUrl || item.recordUrl || item.previewUrl || item.url || item.provenance?.sourceUrl;
+    const hash = item.sourceSha256 || item.mediaSha256 || item.contentHash || item.sha256 || item.fileSha256 || item.artifactSha256;
+    if (provider && url && /^[a-f0-9]{32,64}$/i.test(String(hash || ""))) return true;
+    return Object.values(item).some(walk);
+  };
+  return walk(value);
+}
+
+export function hasRefetchRecipe(value) { return refetchRecipe(value); }
+
+export function recipeAwareHashStatus({ root = process.cwd(), file, expectedSha256, evidence = null } = {}) {
+  const absolute = path.resolve(root, file);
+  if (fs.existsSync(absolute)) {
+    try {
+      const actual = crypto.createHash("sha256").update(fs.readFileSync(absolute)).digest("hex").toLowerCase();
+      return {ok: actual === String(expectedSha256 || "").toLowerCase(), status: actual === String(expectedSha256 || "").toLowerCase() ? "present" : "hash-mismatch", actual};
+    } catch (error) { return {ok: false, status: "unreadable", error: error.message}; }
+  }
+  if (evidence?.retentionState === "evicted-with-recipe" && String(evidence.artifactSha256 || evidence.mediaSha256 || evidence.sourceSha256 || "").toLowerCase() === String(expectedSha256 || "").toLowerCase() && refetchRecipe(evidence)) {
+    return {ok: true, status: "evicted-with-recipe", recipe: evidence.refetchRecipe || evidence};
+  }
+  // Retention metadata is also durably recorded in the disk ledger. This lets an older
+  // candidate/review row remain immutable while validators still recognize a safe eviction.
+  try {
+    const relative = relPath(root, absolute), ledger = path.resolve(rootPath(root), "build/disk_budget_ledger.jsonl");
+    if (fs.existsSync(ledger)) for (const line of fs.readFileSync(ledger, "utf8").split(/\r?\n/).filter(Boolean).reverse()) {
+      const row = JSON.parse(line);
+      const hit = (row.evicted || []).find(entry => normalizeRel(entry.path) === normalizeRel(relative) && entry.retentionState === "evicted-with-recipe");
+      if (hit && String(hit.refetchRecipe?.sha256 || "").toLowerCase() === String(expectedSha256 || "").toLowerCase() && refetchRecipe(hit.refetchRecipe)) return {ok: true, status: "evicted-with-recipe", recipe: hit.refetchRecipe};
+    }
+  } catch { /* malformed ledger never weakens the normal missing/hash-mismatch result */ }
+  return {ok: false, status: "missing"};
+}
+
+export function classifyLifetime(file, { root = process.cwd(), config = loadDiskBudgetConfig(root), selected = null } = {}) {
+  const absolute = path.resolve(file), relative = normalizeRel(relPath(root, absolute));
+  if (!inside(root, absolute)) return { class: "unknown", reason: "outside-root", absolute, relative };
+  if (isDeliverablePath(relative, config)) return { class: "deliverable", reason: "configured-deliverable", absolute, relative, episode: episodeFromRelative(relative) };
+  const selectedPathsForRoot = selected ?? selectedPaths(root);
+  if (selectedPathsForRoot.has(relative) || patternMatch(relative, config, "selectedAssetPathPatterns")) return { class: "selected-asset", reason: "selected-asset-binding", absolute, relative, episode: episodeFromRelative(relative) };
+  if (isEvidencePath(relative, config) || matchesAny(relative, regexes(config.canonicalPathPatterns))) return { class: "evidence", reason: "evidence-or-canonical-pattern", absolute, relative, episode: episodeFromRelative(relative) };
+  if (patternMatch(relative, config, "transientCandidatePathPatterns")) return { class: "transient-candidate", reason: "candidate-review-material", absolute, relative, episode: episodeFromRelative(relative) };
+  if (patternMatch(relative, config, "renderIntermediatePathPatterns")) return { class: "render-intermediate", reason: "render-stage-intermediate", absolute, relative, episode: episodeFromRelative(relative) };
+  if (matchesAny(relative, regexes(config.cacheFilePatterns)) || cacheRootMatch(relative, config)) return { class: "cache", reason: "configured-cache-root-or-temp", absolute, relative, episode: episodeFromRelative(relative) };
+  return { class: "unknown", reason: "no-safe-retention-rule", absolute, relative, episode: episodeFromRelative(relative) };
+}
+
 export function classifyPath(file, { root = process.cwd(), config = loadDiskBudgetConfig(root), closedEpisodes = null, selected = null } = {}) {
   const absolute = path.resolve(file), relative = normalizeRel(relPath(root, absolute));
   if (!inside(root, absolute)) return { class: "unknown", reason: "outside-root", absolute, relative };
@@ -248,9 +313,9 @@ function walkFiles(root) {
 export function measureDiskBudget({ root = process.cwd(), config = loadDiskBudgetConfig(root), closedEpisodes = null } = {}) {
   const selected = selectedPaths(root);
   const liveBound = liveJournalBoundPaths(root);
-  const entries = walkFiles(root).map(item => ({ ...item, ...classifyPath(item.file, { root, config, closedEpisodes, selected }), liveJournalBound: liveBound.has(normalizeRel(relPath(root, item.file))) }));
-  const totals = { canonical: 0, cache: 0, unknown: 0 };
-  for (const entry of entries) totals[entry.class] += entry.size;
+  const entries = walkFiles(root).map(item => ({ ...item, ...classifyPath(item.file, { root, config, closedEpisodes, selected }), lifetime: classifyLifetime(item.file, { root, config, selected }).class, liveJournalBound: liveBound.has(normalizeRel(relPath(root, item.file))) }));
+  const totals = { canonical: 0, evidence: 0, deliverable: 0, "selected-asset": 0, "transient-candidate": 0, "render-intermediate": 0, cache: 0, unknown: 0 };
+  for (const entry of entries) totals[entry.class] = (totals[entry.class] || 0) + entry.size;
   return { root: rootPath(root), entries, totals, fileCount: entries.length };
 }
 
@@ -342,6 +407,50 @@ export function evictPlanned(plan, { dryRun = false } = {}) {
   return { dryRun, evicted, failures, freedBytes, afterProbe, ok: failures.length === 0 && (dryRun ? plan.canMeetFloor : Boolean(afterProbe.ok && afterProbe.availableBytes >= plan.targetBytes)) };
 }
 
+/** Consume-then-evict hook used by stage producers. It is deliberately separate from the
+ * pressure planner: a successful consumer is the authority for lifetime expiry, while the
+ * planner remains a reserve/floor safety net. */
+export function evictLifetime({ root = process.cwd(), config = loadDiskBudgetConfig(root), lifetime, stage = null, episode = null, dryRun = false, recipeByPath = null, retainDeliverable = true } = {}) {
+  const measurement = measureDiskBudget({ root, config, closedEpisodes: episode ? [episode] : null });
+  const requested = new Set(Array.isArray(lifetime) ? lifetime : [lifetime]);
+  const candidates = measurement.entries.filter(entry => {
+    const klass = entry.lifetime || classifyLifetime(entry.absolute, { root, config }).class;
+    const recipe = typeof recipeByPath === "function" ? recipeByPath(entry.relative, entry) : null;
+    if (!requested.has(klass) || !entry.size || (entry.liveJournalBound && !recipe) || isProtectedControlPath(entry.relative)) return false;
+    if (klass === "deliverable" && retainDeliverable) return false;
+    if (episode && entry.episode && entry.episode !== String(episode).toUpperCase()) return false;
+    return true;
+  });
+  const evicted = [], failures = [];
+  if (!dryRun) for (const entry of candidates) {
+    try {
+      const current = classifyLifetime(entry.absolute, { root, config });
+      if (!requested.has(current.class) || !inside(root, entry.absolute) || isProtectedControlPath(entry.relative)) throw new Error("entry no longer matches an evictable lifetime");
+      fs.rmSync(entry.absolute, { force: true });
+      const recipe = typeof recipeByPath === "function" ? recipeByPath(entry.relative, entry) : null;
+      evicted.push({ path: entry.relative, bytes: entry.size, lifetime: current.class, stage, episode: entry.episode, retentionState: recipe ? "evicted-with-recipe" : "evicted", ...(recipe ? { refetchRecipe: recipe } : {}) });
+    } catch (error) { failures.push({ path: entry.relative, bytes: entry.size, lifetime: entry.lifetime, error: error.message }); }
+  }
+  return { root: measurement.root, dryRun, candidates, evicted, failures, freedBytes: evicted.reduce((sum, item) => sum + item.bytes, 0), ok: failures.length === 0 };
+}
+
+export function consumeThenEvict(options = {}) {
+  const result = evictLifetime(options);
+  if (!options.dryRun && (result.evicted.length || result.failures.length)) {
+    recordDiskBudgetLedger(options.root || process.cwd(), {
+      operation: "consume-then-evict",
+      stage: options.stage || null,
+      episode: options.episode || null,
+      lifetime: Array.isArray(options.lifetime) ? options.lifetime : [options.lifetime],
+      status: result.ok ? "completed" : "blocked",
+      freedBytes: result.freedBytes,
+      evicted: result.evicted,
+      failures: result.failures,
+    }, options.config || loadDiskBudgetConfig(options.root || process.cwd()));
+  }
+  return result;
+}
+
 export function ensureDiskBudget(options = {}) {
   const { dryRun = false, ...planOptions } = options;
   const plan = planEviction(planOptions);
@@ -374,7 +483,7 @@ export function recordDiskBudgetLedger(root, entry, config = loadDiskBudgetConfi
   const file = path.resolve(rootPath(root), relative);
   if (!inside(root, file)) throw new Error("disk budget ledger must stay inside root");
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.appendFileSync(file, `${JSON.stringify({ schemaVersion: 1, kind: "disk-budget-eviction", recordedAt: new Date().toISOString(), ...entry })}\n`);
+  fs.appendFileSync(file, `${JSON.stringify({ schemaVersion: 2, kind: "disk-budget-eviction", recordedAt: new Date().toISOString(), ...entry })}\n`);
   return { path: relative, sha256: cryptoHashFile(file) };
 }
 
@@ -384,7 +493,7 @@ function cryptoHashFile(file) {
 
 export function formatDiskBudgetReport(result) {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     status: result.ok ? "PASS" : "FAIL",
     classification: result.classification || null,
     root: result.root,

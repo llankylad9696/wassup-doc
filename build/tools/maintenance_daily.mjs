@@ -1,0 +1,186 @@
+#!/usr/bin/env node
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { loadEnv, credential } from "./lib/env.mjs";
+import { refreshCatalogs, writeCatalogSnapshots, redact } from "./lib/maintenance_catalogs.mjs";
+import { inspectRoutes } from "./lib/maintenance_routes.mjs";
+import { collectDependencies, rankUpgradeProposals } from "./lib/maintenance_dependencies.mjs";
+import { inspectRateLimits } from "./lib/maintenance_rate_limits.mjs";
+
+const ROOT = process.cwd();
+const ROUTING_FILE = path.join(ROOT, "build", "config", "llm_routing.json");
+const text = (value) => String(value ?? "").trim();
+
+function readJson(file, fallback = null) {
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; }
+}
+
+export function writeJsonAtomic(file, value) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+  fs.renameSync(tmp, file);
+}
+
+function activeRender(root) {
+  const journal = readJson(path.join(root, "build", "stage_journal.json"), {});
+  const active = Object.values(journal?.active || {}).filter((row) => {
+    const stage = text(row?.stage || row?.id).toLowerCase();
+    const status = text(row?.status).toLowerCase();
+    return ["running", "started", "claimed", "active", "in-progress", "in_progress"].includes(status) && /(render|assembly|s2[3-8]|delivery)/i.test(stage);
+  });
+  return { active: active.length > 0, stages: active.map((row) => ({ stage: row.stage || row.id, status: row.status })) };
+}
+
+function loadRouting(root) {
+  const routing = readJson(path.join(root, "build", "config", "llm_routing.json"), null);
+  if (!routing || typeof routing !== "object" || !routing.tasks) throw new Error("llm_routing.json is missing or invalid");
+  return routing;
+}
+
+function deprecatedReferenceFindings(root) {
+  // Deprecation declarations and disabled registry rows are the intended end state; only an ACTIVE
+  // use counts: a routed task/fallback, an enabled registry provider, or a free-first tier provider.
+  const deprecated = /deepseek|qwen|alibaba/i;
+  const findings = [];
+  const routing = readJson(path.join(root, "build", "config", "llm_routing.json"), {});
+  for (const [task, spec] of Object.entries(routing.tasks || {})) {
+    const used = [spec?.provider, spec?.model, ...(spec?.fallbackModels || []), ...(spec?.fallback || [])].map((value) => String(value || ""));
+    const hits = used.filter((value) => deprecated.test(value));
+    if (hits.length) findings.push({ type: "provider-deprecated", severity: "high", path: "build/config/llm_routing.json", task, references: hits, message: "A routed task still uses a deprecated provider/model." });
+  }
+  const registry = readJson(path.join(root, "build", "config", "provider_registry.json"), {});
+  for (const row of Object.values(registry.providers || registry || {})) {
+    if (row && typeof row === "object" && deprecated.test(String(row.id || "")) && row.enabled !== false) findings.push({ type: "provider-deprecated", severity: "high", path: "build/config/provider_registry.json", provider: row.id, message: "A deprecated provider is still enabled in the registry." });
+  }
+  const freeFirst = readJson(path.join(root, "build", "config", "free_first_routing.json"), {});
+  for (const tier of freeFirst.tiers || []) {
+    if (deprecated.test(String(tier?.provider || "")) || deprecated.test(String(tier?.model || ""))) findings.push({ type: "provider-deprecated", severity: "high", path: "build/config/free_first_routing.json", tier: tier.id, message: "A free-first tier still routes to a deprecated provider." });
+  }
+  return findings;
+}
+
+function keySecrets(root) {
+  const env = { ...loadEnv(root), ...process.env };
+  return Object.keys(env).filter((name) => /(?:KEY|TOKEN|SECRET|PASSWORD)/i.test(name)).map((name) => credential(env, name) || env[name]).filter((value) => value && !/^PENDING$/i.test(String(value)));
+}
+
+function qualifyGeminiFactory({ root, catalogs, fetchImpl = globalThis.fetch, timeoutMs = 12000 } = {}) {
+  return async ({ model, maxOutputTokens = 8 } = {}) => {
+    const snapshot = catalogs?.providers?.gemini;
+    const key = (snapshot?.keys || []).find((row) => row.status === "ok" && (row.models || []).includes(model));
+    if (!key) return { ok: false, reason: "no healthy Gemini key listed the candidate" };
+    const env = { ...loadEnv(root), ...process.env };
+    const secret = credential(env, key.keyName);
+    const base = String(env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com").replace(/\/$/, "");
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetchImpl(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST", signal: controller.signal, headers: { "x-goog-api-key": secret, "content-type": "application/json" },
+        body: JSON.stringify({ contents: [{ parts: [{ text: "Reply with exactly OK." }] }], generationConfig: { maxOutputTokens } }),
+      });
+      if (!response.ok) return { ok: false, reason: `fixture HTTP ${response.status}` };
+      const body = await response.json();
+      const answer = body?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim();
+      return answer ? { ok: true } : { ok: false, reason: "fixture returned empty text" };
+    } catch (error) { return { ok: false, reason: redact(error?.message || error, [secret]) }; }
+    finally { clearTimeout(timer); }
+  };
+}
+
+function summaryMarkdown(report) {
+  const findings = report.findings || [];
+  const lines = ["# Daily maintenance", "", `- Checked: ${report.checkedAt}`, `- Status: ${report.status}`, `- Catalog providers: ${Object.keys(report.catalogs?.providers || {}).length}`, `- Findings: ${findings.length}`, `- Route changes: ${(report.routeHealth?.changes || []).length}`, `- Upgrade proposals: ${(report.dependencies?.upgradeProposals || []).length}`, ""];
+  if (report.skipped?.activeRender) lines.push(`Skipped live refresh because an active render was detected: ${report.skipped.stages.map((row) => row.stage).join(", ") || "unknown stage"}.`, "");
+  if (findings.length) { lines.push("## Findings", ""); for (const finding of findings.slice(0, 25)) lines.push(`- [${finding.severity || "info"}] ${finding.type}: ${finding.message || finding.model || finding.task || "see report"}`); lines.push(""); }
+  if (report.dependencies?.upgradeProposals?.length) { lines.push("## Dependency proposals", ""); for (const row of report.dependencies.upgradeProposals.slice(0, 20)) lines.push(`- ${row.name}: ${row.current || "unknown"} -> ${row.latest || row.wanted || "unknown"} (${row.changelog})`); lines.push(""); }
+  return `${lines.join("\n")}\n`;
+}
+
+function catalogSummary(catalogs) {
+  const providers = {};
+  for (const [provider, snapshot] of Object.entries(catalogs?.providers || {})) {
+    const keys = Array.isArray(snapshot?.keys) ? snapshot.keys.map((key) => ({ keyIndex: key.keyIndex, keyName: key.keyName, keyHash: key.keyHash, status: key.status, modelCount: (key.models || []).length, invalidOrDisabled: key.invalidOrDisabled === true })) : undefined;
+    providers[provider] = { status: snapshot?.status || null, httpStatus: snapshot?.httpStatus || null, modelCount: (snapshot?.models || []).length, keyCount: keys?.length, keys, error: snapshot?.error || null };
+    if (snapshot?.listings) providers[provider].listings = Object.fromEntries(Object.entries(snapshot.listings).map(([endpoint, row]) => [endpoint, { status: row.status, httpStatus: row.httpStatus, modelCount: (row.models || []).length, error: row.error || null }]));
+  }
+  return { schemaVersion: 1, checkedAt: catalogs?.checkedAt || null, providers };
+}
+
+/**
+ * Apply qualified FREE routing replacements (a routed model vanished from the live catalog and a
+ * same-family free model passed the one-request fixture) to llm_routing.json in place, editing only
+ * the affected task line so the file keeps its one-task-per-line layout. Paid or unqualified changes
+ * are never applied. Every applied change is appended to the routing change ledger.
+ */
+export function applyRoutingChanges(root, changes = [], { now = new Date() } = {}) {
+  const file = path.join(root, "build", "config", "llm_routing.json");
+  let raw = fs.readFileSync(file, "utf8");
+  const applied = [];
+  for (const change of changes) {
+    if (change?.paid || change?.qualification?.ok !== true || !change.task || !change.fromModel || !change.toModel) continue;
+    const parts = raw.split(/(\r?\n)/);
+    const index = parts.findIndex((line) => line.trimStart().startsWith(JSON.stringify(change.task) + ":"));
+    const from = JSON.stringify(change.fromModel);
+    if (index < 0 || !parts[index].includes(from)) continue;
+    parts[index] = parts[index].split(from).join(JSON.stringify(change.toModel));
+    raw = parts.join("");
+    applied.push({ ...change, autoApplied: true, appliedAt: now.toISOString() });
+  }
+  if (!applied.length) return applied;
+  JSON.parse(raw);
+  fs.writeFileSync(file, raw);
+  const ledger = path.join(root, "build", "runtime", "maintenance", "routing_changes.jsonl");
+  fs.mkdirSync(path.dirname(ledger), { recursive: true });
+  fs.appendFileSync(ledger, applied.map((row) => JSON.stringify(row)).join("\n") + "\n");
+  return applied;
+}
+
+export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = globalThis.fetch, spawn = undefined, autoApply = true, refresh = refreshCatalogs, routeInspector = inspectRoutes, dependencyCollector = collectDependencies } = {}) {
+  const startedAt = Date.now();
+  const render = activeRender(root);
+  const routing = loadRouting(root);
+  const secrets = keySecrets(root);
+  let catalogs = { schemaVersion: 1, checkedAt: now.toISOString(), providers: {} };
+  let routeHealth = { schemaVersion: 1, health: [], findings: [], changes: [] };
+  let dependencies = { schemaVersion: 1, checkedAt: now.toISOString(), upgradeProposals: [] };
+  let rateLimits = { schemaVersion: 1, configuredCount: 0, findings: [] };
+  const skipped = render.active ? render : null;
+  if (!render.active) {
+    catalogs = await refresh({ root, now, fetchImpl });
+    writeCatalogSnapshots(root, catalogs, writeJsonAtomic);
+    const qualifier = qualifyGeminiFactory({ root, catalogs, fetchImpl });
+    routeHealth = await routeInspector({ routing, catalogs, qualifier, autoApply });
+    if (autoApply && routeHealth.changes?.length) routeHealth.applied = applyRoutingChanges(root, routeHealth.changes, { now });
+    dependencies = dependencyCollector({ root, spawn, env: process.env, secrets });
+    dependencies.upgradeProposals = rankUpgradeProposals(dependencies);
+    rateLimits = inspectRateLimits({ routing, catalogs });
+  }
+  const findings = [
+    ...(skipped ? [{ type: "active-render-skip", severity: "info", message: "Daily maintenance was deferred until no render or delivery stage is active." }] : []),
+    ...deprecatedReferenceFindings(root),
+    ...(dependencies.failures || []).map((failure) => ({ type: "dependency-check-failed", severity: "high", check: failure.check, message: `${failure.check} could not run; dependency currency is unknown, not current.`, error: String(failure.error || "").slice(0, 300) })),
+    ...(dependencies.upgradeProposals || []).filter((row) => row.latest && row.current && row.latest !== row.current).map((row) => ({ type: "dependency-outdated", severity: "medium", package: row.name, current: row.current, latest: row.latest, changelog: row.changelog, message: `${row.name} ${row.current} -> ${row.latest} available (proposal only; not auto-applied).` })),
+    ...(routeHealth.findings || []), ...(dependencies.npmAuditProduction?.metadata?.vulnerabilities?.high ? [{ type: "npm-audit-high", severity: "high", message: "Production npm audit reports high vulnerabilities; see dependency evidence." }] : []), ...(rateLimits.findings || []),
+  ];
+  const report = {
+    schemaVersion: 1, kind: "daily-model-api-dependency-maintenance", checkedAt: now.toISOString(), durationMs: Date.now() - startedAt,
+    status: findings.length ? "FINDINGS" : "PASS", skipped, catalogs: catalogSummary(catalogs), routeHealth, dependencies, rateLimits, findings,
+    policy: { readOnlyNetwork: true, freeFixtureOnly: true, paidRouteAutoApply: false, autoApplyFreeReplacement: autoApply, noPackageInstalls: true },
+  };
+  const maintenanceDir = path.join(root, "build", "runtime", "maintenance");
+  writeJsonAtomic(path.join(maintenanceDir, "daily_report.json"), report);
+  fs.writeFileSync(path.join(maintenanceDir, "daily_summary.md"), summaryMarkdown(report), "utf8");
+  if (routeHealth.changes?.length) writeJsonAtomic(path.join(maintenanceDir, "routing_changes.json"), { schemaVersion: 1, checkedAt: now.toISOString(), changes: routeHealth.changes });
+  return report;
+}
+
+if (path.basename(process.argv[1] || "") === "maintenance_daily.mjs") {
+  const args = new Set(process.argv.slice(2));
+  runDaily({ autoApply: !args.has("--no-apply") }).then((report) => {
+    console.log(JSON.stringify({ status: report.status, findings: report.findings.length, skipped: Boolean(report.skipped), report: "build/runtime/maintenance/daily_report.json" }));
+    process.exitCode = 0;
+  }).catch((error) => { console.error(`maintenance_daily: ${redact(error?.stack || error, keySecrets(ROOT))}`); process.exitCode = 1; });
+}

@@ -1,0 +1,247 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {spawn, spawnSync} from "node:child_process";
+
+export const CLAUDE_MODEL = "claude-opus-5-5";
+export const CLAUDE_DEFAULT_TIMEOUT_MS = 15 * 60 * 1000;
+
+const clean = value => String(value ?? "").trim();
+
+function cliCandidates(env = process.env) {
+  const explicit = clean(env.CLAUDE_CLI_PATH || env.CLAUDE_BIN);
+  const appData = clean(env.APPDATA);
+  const userProfile = clean(env.USERPROFILE || os.homedir());
+  return [
+    explicit,
+    "claude.cmd",
+    "claude",
+    appData ? path.join(appData, "npm", "claude.cmd") : "",
+    userProfile ? path.join(userProfile, "AppData", "Roaming", "npm", "claude.cmd") : "",
+  ].filter(Boolean);
+}
+
+/** Resolve the Claude Code executable without assuming a POSIX shell or a fixed npm prefix. */
+export function resolveClaudeCli({env = process.env, exists = fs.existsSync, which = null} = {}) {
+  const explicit = clean(env.CLAUDE_CLI_PATH || env.CLAUDE_BIN);
+  if (explicit && (!path.isAbsolute(explicit) || exists(explicit))) return explicit;
+  const absoluteCandidates = cliCandidates(env).filter(value => path.isAbsolute(value));
+  try {
+    const npm = spawnSync(process.platform === "win32" ? "npm.cmd" : "npm", ["prefix", "-g"], {encoding: "utf8", windowsHide: true, shell: false});
+    const prefix = clean(npm.stdout);
+    if (prefix) absoluteCandidates.push(path.join(prefix, "claude.cmd"), path.join(prefix, "bin", "claude"));
+  } catch { /* npm is optional; where/npm-bin probing below remains authoritative */ }
+  for (const candidate of absoluteCandidates) if (exists(candidate)) return candidate;
+  if (typeof which === "function") {
+    for (const name of ["claude.cmd", "claude"]) {
+      const found = clean(which(name));
+      if (found) return found;
+    }
+  } else {
+    for (const name of ["claude.cmd", "claude"]) {
+      try {
+        const result = spawnSync(process.platform === "win32" ? "where.exe" : "which", [name], {
+          encoding: "utf8", windowsHide: true, shell: false,
+        });
+        const found = clean(result.stdout).split(/\r?\n/)[0];
+        if (result.status === 0 && found) return found;
+      } catch { /* keep trying the other Windows/npm locations */ }
+    }
+  }
+  const error = new Error("Claude Code CLI was not found; install/enable claude.cmd or set CLAUDE_CLI_PATH");
+  error.code = "claude-cli-missing";
+  error.errorClass = "claude-cli-missing";
+  throw error;
+}
+
+function balancedJson(text) {
+  const source = String(text || "").trim();
+  for (let start = 0; start < source.length; start += 1) {
+    if (source[start] !== "{" && source[start] !== "[") continue;
+    const stack = [], quote = {value: false};
+    let escaped = false;
+    for (let i = start; i < source.length; i += 1) {
+      const ch = source[i];
+      if (quote.value) {
+        if (escaped) escaped = false;
+        else if (ch === "\\") escaped = true;
+        else if (ch === '"') quote.value = false;
+        continue;
+      }
+      if (ch === '"') { quote.value = true; continue; }
+      if (ch === "{" || ch === "[") stack.push(ch);
+      else if (ch === "}" || ch === "]") {
+        const expected = ch === "}" ? "{" : "[";
+        if (stack.pop() !== expected) break;
+        if (!stack.length) return source.slice(start, i + 1);
+      }
+    }
+  }
+  return "";
+}
+
+/** Extract one complete JSON value from Claude's JSON envelope/result or fenced output. */
+export function extractJsonPayload(value) {
+  const text = typeof value === "string" ? value : JSON.stringify(value ?? "");
+  const unfenced = text.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/i, "").trim();
+  try { JSON.parse(unfenced); return unfenced; } catch { /* balanced extraction below */ }
+  const found = balancedJson(unfenced);
+  if (!found) throw new Error("provider response did not contain a complete JSON object or array");
+  JSON.parse(found);
+  return found;
+}
+
+function usageFrom(value) {
+  const usage = value && typeof value === "object" ? value : {};
+  const hasUsage = ["input_tokens", "inputTokens", "prompt_tokens", "promptTokens", "output_tokens", "outputTokens", "completion_tokens", "completionTokens", "total_tokens", "totalTokens"].some(key => usage[key] != null);
+  if (!hasUsage) return {available: false};
+  const number = (...keys) => {
+    for (const key of keys) {
+      const n = Number(usage[key]);
+      if (Number.isFinite(n) && n >= 0) return n;
+    }
+    return 0;
+  };
+  const promptTokens = number("input_tokens", "inputTokens", "prompt_tokens", "promptTokens");
+  const completionTokens = number("output_tokens", "outputTokens", "completion_tokens", "completionTokens");
+  const totalTokens = number("total_tokens", "totalTokens") || promptTokens + completionTokens;
+  return {promptTokens, completionTokens, totalTokens, available: true};
+}
+
+function usageLimitError(raw) {
+  const text = clean(raw);
+  if (!/(usage|rate|quota|limit|capacity)/i.test(text)) return null;
+  if (!/(limit|quota|capacity|rate)/i.test(text)) return null;
+  const reset = text.match(/(?:reset|resets|available|try again)\D{0,80}(\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?(?:\s*[A-Z]{2,5})?|\d{4}-\d{2}-\d{2}T[^\s,;.]+)/i);
+  const relative = text.match(/(?:reset|resets|available|try again)\D{0,30}(\d+(?:\.\d+)?)\s*(seconds?|minutes?|hours?|days?)/i);
+  const now = Date.now();
+  const relativeMs = relative ? Number(relative[1]) * ({second: 1000, seconds: 1000, minute: 60000, minutes: 60000, hour: 3600000, hours: 3600000, day: 86400000, days: 86400000}[String(relative[2]).toLowerCase()] || 0) : 0;
+  const parsed = reset ? Date.parse(reset[1]) : NaN;
+  const retryAfterMs = relativeMs > 0 ? Math.ceil(relativeMs) : Number.isFinite(parsed) && parsed > now ? parsed - now : 60 * 60 * 1000;
+  const error = new Error(`Claude usage limit reached${Number.isFinite(parsed) ? `; cooldown until ${new Date(parsed).toISOString()}` : ""}`);
+  error.code = "claude-usage-limit";
+  error.errorClass = "claude-usage-limit";
+  error.retryable = true;
+  error.retryAfterMs = retryAfterMs;
+  error.retryAfterAt = new Date(now + retryAfterMs).toISOString();
+  error.resetAt = Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
+  return error;
+}
+
+export function parseClaudeUsageLimit(raw) {
+  const error = usageLimitError(raw);
+  return error ? {errorClass: error.errorClass, retryAfterMs: error.retryAfterMs, retryAfterAt: error.retryAfterAt, resetAt: error.resetAt} : null;
+}
+
+export function classifyClaudeCliError(errorOrText) {
+  const text = clean(errorOrText?.message || errorOrText?.stderr || errorOrText);
+  if (errorOrText?.errorClass) return errorOrText.errorClass;
+  if (/usage|rate.?limit|quota|capacity/i.test(text)) return "claude-usage-limit";
+  if (/auth|login|sign.?in|credential|unauthori[sz]ed|subscription/i.test(text)) return "claude-auth-required";
+  if (/timed out|timeout|aborted/i.test(text)) return "claude-timeout";
+  if (/not found|enoent|cannot find/i.test(text)) return "claude-cli-missing";
+  return "claude-cli-error";
+}
+
+function parseEnvelope(stdout, {jsonMode = false} = {}) {
+  const raw = clean(stdout);
+  let envelope = null;
+  try { envelope = JSON.parse(raw); } catch {
+    const lines = raw.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    for (let i = lines.length - 1; i >= 0 && !envelope; i -= 1) {
+      try { envelope = JSON.parse(lines[i]); } catch { /* CLI may prefix a diagnostic line */ }
+    }
+  }
+  const text = envelope && typeof envelope === "object"
+    ? (envelope.result ?? envelope.text ?? envelope.content ?? envelope.message?.content ?? "")
+    : raw;
+  if (envelope?.is_error === true || envelope?.error) {
+    const detail = clean(envelope.error?.message || envelope.error || text || "Claude CLI reported an error");
+    const error = new Error(detail);
+    error.code = classifyClaudeCliError(error);
+    error.errorClass = error.code;
+    throw error;
+  }
+  if (!clean(text)) throw Object.assign(new Error("Claude CLI returned an empty result"), {code: "claude-empty-response", errorClass: "claude-empty-response"});
+  const output = jsonMode ? extractJsonPayload(text) : String(text).trim();
+  return {
+    text: output,
+    finishReason: clean(envelope?.finish_reason || envelope?.finishReason || envelope?.stop_reason) || "stop",
+    usage: usageFrom(envelope?.usage || envelope?.usageMetadata),
+    requestId: clean(envelope?.request_id || envelope?.requestId || envelope?.session_id || envelope?.sessionId),
+    responseId: clean(envelope?.response_id || envelope?.responseId || envelope?.session_id || envelope?.sessionId),
+    rawEnvelope: envelope,
+  };
+}
+
+/** Invoke a fresh, tool-free Claude Code CLI process. The spawn function is injectable for tests. */
+async function callClaudeLocalOnce({
+  model = CLAUDE_MODEL, systemText = "", userText = "", jsonMode = false,
+  maxOutputTokens = null,
+  timeoutMs = CLAUDE_DEFAULT_TIMEOUT_MS, command = null, env = process.env,
+  spawnImpl = spawn, resolveCli = resolveClaudeCli,
+} = {}) {
+  const executable = command || resolveCli({env});
+  const prompt = [clean(systemText), clean(userText)].filter(Boolean).join("\n---\n");
+  return await new Promise((resolve, reject) => {
+    let child;
+    try {
+      const args = ["-p", "--model", model, "--output-format", "json"];
+      if (Number.isFinite(Number(maxOutputTokens)) && Number(maxOutputTokens) > 0) args.push("--max-tokens", String(Math.floor(Number(maxOutputTokens))));
+      child = spawnImpl(executable, args, {
+        cwd: process.cwd(), env: {...env}, shell: /\.cmd$/i.test(executable), windowsHide: true,
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+    } catch (error) { reject(error); return; }
+    let stdout = "", stderr = "", settled = false;
+    const finish = (fn, value) => { if (settled) return; settled = true; clearTimeout(timer); fn(value); };
+    const timer = setTimeout(() => {
+      try { child.kill?.("SIGTERM"); } catch { /* process may already be gone */ }
+      const error = new Error(`Claude Code CLI timed out after ${timeoutMs}ms`);
+      error.code = "claude-timeout"; error.errorClass = "claude-timeout"; error.retryable = true;
+      finish(reject, error);
+    }, timeoutMs);
+    child.stdout?.on("data", chunk => { stdout += String(chunk); });
+    child.stderr?.on("data", chunk => { stderr += String(chunk); });
+    child.once("error", error => {
+      error.code = error.code === "ENOENT" ? "claude-cli-missing" : classifyClaudeCliError(error);
+      error.errorClass = error.code; finish(reject, error);
+    });
+    child.once("close", code => {
+      const limit = usageLimitError(`${stdout}\n${stderr}`);
+      if (limit) { finish(reject, limit); return; }
+      if (code !== 0) {
+        const error = new Error(stderr.trim() || `Claude Code CLI exited with code ${code}`);
+        error.code = classifyClaudeCliError(error); error.errorClass = error.code; error.retryable = error.code === "claude-timeout";
+        finish(reject, error); return;
+      }
+      try { finish(resolve, parseEnvelope(stdout, {jsonMode})); }
+      catch (error) { error.errorClass ||= "claude-invalid-response"; error.code ||= error.errorClass; finish(reject, error); }
+    });
+    child.stdin?.end(prompt);
+  });
+}
+
+/** Retry only a bounded transient timeout; auth, usage-limit and malformed-output errors stop. */
+export async function callClaudeLocal(options = {}) {
+  const maxAttempts = Math.max(1, Math.min(2, Number(options.maxAttempts ?? 2) || 2));
+  let lastError;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try { return await callClaudeLocalOnce(options); }
+    catch (error) {
+      lastError = error;
+      const transient = error?.errorClass === "claude-timeout" || error?.code === "claude-timeout";
+      if (!transient || attempt >= maxAttempts) throw error;
+    }
+  }
+  throw lastError;
+}
+
+export function claudeLocalErrorEnvelope(error, {model = CLAUDE_MODEL} = {}) {
+  const errorClass = classifyClaudeCliError(error);
+  return {
+    ok: false, errorClass, code: errorClass, reason: clean(error?.message || errorClass),
+    provider: "claude-local", model, retryable: Boolean(error?.retryable),
+    retryAfterMs: error?.retryAfterMs || null, retryAfterAt: error?.retryAfterAt || null,
+  };
+}

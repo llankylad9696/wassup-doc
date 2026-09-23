@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {beginStage,episodeFrom,readStageJournal,REVIEW_YIELD_EXIT_CODE,TERMINAL_RESET_STAGE} from "./lib/stage_journal.mjs";
 import {applyEngineGateDecision,engineStageForRunner,evaluateEngineGate,readEngineGateMode} from "./lib/engine_gate.mjs";
-import {ensureStageDiskBudget,loadDiskBudgetConfig,recordDiskBudgetLedger} from "./lib/disk_budget.mjs";
+import {consumeThenEvict,ensureStageDiskBudget,loadDiskBudgetConfig,recordDiskBudgetLedger} from "./lib/disk_budget.mjs";
 
 const args=process.argv.slice(2),separator=args.indexOf("--");
 if (separator < 1) throw new Error("Usage: stage_runner.mjs <stage> [--next text] [--evidence path] -- <command> [args...]");
@@ -47,6 +47,45 @@ function approvedInvocation(){
 }
 const approvedScript=approvedInvocation();
 const diskStage = approvedScript === "history:strips" ? "S14" : approvedScript === "gen" ? "S23" : approvedScript === "run:episode" ? "S25" : null;
+
+const lifetimeAfterSuccess = {
+  "history:review": ["transient-candidate"],
+  "media:generated-review": ["transient-candidate"],
+  "sfx:review": ["render-intermediate"],
+  "music:review": ["render-intermediate"],
+  "audit:semantic": ["render-intermediate"],
+  "delivery:verify": ["selected-asset", "render-intermediate"],
+  "project:close": ["transient-candidate", "selected-asset", "render-intermediate"],
+};
+
+function recipeForPath(root, relative) {
+  const wanted = String(relative || "").replaceAll("\\", "/");
+  const docs = ["assets/history/_review/candidates.json", "assets/history/history_manifest.json", "assets/history/_review/selections.json"];
+  const walk = value => {
+    if (!value || typeof value !== "object") return null;
+    if ((value.path || value.file || value.localPath || value.mediaPath || value.artifactPath) && String(value.path || value.file || value.localPath || value.mediaPath || value.artifactPath).replaceAll("\\", "/") === wanted) {
+      const provider = value.provider || value.sourceProvider || value.provenance?.provider;
+      const sourceUrl = value.sourceUrl || value.downloadUrl || value.recordUrl || value.previewUrl || value.url || value.provenance?.sourceUrl;
+      const sha256 = value.sourceSha256 || value.mediaSha256 || value.contentHash || value.sha256 || value.fileSha256 || value.artifactSha256;
+      if (provider && sourceUrl && /^[a-f0-9]{32,64}$/i.test(String(sha256 || ""))) return {provider, sourceUrl, sha256: String(sha256).toLowerCase()};
+    }
+    for (const child of Object.values(value)) { const found = walk(child); if (found) return found; }
+    return null;
+  };
+  for (const doc of docs) { try { const found = walk(JSON.parse(fs.readFileSync(path.join(root, doc), "utf8"))); if (found) return found; } catch {} }
+  return null;
+}
+
+function evictAfterSuccess(script, episode) {
+  const lifetimes = lifetimeAfterSuccess[script];
+  if (!lifetimes) return null;
+  try {
+    const root = process.cwd(), config = loadDiskBudgetConfig(root);
+    const result = consumeThenEvict({root, config, lifetime: lifetimes, stage: script, episode, recipeByPath: relative => recipeForPath(root, relative), retainDeliverable: true});
+    if (result.failures.length) console.error(`lifetime eviction blocked after ${script}: ${result.failures.map(row => `${row.path}: ${row.error}`).join("; ")}`);
+    return result;
+  } catch (error) { console.error(`lifetime eviction unavailable after ${script}: ${error.message}`); return null; }
+}
 if (diskStage) {
   try {
     const episode = (childArgv.find(value => /^EP\d{3}$/i.test(value)) || process.env.EPISODE_ID || "").toUpperCase() || null;
@@ -130,7 +169,7 @@ child.once("close",async code=>{ if(settled)return; settled=true; clearInterval(
       const git=spawnSync("git",["rev-parse","HEAD"],{cwd:root,encoding:"utf8"}),head=String(git.stdout||"").trim();
       const verdict=await evaluateEngineGate({root,episode:episodeFrom(root,explicitEpisode),stageId,head}),decision=applyEngineGateDecision({mode,verdict,code});
       if (decision.shouldFail) tracker.fail(decision.message,{details:{engineGate:verdict}});
-      else tracker.complete({evidence,summary:`command exited 0`,details:{engineGate:verdict}});
+      else { const lifetimeEviction = evictAfterSuccess(approvedScript, (childArgv.find(value => /^EP\d{3}$/i.test(value)) || process.env.EPISODE_ID || "").toUpperCase() || null); tracker.complete({evidence,summary:`command exited 0`,details:{engineGate:verdict, ...(lifetimeEviction ? {lifetimeEviction: {freedBytes: lifetimeEviction.freedBytes, evicted: lifetimeEviction.evicted, failures: lifetimeEviction.failures}} : {})}}); }
       process.exitCode=decision.exitCode;
-    } else { tracker.complete({evidence,summary:`command exited 0`}); process.exitCode=code ?? 1; }
+    } else { const lifetimeEviction = evictAfterSuccess(approvedScript, (childArgv.find(value => /^EP\d{3}$/i.test(value)) || process.env.EPISODE_ID || "").toUpperCase() || null); tracker.complete({evidence,summary:`command exited 0`, details: lifetimeEviction ? {lifetimeEviction: {freedBytes: lifetimeEviction.freedBytes, evicted: lifetimeEviction.evicted, failures: lifetimeEviction.failures}} : undefined}); process.exitCode=code ?? 1; }
   } else {tracker.fail(`command exited ${code}`); process.exitCode=code ?? 1;} });

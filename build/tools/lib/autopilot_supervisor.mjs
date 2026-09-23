@@ -6,7 +6,7 @@ import path from "node:path";
 import {safeName} from "./files.mjs";
 import { commandFor } from "./recovery_resolver.mjs";
 import { validateClose } from "./delivery_integrity.mjs";
-import { ensureDiskBudget, loadDiskBudgetConfig, recordDiskBudgetLedger } from "./disk_budget.mjs";
+import { consumeThenEvict, ensureDiskBudget, loadDiskBudgetConfig, recipeAwareHashStatus, recordDiskBudgetLedger } from "./disk_budget.mjs";
 import { spawnSync } from "node:child_process";
 import { inspectGateIntegrity, GATE_FILES, GATE_FILES_AUTO } from "./gate_integrity.mjs";
 import { classifyExpansionRequest, EXPANSION_REQUEST_STATE } from "./review_frontier.mjs";
@@ -1631,7 +1631,11 @@ export function assignmentRecoveryMaterializationPlan({root, batchHash, pairs = 
       try {
         const artifactFile = path.resolve(root, artifactRel);
         valid = fs.existsSync(artifactFile) && fs.statSync(artifactFile).isFile();
-        if (valid) {
+        if (!valid) {
+          const retained = recipeAwareHashStatus({root, file: artifactRel, expectedSha256: candidate.reviewEvidence.artifactSha256, evidence: candidate.reviewEvidence});
+          valid = retained.status === "evicted-with-recipe";
+        }
+        if (valid && fs.existsSync(artifactFile)) {
           artifactSha256 = sha(artifactFile);
           valid = artifactSha256 === candidate.reviewEvidence.artifactSha256;
         }
@@ -8630,9 +8634,12 @@ export class AutopilotSupervisor {
     let diskBudget;
     try {
       const config = loadDiskBudgetConfig(this.root);
-      const eviction = ensureDiskBudget({root: this.root, config, episode: job.episode, closedEpisodes: [job.episode], floorBytes: 0, evictAllEligible: true, allowSharedCaches: false, dryRun: false});
-      recordDiskBudgetLedger(this.root, {operation: "post-close-eviction", episode: job.episode, jobId: job.jobId, status: eviction.ok ? "completed" : "blocked", classification: eviction.classification || null, freedBytes: eviction.freedBytes, evicted: eviction.evicted, failures: eviction.failures});
-      diskBudget = {evictedBytes: eviction.freedBytes, ledgerPath: config.ledgerPath || "build/disk_budget_ledger.jsonl"};
+      const eviction = consumeThenEvict({root: this.root, config, lifetime: ["transient-candidate", "selected-asset", "render-intermediate"], episode: job.episode, stage: "S30-project-close", retainDeliverable: true, recipeByPath: relative => {
+        const docs = ["assets/history/history_manifest.json", "assets/history/_review/candidates.json", "assets/history/_review/selections.json"];
+        const visit = value => { if (!value || typeof value !== "object") return null; const candidatePath = value.path || value.file || value.localPath || value.mediaPath || value.artifactPath; if (String(candidatePath || "").replaceAll("\\", "/") === relative) { const provider = value.provider || value.sourceProvider || value.provenance?.provider; const sourceUrl = value.sourceUrl || value.downloadUrl || value.recordUrl || value.previewUrl || value.provenance?.sourceUrl; const sha256 = value.sourceSha256 || value.mediaSha256 || value.contentHash || value.sha256 || value.fileSha256 || value.artifactSha256; if (provider && sourceUrl && /^[a-f0-9]{32,64}$/i.test(String(sha256 || ""))) return {provider, sourceUrl, sha256: String(sha256).toLowerCase()}; } for (const child of Object.values(value)) { const found = visit(child); if (found) return found; } return null; };
+        for (const doc of docs) { try { const found = visit(readJson(path.join(this.root, doc))); if (found) return found; } catch {} } return null;
+      }});
+      diskBudget = {evictedBytes: eviction.freedBytes, ledgerPath: config.ledgerPath || "build/disk_budget_ledger.jsonl", failures: eviction.failures};
     } catch (error) {
       diskBudget = {evictedBytes: 0, error: String(error?.message || error).slice(0, 500)};
     }

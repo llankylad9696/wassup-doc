@@ -3,6 +3,7 @@
   "draft": true,
   "purpose": "Research draft only -- NOT wired into any gate. One entry per provider_registry.json id. requestsPerSecond/Minute/Day/monthlyQuota/concurrentLimit are null when the provider does not publish a discoverable numeric figure (see notes).",
   "checkedAt": "2026-07-30",
+  "deprecatedProviders": {"deepseek": "provider-deprecated", "alibaba": "provider-deprecated"},
   "providers": [
     {
       "providerId": "wikimedia",
@@ -226,6 +227,8 @@
     },
     {
       "providerId": "deepseek",
+      "enabled": false,
+      "status": "provider-deprecated",
       "requestsPerSecond": null,
       "requestsPerMinute": null,
       "requestsPerDay": null,

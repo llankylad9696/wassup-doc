@@ -222,7 +222,7 @@ for(const role of ["literal-subject","visible-action","contextual-substitute"])a
 for(const role of ["named-entity","date-era","location","primary-source-artifact","archival-audiovisual"])assert(sourcingPolicy.includes(role),`required documentary evidence search role missing: ${role}`);
 const documentaryPolicy=JSON.parse(read("build/config/documentary_sourcing_policy.json")),providerDocs=JSON.parse(read("build/config/provider_docs_audit.json")),providerRegistry=JSON.parse(read("build/config/provider_registry.json"));
 assert.equal(documentaryPolicy.profile,"documentary-evidence-first");assert.equal(documentaryPolicy.requiredSearchRoles.length,7);
-for(const provider of providerRegistry.providers)assert(providerDocs.providers?.[provider.id]?.docs?.length,`provider docs audit missing: ${provider.id}`);
+for(const provider of providerRegistry.providers) if (provider.tier !== "authoring" && provider.tier !== "deprecated") assert(providerDocs.providers?.[provider.id]?.docs?.length,`provider docs audit missing: ${provider.id}`);
 assert.equal(providerRegistry.providers.find(provider=>provider.id==="nara")?.enabled,true,"live-validated NARA provider was not activated");
 assert(/availableOnline/.test(providerClients)&&/typeOfMaterials/.test(providerClients),"NARA documentary search filters are missing");
 assert(/X-Api-Key/.test(providerClients)&&!/wskey:key/.test(providerClients),"Europeana must use the documented X-Api-Key header, not deprecated URL credentials");
@@ -251,7 +251,7 @@ for(const field of ["agent","command","evidence","next","updatedAt"])assert(stag
 assert(/Wassup Doc/.test(sync)&&!/Webber hyper|Herzchild hyper/.test(sync),"suite sync scope must remain Wassup Doc only");
 assert(!/"\.env"/.test(sync),"suite sync must never overwrite project-local credentials");
 
-const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:work-orders","test:architecture","test:zero-touch","test:gates","test:grocery","test:blueprint","test:sfx","test:transcript","test:cost","test:sweep","test:schema","test:cue","test:review","test:corpus","test:frontier","test:lexical","test:router","test:flow","test:editorial","test:render-input","test:render-bridge","test:item-structure","test:timestamp-authority","engine:run","test:engine","resume","credentials","credentials:status","skills:check","voices","lint:architecture"]);
+const scripts=JSON.parse(read("package.json")).scripts||{},allowedDirect=new Set(["test:providers","test:work-orders","test:architecture","test:zero-touch","test:gates","test:grocery","test:blueprint","test:sfx","test:transcript","test:cost","test:sweep","test:schema","test:cue","test:review","test:corpus","test:frontier","test:lexical","test:router","test:flow","test:editorial","test:render-input","test:render-bridge","test:item-structure","test:timestamp-authority","engine:run","test:engine","resume","credentials","credentials:status","skills:check","maintenance:daily","voices","lint:architecture"]);
 for(const [name,command] of Object.entries(scripts))if(!/stage_runner\.mjs/.test(command)&&!allowedDirect.has(name)&&!/^powershell /.test(command))assert.fail(`production package route is not atomic-stage wrapped: ${name}=${command}`);
 
 // Defect 011 architecture contract: every persistent-supervisor stage in the real
@@ -351,17 +351,15 @@ for (const [stage,spec] of Object.entries(routing.stageExecution||{})) {
 // broken input (a fake requiresVision-but-deepseek task, a fake mayAccept:true triage task, a
 // zeroed ceiling) before being trusted here, per the plan's own verification requirement.
 const llmRouting=JSON.parse(read("build/config/llm_routing.json"));
-const KNOWN_PROVIDERS=new Set(["deepseek","gemini","alibaba"]);
+const KNOWN_PROVIDERS=new Set(["gemini","claude-local","agent-space"]);
 const multimodalModels=new Set(llmRouting.multimodalModels||[]);
-const APPROVED_ALIBABA_MODELS=new Set(["qwen3.6-flash","qwen3.7-flash","qwen3.6-plus","qwen3.7-plus","qwen3.5-omni-plus","qwen3.5-flash","qwen3.5-122b-a10b","qwen3-vl-flash","qwen3-vl-plus","qwen3-vl-32b-instruct","qwen3-vl-30b-a3b-instruct","qwen3-vl-8b-instruct","qwen3-vl-235b-a22b-instruct","qwen3-vl-235b-a22b-thinking"]);
 const NARROWING_TASKS=new Set(["media-triage-metadata","media-triage-visual"]);
 for(const [taskName,spec] of Object.entries(llmRouting.tasks||{})){
   assert(KNOWN_PROVIDERS.has(spec.provider),`llm_routing.json task "${taskName}" names an unknown provider "${spec.provider}"`);
   assert(typeof spec.model==="string"&&spec.model.length>0,`llm_routing.json task "${taskName}" has no model`);
+  assert(!["deepseek","alibaba","qwen"].some(term=>JSON.stringify(spec).toLowerCase().includes(term)),`task "${taskName}" references a deprecated provider/model`);
   if(spec.requiresVision||spec.requiresAudio){
     assert(multimodalModels.has(spec.model),`llm_routing.json task "${taskName}" requires ${spec.requiresVision?"vision":"audio"} but "${spec.model}" is not in multimodalModels[]`);
-    assert.notEqual(spec.provider,"deepseek",`llm_routing.json task "${taskName}" requires ${spec.requiresVision?"vision":"audio"} but is routed to text-only DeepSeek`);
-    if (spec.provider === "alibaba") assert(APPROVED_ALIBABA_MODELS.has(spec.model), `llm_routing.json task "${taskName}" may use Alibaba only through an approved route`);
   }
   if(NARROWING_TASKS.has(taskName))assert.equal(spec.mayAccept,false,`llm_routing.json narrowing task "${taskName}" must never have mayAccept:true -- narrowing tasks may only shortlist, never select`);
 }
@@ -370,20 +368,10 @@ assert(Number.isFinite(perEpisodeCeiling)&&perEpisodeCeiling>0,"llm_routing.json
 const geminiFallback=Array.isArray(llmRouting.geminiModelFallback)?llmRouting.geminiModelFallback:[];
 assert(/^gemini-3\.5-flash-lite$/.test(String(geminiFallback[0]||""))&&/^gemini-3\.1-flash-lite$/.test(String(geminiFallback[1]||"")),"Gemini fallback must start with the high-RPD Lite models; low-RPD flagship models are reserved for explicit quality routes");
 assert.equal(llmRouting.tasks?.["media-review"]?.provider,"gemini","default media-review remains on the established free Gemini/Gemma route for episodes without Qwen authorization");
-assert.equal(llmRouting.tasks?.["media-review-qwen"]?.provider,"alibaba","Qwen media review must be an explicit opt-in task");
-assert.equal(llmRouting.tasks?.["media-review-qwen"]?.model,"qwen3.5-omni-plus","the opt-in task must use the high-quota Qwen3.5 Omni Plus route");
-assert.equal(llmRouting.tasks?.["media-review-qwen35-flash"]?.model,"qwen3.5-flash","image/strip media review must include the documented Qwen3.5 Flash capacity lane");
-assert.equal(llmRouting.tasks?.["media-review-qwen35-122b"]?.model,"qwen3.5-122b-a10b","image/strip media review must include the documented Qwen3.5 122B capacity lane");
-assert.equal(llmRouting.tasks?.["media-review-qwen-vl"]?.model,"qwen3-vl-flash","image/strip media review must use the live-probed high-quota Qwen VL Flash route");
-assert.equal(llmRouting.tasks?.["media-review-qwen-vl-plus"]?.model,"qwen3-vl-plus","image/strip media review must have a same-provider Qwen VL fallback, never a Gemini rate-limit fallback");
-assert.equal(llmRouting.tasks?.["media-review-qwen-vl-32b"]?.model,"qwen3-vl-32b-instruct","image/strip media review must retain a third live-probed Qwen VL capacity lane before any provider defer");
-assert.equal(llmRouting.tasks?.["media-review-qwen-vl-30b"]?.model,"qwen3-vl-30b-a3b-instruct","image/strip media review must include the verified Qwen VL 30B capacity lane");
-assert.equal(llmRouting.tasks?.["media-review-qwen-vl-8b"]?.model,"qwen3-vl-8b-instruct","image/strip media review must include the verified Qwen VL 8B capacity lane");
-assert.equal(llmRouting.tasks?.["media-review-qwen-vl-235b"]?.model,"qwen3-vl-235b-a22b-instruct","image/strip media review must include the live-probed Qwen VL 235B capacity lane");
-assert.equal(llmRouting.tasks?.["media-review-qwen-vl-235b-thinking"]?.model,"qwen3-vl-235b-a22b-thinking","image/strip media review must include the live-probed Qwen VL 235B thinking lane");
-assert.equal(llmRouting.tasks?.["media-review-qwen-vl"]?.requiresAudio,false,"Qwen VL image/strip review must not claim native audio support");
 for(const taskName of ["narration-review","owned-library-review","music-review","sfx-review"]){assert.equal(llmRouting.tasks?.[taskName]?.model,"gemini-3.5-flash-lite",`${taskName} must start on the high-RPD Lite route; regular Flash is emergency fallback only`);}
 assert.equal(llmRouting.tasks?.["semantic-frame-review"]?.model,"gemma-4-31b-it","semantic frame audit must start on the high-quota Gemma vision route");
+for (const [task, provider, model] of [["script-draft","claude-local","claude-opus-5-5"],["script-revise","claude-local","claude-opus-5-5"],["storyboard-revision-draft","claude-local","claude-opus-5-5"],["storyboard-review-draft","claude-local","claude-opus-5-5"],["youtube-metadata-draft","claude-local","claude-opus-5-5"],["doc-consolidation-draft","claude-local","claude-opus-5-5"],["script-critique","agent-space","gpt-6-astra"]]) { assert.equal(llmRouting.tasks?.[task]?.provider,provider,`${task} provider drifted`); assert.equal(llmRouting.tasks?.[task]?.model,model,`${task} model drifted`); }
+for (const [model, ceiling] of Object.entries({"gemma-4-31b-it":[30,16000,14400],"gemma-4-26b-a4b-it":[30,16000,14400],"gemini-3.5-flash-lite":[15,250000,500],"gemini-3.1-flash-lite":[15,250000,500],"gemini-3.8-flash":[5,250000,20],"gemini-3.7-flash":[5,250000,20],"gemini-3.6-flash":[5,250000,20],"gemini-3.5-flash":[5,250000,20],"gemini-3-flash-preview":[5,250000,20]})) { const row=llmRouting.geminiModelLimits?.[model]; assert(row,`missing Gemini limit for ${model}`); assert(row.rpm<=Math.max(1,Math.floor(ceiling[0]*.8))&&row.tpm<=Math.max(1,Math.floor(ceiling[1]*.8))&&row.rpd<=Math.max(1,Math.floor(ceiling[2]*.8)),`${model} exceeds 80% safety limit`); }
 const llmLimitsSrc=read("build/tools/lib/llm_limits.mjs"),mediaReviewSrc=read("build/tools/llm_review_media.mjs"),audioReviewSrc=read("build/tools/llm_review_audio.mjs"),frameReviewSrc=read("build/tools/llm_review_frames.mjs"),liveClientSrc=read("build/tools/lib/gemini_live_client.mjs"),temporalPacketSrc=read("build/tools/lib/temporal_frame_packet.mjs"),liveQualificationSrc=read("build/tools/qualify_gemini_live.mjs");
 assert(/configuredGeminiKeyCount/.test(llmLimitsSrc)&&/mediaReviewConcurrency/.test(llmLimitsSrc),"media review lane sizing must be derived by the shared limits helper");
 assert(/MEDIA_REVIEW_LANES/.test(mediaReviewSrc)&&/configuredGeminiKeyCount\(loadEnv\(ROOT\)\)/.test(mediaReviewSrc),"media review must size lanes from the configured credential pool");
@@ -424,42 +412,22 @@ assert(/exhaustedGeminiModels/.test(llmClientSrc)&&/modelCooldownActive/.test(ll
 assert(/await recordCall\(root, model, keyIndex/.test(llmClientSrc),"Gemini usage must be persisted before releasing its in-flight reservation");
 assert(/recordLimitObservation\(root/.test(llmClientSrc)&&/recordCooldown/.test(llmClientSrc),"Gemini model cooldown must survive a supervisor restart in the shared quota state");
 assert(/quotaBucketId/.test(llmClientSrc)&&/bindLegacyKeyBuckets/.test(llmClientSrc),"Gemini quota accounting must bind usage to explicit shared-project or independent-key buckets");
-assert(/callAlibaba/.test(llmClientSrc)&&/ALIBABA_KEY/.test(llmClientSrc)&&/ALIBABA_DASHSCOPE_API_KEY/.test(llmClientSrc)&&/compatible-mode\/v1/.test(llmClientSrc),"Alibaba Qwen text adapter must accept local key aliases and use the OpenAI-compatible endpoint");
-assert(/persistedProviderCooldown/.test(llmClientSrc)&&/alibabaModelLimits/.test(read("build/config/llm_routing.json")),"Alibaba calls must use bounded persisted provider cooldowns and explicit rate limits");
-assert.equal(llmRouting.tasks?.["media-review-qwen"]?.requiresVision,true,"Qwen media review must require vision");
-assert.equal(llmRouting.tasks?.["media-review-qwen"]?.requiresAudio,true,"Qwen media review must require audio for native audio beats");
-assert(llmRouting.multimodalModels?.includes("qwen3.5-omni-plus"),"the high-quota Qwen model must be allow-listed as multimodal");
-for (const [taskName, model] of [["media-review-qwen36-flash", "qwen3.6-flash"], ["media-review-qwen37-flash", "qwen3.7-flash"], ["media-review-qwen36-plus", "qwen3.6-plus"]]) {
-  assert.equal(llmRouting.tasks?.[taskName]?.provider, "alibaba", `${taskName} must route through Alibaba`);
-  assert.equal(llmRouting.tasks?.[taskName]?.model, model, `${taskName} must bind its exact probed model`);
-  assert.equal(llmRouting.tasks?.[taskName]?.requiresVision, true, `${taskName} must require vision`);
-  assert.equal(llmRouting.tasks?.[taskName]?.requiresAudio, false, `${taskName} must remain image-only`);
-  assert(llmRouting.multimodalModels?.includes(model), `${model} must be allow-listed as multimodal`);
-  assert(llmRouting.alibabaModelLimits?.[model]?.monthlyTpm === 900000, `${model} must keep a sub-quota monthly token guard`);
-}
-assert(/alibabaMediaContent/.test(llmClientSrc)&&/ALIBABA_MAX_INLINE_MEDIA_BYTES/.test(llmClientSrc),"Alibaba multimodal transport must bind media content and enforce its inline size ceiling");
-assert(/ALIBABA_DASHSCOPE_OPENAI_COMPATIBLE_BASE_URL/.test(llmClientSrc),"Alibaba transport must honor the configured DashScope OpenAI-compatible endpoint");
-assert(/ALIBABA_FREE_QUOTA_ONLY/.test(llmClientSrc)&&/paid fallback is disabled/.test(llmClientSrc),"Qwen media review must fail closed on paid fallback");
+assert(llmRouting.deprecatedProviders?.deepseek === "provider-deprecated" && llmRouting.deprecatedProviders?.alibaba === "provider-deprecated", "deprecated providers must be explicitly typed and fail closed");
+assert(!Object.values(llmRouting.tasks || {}).some(spec => /deepseek|alibaba|qwen/i.test(JSON.stringify(spec))), "no task may retain a deprecated provider/model reference");
 assert(/mediaTransmissionDecision/.test(llmClientSrc)&&/input\.transmissionPurpose/.test(llmClientSrc)&&/authorization-required/.test(llmClientSrc)&&!/qwenMediaEpisodeAuthorized/.test(llmClientSrc)&&!/qwen_media_authorization/.test(llmClientSrc),"all multimodal LLM adapters must use the exact scoped transmission boundary, not a legacy Qwen enablement file");
-assert(/const poolTaskNames = \[[\s\S]*visualOnly && FREE_GEMINI_MEDIA_FALLBACK \? \["media-review"\]/.test(mediaReviewSrc)&&/if \(visualOnly && poolLanes\.length > 0\)/.test(mediaReviewSrc),"qualified Gemini/Gemma image review must enter the bounded pool before optional Qwen, even when Alibaba authorization is present");
+assert(/const poolTaskNames/.test(mediaReviewSrc),"media review must retain a bounded provider pool");
 assert(/GEMINI_LIVE_MODEL = "gemini-3\.1-flash-live-preview"/.test(liveClientSrc)&&/loadGeminiLiveQualification/.test(liveClientSrc)&&/mediaReviewTransmissionAuthority/.test(liveClientSrc)&&/sendToolResponse/.test(liveClientSrc),"Gemini Live temporal review must use the current model, a current qualification record, scoped authority, and a typed tool response");
 assert(/buildTemporalFramePacket/.test(mediaReviewSrc)&&/runGeminiLiveTemporalReview/.test(mediaReviewSrc)&&/geminiLiveLaneState/.test(mediaReviewSrc),"action-required S15 video must use the guarded deterministic frame packet and Gemini Live temporal contract before ordinary semantic review");
-assert(/freeFirstOnly: Boolean\(temporalPacket\)/.test(mediaReviewSrc)&&/optional external lanes are disabled for this temporal pass/.test(mediaReviewSrc),"temporal companion scoring must stay on the qualified free Gemini/Gemma lane and never silently fall through to Qwen");
+assert(/freeFirstOnly: Boolean\(temporalPacket\)/.test(mediaReviewSrc),"temporal companion scoring must stay on the qualified free Gemini lane");
 assert(/temporalReview\?\.fallback !== true && temporalReview\?\.reduced && temporalReview\.reduced\.ok === false/.test(mediaReviewSrc)&&/action-window-missing/.test(mediaReviewSrc)&&/retryable: false/.test(mediaReviewSrc),"a qualified temporal response without a valid action window must remain a non-retryable typed review finding, not provider-deferred");
 assert(/TEMPORAL_FRAME_PACKET_CONTRACT/.test(temporalPacketSrc)&&/ffprobe/.test(temporalPacketSrc)&&/ffmpeg/.test(temporalPacketSrc)&&/frameHash/.test(temporalPacketSrc),"temporal frame extraction must be deterministic, bounded, and hash-bound");
 assert(/qualificationProbe/.test(liveClientSrc)&&/qualifyGeminiLive/.test(liveQualificationSrc)&&/probeSha256/.test(liveQualificationSrc)&&/fs\.renameSync/.test(liveQualificationSrc),"Gemini Live qualification must be an explicit authority-gated probe that atomically publishes current evidence");
 assert(/transmission-denied/.test(read("build/tools/lib/review_provider_pool.mjs"))&&/transmissionAuthority/.test(read("build/tools/lib/review_provider_pool.mjs")),"paid provider dispatch must recheck scoped transmission authority immediately before transport");
-assert(/REVIEW_TASK_NAME/.test(mediaReviewSrc)&&/mediaReviewTransmissionAuthority/.test(mediaReviewSrc)&&!/qwen_media_authorization/.test(mediaReviewSrc)&&!/WASSUP_DOC_ENABLE_QWEN_MEDIA/.test(mediaReviewSrc),"Qwen media launcher must use only scoped transmission authorization, not a legacy enablement flag");
+assert(/REVIEW_TASK_NAME/.test(mediaReviewSrc)&&/mediaReviewTransmissionAuthority/.test(mediaReviewSrc),"media launcher must use scoped transmission authorization");
 assert(/standingGeminiTransmissionAuthority/.test(mediaReviewSrc)&&/FREE_GEMINI_MEDIA_FALLBACK/.test(mediaReviewSrc),"Gemini media fallback must require separate in-scope Gemini transmission authorization");
-assert(/!QWEN_MEDIA_ENABLED && !FREE_GEMINI_MEDIA_FALLBACK && gatewayLanes\.length === 0/.test(mediaReviewSrc)&&/Gemini fallback is not authorized/.test(mediaReviewSrc),"a scoped non-Gemini provider lane must fail closed instead of falling through to Gemini when no eligible authorized lane remains");
-assert(/async function runMediaReviewTask[\s\S]*visualOnly[\s\S]*media-review-qwen36-flash[\s\S]*media-review-qwen37-flash[\s\S]*media-review-qwen36-plus[\s\S]*media-review-qwen35-flash[\s\S]*media-review-qwen-vl-8b[\s\S]*media-review-qwen-vl[\s\S]*media-review-qwen-vl-plus[\s\S]*media-review-qwen35-122b[\s\S]*media-review-qwen-vl-235b[\s\S]*media-review-qwen-vl-235b-thinking[\s\S]*qwenDeferred[\s\S]*qwenRateLimit[\s\S]*nextEligibleAt/.test(mediaReviewSrc),"Qwen media review must start routine image/strip evidence on the fastest healthy capacity lane, then use bounded authorized escalation and defer after rate limits");
-assert(/rotateQwenTasksForInput/.test(mediaReviewSrc)&&/isRetryableVisualFailure/.test(mediaReviewSrc)&&/qwenTransportFallback/.test(mediaReviewSrc),"visual review must spread stable request-bound work across healthy multimodal lanes and bridge transient transport failures without retrying dead models");
-assert(/qwenQuotaCooling/.test(mediaReviewSrc)&&/checkAvailability/.test(mediaReviewSrc)&&/quotaBucketId/.test(mediaReviewSrc),"Qwen dispatch must skip models already exhausted by the shared monthly-token ledger");
-assert(/qwenProviderHot/.test(mediaReviewSrc)&&/qwenPoolDeferred/.test(mediaReviewSrc),"clustered Qwen endpoint rate limits must defer the shared provider briefly instead of probing every sibling lane");
-assert(/ALIBABA_MAX_INLINE_MEDIA_BYTES/.test(mediaReviewSrc)&&/qwenPayloadUnsupported/.test(mediaReviewSrc),"oversized native review evidence must use the approved capable reviewer without truncation");
+assert(/REVIEW_TASK_NAME/.test(mediaReviewSrc),"media review must keep an explicit routed task name");
 assert(/runMediaReviewTask\(\{ userText: (?:prompt|temporalPrompt) \+ retryNote/.test(mediaReviewSrc),"media review candidates must use the bounded free-route handoff helper rather than bypassing provider policy");
-assert(/async function callAlibaba[\s\S]*?catch \(error\) \{[\s\S]*?await recordCall\(root, model, 0, 0, bucket\)/.test(llmClientSrc),"failed Qwen attempts must enter the shared request ledger before cooldown/defer");
-assert(/probeAlibaba/.test(capabilityRefreshSrc)&&/ALIBABA_KEY/.test(capabilityRefreshSrc)&&/ALIBABA_DASHSCOPE_API_KEY/.test(capabilityRefreshSrc)&&/ALIBABA_DASHSCOPE_OPENAI_COMPATIBLE_BASE_URL/.test(capabilityRefreshSrc)&&/compatible-mode\/v1/.test(capabilityRefreshSrc),"capability refresh must live-probe routed Alibaba models through the configured compatible endpoint and key aliases");
+assert(llmRouting.deprecatedProviders?.deepseek === "provider-deprecated" && llmRouting.deprecatedProviders?.alibaba === "provider-deprecated", "deprecated adapter references require typed provider-deprecated handling");
 assert(/path\.join\(ROOT,\s*["']build["'],\s*["']runtime["'],\s*["']maintenance["'],\s*["']llm_capabilities\.json/.test(capabilityRefreshSrc),"live LLM capability refresh must write runtime evidence, never mutate protected provider policy");
 assert(/"build",\s*"runtime",\s*"maintenance",\s*"llm_capabilities\.json/.test(llmClientSrc),"LLM cost resolution must consume fresh runtime capability evidence before static policy");
 assert(/deferred:\s*failures/.test(capabilityRefreshSrc)&&/status:\s*failures\.length\s*\?\s*["']DEGRADED["']/.test(capabilityRefreshSrc),"unavailable routed models must be recorded as deferred capability rather than aborting startup maintenance");

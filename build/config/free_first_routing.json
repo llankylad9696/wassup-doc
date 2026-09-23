@@ -1,9 +1,9 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "policyId": "deterministic-free-first-v1",
   "requiredBaseline": {
-    "providers": ["local-deterministic", "gemini-embedding-2", "gemma-4-26b", "gemini-3.1-flash-live-preview"],
-    "mustNotRequire": ["agentrouter", "orcarouter", "alibaba", "bluesminds", "paid-external"],
+    "providers": ["local-deterministic", "gemini-embedding-2", "gemma-4-26b", "gemini-3.1-flash-lite"],
+    "mustNotRequire": ["agentrouter", "orcarouter", "alibaba", "deepseek", "bluesminds", "paid-external"],
     "proof": "baseline correctness must remain possible without paid or prepaid provider capacity"
   },
   "tiers": [
@@ -40,7 +40,7 @@
       "id": "gemini-3.1-flash-live-preview",
       "rank": 30,
       "provider": "gemini",
-      "model": "gemini-3.1-flash-live-preview",
+      "model": "gemini-3.1-flash-lite",
       "capabilities": ["temporal-video-review"],
       "authoritative": true,
       "contracts": ["gemini-live-temporal-review-v1"],
@@ -102,6 +102,7 @@
       "transmissionRequired": true
     }
   ],
+  "deprecatedProviders": {"deepseek": "provider-deprecated", "alibaba": "provider-deprecated"},
   "deprecatedOptionalProviders": {
     "alibaba": "OPTIONAL_DEPRECATED_BASELINE_DEPENDENCY",
     "agentrouter": "OPTIONAL_UNAVAILABLE_ACCELERATOR",

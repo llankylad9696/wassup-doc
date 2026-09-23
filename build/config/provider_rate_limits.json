@@ -1,7 +1,8 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "catalogKind": "refreshable-provider-limit-policy",
   "staleAfterSeconds": 86400,
+  "automaticDailyRefresh": {"enabled": true, "schedule": "daily", "timezone": "America/Los_Angeles", "reset": "midnight", "command": "npm run llm:refresh"},
   "fallback": {
     "baseMs": 1000,
     "maxMs": 120000,
@@ -11,10 +12,26 @@
   "providers": {
     "openai": {"adapter": "openai", "scope": "account-project-model-endpoint"},
     "assemblyai": {"adapter": "assemblyai", "scope": "account-model-service-endpoint"},
-    "gemini": {"adapter": "gemini", "scope": "project-model-endpoint"},
+    "gemini": {"adapter": "gemini", "scope": "project-model-endpoint", "perKey": true, "dailyResetTimezone": "America/Los_Angeles"},
+    "claude-local": {"adapter": "claude-local", "scope": "local-subscription-model"},
+    "agent-space": {"adapter": "agent-space", "scope": "account-project-model-endpoint"},
     "opencode-go": {"adapter": "opencode-go", "scope": "account-subscription"},
     "generic": {"adapter": "generic", "scope": "credential-or-account-endpoint"}
   },
+  "geminiPerKeyModels": {
+    "gemma-4-31b-it": {"rpm": 24, "tpm": 12800, "rpd": 11520},
+    "gemma-4-26b-a4b-it": {"rpm": 24, "tpm": 12800, "rpd": 11520},
+    "gemini-3.5-flash-lite": {"rpm": 12, "tpm": 200000, "rpd": 400},
+    "gemini-3.1-flash-lite": {"rpm": 12, "tpm": 200000, "rpd": 400},
+    "gemini-3.8-flash": {"rpm": 4, "tpm": 200000, "rpd": 16},
+    "gemini-3.7-flash": {"rpm": 4, "tpm": 200000, "rpd": 16},
+    "gemini-3.6-flash": {"rpm": 4, "tpm": 200000, "rpd": 16},
+    "gemini-3.5-flash": {"rpm": 4, "tpm": 200000, "rpd": 16},
+    "gemini-3-flash-preview": {"rpm": 4, "tpm": 200000, "rpd": 16},
+    "gemini-embedding-2": {"rpm": 80, "tpm": 24000, "rpd": 800},
+    "gemini-3.5-transcribe": {"rpm": 2, "tpm": 8000, "rpd": 20}
+  },
+  "deprecatedProviders": {"deepseek": {"status": "provider-deprecated", "enabled": false}, "alibaba": {"status": "provider-deprecated", "enabled": false}},
   "documented": {
     "opencode-go": {
       "source": "refreshable-provider-metadata",
@@ -22,6 +39,8 @@
       "staleAfterSeconds": 604800,
       "sharedScope": "account-subscription"
     },
-    "gemini": {"dailyResetTimezone": "America/Los_Angeles", "dailyReset": "midnight"}
+    "gemini": {"dailyResetTimezone": "America/Los_Angeles", "dailyReset": "midnight", "quotaScope": "each GEMINI_API_KEY(_N) is an independent project pool", "safetyFactor": 0.8},
+    "claude-local": {"route": "Claude Code CLI on user subscription", "model": "claude-opus-5-5"},
+    "agent-space": {"route": "https://api.agent.space/v1", "modelsEndpoint": "https://api.agent.space/v1/models"}
   }
 }

@@ -55,6 +55,11 @@ const intelPath = path.resolve(ROOT, "build", "config", "storyboard_intelligence
 const documentaryProfilePath = path.resolve(ROOT, "build", "config", "documentary_profile.json");
 const channelProfilePath = path.resolve(ROOT, "build", "intelligence", "channel_profile.json");
 const outPath = path.resolve(ROOT, value("--out", "build/storyboard/draft_storyboard.json"));
+// The deterministic scaffold remains provider-free; any editorial storyboard author/revision
+// that consumes it must be routed to a fresh local Claude Opus session. Keep the route explicit in
+// the handoff so an outer supervisor cannot silently substitute a deprecated text provider.
+const storyboardAuthorProvider = value("--provider", process.env.STORYBOARD_AUTHOR_PROVIDER || "claude-local");
+if (storyboardAuthorProvider !== "claude-local") throw new Error(`author_storyboard_draft: storyboard authoring requires claude-local, received ${storyboardAuthorProvider}`);
 
 const census = readJson(censusPath);
 const plan = readJson(planPath);
@@ -537,6 +542,7 @@ if (editorialPayloadPath) {
 
 const storyboard = {
   episode: census.episode,
+  authoringRoute: {provider: "claude-local", model: "claude-opus-5-5", role: "outer-supervisor-editorial-author", scaffold: "deterministic"},
   styleProfile: styleProfileId,
   durationSec,
   ...(editorialScenes ? { editorialScenes } : {}),

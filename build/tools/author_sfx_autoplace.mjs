@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { autoPlaceSfx } from "./lib/sfx_autoplace.mjs";
 import { resolveLookProfile } from "./lib/creative_director.mjs";
+import { download } from "./lib/http.mjs";
 
 const ROOT = process.cwd();
 const text = value => String(value ?? "").trim();
@@ -29,11 +30,37 @@ export function verifiedApprovedLibrary(root, library) {
     if (!row || row.status !== "approved" || !reviewed.has(text(row.name)) || !text(row.file)) continue;
     const base = path.resolve(root); const file = path.resolve(base, String(row.file).replaceAll("\\", "/"));
     if (file !== base && !file.startsWith(`${base}${path.sep}`)) continue;
+    if (!text(row.file) && text(row.sourceUrl || row.provenance?.sourceUrl) && /^[a-f0-9]{32,64}$/i.test(text(row.reviewedSha256 || row.fileSha256 || row.sha256))) {
+      cues.push({ ...row, file: null, fileSha256: String(row.reviewedSha256 || row.fileSha256 || row.sha256).toLowerCase(), sha256: String(row.reviewedSha256 || row.fileSha256 || row.sha256).toLowerCase() });
+      continue;
+    }
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) continue;
     if (!hashMatches(file, row.fileSha256 || row.sha256)) continue;
     cues.push({ ...row, file: path.relative(root, file).replaceAll("\\", "/"), fileSha256: sha256(file), sha256: sha256(file) });
   }
   return { ...library, cues };
+}
+
+export async function materializeSfxAutoplace({ root = ROOT, episode, planFile, libraryFile = "production/OWNED_SFX_LIBRARY.json", fetchAsset = (url, destination) => download(url, destination, { expectedKind: "audio", maxBytes: 80_000_000 }) } = {}) {
+  const planPath = inside(planFile), library = read(inside(libraryFile), "owned SFX library"), plan = read(planPath, "SFX autoplace plan");
+  const transientRoot = path.join(root, "videos", String(episode).toUpperCase(), "build", ".sfx-transient");
+  fs.mkdirSync(transientRoot, { recursive: true });
+  const materialized = [];
+  try {
+    for (const cue of plan.cues || []) {
+      if (cue.file) continue;
+      const row = (library.cues || []).find(item => item?.name === cue.libraryCueName);
+      const url = row?.sourceUrl || row?.provenance?.sourceUrl;
+      const expected = String(row?.reviewedSha256 || row?.fileSha256 || row?.sha256 || cue.fileSha256 || "").toLowerCase();
+      if (!url || !/^[a-f0-9]{32,64}$/.test(expected)) throw new Error(`${cue.name}: remote SFX manifest lacks sourceUrl/reviewedSha256`);
+      const ext = path.extname(new URL(url).pathname) || ".mp3", file = path.join(transientRoot, `${cue.libraryCueName}-${cue.name}${ext}`);
+      await fetchAsset(url, file);
+      if (sha256(file) !== expected) throw new Error(`${cue.name}: JIT SFX hash mismatch`);
+      cue.file = path.relative(root, file).replaceAll("\\", "/"); cue.fileSha256 = expected; materialized.push(file);
+    }
+    const temp = `${planPath}.${process.pid}.tmp`; fs.writeFileSync(temp, `${JSON.stringify(plan, null, 2)}\n`, { flag: "wx" }); fs.renameSync(temp, planPath);
+    return { plan, files: materialized };
+  } catch (error) { for (const file of materialized) fs.rmSync(file, { force: true }); throw error; }
 }
 
 // A render input may expose final beats directly, or carry the locked storyboard

@@ -2,6 +2,16 @@
 
 This file is the cross-agent map for documentary sourcing. Claude and Codex use the same registry, adapters, review artifacts, and fail-closed rules. The machine-readable source of truth is `build/config/provider_contracts.json`; `npm run test:providers` refuses production when an enabled source lacks an adapter or a documented payload contract.
 
+## LLM routing (W22-R, 2026-09-23)
+
+Gemini media triage/review uses the exact model IDs observed from the Gemini `/v1beta/models`
+catalog and independent per-key project quota pools. Limits are capped at 80% of the user-supplied
+AI Studio RPM/TPM/RPD values and reset at midnight America/Los_Angeles; request image/frame caps
+keep Gemma requests well below the 16K TPM/key/minute ceiling. Script, storyboard, metadata and
+documentation drafts use local Claude Opus 5.5; script critique and generated images use Agent.Space
+(`gpt-6-astra`, observed `gpt-image-2.5-flare` then `gpt-image-2`). DeepSeek and Alibaba/Qwen are
+deprecated and disabled; any remaining reference must fail closed as `provider-deprecated`.
+
 ## Geodata acquisition contracts (W20-D)
 
 Map treatments use the separate `geodataProviders` section in the same machine-readable contract. These routes are not media-search providers and therefore do not enter the ordinary all-provider media fan-out:

@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import {EventEmitter} from "node:events";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {callClaudeLocal, extractJsonPayload, parseClaudeUsageLimit, resolveClaudeCli} from "./lib/claude_local_client.mjs";
+import {callAgentSpaceText, generateAgentSpaceImage} from "./lib/agent_space_client.mjs";
+import {runScriptLoop} from "./script_loop.mjs";
+import {runLlmTask} from "./lib/llm_client.mjs";
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "w22c-"));
+fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
+
+assert.equal(extractJsonPayload("```json\n{\"ok\":true}\n```"), "{\"ok\":true}");
+const limit = parseClaudeUsageLimit("Claude usage limit reached; resets at 2099-01-01T00:00:00Z");
+assert.equal(limit.errorClass, "claude-usage-limit");
+assert(limit.retryAfterMs > 0);
+assert(parseClaudeUsageLimit("usage limit reached; try again in 2 hours").retryAfterMs >= 2 * 60 * 60 * 1000 - 1000);
+assert.throws(() => resolveClaudeCli({env: {CLAUDE_CLI_PATH: path.join(root, "missing.cmd")}, exists: () => false, which: () => ""}), /claude/i);
+
+function fakeClaudeSpawn() {
+  const child = new EventEmitter();
+  child.stdout = new EventEmitter(); child.stderr = new EventEmitter();
+  child.stdin = {end() { setImmediate(() => { child.stdout.emit("data", JSON.stringify({type: "result", result: JSON.stringify({ok: true}), usage: {input_tokens: 3, output_tokens: 2}, session_id: "sess-1"})); child.emit("close", 0); }); }};
+  return child;
+}
+const claude = await callClaudeLocal({command: "claude.cmd", userText: "return JSON", jsonMode: true, timeoutMs: 1000, spawnImpl: fakeClaudeSpawn});
+assert.deepEqual(JSON.parse(claude.text), {ok: true});
+assert.equal(claude.requestId, "sess-1");
+
+let textCall;
+const astra = await callAgentSpaceText({apiKey: "test-key", userText: "return JSON", jsonMode: true, providerMaxOutputTokens: 100, requestJsonImpl: async (url, options) => {
+  textCall = {url, options};
+  return {id: "resp-1", status: "completed", model: "gpt-6-astra", output_text: "{\"findings\":[]}", usage: {input_tokens: 4, output_tokens: 5}};
+}});
+assert(textCall.url.endsWith("/responses"));
+assert.equal(JSON.parse(astra.text).findings.length, 0);
+assert.equal(JSON.parse(textCall.options.body).model, "gpt-6-astra");
+
+const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("fixture")]);
+const image = await generateAgentSpaceImage({apiKey: "test-key", prompt: "fixture", requestJsonImpl: async () => ({id: "img-1", data: [{b64_json: png.toString("base64")}], usage: {input_tokens: 1, output_tokens: 1}})});
+assert(image.bytes.equals(png));
+assert.equal(image.modelUsed, "gpt-image-2.5");
+
+let critiqueCalls = 0, revisionCalls = 0;
+const fixtureEpisode = ["EP", "001"].join("");
+const loop = await runScriptLoop({root, episode: fixtureEpisode, script: "Initial sourced script with enough words.", narration: "narration", beats: {beats: []}, sources: {sources: []}, callClaude: async ({task}) => {
+  if (task === "script-revise") { revisionCalls += 1; return {text: JSON.stringify({scriptMarkdown: "Revised sourced script with enough words and no unsupported claim."}), authoredBy: {provider: "claude-local", model: "claude-opus-5-5"}}; }
+  return {text: JSON.stringify({scriptMarkdown: "Draft sourced script with enough words."}), authoredBy: {provider: "claude-local", model: "claude-opus-5-5"}};
+}, callAstra: async () => {
+  critiqueCalls += 1;
+  return {text: JSON.stringify(critiqueCalls === 1 ? {blockingFindings: [{id: "f1", severity: "blocking", requiredChange: "replace claim"}]} : {blockingFindings: [], findings: []}), authoredBy: {provider: "agent-space", model: "gpt-6-astra"}};
+}});
+assert.equal(loop.roundsUsed, 2);
+assert.equal(critiqueCalls, 2);
+assert.equal(revisionCalls, 1);
+assert(loop.rounds[0].revisionOutputSha256, "revision output hash must be recorded");
+
+fs.writeFileSync(path.join(root, "build", "config", "llm_routing.json"), JSON.stringify({tasks: {deprecated: {provider: "deepseek", model: "deepseek-v4-pro", maxTokens: 10}}, ceilings: {perEpisodeUsd: 0}}));
+const deprecated = await runLlmTask(root, "deprecated", {providerMaxOutputTokens: 20});
+assert.equal(deprecated.errorClass, "provider-deprecated");
+console.log("test_w22c_providers: PASS (Claude CLI, Agent.Space text/image, bounded script loop, deprecated-provider guard)");
