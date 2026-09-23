@@ -6,6 +6,38 @@
     "next",
     "responseShape"
   ],
+  "geodataProviders": {
+    "wikidata": {
+      "endpoint": "https://www.wikidata.org/w/api.php",
+      "officialDocs": [
+        "https://www.wikidata.org/w/api.php?action=help&modules=wbsearchentities",
+        "https://www.wikidata.org/w/api.php?action=help&modules=wbgetentities"
+      ],
+      "auth": "none; descriptive User-Agent where configured",
+      "operations": ["wbsearchentities", "wbgetentities"],
+      "responseShape": "search[] followed by entities{} claims.P625",
+      "rightsPolicy": "Wikidata data is CC0; retain QID, source URL, label and disambiguation evidence"
+    },
+    "natural-earth": {
+      "endpoint": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/",
+      "officialDocs": [
+        "https://github.com/nvkelso/natural-earth-vector",
+        "https://www.naturalearthdata.com/about/terms-of-use/"
+      ],
+      "auth": "none; acquisition-time official GitHub mirror",
+      "operations": ["land", "admin-0-countries", "admin-1-states-110m", "admin-1-states-50m"],
+      "responseShape": "GeoJSON FeatureCollection with feature properties ISO_A3 / iso_3166_2",
+      "rightsPolicy": "Natural Earth public domain; retain mirror URL, source hash and attribution"
+    },
+    "protomaps": {
+      "endpoint": "https://api.protomaps.com/tiles/v4/{z}/{x}/{y}.mvt",
+      "officialDocs": ["https://protomaps.com/docs/basemaps/"],
+      "auth": "PROTOMAPS_API_KEY",
+      "operations": ["bounded PMTiles extract"],
+      "responseShape": "MVT tile bytes assembled by map_tiles.mjs",
+      "rightsPolicy": "OSM ODbL via Protomaps; preserve © OpenStreetMap contributors, Protomaps attribution"
+    }
+  },
   "policy": {
     "enabledSearchProviderRequiresAdapter": true,
     "emptyAdapterIsNotSuccess": true,

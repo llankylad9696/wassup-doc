@@ -1,0 +1,6 @@
+{
+  "search": [
+    { "id": "Q123", "label": "Fixture City", "description": "city in Fixtureland" },
+    { "id": "Q124", "label": "Fixture City", "description": "village in Secondland" }
+  ]
+}

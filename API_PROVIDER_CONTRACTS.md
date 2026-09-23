@@ -2,6 +2,16 @@
 
 This file is the cross-agent map for documentary sourcing. Claude and Codex use the same registry, adapters, review artifacts, and fail-closed rules. The machine-readable source of truth is `build/config/provider_contracts.json`; `npm run test:providers` refuses production when an enabled source lacks an adapter or a documented payload contract.
 
+## Geodata acquisition contracts (W20-D)
+
+Map treatments use the separate `geodataProviders` section in the same machine-readable contract. These routes are not media-search providers and therefore do not enter the ordinary all-provider media fan-out:
+
+- Wikidata: call `wbsearchentities`, then `wbgetentities` for claims `P625`. Preserve the QID, exact label, description, coordinate and entity URL. Auto-accept only one exact label match whose evidence identifies a place entity; all other results are a typed `geodata_ambiguous` review requirement. Wikidata data is CC0.
+- Natural Earth: acquire the official `nvkelso/natural-earth-vector` GitHub mirror at acquisition time. Use 1:110m land for the globe texture and 1:50m/1:110m admin-0/admin-1 GeoJSON for region joins. Preserve the source URL, source hash, feature identifiers (`ISO_A3` / `iso_3166_2`) and public-domain attribution.
+- Protomaps: `build/tools/lib/map_tiles.mjs` remains the bounded PMTiles extractor. Its ODbL attribution (`© OpenStreetMap contributors, Protomaps`) is mandatory in every map bundle and renderer parameter set.
+
+Geodata requests use the existing `http.mjs` deadline policy and provider-rate-limit ledger. Fixture tests inject response/tile fetchers and do not cross the network.
+
 ## Non-negotiable request flow
 
 1. Search every relevant enabled provider and record the provider, query, returned count, total available, continuation token/page, and declared response shape.

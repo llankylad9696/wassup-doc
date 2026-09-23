@@ -1,0 +1,6 @@
+{
+  "entities": {
+    "Q123": { "id": "Q123", "labels": { "en": { "value": "Fixture City" } }, "descriptions": { "en": { "value": "city in Fixtureland" } }, "claims": { "P31": [{ "mainsnak": { "datavalue": { "value": { "id": "Q515" } } } }], "P625": [{ "mainsnak": { "datavalue": { "value": { "latitude": 12.5, "longitude": 34.5 } } } }] } },
+    "Q124": { "id": "Q124", "labels": { "en": { "value": "Fixture City" } }, "descriptions": { "en": { "value": "village in Secondland" } }, "claims": { "P31": [{ "mainsnak": { "datavalue": { "value": { "id": "Q532" } } } }], "P625": [{ "mainsnak": { "datavalue": { "value": { "latitude": 14.5, "longitude": 36.5 } } } }] } }
+  }
+}
