@@ -48,8 +48,8 @@ export function reconcileResume(input = {}) {
 
   const head = validateExactHeadBinding({ expectedHead: input.expectedHead, actualHead: input.actualHead });
   if (!head.valid) return hold("exact_head_mismatch", input, head.errors);
-  if (input.controlPacket.current_revision_sha.toLowerCase() !== input.actualHead.toLowerCase()) {
-    return hold("control_packet_head_mismatch", input, ["controlPacket.current_revision_sha does not match actualHead"]);
+  if (input.episodeIdentity !== undefined && input.resumeState.episode !== input.episodeIdentity) {
+    return hold("resume_state_episode_mismatch", input, [`resumeState.episode ${input.resumeState.episode} does not match episodeIdentity ${input.episodeIdentity}`]);
   }
 
   const owner = input.activeOwner;
@@ -72,6 +72,7 @@ export function reconcileResume(input = {}) {
     exactHead: input.actualHead.toLowerCase(),
     checkpointIdentity: checkpoint ? { runIdentity: checkpoint.runIdentity, sequence: checkpoint.sequence ?? 0 } : null,
     continuity: next ? { nextStageId: next.stageId, priorStatus: next.status } : { nextStageId: "S01", priorStatus: "none" },
+    cursor: { stageId: input.resumeState.stageId, nextAction: input.resumeState.nextAction },
     outputBindings: ["reconciled stage cursor", "continuity decision"],
     errors: []
   };

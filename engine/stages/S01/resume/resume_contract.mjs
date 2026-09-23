@@ -30,8 +30,13 @@ export function validateResumeInput(input = {}) {
   if (!object(input)) return { valid: false, errors: ["input must be an object"] };
   if (typeof input.expectedHead !== "string" || !SHA1.test(input.expectedHead)) errors.push("expectedHead must be a 40-character commit SHA");
   if (typeof input.actualHead !== "string" || !SHA1.test(input.actualHead)) errors.push("actualHead must be a 40-character commit SHA");
-  if (!object(input.controlPacket)) errors.push("controlPacket must be an object");
-  else if (typeof input.controlPacket.current_revision_sha !== "string" || !SHA1.test(input.controlPacket.current_revision_sha)) errors.push("controlPacket.current_revision_sha must be a 40-character commit SHA");
+  // Resume binds to the production cursor for this episode, not to build-governance records.
+  if (!object(input.resumeState)) errors.push("resumeState must be an object");
+  else {
+    requiredString(input.resumeState.episode, "resumeState.episode", errors);
+    requiredString(input.resumeState.stageId, "resumeState.stageId", errors);
+    requiredString(input.resumeState.nextAction, "resumeState.nextAction", errors);
+  }
   requiredString(input.runIdentity, "runIdentity", errors);
   if (input.activeOwner !== undefined && !object(input.activeOwner) && typeof input.activeOwner !== "string") errors.push("activeOwner must be a string or object when supplied");
   if (input.checkpoint !== undefined && input.checkpoint !== null) {

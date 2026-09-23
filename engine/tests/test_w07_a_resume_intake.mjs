@@ -28,14 +28,16 @@ function resolveExactHead(repoRoot) {
 const { exactHead, exactHeadSource } = resolveExactHead(root);
 const base = { expectedHead: exactHead, actualHead: exactHead, runIdentity: "w07-a-run", projectIdentity: "demo-project", episodeIdentity: "EP900", channel: "youtube", profile: "documentary" };
 
-const fresh = reconcileResume({ ...base, controlPacket: { current_revision_sha: exactHead } });
+const resumeState = { episode: base.episodeIdentity, stageId: "S01", nextAction: "start" };
+const fresh = reconcileResume({ ...base, resumeState });
 assert.equal(fresh.status, "succeeded");
 assert.equal(fresh.decision, "fresh");
 const checkpoint = { schemaVersion: 1, checkpointType: "engine-runtime-dag", runIdentity: base.runIdentity, states: { S01: { status: "succeeded" }, S02: { status: "pending" }, S03: { status: "pending" } }, sequence: 1 };
-const resumed = reconcileResume({ ...base, controlPacket: { current_revision_sha: exactHead }, checkpoint });
+const resumed = reconcileResume({ ...base, resumeState, checkpoint });
 assert.equal(resumed.decision, "resume");
 assert.equal(resumed.continuity.nextStageId, "S02");
-assert.equal(reconcileResume({ ...base, controlPacket: { current_revision_sha: "0".repeat(40) } }).status, "blocked");
+assert.equal(reconcileResume({ ...base, resumeState: { ...resumeState, episode: "EP901" } }).reason, "resume_state_episode_mismatch");
+assert.equal(reconcileResume({ ...base }).status, "blocked");
 
 const mode = establishProductionMode({ ...base, resume: fresh });
 assert.equal(mode.status, "succeeded");
