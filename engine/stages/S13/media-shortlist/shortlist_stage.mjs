@@ -1,0 +1,32 @@
+import { STAGE_STATUS } from "../../../contracts/stage_contract.mjs";
+import { blocked, digest, result } from "../../S08/media-provider-preflight/media_common.mjs";
+import { SHORTLIST_SCHEMA_VERSION, validateShortlistInput } from "./shortlist_contract.mjs";
+
+function allocationsOf(plan) { return plan?.plan?.allocations ?? plan?.allocations ?? []; }
+function candidatesOf(batch) { return batch?.batch?.candidates ?? batch?.candidates ?? []; }
+
+/** Deterministically solve the supplied candidate/allocation relation; no model or provider calls. */
+export function runMediaShortlist(input = {}) {
+  const shape = validateShortlistInput(input);
+  if (!shape.valid) return blocked("S13", input, "invalid_input", shape.errors);
+  const allocations = allocationsOf(input.plan);
+  const candidates = candidatesOf(input.candidates);
+  const byAllocation = new Map((input.assignmentHints ?? []).map((hint) => [hint.allocationId, hint.candidateId]));
+  const used = new Set();
+  const assignments = [];
+  const conflicts = [];
+  for (const allocation of allocations) {
+    const matching = candidates.filter((candidate) => (candidate.allocationIds ?? []).includes(allocation.id) && !used.has(candidate.candidateId));
+    const hinted = byAllocation.get(allocation.id);
+    const chosen = hinted ? matching.find((candidate) => candidate.candidateId === hinted) : matching[0];
+    if (!chosen) { conflicts.push({ allocationId: allocation.id, reason: "no_feasible_candidate" }); continue; }
+    used.add(chosen.candidateId);
+    assignments.push({ allocationId: allocation.id, candidateId: chosen.candidateId, sha256: chosen.sha256, assignmentIdentity: digest({ allocationId: allocation.id, candidateId: chosen.candidateId, sha256: chosen.sha256 }) });
+  }
+  if (conflicts.length > 0) return blocked("S13", input, "assignment_conflict", conflicts.map((item) => `${item.allocationId}: ${item.reason}`), { conflicts, assignments });
+  const shortlist = { schemaVersion: SHORTLIST_SCHEMA_VERSION, runIdentity: input.runIdentity, projectIdentity: input.projectIdentity, episodeIdentity: input.episodeIdentity, exactHead: input.actualHead.toLowerCase(), planHash: input.plan.planHash ?? null, candidateBatchHash: input.candidates.batchHash ?? null, assignments };
+  return result("S13", input, { status: STAGE_STATUS.SUCCEEDED, shortlist, assignments, shortlistHash: digest(shortlist), conflicts: [], outputTargets: ["assets/history/_review/shortlist.json"], errors: [] });
+}
+
+export const executeMediaShortlist = runMediaShortlist;
+

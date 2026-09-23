@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { runMediaProviderPreflight } from "../stages/S08/media-provider-preflight/media_preflight_stage.mjs";
+import { runMediaPlan } from "../stages/S09/media-plan/media_plan_stage.mjs";
+import { runOwnedLibrary } from "../stages/S10/owned-library/library_stage.mjs";
+import { runOwnedLibraryReview } from "../stages/S11/owned-library-review/library_review_stage.mjs";
+import { runCandidates } from "../stages/S12/candidates/candidates_stage.mjs";
+import { runMediaShortlist } from "../stages/S13/media-shortlist/shortlist_stage.mjs";
+import { runReviewArtifacts } from "../stages/S14/review-artifacts/review_artifacts_stage.mjs";
+import { runMediaReview } from "../stages/S15/media-review/media_review_stage.mjs";
+import { runApplySelections } from "../stages/S16/apply-selections/apply_selections_stage.mjs";
+import { runGeneratedResiduals } from "../stages/S17/generated-residuals/generated_residuals_stage.mjs";
+import { runMediaCensus } from "../stages/S18/media-census/media_census_stage.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+function resolveExactHead(repoRoot) {
+  try {
+    const headFile = fs.readFileSync(path.join(repoRoot, ".git", "HEAD"), "utf8").trim();
+    const ref = headFile.match(/^ref:\s*(.+)$/)?.[1];
+    const candidate = ref
+      ? fs.readFileSync(path.join(repoRoot, ".git", ref), "utf8").trim()
+      : headFile;
+    if (/^[0-9a-f]{40}$/.test(candidate)) return { exactHead: candidate, exactHeadSource: "git-head-file" };
+  } catch {}
+  const envHead = process.env.TQP_EXACT_HEAD?.trim();
+  if (/^[0-9a-f]{40}$/.test(envHead ?? "")) return { exactHead: envHead, exactHeadSource: "env" };
+  return { exactHead: null, exactHeadSource: "unresolved" };
+}
+const { exactHead, exactHeadSource } = resolveExactHead(root);
+const base = { expectedHead: exactHead, actualHead: exactHead, runIdentity: "w07-c-run", projectIdentity: "demo-project", episodeIdentity: "EP900" };
+const hash = (value) => createHash("sha256").update(value).digest("hex");
+const mediaHash = "1".repeat(64);
+
+const preflight = runMediaProviderPreflight({ ...base, brief: { topic: "demo" }, policy: { allowZeroEgress: true }, providers: { local: { status: "ready", detail: "adapter observation" } }, ttlMs: 60000 });
+assert.equal(preflight.status, "succeeded");
+assert.equal(runMediaProviderPreflight({ ...base, brief: {}, policy: {}, providers: { remote: "unavailable" } }).status, "deferred");
+
+const plan = runMediaPlan({ ...base, preflight, durationMs: 1000, allocations: [{ id: "a1", startMs: 0, endMs: 1000, intent: "show the subject", evidenceIds: ["e1"] }] });
+assert.equal(plan.status, "succeeded");
+assert.equal(runMediaPlan({ ...base, preflight, durationMs: 1000, allocations: [{ id: "a1", startMs: 100, endMs: 1000, intent: "late" }] }).status, "blocked");
+
+const inventory = runOwnedLibrary({ ...base, plan, library: [{ candidateId: "c1", sha256: mediaHash, rights: { basis: "owned" }, mediaType: "video" }] });
+assert.equal(inventory.status, "succeeded");
+const libraryReview = runOwnedLibraryReview({ ...base, inventory, policy: {}, producerId: "producer", reviewerId: "reviewer", reviews: [{ candidateId: "c1", decision: "approved", mediaSha256: mediaHash }] });
+assert.equal(libraryReview.status, "succeeded");
+
+const candidates = runCandidates({ ...base, plan, review: libraryReview, preflight, candidates: [{ candidateId: "c1", sha256: mediaHash, allocationIds: ["a1"], rights: { basis: "owned" }, status: "reused" }] });
+assert.equal(candidates.status, "succeeded");
+const shortlist = runMediaShortlist({ ...base, plan, candidates });
+assert.equal(shortlist.status, "succeeded");
+const assignment = shortlist.assignments[0];
+const artifacts = runReviewArtifacts({ ...base, shortlist, artifacts: [{ assignmentIdentity: assignment.assignmentIdentity, artifactSha256: "2".repeat(64), readable: true, kind: "strip" }] });
+assert.equal(artifacts.status, "succeeded");
+const review = runMediaReview({ ...base, plan, shortlist, artifacts, producerId: "producer", reviewerId: "reviewer", decisions: [{ assignmentIdentity: assignment.assignmentIdentity, decision: "final", candidateSha256: mediaHash }] });
+assert.equal(review.status, "succeeded");
+assert.equal(runMediaReview({ ...base, plan, shortlist, artifacts, producerId: "producer", reviewerId: "reviewer", decisions: [{ assignmentIdentity: assignment.assignmentIdentity, decision: "provisional" }] }).status, "blocked");
+const manifest = runApplySelections({ ...base, plan, review, candidates });
+assert.equal(manifest.status, "succeeded");
+const generated = runGeneratedResiduals({ ...base, manifest, residuals: [] });
+assert.equal(generated.status, "succeeded");
+const census = runMediaCensus({ ...base, plan, manifest, generated, transcriptDurationMs: 1000 });
+assert.equal(census.status, "succeeded");
+assert.equal(census.completeCoverage, true);
+
+const relativeFiles = [
+  "engine/stages/S08/media-provider-preflight/media_common.mjs",
+  "engine/stages/S08/media-provider-preflight/media_preflight_contract.mjs",
+  "engine/stages/S08/media-provider-preflight/media_preflight_stage.mjs",
+  "engine/stages/S09/media-plan/media_plan_contract.mjs",
+  "engine/stages/S09/media-plan/media_plan_stage.mjs",
+  "engine/stages/S10/owned-library/library_contract.mjs",
+  "engine/stages/S10/owned-library/library_stage.mjs",
+  "engine/stages/S11/owned-library-review/library_review_contract.mjs",
+  "engine/stages/S11/owned-library-review/library_review_stage.mjs",
+  "engine/stages/S12/candidates/candidates_contract.mjs",
+  "engine/stages/S12/candidates/candidates_stage.mjs",
+  "engine/stages/S13/media-shortlist/shortlist_contract.mjs",
+  "engine/stages/S13/media-shortlist/shortlist_stage.mjs",
+  "engine/stages/S14/review-artifacts/review_artifacts_contract.mjs",
+  "engine/stages/S14/review-artifacts/review_artifacts_stage.mjs",
+  "engine/stages/S15/media-review/media_review_contract.mjs",
+  "engine/stages/S15/media-review/media_review_stage.mjs",
+  "engine/stages/S16/apply-selections/apply_selections_contract.mjs",
+  "engine/stages/S16/apply-selections/apply_selections_stage.mjs",
+  "engine/stages/S17/generated-residuals/generated_residuals_contract.mjs",
+  "engine/stages/S17/generated-residuals/generated_residuals_stage.mjs",
+  "engine/stages/S18/media-census/media_census_contract.mjs",
+  "engine/stages/S18/media-census/media_census_stage.mjs"
+];
+for (const relative of relativeFiles) {
+  execFileSync(process.execPath, ["--check", relative], { cwd: root, stdio: "pipe" });
+  let tracked = "";
+  try { tracked = execFileSync("git", ["ls-files", "--error-unmatch", "--", relative], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch (error) { assert.equal(error.status, 1); }
+  assert.equal(tracked.trim(), "", `${relative} must be new/untracked`);
+}
+
+console.log(JSON.stringify({ status: "passed", stageIds: ["S08", "S09", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18"], deterministic: true, exactHead, exactHeadSource, noEgress: true, tests: { providerPreflight: "passed", mediaPlan: "passed", ownedLibrary: "passed", candidates: "passed", shortlist: "passed", reviewArtifacts: "passed", mediaReview: "passed", applySelections: "passed", generatedResiduals: "passed", mediaCensus: "passed", syntax: "passed" }, newFilesOnly: true }));

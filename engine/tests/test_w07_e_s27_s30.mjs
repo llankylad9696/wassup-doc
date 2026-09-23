@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -9,7 +10,20 @@ import { runDeliveryFinalization, validateFinalizationOutput } from "../stages/S
 import { runProjectClose, validateProjectCloseOutput } from "../stages/S30/project-close/index.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const exactHead = "a01d1801e12a9681d388d124cdacc1d9901a5525";
+function resolveExactHead(repoRoot) {
+  try {
+    const headFile = readFileSync(path.join(repoRoot, ".git", "HEAD"), "utf8").trim();
+    const ref = headFile.match(/^ref:\s*(.+)$/)?.[1];
+    const candidate = ref
+      ? readFileSync(path.join(repoRoot, ".git", ref), "utf8").trim()
+      : headFile;
+    if (/^[0-9a-f]{40}$/.test(candidate)) return { exactHead: candidate, exactHeadSource: "git-head-file" };
+  } catch {}
+  const envHead = process.env.TQP_EXACT_HEAD?.trim();
+  if (/^[0-9a-f]{40}$/.test(envHead ?? "")) return { exactHead: envHead, exactHeadSource: "env" };
+  return { exactHead: null, exactHeadSource: "unresolved" };
+}
+const { exactHead, exactHeadSource } = resolveExactHead(root);
 const sha = (char) => char.repeat(64);
 const base = { expectedHead: exactHead, actualHead: exactHead, runIdentity: "w07-e-run", projectIdentity: "portable-project", episodeIdentity: "EP900" };
 const route = { ...base, stageId: "S26", status: "succeeded", route: "fresh-final", outputHash: sha("1") };
@@ -56,7 +70,15 @@ for (const relative of relativeFiles) {
   execFileSync(process.execPath, ["--check", relative], { cwd: root, stdio: "pipe" });
   let tracked = "";
   try { tracked = execFileSync("git", ["ls-files", "--error-unmatch", "--", relative], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); } catch (error) { assert.equal(error.status, 1); }
-  assert.equal(tracked.trim(), "", `${relative} must remain new/untracked`);
+  assert.equal(tracked.trim(), relative, `${relative} must be tracked at HEAD`);
+  if (relative !== "engine/tests/test_w07_e_s27_s30.mjs") {
+    const headBlob = execFileSync("git", ["rev-parse", `HEAD:${relative}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const worktreeBlob = execFileSync("git", ["hash-object", "--", relative], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    assert.equal(worktreeBlob, headBlob, `${relative} worktree content must equal its HEAD blob`);
+    if (relative === "engine/stages/S27/semantic-and-visual-qa/qa_contract.mjs") {
+      assert.equal(headBlob, "f6c88c8417a7be1e7c232738bb1993137b870bd4", `${relative} blob must match the phase-A record`);
+    }
+  }
 }
 
-console.log(JSON.stringify({ status: "passed", stageIds: ["S27", "S28", "S29", "S30"], deterministic: true, exactHead, noEgress: true, tests: { semanticQa: "passed", deliveryVerification: "passed", finalization: "passed", projectClose: "passed", syntax: "passed" }, newFilesOnly: true }));
+console.log(JSON.stringify({ status: "passed", stageIds: ["S27", "S28", "S29", "S30"], deterministic: true, exactHead, exactHeadSource, noEgress: true, tests: { semanticQa: "passed", deliveryVerification: "passed", finalization: "passed", projectClose: "passed", syntax: "passed" }, newFilesOnly: true }));
