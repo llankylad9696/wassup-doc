@@ -1,0 +1,88 @@
+#!/usr/bin/env node
+/** Composition-time SFX authoring.  This is intentionally downstream of the
+ * S22 lock and upstream of assembly: reveal timing is final, while acquisition
+ * and generation remain closed. */
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { autoPlaceSfx } from "./lib/sfx_autoplace.mjs";
+import { resolveLookProfile } from "./lib/creative_director.mjs";
+
+const ROOT = process.cwd();
+const text = value => String(value ?? "").trim();
+const sha256 = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const read = (file, label) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch (error) { throw new Error(`${label} is unreadable: ${error.message}`); } };
+const rel = file => path.relative(ROOT, file).replaceAll("\\", "/");
+const inside = file => { const target = path.resolve(ROOT, file); if (target !== ROOT && !target.startsWith(`${ROOT}${path.sep}`)) throw new Error(`SFX library path escapes project: ${file}`); return target; };
+
+function hashMatches(file, expected) {
+  const value = text(expected).toLowerCase();
+  const actual = sha256(file);
+  return /^[a-f0-9]{32,64}$/.test(value) && (value.length === 64 ? value === actual : actual.startsWith(value));
+}
+
+export function verifiedApprovedLibrary(root, library) {
+  const reviewed = new Set((library?.review?.reviewedCueNames || []).map(text));
+  const cues = [];
+  for (const row of library?.cues || []) {
+    if (!row || row.status !== "approved" || !reviewed.has(text(row.name)) || !text(row.file)) continue;
+    const base = path.resolve(root); const file = path.resolve(base, String(row.file).replaceAll("\\", "/"));
+    if (file !== base && !file.startsWith(`${base}${path.sep}`)) continue;
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) continue;
+    if (!hashMatches(file, row.fileSha256 || row.sha256)) continue;
+    cues.push({ ...row, file: path.relative(root, file).replaceAll("\\", "/"), fileSha256: sha256(file), sha256: sha256(file) });
+  }
+  return { ...library, cues };
+}
+
+// A render input may expose final beats directly, or carry the locked storyboard
+// payload under storyboard/sceneGraph. The adapter never invents timing.
+function beatsFrom(input) {
+  for (const value of [input?.beats, input?.storyboard?.beats, input?.sceneGraph?.beats, input?.items]) if (Array.isArray(value)) return value;
+  return [];
+}
+
+function transcriptFrom(root, input, explicit) {
+  if (input && typeof input === "object") return input;
+  if (explicit) return read(path.resolve(root, explicit), "transcript");
+  return null;
+}
+
+export function authorSfxAutoplace({ root = ROOT, episode = "", renderInput, storyboard = null, transcript = null, look = null, library = null, outFile = path.join(root, "build", "sfx_autoplace_plan.json"), sfxEnabled = undefined, options = {} } = {}) {
+  const input = typeof renderInput === "string" ? read(inside(renderInput), "render input") : (renderInput && typeof renderInput === "object" ? renderInput : (storyboard && typeof storyboard === "object" ? storyboard : {}));
+  const lockedStoryboard = typeof storyboard === "string" ? read(inside(storyboard), "locked storyboard") : (storyboard || null);
+  const resolvedEpisode = text(episode || input.episode).toUpperCase();
+  if (!/^EP\d{3}$/.test(resolvedEpisode)) throw new Error("SFX autoplace requires a resolved EP### episode");
+  const profileFile = path.join(root, "build", "intelligence", "channel_profile.json");
+  const profile = fs.existsSync(profileFile) ? read(profileFile, "channel profile") : {};
+  const resolvedLook = look || (() => { try { return resolveLookProfile(root, profile); } catch { return { sfxPalette: [] }; } })();
+  const sfxDisabled = sfxEnabled === false || resolvedLook.sfxEnabled === false || (Array.isArray(resolvedLook.sfxPalette) && resolvedLook.sfxPalette.length === 0);
+  const libraryDoc = library || (sfxDisabled ? { cues: [], review: { reviewedCueNames: [] } } : read(path.join(root, "production", "OWNED_SFX_LIBRARY.json"), "owned SFX library"));
+  const verifiedLibrary = verifiedApprovedLibrary(root, libraryDoc);
+  const beatSource = beatsFrom(input).length ? input : lockedStoryboard || input;
+  const plan = autoPlaceSfx({
+    episode: resolvedEpisode,
+    beats: beatsFrom(beatSource),
+    transcript: transcriptFrom(root, transcript, input.transcriptFile || input.transcript),
+    renderOutputs: beatSource.renderOutputs || beatSource.treatmentRenders || input.renderOutputs || input.treatmentRenders || null,
+    look: { ...resolvedLook, ...(sfxEnabled === undefined ? {} : { sfxEnabled }) },
+    library: verifiedLibrary,
+    root,
+    approvedOwnedOnly: true,
+    allowProviderCandidates: false,
+    ...options,
+  });
+  plan.schemaVersion = 1;
+  plan.source = { renderInput: input.renderInputFile || null, storyboardLock: input.storyboardLockFile || null, library: "production/OWNED_SFX_LIBRARY.json" };
+  plan.libraryBindings = plan.cues.map(cue => ({ name: cue.name, libraryCueName: cue.libraryCueName, file: cue.file, fileSha256: cue.fileSha256 }));
+  fs.mkdirSync(path.dirname(outFile), { recursive: true });
+  const temp = `${outFile}.${process.pid}.tmp`; fs.writeFileSync(temp, `${JSON.stringify(plan, null, 2)}\n`, { flag: "wx" }); fs.renameSync(temp, outFile);
+  return plan;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2); const value = flag => { const index = args.indexOf(flag); return index >= 0 ? args[index + 1] : ""; };
+  const plan = authorSfxAutoplace({ root: ROOT, episode: value("--episode"), renderInput: value("--render-input") || "build/render_input.json", storyboard: value("--storyboard") || null, transcript: value("--transcript"), outFile: path.resolve(ROOT, value("--out") || "build/sfx_autoplace_plan.json"), sfxEnabled: args.includes("--disable-sfx") ? false : undefined });
+  console.log(`SFX AUTOPLACE PASS: ${plan.cues.length} approved owned cue(s), ${plan.dropped?.length || 0} dropped -> ${rel(path.resolve(ROOT, value("--out") || "build/sfx_autoplace_plan.json"))}`);
+}

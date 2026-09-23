@@ -29,6 +29,7 @@ export function validateSfxPlan(plan,root=process.cwd()){
       else{const proof=JSON.stringify(misses);if(!/owned|library/i.test(proof)||!/freesound|archive|provider/i.test(proof))errors.push(`${label}: miss evidence must cover both owned library and an external audio provider`);}
     } else if(!["owned-library","freesound-candidate"].includes(mode)) errors.push(`${label}: unsupported SFX mode ${mode}`);
     if(mode === "owned-library" && !String(cue?.file||"").trim())errors.push(`${label}: owned-library cue requires file`);
+    if(mode === "owned-library" && cue?.status !== "selected-owned")errors.push(`${label}: owned-library cue must be selected-owned`);
     if(mode === "freesound-candidate" && String(cue?.searchQuery||"").trim().length<3)errors.push(`${label}: Freesound candidate requires searchQuery`);
   }
   starts.sort((a,b)=>a.start-b.start);for(let i=1;i<starts.length;i++)if(starts[i].start-starts[i-1].start<.35)errors.push(`${starts[i].label}: generated cue starts within 0.35s of ${starts[i-1].label}`);

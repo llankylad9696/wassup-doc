@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { normalizeCues, deriveDefaultCues } from "./lib/sfx_cues.mjs";
 import { autoPlaceSfx, shiftFromNarration } from "./lib/sfx_autoplace.mjs";
 import { validateSfxPlan } from "./validate_sfx_plan.mjs";
+import { authorSfxAutoplace } from "./author_sfx_autoplace.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "sfx-autoplace-"));
 const episode = "EP901";
@@ -60,6 +62,8 @@ const candidates = autoPlaceSfx({ episode, beats: [{ id: "one", startSec: 0, dur
 assert.equal(candidates.cues[0].mode, "freesound-candidate");
 assert.equal(candidates.cues[0].license, "CC0");
 assert.match(candidates.cues[0].searchQuery, /impact/);
+const pending = autoPlaceSfx({ episode, beats: [{ id: "pending", startSec: 0, durationSec: 2, cues: [{ atSec: .2, kind: "hit", intensity: .8 }] }], transcript: { segments: [{ start: 0, end: 2 }] }, library: { cues: [{ name: "pending-hit", file: "assets/sfx/pending.wav", roles: ["reveal-stamp"], status: "pending-review" }] }, look: { sfxPalette: ["pending-hit"] }, root, approvedOwnedOnly: true, maxPerMinute: 10 });
+assert.equal(pending.cues.length, 0, "pending kit cues must never be used");
 
 // The produced mixed plan is accepted by the existing S20 validator; generated rows retain its strict last-resort contract.
 const validation = validateSfxPlan(first, root);
@@ -68,6 +72,22 @@ assert.equal(validateSfxPlan({ episode, cues: [] }, root).cues, 0);
 const generated = autoPlaceSfx({ episode, beats: [{ id: "fallback", startSec: 0, durationSec: 2, cues: [{ atSec: .2, kind: "impact", intensity: .8, anchor: "reveal" }] }], transcript: { segments: [{ start: 0, end: 2 }] }, library: { cues: [] }, root, allowProviderCandidates: false, maxPerMinute: 10 });
 assert.equal(generated.cues[0].mode, "generated-sfx");
 assert.doesNotThrow(() => validateSfxPlan(generated, root));
+
+const ownedOnly = autoPlaceSfx({ episode, beats: [{ id: "missing", startSec: 0, durationSec: 2, cues: [{ atSec: .2, kind: "impact", intensity: .8, anchor: "reveal" }] }], transcript: { segments: [{ start: 0, end: 2 }] }, library: { cues: [] }, root, approvedOwnedOnly: true, allowProviderCandidates: false, maxPerMinute: 10 });
+assert.deepEqual(ownedOnly.cues, []);
+assert.equal(ownedOnly.dropped[0].reason, "no-approved-owned-kit-cue");
+assert.equal(autoPlaceSfx({ episode, beats, look: { sfxPalette: [] }, library, root }).cues.length, 0, "disabled look is a valid empty no-op");
+
+// Composition-time adapter consumes a fixture render_input and only promotes
+// a hash-verified, independently approved owned cue.
+const kitFile = path.join(root, "assets", "kit.wav");
+fs.mkdirSync(path.dirname(kitFile), { recursive: true });
+fs.writeFileSync(kitFile, "fixture-owned-sfx");
+const kitHash = crypto.createHash("sha256").update(fs.readFileSync(kitFile)).digest("hex");
+const authored = authorSfxAutoplace({ root, episode, renderInput: { episode, beats: [{ id: "locked", startSec: 0, durationSec: 2, cues: [{ atSec: .2, kind: "hit", intensity: .8 }] }] }, look: { sfxPalette: ["hit"] }, library: { review: { reviewedCueNames: ["kit-hit"] }, cues: [{ name: "kit-hit", file: "assets/kit.wav", fileSha256: kitHash, sha256: kitHash, roles: ["reveal-stamp"], durationSec: .4, status: "approved" }] }, outFile: path.join(root, "build", "sfx_autoplace_plan.json") });
+assert.equal(authored.cues.length, 1);
+assert.equal(authored.cues[0].mode, "owned-library");
+assert.equal(authored.cues[0].fileSha256, kitHash);
 
 fs.rmSync(root, { recursive: true, force: true });
 console.log("test_sfx_autoplace: PASS");

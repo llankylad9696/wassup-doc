@@ -3,6 +3,15 @@
   "createdAt": "2026-08-06",
   "channel": "Grocery Verdict",
 
+  "_channelKitSchema": {
+    "purpose": "Optional channel-scoped Freesound kit metadata; stocking writes only pending-review rows and never promotes them.",
+    "channelKits": "Top-level channelKits[channelId] rows contain {channelId, cueNames[], kinds[], variants, librarySource}; cue rows carry channelId and provider provenance.",
+    "cueFields": "Kit cue rows use {name, channelId, kind, roles[], file, fileSha256, sha256, bytes, durationSec, provider, providerId, license, rights, provenance, status}; status is pending-review until the independent SFX review path promotes it.",
+    "approval": "A cue is usable only when status=approved and its name is present in review.reviewedCueNames; fileSha256 must match the bytes on disk.",
+    "rights": "CC0 is the default admissible license. CC-BY is permitted only when attribution is stored in rights.attribution and provenance.",
+    "separation": "Rows are tagged by channelId so one shared library file cannot silently cross-use another channel's kit."
+  },
+
   "_whyThisFileExists": {
     "defect": "build/gen.mjs hardcodes the cue names 'soft-whoosh' and 'evidence-tick' at 15+ call sites — they are permanent channel furniture, chosen once in the renderer's own code. Their ONLY approval record, however, was assets/audio/sfx/generated_sfx_manifest.json plus its review attestation, and reset_episode.mjs deletes both by design, on the stated grounds that reviewed-audio artifacts are 'per-episode evidence, never cross-episode library content'.",
     "consequence": "gen.mjs approvedSfxNames() THROWS when it cannot load that manifest. So after any episode reset — the normal, intended state at the start of every episode — gen.mjs could not render at all until someone regenerated and re-reviewed two cues that were never episode-specific in the first place. A pipeline-blocking bug that only surfaces at render time, on a clean tree.",

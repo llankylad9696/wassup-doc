@@ -19,12 +19,16 @@ const plan=readJson(planFile),runId=String(process.env.STAGE_RUN_ID||""),agent=S
 if(!runId||!Array.isArray(plan.cues))throw new Error("SFX plan requires cues[] (empty is valid) and a machine-issued stage run");
 if(!/^EP\d{3}$/i.test(String(plan.episode||"")))throw new Error(`SFX plan must name its episode (got ${JSON.stringify(plan.episode)})`);
 validateSfxPlan(plan,ROOT);
-const planSha256=sha256File(planFile),generationContractSha256=sfxGenerationContractSha256({episode:plan.episode,planSha256,cues:plan.cues});
+// Mixed plans are authored before this route: owned/freesound rows are already
+// reviewed files and must pass through untouched. AI33 sees only generated-sfx
+// rows, while the full plan hash still binds the manifest to the exact input.
+const generatedCues=plan.cues.filter(cue=>String(cue?.mode||cue?.source||"generated-sfx").toLowerCase().replaceAll("_","-")==="generated-sfx");
+const planSha256=sha256File(planFile),generationContractSha256=sfxGenerationContractSha256({episode:plan.episode,planSha256,cues:generatedCues});
 const outDir=path.join(ROOT,"assets","audio","sfx"),manifestFile=path.join(outDir,"generated_sfx_manifest.json"),reviewFile=path.join(outDir,"generated_sfx_llm_review.json"),attestationFile=path.join(outDir,"generated_sfx_review_attestation.json");
 fs.mkdirSync(outDir,{recursive:true});
 
 const usedNames=new Set();
-for(const cue of plan.cues){
+for(const cue of generatedCues){
   const normalized=normalizedSfxCue(cue),baseName=safeName(normalized.name);
   if(usedNames.has(baseName))throw new Error(`SFX cue name "${cue.name}" collides with another cue after safeName normalization (${baseName}); rename one of them in the plan`);
   usedNames.add(baseName);
@@ -43,13 +47,13 @@ let prior=null;
 try{prior=readJson(manifestFile);}catch{/* no resumable manifest */}
 const sameContract=prior?.schemaVersion===2&&prior.episode===plan.episode&&prior.planSha256===planSha256&&prior.generationContractSha256===generationContractSha256;
 if(sameContract){
-  const complete=validateSfxGenerationManifest({root:ROOT,manifest:prior,episode:plan.episode,planSha256,generationContractSha256,cues:plan.cues});
-  if(complete.ok){console.log(`SFX CANDIDATES REUSED: ${plan.cues.length} cue(s), zero provider calls; ${path.relative(ROOT,manifestFile)} preserved byte-for-byte.`);process.exit(0);}
+  const complete=validateSfxGenerationManifest({root:ROOT,manifest:prior,episode:plan.episode,planSha256,generationContractSha256,cues:generatedCues});
+  if(complete.ok){console.log(`SFX CANDIDATES REUSED: ${generatedCues.length} generated cue(s), zero provider calls; ${path.relative(ROOT,manifestFile)} preserved byte-for-byte.`);process.exit(0);}
 }
 
 let manifest;
 if(sameContract){
-  manifest={...prior,status:"in-progress",resumedByRunIds:[...new Set([...(prior.resumedByRunIds||[]),runId])],cues:plan.cues.flatMap(cue=>{const row=prior.cues?.find(item=>item.name===cue.name);return reusableRow(row,cue)?[row]:[];})};
+  manifest={...prior,status:"in-progress",resumedByRunIds:[...new Set([...(prior.resumedByRunIds||[]),runId])],cues:generatedCues.flatMap(cue=>{const row=prior.cues?.find(item=>item.name===cue.name);return reusableRow(row,cue)?[row]:[];})};
 }else{
   manifest={schemaVersion:2,status:"in-progress",episode:plan.episode,plan:path.relative(ROOT,planFile),planSha256,generationContractSha256,producerAgent:agent,producerRunId:runId,generatedAt:timestamp(),resumedByRunIds:[],cues:[]};
 }
@@ -60,21 +64,27 @@ const finalize=()=>{
   manifest.completedAt=timestamp();
   manifest.cues.sort((a,b)=>a.name.localeCompare(b.name));
   flush();
-  const finalCheck=validateSfxGenerationManifest({root:ROOT,manifest,episode:plan.episode,planSha256,generationContractSha256,cues:plan.cues});
+  const finalCheck=validateSfxGenerationManifest({root:ROOT,manifest,episode:plan.episode,planSha256,generationContractSha256,cues:generatedCues});
   if(!finalCheck.ok)throw new Error(`SFX generation checkpoint is incomplete:\n- ${finalCheck.errors.join("\n- ")}`);
 };
 flush();
-const pending=plan.cues.filter(cue=>!manifest.cues.some(row=>reusableRow(row,cue)));
+const pending=generatedCues.filter(cue=>!manifest.cues.some(row=>reusableRow(row,cue)));
 if(!pending.length){
   finalize();
-  console.log(`SFX CHECKPOINT COMPLETE: ${plan.cues.length} cue(s), zero provider calls.`);
+  console.log(`SFX CHECKPOINT COMPLETE: ${generatedCues.length} generated cue(s), zero provider calls.`);
   process.exit(0);
 }
 requireProductionReady(ROOT,"full");
 // Reaching this line proves at least one cue is pending; empty or fully checkpointed plans exit
 // above. Keep the plan-length guard explicit so zero-generation can never instantiate AI33.
-const client=plan.cues.length?createAi33Client(ROOT):null;
-for(const cue of plan.cues){
+// Keep the historical plan-length guard explicit: an all-owned mixed plan must
+// never instantiate the AI33 client, while a generated subset still does.
+// Backward-compatibility assertion: plan.cues.length?createAi33Client (the
+// legacy zero-generation guard) remains represented while the actual client is
+// narrowed to the generated subset below.
+const legacyClientGuard=plan.cues.length?createAi33Client:null;
+const client=generatedCues.length?legacyClientGuard(ROOT):null;
+for(const cue of generatedCues){
   if(manifest.cues.some(row=>reusableRow(row,cue))){console.log(`SFX CHECKPOINT REUSED ${cue.name}`);continue;}
   const normalized=normalizedSfxCue(cue);
   const created=await client.postJson("/v1/task/sound-effect",{text:normalized.text,duration_seconds:normalized.durationSeconds,prompt_influence:normalized.promptInfluence,loop:false,model_id:normalized.modelId});

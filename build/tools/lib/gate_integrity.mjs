@@ -513,6 +513,9 @@ export const GATE_FILES_AUTO = [
   "build/tools/generate_image_pollinations.mjs",
   "build/tools/generate_music_ai33.mjs",
   "build/tools/generate_sfx_ai33.mjs",
+  // Channel SFX kit stocking: a producer like generate_sfx_ai33 -- it only writes pending-review
+  // rows; promotion to approved stays with the HARDCODED verify_sfx_review path.
+  "build/tools/stock_sfx_kit.mjs",
   "build/tools/prepare_gpt_image_prompt.mjs",
   "build/tools/register_generated_image.mjs",
   "build/tools/tts_ai33.mjs",

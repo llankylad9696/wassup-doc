@@ -34,9 +34,9 @@ function canonical(value) {
 function beatId(beat, index) { return text(beat?.id || beat?.beatId || beat?.key) || `beat-${index + 1}`; }
 
 function beatTiming(beat, index, priorEnd = 0) {
-  const start = finite(beat?.startSec) ? Number(beat.startSec) : finite(beat?.start) ? Number(beat.start) : priorEnd;
-  const duration = finite(beat?.durationSec) ? Number(beat.durationSec) : finite(beat?.duration) ? Number(beat.duration) : finite(beat?.endSec) ? Number(beat.endSec) - start : finite(beat?.approxDurationSec) ? Number(beat.approxDurationSec) : 0;
-  const end = finite(beat?.endSec) ? Number(beat.endSec) : start + Math.max(0, duration);
+  const start = finite(beat?.startSec) ? Number(beat.startSec) : finite(beat?.start) ? Number(beat.start) : finite(beat?.announce) ? Number(beat.announce) : priorEnd;
+  const duration = finite(beat?.durationSec) ? Number(beat.durationSec) : finite(beat?.duration) ? Number(beat.duration) : finite(beat?.endSec) ? Number(beat.endSec) - start : finite(beat?.end) ? Number(beat.end) - start : finite(beat?.approxDurationSec) ? Number(beat.approxDurationSec) : 0;
+  const end = finite(beat?.endSec) ? Number(beat.endSec) : finite(beat?.end) ? Number(beat.end) : start + Math.max(0, duration);
   return { start: Math.max(0, start), end: Math.max(start, end), duration: Math.max(0, end - start), id: beatId(beat, index) };
 }
 
@@ -96,7 +96,7 @@ export function shiftFromNarration(atSec, transcriptOrIntervals, options = {}) {
 function normalizedMode(value) { return text(value).toLowerCase().replaceAll("_", "-"); }
 function approvedEntries(library) {
   const reviewed = new Set((library?.review?.reviewedCueNames || []).map(text));
-  return (library?.cues || []).filter(row => text(row?.name) && row?.status === "approved" && (reviewed.size === 0 || reviewed.has(text(row.name))));
+  return (library?.cues || []).filter(row => text(row?.name) && row?.status === "approved" && reviewed.has(text(row.name)) && row?.file);
 }
 
 function roleForKind(kind) {
@@ -176,7 +176,8 @@ function libraryRow(cue, beat, owned, duckDb, durationSec) {
     mode: "owned-library",
     source: "owned-library",
     file: owned?.file,
-    ...(owned?.sha256 ? { fileSha256: owned.sha256 } : {}),
+    ...(owned?.fileSha256 || owned?.sha256 ? { fileSha256: owned.fileSha256 || owned.sha256 } : {}),
+    libraryFile: owned?.libraryFile || null,
     kind: cue.kind,
     role,
     anchor: cue.anchor || null,
@@ -234,6 +235,8 @@ function generatedRow(cue, beat, query, duckDb) {
 export function autoPlaceSfx({ episode = "", beats = [], cuesByBeat = null, renderOutputs = null, transcript = null, narration = null, look = {}, library = null, ownedLibrary = null, root = process.cwd(), durationSec = null, ...options } = {}) {
   const rows = Array.isArray(beats) ? beats : [];
   const resolvedLibrary = library || ownedLibrary || (() => { try { return JSON.parse(fs.readFileSync(path.join(root, "production", "OWNED_SFX_LIBRARY.json"), "utf8")); } catch { return null; } })();
+  const sfxEnabled = options.sfxEnabled !== false && look?.sfxEnabled !== false && !(Array.isArray(look?.sfxPalette) && look.sfxPalette.length === 0);
+  if (!sfxEnabled) return { schemaVersion: 3, episode: text(episode).toUpperCase(), durationSec: round(durationOf(rows, durationSec)), policy: { minGapSec: Number(options.minGapSec ?? DEFAULT_SFX_POLICY.minGapSec), maxPerMinute: maxPerMinuteFrom(look, options), narrationStressSec: Number(options.narrationStressSec ?? DEFAULT_SFX_POLICY.narrationStressSec), narrationShiftSec: Number(options.narrationShiftSec ?? DEFAULT_SFX_POLICY.narrationShiftSec) }, cues: [], dropped: [], disabled: true };
   const total = durationOf(rows, durationSec), policy = { ...DEFAULT_SFX_POLICY, ...options }, intervals = intervalsFor(readTranscript(transcript || narration, root, episode), policy), candidates = [];
   let priorEnd = 0;
   rows.forEach((beat, index) => {
@@ -254,12 +257,17 @@ export function autoPlaceSfx({ episode = "", beats = [], cuesByBeat = null, rend
   });
   const shaped = selectDensity(candidates.map(row => ({ ...row, startSec: row.startSec })), { durationSec: total, minGapSec: Number(policy.minGapSec), maxPerMinute: maxPerMinuteFrom(look, options) });
   const duckDb = Number.isFinite(Number(options.duckDb)) ? Number(options.duckDb) : Number.isFinite(Number(look?.sfxDuckDb)) ? Number(look.sfxDuckDb) : DEFAULT_SFX_POLICY.defaultDuckDb;
-  const cues = shaped.map(row => {
+  const dropped = [];
+  const cues = shaped.flatMap(row => {
     const cue = { ...row.cue, startSec: row.startSec };
     const owned = findOwned(cue.kind, look, resolvedLibrary);
     const query = SEARCH_TERMS[cue.kind] || `${cue.kind} documentary sound effect`;
+    if (options.approvedOwnedOnly && !owned) {
+      dropped.push({ beatId: row.beat.id, kind: cue.kind, startSec: round(row.startSec), reason: "no-approved-owned-kit-cue" });
+      return [];
+    }
     const output = owned ? libraryRow(cue, row.beat, owned, duckDb, total) : (options.allowProviderCandidates === false ? generatedRow(cue, row.beat, query, duckDb) : candidateRow(cue, row.beat, query, duckDb));
-    return { ...output, ...(row.shiftReason && row.shiftReason !== "gap-or-no-word" ? { timingNote: row.shiftReason } : {}) };
+    return [{ ...output, ...(row.shiftReason && row.shiftReason !== "gap-or-no-word" ? { timingNote: row.shiftReason } : {}) }];
   });
   cues.sort((a, b) => a.startSec - b.startSec || a.name.localeCompare(b.name));
   return {
@@ -268,6 +276,7 @@ export function autoPlaceSfx({ episode = "", beats = [], cuesByBeat = null, rend
     durationSec: round(total),
     policy: { minGapSec: Number(policy.minGapSec), maxPerMinute: maxPerMinuteFrom(look, options), narrationStressSec: Number(policy.narrationStressSec), narrationShiftSec: Number(policy.narrationShiftSec) },
     cues,
+    ...(dropped.length ? { dropped } : {}),
   };
 }
 
