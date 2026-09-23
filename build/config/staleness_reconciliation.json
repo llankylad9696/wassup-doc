@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "description": "Cause-scoped stale-stage reconciliation. Class a is deterministic/provider-free; class b may need paid provider work; class c needs human input.",
+  "default": {
+    "class": "c",
+    "action": "Inspect the current stage evidence and provide the missing human decision or approved repair scope.",
+    "rebuildSafe": false
+  },
+  "stages": {
+    "S02": {
+      "causes": [
+        {"id": "production-mode-binding", "match": ["journal binding", "production mode", "configured mode", "policy"], "class": "a", "rebuildSafe": true, "steps": [{"id": "mode", "kind": "deterministic-validator", "packageScript": "mode", "args": ["{productionMode}", "--episode", "EP###"]}]}
+      ]
+    },
+    "S03": {
+      "causes": [
+        {"id": "preflight-binding", "match": ["journal binding", "preflight", "mode chronology", "hash"], "class": "a", "rebuildSafe": true, "steps": [{"id": "preflight", "kind": "deterministic-validator", "packageScript": "preflight", "args": []}]}
+      ]
+    },
+    "S04": {"causes": [{"id": "intake-binding", "match": ["journal binding", "intake", "input binding", "artifact"], "class": "a", "rebuildSafe": true, "steps": [{"id": "prepare-episode", "kind": "deterministic-validator", "packageScript": "prepare:episode", "args": ["EP###"]}]}]},
+    "S06": {"causes": [{"id": "script-validator", "match": ["journal binding", "artifact", "validator", "stale"], "class": "a", "rebuildSafe": true, "steps": [{"id": "script-validate", "kind": "deterministic-validator", "packageScript": "script:validate", "args": ["EP###"]}]}]},
+    "S07": {"causes": [{"id": "briefing-validator", "match": ["journal binding", "artifact", "briefing", "stale"], "class": "a", "rebuildSafe": true, "steps": [{"id": "briefing", "kind": "deterministic-validator", "packageScript": "briefing", "args": []}]}]},
+    "S09": {"causes": [{"id": "media-plan-deterministic", "match": ["journal binding", "artifact", "media plan", "stale"], "class": "a", "rebuildSafe": true, "steps": [{"id": "author-media-plan", "kind": "deterministic-producer", "packageScript": "media:plan:author", "args": ["EP###"]}, {"id": "validate-media-plan", "kind": "deterministic-validator", "packageScript": "media:plan", "args": []}]}]},
+    "S10": {"causes": [{"id": "owned-library-inventory", "match": ["journal binding", "artifact", "library", "stale"], "class": "a", "rebuildSafe": true, "steps": [{"id": "inventory-owned-library", "kind": "deterministic-producer", "packageScript": "media:library", "args": []}]}]},
+    "S11": {"causes": [{"id": "owned-library-review", "match": ["journal binding", "artifact", "review", "stale"], "class": "a", "rebuildSafe": true, "steps": [{"id": "author-library-review", "kind": "deterministic-producer", "packageScript": "media:library:author-review", "args": ["EP###"]}, {"id": "verify-library-review", "kind": "deterministic-review-verifier", "packageScript": "media:library-review", "args": []}]}]},
+    "S12": {
+      "causes": [
+        {"id": "candidate-enrichment-binding", "match": ["outcome rebind", "downstream candidate enrichment", "candidate outcome", "consumed"], "class": "a", "rebuildSafe": true, "steps": [{"id": "candidate-enrichment-validate", "kind": "deterministic-validator", "packageScript": "media:shortlist", "args": []}]},
+        {"id": "candidate-source-refresh", "match": ["candidate", "provider", "preflight", "missing", "coverage", "stale"], "class": "b", "rebuildSafe": false, "action": "Re-run the bounded current-batch candidate acquisition only after the existing provider budget and transmission authorization are present.", "steps": [{"id": "refresh-candidate-preflight", "kind": "provider-preflight", "packageScript": "media:preflight:s12-refresh", "args": []}, {"id": "source-candidates", "kind": "remote-producer", "packageScript": "history:candidates", "args": []}]}
+      ]
+    },
+    "S13": {"causes": [{"id": "shortlist-deterministic", "match": ["journal binding", "shortlist", "artifact", "missing", "stale"], "class": "a", "rebuildSafe": true, "steps": [{"id": "produce-shortlist", "kind": "deterministic-producer", "packageScript": "media:shortlist", "args": []}]}]},
+    "S14": {"causes": [{"id": "review-artifact-materialization", "match": ["journal binding", "strip", "artifact", "missing", "stale"], "class": "b", "rebuildSafe": false, "action": "Re-run the exact current-batch review-artifact materialization with its existing provider/media authorization, or provide a new bounded authorization.", "steps": [{"id": "refresh-review-artifact-preflight", "kind": "provider-preflight", "packageScript": "media:preflight:s14-refresh", "args": []}, {"id": "materialize-review-artifacts", "kind": "remote-producer", "packageScript": "history:strips", "args": []}]}]},
+    "S15": {"causes": [{"id": "independent-review", "match": ["journal binding", "review", "selection", "attestation", "missing", "stale"], "class": "b", "rebuildSafe": false, "action": "Provide the current bounded independent-review budget/authorization, or complete the required human review decision before retrying S15.", "steps": [{"id": "review", "kind": "independent-review-draft", "packageScript": "media:review:llm", "args": ["--all", "--episode", "EP###"]}, {"id": "verify-review", "kind": "deterministic-review-verifier", "packageScript": "history:review", "args": []}]}] },
+    "S16": {"causes": [{"id": "selection-application", "match": ["journal binding", "manifest", "artifact", "stale"], "class": "a", "rebuildSafe": true, "steps": [{"id": "apply-selections", "kind": "deterministic-producer", "packageScript": "history:apply", "args": []}]}]},
+    "S18": {"causes": [{"id": "media-census-validator", "match": ["journal binding", "census", "artifact", "missing", "stale"], "class": "a", "rebuildSafe": true, "steps": [{"id": "media-census", "kind": "deterministic-validator", "packageScript": "media:census", "args": []}]}]},
+    "S22": {"causes": [{"id": "aggregate-bridge-validator", "match": ["journal binding", "bridge", "geometry", "render input", "artifact", "stale"], "class": "a", "rebuildSafe": true, "steps": [{"id": "storyboard-bridge", "kind": "deterministic-validator", "packageScript": "storyboard:bridge", "args": []}]}]},
+    "S24": {"causes": [{"id": "structural-audit", "match": ["journal binding", "audit", "slice", "artifact", "stale"], "class": "a", "rebuildSafe": true, "steps": [{"id": "audit", "kind": "deterministic-validator", "packageScript": "audit", "args": ["videos/EP###/chapters"]}]}]},
+    "S26": {"causes": [{"id": "run-summary-routing", "match": ["journal binding", "route", "summary", "artifact", "stale"], "class": "a", "rebuildSafe": true, "steps": [{"id": "run-summary-route", "kind": "deterministic-validator", "packageScript": "run-summary:route", "args": []}]}]},
+    "S28": {"causes": [{"id": "delivery-verification", "match": ["journal binding", "delivery", "final", "artifact", "stale"], "class": "a", "rebuildSafe": true, "steps": [{"id": "delivery-verify", "kind": "deterministic-validator", "packageScript": "delivery:verify", "args": ["EP###"]}]}]},
+    "S29": {"causes": [{"id": "delivery-finalization", "match": ["journal binding", "delivery", "completion", "artifact", "stale"], "class": "a", "rebuildSafe": true, "steps": [{"id": "delivery-finalize", "kind": "deterministic-validator", "packageScript": "delivery:finalize", "args": ["EP###"]}]}]},
+    "S30": {"causes": [{"id": "project-close", "match": ["journal binding", "close", "artifact", "stale"], "class": "a", "rebuildSafe": true, "steps": [{"id": "project-close", "kind": "deterministic-validator", "packageScript": "project:close", "args": ["EP###"]}]}]}
+  }
+}

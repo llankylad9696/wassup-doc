@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import {isDeepStrictEqual} from "node:util";
-import {renderStageStatus} from "./stage_journal.mjs";
+import {hashPath, readStageJournal, recordAutoReconciled, renderStageStatus} from "./stage_journal.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import {safeName} from "./files.mjs";
@@ -97,6 +97,96 @@ export const readJson = (file) => {
 const json = readJson;
 const sha = (file) =>
   crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+
+const STALENESS_CONFIG_RELATIVE = "build/config/staleness_reconciliation.json";
+const DETERMINISTIC_STALENESS_KINDS = new Set([
+  "deterministic-producer",
+  "deterministic-validator",
+  "deterministic-review-verifier",
+]);
+
+// The config is intentionally optional for isolated legacy fixtures. Production roots carry the
+// file; a missing fixture copy leaves the pre-existing recovery path untouched rather than
+// silently converting every synthetic stale row into a human stop.
+export function loadStalenessReconciliation(root=process.cwd()) {
+  const file = path.join(root, STALENESS_CONFIG_RELATIVE);
+  if (!fs.existsSync(file)) return null;
+  try {
+    const config = readJson(file);
+    if (!config || config.schemaVersion !== 1 || !config.default || typeof config.stages !== "object")
+      return {schemaVersion: 1, invalid: true, default: {class: "c", action: `Repair malformed ${STALENESS_CONFIG_RELATIVE} before resuming.`}, stages: {}};
+    return config;
+  } catch {
+    return {schemaVersion: 1, invalid: true, default: {class: "c", action: `Repair malformed ${STALENESS_CONFIG_RELATIVE} before resuming.`}, stages: {}};
+  }
+}
+
+const staleText = value => String(value || "").trim().toLowerCase();
+
+/** Classify one resolver stale row from the single production config table. */
+export function classifyStaleStage(stage, config) {
+  if (!stage || stage.state !== "COMPLETED_STALE" || !config) return null;
+  const stageConfig = config.stages?.[stage.id] || {};
+  const explicit = String(stage.staleCause || stage.staleRecovery?.cause || "").trim();
+  const reason = staleText(stage.reason);
+  const causes = Array.isArray(stageConfig.causes) ? stageConfig.causes : [];
+  const selected = causes.find(candidate => {
+    if (!candidate || typeof candidate !== "object") return false;
+    if (explicit && (candidate.id === explicit || candidate.cause === explicit)) return true;
+    const matches = Array.isArray(candidate.match) ? candidate.match : [];
+    return matches.some(token => reason.includes(staleText(token)));
+  }) || config.default;
+  return {
+    id: String(selected.id || (selected === config.default ? "unclassified-stale" : "stale")),
+    class: String(selected.class || "c").toLowerCase(),
+    rebuildSafe: selected.rebuildSafe === true,
+    action: String(selected.action || config.default.action || "Inspect the current stale evidence and provide the required action."),
+    steps: Array.isArray(selected.steps) ? selected.steps.map(step => ({...step})) : [],
+    reason: stage.reason || "completed stage evidence is stale",
+  };
+}
+
+const hashBoundEvidence = (root, stage, episode) => {
+  const output = {};
+  for (const declared of Array.isArray(stage?.evidence) ? stage.evidence : []) {
+    const relative = String(declared).replaceAll("EP###", episode).replaceAll("\\", "/");
+    const file = path.resolve(root, relative);
+    const base = path.resolve(root);
+    if (file !== base && !file.startsWith(`${base}${path.sep}`)) {
+      output[relative] = null;
+      continue;
+    }
+    try { output[relative] = fs.existsSync(file) ? hashPath(file) : null; }
+    catch { output[relative] = null; }
+  }
+  return output;
+};
+
+const hasRemainingBudget = value => {
+  if (value === true) return true;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  if (value.authorized === false || value.approved === false || value.enabled === false) return false;
+  if (value.authorized === true || value.approved === true || value.status === "authorized" || value.status === "approved") {
+    const remaining = [value.remaining, value.remainingCalls, value.remainingUsd, value.remainingBudget, value.callsRemaining]
+      .map(Number).find(number => Number.isFinite(number));
+    return remaining === undefined || remaining > 0;
+  }
+  return false;
+};
+
+export function staleProviderAuthorization(job, stage) {
+  const state = job?.state || {};
+  const id = String(stage?.id || "");
+  const sources = [
+    stage?.staleReconciliationAuthorization,
+    job?.staleReconciliation?.authorizations?.[id],
+    state.staleReconciliation?.authorizations?.[id],
+    state.providerAuthorizations?.[id],
+    state.providerBudget?.[id],
+    state.providerCostQuota?.[id],
+  ];
+  return sources.some(hasRemainingBudget);
+}
 const canonicalJsonValue = input => {
   if (Array.isArray(input)) return input.map(canonicalJsonValue);
   if (input && typeof input === "object") return Object.fromEntries(Object.keys(input).sort().map(key => [key, canonicalJsonValue(input[key])]));
@@ -5748,6 +5838,164 @@ export class AutopilotSupervisor {
     });
     return {ok: false, reason: "cursor-refresh-before-terminal-recovery", ...refreshed};
   }
+
+  staleReconciliationAlreadyUsed({episode, stage, cause, job} = {}) {
+    const priorAttempt = job?.state?.staleReconciliation;
+    if (priorAttempt?.stage === stage && priorAttempt?.cause === cause && ["attempted", "completed"].includes(priorAttempt.status)) return true;
+    try {
+      const journal = readStageJournal(this.root);
+      return (journal.history || []).some(event =>
+        event?.event === "auto-reconciled" &&
+        String(event.episode || "").toUpperCase() === String(episode || "").toUpperCase() &&
+        event.reconciledStage === stage &&
+        event.cause === cause
+      );
+    } catch {
+      // A malformed journal is already a fail-closed recovery condition. Do not risk a second
+      // producer attempt when the history cannot be reconciled.
+      return true;
+    }
+  }
+
+  staleReconciliationStop({dir, job, stage, classification, cause, costClass, action, reason} = {}) {
+    const message = `${reason || "completed stage is stale"}; action: ${action || "inspect current evidence"}`;
+    this.persist(dir, job, {
+      status: "repair-required",
+      staleReconciliation: {
+        status: "stopped",
+        stage: stage?.id || null,
+        cause: cause || "unclassified-stale",
+        costClass: costClass || "c",
+        action: action || null,
+        reason: reason || null,
+        recordedAt: this.timestamp(),
+      },
+      failure: {
+        classification: classification || "stale-reconciliation-required",
+        stage: stage?.id || null,
+        cause: cause || "unclassified-stale",
+        costClass: costClass || "c",
+        message,
+        action: action || null,
+        recordedAt: this.timestamp(),
+      },
+    });
+    return {
+      status: "repair-required",
+      stage: stage?.id || null,
+      reason: "stale-reconciliation-stop",
+      classification: classification || "stale-reconciliation-required",
+      cause: cause || "unclassified-stale",
+      costClass: costClass || "c",
+      action: action || null,
+    };
+  }
+
+  reconcileStaleBoundary({dir, job, before, policy} = {}) {
+    if (before?.state !== "COMPLETED_STALE") return null;
+    const config = loadStalenessReconciliation(this.root);
+    if (!config) return null;
+    const cause = classifyStaleStage(before, config);
+    if (!cause) return null;
+    const stop = (classification, action = cause.action, reason = cause.reason) => ({
+      handled: true,
+      stop: this.staleReconciliationStop({dir, job, stage: before, classification, cause: cause.id, costClass: cause.class, action, reason}),
+    });
+
+    if (this.staleReconciliationAlreadyUsed({episode: job.episode, stage: before.id, cause: cause.id, job}))
+      return stop("stale-reconciliation-repeat", "Inspect the newly changed evidence and issue a new bounded repair decision before retrying.", `stale cause ${cause.id} was already auto-reconciled once for ${before.id}`);
+    if (cause.class === "c")
+      return stop("stale-reconciliation-human-input", cause.action, cause.reason);
+    if (!["a", "b"].includes(cause.class))
+      return stop("stale-reconciliation-unknown-class", "Correct the staleness class table before resuming this stage.", `unknown staleness cost class ${cause.class}`);
+    if (cause.class === "b" && !staleProviderAuthorization(job, before))
+      return stop("stale-reconciliation-provider-budget", cause.action, `${before.id} stale cause ${cause.id} requires paid/provider work but no existing budget or authorization covers it`);
+    if (cause.class === "a" && cause.rebuildSafe !== true)
+      return stop("stale-reconciliation-unsafe-rebuild", "Approve a deterministic rebuild-safe producer in the staleness class table before retrying.", `${before.id} cause ${cause.id} is class a but rebuildSafe is disabled`);
+    const steps = cause.steps || [];
+    if (!steps.length)
+      return stop("stale-reconciliation-no-producer", cause.action, `${before.id} cause ${cause.id} declares no producer steps`);
+    if (cause.class === "a" && steps.some(step => !DETERMINISTIC_STALENESS_KINDS.has(String(step?.kind || ""))))
+      return stop("stale-reconciliation-unsafe-step", "Correct the class table so class-a reconciliation contains deterministic/provider-free steps only.", `${before.id} cause ${cause.id} contains a non-deterministic step`);
+    if (typeof this.executor.runPackage !== "function")
+      return stop("stale-reconciliation-executor-unavailable", "Use an executor that exposes the declared stage producer package route.", `${before.id} stale producer executor is unavailable`);
+
+    // Seal the one-shot attempt before invoking any producer. If a child exits after consuming
+    // budget but before it can publish a completion event, the next supervisor poll sees this
+    // durable attempt marker and stops instead of buying the same stale cause again.
+    this.persist(dir, job, {
+      staleReconciliation: {
+        status: "attempted",
+        stage: before.id,
+        cause: cause.id,
+        costClass: cause.class,
+        reason: before.reason,
+        attemptedAt: this.timestamp(),
+      },
+    });
+    const beforeHashes = hashBoundEvidence(this.root, before, job.episode), executed = [];
+    for (const declaredStep of steps) {
+      const step = {...declaredStep};
+      if (!step.packageScript) return stop("stale-reconciliation-no-producer", cause.action, `${before.id} stale step ${step.id || "unknown"} has no packageScript`);
+      const args = (Array.isArray(step.args) ? step.args : []).map(value => String(value)
+        .replaceAll("EP###", String(job.episode || ""))
+        .replaceAll("{episode}", String(job.episode || ""))
+        .replaceAll("{productionMode}", String(policy?.productionMode || "")));
+      const result = this.executor.runPackage({root: this.root, episode: job.episode, stage: before, step, script: step.packageScript, args, env: {}});
+      executed.push({id: step.id || step.packageScript, kind: step.kind || null, packageScript: step.packageScript, args, ok: result?.ok === true});
+      if (!result?.ok) {
+        return {
+          handled: true,
+          result: {
+            ok: false,
+            classification: result?.classification || "stale-reconciliation-execution-failed",
+            error: result?.error || `${before.id} stale reconciliation producer failed`,
+            stage: before.id,
+            staleReconciliation: {stage: before.id, cause: cause.id, costClass: cause.class, steps: executed},
+            ...(result || {}),
+          },
+        };
+      }
+    }
+    const afterHashes = hashBoundEvidence(this.root, before, job.episode);
+    try {
+      recordAutoReconciled(this.root, {
+        episode: job.episode,
+        reconciledStage: before.id,
+        cause: cause.id,
+        costClass: cause.class,
+        reason: before.reason,
+        beforeHashes,
+        afterHashes,
+        steps: executed,
+        supervisorRunId: this.instanceId,
+        details: {rebuildSafe: cause.rebuildSafe === true, policy: STALENESS_CONFIG_RELATIVE},
+      });
+    } catch (error) {
+      return stop("stale-reconciliation-journal-failed", "Repair the stage journal before retrying; producer output is not trusted without a reconciliation record.", `auto-reconciled journal event could not be recorded: ${error.message}`);
+    }
+    this.persist(dir, job, {
+      staleReconciliation: {
+        status: "completed",
+        stage: before.id,
+        cause: cause.id,
+        costClass: cause.class,
+        reason: before.reason,
+        beforeHashes,
+        afterHashes,
+        completedAt: this.timestamp(),
+      },
+    });
+    return {
+      handled: true,
+      result: {
+        ok: true,
+        progressed: true,
+        autoReconciled: true,
+        staleReconciliation: {stage: before.id, cause: cause.id, costClass: cause.class, beforeHashes, afterHashes, steps: executed},
+      },
+    };
+  }
   normalizeFailedStageOnDisk(dir, job) {
     if (job?.state?.status !== "failed-nonretryable") return job;
     let cursor = null;
@@ -10537,10 +10785,14 @@ export class AutopilotSupervisor {
           return {status: "deferred-transmission-authorization", stage: "S15", reason: "transmission-authorization-required", workerCalls: 0, authorizedProviders: transmission.authorizedProviders};
         }
       }
+      const staleReconciliation = this.reconcileStaleBoundary({dir, job, before, policy});
+      if (staleReconciliation?.stop) return staleReconciliation.stop;
       const staleRecovery = before.state === "COMPLETED_STALE" ? before.staleRecovery : null,
         staleEvidenceReady = staleRecovery?.requiresExistingEvidence === true && (before.evidence || []).every(relative =>
           fs.existsSync(path.join(this.root,String(relative).replaceAll("EP###",job.episode))));
-      if (staleRecovery?.packageScript && staleEvidenceReady) {
+      if (staleReconciliation?.result) {
+        result = staleReconciliation.result;
+      } else if (staleRecovery?.packageScript && staleEvidenceReady) {
         const staleStep={id:`${before.id}-stale-recovery`,kind:staleRecovery.kind || "deterministic-validator",packageScript:staleRecovery.packageScript,args:staleRecovery.args || []},
           args=staleStep.args.map(value=>String(value).replaceAll("EP###",job.episode)),
           validation=this.executor.runPackage({root:this.root,episode:job.episode,stage:before,step:staleStep,script:staleStep.packageScript,args,env:{}});

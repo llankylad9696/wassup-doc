@@ -72,6 +72,11 @@ function initial(root) {
 }
 
 const terminalEvents=new Set(["completed","failed","interrupted","parked","superseded"]);
+
+// Auto-reconciliation is diagnostic/control-plane history, not a producer completion.  Keep its
+// stage identity outside the canonical journal-name aliases so recovery_resolver cannot mistake
+// the event for a newer completed/failed producer record.
+export const AUTO_RECONCILE_STAGE = "__AUTO_RECONCILE__";
 function indexTerminal(journal,event) {
   if (!terminalEvents.has(event?.event) || !event?.stage) return;
   const episode=String(event.episode || "__GLOBAL__").toUpperCase();
@@ -175,6 +180,48 @@ function mutate(root,fn) {
     renderStatus(root,journal);
     return journal;
   } finally { try { fs.closeSync(fd); } catch {} fs.rmSync(lock,{force:true}); }
+}
+
+/**
+ * Record one bounded stale-stage reconciliation without rebinding a producer completion.
+ * `beforeHashes` and `afterHashes` are supplied by the supervisor from the stage's declared
+ * evidence.  The event deliberately uses AUTO_RECONCILE_STAGE; consumers can inspect
+ * `reconciledStage` while the canonical resolver continues to use only producer journal names.
+ */
+export function recordAutoReconciled(root=process.cwd(), {
+  episode="",
+  reconciledStage,
+  cause,
+  costClass,
+  reason="",
+  beforeHashes={},
+  afterHashes={},
+  steps=[],
+  runId=null,
+  supervisorRunId=null,
+  details={}
+}={}) {
+  if (!reconciledStage || !cause) throw new Error("auto-reconciled event requires stage and cause");
+  return mutate(root, journal => {
+    const event = {
+      event: "auto-reconciled",
+      stage: AUTO_RECONCILE_STAGE,
+      reconciledStage: String(reconciledStage),
+      cause: String(cause),
+      costClass: String(costClass || "unknown"),
+      reason: String(reason || ""),
+      episode: episodeFrom(root, episode) || String(episode || "").toUpperCase() || null,
+      runId: runId || null,
+      supervisorRunId: supervisorRunId || null,
+      beforeHashes: {...beforeHashes},
+      afterHashes: {...afterHashes},
+      steps: Array.isArray(steps) ? steps.map(step => ({...step})) : [],
+      details: details && typeof details === "object" ? {...details} : {},
+      updatedAt: now(),
+    };
+    journal.history.push(event);
+    return journal;
+  });
 }
 
 export function beginStage(stage,{root=process.cwd(),episode="",next="",command=process.argv.slice(1),details={}}={}) {
