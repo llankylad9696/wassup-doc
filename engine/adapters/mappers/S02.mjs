@@ -39,9 +39,21 @@ export function mapInput(ctx) {
   if (policy.productionMode !== mode.mode) {
     throw new EvidenceError("evidence_inconsistent", [`${POLICY} productionMode does not match ${MODE} mode`]);
   }
-  const channel = channelName(ctx.readText(CHANNEL));
-  const profile = dominantProfile(ctx.readJson(PROFILE));
+  let channel = mode.channel;
+  let profile = mode.profile;
+  const derived = {};
+  if (mode.channel !== undefined && (typeof mode.channel !== "string" || !mode.channel.trim())) {
+    throw new EvidenceError("contract_producer_mismatch", [`${MODE} channel must be a non-empty resolved identity`]);
+  }
+  if (mode.profile !== undefined && (typeof mode.profile !== "string" || !mode.profile.trim())) {
+    throw new EvidenceError("contract_producer_mismatch", [`${MODE} profile must be a non-empty resolved identity`]);
+  }
+  if (channel === undefined) { channel = channelName(ctx.readText(CHANNEL)); derived.channel = CHANNEL; }
+  if (profile === undefined) { profile = dominantProfile(ctx.readJson(PROFILE)); derived.profile = PROFILE; }
   const input = { resume: prior(ctx, "S01"), channel, profile };
+  if (derived.channel) input.channelDerivedFrom = derived.channel;
+  if (derived.profile) input.profileDerivedFrom = derived.profile;
+  if (Object.keys(derived).length > 0) input.derivedFrom = { ...derived };
   if (Object.hasOwn(mode, "reapprovalRequired")) input.reapprovalRequired = mode.reapprovalRequired;
   return input;
 }

@@ -18,9 +18,10 @@ import {assertNoActiveBuildDelegation} from "./lib/build_delegation.mjs";
 import {probeHostCapabilities} from "./lib/host_capabilities.mjs";
 
 const ROOT = process.cwd();
-verifyGateIntegrity("preflight.mjs");
 const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok, detail }); return ok; };
+verifyGateIntegrity("preflight.mjs");
+check("gate integrity", true, "verifyGateIntegrity passed");
 const finalProduction = process.argv.includes("--final");
 if (finalProduction) {
   try { assertNoActiveBuildDelegation(ROOT, "final production preflight"); check("build delegation revoked before final production", true, "no temporary build authority remains active"); }
@@ -316,9 +317,26 @@ for (const r of results) { if (!r.ok) fail++; console.log(`${r.ok ? "✔" : "✘
 // exit code. Keep categories deliberately small and operationally distinct.
 const failedChecks=results.filter(r=>!r.ok);
 const failureClassification=failedChecks.some(r=>/resolvable|provider suite reachable|authentication|credential|api key/i.test(`${r.name} ${r.detail}`))?"credential-blocked":failedChecks.some(r=>/skill|pinned\+installed|doctor|required provider contract|suite parity|node >=|ffmpeg|font|missing|freshness|capabilities/i.test(`${r.name} ${r.detail}`))?"maintenance-required":"episode-repairable";
+const checkGroups = {
+  capabilities: /capabilit|node >=|ffmpeg|doctor|skill|animate-text|font|chrome|memory|disk/i,
+  dependencies: /maintenance|yt-dlp|hyperframes|^build\/|^assets\/|library|suite parity|provider registry\/contracts/i,
+  credentials: /resolvable|credential|api key|\.env/i,
+  gates: /gate|contrast|geometry|delegation/i,
+  storage: /writable|lockable|storage|library/i,
+  providers: /provider|media provider|llm/i,
+};
+const preflightChecks = Object.fromEntries(Object.entries(checkGroups).map(([category, matcher]) => {
+  const sourceChecks = results.filter(({ name }) => matcher.test(name));
+  const checks = sourceChecks.map(({ name, ok, detail }) => ({ name, status: ok ? "pass" : "fail", detail }));
+  const status = sourceChecks.length > 0 && sourceChecks.every(({ ok }) => ok) ? "pass" : "fail";
+  const detail = sourceChecks.length > 0
+    ? sourceChecks.map(({ name, ok, detail: value }) => name + ": " + (ok ? "pass" : "fail") + (value ? " (" + value + ")" : "")).join("; ")
+    : "no producer preflight result mapped to this required category";
+  return [category, { status, detail, checks }];
+}));
 let modeEvidence=null;
 try { modeEvidence=JSON.parse(fs.readFileSync(path.join(ROOT,"build","production_mode.json"),"utf8")); } catch {}
-const preflightResult={schemaVersion:2,status:fail?"FAIL":"PASS",classification:fail?failureClassification:null,failedChecks:failedChecks.map(({name,detail})=>({name,detail})),checkedAt:new Date().toISOString(),...(modeEvidence?.episode?{episode:modeEvidence.episode,productionMode:modeEvidence.mode}:{} )};
+const preflightResult={schemaVersion:2,status:fail?"FAIL":"PASS",classification:fail?failureClassification:null,failedChecks:failedChecks.map(({name,detail})=>({name,detail})),checks:preflightChecks,checkedAt:new Date().toISOString(),...(modeEvidence?.episode?{episode:modeEvidence.episode,productionMode:modeEvidence.mode}:{} )};
 try { fs.writeFileSync(path.join(ROOT, "build", "preflight_result.json"), `${JSON.stringify(preflightResult, null, 2)}\n`); } catch {}
 console.log(fail ? `\n✘ PREFLIGHT FAILED (${fail}) — fix before ANY episode work; first-choice config is mandatory (master §14).`
                  : "\n✔ PREFLIGHT PASS — first-choice configuration confirmed; proceed.");

@@ -43,16 +43,24 @@ export function mapInput(ctx) {
   }
 
   const checks = {};
-  if (result.status === "PASS") {
+  if (result.checks && typeof result.checks === "object" && !Array.isArray(result.checks)) {
+    for (const name of REQUIRED) {
+      const observation = result.checks[name];
+      if (!observation || typeof observation !== "object" || !["pass", "fail", "defer"].includes(String(observation.status).toLowerCase())) {
+        throw new EvidenceError("contract_producer_mismatch", [`${RESULT} checks.${name} must contain a real pass/fail/defer status`]);
+      }
+      checks[name] = { status: String(observation.status).toLowerCase(), detail: String(observation.detail ?? "producer preflight check") };
+    }
+  } else if (result.status === "PASS") {
     const detail = `producer preflight PASS${Number.isFinite(result.checks) ? ` (${result.checks} checks)` : ""}`;
-    for (const name of REQUIRED) checks[name] = { status: "pass", detail };
+    for (const name of REQUIRED) checks[name] = { status: "pass", detail, derivedFrom: "preflight_result.status" };
   } else {
     const failed = Array.isArray(result.failedChecks) ? result.failedChecks.map((entry) => String(entry?.name ?? entry)) : [];
     const unresolved = REQUIRED.filter((name) => !failed.includes(name));
     if (unresolved.length > 0) {
       throw new EvidenceError("evidence_contract_mismatch", [`${RESULT} FAIL does not expose per-check outcomes for: ${unresolved.join(", ")}`]);
     }
-    for (const name of REQUIRED) checks[name] = { status: "fail", detail: "producer preflight reported this required check failed" };
+    for (const name of REQUIRED) checks[name] = { status: "fail", detail: "producer preflight reported this required check failed", derivedFrom: "preflight_result.failedChecks" };
   }
   return { mode: prior(ctx, "S02"), checks };
 }

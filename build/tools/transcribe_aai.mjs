@@ -11,6 +11,7 @@ import { spawnSync } from "node:child_process";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {episodeFrom} from "./lib/stage_journal.mjs";
 import {normalizeAssemblyAiLanguage} from "./lib/assemblyai_language.mjs";
+import {probeDurationMs} from "./lib/media_duration.mjs";
 verifyGateIntegrity("transcribe_aai.mjs");
 
 const ROOT = process.cwd();
@@ -41,6 +42,9 @@ for (let i = 0; i < argv.length; i++) {
 const flag = (name, dflt = null) => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : dflt; };
 if (!audioPath) { console.error("usage: npm run transcribe -- <audio.mp3> [--language de] [--output_dir dir]"); process.exit(2); }
 if (!fs.existsSync(audioPath)) { console.error(`✘ audio file not found: ${audioPath}`); process.exit(2); }
+let audioDurationMs;
+try { audioDurationMs = probeDurationMs(audioPath); }
+catch (error) { console.error(`✘ could not determine real audio duration for ${audioPath}: ${error.message}`); process.exit(1); }
 const language = flag("language");
 let providerLanguage;
 try {
@@ -191,7 +195,7 @@ const segments = toSegments(result.words || []);
 // PROVENANCE ATTESTATION (2026-07-12): the output shape is identical to transcribe_fast.py's
 // by design (drop-in contract, see header) — a file's shape can never prove which engine ran.
 // `engine` is the only reliable signal audit_all.mjs's PROVENANCE gate can check; never remove.
-const out = { text: result.text || "", segments, language: result.language_code || providerLanguage, engine: "assemblyai-v2", transcribed_at: new Date().toISOString() };
+const out = { text: result.text || "", segments, language: result.language_code || providerLanguage, engine: "assemblyai-v2", audioDurationMs, providerTranscriptId: result.id || id, transcribed_at: new Date().toISOString() };
 // Naming-contract fix (2026-07-11): gen.mjs/audit_all.mjs/audit_gloss.mjs all hardcode
 // videos/EpXXX/build/transcript/audio.json as the read path, regardless of the source audio
 // file's own name (TH_Converted.mp3 per master §2 step 2). Writing only "<inputbasename>.json"

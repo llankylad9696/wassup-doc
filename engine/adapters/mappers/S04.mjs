@@ -1,10 +1,8 @@
-import { EvidenceError, secToMs } from "../evidence_context.mjs";
+import { EvidenceError } from "../evidence_context.mjs";
 
 const INTAKE = "build/intake/EP###.json";
 const BINDING = "build/intake/current_input_binding.json";
-const TRANSCRIPT = "videos/EP###/build/transcript/audio.json";
 const SCRIPT = "scripts/EP###/script.md";
-const CHANNEL = "production/CHANNEL_PROFILE.md";
 const PROFILE = "build/intelligence/channel_profile.json";
 
 function prior(ctx, stageId) {
@@ -12,12 +10,6 @@ function prior(ctx, stageId) {
   if (!value || typeof value !== "object") throw new EvidenceError("prior_stage_missing", [`ctx.prior.${stageId} is required for S04`]);
   if (value.status !== "succeeded") throw new EvidenceError("prior_stage_blocked", [`ctx.prior.${stageId} has status ${value.status ?? "missing"}`]);
   return value;
-}
-
-function channelName(text) {
-  const match = text.match(/^[-*]\s*Name:\s*(.+?)\s*$/m);
-  if (!match) throw new EvidenceError("evidence_malformed", [`${CHANNEL} has no channel Name`]);
-  return match[1];
 }
 
 function dominantProfile(profile) {
@@ -37,24 +29,27 @@ export function mapInput(ctx) {
     throw new EvidenceError("evidence_inconsistent", [`${INTAKE} hashes do not match ${BINDING}`]);
   }
 
-  const transcript = ctx.readJson(TRANSCRIPT);
-  if (!Array.isArray(transcript.segments) || transcript.segments.length === 0) {
-    throw new EvidenceError("evidence_malformed", [`${TRANSCRIPT} segments must be a non-empty array to bind audio duration`]);
+  const durationMs = intake.inputs?.audio?.durationMs;
+  if (!Number.isFinite(durationMs) || durationMs <= 0) {
+    throw new EvidenceError("contract_producer_mismatch", [`${INTAKE} inputs.audio.durationMs must be a positive ffprobe duration`]);
   }
-  const last = transcript.segments.at(-1);
-  if (!Number.isFinite(last.end) || last.end <= 0) throw new EvidenceError("evidence_malformed", [`${TRANSCRIPT} last segment end must be positive`]);
+  const rights = intake.rights;
+  if (!rights || rights.script?.basis !== "operator-supplied-input" || rights.narration?.basis !== "operator-supplied-input") {
+    throw new EvidenceError("contract_producer_mismatch", [`${INTAKE} rights.script.basis and rights.narration.basis must be operator-supplied-input`]);
+  }
+  const mappedRights = {
+    ...rights,
+    audio: { ...(rights.audio ?? {}), status: binding.status, source: binding.audio.source },
+    script: { ...rights.script, status: binding.status, source: binding.script.source }
+  };
   const scriptText = ctx.readText(SCRIPT);
   if (!scriptText.trim()) throw new EvidenceError("evidence_malformed", [`${SCRIPT} must not be empty`]);
-  const rights = {
-    audio: { status: binding.status, source: binding.audio.source },
-    script: { status: binding.status, source: binding.script.source }
-  };
   return {
     preflight: prior(ctx, "S03"),
     channel: intake.channel,
     profile: dominantProfile(ctx.readJson(PROFILE)),
-    audio: { sha256: binding.audio.sha256, durationMs: secToMs(last.end) },
+    audio: { sha256: binding.audio.sha256, durationMs },
     script: { text: scriptText, sha256: binding.script.sha256 },
-    rights
+    rights: mappedRights
   };
 }

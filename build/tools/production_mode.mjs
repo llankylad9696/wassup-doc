@@ -24,6 +24,28 @@ const MODES = ["claude-only", "codex-only", "claude+codex"];
 const mode = argv.find(a => MODES.includes(a));
 const episode = (get("--episode", "") || "").toUpperCase();
 const P = path.join(ROOT, "build", "production_mode.json");
+const CHANNEL_PROFILE = path.join(ROOT, "production", "CHANNEL_PROFILE.md");
+const PROFILE = path.join(ROOT, "build", "intelligence", "channel_profile.json");
+
+function resolvedChannel() {
+  if (!fs.existsSync(CHANNEL_PROFILE)) throw new Error(`resolved channel config is missing: ${path.relative(ROOT, CHANNEL_PROFILE)}`);
+  const text = fs.readFileSync(CHANNEL_PROFILE, "utf8");
+  const match = text.match(/^[-*]\s*Name:\s*(.+?)\s*$/m);
+  if (!match) throw new Error(`${path.relative(ROOT, CHANNEL_PROFILE)} has no channel Name`);
+  return match[1].trim();
+}
+
+function resolvedProfile() {
+  if (!fs.existsSync(PROFILE)) throw new Error(`resolved profile config is missing: ${path.relative(ROOT, PROFILE)}`);
+  let profile;
+  try { profile = JSON.parse(fs.readFileSync(PROFILE, "utf8")); }
+  catch (error) { throw new Error(`${path.relative(ROOT, PROFILE)} is unreadable: ${error.message}`); }
+  const entries = Object.entries(profile.profile_mix ?? {})
+    .filter(([, weight]) => Number.isFinite(weight) && weight > 0)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  if (!entries.length) throw new Error(`${path.relative(ROOT, PROFILE)} profile_mix has no positive profile`);
+  return entries[0][0];
+}
 
 // GATE RE-APPROVAL: the only path that re-pins the baseline after a protected gate-code change.
 // User-terminal authority remains valid. During an explicitly delegated development build the
@@ -86,7 +108,16 @@ if (!mode) { console.error(`usage: production_mode.mjs <${MODES.join("|")}> --ep
 if (!/^EP\d{3}$/.test(episode)) { console.error(`--episode EPxxx required (got "${episode}")`); process.exit(2); }
 
 const prior = fs.existsSync(P) ? JSON.parse(fs.readFileSync(P, "utf8")) : null;
-const doc = { mode, episode, declaredAt: new Date().toISOString(), agent: process.env.PRODUCTION_AGENT || "claude" };
+let channel;
+let profile;
+try {
+  channel = resolvedChannel();
+  profile = resolvedProfile();
+} catch (error) {
+  console.error(`REFUSED: could not resolve channel/profile identity: ${error.message}`);
+  process.exit(1);
+}
+const doc = { mode, episode, channel, profile, declaredAt: new Date().toISOString(), agent: process.env.PRODUCTION_AGENT || "claude" };
 
 if (prior && prior.episode === episode && prior.mode !== mode) {
   if (!argv.includes("--switch")) {
@@ -104,7 +135,7 @@ if (prior && prior.episode === episode && prior.mode !== mode) {
   doc.switchedAt = doc.declaredAt;
   doc.originalDeclaredAt = prior.originalDeclaredAt || prior.declaredAt;
 }
-if (prior && prior.episode === episode && prior.mode === mode) {
+if (prior && prior.episode === episode && prior.mode === mode && typeof prior.channel === "string" && prior.channel.trim() && typeof prior.profile === "string" && prior.profile.trim()) {
   verifyGateIntegrityForMode();
   console.log(`mode already "${mode}" for ${episode} — unchanged (declaredAt ${prior.declaredAt})`);
   process.exit(0);

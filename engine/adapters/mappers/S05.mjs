@@ -21,20 +21,42 @@ export function mapInput(ctx) {
     }
     return { startMs: secToMs(segment.start), endMs: secToMs(segment.end), text: segment.text };
   });
-  const durationMs = segments.at(-1).endMs;
-  if (durationMs <= 0) throw new EvidenceError("evidence_malformed", [`${TRANSCRIPT} does not contain a positive duration`]);
-  const audioSha = intake.currentInputBinding?.audio?.sha256;
+  const lastSegmentDurationMs = segments.at(-1).endMs;
+  if (lastSegmentDurationMs <= 0) throw new EvidenceError("evidence_malformed", [`${TRANSCRIPT} does not contain a positive duration`]);
+  if (source.audioDurationMs !== undefined && (!Number.isFinite(source.audioDurationMs) || source.audioDurationMs <= 0)) {
+    throw new EvidenceError("contract_producer_mismatch", [`${TRANSCRIPT} audioDurationMs must be a positive ffprobe duration when present`]);
+  }
+  const intakeDurationMs = intake.audio?.durationMs ?? intake.currentInputBinding?.audio?.durationMs;
+  if (intake.audio?.durationMs !== undefined && (!Number.isFinite(intake.audio.durationMs) || intake.audio.durationMs <= 0)) {
+    throw new EvidenceError("contract_producer_mismatch", ["ctx.prior.S04.audio.durationMs must be a positive ffprobe duration when present"]);
+  }
+  if (intake.audio?.durationMs === undefined && intake.currentInputBinding?.audio?.durationMs !== undefined && (!Number.isFinite(intake.currentInputBinding.audio.durationMs) || intake.currentInputBinding.audio.durationMs <= 0)) {
+    throw new EvidenceError("contract_producer_mismatch", ["ctx.prior.S04.currentInputBinding.audio.durationMs must be a positive ffprobe duration when present"]);
+  }
+  let durationMs;
+  let durationDerivedFrom;
+  if (Number.isFinite(source.audioDurationMs) && source.audioDurationMs > 0) durationMs = source.audioDurationMs;
+  else if (Number.isFinite(intakeDurationMs) && intakeDurationMs > 0) durationMs = intakeDurationMs;
+  else {
+    durationMs = lastSegmentDurationMs;
+    durationDerivedFrom = "transcript-last-segment";
+  }
+  const providerTranscriptId = source.providerTranscriptId ?? source.provider?.transcriptId ?? source.transcriptId;
+  if (providerTranscriptId !== undefined && providerTranscriptId !== null && (typeof providerTranscriptId !== "string" || !providerTranscriptId.trim())) {
+    throw new EvidenceError("contract_producer_mismatch", [`${TRANSCRIPT} provider transcript id must be a non-empty string when present`]);
+  }
+  const audioSha = intake.currentInputBinding?.audio?.sha256 ?? intake.audio?.sha256;
   if (typeof audioSha !== "string" || !/^[a-f0-9]{64}$/i.test(audioSha)) {
-    throw new EvidenceError("prior_stage_malformed", ["ctx.prior.S04.currentInputBinding.audio.sha256 must be a SHA-256 hash"]);
+    throw new EvidenceError("prior_stage_malformed", ["ctx.prior.S04 audio.sha256 must be a SHA-256 hash"]);
   }
   return {
     intake,
-    audio: { sha256: audioSha, durationMs },
+    audio: { sha256: audioSha, durationMs, ...(durationDerivedFrom ? { derivedFrom: durationDerivedFrom } : {}) },
     languageProfile: source.language ?? null,
     providerResult: {
       status: "succeeded",
       model: source.engine,
-      requestId: null,
+      requestId: providerTranscriptId?.trim() || null,
       transcript: { language: source.language ?? null, segments }
     }
   };

@@ -13,6 +13,8 @@ const ROOT = process.cwd();
 const CHANNEL_PROFILE = path.join(ROOT, "build", "intelligence", "channel_profile.json");
 const CHANNEL_PROFILE_TEMPLATE = path.join(ROOT, "build", "intelligence", "channel_profile.json.template");
 const CREATIVE_CONTRACT = path.join(ROOT, "build", "creative_contract.json");
+const CHANNEL_CONFIG = path.join(ROOT, "production", "CHANNEL_PROFILE.md");
+const FORMAT_DNA = path.join(ROOT, "production", "FORMAT_DNA.json");
 const list = (dir, exts = null, max = 60) => {
   const p = path.join(ROOT, dir);
   if (!fs.existsSync(p)) return [];
@@ -109,6 +111,23 @@ console.log(`  Foley: ${(resolvedCreativeContract.foley.densityPerMinute || []).
 console.log(`  CTA: ${resolvedCreativeContract.cta.end}`);
 console.log(`  geography: ${resolvedCreativeContract.geography.rule}`);
 
+let briefingPolicy;
+try {
+  const channelText = fs.readFileSync(CHANNEL_CONFIG, "utf8");
+  const channel = channelText.match(/^[-*]\s*Name:\s*(.+?)\s*$/m)?.[1]?.trim();
+  const profile = JSON.parse(fs.readFileSync(CHANNEL_PROFILE, "utf8"));
+  const format = JSON.parse(fs.readFileSync(FORMAT_DNA, "utf8"));
+  const audience = channelText.match(/^[-*]\s*Primary audience:\s*(.+?)\s*$/m)?.[1]?.trim() || profile.audience?.knowledge_level;
+  const formatName = format.referenceClass || profile.format;
+  if (typeof channel !== "string" || !channel.trim() || typeof audience !== "string" || !audience.trim() || typeof formatName !== "string" || !formatName.trim()) {
+    throw new Error("channel, audience and format are not all configured as non-empty strings");
+  }
+  briefingPolicy = { channel, audience, format: formatName, language: profile.audience?.language ?? null };
+} catch (error) {
+  console.error(`✘ BRIEFING REFUSED: could not resolve channel policy: ${error.message}`);
+  process.exit(1);
+}
+
 H("ASSET LIBRARIES (reuse before reacquisition)");
 for (const [dir, label] of [
   ["assets/history", "review evidence"], ["assets/library", "owned reusable media"], ["assets/cutouts", "verified cutouts"],
@@ -168,6 +187,7 @@ try {
       creativeContractSha256: resolvedCreativeContract.contractSha256,
       dominantStyleProfile: resolvedCreativeContract.profiles.dominant,
       profileMix: resolvedCreativeContract.profiles.mix,
+      policy: briefingPolicy,
     }, null, 2)}\n`);
 } catch (e) {
   console.error(`⚠ Could not write build/briefing_ack.json (${e.message}) — downstream evidence checks will not find the S07 stamp.`);
