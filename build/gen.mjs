@@ -8,6 +8,8 @@ import { resolveEpisodeMode, sliceBasename } from "./tools/lib/episode_mode.mjs"
 import { resolveTranscript, CANONICAL_BASENAME } from "./tools/lib/transcript_path.mjs";
 import { isTransparentImageArtifact, transparentArtifactCss } from "./tools/lib/image_artifacts.mjs";
 import { renderEvidenceCardHtml, validateEvidenceCardSpec } from "./tools/lib/evidence_card.mjs";
+import { resolveCreativeContract } from "./tools/lib/creative_director.mjs";
+import { resolveTreatment, treatmentMarkupAttributes } from "./tools/lib/treatment_registry.mjs";
 // TIMING GUARD runs (and if needed auto-snaps data.mjs to the transcript) BEFORE data.mjs is
 // loaded. data.mjs MUST be a dynamic import: Node parses a static import graph before executing
 // any module, which would capture the pre-snap file — the exact desync this guard exists to kill.
@@ -18,6 +20,14 @@ const { ITEMS, RECAP, SPECIAL, CHAPTERS, DURATION } =
 
 const __dir = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dir, "..");
+const CREATIVE_CONTRACT = resolveCreativeContract(ROOT);
+const LOOK = CREATIVE_CONTRACT.look;
+const CANVAS_WIDTH = LOOK.canvas.width;
+const CANVAS_HEIGHT = LOOK.canvas.height;
+const FONT_DISPLAY = LOOK.typography.display || "Space Grotesk";
+const FONT_BODY = LOOK.typography.body || "DM Sans";
+const FONT_MONO = LOOK.typography.mono || "Space Mono";
+const FONT_TITLE = LOOK.typography.title || FONT_DISPLAY;
 // The locked storyboard is not merely a review artifact.  It is the source of the
 // item visual schedule.  Loading it here means a compile-valid plan cannot silently
 // degrade into the old single-card + one-clip generator path.
@@ -97,7 +107,7 @@ if (!fs.existsSync(BACKDROP_FILE)) {
   process.exit(2);
 }
 const BACKDROPS = JSON.parse(fs.readFileSync(BACKDROP_FILE, "utf8"));
-const BRAND_TOKEN_HEX = {ink:"#0E1626", paper:"#FFFFFF", signal:"#FFC53D", muted:"#5B6472", danger:"#A13036", safe:"#227A50"};
+const BRAND_TOKEN_HEX = { ...LOOK.palette, ink: LOOK.palette.ink || LOOK.palette.brown || "#0E1626", paper: LOOK.palette.paper || LOOK.palette.cream || "#FFFFFF", signal: LOOK.palette.signal || LOOK.palette.butter || "#FFC53D", muted: LOOK.palette.muted || LOOK.palette.brownmid || "#5B6472", danger: LOOK.palette.danger || LOOK.palette.red || "#A13036", safe: LOOK.palette.safe || LOOK.palette.green || "#227A50" };
 const tok = (name, fallback = "#0E1626") => BRAND_TOKEN_HEX[name] || fallback;
 
 // BACKDROP SELECTION. Deterministic by construction -- a random pick would make the composition
@@ -165,7 +175,7 @@ function backdropLayer(name, {id, start, dur}) {
     // never seek past the loop's end.
     const headroom = Math.max(0, (spec.loopSec || 0) - dur - 0.5);
     const offset = headroom > 0 ? (Math.abs(Math.round(start * 7)) % Math.floor(headroom)) : 0;
-    return `<video id="${id}_bdvid" class="clip" src="${esc(spec.file)}" muted playsinline data-start="${start.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-media-offset="${offset.toFixed(3)}" style="position:absolute;left:0;top:0;width:1920px;height:1080px;object-fit:cover;"></video>${tint}${vignette}`;
+    return `<video id="${id}_bdvid" class="clip" src="${esc(spec.file)}" muted playsinline data-start="${start.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-media-offset="${offset.toFixed(3)}" style="position:absolute;left:0;top:0;width:${CANVAS_WIDTH}px;height:${CANVAS_HEIGHT}px;object-fit:cover;"></video>${tint}${vignette}`;
   }
 
   // Procedural. No licence, no fetch, cannot go missing mid-render, and re-skins to a new channel
@@ -213,9 +223,9 @@ function framedFit(assetPath) {
   // share keeps a framed card reading as a card rather than as a failed full-frame shot.
   const card = BACKDROPS.card || {};
   const maxUp = 1.25, maxShare = 0.72;
-  const scale = Math.min(maxUp, (1920 * maxShare) / geometry.width, (1080 * maxShare) / geometry.height);
+  const scale = Math.min(maxUp, (CANVAS_WIDTH * maxShare) / geometry.width, (CANVAS_HEIGHT * maxShare) / geometry.height);
   const w = Math.round(geometry.width * scale), h = Math.round(geometry.height * scale);
-  return `object-fit:contain;width:${w}px;height:${h}px;left:${Math.round((1920 - w) / 2)}px;top:${Math.round((1080 - h) / 2)}px;` +
+  return `object-fit:contain;width:${w}px;height:${h}px;left:${Math.round((CANVAS_WIDTH - w) / 2)}px;top:${Math.round((CANVAS_HEIGHT - h) / 2)}px;` +
     // Sharp stroke + outer glow + a deep soft shadow: the stroke frames it, the glow lifts it off
     // the grid, and the shadow is what makes it read as floating above the field rather than
     // pasted onto it. Both shadow layers are static -- an animated glow behind moving footage
@@ -236,7 +246,7 @@ function framingBackdrop({ id, asset, start, dur, track, zIndex }) {
   const geometry = framingFor(asset);
   if (!CONTAINED_FRAMINGS.has(geometry.framing)) return "";
   const timing = `data-start="${start.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="${track}"`;
-  const box = `position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;z-index:${zIndex};`;
+  const box = `position:absolute;left:0;top:0;width:${CANVAS_WIDTH}px;height:${CANVAS_HEIGHT}px;overflow:hidden;z-index:${zIndex};`;
 
   if (geometry.framing === "inset-card") {
     // A source too small for full frame sits at near-native size on a channel backdrop. The card
@@ -505,7 +515,7 @@ const ALL_CAPTION_CUES = captionCues(TRANSCRIPT_WORDS);
 // shared assets live at videos/EP020/{fonts,vendor,assets}; each chapter is chapters/<id>/index.html
 const AP = "../../"; // asset prefix from chapters/<id>/index.html
 
-const FPS = 25;
+const FPS = LOOK.canvas.fps;
 const Q = (t) => Math.round(t * FPS) / FPS; // quantize to frame grid
 // TRAIL_OUT (master §4): a card whose exit is snapped to a transcript word END gets +0.5s
 // of breathing room past the spoken word. This generator consumes absolute times from
@@ -525,9 +535,9 @@ const ITEMS_SPAN = {
 const HEAD = `
 <meta charset="utf-8" />
 <style>
-@font-face{font-family:'Space Grotesk';src:url('fonts/SpaceGrotesk-Variable.woff2') format('woff2');font-weight:300 700;font-display:block;}
-@font-face{font-family:'DM Sans';src:url('fonts/DMSans.woff2') format('woff2');font-weight:400 700;font-display:block;}
-@font-face{font-family:'Space Mono';src:url('fonts/SpaceMono-700.ttf') format('truetype');font-weight:700;font-display:block;}
+@font-face{font-family:'${FONT_DISPLAY}';src:url('fonts/SpaceGrotesk-Variable.woff2') format('woff2');font-weight:300 900;font-display:block;}
+@font-face{font-family:'${FONT_BODY}';src:url('fonts/DMSans.woff2') format('woff2');font-weight:400 700;font-display:block;}
+@font-face{font-family:'${FONT_MONO}';src:url('fonts/SpaceMono-700.ttf') format('truetype');font-weight:700;font-display:block;}
 :root{
   /* Grocery Verdict brand tokens (production/BRAND_SYSTEM.md, frame.md) — variable NAMES kept
      from the pre-2026-07-19 Quiet-Pantry-derived scaffold so every var(--x) usage below did not
@@ -548,8 +558,10 @@ const HEAD = `
      that partial-opacity moment. Darkened danger further to give real headroom under a partial-
      opacity sample, not just at rest; the recap-item fade duration was also shortened (see
      RECAP.forEach below) to reduce how much of any future reveal is spent partially transparent. */
-  --cream:#FFFFFF; --cream2:#F1F3F6; --butter:#FFC53D; --red:#A13036; --terra:#A13036;
-  --brown:#0E1626; --brownmid:#5B6472; --green:#227A50; --white:#FFFFFF;
+  --cream:${LOOK.palette.cream || LOOK.palette.paper || "#FFFFFF"}; --cream2:${LOOK.palette.cream2 || LOOK.palette.paper || "#F1F3F6"}; --butter:${LOOK.palette.butter || LOOK.palette.signal || "#FFC53D"}; --red:${LOOK.palette.red || LOOK.palette.danger || "#A13036"}; --terra:${LOOK.palette.terra || LOOK.palette.danger || "#A13036"};
+  --brown:${LOOK.palette.brown || LOOK.palette.ink || "#0E1626"}; --brownmid:${LOOK.palette.brownmid || LOOK.palette.muted || "#5B6472"}; --green:${LOOK.palette.green || LOOK.palette.safe || "#227A50"}; --white:${LOOK.palette.white || LOOK.palette.paper || "#FFFFFF"};
+  --canvas-width:${CANVAS_WIDTH}px; --canvas-height:${CANVAS_HEIGHT}px; --look-grade:${LOOK.grade}; --look-grain:${LOOK.grain}; --look-vignette:${LOOK.vignette ? 1 : 0}; --look-texture:${LOOK.textureOverlay};
+  --font-display:'${FONT_DISPLAY}'; --font-body:'${FONT_BODY}'; --font-mono:'${FONT_MONO}'; --font-title:'${FONT_TITLE}';
   --glass:rgb(255,255,255);
 }
 *{box-sizing:border-box;margin:0;padding:0;}
@@ -657,7 +669,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 .title-strip{position:absolute;left:0;top:0;width:1920px;height:16px;background:var(--red);transform-origin:left;}
 .title-wrap{padding:0 200px;}
 .title-kick{font-family:'Space Mono';font-weight:700;font-size:28px;letter-spacing:8px;color:var(--terra);margin-bottom:24px;}
-.title-h{font-family:'Space Grotesk';font-weight:900;font-size:150px;line-height:0.98;color:var(--brown);letter-spacing:-0.02em;}
+.title-h{font-family:var(--font-title);font-weight:900;font-size:150px;line-height:0.98;color:var(--brown);letter-spacing:-0.02em;}
 .title-h .em{color:var(--terra);}
 .title-sub{font-family:'DM Sans';font-weight:400;font-size:40px;color:var(--brownmid);margin-top:36px;}
 
@@ -789,7 +801,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;
 
 /* primary b-roll caption — lower-third text over pure footage */
 .broll-caption{position:absolute;bottom:150px;left:192px;right:192px;font-family:'DM Sans';font-weight:600;font-size:34px;color:var(--cream);padding:20px 34px;background:rgb(28,16,10);border-left:6px solid var(--butter);}
-</style>`;
+</style>`.replaceAll("'Space Grotesk'", `'${FONT_DISPLAY}'`).replaceAll("'DM Sans'", `'${FONT_BODY}'`).replaceAll("'Space Mono'", `'${FONT_MONO}'`).replaceAll("1920px", `${CANVAS_WIDTH}px`).replaceAll("1080px", `${CANVAS_HEIGHT}px`);
 
 // ---------- helpers to emit a card-host + collect timeline JS ----------
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
@@ -915,7 +927,7 @@ export function buildChapter(ch){
         continue;
       }
       if (media.sourceType === "designed-scene") {
-        emitDesignedCard({id, beatId:b.id, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cardHeadline:media.cardHeadline, cardClaim:media.cardClaim, cursor:hookCursor, dur:hookDur});
+        emitDesignedCard({id, beatId:b.id, media, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cardHeadline:media.cardHeadline, cardClaim:media.cardClaim, cursor:hookCursor, dur:hookDur});
         continue;
       }
       if (!media.file) throw new Error(`hook storyboard beat ${b.id} has no media.file and is not a designed-scene beat — metadata cannot be rendered as a card`);
@@ -947,7 +959,7 @@ export function buildChapter(ch){
       <div class="card" data-card-id="title"><div class="title-bg full clipwipe" data-el="bg"></div>
       <div class="title-strip" data-el="strip"></div>
       <div class="full"><div class="title-wrap">
-        <div class="title-kick" data-el="kick">GROCERY VERDICT</div>
+        <div class="title-kick" data-el="kick">${esc(String(LOOK.brand).toUpperCase())}</div>
         <div class="title-h"><span data-el="h1">${esc(s.title)}</span><br><span class="em" data-el="h2">${esc(s.title2)}</span></div>
         <div class="title-sub" data-el="sub">${esc(s.sub)}</div>
       </div></div></div>`,9);
@@ -1229,12 +1241,14 @@ export function buildChapter(ch){
     }
   }
   function emitStillShowcaseSegment({id, beatId, media, asset, cursor, dur, track=2}) {
+    const registered = resolveTreatment(ROOT, media.treatmentId || "still-motion", { intent: media.treatmentRationale || media.rationale, productionClass: media.productionClass, assetClass: media.assetClass || media.mediaType });
+    const treatmentAttrs = treatmentMarkupAttributes(registered, LOOK, media);
     const treatment = media.motionTreatment || "slow-push";
     const modifiers = Array.isArray(media.motionModifiers) ? media.motionModifiers.join(",") : "";
     const stageId = `${id}_stage`;
     const bgId = `${id}_bg`;
     const fgId = `${id}_fg`;
-    const common = `class="card-host clip storyboard-media" data-card-id="${id}" data-storyboard-media="true" data-storyboard-beat="${esc(beatId)}" data-motion-treatment="${esc(treatment)}" data-motion-modifiers="${esc(modifiers)}" data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="${track}"`;
+    const common = `class="card-host clip storyboard-media" data-card-id="${id}" data-storyboard-media="true" data-storyboard-beat="${esc(beatId)}" ${treatmentAttrs} data-motion-treatment="${esc(treatment)}" data-motion-modifiers="${esc(modifiers)}" data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="${track}"`;
     const clipStyle = "position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;z-index:6;background:#2C1810;";
     let body = "";
 
@@ -1360,7 +1374,9 @@ export function buildChapter(ch){
   // "Evidence" scene family from production/DESIGN.md for a beat with no genuine sourced
   // evidence, not a query-to-card fallback: the beat was reviewed and its designRationale is a
   // real, attested reason, exactly like every other beat's media.rationale.
-  function emitDesignedCardSegment({id, beatId, cursor, dur, cue, cardHeadline, cardClaim}){
+  function emitDesignedCardSegment({id, beatId, media, cursor, dur, cue, cardHeadline, cardClaim}){
+    const registered = resolveTreatment(ROOT, media?.treatmentId || "designed-scene", { intent: media?.treatmentRationale || cue, productionClass: media?.productionClass || "designed-scene", assetClass: media?.assetClass || "designed-html" });
+    const treatmentAttrs = treatmentMarkupAttributes(registered, LOOK, media);
     const stageId = `${id}_stage`;
     // PROSE FAIL FIX (2026-08-04): this card used to render the raw beat `cue` (the spoken
     // narration line) verbatim as on-screen text -- since that same string is also quoted in
@@ -1370,13 +1386,13 @@ export function buildChapter(ch){
     // build/storyboard/final.json beat.media.cardHeadline/cardClaim) -- use that intended card
     // copy when present, falling back to the cue only for the rare beat that predates this field.
     const bodyHtml = cardHeadline
-      ? `<div style="font-family:'Space Grotesk';font-weight:800;font-size:72px;line-height:1.1;color:var(--white);text-align:center;max-width:1500px;margin-bottom:28px;">${esc(cardHeadline)}</div>${cardClaim ? `<div style="font-family:'Space Grotesk';font-weight:500;font-size:38px;line-height:1.3;color:var(--white);opacity:.88;text-align:center;max-width:1300px;">${esc(cardClaim)}</div>` : ""}`
-      : `<div style="font-family:'Space Grotesk';font-weight:700;font-size:64px;line-height:1.15;color:var(--white);text-align:center;max-width:1500px;">${esc(cue)}</div>`;
+      ? `<div style="font-family:var(--font-display);font-weight:800;font-size:72px;line-height:1.1;color:var(--white);text-align:center;max-width:1500px;margin-bottom:28px;">${esc(cardHeadline)}</div>${cardClaim ? `<div style="font-family:var(--font-display);font-weight:500;font-size:38px;line-height:1.3;color:var(--white);opacity:.88;text-align:center;max-width:1300px;">${esc(cardClaim)}</div>` : ""}`
+      : `<div style="font-family:var(--font-display);font-weight:700;font-size:64px;line-height:1.15;color:var(--white);text-align:center;max-width:1500px;">${esc(cue)}</div>`;
     // data-designed-scene="true" is the ONLY reliable signal that this card-host is a genuine
     // multi-element designed card, not a plain single image/video beat that happens to share
     // the sbmedia{n}_{i} id shape (buildStoryboardSchedule assigns that same shape to all three
     // kinds -- see the id-shape regex this replaces in audit_layout.mjs's isDesignedSegment).
-    hosts.push(`<div id="${id}" class="card-host clip storyboard-media" data-card-id="${id}" data-storyboard-media="true" data-designed-scene="true" data-storyboard-beat="${esc(beatId)}" data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:6;">
+    hosts.push(`<div id="${id}" class="card-host clip storyboard-media" data-card-id="${id}" data-storyboard-media="true" data-designed-scene="true" ${treatmentAttrs} data-storyboard-beat="${esc(beatId)}" data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:6;">
       <div id="${stageId}" class="card" data-card-id="${id}" style="position:absolute;inset:0;opacity:0;background:linear-gradient(135deg,var(--brown),#16243a);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:160px;">
         ${bodyHtml}
       </div>
@@ -1393,9 +1409,9 @@ export function buildChapter(ch){
   // change, just multiple fade-in/out card-host divs (sharing data-storyboard-beat) standing in
   // for one continuous static hold -- which also literally satisfies the gate's own "fine only
   // if internally animated in sequenced beats" exemption language, not just its letter.
-  function emitDesignedCard({id, beatId, cue, rationale, cardHeadline, cardClaim, cursor, dur}){
+  function emitDesignedCard({id, beatId, media, cue, rationale, cardHeadline, cardClaim, cursor, dur}){
     if (dur <= DESIGNED_HOLD_MAX) {
-      emitDesignedCardSegment({id, beatId, cursor, dur, cue, cardHeadline, cardClaim});
+      emitDesignedCardSegment({id, beatId, media, cursor, dur, cue, cardHeadline, cardClaim});
       return;
     }
     const segCount = Math.ceil(dur / DESIGNED_HOLD_MAX);
@@ -1404,7 +1420,7 @@ export function buildChapter(ch){
       const segCursor = Q(cursor + i * segLen);
       const segDur = i === segCount - 1 ? Q(dur - segLen * (segCount - 1)) : segLen;
       const segId = i === 0 ? id : `${id}s${i}`;
-      emitDesignedCardSegment({id: segId, beatId, cursor: segCursor, dur: segDur, cue, cardHeadline, cardClaim});
+      emitDesignedCardSegment({id: segId, beatId, media, cursor: segCursor, dur: segDur, cue, cardHeadline, cardClaim});
     }
   }
 
@@ -1420,8 +1436,16 @@ export function buildChapter(ch){
         throw new Error(`gen: evidence-card ${beatId} optional asset is missing or unsafe: ${asset.file}`);
     }
     const stageId = `${id}_evidence_stage`;
-    const bodyHtml = renderEvidenceCardHtml(spec, {id});
-    hosts.push(`<div id="${id}" class="card-host clip storyboard-media" data-card-id="${id}" data-storyboard-media="true" data-designed-scene="true" data-evidence-card="true" data-assignment-resolution="evidence-card" data-storyboard-beat="${esc(beatId)}" data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:6;">
+    const registered = resolveTreatment(ROOT, "evidence-card", { productionClass: "evidence-card", assetClass: "evidence" });
+    const treatmentAttrs = treatmentMarkupAttributes(registered, LOOK, {
+      assetClass: "evidence",
+      rightsPolicyId: registered.rightsPolicy,
+      qaProfileId: registered.qaProfile,
+      treatmentParams: {},
+      treatmentRationale: "Hash-bound evidence-card renderer",
+    });
+    const bodyHtml = renderEvidenceCardHtml({ ...spec, lookProfile: LOOK }, {id});
+    hosts.push(`<div id="${id}" class="card-host clip storyboard-media" data-card-id="${id}" data-storyboard-media="true" data-designed-scene="true" data-evidence-card="true" data-assignment-resolution="evidence-card" ${treatmentAttrs} data-storyboard-beat="${esc(beatId)}" data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:6;">
       <div id="${stageId}" class="card evidence-card" data-card-id="${id}" style="position:absolute;inset:0;opacity:0;overflow:hidden;">${bodyHtml}</div>
     </div>`);
     tlines.push(`tl.fromTo('#${stageId}',{opacity:0,scale:.96,y:18},{opacity:1,scale:1,y:0,duration:.48,ease:'power3.out'},${cursor.toFixed(4)});`);
@@ -1490,7 +1514,7 @@ export function buildChapter(ch){
         continue;
       }
       if (media.sourceType === "designed-scene") {
-        emitDesignedCard({id, beatId:b.id, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cardHeadline:media.cardHeadline, cardClaim:media.cardClaim, cursor, dur});
+        emitDesignedCard({id, beatId:b.id, media, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cardHeadline:media.cardHeadline, cardClaim:media.cardClaim, cursor, dur});
         continue;
       }
       if (!media.file) throw new Error(`locked storyboard beat ${b.id} has no media.file and is not a designed-scene beat — unresolved query cannot be rendered`);
@@ -1512,7 +1536,9 @@ export function buildChapter(ch){
         if (dur > sourceDuration - 0.2) throw new Error(`locked storyboard beat ${b.id} requests ${dur}s from ${asset}, but the source is only ${sourceDuration.toFixed(3)}s`);
         const vWash = framingBackdrop({id, asset, start: cursor, dur, track: 2, zIndex: 5});
         if (vWash) hosts.push(vWash);
-        hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" src="${esc(asset)}" muted playsinline data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(asset)};z-index:6;"></video>`);
+        const registered = resolveTreatment(ROOT, media.treatmentId || "video", { intent: media.treatmentRationale || media.rationale, productionClass: media.productionClass || "video", assetClass: "video" });
+        const treatmentAttrs = treatmentMarkupAttributes(registered, LOOK, media);
+        hosts.push(`<video id="${id}" class="clip storyboard-media" data-storyboard-media="true" data-storyboard-beat="${esc(b.id)}" ${treatmentAttrs} src="${esc(asset)}" muted playsinline data-start="${cursor.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="2" style="position:absolute;left:0;top:0;width:1920px;height:1080px;${framedFit(asset)};z-index:6;"></video>`);
         tlines.push(`tl.fromTo('#${id}',{opacity:0},{opacity:1,duration:.32,ease:'power2.out'},${cursor.toFixed(4)});`);
         tlines.push(`tl.to('#${id}',{opacity:0,duration:.32,ease:'power2.in'},${Q(cursor+dur-.32).toFixed(4)});`);
         tlines.push(`tl.set('#${id}',{opacity:0},${Q(cursor+dur).toFixed(4)});`);
@@ -1552,7 +1578,7 @@ export function buildChapter(ch){
         continue;
       }
       if (media.sourceType === "designed-scene") {
-        emitDesignedCard({id, beatId:b.id, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cardHeadline:media.cardHeadline, cardClaim:media.cardClaim, cursor, dur});
+        emitDesignedCard({id, beatId:b.id, media, cue:b.cue || b.visual_intent || "", rationale:media.designRationale, cardHeadline:media.cardHeadline, cardClaim:media.cardClaim, cursor, dur});
         continue;
       }
       if (!media.file) throw new Error(`locked storyboard beat ${b.id} has no media.file and is not a designed-scene beat`);
@@ -1706,7 +1732,7 @@ export function buildChapter(ch){
     const chipDur = Q(Math.max(0, stockWindow - 0.55));
     if(chipDur > 2){
       const chipId = `chip${it.n}`;
-      hosts.push(`<div class="card-host clip" data-card-id="${chipId}" data-start="${chipStart.toFixed(4)}" data-duration="${chipDur.toFixed(4)}" data-track-index="9" data-layout-allow-occlusion="true" style="left:192px;top:108px;width:640px;height:84px;z-index:40;visibility:hidden;opacity:0;"><div class="card" data-card-id="${chipId}" style="display:flex;align-items:center;gap:16px;background:var(--glass);border-radius:12px;padding:12px 22px;border-left:6px solid var(--terra);width:max-content;max-width:640px;"><span style="font-family:'Space Grotesk';font-weight:900;font-size:34px;color:var(--terra);">#${it.displayRank}</span><span style="font-family:'DM Sans';font-weight:700;font-size:28px;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.name)}</span></div></div>`);
+      hosts.push(`<div class="card-host clip" data-card-id="${chipId}" data-start="${chipStart.toFixed(4)}" data-duration="${chipDur.toFixed(4)}" data-track-index="9" data-layout-allow-occlusion="true" style="left:192px;top:108px;width:640px;height:84px;z-index:40;visibility:hidden;opacity:0;"><div class="card" data-card-id="${chipId}" style="display:flex;align-items:center;gap:16px;background:var(--glass);border-radius:12px;padding:12px 22px;border-left:6px solid var(--terra);width:max-content;max-width:640px;"><span style="font-family:var(--font-display);font-weight:900;font-size:34px;color:var(--terra);">#${it.displayRank}</span><span style="font-family:var(--font-body);font-weight:700;font-size:28px;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.name)}</span></div></div>`);
       tlines.push(`tl.fromTo('.card-host[data-card-id="${chipId}"]',{opacity:0,x:-20},{opacity:1,x:0,duration:0.4,ease:'power2.out'},${chipStart.toFixed(4)});`);
       tlines.push(`tl.to('.card-host[data-card-id="${chipId}"]',{opacity:0,duration:0.35,ease:'power2.in'},${Q(chipStart+chipDur-0.35).toFixed(4)});`);
       tlines.push(`tl.set('.card-host[data-card-id="${chipId}"]',{opacity:0},${Q(chipStart+chipDur).toFixed(4)});`);
@@ -2218,7 +2244,7 @@ export function buildChapter(ch){
     </div>`;
 
   const html = `<!doctype html><html lang="en"><head>${HEAD}</head><body>
-  <div id="stage" data-composition-id="${id}" data-start="0" data-duration="${dur.toFixed(4)}" data-fps="${FPS}" data-width="1920" data-height="1080">
+  <div id="stage" data-composition-id="${id}" data-start="0" data-duration="${dur.toFixed(4)}" data-fps="${FPS}" data-width="${CANVAS_WIDTH}" data-height="${CANVAS_HEIGHT}" data-look-brand="${esc(LOOK.brand)}" data-look-grade="${esc(LOOK.grade)}" data-look-texture="${esc(LOOK.textureOverlay)}">
     ${bgVideo}
     ${railHtml}
     <div class="stinger" id="stinger"></div>
@@ -2239,7 +2265,7 @@ export function buildChapter(ch){
       window.__timelines['${id}']=tl;
     })();
     </script>
-  </div></body></html>`;
+  </div></body></html>`.replaceAll("1920px", `${CANVAS_WIDTH}px`).replaceAll("1080px", `${CANVAS_HEIGHT}px`);
   const chDir = path.join(OUT, id);
   fs.mkdirSync(chDir, { recursive: true });
   fs.writeFileSync(path.join(chDir, "index.html"), html);
@@ -2251,7 +2277,31 @@ export function buildChapter(ch){
     const attrs = Object.fromEntries([...tag[0].matchAll(/\s([\w-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
     const ts = Number(attrs["data-start"]), td = Number(attrs["data-duration"]), track = Number(attrs["data-track-index"]);
     if (!Number.isFinite(ts) || !Number.isFinite(td) || !Number.isFinite(track) || td <= 0) continue;
-    elements.push({ element_id: attrs.id || `${id}_${tag[1]}_${ordinal++}`, chapter: id, timeline_start: Q(start + ts), timeline_end: Q(start + ts + td), track });
+    let treatmentParams = {};
+    if (attrs["data-treatment-params"]) {
+      try { treatmentParams = JSON.parse(decodeURIComponent(attrs["data-treatment-params"])); }
+      catch { throw new Error(`gen: element ${attrs.id || tag[1]} carries malformed treatmentParams`); }
+    }
+    elements.push({
+      element_id: attrs.id || `${id}_${tag[1]}_${ordinal++}`,
+      chapter: id,
+      timeline_start: Q(start + ts),
+      timeline_end: Q(start + ts + td),
+      track,
+      treatmentId: attrs["data-treatment-id"] || null,
+      treatmentParams,
+      treatmentParamsHash: attrs["data-treatment-params-hash"] || null,
+      assetClass: attrs["data-treatment-asset-class"] || null,
+      rightsPolicyId: attrs["data-treatment-rights"] || null,
+      qaProfileId: attrs["data-treatment-qa-profile"] || attrs["data-treatment-qa"] || null,
+      treatmentRationale: attrs["data-treatment-rationale"] || null,
+      renderer: attrs["data-treatment-renderer"] ? {
+        id: attrs["data-treatment-id"] || "",
+        kind: attrs["data-treatment-kind"] || "inline",
+        module: attrs["data-treatment-renderer"],
+        qaProfile: attrs["data-treatment-qa"] || "",
+      } : null,
+    });
   }
   return { id, dur, file: `${id}/index.html`, elements };
 }
@@ -2277,7 +2327,7 @@ function emitSourceCreditChip(hosts, tlines, id, startSec, durSec, creditText){
   const start = Q(startSec), dur = Q(durSec);
   if (dur <= 0.6) return; // too short for the credit to be legibly present -- caller should not have called this
   const HOLD = 1.6, FADE = 0.35, OPACITY = 0.85;
-  hosts.push(`<div class="card-host clip" data-card-id="${id}" data-start="${start.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="9" data-layout-allow-occlusion="true" style="left:192px;top:108px;width:640px;height:52px;z-index:41;visibility:hidden;opacity:0;"><div class="card" data-card-id="${id}" style="display:flex;align-items:center;background:var(--glass);border-radius:10px;padding:7px 18px;width:max-content;max-width:640px;"><span style="font-family:'DM Sans';font-weight:700;font-size:24px;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Source: ${esc(creditText)}</span></div></div>`);
+  hosts.push(`<div class="card-host clip" data-card-id="${id}" data-start="${start.toFixed(4)}" data-duration="${dur.toFixed(4)}" data-track-index="9" data-layout-allow-occlusion="true" style="left:192px;top:108px;width:640px;height:52px;z-index:41;visibility:hidden;opacity:0;"><div class="card" data-card-id="${id}" style="display:flex;align-items:center;background:var(--glass);border-radius:10px;padding:7px 18px;width:max-content;max-width:640px;"><span style="font-family:var(--font-body);font-weight:700;font-size:24px;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Source: ${esc(creditText)}</span></div></div>`);
   const pulse = (pulseStart, pulseEnd) => {
     tlines.push(`tl.fromTo('.card-host[data-card-id="${id}"]',{opacity:0},{opacity:${OPACITY},duration:${FADE},ease:'power2.out'},${pulseStart.toFixed(4)});`);
     tlines.push(`tl.to('.card-host[data-card-id="${id}"]',{opacity:0,duration:${FADE},ease:'power2.in'},${Q(pulseEnd-FADE).toFixed(4)});`);

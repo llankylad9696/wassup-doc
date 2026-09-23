@@ -87,10 +87,23 @@ function specialFrom({ slots, globals }) {
 export function produceRenderInput({ episode, contract, policy, sources, storyboardFinal, storyboardCompiled, scriptBeats, entities, mediaSelections, transcriptWords, corpus = "" }) {
   if (!storyboardFinal || !Number.isFinite(storyboardFinal.durationSec)) fail("DURATION: storyboardFinal.durationSec is missing or non-finite");
   if (!Array.isArray(storyboardCompiled?.mediaRows)) fail("LOCKED_MEDIA_PATHS: storyboardCompiled.mediaRows[] is missing — compiled locked order is authoritative");
-  const lockedMediaPaths = storyboardCompiled.mediaRows.map((row, i) => {
+  const compiledRows = storyboardCompiled.mediaRows;
+  const lockedMediaPaths = compiledRows.map((row, i) => {
     if (!row?.file) fail(`LOCKED_MEDIA_PATHS[${i}]: storyboardCompiled.mediaRows[${i}].file is missing`);
     return String(row.file).replaceAll("\\", "/");
   });
+  const treatments = compiledRows
+    .filter(row => row?.treatmentId)
+    .map(row => ({
+      allocationId: row.allocationId ?? null,
+      treatmentId: row.treatmentId,
+      treatmentParams: row.treatmentParams && typeof row.treatmentParams === "object" && !Array.isArray(row.treatmentParams) ? structuredClone(row.treatmentParams) : {},
+      treatmentParamsHash: row.treatmentParamsHash ?? null,
+      assetClass: row.assetClass ?? row.mediaType ?? null,
+      rightsPolicyId: row.rightsPolicyId ?? null,
+      qaProfileId: row.qaProfileId ?? null,
+      treatmentRationale: row.treatmentRationale ?? null,
+    }));
   const structure = readItemStructure({ beats: scriptBeats, source: `scripts/${episode}/beats.json` });
   const editorial = editorialIndex(storyboardFinal.editorialScenes);
   const entitiesByBeat = new Map((entities || []).map((entity) => [entity.section, entity]));
@@ -129,7 +142,7 @@ export function produceRenderInput({ episode, contract, policy, sources, storybo
   if (!recapWindow || !Number.isFinite(recapWindow.start) || !Number.isFinite(recapWindow.end)) fail("RECAP.t: locked storyboard recapWindow placement is missing — the stagger has no authored window");
   const span = recapWindow.end - recapWindow.start;
   const recap = timedItems.map((item, index) => ({ img: item.img, name: item.name, t: recapWindow.start + (span * index / timedItems.length) }));
-  const doc = buildRenderInput({ episode, contract, sources, duration: storyboardFinal.durationSec, lockedMediaPaths, chapters, items: timedItems, recap, special });
+  const doc = buildRenderInput({ episode, contract, sources, duration: storyboardFinal.durationSec, lockedMediaPaths, chapters, items: timedItems, recap, special, treatments });
   const errors = [...validateRenderInput({ doc, contract, policy }), ...checkRenderStatTraceability({ doc, contract, corpus })];
   if (errors.length) fail(`render_input production refused ${errors.length} violation(s):\n${errors.map((error) => `  - ${error}`).join("\n")}`);
   return doc;

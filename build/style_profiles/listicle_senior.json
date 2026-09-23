@@ -56,6 +56,10 @@
   ],
   "motionGrammar": {
     "_doc": "2026-07-14 architecture upgrade: Ken-Burns-by-default is RETIRED suite-wide. Every still-image beat must declare media.motionTreatment from this profile's treatments list (storyboard.mjs hard-fails on missing/unknown). animated-graphic is reserved for authored charts, diagrams, source plates, and evidence graphics; the generator must animate their scale/entry, so they cannot silently become static explanation walls. A push/zoom treatment on a clip whose strip review recorded hasCameraMotion:true also hard-fails — never stack camera movement.",
+    "evidenceCues": {
+      "literal": ["label (?:is |reads?|shows?|visible)", "ingredient (?:list|panel)", "nutrition facts", "legible", "readable text", "reads clearly"],
+      "thematicFallback": ["truthfully carries", "category-?level", "category context", "without impersonating", "thematic"]
+    },
     "treatments": [
       "hold",
       "slow-push",

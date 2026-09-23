@@ -136,7 +136,8 @@
       "capabilities": [
         "image",
         "object",
-        "document"
+        "document",
+        "model3d"
       ],
       "tier": "historical-api",
       "priority": 10
@@ -278,6 +279,36 @@
       ],
       "tier": "open-media-api",
       "priority": 22
+    },
+    {
+      "id": "nasa-3d",
+      "name": "NASA 3D Resources",
+      "host": "api.github.com",
+      "keys": [],
+      "enabled": true,
+      "required": false,
+      "status": "pending-live-validation",
+      "route": "npm run history",
+      "capabilities": [
+        "model3d"
+      ],
+      "tier": "open-media-api",
+      "priority": 23
+    },
+    {
+      "id": "polyhaven",
+      "name": "Poly Haven",
+      "host": "api.polyhaven.com",
+      "keys": [],
+      "enabled": true,
+      "required": false,
+      "status": "pending-live-validation",
+      "route": "npm run history",
+      "capabilities": [
+        "model3d"
+      ],
+      "tier": "open-media-api",
+      "priority": 24
     },
     {
       "id": "pexels",

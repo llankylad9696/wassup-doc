@@ -48,12 +48,44 @@ export function loadEnv(root = process.cwd()) {
     if (isQuoted(value)) value = value.slice(1, -1);
     values[match[1]] = value;
   }
+  // Reconcile legacy names in memory for callers that still read a resolved env object directly
+  // (notably the Alibaba base-URL path). This never writes .env and never logs values. Canonical
+  // non-PENDING names remain authoritative; an alias only fills a missing/PENDING canonical slot.
+  const aliases = {
+    FREESOUND_API_KEY: ["FREESOUND_CLIENT_ID"],
+    UNSPLASH_ACCESS_KEY: ["UNSPLASH_APPLICATION_ID"],
+    ALIBABA_DASHSCOPE_OPENAI_COMPATIBLE_BASE_URL: ["ALIBABA_DASHSCOPE_BASE_URL"],
+    OPENROUTER_API_KEY: ["Openrouter_API_KEY"],
+    WIKIMEDIA_ACCESS_TOKEN: ["WIKIMEDIA_ENTERPRISE_TOKEN"],
+  };
+  for (const [canonical, names] of Object.entries(aliases)) {
+    if (values[canonical] && !/^PENDING$/i.test(String(values[canonical]).trim())) continue;
+    const alias = names.map(name => values[name]).find(value => value && !/^PENDING$/i.test(String(value).trim()));
+    if (alias) values[canonical] = alias;
+  }
   return values;
 }
 
 export function credential(env, name) {
-  const value = String(env[name] || "").trim();
-  return value && !/^PENDING$/i.test(value) ? value : "";
+  // Keep the checked-in/provider-facing name authoritative while accepting legacy names that
+  // are already present in user .env files. This is deliberately value-opaque: callers receive
+  // only the resolved credential, and diagnostics continue to report the canonical name.
+  const aliases = {
+    FREESOUND_API_KEY: ["FREESOUND_CLIENT_ID"],
+    // Unsplash's application/client id is the value accepted by its Client-ID header. The
+    // application secret is deliberately not an alias: it is a different credential and must
+    // never be sent as an access key by accident.
+    UNSPLASH_ACCESS_KEY: ["UNSPLASH_APPLICATION_ID"],
+    ALIBABA_DASHSCOPE_OPENAI_COMPATIBLE_BASE_URL: ["ALIBABA_DASHSCOPE_BASE_URL"],
+    OPENROUTER_API_KEY: ["Openrouter_API_KEY"],
+    WIKIMEDIA_ACCESS_TOKEN: ["WIKIMEDIA_ENTERPRISE_TOKEN"],
+  };
+  const names = [name, ...(aliases[name] || [])];
+  for (const candidate of names) {
+    const value = String(env?.[candidate] || "").trim();
+    if (value && !/^PENDING$/i.test(value)) return value;
+  }
+  return "";
 }
 
 export function requireCredential(env, name) {
@@ -86,5 +118,3 @@ export function validateWikimediaAccessToken(env, nowSeconds = Math.floor(Date.n
   if (!claims.iss || claims.iss !== "https://meta.wikimedia.org") errors.push("Wikimedia access token issuer is missing or unexpected");
   return {ok: errors.length === 0, errors, claims: {aud: claims.aud, nbf: claims.nbf, exp: claims.exp, iss: claims.iss}};
 }
-
-

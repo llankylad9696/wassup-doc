@@ -17,6 +17,9 @@ This file is the cross-agent map for documentary sourcing. Claude and Codex use 
 - Library of Congress: the search response is discovery metadata. Fetch each selected item with `fo=json&at=item,resources` before deciding that direct usable media exists.
 - Europeana: the API key is `wskey`; use `profile=rich`, `media=true`, and `reusability=open`; follow `nextCursor` and still verify each returned rights URI.
 - Smithsonian: media is nested under `descriptiveNonRepeating.online_media.media`. Do not label a result CC0 unless its own metadata says CC0.
+- NASA 3D Resources: fetch the recursive GitHub tree at runtime through the normal request/rate-limit/ledger path, cache an in-process manifest, search only glTF/GLB/STL blobs, and retain both the GitHub record URL and raw source URL. Rights are public-domain under NASA media-usage guidance, with NASA attribution and an explicit no-endorsement/no-logo-misuse restriction.
+- Poly Haven: query the public `assets` indexes for models, HDRIs and textures, resolve shortlisted files through each asset's `info` response, and admit only CC0 assets. HDRI/texture rows retain their supporting asset type while using the `model3d` media class for the 3D treatment lane.
+- Smithsonian 3D: accept only explicit CC0 Open Access glTF/GLB/STL media; Open Access without CC0 remains ineligible for the model3d lane.
 - Internet Archive: search returns identifiers; usable files come from each identifier's metadata file list. Collection names alone do not prove rights.
 - Openverse: image and audio routes exist, not video. Preserve the foreign landing page and returned license/version.
 - DPLA: `docs[]` aggregates partner records. `hasView.isShownBy`/`object` may provide media, while rights remain item-specific and review-required.

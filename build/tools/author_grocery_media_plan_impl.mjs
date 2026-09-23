@@ -31,10 +31,12 @@ import { loadEntities } from "./lib/entity_manifest.mjs";
 import { dominantStyleProfile, resolveMediaSemantics } from "./lib/channel_framing.mjs";
 import { resolveTranscript } from "./lib/transcript_path.mjs";
 import { actionRequirementFor } from "./lib/action_intent.mjs";
+import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
 const REGISTRY = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "provider_registry.json"), "utf8"));
 const REGISTRY_POLICY = REGISTRY.policy;
 
 const ROOT = process.cwd();
+const DOMAIN_STRATEGY = resolveDomainStrategy(ROOT);
 const OUT = path.join(ROOT, "build", "media_plan.json");
 const EPISODE = episodeFrom(ROOT, process.argv.find(arg => /^EP\d{3}$/i.test(arg)) || process.env.EPISODE_ID || "");
 if (!EPISODE) throw new Error("author_grocery_media_plan: could not resolve an active episode id (declare build/production_mode.json, or pass EPxxx / set EPISODE_ID) -- this tool must never fall back to a hardcoded episode");
@@ -412,6 +414,8 @@ for (const [globalIndex, shot] of shots.entries()) {
   const evidenceSources = evidenceSourcesFor(shot.topic);
   const actionIsEvidence = (SCRIPT_BEATS.get(shot.topic.section)?.actionIsEvidence === true) || shot.topic.actionIsEvidence === true;
   const evidenceCard = evidenceCardEligibility({
+    root: ROOT,
+    evidenceClassVocabulary: DOMAIN_STRATEGY.evidenceClassVocabulary,
     mediaType: cls.mediaType,
     productionClass: cls.productionClass,
     evidenceBearing: cls.productionClass === "product-proof" || cls.productionClass === "source-document" || cls.mediaType === "document",
@@ -488,6 +492,8 @@ for (const [globalIndex, shot] of shots.entries()) {
       : cls.mediaType === "document"
         ? [shot.topic.subject, "a genuine source or evidence artifact", "legible evidence relevant to the narration"]
         : [permissivePhrase(), `${semantics.categoryContextPhrase} without impersonating the named brand`, framing];
+  const treatmentId = evidenceCard.eligible ? "evidence-card" : cls.mediaType === "video" ? "video" : cls.productionClass === "designed-takeover" ? "designed-scene" : "still-motion";
+  const treatmentAssetClass = treatmentId === "designed-scene" ? "designed-html" : cls.mediaType;
   const base = {
     beatId,
     // Owned at the allocation fan-out: copied directly from the canonical script beat projection.
@@ -495,6 +501,12 @@ for (const [globalIndex, shot] of shots.entries()) {
     allocationId,
     lane: "visual-primary",
     productionClass: cls.productionClass,
+    treatmentId,
+    treatmentParams: Object.freeze({}),
+    assetClass: treatmentAssetClass,
+    rightsPolicyId: treatmentId === "evidence-card" ? "project-designed-sourced-claim" : treatmentId === "designed-scene" ? "project-designed" : treatmentId === "video" ? "reviewed-video" : "reviewed-media",
+    qaProfileId: treatmentId === "evidence-card" ? "evidence-card-v1" : treatmentId === "designed-scene" ? "designed-scene-v1" : treatmentId === "video" ? "video-v1" : "still-motion-v1",
+    treatmentRationale: `Resolved from production class ${cls.productionClass} and media type ${cls.mediaType} by the active treatment registry.`,
     sourcingProfile: cls.mediaType === "document" ? "documentary-evidence-first" : "contextual-default",
     timelineStartSec: shot.start,
     timelineEndSec: shot.end,

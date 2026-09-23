@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { resolveLookProfile } from "./creative_director.mjs";
 
 export const EVIDENCE_CARD_TIER = "evidence-card";
 export const EVIDENCE_CARD_ASSIGNMENT = "evidence-card";
@@ -9,6 +10,18 @@ export const EVIDENCE_CARD_MANIFEST = "assets/history/_review/evidence_cards.jso
 const compact = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 const sha256 = (value) => crypto.createHash("sha256").update(Buffer.isBuffer(value) ? value : (typeof value === "string" ? value : JSON.stringify(value))).digest("hex");
 const nonEmpty = (value) => compact(value).length > 0;
+
+export function resolveEvidenceClassVocabulary(root = process.cwd()) {
+  try {
+    const profile = JSON.parse(fs.readFileSync(path.join(root, "build", "intelligence", "channel_profile.json"), "utf8"));
+    const config = JSON.parse(fs.readFileSync(path.join(root, "build", "config", "domain_strategies.json"), "utf8"));
+    const aliases = config.aliases || {};
+    const requested = compact(profile.domain_strategy || profile.niche_id || config.defaultStrategy || "generic").toLowerCase();
+    const strategy = config.strategies?.[aliases[requested] || requested];
+    if (strategy?.evidenceClassVocabulary) return strategy.evidenceClassVocabulary;
+  } catch { /* validation below uses the neutral evidence vocabulary */ }
+  return { productionClassTerms: ["evidence", "claim", "proof", "document", "source", "citation"], sourceTerms: ["source", "record", "report", "document", "citation"] };
+}
 
 function sourceClaimText(source = {}) {
   if (nonEmpty(source.claimText)) return compact(source.claimText);
@@ -31,8 +44,9 @@ export function normalizeEvidenceSources(sources = []) {
 function evidenceBearing(record = {}) {
   if (record.evidenceBearing === true || record.claimBearing === true) return true;
   const productionClass = compact(record.productionClass).toLowerCase();
-  return record.mediaType === "document" || Boolean(record.evidenceIntent) ||
-    /(?:evidence|claim|proof|document|product|label|source|citation)/.test(productionClass);
+  const terms = record.evidenceClassVocabulary?.productionClassTerms || resolveEvidenceClassVocabulary(record.root).productionClassTerms;
+  const vocabulary = terms.map(term => compact(term).toLowerCase()).filter(Boolean);
+  return record.mediaType === "document" || Boolean(record.evidenceIntent) || vocabulary.some(term => productionClass.includes(term));
 }
 
 /**
@@ -189,6 +203,15 @@ export function renderEvidenceCardHtml(spec, { id = "evidence-card" } = {}) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
   const source = spec.source || spec.sources?.[0] || {};
+  const look = spec.lookProfile || null;
+  const palette = look?.palette || {};
+  const typography = look?.typography || {};
+  const canvas = look?.canvas || { width: 1920, height: 1080 };
+  const display = esc(typography.display || "Space Grotesk");
+  const body = esc(typography.body || display);
+  const ink = esc(palette.ink || "#071A33");
+  const paper = esc(palette.paper || "#E8F6FF");
+  const signal = esc(palette.signal || "#31D6C4");
   const sourceLine = [source.name, source.publisher, source.date].filter(nonEmpty).join(" · ");
   const asset = (spec.optionalAssets?.still || spec.optionalAssets?.logo)?.file;
   const assetTag = asset
@@ -197,9 +220,9 @@ export function renderEvidenceCardHtml(spec, { id = "evidence-card" } = {}) {
   const logo = spec.optionalAssets?.logo?.file && spec.optionalAssets?.still?.file
     ? `<img id="${esc(id)}_logo" alt="" src="${esc(String(spec.optionalAssets.logo.file).replaceAll("\\", "/"))}" style="position:absolute;right:150px;bottom:122px;width:240px;height:90px;object-fit:contain;opacity:.88;" />`
     : "";
-  return `<div id="${esc(id)}_plate" style="position:absolute;inset:0;background:linear-gradient(135deg,#111827,#26384d);"></div>
-    <div id="${esc(id)}_rule" style="position:absolute;left:120px;top:150px;width:10px;height:650px;background:#f4c56c;"></div>
+  return `<div id="${esc(id)}_plate" data-canvas-width="${Number(canvas.width)}" data-canvas-height="${Number(canvas.height)}" style="position:absolute;inset:0;background:linear-gradient(135deg,${ink},${paper});"></div>
+    <div id="${esc(id)}_rule" style="position:absolute;left:120px;top:150px;width:10px;height:650px;background:${signal};"></div>
     ${assetTag}${logo}
-    <div id="${esc(id)}_claim" style="position:absolute;left:190px;right:${asset ? 600 : 150}px;top:185px;font-family:'Space Grotesk';font-weight:800;font-size:58px;line-height:1.12;color:#fff;">${esc(spec.claimText)}</div>
-    <div id="${esc(id)}_source" style="position:absolute;left:190px;right:150px;bottom:155px;font-family:'Space Grotesk';font-weight:500;font-size:28px;line-height:1.25;color:#d7e0ea;">Source: ${esc(sourceLine)}</div>`;
+    <div id="${esc(id)}_claim" style="position:absolute;left:190px;right:${asset ? 600 : 150}px;top:185px;font-family:'${display}';font-weight:800;font-size:58px;line-height:1.12;color:${esc(palette.text || "#fff")};">${esc(spec.claimText)}</div>
+    <div id="${esc(id)}_source" style="position:absolute;left:190px;right:150px;bottom:155px;font-family:'${body}';font-weight:500;font-size:28px;line-height:1.25;color:${esc(palette.muted || "#d7e0ea")};">Source: ${esc(sourceLine)}</div>`;
 }

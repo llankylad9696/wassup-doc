@@ -16,6 +16,7 @@ import {ensureMaintenance} from "./lib/maintenance.mjs";
 import {ensureYtDlp} from "./lib/media_toolchain.mjs";
 import {assertNoActiveBuildDelegation} from "./lib/build_delegation.mjs";
 import {probeHostCapabilities} from "./lib/host_capabilities.mjs";
+import {diskBudgetPreflight, formatDiskBudgetReport, parseBytes} from "./lib/disk_budget.mjs";
 
 const ROOT = process.cwd();
 const results = [];
@@ -36,6 +37,27 @@ check("startup maintenance self-heal", !maintenanceError, maintenanceError?.mess
 const hostCapabilities = probeHostCapabilities();
 check("shared production state writable+lockable", hostCapabilities.ok,
   hostCapabilities.ok ? "quota and media-knowledge paths are usable" : hostCapabilities.blocker?.remediation || hostCapabilities.blocker?.error || "shared production state capability failed");
+// Storage is a first-class S03 dependency.  The disk-budget library evicts only typed cache
+// entries (never canonical evidence) before deciding whether the configured hard floor plus the
+// projected render/materialization need can be met.  The current episode is excluded from the
+// first pass so sibling closed-episode caches are reclaimed before touching its cache.
+let diskBudget = null;
+try {
+  const currentEpisode = String(process.env.EPISODE_ID || "").toUpperCase() || null;
+  diskBudget = diskBudgetPreflight({
+    root: ROOT,
+    projectedBytes: parseBytes(process.env.DISK_BUDGET_PROJECTED_BYTES || 0),
+    excludeEpisode: currentEpisode,
+    preferOtherEpisodes: Boolean(currentEpisode),
+    allowSharedCaches: true,
+  });
+  check("disk budget", diskBudget.ok,
+    diskBudget.ok ? `free=${diskBudget.bytesAvailable} afterSafeEviction=${diskBudget.bytesAfterSafeEviction} floor=${diskBudget.result.floorBytes}`
+      : `disk_budget_insufficient bytesNeeded=${diskBudget.bytesNeeded} bytesAvailable=${diskBudget.bytesAvailable} bytesEvictable=${diskBudget.bytesEvictable}`);
+} catch (error) {
+  diskBudget = {ok: false, classification: "disk_budget_insufficient", bytesNeeded: null, bytesAvailable: null, bytesEvictable: null, error: error.message};
+  check("disk budget", false, `disk_budget_insufficient ${error.message}`);
+}
 const run = (cmd, args) => {
   // Windows cannot spawn the npx.cmd shim with shell:false (EINVAL). Invoke
   // npm's JavaScript entrypoint directly so this probe remains shell-free.
@@ -316,7 +338,7 @@ for (const r of results) { if (!r.ok) fail++; console.log(`${r.ok ? "✔" : "✘
 // The supervisor consumes this machine-readable result rather than guessing from a generic npm
 // exit code. Keep categories deliberately small and operationally distinct.
 const failedChecks=results.filter(r=>!r.ok);
-const failureClassification=failedChecks.some(r=>/resolvable|provider suite reachable|authentication|credential|api key/i.test(`${r.name} ${r.detail}`))?"credential-blocked":failedChecks.some(r=>/skill|pinned\+installed|doctor|required provider contract|suite parity|node >=|ffmpeg|font|missing|freshness|capabilities/i.test(`${r.name} ${r.detail}`))?"maintenance-required":"episode-repairable";
+const failureClassification=failedChecks.some(r=>/disk budget|disk_budget_insufficient/i.test(`${r.name} ${r.detail}`))?"disk_budget_insufficient":failedChecks.some(r=>/resolvable|provider suite reachable|authentication|credential|api key/i.test(`${r.name} ${r.detail}`))?"credential-blocked":failedChecks.some(r=>/skill|pinned\+installed|doctor|required provider contract|suite parity|node >=|ffmpeg|font|missing|freshness|capabilities/i.test(`${r.name} ${r.detail}`))?"maintenance-required":"episode-repairable";
 const checkGroups = {
   capabilities: /capabilit|node >=|ffmpeg|doctor|skill|animate-text|font|chrome|memory|disk/i,
   dependencies: /maintenance|yt-dlp|hyperframes|^build\/|^assets\/|library|suite parity|provider registry\/contracts/i,
@@ -336,7 +358,7 @@ const preflightChecks = Object.fromEntries(Object.entries(checkGroups).map(([cat
 }));
 let modeEvidence=null;
 try { modeEvidence=JSON.parse(fs.readFileSync(path.join(ROOT,"build","production_mode.json"),"utf8")); } catch {}
-const preflightResult={schemaVersion:2,status:fail?"FAIL":"PASS",classification:fail?failureClassification:null,failedChecks:failedChecks.map(({name,detail})=>({name,detail})),checks:preflightChecks,checkedAt:new Date().toISOString(),...(modeEvidence?.episode?{episode:modeEvidence.episode,productionMode:modeEvidence.mode}:{} )};
+const preflightResult={schemaVersion:2,status:fail?"FAIL":"PASS",classification:fail?failureClassification:null,failedChecks:failedChecks.map(({name,detail})=>({name,detail})),checks:preflightChecks,diskBudget:diskBudget?.result ? formatDiskBudgetReport(diskBudget.result) : diskBudget,checkedAt:new Date().toISOString(),...(modeEvidence?.episode?{episode:modeEvidence.episode,productionMode:modeEvidence.mode}:{} )};
 try { fs.writeFileSync(path.join(ROOT, "build", "preflight_result.json"), `${JSON.stringify(preflightResult, null, 2)}\n`); } catch {}
 console.log(fail ? `\n✘ PREFLIGHT FAILED (${fail}) — fix before ANY episode work; first-choice config is mandatory (master §14).`
                  : "\n✔ PREFLIGHT PASS — first-choice configuration confirmed; proceed.");

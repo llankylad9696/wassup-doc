@@ -199,6 +199,7 @@ export function materialPayload(doc) {
     items: doc.items,
     recap: doc.recap,
     special: doc.special,
+    ...(Array.isArray(doc.treatments) && doc.treatments.length ? { treatments: doc.treatments } : {}),
   });
 }
 
@@ -321,6 +322,21 @@ export function validateRenderInput({ doc, contract, policy }) {
     if (!isText(p)) errs.push(`lockedMediaPaths[${i}] must be a non-empty path`);
     else if (p.includes("\\") || path.isAbsolute(p)) errs.push(`lockedMediaPaths[${i}] "${p}" must be a forward-slash repository-relative path`);
   });
+
+  // TREATMENTS. This optional S22 sidecar is carried only when the locked storyboard/compiler
+  // supplied typed treatment metadata; legacy data.mjs remains the six-export compatibility view.
+  if (doc.treatments !== undefined) {
+    if (!Array.isArray(doc.treatments)) errs.push("treatments must be an array when supplied");
+    else doc.treatments.forEach((row, i) => {
+      const label = `treatments[${i}]`;
+      if (!row || typeof row !== "object" || Array.isArray(row)) { errs.push(`${label} must be an object`); return; }
+      for (const key of ["allocationId", "treatmentId", "assetClass", "rightsPolicyId", "qaProfileId", "treatmentRationale", "treatmentParamsHash"]) {
+        if (row[key] !== undefined && row[key] !== null && typeof row[key] !== "string") errs.push(`${label}.${key} must be a string when supplied`);
+      }
+      if (row.treatmentParamsHash !== undefined && row.treatmentParamsHash !== null && !/^[a-f0-9]{64}$/i.test(row.treatmentParamsHash)) errs.push(`${label}.treatmentParamsHash must be a sha256 digest`);
+      if (row.treatmentParams !== undefined && (!row.treatmentParams || typeof row.treatmentParams !== "object" || Array.isArray(row.treatmentParams))) errs.push(`${label}.treatmentParams must be an object`);
+    });
+  }
 
   // ITEMS.
   const itemNumbers = [];
@@ -466,8 +482,8 @@ export function checkRenderStatTraceability({ doc, contract, corpus }) {
  * the same bytes. Assembly only: every value must already have been resolved by the producer, and
  * this function supplies no default for any of them.
  */
-export function buildRenderInput({ episode, contract, sources, duration, lockedMediaPaths, chapters, items, recap, special }) {
-  return {
+export function buildRenderInput({ episode, contract, sources, duration, lockedMediaPaths, chapters, items, recap, special, treatments = [] }) {
+  const doc = {
     schemaVersion: RENDER_INPUT_SCHEMA_VERSION,
     kind: RENDER_INPUT_KIND,
     episode: String(episode || "").toUpperCase(),
@@ -480,6 +496,8 @@ export function buildRenderInput({ episode, contract, sources, duration, lockedM
     recap,
     special,
   };
+  if (Array.isArray(treatments) && treatments.length) doc.treatments = treatments;
+  return doc;
 }
 
 /**

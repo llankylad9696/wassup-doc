@@ -30,7 +30,10 @@ const input = (needsPlate = false, { finalSection = false } = {}) => ({
     { kind: "chapter", id: "ch0_open", memberItemNumbers: [] }, { kind: "chapter", id: "ch1_items", memberItemNumbers: [3, 2] },
     { kind: "item", itemNumber: 3, copy: { hold: 3, needsPlate } }, { kind: "item", itemNumber: 2, copy: { hold: 3.5, needsPlate: !needsPlate } },
   ] },
-  storyboardCompiled: { mediaRows: [{ file: "assets/history/three.jpg" }, { file: "assets/history/two.jpg" }] },
+  storyboardCompiled: { mediaRows: [
+    { file: "assets/history/three.jpg", allocationId: "opaque_three-primary", treatmentId: "still-motion", treatmentParams: { motionTreatment: "slow-push" }, assetClass: "image", rightsPolicyId: "reviewed-media", qaProfileId: "still-motion-v1", treatmentRationale: "fixture still treatment" },
+    { file: "assets/history/two.jpg", allocationId: "opaque_two-primary", treatmentId: "evidence-card", treatmentParams: {}, assetClass: "evidence", rightsPolicyId: "project-designed-sourced-claim", qaProfileId: "evidence-card-v1", treatmentRationale: "fixture evidence treatment" },
+  ] },
   scriptBeats: [
     { id: "opaque_three", role: "item", itemGroup: "ranked", displayRank: 3 }, { id: "opaque_two", role: "item", itemGroup: "ranked", displayRank: 2 },
     ...(!finalSection ? [{ id: "recap_boundary", role: "recap" }] : []),
@@ -50,6 +53,8 @@ assert.deepEqual(doc.items.map((item) => item.needsPlate), [true, false], "autho
 assert.deepEqual(doc.items.map((item) => item.hold), [3, 3.5], "authored hold values must survive producer unchanged");
 assert.deepEqual(doc.items.map((item) => item.announce), [12, 55], "authoritative transcript word timing must resolve before serialization");
 assert.deepEqual(doc.items.map((item) => item.end), [55, 80], "the last ranked item must end at the next canonical non-item section boundary, never episode duration");
+assert.deepEqual(doc.treatments.map((row) => row.treatmentId), ["still-motion", "evidence-card"], "typed treatments must survive compiled S22 rows into render input");
+assert.deepEqual(doc.treatments[0].treatmentParams, { motionTreatment: "slow-push" }, "treatmentParams must remain immutable data through the bridge");
 const trueFinalSection = produceRenderInput(input(true, { finalSection: true }));
 assert.equal(trueFinalSection.items.at(-1).end, 120, "only a final structural section may seed its final item end from DURATION");
 assert.deepEqual(doc.lockedMediaPaths, ["assets/history/three.jpg", "assets/history/two.jpg"], "compiled mediaRows ordering is authoritative");

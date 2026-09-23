@@ -9,6 +9,7 @@ import {planBindingValid, stampPlanBinding} from "./lib/plan_binding.mjs";
 import {assessProviderCoverage, coverageStampBinding} from "./lib/provider_essentiality.mjs";
 import {computeBatchHash} from "./lib/batch_hash.mjs";
 import {EVIDENCE_CARD_TIER, EVIDENCE_CARD_MANIFEST, evidenceCardEligibility, evidenceCardManifestEntry, validateEvidenceCardSpec} from "./lib/evidence_card.mjs";
+import {isModel3dFormat} from "./lib/model3d_asset_class.mjs";
 
 const ROOT=process.cwd(),args=process.argv.slice(2),value=flag=>{const i=args.indexOf(flag);return i>=0?args[i+1]:"";};
 verifyGateIntegrity("media_census.mjs");
@@ -57,7 +58,7 @@ const generatedAttestationManifestFile=generatedAttestation?path.resolve(ROOT,ge
 if(generatedItems.length&&(generatedAttestation?.schemaVersion!==1||!planBindingValid(generatedAttestation,PLAN)||!generatedAttestationManifestFile||!fs.existsSync(generatedAttestationManifestFile)||!fs.statSync(generatedAttestationManifestFile).isFile()||generatedAttestation.manifestSha256!==sha(generatedAttestationManifestFile)||!Array.isArray(generatedAttestation.producerRunIds)||generatedAttestation.producerRunIds.includes(generatedAttestation.reviewerRunId)||generatedItems.some(item=>!generatedAttestation.itemNames?.includes(item.name))))throw new Error("generated media critique attestation is stale, self-stage-reviewed, or incomplete");
 if(hasMisses&&(misses.batchHash!==candidates.batchHash||shortlist.batchHash!==candidates.batchHash))throw new Error("miss/shortlist evidence is stale for the current candidate batch");
 const manifests=new Map(),manifestRows=rel=>{const file=inside(rel);if(!fs.existsSync(file))throw new Error(`manifest missing: ${rel}`);if(!manifests.has(file)){const doc=read(file),rows=Array.isArray(doc)?doc:doc.assets;if(!Array.isArray(rows))throw new Error(`unsupported manifest shape: ${rel}`);manifests.set(file,{file,sha256:sha(file),rows});}return manifests.get(file).rows;};
-const kindOf=(file,entry={})=>{if(entry.actualMedia?.kind)return entry.actualMedia.kind;const ext=path.extname(file).toLowerCase();if(/\.(mp4|mov|webm|m4v)$/.test(ext))return"video";if(/\.(png|jpe?g|webp|gif|svg|tiff?)$/.test(ext))return"image";if(/\.(mp3|wav|ogg|m4a|flac)$/.test(ext))return"audio";if(/\.pdf$/.test(ext))return"document";return"unknown";};
+const kindOf=(file,entry={})=>{if(entry.actualMedia?.kind)return entry.actualMedia.kind;const ext=path.extname(file).toLowerCase();if(/\.(mp4|mov|webm|m4v)$/.test(ext))return"video";if(/\.(png|jpe?g|webp|gif|svg|tiff?)$/.test(ext))return"image";if(/\.(mp3|wav|ogg|m4a|flac)$/.test(ext))return"audio";if(/\.pdf$/.test(ext))return"document";if(isModel3dFormat(ext))return"model3d";return"unknown";};
 const kindMatches=(wanted,actual)=>wanted==="map"?["image","document","map"].includes(actual):wanted==="document"?["image","document"].includes(actual):["sfx","ambience","foley"].includes(wanted)?actual==="audio":wanted===actual;
 const checked=[];let blocked=0;
 for(const item of plan.items){

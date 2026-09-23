@@ -82,7 +82,8 @@
       "mediaTypes": [
         "image",
         "object",
-        "document"
+        "document",
+        "model3d"
       ],
       "responseShape": "response.rows[] + response.rowCount; online_media.media[]",
       "pagination": "rows/start with response.rowCount",
@@ -268,6 +269,37 @@
       "pagination": "page/page_size over collection.metadata.total_hits",
       "directMedia": "resolve the item asset manifest and select a real media derivative; search thumbnails are review-only",
       "rightsPolicy": "NASA provenance is not blanket proof for every item; item credits and third-party restrictions require human review"
+    },
+    "nasa-3d": {
+      "endpoint": "https://api.github.com/repos/nasa/NASA-3D-Resources/git/trees/main",
+      "officialDocs": [
+        "https://docs.github.com/en/rest/git/trees",
+        "https://github.com/nasa/NASA-3D-Resources",
+        "https://nasa3d.arc.nasa.gov/"
+      ],
+      "auth": "public GitHub repository tree; no credential",
+      "mediaTypes": [
+        "model3d"
+      ],
+      "responseShape": "git tree recursive[] -> locally cached glTF/GLB/STL manifest",
+      "pagination": "recursive tree response; truncated=true is a fail-closed diagnostic",
+      "directMedia": "raw.githubusercontent.com path for each tree blob; GitHub file URL retained as provenance",
+      "rightsPolicy": "NASA media usage guidelines / public domain; preserve NASA attribution and explicit no-endorsement/no-logo-misuse restriction, and review any item-specific third-party notice"
+    },
+    "polyhaven": {
+      "endpoint": "https://api.polyhaven.com/assets",
+      "officialDocs": [
+        "https://api.polyhaven.com/",
+        "https://polyhaven.com/license"
+      ],
+      "auth": "public API; no credential",
+      "mediaTypes": [
+        "model3d"
+      ],
+      "responseShape": "assets?type=models|hdris|textures index -> per-asset info/files",
+      "pagination": "asset index is a bounded object; per-asset info is resolved only for shortlisted ids",
+      "directMedia": "per-asset files URL selected for glTF/GLB, HDR/EXR, or texture raster; Poly Haven record URL retained",
+      "rightsPolicy": "CC0 only; candidate license is machine-mapped to cc0 and commercialUse=true"
     },
     "logo-dev": {
       "endpoint": "https://api.logo.dev/search and https://img.logo.dev/{domain}",

@@ -204,6 +204,8 @@ for (const shot of shots) {
   const evidenceSources = evidenceSourcesFor(shot.topic);
   const actionIsEvidence = scriptBeats.get(shot.topic.section)?.actionIsEvidence === true || shot.topic.actionIsEvidence === true;
   const evidenceCard = evidenceCardEligibility({
+    root: ROOT,
+    evidenceClassVocabulary: strategy.evidenceClassVocabulary,
     mediaType: cls.mediaType,
     productionClass: cls.productionClass,
     evidenceBearing: cls.productionClass === "source-document" || cls.productionClass === "product-proof" || cls.mediaType === "document",
@@ -230,12 +232,20 @@ for (const shot of shots) {
   const mustShow = cls.mediaType === "document"
     ? [subject, "a genuine attributable evidence artifact relevant to the spoken claim", "legible evidence or unmistakable source identity"]
     : [subject, `truthful ${category} context connected to this beat`, framing];
+  const treatmentId = evidenceCard.eligible ? "evidence-card" : cls.mediaType === "video" ? "video" : cls.productionClass === "designed-takeover" ? "designed-scene" : "still-motion";
+  const treatmentAssetClass = treatmentId === "designed-scene" ? "designed-html" : cls.mediaType;
   const base = {
     beatId,
     scriptBeatId: shot.topic.scriptBeatId,
     allocationId,
     lane: "visual-primary",
     productionClass: cls.productionClass,
+    treatmentId,
+    treatmentParams: Object.freeze({}),
+    assetClass: treatmentAssetClass,
+    rightsPolicyId: treatmentId === "evidence-card" ? "project-designed-sourced-claim" : treatmentId === "designed-scene" ? "project-designed" : treatmentId === "video" ? "reviewed-video" : "reviewed-media",
+    qaProfileId: treatmentId === "evidence-card" ? "evidence-card-v1" : treatmentId === "designed-scene" ? "designed-scene-v1" : treatmentId === "video" ? "video-v1" : "still-motion-v1",
+    treatmentRationale: `Resolved from production class ${cls.productionClass} and media type ${cls.mediaType} by the active treatment registry.`,
     sourcingProfile: cls.mediaType === "document" ? "documentary-evidence-first" : "contextual-default",
     timelineStartSec: shot.start,
     timelineEndSec: shot.end,

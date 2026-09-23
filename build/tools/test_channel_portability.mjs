@@ -10,6 +10,7 @@ import {fileURLToPath} from "node:url";
 import {resolveDomainStrategy} from "./lib/domain_strategy.mjs";
 import {resolveMediaSemantics} from "./lib/channel_framing.mjs";
 import {resolveCreativeContract} from "./lib/creative_director.mjs";
+import {resolveEnabledTreatments} from "./lib/treatment_registry.mjs";
 import {relevanceTerms} from "./lib/provider_clients.mjs";
 import {measureScriptShape} from "./lib/script_shape.mjs";
 import {createEvidenceContext} from "../../engine/adapters/evidence_context.mjs";
@@ -132,6 +133,8 @@ function runOfflineMappers(channel) {
     domain: resolveDomainStrategy(temp),
     semantics: resolveMediaSemantics(temp),
     style: resolveCreativeContract(temp),
+    treatments: resolveEnabledTreatments(temp, profile.domain_strategy),
+    look: resolveCreativeContract(temp).look,
     scriptShape: shape,
     briefing: briefing.policy,
     mediaPlan,
@@ -140,6 +143,8 @@ function runOfflineMappers(channel) {
   assert.equal(resolveProjectIdentity(temp), profile.channel_id);
   assert.doesNotMatch(JSON.stringify(resolved), NO_GROCERY, `${name} resolved config/plan leaked Grocery vocabulary`);
   assert.doesNotMatch(JSON.stringify(items.map(item => item.queryFamilies)), NO_GROCERY, `${name} query families leaked Grocery vocabulary`);
+  assert.ok(resolved.treatments.ids.includes("evidence-card"), `${name} must resolve the shared evidence-card treatment`);
+  assert.ok(resolved.look.brand && resolved.look.grade && resolved.look.canvas.width > 0, `${name} must resolve a complete look profile`);
   return resolved;
 }
 
@@ -151,6 +156,7 @@ assert.equal(resolveProjectIdentity(ROOT), "grocery-verdict");
 assert.ok(relevanceTerms("food label galaxy", {root: ROOT}).every(term => !["food", "label"].includes(term)));
 
 const results = [];
+const looks = [];
 for (const [name, index] of [["space-explainer", 1], ["landmark-history", 2]]) {
   const channel = prepareRoot(name, index);
   try {
@@ -160,10 +166,17 @@ for (const [name, index] of [["space-explainer", 1], ["landmark-history", 2]]) {
     assert.ok(domain.options.preferredProviders.length > 0);
     assert.ok(!domain.options.preferredProviders.some(provider => /usda|openfda/i.test(provider)));
     const resolved = runOfflineMappers(channel);
+    looks.push(resolved.look);
     results.push({name, domain: domain.id, dominantStyle: resolved.style.profiles.dominant, beats: resolved.scriptShape.beats, allocations: resolved.mediaPlan.allocations.length});
   } finally {
     fs.rmSync(channel.temp, {recursive: true, force: true});
   }
 }
+
+assert.equal(new Set(looks.map(look => look.brand)).size, 2, "synthetic channels must have distinct brands");
+assert.equal(new Set(looks.map(look => look.grade)).size, 2, "synthetic channels must have distinct grades");
+assert.equal(looks[0].textureOverlay, "dust-particles");
+assert.equal(looks[1].textureOverlay, "film-grain-paper");
+assert.notDeepEqual(looks[0].typography, looks[1].typography, "synthetic channels must not share Grocery typography");
 
 console.log(`test_channel_portability: PASS (${results.map(row => `${row.name} -> ${row.domain}/${row.dominantStyle}, ${row.beats} beats/${row.allocations} allocations`).join("; ")}; grocery compatibility retained)`);

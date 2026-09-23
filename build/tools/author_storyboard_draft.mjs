@@ -141,7 +141,7 @@ function rationaleFor(item, manifestEntry) {
 // fall-back to this channel's food vocabulary -- silently using the wrong niche's cue list is the
 // exact failure this override exists to prevent.
 const DEFAULT_THEMATIC_FALLBACK = ["truthfully carries", "category-?level", "category context", "without impersonating", "thematic"];
-const DEFAULT_LITERAL_EVIDENCE = ["label (?:is |reads?|shows?|visible)", "ingredient (?:list|panel)", "nutrition facts", "legible", "readable text", "reads clearly"];
+const DEFAULT_LITERAL_EVIDENCE = ["legible", "readable text", "reads clearly", "document(?: text| line)?", "record(?: text| line)?", "source(?: text| line)?"];
 function cueRegex(configured, fallback, where) {
   if (configured === undefined) return new RegExp(fallback.join("|"), "i");
   if (!Array.isArray(configured) || !configured.length || configured.some(p => typeof p !== "string" || !p.trim())) {
@@ -243,6 +243,12 @@ const beats = allocations.map((allocation, index) => {
     timelineStartSec: allocation.timelineStartSec,
     timelineEndSec: allocation.timelineEndSec,
     rationale,
+    treatmentId: item?.treatmentId || (isEvidenceCard ? "evidence-card" : allocation.selectedMediaType === "video" ? "video" : isDesigned ? "designed-scene" : "still-motion"),
+    treatmentParams: structuredClone(item?.treatmentParams || {}),
+    assetClass: item?.assetClass || (isDesigned && !isEvidenceCard ? "designed-html" : allocation.selectedMediaType || "image"),
+    rightsPolicyId: item?.rightsPolicyId || (isEvidenceCard ? "project-designed-sourced-claim" : isDesigned ? "project-designed" : allocation.selectedMediaType === "video" ? "reviewed-video" : "reviewed-media"),
+    qaProfileId: item?.qaProfileId || (isEvidenceCard ? "evidence-card-v1" : isDesigned ? "designed-scene-v1" : allocation.selectedMediaType === "video" ? "video-v1" : "still-motion-v1"),
+    treatmentRationale: item?.treatmentRationale || rationale,
   };
   if (isDesigned) {
     media.sourceType = isEvidenceCard ? "evidence-card" : "designed-scene";

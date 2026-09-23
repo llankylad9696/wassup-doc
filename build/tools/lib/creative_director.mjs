@@ -170,6 +170,43 @@ function resolvePresenter(channelProfile, presenterPolicy) {
   };
 }
 
+// One channel-look resolver shared by planning, evidence cards, bridge metadata and renderers.
+// Domain strategies own the defaults; a channel may provide a complete lookProfile override for
+// deliberate brand variants, but partial overrides are rejected so a new channel cannot silently
+// inherit another channel's typography or canvas.
+export function resolveLookProfile(root = process.cwd(), channelProfile = null) {
+  const profileFile = path.join(root, "build", "intelligence", "channel_profile.json");
+  const profile = channelProfile || json(profileFile);
+  const strategiesFile = path.join(root, "build", "config", "domain_strategies.json");
+  const strategies = json(strategiesFile);
+  const aliases = strategies.aliases || {};
+  const requested = normalizeAliasToken(profile.domain_strategy || profile.niche_id || strategies.defaultStrategy || "generic");
+  const strategyId = aliases[requested] || requested;
+  const strategy = strategies.strategies?.[strategyId];
+  if (!strategy) throw new Error(`creative-director: no domain strategy ${strategyId} for look profile`);
+  const look = profile.lookProfile || profile.look || strategy.lookProfile;
+  if (!look || typeof look !== "object") throw new Error(`creative-director: domain strategy ${strategyId} has no lookProfile`);
+  const canvas = look.canvas || {};
+  for (const key of ["width", "height", "fps"]) if (!(Number(canvas[key]) > 0)) throw new Error(`creative-director: lookProfile.canvas.${key} must be positive`);
+  if (!String(canvas.aspect || "").trim()) throw new Error("creative-director: lookProfile.canvas.aspect is required");
+  for (const key of ["brand", "grade", "captionStyle", "textureOverlay"]) if (!String(look[key] || "").trim()) throw new Error(`creative-director: lookProfile.${key} is required`);
+  if (!look.palette || typeof look.palette !== "object") throw new Error("creative-director: lookProfile.palette is required");
+  if (!look.typography || typeof look.typography !== "object") throw new Error("creative-director: lookProfile.typography is required");
+  if (!Array.isArray(look.transitionPalette) || !look.transitionPalette.length) throw new Error("creative-director: lookProfile.transitionPalette must be non-empty");
+  if (!Array.isArray(look.aslTargetBand) || look.aslTargetBand.length !== 2 || look.aslTargetBand.some(value => !(Number(value) > 0)) || Number(look.aslTargetBand[0]) > Number(look.aslTargetBand[1])) throw new Error("creative-director: lookProfile.aslTargetBand must be [min,max]");
+  return {
+    brand: String(look.brand),
+    palette: { ...look.palette },
+    typography: { ...look.typography },
+    canvas: { width: Number(canvas.width), height: Number(canvas.height), fps: Number(canvas.fps), aspect: String(canvas.aspect) },
+    grade: String(look.grade), grain: Number(look.grain || 0), vignette: Boolean(look.vignette),
+    textureOverlay: String(look.textureOverlay), transitionPalette: [...look.transitionPalette],
+    captionStyle: String(look.captionStyle), aslTargetBand: [Number(look.aslTargetBand[0]), Number(look.aslTargetBand[1])],
+    sfxPalette: Array.isArray(look.sfxPalette) ? [...look.sfxPalette] : [],
+    source: `domain_strategies.${strategyId}.lookProfile`,
+  };
+}
+
 export function resolveCreativeContract(root = process.cwd(), options = {}) {
   const defaultsFile = path.join(root, "build", "config", "creative_contract_defaults.json");
   if (!fs.existsSync(defaultsFile)) throw new Error("creative-director: missing build/config/creative_contract_defaults.json");
@@ -185,6 +222,7 @@ export function resolveCreativeContract(root = process.cwd(), options = {}) {
   if (!channelProfile) throw new Error("creative-director: active build/intelligence/channel_profile.json is required");
 
   const entries = normalizeMix(root, channelProfile, registry);
+  const look = resolveLookProfile(root, channelProfile);
   const dominant = [...entries].sort((a, b) => b.weight - a.weight || a.id.localeCompare(b.id))[0];
   const excerptPolicyFile = path.join(root, "build", "config", "credited_excerpt_policy.json");
   const excerptPolicy = fs.existsSync(excerptPolicyFile) ? json(excerptPolicyFile) : null;
@@ -202,6 +240,7 @@ export function resolveCreativeContract(root = process.cwd(), options = {}) {
       audience: channelProfile.audience || null,
       editorial: channelProfile.editorial || null,
     },
+    look,
     profiles: {
       dominant: dominant.id,
       mix: Object.fromEntries(entries.map((item) => [item.id, item.weight])),

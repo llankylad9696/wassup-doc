@@ -11,13 +11,58 @@
       "mediaPlan": {
         "minShotSec": 1.5
       },
+      "treatments": {
+        "enabledTreatments": ["still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "map-locator", "map-route", "map-choropleth", "atmosphere-overlay"]
+      },
+      "lookProfile": {
+        "brand": "Channel Documentary",
+        "palette": {
+          "ink": "#0E1626",
+          "paper": "#FFFFFF",
+          "signal": "#FFC53D",
+          "muted": "#5B6472",
+          "danger": "#A13036",
+          "safe": "#227A50"
+        },
+        "typography": {
+          "display": "Space Grotesk",
+          "body": "DM Sans",
+          "mono": "Space Mono",
+          "title": "Space Grotesk"
+        },
+        "canvas": {
+          "width": 1920,
+          "height": 1080,
+          "fps": 25,
+          "aspect": "16:9"
+        },
+        "grade": "neutral-documentary",
+        "grain": 0.035,
+        "vignette": false,
+        "textureOverlay": "none",
+        "transitionPalette": ["hard-cut", "restrained-dissolve"],
+        "captionStyle": "burned-in-bottom-pill",
+        "aslTargetBand": [1.5, 3.5],
+        "sfxPalette": ["hit", "whoosh", "riser", "ambience"]
+      },
+      "sourcing": {
+        "queryStopwords": ["about", "after", "again", "against", "before", "between", "close", "context", "contextual", "during", "evidence", "food", "foods", "footage", "from", "image", "images", "into", "kitchen", "more", "other", "photo", "photos", "product", "products", "scene", "shot", "shots", "stock", "that", "their", "these", "this", "those", "video", "videos", "visual", "with"],
+        "queryFiller": ["and", "the", "a", "an", "in", "on", "at", "for", "of", "to", "is", "are", "was", "were", "showing", "comparing", "reading", "inspection", "editorial", "still", "consumer", "genuine", "truthful", "legible", "current", "clean", "official", "relevant", "narration", "supporting", "category"]
+      },
+      "review": {
+        "contextEvidenceRule": "Generic contextual media may support a mechanism but may not impersonate the named subject.",
+        "namedEvidenceTerms": ["document", "report", "record", "filing", "study", "paper", "journal", "newspaper", "article", "archive", "map", "chart", "graph", "table", "screenshot", "source", "citation", "court", "regulator", "official"],
+        "treatmentRules": {
+          "contextual": "review the visible subject and relationship to the beat",
+          "evidence": "review legibility, attribution and exact claim support"
+        }
+      },
+      "evidenceClassVocabulary": {
+        "productionClassTerms": ["evidence", "claim", "proof", "document", "product", "label", "source", "citation"],
+        "sourceTerms": ["source", "record", "report", "document", "citation"]
+      },
       "relevance": {
-        "stopwords": [
-          "close", "up", "shot", "shots", "view", "photo", "photos", "image", "images",
-          "video", "videos", "texture", "background", "closeup", "clean", "holding", "pouring",
-          "scene", "setting", "indoor", "indoors", "table", "counter", "surface", "macro",
-          "footage", "clip", "clips", "stock", "editorial", "context", "comparing", "detail", "details"
-        ]
+        "stopwords": ["close", "up", "shot", "shots", "view", "photo", "photos", "image", "images", "video", "videos", "texture", "background", "closeup", "clean", "holding", "pouring", "scene", "setting", "indoor", "indoors", "table", "counter", "surface", "macro", "footage", "clip", "clips", "stock", "editorial", "context", "comparing", "detail", "details"]
       },
       "metrics": {
         "evidenceShare": {
@@ -35,18 +80,68 @@
       "researchMode": "grocery-regulatory-v1",
       "mediaPlanMode": "grocery-v1",
       "description": "Compatibility strategy for the current Grocery Verdict evidence workflow. Domain-specific regulatory lookup and media heuristics live behind the strategy boundary rather than in the universal dispatcher.",
+      "treatments": {
+        "enabledTreatments": ["still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "map-locator", "atmosphere-overlay"]
+      },
+      "lookProfile": {
+        "brand": "Grocery Verdict",
+        "palette": {
+          "cream": "#FFFFFF",
+          "cream2": "#F1F3F6",
+          "butter": "#FFC53D",
+          "red": "#A13036",
+          "terra": "#A13036",
+          "brown": "#0E1626",
+          "brownmid": "#5B6472",
+          "green": "#227A50",
+          "white": "#FFFFFF",
+          "glass": "rgb(255,255,255)",
+          "ink": "#0E1626",
+          "paper": "#FFFFFF",
+          "signal": "#FFC53D",
+          "muted": "#5B6472",
+          "danger": "#A13036",
+          "safe": "#227A50"
+        },
+        "typography": {
+          "display": "Space Grotesk",
+          "body": "DM Sans",
+          "mono": "Space Mono",
+          "title": "Space Grotesk"
+        },
+        "canvas": {
+          "width": 1920,
+          "height": 1080,
+          "fps": 25,
+          "aspect": "16:9"
+        },
+        "grade": "warm-paper",
+        "grain": 0.035,
+        "vignette": false,
+        "textureOverlay": "none",
+        "transitionPalette": ["hard-cut", "restrained-dissolve", "warm-light-leak"],
+        "captionStyle": "burned-in-bottom-pill",
+        "aslTargetBand": [1.5, 3.5],
+        "sfxPalette": ["hit", "whoosh", "riser", "ambience"]
+      },
+      "sourcing": {
+        "queryStopwords": ["about", "after", "again", "against", "before", "between", "close", "context", "contextual", "during", "evidence", "food", "foods", "footage", "from", "image", "images", "into", "kitchen", "more", "other", "photo", "photos", "product", "products", "scene", "shot", "shots", "stock", "that", "their", "these", "this", "those", "video", "videos", "visual", "with"],
+        "queryFiller": ["and", "the", "a", "an", "in", "on", "at", "for", "of", "to", "is", "are", "was", "were", "showing", "comparing", "reading", "inspection", "editorial", "still", "consumer", "genuine", "truthful", "legible", "current", "clean", "official", "relevant", "narration", "supporting", "category"]
+      },
+      "review": {
+        "contextEvidenceRule": "Category context may support a consumer claim but may not impersonate a named product or package.",
+        "namedEvidenceTerms": ["document", "report", "record", "filing", "study", "paper", "journal", "newspaper", "article", "archive", "map", "chart", "graph", "table", "screenshot", "source", "citation", "court", "regulator", "official", "label", "ingredient"],
+        "treatmentRules": {
+          "contextual": "review visible category relevance and non-impersonation",
+          "evidence": "review exact label/document legibility and source attribution"
+        }
+      },
+      "evidenceClassVocabulary": {
+        "productionClassTerms": ["evidence", "claim", "proof", "document", "product", "label", "source", "citation"],
+        "sourceTerms": ["source", "record", "report", "document", "citation", "label", "ingredient"]
+      },
       "relevance": {
-        "stopwords": [
-          "close", "up", "shot", "shots", "view", "photo", "photos", "image", "images", "video", "videos",
-          "kitchen", "pantry", "home", "jar", "jars", "bottle", "bottles", "tin", "tins", "bowl", "bowls",
-          "container", "containers", "texture", "background", "closeup", "clean", "plating", "hand", "hands",
-          "holding", "pouring", "scene", "setting", "indoor", "indoors", "table", "counter", "surface", "macro",
-          "footage", "clip", "clips", "stock", "product", "products", "food", "foods", "fresh", "american",
-          "shopper", "shoppers", "shopping", "grocery", "groceries", "aisle", "aisles", "store", "stores",
-          "supermarket", "supermarkets", "editorial", "context", "consumer", "consumers", "comparing", "reading",
-          "package", "packages", "packaged", "label", "labels", "evidence", "detail", "details", "category",
-          "categories", "major", "company", "companies", "record", "records"
-        ]
+        "stopwords": ["close", "up", "shot", "shots", "view", "photo", "photos", "image", "images", "video", "videos", "kitchen", "pantry", "home", "jar", "jars", "bottle", "bottles", "tin", "tins", "bowl", "bowls", "container", "containers", "texture", "background", "closeup", "clean", "plating", "hand", "hands", "holding", "pouring", "scene", "setting", "indoor", "indoors", "table", "counter", "surface", "macro", "footage", "clip", "clips", "stock", "product", "products", "food", "foods", "fresh", "american", "shopper", "shoppers", "shopping", "grocery", "groceries", "aisle", "aisles", "store", "stores", "supermarket", "supermarkets", "editorial", "context", "consumer", "consumers", "comparing", "reading", "package", "packages", "packaged", "label", "labels", "evidence", "detail", "details", "category", "categories", "major", "company", "companies", "record", "records"]
       },
       "metrics": {
         "evidenceShare": {
@@ -64,11 +159,61 @@
       "researchMode": "generic-web-v1",
       "mediaPlanMode": "generic-v1",
       "description": "Evidence-led space and astronomy documentary strategy favoring public-domain agency imagery and attributable archival records.",
+      "treatments": {
+        "enabledTreatments": ["still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "map-locator", "map-route", "map-choropleth", "globe-corridor", "atmosphere-overlay"]
+      },
+      "lookProfile": {
+        "brand": "Space Explainer",
+        "palette": {
+          "ink": "#071A33",
+          "paper": "#E8F6FF",
+          "signal": "#31D6C4",
+          "muted": "#8AA6BF",
+          "danger": "#FF6B6B",
+          "safe": "#70E1B5"
+        },
+        "typography": {
+          "display": "Source Serif 4",
+          "body": "Inter",
+          "mono": "IBM Plex Mono",
+          "title": "Source Serif 4"
+        },
+        "canvas": {
+          "width": 1920,
+          "height": 1080,
+          "fps": 25,
+          "aspect": "16:9"
+        },
+        "grade": "deep-blue-teal",
+        "grain": 0.018,
+        "vignette": true,
+        "textureOverlay": "dust-particles",
+        "transitionPalette": ["hard-cut", "star-dissolve", "teal-whoosh"],
+        "captionStyle": "quiet-lower-third",
+        "aslTargetBand": [3.5, 3.5],
+        "sfxPalette": ["soft-hit", "spatial-whoosh", "riser", "deep-ambience"]
+      },
+      "sourcing": {
+        "queryStopwords": ["about", "after", "again", "against", "before", "between", "close", "context", "contextual", "during", "evidence", "footage", "from", "image", "images", "into", "more", "other", "photo", "photos", "scene", "shot", "shots", "stock", "that", "their", "these", "this", "those", "video", "videos", "visual", "with"],
+        "queryFiller": ["and", "the", "a", "an", "in", "on", "at", "for", "of", "to", "is", "are", "was", "were", "showing", "editorial", "still", "narration", "supporting"]
+      },
+      "review": {
+        "contextEvidenceRule": "Contextual astronomy media may explain scale or mechanism but may not impersonate a specific mission or observation.",
+        "namedEvidenceTerms": ["mission", "observatory", "record", "paper", "study", "archive", "map", "chart", "diagram", "source", "citation", "agency"],
+        "treatmentRules": {
+          "contextual": "review scale, mechanism and subject relationship",
+          "evidence": "review agency attribution, date and readable measurement"
+        }
+      },
+      "evidenceClassVocabulary": {
+        "productionClassTerms": ["evidence", "claim", "proof", "document", "source", "citation", "mission", "measurement"],
+        "sourceTerms": ["source", "record", "report", "paper", "citation", "mission"]
+      },
       "mediaPlan": {
         "minShotSec": 3,
         "maxShotSec": 12,
         "preferredTiers": ["open-media-api", "historical-api"],
-        "preferredProviders": ["nasa", "wikimedia", "nara", "loc", "europeana", "dpla"]
+        "preferredProviders": ["nasa", "wikimedia", "nara", "loc", "europeana", "dpla", "nasa-3d", "polyhaven", "smithsonian"]
       },
       "relevance": {
         "stopwords": ["close", "up", "shot", "shots", "view", "photo", "photos", "image", "images", "video", "videos", "background", "footage", "clip", "clips", "stock", "editorial", "context", "comparing", "detail", "details"]
@@ -89,11 +234,61 @@
       "researchMode": "generic-web-v1",
       "mediaPlanMode": "generic-v1",
       "description": "Archival-heavy landmark history strategy favoring Wikimedia, Library of Congress, Europeana and DPLA records with map-friendly context.",
+      "treatments": {
+        "enabledTreatments": ["still-motion", "video", "designed-scene", "evidence-card", "callout", "chart", "map-locator", "map-route", "map-choropleth", "atmosphere-overlay"]
+      },
+      "lookProfile": {
+        "brand": "Landmark History",
+        "palette": {
+          "ink": "#151515",
+          "paper": "#F1EEE8",
+          "signal": "#B37A43",
+          "muted": "#77716A",
+          "danger": "#7B2E2E",
+          "safe": "#536B57"
+        },
+        "typography": {
+          "display": "Cormorant Garamond",
+          "body": "Source Sans 3",
+          "mono": "IBM Plex Mono",
+          "title": "Special Elite"
+        },
+        "canvas": {
+          "width": 1920,
+          "height": 1080,
+          "fps": 25,
+          "aspect": "16:9"
+        },
+        "grade": "monochrome-archival-warm-modern",
+        "grain": 0.055,
+        "vignette": true,
+        "textureOverlay": "film-grain-paper",
+        "transitionPalette": ["hard-cut", "archival-dissolve", "paper-wipe"],
+        "captionStyle": "archival-source-strip",
+        "aslTargetBand": [2.5, 2.5],
+        "sfxPalette": ["paper-hit", "page-whoosh", "riser", "room-ambience"]
+      },
+      "sourcing": {
+        "queryStopwords": ["about", "after", "again", "against", "before", "between", "close", "context", "contextual", "during", "evidence", "footage", "from", "image", "images", "into", "more", "other", "photo", "photos", "scene", "shot", "shots", "stock", "that", "their", "these", "this", "those", "video", "videos", "visual", "with"],
+        "queryFiller": ["and", "the", "a", "an", "in", "on", "at", "for", "of", "to", "is", "are", "was", "were", "showing", "editorial", "still", "narration", "supporting"]
+      },
+      "review": {
+        "contextEvidenceRule": "Contextual place media may establish architecture or geography but may not impersonate an undocumented historical moment.",
+        "namedEvidenceTerms": ["archive", "photograph", "postcard", "newspaper", "record", "map", "plan", "document", "source", "citation", "date", "place"],
+        "treatmentRules": {
+          "contextual": "review landmark identity, period and geography",
+          "evidence": "review archival provenance, date and legibility"
+        }
+      },
+      "evidenceClassVocabulary": {
+        "productionClassTerms": ["evidence", "claim", "proof", "document", "source", "citation", "archive", "record"],
+        "sourceTerms": ["source", "record", "report", "document", "citation", "archive"]
+      },
       "mediaPlan": {
         "minShotSec": 4,
         "maxShotSec": 14,
         "preferredTiers": ["historical-api", "open-media-api"],
-        "preferredProviders": ["wikimedia", "loc", "europeana", "dpla", "nara"]
+        "preferredProviders": ["wikimedia", "loc", "europeana", "dpla", "nara", "nasa-3d", "polyhaven", "smithsonian"]
       },
       "relevance": {
         "stopwords": ["close", "up", "shot", "shots", "view", "photo", "photos", "image", "images", "video", "videos", "background", "footage", "clip", "clips", "stock", "editorial", "context", "comparing", "detail", "details"]

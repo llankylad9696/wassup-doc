@@ -11,6 +11,7 @@ import {assertFixtureEpisode, FIXTURE_PROVIDER_ID} from "./fixture_episode.mjs";
 import {normalizeToken, DEFAULT_LANGUAGE} from "./lexical_normalization.mjs";
 import {dispatchSourceQuery, sourceQueryDescriptor} from "./source_query_contract.mjs";
 import {resolveDomainStrategy} from "./domain_strategy.mjs";
+import {searchNASA3D, searchPolyHaven, mapSmithsonianModel3d} from "./model3d_adapters.mjs";
 
 const stripHtml = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const first = value => Array.isArray(value) ? value[0] : value;
@@ -283,10 +284,17 @@ function candidate(provider, query, data) {
     id: `${provider}:${data.providerId}`,
     provider,
     providerId: String(data.providerId),
+    providerAssetId: String(data.providerAssetId ?? data.providerId),
+    sourceUrl: data.sourceUrl || data.downloadUrl || data.recordUrl || "",
     query,
     title,
     description,
     mediaType: data.mediaType || "image",
+    format: data.format || null,
+    assetType: data.assetType || null,
+    sizeBytes: Number(data.sizeBytes || 0) || null,
+    polygonCount: Number(data.polygonCount || 0) || null,
+    hints: data.hints && typeof data.hints === "object" ? data.hints : null,
     previewUrl: data.previewUrl || data.downloadUrl,
     downloadUrl: data.downloadUrl || "",
     recordUrl,
@@ -299,6 +307,7 @@ function candidate(provider, query, data) {
     license: data.license || normalizeLicense(rawRights),
     rightsStatus: data.rightsStatus || (normalizeLicense(rawRights) === "review-required" ? "review-required" : "machine-recognized"),
     attribution: stripHtml(data.attribution),
+    rights: data.rights && typeof data.rights === "object" ? data.rights : null,
     downloadLocation: data.downloadLocation || "",
     fetchedAt: new Date().toISOString(),
     relevanceQueryTerms: queryTerms,
@@ -444,11 +453,16 @@ async function europeana(query, {limit, mediaType, env}) {
   return providerResult(candidates,{totalAvailable:data.totalResults ?? candidates.length,next:data.nextCursor || null,responseShape:"items[] + totalResults + nextCursor"});
 }
 
-async function smithsonian(query, {limit, env}) {
+async function smithsonian(query, {limit, env, mediaType = "image"}) {
   const key = credential(env, "DATA_GOV_API_KEY");
   if (!key) throw new Error("DATA_GOV_API_KEY missing");
   const data = await requestJson(asUrl("https://api.si.edu/openaccess/api/v1.0/search", {q:query, rows:Math.min(limit, 100), api_key:key}));
   const candidates = (data.response?.rows || []).flatMap(row => {
+    if (mediaType === "model3d") {
+      const model = mapSmithsonianModel3d(row, query);
+      return model ? [candidate("smithsonian", query, model)] : [];
+    }
+    if (mediaType !== "image") return [];
     const content = row.content || {};
     const media = content.descriptiveNonRepeating?.online_media?.media || [];
     const openMedia = media.find(item => item.content && !/restricted/i.test(`${item.usage || ""} ${item.rights || ""}`));
@@ -465,7 +479,7 @@ async function smithsonian(query, {limit, env}) {
       license:isCc0 ? "cc0" : "review-required", rightsStatus:isCc0 ? "machine-recognized" : "review-required"
     })];
   });
-  return providerResult(candidates,{totalAvailable:data.response?.rowCount ?? candidates.length,responseShape:"response.rows[] + response.rowCount"});
+  return providerResult(candidates,{totalAvailable:data.response?.rowCount ?? candidates.length,responseShape:"response.rows[] + response.rowCount; model3d filters explicit CC0 glTF/GLB/STL media"});
 }
 
 async function internetArchive(query, {limit, mediaType}) {
@@ -695,6 +709,20 @@ async function nasa(query,{limit,mediaType}){
   const resolved=await Promise.allSettled(items.map(async item=>({item,assets:await requestJson(item.href)})));if(items.length&&resolved.every(row=>row.status==="rejected"))throw new Error("NASA asset-manifest resolution failed for every result");
   const candidates=resolved.flatMap(row=>{if(row.status!=="fulfilled")return[];const {item,assets}=row.value,data=item.data?.[0]||{},links=item.links||[],urls=(assets.collection?.items||[]).map(x=>x.href).filter(Boolean),downloadUrl=urls.find(url=>mediaType==="video"?/\.(?:mp4|mov|webm)(?:\?|$)/i.test(url):/\.(?:jpe?g|png|tiff?)(?:\?|$)/i.test(url));if(!downloadUrl)return[];return[candidate("nasa",query,{providerId:data.nasa_id||item.href,title:data.title,description:data.description||data.description_508,mediaType,previewUrl:links.find(x=>x.render==="image")?.href||downloadUrl,downloadUrl,recordUrl:`https://images.nasa.gov/details/${encodeURIComponent(data.nasa_id||"")}`,creator:data.photographer||data.center||"NASA",date:data.date_created,rawRights:"NASA media usage guidelines; item credits and third-party restrictions require review",rightsStatus:"review-required"})];});
   return providerResult(candidates,{totalAvailable:search.collection?.metadata?.total_hits??candidates.length,responseShape:"collection.items[] then per-item asset collection.items[].href"});
+}
+
+async function nasa3d(query,{limit,mediaType}) {
+  if (mediaType !== "model3d") return providerResult([],{totalAvailable:0,responseShape:"NASA 3D Resources route supports model3d only"});
+  const result = await searchNASA3D(query, {limit});
+  const candidates = result.candidates.map(row => candidate("nasa-3d", query, row));
+  return providerResult(candidates, {totalAvailable: result.totalAvailable, next: result.next, responseShape: result.responseShape});
+}
+
+async function polyhaven(query,{limit,mediaType}) {
+  if (mediaType !== "model3d") return providerResult([],{totalAvailable:0,responseShape:"Poly Haven route supports model3d only"});
+  const result = await searchPolyHaven(query, {limit});
+  const candidates = result.candidates.map(row => candidate("polyhaven", query, row));
+  return providerResult(candidates, {totalAvailable: result.totalAvailable, next: result.next, responseShape: result.responseShape});
 }
 
 async function logoDev(query,{limit,mediaType,env}){
@@ -984,7 +1012,7 @@ function fixtureLicenceToken(asset) {
   });
 }
 
-const clients = {wikimedia, loc, europeana, smithsonian, "internet-archive":internetArchive, openverse, nara, dpla, trove, pexels, pixabay, unsplash, freesound, nasa, "logo-dev":logoDev, brandfetch, klipy, youtube, "fixture-local":fixtureLocal};
+const clients = {wikimedia, loc, europeana, smithsonian, "internet-archive":internetArchive, openverse, nara, dpla, trove, pexels, pixabay, unsplash, freesound, nasa, "nasa-3d":nasa3d, polyhaven, "logo-dev":logoDev, brandfetch, klipy, youtube, "fixture-local":fixtureLocal};
 
 // CORPUS FINGERPRINT (2026-08-07). Candidate reuse is keyed on the PLAN, so a cached batch survives
 // any change to what the providers can actually return. That was fine while every provider was a

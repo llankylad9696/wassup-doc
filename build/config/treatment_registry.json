@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "defaultTreatment": "still-motion",
+  "treatments": [
+    {
+      "id": "still-motion",
+      "serves": ["contextual-proof", "source-document", "product-proof", "image", "still"],
+      "assetClasses": ["image", "document", "photo"],
+      "paramsSchema": {"type": "object", "properties": {"motionTreatment": {"type": "string"}}, "additionalProperties": true},
+      "rightsPolicy": "reviewed-media",
+      "renderer": {"kind": "inline", "module": "build/gen.mjs"},
+      "qaProfile": "still-motion-v1",
+      "costClass": "low",
+      "hardwareClass": "cpu-light",
+      "enabledByDefault": true
+    },
+    {
+      "id": "video",
+      "serves": ["context-action", "video", "action"],
+      "assetClasses": ["video"],
+      "paramsSchema": {"type": "object", "additionalProperties": true},
+      "rightsPolicy": "reviewed-video",
+      "renderer": {"kind": "inline", "module": "build/gen.mjs"},
+      "qaProfile": "video-v1",
+      "costClass": "medium",
+      "hardwareClass": "cpu-light",
+      "enabledByDefault": true
+    },
+    {
+      "id": "designed-scene",
+      "serves": ["designed-takeover", "designed-scene", "card", "diagram"],
+      "assetClasses": ["designed-html", "svg"],
+      "paramsSchema": {"type": "object", "additionalProperties": true},
+      "rightsPolicy": "project-designed",
+      "renderer": {"kind": "inline", "module": "build/gen.mjs"},
+      "qaProfile": "designed-scene-v1",
+      "costClass": "low",
+      "hardwareClass": "cpu-light",
+      "enabledByDefault": true
+    },
+    {
+      "id": "evidence-card",
+      "serves": ["evidence", "claim", "proof", "source-document", "product-proof", "evidence-card"],
+      "assetClasses": ["designed-html", "evidence"],
+      "paramsSchema": {"type": "object", "required": ["claimText", "source"], "additionalProperties": true},
+      "rightsPolicy": "project-designed-sourced-claim",
+      "renderer": {"kind": "subcomposition", "module": "build/tools/lib/evidence_card.mjs#renderEvidenceCardHtml"},
+      "qaProfile": "evidence-card-v1",
+      "costClass": "low",
+      "hardwareClass": "cpu-light",
+      "enabledByDefault": true
+    },
+    {
+      "id": "callout",
+      "serves": ["callout", "annotation", "pointer", "stat", "date"],
+      "assetClasses": ["image", "document", "svg", "data"],
+      "paramsSchema": {"type": "object", "additionalProperties": true},
+      "rightsPolicy": "bound-source-or-designed",
+      "renderer": {"kind": "subcomposition", "module": "build/gen.mjs#callout"},
+      "qaProfile": "annotation-v1",
+      "costClass": "low",
+      "hardwareClass": "cpu-light",
+      "enabledByDefault": true
+    },
+    {
+      "id": "chart",
+      "serves": ["chart", "comparison", "ranking", "data"],
+      "assetClasses": ["data", "svg", "designed-html"],
+      "paramsSchema": {"type": "object", "additionalProperties": true},
+      "rightsPolicy": "bound-data",
+      "renderer": {"kind": "subcomposition", "module": "build/gen.mjs#chart"},
+      "qaProfile": "chart-v1",
+      "costClass": "low",
+      "hardwareClass": "cpu-light",
+      "enabledByDefault": true
+    },
+    {
+      "id": "map-locator",
+      "serves": ["map", "location", "region"],
+      "assetClasses": ["map-data", "image", "svg"],
+      "paramsSchema": {"type": "object", "additionalProperties": true},
+      "rightsPolicy": "bound-geodata",
+      "renderer": {"kind": "subcomposition", "module": "build/gen.mjs#map-locator"},
+      "qaProfile": "map-v1",
+      "costClass": "medium",
+      "hardwareClass": "webgl-light",
+      "enabledByDefault": true
+    },
+    {
+      "id": "map-route",
+      "serves": ["route", "movement", "geography"],
+      "assetClasses": ["map-data", "svg"],
+      "paramsSchema": {"type": "object", "additionalProperties": true},
+      "rightsPolicy": "bound-geodata",
+      "renderer": {"kind": "subcomposition", "module": "build/gen.mjs#map-route"},
+      "qaProfile": "map-v1",
+      "costClass": "medium",
+      "hardwareClass": "webgl-light",
+      "enabledByDefault": true
+    },
+    {
+      "id": "map-choropleth",
+      "serves": ["choropleth", "spread", "region-comparison"],
+      "assetClasses": ["map-data", "svg", "data"],
+      "paramsSchema": {"type": "object", "additionalProperties": true},
+      "rightsPolicy": "bound-geodata",
+      "renderer": {"kind": "subcomposition", "module": "build/gen.mjs#map-choropleth"},
+      "qaProfile": "map-v1",
+      "costClass": "medium",
+      "hardwareClass": "webgl-light",
+      "enabledByDefault": true
+    },
+    {
+      "id": "globe-corridor",
+      "serves": ["global-scale", "corridor", "globe"],
+      "assetClasses": ["map-data", "3d"],
+      "paramsSchema": {"type": "object", "additionalProperties": true},
+      "rightsPolicy": "bound-geodata",
+      "renderer": {"kind": "subcomposition", "module": "build/gen.mjs#globe-corridor"},
+      "qaProfile": "globe-v1",
+      "costClass": "medium",
+      "hardwareClass": "webgl-light",
+      "enabledByDefault": false
+    },
+    {
+      "id": "atmosphere-overlay",
+      "serves": ["atmosphere", "mood", "era"],
+      "assetClasses": ["procedural", "overlay"],
+      "paramsSchema": {"type": "object", "additionalProperties": true},
+      "rightsPolicy": "project-procedural",
+      "renderer": {"kind": "inline", "module": "build/gen.mjs#atmosphere-overlay"},
+      "qaProfile": "overlay-v1",
+      "costClass": "low",
+      "hardwareClass": "cpu-light",
+      "enabledByDefault": true
+    },
+    {
+      "id": "tracked-annotation",
+      "serves": ["tracked-annotation", "moving-subject"],
+      "assetClasses": ["video", "tracking-data", "svg"],
+      "paramsSchema": {"type": "object", "additionalProperties": true},
+      "rightsPolicy": "reviewed-video-bound",
+      "renderer": {"kind": "subcomposition", "module": "build/gen.mjs#tracked-annotation"},
+      "qaProfile": "tracked-annotation-v1",
+      "costClass": "medium",
+      "hardwareClass": "cpu",
+      "enabledByDefault": false
+    }
+  ]
+}

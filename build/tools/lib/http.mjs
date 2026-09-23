@@ -97,6 +97,11 @@ function sniffKind(bytes, contentType = "", expectedKind = "") {
   const type = String(contentType).split(";")[0].trim().toLowerCase();
   const ascii = Buffer.from(bytes.subarray(0, 32)).toString("ascii");
   const hex = Buffer.from(bytes.subarray(0, 16)).toString("hex");
+  if (expectedKind === "model3d") {
+    if (ascii.startsWith("glTF")) return "model3d";
+    const text = Buffer.from(bytes.subarray(0, 512)).toString("utf8").replace(/^\uFEFF/, "").trimStart();
+    if (/^\{[\s\S]*[\"']asset[\"']\s*:/.test(text) || /^solid(?:\s|$)/i.test(text)) return "model3d";
+  }
   if (/text\/html|application\/(?:json|problem\+json)/.test(type) || /^\s*(?:<!doctype html|<html|\{\s*"(?:error|message)"\s*:)/i.test(Buffer.from(bytes.subarray(0, 256)).toString("utf8"))) return "error-document";
   if (hex.startsWith("89504e470d0a1a0a") || hex.startsWith("ffd8ff") || ascii.startsWith("GIF8") || (ascii.startsWith("RIFF") && ascii.slice(8, 12) === "WEBP") || hex.startsWith("49492a00") || hex.startsWith("4d4d002a")) return "image";
   if (ascii.startsWith("%PDF-")) return "document";
@@ -283,7 +288,19 @@ export async function download(url, dest, {headers = {}, maxBytes = 800_000_000,
     fs.closeSync(sniffFd);
   }
   const bytes = new Uint8Array(sniffBuf.subarray(0, sniffBytesRead));
-  const actualKind = sniffKind(bytes, contentType, expectedKind);
+  let actualKind = sniffKind(bytes, contentType, expectedKind);
+  if (expectedKind === "model3d" && actualKind === "unknown") {
+    // glTF/GLB/STL/HDR/EXR/texture hosts frequently return octet-stream. The typed source URL
+    // extension is the provider contract for this class; error documents were already detected
+    // above and are never promoted by this fallback.
+    const sourcePath = /^https?:\/\//i.test(String(url || "")) ? new URL(url).pathname : String(dest || "");
+    if (/\.(?:gltf|glb|stl|hdr|exr|jpe?g|png|tiff?)$/i.test(path.extname(sourcePath))) actualKind = "model3d";
+  }
+  if (expectedKind === "model3d" && actualKind === "image") {
+    const sourcePath = /^https?:\/\//i.test(String(url || "")) ? new URL(url).pathname : String(dest || "");
+    if (/\.(?:jpe?g|png|tiff?)$/i.test(path.extname(sourcePath))) actualKind = "model3d";
+    else actualKind = "unknown";
+  }
   if (!kindAllowed(actualKind, expectedKind)) throw new Error(`Downloaded ${actualKind} instead of ${expectedKind || "media"} from ${safeUrl(url)} (content-type ${contentType || "missing"})`);
   return {bytes: total, contentType, detectedKind: actualKind};
 }

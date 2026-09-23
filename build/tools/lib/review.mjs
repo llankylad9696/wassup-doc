@@ -1,4 +1,23 @@
+import fs from "node:fs";
+import path from "node:path";
 import { effectiveActionRequirement } from "./action_intent.mjs";
+
+/** Resolve reviewer-facing semantic vocabulary from the active domain strategy. */
+export function resolveReviewVocabulary(root = process.cwd()) {
+  try {
+    const config = JSON.parse(fs.readFileSync(path.join(root, "build", "config", "domain_strategies.json"), "utf8"));
+    const profile = JSON.parse(fs.readFileSync(path.join(root, "build", "intelligence", "channel_profile.json"), "utf8"));
+    const aliases = config.aliases || {};
+    const requested = String(profile.domain_strategy || profile.niche_id || config.defaultStrategy || "generic").trim().toLowerCase();
+    const strategy = config.strategies?.[aliases[requested] || requested];
+    if (strategy?.review) return structuredClone(strategy.review);
+  } catch { /* callers still receive the stable neutral defaults below */ }
+  return {
+    contextEvidenceRule: "Contextual media must be visibly related to the beat and may not impersonate a named subject.",
+    namedEvidenceTerms: ["document", "report", "record", "study", "paper", "archive", "map", "chart", "source", "citation"],
+    treatmentRules: { contextual: "review visible subject relationship", evidence: "review legibility and attribution" },
+  };
+}
 
 const DIMENSIONS = ["semantic", "action", "tone", "audienceFit", "editability", "quality"];
 const WEIGHTS = {semantic: 0.30, action: 0.20, tone: 0.10, audienceFit: 0.10, editability: 0.15, quality: 0.15};
@@ -9,7 +28,7 @@ const WEIGHTS = {semantic: 0.30, action: 0.20, tone: 0.10, audienceFit: 0.10, ed
 // downloaded image narrower than 1200px (512px for a brand-logo route). What WAS wrong is that the
 // number existed ONLY inside that post-download branch, so no stage that actually CHOOSES a
 // candidate could see it. Proven live on the current fixture episode: item_3_detail_shot001_stock selected
-// fixture-local:tuna-label (867px) and paid for a full independent review of it, while nine of the
+// fixture-local evidence sample (867px) and paid for a full independent review of it, while nine of the
 // ten candidates in the very same pool were 1733-1880px. That is not a media shortage, it is a
 // decision-input propagation defect -- a hard downstream requirement that never reached the
 // earliest stage capable of excluding the invalid choice.
@@ -47,9 +66,9 @@ export function imageWidthShortfall(requirements, candidate) {
 
 // ASSET REUSE CAP (2026-07-31, user-directed): "the same media can be used across the same video
 // maximum of 2 to 3 times ... I am sure competitors do the same." The reference-video forensics
-// (research/reference_videos/REFERENCE_VIDEO_FORENSICS.md) back this: "Generic food footage supplies
-// context" is treated as normal, repeatable coverage, distinct from "exact packages and label
-// close-ups" which must stay literal -- generic b-roll reuse across a handful of beats is authentic
+// (research/reference_videos/REFERENCE_VIDEO_FORENSICS.md) back this: "Generic contextual footage supplies
+// context" is treated as normal, repeatable coverage, distinct from exact source artifacts which must
+// stay literal -- generic b-roll reuse across a handful of beats is authentic
 // competitor grammar, not a defect. Previously an asset could be picked by exactly ONE beat in the
 // whole episode (P2g, "close cross-batch asset uniqueness hole") -- that was the right fix for the
 // original bug (byte-identical duplicates slipping through under different candidate ids) but went
@@ -135,7 +154,7 @@ export function scoreCandidate(scorecard, mediaType) {
   const passesFloor = valid && semantic >= 8 && weighted >= 75;
   // TOLERANT TIER (2026-07-30, user-directed): the strict floor above assumes every candidate must be
   // a near-exact literal match. Competitor practice (and the beats' own mustShow text, which already
-  // says things like "generic food-industry b-roll... ALL acceptable") tolerates genuinely on-topic but
+  // says contextual b-roll is acceptable) tolerates genuinely on-topic but
   // non-literal footage. passesTolerance is a real, lower bar for that case -- NOT a relaxation of
   // mustAvoid (wrong-brand/wrong-subject exclusions stay hard, checked identically in both tiers) --
   // only usable by the producer when NO candidate in a beat's whole reviewed pool clears passesFloor,
@@ -213,7 +232,7 @@ export function validateSelection(selection, candidate, candidatesOrCount, requi
   for (const dimension of invalid) errors.push(`scorecard.${dimension} must be 0-10`);
   // TOLERANT TIER (2026-07-30, user-directed): a real episode run failed 186/193 items against the
   // strict floor even where the beat's OWN mustShow text explicitly allowed generic/adjacent footage
-  // ("generic food-industry b-roll... ALL acceptable") -- the reviewer was scoring stricter than the
+  // (contextual b-roll is acceptable) -- the reviewer was scoring stricter than the
   // criteria it was given. reviewTier:"tolerant" (set by the producer, llm_review_media.mjs, ONLY when
   // no candidate in the beat's whole reviewed pool clears the strict floor) unlocks a real but still
   // meaningful lower bar, and requires an honestMissNote explaining why -- it never touches mustAvoid,
@@ -224,7 +243,7 @@ export function validateSelection(selection, candidate, candidatesOrCount, requi
   if (tolerant && String(selection.honestMissNote || "").trim().length < 20) errors.push("tolerant-tier selection requires honestMissNote (>=20 chars) explaining why no stricter-floor candidate existed");
   // action was previously a hard >=8/10 FLOOR on every video candidate, independent of whether the
   // beat's mustShow ever asked for real action footage (2026-07-29, user-directed removal): most
-  // Grocery Verdict video beats are treated category b-roll or push/blur/parallax stills-as-video,
+  // Video beats may be treated as contextual b-roll or push/blur/parallax stills-as-video,
   // matching documented competitor grammar (research/reference_videos/REFERENCE_VIDEO_FORENSICS.md)
   // -- they were never meant to show real human/production action, so a universal action floor was
   // structurally unpassable for them regardless of candidate quality. action stays a scored,

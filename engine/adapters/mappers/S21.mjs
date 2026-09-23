@@ -16,7 +16,17 @@ function scene(beat, file) {
   if (!Number.isFinite(Number(beat.timelineStartSec)) || !Number.isFinite(Number(beat.timelineEndSec)) || Number(beat.timelineEndSec) <= Number(beat.timelineStartSec)) throw new EvidenceError("evidence_malformed", [`${file} beat ${beat.id} has an invalid timeline`]);
   if (beat.segments !== undefined && !Array.isArray(beat.segments)) throw new EvidenceError("evidence_malformed", [`${file} beat ${beat.id}.segments must be an array`]);
   const media = [beat.media, ...(beat.segments ?? []).map((segment) => segment?.media)].filter(Boolean);
-  return { sceneId: beat.id, startMs: secToMs(beat.timelineStartSec), endMs: secToMs(beat.timelineEndSec), allocationIds: media.map((item) => item.allocationId).filter((id) => typeof id === "string" && id.trim()), transition: beat.transition, visualIntent: beat.visual_intent ?? beat.visualIntent, text: beat.cue };
+  const treatmentRows = media.filter(item => item && typeof item === "object").map(item => ({
+    allocationId: item.allocationId,
+    treatmentId: item.treatmentId ?? null,
+    treatmentParams: structuredClone(item.treatmentParams || {}),
+    assetClass: item.assetClass ?? item.mediaType ?? null,
+    rightsPolicyId: item.rightsPolicyId ?? null,
+    qaProfileId: item.qaProfileId ?? null,
+    treatmentRationale: item.treatmentRationale ?? item.rationale ?? null,
+  }));
+  const first = treatmentRows[0] || {};
+  return { sceneId: beat.id, startMs: secToMs(beat.timelineStartSec), endMs: secToMs(beat.timelineEndSec), allocationIds: media.map((item) => item.allocationId).filter((id) => typeof id === "string" && id.trim()), transition: beat.transition, visualIntent: beat.visual_intent ?? beat.visualIntent, text: beat.cue, treatmentId: first.treatmentId ?? null, treatmentParams: first.treatmentParams || {}, assetClass: first.assetClass ?? null, rightsPolicyId: first.rightsPolicyId ?? null, qaProfileId: first.qaProfileId ?? null, treatmentRationale: first.treatmentRationale ?? null, treatments: treatmentRows };
 }
 
 export function mapInput(ctx) {

@@ -25,10 +25,10 @@ export function mapInput(ctx) {
     if (!candidate) throw new EvidenceError("evidence_inconsistent", [`${CANDIDATES} has no candidate ${assignment.candidateId} required by S13 assignment ${assignment.assignmentIdentity}`]);
     const evidence = candidate.reviewEvidence;
     if (!evidence || typeof evidence !== "object" || !/^[a-f0-9]{64}$/i.test(evidence.artifactSha256 ?? "")) throw new EvidenceError("contract_producer_mismatch", [`${CANDIDATES} candidate ${assignment.candidateId} has no current reviewEvidence.artifactSha256 for S14`]);
-    const artifactPath = candidate.localStrip ?? candidate.localPreview ?? candidate.localWaveform;
+    const artifactPath = candidate.localStrip ?? candidate.localTurntableContactSheet ?? candidate.localPreview ?? candidate.localWaveform;
     if (typeof artifactPath !== "string" || !artifactPath.trim()) throw new EvidenceError("contract_producer_mismatch", [`${CANDIDATES} candidate ${assignment.candidateId} has no materialized review artifact path`]);
     if (!ctx.exists(artifactPath)) throw new EvidenceError("evidence_missing", [`${artifactPath} for candidate ${assignment.candidateId} does not exist`]);
-    return { assignmentIdentity: assignment.assignmentIdentity, artifactSha256: evidence.artifactSha256, kind: candidate.localStrip ? "strip" : candidate.localWaveform ? "waveform" : "preview", readable: true };
+    return { assignmentIdentity: assignment.assignmentIdentity, artifactSha256: evidence.artifactSha256, kind: candidate.localStrip ? "strip" : candidate.localTurntableContactSheet ? "turntable-contact-sheet" : candidate.localWaveform ? "waveform" : "preview", readable: true };
   });
   return { shortlist, artifacts };
 }

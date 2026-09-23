@@ -188,6 +188,34 @@
         "registered key default is 1,000 req/hr, DEMO_KEY is 30 req/hr and 50 req/day per IP; exceeding blocks the key for one hour (2026-07-17 doc check)"
       ]
     },
+    "nasa-3d": {
+      "status": "documented-pending-live-validation",
+      "docs": [
+        "https://docs.github.com/en/rest/git/trees",
+        "https://github.com/nasa/NASA-3D-Resources",
+        "https://nasa3d.arc.nasa.gov/"
+      ],
+      "rules": [
+        "fetch the recursive repository tree through the normal request policy",
+        "cache an in-process manifest and search only glTF, GLB and STL blobs",
+        "retain GitHub record URL plus raw source URL",
+        "NASA media usage guidelines/public-domain mapping preserves attribution and no-endorsement/no-logo-misuse restrictions",
+        "truncated tree responses are not silently treated as complete coverage"
+      ]
+    },
+    "polyhaven": {
+      "status": "documented-pending-live-validation",
+      "docs": [
+        "https://api.polyhaven.com/",
+        "https://polyhaven.com/license"
+      ],
+      "rules": [
+        "query models, HDRIs and textures indexes",
+        "resolve shortlisted asset files through the per-asset info response",
+        "map only CC0 assets to usable rights with commercialUse=true",
+        "retain Poly Haven record URL and format/size/polygon hints when supplied"
+      ]
+    },
     "pexels": {
       "status": "verified",
       "docs": [

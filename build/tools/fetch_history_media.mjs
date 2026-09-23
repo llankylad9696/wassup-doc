@@ -29,6 +29,7 @@ import {mediaObjectCachePaths} from "./lib/media_object_paths.mjs";
 import {validateS15DeficiencySourceRequest} from "./lib/s15_deficiency_successor.mjs";
 import {createSourceQueryTelemetry, sourceQueryDescriptor, validateSourceWorkItem, failSourceQueryContractIdentity} from "./lib/source_query_contract.mjs";
 import {validateAcquisitionProofForRequest} from "./lib/acquisition_proof.mjs";
+import {isModel3dFormat, model3dReviewArtifact, MODEL3D_REVIEW_ARTIFACT} from "./lib/model3d_asset_class.mjs";
 
 // BOUNDED HASH MEMO (2026-08-17): a shared source may fan out to dozens of beat aliases. The
 // materializer used to hash that same source/object/artifact once per alias, even though this
@@ -1646,6 +1647,7 @@ function materializeSourceIdentity(selected,sourceUrl=reviewUrlOf(selected)) {
 async function verifyMaterializedKind(file, expectedKind) {
   if(!fs.existsSync(file)||fs.statSync(file).size<=0)return false;
   try {
+    if(expectedKind === "model3d") return isModel3dFormat(path.extname(file));
     if(expectedKind==="image") { const meta=await sharp(file).metadata(); return Boolean(meta?.width&&meta?.height); }
     if(expectedKind==="document") {
       const head=fs.readFileSync(file).subarray(0,8).toString("ascii");
@@ -1681,7 +1683,7 @@ async function reviewSourceObject(selected,{mediaDir,batchHash,expectedKind=sele
       } catch { return null; }
     };
     const cached=await reusable();if(cached)return cached;
-    const ext=extnameOf(reviewUrl)|| (selected.mediaType==="video"?".mp4":selected.mediaType==="audio"?".mp3":".bin");
+    const ext=extnameOf(reviewUrl)|| (selected.mediaType==="video"?".mp4":selected.mediaType==="audio"?".mp3":selected.mediaType==="model3d"?".glb":".bin");
     const temp=mediaObjectCachePaths({root:ROOT,batchHash,sourceKey,ext,pid:process.pid,nonce:crypto.randomUUID()}).temporaryFile;
     try {
       const transfer=selected.provider==="youtube"
@@ -1705,7 +1707,7 @@ async function reviewSourceObject(selected,{mediaDir,batchHash,expectedKind=sele
 // presenter-face result are functions of immutable bytes plus media type, never of a beat's
 // editorial verdict. Each alias still receives its own path and candidate-local evidence below.
 async function reviewArtifactObject(selected,shared) {
-  const artifactType=selected.mediaType==="video"?"strip":selected.mediaType==="audio"?"waveform":"preview";
+  const artifactType=selected.mediaType==="video"?"strip":selected.mediaType==="audio"?"waveform":selected.mediaType==="model3d"?MODEL3D_REVIEW_ARTIFACT:"preview";
   const artifactPaths=mediaObjectCachePaths({root:ROOT,batchHash:shared.batchHash,sourceKey:shared.sourceKey,mediaSha256:shared.mediaSha256,artifactType,ext:artifactType==="strip"?".jpg":".png",pid:process.pid,nonce:crypto.randomUUID()}),metadataFile=artifactPaths.reviewMetadataFile;
   let prior=null;
   try {
@@ -1726,6 +1728,10 @@ async function reviewArtifactObject(selected,shared) {
     return {file,artifactSha256:prior.artifactSha256,artifactType,faceCheck};
   };
   const cached=await reusable();if(cached)return cached;
+  if (artifactType === MODEL3D_REVIEW_ARTIFACT) {
+    const hook = model3dReviewArtifact(selected);
+    throw new Error(`${selected.id || "model3d candidate"}: ${hook.status}; W17 must render a turntable contact sheet before model3d review can proceed`);
+  }
   if(artifactType==="preview") {
     const artifactSha256=shared.mediaSha256;
     writeJson(metadataFile,artifactMeta(shared.file,artifactSha256));
@@ -1820,6 +1826,7 @@ async function materializeStrips() {
       localStrip: selected.localStrip || null,
       localWaveform: selected.localWaveform || null,
       localPreview: selected.localPreview || null,
+      localTurntableContactSheet: selected.localTurntableContactSheet || null,
       actualReviewDuration: selected.actualReviewDuration ?? null,
       reviewEvidence: selected.reviewEvidence || null,
       reviewSkipped: selected.reviewSkipped || null,
@@ -1954,7 +1961,7 @@ async function materializeStrips() {
   // materializeOne() to close races where another worker writes the evidence between planning and
   // execution.
   const cachedReviewArtifactIsCurrent = (selected, id) => {
-    const existingArtifactRel = selected.mediaType === "video" ? selected.localStrip : selected.mediaType === "audio" ? selected.localWaveform : selected.localPreview;
+    const existingArtifactRel = selected.mediaType === "video" ? selected.localStrip : selected.mediaType === "audio" ? selected.localWaveform : selected.mediaType === "model3d" ? selected.localTurntableContactSheet : selected.localPreview;
     if (selected.reviewEvidence?.batchHash !== batchHash || selected.reviewEvidence?.candidateId !== id || !existingArtifactRel) return false;
     const existingArtifactAbs = path.resolve(ROOT, existingArtifactRel);
     const local = localCandidateSource(selected);
@@ -2025,6 +2032,12 @@ async function materializeStrips() {
           selected.localWaveform = path.relative(ROOT,waveformFile);
           selected.actualReviewDuration = probeDuration(mediaFile);
           selected.reviewEvidence = {batchHash,candidateId:selected.id,sourceKey:shared.sourceKey,sourceSha256:sourceHashOf(selected),mediaSha256:shared.mediaSha256,artifactSha256:canonical.artifactSha256};
+        } else if (selected.mediaType === "model3d") {
+          if (canonical.artifactType !== MODEL3D_REVIEW_ARTIFACT) throw new Error(`${selected.id}: model3d review requires a ${MODEL3D_REVIEW_ARTIFACT}`);
+          const contactSheetFile = path.join(stripsDir, `${stem}_turntable.png`);
+          if (!cachedCopyIsCurrent(selected, contactSheetFile) || memoizedSha256File(contactSheetFile)!==canonical.artifactSha256) linkOrCopyAtomic(canonical.file,contactSheetFile);
+          selected.localTurntableContactSheet = path.relative(ROOT, contactSheetFile);
+          selected.reviewEvidence = {batchHash,candidateId:selected.id,sourceKey:shared.sourceKey,sourceSha256:sourceHashOf(selected),mediaSha256:shared.mediaSha256,artifactSha256:canonical.artifactSha256};
         } else {
           const previewFile = path.join(previewsDir, `${stem}.jpg`);
           if (!cachedCopyIsCurrent(selected, previewFile) || memoizedSha256File(previewFile)!==canonical.artifactSha256) linkOrCopyAtomic(canonical.file,previewFile);
@@ -2086,7 +2099,7 @@ async function applySelections() {
     const selection = selections[item.name];
     const selected = record?.candidates.find(entry => entry.id === selection?.pick);
     if (!selected) { error(`FAIL ${item.name}: selection pick missing/not found`); failures++; continue; }
-    const artifact = selected.mediaType === "video" ? selected.localStrip : selected.mediaType === "audio" ? selected.localWaveform : selected.localPreview;
+    const artifact = selected.mediaType === "video" ? selected.localStrip : selected.mediaType === "audio" ? selected.localWaveform : selected.mediaType === "model3d" ? model3dReviewArtifact(selected).file : selected.localPreview;
     if (!artifact || !selected.reviewEvidence || selected.reviewEvidence.batchHash !== batchHash || selected.reviewEvidence.candidateId !== selected.id || !fs.existsSync(path.resolve(ROOT,artifact)) || sha256File(path.resolve(ROOT,artifact)) !== selected.reviewEvidence.artifactSha256) { error(`FAIL ${item.name}: current-batch review artifact is missing, stale, or changed; rerun --strips and inspect the current artifact`); failures++; continue; }
     // Same reviewed-denominator rule the independent gate uses (lib/review.mjs minimumRejected).
     const semanticallyReviewedCount = (selectionDoc.candidateVerdicts?.[item.name] || []).length;
@@ -2126,8 +2139,8 @@ async function applySelections() {
     }
     if (errors.length) { error(`FAIL ${item.name}: ${errors.join("; ")}`); failures++; continue; }
     const rawExt = extnameOf(selected.downloadUrl).toLowerCase().slice(0,8);
-    const allowedExt = selected.mediaType === "video" ? /\.(?:mp4|webm|mov|ogv)$/ : selected.mediaType === "audio" ? /\.(?:mp3|wav|ogg|flac|m4a)$/ : selected.mediaType === "document" ? /\.(?:pdf|jpe?g|png|webp|tiff?)$/ : /\.(?:jpe?g|png|webp|gif|tiff?)$/;
-    const ext = allowedExt.test(rawExt) ? rawExt : selected.mediaType === "video" ? ".mp4" : selected.mediaType === "audio" ? ".mp3" : selected.mediaType === "document" ? ".jpg" : ".jpg";
+    const allowedExt = selected.mediaType === "video" ? /\.(?:mp4|webm|mov|ogv)$/ : selected.mediaType === "audio" ? /\.(?:mp3|wav|ogg|flac|m4a)$/ : selected.mediaType === "model3d" ? /\.(?:gltf|glb|stl|hdr|exr|jpe?g|png|tiff?)$/ : selected.mediaType === "document" ? /\.(?:pdf|jpe?g|png|webp|tiff?)$/ : /\.(?:jpe?g|png|webp|gif|tiff?)$/;
+    const ext = allowedExt.test(rawExt) ? rawExt : selected.mediaType === "video" ? ".mp4" : selected.mediaType === "audio" ? ".mp3" : selected.mediaType === "model3d" ? ".glb" : selected.mediaType === "document" ? ".jpg" : ".jpg";
     const dest = path.join(OUT, `${safeName(item.name)}${ext}`);
     prepared.push({item,record,selection,selected,artifact,dest,entryBase:{
       name:item.name, beatId:item.beatId, file:path.relative(ROOT,dest), intendedUse:item.intendedUse,
@@ -2184,7 +2197,7 @@ async function applySelections() {
         try { downloadUrl=await refreshPixabayUrl(job.selected.providerId,job.selected.mediaType,env); }
         catch { /* refresh failed -- the original URL will surface the real transfer error */ }
       }
-      const ext=extnameOf(downloadUrl)||(job.selected.mediaType==="video"?".mp4":job.selected.mediaType==="audio"?".mp3":".bin");
+      const ext=extnameOf(downloadUrl)||(job.selected.mediaType==="video"?".mp4":job.selected.mediaType==="audio"?".mp3":job.selected.mediaType==="model3d"?".glb":".bin");
       const temp=path.join(applySourceDir,`.${sourceKey}.${process.pid}.${crypto.randomUUID()}.tmp${ext}`);
       const file=path.join(applySourceDir,`${sourceKey}${ext}`);
       try {
@@ -2260,6 +2273,9 @@ async function applySelections() {
           actualMedia.sourceSegments = job.selection.segments;
           actualMedia.duration = Number(segmentedProbe.stdout.trim()) || actualMedia.duration;
         }
+      } else if (transfer.detectedKind === "model3d" || job.selected.mediaType === "model3d") {
+        if (!isModel3dFormat(path.extname(staged))) throw new Error(`${job.item.name}: model3d source must be a supported model, HDRI, or texture format`);
+        actualMedia = {kind:"model3d",format:path.extname(staged).slice(1).toLowerCase(),sizeBytes:fs.statSync(staged).size};
       }
       if(!job.staged)job.staged = staged;
       job.entry = {...job.entryBase,file:path.relative(ROOT,job.dest),fileSha256:sha256File(job.staged),actualMedia,sourceIdentity:source.sourceKey,sourceMediaSha256:source.mediaSha256};

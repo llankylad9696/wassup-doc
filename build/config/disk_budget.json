@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "hardFloorBytes": 8589934592,
+  "defaultProjectedNeedBytes": 0,
+  "completedJobsRoot": "production/completed",
+  "classPolicies": {
+    "canonical": { "action": "retain", "reason": "hash-bound evidence and delivery outputs" },
+    "cache": { "action": "evict", "strategy": "lru-age", "closedEpisodesOnly": true },
+    "unknown": { "action": "retain", "reason": "unclassified paths require explicit review" }
+  },
+  "retention": {
+    "cache": {
+      "strategy": "lru-age",
+      "minimumAgeDays": 0,
+      "closedEpisodesOnly": true,
+      "allowSharedCaches": false
+    }
+  },
+  "cacheRoots": [
+    "assets/history",
+    "assets/history/_review/media",
+    "assets/history/_review/previews",
+    "assets/history/_review/strips",
+    "assets/history/_review/contact-sheets",
+    "assets/history/_review/contact_sheets",
+    "assets/history/_review/provider-cache",
+    "assets/history/_review/provider_cache",
+    "build/runtime/media-cache",
+    "build/runtime/provider-cache",
+    "build/runtime/provider_cache",
+    "build/runtime/search-cache",
+    "build/runtime/search_cache",
+    "build/task_cache",
+    "tmp",
+    ".tmp"
+  ],
+  "cacheFilePatterns": [
+    "\\.tmp$",
+    "\\.temp$",
+    "(^|[/\\\\])tmp[/\\\\]",
+    "(^|[/\\\\])temp[/\\\\]"
+  ],
+  "closedEpisodeCacheRoots": [
+    "videos/{episode}/renders",
+    "videos/{episode}/chapters",
+    "videos/{episode}/build"
+  ],
+  "closedEpisodeMarkers": [
+    "videos/{episode}/{episode}_FINAL.mp4",
+    "videos/{episode}/project_close.json",
+    "videos/{episode}/closed.json",
+    "build/runtime/{episode}_CLOSED.json",
+    "build/runtime/{episode}_CLOSEOUT_REMINDER.md"
+  ],
+  "canonicalPathPatterns": [
+    "(^|[/\\\\])assets/history/history_manifest\\.json$",
+    "(^|[/\\\\])assets/history/_review/[^/]+\\.(json|jsonl|sqlite3?)$",
+    "(^|[/\\\\])assets/history/.*(manifest|attestation|ledger).*\\.(json|jsonl|sqlite3?)$",
+    "(^|[/\\\\])videos/EP[0-9]{3}/.*_FINAL\\.(mp4|mov|mkv)$",
+    "(^|[/\\\\])(build|videos)/.*(manifest|attestation|review[_-]?ledger|delivery[_-]?complete|project[_-]?close).*\\.(json|jsonl|md|sqlite3?)$"
+  ]
+}

@@ -43,7 +43,23 @@
           },
           "role": { "type": "string" },
           "motion_treatment": { "type": "string" },
-          "track": { "type": "number" }
+          "track": { "type": "number" },
+          "treatmentId": { "type": ["string", "null"] },
+          "treatmentParams": { "type": "object" },
+          "treatmentParamsHash": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$" },
+          "assetClass": { "type": ["string", "null"] },
+          "rightsPolicyId": { "type": ["string", "null"] },
+          "qaProfileId": { "type": ["string", "null"] },
+          "treatmentRationale": { "type": ["string", "null"] },
+          "renderer": {
+            "type": ["object", "null"],
+            "properties": {
+              "id": { "type": "string" },
+              "kind": { "enum": ["inline", "subcomposition"] },
+              "module": { "type": "string" },
+              "qaProfile": { "type": "string" }
+            }
+          }
         }
       }
     }

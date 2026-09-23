@@ -56,6 +56,25 @@ const DEFAULT_QUERY_FILLER = [
   "legible", "current", "clean", "official", "relevant", "narration", "supporting", "category",
 ];
 function configuredVocabulary(key, fallback) {
+  // Domain strategy is the owning layer for query vocabulary. The documentary policy remains a
+  // compatibility fallback for older isolated roots, but an active strategy always wins so a
+  // space/history channel cannot inherit Grocery terms merely because this module is shared.
+  try {
+    const strategyConfig = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "domain_strategies.json"), "utf8"));
+    const profile = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "intelligence", "channel_profile.json"), "utf8"));
+    const aliases = strategyConfig.aliases || {};
+    const requested = String(profile.domain_strategy || profile.niche_id || strategyConfig.defaultStrategy || "generic").trim().toLowerCase();
+    const strategy = strategyConfig.strategies?.[aliases[requested] || requested];
+    const domainValue = strategy?.sourcing?.[key];
+    if (domainValue !== undefined) {
+      if (!Array.isArray(domainValue) || !domainValue.length || domainValue.some(word => typeof word !== "string" || !word.trim())) {
+        throw new Error(`domain strategy sourcing.${key} must be a non-empty array of non-empty strings`);
+      }
+      return new Set(domainValue.map(word => word.toLowerCase()));
+    }
+  } catch (error) {
+    if (error?.message?.includes("domain strategy sourcing")) throw error;
+  }
   let policy = null;
   try { policy = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "documentary_sourcing_policy.json"), "utf8")); }
   catch { return new Set(fallback); } // absent/unreadable policy file is handled by its own gates

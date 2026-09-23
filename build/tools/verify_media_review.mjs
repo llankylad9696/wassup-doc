@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {validateSelection, MAX_ASSET_REUSE, MIN_REUSE_GAP, SHORTLIST_MAX_LIKELY_MISS, reuseAllowed, spacingAllowed} from "./lib/review.mjs";
 import {validateExhaustionAttestation} from "./lib/sourcing_policy.mjs";
+import {model3dReviewArtifact} from "./lib/model3d_asset_class.mjs";
 
 const ROOT = process.cwd();
 const REVIEW = path.join(ROOT, "assets", "history", "_review");
@@ -169,7 +170,7 @@ for (const [name, selection] of Object.entries(reviewedItems)) {
   }
   const shortlistForName = shortlistDoc.items?.[name];
   if (Array.isArray(shortlistForName) && shortlistForName.length > SELECTED_SHORTLIST_MAX) errors.push(`${name}: shortlist has ${shortlistForName.length} candidate(s), exceeding the ${SELECTED_SHORTLIST_MAX} cap -- --strips materializes every listed ID; trim to the pick plus a few genuine comparison candidates, never the full rejected/audit-trail set`);
-  const artifact = candidate.mediaType === "video" ? candidate.localStrip : candidate.mediaType === "audio" ? candidate.localWaveform : candidate.localPreview;
+  const artifact = candidate.mediaType === "video" ? candidate.localStrip : candidate.mediaType === "audio" ? candidate.localWaveform : candidate.mediaType === "model3d" ? model3dReviewArtifact(candidate).file : candidate.localPreview;
   if (!artifact || !candidate.reviewEvidence || !fs.existsSync(path.resolve(ROOT, artifact)) || sha(path.resolve(ROOT, artifact)) !== candidate.reviewEvidence.artifactSha256) {
     // 2026-07-18: distinguish "never materialized because it hard-failed review download" (most
     // often the review size cap, fetch_history_media.mjs's materializeStrips ~150MB limit) from a
