@@ -1,0 +1,134 @@
+/**
+ * SFX cue contract (relative treatment timing)
+ *
+ * A treatment renderer may return `cues` alongside `html`, `css`, `timeline`,
+ * `assets`, and `qa`:
+ *   [{ atSec, kind, intensity, anchor }]
+ *
+ * `atSec` is seconds from the beginning of the beat, not an episode timecode.
+ * `kind` is one of hit, whoosh, riser, tick, pop, swell, or impact. `intensity`
+ * is a 0..1 editorial strength and `anchor` names the visual element/role that
+ * caused the cue. The helpers below copy and sort input; they never mutate a
+ * renderer result. When a treatment declares no cues, `deriveDefaultCues`
+ * uses this deterministic table and the renderer's explicit reveal timestamps.
+ * Defaults are a conservative planning aid, not evidence that audio was heard;
+ * the normal S20 owned/provider/generated review gates still apply.
+ */
+
+export const CUE_KINDS = Object.freeze(["hit", "whoosh", "riser", "tick", "pop", "swell", "impact"]);
+const KIND_SET = new Set(CUE_KINDS);
+
+/** Default, exported for the registry/director without editing treatment modules. */
+export const DEFAULT_CUE_RULES = Object.freeze({
+  callout: Object.freeze({ kind: "hit", anchor: "callout-target", max: 2, strategy: "reveal" }),
+  chart: Object.freeze({ kind: "tick", anchor: "chart-series", max: 4, strategy: "points" }),
+  comparison: Object.freeze({ kind: "hit", anchor: "comparison-card", max: 2, strategy: "points" }),
+  diagram: Object.freeze({ kind: "tick", anchor: "diagram-item", max: 4, strategy: "points" }),
+  "map-locator": Object.freeze({ kind: "whoosh", anchor: "map-camera", max: 1, strategy: "reveal" }),
+  "map-route": Object.freeze({ kind: "whoosh", anchor: "map-route", max: 1, strategy: "reveal" }),
+  "map-choropleth": Object.freeze({ kind: "whoosh", anchor: "map-camera", max: 1, strategy: "reveal" }),
+  "globe-corridor": Object.freeze({ kind: "whoosh", anchor: "globe-camera", max: 1, strategy: "reveal" }),
+  "object-3d": Object.freeze({ kind: "swell", anchor: "object-reveal", max: 1, strategy: "reveal" }),
+  "stat-callout": Object.freeze({ kind: "hit", anchor: "stat-number", max: 1, strategy: "reveal" }),
+  "tracked-annotation": Object.freeze({ kind: "hit", anchor: "tracked-target", max: 1, strategy: "reveal" }),
+  atmosphere: Object.freeze({ kind: "swell", anchor: "atmosphere-entry", max: 1, strategy: "reveal" }),
+  "still-motion": Object.freeze({ kind: "swell", anchor: "still-motion-entry", max: 1, strategy: "reveal" }),
+});
+export const TREATMENT_CUE_RULES = DEFAULT_CUE_RULES;
+
+const text = value => String(value ?? "").trim();
+const finite = value => Number.isFinite(Number(value));
+const round = value => Number(Number(value).toFixed(4));
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+function ruleFor(treatmentId) {
+  return DEFAULT_CUE_RULES[text(treatmentId)] || null;
+}
+
+/** Normalize one contract row, throwing on an untrustworthy kind/time. */
+export function normalizeCue(cue = {}, { durationSec = null } = {}) {
+  if (!cue || typeof cue !== "object" || Array.isArray(cue)) throw new Error("SFX cue must be an object");
+  const kind = text(cue.kind).toLowerCase();
+  if (!KIND_SET.has(kind)) throw new Error(`SFX cue kind must be one of: ${CUE_KINDS.join(", ")}`);
+  const atSec = Number(cue.atSec ?? cue.revealAtSec ?? cue.revealSec);
+  if (!Number.isFinite(atSec) || atSec < 0) throw new Error("SFX cue atSec must be a finite non-negative number");
+  if (durationSec !== null && Number.isFinite(Number(durationSec)) && atSec > Number(durationSec) + 0.001) {
+    throw new Error("SFX cue atSec must remain inside its beat");
+  }
+  const intensity = finite(cue.intensity) ? clamp(Number(cue.intensity), 0, 1) : 0.5;
+  const anchor = text(cue.anchor);
+  return {
+    atSec: round(atSec),
+    kind,
+    intensity: round(intensity),
+    ...(anchor ? { anchor: anchor.slice(0, 80) } : {}),
+  };
+}
+
+/** Normalize, deterministically sort, and de-duplicate a treatment cue list. */
+export function normalizeCues(cues, options = {}) {
+  if (cues === undefined || cues === null) return [];
+  if (!Array.isArray(cues)) throw new Error("SFX cues must be an array");
+  const rows = cues.map(cue => normalizeCue(cue, options));
+  rows.sort((a, b) => a.atSec - b.atSec || a.kind.localeCompare(b.kind) || (a.anchor || "").localeCompare(b.anchor || ""));
+  const out = [];
+  for (const row of rows) {
+    const previous = out.at(-1);
+    if (previous && Math.abs(previous.atSec - row.atSec) < 0.001 && previous.kind === row.kind && previous.anchor === row.anchor) {
+      if (row.intensity > previous.intensity) previous.intensity = row.intensity;
+      continue;
+    }
+    out.push({ ...row });
+  }
+  return out;
+}
+
+function timelineText(renderOutput) {
+  if (!renderOutput || typeof renderOutput !== "object") return "";
+  const timeline = renderOutput.timeline;
+  if (typeof timeline === "string") return timeline;
+  if (timeline && typeof timeline === "object") return text(timeline.script || timeline.source || timeline.code);
+  return "";
+}
+
+function revealPoints(renderOutput, durationSec) {
+  const source = timelineText(renderOutput);
+  const points = [];
+  const expression = /t0\s*\+\s*(\d+(?:\.\d+)?)/g;
+  for (const match of source.matchAll(expression)) {
+    const at = Number(match[1]);
+    if (Number.isFinite(at) && at >= 0 && at <= durationSec + 0.001) points.push(at);
+  }
+  const unique = [];
+  for (const at of points.sort((a, b) => a - b)) if (!unique.length || at - unique.at(-1) >= 0.05) unique.push(at);
+  return unique;
+}
+
+function fallbackPoint(durationSec) {
+  return round(clamp(Math.min(0.24, durationSec * 0.18), 0, Math.max(0, durationSec - 0.001)));
+}
+
+/**
+ * Derive conservative defaults when a renderer omitted `cues`. Explicit cues
+ * always win. `renderOutput` is only inspected for deterministic timeline
+ * reveal points; no DOM, browser, audio, or network work occurs here.
+ */
+export function deriveDefaultCues({ treatmentId, renderOutput = {}, beat = {}, durationSec = null } = {}) {
+  const duration = durationSec !== null && durationSec !== undefined && Number.isFinite(Number(durationSec)) ? Number(durationSec) : Number(beat?.durationSec);
+  const total = Number.isFinite(duration) && duration > 0 ? duration : 1;
+  if (Array.isArray(renderOutput?.cues) && renderOutput.cues.length) return normalizeCues(renderOutput.cues, { durationSec: total });
+  const rule = ruleFor(treatmentId);
+  if (!rule) return [];
+  const points = revealPoints(renderOutput, total);
+  const selected = (points.length ? points : [fallbackPoint(total)]).slice(0, Math.max(1, Number(rule.max) || 1));
+  const rows = selected.map((at, index) => ({
+    atSec: at,
+    kind: rule.kind,
+    intensity: rule.strategy === "points" ? Math.max(0.25, 0.55 - index * 0.06) : 0.65,
+    anchor: rule.anchor,
+  }));
+  return normalizeCues(rows, { durationSec: total });
+}
+
+export const defaultCueDerivation = deriveDefaultCues;
+export const cuesFromRender = deriveDefaultCues;
