@@ -1,0 +1,1253 @@
+{
+  "schemaVersion": 1,
+  "registryId": "build1-reusable-s01-s30-foundation-v1",
+  "sourcePlan": {
+    "path": ".codex/overhaul-prep/W05_ARCHITECTURE_WORK_GRAPH_PLAN_02.json",
+    "sha256": "1c8eba8872242219078b1edb5a6e2138fd3a4d5f5c258dfe94352ab6ddda55f8"
+  },
+  "prototypeReadOnly": true,
+  "ep002Acceptance": "later-acceptance-only",
+  "ownershipPolicy": {
+    "mode": "exclusive",
+    "ownerPathCoverage": "S01-S30",
+    "sharedOwnershipContracts": "none"
+  },
+  "stages": [
+    {
+      "id": "S01",
+      "name": "resume",
+      "purpose": "Load durable state and reconcile the smallest resumable unit after startup or interruption.",
+      "inputs": [
+        "PIPELINE_STATE.md",
+        "build/STAGE_STATUS.md",
+        ".codex/control-packet.json",
+        "build/episode_cursor.json"
+      ],
+      "outputs": [
+        "reconciled stage cursor",
+        "continuity decision"
+      ],
+      "dependencies": [],
+      "orderingConstraints": [
+        "must be first",
+        "must verify exact HEAD and active owner before dispatch"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "stale chat or heartbeat causing duplicate work"
+      ],
+      "verificationHooks": [
+        "npm.cmd run resume",
+        "cursor and packet identity checks"
+      ],
+      "acceptanceGate": "current durable state, owner, lease, and cursor agree; otherwise hold",
+      "ownerPath": "engine/stages/S01/resume",
+      "owner": "stage-S01-resume",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S01/resume"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S02",
+      "name": "production-mode",
+      "purpose": "Establish episode-scoped production mode and supervisor policy without cross-episode leakage.",
+      "inputs": [
+        "S01 decision",
+        "approved runtime episode/profile/channel inputs"
+      ],
+      "outputs": [
+        "build/production_mode.json",
+        "production/SUPERVISOR_POLICY.json"
+      ],
+      "dependencies": [
+        "S01"
+      ],
+      "orderingConstraints": [
+        "exact episode must match mode",
+        "no reapproval flag in normal path"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "wrong episode or stale mode",
+        "protected baseline drift"
+      ],
+      "verificationHooks": [
+        "production-mode startup validator",
+        "mode hash and episode match"
+      ],
+      "acceptanceGate": "mode evidence is current, episode-bound, and policy-valid",
+      "ownerPath": "engine/stages/S02/production-mode",
+      "owner": "stage-S02-production-mode",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S02/production-mode"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S03",
+      "name": "preflight",
+      "purpose": "Validate capabilities, dependencies, credentials, gates, storage, and required inputs before work begins.",
+      "inputs": [
+        "S02 evidence",
+        "runtime config",
+        "gate baselines",
+        "provider qualification state"
+      ],
+      "outputs": [
+        "build/preflight_result.json",
+        "build/preflight_pass.json"
+      ],
+      "dependencies": [
+        "S02"
+      ],
+      "orderingConstraints": [
+        "dedicated pass stamp, not generic journal",
+        "fail closed on drift or missing capability"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "catalog entry mistaken for live qualification",
+        "hardcoded gate drift"
+      ],
+      "verificationHooks": [
+        "preflight validator",
+        "exact-head and capability snapshots"
+      ],
+      "acceptanceGate": "all required checks pass for this run identity",
+      "ownerPath": "engine/stages/S03/preflight",
+      "owner": "stage-S03-preflight",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S03/preflight"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S04",
+      "name": "intake",
+      "purpose": "Bind narration, script, project, channel, and episode inputs into an immutable input package.",
+      "inputs": [
+        "user audio",
+        "placeholder-free script",
+        "S03 pass",
+        "approved channel/profile"
+      ],
+      "outputs": [
+        "build/intake/EP###.json",
+        "build/intake/current_input_binding.json"
+      ],
+      "dependencies": [
+        "S03"
+      ],
+      "orderingConstraints": [
+        "atomic write",
+        "audio/script identity and episode must agree"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "mixed project inputs",
+        "missing rights or language metadata"
+      ],
+      "verificationHooks": [
+        "intake startup validator",
+        "content and byte hashes"
+      ],
+      "acceptanceGate": "one complete current input binding exists",
+      "ownerPath": "engine/stages/S04/intake",
+      "owner": "stage-S04-intake",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S04/intake"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S05",
+      "name": "transcription",
+      "purpose": "Create a timestamped narration transcript from the bound audio through the persistent supervisor.",
+      "inputs": [
+        "S04 input binding",
+        "audio bytes",
+        "language profile"
+      ],
+      "outputs": [
+        "videos/EP###/build/transcript/audio.json"
+      ],
+      "dependencies": [
+        "S04"
+      ],
+      "orderingConstraints": [
+        "remote call is idempotent and supervisor-owned",
+        "no fabricated transcript on provider failure"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "remote timeout",
+        "incorrect language or stale transcript"
+      ],
+      "verificationHooks": [
+        "transcript schema/duration/hash validation",
+        "provider telemetry"
+      ],
+      "acceptanceGate": "current transcript covers audio and matches input identity",
+      "ownerPath": "engine/stages/S05/transcription",
+      "owner": "stage-S05-transcription",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S05/transcription"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S06",
+      "name": "script-and-evidence",
+      "purpose": "Complete script beats, factual sources, pronunciations, and evidence bindings from transcript and research.",
+      "inputs": [
+        "S05 transcript",
+        "script.md",
+        "research queries/evidence",
+        "channel profile"
+      ],
+      "outputs": [
+        "scripts/EP###/script.md",
+        "scripts/EP###/narration.txt",
+        "scripts/EP###/beats.json",
+        "scripts/EP###/sources.json",
+        "scripts/EP###/pronunciations.json"
+      ],
+      "dependencies": [
+        "S05"
+      ],
+      "orderingConstraints": [
+        "authored evidence precedes validation",
+        "no source fabrication"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "unsupported claims",
+        "beat timing drift"
+      ],
+      "verificationHooks": [
+        "script:validate",
+        "source and transcript cross-check"
+      ],
+      "acceptanceGate": "all required script/evidence artifacts validate and are hash-bound",
+      "ownerPath": "engine/stages/S06/script-and-evidence",
+      "owner": "stage-S06-script-and-evidence",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S06/script-and-evidence"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S07",
+      "name": "briefing",
+      "purpose": "Materialize a deterministic session brief for the current episode and production strategy.",
+      "inputs": [
+        "S06 artifacts",
+        "channel/audience/format policy"
+      ],
+      "outputs": [
+        "build/briefing_ack.json"
+      ],
+      "dependencies": [
+        "S06"
+      ],
+      "orderingConstraints": [
+        "briefing stamp must be dedicated and current"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "brief not matching channel or episode"
+      ],
+      "verificationHooks": [
+        "briefing validator",
+        "input hash comparison"
+      ],
+      "acceptanceGate": "current briefing acknowledgement validates",
+      "ownerPath": "engine/stages/S07/briefing",
+      "owner": "stage-S07-briefing",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S07/briefing"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S08",
+      "name": "media-provider-preflight",
+      "purpose": "Probe configured media providers, rights, quotas, and transport with a short-lived capability snapshot.",
+      "inputs": [
+        "S07 brief",
+        "provider policy",
+        "credentials",
+        "network capability"
+      ],
+      "outputs": [
+        "build/media_preflight_pass.json"
+      ],
+      "dependencies": [
+        "S07"
+      ],
+      "orderingConstraints": [
+        "TTL-bound",
+        "do not idle unrelated local work",
+        "provider failure is typed defer"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "expired preflight",
+        "quota/transport misclassification"
+      ],
+      "verificationHooks": [
+        "media preflight validator",
+        "provider identity and TTL telemetry"
+      ],
+      "acceptanceGate": "required provider paths are currently qualified or explicit zero-egress path selected",
+      "ownerPath": "engine/stages/S08/media-provider-preflight",
+      "owner": "stage-S08-media-provider-preflight",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S08/media-provider-preflight"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S09",
+      "name": "media-plan",
+      "purpose": "Translate narration/evidence into complete primary-visual allocation and coverage requirements.",
+      "inputs": [
+        "S08 pass",
+        "S06 beats/evidence",
+        "transcript",
+        "format/channel rules"
+      ],
+      "outputs": [
+        "build/media_plan.json"
+      ],
+      "dependencies": [
+        "S08"
+      ],
+      "orderingConstraints": [
+        "plan entire narration before sourcing",
+        "preserve mustShow/mustAvoid/evidence intent"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "uncovered seconds",
+        "overly broad or untruthful visual intent"
+      ],
+      "verificationHooks": [
+        "media plan schema and duration validator",
+        "coverage accounting"
+      ],
+      "acceptanceGate": "plan is complete, episode-bound, and zero ambiguous allocations",
+      "ownerPath": "engine/stages/S09/media-plan",
+      "owner": "stage-S09-media-plan",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S09/media-plan"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S10",
+      "name": "owned-library",
+      "purpose": "Inventory owned/reviewed media before external acquisition or generation.",
+      "inputs": [
+        "S09 plan",
+        "owned media library",
+        "rights metadata"
+      ],
+      "outputs": [
+        "assets/history/_review/library_inventory.json"
+      ],
+      "dependencies": [
+        "S09"
+      ],
+      "orderingConstraints": [
+        "deterministic inventory",
+        "preserve library identity and provenance"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "missing bytes or rights metadata"
+      ],
+      "verificationHooks": [
+        "inventory hash/metadata checks",
+        "media readability checks"
+      ],
+      "acceptanceGate": "inventory is complete and current for this plan",
+      "ownerPath": "engine/stages/S10/owned-library",
+      "owner": "stage-S10-owned-library",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S10/owned-library"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S11",
+      "name": "owned-library-review",
+      "purpose": "Independently review owned candidates for factual, visual, technical, and rights suitability.",
+      "inputs": [
+        "S10 inventory",
+        "S09 plan",
+        "review policy"
+      ],
+      "outputs": [
+        "assets/history/_review/library_review_attestation.json"
+      ],
+      "dependencies": [
+        "S10"
+      ],
+      "orderingConstraints": [
+        "producer and reviewer identities differ",
+        "attestation binds inventory hash"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "self-review",
+        "stale inventory review"
+      ],
+      "verificationHooks": [
+        "independent review verifier",
+        "attestation identity and hash checks"
+      ],
+      "acceptanceGate": "review attestation is current and clean or typed misses are recorded",
+      "ownerPath": "engine/stages/S11/owned-library-review",
+      "owner": "stage-S11-owned-library-review",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S11/owned-library-review"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S12",
+      "name": "candidates",
+      "purpose": "Acquire or reuse candidate media for remaining allocations with resumable, identity-bound sourcing.",
+      "inputs": [
+        "S11 review",
+        "S09 plan",
+        "fresh S08 preflight",
+        "provider query policy"
+      ],
+      "outputs": [
+        "assets/history/_review/candidates.json",
+        "candidate_progress.json"
+      ],
+      "dependencies": [
+        "S11",
+        "S08:fresh"
+      ],
+      "orderingConstraints": [
+        "reuse byte-identical work",
+        "bounded provider passes",
+        "no generic widening after exhausted frontier"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "partial batch promoted",
+        "duplicate acquisition",
+        "provider failure treated as semantic miss"
+      ],
+      "verificationHooks": [
+        "candidate batch hash",
+        "progress ledger and current-plan binding",
+        "rights/provenance fields"
+      ],
+      "acceptanceGate": "complete current candidate batch or explicit typed resourcing stop",
+      "ownerPath": "engine/stages/S12/candidates",
+      "owner": "stage-S12-candidates",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S12/candidates"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S13",
+      "name": "media-shortlist",
+      "purpose": "Produce a globally feasible, reuse-aware shortlist from immutable candidates.",
+      "inputs": [
+        "S12 candidates",
+        "S09 allocations",
+        "S11 review outcomes"
+      ],
+      "outputs": [
+        "assets/history/_review/shortlist.json"
+      ],
+      "dependencies": [
+        "S12"
+      ],
+      "orderingConstraints": [
+        "deterministic conflict analysis",
+        "do not widen without bounded recovery trigger"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "local choices causing global assignment conflicts"
+      ],
+      "verificationHooks": [
+        "shortlist schema/hash",
+        "global feasibility solver and conflict-core report"
+      ],
+      "acceptanceGate": "shortlist is current, feasible, and preserves candidate identity",
+      "ownerPath": "engine/stages/S13/media-shortlist",
+      "owner": "stage-S13-media-shortlist",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S13/media-shortlist"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S14",
+      "name": "review-artifacts",
+      "purpose": "Materialize review strips/thumbnails/waveforms for exactly the current shortlist.",
+      "inputs": [
+        "S13 shortlist",
+        "S08 refresh",
+        "media bytes"
+      ],
+      "outputs": [
+        "assets/history/_review/strips"
+      ],
+      "dependencies": [
+        "S13"
+      ],
+      "orderingConstraints": [
+        "batch-hash resumability",
+        "only changed/missing artifacts materialized"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "stale strip set",
+        "missing artifact hidden by metadata"
+      ],
+      "verificationHooks": [
+        "artifact manifest/hash",
+        "actual preview/strip/waveform readability"
+      ],
+      "acceptanceGate": "all shortlist items needing review have current readable artifacts",
+      "ownerPath": "engine/stages/S14/review-artifacts",
+      "owner": "stage-S14-review-artifacts",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S14/review-artifacts"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S15",
+      "name": "media-review",
+      "purpose": "Independently review candidates and produce final global assignment decisions with typed recovery frontiers.",
+      "inputs": [
+        "S14 artifacts",
+        "S13 shortlist",
+        "S09 plan",
+        "rights/provenance"
+      ],
+      "outputs": [
+        "assets/history/_review/selections.json",
+        "assets/history/_review/review_attestation.json"
+      ],
+      "dependencies": [
+        "S14"
+      ],
+      "orderingConstraints": [
+        "provisional is not final",
+        "bounded retries/frontiers",
+        "producer/reviewer separation"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "semantic/resource/rights/transport causes conflation",
+        "unbounded widening"
+      ],
+      "verificationHooks": [
+        "S15 verifier",
+        "assignment/coverage/rights ledgers",
+        "review identity and hash checks"
+      ],
+      "acceptanceGate": "current globally valid final attested assignment or explicit typed unresolved frontier",
+      "ownerPath": "engine/stages/S15/media-review",
+      "owner": "stage-S15-media-review",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S15/media-review"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S16",
+      "name": "apply-selections",
+      "purpose": "Apply only final attested assignments into the canonical history manifest.",
+      "inputs": [
+        "S15 final selection and attestation",
+        "S09 plan",
+        "candidate identities"
+      ],
+      "outputs": [
+        "assets/history/history_manifest.json"
+      ],
+      "dependencies": [
+        "S15"
+      ],
+      "orderingConstraints": [
+        "never apply provisional selections",
+        "hash-bound current assignment only"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "wrong candidate or stale review applied"
+      ],
+      "verificationHooks": [
+        "apply validator",
+        "manifest lineage and assignment identity"
+      ],
+      "acceptanceGate": "manifest contains only current final-attested selections",
+      "ownerPath": "engine/stages/S16/apply-selections",
+      "owner": "stage-S16-apply-selections",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S16/apply-selections"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S17",
+      "name": "generated-residuals",
+      "purpose": "Handle only terminal-attested, generation-eligible residuals, then independently review/register generated media.",
+      "inputs": [
+        "S16 manifest",
+        "terminal-attested misses",
+        "generation policy",
+        "rights policy"
+      ],
+      "outputs": [
+        "assets/generated/generated_image_manifest.json",
+        "assets/generated/_review/generated_review_attestation.json"
+      ],
+      "dependencies": [
+        "S16",
+        "terminal-attested-misses"
+      ],
+      "orderingConstraints": [
+        "conditional and last resort",
+        "factual/source gaps remain fail-closed",
+        "generated evidence cannot counterfeit source evidence"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "generation used to conceal sourcing deficit",
+        "unreviewed generated media"
+      ],
+      "verificationHooks": [
+        "generation eligibility validator",
+        "independent generated-media review",
+        "manifest provenance/hash"
+      ],
+      "acceptanceGate": "no residuals or every residual is terminal-attested, reviewed, and registered",
+      "ownerPath": "engine/stages/S17/generated-residuals",
+      "owner": "stage-S17-generated-residuals",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S17/generated-residuals"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S18",
+      "name": "media-census",
+      "purpose": "Prove complete current hash-bound primary visual coverage and emit the storyboard input census.",
+      "inputs": [
+        "S16 manifest",
+        "S17 if needed",
+        "S09 plan",
+        "transcript timing"
+      ],
+      "outputs": [
+        "build/storyboard/media_census.json"
+      ],
+      "dependencies": [
+        "S16",
+        "S17:if-needed"
+      ],
+      "orderingConstraints": [
+        "zero uncovered seconds before creative downstream",
+        "current applied/final-attested assets only"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "coverage gaps hidden by stale artifacts"
+      ],
+      "verificationHooks": [
+        "deterministic census",
+        "duration/overlap/gap and hash checks"
+      ],
+      "acceptanceGate": "gap-free, current, rights-valid primary coverage",
+      "ownerPath": "engine/stages/S18/media-census",
+      "owner": "stage-S18-media-census",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S18/media-census"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S19",
+      "name": "music",
+      "purpose": "Plan, generate or select music and independently review timing, fit, provenance, and mix constraints.",
+      "inputs": [
+        "S18 census",
+        "beats/transcript",
+        "format DNA",
+        "music policy",
+        "owned library"
+      ],
+      "outputs": [
+        "build/music_plan.json",
+        "assets/audio/music/music_manifest.json",
+        "assets/audio/music/_review/review_attestation.json"
+      ],
+      "dependencies": [
+        "S18",
+        "music:validate",
+        "music",
+        "music:review"
+      ],
+      "orderingConstraints": [
+        "zero-generation/owned/silence paths valid",
+        "review before apply"
+      ],
+      "parallelizableWith": [
+        "S20"
+      ],
+      "risks": [
+        "music conflicts with narration or rights",
+        "paid generation without need"
+      ],
+      "verificationHooks": [
+        "music plan validator",
+        "independent review verifier",
+        "audio/provenance checks"
+      ],
+      "acceptanceGate": "validated final music decision and manifest, including explicit silence path",
+      "ownerPath": "engine/stages/S19/music",
+      "owner": "stage-S19-music",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S19/music"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S20",
+      "name": "sfx",
+      "purpose": "Plan and, only when needed, generate/review SFX against exact beat and transition timing.",
+      "inputs": [
+        "S18 census",
+        "beats/transcript",
+        "music plan",
+        "owned SFX policy"
+      ],
+      "outputs": [
+        "build/sfx_generation_plan.json",
+        "assets/audio/sfx/generated_sfx_manifest.json",
+        "assets/audio/sfx/generated_sfx_review_attestation.json"
+      ],
+      "dependencies": [
+        "S18"
+      ],
+      "orderingConstraints": [
+        "zero-cue path is canonical",
+        "independent review for generated cues"
+      ],
+      "parallelizableWith": [
+        "S19"
+      ],
+      "risks": [
+        "untimed cues",
+        "unreviewed generation"
+      ],
+      "verificationHooks": [
+        "SFX plan validator",
+        "timing/volume/provenance checks",
+        "independent review"
+      ],
+      "acceptanceGate": "validated SFX plan and manifest or explicit zero-generation result",
+      "ownerPath": "engine/stages/S20/sfx",
+      "owner": "stage-S20-sfx",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S20/sfx"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S21",
+      "name": "storyboard-cycles",
+      "purpose": "Converge on a channel-appropriate storyboard with bounded independent review and lock it.",
+      "inputs": [
+        "S18 census",
+        "S19 music",
+        "S20 SFX",
+        "beats/transcript",
+        "channel/audience/format policy"
+      ],
+      "outputs": [
+        "build/storyboard/*",
+        "build/storyboard_cycle_lock.json"
+      ],
+      "dependencies": [
+        "S18",
+        "S19",
+        "S20"
+      ],
+      "orderingConstraints": [
+        "one review minimum",
+        "lock first clean review",
+        "maximum three reviewed revisions",
+        "repair every finding"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "creative rewrite breaking media bindings",
+        "reviewer/producer coupling"
+      ],
+      "verificationHooks": [
+        "storyboard schema",
+        "required skills",
+        "independent review verifier",
+        "cycle lineage"
+      ],
+      "acceptanceGate": "locked clean storyboard with current census/audio bindings",
+      "ownerPath": "engine/stages/S21/storyboard-cycles",
+      "owner": "stage-S21-storyboard-cycles",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S21/storyboard-cycles"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S22",
+      "name": "storyboard-lock-compile-render-input-bridge",
+      "purpose": "Serialize locked creative decisions into geometry, transcript timing, render input, and compatibility-safe data.",
+      "inputs": [
+        "S21 lock",
+        "final storyboard",
+        "S18 census",
+        "S19/S20 manifests",
+        "transcript"
+      ],
+      "outputs": [
+        "build/storyboard/final.json",
+        "build/storyboard_lock.json",
+        "build/storyboard_compiled.json",
+        "build/media_geometry.json",
+        "build/render_input.json",
+        "build/data.mjs",
+        "build/snap_report.json"
+      ],
+      "dependencies": [
+        "S21"
+      ],
+      "orderingConstraints": [
+        "deterministic aggregate serial order",
+        "bridge may not invent creative decisions",
+        "no hand-edited build/data.mjs"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "serialization drift",
+        "geometry/timing mismatch"
+      ],
+      "verificationHooks": [
+        "aggregate bridge validator",
+        "compatibility and timestamp checks",
+        "hash lineage"
+      ],
+      "acceptanceGate": "all bridge outputs validate against locked storyboard",
+      "ownerPath": "engine/stages/S22/storyboard-lock-compile-render-input-bridge",
+      "owner": "stage-S22-storyboard-lock-compile-render-input-bridge",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S22/storyboard-lock-compile-render-input-bridge"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S23",
+      "name": "composition-generation",
+      "purpose": "Generate deterministic HyperFrames composition from resolved render input.",
+      "inputs": [
+        "S22 render input/data",
+        "HyperFrames contracts",
+        "episode mode"
+      ],
+      "outputs": [
+        "build/render_plan.json",
+        "videos/EP###/chapters"
+      ],
+      "dependencies": [
+        "S22"
+      ],
+      "orderingConstraints": [
+        "guarded package context",
+        "renderer executes decisions, does not invent strategy"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "ad hoc composition",
+        "wrong episode environment"
+      ],
+      "verificationHooks": [
+        "composition generation checks",
+        "HyperFrames structural contract",
+        "render plan identity"
+      ],
+      "acceptanceGate": "render plan and chapter sources are deterministic and episode-bound",
+      "ownerPath": "engine/stages/S23/composition-generation",
+      "owner": "stage-S23-composition-generation",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S23/composition-generation"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S24",
+      "name": "slice-and-audit",
+      "purpose": "Slice chapters and run structural, sequence, text, layout, content, and media audits.",
+      "inputs": [
+        "S23 chapters",
+        "render plan",
+        "HyperFrames CLI checks"
+      ],
+      "outputs": [
+        "videos/EP###/chapters",
+        "build/audit_pass.json"
+      ],
+      "dependencies": [
+        "S23",
+        "slice"
+      ],
+      "orderingConstraints": [
+        "slice precedes audit",
+        "fix producer, never weaken validator"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "audit against wrong chapter set"
+      ],
+      "verificationHooks": [
+        "slice identity",
+        "structural audit and HyperFrames checks"
+      ],
+      "acceptanceGate": "current chapters pass all deterministic audits",
+      "ownerPath": "engine/stages/S24/slice-and-audit",
+      "owner": "stage-S24-slice-and-audit",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S24/slice-and-audit"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S25",
+      "name": "autonomous-guarded-assembly",
+      "purpose": "Assemble the episode through the persistent outer supervisor and canonical guarded wrapper.",
+      "inputs": [
+        "S24 audit",
+        "rendered chapters",
+        "audio/music/SFX",
+        "episode capability"
+      ],
+      "outputs": [
+        "build/RUN_SUMMARY.md",
+        "build/run_summary_identity.json"
+      ],
+      "dependencies": [
+        "S24"
+      ],
+      "orderingConstraints": [
+        "outer supervisor owns assembly",
+        "one-use scoped capabilities",
+        "no direct bypass"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "unscoped render/concat",
+        "stale chapter reuse"
+      ],
+      "verificationHooks": [
+        "guarded assembly wrapper",
+        "run summary identity and hashes"
+      ],
+      "acceptanceGate": "assembly completes with current run identity and truthful result",
+      "ownerPath": "engine/stages/S25/autonomous-guarded-assembly",
+      "owner": "stage-S25-autonomous-guarded-assembly",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S25/autonomous-guarded-assembly"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S26",
+      "name": "run-summary-routing",
+      "purpose": "Classify the current run result and route only to semantic review, repair, or fresh final verification.",
+      "inputs": [
+        "S25 run summary",
+        "run identity",
+        "current stage evidence"
+      ],
+      "outputs": [
+        "build/run_summary_route.json"
+      ],
+      "dependencies": [
+        "S25"
+      ],
+      "orderingConstraints": [
+        "hash-bound local routing",
+        "failed output never auto-retried unchanged"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "misrouting failure as success"
+      ],
+      "verificationHooks": [
+        "route validator",
+        "classification and identity checks"
+      ],
+      "acceptanceGate": "route is current, typed, and points to permitted next stage",
+      "ownerPath": "engine/stages/S26/run-summary-routing",
+      "owner": "stage-S26-run-summary-routing",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S26/run-summary-routing"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S27",
+      "name": "semantic-and-visual-qa",
+      "purpose": "Independently inspect current rendered frames against storyboard intent and return repairs through S25 when needed.",
+      "inputs": [
+        "S26 semantic-review route",
+        "rendered chapters",
+        "S21 locked storyboard",
+        "review policy"
+      ],
+      "outputs": [
+        "build/semantic_qa/EP###/review_sheet.json",
+        "build/semantic_qa_pass.json"
+      ],
+      "dependencies": [
+        "S26",
+        "rendered-chapters"
+      ],
+      "orderingConstraints": [
+        "reviewer differs from producer",
+        "complete current coverage and zero fails",
+        "repairs return through S25"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "metadata-only review",
+        "stale frames"
+      ],
+      "verificationHooks": [
+        "multimodal independent review",
+        "review verifier",
+        "frame/hash and storyboard comparison"
+      ],
+      "acceptanceGate": "current semantic/visual QA passes with zero unresolved findings",
+      "ownerPath": "engine/stages/S27/semantic-and-visual-qa",
+      "owner": "stage-S27-semantic-and-visual-qa",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S27/semantic-and-visual-qa"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S28",
+      "name": "delivery-verification",
+      "purpose": "Verify actual final MP4, audio mix, QA, metadata, run/map identities, and required delivery evidence.",
+      "inputs": [
+        "S26 fresh-final route",
+        "S25 run",
+        "S27 QA when required",
+        "final MP4"
+      ],
+      "outputs": [
+        "build/delivery_verification.json",
+        "build/final_media_pass.json",
+        "build/audio_mix_EP###.json",
+        "build/visual_qa_pass.json",
+        "build/youtube_meta_pass.json"
+      ],
+      "dependencies": [
+        "S26:fresh-final-pass"
+      ],
+      "orderingConstraints": [
+        "actual bytes and current hashes",
+        "no filename-only completion"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "stale or partial final media"
+      ],
+      "verificationHooks": [
+        "delivery verifier",
+        "media decode/audio/metadata/hash checks"
+      ],
+      "acceptanceGate": "all required delivery checks pass for current run",
+      "ownerPath": "engine/stages/S28/delivery-verification",
+      "owner": "stage-S28-delivery-verification",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S28/delivery-verification"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S29",
+      "name": "delivery-finalization",
+      "purpose": "Write delivery completion only from verified current delivery evidence.",
+      "inputs": [
+        "S28 verification"
+      ],
+      "outputs": [
+        "build/delivery_complete.json"
+      ],
+      "dependencies": [
+        "S28"
+      ],
+      "orderingConstraints": [
+        "deterministic completion writer",
+        "must not reset or delete evidence"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "false completion from stale verification"
+      ],
+      "verificationHooks": [
+        "finalization validator",
+        "exact verification identity"
+      ],
+      "acceptanceGate": "delivery complete record binds current S28 evidence",
+      "ownerPath": "engine/stages/S29/delivery-finalization",
+      "owner": "stage-S29-delivery-finalization",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S29/delivery-finalization"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    },
+    {
+      "id": "S30",
+      "name": "project-close",
+      "purpose": "Create a non-destructive retention handoff for the completed project/episode.",
+      "inputs": [
+        "S29 completion",
+        "all retained evidence"
+      ],
+      "outputs": [
+        "build/project_close.json"
+      ],
+      "dependencies": [
+        "S29"
+      ],
+      "orderingConstraints": [
+        "no silent reset/delete",
+        "close only current completed project"
+      ],
+      "parallelizableWith": [],
+      "risks": [
+        "closing incomplete run",
+        "loss of resumable evidence"
+      ],
+      "verificationHooks": [
+        "close validator",
+        "retention/evidence inventory"
+      ],
+      "acceptanceGate": "close record is current, non-destructive, and resumable",
+      "ownerPath": "engine/stages/S30/project-close",
+      "owner": "stage-S30-project-close",
+      "pathOwnership": {
+        "mode": "exclusive",
+        "ownedPaths": [
+          "engine/stages/S30/project-close"
+        ],
+        "sharedOwnershipContracts": []
+      }
+    }
+  ]
+}

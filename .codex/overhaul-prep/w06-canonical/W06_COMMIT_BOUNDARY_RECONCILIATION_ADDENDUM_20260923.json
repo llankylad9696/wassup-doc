@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "recordType": "build1-w06-commit-boundary-reconciliation-addendum",
+  "generatedAt": "2026-09-23T07:35:00.000Z",
+  "exactHead": "e895fd5f551b0e07cc92b6d7897843780f8dd8bc",
+  "branch": "codex/astra",
+  "sourceArtifacts": {
+    "report": {
+      "path": ".codex/overhaul-prep/w06-canonical/W06_CANONICAL_INTEGRATION_REPORT_w06-canonical-integration-01r1.json",
+      "sha256": "06b9ea4c18bdd42bc085166019bba7d40feb8d1ad2aeaa556f4e4f45bd35a354",
+      "bytes": 10675
+    },
+    "checkpoint": {
+      "path": ".codex/overhaul-prep/w06-canonical/W06_CANONICAL_CHECKPOINT_w06-canonical-integration-01r1.json",
+      "sha256": "4880fb9aedb364df812cce09daa97f4084f0c1b579d4fd6fa7193f744e90db1e",
+      "bytes": 7315
+    },
+    "priorReconciliation": {
+      "path": ".codex/overhaul-prep/w06-canonical/W06_COMMIT_BOUNDARY_RECONCILIATION_20260923.json",
+      "sha256": "RECOMPUTE_AFTER_WRITE",
+      "bytes": 0
+    }
+  },
+  "commandResultFieldInspection": {
+    "report": [
+      {
+        "jsonPointer": "/commandResults/5/outputSha256",
+        "command": "node --check engine/runtime/index.mjs",
+        "rawByteOffset": 8564,
+        "byteLength": 63,
+        "storedValue": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "hexDump": "653362306334343239386663316331343961666266346338393936666239323432376534316534363439623933346361343935393931623738353262383535",
+        "valid64Hex": false
+      },
+      {
+        "jsonPointer": "/commandResults/6/outputSha256",
+        "command": "node --check engine/guards/ownership_guard.mjs",
+        "rawByteOffset": 8751,
+        "byteLength": 63,
+        "storedValue": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "hexDump": "653362306334343239386663316331343961666266346338393936666239323432376534316534363439623933346361343935393931623738353262383535",
+        "valid64Hex": false
+      },
+      {
+        "jsonPointer": "/commandResults/7/outputSha256",
+        "command": "node --check engine/guards/artifact_binding.mjs",
+        "rawByteOffset": 8939,
+        "byteLength": 63,
+        "storedValue": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "hexDump": "653362306334343239386663316331343961666266346338393936666239323432376534316534363439623933346361343935393931623738353262383535",
+        "valid64Hex": false
+      }
+    ],
+    "checkpoint": [
+      {
+        "jsonPointer": "/commandResults/5/outputSha256",
+        "command": "node --check engine/runtime/index.mjs",
+        "rawByteOffset": 5345,
+        "byteLength": 64,
+        "storedValue": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "hexDump": "65336230633434323938666331633134396166626634633839393666623932343237616534316534363439623933346361343935393931623738353262383535",
+        "valid64Hex": true
+      },
+      {
+        "jsonPointer": "/commandResults/6/outputSha256",
+        "command": "node --check engine/guards/ownership_guard.mjs",
+        "rawByteOffset": 5533,
+        "byteLength": 64,
+        "storedValue": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "hexDump": "65336230633434323938666331633134396166626634633839393666623932343237616534316534363439623933346361343935393931623738353262383535",
+        "valid64Hex": true
+      },
+      {
+        "jsonPointer": "/commandResults/7/outputSha256",
+        "command": "node --check engine/guards/artifact_binding.mjs",
+        "rawByteOffset": 5722,
+        "byteLength": 64,
+        "storedValue": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "hexDump": "65336230633434323938666331633134396166626634633839393666623932343237616534316534363439623933346361343935393931623738353262383535",
+        "valid64Hex": true
+      }
+    ],
+    "checkpointMirrorsReportValues": false,
+    "checkpointContainsCorrectValues": true
+  },
+  "candidateFiles": [
+    { "path": "engine/contracts/stage_contract.mjs", "sha256": "c822db2b00a111f4e8f3c3afdc556d989991f7afe984fd3b9d0753bb1cfcbbad", "bytes": 5671, "matchesRecordedDestination": true },
+    { "path": "engine/contracts/index.mjs", "sha256": "70987eb420a9a9decbf0f7fcd2b9e28a7022059bb6a88ef782ef2efd5c35bc73", "bytes": 191, "matchesRecordedDestination": true },
+    { "path": "engine/registry/stage_registry.mjs", "sha256": "e74286771566d74f4e77f463c35249ab12770de0b5960cf1297b8dfe02c29cfe", "bytes": 3440, "matchesRecordedDestination": true },
+    { "path": "engine/registry/stage_registry.json", "sha256": "5929edd12e9db1c6e1784e16f3a7041ba0bfcb8155a966a984553ad55692bf1a", "bytes": 37458, "matchesRecordedDestination": true },
+    { "path": "engine/runtime/dag_runner.mjs", "sha256": "3fcdf8f06507eae0ea54e6d37164dff9e0acfd4e4229515ab04124969e96b343", "bytes": 14543, "matchesRecordedDestination": true },
+    { "path": "engine/runtime/noop_adapters.mjs", "sha256": "662cb3b02d0b0dad9fb8cadc03444766d350fc232de9bf55dd5749263ad91188", "bytes": 1898, "matchesRecordedDestination": true },
+    { "path": "engine/runtime/index.mjs", "sha256": "59472756af211ff74d1ebc366434ad3fa539ebb71f838738adeaceb632c86583", "bytes": 321, "matchesRecordedDestination": true },
+    { "path": "engine/guards/ownership_guard.mjs", "sha256": "09d1b90e1995b014276c91cc5773ab77726ae94a66fa40ca423856f7943565a6", "bytes": 7516, "matchesRecordedDestination": true },
+    { "path": "engine/guards/artifact_binding.mjs", "sha256": "76916ea868adb8aca425ad31e8680785cea071562e9ff652f65fdef69a91f510", "bytes": 6021, "matchesRecordedDestination": true },
+    { "path": "engine/guards/index.mjs", "sha256": "d04e6d3d269a245510c507c6d41891d7bc8910e9bb15ec30c0d7974e38c54c0f", "bytes": 406, "matchesRecordedDestination": true },
+    { "path": "engine-tests/test_engine_foundation.mjs", "sha256": "ef1e9860d93d35864c9a64d35938dfd7f2e6c8c724f39f363d7d1e26ab444251", "bytes": 1125, "matchesRecordedDestination": true },
+    { "path": ".codex/overhaul-prep/w06-functional/test_w06_current_head_functional.mjs", "sha256": "99c1d257adf3e8d6677cb7f757ee5e6c8a4c44a1045fe11f98591144052df607", "bytes": 13239, "matchesRecordedDestination": true }
+  ],
+  "writerInspection": {
+    "entrypointFound": false,
+    "searchedRoots": [".codex/overhaul-prep", "engine", "engine-tests"],
+    "searchedPatterns": ["W06_CANONICAL_INTEGRATION_REPORT", "build1-w06-canonical", "sourceDestinationHashes", "canonical-integration-01r1"],
+    "knownWrapper": {
+      "path": ".codex/overhaul-prep/w06-functional/submit_canonical_order_reconciliation.mjs",
+      "sha256": "0be4448083f2bbbf785fe2c6d3b57fac30e89e07a3f8472e37a4c566477039df",
+      "bytes": 7906,
+      "role": "authority-decision-submitter-not-evidence-writer",
+      "interface": "node submit_canonical_order_reconciliation.mjs; writes OPUS_W06_ORDER_RECONCILIATION_<session>.json only; no canonical report/checkpoint rewrite API"
+    },
+    "writerPath": null,
+    "writerSha256": null,
+    "writerInterface": null,
+    "finding": "No existing evidence-writer entrypoint or report/checkpoint rewrite CLI/API was found; a new repair writer would require explicit bounded authority."
+  },
+  "nextAction": "hold commit; request bounded evidence-repair decision"
+}
