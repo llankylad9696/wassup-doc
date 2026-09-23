@@ -48,10 +48,16 @@ export function mapInput(ctx) {
     throw new EvidenceError("prior_stage_malformed", ["S25 runSummaryHash is required for S26 routing"]);
   }
 
+  const repair = route.repair ?? null;
   if (route.classification === "failed-producer") {
-    throw new EvidenceError("contract_producer_mismatch", [`${ROUTE} has no changed repair identity; S26 refuses unchanged failed output`]);
-  }
-  if (route.classification === "semantic-review-required") {
+    if (!repair || typeof repair !== "object" || Array.isArray(repair)) throw new EvidenceError("contract_producer_mismatch", [`${ROUTE} failed-producer route has no repair identity; S26 refuses unchanged failed output`]);
+    const changedIdentity = typeof repair.changedInputIdentity === "string" && repair.changedInputIdentity.trim() && repair.changedInputIdentity !== ctx.identity.runIdentity;
+    const sourceHash = SHA256.test(String(repair.sourceChangeHash ?? ""));
+    if (!changedIdentity && !sourceHash) throw new EvidenceError("contract_producer_mismatch", [`${ROUTE}.repair must carry a changedInputIdentity or sourceChangeHash`]);
+    if (route.next !== "S25" || !["failed", "deferred"].includes(String(assembly.runSummary?.resultStatus ?? assembly.resultStatus ?? "").toLowerCase())) {
+      throw new EvidenceError("evidence_inconsistent", [`${ROUTE} failed-producer classification is not consistent with S25`]);
+    }
+  } else if (route.classification === "semantic-review-required") {
     if (route.next !== "S27" || assembly.resultStatus !== "succeeded") {
       throw new EvidenceError("evidence_inconsistent", [`${ROUTE} semantic-review classification is not consistent with S25`]);
     }
@@ -65,6 +71,7 @@ export function mapInput(ctx) {
 
   return {
     assembly,
+    repair,
     currentEvidence: { runSummaryHash: assembly.runSummaryHash }
   };
 }

@@ -38,7 +38,10 @@ const ep = (argv.find(a => /^EP\d{3}$/i.test(a)) || "").toUpperCase();
 const unknown = argv.filter(a => !/^EP\d{3}$/i.test(a) && a !== "--force-slice");
 if (!ep || unknown.length) { console.error("usage: npm.cmd run run:episode -- EPXXX [--force-slice] (all stages are mandatory; no skip flags exist)"); process.exit(2); }
 const RUN_START = Date.now();
-const parentTracker = beginStage("episode-assembly",{episode:ep,next:"read build/RUN_SUMMARY.md and fix the first failed producer, or deliver the fresh final for acceptance",command:process.argv.slice(1)});
+// Durable S25 identity is distinct from each child handoff/capability token and
+// from the stage-journal run ids used to supervise individual steps.
+const assemblyRunId = crypto.randomUUID();
+const parentTracker = beginStage("episode-assembly",{episode:ep,next:"read build/RUN_SUMMARY.md and fix the first failed producer, or deliver the fresh final for acceptance",command:process.argv.slice(1),details:{assemblyRunId}});
 const HANDOFF_GRANT=path.join(ROOT,"build","handoff_authorization.json");
 const orchestratorSha256=crypto.createHash("sha256").update(JSON.stringify([process.execPath,...process.argv.slice(1)])).digest("hex");
 const handoffScopes={
@@ -86,7 +89,7 @@ function writeSummaryIdentity(classification, completedAt = new Date().toISOStri
   const bytes = fs.readFileSync(summaryPath);
   const identity = {
     schemaVersion: 2, episode: ep, stage: "S25", stageRunnerName: "outer-supervisor-guarded-assembly",
-    assemblyRunId: parentTracker.runId, completedAt, classification,
+    assemblyRunId, completedAt, classification,
     runSummary: {path: "build/RUN_SUMMARY.md", sha256: crypto.createHash("sha256").update(bytes).digest("hex")}
   };
   const temporary = `${summaryIdentityPath}.${process.pid}-${crypto.randomBytes(4).toString("hex")}.tmp`;

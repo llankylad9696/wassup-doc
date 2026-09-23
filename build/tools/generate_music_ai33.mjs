@@ -182,6 +182,12 @@ if (!applying) {
       const complete = await client.poll(created, {timeoutMs: 45 * 60 * 1000});
       const urls = client.outputUrls(complete.task);
       if (!urls.length) throw new Error(`Music task ${complete.taskId} completed without audio URL`);
+      const generatedAt = complete.task?.generatedAt || complete.task?.createdAt || complete.task?.created_at || null;
+      const model = complete.task?.model || complete.task?.modelId || complete.task?.model_id || null;
+      const generationProvenanceReason = [
+        !model ? "AI33 music task response did not expose a model identity" : null,
+        !generatedAt ? "AI33 music task response did not expose generatedAt" : null
+      ].filter(Boolean).join("; ") || null;
       for (const [urlIndex, url] of urls.entries()) {
         const candidateId = `${safeName(cue.id)}_${String(index).padStart(2, "0")}_${String(urlIndex + 1).padStart(2, "0")}`;
         const extension = path.extname(new URL(url).pathname).slice(0, 8) || ".mp3";
@@ -192,10 +198,15 @@ if (!applying) {
           requestIndex: index,
           outputIndex: urlIndex + 1,
           file: path.relative(ROOT, out),
-          fileSha256: sha256File(out),
-          provider: "ai33-suno",
-          taskId: complete.taskId,
-          prompt,
+           fileSha256: sha256File(out),
+           provider: "ai33-suno",
+           model,
+           modelReason:!model ? "AI33 music task response did not expose a model identity" : null,
+           generationProvenanceReason,
+           taskId: complete.taskId,
+           requestId: complete.taskId,
+           generatedAt,
+           prompt,
           instrumental: true,
           status: "candidate",
         });
@@ -251,7 +262,13 @@ if (!applying) {
       continue;
     }
     if (cue.mode === "owned-library") {
-      manifest.cues.push({id: cue.id, mode: cue.mode, file: cue.file, fileSha256: sha256File(path.resolve(ROOT, cue.file)), rightsEvidence: cue.rightsEvidence, startSec: cue.startSec, endSec: cue.endSec, beatIds: cue.beatIds, mix, status: "selected-owned"});
+      const rights = cue.rights && typeof cue.rights === "object" && !Array.isArray(cue.rights)
+        ? cue.rights
+        : {basis: "owned-library", evidence: cue.rightsEvidence ?? null, sourceId: cue.sourceId ?? cue.libraryEntryId ?? null};
+      const provenance = cue.provenance && typeof cue.provenance === "object" && !Array.isArray(cue.provenance)
+        ? cue.provenance
+        : {basis: "owned-library", file: cue.file, sourceId: cue.sourceId ?? cue.libraryEntryId ?? null, rightsEvidence: cue.rightsEvidence ?? null};
+      manifest.cues.push({id: cue.id, mode: cue.mode, file: cue.file, fileSha256: sha256File(path.resolve(ROOT, cue.file)), rightsEvidence: cue.rightsEvidence, rights, provenance, startSec: cue.startSec, endSec: cue.endSec, beatIds: cue.beatIds, mix, status: "selected-owned"});
       continue;
     }
     const group = candidateManifest.candidates.find(item => item.cueId === cue.id);
@@ -260,7 +277,10 @@ if (!applying) {
     const extension = path.extname(pick.file) || ".mp3";
     const destination = path.join(selectedDir, `${safeName(cue.id)}${extension}`);
     fs.copyFileSync(path.resolve(ROOT, pick.file), destination);
-    manifest.cues.push({id: cue.id, mode: cue.mode, file: path.relative(ROOT, destination), fileSha256: sha256File(destination), sourceCandidate: pick.candidateId, provider: pick.provider, taskId: pick.taskId, prompt: pick.prompt, instrumental: true, startSec: cue.startSec, endSec: cue.endSec, beatIds: cue.beatIds, motifId: cue.motifId, continuityGroup: cue.continuityGroup, mix, review: selections[cue.id], status: "selected-reviewed"});
+    const provenanceReason = pick.generationProvenanceReason ?? pick.modelReason ?? (!pick.generatedAt ? "candidate generation record did not expose generatedAt" : null);
+    const rights = {basis: "generated", provider: pick.provider ?? null, model: pick.model ?? null, generatedAt: pick.generatedAt ?? null, requestId: pick.requestId ?? pick.taskId ?? null};
+    const provenance = {basis: "generated", provider: pick.provider ?? null, model: pick.model ?? null, generatedAt: pick.generatedAt ?? null, requestId: pick.requestId ?? pick.taskId ?? null, sourceCandidate: pick.candidateId, prompt: pick.prompt ?? null, reason: provenanceReason};
+    manifest.cues.push({id: cue.id, mode: cue.mode, file: path.relative(ROOT, destination), fileSha256: sha256File(destination), sourceCandidate: pick.candidateId, provider: pick.provider, model: pick.model ?? null, taskId: pick.taskId, requestId: pick.requestId ?? pick.taskId ?? null, generatedAt: pick.generatedAt ?? null, prompt: pick.prompt, rights, provenance, instrumental: true, startSec: cue.startSec, endSec: cue.endSec, beatIds: cue.beatIds, motifId: cue.motifId, continuityGroup: cue.continuityGroup, mix, review: selections[cue.id], status: "selected-reviewed"});
     console.log(`MUSIC SELECTED ${cue.id}: ${pick.candidateId}`);
   }
   writeJson(path.join(selectedDir, "music_manifest.json"), manifest);

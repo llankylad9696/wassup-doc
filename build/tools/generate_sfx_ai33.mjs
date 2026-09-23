@@ -84,7 +84,39 @@ for(const cue of plan.cues){
   const baseName=safeName(cue.name),out=path.join(outDir,`${baseName}.mp3`);
   await client.download(urls[0],out);
   writeJson(`${out}.task.json`,{taskId:complete.taskId,cueName:cue.name,cueContractSha256:sfxCueContractSha256(cue),task:complete.task});
-  const row={name:cue.name,file:path.relative(ROOT,out),fileSha256:sha256File(out),cueContractSha256:sfxCueContractSha256(cue),provider:"ai33-eleven-sfx",taskId:complete.taskId,prompt:normalized.text,durationSeconds:normalized.durationSeconds,promptInfluence:normalized.promptInfluence,startSec:normalized.startSec,volume:normalized.volume,loop:false,priorMissEvidence:normalized.priorMissEvidence,intendedBeat:normalized.beatId,status:"unreviewed",createdAt:timestamp()};
+  const generatedAt=complete.task?.generatedAt||complete.task?.createdAt||complete.task?.created_at||null;
+  const model=complete.task?.model||complete.task?.modelId||complete.task?.model_id||null;
+  const generationProvenanceReason=[
+    !model?"SFX task response did not expose a model identity":null,
+    !generatedAt?"SFX task response did not expose generatedAt":null
+  ].filter(Boolean).join("; ")||null;
+  const row={
+    name:cue.name,
+    file:path.relative(ROOT,out),
+    fileSha256:sha256File(out),
+    cueContractSha256:sfxCueContractSha256(cue),
+    provider:"ai33-eleven-sfx",
+    model,
+    modelReason:model?null:"SFX task response did not expose a model identity",
+    generationProvenanceReason,
+    taskId:complete.taskId,
+    requestId:complete.taskId,
+    generatedAt,
+    prompt:normalized.text,
+    kind:cue.kind??null,
+    kindReason:typeof cue.kind==="string"&&cue.kind.trim()?null:"SFX plan did not declare cue.kind",
+    durationSeconds:normalized.durationSeconds,
+    promptInfluence:normalized.promptInfluence,
+    startSec:normalized.startSec,
+    volume:normalized.volume,
+    loop:false,
+    priorMissEvidence:normalized.priorMissEvidence,
+    intendedBeat:normalized.beatId,
+    rights:{basis:"generated",provider:"ai33-eleven-sfx",model,generatedAt,requestId:complete.taskId},
+    provenance:{basis:"generated",provider:"ai33-eleven-sfx",model,generatedAt,requestId:complete.taskId,prompt:normalized.text,intendedBeat:normalized.beatId,kind:cue.kind??null,reason:generationProvenanceReason},
+    status:"unreviewed",
+    createdAt:timestamp()
+  };
   manifest.cues=manifest.cues.filter(item=>item.name!==cue.name);
   manifest.cues.push(row);
   manifest.cues.sort((a,b)=>a.name.localeCompare(b.name));

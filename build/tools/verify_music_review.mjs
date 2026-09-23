@@ -28,5 +28,19 @@ for(const cue of plan.cues?.filter(row=>row.mode==="suno-generated")||[]){
   for(const row of rows.filter(row=>row.candidateId!==selection?.pick))if(!rejected.some(rejection=>rejection.candidateId===row.candidateId&&String(rejection.failedDimension||"").length>=3&&String(rejection.note||"").length>=15))errors.push(`${cue.id}: missing substantive rejection for ${row.candidateId}`);
 }
 if(errors.length)throw new Error(`MUSIC REVIEW REFUSED:\n- ${[...new Set(errors)].join("\n- ")}`);
-writeJson(out,{schemaVersion:1,episode:plan.episode,plan:path.relative(ROOT,planFile),planSha256:sha256File(planFile),candidateFile:path.relative(ROOT,candidatesFile),candidateFileSha256:sha256File(candidatesFile),selectionFile:path.relative(ROOT,selectionsFile),selectionFileSha256:sha256File(selectionsFile),candidateProducerRunId:candidates.producerRunId,candidateProducerRunIds:producerRunIds,reviewerAgent:agent,reviewerRunId:runId,reviewerRole:"independent-music-critic",reviewedCueIds:generatedCueIds.sort(),reviewedAt:timestamp()});
+const reviewedCueProvenance=generatedCueIds.map(cueId=>{
+  const group=candidates.candidates?.find(row=>row.cueId===cueId),selection=selections[cueId],pick=group?.candidates?.find(row=>row.candidateId===selection?.pick);
+  return {
+    cueId,
+    candidateId:pick?.candidateId||null,
+    provider:pick?.provider||null,
+    model:pick?.model||null,
+    generatedAt:pick?.generatedAt||null,
+    requestId:pick?.requestId||pick?.taskId||null,
+    rights:{basis:"generated",provider:pick?.provider||null,model:pick?.model||null,generatedAt:pick?.generatedAt||null,requestId:pick?.requestId||pick?.taskId||null},
+    provenance:{basis:"generated",provider:pick?.provider||null,model:pick?.model||null,generatedAt:pick?.generatedAt||null,requestId:pick?.requestId||pick?.taskId||null,sourceCandidate:pick?.candidateId||null,prompt:pick?.prompt||null,reason:pick?.generationProvenanceReason||pick?.modelReason||(!pick?.generatedAt?"candidate generation record did not expose generatedAt":null)},
+    provenanceReason:pick?.generationProvenanceReason||pick?.modelReason||(!pick?.generatedAt?"candidate generation record did not expose generatedAt":null)
+  };
+});
+writeJson(out,{schemaVersion:1,episode:plan.episode,plan:path.relative(ROOT,planFile),planSha256:sha256File(planFile),candidateFile:path.relative(ROOT,candidatesFile),candidateFileSha256:sha256File(candidatesFile),selectionFile:path.relative(ROOT,selectionsFile),selectionFileSha256:sha256File(selectionsFile),candidateProducerRunId:candidates.producerRunId,candidateProducerRunIds:producerRunIds,reviewerAgent:agent,reviewerRunId:runId,reviewerRole:"independent-music-critic",reviewedCueIds:generatedCueIds.sort(),reviewedCueProvenance,reviewedAt:timestamp()});
 console.log(`MUSIC REVIEW PASS -> ${path.relative(ROOT,out)}`);

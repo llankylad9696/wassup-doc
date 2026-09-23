@@ -56,6 +56,7 @@ export function mapInput(ctx) {
   // assemblyRunId is the durable capability identity retained in the S25 record.
   return {
     audit,
+    assemblyRunId: identity.assemblyRunId,
     capability: {
       id: identity.assemblyRunId,
       kind: "assembly",

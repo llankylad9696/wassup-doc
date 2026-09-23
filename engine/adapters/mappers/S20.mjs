@@ -33,18 +33,25 @@ export function mapInput(ctx) {
     if (typeof row.name !== "string" || !row.name.trim()) errors.push(`${label}.name is required`);
     const planned = planByName.get(row.name);
     if (!planned) errors.push(`${label}.name ${row.name ?? "missing"} is absent from ${PLAN}`);
-    if (typeof row.kind !== "string" && typeof planned?.kind !== "string") errors.push(`${label}.kind is required by S20 but producer plan/manifest has no cue kind`);
+    if (row.kind !== undefined && (typeof row.kind !== "string" || !row.kind.trim())) errors.push(`${label}.kind is malformed`);
+    if (row.kind === undefined && (typeof planned?.kind !== "string" || !planned.kind.trim())) errors.push(`${label}.kind is required by S20 but producer plan/manifest has no cue kind`);
     if (!SHA256.test(String(row.fileSha256 ?? ""))) errors.push(`${label}.fileSha256 must be a SHA-256 hash`);
     if (!Number.isFinite(Number(row.startSec)) || !Number.isFinite(Number(row.durationSeconds)) || Number(row.durationSeconds) <= 0) errors.push(`${label} requires finite startSec and durationSeconds`);
     if (!reviewed.has(row.name)) errors.push(`${label} is not listed in ${ATTESTATION} reviewedCueNames[]`);
     const cue = { cueId: row.name, kind: row.kind ?? planned?.kind, startMs: secToMs(row.startSec), endMs: secToMs(Number(row.startSec) + Number(row.durationSeconds)), source: "generated", mediaSha256: row.fileSha256 };
-    if (row.rights && typeof row.rights === "object" && !Array.isArray(row.rights)) cue.rights = row.rights;
-    else errors.push(`${label}.rights is required by S20 but producer evidence has no rights record`);
-    cue.provenance = row.provenance && typeof row.provenance === "object" ? row.provenance : { provider: row.provider ?? null, taskId: row.taskId ?? null, prompt: row.prompt ?? null, intendedBeat: row.intendedBeat ?? null };
+    if (row.kind === undefined) cue.kindDerivedFrom = `${PLAN}.cues[].kind`;
+    if (!row.rights || typeof row.rights !== "object" || Array.isArray(row.rights)) errors.push(`${label}.rights is required by S20 but producer evidence has no rights record`);
+    else {
+      cue.rights = row.rights;
+      for (const field of ["provider", "model", "generatedAt", "requestId"]) if (cue.rights[field] === null || cue.rights[field] === undefined || String(cue.rights[field]).trim() === "") errors.push(`${label}.rights.${field} is required from the generated SFX record`);
+    }
+    if (row.provenance !== undefined && (!row.provenance || typeof row.provenance !== "object" || Array.isArray(row.provenance))) errors.push(`${label}.provenance is malformed`);
+    else if (row.provenance && typeof row.provenance === "object" && !Array.isArray(row.provenance)) cue.provenance = row.provenance;
+    else { cue.provenance = { provider: row.provider ?? null, taskId: row.taskId ?? null, prompt: row.prompt ?? null, intendedBeat: row.intendedBeat ?? null, derivedFrom: `${MANIFEST}.legacy-fields` }; cue.provenanceDerivedFrom = `${MANIFEST}.legacy-fields`; }
     if (row.volumeDb !== undefined) cue.volumeDb = Number(row.volumeDb);
     return cue;
   });
-  if (errors.length) throw new EvidenceError("evidence_contract_mismatch", errors);
+  if (errors.length) throw new EvidenceError("contract_producer_mismatch", errors);
   const producerId = manifest.producerRunId;
   const durationSec = plan.durationSec ?? (Number.isFinite(census.census?.durationMs) ? census.census.durationMs / 1000 : undefined);
   return { census, music, ...(Number.isFinite(durationSec) ? { durationMs: secToMs(durationSec) } : {}), cues, producerId, reviewerId: attestation.reviewerRunId, reviews: cues.map((cue) => ({ cueId: cue.cueId, decision: "final" })) };

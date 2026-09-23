@@ -37,6 +37,15 @@ const GENERIC_FILLER = new Set(["ok", "okay", "good", "fine", "x", "-", "n/a", "
   "looks good", "correct", "valid", "done", "fits", "works", "matches", "matches intent", "pass"]);
 const hasSubstance = (s, minLen = 25) => typeof s === "string" && s.trim().length >= minLen && !GENERIC_FILLER.has(s.trim().toLowerCase());
 const sha256 = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+function frameIndexAt(mp4, offsetSeconds) {
+  const probe = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate,r_frame_rate,start_time", "-of", "json", mp4], {encoding: "utf8", shell: false}));
+  const stream = probe.streams?.[0] || {};
+  const rate = String(stream.avg_frame_rate || stream.r_frame_rate || "").split("/");
+  const fps = rate.length === 2 ? Number(rate[0]) / Number(rate[1]) : Number(rate[0]);
+  const start = Number.isFinite(Number(stream.start_time)) ? Number(stream.start_time) : 0;
+  if (!Number.isFinite(fps) || fps <= 0) throw new Error("rendered chapter has no usable video frame rate");
+  return Math.max(0, Math.round((Number(offsetSeconds) - start) * fps));
+}
 
 // ANTI-RUBBER-STAMP CONTROL #1 (2026-07-26): a machine reviewer (DeepSeek/Gemini via llm_client.mjs)
 // can satisfy the 25-char + filler check with fluent-sounding but unobserved prose. Require the note
@@ -238,9 +247,11 @@ for (const w of windows) {
   }
   if (!fs.existsSync(mp4)) { console.error(`✘ SEMANTIC QA: ${ch.id}/render.mp4 missing — render before semantic QA`); fails++; continue; }
   try {
-    execFileSync("ffmpeg", ["-y", "-ss", (mid - ch.start).toFixed(2), "-i", mp4, "-frames:v", "1", framePath], { stdio: "pipe", shell: false });
-    frames.push({ beat: w.beat, frame: path.relative(ROOT, framePath), frameSha256: sha256(framePath), window: [w.start, w.end], midpoint: mid, chapter: ch.id, intent: w.intent });
-    console.log(`  frame ${w.beat} @${mid.toFixed(1)}s (${ch.id})`);
+    const chapterOffset = mid - ch.start;
+    execFileSync("ffmpeg", ["-y", "-ss", chapterOffset.toFixed(2), "-i", mp4, "-frames:v", "1", framePath], { stdio: "pipe", shell: false });
+    const frameIndex = frameIndexAt(mp4, chapterOffset);
+    frames.push({ beat: w.beat, frame: path.relative(ROOT, framePath), frameSha256: sha256(framePath), frameIndex, window: [w.start, w.end], midpoint: mid, chapter: ch.id, intent: w.intent });
+    console.log(`  frame ${w.beat} #${frameIndex} @${mid.toFixed(1)}s (${ch.id})`);
   } catch (e) { console.error(`✘ SEMANTIC QA: frame extract failed for ${w.beat}: ${e.message.split("\n")[0]}`); fails++; }
 }
 if (fails) { console.error(`\n✘ ${fails} frame(s) could not be extracted — coverage must be 100%`); process.exit(1); }

@@ -6,6 +6,7 @@ import sharp from "sharp";
 import {readJson, writeJson, safeName, timestamp} from "./lib/files.mjs";
 import {assertAlphaPreserved, assertTransparentRaster, isTransparentImageArtifact, loadTransparentImagePolicy, transparentImageContract, transparentManifestFields} from "./lib/image_artifacts.mjs";
 import {requireProductionReady} from "./lib/production_ready.mjs";
+import {readGenerationRecord, readTerminalEligibility, sha256File} from "./lib/producer_provenance.mjs";
 
 const ROOT=process.cwd();
 requireProductionReady(ROOT,"full");
@@ -58,7 +59,48 @@ if(transparentContract){
 }
 const manifestFile=path.join(ROOT,"assets","generated","generated_image_manifest.json");
 const manifest=fs.existsSync(manifestFile)?readJson(manifestFile):{schemaVersion:1,assets:[]};
-const entry={name:packet.manifestName||packet.beatId,episode:packet.episode,beatId:packet.beatId,file:path.relative(ROOT,dest),fileSha256:crypto.createHash("sha256").update(fs.readFileSync(dest)).digest("hex"),engine:"gpt-image-2",modelFamily:"gpt-image-2",provider:profile.routes[packet.generationRoute].provider,generationRoute:packet.generationRoute,quality:packet.quality,prompt:packet.prompt,width,height,sourceType:"ai-reconstruction",promptPacket:path.relative(ROOT,packetFile),promptPacketSha256:crypto.createHash("sha256").update(fs.readFileSync(packetFile)).digest("hex"),promptSha256:crypto.createHash("sha256").update(packet.prompt).digest("hex"),historicalConstraints:packet.historicalConstraints,sourceNotes:packet.sourceNotes,priorMissEvidence:packet.priorMissEvidence,disclosure:profile.disclosure.required?"Recreated with AI":null,disclosureDuration:profile.disclosure.required?"entire beat":null,status:"intake-pending-schema-v3-registration",registeredAt:timestamp(),registeredBy:process.env.PRODUCTION_AGENT||"unknown",...(alphaAfter?transparentManifestFields(alphaAfter,transparentContract):{})};
+const generationRecord=readGenerationRecord({root:ROOT,artifactFile:input,packet,profile});
+const terminalEligibility=readTerminalEligibility({root:ROOT,packet});
+const fileSha256=sha256File(dest);
+const promptSha256=crypto.createHash("sha256").update(packet.prompt).digest("hex");
+const entry={
+  name:packet.manifestName||packet.beatId,
+  episode:packet.episode,
+  beatId:packet.beatId,
+  file:path.relative(ROOT,dest),
+  fileSha256,
+  engine:"gpt-image-2",
+  modelFamily:"gpt-image-2",
+  provider:generationRecord.provider||profile.routes[packet.generationRoute].provider,
+  model:generationRecord.model,
+  generationRoute:packet.generationRoute,
+  quality:packet.quality,
+  prompt:packet.prompt,
+  width,
+  height,
+  sourceType:"ai-reconstruction",
+  promptPacket:path.relative(ROOT,packetFile),
+  promptPacketSha256:sha256File(packetFile),
+  promptSha256,
+  generationRecord:{path:generationRecord.recordFile,sha256:generationRecord.recordSha256},
+  generatedAt:generationRecord.generatedAt,
+  historicalConstraints:packet.historicalConstraints,
+  sourceNotes:packet.sourceNotes,
+  priorMissEvidence:packet.priorMissEvidence,
+  rights:{basis:"generated",provider:generationRecord.provider||profile.routes[packet.generationRoute].provider,model:generationRecord.model,generatedAt:generationRecord.generatedAt,promptSha256},
+  provenance:{basis:"generated",provider:generationRecord.provider||profile.routes[packet.generationRoute].provider,model:generationRecord.model,generatedAt:generationRecord.generatedAt,requestId:generationRecord.requestId,promptSha256,generationRecord:{path:generationRecord.recordFile,sha256:generationRecord.recordSha256},reason:generationRecord.reason},
+  terminalAttested:terminalEligibility.ok,
+  generationEligible:terminalEligibility.ok,
+  terminalEligibility:terminalEligibility.evidence||null,
+  eligibilityReason:terminalEligibility.ok?null:terminalEligibility.reason,
+  provenanceReason:generationRecord.reason,
+  disclosure:profile.disclosure.required?"Recreated with AI":null,
+  disclosureDuration:profile.disclosure.required?"entire beat":null,
+  status:"intake-pending-schema-v3-registration",
+  registeredAt:timestamp(),
+  registeredBy:process.env.PRODUCTION_AGENT||"unknown",
+  ...(alphaAfter?transparentManifestFields(alphaAfter,transparentContract):{})
+};
 manifest.assets=manifest.assets.filter(asset=>!(asset.episode===entry.episode&&asset.beatId===entry.beatId));manifest.assets.push(entry);writeJson(manifestFile,manifest);
 console.log(`REGISTERED ${path.relative(ROOT,dest)} ${width}x${height}`);
 console.log("NEXT: bind this beat's build/media_plan.json item to this file (outcome generated-selected), then run media:generated-register and separate media:generated-review before media:census.");

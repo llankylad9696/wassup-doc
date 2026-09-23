@@ -38,8 +38,10 @@ export function mapInput(ctx) {
 
   const generatedManifest = ctx.readJson(MANIFEST);
   const reviewAttestation = ctx.readJson(ATTESTATION);
+  const terminal = ctx.exists(TERMINAL_MISSES) ? ctx.readJson(TERMINAL_MISSES) : null;
   ctx.requireEpisode(generatedManifest.episode, MANIFEST);
   ctx.requireEpisode(reviewAttestation.episode, ATTESTATION);
+  if (terminal) ctx.requireEpisode(terminal.episode, TERMINAL_MISSES);
   if (!Array.isArray(generatedManifest.assets)) throw new EvidenceError("evidence_malformed", [`${MANIFEST} assets must be an array`]);
   if (reviewAttestation.schemaVersion !== 1 || !Array.isArray(reviewAttestation.itemNames)) {
     throw new EvidenceError("evidence_malformed", [`${ATTESTATION} must contain schemaVersion 1 and itemNames[]`]);
@@ -52,6 +54,11 @@ export function mapInput(ctx) {
   if (reviewAttestation.manifestSha256 && reviewAttestation.manifestSha256.toLowerCase() !== manifestHash) consistencyErrors.push(`${ATTESTATION} manifestSha256 does not match ${MANIFEST}`);
   if (consistencyErrors.length) throw new EvidenceError("evidence_inconsistent", consistencyErrors);
 
+  const terminalHash = terminal ? recordedHash(ctx, TERMINAL_MISSES) : null;
+  const terminalRows = new Map((terminal?.terminalMisses ?? []).flatMap((row) => [row?.name, row?.beatId, row?.allocationId]
+    .filter((key) => typeof key === "string" && key.trim())
+    .map((key) => [key, row])));
+
   const names = new Set(reviewAttestation.itemNames);
   const residuals = [];
   for (const [index, asset] of generatedManifest.assets.filter((row) => row.episode === ctx.episode).entries()) {
@@ -60,10 +67,18 @@ export function mapInput(ctx) {
     if (typeof asset.name !== "string" || !asset.name.trim()) errors.push(`${label}.name is required`);
     if (!SHA256.test(String(asset.fileSha256 ?? ""))) errors.push(`${label}.fileSha256 must be a SHA-256 hash`);
     if (!names.has(asset.name)) errors.push(`${label}.name is absent from ${ATTESTATION} itemNames[]`);
-    if (asset.terminalAttested !== true) errors.push(`${label}.terminalAttested must be explicitly true; producer evidence does not attest this residual`);
-    if (asset.generationEligible !== true) errors.push(`${label}.generationEligible must be explicitly true; producer evidence does not attest this residual`);
+    const eligibility = asset.terminalEligibility;
+    const eligibilityRow = [asset.name, asset.beatId, asset.allocationId].map((key) => terminalRows.get(key)).find(Boolean);
+    if (asset.terminalAttested !== true || asset.generationEligible !== true) errors.push(`${label} must carry terminalAttested=true and generationEligible=true from the terminal eligibility producer`);
+    if (!terminal || !SHA256.test(String(terminalHash ?? "")) || !eligibility || eligibility.path !== TERMINAL_MISSES || eligibility.sha256 !== terminalHash || eligibility.episode !== ctx.episode || !eligibilityRow) {
+      errors.push(`${label}.terminalEligibility must bind the current ${TERMINAL_MISSES} row and hash`);
+    }
     if (!asset.rights || typeof asset.rights !== "object" || Array.isArray(asset.rights)) errors.push(`${label}.rights is required by S17 but generated-media evidence has no rights object`);
-    if (errors.length) throw new EvidenceError("evidence_contract_mismatch", errors);
+    else {
+      for (const field of ["provider", "model", "generatedAt", "promptSha256"]) if (asset.rights[field] === null || asset.rights[field] === undefined || String(asset.rights[field]).trim() === "") errors.push(`${label}.rights.${field} is missing from the generation record`);
+    }
+    if (!asset.provenance || typeof asset.provenance !== "object" || Array.isArray(asset.provenance)) errors.push(`${label}.provenance is required by S17`);
+    if (errors.length) throw new EvidenceError("contract_producer_mismatch", errors);
     residuals.push({
       residualId: asset.name,
       allocationId: asset.allocationId ?? null,
@@ -71,7 +86,9 @@ export function mapInput(ctx) {
       reviewAttestationHash: attestationHash,
       rights: asset.rights,
       terminalAttested: asset.terminalAttested,
-      generationEligible: asset.generationEligible
+      generationEligible: asset.generationEligible,
+      terminalEligibility: asset.terminalEligibility,
+      provenance: asset.provenance
     });
   }
   return { manifest, residuals };

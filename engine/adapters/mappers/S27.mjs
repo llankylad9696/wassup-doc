@@ -83,6 +83,17 @@ export function mapInput(ctx) {
     chapters.get(frame.chapter).push(entry);
   }
 
+  const ordinalFrameIndexes = new Map();
+  for (const entries of chapters.values()) {
+    const ordered = [...entries].sort((a, b) => Number(a.frame.midpoint) - Number(b.frame.midpoint));
+    const midpoints = ordered.map((entry) => Number(entry.frame.midpoint));
+    const provable = ordered.length === entries.length
+      && ordered.every((entry) => Number.isFinite(Number(entry.frame.midpoint)))
+      && new Set(midpoints).size === midpoints.length
+      && entries.every((entry, index) => ordered[index] === entry);
+    if (provable) ordered.forEach((entry, index) => ordinalFrameIndexes.set(entry.frame, index));
+  }
+
   const verdictByBeat = new Map();
   for (const [index, verdict] of pass.verdicts.entries()) {
     if (!verdict || typeof verdict !== "object" || typeof verdict.beat !== "string" || !frameByBeat.has(verdict.beat) || !["PASS", "FAIL"].includes(verdict.verdict) || verdict.frame !== frameByBeat.get(verdict.beat).frame.frame || verdict.frameSha256 !== frameByBeat.get(verdict.beat).frame.frameSha256) {
@@ -102,10 +113,17 @@ export function mapInput(ctx) {
     if (entries.some((entry) => entry.frame.chapterRenderSha256 !== renderHash)) {
       throw new EvidenceError("evidence_inconsistent", [`${chapterId} frames bind different chapter render hashes`]);
     }
-    const frames = entries.map((entry, frameIndex) => ({
-      frameIndex: Number.isInteger(entry.frame.frameIndex) ? entry.frame.frameIndex : frameIndex,
-      sha256: entry.frame.frameSha256
-    }));
+    const frames = entries.map((entry) => {
+      let frameIndex = entry.frame.frameIndex;
+      let derivedFrom;
+      if (frameIndex !== undefined && (!Number.isInteger(frameIndex) || frameIndex < 0)) throw new EvidenceError("evidence_malformed", [`${sheetRelative} frameIndex must be a non-negative integer`]);
+      if (frameIndex === undefined) {
+        frameIndex = ordinalFrameIndexes.get(entry.frame);
+        if (!Number.isInteger(frameIndex)) throw new EvidenceError("contract_producer_mismatch", [`${sheetRelative} frame ${entry.frame.beat} has no producer frameIndex and sheet order is not provably frame order`]);
+        derivedFrom = `${sheetRelative}.frames ordinal (midpoint order)`;
+      }
+      return { frameIndex, sha256: entry.frame.frameSha256, ...(derivedFrom ? { derivedFrom } : {}) };
+    });
     const verdicts = entries.map((entry) => verdictByBeat.get(entry.frame.beat));
     const failed = verdicts.filter((verdict) => verdict.verdict === "FAIL");
     if (failed.some((verdict) => typeof verdict.note !== "string" || !verdict.note.trim())) {

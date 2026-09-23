@@ -110,15 +110,16 @@ function makeS25(root, kind = "semantic") {
   return result;
 }
 
-function writeRoute(root, classification, next) {
+function writeRoute(root, classification, next, repair = null, assemblyRunId = "assembly-run-1") {
   write(root, "build/run_summary_route.json", {
     schemaVersion: 2,
     episode: EPISODE,
-    assemblyRunId: "assembly-run-1",
+    assemblyRunId,
     runSummary: binding(root, "build/RUN_SUMMARY.md"),
     runSummaryIdentity: binding(root, "build/run_summary_identity.json"),
     classification,
-    next
+    next,
+    repair
   });
 }
 
@@ -142,7 +143,7 @@ function writeStoryboardEvidence(root) {
     producerRunId: "semantic-extract-run",
     sourceHashes: {},
     frames: [
-      { beat: "beat-1", frame: "build/semantic_qa/EP900/beat-1.png", frameSha256: sha("3"), chapter: "chapter-1", chapterRenderSha256: sha("4") }
+      { beat: "beat-1", frame: "build/semantic_qa/EP900/beat-1.png", frameSha256: sha("3"), frameIndex: 0, midpoint: 1, chapter: "chapter-1", chapterRenderSha256: sha("4") }
     ]
   });
   write(root, "build/semantic_qa_pass.json", {
@@ -284,7 +285,10 @@ test("S25 mapper maps truthful run-summary classification and scoped capability"
   write(root, "build/RUN_SUMMARY.md", summary);
   write(root, "build/run_summary_identity.json", { schemaVersion: 2, episode: EPISODE, stage: "S25", stageRunnerName: "outer-supervisor-guarded-assembly", assemblyRunId: "assembly-run-1", classification: "semantic-review-required", runSummary: { path: "build/RUN_SUMMARY.md", sha256: fileHash(root, "build/RUN_SUMMARY.md") } });
   const mapped = mapS25(context(root, { S24: audit }));
-  assert.equal(runGuardedAssembly({ ...base("S25"), ...mapped }).status, "succeeded");
+  assert.equal(mapped.assemblyRunId, "assembly-run-1");
+  const assembly = runGuardedAssembly({ ...base("S25"), ...mapped });
+  assert.equal(assembly.status, "succeeded");
+  assert.equal(assembly.runSummary.assemblyId, "assembly-run-1");
   fs.rmSync(path.join(root, "build/RUN_SUMMARY.md"));
   expectEvidenceError(() => mapS25(context(root, { S24: audit })));
 }));
@@ -298,12 +302,48 @@ test("S26 mapper binds the current route to the S25 summary", () => withTemp((ro
   expectEvidenceError(() => mapS26(context(root, { S25: assembly })));
 }));
 
+test("S26 mapper requires and forwards a changed repair identity for failed producer routes", () => withTemp((root) => {
+  const { result: audit } = makeS24(root);
+  write(root, "build/RUN_SUMMARY.md", "# Run Summary\n\n## STOPPED EARLY — FAIL\nproducer failed before assembly completed\n");
+  write(root, "build/run_summary_identity.json", { schemaVersion: 2, episode: EPISODE, stage: "S25", stageRunnerName: "outer-supervisor-guarded-assembly", assemblyRunId: "assembly-run-failed", classification: "failed-producer", runSummary: { path: "build/RUN_SUMMARY.md", sha256: fileHash(root, "build/RUN_SUMMARY.md") } });
+  const assembly = runGuardedAssembly({ ...base("S25"), ...mapS25(context(root, { S24: audit })) });
+  writeRoute(root, "failed-producer", "S25", null, "assembly-run-failed");
+  expectEvidenceError(() => mapS26(context(root, { S25: assembly })));
+  writeRoute(root, "failed-producer", "S25", { changedInputIdentity: "repair-run-1", sourceChangeHash: sha("c"), derivedFrom: { source: "build/RUN_SUMMARY.md" } }, "assembly-run-failed");
+  const mapped = mapS26(context(root, { S25: assembly }));
+  assert.equal(mapped.repair.changedInputIdentity, "repair-run-1");
+  const routed = runSummaryRouting({ ...base("S26"), ...mapped });
+  assert.equal(routed.status, "succeeded");
+  assert.equal(routed.route, "repair");
+}));
+
 test("S27 mapper maps independent frame verdicts into chapter reviews", () => withTemp((root) => {
   const { assembly, result: route } = makeS26(root, "semantic");
   writeStoryboardEvidence(root);
   const mapped = mapS27(context(root, { S21: { stageId: "S21", status: "succeeded", locked: true, storyboardHash: sha("5") }, S25: assembly, S26: route }));
   assert.equal(runSemanticQa({ ...base("S27"), ...mapped }).status, "succeeded");
   fs.rmSync(path.join(root, "build/semantic_qa_pass.json"));
+  expectEvidenceError(() => mapS27(context(root, { S21: { stageId: "S21", status: "succeeded", locked: true, storyboardHash: sha("5") }, S25: assembly, S26: route })));
+}));
+
+test("S27 mapper derives a legacy ordinal only from proven midpoint order and blocks unknown order", () => withTemp((root) => {
+  const { assembly, result: route } = makeS26(root, "semantic");
+  writeStoryboardEvidence(root);
+  const sheetPath = path.join(root, "build/semantic_qa/EP900/review_sheet.json");
+  const sheet = JSON.parse(fs.readFileSync(sheetPath, "utf8"));
+  delete sheet.frames[0].frameIndex;
+  write(root, "build/semantic_qa/EP900/review_sheet.json", sheet);
+  const pass = JSON.parse(fs.readFileSync(path.join(root, "build/semantic_qa_pass.json"), "utf8"));
+  pass.reviewSheetSha256 = fileHash(root, "build/semantic_qa/EP900/review_sheet.json");
+  write(root, "build/semantic_qa_pass.json", pass);
+  const mapped = mapS27(context(root, { S21: { stageId: "S21", status: "succeeded", locked: true, storyboardHash: sha("5") }, S25: assembly, S26: route }));
+  assert.equal(mapped.renderedChapters[0].frames[0].frameIndex, 0);
+  assert.match(mapped.renderedChapters[0].frames[0].derivedFrom, /ordinal/);
+
+  delete sheet.frames[0].midpoint;
+  write(root, "build/semantic_qa/EP900/review_sheet.json", sheet);
+  pass.reviewSheetSha256 = fileHash(root, "build/semantic_qa/EP900/review_sheet.json");
+  write(root, "build/semantic_qa_pass.json", pass);
   expectEvidenceError(() => mapS27(context(root, { S21: { stageId: "S21", status: "succeeded", locked: true, storyboardHash: sha("5") }, S25: assembly, S26: route })));
 }));
 
