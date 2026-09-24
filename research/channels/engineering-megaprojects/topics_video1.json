@@ -1,0 +1,413 @@
+{
+  "schema": "engineering-megaprojects.topics_video1.v1",
+  "generated": "2026-09-24",
+  "channel": "Engineering & Megaprojects (faceless long-form documentary, 15-25 min, US/UK/CA/AU weighted)",
+  "method": {
+    "keyword_tool": "vidIQ vidiq_keyword_research (mode=research, country=US). estimatedMonthlySearch is vidIQ's GLOBAL estimate; countryVolume is US in-country volume where vidIQ returned it. '<750' = below vidIQ threshold. Growth = searchDemandGrowthPct vs 30-day baseline.",
+    "competition_tools": "NexLev youtube_search (geo=US) and vidIQ vidiq_youtube_search / vidiq_outliers. View counts/ages are as returned on 2026-09-24.",
+    "fact_tools": "WebSearch / WebFetch. 'verified' = read on the primary page in this session; 'snippet' = seen in a search-result summary only, must be re-verified on the primary source before narration.",
+    "scores": "1-10 analyst judgments derived from the tool data (ESTIMATES, not tool outputs). risk: 10 = lowest defamation/tragedy risk.",
+    "weights": {"demand": 0.25, "competition_gap": 0.20, "visual_availability": 0.20, "story_strength": 0.15, "evergreen": 0.10, "risk": 0.10},
+    "tool_limits_hit": "NexLev weekly MCP limit (50/50 calls, resets 2026-09-30 20:36 UTC) was exhausted mid-research; remaining competition checks used vidIQ search. vidIQ credits: 839 -> 589 (250 used)."
+  },
+  "recommendation": {
+    "video1": "hoover-dam-lake-mead",
+    "backup1": "old-river-control-structure",
+    "backup2": "tacoma-narrows-bridge"
+  },
+  "topics": [
+    {
+      "rank": 1, "id": "hoover-dam-lake-mead", "format": "How [country] built X + Why [X] can't be fixed",
+      "working_title": "How America Built Hoover Dam - And Why It's Running Out of Water",
+      "keywords": [
+        {"kw": "hoover dam", "monthly": 108188, "us": 14235, "competition": 48.1, "overall": 65.8, "growth_pct": 19.7},
+        {"kw": "hoover dam history", "monthly": 12110, "competition": 15.7, "overall": 70.3, "growth_pct": 164.1},
+        {"kw": "hoover dam construction", "monthly": 19992, "competition": 36.4, "overall": 64.0},
+        {"kw": "hoover dam documentary", "monthly": 4352, "competition": 40.0, "overall": 56.6},
+        {"kw": "lake mead", "monthly": 66734, "us": 30334, "competition": 43.8, "overall": 65.7, "note": "top market US 45%"},
+        {"kw": "colorado river", "monthly": 29570, "us": 2957, "competition": 66.0, "overall": 53.6, "growth_pct": 57.1}
+      ],
+      "existing_videos": [
+        {"title": "Hoover Dam | All the Secrets of the Engineering Wonder", "channel": "Sabin Civil Engineering", "views": 12516280, "age": "4y"},
+        {"title": "Constructing the Wonder: Hoover Dam Secrets Revealed", "channel": "Sabin Civil Engineering", "views": 5711505, "age": "2y"},
+        {"title": "How Hoover Dam Works", "channel": "Animagraffs", "views": 4317251, "age": "1y"},
+        {"title": "Building the Hoover Dam", "channel": "The B1M", "views": 4158999, "age": "8y"},
+        {"title": "Hoover Dam in DANGER As 140-Foot Water Level Drop STUNS Engineers", "channel": "GeoVara and Foreshock - Leon", "views": 1426390, "age": "6mo"},
+        {"title": "Lake Mead DROPS To 26% - Water So LOW Sunken Boats Can Now Be Seen", "channel": "Crisis Radar", "views": 543671, "age": "2wk"},
+        {"title": "Lake Mead's MAJOR Crisis is Literally 10ft Away...", "channel": "Desert Rat Explorations", "views": 378283, "age": "2mo"},
+        {"title": "Hoover Dam Has a Problem That Nobody Expected", "channel": "Hidden Constructions (1,260 subs)", "views": 160234, "age": "Aug 2026", "breakout_score": 4447.89, "small_channel_outlier": true}
+      ],
+      "competition_read": "Construction story saturated by big explainer channels (4-12M views, 1-8y old). The 2026 crisis angle is served mostly by low-production 'water level update' channels; a 1,260-sub channel pulled 160K in Aug 2026 (vidIQ breakout 4,448) -> demand proven, quality gap open for a primary-source history+crisis documentary.",
+      "freshness": [
+        "Lake Mead new all-time low 1,038.50 ft on 2026-09-16 (snippet: reservoirbench.com citing USBR daily report; ABC/Time report record lows Aug 2026) - VERIFY on USBR",
+        "Record of Decision for post-2026 Colorado River Decision Framework issued 2026-08-21; 2027-2028 Operating Guidelines in effect by 2026-10-01; no basin consensus (snippet: usbr.gov post2026 pages)",
+        "Hoover Dam closed to visitors 2026-07-27..31 for emergency repair of its original construction-era cableway (8newsnow, azfamily, fox5vegas)",
+        "FDR dedication anniversary 30 Sep (1935) - VERIFY"
+      ],
+      "visual_sources": [
+        {"what": "NARA 'The Story of Hoover Dam' (ARC 37058 / 115.31), USBR construction film", "url": "https://archive.org/details/gov.archives.arc.37058"},
+        {"what": "Boulder Dam Part I (1931) USBR/Six Companies film", "url": "https://archive.org/details/BoulderD1931"},
+        {"what": "Boulder Dam Parts III & IV", "url": "https://archive.org/details/BoulderD1931_2"},
+        {"what": "'Boulder Dam' 1937 Interior Dept film (NARA copy)", "url": "https://archive.org/details/yt_PSMDPzd11ek"},
+        {"what": "Boulder Dam: The Pictorial Record of Man's Conquest of the Colorado River", "url": "https://archive.org/details/0378_Boulder_Dam_The_Pictorial_Record_of_Mans_Conquest_of_the_Colora_09_26_53_00"},
+        {"what": "LoC HAER NV-27-K Hoover Dam Cable Hoist House (ties to 2026 cableway hook)", "url": "https://www.loc.gov/resource/hhh.nv0335.photos/?st=brief"},
+        {"what": "LoC HAER NV-27 other components (switchyards, portal road, lines)", "url": "https://www.loc.gov/resource/hhh.nv0343.photos?st=gallery"},
+        {"what": "UNLV Special Collections - USBR photographs of Hoover Dam & Boulder City (USBR-origin; confirm rights per item)", "url": "https://special.library.unlv.edu/ark:/62930/f10w5z"},
+        {"what": "NASA Earth Observatory 'Lake Mead Keeps Dropping' (Landsat)", "url": "https://earthobservatory.nasa.gov/images/150111/lake-mead-keeps-dropping"},
+        {"what": "NASA SVS 'Lake Mead Recedes' (1985-2025 time series)", "url": "https://svs.gsfc.nasa.gov/15010/"},
+        {"what": "NASA EO 'Losses in Lake Mead' 2000 vs 2015", "url": "https://earthobservatory.nasa.gov/images/86426/losses-in-lake-mead"}
+      ],
+      "treatments": ["Colorado River basin map (7 states + Mexico, Upper/Lower basin split at Lees Ferry)", "chart: 1922 assumed flow vs actual natural flow", "chart: Lake Mead elevation 1935-2026 with 1,050/950/895 thresholds", "3D cutaway: diversion tunnels, cooling pipes, intake towers, penstocks, powerhouse", "globe/route: water to LA, Phoenix, Las Vegas, Imperial Valley", "original-audio: FDR 1935 dedication speech (PD, verify source)"],
+      "sourceability": "High: USBR (dam FAQ, fatalities essay, chronology, 24-month study, post-2026 ROD), Boulder Canyon Project Act text, Compact text, NPS, NASA, CRS.",
+      "scores": {"demand": 10, "competition_gap": 7, "visual_availability": 10, "story_strength": 9, "evergreen": 8, "risk": 9},
+      "weighted_total": 8.95
+    },
+    {
+      "rank": 2, "id": "old-river-control-structure", "format": "Why [country] can't fix / How [country] tamed [river]",
+      "working_title": "Why America Can't Let the Mississippi River Change Course",
+      "keywords": [
+        {"kw": "old river control structure", "monthly": 10472, "competition": 35.0, "overall": 62.0},
+        {"kw": "mississippi river", "monthly": 77354, "us": 5950, "competition": 41.1, "overall": 67.3, "growth_pct": 200.6},
+        {"kw": "atchafalaya river", "monthly": 4779, "competition": 23.8, "overall": 63.4},
+        {"kw": "army corps of engineers", "monthly": 4369, "competition": 22.9, "overall": 63.4},
+        {"kw": "river avulsion", "monthly": 5066, "competition": 29.4, "overall": 61.4},
+        {"kw": "mississippi river change course", "monthly": "<750", "competition": 9.7}
+      ],
+      "existing_videos": [
+        {"title": "Why Engineers Can't Control Rivers", "channel": "Practical Engineering", "views": 4422114, "age": "3y"},
+        {"title": "Why the US Gov Reshapes the Mississippi River", "channel": "Half as Interesting", "views": 1063741, "age": "3y"},
+        {"title": "The Mississippi River Isn't Really a River. It's a Wound.", "channel": "MapReels", "views": 638918, "age": "2wk"},
+        {"title": "The Mississippi River Wants To Move", "channel": "Tom Scott", "views": 602558, "age": "12y"},
+        {"title": "A Tale of Two Rivers", "channel": "Vicksburg USACE", "views": 197194, "age": "6y"},
+        {"title": "Old River Control Structures--Phenomenon Explained", "channel": "Loren Klein", "views": 57099, "age": "7y"}
+      ],
+      "competition_read": "Only one big dedicated engineering treatment (Practical Engineering, 3y). MapReels 639K in 2 weeks proves live demand but is also a fresh competitor. Many tiny 2026 uploads with <3K views.",
+      "freshness": ["USACE increased Old River diversions 13 & 17 Aug 2026 (snippet: irpt.net)", "'mississippi river' search demand +200.6% vs baseline (vidIQ)", "Feb 2026 comprehensive Mississippi study coverage (knoe.com)"],
+      "visual_sources": [
+        {"what": "Harold Fisk 1944 meander maps (USACE/MRC, PD)", "url": "https://publicdomainreview.org/collection/maps-of-the-lower-mississippi-harold-fisk/"},
+        {"what": "USACE MVN Old River Control brochure (403 to fetcher; open manually)", "url": "https://www.mvn.usace.army.mil/Portals/56/docs/PAO/Brochures/OldRiverControlBrochure%20order.pdf"},
+        {"what": "USACE ERDC technical assessment of Old/Mississippi/Atchafalaya", "url": "https://erdc-library.erdc.dren.mil/server/api/core/bitstreams/6a1d1209-2e2b-44dc-9c99-5b9911938757/content"},
+        {"what": "USACE Vicksburg film 'A Tale of Two Rivers' (federal work - confirm no third-party music/footage)", "url": "https://www.youtube.com/watch?v=4LZf_2c6Kjo"}
+      ],
+      "treatments": ["animated Fisk meander-belt map", "70/30 flow-split diagram", "3D cutaway of Low Sill structure + 1973 scour hole", "what-if avulsion map (Baton Rouge/New Orleans bypassed)"],
+      "sourceability": "High: USACE MVN/MVK, ERDC reports, Fisk 1944/1952 USACE reports, Flood Control Act legislative history.",
+      "scores": {"demand": 8, "competition_gap": 5, "visual_availability": 9, "story_strength": 9, "evergreen": 9, "risk": 10},
+      "weighted_total": 8.05
+    },
+    {
+      "rank": 3, "id": "tacoma-narrows-bridge", "format": "The [bridge] that failed",
+      "working_title": "Why the Tacoma Narrows Bridge Really Collapsed (It Wasn't Resonance)",
+      "keywords": [
+        {"kw": "tacoma narrows bridge collapse", "monthly": 20125, "competition": 26.7, "overall": 67.9, "growth_pct": 21.8},
+        {"kw": "tacoma narrows bridge", "monthly": 7388, "us": 3001, "competition": 35.7, "overall": 60.4, "growth_pct": -70.6},
+        {"kw": "galloping gertie", "monthly": 8718, "competition": 24.3, "overall": 65.6},
+        {"kw": "bridge collapse", "monthly": 21391, "us": 15460, "competition": 50.0, "overall": 58.8},
+        {"kw": "aeroelastic flutter", "monthly": 3288, "competition": 21.3, "overall": 63.0}
+      ],
+      "existing_videos": [
+        {"title": "Tacoma Narrows Bridge Collapse \"Gallopin' Gertie\"", "channel": "Tony C", "views": 15414178, "age": "19y", "type": "raw footage"},
+        {"title": "Tacoma Bridge", "channel": "Simon Lesperance", "views": 7046818, "age": "20y", "type": "raw footage"},
+        {"title": "Tacoma Bridge Collapse (1940) | British Pathe", "channel": "British Pathe", "views": 4426009, "age": "13y"},
+        {"title": "Why the Tacoma Narrows Bridge Collapsed", "channel": "Practical Engineering", "views": 1747591, "age": "8y"},
+        {"title": "The Tacoma Narrows Bridge Disaster | Fascinating Horror", "channel": "Fascinating Horror", "views": 790111, "age": "5y"},
+        {"title": "Why did the Tacoma Narrows Bridge collapse? - Construction Disasters 13", "channel": "Rick Rieck", "views": 66042, "age": "10mo"}
+      ],
+      "competition_read": "Huge evergreen interest but dominated by old raw-footage uploads; the last major long-form explainer is 5-8 years old. Gap for a 20-min doc (design politics, PWA warning, flutter science, rebuild).",
+      "freshness": ["No 2026 news hook found; evergreen + 'bridge collapse' US volume 15,460"],
+      "visual_sources": [
+        {"what": "Castle Films sound version (Stillman Fires collection)", "url": "https://archive.org/details/SF121"},
+        {"what": "1940 collapse in color (silent)", "url": "https://archive.org/details/19474tacomanarrowsbridgecollapsecolormosvwr"},
+        {"what": "Standard 4:3 version", "url": "https://archive.org/details/CEP176"},
+        {"what": "Wikimedia Commons destruction film", "url": "https://commons.wikimedia.org/wiki/File:Tacoma_Narrows_Bridge_destruction.ogv"},
+        {"what": "UW Special Collections exhibit (rights per item)", "url": "https://lib.uw.edu/specialcollections/collections/exhibits/tnb/collapse"}
+      ],
+      "rights_note": "Film rights must be confirmed (Barney Elliott / Castle Films 1940; National Film Registry 1998). Treat as 'believed PD, verify'.",
+      "treatments": ["3D deck cross-section: plate girder vs stiffening truss", "torsional flutter animation", "map of Narrows + 1950/2007 spans", "timeline chart: 4 months 7 days"],
+      "sourceability": "High: WSDOT TNB history, HistoryLink, 1941 Federal Works Agency board report (Ammann/von Karman/Woodruff), Billah & Scanlan 1991.",
+      "scores": {"demand": 8, "competition_gap": 5, "visual_availability": 9, "story_strength": 8, "evergreen": 10, "risk": 10},
+      "weighted_total": 8.00
+    },
+    {
+      "rank": 4, "id": "johnstown-flood", "format": "The dam that failed",
+      "keywords": [
+        {"kw": "johnstown flood", "monthly": 22776, "us": 9890, "competition": 29.3, "overall": 67.3, "growth_pct": 11.0},
+        {"kw": "johnstown flood documentary", "monthly": 5382, "competition": 11.4, "overall": 68.9},
+        {"kw": "1889 johnstown flood", "monthly": 4404, "competition": 18.5, "overall": 65.2},
+        {"kw": "south fork dam", "monthly": 4281, "competition": 16.2, "overall": 66.0}
+      ],
+      "existing_videos": [
+        {"title": "The Johnstown Flood - What it Looks Like 131 Years Later", "channel": "Mobile Instinct", "views": 1106929, "age": "6y"},
+        {"title": "America's DEADLIEST Flood: The Johnstown Flood", "channel": "Part-Time Explorer", "views": 861610, "age": "1y"},
+        {"title": "AI Reconstruction Of The Johnstown Flood", "channel": "Accidental Scholar", "views": 564651, "age": "6mo"},
+        {"title": "The Johnstown Dam Disaster and Flood 1889", "channel": "Plainly Difficult", "views": 461563, "age": "4y"},
+        {"title": "Johnstown Flood: The Deadliest Dam Collapse in U.S. History", "channel": "Extreme Mysteries", "views": 305583, "age": "5y"},
+        {"title": "The Johnstown Flood: The Worst Failure in American History", "channel": "The Hydraulic Record", "views": 80761, "age": "1mo"}
+      ],
+      "visual_sources": [
+        {"what": "LoC Kilburn Bros. stereographs 1889 (no known restrictions)", "url": "https://www.loc.gov/item/2005686467"},
+        {"what": "LoC P&P search johnstown flood 1889", "url": "https://loc.gov/pictures/search/?q=johnstown+flood+1889+NOT+negative"},
+        {"what": "Histed general view No.15", "url": "https://www.loc.gov/item/2008675503"}
+      ],
+      "scores": {"demand": 8, "competition_gap": 5, "visual_availability": 8, "story_strength": 10, "evergreen": 10, "risk": 7},
+      "weighted_total": 7.80, "note": "Stills only (no motion film); 2,209 deaths - tragedy handling required."
+    },
+    {
+      "rank": 5, "id": "panama-canal", "format": "How America built",
+      "keywords": [
+        {"kw": "panama canal", "monthly": 150013, "us": 19093, "competition": 68.5, "overall": 59.0},
+        {"kw": "how the panama canal was built", "monthly": 4179, "competition": 40.9, "overall": 56.1},
+        {"kw": "panama canal construction", "monthly": 3662, "competition": 29.6, "overall": 60.1},
+        {"kw": "panama canal crisis", "monthly": 4878, "competition": 44.5, "overall": 55.2}
+      ],
+      "existing_videos": [
+        {"title": "The Engineering Marvel called Panama Canal", "channel": "Sabin Civil Engineering", "views": 12905213, "age": "3y"},
+        {"title": "How The US Stole The Panama Canal, Mapped", "channel": "Johnny Harris", "views": 3625705, "age": "5y"},
+        {"title": "The Dark Truth of the Panama Canal", "channel": "Johnny Harris", "views": 2272669, "age": "11mo"},
+        {"title": "Demolition, disease, and death: Building the Panama Canal", "channel": "TED-Ed", "views": 1582347, "age": "5y"},
+        {"title": "How the Panama Canal Was Built", "channel": "HISTORY", "views": 1505484, "age": "4y"}
+      ],
+      "scores": {"demand": 9, "competition_gap": 3, "visual_availability": 9, "story_strength": 8, "evergreen": 9, "risk": 8},
+      "weighted_total": 7.55, "note": "Top markets IN/BD; saturated by 1M-13M videos. Strong later-episode candidate."
+    },
+    {
+      "rank": 6, "id": "st-francis-dam", "format": "The dam that failed",
+      "keywords": [
+        {"kw": "st. francis dam", "monthly": 8898, "competition": 39.1, "overall": 59.7, "growth_pct": 43.1},
+        {"kw": "st francis dam", "monthly": 4883, "competition": 42.2, "overall": 56.2},
+        {"kw": "st francis dam disaster", "monthly": 3995, "competition": 35.4, "overall": 58.1}
+      ],
+      "existing_videos": [
+        {"title": "The Massive LA Disaster You've Never Heard Of", "channel": "Caitlin Doughty", "views": 4124623, "age": "5y"},
+        {"title": "A Brief History of: The St. Francis Dam Disaster", "channel": "Plainly Difficult", "views": 969708, "age": "5y"},
+        {"title": "The St Francis Dam Disaster | Fascinating Horror", "channel": "Fascinating Horror", "views": 662882, "age": "4y"},
+        {"title": "The St. Francis Dam Disaster: Visiting the Ruins", "channel": "Sidetrack Adventures", "views": 436695, "age": "1y"},
+        {"title": "Why California's Mega-Dam Collapsed", "channel": "IT'S HISTORY", "views": 436064, "age": "2y"}
+      ],
+      "visual_sources": [
+        {"what": "Wikimedia Commons category (USGS H.T. Stearns photos PD)", "url": "https://commons.wikimedia.org/wiki/Category:St._Francis_Dam"},
+        {"what": "Governor C.C. Young commission report 1928 (HathiTrust PD)", "url": "https://babel.hathitrust.org/cgi/pt?id=uc1.%24b78132&seq=3&view=1up"},
+        {"what": "ASDSO case study", "url": "https://damfailures.org/case-study/st-francis-dam-california-1928"}
+      ],
+      "scores": {"demand": 6, "competition_gap": 6, "visual_availability": 8, "story_strength": 10, "evergreen": 9, "risk": 7},
+      "weighted_total": 7.40, "note": "Hold for 2028 centennial (12 Mar 2028)."
+    },
+    {
+      "rank": 7, "id": "grand-coulee-dam", "format": "How America built",
+      "keywords": [
+        {"kw": "grand coulee", "monthly": 9082, "competition": 31.1, "overall": 63.0},
+        {"kw": "grand coulee dam", "monthly": 4350, "competition": 39.6, "overall": 56.7},
+        {"kw": "grand coulee dam construction", "monthly": 3433, "competition": 12.0, "overall": 66.9}
+      ],
+      "existing_videos": [
+        {"title": "Grand Coulee Dam: A Man-Made Marvel (Full Movie)", "channel": "Bureau of Reclamation", "views": 4197632, "age": "12y"},
+        {"title": "The Machines That Built Grand Coulee Dam (1933-1942)", "channel": "Construction Legends", "views": 97887, "age": "5mo"},
+        {"title": "Grand Coulee Dam Stories | KSPS PBS", "channel": "KSPS PBS", "views": 26816, "age": "14y"},
+        {"title": "Historic Washington: Grand Coulee Dam construction", "channel": "TVW", "views": 16388, "age": "9y"}
+      ],
+      "scores": {"demand": 5, "competition_gap": 8, "visual_availability": 10, "story_strength": 6, "evergreen": 8, "risk": 8},
+      "weighted_total": 7.35
+    },
+    {
+      "rank": 8, "id": "teton-dam", "format": "The dam that failed",
+      "keywords": [
+        {"kw": "teton dam", "monthly": 24625, "competition": 36.1, "overall": 64.9, "growth_pct": 240.6},
+        {"kw": "teton dam failure", "monthly": 4174, "competition": 14.2, "overall": 66.7},
+        {"kw": "teton dam collapse", "monthly": 4391, "competition": 20.2, "overall": 64.5}
+      ],
+      "existing_videos": [
+        {"title": "A brief History of: The Teton Disaster", "channel": "Plainly Difficult", "views": 1358416, "age": "5y"},
+        {"title": "The Wild Story of the Teton Dam Failure", "channel": "Practical Engineering", "views": 1214519, "age": "5mo"},
+        {"title": "Teton Dam Collapse", "channel": "wizwit", "views": 1116764, "age": "19y"},
+        {"title": "The Flood That Swallowed Idaho (1976)", "channel": "Vintage America", "views": 126275, "age": "8mo"}
+      ],
+      "scores": {"demand": 8, "competition_gap": 3, "visual_availability": 9, "story_strength": 9, "evergreen": 7, "risk": 8},
+      "weighted_total": 7.25, "note": "50th anniversary (5 Jun 2026) already passed and covered by Practical Engineering."
+    },
+    {
+      "rank": 9, "id": "interstate-highway-system", "format": "How America built",
+      "keywords": [
+        {"kw": "us interstate highway system", "monthly": 6643, "competition": 43.2, "overall": 57.0},
+        {"kw": "interstate highway system", "monthly": 4970, "competition": 36.3, "overall": 58.6},
+        {"kw": "us interstate system", "monthly": 4364, "competition": 27.8, "overall": 61.5}
+      ],
+      "existing_videos": [
+        {"title": "Highway Numbers Aren't Names. They're Coordinates.", "channel": "CGP Grey", "views": 13727565, "age": "2022"},
+        {"title": "The Simple Genius of the Interstate Highway System", "channel": "Wendover Productions", "views": 3427093, "age": "2021"},
+        {"title": "The Hidden Genius Behind America's Interstate Highway System", "channel": "Map Pack", "views": 1075580, "age": "2024"},
+        {"title": "The Machines That Built the Interstate Highways (1956)", "channel": "Construction Legends (63.4K subs)", "views": 339105, "age": "Apr 2026", "outlier_score": 4.97}
+      ],
+      "scores": {"demand": 6, "competition_gap": 5, "visual_availability": 9, "story_strength": 6, "evergreen": 9, "risk": 8},
+      "weighted_total": 6.90
+    },
+    {
+      "rank": 10, "id": "new-orleans-levees", "format": "Why [city] can't fix",
+      "keywords": [
+        {"kw": "new orleans levees", "monthly": 4272, "competition": 41.5, "overall": 55.9},
+        {"kw": "hurricane katrina", "monthly": 66734, "us": 27300, "competition": 59.0, "overall": 59.6, "growth_pct": 32.7}
+      ],
+      "existing_videos": [
+        {"title": "The Mind-Blowing Flaw That Flooded New Orleans", "channel": "Practical Engineering", "views": 1973886, "age": "2026-07-07"},
+        {"title": "The Failed Logistics of Hurricane Katrina", "channel": "Wendover Productions", "views": 880952, "age": "2025-08"},
+        {"title": "Modern Marvels: Engineering Disasters: New Orleans", "channel": "HISTORY", "views": 727292, "age": "2020"}
+      ],
+      "scores": {"demand": 7, "competition_gap": 3, "visual_availability": 9, "story_strength": 9, "evergreen": 8, "risk": 6},
+      "weighted_total": 6.90
+    },
+    {
+      "rank": 11, "id": "los-angeles-aqueduct", "format": "How [city] took a river",
+      "keywords": [{"kw": "los angeles aqueduct", "monthly": 5258, "competition": 13.8, "overall": 67.8}],
+      "existing_videos": [
+        {"title": "The Los Angeles Aqueduct is Wild", "channel": "Practical Engineering", "views": 5033179, "age": "2026-03"},
+        {"title": "How Los Angeles Stole Its Water", "channel": "Explore Always", "views": 1212062, "age": "2019"},
+        {"title": "OPENING OF THE LOS ANGELES AQUEDUCT 1913 SILENT MOVIE", "channel": "PeriscopeFilm", "views": 5438, "age": "2020"}
+      ],
+      "scores": {"demand": 6, "competition_gap": 3, "visual_availability": 8, "story_strength": 9, "evergreen": 9, "risk": 8},
+      "weighted_total": 6.75
+    },
+    {
+      "rank": 12, "id": "delta-works", "format": "How [country] tamed floods",
+      "keywords": [
+        {"kw": "maeslantkering", "monthly": 21502, "competition": 22.4, "overall": 69.8},
+        {"kw": "delta works netherlands documentary", "monthly": 5128, "competition": 23.0, "overall": 64.0},
+        {"kw": "delta works netherlands", "monthly": 4650, "competition": 23.0, "overall": 63.6},
+        {"kw": "netherlands below sea level", "monthly": 4733, "competition": 17.1, "overall": 66.1}
+      ],
+      "existing_videos": [
+        {"title": "Why isn't the Netherlands underwater?", "channel": "TED-Ed", "views": 3707052, "age": "6y"},
+        {"title": "Why are the Dutch So Good at Waterworks?", "channel": "Practical Engineering", "views": 3397356, "age": "1y"},
+        {"title": "How the Netherlands Built a Country Below Sea Level that Shouldn't Exist", "channel": "NextGen Manufacturing", "views": 2738158, "age": "2mo"},
+        {"title": "Delta Works: An Example for the Rest of Us", "channel": "Megaprojects", "views": 587954, "age": "6y"}
+      ],
+      "scores": {"demand": 7, "competition_gap": 3, "visual_availability": 6, "story_strength": 9, "evergreen": 9, "risk": 8},
+      "weighted_total": 6.60
+    },
+    {
+      "rank": 13, "id": "oroville-spillway", "format": "The dam that almost failed",
+      "keywords": [
+        {"kw": "oroville dam failure", "monthly": 10517, "competition": 21.8, "overall": 67.3},
+        {"kw": "oroville dam", "monthly": 5353, "competition": 35.9, "overall": 59.0, "growth_pct": -45.8}
+      ],
+      "existing_videos": [
+        {"title": "What Really Happened at the Oroville Dam Spillway?", "channel": "Practical Engineering", "views": 5342944, "age": "5y"},
+        {"title": "A Timeline of Oroville Events - 2017", "channel": "Metropolitan Water District", "views": 3063485, "age": "9y"},
+        {"title": "Rebuilding the Oroville Dam Spillways", "channel": "Practical Engineering", "views": 2954999, "age": "4y"},
+        {"title": "California's Biggest Dam Disaster", "channel": "MegaBuilds", "views": 460952, "age": "3y"},
+        {"title": "How Close Oroville Dam Came to Failing in 2017", "channel": "The Hydraulic Record", "views": 130822, "age": "3mo"}
+      ],
+      "scores": {"demand": 7, "competition_gap": 3, "visual_availability": 7, "story_strength": 8, "evergreen": 7, "risk": 9},
+      "weighted_total": 6.55
+    },
+    {
+      "rank": 14, "id": "mackinac-bridge", "format": "How America built",
+      "keywords": [{"kw": "mackinac bridge", "monthly": 20599, "competition": 31.5, "overall": 66.0, "growth_pct": 458.5}],
+      "existing_videos": [
+        {"title": "Building the Mighty Mac", "channel": "Dennis Travis", "views": 1012320, "age": "9y"},
+        {"title": "The Bridge Built to Survive What Shouldn't Be Survivable", "channel": "Beyond The Exit", "views": 876072, "age": "7mo"},
+        {"title": "America's Most Impossible Bridge Has a Problem No One Can Solve", "channel": "MegaBuilds", "views": 670001, "age": "3mo"},
+        {"title": "15 Unbelievable Facts You Didn't Know About the Mackinac Bridge", "channel": "MegaBuilds", "views": 201572, "age": "2wk"}
+      ],
+      "scores": {"demand": 8, "competition_gap": 3, "visual_availability": 6, "story_strength": 6, "evergreen": 8, "risk": 9},
+      "weighted_total": 6.40
+    },
+    {
+      "rank": 15, "id": "big-dig", "format": "Why [city] can't fix / cost overrun",
+      "keywords": [
+        {"kw": "the big dig", "monthly": 9942, "competition": 25.3, "overall": 65.7},
+        {"kw": "boston big dig", "monthly": 4514, "competition": 21.9, "overall": 64.0},
+        {"kw": "big dig boston", "monthly": 3551, "competition": 7.7, "overall": 68.7}
+      ],
+      "existing_videos": [
+        {"title": "The Big Dig: An Unending Stream of Mishaps", "channel": "Megaprojects", "views": 798889, "age": "6y"},
+        {"title": "Boston's Big Dig | Extreme Engineering", "channel": "Pytex", "views": 419079, "age": "4y"},
+        {"title": "The Big Dig began with activists who hated highways", "channel": "GBH News", "views": 361923, "age": "2y"},
+        {"title": "Inside Boston's Big Dig: US Largest MisManagement Disaster", "channel": "VisionaryBuilds and Anchor Watch", "views": 41355, "age": "7mo"}
+      ],
+      "scores": {"demand": 6, "competition_gap": 6, "visual_availability": 5, "story_strength": 8, "evergreen": 8, "risk": 7},
+      "weighted_total": 6.40
+    },
+    {
+      "rank": 16, "id": "three-gorges-dam", "format": "How [country] built",
+      "keywords": [
+        {"kw": "three gorges dam", "monthly": 123157, "us": 2758, "competition": 72.5, "overall": 56.6},
+        {"kw": "three gorges dam documentary", "monthly": 12337, "competition": 44.0, "overall": 59.0, "growth_pct": 84.5}
+      ],
+      "existing_videos": [
+        {"title": "Three Gorges Dam: The World's Most Powerful Dam", "channel": "MegaBuilds", "views": 3132093, "age": "2023"},
+        {"title": "World's biggest dam | 60 Minutes Australia", "channel": "60 Minutes Australia", "views": 2128764, "age": "2020"},
+        {"title": "Mega Dams - Big Bigger Biggest", "channel": "Element 18", "views": 2076036, "age": "2022"},
+        {"title": "How the World's Most Dangerous $31B Dam was Built", "channel": "NextGen Manufacturing", "views": 913187, "age": "2026-04"}
+      ],
+      "scores": {"demand": 9, "competition_gap": 2, "visual_availability": 4, "story_strength": 8, "evergreen": 8, "risk": 6},
+      "weighted_total": 6.05
+    },
+    {
+      "rank": 17, "id": "chesapeake-bay-bridge-tunnel", "format": "How America built",
+      "keywords": [{"kw": "chesapeake bay bridge tunnel", "monthly": 3704, "competition": 25.6, "overall": 61.7}],
+      "existing_videos": [
+        {"title": "Inside Virginia's $4 Billion Tunneling Megaproject!", "channel": "BuildWitt", "views": 2934160, "age": "2025-04"},
+        {"title": "The Chesapeake Bay Bridge-Tunnel: Why This Highway Had to Go Underwater", "channel": "Beyond The Exit (64.7K subs)", "views": 768684, "age": "2026-01", "outlier_score": 4.51},
+        {"title": "Chesapeake Bay Bridge Tunnel 1964 construction in Virginia", "channel": "stevations", "views": 116130, "age": "2017"}
+      ],
+      "scores": {"demand": 5, "competition_gap": 4, "visual_availability": 6, "story_strength": 6, "evergreen": 8, "risk": 9},
+      "weighted_total": 5.85
+    },
+    {
+      "rank": 18, "id": "kansai-airport", "format": "Why [X] can't fix",
+      "keywords": [{"kw": "kansai airport sinking", "monthly": 5179, "competition": 31.5, "overall": 60.7, "growth_pct": -45.8}],
+      "existing_videos": [
+        {"title": "Japan's $40BN Kansai Airport is Sinking", "channel": "The B1M", "views": 2575041, "age": "1y"},
+        {"title": "Why Nobody Can Fix This $21BN Floating Airport", "channel": "The Impossible Build", "views": 579587, "age": "2y"},
+        {"title": "Why Japan's Massive Airport Is Sinking", "channel": "MegaBuilds", "views": 86808, "age": "1y"},
+        {"title": "Why Japan Refuses To Abandon Its Sinking Airport", "channel": "Plane Curious", "views": 61396, "age": "5mo"}
+      ],
+      "scores": {"demand": 6, "competition_gap": 3, "visual_availability": 3, "story_strength": 7, "evergreen": 8, "risk": 10},
+      "weighted_total": 5.55
+    },
+    {
+      "rank": 19, "id": "venice-mose", "format": "Why [city] can't fix",
+      "keywords": [{"kw": "venice mose flood barrier", "monthly": 5048, "competition": 46.5, "overall": 54.6}],
+      "existing_videos": [
+        {"title": "Venice Is Drowning: Engineering Expert Explains How to Save It", "channel": "The Wall Street Journal", "views": 616336, "age": "2024"},
+        {"title": "Why Venice's New EUR8 Billion Flood Barrier Only Kinda Works", "channel": "Half as Interesting", "views": 508723, "age": "2023"},
+        {"title": "This Flood Barrier Could Save Venice", "channel": "NOVA PBS Official", "views": 147998, "age": "2022"}
+      ],
+      "scores": {"demand": 6, "competition_gap": 5, "visual_availability": 3, "story_strength": 7, "evergreen": 7, "risk": 6},
+      "weighted_total": 5.45
+    },
+    {
+      "rank": 20, "id": "great-man-made-river", "format": "How [country] tamed deserts",
+      "keywords": [{"kw": "great man made river", "monthly": 3555, "competition": 27.9, "overall": 60.6}],
+      "existing_videos": [
+        {"title": "How Libya Built Brand-New Rivers Across the Sahara", "channel": "RealLifeLore", "views": 3835654, "age": "3y"},
+        {"title": "How Rivers Were Built In Libya Right Under The Sahara", "channel": "Pandora US", "views": 2692616, "age": "5y"},
+        {"title": "The Great Man-Made River: The Eighth Wonder of the World?", "channel": "Megaprojects", "views": 224868, "age": "3y"},
+        {"title": "What Happened to Libya's Great Man-Made River Project?", "channel": "Interesting Engineering", "views": 86532, "age": "2y"}
+      ],
+      "scores": {"demand": 5, "competition_gap": 4, "visual_availability": 3, "story_strength": 8, "evergreen": 7, "risk": 5},
+      "weighted_total": 5.05
+    }
+  ],
+  "title_scores_vidiq": {
+    "hoover-dam-lake-mead": [
+      {"title": "How America Built Hoover Dam - And Why It's Running Out of Water", "score": 98},
+      {"title": "Why America Can't Fix Hoover Dam's Biggest Problem", "score": 96},
+      {"title": "Lake Mead Just Hit a Record Low. Hoover Dam Was Never Built for This.", "score": 93},
+      {"title": "Hoover Dam Was Built for a River That No Longer Exists", "score": 89},
+      {"title": "The 1922 Mistake That Is Draining Hoover Dam", "score": 86}
+    ],
+    "old-river-control-structure": [
+      {"title": "Old River Control: The Most Important Structure in America You've Never Heard Of", "score": 99},
+      {"title": "Why America Can't Let the Mississippi River Change Course", "score": 92},
+      {"title": "The Mississippi Wants to Abandon New Orleans. One Structure Stops It.", "score": 91},
+      {"title": "How America Trapped the Mississippi River", "score": 87},
+      {"title": "The Night the Mississippi Almost Escaped (1973)", "score": 83}
+    ],
+    "tacoma-narrows-bridge": [
+      {"title": "Why the Tacoma Narrows Bridge Really Collapsed (It Wasn't Resonance)", "score": 93},
+      {"title": "The Bridge That Failed After Four Months", "score": 91},
+      {"title": "How a Slender Bridge Changed Engineering Forever", "score": 86},
+      {"title": "The Bridge That Tore Itself Apart: Tacoma Narrows, 1940", "score": 85},
+      {"title": "Galloping Gertie: The Bridge Engineers Were Warned About", "score": 85}
+    ]
+  }
+}

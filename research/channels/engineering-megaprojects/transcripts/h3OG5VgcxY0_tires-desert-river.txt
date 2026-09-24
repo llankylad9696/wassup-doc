@@ -1,0 +1,555 @@
+Video: Engineers Buried Old Tires In This Desert River — What Happened To Water Was Unreal
+Video ID: h3OG5VgcxY0
+URL: https://www.youtube.com/watch?v=h3OG5VgcxY0
+Channel: Make Tech Future
+Length: 19:58
+Views (at fetch 2026-09-24): 1,209,774
+Word count (speech, excl. [tags]): 3042
+Words/min (words / video length): 152.4
+Source: NexLev get_bulk_video_transcripts (auto captions), fetched 2026-09-24
+======================================================================
+[0:00] In 1996, a 70-year-old electrical
+[0:02] engineering professor drove 50 miles
+[0:05] into the Arizona desert with a thousand
+[0:07] recycled tires, a roll of plastic
+[0:09] strapping, and a plan that every serious
+[0:12] water engineer in the country would
+[0:13] [music] have called absurd. His name was
+[0:16] Stuart Hoenek. He had spent his career
+[0:18] at the University of Arizona designing
+[0:20] circuits and teaching thermodynamics
+[0:22] with no formal training in hydrology.
+[0:25] What he had was a ranching neighbor
+[0:27] watching his land disappear and a
+[0:29] question nobody with the right
+[0:30] credentials had thought to ask.
+[0:33] What if you could stop a desert from
+[0:34] eating itself with material the city was
+[0:36] already paying to throw away?
+[0:39] The Brawley Wash tributary cuts through
+[0:41] the Altar Valley west of Tucson like
+[0:43] something angry.
+[0:45] Before 1880, that valley floor was a
+[0:48] cienaga, a word borrowed from Spanish
+[0:50] for something between a marsh and a
+[0:52] meadow, a place where water moved slowly
+[0:54] enough to stay. Shallow channels braided
+[0:57] through grass tall enough to lose cattle
+[0:59] in. Springs surfaced in the bottom land.
+[1:02] Cottonwood and willow grew along the
+[1:03] banks. You would not recognize it today.
+[1:07] By the time Hoenek drove out to King's
+[1:09] Anvil Ranch, the arroyo feeding Brawley
+[1:11] Wash was 55 miles long, 50 m wide, and 9
+[1:15] m deep. It had been a dirt road within
+[1:18] living memory. Seasonal rains had turned
+[1:20] it into a canyon.
+[1:22] Flash floods ripped through every
+[1:24] monsoon, carrying topsoil downstream in
+[1:26] a brown plume visible from the air.
+[1:28] The rancher put it plainly, "The streams
+[1:31] run deep and wild," he said. "You need
+[1:33] to slow the water and let it spread."
+[1:36] Hoenek had a different word for what he
+[1:38] needed.
+[1:39] Cheap.
+[1:41] The arroyos of the American Southwest
+[1:43] cut down all at once, one decade, one
+[1:45] commodity, one decision nobody made
+[1:48] consciously. The Civil War ended in
+[1:50] 1865.
+[1:52] The railroads pushed west through the
+[1:53] 1870s, and suddenly it was economically
+[1:57] viable to raise cattle in the desert at
+[1:59] industrial scale and ship them east.
+[2:02] The herds arrived faster than the grass
+[2:04] could absorb them.
+[2:05] In Arizona territory, cattle numbers
+[2:07] grew from roughly 40,000 in 1870 to an
+[2:11] estimated 1.5 million by the early
+[2:13] 1890s, a 37-fold increase in 20 years.
+[2:18] The grass held for a while.
+[2:21] Then it didn't.
+[2:22] When vegetation disappeared from the
+[2:23] valley floors, rain that had once soaked
+[2:26] into a living sponge of roots and
+[2:28] organic matter hit bare soil instead. It
+[2:31] ran. It gathered speed. And running
+[2:34] water that gathers speed cuts downward
+[2:36] looking for grade.
+[2:38] Engineers call that process head
+[2:40] cutting.
+[2:41] Each flood scours a vertical nick into
+[2:43] the bed, and that nick migrates upstream
+[2:46] one storm at a time like a slow-motion
+[2:49] waterfall moving in reverse.
+[2:51] The banks collapse. The channel widens.
+[2:54] The top soil that took centuries to
+[2:56] build above is gone downstream in a
+[2:58] single afternoon.
+[2:59] At Brawley Wash, that process ran for 80
+[3:02] years.
+[3:03] Geologist Kirk Bryan studied the pattern
+[3:05] across the Southwest in the 1920s and
+[3:08] concluded that drought set the stage,
+[3:10] but overgrazing pulled the trigger.
+[3:13] Beaver trappers had worked the region's
+[3:14] streams through the 1850s, removing the
+[3:17] animals that slow floods and raise water
+[3:19] tables.
+[3:21] The railroads and roads that followed
+[3:22] graded straight lines across valley
+[3:24] floors and gave flood water a running
+[3:26] start.
+[3:28] The San Pedro River, which army
+[3:29] surveyors in 1846 described as unincised
+[3:33] and marshy, became an entrenched channel
+[3:35] within a generation.
+[3:37] The Santa Cruz, the Relitto, the Altar
+[3:40] Wash.
+[3:42] By 1996, the Altar Valley watershed had
+[3:45] a century of erosion control failures in
+[3:47] federal studies, including a major dam
+[3:49] at Aguirre Lake that had collapsed and
+[3:51] made the Altawash worse.
+[3:53] The head cut at Brawley Wash was still
+[3:55] moving. And that was the landscape
+[3:57] Stuart Hoenig drove into with his tires.
+[4:01] The idea was not complicated. It was
+[4:03] almost insultingly simple. And that was
+[4:05] exactly the problem.
+[4:07] What a desert arroyo wants to do during
+[4:09] a flood is concentrate.
+[4:12] Water finds the lowest point, channels
+[4:14] into it, accelerates, and cuts deeper.
+[4:16] [music]
+[4:18] The only way to break that cycle is to
+[4:19] force the opposite. Slow the water,
+[4:22] spread it across the valley floor, give
+[4:24] it time to sink into the ground.
+[4:26] Hydrologists have a name for this
+[4:28] principle. They call it slow, spread,
+[4:31] and [music] sink.
+[4:32] Engineers had been building structures
+[4:34] toward that goal for decades. Concrete
+[4:37] check dams, gabion baskets, wire cages
+[4:40] packed with rock. A leaky weir is
+[4:42] different. A low wall cemented loosely
+[4:44] to bedrock, permeable, designed to
+[4:47] survive a flood rather than stop one.
+[4:50] A one-rock dam is exactly what it sounds
+[4:52] like. A single line of stones across the
+[4:54] stream bed, low enough for water to pass
+[4:56] over, just tall enough to interrupt it.
+[4:59] [music]
+[4:59] And yet the stream almost always finds a
+[5:01] way past them.
+[5:03] David Rosgen, one of the country's most
+[5:05] influential river scientists, had a name
+[5:07] for gabions, time-release sediment
+[5:09] capsules.
+[5:10] Bill Zeedyk, who spent decades restoring
+[5:13] streams across New Mexico and Colorado,
+[5:15] was blunter. [music]
+[5:17] He said, "Check dams almost always fail.
+[5:20] Either the water digs a hole beneath
+[5:21] them or finds a way around the ends, or
+[5:23] the structure fills with sediment until
+[5:25] it becomes a staircase to nowhere."
+[5:28] Studies of check dam projects across the
+[5:30] region found failure rates of 30 to 60%
+[5:33] within two decades.
+[5:35] There was another problem
+[5:37] nobody discussed much.
+[5:39] A flood that drops its sediment behind a
+[5:41] dam arrives at the reach below it.
+[5:44] Hungry, sediment-starved water scours
+[5:46] harder, and the erosion does not
+[5:48] disappear.
+[5:49] It moves.
+[5:51] A river, Zedek wrote, does not want to
+[5:53] be a lake.
+[5:55] Hoenig looked at the tires piling up in
+[5:57] Tucson landfills and saw raw material
+[6:00] for a permeable flood-absorbing
+[6:02] structure.
+[6:03] Pima County was managing hundreds of
+[6:05] thousands of scrap tires per year with
+[6:07] no good destination for them.
+[6:10] The material cost for a city paying to
+[6:12] dispose of them was effectively zero.
+[6:15] The US Army Corps of Engineers approved
+[6:17] the design.
+[6:19] The Arizona Department of Environmental
+[6:20] Quality signed off.
+[6:22] Goodyear donated tires. Phelps Dodge
+[6:25] provided funding.
+[6:27] University of Arizona civil engineer
+[6:29] Dinshaw Contractor drew the plans.
+[6:32] A graduate student named Joshua Minyard
+[6:34] built the structure as his master's
+[6:36] thesis.
+[6:38] The dam that went up in June of 1996 on
+[6:40] a dry tributary of Brawley Wash was 45
+[6:43] ft long, 35 ft wide, and 6 ft high.
+[6:47] Around 1,500 tires filled with 1-in
+[6:50] gravel and lashed with plastic straps
+[6:52] anchored with rebar into the streambed.
+[6:54] Total cost, somewhere around $6,000.
+[6:58] A comparable concrete structure, Hoenig
+[7:00] estimated, would have run 70,000,
+[7:03] roughly 11 times more.
+[7:05] The water engineers in Tucson were
+[7:07] polite about it.
+[7:09] The ranchers were skeptical. The
+[7:11] academic literature on tire reuse in
+[7:13] water systems was, at that point,
+[7:14] [music] essentially Hoenig himself.
+[7:18] That should have been the end of it.
+[7:20] But the monsoons came.
+[7:22] Three years after the structure went up,
+[7:25] Hoenig walked the arroyo above it and
+[7:27] counted what had changed.
+[7:29] Five acres of silt had settled behind
+[7:31] the dam.
+[7:32] The water had done it, slowed by the
+[7:34] permeable wall, dropping its sediment
+[7:36] load, building a platform of
+[7:38] fine-grained soil where there had been
+[7:40] only bare channel. Grass had colonized
+[7:43] it. Cattle grazed on it. Deer tracks
+[7:45] crossed it.
+[7:47] Coyotes and javelina had found water
+[7:49] pooling in the sediment.
+[7:51] The sequence of arrivals was not random.
+[7:54] Cattle come first. They can smell water
+[7:56] from miles away.
+[7:57] Where they grazed, they left droppings
+[7:59] that carried [music] seeds.
+[8:01] Deer followed the cattle paths. Coyotes
+[8:04] followed the deer.
+[8:05] The food chain rebuilt itself in the
+[8:07] order it always does. Grazers first,
+[8:10] then the animals that eat grazers.
+[8:12] The real action, though, was happening
+[8:14] underground.
+[8:15] In an ephemeral stream, infiltration is
+[8:17] where most of the useful work happens.
+[8:20] Surface water vanishes within days.
+[8:23] But the water that soaks into the stream
+[8:24] bed moves laterally into the banks and
+[8:27] vertically into the aquifer beneath.
+[8:30] Below the surface, in the zone where
+[8:31] ground water and surface water mix, the
+[8:34] gravel stays saturated.
+[8:36] Insects live there. Microbes process
+[8:39] nutrients.
+[8:40] The roots of streamside plants reach
+[8:42] down into it.
+[8:44] An ephemeral wash in full summer drought
+[8:46] is not dead. It is a living system with
+[8:48] the surface turned off. Honig wrote it
+[8:51] up, presented it at a USDA ARS
+[8:54] conference, and argued that whole tires
+[8:56] used as fill,
+[8:58] not submerged in standing water, were
+[9:00] effectively inert in soil.
+[9:03] Tires are roughly 1 to 2% zinc by
+[9:05] weight, but above the water table, that
+[9:08] leaching stays well below levels that
+[9:09] threaten ground water.
+[9:11] He calculated the tires would last
+[9:13] roughly 250 years in that environment.
+[9:16] He called cutting tires up for scrap
+[9:18] like buying a house and tearing it down
+[9:20] for firewood.
+[9:22] He was, in nearly all the positive
+[9:24] claims, his own best source.
+[9:27] Nearly every account of the tire dam's
+[9:29] long-term success traces back to Honig,
+[9:32] not third-party monitoring.
+[9:34] A peer-reviewed USDA ARS study of the
+[9:38] same Altar Valley watershed, published
+[9:40] in 2018 by Margaret Nichols and
+[9:42] colleagues in Earth Surface Processes
+[9:44] and Landforms, documented that many
+[9:47] erosion control structures in that
+[9:49] watershed breached and failed over the
+[9:51] decades.
+[9:53] The study did not evaluate the tire dam
+[9:54] specifically,
+[9:56] but the backdrop it painted was not a
+[9:58] story of reliable low-tech success. The
+[10:01] structure may still be there. Nobody
+[10:03] outside the project went to check.
+[10:05] Stuart Alfred Honneger died on December
+[10:07] 18th, 2024
+[10:09] at the age of 96.
+[10:12] Here is where the story of one man's
+[10:13] experiment opens into something larger.
+[10:16] Because while the tire dam was
+[10:18] generating skepticism and occasional
+[10:19] headlines, a different research program
+[10:22] was quietly building the strongest
+[10:23] evidentiary case in the history of
+[10:25] low-tech stream restoration using
+[10:27] structures made entirely of rock.
+[10:30] Laura Norman and her colleagues at the
+[10:32] USGS spent two decades studying what
+[10:35] happens when you place small,
+[10:36] low-profile rock structures in the
+[10:38] ephemeral streams of southeastern
+[10:40] Arizona.
+[10:41] Their paired watershed study at West
+[10:43] Turkey Creek in the Chiricahua
+[10:45] Mountains, published in 2016, followed
+[10:48] two side-by-side streams for 30 years.
+[10:51] In the treated watershed, most of the
+[10:53] check dams were still working three
+[10:55] decades later. Peak floods were smaller.
+[10:58] And the part that surprised the
+[10:59] researchers, total flow was actually
+[11:02] higher in the treated stream, not lower.
+[11:05] The structures had raised the water
+[11:06] table enough that the stream was
+[11:07] releasing stored groundwater between
+[11:09] storms, soaking it up during floods, and
+[11:12] giving it back slowly in the dry months
+[11:14] in between.
+[11:15] Norman and her colleagues brought the
+[11:17] full body of evidence together in a 2022
+[11:20] paper in Science of the Total
+[11:22] Environment.
+[11:24] Rock structures in dryland stream
+[11:26] channels can raise water tables, create
+[11:28] wetland conditions in places that looked
+[11:30] like bare desert, and store carbon at
+[11:33] rates of 200 to 1400 metric tons per
+[11:36] hectare in the top meter of soil.
+[11:39] Some sites showed measurable greening
+[11:41] within two to three years.
+[11:43] But the vegetation that returns is not
+[11:45] always what was there before.
+[11:48] Tamarisk, salt cedar, is an invasive
+[11:50] shrub from Central Asia that colonizes
+[11:53] disturbed riparian zones faster than
+[11:55] native cottonwood and willow can
+[11:57] establish.
+[11:59] Getting native species back requires
+[12:01] active management on top of the
+[12:03] hydrological work.
+[12:04] The water table is the foundation. What
+[12:07] grows on it is not guaranteed.
+[12:10] At Cuenca Los Ojos on the Arizona-Sonora
+[12:12] border, Val Clark and her late husband,
+[12:15] Josiah Austin, spent decades placing
+[12:18] rock gabions and trincheras across more
+[12:20] than 40,000 sites. Many of them built on
+[12:22] the same knowledge the Zuni people of
+[12:24] New Mexico had been using for centuries.
+[12:27] Zuni trincheras are low stone terraces
+[12:29] that slow runoff and trap soil.
+[12:32] The technique is at least 500 years old.
+[12:35] Norman's team did not invent slow,
+[12:37] spread, and sink. They measured it.
+[12:40] Satellite data tracked what happened at
+[12:42] Cuenca Los Ojos over 27 years. The
+[12:45] cienega surface expanded, vegetation
+[12:48] greened up, extended 5 km downstream and
+[12:51] 1 km upstream. And native fish returned
+[12:54] to channels where they had not been
+[12:56] recorded in decades.
+[12:58] None of those structures were made of
+[12:59] tires.
+[13:01] Which brings the honest question, what
+[13:03] did Hoenig actually prove?
+[13:05] He proved that the mechanism is sound.
+[13:08] The physics of interrupting concentrated
+[13:10] flood flow in an arroyo is not
+[13:12] controversial.
+[13:13] What he did not prove is that tires are
+[13:16] the right material.
+[13:18] Tires above the water table pose little
+[13:20] chemical risk. And the engineering
+[13:22] standard that covers this use, ASTM
+[13:24] 6270,
+[13:26] does not prohibit it.
+[13:28] But tires submerged in or near standing
+[13:31] water are a different matter.
+[13:33] A compound called 6PPD quinone, produced
+[13:37] when a common tire preservative reacts
+[13:38] with ozone, was identified in 2021 as
+[13:42] the cause of mass die-offs of coho
+[13:44] salmon in Pacific Northwest streams.
+[13:47] At concentrations below 1 microgram per
+[13:49] liter, less than a pinch of salt
+[13:51] dissolved in a bathtub, it is lethal to
+[13:54] juvenile coho.
+[13:56] The compound comes mainly from tire wear
+[13:58] on roads, not from buried tires, but the
+[14:00] discovery changed the public
+[14:02] conversation about tires near any water.
+[14:05] The most cautionary example is the
+[14:07] Osborne Reef off Fort Lauderdale, where
+[14:09] around 2 million tires were sunk in the
+[14:11] 1970s as artificial marine habitat.
+[14:15] They moved in the currents, abraded the
+[14:17] natural reef, and the US Navy's cleanup
+[14:19] effort, begun in 2007, has never been
+[14:22] completed.
+[14:24] Hornig's tires were above the water
+[14:26] table in a wash that runs dry most of
+[14:28] the year.
+[14:29] The comparison is not direct, but it is
+[14:32] not irrelevant.
+[14:33] And there is one more question the tire
+[14:35] dam never had to answer.
+[14:37] A structure that traps sediment deprives
+[14:39] the reach below it of material the
+[14:41] stream needs to rebuild its bed.
+[14:44] Sediment.
+[14:45] Hungry water below a successful dam
+[14:48] scours harder than if the structure had
+[14:50] never been built, what engineers call
+[14:52] hungry water.
+[14:54] Getting the spacing right, staggering
+[14:56] structures so the toe of one sits at the
+[14:58] crest of the next, is what separates
+[15:00] restoration from problem relocation.
+[15:03] Hornig's dam was the only one on that
+[15:05] tributary. Nobody ever found out what
+[15:08] was happening below it.
+[15:10] Rock and wood accomplish everything the
+[15:12] tire dam did without the chemistry
+[15:14] questions, the regulatory friction, or
+[15:16] the need for a donor supply.
+[15:18] A rancher with a pickup truck and a
+[15:20] weekend can install several individual
+[15:22] structures for a few hundred dollars
+[15:24] total.
+[15:25] The idea was right. The material was a
+[15:28] workaround.
+[15:30] In Kenya, the same principle was scaling
+[15:32] to a level Brolly Wash never reached.
+[15:35] The Utuni Development Organization,
+[15:37] rooted in a self-help group Joshua
+[15:39] Mukusia started in 1978,
+[15:42] built its first sand dam in 1988.
+[15:46] A sand dam is a low reinforced concrete
+[15:48] wall across a sandy riverbed.
+[15:50] Seasonal floods trap coarse river sand,
+[15:53] which holds water at roughly 40% of its
+[15:55] volume, shielded from evaporation by the
+[15:58] dry sand above.
+[16:00] Before sand dams, collecting water in
+[16:02] Machakos County took a minimum of 3
+[16:04] hours a day.
+[16:05] After, that walk dropped to minutes, and
+[16:08] the water came filtered from below the
+[16:10] sand. A single dam costs roughly $3,000
+[16:13] to $5,000, and holds enough water for
+[16:16] around 1,000 people through a dry
+[16:18] season.
+[16:19] By the time Monic died, the Utuni region
+[16:21] had somewhere over 850 sand dams, with
+[16:24] more than 1,500 built across the Africa
+[16:27] Sand Dam Foundation's wider network.
+[16:30] In the United States, the Natural
+[16:32] Resources Conservation Service covers up
+[16:34] to 75% of the cost of erosion control
+[16:37] structures for working landowners
+[16:39] through its EQIP program, up to 90% for
+[16:42] beginning or underserved producers.
+[16:45] The Bureau of Reclamation awarded $1.2
+[16:48] million
+[16:49] to the Alta Valley Watershed for Zeid X
+[16:52] style restoration.
+[16:54] The Alta Valley Conservation Alliance,
+[16:56] founded in 1995,
+[16:58] teaches ranchers to build one rock dams
+[17:00] by hand.
+[17:01] The returns are practical.
+[17:04] A monsoon that once carved a new gully
+[17:06] now deposits silt on flat ground. A road
+[17:09] that washed out every August holds for
+[17:10] another season, and in a place where a
+[17:12] single wet summer can make or break a
+[17:15] ranching operation, a few extra inches
+[17:17] of water in the ground is the difference
+[17:19] between breaking even and not.
+[17:22] Honig never saw his tire dam become a
+[17:24] template. The technique was never scaled
+[17:27] up, never replicated in another
+[17:29] watershed.
+[17:30] Arizona classifies scrap tires as a
+[17:32] controlled waste stream, making
+[17:34] permitting a different process than for
+[17:36] rock.
+[17:37] Rock structures were arriving with
+[17:39] stronger evidence and no disposal
+[17:41] logistics.
+[17:42] The people who might have replicated the
+[17:44] tire dam were already moving on.
+[17:47] What he left behind is something
+[17:48] stranger than a successful technology.
+[17:51] He left proof that the question was
+[17:52] worth asking, that in 1996, when most
+[17:55] engineering attention was aimed at
+[17:57] concrete dams and million-dollar managed
+[17:59] aquifer recharge systems, a 70-year-old
+[18:02] professor could drive into the desert
+[18:03] with recycled tires and start rebuilding
+[18:05] a valley floor with materials that cost
+[18:08] nothing.
+[18:09] A dry arroyo in the Altar Valley sits 9
+[18:11] m below the floor it used to be.
+[18:14] The beavers that once built natural dams
+[18:16] in those channels were trapped out by
+[18:18] the 1850s and never returned.
+[18:21] The cienaga habitat they depend on has
+[18:23] not recovered enough to support a
+[18:25] population.
+[18:26] The Gila topminnow, listed as endangered
+[18:29] since 1967,
+[18:30] has never been recorded in the Altar
+[18:32] watershed in the modern era.
+[18:34] Based on its documented preference for
+[18:36] the kind of shallow warm springs the
+[18:38] Altar cienagas once provided, the
+[18:40] connection seems plausible, but it
+[18:42] remains unconfirmed.
+[18:44] Whatever native species depended on
+[18:46] those springs disappeared [music]
+[18:47] when the springs did.
+[18:49] What the tire dam restored was not the
+[18:51] ecosystem. It was one condition the
+[18:54] ecosystem needs, a wet place in a dry
+[18:56] valley.
+[18:57] [music]
+[18:57] The science promises the mechanism. It
+[19:00] does not promise the destination.
+[19:02] Whether wetter than it was counts as
+[19:04] success depends on what you are hoping
+[19:06] for and what that question asks of the
+[19:08] rest of the watershed and the the of us.
+[19:11] The monitoring record cannot yet say.
+[19:14] What does it mean that we spent a
+[19:15] century building structures designed to
+[19:17] move water away faster, and that the
+[19:19] solution, when it came, was a retired
+[19:22] professor with a load of old tires
+[19:24] asking the water to stay?
+[19:27] If this kind of story interests you,
+[19:29] landscapes where low-tech, hand-built
+[19:31] solutions outperform the engineering
+[19:33] consensus, we have an episode on Cuenca
+[19:35] Los Ojos, where 40,000 rock structures
+[19:38] across the Arizona-Sonora border rebuilt
+[19:41] a cienaga that had not held permanent
+[19:43] water in living memory.
+[19:45] Same valley system, deeper history,
+[19:47] stranger results.
+[19:49] Subscribe if you want to see where this
+[19:51] goes next.
+[19:53] The work is still ongoing, and the
+[19:55] science keeps arriving.

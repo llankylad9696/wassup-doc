@@ -1,0 +1,301 @@
+Video: How Nepal Built a $500 Million Power Plant Inside the Himalayas— and Lost It in Minutes
+Video ID: CoX8r-98kfU
+URL: https://www.youtube.com/watch?v=CoX8r-98kfU
+Channel: CONSTRUCT X
+Length: 21:18
+Views (vidIQ get_videos_by_ids, 2026-09-24): 146,277
+Word count: 2975
+Words/min (words / video length): 139.7
+Source: vidIQ vidiq_video_transcript (auto captions, no timestamps returned), fetched 2026-09-24
+======================================================================
+A wall of gray water, three stories high, moving faster than a car.
+And in its path, a power plant that took 10 years to build.
+Right now, in the mountains of northern Nepal, that water is winning.
+It is August 2026.
+A flood is tearing down a narrow gorge on the border with Tibet.
+Right now, as you watch this, if it reaches the valley floor, it takes the bridges.
+If it reaches the riverbend, it takes the road, all 42 km of it.
+And if it reaches the dam, it takes an eighth of a country's electricity with it.
+400 dead, 1,300 missing.
+and counting 14 power plants, 700 megawws gone in an afternoon.
+Look at the water.
+Not blue, gray, thick with rock and mud.
+Because it isn't just water.
+It's half the mountain coming down at once.
+The people who built here knew the river was dangerous.
+They built anyway.
+Because this is where the water is.
+Every number here is real.
+Checked against the plants that were lost.
+This is the story of one of those plants.
+How they spent 10 years building it in the deadliest mountains on Earth and how the mountain took it back.
+To understand what the flood destroyed, you have to see what it cost to build.
+Go back 10 years to this same gorge before any of it existed.
+The river here is the Bode Koshi.
+It's born just over the border in Tibet.
+It crosses into Nepal already angry, cold, fast, and loaded with grid off the glaciers.
+This is not a gentle place to build anything.
+The walls of the gorge are near vertical.
+The road in is a single track cut into the cliff.
+The monsoon closes it every year, and the flat ground, the little there is, sits right at the water's edge, exactly where a river like this floods.
+But that same violence is why they came.
+A river dropping this fast through mountains this steep is pure energy.
+Catch it and you light up cities.
+Miss it and it kills you.
+So in 2014 they started.
+The plant was driven by Chile Hydropower and the Nepal electricity authority, the state power company.
+The hard civil work, the dam and the tunnel went to a Chinese contractor, China International Water and Electric.
+The turbines came from Voy.
+The design was checked by engineers from Australia, a small country buying in the world's expertise to reach a river it couldn't reach alone.
+People picture a dam as one big wall holding back a lake.
+This isn't that.
+This is a run of river plant.
+It borrows the water, runs it through a mountain, and gives it back.
+Here's the idea.
+You don't stop the river.
+You build a low barrier across it called a headworks.
+Just enough to lift the water and steer some of it aside.
+No lake, no towering wall, a weir the height of a house, not a hydro dam.
+The rest of the river carries on downstream like it always has.
+At the headworks, the water passes through a settling basin first, a wide, slow pool where the grit and sand drop out.
+Sand moving at speed is like liquid sandpaper.
+Let it into the turbines and it eats them alive in months.
+So, you slow the water, drop the sand, and only then send it into the mountain.
+But first, they had to solve something worse.
+How do you build in a river that's still running?
+You can't pour concrete into a torrent.
+So, they did something that sounds impossible.
+They built in the river while the river was still in it.
+So, they walled off half the channel at a time, pushed the water to one side, and worked in the dry gap behind the barrier.
+Build half.
+Move the river.
+Build the other half.
+All while the boat Koshi tried to tear the works away.
+Watch where that water goes.
+Not over a giant wall into the mountain.
+Because the powerhouse, the hall full of turbines, isn't down at the river at all.
+It's buried inside the rock, hundreds of meters away.
+And to get the water there, you have to do the hardest thing on the whole project.
+You have to drill a tunnel through a Himalaya.
+This isn't what people picture when they flick on a light.
+Not a wall on a river, but a hole 4 km deep punched through a live mountain.
+4 km of it.
+4,185 m board straight through the mountainside from the intake to a shaft deep near the powerhouse.
+Tunnel you drill blind through rock nobody has ever touched.
+You just spray the mountain holes.
+They drilled it from both ends, aiming to meet in the middle, deep inside the rock.
+Think about how hard that is.
+Two teams kilometers apart.
+Boring toward a point they cannot see through solid mountain guided only by survey.
+Come out a meter off and the tunnel doesn't line up.
+The water doesn't flow.
+10 years wasted.
+They had to meet almost perfectly in the dark inside a Himalaya.
+And they did.
+The two headings met.
+The tunnel lined up.
+The water had its path perfectly.
+But it cost them years, money, and more than one life on a job this dangerous in rock this bad.
+And the rock fought back the whole way.
+Himalayan rock is young rock, broken, folded, full of water and weakness.
+Drill into it and it doesn't always stay where you put it.
+It squeezes.
+It collapses.
+Water bursts in from cracks you never saw.
+And it does it without warning.
+So they went slowly.
+Drill a ring of holes into the rock face.
+Pack them with explosive.
+Fire it and pull back.
+Wait for the dust.
+Then send men in to clear tons of shattered rock by the machine load.
+Then the most important step.
+Line the fresh walls with steel arches and sprayed concrete, locking the rock in place before it could move.
+Only then drill the next round.
+Meter by meter through solid Himalaya.
+Drill.
+Blast.
+Clear.
+Support.
+And again, a thousand times over.
+4 km deep.
+And near the end of the tunnel, they built something strange.
+A tall vertical shaft open at the top called a surge tank.
+When the turbine shuts suddenly, all that water in the 4 km tunnel has nowhere to go.
+And the pressure spikes hard enough to split rock.
+The surge tank gives it somewhere to bounce up the shaft instead of blowing the tunnel apart.
+Some days you advance 2 m.
+Some days the rock comes in and you lose a week.
+The mountain sets the schedule, not you.
+Every part of this plant is hidden.
+The water's in a tunnel.
+The machines in a cave.
+The power leaving by cable.
+While one crew fought the tunnel, another built the powerhouse cavern.
+A hall carved out of the inside of the mountain.
+Big enough to hold three turbines and the cranes to lift them.
+76 meters long, 15 wide, 35 tall, a cathedralsized space, all of it underground, hollowed out of solid rock with the whole mountain sitting on the ceiling.
+Dig it wrong and the roof comes down on the machines that cost more than everything else combined.
+So they bolted the rock to itself, meter by meter, anchoring the ceiling into the mountain above before they dared hollow out the floor below.
+Then into that cavern, the machines, three Francis turbines, each the size of a small house, each rated at 38 1/2 megaww.
+The water reaches them through a steel line shaft called a pentock, dropping almost vertically to build pressure.
+By the time it hits the turbine, it's not a river anymore.
+It's a jet hammering the blades hard enough to spin a machine that weighs as much as a fleet of trucks.
+Steel spirals turn that falling water into electricity.
+That's the whole trick.
+Everything had to fit.
+The spiral case, the runner, the shaft, the generator above it, all lowered into a cavern in the mountain through a single access tunnel and assembled in the dark.
+No second chances.
+No room to spare.
+Get a machine down there wrong.
+And there's no crane on Earth that reaches inside a mountain to fix it.
+The water enters the tunnel up high and falls 168 m before it hits the turbines.
+That fall is the power.
+168 m of drop, 80 cubic m of water a second turned into 111 megawatt of electricity.
+The whole plant is just a very clever way to sell a waterfall.
+But building it was only half the fight.
+The other half was just getting there.
+Watch the supply line now.
+There's no railway.
+There's barely a road.
+One landslid prone track cut into a cliff that the monsoon closes every year.
+Everything the plant is made of had to come up that track.
+And then it got harder.
+The power line to carry the electricity out ran through terrain even the trucks couldn't reach.
+So the cables and towers went up the mountain the old way on the backs of mules and on the shoulders of porters.
+A billion rupee machine and the last mile is a mule track.
+That's not a shortcut.
+It's the only way in.
+Two of the towers in ground too steep and broken for any machine.
+We're flown in and set down by helicopter piece by piece.
+Half the battle on a plant like this is stupidly simple.
+How do you get a 40tonon machine to a place with no road?
+Here the answer was sometimes a mule, sometimes a helicopter, sometimes a line of people carrying it by hand.
+We carried steel up paths where a single wrong step is the end of you.
+And the mountain did more than just sit there and be steep.
+It fought.
+In 2015, a massive earthquake hit Nepal.
+up here.
+It shook loose the slopes above the site.
+Landslides came down.
+Work stopped.
+Men had to be pulled out because the ground above them wouldn't hold still.
+After the earthquake, the contractor wanted to leave because the slopes were killing people.
+Then the borders closed.
+The blockade choked off supplies from India and the cement and steel a project like this eats every day slowed to a trickle.
+At one point, 60 tons of cement arrived after 17 days of waiting for a site that needed it by the hour.
+Earthquake, landslides, blockade, a tunnel that fought every meter.
+Every monsoon, the river rose and the track washed out, and the site sat cut off for weeks.
+Every winter, the high ground froze and the concrete crews slowed to a crawl.
+A job meant to take 3 years took 10.
+Every delay here wasn't bad planning.
+It was a mountain, an earthquake, a closed border, and a river.
+All said no.
+And still they finished.
+Because in December 2024, after a decade, the water finally went into the tunnel.
+Watch the moment it comes alive.
+The intake gates lift.
+The river pours into the tunnel.
+It took years to drill.
+4 km through the dark.
+168 m down the shaft and it hits the first turbine.
+The shaft spins.
+The generator wakes and 111 megawatts of clean power flow out onto the grid.
+Enough to pull a good slice of a country out of the dark.
+A country that for years rationed its electricity in scheduled blackouts, hours a day.
+For 10 years, thousands of people gave their working lives to this gorge.
+Tunnel crews underground for whole shifts in the dark and the damp.
+Concrete crews racing the monsoon.
+Porters and drivers on that one deadly track.
+Chinese engineers from the contractor CWE and Nepali crews beside them working through earthquake and blockade and landslide.
+They had done it.
+They had reached into one of the hardest mountains on Earth and pulled the power out of it.
+For 7 months, it worked.
+And then the mountain came for it.
+The first blow came in July 2025.
+Up above the border, a glacial lake, one of thousands swelling as the ice melts, gave way.
+The water it held came down the Lend River all at once.
+A wall of flood that crossed into Nepal, tore out the friendship bridge to China and slammed into the headworks of the plant.
+The headworks, the barrier, the gates, the settlement basin they built to feed the tunnel was smashed and buried in debris.
+The intake choked.
+The plant went dark.
+7 months of power stopped by a single afternoon of water.
+This is the part the brochers never show.
+The same steep, fast, glacierfed water that makes this place perfect for power.
+Is the exact thing that can erase the plant in an afternoon.
+They rebuilt it, repaired the headworks, diverted the river, and by the end of 2025, one turbine was spinning again.
+A partial wind clawed back from the river.
+For now, only for now.
+For months, crews worked in the wrecked headworks, clearing boulders the size of cars, rebuilding the intake the first flood had buried.
+They diverted the river by hand and machine, poured new concrete, and coaxed a single turbine back to life just before the winter.
+It was a genuine feat.
+A plant pulled back from the dead in under 6 months.
+It didn't last because in August 2026 came the flood you saw at the start.
+Bigger, faster, deadlier.
+We just brought her back.
+The worst behind us.
+And then the river showed you it was only resting.
+This time, high in the mountains on the Tibetan side, something gave way.
+A mass of ice and rock.
+and damn the Lender River behind it.
+For a while, a lake built up behind that natural dam, unseen, with no one downstream knowing it was there.
+Then it broke.
+The water came down the gorge in a single surge, gray with half a mountainside, faster than anyone below could run.
+No siren, no warning.
+The gauges that might have called it were already gone.
+It didn't hit one plan.
+It hit the whole valley.
+Customs posts, markets, a line of trucks waiting at the border.
+Hundreds of them swept off the road.
+Whole settlements cut off in minutes.
+And above it all, the plants.
+The reason so much had been built in this narrow, dangerous place to begin with.
+Watch the corridor now.
+The Bode Koshi and the Trishuli, the two rivers.
+This whole region strings its power plants along because that's where the water and the flat land are.
+The flood ran straight down the middle of them.
+And here's the cruel logic of it.
+You put power plants where the water falls fastest, deep, narrow, steep gorges.
+But a deep, narrow, steep gorge is also the worst possible place to be when a flood comes because there is nowhere for the water to spread.
+It just rises and accelerates and takes everything with it.
+14 hydro power projects up and down the corridor damaged in a single afternoon.
+Around 700 megaww by some counts an eighth of the whole country's power knocked offline at once.
+One flood, one afternoon, a decade of building up and down the valley undone between lunch and dark.
+bridges gone.
+The 42 km border road, every meter of it gone.
+The river gauges that might have warned the valley below gone too.
+Torn off their mounts before they could send the signal.
+And Razuaged, the plant they fought 10 years to build, hit again, the second time in 13 months.
+They told us the power plants would make us modern.
+Then the river took the plants, the bridge, the road, and the people in one morning.
+It's easy from far away to say they shouldn't build here.
+But stand in one of the poorest countries on Earth, next to the biggest source of clean power it has, and tell the people in the dark not to reach for it.
+So stand back and look at what this really is.
+Not just a flood, not just a broken power plant.
+It's the whole bargain of this place laid bare.
+To get the power, you have to build in the path of the water.
+There is no version where you get one without risking the other.
+The gorge that makes the electricity is the same gorge that drowns it.
+And the risk is not going away.
+It's getting worse.
+Those glacial lakes up on the border are growing year by year as the ice that feeds these rivers melts faster.
+Every one of them is a flood waiting for a trigger.
+The plants strung along these valleys aren't unlucky.
+They're built inside a loaded gun, and everyone who built them knew it.
+So, what do you do?
+abandon the rivers in a country desperate for power or keep building in the path of the flood and keep rebuilding what it breaks.
+Nepal has chosen to build.
+It has little choice.
+These rivers are the country's greatest resource and its only cheap way out of the dark.
+So, the engineers are adapting.
+Higher walls at the headworks, stronger intakes, early warning sensors up in the mountains, watching the glacial lakes for the next one to burst, the same kind this last flood tore away.
+Nepal will rebuild Rasuagatti.
+It has before.
+The turbines will spin again.
+The power will flow.
+And for a while, the gorge will look tamed.
+But the water is still up there, cold and patient and rising.
+The water is still up there, cold, patient, rising.
+The mountain didn't lose this fight.
+It never does.
+It just let them build for a while in the narrow space between two floods.

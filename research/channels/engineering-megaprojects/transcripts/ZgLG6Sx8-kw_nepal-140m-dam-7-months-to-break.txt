@@ -1,0 +1,389 @@
+Video: How Nepal Built a $140M Dam That Took 10 Years to Build—and 7 Months to Break
+Video ID: ZgLG6Sx8-kw
+URL: https://www.youtube.com/watch?v=ZgLG6Sx8-kw
+Channel: Mega Engineering
+Length: 13:44
+Views (at fetch 2026-09-24): 351,987
+Word count (speech, excl. [tags]): 2041
+Words/min (words / video length): 148.6
+Source: NexLev get_bulk_video_transcripts (auto captions), fetched 2026-09-24
+======================================================================
+[0:00] The mountain [music] doesn't want you
+[0:01] here. Nepal spent 10 years drilling 4 km
+[0:04] through solid Himalaya to build this.
+[0:06] [music]
+[0:06] Three turbines, 111 MW, enough to light
+[0:10] a good slice of a country that used to
+[0:12] ration its own electricity. It took 9
+[0:14] years longer than planned, cost 36%
+[0:17] [music] more than budgeted, buried two
+[0:19] of the men who built it under a
+[0:20] landslide before it was even half
+[0:21] finished.
+[0:23] Then,
+[0:24] [music]
+[0:24] on 2024, it finally worked.
+[0:27] Here's the crazy part. Seven months
+[0:29] later, the same river that made this
+[0:31] place perfect for power came back and
+[0:33] took it apart in minutes.
+[0:35] This is the story of a plant built
+[0:37] inside a loaded gun and the engineers
+[0:40] who knew it the entire time.
+[0:43] The river that could power a nation
+[0:45] could also erase [music] it in an
+[0:46] afternoon.
+[0:48] High in the Himalayas, on the border
+[0:50] between Nepal and Tibet, the Bhote Koshi
+[0:52] river drops through one of the narrowest
+[0:54] [music] gorges in the range.
+[0:56] Steep, fast, loaded with glacial silt.
+[1:00] The kind of water that makes engineers
+[1:02] reach for a turbine and makes everyone
+[1:04] else reach for higher ground.
+[1:08] The river didn't [music] want anyone
+[1:09] here.
+[1:10] I'm standing where the valley narrows to
+[1:12] almost nothing. No flat ground, no room
+[1:15] to build anything without touching the
+[1:17] water.
+[1:18] This is exactly [music] why they came.
+[1:20] A river dropping this fast through
+[1:22] mountains this steep is pure energy.
+[1:25] Catch it and you can light [music] up
+[1:26] half a valley. Here's the crazy part.
+[1:29] The same steepness that makes this place
+[1:31] perfect for power also means there's
+[1:33] nowhere for a flood to go. When the
+[1:35] water rises here, it doesn't spread, it
+[1:37] accelerates. On 2015, [music]
+[1:40] that risk stopped being theoretical. A
+[1:43] 7.8 magnitude earthquake tore through
+[1:45] central Nepal. Landslides [music] came
+[1:47] down on the construction site. 250
+[1:50] workers were trapped. Two never made it
+[1:53] out.
+[1:54] They flew a child out by helicopter.
+[1:56] [music]
+[1:56] 24 people off a mountainside because the
+[1:59] roads were gone. The project had barely
+[2:01] [music] started.
+[2:03] 10 years of construction still lay ahead
+[2:05] through that earthquake,
+[2:06] through a fuel blockade that would
+[2:08] starve the site [music] of cement for
+[2:09] months,
+[2:11] through rock so unstable it had never
+[2:12] been tunneled through before. But how do
+[2:14] you [music] drill 4 km through a
+[2:16] mountain that's still moving? Feel this.
+[2:19] This isn't old rock. This is young
+[2:20] [music] rock,
+[2:22] the kind that doesn't sit still. The
+[2:24] Himalayas are still rising, a few
+[2:26] millimeters a year, but rising. And the
+[2:29] rock underneath this [music] valley is
+[2:30] migmatitic nice, quartzite schist,
+[2:33] layers pressed together by tectonic
+[2:35] force, not settled by time, cut through
+[2:39] with fault zones that can shift without
+[2:41] warning.
+[2:42] Here's the crazy part.
+[2:44] This rock doesn't just sit there and be
+[2:46] [music] hard. It fights back. Engineers
+[2:48] had to answer one question before they
+[2:50] could even start [music] drilling. What
+[2:51] happens when you push water through
+[2:53] cracked rock at high pressure? Not a
+[2:55] small leak, a mountain splitting itself
+[2:58] open from the inside, a phenomenon
+[3:00] called pH equals [music]
+[3:02] hydraulic fracturing.
+[3:04] Miss that calculation and the tunnel
+[3:06] doesn't [music] fail slowly. It fails
+[3:08] all at once underground with no way to
+[3:11] see it coming.
+[3:13] So they tested.
+[3:14] 10 sections along the proposed tunnel
+[3:16] route modeled against Norwegian
+[3:18] engineering standards for exactly this
+[3:20] failure mode.
+[3:21] The number they needed, a safety factor
+[3:24] above two. Double [music] the margin
+[3:27] required to call it safe.
+[3:29] Every single section passed.
+[3:32] That number sounds abstract [music]
+[3:34] until you remember what it protects.
+[3:37] This tunnel runs 4 km through rock
+[3:39] that's still deciding what shape it
+[3:41] wants to be.
+[3:43] But solving the geology on paper was the
+[3:45] easy part. The valley [music] itself was
+[3:47] the next problem.
+[3:49] Barely a road, a single track cut into
+[3:52] the cliff side, 150 km from Kathmandu,
+[3:55] closed by the monsoon every single year.
+[4:00] Every ton of equipment, every bag
+[4:02] [music] of cement had to survive that
+[4:04] road before it could touch the mountain.
+[4:08] Now watch what they had to do just to
+[4:10] reach the river itself. You don't stop a
+[4:12] river [music] like the Botekoshi. You
+[4:14] steer a piece of it. 400 m downstream of
+[4:17] the exact point where [music] two rivers
+[4:19] and two countries meet, engineers laid
+[4:22] out a diversion weir. Not a dam holding
+[4:25] back a lake, a low barrier just tall
+[4:28] enough to lift the water and push some
+[4:30] of it sideways into an intake while the
+[4:33] rest of the river [music] carries on
+[4:34] exactly like it always has.
+[4:37] But lifting the water was only step one.
+[4:39] The Botekoshi's Anglo [music] fit So,
+[4:42] before the water ever touches the
+[4:43] tunnel, it passes through three [music]
+[4:45] underground desanding ponds. Wide, slow
+[4:49] chambers built for one job. Let the
+[4:52] sediment [music] drop out before the
+[4:53] current can do any damage.
+[4:56] Building any of it meant working inside
+[4:58] a channel that was still running.
+[4:59] Standard practice for headworks like
+[5:01] this.
+[5:02] Wall off half the river at a time, push
+[5:05] the water to one side, work in the dry
+[5:07] [music] gap behind the barrier, then
+[5:09] move the river again and finish the
+[5:11] other half.
+[5:12] Here's the problem nobody mentions
+[5:14] [music] in the brochures.
+[5:16] The Botekoshi doesn't wait for
+[5:18] construction [music] schedules.
+[5:20] I've seen footage from a season when the
+[5:22] river simply took a new course through
+[5:23] the site overnight.
+[5:25] Flow measured near 5,000 [music] cubic
+[5:28] meters a second.
+[5:29] Work stopped, they rebuilt and kept
+[5:31] going.
+[5:33] Then came 2015. The earthquake that had
+[5:36] [music] already trapped 250 workers on
+[5:38] this site shook loose the slopes
+[5:40] directly above the headworks. [music]
+[5:42] Landslides buried access roads that had
+[5:44] just been cleared. For months afterward,
+[5:46] the only supplies reaching the valley
+[5:48] came up that [music] same single track,
+[5:50] when it was open at all.
+[5:53] The project's own leadership admitted
+[5:54] the obvious. [music]
+[5:56] The completion date they'd promised in
+[5:57] 2016
+[5:58] wasn't happening. It would take, [music]
+[6:00] uh, they said, at least another year and
+[6:02] a half. It would actually take nine
+[6:04] more.
+[6:06] The headworks held. Now, they had to get
+[6:08] that water 4 km through solid mountain.
+[6:12] 4 km 185 m. That's the exact length of
+[6:16] tunnel standing between the river and
+[6:18] the power it could generate. [music]
+[6:20] 6 m wide the whole way, bored through
+[6:23] rock that had already proven it doesn't
+[6:25] cooperate.
+[6:26] There was only one [music] way to do
+[6:27] this safely.
+[6:29] Meter by meter.
+[6:31] Drill a ring of holes into the rock
+[6:32] face, pack them with explosive, clear
+[6:35] the debris, lock the fresh walls in
+[6:37] place with steel arches and sprayed
+[6:39] shotcrete before moving 1 m
+[6:42] [music]
+[6:42] further.
+[6:44] Some days the crews advanced 10 m.
+[6:47] Some days the rock shifted and they lost
+[6:49] [music] a week rebuilding what had
+[6:50] already collapsed.
+[6:52] Stand at the tunnel face and you
+[6:54] understand something fast. The mountain
+[6:57] sets the schedule, not the contractor.
+[6:59] Watch why that mattered.
+[7:02] Every [music] meter of standing water in
+[7:03] that finished tunnel, under pressure
+[7:05] moving fast, becomes a hammer [music] if
+[7:08] the turbines shut down suddenly.
+[7:10] Engineers built a vertical shaft near
+[7:12] the tunnel's end specifically to absorb
+[7:14] that shock, [music] giving the surge
+[7:16] somewhere to rise instead of somewhere
+[7:18] to explode.
+[7:20] By 2018, the tunnel was finished. The
+[7:22] hardest single component of the entire
+[7:24] project, done.
+[7:26] But the water still needed [music]
+[7:28] somewhere to become electricity.
+[7:30] Underground, carved directly out of the
+[7:32] mountain, engineers excavated a cavern
+[7:35] 76 m long, 15 wide, 35 tall.
+[7:40] Big enough to hold three turbines and
+[7:42] the machinery to lift them into place
+[7:44] with the entire weight of the mountain
+[7:46] sitting on the ceiling above.
+[7:48] Into that cavern went three Francis
+[7:50] turbines, [music] vertical axis, 38.5
+[7:53] megawatts each.
+[7:55] Three synchronous generators rated at
+[7:57] 43.75 megavolt amperes.
+[8:00] Water dropping 168 [music] m from tunnel
+[8:03] to turbine. That fall is the entire
+[8:06] product. Everything else [music] is just
+[8:08] the machine that catches it.
+[8:10] A tailrace tunnel 659 [music]
+[8:13] m long carries the spent water back to
+[8:15] the river downstream.
+[8:17] A transmission line 10 km of double
+[8:19] circuit 132 kilovolt cable carries the
+[8:22] power [music] out. On paper, it was
+[8:24] finished.
+[8:25] In practice, the project still owed more
+[8:27] money than it had ever earned.
+[8:30] The earthquake didn't kill this project.
+[8:32] The blockade didn't kill it, either.
+[8:34] What nearly did was simpler and slower.
+[8:38] Money.
+[8:41] By 2020, 6 years into construction, the
+[8:44] company building Rasuwagadhi [music] was
+[8:46] posting a net loss every single quarter.
+[8:49] Zero revenue because there was no
+[8:51] electricity [music]
+[8:52] yet to sell against financing costs that
+[8:55] never stopped accruing.
+[8:57] Retained earnings had gone negative and
+[9:00] kept sinking.
+[9:01] The completion date promised for [music]
+[9:03] 2016 had already been pushed to 2020.
+[9:07] Then it slipped again to 2023.
+[9:10] Here's the number that mattered [music]
+[9:12] most. The currency itself worked against
+[9:15] them.
+[9:16] Over 10 years of construction, [music]
+[9:18] the Nepali rupee lost value against the
+[9:20] US dollar the project's loans were
+[9:23] measured in.
+[9:24] The original estimate, 13.68 billion
+[9:27] rupees, wasn't wrong [music] when it was
+[9:29] written in 2011. It was just measured in
+[9:32] a currency that wouldn't hold still for
+[9:34] a decade.
+[9:36] The company's answer was to keep raising
+[9:38] money [music] the only ways it had left,
+[9:40] loans from Nepal's employees provident
+[9:43] fund at 9.75%
+[9:45] interest, and in 2019, [music]
+[9:48] a public share offering, asking ordinary
+[9:51] citizens and even the project's own
+[9:53] workers to buy into [music] a plant that
+[9:55] still wasn't generating a single unit of
+[9:57] power.
+[9:59] Final cost at completion, [music] 18.69
+[10:01] billion rupees, 36% over the original
+[10:03] estimate. The debts absorbed, the shares
+[10:06] sold, they kept going.
+[10:07] December 23rd, 2024.
+[10:11] 10 years after ground [music] was
+[10:12] broken, engineers opened the intake
+[10:15] gates for a real test, not a drawing,
+[10:18] not a projection.
+[10:19] The river poured into the tunnel that
+[10:21] had taken 4 years [music] just to drill.
+[10:25] 4 km through the dark, 168 m [music]
+[10:29] down the shaft.
+[10:30] It hit the first turbine,
+[10:32] 52 MW on the very first [music] attempt.
+[10:35] Lower than full capacity only because
+[10:37] winter had thinned the river's flow.
+[10:40] Full output would have to wait for the
+[10:42] rains.
+[10:44] Weeks later, the transmission line
+[10:46] connected to the national grid through
+[10:48] Chilime A Trishuli.
+[10:52] For the first time,
+[10:54] the mountain wasn't just holding a
+[10:55] plant.
+[10:56] It was powering one.
+[10:59] Then it happened.
+[11:00] 7 months. That's how long the plant ran
+[11:03] before the mountain answered back.
+[11:05] On July 8th, 2025, a glacial lake far up
+[11:08] the Langde Khola, one of thousands
+[11:11] swelling as the ice above it melts, gave
+[11:14] way.
+[11:15] The water came down the same gorge the
+[11:17] tunnel had been drilled into, carrying
+[11:19] rock and debris, and it didn't stop at
+[11:21] the border.
+[11:23] It tore out the Nepal-China Friendship
+[11:25] Bridge. It kept going.
+[11:27] [music]
+[11:27] It hit the headworks directly. This is
+[11:29] the exact structure from part three,
+[11:32] the weir, the intake, the three
+[11:33] desanding ponds. The flood buried the
+[11:36] entire headworks under more than 2 m of
+[11:38] mud and boulders. Downstream, the
+[11:40] tailrace flooded, too. The turbine floor
+[11:42] itself went underwater. The intake
+[11:44] choked. Generation stopped completely.
+[11:48] Here's the crazy part. To fix it,
+[11:50] engineers reached for the only tool that
+[11:52] [music] had ever worked on this river.
+[11:55] They diverted it again.
+[11:58] The exact [music] same method used to
+[11:59] build these headworks back in 2014. Wall
+[12:02] off the channel, work [music] in the dry
+[12:04] gap. Now used to dig the plant back out
+[12:07] of its own wreckage.
+[12:08] By December 2015, one of three turbines
+[12:10] was running again. 37 MW through a
+[12:12] temporary river diversion while the real
+[12:14] headworks were rebuilt underneath it.
+[12:16] The other two [music] stayed dark,
+[12:18] expected back within a month.
+[12:20] Full reconstruction, not the patch, the
+[12:23] real fix, was targeted for [music]
+[12:24] completion before the next monsoon.
+[12:28] Not a triumph, not a failure.
+[12:31] A plant half alive [music] in a gorge
+[12:33] that had already proven it doesn't
+[12:35] forgive mistakes
+[12:37] or good [music] engineering, either.
+[12:39] The river that could power a nation
+[12:41] could also erase it in an afternoon.
+[12:44] It has now done both.
+[12:46] Two workers who [music] never made it
+[12:48] out in 2015.
+[12:50] 24 people flown off this mountain by
+[12:52] helicopter.
+[12:54] A plant that [music] took 10 years and
+[12:56] 36% more money than planned just to
+[12:59] reach the moment [music] it could
+[13:00] finally generate power for seven
+[13:02] straight months.
+[13:04] The mountain didn't lose this fight. It
+[13:07] never does.
+[13:09] It just let them build for a while.
+[13:12] As of this video, the [music] story
+[13:14] isn't finished. In 2026, the same valley
+[13:17] was struck by flooding again, larger
+[13:20] than the [music] first, and Rasuwagadhi
+[13:22] has been offline since.
+[13:24] Whether Nepal rebuilds a third time
+[13:26] isn't [music] an engineering question.
+[13:29] It's a question about how badly a
+[13:30] country needs the light this river can
+[13:33] give it.
+[13:35] If you want to understand why engineers
+[13:37] keep coming back to rivers like this
+[13:39] one, subscribe. The next build is
+[13:41] already underway.

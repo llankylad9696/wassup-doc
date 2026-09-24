@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-09-24T18:36:24.898Z",
-  "current_revision_sha": "9a3d4ad3e8de5de2a5090d15f8fb11acdf7b2fe7",
+  "updated_at": "2026-09-24T20:25:04.336Z",
+  "current_revision_sha": "96767c12a26b0dcc08363c461dafcec42e7ebc4f",
   "continuity_contract_version": 2,
   "model": {
     "id": "gpt-6-astra",
@@ -1840,12 +1840,13 @@
       "decision_id": "OPUS-W24B-TREATMENT-POLISH",
       "objective": "treatment polish after director pixel review (seam, cover-fit, overlaps, globe aim, 3D reveal/callouts, ghosts, real-photo parallax)",
       "owner": "gpt-6-luna xhigh via codex",
-      "status": "active",
+      "status": "integrated",
       "exact_head": "2da5821ccde90495a0ab22f6f4e054d10471cc64",
       "network": "none",
       "order_file": "plan/orders/W24/W24-B.md",
       "report_file": "plan/orders/W24/W24-B.report.md",
-      "integration_owner": "claude-opus-5-5 director"
+      "integration_owner": "claude-opus-5-5 director",
+      "integrated_commit": "85ef4ce"
     },
     {
       "owner": "gpt-6-luna xhigh via codex",
@@ -1854,11 +1855,12 @@
       "id": "W34-SOT",
       "decision_id": "OPUS-W34-SOT",
       "objective": "original-audio (SOT) moments + per-channel YouTube/archive excerpt lane + yt-dlp self-update + old-footage restoration (phase A)",
-      "status": "active",
+      "status": "integrated-phase-a",
       "authority_record": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260924_W34_6727e4e.json",
       "network": "read-only per amendment",
       "order_file": "plan/orders/W34/W34-SOT.md",
-      "report_file": "plan/orders/W34/W34-SOT.report.md"
+      "report_file": "plan/orders/W34/W34-SOT.report.md",
+      "integrated_commit": "96767c1"
     },
     {
       "owner": "gpt-6-luna xhigh via codex",
@@ -1867,10 +1869,11 @@
       "id": "W35-GROWTH",
       "decision_id": "OPUS-W35-GROWTH",
       "objective": "retention feedback loop, thumbnail A/B sets, stingers & risers",
-      "status": "queued",
+      "status": "integrated",
       "network": "none",
       "order_file": "plan/orders/W35/W35-GROWTH.md",
-      "report_file": "plan/orders/W35/W35-GROWTH.report.md"
+      "report_file": "plan/orders/W35/W35-GROWTH.report.md",
+      "integrated_commit": "96767c1"
     },
     {
       "owner": "gpt-6-luna xhigh via codex",
@@ -1879,20 +1882,21 @@
       "id": "W36-FIT",
       "decision_id": "OPUS-W36-GENRE-FIT",
       "objective": "read-only genre-fit audit of grocery-tuned global values",
-      "status": "active",
+      "status": "integrated",
       "network": "none",
       "order_file": "plan/orders/W36/W36-FIT.md",
-      "report_file": "plan/orders/W36/W36-FIT.report.md"
+      "report_file": "plan/orders/W36/W36-FIT.report.md",
+      "integrated_commit": "459b856"
     },
     {
       "owner": "gpt-6-luna xhigh via codex",
-      "exact_head": "b807c83a8a0aa3a5b580c29322f45de16aa01ab9",
+      "exact_head": "96767c12a26b0dcc08363c461dafcec42e7ebc4f",
       "integration_owner": "claude-opus-5-5 director",
       "network": "none",
       "id": "W37-ADAPT",
       "decision_id": "OPUS-W37-ADAPTIVE-CONTRACT",
       "objective": "one adaptive production contract: pacing/transitions/variety/audio/VO/text/hook per channel+niche+audience+project, enforced",
-      "status": "queued-after W32-R1, W35-GROWTH, W24-B, W36-FIT",
+      "status": "active",
       "order_file": "plan/orders/W37/W37-ADAPT.md",
       "report_file": "plan/orders/W37/W37-ADAPT.report.md"
     },
@@ -1913,11 +1917,24 @@
       "decision_id": "OPUS-W38-WEAKNESS-AUDIT",
       "objective": "read-only whole-system weakness audit through a professional editor lens",
       "owner": "gpt-6-luna xhigh via codex",
-      "status": "active",
+      "status": "integrated",
       "exact_head": "9a3d4ad3e8de5de2a5090d15f8fb11acdf7b2fe7",
       "network": "none",
       "order_file": "plan/orders/W38/W38-AUDIT.md",
       "report_file": "plan/orders/W38/W38-AUDIT.report.md",
+      "integration_owner": "claude-opus-5-5 director",
+      "integrated_commit": "8b370a6"
+    },
+    {
+      "id": "W42-COMP",
+      "decision_id": "OPUS-W42-COMPETITOR-ANALYSIS",
+      "objective": "offline competitor structure analysis + Video 1 brief for channel engineering-megaprojects",
+      "owner": "gpt-6-luna xhigh via codex (Fast)",
+      "status": "active",
+      "exact_head": "96767c12a26b0dcc08363c461dafcec42e7ebc4f",
+      "network": "none",
+      "order_file": "plan/orders/W42/W42-COMP.md",
+      "report_file": "plan/orders/W42/W42-COMP.report.md",
       "integration_owner": "claude-opus-5-5 director"
     }
   ],
@@ -3347,10 +3364,10 @@
     }
   ],
   "next_action": {
-    "work_order_id": "W24-B+W32-R1+W33-ARCH",
-    "action": "Active: W24-B (treatment polish), W32-R1 (first S01-S30 fixture run), W33-ARCH (archives). Director reviews and integrates each.",
+    "work_order_id": "W37-ADAPT+W42-COMP",
+    "action": "Active: W37-ADAPT (adaptive contract), W42-COMP (competitor analysis). Next: channel identity + Video 1 (Hoover Dam) research/script lanes; W38-CRAFT after W37.",
     "authority": "opus-fallback director",
-    "exact_head": "9a3d4ad3e8de5de2a5090d15f8fb11acdf7b2fe7",
+    "exact_head": "96767c12a26b0dcc08363c461dafcec42e7ebc4f",
     "forbidden_actions": [
       "EP002 state mutation",
       "production launch",
