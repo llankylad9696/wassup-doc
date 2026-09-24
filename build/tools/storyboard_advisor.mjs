@@ -23,10 +23,7 @@
 //                       §10 — "rotate widely, never lean on 2-3 favorites"), suggest an
 //                       under-used alternative that fits the beat's content per the visual
 //                       decision tree (§2 PASS A).
-//   3. PACING FIT     — the style profile's pacing.cutsPerMinute / brollSegmentMax target: hook
-//                       sections (first ~30s, PRODUCTION_MASTER §4 HOOK RULES) want MORE visual
-//                       beats; explanatory/calm sections can justifiably hold ONE visual for
-//                       longer (ties directly into storyboard.mjs's new pacingRationale check).
+//   3. PACING FIT     - the resolved adaptive contract supplies section cut, shot and reading targets.
 //   4. ZONE FEASIBILITY — flags if the suggested card type would collide in TIME with another
 //                       card/beat already planned in the same window, per the §5 zone rules
 //                       (same-track/zone concurrency is a structural collision regardless of
@@ -40,6 +37,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
+import {loadCreativeContract} from "./lib/creative_director.mjs";
+import {buildSectionBoundaries, sectionNameFor} from "./lib/section_boundaries.mjs";
 verifyGateIntegrity("storyboard_advisor.mjs");
 
 const ROOT = process.cwd();
@@ -63,25 +62,23 @@ if (doc.styleProfile) {
   const profPath = path.join(ROOT, "build", "style_profiles", `${doc.styleProfile}.json`);
   if (fs.existsSync(profPath)) prof = JSON.parse(fs.readFileSync(profPath, "utf8"));
 }
+const adaptiveContract = loadCreativeContract(ROOT).adaptiveContract;
 // mirrors FLOOR.thCeiling in audit_layout.mjs (PRODUCTION_MASTER §4), including its channel-level
 // override file, so this advisor's guidance doesn't silently drift from the actual enforced
 // ceiling when build/audit_rules.json overrides it. (Episode-level audit_rules.json is skipped
 // here -- this advisor runs pre-chapter-slice, before an episode chapters dir necessarily exists.)
 let THCEILING = 0.40;
-let HOOK_WINDOW_SEC = 30; // PRODUCTION_MASTER §4 HOOK RULES default — strictest zone of the video
 const channelAuditRules = path.join(ROOT, "build", "audit_rules.json");
 if (fs.existsSync(channelAuditRules)) {
   try {
     const o = JSON.parse(fs.readFileSync(channelAuditRules, "utf8"));
     if (typeof o.thCeiling === "number") THCEILING = o.thCeiling;
-    if (typeof o.hookWindowSec === "number" && o.hookWindowSec > 0) HOOK_WINDOW_SEC = o.hookWindowSec;
+    // A legacy audit_rules hook window cannot replace the hash-bound adaptive contract.
   } catch {}
 }
-// A channel whose hook rule isn't 30s (a 15s short, a 60s long-form open) can say so in its style
-// profile's pacing block or build/audit_rules.json instead of needing this file edited; the
-// profile wins because it is the more specific of the two. Advisory output only — no gate reads
-// this value, so an absent/invalid override just leaves the documented §4 default in place.
-if (typeof prof?.pacing?.hookWindowSec === "number" && prof.pacing.hookWindowSec > 0) HOOK_WINDOW_SEC = prof.pacing.hookWindowSec;
+// Timing advice uses the channel contract and does not create a separate hook or WPM default.
+const CONTRACT_DURATION = Number(doc.durationSec) > 0 ? Number(doc.durationSec) : Math.max(1, beats.reduce((sum, beat) => sum + ((beat.cue || "").trim().split(/\s+/).filter(Boolean).length * 60 / adaptiveContract.values.sections.body.text.readingSpeedWpm), 0));
+const sectionBoundaries = buildSectionBoundaries({ durationSec: CONTRACT_DURATION, beats });
 
 // CARD CATALOG (PRODUCTION_MASTER §10) — used to flag over-leaned-on types and suggest variety.
 const CATALOG = [
@@ -97,11 +94,11 @@ const CATALOG = [
 // Beats don't carry a hard duration field in the schema (estStart is the only anchor + optional
 // holdSec) — approximate each beat's span from its own cue word count at a conservative reading
 // pace (matches storyboard.mjs's own reasoning: word-anchored, not a fabricated ML estimate).
-const WORDS_PER_SEC = 2.3; // ~140wpm, matches PRODUCTION_MASTER §4 readingCPS-adjacent pacing
-function estimateBeatDur(b) {
+function estimateBeatDur(b, sectionName = "body") {
   if (typeof b.holdSec === "number") return b.holdSec;
   const words = (b.cue || "").trim().split(/\s+/).filter(Boolean).length;
-  return Math.max(1.5, words / WORDS_PER_SEC);
+  const wpm = adaptiveContract.values.sections[sectionName]?.text.readingSpeedWpm || adaptiveContract.values.sections.body.text.readingSpeedWpm;
+  return Math.max(1.5, words * 60 / wpm);
 }
 function isBareTH(b) {
   // A beat with no assigned visual type, or explicitly marked talking-head, contributes to
@@ -239,9 +236,11 @@ console.log(`\n━━━ STORYBOARD ADVISOR (advisory only — does not write dr
 console.log(`draft: ${path.relative(ROOT, draftPath)}  beats: ${beats.length}  profile: ${doc.styleProfile || "(none)"}\n`);
 
 beats.forEach((b, i) => {
-  const dur = estimateBeatDur(b);
+  const sectionName = sectionNameFor(b, Number(b.estStart ?? elapsed) || (CONTRACT_DURATION * i / Math.max(1, beats.length)), sectionBoundaries) || "body";
+  const sectionContract = adaptiveContract.values.sections[sectionName];
+  const dur = estimateBeatDur(b, sectionName);
   const start = elapsed, end = elapsed + dur;
-  const inHook = start < HOOK_WINDOW_SEC;
+  const inHook = sectionName === "coldOpen" || sectionName === "hook";
   const bareTH = isBareTH(b);
   if (bareTH) bareTHSoFar += dur;
   elapsed = end;
@@ -267,15 +266,10 @@ beats.forEach((b, i) => {
   }
 
   // 3. PACING FIT
-  if (prof?.pacing) {
-    const segMax = prof.pacing.brollSegmentMax;
-    const noSegments = !b.segments || !b.segments.length;
-    if (inHook && noSegments && dur > 4) {
-      suggestions.push(`PACING FIT: this beat is inside the hook window (t<${HOOK_WINDOW_SEC}s) and has no segments for an estimated ${dur.toFixed(1)}s span — HOOK RULES (§4) want more visual beats here; consider beat.segments to break this into multiple visual moments, or confirm a single held visual is deliberate.`);
-    } else if (!inHook && typeof segMax === "number" && noSegments && dur > segMax) {
-      suggestions.push(`PACING FIT: no segments and an estimated ${dur.toFixed(1)}s span exceeds profile "${doc.styleProfile}"'s brollSegmentMax (${segMax}s) — this is fine for a calm/explanatory beat IF media.pacingRationale is recorded (storyboard.mjs now hard-checks this); otherwise consider segmenting.`);
-    }
-  }
+  const noSegments = !b.segments || !b.segments.length;
+  const pace = sectionContract.visual;
+  if (noSegments && dur > pace.maxShotSec) suggestions.push(`PACING FIT (${sectionName}): estimated visual span ${dur.toFixed(1)}s exceeds this section's ${pace.maxShotSec}s shot ceiling; consider multiple visually distinct moments, or record why one hold serves the beat.`);
+  else if (inHook && noSegments && dur > pace.minShotSec * 1.5) suggestions.push(`PACING FIT (${sectionName}): the section contract targets ${pace.cutsPerMinute[0]}–${pace.cutsPerMinute[1]} cuts/min and ${pace.minShotSec}–${pace.maxShotSec}s shots; consider a deliberate hook visual change if it advances the first payoff.`);
 
   // 4. ZONE FEASIBILITY (cheap heuristic — real geometric check is audit_layout.mjs post-render)
   const collides = windows.find(w => start < w.end && w.start < end);

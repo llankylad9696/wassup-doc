@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { resolveDomainStrategy } from "./domain_strategy.mjs";
+import { resolveAdaptiveContract, chooseAdaptiveTransition } from "./adaptive_contract.mjs";
 
 const json = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 const sha256File = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -238,10 +239,17 @@ export function resolveCreativeContract(root = process.cwd(), options = {}) {
   const excerptPolicyFile = path.join(root, "build", "config", "credited_excerpt_policy.json");
   const excerptPolicy = fs.existsSync(excerptPolicyFile) ? json(excerptPolicyFile) : null;
   const presenter = resolvePresenter(channelProfile, presenterPolicy.policy);
+  const adaptiveContract = resolveAdaptiveContract({
+    root,
+    channelProfile,
+    profileEntries: entries,
+    projectOverrides: options.projectOverrides || null,
+    editDna: options.editDna || null,
+  });
 
-  const patternInterruptEverySec = weightedScalar(entries, (p) => p.retention?.patternInterruptEverySec);
+  const sectionInterrupts = Object.fromEntries(Object.entries(adaptiveContract.values.sections).map(([name, row]) => [name, row.visual.patternInterruptIntervalSec]));
   const contract = {
-    version: 2,
+    version: 3,
     kind: "resolved-creative-contract",
     channel: {
       primaryNiche: channelProfile.primary_niche || null,
@@ -251,6 +259,7 @@ export function resolveCreativeContract(root = process.cwd(), options = {}) {
       audience: channelProfile.audience || null,
       editorial: channelProfile.editorial || null,
     },
+    adaptiveContract,
     formatOverlay: domain.formatOverlay ? {
       id: domain.formatOverlayId,
       durationSec: domain.formatOverlay.durationSec || null,
@@ -268,25 +277,32 @@ export function resolveCreativeContract(root = process.cwd(), options = {}) {
       }])),
     },
     pacing: {
-      cutsPerMinute: weightedRange(entries, (p) => p.pacing?.cutsPerMinute),
+      cutsPerMinute: adaptiveContract.values.sections.body.visual.cutsPerMinute,
+      sectionContracts: Object.fromEntries(Object.entries(adaptiveContract.values.sections).map(([name, row]) => [name, row.visual])),
+      sourceOfLimits: "adaptiveContract.values.sections.*.visual",
       takeoverHoldMaxSec: weightedScalar(entries, (p) => p.pacing?.takeoverHoldMax),
       brollSegmentMaxSec: weightedScalar(entries, (p) => p.pacing?.brollSegmentMax),
       dominantGuidance: dominant.profile.pacing?.breathingRoom || dominant.profile.pacing?.tension || null,
     },
     hook: {
-      coldOpenMaxSec: weightedScalar(entries, (p) => p.hook?.coldOpenMaxSec),
-      firstPayoffMaxSec: weightedScalar(entries, (p) => p.hook?.firstPayoffMaxSec),
-      device: dominant.profile.hook?.device || null,
+      coldOpenMaxSec: adaptiveContract.values.sections.coldOpen.hook.coldOpenMaxSec,
+      firstPayoffMaxSec: adaptiveContract.values.sections.hook.hook.firstPayoffMaxSec,
+      allowedDevices: adaptiveContract.values.sections.hook.hook.allowedDevices,
+      allowSotColdOpen: adaptiveContract.values.sections.coldOpen.hook.allowSotColdOpen,
+      sectionContracts: Object.fromEntries(Object.entries(adaptiveContract.values.sections).map(([name, row]) => [name, row.hook])),
+      device: adaptiveContract.values.sections.hook.hook.allowedDevices[0] || null,
       mustDeclare: narrativePolicy.policy.hook?.mustDeclare || [],
       forbidden: narrativePolicy.policy.hook?.forbid || [],
       rule: narrativePolicy.policy.hook?.rule || null,
     },
     retention: {
-      patternInterruptEverySec,
+      patternInterruptEverySec: sectionInterrupts.body,
+      sectionPatternInterruptEverySec: sectionInterrupts,
       openLoops: dominant.profile.retention?.openLoops || null,
       midRollReHook: dominant.profile.retention?.midRollReHook || null,
       outro: dominant.profile.retention?.outro || null,
-      chapterRestartEverySec: defaults.retention?.chapterRestartEverySec || null,
+      chapterRestartEverySec: adaptiveContract.values.sections.body.retention.chapterRestartEverySec,
+      sectionContracts: Object.fromEntries(Object.entries(adaptiveContract.values.sections).map(([name, row]) => [name, row.retention])),
       rule: defaults.retention?.rule || null,
       narrative: {
         openLoops: narrativePolicy.policy.openLoops || {},
@@ -297,20 +313,27 @@ export function resolveCreativeContract(root = process.cwd(), options = {}) {
       },
     },
     transitions: {
-      default: transitionPolicy.policy.default || defaults.transitions?.default || "hard-cut",
+      default: chooseAdaptiveTransition(adaptiveContract, "body", transitionPolicy.policy.default || defaults.transitions?.default || "hard-cut"),
       profileGuidance: dominant.profile.motionGrammar?.rules?.transitions || null,
       rule: defaults.transitions?.rule || null,
       families: transitionPolicy.policy.families || {},
-      ceilings: transitionPolicy.policy.ceilings || {},
+      ceilings: {
+        accentTransitionsPerMinute: Math.max(...Object.values(adaptiveContract.values.sections).map(row => row.transitions.maxPerMinute)),
+        hardCutShareFloorNormal: Math.min(...Object.values(adaptiveContract.values.sections).map(row => row.transitions.hardCutShareMin)),
+        sectionLimits: Object.fromEntries(Object.entries(adaptiveContract.values.sections).map(([name, row]) => [name, row.transitions])),
+        sourceOfLimits: "adaptiveContract.values.sections.*.transitions",
+      },
       hardRules: transitionPolicy.policy.hardRules || [],
       profileOverride: transitionPolicy.policy.profileOverride || null,
+      sectionContracts: adaptiveContract.values.sections,
+      sourceOfLimits: "adaptiveContract.values.sections.*.transitions",
     },
     motion: {
       allowedTreatments: uniq(entries.flatMap((item) => item.profile.motionGrammar?.treatments || [])),
       dominantRules: dominant.profile.motionGrammar?.rules || {},
     },
     foley: {
-      densityPerMinute: weightedRange(entries, (p) => p.sfx?.densityPerMinute, defaults.foley?.defaultDensityPerMinute || null),
+      densityPerMinute: adaptiveContract.values.sections.body.audio.sfxDensityPerMinute,
       character: dominant.profile.sfx?.character || null,
       avoid: uniq(entries.flatMap((item) => item.profile.sfx?.avoid || [])),
       rule: defaults.foley?.rule || null,
@@ -318,6 +341,8 @@ export function resolveCreativeContract(root = process.cwd(), options = {}) {
       ceilings: audioPolicy.policy.ceilings || {},
       ducking: audioPolicy.policy.ducking || {},
       hardRules: audioPolicy.policy.hardRules || [],
+      sectionContracts: Object.fromEntries(Object.entries(adaptiveContract.values.sections).map(([name, row]) => [name, row.audio])),
+      sourceOfLimits: "adaptiveContract.values.sections.*.audio",
     },
     presenter,
     cta: {
@@ -370,5 +395,38 @@ export function writeCreativeContract(root = process.cwd(), outFile = path.join(
   const contract = resolveCreativeContract(root, options);
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, `${JSON.stringify(contract, null, 2)}\n`);
+  return contract;
+}
+
+export function loadCreativeContract(root = process.cwd(), { resolveIfMissing = true } = {}) {
+  const file = path.join(root, "build", "creative_contract.json");
+  if (!fs.existsSync(file)) {
+    if (!resolveIfMissing) throw new Error("creative-director: persisted build/creative_contract.json is required");
+    return resolveCreativeContract(root);
+  }
+  const contract = json(file);
+  if (Number(contract.version) < 3 || !contract.adaptiveContract?.contractSha256) {
+    throw new Error("creative-director: persisted contract predates the adaptive production contract; rerun briefing to bind current policy");
+  }
+  const outer = { ...contract };
+  delete outer.contractSha256;
+  if (crypto.createHash("sha256").update(JSON.stringify(outer)).digest("hex") !== contract.contractSha256) {
+    throw new Error("creative-director: persisted creative contract hash mismatch");
+  }
+  const adaptive = { ...contract.adaptiveContract };
+  delete adaptive.contractSha256;
+  if (crypto.createHash("sha256").update(JSON.stringify(adaptive)).digest("hex") !== contract.adaptiveContract.contractSha256) {
+    throw new Error("creative-director: persisted adaptive contract hash mismatch");
+  }
+  for (const [relative, expected] of Object.entries(contract.adaptiveContract.policyHashes || {})) {
+    const source = path.resolve(root, relative);
+    if (!fs.existsSync(source) || sha256File(source) !== expected) {
+      throw new Error(`creative-director: adaptive policy input changed after contract lock (${relative}); rerun briefing`);
+    }
+  }
+  const profile = path.join(root, "build", "intelligence", "channel_profile.json");
+  if (contract.provenance?.channelProfile?.sha256 && fs.existsSync(profile) && sha256File(profile) !== contract.provenance.channelProfile.sha256) {
+    throw new Error("creative-director: channel profile changed after contract lock; rerun briefing");
+  }
   return contract;
 }

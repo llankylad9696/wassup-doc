@@ -7,6 +7,8 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { loadPersistedAdaptiveContract } from "./adaptive_contract.mjs";
+import { buildSectionBoundaries, sectionNameFor } from "./section_boundaries.mjs";
 import { DEFAULT_CUE_RULES, normalizeCues, deriveDefaultCues, deriveSemanticCues, CUE_KINDS, transitionCueRule, alignPeakCue, storyboardSfxTargets } from "./sfx_cues.mjs";
 
 export const DEFAULT_SFX_POLICY = Object.freeze({
@@ -195,7 +197,7 @@ function transitionCuesFor(beat, durationSec) {
   return rows;
 }
 
-function selectDensity(rows, { durationSec, minGapSec, maxPerMinute, eventPolicy = {}, sectionSoundPolicy = {} }) {
+function selectDensity(rows, { durationSec, minGapSec, maxPerMinute, eventPolicy = {}, sectionSoundPolicy = {}, adaptiveContract = null }) {
   const accepted = [];
   const ceilings = eventPolicy.ceilings || {};
   const sectionRules = sectionSoundPolicy.sfxRules || {};
@@ -206,16 +208,30 @@ function selectDensity(rows, { durationSec, minGapSec, maxPerMinute, eventPolicy
   const perBeatMax = Math.max(1, Number(ceilings.eventsPerBeatMax ?? 2));
   for (const row of rows.sort((a, b) => a.startSec - b.startSec || a.beatId.localeCompare(b.beatId) || a.kind.localeCompare(b.kind))) {
     if (accepted.some(prev => Math.abs(row.startSec - prev.startSec) < minGapSec)) continue;
+    const sectionAudio = adaptiveContract?.values?.sections?.[row.sectionName]?.audio;
+    const adaptiveGap = Number(sectionAudio?.sfxMinSpacingSec);
+    const densitySpacing = Number(sectionAudio?.sfxDensityPerMinute?.[1]) > 0 ? 60 / Number(sectionAudio.sfxDensityPerMinute[1]) : Number.POSITIVE_INFINITY;
+    const requiredSpacing = Math.max(Number.isFinite(adaptiveGap) ? adaptiveGap : 0, densitySpacing);
+    if (sectionAudio && requiredSpacing === Number.POSITIVE_INFINITY) continue;
+    if (requiredSpacing > 0 && accepted.some(prev => prev.sectionName === row.sectionName && Math.abs(row.startSec - prev.startSec) < requiredSpacing)) continue;
     if (accepted.some(prev => prev.kind === row.kind && Math.abs(row.startSec - prev.startSec) < sameCueGap)) continue;
     if (accepted.filter(prev => prev.beatId === row.beatId).length >= perBeatMax) continue;
     const rolling = accepted.filter(prev => row.startSec - prev.startSec < 60 && row.startSec >= prev.startSec).length;
     const rowLimit = Number(row.sectionArousal) >= Number(eventPolicy.editorialCues?.highEnergyArousalThreshold ?? 7) ? highEnergyTotal : defaultTotal;
     if (rolling >= Math.min(totalLimit, rowLimit)) continue;
+    const sectionRolling = accepted.filter(prev => prev.sectionName === row.sectionName && row.startSec - prev.startSec < 60 && row.startSec >= prev.startSec).length;
+    const sectionCap = Number(sectionAudio?.sfxDensityPerMinute?.[1]);
+    if (Number.isFinite(sectionCap) && (sectionCap <= 0 || sectionRolling >= Math.ceil(sectionCap))) continue;
     const rollingKind = window => accepted.filter(prev => prev.kind === row.kind && row.startSec - prev.startSec < window && row.startSec >= prev.startSec).length;
     const rollingImpacts = accepted.filter(prev => ["impact", "hit"].includes(prev.kind) && row.startSec - prev.startSec < 60 && row.startSec >= prev.startSec).length;
     if (["impact", "hit"].includes(row.kind) && rollingImpacts >= Number(ceilings.impactsPerMinuteMax ?? 1)) continue;
     const rollingFoley = accepted.filter(prev => FOLEY_KINDS.has(prev.kind) && row.startSec - prev.startSec < 60 && row.startSec >= prev.startSec).length;
     if (FOLEY_KINDS.has(row.kind) && rollingFoley >= Number(ceilings.foleyEventsPerMinuteDefault ?? 3)) continue;
+    const kindDensityCap = row.kind === "riser" ? Number(sectionAudio?.riserDensityPerMinute) : row.kind === "whoosh" ? Number(sectionAudio?.whooshDensityPerMinute) : row.kind === "stinger" ? Number(sectionAudio?.stingerDensityPerMinute) : NaN;
+    if (Number.isFinite(kindDensityCap)) {
+      if (kindDensityCap <= 0 || accepted.some(prev => prev.kind === row.kind && prev.sectionName === row.sectionName && row.startSec - prev.startSec < 60 / kindDensityCap)) continue;
+      if (rollingKind(60) >= Math.ceil(kindDensityCap)) continue;
+    }
     if (row.kind === "riser" && rollingKind(300) >= Number(ceilings.risersPerFiveMinutesMax ?? 2)) continue;
     if (row.kind === "whoosh" && rollingKind(60) >= Number(ceilings.whooshesPerMinuteMax ?? 2)) continue;
     const factor = Number(row.sectionDensityFactor);
@@ -246,7 +262,7 @@ function sectionFor({ atSec, beat, sectionEmotionPlan, sectionSoundPolicy }) {
 
 function sotDirective(beat) { return beat?.mixDirective || beat?.sotMixDirective || beat?.sot?.mixDirective || null; }
 
-function sotBoundaries(rows, policy = {}) {
+function sotBoundaries(rows, policy = {}, adaptiveContract = null, boundaries = null) {
   const editorial = policy.editorialCues || {};
   let priorEnd = 0;
   return rows.flatMap((beat, index) => {
@@ -254,9 +270,11 @@ function sotBoundaries(rows, policy = {}) {
     const timing = beatTiming(beat, index, priorEnd); priorEnd = timing.end;
     if (kind !== "sot" && !beat.sotId && !beat.sot?.sotId) return [];
     const directive = sotDirective(beat), gap = directive?.narrationGap || {};
-    const leadInMs = Math.max(0, Number(gap.leadInMs ?? editorial.sotLeadInMs ?? 150));
-    const leadOutMs = Math.max(0, Number(gap.leadOutMs ?? editorial.sotLeadOutMs ?? 250));
-    return [{ sotId: text(directive?.sotId || beat.sotId || beat.sot?.sotId) || timing.id, startSec: round(Math.max(0, timing.start - leadInMs / 1000)), endSec: round(timing.end + leadOutMs / 1000), voiceStartSec: timing.start, voiceEndSec: timing.end, leadInMs, leadOutMs, duckMusicDb: Number(directive?.duckMusicDb ?? -18), ambienceDb: Number.isFinite(Number(directive?.ambienceDb)) ? Number(directive.ambienceDb) : null }];
+    const sectionName = sectionNameFor(beat, timing.start, boundaries) || "body";
+    const audio = adaptiveContract?.values?.sections?.[sectionName]?.audio;
+    const leadInMs = Math.max(0, Number(gap.leadInMs ?? audio?.sotLeadInMs ?? editorial.sotLeadInMs ?? 150));
+    const leadOutMs = Math.max(0, Number(gap.leadOutMs ?? audio?.sotLeadOutMs ?? editorial.sotLeadOutMs ?? 250));
+    return [{ sotId: text(directive?.sotId || beat.sotId || beat.sot?.sotId) || timing.id, sectionName, startSec: round(Math.max(0, timing.start - leadInMs / 1000)), endSec: round(timing.end + leadOutMs / 1000), voiceStartSec: timing.start, voiceEndSec: timing.end, leadInMs, leadOutMs, duckMusicDb: Number(directive?.duckMusicDb ?? -Math.max(8, Number(audio?.voDominanceMarginDb || 0))), ambienceDb: Number.isFinite(Number(directive?.ambienceDb)) ? Number(directive.ambienceDb) : null }];
   });
 }
 
@@ -324,7 +342,7 @@ function generatedRow(cue, beat, query, duckDb) {
 }
 
 /** Build a validator-compatible deterministic S20 plan from beat-relative cues. */
-export function autoPlaceSfx({ episode = "", beats = [], cuesByBeat = null, renderOutputs = null, transcript = null, narration = null, look = {}, library = null, ownedLibrary = null, root = process.cwd(), durationSec = null, sectionEmotionPlan = null, sectionSoundPolicy = null, audioEventPolicy = null, ...options } = {}) {
+export function autoPlaceSfx({ episode = "", beats = [], cuesByBeat = null, renderOutputs = null, transcript = null, narration = null, look = {}, library = null, ownedLibrary = null, root = process.cwd(), durationSec = null, sectionEmotionPlan = null, sectionSoundPolicy = null, audioEventPolicy = null, adaptiveContract = null, ...options } = {}) {
   const rows = Array.isArray(beats) ? beats : [];
   const resolvedLibrary = library || ownedLibrary || (() => { try { return JSON.parse(fs.readFileSync(path.join(root, "production", "OWNED_SFX_LIBRARY.json"), "utf8")); } catch { return null; } })();
   const soundPolicy = sectionSoundPolicy || {}, eventPolicy = audioEventPolicy || {}, ceilings = eventPolicy.ceilings || {}, quietRules = soundPolicy.sfxRules || {};
@@ -334,6 +352,9 @@ export function autoPlaceSfx({ episode = "", beats = [], cuesByBeat = null, rend
   const densityOptions = { ...options, maxPerMinute: configuredMax };
   if (!sfxEnabled) return { schemaVersion: 3, episode: text(episode).toUpperCase(), durationSec: round(durationOf(rows, durationSec)), policy: { minGapSec: Number(options.minGapSec ?? DEFAULT_SFX_POLICY.minGapSec), maxPerMinute: maxPerMinuteFrom(look, densityOptions), narrationStressSec: Number(options.narrationStressSec ?? DEFAULT_SFX_POLICY.narrationStressSec), narrationShiftSec: Number(options.narrationShiftSec ?? DEFAULT_SFX_POLICY.narrationShiftSec) }, cues: [], dropped: [], disabled: true };
   const total = durationOf(rows, durationSec), policy = { ...DEFAULT_SFX_POLICY, ...options }, intervals = intervalsFor(readTranscript(transcript || narration, root, episode), policy), candidates = [];
+  const contract = adaptiveContract || loadPersistedAdaptiveContract(root);
+  const sectionRows = Array.isArray(sectionEmotionPlan) ? sectionEmotionPlan : sectionEmotionPlan?.sections || [];
+  const boundaries = total > 0 ? buildSectionBoundaries({ durationSec: total, sections: sectionRows, beats: rows }) : null;
   let priorEnd = 0;
   rows.forEach((beat, index) => {
     const timing = beatTiming(beat, index, priorEnd); priorEnd = timing.end;
@@ -355,7 +376,7 @@ export function autoPlaceSfx({ episode = "", beats = [], cuesByBeat = null, rend
       const shifted = shiftFromNarration(timing.start + cue.atSec, intervals, policy);
       if (shifted.dropped) continue;
       const metrics = sectionFor({ atSec: shifted.atSec, beat, sectionEmotionPlan, sectionSoundPolicy: soundPolicy });
-      candidates.push({ cue, kind: cue.kind, beat: { ...beat, id: timing.id }, beatId: timing.id, startSec: shifted.atSec, shiftReason: shifted.reason, sectionRole: metrics.role, sectionDensityFactor: metrics.factor, sectionArousal: metrics.arousal });
+      candidates.push({ cue, kind: cue.kind, beat: { ...beat, id: timing.id }, beatId: timing.id, startSec: shifted.atSec, shiftReason: shifted.reason, sectionName: sectionNameFor(beat, shifted.atSec, boundaries) || "body", sectionRole: metrics.role, sectionDensityFactor: metrics.factor, sectionArousal: metrics.arousal });
     }
 
     const targets = storyboardSfxTargets({ beat, durationSec: timing.duration, existingCues: normalizedAll, editorialPolicy: eventPolicy.editorialCues || {} });
@@ -363,7 +384,9 @@ export function autoPlaceSfx({ episode = "", beats = [], cuesByBeat = null, rend
       const isSot = target.event === "sot-lead-in", isChapter = target.event === "chapter-turn";
       if (quiet || section.factor <= Number(quietRules.quietDensityMax ?? 0.08)) continue;
       const directive = isSot ? sotDirective(beat) : null, gap = directive?.narrationGap || {};
-      const leadInMs = Math.max(0, Number(gap.leadInMs ?? eventPolicy.editorialCues?.sotLeadInMs ?? 150));
+      const cueSection = sectionNameFor(beat, timing.start, boundaries) || "body";
+      const contractAudio = contract?.values?.sections?.[cueSection]?.audio;
+      const leadInMs = Math.max(0, Number(gap.leadInMs ?? contractAudio?.sotLeadInMs ?? eventPolicy.editorialCues?.sotLeadInMs ?? 150));
       const hitAtSec = isSot ? Math.max(0, timing.start - leadInMs / 1000) : isChapter ? timing.start : timing.start + target.atSec;
       if (!Number.isFinite(hitAtSec) || hitAtSec <= 0 || hitAtSec >= total) continue;
       const metrics = sectionFor({ atSec: hitAtSec, beat, sectionEmotionPlan, sectionSoundPolicy: soundPolicy });
@@ -371,29 +394,31 @@ export function autoPlaceSfx({ episode = "", beats = [], cuesByBeat = null, rend
       const aligned = alignPeakCue({ revealAtSec: hitAtSec, durationSec: riserDuration, peakOffsetSec: riserDuration, kind: "riser", cueId: `${timing.id}-${target.event}` });
       if (aligned.durationSec > 0.05) {
         const cue = { atSec: aligned.startSec, kind: "riser", intensity: 0.38, anchor: target.anchor, durationSeconds: aligned.durationSec, peakAtSec: aligned.peakAtSec, alignment: aligned.alignment };
-        candidates.push({ cue, kind: cue.kind, beat: { ...beat, id: timing.id }, beatId: timing.id, startSec: aligned.startSec, peakAtSec: aligned.peakAtSec, durationSec: aligned.durationSec, alignment: aligned.alignment, sectionRole: metrics.role, sectionDensityFactor: metrics.factor, sectionArousal: metrics.arousal, editorialEvent: target.event, sotId: isSot ? (directive?.sotId || beat.sotId || null) : null });
+        candidates.push({ cue, kind: cue.kind, beat: { ...beat, id: timing.id }, beatId: timing.id, startSec: aligned.startSec, peakAtSec: aligned.peakAtSec, durationSec: aligned.durationSec, alignment: aligned.alignment, sectionName: sectionNameFor(beat, aligned.startSec, boundaries) || "body", sectionRole: metrics.role, sectionDensityFactor: metrics.factor, sectionArousal: metrics.arousal, editorialEvent: target.event, sotId: isSot ? (directive?.sotId || beat.sotId || null) : null });
       }
       const hasHit = normalizedAll.some(cue => ["hit", "impact"].includes(cue.kind) && Math.abs(timing.start + cue.atSec - hitAtSec) <= 0.05);
       if (target.impact && !hasHit) {
         const cue = { atSec: hitAtSec, kind: "impact", intensity: 0.58, anchor: target.anchor, durationSeconds: DEFAULT_SFX_POLICY.defaultDurationSec, peakAtSec: hitAtSec, alignment: "hit" };
-        candidates.push({ cue, kind: cue.kind, beat: { ...beat, id: timing.id }, beatId: timing.id, startSec: hitAtSec, peakAtSec: hitAtSec, durationSec: DEFAULT_SFX_POLICY.defaultDurationSec, alignment: "hit", sectionRole: metrics.role, sectionDensityFactor: metrics.factor, sectionArousal: metrics.arousal, editorialEvent: target.event });
+        candidates.push({ cue, kind: cue.kind, beat: { ...beat, id: timing.id }, beatId: timing.id, startSec: hitAtSec, peakAtSec: hitAtSec, durationSec: DEFAULT_SFX_POLICY.defaultDurationSec, alignment: "hit", sectionName: sectionNameFor(beat, hitAtSec, boundaries) || "body", sectionRole: metrics.role, sectionDensityFactor: metrics.factor, sectionArousal: metrics.arousal, editorialEvent: target.event });
       }
     }
   });
 
-  const sotMixBoundaries = sotBoundaries(rows, eventPolicy);
+  const sotMixBoundaries = sotBoundaries(rows, eventPolicy, contract, boundaries);
   const safeCandidates = candidates.filter(row => {
     const eventDuration = Number(row.durationSec ?? row.cue?.durationSeconds ?? DEFAULT_SFX_POLICY.defaultDurationSec);
     const eventEnd = row.startSec + (Number.isFinite(eventDuration) && eventDuration > 0 ? eventDuration : DEFAULT_SFX_POLICY.defaultDurationSec);
     return !sotMixBoundaries.some(boundary => row.startSec < boundary.endSec && eventEnd > boundary.startSec);
   });
   const maxPerMinute = configuredMax;
-  const shaped = selectDensity(safeCandidates, { durationSec: total, minGapSec: Math.max(Number(policy.minGapSec), Number(policy.minTransientGapSec ?? .4)), maxPerMinute, eventPolicy, sectionSoundPolicy: soundPolicy });
-  const voMarginDb = Number(eventPolicy.ducking?.underNarrationGainDbDefault ?? DEFAULT_SFX_POLICY.defaultDuckDb);
-  const requestedDuckDb = Number.isFinite(Number(options.duckDb)) ? Number(options.duckDb) : Number.isFinite(Number(look?.sfxDuckDb)) ? Number(look.sfxDuckDb) : voMarginDb;
-  const duckDb = Math.min(requestedDuckDb, voMarginDb), dropped = [];
+  const shaped = selectDensity(safeCandidates, { durationSec: total, minGapSec: Math.max(Number(policy.minGapSec), Number(policy.minTransientGapSec ?? .4)), maxPerMinute, eventPolicy, sectionSoundPolicy: soundPolicy, adaptiveContract: contract });
+  const policyDuckDb = Number(eventPolicy.ducking?.underNarrationGainDbDefault ?? DEFAULT_SFX_POLICY.defaultDuckDb);
+  const requestedDuckDb = Number.isFinite(Number(options.duckDb)) ? Number(options.duckDb) : Number.isFinite(Number(look?.sfxDuckDb)) ? Number(look.sfxDuckDb) : policyDuckDb;
+  const dropped = [];
   const cues = shaped.flatMap(row => {
     const cue = { ...row.cue, startSec: row.startSec };
+    const contractMargin = Number(contract?.values?.sections?.[row.sectionName]?.audio?.voDominanceMarginDb);
+    const duckDb = Math.min(requestedDuckDb, policyDuckDb, Number.isFinite(contractMargin) ? -contractMargin : policyDuckDb);
     const owned = findOwned(cue.kind, look, resolvedLibrary);
     const query = SEARCH_TERMS[cue.kind] || `${cue.kind} documentary sound effect`;
     if (options.approvedOwnedOnly && !owned) {
@@ -404,6 +429,7 @@ export function autoPlaceSfx({ episode = "", beats = [], cuesByBeat = null, rend
     const output = owned ? libraryRow(cue, row.beat, owned, duckDb, total) : (options.allowProviderCandidates === false ? generatedRow(cue, row.beat, query, duckDb) : candidateRow(cue, row.beat, query, duckDb));
     output.semantic = semanticOnly;
     output.sectionRole = row.sectionRole;
+    output.sectionName = row.sectionName;
     output.sectionArousal = row.sectionArousal;
     output.sectionDensityFactor = row.sectionDensityFactor;
     output.sonicIdentity = look?.sonicIdentity ? { id: look.sonicIdentity.id || null, character: look.sonicIdentity.sfxCharacter || null } : null;
@@ -418,7 +444,7 @@ export function autoPlaceSfx({ episode = "", beats = [], cuesByBeat = null, rend
     schemaVersion: 3,
     episode: text(episode).toUpperCase(),
     durationSec: round(total),
-    policy: { minGapSec: Number(policy.minGapSec), maxPerMinute, maxImpactsPerMinute: Number(ceilings.impactsPerMinuteMax ?? 1), maxRisersPerFiveMinutes: Number(ceilings.risersPerFiveMinutesMax ?? 2), sameCueMinimumSeparationSec: Number(ceilings.sameCueMinimumSeparationSec ?? 12), underNarrationGainDb: voMarginDb, narrationStressSec: Number(policy.narrationStressSec), narrationShiftSec: Number(policy.narrationShiftSec), quietArousalMax: Number(quietRules.quietArousalMax ?? eventPolicy.editorialCues?.quietArousalThreshold ?? 3) },
+    policy: { minGapSec: Number(policy.minGapSec), maxPerMinute, maxImpactsPerMinute: Number(ceilings.impactsPerMinuteMax ?? 1), maxRisersPerFiveMinutes: Number(ceilings.risersPerFiveMinutesMax ?? 2), sameCueMinimumSeparationSec: Number(ceilings.sameCueMinimumSeparationSec ?? 12), underNarrationGainDb: contract ? -Math.max(...Object.values(contract.values.sections).map(section => Number(section.audio.voDominanceMarginDb))) : policyDuckDb, narrationStressSec: Number(policy.narrationStressSec), narrationShiftSec: Number(policy.narrationShiftSec), quietArousalMax: Number(quietRules.quietArousalMax ?? eventPolicy.editorialCues?.quietArousalThreshold ?? 3), adaptiveContractSha256: contract?.contractSha256 || null, sectionBoundaries: boundaries },
     cues,
     sotMixBoundaries,
     ...(dropped.length ? { dropped } : {}),

@@ -1,5 +1,6 @@
 /** Typed, fail-closed audio QA. Metrics may come from ffmpeg/ffprobe or tests. */
 import { spawnSync } from "node:child_process";
+import { loadPersistedAdaptiveContract } from "./adaptive_contract.mjs";
 
 export const AUDIO_QA_TARGETS = Object.freeze({ integratedLufs: -14, toleranceLu: 1, truePeakDbtp: -1, voDominanceDb: 12, voBedUnderDb: 20, minVoBedUnderDb: 18, sfxUnderVoPeakDb: 6, maxSilenceGapSec: 1.25, speechBand: [1000, 4000] });
 export class AudioQaError extends Error { constructor(code, message, details = {}) { super(message); this.name = "AudioQaError"; this.code = code; this.details = details; } }
@@ -21,8 +22,13 @@ function astatsPeak(stderr) {
 }
 
 /** Measure the actual rendered file, not an input/manifest loudness claim. */
-export function measureRenderedAudio(file, { ffmpegPath = process.env.FFMPEG_PATH || "ffmpeg", spawn = spawnSync } = {}) {
-  const result = spawn(ffmpegPath, ["-hide_banner", "-nostats", "-i", file, "-af", "ebur128=peak=true:framelog=verbose", "-f", "null", "-"], { encoding: "utf8", shell: false });
+export function measureRenderedAudio(file, { ffmpegPath = process.env.FFMPEG_PATH || "ffmpeg", startSec = null, durationSec = null, spawn = spawnSync } = {}) {
+  const args = ["-hide_banner", "-nostats"];
+  if (Number.isFinite(Number(startSec))) args.push("-ss", String(Math.max(0, Number(startSec))));
+  args.push("-i", file);
+  if (Number.isFinite(Number(durationSec)) && Number(durationSec) > 0) args.push("-t", String(durationSec));
+  args.push("-af", "ebur128=peak=true:framelog=verbose", "-f", "null", "-");
+  const result = spawn(ffmpegPath, args, { encoding: "utf8", shell: false });
   if (result?.status !== 0) throw new AudioQaError("audio-qa-ffmpeg-measurement", `ffmpeg rendered-audio measurement failed for ${file}`, { stderr: result?.stderr || "", status: result?.status });
   const integratedLufs = ebur128Lufs(result.stderr), peak = ebur128Peak(result.stderr);
   if (integratedLufs === null || peak === null) throw new AudioQaError("audio-qa-measurement-missing", `ffmpeg returned incomplete rendered-audio loudness for ${file}`, { integratedLufs, peak });
@@ -67,7 +73,9 @@ export function measureSpeechBandWindow({ voFile, bedFile = null, sfxFile = null
 }
 
 export function validateAudioMetrics(metrics = {}, options = {}) {
-  const target = { ...AUDIO_QA_TARGETS, ...options };
+  const { adaptiveContract: suppliedAdaptive, root, ...targetOverrides } = options;
+  const target = { ...AUDIO_QA_TARGETS, ...targetOverrides };
+  const adaptive = suppliedAdaptive || (root ? loadPersistedAdaptiveContract(root) : null);
   const loudness = num(metrics.integratedLufs ?? metrics.inputI ?? metrics.loudness);
   if (loudness === null) throw new AudioQaError("audio-qa-metrics-missing", "integrated loudness is missing");
   if (Math.abs(loudness - target.integratedLufs) > target.toleranceLu) throw new AudioQaError("audio-qa-loudness", `integrated loudness ${loudness} LUFS is outside ${target.integratedLufs}±${target.toleranceLu}`, { loudness, target: target.integratedLufs });
@@ -77,17 +85,35 @@ export function validateAudioMetrics(metrics = {}, options = {}) {
   if (metrics.clipping === true || Number(metrics.clipCount || 0) > 0) throw new AudioQaError("audio-qa-clipping", "audio contains clipping samples", { clipCount: metrics.clipCount || null });
   const windows = Array.isArray(metrics.windows) ? metrics.windows : [];
   for (const window of windows) {
+    const sectionName = String(window.sectionName || window.section || "body");
+    const adaptiveAudio = adaptive?.values?.sections?.[sectionName]?.audio;
+    const requiredDominance = Number(adaptiveAudio?.voDominanceMarginDb ?? target.voDominanceDb);
     const dominance = num(window.voDominanceDb ?? window.voBandMinusBedDb);
     if (dominance === null && (window.bedPresent === true || window.sfxPresent === true)) throw new AudioQaError("audio-qa-intelligibility-missing", "VO dominance is missing for a placed audio window", { window });
-    if (dominance !== null && dominance < target.voDominanceDb) throw new AudioQaError("audio-qa-vo-masked", `VO dominance ${dominance} dB is below ${target.voDominanceDb} dB`, { window, required: target.voDominanceDb });
+    if (dominance !== null && dominance < requiredDominance) throw new AudioQaError("audio-qa-vo-masked", `VO dominance ${dominance} dB is below ${requiredDominance} dB`, { window, required: requiredDominance, sectionName, adaptiveContractSha256: adaptive?.contractSha256 || null });
     const bedUnder = num(window.bedUnderVoDb ?? window.voBedUnderDb ?? window.voBandMinusBedDb);
-    if (bedUnder !== null && bedUnder < Number(options.minVoBedUnderDb ?? target.minVoBedUnderDb)) throw new AudioQaError("audio-qa-bed-under-vo", `ambience bed is only ${bedUnder} dB below VO; minimum is ${options.minVoBedUnderDb ?? target.minVoBedUnderDb} dB`, { window, required: options.minVoBedUnderDb ?? target.minVoBedUnderDb });
+    const requiredBedMargin = Number(adaptiveAudio?.voDominanceMarginDb ?? options.minVoBedUnderDb ?? target.minVoBedUnderDb);
+    if (bedUnder !== null && bedUnder < requiredBedMargin) throw new AudioQaError("audio-qa-bed-under-vo", `ambience bed is only ${bedUnder} dB below VO; minimum is ${requiredBedMargin} dB`, { window, required: requiredBedMargin, sectionName });
     const sfxUnder = num(window.sfxUnderVoPeakDb ?? window.sfxOverlapDb);
     if (sfxUnder !== null && sfxUnder < target.sfxUnderVoPeakDb) throw new AudioQaError("audio-qa-sfx-over-vo", `SFX peak is only ${sfxUnder} dB below VO; minimum is ${target.sfxUnderVoPeakDb} dB`, { window, required: target.sfxUnderVoPeakDb });
+    const ambienceLevel = num(window.ambienceLevelDb);
+    if (ambienceLevel !== null && adaptiveAudio && ambienceLevel > Number(adaptiveAudio.ambienceLevelDb) + Number(options.ambienceToleranceDb ?? 1)) throw new AudioQaError("audio-qa-ambience-level", `ambience is ${ambienceLevel} dB in ${sectionName}; contract ceiling is ${adaptiveAudio.ambienceLevelDb} dB`, { window, sectionName, observedDb: ambienceLevel, maximumDb: adaptiveAudio.ambienceLevelDb, adaptiveContractSha256: adaptive.contractSha256 });
+    const sfxRate = num(window.sfxPerMinute);
+    if (sfxRate !== null && adaptiveAudio && sfxRate > Number(adaptiveAudio.sfxDensityPerMinute?.[1] ?? Infinity) + 0.05) throw new AudioQaError("audio-qa-sfx-density", `SFX density ${sfxRate}/min exceeds the ${sectionName} contract`, { window, sectionName, observed: sfxRate, maximum: adaptiveAudio.sfxDensityPerMinute?.[1], adaptiveContractSha256: adaptive.contractSha256 });
+    const sotShare = num(window.sotRuntimeShare);
+    if (sotShare !== null && adaptiveAudio && sotShare > Number(adaptiveAudio.sotMaxRuntimeShare ?? Infinity) + 0.01) throw new AudioQaError("audio-qa-sot-share", `SOT share ${sotShare} exceeds the ${sectionName} contract`, { window, sectionName, observed: sotShare, maximum: adaptiveAudio.sotMaxRuntimeShare, adaptiveContractSha256: adaptive.contractSha256 });
+    for (const [field, key] of [["sotLeadInMs", "sotLeadInMs"], ["sotLeadOutMs", "sotLeadOutMs"]]) {
+      const observed = num(window[field]);
+      if (observed !== null && adaptiveAudio && observed < Number(adaptiveAudio[key] ?? 0)) throw new AudioQaError("audio-qa-sot-gap", `${field} ${observed}ms is below the ${sectionName} contract`, { window, sectionName, observedMs: observed, requiredMs: adaptiveAudio[key], adaptiveContractSha256: adaptive.contractSha256 });
+    }
+    for (const [kind, key] of [["stinger", "stingerDensityPerMinute"], ["riser", "riserDensityPerMinute"], ["whoosh", "whooshDensityPerMinute"]]) {
+      const rate = num(window[`${kind}PerMinute`]);
+      if (rate !== null && adaptiveAudio && rate > Number(adaptiveAudio[key] ?? Infinity) + 0.05) throw new AudioQaError("audio-qa-sfx-density", `${kind} density ${rate}/min exceeds the ${sectionName} contract`, { window, sectionName, kind, observed: rate, maximum: adaptiveAudio[key], adaptiveContractSha256: adaptive.contractSha256 });
+    }
   }
   const silenceGap = num(metrics.maxSilenceGapSec ?? metrics.silenceGapSec);
   if (silenceGap !== null && silenceGap > target.maxSilenceGapSec) throw new AudioQaError("audio-qa-silence-gap", `silence gap ${silenceGap}s exceeds ${target.maxSilenceGapSec}s`, { silenceGap });
-  return { status: "PASS", target, measured: { integratedLufs: loudness, truePeakDbtp: truePeak, windows: windows.length, maxSilenceGapSec: silenceGap, voDominanceDb: windows.map(window => num(window.voDominanceDb)).filter(value => value !== null).length ? Math.min(...windows.map(window => num(window.voDominanceDb)).filter(value => value !== null)) : null }, failures: [] };
+  return { status: "PASS", target, adaptiveContractSha256: adaptive?.contractSha256 || null, measured: { integratedLufs: loudness, truePeakDbtp: truePeak, windows: windows.length, maxSilenceGapSec: silenceGap, voDominanceDb: windows.map(window => num(window.voDominanceDb)).filter(value => value !== null).length ? Math.min(...windows.map(window => num(window.voDominanceDb)).filter(value => value !== null)) : null }, failures: [] };
 }
 
 export function assertAudioQa(metrics, options = {}) { return validateAudioMetrics(metrics, options); }

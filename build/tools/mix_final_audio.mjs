@@ -8,13 +8,21 @@ import {buildAudioMixPlan,buildAudioStemPlan,validateMusicTimeline,validateSfxOv
 import {validateAudioMetrics, measureRenderedAudio, measureSpeechBandWindow, remediateVoiceFirst} from "./lib/audio_qa.mjs";
 import {materializeSfxAutoplace} from "./author_sfx_autoplace.mjs";
 import {evictAmbienceFiles} from "./lib/ai33_music_client.mjs";
+import {loadPersistedAdaptiveContract} from "./lib/adaptive_contract.mjs";
+import {buildSectionBoundaries, sectionNameFor} from "./lib/section_boundaries.mjs";
+import {loadVoMasterPolicy} from "./lib/vo_master.mjs";
 
 verifyGateIntegrity("mix_final_audio.mjs");
 const root=process.cwd(),args=process.argv.slice(2),value=flag=>{const i=args.indexOf(flag);return i>=0?args[i+1]:"";};
+const adaptiveContract=loadPersistedAdaptiveContract(root);
+const baseVoPolicy=loadVoMasterPolicy(root);
+const bodyVoice=adaptiveContract?.values?.sections?.body?.voice;
+const adaptiveVoPolicy=bodyVoice?{...baseVoPolicy,filters:{...baseVoPolicy.filters,presenceLift:{...baseVoPolicy.filters.presenceLift,gainDb:Number(bodyVoice.presenceEqDb)},deEsser:{...baseVoPolicy.filters.deEsser,intensity:Number(bodyVoice.deEssStrength)}}}:baseVoPolicy;
 const projectFile = (relative, label) => { const target = path.resolve(root, relative); if (path.isAbsolute(relative) || (target !== root && !target.startsWith(`${root}${path.sep}`))) throw new Error(`${label} must remain inside the project`); return target; };
 const episode=String(value("--episode")).toUpperCase(),input=path.resolve(root,value("--input")),output=path.resolve(root,value("--output")),manifest=value("--manifest")||"assets/audio/music/music_manifest.json",sfxManifest=value("--sfx-manifest")||"assets/audio/sfx/generated_sfx_manifest.json",ambienceManifest=value("--ambience-manifest"),audioQaFile=value("--audio-qa"),autoplaceFile=value("--sfx-autoplace"),duration=Number(value("--duration")),runId=String(process.env.STAGE_RUN_ID||"");
 if(!/^EP\d{3}$/.test(episode)||!value("--input")||!value("--output")||!fs.existsSync(input)||!Number.isFinite(duration)||duration<=0||!runId)throw new Error("usage: mix_final_audio --episode EP### --input <concat.mp4> --output <final.mp4> --duration <sec> [--manifest <music_manifest.json>] inside a stage run");
 const timeline=validateMusicTimeline({root,episode,manifestFile:manifest,expectedDuration:duration}),generatedSfx=validateSfxOverlays({root,episode,manifestFile:sfxManifest}),ambience=ambienceManifest?validateAmbienceBeds({root,episode,manifestFile:ambienceManifest,expectedDuration:duration}):{files:[],cues:[]};
+const sectionBoundaries=buildSectionBoundaries({durationSec:duration,sections:timeline.cues});
 if (autoplaceFile) await materializeSfxAutoplace({root, episode, planFile: autoplaceFile});
 const ownedSfx=autoplaceFile?validateSfxAutoplace({root,episode,autoplaceFile}):{files:[],cues:[]},sfx={...generatedSfx,files:[...generatedSfx.files,...ownedSfx.files],cues:[...generatedSfx.cues,...ownedSfx.cues]};
 const ffmpeg=process.env.FFMPEG_PATH||"ffmpeg";
@@ -33,9 +41,9 @@ const renderAndMeasureStems = (rows, iteration) => {
     sfx:rows.filter(row=>row.type==="sfx").map(row=>row.gain),
   };
   droppedSfx=rows.filter(row=>row.type==="sfx"&&row.dropped).map(row=>Number(row.id.split("-").pop()));
-  const mixPlan=buildAudioMixPlan(timeline,sfx,ambience,{ elementGains, droppedSfx });
+  const mixPlan=buildAudioMixPlan(timeline,sfx,ambience,{ elementGains, droppedSfx, voPolicy:adaptiveVoPolicy, root });
   const candidate=path.join(stemRoot,`mix-${iteration}.mp4`); renderMix(mixPlan,candidate);
-  const stemPlan=buildAudioStemPlan(timeline,sfx,ambience,{ durationSec: duration, elementGains, droppedSfx });
+    const stemPlan=buildAudioStemPlan(timeline,sfx,ambience,{ durationSec: duration, elementGains, droppedSfx, voPolicy:adaptiveVoPolicy, root });
   const targets=[
     {id:"vo",type:"vo",label:stemPlan.labels.vo},
     ...(stemPlan.labels.bed?[{id:"bed",type:"bed",label:stemPlan.labels.bed}]:[]),
@@ -46,25 +54,40 @@ const renderAndMeasureStems = (rows, iteration) => {
   const measured=[];
   for (let index=0; index<targets.length; index += 1) {
     const target=targets[index],stemFile=path.join(stemRoot,`iteration-${iteration}-stem-${index}.wav`);
-    const targetPlan=buildAudioStemPlan(timeline,sfx,ambience,{ durationSec: duration, elementGains, droppedSfx, targetLabel: target.label });
+    const targetPlan=buildAudioStemPlan(timeline,sfx,ambience,{ durationSec: duration, elementGains, droppedSfx, targetLabel: target.label, voPolicy:adaptiveVoPolicy, root });
     const ffargs=["-y","-i",input];
     for(const file of targetPlan.inputs) ffargs.push("-stream_loop","-1","-i",file);
     ffargs.push("-filter_complex",`${targetPlan.filterComplex};${target.label}aformat=sample_fmts=s16:sample_rates=48000:channel_layouts=mono[stem_out]`,"-map","[stem_out]","-t",String(duration),stemFile);
     const result=spawnSync(ffmpeg,ffargs,{stdio:"ignore",shell:false}); if(result.status!==0) throw new Error(`ffmpeg stem render failed at ${iteration}/${index}`); measured.push({file:stemFile,...target});
   }
   const voFile=measured.find(row=>row.type==="vo")?.file, windows=[];
+  const audibleMusic=timeline.cues.filter(cue=>cue.mode!=="silence"), ambienceCues=ambience.cues||ambience.beds||[];
   for (const stem of measured.filter(row=>row.type!=="vo")) {
-    const window=stem.type==="sfx"
-      ? measureSpeechBandWindow({voFile,sfxFile:stem.file,ffmpegPath:ffmpeg})
-      : measureSpeechBandWindow({voFile,bedFile:stem.file,ffmpegPath:ffmpeg});
-    const relatedElementIds=stem.type==="bed"
-      ? [...stemPlan.labels.music,...stemPlan.labels.ambience].map(row=>row.id)
-      : [stem.id];
-    windows.push({...window,elementId:stem.id,type:stem.type,relatedElementIds});
+    const index=Number(stem.id.split("-").at(-1));
+    const sourceCue=stem.type==="music"?audibleMusic[index]:stem.type==="ambience"?ambienceCues[index]:stem.type==="sfx"?sfx.cues[index]:null;
+    const sourceStart=Number(sourceCue?.startSec??0),sourceEnd=Number(sourceCue?.endSec??(sourceStart+Number(sourceCue?.durationSeconds||duration)));
+    const targetSections=stem.type==="bed"?sectionBoundaries:sectionBoundaries.filter(boundary=>!sourceCue?.sectionName||boundary.name===sourceCue.sectionName);
+    for(const boundary of targetSections){
+      const startSec=Math.max(boundary.startSec,stem.type==="bed"?boundary.startSec:sourceStart),endSec=Math.min(boundary.endSec,stem.type==="bed"?boundary.endSec:sourceEnd);
+      if(endSec<=startSec)continue;
+      const spanSec=endSec-startSec,sectionName=boundary.name;
+      const window=stem.type==="sfx"
+        ? measureSpeechBandWindow({voFile,sfxFile:stem.file,ffmpegPath:ffmpeg,startSec,durationSec:spanSec})
+        : measureSpeechBandWindow({voFile,bedFile:stem.file,ffmpegPath:ffmpeg,startSec,durationSec:spanSec});
+      const extra=stem.type==="ambience"?{ambienceLevelDb:Number(sourceCue?.levelDb),ambienceMeasuredLufs:measureRenderedAudio(stem.file,{ffmpegPath:ffmpeg,startSec,durationSec:spanSec}).integratedLufs}:{};
+      const relatedElementIds=stem.type==="bed"?[...stemPlan.labels.music,...stemPlan.labels.ambience].map(row=>row.id):[stem.id];
+      windows.push({...window,...extra,elementId:stem.id,type:stem.type,sectionName,relatedElementIds});
+    }
+  }
+  for(const boundary of sectionBoundaries){
+    const spanSec=Math.max(0,boundary.endSec-boundary.startSec);if(!spanSec)continue;
+    const events=sfx.cues.filter(cue=>Number(cue.startSec)>=boundary.startSec&&Number(cue.startSec)<boundary.endSec);
+    const perMinute=events.length*60/spanSec;
+    windows.push({type:"sfx-density",sectionName:boundary.name,sfxPerMinute:perMinute,stingerPerMinute:events.filter(cue=>cue.kind==="stinger").length*60/spanSec,riserPerMinute:events.filter(cue=>cue.kind==="riser").length*60/spanSec,whooshPerMinute:events.filter(cue=>cue.kind==="whoosh").length*60/spanSec});
   }
   return { candidate, mixPlan, metrics:{ ...measureRenderedAudio(candidate,{ffmpegPath:ffmpeg}), windows } };
 };
-let plan=buildAudioMixPlan(timeline,sfx,ambience,{ elementGains, droppedSfx });
+let plan=buildAudioMixPlan(timeline,sfx,ambience,{ elementGains, droppedSfx, voPolicy:adaptiveVoPolicy, root });
 try {
   if(plan.passthrough) fs.copyFileSync(input,output);
   else {
@@ -73,17 +96,17 @@ try {
       ...(ambience.cues||ambience.beds||[]).map((_,index)=>({id:`ambience-${index}`,type:"ambience",gain:1})),
       ...sfx.cues.map((_,index)=>({id:`sfx-${index}`,type:"sfx",gain:1})),
     ];
-    const remediation=remediateVoiceFirst({ elements:initialRows, maxIterations:3, measure:rows=>renderAndMeasureStems(rows, rows.reduce((max,row)=>Math.max(max,row._iteration||0),0)+1).metrics });
+    const remediation=remediateVoiceFirst({ elements:initialRows, maxIterations:3, qaOptions:{adaptiveContract}, measure:rows=>renderAndMeasureStems(rows, rows.reduce((max,row)=>Math.max(max,row._iteration||0),0)+1).metrics });
     const final=renderAndMeasureStems(remediation.elements, 9);
-    validateAudioMetrics(final.metrics);
+    validateAudioMetrics(final.metrics,{adaptiveContract});
     fs.copyFileSync(final.candidate,output); plan=final.mixPlan;
   }
 } finally { fs.rmSync(stemRoot,{recursive:true,force:true}); }
 const audioQaPath = audioQaFile ? projectFile(audioQaFile, "audio QA") : null;
-let audioQa = audioQaPath ? validateAudioMetrics(JSON.parse(fs.readFileSync(audioQaPath, "utf8"))) : null;
+let audioQa = audioQaPath ? validateAudioMetrics(JSON.parse(fs.readFileSync(audioQaPath, "utf8")),{adaptiveContract}) : null;
 if (!audioQaPath) {
   const measured = measureRenderedAudio(output);
-  audioQa = validateAudioMetrics(measured);
+  audioQa = validateAudioMetrics(measured,{adaptiveContract});
 }
 const sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),attestationFile=path.join(root,"build",`audio_mix_${episode}.json`),audioQaBinding=audioQaFile?{path:path.relative(root,audioQaPath).replaceAll("\\","/"),sha256:sha(audioQaPath)}:null;
 let ambienceEviction = { ok: true, evicted: [], failures: [] };
@@ -92,6 +115,6 @@ if (ambience.files?.length) {
   if (!ambienceEviction.ok) throw new Error(`ambience zero-retention eviction failed: ${JSON.stringify(ambienceEviction.failures)}`);
 }
 const evictedAmbience = new Map(ambienceEviction.evicted.map(row => [row.path, row]));
-const doc={schemaVersion:1,episode,runId,mixedAt:new Date().toISOString(),musicManifest:path.relative(root,timeline.manifestFile).replaceAll("\\","/"),musicManifestSha256:timeline.manifestSha256,sfxManifest:path.relative(root,sfx.manifestFile).replaceAll("\\","/"),sfxManifestSha256:sfx.manifestSha256,...(ambienceManifest?{ambienceManifest:path.relative(root,ambience.manifestFile).replaceAll("\\","/"),ambienceManifestSha256:ambience.manifestSha256,ambienceFiles:ambience.files.map(({relative,sha256,cueId,source})=>({cueId,path:relative,sha256,source,retentionState:source==="ai33-reviewed-generated"?(evictedAmbience.has(relative)?"evicted-after-mix":"eviction-not-required"):"retained-fallback"}))}:{}),...(audioQaBinding?{audioQa:audioQaBinding,audioQaStatus:audioQa.status}:{}),...(ownedSfx.autoplaceFile?{sfxAutoplace:path.relative(root,ownedSfx.autoplaceFile).replaceAll("\\","/"),sfxAutoplaceSha256:ownedSfx.autoplaceSha256,sfxAutoplaceLibrary:path.relative(root,ownedSfx.libraryFile).replaceAll("\\","/")}:{}),input:path.relative(root,input).replaceAll("\\","/"),inputSha256:sha(input),outputSha256:sha(output),durationSec:timeline.durationSec,passthrough:plan.passthrough,mastering:plan.mastering||null,ducking:plan.ducking||null,files:[...timeline.files,...sfx.files].map(({relative,sha256,cueId})=>({cueId,path:relative,sha256}))};
+const doc={schemaVersion:1,episode,runId,mixedAt:new Date().toISOString(),adaptiveContractSha256:adaptiveContract?.contractSha256||null,musicManifest:path.relative(root,timeline.manifestFile).replaceAll("\\","/"),musicManifestSha256:timeline.manifestSha256,sfxManifest:path.relative(root,sfx.manifestFile).replaceAll("\\","/"),sfxManifestSha256:sfx.manifestSha256,...(ambienceManifest?{ambienceManifest:path.relative(root,ambience.manifestFile).replaceAll("\\","/"),ambienceManifestSha256:ambience.manifestSha256,ambienceFiles:ambience.files.map(({relative,sha256,cueId,source})=>({cueId,path:relative,sha256,source,retentionState:source==="ai33-reviewed-generated"?(evictedAmbience.has(relative)?"evicted-after-mix":"eviction-not-required"):"retained-fallback"}))}:{}),...(audioQaBinding?{audioQa:audioQaBinding,audioQaStatus:audioQa.status}:{}),...(ownedSfx.autoplaceFile?{sfxAutoplace:path.relative(root,ownedSfx.autoplaceFile).replaceAll("\\","/"),sfxAutoplaceSha256:ownedSfx.autoplaceSha256,sfxAutoplaceLibrary:path.relative(root,ownedSfx.libraryFile).replaceAll("\\","/")}:{}),input:path.relative(root,input).replaceAll("\\","/"),inputSha256:sha(input),outputSha256:sha(output),durationSec:timeline.durationSec,passthrough:plan.passthrough,mastering:plan.mastering||null,ducking:plan.ducking||null,files:[...timeline.files,...sfx.files].map(({relative,sha256,cueId})=>({cueId,path:relative,sha256}))};
 const temp=`${attestationFile}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;fs.writeFileSync(temp,`${JSON.stringify(doc,null,2)}\n`,{flag:"wx"});fs.renameSync(temp,attestationFile);console.log(`AUDIO MIX PASS ${episode}: ${timeline.cues.length} timed cue(s), ${timeline.files.length} audio file(s)`);
 for (const file of [...(ownedSfx.files || [])]) { try { fs.rmSync(file.path || file, {force:true}); } catch {} }

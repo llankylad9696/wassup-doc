@@ -89,6 +89,9 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { loadEditorialContract, validateEditorialScenes, hasSubstance } from "./lib/editorial_scenes.mjs";
 import { readItemStructure } from "./lib/item_structure.mjs";
 import { validateMusicTimeline } from "./lib/audio_timeline.mjs";
+import { loadCreativeContract } from "./lib/creative_director.mjs";
+import { auditAdaptiveStoryboard, scorecardFloorsForBeat } from "./lib/adaptive_contract.mjs";
+import { buildSectionBoundaries, sectionNameFor } from "./lib/section_boundaries.mjs";
 verifyGateIntegrity("storyboard.mjs");
 
 const ROOT = process.cwd();
@@ -133,6 +136,10 @@ function validateBeats(doc, stage) {
   if (!fs.existsSync(profPath)) die(`${stage}: unknown styleProfile "${doc.styleProfile}"`);
   const prof = JSON.parse(fs.readFileSync(profPath, "utf8"));
   const errs = [];
+  let creativeContract;
+  try { creativeContract = loadCreativeContract(ROOT); }
+  catch (error) { die(`${stage}: ${error.message}`); }
+  const adaptiveContract = creativeContract.adaptiveContract;
   const scriptBeatsFile = path.join(ROOT, "scripts", doc.episode, "beats.json");
   let scriptBeatIds;
   try {
@@ -227,15 +234,20 @@ function validateBeats(doc, stage) {
   const pacingPolicy=JSON.parse(fs.readFileSync(path.join(ROOT,"build","config","storyboard_intelligence.json"),"utf8")),pacing=doc.pacingPlan?.beatDecisions;
   if(!Array.isArray(pacing)||pacing.length!==beats.length||new Set(pacing.map(item=>item.beatId)).size!==beats.length||pacing.some(item=>!beats.some(beat=>beat.id===item.beatId)))die(`${stage}: pacingPlan.beatDecisions must cover every beat exactly once`);
   for(const decision of pacing){
+    const beat = beats.find(item => item.id === decision.beatId);
     if(!["high","medium","low"].includes(decision.informationDensity))errs.push(`pacing ${decision.beatId}: informationDensity must be high|medium|low`);
-    if(!pacingPolicy.shotRangesSec[decision.pacingClass])errs.push(`pacing ${decision.beatId}: unknown pacingClass "${decision.pacingClass}"`);
+    if(typeof decision.pacingClass !== "string" || !decision.pacingClass.trim())errs.push(`pacing ${decision.beatId}: pacingClass is required as an editorial label`);
     if(!["single-hold","subcuts","rapid-montage","breathing-hold"].includes(decision.cutStrategy))errs.push(`pacing ${decision.beatId}: invalid cutStrategy`);
     if(!hasSubstance(decision.rationale,30))errs.push(`pacing ${decision.beatId}: substantive cut/pacing rationale required`);
-    const range=pacingPolicy.shotRangesSec[decision.pacingClass]||[0,0],factor=pacingPolicy.densityAdjustment[decision.informationDensity]||1,min=range[0]*factor,max=range[1]*factor;
+    const sectionName = sectionNameFor(beat || {}, beat?.timelineStartSec, boundaries) || "body";
+    const visual = adaptiveContract.values.sections[sectionName]?.visual || adaptiveContract.values.sections.body.visual;
+    const min=visual.minShotSec,max=visual.maxShotSec;
     if(!(typeof decision.plannedShotSec==="number"&&decision.plannedShotSec>=min-0.05&&decision.plannedShotSec<=max+0.05))errs.push(`pacing ${decision.beatId}: plannedShotSec ${decision.plannedShotSec} outside adaptive ${min.toFixed(2)}-${max.toFixed(2)}s range`);
   }
   const durationSec=Number(doc.durationSec),continuity=Number(pacingPolicy.timeline.continuityToleranceSec||0.05);
   if(!Number.isFinite(durationSec)||durationSec<=0)errs.push(`${stage}: durationSec must be the positive transcript-bound episode duration`);
+  const boundaries = Number.isFinite(durationSec) && durationSec > 0 ? buildSectionBoundaries({ durationSec, beats }) : [];
+  for (const finding of auditAdaptiveStoryboard({ beats, durationSec, adaptiveContract, boundaries })) errs.push(`[${finding.code}] ${finding.message}`);
   // EDITORIAL SCENES (2026-08-09, Phase 3.0 slice A) — the locked storyboard now owns the
   // global/editorial-card package build/data.mjs used to carry by hand: SPECIAL's global card
   // slots, chapter identity and item grouping, per-item card copy, and the recap window.
@@ -275,7 +287,7 @@ function validateBeats(doc, stage) {
     const windows=Math.ceil(durationSec/300),heroes=beats.filter(beat=>beat.heroMoment&&typeof beat.heroMoment==="object");
     const allowedHeroTypes=new Set(["full-takeover","data-viz","evidence-reveal","parallax-2.5d","collage-build","map-sequence","source-document"]);
     for(const beat of heroes)if(!allowedHeroTypes.has(beat.heroMoment.type)||!hasSubstance(beat.heroMoment.rationale,30))errs.push(`beat ${beat.id}: heroMoment needs an approved type and substantive rationale`);
-    for(let window=0;window<windows;window++){const count=heroes.filter(beat=>Number(beat.timelineStartSec)>=window*300&&Number(beat.timelineStartSec)<Math.min(durationSec,(window+1)*300)).length,min=Number(pacingPolicy.timeline.heroMomentsPerFiveMinutes.min),max=Number(pacingPolicy.timeline.heroMomentsPerFiveMinutes.max);if(count<min||count>max)errs.push(`hero cadence window ${window+1}/${windows}: ${count} hero moments outside ${min}-${max}`);}
+    for(let window=0;window<windows;window++){const midpoint=Math.min(durationSec,(window+.5)*300),sectionName=sectionNameFor({},midpoint,boundaries)||"body",cadence=adaptiveContract.values.sections[sectionName].retention.heroMomentsPerFiveMinutes,count=heroes.filter(beat=>Number(beat.timelineStartSec)>=window*300&&Number(beat.timelineStartSec)<Math.min(durationSec,(window+1)*300)).length,min=Number(cadence.min),max=Number(cadence.max);if(count<min||count>max)errs.push(`[ADAPTIVE_HERO_CADENCE] window ${window+1}/${windows}: ${count} hero moments outside ${min}-${max} for ${sectionName}`);}
     // DESIGNED-SCENE VISIBILITY IN PATTERN-FATIGUE ACCOUNTING (2026-07-19, user-approved fix —
     // see PIPELINE_STATE.md "S20 genuine architecture blocker"). This loop used to select media
     // via `.filter(item=>item?.file)`, which silently excluded every designed-scene beat (no file
@@ -289,8 +301,7 @@ function validateBeats(doc, stage) {
     // beats now participate using their own `media.mediaType` ("designed") kind, same as image/
     // video; only a media entry with neither a file nor a designed-scene sourceType is excluded
     // (nothing real to plot on the timeline).
-    const runtime=new Map(),visualSequence=[];for(const beat of beats)for(const media of [beat.media,...(beat.segments||[]).map(segment=>segment.media)].filter(item=>item?.file||item?.sourceType==="designed-scene"||item?.sourceType==="evidence-card")){const kind=beat.heroMoment?"hero":media.mediaType||(/\.(?:mp4|mov|webm)$/i.test(media.file||"")?"video":/\.(?:png|jpe?g|webp|gif|svg)$/i.test(media.file||"")?"image":media.source||beat.type||"other"),span=Math.max(0,Number(media.timelineEndSec)-Number(media.timelineStartSec));runtime.set(kind,(runtime.get(kind)||0)+span);visualSequence.push({kind,start:Number(media.timelineStartSec),beatId:beat.id});}for(const [kind,seconds] of runtime)if(seconds/durationSec>Number(pacingPolicy.timeline.sameVisualTypeRuntimeShareMax)+.001)errs.push(`${stage}: visual class ${kind} occupies ${(seconds/durationSec*100).toFixed(1)}% > ${(pacingPolicy.timeline.sameVisualTypeRuntimeShareMax*100).toFixed(1)}% ceiling`);visualSequence.sort((a,b)=>a.start-b.start);let streak=0,lastKind=null;for(const row of visualSequence){streak=row.kind===lastKind?streak+1:1;lastKind=row.kind;if(streak>Number(pacingPolicy.timeline.sameVisualTypeConsecutiveMax))errs.push(`${stage}: visual class ${row.kind} appears ${streak} times consecutively at beat ${row.beatId}, above the ${pacingPolicy.timeline.sameVisualTypeConsecutiveMax} pattern-fatigue ceiling`);}
-    const uses=new Map();for(const beat of beats)for(const media of [beat.media,...(beat.segments||[]).map(segment=>segment.media)].filter(item=>item?.file)){const key=String(media.file).replaceAll("\\","/");if(!uses.has(key))uses.set(key,[]);uses.get(key).push({beat,media});}for(const [file,rowsUnsorted] of uses){const rows=rowsUnsorted.sort((a,b)=>Number(a.media.timelineStartSec)-Number(b.media.timelineStartSec));if(rows.length>Number(pacingPolicy.timeline.sameAssetReuseMax)){if(rows.length>Number(pacingPolicy.timeline.callbackReuseMax))errs.push(`${file}: exact asset used ${rows.length} times > callback ceiling ${pacingPolicy.timeline.callbackReuseMax}`);for(let i=1;i<rows.length;i++){const separation=Number(rows[i].media.timelineStartSec)-Number(rows[i-1].media.timelineEndSec);if(separation<Number(pacingPolicy.timeline.callbackMinimumSeparationSec)||!hasSubstance(rows[i].media.repeatJustification?.detail,30))errs.push(`${file}: callback reuse needs ${pacingPolicy.timeline.callbackMinimumSeparationSec}s separation and substantive repeatJustification.detail`);}}}
+    const uses=new Map();for(const beat of beats)for(const media of [beat.media,...(beat.segments||[]).map(segment=>segment.media)].filter(item=>item?.file)){const key=String(media.file).replaceAll("\\","/");if(!uses.has(key))uses.set(key,[]);uses.get(key).push({beat,media});}const reusePolicy=adaptiveContract.values.sections.body.retention;for(const [file,rowsUnsorted] of uses){const rows=rowsUnsorted.sort((a,b)=>Number(a.media.timelineStartSec)-Number(b.media.timelineStartSec));if(rows.length>Number(reusePolicy.exactAssetReuseMax)){if(rows.length>Number(reusePolicy.callbackReuseMax))errs.push(`[ADAPTIVE_ASSET_REUSE] ${file}: exact asset used ${rows.length} times > callback ceiling ${reusePolicy.callbackReuseMax}`);for(let i=1;i<rows.length;i++){const separation=Number(rows[i].media.timelineStartSec)-Number(rows[i-1].media.timelineEndSec);if(separation<Number(reusePolicy.callbackMinSpacingSec)||!hasSubstance(rows[i].media.repeatJustification?.detail,30))errs.push(`[ADAPTIVE_ASSET_REUSE] ${file}: callback needs ${reusePolicy.callbackMinSpacingSec}s separation and substantive repeatJustification.detail`);}}}
   }
   // REUSE-VS-FETCH ADVISORY (2026-07-13, user-directed): the goal per PRODUCTION_MASTER §7
   // Tier 1 is to INTELLIGENTLY choose between an existing asset and a fresh fetch at draft
@@ -648,7 +659,7 @@ function validateBeats(doc, stage) {
       manifestCache.set(key, data);
       return data;
     };
-    const checkRelevance = (media, label) => {
+    const checkRelevance = (media, label, beat = {}) => {
       if (!media || !media.source || !media.file) return;
       const rel = FETCHED_TIER_MANIFEST[media.source];
       if (!rel) return; // own/ai-gen/logos/nasa/etc. carry their own provenance, not this gate
@@ -671,7 +682,8 @@ function validateBeats(doc, stage) {
         return;
       }
       const isVid = /\.(mp4|mov|webm)$/i.test(media.file) || entry.type === "video";
-      const floors = [["semantic", 8], ...(isVid ? [["action", 8]] : []), ["audienceFit", 7], ["editability", 7], ["quality", 7]];
+      const { floors, actionRequired, missingActionScoreFloor } = scorecardFloorsForBeat(beat, isVid);
+      if (missingActionScoreFloor) errs.push(`${label}: action-required beat has no per-beat contractRequirements.actionScoreFloor`);
       for (const [dim, floor] of floors)
         if (!(sc[dim] >= floor)) errs.push(`${label}: media.file "${media.file}" scorecard.${dim}=${sc[dim] ?? "(missing)"} is below the hard floor ${floor}/10 — this pick cannot lock`);
       const dimensions = isVid ? ["semantic","action","tone","audienceFit","editability","quality"] : ["semantic","tone","audienceFit","editability","quality"];
@@ -686,16 +698,17 @@ function validateBeats(doc, stage) {
       if (isVid) {
         if (!entry.stripReviewed || !hasSubstance(entry.verifiedContent))
           errs.push(`${label}: media.file "${media.file}" is video but has no stripReviewed/verifiedContent record — thumbnail-only review is retired for video.`);
-        if (!(typeof entry.actionVisibleFrom === "number" && typeof entry.actionVisibleUntil === "number" && entry.actionVisibleUntil > entry.actionVisibleFrom))
-          errs.push(`${label}: media.file "${media.file}" has no valid actionVisibleFrom/actionVisibleUntil window — the selection must name when the required action is on screen`);
+        const actionRequired = beat?.contractRequirements?.actionRequired === true || beat?.adaptiveRequirements?.actionRequired === true || beat?.actionRequired === true;
+        if (actionRequired && !(typeof entry.actionVisibleFrom === "number" && typeof entry.actionVisibleUntil === "number" && entry.actionVisibleUntil > entry.actionVisibleFrom))
+          errs.push(`${label}: action-required media.file "${media.file}" has no valid actionVisibleFrom/actionVisibleUntil window — the beat contract requires a visible-action window`);
         // MOTION GRAMMAR cross-gate (doc §9): never stack a push/zoom on footage that already moves.
         if (entry.hasCameraMotion === true && /push|zoom|punch/i.test(media.motionTreatment || ""))
           errs.push(`${label}: media.file "${media.file}" was strip-reviewed as hasCameraMotion:true but motionTreatment "${media.motionTreatment}" adds push/zoom — video already containing camera movement gets NO additional zoom (motionGrammar hard rule)`);
       }
     };
     beats.forEach((b, i) => {
-      checkRelevance(b.media, `beat ${b.id || i}`);
-      for (const [si, seg] of (b.segments || []).entries()) checkRelevance(seg.media, `beat ${b.id || i} segment[${si}]`);
+      checkRelevance(b.media, `beat ${b.id || i}`, b);
+      for (const [si, seg] of (b.segments || []).entries()) checkRelevance(seg.media, `beat ${b.id || i} segment[${si}]`, { ...b, ...seg, contractRequirements: seg.contractRequirements || b.contractRequirements });
     });
     // ASSET PROVENANCE AT LOCK (2026-07-14 Codex-incident remediation — kills the materializer
     // class structurally). Every media.file (and extraFiles[]) must trace to exactly one of:

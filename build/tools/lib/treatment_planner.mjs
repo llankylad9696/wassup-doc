@@ -1,5 +1,7 @@
 // Pure treatment selection. This module consumes already-authored beat/evidence/media
-// facts and never reads files, calls providers, or invents display values.
+// facts plus the locked adaptive contract; it never calls providers or invents display values.
+import { auditTreatmentCandidate, leastRecentlyUsedFamily, loadPersistedAdaptiveContract, treatmentFamily } from "./adaptive_contract.mjs";
+import { normalizeSectionName } from "./section_boundaries.mjs";
 
 const text = value => String(value ?? "").trim();
 const lower = value => text(value).toLowerCase();
@@ -308,16 +310,18 @@ function matchesServes(row, beat, id) {
   return servedTokens.some(token => token && signals.includes(token)) || (semantic[id] || []).some(token => servedTokens.includes(token));
 }
 
-function pacingFor(strategy, look) {
+function pacingFor(strategy, look, adaptiveContract = null, beat = {}) {
   const config = treatmentConfig(strategy);
   const band = list(look?.aslTargetBand ?? strategy?.lookProfile?.aslTargetBand);
   const maxAsl = Number(band[1]);
   const derived = Number.isFinite(maxAsl) && maxAsl > 0 ? Math.max(2, Math.ceil(maxAsl)) : 3;
+  const section = normalizeSectionName(beat.sectionName || beat.section) || "body";
+  const adaptive = adaptiveContract?.values?.sections?.[section]?.variety;
   const maxConsecutiveHeavy = Number(config.pacing.maxConsecutiveHeavy ?? strategy?.pacing?.maxConsecutiveHeavy ?? 2);
-  const maxHeavyPerMinute = Number(config.pacing.maxHeavyPerMinute ?? config.pacing.heavyPerMinute ?? strategy?.pacing?.maxHeavyPerMinute ?? derived);
+  const maxHeavyPerMinute = Number(adaptive?.heavyTreatmentsPerMinute ?? config.pacing.maxHeavyPerMinute ?? config.pacing.heavyPerMinute ?? strategy?.pacing?.maxHeavyPerMinute ?? derived);
   return {
     maxConsecutiveHeavy: Number.isInteger(maxConsecutiveHeavy) && maxConsecutiveHeavy > 0 ? maxConsecutiveHeavy : 2,
-    maxHeavyPerMinute: Number.isInteger(maxHeavyPerMinute) && maxHeavyPerMinute > 0 ? maxHeavyPerMinute : derived,
+    maxHeavyPerMinute: Number.isFinite(maxHeavyPerMinute) && maxHeavyPerMinute > 0 ? maxHeavyPerMinute : derived,
   };
 }
 
@@ -325,14 +329,16 @@ function historyRows(options, beat) {
   return list(options?.history ?? options?.previousBeats ?? beat?.previousBeats ?? beat?.treatmentHistory).filter(object);
 }
 
-function pacingBlocked(id, options, beat) {
+function pacingBlocked(id, options, beat, adaptiveContract = null) {
   if (!HEAVY_TREATMENTS.has(id)) return null;
-  const pacing = pacingFor(options?.strategy, options?.look);
+  const pacing = pacingFor(options?.strategy, options?.look, adaptiveContract, beat);
   const history = historyRows(options, beat);
   const priorIds = history.map(row => row.treatmentId || row.selected?.treatmentId || row.media?.treatmentId).map(normalizeId);
-  let consecutive = 0;
-  for (let i = priorIds.length - 1; i >= 0 && priorIds[i] === normalizeId(id); i -= 1) consecutive += 1;
-  if (consecutive >= pacing.maxConsecutiveHeavy) return `pacing: ${id} would exceed the ${pacing.maxConsecutiveHeavy}-beat consecutive heavy-treatment cap`;
+  if (!adaptiveContract) {
+    let consecutive = 0;
+    for (let i = priorIds.length - 1; i >= 0 && priorIds[i] === normalizeId(id); i -= 1) consecutive += 1;
+    if (consecutive >= pacing.maxConsecutiveHeavy) return `pacing: ${id} would exceed the ${pacing.maxConsecutiveHeavy}-beat consecutive heavy-treatment cap`;
+  }
   const start = Number(beat?.timelineStartSec ?? beat?.startSec);
   const minute = Number.isFinite(start) ? Math.floor(start / 60) : null;
   if (minute !== null) {
@@ -340,7 +346,8 @@ function pacingBlocked(id, options, beat) {
       const rowStart = Number(row.timelineStartSec ?? row.startSec);
       return Number.isFinite(rowStart) && Math.floor(rowStart / 60) === minute && HEAVY_TREATMENTS.has(normalizeId(row.treatmentId || row.selected?.treatmentId || row.media?.treatmentId));
     }).length;
-    if (count >= pacing.maxHeavyPerMinute) return `pacing: minute ${minute + 1} already contains ${count} heavy treatments (cap ${pacing.maxHeavyPerMinute})`;
+    const discreteCap = Math.floor(pacing.maxHeavyPerMinute + 1e-9);
+    if (count >= discreteCap) return `pacing: minute ${minute + 1} already contains ${count} heavy treatments (cap ${pacing.maxHeavyPerMinute})`;
   }
   return null;
 }
@@ -366,6 +373,7 @@ function orderedIds(rows, config) {
  */
 export function planTreatment(beat = {}, options = {}) {
   const strategy = options.strategy || beat.strategy || {};
+  const adaptiveContract = options.adaptiveContract || loadPersistedAdaptiveContract(options.root || process.cwd());
   const registry = options.registry || {};
   const config = treatmentConfig(strategy, registry);
   const rowsById = new Map(registryRows(registry).map(row => [normalizeId(row.id), row]));
@@ -373,6 +381,7 @@ export function planTreatment(beat = {}, options = {}) {
   const ids = orderedIds(registryRows(registry), config);
   const decisions = [];
   const eligible = [];
+  const findings = [];
   for (const id of ids) {
     const row = rowsById.get(id);
     if (!row) continue;
@@ -380,13 +389,23 @@ export function planTreatment(beat = {}, options = {}) {
     if (!isEnabled(row, config)) reason = "domain strategy does not allow this treatment";
     else if (!matchesServes(row, beat, id)) reason = "registry serves does not match the beat intent/media class";
     else if (!requirements[id]) reason = `required data is unavailable for ${id}`;
-    else reason = pacingBlocked(id, options, beat);
+    else {
+      const familyFindings = auditTreatmentCandidate({ treatmentId: id, beat, history: historyRows(options, beat), adaptiveContract, durationSec: options.durationSec });
+      const blocked = familyFindings[0] || null;
+      if (blocked) {
+        reason = `${blocked.code}: ${blocked.message}`;
+        findings.push({ ...blocked, treatmentId: id, beatId: beat.id || null });
+      } else reason = pacingBlocked(id, options, beat, adaptiveContract);
+    }
     const params = reason ? {} : skeleton(id, beat);
     const decision = { treatmentId: id, status: "ineligible", reason: reason || "eligible fallback rung retained below the selected treatment", ...(reason ? {} : { params, rationale: reasonFor(id, beat) }) };
     decisions.push(decision);
     if (!reason) eligible.push({ treatmentId: id, params, rationale: reasonFor(id, beat), heavy: HEAVY_TREATMENTS.has(id), costClass: row.costClass || null, qaProfileId: row.qaProfile || null });
   }
-  const selected = eligible[0] || null;
+  const sectionName = normalizeSectionName(beat.sectionName || beat.section) || "body";
+  const selected = (adaptiveContract?.values?.sections?.[sectionName]?.variety?.noveltyRotation
+    ? leastRecentlyUsedFamily(eligible, historyRows(options, beat))[0]
+    : eligible[0]) || null;
   if (selected) {
     for (const decision of decisions) {
       if (decision.treatmentId === selected.treatmentId) {
@@ -407,7 +426,10 @@ export function planTreatment(beat = {}, options = {}) {
     eligibleLadder: clone(eligible),
     treatmentLadder: clone(decisions),
     decisions: clone(decisions),
-    pacing: pacingFor(strategy, options.look),
+    findings: clone(findings),
+    pacing: pacingFor(strategy, options.look, adaptiveContract, beat),
+    adaptiveContractSha256: adaptiveContract?.contractSha256 || null,
+    noveltyRotation: selected ? { family: treatmentFamily(selected.treatmentId), selectedTreatmentId: selected.treatmentId } : null,
   };
 }
 

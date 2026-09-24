@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 import { readJson, writeJson } from "./lib/files.mjs";
 import { validateMusicPlan } from "./validate_music_plan.mjs";
 import { resolveSonicIdentity } from "./lib/ambience_planner.mjs";
+import { loadPersistedAdaptiveContract } from "./lib/adaptive_contract.mjs";
+import { buildSectionBoundaries, sectionNameFor } from "./lib/section_boundaries.mjs";
 
 const ROOT = process.cwd();
 const text = value => String(value ?? "").trim();
@@ -21,12 +23,14 @@ function sectionText(section) {
   return [section.id, section.title, section.chapter, section.chapterTitle, section.narration, section.narrationText, section.text, section.description, section.intent, section.narrativeRole, section.beatIntent, section.mediaSubject, section.location, section.era].flat().filter(Boolean).join(" ");
 }
 
-function sectionTiming(section, index, priorEnd = 0) {
+function sectionTiming(section, index, priorEnd = 0, adaptiveContract = null) {
   const start = Number(section.startSec ?? section.start ?? priorEnd);
   const explicitEnd = Number(section.endSec ?? section.end);
   const duration = Number(section.durationSec ?? section.duration);
   const words = Number(section.wordCount ?? section.words ?? String(section.narration || section.narrationText || section.text || "").trim().split(/\s+/).filter(Boolean).length);
-  const end = Number.isFinite(explicitEnd) ? explicitEnd : start + (Number.isFinite(duration) && duration > 0 ? duration : Math.max(1, words / Math.max(0.1, Number(section.wordsPerSecond ?? 2.2))));
+  const wpmRange = adaptiveContract?.values?.sections?.body?.voice?.wordsPerMinute;
+  const contractWpm = Array.isArray(wpmRange) ? (Number(wpmRange[0]) + Number(wpmRange[1])) / 2 : 132;
+  const end = Number.isFinite(explicitEnd) ? explicitEnd : start + (Number.isFinite(duration) && duration > 0 ? duration : Math.max(1, words * 60 / Math.max(70, Number(section.wordsPerMinute ?? contractWpm))));
   return { startSec: Math.max(0, start), endSec: Math.max(start, end), wordCount: words };
 }
 
@@ -79,15 +83,17 @@ export function scoreSectionRoles(section = {}, { policy = readSectionSoundPolic
 
 function sectionKey(section, index) { return text(section.id || section.sectionId || section.chapterId || section.chapter || `section-${index + 1}`); }
 
-export function deriveSectionEmotionPlan(sections = [], { policy = readSectionSoundPolicy(), look = null, domainStrategy = null, sonicIdentity = null } = {}) {
+export function deriveSectionEmotionPlan(sections = [], { policy = readSectionSoundPolicy(), look = null, domainStrategy = null, sonicIdentity = null, adaptiveContract = null } = {}) {
   const identity = sonicIdentity || look?.sonicIdentity || resolveSonicIdentity({ look, domainStrategy });
   const aliases = [identity.id, look?.id, look?.profile, look?.domain, look?.channel, look?.brand].map(norm).filter(Boolean);
   const identityEntry = Object.entries(policy.identities || {}).find(([id, row]) => aliases.includes(norm(id)) || (row.aliases || []).map(norm).some(alias => aliases.includes(alias))) || ["documentary-neutral", policy.identities?.["documentary-neutral"]];
   const identityConfig = { id: identityEntry[0], ...(identityEntry[1] || {}) };
   const rows = [];
   let previous = null, priorEnd = 0;
-  for (const [index, section] of (Array.isArray(sections) ? sections : []).entries()) {
-    const timing = sectionTiming(section, index, priorEnd); priorEnd = timing.endSec;
+  const timed = [];
+  for (const [index, section] of (Array.isArray(sections) ? sections : []).entries()) { const timing = sectionTiming(section, index, priorEnd, adaptiveContract); priorEnd = timing.endSec; timed.push({ section, timing }); }
+  const boundaries = priorEnd > 0 ? buildSectionBoundaries({ durationSec: priorEnd, sections: timed.map(({ section, timing }) => ({ ...section, ...timing, sectionName: section.sectionName || section.section || section.id })) }) : null;
+  for (const [index, { section, timing }] of timed.entries()) {
     const scored = scoreSectionRoles(section, { policy, index });
     const candidate = scored.selected;
     const previousScore = previous ? scored.scores.find(row => row.role === previous.role)?.score || 0 : 0;
@@ -104,17 +110,24 @@ export function deriveSectionEmotionPlan(sections = [], { policy = readSectionSo
     else if (candidateHasEvidence && previousHasEvidence && previous && adjacent && !contextChanged && candidate.role !== previous.role && candidate.score < previousScore + margin) { role = previous.role; decision = "hysteresis-score-margin"; }
     else if (previous && contextChanged && candidate.role !== previous.role) decision = "chapter-context-change";
     const profile = policy.roleProfiles[role] || policy.roleProfiles.explanation;
+    const sectionName = sectionNameFor(section, timing.startSec, boundaries) || "body";
+    const contractSection = adaptiveContract?.values?.sections?.[sectionName];
+    const audioContract = contractSection?.audio;
+    const intensityCeiling = Number(audioContract?.musicIntensityCeiling ?? 1);
+    const musicIntensity = Object.fromEntries(Object.entries(profile.intensity || {}).map(([key, value]) => [key, Math.min(Number(value), intensityCeiling * 10)]));
     const wps = timing.wordCount / Math.max(0.1, timing.endSec - timing.startSec);
     const arousal = clamp(Number(profile.arousal ?? profile.intensity?.peak ?? 5) + (wps >= Number(policy.pacing?.highWps ?? 2.6) ? Number(policy.pacing?.arousalBoostHigh ?? 2) : 0), 1, 10);
     const key = sectionKey(section, index);
     const evidence = (scored.scores.find(row => row.role === role)?.evidence || []).concat(decision.startsWith("hysteresis") ? [{ source: "hysteresis", term: previous.role, weight: 0, matched: previous.role }] : []);
     rows.push({
       id: key, sectionId: key, startSec: timing.startSec, endSec: timing.endSec, durationSec: timing.endSec - timing.startSec,
-      role, valence: profile.valence, arousal, wordsPerSecond: Number(wps.toFixed(3)), evidence, decision,
+      role, sectionName, valence: profile.valence, arousal, wordsPerSecond: Number(wps.toFixed(3)), wordsPerMinute: Number((wps * 60).toFixed(2)), evidence, decision,
       identityId: identityConfig?.id || identity.id || "documentary-neutral", identityDescriptors: [...(identityConfig?.descriptors || []), ...(identity.descriptors || [])].filter(Boolean),
       instrumentation: [...(profile.instrumentation || []), ...(identityConfig?.instrumentationModifiers || [])].filter((item, itemIndex, all) => all.indexOf(item) === itemIndex),
-      intensity: { ...profile.intensity }, tempoBpm: { ...profile.tempoBpm }, narrativeFunction: profile.narrativeFunction,
+      intensity: musicIntensity, tempoBpm: { ...profile.tempoBpm }, narrativeFunction: profile.narrativeFunction,
       transitionIn: profile.transitionIn, transitionOut: profile.transitionOut, sfxDensityFactor: Number(profile.sfxDensityFactor ?? 1) * Number(identityConfig?.densityMultiplier ?? 1), ambienceGain: Number(profile.ambienceGain ?? 0.5), revealDropoutSec: Number(profile.revealDropoutSec || 0),
+      adaptiveAudio: audioContract ? { musicPresence: Boolean(audioContract.musicPresence), musicIntensityCeiling: intensityCeiling, voDominanceMarginDb: audioContract.voDominanceMarginDb, ambienceLevelDb: audioContract.ambienceLevelDb, ambienceDensityPerMinute: audioContract.ambienceDensityPerMinute, sfxDensityPerMinute: audioContract.sfxDensityPerMinute, stingerDensityPerMinute: audioContract.stingerDensityPerMinute, riserDensityPerMinute: audioContract.riserDensityPerMinute, whooshDensityPerMinute: audioContract.whooshDensityPerMinute } : null,
+      adaptiveContractSha256: adaptiveContract?.contractSha256 || null,
     });
     previous = { role, endSec: timing.endSec, section, hasEvidence: candidateHasEvidence, contextKey };
   }
@@ -127,28 +140,29 @@ function cueFor(section, index, plan, motifId) {
   const previous = plan.sections[index - 1];
   return {
     id: `section-${String(index + 1).padStart(2, "0")}-${section.id.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`,
-    mode: "suno-generated", beatIds: [section.id], startSec: section.startSec, endSec: end,
+    mode: section.adaptiveAudio?.musicPresence === false ? "silence" : "suno-generated", ...(section.adaptiveAudio?.musicPresence === false ? { status: "intentional-silence" } : {}), beatIds: [section.id], sectionName: section.sectionName, startSec: section.startSec, endSec: end,
     narrativeFunction: section.narrativeFunction, emotionalArc: `${role}; valence ${section.valence}/10, arousal ${section.arousal}/10${section.identityDescriptors.length ? `; sonic identity ${section.identityDescriptors.join(", ")}` : ""}`, intensity: section.intensity,
     motifId, continuityGroup: index === 0 || previous?.role !== role ? `section-${index + 1}` : `section-${index}`,
     transitionIn: section.transitionIn, transitionOut: section.transitionOut, narrationDensity: section.wordsPerSecond >= 2.6 ? "high" : section.wordsPerSecond >= 1.6 ? "medium" : "low",
-    reason: `Section ${section.id} uses ${role} because ${section.evidence.slice(0, 3).map(row => `${row.source}:${row.term}`).join(", ") || "its declared narrative position"}; music remains below narration and phrase-crossfades at the boundary.`,
+    reason: `${section.adaptiveAudio?.musicPresence === false ? "Intentional silence" : "Section score"}: ${section.id} uses ${role} because ${section.evidence.slice(0, 3).map(row => `${row.source}:${row.term}`).join(", ") || "its declared narrative position"}; music remains below narration and phrase-crossfades at the boundary.`,
     tempoBpm: section.tempoBpm, instrumentation: section.instrumentation, avoid: cueAvoid(), makeInstrumental: true,
-    mix: { integratedLufs: -25, narrationDuckingDb: -8, fadeInSec: Math.min(1.5, Math.max(.25, section.durationSec / 6)), fadeOutSec: Math.min(1.5, Math.max(.25, section.durationSec / 5)) },
+    mix: { integratedLufs: -25, narrationDuckingDb: -Math.max(8, Number(section.adaptiveAudio?.voDominanceMarginDb || 0)), fadeInSec: Math.min(1.5, Math.max(.25, section.durationSec / 6)), fadeOutSec: Math.min(1.5, Math.max(.25, section.durationSec / 5)) },
     sectionRole: role, sectionEvidence: section.evidence, emotion: { valence: section.valence, arousal: section.arousal }, sonicIdentity: { id: section.identityId, descriptors: section.identityDescriptors },
       ...(isReveal ? { preRevealDropoutSec: clamp(section.revealDropoutSec || 0.8, 0.5, 1.5), revealAtSec: Number(section.revealAtSec ?? section.startSec + Math.min(1.5, section.durationSec * 0.35)), revealImpact: true } : {}),
   };
 }
 
-export function authorMusicPlan({ episode = ["EP", "000"].join(""), sections = [], look = null, domainStrategy = null, sonicIdentity = null, root = ROOT, outputFile = null, motifId = "documentary-continuity" } = {}) {
+export function authorMusicPlan({ episode = ["EP", "000"].join(""), sections = [], look = null, domainStrategy = null, sonicIdentity = null, root = ROOT, outputFile = null, motifId = "documentary-continuity", adaptiveContract: suppliedAdaptiveContract = null } = {}) {
   if (!/^EP\d{3}$/i.test(String(episode))) throw new Error("music plan requires an EP### episode");
-  const policy = readSectionSoundPolicy(root), emotionPlan = deriveSectionEmotionPlan(sections, { policy, look, domainStrategy, sonicIdentity });
+  const adaptiveContract = suppliedAdaptiveContract || loadPersistedAdaptiveContract(root);
+  const policy = readSectionSoundPolicy(root), emotionPlan = deriveSectionEmotionPlan(sections, { policy, look, domainStrategy, sonicIdentity, adaptiveContract });
   const allowedDescriptors = new Set(policy.controlledVocabulary?.descriptors || []), allowedInstrumentation = new Set(policy.controlledVocabulary?.instrumentation || []);
   for (const section of emotionPlan.sections) {
     for (const descriptor of section.identityDescriptors) if (!allowedDescriptors.has(String(descriptor).toLowerCase())) throw new Error(`section ${section.id} has uncontrolled sonic descriptor: ${descriptor}`);
     for (const instrument of section.instrumentation) if (!allowedInstrumentation.has(String(instrument).toLowerCase())) throw new Error(`section ${section.id} has uncontrolled instrumentation: ${instrument}`);
   }
   const cues = emotionPlan.sections.map((section, index) => cueFor(section, index, emotionPlan, motifId));
-  const plan = { schemaVersion: 1, episode: String(episode).toUpperCase(), skillsInvoked: ["media-use", "premium-video-production"], motifBible: { primaryMotif: "A restrained documentary continuity motif bends with each section's emotional arc while speech stays primary.", palette: ["felt piano", "soft strings", "filtered synth"] }, sectionEmotionPlan: emotionPlan, cues };
+  const plan = { schemaVersion: 1, episode: String(episode).toUpperCase(), adaptiveContractSha256: adaptiveContract?.contractSha256 || null, skillsInvoked: ["media-use", "premium-video-production"], motifBible: { primaryMotif: "A restrained documentary continuity motif bends with each section's emotional arc while speech stays primary.", palette: ["felt piano", "soft strings", "filtered synth"] }, sectionEmotionPlan: emotionPlan, cues };
   validateMusicPlan(plan, root);
   if (outputFile) writeJson(path.resolve(root, outputFile), plan);
   return plan;

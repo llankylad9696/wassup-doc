@@ -3,6 +3,8 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { loadPersistedAdaptiveContract } from "./adaptive_contract.mjs";
+import { buildSectionBoundaries, sectionNameFor } from "./section_boundaries.mjs";
 
 export const AMBIENCE_ROLES = Object.freeze([
   "desert-wind", "arctic-ice", "rain-storm", "fire-crackle", "cave-drip",
@@ -14,8 +16,8 @@ export const AMBIENCE_ROLES = Object.freeze([
 ]);
 
 export const AMBIENCE_POLICY = Object.freeze({
-  minDb: -32,
-  maxDb: -28,
+  minDb: -48,
+  maxDb: -18,
   crossfadeSec: 0.3,
   cutGuardSec: 0.3,
   maxPerScene: 1,
@@ -209,7 +211,7 @@ function decisionFor(scene, options, previousState) {
   };
 }
 
-export function planAmbienceBed(scene = {}, { sceneIndex = 0, chapterId = null, domainStrategy = null, look = null, durationSec = null, sourcePolicy = {}, roleOverride = null, roleDecision = null, identity = null } = {}) {
+export function planAmbienceBed(scene = {}, { sceneIndex = 0, chapterId = null, domainStrategy = null, look = null, durationSec = null, sourcePolicy = {}, roleOverride = null, roleDecision = null, identity = null, adaptiveContract = null, sectionName = null } = {}) {
   const scoring = roleDecision || (() => {
     const explicit = normalize(scene.ambienceRole || scene.ambience || scene.role);
     if (AMBIENCE_ROLES.includes(explicit)) return { role: explicit, selected: { role: explicit, score: 0, evidence: [{ field: "explicit", term: explicit, weight: 99, matched: explicit }] }, reason: "explicit-role", matchedEvidence: [{ field: "explicit", term: explicit, weight: 99, matched: explicit }] };
@@ -223,19 +225,26 @@ export function planAmbienceBed(scene = {}, { sceneIndex = 0, chapterId = null, 
   const safeDuration = Math.max(0, duration);
   const crossfadeSec = clamp(Number(sourcePolicy.crossfadeSec ?? AMBIENCE_POLICY.crossfadeSec), 0, Math.min(2, safeDuration / 2 || 0));
   const emotionGain = Number(scene.ambienceGain ?? scene.sectionSound?.ambienceGain ?? scene.emotionPlan?.ambienceGain);
-  const baseLevelDb = Number(scene.ambienceDb ?? look?.ambienceDb ?? -30);
-  const levelDb = clamp(baseLevelDb + (Number.isFinite(emotionGain) ? 20 * Math.log10(Math.max(.05, emotionGain)) : 0), AMBIENCE_POLICY.minDb, AMBIENCE_POLICY.maxDb);
+  const contract = adaptiveContract || loadPersistedAdaptiveContract(process.cwd());
+  const resolvedSectionName = sectionName || scene.sectionName || scene.section || "body";
+  const contractAudio = contract?.values?.sections?.[resolvedSectionName]?.audio;
+  const contractLevelDb = Number(contractAudio?.ambienceLevelDb);
+  const baseLevelDb = Number.isFinite(contractLevelDb) ? contractLevelDb : Number(scene.ambienceDb ?? look?.ambienceDb ?? -30);
+  const gainedLevelDb = clamp(baseLevelDb + (Number.isFinite(emotionGain) ? 20 * Math.log10(Math.max(.05, emotionGain)) : 0), AMBIENCE_POLICY.minDb, AMBIENCE_POLICY.maxDb);
+  const levelDb = Number.isFinite(contractLevelDb) ? Math.min(gainedLevelDb, contractLevelDb) : gainedLevelDb;
+  const voBedUnderDb = Math.max(0, Number(contractAudio?.voDominanceMarginDb ?? AMBIENCE_POLICY.voBedUnderDb));
   const resolvedIdentity = identity || resolveSonicIdentity({ look, domainStrategy });
   return {
     schemaVersion: 2, id: text(scene.id || scene.sceneId || chapterId || `scene-${sceneIndex + 1}`), sceneIndex, chapterId: text(chapterId || scene.chapterId) || null, role,
     query: ambienceQuery(role, scene), startSec: Math.max(0, startSec), endSec: Math.max(startSec, startSec + safeDuration), durationSec: safeDuration,
     levelDb, crossfadeSec, cutGuardSec: AMBIENCE_POLICY.cutGuardSec, loop: true, roleSpanSec: Number(scoring.roleSpanSec || safeDuration), bedGroupId: `${role}:${text(chapterId || scene.chapterId) || "chapter"}`,
+    sectionName: resolvedSectionName, ambienceDensityPerMinute: Number(contractAudio?.ambienceDensityPerMinute ?? 1), adaptiveContractSha256: contract?.contractSha256 || null,
     matchedEvidence: scoring.matchedEvidence || scoring.selected?.evidence || [], roleDecision: { ...scoring, role }, evidence: scoring.matchedEvidence || scoring.selected?.evidence || [],
     sonicIdentity: resolvedIdentity,
     sectionRole: text(scene.sectionRole || scene.sectionSound?.role || scene.emotionPlan?.role) || null,
     emotion: scene.emotion || scene.sectionSound?.emotion || scene.emotionPlan?.emotion || null,
     sfxDensityFactor: Number(scene.sfxDensityFactor ?? scene.sectionSound?.sfxDensityFactor ?? scene.emotionPlan?.sfxDensityFactor) || 1,
-    speechBand: AMBIENCE_POLICY.speechBand, speechBandCarveDb: AMBIENCE_POLICY.speechBandCarveDb, voBedUnderDb: AMBIENCE_POLICY.voBedUnderDb,
+    speechBand: AMBIENCE_POLICY.speechBand, speechBandCarveDb: AMBIENCE_POLICY.speechBandCarveDb, voBedUnderDb,
     sourceChain: ["ai33-reviewed-generated", "approved-channel-kit", "installed-dependency-pixabay", "openverse-audio-cc0-pdm", "freesound-cc0"],
     sourcePolicy: { openverseLicenses: sourcePolicy.openverseLicenses || ["cc0", "pdm"], generatedFirst: true },
     installedDependency: "hyperframes-pixabay-sfx-when-present",
@@ -244,6 +253,9 @@ export function planAmbienceBed(scene = {}, { sceneIndex = 0, chapterId = null, 
 }
 
 export function planAmbienceBeds(scenes = [], options = {}) {
+  const contract = options.adaptiveContract || loadPersistedAdaptiveContract(options.root || process.cwd());
+  const durationSec = Math.max(0, ...(Array.isArray(scenes) ? scenes : []).map(scene => Number(scene?.endSec ?? scene?.end ?? (Number(scene?.startSec ?? scene?.start ?? 0) + Number(scene?.durationSec ?? scene?.duration ?? 0)))).filter(Number.isFinite));
+  const boundaries = durationSec > 0 ? buildSectionBoundaries({ durationSec, sections: options.sections || [], beats: scenes }) : null;
   const rows = [];
   let previous = null;
   for (const [index, scene] of (Array.isArray(scenes) ? scenes : []).entries()) {
@@ -255,13 +267,19 @@ export function planAmbienceBeds(scenes = [], options = {}) {
     const decision = decisionFor(sectionScene, options, previous);
     const sameRole = previous?.role === decision.role && decision.adjacent;
     const spanSec = sameRole ? Number(previous.spanSec || 0) + Math.max(0, timingEnd - timingStart) : Math.max(0, timingEnd - timingStart);
-    const row = planAmbienceBed(sectionScene, { ...options, sceneIndex: index, chapterId: options.chapterId || scene?.chapterId, roleOverride: decision.role, roleDecision: { ...decision, roleSpanSec: spanSec }, identity: resolveSonicIdentity(options) });
+    const resolvedSection = sectionNameFor(scene, timingStart, boundaries) || "body";
+    const audioContract = contract?.values?.sections?.[resolvedSection]?.audio;
+    const densityCap = Number(audioContract?.ambienceDensityPerMinute ?? Infinity);
+    const densitySpacing = Number.isFinite(densityCap) && densityCap > 0 ? 60 / densityCap : densityCap <= 0 ? Infinity : 0;
+    const priorDensity = rows.filter(item => item.sectionName === resolvedSection && item.startSec > timingStart - densitySpacing && item.startSec <= timingStart).length;
+    if (priorDensity > 0 || densitySpacing === Infinity) continue;
+    const row = planAmbienceBed(sectionScene, { ...options, adaptiveContract: contract, sectionName: resolvedSection, sceneIndex: index, chapterId: options.chapterId || scene?.chapterId, roleOverride: decision.role, roleDecision: { ...decision, roleSpanSec: spanSec }, identity: resolveSonicIdentity(options) });
     row.roleSpanSec = spanSec;
     row.bedGroupId = sameRole ? previous.bedGroupId : `${row.role}:${row.chapterId || "chapter"}:${index}`;
     rows.push(row);
     previous = { role: row.role, scene, endSec: row.endSec, spanSec, bedGroupId: row.bedGroupId };
   }
-  return { schemaVersion: 2, policy: { ...AMBIENCE_POLICY }, beds: rows, planSha256: hash(rows) };
+  return { schemaVersion: 2, policy: { ...AMBIENCE_POLICY }, adaptiveContractSha256: contract?.contractSha256 || null, sectionBoundaries: boundaries, beds: rows, planSha256: hash(rows) };
 }
 
 /** Resolve only the next eligible source. Resolvers return a reviewed row or null. */

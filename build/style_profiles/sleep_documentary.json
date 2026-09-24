@@ -1,14 +1,1121 @@
 {
   "id": "sleep_documentary",
-  "detect": ["sleep documentary", "bedtime documentary", "relaxing history", "sleep history", "calm documentary", "fall asleep"],
+  "detect": [
+    "sleep documentary",
+    "bedtime documentary",
+    "relaxing history",
+    "sleep history",
+    "calm documentary",
+    "fall asleep"
+  ],
   "audience": "adult sleep/relaxation audience requiring low-arousal but factually rigorous long-form narration",
-  "pacing": {"cutsPerMinute": [3, 7], "takeoverHoldMax": 12, "brollSegmentMax": 12},
-  "hook": {"coldOpenMaxSec": 18, "firstPayoffMaxSec": 55, "device": "gentle curiosity, place, object or historical question without urgency or alarm"},
-  "retention": {"openLoops": "setting -> slow discovery -> context -> consequence -> reflective close", "patternInterruptEverySec": 55, "midRollReHook": "quiet change of place, period or question", "outro": "resolved context with no high-arousal cliffhanger"},
-  "sources": {"primary": ["archives", "museum/institutional collections", "primary documents", "official historical data", "credible scholarship", "licensed/open ambience and footage"], "hardRule": "Low-arousal presentation never relaxes evidence standards; chronology, quotations, geography and named events remain source-bound."},
-  "sfx": {"character": "sparse natural ambience and quiet motivated foley", "densityPerMinute": [0, 2], "avoid": ["stingers", "booms", "sharp notification sounds", "sudden loud transitions", "constant foley"]},
+  "pacing": {
+    "cutsPerMinute": [
+      3,
+      7
+    ],
+    "takeoverHoldMax": 12,
+    "brollSegmentMax": 12
+  },
+  "hook": {
+    "coldOpenMaxSec": 18,
+    "firstPayoffMaxSec": 55,
+    "device": "gentle curiosity, place, object or historical question without urgency or alarm"
+  },
+  "retention": {
+    "openLoops": "setting -> slow discovery -> context -> consequence -> reflective close",
+    "patternInterruptEverySec": 55,
+    "midRollReHook": "quiet change of place, period or question",
+    "outro": "resolved context with no high-arousal cliffhanger"
+  },
+  "sources": {
+    "primary": [
+      "archives",
+      "museum/institutional collections",
+      "primary documents",
+      "official historical data",
+      "credible scholarship",
+      "licensed/open ambience and footage"
+    ],
+    "hardRule": "Low-arousal presentation never relaxes evidence standards; chronology, quotations, geography and named events remain source-bound."
+  },
+  "sfx": {
+    "character": "sparse natural ambience and quiet motivated foley",
+    "densityPerMinute": [
+      0,
+      2
+    ],
+    "avoid": [
+      "stingers",
+      "booms",
+      "sharp notification sounds",
+      "sudden loud transitions",
+      "constant foley"
+    ]
+  },
   "bgm": "very low-energy continuous instrumental or ambience with conservative dynamics and long fades",
   "typography": "minimal large calm labels for place/date/source only when useful",
-  "structure": ["gentle orientation", "setting", "context", "slow development", "detail", "consequence", "quiet reflection"],
-  "motionGrammar": {"treatments": ["hold", "slow-push", "lateral-drift", "parallax-2.5d", "contextual-evidence", "layered-blur", "map-route"], "rules": {"motion": "prefer long continuous movement and stable framing over repeated cuts", "contrast": "avoid abrupt luminance or scale jumps", "archive": "preserve source/period truth even when presentation is softened", "transitions": "slow matched cuts or restrained dissolves; never use startling transition effects"}}
+  "structure": [
+    "gentle orientation",
+    "setting",
+    "context",
+    "slow development",
+    "detail",
+    "consequence",
+    "quiet reflection"
+  ],
+  "motionGrammar": {
+    "treatments": [
+      "hold",
+      "slow-push",
+      "lateral-drift",
+      "parallax-2.5d",
+      "contextual-evidence",
+      "layered-blur",
+      "map-route"
+    ],
+    "rules": {
+      "motion": "prefer long continuous movement and stable framing over repeated cuts",
+      "contrast": "avoid abrupt luminance or scale jumps",
+      "archive": "preserve source/period truth even when presentation is softened",
+      "transitions": "slow matched cuts or restrained dissolves; never use startling transition effects"
+    }
+  },
+  "adaptiveContract": {
+    "sourceLabel": "style-profile:sleep_documentary",
+    "sections": {
+      "coldOpen": {
+        "visual": {
+          "cutsPerMinute": [
+            1.76,
+            3.52
+          ],
+          "minShotSec": 8,
+          "maxShotSec": 32.4,
+          "patternInterruptIntervalSec": 477
+        },
+        "transitions": {
+          "intensityCeiling": "dissolve",
+          "maxPerMinute": 0.25,
+          "allowedKinds": [
+            "dissolve"
+          ],
+          "hardCutShareMin": 0
+        },
+        "variety": {
+          "heavyTreatmentsPerMinute": 0.35,
+          "noveltyRotation": true,
+          "families": {
+            "map": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 240,
+              "maxPerSection": 1,
+              "maxEpisodeShare": 0.16
+            },
+            "3d": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "chart": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "stat-callout": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "callout-annotation": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "tracked-annotation": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "archival-still": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "stock-video": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "sot": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 3,
+              "maxEpisodeShare": 0.2
+            },
+            "generated-designed-scene": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "text-card": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            }
+          }
+        },
+        "sourceClassMix": {
+          "archival": 0.5,
+          "stock": 0.65,
+          "generated": 0.02,
+          "sot": 0.03,
+          "designed": 0.08,
+          "evidence": 0.15
+        },
+        "literalness": {
+          "mode": "contextual-calm",
+          "contextualVisualMaxShare": 0.42,
+          "factualMustShow": true
+        },
+        "audio": {
+          "voDominanceMarginDb": 10,
+          "ambienceLevelDb": -27,
+          "ambienceDensityPerMinute": 1.2,
+          "musicPresence": false,
+          "musicIntensityCeiling": 0.25,
+          "sfxDensityPerMinute": [
+            0,
+            0.2
+          ],
+          "stingerDensityPerMinute": 0,
+          "riserDensityPerMinute": 0,
+          "whooshDensityPerMinute": 0,
+          "sfxMinSpacingSec": 90,
+          "sotMaxRuntimeShare": 0.03,
+          "sotLeadInMs": 150,
+          "sotLeadOutMs": 250
+        },
+        "voice": {
+          "wordsPerMinute": [
+            92,
+            118
+          ],
+          "pauseScale": 1.55,
+          "maxSentenceWords": 18,
+          "presenceEqDb": 1,
+          "deEssStrength": 0.3
+        },
+        "text": {
+          "minReadSeconds": 4.2,
+          "readingSpeedWpm": 129,
+          "minFontPx1080": 42,
+          "maxWordsPerCard": 9,
+          "contrastFloor": 4.5,
+          "safeMarginPx": {
+            "left": 192,
+            "right": 192,
+            "top": 108,
+            "bottom": 108
+          },
+          "captionsAlwaysForSot": true,
+          "captionsAlwaysForPhone": true,
+          "fullCaptions": true
+        },
+        "hook": {
+          "coldOpenMaxSec": 30,
+          "firstPayoffMaxSec": 240,
+          "allowedDevices": [
+            "calm-question",
+            "sensory-orientation",
+            "quiet-promise"
+          ],
+          "allowSotColdOpen": false
+        },
+        "retention": {
+          "chapterRestartEverySec": 900,
+          "heroMomentsPerFiveMinutes": {
+            "min": 0,
+            "max": 1
+          },
+          "exactAssetReuseMax": 2,
+          "callbackReuseMax": 2,
+          "callbackMinSpacingSec": 60
+        },
+        "spatial": {
+          "maxPerFiveMinutes": 1,
+          "minSameModeSpacingSec": 240
+        }
+      },
+      "hook": {
+        "visual": {
+          "cutsPerMinute": [
+            2,
+            4
+          ],
+          "minShotSec": 8,
+          "maxShotSec": 32.4,
+          "patternInterruptIntervalSec": 420
+        },
+        "transitions": {
+          "intensityCeiling": "dissolve",
+          "maxPerMinute": 0.25,
+          "allowedKinds": [
+            "dissolve"
+          ],
+          "hardCutShareMin": 0
+        },
+        "variety": {
+          "heavyTreatmentsPerMinute": 0.35,
+          "noveltyRotation": true,
+          "families": {
+            "map": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 240,
+              "maxPerSection": 1,
+              "maxEpisodeShare": 0.16
+            },
+            "3d": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "chart": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "stat-callout": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "callout-annotation": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "tracked-annotation": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "archival-still": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "stock-video": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "sot": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 3,
+              "maxEpisodeShare": 0.2
+            },
+            "generated-designed-scene": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "text-card": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            }
+          }
+        },
+        "sourceClassMix": {
+          "archival": 0.5,
+          "stock": 0.65,
+          "generated": 0.02,
+          "sot": 0.03,
+          "designed": 0.08,
+          "evidence": 0.15
+        },
+        "literalness": {
+          "mode": "contextual-calm",
+          "contextualVisualMaxShare": 0.42,
+          "factualMustShow": true
+        },
+        "audio": {
+          "voDominanceMarginDb": 10,
+          "ambienceLevelDb": -27,
+          "ambienceDensityPerMinute": 1.2,
+          "musicPresence": true,
+          "musicIntensityCeiling": 0.25,
+          "sfxDensityPerMinute": [
+            0,
+            0.2
+          ],
+          "stingerDensityPerMinute": 0,
+          "riserDensityPerMinute": 0,
+          "whooshDensityPerMinute": 0,
+          "sfxMinSpacingSec": 90,
+          "sotMaxRuntimeShare": 0.03,
+          "sotLeadInMs": 150,
+          "sotLeadOutMs": 250
+        },
+        "voice": {
+          "wordsPerMinute": [
+            92,
+            118
+          ],
+          "pauseScale": 1.55,
+          "maxSentenceWords": 18,
+          "presenceEqDb": 1,
+          "deEssStrength": 0.3
+        },
+        "text": {
+          "minReadSeconds": 4.2,
+          "readingSpeedWpm": 129,
+          "minFontPx1080": 42,
+          "maxWordsPerCard": 9,
+          "contrastFloor": 4.5,
+          "safeMarginPx": {
+            "left": 192,
+            "right": 192,
+            "top": 108,
+            "bottom": 108
+          },
+          "captionsAlwaysForSot": true,
+          "captionsAlwaysForPhone": true,
+          "fullCaptions": true
+        },
+        "hook": {
+          "coldOpenMaxSec": 30,
+          "firstPayoffMaxSec": 240,
+          "allowedDevices": [
+            "calm-question",
+            "sensory-orientation",
+            "quiet-promise"
+          ],
+          "allowSotColdOpen": false
+        },
+        "retention": {
+          "chapterRestartEverySec": 900,
+          "heroMomentsPerFiveMinutes": {
+            "min": 0,
+            "max": 1
+          },
+          "exactAssetReuseMax": 2,
+          "callbackReuseMax": 2,
+          "callbackMinSpacingSec": 60
+        },
+        "spatial": {
+          "maxPerFiveMinutes": 1,
+          "minSameModeSpacingSec": 240
+        }
+      },
+      "build": {
+        "visual": {
+          "cutsPerMinute": [
+            1.9,
+            3.8
+          ],
+          "minShotSec": 8,
+          "maxShotSec": 45,
+          "patternInterruptIntervalSec": 442
+        },
+        "transitions": {
+          "intensityCeiling": "dissolve",
+          "maxPerMinute": 0.25,
+          "allowedKinds": [
+            "dissolve"
+          ],
+          "hardCutShareMin": 0
+        },
+        "variety": {
+          "heavyTreatmentsPerMinute": 0.35,
+          "noveltyRotation": true,
+          "families": {
+            "map": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 240,
+              "maxPerSection": 1,
+              "maxEpisodeShare": 0.16
+            },
+            "3d": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "chart": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "stat-callout": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "callout-annotation": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "tracked-annotation": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "archival-still": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "stock-video": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "sot": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 3,
+              "maxEpisodeShare": 0.2
+            },
+            "generated-designed-scene": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "text-card": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            }
+          }
+        },
+        "sourceClassMix": {
+          "archival": 0.5,
+          "stock": 0.65,
+          "generated": 0.02,
+          "sot": 0.03,
+          "designed": 0.08,
+          "evidence": 0.15
+        },
+        "literalness": {
+          "mode": "contextual-calm",
+          "contextualVisualMaxShare": 0.42,
+          "factualMustShow": true
+        },
+        "audio": {
+          "voDominanceMarginDb": 10,
+          "ambienceLevelDb": -27,
+          "ambienceDensityPerMinute": 1.2,
+          "musicPresence": true,
+          "musicIntensityCeiling": 0.25,
+          "sfxDensityPerMinute": [
+            0,
+            0.2
+          ],
+          "stingerDensityPerMinute": 0,
+          "riserDensityPerMinute": 0,
+          "whooshDensityPerMinute": 0,
+          "sfxMinSpacingSec": 90,
+          "sotMaxRuntimeShare": 0.03,
+          "sotLeadInMs": 150,
+          "sotLeadOutMs": 250
+        },
+        "voice": {
+          "wordsPerMinute": [
+            92,
+            118
+          ],
+          "pauseScale": 1.55,
+          "maxSentenceWords": 18,
+          "presenceEqDb": 1,
+          "deEssStrength": 0.3
+        },
+        "text": {
+          "minReadSeconds": 4.2,
+          "readingSpeedWpm": 129,
+          "minFontPx1080": 42,
+          "maxWordsPerCard": 9,
+          "contrastFloor": 4.5,
+          "safeMarginPx": {
+            "left": 192,
+            "right": 192,
+            "top": 108,
+            "bottom": 108
+          },
+          "captionsAlwaysForSot": true,
+          "captionsAlwaysForPhone": true,
+          "fullCaptions": true
+        },
+        "hook": {
+          "coldOpenMaxSec": 30,
+          "firstPayoffMaxSec": 240,
+          "allowedDevices": [
+            "calm-question",
+            "sensory-orientation",
+            "quiet-promise"
+          ],
+          "allowSotColdOpen": false
+        },
+        "retention": {
+          "chapterRestartEverySec": 900,
+          "heroMomentsPerFiveMinutes": {
+            "min": 0,
+            "max": 1
+          },
+          "exactAssetReuseMax": 2,
+          "callbackReuseMax": 2,
+          "callbackMinSpacingSec": 60
+        },
+        "spatial": {
+          "maxPerFiveMinutes": 1,
+          "minSameModeSpacingSec": 240
+        }
+      },
+      "body": {
+        "visual": {
+          "cutsPerMinute": [
+            1.8,
+            3.6
+          ],
+          "minShotSec": 8,
+          "maxShotSec": 45,
+          "patternInterruptIntervalSec": 467
+        },
+        "transitions": {
+          "intensityCeiling": "dissolve",
+          "maxPerMinute": 0.25,
+          "allowedKinds": [
+            "dissolve"
+          ],
+          "hardCutShareMin": 0
+        },
+        "variety": {
+          "heavyTreatmentsPerMinute": 0.35,
+          "noveltyRotation": true,
+          "families": {
+            "map": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 240,
+              "maxPerSection": 1,
+              "maxEpisodeShare": 0.16
+            },
+            "3d": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "chart": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "stat-callout": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "callout-annotation": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "tracked-annotation": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "archival-still": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "stock-video": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "sot": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 3,
+              "maxEpisodeShare": 0.2
+            },
+            "generated-designed-scene": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "text-card": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            }
+          }
+        },
+        "sourceClassMix": {
+          "archival": 0.5,
+          "stock": 0.65,
+          "generated": 0.02,
+          "sot": 0.03,
+          "designed": 0.08,
+          "evidence": 0.15
+        },
+        "literalness": {
+          "mode": "contextual-calm",
+          "contextualVisualMaxShare": 0.42,
+          "factualMustShow": true
+        },
+        "audio": {
+          "voDominanceMarginDb": 10,
+          "ambienceLevelDb": -27,
+          "ambienceDensityPerMinute": 1.2,
+          "musicPresence": true,
+          "musicIntensityCeiling": 0.25,
+          "sfxDensityPerMinute": [
+            0,
+            0.2
+          ],
+          "stingerDensityPerMinute": 0,
+          "riserDensityPerMinute": 0,
+          "whooshDensityPerMinute": 0,
+          "sfxMinSpacingSec": 90,
+          "sotMaxRuntimeShare": 0.03,
+          "sotLeadInMs": 150,
+          "sotLeadOutMs": 250
+        },
+        "voice": {
+          "wordsPerMinute": [
+            92,
+            118
+          ],
+          "pauseScale": 1.55,
+          "maxSentenceWords": 18,
+          "presenceEqDb": 1,
+          "deEssStrength": 0.3
+        },
+        "text": {
+          "minReadSeconds": 4.2,
+          "readingSpeedWpm": 129,
+          "minFontPx1080": 42,
+          "maxWordsPerCard": 9,
+          "contrastFloor": 4.5,
+          "safeMarginPx": {
+            "left": 192,
+            "right": 192,
+            "top": 108,
+            "bottom": 108
+          },
+          "captionsAlwaysForSot": true,
+          "captionsAlwaysForPhone": true,
+          "fullCaptions": true
+        },
+        "hook": {
+          "coldOpenMaxSec": 30,
+          "firstPayoffMaxSec": 240,
+          "allowedDevices": [
+            "calm-question",
+            "sensory-orientation",
+            "quiet-promise"
+          ],
+          "allowSotColdOpen": false
+        },
+        "retention": {
+          "chapterRestartEverySec": 900,
+          "heroMomentsPerFiveMinutes": {
+            "min": 0,
+            "max": 1
+          },
+          "exactAssetReuseMax": 2,
+          "callbackReuseMax": 2,
+          "callbackMinSpacingSec": 60
+        },
+        "spatial": {
+          "maxPerFiveMinutes": 1,
+          "minSameModeSpacingSec": 240
+        }
+      },
+      "climax": {
+        "visual": {
+          "cutsPerMinute": [
+            2,
+            4
+          ],
+          "minShotSec": 8,
+          "maxShotSec": 45,
+          "patternInterruptIntervalSec": 420
+        },
+        "transitions": {
+          "intensityCeiling": "dissolve",
+          "maxPerMinute": 0.25,
+          "allowedKinds": [
+            "dissolve"
+          ],
+          "hardCutShareMin": 0
+        },
+        "variety": {
+          "heavyTreatmentsPerMinute": 0.35,
+          "noveltyRotation": true,
+          "families": {
+            "map": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 240,
+              "maxPerSection": 1,
+              "maxEpisodeShare": 0.16
+            },
+            "3d": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "chart": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "stat-callout": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "callout-annotation": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "tracked-annotation": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "archival-still": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "stock-video": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "sot": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 3,
+              "maxEpisodeShare": 0.2
+            },
+            "generated-designed-scene": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "text-card": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            }
+          }
+        },
+        "sourceClassMix": {
+          "archival": 0.5,
+          "stock": 0.65,
+          "generated": 0.02,
+          "sot": 0.03,
+          "designed": 0.08,
+          "evidence": 0.15
+        },
+        "literalness": {
+          "mode": "contextual-calm",
+          "contextualVisualMaxShare": 0.42,
+          "factualMustShow": true
+        },
+        "audio": {
+          "voDominanceMarginDb": 10,
+          "ambienceLevelDb": -27,
+          "ambienceDensityPerMinute": 1.2,
+          "musicPresence": true,
+          "musicIntensityCeiling": 0.25,
+          "sfxDensityPerMinute": [
+            0,
+            0.2
+          ],
+          "stingerDensityPerMinute": 0,
+          "riserDensityPerMinute": 0,
+          "whooshDensityPerMinute": 0,
+          "sfxMinSpacingSec": 90,
+          "sotMaxRuntimeShare": 0.03,
+          "sotLeadInMs": 150,
+          "sotLeadOutMs": 250
+        },
+        "voice": {
+          "wordsPerMinute": [
+            92,
+            118
+          ],
+          "pauseScale": 1.55,
+          "maxSentenceWords": 18,
+          "presenceEqDb": 1,
+          "deEssStrength": 0.3
+        },
+        "text": {
+          "minReadSeconds": 4.2,
+          "readingSpeedWpm": 129,
+          "minFontPx1080": 42,
+          "maxWordsPerCard": 9,
+          "contrastFloor": 4.5,
+          "safeMarginPx": {
+            "left": 192,
+            "right": 192,
+            "top": 108,
+            "bottom": 108
+          },
+          "captionsAlwaysForSot": true,
+          "captionsAlwaysForPhone": true,
+          "fullCaptions": true
+        },
+        "hook": {
+          "coldOpenMaxSec": 30,
+          "firstPayoffMaxSec": 240,
+          "allowedDevices": [
+            "calm-question",
+            "sensory-orientation",
+            "quiet-promise"
+          ],
+          "allowSotColdOpen": false
+        },
+        "retention": {
+          "chapterRestartEverySec": 900,
+          "heroMomentsPerFiveMinutes": {
+            "min": 0,
+            "max": 1
+          },
+          "exactAssetReuseMax": 2,
+          "callbackReuseMax": 2,
+          "callbackMinSpacingSec": 60
+        },
+        "spatial": {
+          "maxPerFiveMinutes": 1,
+          "minSameModeSpacingSec": 240
+        }
+      },
+      "finale": {
+        "visual": {
+          "cutsPerMinute": [
+            1.56,
+            3.12
+          ],
+          "minShotSec": 8,
+          "maxShotSec": 45,
+          "patternInterruptIntervalSec": 538
+        },
+        "transitions": {
+          "intensityCeiling": "dissolve",
+          "maxPerMinute": 0.25,
+          "allowedKinds": [
+            "dissolve"
+          ],
+          "hardCutShareMin": 0
+        },
+        "variety": {
+          "heavyTreatmentsPerMinute": 0.35,
+          "noveltyRotation": true,
+          "families": {
+            "map": {
+              "maxConsecutive": 1,
+              "minSpacingSec": 240,
+              "maxPerSection": 1,
+              "maxEpisodeShare": 0.16
+            },
+            "3d": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "chart": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "stat-callout": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "callout-annotation": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "tracked-annotation": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "archival-still": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "stock-video": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "sot": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 3,
+              "maxEpisodeShare": 0.2
+            },
+            "generated-designed-scene": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            },
+            "text-card": {
+              "maxConsecutive": 3,
+              "minSpacingSec": 30,
+              "maxPerSection": 5,
+              "maxEpisodeShare": 0.55
+            }
+          }
+        },
+        "sourceClassMix": {
+          "archival": 0.5,
+          "stock": 0.65,
+          "generated": 0.02,
+          "sot": 0.03,
+          "designed": 0.08,
+          "evidence": 0.15
+        },
+        "literalness": {
+          "mode": "contextual-calm",
+          "contextualVisualMaxShare": 0.42,
+          "factualMustShow": true
+        },
+        "audio": {
+          "voDominanceMarginDb": 10,
+          "ambienceLevelDb": -27,
+          "ambienceDensityPerMinute": 1.2,
+          "musicPresence": true,
+          "musicIntensityCeiling": 0.25,
+          "sfxDensityPerMinute": [
+            0,
+            0.2
+          ],
+          "stingerDensityPerMinute": 0,
+          "riserDensityPerMinute": 0,
+          "whooshDensityPerMinute": 0,
+          "sfxMinSpacingSec": 90,
+          "sotMaxRuntimeShare": 0.03,
+          "sotLeadInMs": 150,
+          "sotLeadOutMs": 250
+        },
+        "voice": {
+          "wordsPerMinute": [
+            92,
+            118
+          ],
+          "pauseScale": 1.55,
+          "maxSentenceWords": 18,
+          "presenceEqDb": 1,
+          "deEssStrength": 0.3
+        },
+        "text": {
+          "minReadSeconds": 4.2,
+          "readingSpeedWpm": 129,
+          "minFontPx1080": 42,
+          "maxWordsPerCard": 9,
+          "contrastFloor": 4.5,
+          "safeMarginPx": {
+            "left": 192,
+            "right": 192,
+            "top": 108,
+            "bottom": 108
+          },
+          "captionsAlwaysForSot": true,
+          "captionsAlwaysForPhone": true,
+          "fullCaptions": true
+        },
+        "hook": {
+          "coldOpenMaxSec": 30,
+          "firstPayoffMaxSec": 240,
+          "allowedDevices": [
+            "calm-question",
+            "sensory-orientation",
+            "quiet-promise"
+          ],
+          "allowSotColdOpen": false
+        },
+        "retention": {
+          "chapterRestartEverySec": 900,
+          "heroMomentsPerFiveMinutes": {
+            "min": 0,
+            "max": 1
+          },
+          "exactAssetReuseMax": 2,
+          "callbackReuseMax": 2,
+          "callbackMinSpacingSec": 60
+        },
+        "spatial": {
+          "maxPerFiveMinutes": 1,
+          "minSameModeSpacingSec": 240
+        }
+      }
+    }
+  }
 }

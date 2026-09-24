@@ -24,6 +24,7 @@ import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 verifyGateIntegrity("study_competitor.mjs");
 import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
+import { buildSectionBoundaries } from "./lib/section_boundaries.mjs";
 
 const ROOT = process.cwd();
 import { autoLogInvocation } from "./lib/invocation_log.mjs";
@@ -96,7 +97,22 @@ for (const url of urls) {
         // length and a 6s body shot length average into a number true of neither. final_60s'
         // start is floored at 120 (not just 0) so short videos (D<180) can't push it earlier
         // than build_30_120s ends, which would double-count the overlap in both sections.
-        const SECTIONS = [["hook_0_30s", 0, 30], ["build_30_120s", 30, 120], ["body", 120, Math.max(120, D - 60)], ["final_60s", Math.max(120, D - 60), D]];
+        const finaleStart = Math.max(120, D - 60);
+        const boundaries = buildSectionBoundaries({ durationSec: D, overrides: {
+          coldOpen: { startSec: 0, endSec: Math.min(6, D) },
+          hook: { startSec: Math.min(6, D), endSec: Math.min(30, D) },
+          build: { startSec: Math.min(30, D), endSec: Math.min(120, D) },
+          body: { startSec: Math.min(120, D), endSec: finaleStart },
+          climax: { startSec: finaleStart, endSec: finaleStart },
+          finale: { startSec: finaleStart, endSec: D },
+        } });
+        const byName = Object.fromEntries(boundaries.map(row => [row.name, row]));
+        const SECTIONS = [
+          ["hook_0_30s", byName.coldOpen.startSec, byName.hook.endSec],
+          ["build_30_120s", byName.build.startSec, byName.build.endSec],
+          ["body", byName.body.startSec, byName.body.endSec],
+          ["final_60s", byName.finale.startSec, byName.finale.endSec],
+        ];
         sections = {};
         for (const [name, a, b] of SECTIONS) {
           const inSec = times.filter(t => t >= a && t < b);

@@ -10,7 +10,8 @@ import { loadEntities } from "./lib/entity_manifest.mjs";
 import { resolveTranscript } from "./lib/transcript_path.mjs";
 import { actionRequirementFor } from "./lib/action_intent.mjs";
 import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
-import { resolveCreativeContract } from "./lib/creative_director.mjs";
+import { loadCreativeContract } from "./lib/creative_director.mjs";
+import { buildSectionBoundaries, sectionAtTime } from "./lib/section_boundaries.mjs";
 
 const ROOT = process.cwd();
 const OUT = path.join(ROOT, "build", "media_plan.json");
@@ -18,7 +19,9 @@ const EPISODE = episodeFrom(ROOT, process.argv.find(arg => /^EP\d{3}$/i.test(arg
 if (!EPISODE) throw new Error("author_media_plan_generic: could not resolve active episode id");
 const strategy = resolveDomainStrategy(ROOT);
 if (strategy.mediaPlanMode !== "generic-v1") throw new Error(`author_media_plan_generic received non-generic strategy ${strategy.id}`);
-const creativeContract = resolveCreativeContract(ROOT);
+const creativeContract = loadCreativeContract(ROOT);
+const adaptiveContract = creativeContract.adaptiveContract;
+if (!adaptiveContract?.values?.sections) throw new Error("author_media_plan_generic: current adaptive creative contract is required");
 
 const registry = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "provider_registry.json"), "utf8"));
 const registryOrder = sourcingTierOrder(registry);
@@ -68,21 +71,16 @@ const safeId = value => compact(value).toLowerCase().replace(/[^a-z0-9]+/g, "_")
 const unique = values => [...new Set(values.map(compact).filter(Boolean))];
 const cueTerms = (cue, max = 5) => unique(String(cue || "").split(/[^\p{L}\p{N}]+/u).filter(word => word.length >= 4)).slice(0, max);
 
-// Pacing is resolved from the active creative profile instead of a universal 5-second cadence.
-// Strategy options remain narrow explicit overrides for a project that has measured evidence for a
-// different envelope. This keeps a sleep documentary, a sports story and a fast listicle on the same
-// engine without editing universal source.
-const minShotSec = Number(strategy.options.minShotSec || 1.5);
-const contractBrollMax = Number(creativeContract.pacing.brollSegmentMaxSec || 0);
-const maxShotSec = Number(strategy.options.maxShotSec || (contractBrollMax > 0 ? contractBrollMax : 8));
-const cutsPerMinute = midpoint(creativeContract.pacing.cutsPerMinute);
-const derivedBodyTarget = cutsPerMinute && cutsPerMinute > 0 ? 60 / cutsPerMinute : 5;
-const bodyTargetSec = Number(strategy.options.bodyTargetSec || clamp(derivedBodyTarget, minShotSec, maxShotSec));
-const openingTargetSec = Number(strategy.options.openingTargetSec || clamp(bodyTargetSec * 0.65, minShotSec, maxShotSec));
-const openingWindowSec = Number(strategy.options.openingWindowSec || creativeContract.hook.coldOpenMaxSec || 30);
-const cadence = { openingWindowSec, openingTargetSec, bodyTargetSec, minShotSec, maxShotSec };
-for (const [name, value] of Object.entries(cadence)) if (!(Number.isFinite(value) && value > 0)) throw new Error(`resolved media-plan cadence ${name} must be positive`);
-if (cadence.minShotSec > cadence.maxShotSec) throw new Error("resolved media-plan cadence minShotSec cannot exceed maxShotSec");
+const sectionBoundaries = buildSectionBoundaries({ durationSec, sections: [...scriptBeats.values()] });
+const cadence = Object.fromEntries(Object.entries(adaptiveContract.values.sections).map(([name, value]) => [name, {
+  cutsPerMinute: value.visual.cutsPerMinute,
+  minShotSec: value.visual.minShotSec,
+  maxShotSec: value.visual.maxShotSec,
+  patternInterruptIntervalSec: value.visual.patternInterruptIntervalSec,
+}]));
+for (const [name, row] of Object.entries(cadence)) {
+  if (!Array.isArray(row.cutsPerMinute) || !(row.cutsPerMinute[0] > 0 && row.cutsPerMinute[1] >= row.cutsPerMinute[0]) || !(row.minShotSec > 0 && row.maxShotSec >= row.minShotSec)) throw new Error(`adaptive media-plan cadence is invalid for section ${name}`);
+}
 
 const starts = topics.map((topic, index) => index === 0 ? 0 : Number(topic.startSec));
 if (starts.some(value => !Number.isFinite(value) || value < 0)) throw new Error("generic media planner requires finite transcript-aligned beat starts");
@@ -93,11 +91,13 @@ function splitInterval(start, end) {
   const rows = [];
   let cursor = start;
   while (cursor < end - 0.05) {
-    const target = cursor < cadence.openingWindowSec ? cadence.openingTargetSec : cadence.bodyTargetSec;
+    const sectionName = sectionAtTime(cursor, sectionBoundaries) || "body";
+    const resolved = cadence[sectionName] || cadence.body;
+    const target = 60 / midpoint(resolved.cutsPerMinute);
     const remaining = end - cursor;
-    let span = clamp(Math.min(target, remaining), Math.min(cadence.minShotSec, remaining), cadence.maxShotSec);
-    if (remaining > span && remaining - span < cadence.minShotSec) span = remaining / 2;
-    rows.push({start:round(cursor), end:round(Math.min(end, cursor + span))});
+    let span = clamp(Math.min(target, remaining), Math.min(resolved.minShotSec, remaining), resolved.maxShotSec);
+    if (remaining > span && remaining - span < resolved.minShotSec) span = remaining / 2;
+    rows.push({start:round(cursor), end:round(Math.min(end, cursor + span)), sectionName});
     cursor += span;
   }
   if (!rows.length) rows.push({start:round(start), end:round(end)});
@@ -109,7 +109,7 @@ const shots = [];
 for (let sectionIndex = 0; sectionIndex < topics.length; sectionIndex += 1) {
   const topic = topics[sectionIndex];
   for (const [localIndex, timing] of splitInterval(starts[sectionIndex], ends[sectionIndex]).entries()) {
-    shots.push({...timing, sectionIndex, localIndex, topic});
+    shots.push({...timing, sectionName:timing.sectionName || sectionAtTime(timing.start, sectionBoundaries) || "body", sectionIndex, localIndex, topic});
   }
 }
 
@@ -328,6 +328,8 @@ const plan = {
   domainStrategy:strategy.id,
   strategyProvenance:strategy.provenance,
   creativeContractSha256:creativeContract.contractSha256,
+  adaptiveContractSha256:adaptiveContract.contractSha256,
+  adaptiveContractProvenance:adaptiveContract.provenance,
   creativeContractProvenance:creativeContract.provenance,
   planningEvidence:{
     transcript:path.relative(ROOT, transcript).replaceAll("\\", "/"),

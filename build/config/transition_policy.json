@@ -13,7 +13,7 @@
     "whip-motion": {"semanticUses":["directionally matched action only"],"accent":true},
     "speed-ramp": {"semanticUses":["action compression in already-moving footage only"],"accent":true}
   },
-  "ceilings": {"accentTransitionsPerMinute":0.6,"lightLeakPerFiveMinutes":1,"radialZoomPerFiveMinutes":1,"dipToBlackPerFiveMinutes":2,"whipMotionPerFiveMinutes":1,"speedRampPerFiveMinutes":1,"minimumAccentSeparationSec":25,"hardCutShareFloorNormal":0.72},
+  "limitsAuthority": "build/tools/lib/adaptive_contract.mjs resolves all per-section limits from channel, niche, audience, competitor evidence, and explicit overrides.",
   "hardRules": ["Visible transitions require an authored semantic reason; never add one merely because a transition slot exists.","No transition may obscure source labels, product labels, chart values, citations, faces required for comprehension, or the evidence region being discussed.","Do not add camera zoom/push to video that already has authored camera motion unless an explicit crop/reframe correction requires it.","Flash/white-frame transitions are forbidden for photosensitive-safe profiles and sensitive content."],
-  "profileOverride": "Profiles may reduce ceilings or prefer/forbid families. They may not exceed safety/evidence hard rules."
+  "profileOverride": "Per-section allowed kinds and intensity ceilings are emitted by the adaptive production contract. They may not exceed safety/evidence hard rules."
 }
