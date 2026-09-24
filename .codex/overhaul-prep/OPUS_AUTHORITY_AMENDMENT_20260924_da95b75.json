@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "recordType": "build1.opus-authority-amendment",
+  "generatedAt": "2026-09-24T16:47:32.490Z",
+  "authorityMode": "opus-fallback",
+  "amends": ".codex/overhaul-prep/OPUS_FALLBACK_ELIGIBILITY_20260923T104814Z_d497e7a.json",
+  "binding": {
+    "repoRoot": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc",
+    "branch": "codex/astra",
+    "exactHead": "da95b758916a3e57777dbe89d7dd2d4fe881174d"
+  },
+  "userAuthorization": {
+    "source": "user-chat-claude-code-desktop",
+    "statement": "I authorize read-only provider network access (docs, free canaries, live smoke within published rate limits, no paid calls, never bypass challenges) for W33-ARCH and W32-R1, and the synthetic fixture-episode run for W32-R1, at the current head. Write the record.",
+    "at": "2026-09-24T16:47:32.490Z"
+  },
+  "grants": [
+    {
+      "capability": "provider-network-egress",
+      "scope": "read-only: provider documentation, free canaries, live smoke within each provider's published rate limits; back off on 429/CAPTCHA/bot challenge; never solve or evade a challenge",
+      "excludes": [
+        "paid or metered calls",
+        "image generation",
+        "uploads/writes to any provider"
+      ],
+      "orders": [
+        "W33-ARCH",
+        "W32-R1"
+      ]
+    },
+    {
+      "capability": "fixture-episode-run",
+      "scope": "reserved 900-series synthetic fixture episode through S01-S30 locally, renders with --gpu; no real-episode state",
+      "orders": [
+        "W32-R1"
+      ]
+    }
+  ],
+  "stillProhibited": [
+    "ep002-mutation",
+    "production-launch",
+    "deployment",
+    "gate-repin (director via delegated route only)",
+    "destructive-cleanup",
+    "paid-provider-spend",
+    "git push"
+  ],
+  "note": "Lifts the provider-network-egress prohibition only for the listed orders at this head; everything else in the 2026-09-23 record stands."
+}

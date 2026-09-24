@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-09-16T15:32:00.0000000Z",
-  "current_revision_sha": "79011a2c95d4e8adb58b9e86ca11ba2d6f6bc90d",
+  "updated_at": "2026-09-24T16:47:32.490Z",
+  "current_revision_sha": "da95b758916a3e57777dbe89d7dd2d4fe881174d",
   "continuity_contract_version": 2,
   "model": {
     "id": "gpt-6-astra",
@@ -13,8 +13,15 @@
     },
     "verified_effort_behavior": "GET /v1/models omits effort enumeration; direct /v1/responses probes accepted reasoning.effort=high, xhigh and max; ultra returned HTTP 400. The accepted effort is echoed and reasoning-token telemetry is available.",
     "selected_effort": "max for consequential Astra architecture calls; xhigh for bounded Astra calls when latency/cost is preferable",
-    "effort_evidence": ["astra-effort-high-probe-20260916", "astra-effort-xhigh-probe-20260916", "astra-effort-max-probe-20260916", "astra-effort-ultra-rejected-20260916"],
-    "unverified_claims": ["relative quality/depth ranking between high, xhigh and max"]
+    "effort_evidence": [
+      "astra-effort-high-probe-20260916",
+      "astra-effort-xhigh-probe-20260916",
+      "astra-effort-max-probe-20260916",
+      "astra-effort-ultra-rejected-20260916"
+    ],
+    "unverified_claims": [
+      "relative quality/depth ranking between high, xhigh and max"
+    ]
   },
   "execution_policy": {
     "authority": "Astra",
@@ -29,299 +36,596 @@
       "at_milestone": "worker records only evidenced completed/pending work, artifact paths, unresolved failure and next permitted action",
       "before_close_or_compaction": "worker writes checkpoint and is closed/interrupted; host reconciles packet with live state",
       "missing_or_conflicting": "stop and escalate to Astra; never infer continuation or replay",
-      "required_start_fields": ["packet path", "bounded Astra work-order id", "exact source revision", "evidence paths"],
-      "required_close_fields": ["checkpoint status", "changed files", "tests/results", "unresolved failures", "next permitted action"]
+      "required_start_fields": [
+        "packet path",
+        "bounded Astra work-order id",
+        "exact source revision",
+        "evidence paths"
+      ],
+      "required_close_fields": [
+        "checkpoint status",
+        "changed files",
+        "tests/results",
+        "unresolved failures",
+        "next permitted action"
+      ]
     }
   },
   "git": {
     "branch": "codex/astra",
-    "head_sha": "79011a2c95d4e8adb58b9e86ca11ba2d6f6bc90d",
+    "head_sha": "894959d107f0920d03ef083976e1b8693d24835f",
     "dirty": true,
     "status_command": "git status --short",
-    "patch_paths": ["AGENTS.md", "CONTINUE_HERE.md", ".codex/control-packet.json", "docs/ASTRA_DECISION_DEC-ASTRA-001.md", "docs/BUILD1_STATUS_20260916.md", "C:/Users/munya/.codex/config.toml"],
-    "untracked_paths": [".codex/control-packet.json", "session probe files"],
-    "reconcile_required_before_action": true
+    "patch_paths": [
+      "AGENTS.md",
+      "CONTINUE_HERE.md",
+      ".codex/control-packet.json",
+      "docs/ASTRA_DECISION_DEC-ASTRA-001.md",
+      "docs/BUILD1_STATUS_20260916.md",
+      "C:/Users/munya/.codex/config.toml"
+    ],
+    "untracked_paths": [
+      ".codex/control-packet.json",
+      "session probe files"
+    ],
+    "reconcile_required_before_action": false
   },
   "decisions": [
     {
       "id": "ASTRA-S12-20260916-01",
       "decision": "Trace an existing canonical S12 producer for assets/history/_review/candidates.json; do not manually edit state or add rebuildSafe by inference.",
       "rationale_summary": "S02 mode binding is valid after the idempotent mode refresh; resume now stops at S12 COMPLETED_STALE.",
-      "status": "active",
-      "evidence_ids": ["resume-20260916-s12-stale", "astra-resp-045b960106e8ece7016aa9db4741a8819481417d286b051d50"]
+      "status": "fix-first-awaiting-astra-correction-order",
+      "evidence_ids": [
+        "resume-20260916-s12-stale",
+        "astra-resp-045b960106e8ece7016aa9db4741a8819481417d286b051d50"
+      ]
     },
     {
       "id": "ASTRA-RECON-20260916-01",
       "decision": "Reconcile the consumed S15 continuation against the resolver's S12 COMPLETED_STALE view before any further execution.",
       "rationale_summary": "The bounded autopilot pass produced a typed S15 pending result with zero provider/network activity, but inspectBoundary and episode_cursor still select S12; this is an unresolved source-of-truth mismatch.",
-      "status": "active",
-      "evidence_ids": ["autopilot-20260916-s15-pending", "inspect-boundary-20260916-s12-stale", "astra-resp-016ff24e1264d938016aa9dd8291608195b5b089ddb35af30d"]
+      "status": "partial-blocked-awaiting-review",
+      "evidence_ids": [
+        "autopilot-20260916-s15-pending",
+        "inspect-boundary-20260916-s12-stale",
+        "astra-resp-016ff24e1264d938016aa9dd8291608195b5b089ddb35af30d"
+      ]
     },
     {
       "id": "ASTRA-COMPACTION-20260916-01",
       "decision": "Use a repository-persisted control packet and bounded worker checkpoints; do not claim automatic conversation persistence.",
       "rationale_summary": "Compaction can discard conversational working context; exact revision, owner, evidence, and next action must survive in durable files.",
       "status": "approved-and-applied",
-      "evidence_ids": ["astra-resp-0ca11f411ea2699dbb389208c3016aa9dab414b48196a93a4b87cfd0ddf2"]
+      "evidence_ids": [
+        "astra-resp-0ca11f411ea2699dbb389208c3016aa9dab414b48196a93a4b87cfd0ddf2"
+      ]
     },
     {
       "id": "ASTRA-EFFORT-COMPACTION-20260916-02",
       "decision": "Do not infer effort support from catalog omission; preserve the bounded startup/checkpoint durability subsection and await direct route evidence before selecting a named Astra effort.",
       "rationale_summary": "At decision time, live gpt-6-astra discovery had no reasoning-effort list; omitted-effort calls succeeded and reported reasoning tokens. This decision is superseded for effort selection by the direct route probe below, while its compaction limits remain valid.",
       "status": "superseded-for-effort-selection; compaction-limit-remains",
-      "evidence_ids": ["astra-resp-0d5a94922babda42016aa9df50e0bc81949cf1a75f6b643754", "astra-effort-probe-20260916"]
+      "evidence_ids": [
+        "astra-resp-0d5a94922babda42016aa9df50e0bc81949cf1a75f6b643754",
+        "astra-effort-probe-20260916"
+      ]
     },
     {
-     "id": "ASTRA-EFFORT-XHIGH-20260916-06",
+      "id": "ASTRA-EFFORT-XHIGH-20260916-06",
       "decision": "Use reasoning.effort=xhigh for bounded gpt-6-astra calls through Agent.Space /v1/responses; consequential architecture calls now use the Astra-approved max effort. Keep local Codex execution on codex-router gpt-5.6-luna with xhigh.",
-     "rationale_summary": "Direct route probes accepted high and xhigh even though GET /v1/models omits effort enumeration. Astra returned xhigh and reasoning-token telemetry; relative depth superiority is not claimed.",
+      "rationale_summary": "Direct route probes accepted high and xhigh even though GET /v1/models omits effort enumeration. Astra returned xhigh and reasoning-token telemetry; relative depth superiority is not claimed.",
       "status": "superseded-for-consequential-effort; bounded-xhigh-remains-approved",
-      "evidence_ids": ["astra-effort-high-probe-20260916", "astra-effort-xhigh-probe-20260916", "astra-effort-xhigh-policy-20260916"]
+      "evidence_ids": [
+        "astra-effort-high-probe-20260916",
+        "astra-effort-xhigh-probe-20260916",
+        "astra-effort-xhigh-policy-20260916"
+      ]
     },
     {
       "id": "B1-87dee829-NEXT-01",
       "decision": "Permit proven-independent deterministic work immediately while ASTRA-B1-RECON-DISCOVERY-03 remains held; run one bounded reader-qualification pass in parallel, and separately trace the supported EP002 S12 transition read-only.",
       "rationale_summary": "Astra's xhigh review preserves the safety hold but removes unnecessary global idling. No lane may authorize EP002 resume, state edits, provider/network activity, gate weakening, or completion claims.",
       "status": "approved-and-dispatched",
-      "evidence_ids": ["astra-next-20260916-01", "exact-head-live-identity-20260916"]
+      "evidence_ids": [
+        "astra-next-20260916-01",
+        "exact-head-live-identity-20260916"
+      ]
     },
     {
       "id": "B1-87dee829-reader-containment-01",
       "decision": "Hold for one bounded read-only implementation analysis to enumerate the exact affected input-read callers and establish a viable trusted-handle containment design; do not patch or repeat exploit qualification until that analysis returns.",
       "rationale_summary": "The deterministic ancestor replacement redirected a protected read outside root. Astra requires a narrow, handle-based design or an explicit fail-closed unsupported result; pathname rechecks and global output-path changes are forbidden.",
       "status": "approved-and-dispatched",
-      "evidence_ids": ["astra-reader-containment-20260916", "reader-qualification-20260916"]
+      "evidence_ids": [
+        "astra-reader-containment-20260916",
+        "reader-qualification-20260916"
+      ]
     },
     {
       "id": "BUILD1-EP002-87dee829-RECOVERY-01",
       "decision": "Permit one verified supported stale-lease reconciliation independently of reader analysis; S15 dispatch is conditional only after eligibility and exact-current-batch binding are proven, with no invented command, state edit, provider/network activity, or replay of the consumed continuation.",
       "rationale_summary": "The EP002 trace shows a dead lease and 12 residual S15 units, but no ready work orders. Recovery must use documented CLI syntax and preserve S12 stale provenance, sealed continuation identity, locked winners, and exact HEAD evidence.",
       "status": "approved-conditional",
-      "evidence_ids": ["astra-ep002-recovery-20260916", "ep002-transition-trace-20260916"]
+      "evidence_ids": [
+        "astra-ep002-recovery-20260916",
+        "ep002-transition-trace-20260916"
+      ]
     },
     {
       "id": "B1-87dee829-001",
       "decision": "Authorize a narrow fail-closed ERR_ROOTED_READER_UNSUPPORTED path at the enumerated Windows input-read boundaries because no audited rooted-reader backend is available; separately discover, but do not execute, the documented EP002 stale-lease command.",
       "rationale_summary": "The deterministic escape proves current pathname containment is unsafe. Explicit unsupported behavior is faster and safer than inventing a helper or pathname recheck, while preserving unrelated output-path behavior and all stale EP002 provenance.",
       "status": "approved-and-dispatched",
-      "evidence_ids": ["astra-reader-fail-closed-20260916", "reader-caller-analysis-20260916", "containment-regression-baseline-20260916"]
+      "evidence_ids": [
+        "astra-reader-fail-closed-20260916",
+        "reader-caller-analysis-20260916",
+        "containment-regression-baseline-20260916"
+      ]
     },
     {
       "id": "ASTRA-HOST-LUNA-20260916-03",
       "decision": "Switch the local Codex host defaults from Agent.Space Astra to the existing codex-router gpt-5.6-luna route while preserving xhigh and the six-worker setting; require a fresh host session to adopt the file.",
       "rationale_summary": "The verified local catalog and provider expose Luna xhigh for execution-host work. Astra remains the separate decision authority through its direct Agent.Space Responses route with xhigh and required telemetry.",
       "status": "approved-and-applied",
-      "evidence_ids": ["astra-resp-0de9320c1ec5bc43016aa9e08969a08194bbb8c82b07eafeb1", "host-config-preflight-20260916", "host-config-validation-20260916"]
+      "evidence_ids": [
+        "astra-resp-0de9320c1ec5bc43016aa9e08969a08194bbb8c82b07eafeb1",
+        "host-config-preflight-20260916",
+        "host-config-validation-20260916"
+      ]
     },
     {
       "id": "ASTRA-COMPACTION-OVERHEAD-20260916-04",
       "decision": "Hold plugin/skill pruning and compaction-setting changes; perform only one bounded read-only overhead/dependency inventory before any future mutation.",
       "rationale_summary": "A fresh Luna/xhigh probe succeeded but consumed 26786 input tokens and emitted a skill-budget warning. This proves prompt pressure, not the exact compaction trigger or a safe disablement candidate.",
       "status": "read-only-inventory-authorized",
-      "evidence_ids": ["router-luna-xhigh-probe-20260916", "astra-resp-0463c863a99d3bc9016aa9e210876c8190b7e4bfbe18d0bc06"]
+      "evidence_ids": [
+        "router-luna-xhigh-probe-20260916",
+        "astra-resp-0463c863a99d3bc9016aa9e210876c8190b7e4bfbe18d0bc06"
+      ]
     },
     {
       "id": "ASTRA-COMPACTION-PRUNE-20260916-05",
       "decision": "No immediate plugin disablement. Retain all current plugins; only the anthropic-skills candidate may be measured later in an isolated A/B experiment after separate authorization.",
       "rationale_summary": "The exact key is [plugins.\"anthropic-skills@claude-cowork\"].enabled=true with seven skills, but no required-capability equivalence or per-plugin token attribution is established.",
-     "status": "read-only-preparation-complete",
-     "evidence_ids": ["plugin-config-key-inventory-20260916", "astra-resp-05b67d2bad8ff45a016aa9e2a74e8c8195a6f945c649c18e90"]
-   }
-    ,
+      "status": "read-only-preparation-complete",
+      "evidence_ids": [
+        "plugin-config-key-inventory-20260916",
+        "astra-resp-05b67d2bad8ff45a016aa9e2a74e8c8195a6f945c649c18e90"
+      ]
+    },
     {
       "id": "ASTRA-EFFORT-MAX-20260916-07",
       "decision": "Direct Agent.Space probing verified max as the highest accepted gpt-6-astra reasoning effort; ultra is rejected. Use max for consequential Astra architecture calls and xhigh for bounded latency-sensitive calls.",
       "rationale_summary": "high, xhigh and max returned HTTP 200/completed responses; ultra returned HTTP 400. Acceptance is recorded with response ids and usage, without claiming relative quality superiority.",
       "status": "verified-runtime-capability",
-      "evidence_ids": ["astra-effort-high-probe-20260916-live", "astra-effort-xhigh-probe-20260916-live", "astra-effort-max-probe-20260916", "astra-effort-ultra-rejected-20260916"]
+      "evidence_ids": [
+        "astra-effort-high-probe-20260916-live",
+        "astra-effort-xhigh-probe-20260916-live",
+        "astra-effort-max-probe-20260916",
+        "astra-effort-ultra-rejected-20260916"
+      ]
     },
     {
       "id": "ASTRA-COMPACTION-DURABILITY-20260916-07",
       "decision": "Apply the existing Astra compaction protocol as a hard continuity contract: packet reload and live-head equality are mandatory before work; every lane carries bounded order/revision/evidence fields and checkpoints before close or compaction; missing records stop continuation; no plugin pruning or compaction-disablement is assumed.",
       "rationale_summary": "Compaction is caused by disposable context pressure; uncheckpointed chat cannot be reconstructed. Durable packet/checkpoints are the only reliable recovery source, and the packet previously lacked an explicit current_revision_sha.",
-     "status": "approved-and-applied-under-ASTRA-COMPACTION-20260916-01",
-     "evidence_ids": ["local-luna-context-reload-20260916", "router-luna-xhigh-probe-20260916", "compaction-durability-validation-20260916", "host-config-validation-20260916"]
-   }
-   ,
-   {
-     "id": "BUILD1-EFFORT-CONTINUITY-001",
-     "decision": "Use max for consequential Build-1 architecture decisions and xhigh for bounded Astra calls; ultra is rejected. Approve the packet/live-head reload and worker checkpoint continuity corrections, with no plugin pruning until a measured A/B experiment has predefined criteria.",
-     "rationale_summary": "Astra response resp_0b5cb2d80d798015016aaa528c8f308195b2e20e47cf7a43c6 explicitly approved this policy and distinguished fixable durable persistence from unrecoverable uncheckpointed chat.",
-     "status": "approved-and-applied",
-     "evidence_ids": ["astra-effort-max-probe-20260916", "astra-effort-ultra-rejected-20260916", "astra-effort-continuity-policy-20260916"]
-   }
-    ,
+      "status": "approved-and-applied-under-ASTRA-COMPACTION-20260916-01",
+      "evidence_ids": [
+        "local-luna-context-reload-20260916",
+        "router-luna-xhigh-probe-20260916",
+        "compaction-durability-validation-20260916",
+        "host-config-validation-20260916"
+      ]
+    },
+    {
+      "id": "BUILD1-EFFORT-CONTINUITY-001",
+      "decision": "Use max for consequential Build-1 architecture decisions and xhigh for bounded Astra calls; ultra is rejected. Approve the packet/live-head reload and worker checkpoint continuity corrections, with no plugin pruning until a measured A/B experiment has predefined criteria.",
+      "rationale_summary": "Astra response resp_0b5cb2d80d798015016aaa528c8f308195b2e20e47cf7a43c6 explicitly approved this policy and distinguished fixable durable persistence from unrecoverable uncheckpointed chat.",
+      "status": "approved-and-applied",
+      "evidence_ids": [
+        "astra-effort-max-probe-20260916",
+        "astra-effort-ultra-rejected-20260916",
+        "astra-effort-continuity-policy-20260916"
+      ]
+    },
     {
       "id": "B1-87dee829-002",
       "decision": "Approve isolated candidate integration of fail-closed worker commit a2f5886af3445e67327438c1712b40262d34174a from exact base 87dee829348caeba036f39ee9c0bf0a74b6956ea; keep dirty canonical codex/astra untouched. Hold EP002 --dry-run, --once and --watch pending exact-head nonmutation proof.",
       "rationale_summary": "Astra response resp_09a02cce8de4d8dd016aaa57489a248190a6c1c31f3b7cead requires candidate-local syntax/refusal/regression evidence and preserves the Windows unsupported hold, lease conflict and three deliberate S15 failures.",
       "status": "approved-and-dispatched",
-      "evidence_ids": ["astra-failclosed-integration-review-20260916", "reader_fail_closed_impl_20260916", "ep002_command_discovery_20260916"]
+      "evidence_ids": [
+        "astra-failclosed-integration-review-20260916",
+        "reader_fail_closed_impl_20260916",
+        "ep002_command_discovery_20260916"
+      ]
     },
     {
       "id": "B1-87dee829-004",
       "decision": "Develop a Windows handle-anchored rooted-reader backend in a fresh isolated worktree based on candidate cf54ec9fbfb903defae858ef24f345af774553f8. Preserve fail-closed behavior until independent adversarial verification; no unsafe fallback, gate weakening, canonical integration, or EP002 execution.",
       "rationale_summary": "Astra bounded work-order response resp_02e2e14de0e32117016aaa5f55c5f08190a279dcfa2fa680e4 identified the rooted-reader backend as the fastest safe next action and required independent implementation, security review, and provenance lanes.",
       "status": "approved-and-dispatched",
-      "evidence_ids": ["astra-reader-backend-order-20260916"]
+      "evidence_ids": [
+        "astra-reader-backend-order-20260916"
+      ]
     },
     {
       "id": "B1-87dee829-004-D1",
       "decision": "Keep the hardcoded gate-baseline repair/re-pin held. Perform only read-only comparison of AGENTS.md against the approved manifest; do not edit, re-pin, bypass, or weaken the gate without the required explicit reapproval evidence.",
       "rationale_summary": "Resume at exact HEAD 87dee829 stopped with HARDCODED gate baseline drift for AGENTS.md. Astra response resp_019e0d10e77f5b25016aaa611762c48193959ca0141c2ef4cf held repair despite the active build delegation and authorized read-only triage.",
       "status": "held-read-only",
-      "evidence_ids": ["resume-engine-gate-drift-20260916", "gate-agents-diff-20260916"]
+      "evidence_ids": [
+        "resume-engine-gate-drift-20260916",
+        "gate-agents-diff-20260916"
+      ]
     },
     {
       "id": "B1-87dee829-004-D2",
       "decision": "Block EP002 and all state-touching resume/reclaim commands after the documented --dry-run mutated canonical job/lease state. Preserve the resulting state and before/after evidence; never hand-edit or restore it. Permit only immutable-copy inspection until Astra authorizes a reviewed reconciliation procedure.",
       "rationale_summary": "Astra response resp_070f221d01ea057c016aaa625f46d88197b142778f6baeb538 classified the dry-run side effect as an incident and found no safe supported reconciliation command. The prior owner-absence evidence is stale at head 24294d85.",
       "status": "approved-and-held",
-      "evidence_ids": ["ep002-dry-run-side-effect-20260916", "astra-ep002-side-effect-hold-20260916"]
+      "evidence_ids": [
+        "ep002-dry-run-side-effect-20260916",
+        "astra-ep002-side-effect-hold-20260916"
+      ]
     },
     {
       "id": "ASTRA-S15-DRYRUN-ISOLATED-01",
       "decision": "Authorize an isolated supervisor repair: route dry-run through pure planDryRun before claim, lease acquisition/reclaim, heartbeat, persistence, and terminal writes; add temp-root immutability and no-write-call tests. Preserve legitimate non-dry lease exclusion and Win32 reader refusal.",
       "rationale_summary": "Astra response resp_0877a4e25e475fff016aaa65f022a08197941bffb2e92481f4 accepted Lane D's call-graph diagnosis and required independent review before any promotion.",
       "status": "approved-and-dispatched",
-      "evidence_ids": ["astra-dryrun-isolated-order-20260916", "dryrun-sideeffect-rootcause-20260916"]
+      "evidence_ids": [
+        "astra-dryrun-isolated-order-20260916",
+        "dryrun-sideeffect-rootcause-20260916"
+      ]
     },
     {
       "id": "ASTRA-CANDIDATE-HYGIENE-20260916",
       "decision": "Authorize a separate isolated hygiene repair from candidate cf54ec9: remove the hardcoded EP002 from test_rooted_reader_refusal.mjs by deriving episode/root from mapped fixture configuration, and add only that test to the execution-blueprint allow-list. Keep this attribution separate from the dry-run supervisor candidate.",
       "rationale_summary": "Astra response resp_03dcced702aa058e016aaa666ce9b88193bae4c6741003bf96 accepted Lane E's candidate-only hygiene finding and required projected/default blueprint and refusal regressions.",
       "status": "approved-and-dispatched",
-      "evidence_ids": ["astra-candidate-hygiene-order-20260916", "offline-candidate-hygiene-finding-20260916"]
+      "evidence_ids": [
+        "astra-candidate-hygiene-order-20260916",
+        "offline-candidate-hygiene-finding-20260916"
+      ]
     },
     {
       "id": "ASTRA-S15-DRYRUN-ISOLATED-01-CANDIDATE",
       "decision": "Accept Lane D's dry-run candidate 24c2da1dff7307f227c42a555167d25de964241d for independent review only. It adds a pure pre-mutation planner and immutability tests; no canonical integration or EP002 execution is authorized.",
       "rationale_summary": "Lane D reported all specified isolated immutability and regression checks passing, with exact checkpoint BD7760621A2C0EE86AF770FFABF9785E7D63BBB5A33834F70F950D8B32A4A763. Promotion remains conditional on Lane B review and a new Astra decision.",
       "status": "candidate-awaiting-independent-review",
-      "evidence_ids": ["dryrun-isolated-candidate-20260916"]
+      "evidence_ids": [
+        "dryrun-isolated-candidate-20260916"
+      ]
     },
     {
       "id": "ASTRA-AF-ASSEMBLY-20260916",
       "decision": "Authorize isolated A->F assembly only: cherry-pick rooted-reader commit ec8669ed3b249b896d3df934920a364f0fa38b3e followed by hygiene commit afa2d0769b52731d5c53179dcded31a550cd5471 onto candidate cf54ec9. Keep canonical codex/astra, D dry-run candidate, gate drift and EP002 holds untouched.",
       "rationale_summary": "Astra response resp_0843140e6c0750fa016aaa6a0d99548197b42768493c8cc5c0 accepted the two candidates for dependency-complete isolated validation but not promotion.",
       "status": "approved-and-dispatched",
-      "evidence_ids": ["astra-af-assembly-order-20260916"]
+      "evidence_ids": [
+        "astra-af-assembly-order-20260916"
+      ]
     },
     {
       "id": "ASTRA-DRYRUN-ORPHAN-20260916",
       "decision": "Authorize isolated repair of planDryRun active-orphan directories so the result is the established typed waiting/repair-required outcome with an explicit missing-job reason, never undefined. Add immutability and zero-mutator regression coverage and rerun the full dry-run matrix.",
       "rationale_summary": "Independent review evidence SHA 679D90DE30FA0A12C45B98F89C00C38D31F591C78C99A5B1C0ADC704FD3D8AD0 reproduced undefined for an active orphan with no job.json.",
       "status": "approved-and-dispatched",
-      "evidence_ids": ["astra-dryrun-orphan-order-20260916"]
+      "evidence_ids": [
+        "astra-dryrun-orphan-order-20260916"
+      ]
     },
     {
       "id": "ASTRA-S18-CLASSIFICATION-20260916",
       "decision": "Authorize isolated S18 classification audit against an unmodified baseline and the assembled A->F candidate. Resolve implementation or fixture freshness only from actual provenance; demonstrate both stale and valid cases without forcing VALID, weakening assertions or bypassing gates.",
       "rationale_summary": "The candidate hygiene lane reproduced an existing COMPLETED_STALE versus COMPLETED_VALID assertion; Astra requires unchanged-baseline comparison before any classification change.",
       "status": "approved-and-dispatched",
-      "evidence_ids": ["astra-s18-classification-order-20260916"]
+      "evidence_ids": [
+        "astra-s18-classification-order-20260916"
+      ]
     },
     {
       "id": "ASTRA-DRYRUN-ORPHAN-20260916-REVIEW",
       "decision": "Hold Lane H acceptance pending isolated A->F combined validation. Verify lineage/digest/diff and rerun the complete matrix with active/inbox missing-manifest and healthy controls; no canonical promotion or EP002 execution.",
       "rationale_summary": "Astra response resp_010fe582a44fbc00016aaa6c7d22a08196a8d55af285614d87 found the reported repair addresses the undefined path but has not independently verified the commit or checkpoint.",
       "status": "held-for-combined-validation",
-      "evidence_ids": ["astra-dryrun-orphan-candidate-20260916", "astra-dryrun-orphan-review-20260916"]
+      "evidence_ids": [
+        "astra-dryrun-orphan-candidate-20260916",
+        "astra-dryrun-orphan-review-20260916"
+      ]
     },
     {
       "id": "ASTRA-S18-CLASSIFICATION-20260916-RESULT",
       "decision": "Mark S18 audit complete and pre-existing. Baseline and A->F candidate classify valid and stale fixtures identically; live EP002 remains correctly COMPLETED_STALE. Keep EP002 frozen and proceed only to A->F combined validation/security review.",
       "rationale_summary": "Astra response resp_0a76678c80c79d11016aaa6d601f988190ac477f94fa810e6b accepted Lane I evidence with no implementation or fixture defect proven.",
       "status": "complete-pre-existing",
-      "evidence_ids": ["astra-s18-classification-result-20260916"]
+      "evidence_ids": [
+        "astra-s18-classification-result-20260916"
+      ]
     },
     {
       "id": "ASTRA-ROOTED-RELATIVE-FIX-20260916",
       "decision": "Authorize a minimal isolated fix in the verified A->F assembled worktree: resolve relative input paths against supplied normalized root rather than process CWD, preserve all containment/fd/race/typed-refusal behavior, and add focused regressions. No call-site workaround, dependency/state change, canonical mutation or EP002 execution.",
       "rationale_summary": "Astra response resp_00d527910b973983016aaa6e12574481908fd6ece4aeba2bc9 accepted Lane G's concrete root-resolution defect and bounded the fix to assertInside/resolution plus tests.",
       "status": "approved-and-dispatched",
-      "evidence_ids": ["astra-rooted-relative-fix-order-20260916"]
+      "evidence_ids": [
+        "astra-rooted-relative-fix-order-20260916"
+      ]
     },
     {
       "id": "ASTRA-AF-SECURITY-REVIEW-20260916",
       "decision": "Authorize an independent read-only adversarial review of exact A->F candidate 69c1d1d. Verify provenance and full hashes, test root-relative/CWD substitution, Windows traversal/aliasing, symlink/reparse/TOCTOU, fd lifetime and typed fail-closed callers. No source edits, promotion, canonical mutation or EP002 execution.",
       "rationale_summary": "Astra response resp_00c01f955946ae58016aaa706685688190a6a9d8f8665a8315 held promotion because the Agent.Space session cannot inspect local files and requires an independent local review.",
       "status": "complete-findings",
-      "evidence_ids": ["astra-af-security-order-20260916", "astra-af-security-findings-20260916"]
+      "evidence_ids": [
+        "astra-af-security-order-20260916",
+        "astra-af-security-findings-20260916"
+      ]
     },
     {
       "id": "ASTRA-WALLCLOCK-ASSESSMENT-20260916",
       "decision": "Treat Build-1 as converging but not yet schedule-qualified. Main measured causes are reader-race remediation, compaction continuity correction, and dry-run side-effect incident; parallel isolated lanes reduce serialization, but combined validation and security review remain gates. Do not invent an ETA without measured runtimes and remediation scope.",
       "rationale_summary": "Astra response resp_089efac2817774af016aaa71b6b49081939091bac8fff40c16 reviewed the current packet and completed-lane evidence; no source changes or EP002 execution.",
       "status": "recorded",
-      "evidence_ids": ["astra-wallclock-assessment-20260916"]
+      "evidence_ids": [
+        "astra-wallclock-assessment-20260916"
+      ]
     },
     {
       "id": "ASTRA-AF-SECURITY-FINDINGS-20260916",
       "decision": "Authorize isolated remediation for the reviewed A->F candidate, holding promotion: race-safe lambda destination/provenance writes, manifest hashing without pathname reopen, staged HTML read through rooted capability, and separate drive-relative/ADS namespace rejection. Preserve all passing containment/refusal evidence and re-review the exact final combined tree.",
       "rationale_summary": "Astra response resp_0051f3fbb0cd7c5b016aaa740e392481959d07d23f873a0e8 classified lambda writes high, manifest reopen medium, staged HTML reread medium, namespace ambiguity reject-only hardening; no canonical/EP002 changes.",
       "status": "approved-and-dispatched",
-      "evidence_ids": ["astra-af-security-findings-20260916"]
+      "evidence_ids": [
+        "astra-af-security-findings-20260916"
+      ]
     },
     {
       "id": "ASTRA-MANIFEST-HASH-FIX-REVIEW-20260916",
       "decision": "Conditionally accept Lane J commit 1b96af5 for inclusion in a future combined review candidate with K/L. Its immutable-buffer hashing approach addresses the reported reopen race, but no promotion or execution is authorized until final combined provenance and regressions are independently reviewed.",
       "rationale_summary": "Astra response resp_065dd2c414066b84016aaa76df2f448197936b42d66a726955 assessed J's evidence without local inspection and retained all holds.",
       "status": "conditional-review-candidate",
-      "evidence_ids": ["astra-manifest-hash-candidate-20260916", "astra-manifest-hash-review-20260916"]
+      "evidence_ids": [
+        "astra-manifest-hash-candidate-20260916",
+        "astra-manifest-hash-review-20260916"
+      ]
     },
     {
       "id": "ASTRA-WINDOWS-NAMESPACE-GUARD-REVIEW-20260916",
       "decision": "Conditionally accept Lane L commit 9c350416 for inclusion with J and K in an isolated final remediation candidate. Verify provenance, review combined diff, and run expanded Windows namespace/containment/J/K interaction tests; no promotion or hold release.",
       "rationale_summary": "Astra response resp_00f00a21a33067ca016aaa7773524c8194bf1ff150a8a753c7 accepted L's scoped reject-only change based on reported evidence, pending independent verification.",
       "status": "conditional-review-candidate",
-      "evidence_ids": ["astra-namespace-guard-candidate-20260916", "astra-namespace-guard-review-20260916"]
+      "evidence_ids": [
+        "astra-namespace-guard-candidate-20260916",
+        "astra-namespace-guard-review-20260916"
+      ]
     },
     {
       "id": "ASTRA-LAMBDA-ROOTED-WRITE-FIX-REVIEW-20260916",
       "decision": "Hold Lane K candidate for explicit Astra review. Its isolated results may be composed with J/L only after exact provenance and final combined security/regression validation.",
       "rationale_summary": "Lane K delivered isolated evidence; no independent Astra disposition has yet been confirmed for this candidate.",
       "status": "awaiting-astra-review",
-      "evidence_ids": ["astra-lambda-rooted-write-candidate-20260916"]
+      "evidence_ids": [
+        "astra-lambda-rooted-write-candidate-20260916"
+      ]
     },
     {
       "id": "ASTRA-M-COMBINED-REVIEW-20260916",
       "decision": "Hold Lane M candidate pending one targeted real Windows file-symlink creation test and focused-suite rerun; the 31-test combined matrix is strong but does not establish symlink behavior. No promotion, canonical mutation or EP002 execution is authorized.",
       "rationale_summary": "Astra response resp_04297968d8655a09016aaa7ec332cc81978cb90ca3fd39cdbc reviewed exact candidate c4cd819 and classified the missing symlink-creation check as a validation gap, not a demonstrated defect.",
       "status": "hold-validation-gap",
-      "evidence_ids": ["astra-jkl-combined-candidate-20260916", "astra-m-combined-review-20260916"]
+      "evidence_ids": [
+        "astra-jkl-combined-candidate-20260916",
+        "astra-m-combined-review-20260916"
+      ]
     },
     {
       "id": "ASTRA-B1-JKL-MN-HOLD-001",
       "decision": "HOLD. Typed EPERM proves the real symlink attempt and fail-closed handling but does not validate the successful file-symlink path. Re-run the pinned Lane N test against the pinned Lane M candidate on a Windows runner that permits file-symlink creation; require successful creation plus in-root containment and outside-target refusal assertions. Keep canonical codex/astra@87dee829, dependencies, EP002 and network writes frozen.",
       "rationale_summary": "Astra response resp_0691a4973945644a016aaa81a04fd081908842a630658fb3b2 classified the current-host EPERM as an environment capability gap, not a code rejection; no promotion authorized.",
       "status": "hold-platform-capability",
-      "evidence_ids": ["astra-symlink-gap-candidate-20260916", "astra-mn-final-review-20260916"]
+      "evidence_ids": [
+        "astra-symlink-gap-candidate-20260916",
+        "astra-mn-final-review-20260916"
+      ]
     },
     {
       "id": "ASTRA-CONTINUITY-WALLCLOCK-20260916",
       "decision": "Treat packet v2/live-HEAD equality and bounded checkpoints as the continuity source of truth; report the overnight work as resumed from durable evidence, not replayed chat context. Keep the build on the symlink-capability hold and do not invent an ETA. Continue safe read-only review/preparation while a symlink-permitting Windows runner is unavailable.",
       "rationale_summary": "Astra response resp_00e32fc65861eea0016aaa82c97b288195974facc060bfcd95 confirms normal continuation, identifies effort-enumeration omission as the source of the earlier message, and confirms measured wall-clock causes without a quantified duration breakdown.",
       "status": "recorded",
-      "evidence_ids": ["astra-continuity-wallclock-report-20260916"]
+      "evidence_ids": [
+        "astra-continuity-wallclock-report-20260916"
+      ]
+    },
+    {
+      "id": "ASTRA-B1-DIAG-15d3215-01",
+      "decision": "READ_ONLY_DIAGNOSTIC_ONLY. Capture the exact protected-critical failure context and wrapper configuration at the exact current HEAD without rerunning validation or changing evidence bindings.",
+      "rationale_summary": "Astra response resp_0f1ad72d639255aa016aaad4d78e448193b38de7fb30b73a1 authorized a fresh no-checkout diagnostic after the critical suite exited 1 without retained child output; no success or failure cause may be inferred.",
+      "status": "completed-read-only",
+      "evidence_ids": [
+        "astra-protected-validation-failure-20260916",
+        "astra-b1-diagnostic-20260916"
+      ]
+    },
+    {
+      "id": "ASTRA-B1-REPAIR-15d3215-02",
+      "decision": "AUTHORIZE_BOUNDED_SOURCE_REPAIR. Preserve bounded separately labeled stdout/stderr on protected-runner failure and add an isolated regression test; do not execute protected validation or re-pin gates.",
+      "rationale_summary": "Astra response resp_07afdb9169177a8c016aaad5f20a908194909d1fd1c3e5f96 identified the wrapper's discarded child output as the shortest safe observability repair before any protected rerun.",
+      "status": "approved-and-dispatched",
+      "evidence_ids": [
+        "astra-protected-validation-failure-20260916",
+        "astra-b1-diagnostic-20260916"
+      ]
+    },
+    {
+      "id": "ASTRA-B1-REPAIR-15d3215-03",
+      "decision": "REVIEW PASSED. The bounded output-capture repair is correctly scoped and preserves validator semantics; request a separate clean exact-head critical-only rerun order before any gate action.",
+      "rationale_summary": "Astra response resp_030b43ffac52bcef016aaad75794848190bf6f0d49d442ad0 reviewed the exact checkpoint, hashes, tree ownership and invocation without executing tests or mutating state.",
+      "status": "completed-read-only",
+      "evidence_ids": [
+        "astra-b1-repair-checkpoint-20260916",
+        "astra-b1-repair-review-20260916"
+      ]
+    },
+    {
+      "id": "ASTRA-B1-REPAIR-15d3215-04",
+      "decision": "AUTHORIZE_B_READ_ONLY_PACKAGING; execution remains blocked pending a separate clean-root critical validation order.",
+      "rationale_summary": "Astra response resp_0bc92c9496cd0f3b016aaad81166288190b4b247f70f85c9ed required exact repair delta/tree/hash packaging because the canonical checkout contains pre-existing dirt and the repair is not yet validation evidence.",
+      "status": "completed-read-only",
+      "evidence_ids": [
+        "astra-b1-repair-packaging-20260916"
+      ]
+    },
+    {
+      "id": "ASTRA-TRANSPORT-RECONCILIATION-20260916",
+      "decision": "HOLD_FOR_REQUEST_RECONCILIATION. Do not resubmit the unconfirmed Astra payload; reconcile Agent.Space Request history using request ID e66f6610-0eab-46d3-ac77-27a4a70eb36f before issuing a materially new architecture request.",
+      "rationale_summary": "Agent.Space returned HTTP 422 reconciliation_required and explicitly instructed the client to check request history rather than submit the same request again; no Astra order was inferred.",
+      "status": "transport-reconciliation-required",
+      "evidence_ids": [
+        "astra-transport-reconciliation-20260916"
+      ]
+    },
+    {
+      "id": "ASTRA-TRANSPORT-STATUS-20260916",
+      "decision": "HOLD. A materially new status query confirms no new architecture request is safe while e66f6610-0eab-46d3-ac77-27a4a70eb36f remains unresolved; inspect external Request history and reconcile or close it before resuming Astra work.",
+      "rationale_summary": "Astra response resp_0673fff8e8afd3d2016aaad9ef65f48190b2421074e2b80955 states that the API/workspace cannot access the external Request history and the prior request outcome is indeterminate.",
+      "status": "transport-reconciliation-required",
+      "evidence_ids": [
+        "astra-transport-status-20260916"
+      ]
+    },
+    {
+      "id": "ASTRA-REQUEST-HISTORY-UI-HOLD-20260916",
+      "decision": "HOLD_FOR_USER_SESSION_RESTORE. The authenticated Agent.Space UI is signed out, so Request history for e66f6610-0eab-46d3-ac77-27a4a70eb36f cannot be inspected from this device; do not issue new Astra architecture requests or start unapproved lanes.",
+      "rationale_summary": "Read-only UI recheck still shows the Agent.Space sign-in page. The external request disposition remains indeterminate and the API explicitly forbids resubmission before reconciliation.",
+      "status": "external-auth-required",
+      "evidence_ids": [
+        "astra-request-history-ui-unavailable-20260916"
+      ]
+    },
+    {
+      "id": "ASTRA-REQUEST-HISTORY-RECONCILIATION-20260918",
+      "decision": "RECONCILED_PENDING. Authenticated Agent.Space Request History contains the exact e66f6610-0eab-46d3-ac77-27a4a70eb36f record, but it remains Result pending with invocation.usage_unavailable, zero recorded input/output and an unconfirmed charge. Do not resubmit the payload or issue a new Astra architecture request while the record remains pending.",
+      "rationale_summary": "The external UI was authenticated and refreshed at 2026-09-18T15:32:16.9568677Z; the exact request ID matched the control packet and the pending disposition remained unchanged after refresh.",
+      "status": "transport-reconciliation-pending",
+      "evidence_ids": [
+        "astra-request-history-reconciliation-20260918"
+      ]
+    },
+    {
+      "id": "B1-FRESH-15d3215-CV01",
+      "decision": "AUTHORIZE_ISOLATED_PREPARATION_AND_CONDITIONAL_RUN. Exact-head critical validation only; two read-only lanes may inspect committed blobs in parallel. No implementation, gate, EP002, provider, or media mutation is authorized by this order.",
+      "rationale_summary": "Fresh Astra xhigh order after the user explicitly authorized abandoning the older pending request; use committed exact-head isolation and a bounded 30-minute cap.",
+      "status": "blocked-prerequisite",
+      "evidence_ids": [
+        "astra-fresh-build-restart-20260916",
+        "astra-fresh-cv01-preparation-20260916"
+      ]
+    },
+    {
+      "id": "B1-OUTPUT-HEADROOM-001",
+      "decision": "ADOPT_VERSIONED_OUTPUT_HEADROOM_ADMISSION. Every model route must reserve result headroom, record full budget/effort/usage telemetry, treat incomplete or no-text output as failure, quarantine partials, and permit at most one separately authorized qualified alternate attempt.",
+      "rationale_summary": "Astra xhigh policy response addresses the observed max-effort no-text incompletions without changing the current exact-head validation order.",
+      "status": "policy-issued-awaiting-implementation-order",
+      "evidence_ids": [
+        "astra-output-headroom-policy-20260916"
+      ]
+    },
+    {
+      "id": "ASTRA-B1-15d3215-OUTPUT-INTEGRITY",
+      "decision": "AUTHORIZE_BOUNDED_OUTPUT_BUDGET_REPAIR. Route every dispatch through output-budget admission and preserve real provider completion metadata; reject/quarantine truncation, missing termination, incomplete envelopes and invalid structured output. Limit changes to the named adapter sources, existing limits/rate-tracker support, and direct offline tests.",
+      "rationale_summary": "Astra response resp_066f39da22584fde016aaaaf2a24bec8194b2f761b84ae360be completed at high effort and authorized a focused source/test order after the read-only route audit.",
+      "status": "authorized-awaiting-execution",
+      "evidence_ids": [
+        "astra-output-budget-implementation-order-20260916"
+      ]
+    },
+    {
+      "id": "OBI-15d3215-authorize-01",
+      "decision": "AUTHORIZE_SOURCE_TEST_ONLY. Correct OBI-001 through OBI-005 in the named output-integrity routes using offline fixtures/mocks; require exact-head verification, one durable checkpoint commit, complete route/category evidence and a fresh independent review before any promotion.",
+      "rationale_summary": "Latest complete Astra response resp_063a02ea145e01b4016aab205bd5f4819095f5c8aa5049b626 at high effort identified unresolved provider reservation, responseFormat/jsonMode independence, failure envelopes, OpenCode orchestration propagation and route/category matrix gaps.",
+      "status": "authorized-source-test-only-pending-head-verification",
+      "evidence_ids": [
+        "astra-resp-063a02ea145e01b4016aab205bd5f4819095f5c8aa5049b626",
+        "astra-decision-OBI-15d3215-authorize-01"
+      ]
     }
- ],
+  ],
   "work_orders": [
+    {
+      "id": "B1-FRESH-CV01-A",
+      "objective": "Read committed blobs at HEAD 15d3215accd166bdd90a6ceee0d0ecd559f3bd69 and identify the canonical critical-validation command, offline prerequisites, and any egress/state-write requirements. No execution or edits.",
+      "owner": "local-luna-xhigh:b1_fresh_cv01_a",
+      "status": "completed-read-only",
+      "acceptance_criteria": [
+        "exact committed command references",
+        "offline prerequisite list",
+        "egress/state-write risk notes",
+        "checkpoint before closure"
+      ],
+      "dependencies": [
+        "packet current_revision_sha matches HEAD",
+        "Astra order B1-FRESH-15d3215-CV01"
+      ],
+      "blockers": [],
+      "checkpoint": ".codex/worker-checkpoints/B1-FRESH-CV01-A.json",
+      "result_summary": "Canonical critical command and offline/egress/state-write prerequisites identified; no execution or edits.",
+      "result_sha256": "7DCF7C9617642DA0282526640AEF1E0F14B95F8BC07F251846D2F94BE0493DE0"
+    },
+    {
+      "id": "B1-FRESH-CV01-B",
+      "objective": "Read committed blobs at HEAD 15d3215accd166bdd90a6ceee0d0ecd559f3bd69 and locate the runner-output repair plus regression, asserted behavior, and protected-pin/state checks. No execution or edits.",
+      "owner": "local-luna-xhigh:b1_fresh_cv01_b",
+      "status": "completed-read-only",
+      "acceptance_criteria": [
+        "repair/test paths and hashes",
+        "asserted behavior summary",
+        "protected state checks",
+        "checkpoint before closure"
+      ],
+      "dependencies": [
+        "packet current_revision_sha matches HEAD",
+        "Astra order B1-FRESH-15d3215-CV01"
+      ],
+      "blockers": [
+        "Runner-output repair and regression are not committed at exact HEAD; conditional validation cannot run."
+      ],
+      "checkpoint": ".codex/worker-checkpoints/B1-FRESH-CV01-B.json",
+      "result_summary": "Committed HEAD lacks the runner-output repair and regression; working-tree repair hashes and protected-state prerequisites recorded; no execution or edits.",
+      "result_sha256": "B80EE0E8AD0BA79BB897EB00297541F4501EEAA34032F26DEA78023E87451261"
+    },
     {
       "id": "S12-PRODUCER-TRACE",
       "objective": "Find and, if Astra-authorized, run the supported EP002 S12 producer/refresh path.",
       "owner": "local-luna-xhigh:s12_producer_trace",
       "status": "blocked-by-unreconciled-boundary",
-      "acceptance_criteria": ["exact command identified", "no active owner immediately before execution", "canonical artifact and journal evidence refreshed", "resume result verified"],
-      "dependencies": ["S02 mode binding valid", "exact HEAD reconciliation"],
-      "blockers": ["S15 typed continuation is consumed/pending while resolver still reports S12 COMPLETED_STALE"]
+      "acceptance_criteria": [
+        "exact command identified",
+        "no active owner immediately before execution",
+        "canonical artifact and journal evidence refreshed",
+        "resume result verified"
+      ],
+      "dependencies": [
+        "S02 mode binding valid",
+        "exact HEAD reconciliation"
+      ],
+      "blockers": [
+        "S15 typed continuation is consumed/pending while resolver still reports S12 COMPLETED_STALE"
+      ]
     },
     {
       "id": "COMPACTION-CONTEXT-DURABILITY",
       "objective": "Ensure Astra decisions and bounded worker context survive compaction, handoff, and restart.",
       "owner": "codex-execution-host",
       "status": "docs-and-packet-applied",
-      "acceptance_criteria": ["CONTINUE_HERE.md requires packet/order reload and live reconciliation", "packet records exact HEAD/model evidence/work orders/next action", "each observed worker has a bounded checkpoint; unobserved worker continuity is marked unknown", "scoped JSON validation passes; pre-existing CRLF diff noise is not rewritten"],
+      "acceptance_criteria": [
+        "CONTINUE_HERE.md requires packet/order reload and live reconciliation",
+        "packet records exact HEAD/model evidence/work orders/next action",
+        "each observed worker has a bounded checkpoint; unobserved worker continuity is marked unknown",
+        "scoped JSON validation passes; pre-existing CRLF diff noise is not rewritten"
+      ],
       "dependencies": [],
       "blockers": []
     },
@@ -330,429 +634,1782 @@
       "objective": "Develop and independently qualify a Windows handle-anchored rooted-reader backend from isolated candidate cf54ec9; preserve fail-closed unsupported behavior until all adversarial acceptance checks pass.",
       "owner": "Astra-directed local Luna-xhigh lanes A/B/C",
       "status": "candidate-delivered-awaiting-assembly",
-      "acceptance_criteria": ["candidate is based on cf54ec9 exact tree", "focused refusal/syntax/nine-baseline checks remain passing", "native Windows reader success is proven", "junction/reparse/root-escape/TOCTOU/handle-lifetime tests pass", "implementation and review are independent", "canonical branch and EP002 state remain untouched"],
-      "dependencies": ["Astra order resp_02e2e14de0e32117016aaa5f55c5f08190a279dcfa2fa680e4"],
-      "blockers": ["No audited rooted-reader backend is currently available; fail-closed hold remains until candidate acceptance", "Engine gate remains held by AGENTS.md hardcoded-baseline drift; repair/re-pin requires explicit reapproval"]
+      "acceptance_criteria": [
+        "candidate is based on cf54ec9 exact tree",
+        "focused refusal/syntax/nine-baseline checks remain passing",
+        "native Windows reader success is proven",
+        "junction/reparse/root-escape/TOCTOU/handle-lifetime tests pass",
+        "implementation and review are independent",
+        "canonical branch and EP002 state remain untouched"
+      ],
+      "dependencies": [
+        "Astra order resp_02e2e14de0e32117016aaa5f55c5f08190a279dcfa2fa680e4"
+      ],
+      "blockers": [
+        "No audited rooted-reader backend is currently available; fail-closed hold remains until candidate acceptance",
+        "Engine gate remains held by AGENTS.md hardcoded-baseline drift; repair/re-pin requires explicit reapproval"
+      ]
     },
     {
       "id": "ASTRA-S15-DRYRUN-ISOLATED-01",
       "objective": "Make autopilot dry-run genuinely side-effect-free in an isolated candidate and prove it with temp-root snapshot and no-write-call tests.",
       "owner": "Astra-directed Lane D; Lane B independent review",
       "status": "candidate-delivered-awaiting-review",
-      "acceptance_criteria": ["pure planDryRun is selected before all mutation-capable paths", "active/inbox/empty/malformed dry-run tests prove byte/tree immutability", "no claim/lease/heartbeat/persist/terminal writes occur", "non-dry lease exclusion remains correct", "independent review passes", "canonical EP002 and codex/astra remain untouched"],
-      "dependencies": ["Astra response resp_0877a4e25e475fff016aaa65f022a08197941bffb2e92481f4"],
-      "blockers": ["Candidate implementation and independent review not yet complete"]
+      "acceptance_criteria": [
+        "pure planDryRun is selected before all mutation-capable paths",
+        "active/inbox/empty/malformed dry-run tests prove byte/tree immutability",
+        "no claim/lease/heartbeat/persist/terminal writes occur",
+        "non-dry lease exclusion remains correct",
+        "independent review passes",
+        "canonical EP002 and codex/astra remain untouched"
+      ],
+      "dependencies": [
+        "Astra response resp_0877a4e25e475fff016aaa65f022a08197941bffb2e92481f4"
+      ],
+      "blockers": [
+        "Candidate implementation and independent review not yet complete"
+      ]
     },
     {
       "id": "ASTRA-CANDIDATE-HYGIENE-20260916",
       "objective": "Repair the isolated refusal-test episode hardcoding and execution-blueprint allow-list without touching runtime or EP002 state.",
       "owner": "Astra-directed Lane F",
       "status": "candidate-delivered-awaiting-assembly",
-      "acceptance_criteria": ["test derives episode/root from mapped fixture configuration", "only refusal-test entry is added to blueprint allow-list", "blueprint default and temp-map projection pass", "refusal default/projected/negative tests pass", "source-query/free-first checks pass", "recovery-hold evidence remains separate", "canonical state remains untouched"],
-      "dependencies": ["Astra response resp_03dcced702aa058e016aaa666ce9b88193bae4c6741003bf96"],
-      "blockers": ["Isolated repair and review not yet complete"]
+      "acceptance_criteria": [
+        "test derives episode/root from mapped fixture configuration",
+        "only refusal-test entry is added to blueprint allow-list",
+        "blueprint default and temp-map projection pass",
+        "refusal default/projected/negative tests pass",
+        "source-query/free-first checks pass",
+        "recovery-hold evidence remains separate",
+        "canonical state remains untouched"
+      ],
+      "dependencies": [
+        "Astra response resp_03dcced702aa058e016aaa666ce9b88193bae4c6741003bf96"
+      ],
+      "blockers": [
+        "Isolated repair and review not yet complete"
+      ]
     },
     {
       "id": "ASTRA-AF-ASSEMBLY-20260916",
       "objective": "Assemble rooted-reader and hygiene commits in a clean isolated worktree and run dependency-complete exact-head validation.",
       "owner": "Astra-directed local Luna-xhigh Lane G",
       "status": "candidate-delivered-awaiting-review",
-      "acceptance_criteria": ["worktree starts from cf54ec9", "A ec8669ed then F afa2d076 cherry-picked cleanly", "undici and locked dependencies restored without drift", "required focused and broader suites run with no dependency skips", "S18 compared against unchanged baseline", "canonical and EP002 untouched"],
-      "dependencies": ["Astra response resp_0843140e6c0750fa016aaa6a0d99548197b42768493c8cc5c0"],
-      "blockers": ["Candidate not eligible for promotion until security review and Astra decision"]
+      "acceptance_criteria": [
+        "worktree starts from cf54ec9",
+        "A ec8669ed then F afa2d076 cherry-picked cleanly",
+        "undici and locked dependencies restored without drift",
+        "required focused and broader suites run with no dependency skips",
+        "S18 compared against unchanged baseline",
+        "canonical and EP002 untouched"
+      ],
+      "dependencies": [
+        "Astra response resp_0843140e6c0750fa016aaa6a0d99548197b42768493c8cc5c0"
+      ],
+      "blockers": [
+        "Candidate not eligible for promotion until security review and Astra decision"
+      ]
     },
     {
       "id": "ASTRA-DRYRUN-ORPHAN-20260916",
       "objective": "Repair typed planDryRun handling for active orphan directories and prove no mutation across the complete dry-run matrix.",
       "owner": "Astra-directed local Luna-xhigh Lane H",
       "status": "candidate-awaiting-combined-validation",
-      "acceptance_criteria": ["active orphan returns typed waiting/repair-required with missing-job reason", "no undefined result", "byte/tree snapshots unchanged", "zero mutator calls", "full prior matrix rerun", "canonical EP002 untouched"],
-      "dependencies": ["Astra response resp_0843140e6c0750fa016aaa6a0d99548197b42768493c8cc5c0"],
-      "blockers": ["Astra requires A->F combined validation and lineage/digest verification before acceptance"]
+      "acceptance_criteria": [
+        "active orphan returns typed waiting/repair-required with missing-job reason",
+        "no undefined result",
+        "byte/tree snapshots unchanged",
+        "zero mutator calls",
+        "full prior matrix rerun",
+        "canonical EP002 untouched"
+      ],
+      "dependencies": [
+        "Astra response resp_0843140e6c0750fa016aaa6a0d99548197b42768493c8cc5c0"
+      ],
+      "blockers": [
+        "Astra requires A->F combined validation and lineage/digest verification before acceptance"
+      ]
     },
     {
       "id": "ASTRA-S18-CLASSIFICATION-20260916",
       "objective": "Diagnose S18 COMPLETED_STALE versus COMPLETED_VALID using unchanged-baseline and candidate provenance evidence.",
       "owner": "Astra-directed local Luna-xhigh Lane I",
       "status": "complete-pre-existing",
-      "acceptance_criteria": ["unmodified baseline and A->F candidate both exercised", "stale and valid fixtures classified correctly", "no forced VALID or weakened assertion", "any source repair remains isolated and minimal", "canonical and EP002 untouched"],
-      "dependencies": ["Astra response resp_0843140e6c0750fa016aaa6a0d99548197b42768493c8cc5c0"],
-      "blockers": ["EP002 remains frozen; no state repair or forced VALID is authorized"]
+      "acceptance_criteria": [
+        "unmodified baseline and A->F candidate both exercised",
+        "stale and valid fixtures classified correctly",
+        "no forced VALID or weakened assertion",
+        "any source repair remains isolated and minimal",
+        "canonical and EP002 untouched"
+      ],
+      "dependencies": [
+        "Astra response resp_0843140e6c0750fa016aaa6a0d99548197b42768493c8cc5c0"
+      ],
+      "blockers": [
+        "EP002 remains frozen; no state repair or forced VALID is authorized"
+      ]
     },
     {
       "id": "ASTRA-ROOTED-RELATIVE-FIX-20260916",
       "objective": "Repair supplied-root relative path resolution in the isolated A->F candidate and rerun focused plus bounded regression gates.",
       "owner": "Astra-directed local Luna-xhigh Lane G",
       "status": "candidate-delivered-awaiting-remediation-review",
-      "acceptance_criteria": ["provenance-verified assembled HEAD c455758 full SHA", "relative paths resolve only against normalized supplied root", "CWD substitution impossible", "absolute/traversal/TOCTOU/fd/typed refusal behavior preserved", "rooted S15 continuation and recovery suites pass", "package/lock unchanged", "canonical and EP002 untouched"],
-      "dependencies": ["Astra response resp_00d527910b973983016aaa6e12574481908fd6ece4aeba2bc9"],
-      "blockers": ["Security review found downstream pathname-reopen risks; promotion remains held"]
+      "acceptance_criteria": [
+        "provenance-verified assembled HEAD c455758 full SHA",
+        "relative paths resolve only against normalized supplied root",
+        "CWD substitution impossible",
+        "absolute/traversal/TOCTOU/fd/typed refusal behavior preserved",
+        "rooted S15 continuation and recovery suites pass",
+        "package/lock unchanged",
+        "canonical and EP002 untouched"
+      ],
+      "dependencies": [
+        "Astra response resp_00d527910b973983016aaa6e12574481908fd6ece4aeba2bc9"
+      ],
+      "blockers": [
+        "Security review found downstream pathname-reopen risks; promotion remains held"
+      ]
     },
     {
       "id": "ASTRA-AF-SECURITY-REVIEW-20260916",
       "objective": "Independently adversarially review exact A->F candidate 69c1d1d for rooted-reader containment and fail-closed invariants.",
       "owner": "Astra-directed local Luna-xhigh security reviewer",
       "status": "complete-findings",
-      "acceptance_criteria": ["full HEAD/tree/checkpoint/package hashes verified", "CWD substitution and root-relative binding pass", "Windows traversal/aliasing and symlink/reparse/TOCTOU cases pass or are explicitly unsupported/refused", "fd lifetime and no fallback proven", "relevant regression suites reproduced", "no source edits or canonical/EP002 access"],
-      "dependencies": ["Astra response resp_00c01f955946ae58016aaa706685688190a6a9d8f8665a8315"],
-      "blockers": ["Promotion held pending isolated remediation and exact-final-tree re-review"]
+      "acceptance_criteria": [
+        "full HEAD/tree/checkpoint/package hashes verified",
+        "CWD substitution and root-relative binding pass",
+        "Windows traversal/aliasing and symlink/reparse/TOCTOU cases pass or are explicitly unsupported/refused",
+        "fd lifetime and no fallback proven",
+        "relevant regression suites reproduced",
+        "no source edits or canonical/EP002 access"
+      ],
+      "dependencies": [
+        "Astra response resp_00c01f955946ae58016aaa706685688190a6a9d8f8665a8315"
+      ],
+      "blockers": [
+        "Promotion held pending isolated remediation and exact-final-tree re-review"
+      ]
     },
     {
       "id": "ASTRA-WALLCLOCK-ASSESSMENT-20260916",
       "objective": "Maintain an evidence-based wall-clock accounting and prevent serial rediscovery or invented completion estimates.",
       "owner": "codex-execution-host under Astra",
       "status": "recorded",
-      "acceptance_criteria": ["completed lane timestamps and runtimes retained", "parallel lanes remain bounded and path-owned", "unchanged failures circuit rather than loop", "ETA withheld until combined/security scope and measured runtime are known"],
+      "acceptance_criteria": [
+        "completed lane timestamps and runtimes retained",
+        "parallel lanes remain bounded and path-owned",
+        "unchanged failures circuit rather than loop",
+        "ETA withheld until combined/security scope and measured runtime are known"
+      ],
       "dependencies": [],
-      "blockers": ["Full schedule baseline is not yet measured"]
+      "blockers": [
+        "Full schedule baseline is not yet measured"
+      ]
     },
     {
       "id": "ASTRA-MANIFEST-HASH-FIX-20260916",
       "objective": "Remove the post-write pathname reopen in writeS15RecoveryContinuation and hash immutable bytes or the original descriptor without changing digest semantics.",
       "owner": "Astra-directed local Luna-xhigh Lane J",
       "status": "candidate-delivered-awaiting-combined-review",
-      "acceptance_criteria": ["source based on reviewed candidate 69c1d1d", "no fs.readFileSync(pathname) reopen at manifest hash boundary", "digest semantics unchanged", "focused S15 and descriptor/race regressions pass", "canonical and EP002 untouched"],
-      "dependencies": ["Astra response resp_0051f3fbb0cd7c5b016aaa740e392481959d07d23f873a0e8d"],
-      "blockers": ["K/L and final combined provenance/security review required; no promotion"]
+      "acceptance_criteria": [
+        "source based on reviewed candidate 69c1d1d",
+        "no fs.readFileSync(pathname) reopen at manifest hash boundary",
+        "digest semantics unchanged",
+        "focused S15 and descriptor/race regressions pass",
+        "canonical and EP002 untouched"
+      ],
+      "dependencies": [
+        "Astra response resp_0051f3fbb0cd7c5b016aaa740e392481959d07d23f873a0e8d"
+      ],
+      "blockers": [
+        "K/L and final combined provenance/security review required; no promotion"
+      ]
     },
     {
       "id": "ASTRA-LAMBDA-ROOTED-WRITE-FIX-20260916",
       "objective": "Replace lambda_render path-based download/provenance writes and stagedHtmlPath reread with race-safe rooted capabilities or typed fail-closed refusal.",
       "owner": "Astra-directed local Luna-xhigh Lane K",
       "status": "candidate-delivered-awaiting-combined-review",
-      "acceptance_criteria": ["source based on reviewed candidate 69c1d1d", "both download/provenance outputs are root-anchored and race-safe", "staged HTML read uses rooted-reader capability", "junction/replacement races cannot redirect read/write", "no unsafe pathname fallback", "lambda/render regressions pass", "canonical and EP002 untouched"],
-      "dependencies": ["Astra response resp_0051f3fbb0cd7c5b016aaa740e392481959d07d23f873a0e8d"],
-      "blockers": ["Platform inability must fail closed with typed error; no path fallback"]
+      "acceptance_criteria": [
+        "source based on reviewed candidate 69c1d1d",
+        "both download/provenance outputs are root-anchored and race-safe",
+        "staged HTML read uses rooted-reader capability",
+        "junction/replacement races cannot redirect read/write",
+        "no unsafe pathname fallback",
+        "lambda/render regressions pass",
+        "canonical and EP002 untouched"
+      ],
+      "dependencies": [
+        "Astra response resp_0051f3fbb0cd7c5b016aaa740e392481959d07d23f873a0e8d"
+      ],
+      "blockers": [
+        "Platform inability must fail closed with typed error; no path fallback"
+      ]
     },
     {
       "id": "ASTRA-WINDOWS-NAMESPACE-GUARD-20260916",
       "objective": "Reject drive-relative and ADS-style colon inputs in Windows-interpreted relative components without altering valid configured-root drive handling.",
       "owner": "Astra-directed local Luna-xhigh Lane L",
       "status": "candidate-delivered-awaiting-combined-review",
-      "acceptance_criteria": ["source based on reviewed candidate 69c1d1d", "drive-relative C:foo and ADS-style components reject typed", "valid absolute/in-root and ordinary relative inputs remain valid", "existing traversal/reparse/TOCTOU/refusal regressions pass", "no broad path-policy expansion", "canonical and EP002 untouched"],
-      "dependencies": ["Astra response resp_0051f3fbb0cd7c5b016aaa740e392481959d07d23f873a0e8d"],
-      "blockers": ["J/K integration and expanded Windows namespace/security tests required"]
+      "acceptance_criteria": [
+        "source based on reviewed candidate 69c1d1d",
+        "drive-relative C:foo and ADS-style components reject typed",
+        "valid absolute/in-root and ordinary relative inputs remain valid",
+        "existing traversal/reparse/TOCTOU/refusal regressions pass",
+        "no broad path-policy expansion",
+        "canonical and EP002 untouched"
+      ],
+      "dependencies": [
+        "Astra response resp_0051f3fbb0cd7c5b016aaa740e392481959d07d23f873a0e8d"
+      ],
+      "blockers": [
+        "J/K integration and expanded Windows namespace/security tests required"
+      ]
     },
     {
       "id": "ASTRA-JKL-COMBINED-VALIDATION-20260916",
       "objective": "Compose J/K/L remediation commits in an isolated candidate and run the final combined Windows security/regression matrix.",
       "owner": "Astra-directed local Luna-xhigh Lane M",
       "status": "candidate-delivered-awaiting-astra-review",
-      "acceptance_criteria": ["starts from reviewed candidate 69c1d1d", "J 1b96af5, K 2f76b1d and L 9c350416 composed with reviewed conflict resolution", "exact final HEAD/tree/checkpoint recorded", "expanded namespace/containment/J/K race/fd tests pass or explicit typed unsupported evidence", "no package/lock drift", "canonical and EP002 untouched", "returns evidence to Astra; no promotion"],
-      "dependencies": ["ASTRA-MANIFEST-HASH-FIX-20260916", "ASTRA-LAMBDA-ROOTED-WRITE-FIX-20260916", "ASTRA-WINDOWS-NAMESPACE-GUARD-20260916"],
-      "blockers": ["Astra requires one targeted real Windows file-symlink creation test and focused-suite rerun before acceptance; no promotion"],
-      "completed_candidate": {"head": "c4cd819abdd54e88f72f2ff7dad89cb0a4d38bbd", "tree": "48166c7e69a65af99e34a1e9e4e992a4791b832b", "checkpoint_sha256": "B970AD48CC874CA39F5F9FB8B9A988463234158D11B08ABBDAA96031143694E2", "tests": "31 focused/expanded tests passed; symlink creation not separately exercised", "worktree": "C:/Users/munya/AppData/Local/Temp/astra-jkl-combined-20260916"}
+      "acceptance_criteria": [
+        "starts from reviewed candidate 69c1d1d",
+        "J 1b96af5, K 2f76b1d and L 9c350416 composed with reviewed conflict resolution",
+        "exact final HEAD/tree/checkpoint recorded",
+        "expanded namespace/containment/J/K race/fd tests pass or explicit typed unsupported evidence",
+        "no package/lock drift",
+        "canonical and EP002 untouched",
+        "returns evidence to Astra; no promotion"
+      ],
+      "dependencies": [
+        "ASTRA-MANIFEST-HASH-FIX-20260916",
+        "ASTRA-LAMBDA-ROOTED-WRITE-FIX-20260916",
+        "ASTRA-WINDOWS-NAMESPACE-GUARD-20260916"
+      ],
+      "blockers": [
+        "Astra requires one targeted real Windows file-symlink creation test and focused-suite rerun before acceptance; no promotion"
+      ],
+      "completed_candidate": {
+        "head": "c4cd819abdd54e88f72f2ff7dad89cb0a4d38bbd",
+        "tree": "48166c7e69a65af99e34a1e9e4e992a4791b832b",
+        "checkpoint_sha256": "B970AD48CC874CA39F5F9FB8B9A988463234158D11B08ABBDAA96031143694E2",
+        "tests": "31 focused/expanded tests passed; symlink creation not separately exercised",
+        "worktree": "C:/Users/munya/AppData/Local/Temp/astra-jkl-combined-20260916"
+      }
     },
     {
       "id": "ASTRA-M-SYMLINK-GAP-20260916",
       "objective": "Add one targeted real Windows file-symlink creation regression against the exact Lane M candidate and rerun the focused rooted-reader/security suite.",
       "owner": "Astra-directed local Luna-xhigh Lane N",
       "status": "candidate-delivered-awaiting-astra-review",
-      "acceptance_criteria": ["fresh worktree is based on c4cd819abdd54e88f72f2ff7dad89cb0a4d38bbd", "test creates an actual file symlink where supported and asserts rooted-reader containment/target behavior", "platform denial is recorded as typed unsupported evidence rather than skipped", "focused suite and syntax/diff checks pass", "canonical and EP002 untouched", "returns exact HEAD/tree/checkpoint to Astra; no promotion"],
-      "dependencies": ["ASTRA-JKL-COMBINED-VALIDATION-20260916"],
-      "blockers": ["Astra final acceptance remains outstanding"],
-      "completed_candidate": {"head": "7f7357050b1812b29dd01bd330742581266574e2", "tree": "4fb6135e98b77f92157a1aaa1b70313e69641eb4", "checkpoint_sha256": "C96B225941C51AF929BD6328F29C071FCBE49A99B413BD3B47382B2752EC32A3", "symlink_result": "typed unsupported EPERM on Windows host with assertions; no silent skip", "worktree": "C:/Users/munya/AppData/Local/Temp/astra-symlink-gap-20260916"}
+      "acceptance_criteria": [
+        "fresh worktree is based on c4cd819abdd54e88f72f2ff7dad89cb0a4d38bbd",
+        "test creates an actual file symlink where supported and asserts rooted-reader containment/target behavior",
+        "platform denial is recorded as typed unsupported evidence rather than skipped",
+        "focused suite and syntax/diff checks pass",
+        "canonical and EP002 untouched",
+        "returns exact HEAD/tree/checkpoint to Astra; no promotion"
+      ],
+      "dependencies": [
+        "ASTRA-JKL-COMBINED-VALIDATION-20260916"
+      ],
+      "blockers": [
+        "Astra final acceptance remains outstanding"
+      ],
+      "completed_candidate": {
+        "head": "7f7357050b1812b29dd01bd330742581266574e2",
+        "tree": "4fb6135e98b77f92157a1aaa1b70313e69641eb4",
+        "checkpoint_sha256": "C96B225941C51AF929BD6328F29C071FCBE49A99B413BD3B47382B2752EC32A3",
+        "symlink_result": "typed unsupported EPERM on Windows host with assertions; no silent skip",
+        "worktree": "C:/Users/munya/AppData/Local/Temp/astra-symlink-gap-20260916"
+      }
     },
     {
       "id": "ASTRA-B1-SYMLINK-PERMISSION-20260916",
       "objective": "Validate the pinned Lane N symlink test against the pinned Lane M candidate on a Windows runner that permits real file-symlink creation.",
       "owner": "Astra-directed execution host; external Windows capability required",
       "status": "held-platform-capability",
-      "acceptance_criteria": ["pinned M candidate and N test objects are used unchanged", "actual file symlink creation succeeds", "in-root target is accepted and outside-root target is refused with expected typed result", "execution transcript identifies exact objects and runner capability", "canonical codex/astra, EP002, gates, providers and network remain untouched"],
-      "dependencies": ["ASTRA-M-SYMLINK-GAP-20260916"],
-      "blockers": ["Current Windows host returns EPERM for file-symlink creation; runner permitting symlinks is not currently available"]
+      "acceptance_criteria": [
+        "pinned M candidate and N test objects are used unchanged",
+        "actual file symlink creation succeeds",
+        "in-root target is accepted and outside-root target is refused with expected typed result",
+        "execution transcript identifies exact objects and runner capability",
+        "canonical codex/astra, EP002, gates, providers and network remain untouched"
+      ],
+      "dependencies": [
+        "ASTRA-M-SYMLINK-GAP-20260916"
+      ],
+      "blockers": [
+        "Current Windows host returns EPERM for file-symlink creation; runner permitting symlinks is not currently available"
+      ]
     },
     {
       "id": "ASTRA-B1-SYMLINK-RUNNER-CAPABILITY-20260916",
       "objective": "Determine read-only why the current Windows host returns EPERM for file symlinks and the minimum runner capability needed to execute pinned M+N validation.",
       "owner": "Astra-directed local Luna-xhigh Lane O",
       "status": "completed-read-only",
-      "acceptance_criteria": ["one bounded disposable symlink probe and safe OS/elevation/Developer Mode queries", "no registry/policy/permission/service/project/runtime/provider/network mutations", "exact commands/results and minimum required capability checkpointed", "no source edits or repeated retries"],
-      "dependencies": ["ASTRA-B1-SYMLINK-PERMISSION-20260916"],
-      "blockers": ["Current host lacks symlink creation capability; elevated Administrator/SeCreateSymbolicLinkPrivilege or Developer Mode is required"]
+      "acceptance_criteria": [
+        "one bounded disposable symlink probe and safe OS/elevation/Developer Mode queries",
+        "no registry/policy/permission/service/project/runtime/provider/network mutations",
+        "exact commands/results and minimum required capability checkpointed",
+        "no source edits or repeated retries"
+      ],
+      "dependencies": [
+        "ASTRA-B1-SYMLINK-PERMISSION-20260916"
+      ],
+      "blockers": [
+        "Current host lacks symlink creation capability; elevated Administrator/SeCreateSymbolicLinkPrivilege or Developer Mode is required"
+      ]
+    },
+    {
+      "id": "ASTRA-B1-OUTPUT-INTEGRITY-IMPL-15d3215",
+      "objective": "Implement Astra-authorized output-budget admission and truthful completion handling across the named LLM/provider routes, with offline regression coverage.",
+      "owner": "local-luna-xhigh:output_budget_integrity",
+      "status": "fix-first-superseded-by-correction",
+      "acceptance_criteria": [
+        "exact HEAD and packet equality verified before edits",
+        "all named dispatch paths use shared pre-dispatch output/headroom admission",
+        "provider completion metadata is preserved and truncation/missing termination/incomplete envelopes fail closed",
+        "existing telemetry records budget/reservation/usage/failure without secrets or new sinks",
+        "focused offline tests cover direct adapters, gateway/pool, OpenCode worker and audit-only shadow",
+        "no AGENTS.md/gates/EP002/credentials/network qualification/held protected validation changes"
+      ],
+      "dependencies": [
+        "ASTRA-B1-15d3215-OUTPUT-INTEGRITY",
+        "current_revision_sha matches live HEAD"
+      ],
+      "blockers": [],
+      "allowed_paths": [
+        "build/tools/lib/llm_client.mjs",
+        "build/tools/lib/openai_review_gateway.mjs",
+        "build/tools/lib/review_provider_pool.mjs",
+        "build/tools/lib/opencode_worker_executor.mjs",
+        "build/tools/lib/openrouter_shadow.mjs",
+        "build/tools/lib/llm_limits.mjs",
+        "build/tools/lib/llm_rate_tracker.mjs",
+        "build/tools/lib/provider_rate_limits.mjs",
+        "build/tools/test_llm_cost.mjs",
+        "build/tools/test_review_gateway_contracts.mjs",
+        "build/tools/test_review_provider_pool.mjs",
+        "build/tools/test_provider_rate_limits.mjs",
+        "build/tools/test_opencode_bridge_sidecar.mjs",
+        "build/tools/test_openrouter_shadow.mjs",
+        "build/tools/test_llm_output_budget.mjs"
+      ],
+      "forbidden_paths": [
+        "AGENTS.md",
+        "build/config/review_gateway_policy.json",
+        "build/config/llm_routing.json",
+        "build/runtime/**",
+        "build/production/**",
+        ".codex/control-packet.json",
+        "EP002 state/evidence",
+        "credentials",
+        "gates",
+        "network/provider qualification"
+      ],
+      "order_source": "Agent.Space response resp_066f39da22584fde016aaaaf2a24bec8194b2f761b84ae360be; reasoning.effort=high; status=completed; decisionId=ASTRA-B1-15d3215-OUTPUT-INTEGRITY",
+      "wall_clock_bound": "45 minutes for one isolated implementation/test pass; stop on uncovered dispatch path or failing offline regression"
+    },
+    {
+      "id": "ASTRA-B1-OUTPUT-INTEGRITY-CORRECTION-15d3215-NEW-01",
+      "decision_id": "ASTRA-B1-DECISION-15d3215-NEW-01",
+      "objective": "Correct OBI-001 through OBI-005: enforce actual provider reservation/headroom, strict structured fail-closed handling, typed completion telemetry, OpenCode propagation, and complete offline route coverage.",
+      "owner": "local-luna-xhigh:output_budget_integrity_correction",
+      "status": "implementation-complete-awaiting-review",
+      "exact_head": "15d3215accd166bdd90a6ceee0d0ecd559f3bd69",
+      "allowed_paths": [
+        "build/tools/lib/llm_client.mjs",
+        "build/tools/lib/openai_review_gateway.mjs",
+        "build/tools/lib/review_provider_pool.mjs",
+        "build/tools/lib/opencode_worker_executor.mjs",
+        "build/tools/lib/openrouter_shadow.mjs",
+        "build/tools/lib/llm_limits.mjs",
+        "build/tools/lib/llm_rate_tracker.mjs",
+        "build/tools/lib/provider_rate_limits.mjs",
+        "build/tools/test_llm_cost.mjs",
+        "build/tools/test_review_gateway_contracts.mjs",
+        "build/tools/test_review_provider_pool.mjs",
+        "build/tools/test_provider_rate_limits.mjs",
+        "build/tools/test_opencode_bridge_sidecar.mjs",
+        "build/tools/test_openrouter_shadow.mjs",
+        "build/tools/test_llm_output_budget.mjs",
+        "build/tools/test_worker_orchestration.mjs"
+      ],
+      "conditional_path": "build/tools/test_worker_orchestration.mjs only if strictly necessary and necessity is documented before editing",
+      "forbidden_paths": [
+        "AGENTS.md",
+        "CLAUDE.md",
+        "CONTINUE_HERE.md",
+        ".codex/control-packet.json",
+        "build/runtime/**",
+        "build/production/**",
+        "build/config/**",
+        "EP002 state/evidence",
+        "credentials",
+        "gates",
+        "provider/network/production/integration"
+      ],
+      "acceptance_criteria": [
+        "effective provider-side reservation guarantees at least 35% final headroom or fails closed before dispatch",
+        "gateway/pool enforce requested structured object shape with strict no-repair parsing",
+        "all direct completion failures produce terminal typed telemetry and quarantine",
+        "OpenCode preserves typed completion codes and worker orchestration regression proves propagation",
+        "complete offline matrix covers valid, malformed, wrong-shape, trailing, empty, incomplete, truncated, transport, missing metadata, unsupported reservation and boundary cases",
+        "exact allowlist-only diff, C0/EP002 unchanged, no integration"
+      ],
+      "worker_order": {
+        "lane_count": 1,
+        "max_output_tokens": 6000,
+        "reserved_headroom_percent": 35,
+        "execution": "source/test-only, offline fixtures/mocks, stop on scope conflict or unsupported enforcement, no retry",
+        "checkpoint": ".codex/worker-checkpoints/ASTRA-B1-OUTPUT-INTEGRITY-CORRECTION-15d3215-NEW-01.json"
+      },
+      "order_source": "Agent.Space response resp_0b86ead2cf16e6d1016aab186ea0f481938e9590270092922b2; reasoning.effort=high; status=completed; usage input=414 output=2354 reasoning=1033",
+      "completed_checkpoint": ".codex/worker-checkpoints/ASTRA-B1-OUTPUT-INTEGRITY-CORRECTION-15d3215-NEW-01.json",
+      "completed_checkpoint_sha256": "33a2a74e33663c800f9dc88ccd7448838802c01fa6144b96692baea868446623",
+      "tests": "8 focused suites, 11 node --check paths and git diff --check passed; no integration"
+    },
+    {
+      "id": "OBI-001-005-source-test-01",
+      "decision_id": "OBI-15d3215-authorize-01",
+      "objective": "Resolve OBI-001 through OBI-005: enforce authoritative provider reservation/headroom, make direct responseFormat handling independent of legacy jsonMode, complete typed failure envelopes, prove OpenCode through the real runModelTask orchestration boundary, and complete the route/category failure matrix.",
+      "owner": "local-luna-xhigh:obi_001_005_source_test",
+      "status": "blocked-host-shell-before-dispatch",
+      "exact_head": "15d3215accd166bdd90a6ceee0d0ecd559f3bd69",
+      "allowed_paths": [
+        "build/tools/lib/llm_client.mjs",
+        "build/tools/lib/openai_review_gateway.mjs",
+        "build/tools/lib/review_provider_pool.mjs",
+        "build/tools/lib/opencode_worker_executor.mjs",
+        "build/tools/lib/openrouter_shadow.mjs",
+        "build/tools/lib/llm_limits.mjs",
+        "build/tools/lib/llm_rate_tracker.mjs",
+        "build/tools/lib/provider_rate_limits.mjs",
+        "build/tools/test_llm_cost.mjs",
+        "build/tools/test_review_gateway_contracts.mjs",
+        "build/tools/test_review_provider_pool.mjs",
+        "build/tools/test_provider_rate_limits.mjs",
+        "build/tools/test_opencode_bridge_sidecar.mjs",
+        "build/tools/test_openrouter_shadow.mjs",
+        "build/tools/test_llm_output_budget.mjs",
+        "build/tools/test_worker_orchestration.mjs"
+      ],
+      "conditional_path": "build/tools/test_worker_orchestration.mjs is authorized for the real runModelTask propagation regression",
+      "forbidden_paths": [
+        "AGENTS.md",
+        "CLAUDE.md",
+        "CONTINUE_HERE.md",
+        ".codex/control-packet.json",
+        "build/runtime/**",
+        "build/production/**",
+        "build/config/**",
+        "EP002 state/evidence",
+        "credentials",
+        "gates",
+        "provider/network/production/integration"
+      ],
+      "acceptance_criteria": [
+        "exact HEAD and packet equality verified before edits without resetting the dirty canonical checkout",
+        "effective provider-side reservation is authoritative and guarantees at least 35% final-response headroom or fails closed before dispatch",
+        "direct responseFormat behavior is independent of legacy jsonMode and structured parsing remains strict no-repair",
+        "all preflight and execution failures produce complete terminal typed envelopes with truthful telemetry and quarantine",
+        "OpenCode propagation is proven through the real runModelTask orchestration boundary",
+        "complete offline route/category matrix covers valid, malformed, wrong-shape, trailing, empty, incomplete, truncated, transport, missing-metadata, unsupported-reservation and boundary cases",
+        "exact allowlist-only diff, one durable local checkpoint commit directly parented to exact HEAD, C0/EP002 unchanged and no integration"
+      ],
+      "worker_order": {
+        "lane_count": 1,
+        "max_output_tokens": 4096,
+        "response_payload_ceiling": 2662,
+        "reserved_headroom_percent": 35,
+        "response_contract": "strict compact JSON with effort/request/response/usage telemetry, exact changed paths/tests/evidence, blockers and next action",
+        "execution": "source/test-only with offline fixtures/mocks; zero retries; quarantine incomplete/truncated/empty/no-text/malformed output; stop on scope conflict or unsupported enforcement",
+        "checkpoint": ".codex/worker-checkpoints/OBI-001-005-source-test-01.json"
+      },
+      "order_source": "Agent.Space response resp_063a02ea145e01b4016aab205bd5f4819095f5c8aa5049b626; reasoning.effort=high; status=completed; decisionId=OBI-15d3215-authorize-01; usage input=486 output=1797 reasoning=883",
+      "blockers": [
+        "Shared Windows PowerShell/CMD/process launch hangs even for Get-Date and trivial output after one bounded retry; no source/test edits or checkpoint commit were made."
+      ],
+      "attempt": {
+        "worker": "astra_obi_001_005_source_test",
+        "status": "blocked",
+        "head": "15d3215accd166bdd90a6ceee0d0ecd559f3bd69",
+        "packet_head": "15d3215accd166bdd90a6ceee0d0ecd559f3bd69",
+        "changed_paths": [],
+        "checkpoint": null,
+        "evidence": "worker final strict JSON; parent reproduced the same launch hang"
+      }
+    },
+    {
+      "id": "OBI-001-005-CONT-1",
+      "decision_id": "BUILD-1-SCOPED-CONT-1",
+      "continuation_of": "OBI-001-005-source-test-01",
+      "objective": "One permitted continuation to resolve OBI-001 through OBI-005 within the existing source/test allowlist after the prior host-launch blocker.",
+      "owner": "local-luna-xhigh:obi_001_005_continuation",
+      "status": "superseded-by-W08",
+      "exact_head": "15d3215accd166bdd90a6ceee0d0ecd559f3bd69",
+      "scope_ref": "OBI-001-005-source-test-01.allowed_paths and forbidden_paths remain unchanged",
+      "forbidden_paths": [
+        "model_worker_pool.mjs",
+        "EP002 state/evidence",
+        "gates",
+        "credentials",
+        "provider/network",
+        "production",
+        "deployment",
+        "integration"
+      ],
+      "acceptance_criteria": [
+        "cmd.exe, Node and Git exact-head preflight proves live HEAD and packet HEAD both equal the exact head before edits",
+        "source/test-only offline OBI-001 through OBI-005 matrix completes with no network or integration execution",
+        "exactly one checkpoint commit has sole parent 15d3215accd166bdd90a6ceee0d0ecd559f3bd69 and changed paths stay within the existing allowlist",
+        "strict compact JSON worker telemetry declares max_output_tokens=4096, responsePayloadCeiling=2662, reservedHeadroomPercent=35 and retries=0; incomplete/truncated/empty/no-text output is non-authoritative"
+      ],
+      "worker_order": {
+        "lane_count": 1,
+        "max_output_tokens": 4096,
+        "response_payload_ceiling": 2662,
+        "reserved_headroom_percent": 35,
+        "retries": 0,
+        "execution": "one continuation only; stop on scope mismatch or unverifiable preflight",
+        "checkpoint": ".codex/worker-checkpoints/OBI-001-005-CONT-1.json"
+      },
+      "order_source": "Agent.Space response resp_0268a388d94c6631016aab2564724c81959bd8cdb365ce1c73; request 5998542b-4d05-41d2-96d6-404a0feb7de5; reasoning.effort=low; status=completed; usage input=267 output=435 reasoning=45",
+      "runtime": {
+        "worker": "astra_obi_001_005_cont1",
+        "status": "completed",
+        "dispatch_scope": "exact existing allowlist plus checkpoint artifact only"
+      },
+      "completed_checkpoint": ".codex/worker-checkpoints/OBI-001-005-CONT-1.json",
+      "completed_checkpoint_sha256": "a1ac6ae112ca6aaaa6b0419cee9957f19e77e4b6aba83c3e19a873162ace1aea",
+      "checkpoint_commit": "0483fd3076415d97748e345286b58ee9fa89a9ef",
+      "checkpoint_parent": "15d3215accd166bdd90a6ceee0d0ecd559f3bd69",
+      "tests": "8 focused suites, 11 node --check paths and allowlist git diff --check passed",
+      "blockers": [
+        "OBI-004 remains unresolved: unowned build/tools/lib/model_worker_pool.mjs drops typed completion fields at the real runModelTask boundary; adapterCode=missing-termination, poolCode=null, typedFieldsLost=true."
+      ],
+      "changed_paths": [
+        ".codex/worker-checkpoints/OBI-001-005-CONT-1.json",
+        "build/tools/lib/llm_client.mjs",
+        "build/tools/lib/llm_limits.mjs",
+        "build/tools/lib/openai_review_gateway.mjs",
+        "build/tools/lib/opencode_worker_executor.mjs",
+        "build/tools/lib/openrouter_shadow.mjs",
+        "build/tools/lib/review_provider_pool.mjs",
+        "build/tools/test_llm_output_budget.mjs",
+        "build/tools/test_openrouter_shadow.mjs",
+        "build/tools/test_review_gateway_contracts.mjs",
+        "build/tools/test_review_provider_pool.mjs",
+        "build/tools/test_worker_orchestration.mjs"
+      ]
+    },
+    {
+      "id": "W08-A",
+      "decision_id": "OPUS-W08-ENGINE-MAPPERS",
+      "objective": "Engine evidence mappers S01-S08 + mapper tests",
+      "owner": "local-luna-xhigh (codex exec via codex-router)",
+      "status": "completed-integrated",
+      "exact_head": "25c67bee382bc728335ee83e5107c2b504be9bf8",
+      "order_file": "plan/orders/W08/W08-A.md",
+      "report_file": "plan/orders/W08/W08-A.report.md",
+      "scope_ref": "allowed/forbidden paths are defined in the order file",
+      "integration_owner": "claude-opus-5-5 director (reviews, tests, commits)"
+    },
+    {
+      "id": "W08-B",
+      "decision_id": "OPUS-W08-ENGINE-MAPPERS",
+      "objective": "Engine evidence mappers S10-S16 + mapper tests",
+      "owner": "local-luna-xhigh (codex exec via codex-router)",
+      "status": "completed-integrated",
+      "exact_head": "25c67bee382bc728335ee83e5107c2b504be9bf8",
+      "order_file": "plan/orders/W08/W08-B.md",
+      "report_file": "plan/orders/W08/W08-B.report.md",
+      "scope_ref": "allowed/forbidden paths are defined in the order file",
+      "integration_owner": "claude-opus-5-5 director (reviews, tests, commits)"
+    },
+    {
+      "id": "W08-C",
+      "decision_id": "OPUS-W08-ENGINE-MAPPERS",
+      "objective": "Engine evidence mappers S17-S22 + mapper tests",
+      "owner": "local-luna-xhigh (codex exec via codex-router)",
+      "status": "completed-integrated",
+      "exact_head": "25c67bee382bc728335ee83e5107c2b504be9bf8",
+      "order_file": "plan/orders/W08/W08-C.md",
+      "report_file": "plan/orders/W08/W08-C.report.md",
+      "scope_ref": "allowed/forbidden paths are defined in the order file",
+      "integration_owner": "claude-opus-5-5 director (reviews, tests, commits)"
+    },
+    {
+      "id": "W08-D",
+      "decision_id": "OPUS-W08-ENGINE-MAPPERS",
+      "objective": "Engine evidence mappers S23-S30 + mapper tests",
+      "owner": "local-luna-xhigh (codex exec via codex-router)",
+      "status": "completed-integrated",
+      "exact_head": "25c67bee382bc728335ee83e5107c2b504be9bf8",
+      "order_file": "plan/orders/W08/W08-D.md",
+      "report_file": "plan/orders/W08/W08-D.report.md",
+      "scope_ref": "allowed/forbidden paths are defined in the order file",
+      "integration_owner": "claude-opus-5-5 director (reviews, tests, commits)"
+    },
+    {
+      "id": "W09-A",
+      "decision_id": "OPUS-W09-ENGINE-GATE",
+      "objective": "Engine contract gate in stage_runner (observe mode) + engine npm scripts",
+      "owner": "local-luna-xhigh (codex exec via codex-router)",
+      "status": "completed-integrated",
+      "exact_head": "25c67bee382bc728335ee83e5107c2b504be9bf8",
+      "order_file": "plan/orders/W09/W09-A.md",
+      "report_file": "plan/orders/W09/W09-A.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W10-A",
+      "decision_id": "OPUS-W10-PRODUCER-GAPS",
+      "objective": "intake/control producers emit channel, per-check preflight, real audio duration, briefing policy",
+      "owner": "local-luna-xhigh (codex exec via codex-router)",
+      "status": "completed-integrated",
+      "exact_head": "fa2dc11401ca05108bd313ba360002e45b01e498",
+      "order_file": "plan/orders/W10/W10-A.md",
+      "report_file": "plan/orders/W10/W10-A.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W10-B",
+      "decision_id": "OPUS-W10-PRODUCER-GAPS",
+      "objective": "sourcing producers emit library rights, review policy, candidate identity hashes",
+      "owner": "local-luna-xhigh (codex exec via codex-router)",
+      "status": "completed-integrated",
+      "exact_head": "fa2dc11401ca05108bd313ba360002e45b01e498",
+      "order_file": "plan/orders/W10/W10-B.md",
+      "report_file": "plan/orders/W10/W10-B.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W10-C",
+      "decision_id": "OPUS-W10-PRODUCER-GAPS",
+      "objective": "generation/QA/routing producers emit provenance, frameIndex, repair identity, durable run id",
+      "owner": "local-luna-xhigh (codex exec via codex-router)",
+      "status": "completed-integrated",
+      "exact_head": "fa2dc11401ca05108bd313ba360002e45b01e498",
+      "order_file": "plan/orders/W10/W10-C.md",
+      "report_file": "plan/orders/W10/W10-C.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W11-A",
+      "decision_id": "OPUS-W11-HYGIENE",
+      "objective": "Root clutter archive + C0 control-plane episode-id fix",
+      "owner": "local-luna-xhigh (codex exec via codex-router)",
+      "status": "completed-integrated",
+      "exact_head": "80cf011863b7595629f9214bf8a0c18a53d28b5a",
+      "order_file": "plan/orders/W11/W11-A.md",
+      "report_file": "plan/orders/W11/W11-A.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W12-A",
+      "decision_id": "OPUS-W12-EP002-DIAGNOSIS",
+      "objective": "Read-only diagnosis of EP002 S15 residuals and frozen lease with fix design",
+      "owner": "local-luna-xhigh (codex exec via codex-router)",
+      "status": "completed-findings",
+      "exact_head": "80cf011863b7595629f9214bf8a0c18a53d28b5a",
+      "order_file": "plan/orders/W12/W12-A.md",
+      "report_file": "plan/orders/W12/W12-A.findings.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W13-A",
+      "decision_id": "OPUS-W13-CAPABILITY-INVENTORY",
+      "objective": "Read-only capability inventory for visual treatment layer",
+      "owner": "local-luna-xhigh (codex exec via codex-router)",
+      "status": "completed-integrated",
+      "exact_head": "80cf011863b7595629f9214bf8a0c18a53d28b5a",
+      "order_file": "plan/orders/W13/W13-A.md",
+      "report_file": "plan/orders/W13/W13-A.findings.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W14-A",
+      "decision_id": "OPUS-W14-PHASE2",
+      "objective": "Evidence-card resolution rung so evidence beats never dead-end",
+      "owner": "local-luna-xhigh (codex exec via codex-router)",
+      "status": "completed-integrated",
+      "exact_head": "ea99bc6fb98bef6ff269ffdfe52720d646a0043f",
+      "order_file": "plan/orders/W14/W14-A.md",
+      "report_file": "plan/orders/W14/W14-A.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W14-C",
+      "decision_id": "OPUS-W14-PHASE2",
+      "objective": "Channel-agnostic audit + synthetic test channels",
+      "owner": "local-luna-xhigh (codex exec via codex-router)",
+      "status": "completed-integrated",
+      "exact_head": "ea99bc6fb98bef6ff269ffdfe52720d646a0043f",
+      "order_file": "plan/orders/W14/W14-C.md",
+      "report_file": "plan/orders/W14/W14-C.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W15-A",
+      "decision_id": "OPUS-W15-TREATMENT-REGISTRY",
+      "objective": "Treatment registry, metadata carry-through, channel look profile, deferred portability leaks",
+      "owner": "local-luna-xhigh (codex exec via codex-router)",
+      "status": "completed-integrated",
+      "exact_head": "d89023cb4550fc96736beb768810f7ad42e95cb0",
+      "order_file": "plan/orders/W15/W15-A.md",
+      "report_file": "plan/orders/W15/W15-A.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W14-B",
+      "decision_id": "OPUS-W14-PHASE2",
+      "objective": "Stale state auto-reconciles instead of stopping the run",
+      "owner": "local-luna-xhigh (codex exec via codex-router)",
+      "status": "completed-integrated",
+      "exact_head": "d89023cb4550fc96736beb768810f7ad42e95cb0",
+      "order_file": "plan/orders/W14/W14-B.md",
+      "report_file": "plan/orders/W14/W14-B.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W16-A",
+      "decision_id": "OPUS-W16",
+      "objective": "Disk budget: cache eviction, post-delivery cleanup, preflight guard",
+      "owner": "local-luna-xhigh (codex exec via codex-router)",
+      "status": "completed-integrated",
+      "exact_head": "f673f0d8db12fe426df5bf9e117d13d35cdbca3c",
+      "order_file": "plan/orders/W16/W16-A.md",
+      "report_file": "plan/orders/W16/W16-A.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W16-B",
+      "decision_id": "OPUS-W16",
+      "objective": "Source adapters: NASA 3D, Poly Haven, Smithsonian 3D, key-name reconciliation",
+      "owner": "local-luna-xhigh (codex exec via codex-router)",
+      "status": "completed-integrated",
+      "exact_head": "f673f0d8db12fe426df5bf9e117d13d35cdbca3c",
+      "order_file": "plan/orders/W16/W16-B.md",
+      "report_file": "plan/orders/W16/W16-B.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W17-0",
+      "decision_id": "OPUS-W17-TREATMENT-MODULES",
+      "objective": "generic treatment dispatcher in gen.mjs + registry entries + S27 QA profiles",
+      "owner": "luna via codex (codex-router or agent-space fallback)",
+      "status": "completed-integrated",
+      "exact_head": "ce76b1603f12c812409074f4fc068f4363f768b1",
+      "order_file": "plan/orders/W17/W17-0.md",
+      "report_file": "plan/orders/W17/W17-0.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W17-1",
+      "decision_id": "OPUS-W17-TREATMENT-MODULES",
+      "objective": "treatment module: callout (evidence highlight, underline, circle, pointer arrow + label)",
+      "owner": "luna via codex (codex-router or agent-space fallback)",
+      "status": "completed-integrated",
+      "exact_head": "ce76b1603f12c812409074f4fc068f4363f768b1",
+      "order_file": "plan/orders/W17/W17-1.md",
+      "report_file": "plan/orders/W17/W17-1.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W17-2",
+      "decision_id": "OPUS-W17-TREATMENT-MODULES",
+      "objective": "treatment module: stat-callout (numbers, dates, money, quotes, lower third)",
+      "owner": "luna via codex (codex-router or agent-space fallback)",
+      "status": "completed-integrated",
+      "exact_head": "ce76b1603f12c812409074f4fc068f4363f768b1",
+      "order_file": "plan/orders/W17/W17-2.md",
+      "report_file": "plan/orders/W17/W17-2.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W17-3",
+      "decision_id": "OPUS-W17-TREATMENT-MODULES",
+      "objective": "treatment module: comparison (split A vs B, product grid, before/after, ranked strip)",
+      "owner": "luna via codex (codex-router or agent-space fallback)",
+      "status": "completed-integrated",
+      "exact_head": "ce76b1603f12c812409074f4fc068f4363f768b1",
+      "order_file": "plan/orders/W17/W17-3.md",
+      "report_file": "plan/orders/W17/W17-3.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W17-4",
+      "decision_id": "OPUS-W17-TREATMENT-MODULES",
+      "objective": "treatment modules: diagram (scale ladder, depth cross-section, timeline, size-vs-human) + chart (d3)",
+      "owner": "luna via codex (codex-router or agent-space fallback)",
+      "status": "completed-integrated",
+      "exact_head": "ce76b1603f12c812409074f4fc068f4363f768b1",
+      "order_file": "plan/orders/W17/W17-4.md",
+      "report_file": "plan/orders/W17/W17-4.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W18-1",
+      "decision_id": "OPUS-W18-HEAVY-TREATMENTS",
+      "objective": "maps + globe treatments (MapLibre + Protomaps PMTiles, three.js globe), offline tiles",
+      "owner": "gpt-5.6-sol via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "5af91bd84145e0fa2d72f8a13aac16530d6ff101",
+      "order_file": "plan/orders/W18/W18-1.md",
+      "report_file": "plan/orders/W18/W18-1.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W18-2",
+      "decision_id": "OPUS-W18-HEAVY-TREATMENTS",
+      "objective": "3D object showcase treatment (three.js glTF) + turntable review contact sheet",
+      "owner": "gpt-5.6-sol via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "5af91bd84145e0fa2d72f8a13aac16530d6ff101",
+      "order_file": "plan/orders/W18/W18-2.md",
+      "report_file": "plan/orders/W18/W18-2.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W18-3",
+      "decision_id": "OPUS-W18-HEAVY-TREATMENTS",
+      "objective": "tracked annotation treatment (OpenCV CPU tracker precompute + overlay)",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "5af91bd84145e0fa2d72f8a13aac16530d6ff101",
+      "order_file": "plan/orders/W18/W18-3.md",
+      "report_file": "plan/orders/W18/W18-3.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W19-1",
+      "decision_id": "OPUS-W19-FINISH-P3",
+      "objective": "still-motion upgrade: subject-aware Ken Burns + 2.5D parallax",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "b21a442bb8f44361b84691af565030bc7a189df0",
+      "order_file": "plan/orders/W19/W19-1.md",
+      "report_file": "plan/orders/W19/W19-1.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W19-2",
+      "decision_id": "OPUS-W19-FINISH-P3",
+      "objective": "atmosphere overlays + channel look layer (grain, vignette, dust, flicker, light leak, paper, particles)",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "b21a442bb8f44361b84691af565030bc7a189df0",
+      "order_file": "plan/orders/W19/W19-2.md",
+      "report_file": "plan/orders/W19/W19-2.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W19-3",
+      "decision_id": "OPUS-W19-FINISH-P3",
+      "objective": "SFX auto-placement from treatment timelines into the existing SFX plan path",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "b21a442bb8f44361b84691af565030bc7a189df0",
+      "order_file": "plan/orders/W19/W19-3.md",
+      "report_file": "plan/orders/W19/W19-3.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W19-4",
+      "decision_id": "OPUS-W19-FINISH-P3",
+      "objective": "wire disk budget into the supervisor (post-close eviction + projected-need checks)",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "b21a442bb8f44361b84691af565030bc7a189df0",
+      "order_file": "plan/orders/W19/W19-4.md",
+      "report_file": "plan/orders/W19/W19-4.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W20-B",
+      "decision_id": "OPUS-W20-WIRE-TREATMENTS",
+      "objective": "treatment planner + precompute binding (choose the right treatment per beat, bind precomputed data truthfully)",
+      "owner": "gpt-5.6-sol via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "c11cb712804213b934c83a82d82714654a5f509a",
+      "order_file": "plan/orders/W20/W20-B.md",
+      "report_file": "plan/orders/W20/W20-B.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W20-C",
+      "decision_id": "OPUS-W20-WIRE-TREATMENTS",
+      "objective": "SFX: channel CC0 kit stocking tool + autoplace wired to composition/mix with mixed-plan routing",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "c11cb712804213b934c83a82d82714654a5f509a",
+      "order_file": "plan/orders/W20/W20-C.md",
+      "report_file": "plan/orders/W20/W20-C.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W20-D",
+      "decision_id": "OPUS-W20-WIRE-TREATMENTS",
+      "objective": "geodata acquisition: Wikidata coordinates, Natural Earth boundaries/land, map bundle registration",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "c11cb712804213b934c83a82d82714654a5f509a",
+      "order_file": "plan/orders/W20/W20-D.md",
+      "report_file": "plan/orders/W20/W20-D.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W20-A",
+      "decision_id": "OPUS-W20-WIRE-TREATMENTS",
+      "objective": "gen.mjs + registry integration of all new treatments with HyperFrames fixture render proof",
+      "owner": "gpt-5.6-sol via codex (agent-space)",
+      "status": "completed-integrated-with-director-hold",
+      "exact_head": "6666af72bccfb00e953fb737d122c76fa621a48d",
+      "order_file": "plan/orders/W20/W20-A.md",
+      "report_file": "plan/orders/W20/W20-A.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W21-A1",
+      "decision_id": "OPUS-W21-CAPABILITY-CURRENCY",
+      "objective": "render + runtime stack currency audit",
+      "owner": "gpt-5.6-luna via codex (agent-space), read-only + network",
+      "status": "completed-integrated",
+      "exact_head": "ae18ab8d0e8b275883061cc308ec526dfd7be3c6",
+      "order_file": "plan/orders/W21/W21-A1.md",
+      "report_file": "plan/orders/W21/W21-A1.findings.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W21-A2",
+      "decision_id": "OPUS-W21-CAPABILITY-CURRENCY",
+      "objective": "AI model + generation provider currency audit",
+      "owner": "gpt-5.6-luna via codex (agent-space), read-only + network",
+      "status": "completed-integrated",
+      "exact_head": "ae18ab8d0e8b275883061cc308ec526dfd7be3c6",
+      "order_file": "plan/orders/W21/W21-A2.md",
+      "report_file": "plan/orders/W21/W21-A2.findings.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W21-A3",
+      "decision_id": "OPUS-W21-CAPABILITY-CURRENCY",
+      "objective": "media, data and SFX/music provider currency audit",
+      "owner": "gpt-5.6-luna via codex (agent-space), read-only + network",
+      "status": "completed-integrated",
+      "exact_head": "ae18ab8d0e8b275883061cc308ec526dfd7be3c6",
+      "order_file": "plan/orders/W21/W21-A3.md",
+      "report_file": "plan/orders/W21/W21-A3.findings.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W22-R",
+      "decision_id": "OPUS-W22-USER-ROUTING-STORAGE",
+      "objective": "provider routing overhaul per user decisions + real Gemini free-tier limits per key",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "ae18ab8d0e8b275883061cc308ec526dfd7be3c6",
+      "order_file": "plan/orders/W22/W22-R.md",
+      "report_file": "plan/orders/W22/W22-R.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W22-C",
+      "decision_id": "OPUS-W22-USER-ROUTING-STORAGE",
+      "objective": "claude-local (Opus 5.5 CLI) + agent-space (Astra, gpt-image) providers; Opus+Astra script loop; Opus storyboard",
+      "owner": "gpt-5.6-sol via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "ae18ab8d0e8b275883061cc308ec526dfd7be3c6",
+      "order_file": "plan/orders/W22/W22-C.md",
+      "report_file": "plan/orders/W22/W22-C.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W22-S",
+      "decision_id": "OPUS-W22-USER-ROUTING-STORAGE",
+      "objective": "zero-retention media policy: consume-then-evict at every stage, final video only",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "ae18ab8d0e8b275883061cc308ec526dfd7be3c6",
+      "order_file": "plan/orders/W22/W22-S.md",
+      "report_file": "plan/orders/W22/W22-S.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W22-M",
+      "decision_id": "OPUS-W22-USER-ROUTING-STORAGE",
+      "objective": "automatic daily model/API/dependency maintenance",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "ae18ab8d0e8b275883061cc308ec526dfd7be3c6",
+      "order_file": "plan/orders/W22/W22-M.md",
+      "report_file": "plan/orders/W22/W22-M.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W23-I",
+      "decision_id": "OPUS-W23-UPGRADES",
+      "objective": "integration leftovers: automatic Agent.Space image route, recipe-aware review artifacts, geodata acquisition wiring",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "c0094a7365c10937899ab2649be87ba5d999868f",
+      "order_file": "plan/orders/W23/W23-I.md",
+      "report_file": "plan/orders/W23/W23-I.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W23-SND",
+      "decision_id": "OPUS-W23-UPGRADES",
+      "objective": "competitor-level sound design: ambience beds, timed risers, transition-aware SFX, ducking, loudness mastering, audio QA",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "c0094a7365c10937899ab2649be87ba5d999868f",
+      "order_file": "plan/orders/W23/W23-SND.md",
+      "report_file": "plan/orders/W23/W23-SND.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W23-CV",
+      "decision_id": "OPUS-W23-UPGRADES",
+      "objective": "OpenCV contrib 5.0 isolated env: CSRT tracking + saliency, benchmarked",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "completed-integrated-defect-routed-W25-TRK",
+      "exact_head": "c0094a7365c10937899ab2649be87ba5d999868f",
+      "order_file": "plan/orders/W23/W23-CV.md",
+      "report_file": "plan/orders/W23/W23-CV.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W24-A",
+      "decision_id": "OPUS-W24-RENDER-UPGRADE-FIX",
+      "objective": "HyperFrames 0.8.x upgrade + fix treatment render defects + real checks + S27 fixture QA",
+      "owner": "gpt-5.6-sol via codex (agent-space)",
+      "status": "active",
+      "exact_head": "6f6dd4528703e31f98199af249c9d07cdd292b13",
+      "order_file": "plan/orders/W24/W24-A.md",
+      "report_file": "plan/orders/W24/W24-A.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W23-SND2",
+      "decision_id": "OPUS-W23-SUNO-AMBIENCE",
+      "objective": "ambience beds generated per episode via AI33 Suno, reviewed, zero-retention",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "6f6dd4528703e31f98199af249c9d07cdd292b13",
+      "order_file": "plan/orders/W23/W23-SND2.md",
+      "report_file": "plan/orders/W23/W23-SND2.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W25-TRK",
+      "decision_id": "OPUS-W25-TRACKING-QUALITY",
+      "objective": "subject tracking root-cause + zero-lag smoothing + re-acquisition, IoU targets",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "6f6dd4528703e31f98199af249c9d07cdd292b13",
+      "order_file": "plan/orders/W25/W25-TRK.md",
+      "report_file": "plan/orders/W25/W25-TRK.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W26-CH",
+      "decision_id": "OPUS-W26-CHANNELS",
+      "objective": "one-command channel/project bootstrap + status + engine sync",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "4cea5f9f9b47f68cf87076da9766edc79625680c",
+      "order_file": "plan/orders/W26/W26-CH.md",
+      "report_file": "plan/orders/W26/W26-CH.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W27-SND3",
+      "decision_id": "OPUS-W27-SCENE-AUDIO",
+      "objective": "scene/audience-specific ambience+SFX with hard VO-first guarantees",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "86d2cf55b10b31d1ac05fb80de422ddca2bf1a51",
+      "order_file": "plan/orders/W27/W27-SND3.md",
+      "report_file": "plan/orders/W27/W27-SND3.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W28-SRC",
+      "decision_id": "OPUS-W28",
+      "objective": "archival + earth-science source adapters",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "c36c271bbcc508c73e709dd1daba7778f326cbcd",
+      "order_file": "plan/orders/W28/W28-SRC.md",
+      "report_file": "plan/orders/W28/W28-SRC.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W28-NICHE",
+      "decision_id": "OPUS-W28",
+      "objective": "niche presets + ambient-longform overlay",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "c36c271bbcc508c73e709dd1daba7778f326cbcd",
+      "order_file": "plan/orders/W28/W28-NICHE.md",
+      "report_file": "plan/orders/W28/W28-NICHE.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W29-VIS",
+      "decision_id": "OPUS-W29-QUALITY",
+      "objective": "AI upscaling, film restoration, depth maps, per-look LUT grade",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "c36c271bbcc508c73e709dd1daba7778f326cbcd",
+      "order_file": "plan/orders/W29/W29-VIS.md",
+      "report_file": "plan/orders/W29/W29-VIS.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W29-VO",
+      "decision_id": "OPUS-W29-QUALITY",
+      "objective": "VO mastering, retention checker, thumbnails + titles",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "completed-integrated",
+      "exact_head": "c36c271bbcc508c73e709dd1daba7778f326cbcd",
+      "order_file": "plan/orders/W29/W29-VO.md",
+      "report_file": "plan/orders/W29/W29-VO.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W30-PROV",
+      "decision_id": "OPUS-W30-PROVIDERS",
+      "objective": "every provider verified against official docs + self-updating contract watch + OmniRoute on-demand",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "integrated",
+      "exact_head": "894959d107f0920d03ef083976e1b8693d24835f",
+      "order_file": "plan/orders/W30/W30-PROV.md",
+      "report_file": "plan/orders/W30/W30-PROV.report.md",
+      "integration_owner": "claude-opus-5-5 director",
+      "integrated_commit": "7fb47a5"
+    },
+    {
+      "id": "W31-IMG",
+      "decision_id": "OPUS-W31-IMAGE-ROUTES",
+      "objective": "approved image models with ordered Agent.Space -> Codex subscription fallback",
+      "owner": "gpt-5.6-luna via codex (agent-space)",
+      "status": "integrated",
+      "exact_head": "894959d107f0920d03ef083976e1b8693d24835f",
+      "order_file": "plan/orders/W31/W31-IMG.md",
+      "report_file": "plan/orders/W31/W31-IMG.report.md",
+      "integration_owner": "claude-opus-5-5 director",
+      "integrated_commit": "3d412e8"
+    },
+    {
+      "id": "W33-ARCH",
+      "decision_id": "OPUS-W33-ARCHIVES",
+      "objective": "LoC per official rate limits, LoC Labs packages, NCEI data adapter, honest cooldown classification",
+      "owner": "gpt-6-luna xhigh via codex (codex-subscription)",
+      "status": "active",
+      "exact_head": "da95b758916a3e57777dbe89d7dd2d4fe881174d",
+      "authority_record": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260924_da95b75.json",
+      "network": "read-only provider egress per amendment",
+      "order_file": "plan/orders/W33/W33-ARCH.md",
+      "report_file": "plan/orders/W33/W33-ARCH.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W32-R1",
+      "decision_id": "OPUS-W32-FIXTURE-RUN",
+      "objective": "first full S01-S30 unattended run on a synthetic engineering-megaprojects fixture episode",
+      "owner": "gpt-6-luna xhigh via codex",
+      "status": "queued-after-W24-A",
+      "exact_head": "da95b758916a3e57777dbe89d7dd2d4fe881174d",
+      "authority_record": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260924_da95b75.json",
+      "order_file": "plan/orders/W32/W32-R1.md",
+      "report_file": "plan/orders/W32/W32-R1.report.md",
+      "integration_owner": "claude-opus-5-5 director"
     }
   ],
   "workers": [
     {
+      "id": "output_budget_integrity",
+      "work_order_ids": [
+        "ASTRA-B1-OUTPUT-INTEGRITY-IMPL-15d3215",
+        "ASTRA-B1-OUTPUT-INTEGRITY-CORRECTION-15d3215-NEW-01"
+      ],
+      "checkpoint_summary": "Correction complete at exact packet HEAD; OBI-001 through OBI-005 addressed; 8 suites, 11 syntax checks and diff-check passed; awaiting independent review.",
+      "artifact_paths": [
+        ".codex/worker-checkpoints/ASTRA-B1-OUTPUT-INTEGRITY-IMPL-15d3215.json",
+        ".codex/worker-checkpoints/ASTRA-B1-OUTPUT-INTEGRITY-REVIEW-15d3215.json",
+        ".codex/worker-checkpoints/ASTRA-B1-OUTPUT-INTEGRITY-CORRECTION-15d3215-NEW-01.json"
+      ],
+      "pending_actions": [
+        "Independent Astra-directed review; no integration, commit, retry or promotion"
+      ]
+    },
+    {
       "id": "s02_recovery_route_audit",
-      "work_order_ids": ["S02-ROUTE-AUDIT"],
+      "work_order_ids": [
+        "S02-ROUTE-AUDIT"
+      ],
       "checkpoint_summary": "Completed read-only audit; exact idempotent command is npm.cmd run mode -- codex-only --episode EP002.",
       "artifact_paths": [],
-      "pending_actions": ["closed and interrupted after result"]
+      "pending_actions": [
+        "closed and interrupted after result"
+      ]
     },
     {
       "id": "s02_fallback_policy_audit",
-      "work_order_ids": ["S02-FALLBACK-AUDIT"],
+      "work_order_ids": [
+        "S02-FALLBACK-AUDIT"
+      ],
       "checkpoint_summary": "Completed read-only audit; no rebuildSafe policy is declared or authorized by inference.",
       "artifact_paths": [],
-      "pending_actions": ["closed and interrupted after result"]
+      "pending_actions": [
+        "closed and interrupted after result"
+      ]
     },
     {
       "id": "s12_producer_trace",
-      "work_order_ids": ["S12-PRODUCER-TRACE"],
+      "work_order_ids": [
+        "S12-PRODUCER-TRACE"
+      ],
       "checkpoint_summary": "Completed read-only trace; the persistent S12 producer is preflight then history:candidates, but the preserved S15 continuation means direct replay is not authorized.",
       "artifact_paths": [],
-      "pending_actions": ["closed and interrupted after result"]
+      "pending_actions": [
+        "closed and interrupted after result"
+      ]
     },
     {
       "id": "s12_s15_reconciliation_trace",
-      "work_order_ids": ["S12-S15-RECONCILIATION"],
+      "work_order_ids": [
+        "S12-S15-RECONCILIATION"
+      ],
       "checkpoint_summary": "Completed read-only trace at HEAD 87dee829: resolver last=S11/next=S12 COMPLETED_STALE because journal candidates hash 92b27512... differs from current c9d32f... after S15 restoration; S15 continuation consumed/pending, shortlist.json absent, no S13 completion.",
-      "artifact_paths": ["build/episode_cursor.json", "production/jobs/phase35-canary-20260809-225535/job.json"],
-      "pending_actions": ["closed and interrupted after result; Astra must separately authorize cursor refresh/reconciliation"],
+      "artifact_paths": [
+        "build/episode_cursor.json",
+        "production/jobs/phase35-canary-20260809-225535/job.json"
+      ],
+      "pending_actions": [
+        "closed and interrupted after result; Astra must separately authorize cursor refresh/reconciliation"
+      ],
       "checkpoint_observed_at": "2026-09-16T00:26:41.000Z"
     },
     {
       "id": "astra_effort_compaction_review",
-      "work_order_ids": ["ASTRA-EFFORT-COMPACTION-20260916-02"],
+      "work_order_ids": [
+        "ASTRA-EFFORT-COMPACTION-20260916-02"
+      ],
       "checkpoint_summary": "Astra response resp_0d5a94922babda42016aa9df50e0bc81949cf1a75f6b643754: no named effort verifiable; repository packet/startup protocol mitigates but cannot disable compaction; authorized exact durability hunks only.",
-      "artifact_paths": ["docs/ASTRA_DECISION_DEC-ASTRA-001.md", ".codex/control-packet.json"],
-      "pending_actions": ["complete; reload packet on the next host/worker start and acknowledge scope before action"],
+      "artifact_paths": [
+        "docs/ASTRA_DECISION_DEC-ASTRA-001.md",
+        ".codex/control-packet.json"
+      ],
+      "pending_actions": [
+        "complete; reload packet on the next host/worker start and acknowledge scope before action"
+      ],
       "checkpoint_observed_at": "2026-09-16T00:28:55.000Z"
     },
     {
       "id": "astra_host_luna_config",
-      "work_order_ids": ["ASTRA-HOST-LUNA-20260916-03"],
+      "work_order_ids": [
+        "ASTRA-HOST-LUNA-20260916-03"
+      ],
       "checkpoint_summary": "Astra-authorized exact config patch applied after hash-checked backup: top-level model_provider=codex-router and model=gpt-5.6-luna; model_reasoning_effort=xhigh and multi_agent_v2 limit=6 preserved.",
-      "artifact_paths": ["C:/Users/munya/.codex/config.toml", "C:/Users/munya/.codex/config.toml.pre-luna-20260916.bak"],
-      "pending_actions": ["restart or start a fresh Codex host session, then verify resolved provider/model/effort; do not infer current-session adoption"],
+      "artifact_paths": [
+        "C:/Users/munya/.codex/config.toml",
+        "C:/Users/munya/.codex/config.toml.pre-luna-20260916.bak"
+      ],
+      "pending_actions": [
+        "restart or start a fresh Codex host session, then verify resolved provider/model/effort; do not infer current-session adoption"
+      ],
       "checkpoint_observed_at": "2026-09-16T00:37:40.000Z"
     },
     {
       "id": "plugin_overhead_inventory",
-      "work_order_ids": ["ASTRA-COMPACTION-OVERHEAD-20260916-04", "ASTRA-COMPACTION-PRUNE-20260916-05"],
+      "work_order_ids": [
+        "ASTRA-COMPACTION-OVERHEAD-20260916-04",
+        "ASTRA-COMPACTION-PRUNE-20260916-05"
+      ],
       "checkpoint_summary": "Read-only inventory complete. Exact candidate key is [plugins.\"anthropic-skills@claude-cowork\"] enabled=true at config line 65; manifest name anthropic-skills version 1.0.0; seven skill directories. Astra retained all plugins and deferred any A/B toggle until separate authorization.",
-      "artifact_paths": ["C:/Users/munya/.codex/config.toml", "C:/Users/munya/.codex/plugins/cache/claude-cowork/anthropic-skills/1.0.0/.codex-plugin/plugin.json"],
-      "pending_actions": ["await separate Astra authorization before any isolated A/B probe or plugin toggle"],
+      "artifact_paths": [
+        "C:/Users/munya/.codex/config.toml",
+        "C:/Users/munya/.codex/plugins/cache/claude-cowork/anthropic-skills/1.0.0/.codex-plugin/plugin.json"
+      ],
+      "pending_actions": [
+        "await separate Astra authorization before any isolated A/B probe or plugin toggle"
+      ],
       "checkpoint_observed_at": "2026-09-16T00:55:30.000Z"
     },
     {
       "id": "local_luna_context_reload_probe_20260916",
-      "work_order_ids": ["build1-local-luna-context-reload-001"],
+      "work_order_ids": [
+        "build1-local-luna-context-reload-001"
+      ],
       "checkpoint_summary": "Fresh local Luna-xhigh session read both .codex/control-packet.json and CONTINUE_HERE.md through the host's single permitted read-only command and returned the exact Astra hold, checkpoint, compaction protocol, and effectiveActiveWorkAuthorized=false.",
-      "artifact_paths": [".codex/control-packet.json", "CONTINUE_HERE.md"],
-      "pending_actions": ["closed and interrupted after result; no production or state action authorized"],
+      "artifact_paths": [
+        ".codex/control-packet.json",
+        "CONTINUE_HERE.md"
+      ],
+      "pending_actions": [
+        "closed and interrupted after result; no production or state action authorized"
+      ],
       "checkpoint_observed_at": "2026-09-16T02:12:00.000Z"
     },
     {
       "id": "reader_qualification_20260916",
-      "work_order_ids": ["B1-87dee829-NEXT-01"],
+      "work_order_ids": [
+        "B1-87dee829-NEXT-01"
+      ],
       "checkpoint_summary": "Bounded read-only qualification at exact HEAD found static junction rejection for existing cases but a deterministic check/open replacement redirected fs.readFileSync to OUTSIDE-RACE-CANARY. Race-safe refusal is failed/unproven; no source, provider, network, production, or state mutation occurred.",
-      "artifact_paths": ["build/runtime/maintenance/qualification/b1-reader-qualification-87dee829.json"],
-      "pending_actions": ["Astra must choose a safe open/containment primitive or an explicitly fail-closed architecture before discovery-dependent execution"],
+      "artifact_paths": [
+        "build/runtime/maintenance/qualification/b1-reader-qualification-87dee829.json"
+      ],
+      "pending_actions": [
+        "Astra must choose a safe open/containment primitive or an explicitly fail-closed architecture before discovery-dependent execution"
+      ],
       "checkpoint_observed_at": "2026-09-16T03:05:28.947Z"
     },
     {
       "id": "ep002_transition_trace_20260916",
-      "work_order_ids": ["B1-87dee829-NEXT-01"],
+      "work_order_ids": [
+        "B1-87dee829-NEXT-01"
+      ],
       "checkpoint_summary": "Read-only exact-head trace: resolver last valid S11, first required S12 COMPLETED_STALE due candidate hash drift; current S15 restored-residual continuation consumed/sealed with 12 residual units; lease PID 21808 is dead; no ready work orders; no provider/network activity.",
-      "artifact_paths": ["production/EXECUTION_MAP.json", "build/tools/lib/recovery_resolver.mjs", "build/episode_cursor.json", "production/jobs/phase35-canary-20260809-225535/job.json"],
-      "pending_actions": ["Astra must authorize stale-lease reconciliation and exact current-batch S15 dispatch; generic S12-S14 replay remains forbidden"],
+      "artifact_paths": [
+        "production/EXECUTION_MAP.json",
+        "build/tools/lib/recovery_resolver.mjs",
+        "build/episode_cursor.json",
+        "production/jobs/phase35-canary-20260809-225535/job.json"
+      ],
+      "pending_actions": [
+        "Astra must authorize stale-lease reconciliation and exact current-batch S15 dispatch; generic S12-S14 replay remains forbidden"
+      ],
       "checkpoint_observed_at": "2026-09-16T03:07:00.000+02:00"
     },
     {
       "id": "reader_caller_analysis_20260916",
-      "work_order_ids": ["B1-87dee829-reader-containment-01"],
+      "work_order_ids": [
+        "B1-87dee829-reader-containment-01"
+      ],
       "checkpoint_summary": "Bounded read-only analysis enumerated the exact assertInside-dependent B1 input-read callers and found no Node-only or installed native backend for race-safe Windows root-handle containment. A narrow patch is not safe to authorize without a prebuilt audited helper or explicit fail-closed design.",
-      "artifact_paths": ["build/tools/lib/files.mjs", "build/tools/lambda_render.mjs", "build/tools/lib/acquisition_proof.mjs", "build/tools/lib/census_integrity.mjs", "build/tools/lib/s15_recovery_continuation.mjs"],
-      "pending_actions": ["Astra must select a prebuilt/audited native helper or fail-closed unsupported architecture; pathname rechecks and global output-path migration remain forbidden"],
+      "artifact_paths": [
+        "build/tools/lib/files.mjs",
+        "build/tools/lambda_render.mjs",
+        "build/tools/lib/acquisition_proof.mjs",
+        "build/tools/lib/census_integrity.mjs",
+        "build/tools/lib/s15_recovery_continuation.mjs"
+      ],
+      "pending_actions": [
+        "Astra must select a prebuilt/audited native helper or fail-closed unsupported architecture; pathname rechecks and global output-path migration remain forbidden"
+      ],
       "checkpoint_observed_at": "2026-09-16T03:20:00.000+02:00"
     },
     {
       "id": "containment_regression_baseline_20260916",
-      "work_order_ids": ["B1-87dee829-reader-containment-01"],
+      "work_order_ids": [
+        "B1-87dee829-reader-containment-01"
+      ],
       "checkpoint_summary": "Isolated exact-head deterministic baseline passed nine unchanged reader/output-path/validator suites; containment race remained a known failing safety case. No shared mutation, provider, network, production, or state action occurred.",
-      "artifact_paths": ["build/runtime/maintenance/qualification/b1-reader-baseline-87dee829/baseline-manifest.json", "C:/Users/munya/AppData/Local/Temp/b1-reader-baseline-d4629aa2ef384e65a4835ff69e795b95/baseline-manifest.json (source retained; cleanup deferred)"],
-      "pending_actions": ["Use baseline only for comparison against a future narrow patch; do not treat race failure as a suite crash or completion proof"],
+      "artifact_paths": [
+        "build/runtime/maintenance/qualification/b1-reader-baseline-87dee829/baseline-manifest.json",
+        "C:/Users/munya/AppData/Local/Temp/b1-reader-baseline-d4629aa2ef384e65a4835ff69e795b95/baseline-manifest.json (source retained; cleanup deferred)"
+      ],
+      "pending_actions": [
+        "Use baseline only for comparison against a future narrow patch; do not treat race failure as a suite crash or completion proof"
+      ],
       "checkpoint_observed_at": "2026-09-16T03:18:25.663+02:00"
-    }
-    ,
+    },
     {
       "id": "reader_fail_closed_impl_20260916",
-      "work_order_ids": ["B1-87dee829-001"],
+      "work_order_ids": [
+        "B1-87dee829-001"
+      ],
       "checkpoint_summary": "Isolated worker implemented Astra-authorized ERR_ROOTED_READER_UNSUPPORTED refusal at the enumerated Windows input-read boundaries on branch codex/reader-failclosed-20260916, commit a2f5886af3445e67327438c1712b40262d34174a. Focused refusal test and syntax checks passed; three unchanged S15 suites now fail deliberately with the typed unsupported code while non-reader suites pass.",
-      "artifact_paths": ["build/tools/lib/files.mjs", "build/tools/lib/acquisition_proof.mjs", "build/tools/lib/census_integrity.mjs", "build/tools/lib/s15_recovery_continuation.mjs", "build/tools/lambda_render.mjs", "build/tools/test_rooted_reader_refusal.mjs"],
-      "pending_actions": ["closed and interrupted after result; Astra must review the platform hold before integrating; do not claim Windows reader or production readiness"],
+      "artifact_paths": [
+        "build/tools/lib/files.mjs",
+        "build/tools/lib/acquisition_proof.mjs",
+        "build/tools/lib/census_integrity.mjs",
+        "build/tools/lib/s15_recovery_continuation.mjs",
+        "build/tools/lambda_render.mjs",
+        "build/tools/test_rooted_reader_refusal.mjs"
+      ],
+      "pending_actions": [
+        "closed and interrupted after result; Astra must review the platform hold before integrating; do not claim Windows reader or production readiness"
+      ],
       "checkpoint_observed_at": "2026-09-16T10:00:00.000+02:00"
     },
     {
       "id": "ep002_command_discovery_20260916",
-      "work_order_ids": ["BUILD1-EP002-87dee829-RECOVERY-01"],
+      "work_order_ids": [
+        "BUILD1-EP002-87dee829-RECOVERY-01"
+      ],
       "checkpoint_summary": "Read-only discovery identified node build/tools/autopilot_s15_resume.mjs --dry-run as the supported preflight and --once as the exact S15 recovery invocation, with --watch for repeated preflight. Lease reconciliation is internal AutopilotSupervisor.acquireLease; no standalone lease CLI exists. Current job.json/owner.json identities disagree and both observed PIDs are absent.",
-      "artifact_paths": ["docs/s15_restored_residual_local_resume.md", "WORKSTATION_ACCEPTANCE.md", "build/tools/autopilot_s15_resume.mjs", "build/tools/lib/autopilot_supervisor.mjs", "production/jobs/phase35-canary-20260809-225535/job.json"],
-     "pending_actions": ["closed and interrupted after result; run only --dry-run until Astra verifies all preconditions and authorizes one supported mutation"],
-     "checkpoint_observed_at": "2026-09-16T10:05:00.000+02:00"
-   }
-    ,
+      "artifact_paths": [
+        "docs/s15_restored_residual_local_resume.md",
+        "WORKSTATION_ACCEPTANCE.md",
+        "build/tools/autopilot_s15_resume.mjs",
+        "build/tools/lib/autopilot_supervisor.mjs",
+        "production/jobs/phase35-canary-20260809-225535/job.json"
+      ],
+      "pending_actions": [
+        "closed and interrupted after result; run only --dry-run until Astra verifies all preconditions and authorizes one supported mutation"
+      ],
+      "checkpoint_observed_at": "2026-09-16T10:05:00.000+02:00"
+    },
     {
       "id": "compaction_contract_validation_20260916",
-      "work_order_ids": ["COMPACTION-CONTEXT-DURABILITY"],
+      "work_order_ids": [
+        "COMPACTION-CONTEXT-DURABILITY"
+      ],
       "checkpoint_summary": "Read-only validation passed packet JSON, current_revision_sha/live HEAD equality, continuity_contract_version=2, compaction reload/checkpoint/limits, Astra authority, TOML model_provider=codex-router, model=gpt-5.6-luna, xhigh, and multi-agent max 6. It found and corrected the stale human-only PRODUCTION_AGENT example and flagged the historical top metadata in the Astra decision document.",
-      "artifact_paths": [".codex/control-packet.json", "AGENTS.md", "CONTINUE_HERE.md", "docs/ASTRA_DECISION_DEC-ASTRA-001.md", "C:/Users/munya/.codex/config.toml"],
-      "pending_actions": ["closed and interrupted after result; continuity validation re-run after the documentation corrections"],
+      "artifact_paths": [
+        ".codex/control-packet.json",
+        "AGENTS.md",
+        "CONTINUE_HERE.md",
+        "docs/ASTRA_DECISION_DEC-ASTRA-001.md",
+        "C:/Users/munya/.codex/config.toml"
+      ],
+      "pending_actions": [
+        "closed and interrupted after result; continuity validation re-run after the documentation corrections"
+      ],
       "checkpoint_observed_at": "2026-09-16T10:35:00.000+02:00"
     },
     {
       "id": "failclosed_candidate_validation_20260916",
-      "work_order_ids": ["B1-87dee829-002"],
+      "work_order_ids": [
+        "B1-87dee829-002"
+      ],
       "checkpoint_summary": "Isolated candidate validated in C:/Users/munya/AppData/Local/Temp/astra-failclosed-validation-20260916. Exact base 87dee829 plus only a2f5886af3445e67327438c1712b40262d34174a produced candidate cf54ec9fbfb903defae858ef24f345af774553f8. Focused refusal, six syntax checks and all nine baseline suites passed; the S15 recovery suite fails deliberately with ERR_ROOTED_READER_UNSUPPORTED while activation/current-batch/provider-free continuation checks pass.",
-      "artifact_paths": [".codex/failclosed-validation-checkpoint-20260916.json", "build/tools/test_rooted_reader_refusal.mjs", "build/runtime/maintenance/qualification/b1-failclosed-candidate-cf54ec9f.zip", "build/runtime/maintenance/qualification/b1-failclosed-candidate-cf54ec9f-checkpoint.json"],
-      "pending_actions": ["closed and interrupted after result; Astra must decide canonical integration or require an audited Windows rooted-reader backend; canonical checkout remains untouched"],
+      "artifact_paths": [
+        ".codex/failclosed-validation-checkpoint-20260916.json",
+        "build/tools/test_rooted_reader_refusal.mjs",
+        "build/runtime/maintenance/qualification/b1-failclosed-candidate-cf54ec9f.zip",
+        "build/runtime/maintenance/qualification/b1-failclosed-candidate-cf54ec9f-checkpoint.json"
+      ],
+      "pending_actions": [
+        "closed and interrupted after result; Astra must decide canonical integration or require an audited Windows rooted-reader backend; canonical checkout remains untouched"
+      ],
       "checkpoint_observed_at": "2026-09-16T11:02:45.632+02:00"
     },
     {
       "id": "astra_backend_impl_20260916",
-      "work_order_ids": ["B1-87dee829-004-READER-BACKEND"],
+      "work_order_ids": [
+        "B1-87dee829-004-READER-BACKEND"
+      ],
       "checkpoint_summary": "Lane A completed isolated fd-anchored rooted-reader implementation from candidate cf54ec9; source commit ec8669ed3b249b896d3df934920a364f0fa38b3e and checkpoint f99f45f991241206200827da0ffe0a32d7f68e0d. Focused rooted-refusal, scoped-acquisition, execution-blueprint and syntax checks pass; broader suites need dependency-complete rerun.",
-      "artifact_paths": ["C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-astra-backend-20260916/build/runtime/maintenance/astra_backend_reader_checkpoint.json"],
-      "pending_actions": ["closed and interrupted after result; Astra ordered isolated A->F assembly and dependency-complete validation"],
+      "artifact_paths": [
+        "C:/Users/munya/Desktop/TQP hyper/Wassup Doc-worker-astra-backend-20260916/build/runtime/maintenance/astra_backend_reader_checkpoint.json"
+      ],
+      "pending_actions": [
+        "closed and interrupted after result; Astra ordered isolated A->F assembly and dependency-complete validation"
+      ],
       "checkpoint_observed_at": "2026-09-16T11:42:00Z"
     },
     {
       "id": "astra_security_review_20260916",
-      "work_order_ids": ["B1-87dee829-004-READER-BACKEND"],
+      "work_order_ids": [
+        "B1-87dee829-004-READER-BACKEND"
+      ],
       "checkpoint_summary": "Lane B completed independent adversarial review at candidate cf54ec9. Ordinary acceptance, pre-existing junction rejection, and handle lifetime passed; junction replacement between check and read reproduced TOCTOU/root escape, confirming fail-closed refusal is justified.",
-      "artifact_paths": ["C:/Users/munya/AppData/Local/Temp/astra-security-review-20260916/security-review-rooted-reader-evidence.json"],
-      "pending_actions": ["closed and interrupted after result; implementation cannot self-approve"],
+      "artifact_paths": [
+        "C:/Users/munya/AppData/Local/Temp/astra-security-review-20260916/security-review-rooted-reader-evidence.json"
+      ],
+      "pending_actions": [
+        "closed and interrupted after result; implementation cannot self-approve"
+      ],
       "checkpoint_observed_at": "2026-09-16T09:31:00Z"
     },
     {
       "id": "astra_ep002_provenance_20260916",
-      "work_order_ids": ["B1-87dee829-004-READER-BACKEND"],
+      "work_order_ids": [
+        "B1-87dee829-004-READER-BACKEND"
+      ],
       "checkpoint_summary": "Lane C completed candidate provenance and deterministic checks. It also discovered that documented autopilot_s15_resume --dry-run mutated canonical EP002 job/lease state; this incident is preserved and no state was manually restored.",
-      "artifact_paths": ["C:/Users/munya/AppData/Local/Temp/astra-ep002-provenance-20260916/evidence-baseline/results.json", "C:/Users/munya/AppData/Local/Temp/astra-ep002-provenance-20260916/evidence-s15/results.json", "C:/Users/munya/AppData/Local/Temp/astra-ep002-provenance-20260916/ep002-dry-run.log"],
-      "pending_actions": ["closed and interrupted; preserve live mutated state for Astra-reviewed reconciliation"],
+      "artifact_paths": [
+        "C:/Users/munya/AppData/Local/Temp/astra-ep002-provenance-20260916/evidence-baseline/results.json",
+        "C:/Users/munya/AppData/Local/Temp/astra-ep002-provenance-20260916/evidence-s15/results.json",
+        "C:/Users/munya/AppData/Local/Temp/astra-ep002-provenance-20260916/ep002-dry-run.log"
+      ],
+      "pending_actions": [
+        "closed and interrupted; preserve live mutated state for Astra-reviewed reconciliation"
+      ],
       "checkpoint_observed_at": "2026-09-16T09:34:00Z"
     },
     {
       "id": "astra_dryrun_sideeffect_analysis_20260916",
-      "work_order_ids": ["B1-87dee829-004-READER-BACKEND", "B1-87dee829-004-D2"],
+      "work_order_ids": [
+        "B1-87dee829-004-READER-BACKEND",
+        "B1-87dee829-004-D2"
+      ],
       "checkpoint_summary": "Lane D completed isolated call-graph analysis. Root cause is unconditional claim/acquireLease/heartbeat/persist and terminal reconciliation before the first dryRun guard; a pure pre-claim read-only planning path is the minimal safe repair proposal.",
-      "artifact_paths": ["build/tools/lib/autopilot_supervisor.mjs"],
-      "pending_actions": ["closed and interrupted after candidate 24c2da1d; orphan-directory undefined finding routed to Astra repair order"],
+      "artifact_paths": [
+        "build/tools/lib/autopilot_supervisor.mjs"
+      ],
+      "pending_actions": [
+        "closed and interrupted after candidate 24c2da1d; orphan-directory undefined finding routed to Astra repair order"
+      ],
       "checkpoint_observed_at": "2026-09-16T09:47:00Z"
     },
     {
       "id": "astra_offline_pipeline_qualification_20260916",
-      "work_order_ids": ["B1-87dee829-004-READER-BACKEND"],
+      "work_order_ids": [
+        "B1-87dee829-004-READER-BACKEND"
+      ],
       "checkpoint_summary": "Lane E dispatched for isolated deterministic/mock qualification of unaffected startup, schema, intake, render-output and S0-S03 paths.",
       "artifact_paths": [],
-      "pending_actions": ["closed and interrupted after candidate qualification; findings recorded for Astra hygiene decision"],
+      "pending_actions": [
+        "closed and interrupted after candidate qualification; findings recorded for Astra hygiene decision"
+      ],
       "checkpoint_observed_at": "2026-09-16T09:55:00Z"
     },
     {
       "id": "astra-dryrun-immutable-review_20260916",
-      "work_order_ids": ["ASTRA-S15-DRYRUN-ISOLATED-01"],
+      "work_order_ids": [
+        "ASTRA-S15-DRYRUN-ISOLATED-01"
+      ],
       "checkpoint_summary": "Lane B review slot reserved for independent immutability, lease-exclusion and continued reader-refusal verification after Lane D candidate delivery.",
       "artifact_paths": [],
-      "pending_actions": ["reactivated; review Lane D commit 24c2da1dff7307f227c42a555167d25de964241d in a separate worktree"],
+      "pending_actions": [
+        "reactivated; review Lane D commit 24c2da1dff7307f227c42a555167d25de964241d in a separate worktree"
+      ],
       "checkpoint_observed_at": "2026-09-16T10:03:00Z"
     },
     {
       "id": "astra_candidate_hygiene_repair_20260916",
-      "work_order_ids": ["ASTRA-CANDIDATE-HYGIENE-20260916"],
+      "work_order_ids": [
+        "ASTRA-CANDIDATE-HYGIENE-20260916"
+      ],
       "checkpoint_summary": "Lane F completed isolated mapped-fixture hygiene repair from candidate cf54ec9; commit afa2d0769b52731d5c53179dcded31a550cd5471. Rooted refusal derives episode/root from execution-map continuation config, removes hardcoded EP002 literals, and adds one allow-list entry; required projected/default/source-query/free-first checks pass.",
-      "artifact_paths": ["C:/Users/munya/AppData/Local/Temp/astra-candidate-hygiene-20260916"],
-      "pending_actions": ["closed and interrupted after result; included in Astra-authorized A->F assembly"],
+      "artifact_paths": [
+        "C:/Users/munya/AppData/Local/Temp/astra-candidate-hygiene-20260916"
+      ],
+      "pending_actions": [
+        "closed and interrupted after result; included in Astra-authorized A->F assembly"
+      ],
       "checkpoint_observed_at": "2026-09-16T11:43:00Z"
     },
     {
       "id": "astra_security_review_dryrun_20260916",
-      "work_order_ids": ["ASTRA-S15-DRYRUN-ISOLATED-01"],
+      "work_order_ids": [
+        "ASTRA-S15-DRYRUN-ISOLATED-01"
+      ],
       "checkpoint_summary": "Lane B reactivated for independent review of Lane D dry-run candidate 24c2da1d; no canonical or EP002 state access permitted.",
       "artifact_paths": [],
-      "pending_actions": ["closed and interrupted after independent review; typed orphan repair required before acceptance"],
+      "pending_actions": [
+        "closed and interrupted after independent review; typed orphan repair required before acceptance"
+      ],
       "checkpoint_observed_at": "2026-09-16T11:44:00Z"
     },
     {
       "id": "astra_af_assembly_20260916",
-      "work_order_ids": ["ASTRA-AF-ASSEMBLY-20260916"],
+      "work_order_ids": [
+        "ASTRA-AF-ASSEMBLY-20260916"
+      ],
       "checkpoint_summary": "Lane G completed A->F isolated assembly at candidate c455758 (full SHA pending lane checkpoint). A rooted-reader backend and F mapped-fixture hygiene were merged; locked undici 8.10.0 restored. Core gates pass, but three S15 continuation suites fail because assertInside resolves relative paths against process CWD instead of supplied root.",
-      "artifact_paths": ["C:/Users/munya/AppData/Local/Temp/astra-af-assembly-20260916"],
-      "pending_actions": ["closed and interrupted after result; Astra authorized bounded supplied-root resolution fix"],
+      "artifact_paths": [
+        "C:/Users/munya/AppData/Local/Temp/astra-af-assembly-20260916"
+      ],
+      "pending_actions": [
+        "closed and interrupted after result; Astra authorized bounded supplied-root resolution fix"
+      ],
       "checkpoint_observed_at": "2026-09-16T12:18:00Z"
     },
     {
       "id": "astra_dryrun_orphan_repair_20260916",
-      "work_order_ids": ["ASTRA-DRYRUN-ORPHAN-20260916"],
+      "work_order_ids": [
+        "ASTRA-DRYRUN-ORPHAN-20260916"
+      ],
       "checkpoint_summary": "Lane H completed isolated typed planDryRun orphan-directory repair from 24c2da1d; commit 6c084368065e291939233d1fccda7526eae71b78 and checkpoint e4449b9835cf201738881ff513ae36ffa72ebbad. Active orphan now returns repair-required with explicit missing-job reason; full dry-run matrix passes.",
-      "artifact_paths": ["C:/Users/munya/AppData/Local/Temp/astra-dryrun-orphan-20260916/build/runtime/maintenance/qualification/astra-dryrun-orphan-checkpoint-20260916.json"],
-      "pending_actions": ["closed and interrupted after result; Astra holds acceptance pending A->F combined validation"],
+      "artifact_paths": [
+        "C:/Users/munya/AppData/Local/Temp/astra-dryrun-orphan-20260916/build/runtime/maintenance/qualification/astra-dryrun-orphan-checkpoint-20260916.json"
+      ],
+      "pending_actions": [
+        "closed and interrupted after result; Astra holds acceptance pending A->F combined validation"
+      ],
       "checkpoint_observed_at": "2026-09-16T12:06:00Z"
     },
     {
       "id": "astra_s18_classification_audit_20260916",
-      "work_order_ids": ["ASTRA-S18-CLASSIFICATION-20260916"],
+      "work_order_ids": [
+        "ASTRA-S18-CLASSIFICATION-20260916"
+      ],
       "checkpoint_summary": "Lane I completed isolated S18 provenance audit. Baseline and A->F candidate classify synthetic valid/stale fixtures identically; live EP002 is correctly COMPLETED_STALE with no current media-census completion. No implementation or fixture defect proven.",
-      "artifact_paths": ["C:/Users/munya/AppData/Local/Temp/astra-s18-classification-20260916-checkpoint.json"],
-      "pending_actions": ["closed and interrupted after result; Astra marked S18 audit complete/pre-existing"],
+      "artifact_paths": [
+        "C:/Users/munya/AppData/Local/Temp/astra-s18-classification-20260916-checkpoint.json"
+      ],
+      "pending_actions": [
+        "closed and interrupted after result; Astra marked S18 audit complete/pre-existing"
+      ],
       "checkpoint_observed_at": "2026-09-16T12:12:00Z"
     },
     {
       "id": "astra_rooted_relative_fix_20260916",
-      "work_order_ids": ["ASTRA-ROOTED-RELATIVE-FIX-20260916"],
+      "work_order_ids": [
+        "ASTRA-ROOTED-RELATIVE-FIX-20260916"
+      ],
       "checkpoint_summary": "Dispatched to the provenance-verified A->F assembled worktree for minimal supplied-root relative resolution repair; no canonical or EP002 access.",
       "artifact_paths": [],
-      "pending_actions": ["active; checkpoint before close or compaction"],
+      "pending_actions": [
+        "active; checkpoint before close or compaction"
+      ],
       "checkpoint_observed_at": "2026-09-16T12:20:00Z"
     },
     {
       "id": "astra_af_security_review_20260916",
-      "work_order_ids": ["ASTRA-AF-SECURITY-REVIEW-20260916"],
+      "work_order_ids": [
+        "ASTRA-AF-SECURITY-REVIEW-20260916"
+      ],
       "checkpoint_summary": "Independent security review completed on exact candidate 69c1d1d. Core rooted-reader adversarial matrix passed; findings AF-SEC-001 high lambda path writes, AF-SEC-002/003 medium pathname reopens, AF-SEC-004/005 low namespace/error hardening, AF-SEC-006 informational legacy behavior.",
-      "artifact_paths": ["C:/Users/munya/AppData/Local/Temp/astra-af-assembly-20260916-results/security-review-af-checkpoint.json"],
-      "pending_actions": ["closed and interrupted after findings; Astra authorized isolated remediation lanes"],
+      "artifact_paths": [
+        "C:/Users/munya/AppData/Local/Temp/astra-af-assembly-20260916-results/security-review-af-checkpoint.json"
+      ],
+      "pending_actions": [
+        "closed and interrupted after findings; Astra authorized isolated remediation lanes"
+      ],
       "checkpoint_observed_at": "2026-09-16T12:42:00Z"
     },
     {
       "id": "astra_manifest_hash_fix_20260916",
-      "work_order_ids": ["ASTRA-MANIFEST-HASH-FIX-20260916"],
+      "work_order_ids": [
+        "ASTRA-MANIFEST-HASH-FIX-20260916"
+      ],
       "checkpoint_summary": "Lane J completed manifest reopen remediation from candidate 69c1d1d; commit 1b96af5c3cc8b7b183a663f68c89e3db908d3225 hashes exact pre-rename bytes and removes destination pathname reopen. Focused S15/recovery/rooted-reader tests pass.",
-      "artifact_paths": ["C:/Users/munya/AppData/Local/Temp/astra-manifest-hash-fix-20260916-checkpoint.json"],
-      "pending_actions": ["closed and interrupted after result; Astra conditionally accepted inclusion in final combined review"],
+      "artifact_paths": [
+        "C:/Users/munya/AppData/Local/Temp/astra-manifest-hash-fix-20260916-checkpoint.json"
+      ],
+      "pending_actions": [
+        "closed and interrupted after result; Astra conditionally accepted inclusion in final combined review"
+      ],
       "checkpoint_observed_at": "2026-09-16T13:02:00Z"
     },
     {
       "id": "astra_lambda_rooted_write_fix_20260916",
-      "work_order_ids": ["ASTRA-LAMBDA-ROOTED-WRITE-FIX-20260916"],
+      "work_order_ids": [
+        "ASTRA-LAMBDA-ROOTED-WRITE-FIX-20260916"
+      ],
       "checkpoint_summary": "Lane K completed rooted lambda I/O remediation from candidate 69c1d1d; commit 2f76b1d58956f7e4ad7851c19fcd011a0c1c4bea. AWS output streams through rooted writer, staged HTML uses rooted read/write, and deterministic race/reparse/unsupported-writer tests pass.",
-      "artifact_paths": ["C:/Users/munya/AppData/Local/Temp/astra-lambda-rooted-write-fix-20260916-evidence/checkpoint.json"],
-      "pending_actions": ["closed and interrupted after result; Astra conditionally accepted inclusion with J/L pending combined review"],
+      "artifact_paths": [
+        "C:/Users/munya/AppData/Local/Temp/astra-lambda-rooted-write-fix-20260916-evidence/checkpoint.json"
+      ],
+      "pending_actions": [
+        "closed and interrupted after result; Astra conditionally accepted inclusion with J/L pending combined review"
+      ],
       "checkpoint_observed_at": "2026-09-16T13:25:00Z"
     },
     {
       "id": "astra_windows_namespace_guard_20260916",
-      "work_order_ids": ["ASTRA-WINDOWS-NAMESPACE-GUARD-20260916"],
+      "work_order_ids": [
+        "ASTRA-WINDOWS-NAMESPACE-GUARD-20260916"
+      ],
       "checkpoint_summary": "Lane L completed reject-only Windows namespace hardening from candidate 69c1d1d; commit 9c3504164d835b6143fef6b923b892b874b5e8ea rejects drive-relative/ADS colons with ERR_ROOTED_READER_PATH and preserves valid controls.",
-      "artifact_paths": ["C:/Users/munya/AppData/Local/Temp/astra-windows-namespace-guard-20260916-results/lane-L-checkpoint.json"],
-      "pending_actions": ["closed and interrupted after result; Astra conditionally accepted inclusion with J/K pending combined review"],
+      "artifact_paths": [
+        "C:/Users/munya/AppData/Local/Temp/astra-windows-namespace-guard-20260916-results/lane-L-checkpoint.json"
+      ],
+      "pending_actions": [
+        "closed and interrupted after result; Astra conditionally accepted inclusion with J/K pending combined review"
+      ],
       "checkpoint_observed_at": "2026-09-16T13:14:00Z"
     },
     {
       "id": "astra_jkl_combined_validation_20260916",
-      "work_order_ids": ["ASTRA-JKL-COMBINED-VALIDATION-20260916"],
+      "work_order_ids": [
+        "ASTRA-JKL-COMBINED-VALIDATION-20260916"
+      ],
       "checkpoint_summary": "Lane M completed isolated J/K/L composition and expanded Windows security/regression validation from reviewed candidate 69c1d1d; final HEAD c4cd819abdd54e88f72f2ff7dad89cb0a4d38bbd, tree 48166c7e69a65af99e34a1e9e4e992a4791b832b, 31 tests passed; symlink creation gap held by Astra.",
-      "artifact_paths": ["C:/Users/munya/AppData/Local/Temp/astra-jkl-combined-20260916-checkpoint.json"],
-      "pending_actions": ["closed and interrupted after candidate delivery; run Astra-authorized targeted symlink test in a new isolated worktree"],
+      "artifact_paths": [
+        "C:/Users/munya/AppData/Local/Temp/astra-jkl-combined-20260916-checkpoint.json"
+      ],
+      "pending_actions": [
+        "closed and interrupted after candidate delivery; run Astra-authorized targeted symlink test in a new isolated worktree"
+      ],
       "checkpoint_observed_at": "2026-09-16T11:36:53Z"
     },
     {
       "id": "astra_symlink_gap_20260916",
-      "work_order_ids": ["ASTRA-M-SYMLINK-GAP-20260916"],
+      "work_order_ids": [
+        "ASTRA-M-SYMLINK-GAP-20260916"
+      ],
       "checkpoint_summary": "Lane N completed the targeted actual file-symlink regression from c4cd819 in isolation. Windows denied symlink creation with EPERM; the test records typed unsupported evidence with assertions (not a silent skip), and focused rooted-reader/Lambda/architecture checks pass.",
-      "artifact_paths": ["C:/Users/munya/AppData/Local/Temp/astra-symlink-gap-20260916/build/runtime/maintenance/qualification/astra-symlink-gap-checkpoint-20260916.json"],
-      "pending_actions": ["closed and interrupted after result; Astra final review pending"],
+      "artifact_paths": [
+        "C:/Users/munya/AppData/Local/Temp/astra-symlink-gap-20260916/build/runtime/maintenance/qualification/astra-symlink-gap-checkpoint-20260916.json"
+      ],
+      "pending_actions": [
+        "closed and interrupted after result; Astra final review pending"
+      ],
       "checkpoint_observed_at": "2026-09-16T11:43:09Z"
     },
     {
       "id": "astra_symlink_runner_capability_20260916",
-      "work_order_ids": ["ASTRA-B1-SYMLINK-RUNNER-CAPABILITY-20260916"],
+      "work_order_ids": [
+        "ASTRA-B1-SYMLINK-RUNNER-CAPABILITY-20260916"
+      ],
       "checkpoint_summary": "Lane O completed one bounded read-only Windows capability audit. Disposable fs.symlink failed once with EPERM/-4048; token is Medium Mandatory, Administrators deny-only, IsAdminRole=false, SeCreateSymbolicLinkPrivilege absent and Developer Mode registry value missing. SymlinkEvaluation settings do not grant creation. Minimum capability is elevated Administrator/SeCreateSymbolicLinkPrivilege or Developer Mode plus fresh session.",
-      "artifact_paths": ["C:/Users/munya/AppData/Local/Temp/astra-symlink-runner-capability-20260916-checkpoint.json"],
-      "pending_actions": ["closed and interrupted after read-only result; user/system capability change required before pinned M+N rerun"],
+      "artifact_paths": [
+        "C:/Users/munya/AppData/Local/Temp/astra-symlink-runner-capability-20260916-checkpoint.json"
+      ],
+      "pending_actions": [
+        "closed and interrupted after read-only result; user/system capability change required before pinned M+N rerun"
+      ],
       "checkpoint_observed_at": "2026-09-16T11:58:09Z"
+    },
+    {
+      "id": "astra_b1_diag_15d3215_20260916",
+      "work_order_ids": [
+        "ASTRA-B1-DIAG-15d3215-01"
+      ],
+      "checkpoint_summary": "Completed read-only exact-head diagnostic: the protected runner discarded child stdout/stderr and retained only exit 1; no current failure artifact or exact failing test name exists. Historical logs are bound to old commits and current protected evidence remains bound to e602f380.",
+      "artifact_paths": [
+        ".codex/worker-checkpoints/ASTRA-PROTECTED-VALIDATION-20260916.json"
+      ],
+      "pending_actions": [
+        "stopped; require a separate Astra-authorized order before any diagnostic rerun or source repair"
+      ],
+      "checkpoint_observed_at": "2026-09-16T18:10:00Z"
+    },
+    {
+      "id": "astra_b1_repair_15d3215_20260916",
+      "work_order_ids": [
+        "ASTRA-B1-REPAIR-15d3215-02"
+      ],
+      "checkpoint_summary": "Astra authorized one single-writer source repair in build/tools/wassupdoc_autonomous.mjs plus an isolated regression test to retain bounded labeled child stdout/stderr; protected validation, gate re-pin, EP002 and providers remain held.",
+      "artifact_paths": [
+        ".codex/worker-checkpoints/ASTRA-B1-REPAIR-15d3215-02.json"
+      ],
+      "pending_actions": [
+        "active; checkpoint before close or compaction"
+      ],
+      "checkpoint_observed_at": "2026-09-16T18:16:00Z"
+    },
+    {
+      "id": "astra_b1_repair_review_15d3215_20260916",
+      "work_order_ids": [
+        "ASTRA-B1-REPAIR-15d3215-03"
+      ],
+      "checkpoint_summary": "Read-only review passed: exact identity/hashes match; source contains one authoritative runProtectedValidationSuite definition and only bounded labeled output-capture changes; the proposed critical-only rerun must use a clean worktree carrying the reviewed repair/test.",
+      "artifact_paths": [
+        ".codex/worker-checkpoints/ASTRA-B1-REPAIR-15d3215-02.json"
+      ],
+      "pending_actions": [
+        "stopped; request separate Astra authorization for clean critical-only protected validation"
+      ],
+      "checkpoint_observed_at": "2026-09-16T18:22:00Z"
+    },
+    {
+      "id": "astra_b1_repair_packaging_15d3215_20260916",
+      "work_order_ids": [
+        "ASTRA-B1-REPAIR-15d3215-04"
+      ],
+      "checkpoint_summary": "Read-only packaging complete: exact branch/HEAD and all repair hashes match; source diff is bounded and test/checkpoint are untracked by design. The exact critical-only command is derived but not executed; a clean worktree carrying the reviewed repair/test is required.",
+      "artifact_paths": [
+        ".codex/worker-checkpoints/ASTRA-B1-REPAIR-15d3215-02.json"
+      ],
+      "pending_actions": [
+        "stopped; request Astra authorization for isolated repair export and clean critical-only protected validation"
+      ],
+      "checkpoint_observed_at": "2026-09-16T18:30:00Z"
     }
- ],
+  ],
   "evidence": [
     {
       "id": "failclosed-candidate-artifact-20260916",
@@ -983,8 +2640,7 @@
       "sha256": "B039C8290D72D0C44ABCEA7AF3272CEE38FB6DAD36B3F5DE360E2033F58A0305",
       "command_or_source": "Isolated exact-head baseline manifest FDC59075A9320EE40F6BFABB06C30D6C35EE521324BF8C526DF48CBB588809B8; nine deterministic suites exit 0; race log sha256=85AF67E26D32475DE15EACA80C874E565D695D4C9C63B7F537D06594A3E41CC1; no shared mutation",
       "observed_at": "2026-09-16T03:18:25.663+02:00"
-    }
-    ,
+    },
     {
       "id": "astra-effort-high-probe-20260916-live",
       "claim": "Direct Agent.Space gpt-6-astra reasoning.effort=high accepted",
@@ -1022,19 +2678,17 @@
       "claim": "Control packet now carries explicit current revision and hard reload/checkpoint invariants for compaction recovery",
       "path": ".codex/control-packet.json",
       "sha256": null,
-     "command_or_source": "Packet JSON parse passed after adding current_revision_sha, continuity_contract_version, packet/live-head equality requirement, worker start/close fields, and compaction limits",
-     "observed_at": "2026-09-16T04:10:00.000Z"
-   }
-    ,
+      "command_or_source": "Packet JSON parse passed after adding current_revision_sha, continuity_contract_version, packet/live-head equality requirement, worker start/close fields, and compaction limits",
+      "observed_at": "2026-09-16T04:10:00.000Z"
+    },
     {
-     "id": "astra-effort-continuity-policy-20260916",
-     "claim": "Astra explicitly selected max for consequential architecture calls, xhigh for bounded calls, and approved the continuity corrections",
-     "path": "https://api.agent.space/v1/responses",
-     "sha256": null,
-     "command_or_source": "POST model=gpt-6-astra reasoning.effort=xhigh; response id resp_0b5cb2d80d798015016aaa528c8f308195b2e20e47cf7a43c6; decision_id=BUILD1-EFFORT-CONTINUITY-001; returned selected_effort max/xhigh; reasoning_tokens=833",
-     "observed_at": "2026-09-16T10:30:00.000+02:00"
-   }
-    ,
+      "id": "astra-effort-continuity-policy-20260916",
+      "claim": "Astra explicitly selected max for consequential architecture calls, xhigh for bounded calls, and approved the continuity corrections",
+      "path": "https://api.agent.space/v1/responses",
+      "sha256": null,
+      "command_or_source": "POST model=gpt-6-astra reasoning.effort=xhigh; response id resp_0b5cb2d80d798015016aaa528c8f308195b2e20e47cf7a43c6; decision_id=BUILD1-EFFORT-CONTINUITY-001; returned selected_effort max/xhigh; reasoning_tokens=833",
+      "observed_at": "2026-09-16T10:30:00.000+02:00"
+    },
     {
       "id": "local-luna-context-reload-20260916-02",
       "claim": "A fresh local Codex/Luna session reloaded the current packet and recovered the exact work order without repeating a prior plan",
@@ -1048,19 +2702,17 @@
       "claim": "Read-only worker validation confirmed packet/config continuity invariants and found no remaining compaction contradiction after the scoped docs corrections",
       "path": ".codex/control-packet.json",
       "sha256": null,
-     "command_or_source": "Packet JSON + Python tomllib parse; current_revision_sha matches live HEAD; config provider/model/effort and max six workers verified; stale human-only identity example corrected; historical Astra metadata explicitly labeled",
-     "observed_at": "2026-09-16T10:35:00.000+02:00"
-   }
-    ,
+      "command_or_source": "Packet JSON + Python tomllib parse; current_revision_sha matches live HEAD; config provider/model/effort and max six workers verified; stale human-only identity example corrected; historical Astra metadata explicitly labeled",
+      "observed_at": "2026-09-16T10:35:00.000+02:00"
+    },
     {
       "id": "astra-overnight-report-20260916",
       "claim": "Astra reconciled overnight progress, compaction status, wall-clock waste and fastest plan without claiming finite ETA",
       "path": "docs/BUILD1_STATUS_20260916.md",
       "sha256": null,
-     "command_or_source": "Agent.Space gpt-6-astra response resp_0b36820023526894016aaa51fa5d3c8195a39172a4e45e86fb; xhigh; reasoning_tokens=2070; report persisted to durable status doc",
-     "observed_at": "2026-09-16T10:30:00.000+02:00"
-   }
-    ,
+      "command_or_source": "Agent.Space gpt-6-astra response resp_0b36820023526894016aaa51fa5d3c8195a39172a4e45e86fb; xhigh; reasoning_tokens=2070; report persisted to durable status doc",
+      "observed_at": "2026-09-16T10:30:00.000+02:00"
+    },
     {
       "id": "astra-failclosed-integration-review-20260916",
       "claim": "Astra approved isolated fail-closed candidate integration while holding the dirty canonical checkout and all EP002 execution flags",
@@ -1388,6 +3040,198 @@
       "sha256": null,
       "command_or_source": "npm.cmd run cursor:refresh; output cursor EP002: last=S11; next=S12 (COMPLETED_STALE).",
       "observed_at": "2026-09-16T12:40:15Z"
+    },
+    {
+      "id": "astra-local-luna-routing-migration-20260916",
+      "claim": "Active Build-1 repair/director routing now uses the Codex Router local Luna executor; deprecated Ox is excluded from optional catalog selection and historical OpenCode writer evidence remains retained but inactive.",
+      "path": "docs/ASTRA_DECISION_DEC-ASTRA-001.md",
+      "sha256": null,
+      "command_or_source": "Astra-authorized migration commits 6eef1ad, 01cc7fc and 15d3215; architecture, autonomous-recovery, worker-orchestration and phase35-closure tests pass; no EP002/provider/network mutation.",
+      "observed_at": "2026-09-16T16:23:00Z"
+    },
+    {
+      "id": "astra-symlink-runner-discovery-20260916",
+      "claim": "Read-only runner discovery found WSL available but unsuitable for Win32 proof; Git Bash did not confirm symlink creation. No symlink-capable Windows runner is available under the current non-elevated session.",
+      "path": "build/runtime/maintenance/qualification/astra-symlink-runner-discovery-20260916-checkpoint.json",
+      "sha256": "77EEBE2DBAF6EE58E9AF85BCC0CC18DB83C99DAAE78F6E921B777FDE85A4C05E",
+      "command_or_source": "One bounded disposable probe per available environment; no source, EP002, provider, network, registry or permission mutation.",
+      "observed_at": "2026-09-16T17:00:00Z"
+    },
+    {
+      "id": "astra-input-contract-proposal-20260916",
+      "claim": "Read-only input-contract review preserved the transcript cue as provenance, identified the owning media-plan projection as the minimal correction point for Oroweat/Arrow Wheat drift, and classified the 0.496918s audio delta as within the existing padding tolerance.",
+      "path": ".codex/worker-checkpoints/ASTRA-INPUT-CONTRACT-20260916.json",
+      "sha256": "CE93DA8A503FF67DCA62000F35D02AE77CB45896D56196D824F232D01DA1FF13",
+      "command_or_source": "Read-only proposal; no S12/S15 replay, source/runtime/provider/network mutation or state edit. Astra owner/command decision remains required.",
+      "observed_at": "2026-09-16T17:01:00Z"
+    },
+    {
+      "id": "astra-episode-identity-audit-20260916",
+      "claim": "EP002 identity audit confirmed script/narration byte identity, valid audio, the entities cue mismatch, current plan/candidate hash binding and the S12 COMPLETED_STALE boundary; fresh S01-S30 proof is not established.",
+      "path": "C:/Users/munya/AppData/Local/Temp/astra-episode-identity-audit-20260916-checkpoint.json",
+      "sha256": "4F045B4684A9DB7792FD011CDF07C410C7E425B3FA94AB059AF780E6D3CA5946",
+      "command_or_source": "Read-only exact-head audit; no canonical, EP002, provider or network mutation.",
+      "observed_at": "2026-09-16T17:02:00Z"
+    },
+    {
+      "id": "astra-wallclock-lane-hygiene-20260916",
+      "claim": "Wall-clock audit recorded 247 worktrees, 182 older than seven days, about 19.24 GiB C: free, no live production worker, and a stale packet worker entry; cleanup remains authorization-gated and reversible.",
+      "path": "build/runtime/maintenance/qualification/wallclock-lane-hygiene-checkpoint-20260916.json",
+      "sha256": "2BE8309DB8AF58B40AB361A10813A7ADD0C8FEBD9ADDCF397E9E5D072216F84B",
+      "command_or_source": "Read-only inventory; no deletion, move, branch prune, source, runtime, provider or network mutation.",
+      "observed_at": "2026-09-16T17:03:00Z"
+    },
+    {
+      "id": "astra-episode-contract-matrix-20260916",
+      "claim": "Exact-head deterministic episode contract matrix passed 12/12 intake and S0-S11 suites, 10/10 resume/recovery suites and 17/17 S12-S15 suites; production proof remains unestablished and the symlink capability hold remains typed.",
+      "path": ".codex/worker-checkpoints/ASTRA-EPISODE-CONTRACT-MATRIX-20260916.json",
+      "sha256": "4DB73DE90B7D93CBC69AEB5CACB5D7B476479352D09FC4F871B310AA4617C033",
+      "command_or_source": "Provider-free isolated qualification; one initially mistyped test command was corrected and passed; no EP002, canonical, gate, provider or network mutation.",
+      "observed_at": "2026-09-16T17:10:00Z"
+    },
+    {
+      "id": "astra-fixture-flow-qualification-20260916",
+      "claim": "Provider-free fixture flow passed 18 checks in 1.143 seconds, while full fixture E2E failed closed before execution because current protected route files require an exact-head gate re-pin.",
+      "path": "C:/Users/munya/AppData/Local/Temp/astra-fixture-flow-20260916190755.log",
+      "sha256": "AEA047146A5A10CF82ACC9D14E91F0136AD8654C1CB847969537AE9FF9D0E21F",
+      "command_or_source": "Disposable worktree only; mode/re-pin was not attempted because it requires Astra authorization; no EP002/provider/network/canonical mutation.",
+      "observed_at": "2026-09-16T17:08:00Z"
+    },
+    {
+      "id": "astra-fixture-gate-drift-20260916",
+      "claim": "Full fixture mode failed closed before execution because gate integrity detected 11 protected files changed after the last approved pin at e602f380; provider-free flow remains green.",
+      "path": ".codex/worker-checkpoints/ASTRA-FIXTURE-GATE-DRIFT-20260916.json",
+      "sha256": "86F07661860ECE7A39B6A57EBC38043BD715E293AA9703450BA1772FCB2BA171",
+      "command_or_source": "Exact-head disposable fixture check; no re-pin attempt, canonical/EP002/provider/network mutation or validator weakening.",
+      "observed_at": "2026-09-16T17:20:00Z"
+    },
+    {
+      "id": "astra-gate-drift-validation-20260916",
+      "claim": "Astra-authorized read-only gate validation at current HEAD found exactly 11 drifted hardcoded protected files and zero drifted automatic files; the current host must stop for explicit Astra re-pin authorization.",
+      "path": ".codex/worker-checkpoints/ASTRA-GATE-DRIFT-VALIDATION-20260916.json",
+      "sha256": "474B286C20F19397807EA50449F6068904E46FD8A5F6FE97731556FC6F48D6D7",
+      "command_or_source": "inspectGateIntegrity(process.cwd()); model=gpt-6-astra-2026-09-03, reasoning.effort=low, response resp_0b0b7d3bc68a7b00016aaad0c2ae6c819797a3228db92ff6c8; no gate re-pin, source, EP002, provider or network mutation.",
+      "observed_at": "2026-09-16T17:25:00Z"
+    },
+    {
+      "id": "astra-protected-validation-failure-20260916",
+      "claim": "The canonical exact-head protected critical validation exited 1 in a clean detached worktree; the wrapper exposed only its generic exit error, wrote no replacement evidence, and the old evidence remains bound to e602f380.",
+      "path": ".codex/worker-checkpoints/ASTRA-PROTECTED-VALIDATION-20260916.json",
+      "sha256": "6C29974E35B3C77E6912E95A21D1383FD285A7C0B948DFD7991C6D6C0F0CD339",
+      "command_or_source": "runProtectedValidationSuite -> node build/tools/verify_project_hardening.mjs --critical; PRODUCTION_AGENT=agent; CI=1; exact HEAD 15d3215accd166bdd90a6ceee0d0ecd559f3bd69; no provider/network; lane stopped without re-pin or mutation.",
+      "observed_at": "2026-09-16T18:05:00Z"
+    },
+    {
+      "id": "astra-b1-diagnostic-20260916",
+      "claim": "Astra-authorized read-only diagnostic confirmed no retained current stdout/stderr, no exact failing test name, and no current failure artifact; only historical protected logs bound to older commits are available.",
+      "path": ".codex/worker-checkpoints/ASTRA-PROTECTED-VALIDATION-20260916.json",
+      "sha256": "6C29974E35B3C77E6912E95A21D1383FD285A7C0B948DFD7991C6D6C0F0CD339",
+      "command_or_source": "Astra order ASTRA-B1-DIAG-15d3215-01; response resp_0f1ad72d639255aa016aaad4d78e448193b38de7fb30b73a1; read-only Git-object/worktree inspection; no suite rerun, checkpoint edit, source, provider or network mutation.",
+      "observed_at": "2026-09-16T18:10:00Z"
+    },
+    {
+      "id": "astra-b1-repair-checkpoint-20260916",
+      "claim": "Astra-authorized repair completed at exact HEAD: runProtectedValidationSuite now retains independent stdout/stderr to 16384 bytes with truncation metadata while preserving child semantics; synthetic regression failed before and passed after.",
+      "path": ".codex/worker-checkpoints/ASTRA-B1-REPAIR-15d3215-02.json",
+      "sha256": "D6E62B08A063AF20F86BA113EF296C5E78F4B5B836AAF7734A19AE55D4E86BEE",
+      "command_or_source": "ASTRA-B1-REPAIR-15d3215-02; source SHA 3C5625A107A70D4935800C6FCF4F18C56DAD2CC185952EAF96E968E7FBCFB1E8; test SHA 1EB4462A976EE7F1CED9CBC1D2FD108DC7627981EC0CEA6EE8623C77697FECAF; no real validator/provider/network/EP002/gate action.",
+      "observed_at": "2026-09-16T17:50:12.7237162Z"
+    },
+    {
+      "id": "astra-b1-repair-review-20260916",
+      "claim": "Read-only Astra review confirmed exact source/tree binding, one authoritative runner definition, bounded stream capture and unchanged validator semantics; thousands of pre-existing untracked paths require an isolated clean worktree for the next run.",
+      "path": ".codex/worker-checkpoints/ASTRA-B1-REPAIR-15d3215-02.json",
+      "sha256": "D6E62B08A063AF20F86BA113EF296C5E78F4B5B836AAF7734A19AE55D4E86BEE",
+      "command_or_source": "ASTRA-B1-REPAIR-15d3215-03; response resp_030b43ffac52bcef016aaad75794848190bf6f0d49d442ad0; read-only identity/hash/diff/content review; no test/validator/provider/network/dependency/gate action.",
+      "observed_at": "2026-09-16T18:22:00Z"
+    },
+    {
+      "id": "astra-b1-repair-packaging-20260916",
+      "claim": "Read-only packaging verified exact repair/checkpoint hashes and a complete bounded source diff; the reviewed test and checkpoint are untracked and the canonical checkout has pre-existing dirt, so no validation was run.",
+      "path": ".codex/worker-checkpoints/ASTRA-B1-REPAIR-15d3215-02.json",
+      "sha256": "D6E62B08A063AF20F86BA113EF296C5E78F4B5B836AAF7734A19AE55D4E86BEE",
+      "command_or_source": "ASTRA-B1-REPAIR-15d3215-04; response resp_0bc92c9496cd0f3b016aaad81166288190b4b247f70f85c9ed; source SHA 3C5625A107A70D4935800C6FCF4F18C56DAD2CC185952EAF96E968E7FBCFB1E8; test SHA 1EB4462A976EE7F1CED9CBC1D2FD108DC7627981EC0CEA6EE8623C77697FECAF; diff ff00d271624a25fd5ea04985a27be5a160c38b27; no execution or mutation.",
+      "observed_at": "2026-09-16T18:30:00Z"
+    },
+    {
+      "id": "astra-transport-reconciliation-20260916",
+      "claim": "A subsequent Astra consultation could not be confirmed: Agent.Space returned HTTP 422 reconciliation_required and instructed the client not to resubmit the same payload. No architecture order or execution authorization was inferred.",
+      "path": "https://api.agent.space/v1/responses",
+      "sha256": null,
+      "command_or_source": "POST model=gpt-6-astra; request ID e66f6610-0eab-46d3-ac77-27a4a70eb36f; error code reconciliation_required; payload not resubmitted; source/gate/EP002/provider/network state unchanged.",
+      "observed_at": "2026-09-16T18:39:00Z"
+    },
+    {
+      "id": "astra-transport-status-20260916",
+      "claim": "A materially new Astra transport-status query confirmed that the prior request outcome remains indeterminate and that no new architecture request should be issued before external Request-history reconciliation.",
+      "path": "https://api.agent.space/v1/responses",
+      "sha256": null,
+      "command_or_source": "POST model=gpt-6-astra; response ID resp_0673fff8e8afd3d2016aaad9ef65f48190b2421074e2b80955; no project files required or changed; no prior payload resubmission.",
+      "observed_at": "2026-09-16T18:50:00Z"
+    },
+    {
+      "id": "astra-request-history-ui-unavailable-20260916",
+      "claim": "Read-only Agent.Space UI inspection remains at the sign-in page; no authenticated Request history is available to reconcile request e66f6610-0eab-46d3-ac77-27a4a70eb36f.",
+      "path": "https://agent.space/app",
+      "sha256": null,
+      "command_or_source": "Browser tab state observed 2026-09-16; no credentials, OTP, key or account settings entered or changed; project and provider state unchanged.",
+      "observed_at": "2026-09-16T19:06:00Z"
+    },
+    {
+      "id": "astra-fresh-build-restart-20260916",
+      "claim": "Astra response resp_05893ac16360bfae016aaaece0de3c819095b941dc6bcfacf8 completed at xhigh and authorized isolated preparation plus conditional exact-head critical validation at HEAD 15d3215accd166bdd90a6ceee0d0ecd559f3bd69, with two read-only parallel lanes and a 30-minute cap.",
+      "path": "https://api.agent.space/v1/responses",
+      "sha256": null,
+      "command_or_source": "POST model=gpt-6-astra reasoning.effort=xhigh; response ID resp_05893ac16360bfae016aaaece0de3c819095b941dc6bcfacf8; request ID 1edadc09-f2c2-4bb7-a69c-f7bc6c88f077; status=completed; reasoning_tokens=2924; output_tokens=3936; old request e66f6610-0eab-46d3-ac77-27a4a70eb36f was not resubmitted; no source/gate/EP002/provider mutation.",
+      "observed_at": "2026-09-16T19:26:00Z"
+    },
+    {
+      "id": "astra-fresh-cv01-preparation-20260916",
+      "claim": "Fresh detached worktree preparation completed at exact HEAD 15d3215accd166bdd90a6ceee0d0ecd559f3bd69; root is clean, but the runner-output repair source and regression are absent from committed HEAD, so Astra's conditional critical validation prerequisite is not met.",
+      "path": "C:/Users/munya/Desktop/TQP hyper/astra-b1-cv01-15d3215",
+      "sha256": null,
+      "command_or_source": "git worktree add --detach outside canonical checkout; git rev-parse HEAD=15d3215accd166bdd90a6ceee0d0ecd559f3bd69; git status --porcelain empty; HEAD:build/tools/protected_runner_output.test.mjs absent; HEAD source lacks PROTECTED_VALIDATION_OUTPUT_LIMIT_BYTES; canonical checkout dirtyCount=838; no tests/provider/network/gate/state mutation.",
+      "observed_at": "2026-09-16T19:28:00Z"
+    },
+    {
+      "id": "astra-fresh-cv01-a-20260916",
+      "claim": "Lane A completed read-only exact-head inspection and identified the canonical critical command, offline prerequisites, and egress/state-write constraints.",
+      "path": ".codex/worker-checkpoints/B1-FRESH-CV01-A.json",
+      "sha256": "7DCF7C9617642DA0282526640AEF1E0F14B95F8BC07F251846D2F94BE0493DE0",
+      "command_or_source": "Astra order B1-FRESH-15d3215-CV01; local Luna-xhigh lane A; no execution or edits.",
+      "observed_at": "2026-09-16T19:29:00Z"
+    },
+    {
+      "id": "astra-fresh-cv01-b-20260916",
+      "claim": "Lane B completed read-only exact-head inspection and confirmed the runner-output repair/regression are working-tree-only and absent from committed HEAD; protected evidence remains bound to old gate pin e602f380aa8697bf943655c91c6fd66c3c6e32dd.",
+      "path": ".codex/worker-checkpoints/B1-FRESH-CV01-B.json",
+      "sha256": "B80EE0E8AD0BA79BB897EB00297541F4501EEAA34032F26DEA78023E87451261",
+      "command_or_source": "Astra order B1-FRESH-15d3215-CV01; local Luna-xhigh lane B; no execution or edits.",
+      "observed_at": "2026-09-16T19:29:00Z"
+    },
+    {
+      "id": "astra-output-headroom-policy-20260916",
+      "claim": "Astra response resp_0994a1403f207893016aaaee961fc48194963b642c2d5 completed at xhigh and issued the versioned output-headroom admission policy for every model route.",
+      "path": "https://api.agent.space/v1/responses",
+      "sha256": null,
+      "command_or_source": "POST model=gpt-6-astra reasoning.effort=xhigh; response ID resp_0994a1403f207893016aaaee961fc48194963b642c2d5ecfb5; status=completed; reasoning_tokens=2070; output_tokens=2612; policy-only response; no files/provider/media/EP002/gate/validation mutation.",
+      "observed_at": "2026-09-16T19:31:00Z"
+    },
+    {
+      "id": "astra-output-budget-implementation-order-20260916",
+      "claim": "Astra response resp_066f39da22584fde016aaaaf2a24bec8194b2f761b84ae360be completed and authorized a bounded source/test-only output-budget integrity repair across the named adapter routes.",
+      "path": "https://api.agent.space/v1/responses",
+      "sha256": null,
+      "command_or_source": "POST model=gpt-6-astra reasoning.effort=high; response ID resp_066f39da22584fde016aaaaf2a24bec8194b2f761b84ae360be; status=completed; decisionId=ASTRA-B1-15d3215-OUTPUT-INTEGRITY; input_tokens=201; output_tokens=1787; reasoning_tokens=1034; no source/provider/media/EP002/gate/validation mutation.",
+      "observed_at": "2026-09-16T20:02:00Z"
+    },
+    {
+      "id": "astra-request-history-reconciliation-20260918",
+      "claim": "Authenticated Agent.Space Request History contains request e66f6610-0eab-46d3-ac77-27a4a70eb36f for gpt-6-astra, but the record remains Result pending with invocation.usage_unavailable, zero recorded input/output and an unconfirmed charge after refresh.",
+      "path": ".codex/worker-checkpoints/ASTRA-REQUEST-HISTORY-RECONCILIATION-20260918.json",
+      "sha256": "5839E5C64AF5DE165CD8F8340137574DC9DA76CD927FDC138DBABE0E5DD0800F",
+      "command_or_source": "Authenticated Agent.Space Request History UI; filtered Result pending; exact request ID opened and matched; refresh performed; no new provider request, resubmission, source/gate/EP002/production mutation.",
+      "observed_at": "2026-09-18T15:32:16.9568677Z"
     }
   ],
   "checkpoints": [
@@ -1412,8 +3256,65 @@
     }
   ],
   "next_action": {
-    "work_order_id": "ASTRA-B1-SYMLINK-PERMISSION-20260916",
-    "action": "Run the pinned Lane N symlink regression unchanged against the pinned Lane M candidate on a Windows runner that permits real file-symlink creation; require successful in-root and outside-target assertions and return the exact transcript.",
-    "success_check": "Actual file-symlink creation succeeds and the rooted-reader accepts the in-root target while refusing the outside-root target; exact runner capability, HEAD/tree and test evidence are recorded, with no automatic promotion or canonical/EP002 mutation."
-  }
+    "work_order_id": "W24-A+W33-ARCH",
+    "action": "Active: W24-A (treatment fixes), W33-ARCH (archives). Next: integrate both after director pixel/regression review, then dispatch W32-R1.",
+    "authority": "opus-fallback director",
+    "exact_head": "da95b758916a3e57777dbe89d7dd2d4fe881174d",
+    "forbidden_actions": [
+      "EP002 state mutation",
+      "production launch",
+      "provider/network egress",
+      "deployment",
+      "gate re-pin",
+      "git commit by workers"
+    ]
+  },
+  "c0_reconciliation": {
+    "orderId": "C0",
+    "status": "reconciled-and-authorized",
+    "staleCheckpoint": {
+      "orderId": "ASTRA-B1-RECON-DISCOVERY-03",
+      "checkpointHead": "e602f380aa8697bf943655c91c6fd66c3c6e32dd",
+      "checkpointObservedAt": "2026-09-16T11:08:25.383+02:00",
+      "classification": "historical-stale",
+      "provenancePreserved": true
+    },
+    "liveIdentity": {
+      "root": "C:/Users/munya/Desktop/TQP hyper/Wassup Doc",
+      "branch": "codex/astra",
+      "head": "e895fd5f551b0e07cc92b6d7897843780f8dd8bc",
+      "packetHead": "e895fd5f551b0e07cc92b6d7897843780f8dd8bc",
+      "dirty": true
+    },
+    "ep002Preimage": {
+      "status": "verified-unchanged-before-C0",
+      "delegationSha256": "13DCD2304284FFC3057DFA497DDF482C4D210C31C98C9626E09E4F0E0A6405AB",
+      "artifactManifestSha256": "2d59d725cbadd3d2fd579c3d72436df3ebfec24f4fc05f1f7488da5d80d7f13c",
+      "artifactFileCount": 99,
+      "scope": [
+        "build/runtime/build_delegation.json",
+        "production/reservations/EP002",
+        "production/jobs/phase35-canary-20260809-225535"
+      ]
+    },
+    "nextAction": "Execute only the bounded C0 control-plane writer order; preserve EP002 and stale checkpoint as historical evidence."
+  },
+  "authority_mode": {
+    "mode": "opus-fallback",
+    "authority": "claude-opus-5-5 (Claude Code subscription)",
+    "record": ".codex/overhaul-prep/OPUS_FALLBACK_ELIGIBILITY_20260923T104814Z_d497e7a.json",
+    "user_authorized": "2026-09-23: user made Opus director, approved local commits to codex/astra, dropped per-step decision files; Luna xhigh via local Codex CLI/codex-router executes work orders",
+    "amendments": [
+      {
+        "record": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260924_da95b75.json",
+        "sha256": "277e1b992237977af83e8a1f5d8d5daae715fe3d69c27d22ff097d08591a016d",
+        "exact_head": "da95b758916a3e57777dbe89d7dd2d4fe881174d",
+        "grants": [
+          "provider-network-egress (W33-ARCH, W32-R1)",
+          "fixture-episode-run (W32-R1)"
+        ]
+      }
+    ]
+  },
+  "roadmap": "plan/ROADMAP_BUILD1_OPUS.md"
 }

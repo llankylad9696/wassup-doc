@@ -3,7 +3,7 @@
 Director: Claude Opus 5.5 (Build-1 architect, opus-fallback). Worker: you (Codex, gpt-6-luna xhigh). Repo: C:\Users\munya\Desktop\TQP hyper\Wassup Doc, branch codex/astra. Today is 2026-09-24.
 
 ## Authorization
-Authorized (work_orders id "W33-ARCH"). HEAD may advance while you work. Network: read-only GETs to the providers below for docs and live smoke, strictly within their published limits. Never solve, click, or evade a CAPTCHA / Cloudflare / Akamai challenge (no browser automation, no fingerprint spoofing, no proxies, no cookie reuse); a challenge is a signal to back off. No git writes, no installs, no paid calls, no real-episode state.
+Authorized (work_orders id "W33-ARCH" in .codex/control-packet.json, exact_head da95b75; user authority amendment .codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260924_da95b75.json grants read-only provider network egress for this order — the 2026-09-23 fallback record's egress prohibition is lifted only for it). Continuity satisfied — proceed; HEAD may advance while you work; do not edit the control packet. HEAD may advance while you work. Network: read-only GETs to the providers below for docs and live smoke, strictly within their published limits. Never solve, click, or evade a CAPTCHA / Cloudflare / Akamai challenge (no browser automation, no fingerprint spoofing, no proxies, no cookie reuse); a challenge is a signal to back off. No git writes, no installs, no paid calls, no real-episode state.
 Concurrent lane W24-A — do NOT edit: package.json/lock, gen.mjs, render files, build/treatments/*, treatment configs, hyperframes_binaries, treatment_registry.
 
 ## Evidence (director, 2026-09-24 18:10)
