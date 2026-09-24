@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "recordType": "build1.opus-authority-amendment",
+  "generatedAt": "2026-09-24T22:20:35.765Z",
+  "authorityMode": "opus-fallback",
+  "amends": ".codex/overhaul-prep/OPUS_FALLBACK_ELIGIBILITY_20260923T104814Z_d497e7a.json",
+  "binding": {
+    "repoRoot": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc",
+    "branch": "codex/astra",
+    "exactHead": "bcc376c1d9be1974833babb4291a5d6c1e02826c"
+  },
+  "userAuthorization": {
+    "source": "user-chat-claude-code-desktop",
+    "statement": "I authorize Video 1 production for Titanic Works: create the channel project with channel_init; a build delegation scoped to its Video 1 episode with protected-validation, protected-gate-repin, production-resume and production-recovery; read-only provider access for media sourcing within published limits; S27 frame review via Gemini; image generation via Agent.Space or Codex (gpt-image-2.5 / gpt-image-2 only); and AI33 spend up to 60,000 credits for voice, music and sound effects. No uploads, no git push. Write the records.",
+    "at": "2026-09-24T22:20:35.765Z",
+    "context": "user reported AI33 balance 6,332,040 credits"
+  },
+  "scope": {
+    "channel": "titanic-works",
+    "domainStrategy": "engineering-megaprojects",
+    "episode": "Video 1 (the channel project's first episode id)"
+  },
+  "grants": [
+    {
+      "capability": "channel-project-create",
+      "scope": "channel_init for titanic-works"
+    },
+    {
+      "capability": "build-delegation",
+      "scope": "scoped to the Video 1 episode: protected-validation, protected-gate-repin, production-resume, production-recovery"
+    },
+    {
+      "capability": "provider-network-egress",
+      "scope": "read-only media sourcing within published limits"
+    },
+    {
+      "capability": "media-review-transmission",
+      "scope": "S27 semantic frame review via Gemini for Video 1"
+    },
+    {
+      "capability": "image-generation",
+      "scope": "Agent.Space or Codex; models gpt-image-2.5 / gpt-image-2 only"
+    },
+    {
+      "capability": "paid-spend",
+      "scope": "AI33 up to 60,000 credits total for Video 1 voice, music and sound effects"
+    }
+  ],
+  "stillProhibited": [
+    "uploads/publishing",
+    "git push",
+    "spend beyond the cap",
+    "bypassing challenges",
+    "ep002-mutation"
+  ]
+}
