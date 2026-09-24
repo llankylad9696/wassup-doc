@@ -13,3 +13,9 @@ Rewrite the narration as draft_v3.md following director_notes_v2.md exactly: new
 
 ## Final message (<250 words)
 Word count / duration, how the hook reads (quote its first 3 sentences), claims used, SOT slots, open questions.
+
+## HARD RULE added by the user (2026-09-24) — numbers as words
+"for all numbers don't type out the numbers ever that is a hard rule type out the wording so it is always correct and can't be misread by TTS." The narration text must contain NO digits and NO symbols: write every number, amount, date/year, measurement, percentage, range and abbreviation as the words the narrator should say (e.g. "forty-eight million, eight hundred ninety thousand, nine hundred ninety-five dollars"; "seven hundred twenty-six point four feet"; "nineteen thirty-one"; "twenty twenty-seven to twenty twenty-eight"; "about thirty percent"; "one thousand thirty-eight point five feet"). Round for the ear where exactness is not the point, but never change a verified value. Claim tags [Cxx] and visual-intent lines are not spoken and may keep their IDs; on-screen stat text may keep numerals (put it in the visual intent line, e.g. "stat-callout: $48.9M"). In review_v3.md, add a check proving zero digits/symbols in spoken text (count them).
+
+## Pace update (director, 2026-09-24 23:55)
+The chosen voice (elevenlabs_csPujZH2YrfFvthjB8ed) was calibrated at **139.9 spoken words per minute** (research/channels/engineering-megaprojects/identity/narration.json). Use 139.9, not 143: target 2,800–2,900 spoken words (≈ 20:00–20:45). Count words AFTER writing numbers as words.

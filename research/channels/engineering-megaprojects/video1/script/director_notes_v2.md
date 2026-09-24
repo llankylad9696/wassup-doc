@@ -17,3 +17,5 @@ Verdict: factually disciplined, not publishable. It reads like an evidence memo.
 7. **Ending:** land the emotional thesis (a structure built to defeat a river now depends on a river that can't keep its promises), then the Video 2 tease as a question (verify Old River Control specifics before stating any).
 8. **SOT:** only if W46 verifies a genuinely PD recording with clear rights; otherwise none.
 9. **Titles:** the working title must deliver the promise: primary "How America Built Hoover Dam — And Why It's Running Out of Water" (vidIQ 98); give 4 alternates.
+
+10. **Numbers as words (user HARD RULE, 2026-09-24):** no digits or symbols in spoken narration — every number, year, amount, unit, percentage and range written out exactly as it should be spoken; numerals only in on-screen/visual-intent lines.

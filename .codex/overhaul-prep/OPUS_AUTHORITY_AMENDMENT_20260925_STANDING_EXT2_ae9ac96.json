@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "recordType": "build1.opus-authority-amendment",
+  "generatedAt": "2026-09-24T22:03:29.291Z",
+  "authorityMode": "opus-fallback",
+  "extends": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260924_STANDING_55ec168.json",
+  "binding": {
+    "repoRoot": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc",
+    "branch": "codex/astra",
+    "exactHead": "ae9ac96f0d2b7f0d92d1b4a322ecec5a13d79937"
+  },
+  "userAuthorization": {
+    "source": "user-chat-claude-code-desktop",
+    "statements": [
+      {
+        "text": "no what I am saying is that I want everything you need to be explicitly authorised from now on don't stop to ask me",
+        "at": "2026-09-24"
+      },
+      {
+        "text": "what competitors do visually not just the script but everything and then we improve on everything another place to get ideas and topics and things to improve on is competitors comments and our own once we have them",
+        "at": "2026-09-24T22:03:29.291Z"
+      }
+    ]
+  },
+  "grants": [
+    {
+      "capability": "provider-network-egress",
+      "scope": "read-only: YouTube metadata, public comments and low-resolution analysis downloads via the repo yt-dlp (never republished, deleted after analysis); within published rate limits; no cookies/login; never bypass challenges; no paid calls, no uploads",
+      "orders": [
+        "W49-VISCOMP",
+        "W50-COMMENTS"
+      ]
+    },
+    {
+      "capability": "lane-dispatch-and-integration",
+      "scope": "dispatch, review, local commits",
+      "orders": [
+        "W48-SPOKEN",
+        "W49-VISCOMP",
+        "W50-COMMENTS"
+      ]
+    }
+  ]
+}
