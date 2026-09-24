@@ -1,6 +1,6 @@
 # YouTube channel metadata draft
 
-Working channel name: **Works Atlas** (provisional pending a live name/handle check).
+Working channel name: **Titanic Works** (provisional pending a live name/handle check).
 
 ## Channel description
 
@@ -10,7 +10,7 @@ Working channel name: **Works Atlas** (provisional pending a live name/handle ch
 
 **Full description:**
 
-Works Atlas follows the systems behind the world’s biggest structures. We explain how dams, bridges, canals, tunnels and cities were built, how they work, and what happens when their limits arrive.
+Titanic Works follows the systems behind the world’s biggest structures. We explain how dams, bridges, canals, tunnels and cities were built, how they work, and what happens when their limits arrive.
 
 Each documentary uses source-identified archival footage, real maps, clear 3D cutaways and numbers checked against official records. We separate measured facts from estimates, show where the evidence comes from, and correct the record when better sources change the picture.
 
@@ -46,7 +46,7 @@ engineering, megaprojects, infrastructure, civil engineering, engineering docume
 ```text
 {One-sentence promise with the main subject and its engineering question.}
 
-In this Works Atlas documentary, we trace {construction / mechanism / failure} through {map, archive and verified records}. {One sentence that states the main scope limit or uncertainty, if needed.}
+In this Titanic Works documentary, we trace {construction / mechanism / failure} through {map, archive and verified records}. {One sentence that states the main scope limit or uncertainty, if needed.}
 
 CHAPTERS
 00:00 {Opening question}

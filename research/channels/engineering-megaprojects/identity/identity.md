@@ -87,3 +87,7 @@ Result: **PASS** — no schema errors; all selected style IDs and the `engineeri
 
 ## Director check (2026-09-24 22:55)
 YouTube handles: @worksatlas 404 (free), @theworksatlas 404 (free), @theworksledger 404 (free); @builtandbroken and @builtnbroken are taken (existing channels) — drop "Built & Broken". yt-dlp ytsearch "Works Atlas": no channel by that name (results are Atlas Copco / Boston Dynamics Atlas / unrelated). Provisional name: Works Atlas (@worksatlas), pending user confirmation.
+
+## Decision (user, 2026-09-24 23:05)
+The user rejected "Works Atlas" and asked for more creative, memorable options. Director second shortlist (handles verified free on YouTube 2026-09-24, name searched with yt-dlp ytsearch): Rebar & Ruin, The Great Pour, Hubris Works, Concrete Gods, Mortar & Might, Giants of Steel, Titanic Works.
+**Chosen: Titanic Works — handle @titanicworks** (youtube.com/@titanicworks returned 404 = free; no existing channel by that name). The other identity files use this name. Narration voice: the user supplies the AI33 voice id; it is never auto-selected.

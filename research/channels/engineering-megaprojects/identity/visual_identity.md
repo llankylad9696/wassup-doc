@@ -1,4 +1,4 @@
-# Visual identity brief — Works Atlas (working name)
+# Visual identity brief — Titanic Works (working name)
 
 ## Brand idea
 
@@ -34,7 +34,7 @@ A crisp circular emblem: an amber survey/locator point anchored to a simplified 
 
 ### Ready-to-use gpt-image-2.5 prompt — avatar
 
-> Create a square 1:1 vector-style channel avatar for a serious engineering documentary brand called “Works Atlas.” Build a bold, simple emblem from a topographic contour arc, a technically plausible concrete dam cross-section, and one small amber survey point. Use only deep navy #071A2B, pale blue-white #E7F2F5 and signal amber #F2A900. Strong silhouette, generous negative space, clean geometry, flat vector finish, centered and legible at tiny circular profile size. No letters, no words, no flags, no photorealism, no gradients, no decorative bolts or unreadable labels. Deliver as a clean centered square mark.
+> Create a square 1:1 vector-style channel avatar for a serious engineering documentary brand called “Titanic Works.” Build a bold, simple emblem from a topographic contour arc, a technically plausible concrete dam cross-section, and one small amber survey point. Use only deep navy #071A2B, pale blue-white #E7F2F5 and signal amber #F2A900. Strong silhouette, generous negative space, clean geometry, flat vector finish, centered and legible at tiny circular profile size. No letters, no words, no flags, no photorealism, no gradients, no decorative bolts or unreadable labels. Deliver as a clean centered square mark.
 
 ## Banner concept
 
@@ -42,7 +42,7 @@ A wide panorama built from three real-feeling layers: a dark global contour map,
 
 ### Ready-to-use gpt-image-2.5 prompt — banner
 
-> Create a wide 16:9 YouTube channel banner background for “Works Atlas,” an evidence-led engineering and megaproject documentary channel. Compose a restrained panoramic atlas of infrastructure: subtle real-world river-basin contours, a technically plausible dam and bridge silhouette at different depths, blueprint section lines, and a faint archival-film grain. Palette: deep navy #071A2B, paper blue-white #E7F2F5, muted blue-grey #6B8794, one signal amber route #F2A900. Keep the central horizontal safe area low-detail and mostly empty for a separately typeset logo and tagline. Distinct map, construction and mechanism cues; sophisticated, precise, documentary, not sci-fi. No text, no fake seals or documents, no flags, no dramatic disasters, no impossible structures, no glowing neon, no photorealistic synthetic people.
+> Create a wide 16:9 YouTube channel banner background for “Titanic Works,” an evidence-led engineering and megaproject documentary channel. Compose a restrained panoramic atlas of infrastructure: subtle real-world river-basin contours, a technically plausible dam and bridge silhouette at different depths, blueprint section lines, and a faint archival-film grain. Palette: deep navy #071A2B, paper blue-white #E7F2F5, muted blue-grey #6B8794, one signal amber route #F2A900. Keep the central horizontal safe area low-detail and mostly empty for a separately typeset logo and tagline. Distinct map, construction and mechanism cues; sophisticated, precise, documentary, not sci-fi. No text, no fake seals or documents, no flags, no dramatic disasters, no impossible structures, no glowing neon, no photorealistic synthetic people.
 
 ## Thumbnail system: three distinct W35 concepts
 

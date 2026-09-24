@@ -1,4 +1,4 @@
-# First 10 video slate — Works Atlas
+# First 10 video slate — Titanic Works
 
 Two 15–25-minute explainers per week. The order alternates archival construction, mechanism, city/cost and failure formats. Subject demand/competition figures are from the 2026-09-24 vidIQ snapshot in [keywords.md](../keywords.md); outlier and recent-upload checks are in [topics_video1.md](../topics_video1.md) and [competitors.md](../competitors.md). Recheck the current upload calendar and search results before scripting each title.
 
