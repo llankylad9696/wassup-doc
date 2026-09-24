@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "recordType": "build1.opus-authority-amendment",
+  "generatedAt": "2026-09-24T20:29:42.848Z",
+  "authorityMode": "opus-fallback",
+  "amends": ".codex/overhaul-prep/OPUS_FALLBACK_ELIGIBILITY_20260923T104814Z_d497e7a.json",
+  "binding": {
+    "repoRoot": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc",
+    "branch": "codex/astra",
+    "exactHead": "55ec1681cc7808d4072fd6c5fbaddf301b9576dc"
+  },
+  "userAuthorization": {
+    "source": "user-chat-claude-code-desktop",
+    "statement": "I authorize read-only network access for the channel-1 research lanes (W43-CHANNEL identity pack and W44-DOSSIER Hoover Dam research: official/primary sources, public archives, YouTube search/metadata for name and competitor checks) within published rate limits, no paid calls, no uploads, never bypass challenges. Write the record.",
+    "at": "2026-09-24T20:29:42.848Z"
+  },
+  "grants": [
+    {
+      "capability": "provider-network-egress",
+      "scope": "read-only: official/primary sources, public archives, YouTube search/metadata for name and competitor checks; within published rate limits; no paid calls; no uploads; never bypass challenges",
+      "orders": [
+        "W43-CHANNEL",
+        "W44-DOSSIER"
+      ]
+    }
+  ],
+  "stillProhibited": [
+    "paid-provider-spend",
+    "uploads",
+    "git push",
+    "ep002-mutation",
+    "bypassing challenges"
+  ]
+}

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-09-24T20:25:04.336Z",
-  "current_revision_sha": "96767c12a26b0dcc08363c461dafcec42e7ebc4f",
+  "updated_at": "2026-09-24T20:25:45.363Z",
+  "current_revision_sha": "55ec1681cc7808d4072fd6c5fbaddf301b9576dc",
   "continuity_contract_version": 2,
   "model": {
     "id": "gpt-6-astra",
@@ -1936,6 +1936,42 @@
       "order_file": "plan/orders/W42/W42-COMP.md",
       "report_file": "plan/orders/W42/W42-COMP.report.md",
       "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "exact_head": "55ec1681cc7808d4072fd6c5fbaddf301b9576dc",
+      "integration_owner": "claude-opus-5-5 director",
+      "id": "W43-CHANNEL",
+      "decision_id": "OPUS-W43-CHANNEL-IDENTITY",
+      "objective": "channel 1 identity pack + channel_profile draft",
+      "owner": "gpt-6-luna xhigh via codex (Fast)",
+      "status": "active",
+      "network": "read-only research per W43W44 + STANDING amendments",
+      "order_file": "plan/orders/W43/W43-CHANNEL.md",
+      "report_file": "plan/orders/W43/W43-CHANNEL.report.md"
+    },
+    {
+      "exact_head": "55ec1681cc7808d4072fd6c5fbaddf301b9576dc",
+      "integration_owner": "claude-opus-5-5 director",
+      "id": "W44-DOSSIER",
+      "decision_id": "OPUS-W44-VIDEO1-DOSSIER",
+      "objective": "Video 1 Hoover Dam + Lake Mead claim-traced research dossier",
+      "owner": "gpt-6-luna xhigh via codex (Fast)",
+      "status": "active",
+      "network": "read-only research per W43W44 + STANDING amendments",
+      "order_file": "plan/orders/W44/W44-DOSSIER.md",
+      "report_file": "plan/orders/W44/W44-DOSSIER.report.md"
+    },
+    {
+      "exact_head": "55ec1681cc7808d4072fd6c5fbaddf301b9576dc",
+      "integration_owner": "claude-opus-5-5 director",
+      "id": "W45-SCRIPT",
+      "decision_id": "OPUS-W45-VIDEO1-SCRIPT",
+      "objective": "Video 1 script draft + critique + v2 (Sol 6) for director editorial pass",
+      "owner": "gpt-6-sol via codex (standard tier)",
+      "status": "queued-after W44-DOSSIER, W42-COMP",
+      "network": "none",
+      "order_file": "plan/orders/W45/W45-SCRIPT.md",
+      "report_file": "plan/orders/W45/W45-SCRIPT.report.md"
     }
   ],
   "workers": [
@@ -3367,7 +3403,7 @@
     "work_order_id": "W37-ADAPT+W42-COMP",
     "action": "Active: W37-ADAPT (adaptive contract), W42-COMP (competitor analysis). Next: channel identity + Video 1 (Hoover Dam) research/script lanes; W38-CRAFT after W37.",
     "authority": "opus-fallback director",
-    "exact_head": "96767c12a26b0dcc08363c461dafcec42e7ebc4f",
+    "exact_head": "55ec1681cc7808d4072fd6c5fbaddf301b9576dc",
     "forbidden_actions": [
       "EP002 state mutation",
       "production launch",
@@ -3428,6 +3464,22 @@
         "exact_head": "6727e4e97fc336fa2987138d33b867f582c03ccf",
         "grants": [
           "provider-network-egress (W34-SOT)"
+        ]
+      },
+      {
+        "record": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260924_W43W44_55ec168.json",
+        "sha256": "6d125ec1a6fe59138cf0fd97fbd75f2e732caa6231e1aba009ac015b7488ab88",
+        "exact_head": "55ec1681cc7808d4072fd6c5fbaddf301b9576dc",
+        "grants": [
+          "provider-network-egress (W43-CHANNEL, W44-DOSSIER)"
+        ]
+      },
+      {
+        "record": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260924_STANDING_55ec168.json",
+        "sha256": "937467959e2997640937ebc87999add055b5d257e6ed4e8c124e24c6add313db",
+        "exact_head": "55ec1681cc7808d4072fd6c5fbaddf301b9576dc",
+        "grants": [
+          "standing research egress + lane dispatch for listed orders"
         ]
       }
     ]

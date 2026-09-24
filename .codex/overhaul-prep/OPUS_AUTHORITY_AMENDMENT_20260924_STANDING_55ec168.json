@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "recordType": "build1.opus-authority-amendment",
+  "generatedAt": "2026-09-24T20:30:39.059Z",
+  "authorityMode": "opus-fallback",
+  "amends": ".codex/overhaul-prep/OPUS_FALLBACK_ELIGIBILITY_20260923T104814Z_d497e7a.json",
+  "binding": {
+    "repoRoot": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc",
+    "branch": "codex/astra",
+    "exactHead": "55ec1681cc7808d4072fd6c5fbaddf301b9576dc"
+  },
+  "userAuthorization": {
+    "source": "user-chat-claude-code-desktop",
+    "statements": [
+      {
+        "text": "I authorize all access for everything you need overnight",
+        "at": "2026-09-24T20:30:39.059Z"
+      },
+      {
+        "text": "no what I am saying is that I want everything you need to be explicitly authorised from now on don't stop to ask me",
+        "at": "2026-09-24T20:30:39.059Z"
+      }
+    ]
+  },
+  "grants": [
+    {
+      "capability": "provider-network-egress",
+      "scope": "read-only research/provider egress (docs, canaries, archives, YouTube metadata/captions/short sections) within published rate limits; back off on 429/challenge; never bypass",
+      "orders": [
+        "W32-R1",
+        "W34-SOT",
+        "W37-ADAPT",
+        "W38-CRAFT",
+        "W39-SCRIPT",
+        "W40-SOURCEQA",
+        "W42-COMP",
+        "W43-CHANNEL",
+        "W44-DOSSIER",
+        "W45-SCRIPT"
+      ]
+    },
+    {
+      "capability": "lane-dispatch-and-integration",
+      "scope": "dispatch Codex lanes, review, commit locally, create the channel-1 project via channel_init",
+      "orders": [
+        "W32-R1",
+        "W34-SOT",
+        "W37-ADAPT",
+        "W38-CRAFT",
+        "W39-SCRIPT",
+        "W40-SOURCEQA",
+        "W42-COMP",
+        "W43-CHANNEL",
+        "W44-DOSSIER",
+        "W45-SCRIPT"
+      ]
+    }
+  ],
+  "stillRequiresPerActionUserConfirmation": [
+    "uploads/publishing to YouTube or any service",
+    "git push",
+    "paid/metered generation spend (voice, music, images)",
+    "deleting data outside the repo"
+  ],
+  "stillProhibited": [
+    "bypassing CAPTCHAs/bot challenges",
+    "ep002-mutation"
+  ]
+}
