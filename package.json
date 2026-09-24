@@ -14,6 +14,7 @@
     "ambience:generate": "node build/tools/stage_runner.mjs ambience-generation --next \"review and mix generated ambience beds\" -- node build/tools/generate_ambience_ai33.mjs",
     "script:retention": "node build/tools/stage_runner.mjs script-retention-advisory --evidence scripts/EP###/retention_advisory.json --next \"revise script from advisory notes\" -- node build/tools/script_retention_check.mjs",
     "retention:learn": "node build/tools/stage_runner.mjs retention-learning --next \"review the learned channel retention advisories\" -- node build/tools/retention_learn.mjs",
+    "comments:learn": "node build/tools/stage_runner.mjs comments-learning --next \"review the learned viewer comment advisories\" -- node build/tools/comments_learn.mjs",
     "package:thumbnails": "node build/tools/stage_runner.mjs thumbnail-packaging --evidence videos/EP###/thumbnails/package.json --next \"review thumbnail and title variants\" -- node build/tools/package_thumbnails.mjs",
     "media:setup": "node build/tools/stage_runner.mjs media-tools-setup --next \"run media enhancement on reviewed stills\" -- node build/tools/setup_media_tools.mjs",
     "media:enhance": "node build/tools/stage_runner.mjs media-enhance --next \"review the enhanced derivative before render\" -- node build/tools/media_enhance.mjs",

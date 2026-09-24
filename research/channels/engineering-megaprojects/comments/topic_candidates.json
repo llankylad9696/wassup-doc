@@ -1,0 +1,750 @@
+{
+  "schemaVersion": 1,
+  "source": "competitor-public-comments",
+  "generatedAt": "2026-09-25",
+  "corpus": {
+    "path": "research/channels/engineering-megaprojects/comments/comments_raw.jsonl",
+    "commentCount": 1345,
+    "videoCount": 24,
+    "rawSha256": "b6de303f038ea09d946360575e8e30cdcadfd10f5b5a9c80998673384a8a45cc",
+    "maxCommentsPerVideo": 100,
+    "sort": "top"
+  },
+  "interpretation": "Existing topics_video1 scores are retained unchanged. Comment counts are keyword hits in top-sorted comments, not standalone demand scores. Direct, named next-video requests were absent; discussion mentions and questions are reported separately.",
+  "explicitTopicRequests": [
+    {
+      "topic": "this project",
+      "count": 1,
+      "videoCount": 1,
+      "likeTotal": 5,
+      "videoIds": [
+        "ZgLG6Sx8-kw"
+      ],
+      "examples": [
+        {
+          "text": "Anyone else feel like they could watch 10 more videos about this project? It’s so captivating!",
+          "likes": 5,
+          "video_id": "ZgLG6Sx8-kw"
+        }
+      ]
+    }
+  ],
+  "existingCandidates": [
+    {
+      "rank": 1,
+      "id": "hoover-dam-lake-mead",
+      "working_title": "How America Built Hoover Dam - And Why It's Running Out of Water",
+      "format": "How [country] built X + Why [X] can't be fixed",
+      "scores": {
+        "demand": 10,
+        "competition_gap": 7,
+        "visual_availability": 10,
+        "story_strength": 9,
+        "evergreen": 8,
+        "risk": 9
+      },
+      "weighted_total": 8.95,
+      "commentEvidence": {
+        "directMentions": 2,
+        "videoCount": 2,
+        "likes": 1,
+        "explicitNamedRequests": 0,
+        "examples": [
+          {
+            "text": "Bring back the CCC. Put millions of unemployed, unskilled young men a chance to learn a trade. My father, uncle and grandfather worked CCC on the Lake Mead Dam and learned carpentry and masonry skills that served them well.",
+            "likes": 1,
+            "video_id": "hAWq04YmHiQ"
+          },
+          {
+            "text": "​ [mention removed]  There are different qualities of concrete and steel. The Hoover Dam is still there.",
+            "likes": 0,
+            "video_id": "5jDETzXYhpk"
+          }
+        ]
+      }
+    },
+    {
+      "rank": 2,
+      "id": "old-river-control-structure",
+      "working_title": "Why America Can't Let the Mississippi River Change Course",
+      "format": "Why [country] can't fix / How [country] tamed [river]",
+      "scores": {
+        "demand": 8,
+        "competition_gap": 5,
+        "visual_availability": 9,
+        "story_strength": 9,
+        "evergreen": 9,
+        "risk": 10
+      },
+      "weighted_total": 8.05,
+      "commentEvidence": {
+        "directMentions": 0,
+        "videoCount": 0,
+        "likes": 0,
+        "explicitNamedRequests": 0,
+        "examples": []
+      }
+    },
+    {
+      "rank": 3,
+      "id": "tacoma-narrows-bridge",
+      "working_title": "Why the Tacoma Narrows Bridge Really Collapsed (It Wasn't Resonance)",
+      "format": "The [bridge] that failed",
+      "scores": {
+        "demand": 8,
+        "competition_gap": 5,
+        "visual_availability": 9,
+        "story_strength": 8,
+        "evergreen": 10,
+        "risk": 10
+      },
+      "weighted_total": 8,
+      "commentEvidence": {
+        "directMentions": 0,
+        "videoCount": 0,
+        "likes": 0,
+        "explicitNamedRequests": 0,
+        "examples": []
+      }
+    },
+    {
+      "rank": 4,
+      "id": "johnstown-flood",
+      "format": "The dam that failed",
+      "scores": {
+        "demand": 8,
+        "competition_gap": 5,
+        "visual_availability": 8,
+        "story_strength": 10,
+        "evergreen": 10,
+        "risk": 7
+      },
+      "weighted_total": 7.8,
+      "commentEvidence": {
+        "directMentions": 0,
+        "videoCount": 0,
+        "likes": 0,
+        "explicitNamedRequests": 0,
+        "examples": []
+      }
+    },
+    {
+      "rank": 5,
+      "id": "panama-canal",
+      "format": "How America built",
+      "scores": {
+        "demand": 9,
+        "competition_gap": 3,
+        "visual_availability": 9,
+        "story_strength": 8,
+        "evergreen": 9,
+        "risk": 8
+      },
+      "weighted_total": 7.55,
+      "commentEvidence": {
+        "directMentions": 0,
+        "videoCount": 0,
+        "likes": 0,
+        "explicitNamedRequests": 0,
+        "examples": []
+      }
+    },
+    {
+      "rank": 6,
+      "id": "st-francis-dam",
+      "format": "The dam that failed",
+      "scores": {
+        "demand": 6,
+        "competition_gap": 6,
+        "visual_availability": 8,
+        "story_strength": 10,
+        "evergreen": 9,
+        "risk": 7
+      },
+      "weighted_total": 7.4,
+      "commentEvidence": {
+        "directMentions": 0,
+        "videoCount": 0,
+        "likes": 0,
+        "explicitNamedRequests": 0,
+        "examples": []
+      }
+    },
+    {
+      "rank": 7,
+      "id": "grand-coulee-dam",
+      "format": "How America built",
+      "scores": {
+        "demand": 5,
+        "competition_gap": 8,
+        "visual_availability": 10,
+        "story_strength": 6,
+        "evergreen": 8,
+        "risk": 8
+      },
+      "weighted_total": 7.35,
+      "commentEvidence": {
+        "directMentions": 0,
+        "videoCount": 0,
+        "likes": 0,
+        "explicitNamedRequests": 0,
+        "examples": []
+      }
+    },
+    {
+      "rank": 8,
+      "id": "teton-dam",
+      "format": "The dam that failed",
+      "scores": {
+        "demand": 8,
+        "competition_gap": 3,
+        "visual_availability": 9,
+        "story_strength": 9,
+        "evergreen": 7,
+        "risk": 8
+      },
+      "weighted_total": 7.25,
+      "commentEvidence": {
+        "directMentions": 0,
+        "videoCount": 0,
+        "likes": 0,
+        "explicitNamedRequests": 0,
+        "examples": []
+      }
+    },
+    {
+      "rank": 9,
+      "id": "interstate-highway-system",
+      "format": "How America built",
+      "scores": {
+        "demand": 6,
+        "competition_gap": 5,
+        "visual_availability": 9,
+        "story_strength": 6,
+        "evergreen": 9,
+        "risk": 8
+      },
+      "weighted_total": 6.9,
+      "commentEvidence": {
+        "directMentions": 0,
+        "videoCount": 0,
+        "likes": 0,
+        "explicitNamedRequests": 0,
+        "examples": []
+      }
+    },
+    {
+      "rank": 10,
+      "id": "new-orleans-levees",
+      "format": "Why [city] can't fix",
+      "scores": {
+        "demand": 7,
+        "competition_gap": 3,
+        "visual_availability": 9,
+        "story_strength": 9,
+        "evergreen": 8,
+        "risk": 6
+      },
+      "weighted_total": 6.9,
+      "commentEvidence": {
+        "directMentions": 0,
+        "videoCount": 0,
+        "likes": 0,
+        "explicitNamedRequests": 0,
+        "examples": []
+      }
+    },
+    {
+      "rank": 11,
+      "id": "los-angeles-aqueduct",
+      "format": "How [city] took a river",
+      "scores": {
+        "demand": 6,
+        "competition_gap": 3,
+        "visual_availability": 8,
+        "story_strength": 9,
+        "evergreen": 9,
+        "risk": 8
+      },
+      "weighted_total": 6.75,
+      "commentEvidence": {
+        "directMentions": 0,
+        "videoCount": 0,
+        "likes": 0,
+        "explicitNamedRequests": 0,
+        "examples": []
+      }
+    },
+    {
+      "rank": 12,
+      "id": "delta-works",
+      "format": "How [country] tamed floods",
+      "scores": {
+        "demand": 7,
+        "competition_gap": 3,
+        "visual_availability": 6,
+        "story_strength": 9,
+        "evergreen": 9,
+        "risk": 8
+      },
+      "weighted_total": 6.6,
+      "commentEvidence": {
+        "directMentions": 0,
+        "videoCount": 0,
+        "likes": 0,
+        "explicitNamedRequests": 0,
+        "examples": []
+      }
+    },
+    {
+      "rank": 13,
+      "id": "oroville-spillway",
+      "format": "The dam that almost failed",
+      "scores": {
+        "demand": 7,
+        "competition_gap": 3,
+        "visual_availability": 7,
+        "story_strength": 8,
+        "evergreen": 7,
+        "risk": 9
+      },
+      "weighted_total": 6.55,
+      "commentEvidence": {
+        "directMentions": 1,
+        "videoCount": 1,
+        "likes": 1,
+        "explicitNamedRequests": 0,
+        "examples": [
+          {
+            "text": "The problem is, (think about this,) Oroville Dam and this Dam were both earthen Dams built almost identically.",
+            "likes": 1,
+            "video_id": "PU4z-1l_Bu0"
+          }
+        ]
+      }
+    },
+    {
+      "rank": 14,
+      "id": "mackinac-bridge",
+      "format": "How America built",
+      "scores": {
+        "demand": 8,
+        "competition_gap": 3,
+        "visual_availability": 6,
+        "story_strength": 6,
+        "evergreen": 8,
+        "risk": 9
+      },
+      "weighted_total": 6.4,
+      "commentEvidence": {
+        "directMentions": 0,
+        "videoCount": 0,
+        "likes": 0,
+        "explicitNamedRequests": 0,
+        "examples": []
+      }
+    },
+    {
+      "rank": 15,
+      "id": "big-dig",
+      "format": "Why [city] can't fix / cost overrun",
+      "scores": {
+        "demand": 6,
+        "competition_gap": 6,
+        "visual_availability": 5,
+        "story_strength": 8,
+        "evergreen": 8,
+        "risk": 7
+      },
+      "weighted_total": 6.4,
+      "commentEvidence": {
+        "directMentions": 0,
+        "videoCount": 0,
+        "likes": 0,
+        "explicitNamedRequests": 0,
+        "examples": []
+      }
+    },
+    {
+      "rank": 16,
+      "id": "three-gorges-dam",
+      "format": "How [country] built",
+      "scores": {
+        "demand": 9,
+        "competition_gap": 2,
+        "visual_availability": 4,
+        "story_strength": 8,
+        "evergreen": 8,
+        "risk": 6
+      },
+      "weighted_total": 6.05,
+      "commentEvidence": {
+        "directMentions": 23,
+        "videoCount": 3,
+        "likes": 80,
+        "explicitNamedRequests": 0,
+        "examples": [
+          {
+            "text": "If there is a war with China, im sure three gorges would be number 1 target.",
+            "likes": 23,
+            "video_id": "hfRtmYqdLjM"
+          },
+          {
+            "text": "China knows if it invades Taiwan, one bunker buster towards the Three Gorges Dam will destroy thier economy.",
+            "likes": 16,
+            "video_id": "hfRtmYqdLjM"
+          }
+        ]
+      }
+    },
+    {
+      "rank": 17,
+      "id": "chesapeake-bay-bridge-tunnel",
+      "format": "How America built",
+      "scores": {
+        "demand": 5,
+        "competition_gap": 4,
+        "visual_availability": 6,
+        "story_strength": 6,
+        "evergreen": 8,
+        "risk": 9
+      },
+      "weighted_total": 5.85,
+      "commentEvidence": {
+        "directMentions": 0,
+        "videoCount": 0,
+        "likes": 0,
+        "explicitNamedRequests": 0,
+        "examples": []
+      }
+    },
+    {
+      "rank": 18,
+      "id": "kansai-airport",
+      "format": "Why [X] can't fix",
+      "scores": {
+        "demand": 6,
+        "competition_gap": 3,
+        "visual_availability": 3,
+        "story_strength": 7,
+        "evergreen": 8,
+        "risk": 10
+      },
+      "weighted_total": 5.55,
+      "commentEvidence": {
+        "directMentions": 0,
+        "videoCount": 0,
+        "likes": 0,
+        "explicitNamedRequests": 0,
+        "examples": []
+      }
+    },
+    {
+      "rank": 19,
+      "id": "venice-mose",
+      "format": "Why [city] can't fix",
+      "scores": {
+        "demand": 6,
+        "competition_gap": 5,
+        "visual_availability": 3,
+        "story_strength": 7,
+        "evergreen": 7,
+        "risk": 6
+      },
+      "weighted_total": 5.45,
+      "commentEvidence": {
+        "directMentions": 0,
+        "videoCount": 0,
+        "likes": 0,
+        "explicitNamedRequests": 0,
+        "examples": []
+      }
+    },
+    {
+      "rank": 20,
+      "id": "great-man-made-river",
+      "format": "How [country] tamed deserts",
+      "scores": {
+        "demand": 5,
+        "competition_gap": 4,
+        "visual_availability": 3,
+        "story_strength": 8,
+        "evergreen": 7,
+        "risk": 5
+      },
+      "weighted_total": 5.05,
+      "commentEvidence": {
+        "directMentions": 2,
+        "videoCount": 1,
+        "likes": 17,
+        "explicitNamedRequests": 0,
+        "examples": [
+          {
+            "text": "Calling it a “river under the Sahara” sounds almost unbelievable, but the Great Man-Made River is one of the most extraordinary water-engineering projects ever attempted. Instead of flowing naturally like a conventional river, enormous pipe",
+            "likes": 14,
+            "video_id": "GcSVAyAbjPA"
+          },
+          {
+            "text": "The prject wass known as\"the great man made river.the sourcewas an aquifer at bin geshir.the civil contrsctors involvedwere.deawoo of korea,mannesmanndemag of germany..thegermans transported hugeconcrete pipes.the koreons fabricatedthe pipe",
+            "likes": 3,
+            "video_id": "GcSVAyAbjPA"
+          }
+        ]
+      }
+    }
+  ],
+  "commentDerivedTopics": [
+    {
+      "id": "nature-based-watershed-repair",
+      "title": "Beavers as ecosystem engineers and nature-based watershed repair",
+      "existingCandidateId": null,
+      "scores": null,
+      "weighted_total": null,
+      "commentCount": 59,
+      "videoCount": 4,
+      "likeTotal": 1306,
+      "explicitVideoRequestCount": 0,
+      "interpretation": "Beaver reintroduction, watershed repair, and engineered check dams are discussed as alternatives or complements.",
+      "examples": [
+        {
+          "text": "Hunting the beavers is really what caused this all across the world!! Nowadays people will kill beavers just because they build dams, which is insane, beavers are the dam builders which are the primary thing that's good for the soil and the",
+          "likes": 315,
+          "video_id": "h3OG5VgcxY0"
+        },
+        {
+          "text": "Several states have successfully reintroduced beavers instead of dumping tires or other waste to restore watersheds.  The costs are even lower.  No need for human intervention once the beavers have been released.",
+          "likes": 260,
+          "video_id": "h3OG5VgcxY0"
+        }
+      ]
+    },
+    {
+      "id": "three-gorges-discussion",
+      "title": "Three Gorges Dam: risk, operation, and human toll",
+      "existingCandidateId": "three-gorges-dam",
+      "scores": {
+        "demand": 9,
+        "competition_gap": 2,
+        "visual_availability": 4,
+        "story_strength": 8,
+        "evergreen": 8,
+        "risk": 6
+      },
+      "weighted_total": 6.05,
+      "commentCount": 23,
+      "videoCount": 3,
+      "likeTotal": 80,
+      "explicitVideoRequestCount": 0,
+      "interpretation": "Discussion-heavy signal from comments on a Three Gorges video; mentions are not independent topic requests.",
+      "examples": [
+        {
+          "text": "If there is a war with China, im sure three gorges would be number 1 target.",
+          "likes": 23,
+          "video_id": "hfRtmYqdLjM"
+        },
+        {
+          "text": "China knows if it invades Taiwan, one bunker buster towards the Three Gorges Dam will destroy thier economy.",
+          "likes": 16,
+          "video_id": "hfRtmYqdLjM"
+        }
+      ]
+    },
+    {
+      "id": "supertall-lifecycle",
+      "title": "Supertall buildings: wastewater, maintenance, and who bears the cost",
+      "existingCandidateId": null,
+      "scores": null,
+      "weighted_total": null,
+      "commentCount": 12,
+      "videoCount": 5,
+      "likeTotal": 559,
+      "explicitVideoRequestCount": 0,
+      "interpretation": "Viewers focus on service systems, ongoing cost, and whether the tower remains usable.",
+      "examples": [
+        {
+          "text": "Rent people can't afford. Apartments that can't be empty but that nobody can afford to buy. A maintenance rotation that never ends.... and it was people with university degrees who could not predict the outcome before they started to build ",
+          "likes": 316,
+          "video_id": "5jDETzXYhpk"
+        },
+        {
+          "text": "I was there 14 years ago and was absolutely amazed by the building. But this is completely new to me. I'm honestly astonished that the wastewater has to be removed by trucks. That's just unbelievable. A super-modern building like the Burj K",
+          "likes": 102,
+          "video_id": "5jDETzXYhpk"
+        }
+      ]
+    },
+    {
+      "id": "community-environment-cost",
+      "title": "Megaprojects and their environmental and local community costs",
+      "existingCandidateId": null,
+      "scores": null,
+      "weighted_total": null,
+      "commentCount": 9,
+      "videoCount": 6,
+      "likeTotal": 445,
+      "explicitVideoRequestCount": 0,
+      "interpretation": "Comments question ecological disruption and local business/community consequences.",
+      "examples": [
+        {
+          "text": "That tram project was single handedly responsible for the destruction of dozens of thriving small businesses. The entirety of Hunter St became a building site for years. The Comic Book Shop, an institution in that city was bankrupted. Cafes",
+          "likes": 427,
+          "video_id": "axlroFt8ISw"
+        },
+        {
+          "text": "[mention removed]  I was poised to make the same comment after seeing a film about how Scotland and Ireland have successfully reintroduced beavers to restore degrading wetlands. My only questions here are whether, in the subject Arizona des",
+          "likes": 7,
+          "video_id": "h3OG5VgcxY0"
+        }
+      ]
+    },
+    {
+      "id": "the-line-neom",
+      "title": "The Line / NEOM: scope cuts and megaproject risk",
+      "existingCandidateId": null,
+      "scores": null,
+      "weighted_total": null,
+      "commentCount": 5,
+      "videoCount": 2,
+      "likeTotal": 61,
+      "explicitVideoRequestCount": 0,
+      "interpretation": "Named as a comparison to other high-profile projects.",
+      "examples": [
+        {
+          "text": "Just like The Line in Saudi Arabia.  An insane fantasy that made no sense, but $66 Billion spent before they admitted it was nothing more than the terrible idea of people with more money than sense.  $66 Billion for nothing, except it gave ",
+          "likes": 45,
+          "video_id": "5jDETzXYhpk"
+        },
+        {
+          "text": "[mention removed]  FYI, since the Saudis decided to significantly downgrade the project, the name has been changed from \"The Line\" to \"The Dot\".\n\n# Thought for Today #\n\nI am an incorrigible punster.\nBe careful not to incorrige me!",
+          "likes": 7,
+          "video_id": "pzV1PyMKObA"
+        }
+      ]
+    },
+    {
+      "id": "great-man-made-river",
+      "title": "Great Man-Made River: current function and water system",
+      "existingCandidateId": "great-man-made-river",
+      "scores": {
+        "demand": 5,
+        "competition_gap": 4,
+        "visual_availability": 3,
+        "story_strength": 8,
+        "evergreen": 7,
+        "risk": 5
+      },
+      "weighted_total": 5.05,
+      "commentCount": 2,
+      "videoCount": 1,
+      "likeTotal": 17,
+      "explicitVideoRequestCount": 0,
+      "interpretation": "Named in comments on the river project; includes a question about current function.",
+      "examples": [
+        {
+          "text": "Calling it a “river under the Sahara” sounds almost unbelievable, but the Great Man-Made River is one of the most extraordinary water-engineering projects ever attempted. Instead of flowing naturally like a conventional river, enormous pipe",
+          "likes": 14,
+          "video_id": "GcSVAyAbjPA"
+        },
+        {
+          "text": "The prject wass known as\"the great man made river.the sourcewas an aquifer at bin geshir.the civil contrsctors involvedwere.deawoo of korea,mannesmanndemag of germany..thegermans transported hugeconcrete pipes.the koreons fabricatedthe pipe",
+          "likes": 3,
+          "video_id": "GcSVAyAbjPA"
+        }
+      ]
+    },
+    {
+      "id": "roman-concrete",
+      "title": "Roman concrete and the Pantheon",
+      "existingCandidateId": null,
+      "scores": null,
+      "weighted_total": null,
+      "commentCount": 2,
+      "videoCount": 1,
+      "likeTotal": 10,
+      "explicitVideoRequestCount": 0,
+      "interpretation": "Two tangential comparisons in one tower discussion.",
+      "examples": [
+        {
+          "text": "A century? So how do you explain Roman concrete structures like the Pantheon?",
+          "likes": 10,
+          "video_id": "5jDETzXYhpk"
+        },
+        {
+          "text": "​ [mention removed] unless it's Roman concrete which can last thousands of years😂",
+          "likes": 0,
+          "video_id": "5jDETzXYhpk"
+        }
+      ]
+    },
+    {
+      "id": "hoover-dam-lake-mead",
+      "title": "Hoover Dam and Lake Mead",
+      "existingCandidateId": "hoover-dam-lake-mead",
+      "scores": {
+        "demand": 10,
+        "competition_gap": 7,
+        "visual_availability": 10,
+        "story_strength": 9,
+        "evergreen": 8,
+        "risk": 9
+      },
+      "weighted_total": 8.95,
+      "commentCount": 2,
+      "videoCount": 2,
+      "likeTotal": 1,
+      "explicitVideoRequestCount": 0,
+      "interpretation": "Cross-reference mentions only; little comment volume in this sample.",
+      "examples": [
+        {
+          "text": "Bring back the CCC. Put millions of unemployed, unskilled young men a chance to learn a trade. My father, uncle and grandfather worked CCC on the Lake Mead Dam and learned carpentry and masonry skills that served them well.",
+          "likes": 1,
+          "video_id": "hAWq04YmHiQ"
+        },
+        {
+          "text": "​ [mention removed]  There are different qualities of concrete and steel. The Hoover Dam is still there.",
+          "likes": 0,
+          "video_id": "5jDETzXYhpk"
+        }
+      ]
+    },
+    {
+      "id": "oroville-dam",
+      "title": "Oroville Dam and earthen-dam comparison",
+      "existingCandidateId": "oroville-spillway",
+      "scores": {
+        "demand": 7,
+        "competition_gap": 3,
+        "visual_availability": 7,
+        "story_strength": 8,
+        "evergreen": 7,
+        "risk": 9
+      },
+      "weighted_total": 6.55,
+      "commentCount": 1,
+      "videoCount": 1,
+      "likeTotal": 1,
+      "explicitVideoRequestCount": 0,
+      "interpretation": "One comparison comment; weak signal.",
+      "examples": [
+        {
+          "text": "The problem is, (think about this,) Oroville Dam and this Dam were both earthen Dams built almost identically.",
+          "likes": 1,
+          "video_id": "PU4z-1l_Bu0"
+        }
+      ]
+    }
+  ],
+  "sourceRecommendation": {
+    "video1": "hoover-dam-lake-mead",
+    "backup1": "old-river-control-structure",
+    "backup2": "tacoma-narrows-bridge"
+  },
+  "scoreWeights": {
+    "demand": 0.25,
+    "competition_gap": 0.2,
+    "visual_availability": 0.2,
+    "story_strength": 0.15,
+    "evergreen": 0.1,
+    "risk": 0.1
+  }
+}

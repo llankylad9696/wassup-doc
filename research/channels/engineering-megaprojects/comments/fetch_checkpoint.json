@@ -1,0 +1,226 @@
+{
+  "schemaVersion": 1,
+  "workOrderId": "W50-COMMENTS",
+  "observedAt": "2026-09-24T22:52:58.671Z",
+  "sourceHead": "47b5e5815e64a1f05f26a317efbce2b5fa0d3e5b",
+  "branch": "codex/astra",
+  "provider": "repository-pinned yt-dlp 2026.06.09",
+  "status": "complete",
+  "commentSort": "top",
+  "maxCommentsPerVideo": 100,
+  "sampleCount": 25,
+  "fetched": [
+    {
+      "videoId": "UtGDFEXoyUM",
+      "competitor": "CONSTRUCT X",
+      "sampleType": "best-outlier",
+      "title": "How South Korea Built a $20 Billion Wall Across the Sea",
+      "channel": "CONSTRUCT X",
+      "commentCount": 100
+    },
+    {
+      "videoId": "gMpJRr5vaSk",
+      "competitor": "CONSTRUCT X",
+      "sampleType": "best-outlier",
+      "title": "How Africa is Building a $50 Billion Wall to Stop the Sahara",
+      "channel": "CONSTRUCT X",
+      "commentCount": 100
+    },
+    {
+      "videoId": "h3OG5VgcxY0",
+      "competitor": "Make Tech Future",
+      "sampleType": "best-outlier",
+      "title": "Engineers Buried Old Tires In This Desert River — What Happened To Water Was Unreal",
+      "channel": "Make Tech Future",
+      "commentCount": 100
+    },
+    {
+      "videoId": "hAWq04YmHiQ",
+      "competitor": "Make Tech Future",
+      "sampleType": "best-outlier",
+      "title": "How a Group of Young Men in 1933 Solved a Water Crisis in The Desert — And Nobody Knows About It",
+      "channel": "Make Tech Future",
+      "commentCount": 100
+    },
+    {
+      "videoId": "5jDETzXYhpk",
+      "competitor": "City Files",
+      "sampleType": "best-outlier",
+      "title": "Dubai Can't Fix the Burj Khalifa — And It Can't Tear It Down Either",
+      "channel": "City Files",
+      "commentCount": 100
+    },
+    {
+      "videoId": "pzV1PyMKObA",
+      "competitor": "Dubai Unfiltered",
+      "sampleType": "best-outlier",
+      "title": "Dubai Can't Fix the Burj Khalifa — And It Can't Tear It Down Either",
+      "channel": "Dubai Unfiltered",
+      "commentCount": 100
+    },
+    {
+      "videoId": "ZgLG6Sx8-kw",
+      "competitor": "Mega Engineering",
+      "sampleType": "best-outlier",
+      "title": "How Nepal Built a $140M Dam That Took 10 Years to Build—and 7 Months to Break",
+      "channel": "Mega Engineering",
+      "commentCount": 100
+    },
+    {
+      "videoId": "GcSVAyAbjPA",
+      "competitor": "Kiln Studio",
+      "sampleType": "best-outlier",
+      "title": "How Libya Built the 2,800 km River Under the Sahara Desert",
+      "channel": "Kiln Studio",
+      "commentCount": 100
+    },
+    {
+      "videoId": "PU4z-1l_Bu0",
+      "competitor": "Dennis Farley",
+      "sampleType": "best-outlier",
+      "title": "China Built a Dam That Killed 170,000 People, Then Hid It for 30 Years",
+      "channel": "Dennis Farley",
+      "commentCount": 100
+    },
+    {
+      "videoId": "hfRtmYqdLjM",
+      "competitor": "Dennis Farley",
+      "sampleType": "best-outlier",
+      "title": "Everyone's Watching the Wrong Three Gorges Dam Disaster...",
+      "channel": "Dennis Farley",
+      "commentCount": 91
+    },
+    {
+      "videoId": "7bU_16DuBq8",
+      "competitor": "CONSTRUCT X",
+      "sampleType": "recent-representative",
+      "title": "How Holland Built the Impossible $400 Million Machine Every Chip on Earth Needs",
+      "channel": "CONSTRUCT X",
+      "commentCount": 1
+    },
+    {
+      "videoId": "QJsJimePKuQ",
+      "competitor": "Make Tech Future",
+      "sampleType": "recent-representative",
+      "title": "US Desert Stream Was Dry for 100 Years — Then 40,000 Piles of Rock Brought the Water Back",
+      "channel": "Make Tech Future",
+      "commentCount": 10
+    },
+    {
+      "videoId": "X_KV1j2eUU8",
+      "competitor": "City Files",
+      "sampleType": "recent-representative",
+      "title": "Behind the Collapse of the Burj Al Arab — Why Dubai Built It on Ground That",
+      "channel": "City Files",
+      "commentCount": 8
+    },
+    {
+      "videoId": "4a0FpuTrj-g",
+      "competitor": "Mega Engineering",
+      "sampleType": "recent-representative",
+      "title": "How Greece Is Building the $1.2 Billion Tunnel Nobody Noticed Was Going Wrong",
+      "channel": "Mega Engineering",
+      "commentCount": 54
+    },
+    {
+      "videoId": "axlroFt8ISw",
+      "competitor": "Streets & Scars",
+      "sampleType": "recent-representative",
+      "title": "Australia's stupidest tram",
+      "channel": "Streets and Scars of City Past",
+      "commentCount": 100
+    },
+    {
+      "videoId": "Zbf-fP6C0BE",
+      "competitor": "Kiln Studio",
+      "sampleType": "recent-representative",
+      "title": "Mexico City Is Sinking Into The Lake It Was Built | 4K Documentary",
+      "channel": "Kiln Studio",
+      "commentCount": 2
+    },
+    {
+      "videoId": "HvldzRxnp_o",
+      "competitor": "Dennis Farley",
+      "sampleType": "recent-representative",
+      "title": "China Built Schools That Collapsed on 5,000 Students, Then It Buried the Truth",
+      "channel": "Dennis Farley",
+      "commentCount": 6
+    },
+    {
+      "videoId": "589lD8a6L9M",
+      "competitor": "Dubai Unfiltered",
+      "sampleType": "recent-representative",
+      "title": "No Rock to Hold Onto   Why the Burj Khalifa Is Doomed to Collapse",
+      "channel": "Dubai Unfiltered",
+      "commentCount": 4
+    },
+    {
+      "videoId": "KzWSGCNragY",
+      "competitor": "Fault Line",
+      "sampleType": "recent-representative",
+      "title": "The Burj Al Arab Is IMPOSSIBLE to Fix. And IMPOSSIBLE to Tear Down. Here's Why",
+      "channel": "Fault Line",
+      "commentCount": 7
+    },
+    {
+      "videoId": "usDzjpE99yE",
+      "competitor": "OverBuilt",
+      "sampleType": "recent-representative",
+      "title": "It's Confirmed! The Billion Dollar Dam That Won't Stop Dissolving. Here's Why! |  Mosul Dam |",
+      "channel": "OverBuilt",
+      "commentCount": 100
+    },
+    {
+      "videoId": "GcmsAIxLFxA",
+      "competitor": "Simon Uncovered",
+      "sampleType": "recent-representative",
+      "title": "The Vanderbilts' $500 Million Mansion Drained America's Richest Family — And Nobody Saw It Coming",
+      "channel": "Simon Uncovered",
+      "commentCount": 2
+    },
+    {
+      "videoId": "GgaGhqsBNPk",
+      "competitor": "Military Factory",
+      "sampleType": "recent-representative",
+      "title": "How Dubai Is Building the World’s Largest Airport – The $35B Mega Project (Full Process)",
+      "channel": "Military Factory",
+      "commentCount": 4
+    },
+    {
+      "videoId": "9Plk1J5ROek",
+      "competitor": "NextGen 2050",
+      "sampleType": "recent-representative",
+      "title": "Inside MSC World America – The $1 Billion Cruise Ship That's Redefining Luxury",
+      "channel": "NextGen 2050",
+      "commentCount": 0
+    },
+    {
+      "videoId": "7-NfYVeiTuE",
+      "competitor": "NextGen Manufacturing",
+      "sampleType": "recent-representative",
+      "title": "How Singapore is Building a $20B Port in the Sea That Breaks Every Record",
+      "channel": "NextGen Manufacturing",
+      "commentCount": 55
+    },
+    {
+      "videoId": "NCGID5k1h2A",
+      "competitor": "Bilal Speaks",
+      "sampleType": "recent-representative",
+      "title": "Australia Released 3 Million Fire Ants to Kill the World's Most Venomous Snake — But Then...",
+      "channel": "Bilal Speaks",
+      "commentCount": 1
+    }
+  ],
+  "unavailable": [],
+  "rawPath": "research/channels/engineering-megaprojects/comments/comments_raw.jsonl",
+  "rawRows": 1345,
+  "rawBytes": 266777,
+  "rawSha256": "b6de303f038ea09d946360575e8e30cdcadfd10f5b5a9c80998673384a8a45cc",
+  "maxBytes": 5242880,
+  "storedKeys": [
+    "text",
+    "likes",
+    "video_id"
+  ],
+  "authorFieldsStored": false
+}

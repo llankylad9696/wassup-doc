@@ -160,7 +160,7 @@ function videoFeatureEffects(events) {
   return Object.fromEntries([...groups.entries()].map(([feature, values]) => [feature, { meanEffectPp: round(values.reduce((sum, value) => sum + value, 0) / values.length), beatCount: values.length }]));
 }
 
-function combineProfile(channel, videos, feedbackPolicy) {
+function combineProfile(channel, videos, feedbackPolicy, existingProfile = null) {
   const features = new Map();
   for (const [videoId, video] of Object.entries(videos)) for (const [feature, observation] of Object.entries(video.featureEffects || {})) {
     if (!features.has(feature)) features.set(feature, []);
@@ -174,14 +174,78 @@ function combineProfile(channel, videos, feedbackPolicy) {
     const confidence = round(Math.min(1, rows.length / minimum) * sameSign * Math.min(1, Math.abs(mean) / 4));
     return [feature, { meanEffectPp: round(mean), sampleVideos: rows.length, sampleBeats: rows.reduce((sum, row) => sum + row.beatCount, 0), standardDeviationPp: round(Math.sqrt(variance)), confidence, eligible: rows.length >= minimum && Math.abs(mean) >= Number(feedbackPolicy.minimumAdvisoryEffectPp) && confidence >= Number(feedbackPolicy.minimumConfidence) }];
   }));
-  const advisories = Object.entries(effects).filter(([, row]) => row.eligible).map(([feature, row]) => {
+  const retentionAdvisories = Object.entries(effects).filter(([, row]) => row.eligible).map(([feature, row]) => {
     const magnitude = Math.abs(row.meanEffectPp).toFixed(1), sign = row.meanEffectPp < 0 ? "drop" : "rewatch lift";
     const suggestion = row.meanEffectPp < 0
       ? "consider a quicker payoff, clearer narration, or a more specific visual turn"
       : "consider preserving this beat pattern and testing a nearby variation";
     return { feature, effectPp: row.meanEffectPp, sampleVideos: row.sampleVideos, confidence: row.confidence, rankScore: round(Math.abs(row.meanEffectPp) * row.confidence), message: `This channel’s viewers show a ${sign} around ${feature} (${row.meanEffectPp > 0 ? "+" : "−"}${magnitude} pp across ${row.sampleVideos} videos); ${suggestion}.` };
   }).sort((a, b) => b.rankScore - a.rankScore || a.feature.localeCompare(b.feature));
-  return { schemaVersion: 1, channel, updatedAt: new Date().toISOString(), minimumVideos: minimum, videoCount: Object.keys(videos).length, featureEffects: effects, advisories, videos };
+  const commentAdvisories = Array.isArray(existingProfile?.commentAdvisories)
+    ? existingProfile.commentAdvisories
+    : (Array.isArray(existingProfile?.advisories) ? existingProfile.advisories.filter(row => row?.source === "youtube-comments") : []);
+  return {
+    schemaVersion: 1, channel, updatedAt: new Date().toISOString(), minimumVideos: minimum,
+    videoCount: Object.keys(videos).length, featureEffects: effects,
+    retentionAdvisories, commentAdvisories,
+    commentLearning: existingProfile?.commentLearning || null,
+    advisories: [...retentionAdvisories, ...commentAdvisories], videos,
+  };
+}
+
+/** Preserve W35 retention learnings while appending idempotent public-comment advisories. */
+export function appendCommentLearningProfile({ channel, existingProfile = null, learning, updatedAt = new Date().toISOString() } = {}) {
+  const channelName = slug(channel || existingProfile?.channel);
+  if (!channelName) throw new Error("comment learning requires a safe channel");
+  if (!learning || typeof learning !== "object" || !Array.isArray(learning.advisories)) throw new Error("comment learning requires advisories[]");
+  if (existingProfile?.schemaVersion && existingProfile.schemaVersion !== 1) throw new Error("learned profile schema must be version 1");
+  if (existingProfile?.channel && slug(existingProfile.channel) !== channelName) throw new Error("learned profile belongs to a different channel");
+
+  const retentionAdvisories = Array.isArray(existingProfile?.retentionAdvisories)
+    ? existingProfile.retentionAdvisories
+    : (Array.isArray(existingProfile?.advisories) ? existingProfile.advisories.filter(row => row?.source !== "youtube-comments") : []);
+  const byId = new Map();
+  for (const row of existingProfile?.commentAdvisories || []) if (row?.id) byId.set(String(row.id), row);
+  for (const row of learning.advisories) {
+    const id = String(row?.id || `youtube-comments:${row?.category || "feedback"}:${row?.pattern || row?.category || "general"}`);
+    const prior = byId.get(id);
+    byId.set(id, { ...prior, ...row, id, source: "youtube-comments", firstSeenAt: prior?.firstSeenAt || updatedAt, updatedAt });
+  }
+  const commentAdvisories = [...byId.values()].sort((a, b) => Number(b.rankScore || 0) - Number(a.rankScore || 0) || String(a.id).localeCompare(String(b.id)));
+  const oldLearning = existingProfile?.commentLearning || {};
+  const videoIds = [...new Set([...(oldLearning.videoIds || []), ...(learning.videoIds || [])])].sort();
+  const runs = Array.isArray(oldLearning.runs) ? [...oldLearning.runs] : [];
+  const run = {
+    updatedAt,
+    provider: learning.provider || "public-youtube-comments",
+    commentCount: Number(learning.commentCount || 0),
+    videoCount: Number(learning.videoCount || 0),
+    videoIds: [...new Set(learning.videoIds || [])].sort(),
+    corpusSha256: String(learning.corpusSha256 || ""),
+  };
+  if (!run.corpusSha256 || !runs.some(existing => existing.corpusSha256 === run.corpusSha256)) runs.push(run);
+  const commentLearning = {
+    schemaVersion: 1,
+    source: "public-youtube-comments",
+    provider: run.provider,
+    updatedAt,
+    commentCount: run.commentCount,
+    videoCount: videoIds.length,
+    videoIds,
+    categoryCounts: learning.categoryCounts || null,
+    corpusSha256: run.corpusSha256 || null,
+    runs: runs.slice(-100),
+  };
+  return {
+    ...existingProfile,
+    schemaVersion: 1,
+    channel: channelName,
+    updatedAt,
+    retentionAdvisories,
+    commentAdvisories,
+    commentLearning,
+    advisories: [...retentionAdvisories, ...commentAdvisories],
+  };
 }
 
 /** Map one published video's retention export onto beat features and update a channel profile. */
@@ -213,7 +277,7 @@ export function learnRetention({ retentionExport, transcript, storyboard, channe
     eventCount: mapped.events.length,
     featureEffects,
   };
-  const profile = combineProfile(channelName, videos, policy.feedback);
+  const profile = combineProfile(channelName, videos, policy.feedback, existingProfile);
   return {
     analysis: { schemaVersion: 1, channel: channelName, videoId, durationSec: mapped.durationSec, baselineSource: mapped.baselineSource, events: mapped.events, featureEffects, advisories: profile.advisories },
     profile,
