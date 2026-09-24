@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 2,
+  "provider": "openverse",
+  "fetchedAt": "2026-09-24T16:10:40.543Z",
+  "sources": [
+    {
+      "url": "https://api.openverse.org/",
+      "kind": "documentation",
+      "status": "blocked",
+      "error": "HTTP 200 bot challenge"
+    }
+  ]
+}

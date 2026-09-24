@@ -116,6 +116,22 @@ const dplaIiif = await searchDpla("Hoover Dam construction", {limit: 3, env, req
 assert.equal(dplaIiif.diagnostics.returnedDocs, 4);
 assert.equal(dplaIiif.diagnostics.fullResolutionResolved, 2);
 assert.equal(dplaIiif.candidates.find(candidate => candidate.providerId === "dpla-4").mediaResolutionSource, "iiif-manifest");
+const partnerDocs = [
+  {id: "partner-contentdm", object: "https://example.test/contentdm-thumb.jpg", isShownAt: "https://library.contentdm.example/digital/collection/photos/id/42", width: 2400, height: 1600, sourceResource: {type: "image", rights: ["http://rightsstatements.org/vocab/NoC-US/1.0/"]}},
+  {id: "partner-digital-commonwealth", object: "https://example.test/dc-thumb.jpg", isShownAt: "https://www.digitalcommonwealth.org/search/commonwealth:abc", provider: {name: "Digital Commonwealth"}, sourceResource: {type: "image", rights: ["http://rightsstatements.org/vocab/NoC-US/1.0/"]}},
+  {id: "partner-calisphere", object: "https://example.test/cali-thumb.jpg", isShownAt: "https://calisphere.org/item/abc/", provider: {name: "Calisphere"}, calisphere: {iiifManifest: {items: [{items: [{items: [{body: {id: "https://example.test/cali-service", width: 2200, height: 1400}}]}]}]}}, sourceResource: {type: "image", rights: ["http://rightsstatements.org/vocab/NoC-US/1.0/"]}},
+  {id: "partner-nara", object: "https://example.test/nara-thumb.jpg", isShownAt: "https://catalog.archives.gov/id/123", provider: {name: "National Archives"}, width: 2600, height: 1700, objectUrl: "https://catalog.archives.gov/media/nara-full.jpg", sourceResource: {type: "image", rights: ["http://rightsstatements.org/vocab/NoC-US/1.0/"]}},
+];
+const partnerResult = await searchDpla("partner resolution", {limit: 4, env, geometryTarget: {width: 1000, height: 800}, requestJson: async url => {
+  if (url.includes("/manifest")) return {items: [{items: [{items: [{body: {id: "https://example.test/dc-service", width: 2400, height: 1600}}]}]}]};
+  return {count: partnerDocs.length, start: 0, limit: 25, docs: partnerDocs};
+}});
+assert.equal(partnerResult.diagnostics.fullResolutionResolved, 4, "top DPLA partner resolvers must produce geometry-qualified files");
+assert.equal(partnerResult.diagnostics.resolutionByPartner["Digital Commonwealth"].resolved, 1);
+assert.equal(partnerResult.candidates.find(candidate => candidate.providerId === "partner-contentdm").mediaResolutionSource, "contentdm");
+assert.equal(partnerResult.candidates.find(candidate => candidate.providerId === "partner-digital-commonwealth").mediaResolutionSource, "digital-commonwealth-iiif");
+assert.equal(partnerResult.candidates.find(candidate => candidate.providerId === "partner-calisphere").mediaResolutionSource, "calisphere-iiif");
+assert.equal(partnerResult.candidates.find(candidate => candidate.providerId === "partner-nara").mediaResolutionSource, "nara-objectUrl");
 const ia = await searchInternetArchive("Hoover Dam construction", {limit: 1, mediaType: "video", requestJson: mockRequest});
 assert.equal(ia.candidates.length, 1);
 assert.equal(ia.candidates[0].mediaType, "video");

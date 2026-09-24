@@ -166,11 +166,15 @@ const probes={
 // preflight behaviour is unchanged -- deliberately not a flag or an env var, either of which would
 // be a way to turn the real gate off.
 const fixtureRun=isFixtureEpisode(EPISODE);
-const enabled=scoped
+const providerWatch=readJsonSafe(path.join(ROOT,"build","runtime","provider_watch","latest.json"));
+const watchDegraded=new Set(Array.isArray(providerWatch?.degraded)?providerWatch.degraded.map(String):[]);
+const configuredEnabled=scoped
   ? [providerScope.provider]
   : fixtureRun
   ? registry.providers.filter(p=>p.id===FIXTURE_PROVIDER_ID)
   : registry.providers.filter(p=>p.enabled===true&&p.required===true);
+const enabled=configuredEnabled.filter(provider=>!watchDegraded.has(String(provider.id)));
+for(const provider of configuredEnabled.filter(provider=>watchDegraded.has(String(provider.id)))) console.log(`DEGRADED ${provider.name||provider.id} provider-contract-watch; excluded from preflight until a fresh passing watch`);
 if(fixtureRun&&!scoped){
   if(!enabled.length)throw new Error(`fixture episode ${EPISODE} but provider ${FIXTURE_PROVIDER_ID} is not in the registry -- a fixture run has no provider to source from`);
   console.log(`FIXTURE EPISODE ${EPISODE}: probing ${FIXTURE_PROVIDER_ID} only; the real providers are not contacted because this run will not source from them.`);

@@ -235,7 +235,12 @@ const supervisorForActionRepair=read("build/tools/lib/autopilot_supervisor.mjs")
 assert(/action-source-repair/.test(supervisorForActionRepair)&&/reviewScope: \"action-only\"/.test(supervisorForActionRepair)&&/actionSourceRepairAttempts/.test(supervisorForActionRepair),"action-source recovery must return through a one-shot action-only S15 frontier");
 
 const generatedPolicy=JSON.parse(read("build/config/generated_image_profile.json")),registerGenerated=read("build/tools/register_generated_media.mjs"),reviewGenerated=read("build/tools/verify_generated_media.mjs"),storyboard=read("build/tools/storyboard.mjs"),layoutAudit=read("build/tools/audit_layout.mjs");
-assert.equal(generatedPolicy.routes["codex-in-house"]?.owner,"codex","Codex-connected image generation is not an approved route");
+assert.equal(generatedPolicy.routes["agent-space-api"]?.enabled,true,"Agent.Space must be the enabled image route");
+assert.deepEqual(generatedPolicy.routes["agent-space-api"]?.models,["gpt-image-2.5-flare","gpt-image-2"],"Agent.Space image fallback order drifted");
+assert.deepEqual(generatedPolicy.routeOrder,["agent-space-api","codex-in-house"],"approved image route order drifted");
+assert.equal(generatedPolicy.routes["codex-in-house"]?.enabled,true,"Codex subscription must be enabled as the image fallback route");
+assert.deepEqual(generatedPolicy.routes["codex-in-house"]?.models,["gpt-image-2"],"Codex image route must use gpt-image-2 only");
+for(const routeId of ["ai33-api","pollinations-api"]) { assert.equal(generatedPolicy.routes[routeId]?.enabled,false,`${routeId} must be disabled`); assert.equal(generatedPolicy.routes[routeId]?.automatic,false,`${routeId} automatic mode must be disabled`); assert.equal(generatedPolicy.routes[routeId]?.declaredRun,false,`${routeId} declared-run mode must be disabled`); assert.equal(generatedPolicy.routes[routeId]?.manual,false,`${routeId} manual mode must be disabled`); }
 assert(!Object.keys(generatedPolicy.routes).some(key=>/^openai/i.test(key))&&!Object.values(generatedPolicy.routes).some(route=>route.provider==="openai"),"ambiguous bare/direct OpenAI image API route reappeared");
 assert.equal(generatedPolicy.routes["ai33-api"]?.owner,"claude-or-codex");assert.equal(generatedPolicy.routes["pollinations-api"]?.owner,"claude-or-codex");
 assert.equal(generatedPolicy.minimumLandscapeWidth,1600);assert.equal(generatedPolicy.minimumLandscapeHeight,900);

@@ -461,6 +461,11 @@ export const GATE_FILES_AUTO = [
   "build/tools/channel_sync.mjs",
   "build/tools/channel_status.mjs",
   "build/tools/channel_init.mjs",
+  // W30-PROV: provider contract watch (docs/spec drift → classify, auto-apply allow-listed config
+  // fixes behind a passing canary, repair orders, degraded marking) and OmniRoute on-demand lifecycle.
+  "build/tools/provider_contract_watch.mjs",
+  "build/tools/lib/provider_contract_watch.mjs",
+  "build/tools/lib/omniroute_lifecycle.mjs",
   "build/tools/refresh_provider_limits.mjs",
   // Maintenance producer for per-key Gemini capability evidence. The client consumes only its
   // permanent credential-invalid classification; all other probe outcomes remain eligible.

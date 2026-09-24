@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 2,
+  "provider": "dpla",
+  "fetchedAt": "2026-09-24T16:10:40.543Z",
+  "sources": [
+    {
+      "url": "https://pro.dp.la/developers/api-codex",
+      "kind": "documentation",
+      "status": "blocked",
+      "error": "HTTP 403 bot challenge"
+    }
+  ]
+}

@@ -8,9 +8,10 @@
       "stampFile": "build/runtime/maintenance/skills.json"
     },
     "providerDocs": {
-      "maxAgeSeconds": 604800,
+      "maxAgeSeconds": 86400,
       "statusFile": "build/runtime/maintenance/provider_docs.json",
-      "sourceFile": "build/config/provider_docs_audit.json"
+      "sourceFile": "build/config/provider_docs_audit.json",
+      "watchReport": "build/runtime/provider_watch/latest.json"
     },
     "llmCapabilities": {
       "maxAgeSeconds": 604800,

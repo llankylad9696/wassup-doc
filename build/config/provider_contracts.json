@@ -14,7 +14,10 @@
         "https://www.wikidata.org/w/api.php?action=help&modules=wbgetentities"
       ],
       "auth": "none; descriptive User-Agent where configured",
-      "operations": ["wbsearchentities", "wbgetentities"],
+      "operations": [
+        "wbsearchentities",
+        "wbgetentities"
+      ],
       "responseShape": "search[] followed by entities{} claims.P625",
       "rightsPolicy": "Wikidata data is CC0; retain QID, source URL, label and disambiguation evidence"
     },
@@ -25,15 +28,24 @@
         "https://www.naturalearthdata.com/about/terms-of-use/"
       ],
       "auth": "none; acquisition-time official GitHub mirror",
-      "operations": ["land", "admin-0-countries", "admin-1-states-110m", "admin-1-states-50m"],
+      "operations": [
+        "land",
+        "admin-0-countries",
+        "admin-1-states-110m",
+        "admin-1-states-50m"
+      ],
       "responseShape": "GeoJSON FeatureCollection with feature properties ISO_A3 / iso_3166_2",
       "rightsPolicy": "Natural Earth public domain; retain mirror URL, source hash and attribution"
     },
     "protomaps": {
       "endpoint": "https://api.protomaps.com/tiles/v4/{z}/{x}/{y}.mvt",
-      "officialDocs": ["https://protomaps.com/docs/basemaps/"],
+      "officialDocs": [
+        "https://protomaps.com/docs/basemaps/"
+      ],
       "auth": "PROTOMAPS_API_KEY",
-      "operations": ["bounded PMTiles extract"],
+      "operations": [
+        "bounded PMTiles extract"
+      ],
       "responseShape": "MVT tile bytes assembled by map_tiles.mjs",
       "rightsPolicy": "OSM ODbL via Protomaps; preserve © OpenStreetMap contributors, Protomaps attribution"
     }
@@ -75,7 +87,13 @@
         "https://www.mediawiki.org/wiki/API:Imageinfo"
       ],
       "auth": "keyless public API read with descriptive User-Agent",
-      "mediaTypes": ["image", "video", "map", "document", "agency-public-domain"],
+      "mediaTypes": [
+        "image",
+        "video",
+        "map",
+        "document",
+        "agency-public-domain"
+      ],
       "responseShape": "query.search[] filtered by PD-USGov agency template, then query.pages[].imageinfo[]",
       "pagination": "continue.sroffset until bounded acquisition limit",
       "directMedia": "imageinfo.url; descriptionurl is the Commons file page",
@@ -212,9 +230,16 @@
     },
     "noaa-photo": {
       "endpoint": "https://www.photolib.noaa.gov/search",
-      "officialDocs": ["https://www.photolib.noaa.gov/"],
+      "officialDocs": [
+        "https://www.photolib.noaa.gov/"
+      ],
       "auth": "keyless public read; descriptive User-Agent",
-      "mediaTypes": ["image", "map", "document", "public-domain-photo"],
+      "mediaTypes": [
+        "image",
+        "map",
+        "document",
+        "public-domain-photo"
+      ],
       "responseShape": "search results/items[] with direct image URL",
       "pagination": "page/items_per_page; bounded by acquisition limit",
       "directMedia": "item image/original URL; retain record page separately",
@@ -222,9 +247,17 @@
     },
     "usgs": {
       "endpoint": "https://www.sciencebase.gov/catalog/items",
-      "officialDocs": ["https://www.sciencebase.gov/catalog/"],
+      "officialDocs": [
+        "https://www.sciencebase.gov/catalog/"
+      ],
       "auth": "keyless public read; descriptive User-Agent",
-      "mediaTypes": ["image", "map", "document", "public-domain-photo", "earth-science"],
+      "mediaTypes": [
+        "image",
+        "map",
+        "document",
+        "public-domain-photo",
+        "earth-science"
+      ],
       "responseShape": "ScienceBase catalog items[] with multimedia links",
       "pagination": "max/offset-style bounded catalog search",
       "directMedia": "item previewImage/image/files/onlineResources media URL",

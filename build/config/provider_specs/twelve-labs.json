@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 2,
+  "provider": "twelve-labs",
+  "fetchedAt": "2026-09-24T16:10:40.543Z",
+  "sources": [
+    {
+      "url": "https://api.twelvelabs.io/openapi.json",
+      "kind": "spec",
+      "status": "blocked",
+      "error": "HTTP 403 bot challenge"
+    }
+  ]
+}

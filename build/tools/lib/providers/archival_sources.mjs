@@ -186,24 +186,33 @@ function iiifImageCandidates(manifest) {
 function dplaPartnerResolution(item, mediaType) {
   const shownAt = absoluteUrl(item?.isShownAt);
   if (!shownAt || mediaType !== "image") return null;
+  const width = Number(item?.width || item?.imageWidth || item?.sourceResource?.width || 0) || 0;
+  const height = Number(item?.height || item?.imageHeight || item?.sourceResource?.height || 0) || 0;
   if (/loc\.gov|tile\.loc\.gov/i.test(shownAt)) return {status: "blocked-partner", reason: "loc-partner-blocked"};
   if (/catalog\.archives\.gov/i.test(shownAt)) {
     const objectUrl = collectNamedValues(item, new Set(["objectUrl", "objectURL"]))
       .flatMap(value => collectUrls(value)).find(url => mediaUrl([url], mediaType));
-    if (objectUrl) return {url: objectUrl, source: "nara-objectUrl"};
+    if (objectUrl) return {url: objectUrl, width, height, source: "nara-objectUrl"};
   }
   if (/contentdm/i.test(shownAt)) {
     const image = collectNamedValues(item, new Set(["image", "imageUrl", "fileUrl"]))
       .flatMap(value => collectUrls(value)).find(url => mediaUrl([url], mediaType));
-    if (image) return {url: image, source: "contentdm"};
+    if (image) return {url: image, width, height, source: "contentdm"};
     const match = shownAt.match(/^(https?:\/\/[^/]+).*?\/digital\/(?:api\/singleitem\/)?collection\/([^/]+)\/id\/([^/?#]+)/i);
-    if (match) return {url: `${match[1]}/digital/api/singleitem/collection/${encodeURIComponent(match[2])}/id/${encodeURIComponent(match[3])}/file`, source: "contentdm"};
+    if (match) return {url: `${match[1]}/digital/api/singleitem/collection/${encodeURIComponent(match[2])}/id/${encodeURIComponent(match[3])}/file`, width, height, source: "contentdm"};
   }
+  if (/digitalcommonwealth\.org|collections\.leventhalmap\.org/i.test(shownAt)) return {manifest: `${shownAt.replace(/\/$/, "")}/manifest`, source: "digital-commonwealth-iiif"};
   if (/calisphere/i.test(shownAt) && item?.calisphere?.iiifManifest) return {manifest: item.calisphere.iiifManifest, source: "calisphere-iiif"};
   return null;
 }
 
-async function resolveDplaFullResolution(item, mediaType, request, {maxResolutionRequests = 4, maxProviderRequests = 5, state = null} = {}) {
+function meetsGeometry(value, geometryTarget) {
+  if (!geometryTarget) return true;
+  const width = Number(value?.width || 0), height = Number(value?.height || 0);
+  return width > 0 && height > 0 && width >= Number(geometryTarget.width || 0) && height >= Number(geometryTarget.height || 0);
+}
+
+async function resolveDplaFullResolution(item, mediaType, request, {maxResolutionRequests = 4, maxProviderRequests = 5, state = null, geometryTarget = null} = {}) {
   const manifestValue = [
     item?.iiifManifest, item?.iiif_manifest, item?.iiif?.manifest,
     ...collectNamedValues(item, new Set(["iiifManifest", "iiif_manifest", "manifest"])),
@@ -215,15 +224,34 @@ async function resolveDplaFullResolution(item, mediaType, request, {maxResolutio
     manifest = await json("dpla", manifest, {requestJson: request, requestOptions: {headers: {accept: "application/json"}}});
   }
   const fromManifest = iiifImageCandidates(manifest)[0];
-  if (fromManifest) return {status: "resolved", ...fromManifest};
+  if (fromManifest) {
+    if (geometryTarget && !meetsGeometry(fromManifest, geometryTarget)) return {status: "pending", source: fromManifest.source, reason: Number(fromManifest.width || 0) > 0 && Number(fromManifest.height || 0) > 0 ? "below-geometry-target" : "geometry-unverified", width: fromManifest.width, height: fromManifest.height};
+    const manifestSource = item?.calisphere?.iiifManifest ? "calisphere-iiif" : fromManifest.source;
+    return {status: "resolved", ...fromManifest, source: manifestSource};
+  }
   const partner = dplaPartnerResolution(item, mediaType);
-  if (partner?.url) return {status: "resolved", ...partner};
+  if (partner?.url) {
+    if (geometryTarget && !partner.width && !partner.height) return {status: "pending", source: partner.source, reason: "geometry-unverified"};
+    if (!meetsGeometry(partner, geometryTarget)) return {status: "pending", source: partner.source, reason: "below-geometry-target", width: partner.width, height: partner.height};
+    return {status: "resolved", ...partner};
+  }
   if (partner?.manifest) {
-    const image = iiifImageCandidates(partner.manifest)[0];
-    if (image) return {status: "resolved", ...image};
+    let partnerManifest = partner.manifest;
+    if (typeof partnerManifest === "string" && /^https?:\/\//i.test(partnerManifest)) {
+      if (state && (state.requests >= maxResolutionRequests || state.totalRequests >= maxProviderRequests)) return {status: "pending", source: partner.source, reason: "resolution-request-budget"};
+      if (state) { state.requests++; state.totalRequests++; }
+      try { partnerManifest = await json("dpla", partnerManifest, {requestJson: request, requestOptions: {headers: {accept: "application/json"}}}); }
+      catch { return {status: "pending", source: partner.source, reason: "partner-manifest-request-failed"}; }
+    }
+    const image = iiifImageCandidates(partnerManifest)[0];
+    if (image && meetsGeometry(image, geometryTarget)) return {status: "resolved", ...image, source: partner.source || image.source};
+    if (image) return {status: "pending", source: partner.source || image.source, reason: "below-geometry-target", width: image.width, height: image.height};
   }
   const direct = asArray(item?.hasView).flatMap(view => [view?.["@id"], view?.id, view?.url, view?.isShownBy, ...collectUrls(view)]).map(absoluteUrl).find(url => mediaUrl([url], mediaType)) || "";
-  if (direct) return {status: "resolved", url: direct, source: "hasView"};
+  if (direct) {
+    if (geometryTarget) return {status: "pending", source: "hasView", reason: "geometry-unverified"};
+    return {status: "resolved", url: direct, source: "hasView"};
+  }
   return {status: "pending", source: "pending", reason: partner?.reason || "full-resolution-not-exposed"};
 }
 
@@ -449,14 +477,14 @@ export async function searchLoc(query, {limit = 10, mediaType = "image", request
   return providerResult(output, {totalAvailable: data.pagination?.total ?? output.length, next: data.pagination?.next || null, responseShape: "results[] + pagination; per-item resources[]"});
 }
 
-export async function searchDpla(query, {limit = 10, mediaType = "image", env = {}, requestJson: request = null} = {}) {
+export async function searchDpla(query, {limit = 10, mediaType = "image", env = {}, requestJson: request = null, geometryTarget = null} = {}) {
   const key = credential(env, "DPLA_API_KEY");
   if (!key) throw new ProviderAdapterError("dpla", "missing-credential", "DPLA_API_KEY is missing", {credential: "DPLA_API_KEY"});
   const wanted = limitOf(limit, 50);
   const count = Math.max(25, wanted);
   const output = [];
   const seen = new Set();
-  const diagnostics = {rejectionReasons: {}, rejections: [], returnedDocs: 0, fullResolutionResolved: 0, fullResolutionPending: 0, resolutionReasons: {}};
+  const diagnostics = {rejectionReasons: {}, rejections: [], returnedDocs: 0, fullResolutionResolved: 0, fullResolutionPending: 0, resolutionReasons: {}, resolutionByPartner: {}};
   const resolutionState = {requests: 0, totalRequests: 0};
   const maxProviderRequests = 5;
   let totalAvailable = 0, next = null;
@@ -482,14 +510,19 @@ export async function searchDpla(query, {limit = 10, mediaType = "image", env = 
     if (!id) { reject(diagnostics, "missing-provider-id"); continue; }
     if (seen.has(String(id))) { reject(diagnostics, "duplicate-provider-id", id); continue; }
     seen.add(String(id));
-    const resolved = await resolveDplaFullResolution(item, mediaType, request, {state: resolutionState, maxResolutionRequests: maxProviderRequests - 1, maxProviderRequests});
+    const partnerName = firstText(item.provider?.name, item.dataProvider, item.provider, source.dataProvider, source.provider) || "unknown";
+    const resolved = await resolveDplaFullResolution(item, mediaType, request, {state: resolutionState, maxResolutionRequests: maxProviderRequests - 1, maxProviderRequests, geometryTarget});
+    const partnerStats = diagnostics.resolutionByPartner[partnerName] || {resolved: 0, pending: 0};
     if (resolved.status === "resolved") diagnostics.fullResolutionResolved++;
     else { diagnostics.fullResolutionPending++; incrementReason(diagnostics.resolutionReasons, resolved.reason || "pending"); }
+    partnerStats[resolved.status === "resolved" ? "resolved" : "pending"] += 1;
+    diagnostics.resolutionByPartner[partnerName] = partnerStats;
     addCandidate(output, "dpla", query, {
       providerId: id, title: firstText(source.title, item.title), description: firstText(source.description, item.description), mediaType,
       previewUrl: absoluteUrl(item.object) || directFromView || preview, downloadUrl: resolved.url || preview, recordUrl: absoluteUrl(item.isShownAt) || `https://dp.la/item/${encodeURIComponent(id)}`,
       thumbnailUrl: absoluteUrl(item.object), fullResolutionUrl: resolved.url || null, fullResolutionRequired: true,
       fullResolutionResolved: resolved.status === "resolved", resolutionWidth: resolved.width, resolutionHeight: resolved.height,
+      resolutionPartner: partnerName, resolutionPath: resolved.source || "pending",
       resolutionStatus: resolved.status, mediaResolutionSource: resolved.source || "pending",
       previewOnly: resolved.status !== "resolved", reviewable: resolved.status === "resolved", finalMediaEligible: resolved.status === "resolved",
       creator: firstText(source.creator, source.contributor), date: firstText(source.date), rawRights: rightsRaw,

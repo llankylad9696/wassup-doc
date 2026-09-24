@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 2,
+  "provider": "logo-dev",
+  "fetchedAt": "2026-09-24T16:01:11.212Z",
+  "sources": [
+    {
+      "url": "https://www.logo.dev/docs/brand-search/introduction",
+      "kind": "documentation",
+      "status": "blocked",
+      "error": "HTTP 429 bot challenge"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 2,
+  "provider": "polyhaven",
+  "fetchedAt": "2026-09-24T16:10:40.543Z",
+  "sources": [
+    {
+      "url": "https://api.polyhaven.com/",
+      "kind": "documentation",
+      "status": "fetched",
+      "contentHash": "d1e9a2db970e14990d311ab25d762dea2748a962aa29f1c04599a598991710ad",
+      "contentType": "text/html; charset=utf-8",
+      "snapshot": {
+        "contentType": "text/html",
+        "length": 256,
+        "sha256": "d1e9a2db970e14990d311ab25d762dea2748a962aa29f1c04599a598991710ad",
+        "title": null,
+        "text": "Welcome to the Poly Haven API!\n  Documentation for available endpoints is here:\n  https://redocly.github.io/redoc/?url=https://api.polyhaven.com/api-docs/swagger.json&nocors\n  A short guide for agents and LLM tools is here:\n  https://polyhaven.com/llms.txt"
+      }
+    }
+  ]
+}

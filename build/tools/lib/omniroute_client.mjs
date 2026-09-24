@@ -7,6 +7,7 @@
 // because they hide the actual worker identity.
 import {request as requestResponse, requestJson} from "./http.mjs";
 import {loadEnv, credential} from "./env.mjs";
+import {prepareOmniRouteRequest, touchOmniRouteLease} from "./omniroute_lifecycle.mjs";
 
 export const OMNIROUTE_DEFAULT_BASE_URL = "http://localhost:20128/v1";
 // OmniRoute's engineering route is a requested combo id.  The proxy deliberately resolves
@@ -151,7 +152,11 @@ export async function discoverOmniRouteModels({root = process.cwd(), base = null
   const endpoint = `${target.endpoint}/models`;
   if (!target.ok) return {ok: false, status: "rejected", errorClass: target.errorClass, endpoint, models: []};
   if (!key) return {ok: false, status: "unavailable", errorClass: "credential-missing", endpoint, models: []};
+  const realNetwork = request === requestJson;
+  let attempted = false;
   try {
+    if (realNetwork) await prepareOmniRouteRequest({root, base: target.endpoint});
+    attempted = true;
     const payload = await request(endpoint, {method: "GET", headers: requestHeaders(key)}, timeoutMs, 1);
     const models = [...new Set((Array.isArray(payload?.data) ? payload.data : []).map(row => text(row?.id)).filter(Boolean))].sort();
     return {
@@ -167,6 +172,8 @@ export async function discoverOmniRouteModels({root = process.cwd(), base = null
     };
   } catch (error) {
     return {ok: false, status: "unavailable", endpoint, models: [], errorClass: classifyOmniRouteError(error), error: text(error.message)};
+  } finally {
+    if (realNetwork && attempted) touchOmniRouteLease(root);
   }
 }
 
@@ -179,7 +186,11 @@ export async function probeExactSolRoute({root = process.cwd(), base = null, req
   if (!key) return {ok: false, status: "unavailable", endpoint, model, errorClass: "credential-missing", identityVerified: false, health: false};
   if (!exactSol(model)) return {ok: false, status: "rejected", endpoint, model, errorClass: "opaque-model-rejected", identityVerified: false, health: false};
   const started = Date.now();
+  const realNetwork = request === requestJson;
+  let attempted = false;
   try {
+    if (realNetwork) await prepareOmniRouteRequest({root, base: target.endpoint});
+    attempted = true;
     const completion = await requestOmniRouteCompletion(endpoint, {
       method: "POST",
       headers: requestHeaders(key),
@@ -214,6 +225,8 @@ export async function probeExactSolRoute({root = process.cwd(), base = null, req
     };
   } catch (error) {
     return {ok: false, status: "unavailable", endpoint, route: OMNIROUTE_SOL_ROUTE, model: OMNIROUTE_SOL_MODEL, requestedModel: OMNIROUTE_SOL_MODEL, actualProvider: null, actualModel: null, resolvedProvider: null, resolvedModel: null, identityVerified: false, health: false, latencyMs: Date.now() - started, errorClass: classifyOmniRouteError(error), error: text(error.message)};
+  } finally {
+    if (realNetwork && attempted) touchOmniRouteLease(root);
   }
 }
 

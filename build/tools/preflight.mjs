@@ -250,11 +250,11 @@ check("full media provider suite reachable", mediaPreflight.status === 0,
 // recently. Same warn/fail cadence as every other freshness check here -- run npm run
 // docs:refresh:providers weekly to re-verify and re-stamp.
 {
-  const docsFreshness = checkStampFreshness(path.join(ROOT, "build", "runtime", "maintenance", "provider_docs.json"), { dateField: "verifiedAt" });
+  const docsFreshness = checkStampFreshness(path.join(ROOT, "build", "runtime", "maintenance", "provider_docs.json"), { dateField: "verifiedAt", warnDays: 0.5, failDays: 1 });
   check("provider docs/contracts verified recently (startup maintenance auto-refreshes)", docsFreshness.status !== "fail",
     docsFreshness.status === "missing" ? "no runtime provider-doc verification stamp"
-      : docsFreshness.status === "fail" ? `${Math.round(docsFreshness.ageDays)}d old, past the 30-day fail threshold` : "");
-  if (docsFreshness.status === "warn") console.log(`i  provider docs audit is ${Math.round(docsFreshness.ageDays)}d old — past the 7-day warn threshold, run npm run docs:refresh:providers soon`);
+      : docsFreshness.status === "fail" ? `${Math.round(docsFreshness.ageDays * 24)}h old, past the 24-hour fail threshold` : "");
+  if (docsFreshness.status === "warn") console.log(`i  provider docs audit is ${Math.round(docsFreshness.ageDays * 24)}h old — past the 12-hour warn threshold, run provider contract watch soon`);
 }
 
 // 6c. LLM capability freshness (D5) — a routed model can go from usable to retired without

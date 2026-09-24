@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "provider": "nvidia",
+  "fetchedAt": "2026-09-24T00:48:39.966Z",
+  "sourceUrl": "https://docs.api.nvidia.com/",
+  "contentHash": "fbae9d86d1502ffc819474d32d973a04127c0dc7497bffa5b11f2252b0749f20",
+  "snapshot": {
+    "contentType": "text/html",
+    "length": 969805,
+    "sha256": "fbae9d86d1502ffc819474d32d973a04127c0dc7497bffa5b11f2252b0749f20",
+    "title": "NVIDIA"
+  }
+}

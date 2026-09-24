@@ -5,6 +5,7 @@ import {admitOutputBudget, normalizeStructuredContract, typedFailure, validateLl
 import {benchmarkEvidenceIsCurrent} from "./review_gateway_qualification.mjs";
 import {mediaReviewTransmissionAuthority} from "./build_delegation.mjs";
 import {validateS15ProviderDispatchBoundary, validateS15ResolvedProvider} from "./s15_provider_dispatch_boundary.mjs";
+import {prepareOmniRouteRequest, touchOmniRouteLease} from "./omniroute_lifecycle.mjs";
 
 // This module is the provider-pool boundary for image-capable independent review.  It deliberately
 // does not know about S15 candidate names, selection graphs, or work-order persistence.  Callers give
@@ -567,6 +568,10 @@ export async function dispatchReviewGatewayLane({
   }
   let response;
   try {
+    const realOmniRouteCall = lane.gatewayId === "omniroute" && callReviewGatewayImpl === callReviewGateway;
+    if (realOmniRouteCall) {
+      await prepareOmniRouteRequest({root, base: "http://localhost:20128/v1"});
+    }
     response = await callReviewGatewayImpl({
       root,
       gatewayId: lane.gatewayId,
@@ -580,6 +585,7 @@ export async function dispatchReviewGatewayLane({
       responseJsonSchema: structured.schema,
       providerMaxOutputTokens: outputBudget.providerMaxOutputTokens,
     });
+    if (realOmniRouteCall) touchOmniRouteLease(root);
   } catch (error) {
     response = {
       ok: false,

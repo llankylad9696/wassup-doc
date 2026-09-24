@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { loadEnv, credential } from "./env.mjs";
 import { discoverOmniRouteModels } from "./omniroute_client.mjs";
+import { touchOmniRouteLease } from "./omniroute_lifecycle.mjs";
 import { CLAUDE_MODEL, resolveClaudeCli } from "./claude_local_client.mjs";
 
 const text = (value) => String(value ?? "").trim();
@@ -123,6 +124,7 @@ export async function refreshAssemblyAi({ root = process.cwd(), now = new Date()
 
 export async function refreshOmniRoute({ root = process.cwd(), now = new Date(), discover = discoverOmniRouteModels } = {}) {
   const result = await discover({ root });
+  if (discover === discoverOmniRouteModels && result.errorClass !== "credential-missing" && result.errorClass !== "untrusted-destination") touchOmniRouteLease(root);
   return { schemaVersion: 1, provider: "omniroute", checkedAt: now.toISOString(), endpoint: result.endpoint || "http://localhost:20128/v1/models", status: result.ok ? "ok" : result.status || "unavailable", models: result.models || [], exactSolDiscovered: result.exactSolDiscovered === true, lunaDiscovered: result.lunaDiscovered === true, error: result.error || result.errorClass || null };
 }
 

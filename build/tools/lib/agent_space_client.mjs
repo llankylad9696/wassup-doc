@@ -5,7 +5,7 @@ import {extractJsonPayload} from "./claude_local_client.mjs";
 
 export const AGENT_SPACE_BASE_URL = "https://api.agent.space/v1";
 export const ASTRA_MODEL = "gpt-6-astra";
-export const AGENT_SPACE_IMAGE_MODELS = ["gpt-image-2.5", "gpt-image-2"];
+export const AGENT_SPACE_IMAGE_MODELS = ["gpt-image-2.5-flare", "gpt-image-2"];
 
 const clean = value => String(value ?? "").trim();
 const asNumber = (value, fallback = 0) => Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : fallback;

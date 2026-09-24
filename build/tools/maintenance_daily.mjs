@@ -7,6 +7,8 @@ import { refreshCatalogs, writeCatalogSnapshots, redact } from "./lib/maintenanc
 import { inspectRoutes } from "./lib/maintenance_routes.mjs";
 import { collectDependencies, rankUpgradeProposals } from "./lib/maintenance_dependencies.mjs";
 import { inspectRateLimits } from "./lib/maintenance_rate_limits.mjs";
+import { runProviderContractWatch } from "./lib/provider_contract_watch.mjs";
+import { prepareOmniRouteRequest } from "./lib/omniroute_lifecycle.mjs";
 
 const ROOT = process.cwd();
 const ROUTING_FILE = path.join(ROOT, "build", "config", "llm_routing.json");
@@ -14,6 +16,10 @@ const text = (value) => String(value ?? "").trim();
 
 function readJson(file, fallback = null) {
   try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; }
+}
+
+function sha256File(file) {
+  try { return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"); } catch { return null; }
 }
 
 export function writeJsonAtomic(file, value) {
@@ -138,7 +144,7 @@ export function applyRoutingChanges(root, changes = [], { now = new Date() } = {
   return applied;
 }
 
-export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = globalThis.fetch, spawn = undefined, autoApply = true, refresh = refreshCatalogs, routeInspector = inspectRoutes, dependencyCollector = collectDependencies } = {}) {
+export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = globalThis.fetch, spawn = undefined, autoApply = true, refresh = refreshCatalogs, routeInspector = inspectRoutes, dependencyCollector = collectDependencies, providerWatch = runProviderContractWatch } = {}) {
   const startedAt = Date.now();
   const render = activeRender(root);
   const routing = loadRouting(root);
@@ -147,10 +153,20 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
   let routeHealth = { schemaVersion: 1, health: [], findings: [], changes: [] };
   let dependencies = { schemaVersion: 1, checkedAt: now.toISOString(), upgradeProposals: [] };
   let rateLimits = { schemaVersion: 1, configuredCount: 0, findings: [] };
+  let providerDocsWatch = {status: "skipped", providers: [], degraded: [], reason: "provider contract files unavailable"};
   const skipped = render.active ? render : null;
   if (!render.active) {
     catalogs = await refresh({ root, now, fetchImpl });
     writeCatalogSnapshots(root, catalogs, writeJsonAtomic);
+    const auditFile = path.join(root, "build", "config", "provider_docs_audit.json");
+    const contractsFile = path.join(root, "build", "config", "provider_contracts.json");
+    if (fs.existsSync(auditFile) && fs.existsSync(contractsFile)) {
+      providerDocsWatch = await providerWatch({root, now, fetchImpl, requestJson: undefined, prepareOmniRoute: prepareOmniRouteRequest});
+      writeJsonAtomic(path.join(root, "build", "runtime", "maintenance", "provider_docs.json"), {
+        schemaVersion: 2, verifiedAt: now.toISOString(), sourceHash: sha256File(auditFile),
+        method: "provider-contract-watch", status: providerDocsWatch.status, degraded: providerDocsWatch.degraded || [],
+      });
+    }
     const qualifier = qualifyGeminiFactory({ root, catalogs, fetchImpl });
     routeHealth = await routeInspector({ routing, catalogs, qualifier, autoApply });
     if (autoApply && routeHealth.changes?.length) routeHealth.applied = applyRoutingChanges(root, routeHealth.changes, { now });
@@ -163,11 +179,12 @@ export async function runDaily({ root = ROOT, now = new Date(), fetchImpl = glob
     ...deprecatedReferenceFindings(root),
     ...(dependencies.failures || []).map((failure) => ({ type: "dependency-check-failed", severity: "high", check: failure.check, message: `${failure.check} could not run; dependency currency is unknown, not current.`, error: String(failure.error || "").slice(0, 300) })),
     ...(dependencies.upgradeProposals || []).filter((row) => row.latest && row.current && row.latest !== row.current).map((row) => ({ type: "dependency-outdated", severity: "medium", package: row.name, current: row.current, latest: row.latest, changelog: row.changelog, message: `${row.name} ${row.current} -> ${row.latest} available (proposal only; not auto-applied).` })),
+    ...(providerDocsWatch.degraded || []).map(provider => ({type: "provider-contract-degraded", severity: "high", provider, message: `${provider} provider contract watch degraded the route; preflight must skip it.`})),
     ...(routeHealth.findings || []), ...(dependencies.npmAuditProduction?.metadata?.vulnerabilities?.high ? [{ type: "npm-audit-high", severity: "high", message: "Production npm audit reports high vulnerabilities; see dependency evidence." }] : []), ...(rateLimits.findings || []),
   ];
   const report = {
     schemaVersion: 1, kind: "daily-model-api-dependency-maintenance", checkedAt: now.toISOString(), durationMs: Date.now() - startedAt,
-    status: findings.length ? "FINDINGS" : "PASS", skipped, catalogs: catalogSummary(catalogs), routeHealth, dependencies, rateLimits, findings,
+    status: findings.length ? "FINDINGS" : "PASS", skipped, catalogs: catalogSummary(catalogs), providerDocsWatch, routeHealth, dependencies, rateLimits, findings,
     policy: { readOnlyNetwork: true, freeFixtureOnly: true, paidRouteAutoApply: false, autoApplyFreeReplacement: autoApply, noPackageInstalls: true },
   };
   const maintenanceDir = path.join(root, "build", "runtime", "maintenance");

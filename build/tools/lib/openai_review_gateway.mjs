@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {credential, loadEnv} from "./env.mjs";
 import {redactSensitiveText, request, requestJson} from "./http.mjs";
+import {prepareOmniRouteRequest, touchOmniRouteLease} from "./omniroute_lifecycle.mjs";
 import {admitOutputBudget, normalizeStructuredContract, typedFailure, validateLlmCompletion} from "./llm_limits.mjs";
 
 const POLICY_FILE = path.join("build", "config", "review_gateway_policy.json");
@@ -263,30 +264,37 @@ export function parseOmniRouteSse(raw) {
   return {id, model, choices:[{index:0, message:{role:"assistant", content}, finish_reason:finishReason}], ...(usage ? {usage} : {}), ...(routeProvenance ? {routeProvenance} : {})};
 }
 
-async function requestOmniRoute({url, options, timeoutMs, requestJsonImpl}) {
+async function requestOmniRoute({root = process.cwd(), url, options, timeoutMs, requestJsonImpl}) {
   // Test doubles intentionally stay on the injected JSON seam.  Production uses the response
   // seam because the proxy's SSE envelope is not valid JSON for requestJson().
   if (requestJsonImpl !== requestJson) return requestJsonImpl(url, options, timeoutMs, 1);
-  const body = JSON.parse(String(options.body || "{}"));
-  body.stream = true;
-  const response = await request(url, {
-    ...options,
-    headers: {...(options.headers || {}), accept: "text/event-stream"},
-    body: JSON.stringify(body),
-  }, timeoutMs);
-  const parsed = parseOmniRouteSse(await response.text());
-  if (!parsed) throw new Error("OmniRoute returned an empty or malformed SSE response");
-  const header = name => response.headers.get(name) || null;
-  parsed.routeProvenance = {
-    ...(parsed.routeProvenance || {gateway: "omniroute", provider: null, model: null}),
-    requestId: header("x-request-id"),
-    correlationId: header("x-correlation-id"),
-    routeClass: header("x-omniroute-route-class"),
-    providerProject: header("x-omniroute-project") || parsed.routeProvenance?.providerProject || null,
-    providerKeyBucket: header("x-omniroute-key-bucket") || parsed.routeProvenance?.providerKeyBucket || null,
-    providerProjectKeyBucket: header("x-omniroute-project-key-bucket") || parsed.routeProvenance?.providerProjectKeyBucket || null,
-  };
-  return parsed;
+  await prepareOmniRouteRequest({root, base: TRUSTED_GATEWAYS.omniroute.baseUrl});
+  let attempted = false;
+  try {
+    const body = JSON.parse(String(options.body || "{}"));
+    body.stream = true;
+    attempted = true;
+    const response = await request(url, {
+      ...options,
+      headers: {...(options.headers || {}), accept: "text/event-stream"},
+      body: JSON.stringify(body),
+    }, timeoutMs);
+    const parsed = parseOmniRouteSse(await response.text());
+    if (!parsed) throw new Error("OmniRoute returned an empty or malformed SSE response");
+    const header = name => response.headers.get(name) || null;
+    parsed.routeProvenance = {
+      ...(parsed.routeProvenance || {gateway: "omniroute", provider: null, model: null}),
+      requestId: header("x-request-id"),
+      correlationId: header("x-correlation-id"),
+      routeClass: header("x-omniroute-route-class"),
+      providerProject: header("x-omniroute-project") || parsed.routeProvenance?.providerProject || null,
+      providerKeyBucket: header("x-omniroute-key-bucket") || parsed.routeProvenance?.providerKeyBucket || null,
+      providerProjectKeyBucket: header("x-omniroute-project-key-bucket") || parsed.routeProvenance?.providerProjectKeyBucket || null,
+    };
+    return parsed;
+  } finally {
+    if (attempted) touchOmniRouteLease(root);
+  }
 }
 
 function usageOf(doc) {
@@ -377,7 +385,7 @@ export async function callReviewGateway({
       body: JSON.stringify(body),
     };
     const doc = gatewayId === "omniroute"
-      ? await requestOmniRoute({url: `${gateway.baseUrl}/chat/completions`, options: requestOptions, timeoutMs: Number(policy.requestTimeoutMs || 60000), requestJsonImpl})
+      ? await requestOmniRoute({root, url: `${gateway.baseUrl}/chat/completions`, options: requestOptions, timeoutMs: Number(policy.requestTimeoutMs || 60000), requestJsonImpl})
       : await requestJsonImpl(`${gateway.baseUrl}/chat/completions`, requestOptions, Number(policy.requestTimeoutMs || 60000), 1);
     const text = extractText(doc);
     const requestedModel = String(model);
