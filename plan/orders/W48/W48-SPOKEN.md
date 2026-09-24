@@ -3,6 +3,7 @@
 Director: Claude Opus 5.5. Worker: Codex gpt-6-luna xhigh (Fast). Repo: C:\Users\munya\Desktop\TQP hyper\Wassup Doc, branch codex/astra. Dispatch after W37-B integrates (shared S06/TTS files).
 
 ## Authorization
+Continuity satisfied — proceed; HEAD may advance while you work (the order is bound to its work_orders entry, not to one commit; the packet identity is kept at live HEAD by the director). Modified protected gate files in the working tree belong to other integrated work awaiting the director's re-pin — they are not your concern unless your task touches them.
 Authorized (work_orders id "W48-SPOKEN" in .codex/control-packet.json; standing user amendment + extension). Local-only: no network, no paid calls, no git writes, no real-episode state; do not edit the control packet.
 
 ## User HARD RULE (2026-09-24, verbatim)

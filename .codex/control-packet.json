@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-09-24T21:56:15.763Z",
-  "current_revision_sha": "ae9ac96f0d2b7f0d92d1b4a322ecec5a13d79937",
+  "updated_at": "2026-09-24T22:13:02.173Z",
+  "current_revision_sha": "d5420930fdd3709f2c44c27654b7be941e09583f",
   "continuity_contract_version": 2,
   "model": {
     "id": "gpt-6-astra",
@@ -2016,7 +2016,7 @@
       "integration_owner": "claude-opus-5-5 director"
     },
     {
-      "exact_head": "ae9ac96f0d2b7f0d92d1b4a322ecec5a13d79937",
+      "exact_head": "d5420930fdd3709f2c44c27654b7be941e09583f",
       "owner": "gpt-6-luna xhigh via codex (Fast)",
       "integration_owner": "claude-opus-5-5 director",
       "authority_record": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260925_STANDING_EXT2_ae9ac96.json",
@@ -2028,7 +2028,7 @@
       "report_file": "plan/orders/W48/W48-SPOKEN.report.md"
     },
     {
-      "exact_head": "ae9ac96f0d2b7f0d92d1b4a322ecec5a13d79937",
+      "exact_head": "d5420930fdd3709f2c44c27654b7be941e09583f",
       "owner": "gpt-6-luna xhigh via codex (Fast)",
       "integration_owner": "claude-opus-5-5 director",
       "authority_record": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260925_STANDING_EXT2_ae9ac96.json",
@@ -2040,7 +2040,7 @@
       "report_file": "plan/orders/W49/W49-VISCOMP.report.md"
     },
     {
-      "exact_head": "ae9ac96f0d2b7f0d92d1b4a322ecec5a13d79937",
+      "exact_head": "d5420930fdd3709f2c44c27654b7be941e09583f",
       "owner": "gpt-6-luna xhigh via codex (Fast)",
       "integration_owner": "claude-opus-5-5 director",
       "authority_record": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260925_STANDING_EXT2_ae9ac96.json",
@@ -3481,7 +3481,7 @@
     "work_order_id": "W37-ADAPT+W42-COMP",
     "action": "Active: W37-ADAPT (adaptive contract), W42-COMP (competitor analysis). Next: channel identity + Video 1 (Hoover Dam) research/script lanes; W38-CRAFT after W37.",
     "authority": "opus-fallback director",
-    "exact_head": "ae9ac96f0d2b7f0d92d1b4a322ecec5a13d79937",
+    "exact_head": "d5420930fdd3709f2c44c27654b7be941e09583f",
     "forbidden_actions": [
       "EP002 state mutation",
       "production launch",
