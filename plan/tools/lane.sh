@@ -31,8 +31,12 @@ run_agent_space() {
     -c model_provider="agent-space" -m "$model" "${common[@]}" "${extra[@]}" \
     -o "$report" - < "$order" >> "$log" 2>&1
 }
+# Fast tier (user 2026-09-24): the ChatGPT-login model list offers service tier "priority" = Fast
+# (gpt-6-luna: 1.5x speed). Set LANE_SERVICE_TIER= (empty) for the standard tier.
+tier_value="${LANE_SERVICE_TIER-priority}"
+tier=(); [ -n "$tier_value" ] && tier=(-c service_tier="$tier_value")
 run_codex_subscription() {
-  "$codex_bin" exec -C "$root" -m "${LANE_CODEX_MODEL:-$model}" "${common[@]}" "${extra[@]}" \
+  "$codex_bin" exec -C "$root" -m "${LANE_CODEX_MODEL:-$model}" "${common[@]}" "${tier[@]}" "${extra[@]}" \
     -o "$report" - < "$order" >> "$log" 2>&1
 }
 # Agent.Space failed before any work happened (no command ran) with a route-level error.
@@ -53,5 +57,5 @@ else
   echo "[lane] AGENT_SPACE_API_KEY not set; using the Codex subscription" >> "$log"
   route=codex-subscription; run_codex_subscription; status=$?
 fi
-echo "[lane] route=$route model=$model net=$net exit=$status" >> "$log"
+echo "[lane] route=$route model=$model tier=${tier_value:-standard} net=$net exit=$status" >> "$log"
 exit $status
