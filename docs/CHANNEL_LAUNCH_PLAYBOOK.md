@@ -28,6 +28,10 @@ this file is the engine's memory of how to launch, not a one-off plan.
 6. **"Beat them" list** — where each competitor is weak (visual, factual, audio, packaging) and exactly what
    we do better, mapped to engine treatments. **It becomes channel doctrine**: every episode is checked
    against it.
+   "Beat them" = beat them WHERE THEY ARE WEAK with better craft, not more volume: each item names a
+   specific weakness (flat stills, mismatched stock, AI images of real events, no spatial context) and the
+   specific answer (depth/parallax stills, subject-tracked in-space annotations, 3D cutaways, real maps,
+   evidence cards) with a measurable quality bar.
 7. **Comment mining (before launch)**: top comments on competitor videos → topic requests, complaints, praise,
    viewer questions, factual corrections → topic slate + improvement rules.
 

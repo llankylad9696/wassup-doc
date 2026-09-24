@@ -1,0 +1,70 @@
+{
+  "_template": "EDIT_DNA v2 compatibility shape. W49 frame measurements are blocked, so measured fields remain null and this record must not influence adaptive pacing. Replicate the system, never competitor identity.",
+  "channel": "Titanic Works — Engineering & Megaprojects",
+  "slug": "engineering-megaprojects",
+  "videosStudied": [],
+  "confidence": 0,
+  "referenceSetNote": "W49 selected ten high-performing non-duplicate videos, but anonymous low-resolution media downloads returned HTTP 403 for two distinct videos. No frames or audio were analyzed; no cut or shot-length values are asserted.",
+  "measurementStatus": "blocked_unusable_for_adaptation",
+  "measured": {
+    "perVideo": [],
+    "aggregate": {
+      "hook_0_30s": {"cutsPerMinute": null, "shotLenMedianAcrossVideosSec": null, "perVideoShotLenDistributions": {}},
+      "build_30_120s": {"cutsPerMinute": null, "shotLenMedianAcrossVideosSec": null, "perVideoShotLenDistributions": {}},
+      "body": {"cutsPerMinute": null, "shotLenMedianAcrossVideosSec": null, "perVideoShotLenDistributions": {}},
+      "final_60s": {"cutsPerMinute": null, "shotLenMedianAcrossVideosSec": null, "perVideoShotLenDistributions": {}}
+    }
+  },
+  "perSection": {
+    "hook_0_30s": {"deviceDescription": null, "firstPayoffSec": null, "shotLength": null, "textDensity": null},
+    "build_30_120s": {"retentionDevices": [], "visualMix": null},
+    "body": {"visualMix": {"brollPct": null, "talkingHeadPct": null, "graphicsPct": null}, "reHookDevices": [], "infoDensity": null},
+    "final_60s": {"ctaPlacement": null, "outroStructure": null}
+  },
+  "visualGrammar": {
+    "aRollVsBRoll": null,
+    "brollVsStills": null,
+    "transitionMix": null,
+    "textCardsPerMinute": null,
+    "mapInfographicFreq": null,
+    "hostFraming": null,
+    "motionTreatmentFreq": null,
+    "palette": null,
+    "captionStyle": null,
+    "recurringMotifs": []
+  },
+  "audioGrammar": {"bgmEnergyCurve": null, "sfxPerMinute": null, "sfxCategories": [], "silenceUse": null, "duckingDepth": null},
+  "narrativeMapping": {"duringClaims": null, "duringExamples": null, "duringEmotionalLines": null, "duringStatistics": null, "firstVisualProofSec": null, "literalVsContextualRatio": null},
+  "styleProfileBase": null,
+  "originality": {
+    "improvements": "Pending frame access: prioritize factual visual proof, precise geography, legible source attribution, causal diagrams, varied visual families, and an explicit 45–75 second retention-beat plan for Titanic Works.",
+    "copyNever": ["footage", "script wording", "narrator voice", "branded graphics", "music", "recurring character designs", "exact title-card layouts"]
+  },
+  "sampleTargets": [
+    {"id":"UtGDFEXoyUM","channel":"CONSTRUCT X","reportedViews":1466774},
+    {"id":"h3OG5VgcxY0","channel":"Make Tech Future","reportedViews":1209774},
+    {"id":"5jDETzXYhpk","channel":"City Files","reportedViews":923832},
+    {"id":"gMpJRr5vaSk","channel":"CONSTRUCT X","reportedViews":787948},
+    {"id":"hAWq04YmHiQ","channel":"Make Tech Future","reportedViews":483405},
+    {"id":"ZgLG6Sx8-kw","channel":"Mega Engineering","reportedViews":351987},
+    {"id":"GcSVAyAbjPA","channel":"Kiln Studio","reportedViews":170406},
+    {"id":"CoX8r-98kfU","channel":"CONSTRUCT X","reportedViews":146277},
+    {"id":"PU4z-1l_Bu0","channel":"Dennis Farley","reportedViews":143447},
+    {"id":"hfRtmYqdLjM","channel":"Dennis Farley","reportedViews":123683}
+  ],
+  "preexistingCompetitorNotes": {
+    "basis": "competitors.md, collected 2026-09-24; four profiles carry prior watched observations. These are not W49 frame samples.",
+    "observations": [
+      "CONSTRUCT X: prior note estimates 50% AI video, 35% real/drone/stock/archival, 10% maps/cross-sections, 5% documents; typical shots 3.5–4.5s and 1.5–2.5s at climaxes; visible AI artifacts were noted.",
+      "Make Tech Future: prior note estimates no AI imagery, archival photos and stock mixed with charts, cited document overlays and sparse satellite maps; a few stock choices reportedly mismatch the narrated claim.",
+      "City Files: prior note estimates heavy stock and AI still use, count-up graphics and headline cards, with sparse maps/archive and a mid-roll lead-magnet card.",
+      "Dennis Farley: prior note estimates heavy AI reconstructions plus modern stock, sparse archive/diagrams, periodic split screens, and one noted time/place mismatch."
+    ]
+  },
+  "blocker": {
+    "status": "repeated_http_403",
+    "videos": ["UtGDFEXoyUM", "h3OG5VgcxY0"],
+    "handling": "No retry of either URL, no cookies/login, no player-client changes, no challenge bypass. Temporary cache was checked and removed.",
+    "requiredNextAction": "Director must supply permitted local reference files or authorize a new compliant retrieval route before frame-level measurement resumes."
+  }
+}

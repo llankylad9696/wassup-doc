@@ -20,3 +20,6 @@ Continuity satisfied — proceed; HEAD may advance while you work (bound to the 
 
 ## Final message (<350 words)
 Schema summary, enforcement points, anti-template/drift design, update path, tests, protected files changed.
+
+## User clarification (2026-09-25) — what "beat them" means
+"by beat them I don't just mean more but to beat them where they are weak like better treatment to stills or actual in space tracked annotations or 3D elements etc not just more with no direction or cause." → Every beat-them item names a SPECIFIC competitor weakness (e.g. flat Ken Burns on stills, stock that does not match the claim, AI images of real events, no spatial context, labels floating off the subject) and the SPECIFIC engine answer (parallax/depth still treatment, subject-tracked in-space annotations, 3D cross-sections/cutaways, real maps/routes, evidence cards), with the measurable quality bar that proves it. Never a bare "more X" target; counts/budgets only follow from a stated weakness and cause.
