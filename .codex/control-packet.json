@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-09-24T18:30:59.299Z",
-  "current_revision_sha": "b807c83a8a0aa3a5b580c29322f45de16aa01ab9",
+  "updated_at": "2026-09-24T18:36:24.898Z",
+  "current_revision_sha": "9a3d4ad3e8de5de2a5090d15f8fb11acdf7b2fe7",
   "continuity_contract_version": 2,
   "model": {
     "id": "gpt-6-astra",
@@ -1907,6 +1907,18 @@
       "status": "queued-after W37-ADAPT",
       "order_file": "plan/orders/W38/W38-CRAFT.md",
       "report_file": "plan/orders/W38/W38-CRAFT.report.md"
+    },
+    {
+      "id": "W38-AUDIT",
+      "decision_id": "OPUS-W38-WEAKNESS-AUDIT",
+      "objective": "read-only whole-system weakness audit through a professional editor lens",
+      "owner": "gpt-6-luna xhigh via codex",
+      "status": "active",
+      "exact_head": "9a3d4ad3e8de5de2a5090d15f8fb11acdf7b2fe7",
+      "network": "none",
+      "order_file": "plan/orders/W38/W38-AUDIT.md",
+      "report_file": "plan/orders/W38/W38-AUDIT.report.md",
+      "integration_owner": "claude-opus-5-5 director"
     }
   ],
   "workers": [
@@ -3338,7 +3350,7 @@
     "work_order_id": "W24-B+W32-R1+W33-ARCH",
     "action": "Active: W24-B (treatment polish), W32-R1 (first S01-S30 fixture run), W33-ARCH (archives). Director reviews and integrates each.",
     "authority": "opus-fallback director",
-    "exact_head": "b807c83a8a0aa3a5b580c29322f45de16aa01ab9",
+    "exact_head": "9a3d4ad3e8de5de2a5090d15f8fb11acdf7b2fe7",
     "forbidden_actions": [
       "EP002 state mutation",
       "production launch",
