@@ -17,3 +17,6 @@ Authorized (work_orders id "W48-SPOKEN" in .codex/control-packet.json; standing 
 
 ## Final message (<250 words)
 Validator/converter design, enforcement points, test results, protected files changed.
+
+## Director note (2026-09-25 01:20) — relaunch
+W37-B IS integrated (commit eebd5e2) and the packet now records W48-SPOKEN active. Your previous hold was on a stale packet read. Proceed with the full task now. HEAD may advance while you work.
