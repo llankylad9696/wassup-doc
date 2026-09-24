@@ -25,6 +25,6 @@ const ffprobe = spawnSync("node", ["-e", "process.stdout.write(require('ffprobe-
 const probe = spawnSync(ffprobe, ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", `${out}.mp3`], { encoding: "utf8" });
 const seconds = Number(probe.stdout.trim());
 const result = { voice, speed: Number(speed), words, seconds, wpm: seconds > 0 ? +(words / (seconds / 60)).toFixed(1) : null, creditCost: t?.credit_cost ?? null, taskMetadataKeys: Object.keys(t?.metadata || {}), transcriptUrl: t?.metadata?.json_url || t?.metadata?.srt_url || null, generatedAt: new Date().toISOString() };
-if (result.transcriptUrl) await client.download(result.transcriptUrl, `${out}.transcript.json`);
+if (result.transcriptUrl) { const r = await fetch(result.transcriptUrl); if (!r.ok) throw new Error(`transcript download HTTP ${r.status}`); fs.writeFileSync(`${out}.transcript.json`, await r.text()); }
 fs.writeFileSync(`${out}.json`, `${JSON.stringify({ ...result, task }, null, 2)}\n`);
 console.log(JSON.stringify(result));
