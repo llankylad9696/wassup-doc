@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "channel": "titanic-works",
+  "provider": "ai33-v3",
+  "voiceId": "elevenlabs_csPujZH2YrfFvthjB8ed",
+  "language": "en-GB",
+  "chosenBy": "user (2026-09-24, verbatim id supplied)",
+  "calibration": {
+    "date": "2026-09-24",
+    "speed": 1,
+    "words": 295,
+    "seconds": 126.5,
+    "wpm": 139.9,
+    "model": "eleven_multilingual_v2",
+    "taskId": "44fba5a6-29b3-4a29-8ce7-4d07041ec981",
+    "creditCost": 2364,
+    "transcript": "with_transcript=true returns word-level start/end timings (ElevenLabs Scribe) — use for cut points instead of a separate transcription"
+  },
+  "workflow": "one full-script read with with_transcript=true, cut at sentence boundaries by word timings to fit media/SOT gaps; re-read only edited paragraphs (v3 has no previous/next-text conditioning)"
+}
