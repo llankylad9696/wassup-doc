@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "scope": "12 supplied competitor transcripts; one marked LOWPERFORMER",
+  "method": {
+    "wordCount": "Whitespace-token count after removing caption timestamps and music tags; caption artifacts and transcript typos remain possible.",
+    "wpm": "Word count divided by video runtime in competitors.md. Two untimed transcripts use the listed runtime, so their rates are estimates. Runtime includes pauses, music, and non-speech time.",
+    "hookPayoffSec": "Analyst-coded time when the narration first explains a concrete mechanism, cause, or answer to the opening question; it is not necessarily the full story climax. Caption timestamps are used when present. CoX8r-98kfU and hfRtmYqdLjM lack caption timestamps, so their payoff times are estimated from narration order and listed runtime.",
+    "sections": "Approximate major narrative movements, not formal on-screen chapter cards.",
+    "sentenceLengthMedian": "Median whitespace words per punctuation-delimited sentence; caption segmentation can shift results."
+  },
+  "videos": [
+    {
+      "id": "5jDETzXYhpk",
+      "channel": "City Files",
+      "title": "Dubai Can't Fix the Burj Khalifa — And It Can't Tear It Down Either",
+      "durationMin": 19.97,
+      "words": 2474,
+      "wpm": 123.9,
+      "hookPayoffSec": 228,
+      "sections": ["0:00 hook / hidden building emergency", "1:56 construction promise", "3:48 sewage logistics", "5:15 movement, facade, access", "8:38 ownership and service costs", "11:16 summary / lead magnet", "12:43 demolition constraints", "14:33 ownership close"],
+      "sentenceLenMedian": 13,
+      "openLoops": ["What is the hidden emergency?", "Who pays for repair?", "Can owners coordinate?", "What happens if repair fails?"]
+    },
+    {
+      "id": "CoX8r-98kfU",
+      "channel": "CONSTRUCT X",
+      "title": "How Nepal Built a $500 Million Power Plant Inside the Himalayas—and Lost It in Minutes",
+      "durationMin": 21.30,
+      "words": 2975,
+      "wpm": 139.7,
+      "hookPayoffSec": 150,
+      "hookPayoffTiming": "estimated; transcript has no caption timestamps",
+      "sections": ["0:00 lost-plant hook", "1:20 mountain access / geology", "4:00 tunnel and cavern build", "7:00 commissioning", "10:00 flood mechanism", "14:00 damage and response", "18:00 repair and energy stakes", "20:00 close / next build"],
+      "sentenceLenMedian": 9,
+      "openLoops": ["How was the plant built inside the mountain?", "What made the site vulnerable?", "How did the river damage it?", "Can it be rebuilt?"]
+    },
+    {
+      "id": "GcSVAyAbjPA",
+      "channel": "Kiln Studio",
+      "title": "How Libya Built the 2,800 km River Under the Sahara Desert",
+      "durationMin": 20.78,
+      "words": 2788,
+      "wpm": 134.1,
+      "hookPayoffSec": 124,
+      "sections": ["0:00 buried-water hook", "1:35 fossil-water source", "3:50 discovery / political ambition", "6:30 well fields", "9:30 pipe factories and route", "13:00 pumping and delivery", "16:30 depletion and conflict", "19:00 future limits / close"],
+      "sentenceLenMedian": 12,
+      "openLoops": ["Where did the water come from?", "How can it cross the desert?", "How long can the aquifer support it?", "What happens when pumping stops?"]
+    },
+    {
+      "id": "gMpJRr5vaSk",
+      "channel": "CONSTRUCT X",
+      "title": "How Africa is Building a $50 Billion Wall to Stop the Sahara",
+      "durationMin": 21.65,
+      "words": 2824,
+      "wpm": 130.4,
+      "hookPayoffSec": 209,
+      "sections": ["0:00 desert-frontier hook", "1:30 scale and Sahel context", "4:00 land degradation", "7:00 village methods / zai pits", "10:00 tree and soil restoration", "13:00 funding and delivery", "16:00 mosaic-versus-wall turn", "19:00 outcomes / close"],
+      "sentenceLenMedian": 9,
+      "openLoops": ["Can a wall stop a shifting desert?", "What is actually being built?", "Which local methods retain water?", "Is the result one wall or a mosaic?"]
+    },
+    {
+      "id": "h3OG5VgcxY0",
+      "channel": "Make Tech Future",
+      "title": "Engineers Buried Old Tires In This Desert River — What Happened To Water Was Unreal",
+      "durationMin": 19.97,
+      "words": 3042,
+      "wpm": 152.4,
+      "hookPayoffSec": 449,
+      "sections": ["0:00 tire intervention hook", "1:30 desert-channel context", "4:00 inventor and installation", "7:30 reported water / sediment result", "10:30 rock-structure research", "13:30 limits of evidence", "16:00 replication and tradeoffs", "18:30 measured close"],
+      "sentenceLenMedian": 12,
+      "openLoops": ["Why bury tires in a wash?", "Did the water return?", "What evidence supports the mechanism?", "Was this specific installation independently measured?"]
+    },
+    {
+      "id": "hAWq04YmHiQ",
+      "channel": "Make Tech Future",
+      "title": "How a Group of Young Men in 1933 Solved a Water Crisis in The Desert — And Nobody Knows About It",
+      "durationMin": 16.20,
+      "words": 2688,
+      "wpm": 165.9,
+      "hookPayoffSec": 376,
+      "sections": ["0:00 forgotten 1933 project", "1:30 drought and place", "3:20 project mechanism", "6:00 construction and labor", "8:30 operating history", "11:00 evidence / legacy", "14:00 rediscovery", "15:30 close"],
+      "sentenceLenMedian": 13,
+      "openLoops": ["What did the young builders do?", "How did it supply water?", "Why did the story disappear?", "What survives today?"]
+    },
+    {
+      "id": "hfRtmYqdLjM",
+      "channel": "Dennis Farley",
+      "title": "Everyone's Watching the Wrong Three Gorges Dam Disaster...",
+      "durationMin": 13.47,
+      "words": 2390,
+      "wpm": 177.5,
+      "hookPayoffSec": 142,
+      "hookPayoffTiming": "estimated; transcript has no caption timestamps",
+      "sections": ["0:00 familiar-disaster misdirection", "1:15 expected and actual risks", "3:00 dam-operation stakes", "6:15 structural / flood explanation", "8:30 consequences", "10:30 comparison / disputed claims", "12:00 warning and close"],
+      "sentenceLenMedian": 15,
+      "openLoops": ["What is the overlooked disaster?", "Which risk is being missed?", "What would failure affect?", "How does this compare with the famous event?"]
+    },
+    {
+      "id": "O7_4xNX6Fzc",
+      "channel": "CONSTRUCT X",
+      "title": "How Italy Built an Invisible $7 Billion Barrier to Stop the Sea From Taking Venice",
+      "durationMin": 23.57,
+      "words": 3432,
+      "wpm": 145.6,
+      "hookPayoffSec": 447,
+      "sections": ["0:14 gate promise", "1:45 1966 flood / lagoon", "5:01 inlet geography", "7:27 flap-gate mechanism", "12:00 installation", "15:46 operation and cost", "17:18 closures / ecology", "20:56 corrosion and future"],
+      "sentenceLenMedian": 10,
+      "openLoops": ["How do hidden gates rise?", "Can they stay open and protect Venice?", "How often can the lagoon close?", "Is the barrier worth its cost?"]
+    },
+    {
+      "id": "PU4z-1l_Bu0",
+      "channel": "Dennis Farley",
+      "title": "China Built a Dam That Killed 170,000 People, Then Hid It for 30 Years",
+      "durationMin": 19.62,
+      "words": 3235,
+      "wpm": 164.9,
+      "hookPayoffSec": 199,
+      "sections": ["0:00 warning / disaster promise", "1:02 flood-control campaign", "2:31 gate design and warning", "4:15 storm and cascade setup", "8:30 breach / downstream failures", "13:00 rescue and toll", "15:08 suppression and disclosure", "17:40 engineering lesson / close"],
+      "sentenceLenMedian": 17,
+      "openLoops": ["Who warned officials?", "Why were too few gates built?", "How did failures cascade?", "What is the defensible death toll?", "Was the report suppressed?"]
+    },
+    {
+      "id": "pzV1PyMKObA",
+      "channel": "Dubai Unfiltered",
+      "title": "Dubai Can't Fix the Burj Khalifa — And It Can't Tear It Down Either",
+      "durationMin": 17.67,
+      "words": 2188,
+      "wpm": 123.8,
+      "hookPayoffSec": 227,
+      "sections": ["0:00 hidden-system hook", "1:56 construction promise", "3:47 sewage logistics", "5:15 movement / access", "8:38 ownership costs", "11:16 lead magnet", "12:43 demolition constraints", "14:33 ownership close"],
+      "sentenceLenMedian": 15.5,
+      "openLoops": ["What is the hidden system?", "Who pays for the maintenance?", "Can residents coordinate repairs?", "What is the alternative to repair?"]
+    },
+    {
+      "id": "UtGDFEXoyUM",
+      "channel": "CONSTRUCT X",
+      "title": "How South Korea Built a $20 Billion Wall Across the Sea",
+      "durationMin": 21.32,
+      "words": 2712,
+      "wpm": 127.2,
+      "hookPayoffSec": 142,
+      "sections": ["0:12 sea-wall / tide hook", "1:34 seabed and trench", "5:55 embankment section", "8:44 accelerating current", "10:30 northern gap test", "12:30 southern closure", "14:58 armor / cost / reclamation", "18:29 ecosystem and livelihoods"],
+      "sentenceLenMedian": 7,
+      "openLoops": ["Can the seabed carry the wall?", "How can crews work between tides?", "Why close the gaps in sequence?", "What are the ecological costs?"]
+    },
+    {
+      "id": "ZgLG6Sx8-kw",
+      "channel": "Mega Engineering",
+      "title": "How Nepal Built a $140M Dam That Took 10 Years to Build—and 7 Months to Break",
+      "durationMin": 13.73,
+      "words": 2041,
+      "wpm": 148.6,
+      "hookPayoffSec": 134,
+      "sections": ["0:00 lost-plant result", "0:48 gorge and flood exposure", "2:14 geology / tunnel risk", "4:08 access and delay", "6:06 cavern and turbines", "8:25 cost / commissioning", "11:00 flood damage / repair", "12:28 risk bargain / close"],
+      "sentenceLenMedian": 9.5,
+      "openLoops": ["How can a plant work in a dangerous gorge?", "Why did construction take so long?", "How did seven months undo the build?", "Can the headworks be restored?"]
+    }
+  ],
+  "aggregate": {
+    "medianWpm": 142.65,
+    "hookPayoffSec": {
+      "p25": 142,
+      "median": 204,
+      "p75": 265,
+      "definition": "Linear-interpolated percentiles over the 12 analyst-coded first mechanism/cause payoffs; two times estimated from untimed transcripts."
+    },
+    "medianSections": 8,
+    "medianLengthMin": 19.97,
+    "medianSentenceLenMedian": 12,
+    "lowPerformer": {
+      "id": "O7_4xNX6Fzc",
+      "viewsAtCollection": 675,
+      "runtimeMin": 23.57,
+      "firstMechanismSec": 447
+    }
+  },
+  "proposedEDIT_DNA": {
+    "narration": {
+      "wpmRange": [135, 150],
+      "wpmCenter": 143,
+      "sentenceLengthCeilingWords": 22,
+      "rehookIntervalSec": [45, 75],
+      "hookDevices": ["physical obstacle + scale", "promise/result contradiction", "visible mechanism before abstract context", "one precise number translated into a human or spatial comparison", "earned modern consequence"]
+    },
+    "provenance": "Synthesis of 12 supplied transcripts and runtimes in competitors.md. Median WPM 142.65; per-video median sentence lengths range 7–17 words with pooled median 12. The 22-word sentence ceiling and 45–75 second re-hook target are editorial recommendations, not measured competitor thresholds. Re-hooks should come from a causal reveal, diagram, verified number, or unanswered question—not repeated teaser phrasing."
+  }
+}
