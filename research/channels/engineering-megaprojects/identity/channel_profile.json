@@ -1,0 +1,62 @@
+{
+  "channel_id": "engineering-megaprojects",
+  "primary_niche": "Engineering, civil infrastructure, cities and megaprojects",
+  "niche_id": "engineering-megaprojects",
+  "domain_strategy": "engineering-megaprojects",
+  "format_id": "documentary",
+  "format": "Evidence-led long-form engineering documentary-explainers",
+  "profile_mix": {
+    "documentary": 0.6,
+    "science_tech": 0.3,
+    "travel_geography": 0.1
+  },
+  "presenter": {
+    "mode": "faceless"
+  },
+  "audience": {
+    "age_range": "Primary 25–54; secondary 18–24 and 55–64",
+    "knowledge_level": "Curious non-specialist; no engineering prerequisite. Define technical terms once, then build toward moderate technical detail through diagrams and examples.",
+    "region": "Provisional targeting weights, not observed analytics: United States 45%; UK, Canada and Australia 25%; other English-language markets 30%. Prioritize U.S. structure searches; the Lake Mead keyword estimate reports 45% U.S. search share. Revisit after channel Analytics are available.",
+    "language": "English; broadly international wording, U.S.-standard units with metric equivalents where they clarify scale.",
+    "reading_speed": "Standard-to-moderate. Keep cards brief, read important numbers aloud, allow 3–5 seconds for dense figures or technical labels. Current engineering-strategy baseline: voice 132–158 wpm; on-screen reading baseline 257 wpm.",
+    "visual_sensitivity": "Medium-high motion tolerance with no flashes or strobe effects. Keep maps, diagrams and data cards mobile-legible; rotate visual families and leave pauses after dense evidence."
+  },
+  "editorial": {
+    "authority_level": "Primary-source-led documentary; attribute important figures and distinguish measured, estimated, historical and projected values.",
+    "evidence_burden": "High. Prefer official records, technical reports, public archives and source datasets. Preserve asset-level provenance and rights; use original audio only after source and use terms are checked.",
+    "sensationalism": "Restrained tension. Use curiosity and consequence without false countdowns, unsupported blame or disaster spectacle.",
+    "visual_density": "Moderate-high and varied: archival film, real maps, 3D cutaways, diagrams and data charts. Avoid repeating the same map mode or stacking dense labels."
+  },
+  "confidence": 0.82,
+  "evidence": [
+    "research/channels/engineering-megaprojects/competitors.md (competitor formats, production style, titles, view outliers and observed visual gaps; researched 2026-09-24)",
+    "research/channels/engineering-megaprojects/keywords.md (51 measured terms; U.S. market signals include Lake Mead 45% and engineering 24%)",
+    "research/channels/engineering-megaprojects/topics_video1.md and topics_video1.json (20-topic score table; Hoover Dam + Lake Mead selected for Video 1)",
+    "research/channels/engineering-megaprojects/transcripts/ (12 competitor transcripts; narrative and terminology evidence)",
+    "build/config/style_profile_registry.json (documentary, science_tech and travel_geography registered styles)",
+    "build/config/domain_strategies.json: strategies.engineering-megaprojects (look profile, map/diagram/3D treatment preferences and adaptive targets)",
+    "NARA film item record ARC 37058: https://archive.org/details/gov.archives.arc.37058",
+    "USBR Hoover Dam facts: https://www.usbr.gov/lc/hooverdam/faqs/damfaqs.html",
+    "LoC HAER NV-27-K record: https://www.loc.gov/item/nv0335/",
+    "FDR Presidential Library audio record: https://www.fdrlibrary.org/utterancesfdr"
+  ],
+  "look_hints": {
+    "brand_working_name": "Works Atlas (provisional pending YouTube handle check)",
+    "palette": {
+      "ink": "#071A2B",
+      "paper": "#E7F2F5",
+      "signal": "#F2A900",
+      "muted": "#6B8794",
+      "danger": "#C64B3C",
+      "safe": "#4E9B79"
+    },
+    "typography": {
+      "display": "IBM Plex Sans",
+      "body": "Inter",
+      "mono": "IBM Plex Mono",
+      "title": "Barlow Condensed"
+    },
+    "image_language": "Accurate site and route maps, source-identified archival photographs/film, clean sectioned 3D cutaways, restrained blueprint-grid annotations, one amber focal cue, no synthetic documentary evidence.",
+    "thumbnail_system": "Three deliberately different variants per video: object hero, contrast/versus, and text-led curiosity; check at 168×94 and keep each factual claim sourceable."
+  }
+}
