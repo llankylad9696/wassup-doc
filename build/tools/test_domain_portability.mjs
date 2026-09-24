@@ -9,13 +9,30 @@ const root = process.cwd();
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
 const readJson = file => JSON.parse(read(file));
 
+const currentProfile = readJson("build/intelligence/channel_profile.json");
+const domainConfig = readJson("build/config/domain_strategies.json");
+const canonical = value => String(domainConfig.aliases?.[String(value || "").trim().toLowerCase()] || value || "").trim().toLowerCase();
+const declared = String(currentProfile.domain_strategy || "").trim().toLowerCase();
+const niche = String(currentProfile.niche_id || "").trim().toLowerCase();
+const expectedCurrentId = declared
+  ? canonical(declared)
+  : (niche && domainConfig.strategies[canonical(niche)] ? canonical(niche) : canonical(domainConfig.defaultStrategy || "generic"));
 const current = resolveDomainStrategy(root);
-assert.equal(current.id, "grocery-label-investigation", "current Grocery Verdict profile must stay explicitly pinned to its compatibility strategy so active-episode semantics do not drift");
-assert.equal(current.mediaPlanMode, "grocery-v1");
-assert.equal(current.researchMode, "grocery-regulatory-v1");
-assert.equal(current.entityQueryPolicy.queryTemplate, "{subject} review", "entity-level YouTube review search belongs to the Grocery strategy");
-assert.equal(current.sceneGrammar.formatDnaFile, "production/FORMAT_DNA.json", "countdown/rank-card/safe-pick grammar is selected by the Grocery strategy");
-assert.equal(current.sceneGrammar.rankedListEnabled, true, "Grocery explicitly opts into rank-card/countdown grammar");
+assert.equal(current.id, expectedCurrentId, "the active channel must resolve its declared or default domain strategy");
+const registeredCurrent = domainConfig.strategies[current.id];
+assert.ok(registeredCurrent, `resolved channel strategy ${current.id} must be registered`);
+assert.equal(current.mediaPlanMode, registeredCurrent.mediaPlanMode, "the resolved channel must retain its strategy-specific media planner");
+assert.equal(current.researchMode, registeredCurrent.researchMode, "the resolved channel must retain its strategy-specific research adapter");
+if (current.id === "grocery-label-investigation") {
+  assert.equal(current.mediaPlanMode, "grocery-v1");
+  assert.equal(current.researchMode, "grocery-regulatory-v1");
+  assert.equal(current.entityQueryPolicy.queryTemplate, "{subject} review", "entity-level YouTube review search belongs to the Grocery strategy");
+  assert.equal(current.sceneGrammar.formatDnaFile, "production/FORMAT_DNA.json", "countdown/rank-card/safe-pick grammar is selected by the Grocery strategy");
+  assert.equal(current.sceneGrammar.rankedListEnabled, true, "Grocery explicitly opts into rank-card/countdown grammar");
+} else {
+  assert.notEqual(current.mediaPlanMode, "grocery-v1", "a non-Grocery channel must not inherit the Grocery media planner");
+  assert.notEqual(current.researchMode, "grocery-regulatory-v1", "a non-Grocery channel must not inherit Grocery regulatory research");
+}
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-domain-portability-"));
 fs.mkdirSync(path.join(temp, "build", "config"), {recursive:true});
@@ -122,11 +139,12 @@ assert.match(specializedResearch, /resolveDomainStrategy/);
 assert.match(specializedResearch, /row\.brand\s*\|\|\s*row\.entity/);
 assert.match(specializedResearch, /row\.product\s*\|\|\s*row\.subject/);
 
-const neutralQueryExample = read("research/grocery_queries.example.json");
-assert.doesNotMatch(neutralQueryExample, /\b(?:bread|grocery|food[- ]safety|ingredient|nutrition|recall|supermarket)\b/i, "compatibility query example must not teach a future domain author Grocery Verdict semantics");
+const neutralQueryExample = read("research/evidence_queries.example.json");
+assert.doesNotMatch(neutralQueryExample, /\b(?:bread|grocery|food[- ]safety|ingredient|nutrition|recall|supermarket)\b/i, "channel-neutral query example must not teach a future domain author Grocery Verdict semantics");
 const neutralQueryDoc = JSON.parse(neutralQueryExample);
-assert.match(neutralQueryDoc.episode, /^EP\d{3}$/);
-assert.ok(neutralQueryDoc.items?.[0]?.entity && neutralQueryDoc.items?.[0]?.subject && neutralQueryDoc.items?.[0]?.query, "compatibility query example must expose a channel-neutral entity/subject/query envelope");
+assert.match(neutralQueryDoc.episode, /^(?:EP\d{3}|EP###)$/i, "channel-neutral query example must use a concrete or explicit episode placeholder");
+assert.ok(neutralQueryDoc.items?.[0]?.subject && neutralQueryDoc.items?.[0]?.query && neutralQueryDoc.items?.[0]?.evidenceIntent, "channel-neutral query example must expose subject, query, and evidence-intent fields");
+assert.ok(Array.isArray(neutralQueryDoc.items[0].preferredSourceTypes) && Array.isArray(neutralQueryDoc.items[0].sourceUrls), "channel-neutral query example must expose source constraints without a domain-specific provider catalog");
 
 const prepareAlias = read("build/tools/prepare_grocery_episode.mjs");
 assert.match(prepareAlias, /prepare_episode\.mjs/);
@@ -144,7 +162,6 @@ assert.ok(!s06QueryInputs.includes("build/config/grocery_evidence_sources_impl.j
 const s09 = map.stages.find(stage => stage.id === "S09");
 assert.equal(s09?.persistentSupervisor?.workflow?.[0]?.packageScript, "media:plan:author", "S09 must continue through the strategy-dispatched media-plan package route");
 
-const domainConfig = readJson("build/config/domain_strategies.json");
 for (const [alias, target] of Object.entries(domainConfig.aliases || {})) {
   assert.ok(domainConfig.strategies[target], `domain alias ${alias} must terminate at a registered strategy, got ${target}`);
 }

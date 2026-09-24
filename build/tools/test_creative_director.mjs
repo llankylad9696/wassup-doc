@@ -15,7 +15,7 @@ const documentary = resolveCreativeContract(root, {
     profile_mix: {},
   },
 });
-assert.equal(documentary.version, 2);
+assert.equal(documentary.version, 3, "creative contract version tracks the current resolved schema");
 assert.equal(documentary.profiles.dominant, "documentary");
 assert.equal(documentary.profiles.mix.documentary, 1);
 assert.equal(documentary.presenter.mode, "faceless", "omitting presenter config must resolve through the active policy default rather than hardcoded channel logic");

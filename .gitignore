@@ -99,6 +99,9 @@ plan/orders/W02/
 plan/orders/W03/
 plan/orders/W04/
 
+# Raw public comment corpus is local research evidence; keep the sanitized file under 5 MB.
+research/channels/engineering-megaprojects/comments/comments_raw.jsonl
+
 # Deterministic per-look 3D LUTs, regenerated on demand by build/tools/lib/look_grade.mjs.
 build/config/look_luts/*.cube
 build/tools/lib/__pycache__/

@@ -1,0 +1,106 @@
+#!/usr/bin/env node
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {spawnSync} from "node:child_process";
+import {fileURLToPath} from "node:url";
+import {clearCopiedState, writeChannelOwnedFiles} from "./channel_init.mjs";
+import {loadEditorialContract} from "./lib/editorial_scenes.mjs";
+import {loadRenderContract} from "./lib/render_input.mjs";
+import {loadFreeFirstPolicy} from "./lib/free_first_router.mjs";
+import {loadReviewGatewayPolicy} from "./lib/openai_review_gateway.mjs";
+import {validateGeneratedImageProfile} from "./lib/generated_image_route_policy.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "channel-init-portability-"));
+const excludedPrefixes = [
+  ".git", ".codex", ".worktrees", ".tmp", "node_modules", "assets", "videos", "plan", ".agents",
+  "build/runtime", "build/analysis", "build/semantic_qa", "build/intake", "build/drafts", "build/analytics",
+  "build/task_cache", "build/_archive", "production/jobs", "production/completed", "production/reservations",
+  "production/inbox",
+];
+const shouldCopy = source => {
+  if (source === ROOT) return true;
+  if (fs.lstatSync(source).isSymbolicLink()) return false;
+  const relative = path.relative(ROOT, source).replaceAll("\\", "/");
+  if (relative.split("/").some(segment => /^EP\d{3}$/i.test(segment))) return false;
+  return !excludedPrefixes.some(prefix => relative === prefix || relative.startsWith(`${prefix}/`));
+};
+const readJson = (root, relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
+const digest = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const preserved = [
+  "build/config/domain_strategies.json",
+  "build/config/free_first_routing.json",
+  "build/config/generated_image_profile.json",
+  "build/config/legacy_data_contract.json",
+  "build/config/review_gateway_policy.json",
+  "build/tools/lib/free_first_router.mjs",
+  "build/tools/lib/work_orders.mjs",
+  "production/FORMAT_DNA.template.json",
+];
+
+try {
+  fs.cpSync(ROOT, tempRoot, {recursive: true, filter: shouldCopy});
+  const before = new Map(preserved.map(relative => [relative, digest(path.join(tempRoot, relative))]));
+  clearCopiedState(tempRoot);
+  const domainId = "engineering-megaprojects";
+  const domain = readJson(tempRoot, "build/config/domain_strategies.json").strategies[domainId];
+  assert.ok(domain, `registered channel strategy ${domainId} must survive bootstrap`);
+  writeChannelOwnedFiles(tempRoot, {
+    slug: "portable-test",
+    name: "Portable Test Channel",
+    domainId,
+    strategy: domain,
+    formatOverlayId: null,
+    engineRoot: tempRoot,
+  });
+
+  for (const [relative, hash] of before) {
+    assert.equal(digest(path.join(tempRoot, relative)), hash, `channel init must preserve engine-owned ${relative}`);
+  }
+  const formatDna = readJson(tempRoot, "production/FORMAT_DNA.json");
+  assert.equal(formatDna.channel, "portable-test");
+  assert.equal(formatDna.domainStrategy, domainId);
+  assert.deepEqual(formatDna.graphics?.itemTakeover?.durationSec, [2, 5]);
+  assert.equal(formatDna.groceryVerdictTargets, undefined, "bootstrap format must not inherit Grocery-only editorial targets");
+  const editorial = loadEditorialContract(tempRoot, "build/config/legacy_data_contract.json");
+  assert.deepEqual(editorial.authorableItems.get("hold")?.constraintRange, [2, 5]);
+  assert.ok(loadRenderContract(tempRoot, "build/config/legacy_data_contract.json").groups.items.hold);
+
+  const freeFirst = loadFreeFirstPolicy(tempRoot);
+  assert.ok([1, 2].includes(freeFirst.schemaVersion) && freeFirst.tiers.length > 0);
+  const review = loadReviewGatewayPolicy(tempRoot);
+  assert.deepEqual(Object.keys(review.gateways).sort(), ["agentrouter", "bluesminds", "omniroute", "orcarouter"]);
+  const imageProfile = readJson(tempRoot, "build/config/generated_image_profile.json");
+  assert.deepEqual(validateGeneratedImageProfile(imageProfile).routeOrder, ["agent-space-api", "codex-in-house"]);
+  assert.equal(readJson(tempRoot, "production/OWNED_SFX_LIBRARY.json").status, "empty-bootstrap-kit");
+  assert.equal(readJson(tempRoot, "build/episode_cursor.json").episode, null, "fresh channel stays idle");
+
+  const env = {...process.env, CI: "1", PRODUCTION_AGENT: "codex", NODE_NO_WARNINGS: "1", NO_NETWORK: "1"};
+  env.MEDIA_TRANSMISSION_AUTHORITY = "";
+  env.PROVIDER_TRANSMISSION_AUTHORITY = "";
+  for (const key of Object.keys(env)) if (/(?:API[_-]?KEY|ACCESS[_-]?TOKEN|AUTHORIZATION|PASSWORD|SECRET|COOKIE)/i.test(key)) delete env[key];
+  const sfxTest = spawnSync(process.execPath, [path.join(ROOT, "build/tools/test_sfx_library.mjs")], {
+      cwd: ROOT,
+      encoding: "utf8",
+      env: {...env, WASSUP_TEST_PROJECT_ROOT: tempRoot},
+      timeout: 120_000,
+      windowsHide: true,
+      shell: false,
+    });
+  assert.equal(sfxTest.status, 0, `SFX library contract on initialized channel: ${sfxTest.error?.message || sfxTest.stderr || sfxTest.stdout}`);
+  const domainTest = spawnSync(process.execPath, [path.join(ROOT, "build/tools/test_domain_portability.mjs")], {
+    cwd: tempRoot,
+    encoding: "utf8",
+    env,
+    timeout: 120_000,
+    windowsHide: true,
+    shell: false,
+  });
+  assert.equal(domainTest.status, 0, `domain portability contract on initialized channel: ${domainTest.error?.message || domainTest.stderr || domainTest.stdout}`);
+  console.log("test_channel_init_portability: PASS (engine contracts preserved; neutral format, domain profile, and empty SFX bootstrap satisfy channel contracts)");
+} finally {
+  fs.rmSync(tempRoot, {recursive: true, force: true});
+}

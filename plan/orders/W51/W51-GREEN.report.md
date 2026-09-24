@@ -1,0 +1,11 @@
+Implemented the W51 fixes and wrote the durable report: [W51-GREEN report](<C:/Users/munya/Desktop/TQP hyper/Wassup Doc/plan/orders/W51/W51-GREEN.report.md>).
+
+- **(a) Engine defects:** `test_review_gateway_contracts` listed review routes the adapter does not trust; removed them from that catalog. `test_work_orders` rejected the configured schema v2; it now accepts supported v1/v2 policies with tiers. The older Titanic checkout also lacked the tracked phase35 closure script; the current engine contains it and the test passes.
+- **(b) Channel bootstrap:** `test_editorial_scenes` and `test_render_input` could not resolve `graphics.itemTakeover.durationSec`. `channel_init` now uses a neutral FORMAT_DNA template with the required range.
+- **(c) Test/fixture assumptions:** `test_execution_blueprint` assumed a live cursor and flagged a synthetic episode; the current runner uses a temporary map projection. `test_domain_portability` assumed Grocery; it now follows the declared channel strategy and checks Grocery rules conditionally. `test_creative_director` expected v2 instead of v3. `test_sfx_library` now permits only an explicit empty, fail-closed bootstrap kit. The phase35 image fixture now declares the required route order and runs offline.
+
+The new portability test simulates channel reset and bootstrap in a temp copy, checks engine contracts remain intact, and runs domain and SFX checks against that channel.
+
+**Critical results:** 32 PASS; `test_s15_restored_residual_continuation` and `qualify_s15_s30_release_candidate` need director verification. Targeted `test_editorial_scenes` (33/33), `test_sfx_library`, and `test_phase35_defect004` pass. The director still needs `--critical`, `--all`, and `--stress --rounds 5` on a clean tree.
+
+The sweep ran at `b619029`, when packet and HEAD matched. HEAD later advanced to `d88c667`; the packet remains at `b619029`. The report records this mismatch. **HARDCODED files changed:** `build/tools/test_phase35_defect004.mjs`, `build/tools/test_sfx_library.mjs`.

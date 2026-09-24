@@ -53,25 +53,6 @@
       "rotationOwner": "omniroute",
       "opaqueAutoRouting": false,
       "allowedPurposes": ["qualification", "engineering", "candidate-review", "generated-media-review", "storyboard-review", "semantic-frame-review", "audit"]
-    },
-    "claude-local": {
-      "baseUrl": "local://claude-code",
-      "credentialEnv": null,
-      "protocol": "claude-code-subscription",
-      "fundingState": "USER_SUBSCRIPTION",
-      "defaultRouteState": "UNQUALIFIED",
-      "model": "claude-opus-5-5",
-      "allowedPurposes": ["script", "storyboard", "youtube-metadata", "documentation"]
-    },
-    "agent-space": {
-      "baseUrl": "https://api.agent.space/v1",
-      "credentialEnv": "AGENT_SPACE_API_KEY",
-      "protocol": "openai-responses",
-      "fundingState": "UNKNOWN_BILLING",
-      "defaultRouteState": "UNQUALIFIED",
-      "modelsEndpoint": "https://api.agent.space/v1/models",
-      "allowedModels": ["gpt-6-astra", "gpt-image-2.5-flare", "gpt-image-2"],
-      "allowedPurposes": ["script-critique", "generated-image", "qualification", "audit"]
     }
   },
   "qualification": {

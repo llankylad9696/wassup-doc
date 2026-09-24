@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   git,
   gitBranch,
@@ -137,8 +137,19 @@ function channelProfile({ slug, name, domainId, strategy, formatOverlayId = null
   };
 }
 
-function writeChannelOwnedFiles(root, { slug, name, domainId, strategy, formatOverlayId, engineRoot }) {
+export function writeChannelOwnedFiles(root, { slug, name, domainId, strategy, formatOverlayId, engineRoot }) {
   const profile = channelProfile({ slug, name, domainId, strategy, formatOverlayId });
+  const formatDna = readJson(path.join(engineRoot, "production", "FORMAT_DNA.template.json"), "neutral format DNA template");
+  if (!Array.isArray(formatDna.graphics?.itemTakeover?.durationSec) || formatDna.graphics.itemTakeover.durationSec.length !== 2) {
+    throw new Error("neutral format DNA template must declare graphics.itemTakeover.durationSec as a two-value range");
+  }
+  Object.assign(formatDna, {
+    referenceClass: `${name} evidence-led explainer`,
+    channel: slug,
+    domainStrategy: domainId,
+    formatOverlay: formatOverlayId,
+    status: "bootstrap-placeholder",
+  });
   writeJsonAtomic(path.join(root, "build", "intelligence", "channel_profile.json"), profile);
   writeJsonAtomic(path.join(root, "build", "config", "narration_profile.json"), {
     schemaVersion: 1, status: "unlocked", voiceId: null, voiceName: null, language: "en-US",
@@ -152,7 +163,7 @@ function writeChannelOwnedFiles(root, { slug, name, domainId, strategy, formatOv
   writeText(path.join(root, "production", "BRAND_SYSTEM.md"), `# ${name} brand system\n\nThis channel was bootstrapped from the ${domainId} strategy. Replace this channel-owned brief with approved brand guidance before production.\n\n- Brand: ${name}\n- Look source: build/intelligence/channel_profile.json\n- Palette: ${JSON.stringify(profile.lookProfile.palette)}\n- Typography: ${JSON.stringify(profile.lookProfile.typography)}\n`);
   writeText(path.join(root, "production", "AUDIENCE_STYLE.md"), `# ${name} audience and style\n\nAudience, voice and editorial choices are intentionally unlocked by channel_init.\n`);
   writeText(path.join(root, "production", "DESIGN.md"), `# ${name} design brief\n\n- Look: ${profile.lookProfile.brand}\n- Grade: ${profile.lookProfile.grade}\n- Canvas: ${profile.lookProfile.canvas.width}x${profile.lookProfile.canvas.height} @ ${profile.lookProfile.canvas.fps}fps\n- Caption style: ${profile.lookProfile.captionStyle}\n`);
-  writeJsonAtomic(path.join(root, "production", "FORMAT_DNA.json"), { schemaVersion: 1, referenceClass: `${name} evidence-led explainer`, channel: slug, domainStrategy: domainId, status: "bootstrap-placeholder" });
+  writeJsonAtomic(path.join(root, "production", "FORMAT_DNA.json"), formatDna);
   writeJsonAtomic(path.join(root, "production", "BACKDROP_LIBRARY.json"), { schemaVersion: 1, channelId: slug, backdrops: [] });
   writeJsonAtomic(path.join(root, "production", "OWNED_SFX_LIBRARY.json"), {
     schemaVersion: 1, channel: name, channelId: slug, channelKits: { [slug]: { channelId: slug, cueNames: [], kinds: [], variants: [], librarySource: "channel bootstrap" } },
@@ -167,7 +178,7 @@ function writeChannelOwnedFiles(root, { slug, name, domainId, strategy, formatOv
   writeJsonAtomic(path.join(root, "research", "evidence_queries.example.json"), { schemaVersion: 1, episode: "EP###", items: [{ id: "claim-id", query: "concrete subject and primary source", subject: "subject", evidenceIntent: "fact to support", preferredSourceTypes: ["primary source"], sourceUrls: [] }] });
 }
 
-function clearCopiedState(root) {
+export function clearCopiedState(root) {
   // Secrets are account/engine-owned, never channel-owned. A normal ignored .env is not present
   // in a worktree, but remove it defensively if a fixture or legacy checkout tracked one.
   removeRelative(root, ".env");
@@ -238,5 +249,8 @@ function main() {
   }
 }
 
-try { main(); }
-catch (error) { console.error(`channel_init: ${error.message}`); process.exitCode = 1; }
+const invokedPath = process.argv[1] ? pathToFileURL(path.resolve(process.argv[1])).href : "";
+if (import.meta.url === invokedPath) {
+  try { main(); }
+  catch (error) { console.error(`channel_init: ${error.message}`); process.exitCode = 1; }
+}

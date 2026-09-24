@@ -6,8 +6,8 @@ const CONFIG_RELATIVE = path.join("build", "config", "free_first_routing.json");
 export function loadFreeFirstPolicy(root = process.cwd()) {
   const file = path.join(root, CONFIG_RELATIVE);
   const policy = JSON.parse(fs.readFileSync(file, "utf8"));
-  if (policy?.schemaVersion !== 1 || !Array.isArray(policy.tiers)) {
-    throw new Error("free-first routing policy is missing schemaVersion 1 or tiers");
+  if (![1, 2].includes(policy?.schemaVersion) || !Array.isArray(policy.tiers)) {
+    throw new Error("free-first routing policy must use a supported schemaVersion (1 or 2) and declare tiers");
   }
   return policy;
 }

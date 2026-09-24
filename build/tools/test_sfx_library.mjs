@@ -9,14 +9,15 @@
 //     which was never reviewed. It rendered silent for a while, then hard-failed once the approval
 //     gate landed.
 //
-// Both reduce to one invariant: EVERY cue role the renderer resolves must be bound to an approved
-// cue whose file is on disk, using only sources that survive an episode reset.
+// Populated channel kits must bind every renderer role to an approved cue whose file is on disk,
+// using only sources that survive reset. A new channel's explicit empty-bootstrap-kit is a valid
+// pre-production state; rendering still fails closed until its roles are reviewed and bound.
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const ROOT = path.resolve(process.env.WASSUP_TEST_PROJECT_ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".."));
 const GEN = path.join(ROOT, "build", "gen.mjs");
 const LIB = path.join(ROOT, "production", "OWNED_SFX_LIBRARY.json");
 
@@ -26,15 +27,18 @@ const fail = (msg) => failures.push(msg);
 if (!fs.existsSync(LIB)) { console.error(`SFX LIBRARY TEST FAIL: ${path.relative(ROOT, LIB)} is missing.`); process.exit(1); }
 const lib = JSON.parse(fs.readFileSync(LIB, "utf8"));
 const gen = fs.readFileSync(GEN, "utf8");
+const emptyBootstrap = lib.status === "empty-bootstrap-kit";
+const cues = Array.isArray(lib.cues) ? lib.cues : [];
 
 // --- the two-key approval rule, mirroring gen.mjs approvedSfxNames() -------------------------
 const reviewed = new Set(lib.review?.reviewedCueNames || []);
 const approved = new Set();
-for (const c of lib.cues || []) if (c.status === "approved" && reviewed.has(c.name)) approved.add(c.name);
-if (!approved.size) fail("no cue is approved — the two-key rule (status 'approved' AND listed in review.reviewedCueNames) matched nothing");
+for (const c of cues) if (c.status === "approved" && reviewed.has(c.name)) approved.add(c.name);
+if (!approved.size && !emptyBootstrap) fail("no cue is approved — the two-key rule (status 'approved' AND listed in review.reviewedCueNames) matched nothing");
+if (emptyBootstrap && (cues.length || reviewed.size)) fail("empty-bootstrap-kit must not carry channel cues or review approvals");
 
 // --- every declared cue's file exists and matches its recorded hash --------------------------
-for (const c of lib.cues || []) {
+for (const c of cues) {
   const abs = path.join(ROOT, String(c.file || "").replaceAll("\\", "/"));
   if (!fs.existsSync(abs)) { fail(`cue "${c.name}" declares ${c.file}, which is not on disk — this is defect (2), a phantom cue`); continue; }
   const bytes = fs.readFileSync(abs);
@@ -66,8 +70,21 @@ if (!rolesToCheck.length) fail("gen.mjs resolves no cue roles at all — the rol
 for (const role of rolesToCheck) {
   for (const profile of profiles) {
     const name = resolveRole(role, profile);
-    if (!name) { fail(`role "${role}" is unbound for profile "${profile}" — gen.mjs resolves it, so a render on that profile throws`); continue; }
+    if (!name) {
+      if (!emptyBootstrap) fail(`role "${role}" is unbound for profile "${profile}" — gen.mjs resolves it, so a render on that profile throws`);
+      continue;
+    }
     if (!approved.has(name)) fail(`role "${role}" on profile "${profile}" binds cue "${name}", which is not approved in the owned library`);
+  }
+}
+if (emptyBootstrap) {
+  const defaults = Object.keys(bindings._default || {});
+  const profileBindings = Object.values(bindings._perProfile || {}).some(value => Object.keys(value || {}).length > 0);
+  if (defaults.length || profileBindings || Object.keys(lib.unboundRoles || {}).length) {
+    fail("empty-bootstrap-kit must leave channel-owned roles unassigned until reviewed cues exist");
+  }
+  if (!/if\s*\(!resolved\)\s*\{[\s\S]*?throw new Error\(/.test(gen)) {
+    fail("gen.mjs must keep unbound SFX roles fail-closed before production");
   }
 }
 
@@ -96,5 +113,5 @@ if (failures.length) {
   for (const f of failures) console.error(`  ✘ ${f}`);
   process.exit(1);
 }
-console.log(`SFX LIBRARY TEST PASS: ${approved.size} approved cue(s), ${rolesToCheck.length} role(s) bound across ${profiles.length} profile(s), files hash-verified, approval source survives reset.` +
+console.log(`SFX LIBRARY TEST PASS: ${emptyBootstrap ? "empty channel bootstrap is fail-closed" : `${approved.size} approved cue(s), ${rolesToCheck.length} role(s) bound across ${profiles.length} profile(s)`}, files hash-verified, approval source survives reset.` +
   (dynamicRoles.length ? ` (${dynamicRoles.length} dynamic call site(s) checked via parameter defaults.)` : ""));
