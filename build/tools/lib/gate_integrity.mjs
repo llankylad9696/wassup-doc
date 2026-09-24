@@ -451,6 +451,16 @@ export const GATE_FILES_HARDCODED = [
 // silently. If the user ever wants a specific file moved back to HARDCODED, that's a one-line
 // edit here reviewed like any other HARDCODED change.
 export const GATE_FILES_AUTO = [
+  // 2026-09-24 overnight integration: producer/retriever tools behind stage_runner package scripts.
+  "build/tools/media_enhance.mjs",
+  "build/tools/setup_media_tools.mjs",
+  "build/tools/package_thumbnails.mjs",
+  "build/tools/script_retention_check.mjs",
+  "build/tools/generate_ambience_ai33.mjs",
+  "build/tools/test_channel_projects.mjs",
+  "build/tools/channel_sync.mjs",
+  "build/tools/channel_status.mjs",
+  "build/tools/channel_init.mjs",
   "build/tools/refresh_provider_limits.mjs",
   // Maintenance producer for per-key Gemini capability evidence. The client consumes only its
   // permanent credential-invalid classification; all other probe outcomes remain eligible.
