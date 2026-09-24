@@ -75,3 +75,39 @@ this file is the engine's memory of how to launch, not a one-off plan.
 ## Hard rules collected so far
 - Narration numbers/symbols as words. Voice = user's AI33 id. Rights-clean media only; never bypass bot
   protection. No paid spend, uploads or `git push` without the user. Opus conserved; Luna/Sol do the volume.
+
+## Also important — director additions (2026-09-25)
+**Monetisation safety (the #1 risk for faceless channels)**
+- YouTube's inauthentic / mass-produced / repetitive-content rules are what demonetise faceless channels. Every
+  episode needs a real point of view, sourced analysis and a varied structure; never let two episodes read as the
+  same template with names swapped (check script similarity against the channel's previous scripts before lock).
+- Use YouTube's altered/synthetic-content disclosure whenever generated imagery could be mistaken for real
+  footage; the engine records a disclosure per generated asset — surface it at upload.
+- Advertiser-friendly content: keep graphic detail out of narration and visuals (tragedy, deaths, disasters are
+  told factually and humanely) to protect RPM.
+
+**Before publishing**
+- Refresh time-sensitive claims (lake levels, prices, "record" statements, ongoing decisions) on publish day.
+- Upload private/unlisted first and wait for YouTube's copyright "Checks" before publishing; fix any claim at
+  the source (swap the clip), never argue with a genuine match.
+- Final QA: frame review (S27), loudness (−14 LUFS integrated, ≤ −1 dBTP), on-screen spelling, title/thumbnail
+  promise actually delivered in the first minute.
+
+**Discovery and packaging**
+- Upload accurate captions (SRT from our own word timings) — accessibility, search and non-native viewers.
+- Multi-language audio tracks via AI33 dubbing (YouTube supports multiple audio tracks per video) for the
+  largest non-English audiences — a large reach/RPM lever once the English format is proven.
+- 2–3 Shorts cut from each long video's strongest moments (hook, reveal, stat) pointing to the full video.
+- End screens to the next video in a series + playlists built for binge order; pinned comment with a question.
+- Publish on a consistent schedule at the audience's peak time (from analytics once available).
+
+**After publishing (first 48 hours and weekly)**
+- Watch CTR and average view duration in the first 24–48 h; use Test & compare thumbnails; retitle once if CTR
+  is clearly below the channel's baseline.
+- Weekly KPI review: impressions, CTR, average view duration / % viewed, returning viewers, subs per 1k views;
+  feed retention and comment learnings back (Phase 4).
+- Corrections policy: if a factual error is found, pin a correction and fix it in the next episode's process.
+
+**Records**
+- Per episode: rights/attribution ledger (credit CC-BY sources in the description), claim ledger, the final
+  video + small JSON evidence only (zero local media retention).
