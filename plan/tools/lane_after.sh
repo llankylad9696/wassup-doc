@@ -8,7 +8,8 @@ self="$1"; waits="$2"; order="$3"; report="$4"; model="${5:-gpt-6-luna}"; net="$
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 mkdir -p .tmp
-stamp=".tmp/.after_$self"; : > "$stamp"
+# AFTER_SINCE=<file>: count prerequisites finished after that file's mtime (lanes already running).
+if [ -n "${AFTER_SINCE:-}" ]; then stamp="$AFTER_SINCE"; else stamp=".tmp/.after_$self"; : > "$stamp"; fi
 echo "[after] $(date -Is) $self waiting for $waits" >> ".tmp/$self.log"
 deadline=$(( $(date +%s) + 18*3600 ))
 IFS=',' read -r -a names <<< "$waits"
