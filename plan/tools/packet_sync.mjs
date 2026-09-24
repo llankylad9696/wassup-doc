@@ -12,6 +12,10 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const file = path.join(root, ".codex", "control-packet.json");
 if (!fs.existsSync(file)) process.exit(0);
+// Only the engine checkout (branch codex/astra) carries the live control packet; channel projects and
+// isolated worktrees share these git hooks but must not get a dirty packet (channel_sync needs a clean tree).
+const branch = execFileSync("git", ["-C", root, "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" }).trim();
+if (branch !== (process.env.PACKET_SYNC_BRANCH || "codex/astra")) process.exit(0);
 const head = execFileSync("git", ["-C", root, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 const packet = JSON.parse(fs.readFileSync(file, "utf8"));
 if (packet.current_revision_sha === head) process.exit(0);
