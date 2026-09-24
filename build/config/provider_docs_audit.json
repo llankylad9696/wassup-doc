@@ -111,20 +111,19 @@
       ]
     },
     "loc": {
-      "status": "degraded",
+      "status": "cooldown",
       "docs": [
         "https://www.loc.gov/apis/json-and-yaml/",
         "https://www.loc.gov/apis/json-and-yaml/requests/endpoints/",
         "https://www.loc.gov/apis/json-and-yaml/working-within-limits/"
       ],
       "rules": [
-        "search results are summaries",
-        "resolve item endpoint resources",
-        "use c/sp pagination and facets",
-        "rate limited without key",
-        "no API key or auth required at all",
-        "recommended max 1,000 items per page, no paging past the 100,000th result",
-        "heavy load can drop the effective rate below documented limits and return 429 or an HTML CAPTCHA page even while under the listed rate -- pause and retry rather than treating as fatal (2026-07-17 doc check)"
+        "keyless JSON API: official 20 requests/minute; local safe budget 15/minute",
+        "image, text, and /storage-services/ media: official 150 requests/minute; local safe budget 100/minute",
+        "MARCXML: official 30 requests/minute; a block lasts 72 hours and any request during a block resets its countdown",
+        "search with at=results,pagination, c sized to need and <=100, fa facets, and dates; do not deep-page beyond result 100000",
+        "use result image_url and tile.loc.gov IIIF/full-resolution storage URLs; do not request every result's item detail",
+        "429 or challenge is a typed cooldown; refuse all requests to that class until its recorded until time"
       ],
       "docsUrls": [
         "https://www.loc.gov/apis/json-and-yaml/",
@@ -135,15 +134,13 @@
       "specSha256": null,
       "changelogUrl": null,
       "statusUrl": null,
-      "verifiedAt": "2026-09-24T16:10:40.543Z",
-      "verifiedBy": "W30-PROV",
-      "knownBlocks": [
-        "provider-blocked-bot-challenge"
-      ],
+      "verifiedAt": "2026-09-24T17:48:42.831Z",
+      "verifiedBy": "W33-ARCH",
+      "knownBlocks": [],
       "canary": {
         "request": {
           "method": "GET",
-          "url": "https://www.loc.gov/photos/?q=history&fo=json&c=1"
+          "url": "https://www.loc.gov/photos/?q=history&fo=json&at=results%2Cpagination&c=1&fa=online-format%3Aimage"
         },
         "assertions": [
           {
@@ -159,7 +156,13 @@
           "sha256": null,
           "status": "blocked"
         }
-      ]
+      ],
+      "cooldown": {
+        "host": "www.loc.gov",
+        "hostClass": "loc-json",
+        "reason": "html-challenge",
+        "until": "2026-09-24T18:44:58.658Z"
+      }
     },
     "europeana": {
       "status": "healthy",
@@ -425,8 +428,51 @@
         }
       ]
     },
+    "loc-labs": {
+      "docsUrls": [
+        "https://data.labs.loc.gov/packages/",
+        "https://data.labs.loc.gov/free-to-use/",
+        "https://data.labs.loc.gov/stereographs/",
+        "https://data.labs.loc.gov/sanborn/"
+      ],
+      "auth": "none; public package metadata",
+      "canary": {
+        "request": {
+          "method": "GET",
+          "url": "https://data.labs.loc.gov/free-to-use/sample-data/metadata.json"
+        },
+        "assertions": [
+          {
+            "path": "",
+            "type": "array"
+          }
+        ]
+      },
+      "status": "healthy",
+      "docs": [
+        "https://data.labs.loc.gov/packages/",
+        "https://data.labs.loc.gov/free-to-use/",
+        "https://data.labs.loc.gov/stereographs/",
+        "https://data.labs.loc.gov/sanborn/"
+      ],
+      "rules": [
+        "use local metadata.jsonl packages for free-to-use, stereographs, and Sanborn Maps",
+        "refresh with ETag/Last-Modified conditionals no more than weekly",
+        "search keywords, dates, and location locally; tile.loc.gov image requests use the shared loc-media budget",
+        "retain package rights statements verbatim and accept only explicit no-known-restrictions, public-domain, or free-to-use statements",
+        "2026-09-24 full-package smoke: free-to-use indexed 2,610 records and stereographs indexed 39,532; Sanborn's 86,352,964-byte metadata object range-GET returned 206 but full transfers timed out at 90s and 240s; report package unavailable and do not retry more than weekly",
+        "2026-09-24 tile smoke: five full-resolution tile.loc.gov GETs returned 200 image/jpeg and JPEG magic bytes; one candidate transport failed before a response"
+      ],
+      "verifiedAt": "2026-09-24T17:48:42.831Z",
+      "verifiedBy": "W33-ARCH",
+      "knownBlocks": [],
+      "specUrl": null,
+      "specSha256": null,
+      "changelogUrl": null,
+      "statusUrl": null
+    },
     "noaa-photo": {
-      "status": "degraded",
+      "status": "challenge-no-documented-alternative",
       "docs": [
         "https://www.photolib.noaa.gov/"
       ],
@@ -436,7 +482,8 @@
         "U.S. government works map to public-domain unless contradictory third-party restrictions appear"
       ],
       "docsUrls": [
-        "https://www.photolib.noaa.gov/"
+        "https://www.photolib.noaa.gov/",
+        "https://www.noaa.gov/digital-library"
       ],
       "specUrl": null,
       "specSha256": null,
@@ -445,19 +492,15 @@
       "verifiedAt": "2026-09-24T16:10:40.543Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [
-        "provider-blocked-bot-challenge"
+        "challenge-no-documented-alternative"
       ],
+      "routeAlternative": "commons-agency",
       "canary": {
         "request": {
           "method": "GET",
-          "url": "https://www.photolib.noaa.gov/search?_format=json&search_api_fulltext=deep%20sea&page=0&items_per_page=1"
+          "url": "https://www.noaa.gov/digital-library"
         },
-        "assertions": [
-          {
-            "path": "results",
-            "type": "array"
-          }
-        ]
+        "assertions": []
       },
       "sourceHashes": [
         {
@@ -469,8 +512,9 @@
       ]
     },
     "usgs": {
-      "status": "degraded",
+      "status": "challenge-no-documented-alternative",
       "docs": [
+        "https://www.usgs.gov/sciencebase-instructions-and-documentation/api-and-web-services",
         "https://www.sciencebase.gov/catalog/"
       ],
       "rules": [
@@ -479,6 +523,7 @@
         "retain USGS credit line and reject contradictory third-party restrictions"
       ],
       "docsUrls": [
+        "https://www.usgs.gov/sciencebase-instructions-and-documentation/api-and-web-services",
         "https://www.sciencebase.gov/catalog/"
       ],
       "specUrl": null,
@@ -488,8 +533,9 @@
       "verifiedAt": "2026-09-24T16:10:40.543Z",
       "verifiedBy": "W30-PROV",
       "knownBlocks": [
-        "provider-blocked-bot-challenge"
+        "challenge-no-documented-alternative"
       ],
+      "routeAlternative": "commons-agency",
       "canary": {
         "request": {
           "method": "GET",
@@ -1979,6 +2025,40 @@
           "status": "fetched"
         }
       ],
+      "status": "healthy"
+    },
+    "ncei-access": {
+      "docsUrls": [
+        "https://www.ncei.noaa.gov/support/access-data-service-api-user-documentation"
+      ],
+      "auth": "none for public datasets",
+      "canary": {
+        "request": {
+          "method": "GET",
+          "url": "https://www.ncei.noaa.gov/access/services/data/v1?dataset=global-summary-of-the-year&stations=USW00094728&format=json&startDate=2024-01-01&endDate=2024-12-31"
+        },
+        "assertions": [
+          {
+            "path": "",
+            "type": "array"
+          }
+        ]
+      },
+      "rules": [
+        "GET /access/services/data/v1 with dataset and optional stations, ISO date range, case-sensitive dataTypes, bbox N,W,S,E, format, station inclusion fields, and units",
+        "400 responses carry JSON error details and are not empty data",
+        "data-only route; attach dataset, stations, dates, and exact request URL to chart/stat provenance"
+      ],
+      "docs": [
+        "https://www.ncei.noaa.gov/support/access-data-service-api-user-documentation"
+      ],
+      "specUrl": null,
+      "specSha256": null,
+      "changelogUrl": null,
+      "statusUrl": null,
+      "verifiedAt": "2026-09-24T17:48:42.831Z",
+      "verifiedBy": "W33-ARCH",
+      "knownBlocks": [],
       "status": "healthy"
     },
     "wikidata": {

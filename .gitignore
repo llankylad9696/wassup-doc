@@ -87,6 +87,9 @@ build/runtime/media-cache/media-enhancement/
 build/runtime/media-cache/film-restore/
 build/runtime/media-cache/depth/
 
+# LoC Labs package metadata and shared per-host cooldown/token state.
+build/runtime/loc-cache/
+
 # engine pipeline run reports (local, regenerable)
 .tmp/engine_runs/
 .codex/archive/

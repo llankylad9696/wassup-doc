@@ -465,6 +465,15 @@ export const GATE_FILES_AUTO = [
   // fixes behind a passing canary, repair orders, degraded marking) and OmniRoute on-demand lifecycle.
   "build/tools/provider_contract_watch.mjs",
   "build/tools/lib/provider_contract_watch.mjs",
+  // W33-ARCH: provider cooldown state, bounded LoC/Labs acquisition, and data-only NCEI adapter.
+  "build/tools/lib/host_rate_limiter.mjs",
+  "build/tools/lib/providers/archival_sources.mjs",
+  "build/tools/lib/providers/ncei_access.mjs",
+  "build/tools/test_host_rate_limiter.mjs",
+  "build/tools/test_ncei_access.mjs",
+  "build/tools/test_archival_sources.mjs",
+  "build/tools/test_provider_contract_watch.mjs",
+  "build/tools/test_niche_presets.mjs",
   "build/tools/lib/omniroute_lifecycle.mjs",
   "build/tools/refresh_provider_limits.mjs",
   // Maintenance producer for per-key Gemini capability evidence. The client consumes only its

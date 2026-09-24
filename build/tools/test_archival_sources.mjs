@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import {
   ARCHIVAL_PROVIDER_IDS,
@@ -11,6 +12,9 @@ import {
   searchDpla,
   searchInternetArchive,
   searchLoc,
+  searchLocLabs,
+  refreshLocLabsIndex,
+  fetchLocMedia,
   searchNara,
   searchNoaaPhoto,
   searchUsgs,
@@ -45,7 +49,7 @@ assert.equal(normalizeArchivalRights("dpla", "https://creativecommons.org/licens
 for (const restricted of ["http://rightsstatements.org/vocab/InC/1.0/", "All rights reserved", "Use by permission", "CC-BY-NC 4.0", ""]) {
   assert.equal(normalizeArchivalRights("dpla", restricted).usable, false, `restricted rights rejected: ${restricted || "missing"}`);
 }
-assert.equal(normalizeArchivalRights("loc", "No known restrictions").usable, false, "LoC advisory is not silently promoted to public domain");
+assert.equal(normalizeArchivalRights("loc", "No known restrictions").usable, true, "LoC's explicit no-known-restrictions advisory is usable");
 assert.equal(normalizeArchivalRights("internet-archive", "NOT_IN_COPYRIGHT").normalizedClass, "public-domain");
 assert.equal(normalizeArchivalRights("internet-archive", "UNDER COPYRIGHT").usable, false);
 assert.equal(normalizeArchivalRights("internet-archive", "UNDER_COPYRIGHT").usable, false);
@@ -59,7 +63,7 @@ const mockRequest = async (url) => {
   calls.push(url);
   if (url.includes("catalog.archives.gov")) return fixture.nara.body;
   if (url.includes("www.loc.gov/item")) return fixture.loc.detail;
-  if (url.includes("www.loc.gov/photos")) return fixture.loc.search;
+  if (url.includes("www.loc.gov/photos")) return {...fixture.loc.search, results: fixture.loc.search.results.map(item => ({...item, rights_advisory: fixture.loc.detail.rights_advisory}))};
   if (url.includes("api.dp.la")) return fixture.dpla;
   if (url.includes("archive.org/advancedsearch")) return fixture["internet-archive"].search;
   if (url.includes("archive.org/metadata")) return fixture["internet-archive"].metadata;
@@ -89,9 +93,96 @@ const paginatedNara = await searchNara("Hoover Dam construction", {limit: 2, env
 }});
 assert.equal(paginatedNara.candidates.length, 2);
 assert.equal(naraPages, 1, "NARA stops once the requested usable candidate limit is met");
-const loc = await searchLoc("earthquake 1906 San Francisco", {limit: 1, requestJson: mockRequest});
+const locStateDir = fs.mkdtempSync(path.join(os.tmpdir(), "loc-json-limiter-"));
+const loc = await searchLoc("earthquake 1906 San Francisco", {limit: 1, requestJson: mockRequest, stateDir: locStateDir});
 assert.equal(loc.candidates.length, 1);
 assert.equal(loc.candidates[0].recordUrl, "https://www.loc.gov/item/loc-1/");
+assert.match(loc.candidates[0].downloadUrl, /tile\.loc\.gov\/image-services\/iiif\/service:pnp:abc:abc123\/full\/pct:100\/0\/default\.jpg/);
+assert.equal(loc.candidates[0].rightsStatement, fixture.loc.detail.rights_advisory, "LoC advisory is retained verbatim from the search result");
+const locSearchCalls = calls.filter(url => url.includes("www.loc.gov/photos"));
+assert.equal(locSearchCalls.length, 1, "one LOC search serves the requested result set");
+const locParams = new URL(locSearchCalls[0]).searchParams;
+assert.equal(locParams.get("at"), "results,pagination");
+assert.equal(locParams.get("c"), "1");
+assert.ok(locParams.getAll("fa").includes("online-format:image"));
+assert.ok(locParams.getAll("fa").includes("access-restricted:false"));
+assert.equal(calls.filter(url => /www\.loc\.gov\/item\//i.test(url)).length, 0, "search never fetches per-result item details");
+const loc25StateDir = fs.mkdtempSync(path.join(os.tmpdir(), "loc-25-limiter-"));
+const loc25Calls = [];
+const loc25 = await searchLoc("bridge construction", {limit: 25, requestJson: async url => {
+  loc25Calls.push(url);
+  return {results: Array.from({length: 25}, (_, index) => ({
+    id: `https://www.loc.gov/item/loc-bridge-${index}/`,
+    title: `Bridge construction ${index}`,
+    image_url: {full: `https://tile.loc.gov/image-services/iiif/service:pnp:bridge:${index}/full/pct:25/0/default.jpg`},
+    rights_advisory: "No known restrictions on publication.",
+  })), pagination: {total: 25}};
+}, stateDir: loc25StateDir});
+assert.equal(loc25.candidates.length, 25, "one bounded LoC page can satisfy a 25-result query");
+assert.equal(loc25Calls.length, 1, "25 LoC results consume one JSON request");
+assert.equal(new URL(loc25Calls[0]).searchParams.get("c"), "25");
+assert.equal(calls.filter(url => /www\.loc\.gov\/item\//i.test(url)).length, 0, "25-result search performs no per-result item requests");
+const locMediaDir = fs.mkdtempSync(path.join(os.tmpdir(), "loc-media-limiter-"));
+let locMediaCalls = 0;
+const locMediaResponse = await fetchLocMedia("https://tile.loc.gov/storage-services/service/pnp/test/bridge_v.jpg", {
+  stateDir: locMediaDir,
+  fetchImpl: async url => { locMediaCalls++; assert.match(url, /tile\.loc\.gov\/image-services\/iiif\/.+\/full\/pct:100\/0\/default\.jpg/); return new Response(new Uint8Array([1, 2, 3]), {status: 200, headers: {"content-type": "image/jpeg"}}); },
+});
+assert.equal(locMediaResponse.status, 200);
+assert.equal(locMediaCalls, 1, "tile media request goes through loc-media limiter");
+await assert.rejects(fetchLocMedia("https://example.test/image.jpg", {stateDir: locMediaDir, fetchImpl: async () => { throw new Error("must not request other hosts"); }}), error => error.code === "invalid-media-host");
+const locLabsRoot = fs.mkdtempSync(path.join(os.tmpdir(), "loc-labs-index-"));
+const locLabsNow = Date.parse("2026-09-24T00:00:00.000Z");
+const locLabsData = {
+  "free-to-use": [{Id: "https://www.loc.gov/item/bridge-1/", Url: "https://www.loc.gov/item/bridge-1/", Title: "Bridge construction in Detroit", Date: "1930", Location_text: ["Detroit, Michigan"], Subjects: ["bridges", "construction"], Online_format: ["Image"], Preview_url: ["https://tile.loc.gov/storage-services/service/pnp/test/bridge_150px.jpg#h=120&w=150", "https://tile.loc.gov/storage-services/service/pnp/test/bridge_v.jpg#h=1600&w=2000"], Rights: ["No known restrictions on publication."]}],
+  stereographs: [{Id: "https://www.loc.gov/item/bridge-2/", Url: "https://www.loc.gov/item/bridge-2/", Title: "Historic bridge crossing", Date: "1901", Location_text: ["Olivet, Michigan"], Online_format: ["Image"], Preview_url: ["https://tile.loc.gov/storage-services/service/pnp/stereo/bridge_150px.jpg", "https://tile.loc.gov/storage-services/service/pnp/stereo/bridgev.jpg"], Rights: ["Public domain."]}],
+  sanborn: [{Id: "https://www.loc.gov/item/map-1/", Url: "https://www.loc.gov/item/map-1/", Title: "Sanborn map of Detroit", Date: "1918-05", Location_text: ["Detroit, Michigan"], Online_format: ["Image"], Preview_url: ["https://tile.loc.gov/image-services/iiif/service:gmd:test:map/full/pct:25/0/default.jpg#h=1926&w=1627"], Rights: ["Free to use."]}],
+};
+let initialLocLabsFetches = 0;
+const initialLocLabs = await refreshLocLabsIndex({root: locLabsRoot, now: locLabsNow, fetchImpl: async (url) => {
+  initialLocLabsFetches++;
+  const id = url.includes("free-to-use") ? "free-to-use" : url.includes("stereographs") ? "stereographs" : "sanborn";
+  return new Response(JSON.stringify(locLabsData[id]), {status: 200, headers: {etag: `\"${id}-v1\"`, "last-modified": "Thu, 24 Sep 2026 00:00:00 GMT"}});
+}});
+assert.equal(initialLocLabsFetches, 3, "the offline index refreshes all three configured package metadata sets once");
+assert.equal(initialLocLabs.recordCount, 3);
+const labsSearch = await searchLocLabs("bridge construction", {records: initialLocLabs.records, limit: 5, location: "Detroit", dates: "1900-1940"});
+assert.equal(labsSearch.candidates.length, 1, "local keyword/date/location filters combine without a provider query");
+assert.equal(labsSearch.candidates[0].providerId, "https://www.loc.gov/item/bridge-1/");
+assert.match(labsSearch.candidates[0].downloadUrl, /image-services\/iiif\/service:pnp:test:bridge_v\/full\/pct:100\/0\/default\.jpg/);
+assert.equal(labsSearch.candidates[0].rightsStatement, "No known restrictions on publication.");
+let conditionalHeaders = [];
+const weekLater = locLabsNow + 8 * 24 * 60 * 60 * 1000;
+const conditionalRefresh = await refreshLocLabsIndex({root: locLabsRoot, now: weekLater, fetchImpl: async (url, options) => {
+  const id = url.includes("free-to-use") ? "free-to-use" : url.includes("stereographs") ? "stereographs" : "sanborn";
+  conditionalHeaders.push(options.headers);
+  assert.equal(options.headers["If-None-Match"], `\"${id}-v1\"`);
+  assert.equal(options.headers["If-Modified-Since"], "Thu, 24 Sep 2026 00:00:00 GMT");
+  return new Response(null, {status: 304});
+}});
+assert.equal(conditionalRefresh.packages.filter(item => item.status === "not-modified").length, 3, "stale package metadata is conditionally refreshed");
+let recentLocLabsFetches = 0;
+await refreshLocLabsIndex({root: locLabsRoot, now: weekLater + 24 * 60 * 60 * 1000, fetchImpl: async () => { recentLocLabsFetches++; throw new Error("fresh weekly cache must not fetch"); }});
+assert.equal(recentLocLabsFetches, 0, "a 304 validation starts a new weekly refresh window");
+const partialLocLabsRoot = fs.mkdtempSync(path.join(os.tmpdir(), "loc-labs-partial-index-"));
+let partialRefreshCalls = 0;
+const partialIndex = await refreshLocLabsIndex({root: partialLocLabsRoot, now: locLabsNow, fetchImpl: async url => {
+  partialRefreshCalls++;
+  if (url.includes("sanborn")) throw new Error("fixture timeout");
+  const id = url.includes("free-to-use") ? "free-to-use" : "stereographs";
+  return new Response(JSON.stringify(locLabsData[id]), {status: 200, headers: {etag: `\"${id}-partial\"`}});
+}});
+assert.equal(partialRefreshCalls, 3);
+assert.equal(partialIndex.recordCount, 2, "complete independent package files remain available when another package fails");
+assert.equal(partialIndex.complete, false, "a missing package is never reported as a complete index");
+assert.equal(partialIndex.packages.find(item => item.id === "sanborn").status, "unavailable");
+let repeatedPackageCalls = 0;
+const partialOfflineSearch = await searchLocLabs("bridge", {root: partialLocLabsRoot, now: locLabsNow + 1000, limit: 5, fetchImpl: async () => { repeatedPackageCalls++; throw new Error("a package failure must be deferred for the weekly window"); }});
+assert.equal(repeatedPackageCalls, 0, "an identical failed package refresh is not retried within the weekly window");
+assert.equal(partialOfflineSearch.diagnostics.complete, false);
+assert.equal(partialOfflineSearch.diagnostics.unavailablePackages[0].status, "unavailable-cooldown");
+assert.ok(partialOfflineSearch.candidates.length > 0, "complete cached package records remain locally searchable with an explicit incomplete-index diagnostic");
+fs.rmSync(partialLocLabsRoot, {recursive: true, force: true});
 const dpla = await searchDpla("Hoover Dam construction", {limit: 2, env, requestJson: mockRequest});
 assert.equal(dpla.candidates.length, 2, "DPLA rights-usable items include preview-only records");
 assert.equal(dpla.candidates[0].license, "public-domain");
@@ -176,7 +267,17 @@ assert.equal(commonsEmpty.diagnostics.rejectionReasons["no-search-results"], 1);
 await assertTyped(() => searchNara("missing key", {env: {}, requestJson: mockRequest}), "missing-credential");
 await assertTyped(() => searchDpla("missing key", {env: {}, requestJson: mockRequest}), "missing-credential");
 await assertTyped(() => searchNoaaPhoto("transport", {requestJson: async () => { const error = new Error("429 throttled"); error.status = 429; error.retryAfterMs = 1000; throw error; }}), "rate-limited");
-await assertTyped(() => searchLoc("blocked", {requestJson: async () => ({message: "Just a moment..."})}), "provider-blocked-bot-challenge");
+const locChallengeStateDir = fs.mkdtempSync(path.join(os.tmpdir(), "loc-challenge-limiter-"));
+await assertTyped(() => searchLoc("blocked", {requestJson: async () => ({message: "Just a moment..."}), stateDir: locChallengeStateDir}), "provider-cooldown");
+const locChallengeState = JSON.parse(fs.readFileSync(path.join(locChallengeStateDir, "loc-json.json"), "utf8"));
+assert.equal(locChallengeState.cooldown.reason, "html-challenge");
+assert.ok(Date.parse(locChallengeState.cooldown.until) > Date.now());
+let loc429Calls = 0;
+const loc429StateDir = fs.mkdtempSync(path.join(os.tmpdir(), "loc-429-limiter-"));
+await assertTyped(() => searchLoc("throttled", {requestJson: async () => { loc429Calls++; const error = new Error("429 too many requests"); error.status = 429; error.retryAfterMs = 2 * 60 * 60 * 1000; throw error; }, stateDir: loc429StateDir}), "provider-cooldown");
+assert.equal(loc429Calls, 1, "LoC 429 is never retried within the request");
+const loc429State = JSON.parse(fs.readFileSync(path.join(loc429StateDir, "loc-json.json"), "utf8"));
+assert.ok(Date.parse(loc429State.cooldown.until) >= Date.now() + 2 * 60 * 60 * 1000 - 2000, "Retry-After extends the documented LoC cooldown");
 await assertTyped(() => searchNoaaPhoto("blocked", {requestJson: async () => ({body: "<!doctype html><title>Just a moment...</title>"})}), "provider-blocked-bot-challenge");
 await assertTyped(() => searchUsgs("blocked", {requestJson: async () => ({responseBody: "Checking your browser before accessing"})}), "provider-blocked-bot-challenge");
 

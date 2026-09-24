@@ -1,6 +1,9 @@
+import fs from "node:fs";
+import path from "node:path";
 import {asUrl, requestJson} from "../http.mjs";
 import {credential} from "../env.mjs";
 import {normalizeToken, DEFAULT_LANGUAGE} from "../lexical_normalization.mjs";
+import {HostRateLimiterError, requestWithHostRateLimit} from "../host_rate_limiter.mjs";
 
 const MEDIA_EXTENSIONS = Object.freeze({
   image: /\.(?:jpe?g|png|gif|webp|tiff?|bmp)(?:[?#].*)?$/i,
@@ -11,6 +14,13 @@ const MEDIA_EXTENSIONS = Object.freeze({
 
 export const ARCHIVAL_RIGHTS_CLASSES = Object.freeze(["public-domain", "cc0", "cc-by", "cc-by-sa", "review-required"]);
 export const ARCHIVAL_PROVIDER_IDS = Object.freeze(["nara", "loc", "dpla", "internet-archive", "noaa-photo", "usgs", "commons-agency"]);
+
+export const LOC_LABS_PACKAGES = Object.freeze([
+  Object.freeze({id: "free-to-use", url: "https://data.labs.loc.gov/free-to-use/metadata.jsonl"}),
+  Object.freeze({id: "stereographs", url: "https://data.labs.loc.gov/stereographs/metadata.jsonl"}),
+  Object.freeze({id: "sanborn", url: "https://loc-sanborn-maps.s3.amazonaws.com/metadata.jsonl"}),
+]);
+const LOC_LABS_REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
 
 export const DPLA_ALLOWED_RIGHTS = Object.freeze([
   "http://rightsstatements.org/vocab/NoC-US/1.0/",
@@ -260,9 +270,12 @@ const PROPRIETARY_RIGHTS = /all rights reserved|rights[- ]managed|editorial use 
 export function normalizeArchivalRights(provider, rawValue, {agencyPublicDomain = false} = {}) {
   const rawRights = rightsText(rawValue);
   const value = rawRights.toLowerCase();
-  const restricted = PROPRIETARY_RIGHTS.test(value) || /rightsstatements\.org\/vocab\/(?:inc|inc-|restricted)/i.test(value);
+  const explicitRestriction = PROPRIETARY_RIGHTS.test(value) || /rightsstatements\.org\/vocab\/(?:inc|inc-|restricted)/i.test(value);
+  const locStatementAllowed = provider === "loc" && !explicitRestriction && /no known restrictions?|public[ -]?domain|free to use/i.test(value);
+  const restricted = explicitRestriction;
   let license = "review-required";
-  if (!restricted && /(?:creativecommons\.org\/publicdomain\/zero|\bcc0\b|creative commons zero)/i.test(value)) license = "cc0";
+  if (!restricted && locStatementAllowed) license = "public-domain";
+  else if (!restricted && /(?:creativecommons\.org\/publicdomain\/zero|\bcc0\b|creative commons zero)/i.test(value)) license = "cc0";
   else if (!restricted && /(?:creativecommons\.org\/licenses\/by-sa|cc[- /]?by[- /]?sa|attribution[- ]sharealike)/i.test(value)) license = "cc-by-sa";
   else if (!restricted && /(?:creativecommons\.org\/licenses\/by(?:\/|\b)|cc[- /]?by\b|creative commons attribution)/i.test(value)) license = "cc-by";
   else if (!restricted && (/rightsstatements\.org\/vocab\/(?:noc|noc-|no known copyright)/i.test(value)
@@ -340,8 +353,8 @@ export function normalizeArchivalCandidate(provider, query, data) {
     width: Number(data.width || 0) || null,
     height: Number(data.height || 0) || null,
     duration: Number(data.duration || 0) || null,
-    rawRights: rights.rawRights,
-    rightsStatement: rights.rawRights,
+    rawRights: typeof data.rawRightsVerbatim === "string" ? data.rawRightsVerbatim : rights.rawRights,
+    rightsStatement: typeof data.rawRightsVerbatim === "string" ? data.rawRightsVerbatim : rights.rawRights,
     license: rights.license,
     rightsStatus: rights.rightsStatus,
     attribution: text(data.attribution),
@@ -349,6 +362,7 @@ export function normalizeArchivalCandidate(provider, query, data) {
     commonsFilePageUrl: absoluteUrl(data.commonsFilePageUrl),
     licenseTemplate: text(data.licenseTemplate),
     rights,
+    sourcePackage: text(data.sourcePackage) || null,
     downloadLocation: data.downloadLocation || "",
     fetchedAt: new Date().toISOString(),
     relevanceQueryTerms: rel.queryTerms,
@@ -451,30 +465,354 @@ export async function searchNara(query, {limit = 10, mediaType = "image", env = 
 
 function locSegment(mediaType) { return mediaType === "video" ? "film-and-videos" : mediaType === "map" ? "maps" : mediaType === "audio" ? "audio" : mediaType === "document" ? "newspapers" : "photos"; }
 
-export async function searchLoc(query, {limit = 10, mediaType = "image", requestJson: request = null} = {}) {
-  const count = limitOf(limit, 25);
-  const data = await json("loc", asUrl(`https://www.loc.gov/${locSegment(mediaType)}/`, {q: query, fo: "json", c: count}), {requestJson: request, requestOptions: {headers: {accept: "application/json"}}}, 75000);
-  const items = (data.results || []).slice(0, count), resolved = [];
-  for (const item of items) {
-    const itemUrl = absoluteUrl(item.id || item.url);
-    let detail = item;
-    if (itemUrl) detail = await json("loc", asUrl(itemUrl, {fo: "json", at: "item,resources"}), {requestJson: request, requestOptions: {headers: {accept: "application/json"}}}, 75000);
-    resolved.push({item, detail});
+function locCacheRoot(root = process.cwd()) { return path.resolve(root, "build", "runtime", "loc-cache", "packages"); }
+function locLabsDataFile(root, id) { return path.join(locCacheRoot(root), `${id}.jsonl`); }
+function locLabsStateFile(root, id) { return path.join(locCacheRoot(root), `${id}.state.json`); }
+
+function atomicLocWrite(file, data) {
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  const temporary = `${file}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
+  fs.writeFileSync(temporary, data, {flag: "wx"});
+  try { fs.renameSync(temporary, file); }
+  catch (error) { fs.rmSync(temporary, {force: true}); throw error; }
+}
+
+function parseLocLabsMetadata(body) {
+  const source = String(body || "").replace(/^\uFEFF/, "").trim();
+  if (!source) return [];
+  try {
+    const parsed = JSON.parse(source);
+    if (Array.isArray(parsed)) return parsed;
+    for (const key of ["records", "items", "results", "data"]) if (Array.isArray(parsed?.[key])) return parsed[key];
+  } catch { /* JSON Lines */ }
+  return source.split(/\r?\n/).filter(Boolean).map((line, index) => {
+    try { return JSON.parse(line); }
+    catch (error) { throw new ProviderAdapterError("loc", "loc-labs-index-invalid", `invalid LoC Labs metadata line ${index + 1}: ${error.message}`); }
+  });
+}
+
+function readLocLabsCache(root, id) {
+  const file = locLabsDataFile(root, id);
+  if (!fs.existsSync(file)) return null;
+  const state = readLocLabsState(root, id);
+  const body = fs.readFileSync(file, "utf8");
+  return {records: parseLocLabsMetadata(body), body, state};
+}
+
+function readLocLabsState(root, id) {
+  try { return JSON.parse(fs.readFileSync(locLabsStateFile(root, id), "utf8")); }
+  catch { return {}; }
+}
+
+export async function refreshLocLabsIndex({root = process.cwd(), now = Date.now(), fetchImpl = globalThis.fetch, packageIds = LOC_LABS_PACKAGES.map(item => item.id), force = false} = {}) {
+  if (typeof fetchImpl !== "function") throw new TypeError("LoC Labs index refresh requires a fetch implementation");
+  const at = now instanceof Date ? now.getTime() : Number(now);
+  if (!Number.isFinite(at)) throw new TypeError("LoC Labs refresh time must be finite");
+  const packages = [];
+  const allRecords = [];
+  for (const pkg of LOC_LABS_PACKAGES.filter(item => packageIds.includes(item.id))) {
+    let cached = readLocLabsCache(root, pkg.id);
+    const priorState = cached?.state || readLocLabsState(root, pkg.id);
+    const lastChecked = Date.parse(priorState.lastAttemptAt || priorState.checkedAt || priorState.fetchedAt || "") || 0;
+    if (cached && !force && at - lastChecked < LOC_LABS_REFRESH_MS) {
+      const status = priorState.status === "stale-cache" ? "stale-cache" : "cached";
+      packages.push({id: pkg.id, status, recordCount: cached.records.length, url: pkg.url, ...(priorState.error ? {error: priorState.error} : {})});
+      allRecords.push(...cached.records.map(record => ({...record, _locLabsPackage: pkg.id})));
+      continue;
+    }
+    if (!cached && !force && priorState.status === "unavailable" && at - lastChecked < LOC_LABS_REFRESH_MS) {
+      packages.push({id: pkg.id, status: "unavailable-cooldown", recordCount: 0, url: pkg.url, error: priorState.error || "previous package refresh failed"});
+      continue;
+    }
+    const headers = {};
+    if (cached?.state?.etag) headers["If-None-Match"] = cached.state.etag;
+    if (cached?.state?.lastModified) headers["If-Modified-Since"] = cached.state.lastModified;
+    try {
+      const response = await fetchImpl(pkg.url, {method: "GET", headers, redirect: "follow"});
+      const checkedAt = new Date(at).toISOString();
+      if (response.status === 304 && cached) {
+        const state = {...cached.state, schemaVersion: 1, id: pkg.id, sourceUrl: pkg.url, status: "ready", checkedAt, lastAttemptAt: checkedAt, error: null};
+        atomicLocWrite(locLabsStateFile(root, pkg.id), `${JSON.stringify(state)}\n`);
+        cached.state = state;
+        packages.push({id: pkg.id, status: "not-modified", recordCount: cached.records.length, url: pkg.url});
+      } else {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const body = await response.text();
+        const records = parseLocLabsMetadata(body);
+        if (!records.length) throw new Error("metadata package contained no records");
+        const state = {
+          schemaVersion: 1,
+          id: pkg.id,
+          sourceUrl: pkg.url,
+          status: "ready",
+          fetchedAt: checkedAt,
+          checkedAt,
+          lastAttemptAt: checkedAt,
+          etag: response.headers?.get?.("etag") || null,
+          lastModified: response.headers?.get?.("last-modified") || null,
+          recordCount: records.length,
+          error: null,
+        };
+        atomicLocWrite(locLabsDataFile(root, pkg.id), body.endsWith("\n") ? body : `${body}\n`);
+        atomicLocWrite(locLabsStateFile(root, pkg.id), `${JSON.stringify(state)}\n`);
+        cached = {records, body, state};
+        packages.push({id: pkg.id, status: "refreshed", recordCount: records.length, url: pkg.url});
+      }
+    } catch (error) {
+      const checkedAt = new Date(at).toISOString();
+      const state = {...priorState, schemaVersion: 1, id: pkg.id, sourceUrl: pkg.url, status: cached ? "stale-cache" : "unavailable", checkedAt, lastAttemptAt: checkedAt, error: error.message};
+      atomicLocWrite(locLabsStateFile(root, pkg.id), `${JSON.stringify(state)}\n`);
+      if (!cached) {
+        packages.push({id: pkg.id, status: "unavailable", recordCount: 0, url: pkg.url, error: error.message});
+        continue;
+      }
+      cached.state = state;
+      packages.push({id: pkg.id, status: "stale-cache", recordCount: cached.records.length, url: pkg.url, error: error.message});
+    }
+    allRecords.push(...cached.records.map(record => ({...record, _locLabsPackage: pkg.id})));
   }
+  return {records: allRecords, packages, recordCount: allRecords.length, complete: packages.every(item => ["cached", "refreshed", "not-modified"].includes(item.status)), checkedAt: new Date(at).toISOString()};
+}
+
+function locImageOptions(record) {
+  const urls = [...new Set([
+    ...collectUrls(record?.image_url), ...collectUrls(record?.imageUrl), ...collectUrls(record?.Preview_url),
+    ...collectUrls(record?.preview_url), ...collectUrls(record?.resources), ...collectUrls(record?.item?.resources),
+    ...collectUrls(record?.item?.service_medium), ...collectUrls(record?.item?.service_low),
+  ])].map(value => value.replace(/#.*$/, ""));
+  const score = value => {
+    let points = 0;
+    const match = value.match(/[?#]h=(\d+)&w=(\d+)/i);
+    if (match) points += Number(match[1]) * Number(match[2]);
+    const pct = value.match(/pct:(\d+(?:\.\d+)?)/i);
+    if (pct) points += Number(pct[1]) * 100_000;
+    if (/_150px\./i.test(value) || /t\.gif$/i.test(value)) points += 1;
+    else if (/r\.jpe?g$/i.test(value)) points += 100_000;
+    else if (/v\.jpe?g$/i.test(value)) points += 200_000;
+    else if (/\.(?:jpe?g|jp2|tif|tiff)$/i.test(value)) points += 150_000;
+    return points;
+  };
+  const preview = urls.find(value => /(?:_150px\.|t\.gif)/i.test(value)) || urls[0] || "";
+  const largest = urls.slice().sort((a, b) => score(b) - score(a))[0] || "";
+  return {preview: absoluteUrl(preview), largest: absoluteUrl(largest)};
+}
+
+export function locFullResolutionUrl(value) {
+  const source = absoluteUrl(value);
+  if (!source) return "";
+  try {
+    const url = new URL(source);
+    if (url.hostname !== "tile.loc.gov") return source;
+    const iiifMarker = "/image-services/iiif/";
+    if (url.pathname.includes(iiifMarker)) {
+      const identifier = url.pathname.slice(url.pathname.indexOf(iiifMarker) + iiifMarker.length).split("/full/")[0].replace(/\/(?:info\.json|full.*)$/i, "");
+      return `${url.origin}${iiifMarker}${identifier}/full/pct:100/0/default.jpg`;
+    }
+    const storageMarker = "/storage-services/";
+    if (url.pathname.includes(storageMarker)) {
+      const identifier = url.pathname.slice(url.pathname.indexOf(storageMarker) + storageMarker.length)
+        .replace(/\.(?:jpe?g|jp2|tif|tiff|gif|png)$/i, "").replaceAll("/", ":");
+      return `${url.origin}/image-services/iiif/${identifier}/full/pct:100/0/default.jpg`;
+    }
+    return source;
+  } catch { return source; }
+}
+
+export async function fetchLocMedia(url, {fetchImpl = globalThis.fetch, stateDir, now = Date.now(), headers = {accept: "image/*"}} = {}) {
+  if (typeof fetchImpl !== "function") throw new TypeError("LoC media fetch requires a fetch implementation");
+  const fullUrl = locFullResolutionUrl(url);
+  let host = "";
+  try { host = new URL(fullUrl).hostname; } catch { /* validation below returns a typed provider error */ }
+  if (host !== "tile.loc.gov") throw new ProviderAdapterError("loc", "invalid-media-host", "LoC media must resolve to tile.loc.gov", {url: fullUrl || url});
+  try {
+    return await requestWithHostRateLimit({
+      hostClass: "loc-media",
+      url: fullUrl,
+      stateDir,
+      now,
+      request: () => fetchImpl(fullUrl, {method: "GET", headers}),
+    });
+  } catch (error) {
+    if (error instanceof HostRateLimiterError) {
+      throw new ProviderAdapterError("loc", error.code, error.message, {cooldown: error.cooldown || null, nextEligibleAt: error.nextEligibleAt || null, hostClass: error.hostClass, cause: error});
+    }
+    throw new ProviderAdapterError("loc", "provider-request-failed", String(error?.message || error), {url: fullUrl, cause: error});
+  }
+}
+
+function locRecordRights(record) {
+  return [record?.Rights, record?.rights, record?.rights_advisory, record?.rights_information, record?.Rights_statement,
+    record?.item?.rights_advisory, record?.item?.rights_information, record?.item?.rights].filter(value => value != null && value !== "");
+}
+
+function locRecordDescription(record) {
+  const subjects = [record?.Subjects, record?.Subject_headings, record?.subject, record?.subjects].flatMap(asArray).map(rightsText).filter(Boolean);
+  const locations = [record?.Location_text, record?.Location, record?.location, record?.City_text, record?.State_text].flatMap(asArray).map(value => typeof value === "object" ? firstText(value?.Full_name, value?.Short_name, value?.State, value?.City) : rightsText(value)).filter(Boolean);
+  const descriptions = [record?.Description, record?.description, record?.summary, record?.item?.summary].flatMap(asArray).map(rightsText).filter(Boolean);
+  return [...descriptions, ...(subjects.length ? [`Subjects: ${subjects.join("; ")}`] : []), ...(locations.length ? [`Location: ${locations.join("; ")}`] : [])].join(". ");
+}
+
+function locDateYear(record) {
+  const value = firstText(record?.Date, record?.date, record?.Date_text, record?.item?.sort_date, record?.dates);
+  return Number(value.match(/\b(1[0-9]{3}|20[0-9]{2})\b/)?.[0] || 0);
+}
+
+function locDateBounds({dates, startDate, endDate} = {}) {
+  const raw = String(dates || "");
+  const match = raw.match(/(1[0-9]{3}|20[0-9]{2})\s*(?:-|–|\.\.)\s*(1[0-9]{3}|20[0-9]{2})/);
+  const start = Number(String(startDate || (match && match[1]) || "").match(/\d{4}/)?.[0] || 0);
+  const end = Number(String(endDate || (match && match[2]) || "").match(/\d{4}/)?.[0] || 0);
+  return {start, end};
+}
+
+export async function searchLocLabs(query, {limit = 10, mediaType = "image", location = "", dates = "", startDate = "", endDate = "", root = process.cwd(), now = Date.now(), fetchImpl = globalThis.fetch, records = null, packageIds = LOC_LABS_PACKAGES.map(item => item.id)} = {}) {
+  const index = Array.isArray(records) ? {records, packages: [], recordCount: records.length, complete: true} : await refreshLocLabsIndex({root, now, fetchImpl, packageIds});
+  const count = limitOf(limit, 100);
+  const terms = [...new Set(String(query || "").toLowerCase().split(/[^a-z0-9]+/).filter(term => term.length > 1))];
+  const bounds = locDateBounds({dates, startDate, endDate});
+  const wantedLocation = String(location || "").toLowerCase().trim();
+  const eligible = [];
+  for (const record of index.records) {
+    const rawRightsValues = locRecordRights(record);
+    const rawRights = rawRightsValues.map(value => typeof value === "string" ? value : rightsText(value)).filter(Boolean).join(" | ");
+    const rights = normalizeArchivalRights("loc", rawRights);
+    if (!rights.usable) continue;
+    const formats = [record?.Online_format, record?.online_format, record?.Type_of_resource, record?.type].flatMap(asArray).map(rightsText).join(" ").toLowerCase();
+    if (mediaType === "video" || mediaType === "audio" || mediaType === "document") continue;
+    if (formats && !/image|still|map|photo|photograph|cartographic|graphic/.test(formats)) continue;
+    const title = firstText(record?.Title, record?.title, record?.item?.title);
+    const description = locRecordDescription(record);
+    const recordUrl = absoluteUrl(record?.Url || record?.url || record?.Id || record?.id || record?.item?.link);
+    const image = locImageOptions(record);
+    const downloadUrl = locFullResolutionUrl(image.largest);
+    if (!title || !recordUrl || !downloadUrl) continue;
+    const searchable = `${title} ${description} ${recordUrl}`.toLowerCase();
+    const matched = terms.filter(term => searchable.includes(term));
+    if (terms.length && !matched.length) continue;
+    if (wantedLocation && !`${description} ${searchable}`.includes(wantedLocation)) continue;
+    const year = locDateYear(record);
+    if ((bounds.start || bounds.end) && (!year || (bounds.start && year < bounds.start) || (bounds.end && year > bounds.end))) continue;
+    eligible.push({record, title, description, recordUrl, downloadUrl, previewUrl: image.preview || downloadUrl, rawRights, year, score: matched.length});
+  }
+  eligible.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
   const output = [];
-  for (const {item, detail} of resolved) {
-    const urls = collectUrls(detail.resources || item.resources || detail.resource || item.resource);
-    const direct = findMediaUrl(urls, mediaType);
-    if (!direct) continue;
-    const rightsRaw = [detail.rights, detail.rights_advisory, detail.item?.rights, detail.item?.rights_advisory, item.rights, item.item?.rights, item.rights_advisory].map(rightsText).filter(Boolean).join(" | ");
+  for (const row of eligible.slice(0, count)) {
     addCandidate(output, "loc", query, {
-      providerId: item.id || item.url, title: detail.title || item.title, description: firstText(detail.description, item.description), mediaType,
-      previewUrl: firstText(item.image_url) || direct, downloadUrl: direct, recordUrl: absoluteUrl(item.id || item.url),
-      creator: firstText(detail.contributor, detail.item?.contributors, item.contributor), date: firstText(detail.date, item.date), rawRights: rightsRaw,
-      attribution: "Library of Congress; verify the item-specific rights advisory before publication.",
+      providerId: row.record.Id || row.record.id || row.record.Url || row.record.url,
+      title: row.title,
+      description: row.description,
+      mediaType: mediaType === "map" ? "map" : "image",
+      previewUrl: row.previewUrl,
+      downloadUrl: row.downloadUrl,
+      fullResolutionUrl: row.downloadUrl,
+      fullResolutionRequired: true,
+      fullResolutionResolved: true,
+      resolutionStatus: "resolved",
+      mediaResolutionSource: "loc-labs-iiif-or-largest-storage-image",
+      recordUrl: row.recordUrl,
+      creator: firstText(row.record?.Creators, row.record?.Contributors, row.record?.creator),
+      date: firstText(row.record?.Date, row.record?.Date_text, row.record?.date),
+      rawRights: row.rawRights,
+      rawRightsVerbatim: row.rawRights,
+      rights: {...normalizeArchivalRights("loc", row.rawRights), reason: "loc-labs-record-rights"},
+      attribution: "Library of Congress; rights statement retained from the LoC Labs metadata record.",
+      sourcePackage: row.record?._locLabsPackage || null,
     });
   }
-  return providerResult(output, {totalAvailable: data.pagination?.total ?? output.length, next: data.pagination?.next || null, responseShape: "results[] + pagination; per-item resources[]"});
+  return providerResult(output, {
+    totalAvailable: eligible.length,
+    next: eligible.length > count ? count : null,
+    responseShape: "LoC Labs package metadata.jsonl records filtered locally; rights and date/location retained from package records",
+    diagnostics: {packages: index.packages, indexedRecords: index.recordCount, matchingRecords: eligible.length, complete: index.complete !== false, unavailablePackages: (index.packages || []).filter(item => ["unavailable", "unavailable-cooldown", "stale-cache"].includes(item.status)), source: "loc-labs-offline-index"},
+  });
+}
+
+function locSearchUrl(query, count, {dates = "", accessRestricted = true} = {}, mediaType = "image") {
+  const url = new URL(`https://www.loc.gov/${locSegment(mediaType)}/`);
+  url.searchParams.set("q", query);
+  url.searchParams.set("fo", "json");
+  url.searchParams.set("at", "results,pagination");
+  url.searchParams.set("c", String(Math.min(count, 100)));
+  url.searchParams.append("fa", "online-format:image");
+  if (accessRestricted) url.searchParams.append("fa", "access-restricted:false");
+  if (dates) url.searchParams.set("dates", String(dates));
+  return url.toString();
+}
+
+async function locApiJson(url, request, stateDir) {
+  try {
+    const payload = await requestWithHostRateLimit({
+      hostClass: "loc-json", url, stateDir,
+      request: () => (request || requestJson)(url, {headers: {accept: "application/json"}}, 75000, 1),
+    });
+    if (isBotChallengeResponse(payload)) throw new Error("HTML challenge response from LoC API");
+    if (payload && typeof payload === "object" && payload.error) throw new Error(`LoC API error: ${text(payload.error)}`);
+    return payload;
+  } catch (error) {
+    if (error instanceof HostRateLimiterError) {
+      throw new ProviderAdapterError("loc", error.code, error.message, {cooldown: error.cooldown || null, nextEligibleAt: error.nextEligibleAt || null, hostClass: error.hostClass, cause: error});
+    }
+    if (error instanceof ProviderAdapterError) throw error;
+    throw new ProviderAdapterError("loc", "provider-request-failed", String(error?.message || error), {url, status: Number(error?.status || 0), retryAfterMs: Number(error?.retryAfterMs || 0), cause: error});
+  }
+}
+
+export async function searchLoc(query, {limit = 10, mediaType = "image", requestJson: request = null, dates = "", accessRestricted = true, includeLabs = null, labsOptions = {}, stateDir = undefined} = {}) {
+  const count = limitOf(limit, 100);
+  const labsEnabled = includeLabs == null ? request == null : includeLabs === true;
+  const labsPromise = labsEnabled ? searchLocLabs(query, {...labsOptions, limit: count, mediaType}) : Promise.resolve(null);
+  let apiResult = null;
+  let apiError = null;
+  try {
+    const url = locSearchUrl(query, count, {dates, accessRestricted}, mediaType);
+    const data = await locApiJson(url, request, stateDir);
+    const output = [];
+    for (const item of (data.results || []).slice(0, count)) {
+      const image = locImageOptions(item);
+      const downloadUrl = locFullResolutionUrl(image.largest);
+      const recordUrl = absoluteUrl(item.id || item.url);
+      const rightsValues = locRecordRights(item);
+      const rawRights = rightsValues.map(value => typeof value === "string" ? value : rightsText(value)).filter(Boolean).join(" | ");
+      if (!downloadUrl || !recordUrl || !normalizeArchivalRights("loc", rawRights).usable) continue;
+      addCandidate(output, "loc", query, {
+        providerId: item.id || item.url,
+        title: item.title,
+        description: locRecordDescription(item),
+        mediaType: mediaType === "map" ? "map" : "image",
+        previewUrl: image.preview || downloadUrl,
+        downloadUrl,
+        fullResolutionUrl: downloadUrl,
+        fullResolutionRequired: true,
+        fullResolutionResolved: true,
+        resolutionStatus: "resolved",
+        mediaResolutionSource: "loc-search-result-image-url",
+        recordUrl,
+        creator: firstText(item.contributor, item.creators, item.contributors),
+        date: firstText(item.date, item.dates),
+        rawRights,
+        rawRightsVerbatim: rawRights,
+        attribution: "Library of Congress; rights statement retained from the search record.",
+      });
+    }
+    apiResult = providerResult(output, {totalAvailable: data.pagination?.total ?? output.length, next: data.pagination?.next || null, responseShape: "results[] + pagination; one bounded search request; no per-result item requests"});
+  } catch (error) { apiError = error; }
+  const labsResult = await labsPromise;
+  if (apiError && !labsResult?.candidates?.length) throw apiError;
+  const candidates = [...(apiResult?.candidates || []), ...(labsResult?.candidates || [])];
+  const unique = [];
+  const seen = new Set();
+  for (const candidate of candidates) {
+    const key = candidate.providerId || candidate.recordUrl;
+    if (seen.has(key)) continue;
+    seen.add(key); unique.push(candidate);
+    if (unique.length >= count) break;
+  }
+  return providerResult(unique, {
+    totalAvailable: Number(apiResult?.totalAvailable || 0) + Number(labsResult?.totalAvailable || 0),
+    next: apiResult?.next || labsResult?.next || null,
+    responseShape: apiResult?.responseShape || "LoC Labs local package index (LoC API in typed cooldown)",
+    diagnostics: {apiStatus: apiResult ? "healthy" : apiError?.code || "skipped", cooldown: apiError?.cooldown || null, nextEligibleAt: apiError?.nextEligibleAt || null, labs: labsResult?.diagnostics || null},
+  });
 }
 
 export async function searchDpla(query, {limit = 10, mediaType = "image", env = {}, requestJson: request = null, geometryTarget = null} = {}) {

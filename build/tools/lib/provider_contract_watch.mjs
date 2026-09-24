@@ -3,6 +3,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import {loadEnv, credential} from "./env.mjs";
 import {requestJson as httpRequestJson} from "./http.mjs";
+import {requestWithHostRateLimit} from "./host_rate_limiter.mjs";
 
 const text = value => String(value ?? "").trim();
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -32,6 +33,8 @@ export const PRODUCTION_PROVIDER_METADATA = Object.freeze({
   "natural-earth": {docsUrls: ["https://github.com/nvkelso/natural-earth-vector", "https://www.naturalearthdata.com/about/terms-of-use/"], auth: "none"},
   "nasa-images": {docsUrls: ["https://images.nasa.gov/docs/images.nasa.gov_api_docs.pdf"], auth: "none"},
   "usgs-fdsn": {docsUrls: ["https://earthquake.usgs.gov/fdsnws/event/1/"], auth: "none", canary: {request: {method: "GET", url: "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&limit=1"}, assertions: [{path: "features", type: "array"}]}},
+  "loc-labs": {docsUrls: ["https://data.labs.loc.gov/packages/", "https://data.labs.loc.gov/free-to-use/"], auth: "none; public package metadata", canary: {request: {method: "GET", url: "https://data.labs.loc.gov/free-to-use/sample-data/metadata.json"}, assertions: [{path: "", type: "array"}]}},
+  "ncei-access": {docsUrls: ["https://www.ncei.noaa.gov/support/access-data-service-api-user-documentation"], auth: "none for public datasets", canary: {request: {method: "GET", url: "https://www.ncei.noaa.gov/access/services/data/v1?dataset=global-summary-of-the-year&stations=USW00094728&format=json&startDate=2024-01-01&endDate=2024-12-31"}, assertions: [{path: "", type: "array"}]}},
   "hyperframes-registry": {docsUrls: ["https://hyperframes.dev/docs/"], auth: "local package"},
   deepseek: {docsUrls: ["https://api-docs.deepseek.com/"], auth: "Authorization: Bearer DEEPSEEK_API_KEY", knownBlocks: ["deprecated-no-probes"]},
   alibaba: {docsUrls: ["https://www.alibabacloud.com/help/en/model-studio/"], auth: "Authorization: Bearer ALIBABA_DASHSCOPE_API_KEY", knownBlocks: ["deprecated-no-probes"]},
@@ -53,7 +56,9 @@ const CANARY_OVERRIDES = Object.freeze({
   gemini: {request: {method: "GET", url: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1"}, assertions: [{path: "models", type: "array"}], credentialKeyName: "GEMINI_API_KEY", authHeaderName: "x-goog-api-key"},
   "internet-archive": {request: {method: "GET", url: "https://archive.org/advancedsearch.php?q=history&fl%5B%5D=identifier&rows=1&page=1&output=json"}, assertions: [{path: "response.docs", type: "array"}]},
   klipy: {request: {method: "GET", url: "https://api.klipy.com/v2/search?q=history&client_key=tqp-hyper&limit=1&contentfilter=high"}, assertions: [{path: "results", type: "array"}, {path: "next", type: "present"}], credentialKeyName: "KLIPY_API_KEY", queryCredentialParam: "key"},
-  loc: {request: {method: "GET", url: "https://www.loc.gov/photos/?q=history&fo=json&c=1"}, assertions: [{path: "results", type: "array"}]},
+  loc: {request: {method: "GET", url: "https://www.loc.gov/photos/?q=history&fo=json&at=results%2Cpagination&c=1&fa=online-format%3Aimage"}, assertions: [{path: "results", type: "array"}]},
+  "loc-labs": {request: {method: "GET", url: "https://data.labs.loc.gov/free-to-use/sample-data/metadata.json"}, assertions: [{path: "", type: "array"}]},
+  "ncei-access": {request: {method: "GET", url: "https://www.ncei.noaa.gov/access/services/data/v1?dataset=global-summary-of-the-year&stations=USW00094728&format=json&startDate=2024-01-01&endDate=2024-12-31"}, assertions: [{path: "", type: "array"}]},
   "logo-dev": {request: {method: "GET", url: "https://api.logo.dev/search?q=OpenAI"}, assertions: [] , credentialKeyName: "LOGODEV_SECRET_KEY", authHeaderName: "authorization", authPrefix: "Bearer "},
   nara: {request: {method: "GET", url: "https://catalog.archives.gov/api/v2/records/search?q=Project%20Blue%20Book&availableOnline=true&limit=1"}, assertions: [{path: "body.hits.hits", type: "array"}], credentialKeyName: "NARA_API_KEY", authHeaderName: "x-api-key"},
   nasa: {request: {method: "GET", url: "https://images-api.nasa.gov/search?q=earth&page_size=1"}, assertions: [{path: "collection.items", type: "array"}]},
@@ -338,7 +343,7 @@ function combineClassifications(rows) {
   };
 }
 
-async function runCanary({requestJson, canary, env}) {
+async function runCanary({providerId, root = process.cwd(), rateStateDir = path.join(root, "build", "runtime", "loc-cache", "limiter"), now = new Date(), requestJson, canary, env}) {
   if (!requestJson || !canary?.request?.url || !/^https?:\/\//i.test(canary.request.url)) return {status: "skipped", ok: false, reason: "no-canary-request"};
   try {
     const key = canary.credentialKeyName ? credential(env, canary.credentialKeyName) : "";
@@ -347,35 +352,55 @@ async function runCanary({requestJson, canary, env}) {
     if (key && canary.queryCredentialParam) url.searchParams.set(canary.queryCredentialParam, key);
     const headers = {...(canary.request.headers || {})};
     if (key && canary.authHeaderName) headers[canary.authHeaderName] = `${canary.authPrefix || ""}${key}`;
-    const payload = await requestJson(url.toString(), {method: canary.request.method || "GET", headers}, 15000, 0);
+    const sendOnce = () => requestJson(url.toString(), {method: canary.request.method || "GET", headers}, 15000, providerId === "loc" ? 1 : 0);
+    const payload = providerId === "loc"
+      ? await requestWithHostRateLimit({
+        hostClass: "loc-json",
+        url: url.toString(),
+        stateDir: rateStateDir,
+        now,
+        request: sendOnce,
+      })
+      : await sendOnce();
     const shape = validateCanaryShape(payload, canary);
     return {status: shape.ok ? "passed" : "failed", ok: shape.ok, shape};
   } catch (error) {
+    if (error?.code === "provider-cooldown") return {status: "cooldown", ok: false, cooldown: error.cooldown, until: error.cooldown?.until || null, error: text(error?.message || error)};
+    if (error?.code === "provider-rate-deferred") return {status: "deferred", ok: false, nextEligibleAt: error.nextEligibleAt || null, error: text(error?.message || error)};
     return {status: isBlockedResponse(error) ? "blocked" : "failed", ok: false, error: text(error?.message || error)};
   }
 }
 
-export async function runProviderContractWatch({root = process.cwd(), now = new Date(), fetchImpl = globalThis.fetch, requestJson = httpRequestJson, auditFile = path.join(root, "build/config/provider_docs_audit.json"), contractsFile = path.join(root, "build/config/provider_contracts.json"), snapshotDir = path.join(root, "build/config/provider_specs"), reportDir = path.join(root, "build/runtime/provider_watch"), allowNetwork = true, prepareOmniRoute = null} = {}) {
+export async function runProviderContractWatch({root = process.cwd(), now = new Date(), fetchImpl = globalThis.fetch, requestJson = httpRequestJson, auditFile = path.join(root, "build/config/provider_docs_audit.json"), contractsFile = path.join(root, "build/config/provider_contracts.json"), snapshotDir = path.join(root, "build/config/provider_specs"), reportDir = path.join(root, "build/runtime/provider_watch"), rateStateDir = path.join(root, "build/runtime/loc-cache/limiter"), providerIds = null, allowNetwork = true, prepareOmniRoute = null} = {}) {
   const env = {...loadEnv(root), ...process.env};
   const audit = JSON.parse(fs.readFileSync(auditFile, "utf8"));
   const contractsDoc = JSON.parse(fs.readFileSync(contractsFile, "utf8"));
   const providers = {...(contractsDoc.providers || {})};
+  const supplementalContracts = {...(contractsDoc.geodataProviders || {}), ...(contractsDoc.archiveSources || {})};
   const auditProviders = {...(audit.providers || {})};
   const results = [];
-  const providerIds = [...new Set([...Object.keys(providers), ...Object.keys(PRODUCTION_PROVIDER_METADATA)])].sort();
-  for (const providerId of providerIds) {
-    const contract = providers[providerId] || {};
+  const selectedProviderIds = providerIds == null
+    ? [...new Set([...Object.keys(providers), ...Object.keys(supplementalContracts), ...Object.keys(PRODUCTION_PROVIDER_METADATA)])].sort()
+    : [...new Set(providerIds.map(String))].sort();
+  for (const providerId of selectedProviderIds) {
+    const contract = providers[providerId] || supplementalContracts[providerId] || {};
     const metadata = PRODUCTION_PROVIDER_METADATA[providerId] || {};
     const entry = auditEntry(providerId, {...metadata, ...(auditProviders[providerId] || {})}, {...metadata, ...contract}, env);
     auditProviders[providerId] = entry;
-    const urls = sourceUrls(entry);
+    // LoC's documentation lives on the same challenged host as its JSON API. The bounded daily
+    // recheck is the single rate-limited JSON canary below; fetching several docs pages first
+    // would both consume the budget and potentially request again during a challenge window.
+    const urls = providerId === "loc" ? [] : sourceUrls(entry);
     const previousFile = path.join(snapshotDir, `${providerId}.json`);
     let previous = null; try { previous = JSON.parse(fs.readFileSync(previousFile, "utf8")); } catch {}
     const fetchedSources = [], fetchErrors = [];
     if (allowNetwork && typeof fetchImpl === "function" && urls.length) {
       for (const url of urls) {
         try {
-          const response = await fetchImpl(url, {method: "GET", redirect: "follow", headers: {accept: "application/json,text/html;q=0.9"}});
+          const requestDocs = () => fetchImpl(url, {method: "GET", redirect: "follow", headers: {accept: "application/json,text/html;q=0.9"}});
+          const response = providerId === "loc" && new URL(url).hostname === "www.loc.gov"
+            ? await requestWithHostRateLimit({hostClass: "loc-json", url, stateDir: rateStateDir, now, request: requestDocs})
+            : await requestDocs();
           const body = await response.text();
           if (isBlockedResponse({status: response.status, body})) {
             fetchedSources.push({url, kind: sourceKind(url, entry), status: "blocked", error: `HTTP ${response.status || 403} bot challenge`});
@@ -385,7 +410,14 @@ export async function runProviderContractWatch({root = process.cwd(), now = new 
           if (!response.ok) { fetchErrors.push(`HTTP ${response.status} for ${url}`); continue; }
           let payload; try { payload = JSON.parse(body); } catch { payload = body; }
           fetchedSources.push({url, kind: sourceKind(url, entry), status: "fetched", contentHash: sha256(body), contentType: response.headers?.get?.("content-type") || "", snapshot: snapshotValue(payload, response.headers?.get?.("content-type") || "")});
-        } catch (error) { fetchErrors.push(`${url}: ${text(error?.message || error)}`); }
+        } catch (error) {
+          const message = text(error?.message || error);
+          fetchErrors.push(`${url}: ${message}`);
+          if (error?.code === "provider-cooldown" || isBlockedResponse(error)) {
+            fetchedSources.push({url, kind: sourceKind(url, entry), status: "blocked", error: message});
+            if (providerId === "loc") break;
+          }
+        }
       }
     }
     const previousByUrl = new Map(previousSources(previous).map(source => [source.url, source]));
@@ -402,13 +434,13 @@ export async function runProviderContractWatch({root = process.cwd(), now = new 
     if (providerId === "omniroute" && allowNetwork && typeof prepareOmniRoute === "function" && !canaryCredentialMissing) {
       try { await prepareOmniRoute({root}); } catch (error) { serviceStartError = text(error?.message || error); }
     }
-    canary = serviceStartError ? {status: "failed", ok: false, error: `on-demand start failed: ${serviceStartError}`} : canaryCredentialMissing ? {status: "skipped", ok: false, reason: "missing-credential"} : canaryDef.enabled === false ? {status: "skipped", ok: false, reason: canaryDef.reason || "canary-disabled"} : await runCanary({requestJson, canary: canaryDef, env});
+    canary = serviceStartError ? {status: "failed", ok: false, error: `on-demand start failed: ${serviceStartError}`} : canaryCredentialMissing ? {status: "skipped", ok: false, reason: "missing-credential"} : canaryDef.enabled === false ? {status: "skipped", ok: false, reason: canaryDef.reason || "canary-disabled"} : await runCanary({providerId, root, rateStateDir, now, requestJson, canary: canaryDef, env});
     let autoApplied = [];
     let autoApplyReverted = [];
     if (classification.type === "config-fixable" && canary.status === "passed" && canary.ok === true && providers[providerId]) {
       const fixed = applyConfigFixableChanges(providers[providerId], classification.changes);
       if (fixed.applied.length) {
-        const postApplyCanary = await runCanary({requestJson, canary: entry.canary || defaultCanary(providerId, fixed.contract, env), env});
+        const postApplyCanary = await runCanary({providerId, root, rateStateDir, now, requestJson, canary: entry.canary || defaultCanary(providerId, fixed.contract, env), env});
         canary.postApply = postApplyCanary;
         if (postApplyCanary.status === "passed" && postApplyCanary.ok === true) {
           providers[providerId] = fixed.contract;
@@ -418,15 +450,24 @@ export async function runProviderContractWatch({root = process.cwd(), now = new 
         }
       }
     }
-    const finalType = autoApplyReverted.length || canary.status === "failed"
-      ? "breaking"
-      : classification.type;
+    const transientCooldown = canary.status === "cooldown" && canary.cooldown?.until;
+    const rateDeferred = canary.status === "deferred" && canary.nextEligibleAt;
+    const noAlternativeChallenge = ["usgs", "noaa-photo"].includes(providerId) && (classification.type === "blocked" || canary.status === "blocked");
+    const finalType = transientCooldown
+      ? "cooldown"
+      : rateDeferred
+        ? "rate-deferred"
+      : noAlternativeChallenge
+        ? "challenge-no-documented-alternative"
+        : autoApplyReverted.length || canary.status === "failed"
+          ? "breaking"
+          : classification.type;
     // Degraded removes a provider from routing (preflight_media_sources), so it needs evidence the API
     // itself is broken. A documentation page behind a bot challenge is not that evidence: with a
     // passing live canary the provider is healthy and the docs are merely unverifiable today
     // (never bypass the challenge). Without a passing canary a blocked docs page stays degraded.
     const docsBlockedOnly = finalType === "blocked" && canary.status === "passed" && canary.ok === true;
-    const degraded = (["breaking", "blocked"].includes(finalType) && !docsBlockedOnly) || canary.status === "blocked";
+    const degraded = transientCooldown || rateDeferred ? false : noAlternativeChallenge || ((["breaking", "blocked"].includes(finalType) && !docsBlockedOnly) || canary.status === "blocked");
     if (fetchedSources.length) {
       fs.mkdirSync(snapshotDir, {recursive: true});
       const currentSources = fetchedSources.length ? fetchedSources : previousSources(previous);
@@ -436,9 +477,14 @@ export async function runProviderContractWatch({root = process.cwd(), now = new 
       entry.sourceHashes = currentSources.map(source => ({url: source.url, kind: source.kind, sha256: source.contentHash || null, status: source.status || "fetched"}));
     }
     entry.verifiedAt = nowIso(now);
-    entry.status = degraded ? "degraded" : "healthy";
-    if (blockedSources.length) entry.knownBlocks = [...new Set([...(entry.knownBlocks || []), "provider-blocked-bot-challenge"])]
-    results.push({provider: providerId, type: docsBlockedOnly ? "docs-blocked-canary-passed" : finalType, docsChecked: urls, specSha256: entry.specSha256 || null, sourceHashes: entry.sourceHashes || [], canary, degraded, autoApplied, autoApplyReverted, error: fetchErrors.length ? fetchErrors.join("; ") : null, changes: classification.changes || []});
+    entry.status = transientCooldown ? "cooldown" : rateDeferred ? "deferred" : noAlternativeChallenge ? "challenge-no-documented-alternative" : degraded ? "degraded" : "healthy";
+    if (transientCooldown) entry.cooldown = canary.cooldown;
+    else delete entry.cooldown;
+    if (rateDeferred) entry.nextEligibleAt = canary.nextEligibleAt;
+    else delete entry.nextEligibleAt;
+    if (noAlternativeChallenge) entry.routeAlternative = "commons-agency";
+    if (blockedSources.length && !transientCooldown) entry.knownBlocks = [...new Set([...(entry.knownBlocks || []), noAlternativeChallenge ? "challenge-no-documented-alternative" : "provider-blocked-bot-challenge"])]
+    results.push({provider: providerId, type: docsBlockedOnly ? "docs-blocked-canary-passed" : finalType, docsChecked: urls, specSha256: entry.specSha256 || null, sourceHashes: entry.sourceHashes || [], canary, cooldown: transientCooldown ? canary.cooldown : null, until: transientCooldown ? canary.cooldown.until : rateDeferred ? canary.nextEligibleAt : null, routeAlternative: entry.routeAlternative || null, degraded, autoApplied, autoApplyReverted, error: fetchErrors.length ? fetchErrors.join("; ") : null, changes: classification.changes || []});
   }
   const contractsBefore = JSON.stringify(contractsDoc.providers || {});
   contractsDoc.providers = providers;
@@ -471,7 +517,9 @@ export async function runProviderContractWatch({root = process.cwd(), now = new 
   if (JSON.stringify(contractsDoc.providers || {}) !== contractsBefore) writeJsonAtomic(contractsFile, contractsDoc);
   writeJsonAtomic(auditFile, updatedAudit);
   const degraded = results.filter(row => row.degraded).map(row => row.provider);
-  const report = {schemaVersion: 1, checkedAt: nowIso(now), freshnessMaxAgeSeconds: 86400, providers: results, degraded, status: degraded.length ? "DEGRADED" : "PASS"};
+  const cooldowns = results.filter(row => row.cooldown && typeof row.cooldown === "object").map(row => ({provider: row.provider, ...row.cooldown}));
+  const deferred = results.filter(row => row.type === "rate-deferred").map(row => ({provider: row.provider, nextEligibleAt: row.until}));
+  const report = {schemaVersion: 1, checkedAt: nowIso(now), freshnessMaxAgeSeconds: 86400, providers: results, degraded, cooldowns, deferred, status: degraded.length ? "DEGRADED" : cooldowns.length || deferred.length ? "COOLDOWN" : "PASS"};
   fs.mkdirSync(reportDir, {recursive: true});
   writeJsonAtomic(path.join(reportDir, `${nowIso(now).slice(0, 10)}.json`), report);
   writeJsonAtomic(path.join(reportDir, "latest.json"), report);

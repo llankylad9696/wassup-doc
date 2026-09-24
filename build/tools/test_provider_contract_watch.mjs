@@ -107,6 +107,37 @@ const blockedFailingRow = blockedFailing.providers.find(row => row.provider === 
 assert.equal(blockedFailingRow.degraded, true, "blocked docs without a passing canary stays degraded");
 assert.equal(JSON.parse(fs.readFileSync(path.join(blockedRoot, "build/config/provider_docs_audit.json"))).providers.blocked.status, "degraded");
 
+const locCooldownRoot = fs.mkdtempSync(path.join(os.tmpdir(), "provider-watch-loc-cooldown-"));
+writeAt(locCooldownRoot, "build/config/provider_contracts.json", {schemaVersion: 1, providers: {loc: {endpoint: "https://www.loc.gov/photos/", auth: "none"}}});
+writeAt(locCooldownRoot, "build/config/provider_docs_audit.json", {schemaVersion: 1, providers: {loc: {
+  docsUrls: ["https://www.loc.gov/apis/json-and-yaml/working-within-limits/"],
+  canary: {request: {method: "GET", url: "https://www.loc.gov/photos/?q=history&fo=json&at=results%2Cpagination&c=1"}, assertions: [{path: "results", type: "array"}]},
+}}});
+let locCanaryCalls = 0;
+const locCooldownReport = await runProviderContractWatch({
+  root: locCooldownRoot,
+  now: new Date("2026-09-24T00:00:00Z"),
+  providerIds: ["loc"],
+  fetchImpl: async () => new Response("{}", {status: 200, headers: {"content-type": "application/json"}}),
+  requestJson: async url => {
+    if (new URL(url).hostname === "www.loc.gov") {
+      locCanaryCalls++;
+      return new Response("{\"message\":\"rate limited\"}", {status: 429, headers: {"retry-after": "3600"}});
+    }
+    return {results: []};
+  },
+});
+const locCooldownRow = locCooldownReport.providers.find(row => row.provider === "loc");
+assert.equal(locCanaryCalls, 1, "the LoC watch runs at most one JSON canary request");
+assert.equal(locCooldownRow.type, "cooldown", "a transient LoC 429 is typed as cooldown");
+assert.equal(locCooldownRow.degraded, false, "a documented transient throttle does not mark LoC permanently degraded");
+assert.equal(locCooldownRow.canary.status, "cooldown");
+assert.equal(locCooldownRow.cooldown.reason, "http-429");
+assert.equal(Date.parse(locCooldownRow.until), Date.parse("2026-09-24T00:00:00Z") + 60 * 60 * 1000);
+assert.equal(JSON.parse(fs.readFileSync(path.join(locCooldownRoot, "build/config/provider_docs_audit.json"))).providers.loc.status, "cooldown");
+assert.equal(locCooldownReport.cooldowns.some(row => row.provider === "loc"), true);
+fs.rmSync(locCooldownRoot, {recursive: true, force: true});
+
 // Oversized specs are fingerprinted by sorted keys + operations: re-ordering or a revision bump is compatible,
 // a removed operation is breaking.
 const bigSpec = (ops, order = 1) => {
@@ -127,8 +158,16 @@ assert.equal(removedOp.type, "breaking", "a removed spec operation is breaking")
 fs.rmSync(specRoot, {recursive: true, force: true});
 
 let spawned = 0, probes = 0;
+const oldAppData = process.env.APPDATA;
+const fakeAppData = fs.mkdtempSync(path.join(os.tmpdir(), "provider-watch-appdata-"));
+const fakeOmniCli = path.join(fakeAppData, "npm", "node_modules", "omniroute", "bin", "omniroute.mjs");
+fs.mkdirSync(path.dirname(fakeOmniCli), {recursive: true});
+fs.writeFileSync(fakeOmniCli, "// fixture entry point; spawn is injected by this test\n");
+process.env.APPDATA = fakeAppData;
 await ensureOmniRoute({base: "http://localhost:20128/v1", fetchImpl: async () => new Response(null, {status: 204}), spawnImpl: () => { throw new Error("must not spawn"); }});
 await ensureOmniRoute({root, base: "http://localhost:20128/v1", fetchImpl: async () => { probes += 1; return new Response(null, {status: probes > 1 ? 204 : 503}); }, spawnImpl: () => { spawned += 1; return {unref() {}}; }, sleep: async () => {}, timeoutMs: 100});
+if (oldAppData == null) delete process.env.APPDATA; else process.env.APPDATA = oldAppData;
+fs.rmSync(fakeAppData, {recursive: true, force: true});
 assert.equal(spawned, 1);
 const lease = touchOmniRouteLease(root, {now: new Date("2026-09-24T00:00:00Z")});
 assert.equal(JSON.parse(fs.readFileSync(lease.file)).schemaVersion, 1);

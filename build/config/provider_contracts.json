@@ -37,6 +37,22 @@
       "responseShape": "GeoJSON FeatureCollection with feature properties ISO_A3 / iso_3166_2",
       "rightsPolicy": "Natural Earth public domain; retain mirror URL, source hash and attribution"
     },
+    "ncei-access": {
+      "endpoint": "https://www.ncei.noaa.gov/access/services/data/v1",
+      "officialDocs": [
+        "https://www.ncei.noaa.gov/support/access-data-service-api-user-documentation"
+      ],
+      "auth": "none for public datasets",
+      "operations": ["dataset query with stations, dates, dataTypes, bbox, format, includeAttributes, station name/location, and units"],
+      "responseShape": "format-specific data payload plus provenance(dataset, stations, dates, request URL)",
+      "errorShape": "HTTP 400 JSON error object retained as providerError",
+      "media": false,
+      "rightsPolicy": "data only; preserve dataset/stations/dates/request URL with chart or statistic callouts; never treat as visual media",
+      "canary": {
+        "request": {"method": "GET", "url": "https://www.ncei.noaa.gov/access/services/data/v1?dataset=global-summary-of-the-year&stations=USW00094728&format=json&startDate=2024-01-01&endDate=2024-12-31"},
+        "assertions": [{"path": "", "type": "array"}]
+      }
+    },
     "protomaps": {
       "endpoint": "https://api.protomaps.com/tiles/v4/{z}/{x}/{y}.mvt",
       "officialDocs": [
@@ -48,6 +64,22 @@
       ],
       "responseShape": "MVT tile bytes assembled by map_tiles.mjs",
       "rightsPolicy": "OSM ODbL via Protomaps; preserve © OpenStreetMap contributors, Protomaps attribution"
+    }
+  },
+  "archiveSources": {
+    "loc-labs": {
+      "packages": [
+        "https://data.labs.loc.gov/free-to-use/metadata.jsonl",
+        "https://data.labs.loc.gov/stereographs/metadata.jsonl",
+        "https://loc-sanborn-maps.s3.amazonaws.com/metadata.jsonl"
+      ],
+      "refresh": "conditional ETag/Last-Modified refresh no more than weekly; local keyword/date/location search",
+      "media": "LoC tile.loc.gov IIIF at pct:100 or the largest package storage JPEG",
+      "rightsPolicy": "retain the package rights statement verbatim; accept only no-known-restrictions, public-domain, or free-to-use statements",
+      "canary": {
+        "request": {"method": "GET", "url": "https://data.labs.loc.gov/free-to-use/sample-data/metadata.json"},
+        "assertions": [{"path": "", "type": "array"}]
+      }
     }
   },
   "policy": {
@@ -100,9 +132,11 @@
       "rightsPolicy": "only agency public-domain template evidence is accepted; retain originating agency, Commons file page and license template; no blanket Commons assumption"
     },
     "loc": {
-      "endpoint": "https://www.loc.gov/{format}/?fo=json",
+      "endpoint": "https://www.loc.gov/{photos|maps|film-and-videos}/?fo=json&at=results,pagination",
       "officialDocs": [
-        "https://www.loc.gov/apis/json-and-yaml/"
+        "https://www.loc.gov/apis/json-and-yaml/",
+        "https://www.loc.gov/apis/json-and-yaml/requests/endpoints/",
+        "https://www.loc.gov/apis/json-and-yaml/working-within-limits/"
       ],
       "auth": "none",
       "mediaTypes": [
@@ -113,10 +147,11 @@
         "audio",
         "newspaper"
       ],
-      "responseShape": "search results[] plus pagination, followed by each item resources[]",
-      "pagination": "pagination.next and pagination.total",
-      "directMedia": "resolve the item endpoint with fo=json&at=item,resources; never treat search metadata alone as a download",
-      "rightsPolicy": "item rights and rights_advisory require human evidence review"
+      "responseShape": "results[] plus pagination; request at=results,pagination",
+      "pagination": "one bounded c<=100 page; use fa facets and dates rather than deep paging; no paging beyond result 100000",
+      "rateLimit": {"officialRequestsPerMinute": 20, "safeRequestsPerMinute": 15, "cooldownSeconds": 3600, "docsUrl": "https://www.loc.gov/apis/json-and-yaml/working-within-limits/"},
+      "directMedia": "result image_url resolved to tile.loc.gov image-services/iiif/.../full/pct:100/0/default.jpg or largest storage-services image; item detail only after final selection",
+      "rightsPolicy": "preserve rights statement/advisory verbatim; accept only no known restrictions, public domain, or free to use"
     },
     "europeana": {
       "endpoint": "https://api.europeana.eu/record/v2/search.json",

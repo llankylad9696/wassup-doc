@@ -1300,6 +1300,7 @@
         ],
         "sourceLadder": [
           "nara",
+          "loc",
           "commons-agency",
           "internet-archive",
           "wikimedia",
@@ -1581,6 +1582,9 @@
           "wikimedia",
           "pexels",
           "pixabay"
+        ],
+        "dataSources": [
+          "ncei-access"
         ]
       },
       "review": {
@@ -1667,8 +1671,7 @@
           "stock-api"
         ],
         "preferredProviders": [
-          "noaa-photo",
-          "usgs",
+          "commons-agency",
           "nasa",
           "wikimedia",
           "pexels",
@@ -1849,6 +1852,7 @@
         "sourceLadder": [
           "commons-agency",
           "nara",
+          "loc",
           "dpla",
           "internet-archive",
           "wikimedia"
@@ -2116,6 +2120,7 @@
         ],
         "sourceLadder": [
           "nara",
+          "loc",
           "internet-archive",
           "commons-agency",
           "wikimedia"
