@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "recordType": "build1.opus-authority-amendment",
+  "generatedAt": "2026-09-24T21:16:32.341Z",
+  "authorityMode": "opus-fallback",
+  "extends": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260924_STANDING_55ec168.json",
+  "binding": {
+    "repoRoot": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc",
+    "branch": "codex/astra",
+    "exactHead": "52f502015d4c2c006f005f92a475bc5daaed52b2"
+  },
+  "userAuthorization": {
+    "source": "user-chat-claude-code-desktop",
+    "statement": "no what I am saying is that I want everything you need to be explicitly authorised from now on don't stop to ask me",
+    "at": "2026-09-24"
+  },
+  "grants": [
+    {
+      "capability": "provider-network-egress",
+      "scope": "read-only research egress within published rate limits; no paid calls, no uploads, never bypass challenges",
+      "orders": [
+        "W46-COLOR"
+      ]
+    },
+    {
+      "capability": "lane-dispatch-and-integration",
+      "scope": "dispatch, review, local commits",
+      "orders": [
+        "W46-COLOR",
+        "W47-SCRIPT-V3"
+      ]
+    }
+  ],
+  "stillRequiresPerActionUserConfirmation": [
+    "uploads/publishing",
+    "git push",
+    "paid/metered generation spend",
+    "deleting data outside the repo"
+  ]
+}
