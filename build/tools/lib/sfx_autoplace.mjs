@@ -213,7 +213,7 @@ function selectDensity(rows, { durationSec, minGapSec, maxPerMinute, eventPolicy
     const densitySpacing = Number(sectionAudio?.sfxDensityPerMinute?.[1]) > 0 ? 60 / Number(sectionAudio.sfxDensityPerMinute[1]) : Number.POSITIVE_INFINITY;
     const requiredSpacing = Math.max(Number.isFinite(adaptiveGap) ? adaptiveGap : 0, densitySpacing);
     if (sectionAudio && requiredSpacing === Number.POSITIVE_INFINITY) continue;
-    if (requiredSpacing > 0 && accepted.some(prev => prev.sectionName === row.sectionName && Math.abs(row.startSec - prev.startSec) < requiredSpacing)) continue;
+    if (Number.isFinite(requiredSpacing) && requiredSpacing > 0 && accepted.some(prev => prev.sectionName === row.sectionName && Math.abs(row.startSec - prev.startSec) < requiredSpacing)) continue;
     if (accepted.some(prev => prev.kind === row.kind && Math.abs(row.startSec - prev.startSec) < sameCueGap)) continue;
     if (accepted.filter(prev => prev.beatId === row.beatId).length >= perBeatMax) continue;
     const rolling = accepted.filter(prev => row.startSec - prev.startSec < 60 && row.startSec >= prev.startSec).length;

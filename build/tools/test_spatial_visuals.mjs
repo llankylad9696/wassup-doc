@@ -11,6 +11,10 @@ import {
 } from "./lib/spatial_visuals.mjs";
 
 const context = loadSpatialPolicy(process.cwd());
+const spatialContext = {
+  ...context,
+  adaptiveContract: {values: {sections: {body: {spatial: {maxPerFiveMinutes: 3, minSameModeSpacingSec: 45}}}}},
+};
 
 assert.equal(routeSpatialIntent("worldwide animal distribution", context)[0]?.mode, "GLOBE_3D");
 assert.equal(routeSpatialIntent("animal specimen morphology", context)[0]?.mode, "SPECIMEN_3D");
@@ -49,13 +53,21 @@ const candidates = [
 ];
 const ranked = rankSpatialCandidates(candidates, context);
 assert.deepEqual(ranked.map(row => row.assetId), ["useful"], "availability alone must not elevate decorative 3D");
-assert.equal(shouldUseSpatialCandidate(ranked[0], [], context).use, true);
-assert.equal(shouldUseSpatialCandidate({...ranked[0], timelineStartSec: 120}, [{mode: "SPECIMEN_3D", timelineStartSec: 100}], context).reason, "same-mode-spacing");
+assert.equal(shouldUseSpatialCandidate(ranked[0], [], spatialContext).use, true);
+assert.equal(shouldUseSpatialCandidate(ranked[0], [], context).reason, "adaptive-spatial-contract-required", "spatial cadence fails closed without a section contract");
+assert.equal(shouldUseSpatialCandidate({...ranked[0], timelineStartSec: 120}, [{mode: "SPECIMEN_3D", timelineStartSec: 100}], spatialContext).reason, "same-mode-spacing");
 assert.equal(shouldUseSpatialCandidate({...ranked[0], timelineStartSec: 290}, [
   {mode: "MAP_2D", timelineStartSec: 10},
   {mode: "GLOBE_3D", timelineStartSec: 100},
   {mode: "EARTH_IMAGERY", timelineStartSec: 200}
-], context).reason, "spatial-density-cap");
+], spatialContext).reason, "spatial-density-cap");
+const adaptiveSpatialContext = {
+  ...context,
+  adaptiveContract: { values: { sections: { body: { spatial: { maxPerFiveMinutes: 1, minSameModeSpacingSec: 90 } } } } },
+};
+assert.equal(shouldUseSpatialCandidate({...ranked[0], sectionName: "body", timelineStartSec: 150}, [{mode: "MAP_2D", timelineStartSec: 100}], adaptiveSpatialContext).reason, "spatial-density-cap", "section contract overrides the global spatial frequency constant");
+const adaptiveSpacingContext = {...adaptiveSpatialContext, adaptiveContract: {values: {sections: {body: {spatial: {maxPerFiveMinutes: 3, minSameModeSpacingSec: 90}}}}}};
+assert.equal(shouldUseSpatialCandidate({...ranked[0], sectionName: "body", timelineStartSec: 150}, [{mode: "SPECIMEN_3D", timelineStartSec: 100}], adaptiveSpacingContext).reason, "same-mode-spacing", "section contract controls same-mode spacing");
 
 const baseContract = {
   schemaVersion: 1,

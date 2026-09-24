@@ -13,6 +13,9 @@ const current = resolveDomainStrategy(root);
 assert.equal(current.id, "grocery-label-investigation", "current Grocery Verdict profile must stay explicitly pinned to its compatibility strategy so active-episode semantics do not drift");
 assert.equal(current.mediaPlanMode, "grocery-v1");
 assert.equal(current.researchMode, "grocery-regulatory-v1");
+assert.equal(current.entityQueryPolicy.queryTemplate, "{subject} review", "entity-level YouTube review search belongs to the Grocery strategy");
+assert.equal(current.sceneGrammar.formatDnaFile, "production/FORMAT_DNA.json", "countdown/rank-card/safe-pick grammar is selected by the Grocery strategy");
+assert.equal(current.sceneGrammar.rankedListEnabled, true, "Grocery explicitly opts into rank-card/countdown grammar");
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "wassup-domain-portability-"));
 fs.mkdirSync(path.join(temp, "build", "config"), {recursive:true});
@@ -32,6 +35,11 @@ assert.equal(generic.id, "generic", "an unregistered niche without an explicit s
 assert.equal(generic.mediaPlanMode, "generic-v1");
 assert.equal(generic.researchMode, "generic-web-v1");
 assert.equal(generic.profile.format, "documentary", "domain strategy projection must preserve format_id for downstream dynamic planning");
+assert.equal(generic.entityQueryPolicy, null, "generic strategy must not inherit the Grocery subject-review query");
+assert.equal(generic.sceneGrammar, null, "generic strategy must not inherit Grocery countdown/rank-card/safe-pick grammar");
+const generatorSource = fs.readFileSync(path.join(root, "build", "gen.mjs"), "utf8");
+assert.match(generatorSource, /const SHOW_RANKED_LIST_GRAMMAR = SCENE_GRAMMAR\.rankedListEnabled === true/);
+assert.match(generatorSource, /if \(SHOW_RANKED_LIST_GRAMMAR\)/, "rank-number cards are emitted only when the selected strategy enables ranked-list grammar");
 fs.writeFileSync(profileFile, JSON.stringify({domain_strategy:"does-not-exist",niche_id:"space-history"}), "utf8");
 assert.throws(() => resolveDomainStrategy(temp), /explicit strategy .* is not registered/i, "an explicit unknown strategy must fail closed instead of silently changing production semantics");
 
@@ -54,7 +62,9 @@ assert.doesNotMatch(genericPlanner, /\b(?:bread|grocery|food[- ]safety|ingredien
 assert.match(genericPlanner, /loadEntities/);
 assert.match(genericPlanner, /resolveTranscript/);
 assert.match(genericPlanner, /actionRequirementFor/);
-assert.match(genericPlanner, /resolveCreativeContract/);
+// S09 loads the S07-resolved, hash-checked contract, keeping adaptive values bound to this channel.
+assert.match(genericPlanner, /loadCreativeContract/);
+assert.match(genericPlanner, /creativeContract\.adaptiveContract/);
 assert.match(genericPlanner, /creativeContractSha256/);
 assert.match(genericPlanner, /cutsPerMinute/);
 assert.doesNotMatch(genericPlanner, /index\s*%\s*[23]|globalIndex\s*%/i, "generic media/provider selection must not be a modulo rotation disconnected from beat intent");

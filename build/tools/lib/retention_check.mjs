@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import { resolveCreativeContract } from "./creative_director.mjs";
+import { spokenWordsPerMinute } from "./adaptive_contract.mjs";
 
 const DEFAULT_POLICY = "build/config/retention_policy.json";
 const STOPWORDS = new Set("a an and are as at be been but by for from had has have he her how i if in into is it its me more my of on or our she so than that the their them then there these they this to was we were what when where which who will with you your".split(" "));
@@ -72,11 +74,15 @@ function loopRows(text, policy) {
   return { opened: opens.length, paidOff, unpaid: Math.max(0, opens.length - paidOff), notes: notes.filter(note => !(note.evidence?.type === "promise" && payoffs.some(candidate => candidate.startSec > (opens.find(open => open.phrase === note.evidence.phrase)?.startSec ?? Infinity) && /\b(?:answer|why|means|verdict|takeaway|result)\b/i.test(candidate.phrase)))) };
 }
 
-export function checkRetention({ text, script, chapters, policy, learnedProfile = null, expectedChannel = null, root = process.cwd(), policyFile = DEFAULT_POLICY } = {}) {
+export function checkRetention({ text, script, chapters, policy, adaptiveContract = null, learnedProfile = null, expectedChannel = null, root = process.cwd(), policyFile = DEFAULT_POLICY } = {}) {
   const input = script && typeof script === "object" ? script : { text: text ?? script ?? "", chapters };
   const source = String(input.text || "").trim();
   if (!source) throw new Error("retention checker requires non-empty script text");
-  const activePolicy = policy || readPolicy(root, policyFile);
+  const basePolicy = policy || readPolicy(root, policyFile);
+  const contract = adaptiveContract || resolveCreativeContract(root).adaptiveContract;
+  const voiceRate = contract?.values?.sections?.body?.voice?.wordsPerMinute;
+  const spokenWpm = spokenWordsPerMinute(contract, "body");
+  const activePolicy = { ...basePolicy, wordsPerMinute: spokenWpm };
   const totalWords = words(source).length, durationSec = secondsForWordCount(totalWords, activePolicy), firstWindowWords = Math.max(1, Math.ceil(secondsForWordCount(totalWords, activePolicy) ? Number(activePolicy.wordsPerMinute) * Number(activePolicy.hookWindowSec) / 60 : 38));
   const hookText = words(source).slice(0, firstWindowWords).join(" "), hookEndIndex = source.indexOf(words(source).slice(Math.min(firstWindowWords, totalWords - 1), Math.min(firstWindowWords, totalWords - 1) + 1).join(" "));
   const hookHasQuestion = /\?|\b(?:why|how|what if|can|does|is)\b/i.test(hookText);
@@ -128,7 +134,9 @@ export function checkRetention({ text, script, chapters, policy, learnedProfile 
     schemaVersion: 1, status: "advisory", score: totalScore, maxScore: Object.values(activePolicy.scores).reduce((a, b) => a + b, 0), pass: suggestions.filter(note => note.severity === "warning").length === 0,
     durationSec: Number(durationSec.toFixed(2)), wordCount: totalWords, hook: { hasQuestion: hookHasQuestion, hasStakes: hookHasStakes, hasConcretePromise: hookHasPromise, text: hookText },
     loops, chapters: rehooks, deadZones, frontLoadedPayoff: frontPayoff, ctas: ctaMatches, sentenceStats: { meanWords: sentences.meanWords, standardDeviation: sentences.standardDeviation }, readingLevel: grade,
-    suggestions, learnedAdvisories, scoreParts, policy: { file: policyFile || DEFAULT_POLICY, advisoryOnly: true }
+    suggestions, learnedAdvisories, scoreParts,
+    readingSpeed: { wordsPerMinute: spokenWpm, range: [...voiceRate], section: "body", source: "adaptive-contract.values.sections.body.voice.wordsPerMinute", contractSha256: contract.contractSha256 },
+    policy: { file: policyFile || DEFAULT_POLICY, advisoryOnly: true }
   };
 }
 

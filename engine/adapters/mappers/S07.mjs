@@ -20,18 +20,21 @@ export function mapInput(ctx) {
     throw new EvidenceError("contract_producer_mismatch", [`${ACK} policy must contain channel, audience and format`]);
   }
   const producerPolicy = ack.policy;
-  if (producerPolicy) return { scriptEvidence, policy: producerPolicy };
   const channelText = ctx.readText(CHANNEL);
-  const channel = channelText.match(/^[-*]\s*Name:\s*(.+?)\s*$/m)?.[1];
-  if (!channel) throw new EvidenceError("evidence_malformed", [`${CHANNEL} has no channel Name`]);
   const profile = ctx.readJson(PROFILE);
-  const audienceText = channelText.match(/^[-*]\s*Primary audience:\s*(.+?)\s*$/m)?.[1] ?? profile.audience?.knowledge_level;
   const format = ctx.readJson(FORMAT);
-  const formatName = format.referenceClass ?? profile.format;
+  const channel = producerPolicy?.channel || channelText.match(/^[-*]\s*Name:\s*(.+?)\s*$/m)?.[1];
+  if (!channel) throw new EvidenceError("evidence_malformed", [`${CHANNEL} has no channel Name`]);
+  const audienceText = producerPolicy?.audience || (channelText.match(/^[-*]\s*Primary audience:\s*(.+?)\s*$/m)?.[1] ?? profile.audience?.knowledge_level);
+  // Channel identity owns the format. FORMAT_DNA.referenceClass is a compatibility fallback
+  // for the current Grocery profile, not a global format label for every channel.
+  const formatName = profile.format_id || profile.format || producerPolicy?.format || format.referenceClass;
   if (!audienceText || typeof audienceText !== "string" || !formatName || typeof formatName !== "string") {
     throw new EvidenceError("evidence_malformed", [`${CHANNEL}, ${FORMAT} and ${PROFILE} must provide channel, audience and format policy`]);
   }
-  const policy = producerPolicy ?? { channel, audience: audienceText, format: formatName, language: profile.audience?.language ?? null, derivedFrom: "channel/profile/format config" };
+  const policy = producerPolicy
+    ? { ...producerPolicy, channel, audience: audienceText, format: formatName }
+    : { channel, audience: audienceText, format: formatName, language: profile.audience?.language ?? null, derivedFrom: "channel/profile/format config" };
   return {
     scriptEvidence,
     policy

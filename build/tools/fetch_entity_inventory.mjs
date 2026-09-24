@@ -33,8 +33,11 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { autoLogInvocation } from "./lib/invocation_log.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import { loadEntities } from "./lib/entity_manifest.mjs";
+import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
 
 const ROOT = process.cwd();
+const DOMAIN_STRATEGY = resolveDomainStrategy(ROOT);
+const ENTITY_QUERY_POLICY = DOMAIN_STRATEGY.entityQueryPolicy;
 verifyGateIntegrity("fetch_entity_inventory.mjs");
 autoLogInvocation("fetch_entity_inventory.mjs", process.argv.slice(2));
 
@@ -127,12 +130,13 @@ async function buildEntity(entity) {
       pooled[mediaType].push(...rows);
       if (pooled[mediaType].length < MIN_CANDIDATES_BEFORE_BROADENING) anyThin = true;
     }
-    // YouTube specifically wants a brand-aware "review"-style query (see youtube_transformative_
-    // policy.json / sourcing_policy.mjs's providerQueryJobs comment on why YouTube is searched
-    // differently from stock APIs) -- run it once per entity at the literal-subject rung only,
-    // mirroring the user's own demonstrated manual workflow ("wonderbread review").
-    if (rungIndex === 0) {
-      const ytRows = await searchEntityAtQuery(entity, "video", `${subject} review`, "youtube-brand-review", new Set(["youtube"]));
+    // Domain strategy owns specialized per-entity query grammar. Generic channels do not inherit
+    // Grocery's brand-review search; the current Grocery strategy deliberately keeps it.
+    if (ENTITY_QUERY_POLICY && rungLabel === ENTITY_QUERY_POLICY.rung) {
+      const query = String(ENTITY_QUERY_POLICY.queryTemplate || "").replace("{subject}", subject).trim();
+      if (!query || !ENTITY_QUERY_POLICY.provider || !ENTITY_QUERY_POLICY.queryRole) throw new Error("domain strategy entityQueryPolicy is incomplete");
+      const ytRows = await searchEntityAtQuery(entity, "video", query, ENTITY_QUERY_POLICY.queryRole, new Set([ENTITY_QUERY_POLICY.provider]));
+      for (const row of ytRows) row.purpose = ENTITY_QUERY_POLICY.purpose || null;
       pooled.video.push(...ytRows);
     }
     if (!anyThin) break; // every mediaType already has enough -- no need to broaden further

@@ -35,6 +35,14 @@ const { ITEMS, RECAP, SPECIAL, CHAPTERS, DURATION } =
 const __dir = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dir, "..");
 const CREATIVE_CONTRACT = resolveCreativeContract(ROOT);
+const SCENE_GRAMMAR = CREATIVE_CONTRACT.domainStrategy?.sceneGrammar || {};
+const SHOW_RANKED_LIST_GRAMMAR = SCENE_GRAMMAR.rankedListEnabled === true;
+let FORMAT_DNA = null;
+if (SCENE_GRAMMAR.formatDnaFile) {
+  const formatDnaPath = path.resolve(ROOT, SCENE_GRAMMAR.formatDnaFile);
+  if (!formatDnaPath.startsWith(`${ROOT}${path.sep}`) || !fs.existsSync(formatDnaPath)) throw new Error(`gen: domain strategy scene grammar references a missing or out-of-root format DNA file: ${SCENE_GRAMMAR.formatDnaFile}`);
+  FORMAT_DNA = JSON.parse(fs.readFileSync(formatDnaPath, "utf8"));
+}
 const LOOK = CREATIVE_CONTRACT.look;
 const CANVAS_WIDTH = LOOK.canvas.width;
 const CANVAS_HEIGHT = LOOK.canvas.height;
@@ -305,14 +313,18 @@ function framingBackdrop({ id, asset, start, dur, track, zIndex }) {
 // and buildStoryboardSchedule/buildBrollChain below consume the whole array, each beat contributing
 // its own real, already-reviewed timelineStartSec/timelineEndSec rather than a synthesized
 // equal-division schedule.
-// "safeNN_" beats (this channel's independently-tested recommendation picks) are the same
-// ranked-item shape as "itemNN_" beats, just a second, later-in-episode ranked list -- offset
-// their number by 100 (safe01->101) so they occupy their own ITEMS `n` range with no collision.
+// Ranked-item and second-list identifiers come from this channel's domain grammar. The
+// Grocery strategy opts into its `safeNN_` list; other strategies do not inherit that role.
 const STORYBOARD_ITEMS = new Map();
+const itemPattern = new RegExp(`^${String(SCENE_GRAMMAR.rankedItemPrefix || "item").replace(/[.*+?^${}()|[\\]\\]/g, "\\$&")}(\\d+)_`);
+const safePrefix = String(SCENE_GRAMMAR.safePickPrefix || "");
+const safePattern = safePrefix ? new RegExp(`^${safePrefix.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&")}(\\d+)_`) : null;
 for (const b of STORYBOARD_BEATS) {
-  const m = /^item(\d+)_/.exec(b.id || "") || /^safe(\d+)_/.exec(b.id || "");
+  const itemMatch = itemPattern.exec(b.id || "");
+  const safeMatch = safePattern?.exec(b.id || "");
+  const m = itemMatch || safeMatch;
   if (!m) continue;
-  const n = /^item/.test(b.id) ? Number(m[1]) : 100 + Number(m[1]);
+  const n = itemMatch ? Number(m[1]) : Number(SCENE_GRAMMAR.safePickItemNumberOffset || 0) + Number(m[1]);
   if (!STORYBOARD_ITEMS.has(n)) STORYBOARD_ITEMS.set(n, []);
   STORYBOARD_ITEMS.get(n).push(b);
 }
@@ -931,7 +943,10 @@ function verifyTreatmentAssets(fragment, { treatmentId, beatId, params, media })
 //   - radial blur fires only at the one genuine scene-type shift this format structurally has:
 //     the first chapter after the intro that actually contains item content (cold-open -> product
 //     review). Same-section item-to-item chapter boundaries no longer fire it.
-const FIRST_ITEMS_CHAPTER_ID = CHAPTERS.find(c => !/^ch0(_|$)/.test(c.id) && !/_intro$/.test(c.id) && !/safe.?picks/i.test(c.id))?.id;
+const safeChapterPattern = SCENE_GRAMMAR.safePickChapterPattern ? new RegExp(SCENE_GRAMMAR.safePickChapterPattern, "i") : null;
+const FIRST_ITEMS_CHAPTER_ID = SCENE_GRAMMAR.firstRankedItemTransitionAccent
+  ? CHAPTERS.find(c => !/^ch0(_|$)/.test(c.id) && !/_intro$/.test(c.id) && !safeChapterPattern?.test(c.id))?.id
+  : null;
 
 export function buildChapter(ch){
   const { id, start, end } = ch;
@@ -964,7 +979,7 @@ export function buildChapter(ch){
   // (ch0/ch6 here) shifts with item count episode to episode. See memory "adaptive-not-
   // hardcoded": adapt to each script's own chapter numbering, never hardcode to EP001.
   const isIntroChapter = /^ch0(_|$)/.test(id) || /_intro$/.test(id);
-  const isSafePicksChapter = /safe.?picks/i.test(id);
+  const isSafePicksChapter = Boolean(safeChapterPattern?.test(id));
   const isFirstItemsChapter = id === FIRST_ITEMS_CHAPTER_ID;
 
   // host helper: visible window [enter, enter+vis]; fades handled in tl
@@ -1813,6 +1828,8 @@ export function buildChapter(ch){
     //                              visible again before the next item (keeps a human on screen
     //                              without breaching the TH ceiling — chip stays).
     if (!Number.isFinite(it.hold) || it.hold <= 0 || it.hold >= dur) throw new Error(`gen: ITEMS[${it.n}].hold must be an explicit authored value inside its item window`);
+    const takeoverRange = FORMAT_DNA?.graphics?.itemTakeover?.durationSec;
+    if (Array.isArray(takeoverRange) && (it.hold < Number(takeoverRange[0]) || it.hold > Number(takeoverRange[1]))) throw new Error(`gen: ITEMS[${it.n}].hold ${it.hold}s is outside the selected domain scene grammar ${takeoverRange[0]}-${takeoverRange[1]}s`);
     const holdA = Q(it.hold);
     const thTail = dur - holdA > 30 ? Q(Math.min(12, (dur - holdA) * 0.25)) : 0;
     // B-roll starts 0.5s before the card exits (crossfade under the fade-out) and stops at the
@@ -1836,7 +1853,7 @@ export function buildChapter(ch){
     const h=host(`tko${it.n}`, rel(winStart), holdA, {l:0,t:0,w:1920,h:1080}, `
       <div class="card" data-card-id="tko${it.n}"><div class="itemtko full clipwipe" data-el="bg">
         <div class="tko-wash"></div>
-        <div class="tko-pno" data-el="pno">${it.displayRank}</div>
+        ${SHOW_RANKED_LIST_GRAMMAR ? `<div class="tko-pno" data-el="pno">${it.displayRank}</div>` : ""}
         <div class="tko-img" data-el="img" style="background-image:url('${imgUrl}')"></div>
         <div class="tko-name" data-el="name">
           ${it.logo ? `<img class="tko-logo" src="assets/${esc(it.logo)}" alt="">` : ""}
@@ -1897,7 +1914,8 @@ export function buildChapter(ch){
     const chipDur = Q(Math.max(0, stockWindow - 0.55));
     if(chipDur > 2){
       const chipId = `chip${it.n}`;
-      hosts.push(`<div class="card-host clip" data-card-id="${chipId}" data-start="${chipStart.toFixed(4)}" data-duration="${chipDur.toFixed(4)}" data-track-index="9" data-layout-allow-occlusion="true" style="left:192px;top:108px;width:640px;height:84px;z-index:40;visibility:hidden;opacity:0;"><div class="card" data-card-id="${chipId}" style="display:flex;align-items:center;gap:16px;background:var(--glass);border-radius:12px;padding:12px 22px;border-left:6px solid var(--terra);width:max-content;max-width:640px;"><span style="font-family:var(--font-display);font-weight:900;font-size:34px;color:var(--terra);">#${it.displayRank}</span><span style="font-family:var(--font-body);font-weight:700;font-size:28px;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.name)}</span></div></div>`);
+      const rankChip = SHOW_RANKED_LIST_GRAMMAR ? `<span style="font-family:var(--font-display);font-weight:900;font-size:34px;color:var(--terra);">#${it.displayRank}</span>` : "";
+      hosts.push(`<div class="card-host clip" data-card-id="${chipId}" data-start="${chipStart.toFixed(4)}" data-duration="${chipDur.toFixed(4)}" data-track-index="9" data-layout-allow-occlusion="true" style="left:192px;top:108px;width:640px;height:84px;z-index:40;visibility:hidden;opacity:0;"><div class="card" data-card-id="${chipId}" style="display:flex;align-items:center;gap:16px;background:var(--glass);border-radius:12px;padding:12px 22px;border-left:6px solid var(--terra);width:max-content;max-width:640px;">${rankChip}<span style="font-family:var(--font-body);font-weight:700;font-size:28px;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.name)}</span></div></div>`);
       tlines.push(`tl.fromTo('.card-host[data-card-id="${chipId}"]',{opacity:0,x:-20},{opacity:1,x:0,duration:0.4,ease:'power2.out'},${chipStart.toFixed(4)});`);
       tlines.push(`tl.to('.card-host[data-card-id="${chipId}"]',{opacity:0,duration:0.35,ease:'power2.in'},${Q(chipStart+chipDur-0.35).toFixed(4)});`);
       tlines.push(`tl.set('.card-host[data-card-id="${chipId}"]',{opacity:0},${Q(chipStart+chipDur).toFixed(4)});`);
@@ -1910,7 +1928,7 @@ export function buildChapter(ch){
     const accent = it.n; const next = it.end;
     if(it.overlayStyle !== 'floating'){ itemTakeover(it, next); continue; }
     // number callout (2.6s attention beat)
-    {const h=host(`num${it.n}`, rel(it.announce), 2.8, {l:0,t:0,w:900,h:1080}, `
+    if (SHOW_RANKED_LIST_GRAMMAR) {const h=host(`num${it.n}`, rel(it.announce), 2.8, {l:0,t:0,w:900,h:1080}, `
       <div class="card" data-card-id="num${it.n}"><div class="numc">
         <div class="kick" data-el="k">NUMBER</div>
         <div class="big" data-el="b">${it.displayRank}</div>
@@ -1978,7 +1996,7 @@ export function buildChapter(ch){
        : Math.min(55, Math.max(4, next - phStart - 0.5));
      const h=host(`ph${it.n}`, rel(phStart), Q(phVis), {l:0,t:0,w:900,h:1080}, `
       <div class="card" data-card-id="ph${it.n}"><div class="phero" data-el="ph">
-        <div class="pno">${it.displayRank}</div>
+        ${SHOW_RANKED_LIST_GRAMMAR ? `<div class="pno">${it.displayRank}</div>` : ""}
         <div class="shadow" data-el="sh"></div>
         <div class="img${it.needsPlate ? ' needs-plate' : ''}" data-el="img" style="background-image:url('${imgUrl}')"></div>
         <div class="plate" data-el="plate">
@@ -1991,7 +2009,7 @@ export function buildChapter(ch){
       tlines.push(`tl.fromTo('${h.csel} [data-el="img"]',{y:60,opacity:0},{y:0,opacity:1,duration:0.7,ease:'power2.out'},${A(h.e+0.1)});`);
       const cycles = Math.max(1, Math.floor((phVis-1)/3.2));
       tlines.push(`tl.to('${h.csel} [data-el="img"]',{y:-16,duration:1.6,ease:'sine.inOut',yoyo:true,repeat:${cycles*2-1}},${A(h.e+0.9)});`);
-      tlines.push(`tl.from('${h.csel} .pno',{opacity:0,duration:0.6},${A(h.e+0.3)});`);
+      if (SHOW_RANKED_LIST_GRAMMAR) tlines.push(`tl.from('${h.csel} .pno',{opacity:0,duration:0.6},${A(h.e+0.3)});`);
       // Plate: fade in at plateStart, fade out at plateStart+plateDur (Zone B slot 1)
       const plateRel = rel(plateStart);
       tlines.push(`tl.fromTo('${h.csel} [data-el="plate"]',{x:-40,opacity:0},{x:0,opacity:1,duration:0.55,ease:'power3.out'},${A(plateRel)});`);
@@ -2058,7 +2076,7 @@ export function buildChapter(ch){
         const imgUrl2 = `assets/${it.img}`;
         const h=host(`ph${it.n}b`, rel(ph2Start), ph2Dur, {l:0,t:0,w:900,h:1080}, `
         <div class="card" data-card-id="ph${it.n}b"><div class="phero" data-el="ph">
-          <div class="pno">${it.displayRank}</div>
+          ${SHOW_RANKED_LIST_GRAMMAR ? `<div class="pno">${it.displayRank}</div>` : ""}
           <div class="shadow" data-el="sh"></div>
           <div class="img${it.needsPlate ? ' needs-plate' : ''}" data-el="img" style="background-image:url('${imgUrl2}')"></div>
           <div class="plate" data-el="plate">
@@ -2347,8 +2365,8 @@ export function buildChapter(ch){
   // shift this format has -- cold-open into the first item-review chapter -- not every chapter
   // head (2026-07-21 fix: firing it on every ch1/ch2/ch3... boundary was 6 firings for EP001
   // alone, none of them a real scene shift beyond the first; see FIRST_ITEMS_CHAPTER_ID above).
-  if (isSafePicksChapter) accentLightLeak(tlines, 0.05);
-  else if (isFirstItemsChapter) accentRadialBlur(tlines, 0.05);
+  if (isSafePicksChapter && SCENE_GRAMMAR.safePickTransitionAccent === "light-leak") accentLightLeak(tlines, 0.05);
+  else if (isFirstItemsChapter && SCENE_GRAMMAR.firstRankedItemTransitionAccent === "radial-zoom-blur") accentRadialBlur(tlines, 0.05);
   // Tail position must account for the REAL sfx file duration, not a fixed 0.45s offset tuned
   // for the old short "whoosh-short" stinger sound. soft-whoosh.mp3 is 2.0s -- starting it at
   // dur-0.45 played its full length ~1.58s past every chapter's end (universal OVERRUN failure,

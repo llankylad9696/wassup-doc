@@ -1274,6 +1274,7 @@ const goldenBeat = () => ({
 const finalOf = (over = {}) => finalSelectionInputHash({
   episode: over.episode ?? anEpisode(900),
   beats: [{ ...goldenBeat(), ...(over.beat || {}) }],
+  initialReviewBudgetBySection: over.initialReviewBudgetBySection ?? null,
 });
 
 check("golden: identical inputs reproduce both identities exactly", () => {
@@ -1316,6 +1317,7 @@ check("golden: the final-selection identity tracks the deterministic inputs", ()
   assert.notEqual(finalOf({ beat: { semanticVerdicts: ["f".repeat(64)] } }), finalOf(), "which verdicts it drew on");
   assert.notEqual(finalOf({ beat: { reviewTier: "tolerant" } }), finalOf(), "the tier the pick was accepted under");
   assert.notEqual(finalOf({ episode: anEpisode(1) }), finalOf(), "one episode's assignment must never validate another's");
+  assert.notEqual(finalOf({ initialReviewBudgetBySection: { body: 4 } }), finalOf({ initialReviewBudgetBySection: { body: 3 } }), "channel-resolved initial review budgets change assignment identity");
 });
 
 check("golden: beat order is not part of the assignment's identity", () => {

@@ -20,6 +20,7 @@ import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { envelopeFrom, reconcileStructure } from "./lib/structure_envelope.mjs";
 import { measureScriptShape, nearestTurn } from "./lib/script_shape.mjs";
 import { dominantStyleProfile } from "./lib/channel_framing.mjs";
+import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const args = process.argv.slice(2);
@@ -41,12 +42,16 @@ if (!beatsDoc) { console.error(`plan_structure: ${scriptDir}/beats.json is missi
 const beats = Array.isArray(beatsDoc) ? beatsDoc : (beatsDoc.beats || []);
 if (!beats.length) { console.error("plan_structure: beats.json contains no beats"); process.exit(1); }
 
-const formatDna = readJson("production/FORMAT_DNA.json") || {};
+const domainStrategy = resolveDomainStrategy(ROOT);
+const formatDnaFile = domainStrategy.sceneGrammar?.formatDnaFile || null;
+const formatDnaPath = formatDnaFile ? path.resolve(ROOT, formatDnaFile) : null;
+if (formatDnaPath && !formatDnaPath.startsWith(`${ROOT}${path.sep}`)) throw new Error(`plan_structure: selected domain scene grammar references an out-of-root format DNA file: ${formatDnaFile}`);
+const formatDna = formatDnaPath && fs.existsSync(formatDnaPath) ? JSON.parse(fs.readFileSync(formatDnaPath, "utf8")) : {};
 // "listicle_senior" was the literal fallback here (2026-08-06). It is one of four copies of "which
 // format is this channel" that had drifted apart -- see lib/channel_framing.mjs. The channel's own
 // weighted mix is the source of truth; FORMAT_DNA and STYLE_PROFILE remain as explicit overrides,
 // and the mix answers when neither is set instead of assuming one format.
-const profileId = formatDna.channel?.styleProfile || process.env.STYLE_PROFILE || dominantStyleProfile(ROOT);
+const profileId = process.env.STYLE_PROFILE || formatDna.channel?.styleProfile || dominantStyleProfile(ROOT);
 const profile = readJson(`build/style_profiles/${profileId}.json`);
 if (!profile) { console.error(`plan_structure: style profile ${profileId} not found`); process.exit(1); }
 

@@ -32,6 +32,7 @@ import {createSourceQueryTelemetry, sourceQueryDescriptor, validateSourceWorkIte
 import {validateAcquisitionProofForRequest} from "./lib/acquisition_proof.mjs";
 import {isModel3dFormat, model3dReviewArtifact, MODEL3D_REVIEW_ARTIFACT} from "./lib/model3d_asset_class.mjs";
 import {renderTurntableContactSheet} from "./lib/model3d_turntable.mjs";
+import {resolveYoutubeChannelPolicy} from "./lib/sot_plan.mjs";
 
 // BOUNDED HASH MEMO (2026-08-17): a shared source may fan out to dozens of beat aliases. The
 // materializer used to hash that same source/object/artifact once per alias, even though this
@@ -128,14 +129,10 @@ async function materializeYoutubeSource(url, dest, {maxDurationSec = 300, attemp
 // to camera (close talking-head framing). Sample frames across the whole downloaded clip (not
 // just the eventual chosen window, which isn't decided until the reviewer writes
 // selections.json) and reject if any sampled frame's largest detected face exceeds
-// youtube_transformative_policy.json's faceCheck.maxFaceAreaFraction (0.10).
-// The threshold is the policy file's, read at call time -- a second hardcoded 0.10 here would keep
-// enforcing the old number the moment the policy is tightened, so the policy file (which reviewers
-// and docs cite) would quietly stop describing what this gate actually does.
+// The channel's resolved domain strategy owns the presenter-face threshold and allowed purposes.
 function maxFaceAreaFraction() {
-  const policy = readJson(path.join(ROOT, "build", "config", "youtube_transformative_policy.json"));
-  const value = Number(policy?.faceCheck?.maxFaceAreaFraction);
-  if (!Number.isFinite(value) || value <= 0 || value > 1) throw new Error("youtube_transformative_policy.json faceCheck.maxFaceAreaFraction is missing or invalid -- the presenter-face gate cannot evaluate without it");
+  const value = Number(YOUTUBE_POLICY?.faceCheck?.maxFaceAreaFraction);
+  if (!Number.isFinite(value) || value <= 0 || value > 1) throw new Error("active domain strategy YouTube faceCheck.maxFaceAreaFraction is missing or invalid -- the presenter-face gate cannot evaluate without it");
   return value;
 }
 
@@ -262,6 +259,7 @@ const directInvocation = process.argv[1]
   : false;
 if (directInvocation) {
 const ROOT = process.cwd();
+const YOUTUBE_POLICY = resolveYoutubeChannelPolicy({root: ROOT});
 verifyGateIntegrity("fetch_history_media.mjs");autoLogInvocation("fetch_history_media.mjs",process.argv.slice(2));
 // A detached Windows parent/terminal may close the child output pipe while
 // network work is still active. Output transport failure must never turn a
@@ -1689,7 +1687,7 @@ async function reviewSourceObject(selected,{mediaDir,batchHash,expectedKind=sele
     const temp=mediaObjectCachePaths({root:ROOT,batchHash,sourceKey,ext,pid:process.pid,nonce:crypto.randomUUID()}).temporaryFile;
     try {
       const transfer=selected.provider==="youtube"
-        ? await materializeYoutubeSource(selected.downloadUrl||reviewUrl,temp,{maxDurationSec:300})
+        ? await materializeYoutubeSource(selected.downloadUrl||reviewUrl,temp,{maxDurationSec:Number(selected.youtubeMaxDurationSec)||YOUTUBE_POLICY.maximumSourceDurationSec})
         : await materializeSource(reviewUrl,temp,{maxBytes:selected.mediaType==="video"?150_000_000:selected.mediaType==="audio"?250_000_000:40_000_000,timeoutMs:selected.mediaType==="video"?120000:180000,expectedKind});
       if(!(await verifyMaterializedKind(temp,transfer.detectedKind||expectedKind)))throw new Error(`materialized ${selected.mediaType} object failed kind verification`);
       const mediaSha256=memoizedSha256File(temp),file=mediaObjectCachePaths({root:ROOT,batchHash,sourceKey,mediaSha256,ext}).sourceFile;
@@ -1717,9 +1715,12 @@ async function reviewArtifactObject(selected,shared) {
     if(value.schemaVersion===1&&value.sourceKey===shared.sourceKey&&value.mediaSha256===shared.mediaSha256&&value.mediaType===selected.mediaType&&value.artifactType===artifactType)prior=value;
   } catch { /* corrupt/missing cache metadata is regenerated */ }
   let faceCheck=prior?.faceCheck&&typeof prior.faceCheck==="object"?prior.faceCheck:null;
-  if(selected.provider==="youtube"&&!faceCheck)faceCheck=rejectIfClipHasFace(shared.file);
+  const purpose=String(selected.youtubePurpose||"transformative-broll").trim().toLowerCase();
+  const faceAllowed=(YOUTUBE_POLICY.faceCheck?.allowFacesForPurposes||[]).map(value=>String(value).toLowerCase()).includes(purpose);
+  const faceCheckRequired=selected.provider==="youtube"&&YOUTUBE_POLICY.faceCheck?.mandatory!==false&&!faceAllowed;
+  if(faceCheckRequired&&!faceCheck)faceCheck=rejectIfClipHasFace(shared.file);
   const artifactMeta=(file,artifactSha256,extra={})=>({schemaVersion:1,sourceKey:shared.sourceKey,mediaSha256:shared.mediaSha256,mediaType:selected.mediaType,artifactType,file:file?path.basename(file):null,artifactSha256:artifactSha256||null,faceCheck:faceCheck||null,...extra,updatedAt:timestamp()});
-  if(selected.provider==="youtube"&&faceCheck?.hasFace) {
+  if(selected.provider==="youtube"&&faceCheck?.hasFace&&!faceAllowed) {
     writeJson(metadataFile,artifactMeta(null,null));
     throw new Error(`youtube-transformative candidate rejected: presenter-style face detected in downloaded clip (checked ${faceCheck.checked} sampled frames, maxFaceAreaFraction=${Number(faceCheck.maxFaceAreaFraction||0).toFixed(3)} exceeds ${faceCheck.threshold}) -- this rejects a YouTuber/reviewer talking to camera, not incidental faces`);
   }
@@ -2022,6 +2023,7 @@ async function materializeStrips() {
         // Stale fields must never survive a failed re-materialization and masquerade as current
         // review evidence on the next resume. The shared object remains immutable and retryable.
         selected.reviewSkipped=null;selected.reviewEvidence=null;
+        selected.youtubePurpose=String(item.youtubePurpose||item.sourcePurpose||item.purpose||selected.youtubePurpose||"transformative-broll").trim().toLowerCase();
         if (selected.mediaType === "video") {
           const ext = extnameOf(selected.downloadUrl) || ".mp4";
           const mediaFile = path.join(mediaDir, `${stem}${ext}`);
@@ -2032,7 +2034,7 @@ async function materializeStrips() {
           if (!cachedCopyIsCurrent(selected, mediaFile) || memoizedSha256File(mediaFile)!==shared.mediaSha256) linkOrCopyAtomic(shared.file,mediaFile);
           if (selected.provider === "youtube" && canonical.faceCheck) {
             const faceCheck = canonical.faceCheck;
-            selected.faceCheckEvidence = `clip-window face-check: ${faceCheck.checked} frames sampled, maxFaceAreaFraction=${(faceCheck.maxFaceAreaFraction||0).toFixed(3)} (threshold ${faceCheck.threshold})`;
+            selected.faceCheckEvidence = `clip-window face-check for ${selected.youtubePurpose}: ${faceCheck.checked} frames sampled, maxFaceAreaFraction=${(faceCheck.maxFaceAreaFraction||0).toFixed(3)} (threshold ${faceCheck.threshold})`;
           }
           const stripFile = path.join(stripsDir, `${stem}.jpg`);
           linkOrCopyAtomic(canonical.file,stripFile);
@@ -2121,7 +2123,7 @@ async function applySelections() {
     if (!artifact || !selected.reviewEvidence || selected.reviewEvidence.batchHash !== batchHash || selected.reviewEvidence.candidateId !== selected.id || (!artifactStatus.ok && artifactStatus.status !== "evicted-with-recipe")) { error(`FAIL ${item.name}: current-batch review artifact is ${artifactStatus.status}; rerun --strips and inspect the current artifact`); failures++; continue; }
     // Same reviewed-denominator rule the independent gate uses (lib/review.mjs minimumRejected).
     const semanticallyReviewedCount = (selectionDoc.candidateVerdicts?.[item.name] || []).length;
-    const errors = validateSelection(selection, selected, record.candidates, {...record, semanticallyReviewedCount});
+    const errors = validateSelection(selection, selected, record.candidates, {...record, root: ROOT, youtubePolicy: YOUTUBE_POLICY, youtubePurpose: record.youtubePurpose || record.sourcePurpose || record.purpose || selected.youtubePurpose, semanticallyReviewedCount});
     if (selected.mediaType !== record.mediaType) errors.push(`candidate media type ${selected.mediaType} does not match required ${record.mediaType}`);
     // REQUIREMENT PARITY (2026-08-08). validateSelection above enforces the resolution floor from
     // the RECORD's copy of the requirement. If that copy ever disagrees with the plan item apply
@@ -2220,7 +2222,7 @@ async function applySelections() {
       const file=path.join(applySourceDir,`${sourceKey}${ext}`);
       try {
         const transfer=job.selected.provider==="youtube"
-          ? await materializeYoutubeSource(downloadUrl,temp,{maxDurationSec:300})
+          ? await materializeYoutubeSource(downloadUrl,temp,{maxDurationSec:Number(job.item.youtubeMaxDurationSec)||YOUTUBE_POLICY.maximumSourceDurationSec})
           : await materializeSource(downloadUrl,temp,{maxBytes:1_200_000_000,timeoutMs:240000,expectedKind:job.selected.mediaType});
         if(!(await verifyMaterializedKind(temp,transfer.detectedKind||job.selected.mediaType)))throw new Error(`${job.item.name}: downloaded source failed ${transfer.detectedKind||job.selected.mediaType} verification`);
         fs.renameSync(temp,file);

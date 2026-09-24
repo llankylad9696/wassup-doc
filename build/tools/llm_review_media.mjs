@@ -34,7 +34,7 @@ import { checkAvailability, quotaBucketId } from "./lib/llm_rate_tracker.mjs";
 import { probeHostCapabilities } from "./lib/host_capabilities.mjs";
 import { parseVerdictWithRetry, runJsonShapeEscalation } from "./lib/review_schema.mjs";
 import { semanticPassGraph, assignGlobally, assignPartial, buildReservedReuseOwners } from "./lib/selection_graph.mjs";
-import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, INITIAL_REVIEW_BUDGET_PER_BEAT, activatedVerdicts, sparseReviewScopeContains } from "./lib/review_frontier.mjs";
+import { classifyCandidates, resolveByExpansion, FRONTIER_STATUS, BUYABLE_STATES, MAX_EXPANSION_ROUNDS, MAX_REVIEWED_PER_BEAT, MAX_NEW_JUDGMENTS, activatedVerdicts, sparseReviewScopeContains } from "./lib/review_frontier.mjs";
 import { disqualify } from "./lib/candidate_eligibility.mjs";
 import { scoreCandidate, normalizeLicense, reuseAllowed, spacingAllowed, dedupeRejectedEvidence, MAX_ASSET_REUSE, MIN_REUSE_GAP } from "./lib/review.mjs";
 import { lookupLedgerVerdict, lookupLedgerVerdictByPrompt, lookupLedgerVerdictsByContent, lookupLedgerVerdictForTransportRecovery, recordLedgerVerdict, markLedgerReused } from "./lib/media_review_ledger.mjs";
@@ -44,6 +44,8 @@ import { buildComparativeBatch, parseComparativeResponse, comparativeMediaReview
 // than failing. Resolved once at load: it cannot change mid-run, and a missing profile must stop the
 // run before any candidate is scored, not partway through the pool.
 import { channelFraming } from "./lib/channel_framing.mjs";
+import { loadCreativeContract } from "./lib/creative_director.mjs";
+import { resolveYoutubeChannelPolicy } from "./lib/sot_plan.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
 import { effectiveActionRequirement } from "./lib/action_intent.mjs";
 import { mediaReviewTransmissionAuthority } from "./lib/build_delegation.mjs";
@@ -108,6 +110,17 @@ const reviewWindowValidForCapability = (record, mediaType, selection, duration, 
 };
 
 const ROOT = process.cwd();
+const ADAPTIVE_CONTRACT = loadCreativeContract(ROOT).adaptiveContract;
+const YOUTUBE_POLICY = resolveYoutubeChannelPolicy({root: ROOT});
+function initialReviewBudgetFor(record) {
+  const sectionName = String(record?.sectionName || record?.section || record?.contractRequirements?.sectionName || "body");
+  const section = ADAPTIVE_CONTRACT.values?.sections?.[sectionName];
+  const budget = Number(section?.review?.initialCandidatesPerBeat);
+  if (!Number.isInteger(budget) || budget < 1 || budget > MAX_REVIEWED_PER_BEAT) {
+    throw new Error(`adaptive review contract has an invalid initialCandidatesPerBeat for ${sectionName}`);
+  }
+  return budget;
+}
 const ROUTING = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
 const S15_DISPATCH_SUMMARY_FILE = path.join(ROOT, "build", "runtime", "maintenance", "s15_exact_dispatch_summary.json");
 const S15_VERIFIER_REPAIR_SUMMARY_FILE = path.join(ROOT, "build", "runtime", "maintenance", "s15_verifier_repair_dispatch_summary.json");
@@ -1961,6 +1974,8 @@ function buildReview(record, candidate, {actionRequiredOverride = null} = {}) {
   // the smaller sufficient payload. Fall back to the strip/waveform when native media is unavailable
   // or over the inline cap so review coverage never depends on file size.
   const isVideo = candidate.mediaType === "video";
+  const youtubeClipMaximum = Number(record.youtubePolicy?.maximumClipSeconds || candidate.youtubePolicy?.maximumClipSeconds || YOUTUBE_POLICY.maximumClipSeconds);
+  const youtubePurpose = String(record.youtubePurpose || record.sourcePurpose || record.purpose || candidate.youtubePurpose || candidate.purpose || "transformative-broll");
   const isAudio = candidate.mediaType === "audio";
   const isModel3d = candidate.mediaType === "model3d";
   const actionRequired = actionRequiredOverride == null ? actionRequiredFor(record) : Boolean(actionRequiredOverride);
@@ -2049,7 +2064,7 @@ Actually look at the attached ${candidate.mediaType}. Reply with ONLY a JSON obj
   "reason": "<why this fits or fails the beat, min 30 chars, reference the actual content>",
   "mustShowEvidence": [${mustShow.map((r) => `{"requirement": ${JSON.stringify(r)}, "evidence": "<what you actually observed, min 12 chars>"}`).join(", ")}],
   "mustAvoidEvidence": [${mustAvoid.map((r) => `{"exclusion": ${JSON.stringify(r)}, "verifiedAbsent": true|false, "evidence": "<min 12 chars>"}`).join(", ")}]${isVideo ? (actionRequired ? ',\n  "actionVisibleFrom": <seconds>, "actionVisibleUntil": <seconds>, "hasCameraMotion": true|false' : ',\n  "actionVisibleFrom": <seconds, or null if this clip shows no discrete action>, "actionVisibleUntil": <seconds, or null>, "hasCameraMotion": true|false') : ""}${isAudio ? ',\n  "auditioned": true, "audibleFrom": <seconds>, "audibleUntil": <seconds>' : ""}${candidate.provider === "youtube" ? ',\n  "transformativeUseNote": "<min 40 chars: how the narration comments on, analyzes, or contextualizes this specific clip rather than merely decorating over it>"' : ""}${candidate.relevanceWarning ? ',\n  "relevanceOverride": "<REQUIRED, min 40 chars: this candidate\'s title/query keyword match was weak (a flagged low-relevance result) -- you must explicitly state the concrete visible content that proves it genuinely shows the requested subject anyway, or you should score it too low to win>"' : ""}
-}${candidate.provider === "youtube" ? `\n\nIMPORTANT for actionVisibleFrom/actionVisibleUntil on this YouTube source: the window you report IS the exact segment that gets trimmed and used, and it is capped at 9 seconds (youtube_transformative_policy.json maximumClipSeconds). If the relevant action/evidence spans longer than 9s in the source, do NOT report the full span -- pick the single strongest, most self-contained 9-second-or-shorter sub-window within it that best proves the beat's point. This source video may contain several distinct usable moments; you are only choosing the one window for THIS beat, so pick tightly rather than broadly.` : ""}`;
+}${candidate.provider === "youtube" ? `\n\nIMPORTANT for actionVisibleFrom/actionVisibleUntil on this YouTube source (purpose: ${youtubePurpose}): the window you report IS the exact segment that gets trimmed and used, and it is capped at ${youtubeClipMaximum} seconds by the active domain contract. If the relevant action/evidence spans longer than ${youtubeClipMaximum}s in the source, do NOT report the full span -- pick the single strongest, most self-contained ${youtubeClipMaximum}-second-or-shorter sub-window within it that best proves the beat's point. This source video may contain several distinct usable moments; you are only choosing the one window for THIS beat, so pick tightly rather than broadly.` : ""}`;
 
   return { candidate, resolvedArtifact, mimeType, isVideo, isAudio, prompt };
 }
@@ -2820,7 +2835,7 @@ async function scoreBeatInternal(name, onlyIds = null) {
   // candidate generation and preserved by the shortlister. Choosing by scheduling convenience instead
   // would optimise the wrong thing: the first pass is asking "what is the strongest fit for this
   // beat", and constraint relief is the adaptive round's job.
-  const activationLimit = Array.isArray(onlyIds) ? candidates.length : INITIAL_REVIEW_BUDGET_PER_BEAT;
+  const activationLimit = Array.isArray(onlyIds) ? candidates.length : initialReviewBudgetFor(record);
   const reviewable = candidates.slice(0, activationLimit);
   const deferred = candidates.slice(activationLimit);
   const preclaimed = [];

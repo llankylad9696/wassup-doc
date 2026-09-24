@@ -52,6 +52,7 @@ const beats = [
   { id: "chart", startSec: 6, durationSec: 3, treatmentId: "chart", cues: [{ atSec: .1, kind: "tick", intensity: .4, anchor: "bar" }] },
 ];
 const first = autoPlaceSfx({ episode, beats, transcript: JSON.parse(fs.readFileSync(transcriptFile, "utf8")), library, look: { sfxPalette: ["soft-whoosh", "evidence-tick"] }, root, maxPerMinute: 10 });
+assert.equal(first.policy.adaptiveContractSha256, null, "this isolated fixture has no adaptive contract; legacy density defaults apply");
 assert.equal(first.cues.length, 4, "stat-callout adds an aligned riser ahead of the existing hit");
 assert(first.cues.every(row => row.mode === "owned-library"));
 assert.deepEqual(first.cues.map(row => row.startSec), [.24, 2, 3.2, 6.1]);

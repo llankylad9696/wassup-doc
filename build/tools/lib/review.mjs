@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { effectiveActionRequirement } from "./action_intent.mjs";
+import { resolveYoutubeChannelPolicy } from "./sot_plan.mjs";
 
 /** Resolve reviewer-facing semantic vocabulary from the active domain strategy. */
 export function resolveReviewVocabulary(root = process.cwd()) {
@@ -296,9 +297,16 @@ export function validateSelection(selection, candidate, candidatesOrCount, requi
     if (duration > 0 && selection.audibleUntil > duration + 0.25) errors.push(`audibleUntil exceeds candidate duration ${duration}s`);
   }
   if (candidate.provider === "youtube") {
+    let youtubePolicy = requirements.youtubePolicy || candidate.youtubePolicy || null;
+    if (!youtubePolicy) youtubePolicy = resolveYoutubeChannelPolicy({ root: requirements.root || process.cwd(), strategyId: requirements.domainStrategyId || null });
+    const clipMaximum = Number(youtubePolicy?.maximumClipSeconds);
+    if (!Number.isFinite(clipMaximum) || clipMaximum <= 0) errors.push("active YouTube domain contract has no valid maximumClipSeconds");
+    const purpose = String(requirements.youtubePurpose || requirements.sourcePurpose || candidate.youtubePurpose || candidate.purpose || "transformative-broll").trim().toLowerCase();
+    const facePolicy = youtubePolicy?.faceCheck || {};
+    const faceAllowed = (facePolicy.allowFacesForPurposes || []).map(value => String(value).toLowerCase()).includes(purpose);
     if (String(selection.transformativeUseNote || "").trim().length < 40) errors.push("youtube pick requires transformativeUseNote (>=40 chars) proving narration comments on/analyzes/contextualizes the clip rather than decorating it");
-    if (String(selection.faceCheckEvidence || "").trim().length < 12) errors.push("youtube pick requires faceCheckEvidence recording the thumbnail and clip-window face-check results");
-    if (Number.isFinite(selection.actionVisibleFrom) && Number.isFinite(selection.actionVisibleUntil) && (selection.actionVisibleUntil - selection.actionVisibleFrom) > 9) errors.push("youtube-transformative clip window exceeds the 9s maximumClipSeconds cap");
+    if (facePolicy.mandatory !== false && !faceAllowed && String(selection.faceCheckEvidence || "").trim().length < 12) errors.push(`youtube purpose ${purpose} requires faceCheckEvidence under the active domain contract`);
+    if (Number.isFinite(clipMaximum) && Number.isFinite(selection.actionVisibleFrom) && Number.isFinite(selection.actionVisibleUntil) && (selection.actionVisibleUntil - selection.actionVisibleFrom) > clipMaximum) errors.push(`youtube clip window exceeds the ${clipMaximum}s maximumClipSeconds cap for ${youtubePolicy.strategyId || "the active domain"}`);
   }
   const rejected = selection.rejected;
   // THE COMPARATIVE FLOOR COUNTS COMPARISONS THAT HAPPENED (2026-08-08).

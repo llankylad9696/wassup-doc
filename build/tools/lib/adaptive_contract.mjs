@@ -9,6 +9,21 @@ const clone = value => value == null ? value : structuredClone(value);
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const digest = value => crypto.createHash("sha256").update(value).digest("hex");
 const readJson = file => JSON.parse(fs.readFileSync(file, "utf8"));
+
+export function spokenWordsPerMinute(contract, sectionName = "body") {
+  const range = contract?.values?.sections?.[sectionName]?.voice?.wordsPerMinute;
+  if (!Array.isArray(range) || range.length < 2 || !range.slice(0, 2).every(value => Number.isFinite(Number(value)) && Number(value) > 0)) {
+    throw new Error(`adaptive contract requires ${sectionName}.voice.wordsPerMinute as a positive [min,max] range`);
+  }
+  return (Number(range[0]) + Number(range[1])) / 2;
+}
+
+export function spokenDurationSeconds(contract, sectionName, wordCount) {
+  const count = Number(wordCount);
+  if (!Number.isFinite(count) || count < 0) throw new Error("spokenDurationSeconds requires a non-negative word count");
+  return count * 60 / spokenWordsPerMinute(contract, sectionName);
+}
+
 const FAMILY_IDS = Object.freeze(["map", "3d", "chart", "stat-callout", "callout-annotation", "tracked-annotation", "archival-still", "stock-video", "sot", "generated-designed-scene", "text-card"]);
 const TRANSITION_RANK = Object.freeze({ cut: 0, dissolve: 1, push: 2, whip: 3, glitch: 4, flash: 5 });
 
@@ -26,6 +41,7 @@ const BASE = Object.freeze({
   audio: { voDominanceMarginDb: 12, ambienceLevelDb: -30, ambienceDensityPerMinute: 1, musicPresence: true, musicIntensityCeiling: 0.55, sfxDensityPerMinute: [0.3, 1.2], stingerDensityPerMinute: 0, riserDensityPerMinute: 0.3, whooshDensityPerMinute: 0.2, sfxMinSpacingSec: 18, sotMaxRuntimeShare: 0.12, sotLeadInMs: 150, sotLeadOutMs: 250 },
   voice: { wordsPerMinute: [130, 155], pauseScale: 1.08, maxSentenceWords: 24, presenceEqDb: 1.5, deEssStrength: 0.25 },
   text: { minReadSeconds: 2.6, readingSpeedWpm: 150, minFontPx1080: 40, maxWordsPerCard: 12, contrastFloor: 4.5, safeMarginPx: { left: 192, right: 192, top: 108, bottom: 108 }, captionsAlwaysForSot: true, captionsAlwaysForPhone: true, fullCaptions: false },
+  review: { initialCandidatesPerBeat: 3 },
   hook: { coldOpenMaxSec: 12, firstPayoffMaxSec: 60, allowedDevices: ["question", "promise", "scale-reveal"], allowSotColdOpen: false },
   retention: { chapterRestartEverySec: 240, heroMomentsPerFiveMinutes: { min: 0, max: 2 }, exactAssetReuseMax: 2, callbackReuseMax: 2, callbackMinSpacingSec: 60 },
   spatial: { maxPerFiveMinutes: 3, minSameModeSpacingSec: 45 },
@@ -65,6 +81,7 @@ function makePreset(kind, sourceLabel) {
       text: { ...BASE.text, minReadSeconds: preset.read, readingSpeedWpm: Math.round(60 * preset.words / preset.read), minFontPx1080: preset.font, maxWordsPerCard: preset.words, fullCaptions: kind === "listicle_senior" || kind === "sleep_documentary", contrastFloor: 4.5 },
       hook: { coldOpenMaxSec: preset.cold, firstPayoffMaxSec: preset.payoff, allowedDevices: [...preset.devices], allowSotColdOpen: Boolean(preset.allowSot) },
       retention: { ...BASE.retention, chapterRestartEverySec: preset.chapter || BASE.retention.chapterRestartEverySec, heroMomentsPerFiveMinutes: { min: kind === "sleep_documentary" ? 0 : 1, max: kind === "sleep_documentary" ? 1 : 2 } },
+      review: { ...BASE.review },
       spatial: { maxPerFiveMinutes: kind === "sleep_documentary" ? 1 : kind === "engineering_megaprojects" ? 5 : 3, minSameModeSpacingSec: preset.mapSpace },
     };
   }
@@ -84,7 +101,7 @@ export function buildPresetForNiche(nicheId) {
             : nicheId === "lost-local-history" || nicheId === "landmark-history" || nicheId === "military-engineering-history" ? "documentary" : "documentary";
   const preset = makePreset(kind, `domain-strategy:${nicheId}`);
   if (nicheId === "ambient-longform") for (const section of Object.values(preset.sections)) section.audio.ambienceDensityPerMinute = 1.4;
-  if (nicheId === "earth-ocean-science") for (const section of Object.values(preset.sections)) { section.visual.maxShotSec = Math.min(24, section.visual.maxShotSec + 4); section.variety.spatial = { maxPerFiveMinutes: 5, minSameModeSpacingSec: 30 }; }
+  if (nicheId === "earth-ocean-science") for (const section of Object.values(preset.sections)) { section.visual.maxShotSec = Math.min(24, section.visual.maxShotSec + 4); section.spatial = { maxPerFiveMinutes: 5, minSameModeSpacingSec: 30 }; }
   return preset;
 }
 
@@ -275,6 +292,7 @@ function enforceSafety(values, provenance) {
     row.text.minReadSeconds = clamp(row.text.minReadSeconds, 0.75, 30);
     row.text.minFontPx1080 = clamp(row.text.minFontPx1080, 28, 160);
     row.text.readingSpeedWpm = clamp(row.text.readingSpeedWpm, 50, 400);
+    row.review.initialCandidatesPerBeat = clamp(row.review.initialCandidatesPerBeat, 1, 6);
     row.text.maxWordsPerCard = clamp(row.text.maxWordsPerCard, 1, 100);
     row.text.contrastFloor = clamp(row.text.contrastFloor, 4.5, 7);
     row.voice.wordsPerMinute = row.voice.wordsPerMinute.map(value => clamp(value, 70, 210));
@@ -381,6 +399,7 @@ export function resolveAdaptiveContract({ root = process.cwd(), channelProfile, 
     path.join(root, "build", "config", "section_sound_policy.json"),
     path.join(root, "build", "config", "music_scoring_policy.json"),
     path.join(root, "build", "config", "retention_policy.json"),
+    strategy.row.sceneGrammar?.formatDnaFile ? path.resolve(root, strategy.row.sceneGrammar.formatDnaFile) : null,
     fs.existsSync(channelProfileFile) ? channelProfileFile : null,
     ...profileEntries.map(row => row.file).filter(Boolean), loadedDna.file,
   ].filter((file, index, all) => Boolean(file) && all.indexOf(file) === index);

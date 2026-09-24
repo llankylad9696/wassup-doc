@@ -9,7 +9,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {resolveDomainStrategy} from "./lib/domain_strategy.mjs";
 import {resolveMediaSemantics} from "./lib/channel_framing.mjs";
-import {resolveCreativeContract} from "./lib/creative_director.mjs";
+import {loadCreativeContract, writeCreativeContract} from "./lib/creative_director.mjs";
 import {resolveEnabledTreatments} from "./lib/treatment_registry.mjs";
 import {relevanceTerms} from "./lib/provider_clients.mjs";
 import {measureScriptShape} from "./lib/script_shape.mjs";
@@ -22,6 +22,10 @@ import {resolveProjectIdentity} from "../../engine/runtime/engine_pipeline.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const NO_GROCERY = /\b(?:grocery|USDA|openFDA|food[- ]safety|packaged food|supermarket|bread aisle)\b/i;
+const briefingSource = fs.readFileSync(path.join(ROOT, "build", "tools", "briefing.mjs"), "utf8");
+assert.match(briefingSource, /profile\.format_id \|\| profile\.format \|\| format\.referenceClass/, "briefing format gives the active channel profile precedence over the Grocery FORMAT_DNA label");
+const structurePlannerSource = fs.readFileSync(path.join(ROOT, "build", "tools", "plan_structure.mjs"), "utf8");
+assert.match(structurePlannerSource, /domainStrategy\.sceneGrammar\?\.formatDnaFile/, "structure planning loads format grammar only through the selected domain strategy");
 const fixtureSeries = String.fromCharCode(57);
 const episodeFor = index => `EP${fixtureSeries}${String(index).padStart(2, "0")}`;
 
@@ -36,7 +40,7 @@ function copyConfigRoot(temp) {
   fs.cpSync(path.join(ROOT, "build", "style_profiles"), path.join(temp, "build", "style_profiles"), {recursive: true});
   fs.mkdirSync(path.join(temp, "build", "intelligence"), {recursive: true});
   fs.mkdirSync(path.join(temp, "production"), {recursive: true});
-  fs.writeFileSync(path.join(temp, "production", "FORMAT_DNA.json"), JSON.stringify({referenceClass: "fixture 16:9 long-form"}));
+  fs.writeFileSync(path.join(temp, "production", "FORMAT_DNA.json"), JSON.stringify({referenceClass: "US grocery avoid-list and safer-pick faceless longform"}));
 }
 
 function prepareRoot(name, index) {
@@ -84,7 +88,15 @@ function runOfflineMappers(channel) {
   const policyCtx = createEvidenceContext({root: temp, episode, head, identity, prior: {S06: {status: "succeeded"}}});
   const briefing = S07.mapInput(policyCtx);
   assert.equal(briefing.policy.channel, name);
-  assert.match(briefing.policy.format, /16:9|long-form/i);
+  assert.equal(briefing.policy.format, profile.format_id || profile.format, `${name} channel format outranks Grocery FORMAT_DNA.referenceClass`);
+  writeJson(path.join(temp, "build", "briefing_ack.json"), {ranAt: "2026-09-23T00:00:00.000Z", policy: {channel: name, audience: profile.audience.knowledge_level, format: "Grocery fallback label"}});
+  const acknowledgedBriefing = S07.mapInput(policyCtx);
+  assert.equal(acknowledgedBriefing.policy.format, profile.format_id || profile.format, `${name} channel format also outranks a stale producer briefing label`);
+
+  const writtenCreativeContract = writeCreativeContract(temp);
+  const creativeContract = loadCreativeContract(temp);
+  assert.equal(creativeContract.contractSha256, writtenCreativeContract.contractSha256, `${name} loads its locked S07 contract`);
+  assert.equal(creativeContract.channel.nicheId, profile.niche_id, `${name} contract stays bound to its channel profile`);
 
   let cursor = 0;
   const items = beats.beats.map(beat => {
@@ -111,7 +123,7 @@ function runOfflineMappers(channel) {
   writeJson(path.join(temp, "build", "media_plan.json"), {
     schemaVersion: 3,
     episode,
-    profile: `domain:${profile.domain_strategy};style:${resolveCreativeContract(temp).profiles.dominant}`,
+    profile: `domain:${profile.domain_strategy};style:${creativeContract.profiles.dominant}`,
     durationSec: cursor,
     domainStrategy: profile.domain_strategy,
     strategyPreferences: resolveDomainStrategy(temp).options,
@@ -132,9 +144,9 @@ function runOfflineMappers(channel) {
     profile,
     domain: resolveDomainStrategy(temp),
     semantics: resolveMediaSemantics(temp),
-    style: resolveCreativeContract(temp),
+    style: creativeContract,
     treatments: resolveEnabledTreatments(temp, profile.domain_strategy),
-    look: resolveCreativeContract(temp).look,
+    look: creativeContract.look,
     scriptShape: shape,
     briefing: briefing.policy,
     mediaPlan,

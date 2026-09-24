@@ -38,6 +38,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {verifyGateIntegrity} from "./lib/gate_integrity.mjs";
 import {loadCreativeContract} from "./lib/creative_director.mjs";
+import {spokenDurationSeconds} from "./lib/adaptive_contract.mjs";
 import {buildSectionBoundaries, sectionNameFor} from "./lib/section_boundaries.mjs";
 verifyGateIntegrity("storyboard_advisor.mjs");
 
@@ -77,7 +78,7 @@ if (fs.existsSync(channelAuditRules)) {
   } catch {}
 }
 // Timing advice uses the channel contract and does not create a separate hook or WPM default.
-const CONTRACT_DURATION = Number(doc.durationSec) > 0 ? Number(doc.durationSec) : Math.max(1, beats.reduce((sum, beat) => sum + ((beat.cue || "").trim().split(/\s+/).filter(Boolean).length * 60 / adaptiveContract.values.sections.body.text.readingSpeedWpm), 0));
+const CONTRACT_DURATION = Number(doc.durationSec) > 0 ? Number(doc.durationSec) : Math.max(1, beats.reduce((sum, beat) => sum + spokenDurationSeconds(adaptiveContract, "body", (beat.cue || "").trim().split(/\s+/).filter(Boolean).length), 0));
 const sectionBoundaries = buildSectionBoundaries({ durationSec: CONTRACT_DURATION, beats });
 
 // CARD CATALOG (PRODUCTION_MASTER §10) — used to flag over-leaned-on types and suggest variety.
@@ -92,13 +93,12 @@ const CATALOG = [
 
 // --- estimate a rough timeline in seconds so we can reason about "budget so far" ---
 // Beats don't carry a hard duration field in the schema (estStart is the only anchor + optional
-// holdSec) — approximate each beat's span from its own cue word count at a conservative reading
-// pace (matches storyboard.mjs's own reasoning: word-anchored, not a fabricated ML estimate).
+// holdSec) — estimate each beat from its cue word count and the resolved section narration rate.
 function estimateBeatDur(b, sectionName = "body") {
   if (typeof b.holdSec === "number") return b.holdSec;
   const words = (b.cue || "").trim().split(/\s+/).filter(Boolean).length;
-  const wpm = adaptiveContract.values.sections[sectionName]?.text.readingSpeedWpm || adaptiveContract.values.sections.body.text.readingSpeedWpm;
-  return Math.max(1.5, words * 60 / wpm);
+  const section = adaptiveContract.values.sections[sectionName] ? sectionName : "body";
+  return Math.max(1.5, spokenDurationSeconds(adaptiveContract, section, words));
 }
 function isBareTH(b) {
   // A beat with no assigned visual type, or explicitly marked talking-head, contributes to

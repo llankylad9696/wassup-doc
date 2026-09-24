@@ -7,6 +7,7 @@ import { learnRetention } from "./lib/retention_feedback.mjs";
 import { checkRetention } from "./lib/retention_check.mjs";
 
 const policy = JSON.parse(fs.readFileSync("build/config/retention_policy.json", "utf8"));
+assert.equal(policy.wordsPerMinute, undefined, "retention_policy must not duplicate the adaptive contract's speaking pace");
 const transcript = { words: [] };
 for (let index = 0; index < 180; index += 1) transcript.words.push({ text: index % 12 === 11 ? "turn." : "clear narration", startSec: index * 2, endSec: index * 2 + 0.4 });
 const storyboard = { beats: [
@@ -52,6 +53,8 @@ assert.equal(repeated.videoCount, 5, "reprocessing one video replaces its sample
 assert.equal(repeated.featureEffects["kind:setup"].sampleVideos, 5);
 
 const baseReport = checkRetention({ text: "Why does the signal matter? We will test three examples and show the answer. The number reveals a clear result." });
+assert.match(baseReport.readingSpeed.source, /^adaptive-contract\.values\.sections\.body\.voice\.wordsPerMinute$/);
+assert.ok(baseReport.readingSpeed.wordsPerMinute > 0 && /^[a-f0-9]{64}$/.test(baseReport.readingSpeed.contractSha256));
 const learnedReport = checkRetention({ text: "Why does the signal matter? We will test three examples and show the answer. The number reveals a clear result.", learnedProfile: profile });
 assert.equal(learnedReport.pass, baseReport.pass, "learned guidance must not affect hard-rule pass status");
 assert.equal(learnedReport.score, baseReport.score, "learned guidance must not affect the script score");

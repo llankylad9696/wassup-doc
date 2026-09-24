@@ -43,6 +43,9 @@ import { resolveDomainStrategy } from "./lib/domain_strategy.mjs";
 import { hasTreatmentPlannerSignals, planTreatment } from "./lib/treatment_planner.mjs";
 import { GeodataError } from "./lib/geodata_adapters.mjs";
 import { prepareGeodataForBeat } from "./lib/geodata_acquisition.mjs";
+import { loadCreativeContract } from "./lib/creative_director.mjs";
+import { buildSectionBoundaries, sectionNameFor } from "./lib/section_boundaries.mjs";
+import { chooseAdaptiveTransition } from "./lib/adaptive_contract.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
@@ -54,7 +57,6 @@ const planPath = path.resolve(ROOT, value("--plan", "build/media_plan.json"));
 const manifestPath = path.resolve(ROOT, value("--manifest", "assets/history/history_manifest.json"));
 const musicManifestPath = path.resolve(ROOT, value("--music-manifest", "assets/audio/music/music_manifest.json"));
 const intelPath = path.resolve(ROOT, "build", "config", "storyboard_intelligence.json");
-const documentaryProfilePath = path.resolve(ROOT, "build", "config", "documentary_profile.json");
 const channelProfilePath = path.resolve(ROOT, "build", "intelligence", "channel_profile.json");
 const outPath = path.resolve(ROOT, value("--out", "build/storyboard/draft_storyboard.json"));
 // The deterministic scaffold remains provider-free; any editorial storyboard author/revision
@@ -67,9 +69,8 @@ const census = readJson(censusPath);
 const plan = readJson(planPath);
 const manifest = readJson(manifestPath);
 const intel = readJson(intelPath);
-const documentaryProfile = readJson(documentaryProfilePath);
-const transitionDefault = documentaryProfile.shotRules?.transitionDefault || "hard-cut";
 const channelProfile = readJson(channelProfilePath);
+const adaptiveContract = loadCreativeContract(ROOT).adaptiveContract;
 
 const treatmentRegistryPath = path.resolve(ROOT, "build", "config", "treatment_registry.json");
 const treatmentRegistry = fs.existsSync(treatmentRegistryPath) ? readJson(treatmentRegistryPath) : null;
@@ -295,27 +296,16 @@ function motionTreatmentFor(isImage, {allocationId, manifestEntry, collageCandid
   return {treatment: "layered-blur"};
 }
 
-const shotRanges = intel.shotRangesSec;
-const densityAdj = intel.densityAdjustment;
-function fitPacing(span, naturalClass) {
-  const order = [naturalClass, ...Object.keys(shotRanges).filter((k) => k !== naturalClass)];
-  const densities = ["medium", "high", "low"];
-  for (const cls of order) {
-    const range = shotRanges[cls];
-    if (!range) continue;
-    for (const density of densities) {
-      const factor = densityAdj[density];
-      const min = range[0] * factor, max = range[1] * factor;
-      if (span >= min - 0.05 && span <= max + 0.05) return { pacingClass: cls, informationDensity: density, plannedShotSec: Number(span.toFixed(2)) };
-    }
-  }
-  const range = shotRanges[naturalClass] || [1, 3];
-  const factor = densityAdj.low;
-  const min = range[0] * factor, max = range[1] * factor;
-  return { pacingClass: naturalClass, informationDensity: "low", plannedShotSec: Number(Math.min(Math.max(span, min), max).toFixed(2)) };
-}
-
 const allocations = [...census.allocations].sort((a, b) => a.timelineStartSec - b.timelineStartSec);
+const adaptiveBoundaries = buildSectionBoundaries({ durationSec: census.durationSec, beats: allocations });
+function fitPacing(span, naturalClass, sectionName) {
+  const visual = adaptiveContract.values.sections[sectionName]?.visual;
+  if (!visual) throw new Error(`author_storyboard_draft: adaptive contract has no ${sectionName} pacing section`);
+  const range = [Number(visual.minShotSec), Number(visual.maxShotSec)];
+  const normalized = (span - range[0]) / Math.max(0.001, range[1] - range[0]);
+  const informationDensity = normalized < 0.33 ? "high" : normalized > 0.67 ? "low" : "medium";
+  return { pacingClass: naturalClass, informationDensity, plannedShotSec: Number(span.toFixed(2)) };
+}
 const plannerHistory = [];
 
 const beats = [];
@@ -324,6 +314,7 @@ for (const [index, allocation] of allocations.entries()) {
   if (typeof allocation.scriptBeatId !== "string" || !allocation.scriptBeatId || item?.scriptBeatId !== allocation.scriptBeatId)
     throw new Error(`storyboard draft lineage missing or drifted for allocation ${allocation.allocationId} — refuse to infer from opaque storyboard beat id`);
   const span = allocation.timelineEndSec - allocation.timelineStartSec;
+  const sectionName = sectionNameFor(allocation, allocation.timelineStartSec, adaptiveBoundaries) || "body";
   const cue = extractCue(item);
   const isEvidenceCard = allocation.selectedMediaType === "evidence-card" || allocation.assignmentResolution === "evidence-card" || item?.assignmentResolution === "evidence-card";
   const isDesigned = allocation.selectedMediaType === "designed" || isEvidenceCard;
@@ -384,7 +375,7 @@ for (const [index, allocation] of allocations.entries()) {
 
   await applyPlannedTreatment(media, item, allocation, manifestEntry);
 
-  const pacing = fitPacing(span, allocation.productionClass);
+  const pacing = fitPacing(span, allocation.productionClass, sectionName);
 
   beats.push({
     id: allocation.beatId,
@@ -399,20 +390,20 @@ for (const [index, allocation] of allocations.entries()) {
       avoid: ["fabricated packaging, labels, documents, certifications, or screenshots", "unattributed or altered claim text"],
     } : {}),
     narrativeRole: allocation.productionClass,
+    sectionName,
     media,
     timelineStartSec: allocation.timelineStartSec,
     timelineEndSec: allocation.timelineEndSec,
     heroMoment: false,
-    transition: transitionDefault,
+    transition: chooseAdaptiveTransition(adaptiveContract, sectionName, "hard-cut"),
     _pacing: pacing,
     _productionClass: allocation.productionClass,
   });
 }
 
-// Hero-moment cadence: 1-4 per 5-minute window (intel.timeline.heroMomentsPerFiveMinutes).
+// Hero-moment cadence is read from the same section contract enforced by storyboard lock.
 const durationSec = census.durationSec;
 const windows = Math.ceil(durationSec / 300);
-const heroMin = intel.timeline.heroMomentsPerFiveMinutes.min;
 // SPREAD-ACROSS-WINDOW SELECTION (2026-07-19, revision-2 fix): picking the first N candidates in
 // chronological order clusters hero moments right at the window's opening seconds (confirmed on
 // EP001's revision-1 draft: window 3's two hero beats landed 4.9s apart, both within the first 10s
@@ -428,10 +419,13 @@ function spreadPick(candidates, k) {
 }
 for (let w = 0; w < windows; w++) {
   const windowStart = w * 300, windowEnd = Math.min(durationSec, (w + 1) * 300);
+  const sectionName = sectionNameFor({}, (windowStart + windowEnd) / 2, adaptiveBoundaries) || "body";
+  const cadence = adaptiveContract.values.sections[sectionName].retention.heroMomentsPerFiveMinutes;
+  const heroMin = Number(cadence.min), heroMax = Number(cadence.max);
   const inWindow = beats.filter((b) => b.timelineStartSec >= windowStart && b.timelineStartSec < windowEnd);
   const designedInWindow = inWindow.filter((b) => b._productionClass === "designed-takeover");
   const pool = designedInWindow.length >= 2 ? designedInWindow : inWindow;
-  const picks = spreadPick(pool, Math.max(heroMin, Math.min(2, inWindow.length)));
+  const picks = spreadPick(pool, Math.min(heroMax, Math.max(heroMin, Math.min(2, inWindow.length))));
   for (const b of picks) {
     b.heroMoment = {
       type: b._productionClass === "designed-takeover" ? "full-takeover" : "evidence-reveal",

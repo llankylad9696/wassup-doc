@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { sectionNameFor } from "./section_boundaries.mjs";
 
 const DEFAULT_POLICY = path.join("build", "config", "spatial_visual_policy.json");
 const DEFAULT_SOURCES = path.join("build", "config", "spatial_sources.json");
@@ -92,11 +93,17 @@ export function shouldUseSpatialCandidate(candidate, recentSpatialBeats = [], co
   if (!policy.modes.includes(candidate.mode)) return {use: false, reason: "unknown-mode"};
   const now = Number(candidate.timelineStartSec);
   if (!Number.isFinite(now) || now < 0) return {use: false, reason: "invalid-timeline"};
+  const sectionName = candidate.sectionName || sectionNameFor(candidate, now, context.boundaries) || "body";
+  const adaptive = context.adaptiveContract?.values?.sections?.[sectionName]?.spatial;
+  if (!adaptive) return {use: false, reason: "adaptive-spatial-contract-required"};
+  const maximumPerFiveMinutes = Number(adaptive.maxPerFiveMinutes);
+  const minimumSameModeSpacingSec = Number(adaptive.minSameModeSpacingSec);
   const fiveMinuteStart = Math.max(0, now - 300);
   const recent = (recentSpatialBeats || []).filter(row => Number.isFinite(row.timelineStartSec) && row.timelineStartSec >= fiveMinuteStart && row.timelineStartSec < now);
-  if (recent.length >= policy.selection.maximumSpatialBeatsPerFiveMinutes) return {use: false, reason: "spatial-density-cap"};
+  if (!Number.isFinite(maximumPerFiveMinutes) || maximumPerFiveMinutes < 0 || !Number.isFinite(minimumSameModeSpacingSec) || minimumSameModeSpacingSec < 0) return {use: false, reason: "invalid-spatial-contract"};
+  if (recent.length >= maximumPerFiveMinutes) return {use: false, reason: "spatial-density-cap"};
   const sameMode = [...recent].reverse().find(row => row.mode === candidate.mode);
-  if (sameMode && now - sameMode.timelineStartSec < policy.selection.minimumSecondsBetweenSameMode) return {use: false, reason: "same-mode-spacing"};
+  if (sameMode && now - sameMode.timelineStartSec < minimumSameModeSpacingSec) return {use: false, reason: "same-mode-spacing"};
   if (candidate.scores.editorialUtility < policy.selection.minimumEditorialUtility) return {use: false, reason: "editorial-utility-too-low"};
   if (candidate.scores.factualFit < policy.selection.minimumFactualFit) return {use: false, reason: "factual-fit-too-low"};
   return {use: true, reason: "eligible"};

@@ -65,10 +65,13 @@ export function eligibilityPolicyVersion() {
 }
 
 /** How much review the run is allowed to buy, and where it may spend it. */
-export function frontierPolicyVersion() {
+export function frontierPolicyVersion({ initialReviewBudgetBySection = null } = {}) {
+  const budgets = initialReviewBudgetBySection && typeof initialReviewBudgetBySection === "object"
+    ? Object.fromEntries(Object.entries(initialReviewBudgetBySection).sort(([a], [b]) => a.localeCompare(b)).map(([section, value]) => [section, Number(value)]))
+    : null;
   return short({
     schema: 1,
-    initialReviewBudgetPerBeat: INITIAL_REVIEW_BUDGET_PER_BEAT,
+    ...(budgets ? { initialReviewBudgetBySection: budgets } : { initialReviewBudgetPerBeat: INITIAL_REVIEW_BUDGET_PER_BEAT }),
     maxExpansionRounds: MAX_EXPANSION_ROUNDS,
     maxReviewedPerBeat: MAX_REVIEWED_PER_BEAT,
     maxNewJudgmentsPerRun: MAX_NEW_JUDGMENTS,
@@ -123,12 +126,12 @@ export function semanticReviewInputHash({ record = {}, candidate = {}, reviewer 
  * decides where they may land. Episode is bound too -- one episode's assignment must never validate
  * another's, however alike the plans.
  */
-export function finalSelectionInputHash({ episode = null, beats = [] } = {}) {
+export function finalSelectionInputHash({ episode = null, beats = [], initialReviewBudgetBySection = null } = {}) {
   return hashJson({
     schema: 1,
     episode: episode ? String(episode).toUpperCase() : null,
     eligibilityPolicy: eligibilityPolicyVersion(),
-    frontierPolicy: frontierPolicyVersion(),
+    frontierPolicy: frontierPolicyVersion({ initialReviewBudgetBySection }),
     selectionPolicy: selectionPolicyVersion(),
     floorPolicy: reviewFloorPolicyVersion(),
     // Sorted so the assignment's identity does not depend on the order beats happened to be walked.

@@ -19,6 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import { episodeFrom } from "./lib/stage_journal.mjs";
+import { loadCreativeContract } from "./lib/creative_director.mjs";
 import {
   semanticReviewInputHash, finalSelectionInputHash, goldenFileFor,
   reviewFloorPolicyVersion, eligibilityPolicyVersion, frontierPolicyVersion, selectionPolicyVersion,
@@ -33,6 +34,11 @@ const CANDIDATES = path.join(REVIEW_DIR, "candidates.json");
 // Resolved per episode once the batch's own identity is known -- see goldenFileFor for why this is
 // deliberately not kept beside the review staging it was computed from.
 let GOLDEN = null;
+
+function currentInitialReviewBudgetBySection() {
+  const contract = loadCreativeContract(ROOT).adaptiveContract;
+  return Object.fromEntries(Object.entries(contract.values.sections).map(([section, values]) => [section, values.review.initialCandidatesPerBeat]));
+}
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 const rel = (file) => path.relative(ROOT, file).replaceAll("\\", "/");
@@ -55,6 +61,7 @@ function describeCurrentState() {
 
   const semantic = {};
   const beats = [];
+  const initialReviewBudgetBySection = currentInitialReviewBudgetBySection();
   for (const [name, item] of Object.entries(selections.items || {})) {
     const record = sheet.items?.[name];
     if (!record) die(`selections name beat "${name}", which is not in the candidate batch -- refusing to freeze a selection whose own inputs are missing`);
@@ -108,11 +115,11 @@ function describeCurrentState() {
     episode,
     batchHash: selections.batchHash ?? null,
     semantic,
-    finalSelectionInputHash: finalSelectionInputHash({ episode, beats }),
+    finalSelectionInputHash: finalSelectionInputHash({ episode, beats, initialReviewBudgetBySection }),
     policies: {
       floor: reviewFloorPolicyVersion(),
       eligibility: eligibilityPolicyVersion(),
-      frontier: frontierPolicyVersion(),
+      frontier: frontierPolicyVersion({ initialReviewBudgetBySection }),
       selection: selectionPolicyVersion(),
     },
   };

@@ -259,6 +259,12 @@ export function resolveCreativeContract(root = process.cwd(), options = {}) {
       audience: channelProfile.audience || null,
       editorial: channelProfile.editorial || null,
     },
+    domainStrategy: {
+      id: domain.id,
+      youtube: domain.youtube,
+      entityQueryPolicy: domain.entityQueryPolicy,
+      sceneGrammar: domain.sceneGrammar,
+    },
     adaptiveContract,
     formatOverlay: domain.formatOverlay ? {
       id: domain.formatOverlayId,

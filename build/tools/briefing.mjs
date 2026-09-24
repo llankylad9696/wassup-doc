@@ -118,7 +118,7 @@ try {
   const profile = JSON.parse(fs.readFileSync(CHANNEL_PROFILE, "utf8"));
   const format = JSON.parse(fs.readFileSync(FORMAT_DNA, "utf8"));
   const audience = channelText.match(/^[-*]\s*Primary audience:\s*(.+?)\s*$/m)?.[1]?.trim() || profile.audience?.knowledge_level;
-  const formatName = format.referenceClass || profile.format;
+  const formatName = profile.format_id || profile.format || format.referenceClass;
   if (typeof channel !== "string" || !channel.trim() || typeof audience !== "string" || !audience.trim() || typeof formatName !== "string" || !formatName.trim()) {
     throw new Error("channel, audience and format are not all configured as non-empty strings");
   }

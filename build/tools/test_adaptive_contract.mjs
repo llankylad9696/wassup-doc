@@ -2,15 +2,18 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { resolveAdaptiveContract, auditTreatmentCandidate, auditAdaptiveStoryboard, chooseAdaptiveTransition, scorecardFloorsForBeat } from "./lib/adaptive_contract.mjs";
+import { resolveAdaptiveContract, auditTreatmentCandidate, auditAdaptiveStoryboard, chooseAdaptiveTransition, scorecardFloorsForBeat, spokenWordsPerMinute, spokenDurationSeconds } from "./lib/adaptive_contract.mjs";
 import { buildSectionBoundaries } from "./lib/section_boundaries.mjs";
 import { planTreatment } from "./lib/treatment_planner.mjs";
 import { validateAudioMetrics, AudioQaError } from "./lib/audio_qa.mjs";
 import { autoPlaceSfx } from "./lib/sfx_autoplace.mjs";
 import { planAmbienceBeds } from "./lib/ambience_planner.mjs";
 import { authorMusicPlan } from "./author_music_plan.mjs";
+import { checkRetention } from "./lib/retention_check.mjs";
+import { FIXTURE_RANGE_LABEL } from "./lib/fixture_episode.mjs";
 
 const root = process.cwd();
+const FIXTURE_EPISODE = FIXTURE_RANGE_LABEL.split("-").at(-1);
 const profile = id => JSON.parse(fs.readFileSync(path.join(root, "build", "style_profiles", `${id}.json`), "utf8"));
 const profiles = (mix, confidence = 0.8) => Object.entries(mix).map(([id, weight]) => ({ id, weight, profile: { ...profile(id), confidence }, file: path.join(root, "build", "style_profiles", `${id}.json`) }));
 const channel = (id, domain, mix, audience = {}) => ({ channel_id: id, domain_strategy: domain, profile_mix: mix, audience });
@@ -29,7 +32,7 @@ const checkedPaths = [
   "sourceClassMix.stock", "literalness.contextualVisualMaxShare", "audio.voDominanceMarginDb", "audio.ambienceLevelDb",
   "audio.ambienceDensityPerMinute", "audio.musicPresence", "audio.musicIntensityCeiling", "audio.sfxDensityPerMinute", "audio.sfxMinSpacingSec",
   "audio.stingerDensityPerMinute", "audio.sotLeadInMs", "voice.wordsPerMinute", "voice.pauseScale", "voice.maxSentenceWords",
-  "voice.presenceEqDb", "voice.deEssStrength", "text.minReadSeconds", "text.minFontPx1080", "text.maxWordsPerCard",
+  "voice.presenceEqDb", "voice.deEssStrength", "text.minReadSeconds", "text.minFontPx1080", "text.maxWordsPerCard", "review.initialCandidatesPerBeat", "spatial.maxPerFiveMinutes", "spatial.minSameModeSpacingSec",
   "text.contrastFloor", "text.fullCaptions", "hook.coldOpenMaxSec", "hook.firstPayoffMaxSec", "hook.allowedDevices", "variety.heavyTreatmentsPerMinute",
 ];
 for (const [fixtureName, contract] of Object.entries(fixtures)) {
@@ -62,6 +65,9 @@ assert.equal(chooseAdaptiveTransition(fixtures.sleep, "hook", "hard-cut"), "soft
 assert.equal(sleepHook.audio.stingerDensityPerMinute, 0);
 assert.notDeepEqual(engineeringHook.visual.cutsPerMinute, seniorHook.visual.cutsPerMinute);
 assert.notEqual(engineeringHook.voice.wordsPerMinute[0], sleepHook.voice.wordsPerMinute[0]);
+assert.equal(spokenWordsPerMinute(fixtures.senior, "body"), (fixtures.senior.values.sections.body.voice.wordsPerMinute[0] + fixtures.senior.values.sections.body.voice.wordsPerMinute[1]) / 2);
+assert.equal(spokenDurationSeconds(fixtures.senior, "body", 120), 120 * 60 / spokenWordsPerMinute(fixtures.senior, "body"));
+assert.notEqual(spokenDurationSeconds(fixtures.senior, "body", 120), spokenDurationSeconds(fixtures.sleep, "body", 120), "spoken timing varies with resolved audience/format voice rate");
 
 const bounded = resolveAdaptiveContract({ root, channelProfile: channel("bounded-fixture", "generic", { explainer: 1 }, { age_range: "95-120", reading_speed: "very slow", visual_sensitivity: "high", knowledge_level: "expert" }), profileEntries: profiles({ explainer: 1 }) });
 for (const section of Object.values(bounded.values.sections)) {
@@ -132,22 +138,37 @@ assert.ok(contextualFinding.some(row => row.code === "ADAPTIVE_FACTUAL_LITERALNE
 assert.deepEqual(scorecardFloorsForBeat({ id: "contextual-video", contractRequirements: { actionRequired: false } }, true).floors.map(row => row[0]), ["semantic", "editability", "quality"]);
 assert.deepEqual(scorecardFloorsForBeat({ id: "action-video", contractRequirements: { actionRequired: true, actionScoreFloor: 6 } }, true).floors, [["semantic", 8], ["editability", 7], ["quality", 7], ["action", 6]]);
 assert.equal(scorecardFloorsForBeat({ id: "still" }, false).actionRequired, false);
+const generatedVerifier = fs.readFileSync(path.join(root, "build", "tools", "verify_generated_media.mjs"), "utf8");
+assert.doesNotMatch(generatedVerifier, /DEFAULT_GENERATED_FLOORS\s*=\s*\{[^}]*audienceFit/, "audienceFit is not a universal generated-asset floor");
+assert.match(generatedVerifier, /item\.contractRequirements\?\.scorecardFloors/, "any generated-asset expectation must be attached to its item contract");
+const advisor = fs.readFileSync(path.join(root, "build", "tools", "storyboard_advisor.mjs"), "utf8");
+assert.match(advisor, /spokenDurationSeconds\(adaptiveContract, section/);
+assert.doesNotMatch(advisor, /sections\.body\.text\.readingSpeedWpm|\?\.text\.readingSpeedWpm/, "spoken timing advice shares S06's voice-rate source");
+const storyboardPolicy = JSON.parse(fs.readFileSync(path.join(root, "build", "config", "storyboard_intelligence.json"), "utf8"));
+for (const legacyTransitionKey of ["shotRangesSec", "transitionContract", "densityAdjustment", "hardCutShareMin"]) {
+  assert.equal(storyboardPolicy[legacyTransitionKey], undefined, `storyboard_intelligence must not duplicate adaptive transition/shot limits (${legacyTransitionKey})`);
+}
+assert.match(fixtures.senior.policyHashes["build/config/transition_policy.json"], /^[a-f0-9]{64}$/, "the adaptive contract is hash-bound to transition_policy.json");
 
 assert.throws(() => validateAudioMetrics({ integratedLufs: -14, truePeakDbtp: -1, windows: [{ sectionName: "hook", ambienceLevelDb: -30 }] }, { adaptiveContract: fixtures.senior }), error => error instanceof AudioQaError && error.code === "audio-qa-ambience-level");
 assert.throws(() => validateAudioMetrics({ integratedLufs: -14, truePeakDbtp: -1, windows: [{ sectionName: "hook", sfxPerMinute: 1 }] }, { adaptiveContract: fixtures.senior }), error => error instanceof AudioQaError && error.code === "audio-qa-sfx-density");
 const sfxBeats = [0, 40, 80, 120].map((startSec, index) => ({ id: `cue-${index}`, sectionName: "hook", startSec, durationSec: 10, cues: [{ kind: "hit", atSec: 5, intensity: .45 }] }));
-const sfxPlan = autoPlaceSfx({ episode: "EP999", beats: sfxBeats, durationSec: 140, adaptiveContract: fixtures.senior, transcript: { words: [] }, library: { cues: [], review: { reviewedCueNames: [] } }, allowProviderCandidates: false, sectionSoundPolicy: { roleProfiles: {} }, audioEventPolicy: { ceilings: { totalEventsPerMinuteDefault: 8, totalEventsPerMinuteHighEnergyMax: 8, sameCueMinimumSeparationSec: 1, eventsPerBeatMax: 2, impactsPerMinuteMax: 8 }, ducking: { underNarrationGainDbDefault: -10 } } });
+const sfxPlan = autoPlaceSfx({ episode: FIXTURE_EPISODE, beats: sfxBeats, durationSec: 140, adaptiveContract: fixtures.senior, transcript: { words: [] }, library: { cues: [], review: { reviewedCueNames: [] } }, allowProviderCandidates: false, sectionSoundPolicy: { roleProfiles: {} }, audioEventPolicy: { ceilings: { totalEventsPerMinuteDefault: 8, totalEventsPerMinuteHighEnergyMax: 8, sameCueMinimumSeparationSec: 1, eventsPerBeatMax: 2, impactsPerMinuteMax: 8 }, ducking: { underNarrationGainDbDefault: -10 } } });
 assert.ok(sfxPlan.cues.length <= 2, `senior SFX cap/spacing constrains four candidate hits to ${sfxPlan.cues.length}`);
 assert.equal(sfxPlan.policy.adaptiveContractSha256, fixtures.senior.contractSha256);
 const ambiencePlan = planAmbienceBeds([{ id: "a", sectionName: "hook", startSec: 0, durationSec: 8 }, { id: "b", sectionName: "hook", startSec: 20, durationSec: 8 }, { id: "c", sectionName: "hook", startSec: 120, durationSec: 8 }], { root, adaptiveContract: fixtures.senior });
 assert.equal(ambiencePlan.beds.length, 1, "sparse senior ambience obeys the section density contract");
 assert.ok(ambiencePlan.beds[0].levelDb <= fixtures.senior.values.sections.hook.audio.ambienceLevelDb);
-const sleepMusic = authorMusicPlan({ episode: "EP999", sections: [{ id: "coldOpen", sectionName: "coldOpen", startSec: 0, endSec: 10, narration: "A quiet opening introduces the ancient night sky." }], adaptiveContract: fixtures.sleep, root });
+const sleepMusic = authorMusicPlan({ episode: FIXTURE_EPISODE, sections: [{ id: "coldOpen", sectionName: "coldOpen", startSec: 0, endSec: 10, narration: "A quiet opening introduces the ancient night sky." }], adaptiveContract: fixtures.sleep, root });
 assert.equal(sleepMusic.cues[0].mode, "silence", "sleep cold open omits score under its contract");
 assert.equal(sleepMusic.cues[0].status, "intentional-silence");
 const tooSmallText = auditAdaptiveStoryboard({ beats: [{ id: "text", sectionName: "hook", timelineStartSec: 0, timelineEndSec: 5, textElements: [{ text: "Important text", holdSec: 2, fontPxAt1080: 24, box: { x: 4, y: 4, width: 1800, height: 100 } }] }], durationSec: 60, adaptiveContract: seniorForLock, boundaries: hookBoundaries });
 assert.ok(tooSmallText.some(row => row.code === "ADAPTIVE_MOBILE_TEXT_SIZE"));
 assert.ok(tooSmallText.some(row => row.code === "ADAPTIVE_MOBILE_SAFE_MARGIN"));
+const retention = checkRetention({ text: "Why does this result matter? We will test three examples and show the answer. The number reveals a clear result.", adaptiveContract: fixtures.senior });
+const seniorBodyVoiceRate = fixtures.senior.values.sections.body.voice.wordsPerMinute;
+assert.equal(retention.readingSpeed.wordsPerMinute, (seniorBodyVoiceRate[0] + seniorBodyVoiceRate[1]) / 2, "S06 retention timing uses the channel contract's spoken WPM range");
+assert.equal(retention.readingSpeed.source, "adaptive-contract.values.sections.body.voice.wordsPerMinute");
 
 const grocery = resolveAdaptiveContract({ root, channelProfile: channel("grocery-tolerance", "grocery-label-investigation", { consumer_investigation: .7, explainer: .3 }), profileEntries: profiles({ consumer_investigation: .7, explainer: .3 }) });
 assert.ok(grocery.values.sections.body.visual.cutsPerMinute[0] >= 9 && grocery.values.sections.body.visual.cutsPerMinute[1] <= 24, `grocery pacing remains within prior range: ${grocery.values.sections.body.visual.cutsPerMinute}`);

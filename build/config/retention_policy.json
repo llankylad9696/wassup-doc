@@ -1,7 +1,6 @@
 {
   "schemaVersion": 1,
   "advisoryOnly": true,
-  "wordsPerMinute": 150,
   "hookWindowSec": 15,
   "deadZoneSec": 60,
   "frontLoadedPayoffWindowSec": 60,
