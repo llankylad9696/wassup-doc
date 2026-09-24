@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "recordType": "build1.opus-authority-amendment",
+  "generatedAt": "2026-09-24T18:28:01.595Z",
+  "authorityMode": "opus-fallback",
+  "amends": ".codex/overhaul-prep/OPUS_FALLBACK_ELIGIBILITY_20260923T104814Z_d497e7a.json",
+  "binding": {
+    "repoRoot": "C:\\Users\\munya\\Desktop\\TQP hyper\\Wassup Doc",
+    "branch": "codex/astra",
+    "exactHead": "6727e4e97fc336fa2987138d33b867f582c03ccf"
+  },
+  "userAuthorization": {
+    "source": "user-chat-claude-code-desktop",
+    "statement": "I authorize read-only network access for W34-SOT (YouTube metadata/captions and short section downloads via yt-dlp, public-domain archive audio, model downloads for voice separation) within published rate limits, no paid calls, no uploads, never bypass challenges. Write the record.",
+    "at": "2026-09-24T18:28:01.595Z"
+  },
+  "grants": [
+    {
+      "capability": "provider-network-egress",
+      "scope": "read-only: YouTube metadata/captions and short section downloads via yt-dlp; public-domain archive audio; model downloads for voice separation; within published rate limits; back off on 429/challenge; never bypass a challenge",
+      "excludes": [
+        "paid calls",
+        "uploads to any service",
+        "cookies/account login to YouTube"
+      ],
+      "orders": [
+        "W34-SOT"
+      ]
+    }
+  ],
+  "stillProhibited": [
+    "ep002-mutation",
+    "production-launch",
+    "deployment",
+    "gate-repin (director via delegated route only)",
+    "destructive-cleanup",
+    "paid-provider-spend",
+    "git push",
+    "uploads"
+  ],
+  "note": "Lifts the provider-network-egress prohibition only for W34-SOT; everything else stands."
+}

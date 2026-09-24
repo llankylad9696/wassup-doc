@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-09-24T16:57:10.361Z",
-  "current_revision_sha": "2da5821ccde90495a0ab22f6f4e054d10471cc64",
+  "updated_at": "2026-09-24T18:10:50.474Z",
+  "current_revision_sha": "6727e4e97fc336fa2987138d33b867f582c03ccf",
   "continuity_contract_version": 2,
   "model": {
     "id": "gpt-6-astra",
@@ -1810,13 +1810,18 @@
       "decision_id": "OPUS-W33-ARCHIVES",
       "objective": "LoC per official rate limits, LoC Labs packages, NCEI data adapter, honest cooldown classification",
       "owner": "gpt-6-luna xhigh via codex (codex-subscription)",
-      "status": "active",
+      "status": "integrated",
       "exact_head": "da95b758916a3e57777dbe89d7dd2d4fe881174d",
       "authority_record": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260924_da95b75.json",
       "network": "read-only provider egress per amendment",
       "order_file": "plan/orders/W33/W33-ARCH.md",
       "report_file": "plan/orders/W33/W33-ARCH.report.md",
-      "integration_owner": "claude-opus-5-5 director"
+      "integration_owner": "claude-opus-5-5 director",
+      "integrated_commit": "6727e4e",
+      "follow_ups": [
+        "distinct loc-labs router id",
+        "route generic media downloader through the tile.loc.gov limiter"
+      ]
     },
     {
       "id": "W32-R1",
@@ -1841,6 +1846,43 @@
       "order_file": "plan/orders/W24/W24-B.md",
       "report_file": "plan/orders/W24/W24-B.report.md",
       "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "owner": "gpt-6-luna xhigh via codex",
+      "exact_head": "6727e4e97fc336fa2987138d33b867f582c03ccf",
+      "integration_owner": "claude-opus-5-5 director",
+      "id": "W34-SOT",
+      "decision_id": "OPUS-W34-SOT",
+      "objective": "original-audio (SOT) moments + per-channel YouTube/archive excerpt lane + yt-dlp self-update + old-footage restoration (phase A)",
+      "status": "active",
+      "authority_record": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260924_W34_6727e4e.json",
+      "network": "read-only per amendment",
+      "order_file": "plan/orders/W34/W34-SOT.md",
+      "report_file": "plan/orders/W34/W34-SOT.report.md"
+    },
+    {
+      "owner": "gpt-6-luna xhigh via codex",
+      "exact_head": "6727e4e97fc336fa2987138d33b867f582c03ccf",
+      "integration_owner": "claude-opus-5-5 director",
+      "id": "W35-GROWTH",
+      "decision_id": "OPUS-W35-GROWTH",
+      "objective": "retention feedback loop, thumbnail A/B sets, stingers & risers",
+      "status": "queued",
+      "network": "none",
+      "order_file": "plan/orders/W35/W35-GROWTH.md",
+      "report_file": "plan/orders/W35/W35-GROWTH.report.md"
+    },
+    {
+      "owner": "gpt-6-luna xhigh via codex",
+      "exact_head": "6727e4e97fc336fa2987138d33b867f582c03ccf",
+      "integration_owner": "claude-opus-5-5 director",
+      "id": "W36-FIT",
+      "decision_id": "OPUS-W36-GENRE-FIT",
+      "objective": "read-only genre-fit audit of grocery-tuned global values",
+      "status": "active",
+      "network": "none",
+      "order_file": "plan/orders/W36/W36-FIT.md",
+      "report_file": "plan/orders/W36/W36-FIT.report.md"
     }
   ],
   "workers": [
@@ -3272,7 +3314,7 @@
     "work_order_id": "W24-B+W32-R1+W33-ARCH",
     "action": "Active: W24-B (treatment polish), W32-R1 (first S01-S30 fixture run), W33-ARCH (archives). Director reviews and integrates each.",
     "authority": "opus-fallback director",
-    "exact_head": "2da5821ccde90495a0ab22f6f4e054d10471cc64",
+    "exact_head": "6727e4e97fc336fa2987138d33b867f582c03ccf",
     "forbidden_actions": [
       "EP002 state mutation",
       "production launch",
@@ -3325,6 +3367,14 @@
         "grants": [
           "provider-network-egress (W33-ARCH, W32-R1)",
           "fixture-episode-run (W32-R1)"
+        ]
+      },
+      {
+        "record": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260924_W34_6727e4e.json",
+        "sha256": "8458a8814b3dfa41799184f8bb9d22b2b9ad476be40f9ef11e8b03818a65c4ca",
+        "exact_head": "6727e4e97fc336fa2987138d33b867f582c03ccf",
+        "grants": [
+          "provider-network-egress (W34-SOT)"
         ]
       }
     ]
