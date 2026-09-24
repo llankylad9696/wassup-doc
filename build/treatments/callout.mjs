@@ -126,10 +126,10 @@ function seededUnit(seed, index) {
 }
 function pointTarget(target, width, height) { return { x: target.x * width, y: target.y * height, w: target.w * width, h: target.h * height }; }
 function cameraPose(target, width, height, variant = "") {
-  if (variant === "arrow") return { scale: 1, x: 0, y: 0 };
-  const scale = clamp(0.46 / Math.max(target.w / width, target.h / height, 0.0001), 0.72, 3.6);
+  const scale = variant === "arrow" ? 1.04 : clamp(0.46 / Math.max(target.w / width, target.h / height, 0.0001), 1.04, 3.6);
   const centerX = target.x + target.w / 2, centerY = target.y + target.h / 2;
-  return { scale, x: clamp(width / 2 - centerX * scale, width - width * scale, 0), y: clamp(height / 2 - centerY * scale, height - height * scale, 0) };
+  const gutterX = Math.min(16, width * (scale - 1) * .4), gutterY = Math.min(16, height * (scale - 1) * .4);
+  return { scale, x: clamp(width / 2 - centerX * scale, width - width * scale + gutterX, -gutterX), y: clamp(height / 2 - centerY * scale, height - height * scale + gutterY, -gutterY) };
 }
 function circlePath(target, beatId, width, height) {
   const seed = hashSeed(`${beatId}:${target.x.toFixed(4)}:${target.y.toFixed(4)}:${target.w.toFixed(4)}:${target.h.toFixed(4)}`);
@@ -180,9 +180,12 @@ function defsMarkup(beatId, colors) {
   return `<defs><marker id="${markerId}" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L12,6 L0,12 Z" fill="${htmlEscape(colors.accent)}"/></marker></defs>`;
 }
 
-function timelineFor({ beatId, duration, variant, count, poses }) {
+function timelineFor({ beatId, duration, variant, count, poses, width, height }) {
   const d = Math.max(0.05, duration), intro = Math.min(d * 0.18, 0.28), event = Math.min(d * 0.24, 0.34), available = Math.max(0, d - intro - event), spacing = count > 1 ? available / (count - 1) : 0, cameraIntro = Math.min(d * 0.46, Math.max(0.01, d - 0.001));
-  const lines = [`{const trRoots=Array.from(document.querySelectorAll(".tr-callout"));const trRoot=trRoots.find((node)=>node.dataset.beat===${jsString(beatId)});if(trRoot){const trCamera=trRoot.querySelector('[data-role="camera"]');`, `tl.fromTo(trCamera,{scale:${(poses[0].scale * 0.92).toFixed(4)},x:${(poses[0].x * 0.92).toFixed(4)},y:${(poses[0].y * 0.92).toFixed(4)}},{scale:${poses[0].scale.toFixed(4)},x:${poses[0].x.toFixed(4)},y:${poses[0].y.toFixed(4)},duration:${cameraIntro.toFixed(4)},ease:"power3.out"},t0);`];
+  const initial = { scale: Math.max(1.04, poses[0].scale * 0.92), x: poses[0].x * 0.92, y: poses[0].y * 0.92 };
+  const gutterX = Math.min(16, width * (initial.scale - 1) * .4), gutterY = Math.min(16, height * (initial.scale - 1) * .4);
+  const initialX = clamp(initial.x, width - width * initial.scale + gutterX, -gutterX), initialY = clamp(initial.y, height - height * initial.scale + gutterY, -gutterY);
+  const lines = [`{const trRoots=Array.from(document.querySelectorAll(".tr-callout"));const trRoot=trRoots.find((node)=>node.dataset.beat===${jsString(beatId)});if(trRoot){const trCamera=trRoot.querySelector('[data-role="camera"]');`, `tl.fromTo(trCamera,{scale:${initial.scale.toFixed(4)},x:${initialX.toFixed(4)},y:${initialY.toFixed(4)}},{scale:${poses[0].scale.toFixed(4)},x:${poses[0].x.toFixed(4)},y:${poses[0].y.toFixed(4)},duration:${cameraIntro.toFixed(4)},ease:"power3.out"},t0);`];
   for (let index = 0; index < count; index += 1) {
     const at = intro + spacing * index, moveDuration = index > 0 ? Math.min(spacing, Math.max(0.01, d * 0.38), Math.max(0, d - at)) : 0, drawAt = Math.min(d - event, at + Math.min(event * 0.16, 0.06)), drawDuration = Math.max(0.005, Math.min(event * 0.84, d - drawAt));
     if (index > 0 && moveDuration > 0) lines.push(`tl.to(trCamera,{scale:${poses[index].scale.toFixed(4)},x:${poses[index].x.toFixed(4)},y:${poses[index].y.toFixed(4)},duration:${moveDuration.toFixed(4)},ease:"expo.inOut"},t0+${at.toFixed(4)});`);
@@ -213,5 +216,5 @@ export function render({ params, look = {}, media = null, beat = {}, canvas = {}
   const html = `<div class="tr-callout" data-treatment="${TREATMENT_ID}" data-beat="${htmlEscape(beatId)}" data-variant="${htmlEscape(variant)}" style="position:absolute;inset:0;width:${resolved.width}px;height:${resolved.height}px;"><div data-role="camera" class="callout-camera">${image}${svg}</div></div>`;
   const selector = `.tr-callout[data-beat="${cssToken(beatId, "beat")}"]`;
   const css = `${selector}{--callout-accent:${colors.accent};--callout-ink:${colors.ink};position:absolute;inset:0;width:${resolved.width}px;height:${resolved.height}px;overflow:hidden;background:${colors.paper};font-family:"${colors.body}";isolation:isolate}${selector} .callout-camera{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;transform-origin:0 0;will-change:transform}${selector} .callout-media,${selector} .callout-media-fallback{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}${selector} .callout-media{filter:saturate(.9) contrast(1.06)}${selector} .callout-media-fallback{background:linear-gradient(135deg,${colors.ink},${colors.muted})}${selector} svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}${selector} .callout-target{transform-box:fill-box;transform-origin:center;opacity:0}${selector} .callout-label{transform-box:fill-box;transform-origin:center}${selector} .callout-label text{font-family:"${colors.display}";font-size:25px;font-weight:750;letter-spacing:.02em}${selector} .callout-dim-shape rect{filter:blur(3px)}${selector} .callout-highlight{transform-box:fill-box;transform-origin:left center}`;
-  return { html, css, timeline: timelineFor({ beatId, duration, variant, count: targets.length, poses }), assets: asset ? [{ role: "background", file: asset.file, ...(asset.sha256 ? { sha256: asset.sha256 } : {}) }] : [], qa: { expectText: text(params.label) ? [text(params.label)] : [], expectElements: ["callout-target"] } };
+  return { html, css, timeline: timelineFor({ beatId, duration, variant, count: targets.length, poses, width: resolved.width, height: resolved.height }), assets: asset ? [{ role: "background", file: asset.file, ...(asset.sha256 ? { sha256: asset.sha256 } : {}) }] : [], qa: { expectText: text(params.label) ? [text(params.label)] : [], expectElements: ["callout-target"] } };
 }

@@ -140,7 +140,7 @@ export function cameraForProgress({ variant = "turntable", progress = 0, radius 
     const revealMinDistance = frameScale > 1 ? safeDistance * .58 : safeDistance;
     const detail = Math.max(revealMinDistance, Number(params.detailDistance) || revealMinDistance);
     const whole = Math.max(detail * 1.16, Number(params.wholeDistance) || revealMinDistance * 1.28);
-    distance = detail + (whole - detail) * smoothstep(p);
+    distance = whole + (detail - whole) * smoothstep(p);
     angle += Math.sin(p * Math.PI) * 0.14;
   } else if (variant === "callouts") {
     const pauseProgress = smoothstep((p - 0.16) / 0.64);
@@ -303,6 +303,7 @@ if (root && canvas && stage) {
     renderer.render(scene, camera);
     updateCallouts();
     root.dataset.object3dProgress = progress.toFixed(6);
+    root.dataset.object3dCameraDistance = cameraSpec.distance.toFixed(6);
   };
   sceneState.renderAt = renderAt;
   sceneState.readyPromise = new Promise((resolve, reject) => {
@@ -403,7 +404,7 @@ ${cssSelector} .object3d-loading{position:absolute;z-index:5;right:4.5%;bottom:7
 ${cssSelector} .object3d-error{position:absolute;z-index:8;left:5%;bottom:7%;font-family:monospace;font-size:16px;color:${palette.accent2};}
 ${cssSelector} .object3d-callout-svg{position:absolute;z-index:3;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;}
 ${cssSelector} .object3d-callout-svg line{stroke:${palette.accent};stroke-width:3;vector-effect:non-scaling-stroke;opacity:.85;}
-${cssSelector} .object3d-callout{position:absolute;z-index:4;max-width:14%;padding:11px 14px;border-left:3px solid ${palette.accent};background:${palette.panel};color:${palette.ink};font-family:${palette.display};font-size:clamp(16px,1.15vw,26px);font-weight:700;line-height:1.12;box-shadow:0 10px 24px rgba(0,0,0,.22);}
+${cssSelector} .object3d-callout{position:absolute;z-index:4;max-width:14%;padding:11px 14px;border-left:3px solid ${palette.accent};background:${palette.panel};color:${palette.ink};font-family:${palette.display};font-size:clamp(28px,1.5vw,32px);font-weight:700;line-height:1.12;box-shadow:0 10px 24px rgba(0,0,0,.22);}
 ${cssSelector} .object3d-scale-ref{position:absolute;z-index:3;right:7%;bottom:9%;width:7%;min-height:8%;border-left:3px solid ${palette.accent2};transform-origin:bottom center;}
 ${cssSelector} .object3d-scale-head{position:absolute;left:50%;top:0;width:18%;aspect-ratio:1;border-radius:50%;background:${palette.accent2};transform:translate(-50%,-110%);}
 ${cssSelector} .object3d-scale-body{position:absolute;left:50%;bottom:0;width:58%;height:78%;background:${palette.accent2};transform:translateX(-50%);clip-path:polygon(35% 0,65% 0,82% 36%,100% 100%,0 100%,18% 36%);}
@@ -413,7 +414,8 @@ ${cssSelector} [data-object3d-loading][aria-hidden="true"]{display:none;}
 ${cssSelector} [hidden]{display:none !important;}`;
   const timelineDuration = Math.max(0.001, Number(beat.durationSec) || 1);
   const enter = Math.min(0.55, timelineDuration * 0.24);
-  const timeline = `tl.fromTo('${cssSelector} .object3d-copy',{opacity:0,y:24},{opacity:1,y:0,duration:${enter.toFixed(4)},ease:'power3.out'},t0);tl.fromTo('${cssSelector} .object3d-stage',{opacity:0,scale:.97},{opacity:1,scale:1,duration:${Math.min(.72, timelineDuration * .35).toFixed(4)},ease:'expo.out'},t0);${callouts.length ? `tl.fromTo('${cssSelector} .object3d-callout',{opacity:0,x:18},{opacity:1,x:0,duration:${Math.min(.48, timelineDuration * .18).toFixed(4)},stagger:${Math.min(.1, timelineDuration * .04).toFixed(4)},ease:'power3.out'},t0 + ${Math.min(.22, timelineDuration * .12).toFixed(4)});` : ""}`;
+  const calloutEnter = Math.min(.36, timelineDuration * .22);
+  const timeline = `tl.fromTo('${cssSelector} .object3d-copy',{opacity:0,y:24},{opacity:1,y:0,duration:${enter.toFixed(4)},ease:'power3.out'},t0);tl.fromTo('${cssSelector} .object3d-stage',{opacity:0,scale:.97},{opacity:1,scale:1,duration:${Math.min(.72, timelineDuration * .35).toFixed(4)},ease:'expo.out'},t0);${callouts.length ? `tl.fromTo('${cssSelector} .object3d-callout',{opacity:0,x:18},{opacity:1,x:0,duration:${calloutEnter.toFixed(4)},stagger:${Math.min(.04, timelineDuration * .02).toFixed(4)},ease:'power3.out'},t0 + ${Math.min(.04, timelineDuration * .02).toFixed(4)});` : ""}`;
   const assets = [{ role: "model", file: modelFile, ...(text(media?.sha256 || media?.fileSha256) ? { sha256: text(media.sha256 || media.fileSha256) } : {}) }];
   if (environmentFile) assets.push({ role: "environment-hdri", file: environmentFile, ...(text(params.environmentSha256 || media?.environmentSha256) ? { sha256: text(params.environmentSha256 || media.environmentSha256) } : {}) });
   const expectText = [title, subtitle, ...callouts.map((callout) => text(callout.label))].filter(Boolean);

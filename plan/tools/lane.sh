@@ -32,8 +32,10 @@ run_agent_space() {
     -o "$report" - < "$order" >> "$log" 2>&1
 }
 # Fast tier (user 2026-09-24): the ChatGPT-login model list offers service tier "priority" = Fast
-# (gpt-6-luna: 1.5x speed). Set LANE_SERVICE_TIER= (empty) for the standard tier.
-tier_value="${LANE_SERVICE_TIER-priority}"
+# (gpt-6-luna: 1.5x speed). Luna lanes only — Sol (and every other model) runs on the standard tier
+# (user: "gpt sol doesn't get fast … only luna gets fast"). LANE_SERVICE_TIER overrides either way.
+case "${LANE_CODEX_MODEL:-$model}" in *luna*) default_tier=priority ;; *) default_tier= ;; esac
+tier_value="${LANE_SERVICE_TIER-$default_tier}"
 tier=(); [ -n "$tier_value" ] && tier=(-c service_tier="$tier_value")
 run_codex_subscription() {
   "$codex_bin" exec -C "$root" -m "${LANE_CODEX_MODEL:-$model}" "${common[@]}" "${tier[@]}" "${extra[@]}" \

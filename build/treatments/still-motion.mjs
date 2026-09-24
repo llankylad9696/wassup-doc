@@ -159,7 +159,7 @@ function movement({ variant, focus, intensity, canvas, image }) {
   const baseScale = Math.max(canvas.width / Math.max(1, image.width), canvas.height / Math.max(1, image.height));
   const edgeScale = Math.max(1.03, coverScale / baseScale);
   const origin = { x: (focusBox.x + focusBox.w / 2) * 100, y: (focusBox.y + focusBox.h / 2) * 100 };
-  return { amount, scaleDelta, direction, travel, coverScale, baseScale, edgeScale, origin, safe };
+  return { amount, scaleDelta, direction, travel, coverScale, baseScale, edgeScale, origin, safe, canvas: { width: canvas.width, height: canvas.height } };
 }
 
 function timelineFor({ id, total, variant, movement: move, hasForeground }) {
@@ -175,9 +175,23 @@ function timelineFor({ id, total, variant, movement: move, hasForeground }) {
   const panEndX = variant === "pan" ? travelX : 0;
   const panStartY = variant === "pan" ? -travelY : 0;
   const panEndY = variant === "pan" ? travelY : 0;
-  const fgStart = hasForeground ? move.edgeScale * (variant === "pull-out" ? 1.025 : 1.01) : 1;
-  const fgEnd = hasForeground ? move.edgeScale * (variant === "pull-out" ? 1.01 : 1.035) : 1;
-  return `{const root=Array.from(document.querySelectorAll(".tr-still-motion")).find((node)=>node.dataset.beat===${js(id)});if(root){const plate=root.querySelector("[data-role=still-motion-plate]");const bg=root.querySelector("[data-role=background]");const fg=root.querySelector("[data-role=foreground]");if(plate)tl.fromTo(plate,{opacity:0},{opacity:1,duration:${intro.toFixed(4)},ease:"power3.out"},t0);if(bg){tl.fromTo(bg,{scale:${startScale.toFixed(5)},x:${panStartX.toFixed(3)},y:${panStartY.toFixed(3)}},{scale:${endScale.toFixed(5)},x:${panEndX.toFixed(3)},y:${panEndY.toFixed(3)},duration:${settle.toFixed(4)},ease:"sine.inOut"},t0+${Math.min(intro * 0.35, Math.max(0, total - settle)).toFixed(4)});}if(fg){tl.fromTo(fg,{opacity:0,scale:${fgStart.toFixed(5)},x:${(panStartX * 1.6).toFixed(3)},y:${(panStartY * 1.6).toFixed(3)}},{opacity:1,scale:${fgEnd.toFixed(5)},x:${(panEndX * 1.6).toFixed(3)},y:${(panEndY * 1.6).toFixed(3)},duration:${settle.toFixed(4)},ease:"sine.inOut"},t0+${Math.min(intro * 0.45, Math.max(0, total - settle)).toFixed(4)});}}}`;
+  const fgStart = hasForeground ? move.edgeScale * (variant === "parallax" ? 1.05 : variant === "pull-out" ? 1.025 : 1.01) : 1;
+  const fgEnd = hasForeground ? move.edgeScale * (variant === "parallax" ? 1.12 : variant === "pull-out" ? 1.01 : 1.035) : 1;
+  const coveredOffset = (value, extent, scale, originPercent) => {
+    const gutter = 12, bleed = extent * .02, imageExtent = extent * 1.04;
+    const origin = imageExtent * originPercent / 100;
+    const min = extent + gutter + bleed - imageExtent * scale + origin * (scale - 1);
+    const max = -gutter + bleed + origin * (scale - 1);
+    return clamp(value, min, max);
+  };
+  const width = move.canvas.width, height = move.canvas.height;
+  const bgX0 = coveredOffset(panStartX, width, startScale, move.origin.x), bgY0 = coveredOffset(panStartY, height, startScale, move.origin.y);
+  const bgX1 = coveredOffset(panEndX, width, endScale, move.origin.x), bgY1 = coveredOffset(panEndY, height, endScale, move.origin.y);
+  const fgOffset = (value, extent, scale, originPercent) => coveredOffset(value, extent, scale, originPercent);
+  const fgX0 = fgOffset(panStartX * 1.6, width, fgStart, move.origin.x), fgY0 = fgOffset(panStartY * 1.6, height, fgStart, move.origin.y);
+  const parallaxDriftX = variant === "parallax" ? -26 : 0;
+  const fgX1 = fgOffset(panEndX * 1.6 + parallaxDriftX, width, fgEnd, move.origin.x), fgY1 = fgOffset(panEndY * 1.6, height, fgEnd, move.origin.y);
+  return `{const root=Array.from(document.querySelectorAll(".tr-still-motion")).find((node)=>node.dataset.beat===${js(id)});if(root){const plate=root.querySelector("[data-role=still-motion-plate]");const bg=root.querySelector("[data-role=background]");const fg=root.querySelector("[data-role=foreground]");if(plate)tl.fromTo(plate,{opacity:0},{opacity:1,duration:${intro.toFixed(4)},ease:"power3.out"},t0);if(bg){tl.fromTo(bg,{scale:${startScale.toFixed(5)},x:${bgX0.toFixed(3)},y:${bgY0.toFixed(3)}},{scale:${endScale.toFixed(5)},x:${bgX1.toFixed(3)},y:${bgY1.toFixed(3)},duration:${settle.toFixed(4)},ease:"sine.inOut"},t0+${Math.min(intro * 0.35, Math.max(0, total - settle)).toFixed(4)});}if(fg){tl.fromTo(fg,{opacity:0,scale:${fgStart.toFixed(5)},x:${fgX0.toFixed(3)},y:${fgY0.toFixed(3)}},{opacity:1,scale:${fgEnd.toFixed(5)},x:${fgX1.toFixed(3)},y:${fgY1.toFixed(3)},duration:${settle.toFixed(4)},ease:"sine.inOut"},t0+${Math.min(intro * 0.45, Math.max(0, total - settle)).toFixed(4)});}}}`;
 }
 
 export function render({ params = {}, look = {}, media = null, beat = {}, canvas = {} } = {}) {

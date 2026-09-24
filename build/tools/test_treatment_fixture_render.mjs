@@ -5,15 +5,19 @@ import path from "node:path";
 import { buildAndRenderTreatmentFixture, FIXTURE_ROOT } from "./render_treatment_fixture.mjs";
 
 const summaryFile = path.join(FIXTURE_ROOT, "summary.json");
-const summary = process.argv.includes("--existing") && fs.existsSync(summaryFile)
+const pixelOnly = process.argv.includes("--pixel-only");
+const summary = (process.argv.includes("--existing") || pixelOnly) && fs.existsSync(summaryFile) && (!pixelOnly || JSON.parse(fs.readFileSync(summaryFile, "utf8")).pixelOnly === true)
   ? JSON.parse(fs.readFileSync(summaryFile, "utf8"))
-  : await buildAndRenderTreatmentFixture();
+  : await buildAndRenderTreatmentFixture({ pixelOnly });
 
 assert.equal(summary.schemaVersion, 2);
-assert.equal(summary.status, "passed", `fixture failures: ${JSON.stringify(summary.failures)}`);
+assert.equal(summary.pixelChecksPassed, true, `fixture pixel/DOM failures: ${JSON.stringify(summary.failures)}`);
+assert.equal(summary.status, pixelOnly ? "pixel-passed-review-pending" : "passed", `fixture failures: ${JSON.stringify(summary.failures)}`);
+assert.equal(summary.pixelOnly, pixelOnly);
 assert.equal(summary.renders.length, 2);
 assert.ok(summary.renders.every(row => row.elapsedSeconds > 0 && row.secondsPerBeat > 0));
 assert.ok(summary.beatCount >= 40, "all registered module variants plus the legacy still baseline must render");
+assert.equal(Object.keys(summary.contactSheets).length, 13, "all 13 treatment contact sheets must be present");
 for (const row of summary.results) {
   assert.equal(row.passed, true, `${row.treatmentId}/${row.variant} failed`);
   assert.equal(row.checks.notBlank, true);
@@ -25,12 +29,22 @@ for (const row of summary.results) {
 for (const id of ["map-locator", "map-route", "map-choropleth"]) {
   for (const row of summary.results.filter(item => item.treatmentId === id)) {
     assert.equal(row.checks.basemapFeatures, true, `${id} must contain land/water/road palette coverage`);
+    assert.equal(row.checks.mapExtractNoSeam, true, `${id} must have continuous land fill across the extract edge`);
   }
 }
 const route = summary.results.find(row => row.treatmentId === "map-route");
 assert.equal(route?.checks.routeGrows, true, "map-route colour coverage must grow at 10%/50%/90%");
+assert.equal(route?.dom?.checks.routeLabelsClear, true, "map-route labels must clear the route stroke at every sample");
 const choropleth = summary.results.find(row => row.treatmentId === "map-choropleth");
 assert.equal(choropleth?.checks.choroplethFill, true, "choropleth region fill colours must be present");
+for (const row of summary.results.filter(item => item.treatmentId === "callout" || item.treatmentId === "still-motion")) {
+  assert.equal(row.checks.sourceCoverFit, true, `${row.treatmentId}/${row.variant} must conceal the fixture source border at frame edges`);
+}
+for (const row of summary.results.filter(item => item.treatmentId === "stat-callout" && ["countdown-rank", "verdict"].includes(item.variant))) {
+  assert.equal(row.dom?.checks.statNoOverlap, true, `stat-callout/${row.variant} parts must not overlap at 10%/50%/90%`);
+}
+assert.equal(summary.results.find(row => row.treatmentId === "globe-corridor")?.checks.globeEndpointMarkerPixels, true, "both globe endpoint markers must be in-frame and visible in pixels at 10%");
+assert.equal(summary.domEvidence.find(row => row.treatmentId === "globe-corridor")?.checks.globeEndpointsVisible, true, "globe endpoints must stay on the visible hemisphere");
 for (const id of ["callout", "tracked-annotation"]) {
   for (const row of summary.results.filter(item => item.treatmentId === id)) {
     assert.equal(row.checks.overlayAligned, true, `${id}/${row.variant} overlay must hug the fixture subject`);
@@ -41,19 +55,34 @@ for (const row of summary.results.filter(item => item.treatmentId === "object-3d
   assert.equal(row.checks.objectMargin, true, `object-3d/${row.variant} must retain at least 8% frame margin`);
   assert.equal(row.checks.neutralObjectGrade, true, `object-3d/${row.variant} must not drift pink`);
 }
+assert.equal(summary.results.find(row => row.treatmentId === "object-3d" && row.variant === "reveal")?.checks.revealGrows, true, "object-3d reveal must grow into hero framing in pixels");
+assert.equal(summary.domEvidence.find(row => row.treatmentId === "object-3d" && row.variant === "callouts")?.checks.labelVisible, true, "object-3d label and leader must be visible from the start at readable size");
+for (const row of summary.results.filter(item => item.treatmentId === "tracked-annotation")) {
+  assert.equal(row.checks.trackedNoGhosts, true, `tracked-annotation/${row.variant} must not paint ghost subjects outside its target`);
+  assert.equal(row.dom?.checks.trackedLayerClean, true, `tracked-annotation/${row.variant} media layer must not inherit scene effects`);
+}
+const parallax = summary.results.find(row => row.treatmentId === "still-motion" && row.variant === "parallax");
+assert.equal(parallax?.dom?.checks.parallaxSeparated, true, "real photo foreground/background must separate over the beat");
+assert.ok(parallax?.fixtureProvenance?.rightsFile && fs.existsSync(path.resolve(process.cwd(), parallax.fixtureProvenance.rightsFile)), "parallax fixture rights provenance must be recorded");
 assert.equal(summary.results.find(row => row.treatmentId === "chart" && row.variant === "line")?.checks.lineConnected, true, "chart line must be connected at 90%");
 assert.equal(summary.domEvidence.find(row => row.treatmentId === "chart" && row.variant === "bar")?.checks.barLabelTimed, true, "bar value label must reveal with its bar");
 for (const row of summary.domEvidence.filter(item => ["callout", "tracked-annotation"].includes(item.treatmentId))) {
   assert.equal(row.checks.labelVisible, true, `${row.treatmentId}/${row.variant} label text must be present and visible in DOM evidence`);
 }
 for (const id of ["map-locator", "map-route", "map-choropleth", "globe-corridor", "object-3d", "tracked-annotation", "still-motion", "atmosphere"]) {
-  assert.equal(summary.treatmentPassed[id], true, `${id} render proof must pass`);
+  assert.equal(pixelOnly ? summary.pixelTreatmentPassed[id] : summary.treatmentPassed[id], true, `${id} render proof must pass`);
   const sheet = path.resolve(path.dirname(FIXTURE_ROOT), "..", summary.contactSheets[id]);
   assert.ok(fs.existsSync(sheet), `${id} contact sheet missing: ${summary.contactSheets[id]}`);
 }
 assert.equal(summary.stillMotionModuleApproved, true, "module still-motion must retain subject and conceal image edges relative to the legacy baseline");
 assert.equal(summary.globeEnabledByDefault, false, "director hold for globe must remain unchanged");
-assert.equal(summary.s27.status, "passed", `S27 fixture verdicts must pass: ${JSON.stringify(summary.s27.rows)}`);
-assert.ok(summary.s27.rows.length >= Object.keys(summary.contactSheets).length, "every contact sheet must receive an S27 verdict");
-assert.ok(summary.s27.rows.every(row => row.passed && row.verdict === "PASS"));
-console.log(`test_treatment_fixture_render: PASS (${summary.beatCount} beats, two GPU renders, pixel/DOM checks, ${summary.s27.rows.length} S27 verdicts)`);
+if (pixelOnly) {
+  assert.equal(summary.s27.status, "not-run", "local-only fixture proof must not dispatch S27 providers");
+  assert.equal(summary.s27.rows.length, 0);
+  assert.ok(Object.values(summary.treatmentPassed).every(value => value === false), "pixel-only evidence must not mark semantic treatment review complete");
+} else {
+  assert.equal(summary.s27.status, "passed", `S27 fixture verdicts must pass: ${JSON.stringify(summary.s27.rows)}`);
+  assert.ok(summary.s27.rows.length >= Object.keys(summary.contactSheets).length, "every contact sheet must receive an S27 verdict");
+  assert.ok(summary.s27.rows.every(row => row.passed && row.verdict === "PASS"));
+}
+console.log(`test_treatment_fixture_render: PASS (${summary.beatCount} beats, two GPU renders, pixel/DOM checks${pixelOnly ? ", S27 provider route not run" : `, ${summary.s27.rows.length} S27 verdicts`})`);

@@ -51,6 +51,14 @@ function assertFixtureRoot(target) {
   if (resolved !== expected) throw new Error(`fixture cleanup target mismatch: ${resolved}`);
 }
 
+function resolveFixtureBrowser() {
+  const browser = resolveTurntableBrowser();
+  if (!browser || !path.basename(browser.executablePath).toLowerCase().includes("chrome-headless-shell")) {
+    throw Object.assign(new Error("treatment fixture requires HyperFrames chrome-headless-shell; system Chrome is not accepted"), { classification: "missing_dependency" });
+  }
+  return browser;
+}
+
 function run(command, args, options = {}) {
   return spawnSync(command, args, {
     cwd: ROOT,
@@ -142,7 +150,7 @@ async function makeSyntheticImages() {
   for (let index = 0; index < 4; index += 1) {
     const file = path.join(SOURCE_DIR, `synthetic-${index + 1}.png`);
     const x = 610 + index * 70;
-    const svg = `<svg width="1920" height="1080" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#17385A"/><stop offset="1" stop-color="#315B75"/></linearGradient><pattern id="p" width="120" height="120" patternUnits="userSpaceOnUse"><rect width="120" height="120" fill="url(#g)"/><path d="M0 120L120 0" stroke="#5F89A4" stroke-width="7"/></pattern></defs><rect width="1920" height="1080" fill="url(#p)"/><circle cx="${x}" cy="500" r="170" fill="${colors[index]}" stroke="#F8F4EA" stroke-width="24"/><rect x="160" y="120" width="520" height="122" rx="28" fill="#071A33" opacity=".92"/><text x="205" y="200" fill="#F8F4EA" font-size="64" font-family="Arial" font-weight="700">FIXTURE ${index + 1}</text><path d="M120 930H1800" stroke="${colors[index]}" stroke-width="24"/></svg>`;
+    const svg = `<svg width="1920" height="1080" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#17385A"/><stop offset="1" stop-color="#315B75"/></linearGradient><pattern id="p" width="120" height="120" patternUnits="userSpaceOnUse"><rect width="120" height="120" fill="url(#g)"/><path d="M0 120L120 0" stroke="#5F89A4" stroke-width="7"/></pattern></defs><rect width="1920" height="1080" fill="url(#p)"/><circle cx="${x}" cy="500" r="170" fill="${colors[index]}" stroke="#F8F4EA" stroke-width="24"/><rect x="160" y="120" width="520" height="122" rx="28" fill="#071A33" opacity=".92"/><text x="205" y="200" fill="#F8F4EA" font-size="64" font-family="Arial" font-weight="700">FIXTURE ${index + 1}</text><path d="M120 930H1800" stroke="${colors[index]}" stroke-width="24"/><rect x='6' y='6' width='1908' height='1068' fill='none' stroke='#00FF00' stroke-width='12'/></svg>`;
     await sharp(Buffer.from(svg)).png().toFile(file);
     rows.push({ file, relative: relativeRoot(file), sha256: sha256(file) });
   }
@@ -151,6 +159,28 @@ async function makeSyntheticImages() {
   await sharp(Buffer.from(foregroundSvg)).png().toFile(foregroundFile);
   rows.foreground = { file: foregroundFile, relative: relativeRoot(foregroundFile), sha256: sha256(foregroundFile) };
   return rows;
+}
+
+async function makeParallaxPhotoFixture() {
+  const source = path.join(ROOT, "build", "fixtures", "treatments", "parallax-depth", "commons-public-domain-depth-photo.jpg");
+  const rightsFile = path.join(ROOT, "build", "fixtures", "treatments", "parallax-depth", "rights.json");
+  if (!fs.existsSync(source) || !fs.existsSync(rightsFile)) throw new Error("local public-domain parallax fixture or rights record is missing");
+  const rights = JSON.parse(fs.readFileSync(rightsFile, "utf8"));
+  if (sha256(source) !== rights.materialization?.sha256 || rights.rights?.license !== "public-domain" || rights.rights?.attributionRequired !== false) {
+    throw new Error("parallax fixture bytes or rights record do not match the reviewed local source");
+  }
+  const backgroundFile = path.join(SOURCE_DIR, "parallax-commons-background.png");
+  const foregroundFile = path.join(SOURCE_DIR, "parallax-commons-foreground.png");
+  const mask = Buffer.from(`<svg width="960" height="640" xmlns="http://www.w3.org/2000/svg"><defs><filter id="soft"><feGaussianBlur stdDeviation=".7"/></filter></defs><path filter="url(#soft)" fill="white" d="M298 484 C315 458 340 410 392 375 C400 350 414 330 438 315 C446 295 452 270 455 244 C454 226 451 210 452 190 C453 138 468 88 510 76 C558 67 589 101 594 145 C600 170 600 190 610 205 C615 222 606 240 589 247 C588 259 602 267 635 273 C678 283 700 311 715 366 C729 412 715 460 689 478 C657 500 611 506 574 522 C552 534 541 545 519 546 L403 546 C376 538 350 534 329 527 C311 522 302 514 300 501 C267 542 230 544 208 530 C191 519 197 489 211 480 C231 466 256 472 278 480 Z"/></svg>`);
+  const photoPixels = await sharp(source).resize(CANVAS.width, CANVAS.height, { fit: "cover", position: "centre" }).png().toBuffer();
+  const border = Buffer.from(`<svg width="${CANVAS.width}" height="${CANVAS.height}" xmlns="http://www.w3.org/2000/svg"><rect x='6' y='6' width='1908' height='1068' fill='none' stroke='#00FF00' stroke-width='12'/></svg>`);
+  await sharp(photoPixels).composite([{ input: border }]).png().toFile(backgroundFile);
+  await sharp(backgroundFile).composite([{ input: await sharp(mask).png().resize(CANVAS.width, CANVAS.height, { fit: "cover", position: "centre" }).png().toBuffer(), blend: "dest-in" }]).png().toFile(foregroundFile);
+  return {
+    background: { file: backgroundFile, relative: relativeRoot(backgroundFile), sha256: sha256(backgroundFile) },
+    foreground: { file: foregroundFile, relative: relativeRoot(foregroundFile), sha256: sha256(foregroundFile) },
+    rightsFile: relativeRoot(rightsFile), sourceSha256: rights.materialization.sha256,
+  };
 }
 
 function makeGlobeTexture() {
@@ -252,6 +282,7 @@ function makeMapBundle() {
   }
   return {
     ...manifest.rendererParams,
+    extractBounds: manifest.plan.bbox,
     attribution: manifest.rights?.attribution || manifest.rendererParams.attribution,
     regionsGeoJsonFile: relativeRoot(regionsFile),
     regionsGeoJsonSha256: sha256(regionsFile),
@@ -278,7 +309,7 @@ function diagramFixtures() {
   };
 }
 
-function makeCases(images, video, maps, globeTexture, objectModel) {
+function makeCases(images, video, maps, globeTexture, objectModel, parallaxPhoto) {
   const imageMedia = index => ({ file: images[index].relative, sha256: images[index].sha256, width: 1920, height: 1080, mediaType: "image" });
   const cases = [];
   const add = (treatmentId, variant, params, media = null, options = {}) => cases.push({ treatmentId, variant, params, media, ...options });
@@ -300,7 +331,7 @@ function makeCases(images, video, maps, globeTexture, objectModel) {
   add("map-locator", "default", { ...commonMap, title: "Where it happened", label: "Cape Town", wideCamera: { center: [18.48, -33.92], zoom: 7.8, bearing: 0, pitch: 0 }, targetCamera: { center: [18.48, -33.92], zoom: 9.1, bearing: 0, pitch: 0 }, regionRing: [[18.22,-34.12],[18.82,-34.12],[18.82,-33.67],[18.22,-33.67],[18.22,-34.12]] });
   add("map-route", "default", { ...commonMap, title: "Cape Town route", coordinates: [[18.05, -33.99], [18.42, -33.91], [18.92, -33.78]], startLabel: "Atlantic edge", endLabel: "Cape Flats", waypoints: [{ index: 1, label: "City Bowl" }], zoom: 9.1, pitch: 0, bearing: 0 });
   add("map-choropleth", "default", { ...commonMap, title: "Southern Africa values", regionsGeoJsonFile: maps.regionsGeoJsonFile, regionsGeoJsonSha256: maps.regionsGeoJsonSha256, regionIdProperty: "ADM0_A3", regions: [{ id: "ZAF", label: "South Africa", value: 72 }, { id: "LSO", label: "Lesotho", value: 41 }, { id: "ZWE", label: "Zimbabwe", value: 58 }, { id: "NAM", label: "Namibia", value: 49 }], legendTitle: "Fixture measure", sourceLine: "Source: Natural Earth 1:110m fixture", wideCamera: { center: [18.48, -33.92], zoom: 7.8, bearing: 0, pitch: 0 }, targetCamera: { center: [18.55, -33.88], zoom: 8.8, bearing: 0, pitch: 0 } });
-  add("globe-corridor", "default", { textureFile: globeTexture.relative, textureSha256: globeTexture.sha256, textureAttribution: "Natural Earth public domain, 1:110m land", title: "Global corridor", arcs: [{ from: [-74, 40], to: [31, -18], label: "New York to Harare", altitude: .3 }], regions: [{ coordinate: [31, -18], label: "Harare" }], rotationStartDeg: -6, rotationEndDeg: 6, cameraDistance: 4.7 });
+  add("globe-corridor", "default", { textureFile: globeTexture.relative, textureSha256: globeTexture.sha256, textureAttribution: "Natural Earth public domain, 1:110m land", title: "Global corridor", arcs: [{ from: [-74, 40], to: [31, -18], label: "New York to Harare", altitude: .3 }], regions: [{ coordinate: [31, -18], label: "Harare" }], rotationStartDeg: -6, rotationEndDeg: 6, cameraDistance: 5.2 });
   for (const variant of ["turntable", "reveal", "callouts", "scale"]) add("object-3d", variant, {
     variant, title: `Object ${variant}`, turntableTurns: .75, frameScale: 2,
     ...(variant === "callouts" ? { callouts: [{ label: "Vertex", point: [0, 0, 0] }] } : {}),
@@ -309,8 +340,11 @@ function makeCases(images, video, maps, globeTexture, objectModel) {
   for (const style of ["ring", "bracket", "label-follow", "spotlight"]) add("tracked-annotation", style, { keyframes: video.keyframes, label: "Moving square", style }, { file: video.relative, sha256: video.sha256, mediaType: "video" });
   for (const variant of ["push-in", "pull-out", "pan", "parallax"]) add("still-motion", variant, {
     variant, focus: { x: .29, y: .28, w: .25, h: .34 }, imageWidth: 1920, imageHeight: 1080, intensity: .7,
-    ...(variant === "parallax" ? { foregroundFile: images.foreground.relative, foregroundSha256: images.foreground.sha256, maskConfidence: .9 } : {}),
-  }, imageMedia(0), { stillModule: true });
+    ...(variant === "parallax" ? { foregroundFile: parallaxPhoto.foreground.relative, foregroundSha256: parallaxPhoto.foreground.sha256, maskConfidence: .9 } : {}),
+  }, variant === "parallax" ? { file: parallaxPhoto.background.relative, sha256: parallaxPhoto.background.sha256, width: CANVAS.width, height: CANVAS.height, mediaType: "image" } : imageMedia(0), {
+    stillModule: true,
+    ...(variant === "parallax" ? { fixtureProvenance: { rightsFile: parallaxPhoto.rightsFile, sourceSha256: parallaxPhoto.sourceSha256, backgroundSha256: parallaxPhoto.background.sha256, foregroundSha256: parallaxPhoto.foreground.sha256 } } : {}),
+  });
   add("still-motion", "legacy-baseline", {}, imageMedia(0), { legacyBaseline: true });
   add("atmosphere", "combined-effects", { seed: "fixture-atmosphere", effects: { grain: .25, vignette: .28, "dust-scratches": .14, flicker: .05, "light-leak": .18, "paper-texture": .12, particles: .14, scanlines: .08 }, particleCount: 7 }, null, { baseImage: images[1].relative });
   return cases;
@@ -333,9 +367,9 @@ export async function buildTreatmentFixtureComposition() {
   fs.mkdirSync(COMPOSITION_DIR, { recursive: true });
   fs.mkdirSync(FRAMES_DIR, { recursive: true });
   fs.mkdirSync(CONTACT_DIR, { recursive: true });
-  const [images, maps, globeTexture, objectModel] = await Promise.all([makeSyntheticImages(), makeMapBundle(), makeGlobeTexture(), makeObjectModelFixture()]);
+  const [images, maps, globeTexture, objectModel, parallaxPhoto] = await Promise.all([makeSyntheticImages(), makeMapBundle(), makeGlobeTexture(), makeObjectModelFixture(), makeParallaxPhotoFixture()]);
   const video = makeSyntheticVideo();
-  const cases = makeCases(images, video, maps, globeTexture, objectModel);
+  const cases = makeCases(images, video, maps, globeTexture, objectModel, parallaxPhoto);
   const registry = loadTreatmentRegistry(ROOT);
   const loaded = new Map();
   for (const id of [...new Set(cases.filter(item => !item.legacyBaseline).map(item => item.treatmentId))]) {
@@ -391,7 +425,7 @@ export async function buildTreatmentFixtureComposition() {
 
 export async function probeFixtureMapInitialization() {
   if (!fs.existsSync(path.join(COMPOSITION_DIR, "index.html"))) await buildTreatmentFixtureComposition();
-  const browserInfo = resolveTurntableBrowser();
+  const browserInfo = resolveFixtureBrowser();
   if (!browserInfo) throw Object.assign(new Error("no installed Chrome for map initialization probe"), { classification: "missing_dependency" });
   const mime = file => ({ ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".mp4": "video/mp4", ".pmtiles": "application/octet-stream", ".glb": "model/gltf-binary" }[path.extname(file).toLowerCase()] || "application/octet-stream");
   const server = http.createServer((request, response) => {
@@ -476,7 +510,7 @@ export async function probeFixtureMapInitialization() {
 }
 
 async function collectDomEvidence(cases) {
-  const browserInfo = resolveTurntableBrowser();
+  const browserInfo = resolveFixtureBrowser();
   if (!browserInfo) throw Object.assign(new Error("no installed Chrome for DOM fixture proof"), { classification: "missing_dependency" });
   const mime = file => ({ ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".mp4": "video/mp4", ".pmtiles": "application/octet-stream", ".glb": "model/gltf-binary", ".woff2": "font/woff2" }[path.extname(file).toLowerCase()] || "application/octet-stream");
   const server = http.createServer((request, response) => {
@@ -531,27 +565,78 @@ async function collectDomEvidence(cases) {
           const trackedLabel = root?.querySelector('[data-role="tracked-label"]');
           const barLabel = root?.querySelector('[data-chart-item="0"] text.chart-value');
           const bar = root?.querySelector('[data-chart-item="0"] rect');
+          const treatmentRoot = root?.querySelector('[data-treatment]');
+          const rectInfo = node => {
+            if (!node) return null;
+            const box = node.getBoundingClientRect();
+            return { left: box.left, top: box.top, right: box.right, bottom: box.bottom, width: box.width, height: box.height };
+          };
+          const overlaps = (a, b) => Boolean(a && b && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top);
+          const transformInfo = node => {
+            if (!node) return null;
+            const style = getComputedStyle(node), matrix = new DOMMatrixReadOnly(style.transform === "none" ? undefined : style.transform);
+            return { matrix: [matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f], origin: style.transformOrigin, opacity: Number(style.opacity) };
+          };
+          const stat = root?.querySelector('.tr-stat-callout');
+          const accentBox = rectInfo(stat?.querySelector('.tr-stat-callout__accent'));
+          const mainBox = rectInfo(stat?.querySelector('[data-role="main"]'));
+          const secondaryBox = rectInfo(stat?.querySelector('[data-role="secondary"]'));
+          const mapRoot = root?.querySelector('[data-treatment^="map-"]');
+          const routePoints = JSON.parse(mapRoot?.dataset.routeScreenLine || '[]');
+          const routeLabels = [...(mapRoot?.querySelectorAll('[data-role="map-waypoint"]') || [])].map(node => ({ kind: node.dataset.kind, text: node.textContent?.trim() || "", rect: rectInfo(node) }));
+          const pointToRect = (point, box) => Math.hypot(Math.max(box.left - point[0], 0, point[0] - box.right), Math.max(box.top - point[1], 0, point[1] - box.bottom));
+          const routeLabelClearancePx = routeLabels.map(label => routePoints.length ? Math.min(...routePoints.map(point => pointToRect(point, label.rect))) : null);
+          const globeMarkers = [...(treatmentRoot?.querySelectorAll('[data-role="globe-endpoint-marker"]') || [])].map(node => ({ endpoint: node.dataset.endpoint, visible: visible(node), rect: rectInfo(node), color: getComputedStyle(node).backgroundColor }));
+          const stillBackground = treatmentRoot?.querySelector('[data-role="background"]');
+          const stillForeground = treatmentRoot?.querySelector('[data-role="foreground"]');
+          const objectRoot = root?.querySelector('.tr-object-3d');
+          const objectCallouts = [...(objectRoot?.querySelectorAll('[data-callout-index]') || [])].map(node => {
+            const line = objectRoot.querySelector(`[data-callout-line="${node.dataset.calloutIndex}"]`);
+            return { label: node.textContent?.trim() || "", visible: visible(node), fontSizePx: Number.parseFloat(getComputedStyle(node).fontSize), lineOpacity: line ? Number(getComputedStyle(line).opacity) : null };
+          });
           return {
             time, waitCount: pending.length, rejected,
             expectedText: expected.map(text => ({ text, present: Boolean(root?.textContent?.includes(text)) })),
             calloutLabels: calloutLabels.map(node => ({ visible: visible(node), text: node.textContent?.trim() || "" })),
             trackedLabel: trackedLabel ? { visible: visible(trackedLabel), text: trackedLabel.textContent?.trim() || "" } : null,
             trackedBox: root?.querySelector('.tr-tracked-annotation')?.dataset.trackedBox || null,
+            trackedSceneClass: root?.querySelector('[data-role="media-layer"]')?.classList.contains('scene') || false,
             barLabelOpacity: barLabel ? Number(getComputedStyle(barLabel).opacity) : null,
             barHeight: bar ? Number(bar.getAttribute("height")) : null,
             object3dReady: root?.querySelector('.tr-object-3d')?.dataset.object3dReady || null,
+            object3dCameraDistance: objectRoot?.dataset.object3dCameraDistance ? Number(objectRoot.dataset.object3dCameraDistance) : null,
+            objectCallouts,
+            statLayout: stat ? { accentBox, mainBox, secondaryBox, accentHitsMain: overlaps(accentBox, mainBox), accentHitsSecondary: overlaps(accentBox, secondaryBox), mainHitsSecondary: overlaps(mainBox, secondaryBox) } : null,
+            mapExtractBoundarySamples: JSON.parse(mapRoot?.dataset.extractBoundarySamples || '[]'),
+            routeLabelClearancePx,
+            routeLabels,
+            globeMarkers,
+            stillBackgroundTransform: transformInfo(stillBackground),
+            stillForegroundTransform: transformInfo(stillForeground),
           };
         }, { index: item.index, time, expected: item.qa?.expectText || [] }));
       }
       const textPresent = samples.every(sample => sample.expectedText.every(row => row.present));
       const labelVisible = item.treatmentId === "callout"
         ? samples.slice(1).every(sample => sample.calloutLabels.length > 0 && sample.calloutLabels.every(row => row.visible && row.text.includes("Named detail")))
+        : item.treatmentId === "object-3d" && item.variant === "callouts"
+          ? samples.every(sample => sample.objectCallouts.length > 0 && sample.objectCallouts.every(row => row.visible && row.lineOpacity > .05 && row.fontSizePx >= 28))
         : item.treatmentId === "tracked-annotation"
           ? samples.slice(1).every(sample => sample.trackedLabel?.visible && sample.trackedLabel.text.includes("Moving square") && sample.trackedBox)
           : true;
       const barLabelTimed = item.treatmentId !== "chart" || item.variant !== "bar" || (samples[0].barLabelOpacity <= .1 && samples[2].barLabelOpacity >= .9 && samples[2].barHeight > samples[0].barHeight);
       const ready = item.treatmentId !== "object-3d" || samples.every(sample => sample.object3dReady === "true");
-      rows.push({ treatmentId: item.treatmentId, variant: item.variant, samples, checks: { noRejectedWaits: samples.every(sample => !sample.rejected.length), textPresent, labelVisible, barLabelTimed, ready }, passed: samples.every(sample => !sample.rejected.length) && textPresent && labelVisible && barLabelTimed && ready });
+      const statNoOverlap = item.treatmentId !== "stat-callout" || !["countdown-rank", "verdict"].includes(item.variant) || samples.every(sample => sample.statLayout && !sample.statLayout.accentHitsMain && !sample.statLayout.mainHitsSecondary && (item.variant !== "countdown-rank" || !sample.statLayout.accentHitsSecondary));
+      const globeEndpointsVisible = item.treatmentId !== "globe-corridor" || samples.every(sample => sample.globeMarkers.length === 2 && sample.globeMarkers.every(row => row.visible && row.rect?.left >= 0 && row.rect?.right <= 1920 && row.rect?.top >= 0 && row.rect?.bottom <= 1080));
+      const routeLabelsClear = item.treatmentId !== "map-route" || samples.every(sample => sample.routeLabelClearancePx.length === sample.routeLabels.length && sample.routeLabelClearancePx.every(value => Number.isFinite(value) && value >= 16));
+      const trackedLayerClean = item.treatmentId !== "tracked-annotation" || samples.every(sample => sample.trackedSceneClass === false);
+      const revealDistanceShrinks = item.treatmentId !== "object-3d" || item.variant !== "reveal" || samples[2].object3dCameraDistance < samples[0].object3dCameraDistance;
+      const parallaxMatrices = samples.map(sample => {
+        const bg = sample.stillBackgroundTransform?.matrix, fg = sample.stillForegroundTransform?.matrix;
+        return bg && fg ? { scaleDelta: Math.abs(bg[0] - fg[0]), translationDeltaPx: Math.hypot(bg[4] - fg[4], bg[5] - fg[5]) } : null;
+      });
+      const parallaxSeparated = item.treatmentId !== "still-motion" || item.variant !== "parallax" || item.fixtureProvenance && parallaxMatrices.every(row => row && (row.scaleDelta >= .035 || row.translationDeltaPx >= 8));
+      rows.push({ treatmentId: item.treatmentId, variant: item.variant, samples, parallaxMatrices: item.variant === "parallax" ? parallaxMatrices : undefined, checks: { noRejectedWaits: samples.every(sample => !sample.rejected.length), textPresent, labelVisible, barLabelTimed, ready, statNoOverlap, globeEndpointsVisible, routeLabelsClear, trackedLayerClean, revealDistanceShrinks, parallaxSeparated }, passed: samples.every(sample => !sample.rejected.length) && textPresent && labelVisible && barLabelTimed && ready && statNoOverlap && globeEndpointsVisible && routeLabelsClear && trackedLayerClean && revealDistanceShrinks && parallaxSeparated });
     }
     return rows;
   } finally {
@@ -650,6 +735,65 @@ function modelFrameMetric(pixel) {
   return { modelPixels: model.count, modelBbox: box, margin, pinkPixels: pink, insideWithMargin: model.count >= 30 && margin >= .08 };
 }
 
+function sourceBorderMetric(pixel) {
+  const band = 12;
+  const border = scanPixels(pixel, (r, g, b) => g >= 170 && r <= 90 && b <= 90,
+    (x, y) => x < band || x >= pixel.width - band || y < band || y >= pixel.height - band);
+  return { edgeSourceBorderPixels: border.count, edgeSourceBorderBbox: border.bbox };
+}
+
+function trackedGhostMetric(pixel, trackedBox) {
+  const [rawX, rawY, rawWidth, rawHeight] = String(trackedBox || "").split(",").map(Number);
+  const scaleX = pixel.width / CANVAS.width, scaleY = pixel.height / CANVAS.height;
+  const [x, y, width, height] = [rawX * scaleX, rawY * scaleY, rawWidth * scaleX, rawHeight * scaleY];
+  if (![x, y, width, height].every(Number.isFinite)) return { ghostPixels: null, validTargetBox: false };
+  const margin = 8;
+  const outside = (px, py) => px < x - margin || px > x + width + margin || py < y - margin || py > y + height + margin;
+  const ghost = scanPixels(pixel, (r, g, b) => near(r, g, b, RGB.subject, 38), outside);
+  return { ghostPixels: ghost.count, ghostBbox: ghost.bbox, validTargetBox: true };
+}
+
+function rgbAt(pixel, x, y, radius = 1) {
+  const left = Math.max(0, Math.floor(x) - radius), right = Math.min(pixel.width - 1, Math.floor(x) + radius);
+  const top = Math.max(0, Math.floor(y) - radius), bottom = Math.min(pixel.height - 1, Math.floor(y) + radius);
+  const total = [0, 0, 0]; let count = 0;
+  for (let py = top; py <= bottom; py += 1) for (let px = left; px <= right; px += 1) {
+    const offset = (py * pixel.width + px) * pixel.channels;
+    total[0] += pixel.data[offset]; total[1] += pixel.data[offset + 1]; total[2] += pixel.data[offset + 2]; count += 1;
+  }
+  return total.map(value => Math.round(value / Math.max(1, count)));
+}
+
+function mapExtractSeamMetric(pixel, boundarySamples, choropleth = false) {
+  const fillColors = choropleth ? [RGB.land, RGB.route, RGB.regionHigh] : [RGB.land];
+  const scaleX = pixel.width / CANVAS.width, scaleY = pixel.height / CANVAS.height;
+  const pairs = [];
+  for (const sample of boundarySamples || []) {
+    const x = Number(sample.x) * scaleX, y = Number(sample.y) * scaleY;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || x < 8 || x >= pixel.width - 8 || y < 8 || y >= pixel.height - 8) continue;
+    const left = rgbAt(pixel, x - 2, y), right = rgbAt(pixel, x + 2, y);
+    const fillOnEitherSide = [...left, ...right].some((_, index, values) => index % 3 === 0 && fillColors.some(color => near(values[index], values[index + 1], values[index + 2], color, 38)));
+    if (!fillOnEitherSide) continue;
+    const maxChannelDiff = Math.max(...left.map((value, index) => Math.abs(value - right[index])));
+    pairs.push({ boundary: sample, left, right, maxChannelDiff, continuous: maxChannelDiff <= 30 });
+  }
+  return { pairs, sampledLandPairs: pairs.length, continuous: pairs.length > 0 && pairs.every(pair => pair.continuous) };
+}
+
+function globeMarkerPixelCount(pixel, marker) {
+  const box = marker?.rect;
+  if (!box || ![box.left, box.top, box.right, box.bottom].every(Number.isFinite)) return 0;
+  const scaleX = pixel.width / CANVAS.width, scaleY = pixel.height / CANVAS.height;
+  const left = Math.max(0, Math.floor(box.left * scaleX)), right = Math.min(pixel.width - 1, Math.ceil(box.right * scaleX));
+  const top = Math.max(0, Math.floor(box.top * scaleY)), bottom = Math.min(pixel.height - 1, Math.ceil(box.bottom * scaleY));
+  let count = 0;
+  for (let y = top; y <= bottom; y += 1) for (let x = left; x <= right; x += 1) {
+    const offset = (y * pixel.width + x) * pixel.channels;
+    if (near(pixel.data[offset], pixel.data[offset + 1], pixel.data[offset + 2], RGB.regionHigh, 48)) count += 1;
+  }
+  return count;
+}
+
 function backgroundLumaOutsideSubject(pixel) {
   const subject = scanPixels(pixel, isSubjectPixel);
   const box = subject.bbox;
@@ -715,7 +859,7 @@ async function makeContactSheets(cases, frameFiles) {
   return outputs;
 }
 
-async function analyze(cases, firstFrames, secondFrames) {
+async function analyze(cases, firstFrames, secondFrames, domEvidence) {
   const rows = [];
   for (const [index, item] of cases.entries()) {
     const a = [], b = [];
@@ -733,22 +877,37 @@ async function analyze(cases, firstFrames, secondFrames) {
     const alignments = ["callout", "tracked-annotation"].includes(item.treatmentId) ? a.map(overlayAlignment) : [];
     const modelFrames = item.treatmentId === "object-3d" ? a.map(modelFrameMetric) : [];
     const lineConnectivity = item.treatmentId === "chart" && item.variant === "line" ? connectedColorMetric(a[2], RGB.chartLine) : null;
+    const dom = domEvidence.find(row => row.treatmentId === item.treatmentId && row.variant === item.variant);
+    const sourceBorder = item.treatmentId === "callout" || item.treatmentId === "still-motion"
+      ? a.map(sourceBorderMetric) : [];
+    const mapSeams = item.treatmentId.startsWith("map-") ? a.map((frame, sample) => {
+      const boundary = dom?.samples?.[sample]?.mapExtractBoundarySamples || [];
+      const targetLatitude = item.treatmentId === "map-choropleth" ? -34.035 : -33.78;
+      return mapExtractSeamMetric(frame, boundary.filter(row => row.side === "east" && Math.abs(row.lat - targetLatitude) < .001), item.treatmentId === "map-choropleth");
+    }) : [];
+    const trackedGhosts = item.treatmentId === "tracked-annotation" ? a.map((frame, sample) => trackedGhostMetric(frame, dom?.samples?.[sample]?.trackedBox)) : [];
+    const globeMarkerPixels = item.treatmentId === "globe-corridor" ? a.map((frame, sample) => (dom?.samples?.[sample]?.globeMarkers || []).map(marker => ({ endpoint: marker.endpoint, count: globeMarkerPixelCount(frame, marker) }))) : [];
     const checks = {
       notBlank: visual.every(metric => metric.lumaVariance >= 8),
       motionPresent: motion >= .35,
       webglDrew: !webgl || visual.every(metric => metric.backgroundDistance >= 12),
       deterministic: determinism.every(value => value >= 35),
-      noEdgeReveal: !still || visual.every(metric => metric.edgeRevealFraction < .18),
+      noEdgeReveal: !still || item.variant === "parallax" || visual.every(metric => metric.edgeRevealFraction < .18),
       subjectInFrame: !still || visual.every(metric => metric.subjectPixels >= 20),
+      sourceCoverFit: sourceBorder.length === 0 || sourceBorder.every(metric => metric.edgeSourceBorderPixels === 0),
       basemapFeatures: !item.treatmentId.startsWith("map-") || mapMetrics.every(metric => metric.land >= 80 && metric.water >= 80 && metric.roads >= 8),
+      mapExtractNoSeam: !item.treatmentId.startsWith("map-") || mapSeams.every(metric => metric.continuous),
       routeGrows: item.treatmentId !== "map-route" || (routeCounts[1] >= routeCounts[0] + 18 && routeCounts[2] >= routeCounts[1] + 18),
+      trackedNoGhosts: item.treatmentId !== "tracked-annotation" || trackedGhosts.every(metric => metric.validTargetBox && metric.ghostPixels === 0),
+      globeEndpointMarkerPixels: item.treatmentId !== "globe-corridor" || globeMarkerPixels[0]?.length === 2 && globeMarkerPixels[0].every(marker => marker.count >= 35),
       choroplethFill: item.treatmentId !== "map-choropleth" || mapMetrics.every(metric => metric.regionFill >= 80),
       overlayAligned: !["callout", "tracked-annotation"].includes(item.treatmentId) || alignments.slice(1).every(metric => metric.aligned),
       objectMargin: item.treatmentId !== "object-3d" || modelFrames.every(metric => metric.insideWithMargin),
       neutralObjectGrade: item.treatmentId !== "object-3d" || modelFrames.every(metric => metric.pinkPixels < 80),
+      revealGrows: item.treatmentId !== "object-3d" || item.variant !== "reveal" || modelFrames[2].modelPixels > modelFrames[0].modelPixels * 1.05,
       lineConnected: !lineConnectivity || (lineConnectivity.largest >= 80 && lineConnectivity.spanFraction >= .45 && lineConnectivity.largestFraction >= .68),
     };
-    rows.push({ treatmentId: item.treatmentId, variant: item.variant, beatId: item.beatId, startSec: item.startSec, durationSec: item.durationSec, samples: ["10%", "50%", "90%"], metrics: { visual, motionMad: motion, determinismPsnr: determinism, mapPalette: mapMetrics, routePixels: routeCounts, overlayAlignment: alignments, modelFrames, lineConnectivity, outsideSubjectLuma: item.treatmentId === "tracked-annotation" ? a.map(backgroundLumaOutsideSubject) : [] }, checks, passed: Object.values(checks).every(Boolean) });
+    rows.push({ treatmentId: item.treatmentId, variant: item.variant, beatId: item.beatId, startSec: item.startSec, durationSec: item.durationSec, fixtureProvenance: item.fixtureProvenance || null, samples: ["10%", "50%", "90%"], metrics: { visual, motionMad: motion, determinismPsnr: determinism, sourceBorder, mapPalette: mapMetrics, mapExtractSeams: mapSeams, routePixels: routeCounts, overlayAlignment: alignments, modelFrames, trackedGhosts, globeMarkerPixels, lineConnectivity, outsideSubjectLuma: item.treatmentId === "tracked-annotation" ? a.map(backgroundLumaOutsideSubject) : [] }, checks, passed: Object.values(checks).every(Boolean) });
   }
   const ring = rows.find(row => row.treatmentId === "tracked-annotation" && row.variant === "ring");
   const spotlight = rows.find(row => row.treatmentId === "tracked-annotation" && row.variant === "spotlight");
@@ -800,15 +959,16 @@ async function runS27FixtureReviews(contactSheets) {
   return { status: rows.every(row => row.passed) ? "passed" : rows.some(row => row.errorClass === "authorization-required") ? "authorization-required" : "failed", task: "semantic-frame-review", episode: FIXTURE_RANGE_LABEL.split("-").at(-1), rows };
 }
 
-export async function buildAndRenderTreatmentFixture() {
+export async function buildAndRenderTreatmentFixture({ pixelOnly = false } = {}) {
+  resolveFixtureBrowser();
   const built = await buildTreatmentFixtureComposition();
   recordHyperframesDoctor();
   const renderA = hyperframesRender(path.join(FIXTURE_ROOT, "render-a.mp4"));
   const renderB = hyperframesRender(path.join(FIXTURE_ROOT, "render-b.mp4"));
   const firstFrames = extractFrames(path.join(ROOT, renderA.outputFile), "a", built.cases);
   const secondFrames = extractFrames(path.join(ROOT, renderB.outputFile), "b", built.cases);
-  const results = await analyze(built.cases, firstFrames, secondFrames);
   const domEvidence = await collectDomEvidence(built.cases);
+  const results = await analyze(built.cases, firstFrames, secondFrames, domEvidence);
   for (const row of results) {
     const dom = domEvidence.find(item => item.treatmentId === row.treatmentId && item.variant === row.variant);
     row.dom = dom || null;
@@ -816,18 +976,23 @@ export async function buildAndRenderTreatmentFixture() {
     row.passed = Object.values(row.checks).every(Boolean);
   }
   const contactSheets = await makeContactSheets(built.cases, firstFrames);
-  const s27 = await runS27FixtureReviews(contactSheets);
+  const s27 = pixelOnly
+    ? { status: "not-run", task: "semantic-frame-review", note: "Skipped by explicit local-only/no-network fixture run.", rows: [] }
+    : await runS27FixtureReviews(contactSheets);
   const failed = results.filter(row => !row.passed);
   const stillRows = results.filter(row => row.treatmentId === "still-motion");
   const moduleStillRows = stillRows.filter(row => row.variant !== "legacy-baseline");
   const legacyStill = stillRows.find(row => row.variant === "legacy-baseline");
-  const stillMotionModuleApproved = Boolean(legacyStill?.passed) && moduleStillRows.length === 4 && moduleStillRows.every(row => row.passed && row.checks.noEdgeReveal && row.checks.subjectInFrame);
+  const stillMotionModuleApproved = Boolean(legacyStill?.passed) && moduleStillRows.length === 4 && moduleStillRows.every(row => row.passed && row.checks.noEdgeReveal && row.checks.subjectInFrame && row.checks.sourceCoverFit && row.dom?.checks.parallaxSeparated);
   const pixelTreatmentPassed = Object.fromEntries([...new Set(results.map(row => row.treatmentId))].map(id => [id, results.filter(row => row.treatmentId === id).every(row => row.passed)]));
   const treatmentPassed = Object.fromEntries(Object.keys(pixelTreatmentPassed).map(id => [id, pixelTreatmentPassed[id] && s27.rows.find(row => row.treatmentId === id)?.passed === true]));
-  const allPassed = Object.values(treatmentPassed).every(Boolean);
+  const pixelChecksPassed = Object.values(pixelTreatmentPassed).every(Boolean);
+  const allPassed = pixelChecksPassed && s27.status === "passed" && Object.values(treatmentPassed).every(Boolean);
   const summary = {
     schemaVersion: 2,
-    status: allPassed ? "passed" : "failed",
+    status: pixelOnly ? pixelChecksPassed ? "pixel-passed-review-pending" : "failed" : allPassed ? "passed" : "failed",
+    pixelOnly,
+    pixelChecksPassed,
     generatedAt: new Date().toISOString(),
     fixtureRoot: relativeRoot(FIXTURE_ROOT),
     composition: relativeRoot(path.join(COMPOSITION_DIR, "index.html")),
@@ -840,7 +1005,7 @@ export async function buildAndRenderTreatmentFixture() {
     renders: [renderA, renderB].map(row => ({ ...row, secondsPerBeat: row.elapsedSeconds / built.cases.length })),
     peakMemoryBytes: null,
     peakMemoryNote: "HyperFrames CLI did not expose child-process peak memory telemetry.",
-    thresholds: { lumaVariance: 8, motionMad: .35, webglBackgroundDistance: 12, determinismPsnrDb: 35, stillEdgeRevealFraction: .18, stillSubjectPixels: 20, mapPalettePixels: { land: 80, water: 80, roads: 8 }, routeGrowthPixels: 18, overlayNearSubjectPixels: 12, objectMarginFraction: .08, chartLineConnectedFraction: .68 },
+    thresholds: { lumaVariance: 8, motionMad: .35, webglBackgroundDistance: 12, determinismPsnrDb: 35, stillEdgeRevealFraction: .18, stillSubjectPixels: 20, sourceBorderPixels: 0, mapExtractBoundaryMaxChannelDiff: 30, globeEndpointMarkerPixels: 35, routeLabelClearancePx: 16, objectCalloutFontSizePx: 28, objectMarginFraction: .08, chartLineConnectedFraction: .68 },
     pixelTreatmentPassed,
     treatmentPassed,
     stillMotionModuleApproved,
@@ -878,10 +1043,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       console.log(`render_treatment_fixture: MAP PROBE PASS ${JSON.stringify(probe)}`);
       process.exit(0);
     }
-    const summary = await buildAndRenderTreatmentFixture();
+    const pixelOnly = process.argv.includes("--pixel-only");
+    const summary = await buildAndRenderTreatmentFixture({ pixelOnly });
     console.log(`render_treatment_fixture: ${summary.status.toUpperCase()} (${summary.beatCount} beats, ${summary.durationSec}s, ${Object.keys(summary.contactSheets).length} contact sheets)`);
     console.log(SUMMARY_FILE);
-    if (summary.status !== "passed") process.exitCode = 1;
+    if (summary.status === "failed" || !summary.pixelChecksPassed) process.exitCode = 1;
   } catch (error) {
     console.error(`render_treatment_fixture: FAIL classification=${error.classification || "treatment_bug"}`);
     console.error(error.stack || error.message);

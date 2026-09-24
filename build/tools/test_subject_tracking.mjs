@@ -61,7 +61,8 @@ const media = { file: video, sha256: crypto.createHash("sha256").update(fs.readF
 const beat = { id: "synthetic-beat", durationSec: 2 };
 const canvas = { width: 1920, height: 1080, fps: 30 };
 const fragment = treatment.render({ params, look, media, beat, canvas });
-assert.match(fragment.html, /^<div class="tr-tracked-annotation"/);
+// Root may carry extra classes: W24-B adds `scene` so the HyperFrames timeline seeks the overlay.
+assert.match(fragment.html, /^<div class="tr-tracked-annotation(?: [^"]+)?"/);
 assert.match(fragment.html, /data-treatment="tracked-annotation"/);
 assert.match(fragment.html, /data-role="tracked-target"/);
 assert.deepEqual(fragment.qa.expectText, ["Moving square"]);

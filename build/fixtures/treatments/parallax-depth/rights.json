@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "fixtureAsset": "commons-public-domain-depth-photo.jpg",
+  "purpose": "Local still-motion parallax treatment fixture; not production media.",
+  "source": {
+    "provider": "Wikimedia Commons",
+    "candidateId": "wikimedia:116111152",
+    "title": "Resistance, resilience and courage of our defenders make it possible to save our people and our land - address by the President of Ukraine. (51941576210).jpg",
+    "filePage": "https://commons.wikimedia.org/wiki/File:Resistance,_resilience_and_courage_of_our_defenders_make_it_possible_to_save_our_people_and_our_land_-_address_by_the_President_of_Ukraine._(51941576210).jpg",
+    "localReviewedPreview": "assets/history/_review/previews/ownership_structure_shot010_stock_wikimedia_116111152.jpg"
+  },
+  "rights": {
+    "license": "public-domain",
+    "rawRights": "Public domain | Public domain | False",
+    "rightsStatus": "machine-recognized",
+    "attributionRequired": false,
+    "attribution": ""
+  },
+  "materialization": {
+    "method": "Byte-identical copy from the existing local reviewed preview; no network retrieval.",
+    "sha256": "fc55833fd81e7fd10f6c5a93f011d7554e26ca9be122dbcf4cfb5f79735fd8fa",
+    "bytes": 107675,
+    "width": 960,
+    "height": 640
+  }
+}
