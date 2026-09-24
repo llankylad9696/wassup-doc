@@ -11,7 +11,9 @@ extra=()
 [ "$net" = "1" ] && extra+=(-c sandbox_workspace_write.network_access=true)
 rm -f ".tmp/$name.done"
 echo "[lane-resume] $(date -Is) session=$sid model=$model net=$net" >> "$log"
-codex exec resume "$sid" \
+codex_bin="${LANE_CODEX_BIN:-$root/build/runtime/tools/codex-cli/node_modules/.bin/codex}"
+[ -x "$codex_bin" ] || codex_bin=codex
+"$codex_bin" exec resume "$sid" \
   -c model_providers.agent-space.name="Agent.Space" \
   -c model_providers.agent-space.base_url="https://api.agent.space/v1" \
   -c model_providers.agent-space.wire_api="responses" \

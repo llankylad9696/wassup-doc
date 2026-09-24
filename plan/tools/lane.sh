@@ -8,17 +8,22 @@
 # subscriptions"): when AGENT_SPACE_API_KEY is absent, or the Agent.Space run fails before doing any
 # work (auth / 404 / quota / reconnect exhaustion), the same order reruns on the Codex subscription
 # (ChatGPT login in ~/.codex/auth.json, default OpenAI provider). Model: $LANE_CODEX_MODEL or the same id.
-# Usage: plan/tools/lane.sh <order.md> <report.md> <log> [model=gpt-5.6-luna] [net=0|1]
+# Usage: plan/tools/lane.sh <order.md> <report.md> <log> [model=gpt-6-luna] [net=0|1]
 set -u
-order="$1"; report="$2"; log="$3"; model="${4:-gpt-5.6-luna}"; net="${5:-0}"
+order="$1"; report="$2"; log="$3"; model="${4:-gpt-6-luna}"; net="${5:-0}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 extra=()
 [ "$net" = "1" ] && extra+=(-c sandbox_workspace_write.network_access=true)
+# Codex CLI: the repo-pinned install (build/runtime/tools/codex-cli, gitignored; set up by
+# plan/tools/setup_codex_cli.sh) — 0.156+ is required for gpt-6-* models on the ChatGPT login;
+# the global npm codex (0.147) is only a fallback. Override with LANE_CODEX_BIN.
+codex_bin="${LANE_CODEX_BIN:-$root/build/runtime/tools/codex-cli/node_modules/.bin/codex}"
+[ -x "$codex_bin" ] || codex_bin=codex
 common=(-s workspace-write -c approval_policy="never" -c model_reasoning_effort="xhigh"
   -c features.apps=false -c features.browser_use=false -c features.computer_use=false)
 
 run_agent_space() {
-  codex exec -C "$root" \
+  "$codex_bin" exec -C "$root" \
     -c model_providers.agent-space.name="Agent.Space" \
     -c model_providers.agent-space.base_url="https://api.agent.space/v1" \
     -c model_providers.agent-space.wire_api="responses" \
@@ -27,7 +32,7 @@ run_agent_space() {
     -o "$report" - < "$order" >> "$log" 2>&1
 }
 run_codex_subscription() {
-  codex exec -C "$root" -m "${LANE_CODEX_MODEL:-$model}" "${common[@]}" "${extra[@]}" \
+  "$codex_bin" exec -C "$root" -m "${LANE_CODEX_MODEL:-$model}" "${common[@]}" "${extra[@]}" \
     -o "$report" - < "$order" >> "$log" 2>&1
 }
 # Agent.Space failed before any work happened (no command ran) with a route-level error.
