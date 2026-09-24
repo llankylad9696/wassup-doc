@@ -3,29 +3,28 @@
     "id": "build-workforce",
     "afterParagraphEndsWith": "The difference is visible in the changing crews, shifts, and trades.",
     "beforeParagraphStartsWith": "Reclamation counts ninety six on site industrial deaths",
-    "spokenText": "The contract put a price on the main build, but it could not describe a workday. Congress had authorized appropriations up to one hundred sixty five million dollars for the act's purposes. Reclamation's average crew numbered three thousand five hundred. They did not all do the same job. High scalers hung from ropes and stripped loose rock along the canyon wall. Tunnel crews cut the river's temporary path through both canyon walls. Workers placed concrete in blocks and threaded cooling pipe into the rising dam. The work moved from cliff to tunnel to wall. Inside the tunnels, summer heat reached one hundred forty degrees Fahrenheit. Reclamation locates the first concrete bucket on the Arizona side of the cooling slot. It went into the third block from the upstream face. That spot depended on work scattered all around it. The wall would stand in one place. Building it required people to move through a dangerous landscape.",
+    "spokenText": "A contract can price a dam. It cannot describe the workday that builds one. Congress authorized up to one hundred sixty five million dollars for the whole project, far more than the contractor's bid for the main structure. On an average day, about three thousand five hundred men were on the job. Few of them did the same work for long. Crews moved from stripping cliffs, to cutting tunnels, to placing and cooling concrete, as the canyon changed around them. Even the first bucket had a precise address: the third block from the upstream face, on the Arizona side. From there, the wall rose block by block, each one waiting its turn for concrete and for cold water. The structure would stand still for nearly a century. Everything that made it was in motion.",
     "annotatedText": "The contract put a price on the main build, but it could not describe a workday. [C11] Congress had authorized appropriations up to one hundred sixty five million dollars for the act's purposes. [C12] Reclamation's average crew numbered three thousand five hundred. [C06] They did not all do the same job. High scalers hung from ropes and stripped loose rock along the canyon wall. [C44] Tunnel crews cut the river's temporary path through both canyon walls. [C04] Workers placed concrete in blocks and threaded cooling pipe into the rising dam. [C03][C05] The work moved from cliff to tunnel to wall. [C03][C04][C44] Inside the tunnels, summer heat reached one hundred forty degrees Fahrenheit. [C42] Reclamation locates the first concrete bucket on the Arizona side of the cooling slot. [C45] It went into the third block from the upstream face. [C45] That spot depended on work scattered all around it. [C04][C44][C45] The wall would stand in one place. Building it required people to move through a dangerous landscape.",
-    "words": 155,
+    "words": 134,
     "claims": [
-      "C11",
       "C12",
+      "C11",
       "C06",
-      "C44",
       "C04",
-      "C03",
       "C05",
-      "C42",
-      "C45"
+      "C45",
+      "C03"
     ],
-    "visualIntent": "Contract and authorization figures give way to ropes, tunnels, cooling pipe, and the first block's exact position."
+    "visualIntent": "Contract and authorization figures give way to ropes, tunnels, cooling pipe, and the first block's exact position.",
+    "directorRevised": "2026-09-25 Opus: rewritten to remove repetition of section-two content (high scalers, tunnel heat, first bucket side)"
   },
   {
     "id": "lake-system-pressure",
     "afterParagraphEndsWith": "has a physical threshold, but its consequences travel along an electrical network.",
     "beforeParagraphStartsWith": "Long before the last concrete bucket, seven states",
-    "spokenText": "Lake Mead holds more than one kind of obligation. Reclamation's capacity sheet separates total storage from active storage. At its listed full elevation, the reservoir holds more than thirty million acre feet. The amount classed as active is smaller, bounded below by the lower power pool. The reservoir has a physical capacity. The claims upon its water are written elsewhere. At Hoover, falling water means less power from its turbines. For Southern Nevada, Lake Mead is also the main source of Colorado River water. That river supplies about ninety percent of the area's water. The drinking water intakes and Hoover's power intakes are different structures. A falling surface can strain each system in a different way. Power customers span Arizona, Southern California, and Southern Nevada. Water claims stretch beyond the electrical grid. One shrinking reservoir sits behind all of those arrangements.",
+    "spokenText": "Lake Mead holds more than one kind of obligation. Reclamation's capacity sheet separates total storage from active storage. At its listed full elevation, the reservoir holds more than thirty million acre feet. The amount classed as active is smaller, bounded below by the lower power pool. The reservoir has a physical capacity. The claims upon its water are written elsewhere. At Hoover, falling water means less power from its turbines. For Southern Nevada, Lake Mead is also the main source of Colorado River water. That river supplies about ninety percent of the area's water. The drinking water intakes and Hoover's power intakes are different structures. A falling surface can strain each system in a different way. Water claims stretch beyond the electrical grid. One shrinking reservoir sits behind all of those arrangements.",
     "annotatedText": "Lake Mead holds more than one kind of obligation. [C14][C21][C50] Reclamation's capacity sheet separates total storage from active storage. [C15] At its listed full elevation, the reservoir holds more than thirty million acre feet. [C15] The amount classed as active is smaller, bounded below by the lower power pool. [C15][C19] The reservoir has a physical capacity. [C15] The claims upon its water are written elsewhere. [C21][C22] At Hoover, falling water means less power from its turbines. [C14][C19] For Southern Nevada, Lake Mead is also the main source of Colorado River water. [C50] That river supplies about ninety percent of the area's water. [C50] The drinking water intakes and Hoover's power intakes are different structures. [C49][C50] A falling surface can strain each system in a different way. [C14][C19][C50] Power customers span Arizona, Southern California, and Southern Nevada. [C54] Water claims stretch beyond the electrical grid. [C21][C22][C24] One shrinking reservoir sits behind all of those arrangements. [C15][C18][C21]",
-    "words": 141,
+    "words": 132,
     "claims": [
       "C14",
       "C21",
@@ -38,6 +37,7 @@
       "C24",
       "C18"
     ],
-    "visualIntent": "Reservoir capacity ruler branches into distinct turbine, drinking water, power customer, and basin use paths."
+    "visualIntent": "Reservoir capacity ruler branches into distinct turbine, drinking water, power customer, and basin use paths.",
+    "directorRevised": "2026-09-25 Opus: removed repeated power-customer sentence"
   }
 ]
