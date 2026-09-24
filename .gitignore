@@ -101,3 +101,4 @@ plan/orders/W04/
 
 # Deterministic per-look 3D LUTs, regenerated on demand by build/tools/lib/look_grade.mjs.
 build/config/look_luts/*.cube
+build/tools/lib/__pycache__/

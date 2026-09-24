@@ -13,7 +13,17 @@ export function ytDlpSpec(root,{platform=process.platform,arch=process.arch}={})
   const artifact=lock.ytDlp.artifacts?.[`${platform}-${arch}`];
   if(!artifact?.file||!/^[a-f0-9]{64}$/.test(artifact.sha256||""))throw new Error(`yt-dlp has no pinned artifact for ${platform}-${arch}`);
   const executable=path.join(root,"build","runtime","bin",platform==="win32"?"yt-dlp.exe":"yt-dlp");
-  return {...artifact,version:lock.ytDlp.version,url:`${lock.ytDlp.releaseBaseUrl}/${artifact.file}`,downloadTimeoutMs:Number(lock.ytDlp.downloadTimeoutMs),maxBytes:Number(lock.ytDlp.maxBytes),executable};
+  const spec={...artifact,version:lock.ytDlp.version,url:`${lock.ytDlp.releaseBaseUrl}/${artifact.file}`,downloadTimeoutMs:Number(lock.ytDlp.downloadTimeoutMs),maxBytes:Number(lock.ytDlp.maxBytes),executable};
+  if(platform==="win32"&&arch==="x64"){
+    try{
+      const override=JSON.parse(fs.readFileSync(path.join(root,"build","runtime","yt-dlp-active.json"),"utf8"));
+      const expectedUrl="https://github.com/yt-dlp/yt-dlp/releases/download/"+override.version+"/yt-dlp.exe";
+      if(override.schemaVersion===1&&/^\d{4}\.\d{2}\.\d{2}$/.test(override.version||"")&&/^[a-f0-9]{64}$/.test(override.sha256||"")&&override.file==="yt-dlp.exe"&&override.url===expectedUrl){
+        spec.version=override.version;spec.sha256=override.sha256;spec.url=override.url;spec.activeRelease=true;
+      }
+    }catch{}
+  }
+  return spec;
 }
 
 export function inspectYtDlp(root,options={}){
@@ -54,4 +64,116 @@ export async function ensureYtDlp(root,{fetchImpl=globalThis.fetch,...options}={
   const after=inspectYtDlp(root,options);
   if(!after.ok)throw new Error(`yt-dlp bootstrap produced an unusable tool: ${after.reason}`);
   return {...after,provisioned:true};
+}
+
+const YTDLP_RELEASE_API="https://api.github.com/repos/yt-dlp/yt-dlp/releases";
+const YTDLP_RELEASE_ROOT="https://github.com/yt-dlp/yt-dlp/releases/download/";
+const YTDLP_MAX_EXE_BYTES=80*1024*1024;
+const YTDLP_SMOKE_URL="https://www.youtube.com/watch?v=aqz-KE-bpKQ";
+
+function officialReleaseAsset(release,name){
+  const asset=(release.assets||[]).find(row=>row.name===name);
+  const expected=YTDLP_RELEASE_ROOT+release.tag_name+"/"+name;
+  if(!asset||asset.browser_download_url!==expected)throw new Error("official yt-dlp release is missing expected asset: "+name);
+  return {...asset,url:expected};
+}
+
+async function fetchText(fetchImpl,url,headers={}){
+  const response=await fetchImpl(url,{headers:{accept:"application/vnd.github+json",...headers},redirect:"follow"});
+  if(!response.ok)throw new Error("official yt-dlp metadata returned HTTP "+response.status);
+  return response.text();
+}
+
+export function parseYtDlpSha256Sums(text){
+  const checksums=new Map();
+  for(const line of String(text||"").split(/\r?\n/)){
+    const match=line.trim().match(/^([a-f0-9]{64})\s+\*?(.+?)\s*$/i);
+    if(match)checksums.set(match[2],match[1].toLowerCase());
+  }
+  return checksums;
+}
+
+export async function resolveLatestYtDlpRelease({fetchImpl=globalThis.fetch,version=null}={}){
+  if(typeof fetchImpl!=="function")throw new Error("yt-dlp updater requires fetch");
+  const endpoint=version?YTDLP_RELEASE_API+"/tags/"+encodeURIComponent(version):YTDLP_RELEASE_API+"/latest";
+  const doc=JSON.parse(await fetchText(fetchImpl,endpoint));
+  const tag=String(doc.tag_name||"");
+  if(!/^\d{4}\.\d{2}\.\d{2}$/.test(tag)||doc.draft===true||doc.prerelease===true)throw new Error("official yt-dlp release response is not a stable dated release");
+  if(version&&tag!==version)throw new Error("requested yt-dlp release "+version+", received "+tag);
+  const executable=officialReleaseAsset(doc,"yt-dlp.exe");
+  const sums=officialReleaseAsset(doc,"SHA2-256SUMS");
+  const checksumText=await fetchText(fetchImpl,sums.url);
+  const checksum=parseYtDlpSha256Sums(checksumText).get("yt-dlp.exe");
+  if(!/^[a-f0-9]{64}$/.test(checksum||""))throw new Error("published SHA2-256SUMS has no checksum for yt-dlp.exe ("+tag+")");
+  return {version:tag,releaseUrl:doc.html_url,executable:{...executable,sha256:checksum},checksums:sums};
+}
+
+async function downloadBounded(fetchImpl,url,file,maxBytes){
+  const response=await fetchImpl(url,{redirect:"follow"});
+  if(!response.ok||!response.body)throw new Error("official yt-dlp download returned HTTP "+response.status);
+  const declared=Number(response.headers?.get?.("content-length")||0);
+  if(declared>maxBytes)throw new Error("official yt-dlp asset exceeds "+maxBytes+" bytes");
+  let bytes=0;
+  const bound=new Transform({transform(chunk,_encoding,callback){bytes+=chunk.length;if(bytes>maxBytes)callback(new Error("official yt-dlp asset exceeds "+maxBytes+" bytes"));else callback(null,chunk);}});
+  await pipeline(Readable.fromWeb(response.body),bound,fs.createWriteStream(file,{flags:"wx"}));
+  return bytes;
+}
+
+export function runYtDlpSmoke(binary,{version,smokeUrl=YTDLP_SMOKE_URL,spawn=spawnSync}={}){
+  const versionResult=spawn(binary,["--ignore-config","--version"],{shell:false,windowsHide:true,encoding:"utf8",timeout:30000});
+  const actual=String(versionResult.stdout||"").trim();
+  if(versionResult.status!==0||actual!==version)return {ok:false,stage:"version",expected:version,actual,error:String(versionResult.stderr||versionResult.error?.message||"version mismatch")};
+  const metadataResult=spawn(binary,["--ignore-config","--no-warnings","--skip-download","--dump-single-json","--no-playlist",smokeUrl],{shell:false,windowsHide:true,encoding:"utf8",timeout:90000,maxBuffer:16*1024*1024});
+  if(metadataResult.status!==0)return {ok:false,stage:"metadata",error:String(metadataResult.stderr||metadataResult.error?.message||"metadata extraction failed")};
+  try{
+    const metadata=JSON.parse(String(metadataResult.stdout||""));
+    if(!metadata.id||!metadata.webpage_url)return {ok:false,stage:"metadata",error:"metadata extraction omitted video identity"};
+    return {ok:true,stage:"complete",version:actual,metadata:{id:metadata.id,title:metadata.title||null,webpageUrl:metadata.webpage_url}};
+  }catch(error){return {ok:false,stage:"metadata",error:"metadata extraction returned invalid JSON: "+error.message};}
+}
+
+function writeActiveRelease(root,release){
+  const file=path.join(root,"build","runtime","yt-dlp-active.json");
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  const temporary=file+"."+process.pid+".tmp";
+  fs.writeFileSync(temporary,JSON.stringify({schemaVersion:1,version:release.version,sha256:release.executable.sha256,url:release.executable.url,file:"yt-dlp.exe",releaseUrl:release.releaseUrl,updatedAt:new Date().toISOString()},null,2)+"\n");
+  fs.renameSync(temporary,file);
+}
+
+export async function updateYtDlp(root,{
+  fetchImpl=globalThis.fetch,version=null,dryRun=false,smokeUrl=YTDLP_SMOKE_URL,runner=spawnSync,
+  smokeImpl=runYtDlpSmoke,platform=process.platform,arch=process.arch,
+}={}){
+  if(platform!=="win32"||arch!=="x64")throw new Error("official update route currently supports only Windows x64");
+  const release=await resolveLatestYtDlpRelease({fetchImpl,version});
+  const binDirectory=path.join(root,"build","runtime","bin");
+  const executable=path.join(binDirectory,"yt-dlp.exe");
+  const temporary=path.join(binDirectory,"yt-dlp.exe."+process.pid+"."+crypto.randomBytes(5).toString("hex")+".tmp");
+  const previous=executable+".previous";
+  fs.mkdirSync(binDirectory,{recursive:true});
+  try{
+    const bytes=await downloadBounded(fetchImpl,release.executable.url,temporary,Math.min(YTDLP_MAX_EXE_BYTES,Number(release.executable.size||YTDLP_MAX_EXE_BYTES)));
+    const actual=sha256File(temporary);
+    if(actual!==release.executable.sha256)throw new Error("yt-dlp checksum mismatch ("+actual+" != published "+release.executable.sha256+")");
+    const smoke=smokeImpl(temporary,{version:release.version,smokeUrl,spawn:runner});
+    if(!smoke.ok)throw new Error("yt-dlp update smoke failed at "+smoke.stage+": "+(smoke.error||"unknown"));
+    if(dryRun)return {ok:true,dryRun:true,version:release.version,sha256:actual,bytes,releaseUrl:release.releaseUrl,assetUrl:release.executable.url,checksumSource:release.checksums.url,smoke,installed:false};
+
+    const existed=fs.existsSync(executable);
+    if(existed){
+      fs.rmSync(previous,{force:true});
+      fs.copyFileSync(executable,previous,fs.constants.COPYFILE_EXCL);
+    }
+    try{
+      fs.renameSync(temporary,executable);
+      const installedSmoke=smokeImpl(executable,{version:release.version,smokeUrl,spawn:runner});
+      if(!installedSmoke.ok)throw new Error("installed yt-dlp failed smoke at "+installedSmoke.stage+": "+(installedSmoke.error||"unknown"));
+      writeActiveRelease(root,release);
+      return {ok:true,dryRun:false,version:release.version,sha256:actual,bytes,releaseUrl:release.releaseUrl,assetUrl:release.executable.url,checksumSource:release.checksums.url,smoke:installedSmoke,installed:true,previous:existed?previous:null};
+    }catch(error){
+      if(existed&&fs.existsSync(previous))fs.copyFileSync(previous,executable);
+      else fs.rmSync(executable,{force:true});
+      throw error;
+    }
+  }finally{fs.rmSync(temporary,{force:true});}
 }

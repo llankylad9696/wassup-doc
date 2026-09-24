@@ -47,11 +47,19 @@ def detect(path):
     count = 0 if faces is None else len(faces)
     frameArea = float(width * height) or 1.0
     maxAreaFraction = 0.0
+    boxes = []
     if faces is not None:
         for face in faces:
-            faceArea = float(face[2]) * float(face[3])
+            x, y, faceWidth, faceHeight = [float(value) for value in face[:4]]
+            faceArea = faceWidth * faceHeight
             maxAreaFraction = max(maxAreaFraction, faceArea / frameArea)
-    return {"file": path, "faceCount": int(count), "hasFace": count > 0, "maxFaceAreaFraction": round(maxAreaFraction, 4)}
+            boxes.append({
+                "x": round(x, 2), "y": round(y, 2), "width": round(faceWidth, 2), "height": round(faceHeight, 2),
+                "areaFraction": round(faceArea / frameArea, 4),
+                "centerXFraction": round((x + faceWidth / 2) / width, 4),
+                "centerYFraction": round((y + faceHeight / 2) / height, 4),
+            })
+    return {"file": path, "frameWidth": int(width), "frameHeight": int(height), "faceCount": int(count), "hasFace": count > 0, "maxFaceAreaFraction": round(maxAreaFraction, 4), "faceBoxes": boxes}
 
 
 def main():

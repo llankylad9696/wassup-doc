@@ -66,6 +66,55 @@ export function anyHasFace(imagePaths) {
   return false;
 }
 
+const DEFAULT_PRESENTER_SIGNALS = ["reaction", "reacts", "vlog", "reviewer", "my review", "unboxing", "daily vlog", "creator"];
+
+export function assessPresenterRisk({ faceFrames = [], title = "", channel = "", purpose = "b-roll", facePolicy = {} } = {}) {
+  const signals = (facePolicy.presenterHeuristic?.titleChannelSignals || DEFAULT_PRESENTER_SIGNALS)
+    .map(value => String(value).toLowerCase());
+  const sourceText = (String(title) + " " + String(channel)).toLowerCase();
+  const titleChannelSignal = signals.some(signal => signal && sourceText.includes(signal));
+  const minimumArea = Number(facePolicy.presenterHeuristic?.minimumFaceAreaFraction || facePolicy.maxFaceAreaFraction || policyMaxFaceAreaFraction());
+  const minimumSamples = Math.max(2, Number(facePolicy.presenterHeuristic?.minimumFrameSamples || 3));
+  const persistentFraction = Number(facePolicy.presenterHeuristic?.persistentCenteredFraction || 0.6);
+  const allRows = Array.isArray(faceFrames) ? faceFrames.filter(Boolean) : [];
+  const unusable = allRows.some(row => row.error || typeof row.hasFace !== "boolean");
+  const rows = allRows.filter(row => !row.error && typeof row.hasFace === "boolean");
+  if (!rows.length || unusable) {
+    return {
+      presenterStyle: false,
+      rejected: true,
+      reason: "presenter-screen-unavailable",
+      allowFacePurpose: false,
+      titleChannelSignal,
+      persistentCentered: false,
+      samples: rows.length,
+      maximumFaceAreaFraction: Math.max(0, ...rows.map(row => Number(row.maxFaceAreaFraction || 0))),
+    };
+  }
+  const centered = rows.filter(row => (row.faceBoxes || []).some(face =>
+    Number(face.areaFraction || 0) >= minimumArea &&
+    Math.abs(Number(face.centerXFraction || 0.5) - 0.5) <= 0.18 &&
+    Math.abs(Number(face.centerYFraction || 0.5) - 0.5) <= 0.22));
+  const persistentCentered = rows.length >= minimumSamples && centered.length / rows.length >= persistentFraction;
+  const largeCenteredThumbnail = rows.length === 1 && centered.length === 1;
+  const hasFace = rows.some(row => row.hasFace || Number(row.maxFaceAreaFraction || 0) > 0);
+  const presenterStyle = hasFace && (persistentCentered || (titleChannelSignal && largeCenteredThumbnail));
+  const allowFacePurpose = (facePolicy.allowFacesForPurposes || []).map(value => String(value).toLowerCase()).includes(String(purpose).toLowerCase());
+  const largeFace = rows.some(row => Number(row.maxFaceAreaFraction || 0) >= minimumArea);
+  const thresholdReject = !allowFacePurpose && largeFace && (persistentCentered || (titleChannelSignal && largeCenteredThumbnail));
+  return {
+    presenterStyle,
+    rejected: presenterStyle || thresholdReject,
+    reason: presenterStyle ? (persistentCentered ? "persistent-centered-presenter" : "title-channel-presenter-signal-with-large-centered-face") :
+      thresholdReject ? "face-area-over-channel-limit" : allowFacePurpose ? "speaker-face-allowed-for-purpose" : "no-presenter-risk-detected",
+    allowFacePurpose,
+    titleChannelSignal,
+    persistentCentered,
+    samples: rows.length,
+    maximumFaceAreaFraction: Math.max(0, ...rows.map(row => Number(row.maxFaceAreaFraction || 0))),
+  };
+}
+
 /**
  * The youtube-transformative rule is NOT "reject any face" -- it's "reject a presenter/
  * reviewer framed close to camera" (see build/config/youtube_transformative_policy.json

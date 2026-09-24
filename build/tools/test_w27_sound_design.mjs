@@ -42,7 +42,7 @@ const sfx = autoPlaceSfx({
   beats: [
     { id: "map", startSec: 0, durationSec: 4, treatmentId: "map-route", subject: "deep sea sonar" },
     { id: "doc", startSec: 4, durationSec: 4, treatmentId: "document", subject: "court filing" },
-    { id: "retail", startSec: 8, durationSec: 4, treatmentId: "stat-callout", subject: "retail register" },
+    { id: "retail", startSec: 8, durationSec: 4, treatmentId: "callout", subject: "retail register" },
   ],
   transcript: { segments: [{ words: [{ start: 0.2, end: 0.6 }, { start: 4.2, end: 4.6 }, { start: 8.2, end: 8.6 }] }] },
   library: { cues: [], review: { reviewedCueNames: [] } },

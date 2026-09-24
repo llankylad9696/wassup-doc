@@ -6,13 +6,15 @@ import {spawn, spawnSync} from "node:child_process";
 import {asUrl, requestJson, download, withRequestPolicy} from "./http.mjs";
 import {credential} from "./env.mjs";
 import {normalizeLicense} from "./review.mjs";
-import {checkFaces} from "./face_check.mjs";
+import {assessPresenterRisk,checkFaces} from "./face_check.mjs";
 import {assertFixtureEpisode, FIXTURE_PROVIDER_ID} from "./fixture_episode.mjs";
 import {normalizeToken, DEFAULT_LANGUAGE} from "./lexical_normalization.mjs";
 import {dispatchSourceQuery, sourceQueryDescriptor} from "./source_query_contract.mjs";
 import {resolveDomainStrategy} from "./domain_strategy.mjs";
 import {searchNASA3D, searchPolyHaven, mapSmithsonianModel3d} from "./model3d_adapters.mjs";
 import {archivalProviderAdapters} from "./providers/archival_sources.mjs";
+import {buildSotSearchQuery} from "./transcript_match.mjs";
+import {resolveYoutubeChannelPolicy} from "./sot_plan.mjs";
 
 const stripHtml = value => String(value || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const first = value => Array.isArray(value) ? value[0] : value;
@@ -74,9 +76,9 @@ function providerConfigFingerprint(providerId) {
 // default" -- it used to hardcode a second copy instead, so tightening the policy would have left
 // the adapter searching at the old ceiling. Read the policy, and fail rather than guess a default.
 function youtubeMaxSourceDurationSec() {
-  const policy = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build", "config", "youtube_transformative_policy.json"), "utf8"));
+  const policy = resolveYoutubeChannelPolicy({ root: process.cwd() });
   const value = Number(policy?.maximumSourceDurationSec);
-  if (!Number.isFinite(value) || value <= 0) throw new Error("youtube_transformative_policy.json maximumSourceDurationSec is missing or invalid -- the YouTube source-duration ceiling cannot be resolved");
+  if (!Number.isFinite(value) || value <= 0) throw new Error("YouTube channel policy maximumSourceDurationSec is missing or invalid");
   return value;
 }
 
@@ -770,7 +772,7 @@ function resolveYtDlp() {
 function ytDlpJson(args, {timeoutMs = 90_000} = {}) {
   const {cmd, pre} = resolveYtDlp();
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, [...pre, ...args, "--no-warnings"], {shell:false, windowsHide:true, stdio:["ignore", "pipe", "pipe"]});
+    const child = spawn(cmd, [...pre, "--ignore-config", "--sleep-requests", "1", "--retries", "0", "--extractor-retries", "0", ...args, "--no-warnings"], {shell:false, windowsHide:true, stdio:["ignore", "pipe", "pipe"]});
     let stdout = "", stderr = "", settled = false;
     const finish = (error, value) => {
       if (settled) return;
@@ -787,7 +789,11 @@ function ytDlpJson(args, {timeoutMs = 90_000} = {}) {
     child.stderr.on("data", chunk => { try { stderr = append(stderr, chunk); } catch (error) { child.kill(); finish(error); } });
     child.on("error", error => finish(error));
     child.on("close", status => {
-      if (status !== 0) return finish(new Error(`yt-dlp failed (status=${status}): ${stderr || "unknown error"}`));
+      if (status !== 0) {
+        const error = new Error(`yt-dlp failed (status=${status}): ${stderr || "unknown error"}`);
+        if (/sign in to confirm|not a bot|http error 429|too many requests|\b429\b/i.test(stderr)) error.code = "YOUTUBE_COOLDOWN";
+        return finish(error);
+      }
       try { finish(null, stdout.trim().split("\n").filter(Boolean).map(line => JSON.parse(line))); }
       catch (error) { finish(error); }
     });
@@ -802,12 +808,23 @@ async function youtube(query, {limit, mediaType, env, item}) {
   if (mediaType !== "video") return providerResult([],{totalAvailable:0,responseShape:"provider route supports video only"});
   const queryDeadlineAt = Date.now() + 90_000;
   const remainingMs = () => Math.max(1_000, queryDeadlineAt - Date.now());
+  const policy = resolveYoutubeChannelPolicy({
+    root: process.cwd(),
+    strategyId: item?.domainStrategyId || item?.domain_strategy || item?.strategyId || null,
+  });
+  const sot = item?.sot && typeof item.sot === "object" ? item.sot : item;
+  const hasSotIntent = Boolean(sot?.quoteText && (sot?.speakerRole || sot?.purpose || item?.kind === "sot"));
+  const searchQuery = item?.sotSearchQuery || (hasSotIntent ? buildSotSearchQuery({
+    quoteText: sot.quoteText, speaker: sot.speakerName || sot.speakerRole, event: sot.event || sot.sourceEvent, sourceHint: sot.sourceHint,
+  }) : query);
+  const purpose = hasSotIntent ? "sot" : String(item?.purpose || item?.mediaPurpose || "b-roll").toLowerCase();
   // Default tightened 300s -> 180s (2026-07-29, user-directed): matches the user's own demonstrated
   // manual workflow (search "<subject> review", filter to under 3 minutes, then hand-pick usable
   // segments) -- per-item youtubeMaxDurationSec can still widen this for a beat that genuinely needs
   // a longer source (e.g. splicing multiple segments out of one longer ad/review), it is not a
   // universal hard 180s wall, just the honest default.
-  const maxDurationSec = Number(item?.youtubeMaxDurationSec || youtubeMaxSourceDurationSec());
+  const requestedDuration = Number(item?.youtubeMaxDurationSec || policy.maximumSourceDurationSec);
+  const maxDurationSec = Math.min(requestedDuration, Number(policy.maximumSourceDurationSec));
   // The discovery stage needs enough fully described options for comparative review, not every
   // result a broad search can expose. The old limit*3 expression asked
   // yt-dlp for 120 results when a gap-expanded itemLimit was 40, then discarded at least 108 of
@@ -815,7 +832,7 @@ async function youtube(query, {limit, mediaType, env, item}) {
   // over-fetch only enough to survive duration/face preference loss.
   const detailCapacity = Math.min(Math.max(limit * 2, 2), 4);
   const searchCount = 15;
-  const flat = await ytDlpJson([`ytsearch${searchCount}:${query}`, "--dump-json", "--flat-playlist"], {timeoutMs:remainingMs()});
+  const flat = await ytDlpJson([`ytsearch${searchCount}:${searchQuery}`, "--dump-json", "--flat-playlist"], {timeoutMs:remainingMs()});
   // FIX (2026-07-29, user-directed reversal): do NOT filter by URL /shorts/ or a duration floor --
   // a short-but-genuinely-landscape upload is a valid source and this would have discarded it on a
   // wrong proxy. The real disqualifier the user wants is ASPECT RATIO (no vertical), not duration or
@@ -843,14 +860,20 @@ async function youtube(query, {limit, mediaType, env, item}) {
       try { await download(thumbUrl, dest, {maxBytes:8_000_000}); thumbPaths.set(row.id, dest); } catch { /* skip unreachable thumbnail */ }
     }));
     const faceResults = thumbPaths.size ? checkFaces([...thumbPaths.values()]) : new Map();
-    // A presenter-style close framing (a YouTuber/reviewer talking to camera) on the THUMBNAIL is a
-    // preference signal, not any incidental face -- a person in a commercial/ad/article is fine
-    // either way. See youtube_transformative_policy.json faceCheck.maxFaceAreaFraction.
+    // Candidate filtering allows expected SOT speakers, but requires an evaluable thumbnail. The
+    // selected clip still needs purpose-aware sampled-frame review after exact segment selection.
     const hasThumbnailFace = (row) => {
       const thumbPath = thumbPaths.get(row.id);
-      if (!thumbPath) return false; // no thumbnail to check -- treat as face-free for ranking purposes
+      if (!thumbPath) return purpose === "sot"; // an unreviewable thumbnail cannot be treated as a screened SOT source
       const result = faceResults.get(thumbPath);
-      return (result?.maxFaceAreaFraction || 0) > 0.10;
+      const metadata = durationEligible.find(candidate => candidate.id === row.id) || {};
+      return assessPresenterRisk({
+        faceFrames: result ? [result] : [],
+        title: row.title || metadata.title || "",
+        channel: row.channel || metadata.channel || "",
+        purpose,
+        facePolicy: policy.faceCheck,
+      }).rejected;
     };
     const faceFreeRows = durationEligible.filter(row => !hasThumbnailFace(row));
     const faceThumbnailRows = durationEligible.filter(row => hasThumbnailFace(row));
@@ -866,6 +889,8 @@ async function youtube(query, {limit, mediaType, env, item}) {
     const detailed = detailUrls.length
       ? await ytDlpJson(["--dump-json", "--skip-download", "--ignore-errors", ...detailUrls], {timeoutMs:remainingMs()})
       : [];
+    const presenterRejected = detailed.filter(video => hasThumbnailFace(video));
+    const presenterSafe = detailed.filter(video => !hasThumbnailFace(video));
 
     // Preference ranking only (not a hard filter, none of these disqualify a candidate on their
     // own). Order (2026-07-29, user-directed, channel-size re-ranked up from last): (1) landscape/
@@ -881,7 +906,7 @@ async function youtube(query, {limit, mediaType, env, item}) {
     const ONE_YEAR_AGO = Number(new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0,10).replace(/-/g,""));
     const isRecent = (video) => Number(video.upload_date || 0) > ONE_YEAR_AGO;
     const isVertical = (video) => Number(video.height || 0) > Number(video.width || 0);
-    detailed.sort((a,b) =>
+    presenterSafe.sort((a,b) =>
       (Number(isVertical(a)) - Number(isVertical(b))) ||
       (Number(a.channel_follower_count || 0) - Number(b.channel_follower_count || 0)) ||
       (Number(hasThumbnailFace({id:a.id})) - Number(hasThumbnailFace({id:b.id}))) ||
@@ -890,7 +915,7 @@ async function youtube(query, {limit, mediaType, env, item}) {
       (Number(a.duration || 99999999) - Number(b.duration || 99999999))
     );
 
-    const candidates = detailed.slice(0, limit).map(video => candidate("youtube", query, {
+    const candidates = presenterSafe.slice(0, limit).map(video => candidate("youtube", searchQuery, {
       providerId: video.id,
       title: video.title,
       description: video.description || video.title,
@@ -907,9 +932,17 @@ async function youtube(query, {limit, mediaType, env, item}) {
       rawRights: "Transformative commentary use over a short YouTube excerpt; own script/edit/analysis layered over the source, credited on-screen throughout.",
       license: "transformative-commentary-use",
       rightsStatus: "review-required",
+      youtubePolicyStrategy: policy.strategyId,
+      maximumExcerptSeconds: Number(policy.maximumClipSeconds),
+      maximumEpisodeRuntimeShare: Number(policy.maximumEpisodeRuntimeShare),
+      sourceAudioDefault: hasSotIntent ? "original-audio-for-isolation" : policy.sourceAudioDefault,
+      channelYoutubeAudioDefault: policy.sourceAudioDefault,
+      isolateSourceAudio: hasSotIntent,
+      faceCheckPurpose: purpose,
+      presenterScreening: {result:"checked-thumbnail-and-metadata",rejectedPresenters:presenterRejected.length,signals:policy.faceCheck.presenterHeuristic?.titleChannelSignals||[]},
       attribution: `Source: ${video.channel || video.uploader || "YouTube"}`,
     }));
-    return providerResult(candidates, {totalAvailable:flat.length, responseShape:"ytsearchN flat-playlist -> duration filter -> thumbnail face-check -> batched dump-json"});
+    return providerResult(candidates, {totalAvailable:flat.length, responseShape:"quote/speaker/event search -> channel duration filter -> purpose-aware presenter heuristic -> batched metadata-only dump-json"});
   } finally {
     fs.rmSync(tmpDir, {recursive:true, force:true});
   }

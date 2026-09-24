@@ -6,7 +6,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { checkRetention } from "./lib/retention_check.mjs";
 import { buildTitleVariants, composeThumbnail, contrast, normalizeThumbnailCopy, ThumbnailCopyError } from "./lib/thumbnail_compose.mjs";
-import { packageThumbnails, generateThumbnailBackground } from "./package_thumbnails.mjs";
+import { packageThumbnails, generateThumbnailBackground, resolveThumbnailLook } from "./package_thumbnails.mjs";
 import { FIXTURE_RANGE_LABEL } from "./lib/fixture_episode.mjs";
 
 // A reserved fixture-series episode id, derived rather than written as a literal (build/tools/CLAUDE.md).
@@ -28,6 +28,27 @@ assert(rows.every(row => row.words.length >= 2 && row.words.length <= 4));
 assert(rows.every(row => row.textWidthRatio >= .40 && row.textWidthRatio <= .55));
 assert(rows.every(row => row.subjectTextOverlap === false));
 assert(rows.every(row => row.keyWordContrast >= 4.5));
+const thumbnailPackage = await packageThumbnails({
+  root, episode: FIXTURE_EPISODE, source: "hero.png", outputDir: "out/package",
+  packageData: {
+    title: "Bread labels",
+    thumbnailCopy: ["BREAD BUSTED", "LABELS VS CLAIMS", "WHO OWNS BREAD"],
+    titleOptions: ["The 10 Worst Bread Brands in America", "Why Bread Labels Mislead", "The Companies Behind Bread", "Bread Aisle Facts", "Five Ingredients Explained"],
+    description: "bread brands labels companies aisle ingredients", shortHook: "Who owns bread?",
+    look: { background: "#12202b", accent: "#f3c969", danger: "#ff304f", text: "#ffffff", shadow: "#071016" },
+  },
+});
+assert.deepEqual(thumbnailPackage.thumbnails.map(row => row.concept), ["object-hero", "contrast-versus", "text-led-curiosity"]);
+assert(thumbnailPackage.thumbnails.every(row => row.variantId && row.text && row.legibleAt168x94 && row.mobileTextRange >= 70));
+assert.equal(thumbnailPackage.thumbnailTest, "YouTube Test & compare");
+assert.equal(thumbnailPackage.brandLookSource, "package-data.look");
+assert(fs.existsSync(path.join(root, thumbnailPackage.contactSheet.path)));
+assert.deepEqual(thumbnailPackage.contactSheet.variants, thumbnailPackage.thumbnails.map(row => row.variantId));
+const channelLook = resolveThumbnailLook({ root: process.cwd(), packageData: {} });
+assert.equal(channelLook.look.background.toLowerCase(), "#0e1626");
+assert.equal(channelLook.look.accent.toLowerCase(), "#ffc53d");
+assert.equal(channelLook.look.text.toLowerCase(), "#ffffff");
+assert.equal(channelLook.look.fontFamily, "Space Grotesk");
 assert.deepEqual(normalizeThumbnailCopy("This is a deliberately overlong thumbnail phrase with filler"), ["deliberately", "overlong", "thumbnail", "phrase"]);
 assert.deepEqual(normalizeThumbnailCopy("WHAT IS INSIDE", { short: true }), ["WHAT", "IS", "INSIDE"]);
 assert.deepEqual(normalizeThumbnailCopy("A closer look at 5 labels", { short: true }), ["look", "at", "5", "labels"]);

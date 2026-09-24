@@ -40,5 +40,6 @@
     "resolution": { "terms": ["therefore", "what this means", "lesson", "conclusion", "understand", "answer", "resolved"], "weight": 5 },
     "outro-cta": { "terms": ["subscribe", "comment", "share", "follow", "next time", "takeaway", "thanks for watching"], "weight": 8 }
   },
-  "pacing": { "highWps": 2.6, "mediumWps": 1.6, "arousalBoostHigh": 2, "arousalBoostMedium": 1 }
+  "pacing": { "highWps": 2.6, "mediumWps": 1.6, "arousalBoostHigh": 2, "arousalBoostMedium": 1 },
+  "sfxRules": { "quietArousalMax": 3, "quietDensityMax": 0.08, "quietIntensityMax": 0.22, "sectionProfilesOwnDensity": true }
 }

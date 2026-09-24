@@ -52,9 +52,9 @@ const beats = [
   { id: "chart", startSec: 6, durationSec: 3, treatmentId: "chart", cues: [{ atSec: .1, kind: "tick", intensity: .4, anchor: "bar" }] },
 ];
 const first = autoPlaceSfx({ episode, beats, transcript: JSON.parse(fs.readFileSync(transcriptFile, "utf8")), library, look: { sfxPalette: ["soft-whoosh", "evidence-tick"] }, root, maxPerMinute: 10 });
-assert.equal(first.cues.length, 3);
+assert.equal(first.cues.length, 4, "stat-callout adds an aligned riser ahead of the existing hit");
 assert(first.cues.every(row => row.mode === "owned-library"));
-assert.deepEqual(first.cues.map(row => row.startSec), [.24, 3.2, 6.1]);
+assert.deepEqual(first.cues.map(row => row.startSec), [.24, 2, 3.2, 6.1]);
 assert(first.cues.every(row => Number.isFinite(row.duckDb)));
 assert.equal(JSON.stringify(first), JSON.stringify(autoPlaceSfx({ episode, beats, transcript: JSON.parse(fs.readFileSync(transcriptFile, "utf8")), library, look: { sfxPalette: ["soft-whoosh", "evidence-tick"] }, root, maxPerMinute: 10 })));
 
@@ -67,11 +67,24 @@ assert.equal(pending.cues.length, 0, "pending kit cues must never be used");
 
 // The produced mixed plan is accepted by the existing S20 validator; generated rows retain its strict last-resort contract.
 const validation = validateSfxPlan(first, root);
-assert.equal(validation.totalCues, 3);
+assert.equal(validation.totalCues, 4);
 assert.equal(validateSfxPlan({ episode, cues: [] }, root).cues, 0);
 const generated = autoPlaceSfx({ episode, beats: [{ id: "fallback", startSec: 0, durationSec: 2, cues: [{ atSec: .2, kind: "impact", intensity: .8, anchor: "reveal" }] }], transcript: { segments: [{ start: 0, end: 2 }] }, library: { cues: [] }, root, allowProviderCandidates: false, maxPerMinute: 10 });
 assert.equal(generated.cues[0].mode, "generated-sfx");
 assert.doesNotThrow(() => validateSfxPlan(generated, root));
+
+const capped = autoPlaceSfx({
+  episode, durationSec: 120, transcript: { segments: [] }, library: { cues: [] }, root,
+  sectionSoundPolicy: JSON.parse(fs.readFileSync(path.resolve("build/config/section_sound_policy.json"), "utf8")),
+  audioEventPolicy: JSON.parse(fs.readFileSync(path.resolve("build/config/audio_event_policy.json"), "utf8")),
+  allowProviderCandidates: false, maxPerMinute: 10,
+  beats: [
+    ...[5, 20, 35, 50].map((startSec, index) => ({ id: `foley-${index}`, startSec, durationSec: 5, sectionRole: "conflict-action", arousal: 9, cues: [{ atSec: .2, kind: "paper-rustle", anchor: `paper-${index}` }] })),
+    ...[65, 80, 95, 110].map((startSec, index) => ({ id: `impact-${index}`, startSec, durationSec: 5, sectionRole: "conflict-action", arousal: 9, cues: [{ atSec: .2, kind: index % 2 ? "hit" : "impact", anchor: `impact-${index}` }] })),
+  ],
+});
+assert.equal(capped.cues.filter(row => row.kind === "paper-rustle").length, 3, "foley respects its per-minute cap");
+assert.equal(capped.cues.filter(row => ["hit", "impact"].includes(row.kind)).length, 1, "hits and impacts share one per-minute cap");
 
 const ownedOnly = autoPlaceSfx({ episode, beats: [{ id: "missing", startSec: 0, durationSec: 2, cues: [{ atSec: .2, kind: "impact", intensity: .8, anchor: "reveal" }] }], transcript: { segments: [{ start: 0, end: 2 }] }, library: { cues: [] }, root, approvedOwnedOnly: true, allowProviderCandidates: false, maxPerMinute: 10 });
 assert.deepEqual(ownedOnly.cues, []);
@@ -89,5 +102,53 @@ assert.equal(authored.cues.length, 1);
 assert.equal(authored.cues[0].mode, "owned-library");
 assert.equal(authored.cues[0].fileSha256, kitHash);
 
+const sectionSoundPolicy = JSON.parse(fs.readFileSync(path.resolve("build/config/section_sound_policy.json"), "utf8"));
+const audioEventPolicy = JSON.parse(fs.readFileSync(path.resolve("build/config/audio_event_policy.json"), "utf8"));
+const editorial = autoPlaceSfx({
+  episode, durationSec: 430, transcript: { segments: [] },
+  look: { sfxEnabled: true, sfxDuckDb: -3, sonicIdentity: { id: "test", densityCap: 8, intensity: 1 } },
+  sectionSoundPolicy, audioEventPolicy, approvedOwnedOnly: false, allowProviderCandidates: false,
+  beats: [
+    { id: "reveal", kind: "reveal", treatmentId: "stat-callout", startSec: 10, durationSec: 10, revealAtSec: 8, sectionRole: "reveal", arousal: 7, cues: [] },
+    { id: "chapter-one", kind: "chapter-turn", chapterStart: true, startSec: 40, durationSec: 10, sectionRole: "conflict-action", arousal: 9, cues: [] },
+    { id: "chapter-over-cap", kind: "chapter-turn", chapterStart: true, startSec: 100, durationSec: 10, sectionRole: "conflict-action", arousal: 9, cues: [] },
+    { id: "sot", kind: "sot", sotId: "interview-1", startSec: 360, durationSec: 10, sectionRole: "conflict-action", arousal: 9, cues: [], mixDirective: { sotId: "interview-1", duckMusicDb: -18, ambienceDb: -30, narrationGap: { leadInMs: 200, leadOutMs: 300 } } },
+    { id: "quiet-reveal", kind: "reveal", treatmentId: "stat-callout", revealAtSec: 8, startSec: 390, durationSec: 10, sectionRole: "sad-reflective-loss", arousal: 2, cues: [] },
+    { id: "transitions", kind: "visual", startSec: 400, durationSec: 10, sectionRole: "conflict-action", arousal: 9, cues: [], transitions: [{ type: "hard-cut", major: true, atSec: 1 }, { type: "hard-cut", atSec: 2 }] },
+  ],
+});
+const risers = editorial.cues.filter(cue => cue.kind === "riser");
+const revealRiser = risers.find(cue => cue.beatId === "reveal");
+const chapterRiser = risers.find(cue => cue.beatId === "chapter-one");
+const sotRiser = risers.find(cue => cue.beatId === "sot");
+assert(revealRiser && chapterRiser && sotRiser, "reveal, chapter turn and SOT lead-in should each receive a riser");
+assert.equal(revealRiser.peakAtSec, 18);
+assert.equal(revealRiser.startSec + revealRiser.durationSeconds, revealRiser.peakAtSec, "riser must land on its reveal hit");
+assert.equal(editorial.cues.find(cue => cue.beatId === "reveal" && cue.kind === "impact")?.startSec, 18, "stat landing impact must align to reveal");
+assert.equal(sotRiser.peakAtSec, 359.8);
+assert.equal(sotRiser.startSec + sotRiser.durationSeconds, sotRiser.peakAtSec, "SOT riser must land at the narration-gap edge");
+assert(!risers.some(cue => cue.beatId === "chapter-over-cap"), "the five-minute riser cap should suppress a third build");
+assert(!editorial.cues.some(cue => cue.beatId === "quiet-reveal"), "quiet sections receive no added stingers or risers");
+assert.deepEqual(editorial.cues.filter(cue => cue.beatId === "transitions").map(cue => cue.kind), ["whoosh"], "only a declared major visual cut receives a whoosh");
+assert(editorial.cues.every(cue => cue.duckDb <= audioEventPolicy.ducking.underNarrationGainDbDefault), "SFX gain stays under the VO margin");
+const sotBoundary = editorial.sotMixBoundaries[0];
+assert(sotBoundary && sotBoundary.duckMusicDb === -18 && sotBoundary.leadInMs === 200 && sotBoundary.leadOutMs === 300);
+for (const cue of editorial.cues) {
+  assert(cue.startSec >= sotBoundary.endSec || cue.startSec + cue.durationSeconds <= sotBoundary.startSec, `${cue.name} overlaps the protected SOT window`);
+}
+
+const sotGapEdge = autoPlaceSfx({
+  episode, durationSec: 24, transcript: { segments: [] },
+  sectionSoundPolicy, audioEventPolicy, approvedOwnedOnly: false, allowProviderCandidates: false,
+  beats: [
+    { id: "lead-up-reveal", kind: "reveal", treatmentId: "stat-callout", startSec: 0, durationSec: 10, revealAtSec: 9.8, cues: [] },
+    { id: "sot-gap-edge", kind: "sot", sotId: "interview-edge", startSec: 10, durationSec: 10, cues: [], mixDirective: { sotId: "interview-edge", narrationGap: { leadInMs: 200, leadOutMs: 250 } } },
+  ],
+});
+const edge = sotGapEdge.sotMixBoundaries[0];
+assert.equal(edge.startSec, 9.8);
+assert(sotGapEdge.cues.some(cue => cue.kind === "riser" && Math.abs(cue.startSec + cue.durationSeconds - edge.startSec) < 0.001), "the lead-up riser should finish at the SOT gap edge");
+assert(!sotGapEdge.cues.some(cue => cue.kind === "impact" && cue.startSec < edge.endSec && cue.startSec + cue.durationSeconds > edge.startSec), "an impact tail must not cross into the protected SOT gap");
+
 fs.rmSync(root, { recursive: true, force: true });
-console.log("test_sfx_autoplace: PASS");
+console.log(`test_sfx_autoplace: PASS cues=${editorial.cues.length} risers=${risers.length}`);

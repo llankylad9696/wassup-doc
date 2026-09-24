@@ -96,6 +96,8 @@ function transcriptFrom(root, input, explicit) {
   return null;
 }
 
+function optionalJson(file) { try { return read(file, path.basename(file)); } catch { return null; } }
+
 export function authorSfxAutoplace({ root = ROOT, episode = "", renderInput, storyboard = null, transcript = null, look = null, library = null, outFile = path.join(root, "build", "sfx_autoplace_plan.json"), sfxEnabled = undefined, options = {} } = {}) {
   const input = typeof renderInput === "string" ? read(inside(renderInput), "render input") : (renderInput && typeof renderInput === "object" ? renderInput : (storyboard && typeof storyboard === "object" ? storyboard : {}));
   const lockedStoryboard = typeof storyboard === "string" ? read(inside(storyboard), "locked storyboard") : (storyboard || null);
@@ -108,11 +110,18 @@ export function authorSfxAutoplace({ root = ROOT, episode = "", renderInput, sto
   const libraryDoc = library || (sfxDisabled ? { cues: [], review: { reviewedCueNames: [] } } : read(path.join(root, "production", "OWNED_SFX_LIBRARY.json"), "owned SFX library"));
   const verifiedLibrary = verifiedApprovedLibrary(root, libraryDoc);
   const beatSource = beatsFrom(input).length ? input : lockedStoryboard || input;
+  const musicPlan = optionalJson(path.join(root, "build", "music_plan.json"));
+  const sectionEmotionPlan = beatSource.sectionEmotionPlan || input.sectionEmotionPlan || input.musicPlan?.sectionEmotionPlan || musicPlan?.sectionEmotionPlan || null;
+  const sectionSoundPolicy = optionalJson(path.join(root, "build", "config", "section_sound_policy.json"));
+  const audioEventPolicy = optionalJson(path.join(root, "build", "config", "audio_event_policy.json"));
   const plan = autoPlaceSfx({
     episode: resolvedEpisode,
     beats: beatsFrom(beatSource),
     transcript: transcriptFrom(root, transcript, input.transcriptFile || input.transcript),
     renderOutputs: beatSource.renderOutputs || beatSource.treatmentRenders || input.renderOutputs || input.treatmentRenders || null,
+    sectionEmotionPlan,
+    sectionSoundPolicy,
+    audioEventPolicy,
     look: { ...resolvedLook, ...(sfxEnabled === undefined ? {} : { sfxEnabled }) },
     library: verifiedLibrary,
     root,
@@ -121,7 +130,7 @@ export function authorSfxAutoplace({ root = ROOT, episode = "", renderInput, sto
     ...options,
   });
   plan.schemaVersion = 1;
-  plan.source = { renderInput: input.renderInputFile || null, storyboardLock: input.storyboardLockFile || null, library: "production/OWNED_SFX_LIBRARY.json" };
+  plan.source = { renderInput: input.renderInputFile || null, storyboardLock: input.storyboardLockFile || null, library: "production/OWNED_SFX_LIBRARY.json", sectionSoundPolicy: "build/config/section_sound_policy.json", audioEventPolicy: "build/config/audio_event_policy.json", sotMixDirective: "beat.mixDirective.narrationGap (leadInMs/leadOutMs)" };
   plan.libraryBindings = plan.cues.map(cue => ({ name: cue.name, libraryCueName: cue.libraryCueName, file: cue.file, fileSha256: cue.fileSha256 }));
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   const temp = `${outFile}.${process.pid}.tmp`; fs.writeFileSync(temp, `${JSON.stringify(plan, null, 2)}\n`, { flag: "wx" }); fs.renameSync(temp, outFile);

@@ -281,6 +281,60 @@
           ],
           "targetBandPct": null
         }
+      },
+      "sot": {
+        "enabled": true,
+        "maxSecondsPerSot": 12,
+        "maxSotShareOfRuntime": 0.18,
+        "allowedSpeakerRoles": [
+          "anchor",
+          "official",
+          "interviewee",
+          "caller",
+          "announcer",
+          "archival-speech",
+          "commercial"
+        ],
+        "allowedSourceTiers": [
+          "nara",
+          "internet-archive",
+          "nasa",
+          "loc-labs",
+          "federal-release",
+          "credited-youtube"
+        ],
+        "dialogueTargetLufs": -18
+      },
+      "youtube": {
+        "maximumSourceDurationSec": 3600,
+        "maximumClipSeconds": 15,
+        "maximumEpisodeRuntimeShare": 0.35,
+        "sourceAudioDefault": "sot-only",
+        "faceCheck": {
+          "maxFaceAreaFraction": 0.1,
+          "allowFacesForPurposes": [
+            "sot",
+            "interview",
+            "news",
+            "anchor",
+            "archive"
+          ],
+          "presenterHeuristic": {
+            "minimumFrameSamples": 3,
+            "persistentCenteredFraction": 0.6,
+            "minimumFaceAreaFraction": 0.1,
+            "titleChannelSignals": [
+              "reaction",
+              "reacts",
+              "vlog",
+              "reviewer",
+              "my review",
+              "unboxing",
+              "daily vlog",
+              "creator"
+            ]
+          }
+        }
       }
     },
     "grocery-label-investigation": {
@@ -618,6 +672,57 @@
             60
           ]
         }
+      },
+      "sot": {
+        "enabled": true,
+        "maxSecondsPerSot": 9,
+        "maxSotShareOfRuntime": 0.12,
+        "allowedSpeakerRoles": [
+          "anchor",
+          "official",
+          "announcer",
+          "commercial"
+        ],
+        "allowedSourceTiers": [
+          "nara",
+          "internet-archive",
+          "nasa",
+          "loc-labs",
+          "federal-release",
+          "credited-youtube"
+        ],
+        "dialogueTargetLufs": -18
+      },
+      "youtube": {
+        "maximumSourceDurationSec": 180,
+        "maximumClipSeconds": 9,
+        "maximumEpisodeRuntimeShare": 0.35,
+        "sourceAudioDefault": "muted",
+        "faceCheck": {
+          "maxFaceAreaFraction": 0.1,
+          "allowFacesForPurposes": [
+            "sot",
+            "interview",
+            "news",
+            "anchor",
+            "archive"
+          ],
+          "presenterHeuristic": {
+            "minimumFrameSamples": 3,
+            "persistentCenteredFraction": 0.6,
+            "minimumFaceAreaFraction": 0.1,
+            "titleChannelSignals": [
+              "reaction",
+              "reacts",
+              "vlog",
+              "reviewer",
+              "my review",
+              "unboxing",
+              "daily vlog",
+              "creator"
+            ]
+          }
+        }
       }
     },
     "space-explainer": {
@@ -878,6 +983,58 @@
           ],
           "targetBandPct": null
         }
+      },
+      "sot": {
+        "enabled": true,
+        "maxSecondsPerSot": 12,
+        "maxSotShareOfRuntime": 0.18,
+        "allowedSpeakerRoles": [
+          "anchor",
+          "official",
+          "interviewee",
+          "announcer",
+          "archival-speech"
+        ],
+        "allowedSourceTiers": [
+          "nara",
+          "internet-archive",
+          "nasa",
+          "loc-labs",
+          "federal-release",
+          "credited-youtube"
+        ],
+        "dialogueTargetLufs": -18
+      },
+      "youtube": {
+        "maximumSourceDurationSec": 7200,
+        "maximumClipSeconds": 15,
+        "maximumEpisodeRuntimeShare": 0.35,
+        "sourceAudioDefault": "sot-only",
+        "faceCheck": {
+          "maxFaceAreaFraction": 0.1,
+          "allowFacesForPurposes": [
+            "sot",
+            "interview",
+            "news",
+            "anchor",
+            "archive"
+          ],
+          "presenterHeuristic": {
+            "minimumFrameSamples": 3,
+            "persistentCenteredFraction": 0.6,
+            "minimumFaceAreaFraction": 0.1,
+            "titleChannelSignals": [
+              "reaction",
+              "reacts",
+              "vlog",
+              "reviewer",
+              "my review",
+              "unboxing",
+              "daily vlog",
+              "creator"
+            ]
+          }
+        }
       }
     },
     "landmark-history": {
@@ -1133,6 +1290,59 @@
             "contextual-proof"
           ],
           "targetBandPct": null
+        }
+      },
+      "sot": {
+        "enabled": true,
+        "maxSecondsPerSot": 15,
+        "maxSotShareOfRuntime": 0.22,
+        "allowedSpeakerRoles": [
+          "anchor",
+          "official",
+          "interviewee",
+          "caller",
+          "announcer",
+          "archival-speech"
+        ],
+        "allowedSourceTiers": [
+          "nara",
+          "internet-archive",
+          "nasa",
+          "loc-labs",
+          "federal-release",
+          "credited-youtube"
+        ],
+        "dialogueTargetLufs": -18
+      },
+      "youtube": {
+        "maximumSourceDurationSec": 14400,
+        "maximumClipSeconds": 18,
+        "maximumEpisodeRuntimeShare": 0.35,
+        "sourceAudioDefault": "sot-only",
+        "faceCheck": {
+          "maxFaceAreaFraction": 0.1,
+          "allowFacesForPurposes": [
+            "sot",
+            "interview",
+            "news",
+            "anchor",
+            "archive"
+          ],
+          "presenterHeuristic": {
+            "minimumFrameSamples": 3,
+            "persistentCenteredFraction": 0.6,
+            "minimumFaceAreaFraction": 0.1,
+            "titleChannelSignals": [
+              "reaction",
+              "reacts",
+              "vlog",
+              "reviewer",
+              "my review",
+              "unboxing",
+              "daily vlog",
+              "creator"
+            ]
+          }
         }
       }
     },
@@ -1412,6 +1622,58 @@
           ],
           "targetBandPct": null
         }
+      },
+      "sot": {
+        "enabled": true,
+        "maxSecondsPerSot": 12,
+        "maxSotShareOfRuntime": 0.18,
+        "allowedSpeakerRoles": [
+          "anchor",
+          "official",
+          "interviewee",
+          "announcer",
+          "archival-speech"
+        ],
+        "allowedSourceTiers": [
+          "nara",
+          "internet-archive",
+          "nasa",
+          "loc-labs",
+          "federal-release",
+          "credited-youtube"
+        ],
+        "dialogueTargetLufs": -18
+      },
+      "youtube": {
+        "maximumSourceDurationSec": 7200,
+        "maximumClipSeconds": 15,
+        "maximumEpisodeRuntimeShare": 0.35,
+        "sourceAudioDefault": "sot-only",
+        "faceCheck": {
+          "maxFaceAreaFraction": 0.1,
+          "allowFacesForPurposes": [
+            "sot",
+            "interview",
+            "news",
+            "anchor",
+            "archive"
+          ],
+          "presenterHeuristic": {
+            "minimumFrameSamples": 3,
+            "persistentCenteredFraction": 0.6,
+            "minimumFaceAreaFraction": 0.1,
+            "titleChannelSignals": [
+              "reaction",
+              "reacts",
+              "vlog",
+              "reviewer",
+              "my review",
+              "unboxing",
+              "daily vlog",
+              "creator"
+            ]
+          }
+        }
       }
     },
     "earth-ocean-science": {
@@ -1690,6 +1952,58 @@
           ],
           "targetBandPct": null
         }
+      },
+      "sot": {
+        "enabled": true,
+        "maxSecondsPerSot": 12,
+        "maxSotShareOfRuntime": 0.18,
+        "allowedSpeakerRoles": [
+          "anchor",
+          "official",
+          "interviewee",
+          "announcer",
+          "archival-speech"
+        ],
+        "allowedSourceTiers": [
+          "nara",
+          "internet-archive",
+          "nasa",
+          "loc-labs",
+          "federal-release",
+          "credited-youtube"
+        ],
+        "dialogueTargetLufs": -18
+      },
+      "youtube": {
+        "maximumSourceDurationSec": 7200,
+        "maximumClipSeconds": 15,
+        "maximumEpisodeRuntimeShare": 0.35,
+        "sourceAudioDefault": "sot-only",
+        "faceCheck": {
+          "maxFaceAreaFraction": 0.1,
+          "allowFacesForPurposes": [
+            "sot",
+            "interview",
+            "news",
+            "anchor",
+            "archive"
+          ],
+          "presenterHeuristic": {
+            "minimumFrameSamples": 3,
+            "persistentCenteredFraction": 0.6,
+            "minimumFaceAreaFraction": 0.1,
+            "titleChannelSignals": [
+              "reaction",
+              "reacts",
+              "vlog",
+              "reviewer",
+              "my review",
+              "unboxing",
+              "daily vlog",
+              "creator"
+            ]
+          }
+        }
       }
     },
     "lost-local-history": {
@@ -1956,6 +2270,59 @@
             "contextual-proof"
           ],
           "targetBandPct": null
+        }
+      },
+      "sot": {
+        "enabled": true,
+        "maxSecondsPerSot": 15,
+        "maxSotShareOfRuntime": 0.22,
+        "allowedSpeakerRoles": [
+          "anchor",
+          "official",
+          "interviewee",
+          "caller",
+          "announcer",
+          "archival-speech"
+        ],
+        "allowedSourceTiers": [
+          "nara",
+          "internet-archive",
+          "nasa",
+          "loc-labs",
+          "federal-release",
+          "credited-youtube"
+        ],
+        "dialogueTargetLufs": -18
+      },
+      "youtube": {
+        "maximumSourceDurationSec": 14400,
+        "maximumClipSeconds": 18,
+        "maximumEpisodeRuntimeShare": 0.35,
+        "sourceAudioDefault": "sot-only",
+        "faceCheck": {
+          "maxFaceAreaFraction": 0.1,
+          "allowFacesForPurposes": [
+            "sot",
+            "interview",
+            "news",
+            "anchor",
+            "archive"
+          ],
+          "presenterHeuristic": {
+            "minimumFrameSamples": 3,
+            "persistentCenteredFraction": 0.6,
+            "minimumFaceAreaFraction": 0.1,
+            "titleChannelSignals": [
+              "reaction",
+              "reacts",
+              "vlog",
+              "reviewer",
+              "my review",
+              "unboxing",
+              "daily vlog",
+              "creator"
+            ]
+          }
         }
       }
     },
@@ -2227,6 +2594,59 @@
             "contextual-proof"
           ],
           "targetBandPct": null
+        }
+      },
+      "sot": {
+        "enabled": true,
+        "maxSecondsPerSot": 15,
+        "maxSotShareOfRuntime": 0.22,
+        "allowedSpeakerRoles": [
+          "anchor",
+          "official",
+          "interviewee",
+          "caller",
+          "announcer",
+          "archival-speech"
+        ],
+        "allowedSourceTiers": [
+          "nara",
+          "internet-archive",
+          "nasa",
+          "loc-labs",
+          "federal-release",
+          "credited-youtube"
+        ],
+        "dialogueTargetLufs": -18
+      },
+      "youtube": {
+        "maximumSourceDurationSec": 14400,
+        "maximumClipSeconds": 18,
+        "maximumEpisodeRuntimeShare": 0.35,
+        "sourceAudioDefault": "sot-only",
+        "faceCheck": {
+          "maxFaceAreaFraction": 0.1,
+          "allowFacesForPurposes": [
+            "sot",
+            "interview",
+            "news",
+            "anchor",
+            "archive"
+          ],
+          "presenterHeuristic": {
+            "minimumFrameSamples": 3,
+            "persistentCenteredFraction": 0.6,
+            "minimumFaceAreaFraction": 0.1,
+            "titleChannelSignals": [
+              "reaction",
+              "reacts",
+              "vlog",
+              "reviewer",
+              "my review",
+              "unboxing",
+              "daily vlog",
+              "creator"
+            ]
+          }
         }
       }
     }

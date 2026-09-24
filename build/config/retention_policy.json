@@ -10,5 +10,18 @@
   "readingLevel": { "minGrade": 5, "maxGrade": 13 },
   "loop": { "minQuestionWords": 3, "maxPayoffDistanceSec": 180 },
   "chapterRehookWindowSec": 12,
-  "scores": { "hook": 25, "loops": 20, "rehooks": 15, "momentum": 15, "clarity": 15, "cta": 10 }
+  "scores": { "hook": 25, "loops": 20, "rehooks": 15, "momentum": 15, "clarity": 15, "cta": 10 },
+  "feedback": {
+    "hookHoldSec": 30,
+    "hookHoldBaselineRetentionPct": 70,
+    "dropSlopeThresholdPpPerMinute": 8,
+    "spikeSlopeThresholdPpPerMinute": 12,
+    "baselineSlopePpPerMinute": 0,
+    "chapterWindowBeforeSec": 3,
+    "chapterWindowAfterSec": 6,
+    "minimumEventEffectPp": 1.5,
+    "minimumVideos": 5,
+    "minimumAdvisoryEffectPp": 2,
+    "minimumConfidence": 0.45
+  }
 }

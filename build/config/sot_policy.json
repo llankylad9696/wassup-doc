@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "kind": "sot",
+  "purposes": ["hook", "evidence", "reaction", "context"],
+  "speakerRoles": ["anchor", "official", "interviewee", "caller", "announcer", "archival-speech", "commercial"],
+  "sourcePreferences": ["public-domain-first", "credited-youtube", "archive-audio"],
+  "captionStyles": ["standard", "phone-call", "archival"],
+  "sensitivityFlags": ["true-crime", "minor", "private-victim-family", "graphic", "ongoing-case", "caller", "victim"],
+  "absoluteMaxSeconds": 30,
+  "quoteTextMaxChars": 1200,
+  "speakerNameMaxChars": 100,
+  "defaultMix": {
+    "duckMusicDb": -18,
+    "ambienceDb": -30,
+    "fadeInMs": 80,
+    "fadeOutMs": 120
+  },
+  "transcriptMatch": {
+    "minimumScore": 0.78,
+    "paddingSeconds": 0.25,
+    "allowedLanguages": ["en"]
+  },
+  "download": {
+    "maxSectionSeconds": 30,
+    "maximumAttempts": 3,
+    "sleepRequestsSeconds": 1,
+    "sleepIntervalSeconds": 2,
+    "maxSleepIntervalSeconds": 5,
+    "retrySleepStartSeconds": 1,
+    "retrySleepEndSeconds": 2,
+    "retryBaseMs": 1000,
+    "temporaryLifetime": "transient-candidate"
+  },
+  "rights": {
+    "publicDomainTierOrder": ["nara", "internet-archive", "nasa", "loc-labs", "federal-release"],
+    "youtubeTier": "credited-youtube",
+    "youtubeRequiresCommentary": true,
+    "maxNetworkNewsRiskSeconds": 6,
+    "contentIdMusicResidualReject": true
+  },
+  "trueCrime": {
+    "allowedRecordingStatus": ["officially-released", "already-public"],
+    "rejectIdentifiableMinors": true,
+    "rejectPrivateVictimFamilyAudioUnlessPubliclyReleased": true,
+    "rejectGraphicBeyondPlatformPolicy": true
+  }
+}

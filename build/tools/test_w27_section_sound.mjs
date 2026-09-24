@@ -81,7 +81,7 @@ try {
   assert.equal(ambience.beds.find(row => row.id === "sad").sectionRole, "sad-reflective-loss");
   assert.ok(ambience.beds.find(row => row.id === "sad").levelDb <= ambience.beds.find(row => row.id === "war").levelDb);
 
-  const beats = sections.map(section => ({ ...section, durationSec: section.endSec - section.startSec, treatmentId: "callout", cues: [{ atSec: 1, kind: "hit", intensity: 0.5 }] }));
+  const beats = sections.map(section => ({ ...section, durationSec: section.endSec - section.startSec, treatmentId: "callout", cues: [{ atSec: 1, kind: "tick", intensity: 0.5 }] }));
   const sfx = autoPlaceSfx({ episode: syntheticEpisode, beats, durationSec: 64, sectionEmotionPlan: plan.sectionEmotionPlan, look: { sfxEnabled: true, sonicIdentity: { densityCap: 12, intensity: 1 } }, approvedOwnedOnly: false, allowProviderCandidates: false });
   const warCount = sfx.cues.filter(cue => cue.sectionRole === "conflict-action").length;
   const sadCount = sfx.cues.filter(cue => cue.sectionRole === "sad-reflective-loss").length;

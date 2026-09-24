@@ -1,4 +1,6 @@
 {
+  "strategyPolicySource": "build/config/domain_strategies.json",
+  "strategyPolicyRule": "Resolved domain strategy owns source duration, excerpt length, source-audio default, runtime share, and purpose-aware presenter screening; legacy top-level numbers remain the Grocery-compatible fallback.",
   "schemaVersion": 1,
   "purpose": "A second, separate, more permissive lane for center-stage source-takeover use of older/small-channel YouTube uploads (including commercials) as transformative b-roll when API-tier sourcing is exhausted for a beat, per the user's explicit 2026-07-22 directive. This is intentionally separate from credited_excerpt_policy.json (6s proof-insert excerpts) -- that policy, its consuming tools, and its two gate assertions in audit_gate_security.mjs / test_architecture_regressions.mjs remain byte-for-byte unchanged.",
   "discovery": {

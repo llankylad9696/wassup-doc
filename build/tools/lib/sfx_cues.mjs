@@ -64,6 +64,26 @@ export function transitionCueRule(transition = {}, { allowHardCutImpact = true }
   return { kind: null, assetRole: null, peakOffsetSec: 0, reason: "unmapped-transition" };
 }
 
+/** Return editorial event targets from explicit storyboard timing and the beat's own role. */
+export function storyboardSfxTargets({ beat = {}, durationSec = 0, existingCues = [], editorialPolicy = {} } = {}) {
+  if (editorialPolicy.enabled === false) return [];
+  const kind = text(beat.kind || beat.beatKind || beat.role).toLowerCase().replaceAll("_", "-");
+  const treatment = text(beat.treatmentId || beat.treatment).toLowerCase().replaceAll("_", "-");
+  const reveal = /(?:^|[- ])(?:reveal|payoff|stat-callout|number-reveal)(?:$|[- ])/.test(`${kind} ${treatment}`) || kind === "stat";
+  const chapter = Boolean(beat.chapterStart || beat.sectionStart || beat.chapterTurn || ["chapter-turn", "chapter-reveal", "section-turn"].includes(kind));
+  const sot = kind === "sot" || Boolean(beat.sotId || beat.sot?.sotId);
+  const targets = [];
+  const explicitHit = [beat.revealAtSec, beat.hitAtSec, beat.landingAtSec, beat.statLandingAtSec, beat.timing?.revealAtSec, beat.timing?.landingAtSec].map(Number).find(Number.isFinite);
+  const existingHit = existingCues.find(cue => ["hit", "impact"].includes(String(cue.kind).toLowerCase()));
+  if (reveal) {
+    const atSec = explicitHit ?? Number(existingHit?.atSec ?? Math.max(0, durationSec * 0.72));
+    if (atSec >= 0 && atSec <= durationSec) targets.push({ event: "reveal-hit", atSec, impact: true, anchor: treatment || kind || "reveal" });
+  }
+  if (chapter) targets.push({ event: "chapter-turn", atSec: 0, anchor: "chapter-turn" });
+  if (sot) targets.push({ event: "sot-lead-in", atSec: 0, anchor: text(beat.sotId || beat.sot?.sotId) || "sot-lead-in" });
+  return targets;
+}
+
 /** Place a riser by measured peak offset, then land the impact on the reveal. */
 export function alignPeakCue({ revealAtSec, durationSec, peakOffsetSec = null, kind = "riser", cueId = null } = {}) {
   const reveal = Number(revealAtSec), duration = Number(durationSec), peak = Number(peakOffsetSec);

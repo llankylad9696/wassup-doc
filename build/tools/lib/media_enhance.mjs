@@ -147,3 +147,185 @@ export async function evictMediaEnhancementDerivatives({ root = process.cwd(), e
   if (!dryRun && (evicted.length || failures.length)) recordDiskBudgetLedger(root, { operation: "media-enhancement-eviction", stage: "render-complete", episode, status: failures.length ? "blocked" : "completed", freedBytes: evicted.reduce((sum, item) => sum + item.bytes, 0), evicted, failures }, loadDiskBudgetConfig(root));
   return { root: rootPath(root), dryRun, candidates, evicted, failures, freedBytes: evicted.reduce((sum, item) => sum + item.bytes, 0), ok: failures.length === 0 };
 }
+
+function lumaFrames(frames, width, height) {
+  if (!Array.isArray(frames) || !frames.length || !(width > 0 && height > 0)) throw new MediaEnhancementError("RESTORE_FRAMES_INVALID", "restoration detection requires sampled grayscale frames and dimensions");
+  const size = width * height;
+  return frames.map((frame) => {
+    const values = frame instanceof Uint8Array ? frame : Uint8Array.from(frame || []);
+    if (values.length !== size) throw new MediaEnhancementError("RESTORE_FRAME_SIZE_INVALID", "sampled grayscale frame does not match declared geometry");
+    return values;
+  });
+}
+
+export function detectLetterboxCrop(frames, width, height, { threshold = 18, maximumCropFraction = 0.22, darkCoverage = 0.94 } = {}) {
+  const samples = lumaFrames(frames, width, height);
+  const rowMean = y => samples.reduce((sum, frame) => {
+    let line = 0;
+    for (let x = 0; x < width; x++) line += frame[y * width + x];
+    return sum + line / width;
+  }, 0) / samples.length;
+  const colMean = x => samples.reduce((sum, frame) => {
+    let line = 0;
+    for (let y = 0; y < height; y++) line += frame[y * width + x];
+    return sum + line / height;
+  }, 0) / samples.length;
+  const darkRows = y => rowMean(y) <= threshold;
+  const darkCols = x => colMean(x) <= threshold;
+  let top = 0, bottom = height - 1, left = 0, right = width - 1;
+  while (top < height * maximumCropFraction && darkRows(top)) top++;
+  while (bottom > height * (1 - maximumCropFraction) && darkRows(bottom)) bottom--;
+  while (left < width * maximumCropFraction && darkCols(left)) left++;
+  while (right > width * (1 - maximumCropFraction) && darkCols(right)) right--;
+  const crop = { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+  const cropFraction = 1 - (crop.width * crop.height) / (width * height);
+  const changed = top > 0 || bottom < height - 1 || left > 0 || right < width - 1;
+  return {
+    detected: changed && cropFraction <= maximumCropFraction * 1.6,
+    crop: changed ? crop : { x: 0, y: 0, width, height },
+    cropFraction: Number(cropFraction.toFixed(4)),
+    bars: { top, bottom: height - 1 - bottom, left, right: width - 1 - right },
+    threshold,
+  };
+}
+
+function regionPixels(frame, width, box) {
+  const values = [];
+  for (let y = box.y; y < box.y + box.height; y++) {
+    for (let x = box.x; x < box.x + box.width; x++) values.push(frame[y * width + x]);
+  }
+  return values;
+}
+
+function meanAbsoluteDifference(a, b) {
+  if (!a.length) return 0;
+  let total = 0;
+  for (let index = 0; index < a.length; index++) total += Math.abs(a[index] - b[index]);
+  return total / a.length;
+}
+
+function edgeDensity(values, width, height, threshold = 20) {
+  let edges = 0, pixels = 0;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const at = y * width + x;
+    if (x + 1 < width) { pixels++; if (Math.abs(values[at] - values[at + 1]) > threshold) edges++; }
+    if (y + 1 < height) { pixels++; if (Math.abs(values[at] - values[at + width]) > threshold) edges++; }
+  }
+  return pixels ? edges / pixels : 0;
+}
+
+export function detectPersistentOverlays(frames, width, height, { stableDifference = 2.5, minimumEdgeDensity = 0.025 } = {}) {
+  const samples = lumaFrames(frames, width, height);
+  if (samples.length < 2) return [];
+  const regions = [
+    { type: "corner-logo", corner: "top-left", x: 0, y: 0, width: Math.ceil(width * 0.22), height: Math.ceil(height * 0.18) },
+    { type: "corner-logo", corner: "top-right", x: Math.floor(width * 0.78), y: 0, width: Math.ceil(width * 0.22), height: Math.ceil(height * 0.18) },
+    { type: "corner-logo", corner: "bottom-left", x: 0, y: Math.floor(height * 0.82), width: Math.ceil(width * 0.22), height: Math.ceil(height * 0.18) },
+    { type: "corner-logo", corner: "bottom-right", x: Math.floor(width * 0.78), y: Math.floor(height * 0.82), width: Math.ceil(width * 0.22), height: Math.ceil(height * 0.18) },
+    { type: "news-ticker", corner: "bottom-band", x: 0, y: Math.floor(height * 0.84), width, height: Math.ceil(height * 0.16) },
+  ].map(region => ({ ...region, width: Math.min(region.width, width - region.x), height: Math.min(region.height, height - region.y) }));
+  const results = [];
+  for (const region of regions) {
+    const first = regionPixels(samples[0], width, region);
+    const temporalDifference = samples.slice(1).reduce((sum, frame) => sum + meanAbsoluteDifference(first, regionPixels(frame, width, region)), 0) / (samples.length - 1);
+    const density = edgeDensity(first, region.width, region.height);
+    if (temporalDifference <= stableDifference && density >= minimumEdgeDensity) results.push({
+      type: region.type, corner: region.corner, x: region.x, y: region.y, width: region.width, height: region.height,
+      temporalDifference: Number(temporalDifference.toFixed(3)), edgeDensity: Number(density.toFixed(4)),
+    });
+  }
+  return results;
+}
+
+export function chooseOverlayTreatment(overlay, { crop } = {}) {
+  if (!overlay || !Number.isFinite(overlay.x) || !Number.isFinite(overlay.y)) throw new MediaEnhancementError("RESTORE_OVERLAY_INVALID", "overlay treatment requires a detected rectangle");
+  const cropRemovesOverlay = crop && (
+    overlay.x + overlay.width <= crop.x || overlay.y + overlay.height <= crop.y ||
+    overlay.x >= crop.x + crop.width || overlay.y >= crop.y + crop.height
+  );
+  if (cropRemovesOverlay) return { action: "crop", reason: "existing letterbox crop removes the overlay" };
+  return { action: "blur", filter: "delogo", reason: "cropping would remove too much archival picture area" };
+}
+
+function parseProbeJson(result, label) {
+  if (result.status !== 0) throw new MediaEnhancementError("RESTORE_PROBE_FAILED", label + " failed: " + text(result.stderr || result.error?.message));
+  try { return JSON.parse(result.stdout); } catch { throw new MediaEnhancementError("RESTORE_PROBE_INVALID", label + " returned invalid JSON"); }
+}
+
+export function enhanceArchivalVideo({
+  sourceFile, outputFile = null, root = process.cwd(), provider = null, sourceUrl = null, originalRights = null,
+  ffmpegPath = null, ffprobePath = null, realEsrganPath = null, runner = spawnSync, sampledFrames = null,
+} = {}) {
+  const startedAt = Date.now();
+  const source = path.resolve(sourceFile || "");
+  if (!fs.existsSync(source)) throw new MediaEnhancementError("SOURCE_MISSING", "archival video source is missing: " + sourceFile);
+  const ffmpeg = ffmpegPath || binary(root, null, "FFMPEG_PATH");
+  const ffprobe = ffprobePath || (process.platform === "win32" ? path.join(rootPath(root), "node_modules", "ffprobe-static", "bin", "win32", process.arch === "ia32" ? "ia32" : "x64", "ffprobe.exe") : "ffprobe");
+  const probe = parseProbeJson(run(ffprobe, ["-v", "error", "-show_streams", "-show_format", "-of", "json", source], {}, runner), "ffprobe");
+  const video = (probe.streams || []).find(stream => stream.codec_type === "video");
+  if (!video) throw new MediaEnhancementError("RESTORE_VIDEO_STREAM_MISSING", "archival source has no video stream");
+  const width = Number(video.width), height = Number(video.height), duration = Number(probe.format?.duration || 0);
+  const filterParts = [], steps = [];
+  const fieldOrder = String(video.field_order || "").toLowerCase();
+  if (fieldOrder && !["progressive", "unknown", ""].includes(fieldOrder)) {
+    filterParts.push("bwdif=mode=send_frame");
+    steps.push({ id: "deinterlace", filter: "bwdif=mode=send_frame", sourceFieldOrder: fieldOrder, status: "applied" });
+  } else steps.push({ id: "deinterlace", status: "skipped", reason: "source is progressive or field order is unavailable" });
+
+  const frameBuffers = sampledFrames;
+  const frameGeometry = { width: 160, height: 90 };
+  if (Array.isArray(frameBuffers) && frameBuffers.length) {
+    const crop = detectLetterboxCrop(frameBuffers, frameGeometry.width, frameGeometry.height);
+    let appliedCrop = { x: 0, y: 0, width, height, cropFraction: 0 };
+    if (crop.detected && crop.crop.width > 2 && crop.crop.height > 2) {
+      const scaledCrop = {
+        x: Math.max(0, Math.floor(crop.crop.x * width / frameGeometry.width)),
+        y: Math.max(0, Math.floor(crop.crop.y * height / frameGeometry.height)),
+        width: Math.min(width, Math.floor(crop.crop.width * width / frameGeometry.width)),
+        height: Math.min(height, Math.floor(crop.crop.height * height / frameGeometry.height)),
+        cropFraction: crop.cropFraction,
+      };
+      appliedCrop = scaledCrop;
+      filterParts.push("crop=" + scaledCrop.width + ":" + scaledCrop.height + ":" + scaledCrop.x + ":" + scaledCrop.y);
+      steps.push({ id: "letterbox-crop", status: "applied", detection: crop, scaledCrop });
+    } else steps.push({ id: "letterbox-crop", status: "skipped", detection: crop });
+    for (const overlay of detectPersistentOverlays(frameBuffers, frameGeometry.width, frameGeometry.height)) {
+      const treatment = chooseOverlayTreatment(overlay, { crop: crop.detected ? crop.crop : { x: 0, y: 0, width: frameGeometry.width, height: frameGeometry.height } });
+      if (treatment.action === "blur") {
+        const x = Math.max(0, Math.round(overlay.x * width / frameGeometry.width) - appliedCrop.x);
+        const y = Math.max(0, Math.round(overlay.y * height / frameGeometry.height) - appliedCrop.y);
+        const w = Math.max(2, Math.round(overlay.width * width / frameGeometry.width)), h = Math.max(2, Math.round(overlay.height * height / frameGeometry.height));
+        filterParts.push("delogo=x=" + x + ":y=" + y + ":w=" + w + ":h=" + h + ":show=0");
+      }
+      steps.push({ id: "persistent-overlay", status: treatment.action === "blur" ? "blurred" : "crop-requested", detection: overlay, treatment });
+    }
+  } else steps.push({ id: "overlay-and-letterbox-detection", status: "skipped", reason: "no current sampled frames were supplied" });
+
+  const optionalUpscale = width < 720
+    ? (realEsrganPath && fs.existsSync(realEsrganPath)
+      ? { status: "available-not-run", binary: realEsrganPath, reason: "video-frame upscale remains an explicit optional adapter" }
+      : { status: "unavailable", reason: "Real-ESRGAN adapter is not installed" })
+    : { status: "not-needed", sourceWidth: width };
+  steps.push({ id: "realesrgan-upscale", ...optionalUpscale });
+  if (width < 720 && optionalUpscale.status === "available-not-run") steps.push({ id: "upscale-decision", status: "skipped", reason: "frame-sequence upscaling must be explicitly invoked through the configured Real-ESRGAN adapter" });
+
+  if (!filterParts.length) filterParts.push("null");
+  const destination = safeOutput(root, outputFile, "build/runtime/media-cache/film-restore", ".mp4");
+  const temporary = destination + "." + crypto.randomBytes(4).toString("hex") + ".tmp.mp4";
+  try {
+    const result = run(ffmpeg, ["-hide_banner", "-loglevel", "error", "-i", source, "-vf", filterParts.join(","), "-map", "0:v:0", "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-y", temporary], {}, runner);
+    if (result.status !== 0 || !fs.existsSync(temporary)) throw new MediaEnhancementError("RESTORE_RENDER_FAILED", text(result.stderr || result.error?.message || "ffmpeg failed"));
+    fs.renameSync(temporary, destination);
+  } finally { fs.rmSync(temporary, { force: true }); }
+  const originalSha256 = sha256File(source), derivativeSha256 = sha256File(destination);
+  const provenance = {
+    schemaVersion: 1, kind: "media-derivative", sourceFile: rel(root, source), derivativeFile: rel(root, destination),
+    originalSha256, derivativeSha256, provider, sourceUrl, rights: originalRights ? { ...originalRights, carriedFromOriginal: true } : null,
+    tool: "FFmpeg archival restoration", toolVersion: "ffmpeg-static/project-pinned", runtimeMs: Date.now() - startedAt,
+    source: { width, height, durationSeconds: duration, fieldOrder },
+    steps, filters: filterParts, retention: { lifetimeClass: "cache", evictAfter: "render" },
+    refetchRecipe: { sourceUrl, provider, sourceSha256: originalSha256 },
+  };
+  derivativeSidecar(root, destination, provenance);
+  return { status: "restored", sourceFile: rel(root, source), renderFile: rel(root, destination), provenance };
+}

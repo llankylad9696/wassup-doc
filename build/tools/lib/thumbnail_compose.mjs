@@ -350,13 +350,22 @@ export async function composeThumbnail({ background, text, shortHook = null, out
   await fs.promises.mkdir(path.dirname(destination), { recursive: true });
   await fs.promises.writeFile(destination, image);
   const meta = await sharp(image).metadata();
-  const small = await sharp(image).resize(SMALL_WIDTH, SMALL_HEIGHT, { fit: "fill" }).raw().toBuffer({ resolveWithObject: true });
-  const smallLuma = await sharp(image).resize(SMALL_WIDTH, SMALL_HEIGHT, { fit: "fill" }).greyscale().raw().toBuffer();
-  const smallRange = Math.max(...smallLuma) - Math.min(...smallLuma);
-  if (meta.width !== WIDTH || meta.height !== HEIGHT || meta.format !== "jpeg" || smallRange < 40) throw new Error(`thumbnail validation failed for ${output}`);
+  const mobile = await sharp(image).resize(SMALL_WIDTH, SMALL_HEIGHT, { fit: "fill" }).greyscale().raw().toBuffer();
+  const bounds = {
+    left: clamp(Math.floor(spec.textBounds.x / WIDTH * SMALL_WIDTH), 0, SMALL_WIDTH - 1),
+    top: clamp(Math.floor(spec.textBounds.y / HEIGHT * SMALL_HEIGHT), 0, SMALL_HEIGHT - 1),
+    right: clamp(Math.ceil((spec.textBounds.x + spec.textBounds.w) / WIDTH * SMALL_WIDTH), 1, SMALL_WIDTH),
+    bottom: clamp(Math.ceil((spec.textBounds.y + spec.textBounds.h) / HEIGHT * SMALL_HEIGHT), 1, SMALL_HEIGHT),
+  };
+  const textPixels = [];
+  for (let y = bounds.top; y < bounds.bottom; y += 1) for (let x = bounds.left; x < bounds.right; x += 1) textPixels.push(mobile[y * SMALL_WIDTH + x]);
+  const mobileTextRange = Math.max(...textPixels) - Math.min(...textPixels);
+  const brightShare = textPixels.filter(value => value >= 150).length / Math.max(1, textPixels.length);
+  const legibleAt168x94 = mobileTextRange >= 70 && brightShare >= 0.025;
+  if (meta.width !== WIDTH || meta.height !== HEIGHT || meta.format !== "jpeg" || !legibleAt168x94) throw new Error(`thumbnail text is not legible at 168x94 for ${output} (range=${mobileTextRange}, brightShare=${brightShare.toFixed(3)})`);
   return {
     path: output, width: meta.width, height: meta.height, format: meta.format, bytes: image.length, sha256: sha(image),
-    legibleAt168x94: true, text: words.join(" "), words, keyWord: words.at(-1), keyWordColor: keyColor,
+    legibleAt168x94, mobileTextRange, mobileBrightShare: Number(brightShare.toFixed(4)), text: words.join(" "), words, keyWord: words.at(-1), keyWordColor: keyColor,
     keyWordContrast, textWidthRatio, variant: variantIndex, layout: spec.layout, subjectBounds, sourceSubjectBounds, textBounds: spec.textBounds,
     graphicBounds: spec.graphicBounds || [], subjectTextOverlap: false, textGraphicOverlap: false, focalTreatment: variantIndex === 1 ? "saliency-cutout-glow" : variantIndex === 2 ? "detail-zoom-highlight" : "saliency-crisp-background-blur",
     saliency: focusResult ? { method: focusResult.method, backend: focusResult.backend, confidence: focusResult.confidence, mask: Boolean(focusResult.mask) } : null,

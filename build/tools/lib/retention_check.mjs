@@ -72,7 +72,7 @@ function loopRows(text, policy) {
   return { opened: opens.length, paidOff, unpaid: Math.max(0, opens.length - paidOff), notes: notes.filter(note => !(note.evidence?.type === "promise" && payoffs.some(candidate => candidate.startSec > (opens.find(open => open.phrase === note.evidence.phrase)?.startSec ?? Infinity) && /\b(?:answer|why|means|verdict|takeaway|result)\b/i.test(candidate.phrase)))) };
 }
 
-export function checkRetention({ text, script, chapters, policy, root = process.cwd(), policyFile = DEFAULT_POLICY } = {}) {
+export function checkRetention({ text, script, chapters, policy, learnedProfile = null, expectedChannel = null, root = process.cwd(), policyFile = DEFAULT_POLICY } = {}) {
   const input = script && typeof script === "object" ? script : { text: text ?? script ?? "", chapters };
   const source = String(input.text || "").trim();
   if (!source) throw new Error("retention checker requires non-empty script text");
@@ -117,11 +117,18 @@ export function checkRetention({ text, script, chapters, policy, root = process.
     cta: ctaMatches.every(cta => cta.startSec >= Number(activePolicy.ctaMinSec)) ? Number(activePolicy.scores.cta) : 0
   };
   const totalScore = Number(Object.values(scoreParts).reduce((sum, value) => sum + value, 0).toFixed(1));
+  const profileChannel = String(learnedProfile?.channel || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const requestedChannel = String(expectedChannel || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  if (learnedProfile && (learnedProfile.schemaVersion !== 1 || (requestedChannel && profileChannel !== requestedChannel))) throw new Error("learned retention profile schema or channel does not match this script check");
+  const learnedAdvisories = Array.isArray(learnedProfile?.advisories)
+    ? learnedProfile.advisories.filter(row => typeof row?.message === "string" && row.message.trim()).map(row => ({ feature: row.feature || null, effectPp: Number.isFinite(Number(row.effectPp)) ? Number(row.effectPp) : null, sampleVideos: Number(row.sampleVideos) || 0, confidence: Number(row.confidence) || 0, rankScore: Number(row.rankScore) || 0, message: row.message }))
+    : [];
+  suggestions.push(...learnedAdvisories.map(row => lineRef(null, row.message, "advisory", { source: "channel-retention-profile", feature: row.feature, sampleVideos: row.sampleVideos, confidence: row.confidence, rankScore: row.rankScore })));
   return {
     schemaVersion: 1, status: "advisory", score: totalScore, maxScore: Object.values(activePolicy.scores).reduce((a, b) => a + b, 0), pass: suggestions.filter(note => note.severity === "warning").length === 0,
     durationSec: Number(durationSec.toFixed(2)), wordCount: totalWords, hook: { hasQuestion: hookHasQuestion, hasStakes: hookHasStakes, hasConcretePromise: hookHasPromise, text: hookText },
     loops, chapters: rehooks, deadZones, frontLoadedPayoff: frontPayoff, ctas: ctaMatches, sentenceStats: { meanWords: sentences.meanWords, standardDeviation: sentences.standardDeviation }, readingLevel: grade,
-    suggestions, scoreParts, policy: { file: policyFile || DEFAULT_POLICY, advisoryOnly: true }
+    suggestions, learnedAdvisories, scoreParts, policy: { file: policyFile || DEFAULT_POLICY, advisoryOnly: true }
   };
 }
 

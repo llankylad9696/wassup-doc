@@ -2,7 +2,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import sharp from "sharp";
 import { buildTitleVariants, chooseReviewedHero, composeThumbnail } from "./lib/thumbnail_compose.mjs";
+import { resolveLookProfile } from "./lib/creative_director.mjs";
 import { generateAgentSpaceImage, imageRequestSha256 } from "./lib/agent_space_client.mjs";
 import { recordApprovedImageRouteFailure, selectApprovedImageRoute } from "./lib/generated_image_route_policy.mjs";
 import { generateCodexImage } from "./generate_image_codex.mjs";
@@ -41,6 +43,46 @@ function ensureInside(root, file) {
 }
 
 function readJson(file) { return JSON.parse(fs.readFileSync(file, "utf8")); }
+
+const DEFAULT_THUMB_LOOK = Object.freeze({ background: "#12202b", accent: "#f3c969", danger: "#ff304f", text: "#ffffff", shadow: "#071016" });
+const validHex = value => /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(value || ""));
+
+export function resolveThumbnailLook({ root = process.cwd(), packageData = {} } = {}) {
+  const explicit = packageData.look || packageData.brandStyle?.thumbnail || packageData.brandStyle?.lookProfile || packageData.brandStyle || null;
+  if (explicit && typeof explicit === "object") {
+    const palette = explicit.palette || explicit, look = { ...DEFAULT_THUMB_LOOK, ...explicit };
+    const choose = (key, aliases) => {
+      const value = [explicit[key], ...aliases.map(alias => palette[alias])].find(validHex);
+      look[key] = value || DEFAULT_THUMB_LOOK[key];
+    };
+    choose("background", ["background", "bg", "base", "canvas", "navy", "ink"]);
+    choose("accent", ["accent", "highlight", "primary", "key", "signal"]);
+    choose("danger", ["danger", "alert", "negative", "secondary"]);
+    choose("text", ["text", "foreground", "white", "paper"]);
+    choose("shadow", ["shadow", "ink"]);
+    look.fontFamily ||= explicit.typography?.thumbnailFamily || explicit.typography?.displayFamily || explicit.typography?.headingFamily || explicit.typography?.display || explicit.typography?.title;
+    return { look, source: packageData.look ? "package-data.look" : "package-data.brandStyle" };
+  }
+  try {
+    const profile = readJson(path.join(root, "build", "intelligence", "channel_profile.json"));
+    const resolved = resolveLookProfile(root, profile), palette = resolved.palette || {}, typography = resolved.typography || {};
+    const pick = (values, fallback) => values.find(validHex) || fallback;
+    return {
+      look: {
+        ...DEFAULT_THUMB_LOOK,
+        background: pick([palette.background, palette.bg, palette.base, palette.canvas, palette.navy, palette.ink], DEFAULT_THUMB_LOOK.background),
+        accent: pick([palette.accent, palette.highlight, palette.primary, palette.key, palette.signal], DEFAULT_THUMB_LOOK.accent),
+        danger: pick([palette.danger, palette.alert, palette.negative, palette.secondary], DEFAULT_THUMB_LOOK.danger),
+        text: pick([palette.text, palette.foreground, palette.white, palette.paper], DEFAULT_THUMB_LOOK.text),
+        shadow: pick([palette.shadow, palette.ink], DEFAULT_THUMB_LOOK.shadow),
+        fontFamily: typography.thumbnailFamily || typography.displayFamily || typography.headingFamily || typography.display || typography.title,
+      },
+      source: resolved.source,
+    };
+  } catch {
+    return { look: { ...DEFAULT_THUMB_LOOK }, source: "default-documentary-look" };
+  }
+}
 
 /**
  * Generate a transient thumbnail background through the existing Agent.Space image client.
@@ -114,6 +156,7 @@ function approvedGeneratedBackground({ root, packageData, generated }) {
 }
 
 export async function packageThumbnails({ root = process.cwd(), episode, packageData, outputDir, source, generateBackground = false, apiKey = null, requestJsonImpl, requestImpl, availability, codexGenerate, codexLauncher, codexSpawn } = {}) {
+  const { look, source: brandLookSource } = resolveThumbnailLook({ root, packageData });
   let background = source || packageData.heroAsset || packageData.background || chooseReviewedHero({ root, preferredNames: packageData.heroAssetNames || [] });
   let generatedBackground = null;
   if (generateBackground) {
@@ -121,7 +164,7 @@ export async function packageThumbnails({ root = process.cwd(), episode, package
     const generatedOutput = path.join(".tmp", "thumbnail_generated", `${episode.toLowerCase()}.png`);
     let generated;
     try {
-      generated = await generateThumbnailBackground({ root, episode, title: packageData.title || packageData.titleOptions?.[0], hook: packageData.hook || packageData.thumbnailHook, look: packageData.look, reviewedHero: background, profile, apiKey, requestJsonImpl, requestImpl, availability, codexGenerate, codexLauncher, codexSpawn, outputFile: generatedOutput });
+      generated = await generateThumbnailBackground({ root, episode, title: packageData.title || packageData.titleOptions?.[0], hook: packageData.hook || packageData.thumbnailHook, look, reviewedHero: background, profile, apiKey, requestJsonImpl, requestImpl, availability, codexGenerate, codexLauncher, codexSpawn, outputFile: generatedOutput });
       const approved = approvedGeneratedBackground({ root, packageData, generated });
       background = approved.file;
       generatedBackground = { ...generated, ...approved, transient: false };
@@ -133,12 +176,41 @@ export async function packageThumbnails({ root = process.cwd(), episode, package
   const copy = (packageData.thumbnailCopy || packageData.thumbnailTexts || []).slice(0, 3);
   if (copy.length !== 3) throw new Error("thumbnail package requires exactly three thumbnailCopy strings");
   if (!background) throw new ThumbnailBackgroundRouteError("THUMBNAIL_BACKGROUND_MISSING", "thumbnail package requires a reviewed hero, approved generated background, or --background");
-  const look = packageData.look || { background: "#12202b", accent: "#f3c969", danger: "#ff304f", text: "#ffffff", shadow: "#071016" };
+  const concepts = [
+    { variantId: "A-object-hero", concept: "object-hero", intent: "One reviewed hero object with a short factual hook." },
+    { variantId: "B-contrast-versus", concept: "contrast-versus", intent: "High-contrast subject emphasis with a directional comparison cue." },
+    { variantId: "C-text-led-curiosity", concept: "text-led-curiosity", intent: "Short curiosity copy leads while a detail crop supports it." },
+  ];
   const variants = [];
-  for (let index = 0; index < copy.length; index += 1) variants.push(await composeThumbnail({ root, background, text: copy[index], shortHook: packageData.shortHook || packageData.thumbnailHook, output: path.join(outputDir, `${episode.toLowerCase()}-thumbnail-${index + 1}.jpg`), look, variant: index }));
+  for (let index = 0; index < copy.length; index += 1) {
+    const composed = await composeThumbnail({ root, background, text: copy[index], shortHook: packageData.shortHook || packageData.thumbnailHook, output: path.join(outputDir, `${episode.toLowerCase()}-thumbnail-${index + 1}.jpg`), look, variant: index });
+    variants.push({ ...composed, ...concepts[index] });
+  }
   const titles = packageData.titleVariants?.length >= 5 ? packageData.titleVariants.slice(0, 5) : buildTitleVariants({ titleOptions: packageData.titleOptions || packageData.titles || [], description: packageData.description });
   if (titles.length < 5) throw new Error("package requires five supported title variants at <=60 characters");
-  return { schemaVersion: 1, episode, source: background, generatedMediaPolicy: "reviewed-hero-or-Agent.Space-generated-background; registration-and-independent-review-required; no counterfeit labels", thumbnails: variants, titleVariants: titles, ...(generatedBackground ? { generatedBackground } : {}) };
+  const contactSheet = await buildThumbnailContactSheet({ root, outputDir, variants, look });
+  return { schemaVersion: 1, episode, source: background, brandLookSource, generatedMediaPolicy: "reviewed-hero-or-Agent.Space-generated-background; registration-and-independent-review-required; no counterfeit labels", thumbnailTest: "YouTube Test & compare", thumbnails: variants, contactSheet, titleVariants: titles, ...(generatedBackground ? { generatedBackground } : {}) };
+}
+
+export async function buildThumbnailContactSheet({ root = process.cwd(), outputDir, variants, look = {} } = {}) {
+  if (!Array.isArray(variants) || variants.length !== 3) throw new Error("thumbnail contact sheet requires exactly three variants");
+  const cellWidth = 384, imageHeight = 216, labelHeight = 58, width = cellWidth * 3, height = imageHeight + labelHeight;
+  const layers = [];
+  for (let index = 0; index < variants.length; index += 1) {
+    const row = variants[index], file = path.resolve(root, row.path);
+    if (!fs.existsSync(file)) throw new Error(`thumbnail variant is missing for contact sheet: ${row.path}`);
+    layers.push({ input: await sharp(file).resize(cellWidth, imageHeight, { fit: "cover" }).jpeg({ quality: 88 }).toBuffer(), left: index * cellWidth, top: 0 });
+  }
+  const safe = value => String(value ?? "").replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[character]);
+  const captions = variants.map((row, index) => `<text x="${index * cellWidth + 12}" y="238" fill="${safe(look.text || "#ffffff")}" font-family="Arial, sans-serif" font-size="18" font-weight="700">${safe(row.variantId)} · ${safe(row.text)}</text>`).join("");
+  layers.push({ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect y="${imageHeight}" width="100%" height="${labelHeight}" fill="${safe(look.background || "#12202b")}"/>${captions}</svg>`), left: 0, top: 0 });
+  const relative = path.join(outputDir, "thumbnail-contact-sheet.jpg");
+  const destination = path.resolve(root, relative);
+  if (destination !== root && !destination.startsWith(`${path.resolve(root)}${path.sep}`)) throw new Error("thumbnail contact sheet path escapes project root");
+  await fs.promises.mkdir(path.dirname(destination), { recursive: true });
+  const buffer = await sharp({ create: { width, height, channels: 3, background: look.background || "#12202b" } }).composite(layers).jpeg({ quality: 90 }).toBuffer();
+  await fs.promises.writeFile(destination, buffer);
+  return { path: relative.replaceAll("\\", "/"), width, height, variants: variants.map(row => row.variantId) };
 }
 
 async function main() {
