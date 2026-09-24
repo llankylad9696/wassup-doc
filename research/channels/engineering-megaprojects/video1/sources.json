@@ -1,7 +1,7 @@
 {
     "schema":  "source-register.v1",
     "topic":  "Hoover Dam + Lake Mead",
-    "access_date":  "2026-09-24",
+    "access_date":  "2026-09-25",
     "source_tier_guide":  {
                               "Tier 1":  "Primary government, statute, treaty, official data, or government archival record/official history.",
                               "Tier 2":  "Institutional catalog or reputable preservation/archive metadata that supports media discovery or corroboration.",
@@ -35,7 +35,8 @@
                         "supports":  [
                                          "C03",
                                          "C05",
-                                         "C06"
+                                         "C06",
+                                         "C45"
                                      ],
                         "notes":  "Older Reclamation FAQ, last updated 2015; useful for historical construction details."
                     },
@@ -49,7 +50,8 @@
                         "locator":  "River diversion answer and tunnel re-use answers",
                         "accessed":  "2026-09-24",
                         "supports":  [
-                                         "C04"
+                                         "C04",
+                                         "C49"
                                      ],
                         "notes":  "States excavated and lined tunnel dimensions separately."
                     },
@@ -82,7 +84,12 @@
                                          "C07",
                                          "C09",
                                          "C11",
-                                         "C37"
+                                         "C37",
+                                         "C39",
+                                         "C40",
+                                         "C41",
+                                         "C49",
+                                         "C45"
                                      ],
                         "notes":  "Legacy page; contains differing notice-to-proceed date and broad 112 death statement."
                     },
@@ -361,7 +368,8 @@
                         "accessed":  "2026-09-24",
                         "supports":  [
                                          "C14",
-                                         "C30"
+                                         "C30",
+                                         "C54"
                                      ],
                         "notes":  "Older FAQ gives 17 main turbines and states the construction-equipment cableway remained used when necessary; does not date individual current components."
                     },
@@ -728,6 +736,334 @@
 
                                      ],
                         "notes":  "Page says “Yet another bucket of concrete is poured into Hoover Dam,” dated October 29, 1934; traces source to Reclamation photo library PICIDTYPE=7587; labels public domain as a Reclamation employee work. Verify source caption and retain provenance."
+                    },
+                    {
+                        "id":  "S51",
+                        "title":  "The Greatest Dam in the World: Building Hoover Dam — Teaching with Historic Places",
+                        "url":  "https://home.nps.gov/articles/-the-greatest-dam-in-the-world-building-hoover-dam-teaching-with-historic-places.htm",
+                        "publisher":  "National Park Service",
+                        "tier":  "Tier 1",
+                        "type":  "historical teaching resource and photo captions",
+                        "locator":  "Visual Evidence, photos 1–3; employment context; photo rights captions",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C38",
+                                         "C40",
+                                         "C44"
+                                     ],
+                        "notes":  "Photo 1 caption identifies men seeking work at Hoover Dam, August 1931, credited to Bureau of Reclamation with photographer unknown. Photo 2 (Ragtown) is credited to Boulder City Museum and Historical Association, photographer unknown, and explicitly says used by permission. Photo 3 high-scalers photo is credited to Bureau of Reclamation; Ben Glaha. These captions are not blanket reuse licenses."
+                    },
+                    {
+                        "id":  "S52",
+                        "title":  "Hoover Dam — American Experience transcript",
+                        "url":  "https://www.pbs.org/wgbh/americanexperience/films/hoover/",
+                        "publisher":  "PBS, American Experience",
+                        "tier":  "Tier 3",
+                        "type":  "documentary transcript and oral-history excerpts",
+                        "locator":  "Transcript lines 300–303, employment office account",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C38"
+                                     ],
+                        "notes":  "Documentary transcript quotes Maxine Riepen, secretary at the employment office, and reports that the office received 12,000 letters of inquiry in its first three weeks. Secondary source; use as attributed reporting rather than an independently audited application register."
+                    },
+                    {
+                        "id":  "S53",
+                        "title":  "Hiring African Americans",
+                        "url":  "https://www.pbs.org/wgbh/americanexperience/features/hoover-african-americans/",
+                        "publisher":  "PBS, American Experience",
+                        "tier":  "Tier 3",
+                        "type":  "historical feature",
+                        "locator":  "Opening paragraphs, May 1931 complaint and first payroll cohort",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C39"
+                                     ],
+                        "notes":  "Reports the Colored Citizens Labor and Protective Association of Las Vegas complained in May 1931 that none of the first 1,000 workers placed on Six Companies' payroll were African American; it also reports later low workforce representation and exclusion from Boulder City. Secondary contextual source."
+                    },
+                    {
+                        "id":  "S54",
+                        "title":  "Hoover Dam Police Department — History and Background",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/police/history.html",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "official institutional history",
+                        "locator":  "History and Background, lines 18–23",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C38",
+                                         "C43"
+                                     ],
+                        "notes":  "Records thousands of men and families arriving desperately seeking work and an August 1931 strike that prompted a larger security force. The page says five days; PBS describes six days before collapse. Duration is intentionally excluded from safe wording."
+                    },
+                    {
+                        "id":  "S55",
+                        "title":  "Tunnels",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/history/essays/tunnels.html",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "official historical essay",
+                        "locator":  "Tunnels, paragraph on summer 1931 temperatures in tunnel workings",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C42"
+                                     ],
+                        "notes":  "States temperatures in tunnel workings reached 140°F during summer 1931; this is an underground worksite figure, not ambient outdoor air temperature."
+                    },
+                    {
+                        "id":  "S56",
+                        "title":  "Fatalities at Hoover Dam: 1931 and Earlier",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/history/essays/fat1931.html",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "official historical fatality table transcribed from project history",
+                        "locator":  "Closing tally, project start through December 31, 1931",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C42"
+                                     ],
+                        "notes":  "Lists 47 project fatalities through 1931, of which 16 were due to heat prostrations. This is a 1931 project tally with a different scope from the official 96 on-site industrial fatality count."
+                    },
+                    {
+                        "id":  "S57",
+                        "title":  "Workers' Strike at Hoover Dam",
+                        "url":  "https://www.pbs.org/wgbh/americanexperience/features/hoover-workers-strike/",
+                        "publisher":  "PBS, American Experience",
+                        "tier":  "Tier 3",
+                        "type":  "historical feature",
+                        "locator":  "August 7, 1931 strike account and demands",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C43"
+                                     ],
+                        "notes":  "Reports that Six Companies reassigned diversion-tunnel workers to lower-paying jobs on August 7, followed by a strike; describes demands for clean/ice water, flush toilets, and compliance with state mining laws. Does not agree with Reclamation's five-day duration, so duration is not narrated."
+                    },
+                    {
+                        "id":  "S58",
+                        "title":  "Chief Engineer: Frank Crowe",
+                        "url":  "https://www.pbs.org/wgbh/americanexperience/features/hoover-crowe/",
+                        "publisher":  "PBS, American Experience",
+                        "tier":  "Tier 3",
+                        "type":  "historical feature",
+                        "locator":  "Opening paragraphs on Crowe's Reclamation career and reputation",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C46"
+                                     ],
+                        "notes":  "PBS reports Crowe had a twenty-year Reclamation career and developed a reputation as the government's best construction man. Use this as attributed reputation, not an objective superlative."
+                    },
+                    {
+                        "id":  "S59",
+                        "title":  "High Scalers",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/history/essays/hscaler.html",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "official historical essay and archival images",
+                        "locator":  "Opening paragraphs describing ropes, jackhammers, dynamite, and loose rock",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C44"
+                                     ],
+                        "notes":  "Describes high-scalers descending canyon walls on ropes and using jackhammers and dynamite to strip loose rock. Official essay also describes the serious falling-rock and dropped-tool hazards."
+                    },
+                    {
+                        "id":  "S60",
+                        "title":  "Concrete",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/history/essays/concrete.html",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "official historical essay",
+                        "locator":  "Concrete essay, paragraphs on first placement and concrete-volume comparison",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C45",
+                                         "C55"
+                                     ],
+                        "notes":  "States first concrete was placed June 6, 1933. It also provides the comparison that the dam contains enough concrete to pave a 16-foot-wide, 8-inch-thick strip from San Francisco to New York City."
+                    },
+                    {
+                        "id":  "S61",
+                        "title":  "Address at the Dedication of Boulder Dam",
+                        "url":  "https://www.presidency.ucsb.edu/documents/address-the-dedication-boulder-dam",
+                        "publisher":  "The American Presidency Project, University of California, Santa Barbara",
+                        "tier":  "Tier 2",
+                        "type":  "speech transcript",
+                        "locator":  "Transcript dated September 30, 1935; opening lines",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C47"
+                                     ],
+                        "notes":  "Provides the text of Roosevelt's dedication address and the quoted opening sentence used in the claim ledger. The page does not display an item-level reuse license; do not label the transcript or recording public domain based on this page."
+                    },
+                    {
+                        "id":  "S62",
+                        "title":  "Hoover Dam Celebrates 75 Years!",
+                        "url":  "https://www.usbr.gov/lc/hooverdam/75thanniversary.html",
+                        "publisher":  "Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "official anniversary history",
+                        "locator":  "Opening historical paragraph",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C47"
+                                     ],
+                        "notes":  "States that President Franklin Delano Roosevelt dedicated Hoover Dam on September 30, 1935."
+                    },
+                    {
+                        "id":  "S63",
+                        "title":  "About the Collections — Audio Recordings Legal Use",
+                        "url":  "https://www.fdrlibrary.org/about-av",
+                        "publisher":  "Franklin D. Roosevelt Presidential Library and Museum, National Archives",
+                        "tier":  "Tier 1",
+                        "type":  "official archival rights guidance",
+                        "locator":  "Audio Recordings, Legal Use",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C35"
+                                     ],
+                        "notes":  "The Library says Roosevelt speeches and utterances may be duplicated for reference or broadcast without permission, except specific recordings requiring donor consent. This is not an item-specific public-domain statement; check the exact 1935 recording's restriction status."
+                    },
+                    {
+                        "id":  "S64",
+                        "title":  "Lake Mead Keeps Dropping",
+                        "url":  "https://earthobservatory.nasa.gov/images/150111/lake-mead-keeps-dropping",
+                        "publisher":  "NASA Earth Observatory",
+                        "tier":  "Tier 1",
+                        "type":  "satellite image and science feature",
+                        "locator":  "Image details, July 2000/2022 comparison and bathtub-ring description",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C48"
+                                     ],
+                        "notes":  "Shows natural-color Landsat images acquired July 6, 2000 and July 3, 2022; NASA describes the light shoreline fringe as mineralized lakeshore formerly underwater and calls the phenomenon a bathtub ring. Image credit: Lauren Dauphin/NASA Earth Observatory; USGS Landsat and Reclamation data. Apply NASA usage guidance and check any third-party content."
+                    },
+                    {
+                        "id":  "S65",
+                        "title":  "Intake No. 3",
+                        "url":  "https://www.snwa.com/where-southern-nevada-gets-its-water/our-regional-water-system/intake-no-3.html",
+                        "publisher":  "Southern Nevada Water Authority",
+                        "tier":  "Tier 1",
+                        "type":  "water-system project fact sheet",
+                        "locator":  "Intake No. 3 overview and service chronology",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C50"
+                                     ],
+                        "notes":  "States SNWA constructed a third drinking-water intake capable of drawing Colorado River water below elevation 1,000 feet; it began conveying water in September 2015. Formal name is Intake No. 3; third straw is a media nickname."
+                    },
+                    {
+                        "id":  "S66",
+                        "title":  "Where Your Water Comes From",
+                        "url":  "https://www.snwa.com/water-resources/where-water-comes-from/",
+                        "publisher":  "Southern Nevada Water Authority",
+                        "tier":  "Tier 1",
+                        "type":  "water-supply fact sheet",
+                        "locator":  "Colorado River and Average River Flows sections",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C50",
+                                         "C53"
+                                     ],
+                        "notes":  "Says Southern Nevada gets about 90 percent of its supply from the Colorado River, primarily withdrawn from Lake Mead. Its discussion characterizes the Compact as negotiated during the wettest period in the river's recorded history; keep that statement distinct from measured 1905–22 flow-period averages."
+                    },
+                    {
+                        "id":  "S67",
+                        "title":  "Nevada Legislature Subcommittee on Public Lands — Water Issues Concerning the Colorado River",
+                        "url":  "https://www.leg.state.nv.us/App/InterimCommittee/REL/Document/28298",
+                        "publisher":  "Nevada Legislative Counsel Bureau",
+                        "tier":  "Tier 1",
+                        "type":  "official hearing minutes/transcript",
+                        "locator":  "May 23, 2022 meeting, testimony by SNWA General Manager John J. Entsminger, PDF pp.5–6",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C50",
+                                         "C51"
+                                     ],
+                        "notes":  "SNWA testimony says the third intake and low-lake pumping station can pump 900 million gallons a day from elevation 875 feet. It reports that the first federal drinking-water intake for Las Vegas, in May 2022, was about seven feet above the water. This is distinct from Hoover Dam's four powerplant intake towers."
+                    },
+                    {
+                        "id":  "S68",
+                        "title":  "Coroner/Medical Examiner — Lake Mead Remains Case Updates",
+                        "url":  "https://www.clarkcountynv.gov/government/departments/coroner_medical_examiner/",
+                        "publisher":  "Clark County Office of the Coroner/Medical Examiner",
+                        "tier":  "Tier 1",
+                        "type":  "official case update",
+                        "locator":  "Coroner News, April 27, 2023 Lake Mead remains update",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C52"
+                                     ],
+                        "notes":  "Lists the dated 2022 discoveries and identities/findings when known. Three Boulder Beach discoveries on July 25, August 6, and August 16 were determined to be one person, identified as Claude Russell Pensinger; cause and manner remained undetermined. Do not imply the recession caused the original deaths."
+                    },
+                    {
+                        "id":  "S69",
+                        "title":  "Fifth set of human remains found at diminishing Lake Mead",
+                        "url":  "https://www.latimes.com/california/story/2022-08-17/fifth-set-of-human-remains-found-at-diminishing-lake-mead",
+                        "publisher":  "Los Angeles Times",
+                        "tier":  "Tier 3",
+                        "type":  "reputable newspaper reporting",
+                        "locator":  "August 17, 2022 report on the fifth discovery and falling water levels",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C52"
+                                     ],
+                        "notes":  "Contemporaneous reporting links the discoveries to receding water levels. Use only for the reservoir-exposure context; rely on Clark County for names, dates, identification, and cause/manner. Copyrighted reporting; no image reuse implied."
+                    },
+                    {
+                        "id":  "S70",
+                        "title":  "Climatic Fluctuations, Drought, and Flow in the Colorado River Basin",
+                        "url":  "https://pubs.usgs.gov/fs/2004/3062/",
+                        "publisher":  "U.S. Geological Survey",
+                        "tier":  "Tier 1",
+                        "type":  "official hydrology fact sheet",
+                        "locator":  "Colorado River flow history and Compact allocation discussion",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C53"
+                                     ],
+                        "notes":  "Reports the 1905–1922 interval used to estimate Compact water production as the highest long-term annual flow period in the twentieth century, averaging 16.1 million acre-feet at Lee's Ferry. This mean is not the same as the unsupported exact 16.4 MAF wording in C31."
+                    },
+                    {
+                        "id":  "S71",
+                        "title":  "Boulder Canyon Project Rates — FY 2026 Federal Register notice",
+                        "url":  "https://public-inspection.federalregister.gov/2025-07270.pdf",
+                        "publisher":  "Western Area Power Administration and Bureau of Reclamation",
+                        "tier":  "Tier 1",
+                        "type":  "Federal Register rate notice",
+                        "locator":  "Supplementary Information, p.2, Hoover hydropower marketing and delivery",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C54"
+                                     ],
+                        "notes":  "States WAPA and Reclamation market and deliver Hoover Dam power to customers in Arizona, Southern California, and Southern Nevada. Current geographic statement; older contractor FAQ supplies named examples, but historical percentage allocations are not treated as current."
+                    },
+                    {
+                        "id":  "S72",
+                        "title":  "Vegas water intake now visible at drought-stricken Lake Mead",
+                        "url":  "https://www.ksat.com/business/2022/04/30/vegas-water-intake-now-visible-at-drought-stricken-lake-mead/",
+                        "publisher":  "KSAT / Associated Press",
+                        "tier":  "Tier 3",
+                        "type":  "news report and credited photograph",
+                        "locator":  "April 30, 2022 report and April 25 SNWA photograph of Intake No. 1",
+                        "accessed":  "2026-09-24",
+                        "supports":  [
+                                         "C51"
+                                     ],
+                        "notes":  "Identifies the photographed structure as SNWA drinking-water Intake No. 1 and credits the image to SNWA via AP. AP page states copyright ©2022 Associated Press and all rights reserved; no reuse absent permission. Do not confuse with Hoover's powerplant towers."
+                    },
+                    {
+                        "id":  "S73",
+                        "title":  "University of California, Santa Barbara Terms of Use",
+                        "url":  "https://www.ucsb.edu/terms-of-use",
+                        "publisher":  "University of California, Santa Barbara",
+                        "tier":  "Tier 1",
+                        "type":  "official website terms of use",
+                        "locator":  "Restrictions on Use of Materials, personal-use exception and final sentence",
+                        "accessed":  "2026-09-25",
+                        "supports":  [
+                                         "C56"
+                                     ],
+                        "notes":  "General UCSB web-space terms. They do not establish a separate item-level license for the American Presidency Project transcript; seek permission or verify rights in an independently sourced official text before commercial reuse."
                     }
                 ]
 }

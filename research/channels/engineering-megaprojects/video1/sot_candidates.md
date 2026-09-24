@@ -1,14 +1,14 @@
 # Candidate source audio / SOT
 
-Accessed 2026-09-24. No spoken clip was cleared for reuse in this pass. The difference between “streamable,” “government-produced,” “public domain,” and “cleared for a commercial video” matters here.
+Accessed 2026-09-24 and 2026-09-25. No spoken clip was cleared for reuse in this pass. The difference between “streamable,” “government-produced,” “public domain,” and “cleared for a commercial video” matters here.
 
 ## Candidate 1 — FDR dedication audio (strongest actual-event recording)
 
 - **Moment:** President Franklin D. Roosevelt’s September 30, 1935 Boulder Dam dedication speech. The FDR Presidential Library catalog lists two downloadable audio parts and a 21-minute recording.
 - **Source:** [Recorded Speeches and Utterances of FDR, 1920–1945](https://www.fdrlibrary.org/utterancesfdr), row `1935/09/30`, Boulder City, Nevada; library identifiers `65-9:3-7`, `65-9:3(7-9)`, and `201-177`.
 - **What can be stated:** This is an archival recording cataloged as the dedication speech. The related text is in FDR’s Master Speech File; Reclamation independently dates the dedication to September 30, 1935.
-- **Rights:** **Not confirmed public domain for commercial rebroadcast.** The library page says most listed materials may be duplicated for reference without restriction, but its general notice requires permission for rebroadcast of commercially produced radio/TV material and commercially produced recordings. The exact 1935 recording is not item-specifically marked “Public Domain” on the page. Contact the archive or rights specialist before edit lock.
-- **Use now:** Listen/identify suitable sentences for story planning; do not place the sound clip in the locked edit without rights clearance. A short public-domain transcript quotation may be a separate option after source verification.
+- **Rights:** **Do not classify this item as public domain.** The FDR Library says Roosevelt speeches and utterances may be duplicated for reference or broadcast without permission, except recordings that require donor consent. The September 30, 1935 catalog row does not say whether this specific recording has a donor restriction. Confirm item-level status with the Library before commercial use.
+- **Use now:** Treat the recording as an archival SOT lead, not as a cleared or public-domain clip. The American Presidency Project hosts a text transcript, but that transcript does not establish the audio rights. A short attributed text quotation is a separate clearance question. UCSB's general [Terms of Use](https://www.ucsb.edu/terms-of-use) limit reuse of its website materials absent explicit permission to personal non-commercial home use; the transcript page shows no separate license. Treat its wording as uncleared for commercial video unless APP/UCSB or an independently cleared official text source confirms otherwise.
 
 ## Candidate 2 — Narration/soundtrack from *Boulder Dam (Part I)* (promising but inspect the exact cut)
 

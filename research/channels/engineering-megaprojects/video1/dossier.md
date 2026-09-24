@@ -1,9 +1,9 @@
 # Video 1 research dossier: Hoover Dam + Lake Mead
 
-**Research checked:** 2026-09-24  
+**Research checked:** 2026-09-24 to 2026-09-25  
 **Angle:** How the United States built a large water-control and power system, and why present-day low storage and basin rules make it hard to manage.  
 **Evidence standard:** Primary records and agency data lead. `claims.json` is the claim-level ledger; every status has an exact short excerpt, source URL, and locator. Exact quotations are kept brief.  
-**Status count:** 30 verified, 3 disputed, 4 unverifiable (37 claims total).
+**Status count:** 49 verified, 3 disputed, 4 unverifiable (56 claims total).
 
 ## Editorial finding
 
@@ -88,6 +88,40 @@ The July cableway closure is confirmed by Reclamation. Its release says that dur
 - **Water politics:** Avoid “the states agreed” or “the states own the river.” The 1922 Compact divided basins, not states; federal authority, state compacts and decrees, Tribal rights, Mexican treaty obligations, and voluntary agreements all matter. The 2026 ROD expressly says a seven-state consensus was not reached.
 - **Climate and drought:** Distinguish observed storage, forecast scenarios, and causal attribution. A single reservoir elevation is affected by inflow, releases, diversions, evaporation, and operating rules; it is not itself a complete explanation of climate trend or water allocation.
 - **Cableway:** Describe the confirmed maintenance incident without implying the dam was structurally at risk. Reclamation said the dam and powerhouse stayed normal and the facility was not at risk.
+
+## Story texture
+
+### People, hiring, and place
+
+The job-seeker story has a concrete image and a countable signal of demand: NPS labels an August 1931 Bureau of Reclamation photograph “Men Seeking Work at Hoover Dam,” while PBS’s American Experience transcript reports 12,000 letters of inquiry to the employment office during its first three weeks. Keep this as evidence of intense interest, not a count of actual hires. The hiring story also needs the racial exclusion: PBS reports that a Las Vegas Black civic association challenged the first 1,000 names placed on Six Companies’ payroll, and Reclamation records race-based hiring discrimination and exclusion of Black residents from Boulder City.
+
+Before Boulder City housing was ready, workers’ families lived in temporary camps including Ragtown. Reclamation describes the camp’s lack of fresh water, sanitary facilities, and shade; the NPS Ragtown photograph is credited to the Boulder City Museum and Historical Association and is explicitly marked “Used by permission.” Treat that credit as a permission lead, not a blanket license. The Government designed Boulder City to house about 5,000 workers and officials, with a Six Companies subsidiary managing it for the Government.
+
+### Heat, labor, and engineering hands
+
+Keep the 140°F detail attached to the tunnel workings. Reclamation’s separate tally from project start through December 31, 1931 lists 47 fatalities, including 16 heat-prostration deaths. Reclamation’s 96 “official” count is specifically on-site industrial fatalities and excludes deaths from heat and illness. Do not add the 16 to 96 or call the tunnel temperature outdoor air.
+
+Reclamation places a workers’ strike in August 1931; PBS attributes the stoppage to Six Companies reassigning diversion-tunnel workers to lower-paid jobs. PBS lists demands for clean and ice water, flush toilets, and compliance with mining laws. Reclamation’s police history says the strike ended after five days, while PBS says it collapsed after six; omit duration. High scalers descended the canyon walls on ropes and used jackhammers and dynamite to strip loose rock. The first concrete went into the dam June 6, 1933; Reclamation’s history locates the first bucket in block J-3, in the deepest foundation section called the inner gorge.
+
+PBS describes Frank Crowe as having developed a reputation as the government’s best construction man. Attribute this as reputation, not neutral measurement.
+
+### Dedication and source rights
+
+President Franklin D. Roosevelt dedicated the dam on September 30, 1935. The American Presidency Project transcript gives this 25-word opening sentence: “This morning I came, I saw and I was conquered, as everyone would be who sees for the first time this great feat of mankind.” The transcript is text, not the audio master. The American Presidency Project is hosted in UCSB web space; UCSB's [Terms of Use](https://www.ucsb.edu/terms-of-use) limit use of site materials absent explicit permission to personal non-commercial home use. No separate reuse license appears on the transcript page, so treat its wording as uncleared for commercial reproduction unless APP/UCSB grants permission or a separately sourced official text is cleared. The FDR Presidential Library catalogs a 21-minute dedication recording and generally permits Roosevelt speeches to be duplicated for broadcast except where donor consent is required; the catalog row does not identify whether this particular item is restricted. Do not describe the audio as public domain or place it in the edit without item-level confirmation.
+
+### Present-day visual thread
+
+NASA Earth Observatory’s Landsat comparison pairs July 6, 2000 with July 3, 2022 and explains that the pale mineral band along shorelines was formerly submerged, a feature commonly called the bathtub ring. Preserve the exact image dates and NASA/USGS credits. SNWA says roughly 90 percent of Southern Nevada’s supply comes from the Colorado River, primarily drawn from Lake Mead. SNWA’s third drinking-water intake can access water below elevation 1,000 feet; the 2022 Nevada legislative hearing records that the older federal intake serving Las Vegas stood about seven feet above the water in May 2022. Label that as drinking-water Intake No. 1, separate from Hoover Dam’s four powerplant intake towers.
+
+In 2022, Clark County’s case update records remains discoveries at Boulder Beach on July 25, August 6, and August 16; those three sets belonged to one person, Claude Russell Pensinger, whose cause and manner of death remained undetermined. The same county page documents separate May and October discoveries with different outcomes, including an unidentified homicide victim and identified people reported drowned decades earlier. Keep the narration factual and brief, avoid remains imagery, and do not imply that the drought caused the original deaths. A neutral shoreline, map, or text card can carry the reporting context.
+
+### Compact hydrology and power
+
+For the Compact context, SNWA describes negotiations as occurring during the river’s wettest recorded period. USGS identifies 1905–1922 as the highest long-term annual-flow period of the twentieth century, averaging 16.1 million acre-feet at Lee’s Ferry. These statements establish unusually high historical flow context; they do not verify the separate exact 16.4 MAF proposition retained as unverifiable in C31. Keep the period average separate from the Compact’s allocation quantities.
+
+For Hoover hydropower, the FY 2026 WAPA/Reclamation notice identifies customers in Arizona, Southern California, and Southern Nevada. Reclamation’s contractor list names Arizona and Nevada, the City of Los Angeles, Southern California Edison, and the Metropolitan Water District of Southern California among principal contractors. Do not reuse the FAQ’s old percentage split as a current power allocation.
+
+Reclamation offers one vivid, source-verified concrete comparison: enough concrete to pave a strip 16 feet wide and 8 inches thick from San Francisco to New York City. Use it as Reclamation’s comparison rather than as a surveyed route-length calculation.
 
 ## Visual, data, and rights summary
 

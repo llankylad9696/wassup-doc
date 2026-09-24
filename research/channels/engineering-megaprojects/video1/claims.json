@@ -1,14 +1,14 @@
 {
     "schema":  "claim-ledger.v1",
     "topic":  "Hoover Dam + Lake Mead",
-    "access_date":  "2026-09-24",
+    "access_date":  "2026-09-25",
     "status_definitions":  {
                                "verified":  "Directly supported by the cited primary or official institutional source at the stated locator.",
                                "disputed":  "A relevant primary source conflicts with another source or the supplied figure; retain the qualification and do not choose a single unqualified version.",
                                "unverifiable":  "The proposition or rights status could not be established from accessible primary evidence; do not narrate as fact."
                            },
     "status_counts":  {
-                          "verified":  30,
+                          "verified":  49,
                           "disputed":  3,
                           "unverifiable":  4
                       },
@@ -83,7 +83,7 @@
                                        {
                                            "source_id":  "S02",
                                            "source_url":  "https://www.usbr.gov/lc/hooverdam/faqs/damfaqs.html",
-                                           "quoted_passage":  "June 6, 1933 ... May 29, 1935",
+                                           "quoted_passage":  "The first concrete for the dam was placed on June 6, 1933, and the last on May 29, 1935.",
                                            "locator":  "FAQ, answer on first and last dam concrete",
                                            "source_tier":  "Tier 1 — Bureau of Reclamation",
                                            "confidence":  "high",
@@ -100,8 +100,8 @@
                                        {
                                            "source_id":  "S03",
                                            "source_url":  "https://www.usbr.gov/lc/hooverdam/faqs/tunlfaqs.html",
-                                           "quoted_passage":  "four 50-foot-diameter tunnels ... 15,946 feet ... excavated to 56 feet",
-                                           "locator":  "FAQ, “How was the river diverted during dam construction?”",
+                                           "quoted_passage":  "four 50-foot-diameter tunnels",
+                                           "locator":  "FAQ, river-diversion answer; first sentence, tunnel count and lined diameter",
                                            "source_tier":  "Tier 1 — Bureau of Reclamation",
                                            "confidence":  "high",
                                            "access_date":  "2026-09-24"
@@ -109,8 +109,26 @@
                                        {
                                            "source_id":  "S03",
                                            "source_url":  "https://www.usbr.gov/lc/hooverdam/faqs/tunlfaqs.html",
+                                           "quoted_passage":  "15,946 feet",
+                                           "locator":  "FAQ, river-diversion answer; combined length",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S03",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/faqs/tunlfaqs.html",
+                                           "quoted_passage":  "56 feet",
+                                           "locator":  "FAQ, river-diversion answer; excavation diameter",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S03",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/faqs/tunlfaqs.html",
                                            "quoted_passage":  "November 14, 1932",
-                                           "locator":  "Same answer; first diversion through Arizona tunnels",
+                                           "locator":  "Same answer; first diversion through the Arizona tunnels",
                                            "source_tier":  "Tier 1",
                                            "confidence":  "high",
                                            "access_date":  "2026-09-24"
@@ -195,9 +213,18 @@
                                        {
                                            "source_id":  "S04",
                                            "source_url":  "https://www.usbr.gov/lc/hooverdam/history/essays/fatal.html",
-                                           "quoted_passage":  "official number ... is 96",
-                                           "locator":  "Fatalities at Hoover Dam, intro, line 26",
-                                           "source_tier":  "Tier 1 — Bureau of Reclamation historical essay citing project histories",
+                                           "quoted_passage":  "The \"official\" number of fatalities involved in building Hoover Dam is 96.",
+                                           "locator":  "Fatalities at Hoover Dam, introduction, line 26",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation historical essay",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S04",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/history/essays/fatal.html",
+                                           "quoted_passage":  "Industrial fatalities do not include deaths from heat, pneumonia, heart trouble, etc.",
+                                           "locator":  "Same paragraph; scope of industrial-fatality count",
+                                           "source_tier":  "Tier 1",
                                            "confidence":  "high",
                                            "access_date":  "2026-09-24"
                                        }
@@ -299,7 +326,7 @@
                                        {
                                            "source_id":  "S23",
                                            "source_url":  "https://www.bls.gov/cpi/tables/supplemental-files/historical-cpi-u-202312.pdf",
-                                           "quoted_passage":  "1931 ... 15.2",
+                                           "quoted_passage":  "15.2",
                                            "locator":  "Historical CPI-U table, annual average column, 1931 row",
                                            "source_tier":  "Tier 1 — Bureau of Labor Statistics",
                                            "confidence":  "high",
@@ -352,8 +379,8 @@
                                        {
                                            "source_id":  "S07",
                                            "source_url":  "https://www.usbr.gov/lc/region/g4000/LakeMeadReservoirCapacityAllocations_2022.pdf",
-                                           "quoted_passage":  "Total capacity ... 30,167,000",
-                                           "locator":  "PDF p.2, capacity allocations table; maximum water surface elevation 1,229.0 ft",
+                                           "quoted_passage":  "30,167,000",
+                                           "locator":  "PDF p.2, capacity allocations table; Total capacity at maximum water surface elevation 1,229.0 ft",
                                            "source_tier":  "Tier 1 — Bureau of Reclamation capacity allocation sheet",
                                            "confidence":  "high",
                                            "access_date":  "2026-09-24"
@@ -361,8 +388,8 @@
                                        {
                                            "source_id":  "S07",
                                            "source_url":  "https://www.usbr.gov/lc/region/g4000/LakeMeadReservoirCapacityAllocations_2022.pdf",
-                                           "quoted_passage":  "Active capacity ... 25,614,000",
-                                           "locator":  "Same table; estimated minimum power pool note",
+                                           "quoted_passage":  "25,614,000",
+                                           "locator":  "Same table; Active capacity, estimated minimum power pool note",
                                            "source_tier":  "Tier 1",
                                            "confidence":  "high",
                                            "access_date":  "2026-09-24"
@@ -387,8 +414,8 @@
                                        {
                                            "source_id":  "S08",
                                            "source_url":  "https://www.usbr.gov/lc/region/g4000/lakemead_line.pdf",
-                                           "quoted_passage":  "24-Jul 2200 ... 1225.85",
-                                           "locator":  "One-page Lake Mead Annual High and Low Elevations table, 1983 row, High columns",
+                                           "quoted_passage":  "24-Jul 2200 1225.85",
+                                           "locator":  "Annual High and Low Elevations table, 1983 row, High columns: date, time, elevation",
                                            "source_tier":  "Tier 1 — Bureau of Reclamation annual extrema table",
                                            "confidence":  "high",
                                            "access_date":  "2026-09-24"
@@ -404,8 +431,8 @@
                                        {
                                            "source_id":  "S08",
                                            "source_url":  "https://www.usbr.gov/lc/region/g4000/lakemead_line.pdf",
-                                           "quoted_passage":  "28-Jul 2300 ... 1040.50",
-                                           "locator":  "One-page annual extrema table, 2022 row, Low columns",
+                                           "quoted_passage":  "28-Jul 2300 1040.50",
+                                           "locator":  "Annual High and Low Elevations table, 2022 row, Low columns: date, time, elevation",
                                            "source_tier":  "Tier 1 — Bureau of Reclamation",
                                            "confidence":  "high",
                                            "access_date":  "2026-09-24"
@@ -422,10 +449,10 @@
                                        {
                                            "source_id":  "S09",
                                            "source_url":  "https://www.usbr.gov/lc/region/g4000/riverops/HOVR_FB_CurrentYear_Daily.html",
-                                           "quoted_passage":  "provisional records ... subject to change",
+                                           "quoted_passage":  "Note: The hydrologic data on this website are provisional records collected by an automated process and are subject to change.",
                                            "locator":  "Notice above current-year table; table last updated Sep. 23, 2026",
                                            "source_tier":  "Tier 1 — Bureau of Reclamation daily hydrologic record",
-                                           "confidence":  "high for posted value; provisional for finality",
+                                           "confidence":  "high",
                                            "access_date":  "2026-09-24"
                                        },
                                        {
@@ -474,8 +501,8 @@
                                        {
                                            "source_id":  "S07",
                                            "source_url":  "https://www.usbr.gov/lc/region/g4000/LakeMeadReservoirCapacityAllocations_2022.pdf",
-                                           "quoted_passage":  "Top of Dead ... 895.0",
-                                           "locator":  "PDF p.2 capacity allocation diagram/table",
+                                           "quoted_passage":  "895.0",
+                                           "locator":  "PDF p.2 capacity-allocation diagram; Top of Dead Storage elevation",
                                            "source_tier":  "Tier 1 — Bureau of Reclamation",
                                            "confidence":  "high",
                                            "access_date":  "2026-09-24"
@@ -517,7 +544,7 @@
                                        {
                                            "source_id":  "S16",
                                            "source_url":  "https://www.usbr.gov/lc/region/pao/faq.html",
-                                           "quoted_passage":  "California ... 4,400,000 ... Arizona 2,800,000 ... Nevada ... 300,000",
+                                           "quoted_passage":  "California is entitled to 4,400,000 acre-feet, Arizona 2,800,000 acre-feet, and Nevada, 300,000 acre-feet.",
                                            "locator":  "Colorado River FAQ, 1962 Supreme Court allocation summary",
                                            "source_tier":  "Tier 1 — Bureau of Reclamation",
                                            "confidence":  "high",
@@ -526,8 +553,8 @@
                                        {
                                            "source_id":  "S17",
                                            "source_url":  "https://www.usbr.gov/lc/region/g1000/pdfiles/bcpact.pdf",
-                                           "quoted_passage":  "Nevada 300,000 acre-feet ... Arizona 2,800,000 acre-feet",
-                                           "locator":  "Boulder Canyon Project Act, section 4(a), PDF pages 2–3",
+                                           "quoted_passage":  "there shall be apportioned to the State of Nevada 300,000 acre-feet and to the State of Arizona 2,800,000 acre-feet for exclusive beneficial consumptive use in perpetuity",
+                                           "locator":  "Boulder Canyon Project Act, section 4(a), PDF p.2",
                                            "source_tier":  "Tier 1 — enacted federal statute",
                                            "confidence":  "high",
                                            "access_date":  "2026-09-24"
@@ -543,9 +570,45 @@
                                        {
                                            "source_id":  "S18",
                                            "source_url":  "https://www.ose.nm.gov/Compacts/UpperColoradoRiver/PDF/Upper_Colorado_River_Basin_Compact.pdf",
-                                           "quoted_passage":  "Arizona ... 50,000 acre-feet ... Colorado ... 51.75 percent ... Wyoming ... 14 percent",
-                                           "locator":  "Upper Colorado River Basin Compact, Article III(a), PDF text",
+                                           "quoted_passage":  "50,000 acre-feet of water per annum",
+                                           "locator":  "Upper Colorado River Basin Compact, Article III(a)(1), Arizona",
                                            "source_tier":  "Tier 1 — state-published compact text",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S18",
+                                           "source_url":  "https://www.ose.nm.gov/Compacts/UpperColoradoRiver/PDF/Upper_Colorado_River_Basin_Compact.pdf",
+                                           "quoted_passage":  "51.75 percent",
+                                           "locator":  "Article III(a)(2), Colorado percentage",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S18",
+                                           "source_url":  "https://www.ose.nm.gov/Compacts/UpperColoradoRiver/PDF/Upper_Colorado_River_Basin_Compact.pdf",
+                                           "quoted_passage":  "11.25 percent",
+                                           "locator":  "Article III(a)(2), New Mexico percentage",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S18",
+                                           "source_url":  "https://www.ose.nm.gov/Compacts/UpperColoradoRiver/PDF/Upper_Colorado_River_Basin_Compact.pdf",
+                                           "quoted_passage":  "23.00 percent",
+                                           "locator":  "Article III(a)(2), Utah percentage",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S18",
+                                           "source_url":  "https://www.ose.nm.gov/Compacts/UpperColoradoRiver/PDF/Upper_Colorado_River_Basin_Compact.pdf",
+                                           "quoted_passage":  "14.00 percent",
+                                           "locator":  "Article III(a)(2), Wyoming percentage",
+                                           "source_tier":  "Tier 1",
                                            "confidence":  "high",
                                            "access_date":  "2026-09-24"
                                        }
@@ -629,8 +692,8 @@
                                        {
                                            "source_id":  "S13",
                                            "source_url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/2027-2028OperatingGuidelines_Final.pdf",
-                                           "quoted_passage":  "6.25 maf ... reduction of 1.25 maf",
-                                           "locator":  "Guidelines PDF p.7, section 5.3.A.1",
+                                           "quoted_passage":  "6.25 maf",
+                                           "locator":  "Guidelines PDF p.7, section 5.3.A.1, Lower Division total annual apportionment",
                                            "source_tier":  "Tier 1 — final federal operating guideline",
                                            "confidence":  "high",
                                            "access_date":  "2026-09-24"
@@ -638,8 +701,8 @@
                                        {
                                            "source_id":  "S13",
                                            "source_url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/2027-2028OperatingGuidelines_Final.pdf",
-                                           "quoted_passage":  "2.04 maf ... 3.96 maf ... 250,000 acre-feet",
-                                           "locator":  "PDF p.7, section 5.3.A.2",
+                                           "quoted_passage":  "1.25 maf",
+                                           "locator":  "Same section, reduction from Normal Condition",
                                            "source_tier":  "Tier 1",
                                            "confidence":  "high",
                                            "access_date":  "2026-09-24"
@@ -647,8 +710,53 @@
                                        {
                                            "source_id":  "S13",
                                            "source_url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/2027-2028OperatingGuidelines_Final.pdf",
-                                           "quoted_passage":  "760,000 af ... 440,000 af ... 50,000 af",
-                                           "locator":  "Same section; stated state reductions",
+                                           "quoted_passage":  "2.04 maf",
+                                           "locator":  "PDF p.7, section 5.3.A.2, Arizona quantity",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S13",
+                                           "source_url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/2027-2028OperatingGuidelines_Final.pdf",
+                                           "quoted_passage":  "3.96 maf",
+                                           "locator":  "Same section, California quantity",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S13",
+                                           "source_url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/2027-2028OperatingGuidelines_Final.pdf",
+                                           "quoted_passage":  "250,000 acre-feet",
+                                           "locator":  "Same section, Nevada quantity",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S13",
+                                           "source_url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/2027-2028OperatingGuidelines_Final.pdf",
+                                           "quoted_passage":  "760,000 af",
+                                           "locator":  "Same section, Arizona reduction",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S13",
+                                           "source_url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/2027-2028OperatingGuidelines_Final.pdf",
+                                           "quoted_passage":  "440,000 af",
+                                           "locator":  "Same section, California reduction",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S13",
+                                           "source_url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/2027-2028OperatingGuidelines_Final.pdf",
+                                           "quoted_passage":  "50,000 af",
+                                           "locator":  "Same section, Nevada reduction",
                                            "source_tier":  "Tier 1",
                                            "confidence":  "high",
                                            "access_date":  "2026-09-24"
@@ -657,7 +765,16 @@
                                            "source_id":  "S13",
                                            "source_url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/2027-2028OperatingGuidelines_Final.pdf",
                                            "quoted_passage":  "implementing agreement(s)",
-                                           "locator":  "PDF p.7, sections 5.3.A.2–3",
+                                           "locator":  "Same section, condition governing state quantities and reductions",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S13",
+                                           "source_url":  "https://www.usbr.gov/ColoradoRiverBasin/post2026/decision-doc/2027-2028OperatingGuidelines_Final.pdf",
+                                           "quoted_passage":  "in accordance with applicable law",
+                                           "locator":  "PDF p.7, section 5.3.A.3, federal fallback if agreements are not fully executed",
                                            "source_tier":  "Tier 1",
                                            "confidence":  "high",
                                            "access_date":  "2026-09-24"
@@ -837,19 +954,19 @@
                                        {
                                            "source_id":  "S31",
                                            "source_url":  "https://www.fdrlibrary.org/utterancesfdr",
-                                           "quoted_passage":  "Dedication of Boulder Dam (21 min)",
-                                           "locator":  "Recorded Speeches and Utterances table, 1935/09/30 row; Library IDs 65-9:3-7 etc.",
+                                           "quoted_passage":  "Boulder City, NV - Dedication of Boulder Dam (21 min)",
+                                           "locator":  "Recorded Speeches and Utterances table, 1935/09/30 row; Library IDs 65-9:3-7, 65-9:3(7-9), 201-177",
                                            "source_tier":  "Tier 1 — Franklin D. Roosevelt Presidential Library \u0026 Museum",
-                                           "confidence":  "high for provenance and availability; low/unsettled for reuse rights",
+                                           "confidence":  "high for provenance and availability; reuse rights unresolved",
                                            "access_date":  "2026-09-24"
                                        },
                                        {
-                                           "source_id":  "S31",
-                                           "source_url":  "https://www.fdrlibrary.org/utterancesfdr",
-                                           "quoted_passage":  "Most materials ... duplicated for reference purposes",
-                                           "locator":  "Page copyright note; commercial rebroadcast caveat follows",
-                                           "source_tier":  "Tier 1",
-                                           "confidence":  "high that rights require item-level review",
+                                           "source_id":  "S63",
+                                           "source_url":  "https://www.fdrlibrary.org/about-av",
+                                           "quoted_passage":  "except for specific recordings which require donor consent prior to their use or duplication.",
+                                           "locator":  "Audio Recordings, Legal Use; exception to general broadcast permission",
+                                           "source_tier":  "Tier 1 — FDR Presidential Library \u0026 Museum",
+                                           "confidence":  "high that item-level restriction status must be checked",
                                            "access_date":  "2026-09-24"
                                        }
                                    ]
@@ -903,6 +1020,473 @@
                                            "source_tier":  "Tier 1 — Bureau of Reclamation chronology",
                                            "confidence":  "high as printed, conflicting",
                                            "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C38",
+                       "status":  "verified",
+                       "claim":  "PBS's American Experience transcript reports that the Hoover Dam employment office received 12,000 letters of inquiry in its first three weeks; NPS identifies an August 1931 photograph of men seeking work at the site.",
+                       "safe_wording":  "PBS reports 12,000 employment-office inquiries in three weeks, while an NPS/USBR photograph documents men seeking dam work in August 1931.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S52",
+                                           "source_url":  "https://www.pbs.org/wgbh/americanexperience/films/hoover/",
+                                           "quoted_passage":  "Her boss, Leonard Blood, reported that in its first three weeks his office had received 12,000 letters of inquiry.",
+                                           "locator":  "Transcript, line 302; account of employment-office secretary Maxine Riepen",
+                                           "source_tier":  "Tier 3 — PBS American Experience, secondary oral-history account",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S51",
+                                           "source_url":  "https://home.nps.gov/articles/-the-greatest-dam-in-the-world-building-hoover-dam-teaching-with-historic-places.htm",
+                                           "quoted_passage":  "Men Seeking Work at Hoover Dam, August 1931",
+                                           "locator":  "Visual Evidence, Photo 1 caption; photo credited to Bureau of Reclamation, photographer unknown",
+                                           "source_tier":  "Tier 1 — National Park Service institutional history",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C39",
+                       "status":  "verified",
+                       "claim":  "A May 1931 Las Vegas Black civic association complained that none of the first 1,000 workers placed on Six Companies' payroll were African American; Reclamation also records common race-based hiring discrimination and Black residents' exclusion from Boulder City.",
+                       "safe_wording":  "The first 1,000 payroll hires drew a May 1931 complaint from a Black Las Vegas civic association; Reclamation records racial hiring discrimination and exclusion from Boulder City.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S53",
+                                           "source_url":  "https://www.pbs.org/wgbh/americanexperience/features/hoover-african-americans/",
+                                           "quoted_passage":  "none of the first 1,000 workers placed on Six Companies’ payroll for the dam project were African American.",
+                                           "locator":  "Opening paragraphs; May 1931 complaint by the Colored Citizens Labor and Protective Association of Las Vegas",
+                                           "source_tier":  "Tier 3 — PBS American Experience, secondary historical feature",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S05",
+                                           "source_url":  "https://www.usbr.gov/history/hoover.html",
+                                           "quoted_passage":  "Boulder City Manager Sims Ely prohibited blacks from living in Boulder City and few places in town would serve them.",
+                                           "locator":  "Construction history, discrimination paragraph, line 262",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation history",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C40",
+                       "status":  "verified",
+                       "claim":  "Before Boulder City housing was ready, workers' families lived in the temporary Ragtown camp, where Reclamation records no fresh water, sanitary facilities, or meaningful shade.",
+                       "safe_wording":  "Families camped in Ragtown before Boulder City housing was ready; Reclamation records a lack of fresh water, sanitation, and shade.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S51",
+                                           "source_url":  "https://home.nps.gov/articles/-the-greatest-dam-in-the-world-building-hoover-dam-teaching-with-historic-places.htm",
+                                           "quoted_passage":  "Housing for workers in the new town of Boulder City wasn't ready when these photos were taken. Families created a temporary community called \"Ragtown.\"",
+                                           "locator":  "Photo 1 and Photo 2 context, August 1931",
+                                           "source_tier":  "Tier 1 — National Park Service",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S05",
+                                           "source_url":  "https://www.usbr.gov/history/hoover.html",
+                                           "quoted_passage":  "Conditions at Ragtown were horrible; no fresh water or sanitary facilities, and little or no shade in which to escape the stifling heat.",
+                                           "locator":  "Hoover Dam history, Ragtown paragraph, line 138",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation history",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C41",
+                       "status":  "verified",
+                       "claim":  "The Government designed and built Boulder City to house an estimated 5,000 Hoover Dam workers and officials; a Six Companies subsidiary managed the town for the Government.",
+                       "safe_wording":  "Boulder City was a purpose-built government town planned for about 5,000 workers and officials, with management delegated to a Six Companies subsidiary.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S05",
+                                           "source_url":  "https://www.usbr.gov/history/hoover.html",
+                                           "quoted_passage":  "To house the estimated 5,000 workers and officials involved with the project, the Government designed and built Boulder City.",
+                                           "locator":  "Hoover Dam history, Boulder City section, lines 85–90",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation history",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S05",
+                                           "source_url":  "https://www.usbr.gov/history/hoover.html",
+                                           "quoted_passage":  "the Boulder City Company, a wholly owned subsidiary of Six Companies, was organized to manage the town for the Government.",
+                                           "locator":  "Hoover Dam history, Boulder City management paragraph",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C42",
+                       "status":  "verified",
+                       "claim":  "Reclamation says temperatures in Hoover Dam tunnel workings reached 140°F in summer 1931; its project tally through December 31, 1931 records 47 fatalities, including 16 heat-prostration deaths, separate in scope from the 96 on-site industrial count.",
+                       "safe_wording":  "The 140°F figure is for tunnel workings. Reclamation’s 1931 project tally lists 16 heat-prostration deaths; its separate 96 industrial count excludes heat deaths.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S55",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/history/essays/tunnels.html",
+                                           "quoted_passage":  "During the summer of 1931 the temperatures in the workings reached 140° F (60° C).",
+                                           "locator":  "Tunnels essay, paragraph on summer 1931; tunnel workings, not outdoor air",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S56",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/history/essays/fat1931.html",
+                                           "quoted_passage":  "The total fatalities from the beginning of the project to December 31, 1931 was forty-seven, 16 of which were due to heat prostrations",
+                                           "locator":  "Closing tally; project fatalities through Dec. 31, 1931",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation project-history transcription",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C43",
+                       "status":  "verified",
+                       "claim":  "In August 1931, Six Companies' reassignment of diversion-tunnel workers to lower-paying jobs preceded a workers' strike; Reclamation says the strike prompted a larger federal security force.",
+                       "safe_wording":  "A pay reassignment preceded the August 1931 strike; sources disagree on its duration, so leave the number of days out.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S54",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/police/history.html",
+                                           "quoted_passage":  "In August 1931, just a few months after construction started, a workers strike forced the federal government to address the need for a larger crew",
+                                           "locator":  "History and Background, August 1931 strike and security response",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S57",
+                                           "source_url":  "https://www.pbs.org/wgbh/americanexperience/features/hoover-workers-strike/",
+                                           "quoted_passage":  "On August 7, Six Companies reassigned a number of diversion tunnel workers to lower paying jobs.",
+                                           "locator":  "August 7, 1931 strike account; source then lists water, sanitation, and safety demands",
+                                           "source_tier":  "Tier 3 — PBS American Experience, secondary historical feature",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C44",
+                       "status":  "verified",
+                       "claim":  "High scalers descended Black Canyon walls on ropes and used jackhammers and dynamite to remove loose rock before dam construction.",
+                       "safe_wording":  "High scalers worked on ropes above the canyon, stripping unstable rock with jackhammers and dynamite.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S59",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/history/essays/hscaler.html",
+                                           "quoted_passage":  "Their job was to climb down the canyon walls on ropes. Here they worked with jackhammers and dynamite to strip away the loose rock.",
+                                           "locator":  "High Scalers essay, opening description of the work",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C45",
+                       "status":  "verified",
+                       "claim":  "The first concrete was placed in Hoover Dam on June 6, 1933; Reclamation locates the first bucket in block J-3, the third block from the upstream face on the Arizona side of the cooling slot.",
+                       "safe_wording":  "The first bucket went into block J-3 on the Arizona side of the cooling slot on June 6, 1933.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S02",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/faqs/damfaqs.html",
+                                           "quoted_passage":  "The first concrete for the dam was placed on June 6, 1933, and the last on May 29, 1935.",
+                                           "locator":  "FAQ, answer on first and last dam concrete",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S60",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/history/essays/concrete.html",
+                                           "quoted_passage":  "The first concrete was placed into the dam on June 6, 1933.",
+                                           "locator":  "Concrete essay, first paragraph on placement",
+                                           "source_tier":  "Tier 1",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S05",
+                                           "source_url":  "https://www.usbr.gov/history/hoover.html",
+                                           "quoted_passage":  "The first bucket was placed in block J-3, the third block from the upstream face on the Arizona side of the cooling slot.",
+                                           "locator":  "Hoover Dam history, concrete placement section, first bucket location",
+                                           "source_tier":  "Tier 1 ? Bureau of Reclamation history",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C46",
+                       "status":  "verified",
+                       "claim":  "PBS's American Experience account says Frank Crowe developed a reputation as the government's best construction man.",
+                       "safe_wording":  "PBS describes Crowe as having earned a reputation as the government's best construction man.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S58",
+                                           "source_url":  "https://www.pbs.org/wgbh/americanexperience/features/hoover-crowe/",
+                                           "quoted_passage":  "Crowe developed a reputation as the government’s best construction man.",
+                                           "locator":  "Chief Engineer: Frank Crowe, opening historical account",
+                                           "source_tier":  "Tier 3 — PBS American Experience, secondary historical feature",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C47",
+                       "status":  "verified",
+                       "claim":  "President Franklin D. Roosevelt dedicated Hoover Dam on September 30, 1935. The American Presidency Project transcript gives his opening line as: “This morning I came, I saw and I was conquered, as everyone would be who sees for the first time this great feat of mankind.”",
+                       "safe_wording":  "FDR dedicated the dam on September 30, 1935; his recorded opening sentence is preserved in a published transcript.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S62",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/75thanniversary.html",
+                                           "quoted_passage":  "On September 30, 1935, President Franklin Delano Roosevelt dedicated Hoover Dam.",
+                                           "locator":  "75th-anniversary history, dedication date and speaker",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S61",
+                                           "source_url":  "https://www.presidency.ucsb.edu/documents/address-the-dedication-boulder-dam",
+                                           "quoted_passage":  "This morning I came, I saw and I was conquered, as everyone would be who sees for the first time this great feat of mankind.",
+                                           "locator":  "Address at the Dedication of Boulder Dam, opening sentence, September 30, 1935",
+                                           "source_tier":  "Tier 2 — university-hosted presidential speech transcript",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C48",
+                       "status":  "verified",
+                       "claim":  "NASA describes the mineralized shoreline band left by previously submerged parts of Lake Mead as a “bathtub ring.”",
+                       "safe_wording":  "NASA calls the pale mineral band along Lake Mead's receded shoreline a bathtub ring.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S64",
+                                           "source_url":  "https://earthobservatory.nasa.gov/images/150111/lake-mead-keeps-dropping",
+                                           "quoted_passage":  "The phenomenon is often referred to as a “bathtub ring.”",
+                                           "locator":  "Image details, description of light mineralized fringe along the former shoreline",
+                                           "source_tier":  "Tier 1 — NASA Earth Observatory",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C49",
+                       "status":  "verified",
+                       "claim":  "Hoover Dam has four reinforced-concrete intake towers that control water for the powerplant turbines; these are separate from SNWA's drinking-water intakes for Las Vegas.",
+                       "safe_wording":  "Hoover's four intake towers feed the powerplant; SNWA's Intake No. 1 and Intake No. 3 are separate drinking-water structures.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S05",
+                                           "source_url":  "https://www.usbr.gov/history/hoover.html",
+                                           "quoted_passage":  "four, 395-foot tall intake towers",
+                                           "locator":  "Construction summary, power penstock and outlet system, line 273",
+                                           "source_tier":  "Tier 1 ? Bureau of Reclamation history",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S03",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/faqs/tunlfaqs.html",
+                                           "quoted_passage":  "one-fourth the supply of water for the powerplant turbines",
+                                           "locator":  "FAQ, ?What are the intake towers??; each tower controls one-fourth of turbine water supply",
+                                           "source_tier":  "Tier 1 ? Bureau of Reclamation",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C50",
+                       "status":  "verified",
+                       "claim":  "Southern Nevada gets about 90 percent of its water supply from the Colorado River, primarily withdrawn from Lake Mead; SNWA built a third drinking-water intake that can draw water below elevation 1,000 feet.",
+                       "safe_wording":  "Las Vegas depends heavily on Lake Mead for its Colorado River supply, and SNWA's third intake can draw water below 1,000 feet.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S66",
+                                           "source_url":  "https://www.snwa.com/water-resources/where-water-comes-from/",
+                                           "quoted_passage":  "Southern Nevada gets about 90 percent of its water supply from the Colorado River, which begins as rain and snowmelt in the Rocky Mountains.",
+                                           "locator":  "Colorado River section; following sentence says Colorado River water is primarily withdrawn from Lake Mead",
+                                           "source_tier":  "Tier 1 — Southern Nevada Water Authority",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S65",
+                                           "source_url":  "https://www.snwa.com/where-southern-nevada-gets-its-water/our-regional-water-system/intake-no-3.html",
+                                           "quoted_passage":  "constructed a third drinking water intake capable of drawing upon Colorado River water at lake elevations below 1,000 feet",
+                                           "locator":  "Intake No. 3 overview",
+                                           "source_tier":  "Tier 1 — Southern Nevada Water Authority",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C51",
+                       "status":  "verified",
+                       "claim":  "In testimony on May 23, 2022, SNWA's general manager said the federal drinking-water intake that first served Las Vegas from Lake Mead stood about seven feet above the water.",
+                       "safe_wording":  "By May 2022, Lake Mead had exposed about seven feet of Las Vegas's older drinking-water Intake No. 1.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S67",
+                                           "source_url":  "https://www.leg.state.nv.us/App/InterimCommittee/REL/Document/28298",
+                                           "quoted_passage":  "that intake is now about seven feet out of the water.",
+                                           "locator":  "May 23, 2022 Nevada Legislature hearing, testimony by SNWA General Manager John J. Entsminger, PDF p.5",
+                                           "source_tier":  "Tier 1 — Nevada Legislative Counsel Bureau",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S72",
+                                           "source_url":  "https://www.ksat.com/business/2022/04/30/vegas-water-intake-now-visible-at-drought-stricken-lake-mead/",
+                                           "quoted_passage":  "the top of Lake Mead drinking water Intake No. 1 is now visible above the surface",
+                                           "locator":  "April 30, 2022 report, opening paragraphs and credited SNWA photo",
+                                           "source_tier":  "Tier 3 — Associated Press report",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C52",
+                       "status":  "verified",
+                       "claim":  "Clark County reports that the three skeletal-remains discoveries at Boulder Beach on July 25, August 6, and August 16, 2022, belonged to one person, Claude Russell Pensinger, whose cause and manner of death remain undetermined.",
+                       "safe_wording":  "The three 2022 Boulder Beach finds were one person's remains; the county identified him as Claude Russell Pensinger and lists cause and manner as undetermined.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S68",
+                                           "source_url":  "https://www.clarkcountynv.gov/government/departments/coroner_medical_examiner/",
+                                           "quoted_passage":  "During the course of its investigation, the Clark County Office of Coroner/Medical Examiner confirmed that the three sets of remains belonged to the same person.",
+                                           "locator":  "Coroner News, April 27, 2023 update; July 25, August 6, and August 16, 2022 discoveries",
+                                           "source_tier":  "Tier 1 — Clark County Office of the Coroner/Medical Examiner",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S69",
+                                           "source_url":  "https://www.latimes.com/california/story/2022-08-17/fifth-set-of-human-remains-found-at-diminishing-lake-mead",
+                                           "quoted_passage":  "For the fifth time since May, human remains were discovered at Lake Mead as water levels have fallen to historic lows",
+                                           "locator":  "Los Angeles Times report, August 17, 2022, opening sentence",
+                                           "source_tier":  "Tier 3 — Los Angeles Times",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C53",
+                       "status":  "verified",
+                       "claim":  "The Colorado River Compact was negotiated during a period described by SNWA as the wettest in the river's recorded history; USGS identifies 1905–1922 as the highest long-term annual-flow period of the twentieth century, averaging 16.1 MAF at Lee's Ferry.",
+                       "safe_wording":  "Treat 1905–1922 as an unusually high-flow period: USGS reports a 16.1 MAF long-term annual average at Lee's Ferry. This does not verify the separate exact 16.4 MAF claim in C31.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S66",
+                                           "source_url":  "https://www.snwa.com/water-resources/where-water-comes-from/",
+                                           "quoted_passage":  "The Colorado River Compact was negotiated during the wettest period in the river’s recorded history.",
+                                           "locator":  "Average River Flows section; agency's characterization of the negotiation period",
+                                           "source_tier":  "Tier 1 — Southern Nevada Water Authority",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S70",
+                                           "source_url":  "https://pubs.usgs.gov/fs/2004/3062/",
+                                           "quoted_passage":  "the highest long-term annual flow volume in the 20th century, averaging 16.1 MAF at Lee’s Ferry.",
+                                           "locator":  "Colorado River historical-flow paragraph; preceding text specifies the 1905–1922 period",
+                                           "source_tier":  "Tier 1 — U.S. Geological Survey",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C54",
+                       "status":  "verified",
+                       "claim":  "WAPA and Reclamation market Hoover hydropower to customers in Arizona, Southern California, and Southern Nevada; Reclamation's principal-contractor list names Arizona and Nevada, Los Angeles, Southern California Edison, and the Metropolitan Water District of Southern California.",
+                       "safe_wording":  "Hoover power is delivered across Arizona, Southern California, and Southern Nevada, including public agencies and utilities such as Los Angeles, Southern California Edison, and MWD.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S71",
+                                           "source_url":  "https://public-inspection.federalregister.gov/2025-07270.pdf",
+                                           "quoted_passage":  "to customers in Arizona, Southern California, and Southern Nevada.",
+                                           "locator":  "FY 2026 BCP rates notice, Supplementary Information, p.2",
+                                           "source_tier":  "Tier 1 — WAPA and Bureau of Reclamation",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       },
+                                       {
+                                           "source_id":  "S24",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/faqs/powerfaq.html",
+                                           "quoted_passage":  "The States of Arizona and Nevada; the City of Los Angeles; the Southern California Edison Co.; the Metropolitan Water District of Southern California;",
+                                           "locator":  "FAQ, principal contractors for energy; use named entities as examples, not current percentage allocations",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C55",
+                       "status":  "verified",
+                       "claim":  "Reclamation's concrete essay says the dam contains enough concrete to pave a strip 16 feet wide and 8 inches thick from San Francisco to New York City.",
+                       "safe_wording":  "For scale, Reclamation compares the dam's concrete volume to an 8-inch-thick, 16-foot-wide paving strip between San Francisco and New York City.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S60",
+                                           "source_url":  "https://www.usbr.gov/lc/hooverdam/history/essays/concrete.html",
+                                           "quoted_passage":  "The dam contains enough concrete to pave a strip 16 feet wide and 8 inches thick from San Francisco to New York City.",
+                                           "locator":  "Concrete essay, comparison paragraph",
+                                           "source_tier":  "Tier 1 — Bureau of Reclamation",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-24"
+                                       }
+                                   ]
+                   },
+                   {
+                       "id":  "C56",
+                       "status":  "verified",
+                       "claim":  "UCSB's general Terms of Use limit materials on its websites to personal non-commercial home use absent explicit permission; they say other use may violate copyright or proprietary rights.",
+                       "safe_wording":  "Treat the American Presidency Project dedication transcript as needing permission for commercial-video reproduction unless an item-specific license or separately sourced official text is cleared.",
+                       "support":  [
+                                       {
+                                           "source_id":  "S73",
+                                           "source_url":  "https://www.ucsb.edu/terms-of-use",
+                                           "quoted_passage":  "only for your personal non-commercial home use",
+                                           "locator":  "UCSB Terms of Use, Restrictions on Use of Materials, personal-use exception",
+                                           "source_tier":  "Tier 1 ? University of California, Santa Barbara official terms",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-25"
+                                       },
+                                       {
+                                           "source_id":  "S73",
+                                           "source_url":  "https://www.ucsb.edu/terms-of-use",
+                                           "quoted_passage":  "Modification or use of the materials for any other purpose may be a violation of copyright and other proprietary rights.",
+                                           "locator":  "UCSB Terms of Use, Restrictions on Use of Materials, final sentence",
+                                           "source_tier":  "Tier 1 ? University of California, Santa Barbara official terms",
+                                           "confidence":  "high",
+                                           "access_date":  "2026-09-25"
                                        }
                                    ]
                    }
