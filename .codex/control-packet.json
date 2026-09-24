@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-09-24T18:10:50.474Z",
-  "current_revision_sha": "6727e4e97fc336fa2987138d33b867f582c03ccf",
+  "updated_at": "2026-09-24T18:30:59.299Z",
+  "current_revision_sha": "b807c83a8a0aa3a5b580c29322f45de16aa01ab9",
   "continuity_contract_version": 2,
   "model": {
     "id": "gpt-6-astra",
@@ -1883,6 +1883,30 @@
       "network": "none",
       "order_file": "plan/orders/W36/W36-FIT.md",
       "report_file": "plan/orders/W36/W36-FIT.report.md"
+    },
+    {
+      "owner": "gpt-6-luna xhigh via codex",
+      "exact_head": "b807c83a8a0aa3a5b580c29322f45de16aa01ab9",
+      "integration_owner": "claude-opus-5-5 director",
+      "network": "none",
+      "id": "W37-ADAPT",
+      "decision_id": "OPUS-W37-ADAPTIVE-CONTRACT",
+      "objective": "one adaptive production contract: pacing/transitions/variety/audio/VO/text/hook per channel+niche+audience+project, enforced",
+      "status": "queued-after W32-R1, W35-GROWTH, W24-B, W36-FIT",
+      "order_file": "plan/orders/W37/W37-ADAPT.md",
+      "report_file": "plan/orders/W37/W37-ADAPT.report.md"
+    },
+    {
+      "owner": "gpt-6-luna xhigh via codex",
+      "exact_head": "b807c83a8a0aa3a5b580c29322f45de16aa01ab9",
+      "integration_owner": "claude-opus-5-5 director",
+      "network": "none",
+      "id": "W38-CRAFT",
+      "decision_id": "OPUS-W38-EDITOR-CRAFT",
+      "objective": "professional editor craft layer on the adaptive contract (cutting, J/L cuts, rhythm, shot matching, loudness, music editing, mid-rolls, chapters, S27 craft rubric)",
+      "status": "queued-after W37-ADAPT",
+      "order_file": "plan/orders/W38/W38-CRAFT.md",
+      "report_file": "plan/orders/W38/W38-CRAFT.report.md"
     }
   ],
   "workers": [
@@ -3314,7 +3338,7 @@
     "work_order_id": "W24-B+W32-R1+W33-ARCH",
     "action": "Active: W24-B (treatment polish), W32-R1 (first S01-S30 fixture run), W33-ARCH (archives). Director reviews and integrates each.",
     "authority": "opus-fallback director",
-    "exact_head": "6727e4e97fc336fa2987138d33b867f582c03ccf",
+    "exact_head": "b807c83a8a0aa3a5b580c29322f45de16aa01ab9",
     "forbidden_actions": [
       "EP002 state mutation",
       "production launch",
