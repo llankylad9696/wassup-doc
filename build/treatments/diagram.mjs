@@ -208,13 +208,14 @@ function svgStart(width, height, title, colors) {
 
 function svgEnd() { return "</svg>"; }
 
-function timelineFor(id, durationSec, selectors, pan = null) {
+function timelineFor(id, durationSec, selectors, pan = null, progress = null) {
   const duration = finite(durationSec) && durationSec > 0 ? durationSec : 1;
   const count = selectors.length;
   const animation = Math.min(0.42, Math.max(0.0001, duration * 0.26));
   const spread = Math.max(0, duration - animation);
   const lines = [];
   if (pan) lines.push(`tl.fromTo('#${id}-${pan.name}',{${pan.axis}:0},{${pan.axis}:${Number(pan.to).toFixed(3)},duration:${Math.min(duration, Math.max(0.01, duration * 0.72)).toFixed(3)},ease:'power2.inOut'},t0 + 0);`);
+  if (progress) lines.push(`tl.fromTo('#${id}-${progress.name}',{attr:{${progress.attribute}:0}},{attr:{${progress.attribute}:${Number(progress.to).toFixed(3)}},duration:${Math.min(duration, Math.max(0.01, duration * 0.78)).toFixed(3)},ease:'power2.inOut'},t0 + 0);`);
   selectors.forEach((selector, index) => {
     const at = count <= 1 ? 0 : (spread * index) / (count - 1);
     lines.push(`tl.fromTo('${selector}',{opacity:0,y:18},{opacity:1,y:0,duration:${animation.toFixed(3)},ease:'power3.out'},t0 + ${at.toFixed(3)});`);
@@ -265,8 +266,9 @@ function renderScaleLadder(params, look, canvas, beat, id) {
     const valueText = fmtWithUnit(value, row.unit || params.unit);
     return `<g id="${id}-item-${index}" class="diagram-item" data-diagram-item="${index}" data-value="${value}" data-position="${x.toFixed(6)}"><circle cx="${x.toFixed(3)}" cy="${y}" r="12" fill="${index % 2 ? colors.accent2 : colors.accent}"/><line class="diagram-marker" x1="${x.toFixed(3)}" y1="${y}" x2="${x.toFixed(3)}" y2="${(above ? labelY + 10 : labelY - 34).toFixed(3)}"/><text class="diagram-label" x="${x.toFixed(3)}" y="${labelY.toFixed(3)}" text-anchor="middle">${esc(readLabel(row))}</text><text class="diagram-value" x="${x.toFixed(3)}" y="${(above ? labelY - 24 : labelY + 28).toFixed(3)}" text-anchor="middle">${esc(valueText)}</text></g>`;
   }).join("");
-  const svg = `${svgStart(canvas.width, canvas.height, params.title, colors)}<g id="${id}-ladder"><line class="diagram-axis" x1="${x0}" y1="${y}" x2="${x1}" y2="${y}"/>${tickMarkup}${itemMarkup}</g>${svgEnd()}`;
-  return { svg, selectors: rows.map((_, index) => `#${id}-item-${index}`), assets: [], qa: rows.flatMap((row, index) => [readLabel(row), fmtWithUnit(values[index], row.unit || params.unit)]) };
+  const progress = `<rect id="${id}-ladder-progress" x="${x0}" y="${(y - 5).toFixed(3)}" width="0" height="10" rx="5" fill="${esc(colors.accent2)}"/>`;
+  const svg = `${svgStart(canvas.width, canvas.height, params.title, colors)}<g id="${id}-ladder"><line class="diagram-axis" x1="${x0}" y1="${y}" x2="${x1}" y2="${y}"/>${progress}${tickMarkup}${itemMarkup}</g>${svgEnd()}`;
+  return { svg, selectors: rows.map((_, index) => `#${id}-item-${index}`), progress: { name: "ladder-progress", attribute: "width", to: x1 - x0 }, assets: [], qa: rows.flatMap((row, index) => [readLabel(row), fmtWithUnit(values[index], row.unit || params.unit)]) };
 }
 
 function renderDepthScale(params, look, canvas, beat, id) {
@@ -372,7 +374,7 @@ export function render({ params, look = {}, media = null, beat = {}, canvas = {}
   return {
     html,
     css: baseCss(selector, colors),
-    timeline: timelineFor(id, Number(beat.durationSec), scene.selectors, scene.pan),
+    timeline: timelineFor(id, Number(beat.durationSec), scene.selectors, scene.pan, scene.progress),
     assets: [...assetsFrom(media), ...scene.assets.filter((asset) => !assetsFrom(media).some((other) => other.file === asset.file))],
     qa: { expectText: [...new Set(scene.qa.filter((value) => text(value)))], expectElements: ["svg", ...scene.selectors.map((selectorValue) => selectorValue.slice(1))] },
   };

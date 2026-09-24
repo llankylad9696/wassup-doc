@@ -125,7 +125,8 @@ function seededUnit(seed, index) {
   return (value >>> 0) / 4294967296;
 }
 function pointTarget(target, width, height) { return { x: target.x * width, y: target.y * height, w: target.w * width, h: target.h * height }; }
-function cameraPose(target, width, height) {
+function cameraPose(target, width, height, variant = "") {
+  if (variant === "arrow") return { scale: 1, x: 0, y: 0 };
   const scale = clamp(0.46 / Math.max(target.w / width, target.h / height, 0.0001), 0.72, 3.6);
   const centerX = target.x + target.w / 2, centerY = target.y + target.h / 2;
   return { scale, x: clamp(width / 2 - centerX * scale, width - width * scale, 0), y: clamp(height / 2 - centerY * scale, height - height * scale, 0) };
@@ -142,9 +143,12 @@ function circlePath(target, beatId, width, height) {
   return { path, length: Math.max(100, Math.round(2 * Math.PI * Math.sqrt((rx * rx + ry * ry) / 2))) };
 }
 function arrowGeometry(target, width, height) {
-  const endX = target.x + target.w / 2, endY = target.y + target.h / 2, right = endX < width * 0.56;
-  const anchorX = clamp(right ? target.x + target.w + width * 0.13 : target.x - width * 0.13, 20, width - 20), anchorY = clamp(target.y + target.h * 0.34, 44, height - 44);
-  const labelWidth = 416, labelHeight = 58, labelX = right ? anchorX : anchorX - labelWidth, labelY = anchorY - labelHeight / 2;
+  const endX = target.x + target.w / 2, endY = target.y + target.h / 2;
+  const labelWidth = 320, labelHeight = 58;
+  const labelX = clamp(endX - labelWidth / 2, 18, width - labelWidth - 18);
+  const above = target.y - labelHeight - 32;
+  const labelY = clamp(above >= 18 ? above : target.y + target.h + 32, 18, height - labelHeight - 18);
+  const anchorX = clamp(endX, 20, width - 20), anchorY = above >= 18 ? labelY + labelHeight : labelY;
   return { endX, endY, anchorX, anchorY, labelWidth, labelHeight, labelX: clamp(labelX, 18, width - labelWidth - 18), labelY: clamp(labelY, 18, height - labelHeight - 18) };
 }
 function annotationLabel(label, target, width, height, colors) {
@@ -188,7 +192,9 @@ function timelineFor({ beatId, duration, variant, count, poses }) {
       lines.push(`const trStroke${index}=trTarget${index}.querySelector("${stroke}");if(trStroke${index}){tl.fromTo(trStroke${index},{strokeDashoffset:Number(trStroke${index}.getAttribute("stroke-dashoffset")||0)},{strokeDashoffset:0,duration:${drawDuration.toFixed(4)},ease:"power3.out"},t0+${drawAt.toFixed(4)});}`);
     } else if (variant === "highlight") lines.push(`const trHighlight${index}=trTarget${index}.querySelector(".callout-highlight");if(trHighlight${index}){tl.fromTo(trHighlight${index},{scaleX:0,transformOrigin:"left center"},{scaleX:1,duration:${drawDuration.toFixed(4)},ease:"power3.out"},t0+${drawAt.toFixed(4)});}`);
     else lines.push(`const trDim${index}=trTarget${index}.querySelector(".callout-dim-shape");if(trDim${index}){tl.fromTo(trDim${index},{opacity:0},{opacity:1,duration:${drawDuration.toFixed(4)},ease:"power2.out"},t0+${drawAt.toFixed(4)});}`);
-    lines.push(`const trLabel${index}=trTarget${index}.querySelector('[data-role="label"]');if(trLabel${index}){tl.fromTo(trLabel${index},{opacity:0,y:10},{opacity:1,y:0,duration:${Math.max(0.005, Math.min(event * 0.45, d - drawAt)).toFixed(4)},ease:"power3.out"},t0+${Math.min(d - 0.001, drawAt + drawDuration * 0.52).toFixed(4)});}}`);
+    // The label already carries an authored SVG translate(). Animating GSAP's `y` transform on
+    // the same <g> replaced that placement in Chromium and moved the pill out of frame. Fade only.
+    lines.push(`const trLabel${index}=trTarget${index}.querySelector('[data-role="label"]');if(trLabel${index}){tl.fromTo(trLabel${index},{opacity:0},{opacity:1,duration:${Math.max(0.005, Math.min(event * 0.45, d - drawAt)).toFixed(4)},ease:"power3.out"},t0+${Math.min(d - 0.001, drawAt + drawDuration * 0.52).toFixed(4)});}}`);
   }
   lines.push("}}");
   return lines.join("");
@@ -200,7 +206,7 @@ export function render({ params, look = {}, media = null, beat = {}, canvas = {}
   const variant = text(params.variant).trim().toLowerCase();
   const resolved = resolvedCanvas(look, canvas), colors = lookColors(look), beatId = beatIdFor(beat), duration = beatDuration(beat), asset = mediaAsset(media);
   const entries = [{ target: params.target, label: params.label }, ...(Array.isArray(params.sequence) ? params.sequence.map(sequenceTarget) : [])];
-  const targets = entries.map((entry) => pointTarget(entry.target, resolved.width, resolved.height)), poses = targets.map((target) => cameraPose(target, resolved.width, resolved.height));
+  const targets = entries.map((entry) => pointTarget(entry.target, resolved.width, resolved.height)), poses = targets.map((target) => cameraPose(target, resolved.width, resolved.height, variant));
   const image = asset ? `<img data-role="media" class="callout-media" src="${htmlEscape(asset.file)}" alt=""/>` : `<div data-role="media-fallback" class="callout-media-fallback" aria-hidden="true"></div>`;
   const shapes = entries.map((entry, index) => `<g data-role="callout-target" class="callout-target" data-sequence-index="${index}">${shapeMarkup(variant, targets[index], entry.label ?? (index === 0 ? params.label : ""), beatId, index, resolved.width, resolved.height, colors)}</g>`).join("");
   const svg = `<svg data-role="overlay" viewBox="0 0 ${resolved.width} ${resolved.height}" preserveAspectRatio="none" aria-hidden="true">${defsMarkup(beatId, colors)}${shapes}</svg>`;

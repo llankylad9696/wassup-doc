@@ -1,0 +1,87 @@
+{
+  "version": 8,
+  "name": "protomaps offline treatment style",
+  "metadata": {
+    "wassup-doc:offline": true,
+    "wassup-doc:planSha256": "5ca03d59a81fbe79e2a5a306669d7428aef0d43cb55ed12d763616cd802bce46",
+    "wassup-doc:rights": {
+      "license": "ODbL (OpenStreetMap contributors) via Protomaps",
+      "attribution": "© OpenStreetMap contributors, Protomaps",
+      "commercialUse": true
+    },
+    "wassup-doc:labelFontAsset": "__LABEL_FONT_URL__"
+  },
+  "sprite": "__SPRITE_URL__",
+  "sources": {
+    "basemap": {
+      "type": "vector",
+      "url": "pmtiles://__PMTILES_URL__",
+      "attribution": "© OpenStreetMap contributors, Protomaps",
+      "minzoom": 0,
+      "maxzoom": 8
+    }
+  },
+  "layers": [
+    {
+      "id": "map-background",
+      "type": "background",
+      "paint": {
+        "background-color": "#101827"
+      }
+    },
+    {
+      "id": "map-land",
+      "type": "fill",
+      "source": "basemap",
+      "source-layer": "earth",
+      "paint": {
+        "fill-color": "#243647"
+      }
+    },
+    {
+      "id": "map-landuse",
+      "type": "fill",
+      "source": "basemap",
+      "source-layer": "landuse",
+      "paint": {
+        "fill-color": "#2F4858",
+        "fill-opacity": 0.55
+      }
+    },
+    {
+      "id": "map-water",
+      "type": "fill",
+      "source": "basemap",
+      "source-layer": "water",
+      "paint": {
+        "fill-color": "#173B59"
+      }
+    },
+    {
+      "id": "map-roads",
+      "type": "line",
+      "source": "basemap",
+      "source-layer": "roads",
+      "paint": {
+        "line-color": "#9EB6C4",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          3,
+          0.5,
+          12,
+          3
+        ]
+      }
+    }
+  ],
+  "transition": {
+    "duration": 0,
+    "delay": 0
+  }
+}

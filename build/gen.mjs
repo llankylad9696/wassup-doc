@@ -13,6 +13,7 @@ import { resolveCreativeContract } from "./tools/lib/creative_director.mjs";
 import {
   loadTreatmentRegistry,
   loadTreatmentRenderer,
+  hoistTreatmentTimedMedia,
   renderTreatmentFragment,
   resolveTreatment,
   stageTreatmentFragmentAssets,
@@ -21,6 +22,8 @@ import {
   treatmentVendorHead,
 } from "./tools/lib/treatment_registry.mjs";
 import { resolveLookLayer } from "./tools/lib/look_layer.mjs";
+import { applyConfiguredMediaEnhancements, loadMediaEnhancePolicy } from "./tools/lib/media_enhance.mjs";
+import { ledgerPath as mediaReviewLedgerPath } from "./tools/lib/media_review_ledger.mjs";
 // TIMING GUARD runs (and if needed auto-snaps data.mjs to the transcript) BEFORE data.mjs is
 // loaded. data.mjs MUST be a dynamic import: Node parses a static import graph before executing
 // any module, which would capture the pre-snap file — the exact desync this guard exists to kill.
@@ -47,7 +50,7 @@ if (!fs.existsSync(STORYBOARD_FINAL)) {
   console.error("gen: locked storyboard final.json is missing — do not author a timeline without it");
   process.exit(2);
 }
-const STORYBOARD_BEATS = JSON.parse(fs.readFileSync(STORYBOARD_FINAL, "utf8")).beats || [];
+let STORYBOARD_BEATS = JSON.parse(fs.readFileSync(STORYBOARD_FINAL, "utf8")).beats || [];
 // youtube-transformative source credit: history_manifest.json's per-asset `source`/`creator`
 // fields (already written by fetch_history_media.mjs's applySelections()) are the ONLY place
 // that carries real provider identity per file -- beat.media.source in the locked storyboard
@@ -107,6 +110,23 @@ if (!fs.existsSync(MEDIA_GEOMETRY_FILE)) {
   process.exit(2);
 }
 const MEDIA_GEOMETRY = JSON.parse(fs.readFileSync(MEDIA_GEOMETRY_FILE, "utf8"));
+const mediaRows = STORYBOARD_BEATS.map((beat) => {
+  const media = structuredClone(beat?.media || {});
+  const key = String(media.file || "").replaceAll("\\", "/").replace(/^\.\//, "");
+  return { ...media, allocationId: beat?.id || null, geometry: MEDIA_GEOMETRY.assets?.[key] || media.geometry || null };
+});
+const policy = loadMediaEnhancePolicy(ROOT);
+const reviewLedger = mediaReviewLedgerPath(ROOT);
+const root = ROOT;
+const stillFocusByFile = Object.fromEntries(STORYBOARD_BEATS
+  .filter((beat) => beat?.media?.file && (beat.media.stillFocus || beat.media.focus))
+  .map((beat) => [String(beat.media.file).replaceAll("\\", "/"), beat.media.stillFocus || beat.media.focus]));
+const mediaEnhancements = await applyConfiguredMediaEnhancements({ root, mediaRows, policy, reviewLedger, stillFocusByFile });
+const enhancedMediaByBeat = new Map(mediaEnhancements.rows.map((row) => [row.allocationId, row]));
+STORYBOARD_BEATS = STORYBOARD_BEATS.map((beat) => ({
+  ...beat,
+  media: enhancedMediaByBeat.get(beat?.id) || beat?.media,
+}));
 const CONTAINED_FRAMINGS = new Set(["pillarbox-blur", "letterbox-blur", "document-fit", "detail-crop", "inset-card"]);
 
 // CHANNEL BACKDROPS for inset media. production/ is the channel-scoped directory, so porting to a
@@ -920,6 +940,7 @@ export function buildChapter(ch){
   const chDir = path.join(OUT, id);
   fs.mkdirSync(chDir, { recursive: true });
   const hosts = [];   // html strings
+  const treatmentMedia = []; // framework-owned media lifted out of timed treatment hosts
   const tlines = [];  // timeline js lines
   const treatmentCss = [];
   let stagedTreatmentVendors = null;
@@ -1060,6 +1081,9 @@ export function buildChapter(ch){
       ensureTreatmentVendors();
       fragment = stageTreatmentFragmentAssets(ROOT, chDir, registered.id, fragment);
     }
+    const lifted = hoistTreatmentTimedMedia(registered.id, fragment, { startSec: cursor, durationSec: dur, trackIndex: 80 });
+    fragment = lifted.fragment;
+    if (lifted.mediaHtml) treatmentMedia.push(lifted.mediaHtml);
     const treatmentAttrs = treatmentMarkupAttributes(registered, LOOK, {
       ...media,
       qaProfileId: registered.qaProfile,
@@ -2387,6 +2411,7 @@ export function buildChapter(ch){
   const html = `<!doctype html><html lang="en"><head>${HEAD}${treatmentHead}${treatmentCss.length ? `<style data-treatment-styles="true">${treatmentCss.join("\n")}</style>` : ""}</head><body>
   <div id="stage" data-composition-id="${id}" data-start="0" data-duration="${dur.toFixed(4)}" data-fps="${FPS}" data-width="${CANVAS_WIDTH}" data-height="${CANVAS_HEIGHT}" data-look-brand="${esc(LOOK.brand)}" data-look-grade="${esc(LOOK.grade)}" data-look-texture="${esc(LOOK.textureOverlay)}">
     ${bgVideo}
+    ${treatmentMedia.join("\n    ")}
     ${railHtml}
     <div class="stinger" id="stinger"></div>
     <div class="accent-radialblur" id="accent-radialblur"></div>

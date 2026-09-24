@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "kind": "registered-map-bundle",
+  "episode": "EP998",
+  "bundleId": "cape-town",
+  "plan": {
+    "schemaVersion": 1,
+    "sourceId": "protomaps",
+    "kind": "vector",
+    "format": "mvt",
+    "bbox": [
+      18.35,
+      -34.05,
+      18.65,
+      -33.75
+    ],
+    "minZoom": 0,
+    "maxZoom": 8,
+    "tiles": [
+      {
+        "z": 0,
+        "x": 0,
+        "y": 0,
+        "tileId": 0,
+        "provider": "protomaps",
+        "sourceId": "protomaps",
+        "urlTemplate": "https://api.protomaps.com/tiles/v4/{z}/{x}/{y}.mvt?key={PROTOMAPS_API_KEY}"
+      },
+      {
+        "z": 1,
+        "x": 1,
+        "y": 1,
+        "tileId": 3,
+        "provider": "protomaps",
+        "sourceId": "protomaps",
+        "urlTemplate": "https://api.protomaps.com/tiles/v4/{z}/{x}/{y}.mvt?key={PROTOMAPS_API_KEY}"
+      },
+      {
+        "z": 2,
+        "x": 2,
+        "y": 2,
+        "tileId": 13,
+        "provider": "protomaps",
+        "sourceId": "protomaps",
+        "urlTemplate": "https://api.protomaps.com/tiles/v4/{z}/{x}/{y}.mvt?key={PROTOMAPS_API_KEY}"
+      },
+      {
+        "z": 3,
+        "x": 4,
+        "y": 4,
+        "tileId": 53,
+        "provider": "protomaps",
+        "sourceId": "protomaps",
+        "urlTemplate": "https://api.protomaps.com/tiles/v4/{z}/{x}/{y}.mvt?key={PROTOMAPS_API_KEY}"
+      },
+      {
+        "z": 4,
+        "x": 8,
+        "y": 9,
+        "tileId": 214,
+        "provider": "protomaps",
+        "sourceId": "protomaps",
+        "urlTemplate": "https://api.protomaps.com/tiles/v4/{z}/{x}/{y}.mvt?key={PROTOMAPS_API_KEY}"
+      },
+      {
+        "z": 5,
+        "x": 17,
+        "y": 19,
+        "tileId": 859,
+        "provider": "protomaps",
+        "sourceId": "protomaps",
+        "urlTemplate": "https://api.protomaps.com/tiles/v4/{z}/{x}/{y}.mvt?key={PROTOMAPS_API_KEY}"
+      },
+      {
+        "z": 6,
+        "x": 35,
+        "y": 38,
+        "tileId": 3440,
+        "provider": "protomaps",
+        "sourceId": "protomaps",
+        "urlTemplate": "https://api.protomaps.com/tiles/v4/{z}/{x}/{y}.mvt?key={PROTOMAPS_API_KEY}"
+      },
+      {
+        "z": 7,
+        "x": 70,
+        "y": 76,
+        "tileId": 13763,
+        "provider": "protomaps",
+        "sourceId": "protomaps",
+        "urlTemplate": "https://api.protomaps.com/tiles/v4/{z}/{x}/{y}.mvt?key={PROTOMAPS_API_KEY}"
+      },
+      {
+        "z": 8,
+        "x": 141,
+        "y": 153,
+        "tileId": 55053,
+        "provider": "protomaps",
+        "sourceId": "protomaps",
+        "urlTemplate": "https://api.protomaps.com/tiles/v4/{z}/{x}/{y}.mvt?key={PROTOMAPS_API_KEY}"
+      }
+    ],
+    "provider": "protomaps",
+    "documentation": "https://protomaps.com/docs/basemaps/",
+    "requiresCredential": "PROTOMAPS_API_KEY",
+    "rights": {
+      "license": "ODbL (OpenStreetMap contributors) via Protomaps",
+      "attribution": "© OpenStreetMap contributors, Protomaps",
+      "commercialUse": true
+    },
+    "planSha256": "5ca03d59a81fbe79e2a5a306669d7428aef0d43cb55ed12d763616cd802bce46"
+  },
+  "rights": {
+    "license": "ODbL (OpenStreetMap contributors) via Protomaps",
+    "attribution": "© OpenStreetMap contributors, Protomaps",
+    "commercialUse": true
+  },
+  "assets": [
+    {
+      "role": "pmtiles",
+      "file": "build/fixtures/maps/cape-town/basemap.pmtiles",
+      "sha256": "3c900e02f0345ad9c3e93640f0f128224d3f46c21b6fa7ed445fdb2093c133a5",
+      "bytes": 406849,
+      "rights": {
+        "license": "ODbL (OpenStreetMap contributors) via Protomaps",
+        "attribution": "© OpenStreetMap contributors, Protomaps",
+        "commercialUse": true
+      }
+    },
+    {
+      "role": "style",
+      "file": "build/fixtures/maps/cape-town/style.json",
+      "sha256": "06d78f8a364e8075a55486c8c4e2f7ef0ffd1ff3f89cb17f66a68ba5756da427",
+      "bytes": 1854,
+      "rights": {
+        "license": "ODbL (OpenStreetMap contributors) via Protomaps",
+        "attribution": "© OpenStreetMap contributors, Protomaps",
+        "commercialUse": true
+      }
+    },
+    {
+      "role": "sprite-json",
+      "file": "build/fixtures/maps/cape-town/sprites/sprite.json",
+      "sha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+      "bytes": 3,
+      "rights": {
+        "license": "ODbL (OpenStreetMap contributors) via Protomaps",
+        "attribution": "© OpenStreetMap contributors, Protomaps",
+        "commercialUse": true
+      }
+    },
+    {
+      "role": "sprite-image",
+      "file": "build/fixtures/maps/cape-town/sprites/sprite.png",
+      "sha256": "a4465c5ae3d16546df7eb76dfb42b7c69acd004ea7f5c2aa8b65535ac32c691b",
+      "bytes": 70,
+      "rights": {
+        "license": "ODbL (OpenStreetMap contributors) via Protomaps",
+        "attribution": "© OpenStreetMap contributors, Protomaps",
+        "commercialUse": true
+      }
+    },
+    {
+      "role": "glyph-font",
+      "file": "build/fixtures/maps/cape-town/glyphs/LabelFont.woff2",
+      "sha256": "0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d",
+      "bytes": 22288,
+      "rights": {
+        "license": "ODbL (OpenStreetMap contributors) via Protomaps",
+        "attribution": "© OpenStreetMap contributors, Protomaps",
+        "commercialUse": true
+      }
+    }
+  ],
+  "rendererParams": {
+    "pmtilesFile": "build/fixtures/maps/cape-town/basemap.pmtiles",
+    "pmtilesSha256": "3c900e02f0345ad9c3e93640f0f128224d3f46c21b6fa7ed445fdb2093c133a5",
+    "styleFile": "build/fixtures/maps/cape-town/style.json",
+    "styleSha256": "06d78f8a364e8075a55486c8c4e2f7ef0ffd1ff3f89cb17f66a68ba5756da427",
+    "spriteJsonFile": "build/fixtures/maps/cape-town/sprites/sprite.json",
+    "spriteJsonSha256": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "spritePngFile": "build/fixtures/maps/cape-town/sprites/sprite.png",
+    "spritePngSha256": "a4465c5ae3d16546df7eb76dfb42b7c69acd004ea7f5c2aa8b65535ac32c691b",
+    "glyphFontFile": "build/fixtures/maps/cape-town/glyphs/LabelFont.woff2",
+    "glyphFontSha256": "0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d",
+    "attribution": "© OpenStreetMap contributors, Protomaps"
+  },
+  "registrationSha256": "d3b5d43098af3e235d3af423725c6416b0ee5e8f2bf0febcb5edc43b240a867f"
+}

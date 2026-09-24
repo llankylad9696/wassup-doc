@@ -15,11 +15,13 @@ import { requireHandoffOrDeclare } from "./lib/handoff_guard.mjs";
 import { verifyGateIntegrity } from "./lib/gate_integrity.mjs";
 import {chapterFingerprint,sha256File as sha256} from "./lib/render_fingerprint.mjs";
 import { resolveEpisodeMode, sliceBasename } from "./lib/episode_mode.mjs";
+import { resolveHyperframesBinaries, withHyperframesSpawnOptions } from "./lib/hyperframes_binaries.mjs";
 verifyGateIntegrity("render_chapter.mjs");
 
 const ROOT = process.cwd();
 const SLICE_BASENAME = sliceBasename(resolveEpisodeMode(ROOT).mode);
 const here = path.dirname(fileURLToPath(import.meta.url));
+const { ffprobePath } = resolveHyperframesBinaries();
 const args = process.argv.slice(2);
 const target = args.find(a => !a.startsWith("--"));
 // Only gate the --all (whole-episode) path — a single-chapter re-render is exactly the
@@ -139,7 +141,7 @@ function renderOne(chDir) {
     process.exit(1);
   }
   if (expected != null) {
-    const ivR = sh("ffprobe", ["-v","error","-show_entries","format=duration","-of","csv=p=0", inputVid], { stdio: "pipe" });
+    const ivR = sh(ffprobePath, ["-v","error","-show_entries","format=duration","-of","csv=p=0", inputVid], { stdio: "pipe" });
     const ivDur = parseFloat(ivR.stdout || "0");
     if(ivR.status!==0||!Number.isFinite(ivDur)||ivDur<=0){console.error(`HARD STOP: ${chId}/${SLICE_BASENAME} cannot be probed`);state("render",key,"fail",`${SLICE_BASENAME} unprobeable`);process.exit(1);}
     if (Number.isFinite(ivDur) && ivDur > expected + 30) {
@@ -166,8 +168,9 @@ function renderOne(chDir) {
   // Proven Ep005: ch2_physio (499s) rendered at --quality high with it set to 3600000.)
   // Valid CLI tiers are draft|standard|high ("medium" is NOT accepted — the EP018 debug
   // log used the word loosely; the streaming-encode tier is "standard").
-  const autoQ = (expected ?? 999) > 130 ? "standard" : "high";
-  const validQualities = new Set(["draft", "standard", "high"]);
+  const isLongChapter = (expected ?? 999) > 130;
+  const autoQ = isLongChapter ? "standard" : "delivery";
+  const validQualities = new Set(["draft", "looks", "delivery", "standard", "high"]);
   const quality = validQualities.has(process.env.RENDER_QUALITY) ? process.env.RENDER_QUALITY : autoQ;
   // Belt-and-braces: scale the encode timeout to 5× expected duration (floor 600s) so even
   // an explicit RENDER_QUALITY=high on a long chapter cannot hit the 10-min default kill.
@@ -176,17 +179,22 @@ function renderOne(chDir) {
   console.log(`\n━━━ render ${chId} (--quality ${quality}, ${fps}fps, encTimeout=${encTimeout}ms) ━━━`);
   // Uses the same sh() helper as the check step above (same EINVAL fix) rather than a second
   // inline spawnSync -- this call would otherwise hit the identical Windows .cmd-shim crash.
+  // HyperFrames 0.8.x can checkpoint long captures into independently verified segments.
+  // Keep them after success so an interrupted re-render can resume rather than recapturing
+  // several minutes of identical chapter frames. Short chapters retain the simpler path.
+  const segmentedArgs = isLongChapter ? ["--resume", "--keep-segments"] : [];
   const r = sh("npx", ["hyperframes", "render", chDir,
-    "-o", out, "--format", "mp4", "--quality", quality, "--fps", fps, "--gpu"],
-    { stdio: "inherit", cwd: ROOT,
-      env: { ...process.env, FFMPEG_ENCODE_TIMEOUT_MS: encTimeout } });
+    "-o", out, "--format", "mp4", "--quality", quality, "--fps", fps, "--gpu", ...segmentedArgs],
+    withHyperframesSpawnOptions({ stdio: "inherit", cwd: ROOT,
+      env: { ...process.env, FFMPEG_ENCODE_TIMEOUT_MS: encTimeout,
+        ...(isLongChapter ? { HF_SEGMENTED_CAPTURE: "true" } : {}) } }));
   if (r.status !== 0 || !fs.existsSync(out)) {
     state("render", key, "fail", `exit=${r.status} output=${fs.existsSync(out) ? "present" : "MISSING"}`);
     console.error(`✘ ${chId} render FAILED`);
     return false;
   }
   const size = fs.statSync(out).size;
-  const dur = parseFloat(sh("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out]).stdout || "0");
+  const dur = parseFloat(sh(ffprobePath, ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out]).stdout || "0");
   const durOk = expected == null || Math.abs(dur - expected) <= 0.5;
   const minSize = Math.max(200_000, (expected || dur || 1) * 30_000); // ~30KB/s floor catches empty/black encodes
   if (size < minSize || !dur || !durOk) {
@@ -259,7 +267,7 @@ for (const d of dirs) {
   state("step", `hyperframes ${label} ${epGuess}/${chId}`, "start");
   // capture (not inherit) so contrast lines can be scanned; still printed below so the
   // live terminal view is unchanged for the user watching locally.
-  const r = sh("npx", ["hyperframes", "check", d], { stdio: "pipe" });
+  const r = sh("npx", ["hyperframes", "check", d], withHyperframesSpawnOptions({ stdio: "pipe" }));
   process.stdout.write(r.stdout || "");
   process.stderr.write(r.stderr || "");
   let hardFail = r.status !== 0;

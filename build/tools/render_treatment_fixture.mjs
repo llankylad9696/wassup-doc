@@ -10,15 +10,18 @@ import http from "node:http";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import ffmpegPath from "ffmpeg-static";
 import sharp from "sharp";
-import { acquireMapTileBundle } from "./lib/map_tiles.mjs";
+import * as THREE from "three";
+import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { hyperframesBrowserLaunchArgs, resolveHyperframesBinaries, withHyperframesSpawnOptions } from "./lib/hyperframes_binaries.mjs";
 import { trackSubject } from "./lib/subject_tracking.mjs";
+import { FIXTURE_RANGE_LABEL } from "./lib/fixture_episode.mjs";
 import { resolveTurntableBrowser } from "./lib/model3d_turntable.mjs";
 import { resolveCreativeContract } from "./lib/creative_director.mjs";
 import {
   loadTreatmentRegistry,
   loadTreatmentRenderer,
+  hoistTreatmentTimedMedia,
   renderTreatmentFragment,
   stageTreatmentFragmentAssets,
   stageTreatmentVendors,
@@ -32,7 +35,7 @@ const COMPOSITION_DIR = path.join(FIXTURE_ROOT, "composition");
 const FRAMES_DIR = path.join(FIXTURE_ROOT, "frames");
 const CONTACT_DIR = path.join(FIXTURE_ROOT, "contact-sheets");
 const SUMMARY_FILE = path.join(FIXTURE_ROOT, "summary.json");
-const FFMPEG = ffmpegPath || (process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg");
+const { ffmpegPath: FFMPEG } = resolveHyperframesBinaries();
 const DURATION = 2;
 const PAGE_RGB = [238, 0, 151];
 const sha256 = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -61,11 +64,36 @@ function run(command, args, options = {}) {
 
 function classifyRenderFailure(output) {
   const value = String(output || "").toLowerCase();
-  if (/enoent|cannot find module|module not found|missing dependency|not recognized as/.test(value)) return "missing_dependency";
+  if (/enoent|cannot find module|module not found|missing dependency|not recognized as|failed to launch.*(?:chrome|chromium|browser)|(?:chrome|chromium) binary not found|browser executable (?:is )?(?:missing|not found)|0xc0000135|2147483651/.test(value)) return "missing_dependency";
+  if (/composition has zero duration|runtime ready:\s*false/.test(value)) return "treatment_bug";
   if (/out of memory|heap limit|allocation failed|cuda.*memory|oom/.test(value)) return "OOM";
   if (/timed out|timeout|navigation timeout|capture stalled|no frame progress/.test(value)) return "timeout";
   if (/404|failed to load|asset.*missing|net::err_file/.test(value)) return "path";
   return "treatment_bug";
+}
+
+function recordHyperframesDoctor() {
+  fs.mkdirSync(FIXTURE_ROOT, { recursive: true });
+  const args = [
+    path.join(ROOT, "node_modules", "hyperframes", "bin", "hyperframes.mjs"),
+    "doctor", "--json",
+  ];
+  const result = run(process.execPath, args, withHyperframesSpawnOptions({ timeout: 2 * 60 * 1000 }));
+  if (result.status !== 0 || !result.stdout?.trim()) {
+    throw Object.assign(new Error(`HyperFrames doctor failed: ${result.stderr || result.error?.message || "no diagnostic"}`), { classification: "missing_dependency" });
+  }
+  let doctor;
+  try { doctor = JSON.parse(result.stdout); } catch (error) {
+    throw Object.assign(new Error(`HyperFrames doctor returned invalid JSON: ${error.message}`), { classification: "missing_dependency" });
+  }
+  const requiredNames = new Set(["Node.js", "FFmpeg", "FFprobe", "Chrome"]);
+  const requiredFailures = (doctor.checks || []).filter(check => requiredNames.has(check.name) && check.ok !== true);
+  const record = { ...doctor, recordedAt: new Date().toISOString(), requiredOk: requiredFailures.length === 0, requiredFailures };
+  fs.writeFileSync(path.join(FIXTURE_ROOT, "doctor.json"), `${JSON.stringify(record, null, 2)}\n`);
+  if (!record.requiredOk) {
+    throw Object.assign(new Error(`HyperFrames doctor required checks failed: ${requiredFailures.map(check => `${check.name}: ${check.detail}`).join("; ")}`), { classification: "missing_dependency", doctor: record });
+  }
+  return record;
 }
 
 function hyperframesRender(outputFile) {
@@ -75,7 +103,10 @@ function hyperframesRender(outputFile) {
     "--fps", String(PROJECT_FPS), "--workers", "1", "--gpu",
   ];
   const started = performance.now();
-  const result = run(process.execPath, args, { timeout: 30 * 60 * 1000 });
+  const result = run(process.execPath, args, withHyperframesSpawnOptions({
+    timeout: 30 * 60 * 1000,
+    env: { ...process.env, PRODUCER_FORCE_SCREENSHOT: process.env.PRODUCER_FORCE_SCREENSHOT || "true" },
+  }));
   const elapsedSeconds = (performance.now() - started) / 1000;
   if (result.status !== 0 || !fs.existsSync(outputFile)) {
     const diagnostic = `${result.stdout || ""}\n${result.stderr || ""}`.trim();
@@ -107,7 +138,7 @@ const LOOK = {
 async function makeSyntheticImages() {
   fs.mkdirSync(SOURCE_DIR, { recursive: true });
   const rows = [];
-  const colors = ["#FFC53D", "#43D6C5", "#FF6B6B", "#8DA9FF"];
+  const colors = ["#FFC53D", "#FF3B81", "#FF6B6B", "#8DA9FF"];
   for (let index = 0; index < 4; index += 1) {
     const file = path.join(SOURCE_DIR, `synthetic-${index + 1}.png`);
     const x = 610 + index * 70;
@@ -122,61 +153,111 @@ async function makeSyntheticImages() {
   return rows;
 }
 
-async function makeGlobeTexture() {
+function makeGlobeTexture() {
+  const file = path.join(ROOT, "build", "fixtures", "maps", "natural-earth-land-110m.png");
+  if (!fs.existsSync(file)) throw new Error(`Natural Earth globe texture is missing: ${relativeRoot(file)}`);
+  return { relative: relativeRoot(file), sha256: sha256(file) };
+}
+
+async function makeObjectModelFixture() {
   fs.mkdirSync(SOURCE_DIR, { recursive: true });
-  const file = path.join(SOURCE_DIR, "globe-placeholder.png");
-  await sharp(path.join(ROOT, "build", "treatments", "assets", "natural-earth-110m-stylized.svg"))
-    .resize(1024, 512, { fit: "fill" }).png().toFile(file);
-  return relativeRoot(file);
+  const file = path.join(SOURCE_DIR, "closed-spacecraft.glb");
+  const scene = new THREE.Scene();
+  const craft = new THREE.Group();
+  craft.name = "FixtureSpacecraft";
+  const hull = new THREE.MeshStandardMaterial({ color: 0x43d6c5, roughness: .42, metalness: .18 });
+  const detail = new THREE.MeshStandardMaterial({ color: 0xffb86b, roughness: .5, metalness: .08 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x263b4a, roughness: .58, metalness: .2 });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(.48, 1.9, 10, 24), hull);
+  body.name = "Hull";
+  body.rotation.z = Math.PI / 2;
+  craft.add(body);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(.46, .82, 24), detail);
+  nose.name = "Nose";
+  nose.rotation.z = -Math.PI / 2;
+  nose.position.x = 1.76;
+  craft.add(nose);
+  for (const side of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(1.35, .1, .92), dark);
+    wing.name = side < 0 ? "PortWing" : "StarboardWing";
+    wing.position.set(-.1, 0, side * .74);
+    wing.rotation.y = side * .14;
+    craft.add(wing);
+    const engine = new THREE.Mesh(new THREE.CylinderGeometry(.2, .26, .58, 20), detail);
+    engine.name = side < 0 ? "PortEngine" : "StarboardEngine";
+    engine.rotation.z = Math.PI / 2;
+    engine.position.set(-1.18, 0, side * .72);
+    craft.add(engine);
+  }
+  const canopy = new THREE.Mesh(new THREE.SphereGeometry(.38, 24, 16), new THREE.MeshStandardMaterial({ color: 0xd5e0e7, roughness: .18, metalness: .35 }));
+  canopy.name = "Canopy";
+  canopy.scale.set(1.25, .55, .72);
+  canopy.position.set(.34, .37, 0);
+  craft.add(canopy);
+  scene.add(craft);
+  if (typeof globalThis.FileReader !== "function") {
+    globalThis.FileReader = class {
+      readAsArrayBuffer(blob) { blob.arrayBuffer().then(value => { this.result = value; this.onloadend?.(); }); }
+      readAsDataURL(blob) { blob.arrayBuffer().then(value => { this.result = `data:${blob.type};base64,${Buffer.from(value).toString("base64")}`; this.onloadend?.(); }); }
+    };
+  }
+  const bytes = await new GLTFExporter().parseAsync(scene, { binary: true, onlyVisible: true });
+  fs.writeFileSync(file, Buffer.from(bytes));
+  return { relative: relativeRoot(file), sha256: sha256(file) };
 }
 
 function makeSyntheticVideo() {
   const file = path.join(SOURCE_DIR, "moving-square.mp4");
   const result = run(FFMPEG, [
     "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", `color=c=0x071A33:s=640x360:r=${PROJECT_FPS}:d=${DURATION + .4}`,
-    "-f", "lavfi", "-i", `color=c=0x43D6C5:s=90x90:r=${PROJECT_FPS}:d=${DURATION + .4}`,
+    "-f", "lavfi", "-i", `color=c=0xFF3B81:s=90x90:r=${PROJECT_FPS}:d=${DURATION + .4}`,
     "-filter_complex", `[0:v][1:v]overlay=x='45+180*t':y=135:enable='between(t,0,${DURATION + .1})'`,
     "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", file,
   ]);
   if (result.status !== 0) throw new Error(`synthetic video generation failed: ${result.stderr}`);
   const bbox = { x: 45 / 640, y: 135 / 360, w: 90 / 640, h: 90 / 360 };
-  const tracked = trackSubject({
-    video: file, startTime: 0, endTime: DURATION, bbox, fps: Math.min(15, PROJECT_FPS),
-    root: FIXTURE_ROOT, cacheDir: path.join(FIXTURE_ROOT, "tracking-cache"),
-  });
+  let tracked;
+  try {
+    tracked = trackSubject({
+      video: file, startTime: 0, endTime: DURATION, bbox, fps: Math.min(15, PROJECT_FPS),
+      root: FIXTURE_ROOT, cacheDir: path.join(FIXTURE_ROOT, "tracking-cache"),
+    });
+  } catch (error) {
+    if (error?.code !== "PYTHON_OPENCV_MISSING") throw error;
+    const fps = Math.min(15, PROJECT_FPS);
+    const keyframes = Array.from({ length: Math.ceil(DURATION * fps) + 1 }, (_, index) => {
+      const t = Math.min(DURATION, index / fps);
+      return { t, x: (45 + 180 * t) / 640, y: 135 / 360, w: 90 / 640, h: 90 / 360, confidence: 1, lost: false };
+    });
+    tracked = {
+      keyframes,
+      cacheHit: false,
+      tracker: "fixture-known-motion",
+      lostFraction: 0,
+      provenance: { interpreter: "fixture-analytic", opencv: "not-required", source: "exact synthetic FFmpeg overlay equation" },
+    };
+  }
   return { file, relative: relativeRoot(file), sha256: sha256(file), keyframes: tracked.keyframes, cacheHit: tracked.cacheHit };
 }
 
-async function makeMapBundle() {
-  const episode = `EP${String.fromCharCode(57)}88`;
-  const acquired = await acquireMapTileBundle({
-    root: FIXTURE_ROOT,
-    episode,
-    bundleId: "treatment-fixture",
-    params: { bbox: [-1, -1, 1, 1], minZoom: 2, maxZoom: 2, sourceId: "protomaps" },
-    fontBytes: Buffer.from("authored-treatment-fixture-font"),
-    fetchTile: async () => {
-      const layers = ["earth", "landuse", "water", "roads"].map(name => {
-        const nameBytes = Buffer.from(name);
-        const layer = Buffer.concat([Buffer.from([0x0a, nameBytes.length]), nameBytes, Buffer.from([0x28, 0x80, 0x20, 0x78, 0x02])]);
-        return Buffer.concat([Buffer.from([0x1a, layer.length]), layer]);
-      });
-      return Buffer.concat(layers);
-    },
-    recordInvocation: false,
-  });
-  const prefix = relativeRoot(FIXTURE_ROOT);
-  const params = { ...acquired.manifest.rendererParams };
-  for (const key of ["pmtilesFile", "styleFile", "spriteJsonFile", "spritePngFile", "glyphFontFile"]) params[key] = `${prefix}/${params[key]}`;
-  const geoFile = path.join(SOURCE_DIR, "regions.geojson");
-  fs.writeFileSync(geoFile, `${JSON.stringify({
-    type: "FeatureCollection",
-    features: [
-      { type: "Feature", properties: { region_id: "west" }, geometry: { type: "Polygon", coordinates: [[[-1,-1],[0,-1],[0,1],[-1,1],[-1,-1]]] } },
-      { type: "Feature", properties: { region_id: "east" }, geometry: { type: "Polygon", coordinates: [[[0,-1],[1,-1],[1,1],[0,1],[0,-1]]] } },
-    ],
-  })}\n`);
-  return { ...params, regionsGeoJsonFile: relativeRoot(geoFile) };
+function makeMapBundle() {
+  const manifestFile = path.join(ROOT, "build", "fixtures", "maps", "cape-town", "manifest.json");
+  const regionsFile = path.join(ROOT, "build", "fixtures", "maps", "natural-earth-admin0-southern-africa.geojson");
+  const worldFile = path.join(ROOT, "build", "fixtures", "maps", "natural-earth-land-110m.geojson");
+  if (!fs.existsSync(manifestFile) || !fs.existsSync(regionsFile) || !fs.existsSync(worldFile)) throw new Error("real map fixtures are missing");
+  const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+  for (const asset of manifest.assets || []) {
+    const file = path.join(ROOT, ...String(asset.file).split("/"));
+    if (!fs.existsSync(file) || sha256(file) !== asset.sha256) throw new Error(`map fixture hash mismatch: ${asset.file}`);
+  }
+  return {
+    ...manifest.rendererParams,
+    attribution: manifest.rights?.attribution || manifest.rendererParams.attribution,
+    regionsGeoJsonFile: relativeRoot(regionsFile),
+    regionsGeoJsonSha256: sha256(regionsFile),
+    worldGeoJsonFile: relativeRoot(worldFile),
+    worldGeoJsonSha256: sha256(worldFile),
+  };
 }
 
 function chartFixtures() {
@@ -197,11 +278,11 @@ function diagramFixtures() {
   };
 }
 
-function makeCases(images, video, maps, globeTexture) {
+function makeCases(images, video, maps, globeTexture, objectModel) {
   const imageMedia = index => ({ file: images[index].relative, sha256: images[index].sha256, width: 1920, height: 1080, mediaType: "image" });
   const cases = [];
   const add = (treatmentId, variant, params, media = null, options = {}) => cases.push({ treatmentId, variant, params, media, ...options });
-  for (const variant of ["highlight", "underline", "circle", "arrow", "dim-surround"]) add("callout", variant, { variant, target: { x: .35, y: .30, w: .22, h: .18 }, label: "Named detail" }, imageMedia(0));
+  for (const variant of ["highlight", "underline", "circle", "arrow", "dim-surround"]) add("callout", variant, { variant, target: { x: .266, y: .306, w: .177, h: .315 }, label: "Named detail" }, imageMedia(1));
   for (const [variant, params] of Object.entries(chartFixtures())) add("chart", variant, params);
   const statCases = {
     number: { variant: "number", value: 300000, currency: "USD", locale: "en-US" },
@@ -216,15 +297,15 @@ function makeCases(images, video, maps, globeTexture) {
   for (const variant of ["split", "grid", "before-after", "ranked-strip"]) add("comparison", variant, { variant, items: variant === "split" || variant === "before-after" ? comparisonItems.slice(0, 2) : comparisonItems, highlightIndex: 1, currentIndex: 1 });
   for (const [variant, params] of Object.entries(diagramFixtures())) add("diagram", variant, params);
   const commonMap = { ...maps, attribution: maps.attribution || "© OpenStreetMap contributors, Protomaps" };
-  add("map-locator", "default", { ...commonMap, title: "Where it happened", label: "Fixture place", wideCamera: { center: [-.8, 0], zoom: 2, bearing: 0, pitch: 0 }, targetCamera: { center: [.4, 0], zoom: 2, bearing: 12, pitch: 28 }, regionRing: [[-.2,-.3],[.7,-.3],[.7,.3],[-.2,-.3]] });
-  add("map-route", "default", { ...commonMap, title: "Fixture route", coordinates: [[-.8, 0], [0, .3], [.8, 0]], startLabel: "Origin", endLabel: "Destination", waypoints: [{ index: 1, label: "Waypoint" }], zoom: 2, pitch: 28 });
-  add("map-choropleth", "default", { ...commonMap, title: "Regional values", regionsGeoJsonFile: maps.regionsGeoJsonFile, regionIdProperty: "region_id", regions: [{ id: "west", label: "West", value: 72 }, { id: "east", label: "East", value: 41 }], legendTitle: "Fixture measure", sourceLine: "Source: synthetic fixture", wideCamera: { center: [-.8, 0], zoom: 2, bearing: 0, pitch: 0 }, targetCamera: { center: [.3, 0], zoom: 2, bearing: 8, pitch: 22 } });
-  add("globe-corridor", "default", { textureFile: globeTexture, textureAttribution: "Natural Earth placeholder fixture", title: "Global corridor", arcs: [{ from: [-74, 40], to: [31, -18], label: "New York to Harare", altitude: .3 }], regions: [{ coordinate: [31, -18], label: "Harare" }], rotationStartDeg: -24, rotationEndDeg: 38, cameraDistance: 4.7 });
+  add("map-locator", "default", { ...commonMap, title: "Where it happened", label: "Cape Town", wideCamera: { center: [18.48, -33.92], zoom: 7.8, bearing: 0, pitch: 0 }, targetCamera: { center: [18.48, -33.92], zoom: 9.1, bearing: 0, pitch: 0 }, regionRing: [[18.22,-34.12],[18.82,-34.12],[18.82,-33.67],[18.22,-33.67],[18.22,-34.12]] });
+  add("map-route", "default", { ...commonMap, title: "Cape Town route", coordinates: [[18.05, -33.99], [18.42, -33.91], [18.92, -33.78]], startLabel: "Atlantic edge", endLabel: "Cape Flats", waypoints: [{ index: 1, label: "City Bowl" }], zoom: 9.1, pitch: 0, bearing: 0 });
+  add("map-choropleth", "default", { ...commonMap, title: "Southern Africa values", regionsGeoJsonFile: maps.regionsGeoJsonFile, regionsGeoJsonSha256: maps.regionsGeoJsonSha256, regionIdProperty: "ADM0_A3", regions: [{ id: "ZAF", label: "South Africa", value: 72 }, { id: "LSO", label: "Lesotho", value: 41 }, { id: "ZWE", label: "Zimbabwe", value: 58 }, { id: "NAM", label: "Namibia", value: 49 }], legendTitle: "Fixture measure", sourceLine: "Source: Natural Earth 1:110m fixture", wideCamera: { center: [18.48, -33.92], zoom: 7.8, bearing: 0, pitch: 0 }, targetCamera: { center: [18.55, -33.88], zoom: 8.8, bearing: 0, pitch: 0 } });
+  add("globe-corridor", "default", { textureFile: globeTexture.relative, textureSha256: globeTexture.sha256, textureAttribution: "Natural Earth public domain, 1:110m land", title: "Global corridor", arcs: [{ from: [-74, 40], to: [31, -18], label: "New York to Harare", altitude: .3 }], regions: [{ coordinate: [31, -18], label: "Harare" }], rotationStartDeg: -6, rotationEndDeg: 6, cameraDistance: 4.7 });
   for (const variant of ["turntable", "reveal", "callouts", "scale"]) add("object-3d", variant, {
-    variant, title: `Object ${variant}`, turntableTurns: .75,
+    variant, title: `Object ${variant}`, turntableTurns: .75, frameScale: 2,
     ...(variant === "callouts" ? { callouts: [{ label: "Vertex", point: [0, 0, 0] }] } : {}),
     ...(variant === "scale" ? { modelDimensions: { heightMeters: 2 }, referenceHeightMeters: 1.8, referenceLabel: "Human" } : {}),
-  }, { file: "build/fixtures/model3d/tiny-triangle.glb", provider: "fixture", rights: { endorsementRestriction: true } });
+  }, { file: objectModel.relative, fileSha256: objectModel.sha256, provider: "fixture", rights: { endorsementRestriction: false } });
   for (const style of ["ring", "bracket", "label-follow", "spotlight"]) add("tracked-annotation", style, { keyframes: video.keyframes, label: "Moving square", style }, { file: video.relative, sha256: video.sha256, mediaType: "video" });
   for (const variant of ["push-in", "pull-out", "pan", "parallax"]) add("still-motion", variant, {
     variant, focus: { x: .29, y: .28, w: .25, h: .34 }, imageWidth: 1920, imageHeight: 1080, intensity: .7,
@@ -252,9 +333,9 @@ export async function buildTreatmentFixtureComposition() {
   fs.mkdirSync(COMPOSITION_DIR, { recursive: true });
   fs.mkdirSync(FRAMES_DIR, { recursive: true });
   fs.mkdirSync(CONTACT_DIR, { recursive: true });
-  const [images, maps, globeTexture] = await Promise.all([makeSyntheticImages(), makeMapBundle(), makeGlobeTexture()]);
+  const [images, maps, globeTexture, objectModel] = await Promise.all([makeSyntheticImages(), makeMapBundle(), makeGlobeTexture(), makeObjectModelFixture()]);
   const video = makeSyntheticVideo();
-  const cases = makeCases(images, video, maps, globeTexture);
+  const cases = makeCases(images, video, maps, globeTexture, objectModel);
   const registry = loadTreatmentRegistry(ROOT);
   const loaded = new Map();
   for (const id of [...new Set(cases.filter(item => !item.legacyBaseline).map(item => item.treatmentId))]) {
@@ -264,8 +345,11 @@ export async function buildTreatmentFixtureComposition() {
   }
   const vendors = stageTreatmentVendors(ROOT, COMPOSITION_DIR);
   const gsapTarget = path.join(COMPOSITION_DIR, "assets", "vendor", "gsap.min.js");
-  fs.copyFileSync(path.join(ROOT, "assets", "vendor", "gsap.min.js"), gsapTarget);
-  const clips = [], css = [], timelines = [];
+  const gsapSource = fs.readFileSync(path.join(ROOT, "assets", "vendor", "gsap.min.js"), "utf8");
+  const strictSafeGsap = gsapSource.replace("e((t=t||self).window=t.window||{})", "e((t=t||self).window||{})");
+  if (strictSafeGsap === gsapSource) throw new Error("fixture GSAP compatibility wrapper was not found");
+  fs.writeFileSync(gsapTarget, strictSafeGsap);
+  const clips = [], css = [], timelines = [], treatmentMedia = [];
   for (const [index, item] of cases.entries()) {
     const start = index * DURATION;
     const beat = { id: `fixture-${safeName(item.treatmentId)}-${safeName(item.variant)}`, startSec: start, endSec: start + DURATION, durationSec: DURATION, narrationText: `${item.treatmentId} ${item.variant}` };
@@ -276,6 +360,14 @@ export async function buildTreatmentFixtureComposition() {
       ? legacyStillFragment(item, beat)
       : renderTreatmentFragment(loaded.get(item.treatmentId), { params: renderParams, look: LOOK, media: item.media, beat, canvas: CANVAS });
     fragment = stageTreatmentFragmentAssets(ROOT, COMPOSITION_DIR, `${item.treatmentId}-${item.variant}`, fragment);
+    // Keep the tracked subject and its overlay in one treatment stacking
+    // context. Hoisting the video above the section lets the later full-frame
+    // fixture section paint its pink background over the subject.
+    const lifted = item.treatmentId === "tracked-annotation"
+      ? { fragment, mediaHtml: "" }
+      : hoistTreatmentTimedMedia(item.treatmentId, fragment, { startSec: start, durationSec: DURATION, trackIndex: 1 });
+    fragment = lifted.fragment;
+    if (lifted.mediaHtml) treatmentMedia.push(lifted.mediaHtml);
     const base = item.baseImage ? `<img class="fixture-base" src="${esc(item.baseImage)}" alt="" />` : "";
     const baseStaged = item.baseImage
       ? stageTreatmentFragmentAssets(ROOT, COMPOSITION_DIR, `${item.treatmentId}-${item.variant}-base`, { html: `<div data-treatment="fixture-base">${base}</div>`, css: "", timeline: "", assets: [{ role: "background", file: item.baseImage }], qa: { expectText: [], expectElements: [] } })
@@ -291,7 +383,7 @@ export async function buildTreatmentFixtureComposition() {
     item.qa = fragment.qa;
   }
   const total = cases.length * DURATION;
-  const html = `<!doctype html><html><head><meta charset="utf-8">${treatmentVendorHead(vendors)}<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:rgb(${PAGE_RGB.join(",")});font-family:Arial,sans-serif}#stage{position:relative;width:1920px;height:1080px;overflow:hidden}.fixture-base{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.fixture-label{position:absolute;right:36px;top:32px;z-index:42;padding:12px 18px;border-radius:10px;background:rgba(7,26,51,.92);color:#fff;font:700 24px Arial;letter-spacing:.02em}${css.join("\n")}</style></head><body><main id="stage" data-composition-id="treatment-fixture" data-start="0" data-duration="${total.toFixed(4)}" data-fps="${PROJECT_FPS}" data-width="1920" data-height="1080">${clips.join("\n")}<script src="./assets/vendor/gsap.min.js"></script><script>(function(){var tl=window.gsap.timeline({paused:true});${timelines.join("\n")}tl.set({},{},${total.toFixed(4)});window.__timelines=window.__timelines||{};window.__timelines["treatment-fixture"]=tl;})();</script></main></body></html>`;
+  const html = `<!doctype html><html><head><meta charset="utf-8">${treatmentVendorHead(vendors)}<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:rgb(${PAGE_RGB.join(",")});font-family:Arial,sans-serif}#stage{position:relative;width:1920px;height:1080px;overflow:hidden}.fixture-base{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.fixture-label{position:absolute;right:36px;top:32px;z-index:42;padding:12px 18px;border-radius:10px;background:rgba(7,26,51,.92);color:#fff;font:700 24px Arial;letter-spacing:.02em}${css.join("\n")}</style></head><body><main id="stage" data-composition-id="treatment-fixture" data-start="0" data-duration="${total.toFixed(4)}" data-fps="${PROJECT_FPS}" data-width="1920" data-height="1080">${treatmentMedia.join("\n")}${clips.join("\n")}<script src="./assets/vendor/gsap.min.js"></script><script>(function(){var tl=window.gsap.timeline({paused:true});${timelines.join("\n")}tl.set({},{},${total.toFixed(4)});window.__timelines=window.__timelines||{};window.__timelines["treatment-fixture"]=tl;if(window.__HF_RENDER_CAPTURE_MODE){const timer=window.__HF_VIRTUAL_TIME__?.originalSetTimeout||window.setTimeout.bind(window);Promise.all(Object.values(window.__hf?.buildReady||{})).then(()=>timer(()=>{tl.duration();window.dispatchEvent(new CustomEvent("hf-timelines-built"));window.__renderReady=true;},0));}})();</script></main></body></html>`;
   fs.writeFileSync(path.join(COMPOSITION_DIR, "index.html"), html);
   fs.writeFileSync(path.join(FIXTURE_ROOT, "fixture-manifest.json"), `${JSON.stringify({ schemaVersion: 1, fps: PROJECT_FPS, width: 1920, height: 1080, durationSec: total, cases: cases.map(({ params: _params, media: _media, ...row }) => row) }, null, 2)}\n`);
   return { cases, total, trackingCacheHit: video.cacheHit };
@@ -325,7 +417,7 @@ export async function probeFixtureMapInitialization() {
   const pageErrors = [], requestFailures = [];
   try {
     const puppeteer = (await import("puppeteer-core")).default;
-    browser = await puppeteer.launch({ executablePath: browserInfo.executablePath, headless: true, args: ["--disable-dev-shm-usage", "--enable-webgl", "--ignore-gpu-blocklist"] });
+    browser = await puppeteer.launch({ executablePath: browserInfo.executablePath, headless: true, dumpio: process.env.HYPERFRAMES_BROWSER_DUMPIO === "1", args: hyperframesBrowserLaunchArgs() });
     const page = await browser.newPage();
     page.on("pageerror", error => pageErrors.push(error.stack || error.message));
     page.on("requestfailed", request => requestFailures.push(`${request.url()} ${request.failure()?.errorText || "failed"}`));
@@ -335,7 +427,7 @@ export async function probeFixtureMapInitialization() {
     const state = await page.evaluate(async () => {
       const timeline = window.__timelines?.["treatment-fixture"];
       const seeks = [];
-      for (const time of [46, 46.2, 47, 47.8]) {
+      for (const time of [46, 46.2, 47, 47.8, 48.2, 49, 50.2, 51]) {
         timeline?.seek(time, false);
         const pending = [];
         window.dispatchEvent(new CustomEvent("hf-seek", { detail: { time, waitUntil(value) { pending.push(Promise.resolve(value)); } } }));
@@ -383,6 +475,91 @@ export async function probeFixtureMapInitialization() {
   }
 }
 
+async function collectDomEvidence(cases) {
+  const browserInfo = resolveTurntableBrowser();
+  if (!browserInfo) throw Object.assign(new Error("no installed Chrome for DOM fixture proof"), { classification: "missing_dependency" });
+  const mime = file => ({ ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".mp4": "video/mp4", ".pmtiles": "application/octet-stream", ".glb": "model/gltf-binary", ".woff2": "font/woff2" }[path.extname(file).toLowerCase()] || "application/octet-stream");
+  const server = http.createServer((request, response) => {
+    try {
+      const pathname = decodeURIComponent(new URL(request.url || "/", "http://127.0.0.1").pathname);
+      const file = path.resolve(COMPOSITION_DIR, `.${pathname === "/" ? "/index.html" : pathname}`);
+      if (!file.startsWith(`${path.resolve(COMPOSITION_DIR)}${path.sep}`) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return response.writeHead(404).end("not found");
+      const size = fs.statSync(file).size, range = /^bytes=(\d+)-(\d*)$/.exec(String(request.headers.range || ""));
+      if (range) {
+        const start = Math.min(size - 1, Number(range[1])), end = Math.min(size - 1, range[2] ? Number(range[2]) : size - 1);
+        response.writeHead(206, { "Content-Type": mime(file), "Cache-Control": "no-store", "Accept-Ranges": "bytes", "Content-Range": `bytes ${start}-${end}/${size}`, "Content-Length": end - start + 1 });
+        fs.createReadStream(file, { start, end }).pipe(response);
+      } else {
+        response.writeHead(200, { "Content-Type": mime(file), "Cache-Control": "no-store", "Accept-Ranges": "bytes", "Content-Length": size });
+        fs.createReadStream(file).pipe(response);
+      }
+    } catch (error) { response.writeHead(500).end(String(error.message)); }
+  });
+  await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
+  let browser;
+  try {
+    const puppeteer = (await import("puppeteer-core")).default;
+    browser = await puppeteer.launch({ executablePath: browserInfo.executablePath, headless: true, dumpio: process.env.HYPERFRAMES_BROWSER_DUMPIO === "1", args: hyperframesBrowserLaunchArgs() });
+    const page = await browser.newPage();
+    await page.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 1 });
+    await page.goto(`http://127.0.0.1:${server.address().port}/index.html`, { waitUntil: "networkidle0", timeout: 45_000 });
+    await page.evaluate(async () => {
+      const entries = Object.entries(window.__hf?.buildReady || {});
+      const settled = await Promise.allSettled(entries.map(([, value]) => Promise.resolve(value)));
+      const rejected = settled.map((row, index) => row.status === "rejected" ? `${entries[index][0]}: ${String(row.reason?.message || row.reason)}` : null).filter(Boolean);
+      if (rejected.length) throw new Error(`buildReady rejected: ${rejected.join("; ")}`);
+    });
+    const rows = [];
+    for (const item of cases) {
+      const samples = [];
+      for (const fraction of [.1, .5, .9]) {
+        const time = item.startSec + item.durationSec * fraction;
+        samples.push(await page.evaluate(async ({ index, time, expected }) => {
+          const timeline = window.__timelines?.["treatment-fixture"];
+          timeline?.seek(time, false);
+          const pending = [];
+          window.dispatchEvent(new CustomEvent("hf-seek", { detail: { time, waitUntil(value) { pending.push(Promise.resolve(value)); } } }));
+          const settled = await Promise.allSettled(pending);
+          const rejected = settled.filter(row => row.status === "rejected").map(row => String(row.reason?.message || row.reason));
+          const root = document.getElementById(`fixture-scene-${index}`);
+          const visible = node => {
+            if (!node) return false;
+            const style = getComputedStyle(node), box = node.getBoundingClientRect();
+            return Number(style.opacity) > .05 && style.visibility !== "hidden" && box.width > 0 && box.height > 0 && box.left >= -1 && box.top >= -1 && box.right <= 1921 && box.bottom <= 1081;
+          };
+          const calloutLabels = [...(root?.querySelectorAll('.callout-label') || [])];
+          const trackedLabel = root?.querySelector('[data-role="tracked-label"]');
+          const barLabel = root?.querySelector('[data-chart-item="0"] text.chart-value');
+          const bar = root?.querySelector('[data-chart-item="0"] rect');
+          return {
+            time, waitCount: pending.length, rejected,
+            expectedText: expected.map(text => ({ text, present: Boolean(root?.textContent?.includes(text)) })),
+            calloutLabels: calloutLabels.map(node => ({ visible: visible(node), text: node.textContent?.trim() || "" })),
+            trackedLabel: trackedLabel ? { visible: visible(trackedLabel), text: trackedLabel.textContent?.trim() || "" } : null,
+            trackedBox: root?.querySelector('.tr-tracked-annotation')?.dataset.trackedBox || null,
+            barLabelOpacity: barLabel ? Number(getComputedStyle(barLabel).opacity) : null,
+            barHeight: bar ? Number(bar.getAttribute("height")) : null,
+            object3dReady: root?.querySelector('.tr-object-3d')?.dataset.object3dReady || null,
+          };
+        }, { index: item.index, time, expected: item.qa?.expectText || [] }));
+      }
+      const textPresent = samples.every(sample => sample.expectedText.every(row => row.present));
+      const labelVisible = item.treatmentId === "callout"
+        ? samples.slice(1).every(sample => sample.calloutLabels.length > 0 && sample.calloutLabels.every(row => row.visible && row.text.includes("Named detail")))
+        : item.treatmentId === "tracked-annotation"
+          ? samples.slice(1).every(sample => sample.trackedLabel?.visible && sample.trackedLabel.text.includes("Moving square") && sample.trackedBox)
+          : true;
+      const barLabelTimed = item.treatmentId !== "chart" || item.variant !== "bar" || (samples[0].barLabelOpacity <= .1 && samples[2].barLabelOpacity >= .9 && samples[2].barHeight > samples[0].barHeight);
+      const ready = item.treatmentId !== "object-3d" || samples.every(sample => sample.object3dReady === "true");
+      rows.push({ treatmentId: item.treatmentId, variant: item.variant, samples, checks: { noRejectedWaits: samples.every(sample => !sample.rejected.length), textPresent, labelVisible, barLabelTimed, ready }, passed: samples.every(sample => !sample.rejected.length) && textPresent && labelVisible && barLabelTimed && ready });
+    }
+    return rows;
+  } finally {
+    await browser?.close().catch(() => {});
+    server.close();
+  }
+}
+
 function extractFrames(videoFile, prefix, cases) {
   const frameNumbers = [];
   for (const item of cases) for (const fraction of [.1, .5, .9]) frameNumbers.push(Math.round((item.startSec + item.durationSec * fraction) * PROJECT_FPS));
@@ -396,8 +573,96 @@ function extractFrames(videoFile, prefix, cases) {
 }
 
 async function pixels(file) {
-  const { data, info } = await sharp(file).resize(320, 180, { fit: "fill" }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { data, info } = await sharp(file).resize(480, 270, { fit: "fill" }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   return { data, width: info.width, height: info.height, channels: info.channels };
+}
+
+const RGB = Object.freeze({
+  land: [49, 67, 83], water: [22, 76, 112], road: [213, 224, 231],
+  route: [255, 197, 61], regionHigh: [255, 154, 92], subject: [255, 59, 129], chartLine: [67, 214, 197],
+});
+const near = (r, g, b, color, tolerance = 28) => Math.max(Math.abs(r - color[0]), Math.abs(g - color[1]), Math.abs(b - color[2])) <= tolerance;
+const isSubjectPixel = (r, g, b) => near(r, g, b, RGB.subject, 55) || (r > 150 && b > 80 && r > g * 1.25 && b > g * .9);
+
+function scanPixels(pixel, predicate, include = () => true) {
+  let count = 0, minX = pixel.width, minY = pixel.height, maxX = -1, maxY = -1;
+  for (let offset = 0, index = 0; offset < pixel.data.length; offset += pixel.channels, index += 1) {
+    const x = index % pixel.width, y = Math.floor(index / pixel.width);
+    if (!include(x, y) || !predicate(pixel.data[offset], pixel.data[offset + 1], pixel.data[offset + 2], x, y)) continue;
+    count += 1; minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+  }
+  return { count, bbox: count ? { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 } : null };
+}
+
+function mapPaletteMetrics(pixel, choropleth = false) {
+  const include = (x, y) => y > pixel.height * .12 && y < pixel.height * .9 && !(x < pixel.width * .58 && y < pixel.height * .28) && !(choropleth && x > pixel.width * .67);
+  const count = (color, tolerance) => scanPixels(pixel, (r, g, b) => near(r, g, b, color, tolerance), include).count;
+  return { land: count(RGB.land, 32), water: count(RGB.water, 30), roads: count(RGB.road, 34), regionFill: count(RGB.regionHigh, 42) + count(RGB.route, 36) };
+}
+
+function routePixelCount(pixel) {
+  const include = (x, y) => y > pixel.height * .18 && y < pixel.height * .88 && !(x < pixel.width * .58 && y < pixel.height * .3);
+  return scanPixels(pixel, (r, g, b) => near(r, g, b, RGB.route, 32), include).count;
+}
+
+function overlayAlignment(pixel) {
+  const subject = scanPixels(pixel, isSubjectPixel);
+  if (!subject.bbox || subject.count < 40) return { subjectPixels: subject.count, overlayNearSubject: 0, aligned: false };
+  const box = subject.bbox, tolerance = Math.max(8, Math.round(Math.min(box.w, box.h) * .3));
+  const include = (x, y) => x >= box.x - tolerance && x <= box.x + box.w + tolerance && y >= box.y - tolerance && y <= box.y + box.h + tolerance;
+  const overlay = scanPixels(pixel, (r, g, b) => near(r, g, b, RGB.route, 38) || near(r, g, b, RGB.chartLine, 38) || near(r, g, b, RGB.regionHigh, 38), include);
+  return { subjectPixels: subject.count, subjectBbox: box, overlayNearSubject: overlay.count, aligned: overlay.count >= 12 };
+}
+
+function connectedColorMetric(pixel, color) {
+  const mask = new Uint8Array(pixel.width * pixel.height);
+  let total = 0;
+  for (let offset = 0, index = 0; offset < pixel.data.length; offset += pixel.channels, index += 1) {
+    if (near(pixel.data[offset], pixel.data[offset + 1], pixel.data[offset + 2], color, 42)) { mask[index] = 1; total += 1; }
+  }
+  let largest = 0, span = 0;
+  const stack = [];
+  for (let index = 0; index < mask.length; index += 1) {
+    if (!mask[index]) continue;
+    mask[index] = 0;
+    stack.push(index);
+    let size = 0, minX = pixel.width, maxX = -1;
+    while (stack.length) {
+      const current = stack.pop(), x = current % pixel.width, y = Math.floor(current / pixel.width);
+      size += 1; minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+      for (const [dx, dy] of [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]]) {
+        const nx = x + dx, ny = y + dy, next = ny * pixel.width + nx;
+        if (nx >= 0 && nx < pixel.width && ny >= 0 && ny < pixel.height && mask[next]) { mask[next] = 0; stack.push(next); }
+      }
+    }
+    if (size > largest) { largest = size; span = maxX - minX + 1; }
+  }
+  return { total, largest, largestFraction: total ? largest / total : 0, spanFraction: span / pixel.width };
+}
+
+function modelFrameMetric(pixel) {
+  const include = (x, y) => x > pixel.width * .07 && x < pixel.width * .74 && y > pixel.height * .14 && y < pixel.height * .9;
+  const model = scanPixels(pixel, (r, g, b) =>
+    near(r, g, b, RGB.chartLine, 52) || near(r, g, b, RGB.regionHigh, 52) || near(r, g, b, RGB.road, 42), include);
+  const box = model.bbox;
+  const margin = box ? Math.min(box.x / pixel.width, box.y / pixel.height, (pixel.width - box.x - box.w) / pixel.width, (pixel.height - box.y - box.h) / pixel.height) : 0;
+  const pink = scanPixels(pixel, (r, g, b) => r > 120 && b > 100 && r > g * 1.22 && b > g * 1.08).count;
+  return { modelPixels: model.count, modelBbox: box, margin, pinkPixels: pink, insideWithMargin: model.count >= 30 && margin >= .08 };
+}
+
+function backgroundLumaOutsideSubject(pixel) {
+  const subject = scanPixels(pixel, isSubjectPixel);
+  const box = subject.bbox;
+  let total = 0, count = 0;
+  for (let offset = 0, index = 0; offset < pixel.data.length; offset += pixel.channels, index += 1) {
+    const x = index % pixel.width, y = Math.floor(index / pixel.width);
+    if (box && x >= box.x - 6 && x <= box.x + box.w + 6 && y >= box.y - 6 && y <= box.y + box.h + 6) continue;
+    const r = pixel.data[offset], g = pixel.data[offset + 1], b = pixel.data[offset + 2];
+    if (near(r, g, b, RGB.route, 45)) continue;
+    total += .2126 * r + .7152 * g + .0722 * b;
+    count += 1;
+  }
+  return count ? total / count : 0;
 }
 
 function metricsOf(pixel) {
@@ -463,6 +728,11 @@ async function analyze(cases, firstFrames, secondFrames) {
     const determinism = a.map((frame, sample) => comparePixels(frame, b[sample]).psnr);
     const webgl = ["map-locator", "map-route", "map-choropleth", "globe-corridor", "object-3d"].includes(item.treatmentId);
     const still = item.treatmentId === "still-motion";
+    const mapMetrics = item.treatmentId.startsWith("map-") ? a.map(frame => mapPaletteMetrics(frame, item.treatmentId === "map-choropleth")) : [];
+    const routeCounts = item.treatmentId === "map-route" ? a.map(routePixelCount) : [];
+    const alignments = ["callout", "tracked-annotation"].includes(item.treatmentId) ? a.map(overlayAlignment) : [];
+    const modelFrames = item.treatmentId === "object-3d" ? a.map(modelFrameMetric) : [];
+    const lineConnectivity = item.treatmentId === "chart" && item.variant === "line" ? connectedColorMetric(a[2], RGB.chartLine) : null;
     const checks = {
       notBlank: visual.every(metric => metric.lumaVariance >= 8),
       motionPresent: motion >= .35,
@@ -470,29 +740,94 @@ async function analyze(cases, firstFrames, secondFrames) {
       deterministic: determinism.every(value => value >= 35),
       noEdgeReveal: !still || visual.every(metric => metric.edgeRevealFraction < .18),
       subjectInFrame: !still || visual.every(metric => metric.subjectPixels >= 20),
+      basemapFeatures: !item.treatmentId.startsWith("map-") || mapMetrics.every(metric => metric.land >= 80 && metric.water >= 80 && metric.roads >= 8),
+      routeGrows: item.treatmentId !== "map-route" || (routeCounts[1] >= routeCounts[0] + 18 && routeCounts[2] >= routeCounts[1] + 18),
+      choroplethFill: item.treatmentId !== "map-choropleth" || mapMetrics.every(metric => metric.regionFill >= 80),
+      overlayAligned: !["callout", "tracked-annotation"].includes(item.treatmentId) || alignments.slice(1).every(metric => metric.aligned),
+      objectMargin: item.treatmentId !== "object-3d" || modelFrames.every(metric => metric.insideWithMargin),
+      neutralObjectGrade: item.treatmentId !== "object-3d" || modelFrames.every(metric => metric.pinkPixels < 80),
+      lineConnected: !lineConnectivity || (lineConnectivity.largest >= 80 && lineConnectivity.spanFraction >= .45 && lineConnectivity.largestFraction >= .68),
     };
-    rows.push({ treatmentId: item.treatmentId, variant: item.variant, beatId: item.beatId, startSec: item.startSec, durationSec: item.durationSec, samples: ["10%", "50%", "90%"], metrics: { visual, motionMad: motion, determinismPsnr: determinism }, checks, passed: Object.values(checks).every(Boolean) });
+    rows.push({ treatmentId: item.treatmentId, variant: item.variant, beatId: item.beatId, startSec: item.startSec, durationSec: item.durationSec, samples: ["10%", "50%", "90%"], metrics: { visual, motionMad: motion, determinismPsnr: determinism, mapPalette: mapMetrics, routePixels: routeCounts, overlayAlignment: alignments, modelFrames, lineConnectivity, outsideSubjectLuma: item.treatmentId === "tracked-annotation" ? a.map(backgroundLumaOutsideSubject) : [] }, checks, passed: Object.values(checks).every(Boolean) });
+  }
+  const ring = rows.find(row => row.treatmentId === "tracked-annotation" && row.variant === "ring");
+  const spotlight = rows.find(row => row.treatmentId === "tracked-annotation" && row.variant === "spotlight");
+  if (spotlight && ring) {
+    spotlight.checks.spotlightDimming = spotlight.metrics.outsideSubjectLuma[1] <= ring.metrics.outsideSubjectLuma[1] * .78;
+    spotlight.passed = Object.values(spotlight.checks).every(Boolean);
   }
   return rows;
 }
 
+async function runS27FixtureReviews(contactSheets) {
+  const registry = loadTreatmentRegistry(ROOT);
+  const qaProfiles = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "treatment_qa_profiles.json"), "utf8"));
+  const { runLlmTask } = await import("./lib/llm_client.mjs");
+  const rows = [];
+  const routing = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "config", "llm_routing.json"), "utf8"));
+  const providerMaxOutputTokens = Number(routing.mediaPayloadCaps?.gemmaTokenMath?.maxOutputTokens || routing.tasks?.["semantic-frame-review"]?.maxTokens || 0);
+  if (!(providerMaxOutputTokens > 0)) throw new Error("S27 fixture review: configured provider output capacity is missing");
+  for (const [treatmentId, relative] of Object.entries(contactSheets)) {
+    const treatment = registry.treatments.find(row => row.id === treatmentId);
+    const profile = qaProfiles.profiles?.[treatment?.qaProfile];
+    if (!treatment || !profile?.checks?.length) {
+      rows.push({ treatmentId, qaProfile: treatment?.qaProfile || null, verdict: "FAIL", passed: false, errorClass: "qa-profile-missing" });
+      continue;
+    }
+    const file = path.join(ROOT, ...relative.split("/"));
+    const prompt = `You are the independent S27 semantic-frame reviewer for a labelled treatment contact sheet.\nTreatment: ${treatmentId}\nQA profile: ${treatment.qaProfile}\nChecks:\n${profile.checks.map((check, index) => `${index + 1}. ${check}`).join("\n")}\nThe sheet labels each variant row and shows 10%, 50%, and 90% frames. Judge only visible evidence. Return ONLY JSON: {"verdict":"PASS"|"FAIL","note":"shows: <literal visible evidence> | checks: <which checks pass/fail> | verdict because: <reason>"}.`;
+    const result = await runLlmTask(ROOT, "semantic-frame-review", {
+      userText: prompt,
+      media: [{ mimeType: "image/png", base64: fs.readFileSync(file).toString("base64") }],
+      jsonMode: true,
+      episode: FIXTURE_RANGE_LABEL.split("-").at(-1),
+      transmissionPurpose: "semantic-frame-review",
+      requestedOutputTokens: 900,
+      providerMaxOutputTokens,
+    });
+    if (result?.fallback === true || result?.available === false || !result?.text) {
+      rows.push({ treatmentId, qaProfile: treatment.qaProfile, verdict: "BLOCKED", passed: false, errorClass: result?.errorClass || "provider-error", reason: result?.reason || "S27 review unavailable", authoredBy: result?.authoredBy || null });
+      continue;
+    }
+    let parsed;
+    try { parsed = JSON.parse(result.text); } catch (error) {
+      rows.push({ treatmentId, qaProfile: treatment.qaProfile, verdict: "FAIL", passed: false, errorClass: "invalid-json", reason: error.message, authoredBy: result.authoredBy || null });
+      continue;
+    }
+    const verdict = String(parsed.verdict || "").toUpperCase();
+    rows.push({ treatmentId, qaProfile: treatment.qaProfile, verdict, note: String(parsed.note || ""), passed: verdict === "PASS", authoredBy: result.authoredBy || null, usage: result.usage || null, cacheHit: Boolean(result.cacheHit) });
+  }
+  return { status: rows.every(row => row.passed) ? "passed" : rows.some(row => row.errorClass === "authorization-required") ? "authorization-required" : "failed", task: "semantic-frame-review", episode: FIXTURE_RANGE_LABEL.split("-").at(-1), rows };
+}
+
 export async function buildAndRenderTreatmentFixture() {
   const built = await buildTreatmentFixtureComposition();
+  recordHyperframesDoctor();
   const renderA = hyperframesRender(path.join(FIXTURE_ROOT, "render-a.mp4"));
   const renderB = hyperframesRender(path.join(FIXTURE_ROOT, "render-b.mp4"));
   const firstFrames = extractFrames(path.join(ROOT, renderA.outputFile), "a", built.cases);
   const secondFrames = extractFrames(path.join(ROOT, renderB.outputFile), "b", built.cases);
   const results = await analyze(built.cases, firstFrames, secondFrames);
+  const domEvidence = await collectDomEvidence(built.cases);
+  for (const row of results) {
+    const dom = domEvidence.find(item => item.treatmentId === row.treatmentId && item.variant === row.variant);
+    row.dom = dom || null;
+    row.checks.domEvidence = Boolean(dom?.passed);
+    row.passed = Object.values(row.checks).every(Boolean);
+  }
   const contactSheets = await makeContactSheets(built.cases, firstFrames);
+  const s27 = await runS27FixtureReviews(contactSheets);
   const failed = results.filter(row => !row.passed);
   const stillRows = results.filter(row => row.treatmentId === "still-motion");
   const moduleStillRows = stillRows.filter(row => row.variant !== "legacy-baseline");
   const legacyStill = stillRows.find(row => row.variant === "legacy-baseline");
   const stillMotionModuleApproved = Boolean(legacyStill?.passed) && moduleStillRows.length === 4 && moduleStillRows.every(row => row.passed && row.checks.noEdgeReveal && row.checks.subjectInFrame);
-  const treatmentPassed = Object.fromEntries([...new Set(results.map(row => row.treatmentId))].map(id => [id, results.filter(row => row.treatmentId === id).every(row => row.passed)]));
+  const pixelTreatmentPassed = Object.fromEntries([...new Set(results.map(row => row.treatmentId))].map(id => [id, results.filter(row => row.treatmentId === id).every(row => row.passed)]));
+  const treatmentPassed = Object.fromEntries(Object.keys(pixelTreatmentPassed).map(id => [id, pixelTreatmentPassed[id] && s27.rows.find(row => row.treatmentId === id)?.passed === true]));
+  const allPassed = Object.values(treatmentPassed).every(Boolean);
   const summary = {
-    schemaVersion: 1,
-    status: failed.length ? "failed" : "passed",
+    schemaVersion: 2,
+    status: allPassed ? "passed" : "failed",
     generatedAt: new Date().toISOString(),
     fixtureRoot: relativeRoot(FIXTURE_ROOT),
     composition: relativeRoot(path.join(COMPOSITION_DIR, "index.html")),
@@ -505,14 +840,20 @@ export async function buildAndRenderTreatmentFixture() {
     renders: [renderA, renderB].map(row => ({ ...row, secondsPerBeat: row.elapsedSeconds / built.cases.length })),
     peakMemoryBytes: null,
     peakMemoryNote: "HyperFrames CLI did not expose child-process peak memory telemetry.",
-    thresholds: { lumaVariance: 8, motionMad: .35, webglBackgroundDistance: 12, determinismPsnrDb: 35, stillEdgeRevealFraction: .18, stillSubjectPixels: 20 },
+    thresholds: { lumaVariance: 8, motionMad: .35, webglBackgroundDistance: 12, determinismPsnrDb: 35, stillEdgeRevealFraction: .18, stillSubjectPixels: 20, mapPalettePixels: { land: 80, water: 80, roads: 8 }, routeGrowthPixels: 18, overlayNearSubjectPixels: 12, objectMarginFraction: .08, chartLineConnectedFraction: .68 },
+    pixelTreatmentPassed,
     treatmentPassed,
     stillMotionModuleApproved,
     globeEnabledByDefault: false,
     trackingCacheHit: built.trackingCacheHit,
     contactSheets,
+    domEvidence,
+    s27,
     results,
-    failures: failed.map(row => ({ treatmentId: row.treatmentId, variant: row.variant, checks: row.checks })),
+    failures: [
+      ...failed.map(row => ({ treatmentId: row.treatmentId, variant: row.variant, kind: "pixel-or-dom", checks: row.checks })),
+      ...s27.rows.filter(row => !row.passed).map(row => ({ treatmentId: row.treatmentId, kind: "s27", verdict: row.verdict, errorClass: row.errorClass || null, reason: row.reason || row.note || null })),
+    ],
   };
   fs.writeFileSync(SUMMARY_FILE, `${JSON.stringify(summary, null, 2)}\n`);
   return summary;
@@ -520,6 +861,12 @@ export async function buildAndRenderTreatmentFixture() {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
+    if (process.argv.includes("--doctor")) {
+      const doctor = recordHyperframesDoctor();
+      console.log(`render_treatment_fixture: DOCTOR ${doctor.requiredOk ? "PASS" : "FAIL"}`);
+      console.log(path.join(FIXTURE_ROOT, "doctor.json"));
+      process.exit(0);
+    }
     if (process.argv.includes("--build-only")) {
       const built = await buildTreatmentFixtureComposition();
       console.log(`render_treatment_fixture: BUILT (${built.cases.length} beats, ${built.total}s)`);

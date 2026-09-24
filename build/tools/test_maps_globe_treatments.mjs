@@ -94,6 +94,7 @@ function assertFragment(module, params, attribution) {
   assert.match(fragment.css, /Fixture Display/);
   assert.match(fragment.timeline, /hf-seek/);
   assert.match(fragment.timeline, /waitUntil/);
+  assert.match(fragment.timeline, /__hf\.buildReady/);
   assert.doesNotMatch(fragment.timeline, /requestAnimationFrame|Date\.now|Math\.random/);
   assert.doesNotThrow(() => new Function("tl", "t0", fragment.timeline), `${module.TREATMENT_ID} timeline source parses`);
   assert.ok(Array.isArray(fragment.assets) && fragment.assets.length > 0);
@@ -136,7 +137,8 @@ for (const fragment of [locatorFragment, routeFragment, choroplethFragment]) {
 assert.match(routeFragment.timeline, /setData/);
 assert.match(globeFragment.timeline, /setDrawRange/);
 assert.match(globeFragment.timeline, /renderer\.render/);
-assert.match(globeFragment.timeline, /import\("\.\/assets\/vendor\/three\.module\.min\.js"\)/);
+assert.match(globeFragment.timeline, /__hf\.buildReady/);
+assert.match(globeFragment.timeline, /import\("\.\/assets\/vendor\/three\.module\.js"\)/);
 
 assert.deepEqual(locator.locatorCameraAt(locatorParams, .42), locator.locatorCameraAt(locatorParams, .42));
 assert.deepEqual(choropleth.choroplethCameraAt(choroplethParams, .42), choropleth.choroplethCameraAt(choroplethParams, .42));
@@ -254,4 +256,27 @@ for (const relative of [
   assert.doesNotMatch(source, /requestAnimationFrame|Date\.now|Math\.random/, `${relative} stays seek-deterministic`);
 }
 
-console.log("test_maps_globe_treatments: PASS (4 validators/fragments, deterministic cameras/routes/globe, mocked vector+satellite PMTiles acquisition/readback, rights and attribution)");
+const realFixtureDir = path.join(ROOT, "build", "fixtures", "maps", "cape-town");
+const realArchive = fs.readFileSync(path.join(realFixtureDir, "basemap.pmtiles"));
+assert.ok(realArchive.length > 0 && realArchive.length < 2 * 1024 * 1024, "real PMTiles fixture must remain non-empty and under 2 MB");
+const realReader = new PMTiles({
+  getKey: () => "memory://cape-town-real-fixture",
+  getBytes: async (offset, length) => {
+    const part = realArchive.subarray(offset, Math.min(realArchive.length, offset + length));
+    return { data: part.buffer.slice(part.byteOffset, part.byteOffset + part.byteLength) };
+  },
+});
+const realHeader = await realReader.getHeader();
+assert.equal(realHeader.tileType, TileType.Mvt);
+assert.equal(realHeader.minZoom, 0);
+assert.equal(realHeader.maxZoom, 8);
+assert.ok((await realReader.getZxy(8, 141, 153))?.data?.byteLength > 100, "Cape Town z8 tile must contain real vector data");
+const admin0 = JSON.parse(fs.readFileSync(path.join(ROOT, "build", "fixtures", "maps", "natural-earth-admin0-southern-africa.geojson"), "utf8"));
+assert.ok(admin0.features.length >= 4, "Natural Earth admin-0 fixture must include multiple countries");
+for (const id of ["ZAF", "LSO", "ZWE", "NAM"]) assert.ok(admin0.features.some(feature => feature.properties?.ADM0_A3 === id), `admin-0 fixture missing ${id}`);
+const rights = fs.readFileSync(path.join(ROOT, "build", "fixtures", "maps", "RIGHTS.md"), "utf8");
+assert.match(rights, /OpenStreetMap contributors/);
+assert.match(rights, /Natural Earth data is public domain/);
+assert.doesNotMatch(rights, /[?&]key=/i, "fixture rights must not contain the Protomaps credential");
+
+console.log("test_maps_globe_treatments: PASS (4 validators/fragments, deterministic cameras/routes/globe, mocked acquisition plus real Cape Town PMTiles/admin-0 readback, rights and attribution)");

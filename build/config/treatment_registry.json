@@ -483,6 +483,7 @@
           "startAngle": {"type": "number", "minimum": -6.283185307179586, "maximum": 6.283185307179586},
           "turntableTurns": {"type": "number", "minimum": 0, "maximum": 4},
           "elevationDegrees": {"type": "number", "minimum": -75, "maximum": 75},
+          "frameScale": {"type": "number", "minimum": 1, "maximum": 2, "description": "Deterministic camera-tightening factor for a deliberately close showcase frame."},
           "detailDistance": {"type": "number", "exclusiveMinimum": 0},
           "wholeDistance": {"type": "number", "exclusiveMinimum": 0},
           "modelDimensions": {"type": "object"},

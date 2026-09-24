@@ -1,0 +1,2 @@
+Cape Town basemap: © OpenStreetMap contributors, Protomaps (ODbL).
+Land, country boundaries, and derived globe texture: Natural Earth, public domain.

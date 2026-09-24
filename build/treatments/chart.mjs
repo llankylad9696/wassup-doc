@@ -148,8 +148,13 @@ function timelineFor(durationSec, selectors, mode = "reveal") {
   return selectors.map((selector, index) => {
     const at = count <= 1 ? 0 : spread * index / (count - 1);
     const remaining = Math.max(0.0001, duration - at);
-    if (mode === "line") return `tl.fromTo('${selector}',{strokeDashoffset:parseFloat(document.querySelector('${selector}').dataset.pathLength||0)},{strokeDashoffset:0,duration:${Math.min(remaining, Math.max(.0001, duration * .66)).toFixed(4)},ease:'power2.out'},t0 + ${at.toFixed(4)});`;
-    if (mode === "bar") return `tl.fromTo('${selector}',{attr:{height:0}},{attr:{height:parseFloat(document.querySelector('${selector}').dataset.finalHeight),y:parseFloat(document.querySelector('${selector}').dataset.finalY)},duration:${Math.min(remaining, animation).toFixed(4)},ease:'power3.out'},t0 + ${at.toFixed(4)});`;
+    if (mode === "line") return `tl.fromTo('${selector}',{strokeDashoffset:1},{strokeDashoffset:0,duration:${Math.min(remaining, Math.max(.0001, duration * .66)).toFixed(4)},ease:'power2.out'},t0 + ${at.toFixed(4)});`;
+    if (mode === "bar") {
+      const barDuration = Math.min(remaining, animation);
+      const labelSelector = selector.replace(/ rect$/, " text.chart-value");
+      return `tl.fromTo('${selector}',{attr:{height:0}},{attr:{height:parseFloat(document.querySelector('${selector}').dataset.finalHeight),y:parseFloat(document.querySelector('${selector}').dataset.finalY)},duration:${barDuration.toFixed(4)},ease:'power3.out'},t0 + ${at.toFixed(4)});` +
+        `tl.fromTo('${labelSelector}',{opacity:0,y:8},{opacity:1,y:0,duration:${Math.min(.2, Math.max(.0001, barDuration * .35)).toFixed(4)},ease:'power2.out'},t0 + ${(at + barDuration * .65).toFixed(4)});`;
+    }
     return `tl.fromTo('${selector}',{opacity:0,scale:.82},{opacity:1,scale:1,duration:${Math.min(remaining, animation).toFixed(4)},ease:'power3.out'},t0 + ${at.toFixed(4)});`;
   }).join("\n");
 }
@@ -175,11 +180,13 @@ function renderLine(params, look, canvas, id, colors, source) {
   const area = chartArea(canvas.width, canvas.height), max = Math.max(0, ...values), min = Math.min(0, ...values), yScale = d3.scaleLinear().domain([min, max || 1]).nice().range([area.bottom, area.top]), xScale = d3.scalePoint().domain(labels).range([area.left, area.right]).padding(.35);
   const points = rows.map((row, index) => [xScale(labels[index]), yScale(values[index])]);
   const linePath = d3.line().x((point) => point[0]).y((point) => point[1])(points) || "";
-  const length = Math.max(1, linePath.length * 9); // deterministic conservative dash length; data-path-length records it.
   const highlight = Number.isInteger(params.highlightIndex) ? params.highlightIndex : -1;
   const dots = rows.map((row, index) => `<g id="${id}-point-${index}" data-chart-item="${index}" data-value="${values[index]}"><circle cx="${points[index][0].toFixed(3)}" cy="${points[index][1].toFixed(3)}" r="${index === highlight ? 13 : 9}" fill="${index === highlight ? colorsFor(look)[1] : colorsFor(look)[0]}"/><text class="chart-value" x="${points[index][0].toFixed(3)}" y="${(points[index][1] - 22).toFixed(3)}" text-anchor="middle">${esc(fmt(values[index]))}</text></g>`).join("");
-  const svg = `${svgStart(canvas.width, canvas.height, params.title, colors)}<g id="${id}-plot"><line class="chart-axis" x1="${area.left}" y1="${area.bottom}" x2="${area.right}" y2="${area.bottom}"/><line class="chart-axis" x1="${area.left}" y1="${area.top}" x2="${area.left}" y2="${area.bottom}"/>${ticksMarkup(yScale, "y", colors, fmt, [area.left, area.right])}<path id="${id}-line-path" d="${linePath}" fill="none" stroke="${colorsFor(look)[0]}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${length}" stroke-dashoffset="${length}" data-path-length="${length}"/>${dots}${labelTicks(labels, xScale, area.bottom + 78, colors)}</g>${svgEnd(source, canvas.width, canvas.height, colors)}`;
-  return { svg, selectors: [`#${id}-line-path`, ...rows.map((_, index) => `#${id}-point-${index}`)], timelineMode: "line", qa: rows.flatMap((row, index) => [labelOf(row, `Item ${index + 1}`), fmt(values[index])]) };
+  // SVG pathLength normalizes the complete polyline to one dash. The previous text-length
+  // estimate could be shorter than the geometric path, producing repeated broken segments even
+  // when strokeDashoffset reached zero.
+  const svg = `${svgStart(canvas.width, canvas.height, params.title, colors)}<g id="${id}-plot"><line class="chart-axis" x1="${area.left}" y1="${area.bottom}" x2="${area.right}" y2="${area.bottom}"/><line class="chart-axis" x1="${area.left}" y1="${area.top}" x2="${area.left}" y2="${area.bottom}"/>${ticksMarkup(yScale, "y", colors, fmt, [area.left, area.right])}<path id="${id}-line-path" d="${linePath}" pathLength="1" fill="none" stroke="${colorsFor(look)[0]}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1" stroke-dashoffset="1" data-path-length="1"/>${dots}${labelTicks(labels, xScale, area.bottom + 78, colors)}</g>${svgEnd(source, canvas.width, canvas.height, colors)}`;
+  return { svg, selectors: [`#${id}-line-path`], timelineMode: "line", qa: rows.flatMap((row, index) => [labelOf(row, `Item ${index + 1}`), fmt(values[index])]) };
 }
 
 function renderDonut(params, look, canvas, id, colors, source) {
@@ -209,7 +216,7 @@ function renderStacked(params, look, canvas, id, colors, source) {
       const x = xScale(cursor), width = xScale(cursor + segment.value) - xScale(cursor), index = globalIndex++;
       const fill = index === params.highlightIndex ? palette[1] : palette[segmentIndex % palette.length];
       cursor += segment.value;
-      return `<g id="${id}-segment-${index}" data-chart-item="${index}" data-category="${rowIndex}" data-value="${segment.value}"><rect class="chart-mark" x="${x.toFixed(3)}" y="${y.toFixed(3)}" width="${Math.max(0, width).toFixed(3)}" height="${height.toFixed(3)}" fill="${fill}"/><text class="chart-value" x="${(x + width / 2).toFixed(3)}" y="${(y + height / 2 + 9).toFixed(3)}" text-anchor="middle">${esc(fmt(segment.value))}</text></g>`;
+      return `<g id="${id}-segment-${index}" data-chart-item="${index}" data-category="${rowIndex}" data-value="${segment.value}"><rect class="chart-mark" x="${x.toFixed(3)}" y="${y.toFixed(3)}" width="${Math.max(0, width).toFixed(3)}" height="${height.toFixed(3)}" fill="${fill}"/><text class="chart-value" x="${(x + width / 2).toFixed(3)}" y="${(y + height / 2 + 9).toFixed(3)}" text-anchor="middle">${esc(fmt(segment.value))}</text><text class="chart-segment-label chart-muted" x="${(x + width / 2).toFixed(3)}" y="${(y + height / 2 - 18).toFixed(3)}" text-anchor="middle">${esc(segment.label)}</text></g>`;
     }).join("");
   }).join("");
   const labels = rows.map((row, index) => labelOf(row, `Category ${index + 1}`));

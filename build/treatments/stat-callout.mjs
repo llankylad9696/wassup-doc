@@ -281,7 +281,10 @@ export function render({ params, look = {}, media = null, beat = {}, canvas = {}
     ? `<div data-role="secondary">${htmlEscape(secondaryText)}</div>`
     : "";
   const targetAttr = content.kind === "number" ? ` data-target="${htmlEscape(params.value)}"` : "";
-  const mainMarkup = `<div data-role="${mainRole}"${targetAttr} data-final-text="${htmlEscape(content.final)}">${htmlEscape(mainText)}</div>`;
+  const evidenceMarkup = content.kind === "number" || content.kind === "date"
+    ? `<span data-role="evidence-text" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;">${htmlEscape(content.final)}</span>`
+    : "";
+  const mainMarkup = `<div data-role="${mainRole}"${targetAttr} data-final-text="${htmlEscape(content.final)}">${htmlEscape(mainText)}</div>${evidenceMarkup}`;
   const variantClass = `tr-stat-callout--${htmlEscape(content.kind)}`;
   const html = `<div class="tr-stat-callout ${variantClass}" data-treatment="${TREATMENT_ID}" data-beat="${htmlEscape(beatId)}" data-variant="${htmlEscape(content.kind)}" style="width:${resolvedCanvas.width}px;height:${resolvedCanvas.height}px;"><div data-role="surface" class="tr-stat-callout__surface">${mediaMarkup}<div class="tr-stat-callout__dim"></div><div data-role="accent" class="tr-stat-callout__accent"></div><div data-role="content" class="tr-stat-callout__content">${mainMarkup}${secondaryMarkup}</div></div></div>`;
   const beatSelector = cssSelectorValue(beatId);

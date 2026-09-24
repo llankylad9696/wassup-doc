@@ -14,6 +14,7 @@ export const PARAMS_SCHEMA = {
     startAngle: { type: "number", minimum: -6.283185307179586, maximum: 6.283185307179586 },
     turntableTurns: { type: "number", minimum: 0, maximum: 4 },
     elevationDegrees: { type: "number", minimum: -75, maximum: 75 },
+    frameScale: { type: "number", minimum: 1, maximum: 2, description: "Deterministic camera-tightening factor for a deliberately close showcase frame." },
     detailDistance: { type: "number", exclusiveMinimum: 0 },
     wholeDistance: { type: "number", exclusiveMinimum: 0 },
     modelDimensions: { type: "object" },
@@ -82,11 +83,12 @@ export function validateParams(params) {
   for (const key of ["modelFile", "environmentFile", "title", "subtitle", "referenceLabel"]) {
     if (params[key] !== undefined && typeof params[key] !== "string") errors.push(`${key} must be a string`);
   }
-  for (const key of ["startAngle", "turntableTurns", "elevationDegrees", "detailDistance", "wholeDistance", "referenceHeightMeters"]) {
+  for (const key of ["startAngle", "turntableTurns", "elevationDegrees", "frameScale", "detailDistance", "wholeDistance", "referenceHeightMeters"]) {
     if (params[key] !== undefined && !finite(params[key])) errors.push(`${key} must be a finite number`);
   }
   if (params.turntableTurns !== undefined && (params.turntableTurns < 0 || params.turntableTurns > 4)) errors.push("turntableTurns must be between 0 and 4");
   if (params.elevationDegrees !== undefined && (params.elevationDegrees < -75 || params.elevationDegrees > 75)) errors.push("elevationDegrees must be between -75 and 75");
+  if (params.frameScale !== undefined && (params.frameScale < 1 || params.frameScale > 2)) errors.push("frameScale must be between 1 and 2");
   if (params.downscaleTextures !== undefined && typeof params.downscaleTextures !== "boolean") errors.push("downscaleTextures must be boolean");
 
   const stats = statsOf(params);
@@ -121,22 +123,32 @@ export function cameraForProgress({ variant = "turntable", progress = 0, radius 
   const r = Math.max(0.001, Number(radius) || 1);
   const elevation = (Number(params.elevationDegrees) || 12) * Math.PI / 180;
   const base = Number(params.startAngle) || 0;
+  const verticalFov = (Number(params.cameraFovDegrees) || 32) * Math.PI / 180;
+  const margin = clamp(Number(params.frameMarginFraction) || .1, .08, .25);
+  const projectedRadius = Math.max(.05, 1 - margin * 2);
+  const safeDistance = r * Math.sqrt(1 + 1 / (projectedRadius * Math.tan(verticalFov / 2)) ** 2);
   let angle = base;
-  let distance = r * 3.25;
+  const frameScale = clamp(Number(params.frameScale) || 1, 1, 2);
+  const framedDistance = safeDistance / frameScale;
+  let distance = framedDistance;
   if (variant === "turntable") {
     angle += p * Math.PI * 2 * (Number.isFinite(params.turntableTurns) ? params.turntableTurns : 0.5);
   } else if (variant === "reveal") {
-    const detail = Math.max(r * 1.25, Number(params.detailDistance) || r * 1.25);
-    const whole = Math.max(detail + 0.001, Number(params.wholeDistance) || r * 3.35);
+    // The close reveal angle can expose more horizontal extent than the
+    // bounding-sphere height suggests. Keep it tight, but preserve a real
+    // frame margin at the first seek sample too.
+    const revealMinDistance = frameScale > 1 ? safeDistance * .58 : safeDistance;
+    const detail = Math.max(revealMinDistance, Number(params.detailDistance) || revealMinDistance);
+    const whole = Math.max(detail * 1.16, Number(params.wholeDistance) || revealMinDistance * 1.28);
     distance = detail + (whole - detail) * smoothstep(p);
     angle += Math.sin(p * Math.PI) * 0.14;
   } else if (variant === "callouts") {
     const pauseProgress = smoothstep((p - 0.16) / 0.64);
     angle += (p < 0.16 ? p / 0.16 : 1) * 0.18 + pauseProgress * 0.26 + Math.max(0, p - 0.8) * 0.6;
-    distance = r * 3.05;
+    distance = framedDistance * 1.05;
   } else if (variant === "scale") {
     angle += p * Math.PI * 2 * 0.18;
-    distance = r * 3.5;
+    distance = framedDistance * 1.12;
   }
   const cosElevation = Math.cos(elevation);
   return {
@@ -152,7 +164,7 @@ export function cameraForProgress({ variant = "turntable", progress = 0, radius 
   };
 }
 
-function sceneScript({ beat, params, media, canvas, id, modelFile, environmentFile, rightsGuard }) {
+function sceneScript({ beat, params, media, canvas, id, modelFile, environmentFile, rightsGuard, background }) {
   const sceneConfig = {
     id,
     beatStart: Number(beat?.startSec) || 0,
@@ -162,6 +174,7 @@ function sceneScript({ beat, params, media, canvas, id, modelFile, environmentFi
     modelFile: chapterAssetUrl(modelFile),
     environmentFile: chapterAssetUrl(environmentFile),
     rightsGuard,
+    background,
   };
   return `<script type="module">
 import * as THREE from "three";
@@ -183,19 +196,22 @@ if (root && canvas && stage) {
   window.THREE = window.THREE || THREE;
   scenes.push(sceneState);
   const scene = new THREE.Scene();
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: false, antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
   renderer.setSize(CONFIG.canvas.width, CONFIG.canvas.height, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = false;
+  renderer.setClearColor(new THREE.Color(CONFIG.background || '#111820'), 1);
   const camera = new THREE.PerspectiveCamera(32, CONFIG.canvas.width / CONFIG.canvas.height, 0.01, 1000);
   const modelRoot = new THREE.Group();
   scene.add(modelRoot);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x20252b, 1.05));
-  const key = new THREE.DirectionalLight(0xffffff, 2.15);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x303840, 1.35));
+  const key = new THREE.DirectionalLight(0xffffff, 2.35);
   key.position.set(3.5, 5.5, 4.5);
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xb9d8ff, 0.72);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.62);
   fill.position.set(-4, 1.5, 2);
   scene.add(fill);
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -243,9 +259,9 @@ if (root && canvas && stage) {
     const box = new THREE.Box3().setFromObject(modelRoot);
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
-    const maxSide = Math.max(size.x, size.y, size.z, 0.001);
+    const sphere = box.getBoundingSphere(new THREE.Sphere());
     modelRoot.position.sub(center);
-    bounds = { center: new THREE.Vector3(), radius: maxSide * 0.5, size };
+    bounds = { center: new THREE.Vector3(), radius: Math.max(.001, sphere.radius), size };
   };
   const updateCallouts = () => {
     const svg = root.querySelector('[data-object3d-callout-svg]');
@@ -318,6 +334,9 @@ if (root && canvas && stage) {
       reject(error);
     });
   });
+  window.__hf = window.__hf || {};
+  window.__hf.buildReady = window.__hf.buildReady || {};
+  window.__hf.buildReady['object3d-' + CONFIG.id] = sceneState.readyPromise;
   window.addEventListener('hf-seek', (event) => {
     const time = Number(event.detail?.time ?? window.__hfThreeTime ?? CONFIG.beatStart);
     event.detail?.waitUntil?.(sceneState.readyPromise.then(() => renderAt(time)));
@@ -394,14 +413,12 @@ ${cssSelector} [data-object3d-loading][aria-hidden="true"]{display:none;}
 ${cssSelector} [hidden]{display:none !important;}`;
   const timelineDuration = Math.max(0.001, Number(beat.durationSec) || 1);
   const enter = Math.min(0.55, timelineDuration * 0.24);
-  const exit = Math.min(0.42, timelineDuration * 0.2);
-  const outAt = Math.max(enter, timelineDuration - exit);
-  const timeline = `tl.fromTo('${cssSelector} .object3d-copy',{opacity:0,y:24},{opacity:1,y:0,duration:${enter.toFixed(4)},ease:'power3.out'},t0);tl.fromTo('${cssSelector} .object3d-stage',{opacity:0,scale:.97},{opacity:1,scale:1,duration:${Math.min(.72, timelineDuration * .35).toFixed(4)},ease:'expo.out'},t0);${callouts.length ? `tl.fromTo('${cssSelector} .object3d-callout',{opacity:0,x:18},{opacity:1,x:0,duration:${Math.min(.48, timelineDuration * .18).toFixed(4)},stagger:${Math.min(.1, timelineDuration * .04).toFixed(4)},ease:'power3.out'},t0 + ${Math.min(.22, timelineDuration * .12).toFixed(4)});` : ""}tl.to('${cssSelector}',{opacity:0,duration:${exit.toFixed(4)},ease:'power2.in'},t0 + ${outAt.toFixed(4)});`;
+  const timeline = `tl.fromTo('${cssSelector} .object3d-copy',{opacity:0,y:24},{opacity:1,y:0,duration:${enter.toFixed(4)},ease:'power3.out'},t0);tl.fromTo('${cssSelector} .object3d-stage',{opacity:0,scale:.97},{opacity:1,scale:1,duration:${Math.min(.72, timelineDuration * .35).toFixed(4)},ease:'expo.out'},t0);${callouts.length ? `tl.fromTo('${cssSelector} .object3d-callout',{opacity:0,x:18},{opacity:1,x:0,duration:${Math.min(.48, timelineDuration * .18).toFixed(4)},stagger:${Math.min(.1, timelineDuration * .04).toFixed(4)},ease:'power3.out'},t0 + ${Math.min(.22, timelineDuration * .12).toFixed(4)});` : ""}`;
   const assets = [{ role: "model", file: modelFile, ...(text(media?.sha256 || media?.fileSha256) ? { sha256: text(media.sha256 || media.fileSha256) } : {}) }];
   if (environmentFile) assets.push({ role: "environment-hdri", file: environmentFile, ...(text(params.environmentSha256 || media?.environmentSha256) ? { sha256: text(params.environmentSha256 || media.environmentSha256) } : {}) });
   const expectText = [title, subtitle, ...callouts.map((callout) => text(callout.label))].filter(Boolean);
   const expectElements = ["[data-object3d-canvas]", "[data-object3d-ready]", ...(callouts.length ? ["[data-object3d-callout-svg]", "[data-callout-index]"] : []), ...(rightsGuard ? ["[data-rights-guard]"] : [])];
-  const moduleScript = sceneScript({ beat, params, media, canvas, id, modelFile, environmentFile, rightsGuard });
+  const moduleScript = sceneScript({ beat, params, media, canvas, id, modelFile, environmentFile, rightsGuard, background: palette.background });
   const rootClose = html.lastIndexOf("</div>");
   return { html: `${html.slice(0, rootClose)}${moduleScript}</div>`, css, timeline, assets, qa: { expectText: rightsGuard ? [...expectText, "NASA endorsement restricted"] : expectText, expectElements } };
 }

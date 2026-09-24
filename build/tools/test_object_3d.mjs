@@ -67,6 +67,14 @@ const cameraA = cameraForProgress({ variant: "turntable", progress: 0.35, radius
 const cameraB = cameraForProgress({ variant: "turntable", progress: 0.35, radius: 2, params: { startAngle: 0.2, turntableTurns: 0.75 } });
 assert.deepEqual(cameraA, cameraB, "camera transform must be deterministic for equal progress");
 assert.notDeepEqual(cameraA.position, cameraForProgress({ variant: "turntable", progress: 0.65, radius: 2, params: { startAngle: 0.2, turntableTurns: 0.75 } }).position);
+for (const variant of ["turntable", "reveal", "callouts", "scale"]) {
+  for (const progress of [0, .25, .5, .75, 1]) {
+    const camera = cameraForProgress({ variant, progress, radius: 2, params: {} });
+    const halfFov = 32 * Math.PI / 360;
+    const projectedHalfFrame = 2 / Math.sqrt(camera.distance ** 2 - 2 ** 2) / Math.tan(halfFov);
+    assert.ok((1 - projectedHalfFrame) / 2 >= .08 - 1e-6, `${variant}@${progress} must keep at least 8% vertical margin`);
+  }
+}
 
 const fragment = renderTreatmentFragment({
   treatment: { id: TREATMENT_ID, renderer: { kind: "subcomposition" }, qaProfile: "object-3d-v1" },
@@ -79,6 +87,7 @@ const fragment = renderTreatmentFragment({
 });
 assert.match(fragment.html, /^<div\b[\s\S]*<\/div>$/);
 assert.match(fragment.html, /type="module"/);
+assert.match(fragment.html, /__hf\.buildReady/);
 assert(fragment.qa.expectText.includes("NASA endorsement restricted"));
 assert(fragment.qa.expectElements.includes("[data-rights-guard]"));
 assert.equal(fragment.assets[0].file, "build/fixtures/model3d/tiny-triangle.glb");

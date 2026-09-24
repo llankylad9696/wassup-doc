@@ -1,0 +1,3007 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "featurecla": "Admin-0 country",
+        "scalerank": 1,
+        "LABELRANK": 2,
+        "SOVEREIGNT": "South Africa",
+        "SOV_A3": "ZAF",
+        "ADM0_DIF": 0,
+        "LEVEL": 2,
+        "TYPE": "Sovereign country",
+        "TLC": "1",
+        "ADMIN": "South Africa",
+        "ADM0_A3": "ZAF",
+        "GEOU_DIF": 0,
+        "GEOUNIT": "South Africa",
+        "GU_A3": "ZAF",
+        "SU_DIF": 0,
+        "SUBUNIT": "South Africa",
+        "SU_A3": "ZAF",
+        "BRK_DIFF": 0,
+        "NAME": "South Africa",
+        "NAME_LONG": "South Africa",
+        "BRK_A3": "ZAF",
+        "BRK_NAME": "South Africa",
+        "BRK_GROUP": null,
+        "ABBREV": "S.Af.",
+        "POSTAL": "ZA",
+        "FORMAL_EN": "Republic of South Africa",
+        "FORMAL_FR": null,
+        "NAME_CIAWF": "South Africa",
+        "NOTE_ADM0": null,
+        "NOTE_BRK": null,
+        "NAME_SORT": "South Africa",
+        "NAME_ALT": null,
+        "MAPCOLOR7": 2,
+        "MAPCOLOR8": 3,
+        "MAPCOLOR9": 4,
+        "MAPCOLOR13": 2,
+        "POP_EST": 58558270,
+        "POP_RANK": 16,
+        "POP_YEAR": 2019,
+        "GDP_MD": 351431,
+        "GDP_YEAR": 2019,
+        "ECONOMY": "5. Emerging region: G20",
+        "INCOME_GRP": "3. Upper middle income",
+        "FIPS_10": "SF",
+        "ISO_A2": "ZA",
+        "ISO_A2_EH": "ZA",
+        "ISO_A3": "ZAF",
+        "ISO_A3_EH": "ZAF",
+        "ISO_N3": "710",
+        "ISO_N3_EH": "710",
+        "UN_A3": "710",
+        "WB_A2": "ZA",
+        "WB_A3": "ZAF",
+        "WOE_ID": 23424942,
+        "WOE_ID_EH": 23424942,
+        "WOE_NOTE": "Exact WOE match as country",
+        "ADM0_ISO": "ZAF",
+        "ADM0_DIFF": null,
+        "ADM0_TLC": "ZAF",
+        "ADM0_A3_US": "ZAF",
+        "ADM0_A3_FR": "ZAF",
+        "ADM0_A3_RU": "ZAF",
+        "ADM0_A3_ES": "ZAF",
+        "ADM0_A3_CN": "ZAF",
+        "ADM0_A3_TW": "ZAF",
+        "ADM0_A3_IN": "ZAF",
+        "ADM0_A3_NP": "ZAF",
+        "ADM0_A3_PK": "ZAF",
+        "ADM0_A3_DE": "ZAF",
+        "ADM0_A3_GB": "ZAF",
+        "ADM0_A3_BR": "ZAF",
+        "ADM0_A3_IL": "ZAF",
+        "ADM0_A3_PS": "ZAF",
+        "ADM0_A3_SA": "ZAF",
+        "ADM0_A3_EG": "ZAF",
+        "ADM0_A3_MA": "ZAF",
+        "ADM0_A3_PT": "ZAF",
+        "ADM0_A3_AR": "ZAF",
+        "ADM0_A3_JP": "ZAF",
+        "ADM0_A3_KO": "ZAF",
+        "ADM0_A3_VN": "ZAF",
+        "ADM0_A3_TR": "ZAF",
+        "ADM0_A3_ID": "ZAF",
+        "ADM0_A3_PL": "ZAF",
+        "ADM0_A3_GR": "ZAF",
+        "ADM0_A3_IT": "ZAF",
+        "ADM0_A3_NL": "ZAF",
+        "ADM0_A3_SE": "ZAF",
+        "ADM0_A3_BD": "ZAF",
+        "ADM0_A3_UA": "ZAF",
+        "ADM0_A3_UN": -99,
+        "ADM0_A3_WB": -99,
+        "CONTINENT": "Africa",
+        "REGION_UN": "Africa",
+        "SUBREGION": "Southern Africa",
+        "REGION_WB": "Sub-Saharan Africa",
+        "NAME_LEN": 12,
+        "LONG_LEN": 12,
+        "ABBREV_LEN": 5,
+        "TINY": -99,
+        "HOMEPART": 1,
+        "MIN_ZOOM": 0,
+        "MIN_LABEL": 1.7,
+        "MAX_LABEL": 6.7,
+        "LABEL_X": 23.665734,
+        "LABEL_Y": -29.708776,
+        "NE_ID": 1159321431,
+        "WIKIDATAID": "Q258",
+        "NAME_AR": "جنوب أفريقيا",
+        "NAME_BN": "দক্ষিণ আফ্রিকা",
+        "NAME_DE": "Südafrika",
+        "NAME_EN": "South Africa",
+        "NAME_ES": "Sudáfrica",
+        "NAME_FA": "آفریقای جنوبی",
+        "NAME_FR": "Afrique du Sud",
+        "NAME_EL": "Νότια Αφρική",
+        "NAME_HE": "דרום אפריקה",
+        "NAME_HI": "दक्षिण अफ़्रीका",
+        "NAME_HU": "Dél-afrikai Köztársaság",
+        "NAME_ID": "Afrika Selatan",
+        "NAME_IT": "Sudafrica",
+        "NAME_JA": "南アフリカ共和国",
+        "NAME_KO": "남아프리카 공화국",
+        "NAME_NL": "Zuid-Afrika",
+        "NAME_PL": "Południowa Afryka",
+        "NAME_PT": "África do Sul",
+        "NAME_RU": "ЮАР",
+        "NAME_SV": "Sydafrika",
+        "NAME_TR": "Güney Afrika Cumhuriyeti",
+        "NAME_UK": "Південно-Африканська Республіка",
+        "NAME_UR": "جنوبی افریقا",
+        "NAME_VI": "Cộng hòa Nam Phi",
+        "NAME_ZH": "南非",
+        "NAME_ZHT": "南非",
+        "FCLASS_ISO": "Admin-0 country",
+        "TLC_DIFF": null,
+        "FCLASS_TLC": "Admin-0 country",
+        "FCLASS_US": null,
+        "FCLASS_FR": null,
+        "FCLASS_RU": null,
+        "FCLASS_ES": null,
+        "FCLASS_CN": null,
+        "FCLASS_TW": null,
+        "FCLASS_IN": null,
+        "FCLASS_NP": null,
+        "FCLASS_PK": null,
+        "FCLASS_DE": null,
+        "FCLASS_GB": null,
+        "FCLASS_BR": null,
+        "FCLASS_IL": null,
+        "FCLASS_PS": null,
+        "FCLASS_SA": null,
+        "FCLASS_EG": null,
+        "FCLASS_MA": null,
+        "FCLASS_PT": null,
+        "FCLASS_AR": null,
+        "FCLASS_JP": null,
+        "FCLASS_KO": null,
+        "FCLASS_VN": null,
+        "FCLASS_TR": null,
+        "FCLASS_ID": null,
+        "FCLASS_PL": null,
+        "FCLASS_GR": null,
+        "FCLASS_IT": null,
+        "FCLASS_NL": null,
+        "FCLASS_SE": null,
+        "FCLASS_BD": null,
+        "FCLASS_UA": null
+      },
+      "bbox": [
+        16.344977,
+        -34.819166,
+        32.83012,
+        -22.091313
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              16.344977,
+              -28.576705
+            ],
+            [
+              16.824017,
+              -28.082162
+            ],
+            [
+              17.218929,
+              -28.355943
+            ],
+            [
+              17.387497,
+              -28.783514
+            ],
+            [
+              17.836152,
+              -28.856378
+            ],
+            [
+              18.464899,
+              -29.045462
+            ],
+            [
+              19.002127,
+              -28.972443
+            ],
+            [
+              19.894734,
+              -28.461105
+            ],
+            [
+              19.895768,
+              -24.76779
+            ],
+            [
+              20.165726,
+              -24.917962
+            ],
+            [
+              20.758609,
+              -25.868136
+            ],
+            [
+              20.66647,
+              -26.477453
+            ],
+            [
+              20.889609,
+              -26.828543
+            ],
+            [
+              21.605896,
+              -26.726534
+            ],
+            [
+              22.105969,
+              -26.280256
+            ],
+            [
+              22.579532,
+              -25.979448
+            ],
+            [
+              22.824271,
+              -25.500459
+            ],
+            [
+              23.312097,
+              -25.26869
+            ],
+            [
+              23.73357,
+              -25.390129
+            ],
+            [
+              24.211267,
+              -25.670216
+            ],
+            [
+              25.025171,
+              -25.71967
+            ],
+            [
+              25.664666,
+              -25.486816
+            ],
+            [
+              25.765849,
+              -25.174845
+            ],
+            [
+              25.941652,
+              -24.696373
+            ],
+            [
+              26.485753,
+              -24.616327
+            ],
+            [
+              26.786407,
+              -24.240691
+            ],
+            [
+              27.11941,
+              -23.574323
+            ],
+            [
+              28.017236,
+              -22.827754
+            ],
+            [
+              29.432188,
+              -22.091313
+            ],
+            [
+              29.839037,
+              -22.102216
+            ],
+            [
+              30.322883,
+              -22.271612
+            ],
+            [
+              30.659865,
+              -22.151567
+            ],
+            [
+              31.191409,
+              -22.25151
+            ],
+            [
+              31.670398,
+              -23.658969
+            ],
+            [
+              31.930589,
+              -24.369417
+            ],
+            [
+              31.752408,
+              -25.484284
+            ],
+            [
+              31.837778,
+              -25.843332
+            ],
+            [
+              31.333158,
+              -25.660191
+            ],
+            [
+              31.04408,
+              -25.731452
+            ],
+            [
+              30.949667,
+              -26.022649
+            ],
+            [
+              30.676609,
+              -26.398078
+            ],
+            [
+              30.685962,
+              -26.743845
+            ],
+            [
+              31.282773,
+              -27.285879
+            ],
+            [
+              31.86806,
+              -27.177927
+            ],
+            [
+              32.071665,
+              -26.73382
+            ],
+            [
+              32.83012,
+              -26.742192
+            ],
+            [
+              32.580265,
+              -27.470158
+            ],
+            [
+              32.462133,
+              -28.301011
+            ],
+            [
+              32.203389,
+              -28.752405
+            ],
+            [
+              31.521001,
+              -29.257387
+            ],
+            [
+              31.325561,
+              -29.401978
+            ],
+            [
+              30.901763,
+              -29.909957
+            ],
+            [
+              30.622813,
+              -30.423776
+            ],
+            [
+              30.055716,
+              -31.140269
+            ],
+            [
+              28.925553,
+              -32.172041
+            ],
+            [
+              28.219756,
+              -32.771953
+            ],
+            [
+              27.464608,
+              -33.226964
+            ],
+            [
+              26.419452,
+              -33.61495
+            ],
+            [
+              25.909664,
+              -33.66704
+            ],
+            [
+              25.780628,
+              -33.944646
+            ],
+            [
+              25.172862,
+              -33.796851
+            ],
+            [
+              24.677853,
+              -33.987176
+            ],
+            [
+              23.594043,
+              -33.794474
+            ],
+            [
+              22.988189,
+              -33.916431
+            ],
+            [
+              22.574157,
+              -33.864083
+            ],
+            [
+              21.542799,
+              -34.258839
+            ],
+            [
+              20.689053,
+              -34.417175
+            ],
+            [
+              20.071261,
+              -34.795137
+            ],
+            [
+              19.616405,
+              -34.819166
+            ],
+            [
+              19.193278,
+              -34.462599
+            ],
+            [
+              18.855315,
+              -34.444306
+            ],
+            [
+              18.424643,
+              -33.997873
+            ],
+            [
+              18.377411,
+              -34.136521
+            ],
+            [
+              18.244499,
+              -33.867752
+            ],
+            [
+              18.25008,
+              -33.281431
+            ],
+            [
+              17.92519,
+              -32.611291
+            ],
+            [
+              18.24791,
+              -32.429131
+            ],
+            [
+              18.221762,
+              -31.661633
+            ],
+            [
+              17.566918,
+              -30.725721
+            ],
+            [
+              17.064416,
+              -29.878641
+            ],
+            [
+              17.062918,
+              -29.875954
+            ],
+            [
+              16.344977,
+              -28.576705
+            ]
+          ],
+          [
+            [
+              28.978263,
+              -28.955597
+            ],
+            [
+              28.5417,
+              -28.647502
+            ],
+            [
+              28.074338,
+              -28.851469
+            ],
+            [
+              27.532511,
+              -29.242711
+            ],
+            [
+              26.999262,
+              -29.875954
+            ],
+            [
+              27.749397,
+              -30.645106
+            ],
+            [
+              28.107205,
+              -30.545732
+            ],
+            [
+              28.291069,
+              -30.226217
+            ],
+            [
+              28.8484,
+              -30.070051
+            ],
+            [
+              29.018415,
+              -29.743766
+            ],
+            [
+              29.325166,
+              -29.257387
+            ],
+            [
+              28.978263,
+              -28.955597
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featurecla": "Admin-0 country",
+        "scalerank": 1,
+        "LABELRANK": 6,
+        "SOVEREIGNT": "Lesotho",
+        "SOV_A3": "LSO",
+        "ADM0_DIF": 0,
+        "LEVEL": 2,
+        "TYPE": "Sovereign country",
+        "TLC": "1",
+        "ADMIN": "Lesotho",
+        "ADM0_A3": "LSO",
+        "GEOU_DIF": 0,
+        "GEOUNIT": "Lesotho",
+        "GU_A3": "LSO",
+        "SU_DIF": 0,
+        "SUBUNIT": "Lesotho",
+        "SU_A3": "LSO",
+        "BRK_DIFF": 0,
+        "NAME": "Lesotho",
+        "NAME_LONG": "Lesotho",
+        "BRK_A3": "LSO",
+        "BRK_NAME": "Lesotho",
+        "BRK_GROUP": null,
+        "ABBREV": "Les.",
+        "POSTAL": "LS",
+        "FORMAL_EN": "Kingdom of Lesotho",
+        "FORMAL_FR": null,
+        "NAME_CIAWF": "Lesotho",
+        "NOTE_ADM0": null,
+        "NOTE_BRK": null,
+        "NAME_SORT": "Lesotho",
+        "NAME_ALT": null,
+        "MAPCOLOR7": 1,
+        "MAPCOLOR8": 5,
+        "MAPCOLOR9": 2,
+        "MAPCOLOR13": 8,
+        "POP_EST": 2125268,
+        "POP_RANK": 12,
+        "POP_YEAR": 2019,
+        "GDP_MD": 2376,
+        "GDP_YEAR": 2019,
+        "ECONOMY": "7. Least developed region",
+        "INCOME_GRP": "4. Lower middle income",
+        "FIPS_10": "LT",
+        "ISO_A2": "LS",
+        "ISO_A2_EH": "LS",
+        "ISO_A3": "LSO",
+        "ISO_A3_EH": "LSO",
+        "ISO_N3": "426",
+        "ISO_N3_EH": "426",
+        "UN_A3": "426",
+        "WB_A2": "LS",
+        "WB_A3": "LSO",
+        "WOE_ID": 23424880,
+        "WOE_ID_EH": 23424880,
+        "WOE_NOTE": "Exact WOE match as country",
+        "ADM0_ISO": "LSO",
+        "ADM0_DIFF": null,
+        "ADM0_TLC": "LSO",
+        "ADM0_A3_US": "LSO",
+        "ADM0_A3_FR": "LSO",
+        "ADM0_A3_RU": "LSO",
+        "ADM0_A3_ES": "LSO",
+        "ADM0_A3_CN": "LSO",
+        "ADM0_A3_TW": "LSO",
+        "ADM0_A3_IN": "LSO",
+        "ADM0_A3_NP": "LSO",
+        "ADM0_A3_PK": "LSO",
+        "ADM0_A3_DE": "LSO",
+        "ADM0_A3_GB": "LSO",
+        "ADM0_A3_BR": "LSO",
+        "ADM0_A3_IL": "LSO",
+        "ADM0_A3_PS": "LSO",
+        "ADM0_A3_SA": "LSO",
+        "ADM0_A3_EG": "LSO",
+        "ADM0_A3_MA": "LSO",
+        "ADM0_A3_PT": "LSO",
+        "ADM0_A3_AR": "LSO",
+        "ADM0_A3_JP": "LSO",
+        "ADM0_A3_KO": "LSO",
+        "ADM0_A3_VN": "LSO",
+        "ADM0_A3_TR": "LSO",
+        "ADM0_A3_ID": "LSO",
+        "ADM0_A3_PL": "LSO",
+        "ADM0_A3_GR": "LSO",
+        "ADM0_A3_IT": "LSO",
+        "ADM0_A3_NL": "LSO",
+        "ADM0_A3_SE": "LSO",
+        "ADM0_A3_BD": "LSO",
+        "ADM0_A3_UA": "LSO",
+        "ADM0_A3_UN": -99,
+        "ADM0_A3_WB": -99,
+        "CONTINENT": "Africa",
+        "REGION_UN": "Africa",
+        "SUBREGION": "Southern Africa",
+        "REGION_WB": "Sub-Saharan Africa",
+        "NAME_LEN": 7,
+        "LONG_LEN": 7,
+        "ABBREV_LEN": 4,
+        "TINY": -99,
+        "HOMEPART": 1,
+        "MIN_ZOOM": 0,
+        "MIN_LABEL": 4,
+        "MAX_LABEL": 9,
+        "LABEL_X": 28.246639,
+        "LABEL_Y": -29.480158,
+        "NE_ID": 1159321027,
+        "WIKIDATAID": "Q1013",
+        "NAME_AR": "ليسوتو",
+        "NAME_BN": "লেসোথো",
+        "NAME_DE": "Lesotho",
+        "NAME_EN": "Lesotho",
+        "NAME_ES": "Lesoto",
+        "NAME_FA": "لسوتو",
+        "NAME_FR": "Lesotho",
+        "NAME_EL": "Λεσότο",
+        "NAME_HE": "לסוטו",
+        "NAME_HI": "लेसोथो",
+        "NAME_HU": "Lesotho",
+        "NAME_ID": "Lesotho",
+        "NAME_IT": "Lesotho",
+        "NAME_JA": "レソト",
+        "NAME_KO": "레소토",
+        "NAME_NL": "Lesotho",
+        "NAME_PL": "Lesotho",
+        "NAME_PT": "Lesoto",
+        "NAME_RU": "Лесото",
+        "NAME_SV": "Lesotho",
+        "NAME_TR": "Lesotho",
+        "NAME_UK": "Лесото",
+        "NAME_UR": "لیسوتھو",
+        "NAME_VI": "Lesotho",
+        "NAME_ZH": "莱索托",
+        "NAME_ZHT": "賴索托",
+        "FCLASS_ISO": "Admin-0 country",
+        "TLC_DIFF": null,
+        "FCLASS_TLC": "Admin-0 country",
+        "FCLASS_US": null,
+        "FCLASS_FR": null,
+        "FCLASS_RU": null,
+        "FCLASS_ES": null,
+        "FCLASS_CN": null,
+        "FCLASS_TW": null,
+        "FCLASS_IN": null,
+        "FCLASS_NP": null,
+        "FCLASS_PK": null,
+        "FCLASS_DE": null,
+        "FCLASS_GB": null,
+        "FCLASS_BR": null,
+        "FCLASS_IL": null,
+        "FCLASS_PS": null,
+        "FCLASS_SA": null,
+        "FCLASS_EG": null,
+        "FCLASS_MA": null,
+        "FCLASS_PT": null,
+        "FCLASS_AR": null,
+        "FCLASS_JP": null,
+        "FCLASS_KO": null,
+        "FCLASS_VN": null,
+        "FCLASS_TR": null,
+        "FCLASS_ID": null,
+        "FCLASS_PL": null,
+        "FCLASS_GR": null,
+        "FCLASS_IT": null,
+        "FCLASS_NL": null,
+        "FCLASS_SE": null,
+        "FCLASS_BD": null,
+        "FCLASS_UA": null
+      },
+      "bbox": [
+        26.999262,
+        -30.645106,
+        29.325166,
+        -28.647502
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              28.978263,
+              -28.955597
+            ],
+            [
+              29.325166,
+              -29.257387
+            ],
+            [
+              29.018415,
+              -29.743766
+            ],
+            [
+              28.8484,
+              -30.070051
+            ],
+            [
+              28.291069,
+              -30.226217
+            ],
+            [
+              28.107205,
+              -30.545732
+            ],
+            [
+              27.749397,
+              -30.645106
+            ],
+            [
+              26.999262,
+              -29.875954
+            ],
+            [
+              27.532511,
+              -29.242711
+            ],
+            [
+              28.074338,
+              -28.851469
+            ],
+            [
+              28.5417,
+              -28.647502
+            ],
+            [
+              28.978263,
+              -28.955597
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featurecla": "Admin-0 country",
+        "scalerank": 1,
+        "LABELRANK": 3,
+        "SOVEREIGNT": "Zimbabwe",
+        "SOV_A3": "ZWE",
+        "ADM0_DIF": 0,
+        "LEVEL": 2,
+        "TYPE": "Sovereign country",
+        "TLC": "1",
+        "ADMIN": "Zimbabwe",
+        "ADM0_A3": "ZWE",
+        "GEOU_DIF": 0,
+        "GEOUNIT": "Zimbabwe",
+        "GU_A3": "ZWE",
+        "SU_DIF": 0,
+        "SUBUNIT": "Zimbabwe",
+        "SU_A3": "ZWE",
+        "BRK_DIFF": 0,
+        "NAME": "Zimbabwe",
+        "NAME_LONG": "Zimbabwe",
+        "BRK_A3": "ZWE",
+        "BRK_NAME": "Zimbabwe",
+        "BRK_GROUP": null,
+        "ABBREV": "Zimb.",
+        "POSTAL": "ZW",
+        "FORMAL_EN": "Republic of Zimbabwe",
+        "FORMAL_FR": null,
+        "NAME_CIAWF": "Zimbabwe",
+        "NOTE_ADM0": null,
+        "NOTE_BRK": null,
+        "NAME_SORT": "Zimbabwe",
+        "NAME_ALT": null,
+        "MAPCOLOR7": 1,
+        "MAPCOLOR8": 5,
+        "MAPCOLOR9": 3,
+        "MAPCOLOR13": 9,
+        "POP_EST": 14645468,
+        "POP_RANK": 14,
+        "POP_YEAR": 2019,
+        "GDP_MD": 21440,
+        "GDP_YEAR": 2019,
+        "ECONOMY": "5. Emerging region: G20",
+        "INCOME_GRP": "5. Low income",
+        "FIPS_10": "ZI",
+        "ISO_A2": "ZW",
+        "ISO_A2_EH": "ZW",
+        "ISO_A3": "ZWE",
+        "ISO_A3_EH": "ZWE",
+        "ISO_N3": "716",
+        "ISO_N3_EH": "716",
+        "UN_A3": "716",
+        "WB_A2": "ZW",
+        "WB_A3": "ZWE",
+        "WOE_ID": 23425004,
+        "WOE_ID_EH": 23425004,
+        "WOE_NOTE": "Exact WOE match as country",
+        "ADM0_ISO": "ZWE",
+        "ADM0_DIFF": null,
+        "ADM0_TLC": "ZWE",
+        "ADM0_A3_US": "ZWE",
+        "ADM0_A3_FR": "ZWE",
+        "ADM0_A3_RU": "ZWE",
+        "ADM0_A3_ES": "ZWE",
+        "ADM0_A3_CN": "ZWE",
+        "ADM0_A3_TW": "ZWE",
+        "ADM0_A3_IN": "ZWE",
+        "ADM0_A3_NP": "ZWE",
+        "ADM0_A3_PK": "ZWE",
+        "ADM0_A3_DE": "ZWE",
+        "ADM0_A3_GB": "ZWE",
+        "ADM0_A3_BR": "ZWE",
+        "ADM0_A3_IL": "ZWE",
+        "ADM0_A3_PS": "ZWE",
+        "ADM0_A3_SA": "ZWE",
+        "ADM0_A3_EG": "ZWE",
+        "ADM0_A3_MA": "ZWE",
+        "ADM0_A3_PT": "ZWE",
+        "ADM0_A3_AR": "ZWE",
+        "ADM0_A3_JP": "ZWE",
+        "ADM0_A3_KO": "ZWE",
+        "ADM0_A3_VN": "ZWE",
+        "ADM0_A3_TR": "ZWE",
+        "ADM0_A3_ID": "ZWE",
+        "ADM0_A3_PL": "ZWE",
+        "ADM0_A3_GR": "ZWE",
+        "ADM0_A3_IT": "ZWE",
+        "ADM0_A3_NL": "ZWE",
+        "ADM0_A3_SE": "ZWE",
+        "ADM0_A3_BD": "ZWE",
+        "ADM0_A3_UA": "ZWE",
+        "ADM0_A3_UN": -99,
+        "ADM0_A3_WB": -99,
+        "CONTINENT": "Africa",
+        "REGION_UN": "Africa",
+        "SUBREGION": "Eastern Africa",
+        "REGION_WB": "Sub-Saharan Africa",
+        "NAME_LEN": 8,
+        "LONG_LEN": 8,
+        "ABBREV_LEN": 5,
+        "TINY": -99,
+        "HOMEPART": 1,
+        "MIN_ZOOM": 0,
+        "MIN_LABEL": 2.5,
+        "MAX_LABEL": 8,
+        "LABEL_X": 29.925444,
+        "LABEL_Y": -18.91164,
+        "NE_ID": 1159321441,
+        "WIKIDATAID": "Q954",
+        "NAME_AR": "زيمبابوي",
+        "NAME_BN": "জিম্বাবুয়ে",
+        "NAME_DE": "Simbabwe",
+        "NAME_EN": "Zimbabwe",
+        "NAME_ES": "Zimbabue",
+        "NAME_FA": "زیمبابوه",
+        "NAME_FR": "Zimbabwe",
+        "NAME_EL": "Ζιμπάμπουε",
+        "NAME_HE": "זימבבואה",
+        "NAME_HI": "ज़िम्बाब्वे",
+        "NAME_HU": "Zimbabwe",
+        "NAME_ID": "Zimbabwe",
+        "NAME_IT": "Zimbabwe",
+        "NAME_JA": "ジンバブエ",
+        "NAME_KO": "짐바브웨",
+        "NAME_NL": "Zimbabwe",
+        "NAME_PL": "Zimbabwe",
+        "NAME_PT": "Zimbábue",
+        "NAME_RU": "Зимбабве",
+        "NAME_SV": "Zimbabwe",
+        "NAME_TR": "Zimbabve",
+        "NAME_UK": "Зімбабве",
+        "NAME_UR": "زمبابوے",
+        "NAME_VI": "Zimbabwe",
+        "NAME_ZH": "津巴布韦",
+        "NAME_ZHT": "辛巴威",
+        "FCLASS_ISO": "Admin-0 country",
+        "TLC_DIFF": null,
+        "FCLASS_TLC": "Admin-0 country",
+        "FCLASS_US": null,
+        "FCLASS_FR": null,
+        "FCLASS_RU": null,
+        "FCLASS_ES": null,
+        "FCLASS_CN": null,
+        "FCLASS_TW": null,
+        "FCLASS_IN": null,
+        "FCLASS_NP": null,
+        "FCLASS_PK": null,
+        "FCLASS_DE": null,
+        "FCLASS_GB": null,
+        "FCLASS_BR": null,
+        "FCLASS_IL": null,
+        "FCLASS_PS": null,
+        "FCLASS_SA": null,
+        "FCLASS_EG": null,
+        "FCLASS_MA": null,
+        "FCLASS_PT": null,
+        "FCLASS_AR": null,
+        "FCLASS_JP": null,
+        "FCLASS_KO": null,
+        "FCLASS_VN": null,
+        "FCLASS_TR": null,
+        "FCLASS_ID": null,
+        "FCLASS_PL": null,
+        "FCLASS_GR": null,
+        "FCLASS_IT": null,
+        "FCLASS_NL": null,
+        "FCLASS_SE": null,
+        "FCLASS_BD": null,
+        "FCLASS_UA": null
+      },
+      "bbox": [
+        25.264226,
+        -22.271612,
+        32.849861,
+        -15.507787
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              31.191409,
+              -22.25151
+            ],
+            [
+              30.659865,
+              -22.151567
+            ],
+            [
+              30.322883,
+              -22.271612
+            ],
+            [
+              29.839037,
+              -22.102216
+            ],
+            [
+              29.432188,
+              -22.091313
+            ],
+            [
+              28.794656,
+              -21.639454
+            ],
+            [
+              28.02137,
+              -21.485975
+            ],
+            [
+              27.727228,
+              -20.851802
+            ],
+            [
+              27.724747,
+              -20.499059
+            ],
+            [
+              27.296505,
+              -20.39152
+            ],
+            [
+              26.164791,
+              -19.293086
+            ],
+            [
+              25.850391,
+              -18.714413
+            ],
+            [
+              25.649163,
+              -18.536026
+            ],
+            [
+              25.264226,
+              -17.73654
+            ],
+            [
+              26.381935,
+              -17.846042
+            ],
+            [
+              26.706773,
+              -17.961229
+            ],
+            [
+              27.044427,
+              -17.938026
+            ],
+            [
+              27.598243,
+              -17.290831
+            ],
+            [
+              28.467906,
+              -16.4684
+            ],
+            [
+              28.825869,
+              -16.389749
+            ],
+            [
+              28.947463,
+              -16.043051
+            ],
+            [
+              29.516834,
+              -15.644678
+            ],
+            [
+              30.274256,
+              -15.507787
+            ],
+            [
+              30.338955,
+              -15.880839
+            ],
+            [
+              31.173064,
+              -15.860944
+            ],
+            [
+              31.636498,
+              -16.07199
+            ],
+            [
+              31.852041,
+              -16.319417
+            ],
+            [
+              32.328239,
+              -16.392074
+            ],
+            [
+              32.847639,
+              -16.713398
+            ],
+            [
+              32.849861,
+              -17.979057
+            ],
+            [
+              32.654886,
+              -18.67209
+            ],
+            [
+              32.611994,
+              -19.419383
+            ],
+            [
+              32.772708,
+              -19.715592
+            ],
+            [
+              32.659743,
+              -20.30429
+            ],
+            [
+              32.508693,
+              -20.395292
+            ],
+            [
+              32.244988,
+              -21.116489
+            ],
+            [
+              31.191409,
+              -22.25151
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featurecla": "Admin-0 country",
+        "scalerank": 1,
+        "LABELRANK": 4,
+        "SOVEREIGNT": "Botswana",
+        "SOV_A3": "BWA",
+        "ADM0_DIF": 0,
+        "LEVEL": 2,
+        "TYPE": "Sovereign country",
+        "TLC": "1",
+        "ADMIN": "Botswana",
+        "ADM0_A3": "BWA",
+        "GEOU_DIF": 0,
+        "GEOUNIT": "Botswana",
+        "GU_A3": "BWA",
+        "SU_DIF": 0,
+        "SUBUNIT": "Botswana",
+        "SU_A3": "BWA",
+        "BRK_DIFF": 0,
+        "NAME": "Botswana",
+        "NAME_LONG": "Botswana",
+        "BRK_A3": "BWA",
+        "BRK_NAME": "Botswana",
+        "BRK_GROUP": null,
+        "ABBREV": "Bwa.",
+        "POSTAL": "BW",
+        "FORMAL_EN": "Republic of Botswana",
+        "FORMAL_FR": null,
+        "NAME_CIAWF": "Botswana",
+        "NOTE_ADM0": null,
+        "NOTE_BRK": null,
+        "NAME_SORT": "Botswana",
+        "NAME_ALT": null,
+        "MAPCOLOR7": 6,
+        "MAPCOLOR8": 5,
+        "MAPCOLOR9": 7,
+        "MAPCOLOR13": 3,
+        "POP_EST": 2303697,
+        "POP_RANK": 12,
+        "POP_YEAR": 2019,
+        "GDP_MD": 18340,
+        "GDP_YEAR": 2019,
+        "ECONOMY": "6. Developing region",
+        "INCOME_GRP": "3. Upper middle income",
+        "FIPS_10": "BC",
+        "ISO_A2": "BW",
+        "ISO_A2_EH": "BW",
+        "ISO_A3": "BWA",
+        "ISO_A3_EH": "BWA",
+        "ISO_N3": "072",
+        "ISO_N3_EH": "072",
+        "UN_A3": "072",
+        "WB_A2": "BW",
+        "WB_A3": "BWA",
+        "WOE_ID": 23424755,
+        "WOE_ID_EH": 23424755,
+        "WOE_NOTE": "Exact WOE match as country",
+        "ADM0_ISO": "BWA",
+        "ADM0_DIFF": null,
+        "ADM0_TLC": "BWA",
+        "ADM0_A3_US": "BWA",
+        "ADM0_A3_FR": "BWA",
+        "ADM0_A3_RU": "BWA",
+        "ADM0_A3_ES": "BWA",
+        "ADM0_A3_CN": "BWA",
+        "ADM0_A3_TW": "BWA",
+        "ADM0_A3_IN": "BWA",
+        "ADM0_A3_NP": "BWA",
+        "ADM0_A3_PK": "BWA",
+        "ADM0_A3_DE": "BWA",
+        "ADM0_A3_GB": "BWA",
+        "ADM0_A3_BR": "BWA",
+        "ADM0_A3_IL": "BWA",
+        "ADM0_A3_PS": "BWA",
+        "ADM0_A3_SA": "BWA",
+        "ADM0_A3_EG": "BWA",
+        "ADM0_A3_MA": "BWA",
+        "ADM0_A3_PT": "BWA",
+        "ADM0_A3_AR": "BWA",
+        "ADM0_A3_JP": "BWA",
+        "ADM0_A3_KO": "BWA",
+        "ADM0_A3_VN": "BWA",
+        "ADM0_A3_TR": "BWA",
+        "ADM0_A3_ID": "BWA",
+        "ADM0_A3_PL": "BWA",
+        "ADM0_A3_GR": "BWA",
+        "ADM0_A3_IT": "BWA",
+        "ADM0_A3_NL": "BWA",
+        "ADM0_A3_SE": "BWA",
+        "ADM0_A3_BD": "BWA",
+        "ADM0_A3_UA": "BWA",
+        "ADM0_A3_UN": -99,
+        "ADM0_A3_WB": -99,
+        "CONTINENT": "Africa",
+        "REGION_UN": "Africa",
+        "SUBREGION": "Southern Africa",
+        "REGION_WB": "Sub-Saharan Africa",
+        "NAME_LEN": 8,
+        "LONG_LEN": 8,
+        "ABBREV_LEN": 4,
+        "TINY": -99,
+        "HOMEPART": 1,
+        "MIN_ZOOM": 0,
+        "MIN_LABEL": 4,
+        "MAX_LABEL": 9,
+        "LABEL_X": 24.179216,
+        "LABEL_Y": -22.102634,
+        "NE_ID": 1159320461,
+        "WIKIDATAID": "Q963",
+        "NAME_AR": "بوتسوانا",
+        "NAME_BN": "বতসোয়ানা",
+        "NAME_DE": "Botswana",
+        "NAME_EN": "Botswana",
+        "NAME_ES": "Botsuana",
+        "NAME_FA": "بوتسوانا",
+        "NAME_FR": "Botswana",
+        "NAME_EL": "Μποτσουάνα",
+        "NAME_HE": "בוטסואנה",
+        "NAME_HI": "बोत्सवाना",
+        "NAME_HU": "Botswana",
+        "NAME_ID": "Botswana",
+        "NAME_IT": "Botswana",
+        "NAME_JA": "ボツワナ",
+        "NAME_KO": "보츠와나",
+        "NAME_NL": "Botswana",
+        "NAME_PL": "Botswana",
+        "NAME_PT": "Botsuana",
+        "NAME_RU": "Ботсвана",
+        "NAME_SV": "Botswana",
+        "NAME_TR": "Botsvana",
+        "NAME_UK": "Ботсвана",
+        "NAME_UR": "بوٹسوانا",
+        "NAME_VI": "Botswana",
+        "NAME_ZH": "博茨瓦纳",
+        "NAME_ZHT": "波札那",
+        "FCLASS_ISO": "Admin-0 country",
+        "TLC_DIFF": null,
+        "FCLASS_TLC": "Admin-0 country",
+        "FCLASS_US": null,
+        "FCLASS_FR": null,
+        "FCLASS_RU": null,
+        "FCLASS_ES": null,
+        "FCLASS_CN": null,
+        "FCLASS_TW": null,
+        "FCLASS_IN": null,
+        "FCLASS_NP": null,
+        "FCLASS_PK": null,
+        "FCLASS_DE": null,
+        "FCLASS_GB": null,
+        "FCLASS_BR": null,
+        "FCLASS_IL": null,
+        "FCLASS_PS": null,
+        "FCLASS_SA": null,
+        "FCLASS_EG": null,
+        "FCLASS_MA": null,
+        "FCLASS_PT": null,
+        "FCLASS_AR": null,
+        "FCLASS_JP": null,
+        "FCLASS_KO": null,
+        "FCLASS_VN": null,
+        "FCLASS_TR": null,
+        "FCLASS_ID": null,
+        "FCLASS_PL": null,
+        "FCLASS_GR": null,
+        "FCLASS_IT": null,
+        "FCLASS_NL": null,
+        "FCLASS_SE": null,
+        "FCLASS_BD": null,
+        "FCLASS_UA": null
+      },
+      "bbox": [
+        19.895458,
+        -26.828543,
+        29.432188,
+        -17.661816
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              29.432188,
+              -22.091313
+            ],
+            [
+              28.017236,
+              -22.827754
+            ],
+            [
+              27.11941,
+              -23.574323
+            ],
+            [
+              26.786407,
+              -24.240691
+            ],
+            [
+              26.485753,
+              -24.616327
+            ],
+            [
+              25.941652,
+              -24.696373
+            ],
+            [
+              25.765849,
+              -25.174845
+            ],
+            [
+              25.664666,
+              -25.486816
+            ],
+            [
+              25.025171,
+              -25.71967
+            ],
+            [
+              24.211267,
+              -25.670216
+            ],
+            [
+              23.73357,
+              -25.390129
+            ],
+            [
+              23.312097,
+              -25.26869
+            ],
+            [
+              22.824271,
+              -25.500459
+            ],
+            [
+              22.579532,
+              -25.979448
+            ],
+            [
+              22.105969,
+              -26.280256
+            ],
+            [
+              21.605896,
+              -26.726534
+            ],
+            [
+              20.889609,
+              -26.828543
+            ],
+            [
+              20.66647,
+              -26.477453
+            ],
+            [
+              20.758609,
+              -25.868136
+            ],
+            [
+              20.165726,
+              -24.917962
+            ],
+            [
+              19.895768,
+              -24.76779
+            ],
+            [
+              19.895458,
+              -21.849157
+            ],
+            [
+              20.881134,
+              -21.814327
+            ],
+            [
+              20.910641,
+              -18.252219
+            ],
+            [
+              21.65504,
+              -18.219146
+            ],
+            [
+              23.196858,
+              -17.869038
+            ],
+            [
+              23.579006,
+              -18.281261
+            ],
+            [
+              24.217365,
+              -17.889347
+            ],
+            [
+              24.520705,
+              -17.887125
+            ],
+            [
+              25.084443,
+              -17.661816
+            ],
+            [
+              25.264226,
+              -17.73654
+            ],
+            [
+              25.649163,
+              -18.536026
+            ],
+            [
+              25.850391,
+              -18.714413
+            ],
+            [
+              26.164791,
+              -19.293086
+            ],
+            [
+              27.296505,
+              -20.39152
+            ],
+            [
+              27.724747,
+              -20.499059
+            ],
+            [
+              27.727228,
+              -20.851802
+            ],
+            [
+              28.02137,
+              -21.485975
+            ],
+            [
+              28.794656,
+              -21.639454
+            ],
+            [
+              29.432188,
+              -22.091313
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featurecla": "Admin-0 country",
+        "scalerank": 1,
+        "LABELRANK": 3,
+        "SOVEREIGNT": "Namibia",
+        "SOV_A3": "NAM",
+        "ADM0_DIF": 0,
+        "LEVEL": 2,
+        "TYPE": "Sovereign country",
+        "TLC": "1",
+        "ADMIN": "Namibia",
+        "ADM0_A3": "NAM",
+        "GEOU_DIF": 0,
+        "GEOUNIT": "Namibia",
+        "GU_A3": "NAM",
+        "SU_DIF": 0,
+        "SUBUNIT": "Namibia",
+        "SU_A3": "NAM",
+        "BRK_DIFF": 0,
+        "NAME": "Namibia",
+        "NAME_LONG": "Namibia",
+        "BRK_A3": "NAM",
+        "BRK_NAME": "Namibia",
+        "BRK_GROUP": null,
+        "ABBREV": "Nam.",
+        "POSTAL": "NA",
+        "FORMAL_EN": "Republic of Namibia",
+        "FORMAL_FR": null,
+        "NAME_CIAWF": "Namibia",
+        "NOTE_ADM0": null,
+        "NOTE_BRK": null,
+        "NAME_SORT": "Namibia",
+        "NAME_ALT": null,
+        "MAPCOLOR7": 4,
+        "MAPCOLOR8": 1,
+        "MAPCOLOR9": 1,
+        "MAPCOLOR13": 7,
+        "POP_EST": 2494530,
+        "POP_RANK": 12,
+        "POP_YEAR": 2019,
+        "GDP_MD": 12366,
+        "GDP_YEAR": 2019,
+        "ECONOMY": "6. Developing region",
+        "INCOME_GRP": "3. Upper middle income",
+        "FIPS_10": "WA",
+        "ISO_A2": "NA",
+        "ISO_A2_EH": "NA",
+        "ISO_A3": "NAM",
+        "ISO_A3_EH": "NAM",
+        "ISO_N3": "516",
+        "ISO_N3_EH": "516",
+        "UN_A3": "516",
+        "WB_A2": "NA",
+        "WB_A3": "NAM",
+        "WOE_ID": 23424987,
+        "WOE_ID_EH": 23424987,
+        "WOE_NOTE": "Exact WOE match as country",
+        "ADM0_ISO": "NAM",
+        "ADM0_DIFF": null,
+        "ADM0_TLC": "NAM",
+        "ADM0_A3_US": "NAM",
+        "ADM0_A3_FR": "NAM",
+        "ADM0_A3_RU": "NAM",
+        "ADM0_A3_ES": "NAM",
+        "ADM0_A3_CN": "NAM",
+        "ADM0_A3_TW": "NAM",
+        "ADM0_A3_IN": "NAM",
+        "ADM0_A3_NP": "NAM",
+        "ADM0_A3_PK": "NAM",
+        "ADM0_A3_DE": "NAM",
+        "ADM0_A3_GB": "NAM",
+        "ADM0_A3_BR": "NAM",
+        "ADM0_A3_IL": "NAM",
+        "ADM0_A3_PS": "NAM",
+        "ADM0_A3_SA": "NAM",
+        "ADM0_A3_EG": "NAM",
+        "ADM0_A3_MA": "NAM",
+        "ADM0_A3_PT": "NAM",
+        "ADM0_A3_AR": "NAM",
+        "ADM0_A3_JP": "NAM",
+        "ADM0_A3_KO": "NAM",
+        "ADM0_A3_VN": "NAM",
+        "ADM0_A3_TR": "NAM",
+        "ADM0_A3_ID": "NAM",
+        "ADM0_A3_PL": "NAM",
+        "ADM0_A3_GR": "NAM",
+        "ADM0_A3_IT": "NAM",
+        "ADM0_A3_NL": "NAM",
+        "ADM0_A3_SE": "NAM",
+        "ADM0_A3_BD": "NAM",
+        "ADM0_A3_UA": "NAM",
+        "ADM0_A3_UN": -99,
+        "ADM0_A3_WB": -99,
+        "CONTINENT": "Africa",
+        "REGION_UN": "Africa",
+        "SUBREGION": "Southern Africa",
+        "REGION_WB": "Sub-Saharan Africa",
+        "NAME_LEN": 7,
+        "LONG_LEN": 7,
+        "ABBREV_LEN": 4,
+        "TINY": -99,
+        "HOMEPART": 1,
+        "MIN_ZOOM": 0,
+        "MIN_LABEL": 3,
+        "MAX_LABEL": 7.5,
+        "LABEL_X": 17.108166,
+        "LABEL_Y": -20.575298,
+        "NE_ID": 1159321085,
+        "WIKIDATAID": "Q1030",
+        "NAME_AR": "ناميبيا",
+        "NAME_BN": "নামিবিয়া",
+        "NAME_DE": "Namibia",
+        "NAME_EN": "Namibia",
+        "NAME_ES": "Namibia",
+        "NAME_FA": "نامیبیا",
+        "NAME_FR": "Namibie",
+        "NAME_EL": "Ναμίμπια",
+        "NAME_HE": "נמיביה",
+        "NAME_HI": "नामीबिया",
+        "NAME_HU": "Namíbia",
+        "NAME_ID": "Namibia",
+        "NAME_IT": "Namibia",
+        "NAME_JA": "ナミビア",
+        "NAME_KO": "나미비아",
+        "NAME_NL": "Namibië",
+        "NAME_PL": "Namibia",
+        "NAME_PT": "Namíbia",
+        "NAME_RU": "Намибия",
+        "NAME_SV": "Namibia",
+        "NAME_TR": "Namibya",
+        "NAME_UK": "Намібія",
+        "NAME_UR": "نمیبیا",
+        "NAME_VI": "Namibia",
+        "NAME_ZH": "纳米比亚",
+        "NAME_ZHT": "納米比亞",
+        "FCLASS_ISO": "Admin-0 country",
+        "TLC_DIFF": null,
+        "FCLASS_TLC": "Admin-0 country",
+        "FCLASS_US": null,
+        "FCLASS_FR": null,
+        "FCLASS_RU": null,
+        "FCLASS_ES": null,
+        "FCLASS_CN": null,
+        "FCLASS_TW": null,
+        "FCLASS_IN": null,
+        "FCLASS_NP": null,
+        "FCLASS_PK": null,
+        "FCLASS_DE": null,
+        "FCLASS_GB": null,
+        "FCLASS_BR": null,
+        "FCLASS_IL": null,
+        "FCLASS_PS": null,
+        "FCLASS_SA": null,
+        "FCLASS_EG": null,
+        "FCLASS_MA": null,
+        "FCLASS_PT": null,
+        "FCLASS_AR": null,
+        "FCLASS_JP": null,
+        "FCLASS_KO": null,
+        "FCLASS_VN": null,
+        "FCLASS_TR": null,
+        "FCLASS_ID": null,
+        "FCLASS_PL": null,
+        "FCLASS_GR": null,
+        "FCLASS_IT": null,
+        "FCLASS_NL": null,
+        "FCLASS_SE": null,
+        "FCLASS_BD": null,
+        "FCLASS_UA": null
+      },
+      "bbox": [
+        11.734199,
+        -29.045462,
+        25.084443,
+        -16.941343
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              19.895768,
+              -24.76779
+            ],
+            [
+              19.894734,
+              -28.461105
+            ],
+            [
+              19.002127,
+              -28.972443
+            ],
+            [
+              18.464899,
+              -29.045462
+            ],
+            [
+              17.836152,
+              -28.856378
+            ],
+            [
+              17.387497,
+              -28.783514
+            ],
+            [
+              17.218929,
+              -28.355943
+            ],
+            [
+              16.824017,
+              -28.082162
+            ],
+            [
+              16.344977,
+              -28.576705
+            ],
+            [
+              15.601818,
+              -27.821247
+            ],
+            [
+              15.210472,
+              -27.090956
+            ],
+            [
+              14.989711,
+              -26.117372
+            ],
+            [
+              14.743214,
+              -25.39292
+            ],
+            [
+              14.408144,
+              -23.853014
+            ],
+            [
+              14.385717,
+              -22.656653
+            ],
+            [
+              14.257714,
+              -22.111208
+            ],
+            [
+              13.868642,
+              -21.699037
+            ],
+            [
+              13.352498,
+              -20.872834
+            ],
+            [
+              12.826845,
+              -19.673166
+            ],
+            [
+              12.608564,
+              -19.045349
+            ],
+            [
+              11.794919,
+              -18.069129
+            ],
+            [
+              11.734199,
+              -17.301889
+            ],
+            [
+              12.215461,
+              -17.111668
+            ],
+            [
+              12.814081,
+              -16.941343
+            ],
+            [
+              13.462362,
+              -16.971212
+            ],
+            [
+              14.058501,
+              -17.423381
+            ],
+            [
+              14.209707,
+              -17.353101
+            ],
+            [
+              18.263309,
+              -17.309951
+            ],
+            [
+              18.956187,
+              -17.789095
+            ],
+            [
+              21.377176,
+              -17.930636
+            ],
+            [
+              23.215048,
+              -17.523116
+            ],
+            [
+              24.033862,
+              -17.295843
+            ],
+            [
+              24.682349,
+              -17.353411
+            ],
+            [
+              25.07695,
+              -17.578823
+            ],
+            [
+              25.084443,
+              -17.661816
+            ],
+            [
+              24.520705,
+              -17.887125
+            ],
+            [
+              24.217365,
+              -17.889347
+            ],
+            [
+              23.579006,
+              -18.281261
+            ],
+            [
+              23.196858,
+              -17.869038
+            ],
+            [
+              21.65504,
+              -18.219146
+            ],
+            [
+              20.910641,
+              -18.252219
+            ],
+            [
+              20.881134,
+              -21.814327
+            ],
+            [
+              19.895458,
+              -21.849157
+            ],
+            [
+              19.895768,
+              -24.76779
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featurecla": "Admin-0 country",
+        "scalerank": 1,
+        "LABELRANK": 3,
+        "SOVEREIGNT": "Zambia",
+        "SOV_A3": "ZMB",
+        "ADM0_DIF": 0,
+        "LEVEL": 2,
+        "TYPE": "Sovereign country",
+        "TLC": "1",
+        "ADMIN": "Zambia",
+        "ADM0_A3": "ZMB",
+        "GEOU_DIF": 0,
+        "GEOUNIT": "Zambia",
+        "GU_A3": "ZMB",
+        "SU_DIF": 0,
+        "SUBUNIT": "Zambia",
+        "SU_A3": "ZMB",
+        "BRK_DIFF": 0,
+        "NAME": "Zambia",
+        "NAME_LONG": "Zambia",
+        "BRK_A3": "ZMB",
+        "BRK_NAME": "Zambia",
+        "BRK_GROUP": null,
+        "ABBREV": "Zambia",
+        "POSTAL": "ZM",
+        "FORMAL_EN": "Republic of Zambia",
+        "FORMAL_FR": null,
+        "NAME_CIAWF": "Zambia",
+        "NOTE_ADM0": null,
+        "NOTE_BRK": null,
+        "NAME_SORT": "Zambia",
+        "NAME_ALT": null,
+        "MAPCOLOR7": 5,
+        "MAPCOLOR8": 8,
+        "MAPCOLOR9": 5,
+        "MAPCOLOR13": 13,
+        "POP_EST": 17861030,
+        "POP_RANK": 14,
+        "POP_YEAR": 2019,
+        "GDP_MD": 23309,
+        "GDP_YEAR": 2019,
+        "ECONOMY": "7. Least developed region",
+        "INCOME_GRP": "4. Lower middle income",
+        "FIPS_10": "ZA",
+        "ISO_A2": "ZM",
+        "ISO_A2_EH": "ZM",
+        "ISO_A3": "ZMB",
+        "ISO_A3_EH": "ZMB",
+        "ISO_N3": "894",
+        "ISO_N3_EH": "894",
+        "UN_A3": "894",
+        "WB_A2": "ZM",
+        "WB_A3": "ZMB",
+        "WOE_ID": 23425003,
+        "WOE_ID_EH": 23425003,
+        "WOE_NOTE": "Exact WOE match as country",
+        "ADM0_ISO": "ZMB",
+        "ADM0_DIFF": null,
+        "ADM0_TLC": "ZMB",
+        "ADM0_A3_US": "ZMB",
+        "ADM0_A3_FR": "ZMB",
+        "ADM0_A3_RU": "ZMB",
+        "ADM0_A3_ES": "ZMB",
+        "ADM0_A3_CN": "ZMB",
+        "ADM0_A3_TW": "ZMB",
+        "ADM0_A3_IN": "ZMB",
+        "ADM0_A3_NP": "ZMB",
+        "ADM0_A3_PK": "ZMB",
+        "ADM0_A3_DE": "ZMB",
+        "ADM0_A3_GB": "ZMB",
+        "ADM0_A3_BR": "ZMB",
+        "ADM0_A3_IL": "ZMB",
+        "ADM0_A3_PS": "ZMB",
+        "ADM0_A3_SA": "ZMB",
+        "ADM0_A3_EG": "ZMB",
+        "ADM0_A3_MA": "ZMB",
+        "ADM0_A3_PT": "ZMB",
+        "ADM0_A3_AR": "ZMB",
+        "ADM0_A3_JP": "ZMB",
+        "ADM0_A3_KO": "ZMB",
+        "ADM0_A3_VN": "ZMB",
+        "ADM0_A3_TR": "ZMB",
+        "ADM0_A3_ID": "ZMB",
+        "ADM0_A3_PL": "ZMB",
+        "ADM0_A3_GR": "ZMB",
+        "ADM0_A3_IT": "ZMB",
+        "ADM0_A3_NL": "ZMB",
+        "ADM0_A3_SE": "ZMB",
+        "ADM0_A3_BD": "ZMB",
+        "ADM0_A3_UA": "ZMB",
+        "ADM0_A3_UN": -99,
+        "ADM0_A3_WB": -99,
+        "CONTINENT": "Africa",
+        "REGION_UN": "Africa",
+        "SUBREGION": "Eastern Africa",
+        "REGION_WB": "Sub-Saharan Africa",
+        "NAME_LEN": 6,
+        "LONG_LEN": 6,
+        "ABBREV_LEN": 6,
+        "TINY": -99,
+        "HOMEPART": 1,
+        "MIN_ZOOM": 0,
+        "MIN_LABEL": 3,
+        "MAX_LABEL": 8,
+        "LABEL_X": 26.395298,
+        "LABEL_Y": -14.660804,
+        "NE_ID": 1159321439,
+        "WIKIDATAID": "Q953",
+        "NAME_AR": "زامبيا",
+        "NAME_BN": "জাম্বিয়া",
+        "NAME_DE": "Sambia",
+        "NAME_EN": "Zambia",
+        "NAME_ES": "Zambia",
+        "NAME_FA": "زامبیا",
+        "NAME_FR": "Zambie",
+        "NAME_EL": "Ζάμπια",
+        "NAME_HE": "זמביה",
+        "NAME_HI": "ज़ाम्बिया",
+        "NAME_HU": "Zambia",
+        "NAME_ID": "Zambia",
+        "NAME_IT": "Zambia",
+        "NAME_JA": "ザンビア",
+        "NAME_KO": "잠비아",
+        "NAME_NL": "Zambia",
+        "NAME_PL": "Zambia",
+        "NAME_PT": "Zâmbia",
+        "NAME_RU": "Замбия",
+        "NAME_SV": "Zambia",
+        "NAME_TR": "Zambiya",
+        "NAME_UK": "Замбія",
+        "NAME_UR": "زیمبیا",
+        "NAME_VI": "Zambia",
+        "NAME_ZH": "赞比亚",
+        "NAME_ZHT": "尚比亞",
+        "FCLASS_ISO": "Admin-0 country",
+        "TLC_DIFF": null,
+        "FCLASS_TLC": "Admin-0 country",
+        "FCLASS_US": null,
+        "FCLASS_FR": null,
+        "FCLASS_RU": null,
+        "FCLASS_ES": null,
+        "FCLASS_CN": null,
+        "FCLASS_TW": null,
+        "FCLASS_IN": null,
+        "FCLASS_NP": null,
+        "FCLASS_PK": null,
+        "FCLASS_DE": null,
+        "FCLASS_GB": null,
+        "FCLASS_BR": null,
+        "FCLASS_IL": null,
+        "FCLASS_PS": null,
+        "FCLASS_SA": null,
+        "FCLASS_EG": null,
+        "FCLASS_MA": null,
+        "FCLASS_PT": null,
+        "FCLASS_AR": null,
+        "FCLASS_JP": null,
+        "FCLASS_KO": null,
+        "FCLASS_VN": null,
+        "FCLASS_TR": null,
+        "FCLASS_ID": null,
+        "FCLASS_PL": null,
+        "FCLASS_GR": null,
+        "FCLASS_IT": null,
+        "FCLASS_NL": null,
+        "FCLASS_SE": null,
+        "FCLASS_BD": null,
+        "FCLASS_UA": null
+      },
+      "bbox": [
+        21.887843,
+        -17.961229,
+        33.485688,
+        -8.238257
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              30.74001,
+              -8.340006
+            ],
+            [
+              31.157751,
+              -8.594579
+            ],
+            [
+              31.556348,
+              -8.762049
+            ],
+            [
+              32.191865,
+              -8.930359
+            ],
+            [
+              32.759375,
+              -9.230599
+            ],
+            [
+              33.231388,
+              -9.676722
+            ],
+            [
+              33.485688,
+              -10.525559
+            ],
+            [
+              33.31531,
+              -10.79655
+            ],
+            [
+              33.114289,
+              -11.607198
+            ],
+            [
+              33.306422,
+              -12.435778
+            ],
+            [
+              32.991764,
+              -12.783871
+            ],
+            [
+              32.688165,
+              -13.712858
+            ],
+            [
+              33.214025,
+              -13.97186
+            ],
+            [
+              30.179481,
+              -14.796099
+            ],
+            [
+              30.274256,
+              -15.507787
+            ],
+            [
+              29.516834,
+              -15.644678
+            ],
+            [
+              28.947463,
+              -16.043051
+            ],
+            [
+              28.825869,
+              -16.389749
+            ],
+            [
+              28.467906,
+              -16.4684
+            ],
+            [
+              27.598243,
+              -17.290831
+            ],
+            [
+              27.044427,
+              -17.938026
+            ],
+            [
+              26.706773,
+              -17.961229
+            ],
+            [
+              26.381935,
+              -17.846042
+            ],
+            [
+              25.264226,
+              -17.73654
+            ],
+            [
+              25.084443,
+              -17.661816
+            ],
+            [
+              25.07695,
+              -17.578823
+            ],
+            [
+              24.682349,
+              -17.353411
+            ],
+            [
+              24.033862,
+              -17.295843
+            ],
+            [
+              23.215048,
+              -17.523116
+            ],
+            [
+              22.562478,
+              -16.898451
+            ],
+            [
+              21.887843,
+              -16.08031
+            ],
+            [
+              21.933886,
+              -12.898437
+            ],
+            [
+              24.016137,
+              -12.911046
+            ],
+            [
+              23.930922,
+              -12.565848
+            ],
+            [
+              24.079905,
+              -12.191297
+            ],
+            [
+              23.904154,
+              -11.722282
+            ],
+            [
+              24.017894,
+              -11.237298
+            ],
+            [
+              23.912215,
+              -10.926826
+            ],
+            [
+              24.257155,
+              -10.951993
+            ],
+            [
+              24.314516,
+              -11.262826
+            ],
+            [
+              24.78317,
+              -11.238694
+            ],
+            [
+              25.418118,
+              -11.330936
+            ],
+            [
+              25.75231,
+              -11.784965
+            ],
+            [
+              26.553088,
+              -11.92444
+            ],
+            [
+              27.16442,
+              -11.608748
+            ],
+            [
+              27.388799,
+              -12.132747
+            ],
+            [
+              28.155109,
+              -12.272481
+            ],
+            [
+              28.523562,
+              -12.698604
+            ],
+            [
+              28.934286,
+              -13.248958
+            ],
+            [
+              29.699614,
+              -13.257227
+            ],
+            [
+              29.616001,
+              -12.178895
+            ],
+            [
+              29.341548,
+              -12.360744
+            ],
+            [
+              28.642417,
+              -11.971569
+            ],
+            [
+              28.372253,
+              -11.793647
+            ],
+            [
+              28.49607,
+              -10.789884
+            ],
+            [
+              28.673682,
+              -9.605925
+            ],
+            [
+              28.449871,
+              -9.164918
+            ],
+            [
+              28.734867,
+              -8.526559
+            ],
+            [
+              29.002912,
+              -8.407032
+            ],
+            [
+              30.346086,
+              -8.238257
+            ],
+            [
+              30.74001,
+              -8.340006
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featurecla": "Admin-0 country",
+        "scalerank": 1,
+        "LABELRANK": 3,
+        "SOVEREIGNT": "Mozambique",
+        "SOV_A3": "MOZ",
+        "ADM0_DIF": 0,
+        "LEVEL": 2,
+        "TYPE": "Sovereign country",
+        "TLC": "1",
+        "ADMIN": "Mozambique",
+        "ADM0_A3": "MOZ",
+        "GEOU_DIF": 0,
+        "GEOUNIT": "Mozambique",
+        "GU_A3": "MOZ",
+        "SU_DIF": 0,
+        "SUBUNIT": "Mozambique",
+        "SU_A3": "MOZ",
+        "BRK_DIFF": 0,
+        "NAME": "Mozambique",
+        "NAME_LONG": "Mozambique",
+        "BRK_A3": "MOZ",
+        "BRK_NAME": "Mozambique",
+        "BRK_GROUP": null,
+        "ABBREV": "Moz.",
+        "POSTAL": "MZ",
+        "FORMAL_EN": "Republic of Mozambique",
+        "FORMAL_FR": null,
+        "NAME_CIAWF": "Mozambique",
+        "NOTE_ADM0": null,
+        "NOTE_BRK": null,
+        "NAME_SORT": "Mozambique",
+        "NAME_ALT": null,
+        "MAPCOLOR7": 4,
+        "MAPCOLOR8": 2,
+        "MAPCOLOR9": 1,
+        "MAPCOLOR13": 4,
+        "POP_EST": 30366036,
+        "POP_RANK": 15,
+        "POP_YEAR": 2019,
+        "GDP_MD": 15291,
+        "GDP_YEAR": 2019,
+        "ECONOMY": "7. Least developed region",
+        "INCOME_GRP": "5. Low income",
+        "FIPS_10": "MZ",
+        "ISO_A2": "MZ",
+        "ISO_A2_EH": "MZ",
+        "ISO_A3": "MOZ",
+        "ISO_A3_EH": "MOZ",
+        "ISO_N3": "508",
+        "ISO_N3_EH": "508",
+        "UN_A3": "508",
+        "WB_A2": "MZ",
+        "WB_A3": "MOZ",
+        "WOE_ID": 23424902,
+        "WOE_ID_EH": 23424902,
+        "WOE_NOTE": "Exact WOE match as country",
+        "ADM0_ISO": "MOZ",
+        "ADM0_DIFF": null,
+        "ADM0_TLC": "MOZ",
+        "ADM0_A3_US": "MOZ",
+        "ADM0_A3_FR": "MOZ",
+        "ADM0_A3_RU": "MOZ",
+        "ADM0_A3_ES": "MOZ",
+        "ADM0_A3_CN": "MOZ",
+        "ADM0_A3_TW": "MOZ",
+        "ADM0_A3_IN": "MOZ",
+        "ADM0_A3_NP": "MOZ",
+        "ADM0_A3_PK": "MOZ",
+        "ADM0_A3_DE": "MOZ",
+        "ADM0_A3_GB": "MOZ",
+        "ADM0_A3_BR": "MOZ",
+        "ADM0_A3_IL": "MOZ",
+        "ADM0_A3_PS": "MOZ",
+        "ADM0_A3_SA": "MOZ",
+        "ADM0_A3_EG": "MOZ",
+        "ADM0_A3_MA": "MOZ",
+        "ADM0_A3_PT": "MOZ",
+        "ADM0_A3_AR": "MOZ",
+        "ADM0_A3_JP": "MOZ",
+        "ADM0_A3_KO": "MOZ",
+        "ADM0_A3_VN": "MOZ",
+        "ADM0_A3_TR": "MOZ",
+        "ADM0_A3_ID": "MOZ",
+        "ADM0_A3_PL": "MOZ",
+        "ADM0_A3_GR": "MOZ",
+        "ADM0_A3_IT": "MOZ",
+        "ADM0_A3_NL": "MOZ",
+        "ADM0_A3_SE": "MOZ",
+        "ADM0_A3_BD": "MOZ",
+        "ADM0_A3_UA": "MOZ",
+        "ADM0_A3_UN": -99,
+        "ADM0_A3_WB": -99,
+        "CONTINENT": "Africa",
+        "REGION_UN": "Africa",
+        "SUBREGION": "Eastern Africa",
+        "REGION_WB": "Sub-Saharan Africa",
+        "NAME_LEN": 10,
+        "LONG_LEN": 10,
+        "ABBREV_LEN": 4,
+        "TINY": -99,
+        "HOMEPART": 1,
+        "MIN_ZOOM": 0,
+        "MIN_LABEL": 3,
+        "MAX_LABEL": 8,
+        "LABEL_X": 37.83789,
+        "LABEL_Y": -13.94323,
+        "NE_ID": 1159321073,
+        "WIKIDATAID": "Q1029",
+        "NAME_AR": "موزمبيق",
+        "NAME_BN": "মোজাম্বিক",
+        "NAME_DE": "Mosambik",
+        "NAME_EN": "Mozambique",
+        "NAME_ES": "Mozambique",
+        "NAME_FA": "موزامبیک",
+        "NAME_FR": "Mozambique",
+        "NAME_EL": "Μοζαμβίκη",
+        "NAME_HE": "מוזמביק",
+        "NAME_HI": "मोज़ाम्बीक",
+        "NAME_HU": "Mozambik",
+        "NAME_ID": "Mozambik",
+        "NAME_IT": "Mozambico",
+        "NAME_JA": "モザンビーク",
+        "NAME_KO": "모잠비크",
+        "NAME_NL": "Mozambique",
+        "NAME_PL": "Mozambik",
+        "NAME_PT": "Moçambique",
+        "NAME_RU": "Мозамбик",
+        "NAME_SV": "Moçambique",
+        "NAME_TR": "Mozambik",
+        "NAME_UK": "Мозамбік",
+        "NAME_UR": "موزمبیق",
+        "NAME_VI": "Mozambique",
+        "NAME_ZH": "莫桑比克",
+        "NAME_ZHT": "莫三比克",
+        "FCLASS_ISO": "Admin-0 country",
+        "TLC_DIFF": null,
+        "FCLASS_TLC": "Admin-0 country",
+        "FCLASS_US": null,
+        "FCLASS_FR": null,
+        "FCLASS_RU": null,
+        "FCLASS_ES": null,
+        "FCLASS_CN": null,
+        "FCLASS_TW": null,
+        "FCLASS_IN": null,
+        "FCLASS_NP": null,
+        "FCLASS_PK": null,
+        "FCLASS_DE": null,
+        "FCLASS_GB": null,
+        "FCLASS_BR": null,
+        "FCLASS_IL": null,
+        "FCLASS_PS": null,
+        "FCLASS_SA": null,
+        "FCLASS_EG": null,
+        "FCLASS_MA": null,
+        "FCLASS_PT": null,
+        "FCLASS_AR": null,
+        "FCLASS_JP": null,
+        "FCLASS_KO": null,
+        "FCLASS_VN": null,
+        "FCLASS_TR": null,
+        "FCLASS_ID": null,
+        "FCLASS_PL": null,
+        "FCLASS_GR": null,
+        "FCLASS_IT": null,
+        "FCLASS_NL": null,
+        "FCLASS_SE": null,
+        "FCLASS_BD": null,
+        "FCLASS_UA": null
+      },
+      "bbox": [
+        30.179481,
+        -26.742192,
+        40.775475,
+        -10.317096
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              34.559989,
+              -11.52002
+            ],
+            [
+              35.312398,
+              -11.439146
+            ],
+            [
+              36.514082,
+              -11.720938
+            ],
+            [
+              36.775151,
+              -11.594537
+            ],
+            [
+              37.47129,
+              -11.56876
+            ],
+            [
+              37.82764,
+              -11.26879
+            ],
+            [
+              38.427557,
+              -11.285202
+            ],
+            [
+              39.521,
+              -10.89688
+            ],
+            [
+              40.31659,
+              -10.3171
+            ],
+            [
+              40.316586,
+              -10.317098
+            ],
+            [
+              40.316589,
+              -10.317096
+            ],
+            [
+              40.478387,
+              -10.765441
+            ],
+            [
+              40.437253,
+              -11.761711
+            ],
+            [
+              40.560811,
+              -12.639177
+            ],
+            [
+              40.59962,
+              -14.201975
+            ],
+            [
+              40.775475,
+              -14.691764
+            ],
+            [
+              40.477251,
+              -15.406294
+            ],
+            [
+              40.089264,
+              -16.100774
+            ],
+            [
+              39.452559,
+              -16.720891
+            ],
+            [
+              38.538351,
+              -17.101023
+            ],
+            [
+              37.411133,
+              -17.586368
+            ],
+            [
+              36.281279,
+              -18.659688
+            ],
+            [
+              35.896497,
+              -18.84226
+            ],
+            [
+              35.1984,
+              -19.552811
+            ],
+            [
+              34.786383,
+              -19.784012
+            ],
+            [
+              34.701893,
+              -20.497043
+            ],
+            [
+              35.176127,
+              -21.254361
+            ],
+            [
+              35.373428,
+              -21.840837
+            ],
+            [
+              35.385848,
+              -22.14
+            ],
+            [
+              35.562546,
+              -22.09
+            ],
+            [
+              35.533935,
+              -23.070788
+            ],
+            [
+              35.371774,
+              -23.535359
+            ],
+            [
+              35.60747,
+              -23.706563
+            ],
+            [
+              35.458746,
+              -24.12261
+            ],
+            [
+              35.040735,
+              -24.478351
+            ],
+            [
+              34.215824,
+              -24.816314
+            ],
+            [
+              33.01321,
+              -25.357573
+            ],
+            [
+              32.574632,
+              -25.727318
+            ],
+            [
+              32.660363,
+              -26.148584
+            ],
+            [
+              32.915955,
+              -26.215867
+            ],
+            [
+              32.83012,
+              -26.742192
+            ],
+            [
+              32.071665,
+              -26.73382
+            ],
+            [
+              31.985779,
+              -26.29178
+            ],
+            [
+              31.837778,
+              -25.843332
+            ],
+            [
+              31.752408,
+              -25.484284
+            ],
+            [
+              31.930589,
+              -24.369417
+            ],
+            [
+              31.670398,
+              -23.658969
+            ],
+            [
+              31.191409,
+              -22.25151
+            ],
+            [
+              32.244988,
+              -21.116489
+            ],
+            [
+              32.508693,
+              -20.395292
+            ],
+            [
+              32.659743,
+              -20.30429
+            ],
+            [
+              32.772708,
+              -19.715592
+            ],
+            [
+              32.611994,
+              -19.419383
+            ],
+            [
+              32.654886,
+              -18.67209
+            ],
+            [
+              32.849861,
+              -17.979057
+            ],
+            [
+              32.847639,
+              -16.713398
+            ],
+            [
+              32.328239,
+              -16.392074
+            ],
+            [
+              31.852041,
+              -16.319417
+            ],
+            [
+              31.636498,
+              -16.07199
+            ],
+            [
+              31.173064,
+              -15.860944
+            ],
+            [
+              30.338955,
+              -15.880839
+            ],
+            [
+              30.274256,
+              -15.507787
+            ],
+            [
+              30.179481,
+              -14.796099
+            ],
+            [
+              33.214025,
+              -13.97186
+            ],
+            [
+              33.7897,
+              -14.451831
+            ],
+            [
+              34.064825,
+              -14.35995
+            ],
+            [
+              34.459633,
+              -14.61301
+            ],
+            [
+              34.517666,
+              -15.013709
+            ],
+            [
+              34.307291,
+              -15.478641
+            ],
+            [
+              34.381292,
+              -16.18356
+            ],
+            [
+              35.03381,
+              -16.8013
+            ],
+            [
+              35.339063,
+              -16.10744
+            ],
+            [
+              35.771905,
+              -15.896859
+            ],
+            [
+              35.686845,
+              -14.611046
+            ],
+            [
+              35.267956,
+              -13.887834
+            ],
+            [
+              34.907151,
+              -13.565425
+            ],
+            [
+              34.559989,
+              -13.579998
+            ],
+            [
+              34.280006,
+              -12.280025
+            ],
+            [
+              34.559989,
+              -11.52002
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "featurecla": "Admin-0 country",
+        "scalerank": 1,
+        "LABELRANK": 4,
+        "SOVEREIGNT": "eSwatini",
+        "SOV_A3": "SWZ",
+        "ADM0_DIF": 0,
+        "LEVEL": 2,
+        "TYPE": "Sovereign country",
+        "TLC": "1",
+        "ADMIN": "eSwatini",
+        "ADM0_A3": "SWZ",
+        "GEOU_DIF": 0,
+        "GEOUNIT": "eSwatini",
+        "GU_A3": "SWZ",
+        "SU_DIF": 0,
+        "SUBUNIT": "eSwatini",
+        "SU_A3": "SWZ",
+        "BRK_DIFF": 0,
+        "NAME": "eSwatini",
+        "NAME_LONG": "Kingdom of eSwatini",
+        "BRK_A3": "SWZ",
+        "BRK_NAME": "eSwatini",
+        "BRK_GROUP": null,
+        "ABBREV": "eSw.",
+        "POSTAL": "ES",
+        "FORMAL_EN": "Kingdom of eSwatini",
+        "FORMAL_FR": null,
+        "NAME_CIAWF": "eSwatini",
+        "NOTE_ADM0": null,
+        "NOTE_BRK": null,
+        "NAME_SORT": "eSwatini",
+        "NAME_ALT": "Swaziland",
+        "MAPCOLOR7": 3,
+        "MAPCOLOR8": 6,
+        "MAPCOLOR9": 2,
+        "MAPCOLOR13": 5,
+        "POP_EST": 1148130,
+        "POP_RANK": 12,
+        "POP_YEAR": 2019,
+        "GDP_MD": 4471,
+        "GDP_YEAR": 2019,
+        "ECONOMY": "6. Developing region",
+        "INCOME_GRP": "4. Lower middle income",
+        "FIPS_10": "WZ",
+        "ISO_A2": "SZ",
+        "ISO_A2_EH": "SZ",
+        "ISO_A3": "SWZ",
+        "ISO_A3_EH": "SWZ",
+        "ISO_N3": "748",
+        "ISO_N3_EH": "748",
+        "UN_A3": "748",
+        "WB_A2": "SZ",
+        "WB_A3": "SWZ",
+        "WOE_ID": 23424993,
+        "WOE_ID_EH": 23424993,
+        "WOE_NOTE": "Exact WOE match as country",
+        "ADM0_ISO": "SWZ",
+        "ADM0_DIFF": null,
+        "ADM0_TLC": "SWZ",
+        "ADM0_A3_US": "SWZ",
+        "ADM0_A3_FR": "SWZ",
+        "ADM0_A3_RU": "SWZ",
+        "ADM0_A3_ES": "SWZ",
+        "ADM0_A3_CN": "SWZ",
+        "ADM0_A3_TW": "SWZ",
+        "ADM0_A3_IN": "SWZ",
+        "ADM0_A3_NP": "SWZ",
+        "ADM0_A3_PK": "SWZ",
+        "ADM0_A3_DE": "SWZ",
+        "ADM0_A3_GB": "SWZ",
+        "ADM0_A3_BR": "SWZ",
+        "ADM0_A3_IL": "SWZ",
+        "ADM0_A3_PS": "SWZ",
+        "ADM0_A3_SA": "SWZ",
+        "ADM0_A3_EG": "SWZ",
+        "ADM0_A3_MA": "SWZ",
+        "ADM0_A3_PT": "SWZ",
+        "ADM0_A3_AR": "SWZ",
+        "ADM0_A3_JP": "SWZ",
+        "ADM0_A3_KO": "SWZ",
+        "ADM0_A3_VN": "SWZ",
+        "ADM0_A3_TR": "SWZ",
+        "ADM0_A3_ID": "SWZ",
+        "ADM0_A3_PL": "SWZ",
+        "ADM0_A3_GR": "SWZ",
+        "ADM0_A3_IT": "SWZ",
+        "ADM0_A3_NL": "SWZ",
+        "ADM0_A3_SE": "SWZ",
+        "ADM0_A3_BD": "SWZ",
+        "ADM0_A3_UA": "SWZ",
+        "ADM0_A3_UN": -99,
+        "ADM0_A3_WB": -99,
+        "CONTINENT": "Africa",
+        "REGION_UN": "Africa",
+        "SUBREGION": "Southern Africa",
+        "REGION_WB": "Sub-Saharan Africa",
+        "NAME_LEN": 8,
+        "LONG_LEN": 19,
+        "ABBREV_LEN": 4,
+        "TINY": -99,
+        "HOMEPART": 1,
+        "MIN_ZOOM": 0,
+        "MIN_LABEL": 4,
+        "MAX_LABEL": 9,
+        "LABEL_X": 31.467264,
+        "LABEL_Y": -26.533676,
+        "NE_ID": 1159321289,
+        "WIKIDATAID": "Q1050",
+        "NAME_AR": "إسواتيني",
+        "NAME_BN": "ইসোয়াতিনি",
+        "NAME_DE": "Eswatini",
+        "NAME_EN": "Eswatini",
+        "NAME_ES": "Suazilandia",
+        "NAME_FA": "اسواتینی",
+        "NAME_FR": "Eswatini",
+        "NAME_EL": "Εσουατίνι",
+        "NAME_HE": "אסוואטיני",
+        "NAME_HI": "एस्वातीनी",
+        "NAME_HU": "Szváziföld",
+        "NAME_ID": "Eswatini",
+        "NAME_IT": "eSwatini",
+        "NAME_JA": "エスワティニ",
+        "NAME_KO": "에스와티니",
+        "NAME_NL": "Swaziland",
+        "NAME_PL": "Eswatini",
+        "NAME_PT": "Essuatíni",
+        "NAME_RU": "Эсватини",
+        "NAME_SV": "Swaziland",
+        "NAME_TR": "Esvatini",
+        "NAME_UK": "Есватіні",
+        "NAME_UR": "اسواتینی",
+        "NAME_VI": "Eswatini",
+        "NAME_ZH": "斯威士兰",
+        "NAME_ZHT": "史瓦帝尼",
+        "FCLASS_ISO": "Admin-0 country",
+        "TLC_DIFF": null,
+        "FCLASS_TLC": "Admin-0 country",
+        "FCLASS_US": null,
+        "FCLASS_FR": null,
+        "FCLASS_RU": null,
+        "FCLASS_ES": null,
+        "FCLASS_CN": null,
+        "FCLASS_TW": null,
+        "FCLASS_IN": null,
+        "FCLASS_NP": null,
+        "FCLASS_PK": null,
+        "FCLASS_DE": null,
+        "FCLASS_GB": null,
+        "FCLASS_BR": null,
+        "FCLASS_IL": null,
+        "FCLASS_PS": null,
+        "FCLASS_SA": null,
+        "FCLASS_EG": null,
+        "FCLASS_MA": null,
+        "FCLASS_PT": null,
+        "FCLASS_AR": null,
+        "FCLASS_JP": null,
+        "FCLASS_KO": null,
+        "FCLASS_VN": null,
+        "FCLASS_TR": null,
+        "FCLASS_ID": null,
+        "FCLASS_PL": null,
+        "FCLASS_GR": null,
+        "FCLASS_IT": null,
+        "FCLASS_NL": null,
+        "FCLASS_SE": null,
+        "FCLASS_BD": null,
+        "FCLASS_UA": null
+      },
+      "bbox": [
+        30.676609,
+        -27.285879,
+        32.071665,
+        -25.660191
+      ],
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              32.071665,
+              -26.73382
+            ],
+            [
+              31.86806,
+              -27.177927
+            ],
+            [
+              31.282773,
+              -27.285879
+            ],
+            [
+              30.685962,
+              -26.743845
+            ],
+            [
+              30.676609,
+              -26.398078
+            ],
+            [
+              30.949667,
+              -26.022649
+            ],
+            [
+              31.04408,
+              -25.731452
+            ],
+            [
+              31.333158,
+              -25.660191
+            ],
+            [
+              31.837778,
+              -25.843332
+            ],
+            [
+              31.985779,
+              -26.29178
+            ],
+            [
+              32.071665,
+              -26.73382
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

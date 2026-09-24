@@ -4,7 +4,8 @@
     "annotation-v1": {
       "checks": [
         "The highlight or arrow is visibly anchored to the intended target region.",
-        "Every parameter-bound annotation label is present and readable."
+        "Every parameter-bound annotation label is present, readable, and remains inside the frame.",
+        "For the callout fixture, the label Named detail is visibly connected to the cyan circular subject rather than empty background."
       ]
     },
     "stat-callout-v1": {
@@ -27,32 +28,39 @@
     "chart-v1": {
       "checks": [
         "Chart axes and category labels match the treatment parameters.",
-        "Every visible chart value matches the treatment parameters."
+        "Every visible chart value matches the treatment parameters.",
+        "The line variant is one connected polyline by the 90% frame, with no broken segment gaps.",
+        "Bar value labels appear with their corresponding bars, not before a bar is revealed."
       ]
     },
     "map-v1": {
       "checks": [
         "Map attribution is visible and readable throughout the sampled frames.",
         "The named place, route endpoints, or choropleth regions match the treatment parameters.",
-        "The map canvas contains rendered geographic detail rather than the page background."
+        "The map canvas contains clearly rendered land, water, and road features rather than only overlays on a dark background.",
+        "The route variant visibly grows its yellow route line from the 10% frame through the 50% and 90% frames.",
+        "The choropleth variant visibly shades the named countries with distinct region-fill colours."
       ]
     },
     "globe-v1": {
       "checks": [
-        "The globe surface, every authored corridor, and every region marker render without black or missing geometry.",
+        "The globe surface shows recognizable Natural Earth continent silhouettes, not a placeholder or untextured sphere.",
+        "Every authored corridor and region marker renders without black or missing geometry.",
         "Texture attribution and corridor labels are visible and match the treatment parameters."
       ]
     },
     "object-3d-v1": {
       "checks": [
-        "The complete model remains inside the frame at all sampled times.",
-        "The WebGL render is neither black nor broken, and authored labels remain readable."
+        "The complete model remains inside the frame with at least roughly 8% visual margin at all sampled times.",
+        "The WebGL render is neither black nor clipped, and authored labels remain readable.",
+        "Lighting and colour remain neutral and stable without a late pink cast."
       ]
     },
     "tracked-annotation-v1": {
       "checks": [
-        "The annotation label stays anchored to the intended moving subject across sampled frames.",
-        "The annotation never leaves the visible frame or obscures required captions."
+        "The ring, bracket, leader, and label-follow geometry hugs the cyan moving square across sampled frames rather than sitting below or at its lower-left.",
+        "The annotation label stays anchored to the intended moving subject, remains readable, and never leaves the visible frame.",
+        "The spotlight variant visibly dims the area outside the moving subject while keeping the subject clear."
       ]
     },
     "still-motion-v1": {

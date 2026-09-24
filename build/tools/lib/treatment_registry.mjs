@@ -34,8 +34,8 @@ const TREATMENT_VENDOR_GROUPS = Object.freeze([
   Object.freeze({
     id: "three",
     files: Object.freeze([
-      ["node_modules/three/build/three.module.min.js", "three.module.min.js"],
-      ["node_modules/three/build/three.core.min.js", "three.core.min.js"],
+      ["node_modules/three/build/three.module.js", "three.module.js"],
+      ["node_modules/three/build/three.core.js", "three.core.js"],
       ["node_modules/three/examples/jsm/loaders/GLTFLoader.js", "addons/loaders/GLTFLoader.js"],
       ["node_modules/three/examples/jsm/loaders/RGBELoader.js", "addons/loaders/RGBELoader.js"],
       ["node_modules/three/examples/jsm/loaders/HDRLoader.js", "addons/loaders/HDRLoader.js"],
@@ -103,7 +103,7 @@ export function stageTreatmentVendors(root, compositionDir) {
       urls.maplibreWorker = `./${groupRelative}/maplibre-gl-worker.mjs`;
     } else if (group.id === "pmtiles") urls.pmtiles = `./${groupRelative}/pmtiles.js`;
     else if (group.id === "three") {
-      urls.three = `./${groupRelative}/three.module.min.js`;
+      urls.three = `./${groupRelative}/three.module.js`;
       urls.threeAddons = `./${groupRelative}/addons/`;
     } else if (group.id === "d3") urls.d3 = `./${groupRelative}/d3.min.js`;
   }
@@ -406,6 +406,34 @@ export function renderTreatmentFragment(loaded, input = {}) {
       expectElements: stringList(fragment.qa.expectElements, `treatment ${treatment.id} beat ${beatId}: qa.expectElements`),
     },
   };
+}
+
+/** Lift framework-owned timed media out of a timed treatment host. */
+export function hoistTreatmentTimedMedia(treatmentId, fragment, { startSec, durationSec, trackIndex = 80 } = {}) {
+  if (treatmentId !== "tracked-annotation") return { fragment, mediaHtml: "" };
+  const match = fragment.html.match(/<video\b(?=[^>]*\bdata-role="media")[^>]*><\/video>/i);
+  if (!match) return { fragment, mediaHtml: "" };
+  const start = Number(startSec), duration = Number(durationSec), track = Number(trackIndex);
+  if (![start, duration, track].every(Number.isFinite) || start < 0 || duration <= 0 || !Number.isInteger(track) || track < 0) {
+    throw new Error(`treatment ${treatmentId}: invalid hoisted media timing`);
+  }
+  const id = /\bid="([^"]+)"/i.exec(match[0])?.[1];
+  if (!id) throw new Error(`treatment ${treatmentId}: hoisted media requires an id`);
+  const stripped = match[0].replace(/\sdata-(?:start|duration|track-index)="[^"]*"/gi, "");
+  const styled = /\sstyle="/i.test(stripped)
+    ? stripped
+     : stripped.replace(">", ' style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 50%;z-index:0;background:#071a33">');
+  const mediaHtml = styled.replace(">", ` data-start="${start.toFixed(4)}" data-duration="${duration.toFixed(4)}" data-track-index="${track}">`);
+  const html = fragment.html
+    .replace(match[0], "")
+    .replace(/<div\b[^>]*\bdata-role="media-layer"[^>]*>\s*<\/div>/i, "");
+  const localLookup = 'root.querySelector("[data-role=media]")';
+  const globalLookup = `document.getElementById(${JSON.stringify(id)})||${localLookup}`;
+  const timeline = fragment.timeline
+    .replaceAll(localLookup, globalLookup)
+    .replaceAll("video.pause();", "")
+    .replace(/window\.addEventListener\("hf-seek",event=>\{const time=Number\(event\.detail\.time\);[\s\S]*?event\.detail\.waitUntil\(pending\);\}\);/g, "");
+  return { fragment: { ...fragment, html, timeline }, mediaHtml };
 }
 
 /** Stable composition attributes shared by every registered renderer, including sub-compositions. */

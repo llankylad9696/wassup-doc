@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import http from "node:http";
-import os from "node:os";
 import path from "node:path";
 import { once } from "node:events";
 import sharp from "sharp";
+import { hyperframesBrowserLaunchArgs, resolveHyperframesBinaries } from "./hyperframes_binaries.mjs";
 
 const ROOT = path.resolve(process.cwd());
 const MAX_TRIANGLES = 300_000;
@@ -24,43 +24,14 @@ function typedError(code, message, details = {}) {
   return error;
 }
 
-function walkForBrowser(directory, depth = 0) {
-  if (!directory || depth > 5 || !fs.existsSync(directory)) return null;
-  let entries;
-  try { entries = fs.readdirSync(directory, { withFileTypes: true }); } catch { return null; }
-  for (const entry of entries) {
-    const candidate = path.join(directory, entry.name);
-    if (entry.isFile() && /(?:chrome-headless-shell|chrome)\.exe$/i.test(entry.name)) return candidate;
-    if (entry.isDirectory()) {
-      const found = walkForBrowser(candidate, depth + 1);
-      if (found) return found;
-    }
+/** Resolve only HyperFrames' pinned browser (or its explicit env override), never system Chrome. */
+export function resolveTurntableBrowser() {
+  try {
+    const { browserPath } = resolveHyperframesBinaries();
+    return { executablePath: browserPath, source: process.env.HYPERFRAMES_BROWSER_PATH ? "env" : "hyperframes-cache" };
+  } catch {
+    return null;
   }
-  return null;
-}
-
-/** Resolve only already-installed browsers. This function never downloads or mutates caches. */
-export function resolveTurntableBrowser({ home = os.homedir() } = {}) {
-  const explicit = [process.env.HYPERFRAMES_BROWSER_PATH, process.env.PRODUCER_HEADLESS_SHELL_PATH]
-    .map(value => String(value || "").trim())
-    .find(value => value && fs.existsSync(value));
-  if (explicit) return { executablePath: path.resolve(explicit), source: "env" };
-
-  const managed = walkForBrowser(path.join(home, ".cache", "hyperframes", "chrome"));
-  if (managed) return { executablePath: managed, source: "hyperframes-cache" };
-  const puppeteerCache = walkForBrowser(path.join(home, ".cache", "puppeteer", "chrome-headless-shell"));
-  if (puppeteerCache) return { executablePath: puppeteerCache, source: "puppeteer-cache" };
-
-  const systemCandidates = process.platform === "win32"
-    ? [
-      process.env.PROGRAMFILES && path.join(process.env.PROGRAMFILES, "Google", "Chrome", "Application", "chrome.exe"),
-      process.env["PROGRAMFILES(X86)"] && path.join(process.env["PROGRAMFILES(X86)"], "Google", "Chrome", "Application", "chrome.exe"),
-    ]
-    : process.platform === "darwin"
-      ? ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]
-      : ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"];
-  const system = systemCandidates.filter(Boolean).find(candidate => fs.existsSync(candidate));
-  return system ? { executablePath: path.resolve(system), source: "system" } : null;
 }
 
 function assertProjectFile(file, root) {
@@ -161,7 +132,7 @@ const root=new THREE.Group(); scene.add(root);
 const capError=(code,message)=>{const e=new Error(message);e.code=code;return e;};
 const inspect=object=>{let triangles=0,maxTextureDimension=0;object.traverse(node=>{if(!node.isMesh||!node.geometry)return;const index=node.geometry.getIndex?.();const position=node.geometry.getAttribute?.('position');triangles+=Math.floor((index?index.count:(position?.count||0))/3);for(const material of (Array.isArray(node.material)?node.material:[node.material]))for(const value of Object.values(material||{})){if(!value?.isTexture)continue;const image=value.image;const w=Number(image?.naturalWidth||image?.videoWidth||image?.width||0),h=Number(image?.naturalHeight||image?.videoHeight||image?.height||0);maxTextureDimension=Math.max(maxTextureDimension,w,h);if(Math.max(w,h)>CAP_TEXTURE&&CONFIG.downscaleTextures!==true)throw capError('MODEL3D_TEXTURE_CAP_EXCEEDED','MODEL3D_TEXTURE_CAP_EXCEEDED: texture exceeds 2048px');if(Math.max(w,h)>CAP_TEXTURE&&CONFIG.downscaleTextures===true){const scale=CAP_TEXTURE/Math.max(w,h),target=document.createElement('canvas');target.width=Math.max(1,Math.round(w*scale));target.height=Math.max(1,Math.round(h*scale));const context=target.getContext('2d');if(!context)throw capError('MODEL3D_TEXTURE_DOWNSCALE_FAILED','MODEL3D_TEXTURE_DOWNSCALE_FAILED: 2D canvas unavailable');context.drawImage(image,0,0,target.width,target.height);value.image=target;value.needsUpdate=true;maxTextureDimension=CAP_TEXTURE;}}});if(triangles>CAP_TRIANGLES)throw capError('MODEL3D_TRIANGLE_CAP_EXCEEDED','MODEL3D_TRIANGLE_CAP_EXCEEDED: model exceeds 300000 triangles');return{triangles,maxTextureDimension};};
 const loader=new GLTFLoader();
-loader.load(MODEL_URL,gltf=>{try{root.add(gltf.scene);root.traverse(node=>{if(node.isMesh&&!node.material)node.material=new THREE.MeshStandardMaterial({color:0xd9e2ea,roughness:.58,metalness:.08,side:THREE.DoubleSide});});const stats=inspect(root);const box=new THREE.Box3().setFromObject(root),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3()),radius=Math.max(size.x,size.y,size.z,.001)*.5;root.position.sub(center);state.triangles=stats.triangles;state.maxTextureDimension=stats.maxTextureDimension;renderer.setViewport(0,0,CONFIG.width,CONFIG.height);renderer.setScissor(0,0,CONFIG.width,CONFIG.height);renderer.clear(true,true,true);for(let i=0;i<CONFIG.angles;i++){const col=i%CONFIG.columns,row=Math.floor(i/CONFIG.columns),angle=(i/CONFIG.angles)*Math.PI*2,elevation=.2,distance=radius*4.6;camera.aspect=CONFIG.tileWidth/CONFIG.tileHeight;camera.position.set(Math.sin(angle)*Math.cos(elevation)*distance,Math.sin(elevation)*distance,Math.cos(angle)*Math.cos(elevation)*distance);camera.lookAt(0,0,0);renderer.setViewport(col*CONFIG.tileWidth,row*CONFIG.tileHeight,CONFIG.tileWidth,CONFIG.tileHeight);renderer.setScissor(col*CONFIG.tileWidth,row*CONFIG.tileHeight,CONFIG.tileWidth,CONFIG.tileHeight);renderer.render(scene,camera);}state.ready=true;}catch(error){fail(String(error?.code||'MODEL3D_CONTACT_RENDER_FAILED'),String(error?.message||error));}},undefined,error=>fail('MODEL3D_LOAD_FAILED',String(error?.message||error)));
+ loader.load(MODEL_URL,gltf=>{try{root.add(gltf.scene);root.traverse(node=>{if(node.isMesh&&!node.material)node.material=new THREE.MeshStandardMaterial({color:0xd9e2ea,roughness:.58,metalness:.08,side:THREE.DoubleSide});});const stats=inspect(root);const box=new THREE.Box3().setFromObject(root),center=box.getCenter(new THREE.Vector3()),sphere=box.getBoundingSphere(new THREE.Sphere()),radius=Math.max(sphere.radius,.001),margin=.1,projectedRadius=1-margin*2,verticalFov=THREE.MathUtils.degToRad(camera.fov),distance=radius*Math.sqrt(1+1/(projectedRadius*Math.tan(verticalFov/2))**2)*1.06;root.position.sub(center);state.triangles=stats.triangles;state.maxTextureDimension=stats.maxTextureDimension;renderer.setViewport(0,0,CONFIG.width,CONFIG.height);renderer.setScissor(0,0,CONFIG.width,CONFIG.height);renderer.clear(true,true,true);for(let i=0;i<CONFIG.angles;i++){const col=i%CONFIG.columns,row=Math.floor(i/CONFIG.columns),angle=(i/CONFIG.angles)*Math.PI*2,elevation=.2;camera.aspect=CONFIG.tileWidth/CONFIG.tileHeight;camera.position.set(Math.sin(angle)*Math.cos(elevation)*distance,Math.sin(elevation)*distance,Math.cos(angle)*Math.cos(elevation)*distance);camera.lookAt(0,0,0);renderer.setViewport(col*CONFIG.tileWidth,row*CONFIG.tileHeight,CONFIG.tileWidth,CONFIG.tileHeight);renderer.setScissor(col*CONFIG.tileWidth,row*CONFIG.tileHeight,CONFIG.tileWidth,CONFIG.tileHeight);renderer.render(scene,camera);}state.ready=true;}catch(error){fail(String(error?.code||'MODEL3D_CONTACT_RENDER_FAILED'),String(error?.message||error));}},undefined,error=>fail('MODEL3D_LOAD_FAILED',String(error?.message||error)));
 </script></body></html>`;
 }
 
@@ -189,26 +160,72 @@ export async function renderTurntableContactSheet({
   const width = cols * tileW;
   const height = Math.ceil(count / cols) * tileH;
   const browser = resolveTurntableBrowser();
-  if (!browser) throw typedError("MODEL3D_CHROME_UNAVAILABLE", "no installed HyperFrames/system Chrome executable is available for model3d contact-sheet review");
+  if (!browser) throw typedError("MODEL3D_CHROME_UNAVAILABLE", "the pinned HyperFrames browser executable is unavailable for model3d contact-sheet review");
   const html = sceneHtml({ modelUrl: urlPathForFile(source, root), width, height, angles: count, columns: cols, tileWidth: tileW, tileHeight: tileH, downscaleTextures: downscaleTextures === true });
   const serverState = await startStaticServer({ root, html });
   const target = path.resolve(outputFile);
   fs.mkdirSync(path.dirname(target), { recursive: true });
   const temporary = `${target}.tmp-${process.pid}`;
   let browserInstance;
+  let phase = "launch";
   try {
     const puppeteer = (await import("puppeteer-core")).default;
     browserInstance = await puppeteer.launch({
       executablePath: browser.executablePath,
       headless: true,
-      args: ["--disable-dev-shm-usage", "--enable-webgl", "--ignore-gpu-blocklist", ...(process.platform === "linux" ? ["--no-sandbox", "--disable-setuid-sandbox"] : [])],
+      dumpio: process.env.HYPERFRAMES_BROWSER_DUMPIO === "1",
+      args: hyperframesBrowserLaunchArgs(process.platform === "linux" ? ["--no-sandbox", "--disable-setuid-sandbox"] : []),
     });
+    phase = "new-page";
     const page = await browserInstance.newPage();
+    const pageErrors = [];
+    const failedRequests = [];
+    let rejectPageFailure;
+    const pageFailure = new Promise((_, reject) => { rejectPageFailure = reject; });
+    page.on("pageerror", error => {
+      const message = String(error?.message || error);
+      pageErrors.push(message);
+      rejectPageFailure(typedError("MODEL3D_CONTACT_PAGE_FAILED", message));
+    });
+    page.on("error", error => {
+      const message = `page crashed: ${String(error?.message || error)}`;
+      pageErrors.push(message);
+      rejectPageFailure(typedError("MODEL3D_CONTACT_PAGE_FAILED", message));
+    });
+    page.on("requestfailed", request => {
+      failedRequests.push(`${request.url()}: ${request.failure()?.errorText || "request failed"}`);
+    });
+    phase = "viewport";
     await page.setViewport({ width, height, deviceScaleFactor: 1 });
-    await page.goto(serverState.url, { waitUntil: "domcontentloaded", timeout: timeoutMs });
-    await page.waitForFunction(() => Boolean(window.__w18Contact?.ready || window.__w18Contact?.error), { timeout: timeoutMs });
+    phase = "navigation";
+    phase = "readiness";
+    try {
+      await Promise.race([
+        page.goto(serverState.url, { waitUntil: "domcontentloaded", timeout: timeoutMs }),
+        pageFailure,
+      ]);
+    } catch (error) {
+      if (error?.code) throw error;
+      throw typedError("MODEL3D_CONTACT_NAVIGATION_TIMEOUT", `model3d contact page did not load: ${JSON.stringify({ pageErrors, failedRequests, cause: String(error?.message || error) })}`);
+    }
+    let contactReady = false;
+    let readinessError = null;
+    const readinessDeadline = Date.now() + timeoutMs;
+    while (!contactReady && Date.now() < readinessDeadline && !page.isClosed()) {
+      try {
+        contactReady = await page.evaluate(() => Boolean(window.__w18Contact?.ready || window.__w18Contact?.error));
+      } catch (error) {
+        readinessError = error;
+      }
+      if (!contactReady) await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    if (!contactReady) {
+      throw typedError("MODEL3D_CONTACT_TIMEOUT", `model3d contact sheet did not become ready: ${JSON.stringify({ pageErrors, failedRequests, pageClosed: page.isClosed(), browserConnected: browserInstance.connected, cause: String(readinessError?.message || readinessError || "deadline exceeded") })}`);
+    }
+    phase = "state";
     const state = await page.evaluate(() => window.__w18Contact);
     if (!state?.ready) throw typedError(state?.error?.code || "MODEL3D_CONTACT_RENDER_FAILED", state?.error?.message || "model3d contact-sheet render failed");
+    phase = "screenshot";
     await page.screenshot({ path: temporary, type: "png" });
     const metadata = await sharp(temporary).metadata();
     if (metadata.width !== width || metadata.height !== height) throw typedError("MODEL3D_CONTACT_DIMENSIONS_INVALID", `contact sheet dimensions ${metadata.width}x${metadata.height} do not match ${width}x${height}`);
@@ -218,7 +235,7 @@ export async function renderTurntableContactSheet({
   } catch (error) {
     fs.rmSync(temporary, { force: true });
     if (error?.code) throw error;
-    throw typedError("MODEL3D_CONTACT_RENDER_FAILED", String(error?.message || error), { cause: error });
+    throw typedError("MODEL3D_CONTACT_RENDER_FAILED", `${phase}: ${String(error?.message || error)}`, { cause: error, phase });
   } finally {
     await browserInstance?.close().catch(() => {});
     serverState.server.close();
