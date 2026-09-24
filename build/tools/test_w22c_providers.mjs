@@ -6,11 +6,18 @@ import os from "node:os";
 import path from "node:path";
 import {callClaudeLocal, extractJsonPayload, parseClaudeUsageLimit, resolveClaudeCli} from "./lib/claude_local_client.mjs";
 import {callAgentSpaceText, generateAgentSpaceImage} from "./lib/agent_space_client.mjs";
+import {selectApprovedImageRoute} from "./lib/generated_image_route_policy.mjs";
 import {runScriptLoop} from "./script_loop.mjs";
 import {runLlmTask} from "./lib/llm_client.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "w22c-"));
 fs.mkdirSync(path.join(root, "build", "config"), {recursive: true});
+
+const imageProfile = {routeOrder: ["agent-space-api", "codex-in-house"], routes: {
+  "agent-space-api": {provider: "agent-space", enabled: true, automatic: true, declaredRun: true, manual: true, models: ["gpt-image-2.5-flare", "gpt-image-2"]},
+  "codex-in-house": {provider: "codex-subscription", enabled: true, automatic: true, declaredRun: true, manual: true, models: ["gpt-image-2"]},
+}};
+assert.equal(selectApprovedImageRoute(imageProfile, {availability: {"agent-space-api": false, "codex-in-house": true}}).id, "codex-in-house");
 
 assert.equal(extractJsonPayload("```json\n{\"ok\":true}\n```"), "{\"ok\":true}");
 const limit = parseClaudeUsageLimit("Claude usage limit reached; resets at 2099-01-01T00:00:00Z");

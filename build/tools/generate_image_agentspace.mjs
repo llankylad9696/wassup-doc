@@ -7,7 +7,7 @@ import {generateAgentSpaceImage} from "./lib/agent_space_client.mjs";
 import {readJson, safeName, timestamp} from "./lib/files.mjs";
 import {isTransparentImageArtifact} from "./lib/image_artifacts.mjs";
 import {requireProductionReady} from "./lib/production_ready.mjs";
-import {assertApprovedImageRoute} from "./lib/generated_image_route_policy.mjs";
+import {assertApprovedImageRoute, recordApprovedImageRouteFailure} from "./lib/generated_image_route_policy.mjs";
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
@@ -26,18 +26,25 @@ export function validateAgentSpaceImageBytes(bytes) {
 export async function generateAgentSpaceImageFile({root = ROOT, packetFile, outputFile, generate = generateAgentSpaceImage} = {}) {
   const packet = readJson(path.resolve(root, packetFile));
   const profile = readJson(path.join(root, "build", "config", "generated_image_profile.json"));
-  assertApprovedImageRoute({ profile, routeId: packet.generationRoute, mode: "automatic" });
+  const approved = assertApprovedImageRoute({ profile, routeId: packet.generationRoute, mode: "automatic" });
   if (!ROUTES.has(String(packet.generationRoute || "")) || packet.modelFamily !== "gpt-image-2") {
     throw new Error("Prompt packet is not approved for the Agent.Space GPT Image 2 route");
   }
   if (!packet.prompt || !packet.episode || !packet.beatId) throw new Error("Prompt packet is missing prompt, episode, or beatId");
   const target = packet.target || {};
-  const result = await generate({
-    prompt: packet.prompt,
-    size: target.size || (String(target.aspectRatio || "").includes("9:16") ? "1024x1536" : "1536x1024"),
-    quality: packet.quality || "high",
-    background: isTransparentImageArtifact(packet) ? "transparent" : undefined,
-  });
+  let result;
+  try {
+    result = await generate({
+      prompt: packet.prompt,
+      models: approved.models,
+      size: target.size || (String(target.aspectRatio || "").includes("9:16") ? "1024x1536" : "1536x1024"),
+      quality: packet.quality || "high",
+      background: isTransparentImageArtifact(packet) ? "transparent" : undefined,
+    });
+  } catch (error) {
+    recordApprovedImageRouteFailure({root, routeId: packet.generationRoute, error});
+    throw error;
+  }
   const proof = validateAgentSpaceImageBytes(result.bytes);
   if (!proof.ok) throw new Error(`Agent.Space image output refused: ${proof.reason}`);
   const destination = path.resolve(root, outputFile || path.join("build", "task_cache", "generated_images", `${safeName(packet.episode)}_${safeName(packet.beatId)}.png`));

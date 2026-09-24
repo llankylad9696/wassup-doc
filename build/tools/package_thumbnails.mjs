@@ -4,7 +4,8 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { buildTitleVariants, chooseReviewedHero, composeThumbnail } from "./lib/thumbnail_compose.mjs";
 import { generateAgentSpaceImage, imageRequestSha256 } from "./lib/agent_space_client.mjs";
-import { selectApprovedImageRoute } from "./lib/generated_image_route_policy.mjs";
+import { recordApprovedImageRouteFailure, selectApprovedImageRoute } from "./lib/generated_image_route_policy.mjs";
+import { generateCodexImage } from "./generate_image_codex.mjs";
 
 const clean = value => String(value ?? "").trim();
 const sha256 = value => crypto.createHash("sha256").update(value).digest("hex");
@@ -46,25 +47,48 @@ function readJson(file) { return JSON.parse(fs.readFileSync(file, "utf8")); }
  * The returned bytes are deliberately not usable until the existing generated-image
  * registration and independent-review path attests the registered file.
  */
-export async function generateThumbnailBackground({ root = process.cwd(), episode, title, hook, look, reviewedHero = null, outputFile, profile, apiKey = null, requestJsonImpl, requestImpl } = {}) {
-  const selected = selectApprovedImageRoute(profile, { mode: "automatic" });
+export async function generateThumbnailBackground({ root = process.cwd(), episode, title, hook, look, reviewedHero = null, outputFile, profile, apiKey = null, requestJsonImpl, requestImpl, availability, codexGenerate = generateCodexImage, codexLauncher, codexSpawn } = {}) {
+  const selected = selectApprovedImageRoute(profile, { mode: "automatic", availability, root });
   const prompt = buildThumbnailGenerationPrompt({ episode, title, hook, look, reviewedHero });
-  const result = await generateAgentSpaceImage({ apiKey, prompt, models: selected.models, size: "1536x1024", quality: "high", requestJsonImpl, requestImpl });
-  if (!result?.bytes?.length) throw new ThumbnailBackgroundRouteError("THUMBNAIL_AGENT_SPACE_EMPTY", "Agent.Space returned no thumbnail background bytes");
   const file = ensureInside(root, outputFile || path.join(".tmp", "thumbnail_generated", `${clean(episode).toLowerCase() || "thumbnail"}.png`));
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, result.bytes);
+  let result;
+  if (selected.id === "agent-space-api") {
+    try {
+      result = await generateAgentSpaceImage({ apiKey, prompt, models: selected.models, size: "1536x1024", quality: "high", requestJsonImpl, requestImpl });
+    } catch (error) {
+      recordApprovedImageRouteFailure({root, routeId: selected.id, error});
+      throw error;
+    }
+    if (!result?.bytes?.length) throw new ThumbnailBackgroundRouteError("THUMBNAIL_AGENT_SPACE_EMPTY", "Agent.Space returned no thumbnail background bytes");
+    fs.writeFileSync(file, result.bytes);
+  } else if (selected.id === "codex-in-house") {
+    const packetFile = path.join(root, ".tmp", "thumbnail_generated", `${clean(episode).toLowerCase() || "thumbnail"}.packet.json`);
+    fs.mkdirSync(path.dirname(packetFile), {recursive: true});
+    fs.writeFileSync(packetFile, `${JSON.stringify({schemaVersion: 1, modelFamily: "gpt-image-2", generationRoute: selected.id, routeProvider: selected.route.provider, generationModels: selected.models, quality: "high", target: {aspectRatio: "16:9", width: 1536, height: 1024}, episode, beatId: "thumbnail-background", intendedUse: "thumbnail", sourceType: "ai-reconstruction", historicalConstraints: ["thumbnail background only"], sourceNotes: ["thumbnail brief"], priorMissEvidence: [{provider: "thumbnail-package", outcome: "candidates-rejected"}], prompt, status: "ready-for-generation"}, null, 2)}\n`);
+    try {
+      result = await codexGenerate({root, packetFile, outputFile: file, launcher: codexLauncher, spawn: codexSpawn});
+    } catch (error) {
+      recordApprovedImageRouteFailure({root, routeId: selected.id, error});
+      throw error;
+    }
+    if (!result?.ok || !fs.existsSync(file)) throw new ThumbnailBackgroundRouteError("THUMBNAIL_CODEX_EMPTY", "Codex subscription returned no thumbnail background bytes", {result});
+  } else {
+    throw new ThumbnailBackgroundRouteError("THUMBNAIL_ROUTE_UNSUPPORTED", `unsupported approved thumbnail route ${selected.id}`);
+  }
+  const model = result.modelUsed || result.model || selected.models[0];
   return {
     file: path.relative(root, file).replaceAll("\\", "/"),
     prompt,
     promptSha256: sha256(prompt),
     requestId: result.requestId || result.responseId || null,
     responseId: result.responseId || null,
-    model: result.modelUsed || selected.models[0],
+    model,
     route: selected.id,
     routeModels: selected.models,
-    requestSha256: imageRequestSha256({ prompt, model: result.modelUsed || selected.models[0], size: "1536x1024", quality: "high" }),
-    bytes: result.bytes.length,
+    provider: selected.route.provider,
+    requestSha256: imageRequestSha256({ prompt, model, size: "1536x1024", quality: "high" }),
+    bytes: result.bytes?.length || fs.statSync(file).size,
     transient: true,
   };
 }
@@ -89,7 +113,7 @@ function approvedGeneratedBackground({ root, packageData, generated }) {
   return { file: path.relative(root, registeredFile).replaceAll("\\", "/"), registeredFile: approval.registeredFile, reviewAttestation: approval.reviewAttestation };
 }
 
-export async function packageThumbnails({ root = process.cwd(), episode, packageData, outputDir, source, generateBackground = false, apiKey = null, requestJsonImpl, requestImpl } = {}) {
+export async function packageThumbnails({ root = process.cwd(), episode, packageData, outputDir, source, generateBackground = false, apiKey = null, requestJsonImpl, requestImpl, availability, codexGenerate, codexLauncher, codexSpawn } = {}) {
   let background = source || packageData.heroAsset || packageData.background || chooseReviewedHero({ root, preferredNames: packageData.heroAssetNames || [] });
   let generatedBackground = null;
   if (generateBackground) {
@@ -97,7 +121,7 @@ export async function packageThumbnails({ root = process.cwd(), episode, package
     const generatedOutput = path.join(".tmp", "thumbnail_generated", `${episode.toLowerCase()}.png`);
     let generated;
     try {
-      generated = await generateThumbnailBackground({ root, episode, title: packageData.title || packageData.titleOptions?.[0], hook: packageData.hook || packageData.thumbnailHook, look: packageData.look, reviewedHero: background, profile, apiKey, requestJsonImpl, requestImpl, outputFile: generatedOutput });
+      generated = await generateThumbnailBackground({ root, episode, title: packageData.title || packageData.titleOptions?.[0], hook: packageData.hook || packageData.thumbnailHook, look: packageData.look, reviewedHero: background, profile, apiKey, requestJsonImpl, requestImpl, availability, codexGenerate, codexLauncher, codexSpawn, outputFile: generatedOutput });
       const approved = approvedGeneratedBackground({ root, packageData, generated });
       background = approved.file;
       generatedBackground = { ...generated, ...approved, transient: false };

@@ -4,7 +4,7 @@ import {spawnSync} from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import {readJson, safeName, writeJson} from "./lib/files.mjs";
-import { assertApprovedImageRoute } from "./lib/generated_image_route_policy.mjs";
+import { assertApprovedImageRoute, recordApprovedImageRouteFailure, selectApprovedImageRoute } from "./lib/generated_image_route_policy.mjs";
 
 const ROOT = process.cwd();
 const MIN_PROMPT = 80;
@@ -23,16 +23,20 @@ export class GeneratedResidualRouteError extends Error {
   }
 }
 
-/** Select the binding-approved Agent.Space route; every other image route fails closed. */
-export function selectAutomaticGenerationRoute(profile) {
-  const approved = assertApprovedImageRoute({ profile, routeId: "agent-space-api", mode: "automatic" });
-  return { id: approved.id, route: approved.route };
+/** Select the first available approved route in the profile's binding order. */
+export function selectAutomaticGenerationRoute(profile, options = {}) {
+  const selected = selectApprovedImageRoute(profile, { mode: "automatic", ...options });
+  return { id: selected.id, route: selected.route, models: selected.models, attempted: selected.attempted };
 }
 
 function routeToolAndGenerator(root, routeId) {
   if (["agent-space-api", "agentspace-api", "agent-space"].includes(routeId)) return {
     tool: "image:generate:agentspace",
     generator: path.join(root, "build", "tools", "generate_image_agentspace.mjs"),
+  };
+  if (routeId === "codex-in-house") return {
+    tool: "image:generate:codex",
+    generator: path.join(root, "build", "tools", "generate_image_codex.mjs"),
   };
   throw new GeneratedResidualRouteError("generated_image_route_unsupported", `no S17 generator is registered for ${routeId}`, {route: routeId});
 }
@@ -49,9 +53,9 @@ function asArray(value, field) {
   return value;
 }
 
-export function materializeResidualPackets({root = ROOT, episode, planFile, attestationFile}) {
+export function materializeResidualPackets({root = ROOT, episode, planFile, attestationFile, availability, only = null}) {
   const profile = readJson(path.join(root, "build", "config", "generated_image_profile.json"));
-  const selectedRoute = selectAutomaticGenerationRoute(profile);
+  const selectedRoute = selectAutomaticGenerationRoute(profile, {availability, root});
   const plan = readJson(planFile);
   const attestation = readJson(attestationFile);
   if (plan.schemaVersion !== 1 || clean(plan.episode) !== episode) throw new Error("generated residual plan is not schema-v1 or has the wrong episode");
@@ -72,6 +76,7 @@ export function materializeResidualPackets({root = ROOT, episode, planFile, atte
   for (const miss of attestation.terminalMisses) {
     const item = identities(miss).map(key => byIdentity.get(key)).find(Boolean);
     if (!item || clean(item.episode || episode) !== episode || !clean(item.beatId)) throw new Error(`residual ${identity(miss)} lacks a stable episode/beatId`);
+    if (only && !only.has(item.beatId) && !identities(item).some(key => only.has(key))) continue;
     const prompt = clean(item.prompt);
     if (prompt.length < MIN_PROMPT) throw new Error(`residual ${item.beatId} prompt must be substantive (${MIN_PROMPT}+ characters)`);
     for (const field of requiredEvidence) asArray(item[field], `"${field}" for ${item.beatId}`);
@@ -128,14 +133,47 @@ export function buildResidualCommands({root = ROOT, packets, node = process.exec
   });
 }
 
-export function runResiduals({root = ROOT, episode, planFile, attestationFile, execute = command => spawnSync(command.argv[0], command.argv.slice(1), {cwd: root, stdio: "inherit", shell: false})}) {
-  const packets = materializeResidualPackets({root, episode, planFile, attestationFile});
-  for (const item of packets) {
+export function runResiduals({root = ROOT, episode, planFile, attestationFile, availability, execute = command => spawnSync(command.argv[0], command.argv.slice(1), {cwd: root, stdio: "inherit", shell: false})}) {
+  const packets = materializeResidualPackets({root, episode, planFile, attestationFile, availability});
+  for (let index = 0; index < packets.length; index += 1) {
+    let item = packets[index];
     if (alreadyRegistered(root, item.packet, item.outputFile)) continue;
-    const commands = buildResidualCommands({root, packets: [item]});
-    for (const command of commands) {
-      const result = execute(command);
-      if (result?.status !== 0 && result?.ok !== true) throw new Error(`${command.tool} failed for ${item.packet.beatId}`);
+    let fallbackHops = 0;
+    while (true) {
+      const commands = buildResidualCommands({root, packets: [item]});
+      const generation = commands[0];
+      const result = execute(generation);
+      if (result?.status !== 0 && result?.ok !== true) {
+        const failure = recordApprovedImageRouteFailure({
+          root,
+          routeId: item.packet.generationRoute,
+          error: {code: result?.error?.code || result?.code, message: result?.stderr || result?.stdout || `${generation.tool} failed`},
+        });
+        if (fallbackHops >= 1) throw new GeneratedResidualRouteError("generated_image_no_available_route", `image generation failed on ${item.packet.generationRoute}; no fallback hop remains`, {beatId: item.packet.beatId, failure});
+        const failedRoute = item.packet.generationRoute;
+        const nextAvailability = routeId => {
+          if (routeId === failedRoute) return false;
+          if (typeof availability === "function") return availability(routeId);
+          if (availability instanceof Map) return availability.get(routeId);
+          if (availability && typeof availability === "object" && Object.hasOwn(availability, routeId)) return availability[routeId];
+          return undefined;
+        };
+        let replacement;
+        try {
+          replacement = materializeResidualPackets({root, episode, planFile, attestationFile, availability: nextAvailability, only: new Set([item.packet.beatId, ...identities(item.packet)])});
+        } catch (error) {
+          if (error?.code === "generated_image_no_available_route") throw new GeneratedResidualRouteError("generated_image_no_available_route", `image generation failed on ${failedRoute}; no approved route remains`, {beatId: item.packet.beatId, failure, cause: error.details});
+          throw error;
+        }
+        if (!replacement.length || replacement[0].packet.generationRoute === failedRoute) throw new GeneratedResidualRouteError("generated_image_no_available_route", `image generation failed on ${failedRoute}; no approved route remains`, {beatId: item.packet.beatId, failure});
+        item = replacement[0];
+        packets[index] = item;
+        fallbackHops += 1;
+        continue;
+      }
+      const registration = execute(commands[1]);
+      if (registration?.status !== 0 && registration?.ok !== true) throw new Error(`${commands[1].tool} failed for ${item.packet.beatId}`);
+      break;
     }
   }
   return packets.length;

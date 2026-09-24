@@ -4,6 +4,7 @@ import path from "node:path";
 import {readJson, writeJson, safeName, timestamp} from "./lib/files.mjs";
 import {assertTransparentRouteSupported, isTransparentImageArtifact, loadTransparentImagePolicy, transparentImageContract} from "./lib/image_artifacts.mjs";
 import {requireProductionReady} from "./lib/production_ready.mjs";
+import {assertApprovedImageRoute} from "./lib/generated_image_route_policy.mjs";
 
 const ROOT=process.cwd();
 requireProductionReady(ROOT,"full");
@@ -21,8 +22,8 @@ if(!Array.isArray(brief.priorMissEvidence)||brief.priorMissEvidence.length<2) th
 const profile=readJson(path.join(ROOT,"build","config","generated_image_profile.json"));
 const transparentPolicy=loadTransparentImagePolicy(ROOT);
 const agent=process.env.PRODUCTION_AGENT||"unknown";
-const route=value("--route")||(agent==="claude"?"ai33-api":agent==="codex"?"codex-in-house":"");
-if(!profile.routes[route]) throw new Error("Image route is unresolved. Set PRODUCTION_AGENT=claude|codex or pass --route ai33-api|pollinations-api|codex-in-house.");
+const route=value("--route") || "agent-space-api";
+assertApprovedImageRoute({profile, routeId: route, mode: "automatic"});
 const transparent=isTransparentImageArtifact(brief);
 if(transparent) assertTransparentRouteSupported(route,transparentPolicy);
 for(const [index,evidence] of brief.priorMissEvidence.entries()) {
@@ -65,4 +66,4 @@ const out=path.join(ROOT,"build","image_prompts",`${safeName(brief.episode)}_${s
 writeJson(out,packet);
 fs.writeFileSync(out.replace(/\.json$/, ".txt"),`${prompt}\n`);
 console.log(`Prompt packet: ${path.relative(ROOT,out)}`);
-console.log(route==="codex-in-house"?"NEXT: Codex invokes the in-house GPT Image 2 generator with this packet, then runs image:register.":route==="pollinations-api"?"NEXT: run npm run image:generate:pollinations -- --packet <packet path>, then image:register.":"NEXT: run npm run image:generate:ai33 -- --packet <packet path>, then image:register.");
+console.log("NEXT: run the existing Agent.Space GPT Image generator (gpt-image-2.5-flare, then gpt-image-2), then image:register and independent generated-media review.");

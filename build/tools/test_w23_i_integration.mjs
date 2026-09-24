@@ -5,19 +5,27 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { selectAutomaticGenerationRoute, materializeResidualPackets, buildResidualCommands } from "./run_generated_residuals.mjs";
+import { selectAutomaticGenerationRoute, materializeResidualPackets, buildResidualCommands, runResiduals } from "./run_generated_residuals.mjs";
 import { generateAgentSpaceImageFile } from "./generate_image_agentspace.mjs";
 import { prepareGeodataForBeat } from "./lib/geodata_acquisition.mjs";
+import { assertApprovedImageRoute, defaultImageRouteAvailability, recordApprovedImageRouteFailure, selectApprovedImageRoute } from "./lib/generated_image_route_policy.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "w23-i-"));
 const write = (relative, value) => { const file = path.join(root, relative); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof value === "string" ? value : `${JSON.stringify(value, null, 2)}\n`); return file; };
 const sha = file => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 try {
-  assert.equal(selectAutomaticGenerationRoute({ routes: { "agent-space-api": { provider: "agent-space", automatic: true }, "codex-in-house": { provider: "codex", automatic: false } } }).id, "agent-space-api");
-  assert.equal(selectAutomaticGenerationRoute({ routes: { "codex-in-house": { provider: "codex" } } }).id, "codex-in-house");
-  assert.throws(() => selectAutomaticGenerationRoute({ routes: { "codex-in-house": { provider: "codex", automatic: false } } }), error => error.code === "generated_image_route_unavailable");
+  const approvedRouteProfile = { routeOrder: ["agent-space-api", "codex-in-house"], routes: { "agent-space-api": { provider: "agent-space", enabled: true, automatic: true, declaredRun: true, manual: true, models: ["gpt-image-2.5-flare", "gpt-image-2"] }, "codex-in-house": { provider: "codex-subscription", enabled: true, automatic: true, declaredRun: true, manual: true, models: ["gpt-image-2"] } } };
+  assert.equal(selectAutomaticGenerationRoute(approvedRouteProfile, { availability: { "agent-space-api": true, "codex-in-house": true } }).id, "agent-space-api");
+  assert.equal(selectApprovedImageRoute(approvedRouteProfile, { availability: { "agent-space-api": false, "codex-in-house": true } }).id, "codex-in-house");
+  assert.equal(selectApprovedImageRoute(approvedRouteProfile, { availability: { "agent-space-api": false, "codex-in-house": true } }).id, "codex-in-house");
+  assert.equal(assertApprovedImageRoute({ profile: approvedRouteProfile, routeId: "codex-in-house", mode: "automatic" }).id, "codex-in-house");
+  assert.throws(() => selectApprovedImageRoute(approvedRouteProfile, { availability: { "agent-space-api": false, "codex-in-house": false } }), error => error.code === "generated_image_no_available_route");
+  assert.throws(() => selectAutomaticGenerationRoute({ routeOrder: ["agent-space-api", "codex-in-house"], routes: { "agent-space-api": { provider: "agent-space", enabled: true, automatic: true, models: ["gpt-image-3"] }, "codex-in-house": { provider: "codex", enabled: true, automatic: true, models: ["gpt-image-2"] } } }), error => error.code === "generated_image_model_policy_invalid");
+  assert.throws(() => selectAutomaticGenerationRoute({ routeOrder: ["agent-space-api", "codex-in-house"], routes: { "agent-space-api": { provider: "agent-space", enabled: true, automatic: true, models: ["gpt-image-2.5-flare", "gpt-image-2"] }, "codex-in-house": { provider: "codex", enabled: true, automatic: true, models: ["gpt-image-2"] }, "pollinations-api": { provider: "pollinations", enabled: true, automatic: false, manual: true } } }), error => error.code === "generated_image_route_disabled");
+  assert.throws(() => assertApprovedImageRoute({ profile: approvedRouteProfile, routeId: "ai33-api", mode: "manual" }), error => error.code === "generated_image_route_unsupported");
+  assert.throws(() => assertApprovedImageRoute({ profile: approvedRouteProfile, routeId: "pollinations-api", mode: "automatic" }), error => error.code === "generated_image_route_unsupported");
 
-  write("build/config/generated_image_profile.json", { schemaVersion: 1, modelFamily: "gpt-image-2", routes: { "agent-space-api": { provider: "agent-space", automatic: true, models: ["gpt-image-2.5-flare", "gpt-image-2"] } }, quality: "high", target: { aspectRatio: "16:9", width: 1920, height: 1080 }, disclosure: { required: false } });
+  write("build/config/generated_image_profile.json", { schemaVersion: 1, modelFamily: "gpt-image-2", routeOrder: ["agent-space-api", "codex-in-house"], routes: { "agent-space-api": { provider: "agent-space", enabled: true, automatic: true, declaredRun: true, manual: true, models: ["gpt-image-2.5-flare", "gpt-image-2"] }, "codex-in-house": { provider: "codex-subscription", enabled: true, automatic: true, declaredRun: true, manual: true, models: ["gpt-image-2"] }, "ai33-api": { provider: "ai33", enabled: false, automatic: false, declaredRun: false, manual: false }, "pollinations-api": { provider: "pollinations", enabled: false, automatic: false, declaredRun: false, manual: false } }, quality: "high", target: { aspectRatio: "16:9", width: 1920, height: 1080 }, disclosure: { required: false } });
   const residual = { allocationId: "fixture-allocation", beatId: "fixture-beat", prompt: "A substantive documentary reconstruction with named product, factual constraints, natural light, coherent geometry, and full-frame composition.", intendedUse: "fixture", factualConstraints: ["fact"], sourceNotes: ["source"], priorMissEvidence: [{ provider: "fixture", outcome: "zero" }] };
   const fixtureEpisode = ["EP", "888"].join("");
   write("build/generated_residual_plan.json", { schemaVersion: 1, episode: fixtureEpisode, residuals: [residual] });
@@ -29,6 +37,18 @@ try {
   const generated = await generateAgentSpaceImageFile({ root, packetFile: path.relative(root, packetFile), generate: async () => ({ bytes: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("fixture")]), modelUsed: "gpt-image-2.5-flare", requestId: "fixture-request", usage: { total_tokens: 0 } }) });
   assert.equal(generated.ok, true);
   assert.equal(fs.readFileSync(generated.file).subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+
+  const packetHashBeforeFallback = sha(packetFile);
+  const calls = [];
+  runResiduals({ root, episode: fixtureEpisode, planFile: path.join(root, "build/generated_residual_plan.json"), attestationFile: path.join(root, "assets/history/_review/terminal_miss_attestation.json"), availability: { "agent-space-api": true, "codex-in-house": true }, execute: command => { calls.push(command); return calls.length === 1 ? { status: 1, stderr: "Agent.Space timeout" } : { status: 0 }; } });
+  assert.equal(calls.map(row => row.tool).join(","), "image:generate:agentspace,image:generate:codex,image:register");
+  assert.equal(JSON.parse(fs.readFileSync(packetFile, "utf8")).generationRoute, "codex-in-house");
+  assert.notEqual(sha(packetFile), packetHashBeforeFallback, "fallback must re-materialize a route-bound packet with a new hash");
+  assert.equal(recordApprovedImageRouteFailure({ root, routeId: "agent-space-api", error: { code: "quota", message: "quota" } }).code, "quota");
+  assert.equal(selectApprovedImageRoute(approvedRouteProfile, { root, availability: { "agent-space-api": false, "codex-in-house": true } }).id, "codex-in-house");
+  write("build/runtime/image_route_health.json", { schemaVersion: 1, routes: { "agent-space-api": { failures: [{ code: "timeout", at: "2026-09-24T11:45:00.000Z" }] } } });
+  assert.equal(defaultImageRouteAvailability("agent-space-api", { root, env: { AGENT_SPACE_API_KEY: "key", PATH: "" }, now: Date.parse("2026-09-24T12:00:00.000Z") }), false);
+  assert.equal(defaultImageRouteAvailability("agent-space-api", { root, env: { AGENT_SPACE_API_KEY: "key", PATH: "" }, now: Date.parse("2026-09-24T13:00:00.000Z") }), true);
 
   const mini = JSON.parse(fs.readFileSync(path.join(process.cwd(), "build/fixtures/geodata/natural-earth-mini.json"), "utf8"));
   const entities = { entities: { Q123: { id: "Q123", labels: { en: { value: "Fixture City" } }, descriptions: { en: { value: "city in Fixtureland" } }, claims: { P31: [{ mainsnak: { datavalue: { value: { id: "Q515" } } } }], P625: [{ mainsnak: { datavalue: { value: { latitude: 12.5, longitude: 34.5 } } } }] } } } };

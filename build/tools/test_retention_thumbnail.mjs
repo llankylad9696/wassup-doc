@@ -6,7 +6,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { checkRetention } from "./lib/retention_check.mjs";
 import { buildTitleVariants, composeThumbnail, contrast, normalizeThumbnailCopy, ThumbnailCopyError } from "./lib/thumbnail_compose.mjs";
-import { packageThumbnails } from "./package_thumbnails.mjs";
+import { packageThumbnails, generateThumbnailBackground } from "./package_thumbnails.mjs";
 
 const bad = checkRetention({ text: `Welcome back. In this video we will explain bread. What is the hidden cost? We will reveal the answer. ${Array(320).fill("Bread is bread.").join(" ")}` });
 assert(bad.suggestions.some(note => /throat-clearing|Cold-open/.test(note.message))); assert(bad.suggestions.some(note => /Dead zone/.test(note.message))); assert(bad.suggestions.some(note => /Open loop/.test(note.message)));
@@ -34,12 +34,15 @@ assert(contrast("#f3c969", "#071016") >= 4.5);
 const generatedRoot = fs.mkdtempSync(path.join(os.tmpdir(), "thumbnail-generated-route-"));
 try {
   fs.mkdirSync(path.join(generatedRoot, "build", "config"), { recursive: true });
-  fs.writeFileSync(path.join(generatedRoot, "build", "config", "generated_image_profile.json"), JSON.stringify({ routes: { "agent-space-api": { provider: "agent-space", enabled: true, automatic: true, models: ["gpt-image-2.5-flare", "gpt-image-2"] } } }));
+  fs.writeFileSync(path.join(generatedRoot, "build", "config", "generated_image_profile.json"), JSON.stringify({ routeOrder: ["agent-space-api", "codex-in-house"], routes: { "agent-space-api": { provider: "agent-space", enabled: true, automatic: true, declaredRun: true, manual: true, models: ["gpt-image-2.5-flare", "gpt-image-2"] }, "codex-in-house": { provider: "codex-subscription", enabled: true, automatic: true, declaredRun: true, manual: true, models: ["gpt-image-2"] } } }));
   const mockPng = Buffer.from("89504e470d0a1a0a", "hex");
   await assert.rejects(
     () => packageThumbnails({ root: generatedRoot, episode: "EP999", packageData: { thumbnailCopy: ["BREAD TRUTH", "LABELS LIE", "WHO OWNS BREAD"], titleOptions: ["Bread Labels Explained", "Why Bread Labels Mislead", "Bread Ownership Explained", "Bread Facts Today", "Bread Aisle Guide"], look: { background: "#12202b", accent: "#f3c969" } }, outputDir: "out", generateBackground: true, apiKey: "test-key", requestJsonImpl: async () => ({ id: "mock-request", data: [{ b64_json: mockPng.toString("base64") }] }) }),
     error => error.code === "THUMBNAIL_GENERATED_REVIEW_REQUIRED" || error.code === "THUMBNAIL_GENERATED_REGISTRATION_MISSING"
   );
   assert(!fs.existsSync(path.join(generatedRoot, ".tmp", "thumbnail_generated", "ep999.png")));
+  const codexFile = path.join(generatedRoot, ".tmp", "codex-thumbnail.png");
+  const selected = await generateThumbnailBackground({ root: generatedRoot, episode: "EP999", title: "Bread", hook: "Bread labels", look: {}, profile: JSON.parse(fs.readFileSync(path.join(generatedRoot, "build", "config", "generated_image_profile.json"))), availability: { "agent-space-api": false, "codex-in-house": true }, outputFile: codexFile, codexGenerate: async ({ outputFile }) => { fs.writeFileSync(outputFile, Buffer.from("codex-png")); return { ok: true, file: outputFile, model: "gpt-image-2" }; } });
+  assert.equal(selected.route, "codex-in-house"); assert.equal(selected.model, "gpt-image-2");
 } finally { fs.rmSync(generatedRoot, { recursive: true, force: true }); }
 fs.rmSync(root, { recursive: true, force: true }); console.log(`test_retention_thumbnail: PASS bad=${bad.score}/${bad.maxScore} good=${good.score}/${good.maxScore} thumbnails=${rows.length}`);
