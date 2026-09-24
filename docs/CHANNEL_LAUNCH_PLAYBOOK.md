@@ -59,6 +59,10 @@ this file is the engine's memory of how to launch, not a one-off plan.
     - only verified claims, tagged; word count = target minutes × the voice's measured WPM.
 16. **Voice workflow**: one full read with `with_transcript=true` (word timings) → cut at sentence boundaries
     around media and SOT gaps; re-read only edited paragraphs. Pronunciation dictionary for hard names.
+    Length: close to target (slightly under/over) is fine and never disqualifies a read; only a read that is
+    well off gets fixed — by generating small insert/replacement sections spliced at sentence boundaries via
+    word timings, never a full re-read. Full reads run faster than short calibration samples (Video 1: 158 vs
+    139.9 wpm) — set word targets from full reads.
 17. **Visuals**: follow the adaptive contract (per-section pacing, transition ceilings, family variety caps,
     source-class budgets) and the "beat them" doctrine; archival > stock > designed > generated; rights at fetch.
 18. **Packaging**: title from winning formulas (score with vidIQ), three thumbnail concepts for YouTube
