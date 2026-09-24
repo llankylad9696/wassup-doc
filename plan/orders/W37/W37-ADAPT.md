@@ -33,3 +33,6 @@ build/tools/lib/adaptive_contract.mjs (new), build/tools/lib/section_boundaries.
 
 ## Final message (<450 words)
 Resolver design + precedence, compact table of resolved values for the 4 fixture channels, enforcement points, test results, protected files changed, remaining W36 findings not covered.
+
+## W38-AUDIT additions (plan/orders/W38/W38-AUDIT.findings.md + .json — owner W37-ADAPT rows)
+Also own: source-class mix budgets per section/episode (archival vs stock vs generated vs SOT vs designed); literal-vs-contextual visual relevance per niche/section; mobile text sizing as a hard check (safe-margin violations fail, not warn); one reading-speed source (retention_policy 150 WPM and storyboard 2.3 w/s must come from the contract); one transition-limit source (storyboard_intelligence.json vs transition_policy.json disagree — unify through the contract); audience-aware per-section audio QA. **Correctness fix:** storyboard.mjs lock (≈L673-681) enforces action ≥ 8 for every video and audienceFit ≥ 7 for every asset, contrary to CLAUDE.md ("no universal hard action floor and no audienceFit floor") — remove the universal floors; any action/fit expectation must be a per-beat contract value (action-required beats only), never global.

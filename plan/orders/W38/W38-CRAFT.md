@@ -43,3 +43,6 @@ Decided at dispatch from the Part-1 audit (director will confirm file ownership 
 
 ## Final message (<450 words)
 Audit summary (done / partial / missing counts), what was implemented per item with its check, evidence paths, test results, protected files changed.
+
+## W38-AUDIT additions (owner W38-CRAFT rows in plan/orders/W38/W38-AUDIT.json)
+S27 must review the edit over time and its sound, not one midpoint frame per beat: sampled clips/frame sequences around cuts, audio segments, and sequence-level craft checks (adjacent shot scale, screen direction/eye-trace, still-motion direction vs subject, J/L overlap timing, music edit points + final resolution) — each with typed, hash-bound evidence like the current frame pipeline.

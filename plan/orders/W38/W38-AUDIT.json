@@ -1,0 +1,212 @@
+[
+  {
+    "stage": "S06",
+    "area": "script-retention",
+    "weakness": "Retention is advisory only; checker failure becomes advisory-unavailable and does not block script validation. Its lexical hook/loop heuristics can mistake keywords for an earned promise or payoff.",
+    "severity": "high",
+    "evidence": "build/config/retention_policy.json:3-13; build/tools/validate_script_package.mjs:55-61,69-70; build/tools/lib/retention_check.mjs:80-108,122-123",
+    "competitorPractice": "An editor checks the actual opening promise, stakes, information turns, payoff timing and re-hooks in sequence, then resolves missed findings before lock.",
+    "fix": "New W39-STORY-GATE: authored loop/promise/payoff IDs with exact beat links, bounded independent semantic review, and typed blocking status when review is unavailable; retain lexical hints as diagnostics. Add adversarial hook/loop fixtures.",
+    "owner": "W39-STORY-GATE; W35-GROWTH supplies measured retention outcomes"
+  },
+  {
+    "stage": "S06",
+    "area": "fact-evidence",
+    "weakness": "The visible script validator verifies source IDs and URL/title/access-date fields but does not require an exact supporting passage, page/timecode, or independent proposition-support verdict for each material spoken claim.",
+    "severity": "high",
+    "evidence": "build/tools/validate_script_package.mjs:34-53; build/tools/lib/script_shape.mjs:52-76",
+    "competitorPractice": "Evidence-led editorial keeps the exact source passage beside each claim and checks support, qualification, date and contradiction before voice recording.",
+    "fix": "New W39-CLAIM-TRACE: bind material claims to exact passage/page/timecode, qualification and independent support verdict; test unsupported, contradicted and stale-source claims.",
+    "owner": "W39-CLAIM-TRACE; S06 claim/source schema and validator"
+  },
+  {
+    "stage": "S21",
+    "area": "pacing-and-competitor-fit",
+    "weakness": "Resolved visual pacing is one weighted whole-video cutsPerMinute range. Competitor EDIT_DNA writes section distributions, while the resolver and generic planner do not demonstrate section-by-section enforcement; audience is carried but does not itself modify pacing.",
+    "severity": "high",
+    "evidence": "build/tools/study_competitor.mjs:95-127; build/tools/lib/creative_director.mjs:246-253,270-289; build/tools/author_media_plan_generic_impl.mjs:75-83; build/tools/storyboard_advisor.mjs:70-84,100",
+    "competitorPractice": "Editors set distinct cold-open, hook, build, body, climax and finale rhythms from format, audience and observed competitor distributions, then review the assembled sequence against them.",
+    "fix": "W37-ADAPT: resolve per-section cadence, shot ranges, re-hook interval and audience modifiers with provenance; make lock enforce the values and consume shared section boundaries. Test senior, true-crime, sleep and engineering profiles.",
+    "owner": "W37-ADAPT"
+  },
+  {
+    "stage": "S13/S15/S21",
+    "area": "visual-variety-caps",
+    "weakness": "Treatment pacing limits exact repeated heavy-treatment IDs and heavy treatments per minute. A separate storyboard cap groups only broad image/video/hero classes and permits up to 70% runtime and six consecutive instances, so related map/chart/callout treatments can repeat as different IDs without family limits, minimum spacing or rotation.",
+    "severity": "high",
+    "evidence": "build/tools/lib/treatment_planner.mjs:311-345; build/config/storyboard_intelligence.json:14-26; build/tools/storyboard.mjs:292",
+    "competitorPractice": "Editors plan motif families across the full runtime, rotate eligible treatments, reserve deliberate callbacks and space repeats far enough apart to feel intentional.",
+    "fix": "W37-ADAPT: define family IDs, max consecutive, per-section count/share, episode runtime-share ceiling, minimum spacing and least-recently-used eligible rotation, with justified exceptions. Test map-locator/route/choropleth/globe and chart-family runs.",
+    "owner": "W37-ADAPT; planner/lock enforcement"
+  },
+  {
+    "stage": "S09/S13/S15/S16/S18",
+    "area": "source-class-balance",
+    "weakness": "The episode census proves current hash-bound gap-free visual coverage and storyboard limits broad visual types, but no per-section or per-episode balance is enforced for stock, archival, evidence documents, sourced video, designed scenes or generated residuals.",
+    "severity": "high",
+    "evidence": "build/tools/storyboard.mjs:292; build/tools/media_census.mjs:143-147; build/config/storyboard_intelligence.json:14-26",
+    "competitorPractice": "A professional edit deliberately varies source grammar while preserving factual support, rights and the intended emotional pace of each section.",
+    "fix": "W37-ADAPT: add per-section and episode share bands by editorial source class; optimize mix only after must-show evidence and rights constraints. Test valid diversity and over-share failures.",
+    "owner": "W37-ADAPT; media-plan/assignment/census consumers"
+  },
+  {
+    "stage": "S27",
+    "area": "final-editorial-qa",
+    "weakness": "The independent semantic reviewer checks one hash-bound frame at each beat window midpoint. This verifies visual intent at sampled points but does not assess the motion/cuts between samples or the final sound mix as an editorial sequence.",
+    "severity": "high",
+    "evidence": "build/tools/audit_semantic_frames_core.mjs:5-15,238-270,299-316; build/tools/audit_semantic_frames_core.mjs:157-180; engine/stages/S27/semantic-and-visual-qa/qa_stage.mjs:10-31",
+    "competitorPractice": "A final editor watches representative moving intervals and transition windows, reviews the full mix, and scores craft by section as well as checking factual frames.",
+    "fix": "Extend W38-CRAFT S27 rubric with hash-bound motion-window and audio evidence, per-section craft dimensions and required coverage; preserve current independent-review and exact-frame controls. Add missing/failing craft fixture tests.",
+    "owner": "W38-CRAFT; S27 rubric and verifier"
+  },
+  {
+    "stage": "S21/S23",
+    "area": "shot-scale-and-continuity",
+    "weakness": "Still motion picks a pan direction from its own focus box and lock prevents extra zoom on already-moving footage, but adjacent shots are not checked for scale progression, 30-degree-rule analogue, screen direction or eye-trace continuity.",
+    "severity": "high",
+    "evidence": "build/treatments/still-motion.mjs:94-103; build/tools/storyboard.mjs:691-693; build/config/storyboard_intelligence.json:61-64",
+    "competitorPractice": "Editors alternate wide/medium/close framing, maintain subject and movement direction, and make consecutive views of the same subject feel like intentional coverage.",
+    "fix": "W38-CRAFT: record or classify shot scale, subject position and movement direction; run adjacent-shot checks with narrative exceptions. Test repeated framing, direction reversal and valid intentional match cuts.",
+    "owner": "W38-CRAFT; storyboard metadata and S24/S27 checks"
+  },
+  {
+    "stage": "S15/S21",
+    "area": "review-policy-portability",
+    "weakness": "Storyboard lock requires action >=8 for every video and audienceFit >=7 for every selected asset, contrary to CLAUDE.md's active policy that no universal hard action or audienceFit floor applies.",
+    "severity": "high",
+    "evidence": "build/tools/storyboard.mjs:673-681; CLAUDE.md:47",
+    "competitorPractice": "Editors demand visible action only when the story beat requires it and judge audience fit in the context of the intended viewer, while retaining semantic, must-show and rights requirements.",
+    "fix": "W36-FIT/W37-ADAPT reconcile executable floors with the approved scorecard contract; resolve contextual/action requirements per beat/profile and test still/video plus channel-portability cases.",
+    "owner": "W36-FIT finding; W37-ADAPT resolver and storyboard lock"
+  },
+  {
+    "stage": "S14/S15/S18",
+    "area": "source-quality",
+    "weakness": "Image width and generated-image dimension/visual floors exist, but no hard generic source checks were found for visible provider watermarks, compression/blocking, softness/noise or comparable minimum video dimensions and clean-decode quality before final assignment.",
+    "severity": "medium",
+    "evidence": "build/tools/lib/review.mjs:41-65,150-163; build/config/generated_image_profile.json:12-17; build/tools/verify_generated_media.mjs:32-43",
+    "competitorPractice": "Editors reject visibly watermarked, soft, damaged or over-compressed material before it reaches the cut and use source-specific minimums for stills and video.",
+    "fix": "New W40-SOURCE-QA: define measured media-type-specific size/decode/watermark/compression floors, bind inspection evidence and exceptions, and test damaged/watermarked/undersized/clean assets.",
+    "owner": "W40-SOURCE-QA; candidate eligibility, S14 artifacts, S18 census"
+  },
+  {
+    "stage": "S24",
+    "area": "near-duplicate-control",
+    "weakness": "The existing near-duplicate audit compares one 16x9 grayscale sample per asset, using source time 1 second for video, and runs comparisons within a chapter. It does not inspect selected in/out windows, multiple moments or cross-chapter sequence similarity.",
+    "severity": "medium",
+    "evidence": "build/tools/audit_all.mjs:664-697",
+    "competitorPractice": "Editors compare the actual selected shot windows and framing across the whole episode, not one source thumbnail.",
+    "fix": "W38-CRAFT: use hash-bound multi-frame fingerprints from selected windows and episode-wide framing/subject similarity; keep explicit callback allowances. Test different windows from the same source and cross-chapter repeats.",
+    "owner": "W38-CRAFT; S24 sequence audit"
+  },
+  {
+    "stage": "S15/S21",
+    "area": "literal-vs-contextual-relevance",
+    "weakness": "Review has one strict semantic/weighted floor and one global tolerant floor; the scorecard captures semantic, tone, audience fit, editability and quality but does not resolve the required literalness of a visual by niche/section. Contextual tolerance can be right for ambience and wrong for a fact-bearing explainer.",
+    "severity": "medium",
+    "evidence": "build/tools/lib/review.mjs:22-24,83-85,150-163,233-252; build/tools/storyboard.mjs:670-678",
+    "competitorPractice": "Editors match named factual claims literally, use contextual or metaphorical images for emotional/ambient beats, and never let an illustrative shot pose as evidence.",
+    "fix": "W37-ADAPT: resolve literalness/contextual-substitute rules by niche and section; maintain must-show/must-avoid and rights as non-negotiable checks. Test factual, documentary and ambient cases.",
+    "owner": "W37-ADAPT; review criteria/contract"
+  },
+  {
+    "stage": "S22/S23/S24",
+    "area": "mobile-legibility",
+    "weakness": "Caption line/word/hold limits and text dwell are fixed globally; safe-margin violations emit warnings, and no minimum type size or legibility check at a phone-sized preview was found.",
+    "severity": "medium",
+    "evidence": "build/config/storyboard_intelligence.json:41-48; build/tools/audit_readability.mjs:23-28; build/tools/audit_layout.mjs:699-719",
+    "competitorPractice": "Editors preview graphics at phone size and adapt font size, contrast and dwell time to platform and reading speed; critical text stays within safe areas.",
+    "fix": "W37-ADAPT resolves font/read-time/line limits per audience and format; W38-CRAFT adds phone-scale preview and blocks critical-copy safe-area failures. Test citations, captions, lower-thirds and credits.",
+    "owner": "W37-ADAPT values; W38-CRAFT QA"
+  },
+  {
+    "stage": "S21/S23",
+    "area": "transitions-and-jl-cuts",
+    "weakness": "Transition policy names audio J-cut/L-cut uses, but the inspected contract has no per-section lead/lag durations or required cross-boundary timing. Hard-cut and accent limits also differ between the storyboard and transition policies.",
+    "severity": "medium",
+    "evidence": "build/config/transition_policy.json:3-18; build/config/storyboard_intelligence.json:14-26",
+    "competitorPractice": "Editors choose transitions by meaning, let sound lead or trail at useful section/SOT boundaries, and keep intensity and frequency within the scene's rhythm.",
+    "fix": "W37 resolves per-section transition kind/intensity ceilings; W38-CRAFT implements exact J/L overlap windows and transition QA. Consolidate both current ceiling sources and test agreement.",
+    "owner": "W37-ADAPT contract; W38-CRAFT timing/checks"
+  },
+  {
+    "stage": "S19/S25",
+    "area": "music-editing",
+    "weakness": "Music is selected/reviewed with section sound profiles and final loudness QA, but the timing contract does not require bar/phrase edits, reveal-aligned swells, intentional silence or a back-timed final musical resolution.",
+    "severity": "medium",
+    "evidence": "build/config/music_scoring_policy.json:11-15,28-35; build/tools/mix_final_audio.mjs:17-38,55-67",
+    "competitorPractice": "Editors cut on musical phrases, shape intensity around reveals and resolve the final cue on the last visual/card beat.",
+    "fix": "W38-CRAFT binds cue edit points to beat/phrase and section events, including final duration; test mid-phrase cuts, late fades and resolved endings.",
+    "owner": "W38-CRAFT; music plan and final mix"
+  },
+  {
+    "stage": "S20/S25",
+    "area": "voice-and-section-sound",
+    "weakness": "Rendered mix QA correctly targets -14 LUFS +/-1 and -1 dBTP and checks VO dominance/bed/SFX relationships, but it does not report full per-section dialogue loudness/clarity consistency; SFX density and ducking ceilings retain global values.",
+    "severity": "medium",
+    "evidence": "build/tools/lib/audio_qa.mjs:4,61-90; build/config/audio_event_policy.json:5-6; build/tools/lib/creative_director.mjs:312-320",
+    "competitorPractice": "Editors compare VO timbre/level across sections, shape quiet/intense contrast, maintain ambience continuity and match SOT to narrator level.",
+    "fix": "W37 resolves section/audience VO margin, ambience and event ceilings; W38 adds section-level mix/clarity and continuity checks, intentional silence, and SOT matching. Preserve the current delivery targets.",
+    "owner": "W37-ADAPT values; W38-CRAFT audio QA; W34-SOT original-audio moments"
+  },
+  {
+    "stage": "S21/S23/S24",
+    "area": "shot-matching-and-conform",
+    "weakness": "The project resolves a look/canvas and some archival restoration can conform frame rate, but no full-sequence QA compares exposure/white balance/grain or checks judder from mixed source rates after conform.",
+    "severity": "medium",
+    "evidence": "build/tools/lib/creative_director.mjs:199-210; build/tools/lib/film_restore.mjs:19-24,35-56; build/tools/audit_render_signature.mjs (rendered signature gate; no per-source match contract)",
+    "competitorPractice": "Editors match exposure, white balance and texture across stock/archive, conform cadence deliberately and review the rendered cut for judder.",
+    "fix": "W38-CRAFT records per-source fps/aspect/color evidence, applies resolved grade/conform and checks adjacent-shot match and cadence. Test mixed 24/25/30fps archival and stock clips.",
+    "owner": "W38-CRAFT; treatment/render QA"
+  },
+  {
+    "stage": "S28",
+    "area": "retention-learning-and-packaging",
+    "weakness": "Title variants and thumbnail renders are generated/validated, but the inspected package path does not bind a variant to observed CTR/retention performance or record a comparable winner/hold decision.",
+    "severity": "medium",
+    "evidence": "build/tools/youtube_meta.mjs:28-32,49-105; build/tools/lib/thumbnail_compose.mjs:383-401; plan/orders/W35/W35-GROWTH.md",
+    "competitorPractice": "Creators test comparable title/thumbnail pairs, wait for adequate impressions, record the winning result and protect retention rather than optimizing clicks alone.",
+    "fix": "W35-GROWTH adds an experiment manifest, exposure window, result, decision and retention guardrail; preserve no-data/low-sample as unresolved rather than a win.",
+    "owner": "W35-GROWTH"
+  },
+  {
+    "stage": "S28",
+    "area": "midroll-chapters-endscreen",
+    "weakness": "Rendered chapter timestamps are emitted, but the inspected metadata route does not suggest mid-rolls at natural pauses or verify an end-screen interval clear of critical imagery.",
+    "severity": "medium",
+    "evidence": "build/tools/youtube_meta.mjs:46-105; plan/orders/W38/W38-CRAFT.md item 15-16",
+    "competitorPractice": "Editors place ad breaks at chapter turns after value is delivered, use clear retention-aware chapters and reserve the final seconds for the end screen/CTA.",
+    "fix": "W38-CRAFT adds optional length-aware ad markers constrained to sentence/reveal boundaries, chapter-title checks and end-screen safe-content validation. Test short videos and forbidden in-sentence markers.",
+    "owner": "W38-CRAFT; S28 metadata and final-frame QA"
+  },
+  {
+    "stage": "S06/S28",
+    "area": "title-promise-delivery",
+    "weakness": "Narrative policy links material hook promises to payoffs and package code filters unsupported title words, but no explicit title/thumbnail promise ID is linked to its source-backed payoff beat.",
+    "severity": "medium",
+    "evidence": "build/config/narrative_intelligence.json:3-7; build/tools/lib/thumbnail_compose.mjs:383-401; build/tools/youtube_meta.mjs:28-32",
+    "competitorPractice": "An editor checks the literal package promise against what the opening proves and the ending actually delivers, not just whether title words appear in a claims list.",
+    "fix": "W39-STORY-GATE binds titlePromiseId to supported claim/source and payoffBeat, verifies it at script and delivery packaging, and tests missing/delayed/contradicted promises.",
+    "owner": "W39-STORY-GATE; W35-GROWTH title testing"
+  },
+  {
+    "stage": "S06/S21",
+    "area": "reading-speed-defaults",
+    "weakness": "The retention checker assumes 150 WPM and storyboard advisor estimates 2.3 words/second, independent of the resolved audience, narrator or section. Both can make hook/payoff and hold estimates bland or mistimed.",
+    "severity": "medium",
+    "evidence": "build/config/retention_policy.json:4-12; build/tools/storyboard_advisor.mjs:97-104; build/tools/lib/retention_check.mjs:12,80-81",
+    "competitorPractice": "Editors pace language, pauses and on-screen holds for the intended audience and actual narration delivery.",
+    "fix": "W37 provides one provenance-bound audience/section rate and pause profile to S06 and storyboard advice; remove local defaults or fail clearly when unresolved. Test slow-reading and fast-format profiles.",
+    "owner": "W37-ADAPT; S06/storyboard consumers"
+  },
+  {
+    "stage": "S21/S23",
+    "area": "policy-consistency",
+    "weakness": "Transition policies use different hard-cut and accent-density values, creating more than one apparent source of truth for pacing and QA.",
+    "severity": "low",
+    "evidence": "build/config/storyboard_intelligence.json:24-26; build/config/transition_policy.json:16",
+    "competitorPractice": "The editor, transition planner and final QA use one approved section contract so a planned sequence is judged against the same limits it was authored with.",
+    "fix": "W37 emits one resolved transition object consumed by planner, lock, renderer and QA; add a drift regression.",
+    "owner": "W37-ADAPT"
+  }
+]
