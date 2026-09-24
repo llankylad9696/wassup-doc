@@ -33,7 +33,7 @@ run_codex_subscription() {
 # Agent.Space failed before any work happened (no command ran) with a route-level error.
 agent_space_unavailable() {
   ! grep -qE '^exec$|succeeded in|apply patch' "$log" && \
-    grep -qE 'unexpected status (401|403|404|429)|Reconnecting\.\.\. 5/5|insufficient_quota|invalid_api_key|provider .* not found' "$log"
+    grep -qE 'unexpected status (401|402|403|404|429)|Reconnecting\.\.\. 5/5|insufficient_quota|invalid_api_key|allowance is exhausted|usage limit|provider .* not found' "$log"
 }
 
 : > "$log"

@@ -1,0 +1,2 @@
+W24-A|plan/orders/W24/W24-A-cont.md|plan/orders/W24/W24-A.report.md|gpt-5.6-sol|1
+W30-PROV|plan/orders/W30/W30-PROV-cont.md|plan/orders/W30/W30-PROV.report.md|gpt-5.6-sol|1
