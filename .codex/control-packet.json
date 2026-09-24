@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-09-24T16:47:32.490Z",
-  "current_revision_sha": "da95b758916a3e57777dbe89d7dd2d4fe881174d",
+  "updated_at": "2026-09-24T16:57:10.361Z",
+  "current_revision_sha": "2da5821ccde90495a0ab22f6f4e054d10471cc64",
   "continuity_contract_version": 2,
   "model": {
     "id": "gpt-6-astra",
@@ -1686,11 +1686,12 @@
       "decision_id": "OPUS-W24-RENDER-UPGRADE-FIX",
       "objective": "HyperFrames 0.8.x upgrade + fix treatment render defects + real checks + S27 fixture QA",
       "owner": "gpt-5.6-sol via codex (agent-space)",
-      "status": "active",
+      "status": "integrated",
       "exact_head": "6f6dd4528703e31f98199af249c9d07cdd292b13",
       "order_file": "plan/orders/W24/W24-A.md",
       "report_file": "plan/orders/W24/W24-A.report.md",
-      "integration_owner": "claude-opus-5-5 director"
+      "integration_owner": "claude-opus-5-5 director",
+      "integrated_commit": "2da5821"
     },
     {
       "id": "W23-SND2",
@@ -1822,11 +1823,23 @@
       "decision_id": "OPUS-W32-FIXTURE-RUN",
       "objective": "first full S01-S30 unattended run on a synthetic engineering-megaprojects fixture episode",
       "owner": "gpt-6-luna xhigh via codex",
-      "status": "queued-after-W24-A",
-      "exact_head": "da95b758916a3e57777dbe89d7dd2d4fe881174d",
+      "status": "active",
+      "exact_head": "2da5821ccde90495a0ab22f6f4e054d10471cc64",
       "authority_record": ".codex/overhaul-prep/OPUS_AUTHORITY_AMENDMENT_20260924_da95b75.json",
       "order_file": "plan/orders/W32/W32-R1.md",
       "report_file": "plan/orders/W32/W32-R1.report.md",
+      "integration_owner": "claude-opus-5-5 director"
+    },
+    {
+      "id": "W24-B",
+      "decision_id": "OPUS-W24B-TREATMENT-POLISH",
+      "objective": "treatment polish after director pixel review (seam, cover-fit, overlaps, globe aim, 3D reveal/callouts, ghosts, real-photo parallax)",
+      "owner": "gpt-6-luna xhigh via codex",
+      "status": "active",
+      "exact_head": "2da5821ccde90495a0ab22f6f4e054d10471cc64",
+      "network": "none",
+      "order_file": "plan/orders/W24/W24-B.md",
+      "report_file": "plan/orders/W24/W24-B.report.md",
       "integration_owner": "claude-opus-5-5 director"
     }
   ],
@@ -3256,10 +3269,10 @@
     }
   ],
   "next_action": {
-    "work_order_id": "W24-A+W33-ARCH",
-    "action": "Active: W24-A (treatment fixes), W33-ARCH (archives). Next: integrate both after director pixel/regression review, then dispatch W32-R1.",
+    "work_order_id": "W24-B+W32-R1+W33-ARCH",
+    "action": "Active: W24-B (treatment polish), W32-R1 (first S01-S30 fixture run), W33-ARCH (archives). Director reviews and integrates each.",
     "authority": "opus-fallback director",
-    "exact_head": "da95b758916a3e57777dbe89d7dd2d4fe881174d",
+    "exact_head": "2da5821ccde90495a0ab22f6f4e054d10471cc64",
     "forbidden_actions": [
       "EP002 state mutation",
       "production launch",
