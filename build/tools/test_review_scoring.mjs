@@ -36,6 +36,7 @@ import {
   semanticReviewInputHash, finalSelectionInputHash, goldenFileFor,
   reviewFloorPolicyVersion, eligibilityPolicyVersion, frontierPolicyVersion, selectionPolicyVersion,
 } from "./lib/selection_identity.mjs";
+import { resolveYoutubeChannelPolicy } from "./lib/sot_plan.mjs";
 
 let failures = 0;
 const check = (name, fn) => {
@@ -274,16 +275,71 @@ check("video requires a valid action window inside the clip's real duration", ()
   assert.deepEqual(validateSelection(goodSelection({ actionVisibleFrom: 0, actionVisibleUntil: 4, hasCameraMotion: true }), base, 1), []);
 });
 
-check("a YouTube pick carries the transformative-use and face-check burden, and the 9s cap", () => {
-  const candidate = { mediaType: "video", duration: 30, provider: "youtube" };
-  const selection = goodSelection({
-    actionVisibleFrom: 0, actionVisibleUntil: 12, hasCameraMotion: true,
-    rightsVerdict: "transformative-commentary-use", rightsEvidence: "YouTube watch page reviewed.",
-  });
-  const errors = validateSelection(selection, candidate, 1);
-  assert.ok(errors.some((e) => /transformativeUseNote/.test(e)));
-  assert.ok(errors.some((e) => /faceCheckEvidence/.test(e)));
-  assert.ok(errors.some((e) => /9s maximumClipSeconds/.test(e)));
+check("a YouTube pick carries the transformative-use and face-check burden, with the active strategy's clip cap", () => {
+  const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+
+  const assertYoutubeContract = (root, expectedStrategyId, expectedMaximumClipSeconds = null) => {
+    const domains = JSON.parse(fs.readFileSync(path.join(root, "build", "config", "domain_strategies.json"), "utf8"));
+    const policy = resolveYoutubeChannelPolicy({ root });
+    assert.equal(policy.strategyId, expectedStrategyId);
+    assert.equal(policy.maximumClipSeconds, domains.strategies[expectedStrategyId].youtube.maximumClipSeconds,
+      `${expectedStrategyId} must use its registered YouTube clip cap`);
+    if (expectedMaximumClipSeconds !== null) {
+      assert.equal(policy.maximumClipSeconds, expectedMaximumClipSeconds);
+    }
+
+    const candidate = { mediaType: "video", duration: 30, provider: "youtube" };
+    const selection = (actionVisibleUntil, notes = {}) => goodSelection({
+      actionVisibleFrom: 0, actionVisibleUntil, hasCameraMotion: true,
+      rightsVerdict: "transformative-commentary-use", rightsEvidence: "YouTube watch page reviewed.",
+      ...notes,
+    });
+    const missingBurden = validateSelection(selection(policy.maximumClipSeconds), candidate, 1, { root });
+    assert.ok(missingBurden.some((error) => /transformativeUseNote/.test(error)));
+    assert.ok(missingBurden.some((error) => /faceCheckEvidence/.test(error)));
+
+    const overCap = validateSelection(selection(policy.maximumClipSeconds + 0.1), candidate, 1, { root });
+    assert.ok(overCap.some((error) => error.includes(
+      `youtube clip window exceeds the ${policy.maximumClipSeconds}s maximumClipSeconds cap for ${expectedStrategyId}`,
+    )), `${expectedStrategyId} must reject windows above its configured ${policy.maximumClipSeconds}s cap`);
+
+    const completeAtCap = validateSelection(selection(policy.maximumClipSeconds, {
+      transformativeUseNote: "The narration compares the clip's visible construction method with the documented project record.",
+      faceCheckEvidence: "Sampled frames show no presenter speaking to camera.",
+    }), candidate, 1, { root });
+    assert.deepEqual(completeAtCap, [], `${expectedStrategyId} must allow a fully evidenced window at its configured cap`);
+  };
+
+  assertYoutubeContract(projectRoot, resolveYoutubeChannelPolicy({ root: projectRoot }).strategyId);
+
+  const makeStrategyFixture = (strategyId) => {
+    const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "review-youtube-strategy-"));
+    const configRoot = path.join(fixtureRoot, "build", "config");
+    const profileRoot = path.join(fixtureRoot, "build", "intelligence");
+    fs.mkdirSync(configRoot, { recursive: true });
+    fs.mkdirSync(profileRoot, { recursive: true });
+    for (const name of ["domain_strategies.json", "youtube_transformative_policy.json"]) {
+      fs.copyFileSync(path.join(projectRoot, "build", "config", name), path.join(configRoot, name));
+    }
+    fs.writeFileSync(path.join(profileRoot, "channel_profile.json"), JSON.stringify({
+      domain_strategy: strategyId,
+      format_id: "documentary",
+    }), "utf8");
+    return fixtureRoot;
+  };
+
+  for (const fixture of [
+    { strategyId: "grocery-label-investigation", expectedMaximumClipSeconds: 9 },
+    { strategyId: "engineering-megaprojects", expectedMaximumClipSeconds: 15 },
+    { strategyId: "landmark-history", expectedMaximumClipSeconds: null },
+  ]) {
+    const fixtureRoot = makeStrategyFixture(fixture.strategyId);
+    try {
+      assertYoutubeContract(fixtureRoot, fixture.strategyId, fixture.expectedMaximumClipSeconds);
+    } finally {
+      fs.rmSync(fixtureRoot, { recursive: true, force: true });
+    }
+  }
 });
 
 check("comparative rejections are required, capped at three, and must be real candidates", () => {

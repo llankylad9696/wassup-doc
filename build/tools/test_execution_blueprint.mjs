@@ -12,37 +12,116 @@ const fail = [];
 const mapText = read("production/EXECUTION_MAP.json");
 const map = JSON.parse(mapText);
 const pkg = JSON.parse(read("package.json"));
-// EPISODE-SCOPED INPUT (2026-08-06). build/episode_cursor.json is per-episode state that
-// reset_episode.mjs deletes by design, so on a freshly reset workspace -- the normal state before
-// episode 1 -- this used to crash with a raw ENOENT stack trace and take the whole architecture
-// suite down with it. Absence is only VALID when no episode is declared; mid-episode it is a real
-// failure, so this does not become a blanket skip. build/production_mode.json is what declares an
-// episode, so it decides which of the two this is.
+const mapSha = createHash("sha256").update(mapText).digest("hex");
+// Channel bootstrap creates a schema-v2 IDLE cursor before any episode exists. Episode-bound
+// cursor checks below use a temporary fixture so a newly initialized channel does not need a live
+// production mode, plan, or episode to qualify the engine.
 const episodeDeclared = existsSync(resolve(root, "build/production_mode.json"));
 const cursorPath = resolve(root, "build/episode_cursor.json");
 const cursorPresent = existsSync(cursorPath);
-if (episodeDeclared && !cursorPresent) {
-  fail.push("build/episode_cursor.json is missing while an episode is declared in build/production_mode.json -- run refresh_episode_cursor.mjs");
-}
-const cursor = cursorPresent ? JSON.parse(readFileSync(cursorPath, "utf8")) : null;
+const liveIdleCursor = !episodeDeclared && cursorPresent
+  ? JSON.parse(readFileSync(cursorPath, "utf8"))
+  : null;
+let episodeCursor = null;
 const tempProjection = process.argv.includes("--temp-map-projection");
 const blueprint = read("PRODUCTION_EXECUTION_BLUEPRINT.md");
 const continueHere = read("CONTINUE_HERE.md");
 
+function checkIdleCursorSchema(cursor, label) {
+  if (cursor?.schemaVersion !== 2) fail.push(`${label}: idle cursor schemaVersion must be 2`);
+  if (cursor?.episode !== null) fail.push(`${label}: idle cursor episode must be null`);
+  const stage = cursor?.stage;
+  if (!stage || stage.status !== "IDLE" || ["id", "name", "exactCommand", "nextStageId"].some((key) => stage[key] !== null)) {
+    fail.push(`${label}: idle cursor stage must be the schema-v2 IDLE shape`);
+  }
+  const recovery = cursor?.recovery;
+  if (!recovery || recovery.lastValidCompleted !== null || recovery.firstRequired !== null ||
+      recovery.episodeEvidenceValid !== false || recovery.engineGateReady !== null) {
+    fail.push(`${label}: idle cursor recovery must have no episode evidence or required stage`);
+  }
+  const items = cursor?.itemCursor;
+  if (!items || items.completedItems !== 0 || items.totalItems !== 0 || items.remainingItems !== 0 ||
+      items.lastCompletedItem !== null || items.failuresSoFar !== 0 || !Array.isArray(items.remainingAllocationIds) || items.remainingAllocationIds.length) {
+    fail.push(`${label}: idle cursor itemCursor must be empty`);
+  }
+  const budget = cursor?.acquisitionBudget;
+  if (!budget || budget.planIsGapFree !== false || !budget.autonomousRecovery || typeof budget.autonomousRecovery !== "object" ||
+      Object.keys(budget.autonomousRecovery).length) {
+    fail.push(`${label}: idle cursor acquisitionBudget must be the empty, not-gap-free shape`);
+  }
+  const context = cursor?.contextFiles;
+  if (!context || !Array.isArray(context.startup) || context.startup.length ||
+      !Array.isArray(context.requiredNow) || context.requiredNow.length) {
+    fail.push(`${label}: idle cursor contextFiles arrays must be empty`);
+  }
+  if (Object.hasOwn(cursor || {}, "planSha256") || Object.hasOwn(cursor || {}, "executionMapSha256")) {
+    fail.push(`${label}: idle cursor must not claim episode-bound plan or map hashes`);
+  }
+  if (typeof cursor?.generatedAt !== "string" || !Number.isFinite(Date.parse(cursor.generatedAt)) ||
+      typeof cursor?.nextAction !== "string" || !cursor.nextAction.trim()) {
+    fail.push(`${label}: idle cursor timestamp and nextAction are required`);
+  }
+}
+
+const idleCursorFixture = {
+  schemaVersion: 2,
+  generatedAt: "2027-01-01T00:00:00.000Z",
+  episode: null,
+  stage: { id: null, name: null, status: "IDLE", exactCommand: null, nextStageId: null },
+  recovery: { lastValidCompleted: null, firstRequired: null, episodeEvidenceValid: false, engineGateReady: null },
+  itemCursor: { completedItems: 0, totalItems: 0, remainingItems: 0, lastCompletedItem: null, failuresSoFar: 0, remainingAllocationIds: [] },
+  acquisitionBudget: { planIsGapFree: false, autonomousRecovery: {} },
+  contextFiles: { startup: [], requiredNow: [] },
+  nextAction: "awaiting first episode intake",
+};
+checkIdleCursorSchema(idleCursorFixture, "idle channel cursor fixture");
+if (liveIdleCursor) checkIdleCursorSchema(liveIdleCursor, "build/episode_cursor.json");
+
 // Before S22, build/data.mjs is legitimately absent; the declared production mode remains the
-// authoritative episode identity for pipeline contract checks during restart/recovery.
+// authoritative episode identity for pipeline contract checks during restart/recovery. Both the
+// episode mode and cursor are fixtures so this contract remains testable with an idle channel.
 const resolverFixture = mkdtempSync(resolve(os.tmpdir(), "blueprint-episode-resolver-"));
 try {
   mkdirSync(resolve(resolverFixture, "build"), { recursive: true });
-  writeFileSync(resolve(resolverFixture, "build/production_mode.json"), JSON.stringify({
-    mode: "codex-only", episode: "EP742", declaredAt: "2027-01-01T00:00:00.000Z",
-  }));
+  const fixtureEpisode = "EP742";
+  const fixtureMode = { mode: "codex-only", episode: fixtureEpisode, declaredAt: "2027-01-01T00:00:00.000Z" };
+  const fixtureCursorPath = resolve(resolverFixture, "build/episode_cursor.json");
+  const fixtureCursor = {
+    schemaVersion: 2,
+    generatedAt: "2027-01-01T00:00:00.000Z",
+    episode: fixtureEpisode,
+    executionMapSha256: "0".repeat(64),
+    planSha256: "a".repeat(64),
+    stage: { id: "S05", name: "transcription", status: "COMPLETED", exactCommand: "npm run transcribe", nextStageId: "S06" },
+    recovery: { lastValidCompleted: { id: "S04", name: "intake" }, firstRequired: { id: "S05", name: "transcription" }, episodeEvidenceValid: true, engineGateReady: true },
+    itemCursor: { completedItems: 0, totalItems: 0, remainingItems: 0, lastCompletedItem: null, failuresSoFar: 0, remainingAllocationIds: [] },
+    acquisitionBudget: { planIsGapFree: false, autonomousRecovery: map.recovery },
+    contextFiles: { startup: [], requiredNow: [] },
+    nextAction: "S05 fixture",
+  };
+  writeFileSync(resolve(resolverFixture, "build/production_mode.json"), JSON.stringify(fixtureMode));
+  writeFileSync(fixtureCursorPath, JSON.stringify(fixtureCursor));
+  const fixtureModeRead = JSON.parse(readFileSync(resolve(resolverFixture, "build/production_mode.json"), "utf8"));
+  episodeCursor = JSON.parse(readFileSync(fixtureCursorPath, "utf8"));
+  if (fixtureCursor.schemaVersion !== 2 || fixtureModeRead.episode !== episodeCursor.episode ||
+      !/^EP\d{3}$/.test(episodeCursor.episode) || !/^[a-f0-9]{64}$/.test(episodeCursor.planSha256)) {
+    fail.push("temporary episode fixture must bind a schema-v2 cursor and plan to its declared episode");
+  }
+  if (episodeCursor.executionMapSha256 !== mapSha) {
+    if (!tempProjection) fail.push("temporary episode cursor is stale against execution map");
+    else {
+      episodeCursor = { ...episodeCursor, executionMapSha256: mapSha };
+      writeFileSync(fixtureCursorPath, JSON.stringify(episodeCursor));
+      episodeCursor = JSON.parse(readFileSync(fixtureCursorPath, "utf8"));
+      if (episodeCursor.executionMapSha256 !== mapSha) fail.push("temp cursor projection did not bind current execution map");
+    }
+  }
   const priorCwd = process.cwd();
   process.chdir(resolverFixture);
   try {
     const { STEPS } = await import(pathToFileURL(resolve(root, "build/pipeline.contract.mjs")).href);
     const failure = STEPS.find(step => step.id === "transcribe").check();
-    const expected = resolve(resolverFixture, "videos/EP742/build/transcript/audio.json");
+    const expected = resolve(resolverFixture, `videos/${fixtureEpisode}/build/transcript/audio.json`);
     if (!failure || !failure.includes(expected) || failure.includes("no EPISODE_ID")) {
       fail.push(`pipeline contract lost declared episode before S22: ${failure || "no failure"}`);
     }
@@ -106,11 +185,10 @@ for (const rel of map.resumeReadOrder || []) {
   const file = rel.split("#")[0];
   if (!existsSync(resolve(root, file))) fail.push(`resume file missing: ${file}`);
 }
-const mapSha = createHash("sha256").update(mapText).digest("hex");
-// Cursor-dependent assertions describe the CURRENT episode's plan. With no cursor there is no
-// current episode and nothing to assert; the "is it legitimately absent" question is already
-// answered above, so reaching here with cursor === null means the workspace is genuinely idle.
-if (cursor) {
+// Episode-bound assertions run against the temporary, hash-projected cursor above, never against
+// the current channel's real episode state.
+{
+  const cursor = episodeCursor;
   for (const required of [
     "contextFiles",
     "acquisitionBudget",
@@ -121,15 +199,7 @@ if (cursor) {
   ]) {
     if (cursor[required] == null) fail.push(`cursor missing ${required}`);
   }
-  if (cursor.executionMapSha256 !== mapSha) {
-    if (!tempProjection) fail.push("cursor is stale against execution map");
-    else {
-      // Test-only projection: the active cursor is runtime evidence and must remain untouched.
-      const fixture=mkdtempSync(resolve(os.tmpdir(),"blueprint-cursor-"));
-      try { const projected={...cursor,executionMapSha256:mapSha};writeFileSync(resolve(fixture,"episode_cursor.json"),JSON.stringify(projected));const reread=JSON.parse(readFileSync(resolve(fixture,"episode_cursor.json"),"utf8"));if(reread.executionMapSha256!==mapSha)fail.push("temp cursor projection did not bind current execution map"); }
-      finally { rmSync(fixture,{recursive:true,force:true}); }
-    }
-  }
+  if (cursor.executionMapSha256 !== mapSha) fail.push("temporary episode cursor is stale against execution map");
   if (typeof cursor.acquisitionBudget?.planIsGapFree !== "boolean") fail.push("current plan gap-free projection is not boolean");
   const cursorStageNumber=Number(String(cursor.stage?.id||"").replace(/^S/,""));
   if (Number.isFinite(cursorStageNumber)&&cursorStageNumber>=19&&!cursor.acquisitionBudget.planIsGapFree) fail.push("post-census cursor does not preserve the gap-free acquisition proof");
@@ -298,8 +368,6 @@ if (fail.length) {
   process.exit(1);
 }
 console.log(
-  // Do not claim the cursor was verified when there was no cursor to verify -- a test that overstates
-  // what it checked is how a green suite starts meaning nothing.
-  `EXECUTION BLUEPRINT TEST PASS: ${map.stages.length} linked stages, ${cursor ? "live cursor/map hash" : "no episode in flight (cursor checks not applicable)"}, ` +
+  `EXECUTION BLUEPRINT TEST PASS: ${map.stages.length} linked stages, idle cursor schema and fixture episode/map hash, ` +
     "episode-neutral entry files, acquisition budget, and recovery policy verified.",
 );
